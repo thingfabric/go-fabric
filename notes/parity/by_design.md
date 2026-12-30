@@ -251,7 +251,7 @@ unit removes the line with the row.
 | BD-Matter-Example-SkipForwardSaturates | `MediaPlaybackServer.ts:14` at `db91886c`: matter.js has no server logic (absence: the class line) | `packages/node/src/behaviors/media-playback/MediaPlaybackServer.ts` | `"export class MediaPlaybackServer extends MediaPlaybackBehavior {}"` | this module's own rule for the reference daemon; connectedhomeip's tv-app example wraps (`examples/tv-app/tv-common/clusters/media-playback/MediaPlaybackManager.cpp:249-250` at `6170af84`) | no |
 | BD-Matter-Commissioner-FailSafeKeptThroughConsent | `ControllerCommissioningFlow.ts:308` at `db91886c`: the BLE re-arm period is the constant `BTP_IDLE_ALIVE_INTERVAL = Seconds(25)`, the period of the timer `:954-956`, which runs on BLE only (`:951`) (presence); the flow has no joint-fabric trust-verification stage (absence: no `jcm`/`JointFabric` under `packages/protocol/src/peer/`, re-checked by that grep) | `packages/protocol/src/peer/ControllerCommissioningFlow.ts`<br>`packages/protocol/src/peer/ControllerCommissioningFlow.ts` | `"const BTP_IDLE_ALIVE_INTERVAL = Seconds(25);"`<br>`"if (this.interaction.channelType === ChannelType.BLE) {"` | connectedhomeip for the consent wait (`src/controller/jcm/DeviceCommissioner.cpp:430-441`, `:63-73` at `6170af84`); the period min(25 s, half the fail-safe) and the re-arm off BLE while Consent waits are this module's own | no |
 | BD-Matter-CASEClient-SessionBeforeSigma3 | `CaseClient.ts:336-369` at `db021da0`: the initiator awaits the responder's Success (`:336`) before it creates the session (`:343-358`, `delayManagerRegistration` at `:356`) and adds it to the manager (`:369`) (presence) | `packages/protocol/src/session/case/CaseClient.ts` | `"            await abort.attempt(messenger.waitForSuccess({ description: \"Sigma3-Success\" }));"` | this module's own rule: registered before Sigma3, what arrives held until the Success. connectedhomeip serves the initiator's session from the Success as well — `OnSuccessStatusReport` ends in `Finish()` (`src/protocols/secure_channel/CASESession.cpp:2315-2339` at `6170af84`), which activates it (`src/protocols/secure_channel/PairingSession.cpp:42-66`) — and drops a message on a session not yet active (`src/transport/SessionManager.cpp:1007-1012`) | no |
-| BD-Matter-PASE-TimedLockout | `DeviceCommissioner.ts:198` at `db91886c`: once a window's failed commissioning attempts reach `MAX_FAILED_COMMISSIONING_ATTEMPTS` = 20 (`:44`; counted at `:181-199` from a PASE pairing that fails before its session is established, `:251`, and a fail-safe that ends without commissioning, `:160-174`), matter.js closes the window (`#closeWindow`, `:318-334`) and keeps PASE refused by no timer afterwards (presence: the close the count ends in) | `packages/protocol/src/protocol/DeviceCommissioner.ts` | `"        this.#close(() => window).catch(error => logger.error(\"Error closing the commissioning window\", error));"` | this module's own rule (`bridge/securechannel.go`, `paseLockoutCooldown`; the one count `recordFailedAttempt`, its fail-safe half `failSafeSessionsClosed` in `bridge/pase_close.go`): an uncommissioned daemon answers PASE from its configured passcode with no window open, so the refusal needs its own expiry; connectedhomeip ends the refusal with the window (`CommissioningWindowManager.cpp:171-207`, as `bridge/securechannel.go` cites it; not re-read at this lift, unverified) | no |
+| BD-Matter-PASE-TimedLockout | `DeviceCommissioner.ts:198` at `db91886c`: once a window's failed commissioning attempts reach `MAX_FAILED_COMMISSIONING_ATTEMPTS` = 20 (`:44`; counted at `:181-199` from a PASE pairing that fails before its session is established, `:251`, and a fail-safe that ends without commissioning, `:160-174`), matter.js closes the window (`#closeWindow`, `:318-334`) and keeps PASE refused by no timer afterwards (presence: the close the count ends in) | `packages/protocol/src/protocol/DeviceCommissioner.ts` | `"        this.#close(() => window).catch(error => logger.error(\"Error closing the commissioning window\", error));"` | this module's own rule (`bridge/securechannel.go`, `paseLockoutCooldown`; the one count `recordFailedAttempt`, its fail-safe half `failSafeSessionsClosed` in `bridge/pase_close.go`): the node brings its own window back by itself, when the lockout ends (`reopenAfterLockout`, `node/commissioning.go`), and a host's standing acceptor answers with no window open, so the refusal needs its own, growing time; connectedhomeip ends the refusal with the window (`CommissioningWindowManager.cpp:171-207`, as `bridge/securechannel.go` cites it; not re-read at this lift, unverified) | no |
 | BD-Matter-SecretRedaction-ShapeMismatchFailsClosed | `SecretRedaction.ts:107-108` and `:114-115` at `db91886c` (`redactValue`, `:91-122`): the value is returned unchanged for an array model whose value is not an array and for an object model whose value is not a plain object (presence) | `packages/model/src/logic/SecretRedaction.ts` | `"!Array.isArray(value)) {\n                    return value;"` | this module's own rule | no |
 | BD-Matter-Controller-CrlDerNodeBudget | `DerCodec.ts:472-476` at `2fc8945be` (`#decodeRec`, `:465-478`): every element of a constructed node is pushed while bytes remain, no element count (presence) | `packages/general/src/codec/DerCodec.ts` | `"elements.push(this.#decodeRec(elementsReader));"` | this module's own rule | no |
 | BD-Matter-Controller-AttestationDerBounded | `DerCodec.ts:465-478` at `2fc8945be` (`#decodeRec`): the decode recurses into every constructed node with no depth and no node bound (presence) | `packages/general/src/codec/DerCodec.ts` | `"elements.push(this.#decodeRec(elementsReader));"` | this module's own rule; connectedhomeip bounds the nesting at 10 (`src/lib/asn1/ASN1.h:54` at `6170af84`) | no |
@@ -9959,12 +9959,39 @@ This module closes the window at the same cap (`paseMaxErrors` = 20) and in
 addition refuses PASE for a timed cooldown, 15 minutes doubling up to 4 hours
 (`paseLockoutCooldown`, `paseLockoutMaxCooldown`, `bridge/securechannel.go`);
 opening a commissioning window clears it, except the own window the node brings
-back by itself after the cap closed a basic one.
+back by itself: at once after the cap closed a basic one, and when the lockout
+ends after the cap closed the own window.
 
-Ahead of matter.js (register row `BD-Matter-PASE-TimedLockout`). Reason: an
-uncommissioned daemon answers PASE from its configured passcode with no window
-open, so a refusal that ends with the window would not end at all, and one
-that is dropped at once would leave the passcode open to unbounded guessing;
+The second is a divergence of its own. matter.js leaves a node without a fabric
+closed after the cap: `#countFailedAttempt` closes the window
+(`packages/protocol/src/protocol/DeviceCommissioner.ts:181-199` at `2fc8945be`),
+`#close` then calls the window's `onClose` (`:308-311`), which
+`CommissioningServer` does not pass when it opens the window of an uncommissioned
+node (`packages/node/src/behavior/system/commissioning/CommissioningServer.ts:286`,
+`:309-319`), so the application or a restart opens the next one; connectedhomeip
+stops advertising there too (`HandleFailedAttempt`,
+`src/app/server/CommissioningWindowManager.cpp:171-207` at `043d5633`). Here the
+node opens its own window again when the lockout ends (`reopenAfterLockout`,
+`node/commissioning.go`; `CommissioningWindow.reopenAfterLockout`,
+`bridge/commissioning_window.go`), with the configured credentials and for the
+time the closed one was opened for, if it still has no fabric, no window opened
+since, the host neither closed nor revoked the window meanwhile, no block holds
+and the node runs; not with `Commissioning.WindowOnDemand`, and after an armed
+fail-safe ended. That open neither ends nor shortens a lockout, and the next one
+is twice as long (up to the 4 hours), so the guesses stay at 20 per lockout. Reason: 20 failed
+handshakes need no credential, so without it any host in reach could keep a node
+without an operator interface from its first pairing until a restart. Pinned by
+`node:TestOwnWindowReopensAfterTheLockout`,
+`TestReopenedWindowLastsAsTheClosedOne`,
+`TestWindowStaysClosedAfterTheLockout`, `TestHostWindowOutlivesTheLockout`,
+`TestHostOpensAsTheLockoutEnds`, `TestReopenWaitsForTheFailSafe` and
+`TestStopDuringTheLockout`.
+
+Ahead of matter.js (register row `BD-Matter-PASE-TimedLockout`). Reason of the
+timed refusal: the configured passcode is answered again after the cap — in the
+own window the node brings back, or by a host's standing acceptor with no window
+open — so a refusal that ended with the window would leave it open to unbounded
+guessing, and one without an end would lock the node out for good;
 20 guesses per 15 minutes keeps the passcode space out of reach while an
 operator who mistyped the code waits minutes. The fail-safe half of
 matter.js's count is mirrored (`recordFailedAttempt`,

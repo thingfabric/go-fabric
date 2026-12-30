@@ -540,7 +540,9 @@ and ServerList its Descriptor serves.
 
 `Node.SetupPayload` returns the QR payload and the 11-digit manual code for
 the configured passcode and discriminator. When `Start` loads no fabric from
-the store, it opens the node's own commissioning window. A commissioned node opens
+the store, it opens the node's own commissioning window. When 20 failed pairing
+attempts close that window, the node opens it again once the
+[lockout](../guides/limits.md) they engaged ends. A commissioned node opens
 a window only when a controller asks for one through
 AdministratorCommissioning, when you call `Node.OpenBasicWindow` with
 fresh credentials, or when you call `Node.OpenOwnWindow` with the

@@ -615,7 +615,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 		deviceType:      &commissionableDeviceType{topology: n.br.Topology},
 		responderParams: n.sec.responderParams, life: n.life,
 		ble: cfg.Network.hasBLE(), clk: clock.Or(n.cfg.Clock),
-		onDemand: cm.WindowOnDemand,
+		onDemand: cm.WindowOnDemand, unlessStopping: n.unlessStopping,
 	}
 	if rec := n.pairRec; rec != nil {
 		h := n.window
@@ -1180,12 +1180,17 @@ func (n *Node) settleLocation(ctx context.Context, fabrics int) {
 // (TestReopenPendingAtStopArmsNoWindow). It runs on windowLife, which Stop
 // cancels before it waits for keeperMu (TestStopEndsAReopenWaitingOnTheLifetime).
 func (n *Node) reopenUnlessStopping() {
+	n.unlessStopping(func() { n.window.reopenIfDecommissioned(n.windowLife, n.st, false) })
+}
+
+// unlessStopping runs fn under keeperMu unless a Stop began, so Stop's
+// teardown begins after fn returned or fn does not run.
+func (n *Node) unlessStopping(fn func()) {
 	n.keeperMu.Lock()
 	defer n.keeperMu.Unlock()
-	if n.stopping {
-		return
+	if !n.stopping {
+		fn()
 	}
-	n.window.reopenIfDecommissioned(n.windowLife, n.st, false)
 }
 
 // stopBegan reports whether a Stop began: the keepers' gate (stopping),
@@ -1991,6 +1996,7 @@ func (n *Node) stopParts(ctx context.Context, work *countedWork) error {
 	n.stopping = true
 	n.stopFlag.Store(true)
 	n.keeperMu.Unlock()
+	n.window.cancelReopen()
 	// An armed fail-safe expires now, with the rollback its timeout runs:
 	// a fabric an unfinished commissioning added goes, and the host hears
 	// OnFabricRemoved before Stop returns, instead of at the next start

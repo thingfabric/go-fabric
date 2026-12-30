@@ -65,6 +65,12 @@ type windowState struct {
 	acceptor PaseAcceptor
 	// closeReason is why the last window closed.
 	closeReason WindowCloseReason
+	// reopenFor is how long the node's own window lasts when it comes back
+	// after the lockout whose attempts closed it: what the closed one was
+	// opened for. 0 for none: another reason closed the window, it was an
+	// administrator's, or the host closed or revoked it since
+	// ([CommissioningWindow.reopenAfterLockout]).
+	reopenFor time.Duration
 }
 
 func (s windowState) open() bool { return s.kind != windowClosed }

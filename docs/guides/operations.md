@@ -382,7 +382,9 @@ lists them all. The three an operator meets first:
   pairing is answered `TableFull`.
 - **PASE failures per commissioning window: 20**, then a lockout of
   15 minutes, doubling up to 4 hours: a pairing code typed wrong twenty
-  times closes the window for a while.
+  times closes the window for a while. A node that is not paired yet opens
+  its own window again when the lockout ends; `Node.OpenOwnWindow` opens it
+  at once.
 - **Subscriptions per fabric: 16**; a controller asking for more takes
   the place of the fabric's oldest subscription, unless its subject may
   read none of the requested paths, which is answered `InvalidAction`

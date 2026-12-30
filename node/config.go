@@ -630,7 +630,8 @@ type Commissioning struct {
 	// WindowOnDemand leaves the node's own commissioning window to the
 	// host: the node opens none by itself — not at [Node.Start] while it
 	// has no fabric, not after its last fabric is removed, not when a
-	// [Node.OpenBasicWindow] window closes and not when
+	// [Node.OpenBasicWindow] window closes, not when the lockout after too
+	// many failed attempts ends and not when
 	// [Node.SetCommissioningBlocked] lifts. Until the host calls
 	// [Node.OpenOwnWindow] (or [Node.OpenBasicWindow]) the node accepts
 	// no PASE and publishes no commissionable record, over DNS-SD or BLE;

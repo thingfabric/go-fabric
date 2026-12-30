@@ -113,10 +113,12 @@ func (a failedAttempt) String() string {
 // reaches kMaxFailedCommissioningAttempts
 // (src/app/server/CommissioningWindowManager.cpp:171-207 at 043d5633). Neither can lock pairing out
 // beyond the window, because neither keeps a passcode acceptor armed once
-// the window closes. This bridge does: an uncommissioned daemon answers
-// PASE from its configured passcode with no window open, so the refusal
-// needs its own expiry or 20 malformed Pake1s from any LAN host would
-// disable pairing until the operator restarts the daemon.
+// the window closes. This module can: the node facade opens its own window
+// again by itself when the lockout ends (node, reopenAfterLockout), and a host
+// may keep a standing acceptor with no window open. Either way the passcode is
+// answered again, so the refusal needs a time of its own that grows; without
+// the expiry 20 malformed Pake1s from any LAN host would disable pairing until
+// the operator opens a window or restarts the daemon.
 //
 // 20 guesses per 15 min (80/h) leaves the ~10^8 valid-passcode space out
 // of reach while keeping an operator who mistyped the code waiting
@@ -194,9 +196,10 @@ func (b *Bridge) recordFailedAttempt(ctx context.Context, reason failedAttempt) 
 	b.diagRing().Record(ctx, diagevent.Event{
 		Kind:     diagevent.KindPairing,
 		Severity: diagevent.SeverityError,
-		Message: "Pairing was locked after too many failed attempts. It unlocks " +
-			"again after the lockout period; opening a new pairing window " +
-			"unlocks it immediately.",
+		Message: "Pairing was locked after too many failed attempts. A device " +
+			"that is not paired yet can be paired again after the lockout " +
+			"period, when its own pairing window opens again; opening a new " +
+			"pairing window unlocks it immediately.",
 		Detail: map[string]string{
 			"max_errors":       strconv.Itoa(paseMaxErrors),
 			"lockout_duration": cooldown.String(),
@@ -213,10 +216,10 @@ func (b *Bridge) recordFailedAttempt(ctx context.Context, reason failedAttempt) 
 }
 
 // paseLockedOut reports whether PASE is currently refused because the
-// brute-force cap fired. Revoking the commissioning window is not enough
-// on its own: an uncommissioned bridge keeps a long-lived
-// configured-passcode acceptor armed with no window open, so without this
-// refusal the guessing continues after the cap.
+// brute-force cap fired. Closing the commissioning window is not enough on its
+// own: a host's standing acceptor answers the configured passcode with no
+// window open, and the node brings its own window back after a basic one, so
+// without this refusal the guessing continues after the cap.
 //
 // The refusal expires by itself after the cooldown
 // ([attemptCounter.fail]) — a permanent latch would hand any LAN

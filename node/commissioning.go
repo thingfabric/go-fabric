@@ -107,6 +107,15 @@ type commissioningHost struct {
 	announcedMode          uint8  // CM of the published commissionable record; 0 none
 	announcedDiscriminator uint16 // its discriminator
 
+	// reopenMu guards reopenTimer, the pending reopen of the node's own
+	// window after a lockout ([commissioningHost.reopenAfterLockout]); nil
+	// before the first.
+	reopenMu    sync.Mutex
+	reopenTimer clock.Timer
+	// unlessStopping runs fn unless a Stop began, and holds a Stop until fn
+	// returned (Node.unlessStopping).
+	unlessStopping func(fn func())
+
 	// onWindow is the pairing recorder's view of every transition
 	// (pairRecorder.window), with the state the transition left; nil:
 	// none.
@@ -158,6 +167,11 @@ func wireCommissioningWindow(ctx context.Context, h *commissioningHost, st store
 			h.onWindow(window, state)
 		}
 		h.dropBasic(state)
+		if !basicClosed && !state.Open && state.CloseReason == bridge.WindowClosedFailedAttempts && !h.onDemand {
+			if end := bridgeseam.Of(h.br).PaseLockoutEnd(); !end.IsZero() {
+				h.reopenAfterLockout(ctx, st, state.Generation, end.Sub(h.clk.Now()))
+			}
+		}
 		if basicClosed && ctx.Err() == nil {
 			// A basic window closed on a node without a fabric: the node's
 			// own window with the configured credentials comes back, as at
@@ -455,6 +469,58 @@ func (h *commissioningHost) reopenIfDecommissioned(ctx context.Context, st store
 	}
 }
 
+// reopenAfterLockout opens the node's own window again in d, when the lockout
+// of the failed attempts that closed it, the window of generation closed,
+// ends: without it a node that has no fabric would stay without a window until
+// its host or a restart opened one. The bridge opens it only if no window opened
+// since and the host did not close it meanwhile
+// (bridgeseam.Bridge.ReopenAfterLockout); a node that has a fabric by then
+// opens none. matter.js opens none either way
+// (BD-Matter-PASE-TimedLockout).
+//
+// A commissioning past PASE keeps its fail-safe when the window closes. One
+// still under it in d is let finish first: its fabric may stay, or go with the
+// rollback.
+//
+// One reopen is pending at a time. ctx is the window's lifetime
+// (Node.windowLife): once Stop cancelled it nothing is armed, and Stop then
+// stops what was ([commissioningHost.cancelReopen]).
+func (h *commissioningHost) reopenAfterLockout(ctx context.Context, st store.Fabrics, closed uint64, d time.Duration) {
+	h.reopenMu.Lock()
+	defer h.reopenMu.Unlock()
+	if ctx.Err() != nil {
+		return
+	}
+	if h.reopenTimer != nil {
+		h.reopenTimer.Stop()
+	}
+	h.reopenTimer = h.clk.AfterFunc(d, func() {
+		h.unlessStopping(func() {
+			if h.root.failSafe.FailSafeArmed() {
+				h.reopenAfterLockout(ctx, st, closed, reopenPollInterval)
+				return
+			}
+			recs, err := st.ListFabrics(ctx)
+			if err == nil && len(recs) == 0 {
+				err = bridgeseam.Of(h.br).ReopenAfterLockout(closed)
+			}
+			if err != nil {
+				h.logger.WarnContext(ctx, "commissioning.own_window", slog.Any("err", err))
+			}
+		})
+	})
+}
+
+// cancelReopen drops the pending reopen; Stop calls it once it cancelled the
+// window's lifetime.
+func (h *commissioningHost) cancelReopen() {
+	h.reopenMu.Lock()
+	defer h.reopenMu.Unlock()
+	if h.reopenTimer != nil {
+		h.reopenTimer.Stop()
+	}
+}
+
 // WindowCredentials are the setup credentials of one [Node.OpenBasicWindow]
 // window.
 type WindowCredentials struct {
@@ -564,7 +630,8 @@ func stoppedAs(err error) error {
 // OpenOwnWindow opens the node's own commissioning window with the
 // configured credentials ([Config].Commissioning) and advertises it with
 // CM=1 under the configured discriminator — the window an uncommissioned
-// node opens at Start. timeout 0 is 48 h while the node has no fabric and
+// node opens at Start, and again by itself when the lockout ends that too many
+// failed pairing attempts in it engaged. timeout 0 is 48 h while the node has no fabric and
 // 15 min once it has one; a negative timeout is refused and opens nothing. Invoked while the node's own or a basic window
 // is open, it restarts the own window; while an administrator's window is
 // open it returns [ErrAdministratorWindowOpen]; while
@@ -597,7 +664,9 @@ func (n *Node) OpenOwnWindow(ctx context.Context, timeout time.Duration) error {
 // CloseWindow closes the commissioning window — the node's own, one of
 // [Node.OpenBasicWindow] or an administrator's: the PASE acceptor goes and the commissionable record is withdrawn, while
 // a PASE session already established and an armed fail-safe are left to
-// their commissioner. Without an open window it does nothing. A node
+// their commissioner. Without an open window it does nothing, but for a node
+// whose own window too many failed attempts closed: that window then does not
+// come back when their lockout ends. A node
 // without a fabric that closes a basic window reopens its own window, as
 // when that window closes on its timeout (unless
 // [Commissioning].WindowOnDemand leaves the window to the host). It
