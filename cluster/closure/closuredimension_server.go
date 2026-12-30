@@ -498,7 +498,7 @@ func (s *DimensionServer) MatterInvoke(ctx context.Context, cmdID datatype.Comma
 // without Access, are SetTarget and Step under another id, a host's handler of
 // those included. Mirrors connectedhomeip
 // src/app/clusters/closure-dimension-server/ClosureDimensionCluster.cpp:202-211
-// (InvokeCommand) at 043d5633.
+// (GroupedSetTarget, GroupedStep) at 043d5633.
 func (s *DimensionServer) invoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	switch cmdID {
 	case cd.CmdSetTarget:

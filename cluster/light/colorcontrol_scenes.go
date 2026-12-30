@@ -30,9 +30,10 @@ import (
 //
 // CurrentHue is a scene's value from Matter 1.7 on, which both of
 // connectedhomeip's servers apply with the saturation
-// (src/app/clusters/color-control-server/ColorControlCluster.cpp:387-391,
-// :1489-1491, and codegen/color-control-server.cpp:244-250, :310-315 at
-// 043d5633). A scene without it, one stored at 1.6 or added so, moves the
+// (src/app/clusters/color-control-server/ColorControlCluster.cpp:387-391
+// HueSatColor, :1489-1491 StartHueAndSatTransition, and
+// codegen/color-control-server.cpp:244-250 finalHue, :310-315
+// moveToHueAndSaturation at 043d5633). A scene without it, one stored at 1.6 or added so, moves the
 // saturation alone, as at 1.6 (BD-Matter-Preview17-ColorScenes).
 //
 // A step the host's writer refuses ends the apply: the server rolls its

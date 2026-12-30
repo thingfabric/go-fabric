@@ -140,7 +140,7 @@ flowchart TD
   L5 -->|157| L3
   L5 -->|1| L1
   L5 -->|19| L0
-  L4 -->|293| L3
+  L4 -->|294| L3
   L4 -->|14| L2
   L4 -->|191| L0
   L3 -->|26| L2
@@ -316,7 +316,7 @@ flowchart TD
 | `cluster/lock` | Package lock contains the DoorLock cluster server (0x0101), with the behaviour of matter.js DoorLockBaseServer (packages/node/src/behaviors/ door-lock/DoorLockServer.ts, LockAuth.ts and LockSchedule.ts at 2fc8945be). |
 | `cluster/measurement` | Package measurement contains generic, Source-driven cluster server implementations for the read-only Matter measurement clusters (Temperature, Humidity, Illuminance, Pressure, Flow, BooleanState, OccupancySensing, AirQuality). |
 | `cluster/media` | Package media holds the servers of the media and content clusters (ADR 0022): MediaPlayback, KeypadInput, ContentLauncher, ApplicationLauncher, ApplicationBasic, AccountLogin, AudioOutput, Channel, TargetNavigator, MediaInput, LowPower, WakeOnLan, ContentControl and ContentAppObserver. |
-| `cluster/modebase` | Package modebase contains one server for the Matter ModeBase cluster family, instantiated for the derivations the appliance device types use: LaundryWasherMode (0x0051, LaundryWasher and LaundryDryer), RvcRunMode (0x0054, mandatory on RoboticVacuumCleaner), RvcCleanMode (0x0055), DishwasherMode (0x0059), OvenMode, MicrowaveOvenMode, RefrigeratorAndTemperatureControlledCabinetMode, EnergyEvseMode, WaterHeaterMode and DeviceEnergyManagementMode (ids from their generated definitions). |
+| `cluster/modebase` | Package modebase contains one server for the Matter ModeBase cluster family, instantiated for the derivations the appliance device types use: LaundryWasherMode (0x0051, LaundryWasher and LaundryDryer), RvcRunMode (0x0054, mandatory on RoboticVacuumCleaner), RvcCleanMode (0x0055), DishwasherMode (0x0059), OvenMode, MicrowaveOvenMode, RefrigeratorAndTemperatureControlledCabinetMode, EnergyEvseMode, WaterHeaterMode, DeviceEnergyManagementMode and, from Matter 1.7 on, ThermostatMode (ids from their generated definitions). |
 | `cluster/modeselect` | Package modeselect contains the Matter ModeSelect cluster server (0x0050) — the cluster Matter offers for a characteristic that is set to one of several predefined, labelled values rather than to a number on a continuous scale. |
 | `cluster/netinfra` | Package netinfra holds the network-infrastructure servers of a Network Infrastructure Manager or a Thread Border Router: WiFiNetworkManagement (0x0451) and ThreadNetworkDirectory (0x0453). |
 | `cluster/onoff` | Package onoff carries the OnOff cluster's Matter identity for every projection that exposes it. |

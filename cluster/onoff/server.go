@@ -526,7 +526,7 @@ const timeReportDelta = 10
 //
 // Mirrors connectedhomeip src/app/clusters/on-off-server/OnOffLightingCluster.cpp:222-246
 // (SetOnTime, SetOffWaitTime) and :294-328 (TimerFired) at 043d5633, with the
-// step of OnOffLightingCluster.h:109. The caller holds s.mu.
+// step of OnOffLightingCluster.h:109 (kValueDeltaReportTrigger). The caller holds s.mu.
 func (s *Server) reportsTime(origin contract.Origin, _ datatype.AttributeID, old, now any) bool {
 	was, _ := old.(uint16)
 	is, _ := now.(uint16)

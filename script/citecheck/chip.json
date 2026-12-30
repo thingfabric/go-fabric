@@ -328,28 +328,6 @@
       "occurrences": 6
     },
     {
-      "file": "cluster/closure/closurecontrol_server.go",
-      "tree": "connectedhomeip",
-      "line": 379,
-      "citation": "src/app/clusters/closure-control-server/ClosureControlCluster.cpp:176-180",
-      "resolved": "src/app/clusters/closure-control-server/ClosureControlCluster.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "InvokeCommand",
-      "nearest": 159,
-      "occurrences": 1
-    },
-    {
-      "file": "cluster/closure/closuredimension_server.go",
-      "tree": "connectedhomeip",
-      "line": 500,
-      "citation": "src/app/clusters/closure-dimension-server/ClosureDimensionCluster.cpp:202-211",
-      "resolved": "src/app/clusters/closure-dimension-server/ClosureDimensionCluster.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "InvokeCommand",
-      "nearest": 186,
-      "occurrences": 1
-    },
-    {
       "file": "cluster/core/administrator_commissioning.go",
       "tree": "connectedhomeip",
       "line": 230,

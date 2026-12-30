@@ -775,7 +775,7 @@ func (s *DeviceEnergyManagementServer) cancelPowerAdjustRequest(ctx context.Cont
 }
 
 // powerRangeAdjustRequest is HandlePowerRangeAdjustRequest
-// (DeviceEnergyManagementCluster.cpp:838-909): the opt-out, the ESAState, the
+// (DeviceEnergyManagementCluster.cpp:840-909): the opt-out, the ESAState, the
 // duration and the bounds, each held to the absolute range and to the other;
 // what the host does with a bound the device cannot keep is its own answer.
 func (s *DeviceEnergyManagementServer) powerRangeAdjustRequest(ctx context.Context, fields any) (_ any, err error) {

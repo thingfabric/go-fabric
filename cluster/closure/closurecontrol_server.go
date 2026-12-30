@@ -377,7 +377,7 @@ func (s *ControlServer) MatterInvoke(
 // under another id, a host's handler of MoveTo included. Mirrors
 // connectedhomeip
 // src/app/clusters/closure-control-server/ClosureControlCluster.cpp:176-180
-// (InvokeCommand) at 043d5633.
+// (GroupedMoveTo) at 043d5633.
 func (s *ControlServer) invoke(ctx context.Context, cmdID datatype.CommandID, fields any) (response any, err error) {
 	if cmdID == closuredef.CmdGroupedMoveTo {
 		req, ok := specserver.RequestOf[closuredef.GroupedMoveToRequest](fields)

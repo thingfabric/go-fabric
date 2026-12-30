@@ -48,8 +48,8 @@ func (s *Server) MatterInvalidatesScenes() bool { return s.scenesPort() != nil }
 // device does not support becomes the supported one closest to it, the lower
 // of two as close, and without any supported mode nothing happens: the recall
 // of connectedhomeip's ModeSelect server
-// (src/app/clusters/mode-select-server/ModeSelectCluster.cpp:44-58, :339-370
-// at 043d5633). The host is asked only for a change, and a mode has no
+// (src/app/clusters/mode-select-server/ModeSelectCluster.cpp:45-58
+// ClosestSupportedMode, :339-370 ApplyScene at 043d5633). The host is asked only for a change, and a mode has no
 // transition, so transitionMs is not used. The error is the host's refusal,
 // which the scenes server logs (BD-Matter-Preview17-ModeSelectScenes).
 func (s *Server) MatterApplySceneValues(ctx context.Context, values map[datatype.AttributeID]uint64, _ uint32) error {

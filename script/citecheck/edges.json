@@ -1,9 +1,1 @@
-[
-  {
-    "file": "cluster/energy/devicemanagement.go",
-    "line": 778,
-    "citation": "DeviceEnergyManagementCluster.cpp:838-909",
-    "resolved": "src/app/clusters/device-energy-management-server/DeviceEnergyManagementCluster.cpp",
-    "startsOn": "closing bracket"
-  }
-]
+[]

@@ -1013,7 +1013,8 @@ func (s *Server) changeToMode(ctx context.Context, fields any) (any, error) {
 // the device or refuses. chip's application may name another mode for the tag,
 // and is asked when CurrentMode stays as well; here the port is asked for a
 // change only. Mirrors connectedhomeip
-// src/app/clusters/mode-base-server/ModeBaseCluster.cpp:430-490 at 043d5633.
+// src/app/clusters/mode-base-server/ModeBaseCluster.cpp:430-490
+// (HandleChangeToModeByCoreTag) at 043d5633.
 func (s *Server) changeToModeByCoreTag(ctx context.Context, fields any) (any, error) {
 	req, ok := specserver.RequestOf[thermostatmode.ChangeToModeByCoreTagRequest](fields)
 	if !ok {

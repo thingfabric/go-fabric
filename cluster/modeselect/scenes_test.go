@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 package modeselect_test
 
@@ -17,7 +17,8 @@ import (
 // TestSceneRecallTakesTheClosestMode: the mode a scene names, or the
 // supported one closest to it, the lower of two as close; nothing for the
 // mode the device is in, for a scene without CurrentMode and for a device
-// without modes (ModeSelectCluster.cpp:44-58, :339-370 at 043d5633).
+// without modes (ModeSelectCluster.cpp:45-58 ClosestSupportedMode, :339-370
+// ApplyScene at 043d5633).
 func TestSceneRecallTakesTheClosestMode(t *testing.T) {
 	t.Parallel()
 	mode := func(v uint64) map[datatype.AttributeID]uint64 {

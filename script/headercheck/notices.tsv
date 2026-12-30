@@ -215,6 +215,7 @@ connectedhomeip	src/app/clusters/messages-server/MessagesCluster.cpp	2024 Projec
 connectedhomeip	src/app/clusters/microwave-oven-control-server/AppDelegate.h	2026 Project CHIP Authors
 connectedhomeip	src/app/clusters/microwave-oven-control-server/IntegrationDelegate.h	2026 Project CHIP Authors
 connectedhomeip	src/app/clusters/microwave-oven-control-server/MicrowaveOvenControlCluster.cpp	2023-2026 Project CHIP Authors
+connectedhomeip	src/app/clusters/mode-select-server/ModeSelectCluster.cpp	2025 Project CHIP Authors
 connectedhomeip	src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp	2021-2025 Project CHIP Authors
 connectedhomeip	src/app/clusters/network-commissioning/NetworkCommissioningCluster.h	2021-2025 Project CHIP Authors
 connectedhomeip	src/app/clusters/network-commissioning/WifiScanResponse.cpp	2021-2025 Project CHIP Authors
@@ -502,6 +503,7 @@ connectedhomeip	src/python_testing/TC_MCORE_FS_1_4.py	2024 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_MESS_1_1.py	2026 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_MTRID_2_1.py	2025 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_MTRID_3_1.py	2025 Project CHIP Authors
+connectedhomeip	src/python_testing/TC_OO_2_8.py	2026 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_OPCREDS_3_1.py	2023 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_OPSTATE_2_6.py	2024 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_OVENOPSTATE_2_6.py	2024 Project CHIP Authors

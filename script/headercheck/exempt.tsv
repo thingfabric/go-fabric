@@ -38,6 +38,7 @@ notes/parity/by_design.md	connectedhomeip	examples/energy-management/device-ener
 notes/parity/by_design.md	connectedhomeip	src/app/clusters/mode-base-server/README.md	889c68138ccc3829	the path of a source file
 notes/parity/by_design.md	connectedhomeip	src/app/clusters/thread-border-router-management-server/thread-border-router-management-server.h	e0aef873ade0317a	the path of a source file
 notes/parity/by_design.md	matter.js	packages/node/src/behaviors/zone-management/ZoneManagementServer.ts	b59046e76784f062	the name of a matter.js test case
+notes/parity/by_design.md	matter.js	support/chip-testing/src/cert/unit-testing-cluster.ts	bbd952f62e87ba99	the path of a source file
 notes/parity/matter/extract-conformance-cases.js	matter.js	packages/node/src/behavior/state/validation/ValueValidator.ts	c7b4d8c4b78e4754	the message the extracted cases expect, compared with what matter.js throws
 notes/parity/matter/extract-conformance-cases.js	matter.js	packages/node/src/behavior/state/validation/conformance-compiler.ts	29e13ab0aed7664a	the message the extracted cases expect, compared with what matter.js throws
 notes/parity/matter/extract-conformance-cases.js	matter.js	packages/node/src/behavior/state/validation/conformance-compiler.ts	876dd47c10181b5a	the message the extracted cases expect, compared with what matter.js throws
