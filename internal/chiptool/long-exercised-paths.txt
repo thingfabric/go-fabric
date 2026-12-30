@@ -170,6 +170,7 @@ internal/inflight/
 internal/interactionseam/
 internal/keysetrule/
 internal/logattrs/
+internal/loglimit/
 internal/metriclabel/
 internal/moved/
 internal/nodeseam/
@@ -193,6 +194,7 @@ internal/subscriptionseam/
 internal/surfaceseam/
 internal/thobserve/
 internal/tracing/
+internal/udperr/
 internal/valueenc/
 internal/valuejson/
 internal/vocabseam/

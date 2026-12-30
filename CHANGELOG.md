@@ -220,6 +220,13 @@ A host names the Matter version of its nodes and controllers (ADR 0039). The mod
 - **Breaking:** `im.HandleGroupInvoke` has no `timedRequired` parameter any more; it asks the dispatcher (`im.TimedCommandProvider`). Migration: drop the argument.
 - **A command its sender may not run drives no read of the server it names.** The comparison before and after a command covers the clusters the command passes its checks at.
 - **A panic of host code ends its step, not the process.** Callbacks queued with `…Async`, BDX transfers, the client side's exchange handlers, the re-establishment of subscriptions, the re-announcements, the health probe, the fail-safe's expiry and the servers' own calls of the host (Identify stop, CommissionerControl's Approver and Commissioner, DiagnosticLogs transfers, the OTA requestor, ICD Check-Ins, time synchronisation, GeneralDiagnostics faults, the Wi-Fi link watcher, DoorLock timers) recover and log it with its stack (`matter.bridge.panic`, `node.panic`, `matter.callbacks.panic`, …). `MetricPanicsRecovered` counts the node's and the bridge's.
+- **A PASE handshake ends five minutes after Pake3 at the latest.** From Pake3 on the caller's cancel does not reach the handshake; a device that leaves it unanswered now ends it with the `exchange.PeerUnresponsiveError` of one that stopped responding, on the manager's clock. The status report that ends a PASE or CASE handshake waits for its acknowledgement as long; the handshake's result does not change (`BD-Matter-UnauthenticatedIntervalsClamped`).
+- **A PASE race's `discovery.AggregateError` holds the errors of 32 attempts at most**, those of devices that answered before the others. Its message counts every failed attempt as before.
+- **A vendor's URL is an http or https one, or empty.** `dcl.VendorInfo.VendorLandingPageURL`, the URLs of `dcl.ProductInfo`, and `ReleaseNotesURL` of `dcl.SoftwareVersion` and `softwareupdate.UpdateInfo` are cleared when they have another scheme, none or no host, whether they come from the ledger, a stored list, a seed or an image's header. `dcl.Vendor` and `dcl.DeviceModel` keep what the ledger states (`BD-Matter-Controller-DclWebURLs`).
+- **The OTA requestor verifies the image's payload digest.** An image whose payload does not have the digest its header states fails the download with a DownloadError and does not reach `OTAApplier.ApplyUpdate`. Vendor, product and signature stay the applier's to check (`BD-Matter-OTARequestor-OnSpecInstance`).
+- **An OTA download takes at most 24 hours**, all its attempts together, over BDX as over HTTPS. Then it fails: a DownloadError, Idle with TimeOut, and the next query goes to the provider asked longest ago (`BD-Matter-OTARequestor-HTTPS`).
+- **An update holds the controller's update queue for two hours at most.** After that the next node is announced to and the slow update goes on beside it, so two updates can run at once (`BD-Matter-OTAManager-ActiveTimeBounded`).
+- **The OTA image store gives up ledger images nobody needs beyond its total size.** After a download and after a check the update manager removes ledger images of products no known node reports, the largest first, until the store holds `MaxTotalSize` or nothing more may go. Images of the nodes' products and those the host stored stay (`BD-Matter-OtaImages-TotalSizeBounded`).
 
 ### Preview
 
@@ -255,6 +262,7 @@ Matter 1.7. A node at 1.6 is not affected by any of it.
 - `attestation.PAA.WithdrawnAt`, `dcl.CertificateMetadata.WithdrawnAt`, `dcl.CertificateOptions.Snapshot` with the interface `dcl.LedgerSnapshot`, and `snapshot.Snapshot.Roots`: a root certificate the ledger lists no more, and the embedded snapshot a store judges by the same list.
 - Reference controller: `pair --code`, `--passcode`, the API key in `--bluetooth-proxy` and `--bluetooth-proxy-key`, `group create --key` and `discover --code` take `@file`. Without the flag the values come from `GOFABRIC_PAIRING_CODE`, `GOFABRIC_PASSCODE`, `GOFABRIC_BLUETOOTH_PROXY_KEYS` (`name=key`, separated by spaces) and `GOFABRIC_GROUP_KEY`. `examples/ble-wifi-light` takes `--passcode @file` and `GOFABRIC_PASSCODE`.
 - `diagreport`: `Finding.Identifiers` (JSON `identifiers`), the identifiers a probe's evidence names, each an `Identifier` with its `IdentifierKind`: `IdentifierInstance`, `IdentifierHost`, `IdentifierInterface`, `IdentifierAddress`, `IdentifierNode`. The public variant hashes them, and with them every text that names them.
+- `softwareupdate.ImagesConfig.MaxTotalSize` (0: `softwareupdate.DefaultMaxTotalSize`, 1 GiB; negative: no bound) and `softwareupdate.Images.Trim`: the total size of the stored OTA images.
 
 ### Fixed
 
@@ -284,6 +292,7 @@ Matter 1.7. A node at 1.6 is not affected by any of it.
 - `ble/esphome`: the errors of `ParseKey` and `ParseProxy` no longer repeat the setting, which holds the API key.
 - A server or a fail-safe participant that panics while a fabric is removed or a fail-safe ends no longer keeps the others' state, the rollback or the closing of the fabric's sessions from running.
 - A command that a cluster server's own description names as timed no longer runs from a group message.
+- The certificate store wrote its index for changes made at once in no fixed order, so an older state could be the stored one and a deleted certificate came back at the next start. One save runs at a time, each of the state at its start.
 
 ### Documentation
 
