@@ -1094,6 +1094,7 @@ cluster/alarm/smokecoalarm_server.go	832364434fe0	0
 cluster/alarm/smokecoalarm_server_test.go	c975e7aed686	0
 cluster/alarm/test_event_triggers.go	d87f6246b2ea	0
 cluster/alarm/typed_coverage_test.go	17badc906e9f	0
+cluster/alarm/version_required_test.go	ecb73a235607	0
 cluster/alarm/write_verdict_test.go	2820409d2ca8	0
 cluster/alarmbase/alarmbase.go	29a8f8ca5a0b	0
 cluster/alarmbase/alarmbase_parity_matterjs_test.go	3608600f0420	0
@@ -1104,6 +1105,7 @@ cluster/alarmbase/set_one_commit_test.go	6f0f9f831e2b	0
 cluster/alarmbase/typed.go	3f5c76de3b97	0
 cluster/alarmbase/typed_more_test.go	0c2040cbaad6	0
 cluster/alarmbase/typed_test.go	f475db677fce	0
+cluster/alarmbase/version_required_test.go	eae36c12ac7a	0
 cluster/appliance/appliance_parity_matterjs_test.go	03c780177e8e	0
 cluster/appliance/appliance_server_test.go	36f9e494509c	0
 cluster/appliance/laundry.go	f80087837c20	0
@@ -1119,6 +1121,7 @@ cluster/appliance/reentry_test.go	877e5b243528	0
 cluster/appliance/set_one_commit_test.go	e49b0c36c4b6	0
 cluster/appliance/typed_coverage_internal_test.go	34afc7d9a4e6	0
 cluster/appliance/typed_coverage_test.go	7c30986198c5	0
+cluster/appliance/version_required_test.go	c78e0b7afa57	0
 cluster/attribute_changes.go	fb333e764fd1	0
 cluster/attribute_changes_internal_test.go	d9a7a6e7399d	0
 cluster/attribute_changes_test.go	d96bce85bcdd	0
@@ -1138,6 +1141,7 @@ cluster/boolcfg/test_event_triggers_test.go	d31d8139af8a	0
 cluster/boolcfg/typed.go	ff1e0e24dc57	0
 cluster/boolcfg/typed_more_test.go	a9eec54ba5ad	0
 cluster/boolcfg/typed_test.go	f4fec60fbdef	0
+cluster/boolcfg/version_required_test.go	41420c58c389	0
 cluster/boolcfg/write_order_test.go	5671d7d0885b	0
 cluster/camera/avsettings.go	32c686cf94f1	0
 cluster/camera/avsettings_chip_test.go	c8c6b794f225	0
@@ -1189,6 +1193,7 @@ cluster/camera/set_one_commit_test.go	8f05a0046687	0
 cluster/camera/state.go	e5291e028353	0
 cluster/camera/state_internal_test.go	56c6a569bd09	0
 cluster/camera/streams.go	b1568261f5ef	0
+cluster/camera/version_required_test.go	462346d2577b	0
 cluster/camera/write_rule_test.go	73059d9cecf4	0
 cluster/camera/zone.go	59f32dff3223	0
 cluster/camera/zone_chip_test.go	64e72fe64329	0
@@ -1225,6 +1230,7 @@ cluster/closure/held_internal_test.go	6e48c605088b	0
 cluster/closure/must_server_test.go	e71fda5bb1b2	0
 cluster/closure/set_one_commit_test.go	7ceeb618a3c3	0
 cluster/closure/typed_test.go	ba41b6b9ef65	0
+cluster/closure/version_required_test.go	83e4e4a39e07	0
 cluster/coerce.go	4c9fcb92f9e1	0
 cluster/coerce_test.go	2d850608822b	0
 cluster/command_origin_guard_test.go	3d2f42c4dc1b	0
@@ -1635,6 +1641,7 @@ cluster/core/unit_localization_unique_test.go	0ab948e1a2ad	0
 cluster/core/user_label.go	68759da90ea4	0
 cluster/core/user_label_test.go	afda4f71bbe2	0
 cluster/core/utf8.go	c23f43d576f6	0
+cluster/core/version_required_test.go	8874436867ff	0
 cluster/core/vid_verification.go	ed3c1104d50b	0
 cluster/core/vid_verification_matrix_test.go	8ca910ed8713	0
 cluster/core/vid_verification_test.go	f9f9554c6bc0	0
@@ -1644,6 +1651,7 @@ cluster/core/write_verdict_serialised_test.go	2721b40aa4c3	0
 cluster/cover/must_server_test.go	e71fda5bb1b2	0
 cluster/cover/origin_test.go	98335da9dc35	0
 cluster/cover/set_one_commit_test.go	fa9f48d00b60	0
+cluster/cover/version_required_test.go	1280356c5c84	0
 cluster/cover/windowcovering_appclim_test.go	e7488f2669d7	0
 cluster/cover/windowcovering_mover_parity_matterjs_test.go	bcf8411652c4	0
 cluster/cover/windowcovering_parity_matterjs_test.go	7ebd19c0df89	0
@@ -1714,6 +1722,7 @@ cluster/energy/typed.go	8e8eac8ee18e	0
 cluster/energy/typed_coverage_test.go	6337364aa39e	0
 cluster/energy/typed_more_test.go	f0f70b6a4d59	0
 cluster/energy/typed_test.go	f979602de839	0
+cluster/energy/version_required_test.go	ccb85542ea4c	0
 cluster/energy/waterheater.go	ef1f485db432	0
 cluster/energy/waterheater_serial_test.go	fa5e238cc5de	0
 cluster/fan/fancontrol_parity_matterjs_test.go	5bae862f2285	0
@@ -1725,6 +1734,7 @@ cluster/fan/fancontrol_typed_test.go	d3f71064217f	0
 cluster/fan/notify_test.go	333e990444ab	0
 cluster/fan/port_test.go	55284a39add0	0
 cluster/fan/read_admitted_test.go	f5ee6c3bf282	0
+cluster/fan/version_required_test.go	8b1cdd60706e	0
 cluster/fan/veto_held_test.go	db4e06c6504a	0
 cluster/fan/write_verdict_test.go	8f24ec70b758	0
 cluster/filter/epoch_internal_test.go	2c951d0001ee	0
@@ -1738,6 +1748,7 @@ cluster/filter/set_one_commit_test.go	0334cceca8ba	0
 cluster/filter/typed.go	2d92348bfd08	0
 cluster/filter/typed_more_test.go	b02313b54219	0
 cluster/filter/typed_test.go	aee200e7ddcd	0
+cluster/filter/version_required_test.go	3333fc5beb51	0
 cluster/holding_ratchet_test.go	8262041f4abf	0
 cluster/jointfabric/admin_fabric_index_test.go	328947a74233	0
 cluster/jointfabric/administrator.go	732f0d2d78a7	0
@@ -1770,6 +1781,7 @@ cluster/jointfabric/reach_wire_test.go	f7402494d512	0
 cluster/jointfabric/read_access_test.go	5213e4b96b3e	0
 cluster/jointfabric/review2_p6_test.go	c12b6e1888b1	0
 cluster/jointfabric/set_one_commit_test.go	134d56c34c5a	0
+cluster/jointfabric/version_required_test.go	54ee000be1b6	0
 cluster/levelcontrol/colortemperaturecoupling_parity_matterjs_test.go	be76863660d6	0
 cluster/levelcontrol/commit_error_test.go	e192295f6a7e	0
 cluster/levelcontrol/config_test.go	6e0373aa9a9a	0
@@ -1846,6 +1858,7 @@ cluster/light/must_server_test.go	e71fda5bb1b2	0
 cluster/light/origin_test.go	8c3d3c85c4f6	0
 cluster/light/replace_settle_test.go	febaab965246	0
 cluster/light/set_one_commit_test.go	9fa0d0c2e72f	0
+cluster/light/version_required_test.go	8de2c5a69740	0
 cluster/lock/auth.go	f8e81cd867e4	0
 cluster/lock/credentials.go	5e94ae15d148	0
 cluster/lock/doorlock_auth_test.go	425fded89f82	0
@@ -1890,6 +1903,7 @@ cluster/lock/schedules.go	03f2d0f132ba	0
 cluster/lock/schedules_table_test.go	aac5a9d8c66f	0
 cluster/lock/store_check_test.go	774b5e8e74c1	0
 cluster/lock/users.go	d30fc1330833	0
+cluster/lock/version_required_test.go	89f9b68cf50f	0
 cluster/lock/wire_gate_test.go	f5571cd70c7e	0
 cluster/matter_negative_write_parity_test.go	6e68007bf98f	0
 cluster/measurement/boolean_state_server_parity_matterjs_test.go	ee339cb5e39f	0
@@ -1902,16 +1916,17 @@ cluster/measurement/concentration_test.go	301991b3d5d4	0
 cluster/measurement/constructors_internal_test.go	7b42d3f3951a	0
 cluster/measurement/dataversion_test.go	211664fbc71e	0
 cluster/measurement/definitions.go	ef04442b66b4	0
+cluster/measurement/derived_internal_test.go	b9e403f6d278	0
 cluster/measurement/electrical_current_test.go	7de0c5845140	0
 cluster/measurement/event_list_parity_matterjs_test.go	977f64beacd6	0
-cluster/measurement/export_test.go	df24469c9a93	0
+cluster/measurement/export_test.go	c7854771d303	0
 cluster/measurement/flow.go	8e771ba826d2	0
 cluster/measurement/flow_parity_matterjs_test.go	d36b5f5b430f	0
 cluster/measurement/flow_test.go	68cf4b0df284	0
 cluster/measurement/host_notify_ctx_test.go	7ae69fc7f4d8	0
 cluster/measurement/host_vocabulary_test.go	0e8b42ba0e14	0
 cluster/measurement/materializers.go	6572855cebfc	0
-cluster/measurement/materializers_test.go	188c98227879	0
+cluster/measurement/materializers_test.go	4e83b28c2037	0
 cluster/measurement/measurement.go	402396e88fa6	0
 cluster/measurement/measurement_globalattr_test.go	b139593d6457	0
 cluster/measurement/measurement_test.go	a1b3cdffcd55	0
@@ -1932,6 +1947,7 @@ cluster/measurement/sourcefeed.go	8ee4221f8c12	0
 cluster/measurement/spec_parity_matterjs_test.go	0d77ff89db7d	0
 cluster/measurement/temperature_parity_test.go	fb7b0e905349	0
 cluster/measurement/test_event_triggers.go	22f8acffcd87	0
+cluster/measurement/version_required_test.go	9317707b3282	0
 cluster/media/accountlogin.go	d1262d720270	0
 cluster/media/appbasic.go	8da6a1f8dc97	0
 cluster/media/applauncher.go	2294938aec57	0
@@ -1962,6 +1978,7 @@ cluster/media/targetnavigator.go	dfae8c33a437	0
 cluster/media/transact_lock_test.go	139bd96336df	0
 cluster/media/typed.go	dba89cfa860f	0
 cluster/media/typed_test.go	ce4a571da3a6	0
+cluster/media/version_required_test.go	eb2c1956f84e	0
 cluster/media/wakeonlan.go	42caac2bfd92	0
 cluster/modebase/concurrent_change_test.go	26e4674b808b	0
 cluster/modebase/dishwashermode_parity_matterjs_test.go	730ec3bcb858	0
@@ -1976,6 +1993,7 @@ cluster/modebase/modebase_tranche_test.go	eebb5f8fcd3f	0
 cluster/modebase/set_one_commit_test.go	134d56c34c5a	0
 cluster/modebase/typed.go	4cf855fb85e0	0
 cluster/modebase/typed_test.go	7b603c950bad	0
+cluster/modebase/version_required_test.go	45d120efb3d4	0
 cluster/modeselect/held_internal_test.go	c5c537a86aed	0
 cluster/modeselect/modeselect_parity_matterjs_test.go	a097378c2722	0
 cluster/modeselect/modeselect_server.go	2de76d337cab	0
@@ -1987,6 +2005,7 @@ cluster/modeselect/origin_test.go	732f4b0d885d	0
 cluster/modeselect/refusal_test.go	83dac820dcd1	0
 cluster/modeselect/testdata/modeselect-wire-fixtures.json	5e89abd6560b	0
 cluster/modeselect/typed_coverage_test.go	78382926c55a	0
+cluster/modeselect/version_required_test.go	04fb54e2f2c7	0
 cluster/must_server_test.go	e71fda5bb1b2	0
 cluster/netinfra/doc.go	977239b47a83	0
 cluster/netinfra/helpers_test.go	b15793004c1c	0
@@ -1997,6 +2016,7 @@ cluster/netinfra/set_one_commit_test.go	947ec3ca2d4f	0
 cluster/netinfra/threaddir.go	1b5283f3e6b1	0
 cluster/netinfra/threaddir_chip_test.go	20074ba5fea4	0
 cluster/netinfra/threaddir_preferred_test.go	4bd9043eab27	0
+cluster/netinfra/version_required_test.go	f98c81b1c335	0
 cluster/netinfra/wifimgmt.go	caef2e4b25b1	0
 cluster/netinfra/wifimgmt_chip_test.go	d6da95a19af8	0
 cluster/netinfra/wifimgmt_internal_test.go	109595f202c2	0
@@ -2021,6 +2041,7 @@ cluster/onoff/set_one_commit_test.go	84ff2d953ef4	0
 cluster/onoff/switch_test.go	7ed589524bdc	0
 cluster/onoff/timer_context_test.go	e81578752c93	0
 cluster/onoff/typed_test.go	84b488d1bba3	0
+cluster/onoff/version_required_test.go	9ee0a6c4f514	0
 cluster/opstate/command_ids_test.go	18af8aeb0774	0
 cluster/opstate/countdown_internal_test.go	873d58a0d06d	0
 cluster/opstate/opstate_oven_parity_matterjs_test.go	16c0e2fad272	0
@@ -2038,6 +2059,8 @@ cluster/opstate/typed.go	312bd73e6c53	0
 cluster/opstate/typed_coverage_internal_test.go	886d1a569cc2	0
 cluster/opstate/typed_coverage_test.go	a6dd0bec267b	0
 cluster/opstate/typed_test.go	9470900f3364	0
+cluster/opstate/version_internal_test.go	c56cc4a6ec74	0
+cluster/opstate/version_required_test.go	d5c227305a95	0
 cluster/pump/notify_test.go	333e990444ab	0
 cluster/pump/optional_test.go	64c9577ceb18	0
 cluster/pump/origin_test.go	668b72b91945	0
@@ -2048,6 +2071,7 @@ cluster/pump/pump_typed_more_test.go	4f31d8e5c4ec	0
 cluster/pump/pump_typed_test.go	47c9892d13fb	0
 cluster/pump/read_admitted_test.go	1db1f75c6690	0
 cluster/pump/unknown_event_test.go	c5c9543c8c04	0
+cluster/pump/version_required_test.go	305568864ef8	0
 cluster/pump/write_verdict_test.go	afe3f93ce754	0
 cluster/scoped_read.go	5218aa5f0b3a	0
 cluster/sensing/ambient.go	40c567bb6fa6	0
@@ -2067,6 +2091,7 @@ cluster/sensing/occupancy_reentry_test.go	d8a25f2caa1e	0
 cluster/sensing/occupancy_source_test.go	fef898c82d5e	0
 cluster/sensing/set_one_commit_test.go	efb317c53e65	0
 cluster/sensing/sourcefeed.go	326efa7fa771	0
+cluster/sensing/version_required_test.go	a62ea777b5d0	0
 cluster/servicearea/command_origin_test.go	f9571f23301f	0
 cluster/servicearea/held.go	9abbf8baffa3	0
 cluster/servicearea/held_internal_test.go	e3a4cd7d7ffc	0
@@ -2083,6 +2108,7 @@ cluster/servicearea/set_one_commit_test.go	456a31e1c969	0
 cluster/servicearea/typed.go	86a797b6be2d	0
 cluster/servicearea/typed_coverage_internal_test.go	da3cdf48294c	0
 cluster/servicearea/typed_coverage_test.go	cfe119b9a140	0
+cluster/servicearea/version_required_test.go	4faf1020724e	0
 cluster/spec/access_internal_test.go	dec0139e60eb	0
 cluster/spec/accesscontrol/core_parity_test.go	1f7a67dc4f1e	0
 cluster/spec/accesscontrol/definition_gen.go	96786dd7dfbb	0
@@ -2551,7 +2577,7 @@ cluster/spec/valveconfigurationandcontrol/definition_gen.go	462a75f46a79	0
 cluster/spec/valveconfigurationandcontrol/definition_gen_test.go	1492f8f7162f	0
 cluster/spec/valveconfigurationandcontrol/server_gen.go	59a8e6bc2431	0
 cluster/spec/vocabseam.go	5cd85a166cee	0
-cluster/spec/vocabulary_internal_test.go	f04729bdf33f	0
+cluster/spec/vocabulary_internal_test.go	5630a624734c	0
 cluster/spec/wakeonlan/definition_gen.go	3d29189332a0	0
 cluster/spec/wakeonlan/definition_gen_test.go	b6b853612a6a	0
 cluster/spec/wakeonlan/server_gen.go	ad403326b5db	0
@@ -2694,6 +2720,7 @@ cluster/switch/switch_parity_matterjs_test.go	b25c555ccd3c	0
 cluster/switch/testdata/transcripts.golden	737aa0919cfb	0
 cluster/switch/transcript_test.go	bd8fb76416bd	0
 cluster/switch/typed.go	9e36dd8234e4	0
+cluster/switch/version_required_test.go	d1baa1a6d701	0
 cluster/thermo/ahead.go	d232c086a5c3	0
 cluster/thermo/atomic.go	fc9318710863	0
 cluster/thermo/atomic_commit_parity_matterjs_test.go	9aba7a4109b8	0
@@ -2773,6 +2800,7 @@ cluster/thermo/thermostatuserinterfaceconfiguration_order_test.go	c03cfc97ff08	0
 cluster/thermo/thermostatuserinterfaceconfiguration_paths_test.go	5d98094bc014	0
 cluster/thermo/thermostatuserinterfaceconfiguration_test.go	b6d5c3bc585b	0
 cluster/thermo/typed_coverage_test.go	61329dad2bc1	0
+cluster/thermo/version_required_test.go	d5f20c980742	0
 cluster/threadbr/diagnostics.go	8b677a8fc2d5	0
 cluster/threadbr/diagnostics_test.go	90f12ed458db	0
 cluster/threadbr/doc.go	ef036242430c	0
@@ -2783,6 +2811,7 @@ cluster/threadbr/management_chip_test.go	4945351999a0	0
 cluster/threadbr/management_driver_chip_test.go	c719fe2e5695	0
 cluster/threadbr/management_test.go	0415b531d16d	0
 cluster/threadbr/threadbr_wire_test.go	c309fa453aaa	0
+cluster/threadbr/version_required_test.go	714dd4f2ed70	0
 cluster/tls/certificates.go	4b12795e4080	0
 cluster/tls/certificates_chip_test.go	15900a12fb06	0
 cluster/tls/certificates_large_message_test.go	4c84a49b58d9	0
@@ -2797,6 +2826,7 @@ cluster/tls/reentry_test.go	c5e76b3a13cd	0
 cluster/tls/tls_concurrency_test.go	9b8cab612069	0
 cluster/tls/tls_fuzz_test.go	0e5e485856cb	0
 cluster/tls/tls_rules_test.go	36e630590ba6	0
+cluster/tls/version_required_test.go	914c54391e9e	0
 cluster/transition/cancelat_test.go	df05ac2e721c	0
 cluster/transition/ends_parity_matterjs_test.go	3d9f604e14ca	0
 cluster/transition/movement.go	4270e1ed946f	0
@@ -2821,6 +2851,7 @@ cluster/valve/valve_level_chip_test.go	3bb56c6a545b	0
 cluster/valve/valve_parity_matterjs_test.go	9fc49ca7200a	0
 cluster/valve/valve_server.go	ecc23273df66	0
 cluster/valve/valve_server_test.go	99d941a61801	0
+cluster/valve/version_required_test.go	1e1365fe6b38	0
 cluster/valve/write_noop_chip_test.go	8ee15df33455	0
 cluster/veto_stored_form_test.go	14324204ba09	0
 cluster/wire/appcodec.go	570152bf0ce3	0
@@ -4939,7 +4970,7 @@ internal/paritytest/onecommit.go	ff002bc4a9ab	0
 internal/paritytest/onecommit_coverage_test.go	bb0f03188e9c	0
 internal/paritytest/onecommit_test.go	f7c206b0208d	0
 internal/paritytest/paritytest.go	8dfbf829f7c6	0
-internal/paritytest/paritytest_test.go	4cc78366923e	0
+internal/paritytest/paritytest_test.go	83eeef170e7c	0
 internal/paritytest/pinned.go	c4ca96c18ba8	0
 internal/paritytest/pinned_test.go	3e728b9f391f	0
 internal/paritytest/request.go	e9ed7d27608e	0
@@ -5011,7 +5042,7 @@ internal/versiondef/versiondef.go	13f8de5eae05	0
 internal/versiondef/versiondef_test.go	8812d7202c0c	0
 internal/versionseam/versionseam.go	d8f44b41f84f	0
 internal/versiontest/versiontest.go	98f2de459e68	0
-internal/versiontest/versiontest_test.go	7aca10aae219	0
+internal/versiontest/versiontest_test.go	e521b96b905e	0
 internal/vocabseam/vocabseam.go	f076723656af	0
 internal/wrapseam/wrapseam.go	6b4f508bfd1d	0
 internal/wrapseam/wrapseam_test.go	26f8f762f554	0
@@ -5708,7 +5739,7 @@ script/clustergen/testdata/pumpconfigurationandcontrol_test.go.golden	655bc7d4d7
 script/clustergen/testdata/rvcrunmode.go.golden	c4e706c82e57	0
 script/clustergen/testdata/rvcrunmode_server.go.golden	de1175f49f08	0
 script/clustergen/testdata/rvcrunmode_test.go.golden	d8737496f0c5	0
-script/clustergen/versions.go	07c60a12ba36	0
+script/clustergen/versions.go	9c2be69339c4	0
 script/clustergen/versions_test.go	a5afe47c2573	0
 script/coverfloor/floors.go	2ae673c35a2c	0
 script/coverfloor/main.go	ca51b0d6b22f	0
