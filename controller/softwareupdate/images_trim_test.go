@@ -47,8 +47,9 @@ func TestImagesTrim(t *testing.T) {
 			if err != nil || removed != tc.removed {
 				t.Fatalf("Trim = %d, %v, want %d removed", removed, err, tc.removed)
 			}
-			var left []uint16
-			for _, st := range i.Find(ctx, FindOptions{}) {
+			stored := i.Find(ctx, FindOptions{})
+			left := make([]uint16, 0, len(stored))
+			for _, st := range stored {
 				left = append(left, st.ProductID)
 			}
 			for _, pid := range []uint16{ledgerNeeded, hostProd, hostLocal} {
