@@ -1,0 +1,25 @@
+{
+  "image": "ghcr.io/thingfabric/go-fabric-chip@sha256:69da7e65a1ca93a6ca6d8aca1f9247811fbae63ccc825488ffde23a157cb900b",
+  "cases": {
+    "DESC/2.2": {
+      "tests": 1,
+      "steps": 8,
+      "stepsSkipped": 0
+    },
+    "DESC/2.3": {
+      "tests": 1,
+      "steps": 4,
+      "stepsSkipped": 0
+    }
+  },
+  "families": {
+    "DESC": [
+      "2.1",
+      "2.2",
+      "2.3"
+    ]
+  },
+  "hostSkipped": {
+    "DESC/2.1": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate"
+  }
+}
