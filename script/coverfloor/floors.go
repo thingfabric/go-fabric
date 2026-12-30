@@ -389,7 +389,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/script/levelgen/leveltable", min: 97},
 	{pkg: "thingfabric.dev/go-fabric/script/mutate", min: 90, why: "run against a fixture module with a killed and a surviving mutant, the budget, the refusals and the memory watchdog; main and the write-failure paths are exercised by the mutate workflow"},
 	{pkg: "thingfabric.dev/go-fabric/script/profilegen", min: 95},
-	{pkg: "thingfabric.dev/go-fabric/script/surfacecheck", min: 54, why: "the summary and the two committed snapshots, one per Matter version, are tested, and write with the test binary as the daemon; run, which builds the reference daemon, is exercised by make surface-check"},
+	{pkg: "thingfabric.dev/go-fabric/script/surfacecheck", min: 67, why: "the summary and the two committed snapshots, one per Matter version, are tested, and write with the test binary as the daemon; run, which builds the reference daemon, is exercised by make surface-check"},
 	{
 		pkg: "thingfabric.dev/go-fabric/script/dclsnapshot",
 		min: 0,
