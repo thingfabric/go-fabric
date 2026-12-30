@@ -20,6 +20,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"runtime/debug"
 	"slices"
 	"sync"
 )
@@ -141,7 +142,7 @@ func (l *ContextListeners[T]) Emit(ctx context.Context, logger *slog.Logger, msg
 	}
 	e := &emission{}
 	value := contextValue[T]{ctx: context.WithValue(ctx, emissionKey{}, e), v: v}
-	var panics []any
+	var panics []*recovered
 	for _, fn := range l.l.snapshot() {
 		if p := caught(func() { (*fn)(value) }); p != nil {
 			panics = append(panics, p)
@@ -153,26 +154,44 @@ func (l *ContextListeners[T]) Emit(ctx context.Context, logger *slog.Logger, msg
 }
 
 // Contain runs fn and recovers a panic it raises, logging it at error
-// level under the message msg with the attributes event and panic instead
-// of letting it unwind the caller's goroutine. msg is the caller's log
-// message (package node logs "node.observer.panic"); a nil logger logs to
-// [slog.Default].
-func Contain(logger *slog.Logger, msg, event string, fn func()) {
-	if p := caught(fn); p != nil {
-		logPanic(logger, msg, event, p)
+// level under the message msg with the attributes event, panic and stack
+// instead of letting it unwind the caller's goroutine. msg is the caller's
+// log message (package node logs "node.observer.panic"); a nil logger logs
+// to [slog.Default]. It reports whether fn panicked, for a caller that
+// counts.
+//
+// It is the one guard of host code: an observer's callback, and any
+// goroutine of the module's own on which host code or the handling of a
+// peer's message runs, where nothing above would recover.
+func Contain(logger *slog.Logger, msg, event string, fn func()) (panicked bool) {
+	p := caught(fn)
+	if p == nil {
+		return false
 	}
+	logPanic(logger, msg, event, p)
+	return true
+}
+
+// recovered is a panic's value and the stack it was raised on.
+type recovered struct {
+	value any
+	stack []byte
 }
 
 // caught runs fn and returns what it panicked with, nil when it returned.
-func caught(fn func()) (p any) {
-	defer func() { p = recover() }()
+func caught(fn func()) (p *recovered) {
+	defer func() {
+		if v := recover(); v != nil {
+			p = &recovered{value: v, stack: debug.Stack()}
+		}
+	}()
 	fn()
 	return nil
 }
 
-func logPanic(logger *slog.Logger, msg, event string, p any) {
+func logPanic(logger *slog.Logger, msg, event string, p *recovered) {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	logger.Error(msg, slog.String("event", event), slog.String("panic", fmt.Sprint(p)))
+	logger.Error(msg, slog.String("event", event), slog.String("panic", fmt.Sprint(p.value)), slog.String("stack", string(p.stack)))
 }
