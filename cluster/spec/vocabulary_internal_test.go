@@ -5,6 +5,7 @@ package spec
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -62,6 +63,42 @@ func TestVocabularyHelpers(t *testing.T) {
 	}
 	if (&Cluster{}).ResponseOf(nil) != nil {
 		t.Error("ResponseOf(nil) is not nil")
+	}
+}
+
+// TestDefinitionIDsAndResponses: the ids of a definition are refused together,
+// each by the element's name, and a request's response is the command of that
+// name and direction.
+func TestDefinitionIDsAndResponses(t *testing.T) {
+	t.Parallel()
+	def := &Cluster{
+		ID: 0x0006, Name: "Lamp",
+		Attributes: []Attribute{{ID: 0x0000, Name: "good"}},
+		Commands: []Command{
+			{ID: 0x00, Name: "Ask", Direction: Request, Response: "Answer"},
+			{ID: 0x01, Name: "Answer", Direction: Request, Response: "status"},
+			{ID: 0x02, Name: "Answer", Direction: Response},
+			{ID: 0x03, Name: "Lost", Direction: Request, Response: "Nowhere"},
+		},
+		Events: []Event{{ID: 0x00, Name: "Lit"}},
+	}
+	if err := checkElementIDs(def); err != nil {
+		t.Errorf("legal ids: %v", err)
+	}
+	for req, want := range []*Command{&def.Commands[2], nil, nil, nil} {
+		if req == 2 {
+			continue // the response itself
+		}
+		if got := def.ResponseOf(&def.Commands[req]); got != want {
+			t.Errorf("the response of %s is %+v, want %+v", def.Commands[req].Name, got, want)
+		}
+	}
+	bad := *def
+	bad.Attributes = []Attribute{{ID: 0x5000, Name: "tooHigh"}}
+	bad.Events = []Event{{ID: 0x0100, Name: "TooHigh"}}
+	err := checkElementIDs(&bad)
+	if !errors.Is(err, ErrIllegalID) || !strings.Contains(err.Error(), "Lamp.tooHigh") || !strings.Contains(err.Error(), "Lamp.TooHigh") {
+		t.Errorf("two illegal ids: %v, want both by name", err)
 	}
 }
 

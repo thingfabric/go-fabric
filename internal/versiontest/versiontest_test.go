@@ -4,6 +4,7 @@
 package versiontest
 
 import (
+	"strings"
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -42,4 +43,20 @@ func TestAtIsTheCurrentRevision(t *testing.T) {
 	if got == 0 || got != IM() {
 		t.Errorf("At encodes at revision %d, want %d", got, IM())
 	}
+}
+
+// TestOf: a served line is its profile, another one a panic that names it.
+func TestOf(t *testing.T) {
+	t.Parallel()
+	for _, p := range schema.VersionProfiles() {
+		if Of(p.Line()) != p {
+			t.Errorf("Of(%q) is another profile", p.Line())
+		}
+	}
+	defer func() {
+		if msg, _ := recover().(string); !strings.Contains(msg, "0.1") {
+			t.Errorf("the panic %q does not name the line", msg)
+		}
+	}()
+	Of("0.1")
 }

@@ -246,12 +246,12 @@ var definition = &spec.Cluster{
 func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
-		return atV1_6
+		at = atV1_6
 	}
-	return nil
+	return at
 }
 
 func init() { spec.RegisterVersions(ClusterID, Definition) }

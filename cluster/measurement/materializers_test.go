@@ -5,11 +5,13 @@ package measurement_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	aqdef "thingfabric.dev/go-fabric/cluster/spec/airquality"
 	co2def "thingfabric.dev/go-fabric/cluster/spec/carbondioxideconcentrationmeasurement"
 	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/cluster/measurement"
 	"thingfabric.dev/go-fabric/contract"
@@ -166,4 +168,23 @@ func TestAirQualityServersOrder(t *testing.T) {
 		}
 		t.Errorf("CO2 materialises clusters %#x, want AirQuality then CO2Concentration", ids)
 	}
+}
+
+// TestAMeasurementWithoutAServedVersionPanics: a materialiser takes the version
+// its context names, and one the module does not serve is a wiring fault the
+// panic names with the endpoint.
+func TestAMeasurementWithoutAServedVersionPanics(t *testing.T) {
+	t.Parallel()
+	for _, p := range schema.VersionProfiles() {
+		if got := measurement.VersionOf(contract.MeasurementContext{Version: p.Line()}); got != p {
+			t.Errorf("version %q is another profile", p.Line())
+		}
+	}
+	defer func() {
+		msg, _ := recover().(string)
+		if !strings.Contains(msg, "endpoint 7") || !strings.Contains(msg, "contract.MeasurementContext.Version") {
+			t.Errorf("the panic %q names neither the endpoint nor the field", msg)
+		}
+	}()
+	measurement.VersionOf(contract.MeasurementContext{EndpointID: 7})
 }

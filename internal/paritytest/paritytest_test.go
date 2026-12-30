@@ -4,10 +4,12 @@
 package paritytest
 
 import (
+	"reflect"
 	"slices"
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 func TestConformance(t *testing.T) {
@@ -147,5 +149,19 @@ func TestUint32s(t *testing.T) {
 	}
 	if got := Uint32s([]datatype.CommandID(nil)); got == nil || len(got) != 0 {
 		t.Errorf("Uint32s(nil) = %#v, want an empty list", got)
+	}
+}
+
+// TestClusterSnapshotAt: the snapshot of a version is the one its definitions
+// are generated from.
+func TestClusterSnapshotAt(t *testing.T) {
+	t.Parallel()
+	const onOff = 0x0006
+	if got, want := ClusterSnapshotAt(t, versiontest.Profile(), onOff), ClusterSnapshot(t, onOff); got.ID != onOff || !reflect.DeepEqual(got, want) {
+		t.Errorf("the snapshot of Matter %s states %+v, want %+v", versiontest.Current, got, want)
+	}
+	rec := &fatalRecorder{TB: t}
+	if clusterSnapshotAt(rec, "0.1", onOff); !rec.failed {
+		t.Error("a line without a snapshot did not fail")
 	}
 }

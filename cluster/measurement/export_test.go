@@ -12,6 +12,9 @@ func HasBuiltinMaterializer(class contract.MeasurementClass) bool {
 	return ok
 }
 
+// VersionOf is the profile a materialiser builds its servers at.
+var VersionOf = version
+
 // WhToMilliWattHours exposes the energy conversion's bounds to the tests.
 var WhToMilliWattHours = whToMilliWattHours
 

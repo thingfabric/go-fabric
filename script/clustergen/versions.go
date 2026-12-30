@@ -544,14 +544,14 @@ func (v *versioned) byVersion(w *writer) {
 		params = append(params, "at"+versioninput.Suffix(l))
 	}
 	w.p("// byVersion is the value of p's Matter version, nil for one that has none.")
-	w.p("func byVersion[T any](p *schema.VersionProfile, %s *T) *T {", strings.Join(params, ", "))
+	w.p("func byVersion[T any](p *schema.VersionProfile, %s *T) (at *T) {", strings.Join(params, ", "))
 	w.p("\tswitch versiondef.Line(p, \"the definition of \"+Name) {")
 	for i, l := range v.lines {
 		w.p("\tcase %q:", l)
-		w.p("\t\treturn %s", params[i])
+		w.p("\t\tat = %s", params[i])
 	}
 	w.p("\t}")
-	w.p("\treturn nil")
+	w.p("\treturn at")
 	w.p("}")
 	w.p("")
 }

@@ -137,7 +137,11 @@ func ClusterSnapshot(tb testing.TB, id datatype.ClusterID) *Cluster {
 // definitions of p's version are generated from, or fails tb.
 func ClusterSnapshotAt(tb testing.TB, p *schema.VersionProfile, id datatype.ClusterID) *Cluster {
 	tb.Helper()
-	line := versiondef.Line(p, "a snapshot")
+	return clusterSnapshotAt(tb, versiondef.Line(p, "a snapshot"), id)
+}
+
+func clusterSnapshotAt(tb testing.TB, line string, id datatype.ClusterID) *Cluster {
+	tb.Helper()
 	if line != snapshotLine() {
 		tb.Fatalf("the module has no matter.js snapshot of Matter %s", line)
 	}
