@@ -70,7 +70,10 @@ const maxBarrierBacklog = 64
 // transport/mrp SessionActiveIntervalDefault), so a wait alone does not make
 // the peer send the datagram again. Past it the datagram is handled anyway:
 // the order is worth a pause, not a session that stands still behind one
-// slow group command.
+// slow group command. It also bounds how long a barrier datagram is one at
+// all: once its handler ran for that long, a datagram read from then on does
+// not wait, or a handler that blocks would delay every message until it
+// returns.
 const maxBarrierWait = 250 * time.Millisecond
 
 // ServeOrdered is [Listener.Serve] for a protocol whose datagrams fall into
@@ -83,7 +86,8 @@ const maxBarrierWait = 250 * time.Millisecond
 // The barrier stream — Matter's group messages — is ordered in itself the
 // same way, and the other streams are ordered behind it: a datagram of
 // another stream starts only once every barrier datagram read before it
-// returned or released its turn, or [maxBarrierWait] after its own read. So
+// returned or released its turn, or [maxBarrierWait] after its own read; it
+// does not wait at all behind one that has already run for that long. So
 // a read a controller sends right behind a group command sees what the
 // command did. It is one-sided: a barrier datagram waits for no other
 // stream, whose handlers may themselves be waiting for the peer.
@@ -141,8 +145,11 @@ type orderedQueue struct {
 	// barrier marks the barrier stream, the one queue that is not in
 	// [orderedDispatch.queues].
 	barrier bool
-	// current is the turn of the datagram drain took last.
+	// current is the turn of the datagram drain took last. In the barrier
+	// stream, overdue is the [clock.Clock.Monotonic] reading from which on
+	// nobody starts to wait for it, nor for those behind it.
 	current *orderedTurn
+	overdue time.Duration
 	items   []orderedItem
 	running bool
 	// bySource counts items by source (sourceOf), for the
@@ -252,7 +259,10 @@ func (o *orderedDispatch) enqueue(l *Listener, key uint32, barrier bool, buf []b
 	if barrier {
 		o.last = it.turn
 	} else if o.last != nil {
-		it.behind, it.due = o.last, o.clk.Monotonic()+maxBarrierWait
+		now := o.clk.Monotonic()
+		if c := o.barrier.current; c == nil || c.ended() || now < o.barrier.overdue {
+			it.behind, it.due = o.last, now+maxBarrierWait
+		}
 	}
 	q.items = append(q.items, it)
 	q.bySource[from]++
@@ -360,6 +370,9 @@ func (o *orderedDispatch) drain(l *Listener, key uint32, q *orderedQueue) {
 		q.items[0] = orderedItem{}
 		q.items = q.items[1:]
 		q.current = it.turn
+		if q.barrier {
+			q.overdue = o.clk.Monotonic() + maxBarrierWait
+		}
 		if from := sourceOf(it.src); q.bySource[from] <= 1 {
 			delete(q.bySource, from)
 		} else {

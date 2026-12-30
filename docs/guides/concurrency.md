@@ -88,7 +88,8 @@ command did. The wait is one-sided, since a group message never waits for a
 unicast one, and it is bounded: 250 ms after its own arrival a unicast
 message is handled anyway, however many group messages are still ahead. A
 group command whose handler blocks therefore delays the messages of every
-session, by at most that much each. A host callback that a group command
+session that arrive in its first 250 ms, by at most that much each; later ones
+no longer wait for it. A host callback that a group command
 runs and that waits for a peer's answer on the same socket gets the answer
 with that delay; hand such work to a goroutine of your own. The order holds
 on the UDP socket, where group messages arrive; a message on a TCP or BLE

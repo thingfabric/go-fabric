@@ -190,6 +190,29 @@ func TestBarrierWaitIsBounded(t *testing.T) {
 	})
 }
 
+// A barrier handler that blocks delays what is read while it is young, once:
+// a datagram read after it ran for the bound does not wait, behind it or
+// behind those queued after it, and the next handler is a barrier again.
+func TestBlockedBarrierHandlerIsNoBarrierForLong(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		r := newBarrierRig(t, "stuck", "next")
+		r.read(barrierByte, "stuck", nil)
+		r.read(barrierByte, "next", nil)
+		r.expect("stuck runs", "stuck")
+		time.Sleep(maxBarrierWait)
+		r.read(1, "read", nil)
+		r.expect("behind the blocked handler", "stuck", "read")
+		r.finish("stuck")
+		r.expect("next runs", "stuck", "read", "next")
+		r.read(1, "again", nil)
+		r.expect("behind the next one", "stuck", "read", "next")
+		r.finish("next")
+		r.expect("all over", "stuck", "read", "next", "again")
+		r.idle()
+	})
+}
+
 // A barrier handler that releases its turn lets the datagrams behind it go,
 // those of its own stream too.
 func TestBarrierEndsWithTheReleasedTurn(t *testing.T) {
