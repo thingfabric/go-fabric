@@ -32,6 +32,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 )
@@ -369,8 +370,10 @@ func (s countedLabels) MatterRead(ctx context.Context, id datatype.AttributeID) 
 
 // TestNodeCommandReportHasNoValueOfAChange: the recorder listens to the
 // changes of a watched attribute and reads the attribute itself; what a
-// change states is in neither variant of the report, and the node's observer
-// of the change hears the names alone.
+// change states is in neither variant of the report. UserLabel is wired by its
+// report view, which carries no values, so the node's observer hears the names
+// alone here whatever the bridge does; that the bridge takes the values off a
+// change view's change is bridge's TestTheHookHearsNoValues.
 func TestNodeCommandReportHasNoValueOfAChange(t *testing.T) {
 	labels, err := core.NewUserLabel(core.UserLabelConfig{Version: versiontest.Profile()})
 	if err != nil {
@@ -429,7 +432,7 @@ func TestNodeCommandReportHasNoValueOfAChange(t *testing.T) {
 	mu.Lock()
 	defer mu.Unlock()
 	if len(heard) != 1 || len(heard[0].Attributes) != 1 || heard[0].Values != nil {
-		t.Errorf("the observer heard %#v, want one change of one attribute without values", heard)
+		t.Errorf("the observer heard %s, want one change of one attribute without values", paritytest.Show(heard...))
 	}
 }
 

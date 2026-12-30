@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 	"thingfabric.dev/go-fabric/internal/versiontest"
 )
@@ -100,7 +101,7 @@ func TestTheHookHearsNoValues(t *testing.T) {
 	told := contract.Change{Attributes: []datatype.AttributeID{0}, Origin: contract.OriginCommand, Values: []contract.AttributeValue{{ID: 0, New: "secret"}}}
 	b.reportServerChange(t.Context(), mgr, ep, cluster, told, true)
 	if want := []contract.Change{{Attributes: []datatype.AttributeID{0}, Origin: contract.OriginCommand}}; !reflect.DeepEqual(heard, want) {
-		t.Errorf("the hook heard %#v, want %#v", heard, want)
+		t.Errorf("the hook heard %s, want %s", paritytest.Show(heard...), paritytest.Show(want...))
 	}
 }
 

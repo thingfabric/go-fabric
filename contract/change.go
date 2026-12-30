@@ -5,7 +5,9 @@ package contract
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
 	"log/slog"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -14,8 +16,8 @@ import (
 // Origin names where a change of a cluster server's state came from: the
 // host's own Set, a controller's write, or a command (with the work the
 // server does on its own after it — a transition's steps, a countdown).
-// It is the Go form of the session matter.js hands every `$Changed`
-// observer with the new and the old value
+// It is the Go form of the session matter.js hands a `$Changed` observer of a
+// server's commit with the new and the old value
 // (packages/node/src/behavior/state/managed/Datasource.ts:539-541
 // ValueObserver, :1704-1707 the notification's params, at 2fc8945be): a host tells its
 // own changes from a controller's by it, without keeping a copy of what
@@ -65,18 +67,20 @@ func (o Origin) String() string {
 // by then. matter.js hands a `$Changed` observer the new and the old value
 // the same way, captured inside the commit and not read again when the
 // observer runs (packages/node/src/behavior/state/managed/Datasource.ts:1692-1711
-// #noteIfChanged, emitted :1494-1534 emitChanged, at 2fc8945be). It emits once for each
+// #noteIfChanged, emitted by postCommit, :1494-1534, at 2fc8945be). It emits once for each
 // attribute; here the attributes one act changed are one Change.
 //
-// Two changes made at the same time by two goroutines may be told in the other
-// order than they were stored, unless the server says that it keeps it. The
-// last change told is then not the last one stored: a listener that needs the
-// state the server is in reads it, one that needs what a change did takes the
-// values.
+// A server that states values tells its changes one at a time and in the order it
+// stored them, so the last one told is the last one stored. A change made from
+// inside a listener is told after the listeners of the running change; one a
+// goroutine makes while another is telling is told by that one, and a host's own
+// Set may have returned before.
 //
-// A Change prints and logs without its values ([Change.String],
-// [Change.LogValue]): they may be those of an attribute that is sensitive or
-// belongs to one fabric.
+// A Change prints, logs and marshals without its values ([Change.Format],
+// [Change.LogValue], [Change.MarshalJSON]), whatever the verb and wherever it is
+// nested but in an unexported field, which fmt prints without asking: they may be
+// those of an attribute that is sensitive or belongs to one fabric. Whoever wants
+// them takes them field by field.
 type Change struct {
 	// Attributes are the ids of all attributes that changed, ascending.
 	Attributes []datatype.AttributeID
@@ -93,14 +97,17 @@ type Change struct {
 	// The slice is the listener's own. What its values point to — a list, a
 	// byte string — is shared with the server and the other listeners, and
 	// must not be modified; the server replaces it and never changes it in
-	// place, and a host that gave the server the list leaves it as it was
-	// given. The values are whole: a fabric-scoped list has the entries of
-	// every fabric.
+	// place. A list a host gave a server built on cluster/specserver is that
+	// server's copy; what its entries point to stays shared with the host, who
+	// leaves it as it was given. The values are whole: a fabric-scoped list has
+	// the entries of every fabric.
 	Values []AttributeValue
 }
 
 // AttributeValue is what a [Change] states of one attribute. A value has the
-// stored form, the one MatterRead answers a local actor with; nil is null.
+// stored form, the one MatterRead answers a local actor with; nil is null. For an
+// attribute a host port answers (cluster/specserver's Source) it is what the
+// server stored, which no read shows while the port answers.
 type AttributeValue struct {
 	// ID is the attribute.
 	ID datatype.AttributeID
@@ -144,6 +151,20 @@ func (c Change) String() string {
 	return fmt.Sprintf("{attributes:%v origin:%v values:%d}", c.Attributes, c.Origin, len(c.Values))
 }
 
+// Format implements [fmt.Formatter]: every verb and flag prints
+// [Change.String].
+func (c Change) Format(f fmt.State, _ rune) { _, _ = io.WriteString(f, c.String()) }
+
+// MarshalJSON writes what [Change.String] shows. It is what a handler or an
+// encoder reaches that finds a Change inside another value.
+func (c Change) MarshalJSON() ([]byte, error) {
+	return json.Marshal(struct {
+		Attributes []datatype.AttributeID `json:"attributes"`
+		Origin     string                 `json:"origin"`
+		Values     int                    `json:"values"`
+	}{c.Attributes, c.Origin.String(), len(c.Values)})
+}
+
 // LogValue implements [slog.LogValuer] with what [Change.String] shows.
 func (c Change) LogValue() slog.Value {
 	return slog.GroupValue(slog.Any("attributes", c.Attributes), slog.String("origin", c.Origin.String()), slog.Int("values", len(c.Values)))
@@ -151,6 +172,17 @@ func (c Change) LogValue() slog.Value {
 
 // String names the attribute; it shows neither value.
 func (v AttributeValue) String() string { return fmt.Sprintf("{attribute:%v}", v.ID) }
+
+// Format implements [fmt.Formatter]: every verb and flag prints
+// [AttributeValue.String].
+func (v AttributeValue) Format(f fmt.State, _ rune) { _, _ = io.WriteString(f, v.String()) }
+
+// MarshalJSON writes what [AttributeValue.String] shows.
+func (v AttributeValue) MarshalJSON() ([]byte, error) {
+	return json.Marshal(struct {
+		Attribute datatype.AttributeID `json:"attribute"`
+	}{v.ID})
+}
 
 // LogValue implements [slog.LogValuer] with what [AttributeValue.String]
 // shows.

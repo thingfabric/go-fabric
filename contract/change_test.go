@@ -6,6 +6,7 @@ package contract_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -68,26 +69,61 @@ func TestChangeValues(t *testing.T) {
 	}
 }
 
-// TestChangeShowsNoValue: a Change or an entry of it that is printed or
-// logged names its attributes and none of its values.
+// TestChangeShowsNoValue: a Change or an entry of it names its attributes and
+// none of its values, whatever prints, logs or marshals it: alone, in a struct
+// or in a slice.
 func TestChangeShowsNoValue(t *testing.T) {
 	t.Parallel()
 	const secret, former = "s3cret", "f0rmer"
 	c := contract.Change{Attributes: []datatype.AttributeID{0x1F}, Origin: contract.OriginCommand, Values: []contract.AttributeValue{
 		{ID: 0x1F, New: []string{secret}, Old: former, HasOld: true},
 	}}
-	inside := struct{ Change contract.Change }{c}
-	var out bytes.Buffer
-	for _, v := range []any{c, &c, inside, c.Values, c.Values[0]} {
-		fmt.Fprintf(&out, "%v %+v %s\n", v, v, v)
+	outputs := map[string]func(v any) string{
+		"json": func(v any) string {
+			out, err := json.Marshal(v)
+			if err != nil {
+				t.Error(err)
+			}
+			return string(out)
+		},
+		"slog text": func(v any) string {
+			var out bytes.Buffer
+			slog.New(slog.NewTextHandler(&out, nil)).Info("changed", "v", v)
+			return out.String()
+		},
+		"slog json": func(v any) string {
+			var out bytes.Buffer
+			slog.New(slog.NewJSONHandler(&out, nil)).Info("changed", "v", v)
+			return out.String()
+		},
 	}
-	for _, h := range []slog.Handler{slog.NewTextHandler(&out, nil), slog.NewJSONHandler(&out, nil)} {
-		slog.New(h).Info("changed", "change", c, "value", c.Values[0])
+	for _, verb := range []string{"%v", "%+v", "%s", "%q", "%x", "%#v", "%d"} {
+		outputs[verb] = func(v any) string { return fmt.Sprintf(verb, v) }
 	}
-	if s := out.String(); strings.Contains(s, secret) || strings.Contains(s, former) {
-		t.Errorf("a value is shown:\n%s", s)
+	for name, show := range outputs {
+		for _, v := range []any{
+			c, &c,
+			struct{ Change contract.Change }{c},
+			[]contract.Change{c},
+			c.Values[0], &c.Values[0],
+			struct{ Value contract.AttributeValue }{c.Values[0]},
+			c.Values,
+		} {
+			s := show(v)
+			for _, hidden := range []string{secret, former, fmt.Sprintf("%x", secret), fmt.Sprintf("%x", former)} {
+				if strings.Contains(s, hidden) {
+					t.Errorf("%s shows a value of a %T: %s", name, v, s)
+				}
+			}
+			if !strings.Contains(s, "31") {
+				t.Errorf("%s of a %T does not name the attribute: %s", name, v, s)
+			}
+		}
 	}
-	if s := c.String(); s != "{attributes:[31] origin:command values:1}" {
-		t.Errorf("String() = %q", s)
+	if s := fmt.Sprintf("%#v", c); s != "{attributes:[31] origin:command values:1}" {
+		t.Errorf("%%#v = %q", s)
+	}
+	if out, err := json.Marshal(c); err != nil || string(out) != `{"attributes":[31],"origin":"command","values":1}` {
+		t.Errorf("json %s, %v", out, err)
 	}
 }
