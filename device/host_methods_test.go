@@ -101,6 +101,7 @@ import (
 	h_ta "thingfabric.dev/go-fabric/cluster/spec/temperaturealarm"
 	h_tc "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
 	h_thermostat "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	h_tm "thingfabric.dev/go-fabric/cluster/spec/thermostatmode"
 	h_tui "thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
 	h_tbrm "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
 	h_tnd "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
@@ -280,6 +281,7 @@ var hostCases = map[uint32]hostCase{
 	uint32(h_evsem.ClusterID): {kit: kitOf[*modebase.Server](), covered: modeCovered},
 	uint32(h_whm.ClusterID):   {kit: kitOf[*modebase.Server](), covered: modeCovered},
 	uint32(h_demm.ClusterID):  {kit: kitOf[*modebase.Server](), covered: modeCovered},
+	uint32(h_tm.ClusterID):    {kit: kitOf[*modebase.Server](), covered: modeCovered},
 	// The OperationalState derivations (cluster/opstate).
 	uint32(h_op.ClusterID):    {kit: kitOf[*opstate.Server](), covered: opstateCovered},
 	uint32(h_rvcop.ClusterID): {kit: kitOf[*opstate.Server](), covered: opstateCovered},

@@ -196,6 +196,7 @@ func TestTypedServer(t *testing.T) {
 	if err := decl.Attach(other); !errors.Is(err, specserver.ErrWrongCluster) {
 		t.Errorf("Declare: hooks on a server of another cluster: %v", err)
 	}
+	var _ ModeChanger = d.ModeChanger
 	// Every handler declared: each is installed, and refused by the
 	// empty definition's AcceptedCommandList.
 	all := d

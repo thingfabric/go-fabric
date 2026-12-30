@@ -365,6 +365,7 @@ cluster/spec/thermostatmode.Declare.HandleChangeToMode
 cluster/spec/thermostatmode.Declare.HandleChangeToModeByCoreTag
 cluster/spec/thermostatmode.Declare.HostServer
 cluster/spec/thermostatmode.Declare.Initial
+cluster/spec/thermostatmode.Declare.ModeChanger
 cluster/spec/thermostatmode.Declare.NoFeatures
 cluster/spec/thermostatmode.Declare.OnWrite
 cluster/spec/thermostatmode.Definition
@@ -379,6 +380,8 @@ cluster/spec/thermostatmode.ModeChangeStatusGenericFailure
 cluster/spec/thermostatmode.ModeChangeStatusInvalidInMode
 cluster/spec/thermostatmode.ModeChangeStatusSuccess
 cluster/spec/thermostatmode.ModeChangeStatusUnsupportedMode
+cluster/spec/thermostatmode.ModeChanger
+cluster/spec/thermostatmode.ModeChanger.ChangeToMode
 cluster/spec/thermostatmode.ModeOptionStruct
 cluster/spec/thermostatmode.ModeOptionStruct.Clone
 cluster/spec/thermostatmode.ModeOptionStruct.DecodeTLV

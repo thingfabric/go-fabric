@@ -513,6 +513,7 @@ var ports = map[string]portSet{
 	"EnergyEvseMode":             modeChanger,
 	"WaterHeaterMode":            modeChanger,
 	"DeviceEnergyManagementMode": modeChanger,
+	"ThermostatMode":             modeChanger,
 }
 
 // declaration renders the Declare section of server_gen.go.

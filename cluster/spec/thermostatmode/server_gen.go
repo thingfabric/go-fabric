@@ -241,6 +241,22 @@ func (s *Server) HandleChangeToModeByCoreTag(fn func(ctx context.Context, req Ch
 	return specserver.Handle(s.Underlying(), CmdChangeToModeByCoreTag, fn)
 }
 
+// ModeChanger moves the device to a supported mode other than the
+// current one: ModeChangeStatusSuccess makes newMode the CurrentMode,
+// any other ModeChangeStatus — the cluster's or a manufacturer's
+// code — is the response's with text for the user; an
+// error answers its status, FAILURE without one. The kit's ModeBase
+// server runs on it
+// (cluster/modebase).
+//
+// Every method takes the context of the server's work that calls it,
+// first: a read's or a command's with its cancellation, which ends
+// with the request or the bridge's stop; a timer's with the values of
+// the request that armed it, else the server's run values.
+type ModeChanger interface {
+	ChangeToMode(ctx context.Context, newMode uint8) (status ModeChangeStatus, text string, err error)
+}
+
 // Commands selects optional commands of the ThermostatMode cluster a Declare
 // accepts beyond the ones its selection mandates: one field per request
 // command of [Definition].
@@ -293,6 +309,8 @@ type Declare struct {
 	// HandleChangeToModeByCoreTag handles the ChangeToModeByCoreTag command in place of the server
 	// (Server.HandleChangeToModeByCoreTag), inline; an optional command it handles is accepted.
 	HandleChangeToModeByCoreTag func(ctx context.Context, req ChangeToModeByCoreTagRequest) (ChangeToModeResponse, error)
+	// ModeChanger is the host port the kit's server runs on ([ModeChanger]).
+	ModeChanger ModeChanger
 	// HostServer is the host's own server for the cluster, mounted in
 	// place of the kit's — also for a cluster the device type does not
 	// list. The hooks above go on it; Initial, Features, the ports and the
@@ -310,6 +328,7 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 	if d.OnWrite != nil {
 		decl.Attach = d.attach
 	}
+	decl.KitOnly = d.ModeChanger != nil
 	decl.Features, decl.HasFeatures = uint32(d.Features), d.Features != 0 || d.NoFeatures
 	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands.ids()...)
 	if d.HandleChangeToMode != nil {

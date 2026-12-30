@@ -24,6 +24,7 @@ import (
 	rvccdef "thingfabric.dev/go-fabric/cluster/spec/rvccleanmode"
 	rvcopdef "thingfabric.dev/go-fabric/cluster/spec/rvcoperationalstate"
 	rvcrdef "thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
+	tmdef "thingfabric.dev/go-fabric/cluster/spec/thermostatmode"
 	whmdef "thingfabric.dev/go-fabric/cluster/spec/waterheatermode"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
@@ -216,6 +217,7 @@ func portCases() (cases []struct {
 					Initial:     demmdef.Patch{SupportedModes: modes(mk, modebase.DemTagNoOptimization, modebase.DemTagLocalOptimization, modebase.DemTagGridOptimization)},
 				})
 		}, (*modebase.Server)(nil)},
+		{tmdef.ClusterID, thermostatModeDevice, (*modebase.Server)(nil)},
 	}
 }
 

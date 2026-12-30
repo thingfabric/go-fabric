@@ -27,6 +27,7 @@ import (
 	rtccdef "thingfabric.dev/go-fabric/cluster/spec/refrigeratorandtemperaturecontrolledcabinetmode"
 	rvccdef "thingfabric.dev/go-fabric/cluster/spec/rvccleanmode"
 	rvcrdef "thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
+	tmdef "thingfabric.dev/go-fabric/cluster/spec/thermostatmode"
 	whmdef "thingfabric.dev/go-fabric/cluster/spec/waterheatermode"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -79,6 +80,10 @@ var modeDefaults = map[datatype.ClusterID]serverFactory{
 	demmdef.ClusterID: modeServer(modebase.NewDeviceEnergyManagementMode, func(p any) modebase.ModeChanger {
 		d, _ := p.(demmdef.Declare)
 		return modeChangerOf[demmdef.ModeChangeStatus](d.ModeChanger)
+	}),
+	tmdef.ClusterID: modeServer(modebase.NewThermostatMode, func(p any) modebase.ModeChanger {
+		d, _ := p.(tmdef.Declare)
+		return modeChangerOf[tmdef.ModeChangeStatus](d.ModeChanger)
 	}),
 }
 
@@ -215,7 +220,8 @@ func modeChangerOf[S ~uint8](p modePort[S]) modebase.ModeChanger {
 }
 
 // modeServer is the factory of a ModeBase derivation's server on the
-// declared ModeChanger, with SupportedModes and CurrentMode from the
+// declared ModeChanger, with SupportedModes, CurrentMode and
+// ThermostatMode's CoreModeTags from the
 // declaration's Initial — matter.js's ModeBase servers
 // (packages/node/src/behaviors/<derivation>-mode/*ModeServer.ts), whose modes
 // the device type's application states.
@@ -232,6 +238,10 @@ func modeServer(newServer func(modebase.Config) (*modebase.Server, error), port 
 		}
 		if v, ok := consume8(b.initial, modeAttrCurrentMode); ok {
 			cfg.CurrentMode = v
+		}
+		if v, ok := b.initial[tmdef.AttrCoreModeTags].([]uint16); ok {
+			delete(b.initial, tmdef.AttrCoreModeTags)
+			cfg.CoreModeTags = v
 		}
 		return newServer(cfg)
 	}

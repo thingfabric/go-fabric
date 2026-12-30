@@ -7,8 +7,8 @@
 // RvcRunMode (0x0054, mandatory on RoboticVacuumCleaner), RvcCleanMode
 // (0x0055), DishwasherMode (0x0059), OvenMode, MicrowaveOvenMode,
 // RefrigeratorAndTemperatureControlledCabinetMode, EnergyEvseMode,
-// WaterHeaterMode and DeviceEnergyManagementMode (ids from their
-// generated definitions).
+// WaterHeaterMode, DeviceEnergyManagementMode and, from Matter 1.7 on,
+// ThermostatMode (ids from their generated definitions).
 //
 // ModeSelect (0x0050) is not a ModeBase cluster and stays in
 // cluster/modeselect.
@@ -42,11 +42,16 @@
 //     [ModeChanger] — matter.js's default sets CurrentMode at once; a
 //     device decides here, and may refuse with GenericFailure,
 //     InvalidInMode or a derivation's own status (Stuck, BatteryLow,
-//     CleaningInProgress, …). On Success CurrentMode becomes NewMode.
+//     CleaningInProgress, …). On Success CurrentMode becomes NewMode;
+//   - ThermostatMode with COREMODES serves CoreModeTags and answers
+//     ChangeToModeByCoreTag: UnsupportedMode for a tag not in the list,
+//     otherwise a change to the first supported mode that carries it, unless
+//     CurrentMode does already. The rest is ChangeToMode's.
 //
 // StartUpMode and OnMode — and with OnMode the DEPONOFF feature — are
-// disallowed ("X") by every derivation served here in Matter 1.6.1, so
-// they are neither served nor configurable. MicrowaveOvenMode's
+// disallowed ("X") by every derivation of Matter 1.6.1, so
+// they are neither served nor configurable. ThermostatMode's StartUpMode is
+// optional and not served either. MicrowaveOvenMode's
 // definition also disallows ChangeToMode and its response: that server
 // accepts no command and needs no [ModeChanger].
 //
@@ -61,7 +66,7 @@
 // (cluster/spec/laundrywashermode, rvcrunmode, rvccleanmode,
 // dishwashermode, ovenmode, refrigeratorandtemperaturecontrolledcabinetmode,
 // microwaveovenmode, energyevsemode, waterheatermode,
-// deviceenergymanagementmode; ADR 0013): the ids, the tag and status values, the
+// deviceenergymanagementmode, thermostatmode; ADR 0013): the ids, the tag and status values, the
 // attribute, command and event lists, FeatureMap, ClusterRevision, the
 // feature check and the write answers come from it. The rules above are
 // what this package adds, as matter.js's mode servers add them.
@@ -87,6 +92,7 @@ import (
 	rtcc "thingfabric.dev/go-fabric/cluster/spec/refrigeratorandtemperaturecontrolledcabinetmode"
 	"thingfabric.dev/go-fabric/cluster/spec/rvccleanmode"
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
+	"thingfabric.dev/go-fabric/cluster/spec/thermostatmode"
 	"thingfabric.dev/go-fabric/cluster/spec/waterheatermode"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
@@ -105,8 +111,9 @@ import (
 // RvcCleanMode/Enums.h:69 at the harness pin
 // 043d5633caf595cf69465d9fe9ae69d58b729ab9): the device changes modes
 // while the RVC Run Mode is not Idle. Without it RvcRunMode refuses a
-// change between two non-Idle modes itself (see [Server.MatterInvoke]). The other derivations define no feature; DEPONOFF
-// is "X" everywhere.
+// change between two non-Idle modes itself (see [Server.MatterInvoke]).
+// ThermostatMode has COREMODES. The other derivations define no feature;
+// DEPONOFF is "X" everywhere.
 type Feature uint32
 
 // Status is a ModeChangeStatus value: ModeBase's and the derivations' own
@@ -181,6 +188,11 @@ const (
 	DemTagDeviceOptimization = uint16(deviceenergymanagementmode.ModeTagDeviceOptimization)
 	DemTagLocalOptimization  = uint16(deviceenergymanagementmode.ModeTagLocalOptimization)
 	DemTagGridOptimization   = uint16(deviceenergymanagementmode.ModeTagGridOptimization)
+
+	ThermostatTagOff           = uint16(thermostatmode.ModeTagOff)
+	ThermostatTagCool          = uint16(thermostatmode.ModeTagCool)
+	ThermostatTagHeat          = uint16(thermostatmode.ModeTagHeat)
+	ThermostatTagEmergencyHeat = uint16(thermostatmode.ModeTagEmergencyHeat)
 )
 
 // ModeTag is one tag of a mode. MfgCode, when set, makes it a
@@ -201,7 +213,8 @@ type ModeOption struct {
 // other than the current one. Success makes NewMode the CurrentMode; any
 // other status is the response's — GenericFailure, InvalidInMode, a status
 // the derivation defines, or a product-specific one (0x80 and above) —
-// with text for the user. A Go error answers the invoke with FAILURE.
+// with text for the user. A Go error answers the invoke with FAILURE. A
+// ChangeToModeByCoreTag asks it with the mode the server found for the tag.
 type ModeChanger interface {
 	ChangeToMode(ctx context.Context, newMode uint8) (status Status, text string, err error)
 }
@@ -222,8 +235,13 @@ type Config struct {
 	// is logged as a warning on Logger.
 	CurrentMode uint8
 	// Features: DIRECTMODECH (Feature(rvcrunmode.FeatureDirectModeChange)) on
-	// RvcRunMode / RvcCleanMode.
+	// RvcRunMode / RvcCleanMode, COREMODES
+	// (Feature(thermostatmode.FeatureCoreModes)) on ThermostatMode.
 	Features Feature
+	// CoreModeTags are the tags ChangeToModeByCoreTag takes, fixed for the
+	// server's life (quality F): 1 to 16, none twice, each one a standard tag
+	// of a supported mode. Required with COREMODES, refused without it.
+	CoreModeTags []uint16
 	// Logger receives the server's warnings; nil is [slog.Default].
 	Logger *slog.Logger
 }
@@ -243,6 +261,7 @@ var (
 	ErrRequiredTag       = errors.New("modebase: supportedModes lacks a tag the cluster requires")
 	ErrExclusiveTags     = errors.New("modebase: a mode of supportedModes has more than one of the tags Idle, Cleaning and Mapping")
 	ErrTagCombination    = errors.New("modebase: supportedModes combine tags the cluster forbids together")
+	ErrCoreModeTags      = errors.New("modebase: coreModeTags do not fit the cluster")
 	ErrUnsupportedMode   = errors.New("modebase: can not use unsupported mode")
 	ErrInvalidHostStatus = errors.New("modebase: the mode changer answered a reserved status")
 )
@@ -280,6 +299,9 @@ var (
 	waterHeaterKind = kind{waterheatermode.Definition, waterheatermode.ModeChangeStatusDef, checkWaterHeater, waterheatermodeModes, waterheatermodeResponse, nil, nil}
 	demKind         = kind{deviceenergymanagementmode.Definition, deviceenergymanagementmode.ModeChangeStatusDef, checkDeviceEnergyManagement, deviceenergymanagementmodeModes, deviceenergymanagementmodeResponse, nil, nil}
 )
+
+// thermostatKind adds no rule for SupportedModes to the schema's.
+var thermostatKind = kind{thermostatmode.Definition, thermostatmode.ModeChangeStatusDef, func([]ModeOption) error { return nil }, thermostatmodeModes, thermostatmodeResponse, nil, nil}
 
 // The per-derivation builders of [kind]: the same ModeBase shapes, each in
 // its derivation's generated types.
@@ -440,6 +462,22 @@ func deviceenergymanagementmodeResponse(status Status, text string) any {
 	return deviceenergymanagementmode.ChangeToModeResponse{Status: deviceenergymanagementmode.ModeChangeStatus(status), StatusText: text}
 }
 
+func thermostatmodeModes(modes []ModeOption) any {
+	out := make([]thermostatmode.ModeOptionStruct, len(modes))
+	for i, m := range modes {
+		tags := make([]thermostatmode.ModeTagStruct, len(m.Tags))
+		for j, t := range m.Tags {
+			tags[j] = thermostatmode.ModeTagStruct{MfgCode: t.MfgCode, Value: thermostatmode.ModeTag(t.Value)}
+		}
+		out[i] = thermostatmode.ModeOptionStruct{Label: m.Label, Mode: m.Mode, ModeTags: tags}
+	}
+	return out
+}
+
+func thermostatmodeResponse(status Status, text string) any {
+	return thermostatmode.ChangeToModeResponse{Status: thermostatmode.ModeChangeStatus(status), StatusText: text}
+}
+
 func hasTag(m ModeOption, values ...uint16) bool {
 	return slices.ContainsFunc(m.Tags, func(t ModeTag) bool { return slices.Contains(values, t.Value) })
 }
@@ -585,6 +623,8 @@ type Server struct {
 	srv     *specserver.Server
 	changer ModeChanger
 	modes   []ModeOption
+	// coreTags is CoreModeTags, nil without COREMODES.
+	coreTags []uint16
 
 	// cmd serialises ChangeToMode: the read of CurrentMode, its checks,
 	// the host's change and the store are one step.
@@ -600,7 +640,7 @@ type modeSource struct{ s *Server }
 // MatterAttribute implements [specserver.Source].
 func (m modeSource) MatterAttribute(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
-	case rvcrunmode.AttrSupportedModes, rvcrunmode.AttrCurrentMode:
+	case rvcrunmode.AttrSupportedModes, rvcrunmode.AttrCurrentMode, thermostatmode.AttrCoreModeTags:
 		return m.s.MatterRead(contract.WithSubject(ctx, contract.InternalSubject()), attrID)
 	}
 	return nil, false
@@ -694,6 +734,16 @@ func NewDeviceEnergyManagementMode(cfg Config) (*Server, error) {
 	return newServer(demKind, cfg)
 }
 
+// NewThermostatMode builds a ThermostatMode (0x0063) server, a cluster of
+// Matter 1.7: an earlier version has no definition for it
+// ([specserver.ErrNoDefinition]).
+func NewThermostatMode(cfg Config) (*Server, error) {
+	if err := versiondef.Check(cfg.Version, "modebase.Config"); err != nil {
+		return nil, err
+	}
+	return newServer(thermostatKind, cfg)
+}
+
 func newServer(k kind, cfg Config) (*Server, error) {
 	k.def, k.statuses = k.define(cfg.Version), k.defineStatuses(cfg.Version)
 	// An undefined bit, or DEPONOFF — "X" in every derivation served here.
@@ -716,10 +766,17 @@ func newServer(k kind, cfg Config) (*Server, error) {
 	for i, m := range cfg.SupportedModes {
 		modes[i] = ModeOption{Label: m.Label, Mode: m.Mode, Tags: slices.Clone(m.Tags)}
 	}
-	s := &Server{profile: cfg.Version, k: k, bounds: b, changer: cfg.Changer, modes: modes, current: cfg.CurrentMode}
+	byCoreTag := inst.Accepts(thermostatmode.CmdChangeToModeByCoreTag)
+	if err := checkCoreTags(k.def, cfg, byCoreTag); err != nil {
+		return nil, err
+	}
+	s := &Server{profile: cfg.Version, k: k, bounds: b, changer: cfg.Changer, modes: modes, coreTags: slices.Clone(cfg.CoreModeTags), current: cfg.CurrentMode}
 	sc := specserver.Config{Source: modeSource{s}}
 	if accepts {
 		sc.Handlers = map[datatype.CommandID]specserver.CommandHandler{rvcrunmode.CmdChangeToMode: s.changeToMode}
+	}
+	if byCoreTag {
+		sc.Handlers[thermostatmode.CmdChangeToModeByCoreTag] = s.changeToModeByCoreTag
 	}
 	srv, err := specserver.New(k.def, specserver.Selection{Features: uint32(cfg.Features)}, sc)
 	if err != nil {
@@ -837,6 +894,32 @@ func checkModes(modes []ModeOption, b bounds) error {
 	return nil
 }
 
+// checkCoreTags validates CoreModeTags: with COREMODES the list its
+// definition bounds ("1 to 16"), a value once, and each of them a standard tag
+// of a supported mode, so that ChangeToModeByCoreTag always finds a mode;
+// without the feature none.
+func checkCoreTags(def *spec.Cluster, cfg Config, served bool) error {
+	if !served {
+		if len(cfg.CoreModeTags) > 0 {
+			return fmt.Errorf("%w: %s serves none without COREMODES", ErrCoreModeTags, def.Name)
+		}
+		return nil
+	}
+	lo, hi := constraintBounds(def.Attribute(thermostatmode.AttrCoreModeTags).Constraint)
+	if n := len(cfg.CoreModeTags); n < lo || n > hi {
+		return fmt.Errorf("%w: %d tags, want %d to %d", ErrCoreModeTags, n, lo, hi)
+	}
+	for i, tag := range cfg.CoreModeTags {
+		if slices.Contains(cfg.CoreModeTags[:i], tag) {
+			return fmt.Errorf("%w: tag 0x%04X twice", ErrCoreModeTags, tag)
+		}
+		if !someMode(cfg.SupportedModes, func(m ModeOption) bool { return hasStandardTag(m, tag) }) {
+			return fmt.Errorf("%w: no supported mode has the tag 0x%04X", ErrCoreModeTags, tag)
+		}
+	}
+	return nil
+}
+
 func sameTag(a, b ModeTag) bool {
 	return a.Value == b.Value && (a.MfgCode == nil) == (b.MfgCode == nil) && (a.MfgCode == nil || *a.MfgCode == *b.MfgCode)
 }
@@ -876,6 +959,11 @@ func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (a
 	switch attrID {
 	case rvcrunmode.AttrSupportedModes:
 		return s.k.supportedModes(s.modes), true
+	case thermostatmode.AttrCoreModeTags:
+		if s.coreTags == nil {
+			return nil, false
+		}
+		return slices.Clone(s.coreTags), true
 	case rvcrunmode.AttrCurrentMode:
 		s.mu.Lock()
 		defer s.mu.Unlock()
@@ -885,7 +973,7 @@ func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (a
 }
 
 // MatterWrite refuses every write: SupportedModes and CurrentMode are
-// read-only, StartUpMode and OnMode are not served. The definition
+// read-only as CoreModeTags is, StartUpMode and OnMode are not served. The definition
 // answers each with its status.
 func (s *Server) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	_, err := s.inst.ValidateWrite(attrID, value, nil)
@@ -895,7 +983,8 @@ func (s *Server) MatterWrite(_ context.Context, attrID datatype.AttributeID, val
 	return nil, nil
 }
 
-// MatterInvoke answers ChangeToMode with a ChangeToModeResponse where the
+// MatterInvoke answers ChangeToMode, and ThermostatMode's
+// ChangeToModeByCoreTag, with a ChangeToModeResponse where the
 // definition accepts it (MicrowaveOvenMode's does not): the request held
 // to the definition, then a host's handler ([specserver.SelfHeld.Handle]) or
 // the server's own logic, the response checked ([specserver.InvokeHeld]).
@@ -914,6 +1003,40 @@ func (s *Server) changeToMode(ctx context.Context, fields any) (any, error) {
 	}
 	s.cmd.Lock()
 	defer s.cmd.Unlock()
+	return s.moveTo(ctx, newMode)
+}
+
+// changeToModeByCoreTag is the server's own ChangeToModeByCoreTag. A tag that
+// CoreModeTags does not list answers UnsupportedMode; CurrentMode stays when
+// it carries the tag, otherwise the first supported mode with it is the new
+// one, and from there on it is a ChangeToMode: the host's [ModeChanger] moves
+// the device or refuses. chip's application may name another mode for the tag,
+// and is asked when CurrentMode stays as well; here the port is asked for a
+// change only. Mirrors connectedhomeip
+// src/app/clusters/mode-base-server/ModeBaseCluster.cpp:430-490 at 043d5633.
+func (s *Server) changeToModeByCoreTag(ctx context.Context, fields any) (any, error) {
+	req, ok := specserver.RequestOf[thermostatmode.ChangeToModeByCoreTagRequest](fields)
+	if !ok {
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "modebase: ChangeToModeByCoreTag fields %T", fields)
+	}
+	tag := req.NewModeTag
+	if !slices.Contains(s.coreTags, tag) {
+		return s.k.response(Status(rvcrunmode.ModeChangeStatusUnsupportedMode), fmt.Sprintf("Unsupported core mode tag: 0x%04X", tag)), nil
+	}
+	s.cmd.Lock()
+	defer s.cmd.Unlock()
+	s.mu.Lock()
+	newMode := s.current
+	s.mu.Unlock()
+	if !s.modeHasTag(newMode, tag) {
+		// checkCoreTags has found one.
+		newMode = s.modes[slices.IndexFunc(s.modes, func(m ModeOption) bool { return hasStandardTag(m, tag) })].Mode
+	}
+	return s.moveTo(ctx, newMode)
+}
+
+// moveTo is the change to newMode a command asks for; s.cmd is held.
+func (s *Server) moveTo(ctx context.Context, newMode uint8) (any, error) {
 	s.mu.Lock()
 	current := s.current
 	s.mu.Unlock()
@@ -966,10 +1089,16 @@ func (s *Server) runModeLocked(current, newMode uint8) bool {
 func (s *Server) modeHasTag(mode uint8, tag uint16) bool {
 	for _, m := range s.modes {
 		if m.Mode == mode {
-			return slices.ContainsFunc(m.Tags, func(t ModeTag) bool { return t.MfgCode == nil && t.Value == tag })
+			return hasStandardTag(m, tag)
 		}
 	}
 	return false
+}
+
+// hasStandardTag reports whether m carries the tag without a manufacturer's
+// code.
+func hasStandardTag(m ModeOption, tag uint16) bool {
+	return slices.ContainsFunc(m.Tags, func(t ModeTag) bool { return t.MfgCode == nil && t.Value == tag })
 }
 
 // changeToModeRequest reads the request the bridge hands over: the
@@ -996,6 +1125,7 @@ var newModeOf = []func(any) (uint8, bool){
 	modeOf[energyevsemode.ChangeToModeRequest](func(r energyevsemode.ChangeToModeRequest) uint8 { return r.NewMode }),
 	modeOf[waterheatermode.ChangeToModeRequest](func(r waterheatermode.ChangeToModeRequest) uint8 { return r.NewMode }),
 	modeOf[deviceenergymanagementmode.ChangeToModeRequest](func(r deviceenergymanagementmode.ChangeToModeRequest) uint8 { return r.NewMode }),
+	modeOf[thermostatmode.ChangeToModeRequest](func(r thermostatmode.ChangeToModeRequest) uint8 { return r.NewMode }),
 }
 
 // modeOf adapts one generated request type, by value or by pointer
