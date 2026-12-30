@@ -17,7 +17,7 @@ import (
 // TestSceneRecallTakesTheClosestMode: the mode a scene names, or the
 // supported one closest to it, the lower of two as close; nothing for the
 // mode the device is in, for a scene without CurrentMode and for a device
-// without modes (ModeSelectCluster.cpp:45-58 ClosestSupportedMode, :339-370
+// without modes (ModeSelectCluster.cpp:45-60 ClosestSupportedMode, :339-374
 // ApplyScene at 043d5633).
 func TestSceneRecallTakesTheClosestMode(t *testing.T) {
 	t.Parallel()

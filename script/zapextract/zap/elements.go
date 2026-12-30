@@ -471,8 +471,9 @@ func (x *extractor) newElement(c *preview.Cluster, n *Node, kind string, id uint
 		v.Fields = append(v.Fields, f)
 	}
 	if kind == "event" && v.Access.Fabric == "S" {
-		// The base ends every fabric-sensitive event with the fabric it goes
-		// to; the XML states the flag alone.
+		// A fabric-sensitive event ends with the fabric it goes to, as in the
+		// base (all of its events but AccountLogin's LoggedOut) and in
+		// connectedhomeip's generated events; the XML states the flag alone.
 		v.Fields = append(v.Fields, clone(x.fabricIndex))
 		e.Sources["fields.FabricIndex"] = "base"
 	}

@@ -522,11 +522,17 @@ const timeReportDelta = 10
 // wire where the definition has them as quieter; where it does not, every
 // change does and nothing asks. A change to 0 is reported. Otherwise a command
 // reports a step of more than [timeReportDelta] tenths of a second and the
-// countdown nothing. What a controller writes or the host sets is reported.
+// countdown nothing. What a controller writes is reported, and so is the reset
+// to 0 when the level cluster switches the light.
 //
 // Mirrors connectedhomeip src/app/clusters/on-off-server/OnOffLightingCluster.cpp:222-246
-// (SetOnTime, SetOffWaitTime) and :294-328 (TimerFired) at 043d5633, with the
-// step of OnOffLightingCluster.h:109 (kValueDeltaReportTrigger). The caller holds s.mu.
+// (SetOnTime, SetOffWaitTime), :294-328 (TimerFired), :163-197 (WriteAttribute,
+// WriteImpl) and :262-292 (SetOnOffWithTimeReset) at 043d5633, with the
+// step of OnOffLightingCluster.h:109 (kValueDeltaReportTrigger).
+//
+// Every change the host sets is reported as well. That is this module's own: an
+// application there calls SetOnTime and SetOffWaitTime, which leave a small step out.
+// The caller holds s.mu.
 func (s *Server) reportsTime(origin contract.Origin, _ datatype.AttributeID, old, now any) bool {
 	was, _ := old.(uint16)
 	is, _ := now.(uint16)

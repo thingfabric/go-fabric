@@ -188,8 +188,8 @@
         }
       }
     },
-    "source": "src/app/clusters/device-energy-management-server/DeviceEnergyManagementCluster.cpp:838-934",
-    "note": "The base has the state for PA alone, which PRA excludes; the request of PRA is accepted in it and its cancel only in it."
+    "source": "src/app/clusters/device-energy-management-server/DeviceEnergyManagementCluster.cpp:840-935",
+    "note": "The base has the state for PA alone, which PRA excludes; the request of PRA is accepted in it and its cancel only in it. The certification test TC_DEM_2_11.py reads it while an adjustment runs (:149)."
   },
   {
     "key": "DeviceEnergyManagement.PowerRangeAdjustRequest.response",

@@ -782,9 +782,9 @@ func (m *Messages) presentedLocked(id []byte) bool {
 // presenter, or presented already, changes nothing and answers false.
 //
 // connectedhomeip leaves the report to the application too
-// (src/app/clusters/messages-server/MessagesCluster.cpp:90-100
+// (src/app/clusters/messages-server/MessagesCluster.cpp:90-106
 // LogMessageNotPresentedEvent, called by PresentOrSuppressMessage,
-// examples/tv-app/tv-common/clusters/messages/MessagesManager.cpp:291-311 at
+// examples/tv-app/tv-common/clusters/messages/MessagesManager.cpp:291-317 at
 // 043d5633).
 //
 // ctx is the host's, entered as [Messages.Presented] enters it.
