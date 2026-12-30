@@ -1,7 +1,7 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 13539,
-  "initializers": 450,
+  "entry_points": 13540,
+  "initializers": 451,
   "entry_packages": [
     ".",
     "bdx",
@@ -288,6 +288,7 @@
     "internal/valueenc",
     "internal/valuejson",
     "internal/versiondef",
+    "internal/versionseam",
     "internal/versiontest",
     "internal/wrapseam",
     "internal/writetx",
