@@ -100,3 +100,16 @@ func TestVersionProfilesAreTheSchemas(t *testing.T) {
 		t.Errorf("1.6 is served at %s (preview %t), the schema's newest level is %s", p.Level(), p.Preview(), levels[len(levels)-1])
 	}
 }
+
+// TestAbsentAtVersion: an element the version does not have is removed, a
+// device type kept, since it withholds its endpoint; both name the version.
+func TestAbsentAtVersion(t *testing.T) {
+	t.Parallel()
+	for kind, verdict := range map[surface.Kind]surface.Verdict{surface.KindCluster: surface.Remove, surface.KindDeviceType: surface.Keep} {
+		el := surface.Element{Endpoint: "lamp", Kind: kind, ID: 0x63}
+		d := surface.AbsentAtVersion(el, surface.Matter16)
+		if d.Element != el || d.Verdict != verdict || d.Policy != "version" || d.Reason.Code != surface.ReasonAbsentAtVersion || d.Reason.Detail != "1.6" {
+			t.Errorf("%v: %+v", kind, d)
+		}
+	}
+}

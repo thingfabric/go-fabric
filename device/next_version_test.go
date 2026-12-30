@@ -9,6 +9,9 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokeconcentrationmeasurement"
+	thermostatmodedef "thingfabric.dev/go-fabric/cluster/spec/thermostatmode"
+	uidef "thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -156,5 +159,52 @@ func checkServesDefinition(t *testing.T, device string, srv contract.ClusterServ
 		if def.Event(id) == nil {
 			t.Errorf("%s: %s lists event 0x%02X, which the version does not have", device, def.Name, id)
 		}
+	}
+}
+
+// TestTheNextVersionsAccessors: the accessor of a cluster only the next
+// version's device type lists is the device's server there, and nil at the
+// current version, for the same declaration.
+func TestTheNextVersionsAccessors(t *testing.T) {
+	t.Parallel()
+	versiontest.NextProfile()
+	modes := thermostatmodedef.Declare{Initial: thermostatmodedef.Patch{
+		SupportedModes: &[]thermostatmodedef.ModeOptionStruct{
+			{Label: "Off", ModeTags: []thermostatmodedef.ModeTagStruct{{Value: thermostatmodedef.ModeTagOff}}},
+			{Label: "Heat", Mode: 1, ModeTags: []thermostatmodedef.ModeTagStruct{{Value: thermostatmodedef.ModeTagHeat}}},
+		},
+		CurrentMode: new(uint8(1)),
+	}}
+	smoke := smokedef.Declare{Features: smokedef.FeatureLevelIndication, Initial: smokedef.Patch{
+		LevelValue: new(smokedef.LevelValueLow), MeasurementMedium: new(smokedef.MeasurementMediumAir),
+	}}
+	for _, line := range []string{versiontest.Current, versiontest.Next} {
+		mounted := func(name string, got bool) {
+			t.Helper()
+			if got != (line == versiontest.Next) {
+				t.Errorf("Matter %s: %s is the device's server: %t", line, name, got)
+			}
+		}
+		thermostat, err := NewThermostat(t.Context(), optionsAt("Thermostat", line), append(testWith(t, "Thermostat"), modes)...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		mounted("Thermostat.ThermostatMode", thermostat.ThermostatMode() != nil)
+		conditioner, err := NewRoomAirConditioner(t.Context(), optionsAt("RoomAirConditioner", line), append(testWith(t, "RoomAirConditioner"), modes)...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		mounted("RoomAirConditioner.ThermostatMode", conditioner.ThermostatMode() != nil)
+		heater, err := NewWaterHeater(t.Context(), optionsAt("WaterHeater", line), append(testWith(t, "WaterHeater"), modes, uidef.Declare{})...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		mounted("WaterHeater.ThermostatMode", heater.ThermostatMode() != nil)
+		mounted("WaterHeater.ThermostatUserInterfaceConfiguration", heater.ThermostatUserInterfaceConfiguration() != nil)
+		alarm, err := NewSmokeCoAlarm(t.Context(), optionsAt("SmokeCoAlarm", line), append(testWith(t, "SmokeCoAlarm"), smoke)...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		mounted("SmokeCoAlarm.SmokeConcentrationMeasurement", alarm.SmokeConcentrationMeasurement() != nil)
 	}
 }

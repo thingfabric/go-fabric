@@ -29,6 +29,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 	for _, p := range []*schema.VersionProfile{versiontest.Of("1.7")} {
 		spectest.CheckDefinition(t, p, Definition(p))
 	}
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6")} {
+		if Definition(p) != nil {
+			t.Errorf("Matter %s has no such cluster, and there is a definition", p.Line())
+		}
+	}
 }
 
 // TestConstantsMatchTheDefinition holds the generated constants

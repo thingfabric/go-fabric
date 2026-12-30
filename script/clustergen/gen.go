@@ -2800,6 +2800,13 @@ func (g *generator) snapshotTest(w *writer, served bool) {
 			w.p("\tfor _, p := range []*schema.VersionProfile{%s} {", versionsOf(g.v.have()))
 			w.p("\t\tspectest.%s(t, p, Definition(p))", check)
 			w.p("\t}")
+			if lack := slices.DeleteFunc(slices.Clone(g.v.lines), func(l string) bool { return g.v.gens[l] != nil }); len(lack) > 0 {
+				w.p("\tfor _, p := range []*schema.VersionProfile{%s} {", versionsOf(lack))
+				w.p("\t\tif Definition(p) != nil {")
+				w.p("\t\t\tt.Errorf(\"Matter %%s has no such cluster, and there is a definition\", p.Line())")
+				w.p("\t\t}")
+				w.p("\t}")
+			}
 		}
 		w.p("}")
 	}
@@ -2948,6 +2955,9 @@ func (g *generator) roundTrips() []string {
 		trips = append(trips, fmt.Sprintf("\tspectest.RoundTrip(t, %s, spec.DecodeStruct[%s])", g.sample(p, 0), p.goName))
 	}
 	for _, p := range g.payloads {
+		if g.noneShared(p) {
+			trips = append(trips, fmt.Sprintf("\tspectest.RoundTrip(t, %s, spec.DecodeStruct[%s])", g.sample(p, 0), p.goName))
+		}
 		switch {
 		case p.response != nil:
 			trips = append(trips, fmt.Sprintf("\tspectest.RoundTripCommand(t, %s, Cmd%s, spec.Response, %s)", g.held(), exportName(p.command.Name), g.sample(p, 0)))
@@ -2969,6 +2979,14 @@ func (g *generator) roundTrips() []string {
 		trips = append(trips, fmt.Sprintf("\tspectest.RoundTripAttribute(t, %s, Attr%s, %s)", g.held(), exportName(a.Name), sample))
 	}
 	return trips
+}
+
+// noneShared reports whether every version has a decoder of its own of p, so
+// that no definition calls the type's DecodeTLV.
+func (g *generator) noneShared(p *payload) bool {
+	return g.v != nil && !slices.ContainsFunc(g.v.have(), func(line string) bool {
+		return g.v.gens[line].decoderOf[p.goName] == ""
+	})
 }
 
 // clones names every struct and payload writePayload gives a Clone, in

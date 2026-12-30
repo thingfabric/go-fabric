@@ -21,10 +21,13 @@ const MaxLevels = 8
 
 // Levels returns the levels, ascending, up to the newest patch of the newest
 // version the module serves ([VersionProfiles]).
-func Levels() []Level {
+func Levels() []Level { return listedLevels(versionProfiles) }
+
+// listedLevels is [Levels] for a module that serves these versions.
+func listedLevels(served []*VersionProfile) []Level {
 	out := slices.Clone(levels)
 	for _, l := range previewLevels {
-		if slices.ContainsFunc(versionProfiles, func(p *VersionProfile) bool { return p.level == l }) {
+		if slices.ContainsFunc(served, func(p *VersionProfile) bool { return p.level == l }) {
 			out = append(out, l)
 		}
 	}
