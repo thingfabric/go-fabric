@@ -47,9 +47,9 @@ of the endpoint, with a decision in the report.
 
 ## What a node does differently at 1.7
 
-At 1.7 a node also behaves as 1.7 asks: fewer reports while OnTime and OffWaitTime count down, grouped
-closure commands, scenes with CurrentHue and with ModeSelect, and MediaPlayback always with
-AvailableCommands and ContentInfo.
+At 1.7 a node also takes on the behaviour connectedhomeip's servers have at 1.7: fewer reports while
+OnTime and OffWaitTime count down, grouped closure commands, scenes with CurrentHue and with
+ModeSelect, and MediaPlayback always with AvailableCommands and ContentInfo.
 
 What needs the host has a port: `Messages.NotPresented`, the core tags of ThermostatMode, the critical
 protections of the thermostat, `DemPowerRangeManager`.
@@ -62,11 +62,10 @@ Every device type and every cluster of 1.6 is there at 1.7. Of what 1.7 adds, tw
 
 - **Clusters and device types no host of the module has a device for**, such as `ElectricalAlarm`,
   `Humidistat` or `AudioControl`. Go has no type for them, so nothing can be declared by mistake.
-- **Optional features** that need a port no host has a device for, or whose elements no source the
-  module may use describes. `spec.Cluster.Withheld` names each with its reason. A device that declares
-  one is refused with `spec.ErrFeatureWithheld` rather than served without it.
+- **Optional features** the module does not serve at 1.7. `spec.Cluster.Withheld` names each with its
+  reason. A device that declares one is refused with `spec.ErrFeatureWithheld` rather than served without it.
 
-`parity/preview/1.7.gaps.json` is the complete list, with the reason for each entry.
+`parity/preview/1.7.gaps.json` is the complete list; what is withheld has its reason there.
 
 One value is deliberately not that of 1.7: Groups stays the full server at revision 4, so that a
 controller without Groupcast can still use groups.

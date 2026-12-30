@@ -27,7 +27,7 @@
 AGENTS.md	bce0ea3f0294	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	5fbf564bb2c0	0
+CHANGELOG.md	4ed2e7bbf7ee	0
 CLA.md	1b9d6c99dcb0	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	7b317bbbfb95	0
@@ -1698,7 +1698,7 @@ cluster/energy/commoditytariff.go	2ffc6eca2a79	0
 cluster/energy/commoditytariff_parity_matterjs_test.go	3b16ab1b233d	0
 cluster/energy/commoditytariff_time_test.go	f3a8b11ee489	0
 cluster/energy/commoditytariff_typed.go	5ace3049e7d9	0
-cluster/energy/devicemanagement.go	9c16cf46dcb5	0
+cluster/energy/devicemanagement.go	f81841ee07ac	0
 cluster/energy/devicemanagement_lock_test.go	5612638e2266	0
 cluster/energy/devicemanagement_range_test.go	d0200c45e778	0
 cluster/energy/devicemanagement_test.go	74fbf95aa879	0
@@ -2018,7 +2018,7 @@ cluster/modeselect/must_server_internal_test.go	e71fda5bb1b2	0
 cluster/modeselect/must_server_test.go	e71fda5bb1b2	0
 cluster/modeselect/origin_test.go	732f4b0d885d	0
 cluster/modeselect/refusal_test.go	83dac820dcd1	0
-cluster/modeselect/scenes.go	9972137e5c99	0
+cluster/modeselect/scenes.go	8488bfe1de6d	0
 cluster/modeselect/scenes_test.go	6d4594fd2308	0
 cluster/modeselect/testdata/modeselect-wire-fixtures.json	5e89abd6560b	0
 cluster/modeselect/typed_coverage_test.go	78382926c55a	0
@@ -4103,7 +4103,7 @@ docs/getting-started/device.md	f6c4e4013341	0
 docs/guides/advanced-seams.md	55ac8caf6eaa	0
 docs/guides/ble-proxies.md	239630e5d93a	0
 docs/guides/camera.md	69ef0997871f	0
-docs/guides/choosing-a-matter-version.md	10117aabdc8f	0
+docs/guides/choosing-a-matter-version.md	f68035e6c966	0
 docs/guides/concurrency.md	f3018320daf3	0
 docs/guides/diagnostic-reports.md	521a50609550	0
 docs/guides/embed-in-a-daemon.md	13373490ef4b	0
@@ -5573,7 +5573,7 @@ node/window_generation_test.go	fc363a5640da	0
 node/window_on_demand_test.go	b2e1b8448d49	0
 node/window_salt_internal_test.go	7316aaea00fd	0
 node/wiring_internal_test.go	c2e3c72ecfff	0
-notes/parity/by_design.md	09f5882529d4	0
+notes/parity/by_design.md	8070d5e9bf5e	0
 notes/parity/controller_profiles.md	d3e730b6952b	0
 notes/parity/matter/README.md	81a9e082d2d0	0
 notes/parity/matter/dnssd-query-packets.ts	85a62a76c5d9	0
@@ -5587,7 +5587,7 @@ notes/parity/matter/generate-im-wire-fixtures.ts	afd9020c0b95	0
 notes/parity/matter/generate-modeselect-fixtures.ts	609badb0c35b	0
 notes/parity/matter/generate-session-params-fixtures.ts	485fd29b9718	0
 notes/parity/matter/generate-tlv-wire-fixtures.ts	5b57dc4f7eae	0
-notes/parity/matter_behaviour_findings.md	d9ee12e4632a	0
+notes/parity/matter_behaviour_findings.md	4e6cc835f3df	0
 notes/parity/matter_behaviour_findings_closed.md	1aa0d93d4499	0
 notes/parity/matterjs_tests.md	59e3dc74c497	0
 notes/parity/matterjsserver_tests.md	2126c51b3f58	0

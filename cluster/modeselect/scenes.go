@@ -50,8 +50,8 @@ func (s *Server) MatterInvalidatesScenes() bool { return s.scenesPort() != nil }
 // of connectedhomeip's ModeSelect server
 // (src/app/clusters/mode-select-server/ModeSelectCluster.cpp:45-60
 // ClosestSupportedMode, :339-374 ApplyScene at 043d5633). The host is asked only
-// for a change, as there (:181-195 UpdateCurrentMode), and a mode has no
-// transition, so transitionMs is not used. The error is the host's refusal,
+// for a change; connectedhomeip tells its application only of one (:181-195
+// UpdateCurrentMode). A mode has no transition, so transitionMs is not used. The error is the host's refusal,
 // which the scenes server logs (BD-Matter-Preview17-ModeSelectScenes).
 func (s *Server) MatterApplySceneValues(ctx context.Context, values map[datatype.AttributeID]uint64, _ uint32) error {
 	want, ok := values[msdef.AttrCurrentMode]

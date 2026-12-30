@@ -401,8 +401,10 @@ func (s *DeviceEnergyManagementServer) SetForecast(ctx context.Context, f *dem.F
 // as chip's delegate does (DeviceEnergyManagementDelegateImpl.cpp:1274-1377):
 // a Local opt-out over a Grid one, or the other way round, is OptOut; a
 // running power adjustment, pause or power range adjustment whose cause the new
-// state opts out of ends with cause UserOptOut, in that order; a forecast
-// adjusted for an opted-out cause returns to InternalOptimization.
+// state opts out of ends with cause UserOptOut, in that order; the range
+// adjustment ends also when the host refuses (notes/parity/by_design.md
+// BD-Matter-Preview17-PowerRangeEnd). A forecast adjusted for an opted-out cause
+// returns to InternalOptimization.
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers and events see it, and the call is not abortable.
@@ -899,7 +901,7 @@ func (s *DeviceEnergyManagementServer) cancelRangeLocked(ctx context.Context, tx
 
 // cancelPowerRangeAdjustRequest is HandleCancelPowerRangeAdjustRequest
 // (DeviceEnergyManagementCluster.cpp:912-935) over CancelPowerRangeAdjustRequest
-// (DeviceEnergyManagementDelegateImpl.cpp:1082-1098): without a running
+// (DeviceEnergyManagementDelegateImpl.cpp:1082-1100): without a running
 // adjustment, an ESAState the host set itself, it fails before the host is
 // asked.
 func (s *DeviceEnergyManagementServer) cancelPowerRangeAdjustRequest(ctx context.Context, _ any) (_ any, err error) {
