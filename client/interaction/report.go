@@ -95,8 +95,9 @@ type Report struct {
 	// (ClientSubscriptionHandler.ts:89, :112-114).
 	Session *exchange.Session
 	// Version is the profile of the Matter version the peer's data is
-	// described in ([PeerVersion] of Session): [Report.Values] hands its
-	// definition on.
+	// described in ([Interaction.PeerVersion]): [Report.Values] hands its
+	// definition on. A node's report has the node's, a version the report
+	// itself states included.
 	Version *schema.VersionProfile
 	// Attributes are the attribute values, in report order; [Report.Values]
 	// collects one cluster's for the generated <cluster>def.StateFrom.
@@ -166,19 +167,10 @@ type assembler struct {
 	chunks   int
 }
 
-// newAssembler collects a report that arrives over session.
-func newAssembler(session *exchange.Session, log *slog.Logger) *assembler {
-	return &assembler{report: &Report{Session: session, Version: PeerVersion(session)}, log: log}
-}
-
-// PeerVersion is the Matter version the data of session's peer is described
-// in ([schema.VersionProfileNearest]), from the SpecificationVersion the peer
-// states in the session parameters. A nil session is a peer that stated none.
-func PeerVersion(session *exchange.Session) *schema.VersionProfile {
-	if session == nil {
-		return schema.VersionProfileNearest(0)
-	}
-	return schema.VersionProfileNearest(session.Parameters().SpecificationVersion)
+// newAssembler collects a report that arrives over session from a peer
+// described in version.
+func newAssembler(session *exchange.Session, version *schema.VersionProfile, log *slog.Logger) *assembler {
+	return &assembler{report: &Report{Session: session, Version: version}, log: log}
 }
 
 // modelOf is the version whose model says how a request for an element is

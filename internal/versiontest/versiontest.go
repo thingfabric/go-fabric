@@ -53,6 +53,10 @@ const (
 	// PreviewDeviceTypeRevision is the revision it gives the device types
 	// RootNode, Aggregator, BridgedNode, OtaRequestor and OnOffLight.
 	PreviewDeviceTypeRevision uint16 = 97
+	// PreviewDeviceType is a device type only it has, an Aggregator but for
+	// its name.
+	PreviewDeviceType     datatype.DeviceTypeID = 0x0FFF
+	PreviewDeviceTypeName                       = "PreviewAggregator"
 )
 
 var addPreview = sync.OnceFunc(func() {
@@ -68,6 +72,9 @@ var addPreview = sync.OnceFunc(func() {
 			0x0013: PreviewDeviceTypeRevision, // BridgedNode
 			0x0012: PreviewDeviceTypeRevision, // OtaRequestor
 			0x0100: PreviewDeviceTypeRevision, // OnOffLight
+		},
+		AddedDeviceTypes: map[datatype.DeviceTypeID]versionseam.AddedDeviceType{
+			PreviewDeviceType: {Name: PreviewDeviceTypeName, As: 0x000E},
 		},
 	})
 })

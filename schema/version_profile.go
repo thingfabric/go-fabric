@@ -4,6 +4,7 @@
 package schema
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"maps"
@@ -133,7 +134,9 @@ func VersionProfileOf(line string) (*VersionProfile, bool) {
 // It says how a peer's data is read, never what may be sent to it: what a
 // peer has, its own lists state.
 func VersionProfileNearest(specificationVersion uint32) *VersionProfile {
-	return nearestProfile(versionProfiles, specificationVersion)
+	testPreviews.mu.RLock()
+	defer testPreviews.mu.RUnlock()
+	return nearestProfile(append(versionProfiles[:len(versionProfiles):len(versionProfiles)], testPreviews.ascending...), specificationVersion)
 }
 
 func nearestProfile(ascending []*VersionProfile, specificationVersion uint32) *VersionProfile {
@@ -149,8 +152,9 @@ func nearestProfile(ascending []*VersionProfile, specificationVersion uint32) *V
 // testPreviews are the versions a test added (internal/versionseam); empty
 // outside the module's tests.
 var testPreviews struct {
-	mu     sync.RWMutex
-	byLine map[string]*VersionProfile
+	mu        sync.RWMutex
+	byLine    map[string]*VersionProfile
+	ascending []*VersionProfile // by SpecificationVersion, each above the served ones
 }
 
 func init() {
@@ -162,6 +166,13 @@ func init() {
 		facts := base.tables
 		facts.deviceTypeRevisions = maps.Clone(facts.deviceTypeRevisions)
 		maps.Copy(facts.deviceTypeRevisions, v.DeviceTypes)
+		facts.deviceTypeDefinitions = maps.Clone(facts.deviceTypeDefinitions)
+		for id, added := range v.AddedDeviceTypes {
+			def := facts.deviceTypeDefinitions[added.As].clone()
+			def.ID, def.Name = id, added.Name
+			facts.deviceTypeDefinitions[id] = def
+			facts.deviceTypeRevisions[id] = 1
+		}
 		testPreviews.mu.Lock()
 		defer testPreviews.mu.Unlock()
 		if testPreviews.byLine == nil {
@@ -171,11 +182,18 @@ func init() {
 			return
 		}
 		versionseam.SetDefinitionLine(v.Line, base.line)
-		testPreviews.byLine[v.Line] = &VersionProfile{
+		preview := &VersionProfile{
 			line: v.Line, level: Level(v.Level), preview: true,
 			specificationVersion: v.SpecificationVersion, dataModelRevision: v.DataModelRevision,
 			interactionModelRevision: v.InteractionModelRevision,
 			tables:                   facts,
+		}
+		testPreviews.byLine[v.Line] = preview
+		if preview.specificationVersion > base.specificationVersion {
+			testPreviews.ascending = append(testPreviews.ascending, preview)
+			slices.SortFunc(testPreviews.ascending, func(a, b *VersionProfile) int {
+				return cmp.Compare(a.specificationVersion, b.specificationVersion)
+			})
 		}
 	}
 }

@@ -165,7 +165,7 @@ var ErrMalformedRequest = errors.New("interaction: malformed request")
 func (c *Interaction) Write(ctx context.Context, writes []WriteRequest, opts WriteOptions) (_ WriteStatuses, err error) {
 	ctx, sp := c.trace().Start(ctx, contract.SpanIMWrite, contract.SpanClient)
 	defer func() { endClient(sp, err) }()
-	req, err := formulateWrite(PeerVersion(c.Session()), writes, opts)
+	req, err := formulateWrite(c.PeerVersion(), writes, opts)
 	traceWrite(sp, writes, req, err)
 	if err != nil {
 		return nil, err

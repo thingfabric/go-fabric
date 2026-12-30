@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/transport/route"
 )
 
@@ -50,8 +51,9 @@ func (p *recordingProvider) VerifyReachability(context.Context) bool { return tr
 
 func (p *recordingProvider) Session() *exchange.Session { return nil }
 
-func (p *recordingProvider) Manager() *exchange.Manager { return nil }
-func (p *recordingProvider) Limits() PeerLimits         { return PeerLimits{} }
+func (p *recordingProvider) Manager() *exchange.Manager          { return nil }
+func (p *recordingProvider) PeerVersion() *schema.VersionProfile { return versiontest.Profile() }
+func (p *recordingProvider) Limits() PeerLimits                  { return PeerLimits{} }
 
 func (p *recordingProvider) Connect(context.Context, peer.ExchangeOptions) error { return nil }
 

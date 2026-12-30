@@ -106,7 +106,7 @@ func TestReportChargeBoundsTheHeap(t *testing.T) { //nolint:paralleltest // meas
 		// returns the chunk's charge.
 		hold func(t *testing.T, payload []byte) int
 	}
-	a := newAssembler(nil, nil)
+	a := newAssembler(nil, versiontest.Profile(), nil)
 	var entries []im.InvokeResponseEntry
 	report := func(t *testing.T, payload []byte) int {
 		t.Helper()
@@ -119,7 +119,7 @@ func TestReportChargeBoundsTheHeap(t *testing.T) { //nolint:paralleltest // meas
 	}
 	perChunk := func(t *testing.T, payload []byte) int { // one assembler a chunk, as measured
 		t.Helper()
-		a = newAssembler(nil, nil)
+		a = newAssembler(nil, versiontest.Profile(), nil)
 		return report(t, payload)
 	}
 	var kept []*assembler
@@ -138,7 +138,7 @@ func TestReportChargeBoundsTheHeap(t *testing.T) { //nolint:paralleltest // meas
 			return invokeCharge(p, &resp)
 		}},
 	} {
-		a, entries, kept = newAssembler(nil, nil), nil, nil
+		a, entries, kept = newAssembler(nil, versiontest.Profile(), nil), nil, nil
 		charged := 0
 		before := heapAlloc()
 		for range sh.chunks {

@@ -194,7 +194,7 @@ func (c *Interaction) Invoke(ctx context.Context, ep datatype.EndpointNumber, re
 	}
 	cmd := CommandRequest{Endpoint: ep, Request: req}
 	path := cmd.Path()
-	opts = opts.inferLargeMessage(PeerVersion(c.Session()), path)
+	opts = opts.inferLargeMessage(c.PeerVersion(), path)
 	if sp.Recording() {
 		sp.SetAttributes(
 			slog.Int(contract.TracePaths, 1),
@@ -204,7 +204,7 @@ func (c *Interaction) Invoke(ctx context.Context, ep datatype.EndpointNumber, re
 	}
 	// Batching buys nothing when the peer takes one path per invoke
 	// (ClientInteraction.ts:731-739).
-	if c.maxPathsPerInvoke() > 1 && batchable(PeerVersion(c.Session()), path, opts, c.provider.Manager().InteractionModelRevision()) {
+	if c.maxPathsPerInvoke() > 1 && batchable(c.PeerVersion(), path, opts, c.provider.Manager().InteractionModelRevision()) {
 		res, answered, err := c.invokeBatched(ctx, cmd, opts)
 		switch {
 		case err != nil:
@@ -302,7 +302,7 @@ func (c *Interaction) exchangeInvoke(ctx context.Context, sp tracing.Span, invok
 			if msg.ProtocolID != im.InteractionModelProtocolID || msg.Opcode != im.OpcodeInvokeResponse {
 				return
 			}
-			resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(msg.Payload), readFields(spec.DefinitionsOf(PeerVersion(m.x.Session()))))
+			resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(msg.Payload), readFields(spec.DefinitionsOf(c.PeerVersion())))
 			if err != nil {
 				return // the read below reports it
 			}
@@ -320,7 +320,7 @@ func (c *Interaction) exchangeInvoke(ctx context.Context, sp tracing.Span, invok
 	// (timedRequest = !!options.timed || !!timeout) and :140-143
 	// (timedRequest ||= !!cmdData.timed, cmdData.timed from
 	// effectiveAccess.timed, :229).
-	timed := opts.timedFor(PeerVersion(c.Session()), invokes...)
+	timed := opts.timedFor(c.PeerVersion(), invokes...)
 	if sp.Recording() {
 		sp.SetAttributes(slog.Bool(contract.TraceTimed, timed))
 	}
@@ -389,7 +389,7 @@ func (c *Interaction) exchangeInvoke(ctx context.Context, sp tracing.Span, invok
 			c.logInvokeRefused(ctx, m.x, err)
 			return nil, err
 		}
-		resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(msg.Payload), readFields(spec.DefinitionsOf(PeerVersion(m.x.Session()))))
+		resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(msg.Payload), readFields(spec.DefinitionsOf(c.PeerVersion())))
 		if err != nil {
 			return nil, fmt.Errorf("%w: InvokeResponse: %w", ErrUnexpectedMessage, err)
 		}

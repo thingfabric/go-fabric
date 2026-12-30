@@ -435,6 +435,9 @@ func TestVersionChangeOfAPersistedNode(t *testing.T) {
 		if after.SpecificationVersion != want.SpecificationVersion() || after.DataModelRevision != want.DataModelRevision() {
 			t.Errorf("at %s the node states specification 0x%08X and data model %d", next, after.SpecificationVersion, after.DataModelRevision)
 		}
+		if got := fabrictestseam.PairOf(p).Peer().Version(); got != want {
+			t.Errorf("at %s the controller describes the node in %s", next, got.Line())
+		}
 		if after.ConfigurationVersion <= before.ConfigurationVersion {
 			t.Errorf("at %s ConfigurationVersion is %d, was %d: want it raised", next, after.ConfigurationVersion, before.ConfigurationVersion)
 		}

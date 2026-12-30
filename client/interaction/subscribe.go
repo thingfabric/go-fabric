@@ -345,7 +345,7 @@ func (c *Interaction) subscribeOnce(ctx context.Context, sp tracing.Span, peer e
 	if err := m.send(ctx, im.OpcodeSubscribeRequest, payload, 0); err != nil {
 		return fail(err)
 	}
-	a := newAssembler(m.x.Session(), c.log)
+	a := newAssembler(m.x.Session(), c.PeerVersion(), c.log)
 	if err := readDataReports(ctx, c.log, m, nil, nil, func(rd *im.ReportData) error { //nolint:contextcheck // Updated gets the handler base, not the subscribe call's ctx
 		a.add(rd)
 		if !rd.MoreChunkedMessages && req.Updated != nil {

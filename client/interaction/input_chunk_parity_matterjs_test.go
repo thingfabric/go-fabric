@@ -39,7 +39,7 @@ const (
 
 func icAssemble(t *testing.T, leftover []im.AttributeReport, rds ...*im.ReportData) *assembler {
 	t.Helper()
-	a := newAssembler(nil, slog.New(slog.DiscardHandler))
+	a := newAssembler(nil, versiontest.Profile(), slog.New(slog.DiscardHandler))
 	a.leftover = leftover
 	for _, rd := range rds {
 		a.add(rd)

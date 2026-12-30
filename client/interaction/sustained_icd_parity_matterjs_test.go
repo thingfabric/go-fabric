@@ -34,6 +34,8 @@ import (
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/interactionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // litTimings are SustainedSubscriptionTest.ts:46-50.
@@ -59,9 +61,10 @@ func (p *icdProvider) VerifyReachability(context.Context) bool {
 	p.mu.Unlock()
 	return true
 }
-func (p *icdProvider) Session() *exchange.Session { return nil }
-func (p *icdProvider) Manager() *exchange.Manager { return nil }
-func (p *icdProvider) Limits() PeerLimits         { return PeerLimits{} }
+func (p *icdProvider) Session() *exchange.Session          { return nil }
+func (p *icdProvider) Manager() *exchange.Manager          { return nil }
+func (p *icdProvider) PeerVersion() *schema.VersionProfile { return versiontest.Profile() }
+func (p *icdProvider) Limits() PeerLimits                  { return PeerLimits{} }
 
 func (p *icdProvider) Connect(context.Context, clientpeer.ExchangeOptions) error { return nil }
 

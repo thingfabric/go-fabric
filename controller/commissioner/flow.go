@@ -719,7 +719,7 @@ func enumName(def func(*schema.VersionProfile) *spec.Enum, v uint64) string {
 
 // peerVersion is the Matter version the device's data is described in.
 func (f *flow) peerVersion() *schema.VersionProfile {
-	return interaction.PeerVersion(f.interaction().Session())
+	return f.interaction().PeerVersion()
 }
 
 // getInitialData is step 0.1 (ControllerCommissioningFlow.ts:753-866): one read of the fabrics, the root

@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/route"
 )
@@ -24,10 +25,10 @@ import (
 // Peer is a node on one of our fabrics: its descriptor, its sessions, its
 // operational DNS-SD service and the work that keeps a session to it. It
 // is matter.js Peer (packages/protocol/src/peer/Peer.ts:64-690 at
-// 2fc8945be) without the BasicInformation input and the client
-// interaction (stages 3 and 4); of its physical properties it takes the
-// medium ([Peer.SetMedium]) its network profile is selected by. It is
-// safe for concurrent use.
+// 2fc8945be) without the client interaction; of BasicInformation it takes the
+// SpecificationVersion ([Peer.SetSpecificationVersion]), of its physical
+// properties the medium ([Peer.SetMedium]) its network profile is selected by.
+// It is safe for concurrent use.
 type Peer struct {
 	set     *Set
 	address exchange.PeerAddress
@@ -74,6 +75,9 @@ type Peer struct {
 	mediumOf atomic.Pointer[func() Medium]
 	// pathLimitsOf reports what the peer states of itself (SetPathLimits).
 	pathLimitsOf atomic.Pointer[func() PathLimits]
+	// statedVersion reports the SpecificationVersion of the peer's
+	// BasicInformation (SetSpecificationVersion).
+	statedVersion atomic.Pointer[func() uint32]
 	// preferTCP is the TCP transport preference (SetTransportPreference),
 	// guarded by mu.
 	preferTCP bool
@@ -163,6 +167,60 @@ func (p *Peer) medium() *Medium {
 	}
 	m := (*fn)()
 	return &m
+}
+
+// SetSpecificationVersion sets the report of the SpecificationVersion the peer
+// states in its BasicInformation, 0 while unknown. fn may be called with any
+// lock of the caller held, so it takes none. nil removes it.
+func (p *Peer) SetSpecificationVersion(fn func() uint32) {
+	if fn == nil {
+		p.statedVersion.Store(nil)
+		return
+	}
+	p.statedVersion.Store(&fn)
+}
+
+// SpecificationVersion is the higher of the two the peer states, in its
+// BasicInformation and in the parameters of its last session that had any; 0
+// for a peer that states none. Either may be known before the other after the
+// peer's firmware changed. Mirrors matter.js
+// packages/protocol/src/peer/Peer.ts:306-308 at 2fc8945be.
+func (p *Peer) SpecificationVersion() uint32 {
+	var stated uint32
+	if fn := p.statedVersion.Load(); fn != nil {
+		stated = (*fn)()
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if r := p.desc.ReportedSessionParameters; r != nil {
+		return max(stated, r.SpecificationVersion)
+	}
+	return stated
+}
+
+// Version is the profile of the Matter version the peer's data is described
+// in, of its [Peer.SpecificationVersion] ([schema.VersionProfileNearest]).
+// Every reader of the peer's data takes it from here.
+func (p *Peer) Version() *schema.VersionProfile {
+	return schema.VersionProfileNearest(p.SpecificationVersion())
+}
+
+// ForgetSpecificationVersion drops the version the peer stated in a session,
+// on record too, and leaves its BasicInformation's. The holder of that calls it
+// when the peer states a lower version there than before: an older firmware was
+// put back, and what a former session stated is the replaced one's. The
+// parameters of the next session count again.
+func (p *Peer) ForgetSpecificationVersion() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	r := p.desc.ReportedSessionParameters
+	if r == nil || r.SpecificationVersion == 0 {
+		return
+	}
+	kept := *r
+	kept.SpecificationVersion = 0
+	p.desc.ReportedSessionParameters = &kept
+	p.changedLocked()
 }
 
 // PathLimits are the numbers of paths a peer says it takes in one request; 0
@@ -780,10 +838,12 @@ func (p *Peer) newestOn(t *route.Transport) *exchange.Session {
 
 // SessionParameters is the best guess of the peer's session parameters:
 // what its last session reported, the intervals it does not report taken
-// from its TXT record, the fallbacks for the rest. Mirrors matter.js
-// Peer.sessionParameters (Peer.ts:287-323) without the BasicInformation
-// input; a peer marked TCP-unsupported has the TCP server role cleared. With no SII from either source, a LIT-operating peer's
-// idle interval is [LITMinIdleInterval] (:311-321).
+// from its TXT record, [Peer.SpecificationVersion], the fallbacks for the
+// rest. Mirrors matter.js Peer.sessionParameters (Peer.ts:287-323), of whose
+// BasicInformation input it takes the SpecificationVersion alone; a peer marked
+// TCP-unsupported has the TCP server role cleared. With no SII from either
+// source, a LIT-operating peer's idle interval is [LITMinIdleInterval]
+// (:311-321).
 func (p *Peer) SessionParameters() sessionparams.Parameters {
 	p.mu.Lock()
 	var r sessionparams.Parameters
@@ -796,6 +856,7 @@ func (p *Peer) SessionParameters() sessionparams.Parameters {
 	}
 	unsupported := p.desc.TCPUnsupported
 	p.mu.Unlock()
+	r.SpecificationVersion = p.SpecificationVersion()
 	if r.SessionIdleInterval == 0 && dd.SII != nil {
 		r.SessionIdleInterval = uint32(dd.SII.Milliseconds()) //nolint:gosec // TXTData bounds SII to one hour
 	}

@@ -29,6 +29,15 @@ type Preview struct {
 	DataModelRevision        uint16
 	InteractionModelRevision datatype.InteractionModelRevision
 	DeviceTypes              map[datatype.DeviceTypeID]uint16
+	// AddedDeviceTypes are the device types only it has.
+	AddedDeviceTypes map[datatype.DeviceTypeID]AddedDeviceType
+}
+
+// AddedDeviceType is a device type of a preview alone: the definition of As
+// under Name.
+type AddedDeviceType struct {
+	Name string
+	As   datatype.DeviceTypeID
 }
 
 // AddPreview adds p to the versions that resolve. Adding a line again with

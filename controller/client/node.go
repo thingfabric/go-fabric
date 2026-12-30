@@ -137,6 +137,9 @@ type Node struct {
 	// onboarding is the stored onboarding code, nil for none; under mu.
 	onboarding *OnboardingCode
 
+	// stated is what the Matter version of the node's data is taken from.
+	stated peerStatement
+
 	// events is the node's bounded event history ([Node.EventHistory]).
 	events *eventHistory
 }
@@ -201,7 +204,7 @@ func (n *Node) load(ctx context.Context) error {
 	if err := n.loadEntries(ctx); err != nil {
 		return fmt.Errorf("client: loading node %q: %w", cfg.ID, err)
 	}
-	n.s = newStructure(&n.mu, n.log, n.persist)
+	n.s = newStructure(&n.mu, n.log, n.persist, &n.stated)
 	n.s.maxImageBytes = n.cfg.maxImageBytes
 	if err := n.s.loadCache(stored); err != nil { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 		return fmt.Errorf("client: loading node %q: %w", cfg.ID, err)
@@ -254,6 +257,7 @@ func (n *Node) applyWith(ctx context.Context, sc scope, r *Report, emitEvents, d
 	before := n.configurationVersionsLocked()
 	icdBefore := n.icdModeLocked()
 	n.s.mutate(sc, r, emitEvents, in) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+	r.Version = n.s.version           // what the caller reads of the report, in the version the report itself may have stated
 	em, saves := n.s.takeEmissions(), n.s.takeSaves()
 	if !n.frozen {
 		n.props = nil
@@ -849,7 +853,8 @@ func (n *Node) Erase(ctx context.Context) error {
 			c.cache.discard()
 		}
 	}
-	n.s = newStructure(&n.mu, n.log, n.persist)
+	n.stated.basic.Store(0)
+	n.s = newStructure(&n.mu, n.log, n.persist, &n.stated)
 	n.s.maxImageBytes = n.cfg.maxImageBytes
 	n.props = nil
 	n.frozen = false
@@ -891,9 +896,10 @@ func (n *Node) ID() string { return n.cfg.ID }
 
 // Version is the profile of the Matter version the node's data is described
 // in — its clusters' definitions, the names and types of its values — from the
-// SpecificationVersion its BasicInformation states: the served version nearest
-// to it ([schema.VersionProfileNearest]). It says how the node's data is read,
-// not what the node can do: that its own lists say.
+// SpecificationVersion it states, the higher of its BasicInformation's and its
+// last session's ([peer.Peer.Version]): the served version nearest to it
+// ([schema.VersionProfileNearest]). It says how the node's data is read, not
+// what the node can do: that its own lists say.
 func (n *Node) Version() *schema.VersionProfile {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
@@ -905,8 +911,12 @@ func (n *Node) Version() *schema.VersionProfile {
 // (CommissioningClient.ts:762-766, #bindPeer :810-839).
 func (n *Node) bind(p *peer.Peer, ia *interaction.Interaction) {
 	n.mu.Lock()
-	defer n.mu.Unlock()
 	n.boundPeer, n.ia = p, ia
+	n.stated.peer = p
+	n.mu.Unlock()
+	if p != nil {
+		p.SetSpecificationVersion(n.stated.basic.Load)
+	}
 }
 
 // interaction is the node's interaction; [ErrNotCommissioned] while the

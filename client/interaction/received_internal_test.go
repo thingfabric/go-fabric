@@ -73,7 +73,7 @@ func TestArrivingValuesAreMarkedReceived(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		a := newAssembler(nil, nil)
+		a := newAssembler(nil, versiontest.Profile(), nil)
 		a.add(got)
 		v, err := spec.DecodeAttribute(acldef.Definition(versiontest.Profile()), acldef.AttrExtension, a.report.Attributes[0].Value)
 		if l, _ := v.(spec.List[acldef.AccessControlExtensionStruct]); err != nil || len(l) != 1 || len(l[0].Data) != 129 || l[0].FabricIndex != 2 {

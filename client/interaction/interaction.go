@@ -36,6 +36,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/ordered"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -207,6 +208,10 @@ func (c *Interaction) Provider() Provider { return c.provider }
 // Session is the session the interaction runs on — the provider's
 // dedicated session, or the peer's newest one (nil when none).
 func (c *Interaction) Session() *exchange.Session { return c.provider.Session() }
+
+// PeerVersion is the profile of the Matter version the peer's data is
+// described in ([Provider].PeerVersion).
+func (c *Interaction) PeerVersion() *schema.VersionProfile { return c.provider.PeerVersion() }
 
 // MaximumPeerResponseTime is the longest wait for the peer's answer to a
 // message with expected processing time ept: our retransmissions, ept and

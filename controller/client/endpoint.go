@@ -54,7 +54,11 @@ type Endpoint struct {
 // "Unknown", of the unknown device type and revision, classified simple
 // (EndpointType.ts:31).
 func newEndpoint(mu *sync.RWMutex, version *schema.VersionProfile, number datatype.EndpointNumber) *Endpoint {
-	return &Endpoint{version: version, mu: mu, number: number, deviceType: UnknownDeviceType, classification: schema.DeviceClassSimple, name: "Unknown", clusters: map[datatype.ClusterID]*Cluster{}}
+	ep := &Endpoint{version: version, mu: mu, number: number, deviceType: UnknownDeviceType, classification: schema.DeviceClassSimple, name: "Unknown", clusters: map[datatype.ClusterID]*Cluster{}}
+	if number == 0 {
+		ep.deviceType, ep.classification, ep.name = rootNodeDeviceType, schema.DeviceClassNode, "RootNode"
+	}
+	return ep
 }
 
 // Number is the endpoint number.

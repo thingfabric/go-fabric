@@ -69,9 +69,11 @@ type structure struct {
 	log *slog.Logger
 	p   *persister
 
-	// version is the Matter version the peer's data is described in
-	// ([structure.describePeer]).
+	// version is the Matter version the endpoints and clusters are described
+	// in, the peer's ([peerStatement.version]) as of the last
+	// [structure.describe].
 	version *schema.VersionProfile
+	stated  *peerStatement
 
 	endpoints map[datatype.EndpointNumber]*Endpoint
 	root      *Endpoint
@@ -137,10 +139,11 @@ type structure struct {
 // newStructure is a structure with its root endpoint (ClientStructure.ts:178-188
 // at 2fc8945be): the node itself, installed, of the RootNode device type with
 // an unknown revision (ClientNode.ts:447-450).
-func newStructure(mu *sync.RWMutex, log *slog.Logger, p *persister) *structure {
+func newStructure(mu *sync.RWMutex, log *slog.Logger, p *persister, stated *peerStatement) *structure {
 	s := &structure{
 		mu: mu, log: log, p: p,
-		version:        schema.VersionProfileNearest(0),
+		version:        stated.version(),
+		stated:         stated,
 		endpoints:      map[datatype.EndpointNumber]*Endpoint{},
 		composition:    map[*Endpoint]schema.Composition{},
 		reportedLists:  map[*Endpoint]map[uint32]bool{},
@@ -148,7 +151,7 @@ func newStructure(mu *sync.RWMutex, log *slog.Logger, p *persister) *structure {
 		epoch:          &epoch{trusted: true},
 	}
 	s.root = newEndpoint(mu, s.version, 0)
-	s.root.deviceType, s.root.classification, s.root.name, s.root.installed = rootNodeDeviceType, schema.DeviceClassNode, "RootNode", true
+	s.root.installed = true
 	s.endpoints[0] = s.root
 	s.bytes = imageEndpointBytes
 	return s
@@ -200,8 +203,9 @@ func (s *structure) loadCache(stored []StoredEndpoint) error {
 			if se.Number != 0 || sc.ID != basicinformation.ClusterID {
 				continue
 			}
-			if n, err := decodeReported(sc.Values[basicinformation.AttrSpecificationVersion]); err == nil {
-				s.describePeer(n)
+			if n, err := decodeReported(sc.Values[basicinformation.AttrSpecificationVersion]); err == nil && isUint(n) && n.El.Uint <= math.MaxUint32 {
+				s.stated.basic.Store(uint32(n.El.Uint))
+				s.describe()
 			}
 		}
 	}
@@ -248,18 +252,26 @@ func (s *structure) loadCache(stored []StoredEndpoint) error {
 }
 
 // describePeer takes the SpecificationVersion the peer's root states: from
-// here on its data is described in the version nearest to it
-// ([schema.VersionProfileNearest]). It runs ahead of the values of the same
-// report, so a peer's first report is read whole in its own version. A peer
-// that states another version later — its firmware was updated — has every
-// cluster described and shaped anew.
+// here on its data is described in the peer's version with it
+// ([structure.describe]). It runs ahead of the values of the same report, so a
+// peer's first report is read whole in its own version.
 func (s *structure) describePeer(specificationVersion spec.Node) {
 	if !isUint(specificationVersion) || specificationVersion.El.Uint > math.MaxUint32 {
 		return
 	}
-	version := schema.VersionProfileNearest(uint32(specificationVersion.El.Uint))
+	s.stated.take(uint32(specificationVersion.El.Uint))
+	s.describe()
+}
+
+// describe describes the image in the version of the peer
+// ([peerStatement.version]), and reports whether that is another one than
+// before: then every cluster is described and shaped anew, and every endpoint
+// has its device type, name, classification and composition from the
+// DeviceTypeList on record as if it had just been reported.
+func (s *structure) describe() (changed bool) {
+	version := s.stated.version()
 	if s.version.Holds(version) == nil {
-		return
+		return false
 	}
 	s.version = version
 	for _, ep := range s.endpoints {
@@ -269,7 +281,32 @@ func (s *structure) describePeer(specificationVersion spec.Node) {
 			c.current = nil
 			s.shapeCluster(ep, c)
 		}
+		s.describeDeviceTypes(ep)
 	}
+	return true
+}
+
+// describeDeviceTypes derives what the endpoint takes from its device types
+// anew, in the structure's version. An endpoint without a DeviceTypeList on
+// record has nothing to derive it from and stays as it is.
+func (s *structure) describeDeviceTypes(ep *Endpoint) {
+	c := ep.clusters[descriptor.ClusterID]
+	if c == nil {
+		return
+	}
+	v, ok := c.cache.values[descriptor.AttrDeviceTypeList]
+	if !ok || !isList(v) {
+		return
+	}
+	entries := deviceTypeEntries(v)
+	if len(entries) > 0 {
+		// The type found before does not count: which entry gives an endpoint
+		// its type depends on what the version knows of each.
+		fresh := newEndpoint(s.mu, s.version, ep.number)
+		ep.deviceType, ep.name, ep.classification = fresh.deviceType, fresh.name, fresh.classification
+		ep.deviceRevision, ep.hasRevision = fresh.deviceRevision, fresh.hasRevision
+	}
+	s.synchronizeDeviceTypes(ep, entries)
 }
 
 // injectVersionFilters are the DataVersionFilters for the clusters req reads
@@ -715,7 +752,6 @@ func isApplication(classification schema.DeviceClass) bool {
 	return classification != schema.DeviceClassUtility && classification != schema.DeviceClassNode
 }
 
-// synchronizeDeviceTypes is the DeviceTypeList half of
 // synchronizeDeviceTypes gives the endpoint its type and revision from the
 // entries of its DeviceTypeList (#synchronizeDescriptor,
 // ClientStructure.ts:1012-1061 at 2fc8945be).
