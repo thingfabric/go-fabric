@@ -19,6 +19,7 @@ import (
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/readpass"
 )
 
 // eventReadAuthorizer builds the ACL + fabric-sensitive gate for event reads
@@ -82,6 +83,7 @@ func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscri
 	// attributes' access verdicts and their data come from one
 	// materialisation per endpoint.
 	dispatcher := b.requestDispatcher()
+	ctx, _ = readpass.Begin(ctx, target.subject)
 	if dispatcher != nil && b.endIfSubjectReadsNothing(ctx, dispatcher, target, sub) {
 		return
 	}

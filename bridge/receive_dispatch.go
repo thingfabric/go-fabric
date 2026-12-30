@@ -231,13 +231,13 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, rx inbound, dispatcher
 	// (#prepareOnlineContext).
 	// A path naming a node is answered for this node's id on the
 	// session's fabric only: readSubject.LocalNodeID. It states whether the
-	// session carries Large Messages, as the invoke path's subject does
-	// ([Bridge.sessionSubjectOn]).
+	// session carries Large Messages ([Bridge.sessionSubjectOn]).
 	readSubject := b.sessionSubjectOn(rx.hdr.SessionID, req.FabricFiltered, rx.src)
 	trace := b.imTraceOf(ctx)
 	trace.noteSubject(readSubject)
 	b.signalEndpointsNamed(pairsignal.OpRead, rx.hdr.SessionID, func() []uint16 { return attributeEndpoints(req.AttributeRequests) })
-	readCtx := contract.WithSubject(ctx, readSubject)
+	readCtx, run := b.beginRead(ctx, readSubject, rx.hdr.SessionID)
+	defer run.end()
 	// The response is generated chunk by chunk: chunk N+1 is pulled from
 	// the reports only once chunk N went out and the peer answered it, so
 	// what the read holds across a chunk wait is the expansion's cursor and
@@ -291,7 +291,7 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, rx inbound, dispatcher
 	limits := b.chunkLimitsFor(rx.src, rx.hdr.SessionID)
 	// A plain Read's response suppresses the answer to its last chunk
 	// (see [im.HandleReadRequest]).
-	chunker := newReportChunker(b.logger, im.ReportData{SuppressResponse: true}, limits.budget, limits.hardCap, attributes, events)
+	chunker := newReportChunker(b.logger, im.ReportData{SuppressResponse: true}, limits.budget, limits.hardCap, attributes, events).ForRead(readCtx, run.pass)
 	chunk, have, err := chunker.Next()
 	if err != nil {
 		debugReplyError(b.logger, "chunk_report", rx.src, err)

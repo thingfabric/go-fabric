@@ -5,7 +5,7 @@ package im
 
 // White-box tests for DataVersion stamping + DataVersionFilter evaluation
 // in HandleReadRequest. Lives in package im (not im_test) to access the
-// unexported matchDataVersionFilter helper and the tag constants used for
+// [MatchDataVersionFilter] and the tag constants used for
 // TLV verification.
 
 import (
@@ -164,7 +164,7 @@ func TestRead_DataVersionFilterMismatch_EmitsAttributes(t *testing.T) {
 	}
 }
 
-// TestMatchDataVersionFilter covers [matchDataVersionFilter] directly.
+// TestMatchDataVersionFilter covers [MatchDataVersionFilter] directly.
 func TestMatchDataVersionFilter(t *testing.T) {
 	t.Parallel()
 

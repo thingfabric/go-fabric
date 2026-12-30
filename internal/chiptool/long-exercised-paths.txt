@@ -179,6 +179,7 @@ internal/ordered/
 internal/outbox/
 internal/pairsignal/
 internal/portbind/
+internal/readpass/
 internal/reportchunk/
 internal/restticker/
 internal/sealseam/

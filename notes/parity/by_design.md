@@ -8559,26 +8559,31 @@ request order and with no check for a repeat
 (`:96-100`), so a path sent twice is answered twice (inferred from those
 lines; not run); only its client-side request builder dedupes
 (`packages/protocol/src/action/request/Read.ts:338-352`).
-`im.DedupAttributePaths` (`im/read.go`) drops every byte-identical repeat
+`im.DedupAttributePaths` (`im/read.go`) drops every repeat
 of an earlier path, first occurrence first, when the expansion of a read, a
 priming report or a re-established subscription's report is built
 (`im.NewAttributeExpansion`, `im/read_expansion.go`). What is deliberate in
 it is small: a repeat would be expanded and sent a second time, and the
 drop saves that work and those bytes. It is this module's own saving and no
-bound: paths that differ in a field the expansion ignores, and wildcards
-that overlap, are each expanded, as matter.js expands them. This entry once gave a bound on the materialised report as
-its reason; that did not hold for such paths, and what bounds a response
-since is that it is generated chunk by chunk, as matter.js generates it
+bound: paths are compared by the fields the expansion uses — a ListIndex, and
+wildcard flags on a concrete path, make no other path — and wildcards that
+overlap are each expanded, as matter.js expands them; what bounds a response
+is that it is generated chunk by chunk, as matter.js generates it
 (`AttributeReadResponse.ts:96-100`, `:311-332`). connectedhomeip prunes its
 path list too, by another rule: a concrete path that a wildcard of the same
 request covers is removed (`src/app/ReadHandler.cpp:530`,
 `src/app/InteractionModelEngine.cpp:1669-1716` at `6170af84`); that
 function leaves identical repeats alone. Pinned by
 `im:TestHandleReadRequest_IdenticalPathsAreReadOnce` and
-`im:TestDedupAttributePaths_KeepsOrderAndDistinctPaths`. The first half of
+`im:TestDedupAttributePaths_KeepsOrderAndDistinctPaths` and
+`im:TestDedupAttributePaths_ComparesTheFieldsTheExpansionUses`. The first half of
 the condition this entry named for its retirement — the report bounded
 without the drop — holds; that fix kept the drop. Retire when a repeat is
 answered as matter.js answers it.
+
+### BD-Matter-Read-ACLPerChunk — a read is judged by one listing of the ACL per chunk
+
+matter.js keeps the access levels a request was found to have at a location for the whole request (`accessLevelCache`, `packages/node/src/behavior/context/server/RemoteActorContext.ts:224-245` at `2fc8945be`), so a grant withdrawn during a read that goes out in chunks holds for what is left of it at every location judged before. Here a read, a priming report and a later report keep the entries and the privileges per (endpoint, cluster) as well (`internal/readpass`, asked by `endpoint.TopologyDispatcher.CheckACL`), but the chunker forgets both before it generates the next chunk (`reportchunk.Chunker.ForRead`). By design: how long a chunk is waited for is the peer's to decide, and an ACL change must not wait for it; one listing per chunk costs what the chunk costs. Writes and commands keep nothing, as an earlier part of the same request may have changed the entries. Pinned by `bridge:TestAnACLChangeTakesEffectAtTheNextChunk` and `bridge:TestOneReadListsTheACLOncePerChunk`.
 
 ### BD-Matter-Peer-ConnectAfterDisconnectRetries — a connection process started after `Set.Disconnect` retries an attempt that cannot succeed
 

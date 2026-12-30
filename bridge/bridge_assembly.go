@@ -118,7 +118,7 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 	aclLister := b.aclLister
 	auxACL := b.auxACL
 	b.mu.RUnlock()
-	dispatcher.SetACLLister(pinnableACL(aclLister))
+	dispatcher.SetACLLister(aclLister)
 	dispatcher.SetAuxiliaryACL(auxACL)
 	// The response check after each server judges a cluster/core server's
 	// hand-written response as the InvokeResponse carries it: through the
@@ -207,7 +207,7 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 	// The sources once more, under the lock of the swap: an Attach… that
 	// ran since they were read above applied to the dispatcher this one
 	// replaces.
-	dispatcher.SetACLLister(pinnableACL(b.aclLister))
+	dispatcher.SetACLLister(b.aclLister)
 	dispatcher.SetAuxiliaryACL(b.auxACL)
 	// The cluster spans go to the bridge's tracer; an AttachTracer after
 	// this swap reaches the dispatcher through [Bridge.propagateTracer].

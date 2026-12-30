@@ -12,16 +12,9 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// matchDataVersionFilter searches filters for a matching (endpoint, cluster)
-// pair and returns (cachedVersion, true) on hit.
-// Returns (0, false) when no filter covers the (endpoint, cluster).
-func matchDataVersionFilter(filters []DataVersionFilter, endpoint datatype.EndpointNumber, cluster datatype.ClusterID) (datatype.DataVersion, bool) {
-	return MatchDataVersionFilter(filters, endpoint, cluster)
-}
-
-// MatchDataVersionFilter is the exported form of [matchDataVersionFilter]
-// used by the bridge's Subscribe path (bridge/subscribe.go) to apply
-// the same filter evaluation logic as HandleReadRequest.
+// MatchDataVersionFilter searches filters for a matching (endpoint, cluster)
+// pair and returns (cachedVersion, true) on hit, (0, false) when no filter
+// covers it: the one evaluation of a Read's filters and a Subscribe's.
 func MatchDataVersionFilter(filters []DataVersionFilter, endpoint datatype.EndpointNumber, cluster datatype.ClusterID) (datatype.DataVersion, bool) {
 	for _, f := range filters {
 		if f.Endpoint == endpoint && f.Cluster == cluster {

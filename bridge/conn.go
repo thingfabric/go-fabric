@@ -295,6 +295,8 @@ func (b *Bridge) purgeSessionState(sessionID datatype.SessionID) {
 	// A handler waiting for the session's answer to a chunk stops now,
 	// not at its timer.
 	b.endSessionChunkWaits(sessionID)
+	// Nor does a read go on walking the node for it.
+	b.routing.sessionReads.end(sessionID)
 	// Its open chunked writes end and release their holds.
 	b.routing.dropSessionWriteTxs(sessionID)
 	// Its exchanges die with it, so no timed deadline it registered can

@@ -370,7 +370,9 @@ func (b *Bridge) subscribeWith(
 	b.imTraceOf(ctx).noteSubject(subSubject)
 	b.signalEndpointsNamed(pairsignal.OpSubscribe, rx.hdr.SessionID, func() []uint16 { return attributeEndpoints(req.AttributeRequests) })
 	subFabricIndex, subSubjectNodeID := subSubject.Fabric, subSubject.NodeID
-	subCtx := withReadAuthority(contract.WithSubject(ctx, subSubject), dispatcher)
+	subCtx, run := b.beginRead(ctx, subSubject, rx.hdr.SessionID)
+	defer run.end()
+	subCtx = withReadAuthority(subCtx, dispatcher)
 
 	// A normal subscribe from this peer has begun: a re-establishment of
 	// its former subscriptions still in flight must leave it alone.
@@ -405,6 +407,10 @@ func (b *Bridge) subscribeWith(
 	var subID uint32 // 0 without a manager
 	if sub != nil {
 		subID = sub.ID
+	}
+	if st := reportStateOf(sub); st != nil {
+		// The priming ends with the subscription too.
+		run.endsWith(st.life) //nolint:contextcheck // an end of the read beside its ctx
 	}
 	stamp := im.ReportData{HasSubscription: sub != nil, SubscriptionID: subID}
 	// No path leaves the subscription priming: unless its
@@ -443,7 +449,7 @@ func (b *Bridge) subscribeWith(
 		}
 	}
 	limits := b.chunkLimitsFor(rx.src, rx.hdr.SessionID)
-	chunker := newReportChunker(b.logger, stamp, limits.budget, limits.hardCap, attributes.next, events)
+	chunker := newReportChunker(b.logger, stamp, limits.budget, limits.hardCap, attributes.next, events).ForRead(subCtx, run.pass)
 	// The priming report waits for the peer's StatusResponse per chunk,
 	// which arrives on this session: hand its turn on. The wait ends with
 	// the subscription too — a KeepSubscriptions=false request that

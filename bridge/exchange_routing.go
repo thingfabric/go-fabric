@@ -126,6 +126,10 @@ type exchangeRouting struct {
 	// chunkWaits counts the interactions per session that wait for a
 	// chunk's StatusResponse ([maxChunkWaitsPerSession], chunk_waits.go).
 	chunkWaits chunkWaitClaims
+
+	// sessionReads are the reads under way per session: the session's close
+	// ends them ([Bridge.beginRead]).
+	sessionReads sessionReads
 }
 
 // maxPendingTimedRequests bounds the timed interactions one session may

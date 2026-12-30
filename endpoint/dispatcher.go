@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/aclrule"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
+	"thingfabric.dev/go-fabric/internal/readpass"
 	"thingfabric.dev/go-fabric/internal/tracing"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
@@ -1294,6 +1295,10 @@ func (d *TopologyDispatcher) attributesFor(srv contract.ClusterServer, path im.C
 // DataVersion: the cluster's current DataVersion ([clusterDataVersionFor])
 // is stamped on the ReadResult with HasDataVersion. The IM layer uses
 // this in HandleReadRequest for DataVersionFilter evaluation.
+// A cluster the reader holds at that version is not read
+// ([readpass.Held]): the result has no value, and the filter drops it, as
+// matter.js compares the version before it reads the state (:276-281,
+// :367-386).
 // Mirrors matter.js, whose attribute value carries the cluster's version
 // (packages/protocol/src/action/server/AttributeReadResponse.ts:302-308,
 // :508-515 at 2fc8945be).
@@ -1302,6 +1307,11 @@ func (d *TopologyDispatcher) readOne(ctx context.Context, ep *Endpoint, srv cont
 		return im.ReadResult{Path: path, Status: contract.StatusUnsupportedAttribute}
 	}
 	dv, hasDV := clusterDataVersionFor(ep, srv)
+	if hasDV && readpass.Held(ctx, path.Endpoint, path.Cluster, dv) {
+		// The reader holds the cluster at this version and its filter
+		// drops the result: the server is not read for it.
+		return im.ReadResult{Path: path, Status: contract.StatusSuccess, DataVersion: dv, HasDataVersion: true}
+	}
 	scope := fabricScopeFor(ctx, d.Version(), srv, path.Attribute)
 	v, ok := srv.MatterRead(ctx, path.Attribute)
 	if !ok {
@@ -1931,16 +1941,21 @@ func (d *TopologyDispatcher) CheckACL(ctx context.Context, subject contract.Subj
 		// without stored entries wires [UnenforcedACL].
 		return contract.StatusUnsupportedAccess
 	}
-	entries, err := acl.ListACL(ctx, fabricIndex)
+	// A read's checks share one listing and judge a location once
+	// ([readpass.Pass]); every other request's check reads the entries.
+	view := readpass.Of(ctx, subject).View()
+	entries, err := view.Entries(func() ([]contract.ACLEntry, error) { return acl.ListACL(ctx, fabricIndex) })
 	if err != nil {
 		// Fail closed: an ACL that cannot be evaluated must not grant access.
 		return contract.StatusUnsupportedAccess
 	}
-	// Resolve the endpoint once for device-type-restricted targets;
-	// nil (no topology / unknown endpoint) conservatively fails those.
-	var ep *Endpoint
-	if d.topology != nil {
-		ep = d.topology.FindByID(endpoint)
+	// The endpoint for device-type-restricted targets; nil (no topology /
+	// unknown endpoint) conservatively fails those.
+	at := func() *Endpoint {
+		if d.topology == nil {
+			return nil
+		}
+		return d.topology.FindByID(endpoint)
 	}
 	if subject.IsGroup() {
 		// The Auxiliary feature is on when the root's AccessControl
@@ -1963,13 +1978,16 @@ func (d *TopologyDispatcher) CheckACL(ctx context.Context, subject contract.Subj
 			}
 			entries = append(slices.Clone(entries), aux...)
 		}
-		return checkGroupACL(entries, subject.Group, ep, endpoint, clusterID, requiredPrivilege, auxEnabled)
+		return checkGroupACL(entries, subject.Group, at(), endpoint, clusterID, requiredPrivilege, auxEnabled)
 	}
-	var granted aclrule.Privileges
-	hasDeviceType := hasDeviceTypeOn(ep)
-	for _, e := range entries {
-		granted |= aclrule.CASEGrant(e, subject.NodeID, subject.CATs, endpoint, clusterID, hasDeviceType)
-	}
+	granted := view.Granted(endpoint, clusterID, func() aclrule.Privileges {
+		var granted aclrule.Privileges
+		hasDeviceType := hasDeviceTypeOn(at())
+		for _, e := range entries {
+			granted |= aclrule.CASEGrant(e, subject.NodeID, subject.CATs, endpoint, clusterID, hasDeviceType)
+		}
+		return granted
+	})
 	if granted.Grants(requiredPrivilege) {
 		return contract.StatusSuccess
 	}

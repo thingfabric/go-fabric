@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/readpass"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -588,6 +589,7 @@ func HandleReadRequest(ctx context.Context, d Dispatcher, subject contract.Subje
 	// form. A responder that sends the reports chunk by chunk pulls them
 	// from [NewReadReports] instead.
 	var rd ReportData
+	ctx, _ = readpass.Begin(ctx, subject)
 	reports := NewReadReports(ctx, d, subject, req)
 	for rep, ok := reports.Next(); ok; rep, ok = reports.Next() {
 		rd.Reports = append(rd.Reports, rep)
@@ -976,11 +978,13 @@ func ValidateReadPaths(attrs []ConcreteAttributePath, events []ConcreteEventPath
 // DedupAttributePaths returns paths with every repeat of an earlier
 // AttributePathIB removed, first occurrence first. A repeated path
 // expands to exactly the results the first one did, so reading it again
-// only duplicates the report. It drops byte-identical repeats only: paths
-// that differ in a field the expansion ignores, and overlapping
-// wildcards, are each expanded — what bounds the memory of a response is
-// that it is generated chunk by chunk ([AttributeExpansion]), not this.
-// Returns the input slice when nothing repeats.
+// only duplicates the report. Paths are compared by the fields the
+// expansion uses: a ListIndex, and on a concrete path the
+// WildcardPathFlags and the configuration version they were chosen for,
+// make no other path. Overlapping wildcards are each expanded — what bounds
+// the memory of a response is that it is generated chunk by chunk
+// ([AttributeExpansion]), not this. Returns the input slice when nothing
+// repeats.
 func DedupAttributePaths(paths []ConcreteAttributePath) []ConcreteAttributePath {
 	if len(paths) < 2 {
 		return paths
@@ -988,16 +992,28 @@ func DedupAttributePaths(paths []ConcreteAttributePath) []ConcreteAttributePath 
 	seen := make(map[ConcreteAttributePath]struct{}, len(paths))
 	out := make([]ConcreteAttributePath, 0, len(paths))
 	for _, p := range paths {
-		if _, dup := seen[p]; dup {
+		key := expansionKey(p)
+		if _, dup := seen[key]; dup {
 			continue
 		}
-		seen[p] = struct{}{}
+		seen[key] = struct{}{}
 		out = append(out, p)
 	}
 	if len(out) == len(paths) {
 		return paths
 	}
 	return out
+}
+
+// expansionKey is p without the fields its expansion does not look at
+// ([AttributeExpansion], wildcardFilterOf).
+func expansionKey(p ConcreteAttributePath) ConcreteAttributePath {
+	p.ListIndex, p.HasListIndex, p.ListAppend = 0, false, false
+	if isConcreteAttributePath(p) || p.WildcardPathFlags == 0 {
+		p.WildcardPathFlags = 0
+		p.WildcardFilterConfigurationVersion, p.HasWildcardFilterConfigurationVersion = 0, false
+	}
+	return p
 }
 
 // deniedEventPathStatuses returns an UNSUPPORTED_ACCESS EventStatusIB for
