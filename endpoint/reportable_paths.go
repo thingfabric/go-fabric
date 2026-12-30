@@ -34,7 +34,7 @@ func ReportablePaths(ep *Endpoint) []im.ConcreteAttributePath {
 		if srv == nil {
 			continue
 		}
-		for _, attrID := range srv.MatterDescribe().Reportable {
+		for _, attrID := range describe(ep.Version, srv).Reportable {
 			paths = append(paths, im.ConcreteAttributePath{
 				Endpoint:     ep.ID,
 				Cluster:      srv.MatterDescribe().ID,

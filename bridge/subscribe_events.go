@@ -180,10 +180,12 @@ func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscri
 // at 043d5633); matter.js encodes at report time instead (#625,
 // notes/parity/by_design.md).
 //
-// Nor is a payload recorded that carries a field the bridge's Matter version
+// Nor is an event recorded that the bridge's Matter version does not have and
+// another one has ([schema.VersionProfile.Foreign]), whichever server emits
+// it, nor a payload that carries a field the bridge's Matter version
 // does not state ([specserver.CheckEventFields]), whichever server emits it:
 // the payload's Go type has the fields of every version and its encoder writes
-// each one that is set. It is logged at ERROR
+// each one that is set. Both are logged at ERROR
 // (BD-Matter-VersionGate-Refuses).
 //
 // ctx is the context of the work that emits the event
@@ -193,6 +195,14 @@ func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscri
 // cancellation and deadline (a nil ctx as the run's values). The report
 // goes out under the subscription's own context.
 func (b *Bridge) EmitEvent(ctx context.Context, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, data any, priority contract.EventPriority) {
+	if f := b.Version().Foreign(cluster); f != nil && (f.Cluster || slices.Contains(f.Events, event)) {
+		b.logger.ErrorContext(ctx, "matter.event.foreign",
+			slog.Int("endpoint", int(endpoint)),
+			slog.Uint64("cluster", uint64(cluster)),
+			slog.Uint64("event", uint64(event)),
+			slog.String("version", b.Version().Line()))
+		return
+	}
 	if data != nil {
 		if def := spec.DefinitionsOf(b.Version()).Cluster(cluster); def != nil {
 			if err := specserver.CheckEventFields(def, event, data); err != nil {

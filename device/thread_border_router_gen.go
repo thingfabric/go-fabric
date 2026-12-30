@@ -23,7 +23,7 @@ const ThreadBorderRouterID datatype.DeviceTypeID = 0x0091
 // [Lookup]'s: modifying it changes nothing else.
 func ThreadBorderRouterType(p *schema.VersionProfile) *Type { return typeAt(p, ThreadBorderRouterID) }
 
-// typeThreadBorderRouter is [ThreadBorderRouterType] in Matter 1.6: revision 2.
+// typeThreadBorderRouter is [ThreadBorderRouterType] in Matter 1.6, 1.7: revision 2.
 func typeThreadBorderRouter(p *schema.VersionProfile) Type {
 	return Type{
 		ID: ThreadBorderRouterID, Name: "ThreadBorderRouter", Revision: 2,

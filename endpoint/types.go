@@ -499,6 +499,8 @@ type keyState struct {
 	// nilServerLogged is set once [Endpoint.dropNilServers] logged a
 	// dropped nil server for this endpoint.
 	nilServerLogged atomic.Bool
+	// foreignClusterLogged is set once [Endpoint.versionServers] logged one.
+	foreignClusterLogged atomic.Bool
 	// served is the instance state the key is served from: the state the
 	// registry holds for the key, or a bare endpoint's private one. A
 	// write of key-held state through a superseded instance advances its

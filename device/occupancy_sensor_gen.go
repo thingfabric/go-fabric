@@ -23,7 +23,7 @@ const OccupancySensorID datatype.DeviceTypeID = 0x0107
 // [Lookup]'s: modifying it changes nothing else.
 func OccupancySensorType(p *schema.VersionProfile) *Type { return typeAt(p, OccupancySensorID) }
 
-// typeOccupancySensor is [OccupancySensorType] in Matter 1.6: revision 4.
+// typeOccupancySensor is [OccupancySensorType] in Matter 1.6, 1.7: revision 4.
 func typeOccupancySensor(p *schema.VersionProfile) Type {
 	return Type{
 		ID: OccupancySensorID, Name: "OccupancySensor", Revision: 4,

@@ -23,7 +23,7 @@ const SoilSensorID datatype.DeviceTypeID = 0x0045
 // [Lookup]'s: modifying it changes nothing else.
 func SoilSensorType(p *schema.VersionProfile) *Type { return typeAt(p, SoilSensorID) }
 
-// typeSoilSensor is [SoilSensorType] in Matter 1.6: revision 1.
+// typeSoilSensor is [SoilSensorType] in Matter 1.6, 1.7: revision 1.
 func typeSoilSensor(p *schema.VersionProfile) Type {
 	return Type{
 		ID: SoilSensorID, Name: "SoilSensor", Revision: 1,

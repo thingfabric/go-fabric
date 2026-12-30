@@ -21,7 +21,7 @@ const OtaRequestorID datatype.DeviceTypeID = 0x0012
 // [Lookup]'s: modifying it changes nothing else.
 func OtaRequestorType(p *schema.VersionProfile) *Type { return typeAt(p, OtaRequestorID) }
 
-// typeOtaRequestor is [OtaRequestorType] in Matter 1.6: revision 1.
+// typeOtaRequestor is [OtaRequestorType] in Matter 1.6, 1.7: revision 1.
 func typeOtaRequestor(p *schema.VersionProfile) Type {
 	return Type{
 		ID: OtaRequestorID, Name: "OtaRequestor", Revision: 1,

@@ -22,7 +22,7 @@ const ControlBridgeID datatype.DeviceTypeID = 0x0840
 // [Lookup]'s: modifying it changes nothing else.
 func ControlBridgeType(p *schema.VersionProfile) *Type { return typeAt(p, ControlBridgeID) }
 
-// typeControlBridge is [ControlBridgeType] in Matter 1.6: revision 4.
+// typeControlBridge is [ControlBridgeType] in Matter 1.6, 1.7: revision 4.
 func typeControlBridge(p *schema.VersionProfile) Type {
 	return Type{
 		ID: ControlBridgeID, Name: "ControlBridge", Revision: 4,

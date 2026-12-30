@@ -22,7 +22,7 @@ const DoorLockID datatype.DeviceTypeID = 0x000A
 // [Lookup]'s: modifying it changes nothing else.
 func DoorLockType(p *schema.VersionProfile) *Type { return typeAt(p, DoorLockID) }
 
-// typeDoorLock is [DoorLockType] in Matter 1.6: revision 4.
+// typeDoorLock is [DoorLockType] in Matter 1.6, 1.7: revision 4.
 func typeDoorLock(p *schema.VersionProfile) Type {
 	return Type{
 		ID: DoorLockID, Name: "DoorLock", Revision: 4,

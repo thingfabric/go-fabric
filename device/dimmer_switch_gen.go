@@ -22,7 +22,7 @@ const DimmerSwitchID datatype.DeviceTypeID = 0x0104
 // [Lookup]'s: modifying it changes nothing else.
 func DimmerSwitchType(p *schema.VersionProfile) *Type { return typeAt(p, DimmerSwitchID) }
 
-// typeDimmerSwitch is [DimmerSwitchType] in Matter 1.6: revision 4.
+// typeDimmerSwitch is [DimmerSwitchType] in Matter 1.6, 1.7: revision 4.
 func typeDimmerSwitch(p *schema.VersionProfile) Type {
 	return Type{
 		ID: DimmerSwitchID, Name: "DimmerSwitch", Revision: 4,

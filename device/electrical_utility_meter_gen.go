@@ -23,7 +23,7 @@ func ElectricalUtilityMeterType(p *schema.VersionProfile) *Type {
 	return typeAt(p, ElectricalUtilityMeterID)
 }
 
-// typeElectricalUtilityMeter is [ElectricalUtilityMeterType] in Matter 1.6: revision 1.
+// typeElectricalUtilityMeter is [ElectricalUtilityMeterType] in Matter 1.6, 1.7: revision 1.
 func typeElectricalUtilityMeter(p *schema.VersionProfile) Type {
 	return Type{
 		ID: ElectricalUtilityMeterID, Name: "ElectricalUtilityMeter", Revision: 1,

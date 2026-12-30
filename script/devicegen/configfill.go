@@ -9,8 +9,6 @@ import (
 	"go/format"
 	"slices"
 	"strings"
-
-	"thingfabric.dev/go-fabric/script/headercheck/fileheader"
 )
 
 // configFill is one configuration struct a default server fills from its
@@ -53,7 +51,6 @@ func (v versions) renderConfigFills(table []configFill) (*output, error) {
 		}
 	}
 	var w bytes.Buffer
-	w.WriteString(fileheader.FromMatterJS + "\n")
 	w.WriteString(v.header(" and its configs table"))
 	w.WriteString("package device\n\nimport (\n")
 	paths := make([]string, 0, len(imports))

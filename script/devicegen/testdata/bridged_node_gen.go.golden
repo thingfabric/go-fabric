@@ -25,7 +25,7 @@ const BridgedNodeID datatype.DeviceTypeID = 0x0013
 // [Lookup]'s: modifying it changes nothing else.
 func BridgedNodeType(p *schema.VersionProfile) *Type { return typeAt(p, BridgedNodeID) }
 
-// typeBridgedNode is [BridgedNodeType] in Matter 1.6: revision 3.
+// typeBridgedNode is [BridgedNodeType] in Matter 1.6, 1.7: revision 3.
 func typeBridgedNode(p *schema.VersionProfile) Type {
 	return Type{
 		ID: BridgedNodeID, Name: "BridgedNode", Revision: 3,

@@ -27,7 +27,7 @@ func RoboticVacuumCleanerType(p *schema.VersionProfile) *Type {
 	return typeAt(p, RoboticVacuumCleanerID)
 }
 
-// typeRoboticVacuumCleaner is [RoboticVacuumCleanerType] in Matter 1.6: revision 4.
+// typeRoboticVacuumCleaner is [RoboticVacuumCleanerType] in Matter 1.6, 1.7: revision 4.
 func typeRoboticVacuumCleaner(p *schema.VersionProfile) Type {
 	return Type{
 		ID: RoboticVacuumCleanerID, Name: "RoboticVacuumCleaner", Revision: 4,

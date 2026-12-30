@@ -135,6 +135,12 @@ func (d *TopologyDispatcher) ForRequest() *TopologyDispatcher {
 	return &TopologyDispatcher{topology: d.topology, timedWrite: d.timedWrite, base: base, surfaces: &surfaceCache{}}
 }
 
+// describe is what srv describes of itself, as far as the topology's Matter
+// version has it.
+func (d *TopologyDispatcher) describe(srv contract.ClusterServer) contract.ClusterDescription {
+	return describe(d.Version(), srv)
+}
+
 // servers returns ep's cluster servers: on a request view the request's
 // one materialisation of them, otherwise a fresh [ClusterServers].
 func (d *TopologyDispatcher) servers(ep *Endpoint) []contract.ClusterServer {
@@ -463,7 +469,7 @@ func (d *TopologyDispatcher) AttributePathStatus(ctx context.Context, subject co
 	if !d.readAuthorized(ctx, path) || !readAllowed(ctx, srv, path.Attribute) {
 		return contract.StatusUnsupportedAccess
 	}
-	if slices.Contains(srv.MatterDescribe().Attributes, path.Attribute) {
+	if slices.Contains(d.describe(srv).Attributes, path.Attribute) {
 		return contract.StatusSuccess
 	}
 	return d.readOne(ctx, ep, srv, path).Status
@@ -757,7 +763,7 @@ func (w *attributeWrite) attributeGate(srv contract.ClusterServer, clusterID dat
 	if isGlobalAttribute(attrID) {
 		return refuseWrite(contract.StatusUnsupportedWrite, w.concrete(), pairsignal.OriginPath)
 	}
-	if w.path.HasAttribute && !attributeListed(srv, attrID) {
+	if w.path.HasAttribute && !w.d.attributeListed(srv, attrID) {
 		return refuseWrite(contract.StatusUnsupportedAttribute, !w.wildcardEndpoint, pairsignal.OriginPath)
 	}
 	if writable, known := w.d.Version().AttributeWritable(clusterID, attrID); known && !writable {
@@ -936,7 +942,7 @@ func (d *TopologyDispatcher) Invoke(ctx context.Context, subject contract.Subjec
 		if srv.MatterDescribe().ID != path.Cluster {
 			continue
 		}
-		if !slices.Contains(srv.MatterDescribe().AcceptedCommands, path.Command) {
+		if !slices.Contains(d.describe(srv).AcceptedCommands, path.Command) {
 			return refusedInvoke(ctx, path, contract.StatusUnsupportedCommand, pairsignal.OriginPath)
 		}
 		invokeCtx := contract.WithOrigin(im.WithCommandPath(ctx, path), contract.OriginCommand)
@@ -1029,7 +1035,7 @@ func (d *TopologyDispatcher) CommandPathStatus(path im.ConcreteCommandPath) cont
 		if srv.MatterDescribe().ID != path.Cluster {
 			continue
 		}
-		if !slices.Contains(srv.MatterDescribe().AcceptedCommands, path.Command) {
+		if !slices.Contains(d.describe(srv).AcceptedCommands, path.Command) {
 			return contract.StatusUnsupportedCommand
 		}
 		return contract.StatusSuccess
@@ -1057,7 +1063,7 @@ func (d *TopologyDispatcher) EventPathStatus(path im.ConcreteEventPath) contract
 		if srv.MatterDescribe().ID != path.Cluster {
 			continue
 		}
-		events := srv.MatterDescribe().Events
+		events := d.describe(srv).Events
 		switch {
 		case !path.HasEvent && len(events) == 0:
 			return contract.StatusUnsupportedEvent
@@ -1132,7 +1138,7 @@ func (d *TopologyDispatcher) commandTargets(path im.WildcardCommandPath, authori
 			if srv.MatterDescribe().ID != path.Cluster {
 				continue
 			}
-			if !slices.Contains(srv.MatterDescribe().AcceptedCommands, path.Command) {
+			if !slices.Contains(d.describe(srv).AcceptedCommands, path.Command) {
 				break
 			}
 			if authorize != nil && !authorize(ep.ID, path.Cluster, path.Command).IsSuccess() {
@@ -1236,7 +1242,7 @@ func (d *TopologyDispatcher) attributesFor(srv contract.ClusterServer, path im.C
 		spec.AttrFeatureMap,
 		spec.AttrClusterRevision,
 	}
-	extra := srv.MatterDescribe().Attributes
+	extra := d.describe(srv).Attributes
 	seen := make(map[datatype.AttributeID]struct{}, len(out)+len(extra))
 	for _, id := range out {
 		seen[id] = struct{}{}
@@ -1290,7 +1296,7 @@ func (d *TopologyDispatcher) attributesFor(srv contract.ClusterServer, path im.C
 // (packages/protocol/src/action/server/AttributeReadResponse.ts:302-308,
 // :508-515 at 2fc8945be).
 func (d *TopologyDispatcher) readOne(ctx context.Context, ep *Endpoint, srv contract.ClusterServer, path im.ConcreteAttributePath) im.ReadResult {
-	if !isGlobalAttribute(path.Attribute) && !slices.Contains(srv.MatterDescribe().Attributes, path.Attribute) {
+	if !isGlobalAttribute(path.Attribute) && !slices.Contains(d.describe(srv).Attributes, path.Attribute) {
 		return im.ReadResult{Path: path, Status: contract.StatusUnsupportedAttribute}
 	}
 	dv, hasDV := clusterDataVersionFor(ep, srv)
@@ -1302,6 +1308,7 @@ func (d *TopologyDispatcher) readOne(ctx context.Context, ep *Endpoint, srv cont
 		}
 	}
 	if ok {
+		v = globalValue(d.Version(), srv, path.Attribute, v)
 		if v == nil {
 			return im.ReadResult{Path: path, Value: im.AttributeValue{IsNull: true}, Status: contract.StatusSuccess, DataVersion: dv, HasDataVersion: hasDV, FabricScope: scope}
 		}
@@ -1314,7 +1321,7 @@ func (d *TopologyDispatcher) readOne(ctx context.Context, ep *Endpoint, srv cont
 	// [synthesizeGlobalRead]). The cluster-internal MatterRead still
 	// wins when it returns a value (so clusters that want a richer
 	// AcceptedCommandList can override).
-	if synth, synthOK := synthesizeGlobalRead(srv, path.Attribute); synthOK {
+	if synth, synthOK := synthesizeGlobalRead(d.describe(srv), path.Attribute); synthOK {
 		return im.ReadResult{Path: path, Value: im.AttributeValue{Value: synth}, Status: contract.StatusSuccess, DataVersion: dv, HasDataVersion: hasDV}
 	}
 	if !isGlobalAttribute(path.Attribute) {
@@ -1413,7 +1420,7 @@ func fabricScopedReadFailed(ctx context.Context, version *schema.VersionProfile,
 // Attributes) and the five global IDs, per Matter §7.13.3: AttributeList shall
 // name every attribute the server supports. That the global attributes are
 // among them is this module's reading.
-func synthesizeGlobalRead(srv contract.ClusterServer, attrID datatype.AttributeID) (any, bool) {
+func synthesizeGlobalRead(desc contract.ClusterDescription, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case spec.AttrAttributeList:
 		// EventList (0xFFFA) intentionally omitted — see the EventList
@@ -1433,7 +1440,7 @@ func synthesizeGlobalRead(srv contract.ClusterServer, attrID datatype.AttributeI
 			spec.AttrFeatureMap,
 			spec.AttrClusterRevision,
 		}
-		for _, id := range srv.MatterDescribe().Attributes {
+		for _, id := range desc.Attributes {
 			if _, dup := seen[id]; dup {
 				continue
 			}
@@ -1447,9 +1454,9 @@ func synthesizeGlobalRead(srv contract.ClusterServer, attrID datatype.AttributeI
 	// matter.js packages/node/src/behavior/internal/ServerBehaviorBacking.ts:139-140
 	// at 2fc8945be (acceptedIds.sort, [...generatedIds].sort, ascending).
 	case spec.AttrAcceptedCommandList:
-		return ascending(srv.MatterDescribe().AcceptedCommands), true
+		return ascending(desc.AcceptedCommands), true
 	case spec.AttrGeneratedCommandList:
-		return ascending(srv.MatterDescribe().GeneratedCommands), true
+		return ascending(desc.GeneratedCommands), true
 	case spec.AttrEventList:
 		// EventList is deprecated (matter.js
 		// packages/model/src/standard/elements/event-list.element.ts:12 at
@@ -1476,8 +1483,8 @@ func ascending[T ~uint32](ids []T) []T {
 // ([contract.ClusterDescription.Attributes]). It reads nothing of the
 // server, so the privilege checks that ask it drive no read of a server
 // the requester may not read.
-func attributeListed(srv contract.ClusterServer, attrID datatype.AttributeID) bool {
-	return isGlobalAttribute(attrID) || slices.Contains(srv.MatterDescribe().Attributes, attrID)
+func (d *TopologyDispatcher) attributeListed(srv contract.ClusterServer, attrID datatype.AttributeID) bool {
+	return isGlobalAttribute(attrID) || slices.Contains(d.describe(srv).Attributes, attrID)
 }
 
 // writeStored is [writeOne] behind the topology's [WritePersister]: a
@@ -1731,7 +1738,7 @@ func (d *TopologyDispatcher) MinReadPrivilege(endpoint datatype.EndpointNumber, 
 			continue
 		}
 		want := d.Version().AttributeReadPrivilege(clusterID, attrID)
-		if want > datatype.PrivilegeView && !isGlobalAttribute(attrID) && !attributeListed(srv, attrID) {
+		if want > datatype.PrivilegeView && !isGlobalAttribute(attrID) && !d.attributeListed(srv, attrID) {
 			want = datatype.PrivilegeView
 		}
 		want = max(want, srv.MatterDescribe().ReadPrivilege[attrID])
@@ -1779,7 +1786,7 @@ func (d *TopologyDispatcher) MinWritePrivilege(endpoint datatype.EndpointNumber,
 		if srv.MatterDescribe().ID != clusterID {
 			continue
 		}
-		if !isGlobalAttribute(attrID) && !attributeListed(srv, attrID) {
+		if !isGlobalAttribute(attrID) && !d.attributeListed(srv, attrID) {
 			return datatype.PrivilegeView
 		}
 		want = max(want, srv.MatterDescribe().WritePrivilege[attrID])
@@ -1816,7 +1823,7 @@ func (d *TopologyDispatcher) MinInvokePrivilege(endpoint datatype.EndpointNumber
 		if srv.MatterDescribe().ID != clusterID {
 			continue
 		}
-		if !slices.Contains(srv.MatterDescribe().AcceptedCommands, cmdID) {
+		if !slices.Contains(d.describe(srv).AcceptedCommands, cmdID) {
 			return min(want, datatype.PrivilegeOperate)
 		}
 		want = max(want, srv.MatterDescribe().InvokePrivilege[cmdID])

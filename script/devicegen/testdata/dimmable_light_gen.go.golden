@@ -25,7 +25,7 @@ const DimmableLightID datatype.DeviceTypeID = 0x0101
 // [Lookup]'s: modifying it changes nothing else.
 func DimmableLightType(p *schema.VersionProfile) *Type { return typeAt(p, DimmableLightID) }
 
-// typeDimmableLight is [DimmableLightType] in Matter 1.6: revision 4.
+// typeDimmableLight is [DimmableLightType] in Matter 1.6, 1.7: revision 4.
 func typeDimmableLight(p *schema.VersionProfile) Type {
 	return Type{
 		ID: DimmableLightID, Name: "DimmableLight", Revision: 4,

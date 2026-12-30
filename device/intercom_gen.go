@@ -25,7 +25,7 @@ const IntercomID datatype.DeviceTypeID = 0x0140
 // [Lookup]'s: modifying it changes nothing else.
 func IntercomType(p *schema.VersionProfile) *Type { return typeAt(p, IntercomID) }
 
-// typeIntercom is [IntercomType] in Matter 1.6: revision 2.
+// typeIntercom is [IntercomType] in Matter 1.6, 1.7: revision 2.
 func typeIntercom(p *schema.VersionProfile) Type {
 	return Type{
 		ID: IntercomID, Name: "Intercom", Revision: 2,

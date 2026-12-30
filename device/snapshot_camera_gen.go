@@ -25,7 +25,7 @@ const SnapshotCameraID datatype.DeviceTypeID = 0x0145
 // [Lookup]'s: modifying it changes nothing else.
 func SnapshotCameraType(p *schema.VersionProfile) *Type { return typeAt(p, SnapshotCameraID) }
 
-// typeSnapshotCamera is [SnapshotCameraType] in Matter 1.6: revision 1.
+// typeSnapshotCamera is [SnapshotCameraType] in Matter 1.6, 1.7: revision 1.
 func typeSnapshotCamera(p *schema.VersionProfile) Type {
 	return Type{
 		ID: SnapshotCameraID, Name: "SnapshotCamera", Revision: 1,

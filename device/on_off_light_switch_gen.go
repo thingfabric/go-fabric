@@ -22,7 +22,7 @@ const OnOffLightSwitchID datatype.DeviceTypeID = 0x0103
 // [Lookup]'s: modifying it changes nothing else.
 func OnOffLightSwitchType(p *schema.VersionProfile) *Type { return typeAt(p, OnOffLightSwitchID) }
 
-// typeOnOffLightSwitch is [OnOffLightSwitchType] in Matter 1.6: revision 4.
+// typeOnOffLightSwitch is [OnOffLightSwitchType] in Matter 1.6, 1.7: revision 4.
 func typeOnOffLightSwitch(p *schema.VersionProfile) Type {
 	return Type{
 		ID: OnOffLightSwitchID, Name: "OnOffLightSwitch", Revision: 4,

@@ -162,7 +162,7 @@ func TestNodeAheadTimeSynchronizationEnabled(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := endpoint.ClusterSurface(direct); !reflect.DeepEqual(c, want) {
+	if want := endpoint.ClusterSurface(versiontest.Profile(), direct); !reflect.DeepEqual(c, want) {
 		t.Errorf("root TimeSynchronization\n got %+v\nwant %+v", c, want)
 	}
 	plain, err := aheadNode(t, nil, surface.Policies{Version: surface.Matter16})

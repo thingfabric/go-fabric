@@ -21,7 +21,7 @@ const BatteryStorageID datatype.DeviceTypeID = 0x0018
 // [Lookup]'s: modifying it changes nothing else.
 func BatteryStorageType(p *schema.VersionProfile) *Type { return typeAt(p, BatteryStorageID) }
 
-// typeBatteryStorage is [BatteryStorageType] in Matter 1.6: revision 2.
+// typeBatteryStorage is [BatteryStorageType] in Matter 1.6, 1.7: revision 2.
 func typeBatteryStorage(p *schema.VersionProfile) Type {
 	return Type{
 		ID: BatteryStorageID, Name: "BatteryStorage", Revision: 2,

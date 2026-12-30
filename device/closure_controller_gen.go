@@ -21,7 +21,7 @@ const ClosureControllerID datatype.DeviceTypeID = 0x023E
 // [Lookup]'s: modifying it changes nothing else.
 func ClosureControllerType(p *schema.VersionProfile) *Type { return typeAt(p, ClosureControllerID) }
 
-// typeClosureController is [ClosureControllerType] in Matter 1.6: revision 2.
+// typeClosureController is [ClosureControllerType] in Matter 1.6, 1.7: revision 2.
 func typeClosureController(p *schema.VersionProfile) Type {
 	return Type{
 		ID: ClosureControllerID, Name: "ClosureController", Revision: 2,

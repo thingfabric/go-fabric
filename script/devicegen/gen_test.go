@@ -75,6 +75,32 @@ func TestGolden(t *testing.T) {
 	}
 }
 
+// TestPreviewListIsCurrent fails when the committed list of the identifiers
+// only a preview version has is not the generator's.
+func TestPreviewListIsCurrent(t *testing.T) {
+	t.Parallel()
+	root, err := moduleRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	inputs, err := versioninput.Read(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := testGenerator(t).all(committed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := previewAPI(root, inputs, files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, versioninput.PreviewAPIDir, want.File)
+	if got, err := os.ReadFile(path); err != nil || !bytes.Equal(got, want.Source) { //nolint:gosec // a committed file of this module
+		t.Errorf("%s is stale: run go run ./script/devicegen", path)
+	}
+}
+
 // TestCommittedFilesAreCurrent fails when a committed generated file under
 // device/ is not what the generator makes of parity/schema.json now — a
 // snapshot refreshed, or the generator changed, without regenerating (make

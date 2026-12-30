@@ -23,7 +23,7 @@ const AggregatorID datatype.DeviceTypeID = 0x000E
 // [Lookup]'s: modifying it changes nothing else.
 func AggregatorType(p *schema.VersionProfile) *Type { return typeAt(p, AggregatorID) }
 
-// typeAggregator is [AggregatorType] in Matter 1.6: revision 2.
+// typeAggregator is [AggregatorType] in Matter 1.6, 1.7: revision 2.
 func typeAggregator(p *schema.VersionProfile) Type {
 	return Type{
 		ID: AggregatorID, Name: "Aggregator", Revision: 2,

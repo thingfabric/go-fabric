@@ -26,7 +26,7 @@ const LaundryDryerID datatype.DeviceTypeID = 0x007C
 // [Lookup]'s: modifying it changes nothing else.
 func LaundryDryerType(p *schema.VersionProfile) *Type { return typeAt(p, LaundryDryerID) }
 
-// typeLaundryDryer is [LaundryDryerType] in Matter 1.6: revision 2.
+// typeLaundryDryer is [LaundryDryerType] in Matter 1.6, 1.7: revision 2.
 func typeLaundryDryer(p *schema.VersionProfile) Type {
 	return Type{
 		ID: LaundryDryerID, Name: "LaundryDryer", Revision: 2,

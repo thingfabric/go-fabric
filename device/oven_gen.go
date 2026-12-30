@@ -21,7 +21,7 @@ const OvenID datatype.DeviceTypeID = 0x007B
 // [Lookup]'s: modifying it changes nothing else.
 func OvenType(p *schema.VersionProfile) *Type { return typeAt(p, OvenID) }
 
-// typeOven is [OvenType] in Matter 1.6: revision 2.
+// typeOven is [OvenType] in Matter 1.6, 1.7: revision 2.
 func typeOven(p *schema.VersionProfile) Type {
 	return Type{
 		ID: OvenID, Name: "Oven", Revision: 2,

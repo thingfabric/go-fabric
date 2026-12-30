@@ -236,6 +236,7 @@ func buildDevice(ctx context.Context, t *Type, opts Options, s *settings) (*Devi
 	// the type the servers are built from, t stays the device's type.
 	eff := withBaseOptional(t, s)
 	eff, bridgedPS := withBridgedPowerSource(eff, s)
+	absent := s.dropForeign(eff, endpoint.RenderSourceKey(opts.StableKey))
 	if err := checkOptedClusters(eff, s); err != nil {
 		return nil, err
 	}
@@ -284,7 +285,9 @@ func buildDevice(ctx context.Context, t *Type, opts Options, s *settings) (*Devi
 	for id := range m.ids {
 		s.at(id).measured = true
 	}
-	if d.servers, d.report, err = compose(ctx, eff, s, opts); err != nil {
+	d.servers, d.report, err = compose(ctx, eff, s, opts)
+	d.report.Decisions = append(absent, d.report.Decisions...)
+	if err != nil {
 		if errors.Is(err, surface.ErrWithheld) {
 			// The level withheld the device: it serves nothing and
 			// reports its decisions; node.Aggregator.Add of it records
@@ -362,7 +365,7 @@ func (d *Device) attachHooks(s *settings) error {
 			return fmt.Errorf("%w: %s: cluster 0x%04X is declared but not mounted", ErrConfiguration, d.typ.Name, id)
 		}
 		for _, attach := range hooks {
-			if err := attach(srv); err != nil {
+			if err := withoutForeign(attach(srv), d.version.Foreign(id)); err != nil {
 				return fmt.Errorf("%w: %s: %w", ErrConfiguration, d.typ.Name, err)
 			}
 		}

@@ -27,7 +27,7 @@ func MountedDimmableLoadControlType(p *schema.VersionProfile) *Type {
 	return typeAt(p, MountedDimmableLoadControlID)
 }
 
-// typeMountedDimmableLoadControl is [MountedDimmableLoadControlType] in Matter 1.6: revision 3.
+// typeMountedDimmableLoadControl is [MountedDimmableLoadControlType] in Matter 1.6, 1.7: revision 3.
 func typeMountedDimmableLoadControl(p *schema.VersionProfile) Type {
 	return Type{
 		ID: MountedDimmableLoadControlID, Name: "MountedDimmableLoadControl", Revision: 3,

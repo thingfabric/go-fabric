@@ -23,7 +23,7 @@ const IrrigationSystemID datatype.DeviceTypeID = 0x0040
 // [Lookup]'s: modifying it changes nothing else.
 func IrrigationSystemType(p *schema.VersionProfile) *Type { return typeAt(p, IrrigationSystemID) }
 
-// typeIrrigationSystem is [IrrigationSystemType] in Matter 1.6: revision 1.
+// typeIrrigationSystem is [IrrigationSystemType] in Matter 1.6, 1.7: revision 1.
 func typeIrrigationSystem(p *schema.VersionProfile) Type {
 	return Type{
 		ID: IrrigationSystemID, Name: "IrrigationSystem", Revision: 1,

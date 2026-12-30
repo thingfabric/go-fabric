@@ -12,7 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// VideoRemoteControlID is the id of the VideoRemoteControl device type.
+// VideoRemoteControlID is the id of the VideoRemoteControl device type, which the module has in Matter 1.6 only.
 const VideoRemoteControlID datatype.DeviceTypeID = 0x002A
 
 // VideoRemoteControlType returns the VideoRemoteControl device type as p's Matter version states it, nil

@@ -21,7 +21,7 @@ const MeterReferencePointID datatype.DeviceTypeID = 0x0512
 // [Lookup]'s: modifying it changes nothing else.
 func MeterReferencePointType(p *schema.VersionProfile) *Type { return typeAt(p, MeterReferencePointID) }
 
-// typeMeterReferencePoint is [MeterReferencePointType] in Matter 1.6: revision 1.
+// typeMeterReferencePoint is [MeterReferencePointType] in Matter 1.6, 1.7: revision 1.
 func typeMeterReferencePoint(p *schema.VersionProfile) Type {
 	return Type{
 		ID: MeterReferencePointID, Name: "MeterReferencePoint", Revision: 1,

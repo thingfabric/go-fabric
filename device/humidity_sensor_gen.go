@@ -22,7 +22,7 @@ const HumiditySensorID datatype.DeviceTypeID = 0x0307
 // [Lookup]'s: modifying it changes nothing else.
 func HumiditySensorType(p *schema.VersionProfile) *Type { return typeAt(p, HumiditySensorID) }
 
-// typeHumiditySensor is [HumiditySensorType] in Matter 1.6: revision 3.
+// typeHumiditySensor is [HumiditySensorType] in Matter 1.6, 1.7: revision 3.
 func typeHumiditySensor(p *schema.VersionProfile) Type {
 	return Type{
 		ID: HumiditySensorID, Name: "HumiditySensor", Revision: 3,

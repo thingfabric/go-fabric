@@ -9,8 +9,6 @@ import (
 	"go/format"
 	"slices"
 	"strings"
-
-	"thingfabric.dev/go-fabric/script/headercheck/fileheader"
 )
 
 const (
@@ -48,7 +46,6 @@ func (v versions) typedPackages() []string {
 // appends it to the hand-written part in device/doc.go.
 func (v versions) generatePackageDoc(names []string) (*output, error) {
 	var w bytes.Buffer
-	w.WriteString(fileheader.FromMatterJS + "\n")
 	w.WriteString(v.header(""))
 	w.WriteString("// # Typed cluster packages\n//\n")
 	w.WriteString("// Every cluster with a generated definition has a typed package — its\n")
@@ -80,10 +77,12 @@ func (v versions) generatePackageDoc(names []string) (*output, error) {
 }
 
 // generateReference renders docs/reference/device-types.md: each committed
-// device type's identity and the cluster requirements its Type carries.
+// device type's identity and the cluster requirements its Type carries, in the
+// versions a host can name.
 func (v versions) generateReference(names []string) (*output, error) {
+	v = v.served()
 	var w bytes.Buffer
-	w.WriteString("<!-- " + strings.TrimSpace(strings.TrimPrefix(v.header(""), "// ")) + " -->\n\n")
+	w.WriteString("<!-- " + v.mark("") + " -->\n\n")
 	w.WriteString("# Device types\n\n")
 	first := v[0].snap.Matter
 	fmt.Fprintf(&w, "The %d device types of the `device` package, from the matter.js model at\n", len(names))

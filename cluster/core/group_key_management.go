@@ -1142,10 +1142,10 @@ func keySetToStore(fabric datatype.FabricIndex, in gkmdef.GroupKeySetStruct) (st
 // keySetRead is a stored key set as KeySetRead answers it: the start times,
 // null for a slot not in use, and no key, which never leaves the node. The
 // first slot always is in use, with start time 0 the IPK's. The multicast
-// policy is reported as long as the model has the field (matter.js
+// policy is reported where the version's definition has the field (matter.js
 // packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:540-550
 // at 2fc8945be).
-func keySetRead(rec *store.GroupKeySet) gkmdef.GroupKeySetStruct {
+func (g *GroupKeyManagement) keySetRead(rec *store.GroupKeySet) gkmdef.GroupKeySetStruct {
 	noKey := spec.NullOf[[]byte]()
 	start := func(v uint64) spec.Nullable[uint64] {
 		if v == 0 {
@@ -1153,14 +1153,29 @@ func keySetRead(rec *store.GroupKeySet) gkmdef.GroupKeySetStruct {
 		}
 		return spec.ValueOf(v)
 	}
-	perGroup := gkmdef.GroupKeyMulticastPolicyPerGroupId
-	return gkmdef.GroupKeySetStruct{
+	out := gkmdef.GroupKeySetStruct{
 		GroupKeySetId: rec.GroupKeySetID, GroupKeySecurityPolicy: gkmdef.GroupKeySecurityPolicyEnum(rec.SecurityPolicy),
 		EpochKey0: noKey, EpochStartTime0: spec.ValueOf(rec.EpochStart0),
 		EpochKey1: noKey, EpochStartTime1: start(rec.EpochStart1),
 		EpochKey2: noKey, EpochStartTime2: start(rec.EpochStart2),
-		GroupKeyMulticastPolicy: &perGroup,
 	}
+	if statesField(g.inst.Definition().Command(gkmdef.CmdKeySetReadResponse, spec.Response).Fields, "GroupKeySet", "GroupKeyMulticastPolicy") {
+		perGroup := gkmdef.GroupKeyMulticastPolicyPerGroupId
+		out.GroupKeyMulticastPolicy = &perGroup
+	}
+	return out
+}
+
+// statesField reports whether fields have the one path names, through the
+// structs on the way: a payload's Go type has the fields of every Matter
+// version, its definition those of one.
+func statesField(fields []spec.Field, path ...string) bool {
+	i := slices.IndexFunc(fields, func(f spec.Field) bool { return f.Name == path[0] })
+	if i < 0 || len(path) == 1 {
+		return i >= 0
+	}
+	st := fields[i].Type.Struct
+	return st != nil && statesField(st.Fields, path[1:]...)
 }
 
 // groupKeyMgmtCommands are the commands of the server. TestGKMCommandTable
@@ -1360,7 +1375,7 @@ func (g *GroupKeyManagement) handleKeySetRead(ctx context.Context, fabric dataty
 		// at 2fc8945be).
 		return nil, spec.Errorf(contract.StatusFailure, "core: KeySetRead: %w", storeFailure(err))
 	}
-	return gkmdef.KeySetReadResponse{GroupKeySet: keySetRead(&rec)}, nil
+	return gkmdef.KeySetReadResponse{GroupKeySet: g.keySetRead(&rec)}, nil
 }
 
 func (g *GroupKeyManagement) handleKeySetRemove(ctx context.Context, fabric datatype.FabricIndex, fields any) (any, error) {

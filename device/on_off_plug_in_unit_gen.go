@@ -25,7 +25,7 @@ const OnOffPlugInUnitID datatype.DeviceTypeID = 0x010A
 // [Lookup]'s: modifying it changes nothing else.
 func OnOffPlugInUnitType(p *schema.VersionProfile) *Type { return typeAt(p, OnOffPlugInUnitID) }
 
-// typeOnOffPlugInUnit is [OnOffPlugInUnitType] in Matter 1.6: revision 5.
+// typeOnOffPlugInUnit is [OnOffPlugInUnitType] in Matter 1.6, 1.7: revision 5.
 func typeOnOffPlugInUnit(p *schema.VersionProfile) Type {
 	return Type{
 		ID: OnOffPlugInUnitID, Name: "OnOffPlugInUnit", Revision: 5,

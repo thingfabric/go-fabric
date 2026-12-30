@@ -22,7 +22,7 @@ const PressureSensorID datatype.DeviceTypeID = 0x0305
 // [Lookup]'s: modifying it changes nothing else.
 func PressureSensorType(p *schema.VersionProfile) *Type { return typeAt(p, PressureSensorID) }
 
-// typePressureSensor is [PressureSensorType] in Matter 1.6: revision 3.
+// typePressureSensor is [PressureSensorType] in Matter 1.6, 1.7: revision 3.
 func typePressureSensor(p *schema.VersionProfile) Type {
 	return Type{
 		ID: PressureSensorID, Name: "PressureSensor", Revision: 3,

@@ -25,7 +25,7 @@ const MountedOnOffControlID datatype.DeviceTypeID = 0x010F
 // [Lookup]'s: modifying it changes nothing else.
 func MountedOnOffControlType(p *schema.VersionProfile) *Type { return typeAt(p, MountedOnOffControlID) }
 
-// typeMountedOnOffControl is [MountedOnOffControlType] in Matter 1.6: revision 3.
+// typeMountedOnOffControl is [MountedOnOffControlType] in Matter 1.6, 1.7: revision 3.
 func typeMountedOnOffControl(p *schema.VersionProfile) Type {
 	return Type{
 		ID: MountedOnOffControlID, Name: "MountedOnOffControl", Revision: 3,

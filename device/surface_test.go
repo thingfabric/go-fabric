@@ -198,7 +198,7 @@ func TestSurfaceEqualsTheWire(t *testing.T) {
 	// device type beside the device's own.
 	for _, ep := range topo.Bridged() {
 		key := endpoint.RenderSourceKey(ep.SourceKey)
-		assembled := endpoint.SurfaceEndpoint(key, endpoint.ClusterServers(ep))
+		assembled := endpoint.SurfaceEndpoint(ep.Version, key, endpoint.ClusterServers(ep))
 		wire := wireRead(t, topo, uint16(ep.ID))
 		if len(assembled.Clusters) != len(wire) {
 			t.Errorf("%s: %d clusters assembled, %d on the wire", key, len(assembled.Clusters), len(wire))
@@ -344,7 +344,7 @@ func TestSurfaceRemoveElementAndCluster(t *testing.T) {
 	if slices.Contains(clusterOf(d.Surface(), cid).Attributes, attr) {
 		t.Fatalf("removed attribute 0x%04X still served", attr)
 	}
-	if slices.Contains(endpoint.GlobalList(d.Server(cid), spec.AttrAttributeList), uint32(attr)) {
+	if slices.Contains(endpoint.GlobalList(versiontest.Profile(), d.Server(cid), spec.AttrAttributeList), uint32(attr)) {
 		t.Fatal("the server still lists the removed attribute")
 	}
 

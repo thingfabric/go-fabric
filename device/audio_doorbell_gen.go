@@ -27,7 +27,7 @@ const AudioDoorbellID datatype.DeviceTypeID = 0x0141
 // [Lookup]'s: modifying it changes nothing else.
 func AudioDoorbellType(p *schema.VersionProfile) *Type { return typeAt(p, AudioDoorbellID) }
 
-// typeAudioDoorbell is [AudioDoorbellType] in Matter 1.6: revision 2.
+// typeAudioDoorbell is [AudioDoorbellType] in Matter 1.6, 1.7: revision 2.
 func typeAudioDoorbell(p *schema.VersionProfile) Type {
 	return Type{
 		ID: AudioDoorbellID, Name: "AudioDoorbell", Revision: 2,

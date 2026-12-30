@@ -26,7 +26,7 @@ func SecondaryNetworkInterfaceType(p *schema.VersionProfile) *Type {
 	return typeAt(p, SecondaryNetworkInterfaceID)
 }
 
-// typeSecondaryNetworkInterface is [SecondaryNetworkInterfaceType] in Matter 1.6: revision 1.
+// typeSecondaryNetworkInterface is [SecondaryNetworkInterfaceType] in Matter 1.6, 1.7: revision 1.
 func typeSecondaryNetworkInterface(p *schema.VersionProfile) Type {
 	return Type{
 		ID: SecondaryNetworkInterfaceID, Name: "SecondaryNetworkInterface", Revision: 1,

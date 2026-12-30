@@ -28,7 +28,7 @@ func ColorTemperatureLightType(p *schema.VersionProfile) *Type {
 	return typeAt(p, ColorTemperatureLightID)
 }
 
-// typeColorTemperatureLight is [ColorTemperatureLightType] in Matter 1.6: revision 5.
+// typeColorTemperatureLight is [ColorTemperatureLightType] in Matter 1.6, 1.7: revision 5.
 func typeColorTemperatureLight(p *schema.VersionProfile) Type {
 	return Type{
 		ID: ColorTemperatureLightID, Name: "ColorTemperatureLight", Revision: 5,

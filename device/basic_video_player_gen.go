@@ -22,7 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// BasicVideoPlayerID is the id of the BasicVideoPlayer device type.
+// BasicVideoPlayerID is the id of the BasicVideoPlayer device type, which the module has in Matter 1.6 only.
 const BasicVideoPlayerID datatype.DeviceTypeID = 0x0028
 
 // BasicVideoPlayerType returns the BasicVideoPlayer device type as p's Matter version states it, nil

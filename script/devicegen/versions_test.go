@@ -26,8 +26,8 @@ const (
 	keptType    = "OnOffLight"
 )
 
-// withLater is the module's version and a later one, Matter 9.0, that change
-// makes of the same snapshot.
+// withLater is the module's first version and a later one, Matter 9.0, that
+// change makes of its last snapshot, which every committed package is in.
 func withLater(t *testing.T, change func(s map[string]any)) (versions, error) {
 	t.Helper()
 	root, err := moduleRoot()
@@ -38,9 +38,9 @@ func withLater(t *testing.T, change func(s map[string]any)) (versions, error) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	first := inputs[0]
+	first, last := inputs[0], inputs[len(inputs)-1]
 	var s map[string]any
-	if err := json.Unmarshal(first.Snapshot, &s); err != nil {
+	if err := json.Unmarshal(last.Snapshot, &s); err != nil {
 		t.Fatal(err)
 	}
 	s["matter"].(map[string]any)["revision"] = "9.0.0"
@@ -143,10 +143,10 @@ func TestTwoVersions(t *testing.T) {
 			"// LevelControl is the device's typed LevelControl server, nil until a declaration mounts it;\n// the type mandates it in Matter 1.6 only.",
 			"// BooleanState is the device's typed BooleanState server, nil until a declaration mounts it (Matter 9.0).",
 			"from parity/schema.json, later.json. DO NOT EDIT.",
-		}, []string{"device type, of Matter"}},
+		}, []string{"device type, which the module has"}},
 		{"a kept type", source(keptType), []string{"// typeOnOffLight is [OnOffLightType] in Matter 1.6, 9.0: revision "}, []string{"typeOnOffLightV9_0"}},
-		{"a type that went", source(goneType), []string{"id of the OnOffLightSwitch device type, of Matter 1.6 only."}, []string{"V9_0"}},
-		{"a type that came", source(addedType), []string{"id of the Gadget device type, of Matter 9.0.", "func typeGadget(p"}, []string{"V9_0"}},
+		{"a type that went", source(goneType), []string{"id of the OnOffLightSwitch device type, which the module has in Matter 1.6 only."}, []string{"V9_0"}},
+		{"a type that came", source(addedType), []string{"id of the Gadget device type, which the module has in Matter 9.0.", "func typeGadget(p"}, []string{"V9_0"}},
 		{"the first version's registry", was, []string{"typeDimmableLight,", "typeOnOffLight,", "typeOnOffLightSwitch,"}, []string{"typeGadget", "V9_0"}},
 		{"the later version's registry", is, []string{"typeDimmableLightV9_0,", "typeOnOffLight,", "typeGadget,"}, []string{"typeOnOffLightSwitch,", "typeDimmableLight,"}},
 		{"the reference page", string(reference.Source), []string{"### DimmableLight in Matter 9.0", "Matter 9.0.\n\n`device.NewGadget`", "from `later.json`"}, []string{"### OnOffLight in"}},

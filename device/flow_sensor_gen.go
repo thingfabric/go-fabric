@@ -22,7 +22,7 @@ const FlowSensorID datatype.DeviceTypeID = 0x0306
 // [Lookup]'s: modifying it changes nothing else.
 func FlowSensorType(p *schema.VersionProfile) *Type { return typeAt(p, FlowSensorID) }
 
-// typeFlowSensor is [FlowSensorType] in Matter 1.6: revision 3.
+// typeFlowSensor is [FlowSensorType] in Matter 1.6, 1.7: revision 3.
 func typeFlowSensor(p *schema.VersionProfile) Type {
 	return Type{
 		ID: FlowSensorID, Name: "FlowSensor", Revision: 3,

@@ -21,7 +21,7 @@ const ModeSelectID datatype.DeviceTypeID = 0x0027
 // [Lookup]'s: modifying it changes nothing else.
 func ModeSelectType(p *schema.VersionProfile) *Type { return typeAt(p, ModeSelectID) }
 
-// typeModeSelect is [ModeSelectType] in Matter 1.6: revision 1.
+// typeModeSelect is [ModeSelectType] in Matter 1.6, 1.7: revision 1.
 func typeModeSelect(p *schema.VersionProfile) Type {
 	return Type{
 		ID: ModeSelectID, Name: "ModeSelect", Revision: 1,

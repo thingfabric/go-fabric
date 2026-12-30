@@ -1319,7 +1319,7 @@ func (s *Server) storeWith(ctx context.Context, tx *changetx.Tx, origin contract
 // and reaches no subscriber.
 func (s *Server) Handle(cmdID datatype.CommandID, fn CommandHandler) error {
 	if !s.Elements.Accepts(cmdID) {
-		return fmt.Errorf("%w: %s command 0x%02X", ErrNotAccepted, s.def.Name, cmdID)
+		return notAccepted(s.Elements, cmdID)
 	}
 	s.mu.Lock()
 	if fn == nil {

@@ -23,7 +23,7 @@ const WindowCoveringID datatype.DeviceTypeID = 0x0202
 // [Lookup]'s: modifying it changes nothing else.
 func WindowCoveringType(p *schema.VersionProfile) *Type { return typeAt(p, WindowCoveringID) }
 
-// typeWindowCovering is [WindowCoveringType] in Matter 1.6: revision 7.
+// typeWindowCovering is [WindowCoveringType] in Matter 1.6, 1.7: revision 7.
 func typeWindowCovering(p *schema.VersionProfile) Type {
 	return Type{
 		ID: WindowCoveringID, Name: "WindowCovering", Revision: 7,

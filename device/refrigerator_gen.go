@@ -24,7 +24,7 @@ const RefrigeratorID datatype.DeviceTypeID = 0x0070
 // [Lookup]'s: modifying it changes nothing else.
 func RefrigeratorType(p *schema.VersionProfile) *Type { return typeAt(p, RefrigeratorID) }
 
-// typeRefrigerator is [RefrigeratorType] in Matter 1.6: revision 3.
+// typeRefrigerator is [RefrigeratorType] in Matter 1.6, 1.7: revision 3.
 func typeRefrigerator(p *schema.VersionProfile) Type {
 	return Type{
 		ID: RefrigeratorID, Name: "Refrigerator", Revision: 3,

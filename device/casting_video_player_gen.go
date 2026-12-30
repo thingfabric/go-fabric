@@ -25,7 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// CastingVideoPlayerID is the id of the CastingVideoPlayer device type.
+// CastingVideoPlayerID is the id of the CastingVideoPlayer device type, which the module has in Matter 1.6 only.
 const CastingVideoPlayerID datatype.DeviceTypeID = 0x0023
 
 // CastingVideoPlayerType returns the CastingVideoPlayer device type as p's Matter version states it, nil

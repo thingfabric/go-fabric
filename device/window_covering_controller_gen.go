@@ -24,7 +24,7 @@ func WindowCoveringControllerType(p *schema.VersionProfile) *Type {
 	return typeAt(p, WindowCoveringControllerID)
 }
 
-// typeWindowCoveringController is [WindowCoveringControllerType] in Matter 1.6: revision 5.
+// typeWindowCoveringController is [WindowCoveringControllerType] in Matter 1.6, 1.7: revision 5.
 func typeWindowCoveringController(p *schema.VersionProfile) Type {
 	return Type{
 		ID: WindowCoveringControllerID, Name: "WindowCoveringController", Revision: 5,

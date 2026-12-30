@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/valve"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/surface"
 )
 
@@ -44,7 +45,7 @@ func measureClosure(t *testing.T, row string, with bool) surface.Cluster {
 	if err != nil {
 		t.Fatalf("%s: %v", row, err)
 	}
-	return endpoint.ClusterSurface(d.Server(ccldef.ClusterID))
+	return endpoint.ClusterSurface(versiontest.Profile(), d.Server(ccldef.ClusterID))
 }
 
 // measureValveSource is a valve StateSource with a level.
@@ -82,5 +83,5 @@ func measureValve(t *testing.T, row string, with bool) surface.Cluster {
 	if err != nil {
 		t.Fatalf("%s: %v", row, err)
 	}
-	return endpoint.ClusterSurface(d.Server(valvedef.ClusterID))
+	return endpoint.ClusterSurface(versiontest.Profile(), d.Server(valvedef.ClusterID))
 }

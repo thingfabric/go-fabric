@@ -1503,7 +1503,7 @@ endpoint/devicetype_parity_matterjs_test.go	b0eae6ec5f1d	ported test	matter.js	p
 endpoint/devicetype_service_helpers_test.go	2126c818af10	ported test	matter.js	packages/node/test/endpoint/validation/validation-helpers.ts	passages	-
 endpoint/devicetype_subject.go	058a5f36263f	mirrors behaviour	matter.js	packages/model/src/logic/device-types/DeviceTypeFacts.ts	whole	-
 endpoint/devicetype_subject_test.go	32b3d2e25af1	own	-	-	whole	-
-endpoint/devicetype_validation.go	fd7305a6bf34	mirrors behaviour	matter.js	packages/node/src/node/server/DeviceTypeConformanceService.ts	whole	DeviceTypeConformanceService.ts: two functions of the source; the validation of a topology is its own
+endpoint/devicetype_validation.go	c17c640f98c2	mirrors behaviour	matter.js	packages/node/src/node/server/DeviceTypeConformanceService.ts	whole	DeviceTypeConformanceService.ts: two functions of the source; the validation of a topology is its own
 endpoint/dispatcher.go	96d20d5d95d8	mirrors behaviour	matter.js	packages/protocol/src/action/server/AttributeWriteResponse.ts	whole	-
 endpoint/dispatcher_auxiliary_acl_test.go	701033be1c77	mirrors behaviour	matter.js	packages/node/src/behaviors/access-control/AccessControlServer.ts	whole	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
 endpoint/dispatcher_wildcard_once_test.go	986cf57101b6	own	-	-	whole	-

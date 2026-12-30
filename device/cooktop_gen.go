@@ -22,7 +22,7 @@ const CooktopID datatype.DeviceTypeID = 0x0078
 // [Lookup]'s: modifying it changes nothing else.
 func CooktopType(p *schema.VersionProfile) *Type { return typeAt(p, CooktopID) }
 
-// typeCooktop is [CooktopType] in Matter 1.6: revision 1.
+// typeCooktop is [CooktopType] in Matter 1.6, 1.7: revision 1.
 func typeCooktop(p *schema.VersionProfile) Type {
 	return Type{
 		ID: CooktopID, Name: "Cooktop", Revision: 1,

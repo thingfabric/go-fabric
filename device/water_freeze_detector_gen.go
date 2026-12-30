@@ -23,7 +23,7 @@ const WaterFreezeDetectorID datatype.DeviceTypeID = 0x0041
 // [Lookup]'s: modifying it changes nothing else.
 func WaterFreezeDetectorType(p *schema.VersionProfile) *Type { return typeAt(p, WaterFreezeDetectorID) }
 
-// typeWaterFreezeDetector is [WaterFreezeDetectorType] in Matter 1.6: revision 2.
+// typeWaterFreezeDetector is [WaterFreezeDetectorType] in Matter 1.6, 1.7: revision 2.
 func typeWaterFreezeDetector(p *schema.VersionProfile) Type {
 	return Type{
 		ID: WaterFreezeDetectorID, Name: "WaterFreezeDetector", Revision: 2,

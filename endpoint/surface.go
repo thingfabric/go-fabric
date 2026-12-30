@@ -13,6 +13,7 @@ import (
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/surface"
 )
 
@@ -30,18 +31,19 @@ const (
 // list has one form: the AttributeList a []datatype.AttributeID, the
 // command lists a []datatype.CommandID, as the dispatcher synthesizes
 // them and the generated servers answer them. Nil when neither answers
-// that form.
+// that form. version is the Matter version the server is served at, whose
+// elements alone are listed.
 //
 //nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
-func GlobalList(srv contract.ClusterServer, attrID datatype.AttributeID) []uint32 {
+func GlobalList(version *schema.VersionProfile, srv contract.ClusterServer, attrID datatype.AttributeID) []uint32 {
 	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 	if !ok {
-		v, ok = synthesizeGlobalRead(srv, attrID)
+		v, ok = synthesizeGlobalRead(describe(version, srv), attrID)
 	}
 	if !ok {
 		return nil
 	}
-	switch l := v.(type) {
+	switch l := globalValue(version, srv, attrID, v).(type) {
 	case []datatype.AttributeID:
 		if attrID == spec.AttrAttributeList {
 			return plainIDs(l)
@@ -79,37 +81,37 @@ func typedIDs[T ~uint32](ids []uint32) []T {
 // its ClusterRevision and FeatureMap as the server answers them (0 when it
 // answers none), its AttributeList, AcceptedCommandList and
 // GeneratedCommandList through [GlobalList], and the events the dispatcher
-// accepts an event path for ([contract.ClusterDescription]). Every list is
+// accepts an event path for ([contract.ClusterDescription]), all as far as version has them. Every list is
 // a sorted copy. The surface snapshot and the wire read the same function,
 // so they cannot disagree.
 //
 //nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
-func ClusterSurface(srv contract.ClusterServer) surface.Cluster {
+func ClusterSurface(version *schema.VersionProfile, srv contract.ClusterServer) surface.Cluster {
 	c := surface.Cluster{
 		ID:         srv.MatterDescribe().ID,
-		FeatureMap: featureMapOf(srv),
-		Attributes: sortedIDs[datatype.AttributeID](GlobalList(srv, spec.AttrAttributeList)),
-		Accepted:   sortedIDs[datatype.CommandID](GlobalList(srv, spec.AttrAcceptedCommandList)),
-		Generated:  sortedIDs[datatype.CommandID](GlobalList(srv, spec.AttrGeneratedCommandList)),
+		FeatureMap: servedFeatureMap(version, srv),
+		Attributes: sortedIDs[datatype.AttributeID](GlobalList(version, srv, spec.AttrAttributeList)),
+		Accepted:   sortedIDs[datatype.CommandID](GlobalList(version, srv, spec.AttrAcceptedCommandList)),
+		Generated:  sortedIDs[datatype.CommandID](GlobalList(version, srv, spec.AttrGeneratedCommandList)),
 		Events:     []datatype.EventID{},
 	}
 	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision); ok {
 		c.Revision = uint16(uintOf(v)) //nolint:gosec // a ClusterRevision is a uint16
 	}
-	if events := srv.MatterDescribe().Events; len(events) > 0 {
+	if events := describe(version, srv).Events; len(events) > 0 {
 		c.Events = slices.Sorted(slices.Values(events))
 	}
 	return c
 }
 
 // SurfaceEndpoint is the surface of an endpoint with key that mounts
-// servers: one [ClusterSurface] per cluster id — the first server of an
+// servers at version: one [ClusterSurface] per cluster id — the first server of an
 // id, as the dispatcher routes a path — ordered by id, and the device
 // types the endpoint's Descriptor lists, in its order; none without a
 // Descriptor among servers.
 //
 //nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
-func SurfaceEndpoint(key string, servers []contract.ClusterServer) surface.Endpoint {
+func SurfaceEndpoint(version *schema.VersionProfile, key string, servers []contract.ClusterServer) surface.Endpoint {
 	ep := surface.Endpoint{Key: key}
 	seen := map[datatype.ClusterID]bool{}
 	for _, srv := range servers {
@@ -120,8 +122,11 @@ func SurfaceEndpoint(key string, servers []contract.ClusterServer) surface.Endpo
 		if seen[id] {
 			continue
 		}
+		if f := foreignIn(version, id); f != nil && f.Cluster {
+			continue
+		}
 		seen[id] = true
-		ep.Clusters = append(ep.Clusters, ClusterSurface(srv))
+		ep.Clusters = append(ep.Clusters, ClusterSurface(version, srv))
 		if id != descriptorClusterID {
 			continue
 		}

@@ -69,7 +69,7 @@ func ClusterServers(ep *Endpoint) []contract.ClusterServer {
 		return nil
 	}
 	if ep.IsRoot() || ep.IsAggregator() {
-		return ep.AttachedClusterServers()
+		return ep.versionServers(ep.AttachedClusterServers())
 	}
 	if ep.IsBare() {
 		// A bare endpoint: one its composer lists by hand with the servers
@@ -79,7 +79,7 @@ func ClusterServers(ep *Endpoint) []contract.ClusterServer {
 		// matterjs-server composes them
 		// (packages/ws-controller/src/controller/ControllerNode.ts:140-147
 		// at 9df552b). It carries no bridged-device identity.
-		return ep.AttachedClusterServers()
+		return ep.versionServers(ep.AttachedClusterServers())
 	}
 	inner, ok := ep.innerClusterServers()
 	if !ok {
@@ -117,7 +117,7 @@ func (ep *Endpoint) innerClusterServers() ([]contract.ClusterServer, bool) {
 	// Every server set the source and the materialisers hand over passes
 	// dropNilServers once, the battery's and a host-registered measurement
 	// kind's included.
-	inner = ep.dropNilServers(inner)
+	inner = ep.versionServers(ep.dropNilServers(inner))
 
 	if len(inner) == 0 && ep.Source == nil {
 		// Defensive: a bridged endpoint with neither source nor

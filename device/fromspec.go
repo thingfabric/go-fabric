@@ -100,9 +100,6 @@ func typeOfSpec(s Spec) (t *Type, has bool, err error) {
 	return t, false, nil
 }
 
-// versionPolicyName names the version in a [surface.Decision] it decides.
-const versionPolicyName = "version"
-
 // withheldByVersion is the device s describes when its Matter version does
 // not have the type t: it serves nothing and reports the decision, with the
 // *surface.WithheldError a level gives.
@@ -127,10 +124,7 @@ func withheldByVersion(t *Type, s Spec) (*Device, error) {
 	d.report = s.Options.Surface.Report()
 	key := endpoint.RenderSourceKey(s.Options.StableKey)
 	el := surface.Element{Endpoint: key, Kind: surface.KindDeviceType, ID: uint32(t.ID), Provenance: surface.ProvenanceDeviceType, Mandatory: true}
-	d.report.Decisions = []surface.Decision{{
-		Element: el, Policy: versionPolicyName, Verdict: surface.Keep,
-		Reason: surface.Reason{Code: surface.ReasonAbsentAtVersion, Detail: string(s.Options.Surface.Version)},
-	}}
+	d.report.Decisions = []surface.Decision{surface.AbsentAtVersion(el, s.Options.Surface.Version)}
 	d.report.Withheld = []surface.Element{el}
 	return d, fmt.Errorf("%s: %w", t.Name, &surface.WithheldError{Endpoint: key, Elements: []surface.Element{el}, Report: d.report.Clone()})
 }

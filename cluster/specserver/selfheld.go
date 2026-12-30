@@ -46,7 +46,7 @@ type HostHandlers struct {
 // command inst does not accept is refused with [ErrNotAccepted].
 func (h *HostHandlers) Register(inst *Elements, cmdID datatype.CommandID, fn CommandHandler) error {
 	if !inst.Accepts(cmdID) {
-		return fmt.Errorf("%w: %s command 0x%02X", ErrNotAccepted, inst.def.Name, cmdID)
+		return notAccepted(inst, cmdID)
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()

@@ -80,5 +80,8 @@ type quiescingServer struct {
 	ifaceNotifier
 }
 
+func (quiescingServer) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{ID: 0xFFF1_FC01}
+}
 func (quiescingServer) MatterStart(context.Context) error { return nil }
 func (quiescingServer) MatterClose(context.Context) error { return nil }

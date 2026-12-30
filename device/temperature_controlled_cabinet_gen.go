@@ -28,7 +28,7 @@ func TemperatureControlledCabinetType(p *schema.VersionProfile) *Type {
 	return typeAt(p, TemperatureControlledCabinetID)
 }
 
-// typeTemperatureControlledCabinet is [TemperatureControlledCabinetType] in Matter 1.6: revision 6.
+// typeTemperatureControlledCabinet is [TemperatureControlledCabinetType] in Matter 1.6, 1.7: revision 6.
 func typeTemperatureControlledCabinet(p *schema.VersionProfile) Type {
 	return Type{
 		ID: TemperatureControlledCabinetID, Name: "TemperatureControlledCabinet", Revision: 6,

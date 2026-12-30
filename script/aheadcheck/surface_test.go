@@ -177,7 +177,7 @@ func measureThermostat(t *testing.T, row string, with bool) surface.Cluster {
 	if err != nil {
 		t.Fatalf("%s: %v", row, err)
 	}
-	return endpoint.ClusterSurface(d.Server(thermostatdef.ClusterID))
+	return endpoint.ClusterSurface(versiontest.Profile(), d.Server(thermostatdef.ClusterID))
 }
 
 var memoryDBs atomic.Int64
@@ -229,13 +229,13 @@ func measureTimeSynchronization(t *testing.T, row string, with bool) surface.Clu
 func measureNetworkCommissioning(t *testing.T, row string, with bool) surface.Cluster {
 	t.Helper()
 	if !with {
-		return endpoint.ClusterSurface(mustNew(core.NewNetworkCommissioning(core.NetworkCommissioningConfig{Version: versiontest.Profile()})))
+		return endpoint.ClusterSurface(versiontest.Profile(), mustNew(core.NewNetworkCommissioning(core.NetworkCommissioningConfig{Version: versiontest.Profile()})))
 	}
 	srv, err := core.NewThreadNetworkCommissioning(context.Background(), core.ThreadNetworkCommissioningConfig{Version: versiontest.Profile(), BorderRouter: silentBorderRouter{}})
 	if err != nil {
 		t.Fatalf("%s: %v", row, err)
 	}
-	c := endpoint.ClusterSurface(srv)
+	c := endpoint.ClusterSurface(versiontest.Profile(), srv)
 	if c.FeatureMap&core.NetworkCommissioningAhead[row].Features == 0 {
 		t.Fatalf("%s: the Thread variant's FeatureMap 0x%X lacks the declared bit", row, c.FeatureMap)
 	}

@@ -26,7 +26,7 @@ const ExtendedColorLightID datatype.DeviceTypeID = 0x010D
 // [Lookup]'s: modifying it changes nothing else.
 func ExtendedColorLightType(p *schema.VersionProfile) *Type { return typeAt(p, ExtendedColorLightID) }
 
-// typeExtendedColorLight is [ExtendedColorLightType] in Matter 1.6: revision 5.
+// typeExtendedColorLight is [ExtendedColorLightType] in Matter 1.6, 1.7: revision 5.
 func typeExtendedColorLight(p *schema.VersionProfile) Type {
 	return Type{
 		ID: ExtendedColorLightID, Name: "ExtendedColorLight", Revision: 5,

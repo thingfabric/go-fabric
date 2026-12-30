@@ -24,7 +24,7 @@ const FanID datatype.DeviceTypeID = 0x002B
 // [Lookup]'s: modifying it changes nothing else.
 func FanType(p *schema.VersionProfile) *Type { return typeAt(p, FanID) }
 
-// typeFan is [FanType] in Matter 1.6: revision 5.
+// typeFan is [FanType] in Matter 1.6, 1.7: revision 5.
 func typeFan(p *schema.VersionProfile) Type {
 	return Type{
 		ID: FanID, Name: "Fan", Revision: 5,

@@ -1616,12 +1616,12 @@ func TestCommandListsReadAscending(t *testing.T) {
 		spec.AttrGeneratedCommandList: {0x01, 0x05, 0x0B},
 	} {
 		// The synthesized list is typed, one form per attribute.
-		got, ok := synthesizeGlobalRead(srv, attr)
+		got, ok := synthesizeGlobalRead(srv.MatterDescribe(), attr)
 		typed, isTyped := got.([]datatype.CommandID)
 		if !ok || !isTyped || !slices.Equal(typed, want) {
 			t.Errorf("0x%04X reads %T %v, want []datatype.CommandID %v", attr, got, got, want)
 		}
-		if got := GlobalList(srv, attr); !slices.Equal(got, plainIDs(want)) {
+		if got := GlobalList(versiontest.Profile(), srv, attr); !slices.Equal(got, plainIDs(want)) {
 			t.Errorf("GlobalList 0x%04X = %v, want %v", attr, got, want)
 		}
 	}

@@ -22,7 +22,7 @@ const GenericSwitchID datatype.DeviceTypeID = 0x000F
 // [Lookup]'s: modifying it changes nothing else.
 func GenericSwitchType(p *schema.VersionProfile) *Type { return typeAt(p, GenericSwitchID) }
 
-// typeGenericSwitch is [GenericSwitchType] in Matter 1.6: revision 3.
+// typeGenericSwitch is [GenericSwitchType] in Matter 1.6, 1.7: revision 3.
 func typeGenericSwitch(p *schema.VersionProfile) Type {
 	return Type{
 		ID: GenericSwitchID, Name: "GenericSwitch", Revision: 3,

@@ -23,7 +23,7 @@ const TemperatureSensorID datatype.DeviceTypeID = 0x0302
 // [Lookup]'s: modifying it changes nothing else.
 func TemperatureSensorType(p *schema.VersionProfile) *Type { return typeAt(p, TemperatureSensorID) }
 
-// typeTemperatureSensor is [TemperatureSensorType] in Matter 1.6: revision 3.
+// typeTemperatureSensor is [TemperatureSensorType] in Matter 1.6, 1.7: revision 3.
 func typeTemperatureSensor(p *schema.VersionProfile) Type {
 	return Type{
 		ID: TemperatureSensorID, Name: "TemperatureSensor", Revision: 3,

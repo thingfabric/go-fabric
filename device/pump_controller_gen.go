@@ -22,7 +22,7 @@ const PumpControllerID datatype.DeviceTypeID = 0x0304
 // [Lookup]'s: modifying it changes nothing else.
 func PumpControllerType(p *schema.VersionProfile) *Type { return typeAt(p, PumpControllerID) }
 
-// typePumpController is [PumpControllerType] in Matter 1.6: revision 5.
+// typePumpController is [PumpControllerType] in Matter 1.6, 1.7: revision 5.
 func typePumpController(p *schema.VersionProfile) Type {
 	return Type{
 		ID: PumpControllerID, Name: "PumpController", Revision: 5,

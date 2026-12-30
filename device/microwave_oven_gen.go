@@ -25,7 +25,7 @@ const MicrowaveOvenID datatype.DeviceTypeID = 0x0079
 // [Lookup]'s: modifying it changes nothing else.
 func MicrowaveOvenType(p *schema.VersionProfile) *Type { return typeAt(p, MicrowaveOvenID) }
 
-// typeMicrowaveOven is [MicrowaveOvenType] in Matter 1.6: revision 2.
+// typeMicrowaveOven is [MicrowaveOvenType] in Matter 1.6, 1.7: revision 2.
 func typeMicrowaveOven(p *schema.VersionProfile) Type {
 	return Type{
 		ID: MicrowaveOvenID, Name: "MicrowaveOven", Revision: 2,

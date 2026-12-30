@@ -58,7 +58,11 @@ func TestEveryGeneratedFileIsRegistered(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, m := range decl.FindAllStringSubmatch(string(src), -1) {
-			declared = append(declared, m[1])
+			// A version that states the type otherwise has a literal of its
+			// own, "V" and the version behind the name.
+			if name := m[1]; !regexp.MustCompile(`V\d+_\d+$`).MatchString(name) {
+				declared = append(declared, name)
+			}
 		}
 	}
 	registered := make([]string, 0, len(typesAt(versiontest.Profile()).all))

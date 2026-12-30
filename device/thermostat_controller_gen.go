@@ -23,7 +23,7 @@ func ThermostatControllerType(p *schema.VersionProfile) *Type {
 	return typeAt(p, ThermostatControllerID)
 }
 
-// typeThermostatController is [ThermostatControllerType] in Matter 1.6: revision 2.
+// typeThermostatController is [ThermostatControllerType] in Matter 1.6, 1.7: revision 2.
 func typeThermostatController(p *schema.VersionProfile) Type {
 	return Type{
 		ID: ThermostatControllerID, Name: "ThermostatController", Revision: 2,

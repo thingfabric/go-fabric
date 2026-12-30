@@ -22,7 +22,7 @@ const ChimeID datatype.DeviceTypeID = 0x0146
 // [Lookup]'s: modifying it changes nothing else.
 func ChimeType(p *schema.VersionProfile) *Type { return typeAt(p, ChimeID) }
 
-// typeChime is [ChimeType] in Matter 1.6: revision 2.
+// typeChime is [ChimeType] in Matter 1.6, 1.7: revision 2.
 func typeChime(p *schema.VersionProfile) Type {
 	return Type{
 		ID: ChimeID, Name: "Chime", Revision: 2,

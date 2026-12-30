@@ -26,7 +26,7 @@ const DishwasherID datatype.DeviceTypeID = 0x0075
 // [Lookup]'s: modifying it changes nothing else.
 func DishwasherType(p *schema.VersionProfile) *Type { return typeAt(p, DishwasherID) }
 
-// typeDishwasher is [DishwasherType] in Matter 1.6: revision 2.
+// typeDishwasher is [DishwasherType] in Matter 1.6, 1.7: revision 2.
 func typeDishwasher(p *schema.VersionProfile) Type {
 	return Type{
 		ID: DishwasherID, Name: "Dishwasher", Revision: 2,

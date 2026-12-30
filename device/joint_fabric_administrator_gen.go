@@ -24,7 +24,7 @@ func JointFabricAdministratorType(p *schema.VersionProfile) *Type {
 	return typeAt(p, JointFabricAdministratorID)
 }
 
-// typeJointFabricAdministrator is [JointFabricAdministratorType] in Matter 1.6: revision 1.
+// typeJointFabricAdministrator is [JointFabricAdministratorType] in Matter 1.6, 1.7: revision 1.
 func typeJointFabricAdministrator(p *schema.VersionProfile) Type {
 	return Type{
 		ID: JointFabricAdministratorID, Name: "JointFabricAdministrator", Revision: 1,

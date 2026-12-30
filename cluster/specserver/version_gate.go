@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versionseam"
 )
 
 // A payload's Go type has the fields of every Matter version (ADR 0039), and
@@ -138,4 +139,9 @@ func lackedValue(where string, t spec.Type, rv reflect.Value, values bool) strin
 	default:
 	}
 	return ""
+}
+
+// notAccepted is the refusal of a handler for a command i does not accept.
+func notAccepted(i *Elements, cmdID datatype.CommandID) error {
+	return &versionseam.CommandError{Command: cmdID, Err: fmt.Errorf("%w: %s command 0x%02X", ErrNotAccepted, i.def.Name, cmdID)}
 }

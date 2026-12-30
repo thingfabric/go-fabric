@@ -24,7 +24,7 @@ const ExtractorHoodID datatype.DeviceTypeID = 0x007A
 // [Lookup]'s: modifying it changes nothing else.
 func ExtractorHoodType(p *schema.VersionProfile) *Type { return typeAt(p, ExtractorHoodID) }
 
-// typeExtractorHood is [ExtractorHoodType] in Matter 1.6: revision 1.
+// typeExtractorHood is [ExtractorHoodType] in Matter 1.6, 1.7: revision 1.
 func typeExtractorHood(p *schema.VersionProfile) Type {
 	return Type{
 		ID: ExtractorHoodID, Name: "ExtractorHood", Revision: 1,

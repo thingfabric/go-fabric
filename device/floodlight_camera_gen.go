@@ -21,7 +21,7 @@ const FloodlightCameraID datatype.DeviceTypeID = 0x0144
 // [Lookup]'s: modifying it changes nothing else.
 func FloodlightCameraType(p *schema.VersionProfile) *Type { return typeAt(p, FloodlightCameraID) }
 
-// typeFloodlightCamera is [FloodlightCameraType] in Matter 1.6: revision 1.
+// typeFloodlightCamera is [FloodlightCameraType] in Matter 1.6, 1.7: revision 1.
 func typeFloodlightCamera(p *schema.VersionProfile) Type {
 	return Type{
 		ID: FloodlightCameraID, Name: "FloodlightCamera", Revision: 1,

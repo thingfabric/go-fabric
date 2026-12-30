@@ -59,6 +59,20 @@ const (
 	ReasonAbsentAtVersion
 )
 
+// versionPolicyName names the Matter version in a [Decision] it decides.
+const versionPolicyName = "version"
+
+// AbsentAtVersion is the decision on el, an element version does not have and
+// another Matter version has ([schema.VersionProfile.Foreign]): it is not
+// served. A device type is kept, and withholds its endpoint ([ErrWithheld]).
+func AbsentAtVersion(el Element, version Version) Decision {
+	d := Decision{Element: el, Policy: versionPolicyName, Verdict: Remove, Reason: Reason{Code: ReasonAbsentAtVersion, Detail: string(version)}}
+	if el.Kind == KindDeviceType {
+		d.Verdict = Keep
+	}
+	return d
+}
+
 var reasonCodeNames = map[ReasonCode]string{
 	0: "", ReasonCustom: "custom", ReasonExtensionNotEnabled: "extension-not-enabled",
 	ReasonAbsentAtLevel: "absent-at-level", ReasonWithheld: "withheld",

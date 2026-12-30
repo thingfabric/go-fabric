@@ -21,7 +21,7 @@ const PowerSourceID datatype.DeviceTypeID = 0x0011
 // [Lookup]'s: modifying it changes nothing else.
 func PowerSourceType(p *schema.VersionProfile) *Type { return typeAt(p, PowerSourceID) }
 
-// typePowerSource is [PowerSourceType] in Matter 1.6: revision 1.
+// typePowerSource is [PowerSourceType] in Matter 1.6, 1.7: revision 1.
 func typePowerSource(p *schema.VersionProfile) Type {
 	return Type{
 		ID: PowerSourceID, Name: "PowerSource", Revision: 1,

@@ -125,6 +125,7 @@ import (
 	_ "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 	_ "thingfabric.dev/go-fabric/cluster/spec/servicearea"
 	_ "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
+	_ "thingfabric.dev/go-fabric/cluster/spec/smokeconcentrationmeasurement"
 	_ "thingfabric.dev/go-fabric/cluster/spec/softwarediagnostics"
 	_ "thingfabric.dev/go-fabric/cluster/spec/soilmeasurement"
 	_ "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
@@ -133,6 +134,7 @@ import (
 	_ "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
 	_ "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
 	_ "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	_ "thingfabric.dev/go-fabric/cluster/spec/thermostatmode"
 	_ "thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
 	_ "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
 	_ "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
@@ -207,6 +209,9 @@ func TestRefusedStructsOfTheSnapshot(t *testing.T) {
 		}
 		id, _ := strconv.ParseUint(string(m[1]), 16, 32)
 		def := spec.DefinitionsOf(versiontest.Profile()).Cluster(datatype.ClusterID(id))
+		if def == nil {
+			def = spec.DefinitionsOf(versiontest.NextProfile()).Cluster(datatype.ClusterID(id))
+		}
 		if def == nil {
 			t.Errorf("%s (0x%04X) is not linked: add it to this file's imports", filepath.Dir(f), id)
 			continue

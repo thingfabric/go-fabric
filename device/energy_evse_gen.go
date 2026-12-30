@@ -24,7 +24,7 @@ const EnergyEvseID datatype.DeviceTypeID = 0x050C
 // [Lookup]'s: modifying it changes nothing else.
 func EnergyEvseType(p *schema.VersionProfile) *Type { return typeAt(p, EnergyEvseID) }
 
-// typeEnergyEvse is [EnergyEvseType] in Matter 1.6: revision 2.
+// typeEnergyEvse is [EnergyEvseType] in Matter 1.6, 1.7: revision 2.
 func typeEnergyEvse(p *schema.VersionProfile) Type {
 	return Type{
 		ID: EnergyEvseID, Name: "EnergyEvse", Revision: 2,

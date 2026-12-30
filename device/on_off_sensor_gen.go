@@ -22,7 +22,7 @@ const OnOffSensorID datatype.DeviceTypeID = 0x0850
 // [Lookup]'s: modifying it changes nothing else.
 func OnOffSensorType(p *schema.VersionProfile) *Type { return typeAt(p, OnOffSensorID) }
 
-// typeOnOffSensor is [OnOffSensorType] in Matter 1.6: revision 4.
+// typeOnOffSensor is [OnOffSensorType] in Matter 1.6, 1.7: revision 4.
 func typeOnOffSensor(p *schema.VersionProfile) Type {
 	return Type{
 		ID: OnOffSensorID, Name: "OnOffSensor", Revision: 4,

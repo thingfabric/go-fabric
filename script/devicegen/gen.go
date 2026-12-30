@@ -18,7 +18,6 @@ import (
 	"strings"
 	"sync"
 
-	"thingfabric.dev/go-fabric/script/headercheck/fileheader"
 	"thingfabric.dev/go-fabric/script/schemaconst"
 )
 
@@ -57,8 +56,10 @@ var errRequirementLost = errors.New("requirement lost")
 type generator struct {
 	// line is the Matter version, source where its snapshot is from.
 	line, source string
-	snap         *snapshot
-	defs         map[string]bool
+	// overlay and unserved are the input's ([versioninput.Input]).
+	overlay, unserved bool
+	snap              *snapshot
+	defs              map[string]bool
 }
 
 // output is one generated file.
@@ -460,8 +461,11 @@ func (v versions) generate(name string) (*output, error) {
 	if bytes.Contains(body, []byte("schema.")) {
 		imports["thingfabric.dev/go-fabric/schema"] = ""
 	}
-	w.WriteString(fileheader.FromMatterJS + "\n")
-	w.WriteString(v.header(""))
+	from, err := v.stating(of)
+	if err != nil {
+		return nil, err
+	}
+	w.WriteString(from.header(""))
 	w.WriteString("package device\n\nimport (\n")
 	paths := make([]string, 0, len(imports))
 	for p := range imports {
@@ -510,7 +514,7 @@ func (v versions) body(of []typeAt, imports map[string]string) ([]byte, error) {
 	var w bytes.Buffer
 	note := v.note(of)
 	if note != "" {
-		note = ", of " + note
+		note = ", which the module has in " + note
 	}
 	fmt.Fprintf(&w, "// %sID is the id of the %s device type%s.\n", n, dt.Name, note)
 	fmt.Fprintf(&w, "const %sID datatype.DeviceTypeID = 0x%04X\n\n", n, *dt.ID)
@@ -861,7 +865,6 @@ func (v versions) generateRegistry(names []string) (*output, error) {
 		return nil, err
 	}
 	var w bytes.Buffer
-	w.WriteString(fileheader.FromMatterJS + "\n")
 	w.WriteString(v.header(""))
 	w.WriteString("package device\n\n")
 	w.WriteString("import (\n\t\"thingfabric.dev/go-fabric/internal/versiondef\"\n\t\"thingfabric.dev/go-fabric/schema\"\n)\n\n")
@@ -924,7 +927,6 @@ func writeTypesTest(w *bytes.Buffer, names []string) {
 // is tested in the first version that has it, as that version states it.
 func (v versions) generateTest(names []string) (*output, error) {
 	var w bytes.Buffer
-	w.WriteString(fileheader.FromMatterJS + "\n")
 	w.WriteString(v.header(""))
 	w.WriteString("package device\n\nimport (\n\t\"reflect\"\n\t\"testing\"\n\n\t\"thingfabric.dev/go-fabric/datatype\"\n\t\"thingfabric.dev/go-fabric/schema\"\n)\n\n")
 	w.WriteString("// TestGeneratedConstructorsAndAccessors calls every generated constructor\n")

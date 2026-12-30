@@ -25,6 +25,10 @@ type triggerServer struct {
 	seen  *[]string
 }
 
+func (triggerServer) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{ID: 0xFFF1_FC02}
+}
+
 func (s triggerServer) HandleTestEventTrigger(_ context.Context, trigger uint64) error {
 	*s.seen = append(*s.seen, s.name)
 	if s.codes[trigger&^contract.TestEventTriggerEndpointMask] {
@@ -35,6 +39,10 @@ func (s triggerServer) HandleTestEventTrigger(_ context.Context, trigger uint64)
 
 // plainServer is a cluster server without test event triggers.
 type plainServer struct{ contract.ClusterServer }
+
+func (plainServer) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{ID: 0xFFF1_FC01}
+}
 
 // TestNodeTestEventTriggersDispatch: the node offers a trigger to the
 // topology's servers, endpoint by endpoint, then to the host's handlers,

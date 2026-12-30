@@ -242,8 +242,18 @@ func (n *Node) levelRootClusters() error {
 	for _, s := range n.root.configured() {
 		configured[s.MatterDescribe().ID] = true
 	}
+	absent := endpoint.VersionDecisions(n.version, "", n.root.servers)
+	foreign := map[datatype.ClusterID]bool{}
+	for _, d := range absent {
+		if d.Kind == surface.KindCluster {
+			foreign[d.Cluster] = true
+		}
+	}
 	cands := make([]surface.Element, 0, len(n.root.servers))
 	for _, s := range n.root.servers {
+		if foreign[s.MatterDescribe().ID] {
+			continue
+		}
 		id := s.MatterDescribe().ID
 		cands = append(cands, rootClusterElement(n.version, id, configured[id]))
 	}
@@ -260,7 +270,7 @@ func (n *Node) levelRootClusters() error {
 		n.root.servers = servers
 		n.root.Descriptor.SetServerListProvider(clusterIDsOf(servers))
 	}
-	n.rootDecisions = append(n.rootDecisions, decisions...)
+	n.rootDecisions = append(append(n.rootDecisions, absent...), decisions...)
 	n.rootCandidates = append(n.rootCandidates, cands...)
 	return nil
 }
@@ -469,12 +479,12 @@ func (n *Node) Surface() SurfaceReport {
 		return n.assembledReport(rep, topo)
 	}
 	if n.root != nil {
-		rep.Effective.Root = endpoint.SurfaceEndpoint("", n.root.Servers())
+		rep.Effective.Root = endpoint.SurfaceEndpoint(n.version, "", n.root.Servers())
 		rep.Decisions = append(rep.Decisions, policies.ServerInternal(rep.Effective.Root, n.rootCandidates)...)
 	}
 	var entries []reportEntry
 	if n.aggServers != nil {
-		agg := endpoint.SurfaceEndpoint(AggregatorSurfaceKey, n.aggServers)
+		agg := endpoint.SurfaceEndpoint(n.version, AggregatorSurfaceKey, n.aggServers)
 		entries = append(entries, reportEntry{ep: agg, decisions: policies.ServerInternal(agg, nil)})
 	}
 	if n.agg != nil {
@@ -483,7 +493,7 @@ func (n *Node) Surface() SurfaceReport {
 			for i := range own {
 				e := &own[i]
 				if e.reporter == nil {
-					entries = append(entries, reportEntry{ep: plainSurface(n.version, e.key, e.spec)})
+					entries = append(entries, reportEntry{ep: plainSurface(n.version, e.key, e.spec), decisions: plainDecisions(n.version, e.key, e.spec)})
 					continue
 				}
 				r := e.reporter.Surface()
@@ -513,12 +523,15 @@ func (n *Node) assembledReport(rep SurfaceReport, topo *endpoint.Topology) Surfa
 	policies := n.cfg.Surface
 	rep.Assembled = true
 	own := map[string]SurfaceReport{}
+	plain := map[string][]surface.Decision{}
 	if n.agg != nil {
 		for _, ep := range n.agg.all() {
 			entries := surfaceEntries(ep)
 			for i := range entries {
 				if e := &entries[i]; e.reporter != nil {
 					own[e.key] = e.reporter.Surface()
+				} else {
+					plain[e.key] = plainDecisions(n.version, e.key, e.spec)
 				}
 			}
 		}
@@ -532,7 +545,7 @@ func (n *Node) assembledReport(rep SurfaceReport, topo *endpoint.Topology) Surfa
 		case a.ep.IsAggregator():
 			entries = append(entries, reportEntry{ep: a.surface, decisions: policies.ServerInternal(a.surface, nil)})
 		default:
-			en := reportEntry{ep: a.surface}
+			en := reportEntry{ep: a.surface, decisions: plain[a.key]}
 			var decided []surface.Element
 			if r, ok := own[a.key]; ok {
 				en.decisions, en.withheld = r.Decisions, r.Withheld
@@ -584,13 +597,22 @@ func plainSurface(version *schema.VersionProfile, key string, spec EndpointSpec)
 	if spec.Source != nil {
 		servers = spec.Source.MatterClusterServers()
 	}
-	ep := endpoint.SurfaceEndpoint(key, servers)
+	ep := endpoint.SurfaceEndpoint(version, key, servers)
 	ep.DeviceTypes = nil
 	if spec.DeviceType != 0 {
 		id := spec.DeviceType
 		ep.DeviceTypes = []surface.DeviceTypeRef{{ID: id, Revision: deviceTypeRevision(version, id)}}
 	}
 	return ep
+}
+
+// plainDecisions are the decisions on what such an endpoint's source lists and
+// the version does not have.
+func plainDecisions(version *schema.VersionProfile, key string, spec EndpointSpec) []surface.Decision {
+	if spec.Source == nil {
+		return nil
+	}
+	return endpoint.VersionDecisions(version, key, spec.Source.MatterClusterServers())
 }
 
 // all returns every partition's endpoints, partitions in order, each in

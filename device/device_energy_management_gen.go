@@ -24,7 +24,7 @@ func DeviceEnergyManagementType(p *schema.VersionProfile) *Type {
 	return typeAt(p, DeviceEnergyManagementID)
 }
 
-// typeDeviceEnergyManagement is [DeviceEnergyManagementType] in Matter 1.6: revision 3.
+// typeDeviceEnergyManagement is [DeviceEnergyManagementType] in Matter 1.6, 1.7: revision 3.
 func typeDeviceEnergyManagement(p *schema.VersionProfile) Type {
 	return Type{
 		ID: DeviceEnergyManagementID, Name: "DeviceEnergyManagement", Revision: 3,

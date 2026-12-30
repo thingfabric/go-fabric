@@ -38,7 +38,7 @@ const RootNodeID datatype.DeviceTypeID = 0x0016
 // [Lookup]'s: modifying it changes nothing else.
 func RootNodeType(p *schema.VersionProfile) *Type { return typeAt(p, RootNodeID) }
 
-// typeRootNode is [RootNodeType] in Matter 1.6: revision 5.
+// typeRootNode is [RootNodeType] in Matter 1.6, 1.7: revision 5.
 func typeRootNode(p *schema.VersionProfile) Type {
 	return Type{
 		ID: RootNodeID, Name: "RootNode", Revision: 5,

@@ -43,6 +43,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -101,7 +102,45 @@ func run(args []string, stdout io.Writer) error {
 	if err := writeAll(stdout, dir, files...); err != nil {
 		return err
 	}
-	return writeAll(stdout, rdir, ref)
+	if err := writeAll(stdout, rdir, ref); err != nil || *out != "" {
+		return err
+	}
+	list, err := previewAPI(root, inputs, files)
+	if err != nil {
+		return err
+	}
+	return writeAll(stdout, filepath.Join(root, versioninput.PreviewAPIDir), list)
+}
+
+// previewAPI is the list of the exported identifiers of files, the files of
+// inputs, that only a preview version has.
+func previewAPI(root string, inputs []versioninput.Input, files []*output) (*output, error) {
+	g, err := newVersions(root, versioninput.WithoutPreviews(inputs))
+	if err != nil {
+		return nil, err
+	}
+	// The packages of the clusters a preview adds are none of the released
+	// versions'.
+	known := map[string]bool{}
+	for _, v := range g {
+		for _, c := range v.snap.Clusters {
+			known[packageName(c.Name)] = true
+		}
+	}
+	maps.DeleteFunc(g[0].defs, func(pkg string, _ bool) bool { return !known[pkg] })
+	released, err := g.all(committed)
+	if err != nil {
+		return nil, err
+	}
+	var by [2]map[string][]byte
+	for i, list := range [][]*output{files, released} {
+		by[i] = map[string][]byte{}
+		for _, o := range list {
+			by[i][outDir+"/"+o.File] = o.Source
+		}
+	}
+	text, err := versioninput.PreviewAPI("script/devicegen", by[0], by[1])
+	return &output{File: "devices.txt", Source: text}, err
 }
 
 // writeAll creates dir and writes every file into it, naming each one it
@@ -148,7 +187,7 @@ func newVersions(root string, inputs []versioninput.Input) (versions, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", in.Name, err)
 		}
-		out = append(out, &generator{line: in.Line, source: in.Name, snap: snap, defs: defs})
+		out = append(out, &generator{line: in.Line, source: in.Name, overlay: in.Overlay, unserved: in.Unserved, snap: snap, defs: defs})
 	}
 	return out, nil
 }

@@ -23,7 +23,7 @@ const ContactSensorID datatype.DeviceTypeID = 0x0015
 // [Lookup]'s: modifying it changes nothing else.
 func ContactSensorType(p *schema.VersionProfile) *Type { return typeAt(p, ContactSensorID) }
 
-// typeContactSensor is [ContactSensorType] in Matter 1.6: revision 2.
+// typeContactSensor is [ContactSensorType] in Matter 1.6, 1.7: revision 2.
 func typeContactSensor(p *schema.VersionProfile) Type {
 	return Type{
 		ID: ContactSensorID, Name: "ContactSensor", Revision: 2,

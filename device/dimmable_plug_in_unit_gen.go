@@ -25,7 +25,7 @@ const DimmablePlugInUnitID datatype.DeviceTypeID = 0x010B
 // [Lookup]'s: modifying it changes nothing else.
 func DimmablePlugInUnitType(p *schema.VersionProfile) *Type { return typeAt(p, DimmablePlugInUnitID) }
 
-// typeDimmablePlugInUnit is [DimmablePlugInUnitType] in Matter 1.6: revision 6.
+// typeDimmablePlugInUnit is [DimmablePlugInUnitType] in Matter 1.6, 1.7: revision 6.
 func typeDimmablePlugInUnit(p *schema.VersionProfile) Type {
 	return Type{
 		ID: DimmablePlugInUnitID, Name: "DimmablePlugInUnit", Revision: 6,

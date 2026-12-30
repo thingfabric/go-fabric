@@ -280,11 +280,11 @@ func (s *assembledSubject) ServerClusterShape(clusterID datatype.ClusterID) (Clu
 	}
 	sh := ClusterShape{
 		FeaturesKnown: true, AttributesKnown: true, CommandsKnown: true, EventsKnown: true,
-		Attributes:       typedIDs[datatype.AttributeID](GlobalList(srv, spec.AttrAttributeList)),
-		AcceptedCommands: typedIDs[datatype.CommandID](GlobalList(srv, spec.AttrAcceptedCommandList)),
+		Attributes:       typedIDs[datatype.AttributeID](GlobalList(s.ep.Version, srv, spec.AttrAttributeList)),
+		AcceptedCommands: typedIDs[datatype.CommandID](GlobalList(s.ep.Version, srv, spec.AttrAcceptedCommandList)),
 	}
-	sh.FeatureMap = featureMapOf(srv)
-	sh.Events = srv.MatterDescribe().Events
+	sh.FeatureMap = servedFeatureMap(s.ep.Version, srv)
+	sh.Events = describe(s.ep.Version, srv).Events
 	if u, ok := srv.(specserver.CommandImplementationReporter); ok {
 		sh.UnimplementedCommands = u.UnimplementedMandatoryCommands()
 	}

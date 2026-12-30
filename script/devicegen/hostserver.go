@@ -8,8 +8,6 @@ import (
 	"fmt"
 	"go/format"
 	"slices"
-
-	"thingfabric.dev/go-fabric/script/headercheck/fileheader"
 )
 
 // generateHostServers renders device/hostserver_gen.go: the table
@@ -47,7 +45,6 @@ func (v versions) generateHostServers() (*output, error) {
 	}
 	slices.SortFunc(entries, func(a, b entry) int { return int(a.id) - int(b.id) })
 	var w bytes.Buffer
-	w.WriteString(fileheader.FromMatterJS + "\n")
 	w.WriteString(v.header(""))
 	w.WriteString("package device\n\nimport (\n")
 	w.WriteString("\t\"thingfabric.dev/go-fabric/contract\"\n")
