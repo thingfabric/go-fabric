@@ -130,6 +130,14 @@ func permanent(err error) bool {
 	return false
 }
 
+// unproven reports whether err, of a dial with an API key, says nothing about
+// the device the key belongs to: only what a peer states on the keyed
+// connection does, and this one never came to it. The address came from
+// DNS-SD, where any host of the link announces what it likes.
+func unproven(err error) bool {
+	return errors.Is(err, wire.ErrInvalidKey) || errors.Is(err, wire.ErrPlaintextDevice)
+}
+
 // dial opens and checks one API connection at the proxy's addresses; the
 // one that answered moves to the front.
 func (p *proxy) dial(ctx context.Context) (*apiConn, error) {
@@ -153,7 +161,8 @@ func (p *proxy) dial(ctx context.Context) (*apiConn, error) {
 
 // dialFirst opens and checks an API connection at the first of addrs that
 // answers; a permanent refusal ends the attempt, since every address is
-// the same device.
+// the same device — unless it is an unproven one, from an address that may
+// not be the device's.
 func dialFirst(ctx context.Context, addrs []string, psk []byte, o *Options) (*apiConn, string, error) {
 	if len(addrs) == 0 {
 		// errors.Join of nothing is nil: without this a caller took a nil
@@ -167,7 +176,7 @@ func dialFirst(ctx context.Context, addrs []string, psk []byte, o *Options) (*ap
 			return a, addr, nil
 		}
 		errs = append(errs, err)
-		if permanent(err) || ctx.Err() != nil {
+		if permanent(err) && !unproven(err) || ctx.Err() != nil {
 			return nil, "", err
 		}
 	}

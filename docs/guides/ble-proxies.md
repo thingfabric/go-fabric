@@ -120,7 +120,11 @@ used as given, with or without a key.
 Every device left out — no key, a wrong key, no `bluetooth_proxy: active:
 true`, unreachable — is logged on `Options.Logger` as
 `ble.esphome.proxy_skipped` with the reason; `Options.Clock` paces the
-browse and the connections.
+browse and the connections. A central tries a device whose key was refused, or
+that answered in plaintext although it has a key, again at every browse (every
+five minutes, `DiscoverOptions.Rescan`), and logs it once: any host on the LAN
+can announce its name. A device that states on the keyed connection that it is
+no proxy for commissioning is tried again when its configuration changes.
 
 A central keeps the discovered set current when `Options.Discover` is set:
 

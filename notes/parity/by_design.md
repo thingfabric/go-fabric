@@ -5270,6 +5270,8 @@ A discovered proxy is used only with a key, unless `DiscoverOptions.AllowPlainte
 
 A keyed proxy is trusted for its own statements: a key holder that states another keyed device's MAC keeps that device out of the set, as it could attract before every connect through the RSSI it reports (`ble/esphome/central.go`, the RSSI pick). A MAC stated over the plaintext API identifies nothing to a keyed connection: a keyed newcomer whose MAC a plaintext holder states is admitted beside it, and `Discover` prefers the keyed entry. Pinned by `ble/esphome:TestPlaintextMACDoesNotShadowAKeyedProxy`, `TestDiscoverPrefersTheKeyedEntry`.
 
+A refusal lasts, until the device's `config_hash` changes, only when the device stated its reason on the keyed connection: a feature that is missing, an API version. A wrong key, a plaintext answer to a keyed dial and a record without a key are decided anew at every browse, since any host on the link can announce the name with its own address. Pinned by `ble/esphome:TestKeyedProxyJoinsAfterAnotherAnswered`, `TestProxyWithoutFeaturesIsDialledOnce`.
+
 ### BD-Controller-BluezScanWithoutUuidFilter — `ble/bluez` scans LE without a `UUIDs` discovery filter
 
 matter.js scans with noble's `startScanningAsync([MatterBle.SERVICE_UUID_SHORT],
