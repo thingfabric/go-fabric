@@ -4,6 +4,7 @@
 package versionseam_test
 
 import (
+	"errors"
 	"testing"
 
 	"thingfabric.dev/go-fabric/internal/versionseam"
@@ -25,5 +26,16 @@ func TestDefinitionLine(t *testing.T) {
 	}
 	if got := versionseam.DefinitionLine("1.1"); got != "1.1" {
 		t.Errorf("1.1 uses the definitions of %q", got)
+	}
+}
+
+// TestCommandError: the refusal of a handler reads as the error it carries,
+// and is found by what it wraps.
+func TestCommandError(t *testing.T) {
+	t.Parallel()
+	cause := errors.New("no such command")
+	err := error(&versionseam.CommandError{Command: 3, Err: cause})
+	if err.Error() != cause.Error() || !errors.Is(err, cause) {
+		t.Errorf("the refusal reads %q", err)
 	}
 }

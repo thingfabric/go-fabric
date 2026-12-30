@@ -5,6 +5,7 @@ package paritytest
 
 import (
 	"encoding/json"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"testing"
@@ -87,6 +88,7 @@ type fatalRecorder struct {
 
 func (r *fatalRecorder) Helper()               {}
 func (r *fatalRecorder) Fatalf(string, ...any) { r.failed = true }
+func (r *fatalRecorder) Fatal(...any)          { r.failed = true }
 
 func TestLookupsFailOnUnknownNames(t *testing.T) {
 	t.Parallel()
@@ -96,6 +98,7 @@ func TestLookupsFailOnUnknownNames(t *testing.T) {
 		"command":   func(tb testing.TB) { tb.Helper(); c.Command(tb, "Nope") },
 		"event":     func(tb testing.TB) { tb.Helper(); c.Event(tb, "Nope") },
 		"cluster":   func(tb testing.TB) { tb.Helper(); ClusterSnapshot(tb, 0xFFFF_0000) },
+		"file":      func(tb testing.TB) { tb.Helper(); readFile(tb, filepath.Join(t.TempDir(), "none.json")) },
 	} {
 		rec := &fatalRecorder{TB: t}
 		lookup(rec)

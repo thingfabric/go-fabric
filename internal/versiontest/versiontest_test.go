@@ -60,3 +60,18 @@ func TestOf(t *testing.T) {
 	}()
 	Of("0.1")
 }
+
+// TestTheNextVersionIsNotServed: the next line resolves to a preview, and the
+// list of the served versions does not name it.
+func TestTheNextVersionIsNotServed(t *testing.T) {
+	t.Parallel()
+	p := NextProfile()
+	if p.Line() != Next || !p.Preview() || NextProfile() != p {
+		t.Errorf("the next version is %s, preview %t", p.Line(), p.Preview())
+	}
+	for _, v := range schema.VersionProfiles() {
+		if v.Line() == Next {
+			t.Errorf("%s is served", Next)
+		}
+	}
+}

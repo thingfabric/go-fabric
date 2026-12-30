@@ -7,8 +7,11 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"thingfabric.dev/go-fabric/script/versioninput"
 )
 
 func write(t *testing.T, dir, name, body string) {
@@ -269,5 +272,33 @@ func TestAPreviewHasTablesOfItsOwn(t *testing.T) {
 	}
 	if _, err := Previews(dir); err == nil {
 		t.Error("previews of a directory without snapshots")
+	}
+}
+
+// TestPreviewsOfTheModule: the module's own previews are the versions its
+// inputs mark as overlays, each at its level.
+func TestPreviewsOfTheModule(t *testing.T) {
+	t.Parallel()
+	root := filepath.Join("..", "..", "..")
+	in, err := versioninput.Read(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want []string
+	for _, i := range in {
+		if i.Overlay {
+			want = append(want, i.Level)
+		}
+	}
+	files, err := Previews(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := make([]string, 0, len(files))
+	for i := range files {
+		got = append(got, files[i].Matter.Revision)
+	}
+	if len(want) == 0 || !slices.Equal(got, want) {
+		t.Errorf("previews at %v, want %v", got, want)
 	}
 }
