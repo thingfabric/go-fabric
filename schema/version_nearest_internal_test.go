@@ -45,7 +45,7 @@ func TestHolds(t *testing.T) {
 	if err := own.Holds(own); err != nil {
 		t.Errorf("its own: %v", err)
 	}
-	if err := own.Holds(other); err == nil || !strings.Contains(err.Error(), "at Matter 1.8, not 1.6") {
+	if err := own.Holds(other); err == nil || !strings.Contains(err.Error(), "schema: Matter 1.8, not 1.6") {
 		t.Errorf("another: %v", err)
 	}
 	if err := own.Holds(nil); err == nil || !strings.Contains(err.Error(), "no Matter version") {

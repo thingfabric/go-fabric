@@ -283,7 +283,7 @@ func TestTwoVersionsAreWritten(t *testing.T) {
 	}
 	gotool, err := exec.LookPath("go")
 	if err != nil {
-		t.Skip("no go tool on PATH")
+		t.Fatal(err)
 	}
 	args := make([]string, 0, 16)
 	args = append(args, "test", "-c", "-vet=off", "-overlay", file, "-o", scratch+string(filepath.Separator))

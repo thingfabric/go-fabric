@@ -29,6 +29,23 @@ func TestTypesAreOfTheirVersion(t *testing.T) {
 	}
 }
 
+// TestTypesHaveTheVersionsRevisions holds the generated types to the revisions
+// the version's profile states for them.
+func TestTypesHaveTheVersionsRevisions(t *testing.T) {
+	t.Parallel()
+	for _, p := range schema.VersionProfiles() {
+		types := Types(p)
+		if len(types) < 60 {
+			t.Errorf("Matter %s has %d device types, want at least 60", p.Line(), len(types))
+		}
+		for _, ty := range types {
+			if want, ok := p.DeviceTypeRevision(ty.ID); !ok || ty.Revision != want {
+				t.Errorf("%s is at revision %d, Matter %s has %d (known: %t)", ty.Name, ty.Revision, p.Line(), want, ok)
+			}
+		}
+	}
+}
+
 // TestNewRefusesATypeOfAnotherVersion: the type's version is that of the
 // policies; another one's, and none, are configuration errors that say so.
 func TestNewRefusesATypeOfAnotherVersion(t *testing.T) {

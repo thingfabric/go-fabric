@@ -200,7 +200,6 @@ var environmentSkips = map[string]int{
 
 	// The effective user and the file system: root, symlinks.
 	"examples/reference-bridge/fifo_unix_test.go:TestAppPipeExistingIsMadePrivate": 1,
-	"script/devicegen/coverage_test.go:TestNewGeneratorRefusesAnIncompleteRoot":    1,
 
 	// A live device an environment variable names: a border router, a
 	// wpa_supplicant.
