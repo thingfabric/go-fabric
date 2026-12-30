@@ -88,6 +88,7 @@ func TestInvokeCommitSeesAChangeTheInvokerMayNotRead(t *testing.T) {
 		topoEP := b.Topology().FindByID(7)
 		v0 := topoEP.ClusterDataVersion(0xFFF1FC08)
 		d := endpointpkg.NewTopologyDispatcher(b.Topology())
+		d.SetACLLister(endpointpkg.UnenforcedACL{}) // the command is granted, the read is not
 		refused := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, NodeID: 0x2222})
 		path := im.ConcreteCommandPath{Endpoint: 7, Cluster: 0xFFF1FC08, Command: 0}
 		req := im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: path}}}

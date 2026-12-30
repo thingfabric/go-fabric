@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"math/rand/v2"
 	"slices"
 	"strconv"
@@ -929,7 +930,7 @@ type invokedCluster struct {
 // path reaches, before the commands run, and opens the commit of each
 // ([invokeCommitTable]) that [Bridge.reportInvokeChanges] ends. A concrete
 // path reaches its endpoint; a wildcard-endpoint path — a group command's
-// only shape — every endpoint the command may run at ([commandEndpoints]),
+// only shape — every endpoint the command runs at ([commandEndpoints]),
 // so its change is one commit for subscribers and the DataVersion as a
 // concrete path's is: matter.js runs and commits a wildcard-endpoint or
 // group invoke per endpoint exactly as a concrete one, and the commit is
@@ -943,7 +944,7 @@ func (b *Bridge) snapshotInvokedClusters(ctx context.Context, d im.Dispatcher, r
 	}
 	out := map[invokedCluster]map[datatype.AttributeID]attributeReading{}
 	for _, inv := range req.Invokes {
-		for _, endpoint := range commandEndpoints(ctx, d, inv.Path) {
+		for endpoint := range commandEndpoints(ctx, d, inv) {
 			key := invokedCluster{endpoint, inv.Path.ClusterID()}
 			if _, done := out[key]; !done {
 				out[key] = readCluster(ctx, d, key)
@@ -956,33 +957,15 @@ func (b *Bridge) snapshotInvokedClusters(ctx context.Context, d im.Dispatcher, r
 	return out
 }
 
-// commandTargetLister is the part of a dispatcher that names the
-// endpoints a wildcard-endpoint command runs at
-// (endpoint.TopologyDispatcher.CommandTargets).
-type commandTargetLister interface {
-	CommandTargets(path im.WildcardCommandPath, authorize im.CommandAuthorizer) []datatype.EndpointNumber
-}
-
-// commandEndpoints is the endpoints path may run at: its own for a
-// concrete path; for a wildcard one every endpoint whose server accepts
-// the command, narrowed to the group's endpoints for a group command. The
-// access check is not asked — a snapshot of an endpoint the command then
-// does not reach compares equal and reports nothing.
-func commandEndpoints(ctx context.Context, d im.Dispatcher, path im.CommandPath) []datatype.EndpointNumber {
-	wildcard, ok := path.(im.WildcardCommandPath)
-	if !ok {
-		if c, ok := path.(im.ConcreteCommandPath); ok {
-			return []datatype.EndpointNumber{c.Endpoint}
-		}
-		return nil
-	}
-	lister, ok := d.(commandTargetLister)
-	if !ok {
-		return nil
-	}
-	targets := lister.CommandTargets(wildcard, nil)
-	if subject := contract.SubjectOf(ctx); subject.IsGroup() {
-		targets = slices.DeleteFunc(slices.Clone(targets), func(e datatype.EndpointNumber) bool { return !slices.Contains(subject.Group.Endpoints, e) })
+// commandEndpoints is the endpoints inv is dispatched to: those it passes the
+// checks before a dispatch at ([im.DispatchEndpoints]), narrowed to the
+// group's for a group command. A server a command is refused at is not read
+// for it.
+func commandEndpoints(ctx context.Context, d im.Dispatcher, inv im.CommandInvocation) map[datatype.EndpointNumber]bool {
+	subject := contract.SubjectOf(ctx)
+	targets := im.DispatchEndpoints(ctx, d, subject, im.InvokeRequest{Invokes: []im.CommandInvocation{inv}})
+	if subject.IsGroup() {
+		maps.DeleteFunc(targets, func(e datatype.EndpointNumber, _ bool) bool { return !slices.Contains(subject.Group.Endpoints, e) })
 	}
 	return targets
 }

@@ -131,7 +131,7 @@ func TestCommandLeavesSelfReportedAttributesToTheServer(t *testing.T) {
 		req := im.InvokeRequest{Invokes: []im.CommandInvocation{{
 			Path: im.ConcreteCommandPath{Endpoint: 7, Cluster: 0x0008, Command: 0x00},
 		}}}
-		before := b.snapshotInvokedClusters(context.Background(), d, req)
+		before := b.snapshotInvokedClusters(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), d, req)
 		_ = im.HandleInvokeRequest(context.Background(), d, contract.Subject{AuthMode: datatype.AuthModePASE}, req)
 		b.reportInvokeChanges(context.Background(), d, before)
 
