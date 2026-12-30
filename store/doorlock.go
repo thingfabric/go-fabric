@@ -269,8 +269,13 @@ FROM matter_doorlock_schedules WHERE endpoint_key = ? ORDER BY kind, user_index,
 	return nil
 }
 
-// doorLockCredentialTable is the table the credential data is sealed in.
-const doorLockCredentialTable = "matter_doorlock_credentials"
+// The tables of a lock endpoint's records; the credential data is sealed in
+// doorLockCredentialTable.
+const (
+	doorLockUserTable       = "matter_doorlock_users"
+	doorLockCredentialTable = "matter_doorlock_credentials"
+	doorLockScheduleTable   = "matter_doorlock_schedules"
+)
 
 // SaveDoorLockAuth replaces the records of the lock endpoint endpointKey
 // with auth, in one transaction; under a sealer the credential data is
@@ -289,7 +294,7 @@ func (s *Store) SaveDoorLockAuth(ctx context.Context, endpointKey string, auth D
 			break
 		}
 	}
-	for _, table := range []string{"matter_doorlock_users", "matter_doorlock_credentials", "matter_doorlock_schedules"} {
+	for _, table := range []string{doorLockUserTable, doorLockCredentialTable, doorLockScheduleTable} {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE endpoint_key = ?`, endpointKey); err != nil { //nolint:gosec // table is one of the three constants above
 			return fmt.Errorf("store: save door lock: clear %s: %w", table, err)
 		}

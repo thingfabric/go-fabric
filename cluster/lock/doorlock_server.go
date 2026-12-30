@@ -277,6 +277,12 @@ type DoorLockServer struct {
 	data     store.DoorLockAuth
 	dirty    bool
 	queue    []queuedEvent
+	// initial are Config.Initial's records with their credentials
+	// encrypted. stored says that the AuthStore held data when it was last
+	// loaded or saved, served that the topology serves the server
+	// (MatterStart to MatterClose): [DoorLockServer.renewRecords].
+	initial        store.DoorLockAuth
+	stored, served bool
 
 	// Internal (DoorLockServer.ts:1581-1588).
 	wrongCodeCount int
@@ -461,8 +467,13 @@ func New(ctx context.Context, cfg Config) (*DoorLockServer, error) {
 	if err := s.loadRecords(ctx, cfg.Initial); err != nil {
 		return nil, err
 	}
-	// Re-arm the deadline of every ExpiringUser that is still running
-	// (DoorLockServer.ts:166-176).
+	s.armExpiryTimers(ctx)
+	return s, nil
+}
+
+// armExpiryTimers arms the deadline of every ExpiringUser that is still
+// running (DoorLockServer.ts:166-176). The caller holds mu (or is New).
+func (s *DoorLockServer) armExpiryTimers(ctx context.Context) {
 	for _, u := range s.data.Users {
 		if lockdef.UserTypeEnum(u.UserType) == lockdef.UserTypeExpiringUser &&
 			lockdef.UserStatusEnum(u.UserStatus) != lockdef.UserStatusOccupiedDisabled &&
@@ -470,7 +481,6 @@ func New(ctx context.Context, cfg Config) (*DoorLockServer, error) {
 			s.armExpiryTimer(ctx, u.UserIndex, *u.ExpiringUserExpiresAt)
 		}
 	}
-	return s, nil
 }
 
 // initialAttributes are the values the server starts with, and the
@@ -585,8 +595,18 @@ func (s *DoorLockServer) takeRecordsUnder(ctx context.Context, key []byte, initi
 
 // takeRecords takes the records under s.cipher: the AuthStore's when it
 // saved some, each of whose credentials must decrypt, else initial's with
-// their credentials encrypted.
+// their credentials encrypted, which it keeps ([DoorLockServer.renewRecords]).
+// It runs in New alone.
 func (s *DoorLockServer) takeRecords(ctx context.Context, initial store.DoorLockAuth) error {
+	data := cloneAuth(initial)
+	for i := range data.Credentials {
+		enc, err := s.cipher.Encrypt(data.Credentials[i].Data)
+		if err != nil {
+			return fmt.Errorf("lock: encrypt an initial credential: %w", err)
+		}
+		data.Credentials[i].Data = enc
+	}
+	s.initial, s.stored = data, false
 	if s.auth != nil {
 		saved, ok, err := s.auth.LoadDoorLockAuth(ctx, s.authKey)
 		if err != nil {
@@ -602,19 +622,39 @@ func (s *DoorLockServer) takeRecords(ctx context.Context, initial store.DoorLock
 					return fmt.Errorf("%w: stored credential %d (type %d) does not decrypt under the loaded credential key: %w", ErrConfig, c.Index, c.Type, err)
 				}
 			}
-			s.data = saved
+			s.data, s.stored = saved, true
 			return nil
 		}
 	}
-	data := cloneAuth(initial)
-	for i := range data.Credentials {
-		enc, err := s.cipher.Encrypt(data.Credentials[i].Data)
-		if err != nil {
-			return fmt.Errorf("lock: encrypt an initial credential: %w", err)
-		}
-		data.Credentials[i].Data = enc
+	s.data = cloneAuth(data)
+	return nil
+}
+
+// renewRecords starts the lock over from its initial records when the
+// AuthStore had its records and holds none any more: the host forgot the
+// endpoint key they were kept under (node.Aggregator.Forget) after New took
+// them, or after this server saved them, and whoever is mounted under the
+// key next is a new lock, with none of the former users. It runs before a
+// topology serves the server; while one does, its records are its own.
+func (s *DoorLockServer) renewRecords(ctx context.Context) error {
+	s.mu.Lock()
+	check := s.auth != nil && s.stored && !s.served
+	s.mu.Unlock()
+	if !check {
+		return nil
 	}
-	s.data = data
+	if _, saved, err := s.auth.LoadDoorLockAuth(ctx, s.authKey); err != nil {
+		return fmt.Errorf("lock: load records: %w", err)
+	} else if saved {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, u := range s.data.Users {
+		s.stopExpiryTimerLocked(u.UserIndex)
+	}
+	s.data, s.dirty, s.stored = cloneAuth(s.initial), false, false
+	s.armExpiryTimers(ctx)
 	return nil
 }
 
@@ -773,12 +813,21 @@ func (s *DoorLockServer) MatterClose(ctx context.Context) error {
 	for s.actions > 0 {
 		s.idle.Wait() // releases mu: the action takes op, then mu
 	}
+	s.served = false
 	return nil
 }
 
-// MatterStart implements [contract.Lifecycle]: DoorLockServer arms nothing ahead;
-// the work MatterClose ends starts with the command or report that needs it.
-func (*DoorLockServer) MatterStart(context.Context) error { return nil }
+// MatterStart implements [contract.Lifecycle]: a lock whose records the
+// AuthStore no longer holds starts over from its initial ones
+// ([DoorLockServer.renewRecords]). It arms nothing ahead; the work MatterClose
+// ends starts with the command or report that needs it.
+func (s *DoorLockServer) MatterStart(ctx context.Context) error {
+	err := s.renewRecords(ctx)
+	s.mu.Lock()
+	s.served = true
+	s.mu.Unlock()
+	return err
+}
 
 // Users returns a copy of the user database, matter.js state.users.
 func (s *DoorLockServer) Users() []store.DoorLockUser {
@@ -1449,6 +1498,9 @@ func (s *DoorLockServer) commit(ctx context.Context, fn func() error) error {
 			}
 			return spec.Errorf(contract.StatusFailure, "lock: save records: %w", perr)
 		}
+		s.mu.Lock()
+		s.stored = true
+		s.mu.Unlock()
 	}
 	s.emit(ctx, events)
 	return err
@@ -1488,6 +1540,10 @@ func (s *DoorLockServer) commitMoved(ctx context.Context, fn func()) error {
 			// restart before it would bring back what the store refused.
 			s.mu.Lock()
 			s.dirty = true
+			s.mu.Unlock()
+		} else {
+			s.mu.Lock()
+			s.stored = true
 			s.mu.Unlock()
 		}
 	}

@@ -66,6 +66,13 @@ func (s crashingCreds) DeleteSettings(ctx context.Context, keys ...store.Setting
 	return s.Port.DeleteSettings(ctx, keys...)
 }
 
+func (s crashingCreds) DeleteEndpointRecords(ctx context.Context, endpointKeys ...string) error {
+	if s.c.crashed.Load() {
+		return errCrashed
+	}
+	return s.Port.DeleteEndpointRecords(ctx, endpointKeys...)
+}
+
 type crashingEndpoints struct {
 	endpoint.Store
 	c *crashPoint

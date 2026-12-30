@@ -39,6 +39,11 @@ func (s *DoorLockServer) MatterDropFabric(ctx context.Context, fabricIndex datat
 	if fabricIndex == undefinedFabricIndex {
 		return nil
 	}
+	// A lock mounted under a forgotten key saves none of the former records
+	// here, before its start.
+	if err := s.renewRecords(ctx); err != nil {
+		return err
+	}
 	s.op.Lock()
 	defer s.op.Unlock()
 	return s.commit(ctx, func() error {
