@@ -191,6 +191,9 @@ type CertificateStore struct {
 	// DclCertificateService.ts:387): a slot of one, taken by lockFetch, which
 	// a waiter leaves when its context ends.
 	fetching chan struct{}
+	// saving is the slot of one of saveIndex: the state is read and written
+	// within it, so the store ends with the latest one.
+	saving chan struct{}
 
 	revocations *revocationCache
 
@@ -235,7 +238,7 @@ func openCertificateStore(ctx context.Context, opts CertificateOptions, verify c
 	}
 	s := &CertificateStore{
 		opts: opts, clock: opts.Clock, log: opts.Logger, store: opts.Store, index: map[string]storedCertificate{},
-		verifyCDSigner: verify, fetching: make(chan struct{}, 1),
+		verifyCDSigner: verify, fetching: make(chan struct{}, 1), saving: make(chan struct{}, 1),
 	}
 	s.life, s.end = context.WithCancel(context.WithoutCancel(ctx))
 	if s.clock == nil {
@@ -858,11 +861,23 @@ func (s *CertificateStore) loadIndex(ctx context.Context) error {
 }
 
 // saveIndex is #saveIndex (DclCertificateService.ts:1270-1279); a failure is
-// logged.
+// logged. One save runs at a time, each of the state at its start; one that
+// waits for another ends with ctx, as a save that failed.
 func (s *CertificateStore) saveIndex(ctx context.Context) {
 	if s.isClosed() {
 		return
 	}
+	select {
+	case s.saving <- struct{}{}: // free, whatever ctx says
+	default:
+		select {
+		case s.saving <- struct{}{}:
+		case <-ctx.Done():
+			s.log.WarnContext(ctx, "dcl.certificates.save_failed", slog.Any("err", ctx.Err()))
+			return
+		}
+	}
+	defer func() { <-s.saving }()
 	s.mu.Lock()
 	idx := storedIndex{Certificates: make([]storedCertificate, 0, len(s.index))}
 	for _, k := range slices.Sorted(maps.Keys(s.index)) {
