@@ -474,8 +474,21 @@ backup tool around it. What a backup has to respect:
 - **Run one copy at a time.** A restored database is the same node: the
   same fabrics, the same operational identity. Two running copies answer
   as one node under one identity.
+- **Rotate the group key sets after a restore.** The store holds the counter
+  the node or controller numbers its group messages with, and a restored
+  store continues from the copy's mark. Once more messages were sent after the
+  copy than the 1000 counters a mark reserves ahead, counters come again
+  under the same group keys: a receiver that remembers them drops the new messages as duplicates, and two
+  messages encrypted under one key with one counter lose their
+  confidentiality towards each other. A new epoch key ends both. For a
+  controller that sends to groups, write new key sets to its groups' nodes
+  before it sends to a group again; for a node that sends group messages,
+  have the administrator that wrote its key sets write new ones. The restored
+  store cannot tell how far the counter had gone, so the module does not do
+  this by itself. Unicast sessions are not concerned: each starts with keys
+  of its own.
 
-*Source: `store/doc.go` (package doc, Secrets at rest), `store/schema.sql` (`matter_node_identities`), `store/seal.go` (`NewSealed`), `examples/reference-controller/README.md` (The database).*
+*Source: `groups/counter.go` (`GroupDataCounterKey`, `dataCounter`), `store/doc.go` (package doc, Secrets at rest), `store/schema.sql` (`matter_node_identities`), `store/seal.go` (`NewSealed`), `examples/reference-controller/README.md` (The database).*
 
 ### Hot backup of a running node
 
