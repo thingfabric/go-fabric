@@ -153,6 +153,10 @@ type EventReport struct {
 	Fabric    datatype.FabricIndex
 	HasFabric bool
 
+	// Access is the record's ([EventRecord].Access). It decides who is told
+	// and is not encoded; a received report leaves it zero.
+	Access contract.EventAccess
+
 	// Received is what [UnmarshalReportDataTLV] read of a received
 	// EventDataIB beyond the fields above; nil on an event this node
 	// builds, which the encoder writes with Timestamp as the

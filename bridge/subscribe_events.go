@@ -236,6 +236,7 @@ func (b *Bridge) EmitEvent(ctx context.Context, endpoint datatype.EndpointNumber
 		Cluster:  cluster,
 		EventID:  event,
 		Payload:  data,
+		Access:   b.wiring.eventAccessOf(endpoint, cluster, event),
 	}
 	if e, ok := data.(contract.FabricEvent); ok && !nilPointer(data) {
 		rec.Fabric, rec.HasFabric = e.EventFabric(), true

@@ -145,7 +145,7 @@ func TestDeniedEventPathStatusesExistence(t *testing.T) {
 	if len(got) != 1 || got[0].Status.Status != contract.StatusUnsupportedEndpoint || got[0].Path.Endpoint != 3 {
 		t.Fatalf("statuses %+v", got)
 	}
-	if !eventScope(versiontest.Profile(), 0x0097, 0x00).Sensitive || eventScope(versiontest.Profile(), 0x050E, 0x00).ReadPrivilege != 5 {
+	if !eventScope(versiontest.Profile(), 0x0097, 0x00, contract.EventAccess{}).Sensitive || eventScope(versiontest.Profile(), 0x050E, 0x00, contract.EventAccess{}).ReadPrivilege != 5 {
 		t.Fatal("Messages not fabric-sensitive, or AccountLogin not read at Administer")
 	}
 }

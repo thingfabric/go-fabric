@@ -1078,6 +1078,30 @@ func (d *TopologyDispatcher) EventPathStatus(path im.ConcreteEventPath) contract
 	return contract.StatusUnsupportedCluster
 }
 
+// EventAccess implements [im.EventAccessProvider] with the servers'
+// descriptions ([contract.ClusterDescription.EventAccess]).
+func (d *TopologyDispatcher) EventAccess(path im.ConcreteEventPath) contract.EventAccess {
+	for _, srv := range d.servers(d.topology.FindByID(path.Endpoint)) {
+		if srv.MatterDescribe().ID != path.Cluster {
+			continue
+		}
+		desc := d.describe(srv)
+		if path.HasEvent {
+			return desc.EventAccess[path.Event]
+		}
+		var lowest contract.EventAccess
+		for i, id := range desc.Events {
+			access := desc.EventAccess[id]
+			if i == 0 || access.ReadPrivilege < lowest.ReadPrivilege {
+				lowest.ReadPrivilege = access.ReadPrivilege
+			}
+			lowest.FabricSensitive = lowest.FabricSensitive || access.FabricSensitive
+		}
+		return lowest
+	}
+	return contract.EventAccess{}
+}
+
 // InvokeAuthorized implements [im.AuthorizingInvoker]: a command whose
 // endpoint is a wildcard runs on every endpoint that hosts the cluster and
 // accepts the command, in ascending endpoint order, each location gated by

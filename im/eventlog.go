@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -49,6 +50,10 @@ type EventRecord struct {
 	// a fabric, or of fabric 0, is disclosed to nobody ([AuthorizeEventReports]).
 	Fabric    datatype.FabricIndex
 	HasFabric bool
+	// Access is what the event's server states of its access beyond the
+	// model ([contract.ClusterDescription].EventAccess), as it did when the
+	// event was emitted: a record keeps it when the server is gone.
+	Access contract.EventAccess
 }
 
 // Report is the record as an event report. Every report of a record is made
@@ -65,6 +70,7 @@ func (r EventRecord) Report() EventReport {
 		Data:      AttributeValue{Value: r.Payload},
 		Fabric:    r.Fabric,
 		HasFabric: r.HasFabric,
+		Access:    r.Access,
 	}
 }
 
@@ -279,7 +285,7 @@ func (l *EventLog) AppendRecord(rec EventRecord) (stamped EventRecord, ok bool) 
 // refusesLocked reports whether rec is a fabric-sensitive record of a fabric
 // that is gone. The caller holds mu.
 func (l *EventLog) refusesLocked(rec EventRecord) bool {
-	return rec.HasFabric && l.gone[rec.Fabric] && eventScope(l.version, rec.Cluster, rec.EventID).Sensitive
+	return rec.HasFabric && l.gone[rec.Fabric] && eventScope(l.version, rec.Cluster, rec.EventID, rec.Access).Sensitive
 }
 
 // AdmitFabric takes records of fabricIndex again after [EventLog.DropFabric]:
@@ -368,7 +374,7 @@ func (l *EventLog) DropFabric(fabricIndex datatype.FabricIndex) int {
 	kept := l.occurrences[:0]
 	dropped := 0
 	for _, rec := range l.occurrences {
-		if eventScope(l.version, rec.Cluster, rec.EventID).Sensitive && ownedBy(rec.Fabric, rec.HasFabric, fabricIndex) {
+		if eventScope(l.version, rec.Cluster, rec.EventID, rec.Access).Sensitive && ownedBy(rec.Fabric, rec.HasFabric, fabricIndex) {
 			dropped++
 			continue
 		}

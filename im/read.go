@@ -786,14 +786,25 @@ type EventPathChecker interface {
 	EventPathStatus(path ConcreteEventPath) contract.Status
 }
 
+// EventAccessProvider is an optional interface an [EventPathChecker]
+// implements to answer what the server at a path states of the access to its
+// events beyond the model ([contract.ClusterDescription].EventAccess): the
+// named event's, and for a path without an event the lowest privilege among
+// the events the server serves and whether any is fabric-sensitive. Zero
+// where it states nothing.
+type EventAccessProvider interface {
+	EventAccess(path ConcreteEventPath) contract.EventAccess
+}
+
 // Allows reports whether the accessing subject may read the events of
 // (endpoint, cluster): the lowest read privilege among the cluster's events
 // in the model ([schema.VersionProfile.ClusterEventScope]; View for a cluster it does not
-// hold) checked against the ACL. A PASE session allows, as
+// hold), or among those its server serves where that is higher, checked against the ACL. A PASE session allows, as
 // AuthorizeEventReports does; without a Checker, or without an accessing
 // fabric, a session that is not PASE is denied.
 func (a EventReadAuthorizer) Allows(ctx context.Context, endpoint datatype.EndpointNumber, cluster datatype.ClusterID) bool {
-	return a.allowsAt(ctx, endpoint, cluster, a.Version.ClusterEventScope(cluster).ReadPrivilege)
+	stated := a.statedAccess(ConcreteEventPath{HasEndpoint: true, HasCluster: true, Endpoint: endpoint, Cluster: cluster})
+	return a.allowsAt(ctx, endpoint, cluster, raisedScope(a.Version.ClusterEventScope(cluster), stated).ReadPrivilege)
 }
 
 // allowsAt is Allows at privilege.
@@ -871,13 +882,14 @@ func AuthorizeEventReports(ctx context.Context, auth EventReadAuthorizer, events
 		if f := auth.Version.Foreign(ev.Path.Cluster); f != nil && (f.Cluster || slices.Contains(f.Events, ev.Path.Event)) {
 			continue // the version does not have the event — omit
 		}
+		scope := eventScope(auth.Version, ev.Path.Cluster, ev.Path.Event, ev.Access)
 		if !aclBypass {
-			priv := eventScope(auth.Version, ev.Path.Cluster, ev.Path.Event).ReadPrivilege
+			priv := scope.ReadPrivilege
 			if status := checkSubjectACL(ctx, auth.Checker, auth.Subject, ev.Path.Endpoint, ev.Path.Cluster, priv); !status.IsSuccess() {
 				continue // subject not permitted to read this event — omit
 			}
 		}
-		if eventScope(auth.Version, ev.Path.Cluster, ev.Path.Event).Sensitive {
+		if scope.Sensitive {
 			if !ownedBy(ev.Fabric, ev.HasFabric, auth.Subject.Fabric) {
 				continue // of another fabric, or of none — omit
 			}
@@ -894,12 +906,31 @@ func AuthorizeEventReports(ctx context.Context, auth EventReadAuthorizer, events
 // parity/schema.json ([schema.VersionProfile.EventReadScope]). An event the model does
 // not hold takes its cluster's scope ([schema.VersionProfile.ClusterEventScope]): a
 // cluster with a fabric-sensitive event treats an unknown one as
-// fabric-sensitive too, and a cluster outside the model is View.
-func eventScope(version *schema.VersionProfile, cluster datatype.ClusterID, event datatype.EventID) schema.EventScope {
-	if s, ok := version.EventReadScope(cluster, event); ok {
-		return s
+// fabric-sensitive too, and a cluster outside the model is View. stated is
+// what the event's server states beyond that, which can only raise it
+// ([contract.ClusterDescription].EventAccess).
+func eventScope(version *schema.VersionProfile, cluster datatype.ClusterID, event datatype.EventID, stated contract.EventAccess) schema.EventScope {
+	s, ok := version.EventReadScope(cluster, event)
+	if !ok {
+		s = version.ClusterEventScope(cluster)
 	}
-	return version.ClusterEventScope(cluster)
+	return raisedScope(s, stated)
+}
+
+// raisedScope is s raised to what a server states.
+func raisedScope(s schema.EventScope, stated contract.EventAccess) schema.EventScope {
+	s.ReadPrivilege = max(s.ReadPrivilege, stated.ReadPrivilege)
+	s.Sensitive = s.Sensitive || stated.FabricSensitive
+	return s
+}
+
+// statedAccess is what the server of p states of its access, zero where
+// Paths does not say.
+func (a EventReadAuthorizer) statedAccess(p ConcreteEventPath) contract.EventAccess {
+	if by, ok := a.Paths.(EventAccessProvider); ok {
+		return by.EventAccess(p)
+	}
+	return contract.EventAccess{}
 }
 
 // MaxReadPaths bounds the work one Read or Subscribe can ask for, attribute
@@ -1026,7 +1057,7 @@ func deniedEventPathStatuses(ctx context.Context, auth EventReadAuthorizer, path
 		if !p.HasEndpoint || !p.HasCluster || !p.HasEvent {
 			continue
 		}
-		if status := eventPathVerdict(ctx, auth, p, eventScope(auth.Version, p.Cluster, p.Event).ReadPrivilege); !status.IsSuccess() {
+		if status := eventPathVerdict(ctx, auth, p, eventScope(auth.Version, p.Cluster, p.Event, auth.statedAccess(p)).ReadPrivilege); !status.IsSuccess() {
 			out = append(out, EventReport{Path: p, IsStatus: true, Status: StatusIB{Status: status}})
 		}
 	}
