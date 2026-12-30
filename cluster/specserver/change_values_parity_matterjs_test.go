@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
@@ -67,7 +68,7 @@ func TestChangeStatesTheCommittedValuesParityMatterJS(t *testing.T) {
 		{Attributes: []datatype.AttributeID{hepa.AttrChangeIndication}, Origin: contract.OriginHostSet},
 	}
 	if !reflect.DeepEqual(*told, want) {
-		t.Errorf("told %#v\nwant %#v", *told, want)
+		t.Errorf("told %s\nwant %s", paritytest.Show(*told...), paritytest.Show(want...))
 	}
 }
 
@@ -94,9 +95,9 @@ func TestOneSetIsOneValuePairParityMatterJS(t *testing.T) {
 	v0 := srv.MatterDataVersion()
 	set(70, 60, 50)
 	set(40, 50)
-	want := [][]contract.AttributeValue{{from(hepa.AttrCondition, uint8(80), uint8(50))}, {from(hepa.AttrCondition, uint8(50), uint8(50))}}
-	if len(*told) != 2 || !reflect.DeepEqual((*told)[0].Values, want[0]) || !reflect.DeepEqual((*told)[1].Values, want[1]) {
-		t.Errorf("told %#v, want the values %#v", *told, want)
+	want := []contract.Change{{Values: []contract.AttributeValue{from(hepa.AttrCondition, uint8(80), uint8(50))}}, {Values: []contract.AttributeValue{from(hepa.AttrCondition, uint8(50), uint8(50))}}}
+	if len(*told) != 2 || !reflect.DeepEqual((*told)[0].Values, want[0].Values) || !reflect.DeepEqual((*told)[1].Values, want[1].Values) {
+		t.Errorf("told %s, want the values %s", paritytest.Show(*told...), paritytest.Show(want...))
 	}
 	if d := srv.MatterDataVersion() - v0; d != 2 {
 		t.Errorf("version +%d for two sets, want +2", d)
@@ -105,7 +106,7 @@ func TestOneSetIsOneValuePairParityMatterJS(t *testing.T) {
 
 // TestQuieterChangesStateEachValueParityMatterJS: the change listeners get
 // every change of a quieter attribute at once with its values, as an observer
-// of the event itself does (QuietEvent, packages/node/src/behavior/Events.ts:274-298
+// of the event itself does (QuietEvent, packages/node/src/behavior/Events.ts:274-296
 // at 2fc8945be), and the reports none: the wire is told of names
 // (#configureEventSuppression, internal/ServerBehaviorBacking.ts:227-266).
 func TestQuieterChangesStateEachValueParityMatterJS(t *testing.T) {
@@ -131,16 +132,16 @@ func TestQuieterChangesStateEachValueParityMatterJS(t *testing.T) {
 		pairs = append(pairs, c.Values...)
 	}
 	if want := []contract.AttributeValue{from(id, uint8(200), uint8(198)), from(id, uint8(198), uint8(196)), from(id, uint8(196), uint8(194))}; !reflect.DeepEqual(pairs, want) {
-		t.Errorf("told %#v, want %#v", pairs, want)
+		t.Errorf("told %s, want %s", paritytest.Show(contract.Change{Values: pairs}), paritytest.Show(contract.Change{Values: want}))
 	}
 	if len(reports) != 2 || slices.ContainsFunc(reports, func(c contract.Change) bool { return c.Values != nil }) {
-		t.Errorf("reported %#v, want two reports without values", reports)
+		t.Errorf("reported %s, want two reports without values", paritytest.Show(reports...))
 	}
 	if err := srv.MarkQuietChanged(t.Context(), id); err != nil {
 		t.Fatal(err)
 	}
 	if last := (*told)[len(*told)-1]; !slices.Equal(last.Attributes, []datatype.AttributeID{id}) || last.Values != nil {
-		t.Errorf("a marked change told %#v, want the id alone", last)
+		t.Errorf("a marked change told %s, want the id alone", paritytest.Show(last))
 	}
 }
 
@@ -154,7 +155,7 @@ func TestChangeOfASourceStatesNoOldValue(t *testing.T) {
 		t.Fatal(err)
 	}
 	if want := []contract.AttributeValue{{ID: hepa.AttrLastChangedTime, New: uint32(9)}}; len(*told) != 1 || !reflect.DeepEqual((*told)[0].Values, want) {
-		t.Errorf("told %#v, want the values %#v", *told, want)
+		t.Errorf("told %s, want the values %s", paritytest.Show(*told...), paritytest.Show(contract.Change{Values: want}))
 	}
 }
 
@@ -273,11 +274,12 @@ func TestTypedStateIsTheChanges(t *testing.T) {
 		if len(got) != 3 {
 			t.Fatalf("%s: %d states, want 3", name, len(got))
 		}
-		// The overtaking change is told first, from inside the other's.
+		// The change made from inside a listener is told after the one it was
+		// told, whose state has that one's values although they are replaced.
 		for i, want := range []struct {
 			condition uint8
 			at        uint32
-		}{{10, 7}, {70, 6}, {9, 7}} {
+		}{{70, 6}, {10, 7}, {9, 7}} {
 			if s := got[i]; s.Condition != want.condition || s.LastChangedTime == nil || *s.LastChangedTime != want.at || s.ChangeIndication != hepa.ChangeIndicationCritical {
 				t.Errorf("%s: state %d is %+v, want Condition %d, LastChangedTime %d and ChangeIndication as read", name, i, s, want.condition, want.at)
 			}

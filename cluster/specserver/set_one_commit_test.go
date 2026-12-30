@@ -128,8 +128,9 @@ func TestTxIsOneCommit(t *testing.T) {
 
 // TestConcurrentSetIsNotHeld: a Set another goroutine makes while a host
 // set's Tx is open — a device-side change, a command's, a timer's
-// — is not held for the host set: it advances the version and is told at
-// once, and the host set's own change is told on its own at the close.
+// — is not held for the host set: it returns, is read and has advanced the
+// version. It is a change of its own, told behind the one the host set stored
+// before it, at the close.
 // The interleaving is fixed by the test (no clock, no sleep): the other
 // Set runs, and returns, between the host set's store and its close.
 func TestConcurrentSetIsNotHeld(t *testing.T) {
@@ -161,17 +162,20 @@ func TestConcurrentSetIsNotHeld(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
-	got := told()
-	if len(got) != 1 || !slices.Equal(got[0].Attributes, []datatype.AttributeID{hepa.AttrLastChangedTime}) {
-		t.Errorf("the concurrent Set told %v while the host set was open, want LastChangedTime at once", got)
+	if got := told(); len(got) != 0 {
+		t.Errorf("told %v while the host set was open, want nothing before its store", got)
+	}
+	if v, _ := srv.MatterRead(t.Context(), hepa.AttrLastChangedTime); v != uint32(7) {
+		t.Errorf("LastChangedTime reads %v while the host set is open, want the concurrent Set's 7", v)
 	}
 	if d := srv.MatterDataVersion() - v0; d != 1 {
 		t.Errorf("the concurrent Set advanced the version %d times while the host set was open, want 1", d)
 	}
 	tx.Commit()
-	got = told()
-	if len(got) != 1 || !slices.Equal(got[0].Attributes, []datatype.AttributeID{hepa.AttrCondition}) {
-		t.Errorf("the host set told %v at its close, want Condition alone", got)
+	got := told()
+	if len(got) != 2 || !slices.Equal(got[0].Attributes, []datatype.AttributeID{hepa.AttrCondition}) ||
+		!slices.Equal(got[1].Attributes, []datatype.AttributeID{hepa.AttrLastChangedTime}) {
+		t.Errorf("told %v at the close, want Condition, then LastChangedTime", got)
 	}
 	if d := srv.MatterDataVersion() - v0; d != 2 {
 		t.Errorf("version +%d after both, want +2", d)

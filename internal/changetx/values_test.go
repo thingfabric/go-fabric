@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
 // step is one telling of an act: a value, or an attribute without one.
@@ -61,7 +62,7 @@ func TestCloseCoalescesValues(t *testing.T) {
 		tx.Close()
 		want := []contract.Change{{Attributes: []datatype.AttributeID{1}, Origin: contract.OriginHostSet, Values: c.want}}
 		if !reflect.DeepEqual(told, want) {
-			t.Errorf("%s: told %#v, want %#v", c.name, told, want)
+			t.Errorf("%s: told %s, want %s", c.name, paritytest.Show(told...), paritytest.Show(want...))
 		}
 	}
 }
@@ -79,19 +80,19 @@ func TestCloseStatesEachOrigin(t *testing.T) {
 	l.OnAttributeReport(func(_ context.Context, ch contract.Change) { reports = append(reports, ch) })
 	tx := changetx.Begin(t.Context(), &l)
 	tx.NotifyValues(t.Context(), contract.OriginHostSet, stated(2, "A", "B").values, 9)
-	tx.NotifyValues(t.Context(), contract.OriginCommand, stated(2, "B", "C").values)
 	tx.ChangedValues(t.Context(), contract.OriginHostSet, stated(1, 5, 6).values)
+	tx.NotifyValues(t.Context(), contract.OriginCommand, stated(2, "B", "C").values)
 	tx.Close()
 	if want := []contract.Change{
 		{Attributes: []datatype.AttributeID{1, 2, 9}, Origin: contract.OriginHostSet, Values: []contract.AttributeValue{{ID: 1, New: 6, Old: 5, HasOld: true}, {ID: 2, New: "B", Old: "A", HasOld: true}}},
 		{Attributes: []datatype.AttributeID{2}, Origin: contract.OriginCommand, Values: []contract.AttributeValue{{ID: 2, New: "C", Old: "B", HasOld: true}}},
 	}; !reflect.DeepEqual(told, want) {
-		t.Errorf("told %#v, want %#v", told, want)
+		t.Errorf("told %s, want %s", paritytest.Show(told...), paritytest.Show(want...))
 	}
 	if want := []contract.Change{
 		{Attributes: []datatype.AttributeID{2, 9}, Origin: contract.OriginHostSet},
 		{Attributes: []datatype.AttributeID{2}, Origin: contract.OriginCommand},
 	}; !reflect.DeepEqual(reports, want) {
-		t.Errorf("reported %#v, want %#v", reports, want)
+		t.Errorf("reported %s, want %s", paritytest.Show(reports...), paritytest.Show(want...))
 	}
 }

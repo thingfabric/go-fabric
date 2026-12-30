@@ -13,10 +13,10 @@
 // (packages/node/src/endpoint/Endpoint.ts:260-299 at 2fc8945be).
 //
 // The collector is explicit, not ambient: only what a setter tells the
-// [Tx] it was handed is collected. A notification the server makes
+// [Tx] it was handed is part of the set. A change the server makes
 // meanwhile from anywhere else — a command, a timer, a controller's
-// write, another host call — is told at once, as before; nothing on the
-// server holds a window open.
+// write, another host call — is one of its own, told in the order of the
+// stores ([Changes]).
 //
 // The package is module-internal: the collector is the servers' own
 // mechanism. A server built on cluster/specserver's generic runtime
@@ -32,17 +32,8 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/outbox"
 )
-
-// Notifier is the listener set a [Tx] tells: the server's
-// cluster.AttributeChanges.
-type Notifier interface {
-	NotifyValues(ctx context.Context, origin contract.Origin, values []contract.AttributeValue, unstated ...datatype.AttributeID)
-	ChangedValues(ctx context.Context, origin contract.Origin, values []contract.AttributeValue, unstated ...datatype.AttributeID)
-	NotifyFrom(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID)
-	ChangedFrom(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID)
-	ReportFrom(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID)
-}
 
 // Telling is how a server that keeps the order of its changes itself takes
 // them from a specserver.Server: Lock is what orders its stores, and Add gets
@@ -82,38 +73,68 @@ var (
 // host set. A Tx is used by the call that made it; it is safe for
 // concurrent use only so that a setter that wrongly kept it past the close
 // cannot lose a notification: once closed, a Tx tells at once.
+//
+// A collector withholds and does not move: each store of the set has its place in
+// the server's queue from the hold that made it, and what another goroutine
+// stores behind it is told behind it, after the close. Stores of the set with
+// nothing of another between them are one change; a set another goroutine stored
+// into is told as the changes around the other's.
 type Tx struct {
-	n Notifier
+	c *Changes
 	// ctx is the host set's, which [Tx.Close] tells what it collected
 	// under; nil for a [Now] Tx.
-	ctx context.Context
+	ctx context.Context //nolint:containedctx // the Tx lives on the stack of the call ctx belongs to
+	// batch withholds the entries of the set until the close.
+	batch outbox.Batch
 
-	// mu guards open, groups, before, keys and after.
-	mu     sync.Mutex
-	open   bool
-	groups []group
+	// mu guards open, last, before, keys and after. It is taken inside the
+	// server's lock, and the queue's inside it.
+	mu   sync.Mutex
+	open bool
+	// apart: every change is told on its own, under its own context.
+	apart bool
+	// last is the change queued last.
+	last   *group
 	before []func()
 	keys   []any
 	after  []func()
 }
 
-// group is what a Tx collected of one origin: the changes for the change
-// listeners and the ids for the report listeners.
+// group is one queued change of a Tx, which grows until the close or until
+// something else is queued behind it: what the change listeners are told and the
+// ids for the report listeners.
 type group struct {
+	t        *Tx
 	origin   contract.Origin
 	changed  Values
 	reported []datatype.AttributeID
 }
 
+// Run tells the change listeners, then the report listeners.
+func (g *group) Run() {
+	if values, unstated := g.changed.Lists(); len(values)+len(unstated) > 0 {
+		g.t.c.tell(g.t.ctx, notice{Change(g.origin, values, unstated), ChangeView})
+	}
+	if ids := sorted(g.reported); len(ids) > 0 {
+		g.t.c.tell(g.t.ctx, notice{contract.Change{Attributes: ids, Origin: g.origin}, ReportView})
+	}
+}
+
 // Begin is a Tx that collects what it is told until [Tx.Close], for the
-// host set whose context is ctx: [Tx.Close] tells the listeners under it,
+// host set whose context is ctx: the listeners are told under it,
 // whatever context a setter handed the collected notification. One host
-// set is one call with one context, so every setter's is the set's.
-func Begin(ctx context.Context, n Notifier) *Tx { return &Tx{n: n, ctx: ctx, open: true} }
+// set is one call with one context, so every setter's is the set's. The caller
+// defers the Close: the server's changes wait for it.
+func Begin(ctx context.Context, n Notifier) *Tx { return &Tx{c: n.changes(), ctx: ctx, open: true} }
+
+// Withhold is a Tx for changes that are not one act of the host — those stored
+// while a controller's write is open: they wait for the close like a set's, each
+// of its own origin and context, and none is part of another.
+func Withhold(n Notifier) *Tx { return &Tx{c: n.changes(), open: true, apart: true} }
 
 // Now is a Tx that collects nothing: every notification is told to n at
-// once, an [Tx.After] function runs at once, and [Tx.Close] does nothing.
-func Now(n Notifier) *Tx { return &Tx{n: n} }
+// once, and [Tx.Close] does nothing.
+func Now(n Notifier) *Tx { return &Tx{c: n.changes()} }
 
 // Or is tx, or — when tx is nil, outside a host set — a [Now] Tx for n:
 // the form a setter that takes a nil Tx outside a host set tells through.
@@ -132,76 +153,104 @@ func (t *Tx) Collects(n Notifier) bool {
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return t.open && t.n == n
+	return t.open && t.c == n.changes()
 }
 
-// NotifyValues tells the change and the report listeners of the changes in
-// values and of the attributes unstated names, from origin
-// (cluster.AttributeChanges.NotifyValues): collected while t is open — told
-// under the set's context at [Tx.Close] —, at once under ctx otherwise.
+// NotifyUnstated tells every listener that attrIDs changed, whose values the
+// server does not know: withheld while t is open, at once otherwise. It needs no
+// hold, because the listener reads them.
+func (t *Tx) NotifyUnstated(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID) {
+	t.tell(ctx, origin, BothViews, nil, sorted(attrIDs))
+}
+
+// ChangedUnstated is [Tx.NotifyUnstated] for the change listeners alone.
+func (t *Tx) ChangedUnstated(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID) {
+	t.tell(ctx, origin, ChangeView, nil, sorted(attrIDs))
+}
+
+// NotifyValues tells of the changes in values and of the attributes unstated
+// names, in no hold: for a server that does not queue its changes where it stores
+// them ([Tx.Lock]), so their order is not the stores'.
 func (t *Tx) NotifyValues(ctx context.Context, origin contract.Origin, values []contract.AttributeValue, unstated ...datatype.AttributeID) {
-	if !t.collect(origin, values, unstated, true, true) {
-		t.n.NotifyValues(ctx, origin, values, unstated...)
-	}
+	t.tell(ctx, origin, BothViews, values, unstated)
 }
 
-// ChangedValues is [Tx.NotifyValues] for the change listeners alone — a
-// quieter attribute's change, whose report waits for its throttle.
+// ChangedValues is [Tx.NotifyValues] for the change listeners alone.
 func (t *Tx) ChangedValues(ctx context.Context, origin contract.Origin, values []contract.AttributeValue, unstated ...datatype.AttributeID) {
-	if !t.collect(origin, values, unstated, true, false) {
-		t.n.ChangedValues(ctx, origin, values, unstated...)
-	}
+	t.tell(ctx, origin, ChangeView, values, unstated)
 }
 
 // NotifyFrom is [Tx.NotifyValues] without a value, for a server that does not
 // state its values yet.
 func (t *Tx) NotifyFrom(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID) {
-	if !t.collect(origin, nil, attrIDs, true, true) {
-		t.n.NotifyFrom(ctx, origin, attrIDs...)
-	}
+	t.tell(ctx, origin, BothViews, nil, attrIDs)
 }
 
 // ChangedFrom is [Tx.ChangedValues] without a value, for a server that does
 // not state its values yet.
 func (t *Tx) ChangedFrom(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID) {
-	if !t.collect(origin, nil, attrIDs, true, false) {
-		t.n.ChangedFrom(ctx, origin, attrIDs...)
-	}
+	t.tell(ctx, origin, ChangeView, nil, attrIDs)
 }
 
 // ReportFrom tells the report listeners alone that attrIDs changed.
 func (t *Tx) ReportFrom(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID) {
-	if !t.collect(origin, nil, attrIDs, false, true) {
-		t.n.ReportFrom(ctx, origin, attrIDs...)
-	}
+	t.tell(ctx, origin, ReportView, nil, attrIDs)
 }
 
-// collect adds values and unstated to t's group of origin and reports true
-// while t is open; false, collecting nothing, otherwise.
-func (t *Tx) collect(origin contract.Origin, values []contract.AttributeValue, unstated []datatype.AttributeID, changes, reports bool) bool {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	if !t.open {
+func (t *Tx) tell(ctx context.Context, origin contract.Origin, view View, values []contract.AttributeValue, ids []datatype.AttributeID) {
+	t.c.enter(ctx, t, origin, view, values, ids)
+	t.c.queue.Deliver(false)
+}
+
+// collect queues the change withheld and reports true while t is open; false,
+// queueing nothing, otherwise and for a nil t. It is part of the change queued
+// last when that one is of the same origin and nothing another act queued is
+// behind it.
+func (t *Tx) collect(ctx context.Context, origin contract.Origin, view View, values []contract.AttributeValue, ids []datatype.AttributeID) bool {
+	if t == nil {
 		return false
 	}
-	if len(values)+len(unstated) == 0 {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	switch {
+	case !t.open:
+		return false
+	case t.apart:
+		t.c.queue.AddCall(&single{t.c, ctx, notice{changeOf(origin, values, ids), view}}, &t.batch)
 		return true
 	}
-	i := slices.IndexFunc(t.groups, func(g group) bool { return g.origin == origin })
-	if i < 0 {
-		t.groups = append(t.groups, group{origin: origin})
-		i = len(t.groups) - 1
+	g := t.last
+	fresh := g == nil || g.origin != origin || !t.c.queue.Extends(g, &t.batch)
+	if fresh {
+		g = &group{t: t, origin: origin}
+		t.last = g
 	}
-	if changes {
-		t.groups[i].changed.Add(values, unstated)
+	if view&ChangeView != 0 {
+		g.changed.Add(values, ids)
 	}
-	if reports {
-		for j := range values {
-			t.groups[i].reported = append(t.groups[i].reported, values[j].ID)
+	if view&ReportView != 0 {
+		for i := range values {
+			g.reported = append(g.reported, values[i].ID)
 		}
-		t.groups[i].reported = append(t.groups[i].reported, unstated...)
+		g.reported = append(g.reported, ids...)
+	}
+	if fresh {
+		t.c.queue.AddCall(g, &t.batch)
 	}
 	return true
+}
+
+// withhold queues call withheld and reports true while t is open.
+func (t *Tx) withhold(call func()) bool {
+	if t == nil {
+		return false
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.open {
+		t.c.queue.AddCall(outbox.Func(call), &t.batch)
+	}
+	return t.open
 }
 
 // Before runs fn once when t closes, before any listener is told — a
@@ -225,31 +274,30 @@ func (t *Tx) Before(key any, fn func()) {
 }
 
 // After runs fn when t closes, after the listeners were told — a quieter
-// attribute's throttle, whose report must follow the change. Outside an
-// open Tx, fn runs at once.
+// attribute's throttle, whose report must follow the change — and outside an
+// open Tx behind the changes queued so far. In a hold, [Storing.Then] does it.
 func (t *Tx) After(fn func()) {
 	t.mu.Lock()
-	if !t.open {
+	if t.open {
+		t.after = append(t.after, fn)
 		t.mu.Unlock()
-		fn()
 		return
 	}
-	t.after = append(t.after, fn)
 	t.mu.Unlock()
+	t.c.queue.Add(fn)
+	t.c.queue.Deliver(false)
 }
 
-// Close tells what t collected, once, under the context of the set
-// ([Begin]): the [Tx.Before] functions, then
-// every origin's change listeners one [contract.Change] of the attributes
-// collected for them — ascending, each once, from the first value replaced to
-// the last one stored ([Values]) — in the order the origins
-// first came, then every origin's report listeners one of theirs, then
-// the [Tx.After] functions. Nothing collected tells nobody. A second
-// Close, or one on a [Now] Tx, does nothing.
+// Close ends the set: it runs the [Tx.Before] functions, then lets go what the
+// set queued — each change once to the change listeners, ascending, each
+// attribute once, from the first value replaced to the last one stored
+// ([Values]), then to the report listeners —, the [Tx.After] functions behind it,
+// and tells it unless another goroutine is telling. Nothing collected tells
+// nobody. A second Close, or one on a [Now] Tx, does nothing.
 //
 // A step that panics does not drop the steps after it: every step runs,
 // and the first panic is raised again once all have. A listener's panic
-// does not get here: cluster.AttributeChanges contains it.
+// does not get here: it is contained where the change is told.
 func (t *Tx) Close() {
 	t.mu.Lock()
 	if !t.open {
@@ -257,27 +305,22 @@ func (t *Tx) Close() {
 		return
 	}
 	t.open = false
-	groups, before, after := t.groups, t.before, t.after
-	t.groups, t.before, t.after, t.keys = nil, nil, nil, nil
+	before := t.before
+	for _, fn := range t.after {
+		t.c.queue.AddCall(outbox.Func(fn), &t.batch)
+	}
+	t.last, t.before, t.after, t.keys = nil, nil, nil, nil
 	t.mu.Unlock()
 
-	steps := slices.Clone(before)
-	for _, g := range groups {
-		if values, unstated := g.changed.Lists(); len(values)+len(unstated) > 0 {
-			steps = append(steps, func() { t.n.ChangedValues(t.ctx, g.origin, values, unstated...) })
-		}
-	}
-	for _, g := range groups {
-		if ids := sorted(g.reported); len(ids) > 0 {
-			steps = append(steps, func() { t.n.ReportFrom(t.ctx, g.origin, ids...) })
-		}
-	}
-	steps = append(steps, after...)
 	var first any
-	for _, step := range steps {
+	for _, step := range before {
 		if p := run(step); p != nil && first == nil {
 			first = p
 		}
+	}
+	t.c.queue.ReleaseBatch(&t.batch)
+	if p := run(func() { t.c.queue.Deliver(false) }); p != nil && first == nil {
+		first = p
 	}
 	if first != nil {
 		panic(first)
@@ -291,7 +334,10 @@ func run(step func()) (recovered any) {
 	return nil
 }
 
-// sorted is ids ascending, each once.
+// sorted is ids ascending, each once; it may be ids.
 func sorted(ids []datatype.AttributeID) []datatype.AttributeID {
+	if len(ids) < 2 {
+		return ids
+	}
 	return slices.Compact(slices.Sorted(slices.Values(ids)))
 }

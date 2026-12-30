@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"slices"
 
+	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
@@ -89,26 +90,16 @@ func (s *Server) markChanged(ctx context.Context, tx *changetx.Tx, attrIDs ...da
 		}
 	}
 	ids := slices.Compact(slices.Sorted(slices.Values(attrIDs)))
-	notify := func() { s.changes.NotifyValues(ctx, contract.OriginHostSet, nil, ids...) }
 	// Inside an open commit — a controller write's veto or Sink — the
 	// change joins that commit as a Set there does ([Server.storeWith]):
 	// the write advances the version once for the union and tells it once
 	// the window is released.
 	s.mu.Lock()
-	if open := s.commit; open != nil {
-		open.changed = append(open.changed, ids...)
-		open.notifies = append(open.notifies, notify)
-		s.mu.Unlock()
-		return nil
-	}
+	st := s.tellLocked(belongs{tx: tx}, ids, func(st *cluster.Storing) { st.NotifyValues(ctx, contract.OriginHostSet, nil, ids...) })
 	s.mu.Unlock()
-	if tx.Collects(&s.changes) {
-		tx.Before(s, s.bump)
-		tx.NotifyValues(ctx, contract.OriginHostSet, nil, ids...)
-		return nil
+	if st != nil {
+		st.Unlock()
 	}
-	s.bump()
-	notify()
 	return nil
 }
 

@@ -10,7 +10,11 @@
 // not hold those up belongs on a goroutine of its own, internal/serialqueue.
 package outbox
 
-import "sync"
+import (
+	"context"
+	"slices"
+	"sync"
+)
 
 // Queue is an ordered outbox; the zero value is ready.
 //
@@ -21,27 +25,86 @@ import "sync"
 // own lock is taken inside the owner's and held for no call.
 type Queue struct {
 	mu sync.Mutex
-	// moved is signalled whenever a call returned or the delivering
-	// goroutine stopped; its L is mu, set at the first wait.
-	moved   sync.Cond
-	pending []func()
+	// entries from first on have not begun.
+	entries []entry
+	first   int
 	held    bool
 	closed  bool
-	// delivering is open while a goroutine delivers, nil otherwise.
-	delivering chan struct{}
+	// delivering: a goroutine delivers. idle is closed when it stops, made by
+	// a [Queue.Close] that found one.
+	delivering bool
+	idle       chan struct{}
 	// added and done count the calls added and the calls that returned.
 	added, done uint64
+	waiters     []waiter
+}
+
+// entry is one call, withheld while its batch is.
+type entry struct {
+	call  Call
+	batch *Batch
+}
+
+// waiter is an [Queue.Await] of the first mark calls; ready is closed when
+// they returned, or when there is no use in waiting.
+type waiter struct {
+	mark  uint64
+	ready chan struct{}
+}
+
+// Call is what a queue runs, once.
+type Call interface{ Run() }
+
+// Func is a function as a [Call].
+type Func func()
+
+// Run calls f.
+func (f Func) Run() { f() }
+
+// Batch is a set of calls that keep their places in the queue and wait there
+// until [Queue.ReleaseBatch], and every later call behind them. The zero value
+// is ready; a batch belongs to one queue.
+type Batch struct {
+	released bool // guarded by the queue's mu
 }
 
 // Add queues call; a closed queue drops it. The caller holds the lock that
 // orders the owner's decisions.
-func (q *Queue) Add(call func()) {
+func (q *Queue) Add(call func()) { q.AddCall(Func(call), nil) }
+
+// AddCall is [Queue.Add] for a call that b withholds; a nil batch, or one that
+// is released, withholds nothing.
+func (q *Queue) AddCall(call Call, b *Batch) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	if !q.closed {
-		q.pending = append(q.pending, call)
+		q.entries = append(q.entries, entry{call, b})
 		q.added++
 	}
+}
+
+// Extends reports whether call is withheld by b with nothing but calls of b
+// behind it, so that its owner may still add to what it does without
+// overtaking another decision. call is a pointer.
+func (q *Queue) Extends(call Call, b *Batch) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if b.released {
+		return false
+	}
+	for i := len(q.entries) - 1; i >= q.first && q.entries[i].batch == b; i-- {
+		if q.entries[i].call == call {
+			return true
+		}
+	}
+	return false
+}
+
+// ReleaseBatch lets the calls of b run; it delivers nothing itself.
+func (q *Queue) ReleaseBatch(b *Batch) {
+	q.mu.Lock()
+	b.released = true
+	q.mu.Unlock()
 }
 
 // Hold makes every Deliver leave the queue as it is until [Queue.Release]:
@@ -53,52 +116,108 @@ func (q *Queue) Release() { q.set(false) }
 
 func (q *Queue) set(held bool) {
 	q.mu.Lock()
+	defer q.mu.Unlock()
 	q.held = held
-	q.mu.Unlock()
+	if held {
+		q.wakeLocked(q.added)
+	}
 }
 
 // Deliver runs the queued calls in order, with no lock held, until none is
-// left. While another goroutine delivers, it leaves the calls to that one
-// and returns; with await it waits until the calls added before it have
-// returned. Only a caller that is certain not to run inside a call of the
-// queue awaits — a peer's request, whose response must not precede its
-// event, or a reader that takes no more in than it hands out; another one
-// may be a listener's call back into the owner, which would wait for itself.
+// left or the next one is withheld by its [Batch]. While another goroutine
+// delivers, it leaves the calls to that one and returns; with await it waits
+// until the calls added before it have returned. Only a caller that is certain
+// not to run inside a call of the queue awaits — a peer's request, whose
+// response must not precede its event, or a reader that takes no more in than
+// it hands out; another one may be a listener's call back into the owner, which
+// would wait for itself.
 //
 // A call that panics is done, and the calls behind it are delivered: they may
 // be another goroutine's, which left them to this one. The first panic is
 // raised again at the end.
 func (q *Queue) Deliver(await bool) {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	if q.moved.L == nil {
-		q.moved.L = &q.mu
-	}
-	for mark := q.added; await && q.delivering != nil && !q.held && !q.closed && q.done < mark; {
-		q.moved.Wait()
-	}
-	if q.delivering != nil || q.held {
+	if await {
+		q.await(nil)
 		return
 	}
-	delivering := make(chan struct{})
-	q.delivering = delivering
-	defer func() {
-		q.delivering = nil
-		close(delivering)
-		q.moved.Broadcast()
-	}()
-	var first any
-	for len(q.pending) > 0 {
-		next := q.pending[0]
-		q.pending[0] = nil
-		q.pending = q.pending[1:]
-		if p := q.run(next); p != nil && first == nil {
-			first = p
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.deliverLocked()
+}
+
+// Await is [Queue.Deliver] with await, and gives up when ctx ends. It waits for
+// a withheld call ahead of it too.
+func (q *Queue) Await(ctx context.Context) { q.await(ctx.Done()) }
+
+// await is [Queue.Await] until end is closed; nil never is.
+func (q *Queue) await(end <-chan struct{}) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	for mark := q.added; ; {
+		q.deliverLocked()
+		if q.done >= mark || q.held || q.closed {
+			return
+		}
+		w := waiter{mark, make(chan struct{})}
+		q.waiters = append(q.waiters, w)
+		q.mu.Unlock()
+		select {
+		case <-w.ready:
+			q.mu.Lock()
+		case <-end:
+			q.mu.Lock()
+			q.waiters = slices.DeleteFunc(q.waiters, func(o waiter) bool { return o == w })
+			return
 		}
 	}
-	if first != nil {
-		panic(first)
+}
+
+// deliverLocked runs what may run unless another goroutine does; the caller
+// holds q.mu, which is released for each call.
+func (q *Queue) deliverLocked() {
+	if q.delivering || q.held {
+		return
 	}
+	q.delivering = true
+	defer func() {
+		q.delivering = false
+		if q.idle != nil {
+			close(q.idle)
+			q.idle = nil
+		}
+	}()
+	var panicked any
+	for q.first < len(q.entries) {
+		next := q.entries[q.first]
+		if next.batch != nil && !next.batch.released {
+			break
+		}
+		q.entries[q.first] = entry{}
+		q.first++
+		if q.first == len(q.entries) {
+			q.entries, q.first = q.entries[:0], 0
+		}
+		if p := q.run(next.call); p != nil && panicked == nil {
+			panicked = p
+		}
+	}
+	if panicked != nil {
+		panic(panicked)
+	}
+}
+
+// wakeLocked ends the waits for the first done calls; the caller holds q.mu.
+func (q *Queue) wakeLocked(done uint64) {
+	if len(q.waiters) == 0 {
+		return
+	}
+	q.waiters = slices.DeleteFunc(q.waiters, func(w waiter) bool {
+		if w.mark <= done {
+			close(w.ready)
+			return true
+		}
+		return false
+	})
 }
 
 // Close drops the calls that have not begun and every later one: once it
@@ -108,28 +227,29 @@ func (q *Queue) Deliver(await bool) {
 func (q *Queue) Close() (idle <-chan struct{}) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	q.closed, q.pending = true, nil
-	if q.moved.L != nil {
-		q.moved.Broadcast()
+	q.closed, q.entries, q.first = true, nil, 0
+	q.wakeLocked(q.added)
+	if !q.delivering {
+		none := make(chan struct{})
+		close(none)
+		return none
 	}
-	if q.delivering != nil {
-		return q.delivering
+	if q.idle == nil {
+		q.idle = make(chan struct{})
 	}
-	none := make(chan struct{})
-	close(none)
-	return none
+	return q.idle
 }
 
 // run calls next without the queue's lock, which it holds again when it
 // returns, and returns what next panicked with, nil for nothing.
-func (q *Queue) run(next func()) (panicked any) {
+func (q *Queue) run(next Call) (panicked any) {
 	q.mu.Unlock()
 	defer func() {
 		panicked = recover()
 		q.mu.Lock()
 		q.done++
-		q.moved.Broadcast()
+		q.wakeLocked(q.done)
 	}()
-	next()
+	next.Run()
 	return nil
 }

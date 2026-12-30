@@ -77,9 +77,8 @@ func TestCloseTellsOneChange(t *testing.T) {
 }
 
 // TestGroupsByOrigin: a notification of another origin is a change of its
-// own, told after the first origin's in the same order — changes first,
-// then reports. An empty Tx tells nobody, a Tx of a report alone the
-// report listeners alone.
+// own, in its place: what the first origin changes after it is another one.
+// An empty Tx tells nobody, a Tx of a report alone the report listeners alone.
 func TestGroupsByOrigin(t *testing.T) {
 	t.Parallel()
 	var c cluster.AttributeChanges
@@ -91,8 +90,9 @@ func TestGroupsByOrigin(t *testing.T) {
 	tx.ReportFrom(context.Background(), h, 1)
 	tx.Close()
 	want := []string{
-		fmt.Sprintf("change %v [2]", h), fmt.Sprintf("change %v [9]", cmd),
-		fmt.Sprintf("report %v [1 2]", h), fmt.Sprintf("report %v [9]", cmd),
+		fmt.Sprintf("change %v [2]", h), fmt.Sprintf("report %v [2]", h),
+		fmt.Sprintf("change %v [9]", cmd), fmt.Sprintf("report %v [9]", cmd),
+		fmt.Sprintf("report %v [1]", h),
 	}
 	if got := r.take(); !slices.Equal(got, want) {
 		t.Errorf("told %v, want %v", got, want)
@@ -170,8 +170,8 @@ func TestClosePanicTellsTheRest(t *testing.T) {
 		tx.Close()
 	}()
 	want := []string{
-		fmt.Sprintf("change %v [1]", h), fmt.Sprintf("change %v [2]", cmd),
-		fmt.Sprintf("report %v [1]", h), fmt.Sprintf("report %v [2]", cmd), "throttle",
+		fmt.Sprintf("change %v [1]", h), fmt.Sprintf("report %v [1]", h),
+		fmt.Sprintf("change %v [2]", cmd), fmt.Sprintf("report %v [2]", cmd), "throttle",
 	}
 	if got := r.take(); !slices.Equal(got, want) {
 		t.Errorf("told %v, want %v", got, want)

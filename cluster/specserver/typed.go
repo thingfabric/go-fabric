@@ -203,8 +203,12 @@ func localRead(ctx context.Context, srv contract.ClusterServer) func(datatype.At
 }
 
 // OnChanged calls fn with the State S of srv and the change after every
-// change srv reports, on the goroutine that made it and before the
-// operation that made it returns: through its
+// change srv reports, one at a time and in the order srv stored them, on the
+// goroutine that made the change or on the one that is telling an earlier
+// change of srv already. So a change is told before the operation that made it
+// returns, unless another goroutine is telling then, or fn itself made it: that
+// one is told when fn and the listeners after it returned. A peer's write or
+// command is answered only when its changes were told. The changes come through its
 // [contract.AttributeChangeNotifier] as it reports it, or through its
 // [contract.ChangeNotifier] with every attribute it reports and
 // [contract.OriginUnknown] — the switch of device.Device.OnChanged. It returns the unsubscribe function; a server
@@ -213,9 +217,7 @@ func localRead(ctx context.Context, srv contract.ClusterServer) func(datatype.At
 // A field of the state whose attribute has an entry in change.Values is the
 // change's own; every other field is read when fn is called, and may be of a
 // later change. Attributes one act stored together therefore arrive together,
-// whatever is stored while fn waits to run. Of changes two goroutines made at
-// the same time the last state fn gets need not be the server's
-// ([contract.Change]); [StateOf] reads that.
+// whatever is stored while fn waits to run.
 //
 // fn takes the context of the change, first, as [Changes] hands it on —
 // matter.js hands every `ChangedObservable` observer (an attribute's $Changed

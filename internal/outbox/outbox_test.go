@@ -4,6 +4,7 @@
 package outbox_test
 
 import (
+	"context"
 	"slices"
 	"sync"
 	"testing"
@@ -157,5 +158,77 @@ func TestCloseDropsWhatHasNotBegun(t *testing.T) {
 		<-idle
 		<-q.Close()
 		j.is(t, "in progress")
+	})
+}
+
+type call struct{ run func() }
+
+func (c *call) Run() { c.run() }
+
+// TestAWithheldBatchKeepsItsPlace: what a batch withholds is told when it is
+// released, at the place it was added, and what was added behind it waits.
+func TestAWithheldBatchKeepsItsPlace(t *testing.T) {
+	t.Parallel()
+	var q outbox.Queue
+	var j journal
+	var b outbox.Batch
+	first := &call{j.add("b1")}
+	q.Add(j.add("a"))
+	q.AddCall(first, &b)
+	if !q.Extends(first, &b) {
+		t.Error("the last call of a withheld batch cannot be extended")
+	}
+	q.AddCall(&call{j.add("b2")}, &b)
+	if !q.Extends(first, &b) {
+		t.Error("a call with only its own batch behind it cannot be extended")
+	}
+	q.Add(j.add("c"))
+	if q.Extends(first, &b) {
+		t.Error("a call with another one behind its batch can be extended")
+	}
+	q.Deliver(false)
+	j.is(t, "a")
+	q.ReleaseBatch(&b)
+	j.is(t, "a")
+	if q.Extends(first, &b) {
+		t.Error("a released call can be extended")
+	}
+	q.Deliver(false)
+	j.is(t, "a", "b1", "b2", "c")
+	q.AddCall(&call{j.add("late")}, &b)
+	q.Deliver(false)
+	j.is(t, "a", "b1", "b2", "c", "late")
+}
+
+// TestAwaitGivesUpWithItsContext: two callers wait for a call behind a
+// withheld one; the one whose context ends returns, the other when it ran.
+func TestAwaitGivesUpWithItsContext(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		var q outbox.Queue
+		var j journal
+		var b outbox.Batch
+		q.AddCall(&call{j.add("withheld")}, &b)
+		q.Add(j.add("behind"))
+		ctx, cancel := context.WithCancel(t.Context())
+		gaveUp, ran := false, false
+		go func() { q.Await(ctx); gaveUp = true }()
+		go func() { q.Await(t.Context()); ran = true }()
+		synctest.Wait()
+		if gaveUp || ran {
+			t.Fatalf("returned with the call withheld: %v, %v", gaveUp, ran)
+		}
+		cancel()
+		synctest.Wait()
+		if !gaveUp || ran {
+			t.Fatalf("after the first context ended: returned %v, %v; want true, false", gaveUp, ran)
+		}
+		q.ReleaseBatch(&b)
+		q.Deliver(false)
+		synctest.Wait()
+		if !ran {
+			t.Error("the second caller still waits")
+		}
+		j.is(t, "withheld", "behind")
 	})
 }
