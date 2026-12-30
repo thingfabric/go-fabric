@@ -118,7 +118,9 @@ of the table above, the ICD keys, DoorLock credential data (over the lock's
 own encryption), the two sealing keys, the pending-NOC settings of a
 release before v8 and the JointFabricDatastore record (settings under
 `jointfabric.datastore:`, which carry the joint fabric's group key sets) —
-every setting whose key is a `store.SecretSetting`, a host's own included —
+every setting whose key is a `store.SecretSetting`, a host's own included (one
+the host kept in clear before is taken over once with
+`store.AdoptSecretSetting`, which scrubs the file of the clear value) —
 under a `store.Sealer` the host supplies; `store.NewAESGCMSealer(key)` is
 the standard-library one (AES-256-GCM, a random nonce per value, a 32-byte
 key). The key must live outside the database — a file of its own, the
@@ -136,7 +138,9 @@ of the same row, written back into the file, opens.
 The first `NewSealed` marks the database with a seal canary: a reserved
 row of `matter_settings` holding a known value sealed under the sealer. On
 the way in it seals every clear row and writes the canary in one
-transaction, then scrubs the file as the factory reset does, so the clear
+transaction, then scrubs the file as the factory reset does — also when no
+row was in clear, because a fabric removed or a node forgotten before the
+sealing left its keys in the free pages — so the clear
 values of an existing database do not stay behind — measured in WAL mode,
 in the rollback journal's `DELETE` (SQLite's default), `TRUNCATE` and
 `PERSIST` modes and under `locking_mode=EXCLUSIVE` (the scrub truncates a

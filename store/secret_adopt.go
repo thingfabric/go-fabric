@@ -33,7 +33,8 @@ func isReservedSetting(name string) bool {
 type SecretAdopter interface {
 	// AdoptSecret reads key as [AdoptSecretSetting] describes, in one
 	// transaction: value and ok as GetSetting returns them, adopted true
-	// when a clear row was sealed and marked by this call.
+	// when a clear row was sealed and marked by this call. The clear value's
+	// former bytes are then scrubbed from the medium, or the scrub is owed.
 	AdoptSecret(ctx context.Context, key SecretSetting) (value string, ok, adopted bool, err error)
 }
 
@@ -50,6 +51,12 @@ type SecretAdopter interface {
 // mark is also set on the first read that finds the row sealed. Once the
 // mark stands, a clear row is the [ErrUnseal] it is, adopted no more. A
 // sealed row that does not open keeps its error.
+//
+// An adoption scrubs the file of the clear value's former bytes ([Scrub]),
+// once, so call it before the store serves. A scrub that does not finish
+// does not fail the adoption: it stays owed ([Store.ScrubOwed]), is logged and
+// is run by the next [NewSealed]. Copies of the file taken before keep the
+// clear value.
 //
 // The adoption is st's [SecretAdopter] capability, which [Store] has: the
 // read, the sealed write and the mark are one transaction, and the mark is
@@ -80,6 +87,15 @@ func AdoptSecretSetting(ctx context.Context, st Settings, key SecretSetting, log
 		}
 		logger.WarnContext(ctx, "store: adopted a secret setting kept in clear and sealed it; a clear value of it is refused from now on",
 			"key", key.Name())
+		if s, can := st.(interface {
+			ScrubOwed(ctx context.Context) (bool, error)
+		}); can {
+			if owed, err := s.ScrubOwed(ctx); err != nil || owed {
+				logger.WarnContext(ctx, "matter.store.seal_scrub_owed",
+					slog.String("detail", "the adopted secret's former bytes may remain in the database file until a later start scrubs it"),
+					slog.Any("err", err))
+			}
+		}
 	}
 	return value, ok, nil
 }
@@ -90,7 +106,9 @@ const insertSealedMark = `INSERT INTO matter_settings (key, value, sealed) VALUE
 
 // AdoptSecret implements [SecretAdopter] in one transaction: the row of
 // key and its mark are read, and a clear row a sealer refuses is written
-// back sealed with its mark, or a sealed row that opens is marked. A
+// back sealed with its mark, or a sealed row that opens is marked. The
+// transaction of a clear row records the owed scrub, which runs after its
+// commit; one that does not finish stays owed and is no error. A
 // Store without a sealer reads the value as it is and marks nothing.
 func (s *Store) AdoptSecret(ctx context.Context, key SecretSetting) (value string, ok, adopted bool, err error) {
 	if err := checkSettingKey(key); err != nil {
@@ -153,8 +171,13 @@ func (s *Store) AdoptSecret(ctx context.Context, key SecretSetting) (value strin
 	if _, err := tx.ExecContext(ctx, insertSealedMark, mark); err != nil {
 		return "", false, false, fmt.Errorf("store: adopt %q: mark: %w", key.Name(), err)
 	}
+	if err := oweScrub(ctx, tx); err != nil {
+		return "", false, false, fmt.Errorf("store: adopt %q: %w", key.Name(), err)
+	}
 	if err := tx.Commit(); err != nil {
 		return "", false, false, fmt.Errorf("store: adopt %q: commit: %w", key.Name(), err)
 	}
+	// The value is sealed either way; ScrubOwed says what is left.
+	_, _ = settleScrub(ctx, s.db)
 	return stored, true, true, nil
 }
