@@ -157,6 +157,9 @@ type Config struct {
 // ErrInvalidConfig reports a configuration the cluster's model refuses.
 var ErrInvalidConfig = errors.New("onoff: configuration outside the cluster's model")
 
+// reportNotifier is the capability [Server] takes over from its store.
+type reportNotifier = contract.AttributeReportNotifier
+
 // Server is the default OnOff server: matter.js OnOffBaseServer
 // (packages/node/src/behaviors/on-off/OnOffServer.ts at 2fc8945be). The
 // lists, globals, privileges, codecs and write checks come from the
@@ -188,6 +191,10 @@ var ErrInvalidConfig = errors.New("onoff: configuration outside the cluster's mo
 // windowcovering_server.go invokeMover).
 type Server struct {
 	*specserver.Elements
+	// OnAttributeReport is srv's: the changes that go on the wire, all of them
+	// but the steps of OnTime and OffWaitTime a version with the two as quieter
+	// leaves out ([Server.reportsTime]).
+	reportNotifier
 
 	srv      *specserver.Server
 	host     specserver.HostHandlers
@@ -281,7 +288,7 @@ func New(cfg Config) (*Server, error) {
 		return nil, fmt.Errorf("%w: %w", ErrInvalidConfig, err)
 	}
 	decideQuiet(srv, s.reportsTime)
-	s.Elements, s.srv, s.lighting = srv.Elements, srv, srv.HasFeature(onoffdef.FeatureLighting)
+	s.Elements, s.reportNotifier, s.srv, s.lighting = srv.Elements, srv, srv, srv.HasFeature(onoffdef.FeatureLighting)
 	initial := map[datatype.AttributeID]any{onoffdef.AttrOnOff: false}
 	if s.lighting {
 		initial[onoffdef.AttrGlobalSceneControl] = false
@@ -1023,13 +1030,6 @@ func (s *Server) MatterDataVersion() datatype.DataVersion { return s.srv.MatterD
 // gets the change's context, its cancellation stripped.
 func (s *Server) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return s.srv.OnAttributeChange(cb)
-}
-
-// OnAttributeReport implements [contract.AttributeReportNotifier]: cb gets the
-// changes that go on the wire, all of them but the steps of OnTime and
-// OffWaitTime a version with the two as quieter leaves out.
-func (s *Server) OnAttributeReport(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
-	return s.srv.OnAttributeReport(cb)
 }
 
 // MatterRead resolves an attribute.
