@@ -267,9 +267,11 @@ type WindowCoveringServer struct {
 	moveStep time.Duration
 	// clock paces a travelling movement's steps.
 	clock clock.Clock
-	// changes reports what a travelling movement changes between
-	// requests (contract.AttributeChangeNotifier).
-	changes cluster.AttributeChanges
+	// changes tells every change of the state in the order mu stored them
+	// (contract.AttributeChangeNotifier); changeable are the attributes that
+	// may change, ascending ([WindowCoveringServer.valuesLocked]).
+	changes    cluster.AttributeChanges
+	changeable []datatype.AttributeID
 
 	// host, events and veto are the typed server's command handlers,
 	// event path and write veto (windowcovering_typed.go).
@@ -356,6 +358,9 @@ func (s *WindowCoveringServer) setAxisStatusLocked(a *axis, st uint8) {
 func (s *WindowCoveringServer) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return s.changes.OnAttributeChange(cb)
 }
+
+// SettleChanges implements [contract.ChangeSettler].
+func (s *WindowCoveringServer) SettleChanges(ctx context.Context) { s.changes.SettleChanges(ctx) }
 
 // New constructs a [WindowCoveringServer] from cfg. A cfg.Features
 // without Lift or Tilt, with AbsolutePosition, or with PositionAwareLift
@@ -450,6 +455,13 @@ func New(cfg Config) (*WindowCoveringServer, error) {
 			attrTarget: wcdef.AttrTargetPositionTiltPercent100ths, shift: tiltShift,
 		}
 	}
+	s.changeable = []datatype.AttributeID{wcdef.AttrConfigStatus, wcdef.AttrOperationalStatus, wcdef.AttrMode}
+	for _, a := range []*axis{s.lift, s.tilt} {
+		if a != nil && a.aware {
+			s.changeable = append(s.changeable, a.attrPercentage, a.attrTarget, a.attrCurrent)
+		}
+	}
+	slices.Sort(s.changeable)
 	return s, nil
 }
 
@@ -463,7 +475,12 @@ func (s *WindowCoveringServer) MatterRead(ctx context.Context, attrID datatype.A
 	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+	return s.valueLocked(attrID)
+}
 
+// valueLocked is the value MatterRead answers for an attribute that is no
+// global. Caller holds s.mu.
+func (s *WindowCoveringServer) valueLocked(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case wcdef.AttrType:
 		return s.wcType, true
@@ -606,24 +623,20 @@ func (s *WindowCoveringServer) MatterWrite(ctx context.Context, attrID datatype.
 	if err := s.veto.Check(ctx, attrID, spec.Stored(wcdef.Definition(s.profile).Attribute(attrID).Type, mode)); err != nil {
 		return nil, err
 	}
-	s.mu.Lock()
-	before := s.configStatusLocked()
-	modeChanged := s.wcMode != mode
+	st := s.changes.Lock(&s.mu)
+	defer st.Unlock()
+	before := s.valuesLocked()
 	s.wcMode = mode
-	moved := s.configStatusLocked() != before
-	s.mu.Unlock()
 	// The written Mode and the ConfigStatus it moves reach the listeners
 	// from the write, as matter.js emits each $Changed on the commit
 	// (queued with the write's session, Datasource.ts:1702-1708, emitted
 	// by postCommit, :1510-1525, at 2fc8945be).
-	var changed []datatype.AttributeID // ascending: ConfigStatus 0x0007, Mode 0x0017
-	if moved {
-		changed = append(changed, wcdef.AttrConfigStatus)
+	values := s.changedLocked(before)
+	changed := make([]datatype.AttributeID, len(values))
+	for i, v := range values {
+		changed[i] = v.ID
 	}
-	if modeChanged {
-		changed = append(changed, wcdef.AttrMode)
-	}
-	s.changes.NotifyFrom(ctx, contract.OriginControllerWrite, changed...)
+	st.NotifyValues(ctx, contract.OriginControllerWrite, values)
 	return changed, nil
 }
 
@@ -716,66 +729,36 @@ func (s *WindowCoveringServer) MatterInvoke(ctx context.Context, cmdID datatype.
 	if s.mover != nil {
 		return nil, s.invokeMover(ctx, cmdID, c)
 	}
-	s.mu.Lock()
-	before := s.observedLocked()
+	st := s.changes.Lock(&s.mu)
+	defer st.Unlock()
+	before := s.valuesLocked()
 	s.simulateLocked(ctx, c)
-	changed := s.observedLocked().changedSince(before)
-	s.mu.Unlock()
-	// The command's changes reach the listeners once the lock is
-	// released, as MatterWriteCommit's do.
-	s.changes.NotifyFrom(ctx, contract.OriginCommand, changed...)
+	st.NotifyValues(ctx, contract.OriginCommand, s.changedLocked(before))
 	return nil, nil
 }
 
-// observed is what a command without a [Mover] may change: each served
-// axis's target and position, and OperationalStatus.
-type observed struct {
-	status uint8
-	axes   [2]observedAxis
+// valuesLocked are the attributes that may change and the values MatterRead
+// answers for them, ascending: what [WindowCoveringServer.changedLocked]
+// compares the state with after a store. Caller holds s.mu.
+func (s *WindowCoveringServer) valuesLocked() []contract.AttributeValue {
+	values := make([]contract.AttributeValue, len(s.changeable))
+	for i, id := range s.changeable {
+		values[i].ID = id
+		values[i].New, _ = s.valueLocked(id)
+	}
+	return values
 }
 
-type observedAxis struct {
-	served                      bool
-	current, target             uint16
-	currentNull, targetNull     bool
-	attrCurrent, attrPercentage datatype.AttributeID
-	attrTarget                  datatype.AttributeID
-}
-
-// observedLocked snapshots [observed]. Caller holds s.mu.
-func (s *WindowCoveringServer) observedLocked() observed {
-	o := observed{status: s.operationalStatus}
-	for i, a := range []*axis{s.lift, s.tilt} {
-		if a == nil {
-			continue
-		}
-		o.axes[i] = observedAxis{
-			served: true, current: a.current, target: a.target, currentNull: a.currentNull, targetNull: a.targetNull,
-			attrCurrent: a.attrCurrent, attrPercentage: a.attrPercentage, attrTarget: a.attrTarget,
+// changedLocked are the attributes whose value is another one than in before,
+// from that value to the present one: the stored ones and the derived ones that
+// followed them. Caller holds s.mu since it took before.
+func (s *WindowCoveringServer) changedLocked(before []contract.AttributeValue) []contract.AttributeValue {
+	var changed []contract.AttributeValue
+	for _, b := range before {
+		if v, _ := s.valueLocked(b.ID); v != b.New {
+			changed = append(changed, contract.AttributeValue{ID: b.ID, New: v, Old: b.New, HasOld: true})
 		}
 	}
-	return o
-}
-
-// changedSince names the attributes that differ from before, ascending.
-func (o observed) changedSince(before observed) []datatype.AttributeID {
-	var changed []datatype.AttributeID
-	if o.status != before.status {
-		changed = append(changed, wcdef.AttrOperationalStatus)
-	}
-	for i, a := range o.axes {
-		b := before.axes[i]
-		if !a.served {
-			continue
-		}
-		if a.target != b.target || a.targetNull != b.targetNull {
-			changed = append(changed, a.attrTarget)
-		}
-		if a.current != b.current || a.currentNull != b.currentNull {
-			changed = append(changed, a.attrCurrent, a.attrPercentage)
-		}
-	}
-	slices.Sort(changed)
 	return changed
 }
 
@@ -821,10 +804,23 @@ func (s *WindowCoveringServer) simulateLocked(ctx context.Context, c command) {
 // unless [WindowCoveringServer.SetTargetPosition] stored a newer one
 // meanwhile, which then stands (the host's report wins the overlap, by_design
 // BD-Matter-HostPort-OutsideTheSetterLock).
+//
+// Both stores are told in their place. This call tells them once it let go of
+// op, which a listener's own command takes; a report the device makes meanwhile
+// tells the first one ahead of itself.
 func (s *WindowCoveringServer) invokeMover(ctx context.Context, cmdID datatype.CommandID, c command) error {
+	var holds []*cluster.Storing
+	defer func() {
+		for _, st := range holds {
+			st.Unlock()
+		}
+	}()
 	s.op.Lock()
 	defer s.op.Unlock()
 	s.mu.Lock()
+	st := s.changes.Locked(&s.mu)
+	holds = append(holds, st)
+	before := s.valuesLocked()
 	if c.stop {
 		if s.lift != nil && s.lift.aware {
 			v := s.lift.current
@@ -851,6 +847,7 @@ func (s *WindowCoveringServer) invokeMover(ctx context.Context, cmdID datatype.C
 		prevTilt, prevTiltNull = s.tilt.target, s.tilt.targetNull
 		s.tilt.target, s.tilt.targetNull = *c.tilt, tiltNull
 	}
+	st.NotifyValues(ctx, contract.OriginCommand, s.changedLocked(before))
 	s.mu.Unlock()
 
 	var err error
@@ -863,12 +860,16 @@ func (s *WindowCoveringServer) invokeMover(ctx context.Context, cmdID datatype.C
 		return nil
 	}
 	s.mu.Lock()
+	st = s.changes.Locked(&s.mu)
+	holds = append(holds, st)
+	before = s.valuesLocked()
 	if liftTarget && s.lift.target == *c.lift && s.lift.targetNull == liftNull {
 		s.lift.target, s.lift.targetNull = prevLift, prevLiftNull
 	}
 	if tiltTarget && s.tilt.target == *c.tilt && s.tilt.targetNull == tiltNull {
 		s.tilt.target, s.tilt.targetNull = prevTilt, prevTiltNull
 	}
+	st.NotifyValues(ctx, contract.OriginCommand, s.changedLocked(before))
 	s.mu.Unlock()
 	if specserver.CarriesStatus(err) { // a host's contract.StatusError or an im.StatusCodeError
 		return err
@@ -890,9 +891,7 @@ func (s *WindowCoveringServer) invokeMover(ctx context.Context, cmdID datatype.C
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers see it, and the call is not abortable.
 func (s *WindowCoveringServer) SetCurrentPosition(ctx context.Context, lift, tilt *uint16) {
-	s.setPositions(hostcall.Enter(ctx), lift, tilt, "matter.windowcovering.inbound_position_clamped", func(a *axis, v uint16) (bool, []datatype.AttributeID) {
-		return storePosition(&a.current, &a.currentNull, v), []datatype.AttributeID{a.attrCurrent, a.attrPercentage}
-	})
+	s.setPositions(hostcall.Enter(ctx), lift, tilt, "matter.windowcovering.inbound_position_clamped", func(a *axis, v uint16) { a.current, a.currentNull = v, false })
 }
 
 // SetTargetPosition records a target the host infers from the device's
@@ -912,33 +911,24 @@ func (s *WindowCoveringServer) SetCurrentPosition(ctx context.Context, lift, til
 // ctx is the host's, entered as [WindowCoveringServer.SetCurrentPosition]
 // enters it.
 func (s *WindowCoveringServer) SetTargetPosition(ctx context.Context, lift, tilt *uint16) {
-	s.setPositions(hostcall.Enter(ctx), lift, tilt, "matter.windowcovering.inbound_target_clamped", func(a *axis, v uint16) (bool, []datatype.AttributeID) {
-		return storePosition(&a.target, &a.targetNull, v), []datatype.AttributeID{a.attrTarget}
-	})
+	s.setPositions(hostcall.Enter(ctx), lift, tilt, "matter.windowcovering.inbound_target_clamped", func(a *axis, v uint16) { a.target, a.targetNull = v, false })
 }
 
-// storePosition stores v — a uint16, or nil for null — in pos and null,
-// and reports whether either changed.
-func storePosition(pos *uint16, null *bool, v any) bool {
-	if v == nil {
-		changed := !*null
+// storePosition stores v — a uint16, or nil for null — in pos and null.
+func storePosition(pos *uint16, null *bool, v any) {
+	if n, ok := v.(uint16); ok {
+		*pos, *null = n, false
+	} else if v == nil {
 		*null = true
-		return changed
 	}
-	n, ok := v.(uint16)
-	if !ok {
-		return false
-	}
-	changed := *null || *pos != n
-	*pos, *null = n, false
-	return changed
 }
 
 // setPositions applies store to each served axis a value is given for,
 // clamping above 10000, and reports what changed under ctx.
-func (s *WindowCoveringServer) setPositions(ctx context.Context, lift, tilt *uint16, clampMsg string, store func(a *axis, v uint16) (bool, []datatype.AttributeID)) {
-	var report []datatype.AttributeID
-	s.mu.Lock()
+func (s *WindowCoveringServer) setPositions(ctx context.Context, lift, tilt *uint16, clampMsg string, store func(a *axis, v uint16)) {
+	st := s.changes.Lock(&s.mu)
+	defer st.Unlock()
+	before := s.valuesLocked()
 	for _, in := range []struct {
 		a *axis
 		v *uint16
@@ -951,14 +941,9 @@ func (s *WindowCoveringServer) setPositions(ctx context.Context, lift, tilt *uin
 			s.logger().Warn(clampMsg, slog.Int("value", int(v)), slog.Int("stored", 10000))
 			v = 10000
 		}
-		if changed, attrs := store(in.a, v); changed {
-			report = append(report, attrs...)
-		}
+		store(in.a, v)
 	}
-	s.mu.Unlock()
-	if len(report) > 0 {
-		s.changes.NotifyFrom(ctx, contract.OriginHostSet, report...)
-	}
+	st.NotifyValues(ctx, contract.OriginHostSet, s.changedLocked(before))
 }
 
 // SetOperationalStatus records the OperationalStatus bitmap the device
@@ -975,13 +960,11 @@ func (s *WindowCoveringServer) SetOperationalStatus(ctx context.Context, status 
 			slog.Int("value", int(status)), slog.Int("stored", int(status&63)))
 		status &= 63
 	}
-	s.mu.Lock()
-	changed := s.operationalStatus != status
+	st := s.changes.Lock(&s.mu)
+	defer st.Unlock()
+	before := s.valuesLocked()
 	s.operationalStatus = status
-	s.mu.Unlock()
-	if changed {
-		s.changes.NotifyFrom(ctx, contract.OriginHostSet, wcdef.AttrOperationalStatus)
-	}
+	st.NotifyValues(ctx, contract.OriginHostSet, s.changedLocked(before))
 }
 
 // moveToLocked starts a movement of the axis to target. Caller holds
@@ -1068,9 +1051,9 @@ func (s *WindowCoveringServer) stopLocked(a *axis) {
 // tick is one step of a travelling movement
 // (TestWindowCoveringServer.ts #handleMovementTick), reported under ctx.
 func (s *WindowCoveringServer) tick(ctx context.Context, a *axis, m *movement) {
-	s.mu.Lock()
+	st := s.changes.Lock(&s.mu)
+	defer st.Unlock()
 	if a.move != m {
-		s.mu.Unlock()
 		return // stopped or replaced between the fire and the lock
 	}
 	m.counter++
@@ -1083,15 +1066,13 @@ func (s *WindowCoveringServer) tick(ctx context.Context, a *axis, m *movement) {
 		} else {
 			m.timer.Reset(s.moveStep)
 		}
-		s.mu.Unlock()
 		return
 	}
-	changed := []datatype.AttributeID{a.attrCurrent, a.attrPercentage}
+	before := s.valuesLocked()
 	if m.counter >= moveSteps {
 		a.current = m.target
 		s.setAxisStatusLocked(a, movementStopped)
 		a.move = nil
-		changed = append(changed, wcdef.AttrOperationalStatus)
 	} else {
 		// A host report during the travel moves the base the steps add to
 		// (SetCurrentPosition does not stop it): a step never passes the
@@ -1103,8 +1084,7 @@ func (s *WindowCoveringServer) tick(ctx context.Context, a *axis, m *movement) {
 		a.current = uint16(min(max(next, 0), 10000)) //nolint:gosec // clamped to 0..10000
 		m.timer.Reset(s.moveStep)
 	}
-	s.mu.Unlock()
-	s.changes.NotifyFrom(ctx, contract.OriginCommand, changed...)
+	st.NotifyValues(ctx, contract.OriginCommand, s.changedLocked(before))
 }
 
 // MatterDescribe implements [contract.ClusterServer].

@@ -44,8 +44,6 @@ var tellsNoValues = map[string]int{
 	"core/ota_software_update_requestor.go":    2,
 	"core/scenes_management.go":                1,
 	"core/time_synchronization_features.go":    2,
-	"cover/windowcovering_server.go":           5,
-	"cover/windowcovering_typed.go":            1,
 	"levelcontrol/levelcontrol_server.go":      3,
 	"levelcontrol/transitions.go":              2,
 	"levelcontrol/typed.go":                    2,
@@ -67,7 +65,8 @@ var tellsNoValues = map[string]int{
 }
 
 // valuesUnstated are the attributes a call of NotifyValues or ChangedValues
-// names as unstated, as "file: the arguments", each with the reason why the
+// names as unstated, and those a call of NotifyUnstated or ChangedUnstated
+// tells, as "file: the arguments", each with the reason why the
 // server cannot capture their values where it stores them. An attribute it
 // could capture does not belong here: a listener that finds no value reads
 // it, and may read another change's.
@@ -105,10 +104,14 @@ func TestChangesStateTheirValues(t *testing.T) {
 				if file != "attribute_changes.go" { // the forms themselves
 					idsOnly[file]++
 				}
-			case "NotifyValues", "ChangedValues":
-				if len(call.Args) > 3 {
-					ids := make([]string, 0, len(call.Args)-3)
-					for _, a := range call.Args[3:] {
+			case "NotifyValues", "ChangedValues", "NotifyUnstated", "ChangedUnstated":
+				at := 3
+				if strings.HasSuffix(sel.Sel.Name, "Unstated") {
+					at = 2
+				}
+				if file != "attribute_changes.go" && len(call.Args) > at {
+					ids := make([]string, 0, len(call.Args)-at)
+					for _, a := range call.Args[at:] {
 						ids = append(ids, types.ExprString(a))
 					}
 					unstated[file+": "+strings.Join(ids, ", ")] = true

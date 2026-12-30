@@ -73,36 +73,27 @@ func (s *WindowCoveringServer) SetAttributes(ctx context.Context, patch specserv
 	if len(checked) == 0 {
 		return nil
 	}
-	var report []datatype.AttributeID
-	s.mu.Lock()
+	st := s.changes.Lock(&s.mu)
+	defer st.Unlock()
+	before := s.valuesLocked()
 	for _, a := range []*axis{s.lift, s.tilt} {
 		if a == nil {
 			continue
 		}
-		if v, ok := checked[a.attrCurrent]; ok && storePosition(&a.current, &a.currentNull, v) {
-			report = append(report, a.attrCurrent, a.attrPercentage)
+		if v, ok := checked[a.attrCurrent]; ok {
+			storePosition(&a.current, &a.currentNull, v)
 		}
-		if v, ok := checked[a.attrTarget]; ok && storePosition(&a.target, &a.targetNull, v) {
-			report = append(report, a.attrTarget)
+		if v, ok := checked[a.attrTarget]; ok {
+			storePosition(&a.target, &a.targetNull, v)
 		}
 	}
-	if v, ok := checked[wcdef.AttrOperationalStatus].(uint8); ok && v != s.operationalStatus {
+	if v, ok := checked[wcdef.AttrOperationalStatus].(uint8); ok {
 		s.operationalStatus = v
-		report = append(report, wcdef.AttrOperationalStatus)
 	}
-	if v, ok := checked[wcdef.AttrMode].(uint8); ok && v != s.wcMode {
-		before := s.configStatusLocked()
+	if v, ok := checked[wcdef.AttrMode].(uint8); ok {
 		s.wcMode = v
-		report = append(report, wcdef.AttrMode)
-		if s.configStatusLocked() != before {
-			report = append(report, wcdef.AttrConfigStatus)
-		}
 	}
-	s.mu.Unlock()
-	if len(report) > 0 {
-		slices.Sort(report)
-		s.changes.NotifyFrom(ctx, contract.OriginHostSet, report...)
-	}
+	st.NotifyValues(ctx, contract.OriginHostSet, s.changedLocked(before))
 	return nil
 }
 

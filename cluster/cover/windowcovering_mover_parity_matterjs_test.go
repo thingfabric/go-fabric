@@ -6,7 +6,9 @@ package cover_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -178,6 +180,46 @@ func TestMoverErrorAnswersFailureAndRestoresTheTarget(t *testing.T) {
 	}
 }
 
+// TestMoverTargetIsTold: the target a command stores is told as the command's
+// change, and so is the restoration when the Mover refuses; a position the Mover
+// reports from inside its call stands between them.
+func TestMoverTargetIsTold(t *testing.T) {
+	t.Parallel()
+	const target, position = wcdef.AttrTargetPositionLiftPercent100ths, wcdef.AttrCurrentPositionLiftPercent100ths
+	change := func(origin contract.Origin, id datatype.AttributeID, old, now uint16) string {
+		return fmt.Sprintf("%v 0x%X %d>%d", origin, id, old, now)
+	}
+	for name, tc := range map[string]struct {
+		err  error
+		want []string
+	}{
+		"taken": {nil, []string{
+			change(contract.OriginCommand, target, 6000, 4000),
+			change(contract.OriginHostSet, position, 6000, 4000),
+		}},
+		"refused": {errors.New("device unreachable"), []string{
+			change(contract.OriginCommand, target, 6000, 4000),
+			change(contract.OriginCommand, target, 4000, 6000),
+		}},
+	} {
+		m := &recordingMover{err: tc.err}
+		srv := newMoverServer(t, m, 6000)
+		m.srv = srv
+		var told []string
+		srv.OnAttributeChange(func(_ context.Context, c contract.Change) {
+			for _, v := range c.Values {
+				if v.ID == target || v.ID == position {
+					told = append(told, change(c.Origin, v.ID, v.Old.(uint16), v.New.(uint16)))
+				}
+			}
+		})
+		_, _ = srv.MatterInvoke(contract.WithSubject(t.Context(), contract.InternalSubject()), wcdef.CmdGoToLiftPercentage, wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 4000})
+		if !slices.Equal(told, tc.want) {
+			t.Errorf("%s: told %q, want %q", name, told, tc.want)
+		}
+	}
+}
+
 // TestInboundSettersReportWithoutTheMover: the device's position and
 // status are stored and reported through the change notifier, without a
 // Mover call; tilt is accepted and unused; a position above "max 10000"
@@ -216,7 +258,7 @@ func TestInboundSettersReportWithoutTheMover(t *testing.T) {
 	mu.Lock()
 	got := append([]datatype.AttributeID(nil), reported...)
 	mu.Unlock()
-	pos := []datatype.AttributeID{wcdef.AttrCurrentPositionLiftPercent100ths, wcdef.AttrCurrentPositionLiftPercentage}
+	pos := []datatype.AttributeID{wcdef.AttrCurrentPositionLiftPercentage, wcdef.AttrCurrentPositionLiftPercent100ths} // ascending
 	want := append(append(append([]datatype.AttributeID(nil), pos...), wcdef.AttrOperationalStatus), pos...)
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("reported %v, want %v", got, want)

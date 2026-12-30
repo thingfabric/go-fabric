@@ -47,9 +47,6 @@ var notStated = map[string]map[datatype.AttributeID]struct {
 	"*closure.ControlServer":           {0x0001: {noValue, notYet}, 0x0002: {noValue, notYet}},
 	"*closure.DimensionServer":         {0x0005: {noValue, notYet}, 0x0006: {noValue, notYet}},
 	"*core.Binding":                    {0x0000: {noValue, notYet}},
-	"*cover.WindowCoveringServer":      {0x000B: {noValue, notYet}, 0x000E: {noValue, notYet}},
-	"*energy.CommodityTariffServer":    {0x0003: {otherForm, commodityForm}, 0x0004: {otherForm, commodityForm}, 0x0005: {otherForm, commodityForm}, 0x000D: {otherForm, commodityForm}, 0x000E: {otherForm, commodityForm}, 0x000F: {otherForm, commodityForm}, 0x0010: {otherForm, commodityForm}},
-	"*energy.GridConditionsServer":     {0x0002: {otherForm, commodityForm}},
 	"*levelcontrol.Server":             {0x0000: {noValue, notYet}, 0x0011: {noValue, notYet}, 0x4000: {noValue, notYet}},
 	"*light.ColorControlServer":        {0x0003: {noValue, notYet}, 0x000F: {noValue, notYet}},
 	"*modebase.Server":                 {0x0001: {noValue, notYet}},
@@ -61,9 +58,6 @@ var notStated = map[string]map[datatype.AttributeID]struct {
 	"*thermo.TemperatureControlServer": {0x0000: {noValue, notYet}},
 	"*thermo.ThermostatServer":         {0x0012: {noValue, notYet}, 0x001C: {noValue, notYet}, 0x004E: {noValue, notYet}, 0x0050: {noValue, notYet}},
 }
-
-// commodityForm is the reason of the commodity servers.
-const commodityForm = "the server stores the plain slice and its MatterRead answers a spec.List of it (cluster/energy commodityRead)"
 
 // checkStated holds the values c, the change of one host set, states to
 // [contract.Change].Values and to notStated. before are the values a local
