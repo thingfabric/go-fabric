@@ -7739,6 +7739,16 @@ commissioner side is not ported. Pinned by `jcm_chip_test.go` (chip's 7
 cases of `TestJCMCommissioner.cpp`) and the `fabrictest` end-to-end
 (anchor recorded, refused consent aborts with `ErrJointFabric`).
 
+The fabric id the device states for the administrator is held to the NOC's.
+chip builds the signed message from the stated id and compares it with nothing
+(`src/credentials/jcm/VendorIdVerificationClient.cpp:58`, `:68-72` at
+`043d5633`); matter.js takes the id from the NOC's subject
+(`packages/node/src/behaviors/operational-credentials/VendorIdVerification.ts:177-293`
+at `2fc8945be`, `verifyData`). `jcm.Verify` checks the signature as chip and
+then refuses a NOC of another fabric with `jcm.ErrSignature`, which is matter.js's
+result: the id is what the host's consent shows a person. Pinned by
+`client/jcm:TestVerificationFailsForAFabricTheNOCDoesNotName`.
+
 A nil trust-anchor lookup fails closed. The commissioner sets `jcm.ErrNoTrustAnchor` and VendorIDVerificationFailed before any SignVIDVerificationRequest is sent, and the consent stage is not performed (`controller/commissioner/jcm.go`). connectedhomeip's jf-control-app uses a placeholder too, the root the remote administrator itself presented (`examples/jf-control-app/commands/pairing/PairingCommand.cpp:935-946` at `6170af84`); here that is `jcm.SelfAnchored`, which a host names.
 
 ### BD-Matter-ControllerRemainder — the invoke batcher, the discovery sessions, the vendor-info service and the NOC rotation after matter.js, with five Go-shaped edges

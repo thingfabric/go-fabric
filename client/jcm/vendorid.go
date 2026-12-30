@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/attestation"
 	"thingfabric.dev/go-fabric/secure/mattercert"
+	"thingfabric.dev/go-fabric/secure/sigma"
 )
 
 // Errors of the Vendor ID Verification procedure.
@@ -136,7 +137,8 @@ func VerifyVendorID(ctx context.Context, signer Signer, info *Info, lookup Trust
 // Verify checks a SignVIDVerificationResponse against info: the fabric
 // binding message over the RCAC's public key, fabric id and vendor id; the
 // signature by the NOC's key over the to-be-signed message; the NOC chain
-// against the fabric's RCAC; and — without a VID Verification Statement —
+// against the fabric's RCAC; the fabric id of the NOC's subject against
+// info's, which chip does not compare; and — without a VID Verification Statement —
 // the chain against the globally trusted root lookup finds for the vendor
 // id and the RCAC's SubjectKeyID (step 12b). Mirrors
 // VendorIdVerificationClient.cpp:51-125 (Verify), :28-49
@@ -169,8 +171,17 @@ func Verify(ctx context.Context, info *Info, clientChallenge, attestationChallen
 	if !verifyRaw(nocKey, tbs, resp.Signature) { // VendorIdVerificationClient.cpp:89-96
 		return ErrSignature
 	}
-	if err := verifyChain(info.AdminNOC, info.AdminICAC, rcac.PublicKey); err != nil { // VendorIdVerificationClient.cpp:98-101
+	admin, err := verifyChain(info.AdminNOC, info.AdminICAC, rcac.PublicKey) // VendorIdVerificationClient.cpp:98-101
+	if err != nil {
 		return err
+	}
+	// The signature covers the fabric id info states, and the signer is who
+	// states it; the certificate says which fabric the administrator is of. As
+	// matter.js, which signs the check with the certificate's id
+	// (VendorIdVerification.ts:177-293 at 2fc8945be), a difference is a
+	// signature that does not verify.
+	if admin.FabricID != info.AdminFabricID {
+		return fmt.Errorf("%w: the NOC is of fabric %016X, the peer stated %016X", ErrSignature, uint64(admin.FabricID), uint64(info.AdminFabricID))
 	}
 	if len(statement) > 0 {
 		return verifyStatement(ctx, info, binding, lookup)
@@ -186,7 +197,8 @@ func Verify(ctx context.Context, info *Info, clientChallenge, attestationChallen
 	if err != nil {
 		return fmt.Errorf("jcm: globally trusted root: %w", err)
 	}
-	return verifyChain(info.AdminNOC, info.AdminICAC, trusted.PublicKey) // VendorIdVerificationClient.cpp:116-120
+	_, err = verifyChain(info.AdminNOC, info.AdminICAC, trusted.PublicKey) // VendorIdVerificationClient.cpp:116-120
+	return err
 }
 
 // verifyStatement is step 12a, the VID Verification Statement path: the
@@ -273,16 +285,17 @@ func verifyRaw(pub *ecdsa.PublicKey, msg, sig []byte) bool {
 // serverAuth since the db021da0 lift, as matter.js's VendorIdVerification
 // verifies through Noc.verify (VendorIdVerification.ts:228, Noc.ts:148-154
 // at 2fc8945be, which notes chip's clientAuth there).
-func verifyChain(noc, icac, rootPublicKey []byte) error {
+func verifyChain(noc, icac, rootPublicKey []byte) (sigma.PeerIdentity, error) {
 	v, err := mattercert.NewVerifier(rootPublicKey)
 	if err != nil {
-		return fmt.Errorf("jcm: root: %w", err)
+		return sigma.PeerIdentity{}, fmt.Errorf("jcm: root: %w", err)
 	}
 	if len(icac) == 0 {
 		icac = nil
 	}
-	if _, err := v.Verify(noc, icac); err != nil {
-		return fmt.Errorf("jcm: NOC chain: %w", err)
+	id, err := v.Verify(noc, icac)
+	if err != nil {
+		return sigma.PeerIdentity{}, fmt.Errorf("jcm: NOC chain: %w", err)
 	}
-	return nil
+	return id, nil
 }
