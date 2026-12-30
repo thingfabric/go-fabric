@@ -167,9 +167,9 @@ type Observers struct {
 	// the root, the Aggregator, a bridged device or a part — reported an
 	// attribute change and the subscriptions marked it for their next
 	// report: a controller's write (contract.OriginControllerWrite), a
-	// command's effect, a host's set. It says what moved, not the value;
-	// the typed Device.OnChanged of a device and the servers' own Get
-	// give values. It hears the servers that notify their own changes
+	// command's effect, a host's set. It says what moved, not the value:
+	// Change.Values is always empty here, and Device.OnChanged and the typed
+	// OnChanged of a device's server give the values of a change. It hears the servers that notify their own changes
 	// (contract.AttributeChangeNotifier, every generated server among
 	// them); a host port that only signals contract.ChangeNotifier is the
 	// host's own and is not repeated here. matter.js has the same
@@ -194,7 +194,7 @@ type Observers struct {
 
 // AttributeChange is one change [Observers].OnAttributeChanged reports:
 // the endpoint and cluster, and the change's attribute ids and origin
-// (contract.Change).
+// (contract.Change, its Values empty).
 type AttributeChange struct {
 	Endpoint datatype.EndpointNumber
 	Cluster  datatype.ClusterID

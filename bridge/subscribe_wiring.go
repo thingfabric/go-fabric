@@ -436,6 +436,7 @@ func (b *Bridge) reportServerChange(ctx context.Context, mgr *subscription.Manag
 	}
 	b.markChanged(ctx, mgr, ep, clusterID, paths, by)
 	if hook := b.onAttributeChange.Load(); hook != nil {
+		change.Values = nil // the hook hears names ([Bridge.SetOnAttributeChange])
 		(*hook)(b.hookContext(ctx), ep.ID, clusterID, change)
 	}
 }
