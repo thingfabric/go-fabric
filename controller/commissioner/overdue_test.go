@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 )
 
@@ -79,6 +80,31 @@ func TestFailsafeEndIsBounded(t *testing.T) {
 		end, err := runDriven(t, clock, func() error { return f.execute(t.Context()) })
 		if took := end.Sub(start); took > uncancelableWait || !errors.Is(err, boom) {
 			t.Fatalf("after %v: %v; want the step's error within %v", took, err, uncancelableWait)
+		}
+	})
+}
+
+// TestCommissionStepReadEndsWithTheContext: a device that answers a step's read
+// and withholds the acknowledgement of the status that ends it does not hold
+// the flow past the caller's cancel.
+func TestCommissionStepReadEndsWithTheContext(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		dev := newCancelDevice()
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		f, clock := newPacedTestFlow(t, dev.handle, func(req imRequest) bool {
+			if req.opcode != im.OpcodeStatusResponse {
+				return false
+			}
+			cancel()
+			return true
+		}, slowest())
+		f.steps = []step{readStep(f)}
+		start := clock.Now()
+		end, err := runDriven(t, clock, func() error { return f.execute(ctx) })
+		if took := end.Sub(start); took > uncancelableWait || (err != nil && !errors.Is(err, context.Canceled)) {
+			t.Fatalf("after %v: %v; want the cancel to end the wait", took, err)
 		}
 	})
 }

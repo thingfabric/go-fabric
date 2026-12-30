@@ -837,7 +837,7 @@ func readDataReports(ctx context.Context, log *slog.Logger, m *messenger, first 
 			continue
 		}
 		if !rd.SuppressResponse {
-			if err := m.sendReportStatus(context.WithoutCancel(ctx), rd); err != nil {
+			if err := m.sendReportStatus(ctx, rd); err != nil {
 				log.InfoContext(ctx, "matter.controller.interaction.final_status_failed", slog.Any("err", err))
 			}
 		}
