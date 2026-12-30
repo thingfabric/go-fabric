@@ -55,7 +55,9 @@ func (m *Manager) triggerQueuedUpdate() {
 // timer every 5 minutes while the queue is not empty. It tidies up first (gone
 // nodes, stalled entries), then announces to one node, and only if no other is
 // being updated. Fresh entries are served before those reset, which wait in
-// line by resetAt, so a node that never answers cannot block the rest. gone is
+// line by resetAt, so a node that never answers cannot block the rest. An update
+// that had its turn for maxActiveTime counts as none being updated: it goes on
+// beside the next one (BD-Matter-OTAManager-ActiveTimeBounded). gone is
 // readPresenceLocked's answer. m.mu is held.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1295-1340
@@ -65,7 +67,7 @@ func (m *Manager) runQueueLocked(gone func(exchange.PeerAddress) bool) {
 		return
 	}
 	now := m.clock.Now()
-	active := 0
+	active, overlong := 0, 0
 	for _, e := range slices.Clone(m.queue) {
 		if !slices.Contains(m.queue, e) || m.dequeueIfGoneLocked(e, gone) || e.phase.state == phaseQueued {
 			continue
@@ -76,9 +78,17 @@ func (m *Manager) runQueueLocked(gone func(exchange.PeerAddress) bool) {
 			m.resetEntryProgressLocked(e)
 			continue
 		}
+		if e.activeSince.IsZero() {
+			e.activeSince = now
+		}
+		if now.Sub(e.activeSince) >= maxActiveTime {
+			overlong++
+			continue
+		}
 		active++
 	}
-	if active > 0 {
+	waiting := func(e *queueEntry) bool { return e.phase.state == phaseQueued && !m.isFailedLocked(e) }
+	if active > 0 || overlong > 0 && !slices.ContainsFunc(m.queue, waiting) {
 		if m.queueTimer == nil {
 			m.restartQueueTimerLocked()
 		}
@@ -92,7 +102,7 @@ func (m *Manager) runQueueLocked(gone func(exchange.PeerAddress) bool) {
 		return 0
 	}
 	slices.SortStableFunc(m.queue, func(a, b *queueEntry) int { return cmp.Compare(resetAt(a), resetAt(b)) })
-	i := slices.IndexFunc(m.queue, func(e *queueEntry) bool { return e.phase.state == phaseQueued && !m.isFailedLocked(e) })
+	i := slices.IndexFunc(m.queue, waiting)
 	if i < 0 {
 		return
 	}
@@ -171,7 +181,7 @@ func (m *Manager) startAnnouncementLocked(e *queueEntry, gone func(exchange.Peer
 	phase := &updatePhase{state: phaseAnnouncing}
 	run := &announcement{}
 	run.timer = m.clock.AfterFunc(softwareupdate.ProgressTimeout, func() { run.abort(errAnnouncementTimeout) })
-	e.phase, e.announcement = phase, run
+	e.phase, e.announcement, e.activeSince = phase, run, m.clock.Now()
 	m.running[run] = struct{}{}
 	p, endpoint := e.peer, e.endpoint
 	m.log.Info("ota.manager.announcing", slog.String("node", peerString(p)))
