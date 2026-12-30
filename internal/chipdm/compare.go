@@ -64,6 +64,7 @@ var normalizationRules = map[string]string{
 	"value-table-m":        "An enum value, bitmap bit or status code CHIP marks M where the specification's table has no conformance column.",
 	"feature-o":            "A feature CHIP marks O where the specification's feature table has no conformance column.",
 	"quality-reportable":   "CHIP does not model matter.js's P (reportable) quality.",
+	"quality-undescribed":  "An attribute CHIP's XML deprecates without describing it — a deprecate conformance and neither a type nor an access element — states no quality; the snapshot keeps the qualities of the last description.",
 	"null-default":         "A nullable value without a stated default; CHIP's XML says null.",
 	"descriptor-required":  "Every device type requires Descriptor; CHIP's device-type files do not restate it.",
 	"member-access":        "The snapshot carries a struct, command or event field's access only where it is fabric-sensitive.",
@@ -269,6 +270,7 @@ func inherit(derived, base *Element) *Element {
 		out.ID = derived.ID
 	}
 	out.Name = derived.Name
+	out.Undescribed = derived.Undescribed && base.Undescribed
 	for _, s := range []struct {
 		dst *string
 		src string
@@ -453,8 +455,8 @@ func (c *comparer) element(path []string, chip, ours *Element, ctx elemCtx) {
 	if chip.Kind == "" || chip.Type != "" {
 		c.compareType(path, "type", chip.Type, ours.Type, ours.Metatype, ours.Primitive)
 	}
-	if chip.Response != "" {
-		c.value(path, "response", canonicalName(chip.Response), canonicalName(ours.Response))
+	if ctx.kind == "command" && chip.Direction == "request" || chip.Response != "" {
+		c.value(path, "response", or(canonicalName(chip.Response), "none"), or(canonicalName(ours.Response), "none"))
 	}
 	if chip.Priority != "" {
 		c.value(path, "priority", canonicalName(chip.Priority), canonicalName(ours.Priority))
@@ -676,7 +678,9 @@ func timedText(t bool) string {
 }
 
 func (c *comparer) quality(path []string, chip, ours *Element, ctx elemCtx) {
-	if chip.Quality == nil {
+	// An attribute without a quality element has none; a member's or a command's
+	// absent element is no statement.
+	if chip.Quality == nil && ctx.kind != "attribute" {
 		return
 	}
 	if ours.Quality == nil && (ctx.kind == "command" || ctx.kind == "event") {
@@ -705,6 +709,13 @@ func (c *comparer) quality(path []string, chip, ours *Element, ctx elemCtx) {
 	}
 	if ourText == "" {
 		ourText = "none"
+	}
+	// Not a rule of compare.ts: the snapshot's side is matter.js
+	// packages/model/src/standard/elements/thermostat-cluster.element.ts:146-169,
+	// where the deprecated setback attributes have their qualities.
+	if chip.Quality == nil && chip.Undescribed {
+		c.normalize("quality-undescribed")
+		return
 	}
 	c.value(path, "quality", chipText, ourText)
 }

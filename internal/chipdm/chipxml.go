@@ -413,6 +413,8 @@ func loadValue(n *xmlNode) (*Element, error) {
 	if e.Quality, err = translateQuality(n); err != nil {
 		return nil, fmt.Errorf("%s: %w", name, err)
 	}
+	_, typed := n.attr("type")
+	e.Undescribed = !typed && n.child("access") == nil && n.child("deprecateConform") != nil
 	if d, ok := n.attr("default"); ok {
 		e.Default = translateValue(d)
 	}

@@ -172,6 +172,7 @@ var environmentSkips = map[string]int{
 	"secure/setup/qr_tlv_pinned_parity_matterjs_test.go:TestQrCodeTlvDataPinnedParityMatterJS":                     1,
 	"internal/chipdm/crosscheck_test.go:chipModel":                                                                 1,
 	"internal/chipdm/levels_test.go:TestChipDataModelLevels":                                                       1,
+	"internal/chipdm/preview_test.go:eachPreview":                                                                  1,
 	"internal/chiptool/chipcoverage_test.go:TestChipPythonCasesCovered":                                            1,
 	"internal/chiptool/controller_test.go:resolveChipTool":                                                         1,
 	"internal/chiptool/matterjs_test.go:startMatterJSController":                                                   2,

@@ -410,18 +410,21 @@ jobs:
             echo "commit=$(sed -n 's/^CHIP_TEST_IMAGE_COMMIT *?= *//p' Makefile)"
             echo "version=$(sed -n 's/^CHIP_DATA_MODEL_VERSION *?= *//p' Makefile)"
             echo "levels=$(sed -n 's/^CHIP_LEVEL_DATA_MODELS *?= *//p' Makefile)"
+            echo "previews=$(sed -n 's/^CHIP_PREVIEW_VERSIONS *?= *//p' Makefile)"
           } >> "$GITHUB_OUTPUT"
       - name: cache the CHIP data model checkout
         id: chip-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/connectedhomeip
-          key: chipdm-py-${{ steps.pins.outputs.commit }}-${{ steps.pins.outputs.version }}-${{ steps.pins.outputs.levels }}
+          key: chipdm-py-app-${{ steps.pins.outputs.commit }}-${{ steps.pins.outputs.version }}-${{ steps.pins.outputs.levels }}-${{ steps.pins.outputs.previews }}
       # A blob-filtered, depth-1 partial clone of the pinned commit with only
       # data_model/<version> and the specification levels' directories
-      # (CHIP_LEVEL_DATA_MODELS, the level cross-check) and src/python_testing
-      # (the coverage guard reads its blobs at the pin) checked out: a few MB,
-      # no authentication. The same fetch script/chiptool-setup.sh makes,
+      # (CHIP_LEVEL_DATA_MODELS, the level cross-check), those of the versions
+      # in preview (CHIP_PREVIEW_VERSIONS), src/app (the ZAP XML the preview
+      # overlay is made of, and the server code its fills cite) and
+      # src/python_testing (the coverage guard reads its blobs at the pin)
+      # checked out, no authentication. The same fetch script/chiptool-setup.sh makes,
       # with a narrower sparse set.
       - name: fetch connectedhomeip data_model at the pin
         if: steps.chip-cache.outputs.cache-hit != 'true'
@@ -430,9 +433,10 @@ jobs:
           PIN: ${{ steps.pins.outputs.commit }}
           DM: data_model/${{ steps.pins.outputs.version }}
           LEVELS: ${{ steps.pins.outputs.levels }}
+          PREVIEWS: ${{ steps.pins.outputs.previews }}
         run: |
-          dirs="$DM src/python_testing"
-          for l in $LEVELS; do dirs="$dirs data_model/$l"; done
+          dirs="$DM src/python_testing src/app"
+          for l in $LEVELS $PREVIEWS; do dirs="$dirs data_model/$l"; done
           git init -q "$CHIP_DIR"
           git -C "$CHIP_DIR" remote add origin https://github.com/project-chip/connectedhomeip.git
           # shellcheck disable=SC2086 # one directory per word

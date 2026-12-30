@@ -106,7 +106,7 @@ An arrow from layer A to layer B: packages of A import packages of B; the number
 
 ```mermaid
 flowchart TD
-  L8["support (71)"]
+  L8["support (73)"]
   L7["facade (3)"]
   L6["roles (30)"]
   L5["endpoints (6)"]
@@ -114,7 +114,7 @@ flowchart TD
   L3["model-and-protocol (173)"]
   L2["security-and-storage (23)"]
   L1["transport (9)"]
-  L0["foundation (36)"]
+  L0["foundation (37)"]
   L8 -->|7| L7
   L8 -->|36| L6
   L8 -->|10| L5
@@ -122,7 +122,7 @@ flowchart TD
   L8 -->|189| L3
   L8 -->|17| L2
   L8 -->|17| L1
-  L8 -->|47| L0
+  L8 -->|51| L0
   L7 -->|4| L6
   L7 -->|4| L5
   L7 -->|8| L4
@@ -153,7 +153,7 @@ flowchart TD
 
 ### support
 
-71 packages.
+73 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -223,6 +223,8 @@ flowchart TD
 | `script/testquality` | Package testquality guards two habits that let a test pass without testing anything. |
 | `script/versioncheck` | Package versioncheck guards ADR 0039: the Matter version a host names is resolved to a profile once, and the code below reads values from the profile. |
 | `script/versioninput` | Package versioninput is the ordered list of the snapshots the module's definitions are generated from, one per Matter version (ADR 0039): the one place a generator learns which versions there are. |
+| `script/zapextract` | Command zapextract writes the overlay of a Matter version in preview, parity/preview/&lt;version&gt;.json, from connectedhomeip's ZAP XML at a commit and the hand-kept lists beside it (ADR 0039 decision 7). |
+| `script/zapextract/zap` | Package zap reads connectedhomeip's ZAP XML (the files below Dir) and turns what it says differently from the matter.js snapshot into the overlay of a Matter version in preview (parity/preview, ADR 0039 decision 7). |
 | `store/storetest` | Package storetest is the contract test of the persistence port \[store.Port\]. |
 | `surface/surfacetest` | Package surfacetest has the policies the tests of a surface policy chain use: one that removes, one that refuses and one that keeps the elements it matches. |
 | `thread/otbr` | Package otbr reaches an OpenThread Border Router (ot-br-posix) over its REST API and adapts it to the Thread Border Router port of the cluster servers (cluster/threadbr BorderRouter, ADR 0027 decision 4). |
@@ -560,7 +562,7 @@ flowchart TD
 
 ### foundation
 
-36 packages.
+37 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -597,6 +599,7 @@ flowchart TD
 | `internal/versionseam` | Package versionseam carries the one-way seam through which the module's tests add a Matter version the module does not serve: a preview whose revisions differ from every served version's, so a test sees a value that did not come from the version's profile (ADR 0039). |
 | `logring` | Package logring keeps the newest log records of a process in memory so a host can show them, for example in a diagnostics page of its own UI. |
 | `parity` | Package parity provides the matter.js HEAD schema snapshot to all matter-side parity tests in one embed location. |
+| `parity/preview` | Package preview holds the definitions of a Matter version matter.js does not model yet, as an overlay on the matter.js snapshot (ADR 0039 decisions 7 and 8), and merges the two: \[Snapshot\] returns a snapshot of the preview version in the form of parity/schema.json, which the generators and the cross-check read like the base. |
 | `schema` | Package schema exposes typed Go lookups for Matter cluster and device-type metadata extracted from matter.js HEAD. |
 | `thread` | Package thread is the module's codec for the Thread operational dataset and the MeshCoP TLV stream it is written in (Thread spec §8.10), and the data model of a Thread node's diagnostics: the dataset a controller hands a Thread device in AddOrUpdateThreadNetwork, and the dataset a Thread Border Router serves and is given (ADR 0027). |
 | `tlv` | Package tlv implements the Matter TLV (Type-Length-Value) codec per Matter Core Specification Appendix A. |

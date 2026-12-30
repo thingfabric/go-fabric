@@ -1,0 +1,240 @@
+[
+  {
+    "key": "OnOff.OnTime.quality.quieter",
+    "cluster": "OnOff",
+    "element": "attribute.OnTime",
+    "aspect": "quality.quieter",
+    "value": true,
+    "source": "src/python_testing/TC_OO_2_8.py:114-117",
+    "note": "A certification test holds the reports of the attribute to three over a countdown; the server code is silent."
+  },
+  {
+    "key": "OnOff.OffWaitTime.quality.quieter",
+    "cluster": "OnOff",
+    "element": "attribute.OffWaitTime",
+    "aspect": "quality.quieter",
+    "value": true,
+    "source": "src/python_testing/TC_OO_2_8.py:130-133",
+    "note": "A certification test holds the reports of the attribute to three over a countdown; the server code is silent."
+  },
+  {
+    "key": "ModeSelect.CurrentMode.quality.scene",
+    "cluster": "ModeSelect",
+    "element": "attribute.CurrentMode",
+    "aspect": "quality.scene",
+    "value": true,
+    "source": "src/app/clusters/mode-select-server/ModeSelectCluster.cpp:69",
+    "note": "The cluster's scene validator takes this attribute and no other."
+  },
+  {
+    "key": "ColorControl.CurrentHue.quality.scene",
+    "cluster": "ColorControl",
+    "element": "attribute.CurrentHue",
+    "aspect": "quality.scene",
+    "value": true,
+    "source": "src/app/clusters/color-control-server/ColorControlCluster.cpp:233",
+    "note": "The attribute is saved into a scene."
+  },
+  {
+    "key": "ClosureControl.GroupedMoveTo.Position.conformance",
+    "cluster": "ClosureControl",
+    "element": "command.GroupedMoveTo.Position",
+    "aspect": "conformance",
+    "value": {
+      "text": "O.a+",
+      "ast": {
+        "type": "choice",
+        "param": {
+          "name": "a",
+          "expr": {
+            "type": "O"
+          },
+          "num": 1,
+          "orMore": true
+        }
+      }
+    },
+    "source": "src/app/clusters/closure-control-server/ClosureControlCluster.cpp:169-180,559-563",
+    "note": "The grouped command has the handler of the ungrouped one, so its field has the rule the base states there (MoveTo)."
+  },
+  {
+    "key": "ClosureControl.GroupedMoveTo.Latch.conformance",
+    "cluster": "ClosureControl",
+    "element": "command.GroupedMoveTo.Latch",
+    "aspect": "conformance",
+    "value": {
+      "text": "O.a+",
+      "ast": {
+        "type": "choice",
+        "param": {
+          "name": "a",
+          "expr": {
+            "type": "O"
+          },
+          "num": 1,
+          "orMore": true
+        }
+      }
+    },
+    "source": "src/app/clusters/closure-control-server/ClosureControlCluster.cpp:169-180,559-563",
+    "note": "The grouped command has the handler of the ungrouped one, so its field has the rule the base states there (MoveTo)."
+  },
+  {
+    "key": "ClosureControl.GroupedMoveTo.Speed.conformance",
+    "cluster": "ClosureControl",
+    "element": "command.GroupedMoveTo.Speed",
+    "aspect": "conformance",
+    "value": {
+      "text": "O.a+",
+      "ast": {
+        "type": "choice",
+        "param": {
+          "name": "a",
+          "expr": {
+            "type": "O"
+          },
+          "num": 1,
+          "orMore": true
+        }
+      }
+    },
+    "source": "src/app/clusters/closure-control-server/ClosureControlCluster.cpp:169-180,559-563",
+    "note": "The grouped command has the handler of the ungrouped one, so its field has the rule the base states there (MoveTo)."
+  },
+  {
+    "key": "ClosureDimension.GroupedSetTarget.Position.conformance",
+    "cluster": "ClosureDimension",
+    "element": "command.GroupedSetTarget.Position",
+    "aspect": "conformance",
+    "value": {
+      "text": "O.a+",
+      "ast": {
+        "type": "choice",
+        "param": {
+          "name": "a",
+          "expr": {
+            "type": "O"
+          },
+          "num": 1,
+          "orMore": true
+        }
+      }
+    },
+    "source": "src/app/clusters/closure-dimension-server/ClosureDimensionCluster.cpp:202-206,464-468",
+    "note": "The grouped command has the handler of the ungrouped one, so its field has the rule the base states there (SetTarget)."
+  },
+  {
+    "key": "ClosureDimension.GroupedSetTarget.Latch.conformance",
+    "cluster": "ClosureDimension",
+    "element": "command.GroupedSetTarget.Latch",
+    "aspect": "conformance",
+    "value": {
+      "text": "O.a+",
+      "ast": {
+        "type": "choice",
+        "param": {
+          "name": "a",
+          "expr": {
+            "type": "O"
+          },
+          "num": 1,
+          "orMore": true
+        }
+      }
+    },
+    "source": "src/app/clusters/closure-dimension-server/ClosureDimensionCluster.cpp:202-206,464-468",
+    "note": "The grouped command has the handler of the ungrouped one, so its field has the rule the base states there (SetTarget)."
+  },
+  {
+    "key": "ClosureDimension.GroupedSetTarget.Speed.conformance",
+    "cluster": "ClosureDimension",
+    "element": "command.GroupedSetTarget.Speed",
+    "aspect": "conformance",
+    "value": {
+      "text": "O.a+",
+      "ast": {
+        "type": "choice",
+        "param": {
+          "name": "a",
+          "expr": {
+            "type": "O"
+          },
+          "num": 1,
+          "orMore": true
+        }
+      }
+    },
+    "source": "src/app/clusters/closure-dimension-server/ClosureDimensionCluster.cpp:202-206,464-468",
+    "note": "The grouped command has the handler of the ungrouped one, so its field has the rule the base states there (SetTarget)."
+  },
+  {
+    "key": "PowerTopology.ElectricalCircuitNodes.quality.nonvolatile",
+    "cluster": "PowerTopology",
+    "element": "attribute.ElectricalCircuitNodes",
+    "aspect": "quality.nonvolatile",
+    "value": true,
+    "source": "src/app/clusters/power-topology-server/DefaultPowerTopologyCircuitNodeStorage.cpp:36-38,54-64,149-180",
+    "note": "The default storage of the server keeps the list and loads it at the start."
+  },
+  {
+    "key": "DeviceEnergyManagement.PowerRangeAdjustRequest.response",
+    "cluster": "DeviceEnergyManagement",
+    "element": "command.PowerRangeAdjustRequest",
+    "aspect": "response",
+    "value": "status",
+    "source": "src/app/clusters/device-energy-management-server/DeviceEnergyManagementCluster.cpp:197-198,840-909",
+    "note": "The handler returns a status and sends no response command."
+  },
+  {
+    "key": "DeviceEnergyManagement.CancelPowerRangeAdjustRequest.response",
+    "cluster": "DeviceEnergyManagement",
+    "element": "command.CancelPowerRangeAdjustRequest",
+    "aspect": "response",
+    "value": "status",
+    "source": "src/app/clusters/device-energy-management-server/DeviceEnergyManagementCluster.cpp:200-201,912-934",
+    "note": "The handler returns a status and sends no response command."
+  },
+  {
+    "key": "ClosureControl.GroupedMoveTo.response",
+    "cluster": "ClosureControl",
+    "element": "command.GroupedMoveTo",
+    "aspect": "response",
+    "value": "status",
+    "source": "src/app/clusters/closure-control-server/ClosureControlCluster.cpp:176-180,559-563",
+    "note": "The handler returns a status and sends no response command."
+  },
+  {
+    "key": "ClosureDimension.GroupedSetTarget.response",
+    "cluster": "ClosureDimension",
+    "element": "command.GroupedSetTarget",
+    "aspect": "response",
+    "value": "status",
+    "source": "src/app/clusters/closure-dimension-server/ClosureDimensionCluster.cpp:202-206,464-468",
+    "note": "The handler returns a status and sends no response command."
+  },
+  {
+    "key": "ClosureDimension.GroupedStep.response",
+    "cluster": "ClosureDimension",
+    "element": "command.GroupedStep",
+    "aspect": "response",
+    "value": "status",
+    "source": "src/app/clusters/closure-dimension-server/ClosureDimensionCluster.cpp:207-211,569-570",
+    "note": "The handler returns a status and sends no response command."
+  },
+  {
+    "key": "ThermostatMode.base",
+    "cluster": "ThermostatMode",
+    "aspect": "base",
+    "value": "ModeBase",
+    "source": "src/app/clusters/mode-base-server/CodegenIntegration.cpp:50-62",
+    "note": "Listed with the clusters that share the mode base's attributes."
+  },
+  {
+    "key": "SmokeConcentrationMeasurement.base",
+    "cluster": "SmokeConcentrationMeasurement",
+    "aspect": "base",
+    "value": "ConcentrationMeasurement",
+    "source": "src/app/clusters/concentration-measurement-server/concentration-measurement-cluster-objects.h:38-50",
+    "note": "Listed with the clusters that share the concentration measurement's attributes."
+  }
+]

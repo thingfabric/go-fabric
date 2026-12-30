@@ -4,6 +4,7 @@
 package chipdm
 
 import (
+	"encoding/xml"
 	"slices"
 	"strings"
 	"testing"
@@ -15,6 +16,55 @@ func diffStrings(res *Result) []string {
 		out[i] = d.String()
 	}
 	return out
+}
+
+// TestChipDataModelUndescribed counts the attributes the rule
+// "quality-undescribed" holds for, the six setback attributes of Thermostat: one
+// more is read before the number moves.
+func TestChipDataModelUndescribed(t *testing.T) {
+	t.Parallel()
+	if n := Compare(mustSnapshot(t), chipModel(t).Model).Normalized["quality-undescribed"]; n != 6 {
+		t.Errorf("%d attributes without a description have a quality in the snapshot, want 6", n)
+	}
+}
+
+// TestUndescribed: the rule needs the deprecate conformance, no type and no
+// access; every other attribute without a quality element is a difference.
+func TestUndescribed(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		attribute string
+		want      bool
+	}{
+		{`<attribute id="1" name="A"><deprecateConform/></attribute>`, true},
+		{`<attribute id="1" name="A" type="uint8"><deprecateConform/></attribute>`, false},
+		{`<attribute id="1" name="A"><access read="true"/><deprecateConform/></attribute>`, false},
+		{`<attribute id="1" name="A"><obsoleteConform/></attribute>`, false},
+		{`<attribute id="1" name="A"><otherwiseConform><deprecateConform/></otherwiseConform></attribute>`, false},
+		{`<attribute id="1" name="A"><optionalConform/></attribute>`, false},
+		{`<attribute id="1" name="A"/>`, false},
+	} {
+		var n xmlNode
+		if err := xml.Unmarshal([]byte(tc.attribute), &n); err != nil {
+			t.Fatal(err)
+		}
+		chip, err := loadValue(&n)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if chip.Undescribed != tc.want {
+			t.Errorf("%s: undescribed %v", tc.attribute, chip.Undescribed)
+		}
+		c := &comparer{res: &Result{Normalized: map[string]int{}}}
+		c.quality([]string{"Demo", "A"}, chip, &Element{Name: "A", Quality: []string{"nonvolatile"}}, elemCtx{kind: "attribute"})
+		if found := len(c.res.Differences) == 1; found == tc.want || c.res.Normalized["quality-undescribed"] == 1 != tc.want {
+			t.Errorf("%s: differences %v, normalized %v", tc.attribute, c.res.Differences, c.res.Normalized)
+		}
+	}
+	// A derived cluster's bare deprecation of an attribute its base describes.
+	if inherit(&Element{Undescribed: true}, &Element{Type: "uint8"}).Undescribed {
+		t.Error("an attribute its base describes is undescribed")
+	}
 }
 
 // TestCompareSeededDifferences mutates one aspect of the real snapshot per
@@ -39,6 +89,12 @@ func TestCompareSeededDifferences(t *testing.T) {
 		{"quality", func(m *Model) {
 			attr(m, "OnOff", "StartUpOnOff").Quality = []string{"nonvolatile"}
 		}, `OnOff.StartUpOnOff quality: chip "nonvolatile nullable", ours "nonvolatile"`},
+		{"quality CHIP has no element for", func(m *Model) {
+			attr(m, "OnOff", "GlobalSceneControl").Quality = []string{"nonvolatile"}
+		}, `OnOff.GlobalSceneControl quality: chip "none", ours "nonvolatile"`},
+		{"response CHIP does not state", func(m *Model) {
+			elementNamed(cluster(m, "Chime").Commands, "PlayChimeSound").Response = "status"
+		}, `Chime.PlayChimeSound response: chip "none", ours "status"`},
 		{"type", func(m *Model) {
 			a := attr(m, "OnOff", "OnTime")
 			a.Type, a.Primitive = "uint32", "uint32"

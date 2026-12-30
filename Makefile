@@ -465,6 +465,12 @@ CHIP_DATA_MODEL_VERSION ?= 1.6.1
 # one per level in parity/levels (DataModelVersion: 1.6.0 reads data_model/1.6).
 CHIP_LEVEL_DATA_MODELS ?= 1.4 1.4.1 1.4.2 1.5.1 1.6 1.6.1
 
+# The versions in preview (ADR 0039 decision 7): parity/preview/<version>.json
+# is made of the ZAP XML under src/app at CHIP_TEST_IMAGE_COMMIT, and held to
+# data_model/<version>. TestChipDataModelPreviewPins holds the list to
+# parity/preview.
+CHIP_PREVIEW_VERSIONS ?= 1.7
+
 .PHONY: chiptool-extract
 chiptool-extract: ## copy chip-tool out of the pinned chip-cert-bins image into ./bin (arm64 hosts; ~2.5 GiB pull)
 	@# The image publishes arm64 manifests only. On any other host the pull
@@ -497,10 +503,10 @@ CHIP_ROOT ?= $(if $(GIT_COMMON_DIR),$(abspath $(dir $(GIT_COMMON_DIR))../connect
 
 .PHONY: chiptool-setup
 chiptool-setup: ## sparse connectedhomeip checkout at the harness image's CHIP commit (source to read, nothing to build)
-	script/chiptool-setup.sh "$(CHIP_TEST_IMAGE_COMMIT)" "$(CHIP_ROOT)" "data_model/$(CHIP_DATA_MODEL_VERSION)" $(addprefix data_model/,$(CHIP_LEVEL_DATA_MODELS))
+	script/chiptool-setup.sh "$(CHIP_TEST_IMAGE_COMMIT)" "$(CHIP_ROOT)" "data_model/$(CHIP_DATA_MODEL_VERSION)" $(addprefix data_model/,$(CHIP_LEVEL_DATA_MODELS) $(CHIP_PREVIEW_VERSIONS))
 
 .PHONY: chipdm-check
-chipdm-check: ## run the CHIP data model cross-check against CHIP_ROOT; fails instead of skipping without the checkout
+chipdm-check: ## run the CHIP data model cross-check against CHIP_ROOT, for the snapshot and the versions in preview; fails instead of skipping without the checkout
 	GOFABRIC_CHIP_ROOT="$(abspath $(CHIP_ROOT))" GOFABRIC_CHIP_REQUIRED=1 $(GO) test -count=1 -run 'TestChipDataModel|TestCompareSeededDifferences' -v ./internal/chipdm/
 
 .PHONY: chipcases-check
@@ -510,6 +516,11 @@ chipcases-check: ## hold the certification family table to chip's Python cases a
 .PHONY: pinned-examples-check
 pinned-examples-check: ## hold the certificates and setup data the tests carry in place of matter.js's to the originals at the schema pin (MATTERJS_DIR); fails instead of skipping without the clone
 	MATTERJS_DIR="$(abspath $(MATTERJS_DIR))" GOFABRIC_MATTERJS_REQUIRED=1 $(GO) test -count=1 -run 'TestPqcAnnexHCertificatesParityMatterJS|TestCertificatesPinnedSetParityMatterJS|TestQrCodeTlvDataPinnedParityMatterJS' -v ./controller/attestation/ ./secure/mattercert/ ./secure/setup/
+
+.PHONY: generate-preview-overlay
+generate-preview-overlay: ## write parity/preview/<version>.json of the versions in preview from the ZAP XML of CHIP_ROOT at CHIP_TEST_IMAGE_COMMIT and the list of the values not taken over
+	GOFABRIC_CHIP_ROOT="$(abspath $(CHIP_ROOT))" GOFABRIC_CHIP_REQUIRED=1 $(GO) test -count=1 -run 'TestChipDataModelPreviewRejected' ./internal/chipdm/ -args -update-preview-rejected
+	for v in $(CHIP_PREVIEW_VERSIONS); do $(GO) run ./script/zapextract -chip "$(abspath $(CHIP_ROOT))" -commit $(CHIP_TEST_IMAGE_COMMIT) -version $$v || exit 1; done
 
 .PHONY: chipdm-report
 chipdm-report: ## rewrite the generated block of docs/chip-datamodel-crosscheck.md from CHIP_ROOT

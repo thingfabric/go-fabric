@@ -121,14 +121,53 @@ classified difference as its path and the two differing values.
   `TestCompareSeededDifferences` skip and say why; the parser and comparer
   are still held by unit tests on synthetic fixtures. With
   `GOFABRIC_CHIP_REQUIRED=1` a skip is a failure.
-- CI's "chip data model cross-check" job fetches only `data_model/<version>`
-  at the pin (a blob-filtered, depth-1 partial clone, cached by pin) and runs
+- CI's "chip data model cross-check" job fetches only `data_model/<version>`,
+  `src/app` and `src/python_testing` at the pin (a blob-filtered, depth-1
+  partial clone, cached by pin) and runs
   `make chipdm-check`, so the comparison runs on every pull request.
 
 ```sh
 make chiptool-setup    # ../connectedhomeip at the pin, data_model/<version> in the sparse set
 make chipdm-check      # the cross-check against it; fails instead of skipping
 make chipdm-report     # rewrite this page's generated block
+```
+
+## The version in preview
+
+Matter 1.7 is in preview ([ADR 0039](./adr/0039-matter-versions.md)): the
+snapshot has no such version, so `parity/preview/` holds what changes against
+`parity/schema.json`, and `preview.Snapshot("1.7")` merges the two into a
+snapshot of the same form.
+
+| File | Content |
+| --- | --- |
+| `1.7.json` | the overlay, generated: every changed cluster element and device type whole, with a source per aspect |
+| `1.7.fills.json` | values the ZAP XML has no place for, each with the `file:line` of an Apache-2.0 file that states it |
+| `1.7.gaps.json` | `gaps`: what the XML does not settle, with the value the module keeps; `withheld`: elements the preview leaves out; `rejected`: values of the XML that are not taken over |
+| `1.7.stamps.json` | the generator stamp a ZAP file has to carry, and the files that carry another or none |
+
+`script/zapextract` makes the overlay from connectedhomeip's ZAP XML (the
+Apache-2.0 files of `src/app/zap-templates/`, by `zap.Dir`) at the same pin. The
+XML proposes a value and the base holds what the XML does not state;
+`make generate-preview-overlay` writes the overlay and the list `rejected`.
+
+- `rejected` has the path, the aspect and the value of the XML. These values of
+  the XML are not taken over.
+- A file without the expected stamp supplies nothing unless
+  `1.7.stamps.json` releases it with a reason.
+- A gap or a withheld element has a reason: what the XML or the base states, and
+  why the module keeps its value. It never has the value of CHIP's model.
+- A type name of the XML the extractor does not map, a file on no list, an entry
+  that meets nothing and a type nothing defines are errors.
+
+`TestChipDataModelPreview` and its siblings hold the lists in both directions,
+the committed overlay to what the extractor makes, and every `file:line` to the
+pin. CI logs are public, so a failure for a version in preview prints the path,
+the property and the module's value; `GOFABRIC_CHIP_DETAILS=1` shows the whole
+difference on a local run.
+
+```sh
+make generate-preview-overlay   # the list `rejected`, then parity/preview/1.7.json
 ```
 
 A schema pin bump, a harness image bump or a reader change re-runs the
@@ -176,7 +215,7 @@ block below.
 | --- | ---: |
 | (i) kept as matter.js | 113 |
 | (ii) differs from CHIP, certification-relevant | 2 |
-| (iii) representation, normalized in code | 483 |
+| (iii) representation, normalized in code | 489 |
 | (iv) excused by the harness | 2 |
 | unexplained | 0 |
 
@@ -196,6 +235,7 @@ block below.
 | `member-access` | 0 | The snapshot carries a struct, command or event field's access only where it is fabric-sensitive. |
 | `null-default` | 0 | A nullable value without a stated default; CHIP's XML says null. |
 | `quality-reportable` | 0 | CHIP does not model matter.js's P (reportable) quality. |
+| `quality-undescribed` | 6 | An attribute CHIP's XML deprecates without describing it — a deprecate conformance and neither a type nor an access element — states no quality; the snapshot keeps the qualities of the last description. |
 | `scoped-global` | 0 | CHIP defines the type globally; matter.js scopes it to the cluster that uses it (compared there). |
 | `superset-requirement` | 4 | A superset device type: matter.js derives it from the subset type and restates the subset's requirements, CHIP lists only its own. |
 | `type-alias` | 18 | One type under two names (matter.js by-design.ts TYPE_ALIASES). |

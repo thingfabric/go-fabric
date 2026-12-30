@@ -1,0 +1,90 @@
+{
+  "expected": "1.7-35-g0b040eb6ee",
+  "files": [
+    {
+      "file": "access-control-definitions.xml",
+      "stamp": "",
+      "reason": "Hand-kept, without a stamp: the build of the specification it follows is not stated."
+    },
+    {
+      "file": "ballast-configuration-cluster.xml",
+      "stamp": "",
+      "reason": "Hand-kept, without a stamp: the build of the specification it follows is not stated."
+    },
+    {
+      "file": "chip-types.xml",
+      "stamp": "",
+      "reason": "Hand-kept, without a stamp: the build of the specification it follows is not stated."
+    },
+    {
+      "file": "clusters-extensions.xml",
+      "stamp": "",
+      "reason": "Hand-kept, without a stamp: a cluster of connectedhomeip's own, not of the specification."
+    },
+    {
+      "file": "fault-injection-cluster.xml",
+      "stamp": "",
+      "reason": "Hand-kept, without a stamp: a cluster of connectedhomeip's own, not of the specification."
+    },
+    {
+      "file": "global-attributes.xml",
+      "stamp": "",
+      "reason": "Hand-kept, without a stamp: the build of the specification it follows is not stated."
+    },
+    {
+      "file": "global-bitmaps.xml",
+      "stamp": "",
+      "reason": "Hand-kept, without a stamp: the build of the specification it follows is not stated."
+    },
+    {
+      "file": "proxy-configuration-cluster.xml",
+      "stamp": "",
+      "reason": "Hand-kept, without a stamp: the build of the specification it follows is not stated."
+    },
+    {
+      "file": "proxy-discovery-cluster.xml",
+      "stamp": "",
+      "reason": "Hand-kept, without a stamp: the build of the specification it follows is not stated."
+    },
+    {
+      "file": "proxy-valid-cluster.xml",
+      "stamp": "",
+      "reason": "Hand-kept, without a stamp: the build of the specification it follows is not stated."
+    },
+    {
+      "file": "pwm-cluster.xml",
+      "stamp": "",
+      "reason": "Hand-kept, without a stamp: the build of the specification it follows is not stated."
+    },
+    {
+      "file": "sample-mei-cluster.xml",
+      "stamp": "",
+      "reason": "Hand-kept, without a stamp: a cluster of connectedhomeip's own, not of the specification."
+    },
+    {
+      "file": "semantic-tag-namespace-enums.xml",
+      "stamp": "",
+      "reason": "Hand-kept, without a stamp: the build of the specification it follows is not stated."
+    },
+    {
+      "file": "service-area-cluster.xml",
+      "stamp": "0.9.2-summer2025-50-g65ffd48c9",
+      "reason": "Generated from an older build of the specification than the other files."
+    },
+    {
+      "file": "test-cluster.xml",
+      "stamp": "",
+      "reason": "Hand-kept, without a stamp: a cluster of connectedhomeip's own, not of the specification."
+    },
+    {
+      "file": "test-hidden-manufacturer-specific-cluster.xml",
+      "stamp": "",
+      "reason": "Hand-kept, without a stamp: a cluster of connectedhomeip's own, not of the specification."
+    },
+    {
+      "file": "webrtc-provider-cluster.xml",
+      "stamp": "0.9-winter-2026-178-g4dbd1c26643",
+      "reason": "Generated from an older build of the specification than the other files."
+    }
+  ]
+}
