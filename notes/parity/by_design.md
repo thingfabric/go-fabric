@@ -2938,7 +2938,7 @@ Read at `6170af84`:
 - CommodityTariff's GetTariffComponent cuts the joined label at byte 128 (chip's `memcpy`, `commodity-tariff-server.cpp:1151-1157`; 128 is `CommodityTariffConsts.h:24`); a cut inside a multi-byte character answers an invalid UTF-8 string — `commoditytariff.go` `getTariffComponent`.
 - ElectricalGridConditions' SetForecastConditions holds the entries to the definition (carbon level enum, 56 entries) but not to SetCurrentConditions' period rule, as chip's setter stores the list as given (`electrical-grid-conditions-server.cpp:179-188`).
 
-### BD-Matter-OTARequestor-OnSpecInstance — the OTA requestor is built on `spec.Instance`, and the host's applier checks the image further than matter.js's `validateUpdateFile`
+### BD-Matter-OTARequestor-OnSpecInstance — the OTA requestor is built on `spec.Instance`, it verifies the image's payload digest, and the host's applier checks the image further than matter.js's `validateUpdateFile`
 
 matter.js's `OtaSoftwareUpdateRequestorServer`
 (`packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts`)
@@ -2957,11 +2957,17 @@ differences:
   records the whole-file checksum on its default branch instead of
   verifying the payload digest
   (`packages/protocol/src/ota/OtaImageReader.ts:248-262`), and neither
-  checks vendor or product. The requestor here does the same, and the
-  reference daemon's applier (`examples/reference-bridge/ota.go`) verifies
-  the payload digest, the total size and vendor/product (0 meaning "applies
-  to all") before it keeps the image. A host that wants matter.js's
-  leniency validates less in its `OTAApplier`.
+  checks vendor or product. The requestor here takes the reader's other branch
+  (`:261-278`) in the same pass over the file: the payload must have the digest
+  the header states, or the download fails (pinned by
+  `cluster/core:TestOTARequestor_PayloadDigest`). Reasoning: nothing used the
+  whole-file checksum, which has no expected value here, and a damaged image
+  reached the applier. The digest says nothing of who made the image; vendor,
+  product and signature are the applier's. The reference daemon's applier
+  (`examples/reference-bridge/ota.go`) verifies the payload digest, the total
+  size and vendor/product (0 meaning "applies to all") before it keeps the
+  image. Who sees it: a provider whose image states a wrong payload digest,
+  which matter.js's requestor hands to the application.
 - **Error strings** of matter.js's ImplementationErrors are lower-cased
   (lint).
 

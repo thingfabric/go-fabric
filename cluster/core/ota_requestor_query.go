@@ -980,8 +980,10 @@ func (r *OTASoftwareUpdateRequestor) setProgress(ctx context.Context, p *uint8) 
 }
 
 // validateUpdateFile mirrors validateUpdateFile (OtaSoftwareUpdateRequestorServer.ts:1168-1202): the file's
-// header parses, its payload has the stated size, and its version is the
-// offered one — or, without one, newer than the running version.
+// header parses, its payload has the size and the digest the header states, and
+// its version is the offered one — or, without one, newer than the running
+// version. matter.js computes the whole file's checksum in this pass and leaves
+// the payload digest (BD-Matter-OTARequestor-OnSpecInstance).
 func (r *OTASoftwareUpdateRequestor) validateUpdateFile(newSoftwareVersion *uint32) (otaimage.Header, error) {
 	f, err := os.Open(r.downloadPath())
 	if err != nil {
@@ -992,7 +994,7 @@ func (r *OTASoftwareUpdateRequestor) validateUpdateFile(newSoftwareVersion *uint
 	if fi, err := f.Stat(); err == nil {
 		size = uint64(fi.Size()) //nolint:gosec // a file size is not negative
 	}
-	header, err := otaimage.ValidateFile(f, otaimage.FileOptions{})
+	header, err := otaimage.ValidateFile(f, otaimage.FileOptions{SkipFullChecksum: true})
 	if err == nil {
 		switch {
 		case newSoftwareVersion == nil:

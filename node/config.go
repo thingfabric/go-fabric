@@ -1084,9 +1084,9 @@ type OTAConfig struct {
 	// Dir/applied.
 	//
 	// The image comes from a provider any administrator can name. The node has
-	// checked its header, its payload's size and its version when it hands it
-	// over; the payload's digest, the vendor and product ids and the vendor's
-	// signature are the Applier's to verify before it installs
+	// checked its header, its payload's size and digest and its version when it
+	// hands it over; the vendor and product ids and the vendor's signature are
+	// the Applier's to verify before it installs
 	// ([mattercore.OTAApplier].ApplyUpdate).
 	Applier OTAApplier
 	// CanConsent declares that the node can ask its user for consent
