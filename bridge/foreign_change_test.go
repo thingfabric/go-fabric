@@ -5,6 +5,7 @@ package bridge
 
 import (
 	"context"
+	"sync"
 	"testing"
 	"time"
 
@@ -59,9 +60,12 @@ func TestAChangeOfAForeignAttributeIsNotReported(t *testing.T) {
 		ep := datatype.EndpointNumber(h.endpoints[0x050D])
 		cluster := im.ConcreteAttributePath{HasEndpoint: true, HasCluster: true, Endpoint: ep, Cluster: demdef.ClusterID}
 		foreign := attributeOf(ep, demdef.ClusterID, demdef.AttrPowerRangeAdjustment)
+		var mu sync.Mutex // the engine reports each subscription on a goroutine of its own
 		var reports []im.AttributeReport
 		var foreignMarks int
 		mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, func(ctx context.Context, sub *subscription.Subscription, paths []im.ConcreteAttributePath) {
+			mu.Lock()
+			defer mu.Unlock()
 			for _, p := range paths {
 				if p.Attribute == demdef.AttrPowerRangeAdjustment {
 					foreignMarks++
