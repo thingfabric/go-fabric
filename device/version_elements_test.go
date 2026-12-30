@@ -104,7 +104,6 @@ func nextElements(t *testing.T) map[string]nextElement {
 		"attribute": {
 			device: "WaterHeater", base: []Declaration{heating}, with: []Declaration{protected},
 			decided: []surface.Element{el(thermostatdef.ClusterID, surface.KindAttribute, uint32(thermostatdef.AttrCriticalFreezeProtection))},
-			next:    "the server does not serve attributes [87]",
 			refused: func(t *testing.T, d *Device) {
 				t.Helper()
 				srv := d.Server(thermostatdef.ClusterID)

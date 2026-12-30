@@ -191,6 +191,19 @@ type ThermostatConfig struct {
 	// it. The device reports changes through
 	// [ThermostatServer.SetThermostatRunningState].
 	ThermostatRunningState *tdef.RelayStateBitmap
+	// CriticalFreezeProtection and CriticalOverheatProtection serve the
+	// attributes of the name, optional with HEAT and COOL from Matter 1.7
+	// on: whether the device heats against frost, or cools against heat, on
+	// its own, whatever the setpoints say. They start at the value given,
+	// nil does not serve one, and the device reports a change through
+	// [ThermostatServer.SetAttributes]. A version or a selection without the
+	// attribute refuses it ([ErrFeatures]). connectedhomeip serves each when
+	// its feature is there and the application lists it, with the value of
+	// its delegate (src/app/clusters/thermostat-server/CodegenIntegration.cpp:78-81,
+	// ThermostatClusterHeatingSetpoints.cpp:290-292,
+	// ThermostatClusterCoolingSetpoints.cpp:157-159 at 043d5633).
+	CriticalFreezeProtection   *bool
+	CriticalOverheatProtection *bool
 	// ScheduleTypes, NumberOfSchedules, NumberOfScheduleTransitions and
 	// NumberOfScheduleTransitionPerDay (nil for no per-day limit) configure
 	// MatterScheduleConfiguration (MSCH): the schedule types the device
@@ -411,6 +424,9 @@ type ThermostatServer struct {
 	hold         tdef.TemperatureSetpointHoldEnum
 	holdDuration *uint16
 	runningState tdef.RelayStateBitmap
+	// freezeProtection and overheatProtection are the two critical
+	// protections, nil where the attribute is not served.
+	freezeProtection, overheatProtection *bool
 	// runningMode is ThermostatRunningMode, served with TEVT and AUTO
 	// ([ThermostatServer.SetThermostatRunningMode]).
 	runningMode tdef.ThermostatRunningModeEnum
@@ -648,8 +664,8 @@ func defaultSystemMode(features tdef.Feature) tdef.SystemModeEnum {
 }
 
 // servedOptionalFor is [servedOptional] with the optional attributes the
-// configuration asks for: TemperatureSetpointHold with its duration, and
-// ThermostatRunningState.
+// configuration asks for: TemperatureSetpointHold with its duration,
+// ThermostatRunningState and the critical protections.
 func servedOptionalFor(cfg ThermostatConfig, features tdef.Feature) []datatype.AttributeID {
 	optional := servedOptional(features)
 	if cfg.TemperatureSetpointHold != nil {
@@ -657,6 +673,12 @@ func servedOptionalFor(cfg ThermostatConfig, features tdef.Feature) []datatype.A
 	}
 	if cfg.ThermostatRunningState != nil {
 		optional = append(optional, tdef.AttrThermostatRunningState)
+	}
+	if cfg.CriticalFreezeProtection != nil {
+		optional = append(optional, tdef.AttrCriticalFreezeProtection)
+	}
+	if cfg.CriticalOverheatProtection != nil {
+		optional = append(optional, tdef.AttrCriticalOverheatProtection)
 	}
 	return optional
 }
@@ -676,8 +698,8 @@ func (s *ThermostatServer) initOccupancy(occupied *bool) {
 	s.occupied = *occupied
 }
 
-// initOptional takes the initial TemperatureSetpointHold and
-// ThermostatRunningState, each checked against its type
+// initOptional takes the initial critical protections, and the initial
+// TemperatureSetpointHold and ThermostatRunningState, each checked against its type
 // (TemperatureSetpointHoldEnum, RelayStateBitmap). The hold's duration
 // starts null: matter.js's #setupThermostatLogic initialises
 // temperatureSetpointHoldDuration to null when temperatureSetpointHold is
@@ -685,6 +707,12 @@ func (s *ThermostatServer) initOccupancy(occupied *bool) {
 // served attribute (packages/node/src/behavior/cluster/ValidatedElements.ts:252:
 // an attribute is implemented when its state is not undefined).
 func (s *ThermostatServer) initOptional(cfg ThermostatConfig) error {
+	if on := cfg.CriticalFreezeProtection; on != nil {
+		s.freezeProtection = new(*on)
+	}
+	if on := cfg.CriticalOverheatProtection; on != nil {
+		s.overheatProtection = new(*on)
+	}
 	if h := cfg.TemperatureSetpointHold; h != nil {
 		if _, err := s.inst.CheckSet(tdef.AttrTemperatureSetpointHold, uint8(*h), specserver.LocalRead(s)); err != nil {
 			return fmt.Errorf("thermo: TemperatureSetpointHold %d: %w", *h, err)
@@ -1017,7 +1045,8 @@ func (s *ThermostatServer) readLocked(attrID datatype.AttributeID) (any, bool) {
 	}
 }
 
-// readOptionalLocked reads the hold, its duration, the running state and
+// readOptionalLocked reads the hold, its duration, the running state, the
+// critical protections and
 // the MSCH attributes; false for any other attribute. The caller holds
 // s.mu and checked that the attribute is served.
 func (s *ThermostatServer) readOptionalLocked(attrID datatype.AttributeID) (any, bool) {
@@ -1031,6 +1060,10 @@ func (s *ThermostatServer) readOptionalLocked(attrID datatype.AttributeID) (any,
 		return *s.holdDuration, true
 	case tdef.AttrThermostatRunningState:
 		return uint16(s.runningState), true
+	case tdef.AttrCriticalFreezeProtection:
+		return *s.freezeProtection, true
+	case tdef.AttrCriticalOverheatProtection:
+		return *s.overheatProtection, true
 	case tdef.AttrScheduleTypes:
 		return spec.List[tdef.ScheduleTypeStruct](slices.Clone(s.scheduleTypes)), true
 	case tdef.AttrNumberOfSchedules:

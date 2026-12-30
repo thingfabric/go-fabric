@@ -273,6 +273,16 @@ func (s *ThermostatServer) setOptionalLocked(checked map[datatype.AttributeID]an
 		note(tdef.AttrThermostatRunningState, s.runningState != state)
 		s.runningState = state
 	}
+	for id, held := range map[datatype.AttributeID]*bool{
+		tdef.AttrCriticalFreezeProtection:   s.freezeProtection,
+		tdef.AttrCriticalOverheatProtection: s.overheatProtection,
+	} {
+		// checkSet has refused one that is not served.
+		if on, ok := checked[id].(bool); ok {
+			note(id, *held != on)
+			*held = on
+		}
+	}
 }
 
 // setSuggestionReasonLocked stores the device's own reasons for not

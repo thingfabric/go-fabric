@@ -502,6 +502,8 @@ func fillThermostatConfig(cfg *thermo.ThermostatConfig, initial map[datatype.Att
 	take(initial, thermostatdef.AttrSchedules, &cfg.Schedules)
 	take(initial, thermostatdef.AttrTemperatureSetpointHold, &cfg.TemperatureSetpointHold)
 	take(initial, thermostatdef.AttrThermostatRunningState, &cfg.ThermostatRunningState)
+	take(initial, thermostatdef.AttrCriticalFreezeProtection, &cfg.CriticalFreezeProtection)
+	take(initial, thermostatdef.AttrCriticalOverheatProtection, &cfg.CriticalOverheatProtection)
 }
 
 // fillValveConfig fills the fields of cfg the ValveConfigurationAndControl attributes name

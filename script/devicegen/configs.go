@@ -241,6 +241,7 @@ var configs = []configFill{
 			"MinSetpointDeadBand", "NumberOfPresets", "NumberOfScheduleTransitionPerDay",
 			"NumberOfScheduleTransitions", "NumberOfSchedules", "PresetTypes", "Presets", "ScheduleTypes",
 			"Schedules", "TemperatureSetpointHold", "ThermostatRunningState",
+			"CriticalFreezeProtection", "CriticalOverheatProtection",
 		},
 	},
 	{

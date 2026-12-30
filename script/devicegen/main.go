@@ -128,7 +128,7 @@ func previewAPI(root string, inputs []versioninput.Input, files []*output) (*out
 		}
 	}
 	maps.DeleteFunc(g[0].defs, func(pkg string, _ bool) bool { return !known[pkg] })
-	released, err := g.all(committed)
+	released, err := g.api(committed)
 	if err != nil {
 		return nil, err
 	}
@@ -194,6 +194,21 @@ func newVersions(root string, inputs []versioninput.Input) (versions, error) {
 
 // all generates every file of the named device types.
 func (v versions) all(names []string) ([]*output, error) {
+	files, err := v.api(names)
+	if err != nil {
+		return nil, err
+	}
+	fills, err := v.generateConfigFills()
+	if err != nil {
+		return nil, err
+	}
+	return append(files, fills), nil
+}
+
+// api generates the files of the named device types that export an
+// identifier: all but the config fills, whose table names attributes a
+// released version need not have.
+func (v versions) api(names []string) ([]*output, error) {
 	var files []*output
 	for _, name := range names {
 		o, err := v.generate(name)
@@ -218,11 +233,7 @@ func (v versions) all(names []string) ([]*output, error) {
 	if err != nil {
 		return nil, err
 	}
-	fills, err := v.generateConfigFills()
-	if err != nil {
-		return nil, err
-	}
-	return append(files, reg, test, doc, hosts, fills), nil
+	return append(files, reg, test, doc, hosts), nil
 }
 
 // write puts one file in place, touching it only when its content changed.
