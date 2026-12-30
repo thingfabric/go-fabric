@@ -738,7 +738,7 @@
   },
   {
     "file": "controller/client/node.go",
-    "line": 499,
+    "line": 503,
     "citation": "NetworkClient.ts:64-112",
     "resolved": "packages/node/src/behavior/system/network/NetworkClient.ts",
     "identifier": "ClientNode",
@@ -785,7 +785,7 @@
   },
   {
     "file": "controller/client/structure.go",
-    "line": 911,
+    "line": 947,
     "citation": "ClientStructure.ts:1241-1266",
     "resolved": "packages/node/src/node/client/ClientStructure.ts",
     "at": "2fc8945be",
@@ -881,7 +881,7 @@
   },
   {
     "file": "endpoint/dispatcher.go",
-    "line": 1385,
+    "line": 1390,
     "citation": "packages/protocol/src/interaction/InteractionMessenger.ts:439-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "2fc8945be",

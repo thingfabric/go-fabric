@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 13540,
+  "entry_points": 13545,
   "initializers": 451,
   "entry_packages": [
     ".",
@@ -363,9 +363,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 30576,
-    "reachable": 23046,
-    "whitelisted": 7514,
+    "total_exported": 30590,
+    "reachable": 23055,
+    "whitelisted": 7519,
     "unreachable": 16
   },
   "by_package": [
@@ -4660,6 +4660,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/mutant_c4_dispatch_w2b2b_test.go",
       "line": 182
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestEventWithAFieldTheVersionLacksIsNotRecorded",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/event_foreign_field_test.go",
+      "line": 36
     },
     {
       "package": "bridge",
@@ -13003,42 +13010,42 @@
       "identifier": "TestAttributeDataDecoderChipToolCaptures",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/attribute_data_decoder_parity_matterjs_test.go",
-      "line": 278
+      "line": 279
     },
     {
       "package": "client/interaction",
       "identifier": "TestAttributeDataDecoderChunkedArrays",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/attribute_data_decoder_parity_matterjs_test.go",
-      "line": 233
+      "line": 234
     },
     {
       "package": "client/interaction",
       "identifier": "TestAttributeDataDecoderDuplicates",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/attribute_data_decoder_parity_matterjs_test.go",
-      "line": 383
+      "line": 384
     },
     {
       "package": "client/interaction",
       "identifier": "TestAttributeDataDecoderNormalize",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/attribute_data_decoder_parity_matterjs_test.go",
-      "line": 398
+      "line": 399
     },
     {
       "package": "client/interaction",
       "identifier": "TestAttributeDataDecoderUnknownCluster",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/attribute_data_decoder_parity_matterjs_test.go",
-      "line": 439
+      "line": 440
     },
     {
       "package": "client/interaction",
       "identifier": "TestAttributeDataDecoderUnknownValues",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/attribute_data_decoder_parity_matterjs_test.go",
-      "line": 342
+      "line": 343
     },
     {
       "package": "client/interaction",
@@ -13080,7 +13087,7 @@
       "identifier": "TestInferLargeMessageParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/large_message_parity_matterjs_test.go",
-      "line": 161
+      "line": 163
     },
     {
       "package": "client/interaction",
@@ -13157,7 +13164,7 @@
       "identifier": "TestInvokeLargeMessageParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/large_message_parity_matterjs_test.go",
-      "line": 104
+      "line": 106
     },
     {
       "package": "client/interaction",
@@ -13171,7 +13178,7 @@
       "identifier": "TestLargeMessageTransportParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/large_message_parity_matterjs_test.go",
-      "line": 70
+      "line": 72
     },
     {
       "package": "client/interaction",
@@ -13304,7 +13311,7 @@
       "identifier": "TestSustainedSubscriptionICD",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/sustained_icd_parity_matterjs_test.go",
-      "line": 286
+      "line": 289
     },
     {
       "package": "client/interaction",
@@ -14463,6 +14470,13 @@
     },
     {
       "package": "client/peer",
+      "identifier": "TestSpecificationVersionOfAPeer",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/peer/version_test.go",
+      "line": 20
+    },
+    {
+      "package": "client/peer",
       "identifier": "TestStoresImplementTheInterfaces",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/store_test.go",
@@ -15601,6 +15615,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_wifi_rejoin_test.go",
       "line": 269
+    },
+    {
+      "package": "cluster/core",
+      "identifier": "TestFittedCutsBothForms",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/core/opcreds_fitted_internal_test.go",
+      "line": 16
     },
     {
       "package": "cluster/core",
@@ -28344,6 +28365,13 @@
     },
     {
       "package": "controller/client",
+      "identifier": "TestOneVersionPerPeer",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/client/peer_version_internal_test.go",
+      "line": 33
+    },
+    {
+      "package": "controller/client",
       "identifier": "TestPakePasscodeVerifier",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/window_internal_test.go",
@@ -35502,6 +35530,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/devicetype_validation_test.go",
       "line": 376
+    },
+    {
+      "package": "endpoint",
+      "identifier": "TestDispatcherRefusesAForeignEndpoint",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "endpoint/dispatcher_version_test.go",
+      "line": 16
     },
     {
       "package": "endpoint",
