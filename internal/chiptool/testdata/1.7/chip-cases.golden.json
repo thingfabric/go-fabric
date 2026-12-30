@@ -1,6 +1,925 @@
 {
   "image": "ghcr.io/thingfabric/go-fabric-chip@sha256:69da7e65a1ca93a6ca6d8aca1f9247811fbae63ccc825488ffde23a157cb900b",
   "cases": {
+    "ACE/1.1": {
+      "steps": 38,
+      "stepsSkipped": 0
+    },
+    "ACE/1.2": {
+      "tests": 1,
+      "steps": 30,
+      "stepsSkipped": 0
+    },
+    "ACE/1.3": {
+      "tests": 1,
+      "steps": 58,
+      "stepsSkipped": 0
+    },
+    "ACE/1.4": {
+      "tests": 1,
+      "steps": 49,
+      "stepsSkipped": 0
+    },
+    "ACE/1.5": {
+      "tests": 1,
+      "steps": 13,
+      "stepsSkipped": 0
+    },
+    "ACE/1.6": {
+      "tests": 1,
+      "steps": 53,
+      "stepsSkipped": 26
+    },
+    "ACE/2.1": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 0
+    },
+    "ACE/2.2": {
+      "tests": 1,
+      "steps": 14,
+      "stepsSkipped": 0
+    },
+    "ACE/2.3": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 0
+    },
+    "ACE/2.4": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 0
+    },
+    "ACFREMON/2.1": {
+      "steps": 7,
+      "stepsSkipped": 1
+    },
+    "ACL/2.1": {
+      "steps": 4,
+      "stepsSkipped": 0
+    },
+    "ACL/2.10": {
+      "tests": 1,
+      "steps": 17,
+      "stepsSkipped": 0
+    },
+    "ACL/2.2": {
+      "tests": 1,
+      "steps": 3,
+      "stepsSkipped": 0
+    },
+    "ACL/2.3": {
+      "tests": 1,
+      "steps": 42,
+      "stepsSkipped": 2
+    },
+    "ACL/2.4": {
+      "tests": 1,
+      "steps": 45,
+      "stepsSkipped": 0
+    },
+    "ACL/2.5": {
+      "tests": 1,
+      "steps": 28,
+      "stepsSkipped": 2
+    },
+    "ACL/2.6": {
+      "tests": 2,
+      "steps": 16,
+      "stepsSkipped": 2
+    },
+    "ACL/2.7": {
+      "tests": 1,
+      "steps": 11,
+      "stepsSkipped": 0
+    },
+    "ACL/2.8": {
+      "tests": 1,
+      "steps": 22,
+      "stepsSkipped": 2
+    },
+    "ACL/2.9": {
+      "tests": 1,
+      "steps": 14,
+      "stepsSkipped": 0
+    },
+    "ACS/3.1": {
+      "tests": 1,
+      "steps": 11,
+      "stepsSkipped": 6
+    },
+    "ACS/3.2": {
+      "tests": 1,
+      "steps": 9,
+      "stepsSkipped": 0
+    },
+    "ACS/3.3": {
+      "tests": 1,
+      "steps": 28,
+      "stepsSkipped": 0
+    },
+    "AIRQUAL/2.1": {
+      "steps": 2,
+      "stepsSkipped": 0
+    },
+    "ALOGIN/12.1": {
+      "steps": 2,
+      "stepsSkipped": 3
+    },
+    "APBSC/9.1": {
+      "steps": 9,
+      "stepsSkipped": 0
+    },
+    "APPLAUNCHER/3.5": {
+      "steps": 2,
+      "stepsSkipped": 0
+    },
+    "APPLAUNCHER/3.6": {
+      "steps": 2,
+      "stepsSkipped": 0
+    },
+    "APPLAUNCHER/3.7": {
+      "steps": 3,
+      "stepsSkipped": 0
+    },
+    "APPLAUNCHER/3.8": {
+      "steps": 3,
+      "stepsSkipped": 0
+    },
+    "APPLAUNCHER/3.9": {
+      "steps": 3,
+      "stepsSkipped": 0
+    },
+    "APPOBSERVER/13.2": {
+      "steps": 1,
+      "stepsSkipped": 1
+    },
+    "AUDIOOUTPUT/7.1": {
+      "steps": 5,
+      "stepsSkipped": 0
+    },
+    "AUDIOOUTPUT/7.2": {
+      "steps": 3,
+      "stepsSkipped": 1
+    },
+    "AVSM/2.1": {
+      "tests": 1,
+      "steps": 42,
+      "stepsSkipped": 0
+    },
+    "AVSM/2.10": {
+      "tests": 1,
+      "steps": 11,
+      "stepsSkipped": 0
+    },
+    "AVSM/2.11": {
+      "tests": 1,
+      "steps": 9,
+      "stepsSkipped": 0
+    },
+    "AVSM/2.12": {
+      "tests": 1,
+      "steps": 55,
+      "stepsSkipped": 0
+    },
+    "AVSM/2.13": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 0
+    },
+    "AVSM/2.14": {
+      "tests": 1,
+      "steps": 9,
+      "stepsSkipped": 0
+    },
+    "AVSM/2.15": {
+      "tests": 1,
+      "steps": 8,
+      "stepsSkipped": 0
+    },
+    "AVSM/2.16": {
+      "tests": 1,
+      "steps": 16,
+      "stepsSkipped": 0
+    },
+    "AVSM/2.17": {
+      "tests": 1,
+      "steps": 21,
+      "stepsSkipped": 0
+    },
+    "AVSM/2.18": {
+      "tests": 1,
+      "steps": 20,
+      "stepsSkipped": 0
+    },
+    "AVSM/2.19": {
+      "tests": 1,
+      "steps": 16,
+      "stepsSkipped": 0
+    },
+    "AVSM/2.2": {
+      "tests": 1,
+      "steps": 15,
+      "stepsSkipped": 0
+    },
+    "AVSM/2.20": {
+      "tests": 1,
+      "steps": 16,
+      "stepsSkipped": 0
+    },
+    "AVSM/2.21": {
+      "tests": 1,
+      "steps": 9,
+      "stepsSkipped": 0
+    },
+    "AVSM/2.3": {
+      "tests": 1,
+      "steps": 9,
+      "stepsSkipped": 0
+    },
+    "AVSM/2.4": {
+      "tests": 1,
+      "steps": 6,
+      "stepsSkipped": 0
+    },
+    "AVSM/2.5": {
+      "tests": 1,
+      "steps": 18,
+      "stepsSkipped": 0
+    },
+    "AVSM/2.6": {
+      "tests": 1,
+      "steps": 6,
+      "stepsSkipped": 0
+    },
+    "AVSM/2.7": {
+      "tests": 1,
+      "steps": 29,
+      "stepsSkipped": 0
+    },
+    "AVSM/2.8": {
+      "tests": 1,
+      "steps": 9,
+      "stepsSkipped": 0
+    },
+    "AVSM/2.9": {
+      "tests": 1,
+      "steps": 6,
+      "stepsSkipped": 0
+    },
+    "AVSUM/2.1": {
+      "tests": 1,
+      "steps": 14,
+      "stepsSkipped": 0
+    },
+    "AVSUM/2.2": {
+      "tests": 1,
+      "steps": 29,
+      "stepsSkipped": 2
+    },
+    "AVSUM/2.3": {
+      "tests": 1,
+      "steps": 29,
+      "stepsSkipped": 2
+    },
+    "AVSUM/2.4": {
+      "tests": 1,
+      "steps": 19,
+      "stepsSkipped": 12
+    },
+    "AVSUM/2.5": {
+      "tests": 1,
+      "steps": 15,
+      "stepsSkipped": 0
+    },
+    "AVSUM/2.6": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 6
+    },
+    "AVSUM/2.7": {
+      "tests": 1,
+      "steps": 16,
+      "stepsSkipped": 0
+    },
+    "AVSUM/2.8": {
+      "tests": 1,
+      "steps": 21,
+      "stepsSkipped": 0
+    },
+    "AVSUM/2.9": {
+      "tests": 1,
+      "steps": 26,
+      "stepsSkipped": 0
+    },
+    "BINFO/2.1": {
+      "tests": 1,
+      "steps": 30,
+      "stepsSkipped": 18
+    },
+    "BINFO/2.2": {
+      "tests": 1,
+      "steps": 6,
+      "stepsSkipped": 0
+    },
+    "BINFO/3.1": {
+      "tests": 1,
+      "steps": 2,
+      "stepsSkipped": 0
+    },
+    "BOOL/2.1": {
+      "steps": 2,
+      "stepsSkipped": 0
+    },
+    "BOOL/2.2": {
+      "tests": 1,
+      "steps": 15,
+      "stepsSkipped": 0
+    },
+    "BOOLCFG/2.1": {
+      "tests": 1,
+      "steps": 10,
+      "stepsSkipped": 0
+    },
+    "BOOLCFG/3.1": {
+      "tests": 1,
+      "steps": 11,
+      "stepsSkipped": 0
+    },
+    "BOOLCFG/4.1": {
+      "tests": 1,
+      "steps": 7,
+      "stepsSkipped": 0
+    },
+    "BOOLCFG/4.2": {
+      "tests": 1,
+      "steps": 15,
+      "stepsSkipped": 0
+    },
+    "BOOLCFG/4.3": {
+      "tests": 1,
+      "steps": 27,
+      "stepsSkipped": 0
+    },
+    "BOOLCFG/4.4": {
+      "tests": 1,
+      "steps": 19,
+      "stepsSkipped": 0
+    },
+    "BOOLCFG/5.1": {
+      "tests": 1,
+      "steps": 14,
+      "stepsSkipped": 0
+    },
+    "BOOLCFG/5.2": {
+      "tests": 1,
+      "steps": 13,
+      "stepsSkipped": 0
+    },
+    "BOOLCFG/6.1": {
+      "tests": 1,
+      "steps": 14,
+      "stepsSkipped": 20
+    },
+    "BRBINFO/2.1": {
+      "tests": 1,
+      "steps": 30,
+      "stepsSkipped": 48
+    },
+    "BRBINFO/3.1": {
+      "tests": 1,
+      "steps": 2,
+      "stepsSkipped": 0
+    },
+    "CADMIN/1.10": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 0
+    },
+    "CADMIN/1.11": {
+      "tests": 1,
+      "steps": 15,
+      "stepsSkipped": 0
+    },
+    "CADMIN/1.15": {
+      "tests": 1,
+      "steps": 21,
+      "stepsSkipped": 0
+    },
+    "CADMIN/1.16": {
+      "steps": 25,
+      "stepsSkipped": 1
+    },
+    "CADMIN/1.19": {
+      "tests": 1,
+      "steps": 30,
+      "stepsSkipped": 0
+    },
+    "CADMIN/1.22": {
+      "tests": 1,
+      "steps": 10,
+      "stepsSkipped": 0
+    },
+    "CADMIN/1.25": {
+      "tests": 1,
+      "steps": 33,
+      "stepsSkipped": 0
+    },
+    "CADMIN/1.3": {
+      "tests": 1,
+      "steps": 16,
+      "stepsSkipped": 0
+    },
+    "CADMIN/1.4": {
+      "tests": 1,
+      "steps": 9,
+      "stepsSkipped": 0
+    },
+    "CADMIN/1.5": {
+      "tests": 1,
+      "steps": 17,
+      "stepsSkipped": 0
+    },
+    "CADMIN/1.6": {
+      "steps": 23,
+      "stepsSkipped": 1
+    },
+    "CADMIN/1.9": {
+      "tests": 1,
+      "steps": 6,
+      "stepsSkipped": 0
+    },
+    "CC/10.1": {
+      "tests": 1,
+      "steps": 46,
+      "stepsSkipped": 4
+    },
+    "CC/2.1": {
+      "tests": 1,
+      "steps": 54,
+      "stepsSkipped": 50
+    },
+    "CC/2.2": {
+      "tests": 1,
+      "steps": 43,
+      "stepsSkipped": 0
+    },
+    "CC/3.1": {
+      "steps": 51,
+      "stepsSkipped": 0
+    },
+    "CC/3.2": {
+      "steps": 34,
+      "stepsSkipped": 0
+    },
+    "CC/3.3": {
+      "steps": 27,
+      "stepsSkipped": 0
+    },
+    "CC/4.1": {
+      "steps": 18,
+      "stepsSkipped": 0
+    },
+    "CC/4.2": {
+      "steps": 37,
+      "stepsSkipped": 0
+    },
+    "CC/4.3": {
+      "steps": 33,
+      "stepsSkipped": 0
+    },
+    "CC/4.4": {
+      "steps": 21,
+      "stepsSkipped": 0
+    },
+    "CC/5.1": {
+      "steps": 61,
+      "stepsSkipped": 0
+    },
+    "CC/5.2": {
+      "steps": 23,
+      "stepsSkipped": 0
+    },
+    "CC/5.3": {
+      "steps": 20,
+      "stepsSkipped": 0
+    },
+    "CC/6.1": {
+      "steps": 22,
+      "stepsSkipped": 0
+    },
+    "CC/6.2": {
+      "steps": 42,
+      "stepsSkipped": 0
+    },
+    "CC/6.3": {
+      "steps": 34,
+      "stepsSkipped": 1
+    },
+    "CC/7.1": {
+      "steps": 51,
+      "stepsSkipped": 0
+    },
+    "CC/7.2": {
+      "steps": 34,
+      "stepsSkipped": 0
+    },
+    "CC/7.3": {
+      "steps": 31,
+      "stepsSkipped": 0
+    },
+    "CC/7.4": {
+      "steps": 21,
+      "stepsSkipped": 0
+    },
+    "CC/8.1": {
+      "steps": 39,
+      "stepsSkipped": 0
+    },
+    "CCTRL/2.1": {
+      "tests": 1,
+      "steps": 2,
+      "stepsSkipped": 0
+    },
+    "CCTRL/2.2": {
+      "tests": 1,
+      "steps": 27,
+      "stepsSkipped": 0
+    },
+    "CCTRL/2.3": {
+      "tests": 1,
+      "steps": 11,
+      "stepsSkipped": 0
+    },
+    "CDOCONC/2.1": {
+      "steps": 11,
+      "stepsSkipped": 1
+    },
+    "CGEN/2.1": {
+      "tests": 1,
+      "steps": 8,
+      "stepsSkipped": 0
+    },
+    "CGEN/2.2": {
+      "tests": 1,
+      "steps": 48,
+      "stepsSkipped": 12
+    },
+    "CGEN/2.4": {
+      "tests": 1,
+      "steps": 1,
+      "stepsSkipped": 0
+    },
+    "CGENTC/2.1": {
+      "tests": 1,
+      "steps": 8,
+      "stepsSkipped": 0
+    },
+    "CGENTC/2.10": {
+      "tests": 1,
+      "steps": 8,
+      "stepsSkipped": 0
+    },
+    "CGENTC/2.11": {
+      "tests": 1,
+      "steps": 7,
+      "stepsSkipped": 0
+    },
+    "CGENTC/2.2": {
+      "tests": 1,
+      "steps": 48,
+      "stepsSkipped": 12
+    },
+    "CGENTC/2.4": {
+      "tests": 1,
+      "steps": 1,
+      "stepsSkipped": 0
+    },
+    "CGENTC/2.5": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 0
+    },
+    "CGENTC/2.6": {
+      "tests": 1,
+      "steps": 2,
+      "stepsSkipped": 0
+    },
+    "CGENTC/2.7": {
+      "tests": 1,
+      "steps": 7,
+      "stepsSkipped": 0
+    },
+    "CGENTC/2.8": {
+      "tests": 1,
+      "steps": 11,
+      "stepsSkipped": 12
+    },
+    "CGENTC/2.9": {
+      "tests": 1,
+      "steps": 8,
+      "stepsSkipped": 4
+    },
+    "CHANNEL/5.1": {
+      "steps": 2,
+      "stepsSkipped": 0
+    },
+    "CHANNEL/5.2": {
+      "steps": 4,
+      "stepsSkipped": 1
+    },
+    "CHANNEL/5.3": {
+      "steps": 6,
+      "stepsSkipped": 1
+    },
+    "CHIME/2.1": {
+      "tests": 1,
+      "steps": 6,
+      "stepsSkipped": 0
+    },
+    "CHIME/2.2": {
+      "tests": 1,
+      "steps": 4,
+      "stepsSkipped": 0
+    },
+    "CHIME/2.3": {
+      "tests": 1,
+      "steps": 8,
+      "stepsSkipped": 0
+    },
+    "CHIME/2.4": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 0
+    },
+    "CHIME/2.5": {
+      "tests": 1,
+      "steps": 6,
+      "stepsSkipped": 2
+    },
+    "CHIME/2.6": {
+      "tests": 1,
+      "steps": 7,
+      "stepsSkipped": 0
+    },
+    "CLCTRL/2.1": {
+      "tests": 1,
+      "steps": 9,
+      "stepsSkipped": 0
+    },
+    "CLCTRL/3.1": {
+      "tests": 1,
+      "steps": 31,
+      "stepsSkipped": 14
+    },
+    "CLCTRL/4.1": {
+      "tests": 1,
+      "steps": 93,
+      "stepsSkipped": 60
+    },
+    "CLCTRL/4.2": {
+      "tests": 1,
+      "steps": 44,
+      "stepsSkipped": 46
+    },
+    "CLCTRL/4.3": {
+      "tests": 1,
+      "steps": 70,
+      "stepsSkipped": 94
+    },
+    "CLCTRL/5.1": {
+      "tests": 1,
+      "steps": 59,
+      "stepsSkipped": 20
+    },
+    "CLCTRL/6.1": {
+      "tests": 1,
+      "steps": 64,
+      "stepsSkipped": 58
+    },
+    "CLCTRL/7.1": {
+      "tests": 1,
+      "steps": 96,
+      "stepsSkipped": 62
+    },
+    "CLCTRL/7.2": {
+      "tests": 1,
+      "steps": 47,
+      "stepsSkipped": 48
+    },
+    "CLCTRL/7.3": {
+      "tests": 1,
+      "steps": 71,
+      "stepsSkipped": 94
+    },
+    "CLDIM/2.1": {
+      "tests": 1,
+      "steps": 14,
+      "stepsSkipped": 4
+    },
+    "CLDIM/3.1": {
+      "tests": 1,
+      "steps": 28,
+      "stepsSkipped": 8
+    },
+    "CLDIM/3.2": {
+      "tests": 1,
+      "steps": 27,
+      "stepsSkipped": 8
+    },
+    "CLDIM/3.3": {
+      "tests": 1,
+      "steps": 41,
+      "stepsSkipped": 22
+    },
+    "CLDIM/4.1": {
+      "tests": 1,
+      "steps": 37,
+      "stepsSkipped": 4
+    },
+    "CLDIM/4.2": {
+      "tests": 1,
+      "steps": 15,
+      "stepsSkipped": 2
+    },
+    "CLDIM/5.1": {
+      "tests": 1,
+      "steps": 31,
+      "stepsSkipped": 10
+    },
+    "CLDIM/5.2": {
+      "tests": 1,
+      "steps": 30,
+      "stepsSkipped": 10
+    },
+    "CLDIM/5.3": {
+      "tests": 1,
+      "steps": 42,
+      "stepsSkipped": 20
+    },
+    "CLDIM/6.1": {
+      "tests": 1,
+      "steps": 40,
+      "stepsSkipped": 6
+    },
+    "CLDIM/6.2": {
+      "tests": 1,
+      "steps": 15,
+      "stepsSkipped": 2
+    },
+    "CMOCONC/2.1": {
+      "steps": 6,
+      "stepsSkipped": 6
+    },
+    "CNET/1.4": {
+      "tests": 1,
+      "steps": 6,
+      "stepsSkipped": 4
+    },
+    "CNET/4.3": {
+      "tests": 1,
+      "steps": 7,
+      "stepsSkipped": 0
+    },
+    "CNETWIFI/1.4": {
+      "tests": 1,
+      "steps": 6,
+      "stepsSkipped": 4
+    },
+    "CNETWIFI/4.1": {
+      "tests": 1,
+      "steps": 10,
+      "stepsSkipped": 0
+    },
+    "CNETWIFI/4.15": {
+      "tests": 1,
+      "steps": 4,
+      "stepsSkipped": 0
+    },
+    "CNETWIFI/4.4": {
+      "tests": 1,
+      "steps": 9,
+      "stepsSkipped": 0
+    },
+    "CNETWIFI/4.5": {
+      "steps": 4,
+      "stepsSkipped": 0
+    },
+    "CNETWIFI/4.9": {
+      "tests": 1,
+      "steps": 23,
+      "stepsSkipped": 0
+    },
+    "COMMTR/2.1": {
+      "tests": 1,
+      "steps": 5,
+      "stepsSkipped": 0
+    },
+    "COMMTR/3.1": {
+      "tests": 1,
+      "steps": 14,
+      "stepsSkipped": 0
+    },
+    "CONTENTLAUNCHER/10.1": {
+      "steps": 3,
+      "stepsSkipped": 0
+    },
+    "CONTENTLAUNCHER/10.3": {
+      "steps": 3,
+      "stepsSkipped": 2
+    },
+    "CONTENTLAUNCHER/10.5": {
+      "steps": 6,
+      "stepsSkipped": 3
+    },
+    "CONTENTLAUNCHER/10.7": {
+      "steps": 14,
+      "stepsSkipped": 13
+    },
+    "DA/1.1": {
+      "tests": 1,
+      "steps": 11,
+      "stepsSkipped": 0
+    },
+    "DA/1.2": {
+      "tests": 1,
+      "steps": 30,
+      "stepsSkipped": 6
+    },
+    "DA/1.5": {
+      "tests": 1,
+      "steps": 20,
+      "stepsSkipped": 0
+    },
+    "DA/1.7": {
+      "tests": 1,
+      "steps": 9,
+      "stepsSkipped": 0
+    },
+    "DD/1.16": {
+      "tests": 1,
+      "steps": 3,
+      "stepsSkipped": 2
+    },
+    "DD/1.17": {
+      "tests": 1,
+      "steps": 4,
+      "stepsSkipped": 4
+    },
+    "DEM/2.1": {
+      "tests": 1,
+      "steps": 10,
+      "stepsSkipped": 0
+    },
+    "DEM/2.10": {
+      "tests": 1,
+      "steps": 28,
+      "stepsSkipped": 0
+    },
+    "DEM/2.2": {
+      "tests": 1,
+      "steps": 42,
+      "stepsSkipped": 0
+    },
+    "DEM/2.3": {
+      "tests": 1,
+      "steps": 37,
+      "stepsSkipped": 0
+    },
+    "DEM/2.4": {
+      "tests": 1,
+      "steps": 48,
+      "stepsSkipped": 0
+    },
+    "DEM/2.5": {
+      "tests": 1,
+      "steps": 39,
+      "stepsSkipped": 0
+    },
+    "DEM/2.6": {
+      "tests": 1,
+      "steps": 36,
+      "stepsSkipped": 0
+    },
+    "DEM/2.7": {
+      "tests": 1,
+      "steps": 40,
+      "stepsSkipped": 0
+    },
+    "DEM/2.8": {
+      "tests": 1,
+      "steps": 36,
+      "stepsSkipped": 0
+    },
+    "DEMM/1.2": {
+      "tests": 1,
+      "steps": 3,
+      "stepsSkipped": 0
+    },
+    "DEMM/2.1": {
+      "steps": 11,
+      "stepsSkipped": 3
+    },
     "DESC/2.2": {
       "tests": 1,
       "steps": 8,
@@ -10,16 +929,4259 @@
       "tests": 1,
       "steps": 4,
       "stepsSkipped": 0
+    },
+    "DGETH/2.1": {
+      "steps": 6,
+      "stepsSkipped": 9
+    },
+    "DGETH/2.2": {
+      "steps": 11,
+      "stepsSkipped": 11
+    },
+    "DGGEN/2.1": {
+      "steps": 30,
+      "stepsSkipped": 14
+    },
+    "DGGEN/2.3": {
+      "steps": 9,
+      "stepsSkipped": 0
+    },
+    "DGGEN/2.4": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 0
+    },
+    "DGGEN/2.5": {
+      "tests": 1,
+      "steps": 9,
+      "stepsSkipped": 0
+    },
+    "DGGEN/3.1": {
+      "steps": 2,
+      "stepsSkipped": 0
+    },
+    "DGGEN/3.2": {
+      "tests": 1,
+      "steps": 3,
+      "stepsSkipped": 0
+    },
+    "DGSW/2.1": {
+      "tests": 1,
+      "steps": 5,
+      "stepsSkipped": 2
+    },
+    "DGSW/2.3": {
+      "tests": 1,
+      "steps": 7,
+      "stepsSkipped": 2
+    },
+    "DGWIFI/2.1": {
+      "steps": 7,
+      "stepsSkipped": 7
+    },
+    "DGWIFI/2.2": {
+      "tests": 1,
+      "steps": 4,
+      "stepsSkipped": 0
+    },
+    "DGWIFI/2.3": {
+      "steps": 1,
+      "stepsSkipped": 7
+    },
+    "DISHALM/2.1": {
+      "tests": 1,
+      "steps": 5,
+      "stepsSkipped": 0
+    },
+    "DISHM/1.2": {
+      "tests": 1,
+      "steps": 3,
+      "stepsSkipped": 0
+    },
+    "DISHM/2.1": {
+      "tests": 1,
+      "steps": 14,
+      "stepsSkipped": 0
+    },
+    "DLOG/2.1": {
+      "tests": 1,
+      "steps": 14,
+      "stepsSkipped": 6
+    },
+    "DRLK/2.1": {
+      "steps": 84,
+      "stepsSkipped": 106
+    },
+    "DRLK/2.11": {
+      "steps": 22,
+      "stepsSkipped": 0
+    },
+    "DRLK/2.12": {
+      "tests": 1,
+      "steps": 30,
+      "stepsSkipped": 0
+    },
+    "DRLK/2.2": {
+      "tests": 1,
+      "steps": 27,
+      "stepsSkipped": 0
+    },
+    "DRLK/2.3": {
+      "tests": 1,
+      "steps": 30,
+      "stepsSkipped": 0
+    },
+    "DRLK/2.4": {
+      "steps": 11,
+      "stepsSkipped": 6
+    },
+    "DRLK/2.5": {
+      "tests": 1,
+      "steps": 17,
+      "stepsSkipped": 0
+    },
+    "DRLK/2.6": {
+      "steps": 11,
+      "stepsSkipped": 0
+    },
+    "DRLK/2.7": {
+      "steps": 17,
+      "stepsSkipped": 0
+    },
+    "DRLK/2.8": {
+      "steps": 15,
+      "stepsSkipped": 0
+    },
+    "DRLK/2.9": {
+      "tests": 1,
+      "steps": 54,
+      "stepsSkipped": 18
+    },
+    "DRYERCTRL/2.1": {
+      "steps": 7,
+      "stepsSkipped": 2
+    },
+    "DT/1.1": {
+      "tests": 1,
+      "steps": 3,
+      "stepsSkipped": 0
+    },
+    "ECOINFO/2.1": {
+      "tests": 1,
+      "steps": 7,
+      "stepsSkipped": 0
+    },
+    "ECOINFO/2.2": {
+      "tests": 1,
+      "steps": 14,
+      "stepsSkipped": 0
+    },
+    "EEM/2.1": {
+      "tests": 1,
+      "steps": 7,
+      "stepsSkipped": 8
+    },
+    "EEM/2.2": {
+      "tests": 1,
+      "steps": 8,
+      "stepsSkipped": 0
+    },
+    "EEVSE/2.1": {
+      "steps": 27,
+      "stepsSkipped": 0
+    },
+    "EEVSE/2.10": {
+      "tests": 1,
+      "steps": 48,
+      "stepsSkipped": 0
+    },
+    "EEVSE/2.2": {
+      "tests": 1,
+      "steps": 46,
+      "stepsSkipped": 0
+    },
+    "EEVSE/2.3": {
+      "tests": 1,
+      "steps": 43,
+      "stepsSkipped": 18
+    },
+    "EEVSE/2.4": {
+      "tests": 1,
+      "steps": 25,
+      "stepsSkipped": 0
+    },
+    "EEVSE/2.5": {
+      "tests": 1,
+      "steps": 21,
+      "stepsSkipped": 0
+    },
+    "EEVSE/2.6": {
+      "tests": 1,
+      "steps": 35,
+      "stepsSkipped": 0
+    },
+    "EEVSE/2.7": {
+      "tests": 1,
+      "steps": 52,
+      "stepsSkipped": 0
+    },
+    "EEVSE/2.8": {
+      "tests": 1,
+      "steps": 5,
+      "stepsSkipped": 0
+    },
+    "EEVSE/2.9": {
+      "tests": 1,
+      "steps": 5,
+      "stepsSkipped": 0
+    },
+    "EEVSEM/1.2": {
+      "tests": 1,
+      "steps": 3,
+      "stepsSkipped": 0
+    },
+    "EEVSEM/2.1": {
+      "steps": 11,
+      "stepsSkipped": 3
+    },
+    "EGC/2.1": {
+      "tests": 1,
+      "steps": 4,
+      "stepsSkipped": 0
+    },
+    "EGC/2.2": {
+      "tests": 1,
+      "steps": 5,
+      "stepsSkipped": 0
+    },
+    "EGC/2.3": {
+      "tests": 1,
+      "steps": 4,
+      "stepsSkipped": 0
+    },
+    "EPM/2.1": {
+      "tests": 1,
+      "steps": 20,
+      "stepsSkipped": 24
+    },
+    "EPM/2.2": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 0
+    },
+    "EPREF/2.1": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 8
+    },
+    "EWATERHTR/2.1": {
+      "tests": 1,
+      "steps": 8,
+      "stepsSkipped": 0
+    },
+    "EWATERHTR/2.2": {
+      "tests": 1,
+      "steps": 66,
+      "stepsSkipped": 0
+    },
+    "EWATERHTR/2.3": {
+      "tests": 1,
+      "steps": 44,
+      "stepsSkipped": 0
+    },
+    "FAN/2.1": {
+      "tests": 1,
+      "steps": 6,
+      "stepsSkipped": 0
+    },
+    "FAN/2.2": {
+      "steps": 4,
+      "stepsSkipped": 0
+    },
+    "FAN/2.3": {
+      "tests": 1,
+      "steps": 6,
+      "stepsSkipped": 0
+    },
+    "FAN/3.1": {
+      "tests": 1,
+      "steps": 7,
+      "stepsSkipped": 0
+    },
+    "FAN/3.2": {
+      "tests": 1,
+      "steps": 9,
+      "stepsSkipped": 0
+    },
+    "FAN/3.3": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 6
+    },
+    "FAN/3.4": {
+      "tests": 1,
+      "steps": 9,
+      "stepsSkipped": 18
+    },
+    "FAN/3.5": {
+      "tests": 1,
+      "steps": 29,
+      "stepsSkipped": 0
+    },
+    "FAN/3.5.provisional": {
+      "tests": 1,
+      "steps": 49,
+      "stepsSkipped": 0
+    },
+    "FAN/4.1": {
+      "tests": 1,
+      "steps": 69,
+      "stepsSkipped": 2
+    },
+    "FLABEL/2.1": {
+      "tests": 1,
+      "steps": 4,
+      "stepsSkipped": 0
+    },
+    "FLDCONC/2.1": {
+      "steps": 6,
+      "stepsSkipped": 6
+    },
+    "FLW/2.1": {
+      "steps": 5,
+      "stepsSkipped": 0
+    },
+    "G/2.1": {
+      "steps": 4,
+      "stepsSkipped": 2
+    },
+    "G/2.4": {
+      "steps": 19,
+      "stepsSkipped": 1
+    },
+    "GC/2.1": {
+      "tests": 1,
+      "steps": 7,
+      "stepsSkipped": 2
+    },
+    "GC/2.2": {
+      "tests": 1,
+      "steps": 40,
+      "stepsSkipped": 12
+    },
+    "GC/2.3": {
+      "tests": 1,
+      "steps": 16,
+      "stepsSkipped": 0
+    },
+    "GC/2.4": {
+      "tests": 1,
+      "steps": 26,
+      "stepsSkipped": 0
+    },
+    "GC/2.5": {
+      "tests": 1,
+      "steps": 16,
+      "stepsSkipped": 0
+    },
+    "GC/2.6": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 0
+    },
+    "GC/2.7": {
+      "tests": 1,
+      "steps": 20,
+      "stepsSkipped": 0
+    },
+    "GC/2.8": {
+      "tests": 1,
+      "steps": 25,
+      "stepsSkipped": 0
+    },
+    "GRPKEY/2.1": {
+      "steps": 11,
+      "stepsSkipped": 4
+    },
+    "GRPKEY/2.2": {
+      "steps": 31,
+      "stepsSkipped": 3
+    },
+    "HEPAFREMON/2.1": {
+      "steps": 7,
+      "stepsSkipped": 0
+    },
+    "I/2.1": {
+      "steps": 3,
+      "stepsSkipped": 0
+    },
+    "I/2.2": {
+      "steps": 11,
+      "stepsSkipped": 2
+    },
+    "I/2.3": {
+      "steps": 11,
+      "stepsSkipped": 10
+    },
+    "I/2.4": {
+      "tests": 1,
+      "steps": 24,
+      "stepsSkipped": 0
+    },
+    "ICDB/1.1": {
+      "tests": 1,
+      "steps": 6,
+      "stepsSkipped": 0
+    },
+    "ICDB/1.2": {
+      "tests": 1,
+      "steps": 6,
+      "stepsSkipped": 0
+    },
+    "ICDB/2.1": {
+      "tests": 1,
+      "steps": 7,
+      "stepsSkipped": 0
+    },
+    "ICDB/2.2": {
+      "tests": 1,
+      "steps": 9,
+      "stepsSkipped": 0
+    },
+    "ICDB/2.3": {
+      "tests": 1,
+      "steps": 9,
+      "stepsSkipped": 0
+    },
+    "ICDB/2.4": {
+      "tests": 1,
+      "steps": 8,
+      "stepsSkipped": 0
+    },
+    "ICDB/2.5": {
+      "tests": 1,
+      "steps": 6,
+      "stepsSkipped": 0
+    },
+    "ICDB/3.1": {
+      "tests": 1,
+      "steps": 16,
+      "stepsSkipped": 0
+    },
+    "ICDB/3.2": {
+      "tests": 1,
+      "steps": 7,
+      "stepsSkipped": 0
+    },
+    "ICDM/2.1": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 0
+    },
+    "ICDM/3.1": {
+      "tests": 1,
+      "steps": 18,
+      "stepsSkipped": 0
+    },
+    "ICDM/3.2": {
+      "tests": 1,
+      "steps": 21,
+      "stepsSkipped": 0
+    },
+    "ICDM/3.3": {
+      "tests": 1,
+      "steps": 21,
+      "stepsSkipped": 0
+    },
+    "ICDM/3.4": {
+      "tests": 1,
+      "steps": 5,
+      "stepsSkipped": 0
+    },
+    "ICDM/4.1": {
+      "steps": 4,
+      "stepsSkipped": 0
+    },
+    "ICDM/5.1": {
+      "tests": 1,
+      "steps": 10,
+      "stepsSkipped": 0
+    },
+    "IDM/1.2": {
+      "tests": 1,
+      "steps": 11,
+      "stepsSkipped": 0
+    },
+    "IDM/1.4": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 0
+    },
+    "IDM/1.5": {
+      "tests": 1,
+      "steps": 5,
+      "stepsSkipped": 0
+    },
+    "IDM/10.1": {
+      "tests": 1,
+      "steps": 13,
+      "stepsSkipped": 0
+    },
+    "IDM/10.2": {
+      "tests": 1,
+      "steps": 1,
+      "stepsSkipped": 0
+    },
+    "IDM/10.3": {
+      "tests": 1,
+      "steps": 1,
+      "stepsSkipped": 0
+    },
+    "IDM/10.4@ep0": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 0
+    },
+    "IDM/10.4@ep1": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep10": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep11": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep12": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep13": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep14": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep15": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep16": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep17": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep18": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep19": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep2": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep20": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep21": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep22": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep23": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep24": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep25": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep26": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep27": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep28": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep29": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep3": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep30": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep31": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep32": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep33": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep34": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep35": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep36": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep37": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep38": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep39": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep4": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep40": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep41": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep42": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep43": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep44": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep45": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep46": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep47": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep48": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep49": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep5": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep50": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep51": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep6": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep7": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep8": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep9": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.5": {
+      "tests": 1,
+      "steps": 1,
+      "stepsSkipped": 0
+    },
+    "IDM/10.6": {
+      "tests": 1,
+      "steps": 1,
+      "stepsSkipped": 0
+    },
+    "IDM/11.1": {
+      "tests": 1,
+      "steps": 1,
+      "stepsSkipped": 0
+    },
+    "IDM/12.1": {
+      "tests": 1,
+      "steps": 2,
+      "stepsSkipped": 0
+    },
+    "IDM/13.1": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 10
+    },
+    "IDM/14.1": {
+      "tests": 1,
+      "steps": 4,
+      "stepsSkipped": 0
+    },
+    "IDM/2.2": {
+      "tests": 1,
+      "steps": 21,
+      "stepsSkipped": 0
+    },
+    "IDM/2.3": {
+      "tests": 1,
+      "steps": 4,
+      "stepsSkipped": 0
+    },
+    "IDM/3.2": {
+      "tests": 1,
+      "steps": 8,
+      "stepsSkipped": 2
+    },
+    "IDM/4.2": {
+      "tests": 1,
+      "steps": 15,
+      "stepsSkipped": 0
+    },
+    "IDM/4.3": {
+      "tests": 1,
+      "steps": 13,
+      "stepsSkipped": 0
+    },
+    "IDM/5.2": {
+      "tests": 1,
+      "steps": 5,
+      "stepsSkipped": 0
+    },
+    "ILL/2.1": {
+      "steps": 6,
+      "stepsSkipped": 0
+    },
+    "ILL/2.2": {
+      "steps": 5,
+      "stepsSkipped": 4
+    },
+    "JFADMIN/1.2": {
+      "tests": 1,
+      "steps": 17,
+      "stepsSkipped": 0
+    },
+    "KEYPADINPUT/3.2": {
+      "steps": 3,
+      "stepsSkipped": 0
+    },
+    "KEYPADINPUT/3.3": {
+      "steps": 10,
+      "stepsSkipped": 0
+    },
+    "LCFG/2.1": {
+      "tests": 1,
+      "steps": 6,
+      "stepsSkipped": 0
+    },
+    "LOWPOWER/2.1": {
+      "steps": 2,
+      "stepsSkipped": 0
+    },
+    "LTIME/3.1": {
+      "tests": 1,
+      "steps": 16,
+      "stepsSkipped": 0
+    },
+    "LUNIT/3.1": {
+      "tests": 1,
+      "steps": 7,
+      "stepsSkipped": 2
+    },
+    "LVL/2.1": {
+      "steps": 11,
+      "stepsSkipped": 11
+    },
+    "LVL/2.2": {
+      "steps": 14,
+      "stepsSkipped": 6
+    },
+    "LVL/2.3": {
+      "tests": 1,
+      "steps": 23,
+      "stepsSkipped": 2
+    },
+    "LVL/3.1": {
+      "steps": 46,
+      "stepsSkipped": 1
+    },
+    "LVL/4.1": {
+      "steps": 31,
+      "stepsSkipped": 0
+    },
+    "LVL/5.1": {
+      "steps": 22,
+      "stepsSkipped": 1
+    },
+    "LVL/6.1": {
+      "steps": 16,
+      "stepsSkipped": 2
+    },
+    "LVL/9.1": {
+      "tests": 1,
+      "steps": 17,
+      "stepsSkipped": 0
+    },
+    "LWM/1.2": {
+      "tests": 1,
+      "steps": 3,
+      "stepsSkipped": 0
+    },
+    "LWM/2.1": {
+      "steps": 9,
+      "stepsSkipped": 5
+    },
+    "MCORE_FS/1.1": {
+      "tests": 1,
+      "steps": 6,
+      "stepsSkipped": 0
+    },
+    "MCORE_FS/1.2": {
+      "tests": 1,
+      "steps": 8,
+      "stepsSkipped": 0
+    },
+    "MCORE_FS/1.3": {
+      "tests": 1,
+      "steps": 3,
+      "stepsSkipped": 0
+    },
+    "MCORE_FS/1.4": {
+      "tests": 1,
+      "steps": 7,
+      "stepsSkipped": 0
+    },
+    "MCORE_FS/1.5": {
+      "tests": 1,
+      "steps": 11,
+      "stepsSkipped": 0
+    },
+    "MEDIAINPUT/3.10": {
+      "steps": 2,
+      "stepsSkipped": 0
+    },
+    "MEDIAINPUT/3.11": {
+      "steps": 4,
+      "stepsSkipped": 0
+    },
+    "MEDIAINPUT/3.12": {
+      "steps": 4,
+      "stepsSkipped": 0
+    },
+    "MEDIAINPUT/3.13": {
+      "steps": 3,
+      "stepsSkipped": 1
+    },
+    "MEDIAPLAYBACK/6.1": {
+      "steps": 9,
+      "stepsSkipped": 3
+    },
+    "MEDIAPLAYBACK/6.11": {
+      "tests": 1,
+      "steps": 6,
+      "stepsSkipped": 2
+    },
+    "MEDIAPLAYBACK/6.12": {
+      "tests": 1,
+      "steps": 6,
+      "stepsSkipped": 2
+    },
+    "MEDIAPLAYBACK/6.2": {
+      "steps": 12,
+      "stepsSkipped": 6
+    },
+    "MEDIAPLAYBACK/6.3": {
+      "steps": 9,
+      "stepsSkipped": 2
+    },
+    "MEDIAPLAYBACK/6.4": {
+      "steps": 16,
+      "stepsSkipped": 7
+    },
+    "MEDIAPLAYBACK/6.9": {
+      "steps": 5,
+      "stepsSkipped": 0
+    },
+    "MOD/1.2": {
+      "tests": 1,
+      "steps": 7,
+      "stepsSkipped": 4
+    },
+    "MOD/2.1": {
+      "steps": 6,
+      "stepsSkipped": 0
+    },
+    "MTRID/2.1": {
+      "tests": 1,
+      "steps": 6,
+      "stepsSkipped": 8
+    },
+    "MTRID/3.1": {
+      "tests": 1,
+      "steps": 16,
+      "stepsSkipped": 16
+    },
+    "MWOCTRL/2.1": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 2
+    },
+    "MWOCTRL/2.2": {
+      "tests": 1,
+      "steps": 17,
+      "stepsSkipped": 0
+    },
+    "MWOCTRL/2.4": {
+      "tests": 1,
+      "steps": 5,
+      "stepsSkipped": 8
+    },
+    "MWOCTRL/2.5": {
+      "steps": 4,
+      "stepsSkipped": 0
+    },
+    "MWOM/1.2": {
+      "tests": 1,
+      "steps": 3,
+      "stepsSkipped": 0
+    },
+    "NDOCONC/2.1": {
+      "steps": 6,
+      "stepsSkipped": 6
+    },
+    "OCC/2.1": {
+      "tests": 1,
+      "steps": 15,
+      "stepsSkipped": 16
+    },
+    "OCC/2.2": {
+      "tests": 1,
+      "steps": 3,
+      "stepsSkipped": 0
+    },
+    "OCC/2.3": {
+      "tests": 1,
+      "steps": 11,
+      "stepsSkipped": 8
+    },
+    "OCC/3.1": {
+      "tests": 1,
+      "steps": 17,
+      "stepsSkipped": 0
+    },
+    "OCC/3.2": {
+      "tests": 1,
+      "steps": 10,
+      "stepsSkipped": 0
+    },
+    "OO/2.1": {
+      "steps": 12,
+      "stepsSkipped": 0
+    },
+    "OO/2.2": {
+      "steps": 22,
+      "stepsSkipped": 4
+    },
+    "OO/2.3": {
+      "steps": 132,
+      "stepsSkipped": 1
+    },
+    "OO/2.6": {
+      "steps": 2,
+      "stepsSkipped": 2
+    },
+    "OO/2.7": {
+      "tests": 1,
+      "steps": 16,
+      "stepsSkipped": 0
+    },
+    "OPCREDS/3.1": {
+      "tests": 1,
+      "steps": 86,
+      "stepsSkipped": 0
+    },
+    "OPCREDS/3.2": {
+      "tests": 1,
+      "steps": 9,
+      "stepsSkipped": 0
+    },
+    "OPCREDS/3.4": {
+      "tests": 1,
+      "steps": 31,
+      "stepsSkipped": 0
+    },
+    "OPCREDS/3.5": {
+      "tests": 1,
+      "steps": 20,
+      "stepsSkipped": 0
+    },
+    "OPCREDS/3.7": {
+      "steps": 16,
+      "stepsSkipped": 0
+    },
+    "OPCREDS/3.8": {
+      "tests": 1,
+      "steps": 29,
+      "stepsSkipped": 0
+    },
+    "OPSTATE/2.1": {
+      "tests": 1,
+      "steps": 23,
+      "stepsSkipped": 0
+    },
+    "OPSTATE/2.2": {
+      "tests": 1,
+      "steps": 17,
+      "stepsSkipped": 0
+    },
+    "OPSTATE/2.3": {
+      "tests": 1,
+      "steps": 18,
+      "stepsSkipped": 0
+    },
+    "OPSTATE/2.4": {
+      "tests": 1,
+      "steps": 4,
+      "stepsSkipped": 0
+    },
+    "OPSTATE/2.5": {
+      "tests": 1,
+      "steps": 26,
+      "stepsSkipped": 0
+    },
+    "OPSTATE/2.6": {
+      "tests": 1,
+      "steps": 11,
+      "stepsSkipped": 6
+    },
+    "OTCCM/1.2": {
+      "tests": 1,
+      "steps": 3,
+      "stepsSkipped": 0
+    },
+    "OTCCM/2.1": {
+      "steps": 4,
+      "stepsSkipped": 10
+    },
+    "OVENOPSTATE/2.1": {
+      "tests": 1,
+      "steps": 23,
+      "stepsSkipped": 4
+    },
+    "OVENOPSTATE/2.2": {
+      "tests": 1,
+      "steps": 17,
+      "stepsSkipped": 0
+    },
+    "OVENOPSTATE/2.4": {
+      "tests": 1,
+      "steps": 4,
+      "stepsSkipped": 0
+    },
+    "OVENOPSTATE/2.5": {
+      "tests": 1,
+      "steps": 26,
+      "stepsSkipped": 34
+    },
+    "OVENOPSTATE/2.6": {
+      "tests": 1,
+      "steps": 11,
+      "stepsSkipped": 8
+    },
+    "OZCONC/2.1": {
+      "steps": 6,
+      "stepsSkipped": 6
+    },
+    "PAVST/2.1": {
+      "tests": 1,
+      "steps": 3,
+      "stepsSkipped": 0
+    },
+    "PAVST/2.10": {
+      "tests": 1,
+      "steps": 10,
+      "stepsSkipped": 0
+    },
+    "PAVST/2.11": {
+      "tests": 1,
+      "steps": 37,
+      "stepsSkipped": 2
+    },
+    "PAVST/2.12": {
+      "tests": 1,
+      "steps": 18,
+      "stepsSkipped": 0
+    },
+    "PAVST/2.13": {
+      "tests": 1,
+      "steps": 19,
+      "stepsSkipped": 0
+    },
+    "PAVST/2.14": {
+      "tests": 1,
+      "steps": 14,
+      "stepsSkipped": 0
+    },
+    "PAVST/2.2": {
+      "tests": 1,
+      "steps": 8,
+      "stepsSkipped": 0
+    },
+    "PAVST/2.3": {
+      "tests": 1,
+      "steps": 35,
+      "stepsSkipped": 0
+    },
+    "PAVST/2.4": {
+      "tests": 1,
+      "steps": 7,
+      "stepsSkipped": 0
+    },
+    "PAVST/2.5": {
+      "tests": 1,
+      "steps": 7,
+      "stepsSkipped": 0
+    },
+    "PAVST/2.6": {
+      "tests": 1,
+      "steps": 10,
+      "stepsSkipped": 0
+    },
+    "PAVST/2.7": {
+      "tests": 1,
+      "steps": 15,
+      "stepsSkipped": 0
+    },
+    "PAVST/2.9": {
+      "tests": 1,
+      "steps": 8,
+      "stepsSkipped": 0
+    },
+    "PAVSTI/1.1": {
+      "tests": 1,
+      "steps": 24,
+      "stepsSkipped": 0
+    },
+    "PAVSTI/1.2": {
+      "tests": 1,
+      "steps": 23,
+      "stepsSkipped": 0
+    },
+    "PCC/2.1": {
+      "steps": 11,
+      "stepsSkipped": 13
+    },
+    "PCC/2.2": {
+      "steps": 7,
+      "stepsSkipped": 2
+    },
+    "PCC/2.3": {
+      "steps": 4,
+      "stepsSkipped": 11
+    },
+    "PCC/2.4": {
+      "steps": 1,
+      "stepsSkipped": 12
+    },
+    "PMHCONC/2.1": {
+      "steps": 6,
+      "stepsSkipped": 6
+    },
+    "PMICONC/2.1": {
+      "steps": 6,
+      "stepsSkipped": 6
+    },
+    "PMKCONC/2.1": {
+      "steps": 6,
+      "stepsSkipped": 6
+    },
+    "PRS/2.1": {
+      "steps": 5,
+      "stepsSkipped": 5
+    },
+    "PRS/2.2": {
+      "steps": 3,
+      "stepsSkipped": 2
+    },
+    "PS/2.1": {
+      "steps": 9,
+      "stepsSkipped": 24
+    },
+    "PS/3.1": {
+      "tests": 1,
+      "steps": 5,
+      "stepsSkipped": 0
+    },
+    "PSCFG/2.1": {
+      "steps": 2,
+      "stepsSkipped": 0
+    },
+    "PWRTL/2.1": {
+      "tests": 1,
+      "steps": 3,
+      "stepsSkipped": 4
+    },
+    "REFALM/2.1": {
+      "steps": 4,
+      "stepsSkipped": 1
+    },
+    "REFALM/2.2": {
+      "tests": 1,
+      "steps": 13,
+      "stepsSkipped": 0
+    },
+    "RH/2.1": {
+      "steps": 5,
+      "stepsSkipped": 0
+    },
+    "RNCONC/2.1": {
+      "steps": 6,
+      "stepsSkipped": 6
+    },
+    "RR/1.1": {
+      "tests": 1,
+      "steps": 1,
+      "stepsSkipped": 0
+    },
+    "RVCCLEANM/1.2": {
+      "tests": 1,
+      "steps": 4,
+      "stepsSkipped": 0
+    },
+    "RVCCLEANM/2.1": {
+      "tests": 1,
+      "steps": 11,
+      "stepsSkipped": 0
+    },
+    "RVCCLEANM/2.2": {
+      "tests": 1,
+      "steps": 9,
+      "stepsSkipped": 0
+    },
+    "RVCOPSTATE/2.1": {
+      "tests": 1,
+      "steps": 45,
+      "stepsSkipped": 2
+    },
+    "RVCOPSTATE/2.3": {
+      "tests": 1,
+      "steps": 33,
+      "stepsSkipped": 0
+    },
+    "RVCOPSTATE/2.4": {
+      "tests": 1,
+      "steps": 14,
+      "stepsSkipped": 0
+    },
+    "RVCOPSTATE/2.5": {
+      "tests": 1,
+      "steps": 11,
+      "stepsSkipped": 0
+    },
+    "RVCRUNM/1.2": {
+      "tests": 1,
+      "steps": 4,
+      "stepsSkipped": 0
+    },
+    "RVCRUNM/2.1": {
+      "tests": 1,
+      "steps": 15,
+      "stepsSkipped": 0
+    },
+    "RVCRUNM/2.2": {
+      "tests": 1,
+      "steps": 14,
+      "stepsSkipped": 0
+    },
+    "S/2.1": {
+      "steps": 3,
+      "stepsSkipped": 0
+    },
+    "S/2.2": {
+      "steps": 66,
+      "stepsSkipped": 20
+    },
+    "S/2.4": {
+      "steps": 23,
+      "stepsSkipped": 11
+    },
+    "S/2.5": {
+      "tests": 1,
+      "steps": 20,
+      "stepsSkipped": 2
+    },
+    "S/2.6": {
+      "tests": 1,
+      "steps": 24,
+      "stepsSkipped": 0
+    },
+    "SC/3.1": {
+      "tests": 1,
+      "steps": 9,
+      "stepsSkipped": 0
+    },
+    "SC/3.2": {
+      "tests": 1,
+      "steps": 5,
+      "stepsSkipped": 0
+    },
+    "SC/3.4": {
+      "tests": 1,
+      "steps": 11,
+      "stepsSkipped": 0
+    },
+    "SC/3.6": {
+      "tests": 1,
+      "steps": 1,
+      "stepsSkipped": 0
+    },
+    "SC/4.1": {
+      "tests": 1,
+      "steps": 31,
+      "stepsSkipped": 8
+    },
+    "SC/4.3": {
+      "tests": 1,
+      "steps": 14,
+      "stepsSkipped": 0
+    },
+    "SC/5.1": {
+      "tests": 1,
+      "steps": 106,
+      "stepsSkipped": 56
+    },
+    "SC/5.2": {
+      "tests": 1,
+      "steps": 178,
+      "stepsSkipped": 144
+    },
+    "SC/7.1": {
+      "tests": 1,
+      "steps": 3,
+      "stepsSkipped": 0
+    },
+    "SC/8.1": {
+      "tests": 1,
+      "steps": 3,
+      "stepsSkipped": 0
+    },
+    "SC/8.2": {
+      "tests": 1,
+      "steps": 3,
+      "stepsSkipped": 0
+    },
+    "SC/8.3": {
+      "tests": 1,
+      "steps": 5,
+      "stepsSkipped": 0
+    },
+    "SC/8.4": {
+      "tests": 1,
+      "steps": 8,
+      "stepsSkipped": 0
+    },
+    "SC/8.5": {
+      "tests": 1,
+      "steps": 6,
+      "stepsSkipped": 0
+    },
+    "SC/8.6": {
+      "tests": 1,
+      "steps": 6,
+      "stepsSkipped": 0
+    },
+    "SC/8.7": {
+      "tests": 1,
+      "steps": 6,
+      "stepsSkipped": 0
+    },
+    "SEAR/1.2": {
+      "tests": 1,
+      "steps": 8,
+      "stepsSkipped": 0
+    },
+    "SEAR/1.3": {
+      "tests": 1,
+      "steps": 8,
+      "stepsSkipped": 0
+    },
+    "SEAR/1.4": {
+      "tests": 1,
+      "steps": 2,
+      "stepsSkipped": 0
+    },
+    "SEAR/1.5": {
+      "tests": 1,
+      "steps": 3,
+      "stepsSkipped": 0
+    },
+    "SEAR/1.6": {
+      "tests": 1,
+      "steps": 9,
+      "stepsSkipped": 0
+    },
+    "SEPR/2.1": {
+      "tests": 1,
+      "steps": 5,
+      "stepsSkipped": 0
+    },
+    "SEPR/2.2": {
+      "tests": 1,
+      "steps": 10,
+      "stepsSkipped": 0
+    },
+    "SETRF/2.1": {
+      "tests": 1,
+      "steps": 20,
+      "stepsSkipped": 0
+    },
+    "SETRF/2.2": {
+      "tests": 1,
+      "steps": 11,
+      "stepsSkipped": 0
+    },
+    "SETRF/2.3": {
+      "tests": 1,
+      "steps": 23,
+      "stepsSkipped": 2
+    },
+    "SETRF/3.1": {
+      "tests": 1,
+      "steps": 44,
+      "stepsSkipped": 0
+    },
+    "SM/1.1": {
+      "tests": 1,
+      "steps": 9,
+      "stepsSkipped": 0
+    },
+    "SM/1.2": {
+      "tests": 1,
+      "steps": 7,
+      "stepsSkipped": 0
+    },
+    "SMOKECO/2.1": {
+      "tests": 1,
+      "steps": 15,
+      "stepsSkipped": 0
+    },
+    "SMOKECO/2.2": {
+      "tests": 1,
+      "steps": 21,
+      "stepsSkipped": 0
+    },
+    "SMOKECO/2.3": {
+      "tests": 1,
+      "steps": 21,
+      "stepsSkipped": 0
+    },
+    "SMOKECO/2.4": {
+      "tests": 1,
+      "steps": 50,
+      "stepsSkipped": 0
+    },
+    "SMOKECO/2.5": {
+      "tests": 1,
+      "steps": 73,
+      "stepsSkipped": 0
+    },
+    "SMOKECO/2.6": {
+      "tests": 1,
+      "steps": 34,
+      "stepsSkipped": 0
+    },
+    "SMOKECO/2.7": {
+      "tests": 1,
+      "steps": 11,
+      "stepsSkipped": 0
+    },
+    "SOIL/2.1": {
+      "tests": 1,
+      "steps": 11,
+      "stepsSkipped": 0
+    },
+    "SOIL/2.2": {
+      "tests": 1,
+      "steps": 7,
+      "stepsSkipped": 0
+    },
+    "SU/2.2": {
+      "tests": 1,
+      "steps": 11,
+      "stepsSkipped": 2
+    },
+    "SU/2.4": {
+      "tests": 1,
+      "steps": 2,
+      "stepsSkipped": 0
+    },
+    "SU/2.5": {
+      "tests": 1,
+      "steps": 4,
+      "stepsSkipped": 0
+    },
+    "SU/4.1": {
+      "tests": 1,
+      "steps": 9,
+      "stepsSkipped": 0
+    },
+    "SWTCH/2.1": {
+      "steps": 4,
+      "stepsSkipped": 0
+    },
+    "SWTCH/2.3": {
+      "tests": 1,
+      "steps": 11,
+      "stepsSkipped": 4
+    },
+    "SWTCH/2.4": {
+      "tests": 1,
+      "steps": 5,
+      "stepsSkipped": 0
+    },
+    "SWTCH/2.5": {
+      "tests": 1,
+      "steps": 15,
+      "stepsSkipped": 0
+    },
+    "TCCM/1.2": {
+      "tests": 1,
+      "steps": 3,
+      "stepsSkipped": 0
+    },
+    "TCTL/2.1": {
+      "steps": 7,
+      "stepsSkipped": 0
+    },
+    "TCTL/2.2": {
+      "steps": 4,
+      "stepsSkipped": 0
+    },
+    "TCTL/2.3": {
+      "tests": 1,
+      "steps": 3,
+      "stepsSkipped": 0
+    },
+    "TCTL/3.2": {
+      "steps": 10,
+      "stepsSkipped": 4
+    },
+    "TCTL/3.3": {
+      "steps": 5,
+      "stepsSkipped": 5
+    },
+    "TGTNAV/8.1": {
+      "steps": 5,
+      "stepsSkipped": 0
+    },
+    "TIMESYNC/2.1": {
+      "tests": 1,
+      "steps": 15,
+      "stepsSkipped": 0
+    },
+    "TIMESYNC/2.2": {
+      "tests": 1,
+      "steps": 6,
+      "stepsSkipped": 0
+    },
+    "TIMESYNC/3.1": {
+      "tests": 1,
+      "steps": 3,
+      "stepsSkipped": 0
+    },
+    "TIMESYNCFULL/2.1": {
+      "tests": 1,
+      "steps": 15,
+      "stepsSkipped": 0
+    },
+    "TIMESYNCFULL/2.10": {
+      "tests": 1,
+      "steps": 14,
+      "stepsSkipped": 0
+    },
+    "TIMESYNCFULL/2.11": {
+      "tests": 1,
+      "steps": 18,
+      "stepsSkipped": 0
+    },
+    "TIMESYNCFULL/2.12": {
+      "tests": 1,
+      "steps": 16,
+      "stepsSkipped": 0
+    },
+    "TIMESYNCFULL/2.13": {
+      "tests": 1,
+      "steps": 13,
+      "stepsSkipped": 0
+    },
+    "TIMESYNCFULL/2.2": {
+      "tests": 1,
+      "steps": 6,
+      "stepsSkipped": 0
+    },
+    "TIMESYNCFULL/2.3": {
+      "steps": 7,
+      "stepsSkipped": 0
+    },
+    "TIMESYNCFULL/2.4": {
+      "tests": 1,
+      "steps": 20,
+      "stepsSkipped": 0
+    },
+    "TIMESYNCFULL/2.5": {
+      "tests": 1,
+      "steps": 22,
+      "stepsSkipped": 0
+    },
+    "TIMESYNCFULL/2.6": {
+      "tests": 1,
+      "steps": 19,
+      "stepsSkipped": 0
+    },
+    "TIMESYNCFULL/2.7": {
+      "tests": 1,
+      "steps": 21,
+      "stepsSkipped": 0
+    },
+    "TIMESYNCFULL/2.8": {
+      "tests": 1,
+      "steps": 33,
+      "stepsSkipped": 0
+    },
+    "TIMESYNCFULL/2.9": {
+      "tests": 1,
+      "steps": 19,
+      "stepsSkipped": 0
+    },
+    "TIMESYNCFULL/3.1": {
+      "tests": 1,
+      "steps": 3,
+      "stepsSkipped": 0
+    },
+    "TLSCERT/2.1": {
+      "tests": 1,
+      "steps": 9,
+      "stepsSkipped": 0
+    },
+    "TLSCERT/2.10": {
+      "tests": 1,
+      "steps": 23,
+      "stepsSkipped": 0
+    },
+    "TLSCERT/2.11": {
+      "tests": 1,
+      "steps": 16,
+      "stepsSkipped": 0
+    },
+    "TLSCERT/2.12": {
+      "tests": 1,
+      "steps": 28,
+      "stepsSkipped": 0
+    },
+    "TLSCERT/2.13": {
+      "tests": 1,
+      "steps": 23,
+      "stepsSkipped": 0
+    },
+    "TLSCERT/2.2": {
+      "tests": 1,
+      "steps": 28,
+      "stepsSkipped": 0
+    },
+    "TLSCERT/2.3": {
+      "tests": 1,
+      "steps": 24,
+      "stepsSkipped": 0
+    },
+    "TLSCERT/2.4": {
+      "tests": 1,
+      "steps": 11,
+      "stepsSkipped": 0
+    },
+    "TLSCERT/2.5": {
+      "tests": 1,
+      "steps": 16,
+      "stepsSkipped": 0
+    },
+    "TLSCERT/2.6": {
+      "tests": 1,
+      "steps": 22,
+      "stepsSkipped": 0
+    },
+    "TLSCERT/2.7": {
+      "tests": 1,
+      "steps": 18,
+      "stepsSkipped": 0
+    },
+    "TLSCERT/2.8": {
+      "tests": 1,
+      "steps": 21,
+      "stepsSkipped": 0
+    },
+    "TLSCERT/2.9": {
+      "tests": 1,
+      "steps": 29,
+      "stepsSkipped": 0
+    },
+    "TLSCLIENT/2.1": {
+      "tests": 1,
+      "steps": 3,
+      "stepsSkipped": 0
+    },
+    "TLSCLIENT/3.1": {
+      "tests": 1,
+      "steps": 23,
+      "stepsSkipped": 0
+    },
+    "TLSCLIENT/3.10": {
+      "tests": 1,
+      "steps": 18,
+      "stepsSkipped": 0
+    },
+    "TLSCLIENT/3.2": {
+      "tests": 1,
+      "steps": 25,
+      "stepsSkipped": 0
+    },
+    "TLSCLIENT/3.20": {
+      "tests": 1,
+      "steps": 28,
+      "stepsSkipped": 0
+    },
+    "TLSCLIENT/3.3": {
+      "tests": 1,
+      "steps": 26,
+      "stepsSkipped": 0
+    },
+    "TMP/2.1": {
+      "tests": 1,
+      "steps": 7,
+      "stepsSkipped": 0
+    },
+    "TSTAT/2.1": {
+      "steps": 33,
+      "stepsSkipped": 44
+    },
+    "TSTAT/2.2": {
+      "tests": 1,
+      "steps": 52,
+      "stepsSkipped": 22
+    },
+    "TSTAT/2.3": {
+      "tests": 1,
+      "steps": 13,
+      "stepsSkipped": 6
+    },
+    "TSTAT/4.2": {
+      "tests": 1,
+      "steps": 18,
+      "stepsSkipped": 0
+    },
+    "TSTAT/4.3": {
+      "tests": 1,
+      "steps": 19,
+      "stepsSkipped": 4
+    },
+    "TSTATMSCH/2.1": {
+      "steps": 40,
+      "stepsSkipped": 37
+    },
+    "TSTATMSCH/2.2": {
+      "tests": 1,
+      "steps": 52,
+      "stepsSkipped": 22
+    },
+    "TSTATMSCH/2.3": {
+      "tests": 1,
+      "steps": 13,
+      "stepsSkipped": 6
+    },
+    "TSTATMSCH/4.2": {
+      "tests": 1,
+      "steps": 18,
+      "stepsSkipped": 0
+    },
+    "TSTATMSCH/4.3": {
+      "tests": 1,
+      "steps": 19,
+      "stepsSkipped": 4
+    },
+    "TSTATMSCH/4.5": {
+      "tests": 1,
+      "steps": 46,
+      "stepsSkipped": 0
+    },
+    "TSUIC/2.1": {
+      "steps": 3,
+      "stepsSkipped": 1
+    },
+    "TSUIC/2.2": {
+      "steps": 21,
+      "stepsSkipped": 16
+    },
+    "TVOCCONC/2.1": {
+      "steps": 6,
+      "stepsSkipped": 6
+    },
+    "ULABEL/2.1": {
+      "steps": 2,
+      "stepsSkipped": 0
+    },
+    "ULABEL/2.2": {
+      "steps": 3,
+      "stepsSkipped": 0
+    },
+    "ULABEL/2.3": {
+      "steps": 3,
+      "stepsSkipped": 0
+    },
+    "ULABEL/2.4": {
+      "steps": 5,
+      "stepsSkipped": 0
+    },
+    "VALCC/2.1": {
+      "tests": 1,
+      "steps": 13,
+      "stepsSkipped": 0
+    },
+    "VALCC/3.1": {
+      "tests": 1,
+      "steps": 9,
+      "stepsSkipped": 0
+    },
+    "VALCC/3.2": {
+      "tests": 1,
+      "steps": 9,
+      "stepsSkipped": 0
+    },
+    "VALCC/3.3": {
+      "tests": 1,
+      "steps": 14,
+      "stepsSkipped": 0
+    },
+    "VALCC/3.4": {
+      "tests": 1,
+      "steps": 6,
+      "stepsSkipped": 0
+    },
+    "VALCC/4.1": {
+      "tests": 1,
+      "steps": 9,
+      "stepsSkipped": 0
+    },
+    "VALCC/4.2": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 0
+    },
+    "VALCC/4.3": {
+      "tests": 1,
+      "steps": 9,
+      "stepsSkipped": 0
+    },
+    "VALCC/4.4": {
+      "tests": 1,
+      "steps": 17,
+      "stepsSkipped": 0
+    },
+    "VALCC/4.5": {
+      "tests": 1,
+      "steps": 9,
+      "stepsSkipped": 0
+    },
+    "WAKEONLAN/4.1": {
+      "steps": 3,
+      "stepsSkipped": 1
+    },
+    "WASHERCTRL/2.1": {
+      "tests": 1,
+      "steps": 5,
+      "stepsSkipped": 0
+    },
+    "WASHERCTRL/2.2": {
+      "steps": 7,
+      "stepsSkipped": 0
+    },
+    "WEBRTCP/2.10": {
+      "tests": 1,
+      "steps": 4,
+      "stepsSkipped": 0
+    },
+    "WEBRTCP/2.11": {
+      "tests": 1,
+      "steps": 6,
+      "stepsSkipped": 0
+    },
+    "WEBRTCP/2.12": {
+      "tests": 1,
+      "steps": 5,
+      "stepsSkipped": 0
+    },
+    "WEBRTCP/2.13": {
+      "tests": 1,
+      "steps": 7,
+      "stepsSkipped": 0
+    },
+    "WEBRTCP/2.14": {
+      "tests": 1,
+      "steps": 6,
+      "stepsSkipped": 0
+    },
+    "WEBRTCP/2.15": {
+      "tests": 1,
+      "steps": 5,
+      "stepsSkipped": 0
+    },
+    "WEBRTCP/2.16": {
+      "tests": 1,
+      "steps": 4,
+      "stepsSkipped": 0
+    },
+    "WEBRTCP/2.8": {
+      "tests": 1,
+      "steps": 6,
+      "stepsSkipped": 0
+    },
+    "WEBRTCP/2.9": {
+      "tests": 1,
+      "steps": 7,
+      "stepsSkipped": 0
+    },
+    "WHM/1.2": {
+      "tests": 1,
+      "steps": 3,
+      "stepsSkipped": 0
+    },
+    "WHM/2.1": {
+      "tests": 1,
+      "steps": 14,
+      "stepsSkipped": 0
+    },
+    "WIFINM/2.1": {
+      "steps": 4,
+      "stepsSkipped": 0
+    },
+    "WIFINM/2.2": {
+      "steps": 5,
+      "stepsSkipped": 0
+    },
+    "WNCV/2.1": {
+      "steps": 11,
+      "stepsSkipped": 5
+    },
+    "WNCV/2.2": {
+      "steps": 4,
+      "stepsSkipped": 2
+    },
+    "WNCV/2.3": {
+      "steps": 11,
+      "stepsSkipped": 7
+    },
+    "WNCV/2.4": {
+      "steps": 2,
+      "stepsSkipped": 2
+    },
+    "WNCV/2.5": {
+      "steps": 2,
+      "stepsSkipped": 0
+    },
+    "WNCV/3.1": {
+      "steps": 18,
+      "stepsSkipped": 6
+    },
+    "WNCV/3.2": {
+      "steps": 18,
+      "stepsSkipped": 6
+    },
+    "WNCV/3.3": {
+      "steps": 15,
+      "stepsSkipped": 2
+    },
+    "WNCV/3.4": {
+      "steps": 8,
+      "stepsSkipped": 2
+    },
+    "WNCV/3.5": {
+      "steps": 8,
+      "stepsSkipped": 2
+    },
+    "WNCV/4.1": {
+      "steps": 18,
+      "stepsSkipped": 0
+    },
+    "WNCV/4.2": {
+      "steps": 9,
+      "stepsSkipped": 9
+    },
+    "WNCV/4.3": {
+      "steps": 6,
+      "stepsSkipped": 0
+    },
+    "WNCV/4.4": {
+      "steps": 1,
+      "stepsSkipped": 5
+    },
+    "WNCV/4.5": {
+      "steps": 13,
+      "stepsSkipped": 4
+    },
+    "WebRTCP/2.1": {
+      "tests": 1,
+      "steps": 8,
+      "stepsSkipped": 0
+    },
+    "WebRTCP/2.2": {
+      "tests": 1,
+      "steps": 7,
+      "stepsSkipped": 0
+    },
+    "WebRTCP/2.27": {
+      "tests": 1,
+      "steps": 11,
+      "stepsSkipped": 0
+    },
+    "WebRTCP/2.28": {
+      "tests": 1,
+      "steps": 7,
+      "stepsSkipped": 0
+    },
+    "WebRTCP/2.29": {
+      "tests": 1,
+      "steps": 10,
+      "stepsSkipped": 0
+    },
+    "WebRTCP/2.3": {
+      "tests": 1,
+      "steps": 9,
+      "stepsSkipped": 0
+    },
+    "WebRTCP/2.30": {
+      "tests": 1,
+      "steps": 7,
+      "stepsSkipped": 0
+    },
+    "WebRTCP/2.31": {
+      "tests": 1,
+      "steps": 11,
+      "stepsSkipped": 2
+    },
+    "WebRTCP/2.32": {
+      "tests": 1,
+      "steps": 4,
+      "stepsSkipped": 0
+    },
+    "WebRTCP/2.4": {
+      "tests": 1,
+      "steps": 7,
+      "stepsSkipped": 0
+    },
+    "WebRTCP/2.5": {
+      "tests": 1,
+      "steps": 15,
+      "stepsSkipped": 0
+    },
+    "WebRTCP/2.6": {
+      "tests": 1,
+      "steps": 5,
+      "stepsSkipped": 0
+    },
+    "WebRTCP/2.7": {
+      "tests": 1,
+      "steps": 7,
+      "stepsSkipped": 0
+    },
+    "ZONEMGMT/2.1": {
+      "tests": 1,
+      "steps": 8,
+      "stepsSkipped": 2
+    },
+    "ZONEMGMT/2.2": {
+      "tests": 1,
+      "steps": 10,
+      "stepsSkipped": 0
+    },
+    "ZONEMGMT/2.3": {
+      "tests": 1,
+      "steps": 10,
+      "stepsSkipped": 2
+    },
+    "ZONEMGMT/2.4": {
+      "tests": 1,
+      "steps": 23,
+      "stepsSkipped": 2
     }
   },
   "families": {
+    "ACE": [
+      "1.1",
+      "1.2",
+      "1.3",
+      "1.4",
+      "1.5",
+      "1.6",
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4"
+    ],
+    "ACFREMON": [
+      "2.1"
+    ],
+    "ACL": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "2.5",
+      "2.6",
+      "2.7",
+      "2.8",
+      "2.9",
+      "2.10",
+      "2.11"
+    ],
+    "ACS": [
+      "2.1",
+      "3.1",
+      "3.2",
+      "3.3"
+    ],
+    "ACT": [
+      "2.1",
+      "2.2",
+      "3.2"
+    ],
+    "AIRQUAL": [
+      "2.1"
+    ],
+    "ALOGIN": [
+      "12.1",
+      "12.2",
+      "12.3"
+    ],
+    "APBSC": [
+      "9.1"
+    ],
+    "APPLAUNCHER": [
+      "3.5",
+      "3.6",
+      "3.7",
+      "3.8",
+      "3.9"
+    ],
+    "APPOBSERVER": [
+      "13.1",
+      "13.2"
+    ],
+    "AUDIOOUTPUT": [
+      "7.1",
+      "7.2",
+      "7.3",
+      "7.4"
+    ],
+    "AVSM": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "2.5",
+      "2.6",
+      "2.7",
+      "2.8",
+      "2.9",
+      "2.10",
+      "2.11",
+      "2.12",
+      "2.13",
+      "2.14",
+      "2.15",
+      "2.16",
+      "2.17",
+      "2.18",
+      "2.19",
+      "2.20",
+      "2.21"
+    ],
+    "AVSUM": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "2.5",
+      "2.6",
+      "2.7",
+      "2.8",
+      "2.9"
+    ],
+    "BDX": [
+      "1.1",
+      "1.2",
+      "1.3",
+      "1.4",
+      "1.5",
+      "1.6",
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "2.5"
+    ],
+    "BIND": [
+      "2.1",
+      "2.2",
+      "2.3"
+    ],
+    "BINFO": [
+      "2.1",
+      "2.2",
+      "3.1",
+      "3.2"
+    ],
+    "BOOL": [
+      "2.1",
+      "2.2"
+    ],
+    "BOOLCFG": [
+      "2.1",
+      "3.1",
+      "4.1",
+      "4.2",
+      "4.3",
+      "4.4",
+      "5.1",
+      "5.2",
+      "6.1"
+    ],
+    "BRBINFO": [
+      "2.1",
+      "2.2",
+      "3.1",
+      "3.2",
+      "4.1"
+    ],
+    "CADMIN": [
+      "1.1",
+      "1.2",
+      "1.3",
+      "1.4",
+      "1.5",
+      "1.6",
+      "1.7",
+      "1.8",
+      "1.9",
+      "1.10",
+      "1.11",
+      "1.12",
+      "1.13",
+      "1.14",
+      "1.15",
+      "1.16",
+      "1.17",
+      "1.18",
+      "1.19",
+      "1.22",
+      "1.25"
+    ],
+    "CC": [
+      "2.1",
+      "2.2",
+      "3.1",
+      "3.2",
+      "3.3",
+      "3.4.Simulated",
+      "4.1",
+      "4.2",
+      "4.3",
+      "4.4",
+      "4.5.Simulated",
+      "5.1",
+      "5.2",
+      "5.3",
+      "5.4.Simulated",
+      "6.1",
+      "6.2",
+      "6.3",
+      "6.4.Simulated",
+      "6.5",
+      "7.1",
+      "7.2",
+      "7.3",
+      "7.4",
+      "7.5.Simulated",
+      "8.1",
+      "9.1",
+      "9.2",
+      "9.3",
+      "9.4.Simulated",
+      "10.1"
+    ],
+    "CCTRL": [
+      "2.1",
+      "2.2",
+      "2.3"
+    ],
+    "CDOCONC": [
+      "2.1"
+    ],
+    "CGEN": [
+      "2.1",
+      "2.2",
+      "2.4",
+      "2.5",
+      "2.6",
+      "2.7",
+      "2.8",
+      "2.9",
+      "2.10",
+      "2.11"
+    ],
+    "CGENTC": [
+      "2.1",
+      "2.2",
+      "2.4",
+      "2.5",
+      "2.6",
+      "2.7",
+      "2.8",
+      "2.9",
+      "2.10",
+      "2.11"
+    ],
+    "CHANNEL": [
+      "5.1",
+      "5.2",
+      "5.3",
+      "5.4",
+      "5.5",
+      "5.6"
+    ],
+    "CHIME": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "2.5",
+      "2.6"
+    ],
+    "CLCTRL": [
+      "2.1",
+      "3.1",
+      "4.1",
+      "4.2",
+      "4.3",
+      "4.4",
+      "5.1",
+      "6.1",
+      "7.1",
+      "7.2",
+      "7.3",
+      "7.4"
+    ],
+    "CLDIM": [
+      "2.1",
+      "3.1",
+      "3.2",
+      "3.3",
+      "4.1",
+      "4.2",
+      "5.1",
+      "5.2",
+      "5.3",
+      "6.1",
+      "6.2"
+    ],
+    "CMOCONC": [
+      "2.1"
+    ],
+    "CNET": [
+      "1.4",
+      "4.1",
+      "4.2",
+      "4.3",
+      "4.4",
+      "4.5",
+      "4.6",
+      "4.9",
+      "4.10",
+      "4.11",
+      "4.11.provisional",
+      "4.12",
+      "4.12.provisional",
+      "4.13",
+      "4.14",
+      "4.15",
+      "4.16",
+      "4.20",
+      "4.21",
+      "4.22",
+      "4.23",
+      "4.25",
+      "4.26",
+      "4.27",
+      "4.28",
+      "4.29",
+      "4.30"
+    ],
+    "CNETWIFI": [
+      "1.4",
+      "4.1",
+      "4.2",
+      "4.3",
+      "4.4",
+      "4.5",
+      "4.6",
+      "4.9",
+      "4.10",
+      "4.11",
+      "4.11.provisional",
+      "4.12",
+      "4.12.provisional",
+      "4.13",
+      "4.14",
+      "4.15",
+      "4.16",
+      "4.20",
+      "4.21",
+      "4.22",
+      "4.23",
+      "4.25",
+      "4.26",
+      "4.27",
+      "4.28",
+      "4.29",
+      "4.30"
+    ],
+    "COMMTR": [
+      "2.1",
+      "3.1"
+    ],
+    "CONTENTLAUNCHER": [
+      "10.1",
+      "10.3",
+      "10.4",
+      "10.5",
+      "10.6",
+      "10.7",
+      "10.8",
+      "10.9",
+      "10.10"
+    ],
+    "DA": [
+      "1.1",
+      "1.2",
+      "1.3",
+      "1.4",
+      "1.5",
+      "1.6",
+      "1.7",
+      "1.8",
+      "1.9",
+      "1.10",
+      "1.11",
+      "1.12",
+      "1.13"
+    ],
+    "DD": [
+      "1.5",
+      "1.6",
+      "1.7",
+      "1.8",
+      "1.9",
+      "1.10",
+      "1.11",
+      "1.16",
+      "1.17",
+      "2.1",
+      "2.2",
+      "3.3",
+      "3.4",
+      "3.5",
+      "3.6",
+      "3.7",
+      "3.8",
+      "3.9",
+      "3.10",
+      "3.11",
+      "3.12",
+      "3.13",
+      "3.14",
+      "3.15",
+      "3.16",
+      "3.17",
+      "3.18",
+      "3.19",
+      "3.20",
+      "3.21",
+      "3.22",
+      "3.23",
+      "3.24",
+      "3.25",
+      "3.26",
+      "3.27"
+    ],
+    "DEM": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "2.5",
+      "2.6",
+      "2.7",
+      "2.8",
+      "2.9",
+      "2.10",
+      "2.11"
+    ],
+    "DEMM": [
+      "1.2",
+      "2.1"
+    ],
     "DESC": [
       "2.1",
       "2.2",
       "2.3"
+    ],
+    "DGETH": [
+      "2.1",
+      "2.2",
+      "3.2.Simulated"
+    ],
+    "DGGEN": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "2.5",
+      "3.1",
+      "3.2"
+    ],
+    "DGSW": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "3.2.Simulated"
+    ],
+    "DGWIFI": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "3.2.Simulated"
+    ],
+    "DISHALM": [
+      "2.1",
+      "3.1",
+      "3.2",
+      "3.3",
+      "3.4",
+      "3.5",
+      "3.6"
+    ],
+    "DISHM": [
+      "1.2",
+      "2.1"
+    ],
+    "DLOG": [
+      "2.1"
+    ],
+    "DRLK": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "2.5",
+      "2.6",
+      "2.7",
+      "2.8",
+      "2.9",
+      "2.10",
+      "2.11",
+      "2.12",
+      "2.13",
+      "3.2"
+    ],
+    "DRYERCTRL": [
+      "2.1"
+    ],
+    "DT": [
+      "1.1"
+    ],
+    "ECOINFO": [
+      "2.1",
+      "2.2"
+    ],
+    "EEM": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "2.5"
+    ],
+    "EEVSE": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "2.5",
+      "2.6",
+      "2.7",
+      "2.8",
+      "2.9",
+      "2.10"
+    ],
+    "EEVSEM": [
+      "1.2",
+      "2.1"
+    ],
+    "EGC": [
+      "2.1",
+      "2.2",
+      "2.3"
+    ],
+    "EPM": [
+      "2.1",
+      "2.2"
+    ],
+    "EPREF": [
+      "2.1"
+    ],
+    "EWATERHTR": [
+      "2.1",
+      "2.2",
+      "2.3"
+    ],
+    "FAN": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "2.5",
+      "3.1",
+      "3.2",
+      "3.3",
+      "3.4",
+      "3.5",
+      "3.5.provisional",
+      "3.6",
+      "4.1"
+    ],
+    "FLABEL": [
+      "2.1"
+    ],
+    "FLDCONC": [
+      "2.1"
+    ],
+    "FLW": [
+      "2.1",
+      "2.2"
+    ],
+    "G": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "3.2"
+    ],
+    "GC": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "2.5",
+      "2.6",
+      "2.7",
+      "2.8"
+    ],
+    "GRPKEY": [
+      "2.1",
+      "2.2",
+      "5.4"
+    ],
+    "HEPAFREMON": [
+      "2.1"
+    ],
+    "I": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "3.2"
+    ],
+    "ICDB": [
+      "1.1",
+      "1.2",
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "2.5",
+      "3.1",
+      "3.2"
+    ],
+    "ICDM": [
+      "2.1",
+      "3.1",
+      "3.2",
+      "3.3",
+      "3.4",
+      "4.1",
+      "5.1"
+    ],
+    "IDM": [
+      "1.1",
+      "1.2",
+      "1.3",
+      "1.4",
+      "1.5",
+      "2.1",
+      "2.2",
+      "2.3",
+      "3.1",
+      "3.2",
+      "4.1",
+      "4.2",
+      "4.3",
+      "4.4",
+      "5.1",
+      "5.2",
+      "6.1",
+      "6.2",
+      "6.3",
+      "6.4",
+      "7.1",
+      "8.1",
+      "9.1",
+      "10.1",
+      "10.2",
+      "10.3",
+      "10.4",
+      "10.5",
+      "10.6",
+      "10.7",
+      "11.1",
+      "12.1",
+      "13.1",
+      "14.1"
+    ],
+    "ILL": [
+      "2.1",
+      "2.2"
+    ],
+    "JFADMIN": [
+      "1.1",
+      "1.2",
+      "1.4",
+      "2.1",
+      "2.2"
+    ],
+    "JFDS": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "2.5"
+    ],
+    "KEYPADINPUT": [
+      "3.1",
+      "3.2",
+      "3.3"
+    ],
+    "LCFG": [
+      "2.1"
+    ],
+    "LOWPOWER": [
+      "2.1",
+      "2.2"
+    ],
+    "LTIME": [
+      "3.1"
+    ],
+    "LUNIT": [
+      "3.1"
+    ],
+    "LVL": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "3.1",
+      "4.1",
+      "5.1",
+      "6.1",
+      "7.1",
+      "8.1",
+      "9.1"
+    ],
+    "LWM": [
+      "1.2",
+      "2.1"
+    ],
+    "MCORE_FS": [
+      "1.1",
+      "1.2",
+      "1.3",
+      "1.4",
+      "1.5"
+    ],
+    "MEDIAINPUT": [
+      "3.10",
+      "3.11",
+      "3.12",
+      "3.13",
+      "3.14",
+      "3.15",
+      "3.16",
+      "3.17"
+    ],
+    "MEDIAPLAYBACK": [
+      "6.1",
+      "6.2",
+      "6.3",
+      "6.4",
+      "6.5",
+      "6.7",
+      "6.8",
+      "6.9",
+      "6.10",
+      "6.11",
+      "6.12"
+    ],
+    "MESS": [
+      "1.1",
+      "3.1",
+      "3.2",
+      "3.3"
+    ],
+    "MOD": [
+      "1.2",
+      "2.1",
+      "2.2",
+      "2.3",
+      "3.1",
+      "3.2",
+      "3.3",
+      "3.4"
+    ],
+    "MTRID": [
+      "2.1",
+      "3.1"
+    ],
+    "MWOCTRL": [
+      "2.1",
+      "2.2",
+      "2.4",
+      "2.5"
+    ],
+    "MWOM": [
+      "1.2"
+    ],
+    "NDOCONC": [
+      "2.1"
+    ],
+    "OCC": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "3.1",
+      "3.2"
+    ],
+    "OO": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "2.6",
+      "2.7",
+      "2.8",
+      "3.2.Simulated"
+    ],
+    "OPCREDS": [
+      "3.1",
+      "3.2",
+      "3.3",
+      "3.4",
+      "3.5",
+      "3.6",
+      "3.7",
+      "3.8",
+      "3.9"
+    ],
+    "OPSTATE": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "2.5",
+      "2.6"
+    ],
+    "OTCCM": [
+      "1.2",
+      "2.1"
+    ],
+    "OVENOPSTATE": [
+      "2.1",
+      "2.2",
+      "2.4",
+      "2.5",
+      "2.6"
+    ],
+    "OZCONC": [
+      "2.1"
+    ],
+    "PAVST": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "2.5",
+      "2.6",
+      "2.7",
+      "2.8",
+      "2.9",
+      "2.10",
+      "2.11",
+      "2.12",
+      "2.13",
+      "2.14",
+      "2.15"
+    ],
+    "PAVSTI": [
+      "1.1",
+      "1.2"
+    ],
+    "PCC": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4"
+    ],
+    "PMHCONC": [
+      "2.1"
+    ],
+    "PMICONC": [
+      "2.1"
+    ],
+    "PMKCONC": [
+      "2.1"
+    ],
+    "PRS": [
+      "2.1",
+      "2.2"
+    ],
+    "PS": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "3.1"
+    ],
+    "PSCFG": [
+      "2.1",
+      "2.2"
+    ],
+    "PWRTL": [
+      "2.1",
+      "2.2"
+    ],
+    "REFALM": [
+      "2.1",
+      "2.2",
+      "2.3"
+    ],
+    "RH": [
+      "2.1",
+      "2.2"
+    ],
+    "RNCONC": [
+      "2.1"
+    ],
+    "RR": [
+      "1.1"
+    ],
+    "RVCCLEANM": [
+      "1.2",
+      "2.1",
+      "2.2"
+    ],
+    "RVCOPSTATE": [
+      "2.1",
+      "2.3",
+      "2.4",
+      "2.5"
+    ],
+    "RVCRUNM": [
+      "1.2",
+      "2.1",
+      "2.2"
+    ],
+    "S": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "2.5",
+      "2.6",
+      "3.1"
+    ],
+    "SC": [
+      "1.1",
+      "1.2",
+      "1.3",
+      "1.4",
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "3.1",
+      "3.2",
+      "3.3",
+      "3.4",
+      "3.5",
+      "3.6",
+      "4.1",
+      "4.2",
+      "4.3",
+      "4.4",
+      "4.6",
+      "4.7",
+      "4.8",
+      "4.9",
+      "5.1",
+      "5.2",
+      "5.3",
+      "6.1",
+      "7.1",
+      "8.1",
+      "8.2",
+      "8.3",
+      "8.4",
+      "8.5",
+      "8.6",
+      "8.7"
+    ],
+    "SEAR": [
+      "1.2",
+      "1.3",
+      "1.4",
+      "1.5",
+      "1.6"
+    ],
+    "SEPR": [
+      "2.1",
+      "2.2",
+      "2.3"
+    ],
+    "SETRF": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "3.1"
+    ],
+    "SM": [
+      "1.1",
+      "1.2"
+    ],
+    "SMOKECO": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "2.5",
+      "2.6",
+      "2.7"
+    ],
+    "SOIL": [
+      "2.1",
+      "2.2"
+    ],
+    "SU": [
+      "1.1",
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "2.5",
+      "2.6",
+      "3.1",
+      "3.2",
+      "3.3",
+      "3.4",
+      "4.1"
+    ],
+    "SWTCH": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "2.5",
+      "2.6",
+      "3.2"
+    ],
+    "TCCM": [
+      "1.2",
+      "2.1"
+    ],
+    "TCTL": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "3.2",
+      "3.3"
+    ],
+    "TGTNAV": [
+      "8.1",
+      "8.2"
+    ],
+    "TIMESYNC": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "2.5",
+      "2.6",
+      "2.7",
+      "2.8",
+      "2.9",
+      "2.10",
+      "2.11",
+      "2.12",
+      "2.13",
+      "3.1"
+    ],
+    "TIMESYNCFULL": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "2.5",
+      "2.6",
+      "2.7",
+      "2.8",
+      "2.9",
+      "2.10",
+      "2.11",
+      "2.12",
+      "2.13",
+      "3.1"
+    ],
+    "TLSCERT": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "2.5",
+      "2.6",
+      "2.7",
+      "2.8",
+      "2.9",
+      "2.10",
+      "2.11",
+      "2.12",
+      "2.13"
+    ],
+    "TLSCLIENT": [
+      "2.1",
+      "3.1",
+      "3.2",
+      "3.3",
+      "3.10",
+      "3.20"
+    ],
+    "TMP": [
+      "2.1",
+      "2.2"
+    ],
+    "TSTAT": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "3.2",
+      "4.2",
+      "4.3",
+      "4.4",
+      "4.5"
+    ],
+    "TSTATMSCH": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "3.2",
+      "4.2",
+      "4.3",
+      "4.4",
+      "4.5"
+    ],
+    "TSUIC": [
+      "2.1",
+      "2.2"
+    ],
+    "TVOCCONC": [
+      "2.1"
+    ],
+    "ULABEL": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4"
+    ],
+    "VALCC": [
+      "2.1",
+      "3.1",
+      "3.2",
+      "3.3",
+      "3.4",
+      "4.1",
+      "4.2",
+      "4.3",
+      "4.4",
+      "4.5"
+    ],
+    "WAKEONLAN": [
+      "4.1"
+    ],
+    "WASHERCTRL": [
+      "2.1",
+      "2.2"
+    ],
+    "WEBRTCP": [
+      "2.8",
+      "2.9",
+      "2.10",
+      "2.11",
+      "2.12",
+      "2.13",
+      "2.14",
+      "2.15",
+      "2.16",
+      "2.17",
+      "2.18",
+      "2.19",
+      "2.20",
+      "2.21",
+      "2.22",
+      "2.23",
+      "2.24",
+      "2.25",
+      "2.33"
+    ],
+    "WHM": [
+      "1.2",
+      "2.1"
+    ],
+    "WIFINM": [
+      "2.1",
+      "2.2"
+    ],
+    "WNCV": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "2.5",
+      "3.1",
+      "3.2",
+      "3.3",
+      "3.4",
+      "3.5",
+      "4.1",
+      "4.2",
+      "4.3",
+      "4.4",
+      "4.5",
+      "6.1.Simulated",
+      "7.1.Simulated"
+    ],
+    "WebRTCP": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "2.5",
+      "2.6",
+      "2.7",
+      "2.27",
+      "2.28",
+      "2.29",
+      "2.30",
+      "2.31",
+      "2.32"
+    ],
+    "ZONEMGMT": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "2.5"
     ]
   },
+  "notApplicable": {
+    "ACL/2.11": "ACL.S.F01",
+    "ALOGIN/12.3": "ALOGIN.S & ALOGIN.S.F00",
+    "BINFO/3.2": "BINFO.S & BINFO.S.M.DeviceConfigurationChange",
+    "BRBINFO/3.2": "BRBINFO.S & BRBINFO.S.A.A0018 & BRBINFO.S.M.DeviceConfigurationChange",
+    "CC/3.4.Simulated": "CC.C",
+    "CC/4.5.Simulated": "CC.C",
+    "CC/5.4.Simulated": "CC.C",
+    "CC/6.4.Simulated": "CC.C",
+    "CC/7.5.Simulated": "CC.C",
+    "CC/9.4.Simulated": "CC.C",
+    "CGEN/2.10": "CGEN.S & CGEN.S.F00",
+    "CGEN/2.11": "CGEN.S & CGEN.S.F00",
+    "CGEN/2.5": "CGEN.S & CGEN.S.F00",
+    "CGEN/2.6": "CGEN.S & CGEN.S.F00",
+    "CGEN/2.7": "CGEN.S & CGEN.S.F00",
+    "CGEN/2.8": "CGEN.S & CGEN.S.F00",
+    "CGEN/2.9": "CGEN.S & CGEN.S.F00",
+    "CLCTRL/4.4": "CLCTRL.S & CLCTRL.S.A0000",
+    "CLCTRL/7.4": "CLCTRL.S & CLCTRL.S.A0000 & CLCTRL.S.C03.Rsp",
+    "CNET/4.1": "CNET.S.F00",
+    "CNET/4.10": "CNET.S & CNET.S.F01",
+    "CNET/4.11.provisional": "CNET.S.F00",
+    "CNET/4.12.provisional": "CNET.S.F01",
+    "CNET/4.15": "CNET.S.F00",
+    "CNET/4.16": "CNET.S.F01",
+    "CNET/4.2": "CNET.S.F01",
+    "CNET/4.22": "CNET.S.F01",
+    "CNET/4.23": "CNET.S.F00",
+    "CNET/4.25": "CNET.S.F00 & CNET.S.F03",
+    "CNET/4.26": "CNET.S.F00 & CNET.S.F03 & CNET.S.C09.Rsp",
+    "CNET/4.27": "CNET.S.F00 & CNET.S.F03 & CNET.S.C09.Rsp",
+    "CNET/4.28": "CNET.S.F00 & CNET.S.F03 & CNET.S.C09.Rsp",
+    "CNET/4.29": "CNET.S.F00 & CNET.S.F03 & CNET.S.C06.Rsp & CNET.S.C09.Rsp",
+    "CNET/4.30": "CNET.C.F00 & CNET.C.F03",
+    "CNET/4.4": "CNET.S.F00",
+    "CNET/4.5": "CNET.S.F00",
+    "CNET/4.6": "CNET.S.F01",
+    "CNET/4.9": "CNET.S.F00",
+    "CNETWIFI/4.10": "CNET.S & CNET.S.F01",
+    "CNETWIFI/4.12.provisional": "CNET.S.F01",
+    "CNETWIFI/4.16": "CNET.S.F01",
+    "CNETWIFI/4.2": "CNET.S.F01",
+    "CNETWIFI/4.22": "CNET.S.F01",
+    "CNETWIFI/4.25": "CNET.S.F00 & CNET.S.F03",
+    "CNETWIFI/4.26": "CNET.S.F00 & CNET.S.F03 & CNET.S.C09.Rsp",
+    "CNETWIFI/4.27": "CNET.S.F00 & CNET.S.F03 & CNET.S.C09.Rsp",
+    "CNETWIFI/4.28": "CNET.S.F00 & CNET.S.F03 & CNET.S.C09.Rsp",
+    "CNETWIFI/4.29": "CNET.S.F00 & CNET.S.F03 & CNET.S.C06.Rsp & CNET.S.C09.Rsp",
+    "CNETWIFI/4.3": "CNET.S.F02",
+    "CNETWIFI/4.30": "CNET.C.F00 & CNET.C.F03",
+    "CNETWIFI/4.6": "CNET.S.F01",
+    "CONTENTLAUNCHER/10.10": "CONTENTLAUNCHER.S & CONTENTLAUNCHER.S.A0003",
+    "CONTENTLAUNCHER/10.8": "CONTENTLAUNCHER.S & CONTENTLAUNCHER.S.F05",
+    "CONTENTLAUNCHER/10.9": "CONTENTLAUNCHER.S & CONTENTLAUNCHER.S.F06 & CONTENTLAUNCHER.S.C01.Rsp",
+    "DA/1.10": "MCORE.ROLE.COMMISSIONEE & OPCREDS.S & OPCREDS.S.F00 & OPCREDS.S.C02.Rsp & OPCREDS.S.C03.Tx",
+    "DA/1.11": "MCORE.ROLE.COMMISSIONER",
+    "DA/1.12": "MCORE.ROLE.COMMISSIONEE & OPCREDS.S & OPCREDS.S.F00 & OPCREDS.S.C00.Rsp & OPCREDS.S.C01.Tx & OPCREDS.S.C02.Rsp & OPCREDS.S.C03.Tx",
+    "DA/1.13": "MCORE.ROLE.COMMISSIONER",
+    "DA/1.9": "MCORE.ROLE.COMMISSIONER",
+    "DD/1.11": "MCORE.DD.CTRL_CONCATENATED_QR_CODE_1",
+    "DD/1.5": "MCORE.ROLE.COMMISSIONEE & MCORE.DD.NFC",
+    "DD/3.11": "MCORE.ROLE.COMMISSIONER & MCORE.DD.QR_COMMISSIONING & MCORE.DD.STANDARD_COMM_FLOW",
+    "DEM/2.11": "DEM.S.F07",
+    "DEM/2.9": "DEM.S.F01 & DEM.S.F02",
+    "DGETH/3.2.Simulated": "DGETH.C",
+    "DGSW/2.2": "DGSW.S.E00",
+    "DGSW/3.2.Simulated": "DGSW.C",
+    "DGWIFI/3.2.Simulated": "DGWIFI.C",
+    "DRLK/2.13": "DRLK.S.F0d",
+    "EEM/2.3": "EEM.S & EEM.S.F02 & EEM.S.F01",
+    "EEM/2.4": "EEM.S & EEM.S.F03 & EEM.S.F00",
+    "EEM/2.5": "EEM.S & EEM.S.F03 & EEM.S.F01",
+    "FAN/2.4": "FAN.S.F03",
+    "FAN/2.5": "FAN.S & FAN.S.F05",
+    "FAN/3.6": "FAN.S & FAN.S.F05",
+    "LVL/7.1": "LVL.S & LVL.S.F02",
+    "MESS/3.1": "MESS.S & MESS.S.F04",
+    "MESS/3.2": "MESS.S & MESS.S.F05",
+    "MESS/3.3": "MESS.S & MESS.S.F05 & MESS.S.E03",
+    "MOD/2.3": "MOD.S & S.S",
+    "MOD/3.1": "MOD.S.A0005",
+    "MOD/3.2": "MOD.S.A0004",
+    "MOD/3.3": "MOD.S.A0004",
+    "MOD/3.4": "MOD.S.A0004 & MOD.S.A0005 & OO.S.A4003",
+    "OO/3.2.Simulated": "OO.C",
+    "OPCREDS/3.9": "OPCREDS.S & OPCREDS.S.F00 & OPCREDS.S.C02.Rsp & OPCREDS.S.C03.Tx",
+    "PS/2.3": "PWRTL.S",
+    "REFALM/2.3": "REFALM.S & REFALM.S.M.LocalSuppress",
+    "S/2.3": "S",
+    "SC/3.5": "MCORE.ROLE.COMMISSIONER",
+    "SC/4.6": "MCORE.ROLE.COMMISSIONER & MCORE.DD.COMM_DISCOVERY",
+    "SC/4.7": "MCORE.ROLE.COMMISSIONEE & MCORE.DD.COMM_DISCOVERY",
+    "SEPR/2.3": "SEPR.S & SEPR.F00",
+    "TIMESYNC/2.10": "TIMESYNC.S.F00",
+    "TIMESYNC/2.11": "TIMESYNC.S.F00",
+    "TIMESYNC/2.12": "TIMESYNC.S.F00",
+    "TIMESYNC/2.13": "TIMESYNC.S.F03",
+    "TIMESYNC/2.3": "TIMESYNC.S & TIMESYNC.S.F03 & TIMESYNC.S.C01.Rsp & TIMESYNC.S.C00.Rsp & TIMESYNC.S.A0001 & TIMESYNC.S.A0000",
+    "TIMESYNC/2.4": "TIMESYNC.S.F00",
+    "TIMESYNC/2.5": "TIMESYNC.S.F00",
+    "TIMESYNC/2.6": "TIMESYNC.S.F01",
+    "TIMESYNC/2.7": "TIMESYNC.S.F00",
+    "TIMESYNC/2.8": "TIMESYNC.S.F00",
+    "TIMESYNC/2.9": "TIMESYNC.S.F00",
+    "TSTAT/4.4": "TSTAT.S & TSTAT.S.F0b",
+    "TSTAT/4.5": "TSTAT.S & TSTAT.S.F07",
+    "TSTATMSCH/4.4": "TSTAT.S & TSTAT.S.F0b",
+    "WEBRTCP/2.17": "WEBRTCP.S & WEBRTCP.S.C02.Rsp & WEBRTCP.S.C03.Tx & WEBRTCR.C.C01.Tx & WEBRTCP.S.C06.Rsp & AVSM.S & AVSM.S.F00 & AVSM.S.F01",
+    "WEBRTCP/2.18": "WEBRTCP.S & WEBRTCP.S.C00.Rsp & WEBRTCP.S.C01.Tx & WEBRTCR.S.C04.Rsp & WEBRTCP.S.C06.Rsp & AVSM.S & AVSM.S.F00 & AVSM.S.F01",
+    "WEBRTCP/2.19": "WEBRTCP.S & WEBRTCP.S.C00.Rsp & WEBRTCP.S.C01.Tx & WEBRTCR.S.C04.Rsp & WEBRTCP.S.C06.Rsp & AVSM.S & AVSM.S.F00 & AVSM.S.F01",
+    "WEBRTCP/2.20": "WEBRTCP.S & WEBRTCP.S.C02.Rsp & WEBRTCP.S.C03.Tx & WEBRTCR.S.C05.Rsp & WEBRTCP.S.C06.Rsp & AVSM.S & AVSM.S.F00 & AVSM.S.F01",
+    "WEBRTCP/2.21": "WEBRTCP.S & WEBRTCP.S.C02.Rsp & WEBRTCP.S.C03.Tx & WEBRTCR.C.C01.Rsp & WEBRTCR.S.C05.Rsp & WEBRTCP.S.C06.Rsp & AVSM.S & AVSM.S.F00 & AVSM.S.F01",
+    "WEBRTCP/2.24": "WEBRTCP.S & WEBRTCP.S.F02 & WEBRTCP.S.C00.Rsp & AVSM.S & AVSM.S.F00 & AVSM.S.F01",
+    "WEBRTCP/2.25": "WEBRTCP.S & WEBRTCP.S.F02 & WEBRTCP.S.C00.Rsp & AVSM.S & AVSM.S.F00 & AVSM.S.F01",
+    "WNCV/6.1.Simulated": "WNCV.C",
+    "WNCV/7.1.Simulated": "WNCV.C",
+    "ZONEMGMT/2.5": "ZONEMGMT.S & ZONEMGMT.S.F04"
+  },
   "hostSkipped": {
-    "DESC/2.1": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate"
+    "ACT/2.1": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "ACT/2.2": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "APPOBSERVER/13.1": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "BDX/1.1": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "BDX/1.3": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "BDX/1.5": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "BDX/1.6": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "BDX/2.3": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "BDX/2.4": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "BDX/2.5": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "BIND/2.2": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "BRBINFO/2.2": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "CADMIN/1.12": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "CADMIN/1.13": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "CADMIN/1.14": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "CNET/4.12": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "CNET/4.13": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "CNET/4.14": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "CNETWIFI/4.12": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "CNETWIFI/4.13": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "CNETWIFI/4.14": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "CNETWIFI/4.20": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "CNETWIFI/4.21": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "DD/1.10": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "DD/1.6": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "DD/1.7": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "DD/2.1": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "DD/3.10": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "DD/3.19": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "DD/3.22": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "DD/3.3": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "DD/3.4": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "DD/3.6": "controller role: the TH is a device commissioned over BLE without a concurrent connection; the harness image's app is built with one, and the Go controller of this leg has no BLE central: the case needs a leg of its own",
+    "DD/3.8": "controller role: the TH is a device commissioned over BLE without a concurrent connection; the harness image's app is built with one, and the Go controller of this leg has no BLE central: the case needs a leg of its own",
+    "DD/3.9": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "DESC/2.1": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "DGGEN/2.2": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "DISHALM/3.1": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "DISHALM/3.2": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "DISHALM/3.3": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "DISHALM/3.4": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "DISHALM/3.5": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "DISHALM/3.6": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "DRLK/2.10": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "G/2.3": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "GRPKEY/5.4": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "IDM/4.4": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "IDM/6.1": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "IDM/6.2": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "IDM/7.1": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "IDM/8.1": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "OPCREDS/3.6": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "PS/2.2": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "PSCFG/2.2": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "SC/1.1": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "SC/1.2": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "SC/1.3": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "SC/1.4": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "SC/2.1": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "SC/2.2": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "SC/2.3": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "SC/3.3": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "SC/4.9": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "TCCM/2.1": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "TSTATMSCH/3.2": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate"
+  },
+  "goCert": {
+    "ACT/3.2": {
+      "steps": 12,
+      "stepsSkipped": 0,
+      "source": "TC-ACT-3.2.test.ts"
+    },
+    "ALOGIN/12.2": {
+      "steps": 4,
+      "stepsSkipped": 0,
+      "source": "TC-ALOGIN-12.2.test.ts"
+    },
+    "APPLAUNCHER/3.7.1": {
+      "steps": 2,
+      "stepsSkipped": 0,
+      "source": "TC-APPLAUNCHER-3.7.1.test.ts"
+    },
+    "APPLAUNCHER/3.8.1": {
+      "steps": 2,
+      "stepsSkipped": 0,
+      "source": "TC-APPLAUNCHER-3.8.1.test.ts"
+    },
+    "APPLAUNCHER/3.9.1": {
+      "steps": 2,
+      "stepsSkipped": 0,
+      "source": "TC-APPLAUNCHER-3.9.1.test.ts"
+    },
+    "AUDIOOUTPUT/7.3": {
+      "steps": 2,
+      "stepsSkipped": 0,
+      "source": "TC-AUDIOOUTPUT-7.3.test.ts"
+    },
+    "AUDIOOUTPUT/7.4": {
+      "steps": 2,
+      "stepsSkipped": 0,
+      "source": "TC-AUDIOOUTPUT-7.4.test.ts"
+    },
+    "BDX/1.2": {
+      "steps": 2,
+      "stepsSkipped": 0,
+      "source": "TC-BDX-1.2.test.ts"
+    },
+    "BDX/1.4": {
+      "steps": 2,
+      "stepsSkipped": 0,
+      "source": "TC-BDX-1.4.test.ts"
+    },
+    "BDX/2.1": {
+      "steps": 4,
+      "stepsSkipped": 0,
+      "source": "TC-BDX-2.1.test.ts"
+    },
+    "BDX/2.2": {
+      "steps": 5,
+      "stepsSkipped": 1,
+      "source": "TC-BDX-2.2.test.ts"
+    },
+    "BIND/2.1": {
+      "steps": 12,
+      "stepsSkipped": 0,
+      "source": "TC-BIND-2.1.test.ts"
+    },
+    "BIND/2.3": {
+      "steps": 16,
+      "stepsSkipped": 5,
+      "source": "TC-BIND-2.3.test.ts"
+    },
+    "BR/4": {
+      "steps": 15,
+      "stepsSkipped": 0,
+      "source": "TC-BR-4.test.ts",
+      "role": "dut"
+    },
+    "CADMIN/1.1": {
+      "steps": 18,
+      "stepsSkipped": 1,
+      "source": "TC-CADMIN-1.1.test.ts"
+    },
+    "CADMIN/1.17": {
+      "steps": 13,
+      "stepsSkipped": 0,
+      "source": "TC-CADMIN-1.17.test.ts"
+    },
+    "CADMIN/1.18": {
+      "steps": 13,
+      "stepsSkipped": 0,
+      "source": "TC-CADMIN-1.18.test.ts"
+    },
+    "CADMIN/1.2": {
+      "steps": 18,
+      "stepsSkipped": 0,
+      "source": "TC-CADMIN-1.2.test.ts"
+    },
+    "CADMIN/1.7": {
+      "steps": 11,
+      "stepsSkipped": 3,
+      "source": "TC-CADMIN-1.7.test.ts"
+    },
+    "CADMIN/1.8": {
+      "steps": 11,
+      "stepsSkipped": 3,
+      "source": "TC-CADMIN-1.8.test.ts"
+    },
+    "CAMERA-GO/1.1": {
+      "steps": 7,
+      "stepsSkipped": 0,
+      "source": "the camera acceptance of issue 410: one WebRTC session against chip-camera-app at 043d5633, the SDP over TCP (gocert_camera_test.go)",
+      "role": "dut"
+    },
+    "CC/3.4": {
+      "steps": 9,
+      "stepsSkipped": 0,
+      "source": "TC-CC-3.4.test.ts"
+    },
+    "CC/4.5": {
+      "steps": 11,
+      "stepsSkipped": 0,
+      "source": "TC-CC-4.5.test.ts"
+    },
+    "CC/5.4": {
+      "steps": 5,
+      "stepsSkipped": 0,
+      "source": "TC-CC-5.4.test.ts"
+    },
+    "CC/6.4": {
+      "steps": 10,
+      "stepsSkipped": 0,
+      "source": "TC-CC-6.4.test.ts"
+    },
+    "CC/7.5": {
+      "steps": 11,
+      "stepsSkipped": 0,
+      "source": "TC-CC-7.5.test.ts"
+    },
+    "CC/9.4": {
+      "steps": 7,
+      "stepsSkipped": 0,
+      "source": "TC-CC-9.4.test.ts"
+    },
+    "CGENTC-GO/1.1": {
+      "steps": 3,
+      "stepsSkipped": 0,
+      "source": "the terms-and-conditions acceptance of issue 449: the commissioner reads the daemon's --tc-required requirement and fails early without the acknowledgement (gocert_tc_test.go)",
+      "role": "dut"
+    },
+    "CHANNEL/5.4": {
+      "steps": 2,
+      "stepsSkipped": 0,
+      "source": "TC-CHANNEL-5.4.test.ts"
+    },
+    "CHANNEL/5.5": {
+      "steps": 2,
+      "stepsSkipped": 0,
+      "source": "TC-CHANNEL-5.5.test.ts"
+    },
+    "CHANNEL/5.6": {
+      "steps": 2,
+      "stepsSkipped": 0,
+      "source": "TC-CHANNEL-5.6.test.ts"
+    },
+    "CNET/4.20": {
+      "steps": 7,
+      "stepsSkipped": 0,
+      "source": "TC-CNET-4.20.test.ts"
+    },
+    "CNET/4.21": {
+      "steps": 7,
+      "stepsSkipped": 0,
+      "source": "TC-CNET-4.21.test.ts"
+    },
+    "CONTENTLAUNCHER/10.4": {
+      "steps": 2,
+      "stepsSkipped": 0,
+      "source": "TC-CONTENTLAUNCHER-10.4.test.ts"
+    },
+    "CONTENTLAUNCHER/10.6": {
+      "steps": 2,
+      "stepsSkipped": 0,
+      "source": "TC-CONTENTLAUNCHER-10.6.test.ts"
+    },
+    "DA/1.3": {
+      "steps": 12,
+      "stepsSkipped": 0,
+      "source": "TC-DA-1.3.test.ts",
+      "role": "dut"
+    },
+    "DA/1.4": {
+      "steps": 6,
+      "stepsSkipped": 0,
+      "source": "TC-DA-1.4.test.ts",
+      "role": "dut"
+    },
+    "DA/1.6": {
+      "steps": 6,
+      "stepsSkipped": 1,
+      "source": "connectedhomeip `Test_TC_DA_1_6.yaml`",
+      "role": "dut"
+    },
+    "DA/1.8": {
+      "steps": 1,
+      "stepsSkipped": 0,
+      "source": "TC-DA-1.8.test.ts",
+      "role": "dut"
+    },
+    "DA/1.9": {
+      "steps": 7,
+      "stepsSkipped": 0,
+      "source": "TC-DA-1.9.test.ts",
+      "prompts": 7,
+      "role": "dut"
+    },
+    "DD/1.8": {
+      "steps": 7,
+      "stepsSkipped": 0,
+      "source": "TC-DD-1.8.test.ts",
+      "role": "dut"
+    },
+    "DD/1.9": {
+      "steps": 2,
+      "stepsSkipped": 0,
+      "source": "TC-DD-1.9.test.ts",
+      "role": "dut"
+    },
+    "DD/2.2": {
+      "steps": 1,
+      "stepsSkipped": 7,
+      "source": "TC-DD-2.2.test.ts",
+      "role": "dut"
+    },
+    "DD/3.11": {
+      "steps": 6,
+      "stepsSkipped": 4,
+      "source": "TC-DD-3.11.test.ts",
+      "role": "dut"
+    },
+    "DD/3.12": {
+      "steps": 7,
+      "stepsSkipped": 5,
+      "source": "TC-DD-3.12.test.ts",
+      "role": "dut"
+    },
+    "DD/3.13": {
+      "steps": 7,
+      "stepsSkipped": 5,
+      "source": "TC-DD-3.13.test.ts",
+      "role": "dut"
+    },
+    "DD/3.14": {
+      "steps": 10,
+      "stepsSkipped": 2,
+      "source": "TC-DD-3.14.test.ts",
+      "role": "dut"
+    },
+    "DD/3.15": {
+      "steps": 4,
+      "stepsSkipped": 0,
+      "source": "TC-DD-3.15.test.ts",
+      "role": "dut"
+    },
+    "DD/3.16": {
+      "steps": 11,
+      "stepsSkipped": 0,
+      "source": "TC-DD-3.16.test.ts",
+      "role": "dut"
+    },
+    "DD/3.17": {
+      "steps": 15,
+      "stepsSkipped": 0,
+      "source": "TC-DD-3.17.test.ts",
+      "role": "dut"
+    },
+    "DD/3.18": {
+      "steps": 9,
+      "stepsSkipped": 0,
+      "source": "TC-DD-3.18.test.ts"
+    },
+    "DD/3.20": {
+      "steps": 8,
+      "stepsSkipped": 0,
+      "source": "TC-DD-3.20.test.ts"
+    },
+    "DD/3.21": {
+      "steps": 5,
+      "stepsSkipped": 0,
+      "source": "TC-DD-3.21.test.ts"
+    },
+    "DD/3.5": {
+      "steps": 10,
+      "stepsSkipped": 4,
+      "source": "TC-DD-3.5.test.ts",
+      "role": "dut"
+    },
+    "DD/3.7": {
+      "steps": 5,
+      "stepsSkipped": 2,
+      "source": "connectedhomeip `Test_TC_DD_3_7.yaml`",
+      "role": "dut"
+    },
+    "DGSW/3.2": {
+      "steps": 2,
+      "stepsSkipped": 0,
+      "source": "TC-DGSW-3.2.test.ts"
+    },
+    "DGTHREAD/3.4": {
+      "steps": 3,
+      "stepsSkipped": 0,
+      "source": "TC-DGTHREAD-3.4.test.ts",
+      "role": "dut"
+    },
+    "DGWIFI/3.2": {
+      "steps": 2,
+      "stepsSkipped": 0,
+      "source": "TC-DGWIFI-3.2.test.ts"
+    },
+    "DRLK/3.2": {
+      "steps": 20,
+      "stepsSkipped": 0,
+      "source": "TC-DRLK-3.2.test.ts"
+    },
+    "G/3.2": {
+      "steps": 5,
+      "stepsSkipped": 0,
+      "source": "TC-G-3.2.test.ts"
+    },
+    "I/3.2": {
+      "steps": 4,
+      "stepsSkipped": 0,
+      "source": "TC-I-3.2.test.ts"
+    },
+    "ICDB/1.3": {
+      "steps": 5,
+      "stepsSkipped": 0,
+      "source": "TC-ICDB-1.3.test.ts",
+      "role": "dut"
+    },
+    "ICDM/6.1": {
+      "steps": 4,
+      "stepsSkipped": 0,
+      "source": "TC-ICDM-6.1.test.ts",
+      "role": "dut"
+    },
+    "IDM/1.1": {
+      "steps": 2,
+      "stepsSkipped": 1,
+      "source": "TC-IDM-1.1.test.ts"
+    },
+    "IDM/1.3": {
+      "steps": 3,
+      "stepsSkipped": 4,
+      "source": "TC-IDM-1.3.test.ts"
+    },
+    "IDM/2.1": {
+      "steps": 21,
+      "stepsSkipped": 0,
+      "source": "TC-IDM-2.1.test.ts"
+    },
+    "IDM/3.1": {
+      "steps": 14,
+      "stepsSkipped": 1,
+      "source": "TC-IDM-3.1.test.ts"
+    },
+    "IDM/4.1": {
+      "steps": 8,
+      "stepsSkipped": 2,
+      "source": "TC-IDM-4.1.test.ts"
+    },
+    "IDM/5.1": {
+      "steps": 2,
+      "stepsSkipped": 1,
+      "source": "TC-IDM-5.1.test.ts"
+    },
+    "IDM/6.3": {
+      "steps": 1,
+      "stepsSkipped": 0,
+      "source": "TC-IDM-6.3.test.ts"
+    },
+    "IDM/6.4": {
+      "steps": 2,
+      "stepsSkipped": 4,
+      "source": "TC-IDM-6.4.test.ts"
+    },
+    "KEYPADINPUT/3.1": {
+      "steps": 2,
+      "stepsSkipped": 0,
+      "source": "TC-KEYPADINPUT-3.1.test.ts"
+    },
+    "LOWPOWER/2.2": {
+      "steps": 2,
+      "stepsSkipped": 0,
+      "source": "TC-LOWPOWER-2.2.test.ts"
+    },
+    "LVL/8.1": {
+      "steps": 2,
+      "stepsSkipped": 0,
+      "source": "TC-LVL-8.1.test.ts"
+    },
+    "MEDIAINPUT/3.14": {
+      "steps": 2,
+      "stepsSkipped": 0,
+      "source": "TC-MEDIAINPUT-3.14.test.ts"
+    },
+    "MEDIAINPUT/3.15": {
+      "steps": 2,
+      "stepsSkipped": 0,
+      "source": "TC-MEDIAINPUT-3.15.test.ts"
+    },
+    "MEDIAINPUT/3.16": {
+      "steps": 2,
+      "stepsSkipped": 0,
+      "source": "TC-MEDIAINPUT-3.16.test.ts"
+    },
+    "MEDIAINPUT/3.17": {
+      "steps": 2,
+      "stepsSkipped": 0,
+      "source": "TC-MEDIAINPUT-3.17.test.ts"
+    },
+    "MEDIAPLAYBACK/6.10": {
+      "steps": 4,
+      "stepsSkipped": 0,
+      "source": "TC-MEDIAPLAYBACK-6.10.test.ts"
+    },
+    "MEDIAPLAYBACK/6.5": {
+      "steps": 4,
+      "stepsSkipped": 0,
+      "source": "TC-MEDIAPLAYBACK-6.5.test.ts"
+    },
+    "MEDIAPLAYBACK/6.7": {
+      "steps": 7,
+      "stepsSkipped": 0,
+      "source": "TC-MEDIAPLAYBACK-6.7.test.ts"
+    },
+    "MOD/2.2": {
+      "steps": 3,
+      "stepsSkipped": 0,
+      "source": "TC-MOD-2.2.test.ts"
+    },
+    "OO/3.2": {
+      "steps": 7,
+      "stepsSkipped": 0,
+      "source": "TC-OO-3.2.test.ts"
+    },
+    "OPCREDS/3.3": {
+      "steps": 19,
+      "stepsSkipped": 0,
+      "source": "TC-OPCREDS-3.3.test.ts",
+      "role": "dut"
+    },
+    "S/3.1": {
+      "steps": 9,
+      "stepsSkipped": 0,
+      "source": "TC-S-3.1.test.ts"
+    },
+    "SC/2.4": {
+      "steps": 5,
+      "stepsSkipped": 0,
+      "source": "connectedhomeip `Test_TC_SC_2_4.yaml`",
+      "role": "dut"
+    },
+    "SC/3.5": {
+      "steps": 17,
+      "stepsSkipped": 0,
+      "source": "TC-SC-3.5.test.ts",
+      "prompts": 5,
+      "role": "dut"
+    },
+    "SC/4.2": {
+      "steps": 3,
+      "stepsSkipped": 0,
+      "source": "TC-SC-4.2.test.ts"
+    },
+    "SC/4.4": {
+      "steps": 4,
+      "stepsSkipped": 0,
+      "source": "connectedhomeip `Test_TC_SC_4_4.yaml`",
+      "role": "dut"
+    },
+    "SC/4.8": {
+      "steps": 4,
+      "stepsSkipped": 0,
+      "source": "TC-SC-4.8.test.ts"
+    },
+    "SC/5.3": {
+      "steps": 5,
+      "stepsSkipped": 3,
+      "source": "TC-SC-5.3.test.ts"
+    },
+    "SC/6.1": {
+      "steps": 8,
+      "stepsSkipped": 3,
+      "source": "TC-SC-6.1.test.ts"
+    },
+    "SC/8.1": {
+      "steps": 1,
+      "stepsSkipped": 0,
+      "source": "TC-SC-8.1.test.ts"
+    },
+    "SC/8.2": {
+      "steps": 1,
+      "stepsSkipped": 0,
+      "source": "TC-SC-8.2.test.ts"
+    },
+    "SC/8.3": {
+      "steps": 2,
+      "stepsSkipped": 0,
+      "source": "TC-SC-8.3.test.ts"
+    },
+    "SC/8.4": {
+      "steps": 3,
+      "stepsSkipped": 0,
+      "source": "TC-SC-8.4.test.ts"
+    },
+    "SC/8.5": {
+      "steps": 2,
+      "stepsSkipped": 0,
+      "source": "TC-SC-8.5.test.ts"
+    },
+    "SC/8.6": {
+      "steps": 2,
+      "stepsSkipped": 0,
+      "source": "TC-SC-8.6.test.ts"
+    },
+    "SC/8.7": {
+      "steps": 2,
+      "stepsSkipped": 0,
+      "source": "TC-SC-8.7.test.ts"
+    },
+    "SU/1.1": {
+      "steps": 2,
+      "stepsSkipped": 0,
+      "source": "TC-SU-1.1.test.ts"
+    },
+    "SU/2.1": {
+      "steps": 3,
+      "stepsSkipped": 1,
+      "source": "TC-SU-2.1.test.ts"
+    },
+    "SU/2.2": {
+      "steps": 4,
+      "stepsSkipped": 4,
+      "source": "TC-SU-2.2.test.ts"
+    },
+    "SU/2.3": {
+      "steps": 3,
+      "stepsSkipped": 3,
+      "source": "TC-SU-2.3.test.ts"
+    },
+    "SU/2.4": {
+      "steps": 2,
+      "stepsSkipped": 0,
+      "source": "TC-SU-2.4.test.ts"
+    },
+    "SU/2.5": {
+      "steps": 3,
+      "stepsSkipped": 3,
+      "source": "TC-SU-2.5.test.ts"
+    },
+    "SU/2.6": {
+      "steps": 2,
+      "stepsSkipped": 1,
+      "source": "TC-SU-2.6.test.ts"
+    },
+    "SU/2.7": {
+      "steps": 6,
+      "stepsSkipped": 2,
+      "source": "TC-SU-2.7.test.ts"
+    },
+    "SU/3.1": {
+      "steps": 2,
+      "stepsSkipped": 0,
+      "source": "TC-SU-3.1.test.ts"
+    },
+    "SU/3.2": {
+      "steps": 5,
+      "stepsSkipped": 2,
+      "source": "TC-SU-3.2.test.ts"
+    },
+    "SU/3.3": {
+      "steps": 4,
+      "stepsSkipped": 2,
+      "source": "TC-SU-3.3.test.ts"
+    },
+    "SU/3.4": {
+      "steps": 3,
+      "stepsSkipped": 1,
+      "source": "TC-SU-3.4.test.ts"
+    },
+    "SU/4.1": {
+      "steps": 9,
+      "stepsSkipped": 0,
+      "source": "TC-SU-4.1.test.ts"
+    },
+    "SWTCH/3.2": {
+      "steps": 15,
+      "stepsSkipped": 8,
+      "source": "TC-SWTCH-3.2.test.ts"
+    },
+    "TBRM/3.1": {
+      "steps": 5,
+      "stepsSkipped": 0,
+      "source": "TC-TBRM-3.1.test.ts",
+      "role": "dut"
+    },
+    "TGTNAV/8.2": {
+      "steps": 2,
+      "stepsSkipped": 0,
+      "source": "TC-TGTNAV-8.2.test.ts"
+    },
+    "TSTAT/3.2": {
+      "steps": 3,
+      "stepsSkipped": 0,
+      "source": "TC-TSTAT-3.2.test.ts"
+    },
+    "WEBRTCR/2.1": {
+      "steps": 5,
+      "stepsSkipped": 0,
+      "source": "TC-WEBRTCR-2.1.test.ts",
+      "prompts": 2,
+      "role": "dut"
+    },
+    "WEBRTCR/2.2": {
+      "steps": 5,
+      "stepsSkipped": 0,
+      "source": "TC-WEBRTCR-2.2.test.ts",
+      "prompts": 2,
+      "role": "dut"
+    },
+    "WEBRTCR/2.3": {
+      "steps": 2,
+      "stepsSkipped": 0,
+      "source": "TC-WEBRTCR-2.3.test.ts",
+      "prompts": 2,
+      "role": "dut"
+    },
+    "WEBRTCR/2.4": {
+      "steps": 2,
+      "stepsSkipped": 0,
+      "source": "TC-WEBRTCR-2.4.test.ts",
+      "prompts": 2,
+      "role": "dut"
+    },
+    "WEBRTCR/2.5": {
+      "steps": 8,
+      "stepsSkipped": 0,
+      "source": "TC-WEBRTCR-2.5.test.ts",
+      "prompts": 6,
+      "role": "dut"
+    },
+    "WEBRTCR/2.6": {
+      "steps": 5,
+      "stepsSkipped": 0,
+      "source": "TC-WEBRTCR-2.6.test.ts",
+      "prompts": 2,
+      "role": "dut"
+    },
+    "WEBRTCR/2.7": {
+      "steps": 5,
+      "stepsSkipped": 0,
+      "source": "TC-WEBRTCR-2.7.test.ts",
+      "prompts": 2,
+      "role": "dut"
+    },
+    "WNCV/6.1": {
+      "steps": 4,
+      "stepsSkipped": 0,
+      "source": "TC-WNCV-6.1.test.ts"
+    },
+    "WNCV/7.1": {
+      "steps": 2,
+      "stepsSkipped": 1,
+      "source": "TC-WNCV-7.1.test.ts"
+    }
+  },
+  "startUncommissioned": {
+    "ICDB/2.1": true,
+    "ICDB/2.2": true,
+    "ICDB/2.3": true,
+    "ICDB/2.4": true,
+    "ICDB/2.5": true
   }
 }

@@ -4096,7 +4096,7 @@ docs/adr/0038-operational-keystore-port.md	aba8bef3b00e	0
 docs/adr/0039-matter-versions.md	2cd12bc0fd46	0
 docs/adr/README.md	c1da9d5f3167	0
 docs/architecture.md	72d1b342f30e	0
-docs/certifiability.md	e66efe1c8d7e	0
+docs/certifiability.md	2409b7996893	0
 docs/chip-datamodel-crosscheck.md	af363fa50035	0
 docs/concept-v13-roadmap-extension.md	7228bee8e511	0
 docs/getting-started/controller.md	1cd1e58f2d54	0
@@ -4916,7 +4916,7 @@ internal/chiptool/suite_test.go	6a6b567c47a9	0
 internal/chiptool/surface_families_test.go	2dc93613a7f4	0
 internal/chiptool/testdata/blecases_driver.py	30308bd6f15e	0
 internal/chiptool/testdata/blewifi_driver.py	dd91049cab9e	0
-internal/chiptool/testdata/chip-cases.golden.json	a66df06ec509	0
+internal/chiptool/testdata/chip-cases.golden.json	ef2c0aaa3825	0
 internal/chiptool/testdata/chip-prefixes.json	241e4a5c630a	0
 internal/chiptool/testdata/gen_pics.py	f29436476a86	0
 internal/chiptool/testdata/matterjs-cert-cases.json	683a79ad76b8	0

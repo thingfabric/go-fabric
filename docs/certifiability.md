@@ -895,12 +895,169 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:69da7e65a1ca93a6ca6d8a
 
 | Family | Cases | Passed at 1.7 | Passed at 1.6 |
 | --- | ---: | ---: | ---: |
+| ACE | 10 | 10 | 10 |
+| ACL | 11 | 10 | 10 |
+| BINFO | 4 | 3 | 3 |
+| BRBINFO | 5 | 2 | 2 |
+| CADMIN | 21 | 12 | 12 |
+| CGEN | 10 | 3 | 3 |
+| CGENTC | 10 | 10 | 10 |
+| CNET | 27 | 2 | 2 |
+| CNETWIFI | 27 | 6 | 6 |
+| DA | 13 | 4 | 4 |
+| DD | 36 | 2 | 2 |
 | DESC | 3 | 2 | 2 |
-| **all** | **3** | **2** | **2** |
+| DGGEN | 7 | 6 | 6 |
+| DT | 1 | 1 | 1 |
+| G | 5 | 2 | 2 |
+| GC | 8 | 8 | 8 |
+| GRPKEY | 3 | 2 | 2 |
+| IDM | 34 | 19 | 20 |
+| OPCREDS | 9 | 6 | 6 |
+| RR | 1 | 1 | 1 |
+| SC | 34 | 16 | 16 |
+| SM | 2 | 2 | 2 |
+| TIMESYNC | 14 | 3 | 3 |
+| TIMESYNCFULL | 14 | 14 | 14 |
+| DLOG | 1 | 1 | 1 |
+| ICDM | 7 | 7 | 7 |
+| ICDB | 9 | 9 | 9 |
+| SU | 12 | 4 | 4 |
+| BDX | 11 | 0 | 0 |
+| BIND | 3 | 0 | 0 |
+| FLABEL | 1 | 1 | 1 |
+| ULABEL | 4 | 4 | 4 |
+| LCFG | 1 | 1 | 1 |
+| LTIME | 1 | 1 | 1 |
+| LUNIT | 1 | 1 | 1 |
+| DGSW | 4 | 2 | 2 |
+| DGETH | 3 | 2 | 2 |
+| DGWIFI | 4 | 3 | 3 |
+| ACT | 3 | 0 | 0 |
+| PSCFG | 2 | 1 | 1 |
+| ECOINFO | 2 | 2 | 2 |
+| CCTRL | 3 | 3 | 3 |
+| MCORE_FS | 5 | 5 | 5 |
+| ACFREMON | 1 | 1 | 1 |
+| BOOL | 2 | 2 | 2 |
+| BOOLCFG | 9 | 9 | 9 |
+| CDOCONC | 1 | 1 | 1 |
+| CMOCONC | 1 | 1 | 1 |
+| AIRQUAL | 1 | 1 | 1 |
+| PMICONC | 1 | 1 | 1 |
+| PMKCONC | 1 | 1 | 1 |
+| FLDCONC | 1 | 1 | 1 |
+| NDOCONC | 1 | 1 | 1 |
+| OZCONC | 1 | 1 | 1 |
+| PMHCONC | 1 | 1 | 1 |
+| RNCONC | 1 | 1 | 1 |
+| TVOCCONC | 1 | 1 | 1 |
+| SOIL | 2 | 2 | 2 |
+| CLCTRL | 12 | 10 | 7 |
+| CLDIM | 11 | 11 | 6 |
+| CC | 31 | 21 | 21 |
+| DRLK | 14 | 11 | 11 |
+| EPREF | 1 | 1 | 1 |
+| EWATERHTR | 3 | 3 | 3 |
+| MTRID | 2 | 2 | 2 |
+| SETRF | 4 | 4 | 4 |
+| SEPR | 3 | 2 | 2 |
+| COMMTR | 2 | 2 | 2 |
+| EEM | 5 | 2 | 2 |
+| EPM | 2 | 2 | 2 |
+| PWRTL | 2 | 1 | 1 |
+| EGC | 3 | 3 | 3 |
+| DEM | 11 | 9 | 9 |
+| DEMM | 2 | 2 | 2 |
+| EEVSE | 10 | 10 | 10 |
+| EEVSEM | 2 | 2 | 2 |
+| FAN | 13 | 10 | 10 |
+| HEPAFREMON | 1 | 1 | 1 |
+| FLW | 2 | 1 | 1 |
+| I | 5 | 4 | 4 |
+| LVL | 10 | 8 | 8 |
+| LWM | 2 | 2 | 2 |
+| WASHERCTRL | 2 | 2 | 2 |
+| DRYERCTRL | 1 | 1 | 1 |
+| MOD | 8 | 2 | 2 |
+| OCC | 5 | 5 | 5 |
+| ILL | 2 | 2 | 2 |
+| PRS | 2 | 2 | 2 |
+| ACS | 4 | 3 | 3 |
+| WIFINM | 2 | 2 | 2 |
+| OO | 8 | 5 | 5 |
+| OPSTATE | 6 | 6 | 6 |
+| PCC | 4 | 4 | 4 |
+| PS | 4 | 2 | 2 |
+| RH | 2 | 1 | 1 |
+| RVCCLEANM | 3 | 3 | 3 |
+| RVCOPSTATE | 4 | 4 | 4 |
+| TCCM | 2 | 1 | 1 |
+| TCTL | 5 | 5 | 5 |
+| DISHALM | 7 | 1 | 1 |
+| DISHM | 2 | 2 | 2 |
+| REFALM | 3 | 2 | 2 |
+| OVENOPSTATE | 5 | 5 | 5 |
+| OTCCM | 2 | 2 | 2 |
+| MWOCTRL | 4 | 4 | 4 |
+| MWOM | 1 | 1 | 1 |
+| RVCRUNM | 3 | 3 | 3 |
+| S | 7 | 5 | 5 |
+| SEAR | 5 | 5 | 5 |
+| SMOKECO | 7 | 7 | 7 |
+| SWTCH | 7 | 4 | 4 |
+| TMP | 2 | 1 | 1 |
+| TSTAT | 8 | 5 | 5 |
+| TSTATMSCH | 8 | 6 | 6 |
+| TSUIC | 2 | 2 | 2 |
+| VALCC | 10 | 10 | 10 |
+| WHM | 2 | 2 | 2 |
+| WNCV | 17 | 15 | 15 |
+| ALOGIN | 3 | 1 | 1 |
+| APBSC | 1 | 1 | 1 |
+| APPLAUNCHER | 5 | 5 | 5 |
+| APPOBSERVER | 2 | 1 | 1 |
+| AUDIOOUTPUT | 4 | 2 | 2 |
+| CHANNEL | 6 | 3 | 3 |
+| CONTENTLAUNCHER | 9 | 4 | 4 |
+| KEYPADINPUT | 3 | 2 | 2 |
+| LOWPOWER | 2 | 1 | 1 |
+| MEDIAINPUT | 8 | 4 | 4 |
+| MEDIAPLAYBACK | 11 | 7 | 5 |
+| TGTNAV | 2 | 1 | 1 |
+| WAKEONLAN | 1 | 1 | 1 |
+| MESS | 4 | 0 | 0 |
+| TLSCERT | 13 | 13 | 13 |
+| TLSCLIENT | 6 | 6 | 6 |
+| WEBRTCP | 19 | 9 | 9 |
+| WebRTCP | 13 | 13 | 13 |
+| AVSM | 21 | 21 | 21 |
+| AVSUM | 9 | 9 | 9 |
+| ZONEMGMT | 5 | 4 | 4 |
+| PAVST | 15 | 13 | 13 |
+| PAVSTI | 2 | 2 | 2 |
+| CHIME | 6 | 6 | 6 |
+| JFADMIN | 5 | 1 | 1 |
+| JFDS | 5 | 0 | 0 |
+| **all** | **910** | **604** | **595** |
 
-Not run at 1.7: ACE, ACL, BINFO, BRBINFO, CADMIN, CGEN, CGENTC, CNET, CNETWIFI, DA, DD, DGGEN, DT, G, GC, GRPKEY, IDM, OPCREDS, RR, SC, SM, TIMESYNC, TIMESYNCFULL, DLOG, ICDM, ICDB, SU, BDX, BIND, FLABEL, ULABEL, LCFG, LTIME, LUNIT, DGSW, DGETH, DGWIFI, ACT, PSCFG, ECOINFO, CCTRL, MCORE_FS, ACFREMON, BOOL, BOOLCFG, CDOCONC, CMOCONC, AIRQUAL, PMICONC, PMKCONC, FLDCONC, NDOCONC, OZCONC, PMHCONC, RNCONC, TVOCCONC, SOIL, CLCTRL, CLDIM, CC, DRLK, EPREF, EWATERHTR, MTRID, SETRF, SEPR, COMMTR, EEM, EPM, PWRTL, EGC, DEM, DEMM, EEVSE, EEVSEM, FAN, HEPAFREMON, FLW, I, LVL, LWM, WASHERCTRL, DRYERCTRL, MOD, OCC, ILL, PRS, ACS, WIFINM, OO, OPSTATE, PCC, PS, RH, RVCCLEANM, RVCOPSTATE, TCCM, TCTL, DISHALM, DISHM, REFALM, OVENOPSTATE, OTCCM, MWOCTRL, MWOM, RVCRUNM, S, SEAR, SMOKECO, SWTCH, TMP, TSTAT, TSTATMSCH, TSUIC, VALCC, WHM, WNCV, ALOGIN, APBSC, APPLAUNCHER, APPOBSERVER, AUDIOOUTPUT, CHANNEL, CONTENTLAUNCHER, KEYPADINPUT, LOWPOWER, MEDIAINPUT, MEDIAPLAYBACK, TGTNAV, WAKEONLAN, MESS, TLSCERT, TLSCLIENT, WEBRTCP, WebRTCP, AVSM, AVSUM, ZONEMGMT, PAVST, PAVSTI, CHIME, JFADMIN, JFDS, TBRM, DGTHREAD, THNETDIR.
+Not run at 1.7: TBRM, DGTHREAD, THNETDIR.
 
-Every case has the result it has at 1.6.
+#### Cases whose result is not that of 1.6
+
+| Case | At 1.6 | At 1.7 |
+| --- | --- | --- |
+| IDM/9.1 | passed | (c) harness: at 1.7 the case fails a DUT that accepts a value out of bounds, and it counts every response that states no IM status as an acceptance unless its Status field is CONSTRAINT_ERROR (idm_support.py:1653-1667 at 043d5633): the 0x85 in the Status field of DoorLock's GetWeekDayScheduleResponse, GetYearDayScheduleResponse and GetHolidayScheduleResponse too. connectedhomeip's own server and matter.js answer the same way; connectedhomeip issue 75104, read again at every harness lift. It ends in step 1: step 2, the constraints of writable attributes, is not measured at 1.7 (runs, and fails as recorded) |
+| CLCTRL/7.1 | not applicable: `CLCTRL.S & CLCTRL.S.F00 & CLCTRL.S.C03.Rsp` is false for the daemon | passed |
+| CLCTRL/7.2 | not applicable: `CLCTRL.S & CLCTRL.S.F01 & CLCTRL.S.C03.Rsp` is false for the daemon | passed |
+| CLCTRL/7.3 | not applicable: `CLCTRL.S & CLCTRL.S.C03.Rsp` is false for the daemon | passed |
+| CLDIM/5.1 | not applicable: `CLDIM.S & CLDIM.S.F00 & CLDIM.S.C02.Rsp` is false for the daemon | passed |
+| CLDIM/5.2 | not applicable: `CLDIM.S & CLDIM.S.F01 & CLDIM.S.C02.Rsp` is false for the daemon | passed |
+| CLDIM/5.3 | not applicable: `CLDIM.S & CLDIM.S.C02.Rsp` is false for the daemon | passed |
+| CLDIM/6.1 | not applicable: `CLDIM.S & CLDIM.S.F00 & CLDIM.S.C03.Rsp` is false for the daemon | passed |
+| CLDIM/6.2 | not applicable: `CLDIM.S & CLDIM.S.F00 & CLDIM.S.C03.Rsp` is false for the daemon | passed |
+| MEDIAPLAYBACK/6.11 | not applicable: `MEDIAPLAYBACK.S & MEDIAPLAYBACK.S.A000b` is false for the daemon | passed |
+| MEDIAPLAYBACK/6.12 | not applicable: `MEDIAPLAYBACK.S & MEDIAPLAYBACK.S.A000c` is false for the daemon | passed |
 
 <!-- END GENERATED -->
 
