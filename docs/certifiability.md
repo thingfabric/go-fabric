@@ -872,8 +872,9 @@ passed to make a run green.
 Two differences are deliberate:
 
 - Groups is the full server at revision 4 at 1.7 as well (`BD-Matter-Preview17-Groups` in
-  `notes/parity/by_design.md`, [ADR 0039](./adr/0039-matter-versions.md)). A case that wants the
-  revision 1.7 gives the cluster fails.
+  `notes/parity/by_design.md`, [ADR 0039](./adr/0039-matter-versions.md)), which is not the revision
+  1.7 gives the cluster. A pass of the case that compares revisions (TC-IDM-10.3) is therefore no
+  statement about Groups.
 - The Go-TH cases follow matter.js's cases, which describe 1.6. The groups run at 1.7 as a
   regression of the Go controller; their results are not part of this block.
 

@@ -43,8 +43,8 @@ var harnessExtensions = []string{
 }
 
 // compositionArgs are the flags that decide which device the harness's daemon
-// is: those every daemon carries, then the variant's and the version's. has says whether the
-// binary knows a flag.
+// is: those every daemon carries, then the variant's
+// and the version's. has says whether the binary knows a flag.
 //
 // Every daemon of the suite carries --wifi and --media, not only the families
 // that need them: the PICS slices are generated once from one daemon
@@ -121,7 +121,8 @@ var reServerCode = regexp.MustCompile(`^([A-Z0-9]+)\.S$`)
 var picsOmitted = []uint32{0x0029, 0x002A}
 
 // TestCommittedSlicesMatchComposition holds, per version with a recorded run
-// (fixtureDir), testdata/pics/ and every testdata/pics-<variant>/ to the device they were generated from, without the
+// (fixtureDir), testdata/pics/ and every testdata/pics-<variant>/ to the device
+// they were generated from, without the
 // harness: the daemon prints the endpoints it assembles with the flags of a
 // composition (--dump-surface), and each has to have its slice, each slice its
 // endpoint, and the two the same server clusters. A slice of an endpoint the
@@ -147,9 +148,8 @@ func TestCommittedSlicesMatchComposition(t *testing.T) {
 	}
 }
 
-// checkCommittedSlices holds the slices of one version. Of a preview, a
-// variant without slices of its own that differs from the default is one whose
-// families have not run at that version, and is skipped.
+// checkCommittedSlices holds the slices of one version, those of every
+// composition [recordedVariants] names.
 func checkCommittedSlices(t *testing.T, bin string, v surface.Version) {
 	t.Helper()
 	defaults := readSliceDir(t, picsDir(v, ""))
@@ -162,28 +162,50 @@ func checkCommittedSlices(t *testing.T, bin string, v surface.Version) {
 			t.Errorf("%s belongs to no daemon variant (daemonVariants)", d)
 		}
 	}
-	for _, variant := range append([]string{""}, slices.Sorted(maps.Keys(daemonVariants))...) {
+	for _, variant := range append([]string{""}, recordedVariants(t, v)...) {
 		t.Run("variant="+variant, func(t *testing.T) {
 			t.Parallel()
-			var own map[uint16]map[string]string
-			if variant != "" {
-				own = readSliceDir(t, picsDir(v, variant))
-			}
-			problems := sliceProblems(servedClusters(t, bin, v, variant), defaults, own)
-			if v != surface.Matter16 && variant != "" && len(own) == 0 && len(problems) > 0 {
-				t.Skipf("no run of the %s families is recorded at Matter %s", variant, v)
-			}
-			why, known := staleSlices[variant]
-			switch {
-			case known && len(problems) == 0:
-				t.Errorf("the slices match the composition again: remove the row of staleSlices (%s)", why)
-			case known:
-				t.Logf("known: %s\n%s", why, strings.Join(problems, "\n"))
-			case len(problems) > 0:
-				t.Errorf("the committed PICS slices are not this composition's; an update run writes them "+
-					"(make chiptool-fixtures-apply):\n%s", strings.Join(problems, "\n"))
-			}
+			checkVariantSlices(t, bin, v, variant, defaults)
 		})
+	}
+}
+
+// recordedVariants are the compositions a version's slices are held for: every
+// one at 1.6. Of a preview whose families have not all run, only those of the
+// families its golden file has.
+func recordedVariants(t *testing.T, v surface.Version) []string {
+	t.Helper()
+	if v == surface.Matter16 {
+		return slices.Sorted(maps.Keys(daemonVariants))
+	}
+	ran, has := readGoldenFor(t, v).Families, map[string]bool{}
+	fams := familiesAt(v)
+	for i := range fams {
+		if _, ok := ran[fams[i].name]; ok && fams[i].variant != "" {
+			has[fams[i].variant] = true
+		}
+	}
+	return slices.Sorted(maps.Keys(has))
+}
+
+// checkVariantSlices holds the slices of one composition; defaults are those
+// of the daemon without a variant.
+func checkVariantSlices(t *testing.T, bin string, v surface.Version, variant string, defaults map[uint16]map[string]string) {
+	t.Helper()
+	var own map[uint16]map[string]string
+	if variant != "" {
+		own = readSliceDir(t, picsDir(v, variant))
+	}
+	problems := sliceProblems(servedClusters(t, bin, v, variant), defaults, own)
+	why, known := staleSlices[variant]
+	switch {
+	case known && len(problems) == 0:
+		t.Errorf("the slices match the composition again: remove the row of staleSlices (%s)", why)
+	case known:
+		t.Logf("known: %s\n%s", why, strings.Join(problems, "\n"))
+	case len(problems) > 0:
+		t.Errorf("the committed PICS slices are not this composition's; an update run writes them "+
+			"(make chiptool-fixtures-apply):\n%s", strings.Join(problems, "\n"))
 	}
 }
 
