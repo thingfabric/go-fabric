@@ -556,6 +556,7 @@ connectedhomeip	src/python_testing/matter_testing_infrastructure/matter/testing/
 connectedhomeip	src/python_testing/matter_testing_infrastructure/matter/testing/spec_parsing.py	2023 Project CHIP Authors
 connectedhomeip	src/python_testing/mdns_discovery/utils/network.py	2025 Project CHIP Authors
 connectedhomeip	src/python_testing/support_modules/egc_testbase.py	2025 Project CHIP Authors
+connectedhomeip	src/python_testing/support_modules/idm_support.py	2025 Project CHIP Authors
 connectedhomeip	src/python_testing/support_modules/su_support.py	2025 Project CHIP Authors
 connectedhomeip	src/python_testing/test_metadata.yaml	none
 connectedhomeip	src/setup_payload/AdditionalDataPayloadGenerator.cpp	2021 Project CHIP Authors
