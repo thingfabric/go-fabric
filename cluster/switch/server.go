@@ -635,10 +635,10 @@ func (s *Server) deliver(d delivery) {
 	case changeRawPosition:
 	}
 	s.mu.Lock()
-	observe := s.observe
+	told := s.observe
 	s.mu.Unlock()
-	if observe != nil {
-		observe(d.kind, d.oldValue, d.newValue)
+	if told != nil {
+		told(d.kind, d.oldValue, d.newValue)
 	}
 }
 
