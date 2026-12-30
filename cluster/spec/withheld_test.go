@@ -19,7 +19,7 @@ import (
 // refused by name and with the reason. The version before has none.
 func TestWithheldFeaturesAreRefused(t *testing.T) {
 	t.Parallel()
-	next := versiontest.NextProfile()
+	next := versiontest.Of("1.7")
 	want, err := preview.WithheldFeatures(next.Line())
 	if err != nil || len(want) == 0 {
 		t.Fatalf("%d withheld features: %v", len(want), err)

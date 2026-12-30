@@ -38,9 +38,13 @@ import (
 // controller to its own types, these aliases, controller/client and the
 // facade packages.
 
-// Matter16 is Matter 1.6, for [Config].Version ([surface.Matter16]);
-// [surface.Versions] lists what the module serves.
-const Matter16 Version = surface.Matter16
+// The Matter versions for [Config].Version ([surface.Matter16],
+// [surface.Matter17]); [surface.Versions] lists what the module serves and
+// which of it is a preview.
+const (
+	Matter16 Version = surface.Matter16
+	Matter17 Version = surface.Matter17
+)
 
 // Version is the Matter version the controller speaks, [Config].Version
 // ([surface.Version]).

@@ -84,7 +84,7 @@ func TestAForeignElementAnswersAsAnUnknownOne(t *testing.T) {
 	const unknown = 0x7777
 	viewer := contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1111}
 	attributes, commands := 0, 0
-	for _, p := range []*schema.VersionProfile{versiontest.Profile(), versiontest.NextProfile()} {
+	for _, p := range []*schema.VersionProfile{versiontest.Profile(), versiontest.Of("1.7")} {
 		for id, f := range foreignClusters(t, p) {
 			if f.Cluster {
 				continue

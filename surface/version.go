@@ -26,6 +26,10 @@ type Version string
 // Matter16 is Matter 1.6.
 const Matter16 Version = "1.6"
 
+// Matter17 is Matter 1.7, a preview ([VersionPreview]): what it holds can
+// change without being announced as a break.
+const Matter17 Version = "1.7"
+
 // ErrNoVersion is returned where a host names no version: by
 // [Policies.Validate], and by device.New, node.New and controller.New
 // through it or [Version.Profile]. The text lists the versions served.

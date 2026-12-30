@@ -50,7 +50,7 @@ func applianceAt(t *testing.T, version surface.Version) *device.DeviceEnergyMana
 			return struct{}{}, nil
 		},
 	}
-	if version == versiontest.Next {
+	if version == surface.Matter17 {
 		// Demanded with the feature, and disallowed without one that adjusts.
 		decl.Initial.OptOutState = new(demdef.OptOutStateNoOptOut)
 	}
@@ -107,8 +107,7 @@ func (s bareServer) MatterInvoke(context.Context, datatype.CommandID, any) (any,
 // there, and the node's report says so.
 func TestTheNextVersionOnTheWire(t *testing.T) {
 	t.Parallel()
-	versiontest.NextProfile()
-	versions := []surface.Version{versiontest.Current, versiontest.Next}
+	versions := []surface.Version{versiontest.Current, surface.Matter17}
 	for _, dv := range versions {
 		for _, cv := range versions {
 			t.Run("node "+string(dv)+", controller "+string(cv), func(t *testing.T) {
@@ -145,14 +144,14 @@ func TestTheNextVersionOnTheWire(t *testing.T) {
 				}
 				st, _ := demdef.StateFrom(values)
 				if a := st.PowerRangeAdjustment; dv == versiontest.Current && a != nil ||
-					dv == versiontest.Next && (a == nil || a.MinPower != spec.ValueOf(int64(1500)) || a.EndTime != 9) {
+					dv == surface.Matter17 && (a == nil || a.MinPower != spec.ValueOf(int64(1500)) || a.EndTime != 9) {
 					t.Errorf("PowerRangeAdjustment %+v", a)
 				}
 				if st.EsaState != demdef.ESAStateOnline {
 					t.Errorf("EsaState %v, want what the device was declared with", st.EsaState)
 				}
 
-				if dv == versiontest.Next {
+				if dv == surface.Matter17 {
 					// It has every cluster of the version before.
 					checkHostClusters(ctx, t, p, foreign, nil, []datatype.ClusterID{playbackdef.ClusterID, thermostatmodedef.ClusterID})
 					return
@@ -240,16 +239,15 @@ func checkHostClusters(ctx context.Context, t *testing.T, p *fabrictest.Pair, ep
 // reason, and the node serves the rest.
 func TestAWithheldFeatureInTheNodesReport(t *testing.T) {
 	t.Parallel()
-	versiontest.NextProfile()
 	ctx := testContext(t)
-	site := fabrictest.NewSite(t, fabrictest.Options{Version: versiontest.Next})
+	site := fabrictest.NewSite(t, fabrictest.Options{Version: surface.Matter17})
 	p := site.CommissionedPair(fabrictest.PairOptions{
 		Device:     fabrictest.Topology{Bridged: []node.Endpoint{newPlug(t)}},
-		Controller: fabrictest.ControllerOptions{Version: versiontest.Next},
+		Controller: fabrictest.ControllerOptions{Version: surface.Matter17},
 	})
 	const circuit = ptdef.Feature(1 << 4)
 	d, err := device.NewElectricalSensor(ctx, device.Options{
-		Surface: surface.Policies{Version: versiontest.Next}, StableKey: device.StringKey("meter"), Name: "meter",
+		Surface: surface.Policies{Version: surface.Matter17}, StableKey: device.StringKey("meter"), Name: "meter",
 	}, ptdef.Declare{Features: ptdef.FeatureNodeTopology | circuit})
 	if !errors.Is(err, surface.ErrWithheld) || !errors.Is(err, spec.ErrFeatureWithheld) || d == nil {
 		t.Fatalf("NewElectricalSensor: %v, %v; want the withheld device", d, err)
@@ -279,13 +277,13 @@ func TestAWithheldFeatureInTheNodesReport(t *testing.T) {
 // (notes/parity/by_design.md BD-Matter-Preview17-Groups).
 func TestTheNextVersionKeepsGroupsComplete(t *testing.T) {
 	t.Parallel()
-	profile := versiontest.NextProfile()
+	profile := versiontest.Of("1.7")
 	ctx := testContext(t)
-	plug, err := device.NewOnOffPlugInUnit(ctx, device.Options{Surface: surface.Policies{Version: versiontest.Next}, StableKey: device.StringKey("plug"), Name: "plug"})
+	plug, err := device.NewOnOffPlugInUnit(ctx, device.Options{Surface: surface.Policies{Version: surface.Matter17}, StableKey: device.StringKey("plug"), Name: "plug"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	site := fabrictest.NewSite(t, fabrictest.Options{Version: versiontest.Next})
+	site := fabrictest.NewSite(t, fabrictest.Options{Version: surface.Matter17})
 	p := site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{Bridged: []node.Endpoint{plug}}})
 	ep, _ := p.Device.EndpointOf("plug")
 	def := groupsdef.Definition(profile)

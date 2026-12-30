@@ -45,8 +45,11 @@ func decisionOf(ds []surface.Decision, el surface.Element, policy string) (surfa
 func TestPoliciesValidate(t *testing.T) {
 	t.Parallel()
 	for _, l := range append(schema.Levels(), "") {
-		if err := (surface.Policies{Version: surface.Matter16, Level: l}).Validate(); err != nil {
-			t.Errorf("level %q: %v", l, err)
+		if err := (surface.Policies{Version: surface.Matter17, Level: l}).Validate(); err != nil {
+			t.Errorf("Matter 1.7 at level %q: %v", l, err)
+		}
+		if err := (surface.Policies{Version: surface.Matter16, Level: l}).Validate(); (err != nil) != (l == "1.7") {
+			t.Errorf("Matter 1.6 at level %q: %v", l, err)
 		}
 	}
 	if err := (surface.Policies{Version: surface.Matter16, Level: "1.7"}).Validate(); !errors.Is(err, surface.ErrLevelAboveVersion) {
@@ -61,7 +64,7 @@ func TestPoliciesValidate(t *testing.T) {
 	if _, _, err := surface.Evaluate(candidates(), surface.Policies{Version: surface.Matter16, Level: "1.5"}); !errors.Is(err, surface.ErrUnknownLevel) {
 		t.Errorf("Evaluate at an unknown level: %v", err)
 	}
-	if got := (surface.Policies{Version: surface.Matter16}).EffectiveLevel(); got != versiontest.Profile().Level() || got != schema.Levels()[len(schema.Levels())-1] {
+	if got := (surface.Policies{Version: surface.Matter16}).EffectiveLevel(); got != "1.6.1" || got != versiontest.Profile().Level() {
 		t.Errorf("EffectiveLevel of the zero value = %s", got)
 	}
 }
@@ -284,7 +287,7 @@ func TestServerInternalKeysACommandByDirection(t *testing.T) {
 	if got := schema.ClusterRequestCommandLevels(thermostat, cmd2); got != set("1.4", "1.4.1", "1.4.2") {
 		t.Errorf("request 2's levels = %v", got.Levels())
 	}
-	if got := schema.ClusterResponseCommandLevels(thermostat, cmd2); !slices.Equal(got.Levels(), []schema.Level{"1.6.0", "1.6.1"}) {
+	if got := schema.ClusterResponseCommandLevels(thermostat, cmd2); !slices.Equal(got.Levels(), []schema.Level{"1.6.0", "1.6.1", "1.7"}) {
 		t.Errorf("response 2's levels = %v", got.Levels())
 	}
 	generates := surface.Endpoint{Key: "t", Clusters: []surface.Cluster{{ID: thermostat, Generated: []datatype.CommandID{cmd2}}}}
@@ -295,7 +298,7 @@ func TestServerInternalKeysACommandByDirection(t *testing.T) {
 			cmds = append(cmds, d)
 		}
 	}
-	if len(cmds) != 1 || cmds[0].ID != cmd2 || !slices.Equal(cmds[0].Levels.Levels(), []schema.Level{"1.6.0", "1.6.1"}) {
+	if len(cmds) != 1 || cmds[0].ID != cmd2 || !slices.Equal(cmds[0].Levels.Levels(), []schema.Level{"1.6.0", "1.6.1", "1.7"}) {
 		t.Errorf("generated 2 at 1.4: command decisions %+v, want one for 2 with the response's levels", cmds)
 	}
 	accepts := surface.Endpoint{Key: "t", Clusters: []surface.Cluster{{ID: thermostat, Accepted: []datatype.CommandID{cmd2}}}}

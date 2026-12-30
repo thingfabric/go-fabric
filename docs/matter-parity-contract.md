@@ -179,8 +179,9 @@ other in what a Go type can hold only once — an element of one name with two
 ids, a type of two shapes: the generator stops and names both. A payload the
 versions read differently has a decoder for each (`decode…AtV1_6`). The snapshot
 of 1.7 is `parity/schema.json` with the overlay of `parity/preview` merged in
-([the version in preview](chip-datamodel-crosscheck.md#the-version-in-preview)),
-and no host can name 1.7 yet. The generators write the identifiers only it has
+([the version in preview](chip-datamodel-crosscheck.md#the-version-in-preview)).
+A host names it with `surface.Matter17`, and `surface.Versions` states it as a
+preview. The generators write the identifiers only it has
 to `script/apidiff/preview`, where `make apidiff-check` finds what is no break
 (ADR 0039 decision 10). The values of
 1.6 are held to digests taken before the definitions were split by version

@@ -20,22 +20,10 @@ type Level string
 const MaxLevels = 8
 
 // Levels returns the levels, ascending, up to the newest patch of the newest
-// version the module serves ([VersionProfiles]).
-func Levels() []Level { return listedLevels(versionProfiles) }
+// version the module serves ([VersionProfiles]), a preview's included.
+func Levels() []Level { return slices.Concat(levels, previewLevels) }
 
-// listedLevels is [Levels] for a module that serves these versions.
-func listedLevels(served []*VersionProfile) []Level {
-	out := slices.Clone(levels)
-	for _, l := range previewLevels {
-		if slices.ContainsFunc(served, func(p *VersionProfile) bool { return p.level == l }) {
-			out = append(out, l)
-		}
-	}
-	return out
-}
-
-// bitOf is the bit of l in a set, -1 for a level no table knows. A version in
-// preview has its bit whether the module serves it or not.
+// bitOf is the bit of l in a set, -1 for a level no table knows.
 func bitOf(l Level) int {
 	if i := slices.Index(levels, l); i >= 0 {
 		return i
@@ -46,8 +34,7 @@ func bitOf(l Level) int {
 	return -1
 }
 
-// LevelSet is a set of levels: bit i is Levels()[i], and the bits behind them
-// are of versions in preview the module does not serve. A set, not a "since"
+// LevelSet is a set of levels: bit i is Levels()[i]. A set, not a "since"
 // revision: an element's history is not monotonic (Thermostat's SCH
 // feature is in the 1.4.2 model and not in the 1.5.1 one).
 type LevelSet uint8

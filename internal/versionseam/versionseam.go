@@ -4,12 +4,11 @@
 // Package versionseam carries the one-way seam through which the module's
 // tests add a Matter version the module does not serve (ADR 0039): a preview
 // whose revisions differ from every served version's, so a test sees a value
-// that did not come from the version's profile, and the version the module
-// holds the definitions of and does not serve yet.
+// that did not come from the version's profile.
 //
-// Direction of the edge: package schema installs [AddPreview] and
-// [AddUnserved] from its init; internal/versiontest calls them. The seam names every type itself,
-// so it is typed (ADR 0035). A version added here resolves like a served
+// Direction of the edge: package schema installs [AddPreview] from its
+// init; internal/versiontest calls it. The seam names every type itself, so it
+// is typed (ADR 0035). A version added here resolves like a served
 // one and is listed nowhere: neither the served versions nor an error text
 // names it.
 package versionseam
@@ -46,11 +45,6 @@ type AddedDeviceType struct {
 // panic, a test's build defect. Set by schema's init; nil until that
 // package is linked. TESTING ONLY.
 var AddPreview func(p Preview)
-
-// AddUnserved makes a version resolve whose definitions the module holds and
-// which it does not serve yet, and reports whether there is one of that line.
-// Set by schema's init; nil until that package is linked. TESTING ONLY.
-var AddUnserved func(line string) bool
 
 // definitionLines are the served lines whose definitions the added previews
 // use, by the preview's line.

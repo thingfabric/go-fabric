@@ -18,7 +18,7 @@ import (
 // TestNewestVersionProfileIsTheSnapshots: the newest served version states
 // what parity/schema.json, the extract at the pin, says of itself: the three
 // revisions and the revision of every cluster and device type.
-func TestNewestVersionProfileIsTheSnapshots(t *testing.T) {
+func TestTheCompleteVersionProfileIsTheSnapshots(t *testing.T) {
 	t.Parallel()
 	type entry struct {
 		ID       uint32 `json:"id"`
@@ -37,8 +37,7 @@ func TestNewestVersionProfileIsTheSnapshots(t *testing.T) {
 	if err := json.Unmarshal(parity.SchemaJSON(), &snap); err != nil {
 		t.Fatal(err)
 	}
-	all := schema.VersionProfiles()
-	p := all[len(all)-1]
+	p := versiontest.Profile()
 	if p.Preview() || p.Level() != snap.Matter.Revision || !strings.HasPrefix(string(p.Level()), p.Line()+".") {
 		t.Errorf("line %q, level %q, preview %t; the snapshot is %q", p.Line(), p.Level(), p.Preview(), snap.Matter.Revision)
 	}
@@ -89,7 +88,7 @@ func TestVersionProfileOf(t *testing.T) {
 	// below its own, whatever order the previews came in.
 	const between = "98.0"
 	versionseam.AddPreview(versionseam.Preview{Line: between, SpecificationVersion: 0x6200_0000})
-	for stated, want := range map[uint32]string{0x61FF_0000: versiontest.Current, 0x6200_0100: between, preview.SpecificationVersion(): versiontest.PreviewLine} {
+	for stated, want := range map[uint32]string{0x0106_FF00: versiontest.Current, 0x0107_0100: "1.7", 0x61FF_0000: "1.7", 0x6200_0100: between, preview.SpecificationVersion(): versiontest.PreviewLine} {
 		if got := schema.VersionProfileNearest(stated).Line(); got != want {
 			t.Errorf("a peer at 0x%08X is described in %s, want %s", stated, got, want)
 		}

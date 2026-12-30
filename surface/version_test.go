@@ -6,6 +6,7 @@ package surface_test
 import (
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -14,15 +15,18 @@ import (
 	"thingfabric.dev/go-fabric/surface"
 )
 
-// TestVersions: the served versions are 1.6, complete, at its newest patch;
-// a version a test added resolves and is not among them.
+// TestVersions: the served versions are 1.6, complete, at its newest patch, and
+// 1.7, a preview; a version a test added resolves and is not among them.
 func TestVersions(t *testing.T) {
 	t.Parallel()
 	preview := versiontest.Preview()
 	got := surface.Versions()
-	want := surface.VersionInfo{Version: surface.Matter16, State: surface.VersionComplete, Level: "1.6.1"}
-	if len(got) != 1 || got[0] != want {
-		t.Errorf("Versions() = %+v, want %+v alone", got, want)
+	want := []surface.VersionInfo{
+		{Version: surface.Matter16, State: surface.VersionComplete, Level: "1.6.1"},
+		{Version: surface.Matter17, State: surface.VersionPreview, Level: "1.7"},
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("Versions() = %+v, want %+v", got, want)
 	}
 	p, err := surface.Version(versiontest.PreviewLine).Profile()
 	if err != nil || p != preview {
@@ -46,6 +50,7 @@ func TestPoliciesVersion(t *testing.T) {
 		"one never served":            {surface.Policies{Version: "1.5"}, surface.ErrUnsupportedVersion},
 		"a patch for a line":          {surface.Policies{Version: "1.6.1"}, surface.ErrUnsupportedVersion},
 		"a level above the version":   {surface.Policies{Version: surface.Matter16, Level: "1.7"}, surface.ErrLevelAboveVersion},
+		"1.7, a preview":              {surface.Policies{Version: surface.Matter17}, nil},
 		"1.6":                         {surface.Policies{Version: surface.Matter16}, nil},
 		"1.6 at its newest patch":     {surface.Policies{Version: surface.Matter16, Level: "1.6.1"}, nil},
 		"1.6 at an earlier level":     {surface.Policies{Version: surface.Matter16, Level: "1.4.2"}, nil},
@@ -56,7 +61,7 @@ func TestPoliciesVersion(t *testing.T) {
 			t.Errorf("%s: %v, want %v", name, err, tc.want)
 		}
 		if (errors.Is(err, surface.ErrNoVersion) || errors.Is(err, surface.ErrUnsupportedVersion)) &&
-			(!strings.Contains(err.Error(), "1.6 (complete)") || strings.Contains(err.Error(), versiontest.PreviewLine)) {
+			(!strings.Contains(err.Error(), "1.6 (complete), 1.7 (preview)") || strings.Contains(err.Error(), versiontest.PreviewLine)) {
 			t.Errorf("%s: %q does not list the served versions", name, err)
 		}
 	}
@@ -91,13 +96,11 @@ func TestVersionStateText(t *testing.T) {
 // schema's, at the level the module implements.
 func TestVersionProfilesAreTheSchemas(t *testing.T) {
 	t.Parallel()
-	p, err := surface.Matter16.Profile()
-	if err != nil {
-		t.Fatal(err)
-	}
-	levels := schema.Levels()
-	if p.Level() != levels[len(levels)-1] || p.Preview() {
-		t.Errorf("1.6 is served at %s (preview %t), the schema's newest level is %s", p.Level(), p.Preview(), levels[len(levels)-1])
+	for v, line := range map[surface.Version]string{surface.Matter16: "1.6", surface.Matter17: "1.7"} {
+		want, ok := schema.VersionProfileOf(line)
+		if p, err := v.Profile(); err != nil || !ok || p != want {
+			t.Errorf("%s resolves to %v, %v; want the schema's profile of %s", v, p, err, line)
+		}
 	}
 }
 

@@ -48,7 +48,7 @@ func TestGroupKeyManagementAnswersInBytes(t *testing.T) {
 		}
 		return gkm
 	}
-	now, next := at(versiontest.Profile()), at(versiontest.NextProfile())
+	now, next := at(versiontest.Profile()), at(versiontest.Of("1.7"))
 	admin := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric})
 	for _, tc := range []struct {
 		cmd    datatype.CommandID

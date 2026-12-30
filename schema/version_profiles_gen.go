@@ -48,11 +48,6 @@ var versionProfiles = []*VersionProfile{
 			unbindableClusters:                unbindableClusters,
 		},
 	},
-}
-
-// unservedProfiles are the versions above them the module holds the definitions
-// of and does not serve: only its tests reach them (internal/versionseam).
-var unservedProfiles = []*VersionProfile{
 	{
 		line:                     "1.7",
 		level:                    "1.7",

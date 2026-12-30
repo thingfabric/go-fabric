@@ -179,7 +179,7 @@ func TestEveryGeneratedClusterIsKnown(t *testing.T) {
 		}
 		id, _ := strconv.ParseUint(string(m[1]), 16, 32)
 		if spec.DefinitionsOf(versiontest.Profile()).Cluster(datatype.ClusterID(id)) == nil &&
-			spec.DefinitionsOf(versiontest.NextProfile()).Cluster(datatype.ClusterID(id)) == nil {
+			spec.DefinitionsOf(versiontest.Of("1.7")).Cluster(datatype.ClusterID(id)) == nil {
 			t.Errorf("%s (0x%04X) is not linked: add it to known.go", filepath.Dir(f), id)
 		}
 	}
@@ -190,7 +190,7 @@ func TestEveryGeneratedClusterIsKnown(t *testing.T) {
 // version's does not, no more and no less.
 func TestForeignIsWhatTheDefinitionsDifferBy(t *testing.T) {
 	t.Parallel()
-	profiles := []*schema.VersionProfile{versiontest.Profile(), versiontest.NextProfile()}
+	profiles := []*schema.VersionProfile{versiontest.Profile(), versiontest.Of("1.7")}
 	differ := 0
 	for i, p := range profiles {
 		for id := range datatype.ClusterID(0x1000) {

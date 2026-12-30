@@ -47,20 +47,18 @@ func (p *VersionProfile) ForeignServer(deviceType datatype.DeviceTypeID, cluster
 		_, ok := p.DeviceTypeClusterRequirement(deviceType, cluster, RequirementServerCluster)
 		return ok
 	}
-	return !lists(p) && (slices.ContainsFunc(versionProfiles, lists) || slices.ContainsFunc(unservedProfiles, lists))
+	return !lists(p) && slices.ContainsFunc(versionProfiles, lists)
 }
 
 // foreign is every version's, by the bit of its level. A level below a
 // version's newest patch is no version: what an older patch alone had is not
 // foreign.
 var foreign = sync.OnceValue(func() map[int]map[datatype.ClusterID]*Foreign {
-	var bits []int
+	bits := make([]int, 0, len(versionProfiles))
 	var all LevelSet
-	for _, ps := range [][]*VersionProfile{versionProfiles, unservedProfiles} {
-		for _, p := range ps {
-			bits = append(bits, bitOf(p.level))
-			all |= 1 << bitOf(p.level)
-		}
+	for _, p := range versionProfiles {
+		bits = append(bits, bitOf(p.level))
+		all |= 1 << bitOf(p.level)
 	}
 	out := map[int]map[datatype.ClusterID]*Foreign{}
 	for _, bit := range bits {

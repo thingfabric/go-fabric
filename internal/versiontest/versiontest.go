@@ -2,9 +2,9 @@
 // Copyright (C) 2026 The go-fabric Authors.
 
 // Package versiontest names the Matter versions the module's tests build
-// with: the profile of the current version, the next one, which the module
-// does not serve yet, and a preview no release has, whose revisions differ
-// from every served version's.
+// with: the profile of the current version, the one of any line the module
+// serves, and a preview no release has, whose revisions differ from every
+// served version's.
 package versiontest
 
 import (
@@ -20,19 +20,10 @@ import (
 // matter; an untyped constant, so it is a surface.Version too.
 const Current = "1.6"
 
-// Next is the line above [Current] the module holds the definitions of and
-// does not serve; [NextProfile] makes it resolve.
-const Next = "1.7"
-
-// NextProfile is [Next]'s profile. From the first call on the line resolves
-// in this process like a served one.
-func NextProfile() *schema.VersionProfile { return Of(Next) }
-
 // Profile is [Current]'s profile.
 func Profile() *schema.VersionProfile { return mustProfile(Current) }
 
-// Of is the profile of a line the module holds the definitions of. One it
-// does not serve resolves from the first call on. A generated test names the
+// Of is the profile of a line the module serves. A generated test names the
 // lines its cluster has a definition in.
 func Of(line string) *schema.VersionProfile { return mustProfile(line) }
 
@@ -98,9 +89,6 @@ func Preview() *schema.VersionProfile {
 
 func mustProfile(line string) *schema.VersionProfile {
 	p, ok := schema.VersionProfileOf(line)
-	if !ok && versionseam.AddUnserved(line) {
-		p, ok = schema.VersionProfileOf(line)
-	}
 	if !ok {
 		panic("versiontest: no profile for " + line)
 	}

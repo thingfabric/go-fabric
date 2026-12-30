@@ -24,14 +24,14 @@ import (
 // does a server of each other cluster whose definition is the version's own.
 func TestTheNextVersionServesItsDefinitions(t *testing.T) {
 	t.Parallel()
-	p := versiontest.NextProfile()
+	p := versiontest.Of("1.7")
 	now := spec.DefinitionsOf(versiontest.Profile())
 	served, rest := map[string]bool{}, 0
 	for _, ty := range Types(p) {
 		if _, ok := noFixture[ty.Name]; ok {
 			continue
 		}
-		d, err := New(t.Context(), ty, optionsAt(ty.Name, versiontest.Next), testWith(t, ty.Name)...)
+		d, err := New(t.Context(), ty, optionsAt(ty.Name, "1.7"), testWith(t, ty.Name)...)
 		if err != nil {
 			t.Errorf("%s: %v", ty.Name, err)
 			continue
@@ -167,7 +167,6 @@ func checkServesDefinition(t *testing.T, device string, srv contract.ClusterServ
 // current version, for the same declaration.
 func TestTheNextVersionsAccessors(t *testing.T) {
 	t.Parallel()
-	versiontest.NextProfile()
 	modes := thermostatmodedef.Declare{Initial: thermostatmodedef.Patch{
 		SupportedModes: &[]thermostatmodedef.ModeOptionStruct{
 			{Label: "Off", ModeTags: []thermostatmodedef.ModeTagStruct{{Value: thermostatmodedef.ModeTagOff}}},
@@ -178,10 +177,10 @@ func TestTheNextVersionsAccessors(t *testing.T) {
 	smoke := smokedef.Declare{Features: smokedef.FeatureLevelIndication, Initial: smokedef.Patch{
 		LevelValue: new(smokedef.LevelValueLow), MeasurementMedium: new(smokedef.MeasurementMediumAir),
 	}}
-	for _, line := range []string{versiontest.Current, versiontest.Next} {
+	for _, line := range []string{versiontest.Current, "1.7"} {
 		mounted := func(name string, got bool) {
 			t.Helper()
-			if got != (line == versiontest.Next) {
+			if got != (line == "1.7") {
 				t.Errorf("Matter %s: %s is the device's server: %t", line, name, got)
 			}
 		}

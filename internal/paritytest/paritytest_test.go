@@ -165,16 +165,16 @@ func TestClusterSnapshotAt(t *testing.T) {
 	if got, want := ClusterSnapshotAt(t, versiontest.Profile(), onOff), ClusterSnapshot(t, onOff); got.ID != onOff || !reflect.DeepEqual(got, want) {
 		t.Errorf("the snapshot of Matter %s states %+v, want %+v", versiontest.Current, got, want)
 	}
-	next := ClusterSnapshotAt(t, versiontest.NextProfile(), onOff)
+	next := ClusterSnapshotAt(t, versiontest.Of("1.7"), onOff)
 	if got, want := next.Revision, ClusterSnapshot(t, onOff).Revision; got <= want {
-		t.Errorf("Matter %s has OnOff at revision %d, Matter %s at %d", versiontest.Next, got, versiontest.Current, want)
+		t.Errorf("Matter %s has OnOff at revision %d, Matter %s at %d", "1.7", got, versiontest.Current, want)
 	}
 	var s struct {
 		Matter struct {
 			Revision string `json:"revision"`
 		} `json:"matter"`
 	}
-	for _, p := range []*schema.VersionProfile{versiontest.Profile(), versiontest.NextProfile()} {
+	for _, p := range []*schema.VersionProfile{versiontest.Profile(), versiontest.Of("1.7")} {
 		if err := json.Unmarshal(SnapshotAt(t, p), &s); err != nil || s.Matter.Revision != string(p.Level()) {
 			t.Errorf("the snapshot of Matter %s states revision %q (%v), want %s", p.Line(), s.Matter.Revision, err, p.Level())
 		}

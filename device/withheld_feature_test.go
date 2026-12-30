@@ -21,12 +21,12 @@ import (
 // the bit is an unknown one.
 func TestAWithheldFeatureWithholdsTheDevice(t *testing.T) {
 	t.Parallel()
-	held := spec.DefinitionsOf(versiontest.NextProfile()).Cluster(ptdef.ClusterID).Withheld
+	held := spec.DefinitionsOf(versiontest.Of("1.7")).Cluster(ptdef.ClusterID).Withheld
 	if len(held) != 1 || held[0].Name != "CIRC" || held[0].Reason == "" {
 		t.Fatalf("withheld of PowerTopology: %+v", held)
 	}
 	decl := ptdef.Declare{Features: ptdef.FeatureNodeTopology | ptdef.Feature(held[0].Mask())}
-	d, err := NewElectricalSensor(t.Context(), optionsAt("ElectricalSensor", versiontest.Next), decl)
+	d, err := NewElectricalSensor(t.Context(), optionsAt("ElectricalSensor", "1.7"), decl)
 	var w *surface.WithheldError
 	if d == nil || !errors.Is(err, spec.ErrFeatureWithheld) || !errors.Is(err, surface.ErrWithheld) || !errors.As(err, &w) {
 		t.Fatalf("%v, %v; want the withheld device", d, err)
@@ -57,7 +57,7 @@ func TestAWithheldFeatureWithholdsTheDevice(t *testing.T) {
 // lower revision.
 func TestNothingOfTheVersionBeforeIsMissing(t *testing.T) {
 	t.Parallel()
-	now, next := versiontest.Profile(), versiontest.NextProfile()
+	now, next := versiontest.Profile(), versiontest.Of("1.7")
 	types := Types(now)
 	if len(types) == 0 {
 		t.Fatal("the current version has no device type: the test compares nothing")

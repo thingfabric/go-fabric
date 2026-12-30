@@ -32,10 +32,6 @@ type Input struct {
 	// the matter.js one with it merged in: the version is a preview (ADR 0039
 	// decision 10), and what it changes has portions of connectedhomeip.
 	Overlay bool
-	// Unserved is set for a version whose definitions are generated and which
-	// no host can name yet: only the module's tests reach it
-	// (internal/versionseam).
-	Unserved bool
 	// Withheld are the features an overlay leaves out although its source has
 	// them, by cluster: the version's definition names them, so that a device
 	// that selects one is refused with the reason.
@@ -46,13 +42,12 @@ type Input struct {
 // of its snapshot below the module root; one made of several files merges
 // them there.
 var sources = []struct {
-	name     string
-	read     func(root string) ([]byte, error)
-	overlay  bool
-	unserved bool
+	name    string
+	read    func(root string) ([]byte, error)
+	overlay bool
 }{
 	{name: base, read: file(base)},
-	{name: overlay("1.7"), read: merged("1.7"), overlay: true, unserved: true},
+	{name: overlay("1.7"), read: merged("1.7"), overlay: true},
 }
 
 // base is the matter.js snapshot.
@@ -93,7 +88,7 @@ func Read(root string) ([]Input, error) {
 		if err != nil {
 			return nil, err
 		}
-		in.Overlay, in.Unserved = s.overlay, s.unserved
+		in.Overlay = s.overlay
 		if s.overlay {
 			withheld, err := preview.WithheldFeatures(in.Line)
 			if err != nil {

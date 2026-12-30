@@ -5,7 +5,7 @@
 A node, each of its devices and a controller are built at a **Matter
 version** the host names: `surface.Policies.Version` (`node.Config.Surface`,
 `device.Options.Surface`) and `controller.Config.Version`, a line such as
-`surface.Matter16`, `"1.6"`
+`surface.Matter16`, `"1.6"`, or `surface.Matter17`, `"1.7"`, a preview
 ([ADR 0039](https://github.com/thingfabric/go-fabric/blob/main/docs/adr/0039-matter-versions.md)).
 There is no default. `surface.Versions` lists what the module serves, each
 with its state, complete or preview, and the newest patch it implements; a

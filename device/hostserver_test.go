@@ -93,7 +93,7 @@ func TestHostServerTableCoversTheRegistry(t *testing.T) {
 	t.Parallel()
 
 	for id, declare := range hostServers {
-		if spec.DefinitionsOf(versiontest.Profile()).Cluster(id) == nil && spec.DefinitionsOf(versiontest.NextProfile()).Cluster(id) == nil {
+		if spec.DefinitionsOf(versiontest.Profile()).Cluster(id) == nil && spec.DefinitionsOf(versiontest.Of("1.7")).Cluster(id) == nil {
 			t.Errorf("0x%04X: no registered definition", id)
 		}
 		srv := &hostServer{id: uint32(id)}

@@ -139,7 +139,7 @@ snapshot has no such version, so `parity/preview/` holds what changes against
 `parity/schema.json`, and `preview.Snapshot("1.7")` merges the two into a
 snapshot of the same form. The generators read it as the second version
 (`script/versioninput`), so each changed cluster has a definition of 1.7 beside
-the one of 1.6. No host can name 1.7 yet. Groups stays at revision 4 there
+the one of 1.6. A host names it with `surface.Matter17`. Groups stays at revision 4 there
 (ADR 0039 decision 9), which is a withheld entry of `1.7.gaps.json`.
 
 | File | Content |

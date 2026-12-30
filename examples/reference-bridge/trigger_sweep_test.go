@@ -135,7 +135,7 @@ var sweptTriggers = []struct {
 // handler answers not handled instead of reaching a nil server.
 func TestEveryTriggerAtEveryLevelAnswersWithoutPanic(t *testing.T) {
 	t.Parallel()
-	for _, level := range append([]schema.Level{""}, schema.Levels()...) {
+	for _, level := range append([]schema.Level{""}, daemonLevels()...) {
 		for _, tr := range sweptTriggers {
 			f := newFleet()
 			f.surface = surface.Policies{Version: surface.Matter16, Level: level}

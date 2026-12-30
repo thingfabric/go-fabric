@@ -22,7 +22,7 @@ func TestForeign(t *testing.T) {
 		onOff, thermostatMode, vendor, none = 0x0006, 0x0063, 0xFFF1_FC01, 0x0FFF
 		waterHeater, thermostatUI           = 0x050F, 0x0204
 	)
-	now, next := versiontest.Profile(), versiontest.NextProfile()
+	now, next := versiontest.Profile(), versiontest.Of("1.7")
 	if f := now.Foreign(thermostatMode); f == nil || !f.Cluster || len(f.Attributes) == 0 {
 		t.Errorf("ThermostatMode at Matter %s: %+v, want the whole cluster", now.Line(), f)
 	}
@@ -34,7 +34,7 @@ func TestForeign(t *testing.T) {
 			t.Errorf("Matter %s: a cluster of both versions, a vendor's or no cluster is foreign", p.Line())
 		}
 	}
-	if versiontest.Preview().Foreign(thermostatMode) != now.Foreign(thermostatMode) {
+	if versiontest.Preview().Foreign(thermostatMode) != next.Foreign(thermostatMode) {
 		t.Error("a made-up version lacks something else than the version whose tables it has")
 	}
 	for _, c := range []struct {

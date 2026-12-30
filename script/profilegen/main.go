@@ -245,10 +245,16 @@ func parseRule(profiles []string, line int, cell func(string) string) (rule, err
 
 // parseElement reads r.cell: "level", "device-type <hex>", "cluster <hex>
 // feature <code>" or "cluster <hex> attribute|command|event <hex>",
-// checked against the pin's schema.
+// checked against the pin's schema: the newest patch of the newest complete
+// version, as a version in preview is no evidence about a controller.
 func parseElement(r *rule) error {
 	f := strings.Fields(r.cell)
-	pin := schema.Levels()[len(schema.Levels())-1]
+	var pin schema.Level
+	for _, p := range schema.VersionProfiles() {
+		if !p.Preview() {
+			pin = p.Level()
+		}
+	}
 	switch {
 	case len(f) == 1 && f[0] == kindLevel:
 		r.kind = kindLevel

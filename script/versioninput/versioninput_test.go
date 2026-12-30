@@ -7,14 +7,12 @@ import (
 	"path/filepath"
 	"testing"
 
-	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/script/versioninput"
 )
 
 // TestReadHasTheVersions: the generators read one snapshot of each version the
-// module serves, in its order, and then of those it holds the definitions of
-// and does not serve, whose profile only the seam makes resolve.
+// module serves, in its order.
 func TestReadHasTheVersions(t *testing.T) {
 	t.Parallel()
 	in, err := versioninput.Read(filepath.Join("..", ".."))
@@ -22,14 +20,6 @@ func TestReadHasTheVersions(t *testing.T) {
 		t.Fatal(err)
 	}
 	served := schema.VersionProfiles()
-	for _, i := range in {
-		if i.Unserved {
-			if _, ok := schema.VersionProfileOf(i.Line); ok {
-				t.Errorf("Matter %s resolves without the seam", i.Line)
-			}
-			served = append(served, versiontest.Of(i.Line))
-		}
-	}
 	if len(in) != len(served) {
 		t.Fatalf("%d inputs for %d versions", len(in), len(served))
 	}

@@ -124,7 +124,7 @@ func fieldPaths(prefix string, fields []spec.Field) []string {
 func TestAPayloadOfTwoVersions(t *testing.T) {
 	t.Parallel()
 	rows := versionedPayloads()
-	now, next := versiontest.Profile(), versiontest.NextProfile()
+	now, next := versiontest.Profile(), versiontest.Of("1.7")
 	seen := 0
 	for id, cluster := range now.Clusters() {
 		a, b := spec.DefinitionsOf(now).Cluster(id), spec.DefinitionsOf(next).Cluster(id)
@@ -197,8 +197,8 @@ func TestABoundOfOneVersion(t *testing.T) {
 	if err := decode(versiontest.Profile()); err != nil {
 		t.Errorf("Matter %s: %v", versiontest.Current, err)
 	}
-	if err := decode(versiontest.NextProfile()); err == nil || !strings.Contains(err.Error(), "Data") {
-		t.Errorf("Matter %s: %v, want a refusal that names Data", versiontest.Next, err)
+	if err := decode(versiontest.Of("1.7")); err == nil || !strings.Contains(err.Error(), "Data") {
+		t.Errorf("Matter %s: %v, want a refusal that names Data", "1.7", err)
 	}
 }
 
@@ -210,7 +210,7 @@ func TestNetworksOfTwoVersions(t *testing.T) {
 	both := own
 	both.NetworkIdentifier = new(spec.ValueOf(bytes.Repeat([]byte{7}, 20)))
 	n := spectest.Decode(t, spectest.Encode(t, spec.List[ncdef.NetworkInfoStruct]{both}))
-	for p, want := range map[*schema.VersionProfile]ncdef.NetworkInfoStruct{versiontest.Profile(): own, versiontest.NextProfile(): both} {
+	for p, want := range map[*schema.VersionProfile]ncdef.NetworkInfoStruct{versiontest.Profile(): own, versiontest.Of("1.7"): both} {
 		got, err := ncdef.Definition(p).Attribute(ncdef.AttrNetworks).Decode(n)
 		if err != nil || !reflect.DeepEqual(got, any(spec.List[ncdef.NetworkInfoStruct]{want})) {
 			t.Errorf("Matter %s: %T %+v, %v", p.Line(), got, got, err)

@@ -149,8 +149,7 @@ before. The second built-in policy composes at a specification level
 matter.js has shipped, whose table (`schema.Levels`, `schema/levels_gen.go`)
 is generated from matter.js's release tags (`parity/levels/`), never from
 connectedhomeip's XML ([spec levels](reference/spec-levels.md)). The level of
-a version in preview comes from its overlay and is not listed until the version
-is served. Before any policy the version itself decides: what only another
+a version in preview comes from its overlay and is the last one listed. Before any policy the version itself decides: what only another
 Matter version has is not served, whether a device declares it or a host's own
 server brings it (`schema.VersionProfile.Foreign`), and the report has a
 decision for each (`surface.ReasonAbsentAtVersion`). The

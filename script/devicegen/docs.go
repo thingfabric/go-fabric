@@ -80,7 +80,6 @@ func (v versions) generatePackageDoc(names []string) (*output, error) {
 // device type's identity and the cluster requirements its Type carries, in the
 // versions a host can name.
 func (v versions) generateReference(names []string) (*output, error) {
-	v = v.served()
 	var w bytes.Buffer
 	w.WriteString("<!-- " + v.mark("") + " -->\n\n")
 	w.WriteString("# Device types\n\n")

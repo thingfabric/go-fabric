@@ -177,16 +177,9 @@ func addTestPreview(p *VersionProfile) {
 }
 
 func init() {
-	versionseam.AddUnserved = func(line string) bool {
-		i := slices.IndexFunc(unservedProfiles, func(p *VersionProfile) bool { return p.line == line })
-		if i >= 0 {
-			addTestPreview(unservedProfiles[i])
-		}
-		return i >= 0
-	}
 	versionseam.AddPreview = func(v versionseam.Preview) {
-		if slices.ContainsFunc(slices.Concat(versionProfiles, unservedProfiles), func(p *VersionProfile) bool { return p.line == v.Line }) {
-			panic(fmt.Sprintf("schema: the module has a definition of %q: it is no test preview", v.Line))
+		if slices.ContainsFunc(versionProfiles, func(p *VersionProfile) bool { return p.line == v.Line }) {
+			panic(fmt.Sprintf("schema: the module serves %q: it is no test preview", v.Line))
 		}
 		base := versionProfiles[len(versionProfiles)-1]
 		facts := base.tables

@@ -149,7 +149,7 @@ func TestAuthorizeEventReports_ForeignEventDropped(t *testing.T) {
 	const energyManagement, rangeAdjustStart = 0x0098, 4
 	foreign := plainEventReport()
 	foreign.Path.Cluster, foreign.Path.Event = energyManagement, rangeAdjustStart
-	for p, want := range map[*schema.VersionProfile]int{versiontest.Profile(): 1, versiontest.NextProfile(): 2} {
+	for p, want := range map[*schema.VersionProfile]int{versiontest.Profile(): 1, versiontest.Of("1.7"): 2} {
 		for _, mode := range []datatype.AuthMode{datatype.AuthModePASE, datatype.AuthModeCASE} {
 			auth := EventReadAuthorizer{Version: p, Checker: fakeEventACL{allowFabric: 1, maxPriv: 5}, Subject: contract.Subject{AuthMode: mode, Fabric: 1}}
 			if got := AuthorizeEventReports(t.Context(), auth, []EventReport{foreign, plainEventReport()}); len(got) != want {

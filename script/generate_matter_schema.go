@@ -750,10 +750,6 @@ func writeVersionFile(versions []version, tables versionTables) error {
 	buf.WriteString("// versionProfiles are the Matter versions the module serves, ascending.\n")
 	buf.WriteString("var versionProfiles = []*VersionProfile{\n")
 	for i, v := range versions {
-		if v.in.Unserved && (i == 0 || !versions[i-1].in.Unserved) {
-			buf.WriteString("}\n\n// unservedProfiles are the versions above them the module holds the definitions\n// of and does not serve: only its tests reach them (internal/versionseam).\n")
-			buf.WriteString("var unservedProfiles = []*VersionProfile{\n")
-		}
 		m := v.snap.Matter
 		if m.SpecificationVersion == 0 || m.DataModelRevision == 0 || m.InteractionModelRevision == 0 {
 			return fmt.Errorf("matter %s: specificationVersion %d, dataModelRevision %d, interactionModelRevision %d: the snapshot states not all of them",
@@ -774,9 +770,6 @@ func writeVersionFile(versions []version, tables versionTables) error {
 		buf.WriteString("\t\t},\n\t},\n")
 	}
 	buf.WriteString("}\n")
-	if !versions[len(versions)-1].in.Unserved {
-		buf.WriteString("\n// unservedProfiles are the versions the module holds the definitions of and does\n// not serve: none.\nvar unservedProfiles []*VersionProfile\n")
-	}
 	return writeIfChanged(versionFile, buf.Bytes())
 }
 

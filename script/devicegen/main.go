@@ -187,7 +187,7 @@ func newVersions(root string, inputs []versioninput.Input) (versions, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", in.Name, err)
 		}
-		out = append(out, &generator{line: in.Line, source: in.Name, overlay: in.Overlay, unserved: in.Unserved, snap: snap, defs: defs})
+		out = append(out, &generator{line: in.Line, source: in.Name, overlay: in.Overlay, snap: snap, defs: defs})
 	}
 	return out, nil
 }

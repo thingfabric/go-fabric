@@ -861,7 +861,7 @@
   },
   {
     "file": "device/device.go",
-    "line": 790,
+    "line": 799,
     "citation": "packages/node/src/endpoints/bridged-node.ts:39-73",
     "resolved": "packages/node/src/endpoints/bridged-node.ts",
     "at": "2fc8945be",

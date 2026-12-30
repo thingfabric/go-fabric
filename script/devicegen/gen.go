@@ -56,10 +56,10 @@ var errRequirementLost = errors.New("requirement lost")
 type generator struct {
 	// line is the Matter version, source where its snapshot is from.
 	line, source string
-	// overlay and unserved are the input's ([versioninput.Input]).
-	overlay, unserved bool
-	snap              *snapshot
-	defs              map[string]bool
+	// overlay is the input's ([versioninput.Input]).
+	overlay bool
+	snap    *snapshot
+	defs    map[string]bool
 }
 
 // output is one generated file.

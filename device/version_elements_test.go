@@ -165,7 +165,6 @@ func optionsAt(name, line string) Options {
 // next version the element is served.
 func TestAHostsNextElementIsLeftOutAndReported(t *testing.T) {
 	t.Parallel()
-	versiontest.NextProfile()
 	for name, c := range nextElements(t) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -202,23 +201,23 @@ func TestAHostsNextElementIsLeftOutAndReported(t *testing.T) {
 				c.refused(t, now)
 			}
 			if c.next != "" {
-				if _, err := tried(versiontest.Next, c.with); err == nil || !strings.Contains(err.Error(), c.next) {
-					t.Errorf("Matter %s: %v, want %q", versiontest.Next, err, c.next)
+				if _, err := tried("1.7", c.with); err == nil || !strings.Contains(err.Error(), c.next) {
+					t.Errorf("Matter %s: %v, want %q", surface.Matter17, err, c.next)
 				}
 				return
 			}
 			if c.atNext == nil {
 				c.atNext = c.with
 			}
-			next := build(versiontest.Next, c.atNext)
+			next := build("1.7", c.atNext)
 			for _, d := range next.Surface().Decisions {
 				if d.Reason.Code == surface.ReasonAbsentAtVersion {
-					t.Errorf("Matter %s decides %+v", versiontest.Next, d)
+					t.Errorf("Matter %s decides %+v", surface.Matter17, d)
 				}
 			}
 			for _, el := range c.decided {
 				if !serves(next, el) {
-					t.Errorf("Matter %s does not serve %+v", versiontest.Next, el)
+					t.Errorf("Matter %s does not serve %+v", surface.Matter17, el)
 				}
 			}
 		})
@@ -251,7 +250,6 @@ func serves(d *Device, el surface.Element) bool {
 // refused where the host sets it at the current one, by name.
 func TestAHostsNextEnumValueIsRefused(t *testing.T) {
 	t.Parallel()
-	versiontest.NextProfile()
 	declared := func(unit pm25def.MeasurementUnitEnum) Declaration {
 		return pm25def.Declare{Features: pm25def.FeatureNumericMeasurement, Initial: pm25def.Patch{
 			MeasurementUnit: &unit, MeasurementMedium: new(pm25def.MeasurementMediumAir),
@@ -268,8 +266,8 @@ func TestAHostsNextEnumValueIsRefused(t *testing.T) {
 	if err := at(versiontest.Current, pm25def.MeasurementUnitUgm3); err != nil {
 		t.Errorf("Matter %s, a value it has: %v", versiontest.Current, err)
 	}
-	if err := at(versiontest.Next, pm25def.MeasurementUnitDbpm); err != nil {
-		t.Errorf("Matter %s: %v", versiontest.Next, err)
+	if err := at("1.7", pm25def.MeasurementUnitDbpm); err != nil {
+		t.Errorf("Matter %s: %v", surface.Matter17, err)
 	}
 }
 

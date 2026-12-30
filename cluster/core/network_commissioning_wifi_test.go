@@ -344,7 +344,7 @@ func TestAddOrUpdateWiFiNetworkWithAnIdentity(t *testing.T) {
 		{name: "identity with bad credentials", req: badCredentials, now: contract.StatusConstraintError, next: contract.StatusInvalidCommand},
 		{name: "no identity", req: others, now: ok, next: ok},
 	} {
-		for p, want := range map[*schema.VersionProfile]contract.Status{versiontest.Profile(): tc.now, versiontest.NextProfile(): tc.next} {
+		for p, want := range map[*schema.VersionProfile]contract.Status{versiontest.Profile(): tc.now, versiontest.Of("1.7"): tc.next} {
 			w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Version: p, Driver: &simDriver{}, Clock: clocktest.New(time.Unix(0, 0))},
 				func() (datatype.FabricIndex, bool) { return 0, !tc.unarmed }, nil)
 			if err != nil {

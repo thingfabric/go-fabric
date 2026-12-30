@@ -97,7 +97,7 @@ func TestAForeignElementIsNotReachable(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	kinds := map[string]int{}
-	for _, p := range []*schema.VersionProfile{versiontest.Profile(), versiontest.NextProfile()} {
+	for _, p := range []*schema.VersionProfile{versiontest.Profile(), versiontest.Of("1.7")} {
 		for id, f := range foreignClusters(t, p) {
 			for _, own := range []bool{false, true} {
 				called := 0
@@ -222,7 +222,7 @@ func (s hostSource) MatterClusterServers() []contract.ClusterServer { return s }
 // version and a vendor's are none, and no version decides nothing.
 func TestVersionDecisions(t *testing.T) {
 	t.Parallel()
-	for _, p := range []*schema.VersionProfile{versiontest.Profile(), versiontest.NextProfile()} {
+	for _, p := range []*schema.VersionProfile{versiontest.Profile(), versiontest.Of("1.7")} {
 		for id, f := range foreignClusters(t, p) {
 			called := 0
 			servers := []contract.ClusterServer{nil, everything{id: id, foreign: f, called: &called}}

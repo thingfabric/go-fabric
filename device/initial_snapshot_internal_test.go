@@ -210,7 +210,7 @@ func TestRefusedStructsOfTheSnapshot(t *testing.T) {
 		id, _ := strconv.ParseUint(string(m[1]), 16, 32)
 		def := spec.DefinitionsOf(versiontest.Profile()).Cluster(datatype.ClusterID(id))
 		if def == nil {
-			def = spec.DefinitionsOf(versiontest.NextProfile()).Cluster(datatype.ClusterID(id))
+			def = spec.DefinitionsOf(versiontest.Of("1.7")).Cluster(datatype.ClusterID(id))
 		}
 		if def == nil {
 			t.Errorf("%s (0x%04X) is not linked: add it to this file's imports", filepath.Dir(f), id)

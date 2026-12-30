@@ -91,11 +91,18 @@ func profileList() string {
 	return strings.Join(names, ", ")
 }
 
-// levelList names the selectable levels (schema.Levels) for the flag's
-// help.
+// daemonLevels are the levels the daemon's Matter version can be limited to:
+// those of schema.Levels up to its newest patch.
+func daemonLevels() []schema.Level {
+	return slices.DeleteFunc(schema.Levels(), func(l schema.Level) bool {
+		return (surface.Policies{Version: daemonVersion, Level: l}).Validate() != nil
+	})
+}
+
+// levelList names the selectable levels for the flag's help.
 func levelList() string {
 	names := make([]string, 0, len(schema.Levels()))
-	for _, l := range schema.Levels() {
+	for _, l := range daemonLevels() {
 		names = append(names, string(l))
 	}
 	return strings.Join(names, ", ")

@@ -38,7 +38,7 @@ func TestPlaybackContentByVersion(t *testing.T) {
 		}
 	}
 
-	next, err := media.NewPlayback(media.PlaybackConfig{Version: versiontest.NextProfile(), Port: &basicTransport{}})
+	next, err := media.NewPlayback(media.PlaybackConfig{Version: versiontest.Of("1.7"), Port: &basicTransport{}})
 	if err != nil {
 		t.Fatal(err)
 	}

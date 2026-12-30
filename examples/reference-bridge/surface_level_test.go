@@ -19,7 +19,6 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
-	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/script/levelgen/leveltable"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -98,7 +97,7 @@ func servedElements(ep surface.Endpoint) []elementKey {
 // surface is the one without the flag, and no level decision exists.
 func TestDaemonAtEveryLevel(t *testing.T) {
 	plain := levelDump(t, "")
-	for _, l := range schema.Levels() {
+	for _, l := range daemonLevels() {
 		rep := levelDump(t, string(l))
 		if rep.Level != l {
 			t.Fatalf("level %s: report level %q", l, rep.Level)

@@ -59,11 +59,6 @@ func (v versions) stating(of []typeAt) (versions, error) {
 	return out, nil
 }
 
-// served are the versions a host can name.
-func (v versions) served() versions {
-	return slices.DeleteFunc(slices.Clone(v), func(g *generator) bool { return g.unserved })
-}
-
 // models is the device type of the name in each version that has it.
 func (v versions) models(name string) ([]typeAt, error) {
 	var out []typeAt

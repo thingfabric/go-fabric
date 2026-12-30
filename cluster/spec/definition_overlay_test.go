@@ -20,7 +20,7 @@ import (
 func changedElements(t *testing.T) (changed map[string]map[string]bool, removed map[string]bool) {
 	t.Helper()
 	read := func(file string, into any) {
-		data, err := os.ReadFile("../../parity/preview/" + versiontest.Next + file)
+		data, err := os.ReadFile("../../parity/preview/" + "1.7" + file)
 		if err == nil {
 			err = json.Unmarshal(data, into)
 		}
@@ -89,7 +89,7 @@ func fieldTypes(fields []spec.Field) []string {
 func TestTheNextVersionDiffersWhereItsOverlaySays(t *testing.T) {
 	t.Parallel()
 	changed, removed := changedElements(t)
-	now, next := spec.DefinitionsOf(versiontest.Profile()), spec.DefinitionsOf(versiontest.NextProfile())
+	now, next := spec.DefinitionsOf(versiontest.Profile()), spec.DefinitionsOf(versiontest.Of("1.7"))
 	seen := map[string]bool{}
 	for id := range datatype.ClusterID(0x1000) {
 		a, b := now.Cluster(id), next.Cluster(id)
