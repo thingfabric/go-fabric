@@ -419,7 +419,8 @@ A device's state moves both ways, and the two directions use different
 calls:
 
 - **Controller to device.** `Device.OnChanged(clusterID, fn)` calls `fn`
-  with the change — the attribute ids and its origin — and the typed
+  with the change — the attribute ids, its origin and the new and old
+  values the server states (`change.Value`, `change.Old`) — and the typed
   `light.OnOff().OnChanged(fn)` with the new state and the change.
   `OnChangedAsync` is the same, run on the device's own goroutine instead
   of the caller's. The quickstart uses `OnChanged` to log the light's new

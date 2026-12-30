@@ -5620,6 +5620,24 @@ By design. The Go servers have no transaction object a host could hold
 across commands; the `Act` of `fabrictest` runs one local change, not a
 transaction.
 
+### BD-Matter-Server-SetThatEndsWhereItBegan — a host set that ends where it began is told
+
+matter.js compares each write of a transaction with the value the version
+before the transaction held, and an attribute that ends with that value again
+is not among the transaction's changes: no `$Changed` for it, and no version
+advance when nothing else moved (`Datasource.ts:1662-1673`, `:1692-1711` at
+2fc8945be). A Go server stores each step of a host set as it comes, so
+a read between two steps sees the first one. Where one set stores an attribute
+twice, from A to B and back to A, the set's one `contract.Change`
+(`internal/changetx`) names the attribute with the old and the new value A,
+and the cluster's DataVersion advances.
+
+By design. The value B was readable, so a client that read it at the version
+between has to see the version move once more, and the listener hears that the
+attribute was touched and that it is A. It tells the two by comparing the
+values, which the change states. Pinned by `TestCloseCoalescesValues`
+(`internal/changetx/values_test.go`).
+
 ### BD-Matter-Thermostat-AtomicWritesPerServer — each Thermostat server holds its own atomic writes
 
 matter.js keeps one `AtomicWriteHandler` per node environment

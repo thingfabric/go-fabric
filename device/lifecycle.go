@@ -388,7 +388,8 @@ func ComposeNodeLabel(version *schema.VersionProfile, base, suffix string) strin
 // OnChanged calls fn with every change of the device's clusterID server —
 // matter.js's `events.<cluster>.<attribute>$Changed` (endpoint/Endpoint.ts:461)
 // with the origin of the change (contract.Change; Datasource.ts:1702-1708
-// at 2fc8945be hands the observer the session that made it) — delivered
+// at 2fc8945be hands the observer the session that made it) and the values
+// the server states ([contract.Change.Value], [contract.Change.Old]) — delivered
 // through the
 // server's [contract.AttributeChangeNotifier], or through its
 // [contract.ChangeNotifier] with every attribute it reports. fn runs
@@ -400,7 +401,7 @@ func ComposeNodeLabel(version *schema.VersionProfile, base, suffix string) strin
 // never calls fn (Binding reports each change of its list, the per-fabric entries through
 // core.Binding.OnChange); a server that reads its state from a host port
 // ([contract.ChangeNotifier] only — valve, fan, pump, SmokeCoAlarm, ModeSelect) calls fn
-// when that port notifies, with [contract.OriginUnknown].
+// when that port notifies, with [contract.OriginUnknown] and no value.
 func (d *Device) OnChanged(clusterID datatype.ClusterID, fn func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	srv := d.Server(clusterID)
 	if srv == nil || fn == nil {
@@ -410,8 +411,8 @@ func (d *Device) OnChanged(clusterID datatype.ClusterID, fn func(ctx context.Con
 }
 
 // OnChangedAsync is [Device.OnChanged] with fn queued on the device's
-// goroutine: the change is taken when the server reports it, and fn runs
-// later, one call after the other, while the device is added to a running
+// goroutine: the change is taken when the server reports it, with the values
+// it had then, and fn runs later, one call after the other, while the device is added to a running
 // node. A change reported while it is not added is not delivered. fn
 // takes the context captured when the change was reported, entered
 // (internal/hostcall.Enter): the host's values stay, the module's request

@@ -474,8 +474,9 @@ write, `OriginCommand`, `OriginHostSet`, `OriginUnknown`). It runs after the
 subscriptions marked the attributes for their next report, inline on the
 change's goroutine through `Config.Observers` or `Node.Observe`, or queued
 on the node's callback goroutine through `Node.ObserveAsync`. It carries no
-value: a device's typed `OnChanged` and a server's `Get` are the value
-route. It hears the servers that notify their own changes (every generated
+value, `Change.Values` is always empty here: `Device.OnChanged` and a device's
+typed `OnChanged` get the values of a change, and a server's `Get` answers the
+current ones. It hears the servers that notify their own changes (every generated
 server among them); a host port that only signals
 `contract.ChangeNotifier` is the host's own and is not repeated. matter.js
 has the same node-wide path beside its per-behavior `$Changed` events:

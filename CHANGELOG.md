@@ -202,6 +202,8 @@ Matter 1.7. A node at 1.6 is not affected by any of it.
 
 ### Added
 
+- `contract`: a change carries the values it changed. `Change.Values` with `AttributeValue`, read through `Change.Value` and `Change.Old`: the new and the old value of an attribute, captured where the server stored them, so a listener no longer reads an attribute that another change may have moved meanwhile. An attribute without an entry is one the server states no value of. `OnChanged` and `OnChangedAsync` of a typed server hand over a state with the change's own values. `node.Observers.OnAttributeChanged` and `bridge.Bridge.SetOnAttributeChange` stay without values. A `Change` prints and logs without them.
+- `cluster`: `AttributeChanges.NotifyValues` and `ChangedValues`, with which a server states the values of the attributes it changed. The generated servers on `specserver.Server` state them; the hand-written servers do not yet.
 - `surface`: `Version`, `Matter16`, `Versions` (what the module serves, each complete or a preview, with its newest patch) and `Version.Profile`; `Report.Version` and `Report.VersionState`, `version` and `version_state` in its JSON. `node` and `controller` name the type and the constant too.
 - `schema`: `VersionProfile`, the SpecificationVersion, DataModelRevision, InteractionModelRevision, cluster revisions and device type revisions of a Matter version; `VersionProfiles`, `VersionProfileOf`.
 - `surface`: `ReasonAbsentAtVersion`, the reason of a decision that something is not in the version. A device of a type the version does not have is withheld as one a level removes is: `surface.WithheldError` (`ErrWithheld`), with one decision in the report that names the version.

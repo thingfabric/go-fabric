@@ -167,7 +167,10 @@ the change returned.
 
 **`device.Device.OnChanged` callbacks** run on the server's own change
 notification, with the change's origin (`contract.Change.Origin`: the
-host's `Set`, a controller's write, a command). Keep them short — the
+host's `Set`, a controller's write, a command) and the values it states.
+Changes two goroutines make at the same time may be delivered in the other
+order than they were stored: the last one delivered is then not the state the
+server is in, which `Get` answers. Keep the callbacks short — the
 quickstart only logs — or use `OnChangedAsync`.
 
 **Controller `SubscribeRequest.Updated`** runs on the goroutine that reads
