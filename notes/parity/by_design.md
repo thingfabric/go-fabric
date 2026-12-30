@@ -11208,3 +11208,18 @@ A read's answer and a subscription's report can reach the image in another order
 - **What stays open:** of two overlapping reads the last one applied counts where no report touched the attribute; that includes a cluster the one removes and the other brings back. An answer the device gave after the change can be left out as well, when the report of the change is applied first; the report's value then stands until the next one. A changes-omitted attribute that a priming report touches during a read keeps the report's value until it is read again.
 
 By design: `controller/refresh` reads beside a standing subscription all the time, which makes the order matter. Pinned by `controller/client:TestReadDoesNotUndoTheReportThatOvertookIt`, `TestReadReturnsWhatTheImageLeavesOut`, `TestReadHeldForASleepingNodeCountsFromItsRequest`, `TestAnswerAfterEraseIsDropped`, `TestReportStampsEndWithTheReads` and `TestReadsAndReportsTogether`. Upstream candidate UC-22.
+
+### BD-Matter-PeerVersion-Nearest — a peer is described in the nearest version the module serves
+
+- **matter.js** at `2fc8945be` describes every peer in the one model it has: `DiscoveredShapeAnalysis` takes the standard cluster of its `Matter` model (`packages/node/src/node/client/PeerBehavior.ts:422-427`), and the peer's own lists of attributes and commands decide what of it the peer supports (`:443-455`).
+- **Here** a peer is described in the served version nearest to its own and not above it, and in the oldest for a peer that states none or an older one (`schema.VersionProfileNearest`). Its own is the higher of what its BasicInformation and its session parameters state, joined as in matter.js (`packages/protocol/src/peer/Peer.ts:306-308`), and one value for the image, the reports, the invokes and the commissioner (`client/peer.Peer.Version`). The peer's lists decide support here too, so the version never keeps anything from being sent.
+- **A version that falls** is this module's own rule: once BasicInformation states a lower SpecificationVersion than it did before, the one a session stated before is dropped from the peer's record, since it belongs to the firmware that was replaced. The parameters of a later session count again.
+
+By design: this module serves several versions (ADR 0039), so there is no one model to describe every peer in. Pinned by `client/peer:TestSpecificationVersionOfAPeer`, `controller/client:TestOneVersionPerPeer` and `fabrictest:TestVersionChangeOfAPersistedNode`.
+
+### BD-Matter-VersionGate-Refuses — a payload with a field the version lacks is refused, not cut
+
+- **matter.js** at `2fc8945be` does not validate an event where it is emitted. Its struct encoder goes over the fields of the schema and writes the value of each (`packages/types/src/tlv/TlvObject.ts:114-131`, `:150-153`), so a field the schema does not have is left out without a word, and the event goes out.
+- **Here** a payload's Go type has the fields of every served version and its encoder writes each one that is set. `Bridge.EmitEvent`, which every event of every server passes, holds the payload to the definition of the bridge's version (`specserver.CheckEventFields`): an event with a foreign field, at any depth, is logged at ERROR, takes no event number and reaches no subscriber. A server built from a definition refuses it earlier, with an error to the caller, and holds the enum values and bitmap bits too (`Elements.CheckEvent`).
+
+By design: the foreign field is a fault of the host's code at the version it chose, and an event without it would tell a controller less than the host meant. Neither implementation puts the field on the wire. Pinned by `bridge:TestEventWithAFieldTheVersionLacksIsNotRecorded` and `cluster/specserver:TestWhatTheVersionLacksIsRefused`.
