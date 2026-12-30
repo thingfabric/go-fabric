@@ -108,6 +108,12 @@ The [security page](../security.md) describes the PASE limits from the attacker'
 | Truncated queries waiting at once | `maxTruncatedQueries = 64` in [`mdns/answer.go`](https://github.com/thingfabric/go-fabric/blob/main/mdns/answer.go) | Module's own. The source address and transaction ID that key a waiting query are unauthenticated; matter.js's cache of them has no size limit (`MdnsServer.ts:61` at `db021da0`). | A truncated query beyond the bound does not wait: it is answered at once with its first packet. | constant |
 | Unicast answers to one source | one per service each `unicastInterval = time.Second`, and one direct copy beside a multicast answer in the same interval; each for at most `maxUnicastSources = maxTruncatedQueries` (64) sources at once, in [`mdns/answer.go`](https://github.com/thingfabric/go-fabric/blob/main/mdns/answer.go) | Module's own: RFC 6762 §6's one-second rule applied to the destination of a unicast answer. matter.js answers every QU query by unicast while the quarter-TTL rule allows (`isUnicast`, `InterfaceResponder.ts:352-354` at `2fc8945be`) | Neither uses up the other. A QU query beyond both is answered by multicast alone, which the one-second rule paces, so a query with a spoofed source is not reflected to it each time. | constant |
 
+The number of questions in one query has no limit. A datagram has room for some
+1500, and the responder goes through those a record of the interface matches,
+each once, and at most four of the others (`relevant` in
+[`mdns/answer.go`](https://github.com/thingfabric/go-fabric/blob/main/mdns/answer.go)).
+The answer is the one all of them get.
+
 ## Camera
 
 | Limit | Value | Reference | At the limit | Host sets |
