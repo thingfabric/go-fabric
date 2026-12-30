@@ -5,6 +5,7 @@ package mdns
 
 import (
 	"net"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -57,6 +58,27 @@ func (t *ifaceTable) interfaces(clk clock.Clock) []ifaceNets {
 	return table
 }
 
+// onHostLink reports whether a querier takes a message from ip: from an
+// address of a link of the host whose interfaces are table (onLink), or from an
+// IPv6 unique local address that starts with fd. The sockets bind the wildcard
+// address, so a datagram sent by unicast to port 5353 from anywhere reaches
+// them (RFC 6762 §11).
+//
+// It is matter.js's rule: a message whose source is on no interface's network
+// is dropped before its cache sees it (packages/general/src/net/udp/
+// UdpMulticastServer.ts:142-156 at 2fc8945be), except one from an address with
+// fd, which counts as one of the default interface
+// (packages/nodejs/src/net/NodeJsNetwork.ts:158-163 at 2fc8945be): a device may
+// have such an address of a prefix this host has none of. As there, the source
+// is judged by every interface of the host, not by the one it arrived on, so
+// an answer is taken where two interfaces share a link.
+func onHostLink(ip net.IP, table []ifaceNets) bool {
+	if v6 := ip.To16(); ip.To4() == nil && v6 != nil && v6[0] == 0xfd {
+		return true
+	}
+	return onLink(ip, nil) || slices.ContainsFunc(table, func(ifi ifaceNets) bool { return onLink(ip, ifi.nets) })
+}
+
 // interfaceOfSource is the index of the interface a datagram from src
 // arrived on, judged from src alone, or 0 when src names none. It mirrors
 // matter.js NodeJsNetwork.getNetInterfaceForRemoteAddress
@@ -70,7 +92,7 @@ func (t *ifaceTable) interfaces(clk clock.Clock) []ifaceNets {
 // the zone by the interface's name, or by its index in decimal when the
 // name is unknown (net/interface.go ipv6ZoneCache.name). matter.js's last
 // case — an unmatched ULA source taken as the "default interface", the
-// empty name (:158-163) — needs no
+// empty name (:158-163) — is a querier's ([onHostLink]) and needs no
 // counterpart on the responder: the empty
 // name passes UdpMulticastServer's undefined check
 // (packages/general/src/net/udp/UdpMulticastServer.ts:143-156), but its

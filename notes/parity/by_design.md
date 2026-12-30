@@ -9386,6 +9386,17 @@ anywhere (RFC 6762 §11). Pinned by
 matches a source as matter.js does, or matter.js checks the arrival
 interface.
 
+The controller's querier has matter.js's rule without that difference
+(`mdns/socket_iface.go`, `onHostLink`): the source is matched against every
+interface of the host, and an IPv6 source that starts with `fd` is taken
+(`NodeJsNetwork.ts:158-163` at `2fc8945be`), since matter.js's cache takes the
+message of the `""` interface its responder does not answer on. RFC 6762 §11
+also counts a message sent to the group's address as local whatever its source;
+matter.js does not, and neither does this module. The interface table is read
+at most every five seconds, where matter.js keeps its answer for a source for
+five minutes (`NodeJsNetwork.ts:131-136`). Pinned by
+`mdns:TestQuerierTakesMessagesOfItsLinks`.
+
 The hop limit of a received packet is not read, as in both references: matter.js's receive callback takes only the remote address and port (`packages/nodejs/src/net/NodeJsUdpSocket.ts:225-232` at `db91886c`) and no hop-limit or TTL option is set or read anywhere in its sources; connectedhomeip requests only `IP_PKTINFO`/`IPV6_RECVPKTINFO` (`src/inet/UDPEndPointImplSockets.cpp:538-553` at `6170af84`) and sends multicast with hop limit 64 (`src/inet/InetConfig.h:250-252`, applied at `UDPEndPointImplSockets.cpp:120-125`, `:159-164`), so a hop-limit-255 rule would refuse or demote chip's own queriers. The on-link source check and the per-source unicast budget (`BD-Matter-MdnsUnicastAnswersBounded`) are the bound.
 
 ### BD-Matter-PendingNOCMarker — the fabric row carries what an AddNOC or UpdateNOC wrote as pending until CommissioningComplete commits it

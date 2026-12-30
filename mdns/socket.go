@@ -47,7 +47,8 @@ var (
 type sockets struct {
 	log *slog.Logger
 	// querier, when set, makes them a querier's sockets, whose read errors it
-	// has: they take a message whose interface is not known too, since nothing
+	// has: they take a message from the links of the host alone
+	// ([onHostLink]), and one whose interface is not known too, since nothing
 	// is answered on it.
 	querier *slog.Logger
 	// clk paces the read-error backoff (the responder's clock).
@@ -225,7 +226,8 @@ func (s *sockets) read6(buf []byte) (n, ifIndex int, src net.Addr, err error) {
 }
 
 // serve is one receive loop. A packet without an interface is dropped on a
-// responder: the answer could not be scoped to the link it came from. A
+// responder: the answer could not be scoped to the link it came from. On a
+// querier a packet is judged by its source instead ([sockets.querier]). A
 // datagram longer than the buffer is dropped, on every system: where the read
 // reports it ([udperr.Oversized]) the socket is well, so it neither counts as a
 // read error nor pauses the loop.
@@ -248,7 +250,11 @@ func (s *sockets) serve(ctx context.Context, family string, read func([]byte) (i
 		if from == nil {
 			continue
 		}
-		if ifIndex <= 0 && s.querier == nil {
+		if s.querier != nil {
+			if !onHostLink(from.IP, s.table.interfaces(s.clk.Load())) {
+				continue
+			}
+		} else if ifIndex <= 0 {
 			continue
 		}
 		s.handle(buf[:n], ifIndex, from)

@@ -53,6 +53,11 @@ type QueryResponse struct {
 // OpenQueryConn joins the mDNS groups on every multicast interface,
 // IPv4 and IPv6, and returns the connection. It fails only when neither
 // family could join.
+//
+// A message is delivered when its source is on a link of the host: an IPv6
+// link-local address, one inside a prefix of an interface's address, or an IPv6
+// unique local address that starts with fd, as in matter.js. The port is open
+// to datagrams from beyond the link, and no mDNS answer comes from there.
 func OpenQueryConn() (QueryConn, error) {
 	return OpenQueryConnOn(nil, nil)
 }

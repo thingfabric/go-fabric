@@ -273,6 +273,14 @@ the check refuses:
 - a unicast query from across a router. A query an mDNS reflector re-sends
   from its own address on the link is answered.
 
+A controller's querier has a wider rule for what it takes into its DNS-SD
+cache, matter.js's: a source on the network of any interface of the host, an
+IPv6 link-local one, and an IPv6 unique local one that starts with `fd`, since a
+device may use a prefix the host has no address of. An answer from another
+IPv4 subnet on the same segment is not taken; the device's answer from its
+`fe80::` address is. A querier held to named interfaces hears nothing of the
+others in addition.
+
 A question that asks for a unicast answer (the QU bit of RFC 6762 §5.4) is
 answered to its sender. While the records were not sent by multicast lately,
 or when another question of the query does not ask for unicast, the answer
@@ -328,6 +336,7 @@ this module's, a recorded divergence
 *Source: [`mdns/doc.go`](https://github.com/thingfabric/go-fabric/blob/main/mdns/doc.go),
 [`mdns/responder.go`](https://github.com/thingfabric/go-fabric/blob/main/mdns/responder.go) (`Responder`),
 [`mdns/answer.go`](https://github.com/thingfabric/go-fabric/blob/main/mdns/answer.go) (`onLink`; `TestResponder_AnswersOnlyOnLinkSources`),
+[`mdns/socket_iface.go`](https://github.com/thingfabric/go-fabric/blob/main/mdns/socket_iface.go) (`onHostLink`; `TestQuerierTakesMessagesOfItsLinks`),
 [`node/mdns.go`](https://github.com/thingfabric/go-fabric/blob/main/node/mdns.go) (`MDNS`, `MDNSServices`, `DiagnoseMDNS`),
 [`mdns/interface_filter.go`](https://github.com/thingfabric/go-fabric/blob/main/mdns/interface_filter.go) (`DefaultInterfaceFilter`),
 [`mdns/diagnose_interfaces.go`](https://github.com/thingfabric/go-fabric/blob/main/mdns/diagnose_interfaces.go) (`DiagnoseInterfaces`),
