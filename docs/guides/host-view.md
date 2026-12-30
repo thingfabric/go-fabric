@@ -248,7 +248,10 @@ device's or node's own goroutine, one call after the other, and both
 return the unsubscribe function.
 
 `OnChanged` runs inline, after the change is stored and before the
-command that made it answers. A callback that may block uses
+command that made it answers. The changes of a server that states its values
+arrive in the order they were stored, one after the other; when another
+goroutine is telling one already, it tells the host's `Set` too, which may
+return before ([the rule](concurrency.md#what-a-host-callback-may-do)). A callback that may block uses
 `OnChangedAsync`, which runs on the device's own goroutine, one call
 after the other. A lamp whose switching can fail is declared as the
 cluster's host port instead (`onoffdef.Declare{Sink: relay}`): an error

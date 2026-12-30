@@ -5622,21 +5622,43 @@ transaction.
 
 ### BD-Matter-Server-SetThatEndsWhereItBegan — a host set that ends where it began is told
 
-matter.js compares each write of a transaction with the value the version
-before the transaction held, and an attribute that ends with that value again
-is not among the transaction's changes: no `$Changed` for it, and no version
-advance when nothing else moved (`Datasource.ts:1662-1673`
+At commit matter.js compares each attribute's value in the transaction with the
+one it had before the transaction, once, whatever was written in between; an
+attribute that ends with that value again is not among the transaction's changes:
+no `$Changed` for it, and no version advance when nothing else moved (`Datasource.ts:1662-1673`
 `#computeStoredChanges`, `:1692-1711` `#noteIfChanged` at 2fc8945be). A Go server stores each step of a host set as it comes, so
 a read between two steps sees the first one. Where one set stores an attribute
 twice, from A to B and back to A, the set's one `contract.Change`
 (`internal/changetx`) names the attribute with the old and the new value A,
-and the cluster's DataVersion advances.
+and the cluster's DataVersion advances. A set another goroutine stores into is
+told as more than one change: what it stored before and after the foreign store
+stand on either side of that one, each from the value it replaced.
 
 By design. The value B was readable, so a client that read it at the version
 between has to see the version move once more, and the listener hears that the
 attribute was touched and that it is A. It tells the two by comparing the
 values, which the change states. Pinned by `TestCloseCoalescesValues`
 (`internal/changetx/values_test.go`).
+
+### BD-Matter-Server-ChangeFromAListener — a change made inside a listener is told after the running one
+
+When a `$Changed` observer of matter.js changes state with its own transaction,
+that change is told where this transaction commits, inside the observer: the
+observers behind it in the emission (`packages/general/src/util/Observable.ts:304-409`
+`emit` at 2fc8945be) hear the later change first. A reactor that is `offline` has
+such a transaction (`packages/node/src/behavior/internal/Reactors.ts:304-349`
+`#react`, `packages/node/src/behavior/context/server/LocalActorContext.ts:60-84`
+`act`, both at 2fc8945be); one that writes through the emitter's transaction has its change told
+in a further cycle, after the running one
+(`packages/general/src/transaction/Tx.ts:467-512` `#executeCommitCycle` at 2fc8945be).
+Here a listener's change always waits for the running one: every listener of a
+server that states its values hears the changes in the order of their stores
+(`internal/outbox`, `internal/changetx`).
+
+By design. A change states the value it replaced, and a listener that heard the
+later change first would hold the older value last. Only a host's listeners can
+tell the difference; the wire has the state either way. Pinned by
+`TestAListenerMayChangeTheServer` (`cluster/storing_test.go`).
 
 ### BD-Matter-Thermostat-AtomicWritesPerServer — each Thermostat server holds its own atomic writes
 

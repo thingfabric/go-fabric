@@ -115,8 +115,9 @@ The module calls host code from its handler goroutines.
 
 **The rule, for every facade callback** — `OnChanged` (typed and
 `device.Device.OnChanged`), `OnWrite`, `Handle<Command>` and a
-declaration's host ports: it runs inline, on the goroutine of the event
-and before the response leaves; the `…Async` variant (`OnChangedAsync`)
+declaration's host ports: it runs inline and before a controller's response
+leaves, on the goroutine of the event — a change callback on the one that is
+telling the server's changes already, when there is one; the `…Async` variant (`OnChangedAsync`)
 queues it on the device's own goroutine instead, in order, drained when
 the node removes the device or stops. A veto, a handler and a port answer
 the request, so they have no queued form: one that may block hands its
@@ -168,9 +169,25 @@ the change returned.
 **`device.Device.OnChanged` callbacks** run on the server's own change
 notification, with the change's origin (`contract.Change.Origin`: the
 host's `Set`, a controller's write, a command) and the values it states.
-Changes two goroutines make at the same time may be delivered in the other
-order than they were stored: the last one delivered is then not the state the
-server is in, which `Get` answers. Keep the callbacks short — the
+A server that states its values tells its changes in the order it stored
+them, one after the other: the value a change replaced is the one the change
+before it stored, and the last one delivered is the state the server is in. For
+that, one goroutine tells at a time:
+
+- A `Set` while another goroutine is telling leaves its change to that one. It
+  may return before the callbacks ran for it.
+- A controller's write or command waits for its own changes to be told before it
+  is answered, or until its context ends. A callback that blocks therefore delays
+  the requests to that server, whoever made the change it was told.
+- A change a callback makes to the server that tells it is told after every
+  callback heard the running one, not inside it.
+- A host set of several attributes is one change, unless another goroutine
+  stores into the same server between two of them; then the changes around that
+  one are told apart.
+
+A callback that waits for an answer from the network belongs on a goroutine of
+its own, above all for one from the controller whose command may be waiting for
+that callback. Keep the callbacks short — the
 quickstart only logs — or use `OnChangedAsync`.
 
 **Controller `SubscribeRequest.Updated`** runs on the goroutine that reads
