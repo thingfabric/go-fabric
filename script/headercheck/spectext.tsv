@@ -1471,7 +1471,7 @@ cluster/core/local_list_test.go	ac9a097e17b6	0
 cluster/core/localization_configuration.go	0d2ca9edff58	0
 cluster/core/localization_configuration_server_parity_matterjs_test.go	a67ffe5877f1	0
 cluster/core/localization_test.go	074bb45c082f	0
-cluster/core/messages.go	319d771e31db	0
+cluster/core/messages.go	d07335592659	0
 cluster/core/messages_fabric_id_test.go	dc5a619f0dc4	0
 cluster/core/messages_flight_test.go	335685e68ea5	0
 cluster/core/messages_inflight_report_test.go	65b365c483e0	0
@@ -1698,9 +1698,9 @@ cluster/energy/commoditytariff.go	2ffc6eca2a79	0
 cluster/energy/commoditytariff_parity_matterjs_test.go	3b16ab1b233d	0
 cluster/energy/commoditytariff_time_test.go	f3a8b11ee489	0
 cluster/energy/commoditytariff_typed.go	5ace3049e7d9	0
-cluster/energy/devicemanagement.go	7a169607946e	0
+cluster/energy/devicemanagement.go	9c16cf46dcb5	0
 cluster/energy/devicemanagement_lock_test.go	5612638e2266	0
-cluster/energy/devicemanagement_range_test.go	b38fb285fddc	0
+cluster/energy/devicemanagement_range_test.go	d0200c45e778	0
 cluster/energy/devicemanagement_test.go	74fbf95aa879	0
 cluster/energy/devicemanagement_timerctx_test.go	f684a09baf9f	0
 cluster/energy/doc.go	a4dd10075e73	0
@@ -2000,7 +2000,7 @@ cluster/modebase/energyevsemode_parity_matterjs_test.go	acc2d2ef7166	0
 cluster/modebase/held_internal_test.go	01830f0ffedf	0
 cluster/modebase/lifecycle_test.go	28612161bda9	0
 cluster/modebase/modebase_parity_matterjs_test.go	566bee018fcf	0
-cluster/modebase/modebase_server.go	903c3a4f54d2	0
+cluster/modebase/modebase_server.go	faa9c911ac13	0
 cluster/modebase/modebase_server_test.go	735a6d26a2a6	0
 cluster/modebase/modebase_tranche_parity_matterjs_test.go	acf2312a6d43	0
 cluster/modebase/modebase_tranche_test.go	eebb5f8fcd3f	0
@@ -2018,8 +2018,8 @@ cluster/modeselect/must_server_internal_test.go	e71fda5bb1b2	0
 cluster/modeselect/must_server_test.go	e71fda5bb1b2	0
 cluster/modeselect/origin_test.go	732f4b0d885d	0
 cluster/modeselect/refusal_test.go	83dac820dcd1	0
-cluster/modeselect/scenes.go	98226001bfa4	0
-cluster/modeselect/scenes_test.go	0ac664741238	0
+cluster/modeselect/scenes.go	9972137e5c99	0
+cluster/modeselect/scenes_test.go	79cfb0952d11	0
 cluster/modeselect/testdata/modeselect-wire-fixtures.json	5e89abd6560b	0
 cluster/modeselect/typed_coverage_test.go	78382926c55a	0
 cluster/modeselect/version_required_test.go	04fb54e2f2c7	0
@@ -2052,7 +2052,7 @@ cluster/onoff/onoffserver_parity_matterjs_test.go	95acab0d3f69	0
 cluster/onoff/origin_test.go	192170d8ff65	0
 cluster/onoff/reentry_test.go	263d97ee24b8	0
 cluster/onoff/restore_test.go	29fb611b7314	0
-cluster/onoff/server.go	a284dbd7cdc6	0
+cluster/onoff/server.go	5f5c4c3658e4	0
 cluster/onoff/server_internal_test.go	780e14f77d7d	0
 cluster/onoff/set_one_commit_test.go	84ff2d953ef4	0
 cluster/onoff/switch_test.go	7ed589524bdc	0
@@ -4095,7 +4095,7 @@ docs/adr/0038-operational-keystore-port.md	aba8bef3b00e	0
 docs/adr/0039-matter-versions.md	9353a247eee0	0
 docs/adr/README.md	c1da9d5f3167	0
 docs/architecture.md	72d1b342f30e	0
-docs/certifiability.md	4e05723f8669	0
+docs/certifiability.md	e66efe1c8d7e	0
 docs/chip-datamodel-crosscheck.md	af363fa50035	0
 docs/concept-v13-roadmap-extension.md	7228bee8e511	0
 docs/getting-started/controller.md	1cd1e58f2d54	0
@@ -5573,7 +5573,7 @@ node/window_generation_test.go	fc363a5640da	0
 node/window_on_demand_test.go	b2e1b8448d49	0
 node/window_salt_internal_test.go	7316aaea00fd	0
 node/wiring_internal_test.go	c2e3c72ecfff	0
-notes/parity/by_design.md	4568bf00bae2	0
+notes/parity/by_design.md	0f9b4f134488	0
 notes/parity/controller_profiles.md	d3e730b6952b	0
 notes/parity/matter/README.md	81a9e082d2d0	0
 notes/parity/matter/dnssd-query-packets.ts	85a62a76c5d9	0
@@ -5587,7 +5587,7 @@ notes/parity/matter/generate-im-wire-fixtures.ts	afd9020c0b95	0
 notes/parity/matter/generate-modeselect-fixtures.ts	609badb0c35b	0
 notes/parity/matter/generate-session-params-fixtures.ts	485fd29b9718	0
 notes/parity/matter/generate-tlv-wire-fixtures.ts	5b57dc4f7eae	0
-notes/parity/matter_behaviour_findings.md	949d2bdcab03	0
+notes/parity/matter_behaviour_findings.md	c870a260eb9b	0
 notes/parity/matter_behaviour_findings_closed.md	1aa0d93d4499	0
 notes/parity/matterjs_tests.md	59e3dc74c497	0
 notes/parity/matterjsserver_tests.md	2126c51b3f58	0
@@ -5623,7 +5623,7 @@ parity/levels/1.6.0.json	c64571261bdf	0
 parity/levels/1.6.1.json	dd4999c21e8d	0
 parity/parity.go	5c53d8c69788	0
 parity/parity_test.go	2c42cd8d0f7a	0
-parity/preview/1.7.fills.json	c1600799f29f	0
+parity/preview/1.7.fills.json	4657c8fd988c	0
 parity/preview/1.7.gaps.json	ba3dc9b37460	0
 parity/preview/1.7.json	aa979eca2c4e	0
 parity/preview/1.7.stamps.json	27dbc86447dc	0
@@ -5917,7 +5917,7 @@ script/headercheck/structure/structure_test.go	7113dc09b423	0
 script/headercheck/structure/token.go	b9f6bb63982e	0
 script/headercheck/structures.go	c6b69064e1e2	0
 script/headercheck/structures_test.go	a1947f9ed86b	0
-script/headercheck/unchecked.tsv	7e821b498966	0
+script/headercheck/unchecked.tsv	ed50e6a3049d	0
 script/headercheck/worded.tsv	49fae2a3ebd4	0
 script/headercheck/works.tsv	f9751f4b19e7	0
 script/levelgen/leveltable/doc.go	a2338b09f4cc	0
@@ -6020,8 +6020,8 @@ script/zapextract/main_test.go	ac9599834b5d	0
 script/zapextract/zap/bounds.go	a34fbc9a0659	0
 script/zapextract/zap/conformance.go	651077085a4e	0
 script/zapextract/zap/datatypes.go	4eeef411bf01	0
-script/zapextract/zap/devicetypes.go	8b31eac58a57	0
-script/zapextract/zap/elements.go	76c8f55c6c5b	0
+script/zapextract/zap/devicetypes.go	872a790fc9a5	0
+script/zapextract/zap/elements.go	2c7177e08be6	0
 script/zapextract/zap/extract.go	e310046ba761	0
 script/zapextract/zap/extract_test.go	c395ba8da932	0
 script/zapextract/zap/names.go	2cfe6ce0e457	0

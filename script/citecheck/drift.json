@@ -718,7 +718,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_typed.go",
-    "line": 347,
+    "line": 350,
     "citation": "ThermostatServer.ts:2280-2291",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "2fc8945be",

@@ -38,6 +38,7 @@ examples/ble-wifi-light/go.sum	header,overlap	generated	written by the go comman
 go.mod	header,overlap	own	written by the go command
 go.sum	header,overlap	generated	written by the go command
 internal/chiptool/long-exercised-paths.txt	header,overlap	own	a list of paths a test reads
+internal/chiptool/testdata/1.7/	header,overlap	generated	the fixtures of a run at Matter 1.7: PICS slices make generates from the running daemon, and the golden file
 internal/chiptool/testdata/pics-camera-sim/	header,overlap	generated	PICS slices make generates from the running daemon
 internal/chiptool/testdata/pics-fabric-sync-sim/	header,overlap	generated	PICS slices make generates from the running daemon
 internal/chiptool/testdata/pics-icd/	header,overlap	generated	PICS slices make generates from the running daemon
