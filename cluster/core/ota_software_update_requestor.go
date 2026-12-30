@@ -214,8 +214,8 @@ type OTARequestorConfig struct {
 	// HTTPSIdleTimeout is how long an HTTPS download may receive nothing —
 	// from the request to the response, and between two reads of its body
 	// — on TimeSource; 0 is 60 seconds. A download stalled that long
-	// fails. It bounds no total time: a slow link that keeps delivering
-	// finishes.
+	// fails; a slow link that keeps delivering has 24 hours in all, as a
+	// download over BDX has.
 	HTTPSIdleTimeout time.Duration
 	// UpdateQueryInterval is how often a provider is queried (OtaSoftwareUpdateRequestorServer.ts:1409,
 	// default 24 h).
@@ -363,6 +363,14 @@ const (
 	otaBdxDownloadAttempts = 3
 	// otaMaxDelay caps every delay a provider requests (OtaSoftwareUpdateRequestorServer.ts:818, OtaSoftwareUpdateRequestorServer.ts:839, OtaSoftwareUpdateRequestorServer.ts:922).
 	otaMaxDelay = 24 * time.Hour
+	// otaMaxDownloadTime is how long one image's download may take, all its
+	// attempts together, over BDX as over HTTPS. A provider that keeps moving a
+	// byte in time restarts the idle windows, so without it one download holds
+	// the requestor, which updates from no other provider meanwhile. The number
+	// is this module's judgement, the delay a provider may ask for: at the
+	// default size cap it needs some 1.2 kB a second. matter.js has no such
+	// bound (BD-Matter-OTARequestor-HTTPS).
+	otaMaxDownloadTime = 24 * time.Hour
 	// otaCommissionedQueryDelay: #scheduleInitialQuery (OtaSoftwareUpdateRequestorServer.ts:260-262).
 	otaCommissionedQueryDelay = 30 * time.Second
 )

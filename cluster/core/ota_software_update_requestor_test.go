@@ -186,6 +186,8 @@ type fakeProvider struct {
 	// transfer n before its exchange fails with a transport error (0: no cut).
 	cutAfter func(n int) int
 	image    []byte
+	// beforeSend, when set, runs before the provider sends each BDX message.
+	beforeSend func()
 	// bdxFail, when set, answers each ReceiveInit with this BDX status.
 	bdxFail     bdx.StatusCode
 	transfers   int
@@ -257,9 +259,14 @@ func (p *fakeProvider) Invoke(_ context.Context, endpoint datatype.EndpointNumbe
 // pipe is an in-memory exchange.
 type pipe struct {
 	in, out chan bdx.Message
+	// beforeSend, when set, runs before each message is sent.
+	beforeSend func()
 }
 
 func (p *pipe) Send(_ context.Context, proto uint16, op uint8, payload []byte) error {
+	if p.beforeSend != nil {
+		p.beforeSend()
+	}
 	p.out <- bdx.Message{ProtocolID: proto, Opcode: op, Payload: slices.Clone(payload)}
 	return nil
 }
@@ -278,8 +285,8 @@ func (p *pipe) Close() error        { return nil }
 func (p *fakeProvider) OpenExchange(context.Context) (bdx.Exchange, error) {
 	a2b, b2a := make(chan bdx.Message, 64), make(chan bdx.Message, 64)
 	req := &pipe{in: b2a, out: a2b}
-	prov := &pipe{in: a2b, out: b2a}
 	p.mu.Lock()
+	prov := &pipe{in: a2b, out: b2a, beforeSend: p.beforeSend}
 	p.transfers++
 	image, fail := p.image, p.bdxFail
 	var openErr error

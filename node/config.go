@@ -1116,7 +1116,8 @@ type OTAConfig struct {
 	// MaxDownloadSize is the largest OTA image in bytes a BDX or an HTTPS
 	// download accepts; 0 is 102,400,000 bytes, matter.js's default
 	// (mattercore.OTARequestorConfig). HTTPSIdleTimeout is the time an
-	// HTTPS download may receive nothing; 0 is 60 seconds.
+	// HTTPS download may receive nothing; 0 is 60 seconds. A download may take
+	// 24 hours in all, over BDX as over HTTPS.
 	MaxDownloadSize  int64
 	HTTPSIdleTimeout time.Duration
 }

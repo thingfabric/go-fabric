@@ -546,8 +546,13 @@ func (r *OTASoftwareUpdateRequestor) queryOtaProvider(ctx context.Context, sess 
 		reason := otadef.ChangeReasonFailure
 		if de != nil && de.timedOut {
 			// BD-Spec-OTARequestor-BDXIdleTimeOut: a transfer the
-			// provider stopped answering ends in TimeOut, not Failure.
+			// provider stopped answering ends in TimeOut, not Failure; so
+			// does one that took otaMaxDownloadTime.
 			reason = otadef.ChangeReasonTimeOut
+		}
+		if errors.Is(err, errOtaDownloadOverdue) {
+			// The provider had its day: the next query asks another one.
+			r.markActiveOtaProviderNoUpdate(ctx, loc)
 		}
 		r.resetStateToIdle(ctx, reason)
 		if err := os.Remove(r.downloadPath()); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -590,7 +595,8 @@ type otaDownloadError struct {
 	bytesTransferred uint64
 	cause            error
 	// timedOut: the provider stopped answering and the BDX idle window
-	// ran out before the attempts did (BD-Spec-OTARequestor-BDXIdleTimeOut).
+	// ran out before the attempts did (BD-Spec-OTARequestor-BDXIdleTimeOut),
+	// or the download took otaMaxDownloadTime.
 	timedOut bool
 }
 
@@ -609,7 +615,7 @@ func otaCode(v int64) *int64 { return &v }
 // handleDownload mirrors matter.js #handleDownload
 // (OtaSoftwareUpdateRequestorServer.ts:1116-1159 at 2fc8945be): a bdx:// or
 // https:// URI whose protocol the requestor announces moves to
-// Downloading and is fetched, any other URI — http:// among them — is
+// Downloading and is fetched, within [otaMaxDownloadTime]; any other URI — http:// among them — is
 // refused (:1150); the file is then validated against the offered version
 // (:1153) and progress set to 100. The URI is the provider's as sent, of any
 // length: nothing holds it to the model's 256.
@@ -625,7 +631,7 @@ func (r *OTASoftwareUpdateRequestor) handleDownload(ctx context.Context, sess OT
 		if err != nil {
 			return "", err
 		}
-		if err := r.handleBdxDownload(ctx, sess, fd); err != nil {
+		if err := r.withinDownloadTime(ctx, func(ctx context.Context) error { return r.handleBdxDownload(ctx, sess, fd) }); err != nil {
 			return "", err
 		}
 	case strings.HasPrefix(uri, "https://"):
@@ -633,7 +639,7 @@ func (r *OTASoftwareUpdateRequestor) handleDownload(ctx context.Context, sess OT
 			return "", errors.New("core: HTTPS not supported") // OtaSoftwareUpdateRequestorServer.ts:1139-1140
 		}
 		r.updateState(ctx, otadef.UpdateStateDownloading, otadef.ChangeReasonSuccess, &v)
-		if err := r.handleHTTPSDownload(ctx, uri); err != nil {
+		if err := r.withinDownloadTime(ctx, func(ctx context.Context) error { return r.handleHTTPSDownload(ctx, uri) }); err != nil {
 			return "", err
 		}
 	default:
@@ -645,6 +651,27 @@ func (r *OTASoftwareUpdateRequestor) handleDownload(ctx context.Context, sess OT
 	full := uint8(100)
 	r.setProgress(ctx, &full)
 	return r.downloadPath(), nil
+}
+
+// errOtaDownloadOverdue is a download that took [otaMaxDownloadTime].
+var errOtaDownloadOverdue = errors.New("core: the OTA download did not end in time")
+
+// withinDownloadTime runs download, all its attempts, for at most
+// [otaMaxDownloadTime] on the requestor's clock. A download the time ended is an
+// otaDownloadError that timed out, with what the download received.
+func (r *OTASoftwareUpdateRequestor) withinDownloadTime(ctx context.Context, download func(context.Context) error) error {
+	bounded, cancel := clock.WithTimeoutCause(ctx, r.clock, otaMaxDownloadTime, errOtaDownloadOverdue)
+	defer cancel()
+	err := download(bounded)
+	if err == nil || !errors.Is(context.Cause(bounded), errOtaDownloadOverdue) {
+		return err
+	}
+	overdue := &otaDownloadError{msg: errOtaDownloadOverdue.Error(), cause: errOtaDownloadOverdue, timedOut: true}
+	var de *otaDownloadError
+	if errors.As(err, &de) {
+		overdue.code, overdue.bytesTransferred = de.code, de.bytesTransferred
+	}
+	return overdue
 }
 
 // The bounds of an HTTPS download that matter.js's fetch does not set

@@ -3000,7 +3000,7 @@ By design: the failure is the same — no update is installed without an
 applier — and reported at the earliest point, to the host that can fix it.
 Pinned by `node:TestOTAWithoutApplierFailsNew`.
 
-### BD-Matter-OTARequestor-HTTPS — the HTTPS download is opt-in as in matter.js, bounded in stall time where matter.js's `fetch` is not, and the module's client refuses a redirect to `http://`
+### BD-Matter-OTARequestor-HTTPS — the HTTPS download is opt-in as in matter.js, bounded in stall time and every download in total time where matter.js's is not, and the module's client refuses a redirect to `http://`
 
 matter.js's requestor announces `transferProtocolsSupported`, BDX synchronous by default, and leaves it to the application to add HTTPS
 (`packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts:1367-1372`
@@ -3023,8 +3023,7 @@ since `effbe2151`: one `maxDownloadSize` for BDX and HTTPS, default
 `OTARequestorConfig.MaxDownloadSize`. Two deviations:
 `HTTPSIdleTimeout` (default 60 seconds on the requestor's clock: no byte
 received for that long — waiting for the response or between two reads of
-the body — is a stall; no total time is bounded, since a total timeout couples the image size to the link
-speed); and the module's client refusing a redirect whose target is not
+the body — is a stall); and the module's client refusing a redirect whose target is not
 `https://` (`otaDefaultHTTPClient`, at most ten redirects as `net/http`'s
 default, `net/http/client.go` "stopped after 10 redirects"), which `fetch`
 would follow (the requestor refuses an `http://`
@@ -3053,11 +3052,22 @@ only for the DCL endpoints — so its code is the parity case, held by
 `cluster/core/ota_requestor_https_test.go` (`TestOTARequestorHTTPS_*`,
 `httptest` over TLS). Reasoning: the image comes from a host on the open
 network, not from a fabric peer, so a host that stops sending must not
-hold the requestor in Downloading — one that keeps sending, however slowly, can,
-since no total time is bounded (sentence
-corrected 2026-11-14); and a redirect must not
+hold the requestor in Downloading; and a redirect must not
 lower the transport below the URI the requestor accepted; a host that needs
 more raises the idle timeout or supplies its own client.
+
+One download, all its attempts together, takes at most 24 hours
+(`otaMaxDownloadTime`), over BDX as over HTTPS; matter.js bounds none
+(`#handleBdxDownload` `:968-1029` and `#handleHttpsDownload` `:1032-1106` at
+`2fc8945be` have no clock). Then it fails as a transfer that timed out does,
+DownloadError with the bytes received and Idle with TimeOut, and the provider
+counts as asked, so the next query goes to another. Reasoning: a sender that
+moves a byte in time keeps every idle window open, and the requestor asks nobody
+else while it downloads. The number is this module's judgement, the longest
+delay a provider may ask for; at the default size cap it needs some 1.2 kB a
+second. Who sees it: a node with a slower link and an image that large, whose
+download starts over. Pinned by
+`cluster/core:TestOTARequestor_DownloadEndsAfterADay`.
 
 A fourth: the module's client connects to public addresses only. matter.js
 hands the provider's URI to `fetch` as it came
