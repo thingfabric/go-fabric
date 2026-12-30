@@ -96,7 +96,7 @@ func TestReadOneAttachesTheScopeOnARequest(t *testing.T) {
 		case declaringServer:
 			a = uint32(s.attr)
 		}
-		res := readOne(c.ctx, ep, c.srv, path(c.srv, datatype.AttributeID(a)))
+		res := NewTopologyDispatcher(makeTopology()).readOne(c.ctx, ep, c.srv, path(c.srv, datatype.AttributeID(a)))
 		if res.Status != contract.StatusSuccess {
 			t.Fatalf("%s: status %v", c.name, res.Status)
 		}
@@ -108,7 +108,7 @@ func TestReadOneAttachesTheScopeOnARequest(t *testing.T) {
 	// The scope is the result's own: editing it leaves the declaration as
 	// it was.
 	srv := declaringServer{scopeServer{0xFFF1FC01, 0x0001, &vendor}}
-	readOne(request, ep, srv, path(srv, 0x0001)).FabricScope.Fields[0] = 9
+	NewTopologyDispatcher(makeTopology()).readOne(request, ep, srv, path(srv, 0x0001)).FabricScope.Fields[0] = 9
 	if vendor.Fields[0] != 4 {
 		t.Error("a result's scope shares the declaration's Fields")
 	}

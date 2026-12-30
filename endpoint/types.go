@@ -5,6 +5,7 @@ package endpoint
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"reflect"
 	"sync"
@@ -968,6 +969,21 @@ type Topology struct {
 	// pending is the assembler's commit of this topology
 	// ([Assembler.AssemblePending]); nil for a topology built otherwise.
 	pending *pendingCommit
+}
+
+// CheckVersion returns an error that names the first endpoint without a
+// Matter version, or at another than the topology's Version, which must be
+// set; nil when every endpoint, the parts included, is at it.
+func (t *Topology) CheckVersion() error {
+	for _, ep := range t.Endpoints {
+		if ep == nil {
+			continue
+		}
+		if err := t.Version.Holds(ep.Version); err != nil {
+			return fmt.Errorf("endpoint %d: %w", ep.ID, err)
+		}
+	}
+	return nil
 }
 
 // pendingCommit runs an assembly's commit once.

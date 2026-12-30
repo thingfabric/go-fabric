@@ -26,7 +26,7 @@ const (
 // GlobalList reads a list-valued global attribute of srv — AttributeList,
 // AcceptedCommandList or GeneratedCommandList — as the dispatcher serves
 // it: the server's own answer, the dispatcher's synthesis
-// (synthesizeGlobalRead) otherwise, in the order of [readOne]. A global
+// (synthesizeGlobalRead) otherwise, in the order of [TopologyDispatcher.readOne]. A global
 // list has one form: the AttributeList a []datatype.AttributeID, the
 // command lists a []datatype.CommandID, as the dispatcher synthesizes
 // them and the generated servers answer them. Nil when neither answers

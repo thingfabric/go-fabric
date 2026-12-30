@@ -134,13 +134,8 @@ func (b *Bridge) foreignVersion(topo *endpoint.Topology) error {
 	if err := b.cfg.Version.Holds(topo.Version); err != nil {
 		return fmt.Errorf("%w: the topology: %w", ErrEndpointVersion, err)
 	}
-	for _, ep := range topo.Endpoints {
-		if ep == nil {
-			continue
-		}
-		if err := b.cfg.Version.Holds(ep.Version); err != nil {
-			return fmt.Errorf("%w: endpoint %d: %w", ErrEndpointVersion, ep.ID, err)
-		}
+	if err := topo.CheckVersion(); err != nil {
+		return fmt.Errorf("%w: %w", ErrEndpointVersion, err)
 	}
 	return nil
 }

@@ -209,13 +209,18 @@ func (UnenforcedACL) ListACL(context.Context, datatype.FabricIndex) ([]contract.
 
 // NewTopologyDispatcher wraps t. Returns nil when t is nil so the
 // caller can short-circuit before dispatching; it panics for a topology
-// without its Version, the wiring fault of a hand-built one.
+// without its Version, and for one with an endpoint without a version or at
+// another ([Topology.CheckVersion]): the wiring faults of a hand-built one,
+// found here and not by the first request.
 func NewTopologyDispatcher(t *Topology) *TopologyDispatcher {
 	if t == nil {
 		return nil
 	}
 	if t.Version == nil {
 		panic("endpoint: NewTopologyDispatcher: the topology has no Matter version (Topology.Version); an Assembler sets its Config.Version")
+	}
+	if err := t.CheckVersion(); err != nil {
+		panic("endpoint: NewTopologyDispatcher: " + err.Error())
 	}
 	return &TopologyDispatcher{topology: t}
 }
@@ -461,7 +466,7 @@ func (d *TopologyDispatcher) AttributePathStatus(ctx context.Context, subject co
 	if slices.Contains(srv.MatterDescribe().Attributes, path.Attribute) {
 		return contract.StatusSuccess
 	}
-	return readOne(ctx, ep, srv, path).Status
+	return d.readOne(ctx, ep, srv, path).Status
 }
 
 // readAuthorized asks the subject's access check the request carries
@@ -565,7 +570,7 @@ func (d *TopologyDispatcher) readAt(ctx context.Context, ep *Endpoint, path im.C
 				}
 				continue
 			}
-			res := readOne(ctx, ep, srv, aPath)
+			res := d.readOne(ctx, ep, srv, aPath)
 			if wildcardEndpoint && res.Status != contract.StatusSuccess {
 				continue
 			}
@@ -1284,15 +1289,15 @@ func (d *TopologyDispatcher) attributesFor(srv contract.ClusterServer, path im.C
 // Mirrors matter.js, whose attribute value carries the cluster's version
 // (packages/protocol/src/action/server/AttributeReadResponse.ts:302-308,
 // :508-515 at 2fc8945be).
-func readOne(ctx context.Context, ep *Endpoint, srv contract.ClusterServer, path im.ConcreteAttributePath) im.ReadResult {
+func (d *TopologyDispatcher) readOne(ctx context.Context, ep *Endpoint, srv contract.ClusterServer, path im.ConcreteAttributePath) im.ReadResult {
 	if !isGlobalAttribute(path.Attribute) && !slices.Contains(srv.MatterDescribe().Attributes, path.Attribute) {
 		return im.ReadResult{Path: path, Status: contract.StatusUnsupportedAttribute}
 	}
 	dv, hasDV := clusterDataVersionFor(ep, srv)
-	scope := fabricScopeFor(ctx, ep.Version, srv, path.Attribute)
+	scope := fabricScopeFor(ctx, d.Version(), srv, path.Attribute)
 	v, ok := srv.MatterRead(ctx, path.Attribute)
 	if !ok {
-		if status, failed := fabricScopedReadFailed(ctx, ep.Version, srv, path.Attribute); failed {
+		if status, failed := fabricScopedReadFailed(ctx, d.Version(), srv, path.Attribute); failed {
 			return im.ReadResult{Path: path, Status: status}
 		}
 	}

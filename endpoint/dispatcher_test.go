@@ -1038,7 +1038,7 @@ func TestSynthesizeGlobalRead_AcceptedCommandList_WithLister(t *testing.T) {
 		accepted:  []datatype.CommandID{0x00, 0x01, 0x02},
 		generated: []datatype.CommandID{0x03},
 	}
-	r := readOne(context.Background(), &Endpoint{Version: versiontest.Profile()}, srv, makeConcretePath(2, 0x0006, spec.AttrAcceptedCommandList))
+	r := NewTopologyDispatcher(makeTopology()).readOne(context.Background(), &Endpoint{Version: versiontest.Profile()}, srv, makeConcretePath(2, 0x0006, spec.AttrAcceptedCommandList))
 	if r.Status != contract.StatusSuccess {
 		t.Errorf("status = %v, want StatusSuccess", r.Status)
 	}
@@ -1060,7 +1060,7 @@ func TestSynthesizeGlobalRead_GeneratedCommandList_WithLister(t *testing.T) {
 		accepted:  []datatype.CommandID{0x00},
 		generated: []datatype.CommandID{0x10, 0x11},
 	}
-	r := readOne(context.Background(), &Endpoint{Version: versiontest.Profile()}, srv, makeConcretePath(2, 0x0006, spec.AttrGeneratedCommandList))
+	r := NewTopologyDispatcher(makeTopology()).readOne(context.Background(), &Endpoint{Version: versiontest.Profile()}, srv, makeConcretePath(2, 0x0006, spec.AttrGeneratedCommandList))
 	if r.Status != contract.StatusSuccess {
 		t.Errorf("status = %v, want StatusSuccess", r.Status)
 	}
@@ -1078,7 +1078,7 @@ func TestSynthesizeGlobalRead_GeneratedCommandList_WithLister(t *testing.T) {
 func TestSynthesizeGlobalRead_EventList_ReturnsUnsupported(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, readOK: false}
-	r := readOne(context.Background(), &Endpoint{Version: versiontest.Profile()}, srv, makeConcretePath(2, 0x0006, spec.AttrEventList))
+	r := NewTopologyDispatcher(makeTopology()).readOne(context.Background(), &Endpoint{Version: versiontest.Profile()}, srv, makeConcretePath(2, 0x0006, spec.AttrEventList))
 	if r.Status != contract.StatusUnsupportedAttribute {
 		t.Errorf("status = %v, want StatusUnsupportedAttribute for EventList", r.Status)
 	}
@@ -1092,10 +1092,10 @@ func TestReadOneListedWithoutValueFails(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0xFFF1_FC40, readOK: false}
 	for _, ctx := range []context.Context{context.Background(), contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})} {
-		if r := readOne(ctx, &Endpoint{Version: versiontest.Profile()}, srv, makeConcretePath(2, 0xFFF1_FC40, 0x0010)); r.Status != contract.StatusFailure {
+		if r := NewTopologyDispatcher(makeTopology()).readOne(ctx, &Endpoint{Version: versiontest.Profile()}, srv, makeConcretePath(2, 0xFFF1_FC40, 0x0010)); r.Status != contract.StatusFailure {
 			t.Errorf("listed attribute: status = %v, want FAILURE", r.Status)
 		}
-		if r := readOne(ctx, &Endpoint{Version: versiontest.Profile()}, srv, makeConcretePath(2, 0xFFF1_FC40, 0x0020)); r.Status != contract.StatusUnsupportedAttribute {
+		if r := NewTopologyDispatcher(makeTopology()).readOne(ctx, &Endpoint{Version: versiontest.Profile()}, srv, makeConcretePath(2, 0xFFF1_FC40, 0x0020)); r.Status != contract.StatusUnsupportedAttribute {
 			t.Errorf("unlisted attribute: status = %v, want UNSUPPORTED_ATTRIBUTE", r.Status)
 		}
 	}
@@ -1106,7 +1106,7 @@ func TestReadOneListedWithoutValueFails(t *testing.T) {
 func TestReadOne_SynthesizeGlobal(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, readOK: false}
-	r := readOne(context.Background(), &Endpoint{Version: versiontest.Profile()}, srv, makeConcretePath(2, 0x0006, spec.AttrAcceptedCommandList))
+	r := NewTopologyDispatcher(makeTopology()).readOne(context.Background(), &Endpoint{Version: versiontest.Profile()}, srv, makeConcretePath(2, 0x0006, spec.AttrAcceptedCommandList))
 	if r.Status != contract.StatusSuccess {
 		t.Errorf("status = %v, want StatusSuccess for synthetic global", r.Status)
 	}
@@ -1236,7 +1236,7 @@ var _ contract.ClusterServer = (*fabricScopedServer)(nil)
 func TestReadOne_FabricScoped_NonNilValue(t *testing.T) {
 	t.Parallel()
 	srv := &fabricScopedServer{id: 0x0006, fVal: uint8(1), fOK: true}
-	r := readOne(context.Background(), &Endpoint{Version: versiontest.Profile()}, srv, makeConcretePath(2, 0x0006, 0x0000))
+	r := NewTopologyDispatcher(makeTopology()).readOne(context.Background(), &Endpoint{Version: versiontest.Profile()}, srv, makeConcretePath(2, 0x0006, 0x0000))
 	if r.Status != contract.StatusSuccess {
 		t.Errorf("status = %v, want StatusSuccess", r.Status)
 	}
@@ -1250,7 +1250,7 @@ func TestReadOne_FabricScoped_NonNilValue(t *testing.T) {
 func TestReadOne_FabricScoped_NilValue(t *testing.T) {
 	t.Parallel()
 	srv := &fabricScopedServer{id: 0x0006, fVal: nil, fOK: true}
-	r := readOne(context.Background(), &Endpoint{Version: versiontest.Profile()}, srv, makeConcretePath(2, 0x0006, 0x0000))
+	r := NewTopologyDispatcher(makeTopology()).readOne(context.Background(), &Endpoint{Version: versiontest.Profile()}, srv, makeConcretePath(2, 0x0006, 0x0000))
 	if r.Status != contract.StatusSuccess {
 		t.Errorf("status = %v, want StatusSuccess", r.Status)
 	}
@@ -1270,7 +1270,7 @@ func TestReadOne_FabricScoped_FallThrough(t *testing.T) {
 		readVal: uint8(7),
 		readOK:  true,
 	}
-	r := readOne(context.Background(), &Endpoint{Version: versiontest.Profile()}, srv, makeConcretePath(2, 0x0006, 0x0000))
+	r := NewTopologyDispatcher(makeTopology()).readOne(context.Background(), &Endpoint{Version: versiontest.Profile()}, srv, makeConcretePath(2, 0x0006, 0x0000))
 	if r.Status != contract.StatusSuccess {
 		t.Errorf("status = %v, want StatusSuccess", r.Status)
 	}
@@ -1284,7 +1284,7 @@ func TestReadOne_FabricScoped_FallThrough(t *testing.T) {
 func TestReadOne_MatterRead_NilValue(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, readVal: nil, readOK: true}
-	r := readOne(context.Background(), &Endpoint{Version: versiontest.Profile()}, srv, makeConcretePath(2, 0x0006, 0x0000))
+	r := NewTopologyDispatcher(makeTopology()).readOne(context.Background(), &Endpoint{Version: versiontest.Profile()}, srv, makeConcretePath(2, 0x0006, 0x0000))
 	if r.Status != contract.StatusSuccess {
 		t.Errorf("status = %v, want StatusSuccess", r.Status)
 	}
