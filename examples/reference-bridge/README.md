@@ -136,7 +136,8 @@ the same two mechanisms CHIP's own example apps take (`control.go`):
   ThreadNetworkDiagnostics serve, with their fields as TLV, one JSON object
   per line: what a certification case reads to prove the controller that sent
   them. The fields include the fabric's identity protection key and a Thread
-  network's key, so the file is readable by its owner only.
+  network's key, so the file is readable by its owner only: one that is there
+  already and that others may read or write is refused.
 - `--app-pipe <path>` creates a named pipe that takes one JSON command per
   line, in CHIP's shape: `{"Name": "SimulateLongPress", ...}`,
   `SetBooleanState`, `SetOccupancy`, `OperationalStateChange`,
@@ -449,8 +450,9 @@ names the SQLite file (`--db`), and the node does the rest.
   `0600`, when missing; a clear database is sealed on the way in. Keep the
   key file off the database's disk or backup; every later start needs it,
   and a database sealed under it does not open without it. The
-  `--tls-sim` and `--jointfabric-sim` test keys are daemon settings the
-  seal does not cover (`tls.go`, `jointfabric.go`).
+  `--tls-sim` and `--jointfabric-sim` test keys are daemon settings declared
+  secret (`store.SecretSetting`, `tls.go`, `jointfabric.go`), so they are
+  sealed as well.
 
 Delete `reference-bridge.db` to factory-reset.
 
