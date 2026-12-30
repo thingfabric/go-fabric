@@ -869,7 +869,7 @@ func (m *Manager) CloseSession(ctx context.Context, s *Session) {
 	if s.secure != nil && !s.IsPeerLost() && ctx.Err() == nil {
 		taken = s.bounded(ctx.Done(), func() { m.sendCloseSession(ctx, s) })
 		if !taken {
-			m.log.DebugContext(ctx, "matter.controller.close_session_failed", slog.Int("session_id", int(s.id)), slog.String("err", "the connection does not take it"))
+			m.log.DebugContext(ctx, "matter.controller.close_session_failed", slog.Int("session_id", int(s.id)), slog.Any("err", errFarewellNotTaken))
 		}
 	}
 	s.closeAfterFarewell(ErrSessionClosed, taken)
@@ -897,6 +897,10 @@ func (m *Manager) sendCloseSession(ctx context.Context, s *Session) {
 // judgement, the value the device side's farewells have (package bridge). A
 // connection whose peer reads takes the few bytes at once.
 const farewellSendTimeout = 500 * time.Millisecond
+
+// errFarewellNotTaken reports a connection that did not take a CloseSession
+// within [farewellSendTimeout].
+var errFarewellNotTaken = errors.New("exchange: the connection does not take the CloseSession")
 
 // Close closes every exchange, session and attached channel without
 // telling the peers, then waits, bounded by ctx, for the protocol
