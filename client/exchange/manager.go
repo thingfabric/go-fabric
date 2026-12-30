@@ -851,6 +851,11 @@ func (m *Manager) forgetUnsecuredLocked(s *Session) {
 // refuses a closed or lost session but not a closing one, so the
 // CloseSession's own exchange still opens; a lost session gets no
 // CloseSession at all.
+//
+// A connection whose peer stopped reading holds a send for as long as the
+// transport allows (30 s over TCP). The close waits [farewellSendTimeout]
+// for it, not past the end of ctx, and goes on without it; a ctx already
+// done sends none.
 func (m *Manager) CloseSession(ctx context.Context, s *Session) {
 	s.mu.Lock()
 	if s.closed {
@@ -860,21 +865,38 @@ func (m *Manager) CloseSession(ctx context.Context, s *Session) {
 	s.markClosing()
 	s.mu.Unlock()
 	m.sessionClosing(ctx, s, false)
-	if s.secure != nil && !s.IsPeerLost() {
-		if x, err := m.Initiate(s, mrp.SecureChannelProtocolID, Options{}); err == nil {
-			report := mrp.StatusReport{
-				General:    mrp.GeneralStatusSuccess,
-				ProtocolID: mrp.SecureChannelProtocolID,
-				Protocol:   uint16(mrp.SecureChannelStatusCloseSession),
-			}
-			if err := x.Send(ctx, uint8(mrp.SCOpcodeStatusReport), report.Encode(), SendOptions{SuppressAck: true}); err != nil {
-				m.log.DebugContext(ctx, "matter.controller.close_session_failed", slog.Int("session_id", int(s.id)), slog.Any("err", err))
-			}
-			x.Close()
+	taken := true
+	if s.secure != nil && !s.IsPeerLost() && ctx.Err() == nil {
+		taken = s.bounded(ctx.Done(), func() { m.sendCloseSession(ctx, s) })
+		if !taken {
+			m.log.DebugContext(ctx, "matter.controller.close_session_failed", slog.Int("session_id", int(s.id)), slog.String("err", "the connection does not take it"))
 		}
 	}
-	s.Close()
+	s.closeAfterFarewell(ErrSessionClosed, taken)
 }
+
+// sendCloseSession tells the peer of s that the session ends.
+func (m *Manager) sendCloseSession(ctx context.Context, s *Session) {
+	x, err := m.Initiate(s, mrp.SecureChannelProtocolID, Options{})
+	if err != nil {
+		return
+	}
+	report := mrp.StatusReport{
+		General:    mrp.GeneralStatusSuccess,
+		ProtocolID: mrp.SecureChannelProtocolID,
+		Protocol:   uint16(mrp.SecureChannelStatusCloseSession),
+	}
+	if err := x.Send(ctx, uint8(mrp.SCOpcodeStatusReport), report.Encode(), SendOptions{SuppressAck: true}); err != nil {
+		m.log.DebugContext(ctx, "matter.controller.close_session_failed", slog.Int("session_id", int(s.id)), slog.Any("err", err))
+	}
+	x.Close()
+}
+
+// farewellSendTimeout bounds the hand-over of a CloseSession to a
+// connection, and the wait for a send under way on it: this module's
+// judgement, the value the device side's farewells have (package bridge). A
+// connection whose peer reads takes the few bytes at once.
+const farewellSendTimeout = 500 * time.Millisecond
 
 // Close closes every exchange, session and attached channel without
 // telling the peers, then waits, bounded by ctx, for the protocol
