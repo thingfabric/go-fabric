@@ -85,6 +85,15 @@ func TestVersionProfileOf(t *testing.T) {
 	if again, _ := schema.VersionProfileOf(versiontest.PreviewLine); again != preview {
 		t.Error("adding the line again replaced the preview")
 	}
+	// A peer is described in a test's preview as in a served version, nearest
+	// below its own, whatever order the previews came in.
+	const between = "98.0"
+	versionseam.AddPreview(versionseam.Preview{Line: between, SpecificationVersion: 0x6200_0000})
+	for stated, want := range map[uint32]string{0x61FF_0000: versiontest.Current, 0x6200_0100: between, preview.SpecificationVersion(): versiontest.PreviewLine} {
+		if got := schema.VersionProfileNearest(stated).Line(); got != want {
+			t.Errorf("a peer at 0x%08X is described in %s, want %s", stated, got, want)
+		}
+	}
 	defer func() {
 		if recover() == nil {
 			t.Error("a preview took the line of a served version")
