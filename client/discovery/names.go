@@ -19,6 +19,7 @@ import (
 	"time"
 
 	fabricclock "thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/internal/netiface"
 	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/outbox"
 	"thingfabric.dev/go-fabric/mdns"
@@ -569,16 +570,23 @@ func (n *Names) processMessage(msg mdns.DNSMessage, sourceIntf string) {
 
 // cacheable reports whether a received record is one the cache works with at
 // all; any other is as if it had not been in the packet. It is not for a TXT
-// record past [maxTXTBytes] or [maxTXTEntries].
+// record past [maxTXTBytes] or [maxTXTEntries], nor for an A or AAAA record
+// whose address is no destination of a datagram to one host
+// ([netiface.Unicast]): the addresses of the cache are where handshakes, probes
+// and Check-Ins go, and any host on the link can send the record that names one.
 func cacheable(r mdns.DNSRecord) bool {
-	if r.Type != mdns.DNSTypeTXT {
-		return true
+	switch r.Type {
+	case mdns.DNSTypeA, mdns.DNSTypeAAAA:
+		return netiface.Unicast(r.IP)
+	case mdns.DNSTypeTXT:
+		size := 0
+		for _, e := range r.TXT {
+			size += 1 + len(e)
+		}
+		return size <= maxTXTBytes && len(r.TXT) <= maxTXTEntries
+	case mdns.DNSTypePTR, mdns.DNSTypeSRV:
 	}
-	size := 0
-	for _, e := range r.TXT {
-		size += 1 + len(e)
-	}
-	return size <= maxTXTBytes && len(r.TXT) <= maxTXTEntries
+	return true
 }
 
 // boundedTTL is rec with its TTL raised to the cache's minimum or lowered

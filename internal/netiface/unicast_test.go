@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors.
 
-package peer
+package netiface
 
 import (
 	"net/netip"
 	"testing"
 )
 
-// TestUnicastDestination holds the hint filter's classes one by one:
+// TestUnicast holds the filter's classes one by one:
 // what net/netip classifies is judged by net/netip, and the two IPv4
 // blocks it does not classify by the RFC that defines each — the "by"
 // column names which.
-func TestUnicastDestination(t *testing.T) {
+func TestUnicast(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		addr string
@@ -51,18 +51,18 @@ func TestUnicastDestination(t *testing.T) {
 		{"127.0.0.1", true, "unicast (loopback)"},
 		{"169.254.1.2", true, "unicast (link-local)"},
 		{"::1", true, "unicast (loopback)"},
-		{"fe80::1%eth0", true, "unicast (link-local; HintAddresses asks for the zone)"},
-		{"fe80::1", true, "unicast (link-local; HintAddresses asks for the zone)"},
+		{"fe80::1%eth0", true, "unicast (link-local; client/peer asks for the zone of a hint)"},
+		{"fe80::1", true, "unicast (link-local; client/peer asks for the zone of a hint)"},
 		{"fd11::5", true, "unicast (unique local)"},
 		{"2001:db8::1", true, "unicast"},
 		{"feff::1", true, "below ff00::/8"},
 		{"::ffff:192.0.2.7", true, "unicast (IPv4-mapped)"},
 	} {
-		if got := unicastDestination(netip.MustParseAddr(tc.addr)); got != tc.want {
-			t.Errorf("unicastDestination(%s) = %v, want %v (%s)", tc.addr, got, tc.want, tc.by)
+		if got := Unicast(netip.MustParseAddr(tc.addr)); got != tc.want {
+			t.Errorf("Unicast(%s) = %v, want %v (%s)", tc.addr, got, tc.want, tc.by)
 		}
 	}
-	if unicastDestination(netip.Addr{}) {
+	if Unicast(netip.Addr{}) {
 		t.Error("the zero Addr is a unicast destination")
 	}
 }
