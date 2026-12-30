@@ -873,10 +873,18 @@ Two differences are deliberate:
 
 - Groups is the full server at revision 4 at 1.7 as well (`BD-Matter-Preview17-Groups` in
   `notes/parity/by_design.md`, [ADR 0039](./adr/0039-matter-versions.md)), which is not the revision
-  1.7 gives the cluster. A pass of the case that compares revisions (TC-IDM-10.3) is therefore no
-  statement about Groups.
+  1.7 gives the cluster. The case that compares revisions (TC-IDM-10.3) passes without a statement
+  about Groups: the harness runs it with the arguments of connectedhomeip's CI, under which the case
+  skips the revision of Groups, BasicInformation, PowerSource, NetworkCommissioning,
+  OperationalCredentials and ScenesManagement.
 - The Go-TH cases follow matter.js's cases, which describe 1.6. The groups run at 1.7 as a
   regression of the Go controller; their results are not part of this block.
+
+One case is recorded to fail at 1.7 and passes at 1.6: TC-IDM-9.1. The case at the harness commit
+counts a schedule response of DoorLock whose Status field is 0x85 as an acceptance of the value.
+connectedhomeip's own server and matter.js answer the same way, so the module keeps its answer;
+connectedhomeip tracks the case in its issue 75104. The case ends in its first step, on command
+fields. Its second step, the constraints of writable attributes, is therefore not measured at 1.7.
 
 Not run at 1.7: the cases that commission over BLE (their light serves 1.6), the control leg (there
 is no go-fabric in it), and the Thread families of `.github/workflows/otbr-virtual.yml`.

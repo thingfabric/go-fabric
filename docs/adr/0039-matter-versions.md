@@ -121,8 +121,18 @@ setting, a host that wants 1.6 would tell its controllers the revisions of 1.7.
    Revision 5 as connectedhomeip serves it refuses most group commands
    (`StubbedGroupsCluster::InvokeCommand`,
    `src/app/clusters/groups-server/StubbedGroupsCluster.cpp:103-118`), which would shut out a controller
-   without Groupcast. The certification case that compares the revision
-   (TC-IDM-10.3) fails for it; it is a `by_design` entry. ADR 0037 does not
+   without Groupcast. The certification case that compares revisions
+   (TC-IDM-10.3) does not judge it in the harness: the run carries the
+   arguments of connectedhomeip's CI, which set
+   `ignore_in_progress_test_event_only_disallowed_for_certification_and_sve`
+   (`src/python_testing/TC_DeviceConformance.py:35`, `:54`, `:72`, `:91`), and
+   with that argument the case leaves Groups and five more clusters out of the
+   comparison
+   (`src/python_testing/matter_testing_infrastructure/matter/testing/device_conformance_tests.py:306-311`,
+   `:323-324`). Without the argument, which is the case's default
+   (`TC_DeviceConformance.py:129-132`), revision 4 is compared with the
+   revision 1.7 gives Groups and is expected to fail; that run has not been
+   made. It is a `by_design` entry. ADR 0037 does not
    apply: matter.js has no 1.7 model it could depart from.
 
 10. **A new version is a preview first.** The report says so, a node logs it

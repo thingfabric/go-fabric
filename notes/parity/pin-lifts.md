@@ -64,6 +64,8 @@ steps besides the image, the fixtures and the cases:
 3. A gap whose old behaviour was chip's own is closed in the lift, with chip's tests ported from the new
    commit; an entry of `by_design.md` that rests on chip's former behaviour is updated or retired with it.
 4. A citation moves to the new commit only with its file read; then `make chip-drift` counts it as done.
+5. The recorded failures of `familyRowsAt` (`internal/chiptool/version_test.go`) are read again, each with the
+   connectedhomeip issue its reason names; a row goes with the lift whose case passes.
 
 ## Every matterjs-server lift
 

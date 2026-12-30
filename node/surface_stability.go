@@ -151,12 +151,12 @@ func (p persisted) storeSurface(ctx context.Context, storeKey string, ep surface
 }
 
 // owedSurfaces is what the store has not taken of the announcements of this
-// run.
-// A surface is announced once, whether or not the store takes it: until it
-// does, the announced surface is the one the endpoint is compared with, and
+// run. A surface is announced once, whether or not the store takes it: until
+// it does, the announced surface is the one the endpoint is compared with, and
 // each later announcement repeats the write. It is kept in memory alone, so
 // the next start compares with what the store holds and raises again for a
-// surface it never took. The zero value owes nothing.
+// surface it never took (notes/parity/by_design.md
+// BD-Matter-SurfaceChange-AnnouncedOncePerRun). The zero value owes nothing.
 type owedSurfaces struct {
 	// surfaces are the refused surfaces by settings key.
 	surfaces map[string]surface.Endpoint

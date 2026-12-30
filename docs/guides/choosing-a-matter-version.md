@@ -45,6 +45,17 @@ the report's JSON, for a user interface to show.
 A preview does not touch 1.6. A node at 1.6 serves nothing of 1.7: an element only 1.7 has is left out
 of the endpoint, with a decision in the report.
 
+## What a node does differently at 1.7
+
+At 1.7 a node also behaves as 1.7 asks: fewer reports while OnTime and OffWaitTime count down, grouped
+closure commands, scenes with CurrentHue and with ModeSelect, and MediaPlayback always with
+AvailableCommands and ContentInfo.
+
+What needs the host has a port: `Messages.NotPresented`, the core tags of ThermostatMode, the critical
+protections of the thermostat, `DemPowerRangeManager`.
+
+A scene table written at 1.7 is read at 1.6 without the values 1.6 does not store.
+
 ## What is withheld at 1.7
 
 Every device type and every cluster of 1.6 is there at 1.7. Of what 1.7 adds, two kinds are withheld:

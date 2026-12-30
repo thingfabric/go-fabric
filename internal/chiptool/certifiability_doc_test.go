@@ -202,21 +202,23 @@ func (f family) gapFor(name string) (gap, bool) {
 	return gap{}, false
 }
 
-// TestRecordedFailuresAreExcluded holds every recordedFailure to the
-// exclude row that classifies it: the row gives the page its class and
-// reason, the recorded failure only lets the case run.
+// TestRecordedFailuresAreExcluded holds every recordedFailure, at each Matter
+// version, to the exclude row that classifies it: the row gives the page its
+// class and reason, the recorded failure only lets the case run.
 func TestRecordedFailuresAreExcluded(t *testing.T) {
-	for _, fam := range chipFamilies {
-		for n, rf := range fam.failsAs {
-			g, ok := fam.gapFor(n)
-			switch {
-			case !ok:
-				t.Errorf("%s/%s has a recorded failure but no exclude row with its class and reason", fam.name, n)
-			case g.selfSkip || g.class == classNotPortedYet:
-				t.Errorf("%s/%s has a recorded failure, but its exclude row is %s (selfSkip %v): a recorded failure is a classified gap", fam.name, n, g.class, g.selfSkip)
-			}
-			if rf.output == nil || rf.steps <= 0 {
-				t.Errorf("%s/%s: a recorded failure names its output and the steps it reaches", fam.name, n)
+	for _, v := range surface.Versions() {
+		for _, fam := range familiesAt(v.Version) {
+			for n, rf := range fam.failsAs {
+				g, ok := fam.gapFor(n)
+				switch {
+				case !ok:
+					t.Errorf("Matter %s: %s/%s has a recorded failure but no exclude row with its class and reason", v.Version, fam.name, n)
+				case g.selfSkip || g.class == classNotPortedYet:
+					t.Errorf("Matter %s: %s/%s has a recorded failure, but its exclude row is %s (selfSkip %v): a recorded failure is a classified gap", v.Version, fam.name, n, g.class, g.selfSkip)
+				}
+				if rf.output == nil || rf.steps <= 0 {
+					t.Errorf("Matter %s: %s/%s: a recorded failure names its output and the steps it reaches", v.Version, fam.name, n)
+				}
 			}
 		}
 	}
