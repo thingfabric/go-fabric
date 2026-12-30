@@ -111,7 +111,7 @@ flowchart TD
   L6["roles (30)"]
   L5["endpoints (6)"]
   L4["servers (36)"]
-  L3["model-and-protocol (175)"]
+  L3["model-and-protocol (176)"]
   L2["security-and-storage (23)"]
   L1["transport (9)"]
   L0["foundation (39)"]
@@ -132,20 +132,20 @@ flowchart TD
   L7 -->|15| L0
   L6 -->|6| L5
   L6 -->|12| L4
-  L6 -->|287| L3
+  L6 -->|288| L3
   L6 -->|40| L2
   L6 -->|22| L1
   L6 -->|97| L0
   L5 -->|33| L4
-  L5 -->|157| L3
+  L5 -->|158| L3
   L5 -->|1| L1
   L5 -->|19| L0
   L4 -->|294| L3
   L4 -->|14| L2
-  L4 -->|192| L0
+  L4 -->|193| L0
   L3 -->|27| L2
   L3 -->|13| L1
-  L3 -->|635| L0
+  L3 -->|636| L0
   L2 -->|5| L1
   L2 -->|40| L0
   L1 -->|19| L0
@@ -336,7 +336,7 @@ flowchart TD
 
 ### model-and-protocol
 
-175 packages.
+176 packages.
 
 | Package | Synopsis |
 | --- | --- |

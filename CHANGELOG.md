@@ -213,6 +213,13 @@ A host names the Matter version of its nodes and controllers (ADR 0039). The mod
 - `diagreport`: the public variant of a pairing report drops the discriminator of the input and of the candidates, and of a candidate's TXT record the pairing instruction `PI` and every key the module does not know, besides `DN` and `RI`.
 - `diagreport`: `Report.Markdown` renders every value as text: Markdown and HTML characters in a value are escaped, and a control character shows as its code.
 - `diagreport`: `Report.Fit` drops the middle of a camera session's signals as well, after the log and the messages and before the host's sections.
+- **A fabric's removal ends within a fixed time, whatever its peers answer.** `RemoveFabric`, `Node.RemoveFabric` and a factory reset give the leaving fabric's last reports 2.5 s in all, and its session farewells 500 ms per connection inside that bound; its row, access control entries, state and sessions are gone afterwards. A peer that answers still gets its final report. The wait for a report chunk's answer counts at most 15 s of the session intervals a peer states (`docs/guides/limits.md`, `BD-Matter-FabricLeave-Bounded`).
+- **A read lists the access control list once per chunk.** The node listed it once per path and cluster. An access control change still takes effect during a long read, at its next chunk (`BD-Matter-Read-ACLPerChunk`). A read, a priming report and a client-side served read end when their session or the node does, between two clusters. A cluster an earlier chunk was denied is not read.
+- `im`: `DedupAttributePaths` compares the fields the expansion uses, so paths that differ only in their list index, or as concrete paths only in their wildcard flags, are read once. `HandleReadRequest` ends early once its ctx has ended.
+- `im`: event paths are answered in one walk of the event log; repeated and overlapping paths add none.
+- **Breaking:** `im.HandleGroupInvoke` has no `timedRequired` parameter any more; it asks the dispatcher (`im.TimedCommandProvider`). Migration: drop the argument.
+- **A command its sender may not run drives no read of the server it names.** The comparison before and after a command covers the clusters the command passes its checks at.
+- **A panic of host code ends its step, not the process.** Callbacks queued with `…Async`, BDX transfers, the client side's exchange handlers, the re-establishment of subscriptions, the re-announcements, the health probe, the fail-safe's expiry and the servers' own calls of the host (Identify stop, CommissionerControl's Approver and Commissioner, DiagnosticLogs transfers, the OTA requestor, ICD Check-Ins, time synchronisation, GeneralDiagnostics faults, the Wi-Fi link watcher, DoorLock timers) recover and log it with its stack (`matter.bridge.panic`, `node.panic`, `matter.callbacks.panic`, …). `MetricPanicsRecovered` counts the node's and the bridge's.
 
 ### Preview
 
@@ -275,6 +282,8 @@ Matter 1.7. A node at 1.6 is not affected by any of it.
 - `diagreport`: the public variant hashes the node's instance and host name in a startup report's findings, an interface name in a reachability event, a node id under every attribute key, a name that evidence quotes with escaped characters, and in free text what has the shape of an identifier: an operational instance name, a hex node id, a name under `.local`, a MAC address in any spelling, an interface name with a MAC, a mail address and a file path. One node id has one hash in a report, in hex and in decimal.
 - `controller/camera`: a diagnostic report keeps a bounded part of a camera's SDPs and candidates and names the cut in `truncated` (`camera.sdp`), so it keeps to 2 MiB.
 - `ble/esphome`: the errors of `ParseKey` and `ParseProxy` no longer repeat the setting, which holds the API key.
+- A server or a fail-safe participant that panics while a fabric is removed or a fail-safe ends no longer keeps the others' state, the rollback or the closing of the fabric's sessions from running.
+- A command that a cluster server's own description names as timed no longer runs from a group message.
 
 ### Documentation
 

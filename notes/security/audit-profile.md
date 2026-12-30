@@ -125,7 +125,7 @@ added when they have one.
 | govulncheck at night, Dependabot | known vulnerabilities in dependencies | our own code |
 | zizmor and actionlint (`make workflow-lint`) | workflow permissions, unpinned actions, injection | scripts the workflows call |
 | Secret scanning with push protection | known token formats | test keys, which are public on purpose |
-| `script/fabricscopecheck` | every fabric-scoped list is withheld from other fabrics; state goes with its fabric | what a command returns |
+| `script/fabricscopecheck` | every fabric-scoped list is withheld from other fabrics; every server that keeps a fabric index has a removal path | what a command returns; whether a removal drops everything the server holds |
 | Matter parity guards, chip-tool and certification runs | conformance with matter.js and connectedhomeip | hostile input beyond the certification cases |
 | `TestSealedStoreLeavesNoClearSecret` and the tests beside it | each sealed column and the scrubbed file | a secret stored under a setting nobody declared as one |
 
