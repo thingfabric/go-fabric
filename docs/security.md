@@ -261,6 +261,40 @@ database at all.
 | Thread border routers announced over DNS-SD | Not contacted unless the host gives `Config.ThreadDiagnostics` a transport. `otbr.DiagnosticsTransport` then sends HTTP requests to addresses of the host's own networks alone, checked where the connection is made, without a proxy or a redirect. The machine's own addresses on those networks are among them, for a border router that runs beside the controller, so any host on the link can have the controller send these requests to a service listening there on the REST port; only the loopback address is refused. `DiagnosticsConfig.AllowAddress` can refuse more. Devices, probes, answers and time are bounded ([limits](guides/limits.md)). The answers are not authenticated ([Thread border router](guides/thread-border-router.md)). | Turn it on where the user wants the diagnostics, and show them as information. |
 | Kept onboarding codes | off by default. With `Config.KeepOnboardingCodes`, or after `Node.SetOnboardingCode`, the controller's store holds a node's QR or manual pairing code — the device's setup passcode — in plain text, as it holds the fabric's keys. Whoever reads the store or calls `Controller.Inventory()` can read it. The passcode is worth something whenever the device accepts it again: after a factory reset, or in a basic commissioning window. `client.SecretCode` renders as `redacted` under `fmt`, `slog` and `encoding/json`; `Reveal()` returns the text | Protect the database as the keys. An API that serves the inventory hands out setup passcodes: give it the authorisation an export of the fabric's keys would need, and call `Reveal()` only where the code is shown or printed |
 
+### A device that is no longer trusted
+
+`Registry.Decommission` asks the device to remove the fabric: the device does the
+removing and says that it did. A device that is broken, or was changed by
+someone, can answer so and keep everything. `Registry.Forget` does not reach the
+device at all. What such a device still has:
+
+- **Its operational certificate and the fabric's IPK.** The module revokes no
+  operational certificate, and a node checks only that a certificate chains to
+  the fabric's root. The device can go on opening CASE sessions to the
+  fabric's nodes and to the controller. A session alone gives no rights: the
+  node's access control list does. The controller administers its nodes under
+  its own node id, so a former device has rights at a node where an entry names
+  it, names no subject, or names a CASE authenticated tag it has. The
+  controller itself lets every node of the fabric reach the OTA provider and
+  the WebRTC requestor, when it serves them, and nothing else
+  (`controller/serve.go`, `servedACL`).
+- **The epoch keys of its groups.** With them it can read and send the
+  messages of those groups. `Controller.Groups().Remove` forgets the group on
+  the controller alone; the members keep their keys.
+
+What a host should do for a device it does not trust any more, lost and stolen
+ones included:
+
+1. Decommission it, or forget it when it cannot be reached.
+2. Take it out of the access control lists and bindings of the other nodes,
+   where the host has written it there.
+3. Give the groups it was in new epoch keys: write a new key set to every
+   member that stays (`KeySetWrite` and `GroupKeyMap` of
+   GroupKeyManagement), and give the controller the same set with
+   `Controller.Groups().Set`.
+4. Where that is not enough, build a new fabric with a new root and commission
+   the devices that stay into it. Only this makes the old certificate worthless.
+
 ## Not provided
 
 - **Certification.** Nothing here is CSA-certified, and a product built on
