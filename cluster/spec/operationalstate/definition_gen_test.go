@@ -15,7 +15,9 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 var _ = spec.Register
@@ -24,33 +26,41 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	spectest.CheckDefinition(t, Definition)
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckDefinition(t, p, Definition(p))
+	}
 }
 
 // TestConstantsMatchTheDefinition holds the generated constants
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckFeatures[uint32](t, Definition)
-	spectest.CheckEnum[ErrorStateEnum](t, ErrorStateEnumDef, ErrorStateNoError, ErrorStateUnableToStartOrResume, ErrorStateUnableToCompleteOperation, ErrorStateCommandInvalidInState)
-	spectest.CheckEnum[OperationalStateEnum](t, OperationalStateEnumDef, OperationalStateStopped, OperationalStateRunning, OperationalStatePaused, OperationalStateError)
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckFeatures[uint32](t, Definition(p))
+		spectest.CheckEnum[ErrorStateEnum](t, ErrorStateEnumDef(p), ErrorStateNoError, ErrorStateUnableToStartOrResume, ErrorStateUnableToCompleteOperation, ErrorStateCommandInvalidInState)
+		spectest.CheckStruct[ErrorStateStruct](t, ErrorStateStructDef(p))
+		spectest.CheckEnum[OperationalStateEnum](t, OperationalStateEnumDef(p), OperationalStateStopped, OperationalStateRunning, OperationalStatePaused, OperationalStateError)
+		spectest.CheckStruct[OperationalStateStruct](t, OperationalStateStructDef(p))
+	}
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	spectest.RoundTrip(t, ErrorStateStruct{ErrorStateId: ErrorStateEnum(0), ErrorStateLabel: spectest.Ptr("x"), ErrorStateDetails: spectest.Ptr("x")}, spec.DecodeStruct[ErrorStateStruct])
-	spectest.RoundTrip(t, OperationalStateStruct{OperationalStateId: OperationalStateEnum(0), OperationalStateLabel: spectest.Ptr("x")}, spec.DecodeStruct[OperationalStateStruct])
-	spectest.RoundTripCommand(t, Definition, CmdPause, spec.Request, PauseRequest{})
-	spectest.RoundTripCommand(t, Definition, CmdStop, spec.Request, StopRequest{})
-	spectest.RoundTripCommand(t, Definition, CmdStart, spec.Request, StartRequest{})
-	spectest.RoundTripCommand(t, Definition, CmdResume, spec.Request, ResumeRequest{})
-	spectest.RoundTripCommand(t, Definition, CmdOperationalCommandResponse, spec.Response, OperationalCommandResponse{CommandResponseState: ErrorStateStruct{ErrorStateId: ErrorStateEnum(0), ErrorStateLabel: spectest.Ptr("x"), ErrorStateDetails: spectest.Ptr("x")}})
-	spectest.RoundTripEvent(t, Definition, EventOperationalError, OperationalErrorEvent{ErrorState: ErrorStateStruct{ErrorStateId: ErrorStateEnum(0), ErrorStateLabel: spectest.Ptr("x"), ErrorStateDetails: spectest.Ptr("x")}})
-	spectest.RoundTripEvent(t, Definition, EventOperationCompletion, OperationCompletionEvent{CompletionErrorCode: uint8(1), TotalOperationalTime: spectest.Ptr(spec.ValueOf(uint32(1))), PausedTime: spectest.Ptr(spec.ValueOf(uint32(1)))})
-	spectest.RoundTripAttribute(t, Definition, AttrOperationalStateList, spec.List[OperationalStateStruct]([]OperationalStateStruct{OperationalStateStruct{OperationalStateId: OperationalStateEnum(0), OperationalStateLabel: spectest.Ptr("x")}}))
-	spectest.RoundTripAttribute(t, Definition, AttrOperationalError, ErrorStateStruct{ErrorStateId: ErrorStateEnum(0), ErrorStateLabel: spectest.Ptr("x"), ErrorStateDetails: spectest.Ptr("x")})
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.RoundTrip(t, ErrorStateStruct{ErrorStateId: ErrorStateEnum(0), ErrorStateLabel: spectest.Ptr("x"), ErrorStateDetails: spectest.Ptr("x")}, spec.DecodeStruct[ErrorStateStruct])
+		spectest.RoundTrip(t, OperationalStateStruct{OperationalStateId: OperationalStateEnum(0), OperationalStateLabel: spectest.Ptr("x")}, spec.DecodeStruct[OperationalStateStruct])
+		spectest.RoundTripCommand(t, Definition(p), CmdPause, spec.Request, PauseRequest{})
+		spectest.RoundTripCommand(t, Definition(p), CmdStop, spec.Request, StopRequest{})
+		spectest.RoundTripCommand(t, Definition(p), CmdStart, spec.Request, StartRequest{})
+		spectest.RoundTripCommand(t, Definition(p), CmdResume, spec.Request, ResumeRequest{})
+		spectest.RoundTripCommand(t, Definition(p), CmdOperationalCommandResponse, spec.Response, OperationalCommandResponse{CommandResponseState: ErrorStateStruct{ErrorStateId: ErrorStateEnum(0), ErrorStateLabel: spectest.Ptr("x"), ErrorStateDetails: spectest.Ptr("x")}})
+		spectest.RoundTripEvent(t, Definition(p), EventOperationalError, OperationalErrorEvent{ErrorState: ErrorStateStruct{ErrorStateId: ErrorStateEnum(0), ErrorStateLabel: spectest.Ptr("x"), ErrorStateDetails: spectest.Ptr("x")}})
+		spectest.RoundTripEvent(t, Definition(p), EventOperationCompletion, OperationCompletionEvent{CompletionErrorCode: uint8(1), TotalOperationalTime: spectest.Ptr(spec.ValueOf(uint32(1))), PausedTime: spectest.Ptr(spec.ValueOf(uint32(1)))})
+		spectest.RoundTripAttribute(t, Definition(p), AttrOperationalStateList, spec.List[OperationalStateStruct]([]OperationalStateStruct{OperationalStateStruct{OperationalStateId: OperationalStateEnum(0), OperationalStateLabel: spectest.Ptr("x")}}))
+		spectest.RoundTripAttribute(t, Definition(p), AttrOperationalError, ErrorStateStruct{ErrorStateId: ErrorStateEnum(0), ErrorStateLabel: spectest.Ptr("x"), ErrorStateDetails: spectest.Ptr("x")})
+	}
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -76,7 +86,7 @@ func TestTypedServer(t *testing.T) {
 	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
 		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
-	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +95,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("the typed server does not hold its server")
 	}
 	// A server of another cluster is refused, never typed as this one.
-	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +146,7 @@ func TestTypedServer(t *testing.T) {
 	stored := sample.AttributeValues()
 	var device State
 	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
-	peer, absent := StateFrom(spectest.WireValues(t, stored))
+	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.7")), stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
 	// FromAttributeValues reads but does not store fails here.

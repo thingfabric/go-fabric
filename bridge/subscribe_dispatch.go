@@ -241,7 +241,7 @@ func (p *primingSource) log(r im.AttributeReport) {
 	var valuePreview any
 	if !r.IsStatus {
 		valueType = fmt.Sprintf("%T", r.Value.Value)
-		valuePreview = loggedAttributeValue{cluster: r.Path.Cluster, attribute: r.Path.Attribute, v: r.Value}
+		valuePreview = loggedAttributeValue{defs: p.b.definitions(), cluster: r.Path.Cluster, attribute: r.Path.Attribute, v: r.Value}
 	}
 	p.b.logger.Debug("matter.tx.subscribe.initial_report",
 		slog.Int("path_index", p.reports),
@@ -648,7 +648,7 @@ func (b *Bridge) sendSubscribeResponse(
 		}
 	}
 	b.imTraceOf(ctx).noteSubscription(subID, req.MinIntervalFloor, maxInt)
-	respBody, err := EncodeSubscribeResponse(im.SubscribeResponse{
+	respBody, err := EncodeSubscribeResponse(b.imRevision(), im.SubscribeResponse{
 		SubscriptionID: subID,
 		MaxInterval:    maxInt,
 	})

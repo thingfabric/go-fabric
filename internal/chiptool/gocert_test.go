@@ -300,6 +300,9 @@ func TestGoCertificationCases(t *testing.T) {
 		}
 		ids = selected
 	}
+	if !*updateChipCases {
+		requireFixtures(t, runVersion(t))
+	}
 	bin := requireBridgeBinary(t)
 	flags := requireBridgeFlags(t, bin, "db", "listen", "wifi", "media", "app-pipe", "unit-testing")
 	if os.Getenv(goCertEnv) != "" && *updateChipCases {
@@ -834,7 +837,7 @@ func (th *goTH) controllerWith(label string, edit func(*gocontroller.Config)) (*
 		return nil, err
 	}
 	th.t.Cleanup(func() { _ = db.Close() })
-	cfg := gocontroller.Config{DB: db, Attestation: attestation.TestStore(), Label: label, Logger: th.log}
+	cfg := gocontroller.Config{Version: runVersion(th.t), DB: db, Attestation: attestation.TestStore(), Label: label, Logger: th.log}
 	if edit != nil {
 		edit(&cfg)
 	}
@@ -1074,9 +1077,9 @@ func loadCommittedPICS(t *testing.T) *committedPICS {
 	if err != nil {
 		t.Fatal(err)
 	}
-	files, err := filepath.Glob(filepath.Join("testdata", "pics", "ep*.txt"))
+	files, err := filepath.Glob(filepath.Join(picsDir(runVersion(t), ""), "ep*.txt"))
 	if err != nil || len(files) == 0 {
-		t.Fatalf("no committed PICS slices under testdata/pics (%v)", err)
+		t.Fatalf("no committed PICS slices under %s (%v)", picsDir(runVersion(t), ""), err)
 	}
 	p := &committedPICS{base: base, byEP: map[uint16]map[string]string{}}
 	for _, f := range files {
@@ -1195,8 +1198,8 @@ func checkGoCertCounts(t *testing.T, id string, got goCertCounts) {
 	g := loadGolden(t)
 	want, ok := g.GoCert[id]
 	if !ok {
-		t.Fatalf("%s passed with %+v but has no goCert entry in testdata/%s; run with -update-chip-cases, read the diff, commit it",
-			id, got, chipCasesGoldenFile)
+		t.Fatalf("%s passed with %+v but has no goCert entry in %s; run with -update-chip-cases, read the diff, commit it",
+			id, got, goldenPath(runVersion(t)))
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("%s ran %+v, golden file says %+v: the case or the PICS moved; read the step lines and regenerate with "+

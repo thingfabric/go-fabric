@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // --- ApplicationLauncher and ApplicationBasic ---------------------------
@@ -67,6 +68,7 @@ func (p *platform) HideApp(_ context.Context, _ *launcherdef.State, req launcher
 func newApp(t *testing.T) *media.AppBasicServer {
 	t.Helper()
 	app, err := media.NewAppBasic(media.AppBasicConfig{
+		Version:    versiontest.Profile(),
 		Attributes: []datatype.AttributeID{basicdef.AttrVendorName, basicdef.AttrVendorId, basicdef.AttrProductId},
 		Initial: media.AppBasicState{
 			VendorName: "Example", VendorID: 0xFFF1, ApplicationName: "Example App", ProductID: 0x8001,
@@ -88,6 +90,7 @@ func TestApplicationLauncher(t *testing.T) {
 	t.Parallel()
 	app := newApp(t)
 	srv, err := media.NewAppLauncher(media.AppLauncherConfig{
+		Version:    versiontest.Profile(),
 		Port:       &platform{app: app},
 		Features:   launcherdef.FeatureApplicationPlatform,
 		Attributes: []datatype.AttributeID{launcherdef.AttrCurrentApp},
@@ -96,7 +99,7 @@ func TestApplicationLauncher(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	spectest.CheckServer(t, srv, launcherdef.Definition, uint32(launcherdef.FeatureApplicationPlatform))
+	spectest.CheckServer(t, srv, launcherdef.Definition(versiontest.Profile()), uint32(launcherdef.FeatureApplicationPlatform))
 	if v := read(t, srv, launcherdef.AttrCatalogList); !slices.Equal(v.([]uint16), []uint16{123, 456}) {
 		t.Errorf("CatalogList %v", v)
 	}
@@ -104,30 +107,30 @@ func TestApplicationLauncher(t *testing.T) {
 		t.Errorf("CurrentApp %v, want null", v)
 	}
 	example := &launcherdef.ApplicationStruct{CatalogVendorId: 123, ApplicationId: "exampleid"}
-	resp, err := invoke(t, srv, launcherdef.Definition, launcherdef.CmdLaunchApp, launcherdef.LaunchAppRequest{Application: example, Data: spectest.Ptr([]byte("Hello World"))})
+	resp, err := invoke(t, srv, launcherdef.Definition(versiontest.Profile()), launcherdef.CmdLaunchApp, launcherdef.LaunchAppRequest{Application: example, Data: spectest.Ptr([]byte("Hello World"))})
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantResponse(t, launcherdef.Definition, uint32(launcherdef.CmdLauncherResponse), resp.(launcherdef.LauncherResponse),
+	wantResponse(t, launcherdef.Definition(versiontest.Profile()), uint32(launcherdef.CmdLauncherResponse), resp.(launcherdef.LauncherResponse),
 		launcherdef.LauncherResponse{Status: launcherdef.StatusSuccess, Data: spectest.Ptr([]byte("data"))})
 	if v := read(t, srv, launcherdef.AttrCurrentApp).(launcherdef.ApplicationEPStruct); v.Application.ApplicationId != "exampleid" {
 		t.Errorf("CurrentApp %+v", v)
 	}
-	resp, _ = invoke(t, srv, launcherdef.Definition, launcherdef.CmdLaunchApp, launcherdef.LaunchAppRequest{
+	resp, _ = invoke(t, srv, launcherdef.Definition(versiontest.Profile()), launcherdef.CmdLaunchApp, launcherdef.LaunchAppRequest{
 		Application: &launcherdef.ApplicationStruct{CatalogVendorId: 123, ApplicationId: "NonAvailableApp"},
 	})
 	if resp.(launcherdef.LauncherResponse).Status != launcherdef.StatusAppNotAvailable {
 		t.Errorf("unknown app: %+v", resp)
 	}
-	if _, err := invoke(t, srv, launcherdef.Definition, launcherdef.CmdHideApp, launcherdef.HideAppRequest{Application: example}); err != nil {
+	if _, err := invoke(t, srv, launcherdef.Definition(versiontest.Profile()), launcherdef.CmdHideApp, launcherdef.HideAppRequest{Application: example}); err != nil {
 		t.Fatal(err)
 	}
 	if v := read(t, app, basicdef.AttrStatus); v != uint8(basicdef.ApplicationStatusActiveHidden) {
 		t.Errorf("Status after HideApp %v", v)
 	}
-	_, err = invoke(t, srv, launcherdef.Definition, launcherdef.CmdHideApp, launcherdef.HideAppRequest{})
+	_, err = invoke(t, srv, launcherdef.Definition(versiontest.Profile()), launcherdef.CmdHideApp, launcherdef.HideAppRequest{})
 	wantStatus(t, err, contract.StatusInvalidCommand)
-	if _, err := invoke(t, srv, launcherdef.Definition, launcherdef.CmdStopApp, launcherdef.StopAppRequest{Application: example}); err != nil {
+	if _, err := invoke(t, srv, launcherdef.Definition(versiontest.Profile()), launcherdef.CmdStopApp, launcherdef.StopAppRequest{Application: example}); err != nil {
 		t.Fatal(err)
 	}
 	if v := read(t, app, basicdef.AttrStatus); v != uint8(basicdef.ApplicationStatusStopped) {
@@ -136,10 +139,10 @@ func TestApplicationLauncher(t *testing.T) {
 	if v := read(t, srv, launcherdef.AttrCurrentApp); v != nil {
 		t.Errorf("CurrentApp %v after StopApp, want null", v)
 	}
-	if _, err := media.NewAppLauncher(media.AppLauncherConfig{Port: &platform{}, Features: launcherdef.FeatureApplicationPlatform}); !errors.Is(err, media.ErrMissingState) {
+	if _, err := media.NewAppLauncher(media.AppLauncherConfig{Version: versiontest.Profile(), Port: &platform{}, Features: launcherdef.FeatureApplicationPlatform}); !errors.Is(err, media.ErrMissingState) {
 		t.Errorf("AP without CatalogList: %v", err)
 	}
-	if _, err := media.NewAppLauncher(media.AppLauncherConfig{}); !errors.Is(err, media.ErrNilPort) {
+	if _, err := media.NewAppLauncher(media.AppLauncherConfig{Version: versiontest.Profile()}); !errors.Is(err, media.ErrNilPort) {
 		t.Errorf("no port: %v", err)
 	}
 }
@@ -152,7 +155,7 @@ func TestApplicationLauncher(t *testing.T) {
 func TestApplicationBasic(t *testing.T) {
 	t.Parallel()
 	app := newApp(t)
-	spectest.CheckServer(t, app, basicdef.Definition, 0)
+	spectest.CheckServer(t, app, basicdef.Definition(versiontest.Profile()), 0)
 	if v := read(t, app, basicdef.AttrApplication).(basicdef.ApplicationStruct); v.ApplicationId != "exampleid" {
 		t.Errorf("Application %+v", v)
 	}
@@ -162,13 +165,13 @@ func TestApplicationBasic(t *testing.T) {
 	if max(datatype.PrivilegeView, app.MatterDescribe().ReadPrivilege[basicdef.AttrAllowedVendorList]) != 5 {
 		t.Errorf("AllowedVendorList read privilege %d", max(datatype.PrivilegeView, app.MatterDescribe().ReadPrivilege[basicdef.AttrAllowedVendorList]))
 	}
-	if _, err := media.NewAppBasic(media.AppBasicConfig{Initial: media.AppBasicState{AllowedVendorList: []datatype.VendorID{}}}); !errors.Is(err, media.ErrMissingState) {
+	if _, err := media.NewAppBasic(media.AppBasicConfig{Version: versiontest.Profile(), Initial: media.AppBasicState{AllowedVendorList: []datatype.VendorID{}}}); !errors.Is(err, media.ErrMissingState) {
 		t.Errorf("no Application: %v", err)
 	}
-	if _, err := media.NewAppBasic(media.AppBasicConfig{Initial: media.AppBasicState{Application: &basicdef.ApplicationStruct{}}}); !errors.Is(err, media.ErrMissingState) {
+	if _, err := media.NewAppBasic(media.AppBasicConfig{Version: versiontest.Profile(), Initial: media.AppBasicState{Application: &basicdef.ApplicationStruct{}}}); !errors.Is(err, media.ErrMissingState) {
 		t.Errorf("no AllowedVendorList: %v", err)
 	}
-	if _, err := media.NewAppBasic(media.AppBasicConfig{Initial: media.AppBasicState{
+	if _, err := media.NewAppBasic(media.AppBasicConfig{Version: versiontest.Profile(), Initial: media.AppBasicState{
 		Application: &basicdef.ApplicationStruct{}, AllowedVendorList: []datatype.VendorID{}, VendorName: "a name longer than thirty-two bytes",
 	}, Attributes: []datatype.AttributeID{basicdef.AttrVendorName}}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("VendorName over max 32: %v", err)
@@ -181,20 +184,21 @@ func TestWakeOnLan(t *testing.T) {
 	t.Parallel()
 	lla := []byte{0xfe, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1}
 	srv, err := media.NewWakeOnLan(media.WakeOnLanConfig{
+		Version:    versiontest.Profile(),
 		Attributes: []datatype.AttributeID{woldef.AttrMacAddress, woldef.AttrLinkLocalAddress},
 		Initial:    woldef.State{MacAddress: "02005E102001", LinkLocalAddress: lla},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	spectest.CheckServer(t, srv, woldef.Definition, 0)
+	spectest.CheckServer(t, srv, woldef.Definition(versiontest.Profile()), 0)
 	if v := read(t, srv, woldef.AttrMacAddress); v != "02005E102001" {
 		t.Errorf("MacAddress %v", v)
 	}
 	if v := read(t, srv, woldef.AttrLinkLocalAddress); !slices.Equal(v.([]byte), lla) {
 		t.Errorf("LinkLocalAddress %v", v)
 	}
-	bare, err := media.NewWakeOnLan(media.WakeOnLanConfig{})
+	bare, err := media.NewWakeOnLan(media.WakeOnLanConfig{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -230,13 +234,14 @@ func TestContentLauncher(t *testing.T) {
 	port := &launcher{}
 	features := launchdef.FeatureContentSearch | launchdef.FeatureUrlPlayback
 	srv, err := media.NewContentLauncher(media.ContentLauncherConfig{
-		Port: port, Features: features,
+		Version: versiontest.Profile(),
+		Port:    port, Features: features,
 		Initial: launchdef.State{SupportedStreamingProtocols: launchdef.SupportedProtocolsDash},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	spectest.CheckServer(t, srv, launchdef.Definition, uint32(features))
+	spectest.CheckServer(t, srv, launchdef.Definition(versiontest.Profile()), uint32(features))
 	if v := read(t, srv, launchdef.AttrAcceptHeader); v == nil || len(v.([]string)) != 0 {
 		t.Errorf("AcceptHeader %#v, want the empty list", v)
 	}
@@ -247,28 +252,28 @@ func TestContentLauncher(t *testing.T) {
 		Search:   launchdef.ContentSearchStruct{ParameterList: []launchdef.ParameterStruct{{Type: launchdef.ParameterActor, Value: "Gaby sHoffman"}}},
 		AutoPlay: true, Data: spectest.Ptr("exampleData"),
 	}
-	resp, err := invoke(t, srv, launchdef.Definition, launchdef.CmdLaunchContent, req)
+	resp, err := invoke(t, srv, launchdef.Definition(versiontest.Profile()), launchdef.CmdLaunchContent, req)
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantResponse(t, launchdef.Definition, uint32(launchdef.CmdLauncherResponse), resp.(launchdef.LauncherResponse),
+	wantResponse(t, launchdef.Definition(versiontest.Profile()), uint32(launchdef.CmdLauncherResponse), resp.(launchdef.LauncherResponse),
 		launchdef.LauncherResponse{Status: launchdef.StatusSuccess, Data: spectest.Ptr("exampleData")})
-	_, err = invoke(t, srv, launchdef.Definition, launchdef.CmdLaunchContent, launchdef.LaunchContentRequest{})
+	_, err = invoke(t, srv, launchdef.Definition(versiontest.Profile()), launchdef.CmdLaunchContent, launchdef.LaunchContentRequest{})
 	wantStatus(t, err, contract.StatusInvalidCommand)
-	resp, err = invoke(t, srv, launchdef.Definition, launchdef.CmdLaunchUrl, launchdef.LaunchUrlRequest{ContentUrl: "https://badurl"})
+	resp, err = invoke(t, srv, launchdef.Definition(versiontest.Profile()), launchdef.CmdLaunchUrl, launchdef.LaunchUrlRequest{ContentUrl: "https://badurl"})
 	if err != nil || resp.(launchdef.LauncherResponse).Status != launchdef.StatusUrlNotAvailable {
 		t.Fatalf("bad URL: %v %v", resp, err)
 	}
 	if !slices.Equal(port.urls, []string{"https://badurl"}) {
 		t.Errorf("urls %v", port.urls)
 	}
-	cs, err := media.NewContentLauncher(media.ContentLauncherConfig{Port: port, Features: launchdef.FeatureContentSearch})
+	cs, err := media.NewContentLauncher(media.ContentLauncherConfig{Version: versiontest.Profile(), Port: port, Features: launchdef.FeatureContentSearch})
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = invoke(t, cs, launchdef.Definition, launchdef.CmdLaunchUrl, launchdef.LaunchUrlRequest{ContentUrl: "https://csa-iot.org/"})
+	_, err = invoke(t, cs, launchdef.Definition(versiontest.Profile()), launchdef.CmdLaunchUrl, launchdef.LaunchUrlRequest{ContentUrl: "https://csa-iot.org/"})
 	wantStatus(t, err, contract.StatusUnsupportedCommand)
-	if _, err := media.NewContentLauncher(media.ContentLauncherConfig{}); !errors.Is(err, media.ErrNilPort) {
+	if _, err := media.NewContentLauncher(media.ContentLauncherConfig{Version: versiontest.Profile()}); !errors.Is(err, media.ErrNilPort) {
 		t.Errorf("no port: %v", err)
 	}
 }
@@ -381,7 +386,8 @@ const allContentControl = ccdef.FeatureScreenTime | ccdef.FeaturePinManagement |
 func TestContentControl(t *testing.T) {
 	t.Parallel()
 	srv, err := media.NewContentControl(media.ContentControlConfig{
-		Port: &parental{pin: "123456"}, Features: allContentControl,
+		Version: versiontest.Profile(),
+		Port:    &parental{pin: "123456"}, Features: allContentControl,
 		Initial: ccdef.State{
 			OnDemandRatings: []ccdef.RatingNameStruct{{RatingName: "G"}}, ScheduledContentRatings: []ccdef.RatingNameStruct{{RatingName: "TV-Y"}},
 			BlockChannelList: []ccdef.BlockChannelStruct{}, BlockApplicationList: []ccdef.AppInfoStruct{}, BlockContentTimeWindow: []ccdef.TimeWindowStruct{},
@@ -390,7 +396,7 @@ func TestContentControl(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	spectest.CheckServer(t, srv, ccdef.Definition, uint32(allContentControl))
+	spectest.CheckServer(t, srv, ccdef.Definition(versiontest.Profile()), uint32(allContentControl))
 	steps := []struct {
 		cmd datatype.CommandID
 		req spec.Encodable
@@ -409,7 +415,7 @@ func TestContentControl(t *testing.T) {
 		}}},
 	}
 	for _, s := range steps {
-		if _, err := invoke(t, srv, ccdef.Definition, s.cmd, s.req); err != nil {
+		if _, err := invoke(t, srv, ccdef.Definition(versiontest.Profile()), s.cmd, s.req); err != nil {
 			t.Fatalf("0x%02X: %v", s.cmd, err)
 		}
 	}
@@ -421,12 +427,12 @@ func TestContentControl(t *testing.T) {
 	if v := read(t, srv, ccdef.AttrScreenDailyTime); v != uint32(3600) {
 		t.Errorf("ScreenDailyTime %v", v)
 	}
-	resp, err := invoke(t, srv, ccdef.Definition, ccdef.CmdResetPin, ccdef.ResetPinRequest{})
+	resp, err := invoke(t, srv, ccdef.Definition(versiontest.Profile()), ccdef.CmdResetPin, ccdef.ResetPinRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantResponse(t, ccdef.Definition, uint32(ccdef.CmdResetPinResponse), resp.(ccdef.ResetPinResponse), ccdef.ResetPinResponse{PinCode: "000000"})
-	_, err = invoke(t, srv, ccdef.Definition, ccdef.CmdUpdatePin, ccdef.UpdatePinRequest{OldPin: "999999", NewPin: "111111"})
+	wantResponse(t, ccdef.Definition(versiontest.Profile()), uint32(ccdef.CmdResetPinResponse), resp.(ccdef.ResetPinResponse), ccdef.ResetPinResponse{PinCode: "000000"})
+	_, err = invoke(t, srv, ccdef.Definition(versiontest.Profile()), ccdef.CmdUpdatePin, ccdef.UpdatePinRequest{OldPin: "999999", NewPin: "111111"})
 	wantStatus(t, err, contract.StatusUnsupportedAccess)
 	for _, s := range []struct {
 		cmd datatype.CommandID
@@ -438,7 +444,7 @@ func TestContentControl(t *testing.T) {
 		{ccdef.CmdRemoveBlockContentTimeWindow, ccdef.RemoveBlockContentTimeWindowRequest{TimeWindowIndexes: []uint16{0}}},
 		{ccdef.CmdDisable, ccdef.DisableRequest{}},
 	} {
-		if _, err := invoke(t, srv, ccdef.Definition, s.cmd, s.req); err != nil {
+		if _, err := invoke(t, srv, ccdef.Definition(versiontest.Profile()), s.cmd, s.req); err != nil {
 			t.Fatalf("0x%02X: %v", s.cmd, err)
 		}
 	}
@@ -470,21 +476,21 @@ func TestContentControlConstruction(t *testing.T) {
 		ccdef.FeatureScreenTime, ccdef.FeaturePinManagement, ccdef.FeatureBlockUnrated, ccdef.FeatureOnDemandContentRating,
 		ccdef.FeatureScheduledContentRating, ccdef.FeatureBlockChannels, ccdef.FeatureBlockApplications, ccdef.FeatureBlockContentTimeWindow,
 	} {
-		if _, err := media.NewContentControl(media.ContentControlConfig{Port: &onOffParental{}, Features: f}); !errors.Is(err, media.ErrNotImplemented) {
+		if _, err := media.NewContentControl(media.ContentControlConfig{Version: versiontest.Profile(), Port: &onOffParental{}, Features: f}); !errors.Is(err, media.ErrNotImplemented) {
 			t.Errorf("feature 0x%X: %v", f, err)
 		}
 	}
-	if _, err := media.NewContentControl(media.ContentControlConfig{Port: &parental{}, Features: ccdef.FeatureBlockChannels}); !errors.Is(err, media.ErrMissingState) {
+	if _, err := media.NewContentControl(media.ContentControlConfig{Version: versiontest.Profile(), Port: &parental{}, Features: ccdef.FeatureBlockChannels}); !errors.Is(err, media.ErrMissingState) {
 		t.Errorf("BC without BlockChannelList: %v", err)
 	}
-	srv, err := media.NewContentControl(media.ContentControlConfig{Port: &onOffParental{}})
+	srv, err := media.NewContentControl(media.ContentControlConfig{Version: versiontest.Profile(), Port: &onOffParental{}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := srv.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{ccdef.CmdEnable, ccdef.CmdDisable}) {
 		t.Errorf("AcceptedCommandList %v", got)
 	}
-	if _, err := media.NewContentControl(media.ContentControlConfig{}); !errors.Is(err, media.ErrNilPort) {
+	if _, err := media.NewContentControl(media.ContentControlConfig{Version: versiontest.Profile()}); !errors.Is(err, media.ErrNilPort) {
 		t.Errorf("no port: %v", err)
 	}
 }

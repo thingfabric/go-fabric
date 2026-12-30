@@ -18,71 +18,71 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// AudioDoorbell device type identity: 0x0141, revision 2.
-const (
-	AudioDoorbellID       datatype.DeviceTypeID = 0x0141
-	AudioDoorbellRevision uint16                = 2
-)
+// AudioDoorbellID is the id of the AudioDoorbell device type.
+const AudioDoorbellID datatype.DeviceTypeID = 0x0141
 
-// AudioDoorbellType returns the AudioDoorbell device type, matter.js's packages/node/src/devices/audio-doorbell.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#audiodoorbell. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func AudioDoorbellType() *Type { return typeAudioDoorbell.clone() }
+// AudioDoorbellType returns the AudioDoorbell device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/audio-doorbell.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#audiodoorbell. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func AudioDoorbellType(p *schema.VersionProfile) *Type { return typeAt(p, AudioDoorbellID) }
 
-// typeAudioDoorbell holds [AudioDoorbellType]'s cluster requirements.
-var typeAudioDoorbell = Type{
-	ID: AudioDoorbellID, Name: "AudioDoorbell", Revision: AudioDoorbellRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "M",
-			Mandatory:  true,
-			Definition: identifydef.Definition,
+// typeAudioDoorbell is [AudioDoorbellType] in Matter 1.6, 1.7: revision 2.
+func typeAudioDoorbell(p *schema.VersionProfile) Type {
+	return Type{
+		ID: AudioDoorbellID, Name: "AudioDoorbell", Revision: 2,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "M",
+				Mandatory:  true,
+				Definition: identifydef.Definition(p),
+			},
+			{
+				ID: 0x003B, Name: "Switch", Conformance: "M",
+				Mandatory:  true,
+				Definition: switchclusterdef.Definition(p),
+			},
+			{
+				ID: 0x0551, Name: "CameraAvStreamManagement", Conformance: "M",
+				Mandatory: true,
+				Features:  0x1, FeatureNames: []string{"ADO"},
+				Definition: cameraavstreammanagementdef.Definition(p),
+			},
+			{
+				ID: 0x0553, Name: "WebRtcTransportProvider", Conformance: "M",
+				Mandatory:  true,
+				Definition: webrtctransportproviderdef.Definition(p),
+			},
+			{
+				ID: 0x001E, Name: "Binding", Conformance: "Simple & Client",
+				Mandatory:    true,
+				BaseMandated: true,
+				Definition:   bindingdef.Definition(p),
+			},
+			{
+				ID: 0x0554, Name: "WebRtcTransportRequestor", Conformance: "O",
+				Definition: webrtctransportrequestordef.Definition(p),
+			},
+			{
+				ID: 0x0555, Name: "PushAvStreamTransport", Conformance: "O",
+				Definition: pushavstreamtransportdef.Definition(p),
+			},
 		},
-		{
-			ID: 0x003B, Name: "Switch", Conformance: "M",
-			Mandatory:  true,
-			Definition: switchclusterdef.Definition,
+		Clients: []ClusterRequirement{
+			{
+				ID: 0x0554, Name: "WebRtcTransportRequestor", Conformance: "M",
+				Mandatory: true,
+			},
+			{
+				ID: 0x0556, Name: "Chime", Conformance: "M",
+				Mandatory: true,
+			},
+			{
+				ID: 0x0553, Name: "WebRtcTransportProvider", Conformance: "O",
+			},
 		},
-		{
-			ID: 0x0551, Name: "CameraAvStreamManagement", Conformance: "M",
-			Mandatory: true,
-			Features:  0x1, FeatureNames: []string{"ADO"},
-			Definition: cameraavstreammanagementdef.Definition,
-		},
-		{
-			ID: 0x0553, Name: "WebRtcTransportProvider", Conformance: "M",
-			Mandatory:  true,
-			Definition: webrtctransportproviderdef.Definition,
-		},
-		{
-			ID: 0x001E, Name: "Binding", Conformance: "Simple & Client",
-			Mandatory:    true,
-			BaseMandated: true,
-			Definition:   bindingdef.Definition,
-		},
-		{
-			ID: 0x0554, Name: "WebRtcTransportRequestor", Conformance: "O",
-			Definition: webrtctransportrequestordef.Definition,
-		},
-		{
-			ID: 0x0555, Name: "PushAvStreamTransport", Conformance: "O",
-			Definition: pushavstreamtransportdef.Definition,
-		},
-	},
-	Clients: []ClusterRequirement{
-		{
-			ID: 0x0554, Name: "WebRtcTransportRequestor", Conformance: "M",
-			Mandatory: true,
-		},
-		{
-			ID: 0x0556, Name: "Chime", Conformance: "M",
-			Mandatory: true,
-		},
-		{
-			ID: 0x0553, Name: "WebRtcTransportProvider", Conformance: "O",
-		},
-	},
+	}
 }
 
 // AudioDoorbell is an endpoint of the AudioDoorbell device type.

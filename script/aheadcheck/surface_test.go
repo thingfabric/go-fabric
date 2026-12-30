@@ -31,6 +31,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/surface"
 	"thingfabric.dev/go-fabric/thread"
@@ -171,12 +172,12 @@ func measureThermostat(t *testing.T, row string, with bool) surface.Cluster {
 		features |= thermostatdef.Feature(thermo.Ahead[row].Features)
 	}
 	decl.Features = features
-	p := surface.Policies{Extensions: surface.NewExtensions(thermo.Ahead.IDs()...)}
+	p := surface.Policies{Version: surface.Matter16, Extensions: surface.NewExtensions(thermo.Ahead.IDs()...)}
 	d, err := device.NewThermostat(context.Background(), device.Options{StableKey: endpoint.StringKey("t"), Name: "t", Surface: p}, decl)
 	if err != nil {
 		t.Fatalf("%s: %v", row, err)
 	}
-	return endpoint.ClusterSurface(d.Server(thermostatdef.ClusterID))
+	return endpoint.ClusterSurface(versiontest.Profile(), d.Server(thermostatdef.ClusterID))
 }
 
 var memoryDBs atomic.Int64
@@ -203,7 +204,7 @@ func measureTimeSynchronization(t *testing.T, row string, with bool) surface.Clu
 		Store:   node.StoreDB{DB: db},
 		Logger:  slog.New(slog.DiscardHandler),
 		Network: node.Network{Listen: "127.0.0.1:0", PreferIPv4: true, MDNS: node.MDNSOff{}},
-		Surface: surface.Policies{Extensions: surface.NewExtensions(row)},
+		Surface: surface.Policies{Version: surface.Matter16, Extensions: surface.NewExtensions(row)},
 	}
 	if with {
 		cfg.TimeSynchronization = node.TimeSynchronizationFeatures{Features: tsdef.Feature(core.TimeSynchronizationAhead[row].Features)}
@@ -228,13 +229,13 @@ func measureTimeSynchronization(t *testing.T, row string, with bool) surface.Clu
 func measureNetworkCommissioning(t *testing.T, row string, with bool) surface.Cluster {
 	t.Helper()
 	if !with {
-		return endpoint.ClusterSurface(mustNew(core.NewNetworkCommissioning(core.NetworkCommissioningConfig{})))
+		return endpoint.ClusterSurface(versiontest.Profile(), mustNew(core.NewNetworkCommissioning(core.NetworkCommissioningConfig{Version: versiontest.Profile()})))
 	}
-	srv, err := core.NewThreadNetworkCommissioning(context.Background(), core.ThreadNetworkCommissioningConfig{BorderRouter: silentBorderRouter{}})
+	srv, err := core.NewThreadNetworkCommissioning(context.Background(), core.ThreadNetworkCommissioningConfig{Version: versiontest.Profile(), BorderRouter: silentBorderRouter{}})
 	if err != nil {
 		t.Fatalf("%s: %v", row, err)
 	}
-	c := endpoint.ClusterSurface(srv)
+	c := endpoint.ClusterSurface(versiontest.Profile(), srv)
 	if c.FeatureMap&core.NetworkCommissioningAhead[row].Features == 0 {
 		t.Fatalf("%s: the Thread variant's FeatureMap 0x%X lacks the declared bit", row, c.FeatureMap)
 	}
@@ -350,7 +351,7 @@ func measureGeneralCommissioning(t *testing.T, row string, with bool) surface.Cl
 		Store:   node.StoreDB{DB: db},
 		Logger:  slog.New(slog.DiscardHandler),
 		Network: node.Network{Listen: "127.0.0.1:0", PreferIPv4: true, MDNS: node.MDNSOff{}},
-		Surface: surface.Policies{Extensions: surface.NewExtensions(row)},
+		Surface: surface.Policies{Version: surface.Matter16, Extensions: surface.NewExtensions(row)},
 	}
 	if with {
 		cfg.Commissioning.TermsAndConditions = &node.TermsAndConditions{Version: 1, Acknowledgements: 1}

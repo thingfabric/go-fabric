@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
@@ -83,7 +84,7 @@ func goldenACL() *aclStoreFake {
 func eventReportBytes(t *testing.T, reports []im.EventReport) string {
 	t.Helper()
 	enc := tlv.NewEncoder()
-	im.ReportData{EventReports: reports}.MarshalTLV(enc, defaultAttributeValueWriter)
+	im.ReportData{EventReports: reports}.MarshalTLV(enc, versiontest.IM(), defaultAttributeValueWriter)
 	raw, err := enc.Bytes()
 	if err != nil {
 		t.Fatalf("encode: %v", err)

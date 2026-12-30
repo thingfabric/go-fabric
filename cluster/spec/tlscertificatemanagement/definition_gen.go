@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package tlscertificatemanagement
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0801
 	Name                         = "TlsCertificateManagement"
-	Revision  uint16             = 1
 )
 
 // Attribute ids.
@@ -101,12 +101,16 @@ func (v TLSCertStruct) Clone() TLSCertStruct {
 	return c
 }
 
-// TLSCertStructDef describes TLSCertStruct.
-var TLSCertStructDef = &spec.Struct{Name: "TLSCertStruct", Fields: []spec.Field{
+var defTLSCertStruct = &spec.Struct{Name: "TLSCertStruct", Fields: []spec.Field{
 	{ID: 0, Name: "Caid", Type: spec.Type{Name: "TLSCAID", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
 	{ID: 1, Name: "Certificate", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 3000", Max: &spec.Bound{Int: 3000}}},
 	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 }}
+
+// TLSCertStructDef describes TLSCertStruct in the Matter version of p.
+func TLSCertStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defTLSCertStruct, defTLSCertStruct)
+}
 
 // TLSClientCertificateDetailStruct is the TLSClientCertificateDetailStruct struct.
 type TLSClientCertificateDetailStruct struct {
@@ -181,13 +185,17 @@ func (v TLSClientCertificateDetailStruct) Clone() TLSClientCertificateDetailStru
 	return c
 }
 
-// TLSClientCertificateDetailStructDef describes TLSClientCertificateDetailStruct.
-var TLSClientCertificateDetailStructDef = &spec.Struct{Name: "TLSClientCertificateDetailStruct", Fields: []spec.Field{
+var defTLSClientCertificateDetailStruct = &spec.Struct{Name: "TLSClientCertificateDetailStruct", Fields: []spec.Field{
 	{ID: 0, Name: "Ccdid", Type: spec.Type{Name: "TLSCCDID", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
 	{ID: 1, Name: "ClientCertificate", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 3000", Max: &spec.Bound{Int: 3000}}},
 	{ID: 2, Name: "IntermediateCertificates", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}}}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 10[max 3000]", Max: &spec.Bound{Int: 10}, Entry: &spec.Constraint{Text: "max 3000", Max: &spec.Bound{Int: 3000}}}},
 	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 }}
+
+// TLSClientCertificateDetailStructDef describes TLSClientCertificateDetailStruct in the Matter version of p.
+func TLSClientCertificateDetailStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defTLSClientCertificateDetailStruct, defTLSClientCertificateDetailStruct)
+}
 
 // ProvisionRootCertificateRequest is the ProvisionRootCertificate command payload.
 type ProvisionRootCertificateRequest struct {
@@ -792,9 +800,8 @@ func decodeAttrProvisionedClientCertificates(n spec.Node) (any, error) {
 	return spec.List[TLSClientCertificateDetailStruct](v), err
 }
 
-// Definition is the TlsCertificateManagement cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 1,
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrMaxRootCertificates, Name: "MaxRootCertificates",
@@ -806,7 +813,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrProvisionedRootCertificates, Name: "ProvisionedRootCertificates",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TLSCertStruct", Kind: spec.KindStruct, Struct: TLSCertStructDef}, FabricSensitive: true}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TLSCertStruct", Kind: spec.KindStruct, Struct: defTLSCertStruct}, FabricSensitive: true}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView, Fabric: spec.FabricSensitive},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -823,7 +830,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrProvisionedClientCertificates, Name: "ProvisionedClientCertificates",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TLSClientCertificateDetailStruct", Kind: spec.KindStruct, Struct: TLSClientCertificateDetailStructDef}, FabricSensitive: true}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TLSClientCertificateDetailStruct", Kind: spec.KindStruct, Struct: defTLSClientCertificateDetailStruct}, FabricSensitive: true}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView, Fabric: spec.FabricSensitive},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -867,7 +874,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "CertificateDetails", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TLSCertStruct", Kind: spec.KindStruct, Struct: TLSCertStructDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to maxRootCertificates", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxRootCertificates"}}},
+				{ID: 0, Name: "CertificateDetails", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TLSCertStruct", Kind: spec.KindStruct, Struct: defTLSCertStruct}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to maxRootCertificates", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxRootCertificates"}}},
 			},
 			Decode: decodeFindRootCertificateResponse,
 		},
@@ -949,7 +956,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "CertificateDetails", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TLSClientCertificateDetailStruct", Kind: spec.KindStruct, Struct: TLSClientCertificateDetailStructDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to maxClientCertificates", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxClientCertificates"}}},
+				{ID: 0, Name: "CertificateDetails", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TLSClientCertificateDetailStruct", Kind: spec.KindStruct, Struct: defTLSClientCertificateDetailStruct}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to maxClientCertificates", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxClientCertificates"}}},
 			},
 			Decode: decodeFindClientCertificateResponse,
 		},
@@ -985,4 +992,19 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the TlsCertificateManagement cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		at = atV1_6
+	case "1.7":
+		at = atV1_7
+	}
+	return at
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

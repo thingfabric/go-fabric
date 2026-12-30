@@ -46,7 +46,7 @@ func TestProviderTypedCommands(t *testing.T) {
 	f := newPSFixture()
 	var sent rawSends
 	sent.attach(f.svc)
-	p := &Provider{s: f.svc, t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}
+	p := &Provider{s: f.svc, node: cmdErrNode(t), t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}
 
 	resp, notices, err := p.ProvideOffer(t.Context(), rawOffer(spec.NullOf[uint16](), psOffer, 1))
 	if err != nil || resp.WebRtcSessionId != 9 || len(notices) != 0 {
@@ -107,7 +107,7 @@ func TestSessionChecksItsSignalling(t *testing.T) {
 	f := newPSFixture()
 	var sent rawSends
 	sent.attach(f.svc)
-	s := &Session{ID: 4, svc: f.svc, t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}
+	s := &Session{Node: cmdErrNode(t), ID: 4, svc: f.svc, t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}
 	if err := s.ProvideICECandidates(t.Context(), []wpdef.ICECandidateStruct{{Candidate: "c", SdpMid: spec.ValueOf("")}}); !errors.Is(err, ErrInvalidArgument) || !strings.Contains(err.Error(), "iceCandidates[0].sdpMid") {
 		t.Errorf("ProvideICECandidates with an empty sdpMid = %v, want the sdpMid refused", err)
 	}
@@ -129,7 +129,7 @@ func TestSessionChecksItsSignalling(t *testing.T) {
 // rather than forward.
 func TestProviderContractRefusesWhatTheModelDoesNot(t *testing.T) {
 	t.Parallel()
-	c := providerContracts[cmdProvideAnswer]
+	c := testModel.contracts[cmdProvideAnswer]
 	member := func(id uint8, el tlv.Element) spec.Node {
 		el.Tag = tlv.ContextTag(id)
 		return spec.Node{El: el}
@@ -161,7 +161,7 @@ func TestProviderContractRefusesWhatTheModelDoesNot(t *testing.T) {
 func TestProviderCommandsWithoutNoticesHaveNoGates(t *testing.T) {
 	t.Parallel()
 	for _, name := range providerCommandNames {
-		if _, ok := providerContracts[name]; !ok {
+		if _, ok := testModel.contracts[name]; !ok {
 			t.Errorf("no contract for %s", name)
 		}
 	}
@@ -170,5 +170,5 @@ func TestProviderCommandsWithoutNoticesHaveNoGates(t *testing.T) {
 			t.Errorf("recovered %v, want the gated StreamUsage named", r)
 		}
 	}()
-	requireNoGates(cmdProvideOffer, providerContracts[cmdProvideOffer])
+	requireNoGates(cmdProvideOffer, testModel.contracts[cmdProvideOffer])
 }

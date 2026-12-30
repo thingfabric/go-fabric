@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestWildcardServesEachEndpointOnce: a wildcard path expands to every
@@ -24,17 +25,17 @@ func TestWildcardServesEachEndpointOnce(t *testing.T) {
 	}{
 		{
 			name: "endpoint 1 is not an aggregator",
-			topo: &Topology{Endpoints: []*Endpoint{{ID: 0}, {ID: 1}, {ID: 2}}},
+			topo: &Topology{Version: versiontest.Profile(), Endpoints: []*Endpoint{{Version: versiontest.Profile(), ID: 0}, {Version: versiontest.Profile(), ID: 1}, {Version: versiontest.Profile(), ID: 2}}},
 			want: []datatype.EndpointNumber{0, 1, 2},
 		},
 		{
 			name: "aggregator on endpoint 3",
-			topo: &Topology{Endpoints: []*Endpoint{{ID: 0}, {ID: 1}, {ID: 2}, {ID: 3, Aggregator: true}}},
+			topo: &Topology{Version: versiontest.Profile(), Endpoints: []*Endpoint{{Version: versiontest.Profile(), ID: 0}, {Version: versiontest.Profile(), ID: 1}, {Version: versiontest.Profile(), ID: 2}, {Version: versiontest.Profile(), ID: 3, Aggregator: true}}},
 			want: []datatype.EndpointNumber{0, 1, 2, 3},
 		},
 		{
 			name: "aggregator on endpoint 1",
-			topo: &Topology{Endpoints: []*Endpoint{{ID: 0}, {ID: 2}, {ID: 1, Aggregator: true}}},
+			topo: &Topology{Version: versiontest.Profile(), Endpoints: []*Endpoint{{Version: versiontest.Profile(), ID: 0}, {Version: versiontest.Profile(), ID: 2}, {Version: versiontest.Profile(), ID: 1, Aggregator: true}}},
 			want: []datatype.EndpointNumber{0, 1, 2},
 		},
 	}

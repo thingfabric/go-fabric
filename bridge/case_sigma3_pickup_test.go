@@ -24,7 +24,7 @@ func TestSigma3PickupFailureEndsTheAdapter(t *testing.T) {
 	initiator := newFixtureInitiator(t, initID, caseTestVerifier{}, 0x1001)
 	var released []uint16
 	p := NewPerExchangeCaseProvider(func() *CaseAdapter {
-		a := NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{Identity: respID, Verifier: caseTestVerifier{}, SessionID: 0x2001}})
+		a := NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{SessionParameters: ownParameters(), Identity: respID, Verifier: caseTestVerifier{}, SessionID: 0x2001}})
 		a.setOnEstablished(func(sigma.Established) error { return errors.New("table refused") })
 		a.setOnUnfinished(func(id datatype.SessionID) { released = append(released, uint16(id)) })
 		return a

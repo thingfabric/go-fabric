@@ -8,12 +8,14 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/datatype"
 )
 
 // holdACLCluster and holdACLAttribute name AccessControl.ACL, an attribute
-// whose write access is fabric-scoped (schema.IsFabricScopedWrite).
+// whose write access is fabric-scoped (schema.VersionProfile.IsFabricScopedWrite).
 const (
 	holdACLCluster   datatype.ClusterID   = 0x001F
 	holdACLAttribute datatype.AttributeID = 0
@@ -25,6 +27,9 @@ const (
 type aclLabelDispatcher struct {
 	labelDispatcher
 }
+
+// Version implements [im.Dispatcher].
+func (*aclLabelDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *aclLabelDispatcher) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.Privilege) contract.Status {
 	if subject.NodeID == holdRefused {

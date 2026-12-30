@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/mattercert"
@@ -182,7 +183,8 @@ func TestPeerProvider(t *testing.T) {
 func TestMaximumPeerResponseTimeCarriesLocalPad(t *testing.T) {
 	t.Parallel()
 	m, err := exchange.NewManager(&fakeConn{ch: make(chan []byte, 16)}, exchange.Config{
-		Clock: newFakeClock(), LocalAdditionalMrpDelay: time.Second, LocalFixedMrpBackoff: 200 * time.Millisecond,
+		Version: versiontest.Profile(),
+		Clock:   newFakeClock(), LocalAdditionalMrpDelay: time.Second, LocalFixedMrpBackoff: 200 * time.Millisecond,
 	})
 	if err != nil {
 		t.Fatal(err)

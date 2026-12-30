@@ -10,6 +10,7 @@ import (
 	"net/netip"
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/route"
 )
 
@@ -30,7 +31,7 @@ func (unixChannel) Remote() net.Addr { return &net.UnixAddr{Name: "/run/matter",
 // own.
 func TestBindRefusesARouteOfAnotherTransport(t *testing.T) {
 	t.Parallel()
-	m, err := NewManager(bleConn{&mxConn{sent: make(chan struct{}, 64)}}, Config{Clock: newFakeClock()})
+	m, err := NewManager(bleConn{&mxConn{sent: make(chan struct{}, 64)}}, Config{Version: versiontest.Profile(), Clock: newFakeClock()})
 	if err != nil {
 		t.Fatal(err)
 	}

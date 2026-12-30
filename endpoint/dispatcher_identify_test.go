@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // identifyCluster / identifyTimeAttr / identifyCmd mirror the Identify
@@ -29,6 +30,7 @@ const (
 // source servers alone.
 func makeIdentifiableEndpoint(id uint16) *Endpoint {
 	return &Endpoint{
+		Version:      versiontest.Profile(),
 		ID:           datatype.EndpointNumber(id),
 		FriendlyName: "Identify test endpoint",
 		Source:       fullSource{servers: []*fakeServerFull{{id: 0x0006, readVal: uint8(0), readOK: true}}},

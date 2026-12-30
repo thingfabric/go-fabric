@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -44,6 +45,7 @@ func newUnstartedBridge(t *testing.T) *bridge.Bridge {
 		endpointtest.NewEmptySnapshotter(),
 		mdns.NewNoop(),
 		bridge.Config{
+			Version:    versiontest.Profile(),
 			Listen:     "127.0.0.1:0",
 			PreferIPv4: true,
 		},

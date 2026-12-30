@@ -98,8 +98,7 @@ type ReadRequest struct {
 // optional lists — AttributeRequests (0), EventRequests (1), EventFilters
 // (2) — when the request has them, IsFabricFiltered (3) always,
 // DataVersionFilters (4) when it has them, and InteractionModelRevision
-// (0xFF) [MatterInteractionModelRevision]
-// (packages/model/src/common/Specification.ts:127), in field order. A list
+// (0xFF), here rev, in field order. A list
 // without members is left out here (the marshal helpers in im/client.go
 // write nothing for an empty list); Read.ts:75-89
 // sets every list that is not undefined, so an empty array its caller
@@ -108,14 +107,14 @@ type ReadRequest struct {
 // array (packages/types/src/tlv/TlvObject.ts:128-134, :143,
 // packages/types/src/tlv/TlvArray.ts:73-77). See notes/parity/by_design.md
 // BD-Matter-ReadRequest-EmptyListLeftOut.
-func (r ReadRequest) MarshalTLV(enc *tlv.Encoder) {
+func (r ReadRequest) MarshalTLV(enc *tlv.Encoder, rev datatype.InteractionModelRevision) {
 	enc.StartStruct(tlv.AnonymousTag())
 	marshalAttributePaths(enc, tagReadReqAttributeRequests, r.AttributeRequests)
 	marshalEventPaths(enc, tagReadReqEventRequests, r.EventRequests)
 	marshalEventFilters(enc, tagReadReqEventFilters, r.EventFilters)
 	enc.PutBool(tlv.ContextTag(tagReadReqFabricFiltered), r.FabricFiltered)
 	marshalDataVersionFilters(enc, tagReadReqDataVersionFilters, r.DataVersionFilters)
-	enc.PutUint(tlv.ContextTag(tagInteractionModelRevision), uint64(MatterInteractionModelRevision))
+	putRevision(enc, rev)
 	_ = enc.EndContainer()
 }
 
@@ -409,12 +408,13 @@ type AttributeReport struct {
 // [WriteRequest.MarshalTLVWith] fails.
 type AttributeValueWriter func(enc *tlv.Encoder, tag tlv.Tag, v AttributeValue) error
 
-// MarshalTLV encodes r as a ReportDataMessage. valueWriter writes
+// MarshalTLV encodes r as a ReportDataMessage with rev as its
+// InteractionModelRevision. valueWriter writes
 // each [AttributeValue] into TLV; the IM layer does not own
 // cluster-native type encoding. Event payload writing reuses
 // valueWriter — events surface their data with the same cluster-native
 // shapes that attributes do.
-func (r ReportData) MarshalTLV(enc *tlv.Encoder, valueWriter AttributeValueWriter) {
+func (r ReportData) MarshalTLV(enc *tlv.Encoder, rev datatype.InteractionModelRevision, valueWriter AttributeValueWriter) {
 	enc.StartStruct(tlv.AnonymousTag())
 	if r.HasSubscription {
 		// SubscriptionId is `TlvUInt32` per Matter §10.7.3.
@@ -468,7 +468,7 @@ func (r ReportData) MarshalTLV(enc *tlv.Encoder, valueWriter AttributeValueWrite
 	// emits this on every IM message
 	// (packages/types/src/protocol/messages/TlvDataReportForSend.ts:28 at
 	// 2fc8945be).
-	enc.PutUint(tlv.ContextTag(tagInteractionModelRevision), uint64(MatterInteractionModelRevision))
+	putRevision(enc, rev)
 	_ = enc.EndContainer()
 }
 
@@ -784,6 +784,9 @@ func NewEventReports(ctx context.Context, auth EventReadAuthorizer, log *EventLo
 // to a subject that is not PASE. PASE does not lift the fabric-sensitive drop of
 // [AuthorizeEventReports], which compares a record's fabric with Subject.Fabric for every session.
 type EventReadAuthorizer struct {
+	// Version is the node's Matter version, whose model states the read
+	// privilege of an event and whether it is fabric-sensitive; required.
+	Version *schema.VersionProfile
 	Checker ACLChecker
 	Subject contract.Subject
 	// Paths answers whether a concrete event path exists; nil takes every
@@ -807,12 +810,12 @@ type EventPathChecker interface {
 
 // Allows reports whether the accessing subject may read the events of
 // (endpoint, cluster): the lowest read privilege among the cluster's events
-// in the model ([schema.ClusterEventScope]; View for a cluster it does not
+// in the model ([schema.VersionProfile.ClusterEventScope]; View for a cluster it does not
 // hold) checked against the ACL. A PASE session allows, as
 // AuthorizeEventReports does; without a Checker, or without an accessing
 // fabric, a session that is not PASE is denied.
 func (a EventReadAuthorizer) Allows(ctx context.Context, endpoint datatype.EndpointNumber, cluster datatype.ClusterID) bool {
-	return a.allowsAt(ctx, endpoint, cluster, schema.ClusterEventScope(cluster).ReadPrivilege)
+	return a.allowsAt(ctx, endpoint, cluster, a.Version.ClusterEventScope(cluster).ReadPrivilege)
 }
 
 // allowsAt is Allows at privilege.
@@ -875,6 +878,11 @@ func (a EventReadAuthorizer) allowsAt(ctx context.Context, endpoint datatype.End
 //	reader (:361). It discloses nothing: the event is not fabric-sensitive, and
 //	that reader gets the record without the filter in both. The model has no such event; one of a host's own cluster can
 //	be one ([contract.FabricEvent]).
+//
+// (d) Version: a record of an event auth.Version does not have and another
+// Matter version has ([schema.VersionProfile.Foreign]) goes to nobody, however
+// it came into the log ([EventLog.AppendRecord] takes any): the version's
+// tables state no privilege for it.
 func AuthorizeEventReports(ctx context.Context, auth EventReadAuthorizer, events []EventReport) []EventReport {
 	aclBypass := auth.Subject.IsPASE()
 	if !aclBypass && auth.Checker == nil {
@@ -882,13 +890,16 @@ func AuthorizeEventReports(ctx context.Context, auth EventReadAuthorizer, events
 	}
 	out := make([]EventReport, 0, len(events))
 	for _, ev := range events {
+		if f := auth.Version.Foreign(ev.Path.Cluster); f != nil && (f.Cluster || slices.Contains(f.Events, ev.Path.Event)) {
+			continue // the version does not have the event — omit
+		}
 		if !aclBypass {
-			priv := eventScope(ev.Path.Cluster, ev.Path.Event).ReadPrivilege
+			priv := eventScope(auth.Version, ev.Path.Cluster, ev.Path.Event).ReadPrivilege
 			if status := checkSubjectACL(ctx, auth.Checker, auth.Subject, ev.Path.Endpoint, ev.Path.Cluster, priv); !status.IsSuccess() {
 				continue // subject not permitted to read this event — omit
 			}
 		}
-		if eventScope(ev.Path.Cluster, ev.Path.Event).Sensitive {
+		if eventScope(auth.Version, ev.Path.Cluster, ev.Path.Event).Sensitive {
 			if !ownedBy(ev.Fabric, ev.HasFabric, auth.Subject.Fabric) {
 				continue // of another fabric, or of none — omit
 			}
@@ -902,15 +913,15 @@ func AuthorizeEventReports(ctx context.Context, auth EventReadAuthorizer, events
 
 // eventScope is the model's scope of the (cluster, event) pair: its read
 // privilege and whether it is fabric-sensitive, generated per event from
-// parity/schema.json ([schema.EventReadScope]). An event the model does
-// not hold takes its cluster's scope ([schema.ClusterEventScope]): a
+// parity/schema.json ([schema.VersionProfile.EventReadScope]). An event the model does
+// not hold takes its cluster's scope ([schema.VersionProfile.ClusterEventScope]): a
 // cluster with a fabric-sensitive event treats an unknown one as
 // fabric-sensitive too, and a cluster outside the model is View.
-func eventScope(cluster datatype.ClusterID, event datatype.EventID) schema.EventScope {
-	if s, ok := schema.EventReadScope(cluster, event); ok {
+func eventScope(version *schema.VersionProfile, cluster datatype.ClusterID, event datatype.EventID) schema.EventScope {
+	if s, ok := version.EventReadScope(cluster, event); ok {
 		return s
 	}
-	return schema.ClusterEventScope(cluster)
+	return version.ClusterEventScope(cluster)
 }
 
 // MaxReadPaths bounds the work one Read or Subscribe can ask for, attribute
@@ -1023,7 +1034,7 @@ func deniedEventPathStatuses(ctx context.Context, auth EventReadAuthorizer, path
 		if !p.HasEndpoint || !p.HasCluster || !p.HasEvent {
 			continue
 		}
-		if status := eventPathVerdict(ctx, auth, p, eventScope(p.Cluster, p.Event).ReadPrivilege); !status.IsSuccess() {
+		if status := eventPathVerdict(ctx, auth, p, eventScope(auth.Version, p.Cluster, p.Event).ReadPrivilege); !status.IsSuccess() {
 			out = append(out, EventReport{Path: p, IsStatus: true, Status: StatusIB{Status: status}})
 		}
 	}

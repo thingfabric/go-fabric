@@ -76,7 +76,7 @@ func (c *Interaction) Probe(ctx context.Context, opts ProbeOptions) bool {
 	}
 	defer m.close()
 	traceExchange(sp, m.x)
-	req, err := encodeReadingRequest(im.ReadRequest{FabricFiltered: false})
+	req, err := encodeReadingRequest(m.x.InteractionModelRevision(), im.ReadRequest{FabricFiltered: false})
 	if err != nil {
 		failure = err
 		return false

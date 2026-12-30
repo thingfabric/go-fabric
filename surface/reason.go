@@ -52,7 +52,31 @@ const (
 	// are the removing policy's reason, its code and its detail
 	// ([Decision].Policy names the policy).
 	ReasonMandatoryAtPin
+	// ReasonAbsentAtVersion: the Matter version of the policies does not
+	// have the element, which another served version has; Detail is the
+	// version. A device type it is said of withholds its endpoint
+	// ([ErrWithheld]).
+	ReasonAbsentAtVersion
+	// ReasonWithheldAtVersion: the module does not serve a feature the
+	// Matter version of the policies has, and the element that selects it
+	// withholds its endpoint ([ErrWithheld]); Detail says why. Only a version
+	// in preview has such features ([Report].VersionState).
+	ReasonWithheldAtVersion
 )
+
+// versionPolicyName names the Matter version in a [Decision] it decides.
+const versionPolicyName = "version"
+
+// AbsentAtVersion is the decision on el, an element version does not have and
+// another Matter version has ([schema.VersionProfile.Foreign]): it is not
+// served. A device type is kept, and withholds its endpoint ([ErrWithheld]).
+func AbsentAtVersion(el Element, version Version) Decision {
+	d := Decision{Element: el, Policy: versionPolicyName, Verdict: Remove, Reason: Reason{Code: ReasonAbsentAtVersion, Detail: string(version)}}
+	if el.Kind == KindDeviceType {
+		d.Verdict = Keep
+	}
+	return d
+}
 
 var reasonCodeNames = map[ReasonCode]string{
 	0: "", ReasonCustom: "custom", ReasonExtensionNotEnabled: "extension-not-enabled",
@@ -60,12 +84,14 @@ var reasonCodeNames = map[ReasonCode]string{
 	ReasonFeatureSetInvalid: "feature-set-invalid", ReasonSurfaceChangeSignal: "surface-change-signal",
 	ReasonServerInternal: "server-internal", ReasonProfileRemove: "profile-remove",
 	ReasonProfileWarn: "profile-warn", ReasonMandatoryAtPin: "mandatory-at-pin",
+	ReasonAbsentAtVersion: "absent-at-version", ReasonWithheldAtVersion: "withheld-at-version",
 }
 
 // String returns the code's name ("" for no reason, "custom",
 // "extension-not-enabled", "absent-at-level", "withheld",
 // "feature-set-invalid", "surface-change-signal", "server-internal",
-// "profile-remove", "profile-warn", "mandatory-at-pin").
+// "profile-remove", "profile-warn", "mandatory-at-pin",
+// "absent-at-version").
 func (c ReasonCode) String() string { return enumName(reasonCodeNames, c) }
 
 // MarshalText implements [encoding.TextMarshaler].
@@ -82,6 +108,13 @@ type Reason struct {
 	// Overruled is, for [ReasonMandatoryAtPin], the code of the removing
 	// policy's reason, whose detail is Detail; 0 for every other code.
 	Overruled ReasonCode
+}
+
+// WithheldAtVersion is the decision on el, a feature the Matter version has and
+// the module does not serve, for the reason why: the endpoint that selects it
+// is withheld ([ErrWithheld]), never served without it in silence.
+func WithheldAtVersion(el Element, why string) Decision {
+	return Decision{Element: el, Policy: versionPolicyName, Verdict: Keep, Reason: Reason{Code: ReasonWithheldAtVersion, Detail: why}}
 }
 
 // IsZero reports whether r is no reason.
@@ -108,6 +141,10 @@ func (r Reason) String() string {
 		return "kept: server-internal, not level-controlled"
 	case ReasonProfileRemove:
 		return "removed by profile " + r.Detail
+	case ReasonAbsentAtVersion:
+		return "not in Matter " + r.Detail
+	case ReasonWithheldAtVersion:
+		return "withheld: " + r.Detail
 	case ReasonMandatoryAtPin:
 		return "kept: mandatory at pin (" + r.overruled().String() + ")"
 	default:

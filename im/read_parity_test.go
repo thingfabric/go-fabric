@@ -18,8 +18,10 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -38,7 +40,7 @@ func TestReadParity_GenerateAttributePathList(t *testing.T) {
 		},
 	}
 	enc := tlv.NewEncoder()
-	req.MarshalTLV(enc)
+	req.MarshalTLV(enc, versiontest.IM())
 	wire, err := enc.Bytes()
 	if err != nil {
 		t.Fatalf("MarshalTLV: %v", err)
@@ -230,7 +232,7 @@ func TestReadParity_ProcessSubscribeRequest(t *testing.T) {
 		},
 	}
 	enc := tlv.NewEncoder()
-	req.MarshalTLV(enc)
+	req.MarshalTLV(enc, versiontest.IM())
 	wire, err := enc.Bytes()
 	if err != nil {
 		t.Fatalf("MarshalTLV: %v", err)
@@ -350,6 +352,9 @@ type dispatcherWithVersion struct {
 	dataVersion datatype.DataVersion
 }
 
+// Version implements [im.Dispatcher].
+func (*dispatcherWithVersion) Version() *schema.VersionProfile { return versiontest.Profile() }
+
 func (d *dispatcherWithVersion) Read(_ context.Context, subject contract.Subject, p ConcreteAttributePath) []ReadResult {
 	return []ReadResult{{Path: p, Value: d.readVal, Status: d.readStat, DataVersion: d.dataVersion, HasDataVersion: true}}
 }
@@ -380,6 +385,9 @@ type aclDispatcher struct {
 	// Set to 0 to deny all clusters.
 	allowedCluster uint32
 }
+
+// Version implements [im.Dispatcher].
+func (*aclDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *aclDispatcher) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, clusterID datatype.ClusterID, _ datatype.Privilege) contract.Status {
 	fabricIndex := subject.Fabric

@@ -13,9 +13,9 @@ import (
 	"sync"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/im"
 
 	"thingfabric.dev/go-fabric/secure/sigma"
@@ -28,6 +28,11 @@ var (
 	// ErrPBKDFParamsMissing refuses a PBKDFParamRequest on an adapter whose
 	// [PaseConfig] has no iterations or no salt.
 	ErrPBKDFParamsMissing = errors.New("bridge: PBKDF params not configured")
+
+	// ErrSessionParametersMissing refuses the handshake of an adapter whose
+	// config states no session parameters: they carry the revisions of the
+	// node's Matter version, which nothing here can stand in for.
+	ErrSessionParametersMissing = errors.New("bridge: session parameters not configured")
 
 	// ErrUnsupportedPasscodeID is returned by
 	// [PaseAdapter.ProcessPBKDFParamRequest] when the commissioner's
@@ -90,8 +95,10 @@ type PaseConfig struct {
 	// PBKDFParamResponse announces.
 	SessionID datatype.SessionID
 	// SessionParameters are the node's own, which every PBKDFParamResponse
-	// states. Nil states [DefaultSessionParameters], an empty value none
-	// (matter.js PaseServer.ts:158, :165-171 at 2fc8945be).
+	// states (matter.js PaseServer.ts:158, :165-171 at 2fc8945be):
+	// [DefaultSessionParameters] of the node's Matter version, or the host's
+	// own. An empty value states none; without one (nil) every
+	// PBKDFParamRequest is refused ([ErrSessionParametersMissing]).
 	SessionParameters *sessionparams.Parameters
 	// OnEstablished installs the session of a confirmed Pake3; nil installs
 	// none.
@@ -155,9 +162,6 @@ func NewPaseAdapter(cfg PaseConfig) *PaseAdapter {
 	cfg.Salt = bytes.Clone(cfg.Salt)
 	if p := cfg.SessionParameters; p != nil {
 		own := *p
-		cfg.SessionParameters = &own
-	} else {
-		own := DefaultSessionParameters()
 		cfg.SessionParameters = &own
 	}
 	return &PaseAdapter{cfg: cfg, rand: rand.Reader, staked: true}
@@ -239,6 +243,9 @@ func (a *PaseAdapter) ProcessPBKDFParamRequest(payload []byte) (reply mrp.Handsh
 	defer func() { a.spent = err != nil }()
 	if a.cfg.Iterations == 0 || len(a.cfg.Salt) == 0 {
 		return mrp.HandshakeReply{}, ErrPBKDFParamsMissing
+	}
+	if a.cfg.SessionParameters == nil {
+		return mrp.HandshakeReply{}, ErrSessionParametersMissing
 	}
 	req, err := spake2.DecodePBKDFParamRequest(payload)
 	if err != nil {
@@ -482,10 +489,12 @@ type CaseAdapter struct {
 // CaseConfig is what a [CaseAdapter] answers with, fixed at
 // [NewCaseAdapter].
 type CaseConfig struct {
-	// Responder builds the adapter's responder. Without SessionParameters it
-	// states [DefaultSessionParameters]: matter.js states its own in every
-	// Sigma2 (CaseServer.ts:275-281 at 2fc8945be), and a controller that
-	// finds none assumes a MaxPathsPerInvoke of 1.
+	// Responder builds the adapter's responder. Its SessionParameters are
+	// required — [DefaultSessionParameters] of the node's Matter version, or
+	// the host's own: matter.js states its own in every Sigma2
+	// (CaseServer.ts:275-281 at 2fc8945be), and a controller that finds none
+	// assumes a MaxPathsPerInvoke of 1. Without them every Sigma1 is
+	// refused ([ErrSessionParametersMissing]).
 	Responder sigma.ResponderConfig
 	// OnEstablished installs every session a handshake establishes
 	// ([CaseEstablished]); nil installs none.
@@ -678,10 +687,6 @@ type CaseEstablished func(est sigma.Established) error
 
 // NewCaseAdapter returns an adapter that answers with cfg.
 func NewCaseAdapter(cfg CaseConfig) *CaseAdapter {
-	if cfg.Responder.SessionParameters == nil {
-		p := DefaultSessionParameters()
-		cfg.Responder.SessionParameters = &p
-	}
 	return &CaseAdapter{cfg: cfg, responder: sigma.NewResponder(cfg.Responder), staked: cfg.Responder.SessionID}
 }
 
@@ -692,8 +697,8 @@ func NewCaseAdapter(cfg CaseConfig) *CaseAdapter {
 // 64000 bytes unless the host passes its own bound (SessionParameters.ts:65-74,
 // :187). A node without TCP states the bitmap as 0 and no size, as matter.js
 // does ([sessionparams.Parameters.Encode]).
-func SessionParametersFor(transports uint16, maxTCPMessageSize uint32) sessionparams.Parameters {
-	p := DefaultSessionParameters()
+func SessionParametersFor(version *schema.VersionProfile, transports uint16, maxTCPMessageSize uint32) sessionparams.Parameters {
+	p := DefaultSessionParameters(version)
 	p.SupportedTransports = transports
 	if p.SupportsTCP() {
 		p.MaxTCPMessageSize = maxTCPMessageSize
@@ -704,30 +709,25 @@ func SessionParametersFor(transports uint16, maxTCPMessageSize uint32) sessionpa
 	return p
 }
 
-// DefaultSessionParameters is what a node advertises in Sigma2 when the
-// host chose nothing: matter.js SessionParameters.defaults
+// DefaultSessionParameters is what a node at version advertises in its
+// handshakes when the host chose nothing else: matter.js SessionParameters.defaults
 // (packages/protocol/src/session/SessionParameters.ts) — the MRP intervals
 // of SessionIntervals.defaults (idle 500 ms, active 300 ms, active
-// threshold 4000 ms), this module's DataModelRevision, Interaction Model
+// threshold 4000 ms), the version's DataModelRevision, Interaction Model
 // revision and SpecificationVersion, and MaxPathsPerInvoke equal to what
 // BasicInformation advertises and the invoke path enforces
 // ([im.DefaultMaxPathsPerInvoke]).
-func DefaultSessionParameters() sessionparams.Parameters {
+func DefaultSessionParameters(version *schema.VersionProfile) sessionparams.Parameters {
 	return sessionparams.Parameters{
 		SessionIdleInterval:      500,
 		SessionActiveInterval:    300,
 		SessionActiveThreshold:   4000,
-		DataModelRevision:        defaultDataModelRevision,
-		InteractionModelRevision: uint16(im.MatterInteractionModelRevision),
-		SpecificationVersion:     cluster.SpecificationVersion,
+		DataModelRevision:        version.DataModelRevision(),
+		InteractionModelRevision: uint16(version.InteractionModelRevision()),
+		SpecificationVersion:     version.SpecificationVersion(),
 		MaxPathsPerInvoke:        im.DefaultMaxPathsPerInvoke,
 	}
 }
-
-// defaultDataModelRevision is the BasicInformation DataModelRevision the
-// root advertises by default (cluster/core NewBasicInformation: 21, matter.js
-// Specification.ts DATA_MODEL_REVISION for 1.6.x).
-const defaultDataModelRevision uint16 = 21
 
 // PeerSessionParams returns the SessionParameters the initiator stated in the
 // Sigma1 of the adapter's handshake, or nil when it stated none or there was
@@ -794,6 +794,13 @@ func (a *CaseAdapter) step(stage caseStage, payload []byte) (res stepResult, err
 // id named a fabric (CaseServer.ts:246-247).
 func (a *CaseAdapter) processSigma1(payload []byte) (stepResult, error) {
 	s, err := a.takeSigma1(payload)
+	if errors.Is(err, ErrSessionParametersMissing) {
+		// The host's wiring, not the peer's message: the caller logs it.
+		if !a.hasBegun() {
+			a.handshakeFailed()
+		}
+		return stepResult{}, err
+	}
 	if err != nil {
 		// chip CASESession.cpp sends a SecureChannel StatusReport on every
 		// Sigma failure so the commissioner learns the round was actively
@@ -872,6 +879,9 @@ func (a *CaseAdapter) takeSigma1(payload []byte) (sigma1Step, error) {
 	defer a.steps.Unlock()
 	if a.handshakeEnded() {
 		return sigma1Step{res: endedRefusal(nil)}, nil
+	}
+	if a.cfg.Responder.SessionParameters == nil {
+		return sigma1Step{}, ErrSessionParametersMissing
 	}
 	result, err := a.responder.ProcessSigma1(payload)
 	if err != nil {

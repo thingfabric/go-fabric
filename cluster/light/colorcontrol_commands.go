@@ -150,7 +150,7 @@ func moveSign[T ~uint8](mode, up T) float64 {
 // --- hue and saturation (HS, EHUE) -----------------------------------------
 
 func (s *ColorControlServer) moveToHue(ctx context.Context, fields any) error {
-	r, err := moveToHueFields(fields)
+	r, err := s.moveToHueFields(fields)
 	if err != nil {
 		return err
 	}
@@ -303,7 +303,7 @@ func (s *ColorControlServer) stepHueLogic(ctx context.Context, mode ccdef.StepMo
 }
 
 func (s *ColorControlServer) moveToSaturation(ctx context.Context, fields any) error {
-	r, err := moveToSaturationFields(fields)
+	r, err := s.moveToSaturationFields(fields)
 	if err != nil {
 		return err
 	}
@@ -392,7 +392,7 @@ func (s *ColorControlServer) stepTo(attr datatype.AttributeID, change, transitio
 }
 
 func (s *ColorControlServer) moveToHueAndSaturation(ctx context.Context, fields any) error {
-	r, err := moveToHueAndSaturationFields(fields)
+	r, err := s.moveToHueAndSaturationFields(fields)
 	if err != nil {
 		return err
 	}
@@ -417,7 +417,7 @@ func (s *ColorControlServer) moveToHueAndSaturationLogic(ctx context.Context, hu
 }
 
 func (s *ColorControlServer) enhancedMoveToHue(ctx context.Context, fields any) error {
-	r, err := enhancedMoveToHueFields(fields)
+	r, err := s.enhancedMoveToHueFields(fields)
 	if err != nil {
 		return err
 	}
@@ -437,7 +437,7 @@ func (s *ColorControlServer) enhancedMoveHue(ctx context.Context, fields any) er
 }
 
 func (s *ColorControlServer) enhancedStepHue(ctx context.Context, fields any) error {
-	r, err := enhancedStepHueFields(fields)
+	r, err := s.enhancedStepHueFields(fields)
 	if err != nil {
 		return err
 	}
@@ -445,7 +445,7 @@ func (s *ColorControlServer) enhancedStepHue(ctx context.Context, fields any) er
 }
 
 func (s *ColorControlServer) enhancedMoveToHueAndSaturation(ctx context.Context, fields any) error {
-	r, err := enhancedMoveToHueAndSaturationFields(fields)
+	r, err := s.enhancedMoveToHueAndSaturationFields(fields)
 	if err != nil {
 		return err
 	}
@@ -460,7 +460,7 @@ func (s *ColorControlServer) enhancedMoveToHueAndSaturation(ctx context.Context,
 // --- xy (XY) ------------------------------------------------------------------
 
 func (s *ColorControlServer) moveToColor(ctx context.Context, fields any) error {
-	r, err := moveToColorFields(fields)
+	r, err := s.moveToColorFields(fields)
 	if err != nil {
 		return err
 	}
@@ -539,7 +539,7 @@ func (s *ColorControlServer) moveXy(ctx context.Context, changeX, changeY float6
 // the current x / y over TransitionTime, cropped to the range, an axis
 // with step 0 held; both 0 is refused before the ExecuteIfOff gate.
 func (s *ColorControlServer) stepColor(ctx context.Context, fields any) error {
-	r, err := stepColorFields(fields)
+	r, err := s.stepColorFields(fields)
 	if err != nil {
 		return err
 	}
@@ -565,7 +565,7 @@ func (s *ColorControlServer) stepColor(ctx context.Context, fields any) error {
 // TransitionTime (a zero one is infinite, so the target applies at once),
 // the target cropped to the physical range where it lies beyond it.
 func (s *ColorControlServer) moveToColorTemperature(ctx context.Context, fields any) error {
-	r, err := moveToColorTemperatureFields(fields)
+	r, err := s.moveToColorTemperatureFields(fields)
 	if err != nil {
 		return err
 	}
@@ -592,7 +592,7 @@ func (s *ColorControlServer) moveToColorTemperatureLogic(ctx context.Context, ta
 // hue and saturation keep moving (following matter.js;
 // BD-chip-ColorControl-MoveColorTemperatureStop retired).
 func (s *ColorControlServer) moveColorTemperature(ctx context.Context, fields any) error {
-	r, err := moveColorTemperatureFields(fields)
+	r, err := s.moveColorTemperatureFields(fields)
 	if err != nil {
 		return err
 	}
@@ -624,7 +624,7 @@ func (s *ColorControlServer) moveColorTemperature(ctx context.Context, fields an
 // command names, then #transitionTo — the rate from the cropped distance;
 // a zero StepSize is refused.
 func (s *ColorControlServer) stepColorTemperature(ctx context.Context, fields any) error {
-	r, err := stepColorTemperatureFields(fields)
+	r, err := s.stepColorTemperatureFields(fields)
 	if err != nil {
 		return err
 	}

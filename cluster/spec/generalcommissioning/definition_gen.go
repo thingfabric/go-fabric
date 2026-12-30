@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package generalcommissioning
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0030
 	Name                         = "GeneralCommissioning"
-	Revision  uint16             = 2
 )
 
 // Attribute ids.
@@ -93,11 +93,15 @@ func (v *BasicCommissioningInfo) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// BasicCommissioningInfoDef describes BasicCommissioningInfo.
-var BasicCommissioningInfoDef = &spec.Struct{Name: "BasicCommissioningInfo", Fields: []spec.Field{
+var defBasicCommissioningInfo = &spec.Struct{Name: "BasicCommissioningInfo", Fields: []spec.Field{
 	{ID: 0, Name: "FailSafeExpiryLengthSeconds", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "MaxCumulativeFailsafeSeconds", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 }}
+
+// BasicCommissioningInfoDef describes BasicCommissioningInfo in the Matter version of p.
+func BasicCommissioningInfoDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defBasicCommissioningInfo, defBasicCommissioningInfo)
+}
 
 // CommissioningErrorEnum is the CommissioningErrorEnum enum8.
 type CommissioningErrorEnum uint8
@@ -114,8 +118,7 @@ const (
 	CommissioningErrorTcMinVersionNotMet            CommissioningErrorEnum = 7 // TC
 )
 
-// CommissioningErrorEnumDef describes CommissioningErrorEnum.
-var CommissioningErrorEnumDef = &spec.Enum{Name: "CommissioningErrorEnum", Bits: 8, Values: []spec.EnumValue{
+var defCommissioningErrorEnum = &spec.Enum{Name: "CommissioningErrorEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Ok", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "ValueOutsideRange", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "InvalidAuthentication", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -125,6 +128,11 @@ var CommissioningErrorEnumDef = &spec.Enum{Name: "CommissioningErrorEnum", Bits:
 	{Value: 6, Name: "TcAcknowledgementsNotReceived", Conformance: schema.Conformance{Text: "TC", Op: schema.ConfName, Name: "TC"}},
 	{Value: 7, Name: "TcMinVersionNotMet", Conformance: schema.Conformance{Text: "TC", Op: schema.ConfName, Name: "TC"}},
 }}
+
+// CommissioningErrorEnumDef describes CommissioningErrorEnum in the Matter version of p.
+func CommissioningErrorEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defCommissioningErrorEnum, defCommissioningErrorEnum)
+}
 
 // NetworkRecoveryReasonEnum is the NetworkRecoveryReasonEnum enum8.
 type NetworkRecoveryReasonEnum uint8
@@ -136,12 +144,16 @@ const (
 	NetworkRecoveryReasonVisibility  NetworkRecoveryReasonEnum = 2 // P, M
 )
 
-// NetworkRecoveryReasonEnumDef describes NetworkRecoveryReasonEnum.
-var NetworkRecoveryReasonEnumDef = &spec.Enum{Name: "NetworkRecoveryReasonEnum", Bits: 8, Values: []spec.EnumValue{
+var defNetworkRecoveryReasonEnum = &spec.Enum{Name: "NetworkRecoveryReasonEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Unspecified", Conformance: schema.Conformance{Text: "P, M", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfMandatory}}}},
 	{Value: 1, Name: "Auth", Conformance: schema.Conformance{Text: "P, M", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfMandatory}}}},
 	{Value: 2, Name: "Visibility", Conformance: schema.Conformance{Text: "P, M", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfMandatory}}}},
 }}
+
+// NetworkRecoveryReasonEnumDef describes NetworkRecoveryReasonEnum in the Matter version of p.
+func NetworkRecoveryReasonEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defNetworkRecoveryReasonEnum, defNetworkRecoveryReasonEnum)
+}
 
 // RegulatoryLocationTypeEnum is the RegulatoryLocationTypeEnum enum8.
 type RegulatoryLocationTypeEnum uint8
@@ -153,12 +165,16 @@ const (
 	RegulatoryLocationTypeIndoorOutdoor RegulatoryLocationTypeEnum = 2 // M
 )
 
-// RegulatoryLocationTypeEnumDef describes RegulatoryLocationTypeEnum.
-var RegulatoryLocationTypeEnumDef = &spec.Enum{Name: "RegulatoryLocationTypeEnum", Bits: 8, Values: []spec.EnumValue{
+var defRegulatoryLocationTypeEnum = &spec.Enum{Name: "RegulatoryLocationTypeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Indoor", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Outdoor", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "IndoorOutdoor", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// RegulatoryLocationTypeEnumDef describes RegulatoryLocationTypeEnum in the Matter version of p.
+func RegulatoryLocationTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defRegulatoryLocationTypeEnum, defRegulatoryLocationTypeEnum)
+}
 
 // ArmFailSafeRequest is the ArmFailSafe command payload.
 type ArmFailSafeRequest struct {
@@ -405,9 +421,8 @@ func decodeAttrBasicCommissioningInfo(n spec.Node) (any, error) {
 	return spec.DecodeStruct[BasicCommissioningInfo](n)
 }
 
-// Definition is the GeneralCommissioning cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 2,
 	Features: []spec.Feature{
 		{Name: "TC", Title: "TermsAndConditions", Bit: 0, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 		{Name: "NR", Title: "NetworkRecovery", Bit: 1, Conformance: schema.Conformance{Text: "P, O", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfOptional}}}},
@@ -422,7 +437,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrBasicCommissioningInfo, Name: "BasicCommissioningInfo",
-			Type:        spec.Type{Name: "BasicCommissioningInfo", Kind: spec.KindStruct, Struct: BasicCommissioningInfoDef},
+			Type:        spec.Type{Name: "BasicCommissioningInfo", Kind: spec.KindStruct, Struct: defBasicCommissioningInfo},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -431,14 +446,14 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrRegulatoryConfig, Name: "RegulatoryConfig",
-			Type:        spec.Type{Name: "RegulatoryLocationTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: RegulatoryLocationTypeEnumDef},
+			Type:        spec.Type{Name: "RegulatoryLocationTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defRegulatoryLocationTypeEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Default:     spec.ReferenceDefault{Name: "LocationCapability"},
 		},
 		{
 			ID: AttrLocationCapability, Name: "LocationCapability",
-			Type:        spec.Type{Name: "RegulatoryLocationTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: RegulatoryLocationTypeEnumDef},
+			Type:        spec.Type{Name: "RegulatoryLocationTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defRegulatoryLocationTypeEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -499,7 +514,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrNetworkRecoveryReason, Name: "NetworkRecoveryReason",
-			Type:        spec.Type{Name: "NetworkRecoveryReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: NetworkRecoveryReasonEnumDef},
+			Type:        spec.Type{Name: "NetworkRecoveryReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: defNetworkRecoveryReasonEnum},
 			Conformance: schema.Conformance{Text: "P, NR", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfName, Name: "NR"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{Nullable: true},
@@ -530,7 +545,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ErrorCode", Type: spec.Type{Name: "CommissioningErrorEnum", Kind: spec.KindEnum, Bits: 8, Enum: CommissioningErrorEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: spec.NumberDefault(0)},
+				{ID: 0, Name: "ErrorCode", Type: spec.Type{Name: "CommissioningErrorEnum", Kind: spec.KindEnum, Bits: 8, Enum: defCommissioningErrorEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: spec.NumberDefault(0)},
 				{ID: 1, Name: "DebugText", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 128", Max: &spec.Bound{Int: 128}}},
 			},
 			Decode: decodeArmFailSafeResponse,
@@ -541,7 +556,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Fields: []spec.Field{
-				{ID: 0, Name: "NewRegulatoryConfig", Type: spec.Type{Name: "RegulatoryLocationTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: RegulatoryLocationTypeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Relaxed: "matter.js packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:288-289 at 2fc8945be"},
+				{ID: 0, Name: "NewRegulatoryConfig", Type: spec.Type{Name: "RegulatoryLocationTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defRegulatoryLocationTypeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Relaxed: "matter.js packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:288-289 at 2fc8945be"},
 				{ID: 1, Name: "CountryCode", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "2", Value: &spec.Bound{Int: 2}}},
 				{ID: 2, Name: "Breadcrumb", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
@@ -552,7 +567,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ErrorCode", Type: spec.Type{Name: "CommissioningErrorEnum", Kind: spec.KindEnum, Bits: 8, Enum: CommissioningErrorEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: spec.NumberDefault(0)},
+				{ID: 0, Name: "ErrorCode", Type: spec.Type{Name: "CommissioningErrorEnum", Kind: spec.KindEnum, Bits: 8, Enum: defCommissioningErrorEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: spec.NumberDefault(0)},
 				{ID: 1, Name: "DebugText", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeSetRegulatoryConfigResponse,
@@ -569,7 +584,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ErrorCode", Type: spec.Type{Name: "CommissioningErrorEnum", Kind: spec.KindEnum, Bits: 8, Enum: CommissioningErrorEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: spec.NumberDefault(0)},
+				{ID: 0, Name: "ErrorCode", Type: spec.Type{Name: "CommissioningErrorEnum", Kind: spec.KindEnum, Bits: 8, Enum: defCommissioningErrorEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: spec.NumberDefault(0)},
 				{ID: 1, Name: "DebugText", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeCommissioningCompleteResponse,
@@ -590,11 +605,26 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "TC", Op: schema.ConfName, Name: "TC"},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ErrorCode", Type: spec.Type{Name: "CommissioningErrorEnum", Kind: spec.KindEnum, Bits: 8, Enum: CommissioningErrorEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: spec.NumberDefault(0)},
+				{ID: 0, Name: "ErrorCode", Type: spec.Type{Name: "CommissioningErrorEnum", Kind: spec.KindEnum, Bits: 8, Enum: defCommissioningErrorEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: spec.NumberDefault(0)},
 			},
 			Decode: decodeSetTcAcknowledgementsResponse,
 		},
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the GeneralCommissioning cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		at = atV1_6
+	case "1.7":
+		at = atV1_7
+	}
+	return at
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

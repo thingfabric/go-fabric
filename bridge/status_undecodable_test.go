@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -68,7 +69,7 @@ func TestUndecodableAnswerToThePrimingReportFails(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b, nw := newACLTestBridgeNet(t, &aclStoreFake{})
-		mgr := subscription.NewManager(subscription.Config{}, nil)
+		mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 		b.AttachSubscriptionManager(mgr)
 		attachPASETestPeer(t, b)
 

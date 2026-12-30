@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestTopologyBridgedWithoutAnAggregator: the Aggregator is a role, not
@@ -20,11 +21,11 @@ func TestTopologyBridgedWithoutAnAggregator(t *testing.T) {
 		topo *Topology
 		want []datatype.EndpointNumber
 	}{
-		{"root and one device", &Topology{Endpoints: []*Endpoint{{ID: 0}, {ID: 1}}}, []datatype.EndpointNumber{1}},
-		{"root and two devices", &Topology{Endpoints: []*Endpoint{{ID: 0}, {ID: 1}, {ID: 2}}}, []datatype.EndpointNumber{1, 2}},
-		{"root, aggregator, device, part", &Topology{Endpoints: []*Endpoint{{ID: 0}, {ID: 1, Aggregator: true}, {ID: 2}, {ID: 3, Part: true}}}, []datatype.EndpointNumber{2}},
-		{"root only", &Topology{Endpoints: []*Endpoint{{ID: 0}}}, nil},
-		{"a nil entry", &Topology{Endpoints: []*Endpoint{{ID: 0}, nil, {ID: 4}}}, []datatype.EndpointNumber{4}},
+		{"root and one device", &Topology{Version: versiontest.Profile(), Endpoints: []*Endpoint{{Version: versiontest.Profile(), ID: 0}, {Version: versiontest.Profile(), ID: 1}}}, []datatype.EndpointNumber{1}},
+		{"root and two devices", &Topology{Version: versiontest.Profile(), Endpoints: []*Endpoint{{Version: versiontest.Profile(), ID: 0}, {Version: versiontest.Profile(), ID: 1}, {Version: versiontest.Profile(), ID: 2}}}, []datatype.EndpointNumber{1, 2}},
+		{"root, aggregator, device, part", &Topology{Version: versiontest.Profile(), Endpoints: []*Endpoint{{Version: versiontest.Profile(), ID: 0}, {Version: versiontest.Profile(), ID: 1, Aggregator: true}, {Version: versiontest.Profile(), ID: 2}, {Version: versiontest.Profile(), ID: 3, Part: true}}}, []datatype.EndpointNumber{2}},
+		{"root only", &Topology{Version: versiontest.Profile(), Endpoints: []*Endpoint{{Version: versiontest.Profile(), ID: 0}}}, nil},
+		{"a nil entry", &Topology{Version: versiontest.Profile(), Endpoints: []*Endpoint{{Version: versiontest.Profile(), ID: 0}, nil, {Version: versiontest.Profile(), ID: 4}}}, []datatype.EndpointNumber{4}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

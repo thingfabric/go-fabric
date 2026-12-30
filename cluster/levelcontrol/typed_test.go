@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -56,7 +57,7 @@ func (o *typedOnOff) OnAttributeChange(cb func(context.Context, contract.Change)
 
 func heldServer(t *testing.T, onOff *typedOnOff) (typed *lvldef.Server, srv *levelcontrol.Server) {
 	t.Helper()
-	cfg := levelcontrol.HeldConfig{Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, Clock: clocktest.New(time.Unix(0, 0))}
+	cfg := levelcontrol.HeldConfig{Version: versiontest.Profile(), Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, Clock: clocktest.New(time.Unix(0, 0))}
 	if onOff != nil {
 		cfg.OnOff = onOff
 	}
@@ -246,7 +247,7 @@ func TestHeldTypedHandleEmitOnWrite(t *testing.T) {
 // level is the port's, so the host's Set of CurrentLevel is refused.
 func TestPortServerDoesNotHoldCurrentLevel(t *testing.T) {
 	t.Parallel()
-	s := wrapseam.Wrap[lvldef.Server](mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: &fakeHost{}})))
+	s := wrapseam.Wrap[lvldef.Server](mustServer(levelcontrol.New(levelcontrol.PortConfig{Version: versiontest.Profile(), Source: &fakeHost{}})))
 	if err := s.Set(context.Background(), lvldef.Patch{CurrentLevel: ptr(spec.ValueOf(uint8(3)))}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("CurrentLevel over a port: %v", err)
 	}
@@ -266,6 +267,7 @@ func TestSetAttributesReportsWhatChanged(t *testing.T) {
 			t.Parallel()
 			l10 := uint8(10)
 			srv, err := levelcontrol.New(levelcontrol.HeldConfig{
+				Version:  versiontest.Profile(),
 				Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, Clock: clocktest.New(time.Unix(0, 0)),
 				CurrentLevel: &l10, ManageTransitions: managed,
 			})

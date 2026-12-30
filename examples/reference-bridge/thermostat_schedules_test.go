@@ -14,6 +14,7 @@ import (
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestDemoThermostatSchedulesAreGated: the demo thermostat serves
@@ -23,7 +24,7 @@ import (
 // succeeds.
 func TestDemoThermostatSchedulesAreGated(t *testing.T) {
 	t.Parallel()
-	opts := device.Options{StableKey: device.StringKey("demo-thermostat"), Name: "Thermostat"}
+	opts := device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("demo-thermostat"), Name: "Thermostat"}
 	plain, err := newDemoThermostat("Thermostat").device(t.Context(), opts)
 	if err != nil {
 		t.Fatal(err)

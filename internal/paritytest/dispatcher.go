@@ -9,6 +9,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -43,7 +44,7 @@ func (DispatcherCapabilities) MinInvokePrivilege(datatype.EndpointNumber, dataty
 
 // IsTimedCommand is the generated schema's verdict.
 func (DispatcherCapabilities) IsTimedCommand(_ datatype.EndpointNumber, clusterID datatype.ClusterID, cmdID datatype.CommandID) bool {
-	return schema.IsTimedInvoke(clusterID, cmdID)
+	return versiontest.Profile().IsTimedInvoke(clusterID, cmdID)
 }
 
 // AttributePathStatus answers every path as existing: its value is read at
@@ -84,6 +85,9 @@ type Dispatcher struct{ DispatcherCapabilities }
 func (Dispatcher) Read(context.Context, contract.Subject, im.ConcreteAttributePath) []im.ReadResult {
 	return nil
 }
+
+// Version is [versiontest.Profile].
+func (Dispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 // Write writes nothing.
 func (Dispatcher) Write(context.Context, contract.Subject, im.ConcreteAttributePath, im.AttributeValue) []im.WriteResult {

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/modeselect"
 	msdef "thingfabric.dev/go-fabric/cluster/spec/modeselect"
@@ -20,7 +21,7 @@ import (
 // it serves (none, DEPONOFF clear).
 func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckServer(t, mustServer(modeselect.New(modeselect.Config{Source: coffeeSource()})), msdef.Definition, 0)
+	spectest.CheckServer(t, mustServer(modeselect.New(modeselect.Config{Version: versiontest.Profile(), Source: coffeeSource()})), msdef.Definition(versiontest.Profile()), 0)
 }
 
 // TestBoundsMatchTheDefinition pins Description's encode-time bound to the
@@ -29,13 +30,13 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 func TestBoundsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	maxOf := func(name string) int64 {
-		a := msdef.Definition.AttributeByName(name)
+		a := msdef.Definition(versiontest.Profile()).AttributeByName(name)
 		if a == nil || a.Constraint.Max == nil {
 			t.Fatalf("%s has no max constraint", name)
 		}
 		return a.Constraint.Max.Int
 	}
-	srv := mustServer(modeselect.New(modeselect.Config{Source: coffeeSource()}))
+	srv := mustServer(modeselect.New(modeselect.Config{Version: versiontest.Profile(), Source: coffeeSource()}))
 	v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), msdef.AttrDescription)
 	if got, ok := v.(tlv.BoundedString); !ok || int64(got.MaxBytes) != maxOf("Description") {
 		t.Errorf("Description = %#v, want the bound %d", v, maxOf("Description"))
@@ -47,7 +48,7 @@ func TestBoundsMatchTheDefinition(t *testing.T) {
 func TestChangeToModeTakesTheGeneratedRequest(t *testing.T) {
 	t.Parallel()
 	src := coffeeSource()
-	srv := mustServer(modeselect.New(modeselect.Config{Source: src}))
+	srv := mustServer(modeselect.New(modeselect.Config{Version: versiontest.Profile(), Source: src}))
 	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), msdef.CmdChangeToMode, msdef.ChangeToModeRequest{NewMode: 1}); err != nil {
 		t.Fatalf("ChangeToMode: %v", err)
 	}

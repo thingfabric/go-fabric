@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/udp"
@@ -27,7 +28,7 @@ import (
 // gives every datagram a goroutine of its own and a burst arrives shuffled.
 func TestOrderedServeKeepsASessionsDatagramsInOrder(t *testing.T) {
 	t.Parallel()
-	m, _, _ := newTestManager(t, Config{})
+	m, _, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 	s, p := newSecurePair(t, m, 0x0314, false)
 	l, err := udp.New(udp.Config{LocalAddr: "127.0.0.1:0", PreferIPv4: true})
 	if err != nil {

@@ -19,6 +19,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // esStorage is the reservation's storage: the last persisted ceiling.
@@ -39,7 +40,7 @@ func (s *esStorage) persist(ceiling uint64) {
 // stored ceiling, then wired to persist, in the order node/node.go does it
 // (SeedNumber, then SetCeilingPersistence).
 func esStart(s *esStorage, epoch uint64) *EventLog {
-	l := NewEventLog()
+	l := NewEventLog(versiontest.Profile())
 	s.mu.Lock()
 	l.SeedNumber(datatype.EventNumber(s.ceiling))
 	s.mu.Unlock()

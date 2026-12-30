@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/internal/deviceseam"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // The lifecycle of a device (ADR 0025 principle 2: add, reachable, rename,
@@ -299,7 +300,7 @@ func (d *Device) Rename(ctx context.Context, name string) error {
 	if d.isPart() {
 		return fmt.Errorf("%w: Rename of %s", ErrNotBridged, d.opts.StableKey)
 	}
-	name = ComposeNodeLabel(name, "")
+	name = ComposeNodeLabel(d.version, name, "")
 	if h := d.hostOf(); h != nil {
 		if err := h.Rename(ctx, d.opts.StableKey, name); err != nil {
 			return fmt.Errorf("device: rename %s: %w", d.opts.StableKey, err)
@@ -360,7 +361,7 @@ func (d *Device) Update(ctx context.Context, fn func(*HostStatement)) error {
 	d.mu.Unlock()
 	st := was
 	fn(&st)
-	st.Name = ComposeNodeLabel(st.Name, "")
+	st.Name = ComposeNodeLabel(d.version, st.Name, "")
 	renamed := st.Name != was.Name
 	d.mu.Lock()
 	if renamed {
@@ -376,11 +377,13 @@ func (d *Device) Update(ctx context.Context, fn func(*HostStatement)) error {
 
 // ComposeNodeLabel is the NodeLabel of a bridged endpoint named base with
 // the parameter suffix — "base (suffix)", or base alone for an empty
-// suffix — capped at the NodeLabel maximum: 32 UTF-8 bytes, the generated
-// definition's constraint, cut at a rune boundary, the suffix dropped
+// suffix — capped at the NodeLabel maximum: 32 UTF-8 bytes, the constraint
+// of version's definition, cut at a rune boundary, the suffix dropped
 // first. [New], [Device.Rename] and [Device.Update] cap a name with it,
 // so a host composes a label with it and never re-derives the cap.
-func ComposeNodeLabel(base, suffix string) string { return endpoint.ComposeNodeLabel(base, suffix) }
+func ComposeNodeLabel(version *schema.VersionProfile, base, suffix string) string {
+	return endpoint.ComposeNodeLabel(version, base, suffix)
+}
 
 // OnChanged calls fn with every change of the device's clusterID server —
 // matter.js's `events.<cluster>.<attribute>$Changed` (endpoint/Endpoint.ts:461)

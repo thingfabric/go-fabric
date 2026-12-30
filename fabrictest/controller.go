@@ -36,6 +36,9 @@ const DefaultFabricID datatype.FabricID = 1
 
 // ControllerOptions configures [Site.AddController].
 type ControllerOptions struct {
+	// Version is the Matter version the controller speaks; "" is the
+	// site's ([Options].Version).
+	Version controller.Version
 	// FabricID is the fabric the controller creates; 0 is
 	// [DefaultFabricID].
 	FabricID datatype.FabricID

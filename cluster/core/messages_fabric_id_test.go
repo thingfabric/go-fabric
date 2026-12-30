@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -80,7 +81,7 @@ func (b *blockingDisplay) CancelMessage(context.Context, []byte) error { return 
 func TestMessagesRefusesAnIDAnotherFabricIsPresenting(t *testing.T) {
 	t.Parallel()
 	b := &blockingDisplay{entered: make(chan struct{}, 2), release: make(chan struct{})}
-	m, err := core.NewMessages(core.MessagesConfig{Presenter: b})
+	m, err := core.NewMessages(core.MessagesConfig{Version: versiontest.Profile(), Presenter: b})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +159,7 @@ func (g *gatedDisplay) CancelMessage(_ context.Context, id []byte) error {
 func TestMessagesPresentOfARemovedFabricIsNotQueued(t *testing.T) {
 	t.Parallel()
 	g := &gatedDisplay{holdPresent: true, entered: make(chan struct{}, 1), release: make(chan struct{})}
-	m, err := core.NewMessages(core.MessagesConfig{Presenter: g})
+	m, err := core.NewMessages(core.MessagesConfig{Version: versiontest.Profile(), Presenter: g})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,7 +191,7 @@ func TestMessagesPresentOfARemovedFabricIsNotQueued(t *testing.T) {
 func TestMessagesCancelHoldsTheID(t *testing.T) {
 	t.Parallel()
 	g := &gatedDisplay{entered: make(chan struct{}, 1), release: make(chan struct{})}
-	m, err := core.NewMessages(core.MessagesConfig{Presenter: g})
+	m, err := core.NewMessages(core.MessagesConfig{Version: versiontest.Profile(), Presenter: g})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -242,7 +243,7 @@ func (d *stagedDisplay) CancelMessage(context.Context, []byte) error {
 func TestMessagesRemovedPresentHoldsTheIDUntilItsCancel(t *testing.T) {
 	t.Parallel()
 	d := &stagedDisplay{presentIn: make(chan struct{}, 2), cancelIn: make(chan struct{}, 2), presentGo: make(chan struct{}), cancelGo: make(chan struct{})}
-	m, err := core.NewMessages(core.MessagesConfig{Presenter: d})
+	m, err := core.NewMessages(core.MessagesConfig{Version: versiontest.Profile(), Presenter: d})
 	if err != nil {
 		t.Fatal(err)
 	}

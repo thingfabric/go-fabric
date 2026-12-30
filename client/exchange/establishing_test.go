@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
 )
@@ -48,7 +49,7 @@ func newEstablishingPair(t *testing.T, m *Manager, id uint16) (*Session, *secure
 // (BD-Matter-CASEClient-SessionBeforeSigma3).
 func TestEstablishingSessionHoldsUntilActivated(t *testing.T) {
 	t.Parallel()
-	m, _, _ := newTestManager(t, Config{})
+	m, _, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 	served := make(chan uint16, 2*maxHeldWhileEstablishing)
 	m.SetProtocolHandler(im.InteractionModelProtocolID, func(_ *Exchange, first *Message) { served <- uint16(first.ExchangeID) })
 	s, p := newEstablishingPair(t, m, 21)
@@ -132,7 +133,7 @@ func TestEstablishingSessionHoldsUntilActivated(t *testing.T) {
 // is never served.
 func TestEstablishingSessionClosedDeliversNothing(t *testing.T) {
 	t.Parallel()
-	m, _, _ := newTestManager(t, Config{})
+	m, _, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 	served := make(chan uint16, 1)
 	m.SetProtocolHandler(im.InteractionModelProtocolID, func(_ *Exchange, first *Message) { served <- uint16(first.ExchangeID) })
 	s, p := newEstablishingPair(t, m, 22)
@@ -177,7 +178,7 @@ func (c *gateConn) Send(*net.UDPAddr, []byte) error {
 func TestCloseSessionMarksClosingBeforeItsCloseSession(t *testing.T) {
 	t.Parallel()
 	conn := &gateConn{entered: make(chan struct{}, 1), release: make(chan struct{})}
-	m, err := NewManager(conn, Config{Clock: newFakeClock(), Rand: func() float64 { return 0.5 }})
+	m, err := NewManager(conn, Config{Version: versiontest.Profile(), Clock: newFakeClock(), Rand: func() float64 { return 0.5 }})
 	if err != nil {
 		t.Fatal(err)
 	}

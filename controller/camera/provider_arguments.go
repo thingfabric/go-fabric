@@ -33,7 +33,7 @@ var providerCommandNames = []string{cmdProvideOffer, cmdSolicitOffer, cmdProvide
 
 // noticeCommands are the provider commands whose method hands notices
 // back: the commands the model gives a field gated on another field's
-// null (fieldsPastTheirGate). providerContracts panics when the model
+// null (fieldsPastTheirGate). providerContractsAt panics when the model
 // gives such a field to another command, so a regenerated model that
 // would need a further notice return stops the program at start.
 var noticeCommands = []string{cmdProvideOffer}
@@ -104,7 +104,7 @@ func stringCheck(f *spec.Field) fieldCheck {
 // at 9df552b; the constraint the field states for its entries is this
 // module's addition, and the array type test has no counterpart on an
 // encoded request.
-func listCheck(f *spec.Field) fieldCheck {
+func listCheck(f *spec.Field, ice *iceLimits) fieldCheck {
 	if f.Type.Entry == nil {
 		panic("camera: no entry type in the model for field " + f.Name)
 	}
@@ -112,7 +112,7 @@ func listCheck(f *spec.Field) fieldCheck {
 	if f.Constraint.Entry != nil {
 		entry.Constraint = *f.Constraint.Entry
 	}
-	checkEntry := checkFor(&entry)
+	checkEntry := checkFor(&entry, ice)
 	minLength, maxLength := 0, -1
 	if b := f.Constraint.Min; b.IsInt() {
 		minLength = int(b.Int)
@@ -155,21 +155,21 @@ func numberCheck(f *spec.Field) fieldCheck {
 // packages/ws-controller/src/camera/webRtcProviderArguments.ts:162-186 at
 // 9df552b; its boolean type test belongs to the JSON form and has no
 // counterpart on an encoded request.
-func checkFor(f *spec.Field) fieldCheck {
+func checkFor(f *spec.Field, ice *iceLimits) fieldCheck {
 	switch f.Type.Kind {
 	case spec.KindStruct:
 		switch f.Type.Name {
 		case iceServerStruct:
 			// The managed route's check (validateICEServer), so a server
 			// is refused alike on either route.
-			return func(n spec.Node, name string) error { return validateICEServer(iceServerOf(n), name) }
+			return func(n spec.Node, name string) error { return ice.validateServer(iceServerOf(n), name) }
 		case iceCandidateStruct:
-			return structCheck(f)
+			return structCheck(f, ice)
 		default:
 			panic(fmt.Sprintf("camera: %s carries the struct %s; name a check for it", f.Name, f.Type.Name))
 		}
 	case spec.KindList:
-		return listCheck(f)
+		return listCheck(f, ice)
 	case spec.KindString:
 		return stringCheck(f)
 	case spec.KindBool:
@@ -286,7 +286,7 @@ type fieldsContract struct {
 // packages/ws-controller/src/camera/webRtcProviderArguments.ts:237-269 at
 // 9df552b; its collision check of canonical keys belongs to the JSON form
 // and has no counterpart here, where fields are known by id.
-func contractFor(fields []spec.Field, skip string) *fieldsContract {
+func contractFor(fields []spec.Field, skip string, ice *iceLimits) *fieldsContract {
 	c := &fieldsContract{byID: map[uint32]*fieldContract{}}
 	for i := range fields {
 		f := &fields[i]
@@ -298,7 +298,7 @@ func contractFor(fields []spec.Field, skip string) *fieldsContract {
 			id:        f.ID,
 			property:  propertyName(f),
 			name:      f.Name,
-			check:     checkFor(f),
+			check:     checkFor(f, ice),
 			mandatory: isMandatory(f.Conformance),
 			nullable:  f.Quality.Nullable,
 		}
@@ -314,8 +314,8 @@ func contractFor(fields []spec.Field, skip string) *fieldsContract {
 // packages/ws-controller/src/camera/webRtcProviderArguments.ts:271-278
 // at 9df552b; its record type test and its key spelling belong to the
 // JSON form.
-func structCheck(f *spec.Field) fieldCheck {
-	contract := contractFor(f.Type.Struct.Fields, "")
+func structCheck(f *spec.Field, ice *iceLimits) fieldCheck {
+	contract := contractFor(f.Type.Struct.Fields, "", ice)
 	return func(n spec.Node, name string) error {
 		_, err := contract.check(n, name, name+".")
 		return err
@@ -366,27 +366,27 @@ func (c *fieldsContract) check(n spec.Node, subject, prefix string) (map[uint32]
 }
 
 // requestFields are a provider command's request fields from the
-// generated model.
-func requestFields(name string) []spec.Field {
-	return commandFields(wpdef.Definition, name)
+// generated definition of p's version.
+func requestFields(p *schema.VersionProfile, name string) []spec.Field {
+	return commandFields(wpdef.Definition(p), name)
 }
 
-// providerContracts are package variables on purpose, so an unusable model
-// shows at the start and not at the first offer.
+// providerContractsAt are the contracts of the provider commands at p's
+// version, whose ICE servers ice bounds.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/webRtcProviderArguments.ts:318-329
 // at 9df552b.
-var providerContracts = func() map[string]*fieldsContract {
+func providerContractsAt(p *schema.VersionProfile, ice *iceLimits) map[string]*fieldsContract {
 	contracts := make(map[string]*fieldsContract, len(providerCommandNames))
 	for _, name := range providerCommandNames {
-		c := contractFor(requestFields(name), originatingEndpointID)
+		c := contractFor(requestFields(p, name), originatingEndpointID, ice)
 		if !slices.Contains(noticeCommands, name) {
 			requireNoGates(name, c)
 		}
 		contracts[name] = c
 	}
 	return contracts
-}()
+}
 
 // requireNoGates panics when the contract of the command name, whose
 // method hands no notices back, has a field gated on another's null.
@@ -406,7 +406,7 @@ func requireNoGates(name string, c *fieldsContract) {
 // notices ("" for none). The checks follow matterjs-server's
 // toProviderCommandFields (packages/ws-controller/src/camera/webRtcProviderArguments.ts:331-344
 // at 9df552b) on the typed request; its JSON key matching is the host's.
-func checkRequest(name string, req spec.Encodable, target string) ([]string, error) {
+func (m *model) checkRequest(name string, req spec.Encodable, target string) ([]string, error) {
 	enc := tlv.NewEncoder()
 	req.EncodeTLV(enc, tlv.AnonymousTag())
 	raw, err := enc.Bytes()
@@ -417,7 +417,7 @@ func checkRequest(name string, req spec.Encodable, target string) ([]string, err
 	if err != nil {
 		return nil, fmt.Errorf("camera: read %s: %w", name, err)
 	}
-	contract := providerContracts[name]
+	contract := m.contracts[name]
 	stated, err := contract.check(n, name, "")
 	if err != nil {
 		return nil, err
@@ -434,7 +434,8 @@ type ProviderRequest interface {
 	spec.Encodable
 }
 
-// CheckProviderRequest holds req to its command's model, as [Provider]
+// CheckProviderRequest holds req to its command's model at version, the
+// camera's Matter version ([client.Node.Version]), as [Provider]
 // and [Session] hold it before they send: every value within its field's
 // constraint, null only where the field is nullable, every mandatory
 // field stated. It sends nothing and reads no state, so a host can refuse
@@ -447,8 +448,8 @@ type ProviderRequest interface {
 // matterjs-server's toProviderCommandFields
 // (packages/ws-controller/src/camera/webRtcProviderArguments.ts:331-344
 // at 9df552b), as checkRequest does.
-func CheckProviderRequest[R ProviderRequest](req R) error {
-	_, _, err := checkProviderRequest(req, "")
+func CheckProviderRequest[R ProviderRequest](version *schema.VersionProfile, req R) error {
+	_, _, err := checkProviderRequest(modelAt(version), req, "")
 	return err
 }
 
@@ -456,7 +457,7 @@ func CheckProviderRequest[R ProviderRequest](req R) error {
 // command the request's type names: [CheckProviderRequest], [Provider]
 // and [Session] all hold a request by it. target names the device in the
 // notices ("" for none).
-func checkProviderRequest[R ProviderRequest](req R, target string) (name string, notices []string, err error) {
+func checkProviderRequest[R ProviderRequest](m *model, req R, target string) (name string, notices []string, err error) {
 	switch any(req).(type) {
 	case wpdef.ProvideOfferRequest:
 		name = cmdProvideOffer
@@ -467,7 +468,7 @@ func checkProviderRequest[R ProviderRequest](req R, target string) (name string,
 	default:
 		name = cmdProvideIceCandidates
 	}
-	notices, err = checkRequest(name, req, target)
+	notices, err = m.checkRequest(name, req, target)
 	return name, notices, err
 }
 

@@ -13,33 +13,33 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// HumiditySensor device type identity: 0x0307, revision 3.
-const (
-	HumiditySensorID       datatype.DeviceTypeID = 0x0307
-	HumiditySensorRevision uint16                = 3
-)
+// HumiditySensorID is the id of the HumiditySensor device type.
+const HumiditySensorID datatype.DeviceTypeID = 0x0307
 
-// HumiditySensorType returns the HumiditySensor device type, matter.js's packages/node/src/devices/humidity-sensor.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#humiditysensor. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func HumiditySensorType() *Type { return typeHumiditySensor.clone() }
+// HumiditySensorType returns the HumiditySensor device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/humidity-sensor.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#humiditysensor. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func HumiditySensorType(p *schema.VersionProfile) *Type { return typeAt(p, HumiditySensorID) }
 
-// typeHumiditySensor holds [HumiditySensorType]'s cluster requirements.
-var typeHumiditySensor = Type{
-	ID: HumiditySensorID, Name: "HumiditySensor", Revision: HumiditySensorRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "M",
-			Mandatory:  true,
-			Definition: identifydef.Definition,
+// typeHumiditySensor is [HumiditySensorType] in Matter 1.6, 1.7: revision 3.
+func typeHumiditySensor(p *schema.VersionProfile) Type {
+	return Type{
+		ID: HumiditySensorID, Name: "HumiditySensor", Revision: 3,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "M",
+				Mandatory:  true,
+				Definition: identifydef.Definition(p),
+			},
+			{
+				ID: 0x0405, Name: "RelativeHumidityMeasurement", Conformance: "M",
+				Mandatory:  true,
+				Definition: relativehumiditymeasurementdef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0405, Name: "RelativeHumidityMeasurement", Conformance: "M",
-			Mandatory:  true,
-			Definition: relativehumiditymeasurementdef.Definition,
-		},
-	},
+	}
 }
 
 // HumiditySensor is an endpoint of the HumiditySensor device type.

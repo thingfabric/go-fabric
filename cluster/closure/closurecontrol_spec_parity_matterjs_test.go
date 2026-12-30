@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/closure"
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
@@ -49,7 +50,7 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 		if fm&closuredef.FeatureSpeed != 0 && fm&closuredef.FeatureInstantaneous != 0 {
 			continue
 		}
-		cfg := closure.ControlConfig{Features: fm, Mover: &fullMover{modes: bothLatchModes}}
+		cfg := closure.ControlConfig{Version: versiontest.Profile(), Features: fm, Mover: &fullMover{modes: bothLatchModes}}
 		srv, err := closure.NewControl(cfg)
 		if err != nil {
 			t.Fatalf("FeatureMap 0x%X: %v", fm, err)
@@ -57,9 +58,9 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 		if got := closure.DerivedFeatures(cfg); got != fm {
 			t.Errorf("DerivedFeatures(0x%X) = 0x%X", fm, got)
 		}
-		spectest.CheckServer(t, srv, closuredef.Definition, uint32(fm))
+		spectest.CheckServer(t, srv, closuredef.Definition(versiontest.Profile()), uint32(fm))
 	}
-	spectest.CheckServer(t, mustServer(closure.NewControl(closure.ControlConfig{})), closuredef.Definition, uint32(closure.PositioningVentilationFeatures))
+	spectest.CheckServer(t, mustServer(closure.NewControl(closure.ControlConfig{Version: versiontest.Profile()})), closuredef.Definition(versiontest.Profile()), uint32(closure.PositioningVentilationFeatures))
 }
 
 // TestFeatureMapIsDerivedFromWhatTheServerServes pins the refusal: a
@@ -76,7 +77,7 @@ func TestFeatureMapIsDerivedFromWhatTheServerServes(t *testing.T) {
 		closuredef.FeaturePositioning | closuredef.FeatureCalibration,
 		closuredef.FeaturePositioning | 1<<9, // undefined
 	} {
-		if _, err := closure.NewControl(closure.ControlConfig{Features: fm}); !errors.Is(err, closure.ErrFeatures) {
+		if _, err := closure.NewControl(closure.ControlConfig{Version: versiontest.Profile(), Features: fm}); !errors.Is(err, closure.ErrFeatures) {
 			t.Errorf("FeatureMap 0x%X: New error %v, want ErrFeatures", fm, err)
 		}
 	}

@@ -15,6 +15,7 @@ import (
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // rbScenes counts the scene invalidations a server asks for.
@@ -58,6 +59,7 @@ func TestFailedColorCommandKeepsTheScene(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			hs := ColorModeHueSaturation
 			s, err := New(Config{
+				Version:          versiontest.Profile(),
 				Features:         ccdef.FeatureHueSaturation | ccdef.FeatureEnhancedHue | ccdef.FeatureColorLoop | ccdef.FeatureXy,
 				InitialColorMode: &hs,
 			})
@@ -91,7 +93,7 @@ func TestFailedColorCommandKeepsTheScene(t *testing.T) {
 func TestColorQuiesceDropsQuieterReports(t *testing.T) {
 	fc := clocktest.New(time.Unix(1000, 0))
 	hs := ColorModeHueSaturation
-	s, err := New(Config{Features: ccdef.FeatureHueSaturation, InitialColorMode: &hs, Clock: fc})
+	s, err := New(Config{Version: versiontest.Profile(), Features: ccdef.FeatureHueSaturation, InitialColorMode: &hs, Clock: fc})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +128,7 @@ func TestColorQuiesceDropsQuieterReports(t *testing.T) {
 func TestAHeldBackColorReportNamesItsOwnChange(t *testing.T) {
 	fc := clocktest.New(time.Unix(1000, 0))
 	hs := ColorModeHueSaturation
-	s, err := New(Config{Features: ccdef.FeatureHueSaturation, InitialColorMode: &hs, Clock: fc})
+	s, err := New(Config{Version: versiontest.Profile(), Features: ccdef.FeatureHueSaturation, InitialColorMode: &hs, Clock: fc})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +154,7 @@ func TestAHeldBackColorReportNamesItsOwnChange(t *testing.T) {
 // have moved since.
 func TestHueTransitionRateFromTheEngineRead(t *testing.T) {
 	hs := ColorModeHueSaturation
-	s, err := New(Config{Features: ccdef.FeatureHueSaturation, InitialColorMode: &hs})
+	s, err := New(Config{Version: versiontest.Profile(), Features: ccdef.FeatureHueSaturation, InitialColorMode: &hs})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,6 +191,7 @@ func TestRefusedSceneApplyRollsBack(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			hs := ColorModeHueSaturation
 			s, err := New(Config{
+				Version: versiontest.Profile(),
 				Features: ccdef.FeatureHueSaturation | ccdef.FeatureEnhancedHue | ccdef.FeatureColorLoop |
 					ccdef.FeatureXy | ccdef.FeatureColorTemperature,
 				InitialColorMode: &hs,

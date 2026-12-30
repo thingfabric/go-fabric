@@ -13,32 +13,32 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// Chime device type identity: 0x0146, revision 2.
-const (
-	ChimeID       datatype.DeviceTypeID = 0x0146
-	ChimeRevision uint16                = 2
-)
+// ChimeID is the id of the Chime device type.
+const ChimeID datatype.DeviceTypeID = 0x0146
 
-// ChimeType returns the Chime device type, matter.js's packages/node/src/devices/chime.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#chime. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func ChimeType() *Type { return typeChime.clone() }
+// ChimeType returns the Chime device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/chime.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#chime. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func ChimeType(p *schema.VersionProfile) *Type { return typeAt(p, ChimeID) }
 
-// typeChime holds [ChimeType]'s cluster requirements.
-var typeChime = Type{
-	ID: ChimeID, Name: "Chime", Revision: ChimeRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0556, Name: "Chime", Conformance: "M",
-			Mandatory:  true,
-			Definition: chimedef.Definition,
+// typeChime is [ChimeType] in Matter 1.6, 1.7: revision 2.
+func typeChime(p *schema.VersionProfile) Type {
+	return Type{
+		ID: ChimeID, Name: "Chime", Revision: 2,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0556, Name: "Chime", Conformance: "M",
+				Mandatory:  true,
+				Definition: chimedef.Definition(p),
+			},
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "O",
+				Definition: identifydef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "O",
-			Definition: identifydef.Definition,
-		},
-	},
+	}
 }
 
 // Chime is an endpoint of the Chime device type.

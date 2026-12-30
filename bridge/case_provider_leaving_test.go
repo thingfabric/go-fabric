@@ -42,7 +42,7 @@ func TestCaseProviderEndsAnAdapterOnce(t *testing.T) {
 			t.Parallel()
 			released := map[*CaseAdapter]int{}
 			p := NewPerExchangeCaseProvider(func() *CaseAdapter {
-				a := NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{SessionID: 0x2000}})
+				a := NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{SessionParameters: ownParameters(), SessionID: 0x2000}})
 				a.setOnUnfinished(func(datatype.SessionID) { released[a]++ })
 				return a
 			})
@@ -163,7 +163,7 @@ func TestProvidersMakeAdaptersWithoutTheirLock(t *testing.T) {
 					during(func() { p.Resolve(key) }, p.Reset)
 				}
 				return NewCaseAdapter(CaseConfig{
-					Responder:    sigma.ResponderConfig{SessionID: id},
+					Responder:    sigma.ResponderConfig{SessionParameters: ownParameters(), SessionID: id},
 					OnUnfinished: func(id datatype.SessionID) { released = append(released, id) },
 				})
 			})
@@ -182,7 +182,7 @@ func TestProvidersMakeAdaptersWithoutTheirLock(t *testing.T) {
 				if made == 1 {
 					during(func() { p.Resolve(key) }, p.Reset)
 				}
-				return NewPaseAdapter(PaseConfig{SessionID: id, OnUnfinished: func(id datatype.SessionID) { released = append(released, id) }})
+				return NewPaseAdapter(PaseConfig{SessionParameters: ownParameters(), SessionID: id, OnUnfinished: func(id datatype.SessionID) { released = append(released, id) }})
 			})
 			a := p.Resolve(key).(*PaseAdapter)
 			if made != 2 || a.cfg.SessionID != 2 || !slices.Equal(released, []datatype.SessionID{1}) || p.Active() != 1 {
@@ -237,7 +237,8 @@ func TestCASEStakeFollowsTheResponder(t *testing.T) {
 	first, secret1, rid1 := buildResumeSigma1(t)
 	second, secret2, rid2 := buildResumeSigma1(t)
 	a := NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{
-		Identity: newCaseTestIdentity(t, 0xBBBB, 1, newCaseTestIPK(t)), Verifier: caseTestVerifier{}, SessionID: 0x2001,
+		SessionParameters: ownParameters(),
+		Identity:          newCaseTestIdentity(t, 0xBBBB, 1, newCaseTestIPK(t)), Verifier: caseTestVerifier{}, SessionID: 0x2001,
 		RenewSessionID: func(prev datatype.SessionID) (datatype.SessionID, bool) { return prev + 1, true },
 		Resumption:     resumeRecords{string(rid1): secret1, string(rid2): secret2},
 	}})

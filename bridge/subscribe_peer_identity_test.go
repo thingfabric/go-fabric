@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -77,7 +78,7 @@ func TestSubscribeAttributesToTheSessionPeerNotTheHeader(t *testing.T) {
 			fabric:  map[datatype.SessionID]uint8{datatype.SessionID(sessA): 1, datatype.SessionID(sessB): 1},
 			subject: map[datatype.SessionID]uint64{datatype.SessionID(sessA): nodeA, datatype.SessionID(sessB): nodeB},
 		})
-		mgr := subscription.NewManager(subscription.Config{}, nil)
+		mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 		b.AttachSubscriptionManager(mgr)
 		path := []im.ConcreteAttributePath{{HasEndpoint: true, Endpoint: 0, HasCluster: true, Cluster: 0x001D, HasAttribute: true, Attribute: 0}}
 		victim, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: 1, PeerNodeID: datatype.NodeID(nodeB), SessionID: datatype.SessionID(sessB), MaxIntervalCeiling: 60, AttributePaths: path})
@@ -92,7 +93,7 @@ func TestSubscribeAttributesToTheSessionPeerNotTheHeader(t *testing.T) {
 			t.Fatal(err)
 		}
 		enc := tlv.NewEncoder()
-		im.SubscribeRequest{KeepSubscriptions: false, MaxIntervalCeiling: 60, AttributeRequests: path}.MarshalTLV(enc)
+		im.SubscribeRequest{KeepSubscriptions: false, MaxIntervalCeiling: 60, AttributeRequests: path}.MarshalTLV(enc, versiontest.IM())
 		payload, err := enc.Bytes()
 		if err != nil {
 			t.Fatal(err)

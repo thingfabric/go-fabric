@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 type fakeContact struct {
@@ -70,7 +71,7 @@ func TestBooleanStateChangeEvent(t *testing.T) {
 			}}}})
 		}
 		b := newStartedBridgeWithSnapshotter(t, snap)
-		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
+		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil))
 		var ep datatype.EndpointNumber
 		for _, e := range b.Topology().Bridged() {
 			ep = e.ID
@@ -182,7 +183,7 @@ func TestOccupancyChangedEvent(t *testing.T) {
 					}}}})
 				}
 				b := newStartedBridgeWithSnapshotter(t, snap)
-				b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
+				b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil))
 				var ep datatype.EndpointNumber
 				for _, e := range b.Topology().Bridged() {
 					ep = e.ID

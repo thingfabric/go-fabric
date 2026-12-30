@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
 
@@ -80,7 +81,8 @@ func TestPumpWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testing.T) {
 			t.Parallel()
 			host := &laterPump{st: held}
 			srv, err := pump.New(pump.Config{
-				Source: host,
+				Version: versiontest.Profile(),
+				Source:  host,
 				Features: pumpdef.FeatureConstantPressure | pumpdef.FeatureConstantSpeed | pumpdef.FeatureAutomatic |
 					pumpdef.FeatureLocalOperation,
 				Attributes: everyOptional,

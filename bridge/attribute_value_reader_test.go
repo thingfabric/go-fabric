@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -194,7 +195,7 @@ func TestAttributeValueReader_ACLCluster(t *testing.T) {
 	dec := tlv.NewDecoder(raw)
 	el := advanceToContent(t, dec)
 
-	av, err := attributeValueReader(path, el, dec)
+	av, err := attributeValueReader(spec.DefinitionsOf(versiontest.Profile()))(path, el, dec)
 	if err != nil {
 		t.Fatalf("attributeValueReader: %v", err)
 	}
@@ -217,7 +218,7 @@ func TestAttributeValueReader_OtherCluster_Primitive(t *testing.T) {
 	dec := tlv.NewDecoder(raw)
 	el := advanceToContent(t, dec)
 
-	av, err := attributeValueReader(path, el, dec)
+	av, err := attributeValueReader(spec.DefinitionsOf(versiontest.Profile()))(path, el, dec)
 	if err != nil {
 		t.Fatalf("attributeValueReader: %v", err)
 	}

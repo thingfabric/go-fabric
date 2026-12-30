@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/sessionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sigma"
@@ -423,7 +424,7 @@ func TestPeerLossWithoutAFabricClosesOnlyItsSession(t *testing.T) {
 				t.Fatal(err)
 			}
 			reg := &lostPeerRegistry{}
-			b := &Bridge{}
+			b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 			b.sessions = lostPeerLookup{sid: sid, sess: sess, fabric: c.fabric}
 			b.sessionRegistry = reg
 			b.closeLostPeer(&initiatedSecureExchange{b: b, sessionID: sid, exchangeID: 1, counted: true}, "a test exchange")

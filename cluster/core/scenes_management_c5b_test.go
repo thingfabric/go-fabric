@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestScenesForgetFabricOnAnUnloadedTable: a fabric forgotten while the
@@ -20,7 +21,7 @@ func TestScenesForgetFabricOnAnUnloadedTable(t *testing.T) {
 	t.Parallel()
 	refuse := true
 	stored := []byte(`[{"f":3,"g":257,"s":1}]`)
-	st := mustNew(core.NewScenesState(core.ScenesStateConfig{Load: func(context.Context) ([]byte, error) {
+	st := mustNew(core.NewScenesState(core.ScenesStateConfig{Version: versiontest.Profile(), Load: func(context.Context) ([]byte, error) {
 		if refuse {
 			return nil, errors.New("the store refuses")
 		}

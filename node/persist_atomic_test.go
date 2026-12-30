@@ -106,9 +106,9 @@ func TestRootLabelWriteLandsWholeOrNotAtAll(t *testing.T) {
 // version a controller saw does not go back down.
 func TestSurfaceStoredOnlyWithItsRaisedVersions(t *testing.T) {
 	db := openDB(t, filepath.Join(t.TempDir(), "versions.db"))
-	startRun(t, db, surface.Policies{}, nil, light(t, "light", nil), thermostat(t, "thermo", false, nil)).stop(t)
+	startRun(t, db, surface.Policies{Version: surface.Matter16}, nil, light(t, "light", nil), thermostat(t, "thermo", false, nil)).stop(t)
 
-	var p surface.Policies // MSCH composes under the zero value (matter.js released it, #5044)
+	p := surface.Policies{Version: surface.Matter16} // MSCH composes without a level (matter.js released it, #5044)
 	refuse := func(cfg *node.Config) {
 		r := &refusingKeys{Port: storeOf(cfg.Store).Credentials, keys: []string{"basic_information.configuration_version", "bridged_configuration_version."}}
 		r.refuse.Store(true)
@@ -135,9 +135,9 @@ func TestSurfaceStoredOnlyWithItsRaisedVersions(t *testing.T) {
 // start announces the change.
 func TestSurfaceUnreadIsNotAFirstAssembly(t *testing.T) {
 	db := openDB(t, filepath.Join(t.TempDir(), "unread.db"))
-	startRun(t, db, surface.Policies{}, nil, light(t, "light", nil), thermostat(t, "thermo", false, nil)).stop(t)
+	startRun(t, db, surface.Policies{Version: surface.Matter16}, nil, light(t, "light", nil), thermostat(t, "thermo", false, nil)).stop(t)
 
-	var p surface.Policies // MSCH composes under the zero value (matter.js released it, #5044)
+	p := surface.Policies{Version: surface.Matter16} // MSCH composes without a level (matter.js released it, #5044)
 	unread := func(cfg *node.Config) {
 		r := &refusingKeys{Port: storeOf(cfg.Store).Credentials, keys: []string{"bridged_surface_digest.thermo"}}
 		r.refuseRead.Store(true)

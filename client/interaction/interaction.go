@@ -36,6 +36,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/ordered"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -207,6 +208,10 @@ func (c *Interaction) Provider() Provider { return c.provider }
 // Session is the session the interaction runs on — the provider's
 // dedicated session, or the peer's newest one (nil when none).
 func (c *Interaction) Session() *exchange.Session { return c.provider.Session() }
+
+// PeerVersion is the profile of the Matter version the peer's data is
+// described in ([Provider].PeerVersion).
+func (c *Interaction) PeerVersion() *schema.VersionProfile { return c.provider.PeerVersion() }
 
 // MaximumPeerResponseTime is the longest wait for the peer's answer to a
 // message with expected processing time ept: our retransmissions, ept and
@@ -395,13 +400,13 @@ func (m *messenger) sendReportStatus(ctx context.Context, rd *im.ReportData) err
 
 // requestEncoding is the encoding of an Invoke's or Write's flags on m's
 // exchange: [im.RequestFlagsForSending] for a unicast request, with the
-// peer's InteractionModelRevision from the session parameters and this
-// module's own revision — the call matter.js makes before an Invoke is sent
+// peer's InteractionModelRevision from the session parameters and our
+// own — the call matter.js makes before an Invoke is sent
 // and before a Write is chunked
 // (packages/protocol/src/interaction/InteractionMessenger.ts:1279, :1348 at
 // 2fc8945be).
 func (m *messenger) requestEncoding(omitFalseFlags bool) im.RequestEncoding {
-	return im.RequestFlagsForSending(omitFalseFlags, false, m.x.Session().Parameters().InteractionModelRevision)
+	return im.RequestFlagsForSending(m.x.InteractionModelRevision(), omitFalseFlags, false, m.x.Session().Parameters().InteractionModelRevision)
 }
 
 // close closes the exchange and ends its in-flight entry.
@@ -467,7 +472,7 @@ func (m *messenger) send(ctx context.Context, opcode uint8, payload []byte, ept 
 // sendStatus sends a StatusResponse — InteractionMessenger.ts:220-233.
 func (m *messenger) sendStatus(ctx context.Context, status contract.Status) error {
 	enc := tlv.NewEncoder()
-	im.StatusResponse{Status: status}.MarshalTLV(enc)
+	im.StatusResponse{Status: status}.MarshalTLV(enc, m.x.InteractionModelRevision())
 	b, err := enc.Bytes()
 	if err != nil {
 		return err
@@ -480,7 +485,7 @@ func (m *messenger) sendStatus(ctx context.Context, status contract.Status) erro
 // (InteractionMessenger.ts:1125-1135 at 2fc8945be).
 func (m *messenger) sendInvalidSubscription(ackWaitAbort <-chan struct{}) error {
 	enc := tlv.NewEncoder()
-	im.StatusResponse{Status: contract.StatusInvalidSubscription}.MarshalTLV(enc)
+	im.StatusResponse{Status: contract.StatusInvalidSubscription}.MarshalTLV(enc, m.x.InteractionModelRevision())
 	b, err := enc.Bytes()
 	if err != nil {
 		return err

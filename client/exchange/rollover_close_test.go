@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -36,7 +37,7 @@ func TestSessionClosedWhenItsCounterNearsExhaustion(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
-				m, conn, _ := newTestManager(t, Config{})
+				m, conn, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 				s, peer := rolloverSession(t, m, tc.initial)
 				x, err := m.Initiate(s, im.InteractionModelProtocolID, Options{})
 				if err != nil {
@@ -110,7 +111,7 @@ func rolloverSession(t *testing.T, m *Manager, initial uint32) (*Session, *secur
 func TestRolloverCloseWaitsForTheExchangesInFlight(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, conn, _ := newTestManager(t, Config{})
+		m, conn, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		s, peer := rolloverSession(t, m, 0xFFFFFFFF-100_000)
 		opened := make(chan struct{}, 1)
 		m.SetProtocolHandler(im.InteractionModelProtocolID, func(*Exchange, *Message) { opened <- struct{}{} })

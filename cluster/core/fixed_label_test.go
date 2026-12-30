@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	fixedlabeldef "thingfabric.dev/go-fabric/cluster/spec/fixedlabel"
@@ -25,11 +26,11 @@ import (
 func TestParityMatterJS_FixedLabel(t *testing.T) {
 	t.Parallel()
 	labels := []fixedlabeldef.LabelStruct{{Label: "room", Value: "kitchen"}, {Label: "orientation", Value: "north"}}
-	srv, err := NewFixedLabel(FixedLabelConfig{Labels: labels})
+	srv, err := NewFixedLabel(FixedLabelConfig{Version: versiontest.Profile(), Labels: labels})
 	if err != nil {
 		t.Fatal(err)
 	}
-	spectest.CheckServer(t, srv, fixedlabeldef.Definition, 0)
+	spectest.CheckServer(t, srv, fixedlabeldef.Definition(versiontest.Profile()), 0)
 	want := slices.Clone(labels)
 	labels[0].Value = "changed"
 	got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), fixedlabeldef.AttrLabelList)
@@ -41,16 +42,16 @@ func TestParityMatterJS_FixedLabel(t *testing.T) {
 	if !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusUnsupportedWrite {
 		t.Errorf("write LabelList: %v", err)
 	}
-	if empty, err := NewFixedLabel(FixedLabelConfig{}); err != nil || len(empty.MatterDescribe().Attributes) != 1 {
+	if empty, err := NewFixedLabel(FixedLabelConfig{Version: versiontest.Profile()}); err != nil || len(empty.MatterDescribe().Attributes) != 1 {
 		t.Errorf("no labels: %v", err)
 	}
 	// LabelStruct's Label and Value are "max 16".
 	for _, l := range []fixedlabeldef.LabelStruct{{Label: "seventeen-chars-x"}, {Value: "seventeen-chars-x"}} {
-		if _, err := NewFixedLabel(FixedLabelConfig{Labels: []fixedlabeldef.LabelStruct{l}}); !errors.Is(err, specserver.ErrInvalidValue) {
+		if _, err := NewFixedLabel(FixedLabelConfig{Version: versiontest.Profile(), Labels: []fixedlabeldef.LabelStruct{l}}); !errors.Is(err, specserver.ErrInvalidValue) {
 			t.Errorf("label %+v: %v", l, err)
 		}
 	}
-	if _, err := NewFixedLabel(FixedLabelConfig{Labels: []fixedlabeldef.LabelStruct{{Label: "sixteen-chars-xx", Value: "sixteen-chars-xx"}}}); err != nil {
+	if _, err := NewFixedLabel(FixedLabelConfig{Version: versiontest.Profile(), Labels: []fixedlabeldef.LabelStruct{{Label: "sixteen-chars-xx", Value: "sixteen-chars-xx"}}}); err != nil {
 		t.Errorf("16 characters: %v", err)
 	}
 }

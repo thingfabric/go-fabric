@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -217,7 +218,7 @@ func TestOpenedExchangeSkipsAnIDALiveExchangeHolds(t *testing.T) {
 // sent as the responder never reaches an exchange the peer opened.
 func TestExchangeHooksTakeOnlyTheirDirection(t *testing.T) {
 	t.Parallel()
-	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -336,7 +337,7 @@ func TestGivenUpInitiatedMessageLeavesTheRespondedExchange(t *testing.T) {
 // to would take any later session's messages.
 func TestRespondedExchangeIsNeverStoredUnbound(t *testing.T) {
 	t.Parallel()
-	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

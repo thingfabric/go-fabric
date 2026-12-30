@@ -33,6 +33,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/tcp"
@@ -85,7 +86,7 @@ func widestPaths(n int) []im.ConcreteAttributePath {
 func subscribeRequestSize(tb testing.TB, paths []im.ConcreteAttributePath) int {
 	tb.Helper()
 	enc := tlv.NewEncoder()
-	im.SubscribeRequest{KeepSubscriptions: true, MinIntervalFloor: 1, MaxIntervalCeiling: 60, AttributeRequests: paths, FabricFiltered: true}.MarshalTLV(enc)
+	im.SubscribeRequest{KeepSubscriptions: true, MinIntervalFloor: 1, MaxIntervalCeiling: 60, AttributeRequests: paths, FabricFiltered: true}.MarshalTLV(enc, versiontest.IM())
 	raw, err := enc.Bytes()
 	if err != nil {
 		tb.Fatal(err)

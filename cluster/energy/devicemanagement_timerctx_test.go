@@ -14,6 +14,7 @@ import (
 	dem "thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagement"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestDEMTimersKeepNoFinishedRequest: the power-adjustment and pause
@@ -98,6 +99,7 @@ func TestDEMExpiryRunsUnderTheArmingHostValues(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		probe := &completedProbe{}
 		srv, err := energy.NewDeviceEnergyManagement(energy.DeviceEnergyConfig{
+			Version:  versiontest.Profile(),
 			Features: dem.FeaturePowerAdjustment, EsaType: dem.ESATypeEvse, EsaState: dem.ESAStateOnline,
 			AbsMinPower: 1200000, AbsMaxPower: 7600000, Manager: probe,
 		})

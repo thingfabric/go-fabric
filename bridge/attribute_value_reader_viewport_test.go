@@ -8,8 +8,10 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/camera"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -40,12 +42,13 @@ func TestAttributeValueReader_Viewport(t *testing.T) {
 		t.Fatal(err)
 	}
 	dec := tlv.NewDecoder(b)
-	av, err := attributeValueReader(path, advanceToContent(t, dec), dec)
+	av, err := attributeValueReader(spec.DefinitionsOf(versiontest.Profile()))(path, advanceToContent(t, dec), dec)
 	if err != nil {
 		t.Fatal(err)
 	}
 	sensor := csdef.VideoSensorParamsStruct{SensorWidth: 1920, SensorHeight: 1080, MaxFps: 30}
 	srv, err := camera.NewAvStream(camera.AvStreamConfig{
+		Version:  versiontest.Profile(),
 		Features: csdef.FeatureVideo, Video: viewportPorts{},
 		Initial: csdef.Patch{
 			VideoSensorParams:     new(sensor),

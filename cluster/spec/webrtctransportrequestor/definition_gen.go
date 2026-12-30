@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package webrtctransportrequestor
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0554
 	Name                         = "WebRtcTransportRequestor"
-	Revision  uint16             = 2
 )
 
 // Attribute ids.
@@ -136,12 +136,11 @@ func (v WebRTCSessionStruct) Clone() WebRTCSessionStruct {
 	return c
 }
 
-// WebRTCSessionStructDef describes WebRTCSessionStruct.
-var WebRTCSessionStructDef = &spec.Struct{Name: "WebRTCSessionStruct", Fields: []spec.Field{
+var defWebRTCSessionStruct = &spec.Struct{Name: "WebRTCSessionStruct", Fields: []spec.Field{
 	{ID: 0, Name: "Id", Type: spec.Type{Name: "WebRTCSessionID", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "PeerNodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 2, Name: "PeerEndpointId", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 3, Name: "StreamUsage", Type: spec.Type{Name: "StreamUsageEnum", Kind: spec.KindEnum, Bits: 8, Enum: StreamUsageEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 3, Name: "StreamUsage", Type: spec.Type{Name: "StreamUsageEnum", Kind: spec.KindEnum, Bits: 8, Enum: defStreamUsageEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 4, Name: "VideoStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.VideoStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "O, D", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfOptional}, {Op: schema.ConfDeprecated}}}, Quality: spec.Quality{Nullable: true}},
 	{ID: 5, Name: "AudioStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.AudioStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "O, D", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfOptional}, {Op: schema.ConfDeprecated}}}, Quality: spec.Quality{Nullable: true}},
 	{ID: 6, Name: "MetadataEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -149,6 +148,11 @@ var WebRTCSessionStructDef = &spec.Struct{Name: "WebRTCSessionStruct", Fields: [
 	{ID: 8, Name: "AudioStreams", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CameraAvStreamManagement.AudioStreamID", Kind: spec.KindUint, Bits: 16}}}, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}, Constraint: spec.Constraint{Text: "1 to 16", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 16}}},
 	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 }}
+
+// WebRTCSessionStructDef describes WebRTCSessionStruct in the Matter version of p.
+func WebRTCSessionStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defWebRTCSessionStruct, defWebRTCSessionStruct)
+}
 
 // StreamUsageEnum is the StreamUsageEnum enum8.
 type StreamUsageEnum uint8
@@ -161,13 +165,17 @@ const (
 	StreamUsageLiveView  StreamUsageEnum = 3 // M
 )
 
-// StreamUsageEnumDef describes StreamUsageEnum.
-var StreamUsageEnumDef = &spec.Enum{Name: "StreamUsageEnum", Bits: 8, Values: []spec.EnumValue{
+var defStreamUsageEnum = &spec.Enum{Name: "StreamUsageEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Internal", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Recording", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 2, Name: "Analysis", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 3, Name: "LiveView", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// StreamUsageEnumDef describes StreamUsageEnum in the Matter version of p.
+func StreamUsageEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defStreamUsageEnum, defStreamUsageEnum)
+}
 
 // ICEServerStruct is the ICEServerStruct struct.
 type ICEServerStruct struct {
@@ -234,13 +242,17 @@ func (v ICEServerStruct) Clone() ICEServerStruct {
 	return c
 }
 
-// ICEServerStructDef describes ICEServerStruct.
-var ICEServerStructDef = &spec.Struct{Name: "ICEServerStruct", Fields: []spec.Field{
+var defICEServerStruct = &spec.Struct{Name: "ICEServerStruct", Fields: []spec.Field{
 	{ID: 0, Name: "Urls", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "string", Kind: spec.KindString}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 10[max 2000]", Max: &spec.Bound{Int: 10}, Entry: &spec.Constraint{Text: "max 2000", Max: &spec.Bound{Int: 2000}}}},
 	{ID: 1, Name: "Username", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 508", Max: &spec.Bound{Int: 508}}},
 	{ID: 2, Name: "Credential", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 512", Max: &spec.Bound{Int: 512}}, Secret: true},
 	{ID: 3, Name: "Caid", Type: spec.Type{Name: "TlsCertificateManagement.TLSCAID", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
 }}
+
+// ICEServerStructDef describes ICEServerStruct in the Matter version of p.
+func ICEServerStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defICEServerStruct, defICEServerStruct)
+}
 
 // ICECandidateStruct is the ICECandidateStruct struct.
 type ICECandidateStruct struct {
@@ -267,12 +279,16 @@ func (v *ICECandidateStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// ICECandidateStructDef describes ICECandidateStruct.
-var ICECandidateStructDef = &spec.Struct{Name: "ICECandidateStruct", Fields: []spec.Field{
+var defICECandidateStruct = &spec.Struct{Name: "ICECandidateStruct", Fields: []spec.Field{
 	{ID: 0, Name: "Candidate", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "SdpMid", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 	{ID: 2, Name: "SdpmLineIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 }}
+
+// ICECandidateStructDef describes ICECandidateStruct in the Matter version of p.
+func ICECandidateStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defICECandidateStruct, defICECandidateStruct)
+}
 
 // WebRTCEndReasonEnum is the WebRTCEndReasonEnum enum8.
 type WebRTCEndReasonEnum uint8
@@ -294,8 +310,7 @@ const (
 	WebRTCEndReasonUnknownReason     WebRTCEndReasonEnum = 12 // M
 )
 
-// WebRTCEndReasonEnumDef describes WebRTCEndReasonEnum.
-var WebRTCEndReasonEnumDef = &spec.Enum{Name: "WebRTCEndReasonEnum", Bits: 8, Values: []spec.EnumValue{
+var defWebRTCEndReasonEnum = &spec.Enum{Name: "WebRTCEndReasonEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "IceFailed", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "IceTimeout", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "UserHangup", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -310,6 +325,11 @@ var WebRTCEndReasonEnumDef = &spec.Enum{Name: "WebRTCEndReasonEnum", Bits: 8, Va
 	{Value: 11, Name: "PrivacyMode", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 12, Name: "UnknownReason", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// WebRTCEndReasonEnumDef describes WebRTCEndReasonEnum in the Matter version of p.
+func WebRTCEndReasonEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defWebRTCEndReasonEnum, defWebRTCEndReasonEnum)
+}
 
 // OfferRequest is the Offer command payload.
 type OfferRequest struct {
@@ -487,13 +507,12 @@ func decodeAttrCurrentSessions(n spec.Node) (any, error) {
 	return spec.List[WebRTCSessionStruct](v), err
 }
 
-// Definition is the WebRtcTransportRequestor cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 2,
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrCurrentSessions, Name: "CurrentSessions",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "WebRtcTransportDefinitions.WebRTCSessionStruct", Kind: spec.KindStruct, Struct: WebRTCSessionStructDef}, FabricSensitive: true}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "WebRtcTransportDefinitions.WebRTCSessionStruct", Kind: spec.KindStruct, Struct: defWebRTCSessionStruct}, FabricSensitive: true}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister, Fabric: spec.FabricSensitive},
 			Decode:      decodeAttrCurrentSessions,
@@ -508,7 +527,7 @@ var Definition = &spec.Cluster{
 			Fields: []spec.Field{
 				{ID: 0, Name: "WebRtcSessionId", Type: spec.Type{Name: "WebRtcTransportDefinitions.WebRTCSessionID", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 1, Name: "Sdp", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 2, Name: "IceServers", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "WebRtcTransportDefinitions.ICEServerStruct", Kind: spec.KindStruct, Struct: ICEServerStructDef}}}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 10", Max: &spec.Bound{Int: 10}}},
+				{ID: 2, Name: "IceServers", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "WebRtcTransportDefinitions.ICEServerStruct", Kind: spec.KindStruct, Struct: defICEServerStruct}}}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 10", Max: &spec.Bound{Int: 10}}},
 				{ID: 3, Name: "IceTransportPolicy", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 16", Max: &spec.Bound{Int: 16}}},
 			},
 			Decode: decodeOfferRequest,
@@ -531,7 +550,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
 				{ID: 0, Name: "WebRtcSessionId", Type: spec.Type{Name: "WebRtcTransportDefinitions.WebRTCSessionID", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 1, Name: "IceCandidates", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "WebRtcTransportDefinitions.ICECandidateStruct", Kind: spec.KindStruct, Struct: ICECandidateStructDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
+				{ID: 1, Name: "IceCandidates", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "WebRtcTransportDefinitions.ICECandidateStruct", Kind: spec.KindStruct, Struct: defICECandidateStruct}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 			},
 			Decode: decodeIceCandidatesRequest,
 		},
@@ -549,4 +568,19 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the WebRtcTransportRequestor cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		at = atV1_6
+	case "1.7":
+		at = atV1_7
+	}
+	return at
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

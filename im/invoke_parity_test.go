@@ -18,6 +18,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -302,6 +304,9 @@ type batchDispatcher struct {
 	results []InvokeResult
 	idx     int
 }
+
+// Version implements [im.Dispatcher].
+func (*batchDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (b *batchDispatcher) Read(_ context.Context, subject contract.Subject, p ConcreteAttributePath) []ReadResult {
 	return []ReadResult{{Path: p, Status: contract.StatusSuccess}}

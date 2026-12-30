@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // filterMonitor is a server a package outside the module's cluster tree
@@ -41,7 +42,7 @@ func (f filterMonitor) Replaced(at uint32) error {
 // A server outside the cluster tree commits a host set made by two of its
 // setters once: one change, one data-version advance.
 func ExampleServer_Begin() {
-	srv, err := specserver.New(hepa.Definition, specserver.Selection{
+	srv, err := specserver.New(hepa.Definition(versiontest.Profile()), specserver.Selection{
 		Features:   uint32(hepa.FeatureCondition),
 		Attributes: []datatype.AttributeID{hepa.AttrLastChangedTime},
 	}, specserver.Config{Unimplemented: true})

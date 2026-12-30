@@ -123,6 +123,7 @@ below) the declaration is:
 ```go
 dev, err := device.NewElectricalSensor(ctx, device.Options{
 	StableKey: device.StringKey("zendure:" + sn), Name: name, Vendor: "Zendure", DeviceKey: device.KeyOf(sn),
+	Surface: policies, // the node's: node.SurfacePolicies{Version: node.Matter16}
 },
 	powertopologydef.Declare{Features: powertopologydef.FeatureNodeTopology},
 	electricalpowermeasurementdef.Declare{Features: electricalpowermeasurementdef.FeatureAlternatingCurrent,
@@ -190,7 +191,7 @@ one:
 
 ```go
 uid := "4f1c…" // read from the device itself
-dev, err := device.New(ctx, device.OnOffLightType(), device.Options{StableKey: key},
+dev, err := device.New(ctx, device.OnOffLightType(policies.Version.Profile()), device.Options{StableKey: key, Surface: policies},
 	bridgeddevicebasicinformationdef.Declare{
 		Initial: bridgeddevicebasicinformationdef.Patch{UniqueId: &uid},
 	})

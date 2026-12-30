@@ -20,7 +20,7 @@ import (
 // report. Remove of its key drops the record and is no error — the key was
 // declared — and Forget drops it too; a key never declared stays unknown.
 func TestSurfaceWithheldRecordClearedByRemoveAndForget(t *testing.T) {
-	low := surface.Policies{Level: "1.4.2"}
+	low := surface.Policies{Version: surface.Matter16, Level: "1.4.2"}
 	closure := func() node.Endpoint {
 		d, err := device.NewClosure(context.Background(), device.Options{StableKey: endpoint.StringKey("closure"), Name: "closure", Surface: low},
 			closurecontroldef.Declare{Features: closurecontroldef.FeaturePositioning})

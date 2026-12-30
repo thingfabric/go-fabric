@@ -117,8 +117,8 @@ func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 		return nil, err
 	}
 	cs.exchanges, err = exchange.NewManager(l, exchange.Config{
-		Clock: n.cfg.Clock, Logger: n.logger, Retransmitted: n.retransmitted,
-		LocalParameters: responderSessionParams(n.cfg.Network.TCP, n.cfg.Limits.MaxPathsPerInvoke, n.cfg.Sessions),
+		Version: n.version, Clock: n.cfg.Clock, Logger: n.logger, Retransmitted: n.retransmitted,
+		LocalParameters: responderSessionParams(n.version, n.cfg.Network.TCP, n.cfg.Limits.MaxPathsPerInvoke, n.cfg.Sessions),
 		// A session given up because an exchange this stack opened went
 		// unanswered may leave a camera's requestor lost
 		// ([Node.clientPeerLost], #590 item 2).
@@ -514,7 +514,7 @@ func (n *Node) Bindings() *BindingManager { return n.bindings }
 
 // newBindings builds the binding manager over the node.
 func (n *Node) newBindings() (*BindingManager, error) {
-	cfg := binding.Config{Topology: nodeTopology{n}, Logger: n.logger, Interaction: interaction.Config{Logger: n.logger, Clock: n.cfg.Clock}}
+	cfg := binding.Config{Version: n.version, Topology: nodeTopology{n}, Logger: n.logger, Interaction: interaction.Config{Logger: n.logger, Clock: n.cfg.Clock}}
 	// A group entry resolves through the node's group sender: the target
 	// invokes without an endpoint, suppressResponse forced.
 	cfg.Groups = binding.GroupSenderFunc(func(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) (binding.GroupTarget, error) {
@@ -668,7 +668,7 @@ func (n *Node) persistBindings(ctx context.Context, t *endpoint.Topology) error 
 			}
 			if !n.bindSync.persisted[b] {
 				key := bindingKey(ep)
-				if err := b.Persist(ctx, n.persisted.bindingConfig(context.WithoutCancel(ctx), key)); err != nil {
+				if err := b.Persist(ctx, n.persisted.bindingConfig(context.WithoutCancel(ctx), n.version, key)); err != nil {
 					n.logger.WarnContext(ctx, "binding.restore", slog.String("key", key), slog.Any("err", err))
 					if n.bindSync.persisted == nil {
 						n.bindSync.persisted = map[*mattercore.Binding]bool{}

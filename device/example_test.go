@@ -11,6 +11,7 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/device"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // Example declares the light of docs/getting-started/device.md and watches
@@ -20,7 +21,7 @@ import (
 // real lamp.
 func Example() {
 	ctx := context.Background()
-	light, err := device.NewOnOffLight(ctx, device.Options{StableKey: device.StringKey("light-1"), Name: "Desk lamp"})
+	light, err := device.NewOnOffLight(ctx, device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("light-1"), Name: "Desk lamp"})
 	if err != nil {
 		fmt.Println(err)
 		return

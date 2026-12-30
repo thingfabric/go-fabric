@@ -88,7 +88,7 @@ const gencommFeatureTC = uint32(gencommdef.FeatureTermsAndConditions)
 
 // gencommInstTC is the definition bound to the TC feature: the five TC
 // attributes and SetTCAcknowledgements with its response.
-var gencommInstTC = mustInstance(gencommdef.Definition, specserver.Selection{Features: gencommFeatureTC})
+var gencommInstTC = derived(gencommdef.Definition, specserver.Selection{Features: gencommFeatureTC})
 
 // gencommTCAttrs are the attributes the feature gates, the ones a change
 // of the acceptance or the requirement reports.

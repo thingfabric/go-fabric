@@ -14,19 +14,25 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"thingfabric.dev/go-fabric/script/versioninput"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden files")
 
-var loadOnce = sync.OnceValues(func() (*generator, error) {
+var loadOnce = sync.OnceValues(func() (versions, error) {
 	root, err := moduleRoot()
 	if err != nil {
 		return nil, err
 	}
-	return newGenerator(root)
+	inputs, err := versioninput.Read(root)
+	if err != nil {
+		return nil, err
+	}
+	return newVersions(root, inputs)
 })
 
-func testGenerator(t *testing.T) *generator {
+func testGenerator(t *testing.T) versions {
 	t.Helper()
 	g, err := loadOnce()
 	if err != nil {
@@ -69,6 +75,32 @@ func TestGolden(t *testing.T) {
 	}
 }
 
+// TestPreviewListIsCurrent fails when the committed list of the identifiers
+// only a preview version has is not the generator's.
+func TestPreviewListIsCurrent(t *testing.T) {
+	t.Parallel()
+	root, err := moduleRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	inputs, err := versioninput.Read(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := testGenerator(t).all(committed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := previewAPI(root, inputs, files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, versioninput.PreviewAPIDir, want.File)
+	if got, err := os.ReadFile(path); err != nil || !bytes.Equal(got, want.Source) { //nolint:gosec // a committed file of this module
+		t.Errorf("%s is stale: run go run ./script/devicegen", path)
+	}
+}
+
 // TestCommittedFilesAreCurrent fails when a committed generated file under
 // device/ is not what the generator makes of parity/schema.json now — a
 // snapshot refreshed, or the generator changed, without regenerating (make
@@ -81,7 +113,7 @@ func TestCommittedFilesAreCurrent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	files, err := g.all()
+	files, err := g.all(committed)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +147,7 @@ func TestEveryDeviceTypeIsListed(t *testing.T) {
 		t.Error("committed is not sorted and unique")
 	}
 	inSnapshot := map[string]bool{}
-	for _, dt := range g.snap.DeviceTypes {
+	for _, dt := range g[0].snap.DeviceTypes {
 		inSnapshot[dt.Name] = true
 		_, ex := excluded[dt.Name]
 		in := slices.Contains(committed, dt.Name)
@@ -194,7 +226,7 @@ func TestNames(t *testing.T) {
 	}
 	for in, want := range map[string]string{"/devices/dimmable-light.ts": "DimmableLight", "/endpoints/root.ts": "RootNode", "/endpoints/aggregator.ts": "Aggregator", "/endpoints/power-source.ts": "PowerSource"} {
 		g := testGenerator(t)
-		if got := matterjsPath(g.snap.deviceType(want)); !strings.HasSuffix(got, in) {
+		if got := matterjsPath(g[0].snap.deviceType(want)); !strings.HasSuffix(got, in) {
 			t.Errorf("matterjsPath(%s) = %s", want, got)
 		}
 	}
@@ -314,13 +346,13 @@ func TestRequirementLost(t *testing.T) {
 	} {
 		s := base()
 		tc.mutate(s)
-		g := &generator{snap: s, defs: map[string]bool{}}
+		g := versions{&generator{snap: s, defs: map[string]bool{}}}
 		if _, err := g.generate("T"); err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: %v, want %q", name, err, tc.want)
 		}
 	}
 	s := base()
-	g := &generator{snap: s, defs: map[string]bool{}}
+	g := versions{&generator{snap: s, defs: map[string]bool{}}}
 	if _, err := g.generate("Nope"); err == nil {
 		t.Error("an unknown device type generated")
 	}
@@ -337,7 +369,7 @@ func TestRequirementLost(t *testing.T) {
 	if !errors.Is(func() error {
 		s := base()
 		s.Clusters = nil
-		_, err := (&generator{snap: s}).generate("T")
+		_, err := versions{&generator{snap: s}}.generate("T")
 		return err
 	}(), errRequirementLost) {
 		t.Error("an unknown cluster does not wrap errRequirementLost")
@@ -347,9 +379,6 @@ func TestRequirementLost(t *testing.T) {
 	}
 	if _, err := parseSnapshot([]byte(`{`)); err == nil {
 		t.Error("a broken snapshot parsed")
-	}
-	if _, err := loadSnapshot(filepath.Join(t.TempDir(), "none.json")); err == nil {
-		t.Error("a missing snapshot loaded")
 	}
 }
 
@@ -377,7 +406,7 @@ func TestSyntheticElements(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g := &generator{snap: s, defs: map[string]bool{"c": true}}
+	g := versions{&generator{snap: s, defs: map[string]bool{"c": true}}}
 	o, err := g.generate("T")
 	if err != nil {
 		t.Fatal(err)
@@ -392,7 +421,7 @@ func TestSyntheticElements(t *testing.T) {
 		`Composition: schema.CompositionFullFamily`,
 		`Conditions: []schema.Condition{schema.ConditionActive}`,
 		`ID: 0x001D, Name: "Descriptor"`,
-		`Definition: cdef.Definition`,
+		`Definition: cdef.Definition(p)`,
 		`func (d *T) C() *cdef.Server { return accessor[cdef.Server](d.Device) }`,
 	} {
 		if !strings.Contains(src, want) {
@@ -407,7 +436,7 @@ func TestSyntheticElements(t *testing.T) {
 	}
 	// An accessor that would shadow a Device method is refused.
 	s.Clusters[0].Name = "Spec"
-	g.defs = map[string]bool{"spec": true}
+	g[0].defs = map[string]bool{"spec": true}
 	if _, err := g.generate("T"); err == nil || !strings.Contains(err.Error(), "shadows") {
 		t.Errorf("shadowing accessor: %v", err)
 	}

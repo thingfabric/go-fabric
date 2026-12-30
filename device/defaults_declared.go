@@ -111,7 +111,8 @@ func newPumpServer(b defaultBuild) (contract.ClusterServer, error) {
 		return nil, notServed(fmt.Errorf("pump: %w", errNoPort))
 	}
 	cfg := pump.Config{
-		Source: d.StateSource, Features: pumpdef.Feature(b.opts.Features), Attributes: slices.Clone(b.opts.Attributes),
+		Version: b.version,
+		Source:  d.StateSource, Features: pumpdef.Feature(b.opts.Features), Attributes: slices.Clone(b.opts.Attributes),
 		Events: slices.Clone(b.opts.Events), Logger: b.logger,
 	}
 	// A limit the declaration's Initial sets is in the selection whether
@@ -134,7 +135,8 @@ func newValveServer(b defaultBuild) (contract.ClusterServer, error) {
 		return nil, notServed(fmt.Errorf("valve: %w", errNoPort))
 	}
 	cfg := valve.Config{
-		Source: d.StateSource, Events: slices.Clone(b.opts.Events),
+		Version: b.version,
+		Source:  d.StateSource, Events: slices.Clone(b.opts.Events),
 		Features: valvedef.Feature(b.opts.Features), Attributes: slices.Clone(b.opts.Attributes),
 		Logger: b.logger,
 	}
@@ -155,7 +157,7 @@ func newModeSelectServer(b defaultBuild) (contract.ClusterServer, error) {
 		return nil, notServed(fmt.Errorf("modeselect: %w", errNoPort))
 	}
 	hostState(b.initial)
-	return modeselect.New(modeselect.Config{Source: d.ModeSource})
+	return modeselect.New(modeselect.Config{Version: b.version, Source: d.ModeSource})
 }
 
 // newServiceAreaServer is the module's ServiceArea server
@@ -167,6 +169,7 @@ func newServiceAreaServer(b defaultBuild) (contract.ClusterServer, error) {
 		return nil, notServed(fmt.Errorf("servicearea: %w", errNoPort))
 	}
 	cfg := servicearea.Config{
+		Version:  b.version,
 		Features: sadef.Feature(b.opts.Features), Selector: d.Selector, Skipper: d.Skipper,
 		CurrentArea:      slices.Contains(b.opts.Attributes, sadef.AttrCurrentArea),
 		EstimatedEndTime: slices.Contains(b.opts.Attributes, sadef.AttrEstimatedEndTime),
@@ -189,7 +192,7 @@ func newClosureControlServer(b defaultBuild) (contract.ClusterServer, error) {
 	if d.Mover == nil {
 		return nil, notServed(fmt.Errorf("closurecontrol: %w", errNoPort))
 	}
-	srv, err := closure.NewControl(closure.ControlConfig{Features: ccldef.Feature(b.opts.Features), Mover: d.Mover})
+	srv, err := closure.NewControl(closure.ControlConfig{Version: b.version, Features: ccldef.Feature(b.opts.Features), Mover: d.Mover})
 	if errors.Is(err, closure.ErrFeatures) {
 		return nil, notServed(err)
 	}
@@ -205,6 +208,7 @@ func newClosureDimensionServer(b defaultBuild) (contract.ClusterServer, error) {
 		return nil, notServed(fmt.Errorf("closuredimension: %w", errNoPort))
 	}
 	cfg := closure.DimensionConfig{
+		Version:  b.version,
 		Features: cddef.Feature(b.opts.Features), Handler: d.DimensionHandler,
 		Clock: b.clock,
 	}
@@ -221,6 +225,7 @@ func newTemperatureControlServer(b defaultBuild) (contract.ClusterServer, error)
 		return nil, notServed(fmt.Errorf("temperaturecontrol: %w", errNoPort))
 	}
 	cfg := thermo.TemperatureControlConfig{
+		Version:  b.version,
 		Features: tcdef.Feature(b.opts.Features), Setter: d.TemperatureSetter,
 	}
 	fillThermoTemperatureControlConfig(&cfg, b.initial)
@@ -236,6 +241,7 @@ func newMicrowaveControlServer(b defaultBuild) (contract.ClusterServer, error) {
 		return nil, notServed(fmt.Errorf("microwaveovencontrol: %w", errNoPort))
 	}
 	cfg := appliance.MicrowaveConfig{
+		Version:  b.version,
 		Features: mwocdef.Feature(b.opts.Features), Oven: d.Oven,
 		Commands: slices.Clone(b.opts.Commands),
 	}
@@ -253,7 +259,7 @@ func newMicrowaveModeServer(b defaultBuild) (contract.ClusterServer, error) {
 		return nil, notServed(errors.New("device: microwaveovenmode: the declaration's Initial carries no SupportedModes"))
 	}
 	delete(b.initial, modeAttrSupportedModes)
-	cfg := modebase.Config{SupportedModes: modeOptionsOf(v), Features: modebase.Feature(b.opts.Features), Logger: b.logger}
+	cfg := modebase.Config{Version: b.version, SupportedModes: modeOptionsOf(v), Features: modebase.Feature(b.opts.Features), Logger: b.logger}
 	if m, ok := consume8(b.initial, modeAttrCurrentMode); ok {
 		cfg.CurrentMode = m
 	}
@@ -268,7 +274,7 @@ func newWaterHeaterServer(b defaultBuild) (contract.ClusterServer, error) {
 	if d.Booster == nil {
 		return nil, notServed(fmt.Errorf("waterheatermanagement: %w", errNoPort))
 	}
-	cfg := energy.WaterHeaterConfig{Features: whmgdef.Feature(b.opts.Features), Booster: d.Booster}
+	cfg := energy.WaterHeaterConfig{Version: b.version, Features: whmgdef.Feature(b.opts.Features), Booster: d.Booster}
 	fillEnergyWaterHeaterConfig(&cfg, b.initial)
 	return energy.NewWaterHeaterManagement(cfg)
 }
@@ -282,6 +288,7 @@ func newDeviceEnergyManagementServer(b defaultBuild) (contract.ClusterServer, er
 		return nil, notServed(fmt.Errorf("deviceenergymanagement: %w", errNoPort))
 	}
 	cfg := energy.DeviceEnergyConfig{
+		Version:  b.version,
 		Features: demdef.Feature(b.opts.Features), Manager: d.DemManager, Clock: b.clock,
 	}
 	fillEnergyDeviceEnergyConfig(&cfg, b.initial)
@@ -296,7 +303,7 @@ func newDryerControlsServer(b defaultBuild) (contract.ClusterServer, error) {
 	if _, ok := b.initial[ldcdef.AttrSupportedDrynessLevels]; !ok {
 		return nil, notServed(errors.New("device: laundrydryercontrols: the declaration's Initial carries no SupportedDrynessLevels"))
 	}
-	cfg := appliance.DryerConfig{}
+	cfg := appliance.DryerConfig{Version: b.version}
 	fillApplianceDryerConfig(&cfg, b.initial)
 	return appliance.NewLaundryDryerControls(cfg)
 }
@@ -311,7 +318,8 @@ func newSmokeCoAlarmServer(b defaultBuild) (contract.ClusterServer, error) {
 	}
 	hostState(b.initial)
 	return alarm.New(alarm.Config{
-		Source: d.StateSource, Features: smokedef.Feature(b.opts.Features), Attributes: slices.Clone(b.opts.Attributes),
+		Version: b.version,
+		Source:  d.StateSource, Features: smokedef.Feature(b.opts.Features), Attributes: slices.Clone(b.opts.Attributes),
 		Logger: b.logger,
 	})
 }
@@ -328,6 +336,7 @@ func newCommodityTariffServer(b defaultBuild) (contract.ClusterServer, error) {
 		clk = sourceClock{Clock: b.clock, now: d.TimeSource.Now}
 	}
 	srv, err := energy.NewCommodityTariff(energy.CommodityTariffConfig{
+		Version:  b.version,
 		Features: ctdef.Feature(b.opts.Features), Clock: clk, ClockDeclared: d.TimeSource != nil,
 		SyncInterval: tariffSyncInterval,
 	})
@@ -364,6 +373,7 @@ func (c sourceClock) Now() time.Time { return c.now() }
 // ChangeEvent feature; the host sets StateValue through the typed Set.
 func newBooleanStateServer(b defaultBuild) (contract.ClusterServer, error) {
 	return measurement.NewHeldBooleanState(measurement.HeldBooleanStateConfig{
+		Version:  b.version,
 		Features: bsdef.Feature(b.opts.Features),
 	})
 }
@@ -373,7 +383,7 @@ func newBooleanStateServer(b defaultBuild) (contract.ClusterServer, error) {
 // declaration's Initial; a selection whose lists it lacks keeps the
 // generated server.
 func newEnergyPreferenceServer(b defaultBuild) (contract.ClusterServer, error) {
-	cfg := energy.PreferenceConfig{Features: epdef.Feature(b.opts.Features)}
+	cfg := energy.PreferenceConfig{Version: b.version, Features: epdef.Feature(b.opts.Features)}
 	fillEnergyPreferenceConfig(&cfg, b.initial)
 	srv, err := energy.NewEnergyPreference(cfg)
 	if err != nil {

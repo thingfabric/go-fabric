@@ -57,6 +57,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 
@@ -146,7 +147,7 @@ func auxEntry(fabric datatype.FabricIndex, endpoints []datatype.EndpointNumber, 
 // (AccessControlServer.ts #syncAuxAcl :503-537).
 func TestAccessControlAuxiliaryEventsPerChangedFabric(t *testing.T) {
 	t.Parallel()
-	acl, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
+	acl, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: newFakeStore()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +186,7 @@ const wireAuthModeGroup = 3
 
 func TestAccessControlAuxiliarySplitsProviderEntries(t *testing.T) {
 	t.Parallel()
-	acl, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
+	acl, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: newFakeStore()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -235,8 +236,9 @@ func TestAccessControlAuxiliarySplitsProviderEntries(t *testing.T) {
 func TestAccessControlAuxiliarySplitsByTheConfiguredLimits(t *testing.T) {
 	t.Parallel()
 	acl, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{
-		Store:  newFakeStore(),
-		Limits: core.AccessControlLimits{SubjectsPerEntry: 8, TargetsPerEntry: 8},
+		Version: versiontest.Profile(),
+		Store:   newFakeStore(),
+		Limits:  core.AccessControlLimits{SubjectsPerEntry: 8, TargetsPerEntry: 8},
 	})
 	if err != nil {
 		t.Fatal(err)

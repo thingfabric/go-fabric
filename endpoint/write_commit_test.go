@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 
@@ -122,7 +123,7 @@ func TestAttributePathStatusAnswersAsReadDoes(t *testing.T) {
 // Datasource.ts:1672-1673 at 2fc8945be).
 func TestTwoAttributeDataOfOneClusterAdvanceTwice(t *testing.T) {
 	t.Parallel()
-	light, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Bridged: true})
+	light, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting, Bridged: true})
 	if err != nil {
 		t.Fatal(err)
 	}

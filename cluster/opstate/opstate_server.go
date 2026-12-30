@@ -78,6 +78,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Device types built on these clusters (laundry-washer.element.ts,
@@ -224,6 +226,9 @@ type CommandHandler interface {
 // Config carries the construction parameters for [NewOperationalState],
 // [NewRvcOperationalState] and [NewOvenCavityOperationalState].
 type Config struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Handler takes the commands in Commands; required when Commands is
 	// not empty.
 	Handler CommandHandler
@@ -285,11 +290,12 @@ var (
 
 // variant is what distinguishes OperationalState from its RVC derivation.
 type variant struct {
-	def         *spec.Cluster
-	commands    Command
-	states      *spec.Enum // the derivation's OperationalStateEnum
-	errors      *spec.Enum // the derivation's ErrorStateEnum
-	deviceTypes []datatype.DeviceTypeID
+	define   func(*schema.VersionProfile) *spec.Cluster
+	commands Command
+	// defineStates and defineErrors are the derivation's
+	// OperationalStateEnum and ErrorStateEnum.
+	defineStates, defineErrors func(*schema.VersionProfile) *spec.Enum
+	deviceTypes                []datatype.DeviceTypeID
 	// phases, when set, are the only PhaseList entries the derivation
 	// allows at construction.
 	phases []string
@@ -298,41 +304,53 @@ type variant struct {
 	// OperationalStateUtils.
 	pause, resume, goHome func(State) ErrorID
 	gen                   generated
+	// def, states and errors are the three at the server's version ([variant.at]).
+	def            *spec.Cluster
+	states, errors *spec.Enum
+}
+
+// at is v with its definitions in p's version.
+func (v variant) at(p *schema.VersionProfile) (variant, error) {
+	if v.def = v.define(p); v.def == nil {
+		return v, specserver.ErrNoDefinition
+	}
+	v.states, v.errors = v.defineStates(p), v.defineErrors(p)
+	return v, nil
 }
 
 var (
 	baseVariant = variant{
-		def:         opdef.Definition,
-		commands:    CommandPause | CommandStop | CommandStart | CommandResume,
-		states:      opdef.OperationalStateEnumDef,
-		errors:      opdef.ErrorStateEnumDef,
-		deviceTypes: []datatype.DeviceTypeID{DeviceTypeLaundryWasher, DeviceTypeDishwasher, DeviceTypeLaundryDryer, DeviceTypeMicrowaveOven},
-		pause:       assertPause,
-		resume:      assertResume,
-		gen:         opGenerated,
+		define:       opdef.Definition,
+		commands:     CommandPause | CommandStop | CommandStart | CommandResume,
+		defineStates: opdef.OperationalStateEnumDef,
+		defineErrors: opdef.ErrorStateEnumDef,
+		deviceTypes:  []datatype.DeviceTypeID{DeviceTypeLaundryWasher, DeviceTypeDishwasher, DeviceTypeLaundryDryer, DeviceTypeMicrowaveOven},
+		pause:        assertPause,
+		resume:       assertResume,
+		gen:          opGenerated,
 	}
 	rvcVariant = variant{
-		def:         rvcdef.Definition,
-		commands:    CommandPause | CommandResume | CommandGoHome,
-		states:      rvcdef.OperationalStateEnumDef,
-		errors:      rvcdef.ErrorStateEnumDef,
-		deviceTypes: []datatype.DeviceTypeID{DeviceTypeRoboticVacuumCleaner},
-		pause:       assertRvcPause,
-		resume:      assertRvcResume,
-		goHome:      assertRvcGoHome,
-		gen:         rvcGenerated,
+		define:       rvcdef.Definition,
+		commands:     CommandPause | CommandResume | CommandGoHome,
+		defineStates: rvcdef.OperationalStateEnumDef,
+		defineErrors: rvcdef.ErrorStateEnumDef,
+		deviceTypes:  []datatype.DeviceTypeID{DeviceTypeRoboticVacuumCleaner},
+		pause:        assertRvcPause,
+		resume:       assertRvcResume,
+		goHome:       assertRvcGoHome,
+		gen:          rvcGenerated,
 	}
 	// ovenVariant: Pause and Resume are "X"; Start and Stop keep their
 	// base conformance (ovencavityoperationalstate.CmdStart "O", CmdStop
 	// "Start, O").
 	ovenVariant = variant{
-		def:         ovendef.Definition,
-		commands:    CommandStop | CommandStart,
-		states:      opdef.OperationalStateEnumDef,
-		errors:      opdef.ErrorStateEnumDef,
-		deviceTypes: []datatype.DeviceTypeID{DeviceTypeTemperatureControlledCabinet},
-		phases:      OvenCavityPhases,
-		gen:         ovenGenerated,
+		define:       ovendef.Definition,
+		commands:     CommandStop | CommandStart,
+		defineStates: opdef.OperationalStateEnumDef,
+		defineErrors: opdef.ErrorStateEnumDef,
+		deviceTypes:  []datatype.DeviceTypeID{DeviceTypeTemperatureControlledCabinet},
+		phases:       OvenCavityPhases,
+		gen:          ovenGenerated,
 	}
 )
 
@@ -561,18 +579,35 @@ func (s *Server) MatterClose(ctx context.Context) error {
 func (*Server) MatterStart(context.Context) error { return nil }
 
 // NewOperationalState builds an OperationalState (0x0060) server.
-func NewOperationalState(cfg Config) (*Server, error) { return newServer(baseVariant, cfg) }
+func NewOperationalState(cfg Config) (*Server, error) {
+	if err := versiondef.Check(cfg.Version, "opstate.Config"); err != nil {
+		return nil, err
+	}
+	return newServer(baseVariant, cfg)
+}
 
 // NewRvcOperationalState builds an RvcOperationalState (0x0061) server.
-func NewRvcOperationalState(cfg Config) (*Server, error) { return newServer(rvcVariant, cfg) }
+func NewRvcOperationalState(cfg Config) (*Server, error) {
+	if err := versiondef.Check(cfg.Version, "opstate.Config"); err != nil {
+		return nil, err
+	}
+	return newServer(rvcVariant, cfg)
+}
 
 // NewOvenCavityOperationalState builds an OvenCavityOperationalState
 // (0x0048) server. Its PhaseList may hold only [OvenCavityPhases].
 func NewOvenCavityOperationalState(cfg Config) (*Server, error) {
+	if err := versiondef.Check(cfg.Version, "opstate.Config"); err != nil {
+		return nil, err
+	}
 	return newServer(ovenVariant, cfg)
 }
 
 func newServer(v variant, cfg Config) (*Server, error) {
+	v, err := v.at(cfg.Version)
+	if err != nil {
+		return nil, fmt.Errorf("opstate: %w", err)
+	}
 	cmds, err := commandSet(cfg.Commands)
 	if err != nil {
 		return nil, err
@@ -739,18 +774,6 @@ func syncedPhase(phases []string, current *uint8) *uint8 {
 	}
 	return clonePtr(current)
 }
-
-// Revision returns OperationalState's revision from its generated
-// definition.
-func Revision() uint16 { return opdef.Revision }
-
-// RvcRevision returns RvcOperationalState's revision from its generated
-// definition.
-func RvcRevision() uint16 { return rvcdef.Revision }
-
-// OvenCavityRevision returns OvenCavityOperationalState's revision from its
-// generated definition.
-func OvenCavityRevision() uint16 { return ovendef.Revision }
 
 func (s *Server) tracker() *contract.DataVersionTracker {
 	return &s.embedded

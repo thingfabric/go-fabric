@@ -14,6 +14,7 @@ import (
 
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/sigma"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // mdnsTestConfig is the smallest configuration New accepts, on its own
@@ -21,6 +22,7 @@ import (
 func mdnsTestConfig(t *testing.T) Config {
 	t.Helper()
 	return Config{
+		Surface:            surface.Policies{Version: surface.Matter16},
 		Network:            Network{Listen: "127.0.0.1:0", PreferIPv4: true},
 		Commissioning:      Commissioning{Passcode: 20202021, Discriminator: 3840, PBKDFIterations: 1000, Salt: []byte("SPAKE2P Key Salt")},
 		ProductDescription: ProductDescription{VendorID: 0xFFF1, ProductID: 0x8001},

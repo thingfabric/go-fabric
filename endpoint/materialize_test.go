@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // --- fakes ---
@@ -85,6 +86,7 @@ func TestClusterServersNilEndpoint(t *testing.T) {
 func TestClusterServersMomentarySwitch(t *testing.T) {
 	t.Parallel()
 	ep := &Endpoint{
+		Version:     versiontest.Profile(),
 		ID:          17,
 		Measurement: fakeMomentarySwitchSource{supportsLong: true},
 	}
@@ -101,8 +103,9 @@ func TestClusterServersMomentarySwitch(t *testing.T) {
 func TestClusterServersRootReturnsNil(t *testing.T) {
 	t.Parallel()
 	ep := &Endpoint{
-		ID:     0,
-		Source: fakeSource{servers: []contract.ClusterServer{fakeServer{id: 0x1234}}},
+		Version: versiontest.Profile(),
+		ID:      0,
+		Source:  fakeSource{servers: []contract.ClusterServer{fakeServer{id: 0x1234}}},
 	}
 	if got := ClusterServers(ep); got != nil {
 		t.Errorf("ClusterServers(root) = %v, want nil", got)
@@ -114,8 +117,9 @@ func TestClusterServersFromSource(t *testing.T) {
 	t.Parallel()
 	sentinel := fakeServer{id: 0x1234}
 	ep := &Endpoint{
-		ID:     2,
-		Source: fakeSource{servers: []contract.ClusterServer{sentinel}},
+		Version: versiontest.Profile(),
+		ID:      2,
+		Source:  fakeSource{servers: []contract.ClusterServer{sentinel}},
 	}
 
 	first := ClusterServers(ep)
@@ -136,6 +140,7 @@ func TestClusterServersFromSource(t *testing.T) {
 func TestClusterServersFromMeasurement(t *testing.T) {
 	t.Parallel()
 	ep := &Endpoint{
+		Version:     versiontest.Profile(),
 		ID:          2,
 		Measurement: fakeBoolMeasurement{},
 	}
@@ -151,7 +156,7 @@ func TestClusterServersFromMeasurement(t *testing.T) {
 func TestClusterServersBothNilReturnsNil(t *testing.T) {
 	t.Parallel()
 	// Use ID >= 2 (bridged range) to avoid taking the root/aggregator branch.
-	ep := &Endpoint{ID: 3}
+	ep := &Endpoint{Version: versiontest.Profile(), ID: 3}
 	if got := ClusterServers(ep); got != nil {
 		t.Errorf("ClusterServers(no source/measurement) = %v, want nil", got)
 	}
@@ -162,13 +167,13 @@ func TestClusterServersBothNilReturnsNil(t *testing.T) {
 // generated schema table and not from a constant, so that a regenerated
 // schema with another revision changes what is served.
 // The lookup goes via `deviceTypeRevision(0x0013)` →
-// `schema.DeviceTypeRevision(0x13)`.
+// `schema.VersionProfile.DeviceTypeRevision(0x13)`.
 func TestBridgedNodeRevisionFromSchema(t *testing.T) {
 	t.Parallel()
 	// matter.js's BridgedNode has revision 3 (DeviceTypeList default,
 	// bridged-node.element.ts:20 at 2fc8945be); the generated schema lookup
 	// must match.
-	got := deviceTypeRevision(matterDeviceTypeBridgedNode)
+	got := deviceTypeRevision(versiontest.Profile(), matterDeviceTypeBridgedNode)
 	if got == 1 {
 		// `deviceTypeRevision` falls back to 1 when the schema entry
 		// is missing — that would be a regression. Schema codegen must
@@ -188,7 +193,7 @@ func TestBridgedNodeRevisionFromSchema(t *testing.T) {
 func TestClusterServersBridgedNodeHostTypeListedOnce(t *testing.T) {
 	t.Parallel()
 	dt := uint16(matterDeviceTypeBridgedNode)
-	a, err := New(newInternalFakeStore(), Config{VendorID: 1, ProductID: 1}, nil)
+	a, err := New(newInternalFakeStore(), Config{Version: versiontest.Profile(), VendorID: 1, ProductID: 1}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
@@ -31,7 +32,7 @@ func TestDeviceLoadStatusIsWiredAndCounts(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newReachabilityBridge(t, nil)
-		gd := mustNew(mattercore.NewGeneralDiagnostics(mattercore.GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot}))
+		gd := mustNew(mattercore.NewGeneralDiagnostics(mattercore.GeneralDiagnosticsConfig{Version: versiontest.Profile(), BootReason: gendiagdef.BootReasonPowerOnReboot}))
 		mustAttachRoot(t, b, []contract.ClusterServer{gd})
 
 		if attrs := gd.MatterDescribe().Attributes; !contains(attrs, 0x000A) {
@@ -40,7 +41,7 @@ func TestDeviceLoadStatusIsWiredAndCounts(t *testing.T) {
 		b.load.imReceived.Add(5)
 		b.load.imSent.Add(3)
 		b.load.subscriptionsSucceeded.Add(2)
-		mgr := newSpiedManager(subscription.Config{}, func(context.Context, *subscription.Subscription, []im.ConcreteAttributePath) {}, nil)
+		mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, func(context.Context, *subscription.Subscription, []im.ConcreteAttributePath) {}, nil)
 		if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 			PeerNodeID: 1, SessionID: 9, MaxIntervalCeiling: 60,
 			AttributePaths: []im.ConcreteAttributePath{{Endpoint: 0, Cluster: 0x28, Attribute: 5, HasEndpoint: true, HasCluster: true, HasAttribute: true}},
@@ -100,9 +101,9 @@ func contains[T ~uint32](ids []T, id T) bool {
 // fabric (index 0) counts none for the fabric.
 func TestDeviceLoadCountsPerFabric(t *testing.T) {
 	t.Parallel()
-	b := &Bridge{}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 	b.sessions = sessionTable{7: {1, 0x1111}, 8: {2, 0x2222}}
-	mgr := newSpiedManager(subscription.Config{}, func(context.Context, *subscription.Subscription, []im.ConcreteAttributePath) {}, nil)
+	mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, func(context.Context, *subscription.Subscription, []im.ConcreteAttributePath) {}, nil)
 	for _, s := range []struct {
 		session uint16
 		fabric  datatype.FabricIndex
@@ -148,7 +149,7 @@ func TestDeviceLoadClamps(t *testing.T) {
 			t.Errorf("clampUint32(%#x) = %#x, want %#x", c.n, got, c.want)
 		}
 	}
-	b := &Bridge{}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 	b.load.imSent.Add(1 << 32)
 	if got := b.DeviceLoad(1).TotalInteractionModelMessagesSent; got != 0xFFFF_FFFF {
 		t.Errorf("TotalInteractionModelMessagesSent at 2^32 = %#x, want the maximum", got)

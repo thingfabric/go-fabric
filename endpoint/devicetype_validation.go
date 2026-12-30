@@ -179,7 +179,7 @@ func topologyTree(t *Topology) DeviceTypeTree {
 			byNumber[parent].parts = append(byNumber[parent].parts, s.ep.ID)
 		}
 	}
-	tree := DeviceTypeTree{Endpoints: make([]DeviceTypeSubject, 0, len(subjects)), NodeConditions: assembledNodeConditions(t.CommissionsOverBLE)}
+	tree := DeviceTypeTree{Version: t.Version, Endpoints: make([]DeviceTypeSubject, 0, len(subjects)), NodeConditions: assembledNodeConditions(t.CommissionsOverBLE)}
 	for _, s := range subjects {
 		tree.Endpoints = append(tree.Endpoints, s)
 	}
@@ -280,11 +280,11 @@ func (s *assembledSubject) ServerClusterShape(clusterID datatype.ClusterID) (Clu
 	}
 	sh := ClusterShape{
 		FeaturesKnown: true, AttributesKnown: true, CommandsKnown: true, EventsKnown: true,
-		Attributes:       typedIDs[datatype.AttributeID](GlobalList(srv, spec.AttrAttributeList)),
-		AcceptedCommands: typedIDs[datatype.CommandID](GlobalList(srv, spec.AttrAcceptedCommandList)),
+		Attributes:       typedIDs[datatype.AttributeID](GlobalList(s.ep.Version, srv, spec.AttrAttributeList)),
+		AcceptedCommands: typedIDs[datatype.CommandID](GlobalList(s.ep.Version, srv, spec.AttrAcceptedCommandList)),
 	}
-	sh.FeatureMap = featureMapOf(srv)
-	sh.Events = srv.MatterDescribe().Events
+	sh.FeatureMap = servedFeatureMap(s.ep.Version, srv)
+	sh.Events = describe(s.ep.Version, srv).Events
 	if u, ok := srv.(specserver.CommandImplementationReporter); ok {
 		sh.UnimplementedCommands = u.UnimplementedMandatoryCommands()
 	}
@@ -643,7 +643,7 @@ func withUnimplemented(t *Topology, all []DeviceTypeViolation) []DeviceTypeViola
 			out = append(out, all[i])
 			i++
 		}
-		out = append(out, unimplementedOf(s)...)
+		out = append(out, unimplementedOf(spec.DefinitionsOf(t.Version), s)...)
 	}
 	return append(out, all[i:]...)
 }

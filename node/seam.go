@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/facadeseam"
 	"thingfabric.dev/go-fabric/internal/nodeseam"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
+	"thingfabric.dev/go-fabric/secure/operational"
 )
 
 // setSpecificationVersion is cluster/core's hook (internal/coreseam, form
@@ -43,4 +44,5 @@ var (
 
 func init() {
 	nodeseam.UseSpecificationVersion = func(c *Config, version uint32) { c.specificationVersion = version }
+	nodeseam.Sessions = func(n *Node) *operational.Manager { return n.sec.sessions }
 }

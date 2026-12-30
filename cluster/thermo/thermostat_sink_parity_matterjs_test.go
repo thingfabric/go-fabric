@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // sinkCall is one call a recordingSink saw.
@@ -65,7 +66,7 @@ func (r *recordingThermoSink) recorded() []sinkCall {
 }
 
 func newSinkHeatCool(sink thermo.Sink) *thermo.ThermostatServer {
-	cfg := thermo.DefaultThermostatConfig() // HEAT+COOL+AUTO, heat 2000, cool 2600, deadband 2.0 °C
+	cfg := thermo.DefaultThermostatConfig(versiontest.Profile()) // HEAT+COOL+AUTO, heat 2000, cool 2600, deadband 2.0 °C
 	cfg.Sink = sink
 	return mustServer(thermo.NewThermostat(cfg))
 }
@@ -245,6 +246,7 @@ func TestUnchangedValueDoesNotCallTheSink(t *testing.T) {
 
 	coolSink := &recordingThermoSink{}
 	cfg := thermo.ThermostatConfig{
+		Version:                 versiontest.Profile(),
 		Features:                tdef.FeatureCooling,
 		AbsMinCoolSetpointLimit: 1600,
 		AbsMaxCoolSetpointLimit: 3200,

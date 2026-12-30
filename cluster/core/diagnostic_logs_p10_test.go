@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	diaglogsdef "thingfabric.dev/go-fabric/cluster/spec/diagnosticlogs"
 )
@@ -38,7 +39,7 @@ func (quiesceCollectorP10) StartLogCollection(context.Context, diaglogsdef.Inten
 // served.
 func TestDiagLogsRequestWhileQuiescingIsBusy(t *testing.T) {
 	t.Parallel()
-	d := mustNew(NewDiagnosticLogs(DiagnosticLogsConfig{Collector: quiesceCollectorP10{}, BDX: true}))
+	d := mustNew(NewDiagnosticLogs(DiagnosticLogsConfig{Version: versiontest.Profile(), Collector: quiesceCollectorP10{}, BDX: true}))
 	_, end, free := d.claimTransfer(context.Background())
 	if !free {
 		t.Fatal("a new server's transfer slot is taken")

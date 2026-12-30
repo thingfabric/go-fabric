@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/secure/setup"
 )
@@ -38,12 +39,12 @@ func TestObserveInvokes(t *testing.T) {
 		t.Fatal(err)
 	}
 	applier := &otaApplier{vendorID: testVendorID, productID: testProductID, dir: filepath.Join(dir, "ota"), logger: logger}
-	actions, err := mattercore.NewActions(mattercore.ActionsConfig{Host: newFleet().actions})
+	actions, err := mattercore.NewActions(mattercore.ActionsConfig{Version: versiontest.Profile(), Host: newFleet(at16).actions})
 	if err != nil {
 		t.Fatal(err)
 	}
 	const passcode, discriminator = 20202021, 3840
-	cfg := nodeConfig(flags{dbPath: filepath.Join(dir, "daemon.db"), listen: "127.0.0.1:0", label: "reference-daemon", salt: "go-fabric-ref-salt", iterations: 1000},
+	cfg := nodeConfig(flags{dbPath: filepath.Join(dir, "daemon.db"), listen: "127.0.0.1:0", label: "reference-daemon", salt: "go-fabric-ref-salt", iterations: 1000}, at16,
 		passcode, discriminator, node.TCPConfig{}, applier, actions, logger)
 	if cfg.HandlerContext, err = observeInvokes(file, logger); err != nil {
 		t.Fatal(err)

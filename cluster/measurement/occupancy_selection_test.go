@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // changingOccupancy states a selection that a later call changes.
@@ -37,7 +38,7 @@ func TestOccupancySelectionIsResolvedAtConstruction(t *testing.T) {
 	t.Parallel()
 	src := &changingOccupancy{}
 	src.detectors.Store(uint32(occdef.FeatureRadar))
-	srv, err := measurement.SourcedOccupancy(src)
+	srv, err := measurement.SourcedOccupancy(versiontest.Profile(), src)
 	if err != nil {
 		t.Fatal(err)
 	}

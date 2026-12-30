@@ -2,7 +2,7 @@
   {
     "file": "notes/parity/by_design.md",
     "tree": "matterjs-server",
-    "line": 133,
+    "line": 135,
     "citation": "camera-controller.ts:133",
     "at": "9df552b",
     "error": "file not found"
@@ -10,7 +10,7 @@
   {
     "file": "notes/parity/by_design.md",
     "tree": "matterjs-server",
-    "line": 144,
+    "line": 146,
     "citation": "NetworkClient.ts:35",
     "at": "9df552b",
     "error": "file not found"
@@ -18,7 +18,7 @@
   {
     "file": "notes/parity/by_design.md",
     "tree": "matterjs-server",
-    "line": 145,
+    "line": 147,
     "citation": "ClientEventEmitter.ts:45-74",
     "at": "9df552b",
     "error": "file not found"
@@ -26,7 +26,7 @@
   {
     "file": "notes/parity/by_design.md",
     "tree": "matterjs-server",
-    "line": 146,
+    "line": 148,
     "citation": "LogDestination.ts:77-91",
     "at": "9df552b",
     "error": "file not found"
@@ -34,7 +34,7 @@
   {
     "file": "notes/parity/by_design.md",
     "tree": "matterjs-server",
-    "line": 152,
+    "line": 154,
     "citation": "PeerSet.ts:218",
     "at": "9df552b",
     "error": "file not found"
@@ -42,44 +42,44 @@
   {
     "file": "notes/parity/by_design.md",
     "tree": "matterjs-server",
-    "line": 152,
+    "line": 154,
     "citation": "SessionManager.ts:376",
     "at": "9df552b",
     "error": "file not found"
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 1360,
+    "line": 1442,
     "citation": "packages/protocol/src/interaction/SubscriptionHandler.ts:284",
     "error": "file not found"
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 1391,
+    "line": 1473,
     "citation": "element.ts:568-573",
     "error": "line beyond end of file"
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 1392,
+    "line": 1474,
     "citation": "element.ts:568-573",
     "error": "line beyond end of file"
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 1567,
+    "line": 1649,
     "citation": "aggregator.ts:62",
     "error": "ambiguous"
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 3136,
+    "line": 3218,
     "citation": "endpoints/bridged-node.ts:39-73",
     "error": "ambiguous"
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 5107,
+    "line": 5191,
     "citation": "BleScanner.ts:46-52",
     "at": "862ad75f",
     "error": "ambiguous"

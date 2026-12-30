@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/light"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
@@ -50,7 +51,7 @@ func currentMireds(t *testing.T, srv *light.ColorControlServer) uint16 {
 // reported state.
 func TestColorControl_WriteThrough_WriterCalledOnce(t *testing.T) {
 	t.Parallel()
-	cfg := light.DefaultConfig() // min=153 max=500, initial=370
+	cfg := light.DefaultConfig(versiontest.Profile()) // min=153 max=500, initial=370
 	srv := mustServer(light.New(cfg))
 	w := &fakeColorTemperatureWriter{}
 	srv.SetWriter(w)
@@ -80,7 +81,7 @@ func TestColorControl_WriteThrough_WriterCalledOnce(t *testing.T) {
 // CurrentColorTemperatureMireds is left unchanged (old value).
 func TestColorControl_WriteThrough_WriterError(t *testing.T) {
 	t.Parallel()
-	cfg := light.DefaultConfig() // initial=370
+	cfg := light.DefaultConfig(versiontest.Profile()) // initial=370
 	srv := mustServer(light.New(cfg))
 	sentinel := errors.New("device rejected write")
 	w := &fakeColorTemperatureWriter{injectErr: sentinel}
@@ -112,7 +113,7 @@ func TestColorControl_WriteThrough_WriterError(t *testing.T) {
 // to the writer and stored as state.
 func TestColorControl_WriteThrough_Clamping(t *testing.T) {
 	t.Parallel()
-	cfg := light.DefaultConfig() // min=153 max=500
+	cfg := light.DefaultConfig(versiontest.Profile()) // min=153 max=500
 
 	cases := []struct {
 		name       string
@@ -157,7 +158,7 @@ func TestColorControl_WriteThrough_Clamping(t *testing.T) {
 // (nil, nil) on a MoveToColorTemperature command.
 func TestColorControl_WriteThrough_NoWriter(t *testing.T) {
 	t.Parallel()
-	cfg := light.DefaultConfig()
+	cfg := light.DefaultConfig(versiontest.Profile())
 	srv := mustServer(light.New(cfg))
 	// No SetWriter call — writer is nil.
 
@@ -180,7 +181,7 @@ func TestColorControl_WriteThrough_NoWriter(t *testing.T) {
 // proceed without error (no panic, state updated).
 func TestColorControl_WriteThrough_SetWriterNil(t *testing.T) {
 	t.Parallel()
-	cfg := light.DefaultConfig()
+	cfg := light.DefaultConfig(versiontest.Profile())
 	srv := mustServer(light.New(cfg))
 	w := &fakeColorTemperatureWriter{}
 	srv.SetWriter(w)
@@ -205,7 +206,7 @@ func TestColorControl_WriteThrough_SetWriterNil(t *testing.T) {
 // a set undefined bit is CONSTRAINT_ERROR (TC-CC-6.5 step 0a).
 func TestColorControlOptionsWritable(t *testing.T) {
 	t.Parallel()
-	s := mustServer(light.New(light.DefaultConfig()))
+	s := mustServer(light.New(light.DefaultConfig(versiontest.Profile())))
 	if _, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrOptions, uint8(1)); err != nil {
 		t.Fatalf("write Options 1: %v", err)
 	}

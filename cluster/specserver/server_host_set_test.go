@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -28,7 +29,7 @@ func TestSetAttributesJudgesBoundsAgainstItsOwnPatch(t *testing.T) {
 	t.Parallel()
 	newSrv := func(t *testing.T) *specserver.Server {
 		t.Helper()
-		s, err := specserver.New(tm.Definition, specserver.Selection{}, specserver.Config{Initial: map[datatype.AttributeID]any{
+		s, err := specserver.New(tm.Definition(versiontest.Profile()), specserver.Selection{}, specserver.Config{Initial: map[datatype.AttributeID]any{
 			tm.AttrMinMeasuredValue: int16(0), tm.AttrMaxMeasuredValue: int16(50), tm.AttrMeasuredValue: int16(20),
 		}})
 		if err != nil {
@@ -56,7 +57,7 @@ func TestSetAttributesJudgesBoundsAgainstItsOwnPatch(t *testing.T) {
 	if v, _ := s.Value(tm.AttrMinMeasuredValue); v != int16(0) {
 		t.Errorf("a refused patch stored MinMeasuredValue %v, want the old 0", v)
 	}
-	if _, err := specserver.New(tm.Definition, specserver.Selection{}, specserver.Config{Initial: map[datatype.AttributeID]any{
+	if _, err := specserver.New(tm.Definition(versiontest.Profile()), specserver.Selection{}, specserver.Config{Initial: map[datatype.AttributeID]any{
 		tm.AttrMinMeasuredValue: int16(100), tm.AttrMaxMeasuredValue: int16(200), tm.AttrMeasuredValue: int16(20),
 	}}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("the same state as Initial: %v, want ErrInvalidValue", err)
@@ -75,7 +76,7 @@ func TestSetAttributesJudgesBoundsAgainstItsOwnPatch(t *testing.T) {
 // float64, every value up to 2^62 + 512 would pass.
 func TestIntegerBoundsCompareExactly(t *testing.T) {
 	t.Parallel()
-	s, err := specserver.New(eem.Definition, specserver.Selection{Features: uint32(eem.FeatureImportedEnergy | eem.FeatureCumulativeEnergy)}, specserver.Config{})
+	s, err := specserver.New(eem.Definition(versiontest.Profile()), specserver.Selection{Features: uint32(eem.FeatureImportedEnergy | eem.FeatureCumulativeEnergy)}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}

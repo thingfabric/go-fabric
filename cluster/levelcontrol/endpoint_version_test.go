@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // servedEndpoint serves a LevelControl server on a bridged endpoint behind
@@ -33,11 +34,12 @@ type servedEndpoint struct {
 // serve puts srv on bridged endpoint 2 beside the root and an Aggregator.
 func serve(t *testing.T, srv contract.ClusterServer) servedEndpoint {
 	t.Helper()
-	ep := &endpoint.Endpoint{ID: 2, DeviceType: 0x0101}
+	ep := &endpoint.Endpoint{Version: versiontest.Profile(), ID: 2, DeviceType: 0x0101}
 	ep.PublishClusterServers([]contract.ClusterServer{srv})
 	return servedEndpoint{
 		d: endpoint.NewTopologyDispatcher(&endpoint.Topology{
-			Endpoints: []*endpoint.Endpoint{{ID: 0}, {ID: 1, Aggregator: true, DeviceType: 0x000E}, ep},
+			Version:   versiontest.Profile(),
+			Endpoints: []*endpoint.Endpoint{{Version: versiontest.Profile(), ID: 0}, {Version: versiontest.Profile(), ID: 1, Aggregator: true, DeviceType: 0x000E}, ep},
 			VendorID:  0xFFF1, ProductID: 0x8000,
 		}),
 		ep: ep,

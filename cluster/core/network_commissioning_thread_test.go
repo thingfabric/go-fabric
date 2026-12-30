@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/thread"
 )
 
@@ -118,7 +119,7 @@ func threadStatusOf(t *testing.T, err error) contract.Status {
 
 func newThreadNC(t *testing.T, br *simBorderRouter, armed *bool, crumbs *[]uint64) *ThreadNetworkCommissioning {
 	t.Helper()
-	n, err := NewThreadNetworkCommissioning(context.Background(), ThreadNetworkCommissioningConfig{BorderRouter: br})
+	n, err := NewThreadNetworkCommissioning(context.Background(), ThreadNetworkCommissioningConfig{Version: versiontest.Profile(), BorderRouter: br})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +187,7 @@ func TestThreadNetworkCommissioningAttributes(t *testing.T) {
 		max(datatype.PrivilegeOperate, n.MatterDescribe().WritePrivilege[netcommAttrInterfaceEnabled]) == 0 {
 		t.Error("the plumbing does not answer")
 	}
-	if _, err := NewThreadNetworkCommissioning(context.Background(), ThreadNetworkCommissioningConfig{}); err == nil {
+	if _, err := NewThreadNetworkCommissioning(context.Background(), ThreadNetworkCommissioningConfig{Version: versiontest.Profile()}); err == nil {
 		t.Error("no border router was accepted")
 	}
 }
@@ -469,7 +470,7 @@ func TestThreadConstructorReturnsBorderRouterErrors(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			br := failingReadBorderRouter{simBorderRouter: &simBorderRouter{}, versionErr: c.versionErr, datasetErr: c.datasetErr}
-			_, err := NewThreadNetworkCommissioning(context.Background(), ThreadNetworkCommissioningConfig{BorderRouter: br})
+			_, err := NewThreadNetworkCommissioning(context.Background(), ThreadNetworkCommissioningConfig{Version: versiontest.Profile(), BorderRouter: br})
 			switch {
 			case c.wantErr == nil && err != nil:
 				t.Fatalf("err = %v, want success", err)

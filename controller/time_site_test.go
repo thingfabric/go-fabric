@@ -29,7 +29,7 @@ import (
 // zoneDevice is a device that takes a time zone.
 var zoneDevice = fabrictest.Topology{Configure: func(cfg *node.Config) {
 	cfg.TimeSynchronization = node.TimeSynchronizationFeatures{Features: tsdef.FeatureTimeZone}
-	cfg.Surface = surface.Policies{Extensions: surface.NewExtensions("BD-chip-TimeSynchronization-Features")}
+	cfg.Surface = surface.Policies{Version: surface.Matter16, Extensions: surface.NewExtensions("BD-chip-TimeSynchronization-Features")}
 }}
 
 // nodeTime is what a node says of its time, read from it.

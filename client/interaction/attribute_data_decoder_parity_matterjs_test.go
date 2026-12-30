@@ -23,6 +23,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -133,7 +134,7 @@ func adReport(t *testing.T, entries ...adEntry) []byte {
 // returns the report.
 func adAssemble(t *testing.T, payloads ...[]byte) *Report {
 	t.Helper()
-	a := newAssembler(slog.New(slog.DiscardHandler))
+	a := newAssembler(nil, versiontest.Profile(), slog.New(slog.DiscardHandler))
 	for _, p := range payloads {
 		rd, err := decodeReport(p)
 		if err != nil {

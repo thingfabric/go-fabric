@@ -15,7 +15,9 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 var _ = spec.Register
@@ -24,38 +26,49 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	spectest.CheckDefinition(t, Definition)
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckDefinition(t, p, Definition(p))
+	}
 }
 
 // TestConstantsMatchTheDefinition holds the generated constants
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckFeatures[Feature](t, Definition, FeatureHumanActivity, FeatureObjectCounting, FeatureObjectIdentification, FeatureSoundIdentification, FeaturePredictedActivity)
-	for _, f := range []spec.FeatureBit{FeatureHumanActivity, FeatureObjectCounting, FeatureObjectIdentification, FeatureSoundIdentification, FeaturePredictedActivity} {
-		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
-			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckFeatures[Feature](t, Definition(p), FeatureHumanActivity, FeatureObjectCounting, FeatureObjectIdentification, FeatureSoundIdentification, FeaturePredictedActivity)
+		for _, f := range []spec.FeatureBit{FeatureHumanActivity, FeatureObjectCounting, FeatureObjectIdentification, FeatureSoundIdentification, FeaturePredictedActivity} {
+			if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+				t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+			}
 		}
+		spectest.CheckStruct[AmbientContextTypeStruct](t, AmbientContextTypeStructDef(p))
+		spectest.CheckStruct[Semtag](t, SemtagDef(p))
+		spectest.CheckEnum[Namespace](t, NamespaceDef(p), NamespaceCommonClosure, NamespaceCommonCompassDirection, NamespaceCommonCompassLocation, NamespaceCommonDirection, NamespaceCommonLevel, NamespaceCommonLocation, NamespaceCommonNumber, NamespaceCommonPosition, NamespaceElectricalMeasurement, NamespaceCommodityTariffChronology, NamespaceCommodityTariffCommodity, NamespaceLaundry, NamespacePowerSource, NamespaceCommonAreaNamespace, NamespaceCommonLandmarkNamespace, NamespaceCommonRelativePosition, NamespaceCommodityTariffFlow, NamespaceRefrigerator, NamespaceRoomAirConditioner, NamespaceSwitches, NamespaceClosure, NamespaceClosurePanel, NamespaceClosureCovering, NamespaceClosureWindow, NamespaceClosureCabinet, NamespaceIdentifiedObject, NamespaceIdentifiedSound, NamespaceIdentifiedHumanActivity)
+		spectest.CheckStruct[HoldTimeLimitsStruct](t, HoldTimeLimitsStructDef(p))
+		spectest.CheckStruct[ObjectCountConfigStruct](t, ObjectCountConfigStructDef(p))
+		spectest.CheckStruct[PredictedActivityStruct](t, PredictedActivityStructDef(p))
 	}
-	spectest.CheckEnum[Namespace](t, NamespaceDef, NamespaceCommonClosure, NamespaceCommonCompassDirection, NamespaceCommonCompassLocation, NamespaceCommonDirection, NamespaceCommonLevel, NamespaceCommonLocation, NamespaceCommonNumber, NamespaceCommonPosition, NamespaceElectricalMeasurement, NamespaceCommodityTariffChronology, NamespaceCommodityTariffCommodity, NamespaceLaundry, NamespacePowerSource, NamespaceCommonAreaNamespace, NamespaceCommonLandmarkNamespace, NamespaceCommonRelativePosition, NamespaceCommodityTariffFlow, NamespaceRefrigerator, NamespaceRoomAirConditioner, NamespaceSwitches, NamespaceClosure, NamespaceClosurePanel, NamespaceClosureCovering, NamespaceClosureWindow, NamespaceClosureCabinet, NamespaceIdentifiedObject, NamespaceIdentifiedSound, NamespaceIdentifiedHumanActivity)
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	spectest.RoundTrip(t, AmbientContextTypeStruct{AmbientContextSensed: spectest.Ptr([]Semtag{Semtag{MfgCode: spec.ValueOf(datatype.VendorID(1)), NamespaceId: Namespace(1), Tag: uint8(1), Label: spectest.Ptr(spec.ValueOf("x"))}})}, spec.DecodeStruct[AmbientContextTypeStruct])
-	spectest.RoundTrip(t, Semtag{MfgCode: spec.ValueOf(datatype.VendorID(1)), NamespaceId: Namespace(1), Tag: uint8(1), Label: spectest.Ptr(spec.ValueOf("x"))}, spec.DecodeStruct[Semtag])
-	spectest.RoundTrip(t, HoldTimeLimitsStruct{HoldTimeMin: spectest.Ptr(uint16(1)), HoldTimeMax: spectest.Ptr(uint16(1)), HoldTimeDefault: spectest.Ptr(uint16(1))}, spec.DecodeStruct[HoldTimeLimitsStruct])
-	spectest.RoundTrip(t, ObjectCountConfigStruct{CountingObject: spectest.Ptr(Semtag{MfgCode: spec.ValueOf(datatype.VendorID(1)), NamespaceId: Namespace(1), Tag: uint8(1), Label: spectest.Ptr(spec.ValueOf("x"))}), ObjectCountThreshold: spectest.Ptr(uint16(1))}, spec.DecodeStruct[ObjectCountConfigStruct])
-	spectest.RoundTrip(t, PredictedActivityStruct{StartTimestamp: spectest.Ptr(uint32(1)), EndTimestamp: spectest.Ptr(uint32(1)), AmbientContextType: spectest.Ptr([]Semtag{Semtag{MfgCode: spec.ValueOf(datatype.VendorID(1)), NamespaceId: Namespace(1), Tag: uint8(1), Label: spectest.Ptr(spec.ValueOf("x"))}}), CrowdDetected: spectest.Ptr(true), CrowdCount: spectest.Ptr(uint8(1)), Confidence: spectest.Ptr(uint8(1))}, spec.DecodeStruct[PredictedActivityStruct])
-	spectest.RoundTripEvent(t, Definition, EventAmbientContextDetectStarted, AmbientContextDetectStartedEvent{AmbientContextDetected: spectest.Ptr(AmbientContextTypeStruct{AmbientContextSensed: spectest.Ptr([]Semtag{Semtag{MfgCode: spec.ValueOf(datatype.VendorID(1)), NamespaceId: Namespace(1), Tag: uint8(1), Label: spectest.Ptr(spec.ValueOf("x"))}})}), ObjectCountThresholdReached: spectest.Ptr(true), ObjectCount: spectest.Ptr(uint16(1))})
-	spectest.RoundTripEvent(t, Definition, EventAmbientContextDetectEnded, AmbientContextDetectEndedEvent{EventStartTimePos: spectest.Ptr(uint64(1)), EventStartTimeSys: spectest.Ptr(uint64(1))})
-	spectest.RoundTripAttribute(t, Definition, AttrAmbientContextType, spec.List[AmbientContextTypeStruct]([]AmbientContextTypeStruct{AmbientContextTypeStruct{AmbientContextSensed: spectest.Ptr([]Semtag{Semtag{MfgCode: spec.ValueOf(datatype.VendorID(1)), NamespaceId: Namespace(1), Tag: uint8(1), Label: spectest.Ptr(spec.ValueOf("x"))}})}}))
-	spectest.RoundTripAttribute(t, Definition, AttrAmbientContextTypeSupported, spec.List[Semtag]([]Semtag{Semtag{MfgCode: spec.ValueOf(datatype.VendorID(1)), NamespaceId: Namespace(1), Tag: uint8(1), Label: spectest.Ptr(spec.ValueOf("x"))}}))
-	spectest.RoundTripAttribute(t, Definition, AttrObjectCountConfig, ObjectCountConfigStruct{CountingObject: spectest.Ptr(Semtag{MfgCode: spec.ValueOf(datatype.VendorID(1)), NamespaceId: Namespace(1), Tag: uint8(1), Label: spectest.Ptr(spec.ValueOf("x"))}), ObjectCountThreshold: spectest.Ptr(uint16(1))})
-	spectest.RoundTripAttribute(t, Definition, AttrHoldTimeLimits, HoldTimeLimitsStruct{HoldTimeMin: spectest.Ptr(uint16(1)), HoldTimeMax: spectest.Ptr(uint16(1)), HoldTimeDefault: spectest.Ptr(uint16(1))})
-	spectest.RoundTripAttribute(t, Definition, AttrPredictedActivity, spec.List[PredictedActivityStruct]([]PredictedActivityStruct{PredictedActivityStruct{StartTimestamp: spectest.Ptr(uint32(1)), EndTimestamp: spectest.Ptr(uint32(1)), AmbientContextType: spectest.Ptr([]Semtag{Semtag{MfgCode: spec.ValueOf(datatype.VendorID(1)), NamespaceId: Namespace(1), Tag: uint8(1), Label: spectest.Ptr(spec.ValueOf("x"))}}), CrowdDetected: spectest.Ptr(true), CrowdCount: spectest.Ptr(uint8(1)), Confidence: spectest.Ptr(uint8(1))}}))
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.RoundTrip(t, AmbientContextTypeStruct{AmbientContextSensed: spectest.Ptr([]Semtag{Semtag{MfgCode: spec.ValueOf(datatype.VendorID(1)), NamespaceId: Namespace(1), Tag: uint8(1), Label: spectest.Ptr(spec.ValueOf("x"))}})}, spec.DecodeStruct[AmbientContextTypeStruct])
+		spectest.RoundTrip(t, Semtag{MfgCode: spec.ValueOf(datatype.VendorID(1)), NamespaceId: Namespace(1), Tag: uint8(1), Label: spectest.Ptr(spec.ValueOf("x"))}, spec.DecodeStruct[Semtag])
+		spectest.RoundTrip(t, HoldTimeLimitsStruct{HoldTimeMin: spectest.Ptr(uint16(1)), HoldTimeMax: spectest.Ptr(uint16(1)), HoldTimeDefault: spectest.Ptr(uint16(1))}, spec.DecodeStruct[HoldTimeLimitsStruct])
+		spectest.RoundTrip(t, ObjectCountConfigStruct{CountingObject: spectest.Ptr(Semtag{MfgCode: spec.ValueOf(datatype.VendorID(1)), NamespaceId: Namespace(1), Tag: uint8(1), Label: spectest.Ptr(spec.ValueOf("x"))}), ObjectCountThreshold: spectest.Ptr(uint16(1))}, spec.DecodeStruct[ObjectCountConfigStruct])
+		spectest.RoundTrip(t, PredictedActivityStruct{StartTimestamp: spectest.Ptr(uint32(1)), EndTimestamp: spectest.Ptr(uint32(1)), AmbientContextType: spectest.Ptr([]Semtag{Semtag{MfgCode: spec.ValueOf(datatype.VendorID(1)), NamespaceId: Namespace(1), Tag: uint8(1), Label: spectest.Ptr(spec.ValueOf("x"))}}), CrowdDetected: spectest.Ptr(true), CrowdCount: spectest.Ptr(uint8(1)), Confidence: spectest.Ptr(uint8(1))}, spec.DecodeStruct[PredictedActivityStruct])
+		spectest.RoundTripEvent(t, Definition(p), EventAmbientContextDetectStarted, AmbientContextDetectStartedEvent{AmbientContextDetected: spectest.Ptr(AmbientContextTypeStruct{AmbientContextSensed: spectest.Ptr([]Semtag{Semtag{MfgCode: spec.ValueOf(datatype.VendorID(1)), NamespaceId: Namespace(1), Tag: uint8(1), Label: spectest.Ptr(spec.ValueOf("x"))}})}), ObjectCountThresholdReached: spectest.Ptr(true), ObjectCount: spectest.Ptr(uint16(1))})
+		spectest.RoundTripEvent(t, Definition(p), EventAmbientContextDetectEnded, AmbientContextDetectEndedEvent{EventStartTimePos: spectest.Ptr(uint64(1)), EventStartTimeSys: spectest.Ptr(uint64(1))})
+		spectest.RoundTripAttribute(t, Definition(p), AttrAmbientContextType, spec.List[AmbientContextTypeStruct]([]AmbientContextTypeStruct{AmbientContextTypeStruct{AmbientContextSensed: spectest.Ptr([]Semtag{Semtag{MfgCode: spec.ValueOf(datatype.VendorID(1)), NamespaceId: Namespace(1), Tag: uint8(1), Label: spectest.Ptr(spec.ValueOf("x"))}})}}))
+		spectest.RoundTripAttribute(t, Definition(p), AttrAmbientContextTypeSupported, spec.List[Semtag]([]Semtag{Semtag{MfgCode: spec.ValueOf(datatype.VendorID(1)), NamespaceId: Namespace(1), Tag: uint8(1), Label: spectest.Ptr(spec.ValueOf("x"))}}))
+		spectest.RoundTripAttribute(t, Definition(p), AttrObjectCountConfig, ObjectCountConfigStruct{CountingObject: spectest.Ptr(Semtag{MfgCode: spec.ValueOf(datatype.VendorID(1)), NamespaceId: Namespace(1), Tag: uint8(1), Label: spectest.Ptr(spec.ValueOf("x"))}), ObjectCountThreshold: spectest.Ptr(uint16(1))})
+		spectest.RoundTripAttribute(t, Definition(p), AttrHoldTimeLimits, HoldTimeLimitsStruct{HoldTimeMin: spectest.Ptr(uint16(1)), HoldTimeMax: spectest.Ptr(uint16(1)), HoldTimeDefault: spectest.Ptr(uint16(1))})
+		spectest.RoundTripAttribute(t, Definition(p), AttrPredictedActivity, spec.List[PredictedActivityStruct]([]PredictedActivityStruct{PredictedActivityStruct{StartTimestamp: spectest.Ptr(uint32(1)), EndTimestamp: spectest.Ptr(uint32(1)), AmbientContextType: spectest.Ptr([]Semtag{Semtag{MfgCode: spec.ValueOf(datatype.VendorID(1)), NamespaceId: Namespace(1), Tag: uint8(1), Label: spectest.Ptr(spec.ValueOf("x"))}}), CrowdDetected: spectest.Ptr(true), CrowdCount: spectest.Ptr(uint8(1)), Confidence: spectest.Ptr(uint8(1))}}))
+	}
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -83,7 +96,7 @@ func TestTypedServer(t *testing.T) {
 	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
 		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
-	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +105,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("the typed server does not hold its server")
 	}
 	// A server of another cluster is refused, never typed as this one.
-	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +157,7 @@ func TestTypedServer(t *testing.T) {
 	stored := sample.AttributeValues()
 	var device State
 	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
-	peer, absent := StateFrom(spectest.WireValues(t, stored))
+	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.7")), stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
 	// FromAttributeValues reads but does not store fails here.

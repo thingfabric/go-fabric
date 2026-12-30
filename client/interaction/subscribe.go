@@ -321,7 +321,7 @@ func (c *Interaction) subscribeOnce(ctx context.Context, sp tracing.Span, peer e
 		EventFilters:       req.EventFilters,
 		FabricFiltered:     !req.NoFabricFilter,
 		DataVersionFilters: req.DataVersionFilters,
-	}), m.x.Session().MaxPayloadSize())
+	}), m.x.InteractionModelRevision(), m.x.Session().MaxPayloadSize())
 	if err != nil {
 		return nil, err
 	}
@@ -345,8 +345,7 @@ func (c *Interaction) subscribeOnce(ctx context.Context, sp tracing.Span, peer e
 	if err := m.send(ctx, im.OpcodeSubscribeRequest, payload, 0); err != nil {
 		return fail(err)
 	}
-	a := newAssembler(c.log)
-	a.report.Session = m.x.Session()
+	a := newAssembler(m.x.Session(), c.PeerVersion(), c.log)
 	if err := readDataReports(ctx, c.log, m, nil, nil, func(rd *im.ReportData) error { //nolint:contextcheck // Updated gets the handler base, not the subscribe call's ctx
 		a.add(rd)
 		if !rd.MoreChunkedMessages && req.Updated != nil {
@@ -446,11 +445,11 @@ func primesCompactly(req SubscribeRequest, allFiltersSent bool) bool {
 // #encodeReadingRequest may shorten (InteractionMessenger.ts:1262-1269).
 type subscribeRequest im.SubscribeRequest
 
-func (r subscribeRequest) encode(filters []im.DataVersionFilter) ([]byte, error) {
+func (r subscribeRequest) encode(rev datatype.InteractionModelRevision, filters []im.DataVersionFilter) ([]byte, error) {
 	req := im.SubscribeRequest(r)
 	req.DataVersionFilters = filters
 	enc := tlv.NewEncoder()
-	req.MarshalTLV(enc)
+	req.MarshalTLV(enc, rev)
 	return enc.Bytes()
 }
 

@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -20,6 +22,9 @@ import (
 type paseAdoptedACLDispatcher struct {
 	fakeDispatcher
 }
+
+// Version implements [im.Dispatcher].
+func (*paseAdoptedACLDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *paseAdoptedACLDispatcher) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.Privilege) contract.Status {
 	fabricIndex := subject.Fabric

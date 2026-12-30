@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestReportOfAClosedSubscriptionLeavesNoRecords pins the end of a report
@@ -21,7 +22,7 @@ func TestReportOfAClosedSubscriptionLeavesNoRecords(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		const session, exchange = datatype.SessionID(94), datatype.ExchangeID(5)
 		b := newStartedBridge(t)
-		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
+		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil))
 		sub := b.plantTarget(1, subTarget{src: loopbackSrc(), sessionID: session})
 		st := reportStateOf(sub)
 		if _, ok := st.current(); !ok {

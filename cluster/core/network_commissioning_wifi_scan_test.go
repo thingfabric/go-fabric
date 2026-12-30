@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // crowdedScanDriver answers a scan with n access points; the i-th has
@@ -59,7 +60,7 @@ func TestScanNetworksResponseIsBounded(t *testing.T) {
 		return int8(-90 + i), true
 	}
 	for _, directed := range []bool{false, true} {
-		w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Driver: crowdedScanDriver{n: 40, rssi: rssi}})
+		w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Version: versiontest.Profile(), Driver: crowdedScanDriver{n: 40, rssi: rssi}})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -40,6 +40,7 @@ import (
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // countdownHost records the host's calls in order; refuseEffect refuses
@@ -86,7 +87,7 @@ type countdownCase struct {
 func newCountdownCase(t *testing.T) *countdownCase {
 	t.Helper()
 	c := &countdownCase{t: t, host: &countdownHost{}}
-	c.id = mustNew(core.NewIdentify(core.IdentifyConfig{Handler: c.host}))
+	c.id = mustNew(core.NewIdentify(core.IdentifyConfig{Version: versiontest.Profile(), Handler: c.host}))
 	c.id.OnAttributeChange(func(context.Context, contract.Change) { c.report() })
 	return c
 }

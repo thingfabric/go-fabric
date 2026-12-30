@@ -9,6 +9,8 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // The zero contract.Subject is no one, and the node itself
@@ -103,7 +105,7 @@ func TestZeroSubjectIsRefusedByTheSubjectCheck(t *testing.T) {
 func TestZeroSubjectReadsNoEvent(t *testing.T) {
 	t.Parallel()
 	for _, s := range notPeers {
-		auth := EventReadAuthorizer{Checker: &grantingDispatcher{}, Subject: s}
+		auth := EventReadAuthorizer{Version: versiontest.Profile(), Checker: &grantingDispatcher{}, Subject: s}
 		if got := AuthorizeEventReports(context.Background(), auth, []EventReport{plainEventReport()}); len(got) != 0 {
 			t.Errorf("%v: events: %+v, want none", s.AuthMode, got)
 		}
@@ -153,6 +155,9 @@ type recordingACL struct {
 	grant    bool
 	subjects []contract.Subject
 }
+
+// Version implements [im.Dispatcher].
+func (*recordingACL) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *recordingACL) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.Privilege) contract.Status {
 	d.subjects = append(d.subjects, subject)

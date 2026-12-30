@@ -11,6 +11,7 @@ import (
 	padef "thingfabric.dev/go-fabric/cluster/spec/pushavstreamtransport"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -31,7 +32,7 @@ func pushWire(t *testing.T, p *camera.PushTransport, cmd datatype.CommandID, req
 	if err != nil {
 		t.Fatal(err)
 	}
-	fields, ok, err := spec.DecodeRequest(padef.ClusterID, cmd, dec, open)
+	fields, ok, err := spec.DefinitionsOf(versiontest.Profile()).DecodeRequest(padef.ClusterID, cmd, dec, open)
 	if !ok {
 		t.Fatalf("command 0x%02X has no request decoder", cmd)
 	}

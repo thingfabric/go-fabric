@@ -16,6 +16,7 @@ import (
 	"sync"
 
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -25,6 +26,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -37,12 +39,15 @@ import (
 // Two new mandatory attributes since the Matter 1.3 baseline:
 //
 //   - SpecificationVersion (1.0+ but value bumped per spec release) —
-//     advertised as 0x01060100 (Matter 1.6.1.0, [cluster.SpecificationVersion]).
+//     the Matter version's ([BasicInformationConfig].Version).
 //   - ConfigurationVersion (1.5 mandatory) — opaque uint32 the
 //     manufacturer increments when the meta-state of the device
 //     changes meaningfully (e.g. firmware update changes endpoint
 //     topology).
 type BasicInformation struct {
+	// profile is the Matter version the server is built at.
+	profile *schema.VersionProfile
+
 	// mu guards the fields that change after construction: nodeLabel,
 	// location, softwareVersion, softwareString, onPersistentWrite, endpoint
 	// and emitter. ReadAttribute reads the fixed fields under it as well.
@@ -150,8 +155,7 @@ type CapabilityMinimaStruct struct {
 // come from it as well; the node's identity and its persistence hooks are
 // this server's.
 const (
-	basicInfoClusterID       = bidef.ClusterID
-	basicInfoClusterRevision = bidef.Revision
+	basicInfoClusterID = bidef.ClusterID
 
 	basicInfoAttrDataModelRevision    = bidef.AttrDataModelRevision
 	basicInfoAttrVendorName           = bidef.AttrVendorName
@@ -195,13 +199,15 @@ var errBasicInfoUnknown = spec.Errorf(contract.StatusUnsupportedWrite, "core: Ba
 // the Matter BasicInformation attributes; non-empty values pass
 // through to the cluster as-is.
 type BasicInformationConfig struct {
-	DataModelRevision uint16 // Matter §11.1.5.1 — 0 selects 21, the 1.6.x value (matter.js HEAD Specification.ts DATA_MODEL_REVISION)
-	VendorName        string
-	VendorID          datatype.VendorID
-	ProductName       string
-	ProductID         uint16
-	ProductLabel      string
-	ProductURL        string
+	// Version is the profile of the Matter version the node is built at;
+	// required. DataModelRevision and SpecificationVersion are its.
+	Version      *schema.VersionProfile
+	VendorName   string
+	VendorID     datatype.VendorID
+	ProductName  string
+	ProductID    uint16
+	ProductLabel string
+	ProductURL   string
 	// ProductAppearance is served when not nil (an optional attribute,
 	// Rev >= v2); a null PrimaryColor is served as null.
 	ProductAppearance  *bidef.ProductAppearanceStruct
@@ -232,9 +238,15 @@ type BasicInformationConfig struct {
 }
 
 // NewBasicInformation constructs the cluster from cfg. Returns an
-// error when the mandatory fields (VendorID, ProductID) are missing or
-// zero-valued; an empty NodeLabel is the ProductName.
+// error when the mandatory fields (Version, VendorID, ProductID) are missing
+// or zero-valued; an empty NodeLabel is the ProductName.
 func NewBasicInformation(cfg BasicInformationConfig) (*BasicInformation, error) {
+	if err := versiondef.Check(cfg.Version, "core.BasicInformationConfig"); err != nil {
+		return nil, err
+	}
+	if cfg.Version == nil {
+		return nil, errors.New("core: BasicInformationConfig.Version is required")
+	}
 	// VendorID must be a valid device identity: non-zero and within the
 	// CSA-assignable range. Mirrors matter.js
 	// packages/node/src/behaviors/basic-information/basic-information-validators.ts:32
@@ -258,15 +270,6 @@ func NewBasicInformation(cfg BasicInformationConfig) (*BasicInformation, error) 
 	loc := cfg.Location
 	if loc == "" {
 		loc = locationUnset
-	}
-	dmr := cfg.DataModelRevision
-	if dmr == 0 {
-		// matter.js HEAD `packages/model/src/common/Specification.ts`:
-		// `DATA_MODEL_REVISION = 21` (Matter 1.6.x), applied as the
-		// default by BasicInformationServer.ts:initialize
-		// (`setDefault("dataModelRevision", …)`). It must move in lock-step
-		// with SpecificationVersion, which implies it.
-		dmr = 21
 	}
 	maxPaths := cfg.MaxPathsPerInvoke
 	if maxPaths == 0 {
@@ -328,11 +331,12 @@ func NewBasicInformation(cfg BasicInformationConfig) (*BasicInformation, error) 
 		swStr = strconv.FormatUint(uint64(swVersion), 10)
 	}
 	bi := &BasicInformation{
+		profile:           cfg.Version,
 		log:               cmp.Or(cfg.Logger, slog.Default()),
-		dataModelRevision: dmr,
-		// The release this module implements; a test stands in for an
-		// older one through internal/coreseam.SetSpecificationVersion.
-		specVersion:          cluster.SpecificationVersion,
+		dataModelRevision: cfg.Version.DataModelRevision(),
+		// The version's; a test stands in for an older release through
+		// internal/coreseam.SetSpecificationVersion.
+		specVersion:          cfg.Version.SpecificationVersion(),
 		vendorName:           cfg.VendorName,
 		vendorID:             cfg.VendorID,
 		productName:          cfg.ProductName,
@@ -357,7 +361,7 @@ func NewBasicInformation(cfg BasicInformationConfig) (*BasicInformation, error) 
 		maxPathsPerInvoke:    maxPaths,
 	}
 	validateBasicInfoAttributes(cfg, bi.log)
-	bi.def = mustInstance(bidef.Definition, bi.instanceOptions())
+	bi.def = mustInstance(bidef.Definition(cfg.Version), bi.instanceOptions())
 	return bi, nil
 }
 
@@ -404,7 +408,7 @@ func (b *BasicInformation) instanceOptions() specserver.Selection {
 // NewBasicInformation binds it on first use.
 func (b *BasicInformation) inst() *specserver.Elements {
 	if b.def == nil {
-		return mustInstance(bidef.Definition, b.instanceOptions())
+		return mustInstance(bidef.Definition(b.profile), b.instanceOptions())
 	}
 	return b.def
 }
@@ -922,7 +926,7 @@ func (b *BasicInformation) RestoreNodeLabel(s string) error {
 // secret in the model, so the warning shows both values, as matter.js's
 // does for a value outside a secret container.
 func (b *BasicInformation) shortenStored(attrID datatype.AttributeID, s string) string {
-	a := bidef.Definition.Attribute(attrID)
+	a := bidef.Definition(b.profile).Attribute(attrID)
 	if a == nil || !a.Constraint.Max.IsInt() {
 		return s
 	}

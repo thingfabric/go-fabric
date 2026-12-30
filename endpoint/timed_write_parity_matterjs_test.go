@@ -23,6 +23,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 func TestTimedWriteParity(t *testing.T) {
@@ -56,7 +57,7 @@ func TestTimedWriteParity(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			srv := &recordingServer{id: onOff, attrs: []datatype.AttributeID{datatype.AttributeID(onTime)}}
-			d := NewTopologyDispatcher(makeTopology(&Endpoint{ID: 2, Source: recordingSource{srv: srv}}))
+			d := NewTopologyDispatcher(makeTopology(&Endpoint{Version: versiontest.Profile(), ID: 2, Source: recordingSource{srv: srv}}))
 			d.timedWrite = &timedWriteTable{isTimed: timedOnTime}
 			results := d.WriteAuthorized(c.ctx, contract.SubjectOf(c.ctx), c.path, im.AttributeValue{Value: uint16(5)}, c.authorize)
 			if len(results) != len(c.want) {
@@ -74,7 +75,7 @@ func TestTimedWriteParity(t *testing.T) {
 	}
 	// Without the injection the pin's table is in force: OnTime is not timed.
 	srv := &recordingServer{id: onOff, attrs: []datatype.AttributeID{datatype.AttributeID(onTime)}}
-	d := NewTopologyDispatcher(makeTopology(&Endpoint{ID: 2, Source: recordingSource{srv: srv}}))
+	d := NewTopologyDispatcher(makeTopology(&Endpoint{Version: versiontest.Profile(), ID: 2, Source: recordingSource{srv: srv}}))
 	if r := d.Write(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE}), contract.Subject{AuthMode: datatype.AuthModeCASE}, concreteAttrPath(2, datatype.ClusterID(onOff), datatype.AttributeID(onTime)), im.AttributeValue{Value: uint16(5)}); len(r) != 1 || r[0].Status != contract.StatusSuccess {
 		t.Fatalf("untimed write with the schema's table: %+v, want applied", r)
 	}

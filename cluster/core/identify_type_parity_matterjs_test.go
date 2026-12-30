@@ -11,6 +11,7 @@ import (
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestIdentifyTypeIsTheConfiguredOne: matter.js's IdentifyServer sets
@@ -28,9 +29,9 @@ func TestIdentifyTypeIsTheConfiguredOne(t *testing.T) {
 		cfg  core.IdentifyConfig
 		want identifydef.IdentifyTypeEnum
 	}{
-		{"default None", core.IdentifyConfig{}, identifydef.IdentifyTypeNone},
-		{"LightOutput", core.IdentifyConfig{Type: identifydef.IdentifyTypeLightOutput}, identifydef.IdentifyTypeLightOutput},
-		{"Actuator", core.IdentifyConfig{Type: identifydef.IdentifyTypeActuator}, identifydef.IdentifyTypeActuator},
+		{"default None", core.IdentifyConfig{Version: versiontest.Profile()}, identifydef.IdentifyTypeNone},
+		{"LightOutput", core.IdentifyConfig{Version: versiontest.Profile(), Type: identifydef.IdentifyTypeLightOutput}, identifydef.IdentifyTypeLightOutput},
+		{"Actuator", core.IdentifyConfig{Version: versiontest.Profile(), Type: identifydef.IdentifyTypeActuator}, identifydef.IdentifyTypeActuator},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -50,7 +51,7 @@ func TestIdentifyTypeIsTheConfiguredOne(t *testing.T) {
 			}
 		})
 	}
-	if _, err := core.NewIdentify(core.IdentifyConfig{Type: identifydef.IdentifyTypeActuator + 1}); err == nil {
+	if _, err := core.NewIdentify(core.IdentifyConfig{Version: versiontest.Profile(), Type: identifydef.IdentifyTypeActuator + 1}); err == nil {
 		t.Fatal("NewIdentify built IdentifyType 6, outside IdentifyTypeEnum")
 	}
 }

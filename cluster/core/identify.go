@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -22,6 +23,8 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/clockvar"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Identify implements the Matter Identify cluster (0x0003) per Matter
@@ -60,6 +63,12 @@ import (
 // (notes/parity/by_design.md, BD-Matter-Identify-TriggerEffectEverywhere; no
 // public source).
 type Identify struct {
+	// inst is the definition of the version the server is built at, bound to
+	// what it serves.
+	inst *specserver.Elements
+	// profile is the Matter version the server is built at.
+	profile *schema.VersionProfile
+
 	// clock paces the IdentifyTime countdown ([IdentifyConfig].Clock).
 	clock clockvar.Var
 
@@ -163,8 +172,7 @@ type identifyRun struct {
 // read-only IdentifyType come from it as well; the countdown is this
 // server's.
 const (
-	identifyClusterID       = identifydef.ClusterID
-	identifyClusterRevision = identifydef.Revision
+	identifyClusterID = identifydef.ClusterID
 
 	identifyAttrTime = identifydef.AttrIdentifyTime // IdentifyTime  (uint16, RW, default 0)
 	identifyAttrType = identifydef.AttrIdentifyType // IdentifyType  (enum8,  R, default 0/None)
@@ -177,10 +185,13 @@ const (
 // identifyInst is the definition bound to what the server serves: no
 // feature, both attributes, and the optional TriggerEffect, accepted as a
 // no-op.
-var identifyInst = mustInstance(identifydef.Definition, specserver.Selection{Commands: []datatype.CommandID{identifyCmdTriggerEffect}})
+var identifyInst = derived(identifydef.Definition, specserver.Selection{Commands: []datatype.CommandID{identifyCmdTriggerEffect}})
 
 // IdentifyConfig is an Identify server's configuration.
 type IdentifyConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Type is the IdentifyType the server serves: how the device
 	// identifies itself. The zero value is None, matter.js's default —
 	// its IdentifyServer sets None only when the state carries no
@@ -203,10 +214,17 @@ type IdentifyConfig struct {
 // must be bound to the lifetime of the endpoint that hosts it. Call
 // [Identify.Close] when that endpoint goes away.
 func NewIdentify(cfg IdentifyConfig) (*Identify, error) {
+	if err := versiondef.Check(cfg.Version, "core.IdentifyConfig"); err != nil {
+		return nil, err
+	}
+	inst, err := identifyInst.At(cfg.Version)
+	if err != nil {
+		return nil, err
+	}
 	if cfg.Type > identifydef.IdentifyTypeActuator {
 		return nil, fmt.Errorf("core: Identify: IdentifyType %d is not an IdentifyTypeEnum value", cfg.Type)
 	}
-	i := &Identify{identifyType: cfg.Type}
+	i := &Identify{inst: inst, profile: cfg.Version, identifyType: cfg.Type}
 	i.clock.Store(cfg.Clock)
 	i.SetHandler(cfg.Handler)
 	return i, nil
@@ -446,7 +464,7 @@ func (i *Identify) MatterRead(ctx context.Context, attrID datatype.AttributeID) 
 	case identifyAttrType:
 		return uint8(i.identifyType), true
 	case spec.AttrFeatureMap, spec.AttrClusterRevision:
-		return identifyInst.ReadGlobal(attrID)
+		return i.inst.ReadGlobal(attrID)
 	}
 	return nil, false
 }
@@ -459,7 +477,7 @@ func (i *Identify) writeChanged(ctx context.Context, attrID datatype.AttributeID
 	if attrID != identifyAttrTime {
 		// IdentifyType is "R V": UNSUPPORTED_WRITE; any other id
 		// UNSUPPORTED_ATTRIBUTE, as the definition judges them.
-		_, err := identifyInst.ValidateWrite(attrID, value, nil)
+		_, err := i.inst.ValidateWrite(attrID, value, nil)
 		return false, err
 	}
 	t, err := coerceUint16(value)
@@ -572,7 +590,7 @@ func (i *Identify) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, f
 // while a software-driven identify is in progress; clients subscribe
 // to it to render the remaining-time indicator.
 func (i *Identify) MatterDescribe() contract.ClusterDescription {
-	d := identifyInst.MatterDescribe()
+	d := i.inst.MatterDescribe()
 	d.ID = identifyClusterID
 	d.GeneratedCommands = nil
 	d.Reportable = []datatype.AttributeID{identifyAttrTime}
@@ -723,7 +741,7 @@ func (i *Identify) tick(r *identifyRun) (over, zero bool) {
 // every change of IdentifyTime that is not a countdown step at once
 // (IdentifyServer.ts:46-57 at 2fc8945be).
 func (i *Identify) triggerEffect(ctx context.Context, fields any) error {
-	effect, variant := triggerEffectOf(fields)
+	effect, variant := triggerEffectOf(identifydef.EffectVariantEnumDef(i.profile), fields)
 	op := i.opQueue()
 	select {
 	case op <- struct{}{}:
@@ -786,8 +804,9 @@ func (i *Identify) storeIdentifyTime(t uint16) (changed bool) {
 // define is handed over as received, an EffectVariant it does not define
 // becomes Default. Mirrors matter.js
 // packages/node/src/behaviors/identify/IdentifyServer.ts:157-180
-// (triggerEffect) and :212-216 (validate = false) at 2fc8945be.
-func triggerEffectOf(v any) (effect, variant uint8) {
+// (triggerEffect) and :212-216 (validate = false) at 2fc8945be. variants is
+// EffectVariantEnum in the server's version.
+func triggerEffectOf(variants *spec.Enum, v any) (effect, variant uint8) {
 	switch x := v.(type) {
 	case identifydef.TriggerEffectRequest:
 		effect, variant = uint8(x.EffectIdentifier), uint8(x.EffectVariant)
@@ -800,21 +819,10 @@ func triggerEffectOf(v any) (effect, variant uint8) {
 		w, _ := coerceUint16(x[1])
 		effect, variant = uint8(e), uint8(w) //nolint:gosec // 8-bit enums
 	}
-	if !effectVariantDefined(variant) {
+	if !slices.ContainsFunc(variants.Values, func(d spec.EnumValue) bool { return d.Value == uint64(variant) }) {
 		variant = uint8(identifydef.EffectVariantDefault)
 	}
 	return effect, variant
-}
-
-// effectVariantDefined reports whether EffectVariantEnum defines v.
-func effectVariantDefined(v uint8) bool {
-	values := identifydef.EffectVariantEnumDef.Values
-	for mi := range values {
-		if values[mi].Value == uint64(v) {
-			return true
-		}
-	}
-	return false
 }
 
 // identifyFieldIdentifyTime is the Identify command's IdentifyTime

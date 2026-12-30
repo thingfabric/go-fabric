@@ -33,6 +33,7 @@ import (
 	"strings"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/script/headercheck/fileheader"
 )
@@ -244,10 +245,16 @@ func parseRule(profiles []string, line int, cell func(string) string) (rule, err
 
 // parseElement reads r.cell: "level", "device-type <hex>", "cluster <hex>
 // feature <code>" or "cluster <hex> attribute|command|event <hex>",
-// checked against the pin's schema.
+// checked against the pin's schema: the newest patch of the newest complete
+// version, as a version in preview is no evidence about a controller.
 func parseElement(r *rule) error {
 	f := strings.Fields(r.cell)
-	pin := schema.Levels()[len(schema.Levels())-1]
+	var pin schema.Level
+	for _, p := range schema.VersionProfiles() {
+		if !p.Preview() {
+			pin = p.Level()
+		}
+	}
 	switch {
 	case len(f) == 1 && f[0] == kindLevel:
 		r.kind = kindLevel
@@ -275,13 +282,19 @@ func parseElement(r *rule) error {
 	}
 	r.cluster, r.kind = datatype.ClusterID(c), f[2]
 	if f[2] == kindFeature {
-		for _, feat := range schema.ClusterFeatures(datatype.ClusterID(c)) {
-			if feat.Name == f[3] && feat.Bit < 32 {
-				r.id = uint32(1) << feat.Bit
-				return nil
+		var ok bool
+		r.id, ok = versiondef.Any(func(p *schema.VersionProfile) (uint32, bool) {
+			for _, feat := range p.ClusterFeatures(datatype.ClusterID(c)) {
+				if feat.Name == f[3] && feat.Bit < 32 {
+					return uint32(1) << feat.Bit, true
+				}
 			}
+			return 0, false
+		})
+		if ok {
+			return nil
 		}
-		return fmt.Errorf("cluster %s has no feature %q in the pin's schema", f[1], f[3])
+		return fmt.Errorf("cluster %s has no feature %q in a served version", f[1], f[3])
 	}
 	levels := map[string]func(uint32, uint32) schema.LevelSet{
 		// A command row names a request, as the surface's command

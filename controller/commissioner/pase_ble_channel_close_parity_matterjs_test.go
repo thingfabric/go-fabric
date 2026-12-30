@@ -26,6 +26,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/btp"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/route"
@@ -95,7 +96,7 @@ func newForwardingChannel(t *testing.T, peer *net.UDPAddr, onInbound func(c *for
 	if err != nil {
 		t.Fatal(err)
 	}
-	mgr, err := exchange.NewManager(l, exchange.Config{})
+	mgr, err := exchange.NewManager(l, exchange.Config{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +143,7 @@ func channelCommissioner(t *testing.T) (*Commissioner, *Fabric) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	udpMgr, err := exchange.NewManager(&blackhole{closed: make(chan struct{})}, exchange.Config{})
+	udpMgr, err := exchange.NewManager(&blackhole{closed: make(chan struct{})}, exchange.Config{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,7 +182,7 @@ func TestPaseBleChannelClose(t *testing.T) {
 	t.Run("ends the PASE session as soon as its BLE channel closes and fails after the channel is released", func(t *testing.T) {
 		t.Parallel()
 		ch := &losingChannel{closed: make(chan struct{})}
-		mgr, err := exchange.NewManager(ch, exchange.Config{})
+		mgr, err := exchange.NewManager(ch, exchange.Config{Version: versiontest.Profile()})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -267,7 +268,7 @@ func TestPaseOverChannelFailureClass(t *testing.T) {
 		t.Helper()
 		ch := &losingChannel{closed: make(chan struct{})}
 		ch.loseOnce.Do(func() {}) // the link stays; nothing answers
-		mgr, err := exchange.NewManager(ch, exchange.Config{})
+		mgr, err := exchange.NewManager(ch, exchange.Config{Version: versiontest.Profile()})
 		if err != nil {
 			t.Fatal(err)
 		}

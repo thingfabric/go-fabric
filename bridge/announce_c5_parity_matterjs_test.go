@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestAnnounceIgnoresTheReassemblyCallersRequest: an endpoint a reassembly
@@ -33,26 +34,26 @@ import (
 func TestAnnounceIgnoresTheReassemblyCallersRequest(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		srv, err := onoff.New(onoff.Config{})
+		srv, err := onoff.New(onoff.Config{Version: versiontest.Profile()})
 		if err != nil {
 			t.Fatal(err)
 		}
-		plug := &endpoint.Endpoint{ID: 5}
+		plug := &endpoint.Endpoint{Version: versiontest.Profile(), ID: 5}
 		plug.PublishClusterServers([]contract.ClusterServer{srv})
 		var mu sync.Mutex
 		withPlug := false
 		snap := func(context.Context) (*endpoint.Topology, error) {
 			mu.Lock()
 			defer mu.Unlock()
-			eps := []*endpoint.Endpoint{{ID: 0}, {ID: 2, Aggregator: true}}
+			eps := []*endpoint.Endpoint{{Version: versiontest.Profile(), ID: 0}, {Version: versiontest.Profile(), ID: 2, Aggregator: true}}
 			if withPlug {
 				eps = append(eps, plug)
 			}
-			return &endpoint.Topology{Endpoints: eps}, nil
+			return &endpoint.Topology{Version: versiontest.Profile(), Endpoints: eps}, nil
 		}
 		b := newStartedBridgeWithSnapshotter(t, snap)
 		var reported []im.ConcreteAttributePath
-		mgr := newSpiedManager(subscription.Config{}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
+		mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
 			mu.Lock()
 			defer mu.Unlock()
 			reported = append(reported, paths...)

@@ -32,6 +32,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/failsafetest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
@@ -60,9 +61,10 @@ type attemptRig struct {
 func newAttemptRig(t *testing.T, b *Bridge) *attemptRig {
 	t.Helper()
 	gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{
+		Version:            versiontest.Profile(),
 		LocationCapability: gencommdef.RegulatoryLocationTypeIndoor, FailSafeExpiryLengthSeconds: 900,
 	})
-	ac, err := core.NewAdministratorCommissioning(core.AdministratorCommissioningConfig{FailSafeArmed: gc.FailSafeArmed})
+	ac, err := core.NewAdministratorCommissioning(core.AdministratorCommissioningConfig{Version: versiontest.Profile(), FailSafeArmed: gc.FailSafeArmed})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -375,7 +377,7 @@ func TestCommissioningAttemptLimitPASEFailureParity(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			r := newAttemptRig(t, newStartedBridge(t))
 			r.openOwn(t)
-			a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
+			a := NewPaseAdapter(PaseConfig{SessionParameters: ownParameters(), Verifier: newVerifierFactory(t, nil)})
 			a.setPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
 			r.b.attachSharedPaseHandler(a)
 			reqBytes := buildTestPBKDFParamRequestPasscodeID(t, bytes.Repeat([]byte{0x22}, spake2.PBKDFRandomSize), 5)

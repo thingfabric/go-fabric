@@ -5,6 +5,7 @@ package endpoint
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"reflect"
 	"sync"
@@ -12,6 +13,7 @@ import (
 
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -86,6 +88,12 @@ type Endpoint struct {
 	// advertises (e.g. 0x010A OnOffPlugInUnit, 0x0301 Thermostat,
 	// 0x000E AggregatorEndpoint for the root).
 	DeviceType datatype.DeviceTypeID
+	// Version is the profile of the Matter version the endpoint is served
+	// at; the [Assembler] sets its [Config].Version. The Descriptor lists the
+	// device types at its revisions, and
+	// a bridge refuses a topology with an endpoint that has none or another
+	// than its own (bridge.ErrEndpointVersion).
+	Version *schema.VersionProfile
 	// Reachable mirrors the underlying device's availability. Maps
 	// to BridgedDeviceBasicInformation.Reachable (Matter §9.13.3).
 	// Always true for the root endpoint.
@@ -415,7 +423,7 @@ func (e *Endpoint) clusterTracker(clusterID datatype.ClusterID) *contract.DataVe
 // instance owned by the endpoint
 // (packages/node/src/behaviors/identify/IdentifyServer.ts).
 func (e *Endpoint) identifyServer() *mattercore.Identify {
-	srv := e.endpointState().identifyServer()
+	srv := e.endpointState().identifyServer(e.Version)
 	// The host's Identify and TriggerEffect handler, when its source
 	// offers one (contract.IdentifyHandler); set on every materialisation,
 	// so a reassembled source's handler replaces the former one.
@@ -491,6 +499,8 @@ type keyState struct {
 	// nilServerLogged is set once [Endpoint.dropNilServers] logged a
 	// dropped nil server for this endpoint.
 	nilServerLogged atomic.Bool
+	// foreignClusterLogged is set once [Endpoint.versionServers] logged one.
+	foreignClusterLogged atomic.Bool
 	// served is the instance state the key is served from: the state the
 	// registry holds for the key, or a bare endpoint's private one. A
 	// write of key-held state through a superseded instance advances its
@@ -590,11 +600,11 @@ func (s *endpointState) tracker(clusterID datatype.ClusterID) *contract.DataVers
 // identifyServer returns (lazily creating) the Identify cluster server,
 // serving the key's IdentifyType ([keyState.setIdentifyType]). The server
 // is the key's: a running countdown survives a new instance under the key.
-func (s *endpointState) identifyServer() *mattercore.Identify {
+func (s *endpointState) identifyServer(version *schema.VersionProfile) *mattercore.Identify {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.identify == nil {
-		identify, err := mattercore.NewIdentify(mattercore.IdentifyConfig{Type: s.identifyType, Clock: s.clock})
+		identify, err := mattercore.NewIdentify(mattercore.IdentifyConfig{Version: version, Type: s.identifyType, Clock: s.clock})
 		if err != nil {
 			panic("endpoint: " + err.Error()) // unreachable: setIdentifyType keeps an IdentifyTypeEnum value
 		}
@@ -797,7 +807,7 @@ func (e *Endpoint) BumpDataVersionOf(clusterID datatype.ClusterID) {
 // statement the server refuses.
 func (e *Endpoint) bridgedInfo() *mattercore.BridgedDeviceBasicInformation {
 	return e.endpointState().bridgedServer(func() mattercore.BridgedConfig {
-		cfg := bridgedDescription(e.uniqueIDSalt, e.SourceKey, e.VendorName, e.BridgedBasicInformation, e.FriendlyName, e.labelStore(), e.logger())
+		cfg := bridgedDescription(e.Version, e.uniqueIDSalt, e.SourceKey, e.VendorName, e.BridgedBasicInformation, e.FriendlyName, e.labelStore(), e.logger())
 		cfg.Reachable = true
 		if e.Availability != nil {
 			cfg.Reachable = e.Availability()
@@ -827,7 +837,7 @@ func (e *Endpoint) NodeLabel() string {
 // masked), it is the context the change's listeners see.
 func (e *Endpoint) SetHostName(ctx context.Context, name string) (served bool) {
 	if srv := e.bridgedInfo(); srv != nil {
-		return srv.SetHostName(ctx, truncateLabel(name))
+		return srv.SetHostName(ctx, truncateLabel(e.Version, name))
 	}
 	return false
 }
@@ -907,7 +917,7 @@ func (e *Endpoint) SetNodeLabel(ctx context.Context, label string) error {
 	if srv == nil {
 		return nil
 	}
-	_, err := srv.SetNodeLabel(ctx, truncateLabel(label))
+	_, err := srv.SetNodeLabel(ctx, truncateLabel(e.Version, label))
 	return err
 }
 
@@ -933,6 +943,9 @@ func (e *Endpoint) IsAggregator() bool { return e.Aggregator }
 // Topology is the assembled output: an ordered list of endpoints, and the
 // bridge metadata for the root endpoint's BasicInformation.
 type Topology struct {
+	// Version is the profile of the Matter version the topology is served
+	// at, that of its endpoints; the [Assembler] sets its [Config].Version.
+	Version *schema.VersionProfile
 	// Endpoints is the assembled list. Index 0 is always the root
 	// bridge endpoint; the rest are bridged endpoints sorted by
 	// endpoint_id ascending.
@@ -958,6 +971,21 @@ type Topology struct {
 	// pending is the assembler's commit of this topology
 	// ([Assembler.AssemblePending]); nil for a topology built otherwise.
 	pending *pendingCommit
+}
+
+// CheckVersion returns an error that names the first endpoint without a
+// Matter version, or at another than the topology's Version, which must be
+// set; nil when every endpoint, the parts included, is at it.
+func (t *Topology) CheckVersion() error {
+	for _, ep := range t.Endpoints {
+		if ep == nil {
+			continue
+		}
+		if err := t.Version.Holds(ep.Version); err != nil {
+			return fmt.Errorf("endpoint %d: %w", ep.ID, err)
+		}
+	}
+	return nil
 }
 
 // pendingCommit runs an assembly's commit once.
@@ -1046,7 +1074,7 @@ func (e *Endpoint) scenesState() *mattercore.ScenesState {
 	if st.scenes != nil {
 		return st.scenes
 	}
-	cfg := mattercore.ScenesStateConfig{Logger: e.logger()}
+	cfg := mattercore.ScenesStateConfig{Version: e.Version, Logger: e.logger()}
 	if e.persistence != nil && e.SourceKey != nil {
 		p, key := e.persistence, e.SourceKey
 		cfg.Load = func(ctx context.Context) ([]byte, error) { return p.LoadScenes(ctx, key) }

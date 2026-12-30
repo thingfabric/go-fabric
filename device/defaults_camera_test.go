@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/camera"
@@ -91,7 +92,7 @@ func TestZonesThroughTheFacadeContinueAfterThePortsLastID(t *testing.T) {
 	maxUser, maxZones, sensMax := uint8(5), uint8(6), uint8(5)
 	twoDMax := zmdef.TwoDCartesianVertexStruct{X: 1919, Y: 1079}
 	kept := []zmdef.ZoneInformationStruct{zone(0), zone(1)}
-	d, err := newWith(CameraType(), testOptions("zones"), zmdef.Declare{
+	d, err := newWith(CameraType(versiontest.Profile()), testOptions("zones"), zmdef.Declare{
 		Features: zmdef.FeatureTwoDimensionalCartesianZone | zmdef.FeatureUserDefined,
 		Initial:  zmdef.Patch{MaxUserDefinedZones: &maxUser, MaxZones: &maxZones, SensitivityMax: &sensMax, TwoDCartesianMax: &twoDMax, Zones: &kept},
 		ZonePort: keptZones{last: 2},
@@ -162,27 +163,29 @@ func cameraCases() []struct {
 		build   func() (*Device, error)
 		want    any
 	}{
-		{wrdef.ClusterID, func() (*Device, error) { return New(context.Background(), CameraControllerType(), testOptions("cc")) }, (*camera.Requestor)(nil)},
+		{wrdef.ClusterID, func() (*Device, error) {
+			return New(context.Background(), CameraControllerType(versiontest.Profile()), testOptions("cc"))
+		}, (*camera.Requestor)(nil)},
 		{chimedef.ClusterID, func() (*Device, error) {
-			return New(context.Background(), ChimeType(), testOptions("chime"), chimedef.Declare{ChimePort: fakeChime{}})
+			return New(context.Background(), ChimeType(versiontest.Profile()), testOptions("chime"), chimedef.Declare{ChimePort: fakeChime{}})
 		}, (*camera.Chime)(nil)},
 		{avdef.ClusterID, func() (*Device, error) {
-			return newWith(CameraType(), testOptions("ptz"), avdef.Declare{Features: avdef.FeatureMechanicalPan, MechanicalPTZ: fakePTZ{}})
+			return newWith(CameraType(versiontest.Profile()), testOptions("ptz"), avdef.Declare{Features: avdef.FeatureMechanicalPan, MechanicalPTZ: fakePTZ{}})
 		}, (*camera.AvSettings)(nil)},
 		{csdef.ClusterID, func() (*Device, error) {
-			return newWith(IntercomType(), testOptions("intercom"), csdef.Declare{AudioStreamPort: fakeAudio{}})
+			return newWith(IntercomType(versiontest.Profile()), testOptions("intercom"), csdef.Declare{AudioStreamPort: fakeAudio{}})
 		}, (*camera.AvStream)(nil)},
 		{zmdef.ClusterID, func() (*Device, error) {
 			maxZones, sensMax := uint8(4), uint8(5)
-			return newWith(CameraType(), testOptions("zones"), zmdef.Declare{
+			return newWith(CameraType(versiontest.Profile()), testOptions("zones"), zmdef.Declare{
 				Initial: zmdef.Patch{MaxZones: &maxZones, SensitivityMax: &sensMax}, ZonePort: fakeZones{},
 			})
 		}, (*camera.Zones)(nil)},
 		{wpdef.ClusterID, func() (*Device, error) {
-			return newWith(CameraType(), testOptions("provider"), wpdef.Declare{ProviderPort: fakeProvider{}})
+			return newWith(CameraType(versiontest.Profile()), testOptions("provider"), wpdef.Declare{ProviderPort: fakeProvider{}})
 		}, (*camera.Provider)(nil)},
 		{padef.ClusterID, func() (*Device, error) {
-			return newWith(CameraType(), testOptions("push"), padef.Declare{PushTransportPort: fakePush{}})
+			return newWith(CameraType(versiontest.Profile()), testOptions("push"), padef.Declare{PushTransportPort: fakePush{}})
 		}, (*camera.PushTransport)(nil)},
 	}
 }
@@ -253,7 +256,7 @@ func TestProviderSessionBoundsThroughTheFacade(t *testing.T) {
 		{"MaxSessions", wpdef.Declare{ProviderPort: boundProvider{}, MaxSessions: 1}},
 		{"MaxSessionsPerFabric", wpdef.Declare{ProviderPort: boundProvider{}, MaxSessionsPerFabric: 1}},
 	} {
-		d, err := newWith(CameraType(), testOptions("bounded-"+tc.name), streams(), tc.decl)
+		d, err := newWith(CameraType(versiontest.Profile()), testOptions("bounded-"+tc.name), streams(), tc.decl)
 		if err != nil {
 			t.Fatalf("%s: %v", tc.name, err)
 		}
@@ -273,7 +276,7 @@ func TestProviderSessionBoundsThroughTheFacade(t *testing.T) {
 		{ProviderPort: boundProvider{}, MaxSessions: -1},
 		{ProviderPort: boundProvider{}, MaxSessionsPerFabric: -1},
 	} {
-		if _, err := newWith(CameraType(), testOptions("negative"), streams(), decl); !errors.Is(err, camera.ErrNegativeMaxSessions) {
+		if _, err := newWith(CameraType(versiontest.Profile()), testOptions("negative"), streams(), decl); !errors.Is(err, camera.ErrNegativeMaxSessions) {
 			t.Fatalf("%+v: %v, want ErrNegativeMaxSessions", decl, err)
 		}
 	}
@@ -281,7 +284,7 @@ func TestProviderSessionBoundsThroughTheFacade(t *testing.T) {
 	// kit reads the device's clock — with a bound of one, the second
 	// ProvideOffer is refused until the first session has been idle
 	// EvictIdle on that clock, and then evicts it.
-	d, err := newWith(CameraType(), testOptions("evicting"), streams(), wpdef.Declare{
+	d, err := newWith(CameraType(versiontest.Profile()), testOptions("evicting"), streams(), wpdef.Declare{
 		ProviderPort: boundProvider{}, MaxSessions: 1, EvictIdle: time.Minute, EvictAcrossFabrics: true,
 	})
 	if err != nil {
@@ -305,7 +308,7 @@ func TestProviderSessionBoundsThroughTheFacade(t *testing.T) {
 	if ids := p.Sessions(); len(ids) != 1 || ids[0].Id == 0 {
 		t.Fatalf("CurrentSessions %+v, want the new session alone", ids)
 	}
-	if _, err := newWith(CameraType(), testOptions("negative-evict"), streams(), wpdef.Declare{ProviderPort: boundProvider{}, EvictIdle: -time.Second}); !errors.Is(err, camera.ErrNegativeEvictIdle) {
+	if _, err := newWith(CameraType(versiontest.Profile()), testOptions("negative-evict"), streams(), wpdef.Declare{ProviderPort: boundProvider{}, EvictIdle: -time.Second}); !errors.Is(err, camera.ErrNegativeEvictIdle) {
 		t.Fatalf("negative EvictIdle: %v, want ErrNegativeEvictIdle", err)
 	}
 }

@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // rearmingServer is an EVSE-shaped server: MatterClose stops its timer,
@@ -96,7 +97,8 @@ type switchedSnapshotter struct {
 func newSwitchedSnapshotter(srv contract.ClusterServer) *switchedSnapshotter {
 	return &switchedSnapshotter{
 		ep: &endpointpkg.Endpoint{
-			ID: 7, DeviceType: 0x0101, SourceKey: endpointpkg.StringKey("evse"), Scope: "s", Source: &serverSource{servers: []contract.ClusterServer{srv}},
+			Version: versiontest.Profile(),
+			ID:      7, DeviceType: 0x0101, SourceKey: endpointpkg.StringKey("evse"), Scope: "s", Source: &serverSource{servers: []contract.ClusterServer{srv}},
 		},
 		with: true, entered: make(chan struct{}), release: make(chan struct{}),
 	}
@@ -117,11 +119,11 @@ func (s *switchedSnapshotter) snapshot(context.Context) (*endpointpkg.Topology, 
 		close(s.entered)
 		<-s.release
 	}
-	eps := []*endpointpkg.Endpoint{{ID: 0, DeviceType: 0x0016}, {ID: 1, Aggregator: true, DeviceType: 0x000E}}
+	eps := []*endpointpkg.Endpoint{{Version: versiontest.Profile(), ID: 0, DeviceType: 0x0016}, {Version: versiontest.Profile(), ID: 1, Aggregator: true, DeviceType: 0x000E}}
 	if with {
 		eps = append(eps, s.ep)
 	}
-	return &endpointpkg.Topology{Endpoints: eps}, nil
+	return &endpointpkg.Topology{Version: versiontest.Profile(), Endpoints: eps}, nil
 }
 
 // await waits for ch or fails the test when ctx ends first.

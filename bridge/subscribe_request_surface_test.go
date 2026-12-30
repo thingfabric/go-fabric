@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/message"
 )
 
@@ -78,13 +79,13 @@ func TestSubscriptionPassMaterialisesEachEndpointOnce(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		var calls atomic.Int32
 		snap := func(context.Context) (*endpoint.Topology, error) {
-			return &endpoint.Topology{Endpoints: []*endpoint.Endpoint{
-				{ID: 0},
-				{ID: surfaceEndpoint, Source: countingSurfaceSource{calls: &calls}},
+			return &endpoint.Topology{Version: versiontest.Profile(), Endpoints: []*endpoint.Endpoint{
+				{Version: versiontest.Profile(), ID: 0},
+				{Version: versiontest.Profile(), ID: surfaceEndpoint, Source: countingSurfaceSource{calls: &calls}},
 			}}, nil
 		}
 		b, nw := newStartedBridgeWithSnapshotterNet(t, snap)
-		mgr := subscription.NewManager(subscription.Config{}, nil)
+		mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 		b.AttachSubscriptionManager(mgr)
 		attachPASETestPeer(t, b) // a PASE subscriber passes the ACL gate
 		peerConn, peerAddr := newSubscribeTestPeer(t, nw)

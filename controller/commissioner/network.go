@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	netcomm "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/thread"
 	"thingfabric.dev/go-fabric/transport/btp"
 )
@@ -136,8 +137,9 @@ func resolveThreadNetworkName(t *ThreadNetwork, log *slog.Logger) (string, error
 // src/platform/Linux/NetworkCommissioningEthernetDriver.cpp:39-46,
 // EthernetNetworkIterator Linux/NetworkCommissioningDriver.h:218-240 at
 // 043d5633), where the model asks for 1..32 bytes.
-func decodeNetworks(n spec.Node) ([]netcomm.NetworkInfoStruct, error) {
-	networksType := spec.Type{Kind: spec.KindList, Entry: &spec.Field{Type: spec.Type{Kind: spec.KindStruct, Struct: netcomm.NetworkInfoStructDef}}}
+func decodeNetworks(p *schema.VersionProfile, n spec.Node) ([]netcomm.NetworkInfoStruct, error) {
+	def := netcomm.NetworkInfoStructDef(p)
+	networksType := spec.Type{Kind: spec.KindList, Entry: &spec.Field{Type: spec.Type{Kind: spec.KindStruct, Struct: def}}}
 	v, err := spec.DecodeValue(networksType, n)
 	if err != nil {
 		return nil, err
@@ -153,8 +155,8 @@ func decodeNetworks(n spec.Node) ([]netcomm.NetworkInfoStruct, error) {
 			return nil, fmt.Errorf("commissioner: entry %d is null", i)
 		}
 		var info netcomm.NetworkInfoStruct
-		for j := range netcomm.NetworkInfoStructDef.Fields {
-			f := &netcomm.NetworkInfoStructDef.Fields[j]
+		for j := range def.Fields {
+			f := &def.Fields[j]
 			switch f.Name {
 			case "NetworkId":
 				info.NetworkId, _ = fields[f.ID].([]byte)
@@ -595,7 +597,7 @@ func (f *flow) networkAt(ctx context.Context, index uint8, kind error) (netcomm.
 	}
 	var nets []netcomm.NetworkInfoStruct
 	if ok[0] {
-		if nets, err = decodeNetworks(v[0]); err != nil {
+		if nets, err = decodeNetworks(f.peerVersion(), v[0]); err != nil {
 			return netcomm.NetworkInfoStruct{}, fmt.Errorf("%w: Networks: %w", errUnexpectedResponse, err)
 		}
 	}

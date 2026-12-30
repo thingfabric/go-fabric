@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 
@@ -193,12 +194,12 @@ func roundTrip(t *testing.T, what string, f *spec.Field, v any) {
 func TestJSONRoundTripEveryDefinition(t *testing.T) {
 	t.Parallel()
 	var ids []uint32
-	for id := range schema.Clusters() {
+	for id := range versiontest.Profile().Clusters() {
 		ids = append(ids, uint32(id))
 	}
 	clusters, values := 0, 0
 	for _, id := range ids {
-		def := spec.Lookup(datatype.ClusterID(id))
+		def := spec.DefinitionsOf(versiontest.Profile()).Cluster(datatype.ClusterID(id))
 		if def == nil {
 			continue
 		}
@@ -237,7 +238,7 @@ func TestJSONRoundTripEveryDefinition(t *testing.T) {
 // 043d5633 encode as their types say.
 func TestJSONChipToolFixtures(t *testing.T) {
 	t.Parallel()
-	binding := spec.AttributeField(bindingdef.Definition.Attribute(bindingdef.AttrBinding))
+	binding := spec.AttributeField(bindingdef.Definition(versiontest.Profile()).Attribute(bindingdef.AttrBinding))
 	// src/app/tests/suites/TestBinding.yaml:65-70 at 043d5633 (keys as the YAML spells them).
 	n, err := spec.EncodeJSON(binding, json.RawMessage(`[
 		{"FabricIndex": 0, "Group": 1},
@@ -269,7 +270,7 @@ func TestJSONChipToolFixtures(t *testing.T) {
 
 func TestJSONRejects(t *testing.T) {
 	t.Parallel()
-	binding := spec.AttributeField(bindingdef.Definition.Attribute(bindingdef.AttrBinding))
+	binding := spec.AttributeField(bindingdef.Definition(versiontest.Profile()).Attribute(bindingdef.AttrBinding))
 	u8 := &spec.Field{Type: spec.Type{Kind: spec.KindUint, Bits: 8}}
 	enum := &spec.Field{Type: spec.Type{Kind: spec.KindEnum, Bits: 8, Enum: &spec.Enum{Values: []spec.EnumValue{{Value: 1, Name: "On"}}}}}
 	bitmap := &spec.Field{Type: spec.Type{Kind: spec.KindBitmap, Bits: 8, Bitmap: &spec.Bitmap{Name: "B", Members: []spec.BitmapMember{{Name: "A", Bit: 0, Width: 1}, {Name: "W", Bit: 2, Width: 2}}}}}

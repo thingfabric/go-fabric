@@ -32,7 +32,9 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // syncSite is a site with daemons of --fabric-sync-sim and one controller that
@@ -73,12 +75,12 @@ func (s *syncSite) syncDaemon(fabricID datatype.FabricID, discriminator uint16) 
 	s.t.Helper()
 	logger := slog.New(slog.DiscardHandler)
 	dir := s.t.TempDir()
-	f := newFleet()
+	f := newFleet(at16)
 	sim := newDemoFabricSync(f, logger)
-	actions, err := mattercore.NewActions(mattercore.ActionsConfig{Host: f.actions})
+	actions, err := mattercore.NewActions(mattercore.ActionsConfig{Version: versiontest.Profile(), Host: f.actions})
 	s.must("actions", err)
 	applier := &otaApplier{vendorID: testVendorID, productID: testProductID, dir: filepath.Join(dir, "ota"), logger: logger}
-	cfg := nodeConfig(flags{dbPath: filepath.Join(dir, "daemon.db"), listen: "127.0.0.1:0", label: "sync", salt: "go-fabric-ref-salt", iterations: 1000},
+	cfg := nodeConfig(flags{dbPath: filepath.Join(dir, "daemon.db"), listen: "127.0.0.1:0", label: "sync", salt: "go-fabric-ref-salt", iterations: 1000}, at16,
 		20202021, discriminator, node.TCPConfig{}, applier, actions, logger)
 	sim.configure(&cfg)
 	d := s.AddNode(cfg)
@@ -102,7 +104,7 @@ func (s *syncSite) controller(fabricID datatype.FabricID) *controller.Controller
 // lamp is a device of the site with information of its own.
 func (s *syncSite) lamp(discriminator uint16, uniqueID string) *fabrictest.Device {
 	s.t.Helper()
-	light, err := device.NewOnOffLight(s.ctx, device.Options{StableKey: device.StringKey("lamp")})
+	light, err := device.NewOnOffLight(s.ctx, device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("lamp")})
 	s.must("the lamp", err)
 	return s.AddDevice(fabrictest.Topology{Bridged: []node.Endpoint{light}, Configure: func(cfg *node.Config) {
 		cfg.Commissioning.Discriminator = discriminator
@@ -491,7 +493,7 @@ func TestFabricSyncStoreIsInMemory(t *testing.T) {
 // names it.
 func TestFabricSyncCommandsNeedTheFlag(t *testing.T) {
 	t.Parallel()
-	f := newFleet()
+	f := newFleet(at16)
 	for _, name := range []string{"FabricSyncApprove", "FabricSyncPairDevice", "FabricSyncAddBridge", "FabricSyncSyncFrom", "FabricSyncRemoveDevice"} {
 		if err := f.applyPipeCommand(t.Context(), pipeCommand{Name: name}); err == nil || !strings.Contains(err.Error(), "--fabric-sync-sim") {
 			t.Errorf("%s: %v, want a refusal naming the flag", name, err)

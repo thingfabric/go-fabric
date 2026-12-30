@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	mstore "thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
@@ -123,7 +124,7 @@ func (s *brokenGroupStore) ListGroupKeyMappings(context.Context, datatype.Fabric
 
 func newBrokenGKM(t *testing.T, s *brokenGroupStore) *core.GroupKeyManagement {
 	t.Helper()
-	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: s})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: s})
 	if err != nil {
 		t.Fatalf("NewGroupKeyManagement: %v", err)
 	}
@@ -349,7 +350,7 @@ func TestGKMGroupKeyMapWriteFailingMidReplaceKeepsTheOldMap(t *testing.T) {
 	if err := mem.SetGroupKeyMapping(ctx, mstore.GroupKeyMapping{FabricIndex: idx, GroupID: 9, GroupKeySetID: 2}); err != nil {
 		t.Fatal(err)
 	}
-	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: midReplaceStore{mem}})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: midReplaceStore{mem}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/contract"
 
@@ -25,8 +26,9 @@ import (
 func TestAccessControlLimits(t *testing.T) {
 	t.Parallel()
 	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{
-		Store:  &fakeACLStore{},
-		Limits: core.AccessControlLimits{EntriesPerFabric: 6, TargetsPerEntry: 5},
+		Version: versiontest.Profile(),
+		Store:   &fakeACLStore{},
+		Limits:  core.AccessControlLimits{EntriesPerFabric: 6, TargetsPerEntry: 5},
 	})
 	if err != nil {
 		t.Fatal(err)

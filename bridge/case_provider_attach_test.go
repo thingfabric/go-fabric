@@ -6,6 +6,8 @@ package bridge
 import (
 	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestAttachCaseHandlerProviderWiresTheEvictionObserver pins that
@@ -18,7 +20,7 @@ func TestAttachCaseHandlerProviderWiresTheEvictionObserver(t *testing.T) {
 	key := onExchange(0x51)
 	rig := func(t *testing.T) (*Bridge, *PerExchangeCaseProvider) {
 		t.Helper()
-		b, err := New(wbEmptySnapshotter, newFakeAdvertiser(), Config{Listen: "127.0.0.1:0"}, nil)
+		b, err := New(wbEmptySnapshotter, newFakeAdvertiser(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

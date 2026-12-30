@@ -345,7 +345,7 @@ func (b *Bridge) logReadAttributeReport(i int, r im.AttributeReport) {
 		slog.Bool("status", r.IsStatus),
 		slog.Any("status_code", r.Status.Status),
 		slog.String("value_type", fmt.Sprintf("%T", r.Value.Value)),
-		slog.Any("value", loggedAttributeValue{cluster: r.Path.Cluster, attribute: r.Path.Attribute, v: r.Value}))
+		slog.Any("value", loggedAttributeValue{defs: b.definitions(), cluster: r.Path.Cluster, attribute: r.Path.Attribute, v: r.Value}))
 }
 
 // replyChunkLeg is the chunk leg of a request's reply on its own exchange
@@ -577,7 +577,7 @@ func (b *Bridge) applyWrite(ctx context.Context, rx inbound, dispatcher im.Dispa
 			slog.Int("attribute_statuses", len(resp.Responses)))
 		return nil
 	}
-	body, err := EncodeWriteResponse(resp)
+	body, err := EncodeWriteResponse(b.imRevision(), resp)
 	if err != nil {
 		debugReplyError(b.logger, "encode_write", rx.src, err)
 		return err
@@ -632,7 +632,7 @@ func allConcreteInvokes(invokes []im.CommandInvocation) bool {
 // (a mismatch either way is TIMED_REQUEST_MISMATCH, an expired window
 // TIMEOUT — InteractionServer.ts:998-1009 at 2fc8945be), and a command marked
 // "T" in the matter.js model (the resolved server's
-// contract.ClusterDescription, else schema.IsTimedInvoke) invoked outside a
+// contract.ClusterDescription, else schema.VersionProfile.IsTimedInvoke) invoked outside a
 // timed interaction answers NEEDS_TIMED_INTERACTION for its own path in the
 // InvokeResponse (CommandInvokeResponse.ts:298-301), via
 // [contract.Subject.Timed].
@@ -767,7 +767,7 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, rx inbound, dispatch
 		return nil
 	}
 	limits := b.chunkLimitsFor(rx.src, rx.hdr.SessionID)
-	chunks, err := chunkInvokeResponse(b.logger, req, resp, limits.budget, limits.hardCap)
+	chunks, err := chunkInvokeResponse(b.logger, b.imRevision(), req, resp, limits.budget, limits.hardCap)
 	if err != nil {
 		debugReplyError(b.logger, "encode_invoke", rx.src, err)
 		return err
@@ -868,7 +868,7 @@ func (b *Bridge) dispatchTimedRequest(rx inbound, req im.TimedRequest) error {
 	// entry nothing consumes, so the table would otherwise grow for the
 	// daemon's whole uptime. Amortised — see [timedSweepInterval].
 	b.routing.maybeSweepExpiredTimedDeadlines(now, clock.MonotonicOf(b.clk()))
-	body, err := EncodeStatusResponse(im.StatusResponse{Status: contract.StatusSuccess})
+	body, err := EncodeStatusResponse(b.imRevision(), im.StatusResponse{Status: contract.StatusSuccess})
 	if err != nil {
 		debugReplyError(b.logger, "encode_status", rx.src, err)
 		return err
@@ -1233,7 +1233,7 @@ func readCluster(_ context.Context, d im.Dispatcher, key invokedCluster) map[dat
 // members against the container's rule is answered FAILURE on
 // req's command path with its CommandRef and logged at ERROR on logger
 // (nil: not logged); the command has run and its effect stays (#625).
-func chunkInvokeResponse(logger *slog.Logger, req im.InvokeRequest, resp im.InvokeResponse, budget, hardCap int) ([][]byte, error) { //nolint:unparam // the budget is the caller's; the tests pin the split at the production one
+func chunkInvokeResponse(logger *slog.Logger, rev datatype.InteractionModelRevision, req im.InvokeRequest, resp im.InvokeResponse, budget, hardCap int) ([][]byte, error) { //nolint:unparam // the budget is the caller's; the tests pin the split at the production one
 	resp = reportchunk.ResolveInvoke(req, resp, defaultCommandFieldsWriter, invokeEncodeFailureLogger(logger))
 	split, err := reportchunk.SplitInvoke(resp, budget, hardCap, defaultCommandFieldsWriter)
 	if err != nil {
@@ -1241,7 +1241,7 @@ func chunkInvokeResponse(logger *slog.Logger, req im.InvokeRequest, resp im.Invo
 	}
 	chunks := make([][]byte, len(split))
 	for i, r := range split {
-		if chunks[i], err = EncodeInvokeResponse(r); err != nil {
+		if chunks[i], err = EncodeInvokeResponse(rev, r); err != nil {
 			return nil, err
 		}
 	}
@@ -1392,7 +1392,7 @@ func (b *Bridge) rootHoldsFabric(fabric datatype.FabricIndex) bool {
 		if err != nil {
 			return false
 		}
-		decoded, err := spec.DecodeAttribute(spec.Lookup(opcredsdef.ClusterID), opcredsdef.AttrFabrics, n)
+		decoded, err := spec.DecodeAttribute(opcredsdef.Definition(b.cfg.Version), opcredsdef.AttrFabrics, n)
 		if err != nil {
 			return false
 		}

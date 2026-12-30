@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/failsafetest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sigma"
@@ -38,6 +39,7 @@ func newPortRig(t *testing.T) *portRig {
 	t.Helper()
 	r := &portRig{}
 	b, err := bridge.New(emptySnapshotter, mdns.NewNoop(), bridge.Config{
+		Version: versiontest.Profile(),
 		OpenListener: func() (*udp.Listener, error) {
 			r.opened++
 			return udp.New(udp.Config{LocalAddr: "127.0.0.1:0"})
@@ -146,7 +148,7 @@ func TestTheSessionLookupDescribesSessions(t *testing.T) {
 
 	t.Run("the helper's lookup, a CASE read served", func(t *testing.T) {
 		t.Parallel()
-		b, err := bridge.New(emptySnapshotter, mdns.NewNoop(), bridge.Config{Listen: "127.0.0.1:0"}, nil)
+		b, err := bridge.New(emptySnapshotter, mdns.NewNoop(), bridge.Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -154,7 +156,7 @@ func TestTheSessionLookupDescribesSessions(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		gc, _ := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{LocationCapability: gencommdef.RegulatoryLocationTypeIndoor, FailSafeExpiryLengthSeconds: 600})
+		gc, _ := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{Version: versiontest.Profile(), LocationCapability: gencommdef.RegulatoryLocationTypeIndoor, FailSafeExpiryLengthSeconds: 600})
 		if err := b.AttachRootClusters([]contract.ClusterServer{gc}); err != nil {
 			t.Fatal(err)
 		}
@@ -201,7 +203,7 @@ func (l describedAs) DescriptorFor(id datatype.SessionID) (bridge.SessionDescrip
 func TestSessionSubjectRefusesAnUnresolvableFabric(t *testing.T) {
 	t.Parallel()
 	for _, mode := range []datatype.AuthMode{datatype.AuthModePASE, datatype.AuthModeCASE} {
-		b, err := bridge.New(emptySnapshotter, mdns.NewNoop(), bridge.Config{Listen: "127.0.0.1:0"}, nil)
+		b, err := bridge.New(emptySnapshotter, mdns.NewNoop(), bridge.Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -221,7 +223,7 @@ func TestSessionSubjectRefusesAnUnresolvableFabric(t *testing.T) {
 // has no subject — not the PASE subject of a session before AddNOC.
 func TestSessionSubjectRefusesASessionTheResolverDoesNotKnow(t *testing.T) {
 	t.Parallel()
-	b, err := bridge.New(emptySnapshotter, mdns.NewNoop(), bridge.Config{Listen: "127.0.0.1:0"}, nil)
+	b, err := bridge.New(emptySnapshotter, mdns.NewNoop(), bridge.Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,7 +247,7 @@ func TestStartRequiresGroupMessagingWithAGroupsServer(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		srv, err := core.NewGroups(core.GroupsConfig{Endpoint: 0, Manager: mgr})
+		srv, err := core.NewGroups(core.GroupsConfig{Version: versiontest.Profile(), Endpoint: 0, Manager: mgr})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -275,7 +277,7 @@ func TestStartRequiresGroupMessagingWithAGroupsServer(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		srv, err := core.NewGroups(core.GroupsConfig{Endpoint: 0, Manager: mgr})
+		srv, err := core.NewGroups(core.GroupsConfig{Version: versiontest.Profile(), Endpoint: 0, Manager: mgr})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -373,7 +375,7 @@ func TestStartRefusesARootGeneralCommissioningTheSnapshotPublished(t *testing.T)
 		}
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			gc, _ := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{LocationCapability: gencommdef.RegulatoryLocationTypeIndoor, FailSafeExpiryLengthSeconds: 600})
+			gc, _ := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{Version: versiontest.Profile(), LocationCapability: gencommdef.RegulatoryLocationTypeIndoor, FailSafeExpiryLengthSeconds: 600})
 			opened := 0
 			snap := func(ctx context.Context) (*endpoint.Topology, error) {
 				topo, err := emptySnapshotter(ctx)
@@ -386,6 +388,7 @@ func TestStartRefusesARootGeneralCommissioningTheSnapshotPublished(t *testing.T)
 				return topo, nil
 			}
 			b, err := bridge.New(snap, mdns.NewNoop(), bridge.Config{
+				Version: versiontest.Profile(),
 				OpenListener: func() (*udp.Listener, error) {
 					opened++
 					return udp.New(udp.Config{LocalAddr: "127.0.0.1:0"})

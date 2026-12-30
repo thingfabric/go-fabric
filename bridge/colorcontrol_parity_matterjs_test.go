@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/light"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -136,6 +137,7 @@ func newFullColorServer(t *testing.T) *light.ColorControlServer {
 	t.Helper()
 	mode := light.ColorModeEnhancedHueSaturation
 	srv, err := light.New(light.Config{
+		Version: versiontest.Profile(),
 		Features: ccdef.FeatureHueSaturation | ccdef.FeatureEnhancedHue | ccdef.FeatureColorLoop |
 			ccdef.FeatureXy | ccdef.FeatureColorTemperature,
 		MinMireds: 153, MaxMireds: 500, InitialMireds: 250, InitialColorMode: &mode,
@@ -192,7 +194,7 @@ func TestColorControlRequestsRefusedAsMatterJS(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, err = commandFieldsReader(im.WildcardCommandPath{Cluster: ccdef.ClusterID, Command: tc.cmd}, dec, open)
+			_, err = commandFieldsReader(spec.DefinitionsOf(versiontest.Profile()))(im.WildcardCommandPath{Cluster: ccdef.ClusterID, Command: tc.cmd}, dec, open)
 			var sce im.StatusCodeError
 			if err == nil || !errors.As(err, &sce) || sce.MatterStatusCode() != tc.want {
 				t.Fatalf("err = %v, want status %v", err, tc.want)

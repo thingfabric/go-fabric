@@ -16,6 +16,7 @@ import (
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // colorSink records every colour the server pushes.
@@ -105,6 +106,7 @@ func colorLight(t *testing.T, features ccdef.Feature, managed bool) *light.Color
 		mode = light.ColorModeXY
 	}
 	srv, err := light.New(light.Config{
+		Version:  versiontest.Profile(),
 		Features: features, MinMireds: 153, MaxMireds: 370, InitialMireds: 250,
 		InitialColorMode: &mode, ManageTransitions: managed, OnOff: &onOff{on: true},
 	})
@@ -607,7 +609,7 @@ func TestColorWriterRefusal(t *testing.T) {
 func TestNewCommandsExecuteIfOff(t *testing.T) {
 	t.Parallel()
 	o := &onOff{}
-	srv := mustServer(light.New(light.Config{Features: allColorFeatures, OnOff: o}))
+	srv := mustServer(light.New(light.Config{Version: versiontest.Profile(), Features: allColorFeatures, OnOff: o}))
 	before := srv.Color()
 	for cmd, fields := range map[datatype.CommandID]any{
 		ccdef.CmdMoveToHue:                      ccdef.MoveToHueRequest{Hue: 9},
@@ -682,7 +684,7 @@ func TestSceneRecall(t *testing.T) {
 	if read(t, srv, ccdef.AttrColorLoopActive) != 1 || read(t, srv, ccdef.AttrColorLoopTime) != 5 || read(t, srv, ccdef.AttrEnhancedColorMode) != 3 {
 		t.Error("loop scene did not start the colour loop")
 	}
-	ct := mustServer(light.New(light.DefaultConfig()))
+	ct := mustServer(light.New(light.DefaultConfig(versiontest.Profile())))
 	before := read(t, ct, ccdef.AttrColorTemperatureMireds)
 	ct.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{ccdef.AttrColorTemperatureMireds: before + 10}, 0)
 	if read(t, ct, ccdef.AttrColorTemperatureMireds) != before {
@@ -706,6 +708,7 @@ func TestXYToHueSaturationConvertsTheColour(t *testing.T) {
 	gx, gy := ccdef.HSVToXY(120, 1)
 	mode := light.ColorModeXY
 	srv := mustServer(light.New(light.Config{
+		Version:  versiontest.Profile(),
 		Features: allColorFeatures, InitialColorMode: &mode,
 		InitialX: uint16(jsRound(gx * 65536)), InitialY: uint16(jsRound(gy * 65536)),
 	}))
@@ -731,6 +734,7 @@ func TestRemainingTimeReportsAtCommandTime(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		mode := light.ColorModeColorTemperature
 		srv := mustServer(light.New(light.Config{
+			Version:  versiontest.Profile(),
 			Features: allColorFeatures, MinMireds: 153, MaxMireds: 500, InitialMireds: 153,
 			InitialColorMode: &mode, ManageTransitions: true,
 		}))

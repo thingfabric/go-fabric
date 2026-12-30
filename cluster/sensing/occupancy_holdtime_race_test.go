@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/sensing"
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestOccupancyHoldTimeWriteAndHostSetAgree: a controller's HoldTime write
@@ -22,6 +23,7 @@ func TestOccupancyHoldTimeWriteAndHostSetAgree(t *testing.T) {
 	const runs = 2000
 	for i := range runs {
 		o, _ := newOcc(t, sensing.OccupancyConfig{
+			Version:        versiontest.Profile(),
 			Features:       occdef.FeaturePassiveInfrared,
 			Attributes:     []datatype.AttributeID{occdef.AttrHoldTime, occdef.AttrPirOccupiedToUnoccupiedDelay},
 			HoldTimeLimits: occLimits(1, 100, 10), HoldTime: ptr[uint16](10), Clock: newFake(),

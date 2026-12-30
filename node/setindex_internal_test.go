@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/store/memstore"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // indexNode is a node on memory stores, not started.
@@ -27,7 +28,7 @@ func indexNode(t *testing.T) *Node {
 
 func indexLight(t *testing.T, key string) *device.OnOffLight {
 	t.Helper()
-	l, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key})
+	l, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey(key), Name: key})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +37,7 @@ func indexLight(t *testing.T, key string) *device.OnOffLight {
 
 func indexBridged(t *testing.T, key string, parts ...string) *device.BridgedNode {
 	t.Helper()
-	d, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key})
+	d, err := device.NewBridgedNode(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey(key), Name: key})
 	if err != nil {
 		t.Fatal(err)
 	}

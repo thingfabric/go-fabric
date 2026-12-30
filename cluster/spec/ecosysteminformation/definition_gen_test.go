@@ -15,7 +15,9 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 var _ = spec.Register
@@ -24,26 +26,36 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	spectest.CheckDefinition(t, Definition)
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckDefinition(t, p, Definition(p))
+	}
 }
 
 // TestConstantsMatchTheDefinition holds the generated constants
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckFeatures[uint32](t, Definition)
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckFeatures[uint32](t, Definition(p))
+		spectest.CheckStruct[DeviceTypeStruct](t, DeviceTypeStructDef(p))
+		spectest.CheckStruct[EcosystemDeviceStruct](t, EcosystemDeviceStructDef(p))
+		spectest.CheckStruct[EcosystemLocationStruct](t, EcosystemLocationStructDef(p))
+		spectest.CheckStruct[Locationdesc](t, LocationdescDef(p))
+	}
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	spectest.RoundTrip(t, DeviceTypeStruct{DeviceType: datatype.DeviceTypeID(1), Revision: uint16(1)}, spec.DecodeStruct[DeviceTypeStruct])
-	spectest.RoundTrip(t, EcosystemDeviceStruct{DeviceName: spectest.Ptr("x"), DeviceNameLastEdit: spectest.Ptr(uint64(1)), BridgedEndpoint: spectest.Ptr(datatype.EndpointNumber(1)), OriginalEndpoint: spectest.Ptr(datatype.EndpointNumber(1)), DeviceTypes: []DeviceTypeStruct{DeviceTypeStruct{DeviceType: datatype.DeviceTypeID(1), Revision: uint16(1)}}, UniqueLocationIds: []string{"x"}, UniqueLocationIdsLastEdit: uint64(1), FabricIndex: datatype.FabricIndex(1)}, spec.DecodeStruct[EcosystemDeviceStruct])
-	spectest.RoundTrip(t, EcosystemLocationStruct{UniqueLocationId: "x", LocationDescriptor: Locationdesc{LocationName: "x", FloorNumber: spec.ValueOf(int16(1)), AreaType: spec.ValueOf(uint8(1))}, LocationDescriptorLastEdit: uint64(1), FabricIndex: datatype.FabricIndex(1)}, spec.DecodeStruct[EcosystemLocationStruct])
-	spectest.RoundTrip(t, Locationdesc{LocationName: "x", FloorNumber: spec.ValueOf(int16(1)), AreaType: spec.ValueOf(uint8(1))}, spec.DecodeStruct[Locationdesc])
-	spectest.RoundTripAttribute(t, Definition, AttrDeviceDirectory, spec.List[EcosystemDeviceStruct]([]EcosystemDeviceStruct{EcosystemDeviceStruct{DeviceName: spectest.Ptr("x"), DeviceNameLastEdit: spectest.Ptr(uint64(1)), BridgedEndpoint: spectest.Ptr(datatype.EndpointNumber(1)), OriginalEndpoint: spectest.Ptr(datatype.EndpointNumber(1)), DeviceTypes: []DeviceTypeStruct{DeviceTypeStruct{DeviceType: datatype.DeviceTypeID(1), Revision: uint16(1)}}, UniqueLocationIds: []string{"x"}, UniqueLocationIdsLastEdit: uint64(1), FabricIndex: datatype.FabricIndex(1)}}))
-	spectest.RoundTripAttribute(t, Definition, AttrLocationDirectory, spec.List[EcosystemLocationStruct]([]EcosystemLocationStruct{EcosystemLocationStruct{UniqueLocationId: "x", LocationDescriptor: Locationdesc{LocationName: "x", FloorNumber: spec.ValueOf(int16(1)), AreaType: spec.ValueOf(uint8(1))}, LocationDescriptorLastEdit: uint64(1), FabricIndex: datatype.FabricIndex(1)}}))
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.RoundTrip(t, DeviceTypeStruct{DeviceType: datatype.DeviceTypeID(1), Revision: uint16(1)}, spec.DecodeStruct[DeviceTypeStruct])
+		spectest.RoundTrip(t, EcosystemDeviceStruct{DeviceName: spectest.Ptr("x"), DeviceNameLastEdit: spectest.Ptr(uint64(1)), BridgedEndpoint: spectest.Ptr(datatype.EndpointNumber(1)), OriginalEndpoint: spectest.Ptr(datatype.EndpointNumber(1)), DeviceTypes: []DeviceTypeStruct{DeviceTypeStruct{DeviceType: datatype.DeviceTypeID(1), Revision: uint16(1)}}, UniqueLocationIds: []string{"x"}, UniqueLocationIdsLastEdit: uint64(1), FabricIndex: datatype.FabricIndex(1)}, spec.DecodeStruct[EcosystemDeviceStruct])
+		spectest.RoundTrip(t, EcosystemLocationStruct{UniqueLocationId: "x", LocationDescriptor: Locationdesc{LocationName: "x", FloorNumber: spec.ValueOf(int16(1)), AreaType: spec.ValueOf(uint8(1))}, LocationDescriptorLastEdit: uint64(1), FabricIndex: datatype.FabricIndex(1)}, spec.DecodeStruct[EcosystemLocationStruct])
+		spectest.RoundTrip(t, Locationdesc{LocationName: "x", FloorNumber: spec.ValueOf(int16(1)), AreaType: spec.ValueOf(uint8(1))}, spec.DecodeStruct[Locationdesc])
+		spectest.RoundTripAttribute(t, Definition(p), AttrDeviceDirectory, spec.List[EcosystemDeviceStruct]([]EcosystemDeviceStruct{EcosystemDeviceStruct{DeviceName: spectest.Ptr("x"), DeviceNameLastEdit: spectest.Ptr(uint64(1)), BridgedEndpoint: spectest.Ptr(datatype.EndpointNumber(1)), OriginalEndpoint: spectest.Ptr(datatype.EndpointNumber(1)), DeviceTypes: []DeviceTypeStruct{DeviceTypeStruct{DeviceType: datatype.DeviceTypeID(1), Revision: uint16(1)}}, UniqueLocationIds: []string{"x"}, UniqueLocationIdsLastEdit: uint64(1), FabricIndex: datatype.FabricIndex(1)}}))
+		spectest.RoundTripAttribute(t, Definition(p), AttrLocationDirectory, spec.List[EcosystemLocationStruct]([]EcosystemLocationStruct{EcosystemLocationStruct{UniqueLocationId: "x", LocationDescriptor: Locationdesc{LocationName: "x", FloorNumber: spec.ValueOf(int16(1)), AreaType: spec.ValueOf(uint8(1))}, LocationDescriptorLastEdit: uint64(1), FabricIndex: datatype.FabricIndex(1)}}))
+	}
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -65,7 +77,7 @@ func TestTypedServer(t *testing.T) {
 	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
 		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
-	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +86,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("the typed server does not hold its server")
 	}
 	// A server of another cluster is refused, never typed as this one.
-	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}

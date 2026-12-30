@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/message"
 )
 
@@ -85,7 +86,7 @@ func TestPrimingReport_SortOrder(t *testing.T) {
 			prev := report.Reports[i-1].Path
 			order := cmp.Or(cmp.Compare(prev.Endpoint, curr.Endpoint), cmp.Compare(prev.Cluster, curr.Cluster))
 			if order == 0 {
-				order = im.CompareAttributeIDs(curr.Cluster, prev.Attribute, curr.Attribute)
+				order = im.CompareAttributeIDs(versiontest.Profile(), curr.Cluster, prev.Attribute, curr.Attribute)
 			}
 			if order >= 0 {
 				t.Errorf("sort violation at index %d: [%d] ep=%d cl=0x%04X attr=0x%04X, then ep=%d cl=0x%04X attr=0x%04X",
@@ -196,7 +197,7 @@ func TestRegisterSubscription_KeepSubscriptionsTrue_BothSurvive(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		b.AttachSessionLookup(fabricResolvingLookup{fabricMap: map[datatype.SessionID]uint8{42: 1}})
-		mgr := subscription.NewManager(subscription.Config{}, nil)
+		mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 		b.AttachSubscriptionManager(mgr)
 
 		hdr := &message.Header{SessionID: 42, SourceNodeID: 0xA1B2C3D4, HasSourceNodeID: true}
@@ -283,7 +284,7 @@ func TestChunkReportData_BudgetSplit(t *testing.T) {
 	}
 	if len(chunks) <= 1 {
 		// Log the single chunk's encoded size to diagnose why chunking did not trigger.
-		body, encErr := EncodeReportData(report)
+		body, encErr := EncodeReportData(versiontest.IM(), report)
 		t.Fatalf("expected multiple chunks for %d ×100-byte reports, got %d chunk(s); encoded size=%d encErr=%v budget=%d",
 			reportCount, len(chunks), len(body), encErr, reportChunkPayloadBudget)
 	}
@@ -317,7 +318,7 @@ func TestRegisterSubscription_KeepSubscriptionsFalse_ReplacesThePeersOthers(t *t
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		b.AttachSessionLookup(fabricResolvingLookup{fabricMap: map[datatype.SessionID]uint8{42: 1}})
-		mgr := subscription.NewManager(subscription.Config{}, nil)
+		mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 		b.AttachSubscriptionManager(mgr)
 		hdr := &message.Header{SessionID: 42, SourceNodeID: 0xA1B2C3D4, HasSourceNodeID: true}
 		req := func(cluster datatype.ClusterID) im.SubscribeRequest {

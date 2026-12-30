@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/valve"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // vetoedServer is a self-held server whose writes run the host's veto.
@@ -71,7 +72,7 @@ func (h *valveHost) SetDefaultOpenLevel(_ context.Context, p uint8) error {
 }
 
 func newValveServer() *valve.Server {
-	srv, err := valve.New(valve.Config{Source: &valveHost{level: 100}, Features: valvedef.FeatureLevel, Attributes: []datatype.AttributeID{valvedef.AttrDefaultOpenLevel}})
+	srv, err := valve.New(valve.Config{Version: versiontest.Profile(), Source: &valveHost{level: 100}, Features: valvedef.FeatureLevel, Attributes: []datatype.AttributeID{valvedef.AttrDefaultOpenLevel}})
 	if err != nil {
 		panic(err)
 	}
@@ -122,7 +123,7 @@ func TestEverySelfHeldVetoHearsTheStoredForm(t *testing.T) {
 		t.Run(sc.name, func(t *testing.T) {
 			t.Parallel()
 			probe := sc.build()
-			def := spec.Lookup(probe.MatterDescribe().ID)
+			def := spec.DefinitionsOf(versiontest.Profile()).Cluster(probe.MatterDescribe().ID)
 			for _, id := range probe.MatterDescribe().Attributes {
 				a := def.Attribute(id)
 				if a == nil || !a.Access.Writable() || a.Type.Kind == spec.KindList || a.Type.Kind == spec.KindStruct {

@@ -8,6 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // The global attributes resolve by name for any cluster, generated
@@ -33,7 +34,7 @@ func TestGlobalAttributeNames(t *testing.T) {
 		if err != nil || !ap.HasAttribute || ap.Attribute != datatype.AttributeID(tc.id) || a == nil || a.Name != tc.name {
 			t.Fatalf("%s: %+v %v %v", tc.path, ap, a, err)
 		}
-		if name, _ := attributeName(spec.Lookup(ap.Cluster), datatype.AttributeID(tc.id)); name != tc.name {
+		if name, _ := attributeName(spec.DefinitionsOf(versiontest.Profile()).Cluster(ap.Cluster), datatype.AttributeID(tc.id)); name != tc.name {
 			t.Fatalf("%s: report name %q", tc.path, name)
 		}
 	}

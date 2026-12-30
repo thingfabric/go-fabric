@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -19,6 +21,9 @@ type gateDispatcher struct {
 	testCapabilities
 	invoked []uint16
 }
+
+// Version implements [im.Dispatcher].
+func (*gateDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (*gateDispatcher) Read(context.Context, contract.Subject, ConcreteAttributePath) []ReadResult {
 	return nil
@@ -131,7 +136,7 @@ func TestDispatchEndpoints(t *testing.T) {
 func TestDeniedEventPathStatusesExistence(t *testing.T) {
 	t.Parallel()
 	d := &gateDispatcher{}
-	auth := EventReadAuthorizer{Checker: d, Paths: d, Subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x55}}
+	auth := EventReadAuthorizer{Version: versiontest.Profile(), Checker: d, Paths: d, Subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x55}}
 	got := deniedEventPathStatuses(context.Background(), auth, []ConcreteEventPath{
 		{Endpoint: 3, Cluster: 0x0028, Event: 0, HasEndpoint: true, HasCluster: true, HasEvent: true},
 		{Endpoint: 0, Cluster: 0x0028, Event: 0, HasEndpoint: true, HasCluster: true, HasEvent: true},
@@ -140,7 +145,7 @@ func TestDeniedEventPathStatusesExistence(t *testing.T) {
 	if len(got) != 1 || got[0].Status.Status != contract.StatusUnsupportedEndpoint || got[0].Path.Endpoint != 3 {
 		t.Fatalf("statuses %+v", got)
 	}
-	if !eventScope(0x0097, 0x00).Sensitive || eventScope(0x050E, 0x00).ReadPrivilege != 5 {
+	if !eventScope(versiontest.Profile(), 0x0097, 0x00).Sensitive || eventScope(versiontest.Profile(), 0x050E, 0x00).ReadPrivilege != 5 {
 		t.Fatal("Messages not fabric-sensitive, or AccountLogin not read at Administer")
 	}
 }
@@ -170,7 +175,7 @@ func TestEventPathVerdictUsesTheEventPrivilege(t *testing.T) {
 		{datatype.PrivilegeOperate, datatype.PrivilegeManage, contract.StatusUnsupportedAccess},
 		{datatype.PrivilegeManage, datatype.PrivilegeManage, contract.StatusSuccess},
 	} {
-		auth := EventReadAuthorizer{Checker: levelChecker{tc.holds}, Subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x55}}
+		auth := EventReadAuthorizer{Version: versiontest.Profile(), Checker: levelChecker{tc.holds}, Subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x55}}
 		if got := eventPathVerdict(context.Background(), auth, path, tc.needs); got != tc.want {
 			t.Errorf("subject at %v, event at %v: %v, want %v", tc.holds, tc.needs, got, tc.want)
 		}

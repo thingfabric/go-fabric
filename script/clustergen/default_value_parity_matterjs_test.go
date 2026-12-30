@@ -44,7 +44,7 @@ func TestDefaultValueParityMatterJS(t *testing.T) {
 func TestStructDefaultFromItsFields(t *testing.T) {
 	t.Parallel()
 	mk := func(name string, k kind, mandatory, nullable bool, def string) *fieldInfo {
-		f := &fieldInfo{name: name, goName: name, t: typeInfo{kind: k}, mandatory: mandatory, nullable: nullable, v: &value{}}
+		f := &fieldInfo{name: name, goName: name, t: typeInfo{kind: k}, mandatory: mandatory, optional: !mandatory, nullable: nullable, v: &value{}}
 		if def != "" {
 			f.v.Default = []byte(def)
 		}

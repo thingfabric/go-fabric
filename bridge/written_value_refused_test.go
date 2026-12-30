@@ -9,6 +9,7 @@ import (
 
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 
@@ -35,7 +36,7 @@ func writeValueOf(t *testing.T, path im.ConcreteAttributePath, build func(enc *t
 	if err != nil {
 		t.Fatal(err)
 	}
-	av, err := attributeValueReader(path, el, dec)
+	av, err := attributeValueReader(spec.DefinitionsOf(versiontest.Profile()))(path, el, dec)
 	if err != nil {
 		t.Fatalf("attributeValueReader: %v", err)
 	}

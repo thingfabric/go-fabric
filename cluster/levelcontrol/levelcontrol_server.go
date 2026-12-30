@@ -108,6 +108,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -229,6 +230,9 @@ type Config interface{ levelConfig() }
 // PortConfig carries the construction parameters of a [Server] over the
 // host's port ([New]).
 type PortConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Source is the level the server drives: a host's [lvldef.LevelSource] or the
 	// module's own ([NativeSource]). A nil Source makes every attribute
 	// read null and every command fail — the server never pretends to have
@@ -268,6 +272,9 @@ func (PortConfig) levelConfig() {}
 
 // Server implements [contract.ClusterServer] for LevelControl (0x0008).
 type Server struct {
+	// profile is the Matter version the server is built at.
+	profile *schema.VersionProfile
+
 	src      source
 	lighting bool
 	// featureBits is the advertised FeatureMap: OO, and LT with lighting.
@@ -380,11 +387,14 @@ func New(cfg Config) (*Server, error) {
 
 // newPortServer constructs a LevelControl server over the host port in cfg.
 func newPortServer(cfg PortConfig) (*Server, error) {
+	if err := versiondef.Check(cfg.Version, "levelcontrol.PortConfig"); err != nil {
+		return nil, err
+	}
 	if extra := cfg.Features &^ servedFeatures; extra != 0 {
 		return nil, fmt.Errorf("%w: 0x%X", ErrFeatures, uint32(extra))
 	}
 	features := cfg.Features
-	s, err := newServer(sourceOf(cfg.Source), features, cfg.OnOffTransitionTime, cfg.DefaultMoveRate)
+	s, err := newServer(cfg.Version, sourceOf(cfg.Source), features, cfg.OnOffTransitionTime, cfg.DefaultMoveRate)
 	if err != nil {
 		return nil, err
 	}
@@ -408,8 +418,8 @@ const servedFeatures = lvldef.FeatureOnOff | lvldef.FeatureLighting
 // nothing to refuse. MinLevel and MaxLevel are "Rev >= v7, O": served at
 // the revision advertised. OnOffTransitionTime and DefaultMoveRate are served
 // when they are not nil; a rate of 0 is refused, for the attribute has none.
-func newServer(src source, features lvldef.Feature, transitionTime *uint16, moveRate *spec.Nullable[uint8]) (*Server, error) {
-	s := &Server{src: src, lighting: features&lvldef.FeatureLighting != 0, featureBits: features}
+func newServer(p *schema.VersionProfile, src source, features lvldef.Feature, transitionTime *uint16, moveRate *spec.Nullable[uint8]) (*Server, error) {
+	s := &Server{profile: p, src: src, lighting: features&lvldef.FeatureLighting != 0, featureBits: features}
 	attributes := []datatype.AttributeID{lvldef.AttrMinLevel, lvldef.AttrMaxLevel}
 	if transitionTime != nil {
 		s.transitionTime = clonePtr(transitionTime)
@@ -419,7 +429,7 @@ func newServer(src source, features lvldef.Feature, transitionTime *uint16, move
 		s.moveRate = clonePtr(moveRate)
 		attributes = append(attributes, lvldef.AttrDefaultMoveRate)
 	}
-	s.inst, _ = specserver.NewElements(lvldef.Definition, specserver.Selection{Features: uint32(features), Attributes: attributes})
+	s.inst, _ = specserver.NewElements(lvldef.Definition(p), specserver.Selection{Features: uint32(features), Attributes: attributes})
 	if moveRate != nil && !moveRate.Null {
 		if _, err := s.inst.CheckSet(lvldef.AttrDefaultMoveRate, moveRate.Value, s.peer); err != nil {
 			return nil, fmt.Errorf("levelcontrol: %w", err)
@@ -523,8 +533,8 @@ func (s *Server) minLevel() uint8 {
 func (s *Server) optionsMask() uint8 {
 	var mask uint64
 	ctx := s.inst.Context()
-	for i := range lvldef.OptionsBitmapDef.Members {
-		if m := &lvldef.OptionsBitmapDef.Members[i]; m.Conformance.Applicability(ctx) != schema.ApplicabilityNone {
+	for i := range lvldef.OptionsBitmapDef(s.profile).Members {
+		if m := &lvldef.OptionsBitmapDef(s.profile).Members[i]; m.Conformance.Applicability(ctx) != schema.ApplicabilityNone {
 			mask |= m.Mask()
 		}
 	}
@@ -643,11 +653,6 @@ func (s *Server) reconcileHost() {
 		stop()
 	}
 }
-
-// Revision returns the cluster revision of the generated definition.
-// Reading it rather than restating it is the point: a regeneration moves
-// this value, and a hand-written copy would not follow.
-func Revision() uint16 { return lvldef.Revision }
 
 // MatterRead resolves the three conformance-M attributes plus the two
 // universal globals every cluster server answers itself.

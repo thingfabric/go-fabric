@@ -24,6 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/secure/sigma"
@@ -75,10 +76,10 @@ func TestRootNotifierWithoutReportableAttributesAdvancesTheVersionAR630(t *testi
 		mu   sync.Mutex
 		fire func(context.Context)
 	)
-	root := &endpoint.Endpoint{ID: 0}
+	root := &endpoint.Endpoint{Version: versiontest.Profile(), ID: 0}
 	root.PublishClusterServers([]contract.ClusterServer{capturingNotifierAR630{plainServerW2B2b{id: cluster}, &mu, &fire}})
 	b := unstartedBridgeW2B2b(t)
-	b.wireRootNotifiers(&listenerSet{}, subscription.NewManager(subscription.Config{}, nil), &endpoint.Topology{Endpoints: []*endpoint.Endpoint{root}})
+	b.wireRootNotifiers(&listenerSet{}, subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil), &endpoint.Topology{Version: versiontest.Profile(), Endpoints: []*endpoint.Endpoint{root}})
 	mu.Lock()
 	fn := fire
 	mu.Unlock()
@@ -144,7 +145,8 @@ func TestCASEInitiatorRefusesAFailureReportAfterSigma3AR630(t *testing.T) {
 		ipk := newCaseTestIPK(t)
 		peerID := newCaseTestIdentity(t, 0xAAAA, 1, ipk)
 		responder := sigma.ResponderConfig{
-			Identity: peerID, Verifier: caseTestVerifier{}, SessionID: 0x2001,
+			SessionParameters: ownParameters(),
+			Identity:          peerID, Verifier: caseTestVerifier{}, SessionID: 0x2001,
 			Resolver: oneFabricResolver{ours: peerID, rootPub: rootPub},
 		}
 		adapter := NewCaseAdapter(CaseConfig{Responder: responder})
@@ -229,7 +231,7 @@ func (c *countingClockAR630) AfterFunc(d time.Duration, f func()) clock.Timer {
 func TestRecheckPASECloseWithoutADeferredCloseSchedulesNothingAR630(t *testing.T) {
 	t.Parallel()
 	clk := &countingClockAR630{}
-	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0", Clock: clk}, nil)
+	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0", Clock: clk}, nil)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -251,7 +253,7 @@ func TestRecheckPASECloseWithoutADeferredCloseSchedulesNothingAR630(t *testing.T
 func TestEstablishFormerSubscriptionNeedsADispatcherAR630(t *testing.T) {
 	t.Parallel()
 	b := unstartedBridgeW2B2b(t)
-	mgr := subscription.NewManager(subscription.Config{}, nil)
+	mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 	b.AttachSubscriptionManager(mgr)
 	rec := subscription.PeerSubscription{
 		SubscriptionID: 9, FabricIndex: 1, PeerNodeID: 0xAAAA, MaxIntervalCeiling: 60, MaxInterval: 60,

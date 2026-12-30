@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -41,7 +42,7 @@ func TestCheckACLWithTheAuxiliaryFeature(t *testing.T) {
 		return contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeGroup, Group: contract.GroupSubject{GroupID: datatype.GroupID(id), HasValidMapping: true, Endpoints: []datatype.EndpointNumber{0, 3, 4}}})
 	}
 	check := func(stored []contract.ACLEntry, src AuxiliaryACLLister, ctx context.Context, endpoint datatype.EndpointNumber, priv datatype.Privilege) contract.Status {
-		d := &TopologyDispatcher{topology: &Topology{}}
+		d := &TopologyDispatcher{topology: &Topology{Version: versiontest.Profile()}}
 		d.SetACLLister(fakeACLLister{entries: stored})
 		d.SetAuxiliaryACL(src)
 		return d.CheckACL(ctx, requestSubject(ctx, 1, 0x1B669), endpoint, 0x0006, priv)
@@ -112,7 +113,7 @@ func TestCheckACLAuxiliaryFollowsTheAdvertisedFeature(t *testing.T) {
 		{hostFeature(0x4), contract.StatusUnsupportedAccess},
 	} {
 		root := rootEndpointWith(&fakeServerFull{id: 0x001F, readVal: tc.featureMap, readOK: true})
-		d := &TopologyDispatcher{topology: &Topology{Endpoints: []*Endpoint{root}}}
+		d := &TopologyDispatcher{topology: &Topology{Version: versiontest.Profile(), Endpoints: []*Endpoint{root}}}
 		d.SetACLLister(fakeACLLister{entries: wildcard})
 		if got := d.CheckACL(ctx, requestSubject(ctx, 1, 0x1B669), 0, 0x0006, privOperate); got != tc.want {
 			t.Errorf("FeatureMap %T(0x%X): a wildcard Group entry at endpoint 0 got %v, want %v", tc.featureMap, tc.featureMap, got, tc.want)

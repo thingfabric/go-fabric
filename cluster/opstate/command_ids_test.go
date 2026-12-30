@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/opstate"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestCommandsRefuseAnIDTheClusterFamilyDoesNotDefine: Config.Commands
@@ -18,12 +19,13 @@ import (
 func TestCommandsRefuseAnIDTheClusterFamilyDoesNotDefine(t *testing.T) {
 	t.Parallel()
 	_, err := opstate.NewOperationalState(opstate.Config{
+		Version: versiontest.Profile(),
 		Handler: &device{}, Commands: []datatype.CommandID{0x7F}, States: washerStates,
 	})
 	if !errors.Is(err, opstate.ErrCommandNotAllowed) {
 		t.Fatalf("err = %v, want ErrCommandNotAllowed", err)
 	}
-	srv, err := opstate.NewOperationalState(opstate.Config{States: washerStates})
+	srv, err := opstate.NewOperationalState(opstate.Config{Version: versiontest.Profile(), States: washerStates})
 	if err != nil {
 		t.Fatal(err)
 	}

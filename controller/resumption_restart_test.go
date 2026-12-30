@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestControllerResumesAcrossARestart: the controller keeps its CASE
@@ -28,7 +29,7 @@ import (
 func TestControllerResumesAcrossARestart(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{Loopback: true, Logger: testLogger(t)})
-	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("ep1"), Name: "ep1"})
+	light, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("ep1"), Name: "ep1"})
 	if err != nil {
 		t.Fatal(err)
 	}

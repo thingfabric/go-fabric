@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -124,12 +125,12 @@ func TestHostServerSetsRefuseNonRequirementPrivilege(t *testing.T) {
 			if err != nil || !refuse.Load() {
 				return topo, err
 			}
-			ep := &endpoint.Endpoint{ID: 5, DeviceType: 0x0100, Reachable: true}
+			ep := &endpoint.Endpoint{Version: versiontest.Profile(), ID: 5, DeviceType: 0x0100, Reachable: true}
 			ep.PublishClusterServers(set)
 			topo.Endpoints = append(topo.Endpoints, ep)
 			return topo, nil
 		}
-		b, err := bridge.New(snap, mdns.NewNoop(), bridge.Config{Listen: "127.0.0.1:0"}, nil)
+		b, err := bridge.New(snap, mdns.NewNoop(), bridge.Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -159,12 +160,12 @@ func TestHostServerSetsRefuseNonRequirementPrivilege(t *testing.T) {
 			if err != nil {
 				return nil, err
 			}
-			ep := &endpoint.Endpoint{ID: 5, DeviceType: 0x0100, Reachable: true}
+			ep := &endpoint.Endpoint{Version: versiontest.Profile(), ID: 5, DeviceType: 0x0100, Reachable: true}
 			ep.PublishClusterServers(set)
 			topo.Endpoints = append(topo.Endpoints, ep)
 			return topo, nil
 		}
-		b, err := bridge.New(snap, mdns.NewNoop(), bridge.Config{Listen: "127.0.0.1:0"}, nil)
+		b, err := bridge.New(snap, mdns.NewNoop(), bridge.Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

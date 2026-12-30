@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"thingfabric.dev/go-fabric/script/versioninput"
 )
 
 // TestOperandOfAMalformedParameter: an operand that is no expression reads
@@ -52,27 +54,24 @@ func TestElementOfAnUnknownKind(t *testing.T) {
 	}
 }
 
-// TestNewGeneratorRefusesAnIncompleteRoot: a root without the snapshot, or
-// with one but without the cluster definitions, is an error.
-func TestNewGeneratorRefusesAnIncompleteRoot(t *testing.T) {
+// TestNewVersionsRefusesAnIncompleteRoot: a root without the cluster
+// definitions, and a snapshot that holds nothing, are errors.
+func TestNewVersionsRefusesAnIncompleteRoot(t *testing.T) {
 	t.Parallel()
 
-	root := t.TempDir()
-	if _, err := newGenerator(root); err == nil {
-		t.Error("newGenerator accepted a root without a snapshot")
-	}
-	realRoot, err := moduleRoot()
+	root, err := moduleRoot()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Join(root, "parity"), 0o750); err != nil {
+	inputs, err := versioninput.Read(root)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(filepath.Join(realRoot, snapshotPath), filepath.Join(root, snapshotPath)); err != nil {
-		t.Skipf("no symlinks: %v", err)
+	if _, err := newVersions(t.TempDir(), inputs); err == nil {
+		t.Error("newVersions accepted a root without cluster definitions")
 	}
-	if _, err := newGenerator(root); err == nil {
-		t.Error("newGenerator accepted a root without cluster definitions")
+	if _, err := newVersions(root, []versioninput.Input{{Name: "empty.json", Line: "1.6", Snapshot: []byte(`{}`)}}); err == nil || !strings.Contains(err.Error(), "empty.json") {
+		t.Errorf("newVersions with an empty snapshot: %v, want an error that names it", err)
 	}
 }
 
@@ -234,7 +233,7 @@ func TestABaseConditionTheJudgementDoesNotEvaluate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g := &generator{snap: s, defs: map[string]bool{}}
+	g := versions{&generator{snap: s, defs: map[string]bool{}}}
 	if _, err := g.generate("T"); err == nil || !strings.Contains(err.Error(), "Base") {
 		t.Errorf("generate = %v, want the Base requirement's refusal", err)
 	}

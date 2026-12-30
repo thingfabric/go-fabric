@@ -33,6 +33,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 func TestReportWhoseEventsAreAllFilteredGoesOutEmpty(t *testing.T) {
@@ -43,7 +44,7 @@ func TestReportWhoseEventsAreAllFilteredGoesOutEmpty(t *testing.T) {
 		t.Helper()
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
-		m = subscription.NewManager(subscription.Config{}, nil)
+		m = subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 		b.AttachSubscriptionManager(m)
 		sub, err := m.Subscribe(subscription.SubscribeArgs{
 			FabricIndex: 1, PeerNodeID: 0xBBBB5555, SessionID: sessionID,

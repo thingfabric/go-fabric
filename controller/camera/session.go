@@ -277,7 +277,7 @@ func (s *Session) ProvideAnswer(ctx context.Context, sdp string) error {
 		return ErrClosed
 	}
 	req := wpdef.ProvideAnswerRequest{WebRtcSessionId: s.ID, Sdp: sdp}
-	if err := CheckProviderRequest(req); err != nil {
+	if err := CheckProviderRequest(s.Node.Version(), req); err != nil {
 		return err
 	}
 	return s.svc.io.command(ctx, s.t, req)
@@ -295,7 +295,7 @@ func (s *Session) ProvideICECandidates(ctx context.Context, candidates []wpdef.I
 	if s.svc.isClosed() {
 		return ErrClosed
 	}
-	if err := CheckProviderRequest(wpdef.ProvideIceCandidatesRequest{WebRtcSessionId: s.ID, IceCandidates: candidates}); err != nil {
+	if err := CheckProviderRequest(s.Node.Version(), wpdef.ProvideIceCandidatesRequest{WebRtcSessionId: s.ID, IceCandidates: candidates}); err != nil {
 		return err
 	}
 	return provideCandidates(ctx, candidates, func(ctx context.Context, send []wpdef.ICECandidateStruct) error {
@@ -384,7 +384,7 @@ func candidateBytes(c wpdef.ICECandidateStruct) int {
 // relayed candidate per ICE server URL and address family sends about
 // 200 for the most a start can hand it, 10 servers of 10 URLs each (the
 // IceServers and Urls bounds of ProvideOffer in the generated definition,
-// iceServerLimits). 1024 is that with fourfold headroom. In bytes such a
+// iceLimits). 1024 is that with fourfold headroom. In bytes such a
 // session holds one SDP of at most one TCP message (64000 bytes,
 // transport/tcp DefaultMaxPayloadSize) and a few hundred candidates of
 // some hundred bytes; 1 MiB is that with ample headroom, and bounds what
@@ -664,6 +664,7 @@ func (req StartRequest) args() (startArgs, error) {
 	if err != nil {
 		return startArgs{}, err
 	}
+	m := modelAt(req.Node.Version())
 	if !usageAllowed(req.Usage) {
 		return startArgs{}, invalidArguments("Usage %d is unknown or the camera's own", req.Usage)
 	}
@@ -676,10 +677,10 @@ func (req StartRequest) args() (startArgs, error) {
 	if req.Key != "" && jsLength(req.Key) > clientSessionKeyMaxLength {
 		return startArgs{}, invalidArguments("Key is longer than %d characters", clientSessionKeyMaxLength)
 	}
-	if req.ICETransportPolicy != "" && spec.StringLength(string(req.ICETransportPolicy)) > iceServerLimits.maxTransportPolicyLength {
-		return startArgs{}, invalidArguments("ICETransportPolicy is longer than %d characters", iceServerLimits.maxTransportPolicyLength)
+	if req.ICETransportPolicy != "" && spec.StringLength(string(req.ICETransportPolicy)) > m.ice.maxTransportPolicyLength {
+		return startArgs{}, invalidArguments("ICETransportPolicy is longer than %d characters", m.ice.maxTransportPolicyLength)
 	}
-	if err := validateICEServers(req.ICEServers); err != nil {
+	if err := m.ice.validateServers(req.ICEServers); err != nil {
 		return startArgs{}, err
 	}
 	a := startArgs{t: t, connectionID: req.Owner.name, usage: req.Usage, sdp: req.Offer, metadata: req.MetadataEnabled, allowEviction: req.AllowEviction == nil || *req.AllowEviction, talkback: req.Talkback, clientSessionKey: req.Key}
@@ -693,13 +694,13 @@ func (req StartRequest) args() (startArgs, error) {
 	}
 	a.videoState = req.Video.state
 	if b, ok := req.Video.Bounds(); ok {
-		if a.video, a.videoCodecs, err = b.hints(); err != nil {
+		if a.video, a.videoCodecs, err = b.hints(&m.ranges); err != nil {
 			return startArgs{}, err
 		}
 	}
 	a.audioState = req.Audio.state
 	if b, ok := req.Audio.Bounds(); ok {
-		if a.audio, err = b.hints(); err != nil {
+		if a.audio, err = b.hints(&m.ranges); err != nil {
 			return startArgs{}, err
 		}
 	}
@@ -722,11 +723,11 @@ func codecNames[C any](codecs []C, name func(C) string) []string {
 // checkResolution refuses a stated resolution outside the cluster's
 // range. Mirrors matterjs-server
 // packages/ws-controller/src/camera/cameraCommands.ts:75-88 at 9df552b.
-func checkResolution(r *csdef.VideoResolutionStruct, field string) (resolution, error) {
+func (c *cameraRanges) checkResolution(r *csdef.VideoResolutionStruct, field string) (resolution, error) {
 	if r == nil {
 		return resolution{}, nil
 	}
-	w, h := cameraFieldRanges.resolutionWidth, cameraFieldRanges.resolutionHeight
+	w, h := c.resolutionWidth, c.resolutionHeight
 	if int64(r.Width) < w.min || int64(r.Width) > w.max || int64(r.Height) < h.min || int64(r.Height) > h.max {
 		return resolution{}, invalidArguments("%s is out of range: the width is %s, the height %s", field, rangeText(w), rangeText(h))
 	}
@@ -754,8 +755,7 @@ func checkRange[T ~uint8 | ~uint16 | ~uint32](v *T, field string, r fieldRange) 
 // hints converts the video bounds. Mirrors matterjs-server
 // packages/ws-controller/src/camera/cameraCommands.ts parseVideoHints
 // (:372-407) at 9df552b.
-func (b VideoBounds) hints() (*videoHints, []string, error) {
-	r := cameraFieldRanges
+func (b VideoBounds) hints(r *cameraRanges) (*videoHints, []string, error) {
 	minFrameRate, err := checkRange(b.MinFrameRate, "Video.MinFrameRate", r.minFrameRate)
 	if err != nil {
 		return nil, nil, err
@@ -772,11 +772,11 @@ func (b VideoBounds) hints() (*videoHints, []string, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	minRes, err := checkResolution(b.MinResolution, "Video.MinResolution")
+	minRes, err := r.checkResolution(b.MinResolution, "Video.MinResolution")
 	if err != nil {
 		return nil, nil, err
 	}
-	maxRes, err := checkResolution(b.MaxResolution, "Video.MaxResolution")
+	maxRes, err := r.checkResolution(b.MaxResolution, "Video.MaxResolution")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -794,8 +794,7 @@ func (b VideoBounds) hints() (*videoHints, []string, error) {
 // hints converts the audio values. Mirrors matterjs-server
 // packages/ws-controller/src/camera/cameraCommands.ts parseAudioHints
 // (:409-424) at 9df552b.
-func (b AudioBounds) hints() (*audioHints, error) {
-	r := cameraFieldRanges
+func (b AudioBounds) hints(r *cameraRanges) (*audioHints, error) {
 	channelCount, err := checkRange(b.ChannelCount, "Audio.ChannelCount", r.channelCount)
 	if err != nil {
 		return nil, err
@@ -811,28 +810,27 @@ func (b AudioBounds) hints() (*audioHints, error) {
 	return &audioHints{codecs: codecNames(b.Codecs, AudioCodecName), channelCount: channelCount, sampleRate: sampleRate, bitRate: bitRate}, nil
 }
 
-// validateICEServers holds typed ICE servers to the list's ceiling and
-// each to validateICEServer. Mirrors matterjs-server
+// validateServers holds typed ICE servers to the list's ceiling and
+// each to validateServer. Mirrors matterjs-server
 // packages/ws-controller/src/camera/webRtcProviderArguments.ts:76-108 at
 // 9df552b (toIceServer :76-100, toIceServers :103-108).
-func validateICEServers(servers []wpdef.ICEServerStruct) error {
-	if len(servers) > iceServerLimits.maxServers {
-		return invalidArguments("ICEServers takes 0 to %d entries", iceServerLimits.maxServers)
+func (l *iceLimits) validateServers(servers []wpdef.ICEServerStruct) error {
+	if len(servers) > l.maxServers {
+		return invalidArguments("ICEServers takes 0 to %d entries", l.maxServers)
 	}
 	for i, s := range servers {
-		if err := validateICEServer(s, fmt.Sprintf("ICEServers[%d]", i)); err != nil {
+		if err := l.validateServer(s, fmt.Sprintf("ICEServers[%d]", i)); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// validateICEServer holds one ICE server, named name in a refusal, to the
+// validateServer holds one ICE server, named name in a refusal, to the
 // struct's ceilings, counted in UTF-8 bytes (spec.StringLength), and this
 // controller's floor of one character. Both routes run it: a start's
 // ICEServers and the ICE servers of a raw offer (checkFor).
-func validateICEServer(s wpdef.ICEServerStruct, name string) error {
-	l := iceServerLimits
+func (l *iceLimits) validateServer(s wpdef.ICEServerStruct, name string) error {
 	if len(s.Urls) == 0 || len(s.Urls) > l.maxUrls {
 		return invalidArguments("%s.urls takes 1 to %d URLs", name, l.maxUrls)
 	}
@@ -898,7 +896,7 @@ func (s *Service) Snapshot(ctx context.Context, req SnapshotRequest) (*Snapshot,
 	if err != nil {
 		return nil, err
 	}
-	maxRes, err := checkResolution(req.MaxResolution, "max_resolution")
+	maxRes, err := modelAt(req.Node.Version()).ranges.checkResolution(req.MaxResolution, "max_resolution")
 	if err != nil {
 		return nil, err
 	}

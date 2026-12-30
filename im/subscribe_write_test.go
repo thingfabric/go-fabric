@@ -6,6 +6,7 @@ package im
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -21,7 +22,7 @@ func TestSubscribeResponse_MarshalTLV_FieldPresence(t *testing.T) {
 		MaxInterval:    60,
 	}
 	enc := tlv.NewEncoder()
-	sr.MarshalTLV(enc)
+	sr.MarshalTLV(enc, versiontest.IM())
 	wire, err := enc.Bytes()
 	if err != nil {
 		t.Fatalf("Bytes: %v", err)
@@ -76,7 +77,7 @@ func TestUnmarshalSubscribeRequestTLV_Basic(t *testing.T) {
 		MaxIntervalCeiling: 60,
 	}
 	enc := tlv.NewEncoder()
-	want.MarshalTLV(enc)
+	want.MarshalTLV(enc, versiontest.IM())
 	wire, err := enc.Bytes()
 	if err != nil {
 		t.Fatalf("Bytes: %v", err)
@@ -110,7 +111,7 @@ func TestUnmarshalSubscribeRequestTLV_WithAttributeRequests(t *testing.T) {
 		},
 	}
 	enc := tlv.NewEncoder()
-	want.MarshalTLV(enc)
+	want.MarshalTLV(enc, versiontest.IM())
 	wire, _ := enc.Bytes()
 
 	dec := tlv.NewDecoder(wire)
@@ -138,7 +139,7 @@ func TestUnmarshalSubscribeRequestTLV_WithEventRequests(t *testing.T) {
 		},
 	}
 	enc := tlv.NewEncoder()
-	want.MarshalTLV(enc)
+	want.MarshalTLV(enc, versiontest.IM())
 	wire, _ := enc.Bytes()
 
 	dec := tlv.NewDecoder(wire)

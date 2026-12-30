@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package threadnetworkdirectory
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0453
 	Name                         = "ThreadNetworkDirectory"
-	Revision  uint16             = 1
 )
 
 // Attribute ids.
@@ -86,13 +86,17 @@ func (v ThreadNetworkStruct) Clone() ThreadNetworkStruct {
 	return c
 }
 
-// ThreadNetworkStructDef describes ThreadNetworkStruct.
-var ThreadNetworkStructDef = &spec.Struct{Name: "ThreadNetworkStruct", Fields: []spec.Field{
+var defThreadNetworkStruct = &spec.Struct{Name: "ThreadNetworkStruct", Fields: []spec.Field{
 	{ID: 0, Name: "ExtendedPanId", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "8", Value: &spec.Bound{Int: 8}}},
 	{ID: 1, Name: "NetworkName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 16", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 16}}},
 	{ID: 2, Name: "Channel", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 3, Name: "ActiveTimestamp", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ThreadNetworkStructDef describes ThreadNetworkStruct in the Matter version of p.
+func ThreadNetworkStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defThreadNetworkStruct, defThreadNetworkStruct)
+}
 
 // AddNetworkRequest is the AddNetwork command payload.
 type AddNetworkRequest struct {
@@ -275,9 +279,8 @@ func decodeAttrThreadNetworks(n spec.Node) (any, error) {
 	return spec.List[ThreadNetworkStruct](v), err
 }
 
-// Definition is the ThreadNetworkDirectory cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 1,
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrPreferredExtendedPanId, Name: "PreferredExtendedPanId",
@@ -289,7 +292,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrThreadNetworks, Name: "ThreadNetworks",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ThreadNetworkStruct", Kind: spec.KindStruct, Struct: ThreadNetworkStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ThreadNetworkStruct", Kind: spec.KindStruct, Struct: defThreadNetworkStruct}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -348,4 +351,19 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the ThreadNetworkDirectory cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		at = atV1_6
+	case "1.7":
+		at = atV1_7
+	}
+	return at
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

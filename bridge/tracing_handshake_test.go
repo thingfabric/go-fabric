@@ -136,7 +136,7 @@ func TestPASESpanOfAWrongPasscode(t *testing.T) {
 		openedWindow(t, b)
 		rec := tracetest.New(t)
 		b.AttachTracer(rec)
-		a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
+		a := NewPaseAdapter(PaseConfig{SessionParameters: ownParameters(), Verifier: newVerifierFactory(t, nil)})
 		a.setPBKDFParams(wrongPasscodeTestIterations, wrongPasscodeTestSalt(), 1)
 		a.rand = fixedRandom{0x11}
 		b.attachSharedPaseHandler(a)
@@ -296,7 +296,8 @@ func TestCASESpanOfAResumption(t *testing.T) {
 		sigma1Bytes, secret, rid := buildResumeSigma1(t)
 		provider := NewPerExchangeCaseProvider(func() *CaseAdapter {
 			responder := sigma.ResponderConfig{
-				Identity: newCaseTestIdentity(t, 0xBBBB, 1, ipk), Verifier: caseTestVerifier{}, SessionID: 0x2001,
+				SessionParameters: ownParameters(),
+				Identity:          newCaseTestIdentity(t, 0xBBBB, 1, ipk), Verifier: caseTestVerifier{}, SessionID: 0x2001,
 				Resumption: &fakeResumptionStore{id: rid, secret: secret},
 			}
 			return NewCaseAdapter(CaseConfig{Responder: responder})

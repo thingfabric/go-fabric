@@ -13,6 +13,7 @@ import (
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 func setTrustedOn(t *testing.T, srv *core.TimeSynchronization, fabric datatype.FabricIndex) error {
@@ -29,7 +30,7 @@ func setTrustedOn(t *testing.T, srv *core.TimeSynchronization, fabric datatype.F
 // restart does not load the removed fabric's source.
 func TestTimeSyncDropRefusedStoreStaysOwed(t *testing.T) {
 	st := &tsSettings{m: map[string]string{}}
-	cfg := core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeSyncClient, Store: st}
+	cfg := core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tsdef.FeatureTimeSyncClient, Store: st}
 	srv, err := core.NewTimeSynchronization(cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -77,7 +78,7 @@ func TestTimeSyncDropRefusedStoreStaysOwed(t *testing.T) {
 // overwrite it.
 func TestTimeSyncOwedDropSettledByALaterStore(t *testing.T) {
 	st := &tsSettings{m: map[string]string{}}
-	cfg := core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeSyncClient, Store: st}
+	cfg := core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tsdef.FeatureTimeSyncClient, Store: st}
 	srv, err := core.NewTimeSynchronization(cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -113,7 +114,7 @@ func TestTimeSyncOwedDropSettledByALaterStore(t *testing.T) {
 // but reports no change of TrustedTimeSource.
 func TestSetTrustedTimeSourceRefusedStoreReportsNothing(t *testing.T) {
 	st := &tsSettings{m: map[string]string{}, fail: true}
-	srv, err := core.NewTimeSynchronization(core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeSyncClient, Store: st})
+	srv, err := core.NewTimeSynchronization(core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tsdef.FeatureTimeSyncClient, Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +145,7 @@ func TestSetTrustedTimeSourceRefusedStoreReportsNothing(t *testing.T) {
 // zero source of fabric 0.
 func TestTimeSyncClearedSourceReloadsAsNone(t *testing.T) {
 	st := &tsSettings{m: map[string]string{}}
-	cfg := core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeSyncClient, Store: st}
+	cfg := core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tsdef.FeatureTimeSyncClient, Store: st}
 	srv, err := core.NewTimeSynchronization(cfg)
 	if err != nil {
 		t.Fatal(err)

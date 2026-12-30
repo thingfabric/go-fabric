@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -110,7 +111,7 @@ func TestSubscriptionEventPathsForThisNode(t *testing.T) {
 		}
 		b, nw := newStartedBridgeNet(t)
 		b.AttachSessionLookup(fabricSessionLookup{id: uint16(sessionID), sess: sess})
-		mgr := subscription.NewManager(subscription.Config{}, nil)
+		mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 		b.AttachSubscriptionManager(mgr)
 
 		_, peerAddr := newSubscribeTestPeer(t, nw)

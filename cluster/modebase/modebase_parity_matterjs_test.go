@@ -15,7 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/modebase"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
-	"thingfabric.dev/go-fabric/schema"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // modeBase is ModeBase itself (mode-base.element.ts:19-56). It has no
@@ -59,7 +59,7 @@ func derivations(t *testing.T) []struct {
 } {
 	t.Helper()
 	build := func(f func(modebase.Config) (*modebase.Server, error), modes []modebase.ModeOption) *modebase.Server {
-		srv, err := f(modebase.Config{Changer: &changer{}, SupportedModes: modes, CurrentMode: modes[0].Mode})
+		srv, err := f(modebase.Config{Version: versiontest.Profile(), Changer: &changer{}, SupportedModes: modes, CurrentMode: modes[0].Mode})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -177,7 +177,7 @@ func TestParityMatterJS_ModeBaseFeatures(t *testing.T) {
 					t.Errorf("%s defines DIRECTMODECH; the server refuses it", d.name)
 					continue
 				}
-				if _, err := build(modebase.Config{Changer: &changer{}, SupportedModes: modes, CurrentMode: modes[0].Mode, Features: modebase.Feature(rvcrunmode.FeatureDirectModeChange)}); err != nil {
+				if _, err := build(modebase.Config{Version: versiontest.Profile(), Changer: &changer{}, SupportedModes: modes, CurrentMode: modes[0].Mode, Features: modebase.Feature(rvcrunmode.FeatureDirectModeChange)}); err != nil {
 					t.Errorf("%s with DIRECTMODECH: %v", d.name, err)
 				}
 			default:
@@ -194,7 +194,7 @@ func TestParityMatterJS_ModeBaseFeatures(t *testing.T) {
 func TestParityMatterJS_ModeBaseDeviceTypes(t *testing.T) {
 	t.Parallel()
 	const rvc, washer, dishwasher, dryer = 0x0074, 0x0073, 0x0075, 0x007C
-	if !schema.DeviceTypeRequiresServerCluster(rvc, rvcrunmode.ClusterID) {
+	if !versiontest.Profile().DeviceTypeRequiresServerCluster(rvc, rvcrunmode.ClusterID) {
 		t.Error("RoboticVacuumCleaner does not mandate RvcRunMode")
 	}
 	for _, c := range []struct {
@@ -206,7 +206,7 @@ func TestParityMatterJS_ModeBaseDeviceTypes(t *testing.T) {
 		{dryer, laundrywashermode.ClusterID},
 		{dishwasher, dishwashermode.ClusterID},
 	} {
-		if ok, _ := schema.DeviceTypeAllowsServerCluster(c.dt, c.cluster); !ok {
+		if ok, _ := versiontest.Profile().DeviceTypeAllowsServerCluster(c.dt, c.cluster); !ok {
 			t.Errorf("device type 0x%04X does not allow 0x%04X", c.dt, c.cluster)
 		}
 	}

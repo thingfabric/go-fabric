@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/groups"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -35,7 +36,7 @@ func (p *failFirstReadPort) Memberships(ctx context.Context) ([]groups.Membershi
 func TestGroupMembershipReadFailureIsRetried(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
-	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0", Clock: clk}, nil)
+	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0", Clock: clk}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

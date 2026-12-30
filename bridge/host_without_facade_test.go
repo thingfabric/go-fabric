@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sigma"
@@ -58,13 +59,14 @@ type hostRig struct {
 func newHostRig(t *testing.T, configure ...func(b *bridge.Bridge, sessions *operational.Manager)) *hostRig {
 	t.Helper()
 	r := &hostRig{clk: clocktest.New(time.Unix(1_700_000_000, 0))}
-	b, err := bridge.New(bridge.NewEmptySnapshotter(), mdns.NewNoop(), bridge.Config{Listen: "127.0.0.1:0"}, nil)
+	b, err := bridge.New(bridge.NewEmptySnapshotter(), mdns.NewNoop(), bridge.Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	r.b = b
 	r.sessions = operational.NewManager()
 	gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{
+		Version:            versiontest.Profile(),
 		LocationCapability: gencommdef.RegulatoryLocationTypeIndoor, FailSafeExpiryLengthSeconds: 600, Clock: r.clk,
 	})
 	r.gc = gc
@@ -77,7 +79,7 @@ func newHostRig(t *testing.T, configure ...func(b *bridge.Bridge, sessions *oper
 	// The subscription manager, whose sessions' subscriptions end with the
 	// session: registered before the attach, its observer runs before the
 	// bridge's (node/security.go wires the same order).
-	subs := subscription.NewManager(subscription.Config{Clock: r.clk}, nil)
+	subs := subscription.NewManager(subscription.Config{Version: versiontest.Profile(), Clock: r.clk}, nil)
 	b.AttachSubscriptionManager(subs)
 	sessions.OnSessionClose(subs.CloseSession)
 	r.closed = make(chan uint16, 16)
@@ -94,6 +96,7 @@ func newHostRig(t *testing.T, configure ...func(b *bridge.Bridge, sessions *oper
 		t.Fatal(err)
 	}
 	life := t.Context()
+	own := bridge.DefaultSessionParameters(versiontest.Profile())
 	provider := bridge.NewPerExchangePaseProvider(func() *bridge.PaseAdapter {
 		stake, err := sessions.AllocateStake()
 		if err != nil {
@@ -119,7 +122,7 @@ func newHostRig(t *testing.T, configure ...func(b *bridge.Bridge, sessions *oper
 			Verifier: func(transcript []byte) *spake2.Verifier {
 				return spake2.NewVerifier(vc, nil, nil, transcript)
 			},
-			Iterations: hostIterations, Salt: hostSalt, SessionID: stake.ID,
+			Iterations: hostIterations, Salt: hostSalt, SessionID: stake.ID, SessionParameters: &own,
 			OnEstablished: install,
 			OnUnfinished:  func(datatype.SessionID) { sessions.ReleaseStake(stake) },
 		})
@@ -274,8 +277,9 @@ func (h *caseHost) wire(resolver sigma.IdentityResolver) func(*bridge.Bridge, *o
 			if err != nil {
 				return nil
 			}
+			own := bridge.DefaultSessionParameters(versiontest.Profile())
 			cfg := bridge.CaseConfig{
-				Responder:    sigma.ResponderConfig{SessionID: stake.ID, Resolver: resolver},
+				Responder:    sigma.ResponderConfig{SessionID: stake.ID, Resolver: resolver, SessionParameters: &own},
 				OnUnfinished: func(datatype.SessionID) { sessions.ReleaseStake(stake) },
 			}
 			cfg.OnCompletion = func(id datatype.SessionID, completed bool) bool {

@@ -25,7 +25,7 @@ import "thingfabric.dev/go-fabric/datatype"
 // carries the matter.js Large Message quality ("L"). Mirrors the
 // `command.schema?.effectiveQuality?.largeMessage` probe of matter.js
 // ClientInteraction.ts:130-146 (inferLargeMessage).
-func CommandLargeMessage(clusterID datatype.ClusterID, commandID datatype.CommandID) bool {
-	_, ok := largeMessageCommands[clusterID][commandID]
+func (p *VersionProfile) CommandLargeMessage(clusterID datatype.ClusterID, commandID datatype.CommandID) bool {
+	_, ok := p.facts().largeMessageCommands[clusterID][commandID]
 	return ok
 }

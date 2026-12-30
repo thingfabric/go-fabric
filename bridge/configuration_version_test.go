@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/endpoint/memstore"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestIncreaseConfigurationVersionRaisesTheDeviceAndTheNode: every bridged
@@ -27,7 +28,7 @@ func TestIncreaseConfigurationVersionRaisesTheDeviceAndTheNode(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridgeWithSnapshotter(t, manyTempSensorsSnapshotterForTest())
-		bi, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{VendorID: 0xFFF1, ProductID: 0x8001, NodeLabel: "n", VendorName: "v", ProductName: "p", SerialNumber: "s"})
+		bi, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{Version: versiontest.Profile(), VendorID: 0xFFF1, ProductID: 0x8001, NodeLabel: "n", VendorName: "v", ProductName: "p", SerialNumber: "s"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -70,7 +71,7 @@ func TestIncreaseNodeConfigurationVersionWithRaisesTheNodeOnce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridgeWithSnapshotter(t, manyTempSensorsSnapshotterForTest())
-		bi, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{VendorID: 0xFFF1, ProductID: 0x8001, NodeLabel: "n", VendorName: "v", ProductName: "p", SerialNumber: "s"})
+		bi, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{Version: versiontest.Profile(), VendorID: 0xFFF1, ProductID: 0x8001, NodeLabel: "n", VendorName: "v", ProductName: "p", SerialNumber: "s"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -121,7 +122,7 @@ func TestIncreaseConfigurationVersionRefusesNotEnabled(t *testing.T) {
 			}}}})
 		}
 		b := newStartedBridgeWithSnapshotter(t, snap)
-		bi, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{VendorID: 0xFFF1, ProductID: 0x8001, NodeLabel: "n", VendorName: "v", ProductName: "p", SerialNumber: "s"})
+		bi, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{Version: versiontest.Profile(), VendorID: 0xFFF1, ProductID: 0x8001, NodeLabel: "n", VendorName: "v", ProductName: "p", SerialNumber: "s"})
 		if err != nil {
 			t.Fatal(err)
 		}

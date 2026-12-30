@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
@@ -30,7 +31,7 @@ func TestParityMatterJS_MeasuredTemperatureIsCalibrated(t *testing.T) {
 		}
 		return v
 	}
-	srv := mustNew(t, thermo.DefaultThermostatConfig())
+	srv := mustNew(t, thermo.DefaultThermostatConfig(versiontest.Profile()))
 	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrLocalTemperatureCalibration, int8(-5)); err != nil {
 		t.Fatal(err)
 	}

@@ -13,6 +13,7 @@ import (
 	icddef "thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestFabricIcdDeviceRole is the device's half of matter.js
@@ -24,7 +25,7 @@ func TestFabricIcdDeviceRole(t *testing.T) {
 	const a, b, third = datatype.NodeID(1), datatype.NodeID(2), datatype.NodeID(3)
 	rig := func(t *testing.T) (*core.ICDManagement, func(fabric datatype.FabricIndex, node datatype.NodeID, subject uint64, key []byte, ct icddef.ClientTypeEnum), func(fabric datatype.FabricIndex, node datatype.NodeID)) {
 		t.Helper()
-		s := newICDServer(t, core.ICDManagementConfig{ClientsSupportedPerFabric: 3, Store: icdStore(t), Clock: clocktest.New(icdEpoch)})
+		s := newICDServer(t, core.ICDManagementConfig{Version: versiontest.Profile(), ClientsSupportedPerFabric: 3, Store: icdStore(t), Clock: clocktest.New(icdEpoch)})
 		if err := s.Start(t.Context()); err != nil {
 			t.Fatal(err)
 		}

@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/sessionturn"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -29,11 +30,11 @@ import (
 func TestFabricLeavingFlushesTheInvokingSession(t *testing.T) {
 	t.Parallel()
 	const invoking, other uint16 = 41, 42
-	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	mgr := subscription.NewManager(subscription.Config{}, nil)
+	mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 	attachSpied(b, mgr)
 	path := im.ConcreteAttributePath{HasEndpoint: true, HasCluster: true, HasAttribute: true, Endpoint: 0, Cluster: 0x0028, Attribute: 0x0005}
 	subs := map[uint16]uint32{}
@@ -92,11 +93,11 @@ func TestFabricLeavingKeepsTheTurnWithoutSubscriptions(t *testing.T) {
 	}{{"invoking session without subscriptions", invoking}, {"outside a command", 0}} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+			b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
-			mgr := subscription.NewManager(subscription.Config{}, nil)
+			mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 			attachSpied(b, mgr)
 			path := im.ConcreteAttributePath{HasEndpoint: true, HasCluster: true, HasAttribute: true, Endpoint: 0, Cluster: 0x0028, Attribute: 0x0005}
 			if _, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: 1, PeerNodeID: datatype.NodeID(other), SessionID: datatype.SessionID(other), MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{path}}); err != nil {

@@ -25,12 +25,11 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	matterparity "thingfabric.dev/go-fabric/parity"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -73,7 +72,6 @@ func TestParityMatterJS_BasicInfoServer_ClusterRevision6(t *testing.T) {
 func TestParityMatterJS_BasicInfoServer_DataModelRevision21(t *testing.T) {
 	t.Parallel()
 	cfg := validBasicInfoConfig()
-	cfg.DataModelRevision = 0 // trigger the default
 	b, err := core.NewBasicInformation(cfg)
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
@@ -92,8 +90,8 @@ func TestParityMatterJS_BasicInfoServer_DataModelRevision21(t *testing.T) {
 //
 // Mirrors matter.js packages/model/src/common/Specification.ts
 // SPECIFICATION_VERSION constant (0x01060100 = Matter 1.6.1.0).
-// cluster.SpecificationVersion holds the go-fabric constant; the
-// test asserts that MatterRead answers it.
+// The version's profile holds the value; the test asserts that MatterRead
+// answers it.
 func TestParityMatterJS_BasicInfoServer_SpecificationVersion(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
@@ -101,8 +99,8 @@ func TestParityMatterJS_BasicInfoServer_SpecificationVersion(t *testing.T) {
 	if !ok {
 		t.Fatal("SpecificationVersion: ok=false")
 	}
-	if got := v.(uint32); got != cluster.SpecificationVersion {
-		t.Errorf("SpecificationVersion = 0x%08X, want 0x%08X (matter.js HEAD)", got, cluster.SpecificationVersion)
+	if got := v.(uint32); got != versiontest.Profile().SpecificationVersion() {
+		t.Errorf("SpecificationVersion = 0x%08X, want 0x%08X (matter.js HEAD)", got, versiontest.Profile().SpecificationVersion())
 	}
 }
 
@@ -118,10 +116,10 @@ func TestParityMatterJS_AdvertisedRevisionsMatchSnapshot(t *testing.T) {
 	t.Parallel()
 	var snap struct {
 		Matter struct {
-			Revision                 string `json:"revision"`
-			SpecificationVersion     uint32 `json:"specificationVersion"`
-			InteractionModelRevision uint8  `json:"interactionModelRevision"`
-			DataModelRevision        uint16 `json:"dataModelRevision"`
+			Revision                 string                            `json:"revision"`
+			SpecificationVersion     uint32                            `json:"specificationVersion"`
+			InteractionModelRevision datatype.InteractionModelRevision `json:"interactionModelRevision"`
+			DataModelRevision        uint16                            `json:"dataModelRevision"`
 		} `json:"matter"`
 	}
 	if err := json.Unmarshal(matterparity.SchemaJSON(), &snap); err != nil {
@@ -131,16 +129,15 @@ func TestParityMatterJS_AdvertisedRevisionsMatchSnapshot(t *testing.T) {
 	if want.SpecificationVersion == 0 || want.DataModelRevision == 0 || want.InteractionModelRevision == 0 {
 		t.Fatalf("parity/schema.json matter header incomplete: %+v", want)
 	}
-	if cluster.SpecificationVersion != want.SpecificationVersion {
-		t.Errorf("cluster.SpecificationVersion = 0x%08X, matter.js %s snapshot = 0x%08X",
-			cluster.SpecificationVersion, want.Revision, want.SpecificationVersion)
+	if versiontest.Profile().SpecificationVersion() != want.SpecificationVersion {
+		t.Errorf("profile SpecificationVersion = 0x%08X, matter.js %s snapshot = 0x%08X",
+			versiontest.Profile().SpecificationVersion(), want.Revision, want.SpecificationVersion)
 	}
-	if im.MatterInteractionModelRevision != want.InteractionModelRevision {
-		t.Errorf("im.MatterInteractionModelRevision = %d, matter.js %s snapshot = %d",
-			im.MatterInteractionModelRevision, want.Revision, want.InteractionModelRevision)
+	if versiontest.IM() != want.InteractionModelRevision {
+		t.Errorf("profile InteractionModelRevision = %d, matter.js %s snapshot = %d",
+			versiontest.IM(), want.Revision, want.InteractionModelRevision)
 	}
 	cfg := validBasicInfoConfig()
-	cfg.DataModelRevision = 0 // the default under test
 	b, err := core.NewBasicInformation(cfg)
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
@@ -150,7 +147,7 @@ func TestParityMatterJS_AdvertisedRevisionsMatchSnapshot(t *testing.T) {
 		t.Fatal("DataModelRevision: ok=false")
 	}
 	if got := v.(uint16); got != want.DataModelRevision {
-		t.Errorf("default DataModelRevision = %d, matter.js %s snapshot = %d", got, want.Revision, want.DataModelRevision)
+		t.Errorf("DataModelRevision = %d, matter.js %s snapshot = %d", got, want.Revision, want.DataModelRevision)
 	}
 }
 

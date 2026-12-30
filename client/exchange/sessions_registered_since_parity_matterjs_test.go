@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/channel"
 )
 
@@ -42,7 +43,7 @@ func TestSessionManagerSessionsRegisteredSince(t *testing.T) {
 		t.Parallel()
 		// matter.js registers its establishing session after newer; a Go
 		// session registers when it is created, so it is created last.
-		m, _, _ := newTestManager(t, Config{})
+		m, _, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		older := newFabricSession(t, m, 0x0100)
 		since := newFabricSession(t, m, 0x0200)
 		newer := newFabricSession(t, m, 0x0400)
@@ -67,9 +68,9 @@ func TestSessionManagerSessionsRegisteredSince(t *testing.T) {
 	})
 	t.Run("treats a session that never registered as keeping nothing", func(t *testing.T) {
 		t.Parallel()
-		m, _, _ := newTestManager(t, Config{})
+		m, _, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		registered := newFabricSession(t, m, 0x0100)
-		other, _, _ := newTestManager(t, Config{})
+		other, _, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		unregistered := newFabricSession(t, other, 0x0200)
 		if got := m.SessionsRegisteredSince(unregistered); len(got) != 0 {
 			t.Fatalf("SessionsRegisteredSince of a session that never registered = %d sessions; want none", len(got))

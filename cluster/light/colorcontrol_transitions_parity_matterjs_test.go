@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // onOff is the On/Off state of the endpoint under test.
@@ -59,6 +60,7 @@ type ctReports struct {
 func managedCT(on bool) (*light.ColorControlServer, *ctReports, *onOff) {
 	o := &onOff{on: on}
 	srv := mustServer(light.New(light.Config{
+		Version:   versiontest.Profile(),
 		MinMireds: 153, MaxMireds: 370, InitialMireds: 250, ManageTransitions: true, OnOff: o,
 	}))
 	r := &ctReports{}
@@ -333,7 +335,7 @@ func TestColorControlExecuteIfOff(t *testing.T) {
 // applies its target at once (matter.js managedTransitionTimeHandling
 // false), Move and Step included, and RemainingTime stays 0.
 func TestUnmanagedCommandsApplyAtOnce(t *testing.T) {
-	srv := mustServer(light.New(light.Config{MinMireds: 153, MaxMireds: 370, InitialMireds: 250}))
+	srv := mustServer(light.New(light.Config{Version: versiontest.Profile(), MinMireds: 153, MaxMireds: 370, InitialMireds: 250}))
 	w := &stepWriter{}
 	srv.SetWriter(w)
 	if err := ctInvoke(t, srv, ccdef.CmdMoveColorTemperature, moveCT(1, 1, 0, 0)); err != nil {
@@ -369,7 +371,7 @@ func TestUnmanagedCommandsApplyAtOnce(t *testing.T) {
 // the physical maximum, MaxLevel to CoupleColorTempToLevelMinMireds, the
 // levels between linearly, applied at once.
 func TestSyncColorTemperatureWithLevel(t *testing.T) {
-	srv := mustServer(light.New(light.Config{MinMireds: 153, MaxMireds: 370, InitialMireds: 250, ManageTransitions: true}))
+	srv := mustServer(light.New(light.Config{Version: versiontest.Profile(), MinMireds: 153, MaxMireds: 370, InitialMireds: 250, ManageTransitions: true}))
 	for level, want := range map[uint8]uint16{1: 370, 0: 370, 254: 153, 128: 370 - (370-153)*128/254, 64: 370 - (370-153)*64/254} {
 		if err := srv.SyncColorTemperatureWithLevel(context.Background(), level); err != nil {
 			t.Fatal(err)

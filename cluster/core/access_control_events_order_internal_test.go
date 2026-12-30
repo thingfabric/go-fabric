@@ -15,6 +15,7 @@ import (
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -37,7 +38,7 @@ func (f emitterFunc) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumbe
 func orderedACL(t *testing.T) (*AccessControl, context.Context) {
 	t.Helper()
 	const fabric = 3
-	a, err := NewAccessControl(t.Context(), AccessControlConfig{Store: &dropACLStore{
+	a, err := NewAccessControl(t.Context(), AccessControlConfig{Version: versiontest.Profile(), Store: &dropACLStore{
 		acl: map[uint8][]store.ACLEntry{fabric: {dropAdmin(fabric)}}, fabrics: []datatype.FabricIndex{fabric},
 	}})
 	if err != nil {

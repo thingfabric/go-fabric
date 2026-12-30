@@ -19,6 +19,7 @@ import (
 	"time"
 
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"github.com/miekg/dns"
 
@@ -36,6 +37,7 @@ import (
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/secure/setup"
 	"thingfabric.dev/go-fabric/store"
+	"thingfabric.dev/go-fabric/surface"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
@@ -86,6 +88,7 @@ func startHarness(t *testing.T, edit func(*node.Config)) *harness {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	cfg := node.Config{
+		Surface:            surface.Policies{Version: surface.Matter16},
 		Network:            node.Network{Listen: "127.0.0.1:0", PreferIPv4: true, MDNS: node.MDNSAdvertiser{Advertiser: mdns.NewNoop()}},
 		Commissioning:      node.Commissioning{Passcode: harnessPasscode, Discriminator: harnessDiscriminator, PBKDFIterations: 1000, Salt: []byte("SPAKE2P Key Salt")},
 		ProductDescription: node.ProductDescription{VendorID: 0xFFF1, ProductID: 0x8001},
@@ -103,14 +106,14 @@ func startHarness(t *testing.T, edit func(*node.Config)) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv, err := onoff.New(onoff.Config{})
+	srv, err := onoff.New(onoff.Config{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := n.Aggregator().Add(context.Background(), &plug{key: "plug", srv: srv}); err != nil {
 		t.Fatal(err)
 	}
-	sw, err := device.NewOnOffLightSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey("switch"), Name: "switch"})
+	sw, err := device.NewOnOffLightSwitch(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("switch"), Name: "switch"})
 	if err != nil {
 		t.Fatal(err)
 	}

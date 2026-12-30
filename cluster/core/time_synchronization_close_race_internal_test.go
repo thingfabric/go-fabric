@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestTimeSyncCloseEndsItsContextUnderTheLock: MatterClose ends the
@@ -26,7 +27,7 @@ import (
 // waits with.
 func TestTimeSyncCloseEndsItsContextUnderTheLock(t *testing.T) {
 	t.Parallel()
-	srv, err := NewTimeSynchronization(TimeSynchronizationConfig{Clock: clocktest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))})
+	srv, err := NewTimeSynchronization(TimeSynchronizationConfig{Version: versiontest.Profile(), Clock: clocktest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))})
 	if err != nil {
 		t.Fatal(err)
 	}

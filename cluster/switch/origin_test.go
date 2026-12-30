@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	swdef "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -22,7 +23,7 @@ func TestSwitchOrigins(t *testing.T) {
 	spectest.CheckOrigins(t, func(tb testing.TB) contract.ClusterServer {
 		tb.Helper()
 
-		s, err := New(Config{Features: swdef.FeatureLatchingSwitch})
+		s, err := New(Config{Version: versiontest.Profile(), Features: swdef.FeatureLatchingSwitch})
 		if err != nil {
 			tb.Fatal(err)
 		}

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -139,7 +140,7 @@ func TestOwnWindow_RevokeCommissioningClosesIt(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		w := bridge.NewDisarmedWindowForTest()
-		ac, err := core.NewAdministratorCommissioning(core.AdministratorCommissioningConfig{FailSafeArmed: func() bool { return false }})
+		ac, err := core.NewAdministratorCommissioning(core.AdministratorCommissioningConfig{Version: versiontest.Profile(), FailSafeArmed: func() bool { return false }})
 		if err != nil {
 			t.Fatal(err)
 		}

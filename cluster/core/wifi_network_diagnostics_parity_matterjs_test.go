@@ -15,6 +15,7 @@ import (
 	wifidiagdef "thingfabric.dev/go-fabric/cluster/spec/wifinetworkdiagnostics"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -68,7 +69,7 @@ var (
 // attribute nullable, ResetCounts under ERRCNT, the three info events.
 func TestParityMatterJS_WiFiNetworkDiagnosticsDefinition(t *testing.T) {
 	t.Parallel()
-	def := wifidiagdef.Definition
+	def := wifidiagdef.Definition(versiontest.Profile())
 	if def.ID != 0x0036 || def.Revision != 1 {
 		t.Errorf("cluster 0x%04X revision %d, want 0x0036 revision 1 (element file :20-21)", def.ID, def.Revision)
 	}
@@ -125,11 +126,11 @@ func TestParityMatterJS_WiFiNetworkDiagnosticsDefinition(t *testing.T) {
 func TestParityMatterJS_WiFiNetworkDiagnostics(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
-	bare, err := NewWiFiNetworkDiagnostics(WiFiNetworkDiagnosticsConfig{Reporter: &wifiLink{err: errors.ErrUnsupported}})
+	bare, err := NewWiFiNetworkDiagnostics(WiFiNetworkDiagnosticsConfig{Version: versiontest.Profile(), Reporter: &wifiLink{err: errors.ErrUnsupported}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	spectest.CheckServer(t, bare, wifidiagdef.Definition, 0)
+	spectest.CheckServer(t, bare, wifidiagdef.Definition(versiontest.Profile()), 0)
 	if attrs := bare.MatterDescribe().Attributes; !slices.Equal(attrs, wifiMandatory) {
 		t.Errorf("bare server serves %v, want the five mandatory %v", attrs, wifiMandatory)
 	}
@@ -153,12 +154,13 @@ func TestParityMatterJS_WiFiNetworkDiagnostics(t *testing.T) {
 	link := &wifiLink{bssid: wifiBSSID}
 	features := wifidiagdef.FeaturePacketCounts | wifidiagdef.FeatureErrorCounts
 	srv, err := NewWiFiNetworkDiagnostics(WiFiNetworkDiagnosticsConfig{
+		Version:  versiontest.Profile(),
 		Reporter: link, Features: features, Attributes: []datatype.AttributeID{wifidiagdef.AttrCurrentMaxRate},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	spectest.CheckServer(t, srv, wifidiagdef.Definition, uint32(features))
+	spectest.CheckServer(t, srv, wifidiagdef.Definition(versiontest.Profile()), uint32(features))
 	for id, want := range map[datatype.AttributeID]any{
 		wifidiagdef.AttrSecurityType:           uint8(wifidiagdef.SecurityTypeWpa2),
 		wifidiagdef.AttrWiFiVersion:            uint8(wifidiagdef.WiFiVersionAx),
@@ -201,7 +203,7 @@ func TestParityMatterJS_WiFiNetworkDiagnostics(t *testing.T) {
 	}
 
 	// PKTCNT alone: the packet counters, no error counters, no ResetCounts.
-	pkt, err := NewWiFiNetworkDiagnostics(WiFiNetworkDiagnosticsConfig{Reporter: link, Features: wifidiagdef.FeaturePacketCounts})
+	pkt, err := NewWiFiNetworkDiagnostics(WiFiNetworkDiagnosticsConfig{Version: versiontest.Profile(), Reporter: link, Features: wifidiagdef.FeaturePacketCounts})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,10 +217,10 @@ func TestParityMatterJS_WiFiNetworkDiagnostics(t *testing.T) {
 		t.Errorf("ResetCounts without ERRCNT: %v, %d resets", err, link.resets)
 	}
 
-	if _, err := NewWiFiNetworkDiagnostics(WiFiNetworkDiagnosticsConfig{}); !errors.Is(err, ErrNilReporter) {
+	if _, err := NewWiFiNetworkDiagnostics(WiFiNetworkDiagnosticsConfig{Version: versiontest.Profile()}); !errors.Is(err, ErrNilReporter) {
 		t.Errorf("no reporter: %v", err)
 	}
-	if _, err := NewWiFiNetworkDiagnostics(WiFiNetworkDiagnosticsConfig{Reporter: link, Attributes: []datatype.AttributeID{wifidiagdef.AttrBeaconLostCount}}); err == nil {
+	if _, err := NewWiFiNetworkDiagnostics(WiFiNetworkDiagnosticsConfig{Version: versiontest.Profile(), Reporter: link, Attributes: []datatype.AttributeID{wifidiagdef.AttrBeaconLostCount}}); err == nil {
 		t.Error("BeaconLostCount accepted without ERRCNT")
 	}
 }
@@ -249,7 +251,7 @@ func (e *wifiEvents) MatterEmitEvent(_ context.Context, endpoint datatype.Endpoi
 // (WiFiNetworkDiagnosticsCluster.cpp WiFiNetworkDiagnosticsCluster.cpp:84-112).
 func TestParityMatterJS_WiFiNetworkDiagnosticsEvents(t *testing.T) {
 	t.Parallel()
-	srv, err := NewWiFiNetworkDiagnostics(WiFiNetworkDiagnosticsConfig{Reporter: &wifiLink{}})
+	srv, err := NewWiFiNetworkDiagnostics(WiFiNetworkDiagnosticsConfig{Version: versiontest.Profile(), Reporter: &wifiLink{}})
 	if err != nil {
 		t.Fatal(err)
 	}

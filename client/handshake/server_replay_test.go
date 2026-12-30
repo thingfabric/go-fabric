@@ -5,7 +5,9 @@ package handshake_test
 
 import (
 	"context"
+	"errors"
 	"net"
+	"os"
 	"testing"
 	"time"
 
@@ -107,10 +109,11 @@ func TestCASEServerAnswersASigma1Once(t *testing.T) {
 // fresh source node ids between the node's Sigma2 and its Sigma3 — the
 // repeats hold no session that could take the node's place in the table.
 //
-// The relay between node and controller passes each message once, its
-// first transmission, and drops the MRP retransmissions of it. While it
-// holds the node's Sigma3, the controller retransmits Sigma2, and its
-// global unsecured message counter moves on by the acknowledgements of
+// The relay between node and controller drops the controller's MRP
+// retransmissions that queue up while it holds the node's Sigma3, and passes
+// any other: a datagram the loopback loses under load is made up for as on a
+// network. While it holds the Sigma3, the controller retransmits Sigma2, and
+// its global unsecured message counter moves on by the acknowledgements of
 // the repeats. The held retransmissions leave in one burst just ahead of
 // the controller's answers to Sigma3; the node handles unsecured
 // datagrams on concurrent goroutines (no order key for session 0,
@@ -134,7 +137,7 @@ func TestCASEServerCompletesAHandshakeWhileASigma1IsRepeated(t *testing.T) {
 	defer relay.Close()
 	go func() {
 		var node *net.UDPAddr
-		repeated := false
+		repeated, draining := false, false
 		type sent struct {
 			fromServer bool
 			counter    datatype.MessageCounter
@@ -143,6 +146,11 @@ func TestCASEServerCompletesAHandshakeWhileASigma1IsRepeated(t *testing.T) {
 		buf := make([]byte, 4096)
 		for {
 			n, from, err := relay.ReadFromUDP(buf)
+			if draining && errors.Is(err, os.ErrDeadlineExceeded) {
+				draining = false // what queued up during the hold is read
+				_ = relay.SetReadDeadline(time.Time{})
+				continue
+			}
 			if err != nil {
 				return
 			}
@@ -152,7 +160,7 @@ func TestCASEServerCompletesAHandshakeWhileASigma1IsRepeated(t *testing.T) {
 				continue
 			}
 			key := sent{fromServer: from.Port == r.serverAddr.Port, counter: h.MessageCounter}
-			if passed[key] {
+			if draining && key.fromServer && passed[key] {
 				continue
 			}
 			passed[key] = true
@@ -167,6 +175,8 @@ func TestCASEServerCompletesAHandshakeWhileASigma1IsRepeated(t *testing.T) {
 				repeated = true
 				replay(t, conn, r.serverAddr, captured, 256, 0x9000)
 				sigma2Answers(conn, 256, time.Second)
+				draining = true
+				_ = relay.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
 			}
 			_, _ = relay.WriteToUDP(d, r.serverAddr)
 		}

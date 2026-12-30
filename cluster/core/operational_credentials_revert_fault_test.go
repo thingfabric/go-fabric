@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
@@ -137,7 +138,7 @@ func TestOpcreds_FailedUpdateRevertKeepsTheMarker(t *testing.T) {
 				ctx := context.Background()
 				inner := open(t)
 				st := &rollbackFailingStore{restartStore: inner}
-				oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+				oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -175,7 +176,7 @@ func TestOpcreds_OwedUpdateRevertOutlivesTheNextCommissioning(t *testing.T) {
 	ctx := context.Background()
 	inner := restartStores["memstore"](t)
 	st := &rollbackFailingStore{restartStore: inner}
-	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +209,7 @@ func TestOpcreds_OwedAddRevertKeepsItsMarker(t *testing.T) {
 	ctx := context.Background()
 	inner := restartStores["memstore"](t)
 	st := &removeFailingStore{rollbackFailingStore{restartStore: inner}}
-	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatal(err)
 	}

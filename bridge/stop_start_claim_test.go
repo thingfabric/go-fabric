@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -77,7 +78,7 @@ func TestStartDuringStopIsRefused(t *testing.T) {
 				FriendlyName: "Temperature", Measurement: src,
 			}}}})
 		})
-		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
+		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil))
 		if got := src.live.Load(); got != sensorListeners {
 			t.Fatalf("%d listeners on the started bridge, want %d", got, sensorListeners)
 		}

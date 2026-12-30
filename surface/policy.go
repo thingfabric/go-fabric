@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -80,11 +81,17 @@ type Decision struct {
 	Reason  Reason
 }
 
-// Policies are the policies a node composes its devices under. The zero
-// value enables no extension and adds no custom policy: every candidate of
-// the matter.js baseline is served, and an ahead-of-matter.js candidate is
-// refused.
+// Policies are the policies a node composes its devices under. Version is
+// required; with it alone no extension is enabled and no policy added:
+// every candidate of the matter.js baseline is served, and an
+// ahead-of-matter.js candidate is refused.
 type Policies struct {
+	// Version is the Matter version the node is built at, one of
+	// [Versions]; required. A device carries the same policies value, and
+	// a node refuses one of another version. It is fixed from the node's
+	// New to its Stop. A node started later at another version keeps its
+	// state, and announces the change.
+	Version Version
 	// Extensions are the "Ahead of matter.js" register rows the host
 	// enables. The built-in reference policy, judged first, refuses a
 	// candidate tagged with a row ([Reference].Ahead) not in it
@@ -95,8 +102,9 @@ type Policies struct {
 	// the built-in level policy, judged after the reference policy,
 	// removes the optional surface the level does not know, keeps what
 	// the pin mandates and withholds a device whose type or mandated
-	// cluster it does not know ([ErrWithheld]). "" is the pin's level,
-	// which changes nothing.
+	// cluster it does not know ([ErrWithheld]). "" is the newest patch of
+	// Version, which changes nothing; a level above it is refused
+	// ([ErrLevelAboveVersion]).
 	Level schema.Level
 	// Profiles are the controller profiles the operator selects, by name
 	// ([Profiles], [ProfileByName]): one built-in policy "profile:<name>"
@@ -118,24 +126,27 @@ type Policies struct {
 }
 
 // policiesDigestDomain opens the digest's input, so a change of the
-// encoding cannot collide with an earlier one. v2 added the extensions.
-const policiesDigestDomain = "go-fabric surface.Policies v2\n"
+// encoding cannot collide with an earlier one. v2 added the extensions, v3
+// the version.
+const policiesDigestDomain = "go-fabric surface.Policies v3\n"
 
-// Digest identifies the policies: the SHA-256 over the enabled extensions,
-// sorted, the effective level when it is not the pin's, the selected
+// Digest identifies the policies: the SHA-256 over the version, the
+// enabled extensions, sorted, the effective level when it is not the
+// version's newest patch, the selected
 // profile names, sorted, then every custom policy's kind, name and
-// description, in order. The zero value has a fixed digest, and a Level
-// naming the pin's level has the same one: the two compose alike. A
+// description, in order. A Level that names the
+// version's newest patch changes nothing: the two compose alike. A
 // profile the register lists is identified by its name; one package
 // surfacetest injected also by its rules. A device carries the digest of the policies it was
 // composed under, and a node refuses a device whose digest is not its own.
 func (p Policies) Digest() [32]byte {
 	var b strings.Builder
 	b.WriteString(policiesDigestDomain)
+	fmt.Fprintf(&b, "version\x00%s\n", p.Version)
 	for _, id := range p.Extensions.IDs() {
 		fmt.Fprintf(&b, "extensions\x00%s\n", id)
 	}
-	if l := p.EffectiveLevel(); l != PinLevel() {
+	if l := p.EffectiveLevel(); l != p.newestLevel() {
 		fmt.Fprintf(&b, "level\x00%s\n", l)
 	}
 	for _, name := range p.profileNames() {
@@ -163,12 +174,12 @@ func (p Policies) Digest() [32]byte {
 
 // chain is every policy, in the order they judge: the built-in reference
 // policy, the built-in level policy — built over the candidates, so it
-// judges each cluster's features as a set — one built-in profile policy
+// judges each cluster's features as a set, by the definitions of v, p's version — one built-in profile policy
 // per selected profile, sorted by name, then the custom ones.
-func (p Policies) chain(candidates []Element) []Policy {
+func (p Policies) chain(v *schema.VersionProfile, candidates []Element) []Policy {
 	profiles := p.selectedProfiles()
 	chain := make([]Policy, 0, 2+len(profiles)+len(p.Custom))
-	chain = append(chain, referencePolicy{enabled: p.Extensions}, newLevelPolicy(p.EffectiveLevel(), candidates))
+	chain = append(chain, referencePolicy{enabled: p.Extensions}, newLevelPolicy(spec.DefinitionsOf(v), p.EffectiveLevel(), p.EffectiveLevel() == p.newestLevel(), candidates))
 	for _, q := range profiles {
 		chain = append(chain, profilePolicy{profile: q})
 	}
@@ -228,13 +239,17 @@ func (e *RefusedError) Is(target error) bool {
 // error also matches [ErrExtensionNotEnabled] and names the register IDs.
 // Without a refusal, a level that does not know a candidate device type or
 // mandated cluster fails it with a [*WithheldError] ([ErrWithheld]), the
-// decisions beside it. A [Policies].Level [Policies.Validate] rejects
-// fails it before any judgement.
+// decisions beside it. Policies [Policies.Validate] rejects fail it before
+// any judgement.
 func Evaluate(candidates []Element, p Policies) (kept []Element, decisions []Decision, err error) {
 	if err := p.Validate(); err != nil {
 		return nil, nil, err
 	}
-	chain := p.chain(candidates)
+	v, err := p.Version.Profile()
+	if err != nil {
+		return nil, nil, err
+	}
+	chain := p.chain(v, candidates)
 	for i, pol := range chain {
 		if pol == nil {
 			return nil, nil, fmt.Errorf("surface: policy %d of the chain is nil", i)
@@ -289,7 +304,7 @@ func Evaluate(candidates []Element, p Policies) (kept []Element, decisions []Dec
 		if lp, ok := pol.(*levelPolicy); ok && len(lp.withheld) > 0 {
 			return nil, decisions, &WithheldError{
 				Endpoint: lp.withheld[0].Endpoint, Elements: slices.Clone(lp.withheld),
-				Report: Report{Level: lp.level, Decisions: decisions, Withheld: slices.Clone(lp.withheld)},
+				Report: Report{Version: p.Version, VersionState: p.versionState(), Level: lp.level, Decisions: decisions, Withheld: slices.Clone(lp.withheld)},
 			}
 		}
 	}
@@ -301,8 +316,15 @@ func Evaluate(candidates []Element, p Policies) (kept []Element, decisions []Dec
 // its built servers, and every decision.
 type Report struct {
 	Policies [32]byte
+	// Version is the Matter version the surface was composed at
+	// ([Policies].Version).
+	Version Version
+	// VersionState says whether that version is complete or a preview; 0
+	// for policies whose version does not resolve, which compose nothing.
+	VersionState VersionState
 	// Level is the specification level the surface was composed at: the
-	// pin's when neither [Policies].Level nor a selected profile sets one.
+	// version's newest patch when neither [Policies].Level nor a selected
+	// profile sets one.
 	Level schema.Level
 	// LevelOrigin is where Level comes from ([Policies.LevelOrigin]).
 	LevelOrigin LevelOrigin
@@ -339,7 +361,7 @@ type Reporter interface {
 // Clone returns a deep copy of r.
 func (r Report) Clone() Report {
 	out := Report{
-		Policies: r.Policies, Level: r.Level, Profiles: slices.Clone(r.Profiles),
+		Policies: r.Policies, Version: r.Version, VersionState: r.VersionState, Level: r.Level, Profiles: slices.Clone(r.Profiles),
 		LevelOrigin: LevelOrigin{Kind: r.LevelOrigin.Kind, Profiles: slices.Clone(r.LevelOrigin.Profiles)},
 		Extensions:  slices.Clone(r.Extensions), Effective: r.Effective.Clone(), Decisions: slices.Clone(r.Decisions), Withheld: slices.Clone(r.Withheld),
 		Assembled: r.Assembled,
@@ -366,6 +388,8 @@ type (
 		LevelOrigin *wireLevelOrigin    `json:"level_origin"`
 		Policies    string              `json:"policies"`
 		Profiles    []string            `json:"profiles"`
+		Version     string              `json:"version"`
+		State       *VersionState       `json:"version_state"`
 		Withheld    []wireElement       `json:"withheld"`
 	}
 	wireElement struct {
@@ -414,7 +438,8 @@ func (w wireElement) value() Element {
 // in RFC 3339, each element's sides as objects {"list", "positions",
 // "present", "revisions"} ("present" always there), the selected profiles
 // and the level's origin {"kind", "profiles"} (the profiles only for kind
-// "profile"). The JSON holds no display text: a reader renders it from
+// "profile"), the version and its state ("complete", "preview"; null when
+// the report has none). The JSON holds no display text: a reader renders it from
 // the codes, as [Reason.String], [LevelOrigin.String] and [Change.String]
 // do.
 func (r Report) MarshalJSON() ([]byte, error) {
@@ -428,7 +453,11 @@ func (r Report) MarshalJSON() ([]byte, error) {
 		LevelOrigin: levelOriginWire(r.LevelOrigin),
 		Policies:    hex.EncodeToString(r.Policies[:]),
 		Profiles:    append(make([]string, 0, len(r.Profiles)), r.Profiles...),
+		Version:     string(r.Version),
 		Withheld:    make([]wireElement, 0, len(r.Withheld)),
+	}
+	if r.VersionState != 0 {
+		w.State = &r.VersionState
 	}
 	for _, d := range r.Decisions {
 		e := elementWire(d.Element)
@@ -466,11 +495,14 @@ func (r *Report) UnmarshalJSON(b []byte) error {
 		return fmt.Errorf("surface: report policies %q is no SHA-256 digest", w.Policies)
 	}
 	out := Report{
-		Level: schema.Level(w.Level), Profiles: w.Profiles, Extensions: w.Extensions,
+		Version: Version(w.Version), Level: schema.Level(w.Level), Profiles: w.Profiles, Extensions: w.Extensions,
 		LevelOrigin: w.LevelOrigin.value(),
 		Effective:   w.Effective.value(), Assembled: w.Assembled,
 	}
 	copy(out.Policies[:], digest)
+	if w.State != nil {
+		out.VersionState = *w.State
+	}
 	if len(out.Profiles) == 0 {
 		out.Profiles = nil
 	}

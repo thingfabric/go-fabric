@@ -65,6 +65,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/metriclabel"
 	"thingfabric.dev/go-fabric/internal/netiface"
 	"thingfabric.dev/go-fabric/internal/tracing"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/thread/brdiscovery"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -108,6 +109,14 @@ const DefaultPairTimeout = 3 * time.Minute
 
 // Config configures a [Controller].
 type Config struct {
+	// Version is the Matter version the controller speaks (required), one of
+	// [surface.Versions]: its revisions are the ones the handshakes, every message
+	// and the controller's own endpoints state. There is no default; ""
+	// and a version the module does not serve are an [ErrConfiguration]
+	// ([surface.ErrNoVersion], [surface.ErrUnsupportedVersion]). It is fixed
+	// from New to Close. The nodes it controls may be at any version: each
+	// states its own in its session parameters.
+	Version Version
 	// DB is the database the controller keeps its fabric, its CA and the
 	// paired nodes in (required). The host opens it with the SQLite
 	// driver of its choice; New applies the schemas (store.Apply,
@@ -403,7 +412,9 @@ type Config struct {
 // fixed at New, keep answering, and Erase is the reset that runs after a
 // Close.
 type Controller struct {
-	db *sql.DB
+	// version is the profile of Config.Version.
+	version *schema.VersionProfile
+	db      *sql.DB
 	// sealed is whether Config.Sealer seals db (ota_provider.go
 	// retireOwnNode scrubs after the delete it makes).
 	sealed bool
@@ -559,6 +570,19 @@ type Controller struct {
 	stopDiscover func()
 }
 
+// resolveVersion is the profile of the version the host named. A preview is
+// logged as one.
+func resolveVersion(ctx context.Context, cfg *Config) (*schema.VersionProfile, error) {
+	version, err := cfg.Version.Profile()
+	if err != nil {
+		return nil, fmt.Errorf("%w: Version: %w", ErrConfiguration, err)
+	}
+	if version.Preview() {
+		cmp.Or(cfg.Logger, slog.Default()).WarnContext(ctx, "matter version is a preview: neither complete nor stable", slog.String("version", version.Line()))
+	}
+	return version, nil
+}
+
 // checkRequired refuses a configuration without its required fields or
 // with a negative report, image or inbound TCP bound, a TCP message
 // bound its roles cannot use, or an interface the host does not have.
@@ -595,6 +619,10 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 			_ = cfg.Listener.Close()
 		}
 	}()
+	version, err := resolveVersion(ctx, &cfg)
+	if err != nil {
+		return nil, err
+	}
 	if err := checkRequired(&cfg); err != nil {
 		return nil, err
 	}
@@ -614,7 +642,7 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	listen := cmp.Or(cfg.Listen, "[::]:0")
 	vendor := cmp.Or(cfg.VendorID, DefaultVendorID)
 	clk := clock.Or(cfg.Clock)
-	c := &Controller{interfaces: slices.Clone(cfg.Interfaces), db: cfg.DB, sealed: cfg.Sealer != nil, log: log, clock: clk, stop: func() {}, dcl: cfg.DCL, tcp: cfg.TCP, metrics: cfg.Metrics, metricsPort: metriclabel.PortOf(cfg.Metrics), trace: tracing.New(cfg.Tracer), handlers: handlers, diagRing: newTrace(cfg.Diagnostics, clk), keepCodes: cfg.KeepOnboardingCodes, captures: captures, injectedClock: cfg.Clock != nil}
+	c := &Controller{version: version, interfaces: slices.Clone(cfg.Interfaces), db: cfg.DB, sealed: cfg.Sealer != nil, log: log, clock: clk, stop: func() {}, dcl: cfg.DCL, tcp: cfg.TCP, metrics: cfg.Metrics, metricsPort: metriclabel.PortOf(cfg.Metrics), trace: tracing.New(cfg.Tracer), handlers: handlers, diagRing: newTrace(cfg.Diagnostics, clk), keepCodes: cfg.KeepOnboardingCodes, captures: captures, injectedClock: cfg.Clock != nil}
 	c.life, c.endLife = context.WithCancel(context.WithoutCancel(ctx))
 	// The start's report (diagreport_startup.go): kept at New's end, and
 	// carried by a failed New's error before Close tears the rest down.
@@ -916,7 +944,7 @@ func (c *Controller) openTransports(ctx context.Context, cfg Config, listen stri
 		}
 	}
 	if err := c.openNetwork(ctx, listen, l, openNames, exchange.Config{
-		Logger: log, Clock: clk, LocalAdditionalMrpDelay: own.Margins.Messaging, LocalParameters: localParameters(cfg.TCP, cfg.Sessions),
+		Version: c.version, Logger: log, Clock: clk, LocalAdditionalMrpDelay: own.Margins.Messaging, LocalParameters: localParameters(c.version, cfg.TCP, cfg.Sessions),
 		Retransmitted: c.retransmitted, Tracer: cfg.Tracer,
 	}); err != nil {
 		if tl != nil {

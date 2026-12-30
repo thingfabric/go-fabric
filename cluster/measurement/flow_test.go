@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	flowdef "thingfabric.dev/go-fabric/cluster/spec/flowmeasurement"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -44,7 +45,7 @@ func TestFlowServerMeasuredValueScalesAndClamps(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			srv := mustServer(NewFlow(FlowConfig{Source: flowSrc{value: tc.m3h, observed: true}}))
+			srv := mustServer(NewFlow(FlowConfig{Version: versiontest.Profile(), Source: flowSrc{value: tc.m3h, observed: true}}))
 			got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrMeasuredValue)
 			if !ok {
 				t.Fatal("MeasuredValue ok = false")
@@ -59,7 +60,7 @@ func TestFlowServerMeasuredValueScalesAndClamps(t *testing.T) {
 func TestFlowServerUnobservedAndNilSourceReadNull(t *testing.T) {
 	t.Parallel()
 	for name, srv := range map[string]*FlowServer{
-		"unobserved": mustServer(NewFlow(FlowConfig{Source: flowSrc{value: 3, observed: false}})),
+		"unobserved": mustServer(NewFlow(FlowConfig{Version: versiontest.Profile(), Source: flowSrc{value: 3, observed: false}})),
 	} {
 		got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrMeasuredValue)
 		if !ok || got != nil {
@@ -70,13 +71,13 @@ func TestFlowServerUnobservedAndNilSourceReadNull(t *testing.T) {
 
 func TestFlowServerStaticAttributesAndGlobals(t *testing.T) {
 	t.Parallel()
-	srv := mustServer(NewFlow(FlowConfig{Source: flowSrc{value: 1, observed: true}}))
+	srv := mustServer(NewFlow(FlowConfig{Version: versiontest.Profile(), Source: flowSrc{value: 1, observed: true}}))
 	want := map[datatype.AttributeID]any{
 		attrMinMeasuredValue:     uint16(0),
 		attrMaxMeasuredValue:     uint16(65534),
 		attrTolerance:            uint16(0),
 		spec.AttrFeatureMap:      uint32(0),
-		spec.AttrClusterRevision: flowdef.Revision,
+		spec.AttrClusterRevision: flowdef.Definition(versiontest.Profile()).Revision,
 	}
 	for id, w := range want {
 		got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
@@ -97,7 +98,7 @@ func TestFlowServerStaticAttributesAndGlobals(t *testing.T) {
 
 func TestFlowServerIsReadOnlyAndCommandless(t *testing.T) {
 	t.Parallel()
-	srv := mustServer(NewFlow(FlowConfig{Source: flowSrc{}}))
+	srv := mustServer(NewFlow(FlowConfig{Version: versiontest.Profile(), Source: flowSrc{}}))
 	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), attrMeasuredValue, uint64(1)); !errors.Is(err, errReadOnly) {
 		t.Errorf("MatterWrite err = %v, want errReadOnly", err)
 	}
@@ -108,7 +109,7 @@ func TestFlowServerIsReadOnlyAndCommandless(t *testing.T) {
 
 func TestFlowClassMaterialisesTheFlowServer(t *testing.T) {
 	t.Parallel()
-	servers := FromMeasurementClass(contract.MeasurementFlow, flowSrc{value: 2, observed: true}, contract.MeasurementContext{EndpointID: 3})
+	servers := FromMeasurementClass(contract.MeasurementFlow, flowSrc{value: 2, observed: true}, contract.MeasurementContext{Version: versiontest.Current, EndpointID: 3})
 	if len(servers) != 1 {
 		t.Fatalf("FromMeasurementClass(Flow) returned %d servers, want 1", len(servers))
 	}
@@ -116,7 +117,7 @@ func TestFlowClassMaterialisesTheFlowServer(t *testing.T) {
 		t.Fatalf("FromMeasurementClass(Flow) returned %T, want *FlowServer", servers[0])
 	}
 	// A source that cannot be read as a float yields nothing.
-	if got := FromMeasurementClass(contract.MeasurementFlow, struct{}{}, contract.MeasurementContext{}); got != nil {
+	if got := FromMeasurementClass(contract.MeasurementFlow, struct{}{}, contract.MeasurementContext{Version: versiontest.Current}); got != nil {
 		t.Errorf("FromMeasurementClass(Flow, non-float) = %v, want nil", got)
 	}
 }

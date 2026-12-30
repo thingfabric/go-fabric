@@ -16,65 +16,65 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// OnOffLight device type identity: 0x0100, revision 4.
-const (
-	OnOffLightID       datatype.DeviceTypeID = 0x0100
-	OnOffLightRevision uint16                = 4
-)
+// OnOffLightID is the id of the OnOffLight device type.
+const OnOffLightID datatype.DeviceTypeID = 0x0100
 
-// OnOffLightType returns the OnOffLight device type, matter.js's packages/node/src/devices/on-off-light.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#onofflight. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func OnOffLightType() *Type { return typeOnOffLight.clone() }
+// OnOffLightType returns the OnOffLight device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/on-off-light.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#onofflight. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func OnOffLightType(p *schema.VersionProfile) *Type { return typeAt(p, OnOffLightID) }
 
-// typeOnOffLight holds [OnOffLightType]'s cluster requirements.
-var typeOnOffLight = Type{
-	ID: OnOffLightID, Name: "OnOffLight", Revision: OnOffLightRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "M",
-			Mandatory: true,
-			Elements: []ElementRequirement{
-				{Element: schema.RequirementCommand, Name: "TriggerEffect", ID: 0x0040, Presence: PresenceMandatory},
+// typeOnOffLight is [OnOffLightType] in Matter 1.6, 1.7: revision 4.
+func typeOnOffLight(p *schema.VersionProfile) Type {
+	return Type{
+		ID: OnOffLightID, Name: "OnOffLight", Revision: 4,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "M",
+				Mandatory: true,
+				Elements: []ElementRequirement{
+					{Element: schema.RequirementCommand, Name: "TriggerEffect", ID: 0x0040, Presence: PresenceMandatory},
+				},
+				Definition: identifydef.Definition(p),
 			},
-			Definition: identifydef.Definition,
-		},
-		{
-			ID: 0x0004, Name: "Groups", Conformance: "M",
-			Mandatory:  true,
-			Definition: groupsdef.Definition,
-		},
-		{
-			ID: 0x0006, Name: "OnOff", Conformance: "M",
-			Mandatory: true,
-			Features:  0x1, FeatureNames: []string{"LT"},
-			Definition: onoffdef.Definition,
-		},
-		{
-			ID: 0x0062, Name: "ScenesManagement", Conformance: "M",
-			Mandatory: true,
-			Elements: []ElementRequirement{
-				{Element: schema.RequirementCommand, Name: "CopyScene", ID: 0x0040, Presence: PresenceMandatory},
+			{
+				ID: 0x0004, Name: "Groups", Conformance: "M",
+				Mandatory:  true,
+				Definition: groupsdef.Definition(p),
 			},
-			Definition: scenesmanagementdef.Definition,
-		},
-		{
-			ID: 0x0008, Name: "LevelControl", Conformance: "O",
-			Features: 0x3, FeatureNames: []string{"OO", "LT"},
-			Elements: []ElementRequirement{
-				{Element: schema.RequirementAttribute, Name: "CurrentLevel", ID: 0x0000, HasMin: true, Min: 1, HasMax: true, Max: 254},
-				{Element: schema.RequirementAttribute, Name: "MinLevel", ID: 0x0002, HasDefault: true, Default: 1, HasMin: true, Min: 1, HasMax: true, Max: 1},
-				{Element: schema.RequirementAttribute, Name: "MaxLevel", ID: 0x0003, HasDefault: true, Default: 254, HasMin: true, Min: 254, HasMax: true, Max: 254},
+			{
+				ID: 0x0006, Name: "OnOff", Conformance: "M",
+				Mandatory: true,
+				Features:  0x1, FeatureNames: []string{"LT"},
+				Definition: onoffdef.Definition(p),
 			},
-			Definition: levelcontroldef.Definition,
+			{
+				ID: 0x0062, Name: "ScenesManagement", Conformance: "M",
+				Mandatory: true,
+				Elements: []ElementRequirement{
+					{Element: schema.RequirementCommand, Name: "CopyScene", ID: 0x0040, Presence: PresenceMandatory},
+				},
+				Definition: scenesmanagementdef.Definition(p),
+			},
+			{
+				ID: 0x0008, Name: "LevelControl", Conformance: "O",
+				Features: 0x3, FeatureNames: []string{"OO", "LT"},
+				Elements: []ElementRequirement{
+					{Element: schema.RequirementAttribute, Name: "CurrentLevel", ID: 0x0000, HasMin: true, Min: 1, HasMax: true, Max: 254},
+					{Element: schema.RequirementAttribute, Name: "MinLevel", ID: 0x0002, HasDefault: true, Default: 1, HasMin: true, Min: 1, HasMax: true, Max: 1},
+					{Element: schema.RequirementAttribute, Name: "MaxLevel", ID: 0x0003, HasDefault: true, Default: 254, HasMin: true, Min: 254, HasMax: true, Max: 254},
+				},
+				Definition: levelcontroldef.Definition(p),
+			},
 		},
-	},
-	Clients: []ClusterRequirement{
-		{
-			ID: 0x0406, Name: "OccupancySensing", Conformance: "O",
+		Clients: []ClusterRequirement{
+			{
+				ID: 0x0406, Name: "OccupancySensing", Conformance: "O",
+			},
 		},
-	},
+	}
 }
 
 // OnOffLight is an endpoint of the OnOffLight device type.

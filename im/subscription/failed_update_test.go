@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestFailedUpdateIsOwedNotDue: the paths of a failed update do not ask
@@ -19,7 +20,7 @@ import (
 func TestFailedUpdateIsOwedNotDue(t *testing.T) {
 	t.Parallel()
 	t0 := time.Unix(1_700_000_000, 0)
-	m := newTestManager(Config{Clock: clocktest.New(t0)})
+	m := newTestManager(Config{Version: versiontest.Profile(), Clock: clocktest.New(t0)})
 	sub, err := m.Subscribe(SubscribeArgs{FabricIndex: 1, PeerNodeID: 1, SessionID: 1, MinIntervalFloor: 1, MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{{}}})
 	if err != nil {
 		t.Fatal(err)
@@ -45,7 +46,7 @@ func TestFlushAfterAFailedReportInFlightSendsNothing(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		for _, failed := range []bool{true, false} {
 			var flushed int
-			m := newTestManager(Config{Clock: clocktest.New(time.Unix(1_700_000_000, 0))})
+			m := newTestManager(Config{Version: versiontest.Profile(), Clock: clocktest.New(time.Unix(1_700_000_000, 0))})
 			HooksOf(m).SetFlush(func(context.Context, *Subscription, []im.EventReport, []im.ConcreteAttributePath) { flushed++ })
 			sub, err := m.Subscribe(SubscribeArgs{FabricIndex: 1, PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{{}}})
 			if err != nil {
@@ -83,7 +84,7 @@ func TestFlushAfterAnAbortedReportInFlightSends(t *testing.T) {
 		for _, aborted := range []bool{true, false} {
 			var flushes int
 			var flushedPaths []im.ConcreteAttributePath
-			m := newTestManager(Config{Clock: clocktest.New(time.Unix(1_700_000_000, 0))})
+			m := newTestManager(Config{Version: versiontest.Profile(), Clock: clocktest.New(time.Unix(1_700_000_000, 0))})
 			HooksOf(m).SetFlush(func(_ context.Context, _ *Subscription, _ []im.EventReport, paths []im.ConcreteAttributePath) {
 				flushes++
 				flushedPaths = paths

@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestBridgedUserLabelHostChangeOwedUntilTheStop: a host's change of a
@@ -34,7 +35,7 @@ func TestBridgedUserLabelHostChangeOwedUntilTheStop(t *testing.T) {
 	cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 	tc := nvCase{key: "light", build: func(t *testing.T, key string) node.Endpoint {
 		t.Helper()
-		d, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key}, userlabeldef.Declare{})
+		d, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey(key), Name: key}, userlabeldef.Declare{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -75,7 +76,7 @@ func TestHostChangeDuringARefusedWriteStays(t *testing.T) {
 	cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 	tc := nvCase{key: "light", build: func(t *testing.T, key string) node.Endpoint {
 		t.Helper()
-		d, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key}, userlabeldef.Declare{})
+		d, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey(key), Name: key}, userlabeldef.Declare{})
 		if err != nil {
 			t.Fatal(err)
 		}

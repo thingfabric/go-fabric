@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/closure"
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
@@ -82,7 +83,7 @@ func TestClosureControlReportDuringTheCallIsKept(t *testing.T) {
 			newServer := func(t *testing.T, features closuredef.Feature) (*closure.ControlServer, *reportingMover) {
 				t.Helper()
 				m := &reportingMover{async: async}
-				srv, err := closure.NewControl(closure.ControlConfig{Features: closuredef.FeaturePositioning | features, Mover: m})
+				srv, err := closure.NewControl(closure.ControlConfig{Version: versiontest.Profile(), Features: closuredef.FeaturePositioning | features, Mover: m})
 				if err != nil {
 					t.Fatal(err)
 				}

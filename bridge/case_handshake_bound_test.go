@@ -58,7 +58,7 @@ func TestCaseAdaptersAreBounded(t *testing.T) {
 	var released atomic.Int32
 	var evicted []HandshakeKey
 	p := NewPerExchangeCaseProvider(func() *CaseAdapter {
-		a := NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{SessionID: 0x2000}})
+		a := NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{SessionParameters: ownParameters(), SessionID: 0x2000}})
 		a.setOnUnfinished(func(datatype.SessionID) { released.Add(1) })
 		return a
 	})
@@ -98,7 +98,7 @@ func TestSigma1WithoutHandshakeStateLeavesNoRecord(t *testing.T) {
 	}{
 		{"the handler fails the Sigma1", &recordingCaseHandler{sigma1Err: errors.New("test: refused")}},
 		{"no handler is wired", nil},
-		{"an adapter outside a provider answers with a failure report", NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{SessionID: 0x2000}})},
+		{"an adapter outside a provider answers with a failure report", NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{SessionParameters: ownParameters(), SessionID: 0x2000}})},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

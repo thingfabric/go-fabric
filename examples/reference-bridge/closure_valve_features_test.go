@@ -26,7 +26,7 @@ import (
 // is the PS|VT drive.
 func TestGarageAheadFeatures(t *testing.T) {
 	t.Parallel()
-	plain, err := newDemoGarage("plain").device(t.Context(), device.Options{StableKey: endpoint.StringKey("p"), Name: "p"})
+	plain, err := newDemoGarage("plain").device(t.Context(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("p"), Name: "p"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +35,7 @@ func TestGarageAheadFeatures(t *testing.T) {
 	}
 	synctest.Test(t, func(t *testing.T) {
 		g := newDemoGarage("g")
-		opts := device.Options{StableKey: endpoint.StringKey("g"), Name: "g", Surface: surface.Policies{Extensions: surface.NewExtensions(closureRow)}}
+		opts := device.Options{StableKey: endpoint.StringKey("g"), Name: "g", Surface: surface.Policies{Version: surface.Matter16, Extensions: surface.NewExtensions(closureRow)}}
 		d, err := g.device(t.Context(), opts)
 		if err != nil {
 			t.Fatal(err)

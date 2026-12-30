@@ -39,6 +39,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // identifyEffect is IdentifyServerTest.ts:31-34 EFFECT.
@@ -57,7 +58,7 @@ type identifyNode struct {
 func newIdentifyNode(t *testing.T, build func(device.Options) (node.Endpoint, error)) *identifyNode {
 	t.Helper()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	e, err := build(device.Options{StableKey: endpoint.StringKey("dev:1"), Name: "dev"})
+	e, err := build(device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("dev:1"), Name: "dev"})
 	if err != nil {
 		t.Fatal(err)
 	}

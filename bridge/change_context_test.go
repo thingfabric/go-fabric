@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // hostValueKey is a host's own context key: it is no module request key,
@@ -46,7 +47,7 @@ func TestChangeContextReachesTheHooksAndAbortsNothing(t *testing.T) {
 		seen = append(seen, ctx)
 	})
 	spy := &reachAttrReporterSpy{}
-	mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
+	mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, spy.report, nil)
 	if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 		FabricIndex: 1, PeerNodeID: 0x10, SessionID: 1, MaxIntervalCeiling: 60,
 		AttributePaths: []im.ConcreteAttributePath{{HasEndpoint: true, Endpoint: ep.ID, HasCluster: true, Cluster: cluster}},
@@ -86,7 +87,7 @@ func TestChangeContextReachesTheHooksAndAbortsNothing(t *testing.T) {
 // hook gets the emitter's values without the cancellation.
 func TestEmitEventUnderACancelledContextRecordsIt(t *testing.T) {
 	t.Parallel()
-	b, err := New(wbEmptySnapshotter, nil, Config{Listen: "127.0.0.1:0"}, nil)
+	b, err := New(wbEmptySnapshotter, nil, Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}

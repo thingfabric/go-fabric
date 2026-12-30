@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 type fakeACLLister struct {
@@ -253,22 +254,22 @@ func TestTopologyDispatcher_ImplementsACLChecker(t *testing.T) {
 // src/access/ProviderDeviceTypeResolver.h:34 at 043d5633.
 func TestEndpointHasDeviceType(t *testing.T) {
 	t.Parallel()
-	root := &Endpoint{ID: 0}
-	agg := &Endpoint{ID: 1, Aggregator: true}
-	bridged := &Endpoint{ID: 5, DeviceType: 0x0100} // OnOffLight: a composed endpoint lists further device types in its
+	root := &Endpoint{Version: versiontest.Profile(), ID: 0}
+	agg := &Endpoint{Version: versiontest.Profile(), ID: 1, Aggregator: true}
+	bridged := &Endpoint{Version: versiontest.Profile(), ID: 5, DeviceType: 0x0100} // OnOffLight: a composed endpoint lists further device types in its
 	// Descriptor (here Power Source, 0x0011); a target naming one of them
 	// matches, as both references match the endpoint's whole list.
-	composed := &Endpoint{ID: 6, DeviceType: 0x0100, DeviceTypes: []datatype.DeviceTypeID{0x0011}}
-	part := &Endpoint{ID: 7, Part: true, DeviceType: 0x0100, DeviceTypes: []datatype.DeviceTypeID{0x0011}}
+	composed := &Endpoint{Version: versiontest.Profile(), ID: 6, DeviceType: 0x0100, DeviceTypes: []datatype.DeviceTypeID{0x0011}}
+	part := &Endpoint{Version: versiontest.Profile(), ID: 7, Part: true, DeviceType: 0x0100, DeviceTypes: []datatype.DeviceTypeID{0x0011}}
 	// A root whose attached Descriptor lists more than RootNode (OTA
 	// Requestor, 0x0012): the ACL answers from that list.
-	rootDesc, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{
+	rootDesc, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{Version: versiontest.Profile(), DeviceTypes: []descdef.DeviceTypeStruct{
 		{DeviceType: deviceTypeRootNode, Revision: 1}, {DeviceType: 0x0012, Revision: 1},
 	}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	rootListed := &Endpoint{ID: 0}
+	rootListed := &Endpoint{Version: versiontest.Profile(), ID: 0}
 	rootListed.PublishClusterServers([]contract.ClusterServer{rootDesc})
 
 	cases := []struct {
@@ -318,7 +319,7 @@ func TestAclTargetMatches_DeviceTypeOnly(t *testing.T) {
 	const ep datatype.EndpointNumber = 5
 	const anyCluster datatype.ClusterID = 0x0006
 
-	bridged := &Endpoint{ID: ep, DeviceType: 0x0100}
+	bridged := &Endpoint{Version: versiontest.Profile(), ID: ep, DeviceType: 0x0100}
 
 	cases := []struct {
 		name   string

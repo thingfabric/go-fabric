@@ -240,7 +240,7 @@ func (b *Bridge) subjectReadsNothing(ctx context.Context, dispatcher im.Dispatch
 // aclWriteInProgress reports whether a chunked write of fabricIndex's ACL
 // (AccessControl, endpoint 0, attribute ACL) holds the attribute.
 func (b *Bridge) aclWriteInProgress(fabricIndex datatype.FabricIndex) bool {
-	return b.routing.writeHolds.Held(fabricIndex, 0, accessControlClusterID, accessControlACLAttributeID)
+	return b.routing.writeHolds.Held(b.cfg.Version, fabricIndex, 0, accessControlClusterID, accessControlACLAttributeID)
 }
 
 // accessControlClusterID and accessControlACLAttributeID name the
@@ -1100,7 +1100,7 @@ func (b *Bridge) sendReportChunksNotify(target reportSend, report im.ReportData,
 		leg.timeout = flushStatusResponseTimeout
 	}
 	for i, chunk := range chunks {
-		body, err := EncodeReportData(chunk)
+		body, err := EncodeReportData(b.imRevision(), chunk)
 		if err != nil {
 			debugReplyError(b.logger, "encode_ongoing_report", target.src, err)
 			return nil, nil, err

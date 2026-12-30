@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // gateServer keeps one value per attribute and counts the commands it runs.
@@ -64,7 +65,7 @@ func (s gateSource) MatterClusterServers() []contract.ClusterServer { return s.s
 // that grants fabric 1's CASE subjects priv.
 func gateDispatcher(t *testing.T, priv datatype.Privilege, srvs ...contract.ClusterServer) *TopologyDispatcher {
 	t.Helper()
-	d := NewTopologyDispatcher(makeTopology(&Endpoint{ID: 2, Source: gateSource{srvs: srvs}}))
+	d := NewTopologyDispatcher(makeTopology(&Endpoint{Version: versiontest.Profile(), ID: 2, Source: gateSource{srvs: srvs}}))
 	d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, priv, nil)}})
 	return d
 }

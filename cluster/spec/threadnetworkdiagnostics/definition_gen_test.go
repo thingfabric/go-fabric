@@ -15,7 +15,9 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 var _ = spec.Register
@@ -24,39 +26,49 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	spectest.CheckDefinition(t, Definition)
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckDefinition(t, p, Definition(p))
+	}
 }
 
 // TestConstantsMatchTheDefinition holds the generated constants
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckFeatures[Feature](t, Definition, FeaturePacketCounts, FeatureErrorCounts, FeatureMleCounts, FeatureMacCounts)
-	for _, f := range []spec.FeatureBit{FeaturePacketCounts, FeatureErrorCounts, FeatureMleCounts, FeatureMacCounts} {
-		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
-			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckFeatures[Feature](t, Definition(p), FeaturePacketCounts, FeatureErrorCounts, FeatureMleCounts, FeatureMacCounts)
+		for _, f := range []spec.FeatureBit{FeaturePacketCounts, FeatureErrorCounts, FeatureMleCounts, FeatureMacCounts} {
+			if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+				t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+			}
 		}
+		spectest.CheckEnum[ConnectionStatusEnum](t, ConnectionStatusEnumDef(p), ConnectionStatusConnected, ConnectionStatusNotConnected)
+		spectest.CheckStruct[NeighborTableStruct](t, NeighborTableStructDef(p))
+		spectest.CheckEnum[NetworkFaultEnum](t, NetworkFaultEnumDef(p), NetworkFaultUnspecified, NetworkFaultLinkDown, NetworkFaultHardwareFailure, NetworkFaultNetworkJammed)
+		spectest.CheckStruct[OperationalDatasetComponents](t, OperationalDatasetComponentsDef(p))
+		spectest.CheckStruct[RouteTableStruct](t, RouteTableStructDef(p))
+		spectest.CheckEnum[RoutingRoleEnum](t, RoutingRoleEnumDef(p), RoutingRoleUnspecified, RoutingRoleUnassigned, RoutingRoleSleepyEndDevice, RoutingRoleEndDevice, RoutingRoleReed, RoutingRoleRouter, RoutingRoleLeader)
+		spectest.CheckStruct[SecurityPolicy](t, SecurityPolicyDef(p))
 	}
-	spectest.CheckEnum[ConnectionStatusEnum](t, ConnectionStatusEnumDef, ConnectionStatusConnected, ConnectionStatusNotConnected)
-	spectest.CheckEnum[NetworkFaultEnum](t, NetworkFaultEnumDef, NetworkFaultUnspecified, NetworkFaultLinkDown, NetworkFaultHardwareFailure, NetworkFaultNetworkJammed)
-	spectest.CheckEnum[RoutingRoleEnum](t, RoutingRoleEnumDef, RoutingRoleUnspecified, RoutingRoleUnassigned, RoutingRoleSleepyEndDevice, RoutingRoleEndDevice, RoutingRoleReed, RoutingRoleRouter, RoutingRoleLeader)
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	spectest.RoundTrip(t, NeighborTableStruct{ExtAddress: uint64(1), Age: uint32(1), Rloc16: uint16(1), LinkFrameCounter: uint32(1), MleFrameCounter: uint32(1), Lqi: uint8(1), AverageRssi: spec.ValueOf(int8(0)), LastRssi: spec.ValueOf(int8(0)), FrameErrorRate: uint8(1), MessageErrorRate: uint8(1), RxOnWhenIdle: true, FullThreadDevice: true, FullNetworkData: true, IsChild: true}, spec.DecodeStruct[NeighborTableStruct])
-	spectest.RoundTrip(t, OperationalDatasetComponents{ActiveTimestampPresent: true, PendingTimestampPresent: true, MasterKeyPresent: true, NetworkNamePresent: true, ExtendedPanIdPresent: true, MeshLocalPrefixPresent: true, DelayPresent: true, PanIdPresent: true, ChannelPresent: true, PskcPresent: true, SecurityPolicyPresent: true, ChannelMaskPresent: true}, spec.DecodeStruct[OperationalDatasetComponents])
-	spectest.RoundTrip(t, RouteTableStruct{ExtAddress: uint64(1), Rloc16: uint16(1), RouterId: uint8(1), NextHop: uint8(1), PathCost: uint8(1), LqiIn: uint8(1), LqiOut: uint8(1), Age: uint8(1), Allocated: true, LinkEstablished: true}, spec.DecodeStruct[RouteTableStruct])
-	spectest.RoundTrip(t, SecurityPolicy{RotationTime: uint16(1), Flags: uint16(1)}, spec.DecodeStruct[SecurityPolicy])
-	spectest.RoundTripCommand(t, Definition, CmdResetCounts, spec.Request, ResetCountsRequest{})
-	spectest.RoundTripEvent(t, Definition, EventConnectionStatus, ConnectionStatusEvent{ConnectionStatus: ConnectionStatusEnum(0)})
-	spectest.RoundTripEvent(t, Definition, EventNetworkFaultChange, NetworkFaultChangeEvent{Current: []NetworkFaultEnum{NetworkFaultEnum(0)}, Previous: []NetworkFaultEnum{NetworkFaultEnum(0)}})
-	spectest.RoundTripAttribute(t, Definition, AttrNeighborTable, spec.List[NeighborTableStruct]([]NeighborTableStruct{NeighborTableStruct{ExtAddress: uint64(1), Age: uint32(1), Rloc16: uint16(1), LinkFrameCounter: uint32(1), MleFrameCounter: uint32(1), Lqi: uint8(1), AverageRssi: spec.ValueOf(int8(0)), LastRssi: spec.ValueOf(int8(0)), FrameErrorRate: uint8(1), MessageErrorRate: uint8(1), RxOnWhenIdle: true, FullThreadDevice: true, FullNetworkData: true, IsChild: true}}))
-	spectest.RoundTripAttribute(t, Definition, AttrRouteTable, spec.List[RouteTableStruct]([]RouteTableStruct{RouteTableStruct{ExtAddress: uint64(1), Rloc16: uint16(1), RouterId: uint8(1), NextHop: uint8(1), PathCost: uint8(1), LqiIn: uint8(1), LqiOut: uint8(1), Age: uint8(1), Allocated: true, LinkEstablished: true}}))
-	spectest.RoundTripAttribute(t, Definition, AttrSecurityPolicy, SecurityPolicy{RotationTime: uint16(1), Flags: uint16(1)})
-	spectest.RoundTripAttribute(t, Definition, AttrOperationalDatasetComponents, OperationalDatasetComponents{ActiveTimestampPresent: true, PendingTimestampPresent: true, MasterKeyPresent: true, NetworkNamePresent: true, ExtendedPanIdPresent: true, MeshLocalPrefixPresent: true, DelayPresent: true, PanIdPresent: true, ChannelPresent: true, PskcPresent: true, SecurityPolicyPresent: true, ChannelMaskPresent: true})
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.RoundTrip(t, NeighborTableStruct{ExtAddress: uint64(1), Age: uint32(1), Rloc16: uint16(1), LinkFrameCounter: uint32(1), MleFrameCounter: uint32(1), Lqi: uint8(1), AverageRssi: spec.ValueOf(int8(0)), LastRssi: spec.ValueOf(int8(0)), FrameErrorRate: uint8(1), MessageErrorRate: uint8(1), RxOnWhenIdle: true, FullThreadDevice: true, FullNetworkData: true, IsChild: true}, spec.DecodeStruct[NeighborTableStruct])
+		spectest.RoundTrip(t, OperationalDatasetComponents{ActiveTimestampPresent: true, PendingTimestampPresent: true, MasterKeyPresent: true, NetworkNamePresent: true, ExtendedPanIdPresent: true, MeshLocalPrefixPresent: true, DelayPresent: true, PanIdPresent: true, ChannelPresent: true, PskcPresent: true, SecurityPolicyPresent: true, ChannelMaskPresent: true}, spec.DecodeStruct[OperationalDatasetComponents])
+		spectest.RoundTrip(t, RouteTableStruct{ExtAddress: uint64(1), Rloc16: uint16(1), RouterId: uint8(1), NextHop: uint8(1), PathCost: uint8(1), LqiIn: uint8(1), LqiOut: uint8(1), Age: uint8(1), Allocated: true, LinkEstablished: true}, spec.DecodeStruct[RouteTableStruct])
+		spectest.RoundTrip(t, SecurityPolicy{RotationTime: uint16(1), Flags: uint16(1)}, spec.DecodeStruct[SecurityPolicy])
+		spectest.RoundTripCommand(t, Definition(p), CmdResetCounts, spec.Request, ResetCountsRequest{})
+		spectest.RoundTripEvent(t, Definition(p), EventConnectionStatus, ConnectionStatusEvent{ConnectionStatus: ConnectionStatusEnum(0)})
+		spectest.RoundTripEvent(t, Definition(p), EventNetworkFaultChange, NetworkFaultChangeEvent{Current: []NetworkFaultEnum{NetworkFaultEnum(0)}, Previous: []NetworkFaultEnum{NetworkFaultEnum(0)}})
+		spectest.RoundTripAttribute(t, Definition(p), AttrNeighborTable, spec.List[NeighborTableStruct]([]NeighborTableStruct{NeighborTableStruct{ExtAddress: uint64(1), Age: uint32(1), Rloc16: uint16(1), LinkFrameCounter: uint32(1), MleFrameCounter: uint32(1), Lqi: uint8(1), AverageRssi: spec.ValueOf(int8(0)), LastRssi: spec.ValueOf(int8(0)), FrameErrorRate: uint8(1), MessageErrorRate: uint8(1), RxOnWhenIdle: true, FullThreadDevice: true, FullNetworkData: true, IsChild: true}}))
+		spectest.RoundTripAttribute(t, Definition(p), AttrRouteTable, spec.List[RouteTableStruct]([]RouteTableStruct{RouteTableStruct{ExtAddress: uint64(1), Rloc16: uint16(1), RouterId: uint8(1), NextHop: uint8(1), PathCost: uint8(1), LqiIn: uint8(1), LqiOut: uint8(1), Age: uint8(1), Allocated: true, LinkEstablished: true}}))
+		spectest.RoundTripAttribute(t, Definition(p), AttrSecurityPolicy, SecurityPolicy{RotationTime: uint16(1), Flags: uint16(1)})
+		spectest.RoundTripAttribute(t, Definition(p), AttrOperationalDatasetComponents, OperationalDatasetComponents{ActiveTimestampPresent: true, PendingTimestampPresent: true, MasterKeyPresent: true, NetworkNamePresent: true, ExtendedPanIdPresent: true, MeshLocalPrefixPresent: true, DelayPresent: true, PanIdPresent: true, ChannelPresent: true, PskcPresent: true, SecurityPolicyPresent: true, ChannelMaskPresent: true})
+	}
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -78,7 +90,7 @@ func TestTypedServer(t *testing.T) {
 	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
 		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
-	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +99,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("the typed server does not hold its server")
 	}
 	// A server of another cluster is refused, never typed as this one.
-	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -291,7 +303,7 @@ func TestTypedServer(t *testing.T) {
 	stored := sample.AttributeValues()
 	var device State
 	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
-	peer, absent := StateFrom(spectest.WireValues(t, stored))
+	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.7")), stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
 	// FromAttributeValues reads but does not store fails here.

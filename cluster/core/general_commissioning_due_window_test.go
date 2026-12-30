@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 
@@ -159,7 +160,7 @@ func TestGencomm_PASEAutoArmReArmsThePASEFailSafe(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			clk := clocktest.New(time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC))
-			gc := newGencomm(t, core.GeneralCommissioningConfig{Clock: clk})
+			gc := newGencomm(t, core.GeneralCommissioningConfig{Version: versiontest.Profile(), Clock: clk})
 			if resp, err := gc.MatterInvoke(c.ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 900, Breadcrumb: 7}); err != nil || resp.(gencommdef.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
 				t.Fatalf("ArmFailSafe: %+v, %v", resp, err)
 			}

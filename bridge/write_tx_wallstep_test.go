@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -54,7 +55,7 @@ func (c *steppedClock) advance(elapsed, step time.Duration) {
 func TestChunkedWriteIdleIsMonotonic(t *testing.T) {
 	t.Parallel()
 	c := &steppedClock{wall: time.Unix(1_800_000_000, 0), mono: time.Hour}
-	b := &Bridge{clock: c}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}, clock: c}
 	key := mrp.ExchangeKey{SessionID: 7, ExchangeID: 9}
 	first := b.routing.chunk(key, clock.MonotonicOf(b.clk()))
 	if first == nil {
@@ -85,7 +86,7 @@ func TestChunkedWriteIdleIsMonotonic(t *testing.T) {
 func TestTimedSweepIntervalIsMonotonic(t *testing.T) {
 	t.Parallel()
 	c := &steppedClock{wall: time.Unix(1_800_000_000, 0), mono: time.Hour}
-	b := &Bridge{clock: c}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}, clock: c}
 	b.sweepTimedDeadlines()
 	b.routing.timedDeadlines.Store(mrp.ExchangeKey{SessionID: 1, ExchangeID: 1}, c.Now().Add(-2*time.Hour))
 	c.advance(timedSweepInterval+time.Second, -time.Hour)

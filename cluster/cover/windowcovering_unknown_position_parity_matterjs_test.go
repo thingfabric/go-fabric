@@ -38,6 +38,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestParityMatterJS_WindowCoveringSetNullPosition: the host's null for a
@@ -108,7 +109,7 @@ func TestParityMatterJS_WindowCoveringUnknownPosition(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	t.Run("reads null until the host reports a position", func(t *testing.T) {
 		t.Parallel()
-		srv := unknownCovering(t, cover.Config{})
+		srv := unknownCovering(t, cover.Config{Version: versiontest.Profile()})
 		for _, tilt := range []bool{false, true} {
 			if c, p, g := readPositions(srv, tilt); c != nil || p != nil || g != nil {
 				t.Errorf("tilt %v: current %v, percentage %v, target %v, want all null", tilt, c, p, g)
@@ -131,7 +132,7 @@ func TestParityMatterJS_WindowCoveringUnknownPosition(t *testing.T) {
 
 	t.Run("StopMotion keeps the target null", func(t *testing.T) {
 		t.Parallel()
-		srv := unknownCovering(t, cover.Config{})
+		srv := unknownCovering(t, cover.Config{Version: versiontest.Profile()})
 		if _, err := srv.MatterInvoke(ctx, wcdef.CmdStopMotion, nil); err != nil {
 			t.Fatal(err)
 		}
@@ -145,7 +146,7 @@ func TestParityMatterJS_WindowCoveringUnknownPosition(t *testing.T) {
 
 	t.Run("a command moves the covering to its target", func(t *testing.T) {
 		t.Parallel()
-		srv := unknownCovering(t, cover.Config{})
+		srv := unknownCovering(t, cover.Config{Version: versiontest.Profile()})
 		if _, err := srv.MatterInvoke(ctx, wcdef.CmdGoToLiftPercentage, wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 4000}); err != nil {
 			t.Fatal(err)
 		}
@@ -162,7 +163,7 @@ func TestParityMatterJS_WindowCoveringUnknownPosition(t *testing.T) {
 
 	t.Run("a travel does not start from an unknown position", func(t *testing.T) {
 		t.Parallel()
-		srv := unknownCovering(t, cover.Config{MoveStep: time.Second, Clock: clocktest.New(time.Unix(0, 0))})
+		srv := unknownCovering(t, cover.Config{Version: versiontest.Profile(), MoveStep: time.Second, Clock: clocktest.New(time.Unix(0, 0))})
 		if _, err := srv.MatterInvoke(ctx, wcdef.CmdUpOrOpen, nil); err != nil {
 			t.Fatal(err)
 		}
@@ -177,7 +178,7 @@ func TestParityMatterJS_WindowCoveringUnknownPosition(t *testing.T) {
 	t.Run("a Mover's StopMotion stores the null position as the target", func(t *testing.T) {
 		t.Parallel()
 		m := &recordingMover{}
-		srv := unknownCovering(t, cover.Config{Mover: m})
+		srv := unknownCovering(t, cover.Config{Version: versiontest.Profile(), Mover: m})
 		if _, err := srv.MatterInvoke(ctx, wcdef.CmdGoToLiftPercentage, wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 3000}); err != nil {
 			t.Fatal(err)
 		}
@@ -195,7 +196,7 @@ func TestParityMatterJS_WindowCoveringUnknownPosition(t *testing.T) {
 	t.Run("a failed Mover restores the null target", func(t *testing.T) {
 		t.Parallel()
 		m := &recordingMover{err: errors.New("unreachable")}
-		srv := unknownCovering(t, cover.Config{Mover: m})
+		srv := unknownCovering(t, cover.Config{Version: versiontest.Profile(), Mover: m})
 		_, err := srv.MatterInvoke(ctx, wcdef.CmdUpOrOpen, nil)
 		var sc im.StatusCodeError
 		if !errors.As(err, &sc) || sc.MatterStatusCode() != contract.StatusFailure {
@@ -210,7 +211,7 @@ func TestParityMatterJS_WindowCoveringUnknownPosition(t *testing.T) {
 
 	t.Run("a zero initial position is a position", func(t *testing.T) {
 		t.Parallel()
-		srv, err := cover.New(cover.Config{Features: cover.ServedFeatures})
+		srv, err := cover.New(cover.Config{Version: versiontest.Profile(), Features: cover.ServedFeatures})
 		if err != nil {
 			t.Fatal(err)
 		}

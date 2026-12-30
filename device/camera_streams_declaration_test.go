@@ -14,6 +14,7 @@ import (
 	zmdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/device"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // streamPorts is a camera's four stream ports.
@@ -48,7 +49,7 @@ func TestCameraServesTheKitAvStream(t *testing.T) {
 	t.Parallel()
 	p := streamPorts{}
 	usages := []csdef.StreamUsageEnum{csdef.StreamUsageLiveView, csdef.StreamUsageRecording}
-	d, err := device.NewCamera(context.Background(), device.Options{StableKey: device.StringKey("cam-streams"), Name: "cam"}, required("Camera", csdef.Declare{
+	d, err := device.NewCamera(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("cam-streams"), Name: "cam"}, required("Camera", csdef.Declare{
 		Initial:         csdef.Patch{SupportedStreamUsages: &usages},
 		VideoStreamPort: p, AudioStreamPort: p, SnapshotStreamPort: p, SnapshotCapturePort: p,
 	})...)
@@ -62,7 +63,7 @@ func TestCameraServesTheKitAvStream(t *testing.T) {
 	if got := a.StreamUsagePriorities(); len(got) != 2 || got[0] != csdef.StreamUsageLiveView {
 		t.Fatalf("StreamUsagePriorities %v", got)
 	}
-	plain, err := device.NewCamera(context.Background(), device.Options{StableKey: device.StringKey("cam-plain"), Name: "cam"}, required("Camera")...)
+	plain, err := device.NewCamera(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("cam-plain"), Name: "cam"}, required("Camera")...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +77,7 @@ func TestCameraServesTheKitAvStream(t *testing.T) {
 func TestCameraServesTheKitZones(t *testing.T) {
 	t.Parallel()
 	maxZones, sensMax := uint8(3), uint8(4)
-	d, err := device.NewCamera(context.Background(), device.Options{StableKey: device.StringKey("cam-zones"), Name: "cam"}, required("Camera", zmdef.Declare{
+	d, err := device.NewCamera(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("cam-zones"), Name: "cam"}, required("Camera", zmdef.Declare{
 		Initial: zmdef.Patch{MaxZones: &maxZones, SensitivityMax: &sensMax}, ZonePort: zonePort{},
 	})...)
 	if err != nil {
@@ -110,7 +111,7 @@ func (zonePort) RemoveTrigger(context.Context, uint16) error                    
 func TestCameraWithoutAViewport(t *testing.T) {
 	t.Parallel()
 	p := streamPorts{}
-	d, err := device.NewCamera(context.Background(), device.Options{StableKey: device.StringKey("cam-sensor"), Name: "cam"},
+	d, err := device.NewCamera(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("cam-sensor"), Name: "cam"},
 		csdef.Declare{
 			Initial: csdef.Patch{
 				SupportedStreamUsages: &[]csdef.StreamUsageEnum{csdef.StreamUsageLiveView},

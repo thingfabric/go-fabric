@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -29,7 +30,7 @@ func TestEventInThePrimingReportIsNotReportedAgain(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b, nw := newACLTestBridgeNet(t, &aclStoreFake{})
-		mgr := subscription.NewManager(subscription.Config{}, nil)
+		mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 		attachSpied(b, mgr)
 		attachPASETestPeer(t, b)
 		var mu sync.Mutex
@@ -93,7 +94,7 @@ func TestReestablishedSubscriptionEventInThePrimingReportIsNotReportedAgain(t *t
 		// after the restore and before the report reads the event log.
 		srv.onChange = func() { b.EmitEvent(context.Background(), 0, 0x0006, 0x00, nil, contract.EventPriorityCritical) }
 		acl := &aclStoreFake{entries: []store.ACLEntry{{FabricIndex: fabric, Privilege: datatype.PrivilegeView, AuthMode: datatype.AuthModeCASE}}}
-		ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: acl})
+		ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: acl})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -102,7 +103,7 @@ func TestReestablishedSubscriptionEventInThePrimingReportIsNotReportedAgain(t *t
 		if err := b.Reassemble(context.Background()); err != nil {
 			t.Fatalf("Reassemble: %v", err)
 		}
-		mgr := subscription.NewManager(subscription.Config{}, nil)
+		mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 		attachSpied(b, mgr)
 		lookup, peerSess := newPASETestSessions(t)
 		b.AttachSessionLookup(caseOnFabricLookup{SessionLookup: lookup, id: uint16(paseTestSessionID), fabric: fabric})

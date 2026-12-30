@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -36,11 +37,11 @@ func (e *stateEvents) MatterEmitEvent(_ context.Context, endpoint datatype.Endpo
 // value emits nothing, and without the feature nothing is emitted.
 func TestHeldBooleanStateEmitsStateChange(t *testing.T) {
 	t.Parallel()
-	srv, err := measurement.NewHeldBooleanState(measurement.HeldBooleanStateConfig{Features: bsdef.FeatureChangeEvent})
+	srv, err := measurement.NewHeldBooleanState(measurement.HeldBooleanStateConfig{Version: versiontest.Profile(), Features: bsdef.FeatureChangeEvent})
 	if err != nil {
 		t.Fatal(err)
 	}
-	spectest.CheckServer(t, srv, bsdef.Definition, uint32(bsdef.FeatureChangeEvent))
+	spectest.CheckServer(t, srv, bsdef.Definition(versiontest.Profile()), uint32(bsdef.FeatureChangeEvent))
 	ev := &stateEvents{}
 	srv.SetMatterEventEmitter(ev)
 	srv.SetEndpoint(7)
@@ -54,7 +55,7 @@ func TestHeldBooleanStateEmitsStateChange(t *testing.T) {
 		t.Errorf("events %+v, want true then false on endpoint 7", ev)
 	}
 
-	plain, err := measurement.NewHeldBooleanState(measurement.HeldBooleanStateConfig{})
+	plain, err := measurement.NewHeldBooleanState(measurement.HeldBooleanStateConfig{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +120,7 @@ var stateNotStoring = []string{
 	"HeldBooleanState.Accepts", "HeldBooleanState.Begin", "HeldBooleanState.CheckConformance",
 	"HeldBooleanState.CheckRequest", "HeldBooleanState.CheckSet", "HeldBooleanState.CheckValue",
 	"HeldBooleanState.Context", "HeldBooleanState.Definition", "HeldBooleanState.EmitEvent",
-	"HeldBooleanState.Emits", "HeldBooleanState.EnumSupported", "HeldBooleanState.EventPriority",
+	"HeldBooleanState.CheckEvent", "HeldBooleanState.Emits", "HeldBooleanState.EnumSupported", "HeldBooleanState.EventPriority",
 	"HeldBooleanState.FeatureMap", "HeldBooleanState.Handle", "HeldBooleanState.Handles",
 	"HeldBooleanState.HasFeature", "HeldBooleanState.IsTimed", "HeldBooleanState.MarkChanged",
 	"HeldBooleanState.MarkQuietChanged", "HeldBooleanState.MatterClose", "HeldBooleanState.MatterDataVersion",
@@ -150,7 +151,7 @@ func TestHeldBooleanStateEveryStorePathEmits(t *testing.T) {
 	for name, path := range stateStorePaths {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			srv, err := measurement.NewHeldBooleanState(measurement.HeldBooleanStateConfig{Features: bsdef.FeatureChangeEvent})
+			srv, err := measurement.NewHeldBooleanState(measurement.HeldBooleanStateConfig{Version: versiontest.Profile(), Features: bsdef.FeatureChangeEvent})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -184,7 +185,7 @@ func TestHeldBooleanStateOrigin(t *testing.T) {
 	spectest.CheckOrigins(t, func(tb testing.TB) contract.ClusterServer {
 		tb.Helper()
 
-		srv, err := measurement.NewHeldBooleanState(measurement.HeldBooleanStateConfig{Features: bsdef.FeatureChangeEvent})
+		srv, err := measurement.NewHeldBooleanState(measurement.HeldBooleanStateConfig{Version: versiontest.Profile(), Features: bsdef.FeatureChangeEvent})
 		if err != nil {
 			tb.Fatal(err)
 		}
@@ -226,7 +227,7 @@ func (e *lockedEvents) MatterEmitEvent(_ context.Context, _ datatype.EndpointNum
 // read after the next one.
 func TestHeldBooleanStateEventCarriesItsChange(t *testing.T) {
 	t.Parallel()
-	srv, err := measurement.NewHeldBooleanState(measurement.HeldBooleanStateConfig{Features: bsdef.FeatureChangeEvent})
+	srv, err := measurement.NewHeldBooleanState(measurement.HeldBooleanStateConfig{Version: versiontest.Profile(), Features: bsdef.FeatureChangeEvent})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -260,7 +261,7 @@ func TestHeldBooleanStateEventCarriesItsChange(t *testing.T) {
 // the outer change first, then the listener's.
 func TestHeldBooleanStateListenerSetsAgain(t *testing.T) {
 	t.Parallel()
-	srv, err := measurement.NewHeldBooleanState(measurement.HeldBooleanStateConfig{Features: bsdef.FeatureChangeEvent})
+	srv, err := measurement.NewHeldBooleanState(measurement.HeldBooleanStateConfig{Version: versiontest.Profile(), Features: bsdef.FeatureChangeEvent})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -12,76 +12,76 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// VideoRemoteControl device type identity: 0x002A, revision 2.
-const (
-	VideoRemoteControlID       datatype.DeviceTypeID = 0x002A
-	VideoRemoteControlRevision uint16                = 2
-)
+// VideoRemoteControlID is the id of the VideoRemoteControl device type.
+const VideoRemoteControlID datatype.DeviceTypeID = 0x002A
 
-// VideoRemoteControlType returns the VideoRemoteControl device type, matter.js's packages/node/src/devices/video-remote-control.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#videoremotecontrol. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func VideoRemoteControlType() *Type { return typeVideoRemoteControl.clone() }
+// VideoRemoteControlType returns the VideoRemoteControl device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/video-remote-control.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#videoremotecontrol. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func VideoRemoteControlType(p *schema.VersionProfile) *Type { return typeAt(p, VideoRemoteControlID) }
 
-// typeVideoRemoteControl holds [VideoRemoteControlType]'s cluster requirements.
-var typeVideoRemoteControl = Type{
-	ID: VideoRemoteControlID, Name: "VideoRemoteControl", Revision: VideoRemoteControlRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x001E, Name: "Binding", Conformance: "Simple & Client",
-			Mandatory:    true,
-			BaseMandated: true,
-			Definition:   bindingdef.Definition,
+// typeVideoRemoteControl is [VideoRemoteControlType] in Matter 1.6, 1.7: revision 2.
+func typeVideoRemoteControl(p *schema.VersionProfile) Type {
+	return Type{
+		ID: VideoRemoteControlID, Name: "VideoRemoteControl", Revision: 2,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x001E, Name: "Binding", Conformance: "Simple & Client",
+				Mandatory:    true,
+				BaseMandated: true,
+				Definition:   bindingdef.Definition(p),
+			},
 		},
-	},
-	Clients: []ClusterRequirement{
-		{
-			ID: 0x0006, Name: "OnOff", Conformance: "M",
-			Mandatory: true,
+		Clients: []ClusterRequirement{
+			{
+				ID: 0x0006, Name: "OnOff", Conformance: "M",
+				Mandatory: true,
+			},
+			{
+				ID: 0x0506, Name: "MediaPlayback", Conformance: "M",
+				Mandatory: true,
+			},
+			{
+				ID: 0x0509, Name: "KeypadInput", Conformance: "M",
+				Mandatory: true,
+			},
+			{
+				ID: 0x0008, Name: "LevelControl", Conformance: "O",
+			},
+			{
+				ID: 0x0503, Name: "WakeOnLan", Conformance: "O",
+			},
+			{
+				ID: 0x0504, Name: "Channel", Conformance: "O",
+			},
+			{
+				ID: 0x0505, Name: "TargetNavigator", Conformance: "O",
+			},
+			{
+				ID: 0x0507, Name: "MediaInput", Conformance: "O",
+			},
+			{
+				ID: 0x0508, Name: "LowPower", Conformance: "O",
+			},
+			{
+				ID: 0x050A, Name: "ContentLauncher", Conformance: "O",
+			},
+			{
+				ID: 0x050B, Name: "AudioOutput", Conformance: "O",
+			},
+			{
+				ID: 0x050C, Name: "ApplicationLauncher", Conformance: "O",
+			},
+			{
+				ID: 0x050E, Name: "AccountLogin", Conformance: "O",
+			},
+			{
+				ID: 0x050F, Name: "ContentControl", Conformance: "P, O",
+			},
 		},
-		{
-			ID: 0x0506, Name: "MediaPlayback", Conformance: "M",
-			Mandatory: true,
-		},
-		{
-			ID: 0x0509, Name: "KeypadInput", Conformance: "M",
-			Mandatory: true,
-		},
-		{
-			ID: 0x0008, Name: "LevelControl", Conformance: "O",
-		},
-		{
-			ID: 0x0503, Name: "WakeOnLan", Conformance: "O",
-		},
-		{
-			ID: 0x0504, Name: "Channel", Conformance: "O",
-		},
-		{
-			ID: 0x0505, Name: "TargetNavigator", Conformance: "O",
-		},
-		{
-			ID: 0x0507, Name: "MediaInput", Conformance: "O",
-		},
-		{
-			ID: 0x0508, Name: "LowPower", Conformance: "O",
-		},
-		{
-			ID: 0x050A, Name: "ContentLauncher", Conformance: "O",
-		},
-		{
-			ID: 0x050B, Name: "AudioOutput", Conformance: "O",
-		},
-		{
-			ID: 0x050C, Name: "ApplicationLauncher", Conformance: "O",
-		},
-		{
-			ID: 0x050E, Name: "AccountLogin", Conformance: "O",
-		},
-		{
-			ID: 0x050F, Name: "ContentControl", Conformance: "P, O",
-		},
-	},
+	}
 }
 
 // VideoRemoteControl is an endpoint of the VideoRemoteControl device type.

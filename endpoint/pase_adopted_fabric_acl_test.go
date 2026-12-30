@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // privAdminister5 is the Matter Administer privilege level (§9.10.5.2).
@@ -24,7 +25,7 @@ func TestCheckACL_AdoptedPASESessionKeepsAdminister(t *testing.T) {
 	// Over a real topology: NewTopologyDispatcher(nil) is nil, ignores the
 	// lister, and denies every CASE call — the negative control below then
 	// held nothing.
-	d := NewTopologyDispatcher(&Topology{})
+	d := NewTopologyDispatcher(&Topology{Version: versiontest.Profile()})
 	// The post-AddNOC ACL table: one CASE ACE for a real admin subject.
 	d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{
 		caseEntryWithSubjects(2, datatype.PrivilegeAdminister, []uint64{0x1122334455667788}, nil),

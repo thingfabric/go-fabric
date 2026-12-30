@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // slowReports is a manager whose reporter records the engine time of each
@@ -44,7 +45,7 @@ func newSlowReports(t *testing.T, sendInterval time.Duration, held ...int) *slow
 	for _, i := range held {
 		r.release[i] = make(chan struct{})
 	}
-	r.m = NewHookedManager(Config{}, func(_ context.Context, _ *Subscription, paths []im.ConcreteAttributePath) {
+	r.m = NewHookedManager(Config{Version: versiontest.Profile()}, func(_ context.Context, _ *Subscription, paths []im.ConcreteAttributePath) {
 		r.mu.Lock()
 		i := len(r.sends)
 		r.sends = append(r.sends, r.now)
@@ -312,7 +313,7 @@ func TestSlowReportParityMatterJS(t *testing.T) {
 func TestSessionShutdownParityMatterJS(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m := newTestManager(Config{})
+		m := newTestManager(Config{Version: versiontest.Profile()})
 		terminated := map[uint32]bool{}
 		var mu sync.Mutex
 		state := EndFunc(func(sub *Subscription, end End) { mu.Lock(); terminated[sub.ID] = end.Terminated(); mu.Unlock() })

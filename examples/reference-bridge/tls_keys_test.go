@@ -53,7 +53,7 @@ func TestSimKeysKeepAKeySetTheyCannotRead(t *testing.T) {
 		"bad base64":   {value: "!"},
 		"a bad key":    {value: "bm90IGEga2V5"},
 	} {
-		j := newDemoJointFabric(surface.Policies{}, slog.New(slog.DiscardHandler))
+		j := newDemoJointFabric(surface.Policies{Version: surface.Matter16}, slog.New(slog.DiscardHandler))
 		j.attach(st)
 		if _, err := j.IcacCsr(ctx); err == nil || !strings.Contains(err.Error(), jfKeySetting.Name()) {
 			t.Errorf("%s: IcacCsr = %v, want a refusal naming %s", name, err, jfKeySetting)
@@ -63,7 +63,7 @@ func TestSimKeysKeepAKeySetTheyCannotRead(t *testing.T) {
 		}
 	}
 	none := &flakySettings{}
-	j := newDemoJointFabric(surface.Policies{}, slog.New(slog.DiscardHandler))
+	j := newDemoJointFabric(surface.Policies{Version: surface.Matter16}, slog.New(slog.DiscardHandler))
 	j.attach(none)
 	if _, err := j.IcacCsr(ctx); err != nil || none.writes != 1 {
 		t.Fatalf("no kept key: %d writes (want 1), %v", none.writes, err)

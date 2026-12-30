@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -164,7 +165,7 @@ func TestValueValidatorParityMatterJS(t *testing.T) {
 	// The attribute is read-only, so the device sets it (CheckValue).
 	t.Run("judges a range of a shipped cluster by its feature alone", func(t *testing.T) {
 		t.Parallel()
-		wc := mustInstance(t, wcdef.Definition, uint32(wcdef.FeatureLift|wcdef.FeaturePositionAwareLift))
+		wc := mustInstance(t, wcdef.Definition(versiontest.Profile()), uint32(wcdef.FeatureLift|wcdef.FeaturePositionAwareLift))
 		if _, err := wc.CheckValue(wcdef.AttrOperationalStatus, uint64(3<<2), nil); err != nil {
 			t.Errorf("lift 3 refused: %v", err)
 		}

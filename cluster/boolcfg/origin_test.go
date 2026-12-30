@@ -10,6 +10,7 @@ import (
 	bcdef "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestBooleanStateConfigurationWriteOrigins is the controller-write row of
@@ -20,7 +21,7 @@ func TestBooleanStateConfigurationWriteOrigins(t *testing.T) {
 	t.Parallel()
 	spectest.CheckOrigins(t, func(tb testing.TB) contract.ClusterServer {
 		tb.Helper()
-		srv, err := boolcfg.New(boolcfg.Config{Features: bcdef.FeatureSensitivityLevel, SupportedSensitivityLevels: 3})
+		srv, err := boolcfg.New(boolcfg.Config{Version: versiontest.Profile(), Features: bcdef.FeatureSensitivityLevel, SupportedSensitivityLevels: 3})
 		if err != nil {
 			tb.Fatal(err)
 		}

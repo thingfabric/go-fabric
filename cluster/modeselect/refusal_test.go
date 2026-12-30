@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/modeselect"
 	msdef "thingfabric.dev/go-fabric/cluster/spec/modeselect"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestChangeToModeTheDeviceRefuses: the device's refusal of a supported
@@ -20,7 +21,7 @@ func TestChangeToModeTheDeviceRefuses(t *testing.T) {
 	src := coffeeSource()
 	refused := errors.New("device busy")
 	src.changeErr = refused
-	srv := mustServer(modeselect.New(modeselect.Config{Source: src}))
+	srv := mustServer(modeselect.New(modeselect.Config{Version: versiontest.Profile(), Source: src}))
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	if _, err := srv.MatterInvoke(ctx, msdef.CmdChangeToMode, msdef.ChangeToModeRequest{NewMode: 1}); !errors.Is(err, refused) {
 		t.Fatalf("err = %v, want the device's refusal", err)

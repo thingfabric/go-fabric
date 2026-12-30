@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
 )
@@ -31,7 +32,7 @@ import (
 func TestDispatchInvoke_ExistenceBeforePayload(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		if spec.Lookup(tdef.ClusterID) == nil {
+		if spec.DefinitionsOf(versiontest.Profile()).Cluster(tdef.ClusterID) == nil {
 			t.Fatal("the Thermostat definition is not registered; the test would not reach the generated decoder")
 		}
 		for _, c := range []struct {

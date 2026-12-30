@@ -45,7 +45,7 @@ br, err := otbr.NewBorderRouter(c, otbr.BorderRouterConfig{
 	Name:          "Living room border router", // BorderRouterName, 1 to 63 bytes
 	ThreadVersion: 5,                           // Thread 1.4, when the border router reports none
 })
-d, err := device.NewThreadBorderRouter(ctx, device.Options{StableKey: device.StringKey("otbr"), Name: "Thread Border Router"},
+d, err := device.NewThreadBorderRouter(ctx, device.Options{StableKey: device.StringKey("otbr"), Name: "Thread Border Router", Surface: policies},
 	threadborderroutermanagementdef.Declare{BorderRouter: br, Features: threadborderroutermanagementdef.FeaturePanChange},
 	threadnetworkdiagnosticsdef.Declare{Features: threadbr.DiagnosticsFeatures},
 )
@@ -149,6 +149,7 @@ REST API. It is off until the host hands over a transport:
 
 ```go
 ctrl, err := controller.New(ctx, controller.Config{
+	Version: controller.Matter16,
 	// …
 	ThreadDiagnostics: controller.ThreadDiagnosticsConfig{
 		Transports: []controller.ThreadDiagnosticsTransport{

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -22,7 +23,7 @@ import (
 // back to reach the refusal.
 func TestInboundSetpointReconcileRefusalIsErrSetpoints(t *testing.T) {
 	t.Parallel()
-	srv := mustServer(NewThermostat(DefaultThermostatConfig()))
+	srv := mustServer(NewThermostat(DefaultThermostatConfig(versiontest.Profile())))
 	if srv.features&tdef.FeatureAutoMode == 0 {
 		t.Fatal("the default configuration has no AUTO: no deadband to reconcile")
 	}
@@ -49,7 +50,7 @@ func TestInboundSetpointReconcileRefusalIsErrSetpoints(t *testing.T) {
 // changes nothing.
 func TestSetpointHoldOutsideTheEnumIsRefused(t *testing.T) {
 	t.Parallel()
-	cfg := DefaultThermostatConfig()
+	cfg := DefaultThermostatConfig(versiontest.Profile())
 	off := tdef.TemperatureSetpointHoldSetpointHoldOff
 	cfg.TemperatureSetpointHold = &off
 	srv := mustServer(NewThermostat(cfg))
@@ -68,7 +69,7 @@ func TestSetpointHoldOutsideTheEnumIsRefused(t *testing.T) {
 // over does not change the attribute behind the server's back.
 func TestLocalTemperatureIsACopy(t *testing.T) {
 	t.Parallel()
-	srv := mustServer(NewThermostat(DefaultThermostatConfig()))
+	srv := mustServer(NewThermostat(DefaultThermostatConfig(versiontest.Profile())))
 	v := int16(2100)
 	if err := srv.SetLocalTemperature(context.Background(), &v); err != nil {
 		t.Fatal(err)

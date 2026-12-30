@@ -19,8 +19,9 @@ import (
 // [Observer].Signal, since no [Session] holds it; the service's Close
 // ends it.
 type Provider struct {
-	s *Service
-	t target
+	s    *Service
+	node *client.Node
+	t    target
 }
 
 // Provider is the raw route to the camera endpoint.
@@ -29,7 +30,7 @@ func (s *Service) Provider(node *client.Node, endpoint datatype.EndpointNumber) 
 	if err != nil {
 		return nil, err
 	}
-	return &Provider{s: s, t: t}, nil
+	return &Provider{s: s, node: node, t: t}, nil
 }
 
 // ProvideOffer sends the host's ProvideOffer: a new session's offer
@@ -99,7 +100,7 @@ func providerSend[R ProviderRequest](p *Provider, req R, send func() error) (not
 		return nil, ErrClosed
 	}
 	defer p.s.ending.Done()
-	if _, notices, err = checkProviderRequest(req, fmt.Sprintf("node 0x%016X endpoint %d", p.t.nodeID, p.t.endpointID)); err != nil {
+	if _, notices, err = checkProviderRequest(modelAt(p.node.Version()), req, fmt.Sprintf("node 0x%016X endpoint %d", p.t.nodeID, p.t.endpointID)); err != nil {
 		return nil, err
 	}
 	return notices, send()

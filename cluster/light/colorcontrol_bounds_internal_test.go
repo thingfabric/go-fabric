@@ -3,13 +3,21 @@
 
 package light
 
-import "testing"
+import (
+	"testing"
+
+	"thingfabric.dev/go-fabric/internal/versiontest"
+)
 
 // TestFieldBoundsComeFromTheDefinition: every field the server holds to a
 // bound has one in the generated definition, so fieldMax never panics on
 // a request.
 func TestFieldBoundsComeFromTheDefinition(t *testing.T) {
 	t.Parallel()
+	srv, err := New(DefaultConfig(versiontest.Profile()))
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, p := range [][2]string{
 		{"EnhancedMoveToHue", "TransitionTime"},
 		{"EnhancedMoveToHueAndSaturation", "Saturation"},
@@ -40,7 +48,7 @@ func TestFieldBoundsComeFromTheDefinition(t *testing.T) {
 					t.Errorf("%s.%s: %v", p[0], p[1], r)
 				}
 			}()
-			if fieldMax(p[0], p[1]) == 0 {
+			if srv.fieldMax(p[0], p[1]) == 0 {
 				t.Errorf("%s.%s: bound 0", p[0], p[1])
 			}
 		}()

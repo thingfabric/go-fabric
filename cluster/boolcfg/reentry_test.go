@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // setterDelegate calls a device-side setter from AlarmsEnabledChanged, as
@@ -47,6 +48,7 @@ func (d *setterDelegate) AlarmsSuppressedChanged(context.Context, def.AlarmModeB
 func newSetterServer(t *testing.T, d *setterDelegate) *boolcfg.Server {
 	t.Helper()
 	srv, err := boolcfg.New(boolcfg.Config{
+		Version: versiontest.Profile(),
 		Features: def.FeatureVisual | def.FeatureAudible | def.FeatureAlarmSuppress |
 			def.FeatureSensitivityLevel,
 		Attributes:                 []datatype.AttributeID{def.AttrAlarmsEnabled, def.AttrSensorFault},

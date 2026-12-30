@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
 
@@ -46,7 +47,7 @@ func benchCaseIdentities(tb testing.TB, fabrics int) *caseIdentities {
 func BenchmarkCaseResolveSigma1Destination(b *testing.B) {
 	var random [sigma.RandomSize]byte
 	_, _ = rand.Read(random[:])
-	for _, n := range []int{defaultSupportedFabrics, int(supportedFabricsRange.Max.Int)} {
+	for _, n := range []int{defaultSupportedFabrics, int(supportedFabricsRange(versiontest.Profile()).Max.Int)} {
 		c := benchCaseIdentities(b, n)
 		var none [32]byte
 		_, _ = rand.Read(none[:])

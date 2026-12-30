@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestGencomm_PASESessionIsCoveredOrClosed: a PASE session is never left
@@ -29,7 +30,7 @@ func TestGencomm_PASESessionIsCoveredOrClosed(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		clk := clocktest.New(time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC))
-		gc := newGencomm(t, core.GeneralCommissioningConfig{Clock: clk})
+		gc := newGencomm(t, core.GeneralCommissioningConfig{Version: versiontest.Profile(), Clock: clk})
 		var (
 			mu   sync.Mutex
 			open = map[int]bool{1: true}

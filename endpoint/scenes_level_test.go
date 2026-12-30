@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // levelOnOff is the OnOff server as the LevelControl server's On/Off.
@@ -42,12 +43,13 @@ func (p levelOnOff) SetOnOff(ctx context.Context, on bool) error {
 func TestScenesMountWiresLevelControlScenesPort(t *testing.T) {
 	t.Parallel()
 	mgr, _ := groups.NewManager(oneFabricGroupStore{}, nil)
-	light, err := onoffsrv.New(onoffsrv.Config{Features: onoffdef.FeatureLighting})
+	light, err := onoffsrv.New(onoffsrv.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting})
 	if err != nil {
 		t.Fatal(err)
 	}
 	lvl := uint8(100)
 	level, err := levelcontrol.New(levelcontrol.HeldConfig{
+		Version:  versiontest.Profile(),
 		Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, CurrentLevel: &lvl,
 		OnOff: levelOnOff{light}, Bridged: true,
 	})
@@ -55,7 +57,8 @@ func TestScenesMountWiresLevelControlScenesPort(t *testing.T) {
 		t.Fatal(err)
 	}
 	ep := &Endpoint{
-		ID: 7, DeviceType: 0x0101, FriendlyName: "Lamp", SourceKey: StringKey("lamp"),
+		Version: versiontest.Profile(),
+		ID:      7, DeviceType: 0x0101, FriendlyName: "Lamp", SourceKey: StringKey("lamp"),
 		Source: deviceTypeSource{dt: 0x0101, servers: []contract.ClusterServer{light, level}},
 		groups: mgr,
 	}

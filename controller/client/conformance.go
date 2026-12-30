@@ -141,7 +141,7 @@ func (e *Endpoint) conformanceTree() (imageTree, bool) {
 	for root.owner != nil {
 		root = root.owner
 	}
-	t := imageTree{subjects: map[datatype.EndpointNumber]*imageSubject{}}
+	t := imageTree{tree: endpoint.DeviceTypeTree{Version: e.version}, subjects: map[datatype.EndpointNumber]*imageSubject{}}
 	var visit func(ep *Endpoint)
 	visit = func(ep *Endpoint) {
 		if _, seen := t.subjects[ep.number]; seen {
@@ -171,6 +171,7 @@ func (e *Endpoint) conformanceTree() (imageTree, bool) {
 // imageSubject is one endpoint of the image as the validator reads it, a
 // copy taken under the image's lock.
 type imageSubject struct {
+	version   *schema.VersionProfile
 	number    datatype.EndpointNumber
 	described bool
 	types     []datatype.DeviceTypeID
@@ -183,7 +184,7 @@ type imageSubject struct {
 // snapshotSubject copies ep's Descriptor lists and its clusters' shapes;
 // the caller holds the lock.
 func snapshotSubject(ep *Endpoint) *imageSubject {
-	s := &imageSubject{number: ep.number, shapes: map[datatype.ClusterID]endpoint.ClusterShape{}}
+	s := &imageSubject{version: ep.version, number: ep.number, shapes: map[datatype.ClusterID]endpoint.ClusterShape{}}
 	for _, part := range ep.partsLocked() {
 		s.parts = append(s.parts, part.number)
 	}
@@ -251,7 +252,7 @@ func rawIDList[T ~uint32](n spec.Node) []T {
 // model — what the validator can judge it by.
 func (s *imageSubject) modelled() bool {
 	return slices.ContainsFunc(s.types, func(devtype datatype.DeviceTypeID) bool {
-		_, ok := schema.DeviceTypeDefinitionOf(devtype)
+		_, ok := s.version.DeviceTypeDefinitionOf(devtype)
 		return ok
 	})
 }

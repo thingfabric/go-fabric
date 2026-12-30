@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -26,7 +27,7 @@ var updateConditionScopes = flag.Bool("update-condition-scopes", false, "rewrite
 // and with every known one.
 func TestConditionScopesGolden(t *testing.T) {
 	t.Parallel()
-	l := deviceTypeLookups()
+	l := deviceTypeLookups(versiontest.Profile())
 	var stated []string
 	for _, dt := range l.m.all() {
 		for _, c := range dt.Conditions {
@@ -52,7 +53,7 @@ func TestConditionScopesGolden(t *testing.T) {
 				out[name] = true
 			}
 		}
-		for _, f := range schema.ClusterFeatures(0x0006) {
+		for _, f := range versiontest.Profile().ClusterFeatures(0x0006) {
 			if known(f.Name) {
 				out[f.Name] = true
 			}

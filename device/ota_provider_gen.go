@@ -12,33 +12,33 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// OtaProvider device type identity: 0x0014, revision 1.
-const (
-	OtaProviderID       datatype.DeviceTypeID = 0x0014
-	OtaProviderRevision uint16                = 1
-)
+// OtaProviderID is the id of the OtaProvider device type.
+const OtaProviderID datatype.DeviceTypeID = 0x0014
 
-// OtaProviderType returns the OtaProvider device type, matter.js's packages/node/src/endpoints/ota-provider.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#otaprovider. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func OtaProviderType() *Type { return typeOtaProvider.clone() }
+// OtaProviderType returns the OtaProvider device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/endpoints/ota-provider.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#otaprovider. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func OtaProviderType(p *schema.VersionProfile) *Type { return typeAt(p, OtaProviderID) }
 
-// typeOtaProvider holds [OtaProviderType]'s cluster requirements.
-var typeOtaProvider = Type{
-	ID: OtaProviderID, Name: "OtaProvider", Revision: OtaProviderRevision,
-	Classification: schema.DeviceClassUtility, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0029, Name: "OtaSoftwareUpdateProvider", Conformance: "M",
-			Mandatory:  true,
-			Definition: otasoftwareupdateproviderdef.Definition,
+// typeOtaProvider is [OtaProviderType] in Matter 1.6, 1.7: revision 1.
+func typeOtaProvider(p *schema.VersionProfile) Type {
+	return Type{
+		ID: OtaProviderID, Name: "OtaProvider", Revision: 1,
+		Classification: schema.DeviceClassUtility, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0029, Name: "OtaSoftwareUpdateProvider", Conformance: "M",
+				Mandatory:  true,
+				Definition: otasoftwareupdateproviderdef.Definition(p),
+			},
 		},
-	},
-	Clients: []ClusterRequirement{
-		{
-			ID: 0x002A, Name: "OtaSoftwareUpdateRequestor", Conformance: "O",
+		Clients: []ClusterRequirement{
+			{
+				ID: 0x002A, Name: "OtaSoftwareUpdateRequestor", Conformance: "O",
+			},
 		},
-	},
+	}
 }
 
 // OtaProvider is an endpoint of the OtaProvider device type.

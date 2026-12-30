@@ -336,6 +336,9 @@ type Entry struct {
 	// SupportedTransports bitmap and TCP message bound (0 = not stated).
 	peerTransports        uint16
 	peerMaxTCPMessageSize uint32
+	// peerInteractionModelRevision is the InteractionModelRevision the peer
+	// stated, else the one the initiator knew of it; 0 when there is neither.
+	peerInteractionModelRevision uint16
 	// isPase marks a session established via the PASE handshake. The
 	// marker survives [Manager.AdoptFabricIndex] (the session stays a
 	// PASE session even after AddNOC rewrites its FabricIndex) so
@@ -424,8 +427,8 @@ func (e *Entry) AttestationChallenge() []byte {
 // setPeerParameters stores what the peer stated in its handshake's
 // SessionParameters, before the entry is published in the table: the MRP
 // intervals (milliseconds; 0 = not advertised, readers fall back to the
-// spec default for that field) and the transports — the SupportedTransports
-// bitmap and MaxTCPMessageSize, passed through the Matter 1.5 gate
+// spec default for that field), the Interaction Model revision, and the
+// transports — the SupportedTransports bitmap and MaxTCPMessageSize, passed through the Matter 1.5 gate
 // ([sessionparams.Parameters.EffectiveTransports]). A TCP sender bounds
 // its messages to the peer's size, as matter.js keeps
 // `maxTcpMessageSize` on the Session (Session.ts:87, :119 at 2fc8945be).
@@ -439,11 +442,13 @@ func (e *Entry) setPeerParameters(p *sessionparams.Parameters) {
 	e.peerActiveThresholdMs = uint32(p.SessionActiveThreshold)
 	e.peerTransports = p.EffectiveTransports()
 	e.peerMaxTCPMessageSize = p.EffectiveMaxTCPMessageSize()
+	e.peerInteractionModelRevision = p.InteractionModelRevision
 }
 
-// setKnownParameters stores the MRP intervals the initiator knew of the
-// peer before its answer (0 = not known); a nil p records nothing. Like
-// [Entry.setPeerParameters], it runs before the entry is published.
+// setKnownParameters stores what the initiator knew of the peer before its
+// answer: the MRP intervals (0 = not known), and the Interaction Model
+// revision when the answer stated none. A nil p records nothing. It runs after
+// [Entry.setPeerParameters] and, like it, before the entry is published.
 func (e *Entry) setKnownParameters(p *sessionparams.Parameters) {
 	if p == nil {
 		return
@@ -451,6 +456,9 @@ func (e *Entry) setKnownParameters(p *sessionparams.Parameters) {
 	e.knownIdleIntervalMs = p.SessionIdleInterval
 	e.knownActiveIntervalMs = p.SessionActiveInterval
 	e.knownActiveThresholdMs = uint32(p.SessionActiveThreshold)
+	if e.peerInteractionModelRevision == 0 {
+		e.peerInteractionModelRevision = p.InteractionModelRevision
+	}
 }
 
 // PeerMRPIntervals returns what the peer advertised in its handshake's
@@ -464,6 +472,14 @@ func (e *Entry) setKnownParameters(p *sessionparams.Parameters) {
 func (e *Entry) PeerMRPIntervals() (idleMs, activeMs, activeThresholdMs uint32) {
 	return e.peerIdleIntervalMs, e.peerActiveIntervalMs, e.peerActiveThresholdMs
 }
+
+// PeerInteractionModelRevision is the Interaction Model revision the peer
+// stated in its handshake's SessionParameters. A peer that states none in the
+// answer to a resumption keeps the resumption record's
+// ([CASESession].KnownParameters); 0 when nothing states one. It is the
+// session's for as long as the session lives. No lock, for the reason
+// [Entry.PeerMRPIntervals] gives.
+func (e *Entry) PeerInteractionModelRevision() uint16 { return e.peerInteractionModelRevision }
 
 // PeerTransportParameters returns the bitmap and the TCP message bound
 // the peer stated in its SessionParameters at session open; zero when it
@@ -867,8 +883,9 @@ type CASESession struct {
 	// PeerParameters are what the peer stated of itself in the handshake, nil
 	// for nothing. KnownParameters are what this node knew of it before, as
 	// the initiator — on a resumption the record's. An MRP interval the peer
-	// leaves out takes the known one ([Entry.PeerMRPSchedule]); nothing else
-	// of the known ones is read, and [Entry.PeerMRPIntervals] stays what the
+	// leaves out takes the known one ([Entry.PeerMRPSchedule]), and so does
+	// its Interaction Model revision ([Entry.PeerInteractionModelRevision]);
+	// nothing else of the known ones is read, and [Entry.PeerMRPIntervals] stays what the
 	// peer stated. matter.js lays whole parameter sets over each other
 	// (packages/protocol/src/session/case/CaseClient.ts:252-255, on a
 	// resumption :185-189, at 2fc8945be), as client/handshake does for the

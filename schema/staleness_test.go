@@ -16,8 +16,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/parity"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // matterJSElementsDir returns the standard-elements directory of a sibling
@@ -199,7 +199,7 @@ func TestMatterJSSchemaStalenessAgainstLiveCheckout(t *testing.T) {
 	}
 	var drifts []drift
 	var ids []uint32
-	for id := range schema.Clusters() {
+	for id := range versiontest.Profile().Clusters() {
 		ids = append(ids, uint32(id))
 	}
 
@@ -210,8 +210,8 @@ func TestMatterJSSchemaStalenessAgainstLiveCheckout(t *testing.T) {
 			// inline): it cannot be compared from the element source.
 			continue
 		}
-		if pinnedR, _ := schema.ClusterRevision(datatype.ClusterID(id)); liveRev > pinnedR {
-			name, _ := schema.ClusterName(datatype.ClusterID(id))
+		if pinnedR, _ := versiontest.Profile().ClusterRevision(datatype.ClusterID(id)); liveRev > pinnedR {
+			name, _ := versiontest.Profile().ClusterName(datatype.ClusterID(id))
 			drifts = append(drifts, drift{id: id, name: name, pinned: pinnedR, upsts: liveRev})
 		}
 	}

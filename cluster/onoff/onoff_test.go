@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
@@ -22,12 +23,12 @@ import (
 // constructed server.
 func TestRevisionIsWhatTheServerAnswers(t *testing.T) {
 	t.Parallel()
-	srv, err := onoff.New(onoff.Config{})
+	srv, err := onoff.New(onoff.Config{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision); got != onoffdef.Revision {
-		t.Errorf("the server answers ClusterRevision %v, Revision() is %d", got, onoffdef.Revision)
+	if got, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision); got != onoffdef.Definition(versiontest.Profile()).Revision {
+		t.Errorf("the server answers ClusterRevision %v, Revision() is %d", got, onoffdef.Definition(versiontest.Profile()).Revision)
 	}
 }
 
@@ -38,7 +39,7 @@ func TestRevisionIsWhatTheServerAnswers(t *testing.T) {
 func TestLightingSetsAreOrderedAndComplete(t *testing.T) {
 	t.Parallel()
 
-	attrs := onoff.LightingAttributes()
+	attrs := onoff.LightingAttributes(versiontest.Profile())
 	wantAttrs := []uint32{0x0000, 0x4000, 0x4001, 0x4002, 0x4003}
 	if len(attrs) != len(wantAttrs) {
 		t.Fatalf("attributes = %#v, want %#v", attrs, wantAttrs)
@@ -49,7 +50,7 @@ func TestLightingSetsAreOrderedAndComplete(t *testing.T) {
 		}
 	}
 
-	cmds := onoff.LightingCommands()
+	cmds := onoff.LightingCommands(versiontest.Profile())
 	wantCmds := []uint32{0x00, 0x01, 0x02, 0x40, 0x41, 0x42}
 	if len(cmds) != len(wantCmds) {
 		t.Fatalf("commands = %#v, want %#v", cmds, wantCmds)

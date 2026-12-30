@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 
@@ -42,6 +43,7 @@ func gdDevice(t *testing.T, key []byte) (g *core.GeneralDiagnostics, triggered *
 	t.Helper()
 	triggered = &[]uint64{}
 	g = mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{
+		Version:    versiontest.Profile(),
 		BootReason: gendiagdef.BootReasonPowerOnReboot, TestEnableKey: key,
 		TestEventTriggers: triggerFunc(func(_ context.Context, trigger uint64) error {
 			if trigger != gdSupportedTrigger {
@@ -56,7 +58,7 @@ func gdDevice(t *testing.T, key []byte) (g *core.GeneralDiagnostics, triggered *
 
 // gdKeyOnly is the server with key and no trigger handler.
 func gdKeyOnly(key []byte) (*core.GeneralDiagnostics, error) {
-	return core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot, TestEnableKey: key})
+	return core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{Version: versiontest.Profile(), BootReason: gendiagdef.BootReasonPowerOnReboot, TestEnableKey: key})
 }
 
 func gdStatus(t *testing.T, err error) contract.Status {
@@ -333,14 +335,14 @@ func TestGeneralDiagnosticsServerTimeSnapshot(t *testing.T) {
 
 	t.Run("answers a null PosixTimeMs without Time Synchronization", func(t *testing.T) {
 		t.Parallel()
-		if p := snapshot(t, mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: 0}))).PosixTimeMs; p != nil {
+		if p := snapshot(t, mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{Version: versiontest.Profile(), BootReason: 0}))).PosixTimeMs; p != nil {
 			t.Errorf("PosixTimeMs %d", *p)
 		}
 	})
 
 	t.Run("answers a null PosixTimeMs when UTCTime is null", func(t *testing.T) {
 		t.Parallel()
-		g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{UTCClock: func() (time.Time, bool) { return time.Time{}, false }}))
+		g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{Version: versiontest.Profile(), UTCClock: func() (time.Time, bool) { return time.Time{}, false }}))
 		if p := snapshot(t, g).PosixTimeMs; p != nil {
 			t.Errorf("PosixTimeMs %d", *p)
 		}
@@ -349,7 +351,7 @@ func TestGeneralDiagnosticsServerTimeSnapshot(t *testing.T) {
 	t.Run("answers a PosixTimeMs when UTCTime is set", func(t *testing.T) {
 		t.Parallel()
 		utc := time.UnixMilli(1_700_000_000_123)
-		g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{UTCClock: func() (time.Time, bool) { return utc, true }}))
+		g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{Version: versiontest.Profile(), UTCClock: func() (time.Time, bool) { return utc, true }}))
 		if p := snapshot(t, g).PosixTimeMs; p == nil || *p != uint64(utc.UnixMilli()) {
 			t.Errorf("PosixTimeMs %v", p)
 		}
@@ -358,7 +360,7 @@ func TestGeneralDiagnosticsServerTimeSnapshot(t *testing.T) {
 	t.Run("reports SystemTimeMs on the same base as UpTime when the host has been up far longer", func(t *testing.T) {
 		t.Parallel()
 		clk := clocktest.New(time.Unix(1_000_000, 0))
-		g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: 0, Clock: clk}))
+		g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{Version: versiontest.Profile(), BootReason: 0, Clock: clk}))
 		agree := func(what string) {
 			t.Helper()
 			sys := snapshot(t, g).SystemTimeMs

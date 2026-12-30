@@ -651,7 +651,7 @@ func (b *Bridge) wireMeasurementNotifier(set *listenerSet, mgr *subscription.Man
 	var quiet []*quietPath
 	direct := make([]im.ConcreteAttributePath, 0, len(pathSet))
 	for _, p := range pathSet {
-		if quieterAttribute(p.Cluster, p.Attribute) {
+		if quieterAttribute(b.definitions(), p.Cluster, p.Attribute) {
 			quiet = append(quiet, set.quietPathFor(b, mgr, ep, p))
 			continue
 		}
@@ -708,8 +708,8 @@ func (b *Bridge) wireMeasurementNotifier(set *listenerSet, mgr *subscription.Man
 // quieterAttribute reports whether the attribute's definition gives it the
 // quieter quality ("Q", matter.js effectiveQuality.quieter); a cluster no
 // definition is registered for has none.
-func quieterAttribute(clusterID datatype.ClusterID, attrID datatype.AttributeID) bool {
-	def := spec.Lookup(clusterID)
+func quieterAttribute(defs *spec.Definitions, clusterID datatype.ClusterID, attrID datatype.AttributeID) bool {
+	def := defs.Cluster(clusterID)
 	if def == nil {
 		return false
 	}

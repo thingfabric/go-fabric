@@ -13,8 +13,9 @@ import (
 
 // Extension are the attributes and commands a vendor adds to a standard
 // cluster, under ids that begin with the vendor's. It stands beside the
-// cluster's definition and never changes it: [Lookup], the definition's own
-// element lists and everything a server is held to stay as they are. A
+// cluster's definition and never changes it: what [DefinitionsOf] answers, the
+// definition's own element lists and everything a server is held to stay as
+// they are, in every Matter version. A
 // controller reads and writes the added elements by their types once the
 // extension is registered ([RegisterExtension]).
 type Extension struct {

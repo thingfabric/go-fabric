@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestClaimReportWakesWhenTheReportEnds: a flush waiting for the report in
@@ -20,7 +21,7 @@ import (
 func TestClaimReportWakesWhenTheReportEnds(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m := newTestManager(Config{Clock: clocktest.New(time.Unix(1_700_000_000, 0))})
+		m := newTestManager(Config{Version: versiontest.Profile(), Clock: clocktest.New(time.Unix(1_700_000_000, 0))})
 		subscribe := func() *Subscription {
 			sub, err := m.Subscribe(SubscribeArgs{FabricIndex: 1, PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{{}}})
 			if err != nil {

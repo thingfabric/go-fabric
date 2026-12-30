@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // A host notifier is called — to register, to unregister — outside the
@@ -127,7 +128,7 @@ func TestReassembleUnsubscribesOutsideTheBridgeMutex(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		src := newWaitingContact()
 		b := contactBridge(t, src)
-		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
+		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil))
 
 		src.fireOnceUnsubscribing()
 		returnsWithin(t, "Reassemble with a callback in flight", func() {
@@ -150,7 +151,7 @@ func TestNotifierMayCallBackWhileItRegisters(t *testing.T) {
 		src.replay = true
 		src.mu.Unlock()
 		returnsWithin(t, "AttachSubscriptionManager with a notifier that replays on registration", func() {
-			b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
+			b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil))
 		})
 	})
 }
@@ -160,7 +161,7 @@ func TestStopUnsubscribesTheHostNotifiers(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		src := newWaitingContact()
 		b := contactBridge(t, src)
-		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
+		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil))
 		if n := src.unsubs.Load(); n != 0 {
 			t.Fatalf("unsubscribe calls before Stop = %d, want 0", n)
 		}

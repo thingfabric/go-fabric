@@ -19,6 +19,8 @@ import (
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -76,6 +78,9 @@ var (
 // [AmbientContext]; the attribute-named fields are the values the host
 // persisted or fixed (the declaration's Initial).
 type AmbientContextConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Features is the FeatureMap: at least one of HA, OC, OI and AUD.
 	// chip takes its SensorFusion alone too
 	// (AmbientContextSensingCluster.cpp:52-54), which the model lacks.
@@ -210,6 +215,9 @@ var sourced = []datatype.AttributeID{
 // :181-208 (the attribute list, which the generated definition's
 // conformance yields).
 func NewAmbientContext(cfg AmbientContextConfig) (*AmbientContext, error) {
+	if err := versiondef.Check(cfg.Version, "sensing.AmbientContextConfig"); err != nil {
+		return nil, err
+	}
 	f := cfg.Features
 	if f&(def.FeatureHumanActivity|def.FeatureObjectCounting|def.FeatureObjectIdentification|def.FeatureSoundIdentification) == 0 {
 		return nil, fmt.Errorf("%w: none of HA, OC, OI, AUD", ErrAmbientContextConfig)
@@ -237,7 +245,7 @@ func NewAmbientContext(cfg AmbientContextConfig) (*AmbientContext, error) {
 		st.sdl = cfg.SimultaneousDetectionLimit
 	}
 	c.st = st
-	srv, err := specserver.New(def.Definition, opts, specserver.Config{Source: acSource{c}, Sink: acSink{c}})
+	srv, err := specserver.New(def.Definition(cfg.Version), opts, specserver.Config{Source: acSource{c}, Sink: acSink{c}})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrAmbientContextConfig, err)
 	}

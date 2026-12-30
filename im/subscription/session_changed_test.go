@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestSessionSubscriptionsChangedHook: the hook fires with the session id
@@ -23,7 +24,7 @@ import (
 // (session.isClosing, SessionManager.ts:325-327).
 func TestSessionSubscriptionsChangedHook(t *testing.T) {
 	t.Parallel()
-	m := newTestManager(Config{})
+	m := newTestManager(Config{Version: versiontest.Profile()})
 	var seen []uint16
 	stop := m.OnSessionSubscriptionsChanged(func(id datatype.SessionID) { seen = append(seen, uint16(id)) })
 	subscribe := func() *Subscription {
@@ -65,7 +66,7 @@ func TestSessionSubscriptionsChangedHook(t *testing.T) {
 // the hook fires for it as for one Subscribe admits.
 func TestSessionSubscriptionsChangedHookOnRestore(t *testing.T) {
 	t.Parallel()
-	m := newTestManager(Config{MaxIntervalCeilingSeconds: 60})
+	m := newTestManager(Config{Version: versiontest.Profile(), MaxIntervalCeilingSeconds: 60})
 	var seen []uint16
 	m.OnSessionSubscriptionsChanged(func(id datatype.SessionID) { seen = append(seen, uint16(id)) })
 	if _, err := m.Restore(samplePeerSubscription(), 0x4242, nil); err != nil {
@@ -114,7 +115,7 @@ func TestSessionSubscriptionsChangedSilentFromTheFarewell(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			m := newTestManager(Config{})
+			m := newTestManager(Config{Version: versiontest.Profile()})
 			sub := subscribeOn(t, m, 5, false)
 			sub.EndPriming(time.Now())
 			m.SetReportSender(func(_ context.Context, sub *Subscription, _ Report) {
@@ -148,7 +149,7 @@ func TestSessionSubscriptionsChangedToldAfterTheFlush(t *testing.T) {
 	for name, flush := range map[string]func(*Manager){"session": flushSession5, "fabric": flushFabric1} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			m := newTestManager(Config{})
+			m := newTestManager(Config{Version: versiontest.Profile()})
 			sub := subscribeOn(t, m, 5, false)
 			var seen []uint16
 			m.OnSessionSubscriptionsChanged(func(id datatype.SessionID) { seen = append(seen, uint16(id)) })
@@ -169,7 +170,7 @@ func TestSessionSubscriptionsChangedToldAfterTheFlush(t *testing.T) {
 func TestSessionSubscriptionsChangedAfterAMoveBesideTheFlush(t *testing.T) {
 	t.Parallel()
 	for range 500 {
-		m := newTestManager(Config{})
+		m := newTestManager(Config{Version: versiontest.Profile()})
 		sub := subscribeOn(t, m, 5, false)
 		var wg sync.WaitGroup
 		wg.Go(func() { flushSession5(m) })

@@ -52,6 +52,8 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/clock"
 	swdef "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
@@ -95,6 +97,9 @@ var ErrEventNotServed = errors.New("switch: event not in the server's EventList"
 // Config carries the construction parameters. The zero value of a delay
 // or a count is matter.js's default.
 type Config struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Features is the FeatureMap selection; the definition's conformance
 	// is checked.
 	Features swdef.Feature
@@ -259,6 +264,9 @@ var (
 // Mirrors matter.js SwitchServer.ts:80-96 (initialize): rawPosition and
 // the decided position start at CurrentPosition.
 func New(cfg Config) (*Server, error) {
+	if err := versiondef.Check(cfg.Version, "switchserver.Config"); err != nil {
+		return nil, err
+	}
 	n := cfg.NumberOfPositions
 	if n == 0 {
 		n = DefaultNumberOfPositions
@@ -289,7 +297,7 @@ func New(cfg Config) (*Server, error) {
 		presses:         recogniser{multiPress: msm, action: cfg.Features&swdef.FeatureActionSwitch != 0},
 	}
 	s.reported.Store(uint32(cfg.CurrentPosition))
-	srv, err := specserver.New(swdef.Definition, specserver.Selection{Features: uint32(cfg.Features)},
+	srv, err := specserver.New(swdef.Definition(cfg.Version), specserver.Selection{Features: uint32(cfg.Features)},
 		specserver.Config{Initial: initial, Source: positionSource{s}, AroundStore: s.aroundStore})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrConfig, err)

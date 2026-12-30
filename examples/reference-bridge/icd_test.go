@@ -20,7 +20,7 @@ import (
 // triggers move the Check-In counter by CHIP's amounts and switch the
 // Dynamic SIT/LIT mode (:46-75); any other trigger is left to the fleet.
 func TestICDLITFlag(t *testing.T) {
-	f := newFleet()
+	f := newFleet(at16)
 	cfg := icdConfig(1, 300)
 	f.icd = newDemoICD(cfg, slog.New(slog.DiscardHandler))
 	n := testNodeWith(t, f, filepath.Join(t.TempDir(), "icd.db"), func(c *node.Config) { c.ICD = cfg })

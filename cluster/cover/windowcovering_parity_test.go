@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/cover"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
@@ -29,6 +30,7 @@ import (
 func TestParity_WindowCovering_ConfigStatus_Bitmap(t *testing.T) {
 	t.Parallel()
 	srv := mustServer(cover.New(cover.Config{
+		Version:        versiontest.Profile(),
 		Type:           0,
 		EndProductType: 0,
 		Features:       0x05, // LF (bit 0) + PA_LF (bit 2)

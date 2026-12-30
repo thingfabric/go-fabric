@@ -12,6 +12,7 @@ import (
 
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestColorOfAnotherMode: the attributes of the new mode after a switch, for
@@ -27,7 +28,7 @@ func TestColorOfAnotherMode(t *testing.T) {
 			features |= ccdef.FeatureEnhancedHue
 		}
 		mode := hs
-		s, err := New(Config{Features: features, MinMireds: 100, MaxMireds: 500, InitialMireds: 250, InitialColorMode: &mode, OnOff: alwaysOn{}})
+		s, err := New(Config{Version: versiontest.Profile(), Features: features, MinMireds: 100, MaxMireds: 500, InitialMireds: 250, InitialColorMode: &mode, OnOff: alwaysOn{}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -121,7 +122,7 @@ func TestColorAttributeBorders(t *testing.T) {
 			t.Errorf("%v degrees, saturation %v, x %v: %d, %d, %d; want %d, %d, %d", c.deg, c.sat, c.xy, hue, sat, xy, c.hue, c.satAttr, c.xyAttr)
 		}
 	}
-	s, err := New(Config{Features: ccdef.FeatureColorTemperature, MinMireds: 100, MaxMireds: 500, InitialMireds: 250, OnOff: alwaysOn{}})
+	s, err := New(Config{Version: versiontest.Profile(), Features: ccdef.FeatureColorTemperature, MinMireds: 100, MaxMireds: 500, InitialMireds: 250, OnOff: alwaysOn{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,6 +169,7 @@ func TestModeSwitchReports(t *testing.T) {
 	} {
 		mode := hs
 		s, err := New(Config{
+			Version:   versiontest.Profile(),
 			Features:  ccdef.FeatureHueSaturation | ccdef.FeatureEnhancedHue | ccdef.FeatureXy | ccdef.FeatureColorTemperature,
 			MinMireds: 100, MaxMireds: 500, InitialMireds: 250, InitialColorMode: &mode, OnOff: alwaysOn{},
 		})

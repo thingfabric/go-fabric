@@ -205,9 +205,11 @@ type Manager struct {
 	// The send side (sender.go): the outbound group sessions, the
 	// socket they leave through and the exchange id counter. senderMu is
 	// never held across a store call nor taken while mu is held.
-	senderMu       sync.Mutex
-	senders        map[senderKey]*Sender
-	transport      MulticastTransport
+	senderMu  sync.Mutex
+	senders   map[senderKey]*Sender
+	transport MulticastTransport
+	// revision is what every group request states ([Manager.SetInteractionModelRevision]).
+	revision       datatype.InteractionModelRevision
 	exchangeID     datatype.ExchangeID
 	exchangeSeeded bool
 	// clock selects the current epoch key of a send and paces the owed

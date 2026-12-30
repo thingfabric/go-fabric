@@ -14,37 +14,37 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// CookSurface device type identity: 0x0077, revision 2.
-const (
-	CookSurfaceID       datatype.DeviceTypeID = 0x0077
-	CookSurfaceRevision uint16                = 2
-)
+// CookSurfaceID is the id of the CookSurface device type.
+const CookSurfaceID datatype.DeviceTypeID = 0x0077
 
-// CookSurfaceType returns the CookSurface device type, matter.js's packages/node/src/devices/cook-surface.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#cooksurface. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func CookSurfaceType() *Type { return typeCookSurface.clone() }
+// CookSurfaceType returns the CookSurface device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/cook-surface.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#cooksurface. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func CookSurfaceType(p *schema.VersionProfile) *Type { return typeAt(p, CookSurfaceID) }
 
-// typeCookSurface holds [CookSurfaceType]'s cluster requirements.
-var typeCookSurface = Type{
-	ID: CookSurfaceID, Name: "CookSurface", Revision: CookSurfaceRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0006, Name: "OnOff", Conformance: "O",
-			Features: 0x4, FeatureNames: []string{"OFFONLY"},
-			Definition: onoffdef.Definition,
+// typeCookSurface is [CookSurfaceType] in Matter 1.6, 1.7: revision 2.
+func typeCookSurface(p *schema.VersionProfile) Type {
+	return Type{
+		ID: CookSurfaceID, Name: "CookSurface", Revision: 2,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0006, Name: "OnOff", Conformance: "O",
+				Features: 0x4, FeatureNames: []string{"OFFONLY"},
+				Definition: onoffdef.Definition(p),
+			},
+			{
+				ID: 0x0056, Name: "TemperatureControl", Conformance: "O.a+",
+				Features: 0x2, FeatureNames: []string{"TL"},
+				Definition: temperaturecontroldef.Definition(p),
+			},
+			{
+				ID: 0x0402, Name: "TemperatureMeasurement", Conformance: "O.a+",
+				Definition: temperaturemeasurementdef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0056, Name: "TemperatureControl", Conformance: "O.a+",
-			Features: 0x2, FeatureNames: []string{"TL"},
-			Definition: temperaturecontroldef.Definition,
-		},
-		{
-			ID: 0x0402, Name: "TemperatureMeasurement", Conformance: "O.a+",
-			Definition: temperaturemeasurementdef.Definition,
-		},
-	},
+	}
 }
 
 // CookSurface is an endpoint of the CookSurface device type.

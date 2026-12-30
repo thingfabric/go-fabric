@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/contract"
 
@@ -38,7 +39,7 @@ func TestFabricFilteredNOCsReadFailsWithoutTheFabricsIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddFabric: %v", err)
 	}
-	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: fs, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: fs, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
@@ -76,7 +77,7 @@ func TestNOCsReadSkipsAFabricWhoseIdentityIsNotStoredYet(t *testing.T) {
 			stored = uint8(idx)
 		}
 	}
-	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: fs, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: fs, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}

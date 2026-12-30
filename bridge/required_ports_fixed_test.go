@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -31,7 +32,7 @@ func (*missLookup) DescriptorFor(datatype.SessionID) (SessionDescriptor, bool) {
 // Start checked in place.
 func TestRequiredPortsAreFixedOnceStarted(t *testing.T) {
 	t.Parallel()
-	b, err := New(wbEmptySnapshotter, newFakeAdvertiser(), Config{Listen: "127.0.0.1:0"}, nil)
+	b, err := New(wbEmptySnapshotter, newFakeAdvertiser(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +40,7 @@ func TestRequiredPortsAreFixedOnceStarted(t *testing.T) {
 	lookup := &missLookup{}
 	reg := &fakeSessionRegistry{}
 	tracker := mrp.NewAckTracker(mrp.DefaultStandaloneAckDelay)
-	subs := subscription.NewManager(subscription.Config{}, nil)
+	subs := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 	provider := NewPerExchangeCaseProvider(nil)
 	for _, err := range []error{
 		b.AttachACLLister(acl), b.AttachSessionLookup(lookup), b.AttachSessionRegistry(reg),
@@ -75,7 +76,7 @@ func TestRequiredPortsAreFixedOnceStarted(t *testing.T) {
 		{"AckTracker replaced", func() error { return b.AttachAckTracker(mrp.NewAckTracker(mrp.DefaultStandaloneAckDelay)) }},
 		{"AckTracker removed", func() error { return b.AttachAckTracker(nil) }},
 		{"SubscriptionManager replaced", func() error {
-			return b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
+			return b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil))
 		}},
 		{"SubscriptionManager removed", func() error { return b.AttachSubscriptionManager(nil) }},
 		{"CaseHandlerProvider replaced", func() error { return b.AttachCaseHandlerProvider(NewPerExchangeCaseProvider(nil)) }},
@@ -98,7 +99,7 @@ func TestRequiredPortsAreFixedOnceStarted(t *testing.T) {
 // names the port missing.
 func TestTypedNilPortIsNotAttached(t *testing.T) {
 	t.Parallel()
-	b, err := New(wbEmptySnapshotter, newFakeAdvertiser(), Config{Listen: "127.0.0.1:0"}, nil)
+	b, err := New(wbEmptySnapshotter, newFakeAdvertiser(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

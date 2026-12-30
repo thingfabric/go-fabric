@@ -13,8 +13,9 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
-	"thingfabric.dev/go-fabric/schema"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestEndpointsEqualsTheWire: Node.Endpoints of a node with an Aggregator,
@@ -25,15 +26,15 @@ import (
 // schema's device-type revisions and the bridged devices' keys.
 func TestEndpointsEqualsTheWire(t *testing.T) {
 	t.Parallel()
-	lamp, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("lamp"), Name: "lamp"})
+	lamp, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("lamp"), Name: "lamp"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	owner, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey("owner"), Name: "owner"})
+	owner, err := device.NewBridgedNode(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("owner"), Name: "owner"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	part, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("owner/light"), Name: "light"})
+	part, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("owner/light"), Name: "light"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +71,7 @@ func TestEndpointsEqualsTheWire(t *testing.T) {
 		types := make([]node.DeviceTypeInfo, 0, len(st.DeviceTypeList))
 		for _, dt := range st.DeviceTypeList {
 			types = append(types, node.DeviceTypeInfo{ID: dt.DeviceType, Revision: dt.Revision})
-			if want, ok := schema.DeviceTypeRevision(dt.DeviceType); ok && dt.Revision != want {
+			if want, ok := versiontest.Profile().DeviceTypeRevision(dt.DeviceType); ok && dt.Revision != want {
 				t.Errorf("endpoint %d device type 0x%04X revision %d, schema %d", e.Endpoint, dt.DeviceType, dt.Revision, want)
 			}
 		}

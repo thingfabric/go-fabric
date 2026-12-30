@@ -57,6 +57,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/onoffseam"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // defaultBuild is what a cluster's default server is built from: the
@@ -67,7 +68,10 @@ import (
 type defaultBuild struct {
 	// ctx is New's: a factory that reads a host port or the store while
 	// it builds the server reads it under ctx.
-	ctx     context.Context //nolint:containedctx // New's, for the one build call
+	ctx context.Context //nolint:containedctx // New's, for the one build call
+	// version is the Matter version the device is built at; def the
+	// cluster's definition in it.
+	version *schema.VersionProfile
 	def     *spec.Cluster
 	opts    specserver.Selection
 	clock   clock.Clock
@@ -242,15 +246,15 @@ func (b defaultBuild) cluster() datatype.ClusterID {
 // IdentifyServer, Binding: BindingServer }`; packages/node/src/endpoints/
 // base.ts:15-19, 39 BindingServer as the default implementation). It keeps
 // its own list and data version.
-func newBindingServer(defaultBuild) (contract.ClusterServer, error) {
-	return core.NewBinding(core.BindingConfig{})
+func newBindingServer(b defaultBuild) (contract.ClusterServer, error) {
+	return core.NewBinding(core.BindingConfig{Version: b.version})
 }
 
 // newFixedLabelServer is the module's FixedLabel server
 // ([core.NewFixedLabel]), empty; the declaration's Initial.LabelList is
 // set on it as its labels. Base-optional on every device type (base.go).
-func newFixedLabelServer(defaultBuild) (contract.ClusterServer, error) {
-	return core.NewFixedLabel(core.FixedLabelConfig{})
+func newFixedLabelServer(b defaultBuild) (contract.ClusterServer, error) {
+	return core.NewFixedLabel(core.FixedLabelConfig{Version: b.version})
 }
 
 // newUserLabelServer is the module's UserLabel server
@@ -258,8 +262,8 @@ func newFixedLabelServer(defaultBuild) (contract.ClusterServer, error) {
 // (UserLabelServer.ts), the declaration's Initial.LabelList is its first
 // list, and a node persists the list under the device's key
 // (node/persist.go, persistUserLabels). Base-optional on every device type.
-func newUserLabelServer(defaultBuild) (contract.ClusterServer, error) {
-	return core.NewUserLabel(core.UserLabelConfig{})
+func newUserLabelServer(b defaultBuild) (contract.ClusterServer, error) {
+	return core.NewUserLabel(core.UserLabelConfig{Version: b.version})
 }
 
 // newEcosystemInformationServer is the module's EcosystemInformation
@@ -269,8 +273,8 @@ func newUserLabelServer(defaultBuild) (contract.ClusterServer, error) {
 // EcosystemInformationServer.ts:14, no server logic; both attributes are
 // lists). A host whose bridged device belongs to an ecosystem supplies its
 // own server over its directory as the declared HostServer.
-func newEcosystemInformationServer(defaultBuild) (contract.ClusterServer, error) {
-	return core.NewEcosystemInformation(core.EcosystemInformationConfig{Directory: emptyEcosystem{}})
+func newEcosystemInformationServer(b defaultBuild) (contract.ClusterServer, error) {
+	return core.NewEcosystemInformation(core.EcosystemInformationConfig{Version: b.version, Directory: emptyEcosystem{}})
 }
 
 // emptyEcosystem is an ecosystem directory with no devices and no
@@ -291,6 +295,7 @@ func (emptyEcosystem) EcosystemLocations(context.Context) []ecodef.EcosystemLoca
 // declaration's Initial reaches the server through applyInitial.
 func newOnOffServer(b defaultBuild) (contract.ClusterServer, error) {
 	cfg := onoff.Config{
+		Version:    b.version,
 		Features:   onoffdef.Feature(b.opts.Features),
 		Bridged:    true,
 		TimeSource: b.clock,
@@ -329,7 +334,7 @@ func newLevelControlServer(b defaultBuild) (contract.ClusterServer, error) {
 	// Bridged as onoff.Config is (newOnOffServer): every device the kit
 	// builds is added under the Aggregator, where matter.js does not apply
 	// StartUpCurrentLevel (LevelControlServer.ts:224).
-	cfg := levelcontrol.HeldConfig{Features: lvldef.Feature(b.opts.Features), Clock: b.clock, ManageTransitions: b.transitions, Bridged: true}
+	cfg := levelcontrol.HeldConfig{Version: b.version, Features: lvldef.Feature(b.opts.Features), Clock: b.clock, ManageTransitions: b.transitions, Bridged: true}
 	cfg.OnOffTransitionTime, cfg.DefaultMoveRate = optionalLevelAttributes(b)
 	if srv := b.sibling(onoffdef.ClusterID); srv != nil {
 		cfg.OnOff = onOffOf(srv)
@@ -354,7 +359,7 @@ func newLevelControlServer(b defaultBuild) (contract.ClusterServer, error) {
 // StartUpColorTemperatureMireds (ColorControlServer.ts:427-431 at
 // 2fc8945be, `!this.endpoint.ownerOfType(AggregatorEndpoint)`).
 func newColorControlServer(b defaultBuild) (contract.ClusterServer, error) {
-	cfg := light.Config{Features: ccdef.Feature(b.opts.Features), Clock: b.clock, ManageTransitions: b.transitions, Bridged: true, Logger: b.logger}
+	cfg := light.Config{Version: b.version, Features: ccdef.Feature(b.opts.Features), Clock: b.clock, ManageTransitions: b.transitions, Bridged: true, Logger: b.logger}
 	if srv := b.sibling(onoffdef.ClusterID); srv != nil {
 		cfg.OnOff = onOffOf(srv)
 	}
@@ -473,7 +478,7 @@ func chromaticityFrom(initial map[datatype.AttributeID]any, ids [3]datatype.Attr
 // matter.js's WindowCoveringServer without a handleMovement of its own; a
 // declared Mover (windowcoveringdef.Declare) moves the device.
 func newWindowCoveringServer(b defaultBuild) (contract.ClusterServer, error) {
-	cfg := cover.Config{Features: wcdef.Feature(b.opts.Features), Clock: b.clock, Logger: b.logger}
+	cfg := cover.Config{Version: b.version, Features: wcdef.Feature(b.opts.Features), Clock: b.clock, Logger: b.logger}
 	if d, ok := b.ports.(wcdef.Declare); ok && d.Mover != nil {
 		cfg.Mover = d.Mover
 	}
@@ -522,7 +527,7 @@ func newThermostatServer(b defaultBuild) (contract.ClusterServer, error) {
 	// 16 / 32 °C (cool), the occupied setpoints 20 and 26 °C (matter.js
 	// packages/model/src/standard/elements/thermostat-cluster.element.ts:
 	// 44-72) — thermo.DefaultThermostatConfig's.
-	cfg := thermo.DefaultThermostatConfig()
+	cfg := thermo.DefaultThermostatConfig(b.version)
 	cfg.Features, cfg.Clock, cfg.Logger = thermostatdef.Feature(b.opts.Features), b.clock, b.logger
 	if d, ok := b.ports.(thermostatdef.Declare); ok {
 		if d.Sink != nil {
@@ -572,7 +577,7 @@ func newThermostatServer(b defaultBuild) (contract.ClusterServer, error) {
 // matter.js's DoorLockServer, whose default handleLockOperation moves
 // nothing. An empty selection is none, as matter.js's.
 func newDoorLockServer(b defaultBuild) (contract.ClusterServer, error) {
-	cfg := lock.Config{Features: doorlockdef.Feature(b.opts.Features), Clock: b.clock, Logger: b.logger}
+	cfg := lock.Config{Version: b.version, Features: doorlockdef.Feature(b.opts.Features), Clock: b.clock, Logger: b.logger}
 	if d, ok := b.ports.(doorlockdef.Declare); ok {
 		if d.StateSource != nil {
 			cfg.Source = d.StateSource
@@ -596,7 +601,7 @@ func newDoorLockServer(b defaultBuild) (contract.ClusterServer, error) {
 // NumberOfPositions, MultiPressMax and the position it starts at come from
 // the declaration's Initial.
 func newSwitchServer(b defaultBuild) (contract.ClusterServer, error) {
-	cfg := switchserver.Config{Features: switchdef.Feature(b.opts.Features), Clock: b.clock}
+	cfg := switchserver.Config{Version: b.version, Features: switchdef.Feature(b.opts.Features), Clock: b.clock}
 	fillSwitchserverConfig(&cfg, b.initial)
 	return switchserver.New(cfg)
 }

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/cover"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
@@ -30,11 +31,11 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 		{cover.ServedTiltFeatures, cover.ServedTiltFeatures},
 		{cover.ServedLiftTiltFeatures, cover.ServedLiftTiltFeatures},
 	} {
-		srv, err := cover.New(cover.Config{Type: uint8(wcdef.TypeUnknown), EndProductType: uint8(wcdef.EndProductTypeUnknown), Features: c.cfg})
+		srv, err := cover.New(cover.Config{Version: versiontest.Profile(), Type: uint8(wcdef.TypeUnknown), EndProductType: uint8(wcdef.EndProductTypeUnknown), Features: c.cfg})
 		if err != nil {
 			t.Fatalf("FeatureMap 0x%X: %v", c.cfg, err)
 		}
-		spectest.CheckServer(t, srv, wcdef.Definition, uint32(c.want))
+		spectest.CheckServer(t, srv, wcdef.Definition(versiontest.Profile()), uint32(c.want))
 	}
 }
 
@@ -50,7 +51,7 @@ func TestFeatureMapIsDerivedFromWhatTheServerServes(t *testing.T) {
 	palf, patl := wcdef.FeaturePositionAwareLift, wcdef.FeaturePositionAwareTilt
 	tiltType := uint8(wcdef.TypeTiltBlindLift)
 	for _, fm := range []wcdef.Feature{lf, lf | palf, tl, tl | patl, lf | tl, lf | palf | tl, lf | tl | patl, lf | palf | tl | patl} {
-		cfg := cover.Config{Features: fm}
+		cfg := cover.Config{Version: versiontest.Profile(), Features: fm}
 		switch {
 		case fm&lf != 0 && fm&tl != 0:
 			cfg.Type, cfg.EndProductType = tiltType, uint8(wcdef.EndProductTypeInteriorBlind)
@@ -67,7 +68,7 @@ func TestFeatureMapIsDerivedFromWhatTheServerServes(t *testing.T) {
 		tl | palf,
 		cover.ServedLiftTiltFeatures | 1<<3, // AbsolutePosition (bit 3), not in the generated Feature set
 	} {
-		if _, err := cover.New(cover.Config{Features: fm, Type: tiltType}); !errors.Is(err, cover.ErrFeatures) {
+		if _, err := cover.New(cover.Config{Version: versiontest.Profile(), Features: fm, Type: tiltType}); !errors.Is(err, cover.ErrFeatures) {
 			t.Errorf("FeatureMap 0x%X: New error %v, want ErrFeatures", fm, err)
 		}
 	}
@@ -82,7 +83,7 @@ func TestFeatureMapIsDerivedFromWhatTheServerServes(t *testing.T) {
 // 2fc8945be).
 func TestLiftWithoutPositionAwareness(t *testing.T) {
 	t.Parallel()
-	srv, err := cover.New(cover.Config{Features: wcdef.FeatureLift})
+	srv, err := cover.New(cover.Config{Version: versiontest.Profile(), Features: wcdef.FeatureLift})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +146,7 @@ func TestLiftWithoutPositionAwareness(t *testing.T) {
 // UNSUPPORTED_ATTRIBUTE.
 func TestGoToLiftPercentageTakesTheGeneratedRequest(t *testing.T) {
 	t.Parallel()
-	srv := mustServer(cover.New(cover.Config{}))
+	srv := mustServer(cover.New(cover.Config{Version: versiontest.Profile()}))
 	for _, req := range []any{wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 2500}, &wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 2500}} {
 		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.CmdGoToLiftPercentage, req); err != nil {
 			t.Fatalf("GoToLiftPercentage(%T): %v", req, err)

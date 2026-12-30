@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/secure/sigma"
@@ -297,7 +298,7 @@ func TestUnreportedRetransmissionEndsWithStop(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		// The ACK pump runs only when its tracker is attached before Start.
 		nw := newTestNet()
-		b := startOn(t, nw, wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, func(b *Bridge) {
+		b := startOn(t, nw, wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, func(b *Bridge) {
 			b.AttachAckTracker(mrp.NewAckTracker(50 * time.Millisecond))
 		})
 		r := &unsecuredRig{b: b, peer: memPeer(t, nw), net: nw}

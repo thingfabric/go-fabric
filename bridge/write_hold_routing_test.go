@@ -10,6 +10,8 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/contract"
 
@@ -21,6 +23,9 @@ import (
 type holdDispatcher struct {
 	paritytest.DispatcherCapabilities
 }
+
+// Version implements [im.Dispatcher].
+func (holdDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (holdDispatcher) Read(context.Context, contract.Subject, im.ConcreteAttributePath) []im.ReadResult {
 	return nil

@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/energy"
 	ct "thingfabric.dev/go-fabric/cluster/spec/commoditytariff"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestCommodityTariffDeclaredClock (issue 491): with ClockDeclared the
@@ -42,6 +43,7 @@ func TestCommodityTariffDeclaredClock(t *testing.T) {
 	for _, declared := range []bool{true, false} {
 		fake := clocktest.New(day.Add(time.Hour))
 		srv, err := energy.NewCommodityTariff(energy.CommodityTariffConfig{
+			Version:  versiontest.Profile(),
 			Features: ct.FeaturePricing, Clock: fake, ClockDeclared: declared,
 		})
 		if err != nil {

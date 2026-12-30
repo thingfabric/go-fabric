@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/energy"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	ct "thingfabric.dev/go-fabric/cluster/spec/commoditytariff"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // smallestTariff is the least tariff the Pricing server accepts around
@@ -59,7 +60,7 @@ func TestCommodityTariffServerParityMatterJS(t *testing.T) {
 	// CommodityTariffServerTest.ts:36-48.
 	t.Run("stores a day entry that omits the randomization fields", func(t *testing.T) {
 		t.Parallel()
-		srv, err := energy.NewCommodityTariff(energy.CommodityTariffConfig{Features: ct.FeaturePricing})
+		srv, err := energy.NewCommodityTariff(energy.CommodityTariffConfig{Version: versiontest.Profile(), Features: ct.FeaturePricing})
 		if err != nil {
 			t.Fatal(err)
 		}

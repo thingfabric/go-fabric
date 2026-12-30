@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/ble/bletest"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/btp"
 )
 
@@ -30,7 +31,7 @@ var bleWindow = CommissioningAdvertisement{Discriminator: 3840, VendorID: 0xFFF1
 func newBLEHarness(t *testing.T, clk clock.Clock) (*tcpHarness, *bletest.Peripheral) {
 	t.Helper()
 	p := &bletest.Peripheral{Address: "C0:FF:EE:00:00:01", Discriminator: 3840, VendorID: 0xFFF1, ProductID: 0x8001}
-	h := newConnHarness(t, Config{Listen: "127.0.0.1:0", GATT: p.Radio(), Clock: clk})
+	h := newConnHarness(t, Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0", GATT: p.Radio(), Clock: clk})
 	if err := h.bridge.StartBLE(context.Background(), bleWindow); err != nil {
 		t.Fatalf("StartBLE: %v", err)
 	}
@@ -282,7 +283,7 @@ func TestStopBLE(t *testing.T) {
 func TestStartBLERefusals(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		h := newConnHarness(t, Config{Listen: "127.0.0.1:0"})
+		h := newConnHarness(t, Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"})
 		if err := h.bridge.StartBLE(context.Background(), bleWindow); !errors.Is(err, errNoBLE) {
 			t.Fatalf("without Config.GATT: %v", err)
 		}
@@ -290,7 +291,7 @@ func TestStartBLERefusals(t *testing.T) {
 			t.Fatalf("StopBLE without BLE: %v", err)
 		}
 		p := &bletest.Peripheral{Address: "C0:FF:EE:00:00:02"}
-		b, err := New(wbEmptySnapshotter, newFakeAdvertiser(), Config{Listen: "127.0.0.1:0", GATT: p.Radio()}, nil)
+		b, err := New(wbEmptySnapshotter, newFakeAdvertiser(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0", GATT: p.Radio()}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -480,7 +481,7 @@ func TestStartBLERefusedOnceStopping(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		p := &bletest.Peripheral{Address: "C0:FF:EE:00:00:03"}
 		hr := &hookedRadio{Radio: p.Radio()}
-		h := newConnHarness(t, Config{Listen: "127.0.0.1:0", GATT: hr})
+		h := newConnHarness(t, Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0", GATT: hr})
 		var during error
 		hr.after = func() { during = h.bridge.StartBLE(context.Background(), bleWindow) }
 		if err := h.bridge.StartBLE(context.Background(), bleWindow); err != nil {
@@ -512,7 +513,7 @@ func TestStartBLEWaitsForALateServe(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		p := &bletest.Peripheral{Address: "C0:FF:EE:00:00:04"}
 		hr := &hookedRadio{Radio: p.Radio(), release: make(chan struct{})}
-		h := newConnHarness(t, Config{Listen: "127.0.0.1:0", GATT: hr})
+		h := newConnHarness(t, Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0", GATT: hr})
 		if err := h.bridge.StartBLE(context.Background(), bleWindow); err != nil {
 			t.Fatal(err)
 		}

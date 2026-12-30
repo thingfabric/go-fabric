@@ -11,6 +11,7 @@ import (
 	"testing/synctest"
 
 	messagesdef "thingfabric.dev/go-fabric/cluster/spec/messages"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // displayPresenter records the host's display (the ids it shows) and
@@ -92,7 +93,7 @@ func messagesQueued(m *Messages, id []byte) bool {
 func TestMessagesCancelledPresentLeavesALaterPresent(t *testing.T) {
 	t.Parallel()
 	p := newDisplayPresenter(false)
-	m, err := NewMessages(MessagesConfig{Presenter: p})
+	m, err := NewMessages(MessagesConfig{Version: versiontest.Profile(), Presenter: p})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +125,7 @@ func TestMessagesCancelledPresentLeavesALaterPresent(t *testing.T) {
 func TestMessagesRemovedPresentLeavesAReusedIndexPresent(t *testing.T) {
 	t.Parallel()
 	p := newDisplayPresenter(false)
-	m, err := NewMessages(MessagesConfig{Presenter: p})
+	m, err := NewMessages(MessagesConfig{Version: versiontest.Profile(), Presenter: p})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +163,7 @@ func TestMessagesPresentWaitsForATakeDown(t *testing.T) {
 
 func testMessagesPresentWaitsForATakeDown(t *testing.T) {
 	p := newDisplayPresenter(true)
-	m, err := NewMessages(MessagesConfig{Presenter: p})
+	m, err := NewMessages(MessagesConfig{Version: versiontest.Profile(), Presenter: p})
 	if err != nil {
 		t.Fatal(err)
 	}

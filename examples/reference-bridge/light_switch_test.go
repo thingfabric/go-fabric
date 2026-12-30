@@ -20,11 +20,11 @@ import (
 // one while the Binding attribute is empty
 // (LightSwitchTestInstance.ts:181-210 at 2fc8945be).
 func TestLightSwitchFlag(t *testing.T) {
-	plain := newFleet()
+	plain := newFleet(at16)
 	if err := plain.applyPipeCommand(t.Context(), pipeCommand{Name: "SendOnOffToBindings", Command: "on"}); err == nil {
 		t.Error("SendOnOffToBindings accepted without --light-switch")
 	}
-	f := newFleet()
+	f := newFleet(at16)
 	sw, err := newDemoLightSwitch(t.Context(), f, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)

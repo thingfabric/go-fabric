@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/cover"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
@@ -23,7 +24,7 @@ import (
 func TestWindowCoveringWriteCommitNamesConfigStatus(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
-	srv, err := cover.New(cover.Config{Features: wcdef.FeatureLift | wcdef.FeaturePositionAwareLift})
+	srv, err := cover.New(cover.Config{Version: versiontest.Profile(), Features: wcdef.FeatureLift | wcdef.FeaturePositionAwareLift})
 	if err != nil {
 		t.Fatal(err)
 	}

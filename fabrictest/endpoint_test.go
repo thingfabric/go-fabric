@@ -11,6 +11,7 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/device"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/onoff"
@@ -23,7 +24,7 @@ import (
 // found by its key, serves the test's server over the wire, and a command
 // the server's feature selection leaves out is answered as such.
 func TestEndpointServesItsServers(t *testing.T) {
-	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureOffOnly})
+	srv, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureOffOnly})
 	if err != nil {
 		t.Fatal(err)
 	}

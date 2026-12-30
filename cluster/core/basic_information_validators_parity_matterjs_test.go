@@ -22,6 +22,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
@@ -37,6 +38,7 @@ import (
 func TestBasicInformationValidatorsSkipsAbsentIdentity(t *testing.T) {
 	t.Parallel()
 	b, err := core.NewBridgedDeviceBasicInformation(core.BridgedConfig{
+		Version:  versiontest.Profile(),
 		UniqueID: "abc", Stated: bdbidef.Patch{SerialNumber: new("def")}, NodeLabel: "bridged", Reachable: true,
 	})
 	if err != nil {

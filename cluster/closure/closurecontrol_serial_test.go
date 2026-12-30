@@ -10,6 +10,7 @@ import (
 	"testing/synctest"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/closure"
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
@@ -55,7 +56,7 @@ func TestClosureControlCommandsRunOneAtATime(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		m := &blockingMover{entered: make(chan struct{}), release: make(chan struct{})}
-		srv, err := closure.NewControl(closure.ControlConfig{Features: closuredef.FeaturePositioning, Mover: m})
+		srv, err := closure.NewControl(closure.ControlConfig{Version: versiontest.Profile(), Features: closuredef.FeaturePositioning, Mover: m})
 		if err != nil {
 			t.Fatal(err)
 		}

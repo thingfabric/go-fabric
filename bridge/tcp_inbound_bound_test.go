@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/tcp"
 )
 
@@ -35,9 +36,10 @@ func TestTCPListenerHoldsTheConfiguredInboundBound(t *testing.T) {
 	t.Parallel()
 	fake := clocktest.New(time.Date(2026, 11, 16, 12, 0, 0, 0, time.UTC))
 	h := newConnHarness(t, Config{
-		Listen: "127.0.0.1:0",
-		TCP:    TCPConfig{Incoming: true, MaxInboundConnections: 1},
-		Clock:  fake,
+		Version: versiontest.Profile(),
+		Listen:  "127.0.0.1:0",
+		TCP:     TCPConfig{Incoming: true, MaxInboundConnections: 1},
+		Clock:   fake,
 	})
 	first, _ := h.dial()
 	h.bridge.mu.RLock()
@@ -59,8 +61,9 @@ func TestTCPListenerHoldsTheConfiguredInboundBound(t *testing.T) {
 func TestNewRefusesANegativeTCPInboundBound(t *testing.T) {
 	t.Parallel()
 	if _, err := New(wbEmptySnapshotter, newFakeAdvertiser(), Config{
-		Listen: "127.0.0.1:0",
-		TCP:    TCPConfig{Incoming: true, MaxInboundConnections: -1},
+		Version: versiontest.Profile(),
+		Listen:  "127.0.0.1:0",
+		TCP:     TCPConfig{Incoming: true, MaxInboundConnections: -1},
 	}, nil); err == nil {
 		t.Fatal("New with TCP.MaxInboundConnections -1 succeeded")
 	}

@@ -33,6 +33,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -153,6 +154,9 @@ func (r *OTASoftwareUpdateRequestor) signal(e pairsignal.Event) {
 
 // OTARequestorConfig configures [NewOTASoftwareUpdateRequestor].
 type OTARequestorConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// NodeInformation reads the root's BasicInformation, as matter.js's
 	// #basicInformationState does (OtaSoftwareUpdateRequestorServer.ts:1258-1264). Required;
 	// [BasicInformation.OTANodeInformation] is the usual source.
@@ -373,8 +377,7 @@ func (r scheduleReason) String() string {
 
 // Cluster identity and attribute ids, the generated definition's.
 const (
-	otaRequestorClusterID       = otadef.ClusterID
-	otaRequestorClusterRevision = otadef.Revision
+	otaRequestorClusterID = otadef.ClusterID
 
 	otaRequestorAttrDefaultOTAProviders = otadef.AttrDefaultOtaProviders
 	otaRequestorAttrUpdatePossible      = otadef.AttrUpdatePossible
@@ -384,7 +387,7 @@ const (
 
 // otaRequestorInst is the definition bound with AnnounceOtaProvider, which
 // matter.js's server implements (OtaSoftwareUpdateRequestorServer.ts:385).
-var otaRequestorInst = mustInstance(otadef.Definition, specserver.Selection{Commands: []datatype.CommandID{otadef.CmdAnnounceOtaProvider}})
+var otaRequestorInst = derived(otadef.Definition, specserver.Selection{Commands: []datatype.CommandID{otadef.CmdAnnounceOtaProvider}})
 
 // Compile-time assertions.
 var (
@@ -397,17 +400,19 @@ var (
 
 // OTARequestorDeviceType is the OtaRequestor device type the requestor's
 // endpoint lists (matter.js initialize, OtaSoftwareUpdateRequestorServer.ts:190:
-// `addDeviceTypes("OtaRequestor")`), with the revision of the schema
-// snapshot.
-func OTARequestorDeviceType() descdef.DeviceTypeStruct {
+// `addDeviceTypes("OtaRequestor")`), with the revision it has at version.
+func OTARequestorDeviceType(version *schema.VersionProfile) descdef.DeviceTypeStruct {
 	const id = 0x0012 // OtaRequestor (ota-requestor.element.ts)
-	rev, _ := schema.DeviceTypeRevision(id)
+	rev, _ := version.DeviceTypeRevision(id)
 	return descdef.DeviceTypeStruct{DeviceType: id, Revision: rev}
 }
 
 // NewOTASoftwareUpdateRequestor builds the requestor. It does nothing on
 // the network until [OTASoftwareUpdateRequestor.Start].
 func NewOTASoftwareUpdateRequestor(cfg OTARequestorConfig) (*OTASoftwareUpdateRequestor, error) {
+	if err := versiondef.Check(cfg.Version, "core.OTARequestorConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.NodeInformation == nil {
 		return nil, errors.New("core: OTA requestor needs NodeInformation")
 	}
@@ -449,8 +454,12 @@ func NewOTASoftwareUpdateRequestor(cfg OTARequestorConfig) (*OTASoftwareUpdateRe
 	if cfg.HTTPSIdleTimeout <= 0 {
 		cfg.HTTPSIdleTimeout = defaultOtaHTTPSIdleTimeout
 	}
+	inst, err := otaRequestorInst.At(cfg.Version)
+	if err != nil {
+		return nil, err
+	}
 	r := &OTASoftwareUpdateRequestor{
-		Elements:       otaRequestorInst,
+		Elements:       inst,
 		persistSem:     make(chan struct{}, 1),
 		cfg:            cfg,
 		rnd:            cfg.Rand,
@@ -543,7 +552,7 @@ func (r *OTASoftwareUpdateRequestor) MatterRead(ctx context.Context, attrID data
 	if v, ok := r.readScoped(ctx, attrID); ok {
 		return v, true
 	}
-	if cluster.ScopedReadFailed(ctx, r.MatterDescribe().ID, attrID) {
+	if cluster.ScopedReadFailed(ctx, r.cfg.Version, r.MatterDescribe().ID, attrID) {
 		return nil, false
 	}
 	return r.readPlain(attrID)

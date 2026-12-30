@@ -33,6 +33,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // reportCall is one report the engine handed to a reporter hook.
@@ -62,8 +63,8 @@ type eventReportBench struct {
 // does; without it the paths stay owed.
 func newEventReportBench(t *testing.T, args subscription.SubscribeArgs, takePaths bool) *eventReportBench {
 	t.Helper()
-	b := &eventReportBench{t: t, log: im.NewEventLog(), start: time.Unix(1_800_000_000, 0)}
-	b.m = subscription.NewHookedManager(subscription.Config{}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
+	b := &eventReportBench{t: t, log: im.NewEventLog(versiontest.Profile()), start: time.Unix(1_800_000_000, 0)}
+	b.m = subscription.NewHookedManager(subscription.Config{Version: versiontest.Profile()}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
 		b.mu.Lock()
 		defer b.mu.Unlock()
 		b.reports = append(b.reports, reportCall{at: b.now, hook: "attribute", paths: paths})

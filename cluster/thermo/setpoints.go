@@ -29,6 +29,8 @@ import (
 // #setpointViolation), themselves ports of chip's FixUserLimits /
 // FixUserLimitDeadband / FixRange.
 type setpointState struct {
+	// def is the definition of the server's version.
+	def        *spec.Cluster
 	heat, cool modeSetpoints
 	auto       bool
 	// occ is the Occupancy feature: the Unoccupied setpoints take part
@@ -121,10 +123,10 @@ func userLimitAttrs(heat bool) (minID, maxID datatype.AttributeID) {
 	return tdef.AttrMinCoolSetpointLimit, tdef.AttrMaxCoolSetpointLimit
 }
 
-// setpointName is the attribute's name in the error texts, the
+// name is the attribute's name in the error texts, the
 // name of the state property.
-func setpointName(id datatype.AttributeID) string {
-	name := tdef.Definition.Attribute(id).Name
+func (st *setpointState) name(id datatype.AttributeID) string {
+	name := st.def.Attribute(id).Name
 	return strings.ToLower(name[:1]) + name[1:]
 }
 
@@ -307,7 +309,7 @@ func (st *setpointState) violation() string {
 		}
 		for _, unocc := range st.pairs() {
 			if v := *st.setpoint(heat, unocc); v < m.min || v > m.max {
-				return fmt.Sprintf("%s (%d) is outside %s setpoint limits [%d, %d]", setpointName(setpointAttr(heat, unocc)), v, mode, m.min, m.max)
+				return fmt.Sprintf("%s (%d) is outside %s setpoint limits [%d, %d]", st.name(setpointAttr(heat, unocc)), v, mode, m.min, m.max)
 			}
 		}
 	}
@@ -319,7 +321,7 @@ func (st *setpointState) violation() string {
 		if cool-heat >= st.deadband {
 			return ""
 		}
-		return fmt.Sprintf("%s (%d) - %s (%d) is below the deadband (%d)", setpointName(coolID), cool, setpointName(heatID), heat, st.deadband)
+		return fmt.Sprintf("%s (%d) - %s (%d) is below the deadband (%d)", st.name(coolID), cool, st.name(heatID), heat, st.deadband)
 	}
 	if v := tooClose(tdef.AttrMaxCoolSetpointLimit, tdef.AttrMaxHeatSetpointLimit); v != "" {
 		return v
@@ -383,7 +385,7 @@ func (st *setpointState) reconcileInitial() (violation string, adjusted []string
 	}
 	for _, id := range setpointAttrs {
 		if was, is := *before.at(id), *st.at(id); was != is {
-			adjusted = append(adjusted, fmt.Sprintf("%s %d -> %d", setpointName(id), was, is))
+			adjusted = append(adjusted, fmt.Sprintf("%s %d -> %d", st.name(id), was, is))
 		}
 	}
 	return violation, adjusted, nil

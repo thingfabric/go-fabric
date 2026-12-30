@@ -14,42 +14,42 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// WaterValve device type identity: 0x0042, revision 1.
-const (
-	WaterValveID       datatype.DeviceTypeID = 0x0042
-	WaterValveRevision uint16                = 1
-)
+// WaterValveID is the id of the WaterValve device type.
+const WaterValveID datatype.DeviceTypeID = 0x0042
 
-// WaterValveType returns the WaterValve device type, matter.js's packages/node/src/devices/water-valve.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#watervalve. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func WaterValveType() *Type { return typeWaterValve.clone() }
+// WaterValveType returns the WaterValve device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/water-valve.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#watervalve. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func WaterValveType(p *schema.VersionProfile) *Type { return typeAt(p, WaterValveID) }
 
-// typeWaterValve holds [WaterValveType]'s cluster requirements.
-var typeWaterValve = Type{
-	ID: WaterValveID, Name: "WaterValve", Revision: WaterValveRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "M",
-			Mandatory:  true,
-			Definition: identifydef.Definition,
+// typeWaterValve is [WaterValveType] in Matter 1.6, 1.7: revision 1.
+func typeWaterValve(p *schema.VersionProfile) Type {
+	return Type{
+		ID: WaterValveID, Name: "WaterValve", Revision: 1,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "M",
+				Mandatory:  true,
+				Definition: identifydef.Definition(p),
+			},
+			{
+				ID: 0x0081, Name: "ValveConfigurationAndControl", Conformance: "M",
+				Mandatory:  true,
+				Definition: valveconfigurationandcontroldef.Definition(p),
+			},
+			{
+				ID: 0x0404, Name: "FlowMeasurement", Conformance: "O",
+				Definition: flowmeasurementdef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0081, Name: "ValveConfigurationAndControl", Conformance: "M",
-			Mandatory:  true,
-			Definition: valveconfigurationandcontroldef.Definition,
+		Clients: []ClusterRequirement{
+			{
+				ID: 0x0404, Name: "FlowMeasurement", Conformance: "O",
+			},
 		},
-		{
-			ID: 0x0404, Name: "FlowMeasurement", Conformance: "O",
-			Definition: flowmeasurementdef.Definition,
-		},
-	},
-	Clients: []ClusterRequirement{
-		{
-			ID: 0x0404, Name: "FlowMeasurement", Conformance: "O",
-		},
-	},
+	}
 }
 
 // WaterValve is an endpoint of the WaterValve device type.

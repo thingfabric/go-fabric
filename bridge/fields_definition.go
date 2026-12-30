@@ -29,11 +29,13 @@ import (
 //
 // Decode failures wrap with the cluster / command identifier so operator
 // triage stays specific.
-func commandFieldsReader(path im.CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
-	if fields, ok, err := decodeByDefinition(path, dec, el); ok {
-		return fields, err
+func commandFieldsReader(defs *spec.Definitions) im.CommandFieldsReader {
+	return func(path im.CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
+		if fields, ok, err := decodeByDefinition(defs, path, dec, el); ok {
+			return fields, err
+		}
+		return wire.DecodeGenericTagMap(dec)
 	}
-	return wire.DecodeGenericTagMap(dec)
 }
 
 // fieldsReadError is the refusal of command fields [spec.ReadContainer]
@@ -64,8 +66,8 @@ func fieldsReadError(what string, err error) error {
 // VerificationKey); a command without fields decodes to nil. ok is
 // false, and nothing is read, for a cluster or command no registered
 // definition decodes.
-func decodeByDefinition(path im.CommandPath, dec *tlv.Decoder, el tlv.Element) (fields any, ok bool, err error) {
-	def := spec.Lookup(path.ClusterID())
+func decodeByDefinition(defs *spec.Definitions, path im.CommandPath, dec *tlv.Decoder, el tlv.Element) (fields any, ok bool, err error) {
+	def := defs.Cluster(path.ClusterID())
 	if def == nil {
 		return nil, false, nil
 	}

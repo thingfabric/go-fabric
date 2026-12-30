@@ -28,6 +28,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -97,7 +98,7 @@ func newLiveOn(t *testing.T, regLog *slog.Logger, opts fabrictest.Options) *live
 	t.Helper()
 	holdSite(t)
 	site := fabrictest.NewSite(t, opts)
-	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, TimeSource: site.Clock()})
+	srv, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting, TimeSource: site.Clock()})
 	if err != nil {
 		t.Fatal(err)
 	}

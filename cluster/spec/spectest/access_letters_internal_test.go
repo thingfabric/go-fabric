@@ -32,9 +32,9 @@ func TestCheckEffectiveRefusesAnUnknownAccessLetter(t *testing.T) {
 	t.Parallel()
 	for kind, acc := range map[string]paritytest.Access{
 		"rw":              {RW: "Q"},
-		"fabric":          {Fabric: "Z"},
 		"read privilege":  {ReadPriv: "X"},
 		"write privilege": {WritePriv: "Y"},
+		"fabric":          {Fabric: "Z"},
 	} {
 		r := &letterRecorder{TB: t}
 		checkEffective(r, "A.X", &paritytest.Effective{Access: &acc}, schema.Conformance{}, spec.Access{})

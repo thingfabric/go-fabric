@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/camera"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // unknownReason is WebRTCEndReasonEnum UnknownReason, the reason the node
@@ -130,7 +131,7 @@ func (b *blockingAnswerPort) EndSession(ctx context.Context, id uint16, reason w
 func TestProviderPeerGoneWaitsForACommandInFlight(t *testing.T) {
 	t.Parallel()
 	port := &blockingAnswerPort{mockProvider: &mockProvider{}, entered: make(chan struct{}), release: make(chan struct{})}
-	p, err := camera.NewProvider(camera.ProviderConfig{Port: port, Streams: cameraStreams()})
+	p, err := camera.NewProvider(camera.ProviderConfig{Version: versiontest.Profile(), Port: port, Streams: cameraStreams()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,7 +208,7 @@ func TestProviderPeerGoneCheckFalseEndsNothing(t *testing.T) {
 func TestProviderPeerGoneChecksUnderTheSerialisation(t *testing.T) {
 	t.Parallel()
 	port := &blockingAnswerPort{mockProvider: &mockProvider{}, entered: make(chan struct{}), release: make(chan struct{})}
-	p, err := camera.NewProvider(camera.ProviderConfig{Port: port, Streams: cameraStreams()})
+	p, err := camera.NewProvider(camera.ProviderConfig{Version: versiontest.Profile(), Port: port, Streams: cameraStreams()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -304,7 +305,7 @@ func TestProviderPeerGoneWaitEndsWithItsContext(t *testing.T) {
 	}
 
 	port := &blockingAnswerPort{mockProvider: &mockProvider{}, entered: make(chan struct{}), release: make(chan struct{})}
-	p, err := camera.NewProvider(camera.ProviderConfig{Port: port, Streams: cameraStreams()})
+	p, err := camera.NewProvider(camera.ProviderConfig{Version: versiontest.Profile(), Port: port, Streams: cameraStreams()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -465,7 +466,7 @@ func TestProviderEndLostPeerCountsOnlyRemoved(t *testing.T) {
 		t.Parallel()
 		m := &mockProvider{}
 		port := &reuseIDPort{mockProvider: m}
-		p, err := camera.NewProvider(camera.ProviderConfig{Port: port})
+		p, err := camera.NewProvider(camera.ProviderConfig{Version: versiontest.Profile(), Port: port})
 		if err != nil {
 			t.Fatal(err)
 		}

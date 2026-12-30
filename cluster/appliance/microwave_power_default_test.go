@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/appliance"
 	mwo "thingfabric.dev/go-fabric/cluster/spec/microwaveovencontrol"
@@ -23,8 +24,9 @@ func TestZeroPowerSettingStartsAtTheMaximum(t *testing.T) {
 		cfg  appliance.MicrowaveConfig
 		want uint8
 	}{
-		{"PWRNUM", appliance.MicrowaveConfig{Features: mwo.FeaturePowerAsNumber}, appliance.DefaultMaxPower},
+		{"PWRNUM", appliance.MicrowaveConfig{Version: versiontest.Profile(), Features: mwo.FeaturePowerAsNumber}, appliance.DefaultMaxPower},
 		{"PWRNUM and PWRLMTS", appliance.MicrowaveConfig{
+			Version:  versiontest.Profile(),
 			Features: mwo.FeaturePowerAsNumber | mwo.FeaturePowerNumberLimits,
 			MinPower: 20, MaxPower: 80, PowerStep: 20,
 		}, 80},

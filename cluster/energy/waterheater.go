@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/schema"
 
 	whm "thingfabric.dev/go-fabric/cluster/spec/waterheatermanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -17,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 )
 
 // WaterHeaterState is the state the device reports.
@@ -35,6 +37,9 @@ type WaterHeaterState struct {
 
 // WaterHeaterConfig carries the construction parameters.
 type WaterHeaterConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version  *schema.VersionProfile
 	Features whm.Feature
 	// HeaterTypes is the heat sources the water heater has (quality "F").
 	HeaterTypes whm.WaterHeaterHeatSourceBitmap
@@ -95,6 +100,9 @@ var (
 // NewWaterHeaterManagement builds a WaterHeaterManagement server. BoostState
 // starts Inactive.
 func NewWaterHeaterManagement(cfg WaterHeaterConfig) (*WaterHeaterManagementServer, error) {
+	if err := versiondef.Check(cfg.Version, "energy.WaterHeaterConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Booster == nil {
 		return nil, ErrNoBooster
 	}
@@ -103,7 +111,7 @@ func NewWaterHeaterManagement(cfg WaterHeaterConfig) (*WaterHeaterManagementServ
 		whm.CmdBoost:       s.boost,
 		whm.CmdCancelBoost: s.cancelBoost,
 	}
-	srv, err := specserver.New(whm.Definition, specserver.Selection{Features: uint32(cfg.Features)}, specserver.Config{Handlers: handlers})
+	srv, err := specserver.New(whm.Definition(cfg.Version), specserver.Selection{Features: uint32(cfg.Features)}, specserver.Config{Handlers: handlers})
 	if err != nil {
 		return nil, fmt.Errorf("energy: %w", err)
 	}

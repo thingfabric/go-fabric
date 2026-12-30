@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -57,7 +58,7 @@ func TestBridgedBasicInformationServesOnlyWhatTheHostStates(t *testing.T) {
 	t.Parallel()
 	ids := []datatype.AttributeID{0x0001, 0x0002, 0x0003, 0x0004, 0x000E} // VendorName, VendorID, ProductName, ProductID, ProductLabel
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
-	bare := bridgedInfoOf(t, &Endpoint{ID: 3, DeviceType: 0x0100, SourceKey: StringKey("dev"), Source: deviceTypeSource{dt: 0x0100}})
+	bare := bridgedInfoOf(t, &Endpoint{Version: versiontest.Profile(), ID: 3, DeviceType: 0x0100, SourceKey: StringKey("dev"), Source: deviceTypeSource{dt: 0x0100}})
 	for _, id := range ids {
 		if v, ok := bare.MatterRead(ctx, id); ok {
 			t.Errorf("unstated attribute 0x%04X served as %v", id, v)
@@ -68,7 +69,8 @@ func TestBridgedBasicInformationServesOnlyWhatTheHostStates(t *testing.T) {
 	}
 	vendor, product, name, label := datatype.VendorID(0x1234), uint16(0x5678), "Lamp", "Lamp L1"
 	stated := bridgedInfoOf(t, &Endpoint{
-		ID: 3, DeviceType: 0x0100, SourceKey: StringKey("dev"), Source: deviceTypeSource{dt: 0x0100}, VendorName: "ACME",
+		Version: versiontest.Profile(),
+		ID:      3, DeviceType: 0x0100, SourceKey: StringKey("dev"), Source: deviceTypeSource{dt: 0x0100}, VendorName: "ACME",
 		BridgedBasicInformation: bdbidef.Patch{VendorId: &vendor, ProductId: &product, ProductName: &name, ProductLabel: &label},
 	})
 	for id, want := range map[datatype.AttributeID]any{0x0001: "ACME", 0x0002: vendor, 0x0003: name, 0x0004: product, 0x000E: label} {
@@ -83,11 +85,11 @@ func TestBridgedBasicInformationServesOnlyWhatTheHostStates(t *testing.T) {
 func TestDescriptorTagListOnlyWithTags(t *testing.T) {
 	t.Parallel()
 	const tagListBit = uint32(1)
-	untagged := &Endpoint{ID: 3, DeviceType: 0x0100, SourceKey: StringKey("dev"), Source: deviceTypeSource{dt: 0x0100}}
+	untagged := &Endpoint{Version: versiontest.Profile(), ID: 3, DeviceType: 0x0100, SourceKey: StringKey("dev"), Source: deviceTypeSource{dt: 0x0100}}
 	if v, _ := descriptorOf(t, untagged).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); v.(uint32)&tagListBit != 0 {
 		t.Errorf("FeatureMap of an untagged endpoint = %v, want TagList off", v)
 	}
-	tagged := &Endpoint{ID: 3, DeviceType: 0x0100, SourceKey: StringKey("dev"), Source: deviceTypeSource{dt: 0x0100}, Tags: []descdef.Semtag{{MfgCode: spec.NullOf[datatype.VendorID](), NamespaceId: 7, Tag: 1}}}
+	tagged := &Endpoint{Version: versiontest.Profile(), ID: 3, DeviceType: 0x0100, SourceKey: StringKey("dev"), Source: deviceTypeSource{dt: 0x0100}, Tags: []descdef.Semtag{{MfgCode: spec.NullOf[datatype.VendorID](), NamespaceId: 7, Tag: 1}}}
 	if v, _ := descriptorOf(t, tagged).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); v.(uint32)&tagListBit == 0 {
 		t.Errorf("FeatureMap of a tagged endpoint = %v, want TagList on", v)
 	}
@@ -97,7 +99,7 @@ func TestDescriptorTagListOnlyWithTags(t *testing.T) {
 // stack mounts as well (here Identify) is listed once in the ServerList.
 func TestServerListNamesEachClusterOnce(t *testing.T) {
 	t.Parallel()
-	ep := &Endpoint{ID: 3, DeviceType: 0x0100, SourceKey: StringKey("dev"), Source: deviceTypeSource{dt: 0x0100, servers: []contract.ClusterServer{
+	ep := &Endpoint{Version: versiontest.Profile(), ID: 3, DeviceType: 0x0100, SourceKey: StringKey("dev"), Source: deviceTypeSource{dt: 0x0100, servers: []contract.ClusterServer{
 		fakeServer{id: 0x0003}, fakeServer{id: 0x0006},
 	}}}
 	v, _ := descriptorOf(t, ep).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001) // ServerList
@@ -134,7 +136,8 @@ func TestCommandOnANonSceneClusterKeepsTheScene(t *testing.T) {
 	var invoked []uint16
 	mgr, _ := groups.NewManager(oneFabricGroupStore{}, nil)
 	ep := &Endpoint{
-		ID: 7, DeviceType: 0x0100, FriendlyName: "Lamp", SourceKey: StringKey("lamp"),
+		Version: versiontest.Profile(),
+		ID:      7, DeviceType: 0x0100, FriendlyName: "Lamp", SourceKey: StringKey("lamp"),
 		Source: deviceTypeSource{dt: 0x0100, servers: []contract.ClusterServer{
 			commandServer{fakeServer: fakeServer{id: 0x0102}, accepted: []datatype.CommandID{0}, invoked: &invoked, ep: 7},
 		}},
@@ -192,7 +195,8 @@ func TestScenesOfAGroupNeedTheGroupKeyMapping(t *testing.T) {
 		t.Fatal(err)
 	}
 	ep := &Endpoint{
-		ID: 7, DeviceType: 0x0100, FriendlyName: "Lamp", SourceKey: StringKey("lamp"),
+		Version: versiontest.Profile(),
+		ID:      7, DeviceType: 0x0100, FriendlyName: "Lamp", SourceKey: StringKey("lamp"),
 		Source: deviceTypeSource{dt: 0x0100},
 		groups: mgr,
 	}

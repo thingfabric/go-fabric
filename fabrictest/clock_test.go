@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -30,7 +31,7 @@ import (
 func TestDeviceTimersOnTheSiteClock(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("light:1"), Name: "light"})
+	light, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("light:1"), Name: "light"})
 	if err != nil {
 		t.Fatal(err)
 	}

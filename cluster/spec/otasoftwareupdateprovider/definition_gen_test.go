@@ -15,7 +15,9 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 var _ = spec.Register
@@ -24,28 +26,34 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	spectest.CheckDefinition(t, Definition)
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckDefinition(t, p, Definition(p))
+	}
 }
 
 // TestConstantsMatchTheDefinition holds the generated constants
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckFeatures[uint32](t, Definition)
-	spectest.CheckEnum[ApplyUpdateActionEnum](t, ApplyUpdateActionEnumDef, ApplyUpdateActionProceed, ApplyUpdateActionAwaitNextAction, ApplyUpdateActionDiscontinue)
-	spectest.CheckEnum[DownloadProtocolEnum](t, DownloadProtocolEnumDef, DownloadProtocolBdxSynchronous, DownloadProtocolBdxAsynchronous, DownloadProtocolHttps, DownloadProtocolVendorSpecific)
-	spectest.CheckEnum[StatusEnum](t, StatusEnumDef, StatusUpdateAvailable, StatusBusy, StatusNotAvailable, StatusDownloadProtocolNotSupported)
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckFeatures[uint32](t, Definition(p))
+		spectest.CheckEnum[ApplyUpdateActionEnum](t, ApplyUpdateActionEnumDef(p), ApplyUpdateActionProceed, ApplyUpdateActionAwaitNextAction, ApplyUpdateActionDiscontinue)
+		spectest.CheckEnum[DownloadProtocolEnum](t, DownloadProtocolEnumDef(p), DownloadProtocolBdxSynchronous, DownloadProtocolBdxAsynchronous, DownloadProtocolHttps, DownloadProtocolVendorSpecific)
+		spectest.CheckEnum[StatusEnum](t, StatusEnumDef(p), StatusUpdateAvailable, StatusBusy, StatusNotAvailable, StatusDownloadProtocolNotSupported)
+	}
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	spectest.RoundTripCommand(t, Definition, CmdQueryImage, spec.Request, QueryImageRequest{VendorId: datatype.VendorID(1), ProductId: uint16(1), SoftwareVersion: uint32(1), ProtocolsSupported: []DownloadProtocolEnum{DownloadProtocolEnum(0)}, HardwareVersion: spectest.Ptr(uint16(1)), Location: spectest.Ptr("xx"), RequestorCanConsent: spectest.Ptr(true), MetadataForProvider: spectest.Ptr([]byte{1})})
-	spectest.RoundTripCommand(t, Definition, CmdQueryImageResponse, spec.Response, QueryImageResponse{Status: StatusEnum(0), DelayedActionTime: spectest.Ptr(uint32(1)), ImageUri: spectest.Ptr("x"), SoftwareVersion: spectest.Ptr(uint32(1)), SoftwareVersionString: spectest.Ptr("x"), UpdateToken: spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1}), UserConsentNeeded: spectest.Ptr(true), MetadataForRequestor: spectest.Ptr([]byte{1})})
-	spectest.RoundTripCommand(t, Definition, CmdApplyUpdateRequest, spec.Request, ApplyUpdateRequestRequest{UpdateToken: []byte{1, 1, 1, 1, 1, 1, 1, 1}, NewVersion: uint32(1)})
-	spectest.RoundTripCommand(t, Definition, CmdApplyUpdateResponse, spec.Response, ApplyUpdateResponse{Action: ApplyUpdateActionEnum(0), DelayedActionTime: uint32(1)})
-	spectest.RoundTripCommand(t, Definition, CmdNotifyUpdateApplied, spec.Request, NotifyUpdateAppliedRequest{UpdateToken: []byte{1, 1, 1, 1, 1, 1, 1, 1}, SoftwareVersion: uint32(1)})
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.RoundTripCommand(t, Definition(p), CmdQueryImage, spec.Request, QueryImageRequest{VendorId: datatype.VendorID(1), ProductId: uint16(1), SoftwareVersion: uint32(1), ProtocolsSupported: []DownloadProtocolEnum{DownloadProtocolEnum(0)}, HardwareVersion: spectest.Ptr(uint16(1)), Location: spectest.Ptr("xx"), RequestorCanConsent: spectest.Ptr(true), MetadataForProvider: spectest.Ptr([]byte{1})})
+		spectest.RoundTripCommand(t, Definition(p), CmdQueryImageResponse, spec.Response, QueryImageResponse{Status: StatusEnum(0), DelayedActionTime: spectest.Ptr(uint32(1)), ImageUri: spectest.Ptr("x"), SoftwareVersion: spectest.Ptr(uint32(1)), SoftwareVersionString: spectest.Ptr("x"), UpdateToken: spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1}), UserConsentNeeded: spectest.Ptr(true), MetadataForRequestor: spectest.Ptr([]byte{1})})
+		spectest.RoundTripCommand(t, Definition(p), CmdApplyUpdateRequest, spec.Request, ApplyUpdateRequestRequest{UpdateToken: []byte{1, 1, 1, 1, 1, 1, 1, 1}, NewVersion: uint32(1)})
+		spectest.RoundTripCommand(t, Definition(p), CmdApplyUpdateResponse, spec.Response, ApplyUpdateResponse{Action: ApplyUpdateActionEnum(0), DelayedActionTime: uint32(1)})
+		spectest.RoundTripCommand(t, Definition(p), CmdNotifyUpdateApplied, spec.Request, NotifyUpdateAppliedRequest{UpdateToken: []byte{1, 1, 1, 1, 1, 1, 1, 1}, SoftwareVersion: uint32(1)})
+	}
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -70,7 +78,7 @@ func TestTypedServer(t *testing.T) {
 	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
 		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
-	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +87,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("the typed server does not hold its server")
 	}
 	// A server of another cluster is refused, never typed as this one.
-	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}

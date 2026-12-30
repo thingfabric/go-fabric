@@ -24,6 +24,8 @@ import (
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/serverlife"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -94,6 +96,9 @@ func notFoundStatus(format string, args ...any) error {
 
 // DatastoreConfig carries the construction parameters of a [Datastore].
 type DatastoreConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Sync carries the entries to the member nodes; without one the
 	// operations that push answer FAILURE, as connectedhomeip without a
 	// delegate does.
@@ -183,6 +188,9 @@ const settingPrefix = "jointfabric.datastore:"
 // the node takes another operation's sync ([MaxQueuedNodeSyncs]), so a
 // [dsdef.DatastoreSync] must not call them for the node it is syncing.
 type Datastore struct {
+	// profile is the Matter version the server is built at.
+	profile *schema.VersionProfile
+
 	*specserver.Elements
 	specserver.SelfHeld
 
@@ -251,7 +259,10 @@ var (
 // NewDatastore builds a JointFabricDatastore server; with a Store the
 // persisted tables are loaded.
 func NewDatastore(ctx context.Context, cfg DatastoreConfig) (*Datastore, error) {
-	d := &Datastore{sync: cfg.Sync, store: cfg.Store, key: store.SecretSetting(settingPrefix + cfg.Key), dirty: map[datatype.AttributeID]struct{}{}, clock: cfg.Clock}
+	if err := versiondef.Check(cfg.Version, "jointfabric.DatastoreConfig"); err != nil {
+		return nil, err
+	}
+	d := &Datastore{profile: cfg.Version, sync: cfg.Sync, store: cfg.Store, key: store.SecretSetting(settingPrefix + cfg.Key), dirty: map[datatype.AttributeID]struct{}{}, clock: cfg.Clock}
 	if d.store != nil {
 		v, ok, err := d.store.GetSetting(ctx, d.key)
 		if err != nil {
@@ -271,7 +282,7 @@ func NewDatastore(ctx context.Context, cfg DatastoreConfig) (*Datastore, error) 
 	for id, h := range d.commands() {
 		handlers[id] = h
 	}
-	srv, err := specserver.New(dsdef.Definition, specserver.Selection{}, specserver.Config{
+	srv, err := specserver.New(dsdef.Definition(cfg.Version), specserver.Selection{}, specserver.Config{
 		Handlers: handlers, Source: datastoreAttrs{d},
 	})
 	if err != nil {
@@ -758,7 +769,7 @@ func (d *Datastore) SetAnchorFabricIndex(ctx context.Context, fabricIndex dataty
 		if d.t.AnchorFabricIndex != fabricIndex {
 			// Who may read every attribute changed: each is reported, so
 			// a subscriber of the admitted fabric gets the tables.
-			d.markLocked(allAttrs...)
+			d.markLocked(d.allAttrs()...)
 			d.t.AnchorRootPublicKey, d.t.AnchorFabricID = nil, 0
 		}
 		d.t.AnchorFabricIndex = fabricIndex
@@ -835,7 +846,7 @@ func (d *Datastore) checkAnchor(ctx context.Context, table FabricTable) datatype
 			if d.t.AnchorFabricIndex == anchor && len(d.t.AnchorRootPublicKey) == 0 {
 				d.t.AnchorRootPublicKey, d.t.AnchorFabricID = slices.Clone(f.RootPublicKey), f.FabricID
 				// Who may read every attribute changed: each is reported.
-				d.markLocked(allAttrs...)
+				d.markLocked(d.allAttrs()...)
 				adopted = true
 			}
 			return nil
@@ -894,19 +905,20 @@ func (d *Datastore) MatterDropFabric(ctx context.Context, fabricIndex datatype.F
 		d.queues, d.refresh = nil, nil // what they still hold ends at its next step
 		d.wiping = true
 		d.restore, _ = json.Marshal(tables{})
-		d.markLocked(allAttrs...)
+		d.markLocked(d.allAttrs()...)
 		return nil
 	})
 }
 
 // allAttrs are the cluster's attributes, from the generated definition.
-var allAttrs = func() []datatype.AttributeID {
-	out := make([]datatype.AttributeID, 0, len(dsdef.Definition.Attributes))
-	for _, a := range dsdef.Definition.Attributes {
-		out = append(out, a.ID)
+func (d *Datastore) allAttrs() []datatype.AttributeID {
+	def := dsdef.Definition(d.profile)
+	out := make([]datatype.AttributeID, 0, len(def.Attributes))
+	for i := range def.Attributes {
+		out = append(out, def.Attributes[i].ID)
 	}
 	return out
-}()
+}
 
 // admits reports whether a request of fabric reaches the datastore: the
 // recorded anchor fabric's alone — its index and its identity (root
@@ -1000,7 +1012,7 @@ func (d *Datastore) MatterRead(ctx context.Context, attrID datatype.AttributeID)
 	if v, ok := d.readScoped(ctx, attrID); ok {
 		return v, true
 	}
-	if cluster.ScopedReadFailed(ctx, d.MatterDescribe().ID, attrID) {
+	if cluster.ScopedReadFailed(ctx, d.profile, d.MatterDescribe().ID, attrID) {
 		return nil, false
 	}
 	return d.readPlain(attrID)

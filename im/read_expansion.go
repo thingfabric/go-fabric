@@ -323,30 +323,34 @@ func isConcreteAttributePath(p ConcreteAttributePath) bool {
 // unsorted batch is sorted on a copy: the slice a [Dispatcher] or
 // [EndpointExpander] returned is not the expansion's to write.
 func (e *AttributeExpansion) setBatch(results []ReadResult) {
-	if e.ascending && !slices.IsSortedFunc(results, compareReadResultPaths) {
-		results = slices.Clone(results)
-		slices.SortStableFunc(results, compareReadResultPaths)
+	if e.ascending {
+		if order := compareReadResultPaths(e.d.Version()); !slices.IsSortedFunc(results, order) {
+			results = slices.Clone(results)
+			slices.SortStableFunc(results, order)
+		}
 	}
 	e.batch, e.pos = results, 0
 }
 
 // compareReadResultPaths orders results by endpoint, cluster and then the
 // cluster's attribute order ([CompareAttributeIDs]).
-func compareReadResultPaths(a, b ReadResult) int {
-	if c := cmp.Compare(a.Path.Endpoint, b.Path.Endpoint); c != 0 {
-		return c
+func compareReadResultPaths(version *schema.VersionProfile) func(a, b ReadResult) int {
+	return func(a, b ReadResult) int {
+		if c := cmp.Compare(a.Path.Endpoint, b.Path.Endpoint); c != 0 {
+			return c
+		}
+		if c := cmp.Compare(a.Path.Cluster, b.Path.Cluster); c != 0 {
+			return c
+		}
+		return CompareAttributeIDs(version, a.Path.Cluster, a.Path.Attribute, b.Path.Attribute)
 	}
-	if c := cmp.Compare(a.Path.Cluster, b.Path.Cluster); c != 0 {
-		return c
-	}
-	return CompareAttributeIDs(a.Path.Cluster, a.Path.Attribute, b.Path.Attribute)
 }
 
 // CompareAttributeIDs orders two attributes of cluster as every report of
 // this module lists a cluster's attributes — a Read's wildcard expansion,
 // a priming report and a subscription's change report alike. It is the one
 // place that order is decided, and it is matter.js's: the order of the
-// cluster model's members ([schema.AttributeOrder]) — ClusterRevision,
+// cluster model's members ([schema.VersionProfile.AttributeOrder]) — ClusterRevision,
 // FeatureMap, the cluster's own attributes as the model defines them, then
 // AttributeList, AcceptedCommandList and GeneratedCommandList for OnOff.
 // Mirrors matter.js packages/node/src/node/integration/ProtocolService.ts:450-524
@@ -361,9 +365,9 @@ func compareReadResultPaths(a, b ReadResult) int {
 // packages/model/src/logic/Scope.ts:287-333 at 2fc8945be), in the order the
 // extension defines them; that order is not known here, so ascending id
 // among them is this module's rule.
-func CompareAttributeIDs(cluster datatype.ClusterID, a, b datatype.AttributeID) int {
-	rankA, listedA := schema.AttributeOrder(cluster, a)
-	rankB, listedB := schema.AttributeOrder(cluster, b)
+func CompareAttributeIDs(version *schema.VersionProfile, cluster datatype.ClusterID, a, b datatype.AttributeID) int {
+	rankA, listedA := version.AttributeOrder(cluster, a)
+	rankB, listedB := version.AttributeOrder(cluster, b)
 	switch {
 	case listedA && listedB:
 		return cmp.Compare(rankA, rankB)

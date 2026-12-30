@@ -35,6 +35,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -457,7 +458,7 @@ func writeACL(t *testing.T, m *mockPair, entries ...writtenEntry) []contract.Sta
 		req.Writes = append(req.Writes, im.AttributeWrite{Path: path, Value: im.AttributeValue{Value: e}})
 	}
 	body := encodeRequest(t, func(enc *tlv.Encoder) {
-		if err := req.MarshalTLV(enc, func(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
+		if err := req.MarshalTLV(enc, versiontest.IM(), func(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 			v.Value.(spec.Encodable).EncodeTLV(enc, tag)
 			return nil
 		}); err != nil {

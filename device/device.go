@@ -53,9 +53,12 @@ type Device struct {
 	bridgedInfo bdbidef.Patch
 	// identifyType is the declared IdentifyType ([endpoint.Spec.IdentifyType]).
 	identifyType identifydef.IdentifyTypeEnum
-	typ          *Type
-	opts         Options
-	servers      []contract.ClusterServer
+	// version is the Matter version the device is built at, that of
+	// [Options].Surface.
+	version *schema.VersionProfile
+	typ     *Type
+	opts    Options
+	servers []contract.ClusterServer
 	// source is what Spec hands the assembler: the device itself, or the
 	// device with the host's change notifier ([WithChangeNotifier]).
 	source contract.EndpointSource
@@ -156,9 +159,14 @@ var assemblerMounted = map[datatype.ClusterID]string{
 // carries (OnWrite, Handle…) is installed on its cluster's server, the
 // kit's or the host's.
 //
+// t is of the Matter version of [Options].Surface: New refuses a type of
+// another version, and one without ([Type.Version]).
+//
 // Under [Options].Surface New first rejects a level the policies do not
 // know (surface.Policies.Validate). When the specification level does not
-// know the type or a cluster the type mandates, New returns the device
+// know the type or a cluster the type mandates, or a declaration selects a
+// feature the module withholds in the Matter version (spec.ErrFeatureWithheld),
+// New returns the device
 // together with a *surface.WithheldError (errors.Is surface.ErrWithheld):
 // the device serves nothing, its Surface() reports the decisions and the
 // withheld elements, and node.Aggregator.Add of it records it as withheld
@@ -189,6 +197,14 @@ func New(ctx context.Context, t *Type, opts Options, decls ...Declaration) (*Dev
 		return nil, fmt.Errorf("%s: %w", t.Name, err)
 	}
 	s := newSettings()
+	version, err := opts.Surface.Version.Profile()
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", t.Name, err)
+	}
+	if err := version.Holds(t.Version); err != nil {
+		return nil, fmt.Errorf("%w: device type %s: %w", ErrConfiguration, t.Name, err)
+	}
+	s.version = version
 	if opts.StableKey != nil {
 		s.key = opts.StableKey.String()
 	}
@@ -201,11 +217,36 @@ func New(ctx context.Context, t *Type, opts Options, decls ...Declaration) (*Dev
 			return nil, fmt.Errorf("%s: %w", t.Name, err)
 		}
 	}
-	if err := checkBridgedInfoOptions(opts, s.bridgedInfo); err != nil {
+	if err := checkBridgedInfoOptions(version, opts, s.bridgedInfo); err != nil {
 		return nil, fmt.Errorf("%s: %w", t.Name, err)
 	}
 	s.clock = &deviceClock{}
 	return buildDevice(ctx, t, opts, s)
+}
+
+// definitions are the cluster definitions of the device's Matter version.
+func (d *Device) definitions() *spec.Definitions {
+	return spec.DefinitionsOf(d.version)
+}
+
+// checkedOptions is opts as the device keeps it: named, checked, with its
+// slices its own.
+func checkedOptions(t *Type, opts Options, version *schema.VersionProfile, bridgedPowerSource bool) (Options, error) {
+	opts.Name = endpoint.ComposeNodeLabel(version, opts.Name, "")
+	for _, id := range opts.DeviceTypes {
+		if _, ok := version.DeviceTypeRevision(id); !ok {
+			return opts, fmt.Errorf("device: %s: Options.DeviceTypes: device type 0x%04X is not in Matter %s", t.Name, uint32(id), version.Line())
+		}
+	}
+	if err := core.CheckTagList(opts.Tags); err != nil {
+		return opts, fmt.Errorf("%w: Options.Tags: %w", ErrConfiguration, err)
+	}
+	opts.DeviceTypes = slices.Clone(opts.DeviceTypes)
+	opts.Tags = slices.Clone(opts.Tags)
+	if bridgedPowerSource && !slices.Contains(opts.Conditions, ConditionBridgedPowerSourceInfo) {
+		opts.Conditions = append(slices.Clone(opts.Conditions), ConditionBridgedPowerSourceInfo)
+	}
+	return opts, nil
 }
 
 // buildDevice is New's construction once the declarations are collected; t is
@@ -217,6 +258,11 @@ func buildDevice(ctx context.Context, t *Type, opts Options, s *settings) (*Devi
 	// the type the servers are built from, t stays the device's type.
 	eff := withBaseOptional(t, s)
 	eff, bridgedPS := withBridgedPowerSource(eff, s)
+	absent := s.dropForeign(eff, endpoint.RenderSourceKey(opts.StableKey))
+	if held := s.withheldFeatures(endpoint.RenderSourceKey(opts.StableKey)); len(held) > 0 {
+		d, err := withheldDevice(t, opts, s.version, append(absent, held...))
+		return d, fmt.Errorf("%w: %w", err, spec.ErrFeatureWithheld)
+	}
 	if err := checkOptedClusters(eff, s); err != nil {
 		return nil, err
 	}
@@ -224,22 +270,11 @@ func buildDevice(ctx context.Context, t *Type, opts Options, s *settings) (*Devi
 	if err != nil {
 		return nil, err
 	}
-	opts.Name = endpoint.ComposeNodeLabel(opts.Name, "")
-	for _, id := range opts.DeviceTypes {
-		if _, ok := schema.DeviceTypeRevision(id); !ok {
-			return nil, fmt.Errorf("device: %s: Options.DeviceTypes: device type 0x%04X is not in the schema", t.Name, uint32(id))
-		}
-	}
-	if err := core.CheckTagList(opts.Tags); err != nil {
-		return nil, fmt.Errorf("%w: Options.Tags: %w", ErrConfiguration, err)
-	}
-	opts.DeviceTypes = slices.Clone(opts.DeviceTypes)
-	opts.Tags = slices.Clone(opts.Tags)
-	if bridgedPS && !slices.Contains(opts.Conditions, ConditionBridgedPowerSourceInfo) {
-		opts.Conditions = append(slices.Clone(opts.Conditions), ConditionBridgedPowerSourceInfo)
+	if opts, err = checkedOptions(t, opts, s.version, bridgedPS); err != nil {
+		return nil, err
 	}
 	d := &Device{
-		typ: t, opts: opts, clients: slices.Clone(s.clients), measured: m,
+		version: s.version, typ: t, opts: opts, clients: slices.Clone(s.clients), measured: m,
 		clock: clk, queue: newQueue(clk, s.logger), bridgedPowerSource: bridgedPS,
 	}
 	if s.bridgedInfo != nil {
@@ -265,7 +300,9 @@ func buildDevice(ctx context.Context, t *Type, opts Options, s *settings) (*Devi
 	for id := range m.ids {
 		s.at(id).measured = true
 	}
-	if d.servers, d.report, err = compose(ctx, eff, s, opts); err != nil {
+	d.servers, d.report, err = compose(ctx, eff, s, opts)
+	d.report.Decisions = append(absent, d.report.Decisions...)
+	if err != nil {
 		if errors.Is(err, surface.ErrWithheld) {
 			// The level withheld the device: it serves nothing and
 			// reports its decisions; node.Aggregator.Add of it records
@@ -343,7 +380,7 @@ func (d *Device) attachHooks(s *settings) error {
 			return fmt.Errorf("%w: %s: cluster 0x%04X is declared but not mounted", ErrConfiguration, d.typ.Name, id)
 		}
 		for _, attach := range hooks {
-			if err := attach(srv); err != nil {
+			if err := withoutForeign(attach(srv), d.version.Foreign(id)); err != nil {
 				return fmt.Errorf("%w: %s: %w", ErrConfiguration, d.typ.Name, err)
 			}
 		}
@@ -468,7 +505,7 @@ func defaultServer(ctx context.Context, t *Type, r *ClusterRequirement, s *setti
 		heldInitial := maps.Clone(initial)
 		var bindings []func() func()
 		srv, err := factory(defaultBuild{
-			ctx: ctx, def: def, opts: opts, clock: s.clock, sibling: sibling, deviceType: t.ID, key: s.key, logger: s.logger,
+			ctx: ctx, version: s.version, def: def, opts: opts, clock: s.clock, sibling: sibling, deviceType: t.ID, key: s.key, logger: s.logger,
 			ports: c.ports, transitions: c.transitions, initial: heldInitial,
 			bind: func(subscribe func() func()) { bindings = append(bindings, subscribe) },
 		})
@@ -756,7 +793,7 @@ func (d *Device) MatterClusterServers() []contract.ClusterServer { return d.Serv
 // (Parts.ts:195-213) and leaves composition to device-type validation;
 // the device layer refuses here what it can judge without a topology: a
 // part whose device type the device type does not name as a component
-// (its deviceType requirements, schema.DeviceTypeDefinitionOf, through its
+// (its deviceType requirements, schema.VersionProfile.DeviceTypeDefinitionOf, through its
 // base types), except under a BridgedNode, whose "Separate Endpoints"
 // pattern hosts any application device type on descendants
 // (packages/node/src/endpoints/bridged-node.ts:39-73 at 2fc8945be).
@@ -1000,9 +1037,9 @@ func composes(owner, part *Type) bool {
 		return true
 	}
 	seen := map[string]bool{}
-	for t := owner; t != nil && !seen[t.Name]; t = typeByName(t.Base) {
+	for t := owner; t != nil && !seen[t.Name]; t = typesAt(owner.Version).byName[t.Base] {
 		seen[t.Name] = true
-		dt, ok := schema.DeviceTypeDefinitionOf(t.ID)
+		dt, ok := owner.Version.DeviceTypeDefinitionOf(t.ID)
 		if !ok {
 			continue
 		}
@@ -1036,7 +1073,7 @@ func (d *Device) Spec() endpoint.Spec {
 	// A declared NodeLabel is the name while no Rename gave another
 	// (Options.Name is refused beside it).
 	if name == "" && d.bridgedInfo.NodeLabel != nil {
-		name = endpoint.ComposeNodeLabel(*d.bridgedInfo.NodeLabel, "")
+		name = endpoint.ComposeNodeLabel(d.version, *d.bridgedInfo.NodeLabel, "")
 	}
 	s := endpoint.Spec{
 		BridgedBasicInformation: copyPatch(d.bridgedInfo),

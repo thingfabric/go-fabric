@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package zonemanagement
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0550
 	Name                         = "ZoneManagement"
-	Revision  uint16             = 1
 )
 
 // Attribute ids.
@@ -93,11 +93,15 @@ func (v *TwoDCartesianVertexStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// TwoDCartesianVertexStructDef describes TwoDCartesianVertexStruct.
-var TwoDCartesianVertexStructDef = &spec.Struct{Name: "TwoDCartesianVertexStruct", Fields: []spec.Field{
+var defTwoDCartesianVertexStruct = &spec.Struct{Name: "TwoDCartesianVertexStruct", Fields: []spec.Field{
 	{ID: 0, Name: "X", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "Y", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// TwoDCartesianVertexStructDef describes TwoDCartesianVertexStruct in the Matter version of p.
+func TwoDCartesianVertexStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defTwoDCartesianVertexStruct, defTwoDCartesianVertexStruct)
+}
 
 // TwoDCartesianZoneStruct is the TwoDCartesianZoneStruct struct.
 type TwoDCartesianZoneStruct struct {
@@ -150,13 +154,17 @@ func (v TwoDCartesianZoneStruct) Clone() TwoDCartesianZoneStruct {
 	return c
 }
 
-// TwoDCartesianZoneStructDef describes TwoDCartesianZoneStruct.
-var TwoDCartesianZoneStructDef = &spec.Struct{Name: "TwoDCartesianZoneStruct", Fields: []spec.Field{
+var defTwoDCartesianZoneStruct = &spec.Struct{Name: "TwoDCartesianZoneStruct", Fields: []spec.Field{
 	{ID: 0, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}}},
-	{ID: 1, Name: "Use", Type: spec.Type{Name: "ZoneUseEnum", Kind: spec.KindEnum, Bits: 8, Enum: ZoneUseEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 2, Name: "Vertices", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TwoDCartesianVertexStruct", Kind: spec.KindStruct, Struct: TwoDCartesianVertexStructDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "3 to 12", Min: &spec.Bound{Int: 3}, Max: &spec.Bound{Int: 12}}},
+	{ID: 1, Name: "Use", Type: spec.Type{Name: "ZoneUseEnum", Kind: spec.KindEnum, Bits: 8, Enum: defZoneUseEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "Vertices", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TwoDCartesianVertexStruct", Kind: spec.KindStruct, Struct: defTwoDCartesianVertexStruct}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "3 to 12", Min: &spec.Bound{Int: 3}, Max: &spec.Bound{Int: 12}}},
 	{ID: 3, Name: "Color", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "7, 9", Parts: []spec.Constraint{{Text: "7", Value: &spec.Bound{Int: 7}}, {Text: "9", Value: &spec.Bound{Int: 9}}}}},
 }}
+
+// TwoDCartesianZoneStructDef describes TwoDCartesianZoneStruct in the Matter version of p.
+func TwoDCartesianZoneStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defTwoDCartesianZoneStruct, defTwoDCartesianZoneStruct)
+}
 
 // ZoneUseEnum is the ZoneUseEnum enum8.
 type ZoneUseEnum uint8
@@ -168,12 +176,16 @@ const (
 	ZoneUseFocus   ZoneUseEnum = 2 // FOCUSZONES
 )
 
-// ZoneUseEnumDef describes ZoneUseEnum.
-var ZoneUseEnumDef = &spec.Enum{Name: "ZoneUseEnum", Bits: 8, Values: []spec.EnumValue{
+var defZoneUseEnum = &spec.Enum{Name: "ZoneUseEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Motion", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Privacy", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Focus", Conformance: schema.Conformance{Text: "FOCUSZONES", Op: schema.ConfName, Name: "FOCUSZONES"}},
 }}
+
+// ZoneUseEnumDef describes ZoneUseEnum in the Matter version of p.
+func ZoneUseEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defZoneUseEnum, defZoneUseEnum)
+}
 
 // ZoneEventStoppedReasonEnum is the ZoneEventStoppedReasonEnum enum8.
 type ZoneEventStoppedReasonEnum uint8
@@ -184,11 +196,15 @@ const (
 	ZoneEventStoppedReasonTimeout       ZoneEventStoppedReasonEnum = 1 // M
 )
 
-// ZoneEventStoppedReasonEnumDef describes ZoneEventStoppedReasonEnum.
-var ZoneEventStoppedReasonEnumDef = &spec.Enum{Name: "ZoneEventStoppedReasonEnum", Bits: 8, Values: []spec.EnumValue{
+var defZoneEventStoppedReasonEnum = &spec.Enum{Name: "ZoneEventStoppedReasonEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "ActionStopped", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Timeout", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ZoneEventStoppedReasonEnumDef describes ZoneEventStoppedReasonEnum in the Matter version of p.
+func ZoneEventStoppedReasonEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defZoneEventStoppedReasonEnum, defZoneEventStoppedReasonEnum)
+}
 
 // ZoneEventTriggeredReasonEnum is the ZoneEventTriggeredReasonEnum enum8.
 type ZoneEventTriggeredReasonEnum uint8
@@ -198,10 +214,14 @@ const (
 	ZoneEventTriggeredReasonMotion ZoneEventTriggeredReasonEnum = 0 // M
 )
 
-// ZoneEventTriggeredReasonEnumDef describes ZoneEventTriggeredReasonEnum.
-var ZoneEventTriggeredReasonEnumDef = &spec.Enum{Name: "ZoneEventTriggeredReasonEnum", Bits: 8, Values: []spec.EnumValue{
+var defZoneEventTriggeredReasonEnum = &spec.Enum{Name: "ZoneEventTriggeredReasonEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Motion", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ZoneEventTriggeredReasonEnumDef describes ZoneEventTriggeredReasonEnum in the Matter version of p.
+func ZoneEventTriggeredReasonEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defZoneEventTriggeredReasonEnum, defZoneEventTriggeredReasonEnum)
+}
 
 // ZoneInformationStruct is the ZoneInformationStruct struct.
 type ZoneInformationStruct struct {
@@ -246,13 +266,17 @@ func (v ZoneInformationStruct) Clone() ZoneInformationStruct {
 	return c
 }
 
-// ZoneInformationStructDef describes ZoneInformationStruct.
-var ZoneInformationStructDef = &spec.Struct{Name: "ZoneInformationStruct", Fields: []spec.Field{
+var defZoneInformationStruct = &spec.Struct{Name: "ZoneInformationStruct", Fields: []spec.Field{
 	{ID: 0, Name: "ZoneId", Type: spec.Type{Name: "ZoneID", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 1, Name: "ZoneType", Type: spec.Type{Name: "ZoneTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: ZoneTypeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 2, Name: "ZoneSource", Type: spec.Type{Name: "ZoneSourceEnum", Kind: spec.KindEnum, Bits: 8, Enum: ZoneSourceEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 3, Name: "TwoDCartesianZone", Type: spec.Type{Name: "TwoDCartesianZoneStruct", Kind: spec.KindStruct, Struct: TwoDCartesianZoneStructDef}, Conformance: schema.Conformance{Text: "TWODCART & ZoneType == TwoDCARTZone", Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "TWODCART"}, {Op: schema.ConfEq, Args: []schema.Conformance{{Op: schema.ConfName, Name: "ZoneType"}, {Op: schema.ConfName, Name: "TwoDCARTZone"}}}}}},
+	{ID: 1, Name: "ZoneType", Type: spec.Type{Name: "ZoneTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defZoneTypeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "ZoneSource", Type: spec.Type{Name: "ZoneSourceEnum", Kind: spec.KindEnum, Bits: 8, Enum: defZoneSourceEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 3, Name: "TwoDCartesianZone", Type: spec.Type{Name: "TwoDCartesianZoneStruct", Kind: spec.KindStruct, Struct: defTwoDCartesianZoneStruct}, Conformance: schema.Conformance{Text: "TWODCART & ZoneType == TwoDCARTZone", Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "TWODCART"}, {Op: schema.ConfEq, Args: []schema.Conformance{{Op: schema.ConfName, Name: "ZoneType"}, {Op: schema.ConfName, Name: "TwoDCARTZone"}}}}}},
 }}
+
+// ZoneInformationStructDef describes ZoneInformationStruct in the Matter version of p.
+func ZoneInformationStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defZoneInformationStruct, defZoneInformationStruct)
+}
 
 // ZoneTypeEnum is the ZoneTypeEnum enum8.
 type ZoneTypeEnum uint8
@@ -262,10 +286,14 @@ const (
 	ZoneTypeTwoDcartZone ZoneTypeEnum = 0 // M
 )
 
-// ZoneTypeEnumDef describes ZoneTypeEnum.
-var ZoneTypeEnumDef = &spec.Enum{Name: "ZoneTypeEnum", Bits: 8, Values: []spec.EnumValue{
+var defZoneTypeEnum = &spec.Enum{Name: "ZoneTypeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "TwoDcartZone", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ZoneTypeEnumDef describes ZoneTypeEnum in the Matter version of p.
+func ZoneTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defZoneTypeEnum, defZoneTypeEnum)
+}
 
 // ZoneSourceEnum is the ZoneSourceEnum enum8.
 type ZoneSourceEnum uint8
@@ -276,11 +304,15 @@ const (
 	ZoneSourceUser ZoneSourceEnum = 1 // M
 )
 
-// ZoneSourceEnumDef describes ZoneSourceEnum.
-var ZoneSourceEnumDef = &spec.Enum{Name: "ZoneSourceEnum", Bits: 8, Values: []spec.EnumValue{
+var defZoneSourceEnum = &spec.Enum{Name: "ZoneSourceEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Mfg", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "User", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ZoneSourceEnumDef describes ZoneSourceEnum in the Matter version of p.
+func ZoneSourceEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defZoneSourceEnum, defZoneSourceEnum)
+}
 
 // ZoneTriggerControlStruct is the ZoneTriggerControlStruct struct.
 type ZoneTriggerControlStruct struct {
@@ -331,8 +363,7 @@ func (v ZoneTriggerControlStruct) Clone() ZoneTriggerControlStruct {
 	return c
 }
 
-// ZoneTriggerControlStructDef describes ZoneTriggerControlStruct.
-var ZoneTriggerControlStructDef = &spec.Struct{Name: "ZoneTriggerControlStruct", Fields: []spec.Field{
+var defZoneTriggerControlStruct = &spec.Struct{Name: "ZoneTriggerControlStruct", Fields: []spec.Field{
 	{ID: 0, Name: "ZoneId", Type: spec.Type{Name: "ZoneID", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "InitialDuration", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 65535", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 65535}}},
 	{ID: 2, Name: "AugmentationDuration", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max initialDuration", Max: &spec.Bound{Ref: "initialDuration"}}},
@@ -340,6 +371,11 @@ var ZoneTriggerControlStructDef = &spec.Struct{Name: "ZoneTriggerControlStruct",
 	{ID: 4, Name: "BlindDuration", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 5, Name: "Sensitivity", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "PERZONESENS", Op: schema.ConfName, Name: "PERZONESENS"}, Constraint: spec.Constraint{Text: "1 to sensitivityMax", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "sensitivityMax"}}},
 }}
+
+// ZoneTriggerControlStructDef describes ZoneTriggerControlStruct in the Matter version of p.
+func ZoneTriggerControlStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defZoneTriggerControlStruct, defZoneTriggerControlStruct)
+}
 
 // CreateTwoDCartesianZoneRequest is the CreateTwoDCartesianZone command payload.
 type CreateTwoDCartesianZoneRequest struct {
@@ -603,9 +639,8 @@ func decodeAttrTwoDCartesianMax(n spec.Node) (any, error) {
 	return spec.DecodeStruct[TwoDCartesianVertexStruct](n)
 }
 
-// Definition is the ZoneManagement cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 1,
 	Features: []spec.Feature{
 		{Name: "TWODCART", Title: "TwoDimensionalCartesianZone", Bit: 0, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 		{Name: "PERZONESENS", Title: "PerZoneSensitivity", Bit: 1, Conformance: schema.Conformance{Text: "[TWODCART]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "TWODCART"}}}},
@@ -631,7 +666,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrZones, Name: "Zones",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ZoneInformationStruct", Kind: spec.KindStruct, Struct: ZoneInformationStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ZoneInformationStruct", Kind: spec.KindStruct, Struct: defZoneInformationStruct}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -640,7 +675,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrTriggers, Name: "Triggers",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ZoneTriggerControlStruct", Kind: spec.KindStruct, Struct: ZoneTriggerControlStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ZoneTriggerControlStruct", Kind: spec.KindStruct, Struct: defZoneTriggerControlStruct}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -665,7 +700,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrTwoDCartesianMax, Name: "TwoDCartesianMax",
-			Type:        spec.Type{Name: "TwoDCartesianVertexStruct", Kind: spec.KindStruct, Struct: TwoDCartesianVertexStructDef},
+			Type:        spec.Type{Name: "TwoDCartesianVertexStruct", Kind: spec.KindStruct, Struct: defTwoDCartesianVertexStruct},
 			Conformance: schema.Conformance{Text: "TWODCART", Op: schema.ConfName, Name: "TWODCART"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -679,7 +714,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "TWODCART & USERDEFINED", Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "TWODCART"}, {Op: schema.ConfName, Name: "USERDEFINED"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Zone", Type: spec.Type{Name: "TwoDCartesianZoneStruct", Kind: spec.KindStruct, Struct: TwoDCartesianZoneStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "Zone", Type: spec.Type{Name: "TwoDCartesianZoneStruct", Kind: spec.KindStruct, Struct: defTwoDCartesianZoneStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeCreateTwoDCartesianZoneRequest,
 		},
@@ -699,7 +734,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
 				{ID: 0, Name: "ZoneId", Type: spec.Type{Name: "ZoneID", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 1, Name: "Zone", Type: spec.Type{Name: "TwoDCartesianZoneStruct", Kind: spec.KindStruct, Struct: TwoDCartesianZoneStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "Zone", Type: spec.Type{Name: "TwoDCartesianZoneStruct", Kind: spec.KindStruct, Struct: defTwoDCartesianZoneStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeUpdateTwoDCartesianZoneRequest,
 		},
@@ -719,7 +754,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Trigger", Type: spec.Type{Name: "ZoneTriggerControlStruct", Kind: spec.KindStruct, Struct: ZoneTriggerControlStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "Trigger", Type: spec.Type{Name: "ZoneTriggerControlStruct", Kind: spec.KindStruct, Struct: defZoneTriggerControlStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeCreateOrUpdateTriggerRequest,
 		},
@@ -741,7 +776,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
 				{ID: 0, Name: "Zone", Type: spec.Type{Name: "ZoneID", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 1, Name: "Reason", Type: spec.Type{Name: "ZoneEventTriggeredReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: ZoneEventTriggeredReasonEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "Reason", Type: spec.Type{Name: "ZoneEventTriggeredReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: defZoneEventTriggeredReasonEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeZoneTriggeredEvent,
 		},
@@ -751,11 +786,26 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
 				{ID: 0, Name: "Zone", Type: spec.Type{Name: "ZoneID", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 1, Name: "Reason", Type: spec.Type{Name: "ZoneEventStoppedReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: ZoneEventStoppedReasonEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "Reason", Type: spec.Type{Name: "ZoneEventStoppedReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: defZoneEventStoppedReasonEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeZoneStoppedEvent,
 		},
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the ZoneManagement cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		at = atV1_6
+	case "1.7":
+		at = atV1_7
+	}
+	return at
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

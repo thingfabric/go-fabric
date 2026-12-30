@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // sinkFunc is an [eventSink] of a function.
@@ -25,7 +26,7 @@ func (f sinkFunc) EmitEvent(ctx context.Context, eventID datatype.EventID, data 
 
 func gridServer(t *testing.T) *specserver.Server {
 	t.Helper()
-	s, err := NewElectricalGridConditions(GridConditionsConfig{})
+	s, err := NewElectricalGridConditions(GridConditionsConfig{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +118,7 @@ func TestEventQueueRequestWaitsForItsEvent(t *testing.T) {
 // part of SetAttributes' set.
 func TestHostSetEmitsAfterItsCommit(t *testing.T) {
 	t.Parallel()
-	s, err := NewElectricalGridConditions(GridConditionsConfig{})
+	s, err := NewElectricalGridConditions(GridConditionsConfig{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}

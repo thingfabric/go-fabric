@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestNewServerCouplesToOnOffWithoutTheFeature holds [levelcontrol.New]
@@ -23,7 +24,8 @@ func TestNewServerCouplesToOnOffWithoutTheFeature(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d := newDevice(50, false)
 		srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{
-			Source: d, Features: lvldef.FeatureLighting,
+			Version: versiontest.Profile(),
+			Source:  d, Features: lvldef.FeatureLighting,
 			Transitions: &levelcontrol.Transitions{OnOff: d},
 		}))
 		// A plain command does not execute while the OnOff port reads off.

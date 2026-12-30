@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/route"
 )
@@ -32,7 +33,7 @@ func (discardConn) Send(*net.UDPAddr, []byte) error { return nil }
 func lostSessionFixture(t *testing.T, id uint16) (*Session, *exchange.Manager, *clocktest.Fake) {
 	t.Helper()
 	clk := clocktest.New(time.Unix(3_000_000, 0))
-	mgr, err := exchange.NewManager(discardConn{}, exchange.Config{Clock: clk, Rand: func() float64 { return 0.5 }})
+	mgr, err := exchange.NewManager(discardConn{}, exchange.Config{Version: versiontest.Profile(), Clock: clk, Rand: func() float64 { return 0.5 }})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -6,9 +6,11 @@ package bridge
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -42,7 +44,7 @@ func TestAbsentCommandFieldsDecodeAsEmpty(t *testing.T) {
 			path := im.ConcreteCommandPath{Endpoint: 1, Cluster: c.cluster, Command: c.cmd}
 			decode := func(fields bool) im.CommandInvocation {
 				enc := tlv.NewEncoder()
-				im.MarshalInvokeRequestTLV(enc, im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: path}}}, func(enc *tlv.Encoder, tag tlv.Tag, _ any) {
+				im.MarshalInvokeRequestTLV(enc, versiontest.IM(), im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: path}}}, func(enc *tlv.Encoder, tag tlv.Tag, _ any) {
 					if fields {
 						enc.StartStruct(tag)
 						_ = enc.EndContainer()
@@ -52,7 +54,7 @@ func TestAbsentCommandFieldsDecodeAsEmpty(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				req, err := im.UnmarshalInvokeRequestTLV(tlv.NewDecoder(wire), commandFieldsReader)
+				req, err := im.UnmarshalInvokeRequestTLV(tlv.NewDecoder(wire), commandFieldsReader(spec.DefinitionsOf(versiontest.Profile())))
 				if err != nil || len(req.Invokes) != 1 {
 					t.Fatalf("unmarshal: %v", err)
 				}

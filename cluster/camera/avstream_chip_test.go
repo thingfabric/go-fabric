@@ -26,6 +26,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -187,6 +188,7 @@ func (m *mockStreams) CaptureSnapshot(_ context.Context, _ *uint16, res csdef.Vi
 // (TestCameraAVStreamManagementCluster.cpp:90-146).
 func chipAvStreamConfig(m *mockStreams) camera.AvStreamConfig {
 	return camera.AvStreamConfig{
+		Version: versiontest.Profile(),
 		Features: csdef.FeatureVideo | csdef.FeatureAudio | csdef.FeatureSnapshot | csdef.FeatureSpeaker |
 			csdef.FeatureImageControl | csdef.FeaturePrivacy | csdef.FeatureWatermark | csdef.FeatureHighDynamicRange |
 			csdef.FeatureNightVision,
@@ -363,7 +365,7 @@ func TestChipAvStreamAttributes(t *testing.T) { //nolint:funlen // one subtest p
 	})
 	t.Run("TestReadClusterRevisionAttribute", func(t *testing.T) {
 		a, _ := newChipAvStream(t)
-		if got := readStream[uint16](t, a, 0xFFFD); got != csdef.Revision {
+		if got := readStream[uint16](t, a, 0xFFFD); got != csdef.Definition(versiontest.Profile()).Revision {
 			t.Fatalf("ClusterRevision %d", got)
 		}
 	})

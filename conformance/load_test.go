@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestLoadSubscriptionFanout drives the subscription manager at a
@@ -52,6 +53,7 @@ func TestLoadSubscriptionFanout(t *testing.T) {
 	}
 
 	mgr := subscription.NewManager(subscription.Config{
+		Version:                   versiontest.Profile(),
 		MaxSubscriptionsPerFabric: totalSubs + 16,
 		MinIntervalFloorSeconds:   minFloor,
 		MaxIntervalCeilingSeconds: maxCeil,

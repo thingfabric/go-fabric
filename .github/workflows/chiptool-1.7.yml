@@ -1,0 +1,351 @@
+# The chip-tool legs with the reference daemon at Matter 1.7, a preview
+# (docs/adr/0039-matter-versions.md): what chiptool.yml runs at 1.6 for the
+# suite, the Go-TH groups and the certification families, step for step, with
+# GOFABRIC_MATTER_VERSION=1.7 -- the daemon's --matter-version, the Go
+# controllers' version, and the fixtures below internal/chiptool/testdata/1.7.
+#
+# Called by chiptool.yml (job matter-1-7), so one rule decides when a chip-tool
+# run is due, and one list has the family groups. chiptool.yml's header says
+# what each leg is; the control leg and the BLE legs have no daemon at 1.7 and
+# are not repeated.
+#
+# SHOWN, NOT REQUIRED, while 1.7 is a preview. Every job here appears on the
+# pull request as "Matter 1.7 (preview) / <name>", which is no name of a
+# required check and none the nightly rule or long-on-base read. A failed job
+# is red there, fails the gate of this file and leaves the chip-tool run red as
+# a whole; chip-families-gate does not need this workflow, and nothing in the
+# repository reads that run's conclusion, only its jobs by name
+# (TestWorkflowPreviewIsNotRequired).
+#
+#   - chiptool: the suite and the matter.js controller leg.
+#   - gocert: the Go-TH groups. matter.js's cases describe 1.6: at 1.7 they are
+#     a regression of the Go controller against a daemon of the next version,
+#     no statement about 1.7. The gate names their result and does not judge it.
+#   - chip-families: the certification families the calling run has.
+#   - gate: the suite and the families passed.
+#
+# A fixture update (the calling dispatch's update_fixtures) uploads
+# chip-1.7-fixtures-<group>, never a name `make chiptool-fixtures-apply` takes
+# for 1.6's. The Go-TH groups read the committed slices, so the first run at a
+# version needs them in the tree: internal/chiptool/doc.go, "The Matter version
+# of a run".
+
+name: chip-tool at Matter 1.7
+
+on:
+  workflow_call:
+    inputs:
+      families:
+        description: "The matrix of certification-family groups the calling run has (its `groups` step)"
+        type: string
+        required: true
+      update_fixtures:
+        description: "Rewrite the 1.7 fixtures instead of checking them, and upload them"
+        type: boolean
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  CGO_ENABLED: "0"
+  GOFABRIC_MATTER_VERSION: "1.7"
+
+jobs:
+  chiptool:
+    name: chip-tool commissions the reference daemon
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # chip-tool resolves the daemon's operational record after AddNOC
+      # through the host's avahi (the container mounts /run/dbus).
+      - name: start avahi
+        run: |
+          # packages.microsoft.com answers 403 since 2026-12-16 and fails the
+          # update; nothing installed here comes from it.
+          sudo rm -f /etc/apt/sources.list.d/microsoft*
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends avahi-daemon
+          # The runner's docker0 bridge has no carrier in a host-network
+          # setup, yet avahi listens on it and hands resolvers addresses
+          # scoped to it (fe80::…%docker0, 10.1.0.x%docker0): unreachable
+          # routes and stale cache entries. The DUT and every controller
+          # share the host network, so avahi only needs the real interfaces.
+          sudo sed -i 's/^#\?deny-interfaces=.*$/deny-interfaces=docker0/' /etc/avahi/avahi-daemon.conf
+          grep -q '^deny-interfaces=docker0$' /etc/avahi/avahi-daemon.conf
+          sudo systemctl restart avahi-daemon
+          systemctl is-active dbus avahi-daemon
+
+      - name: pull the pinned CHIP image
+        run: make chiptool-image
+
+      # The matter.js controller leg (TestMatterJSController) drives the
+      # daemon from matter.js's CommissioningController, built from the
+      # matter.js commit the schema snapshot was extracted from
+      # (parity/schema.json matter.sourceCommit) and checked out next to
+      # the module, where the test looks for it. The built tree is cached
+      # per commit.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: matter.js pin
+        id: matterjs
+        run: echo "sha=$(jq -r .matter.sourceCommit parity/schema.json)" >> "$GITHUB_OUTPUT"
+      - name: cache the built matter.js
+        id: matterjs-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ github.workspace }}/../matter.js
+          key: matterjs-${{ steps.matterjs.outputs.sha }}-node22
+      - name: build matter.js at the pin
+        if: steps.matterjs-cache.outputs.cache-hit != 'true'
+        # The pin is read from the pull request's own tree: it reaches the
+        # script through the environment, never as an expression inside it.
+        env:
+          MATTERJS_SHA: ${{ steps.matterjs.outputs.sha }}
+        run: |
+          set -euo pipefail
+          git clone --filter=blob:none https://github.com/matter-js/matter.js "$GITHUB_WORKSPACE/../matter.js"
+          cd "$GITHUB_WORKSPACE/../matter.js"
+          git checkout --detach "$MATTERJS_SHA"
+          npm ci --no-audit --no-fund
+          npm run build
+
+      # The suite skips itself when no harness is usable, and the matter.js
+      # leg when no built matter.js is found; in CI either would be a silent
+      # green, so the run is checked for both skips.
+      - name: chip-tool suite
+        run: |
+          set -o pipefail
+          # The Go-TH leg runs in the gocert job, in groups.
+          GOFABRIC_CHIP_HARNESS=image make chiptool-test CHIPTOOL_TEST_SKIP_GOCERT=1 2>&1 | tee /tmp/chiptool.log
+          if grep -q -- "--- SKIP: TestChipTool" /tmp/chiptool.log; then
+            echo "::error::the chip-tool suite skipped itself; the harness was not usable"
+            exit 1
+          fi
+          if grep -q -- "--- SKIP: TestMatterJSController" /tmp/chiptool.log; then
+            echo "::error::the matter.js controller leg skipped itself; matter.js was not built"
+            exit 1
+          fi
+          # The chip-tool group leg (TestChipToolSuite/groups) sends a
+          # multicast OnOff Toggle; a skip means the runner had no IPv6
+          # multicast and the proof did not run.
+          if grep -q -- "--- SKIP: TestChipToolSuite/groups " /tmp/chiptool.log; then
+            echo "::error::the chip-tool group leg skipped itself; the runner has no IPv6 multicast"
+            exit 1
+          fi
+
+      - name: upload logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: chiptool-1.7-logs
+          path: /tmp/chiptool.log
+          if-no-files-found: ignore
+
+  # The groups are chiptool.yml's gocert job's (TestWorkflowPreviewGoCertGroups).
+  gocert:
+    name: Go-TH certification cases (${{ matrix.group }})${{ inputs.update_fixtures && ' (fixture update)' || '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: gocert-cadmin
+            families: "CADMIN"
+          - group: gocert-dd
+            families: "DD,SC,BDX,BIND,-SC/3.5,-SC/4.4"
+          - group: gocert-rest
+            families: "-CADMIN,-DD,-SC,-BDX,-BIND,-CAMERA-GO,-WEBRTCR,-DA/1.4,-DA/1.6,-DA/1.8,-DA/1.9"
+          - group: gocert-image
+            families: "CAMERA-GO,WEBRTCR,DA/1.4,DA/1.6,DA/1.8,DA/1.9,SC/3.5,SC/4.4"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      # The same runner setup as the suite's: the leg ran inside it until
+      # the split, avahi included.
+      - name: start avahi
+        run: |
+          # packages.microsoft.com answers 403 since 2026-12-16 and fails the
+          # update; nothing installed here comes from it.
+          sudo rm -f /etc/apt/sources.list.d/microsoft*
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends avahi-daemon
+          # The runner's docker0 bridge has no carrier in a host-network
+          # setup, yet avahi listens on it and hands resolvers addresses
+          # scoped to it (fe80::…%docker0, 10.1.0.x%docker0): unreachable
+          # routes and stale cache entries. The DUT and every controller
+          # share the host network, so avahi only needs the real interfaces.
+          sudo sed -i 's/^#\?deny-interfaces=.*$/deny-interfaces=docker0/' /etc/avahi/avahi-daemon.conf
+          grep -q '^deny-interfaces=docker0$' /etc/avahi/avahi-daemon.conf
+          sudo systemctl restart avahi-daemon
+          systemctl is-active dbus avahi-daemon
+      # The group's cases start chip's apps and scripts from the harness
+      # image.
+      - name: pull the pinned CHIP image
+        if: matrix.group == 'gocert-image'
+        run: make chiptool-image
+      # A skip is a case not run, and in CI it would be a silent green, so
+      # the run is checked for every one: the leg's own (no multicast for
+      # discovery) and a case's (TC-BIND-2.3 and TC-SC-5.3 send group
+      # messages and skip on a host whose LAN interfaces have no IPv6 —
+      # lanIPv6, the criterion the suite's group leg above fails on on the
+      # same runner image; no case skips legitimately here). The leg must
+      # also report its own PASS line: a -run that matches nothing passes
+      # with no test run. An entry of GOFABRIC_GOCERT that names no
+      # registered case fails the test. TestWorkflowGoCertStepVerdict runs
+      # this script against sample logs.
+      - name: Go-TH cases
+        env:
+          GOFABRIC_GOCERT: ${{ matrix.families }}
+          # Read by the make target: the run rewrites the counts of its cases.
+          GOCERT_ARGS: ${{ inputs.update_fixtures && '-update-chip-cases' || '' }}
+        run: |
+          set -o pipefail
+          make chiptool-gocert CHIPTOOL_TIMEOUT=40m 2>&1 | tee /tmp/gocert.log
+          if grep -q -- "--- SKIP: TestGoCertificationCases" /tmp/gocert.log; then
+            grep -- "--- SKIP: TestGoCertificationCases" /tmp/gocert.log
+            echo "::error::the Go-TH certification leg skipped itself or a case (above); the runner has no IPv6 multicast"
+            exit 1
+          fi
+          if ! grep -q -E -- "^--- PASS: TestGoCertificationCases \(" /tmp/gocert.log; then
+            echo "::error::the Go-TH certification leg reported no PASS line; no case ran"
+            exit 1
+          fi
+      # As the chip-families job uploads its groups', for
+      # `make chiptool-fixtures-apply`: the golden file of the cases that passed.
+      - name: name the commit the fixtures were made at
+        if: always() && inputs.update_fixtures
+        run: |
+          mkdir -p internal/chiptool/testdata/1.7
+          jq -n --arg commit "$(git rev-parse HEAD)" --arg run "$GITHUB_RUN_ID" \
+            '{commit: $commit, run: $run}' > internal/chiptool/testdata/1.7/fixture-run.json
+      - name: upload rewritten fixtures
+        if: always() && inputs.update_fixtures
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: chip-1.7-fixtures-${{ matrix.group }}
+          path: |
+            internal/chiptool/testdata/1.7/chip-cases.golden.json
+            internal/chiptool/testdata/1.7/fixture-run.json
+          if-no-files-found: error
+      - name: upload logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gocert-1.7-logs-${{ matrix.group }}
+          path: |
+            /tmp/gocert.log
+            bin/chip-harness/logs
+          if-no-files-found: ignore
+
+  chip-families:
+    name: certification families (${{ matrix.group }})${{ inputs.update_fixtures && ' (fixture update)' || '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(inputs.families) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: start avahi
+        run: |
+          # packages.microsoft.com answers 403 since 2026-12-16 and fails the
+          # update; nothing installed here comes from it.
+          sudo rm -f /etc/apt/sources.list.d/microsoft*
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends avahi-daemon
+          # The runner's docker0 bridge has no carrier in a host-network
+          # setup, yet avahi listens on it and hands resolvers addresses
+          # scoped to it (fe80::…%docker0, 10.1.0.x%docker0): unreachable
+          # routes and stale cache entries. The DUT and every controller
+          # share the host network, so avahi only needs the real interfaces.
+          sudo sed -i 's/^#\?deny-interfaces=.*$/deny-interfaces=docker0/' /etc/avahi/avahi-daemon.conf
+          grep -q '^deny-interfaces=docker0$' /etc/avahi/avahi-daemon.conf
+          sudo systemctl restart avahi-daemon
+          systemctl is-active dbus avahi-daemon
+      - name: pull the pinned CHIP image
+        run: make chiptool-image
+      - name: families
+        env:
+          GOFABRIC_CHIP_FAMILIES: ${{ matrix.families }}
+          GOFABRIC_CHIP_HARNESS: image
+          UPDATE_FIXTURES: ${{ inputs.update_fixtures }}
+        run: |
+          set -o pipefail
+          target=chiptool-families
+          if [ "$UPDATE_FIXTURES" = "true" ]; then target=chiptool-families-update; fi
+          make "$target" 2>&1 | tee /tmp/families.log
+          if grep -q -- "--- SKIP: TestChipCertificationFamilies " /tmp/families.log; then
+            echo "::error::the certification families skipped themselves; the harness was not usable"
+            exit 1
+          fi
+      # What `make chiptool-fixtures-apply` compares the artefact with.
+      - name: name the commit the fixtures were made at
+        if: always() && inputs.update_fixtures
+        run: |
+          mkdir -p internal/chiptool/testdata/1.7
+          jq -n --arg commit "$(git rev-parse HEAD)" --arg run "$GITHUB_RUN_ID" \
+            '{commit: $commit, run: $run}' > internal/chiptool/testdata/1.7/fixture-run.json
+      - name: upload rewritten fixtures
+        if: always() && inputs.update_fixtures
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: chip-1.7-fixtures-${{ matrix.group }}
+          # The golden file, the slices and fixture-run.json at 1.7, all below
+          # one directory (internal/chiptool fixtureDir).
+          path: |
+            internal/chiptool/testdata/1.7
+            docs/certifiability.md
+          if-no-files-found: error
+      - name: upload case logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: chip-families-1.7-${{ matrix.group }}
+          path: |
+            /tmp/families.log
+            bin/chip-harness/logs
+          if-no-files-found: ignore
+
+  gate:
+    name: gate, not required
+    needs: [chiptool, gocert, chip-families]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: verdict
+        env:
+          SUITE: ${{ needs.chiptool.result }}
+          GOCERT: ${{ needs.gocert.result }}
+          FAMILIES: ${{ needs.chip-families.result }}
+        run: |
+          echo "at Matter 1.7: chip-tool suite $SUITE, certification families $FAMILIES, Go-TH groups $GOCERT"
+          if [ "$GOCERT" != "success" ]; then
+            echo "::warning::the Go-TH groups against a daemon at Matter 1.7: $GOCERT; not judged here"
+          fi
+          if [ "$SUITE" != "success" ] || [ "$FAMILIES" != "success" ]; then
+            echo "::error::Matter 1.7: the chip-tool suite ($SUITE) and the certification families ($FAMILIES) did not both pass; not a required check while 1.7 is a preview"
+            exit 1
+          fi

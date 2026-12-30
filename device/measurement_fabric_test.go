@@ -29,7 +29,9 @@ import (
 	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // floatReading, boolReading, electricalReading, soilReading and
@@ -142,11 +144,11 @@ func TestMeasurementServesEveryBuiltinClassOverTheWire(t *testing.T) {
 	bridged := make([]node.Endpoint, 0, len(cases)+1)
 	devices := make([]*device.Device, len(cases))
 	for i, c := range cases {
-		typ, ok := device.Lookup(contract.MeasurementClassDeviceType(c.src.MatterMeasurementClass()))
+		typ, ok := device.Lookup(versiontest.Profile(), contract.MeasurementClassDeviceType(c.src.MatterMeasurementClass()))
 		if !ok {
 			t.Fatalf("%s: no device type", c.name)
 		}
-		d, err := device.New(context.Background(), typ, device.Options{StableKey: endpoint.StringKey("sensor:" + c.name), Name: c.name}, device.Measurement(c.src))
+		d, err := device.New(context.Background(), typ, device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("sensor:" + c.name), Name: c.name}, device.Measurement(c.src))
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
@@ -157,7 +159,7 @@ func TestMeasurementServesEveryBuiltinClassOverTheWire(t *testing.T) {
 		bridged = append(bridged, d)
 	}
 	battery := boolReading{contract.MeasurementBattery, false}
-	thermo, err := device.NewTemperatureSensor(context.Background(), device.Options{StableKey: endpoint.StringKey("sensor:battery"), Name: "battery"},
+	thermo, err := device.NewTemperatureSensor(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("sensor:battery"), Name: "battery"},
 		device.Measurement(floatReading{contract.MeasurementTemperature, 19}), device.Measurement(battery))
 	if err != nil {
 		t.Fatal(err)
@@ -239,7 +241,7 @@ func TestMeasurementServesEveryBuiltinClassOverTheWire(t *testing.T) {
 // on endpoint ep — the server the assembler builds.
 func servedValue(t *testing.T, c measurementCase, ep datatype.EndpointNumber) any {
 	t.Helper()
-	for _, srv := range measurement.FromMeasurementClass(c.src.MatterMeasurementClass(), c.src, contract.MeasurementContext{EndpointID: ep}) {
+	for _, srv := range measurement.FromMeasurementClass(c.src.MatterMeasurementClass(), c.src, contract.MeasurementContext{Version: versiontest.Current, EndpointID: ep}) {
 		if srv.MatterDescribe().ID == c.cluster {
 			v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), c.attr)
 			if !ok {
@@ -292,7 +294,7 @@ func sameScalar(want any, got spec.Node) error {
 func TestMeasurementRefusals(t *testing.T) {
 	t.Parallel()
 	src := floatReading{contract.MeasurementTemperature, 1}
-	opts := device.Options{StableKey: endpoint.StringKey("r"), Name: "r"}
+	opts := device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("r"), Name: "r"}
 	for name, decls := range map[string][]device.Declaration{
 		"nil":           {device.Measurement(nil)},
 		"no cluster":    {device.Measurement(floatReading{class: contract.MeasurementNone})},
@@ -300,8 +302,8 @@ func TestMeasurementRefusals(t *testing.T) {
 		"declared too":  {device.Measurement(src), tmdef.Declare{}},
 		"two sources":   {device.Measurement(src), device.Measurement(floatReading{contract.MeasurementHumidity, 1})},
 		"two batteries": {device.Measurement(boolReading{class: contract.MeasurementBattery}), device.Measurement(boolReading{class: contract.MeasurementBattery})},
-		"a host's too":  {device.Measurement(src), tmdef.Declare{HostServer: mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Source: src}))}},
-		"opting it in":  {device.Measurement(src), device.HostServer(mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Source: src})))},
+		"a host's too":  {device.Measurement(src), tmdef.Declare{HostServer: mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Version: versiontest.Profile(), Source: src}))}},
+		"opting it in":  {device.Measurement(src), device.HostServer(mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Version: versiontest.Profile(), Source: src})))},
 	} {
 		if _, err := device.NewTemperatureSensor(context.Background(), opts, decls...); !errors.Is(err, device.ErrConfiguration) {
 			t.Errorf("%s: %v, want ErrConfiguration", name, err)

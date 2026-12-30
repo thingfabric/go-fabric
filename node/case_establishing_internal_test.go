@@ -9,10 +9,13 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/bridgeseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/secure/operational"
+	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
 
@@ -40,7 +43,7 @@ func newEstablishingRigLogged(t *testing.T, logger *slog.Logger) *establishingRi
 	fx := newCaseFabricFixture(t)
 	r := &establishingRig{sessions: operational.NewManager(), peer: uint64(fx.peer.NodeID)}
 	fx.ids.testEstablishment = func(e *caseEstablishment) { r.est = e }
-	adapter, err := buildCaseAdapter(context.Background(), r.sessions, fx.ids, nil, logger, func(id datatype.SessionID) {
+	adapter, err := buildCaseAdapter(context.Background(), r.sessions, fx.ids, versiontestParameters(), logger, func(id datatype.SessionID) {
 		r.mu.Lock()
 		r.opened = append(r.opened, uint16(id))
 		r.mu.Unlock()
@@ -221,4 +224,10 @@ func TestCASESessionEstablishedIsLoggedAtCompletion(t *testing.T) {
 			t.Fatalf("case.session_established logged for a failed handshake (%v)", levels)
 		}
 	})
+}
+
+// versiontestParameters are the session parameters a responder of the test
+// version advertises, without TCP.
+func versiontestParameters() *sessionparams.Parameters {
+	return responderSessionParams(versiontest.Profile(), bridge.TCPConfig{}, 0, nil)
 }

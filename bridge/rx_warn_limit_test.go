@@ -10,6 +10,8 @@ import (
 	"net"
 	"strings"
 	"testing"
+
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestUnparsableHeadersWarnOncePerInterval: datagrams of an
@@ -18,7 +20,7 @@ import (
 func TestUnparsableHeadersWarnOncePerInterval(t *testing.T) {
 	t.Parallel()
 	var buf bytes.Buffer
-	b := &Bridge{logger: slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelWarn}))}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}, logger: slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelWarn}))}
 	src := udpRoute{&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}}
 	for range 50 {
 		if err := b.dispatch(context.Background(), []byte{0x00, 0x00}, src); err == nil {

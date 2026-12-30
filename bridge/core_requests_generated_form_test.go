@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -26,7 +27,7 @@ import (
 func TestEveryCoreRequestDecodesToItsGeneratedForm(t *testing.T) {
 	t.Parallel()
 	for _, cluster := range []uint32{0x0030, 0x003E, 0x003C, 0x0004, 0x003F, 0x0065, 0x0062} {
-		def := spec.Lookup(datatype.ClusterID(cluster))
+		def := spec.DefinitionsOf(versiontest.Profile()).Cluster(datatype.ClusterID(cluster))
 		if def == nil {
 			t.Fatalf("cluster 0x%04X has no definition", cluster)
 		}
@@ -47,7 +48,7 @@ func TestEveryCoreRequestDecodesToItsGeneratedForm(t *testing.T) {
 				t.Fatal(err)
 			}
 			path := im.ConcreteCommandPath{Endpoint: 1, Cluster: datatype.ClusterID(cluster), Command: cmd.ID}
-			fields, err := commandFieldsReader(path, dec, el)
+			fields, err := commandFieldsReader(spec.DefinitionsOf(versiontest.Profile()))(path, dec, el)
 			name := def.Name + "." + cmd.Name
 			if err != nil {
 				t.Errorf("%s: the synthesised payload is refused: %v", name, err)

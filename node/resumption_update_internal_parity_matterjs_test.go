@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/groups"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
@@ -39,7 +40,9 @@ func TestUpdateNOCDropsResumptionRecordsParity(t *testing.T) {
 		t.Fatalf("UpsertResumption: %v", err)
 	}
 	logger := slog.New(slog.DiscardHandler)
-	br, err := bridge.New(func(context.Context) (*endpoint.Topology, error) { return &endpoint.Topology{}, nil }, mdns.NewNoop(), bridge.Config{}, logger)
+	br, err := bridge.New(func(context.Context) (*endpoint.Topology, error) {
+		return &endpoint.Topology{Version: versiontest.Profile()}, nil
+	}, mdns.NewNoop(), bridge.Config{Version: versiontest.Profile()}, logger)
 	if err != nil {
 		t.Fatal(err)
 	}

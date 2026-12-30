@@ -141,7 +141,7 @@ them with every change:
 | **Go-TH certification leg** | [`internal/chiptool/gocert_test.go`](https://github.com/thingfabric/go-fabric/blob/main/internal/chiptool/gocert_test.go) and the `gocert_*_test.go` cases under the `chiptool` build tag, `make chiptool-gocert` (part of `make chiptool-test` locally; in CI the `gocert` job of `.github/workflows/chiptool.yml`, in four groups through `GOFABRIC_GOCERT`, while the `chiptool` job skips the leg), counts in `internal/chiptool/testdata/chip-cases.golden.json` → `goCert` | the certification cases matter.js automates in `support/chip-testing/test/cert/` at the snapshot's pin (`effbe215`, `parity/schema.json` → `matter.sourceCommit`), each case of that list run or classified with its reason (`matterJSCasesNotRun`, `controllerRoleCases`), in both roles: read mirrored, the reference daemon answers the Go controller as the TS file's TH expects; in matter.js's own direction (`role` "dut" in the counts), the Go controller is the DUT against the daemon as the TS file's TH device, its PICS its own declarations. Step by step, each step citing its TS line and naming its evidence; a step whose PICS is false is recorded skipped, and a changed step count fails the case |
 | **Per-attribute timed-write parity** | [`endpoint/timed_write_parity_matterjs_test.go`](https://github.com/thingfabric/go-fabric/blob/main/endpoint/timed_write_parity_matterjs_test.go), [`bridge/write_timed_stamp_test.go`](https://github.com/thingfabric/go-fabric/blob/main/bridge/write_timed_stamp_test.go) | an attribute with the timed access quality answers NEEDS_TIMED_INTERACTION outside a timed interaction on a concrete path and is skipped on a wildcard one, after the access check, and is applied inside one (matter.js `AttributeWriteResponse.ts:243-247`, `:343-345`); the snapshot has no timed attribute yet, so the test marks one |
 | **chip-tool proof legs** | `groups` and `subscription-restart` of `TestChipToolSuite` ([`internal/chiptool/groups_proof_test.go`](https://github.com/thingfabric/go-fabric/blob/main/internal/chiptool/groups_proof_test.go), [`internal/chiptool/subscription_proof_test.go`](https://github.com/thingfabric/go-fabric/blob/main/internal/chiptool/subscription_proof_test.go)), `make chiptool-test` and the `chiptool` job of `.github/workflows/chiptool.yml`, which fails when the `groups` leg skips for want of multicast | chip-tool's own group configuration and Groupcast JoinGroup make the daemon act on a multicast OnOff Toggle; a subscription chip-tool holds survives a daemon restart, re-established by the daemon without a new SubscribeRequest |
-| **Surface snapshot** | [`script/surfacecheck`](https://github.com/thingfabric/go-fabric/tree/main/script/surfacecheck), `make surface-check`, the `surface` step of `.github/workflows/ci.yml` | what a controller sees of the reference daemon (`--dump-surface`: the assembled topology — every endpoint's device types and every cluster's revision, FeatureMap and lists, the clusters the endpoint assembler mounts included); every change is a review diff |
+| **Surface snapshot** | [`script/surfacecheck`](https://github.com/thingfabric/go-fabric/tree/main/script/surfacecheck), `make surface-check`, the `surface` step of `.github/workflows/ci.yml` | what a controller sees of the reference daemon at each Matter version, one snapshot a version (`--dump-surface`: the assembled topology — every endpoint's device types and every cluster's revision, FeatureMap and lists, the clusters the endpoint assembler mounts included); every change is a review diff |
 | **Definitions outside the model** | [`script/clustergen`](https://github.com/thingfabric/go-fabric/tree/main/script/clustergen) with `-custom`, its test against a snapshot of the test vendors, `cluster/custom/unittesting:TestReadAtThePin`, and [`script/archcheck`](https://github.com/thingfabric/go-fabric/tree/main/script/archcheck) `TestNoVendorsProducts` | a host generates its packages from its snapshot in a module of its own, and they compile and register; no id of one, of a cluster or an added element, is one of the Matter model's; the one definition the module has was read at the pin, so a lift fails until it is read again; no package states an element id under a vendor's prefix, nor a vendor's id outside the listed ones |
 | **Specification levels** | [`parity/levels/`](https://github.com/thingfabric/go-fabric/tree/main/parity/levels) (one file per Matter revision a matter.js release tag models, `make generate-levels`), [`script/levelgen`](https://github.com/thingfabric/go-fabric/tree/main/script/levelgen) (`schema/levels_gen.go`, `docs/reference/spec-levels.md`), the drift tests `schema/levels_test.go` and `examples/reference-bridge/surface_level_test.go`, and the chipdm level cross-check (`internal/chipdm` `TestChipDataModelLevels`, `make chipdm-check`) | which device types, clusters, features, attributes, commands and events exist at each level the surface's level policy composes at; the daemon at every level serves nothing the level does not know without a keep decision |
 | **matterjs-server test-porting register** | [`script/testparity/`](https://github.com/thingfabric/go-fabric/tree/main/script/testparity) (`matterjsserver_register.json` against the committed snapshot `matterjsserver_tests.json`, taken with `-server-snapshot` from `MATTERJS_SERVER_DIR` at `matterjsServerCommit`), rendered to [`notes/parity/matterjsserver_tests.md`](https://github.com/thingfabric/go-fabric/blob/main/notes/parity/matterjsserver_tests.md); the same `make testparity-check` | every test file of the matterjs-server parts the module ports ahead of matter.js (its camera stream management, its network topology, #380, two of its custom clusters' test files, #859 and #863) at the matterjs-server pin — `ported`, `partial`, `planned` or `excluded` (class `host-server` for a test of its WebSocket server, which is go-fabric-server's), with the `planned` count on a ratchet | since `v0.18.0` |
@@ -171,7 +171,21 @@ other `*_gen.go` tables), `script/clustergen` the cluster definitions under
 which clusters: `script/clustergen/clusters.go`), `script/devicegen` the
 device types under `device/` ([ADR 0018](adr/0018-device-layer-and-node-facade.md);
 which: `script/devicegen/devicetypes.go`, every other snapshot device type in
-its `excluded` list).
+its `excluded` list). All three read one ordered list, a snapshot for each
+Matter version the module defines (`script/versioninput`): a package has one
+set of Go types for all of them and one complete definition for each, and what
+two versions state alike is written once. The versions may not contradict each
+other in what a Go type can hold only once — an element of one name with two
+ids, a type of two shapes: the generator stops and names both. A payload the
+versions read differently has a decoder for each (`decode…AtV1_6`). The snapshot
+of 1.7 is `parity/schema.json` with the overlay of `parity/preview` merged in
+([the version in preview](chip-datamodel-crosscheck.md#the-version-in-preview)).
+A host names it with `surface.Matter17`, and `surface.Versions` states it as a
+preview. The generators write the identifiers only it has
+to `script/apidiff/preview`, where `make apidiff-check` finds what is no break
+(ADR 0039 decision 10). The values of
+1.6 are held to digests taken before the definitions were split by version
+(`cluster/spec/testdata`, `schema/testdata`, `device/testdata`).
 
 `make generate-matter-schema` does both halves. It builds `packages/model`
 at the checkout's HEAD, copies the extractor into the matter.js tree (so its
@@ -185,11 +199,34 @@ Afterwards, `go test ./schema/... ./node/...`:
 `TestMatterSchemaSnapshotHashMatchesEmbedded` fails when the generation half
 was skipped, and node's `TestServedClusterRevisionAndFeatureMap` flags every
 constructed server whose ClusterRevision or FeatureMap no longer matches the
-new snapshot — update the hand-stated revision constant to match.
+new snapshot.
 `go test ./script/clustergen/...` fails when a committed cluster definition
 is stale, and generates and compiles every cluster of the new snapshot;
 `go test ./script/devicegen/...` fails when a committed device file is stale
 or a new snapshot device type is in neither of its lists.
+
+What holds the two versions apart:
+
+- `cluster/spec`: a definition of 1.7 differs from that of 1.6 where the
+  overlay, a fill or a removal names the element, and nowhere else
+  (`TestTheNextVersionDiffersWhereItsOverlaySays`); a payload with a decoder for
+  each version is read by the presence and the bounds of its own
+  (`TestAPayloadOfTwoVersions`).
+- `endpoint`: no attribute, command or event that only another version has is
+  reachable, whatever server a host brings
+  (`TestAForeignElementIsNotReachable`).
+- `device` and `fabrictest`: every device type is built at 1.7 and serves that
+  version's definitions, and nodes and controllers of both versions are paired
+  in all four combinations (`TestTheNextVersionServesItsDefinitions`,
+  `TestTheNextVersionOnTheWire`).
+- `script/surfacecheck`: the reference daemon has a snapshot at 1.6 and one at
+  1.7, so a change says which version it moves.
+- `internal/chiptool`: the chip-tool suite, the Go-TH groups and the
+  certification families run against the daemon at 1.6 and at 1.7, each held to
+  fixtures of its own. The runs at 1.7 are shown and not required while it is a
+  preview ([status at 1.7](certifiability.md#status-at-matter-17)).
+- `script/aheadcheck`: each cluster and device type the overlay changes is a row
+  of the *Ahead of matter.js* register (`TestEveryPartOfThePreviewIsARow`).
 
 `make chipdm-check` ([ADR 0015](adr/0015-chip-data-model-read-at-run-time.md))
 compares the whole snapshot with connectedhomeip's `data_model/<version>`

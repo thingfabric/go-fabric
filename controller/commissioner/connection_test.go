@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/route"
 )
@@ -61,7 +62,7 @@ func (nullConn) Send(*net.UDPAddr, []byte) error { return nil }
 func newConnectionHarness(t *testing.T) *connectionHarness {
 	t.Helper()
 	clock := newFakeClock()
-	mgr, err := exchange.NewManager(nullConn{}, exchange.Config{Clock: clock})
+	mgr, err := exchange.NewManager(nullConn{}, exchange.Config{Version: versiontest.Profile(), Clock: clock})
 	if err != nil {
 		t.Fatal(err)
 	}

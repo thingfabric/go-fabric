@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/boolcfg"
 	def "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
@@ -34,7 +35,7 @@ func (d *holdingDelegate) CurrentSensitivityLevelChanged(context.Context, uint8)
 func TestWrittenSensitivityFollowsTheServersState(t *testing.T) {
 	t.Parallel()
 	d := &holdingDelegate{entered: make(chan struct{}), release: make(chan struct{})}
-	s, err := boolcfg.New(boolcfg.Config{Features: def.FeatureSensitivityLevel, SupportedSensitivityLevels: 4, Delegate: d})
+	s, err := boolcfg.New(boolcfg.Config{Version: versiontest.Profile(), Features: def.FeatureSensitivityLevel, SupportedSensitivityLevels: 4, Delegate: d})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -21,6 +21,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -192,7 +193,7 @@ func encodeClientRequest(t *testing.T, rec fixtureRecord) (got []byte, ok bool) 
 			t.Fatal(err)
 		}
 		attrs, events, filters, dvf := f.parts()
-		ReadRequest{AttributeRequests: attrs, EventRequests: events, EventFilters: filters, FabricFiltered: f.IsFabricFiltered, DataVersionFilters: dvf}.MarshalTLV(enc)
+		ReadRequest{AttributeRequests: attrs, EventRequests: events, EventFilters: filters, FabricFiltered: f.IsFabricFiltered, DataVersionFilters: dvf}.MarshalTLV(enc, versiontest.IM())
 	case "SubscribeRequest":
 		var f readingRequestJSON
 		if err := json.Unmarshal(rec.Fixture, &f); err != nil {
@@ -202,7 +203,7 @@ func encodeClientRequest(t *testing.T, rec fixtureRecord) (got []byte, ok bool) 
 		SubscribeRequest{
 			KeepSubscriptions: f.KeepSubscriptions, MinIntervalFloor: f.MinIntervalFloor, MaxIntervalCeiling: f.MaxIntervalCeiling,
 			AttributeRequests: attrs, EventRequests: events, EventFilters: filters, FabricFiltered: f.IsFabricFiltered, DataVersionFilters: dvf,
-		}.MarshalTLV(enc)
+		}.MarshalTLV(enc, versiontest.IM())
 	case "WriteRequest":
 		var f writeRequestJSON
 		if err := json.Unmarshal(rec.Fixture, &f); err != nil {
@@ -216,7 +217,7 @@ func encodeClientRequest(t *testing.T, rec fixtureRecord) (got []byte, ok bool) 
 			}
 			w.Writes = append(w.Writes, a)
 		}
-		w.MarshalTLV(enc, func(e *tlv.Encoder, tag tlv.Tag, v AttributeValue) error {
+		w.MarshalTLV(enc, versiontest.IM(), func(e *tlv.Encoder, tag tlv.Tag, v AttributeValue) error {
 			writeTLVStream(t, e, tag, v.Value.([]tlvStreamJSON))
 			return nil
 		})
@@ -227,7 +228,7 @@ func encodeClientRequest(t *testing.T, rec fixtureRecord) (got []byte, ok bool) 
 		if err := json.Unmarshal(rec.Fixture, &f); err != nil {
 			t.Fatal(err)
 		}
-		TimedRequest{TimeoutMs: f.Timeout}.MarshalTLV(enc)
+		TimedRequest{TimeoutMs: f.Timeout}.MarshalTLV(enc, versiontest.IM())
 	case "InvokeRequest":
 		var fx struct {
 			SuppressResponse bool `json:"suppressResponse"`
@@ -247,7 +248,7 @@ func encodeClientRequest(t *testing.T, rec fixtureRecord) (got []byte, ok bool) 
 		for _, r := range fx.InvokeRequests {
 			req.Invokes = append(req.Invokes, CommandInvocation{Path: ConcreteCommandPath{Endpoint: r.CommandPath.EndpointID, Cluster: r.CommandPath.ClusterID, Command: r.CommandPath.CommandID}})
 		}
-		MarshalInvokeRequestTLV(enc, req, func(*tlv.Encoder, tlv.Tag, any) {})
+		MarshalInvokeRequestTLV(enc, versiontest.IM(), req, func(*tlv.Encoder, tlv.Tag, any) {})
 	default:
 		return nil, false
 	}

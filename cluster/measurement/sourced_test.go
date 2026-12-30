@@ -13,6 +13,7 @@ import (
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // notifyingBool is a boolean reading that notifies its subscribers on
@@ -123,10 +124,10 @@ func TestSourcedServersEmitOncePerChange(t *testing.T) {
 		off   any
 	}{
 		{"BooleanState", contract.MeasurementContact, func(b contract.BoolMeasurementSource) (sourcedServer, error) {
-			return measurement.SourcedBooleanState(b)
+			return measurement.SourcedBooleanState(versiontest.Profile(), b)
 		}, bsdef.AttrStateValue, true, false},
 		{"OccupancySensing", contract.MeasurementOccupancy, func(b contract.BoolMeasurementSource) (sourcedServer, error) {
-			return measurement.SourcedOccupancy(b)
+			return measurement.SourcedOccupancy(versiontest.Profile(), b)
 		}, occdef.AttrOccupancy, uint8(occdef.OccupancyOccupied), uint8(0)},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -196,7 +197,7 @@ func TestSourcedBooleanStateStoresNothingAfterClose(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	src := &notifyingBool{class: contract.MeasurementContact, ok: true, sticky: true}
-	srv, err := measurement.SourcedBooleanState(src)
+	srv, err := measurement.SourcedBooleanState(versiontest.Profile(), src)
 	if err != nil {
 		t.Fatal(err)
 	}

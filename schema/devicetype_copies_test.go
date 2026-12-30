@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/schema"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestDeviceTypeAccessorsReturnCopies holds the device-type accessors to
@@ -17,7 +17,7 @@ import (
 func TestDeviceTypeAccessorsReturnCopies(t *testing.T) {
 	t.Parallel()
 	const dimmableLight datatype.DeviceTypeID = 0x0101
-	dt, ok := schema.DeviceTypeDefinitionOf(dimmableLight)
+	dt, ok := versiontest.Profile().DeviceTypeDefinitionOf(dimmableLight)
 	if !ok || len(dt.Requirements) == 0 || len(dt.Requirements[0].Requirements) == 0 {
 		t.Fatalf("DimmableLight: %+v, %v; want a definition with nested requirements", dt, ok)
 	}
@@ -25,27 +25,27 @@ func TestDeviceTypeAccessorsReturnCopies(t *testing.T) {
 	dt.Name = "changed"
 	dt.Requirements[0].Requirements[0].Name = "changed"
 	dt.Requirements[0].Conformance.Op = "changed"
-	again, _ := schema.DeviceTypeDefinitionOf(dimmableLight)
+	again, _ := versiontest.Profile().DeviceTypeDefinitionOf(dimmableLight)
 	if again.Name != name || again.Requirements[0].Requirements[0].Name != nested || again.Requirements[0].Conformance.Op == "changed" {
 		t.Error("a change to DeviceTypeDefinitionOf's result reached the table")
 	}
 
-	base := schema.BaseDeviceTypes()
+	base := versiontest.Profile().BaseDeviceTypes()
 	if len(base) == 0 {
 		t.Fatal("no base device type")
 	}
 	baseName := base[0].Name
 	base[0].Name = "changed"
 	base[0] = nil
-	if b := schema.BaseDeviceTypes(); b[0] == nil || b[0].Name != baseName {
+	if b := versiontest.Profile().BaseDeviceTypes(); b[0] == nil || b[0].Name != baseName {
 		t.Error("a change to BaseDeviceTypes' result reached the table")
 	}
 
 	const rootNode datatype.DeviceTypeID = 0x0016
-	if conds := schema.DeviceTypeConditions(rootNode); len(conds) > 0 {
+	if conds := versiontest.Profile().DeviceTypeConditions(rootNode); len(conds) > 0 {
 		first := conds[0]
 		conds[0] = "changed"
-		if schema.DeviceTypeConditions(rootNode)[0] != first {
+		if versiontest.Profile().DeviceTypeConditions(rootNode)[0] != first {
 			t.Error("a change to DeviceTypeConditions' result reached the table")
 		}
 	} else {
@@ -53,13 +53,13 @@ func TestDeviceTypeAccessorsReturnCopies(t *testing.T) {
 	}
 
 	const onOff datatype.ClusterID = 0x0006
-	features := schema.ClusterFeatures(onOff)
+	features := versiontest.Profile().ClusterFeatures(onOff)
 	if len(features) == 0 {
 		t.Fatal("OnOff has no feature")
 	}
 	first := features[0]
 	features[0].Name = "changed"
-	if schema.ClusterFeatures(onOff)[0] != first {
+	if versiontest.Profile().ClusterFeatures(onOff)[0] != first {
 		t.Error("a change to ClusterFeatures' result reached the table")
 	}
 }

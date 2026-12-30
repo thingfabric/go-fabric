@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/route"
 )
@@ -100,6 +101,9 @@ type Provider interface {
 	VerifyReachability(ctx context.Context) bool
 	// Limits are the peer's limits as they are now.
 	Limits() PeerLimits
+	// PeerVersion is the profile of the Matter version the peer's data is
+	// described in and its commands are read by, never nil.
+	PeerVersion() *schema.VersionProfile
 	// PeerAddress is the peer's address: of a PASE session one without a
 	// fabric, which every PASE session shares; false on an unsecured session.
 	// A report is matched to its subscription by this address and the
@@ -194,6 +198,12 @@ func (p *sessionProvider) PeerAddress() (exchange.PeerAddress, bool) {
 	return exchange.PeerAddress{FabricIndex: p.s.FabricIndex(), NodeID: p.s.PeerNodeID()}, true
 }
 
+// PeerVersion is of the SpecificationVersion the session's parameters state:
+// nothing else is known of the peer here.
+func (p *sessionProvider) PeerVersion() *schema.VersionProfile {
+	return schema.VersionProfileNearest(p.s.Parameters().SpecificationVersion)
+}
+
 func (p *sessionProvider) Session() *exchange.Session { return p.s }
 func (p *sessionProvider) Manager() *exchange.Manager { return p.mgr }
 
@@ -234,5 +244,6 @@ func (p peerProvider) Limits() PeerLimits {
 }
 
 func (p peerProvider) PeerAddress() (exchange.PeerAddress, bool) { return p.p.Address(), true }
+func (p peerProvider) PeerVersion() *schema.VersionProfile       { return p.p.Version() }
 func (p peerProvider) Session() *exchange.Session                { return p.p.NewestSession() }
 func (p peerProvider) Manager() *exchange.Manager                { return p.p.Exchanges() }

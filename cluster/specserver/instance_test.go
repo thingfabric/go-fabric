@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -150,10 +151,10 @@ func TestNewRejects(t *testing.T) {
 // limit pairs and the feature-gated enum values.
 func TestGeneratedPump(t *testing.T) {
 	t.Parallel()
-	if _, err := specserver.NewElements(pumpdef.Definition, specserver.Selection{Features: uint32(pumpdef.FeatureAutomatic)}); !errors.Is(err, spec.ErrFeatureSelection) {
+	if _, err := specserver.NewElements(pumpdef.Definition(versiontest.Profile()), specserver.Selection{Features: uint32(pumpdef.FeatureAutomatic)}); !errors.Is(err, spec.ErrFeatureSelection) {
 		t.Errorf("no control feature: %v", err)
 	}
-	inst, err := specserver.NewElements(pumpdef.Definition, specserver.Selection{
+	inst, err := specserver.NewElements(pumpdef.Definition(versiontest.Profile()), specserver.Selection{
 		Features:   uint32(pumpdef.FeatureConstantFlow | pumpdef.FeatureAutomatic),
 		Attributes: []datatype.AttributeID{pumpdef.AttrMinConstSpeed, pumpdef.AttrMaxConstSpeed},
 	})
@@ -168,11 +169,11 @@ func TestGeneratedPump(t *testing.T) {
 	if inst.Serves(pumpdef.AttrMinConstPressure) || inst.Serves(pumpdef.AttrAlarmMask) {
 		t.Error("an undeclared or deprecated attribute is served")
 	}
-	if inst.EnumSupported(pumpdef.OperationModeEnumDef, uint64(pumpdef.OperationModeMinimum)) {
+	if inst.EnumSupported(pumpdef.OperationModeEnumDef(versiontest.Profile()), uint64(pumpdef.OperationModeMinimum)) {
 		t.Error("Minimum needs SPD")
 	}
-	if !inst.EnumSupported(pumpdef.ControlModeEnumDef, uint64(pumpdef.ControlModeAutomatic)) ||
-		inst.EnumSupported(pumpdef.ControlModeEnumDef, 4) {
+	if !inst.EnumSupported(pumpdef.ControlModeEnumDef(versiontest.Profile()), uint64(pumpdef.ControlModeAutomatic)) ||
+		inst.EnumSupported(pumpdef.ControlModeEnumDef(versiontest.Profile()), 4) {
 		t.Error("ControlMode membership")
 	}
 	if inst.EventPriority(pumpdef.EventDryRunning) != contract.EventPriorityCritical {

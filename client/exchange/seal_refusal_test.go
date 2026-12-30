@@ -7,6 +7,7 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/message"
 )
 
@@ -16,7 +17,7 @@ import (
 // before anything is sealed, and nothing is sent.
 func TestSealRefusesSecuredExtensions(t *testing.T) {
 	t.Parallel()
-	m, conn, _ := newTestManager(t, Config{})
+	m, conn, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 	s, _ := newSecurePair(t, m, 0x0101, false)
 	proto := message.ProtocolHeader{Initiator: true, HasSecuredExt: true, SecuredExtension: []byte{1}}
 	if _, _, err := m.seal(s, proto, nil, 0); !errors.Is(err, message.ErrEncodeSecuredExtensions) {

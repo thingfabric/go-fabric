@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package audiooutput
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x050B
 	Name                         = "AudioOutput"
-	Revision  uint16             = 1
 )
 
 // Attribute ids.
@@ -78,12 +78,16 @@ func (v *OutputInfoStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// OutputInfoStructDef describes OutputInfoStruct.
-var OutputInfoStructDef = &spec.Struct{Name: "OutputInfoStruct", Fields: []spec.Field{
+var defOutputInfoStruct = &spec.Struct{Name: "OutputInfoStruct", Fields: []spec.Field{
 	{ID: 0, Name: "Index", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 1, Name: "OutputType", Type: spec.Type{Name: "OutputTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: OutputTypeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+	{ID: 1, Name: "OutputType", Type: spec.Type{Name: "OutputTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defOutputTypeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 	{ID: 2, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}}},
 }}
+
+// OutputInfoStructDef describes OutputInfoStruct in the Matter version of p.
+func OutputInfoStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defOutputInfoStruct, defOutputInfoStruct)
+}
 
 // OutputTypeEnum is the OutputTypeEnum enum8.
 type OutputTypeEnum uint8
@@ -98,8 +102,7 @@ const (
 	OutputTypeOther     OutputTypeEnum = 5 // M
 )
 
-// OutputTypeEnumDef describes OutputTypeEnum.
-var OutputTypeEnumDef = &spec.Enum{Name: "OutputTypeEnum", Bits: 8, Values: []spec.EnumValue{
+var defOutputTypeEnum = &spec.Enum{Name: "OutputTypeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Hdmi", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Bt", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Optical", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -107,6 +110,11 @@ var OutputTypeEnumDef = &spec.Enum{Name: "OutputTypeEnum", Bits: 8, Values: []sp
 	{Value: 4, Name: "Internal", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 5, Name: "Other", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// OutputTypeEnumDef describes OutputTypeEnum in the Matter version of p.
+func OutputTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defOutputTypeEnum, defOutputTypeEnum)
+}
 
 // SelectOutputRequest is the SelectOutput command payload.
 type SelectOutputRequest struct {
@@ -172,16 +180,15 @@ func decodeAttrOutputList(n spec.Node) (any, error) {
 	return spec.List[OutputInfoStruct](v), err
 }
 
-// Definition is the AudioOutput cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 1,
 	Features: []spec.Feature{
 		{Name: "NU", Title: "NameUpdates", Bit: 0, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrOutputList, Name: "OutputList",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "OutputInfoStruct", Kind: spec.KindStruct, Struct: OutputInfoStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "OutputInfoStruct", Kind: spec.KindStruct, Struct: defOutputInfoStruct}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodeAttrOutputList,
@@ -218,4 +225,19 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the AudioOutput cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		at = atV1_6
+	case "1.7":
+		at = atV1_7
+	}
+	return at
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

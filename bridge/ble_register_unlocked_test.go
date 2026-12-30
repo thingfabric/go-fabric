@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/ble/bletest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // slowGATT is a GATT peripheral whose platform takes its time to register
@@ -63,7 +64,7 @@ func TestStartBLERegistersWithoutTheLock(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			p := &bletest.Peripheral{Address: "C0:FF:EE:00:01:01"}
 			g := newSlowGATT(p.Radio(), true)
-			h := newConnHarness(t, Config{Listen: "127.0.0.1:0", GATT: g})
+			h := newConnHarness(t, Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0", GATT: g})
 			started := make(chan error, 1)
 			go func() { started <- h.bridge.StartBLE(context.Background(), bleWindow) }()
 			<-g.entered
@@ -85,7 +86,7 @@ func TestStartBLERegistersWithoutTheLock(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			p := &bletest.Peripheral{Address: "C0:FF:EE:00:01:02"}
 			g := newSlowGATT(p.Radio(), false)
-			h := newConnHarness(t, Config{Listen: "127.0.0.1:0", GATT: g})
+			h := newConnHarness(t, Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0", GATT: g})
 			started := make(chan error, 1)
 			go func() { started <- h.bridge.StartBLE(context.Background(), bleWindow) }()
 			<-g.entered
@@ -116,7 +117,7 @@ func TestStartBLERegistersWithoutTheLock(t *testing.T) {
 			p := &bletest.Peripheral{Address: "C0:FF:EE:00:01:03", Discriminator: 3840, VendorID: 0xFFF1, ProductID: 0x8001}
 			g := newSlowGATT(p.Radio(), true)
 			close(g.release)
-			h := newConnHarness(t, Config{Listen: "127.0.0.1:0", GATT: g})
+			h := newConnHarness(t, Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0", GATT: g})
 			g.during = func(ctx context.Context) {
 				if err := h.bridge.WithdrawBLE(ctx); err != nil {
 					t.Errorf("WithdrawBLE from inside RegisterService: %v", err)

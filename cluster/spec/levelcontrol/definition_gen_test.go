@@ -15,7 +15,9 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 var _ = spec.Register
@@ -24,37 +26,43 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	spectest.CheckDefinition(t, Definition)
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckDefinition(t, p, Definition(p))
+	}
 }
 
 // TestConstantsMatchTheDefinition holds the generated constants
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckFeatures[Feature](t, Definition, FeatureOnOff, FeatureLighting, FeatureFrequency)
-	for _, f := range []spec.FeatureBit{FeatureOnOff, FeatureLighting, FeatureFrequency} {
-		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
-			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckFeatures[Feature](t, Definition(p), FeatureOnOff, FeatureLighting, FeatureFrequency)
+		for _, f := range []spec.FeatureBit{FeatureOnOff, FeatureLighting, FeatureFrequency} {
+			if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+				t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+			}
 		}
+		spectest.CheckEnum[MoveModeEnum](t, MoveModeEnumDef(p), MoveModeUp, MoveModeDown)
+		spectest.CheckBitmap[OptionsBitmap](t, OptionsBitmapDef(p), OptionsExecuteIfOff, OptionsCoupleColorTempToLevel)
+		spectest.CheckEnum[StepModeEnum](t, StepModeEnumDef(p), StepModeUp, StepModeDown)
 	}
-	spectest.CheckEnum[MoveModeEnum](t, MoveModeEnumDef, MoveModeUp, MoveModeDown)
-	spectest.CheckBitmap[OptionsBitmap](t, OptionsBitmapDef, OptionsExecuteIfOff, OptionsCoupleColorTempToLevel)
-	spectest.CheckEnum[StepModeEnum](t, StepModeEnumDef, StepModeUp, StepModeDown)
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	spectest.RoundTripCommand(t, Definition, CmdMoveToLevel, spec.Request, MoveToLevelRequest{Level: uint8(1), TransitionTime: spec.ValueOf(uint16(1)), OptionsMask: OptionsBitmap(1 << 0), OptionsOverride: OptionsBitmap(1 << 0)})
-	spectest.RoundTripCommand(t, Definition, CmdMove, spec.Request, MoveRequest{MoveMode: MoveModeEnum(0), Rate: spec.ValueOf(uint8(1)), OptionsMask: OptionsBitmap(1 << 0), OptionsOverride: OptionsBitmap(1 << 0)})
-	spectest.RoundTripCommand(t, Definition, CmdStep, spec.Request, StepRequest{StepMode: StepModeEnum(0), StepSize: uint8(1), TransitionTime: spec.ValueOf(uint16(1)), OptionsMask: OptionsBitmap(1 << 0), OptionsOverride: OptionsBitmap(1 << 0)})
-	spectest.RoundTripCommand(t, Definition, CmdStop, spec.Request, StopRequest{OptionsMask: OptionsBitmap(1 << 0), OptionsOverride: OptionsBitmap(1 << 0)})
-	spectest.RoundTripCommand(t, Definition, CmdMoveToLevelWithOnOff, spec.Request, MoveToLevelWithOnOffRequest{Level: uint8(1), TransitionTime: spec.ValueOf(uint16(1)), OptionsMask: OptionsBitmap(1 << 0), OptionsOverride: OptionsBitmap(1 << 0)})
-	spectest.RoundTripCommand(t, Definition, CmdMoveWithOnOff, spec.Request, MoveWithOnOffRequest{MoveMode: MoveModeEnum(0), Rate: spec.ValueOf(uint8(1)), OptionsMask: OptionsBitmap(1 << 0), OptionsOverride: OptionsBitmap(1 << 0)})
-	spectest.RoundTripCommand(t, Definition, CmdStepWithOnOff, spec.Request, StepWithOnOffRequest{StepMode: StepModeEnum(0), StepSize: uint8(1), TransitionTime: spec.ValueOf(uint16(1)), OptionsMask: OptionsBitmap(1 << 0), OptionsOverride: OptionsBitmap(1 << 0)})
-	spectest.RoundTripCommand(t, Definition, CmdStopWithOnOff, spec.Request, StopWithOnOffRequest{OptionsMask: OptionsBitmap(1 << 0), OptionsOverride: OptionsBitmap(1 << 0)})
-	spectest.RoundTripCommand(t, Definition, CmdMoveToClosestFrequency, spec.Request, MoveToClosestFrequencyRequest{Frequency: uint16(1)})
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.RoundTripCommand(t, Definition(p), CmdMoveToLevel, spec.Request, MoveToLevelRequest{Level: uint8(1), TransitionTime: spec.ValueOf(uint16(1)), OptionsMask: OptionsBitmap(1 << 0), OptionsOverride: OptionsBitmap(1 << 0)})
+		spectest.RoundTripCommand(t, Definition(p), CmdMove, spec.Request, MoveRequest{MoveMode: MoveModeEnum(0), Rate: spec.ValueOf(uint8(1)), OptionsMask: OptionsBitmap(1 << 0), OptionsOverride: OptionsBitmap(1 << 0)})
+		spectest.RoundTripCommand(t, Definition(p), CmdStep, spec.Request, StepRequest{StepMode: StepModeEnum(0), StepSize: uint8(1), TransitionTime: spec.ValueOf(uint16(1)), OptionsMask: OptionsBitmap(1 << 0), OptionsOverride: OptionsBitmap(1 << 0)})
+		spectest.RoundTripCommand(t, Definition(p), CmdStop, spec.Request, StopRequest{OptionsMask: OptionsBitmap(1 << 0), OptionsOverride: OptionsBitmap(1 << 0)})
+		spectest.RoundTripCommand(t, Definition(p), CmdMoveToLevelWithOnOff, spec.Request, MoveToLevelWithOnOffRequest{Level: uint8(1), TransitionTime: spec.ValueOf(uint16(1)), OptionsMask: OptionsBitmap(1 << 0), OptionsOverride: OptionsBitmap(1 << 0)})
+		spectest.RoundTripCommand(t, Definition(p), CmdMoveWithOnOff, spec.Request, MoveWithOnOffRequest{MoveMode: MoveModeEnum(0), Rate: spec.ValueOf(uint8(1)), OptionsMask: OptionsBitmap(1 << 0), OptionsOverride: OptionsBitmap(1 << 0)})
+		spectest.RoundTripCommand(t, Definition(p), CmdStepWithOnOff, spec.Request, StepWithOnOffRequest{StepMode: StepModeEnum(0), StepSize: uint8(1), TransitionTime: spec.ValueOf(uint16(1)), OptionsMask: OptionsBitmap(1 << 0), OptionsOverride: OptionsBitmap(1 << 0)})
+		spectest.RoundTripCommand(t, Definition(p), CmdStopWithOnOff, spec.Request, StopWithOnOffRequest{OptionsMask: OptionsBitmap(1 << 0), OptionsOverride: OptionsBitmap(1 << 0)})
+		spectest.RoundTripCommand(t, Definition(p), CmdMoveToClosestFrequency, spec.Request, MoveToClosestFrequencyRequest{Frequency: uint16(1)})
+	}
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -75,7 +83,7 @@ func TestTypedServer(t *testing.T) {
 	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
 		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
-	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +92,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("the typed server does not hold its server")
 	}
 	// A server of another cluster is refused, never typed as this one.
-	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +165,7 @@ func TestTypedServer(t *testing.T) {
 	stored := sample.AttributeValues()
 	var device State
 	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
-	peer, absent := StateFrom(spectest.WireValues(t, stored))
+	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.7")), stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
 	// FromAttributeValues reads but does not store fails here.

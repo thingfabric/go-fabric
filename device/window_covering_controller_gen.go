@@ -13,45 +13,47 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// WindowCoveringController device type identity: 0x0203, revision 5.
-const (
-	WindowCoveringControllerID       datatype.DeviceTypeID = 0x0203
-	WindowCoveringControllerRevision uint16                = 5
-)
+// WindowCoveringControllerID is the id of the WindowCoveringController device type.
+const WindowCoveringControllerID datatype.DeviceTypeID = 0x0203
 
-// WindowCoveringControllerType returns the WindowCoveringController device type, matter.js's packages/node/src/devices/window-covering-controller.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#windowcoveringcontroller. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func WindowCoveringControllerType() *Type { return typeWindowCoveringController.clone() }
+// WindowCoveringControllerType returns the WindowCoveringController device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/window-covering-controller.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#windowcoveringcontroller. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func WindowCoveringControllerType(p *schema.VersionProfile) *Type {
+	return typeAt(p, WindowCoveringControllerID)
+}
 
-// typeWindowCoveringController holds [WindowCoveringControllerType]'s cluster requirements.
-var typeWindowCoveringController = Type{
-	ID: WindowCoveringControllerID, Name: "WindowCoveringController", Revision: WindowCoveringControllerRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x001E, Name: "Binding", Conformance: "Simple & Client",
-			Mandatory:    true,
-			BaseMandated: true,
-			Definition:   bindingdef.Definition,
+// typeWindowCoveringController is [WindowCoveringControllerType] in Matter 1.6, 1.7: revision 5.
+func typeWindowCoveringController(p *schema.VersionProfile) Type {
+	return Type{
+		ID: WindowCoveringControllerID, Name: "WindowCoveringController", Revision: 5,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x001E, Name: "Binding", Conformance: "Simple & Client",
+				Mandatory:    true,
+				BaseMandated: true,
+				Definition:   bindingdef.Definition(p),
+			},
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "O",
+				Definition: identifydef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "O",
-			Definition: identifydef.Definition,
+		Clients: []ClusterRequirement{
+			{
+				ID: 0x0102, Name: "WindowCovering", Conformance: "M",
+				Mandatory: true,
+			},
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "O",
+			},
+			{
+				ID: 0x0004, Name: "Groups", Conformance: "Active, O",
+			},
 		},
-	},
-	Clients: []ClusterRequirement{
-		{
-			ID: 0x0102, Name: "WindowCovering", Conformance: "M",
-			Mandatory: true,
-		},
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "O",
-		},
-		{
-			ID: 0x0004, Name: "Groups", Conformance: "Active, O",
-		},
-	},
+	}
 }
 
 // WindowCoveringController is an endpoint of the WindowCoveringController device type.

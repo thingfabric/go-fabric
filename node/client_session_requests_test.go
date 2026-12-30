@@ -28,6 +28,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -111,7 +112,7 @@ func aclChunk(t *testing.T, more bool, replace spec.List[acdef.AccessControlEntr
 	} else {
 		req.Writes = []im.AttributeWrite{{Path: path, Value: im.AttributeValue{Value: replace}}}
 	}
-	return encodeRequest(t, func(e *tlv.Encoder) { req.MarshalTLV(e, wire.AttributeValueWriter) })
+	return encodeRequest(t, func(e *tlv.Encoder) { req.MarshalTLV(e, versiontest.IM(), wire.AttributeValueWriter) })
 }
 
 func entryFor(privilege acdef.AccessControlEntryPrivilegeEnum, subject uint64) acdef.AccessControlEntryStruct {
@@ -227,9 +228,9 @@ func TestAttestationOnAClientSession(t *testing.T) {
 func TestTimedInteractionOnAClientSession(t *testing.T) {
 	site, p, _ := controllerOnClientSession(t)
 	pr := fabrictestseam.PairOf(p).Peer()
-	timed := encodeRequest(t, func(e *tlv.Encoder) { im.TimedRequest{TimeoutMs: 500}.MarshalTLV(e) })
+	timed := encodeRequest(t, func(e *tlv.Encoder) { im.TimedRequest{TimeoutMs: 500}.MarshalTLV(e, versiontest.IM()) })
 	arm := encodeRequest(t, func(e *tlv.Encoder) {
-		im.MarshalInvokeRequestTLV(e, im.InvokeRequest{TimedRequest: true, Invokes: []im.CommandInvocation{{
+		im.MarshalInvokeRequestTLV(e, versiontest.IM(), im.InvokeRequest{TimedRequest: true, Invokes: []im.CommandInvocation{{
 			Path:   im.ConcreteCommandPath{Cluster: gcdef.ClusterID, Command: gcdef.CmdArmFailSafe},
 			Fields: gcdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60, Breadcrumb: 3},
 		}}}, wire.CommandFieldsWriter)

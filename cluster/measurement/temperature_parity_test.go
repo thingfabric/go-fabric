@@ -20,6 +20,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/measurement"
 	"thingfabric.dev/go-fabric/datatype"
@@ -35,7 +36,7 @@ import (
 // "application").
 func TestParityMatterJS_TempServer_ClusterID(t *testing.T) {
 	t.Parallel()
-	s := mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Source: fakeFloat{val: 20.0, obs: true}}))
+	s := mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Version: versiontest.Profile(), Source: fakeFloat{val: 20.0, obs: true}}))
 	const wantID datatype.ClusterID = 0x0402
 	if got := s.MatterDescribe().ID; got != wantID {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, wantID)
@@ -48,7 +49,7 @@ func TestParityMatterJS_TempServer_ClusterID(t *testing.T) {
 // temperature-measurement.element.ts:14 (ClusterRevision default: 6).
 func TestParityMatterJS_TempServer_Revision6(t *testing.T) {
 	t.Parallel()
-	s := mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Source: fakeFloat{val: 20.0, obs: true}}))
+	s := mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Version: versiontest.Profile(), Source: fakeFloat{val: 20.0, obs: true}}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFD) // ClusterRevision
 	if !ok {
 		t.Fatal("ClusterRevision: ok=false")
@@ -82,7 +83,7 @@ func TestParityMatterJS_TempServer_MeasuredValueEncoding(t *testing.T) {
 	for _, tc := range cases {
 		t.Run("", func(t *testing.T) {
 			t.Parallel()
-			s := mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Source: fakeFloat{val: tc.celsius, obs: true}}))
+			s := mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Version: versiontest.Profile(), Source: fakeFloat{val: tc.celsius, obs: true}}))
 			v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 			if !ok {
 				t.Fatal("MeasuredValue: ok=false")
@@ -103,7 +104,7 @@ func TestParityMatterJS_TempServer_MeasuredValueEncoding(t *testing.T) {
 // packages/model/src/standard/elements/temperature-measurement.element.ts:15-18.
 func TestParityMatterJS_TempServer_NullOnUnavailable(t *testing.T) {
 	t.Parallel()
-	s := mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Source: fakeFloat{val: 0, obs: false}})) // obs=false → unavailable
+	s := mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Version: versiontest.Profile(), Source: fakeFloat{val: 0, obs: false}})) // obs=false → unavailable
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if !ok {
 		t.Fatal("MeasuredValue unavailable: ok=false, want true (null-capable attribute)")
@@ -120,7 +121,7 @@ func TestParityMatterJS_TempServer_NullOnUnavailable(t *testing.T) {
 // kMaxMeasuredValueRange, src/app/clusters/temperature-measurement-server/TemperatureMeasurementCluster.cpp:27-28.
 func TestParityMatterJS_TempServer_SaturationHighAtSpecCeiling(t *testing.T) {
 	t.Parallel()
-	s := mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Source: fakeFloat{val: 5000.0, obs: true}}))
+	s := mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Version: versiontest.Profile(), Source: fakeFloat{val: 5000.0, obs: true}}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if !ok {
 		t.Fatal("ok=false for saturated high")
@@ -138,7 +139,7 @@ func TestParityMatterJS_TempServer_SaturationHighAtSpecCeiling(t *testing.T) {
 // TemperatureMeasurementCluster.cpp:26 kMinMeasuredValueRange=-27315.
 func TestParityMatterJS_TempServer_SaturationLowAtAbsoluteZero(t *testing.T) {
 	t.Parallel()
-	s := mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Source: fakeFloat{val: -500.0, obs: true}}))
+	s := mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Version: versiontest.Profile(), Source: fakeFloat{val: -500.0, obs: true}}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if !ok {
 		t.Fatal("ok=false for saturated low")
@@ -156,7 +157,7 @@ func TestParityMatterJS_TempServer_SaturationLowAtAbsoluteZero(t *testing.T) {
 // constraint "-27315 to 32766" (temperature-measurement.element.ts:19-22).
 func TestParityMatterJS_TempServer_MinMeasuredValue(t *testing.T) {
 	t.Parallel()
-	s := mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Source: fakeFloat{val: 20.0, obs: true}}))
+	s := mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Version: versiontest.Profile(), Source: fakeFloat{val: 20.0, obs: true}}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)
 	if !ok {
 		t.Fatal("MinMeasuredValue: ok=false")
@@ -173,7 +174,7 @@ func TestParityMatterJS_TempServer_MinMeasuredValue(t *testing.T) {
 // "min minMeasuredValue + 1" (temperature-measurement.element.ts:23-26).
 func TestParityMatterJS_TempServer_MaxMeasuredValue(t *testing.T) {
 	t.Parallel()
-	s := mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Source: fakeFloat{val: 20.0, obs: true}}))
+	s := mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Version: versiontest.Profile(), Source: fakeFloat{val: 20.0, obs: true}}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002)
 	if !ok {
 		t.Fatal("MaxMeasuredValue: ok=false")
@@ -190,7 +191,7 @@ func TestParityMatterJS_TempServer_MaxMeasuredValue(t *testing.T) {
 // are R (read) with no W (write) access.
 func TestParityMatterJS_TempServer_WriteAlwaysErrors(t *testing.T) {
 	t.Parallel()
-	s := mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Source: fakeFloat{val: 20.0, obs: true}}))
+	s := mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Version: versiontest.Profile(), Source: fakeFloat{val: 20.0, obs: true}}))
 	if _, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, int16(2000)); err == nil {
 		t.Error("MatterWrite on read-only cluster: expected error, got nil")
 	}
@@ -203,7 +204,7 @@ func TestParityMatterJS_TempServer_WriteAlwaysErrors(t *testing.T) {
 // defined (accepted command list empty).
 func TestParityMatterJS_TempServer_InvokeAlwaysErrors(t *testing.T) {
 	t.Parallel()
-	s := mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Source: fakeFloat{val: 20.0, obs: true}}))
+	s := mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Version: versiontest.Profile(), Source: fakeFloat{val: 20.0, obs: true}}))
 	if _, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil); err == nil {
 		t.Error("MatterInvoke on cluster with no commands: expected error, got nil")
 	}
@@ -217,7 +218,7 @@ func TestParityMatterJS_TempServer_InvokeAlwaysErrors(t *testing.T) {
 // uint16 (default 0).
 func TestParityMatterJS_TempServer_Tolerance(t *testing.T) {
 	t.Parallel()
-	s := mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Source: fakeFloat{val: 20.0, obs: true}}))
+	s := mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Version: versiontest.Profile(), Source: fakeFloat{val: 20.0, obs: true}}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003)
 	if !ok {
 		t.Fatal("Tolerance: ok=false")
@@ -244,7 +245,7 @@ func TestParityMatterJS_TempServer_Tolerance(t *testing.T) {
 // at 2fc8945be.
 func TestParityMatterJS_TempServer_NullableInt16_WireContract(t *testing.T) {
 	t.Parallel()
-	s := mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Source: fakeFloat{val: 0, obs: false}}))
+	s := mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Version: versiontest.Profile(), Source: fakeFloat{val: 0, obs: false}}))
 
 	// Contract part 1: (nil, true) must be returned — not (nil, false).
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)

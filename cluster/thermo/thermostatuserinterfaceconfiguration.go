@@ -16,6 +16,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -43,6 +45,9 @@ import (
 
 // ThermostatUIConfig carries the construction parameters.
 type ThermostatUIConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// TemperatureDisplayMode is the initial display unit; nil takes it
 	// from UnitLocalization, else Celsius, matter.js's fallback.
 	TemperatureDisplayMode *tsuic.TemperatureDisplayModeEnum
@@ -148,6 +153,9 @@ func (p persistingSink) MatterWriteAttribute(ctx context.Context, attrID datatyp
 // else from UnitLocalization, else Celsius; KeypadLockout as stored in
 // Settings, else as configured, else NoLockout.
 func NewThermostatUserInterfaceConfiguration(cfg ThermostatUIConfig) (*ThermostatUIServer, error) {
+	if err := versiondef.Check(cfg.Version, "thermo.ThermostatUIConfig"); err != nil {
+		return nil, err
+	}
 	display := tsuic.TemperatureDisplayModeCelsius
 	switch {
 	case cfg.TemperatureDisplayMode != nil:
@@ -196,7 +204,7 @@ func NewThermostatUserInterfaceConfiguration(cfg ThermostatUIConfig) (*Thermosta
 		sc.Sink = persistingSink{next: cfg.Sink, keypad: t.keypad}
 		sc.AroundStore = t.aroundStore
 	}
-	srv, err := specserver.New(tsuic.Definition, opts, sc)
+	srv, err := specserver.New(tsuic.Definition(cfg.Version), opts, sc)
 	if err != nil {
 		return nil, fmt.Errorf("thermostatuserinterfaceconfiguration: %w", err)
 	}

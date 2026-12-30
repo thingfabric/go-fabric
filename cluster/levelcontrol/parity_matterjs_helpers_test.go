@@ -22,6 +22,7 @@ import (
 	"time"
 
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
@@ -88,7 +89,7 @@ func newNodeLight(t *testing.T, o nodeLightOptions) *nodeLight {
 	}
 	d := newDevice(o.level, o.on)
 	d.onLevel, d.options = o.onLevel, o.options
-	onOffSrv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Initial: onoffdef.Patch{OnOff: new(o.on)}, Bridged: true, TimeSource: site.Clock()})
+	onOffSrv, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting, Initial: onoffdef.Patch{OnOff: new(o.on)}, Bridged: true, TimeSource: site.Clock()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +106,7 @@ func newNodeLight(t *testing.T, o nodeLightOptions) *nodeLight {
 		}
 		l.color, tr.ColorTemperature, deviceType = color, color, deviceTypeColorTemperatureLight
 	}
-	l.srv = mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: d, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, Transitions: tr}))
+	l.srv = mustServer(levelcontrol.New(levelcontrol.PortConfig{Version: versiontest.Profile(), Source: d, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, Transitions: tr}))
 	servers = append(servers, l.srv)
 	if l.color != nil {
 		servers = append(servers, l.color)

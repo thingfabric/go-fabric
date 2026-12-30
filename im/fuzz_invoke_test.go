@@ -8,6 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -72,7 +73,7 @@ func FuzzUnmarshalSubscribeRequest(f *testing.F) {
 // to bytes that decode to the same timeout.
 func FuzzTimedRequest(f *testing.F) {
 	seed := tlv.NewEncoder()
-	im.TimedRequest{TimeoutMs: 1000}.MarshalTLV(seed)
+	im.TimedRequest{TimeoutMs: 1000}.MarshalTLV(seed, versiontest.IM())
 	b, _ := seed.Bytes()
 	f.Add(b)
 	f.Add([]byte{})
@@ -84,7 +85,7 @@ func FuzzTimedRequest(f *testing.F) {
 			return
 		}
 		enc := tlv.NewEncoder()
-		req.MarshalTLV(enc)
+		req.MarshalTLV(enc, versiontest.IM())
 		out, err := enc.Bytes()
 		if err != nil {
 			t.Fatal(err)
@@ -100,7 +101,7 @@ func FuzzTimedRequest(f *testing.F) {
 // sends between report chunks and after a timed request.
 func FuzzStatusResponse(f *testing.F) {
 	seed := tlv.NewEncoder()
-	im.StatusResponse{Status: contract.StatusSuccess}.MarshalTLV(seed)
+	im.StatusResponse{Status: contract.StatusSuccess}.MarshalTLV(seed, versiontest.IM())
 	b, _ := seed.Bytes()
 	f.Add(b)
 	f.Add([]byte{})
@@ -111,7 +112,7 @@ func FuzzStatusResponse(f *testing.F) {
 			return
 		}
 		enc := tlv.NewEncoder()
-		sr.MarshalTLV(enc)
+		sr.MarshalTLV(enc, versiontest.IM())
 		out, err := enc.Bytes()
 		if err != nil {
 			t.Fatal(err)

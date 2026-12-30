@@ -29,8 +29,9 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
-	"thingfabric.dev/go-fabric/schema"
+	"thingfabric.dev/go-fabric/surface"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -64,7 +65,7 @@ import (
 func TestFabricSensitiveFieldsWithheldFromOtherFabrics(t *testing.T) {
 	t.Parallel()
 	site := quietSite(t)
-	messages, err := core.NewMessages(core.MessagesConfig{Presenter: fsPresenter{}})
+	messages, err := core.NewMessages(core.MessagesConfig{Version: versiontest.Profile(), Presenter: fsPresenter{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,8 +82,8 @@ func TestFabricSensitiveFieldsWithheldFromOtherFabrics(t *testing.T) {
 		},
 		Prepare: func(n *node.Node) {
 			ctx := context.Background()
-			for _, ty := range device.Types() {
-				dev, err := device.New(context.Background(), ty, device.Options{StableKey: endpoint.StringKey("fs:" + ty.Name), Name: ty.Name, Logger: slog.New(slog.DiscardHandler)})
+			for _, ty := range device.Types(versiontest.Profile()) {
+				dev, err := device.New(context.Background(), ty, device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("fs:" + ty.Name), Name: ty.Name, Logger: slog.New(slog.DiscardHandler)})
 				if err != nil {
 					refused++ // a type whose defaults need the host's declarations
 					continue
@@ -98,7 +99,7 @@ func TestFabricSensitiveFieldsWithheldFromOtherFabrics(t *testing.T) {
 				fabrictest.Endpoint("fs:messages", 0x0028, messages),
 				// Air Quality Sensor, the bridged device the reference
 				// bridge serves its ecosystem directory on.
-				fabrictest.Endpoint("fs:ecosystem", 0x002C, mustNew(node.NewEcosystemInformation(fsEcosystem{}))),
+				fabrictest.Endpoint("fs:ecosystem", 0x002C, mustNew(node.NewEcosystemInformation(versiontest.Current, fsEcosystem{}))),
 			} {
 				if err := n.Aggregator().Add(ctx, ep); err != nil {
 					t.Errorf("aggregator: %v", err)
@@ -129,7 +130,7 @@ func TestFabricSensitiveFieldsWithheldFromOtherFabrics(t *testing.T) {
 	stubDispatcher := endpoint.NewTopologyDispatcher(stubs)
 	for _, ep := range stubs.Endpoints {
 		for _, srv := range endpoint.ClusterServers(ep) {
-			for _, l := range spectest.FabricSensitiveLists(spec.Lookup(srv.MatterDescribe().ID)) {
+			for _, l := range spectest.FabricSensitiveLists(spec.DefinitionsOf(versiontest.Profile()).Cluster(srv.MatterDescribe().ID)) {
 				if answersRead(srv, l.Attribute.ID) {
 					targets = append(targets, target{stubDispatcher, ep.ID, srv, l})
 				}
@@ -138,7 +139,7 @@ func TestFabricSensitiveFieldsWithheldFromOtherFabrics(t *testing.T) {
 	}
 	for _, ep := range topo.Endpoints {
 		for _, srv := range endpoint.ClusterServers(ep) {
-			def := spec.Lookup(srv.MatterDescribe().ID)
+			def := spec.DefinitionsOf(versiontest.Profile()).Cluster(srv.MatterDescribe().ID)
 			if def == nil {
 				continue // no generated definition: no field marks to read
 			}
@@ -190,8 +191,8 @@ func TestFabricSensitiveFieldsWithheldFromOtherFabrics(t *testing.T) {
 	// checked (script/fabricscopecheck holds the selection to the
 	// snapshot's ten lists with fabric-sensitive entry fields and six
 	// fabric-sensitive lists).
-	for id := range schema.Clusters() {
-		def := spec.Lookup(id)
+	for id := range versiontest.Profile().Clusters() {
+		def := spec.DefinitionsOf(versiontest.Profile()).Cluster(id)
 		if def == nil {
 			continue
 		}
@@ -270,13 +271,13 @@ var populate = map[string]func(ep datatype.EndpointNumber, srv contract.ClusterS
 	"0x0065/0x0000": joinGroupcast,
 	// ICDManagement RegisteredClients: fabric 1 registers a client.
 	"0x0046/0x0003": func(ep datatype.EndpointNumber, srv contract.ClusterServer) error {
-		return invokeGenerated(ep, srv, icddef.Definition, icddef.CmdRegisterClient, icddef.RegisterClientRequest{
+		return invokeGenerated(ep, srv, icddef.Definition(versiontest.Profile()), icddef.CmdRegisterClient, icddef.RegisterClientRequest{
 			CheckInNodeId: 0x1122, MonitoredSubject: 0x3344, Key: make([]byte, 16), ClientType: icddef.ClientTypePermanent,
 		})
 	},
 	// Messages: fabric 1 presents one.
 	"0x0097/0x0000": func(ep datatype.EndpointNumber, srv contract.ClusterServer) error {
-		return invokeGenerated(ep, srv, messagesdef.Definition, messagesdef.CmdPresentMessagesRequest, messagesdef.PresentMessagesRequestRequest{
+		return invokeGenerated(ep, srv, messagesdef.Definition(versiontest.Profile()), messagesdef.CmdPresentMessagesRequest, messagesdef.PresentMessagesRequestRequest{
 			MessageId: make([]byte, 16), Priority: messagesdef.MessagePriorityMedium,
 			StartTime: spec.Nullable[uint32]{Null: true}, Duration: spec.Nullable[uint64]{Null: true}, MessageText: "of fabric 1",
 		})
@@ -336,7 +337,7 @@ func (s scopeStub) MatterRead(ctx context.Context, attr datatype.AttributeID) (a
 	case attr == 0xFFFC:
 		return uint32(0), true
 	case attr == 0xFFFD:
-		rev, _ := schema.ClusterRevision(s.cluster)
+		rev, _ := versiontest.Profile().ClusterRevision(s.cluster)
 		return rev, true
 	}
 	return nil, false
@@ -386,10 +387,11 @@ func scopeStubTopology() *endpoint.Topology {
 		{0x0801, []datatype.AttributeID{0x0001, 0x0003}}, // TlsCertificateManagement.ProvisionedRoot/ClientCertificates
 		{0x0802, []datatype.AttributeID{0x0001}},         // TlsClientManagement.ProvisionedEndpoints
 	}
-	topo := &endpoint.Topology{}
+	topo := &endpoint.Topology{Version: versiontest.Profile()}
 	for i, s := range stubs {
 		topo.Endpoints = append(topo.Endpoints, &endpoint.Endpoint{
-			ID: datatype.EndpointNumber(i + 1), DeviceType: 0x0016, SourceKey: endpoint.StringKey(fmt.Sprintf("stub:%d", i)),
+			Version: versiontest.Profile(),
+			ID:      datatype.EndpointNumber(i + 1), DeviceType: 0x0016, SourceKey: endpoint.StringKey(fmt.Sprintf("stub:%d", i)),
 			Scope: "s", Source: scopeStubSource{s},
 		})
 	}

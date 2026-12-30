@@ -59,14 +59,15 @@ var qualities = []struct {
 	{"atomic", func(q spec.Quality) bool { return q.Atomic }},
 }
 
-// CheckDefinition holds def against the snapshot entry of its cluster:
+// CheckDefinition holds def, the definition of the Matter version p, against
+// the entry of its cluster in the snapshot of that version:
 // identity, revision and base, every feature's bit, title and conformance,
 // and every attribute's, command's and event's id, name, conformance,
 // access, quality, constraint, priority and response — and no element either side
 // lacks.
-func CheckDefinition(tb testing.TB, def *spec.Cluster) {
+func CheckDefinition(tb testing.TB, p *schema.VersionProfile, def *spec.Cluster) {
 	tb.Helper()
-	checkDefinition(tb, def, paritytest.ClusterSnapshot(tb, def.ID))
+	checkDefinition(tb, def, paritytest.ClusterSnapshotAt(tb, p, def.ID))
 }
 
 // CheckCustomDefinition is [CheckDefinition] for a cluster outside the Matter
@@ -96,7 +97,12 @@ func CheckCustomExtension(tb testing.TB, snapshot string, ext *spec.Extension) {
 
 func checkDefinition(tb testing.TB, def *spec.Cluster, js *paritytest.Cluster) {
 	tb.Helper()
-	if def.Name != js.Name || def.Revision != js.Revision || def.Base != js.Base {
+	type identity struct {
+		name     string
+		revision uint16
+		base     string
+	}
+	if (identity{def.Name, def.Revision, def.Base}) != (identity{js.Name, js.Revision, js.Base}) {
 		tb.Errorf("%s: identity %s rev %d base %q, snapshot %s rev %d base %q",
 			def.Name, def.Name, def.Revision, def.Base, js.Name, js.Revision, js.Base)
 	}
@@ -336,8 +342,7 @@ func RoundTripEvent(tb testing.TB, def *spec.Cluster, eventID datatype.EventID, 
 		tb.Fatalf("%s: no event 0x%02X", def.Name, eventID)
 	}
 	roundTripVia(tb, def.Name+"."+e.Name, e.Decode, v)
-	scope, _ := schema.EventReadScope(def.ID, eventID)
-	checkEventFabric(tb, def.Name+"."+e.Name, scope.Sensitive, v)
+	checkEventFabric(tb, def.Name+"."+e.Name, e.Access.Fabric == spec.FabricSensitive, v)
 }
 
 // checkEventFabric holds the payload of a fabric-sensitive event to
@@ -402,11 +407,14 @@ func checkServer(tb testing.TB, srv contract.ClusterServer, def *spec.Cluster, f
 	if srv.MatterDescribe().ID != def.ID {
 		tb.Errorf("cluster id 0x%04X, want 0x%04X", srv.MatterDescribe().ID, def.ID)
 	}
-	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); !ok || v != features {
-		tb.Errorf("%s: FeatureMap = %v (%v), want 0x%X", def.Name, v, ok, features)
-	}
-	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision); !ok || v != def.Revision {
-		tb.Errorf("%s: ClusterRevision = %v (%v), want %d", def.Name, v, ok, def.Revision)
+	for _, a := range []struct {
+		name string
+		id   datatype.AttributeID
+		want any
+	}{{"FeatureMap", spec.AttrFeatureMap, features}, {"ClusterRevision", spec.AttrClusterRevision, def.Revision}} {
+		if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), a.id); !ok || v != a.want {
+			tb.Errorf("%s: %s = %v (%v), want %v", def.Name, a.name, v, ok, a.want)
+		}
 	}
 	ctx := spec.Context(def, features)
 
@@ -532,7 +540,7 @@ func checkWrites(tb testing.TB, srv contract.ClusterServer, def *spec.Cluster, a
 // FeatureMap is the server's own, held to the bits def defines and to
 // def's feature conformance ([spec.CheckFeatures]), and a write reaches
 // the server through the dispatcher's schema gate
-// (schema.AttributeWritable, endpoint/dispatcher.go), which answers a
+// (schema.VersionProfile.AttributeWritable, endpoint/dispatcher.go), which answers a
 // read-only attribute UNSUPPORTED_WRITE before the server sees it — as
 // matter.js's AttributeWriteResponse.ts:238-241 at 2fc8945be answers it.
 func CheckHandWrittenServer(tb testing.TB, srv contract.ClusterServer, def *spec.Cluster) {
@@ -549,7 +557,7 @@ func CheckHandWrittenServer(tb testing.TB, srv contract.ClusterServer, def *spec
 		tb.Errorf("%s: FeatureMap 0x%X: %v", def.Name, features, err)
 	}
 	checkServer(tb, srv, def, features, func(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
-		if writable, known := schema.AttributeWritable(def.ID, attrID); known && !writable {
+		if a := def.Attribute(attrID); a != nil && !a.Writable() {
 			return nil, unsupportedWrite{}
 		}
 		return srv.MatterWrite(ctx, attrID, value)

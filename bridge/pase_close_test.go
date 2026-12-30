@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/operational"
 )
@@ -30,7 +31,7 @@ func paseCloseBridge(t *testing.T) (*Bridge, *operational.Manager, *clocktest.Fa
 		t.Fatalf("AdoptFabricIndex: %v", err)
 	}
 	clk := clocktest.New(time.Unix(0, 0))
-	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0", Clock: clk}, nil)
+	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0", Clock: clk}, nil)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}

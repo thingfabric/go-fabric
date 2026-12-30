@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -34,7 +35,9 @@ func subscribeAsync(c *interaction.Interaction, req interaction.SubscribeRequest
 
 func subscribeResponse(t *testing.T, id uint32, maxInterval uint16) []byte {
 	t.Helper()
-	return encode(t, func(e *tlv.Encoder) { im.SubscribeResponse{SubscriptionID: id, MaxInterval: maxInterval}.MarshalTLV(e) })
+	return encode(t, func(e *tlv.Encoder) {
+		im.SubscribeResponse{SubscriptionID: id, MaxInterval: maxInterval}.MarshalTLV(e, versiontest.IM())
+	})
 }
 
 // subscribed runs a subscription to OnOff on the scripted peer: the

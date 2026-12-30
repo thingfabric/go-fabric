@@ -32,6 +32,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -66,6 +67,7 @@ func shiftedZone(offset uint16) zmdef.TwoDCartesianZoneStruct {
 // features of :35.
 func mjConfig(port zmdef.ZonePort, edit ...func(*camera.ZonesConfig)) camera.ZonesConfig {
 	cfg := camera.ZonesConfig{
+		Version:             versiontest.Profile(),
 		Features:            zmdef.FeatureTwoDimensionalCartesianZone | zmdef.FeatureUserDefined,
 		MaxUserDefinedZones: 5, MaxZones: 6, SensitivityMax: 5, Sensitivity: 3,
 		TwoDCartesianMax: zmdef.TwoDCartesianVertexStruct{X: 1919, Y: 1079}, Port: port,

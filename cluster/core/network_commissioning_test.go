@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // ---- helpers ----
@@ -25,7 +26,7 @@ func newNetcomm(cfg core.NetworkCommissioningConfig) *core.NetworkCommissioning 
 }
 
 func defaultNetcomm() *core.NetworkCommissioning {
-	return newNetcomm(core.NetworkCommissioningConfig{})
+	return newNetcomm(core.NetworkCommissioningConfig{Version: versiontest.Profile()})
 }
 
 // ---- ClusterID / Revision ----
@@ -54,7 +55,7 @@ func TestNetcomm_ClusterRevision(t *testing.T) {
 
 func TestNetcomm_DefaultInterfaceID(t *testing.T) {
 	t.Parallel()
-	nc := newNetcomm(core.NetworkCommissioningConfig{InterfaceID: nil})
+	nc := newNetcomm(core.NetworkCommissioningConfig{Version: versiontest.Profile(), InterfaceID: nil})
 	v, ok := nc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001) // Networks
 	if !ok {
 		t.Fatal("Networks: ok=false")
@@ -71,7 +72,7 @@ func TestNetcomm_DefaultInterfaceID(t *testing.T) {
 func TestNetcomm_CustomInterfaceID(t *testing.T) {
 	t.Parallel()
 	custom := []byte("enp3s0")
-	nc := newNetcomm(core.NetworkCommissioningConfig{InterfaceID: custom})
+	nc := newNetcomm(core.NetworkCommissioningConfig{Version: versiontest.Profile(), InterfaceID: custom})
 	v, ok := nc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)
 	if !ok {
 		t.Fatal("Networks: ok=false")
@@ -364,7 +365,7 @@ func TestNetcomm_Concurrent_Race(t *testing.T) {
 
 func TestNetcomm_MatterDataVersionNonZero(t *testing.T) {
 	t.Parallel()
-	n := mustNew(core.NewNetworkCommissioning(core.NetworkCommissioningConfig{}))
+	n := mustNew(core.NewNetworkCommissioning(core.NetworkCommissioningConfig{Version: versiontest.Profile()}))
 	// Seeded non-zero at construction so DataVersionFilter=0 doesn't
 	// produce false-positive cache hits.
 	if n.MatterDataVersion() == 0 {
@@ -374,7 +375,7 @@ func TestNetcomm_MatterDataVersionNonZero(t *testing.T) {
 
 func TestNetcomm_MatterAttributesSurface(t *testing.T) {
 	t.Parallel()
-	n := mustNew(core.NewNetworkCommissioning(core.NetworkCommissioningConfig{}))
+	n := mustNew(core.NewNetworkCommissioning(core.NetworkCommissioningConfig{Version: versiontest.Profile()}))
 	list := n.MatterDescribe().Attributes
 	have := make(map[uint32]bool)
 	for _, a := range list {
@@ -396,7 +397,7 @@ func TestNetcomm_MatterAttributesSurface(t *testing.T) {
 // packages/model/src/standard/elements/network-commissioning.element.ts:29-59.
 func TestNetcomm_ReadPrivileges(t *testing.T) {
 	t.Parallel()
-	n := mustNew(core.NewNetworkCommissioning(core.NetworkCommissioningConfig{}))
+	n := mustNew(core.NewNetworkCommissioning(core.NetworkCommissioningConfig{Version: versiontest.Profile()}))
 
 	const (
 		administer datatype.Privilege = 5

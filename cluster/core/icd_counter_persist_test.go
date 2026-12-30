@@ -15,6 +15,7 @@ import (
 	icddef "thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/internal/inflight"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
@@ -41,6 +42,7 @@ func TestICDCheckInCounterCoveredByTheStore(t *testing.T) {
 		st := &refusingCounterStore{Store: icdStore(t)}
 		rec := &icdRecorder{}
 		cfg := core.ICDManagementConfig{
+			Version:          versiontest.Profile(),
 			IdleModeDuration: 4, MaximumCheckInBackoff: 4, ActiveModeDuration: 2000, ActiveModeThreshold: 1000,
 			Store: st, Clock: inflight.WithGroup(clocktest.New(icdEpoch), inflight.New("icd-test")),
 		}

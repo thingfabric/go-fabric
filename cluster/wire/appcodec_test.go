@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -59,7 +60,7 @@ func writeRead(t *testing.T, path im.ConcreteAttributePath, v im.AttributeValue)
 	t.Helper()
 	b := encodeTop(t, func(e *tlv.Encoder) { wire.AttributeValueWriter(e, tlv.AnonymousTag(), v) })
 	dec, el := openFirst(t, b)
-	got, err := wire.AttributeValueReader(path, el, dec)
+	got, err := wire.AttributeValueReader(spec.DefinitionsOf(versiontest.Profile()))(path, el, dec)
 	if err != nil {
 		t.Fatalf("AttributeValueReader: %v", err)
 	}
@@ -172,7 +173,7 @@ func TestAppCodecAttributeReaderErrors(t *testing.T) {
 	// A scalar where the attribute's definition wants a list of structs.
 	b := encodeTop(t, func(e *tlv.Encoder) { e.PutUint(tlv.AnonymousTag(), 1) })
 	dec, el := openFirst(t, b)
-	if _, err := wire.AttributeValueReader(modeSelectAttr(modeselect.AttrSupportedModes), el, dec); err == nil {
+	if _, err := wire.AttributeValueReader(spec.DefinitionsOf(versiontest.Profile()))(modeSelectAttr(modeselect.AttrSupportedModes), el, dec); err == nil {
 		t.Fatal("scalar SupportedModes: want an error")
 	}
 	// A container that never closes.
@@ -182,7 +183,7 @@ func TestAppCodecAttributeReaderErrors(t *testing.T) {
 		_ = e.EndContainer()
 	})
 	dec, el = openFirst(t, b)
-	if _, err := wire.AttributeValueReader(modeSelectAttr(modeselect.AttrSupportedModes), el, dec); err == nil {
+	if _, err := wire.AttributeValueReader(spec.DefinitionsOf(versiontest.Profile()))(modeSelectAttr(modeselect.AttrSupportedModes), el, dec); err == nil {
 		t.Fatal("truncated container: want an error")
 	}
 }
@@ -307,7 +308,7 @@ func TestAppCodecCommandFieldsReader(t *testing.T) {
 		groups.AddGroupRequest{GroupId: 0x0102, GroupName: "Kitchen"}.EncodeTLV(e, tlv.AnonymousTag())
 	})
 	dec, el := openFirst(t, b)
-	fields, err := wire.CommandFieldsReader(addGroup, dec, el)
+	fields, err := wire.CommandFieldsReader(spec.DefinitionsOf(versiontest.Profile()))(addGroup, dec, el)
 	if err != nil {
 		t.Fatalf("AddGroup: %v", err)
 	}
@@ -321,20 +322,20 @@ func TestAppCodecCommandFieldsReader(t *testing.T) {
 	// "min 1".
 	b = encodeTop(t, func(e *tlv.Encoder) { groups.AddGroupRequest{GroupName: "x"}.EncodeTLV(e, tlv.AnonymousTag()) })
 	dec, el = openFirst(t, b)
-	if _, err := wire.CommandFieldsReader(addGroup, dec, el); err != nil {
+	if _, err := wire.CommandFieldsReader(spec.DefinitionsOf(versiontest.Profile()))(addGroup, dec, el); err != nil {
 		t.Fatalf("AddGroup with group id 0: %v, want it decoded for the server", err)
 	}
 	b = encodeTop(t, func(e *tlv.Encoder) { groups.ViewGroupRequest{}.EncodeTLV(e, tlv.AnonymousTag()) })
 	dec, el = openFirst(t, b)
 	viewGroup := im.ConcreteCommandPath{Endpoint: 1, Cluster: groups.ClusterID, Command: groups.CmdViewGroup}
-	if _, err := wire.CommandFieldsReader(viewGroup, dec, el); err == nil {
+	if _, err := wire.CommandFieldsReader(spec.DefinitionsOf(versiontest.Profile()))(viewGroup, dec, el); err == nil {
 		t.Fatal("ViewGroup with group id 0: want an error")
 	}
 
 	// A command no definition decodes takes the generic map.
 	b = buildPayload(t, func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(3), 33) })
 	dec, el = openFirst(t, b)
-	fields, err = wire.CommandFieldsReader(im.WildcardCommandPath{Cluster: 0xFFF1FC01, Command: 1}, dec, el)
+	fields, err = wire.CommandFieldsReader(spec.DefinitionsOf(versiontest.Profile()))(im.WildcardCommandPath{Cluster: 0xFFF1FC01, Command: 1}, dec, el)
 	if err != nil {
 		t.Fatalf("generic: %v", err)
 	}
@@ -509,7 +510,7 @@ func TestAttributeValueReaderDropsTheWrittenFabricIndex(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		v, err := wire.AttributeValueReader(im.ConcreteAttributePath{
+		v, err := wire.AttributeValueReader(spec.DefinitionsOf(versiontest.Profile()))(im.ConcreteAttributePath{
 			HasEndpoint: true, HasCluster: true, HasAttribute: true, Cluster: bindingdef.ClusterID, Attribute: bindingdef.AttrBinding,
 		}, el, dec)
 		return v.Value, err

@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestWithServerMountsAClusterTheTypeDoesNotList: a host server for a
@@ -111,7 +112,7 @@ func TestWithChangeNotifier(t *testing.T) {
 		t.Error("the source changes between Spec calls")
 	}
 	// A part keeps its own source.
-	p, err := NewPowerSource(context.Background(), Options{StableKey: testOptions("battery").StableKey}, withServer(&hostServer{id: 0x002F}))
+	p, err := NewPowerSource(context.Background(), Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: testOptions("battery").StableKey}, withServer(&hostServer{id: 0x002F}))
 	if err != nil {
 		t.Fatal(err)
 	}

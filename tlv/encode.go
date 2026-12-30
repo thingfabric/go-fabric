@@ -44,13 +44,15 @@ func logger() *slog.Logger {
 type Encoder struct {
 	buf            []byte
 	containerStack []ElementType
+	// failed is the first error of [Encoder.Fail].
+	failed error
 }
 
 // NewEncoder returns a fresh encoder.
 func NewEncoder() *Encoder { return &Encoder{} }
 
-// Reset empties the encoder for reuse: the bytes written and the open
-// containers are discarded, the buffer's capacity is kept for the next
+// Reset empties the encoder for reuse: the bytes written, the open
+// containers and a [Encoder.Fail] are discarded, the buffer's capacity is kept for the next
 // stream. A slice [Encoder.Bytes] returned before stays valid — Bytes
 // copies, so no result aliases the buffer.
 //
@@ -61,11 +63,26 @@ func NewEncoder() *Encoder { return &Encoder{} }
 func (e *Encoder) Reset() {
 	e.buf = e.buf[:0]
 	e.containerStack = e.containerStack[:0]
+	e.failed = nil
 }
 
-// Bytes returns the accumulated wire payload. Returns
+// Fail makes the stream unusable: [Encoder.Bytes] returns err from here on,
+// until a [Encoder.Reset]. A writer without an error result calls it when it
+// lacks a value the stream must carry; [Encoder.Rewind] does not undo it.
+// The first err stays; a nil one is no failure.
+func (e *Encoder) Fail(err error) {
+	if e.failed == nil {
+		e.failed = err
+	}
+}
+
+// Bytes returns the accumulated wire payload. Returns the error of
+// [Encoder.Fail] when a writer failed the stream, and
 // [ErrUnbalancedContainer] when one or more containers are still open.
 func (e *Encoder) Bytes() ([]byte, error) {
+	if e.failed != nil {
+		return nil, e.failed
+	}
 	if len(e.containerStack) != 0 {
 		return nil, fmt.Errorf("%w: %d container(s) still open", ErrUnbalancedContainer, len(e.containerStack))
 	}

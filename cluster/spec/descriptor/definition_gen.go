@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package descriptor
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x001D
 	Name                         = "Descriptor"
-	Revision  uint16             = 3
 )
 
 // Attribute ids.
@@ -73,11 +73,15 @@ func (v *DeviceTypeStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// DeviceTypeStructDef describes DeviceTypeStruct.
-var DeviceTypeStructDef = &spec.Struct{Name: "DeviceTypeStruct", Fields: []spec.Field{
+var defDeviceTypeStruct = &spec.Struct{Name: "DeviceTypeStruct", Fields: []spec.Field{
 	{ID: 0, Name: "DeviceType", Type: spec.Type{Name: "devtype-id", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "Revision", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 }}
+
+// DeviceTypeStructDef describes DeviceTypeStruct in the Matter version of p.
+func DeviceTypeStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defDeviceTypeStruct, defDeviceTypeStruct)
+}
 
 // Semtag is the semtag struct.
 type Semtag struct {
@@ -122,13 +126,15 @@ func (v Semtag) Clone() Semtag {
 	return c
 }
 
-// SemtagDef describes semtag.
-var SemtagDef = &spec.Struct{Name: "semtag", Fields: []spec.Field{
+var defSemtag = &spec.Struct{Name: "semtag", Fields: []spec.Field{
 	{ID: 0, Name: "MfgCode", Type: spec.Type{Name: "vendor-id", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
-	{ID: 1, Name: "NamespaceId", Type: spec.Type{Name: "namespace", Kind: spec.KindEnum, Bits: 8, Enum: NamespaceDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "NamespaceId", Type: spec.Type{Name: "namespace", Kind: spec.KindEnum, Bits: 8, Enum: defNamespace}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 2, Name: "Tag", Type: spec.Type{Name: "tag", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 3, Name: "Label", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}, Default: spec.NullDefault{}},
 }}
+
+// SemtagDef describes semtag in the Matter version of p.
+func SemtagDef(p *schema.VersionProfile) *spec.Struct { return byVersion(p, defSemtag, defSemtag) }
 
 // Namespace is the namespace enum8.
 type Namespace uint8
@@ -165,8 +171,7 @@ const (
 	NamespaceIdentifiedHumanActivity   Namespace = 75
 )
 
-// NamespaceDef describes namespace.
-var NamespaceDef = &spec.Enum{Name: "namespace", Bits: 8, Values: []spec.EnumValue{
+var defNamespace = &spec.Enum{Name: "namespace", Bits: 8, Values: []spec.EnumValue{
 	{Value: 1, Name: "CommonClosure"},
 	{Value: 2, Name: "CommonCompassDirection"},
 	{Value: 3, Name: "CommonCompassLocation"},
@@ -197,6 +202,11 @@ var NamespaceDef = &spec.Enum{Name: "namespace", Bits: 8, Values: []spec.EnumVal
 	{Value: 75, Name: "IdentifiedHumanActivity"},
 }}
 
+// NamespaceDef describes namespace in the Matter version of p.
+func NamespaceDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defNamespace, defNamespace)
+}
+
 func decodeAttrDeviceTypeList(n spec.Node) (any, error) {
 	v, err := spec.DecodeListIn(spec.DecodeStruct[DeviceTypeStruct], 1, 2147483647)(n)
 	return spec.List[DeviceTypeStruct](v), err
@@ -207,16 +217,15 @@ func decodeAttrTagList(n spec.Node) (any, error) {
 	return spec.List[Semtag](v), err
 }
 
-// Definition is the Descriptor cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 3,
 	Features: []spec.Feature{
 		{Name: "TAGLIST", Title: "TagList", Bit: 0, Conformance: schema.Conformance{Text: "desc", Op: schema.ConfDesc}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrDeviceTypeList, Name: "DeviceTypeList",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DeviceTypeStruct", Kind: spec.KindStruct, Struct: DeviceTypeStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DeviceTypeStruct", Kind: spec.KindStruct, Struct: defDeviceTypeStruct}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -248,7 +257,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrTagList, Name: "TagList",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "semtag", Kind: spec.KindStruct, Struct: SemtagDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "semtag", Kind: spec.KindStruct, Struct: defSemtag}}},
 			Conformance: schema.Conformance{Text: "TAGLIST", Op: schema.ConfName, Name: "TAGLIST"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -266,4 +275,19 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the Descriptor cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		at = atV1_6
+	case "1.7":
+		at = atV1_7
+	}
+	return at
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

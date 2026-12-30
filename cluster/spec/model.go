@@ -542,6 +542,18 @@ type Feature struct {
 	Conformance schema.Conformance
 }
 
+// WithheldFeature is a feature of a Matter version the module does not serve,
+// with the reason.
+type WithheldFeature struct {
+	// Name is the specification's short name, as [Feature].Name.
+	Name   string
+	Bit    uint
+	Reason string
+}
+
+// Mask is the feature's FeatureMap bit.
+func (f WithheldFeature) Mask() uint32 { return 1 << f.Bit }
+
 // Mask is the feature's FeatureMap bit.
 func (f Feature) Mask() uint32 { return 1 << f.Bit }
 
@@ -565,8 +577,13 @@ type Cluster struct {
 	Revision uint16
 	// Base names the cluster this one derives from ("ModeBase"), empty
 	// for a cluster that derives from none.
-	Base       string
-	Features   []Feature
+	Base     string
+	Features []Feature
+	// Withheld are the features the version has and the module does not
+	// serve, in a version in preview (ADR 0039 decision 8). They are no part
+	// of the definition otherwise: a selection that has one is refused with
+	// the reason ([ErrFeatureWithheld]).
+	Withheld   []WithheldFeature
 	Attributes []Attribute
 	Commands   []Command
 	Events     []Event

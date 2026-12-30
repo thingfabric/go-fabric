@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -19,7 +20,7 @@ import (
 // at 2fc8945be).
 func TestStructDefaultIsServed(t *testing.T) {
 	t.Parallel()
-	srv, err := specserver.New(opdef.Definition, specserver.Selection{}, specserver.Config{Unimplemented: true})
+	srv, err := specserver.New(opdef.Definition(versiontest.Profile()), specserver.Selection{}, specserver.Config{Unimplemented: true})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -9,7 +9,7 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package electricalenergymeasurement
 
@@ -18,6 +18,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -26,7 +27,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0091
 	Name                         = "ElectricalEnergyMeasurement"
-	Revision  uint16             = 2
 )
 
 // Attribute ids.
@@ -128,13 +128,17 @@ func (v CumulativeEnergyResetStruct) Clone() CumulativeEnergyResetStruct {
 	return c
 }
 
-// CumulativeEnergyResetStructDef describes CumulativeEnergyResetStruct.
-var CumulativeEnergyResetStructDef = &spec.Struct{Name: "CumulativeEnergyResetStruct", Fields: []spec.Field{
+var defCumulativeEnergyResetStruct = &spec.Struct{Name: "CumulativeEnergyResetStruct", Fields: []spec.Field{
 	{ID: 0, Name: "ImportedResetTimestamp", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "[IMPE]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "IMPE"}}}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
 	{ID: 1, Name: "ExportedResetTimestamp", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "[EXPE]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "EXPE"}}}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
 	{ID: 2, Name: "ImportedResetSystime", Type: spec.Type{Name: "systime-ms", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "[IMPE]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "IMPE"}}}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
 	{ID: 3, Name: "ExportedResetSystime", Type: spec.Type{Name: "systime-ms", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "[EXPE]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "EXPE"}}}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
 }}
+
+// CumulativeEnergyResetStructDef describes CumulativeEnergyResetStruct in the Matter version of p.
+func CumulativeEnergyResetStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defCumulativeEnergyResetStruct, defCumulativeEnergyResetStruct)
+}
 
 // EnergyMeasurementStruct is the EnergyMeasurementStruct struct.
 type EnergyMeasurementStruct struct {
@@ -223,8 +227,7 @@ func (v EnergyMeasurementStruct) Clone() EnergyMeasurementStruct {
 	return c
 }
 
-// EnergyMeasurementStructDef describes EnergyMeasurementStruct.
-var EnergyMeasurementStructDef = &spec.Struct{Name: "EnergyMeasurementStruct", Fields: []spec.Field{
+var defEnergyMeasurementStruct = &spec.Struct{Name: "EnergyMeasurementStruct", Fields: []spec.Field{
 	{ID: 0, Name: "Energy", Type: spec.Type{Name: "energy-mWh", Kind: spec.KindInt, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 2^62", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: 2}, {Op: spec.BoundNumber, Num: 62}}}}}},
 	{ID: 1, Name: "StartTimestamp", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "desc", Op: schema.ConfDesc}},
 	{ID: 2, Name: "EndTimestamp", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "desc", Op: schema.ConfDesc}, Constraint: spec.Constraint{Text: "min startTimestamp + 1", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundAdd, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "startTimestamp"}, {Op: spec.BoundNumber, Num: 1}}}}}},
@@ -233,6 +236,11 @@ var EnergyMeasurementStructDef = &spec.Struct{Name: "EnergyMeasurementStruct", F
 	{ID: 5, Name: "ApparentEnergy", Type: spec.Type{Name: "energy-mVAh", Kind: spec.KindInt, Bits: 64}, Conformance: schema.Conformance{Text: "P, APPE", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfName, Name: "APPE"}}}, Constraint: spec.Constraint{Text: "0 to 2^62", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: 2}, {Op: spec.BoundNumber, Num: 62}}}}}},
 	{ID: 6, Name: "ReactiveEnergy", Type: spec.Type{Name: "energy-mVARh", Kind: spec.KindInt, Bits: 64}, Conformance: schema.Conformance{Text: "P, REAE", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfName, Name: "REAE"}}}, Constraint: spec.Constraint{Text: "0 to 2^62", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: 2}, {Op: spec.BoundNumber, Num: 62}}}}}},
 }}
+
+// EnergyMeasurementStructDef describes EnergyMeasurementStruct in the Matter version of p.
+func EnergyMeasurementStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defEnergyMeasurementStruct, defEnergyMeasurementStruct)
+}
 
 // MeasurementTypeEnum is the MeasurementTypeEnum enum16.
 type MeasurementTypeEnum uint16
@@ -258,8 +266,7 @@ const (
 	MeasurementTypeApparentEnergy   MeasurementTypeEnum = 16 // M
 )
 
-// MeasurementTypeEnumDef describes MeasurementTypeEnum.
-var MeasurementTypeEnumDef = &spec.Enum{Name: "MeasurementTypeEnum", Bits: 16, Values: []spec.EnumValue{
+var defMeasurementTypeEnum = &spec.Enum{Name: "MeasurementTypeEnum", Bits: 16, Values: []spec.EnumValue{
 	{Value: 0, Name: "Unspecified", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Voltage", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "ActiveCurrent", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -278,6 +285,11 @@ var MeasurementTypeEnumDef = &spec.Enum{Name: "MeasurementTypeEnum", Bits: 16, V
 	{Value: 15, Name: "ReactiveEnergy", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 16, Name: "ApparentEnergy", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// MeasurementTypeEnumDef describes MeasurementTypeEnum in the Matter version of p.
+func MeasurementTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defMeasurementTypeEnum, defMeasurementTypeEnum)
+}
 
 // MeasurementAccuracyStruct is the MeasurementAccuracyStruct struct.
 type MeasurementAccuracyStruct struct {
@@ -328,14 +340,18 @@ func (v MeasurementAccuracyStruct) Clone() MeasurementAccuracyStruct {
 	return c
 }
 
-// MeasurementAccuracyStructDef describes MeasurementAccuracyStruct.
-var MeasurementAccuracyStructDef = &spec.Struct{Name: "MeasurementAccuracyStruct", Fields: []spec.Field{
-	{ID: 0, Name: "MeasurementType", Type: spec.Type{Name: "MeasurementTypeEnum", Kind: spec.KindEnum, Bits: 16, Enum: MeasurementTypeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+var defMeasurementAccuracyStruct = &spec.Struct{Name: "MeasurementAccuracyStruct", Fields: []spec.Field{
+	{ID: 0, Name: "MeasurementType", Type: spec.Type{Name: "MeasurementTypeEnum", Kind: spec.KindEnum, Bits: 16, Enum: defMeasurementTypeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "Measured", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 2, Name: "MinMeasuredValue", Type: spec.Type{Name: "int64", Kind: spec.KindInt, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: -2}, {Op: spec.BoundNumber, Num: 62}}}}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: 2}, {Op: spec.BoundNumber, Num: 62}}}}}},
 	{ID: 3, Name: "MaxMeasuredValue", Type: spec.Type{Name: "int64", Kind: spec.KindInt, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: -2}, {Op: spec.BoundNumber, Num: 62}}}}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: 2}, {Op: spec.BoundNumber, Num: 62}}}}}},
-	{ID: 4, Name: "AccuracyRanges", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "MeasurementAccuracyRangeStruct", Kind: spec.KindStruct, Struct: MeasurementAccuracyRangeStructDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
+	{ID: 4, Name: "AccuracyRanges", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "MeasurementAccuracyRangeStruct", Kind: spec.KindStruct, Struct: defMeasurementAccuracyRangeStruct}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 }}
+
+// MeasurementAccuracyStructDef describes MeasurementAccuracyStruct in the Matter version of p.
+func MeasurementAccuracyStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defMeasurementAccuracyStruct, defMeasurementAccuracyStruct)
+}
 
 // MeasurementAccuracyRangeStruct is the MeasurementAccuracyRangeStruct struct.
 type MeasurementAccuracyRangeStruct struct {
@@ -427,8 +443,7 @@ func (v MeasurementAccuracyRangeStruct) Clone() MeasurementAccuracyRangeStruct {
 	return c
 }
 
-// MeasurementAccuracyRangeStructDef describes MeasurementAccuracyRangeStruct.
-var MeasurementAccuracyRangeStructDef = &spec.Struct{Name: "MeasurementAccuracyRangeStruct", Fields: []spec.Field{
+var defMeasurementAccuracyRangeStruct = &spec.Struct{Name: "MeasurementAccuracyRangeStruct", Fields: []spec.Field{
 	{ID: 0, Name: "RangeMin", Type: spec.Type{Name: "int64", Kind: spec.KindInt, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: -2}, {Op: spec.BoundNumber, Num: 62}}}}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: 2}, {Op: spec.BoundNumber, Num: 62}}}}}},
 	{ID: 1, Name: "RangeMax", Type: spec.Type{Name: "int64", Kind: spec.KindInt, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: -2}, {Op: spec.BoundNumber, Num: 62}}}}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: 2}, {Op: spec.BoundNumber, Num: 62}}}}}},
 	{ID: 2, Name: "PercentMax", Type: spec.Type{Name: "percent100ths", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}, Constraint: spec.Constraint{Text: "max 10000", Max: &spec.Bound{Int: 10000}}},
@@ -438,6 +453,11 @@ var MeasurementAccuracyRangeStructDef = &spec.Struct{Name: "MeasurementAccuracyR
 	{ID: 6, Name: "FixedMin", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "[FixedMax]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "FixedMax"}}}, Constraint: spec.Constraint{Text: "max fixedMax", Max: &spec.Bound{Ref: "fixedMax"}}},
 	{ID: 7, Name: "FixedTypical", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "[FixedMin]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "FixedMin"}}}, Constraint: spec.Constraint{Text: "fixedMin to fixedMax", Min: &spec.Bound{Ref: "fixedMin"}, Max: &spec.Bound{Ref: "fixedMax"}}},
 }}
+
+// MeasurementAccuracyRangeStructDef describes MeasurementAccuracyRangeStruct in the Matter version of p.
+func MeasurementAccuracyRangeStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defMeasurementAccuracyRangeStruct, defMeasurementAccuracyRangeStruct)
+}
 
 // CumulativeEnergyMeasuredEvent is the CumulativeEnergyMeasured event payload.
 type CumulativeEnergyMeasuredEvent struct {
@@ -574,9 +594,8 @@ func decodeAttrCumulativeEnergyReset(n spec.Node) (any, error) {
 	return spec.DecodeStruct[CumulativeEnergyResetStruct](n)
 }
 
-// Definition is the ElectricalEnergyMeasurement cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 2,
 	Features: []spec.Feature{
 		{Name: "IMPE", Title: "ImportedEnergy", Bit: 0, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
 		{Name: "EXPE", Title: "ExportedEnergy", Bit: 1, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
@@ -588,7 +607,7 @@ var Definition = &spec.Cluster{
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrAccuracy, Name: "Accuracy",
-			Type:        spec.Type{Name: "MeasurementAccuracyStruct", Kind: spec.KindStruct, Struct: MeasurementAccuracyStructDef},
+			Type:        spec.Type{Name: "MeasurementAccuracyStruct", Kind: spec.KindStruct, Struct: defMeasurementAccuracyStruct},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -596,7 +615,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrCumulativeEnergyImported, Name: "CumulativeEnergyImported",
-			Type:          spec.Type{Name: "EnergyMeasurementStruct", Kind: spec.KindStruct, Struct: EnergyMeasurementStructDef},
+			Type:          spec.Type{Name: "EnergyMeasurementStruct", Kind: spec.KindStruct, Struct: defEnergyMeasurementStruct},
 			Conformance:   schema.Conformance{Text: "IMPE & CUME", Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "IMPE"}, {Op: schema.ConfName, Name: "CUME"}}},
 			Access:        spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:       spec.Quality{Nullable: true, Quieter: true},
@@ -605,7 +624,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrCumulativeEnergyExported, Name: "CumulativeEnergyExported",
-			Type:          spec.Type{Name: "EnergyMeasurementStruct", Kind: spec.KindStruct, Struct: EnergyMeasurementStructDef},
+			Type:          spec.Type{Name: "EnergyMeasurementStruct", Kind: spec.KindStruct, Struct: defEnergyMeasurementStruct},
 			Conformance:   schema.Conformance{Text: "EXPE & CUME", Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "EXPE"}, {Op: schema.ConfName, Name: "CUME"}}},
 			Access:        spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:       spec.Quality{Nullable: true, Quieter: true},
@@ -614,7 +633,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrPeriodicEnergyImported, Name: "PeriodicEnergyImported",
-			Type:          spec.Type{Name: "EnergyMeasurementStruct", Kind: spec.KindStruct, Struct: EnergyMeasurementStructDef},
+			Type:          spec.Type{Name: "EnergyMeasurementStruct", Kind: spec.KindStruct, Struct: defEnergyMeasurementStruct},
 			Conformance:   schema.Conformance{Text: "IMPE & PERE", Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "IMPE"}, {Op: schema.ConfName, Name: "PERE"}}},
 			Access:        spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:       spec.Quality{Nullable: true, Quieter: true},
@@ -623,7 +642,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrPeriodicEnergyExported, Name: "PeriodicEnergyExported",
-			Type:          spec.Type{Name: "EnergyMeasurementStruct", Kind: spec.KindStruct, Struct: EnergyMeasurementStructDef},
+			Type:          spec.Type{Name: "EnergyMeasurementStruct", Kind: spec.KindStruct, Struct: defEnergyMeasurementStruct},
 			Conformance:   schema.Conformance{Text: "EXPE & PERE", Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "EXPE"}, {Op: schema.ConfName, Name: "PERE"}}},
 			Access:        spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:       spec.Quality{Nullable: true, Quieter: true},
@@ -632,7 +651,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrCumulativeEnergyReset, Name: "CumulativeEnergyReset",
-			Type:        spec.Type{Name: "CumulativeEnergyResetStruct", Kind: spec.KindStruct, Struct: CumulativeEnergyResetStructDef},
+			Type:        spec.Type{Name: "CumulativeEnergyResetStruct", Kind: spec.KindStruct, Struct: defCumulativeEnergyResetStruct},
 			Conformance: schema.Conformance{Text: "[CUME]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "CUME"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
@@ -646,8 +665,8 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "CUME", Op: schema.ConfName, Name: "CUME"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "EnergyImported", Type: spec.Type{Name: "EnergyMeasurementStruct", Kind: spec.KindStruct, Struct: EnergyMeasurementStructDef}, Conformance: schema.Conformance{Text: "CUME & IMPE", Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "CUME"}, {Op: schema.ConfName, Name: "IMPE"}}}},
-				{ID: 1, Name: "EnergyExported", Type: spec.Type{Name: "EnergyMeasurementStruct", Kind: spec.KindStruct, Struct: EnergyMeasurementStructDef}, Conformance: schema.Conformance{Text: "CUME & EXPE", Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "CUME"}, {Op: schema.ConfName, Name: "EXPE"}}}},
+				{ID: 0, Name: "EnergyImported", Type: spec.Type{Name: "EnergyMeasurementStruct", Kind: spec.KindStruct, Struct: defEnergyMeasurementStruct}, Conformance: schema.Conformance{Text: "CUME & IMPE", Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "CUME"}, {Op: schema.ConfName, Name: "IMPE"}}}},
+				{ID: 1, Name: "EnergyExported", Type: spec.Type{Name: "EnergyMeasurementStruct", Kind: spec.KindStruct, Struct: defEnergyMeasurementStruct}, Conformance: schema.Conformance{Text: "CUME & EXPE", Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "CUME"}, {Op: schema.ConfName, Name: "EXPE"}}}},
 			},
 			Decode: decodeCumulativeEnergyMeasuredEvent,
 		},
@@ -656,12 +675,27 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "PERE", Op: schema.ConfName, Name: "PERE"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "EnergyImported", Type: spec.Type{Name: "EnergyMeasurementStruct", Kind: spec.KindStruct, Struct: EnergyMeasurementStructDef}, Conformance: schema.Conformance{Text: "PERE & IMPE", Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PERE"}, {Op: schema.ConfName, Name: "IMPE"}}}},
-				{ID: 1, Name: "EnergyExported", Type: spec.Type{Name: "EnergyMeasurementStruct", Kind: spec.KindStruct, Struct: EnergyMeasurementStructDef}, Conformance: schema.Conformance{Text: "PERE & EXPE", Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PERE"}, {Op: schema.ConfName, Name: "EXPE"}}}},
+				{ID: 0, Name: "EnergyImported", Type: spec.Type{Name: "EnergyMeasurementStruct", Kind: spec.KindStruct, Struct: defEnergyMeasurementStruct}, Conformance: schema.Conformance{Text: "PERE & IMPE", Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PERE"}, {Op: schema.ConfName, Name: "IMPE"}}}},
+				{ID: 1, Name: "EnergyExported", Type: spec.Type{Name: "EnergyMeasurementStruct", Kind: spec.KindStruct, Struct: defEnergyMeasurementStruct}, Conformance: schema.Conformance{Text: "PERE & EXPE", Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PERE"}, {Op: schema.ConfName, Name: "EXPE"}}}},
 			},
 			Decode: decodePeriodicEnergyMeasuredEvent,
 		},
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the ElectricalEnergyMeasurement cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		at = atV1_6
+	case "1.7":
+		at = atV1_7
+	}
+	return at
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

@@ -29,6 +29,7 @@ import (
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // newOpcredsWithDAC builds an OperationalCredentials cluster wired with a
@@ -40,6 +41,7 @@ func newOpcredsWithDAC(t *testing.T) (*core.OperationalCredentials, *ecdsa.Priva
 		t.Fatalf("GenerateKey DAC: %v", err)
 	}
 	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
+		Version:          versiontest.Profile(),
 		Store:            newFakeStore(),
 		FailSafe:         armedFailSafe(0),
 		SupportedFabrics: 5,
@@ -129,7 +131,7 @@ func TestCSRRequest_AttestationChallenge_NilDACKey(t *testing.T) {
 	t.Parallel()
 
 	// Construct without DAC key — production stub mode.
-	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: newFakeStore(), SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
@@ -216,6 +218,7 @@ func TestAttestationProvider_IncompleteMaterialIsRetried(t *testing.T) {
 	full := core.OpcredsAttestation{DACSigner: dacKey, DAC: []byte{1}, PAI: []byte{2}, CertificationDeclaration: []byte{3}}
 	calls := 0
 	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
+		Version:  versiontest.Profile(),
 		Store:    newFakeStore(),
 		FailSafe: armedFailSafe(0), SupportedFabrics: 5,
 		AttestationProvider: func(context.Context) (core.OpcredsAttestation, error) {
@@ -260,6 +263,7 @@ func TestCSRRequest_AttestationProviderRunsOutsideTheNOCLock(t *testing.T) {
 	full := core.OpcredsAttestation{DACSigner: dacKey, DAC: []byte{1}, PAI: []byte{2}, CertificationDeclaration: []byte{3}}
 	entered, release := make(chan struct{}), make(chan struct{})
 	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
+		Version:  versiontest.Profile(),
 		Store:    newFakeStore(),
 		FailSafe: armedFailSafe(0), SupportedFabrics: 5,
 		AttestationProvider: func(context.Context) (core.OpcredsAttestation, error) {
@@ -308,6 +312,7 @@ func TestCSRRequest_AttestationProviderRunsOutsideTheNOCLock(t *testing.T) {
 func TestCSRRequest_FailsafeRequiredBeforeAttestationError(t *testing.T) {
 	t.Parallel()
 	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
+		Version:          versiontest.Profile(),
 		Store:            newFakeStore(),
 		FailSafe:         core.FixedFailSafe(0, false),
 		SupportedFabrics: 5,

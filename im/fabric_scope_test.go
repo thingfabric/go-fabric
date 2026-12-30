@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/parity"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -163,7 +164,7 @@ func TestAttributeReportEncoderAppliesItsScope(t *testing.T) {
 	}
 	encode := func(rep AttributeReport) ReportData {
 		enc := tlv.NewEncoder()
-		ReportData{Reports: []AttributeReport{rep}}.MarshalTLV(enc, writeRaw)
+		ReportData{Reports: []AttributeReport{rep}}.MarshalTLV(enc, versiontest.IM(), writeRaw)
 		b, err := enc.Bytes()
 		if err != nil {
 			t.Fatal(err)
@@ -269,7 +270,7 @@ func TestEveryFabricSensitiveEventOfTheModelIsGated(t *testing.T) {
 	if err := json.Unmarshal(parity.SchemaJSON(), &snap); err != nil {
 		t.Fatal(err)
 	}
-	auth := EventReadAuthorizer{Checker: fakeEventACL{allowFabric: 2, maxPriv: 5}, Subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2}} // the ACL gate passes
+	auth := EventReadAuthorizer{Version: versiontest.Profile(), Checker: fakeEventACL{allowFabric: 2, maxPriv: 5}, Subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2}} // the ACL gate passes
 	sensitive := 0
 	for _, c := range snap.Clusters {
 		for _, e := range c.Events {

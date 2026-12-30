@@ -315,13 +315,8 @@ func (d *Datastore) RemoveAdmin(ctx context.Context, nodeID datatype.NodeID) err
 
 // validPrivilege is a privilege of the enum; UpdateGroup takes another for
 // none given (JointFabricDatastore.cpp:1991-2018).
-func validPrivilege(p dsdef.DatastoreAccessControlEntryPrivilegeEnum) bool {
-	for i := range dsdef.DatastoreAccessControlEntryPrivilegeEnumDef.Values {
-		if dsdef.DatastoreAccessControlEntryPrivilegeEnumDef.Values[i].Value == uint64(p) {
-			return true
-		}
-	}
-	return false
+func (d *Datastore) validPrivilege(p dsdef.DatastoreAccessControlEntryPrivilegeEnum) bool {
+	return slices.ContainsFunc(dsdef.DatastoreAccessControlEntryPrivilegeEnumDef(d.profile).Values, func(v spec.EnumValue) bool { return v.Value == uint64(p) })
 }
 
 func reservedCAT(cat spec.Nullable[uint16]) bool {
@@ -403,7 +398,7 @@ func (d *Datastore) updateGroupLocked(req dsdef.UpdateGroupRequest, p *syncPlan)
 		return constraintError("group %d is not in the datastore", req.GroupId)
 	}
 	g := &d.t.Groups[gi]
-	acls, err := planGroupACLs(*g, req, d.t.ACLs)
+	acls, err := d.planGroupACLs(*g, req, d.t.ACLs)
 	if err != nil {
 		return err
 	}
@@ -488,8 +483,8 @@ type groupACLChange struct {
 }
 
 // planGroupACLs works the update out without changing anything (JointFabricDatastore.cpp:1999-2102).
-func planGroupACLs(g dsdef.DatastoreGroupInformationEntryStruct, req dsdef.UpdateGroupRequest, acls []aclEntry) (groupACLs, error) {
-	plan, err := groupAfter(g, req)
+func (d *Datastore) planGroupACLs(g dsdef.DatastoreGroupInformationEntryStruct, req dsdef.UpdateGroupRequest, acls []aclEntry) (groupACLs, error) {
+	plan, err := d.groupAfter(g, req)
 	if err != nil {
 		return plan, err
 	}
@@ -519,7 +514,7 @@ func planGroupACLs(g dsdef.DatastoreGroupInformationEntryStruct, req dsdef.Updat
 
 // groupAfter is the group's CAT, version and permission after the update,
 // or the ConstraintError of one it cannot have.
-func groupAfter(g dsdef.DatastoreGroupInformationEntryStruct, req dsdef.UpdateGroupRequest) (groupACLs, error) {
+func (d *Datastore) groupAfter(g dsdef.DatastoreGroupInformationEntryStruct, req dsdef.UpdateGroupRequest) (groupACLs, error) {
 	after := groupACLs{cat: g.GroupCat, version: g.GroupCatVersion, permission: g.GroupPermission}
 	if reservedCAT(g.GroupCat) {
 		return after, constraintError("group %d: the administrator and anchor CATs are reserved", req.GroupId)
@@ -536,7 +531,7 @@ func groupAfter(g dsdef.DatastoreGroupInformationEntryStruct, req dsdef.UpdateGr
 	if !req.GroupCatVersion.Null {
 		after.version = req.GroupCatVersion
 	}
-	if !req.GroupPermission.Null && validPrivilege(req.GroupPermission.Value) {
+	if !req.GroupPermission.Null && d.validPrivilege(req.GroupPermission.Value) {
 		after.permission = req.GroupPermission.Value
 	}
 	return after, nil

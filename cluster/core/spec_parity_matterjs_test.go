@@ -27,6 +27,7 @@ import (
 	timesyncdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // listedGlobals hides the globals a server lists in its AttributeList
@@ -50,11 +51,11 @@ func (l listedGlobals) MatterDescribe() contract.ClusterDescription {
 // feature: TagList stays out).
 func TestDescriptorMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	d, err := NewDescriptor(DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 0x0100, Revision: 3}}, ServerList: []datatype.ClusterID{0x001D}})
+	d, err := NewDescriptor(DescriptorConfig{Version: versiontest.Profile(), DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 0x0100, Revision: 3}}, ServerList: []datatype.ClusterID{0x001D}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	spectest.CheckServer(t, listedGlobals{d}, descdef.Definition, 0)
+	spectest.CheckServer(t, listedGlobals{d}, descdef.Definition(versiontest.Profile()), 0)
 	spectest.RoundTrip(t, descdef.DeviceTypeStruct{DeviceType: 0x0100, Revision: 3}, spec.DecodeStruct[descdef.DeviceTypeStruct])
 }
 
@@ -64,9 +65,9 @@ func TestDescriptorMatchesTheGeneratedDefinition(t *testing.T) {
 // IdentifyTime.
 func TestIdentifyMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	id := mustNew(NewIdentify(IdentifyConfig{}))
+	id := mustNew(NewIdentify(IdentifyConfig{Version: versiontest.Profile()}))
 	defer id.Close()
-	spectest.CheckServer(t, id, identifydef.Definition, 0)
+	spectest.CheckServer(t, id, identifydef.Definition(versiontest.Profile()), 0)
 
 	for _, fields := range []any{identifydef.IdentifyRequest{IdentifyTime: 30}, &identifydef.IdentifyRequest{IdentifyTime: 30}} {
 		if _, err := id.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), identifydef.CmdIdentify, fields); err != nil {
@@ -91,19 +92,19 @@ func TestIdentifyMatchesTheGeneratedDefinition(t *testing.T) {
 // of StartUp, ShutDown and Leave through the generated codecs.
 func TestBasicInformationMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	cfg := BasicInformationConfig{VendorID: 0x1234, ProductID: 0x5678, NodeLabel: "bridge", VendorName: "go-fabric", ProductName: "Bridge"}
+	cfg := BasicInformationConfig{Version: versiontest.Profile(), VendorID: 0x1234, ProductID: 0x5678, NodeLabel: "bridge", VendorName: "go-fabric", ProductName: "Bridge"}
 	b, err := NewBasicInformation(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	spectest.CheckServer(t, b, bidef.Definition, 0)
+	spectest.CheckServer(t, b, bidef.Definition(versiontest.Profile()), 0)
 	cfg.ManufacturingDate, cfg.PartNumber, cfg.ProductURL, cfg.ProductLabel = "20260101", "PN", "https://example.org", "Label"
 	cfg.ProductAppearance = &bidef.ProductAppearanceStruct{Finish: 1, PrimaryColor: spec.NullOf[bidef.ColorEnum]()}
 	full, err := NewBasicInformation(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	spectest.CheckServer(t, full, bidef.Definition, 0)
+	spectest.CheckServer(t, full, bidef.Definition(versiontest.Profile()), 0)
 
 	v, _ := full.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), bidef.AttrProductAppearance)
 	pa, err := spec.DecodeStruct[bidef.ProductAppearanceStruct](spectest.Decode(t, spectest.Encode(t, v.(bidef.ProductAppearanceStruct))))
@@ -115,9 +116,9 @@ func TestBasicInformationMatchesTheGeneratedDefinition(t *testing.T) {
 	if err != nil || cm.CaseSessionsPerFabric < 3 || cm.ReadPathsSupported == nil || *cm.ReadPathsSupported != 20 {
 		t.Errorf("CapabilityMinima decoded as %+v (%v)", cm, err)
 	}
-	spectest.RoundTripEvent(t, bidef.Definition, bidef.EventStartUp, bidef.StartUpEvent{SoftwareVersion: 7})
-	spectest.RoundTripEvent(t, bidef.Definition, bidef.EventShutDown, bidef.ShutDownEvent{})
-	spectest.RoundTripEvent(t, bidef.Definition, bidef.EventLeave, bidef.LeaveEvent{FabricIndex: 2})
+	spectest.RoundTripEvent(t, bidef.Definition(versiontest.Profile()), bidef.EventStartUp, bidef.StartUpEvent{SoftwareVersion: 7})
+	spectest.RoundTripEvent(t, bidef.Definition(versiontest.Profile()), bidef.EventShutDown, bidef.ShutDownEvent{})
+	spectest.RoundTripEvent(t, bidef.Definition(versiontest.Profile()), bidef.EventLeave, bidef.LeaveEvent{FabricIndex: 2})
 }
 
 // TestBridgedDeviceBasicInformationMatchesTheGeneratedDefinition holds
@@ -126,12 +127,13 @@ func TestBasicInformationMatchesTheGeneratedDefinition(t *testing.T) {
 // ConfigurationVersion is not among them.
 func TestBridgedDeviceBasicInformationMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	bare, err := NewBridgedDeviceBasicInformation(BridgedConfig{NodeLabel: "Lamp", UniqueID: "u1"})
+	bare, err := NewBridgedDeviceBasicInformation(BridgedConfig{Version: versiontest.Profile(), NodeLabel: "Lamp", UniqueID: "u1"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	spectest.CheckServer(t, bare, bdbidef.Definition, 0)
+	spectest.CheckServer(t, bare, bdbidef.Definition(versiontest.Profile()), 0)
 	full, err := NewBridgedDeviceBasicInformation(BridgedConfig{
+		Version:   versiontest.Profile(),
 		NodeLabel: "Lamp", UniqueID: "u1", Stated: bdbidef.Patch{
 			VendorName: new("V"), VendorId: new(datatype.VendorID(0x1234)), ProductName: new("P"), ProductId: new(uint16(1)),
 			HardwareVersion: new(uint16(1)), HardwareVersionString: new("1"), SoftwareVersion: new(uint32(1)), SoftwareVersionString: new("1"),
@@ -142,8 +144,8 @@ func TestBridgedDeviceBasicInformationMatchesTheGeneratedDefinition(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	spectest.CheckServer(t, full, bdbidef.Definition, 0)
-	spectest.RoundTripEvent(t, bdbidef.Definition, bdbidef.EventReachableChanged, bdbidef.ReachableChangedEvent{ReachableNewValue: true})
+	spectest.CheckServer(t, full, bdbidef.Definition(versiontest.Profile()), 0)
+	spectest.RoundTripEvent(t, bdbidef.Definition(versiontest.Profile()), bdbidef.EventReachableChanged, bdbidef.ReachableChangedEvent{ReachableNewValue: true})
 }
 
 // TestGeneralDiagnosticsMatchesTheGeneratedDefinition holds
@@ -154,16 +156,17 @@ func TestGeneralDiagnosticsMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
 	key := []byte("0123456789abcdef")
 	g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{
+		Version:    versiontest.Profile(),
 		BootReason: gendiagdef.BootReasonPowerOnReboot, TestEnableKey: key, TestEventTriggers: acceptTriggers{},
 	}))
-	spectest.CheckServer(t, g, gendiagdef.Definition, uint32(gendiagdef.FeatureDataModelTest))
+	spectest.CheckServer(t, g, gendiagdef.Definition(versiontest.Profile()), uint32(gendiagdef.FeatureDataModelTest))
 
 	resp, err := g.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), gendiagdef.CmdPayloadTestRequest,
 		gendiagdef.PayloadTestRequestRequest{EnableKey: key, Value: 0xAB, Count: 3})
 	if err != nil {
 		t.Fatal(err)
 	}
-	spectest.RoundTripCommand(t, gendiagdef.Definition, gendiagdef.CmdPayloadTestResponse, spec.Response, resp.(gendiagdef.PayloadTestResponse))
+	spectest.RoundTripCommand(t, gendiagdef.Definition(versiontest.Profile()), gendiagdef.CmdPayloadTestResponse, spec.Response, resp.(gendiagdef.PayloadTestResponse))
 	if _, err := g.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), gendiagdef.CmdTestEventTrigger,
 		gendiagdef.TestEventTriggerRequest{EnableKey: key, EventTrigger: 1}); err != nil {
 		t.Errorf("TestEventTrigger: %v", err)
@@ -172,16 +175,16 @@ func TestGeneralDiagnosticsMatchesTheGeneratedDefinition(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ts, err := gendiagdef.Definition.Command(gendiagdef.CmdTimeSnapshotResponse, spec.Response).Decode(spectest.Decode(t, spectest.Encode(t, resp.(TimeSnapshotResponse))))
+	ts, err := gendiagdef.Definition(versiontest.Profile()).Command(gendiagdef.CmdTimeSnapshotResponse, spec.Response).Decode(spectest.Decode(t, spectest.Encode(t, resp.(TimeSnapshotResponse))))
 	if r, _ := ts.(gendiagdef.TimeSnapshotResponse); err != nil || !r.PosixTimeMs.Null {
 		t.Errorf("TimeSnapshotResponse decoded as %+v (%v), want a null PosixTimeMs without a UTC clock", ts, err)
 	}
 	if v, _ := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), gendiagdef.AttrNetworkInterfaces); v != nil {
-		if _, err := gendiagdef.Definition.Attribute(gendiagdef.AttrNetworkInterfaces).Decode(spectest.Decode(t, spectest.Encode(t, v.(spec.List[gendiagdef.NetworkInterface])))); err != nil {
+		if _, err := gendiagdef.Definition(versiontest.Profile()).Attribute(gendiagdef.AttrNetworkInterfaces).Decode(spectest.Decode(t, spectest.Encode(t, v.(spec.List[gendiagdef.NetworkInterface])))); err != nil {
 			t.Errorf("NetworkInterfaces do not decode: %v", err)
 		}
 	}
-	spectest.RoundTripEvent(t, gendiagdef.Definition, gendiagdef.EventBootReason, gendiagdef.BootReasonEvent{BootReason: 1})
+	spectest.RoundTripEvent(t, gendiagdef.Definition(versiontest.Profile()), gendiagdef.EventBootReason, gendiagdef.BootReasonEvent{BootReason: 1})
 }
 
 // TestGeneralCommissioningMatchesTheGeneratedDefinition holds
@@ -189,11 +192,11 @@ func TestGeneralDiagnosticsMatchesTheGeneratedDefinition(t *testing.T) {
 // selection it serves (no TC).
 func TestGeneralCommissioningMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	g, err := NewGeneralCommissioning(GeneralCommissioningConfig{BasicInformation: NewTestBasicInformation(), FailSafeContext: NewTestFailSafe()})
+	g, err := NewGeneralCommissioning(GeneralCommissioningConfig{Version: versiontest.Profile(), BasicInformation: NewTestBasicInformation(), FailSafeContext: NewTestFailSafe()})
 	if err != nil {
 		t.Fatal(err)
 	}
-	spectest.CheckServer(t, g, gencommdef.Definition, 0)
+	spectest.CheckServer(t, g, gencommdef.Definition(versiontest.Profile()), 0)
 }
 
 // TestSmallSystemServersMatchTheGeneratedDefinitions holds TimeSynchronization,
@@ -202,12 +205,12 @@ func TestGeneralCommissioningMatchesTheGeneratedDefinition(t *testing.T) {
 // RetrieveLogsResponse the bridge encodes through the generated codec.
 func TestSmallSystemServersMatchTheGeneratedDefinitions(t *testing.T) {
 	t.Parallel()
-	spectest.CheckServer(t, mustNew(NewTimeSynchronization(TimeSynchronizationConfig{})), timesyncdef.Definition, 0)
-	spectest.CheckServer(t, mustNew(NewBinding(BindingConfig{})), bindingdef.Definition, 0)
-	spectest.CheckServer(t, mustICD(t, ICDManagementConfig{}), icddef.Definition, uint32(icddef.FeatureCheckInProtocolSupport))
-	spectest.CheckServer(t, mustNew(NewNetworkCommissioning(NetworkCommissioningConfig{})), netcommdef.Definition, NetworkCommFeatureEthernet)
-	d := mustNew(NewDiagnosticLogs(DiagnosticLogsConfig{}))
-	spectest.CheckServer(t, d, diaglogsdef.Definition, 0)
+	spectest.CheckServer(t, mustNew(NewTimeSynchronization(TimeSynchronizationConfig{Version: versiontest.Profile()})), timesyncdef.Definition(versiontest.Profile()), 0)
+	spectest.CheckServer(t, mustNew(NewBinding(BindingConfig{Version: versiontest.Profile()})), bindingdef.Definition(versiontest.Profile()), 0)
+	spectest.CheckServer(t, mustICD(t, ICDManagementConfig{Version: versiontest.Profile()}), icddef.Definition(versiontest.Profile()), uint32(icddef.FeatureCheckInProtocolSupport))
+	spectest.CheckServer(t, mustNew(NewNetworkCommissioning(NetworkCommissioningConfig{Version: versiontest.Profile()})), netcommdef.Definition(versiontest.Profile()), NetworkCommFeatureEthernet)
+	d := mustNew(NewDiagnosticLogs(DiagnosticLogsConfig{Version: versiontest.Profile()}))
+	spectest.CheckServer(t, d, diaglogsdef.Definition(versiontest.Profile()), 0)
 
 	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), diaglogsdef.CmdRetrieveLogsRequest,
 		diaglogsdef.RetrieveLogsRequestRequest{Intent: diaglogsdef.IntentCrashLogs})
@@ -215,7 +218,7 @@ func TestSmallSystemServersMatchTheGeneratedDefinitions(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := resp.(diaglogsdef.RetrieveLogsResponse)
-	got, err := diaglogsdef.Definition.Command(diaglogsdef.CmdRetrieveLogsResponse, spec.Response).Decode(spectest.Decode(t, spectest.Encode(t, r)))
+	got, err := diaglogsdef.Definition(versiontest.Profile()).Command(diaglogsdef.CmdRetrieveLogsResponse, spec.Response).Decode(spectest.Decode(t, spectest.Encode(t, r)))
 	// NoLogs is a failure: the status alone, no timestamps (chip
 	// DiagnosticLogsCluster.cpp:44-49, :107-110 at 043d5633, ADR 0021).
 	if g, _ := got.(diaglogsdef.RetrieveLogsResponse); err != nil || g.Status != diaglogsdef.StatusNoLogs || g.UtcTimeStamp != nil || g.TimeSinceBoot != nil {
@@ -232,13 +235,14 @@ func TestSmallSystemServersMatchTheGeneratedDefinitions(t *testing.T) {
 func TestOTARequestorMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
 	r, err := NewOTASoftwareUpdateRequestor(OTARequestorConfig{
+		Version:         versiontest.Profile(),
 		NodeInformation: func() OTANodeInformation { return OTANodeInformation{} },
 		DownloadDir:     t.TempDir(),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	spectest.CheckServer(t, r, otadef.Definition, 0)
+	spectest.CheckServer(t, r, otadef.Definition(versiontest.Profile()), 0)
 }
 
 // The three node clusters hold their generated definitions (matter.js
@@ -248,17 +252,17 @@ func TestOTARequestorMatchesTheGeneratedDefinition(t *testing.T) {
 
 func TestPowerSourceConfigurationMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	p, err := NewPowerSourceConfiguration(PowerSourceConfigurationConfig{Sources: []datatype.EndpointNumber{3}})
+	p, err := NewPowerSourceConfiguration(PowerSourceConfigurationConfig{Version: versiontest.Profile(), Sources: []datatype.EndpointNumber{3}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	spectest.CheckServer(t, p, pscfgdef.Definition, 0)
+	spectest.CheckServer(t, p, pscfgdef.Definition(versiontest.Profile()), 0)
 }
 
 func TestEcosystemInformationMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	e := mustNew(NewEcosystemInformation(EcosystemInformationConfig{Directory: &ecoDir{}}))
-	spectest.CheckServer(t, e, ecodef.Definition, 0)
+	e := mustNew(NewEcosystemInformation(EcosystemInformationConfig{Version: versiontest.Profile(), Directory: &ecoDir{}}))
+	spectest.CheckServer(t, e, ecodef.Definition(versiontest.Profile()), 0)
 	// Both lists need Manage to read ("R F M").
 	for _, id := range []datatype.AttributeID{ecodef.AttrDeviceDirectory, ecodef.AttrLocationDirectory} {
 		if got := max(datatype.PrivilegeView, e.MatterDescribe().ReadPrivilege[id]); got != 4 {
@@ -271,7 +275,7 @@ func TestEcosystemInformationMatchesTheGeneratedDefinition(t *testing.T) {
 	if _, ok := e.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005); ok {
 		t.Error("unknown attribute read succeeded")
 	}
-	if v, ok := e.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision); !ok || v != ecodef.Revision {
+	if v, ok := e.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision); !ok || v != ecodef.Definition(versiontest.Profile()).Revision {
 		t.Errorf("ClusterRevision = %v", v)
 	}
 }
@@ -279,11 +283,11 @@ func TestEcosystemInformationMatchesTheGeneratedDefinition(t *testing.T) {
 func TestActionsMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
 	url := "https://example.com/setup"
-	a, err := NewActions(ActionsConfig{Host: newActionsStub(), SetupURL: &url})
+	a, err := NewActions(ActionsConfig{Version: versiontest.Profile(), Host: newActionsStub(), SetupURL: &url})
 	if err != nil {
 		t.Fatal(err)
 	}
-	spectest.CheckServer(t, a, actionsdef.Definition, 0)
+	spectest.CheckServer(t, a, actionsdef.Definition(versiontest.Profile()), 0)
 	// All twelve commands are accepted, as connectedhomeip lists them
 	// (ActionsCluster.cpp AcceptedCommands :231-252).
 	if got := a.MatterDescribe().AcceptedCommands; len(got) != 12 {
@@ -292,7 +296,7 @@ func TestActionsMatchesTheGeneratedDefinition(t *testing.T) {
 	if v, ok := a.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), actionsdef.AttrSetupUrl); !ok || v != url {
 		t.Errorf("SetupURL = %v (%v)", v, ok)
 	}
-	bare, err := NewActions(ActionsConfig{Host: newActionsStub()})
+	bare, err := NewActions(ActionsConfig{Version: versiontest.Profile(), Host: newActionsStub()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -301,11 +305,11 @@ func TestActionsMatchesTheGeneratedDefinition(t *testing.T) {
 			t.Error("SetupURL served without a URL")
 		}
 	}
-	if _, err := NewActions(ActionsConfig{}); err == nil {
+	if _, err := NewActions(ActionsConfig{Version: versiontest.Profile()}); err == nil {
 		t.Error("NewActions accepted no host")
 	}
 	long := string(make([]byte, 513))
-	if _, err := NewActions(ActionsConfig{Host: newActionsStub(), SetupURL: &long}); err == nil {
+	if _, err := NewActions(ActionsConfig{Version: versiontest.Profile(), Host: newActionsStub(), SetupURL: &long}); err == nil {
 		t.Error("NewActions accepted a SetupURL over 512")
 	}
 }

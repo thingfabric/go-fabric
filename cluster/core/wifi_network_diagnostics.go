@@ -15,6 +15,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // WiFiReporter is the host port for WiFiNetworkDiagnostics, read on every
@@ -70,6 +72,9 @@ type WiFiReporter interface {
 // WiFiNetworkDiagnosticsConfig carries the construction parameters of a
 // WiFiNetworkDiagnostics server.
 type WiFiNetworkDiagnosticsConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Reporter answers the reads and ResetCounts; required.
 	Reporter WiFiReporter
 	// Features is the FeatureMap: FeaturePacketCounts (PKTCNT) serves the
@@ -126,13 +131,16 @@ var wifiDiagEvents = []datatype.EventID{
 // NewWiFiNetworkDiagnostics builds a WiFiNetworkDiagnostics server over
 // cfg.Reporter.
 func NewWiFiNetworkDiagnostics(cfg WiFiNetworkDiagnosticsConfig) (*WiFiNetworkDiagnostics, error) {
+	if err := versiondef.Check(cfg.Version, "core.WiFiNetworkDiagnosticsConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Reporter == nil {
 		return nil, fmt.Errorf("core: WiFiNetworkDiagnostics: %w", ErrNilReporter)
 	}
 	// The handler is registered either way; without ERRCNT the instance
 	// does not accept the command and it is never dispatched.
 	reporter := cfg.Reporter
-	srv, err := specserver.New(wifidiagdef.Definition, specserver.Selection{
+	srv, err := specserver.New(wifidiagdef.Definition(cfg.Version), specserver.Selection{
 		Features:   uint32(cfg.Features),
 		Attributes: cfg.Attributes,
 		Events:     wifiDiagEvents,

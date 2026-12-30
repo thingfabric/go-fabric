@@ -16,12 +16,14 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 func originColorControl(tb testing.TB) contract.ClusterServer {
 	tb.Helper()
 	srv, err := light.New(light.Config{
+		Version:   versiontest.Profile(),
 		Features:  ccdef.FeatureColorTemperature,
 		MinMireds: 153, MaxMireds: 370, InitialMireds: 250,
 	})

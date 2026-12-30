@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // moverCall is one call a recordingMover saw: "goto" with the lift target
@@ -70,7 +71,7 @@ func (m *recordingMover) recorded() []moverCall {
 
 func newMoverServer(t *testing.T, m *recordingMover, initial uint16) *cover.WindowCoveringServer {
 	t.Helper()
-	srv, err := cover.New(cover.Config{InitialPositionPercent100ths: initial, Mover: m})
+	srv, err := cover.New(cover.Config{Version: versiontest.Profile(), InitialPositionPercent100ths: initial, Mover: m})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -243,7 +244,7 @@ func TestMoverMayReportFromInsideGoTo(t *testing.T) {
 // also simulate the travel.
 func TestNewRefusesMoverWithMoveStep(t *testing.T) {
 	t.Parallel()
-	_, err := cover.New(cover.Config{Mover: &recordingMover{}, MoveStep: time.Second})
+	_, err := cover.New(cover.Config{Version: versiontest.Profile(), Mover: &recordingMover{}, MoveStep: time.Second})
 	if !errors.Is(err, cover.ErrMoverWithMoveStep) {
 		t.Errorf("New error %v, want ErrMoverWithMoveStep", err)
 	}

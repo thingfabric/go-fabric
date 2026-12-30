@@ -15,7 +15,9 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 var _ = spec.Register
@@ -24,30 +26,37 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	spectest.CheckDefinition(t, Definition)
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckDefinition(t, p, Definition(p))
+	}
 }
 
 // TestConstantsMatchTheDefinition holds the generated constants
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckFeatures[Feature](t, Definition, FeatureNameUpdates)
-	for _, f := range []spec.FeatureBit{FeatureNameUpdates} {
-		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
-			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckFeatures[Feature](t, Definition(p), FeatureNameUpdates)
+		for _, f := range []spec.FeatureBit{FeatureNameUpdates} {
+			if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+				t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+			}
 		}
+		spectest.CheckStruct[OutputInfoStruct](t, OutputInfoStructDef(p))
+		spectest.CheckEnum[OutputTypeEnum](t, OutputTypeEnumDef(p), OutputTypeHdmi, OutputTypeBt, OutputTypeOptical, OutputTypeHeadphone, OutputTypeInternal, OutputTypeOther)
 	}
-	spectest.CheckEnum[OutputTypeEnum](t, OutputTypeEnumDef, OutputTypeHdmi, OutputTypeBt, OutputTypeOptical, OutputTypeHeadphone, OutputTypeInternal, OutputTypeOther)
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	spectest.RoundTrip(t, OutputInfoStruct{Index: uint8(1), OutputType: OutputTypeEnum(0), Name: "x"}, spec.DecodeStruct[OutputInfoStruct])
-	spectest.RoundTripCommand(t, Definition, CmdSelectOutput, spec.Request, SelectOutputRequest{Index: uint8(1)})
-	spectest.RoundTripCommand(t, Definition, CmdRenameOutput, spec.Request, RenameOutputRequest{Index: uint8(1), Name: "x"})
-	spectest.RoundTripAttribute(t, Definition, AttrOutputList, spec.List[OutputInfoStruct]([]OutputInfoStruct{OutputInfoStruct{Index: uint8(1), OutputType: OutputTypeEnum(0), Name: "x"}}))
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.RoundTrip(t, OutputInfoStruct{Index: uint8(1), OutputType: OutputTypeEnum(0), Name: "x"}, spec.DecodeStruct[OutputInfoStruct])
+		spectest.RoundTripCommand(t, Definition(p), CmdSelectOutput, spec.Request, SelectOutputRequest{Index: uint8(1)})
+		spectest.RoundTripCommand(t, Definition(p), CmdRenameOutput, spec.Request, RenameOutputRequest{Index: uint8(1), Name: "x"})
+		spectest.RoundTripAttribute(t, Definition(p), AttrOutputList, spec.List[OutputInfoStruct]([]OutputInfoStruct{OutputInfoStruct{Index: uint8(1), OutputType: OutputTypeEnum(0), Name: "x"}}))
+	}
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -68,7 +77,7 @@ func TestTypedServer(t *testing.T) {
 	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
 		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
-	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +86,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("the typed server does not hold its server")
 	}
 	// A server of another cluster is refused, never typed as this one.
-	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +115,7 @@ func TestTypedServer(t *testing.T) {
 	stored := sample.AttributeValues()
 	var device State
 	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
-	peer, absent := StateFrom(spectest.WireValues(t, stored))
+	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.7")), stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
 	// FromAttributeValues reads but does not store fails here.

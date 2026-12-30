@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -36,14 +37,14 @@ func name(s string) *string { return &s }
 
 func TestTimeSyncCommandLists(t *testing.T) {
 	t.Parallel()
-	srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{})
+	srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{Version: versiontest.Profile()})
 	if got := srv.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{tsdef.CmdSetUtcTime}) {
 		t.Errorf("accepted %v without features", got)
 	}
 	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.CmdSetTimeZone, tsdef.SetTimeZoneRequest{}); tsStatus(err) != contract.StatusUnsupportedCommand {
 		t.Errorf("SetTimeZone without TZ: %v, want UnsupportedCommand", err)
 	}
-	all, _, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tzAll})
+	all, _, _ := tsServer(t, core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tzAll})
 	got := all.MatterDescribe().AcceptedCommands
 	slices.Sort(got)
 	if want := []datatype.CommandID{tsdef.CmdSetUtcTime, tsdef.CmdSetTrustedTimeSource, tsdef.CmdSetTimeZone, tsdef.CmdSetDstOffset, tsdef.CmdSetDefaultNtp}; !slices.Equal(got, want) {
@@ -77,7 +78,7 @@ func TestTimeSyncSetTimeZoneRules(t *testing.T) {
 		"two entries":           {[]tsdef.TimeZoneStruct{{Offset: 3600}, {Offset: 7200, ValidAt: at}}, contract.StatusSuccess},
 		"bounds and name of 64": {[]tsdef.TimeZoneStruct{{Offset: -43200, Name: name(strings.Repeat("x", 64))}, {Offset: 50400, ValidAt: at}}, contract.StatusSuccess},
 	} {
-		srv, rec, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone})
+		srv, rec, _ := tsServer(t, core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tsdef.FeatureTimeZone})
 		resp, err := srv.MatterInvoke(ctx, tsdef.CmdSetTimeZone, tsdef.SetTimeZoneRequest{TimeZone: tc.list})
 		if got := tsStatus(err); got != tc.want {
 			t.Errorf("%s: %v, want %v", label, err, tc.want)
@@ -113,7 +114,7 @@ func TestTimeSyncSetTimeZoneThreeEntriesDecode(t *testing.T) {
 	t.Parallel()
 	at := epochUs(tsNow.Add(time.Hour))
 	fields := decodeSetTimeZone(t, tsdef.SetTimeZoneRequest{TimeZone: []tsdef.TimeZoneStruct{{}, {ValidAt: at}, {ValidAt: at + 1}}})
-	srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone})
+	srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tsdef.FeatureTimeZone})
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetTimeZone, fields); tsStatus(err) != contract.StatusResourceExhausted {
 		t.Errorf("three entries: %v, want RESOURCE_EXHAUSTED", err)
@@ -126,7 +127,7 @@ func TestTimeSyncSetTimeZoneThreeEntriesDecode(t *testing.T) {
 // (TimeSynchronizationCluster.cpp:632-634 at 043d5633).
 func TestTimeSyncSetTimeZoneEmptyDecodeClears(t *testing.T) {
 	t.Parallel()
-	srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone})
+	srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tsdef.FeatureTimeZone})
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetTimeZone, tsdef.SetTimeZoneRequest{TimeZone: []tsdef.TimeZoneStruct{{Offset: 3600, Name: name("A")}}}); err != nil {
 		t.Fatal(err)
@@ -159,7 +160,7 @@ func decodeSetTimeZone(t *testing.T, req tsdef.SetTimeZoneRequest) any {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fields, err := tsdef.Definition.Command(tsdef.CmdSetTimeZone, spec.Request).Decode(n)
+	fields, err := tsdef.Definition(versiontest.Profile()).Command(tsdef.CmdSetTimeZone, spec.Request).Decode(n)
 	if err != nil {
 		t.Fatalf("SetTimeZone %d entries refused by the decoder: %v", len(req.TimeZone), err)
 	}
@@ -172,7 +173,7 @@ func decodeSetTimeZone(t *testing.T, req tsdef.SetTimeZoneRequest) any {
 func TestTimeSyncTimeZoneStatusAndDefault(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
-	srv, rec, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone})
+	srv, rec, _ := tsServer(t, core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tsdef.FeatureTimeZone})
 	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetTimeZone, tsdef.SetTimeZoneRequest{TimeZone: []tsdef.TimeZoneStruct{{Offset: 3600, Name: name("A")}}}); err != nil {
 		t.Fatal(err)
 	}
@@ -203,6 +204,7 @@ func TestTimeSyncTimeZoneDatabase(t *testing.T) {
 	full := tsdef.TimeZoneDatabaseFull
 	offsets := []tsdef.DSTOffsetStruct{{Offset: 3600, ValidStarting: 0, ValidUntil: spec.NullOf[uint64]()}}
 	srv, rec, _ := tsServer(t, core.TimeSynchronizationConfig{
+		Version:  versiontest.Profile(),
 		Features: tsdef.FeatureTimeZone, TimeZoneDatabase: &full,
 		DSTOffsetsFor: func(_ context.Context, n string) ([]tsdef.DSTOffsetStruct, bool) {
 			return offsets, n == "Europe/Berlin"
@@ -239,7 +241,7 @@ func TestTimeSyncSetDSTOffsetRules(t *testing.T) {
 		"open-ended first":      {[]tsdef.DSTOffsetStruct{{ValidUntil: spec.NullOf[uint64]()}, {ValidStarting: h, ValidUntil: spec.NullOf[uint64]()}}, contract.StatusConstraintError},
 		"valid":                 {[]tsdef.DSTOffsetStruct{{Offset: 3600, ValidUntil: spec.ValueOf(now + h)}, {ValidStarting: now + h, ValidUntil: spec.NullOf[uint64]()}}, contract.StatusSuccess},
 	} {
-		srv, rec, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone})
+		srv, rec, _ := tsServer(t, core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tsdef.FeatureTimeZone})
 		_, err := srv.MatterInvoke(ctx, tsdef.CmdSetDstOffset, tsdef.SetDstOffsetRequest{DstOffset: tc.list})
 		if got := tsStatus(err); got != tc.want {
 			t.Errorf("%s: %v, want %v", label, err, tc.want)
@@ -266,7 +268,7 @@ func TestTimeSyncSetDSTOffsetRules(t *testing.T) {
 func TestTimeSyncLocalTime(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
-	srv, rec, clk := tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone})
+	srv, rec, clk := tsServer(t, core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tsdef.FeatureTimeZone})
 	now := epochUs(tsNow)
 	h := uint64(time.Hour / time.Microsecond)
 	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetTimeZone, tsdef.SetTimeZoneRequest{TimeZone: []tsdef.TimeZoneStruct{{Offset: 3600}}}); err != nil {
@@ -323,7 +325,7 @@ func TestTimeSyncSetDefaultNTPRules(t *testing.T) {
 		"null":              {false, spec.NullOf[string](), contract.StatusSuccess},
 		"empty is accepted": {false, spec.ValueOf(""), contract.StatusSuccess},
 	} {
-		srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureNtpClient, SupportsDNSResolve: tc.dns})
+		srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tsdef.FeatureNtpClient, SupportsDNSResolve: tc.dns})
 		_, err := srv.MatterInvoke(ctx, tsdef.CmdSetDefaultNtp, tsdef.SetDefaultNtpRequest{DefaultNtp: tc.ntp})
 		if got := tsStatus(err); got != tc.want {
 			t.Errorf("%s: %v, want %v", label, err, tc.want)
@@ -340,7 +342,7 @@ func TestTimeSyncSetDefaultNTPRules(t *testing.T) {
 		}
 	}
 	failing := &tsSettings{fail: true}
-	srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureNtpClient, Store: failing})
+	srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tsdef.FeatureNtpClient, Store: failing})
 	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetDefaultNtp, tsdef.SetDefaultNtpRequest{DefaultNtp: spec.ValueOf("fd00::1")}); tsStatus(err) != contract.StatusFailure {
 		t.Errorf("a failed store: %v, want Failure", err)
 	}
@@ -350,7 +352,7 @@ func TestTimeSyncSetDefaultNTPRules(t *testing.T) {
 // MissingTrustedTimeSource; another fabric's stays.
 func TestTimeSyncFabricRemoved(t *testing.T) {
 	t.Parallel()
-	srv, rec, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeSyncClient})
+	srv, rec, _ := tsServer(t, core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tsdef.FeatureTimeSyncClient})
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 3})
 	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetTrustedTimeSource, tsdef.SetTrustedTimeSourceRequest{TrustedTimeSource: spec.ValueOf(tsdef.FabricScopedTrustedTimeSourceStruct{NodeId: 5, Endpoint: 0})}); err != nil {
 		t.Fatal(err)
@@ -377,7 +379,7 @@ func TestTimeSyncFabricRemoved(t *testing.T) {
 func TestTimeSyncPersistsAcrossRestart(t *testing.T) {
 	t.Parallel()
 	st := &tsSettings{}
-	cfg := core.TimeSynchronizationConfig{Features: tzAll, Store: st, NTPServerAvailable: true}
+	cfg := core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tzAll, Store: st, NTPServerAvailable: true}
 	srv, _, _ := tsServer(t, cfg)
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
 	for cmd, fields := range map[datatype.CommandID]any{
@@ -418,7 +420,7 @@ func TestTimeSyncPersistsAcrossRestart(t *testing.T) {
 
 func TestTimeSyncRefusesAnUnknownFeature(t *testing.T) {
 	t.Parallel()
-	if _, err := core.NewTimeSynchronization(core.TimeSynchronizationConfig{Features: 1 << 7}); err == nil {
+	if _, err := core.NewTimeSynchronization(core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: 1 << 7}); err == nil {
 		t.Fatal("an unknown feature bit was accepted")
 	}
 }
@@ -444,7 +446,7 @@ func TestTimeSyncSetUTCTimeStatuses(t *testing.T) {
 		"minutes is coarser":  {tsdef.SetUtcTimeRequest{Granularity: tsdef.GranularityMinutesGranularity}, contract.StatusFailure, true},
 		"no time granularity": {tsdef.SetUtcTimeRequest{Granularity: tsdef.GranularityNoTimeGranularity}, contract.StatusFailure, true},
 	} {
-		srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{})
+		srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{Version: versiontest.Profile()})
 		before, _ := srv.UTC()
 		_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.CmdSetUtcTime, tc.req)
 		if got := tsStatus(err); got != tc.want {

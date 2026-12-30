@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // What the module itself controls, held to its device types by the
@@ -38,7 +39,7 @@ func bridgedViolations(t *testing.T, spec Spec) []DeviceTypeViolation {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, err := New(newInternalFakeStore(), Config{VendorID: 1, ProductID: 1, Groups: mgr}, nil)
+	a, err := New(newInternalFakeStore(), Config{Version: versiontest.Profile(), VendorID: 1, ProductID: 1, Groups: mgr}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +128,7 @@ func TestMeasurementKindsMeetTheirDeviceTypeRequirements(t *testing.T) {
 
 // lightingOnOff is a host's OnOff server with the Lighting feature.
 func lightingOnOff() contract.ClusterServer {
-	return dtServer{id: uint32(onoffdef.ClusterID), features: uint32(onoffdef.FeatureLighting), attrs: onoff.LightingAttributes(), cmds: onoff.LightingCommands()}
+	return dtServer{id: uint32(onoffdef.ClusterID), features: uint32(onoffdef.FeatureLighting), attrs: onoff.LightingAttributes(versiontest.Profile()), cmds: onoff.LightingCommands(versiontest.Profile())}
 }
 
 // TestLightServersMeetTheLightDeviceTypes: the module's LevelControl (with
@@ -146,8 +147,9 @@ func TestLightServersMeetTheLightDeviceTypes(t *testing.T) {
 	servers := func(features colorcontrol.Feature) []contract.ClusterServer {
 		return []contract.ClusterServer{
 			lightingOnOff(),
-			mustServer(levelcontrol.New(levelcontrol.PortConfig{Features: lvldef.FeatureOnOff | lvldef.FeatureLighting})),
+			mustServer(levelcontrol.New(levelcontrol.PortConfig{Version: versiontest.Profile(), Features: lvldef.FeatureOnOff | lvldef.FeatureLighting})),
 			mustServer(lightcluster.New(lightcluster.Config{
+				Version:  versiontest.Profile(),
 				Features: features, MinMireds: 153, MaxMireds: 500, InitialMireds: 300,
 			})),
 		}
@@ -184,7 +186,7 @@ func TestBooleanStateServerMeetsTheDetectorDeviceTypes(t *testing.T) {
 	for name, dt := range map[string]uint16{"WaterLeakDetector": 0x0043, "WaterFreezeDetector": 0x0041, "RainSensor": 0x0044} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			server := mustServer(measurement.NewHeldBooleanState(measurement.HeldBooleanStateConfig{Features: bsdef.FeatureChangeEvent, Source: measurementSource{contract.MeasurementContact}}))
+			server := mustServer(measurement.NewHeldBooleanState(measurement.HeldBooleanStateConfig{Version: versiontest.Profile(), Features: bsdef.FeatureChangeEvent, Source: measurementSource{contract.MeasurementContact}}))
 			wantKinds(t, bridgedViolations(t, Spec{
 				StableKey: StringKey(name), DeviceType: datatype.DeviceTypeID(dt), FriendlyName: name,
 				Source: deviceTypeSource{dt: datatype.DeviceTypeID(dt), servers: []contract.ClusterServer{server}},

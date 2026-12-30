@@ -7,7 +7,6 @@ package chiptool
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"path/filepath"
 	"regexp"
@@ -19,52 +18,12 @@ import (
 	"thingfabric.dev/go-fabric/secure/setup"
 )
 
-// The family cases that ask an operator to act on the DUT: ECOINFO, CCTRL and
-// MCORE_FS, whose DUT is the daemon with --fabric-sync-sim
+// The operator of ECOINFO, CCTRL and MCORE_FS (casePrompts, operator_test.go),
+// whose DUT is the daemon with --fabric-sync-sim
 // (examples/reference-bridge/fabric_sync.go). The scripts discard the input at
 // a prompt and check for themselves what the DUT then shows, so an Enter
 // without the act would fail the case; an act that failed ends it here, with
 // the reason (prompts_test.go).
-
-// dutOperator is the operator at the DUT of a case.
-type dutOperator struct {
-	t    *testing.T
-	h    *harness
-	work string
-	// dut is the running daemon.
-	dut func() *bridgeProcess
-}
-
-// casePrompts are the prompts of a case and what the operator does at each.
-var casePrompts = map[string]func(*dutOperator) []promptHandler{
-	"CCTRL/2.2":    func(o *dutOperator) []promptHandler { return []promptHandler{o.approves(2)} },
-	"CCTRL/2.3":    func(o *dutOperator) []promptHandler { return []promptHandler{o.approves(1)} },
-	"MCORE_FS/1.1": func(o *dutOperator) []promptHandler { return []promptHandler{o.approves(1)} },
-	"MCORE_FS/1.2": func(o *dutOperator) []promptHandler {
-		return []promptHandler{o.pairs("2", `^Using the DUT vendor's provided interface, commission the ICD device`)}
-	},
-	"MCORE_FS/1.3": func(o *dutOperator) []promptHandler {
-		return []promptHandler{o.pairs("commission", `^Commission TH_SERVER_NO_UID on DUT`)}
-	},
-	"MCORE_FS/1.4": func(o *dutOperator) []promptHandler {
-		return []promptHandler{
-			{step: "4", match: regexp.MustCompile(`^Commission TH_FSA's aggregator on DUT`), min: 1, max: 1, answer: o.command("FabricSyncAddBridge", promptCode)},
-			{step: "5", match: regexp.MustCompile(`^Synchronize endpoint from TH_FSA's aggregator to DUT`), min: 1, max: 1, answer: o.command("FabricSyncSyncFrom", promptEndpoint)},
-		}
-	},
-	"MCORE_FS/1.5": func(o *dutOperator) []promptHandler {
-		return []promptHandler{o.pairs("2", `^Using the DUT vendor's provided interface, commission the ICD device`)}
-	},
-	"ECOINFO/2.1": func(o *dutOperator) []promptHandler {
-		return []promptHandler{{step: "0", match: regexp.MustCompile(`^Paused test to allow for manufacturer to satisfy precondition`), min: 1, max: 1, answer: o.pairsOwnDevice}}
-	},
-	"ECOINFO/2.2": func(o *dutOperator) []promptHandler {
-		return []promptHandler{
-			{step: "2a", match: regexp.MustCompile(`^Add a bridged device using method`), min: 1, max: 1, answer: o.pairsOwnDevice},
-			{step: "3a", match: regexp.MustCompile(`^Removed bridged device added in step 2a`), min: 1, max: 1, answer: o.command("FabricSyncRemoveDevice", nil)},
-		}
-	},
-}
 
 // variantPICSCodes are the codes a variant's composition decides beside its
 // slices.
@@ -73,25 +32,9 @@ var variantPICSCodes = map[string]map[string]string{
 	variantFabricSync: {"MCORE.FS": "1"},
 }
 
-// runCasePrompts runs a case's script and carries out its prompts.
-func runCasePrompts(ctx context.Context, o *dutOperator, prompts func(*dutOperator) []promptHandler, args []string) (string, error) {
-	// The script's apps, and the one the operator starts, begin factory new.
-	if err := clearAppState(ctx, o.h); err != nil {
-		return "", err
-	}
-	run, exit, err := o.h.execPrompted(ctx, o.work, nil, prompts(o), args...)
-	for _, a := range run.answered {
-		o.t.Logf("step %s answered %q — %s", a.step, a.answer.line, a.answer.seen)
-	}
-	return run.output, errors.Join(err, exit)
-}
-
-const (
-	// operatorPairing bounds a command that commissions a device; the daemon
-	// ends it at 60 s (fabricSyncPair).
-	operatorPairing = 70 * time.Second
-	operatorResult  = 10 * time.Second
-)
+// operatorPairing bounds a command that commissions a device; the daemon ends
+// it at 60 s (fabricSyncPair).
+const operatorPairing = 70 * time.Second
 
 // approves answers a prompt that waits for the approval of a commissioning
 // request: once the CommissioningRequestResult is out.

@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/route"
@@ -60,7 +61,7 @@ func list(values ...uint64) spec.Node {
 
 func writeResponse(t *testing.T, statuses ...im.AttributeStatus) []byte {
 	t.Helper()
-	return encode(t, func(e *tlv.Encoder) { im.WriteResponse{Responses: statuses}.MarshalTLV(e) })
+	return encode(t, func(e *tlv.Encoder) { im.WriteResponse{Responses: statuses}.MarshalTLV(e, versiontest.IM()) })
 }
 
 // TestWrite: the WriteRequest's shape (TlvWriteRequest: not timed, the

@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/contract"
 
@@ -38,7 +39,7 @@ func TestFailSafeExpiryRevertRunsTheFabricRemovalFanOut(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +71,7 @@ func TestFailSafeExpiryRevertRunsTheFabricRemovalFanOut(t *testing.T) {
 	idx := nocAnswer(resp).FabricIndex
 
 	// The controller provisions a group before CommissioningComplete.
-	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: st, Groups: mgr})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: st, Groups: mgr})
 	if err != nil {
 		t.Fatal(err)
 	}

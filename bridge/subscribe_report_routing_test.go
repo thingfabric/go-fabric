@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/udp"
@@ -177,7 +178,7 @@ func TestOngoingReportsFollowThePeerAddressOfLaterInboundTraffic(t *testing.T) {
 
 		// The peer moves: an authenticated IM datagram on the same session
 		// arrives from the new address.
-		status, err := EncodeStatusResponse(im.StatusResponse{Status: contract.StatusSuccess})
+		status, err := EncodeStatusResponse(versiontest.IM(), im.StatusResponse{Status: contract.StatusSuccess})
 		if err != nil {
 			t.Fatalf("EncodeStatusResponse: %v", err)
 		}

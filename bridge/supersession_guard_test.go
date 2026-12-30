@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -66,7 +67,7 @@ func TestSessionSupersededGuards(t *testing.T) {
 		t.Helper()
 		b := newStartedBridge(t)
 		b.AttachSessionLookup(reg)
-		m := subscription.NewManager(subscription.Config{}, nil)
+		m := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 		b.AttachSubscriptionManager(m)
 		sub, err := m.Subscribe(subscription.SubscribeArgs{
 			FabricIndex: 1, PeerNodeID: subject, SessionID: datatype.SessionID(former), MaxIntervalCeiling: 60,

@@ -13,6 +13,7 @@ import (
 
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 )
@@ -54,7 +55,7 @@ func (s *bindingStore) stored() []bindingdef.TargetStruct {
 // (a persisted Binding takes a request's write only for a listed
 // fabric).
 func (s *bindingStore) config() core.BindingConfig {
-	return core.BindingConfig{Load: s.load, Save: s.save, Fabrics: fabricList{1, 2, 3, 4}}
+	return core.BindingConfig{Version: versiontest.Profile(), Load: s.load, Save: s.save, Fabrics: fabricList{1, 2, 3, 4}}
 }
 
 // TestBindingPersist: a write is saved, a new server restores it before
@@ -108,7 +109,7 @@ func TestBindingPersist(t *testing.T) {
 	if _, err := kept.MatterWrite(fabricCtx(1), 0, entries); err != nil {
 		t.Fatal(err)
 	}
-	if err := kept.Persist(context.Background(), core.BindingConfig{Load: func(_ context.Context) ([]bindingdef.TargetStruct, error) { return nil, nil }}); err != nil {
+	if err := kept.Persist(context.Background(), core.BindingConfig{Version: versiontest.Profile(), Load: func(_ context.Context) ([]bindingdef.TargetStruct, error) { return nil, nil }}); err != nil {
 		t.Fatal(err)
 	}
 	if len(coreEntries(kept)) != 1 {
@@ -116,7 +117,7 @@ func TestBindingPersist(t *testing.T) {
 	}
 	r := &changeRecorder{}
 	kept.OnChange(r.fn)
-	if err := kept.Persist(context.Background(), core.BindingConfig{Load: func(_ context.Context) ([]bindingdef.TargetStruct, error) { return []bindingdef.TargetStruct{}, nil }}); err != nil {
+	if err := kept.Persist(context.Background(), core.BindingConfig{Version: versiontest.Profile(), Load: func(_ context.Context) ([]bindingdef.TargetStruct, error) { return []bindingdef.TargetStruct{}, nil }}); err != nil {
 		t.Fatal(err)
 	}
 	if len(coreEntries(kept)) != 0 || len(r.take()) != 1 {
@@ -135,7 +136,8 @@ func TestBindingPersistFailures(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
 	if err := b.Persist(context.Background(), core.BindingConfig{
-		Load: func(_ context.Context) ([]bindingdef.TargetStruct, error) { return nil, errors.New("corrupt") },
+		Version: versiontest.Profile(),
+		Load:    func(_ context.Context) ([]bindingdef.TargetStruct, error) { return nil, errors.New("corrupt") },
 		Save: func(context.Context, []bindingdef.TargetStruct) error {
 			t.Error("Save installed by a failed Persist")
 			return nil
@@ -148,7 +150,7 @@ func TestBindingPersistFailures(t *testing.T) {
 	}
 
 	st := &bindingStore{}
-	if err := b.Persist(context.Background(), core.BindingConfig{Save: st.save}); err != nil {
+	if err := b.Persist(context.Background(), core.BindingConfig{Version: versiontest.Profile(), Save: st.save}); err != nil {
 		t.Fatal(err)
 	}
 	st.failing = true

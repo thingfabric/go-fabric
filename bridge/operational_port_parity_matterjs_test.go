@@ -6,6 +6,7 @@ package bridge
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -28,7 +29,7 @@ func TestOperationalPortParityMatterJS(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: c.listen}, nil)
+			b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: c.listen}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

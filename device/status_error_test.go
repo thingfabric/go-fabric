@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestHostStatusError: a host handler's contract.StatusError reaches the
@@ -26,7 +27,7 @@ import (
 func TestHostStatusError(t *testing.T) {
 	t.Parallel()
 	clusterStatus := uint8(0x42)
-	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey("light"), Name: "light"},
+	light, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("light"), Name: "light"},
 		onoffdef.Declare{
 			HandleToggle: func(context.Context, onoffdef.ToggleRequest) (struct{}, error) {
 				return struct{}{}, contract.StatusError{Status: contract.StatusTimeout, Message: "the device did not answer"}

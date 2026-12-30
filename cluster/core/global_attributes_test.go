@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
@@ -21,7 +22,7 @@ import (
 // commands, what is reported and which privilege each element asks for.
 func TestGlobalAttributesOfTheCredentialServers(t *testing.T) {
 	t.Parallel()
-	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: memstore.New()})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: memstore.New()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +37,7 @@ func TestGlobalAttributesOfTheCredentialServers(t *testing.T) {
 		read, write         map[datatype.AttributeID]datatype.Privilege
 	}{
 		"OperationalCredentials": {
-			srv: &core.OperationalCredentials{}, id: 0x003E, revision: 2,
+			srv: newOpcreds(t), id: 0x003E, revision: 2,
 			attributes: []datatype.AttributeID{0, 1, 2, 3, 4, 5},
 			accepted:   []datatype.CommandID{0x00, 0x02, 0x04, 0x06, 0x07, 0x09, 0x0A, 0x0B, 0x0C, 0x0D},
 			generated:  []datatype.CommandID{0x01, 0x03, 0x05, 0x08, 0x0E},

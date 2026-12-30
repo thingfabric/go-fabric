@@ -17,6 +17,7 @@ import (
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -40,7 +41,7 @@ func TestWriteLeavesOutTheFabricIndex(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	attr := bindingdef.Definition.Attribute(bindingdef.AttrBinding)
+	attr := bindingdef.Definition(versiontest.Profile()).Attribute(bindingdef.AttrBinding)
 	fromJSON, err := spec.EncodeJSON(&spec.Field{Name: attr.Name, Type: attr.Type}, json.RawMessage(`[{"node":5,"fabricIndex":4},{"group":6,"fabricIndex":4}]`))
 	if err != nil {
 		t.Fatal(err)

@@ -115,12 +115,12 @@ func ReadCluster(ctx context.Context, p *Pair, endpoint datatype.EndpointNumber,
 	path := client.ClusterAt(endpoint, cluster)
 	r, err := ReadWith(ctx, p, client.ReadRequest{Attributes: []client.AttributePath{path}})
 	if err != nil {
-		return nil, err
+		return spec.AttributeValues{}, err
 	}
 	for _, st := range r.Statuses {
 		if st.Status != contract.StatusSuccess {
 			at := st.Path
-			return nil, &client.StatusError{Status: st.Status, ClusterStatus: st.ClusterStatus, Path: &at, Received: true}
+			return spec.AttributeValues{}, &client.StatusError{Status: st.Status, ClusterStatus: st.ClusterStatus, Path: &at, Received: true}
 		}
 	}
 	return r.Values(endpoint, cluster), nil

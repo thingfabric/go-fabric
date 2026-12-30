@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package cameraavsettingsuserlevelmanagement
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0552
 	Name                         = "CameraAvSettingsUserLevelManagement"
-	Revision  uint16             = 1
 )
 
 // Attribute ids.
@@ -92,11 +92,15 @@ func (v *DPTZStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// DPTZStructDef describes DPTZStruct.
-var DPTZStructDef = &spec.Struct{Name: "DPTZStruct", Fields: []spec.Field{
+var defDPTZStruct = &spec.Struct{Name: "DPTZStruct", Fields: []spec.Field{
 	{ID: 0, Name: "VideoStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.VideoStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 1, Name: "Viewport", Type: spec.Type{Name: "ViewportStruct", Kind: spec.KindStruct, Struct: ViewportStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "Viewport", Type: spec.Type{Name: "ViewportStruct", Kind: spec.KindStruct, Struct: defViewportStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// DPTZStructDef describes DPTZStruct in the Matter version of p.
+func DPTZStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defDPTZStruct, defDPTZStruct)
+}
 
 // ViewportStruct is the ViewportStruct struct.
 type ViewportStruct struct {
@@ -126,13 +130,17 @@ func (v *ViewportStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// ViewportStructDef describes ViewportStruct.
-var ViewportStructDef = &spec.Struct{Name: "ViewportStruct", Fields: []spec.Field{
+var defViewportStruct = &spec.Struct{Name: "ViewportStruct", Fields: []spec.Field{
 	{ID: 0, Name: "X1", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "Y1", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 2, Name: "X2", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 3, Name: "Y2", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ViewportStructDef describes ViewportStruct in the Matter version of p.
+func ViewportStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defViewportStruct, defViewportStruct)
+}
 
 // MPTZPresetStruct is the MPTZPresetStruct struct.
 type MPTZPresetStruct struct {
@@ -168,12 +176,16 @@ func (v MPTZPresetStruct) Clone() MPTZPresetStruct {
 	return c
 }
 
-// MPTZPresetStructDef describes MPTZPresetStruct.
-var MPTZPresetStructDef = &spec.Struct{Name: "MPTZPresetStruct", Fields: []spec.Field{
+var defMPTZPresetStruct = &spec.Struct{Name: "MPTZPresetStruct", Fields: []spec.Field{
 	{ID: 0, Name: "PresetId", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to maxPresets", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxPresets"}}},
 	{ID: 1, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}}},
-	{ID: 2, Name: "Settings", Type: spec.Type{Name: "MPTZStruct", Kind: spec.KindStruct, Struct: MPTZStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "Settings", Type: spec.Type{Name: "MPTZStruct", Kind: spec.KindStruct, Struct: defMPTZStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// MPTZPresetStructDef describes MPTZPresetStruct in the Matter version of p.
+func MPTZPresetStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defMPTZPresetStruct, defMPTZPresetStruct)
+}
 
 // MPTZStruct is the MPTZStruct struct.
 type MPTZStruct struct {
@@ -229,12 +241,16 @@ func (v MPTZStruct) Clone() MPTZStruct {
 	return c
 }
 
-// MPTZStructDef describes MPTZStruct.
-var MPTZStructDef = &spec.Struct{Name: "MPTZStruct", Fields: []spec.Field{
+var defMPTZStruct = &spec.Struct{Name: "MPTZStruct", Fields: []spec.Field{
 	{ID: 0, Name: "Pan", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: schema.Conformance{Text: "MPAN", Op: schema.ConfName, Name: "MPAN"}, Constraint: spec.Constraint{Text: "panMin to panMax", Min: &spec.Bound{Ref: "panMin"}, Max: &spec.Bound{Ref: "panMax"}}},
 	{ID: 1, Name: "Tilt", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: schema.Conformance{Text: "MTILT", Op: schema.ConfName, Name: "MTILT"}, Constraint: spec.Constraint{Text: "tiltMin to tiltMax", Min: &spec.Bound{Ref: "tiltMin"}, Max: &spec.Bound{Ref: "tiltMax"}}},
 	{ID: 2, Name: "Zoom", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "MZOOM", Op: schema.ConfName, Name: "MZOOM"}, Constraint: spec.Constraint{Text: "1 to zoomMax", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "zoomMax"}}},
 }}
+
+// MPTZStructDef describes MPTZStruct in the Matter version of p.
+func MPTZStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defMPTZStruct, defMPTZStruct)
+}
 
 // PhysicalMovementEnum is the PhysicalMovementEnum enum8.
 type PhysicalMovementEnum uint8
@@ -245,11 +261,15 @@ const (
 	PhysicalMovementMoving PhysicalMovementEnum = 1 // M
 )
 
-// PhysicalMovementEnumDef describes PhysicalMovementEnum.
-var PhysicalMovementEnumDef = &spec.Enum{Name: "PhysicalMovementEnum", Bits: 8, Values: []spec.EnumValue{
+var defPhysicalMovementEnum = &spec.Enum{Name: "PhysicalMovementEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Idle", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Moving", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// PhysicalMovementEnumDef describes PhysicalMovementEnum in the Matter version of p.
+func PhysicalMovementEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defPhysicalMovementEnum, defPhysicalMovementEnum)
+}
 
 // MptzSetPositionRequest is the MptzSetPosition command payload.
 type MptzSetPositionRequest struct {
@@ -590,9 +610,8 @@ func decodeAttrDptzStreams(n spec.Node) (any, error) {
 	return spec.List[DPTZStruct](v), err
 }
 
-// Definition is the CameraAvSettingsUserLevelManagement cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 1,
 	Features: []spec.Feature{
 		{Name: "DPTZ", Title: "DigitalPtz", Bit: 0, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
 		{Name: "MPAN", Title: "MechanicalPan", Bit: 1, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
@@ -603,7 +622,7 @@ var Definition = &spec.Cluster{
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrMptzPosition, Name: "MptzPosition",
-			Type:        spec.Type{Name: "MPTZStruct", Kind: spec.KindStruct, Struct: MPTZStructDef},
+			Type:        spec.Type{Name: "MPTZStruct", Kind: spec.KindStruct, Struct: defMPTZStruct},
 			Conformance: schema.Conformance{Text: "MPAN | MTILT | MZOOM", Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MPAN"}, {Op: schema.ConfName, Name: "MTILT"}}}, {Op: schema.ConfName, Name: "MZOOM"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -618,7 +637,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrMptzPresets, Name: "MptzPresets",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "MPTZPresetStruct", Kind: spec.KindStruct, Struct: MPTZPresetStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "MPTZPresetStruct", Kind: spec.KindStruct, Struct: defMPTZPresetStruct}}},
 			Conformance: schema.Conformance{Text: "MPRESETS", Op: schema.ConfName, Name: "MPRESETS"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -627,7 +646,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrDptzStreams, Name: "DptzStreams",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DPTZStruct", Kind: spec.KindStruct, Struct: DPTZStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DPTZStruct", Kind: spec.KindStruct, Struct: defDPTZStruct}}},
 			Conformance: schema.Conformance{Text: "DPTZ", Op: schema.ConfName, Name: "DPTZ"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -670,7 +689,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrMovementState, Name: "MovementState",
-			Type:        spec.Type{Name: "PhysicalMovementEnum", Kind: spec.KindEnum, Bits: 8, Enum: PhysicalMovementEnumDef},
+			Type:        spec.Type{Name: "PhysicalMovementEnum", Kind: spec.KindEnum, Bits: 8, Enum: defPhysicalMovementEnum},
 			Conformance: schema.Conformance{Text: "MPAN | MTILT | MZOOM", Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MPAN"}, {Op: schema.ConfName, Name: "MTILT"}}}, {Op: schema.ConfName, Name: "MZOOM"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
@@ -738,7 +757,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
 				{ID: 0, Name: "VideoStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.VideoStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 1, Name: "Viewport", Type: spec.Type{Name: "ViewportStruct", Kind: spec.KindStruct, Struct: ViewportStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "Viewport", Type: spec.Type{Name: "ViewportStruct", Kind: spec.KindStruct, Struct: defViewportStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeDptzSetViewportRequest,
 		},
@@ -758,4 +777,19 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the CameraAvSettingsUserLevelManagement cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		at = atV1_6
+	case "1.7":
+		at = atV1_7
+	}
+	return at
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

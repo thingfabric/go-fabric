@@ -32,8 +32,15 @@ import (
 // waits for is not queued behind it. Unsecured messages (the PASE / CASE
 // handshakes, session id 0) are queued by the node id of their initiator,
 // so one initiator's counters reach its unsecured window in arrival order
-// (message.SessionOrderKey); group messages, which the bridge serialises
-// itself, are not queued.
+// (message.SessionOrderKey).
+//
+// Group messages are one queue of their own, whatever their group, so the
+// second copy of one is looked at after the first was handled
+// ([Bridge.dispatch]). A unicast message read after a group message is
+// handled after it: while the two ran independently, a Read sent 3 ms behind
+// a group command was answered with the state before the command
+// (TC-CLCTRL-7.1 step 7b). The wait is bounded in the listener, and a group message waits for no unicast
+// one, so a handler that waits for its peer delays no group command.
 
 // The turn travels in the dispatch context (internal/sessionturn.With); a
 // cluster server's handler that waits for something other than the

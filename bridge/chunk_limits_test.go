@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport"
 	"thingfabric.dev/go-fabric/transport/tcp"
 )
@@ -152,7 +153,7 @@ func TestReportChunksStayWithinThePeerLimit(t *testing.T) {
 			t.Fatalf("%d chunks, want the report split", len(chunks))
 		}
 		for i, c := range chunks {
-			enc, err := EncodeReportData(c)
+			enc, err := EncodeReportData(versiontest.IM(), c)
 			if err != nil {
 				t.Fatal(err)
 			}

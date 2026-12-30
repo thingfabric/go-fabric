@@ -11,20 +11,21 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// The generated tables of clusters.go and devicetypes.go are unexported:
-// a table of the pin is no API a caller may change. Callers read them
-// through the accessors below; the slices those return are copies.
+// The generated tables are unexported: what a version states is no API a
+// caller may change. Callers read them through the methods of the version's
+// profile, here and in the files beside this one; the slices those return are
+// copies.
 
-// Clusters yields every cluster of the snapshot, its id and its canonical
+// Clusters yields every cluster of the version, its id and its canonical
 // matter.js name, in ascending id order.
-func Clusters() iter.Seq2[datatype.ClusterID, string] {
-	return sortedSeq(clusterNames)
+func (p *VersionProfile) Clusters() iter.Seq2[datatype.ClusterID, string] {
+	return sortedSeq(p.facts().clusterNames)
 }
 
-// DeviceTypes yields every device type of the snapshot, its id and its
+// DeviceTypes yields every device type of the version, its id and its
 // canonical matter.js name, in ascending id order.
-func DeviceTypes() iter.Seq2[datatype.DeviceTypeID, string] {
-	return sortedSeq(deviceTypeNames)
+func (p *VersionProfile) DeviceTypes() iter.Seq2[datatype.DeviceTypeID, string] {
+	return sortedSeq(p.facts().deviceTypeNames)
 }
 
 // sortedSeq yields m's entries in ascending key order.
@@ -43,8 +44,8 @@ func sortedSeq[K ~uint32, V any](m map[K]V) iter.Seq2[K, V] {
 // the snapshot's order, and whether the snapshot lists server clusters for
 // the device type at all. The slice is a copy: changing it changes no
 // table.
-func DeviceTypeServerClusters(deviceType datatype.DeviceTypeID) ([]datatype.ClusterID, bool) {
-	ids, ok := deviceTypeServerClusters[deviceType]
+func (p *VersionProfile) DeviceTypeServerClusters(deviceType datatype.DeviceTypeID) ([]datatype.ClusterID, bool) {
+	ids, ok := p.facts().deviceTypeServerClusters[deviceType]
 	return slices.Clone(ids), ok
 }
 
@@ -52,47 +53,22 @@ func DeviceTypeServerClusters(deviceType datatype.DeviceTypeID) ([]datatype.Clus
 // Device Library makes unconditionally mandatory for deviceType
 // (conformance exactly M), and whether the snapshot lists any. The slice
 // is a copy: changing it changes no table.
-func DeviceTypeMandatoryServerClusters(deviceType datatype.DeviceTypeID) ([]datatype.ClusterID, bool) {
-	ids, ok := deviceTypeMandatoryServerClusters[deviceType]
+func (p *VersionProfile) DeviceTypeMandatoryServerClusters(deviceType datatype.DeviceTypeID) ([]datatype.ClusterID, bool) {
+	ids, ok := p.facts().deviceTypeMandatoryServerClusters[deviceType]
 	return slices.Clone(ids), ok
-}
-
-// ClusterRevision returns the matter.js HEAD revision for the given cluster
-// id, or (0, false) if the cluster is not present in the snapshot.
-//
-// Mirrors matter.js packages/model/src/standard/elements/<name>.element.ts
-// ClusterRevision attribute defaults.
-func ClusterRevision(id datatype.ClusterID) (uint16, bool) {
-	rev, ok := clusterRevisions[id]
-	return rev, ok
 }
 
 // ClusterName returns the canonical matter.js cluster name for the given id,
 // or ("", false) if the cluster is not present in the snapshot.
-func ClusterName(id datatype.ClusterID) (string, bool) {
-	name, ok := clusterNames[id]
+func (p *VersionProfile) ClusterName(id datatype.ClusterID) (string, bool) {
+	name, ok := p.facts().clusterNames[id]
 	return name, ok
-}
-
-// DeviceTypeRevision returns the matter.js HEAD revision for the given
-// device-type id, or (0, false) if the device type is not present in the
-// snapshot.
-//
-// This is the codegen'd counterpart of endpoint.deviceTypeRevision: callers
-// that need to advertise a device-type revision in Descriptor.DeviceTypeList
-// should prefer this function so updates to the matter.js snapshot propagate
-// automatically on the next `go generate ./schema/...` run.
-//
-// Mirrors matter.js packages/node/src/devices/<name>.ts revision fields.
-func DeviceTypeRevision(id datatype.DeviceTypeID) (uint16, bool) {
-	rev, ok := deviceTypeRevisions[id]
-	return rev, ok
 }
 
 // DeviceTypeName returns the canonical matter.js device-type name for the
 // given id, or ("", false) if the device type is not present in the snapshot.
-func DeviceTypeName(id datatype.DeviceTypeID) (string, bool) {
-	name, ok := deviceTypeNames[id]
+func (p *VersionProfile) DeviceTypeName(id datatype.DeviceTypeID) (string, bool) {
+	name, ok := p.facts().deviceTypeNames[id]
 	return name, ok
 }
 
@@ -109,8 +85,8 @@ func DeviceTypeName(id datatype.DeviceTypeID) (string, bool) {
 //
 // Callers must distinguish the two return values: for an unknown device type
 // (known=false) the snapshot has no answer, and allowed is no "no" then.
-func DeviceTypeAllowsServerCluster(deviceType datatype.DeviceTypeID, clusterID datatype.ClusterID) (allowed, known bool) {
-	ids, ok := deviceTypeServerClusters[deviceType]
+func (p *VersionProfile) DeviceTypeAllowsServerCluster(deviceType datatype.DeviceTypeID, clusterID datatype.ClusterID) (allowed, known bool) {
+	ids, ok := p.facts().deviceTypeServerClusters[deviceType]
 	if !ok {
 		return false, false
 	}
@@ -126,8 +102,8 @@ func DeviceTypeAllowsServerCluster(deviceType datatype.DeviceTypeID, clusterID d
 // matter.js has in `requirements.server.mandatory` too
 // (packages/node/src/devices/<name>.ts), are not among them. An unknown
 // device type requires nothing.
-func DeviceTypeRequiresServerCluster(deviceType datatype.DeviceTypeID, clusterID datatype.ClusterID) bool {
-	return slices.Contains(deviceTypeMandatoryServerClusters[deviceType], clusterID)
+func (p *VersionProfile) DeviceTypeRequiresServerCluster(deviceType datatype.DeviceTypeID, clusterID datatype.ClusterID) bool {
+	return slices.Contains(p.facts().deviceTypeMandatoryServerClusters[deviceType], clusterID)
 }
 
 // globalAttributeNames names the global attributes every cluster carries
@@ -152,8 +128,8 @@ var globalAttributeNames = map[datatype.AttributeID]string{
 // AttributeName returns the matter.js name of a cluster's attribute — a
 // global attribute (AttributeList, FeatureMap, …) for any cluster id — or
 // ("", false) for an attribute the snapshot does not name.
-func AttributeName(cluster datatype.ClusterID, attribute datatype.AttributeID) (string, bool) {
-	if name, ok := attributeNames[cluster][attribute]; ok {
+func (p *VersionProfile) AttributeName(cluster datatype.ClusterID, attribute datatype.AttributeID) (string, bool) {
+	if name, ok := p.facts().attributeNames[cluster][attribute]; ok {
 		return name, true
 	}
 	name, ok := globalAttributeNames[attribute]
@@ -172,35 +148,35 @@ func AttributeName(cluster datatype.ClusterID, attribute datatype.AttributeID) (
 // matter.js appends them to a model that defines none
 // (globalAttributeOrder). An attribute of the cluster the order does not
 // list — a vendor attribute, a host cluster's own — has no place here.
-func AttributeOrder(cluster datatype.ClusterID, attribute datatype.AttributeID) (int, bool) {
-	if order, ok := attributeOrder[cluster]; ok {
+func (p *VersionProfile) AttributeOrder(cluster datatype.ClusterID, attribute datatype.AttributeID) (int, bool) {
+	if order, ok := p.facts().attributeOrder[cluster]; ok {
 		rank, listed := order[attribute]
 		return rank, listed
 	}
-	rank, ok := globalAttributeOrder[attribute]
+	rank, ok := p.facts().globalAttributeOrder[attribute]
 	return rank, ok
 }
 
 // CommandName returns the matter.js name of a cluster's request command —
 // one a client invokes, as AcceptedCommandList lists it — or ("", false)
 // for a command the snapshot does not name. A response command's id lives
-// in its own space: [ResponseCommandName].
-func CommandName(cluster datatype.ClusterID, command datatype.CommandID) (string, bool) {
-	name, ok := commandNames[cluster][command]
+// in its own space: [VersionProfile.ResponseCommandName].
+func (p *VersionProfile) CommandName(cluster datatype.ClusterID, command datatype.CommandID) (string, bool) {
+	name, ok := p.facts().commandNames[cluster][command]
 	return name, ok
 }
 
 // ResponseCommandName returns the matter.js name of a cluster's response
 // command — one a server answers with, as GeneratedCommandList lists it —
 // or ("", false) for a response the snapshot does not name.
-func ResponseCommandName(cluster datatype.ClusterID, command datatype.CommandID) (string, bool) {
-	name, ok := responseCommandNames[cluster][command]
+func (p *VersionProfile) ResponseCommandName(cluster datatype.ClusterID, command datatype.CommandID) (string, bool) {
+	name, ok := p.facts().responseCommandNames[cluster][command]
 	return name, ok
 }
 
 // EventName returns the matter.js name of a cluster's event, or ("", false)
 // for an event the snapshot does not name.
-func EventName(cluster datatype.ClusterID, event datatype.EventID) (string, bool) {
-	name, ok := eventNames[cluster][event]
+func (p *VersionProfile) EventName(cluster datatype.ClusterID, event datatype.EventID) (string, bool) {
+	name, ok := p.facts().eventNames[cluster][event]
 	return name, ok
 }

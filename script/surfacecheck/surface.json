@@ -1412,7 +1412,9 @@
   "extensions": [],
   "level": "1.6.1",
   "level_origin": {"kind":"pin"},
-  "policies": "fc6822f08d6c5d98a1632f05ea480c2666bc0701ab657f56500011c73e050c24",
+  "policies": "eee7e39e0c7be67d56bb7de8c5a44ec728d372674692799a820426a09aaa4781",
   "profiles": [],
+  "version": "1.6",
+  "version_state": "complete",
   "withheld": []
 }

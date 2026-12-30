@@ -9,7 +9,7 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package operationalstate
 
@@ -18,6 +18,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -26,7 +27,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0060
 	Name                         = "OperationalState"
-	Revision  uint16             = 3
 )
 
 // Attribute ids.
@@ -65,8 +65,7 @@ const (
 	ErrorStateCommandInvalidInState     ErrorStateEnum = 3 // M
 )
 
-// ErrorStateEnumDef describes ErrorStateEnum.
-var ErrorStateEnumDef = &spec.Enum{Name: "ErrorStateEnum", Bits: 8, Values: []spec.EnumValue{
+var defErrorStateEnum = &spec.Enum{Name: "ErrorStateEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "NoError", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "UnableToStartOrResume", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "UnableToCompleteOperation", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -74,6 +73,11 @@ var ErrorStateEnumDef = &spec.Enum{Name: "ErrorStateEnum", Bits: 8, Values: []sp
 }, Ranges: []spec.EnumRange{
 	{Name: "ManufacturerError", Min: 128, Max: 191},
 }}
+
+// ErrorStateEnumDef describes ErrorStateEnum in the Matter version of p.
+func ErrorStateEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defErrorStateEnum, defErrorStateEnum)
+}
 
 // ErrorStateStruct is the ErrorStateStruct struct.
 type ErrorStateStruct struct {
@@ -122,12 +126,16 @@ func (v ErrorStateStruct) Clone() ErrorStateStruct {
 	return c
 }
 
-// ErrorStateStructDef describes ErrorStateStruct.
-var ErrorStateStructDef = &spec.Struct{Name: "ErrorStateStruct", Fields: []spec.Field{
-	{ID: 0, Name: "ErrorStateId", Type: spec.Type{Name: "ErrorStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: ErrorStateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: spec.NumberDefault(0)},
+var defErrorStateStruct = &spec.Struct{Name: "ErrorStateStruct", Fields: []spec.Field{
+	{ID: 0, Name: "ErrorStateId", Type: spec.Type{Name: "ErrorStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defErrorStateEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: spec.NumberDefault(0)},
 	{ID: 1, Name: "ErrorStateLabel", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "ErrorStateID >= 128 & ErrorStateID <= 191", Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfGte, Args: []schema.Conformance{{Op: schema.ConfName, Name: "ErrorStateID"}, {Op: schema.ConfValue, Value: "128"}}}, {Op: schema.ConfLte, Args: []schema.Conformance{{Op: schema.ConfName, Name: "ErrorStateID"}, {Op: schema.ConfValue, Value: "191"}}}}}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
 	{ID: 2, Name: "ErrorStateDetails", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
 }}
+
+// ErrorStateStructDef describes ErrorStateStruct in the Matter version of p.
+func ErrorStateStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defErrorStateStruct, defErrorStateStruct)
+}
 
 // OperationalStateEnum is the OperationalStateEnum enum8.
 type OperationalStateEnum uint8
@@ -140,8 +148,7 @@ const (
 	OperationalStateError   OperationalStateEnum = 3 // M
 )
 
-// OperationalStateEnumDef describes OperationalStateEnum.
-var OperationalStateEnumDef = &spec.Enum{Name: "OperationalStateEnum", Bits: 8, Values: []spec.EnumValue{
+var defOperationalStateEnum = &spec.Enum{Name: "OperationalStateEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Stopped", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Running", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Paused", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -149,6 +156,11 @@ var OperationalStateEnumDef = &spec.Enum{Name: "OperationalStateEnum", Bits: 8, 
 }, Ranges: []spec.EnumRange{
 	{Name: "ManufacturerStates", Min: 128, Max: 191},
 }}
+
+// OperationalStateEnumDef describes OperationalStateEnum in the Matter version of p.
+func OperationalStateEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defOperationalStateEnum, defOperationalStateEnum)
+}
 
 // OperationalStateStruct is the OperationalStateStruct struct.
 type OperationalStateStruct struct {
@@ -187,11 +199,15 @@ func (v OperationalStateStruct) Clone() OperationalStateStruct {
 	return c
 }
 
-// OperationalStateStructDef describes OperationalStateStruct.
-var OperationalStateStructDef = &spec.Struct{Name: "OperationalStateStruct", Fields: []spec.Field{
-	{ID: 0, Name: "OperationalStateId", Type: spec.Type{Name: "OperationalStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: OperationalStateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: spec.NumberDefault(0)},
+var defOperationalStateStruct = &spec.Struct{Name: "OperationalStateStruct", Fields: []spec.Field{
+	{ID: 0, Name: "OperationalStateId", Type: spec.Type{Name: "OperationalStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defOperationalStateEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: spec.NumberDefault(0)},
 	{ID: 1, Name: "OperationalStateLabel", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "OperationalStateID >= 128 & OperationalStateID <= 191", Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfGte, Args: []schema.Conformance{{Op: schema.ConfName, Name: "OperationalStateID"}, {Op: schema.ConfValue, Value: "128"}}}, {Op: schema.ConfLte, Args: []schema.Conformance{{Op: schema.ConfName, Name: "OperationalStateID"}, {Op: schema.ConfValue, Value: "191"}}}}}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
 }}
+
+// OperationalStateStructDef describes OperationalStateStruct in the Matter version of p.
+func OperationalStateStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defOperationalStateStruct, defOperationalStateStruct)
+}
 
 // PauseRequest is the Pause command payload.
 type PauseRequest struct{}
@@ -398,9 +414,8 @@ func decodeAttrOperationalError(n spec.Node) (any, error) {
 	return spec.DecodeStruct[ErrorStateStruct](n)
 }
 
-// Definition is the OperationalState cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 3,
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrPhaseList, Name: "PhaseList",
@@ -430,7 +445,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrOperationalStateList, Name: "OperationalStateList",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "OperationalStateStruct", Kind: spec.KindStruct, Struct: OperationalStateStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "OperationalStateStruct", Kind: spec.KindStruct, Struct: defOperationalStateStruct}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
@@ -438,13 +453,13 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrOperationalState, Name: "OperationalState",
-			Type:        spec.Type{Name: "OperationalStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: OperationalStateEnumDef},
+			Type:        spec.Type{Name: "OperationalStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defOperationalStateEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrOperationalError, Name: "OperationalError",
-			Type:        spec.Type{Name: "ErrorStateStruct", Kind: spec.KindStruct, Struct: ErrorStateStructDef},
+			Type:        spec.Type{Name: "ErrorStateStruct", Kind: spec.KindStruct, Struct: defErrorStateStruct},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
@@ -486,7 +501,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "Pause | Stop | Start | Resume", Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfName, Name: "Pause"}, {Op: schema.ConfName, Name: "Stop"}}}, {Op: schema.ConfName, Name: "Start"}}}, {Op: schema.ConfName, Name: "Resume"}}},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "CommandResponseState", Type: spec.Type{Name: "ErrorStateStruct", Kind: spec.KindStruct, Struct: ErrorStateStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "CommandResponseState", Type: spec.Type{Name: "ErrorStateStruct", Kind: spec.KindStruct, Struct: defErrorStateStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeOperationalCommandResponse,
 		},
@@ -497,7 +512,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ErrorState", Type: spec.Type{Name: "ErrorStateStruct", Kind: spec.KindStruct, Struct: ErrorStateStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "ErrorState", Type: spec.Type{Name: "ErrorStateStruct", Kind: spec.KindStruct, Struct: defErrorStateStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeOperationalErrorEvent,
 		},
@@ -515,4 +530,19 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the OperationalState cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		at = atV1_6
+	case "1.7":
+		at = atV1_7
+	}
+	return at
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

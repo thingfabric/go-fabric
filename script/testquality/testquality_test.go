@@ -122,6 +122,7 @@ var environmentSkips = map[string]int{
 	"script/archcheck/aliases_test.go:skipTypeCheckUnderRace":                1,
 	"script/loggercheck/loggercheck_test.go:skipTypeCheckUnderRace":          1,
 	"script/statuscheck/statuscheck_test.go:skipTypeCheckUnderRace":          1,
+	"script/versioncheck/versioncheck_test.go:skipTypeCheckUnderRace":        1,
 	"script/clustergen/custom_test.go:TestHostGeneratesItsDefinitions":       2,
 	"internal/chiptool/workflow_verdict_test.go:stepBash":                    1,
 	"script/clustergen/compile_test.go:TestEveryClusterGeneratesAndCompiles": 2,
@@ -171,6 +172,7 @@ var environmentSkips = map[string]int{
 	"secure/setup/qr_tlv_pinned_parity_matterjs_test.go:TestQrCodeTlvDataPinnedParityMatterJS":                     1,
 	"internal/chipdm/crosscheck_test.go:chipModel":                                                                 1,
 	"internal/chipdm/levels_test.go:TestChipDataModelLevels":                                                       1,
+	"internal/chipdm/preview_test.go:eachPreview":                                                                  1,
 	"internal/chiptool/chipcoverage_test.go:TestChipPythonCasesCovered":                                            1,
 	"internal/chiptool/controller_test.go:resolveChipTool":                                                         1,
 	"internal/chiptool/matterjs_test.go:startMatterJSController":                                                   2,
@@ -199,7 +201,6 @@ var environmentSkips = map[string]int{
 
 	// The effective user and the file system: root, symlinks.
 	"examples/reference-bridge/fifo_unix_test.go:TestAppPipeExistingIsMadePrivate": 1,
-	"script/devicegen/coverage_test.go:TestNewGeneratorRefusesAnIncompleteRoot":    1,
 
 	// A live device an environment variable names: a border router, a
 	// wpa_supplicant.

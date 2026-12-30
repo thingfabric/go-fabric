@@ -20,6 +20,7 @@ import (
 	uldef "thingfabric.dev/go-fabric/cluster/spec/unitlocalization"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestHostServerMountsAListOfServers (#220): a host whose servers are a
@@ -92,7 +93,7 @@ func TestHostServerTableCoversTheRegistry(t *testing.T) {
 	t.Parallel()
 
 	for id, declare := range hostServers {
-		if spec.Lookup(id) == nil {
+		if spec.DefinitionsOf(versiontest.Profile()).Cluster(id) == nil && spec.DefinitionsOf(versiontest.Of("1.7")).Cluster(id) == nil {
 			t.Errorf("0x%04X: no registered definition", id)
 		}
 		srv := &hostServer{id: uint32(id)}

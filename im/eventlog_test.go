@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // ---- TestEventLog_AppendMonotonic ----------------------------------------
@@ -15,7 +16,7 @@ import (
 // produce strictly increasing, consecutive event numbers starting at 1.
 func TestEventLog_AppendMonotonic(t *testing.T) {
 	t.Parallel()
-	log := NewEventLog()
+	log := NewEventLog(versiontest.Profile())
 
 	for i := range 5 {
 		num := appended(log, EventRecord{
@@ -50,7 +51,7 @@ func TestEventLog_AppendMonotonic(t *testing.T) {
 // subsets of events from multiple endpoints and clusters.
 func TestEventLog_QueryWildcard(t *testing.T) {
 	t.Parallel()
-	log := NewEventLog()
+	log := NewEventLog(versiontest.Profile())
 
 	// Endpoint 1, Cluster 0x0028 (BasicInformation), Event 0x00 (StartUp)
 	log.AppendRecord(EventRecord{Priority: EventPriorityCritical, Endpoint: 1, Cluster: 0x0028, EventID: 0x00})
@@ -111,7 +112,7 @@ func TestEventLog_QueryWildcard(t *testing.T) {
 // production sizes are in the thousands; forcing a harvest at those numbers
 // would say the same thing far more slowly.
 func harvestLog(minAllowance, maxAllowance, minInfo, minDebug int) *EventLog {
-	return newEventLogWithBuffer(bufferConfig{
+	return newEventLogWithBuffer(versiontest.Profile(), bufferConfig{
 		MinEventAllowance: minAllowance,
 		MaxEventAllowance: maxAllowance,
 		MinInfoAllowance:  minInfo,
@@ -230,7 +231,7 @@ func TestEventLog_HarvestDropsCriticalOnlyWhenNothingElseRemains(t *testing.T) {
 // event whose Number == EventMin.
 func TestEventLog_QueryEventMinIsInclusive(t *testing.T) {
 	t.Parallel()
-	log := NewEventLog()
+	log := NewEventLog(versiontest.Profile())
 
 	for i := range 20 {
 		log.AppendRecord(EventRecord{
@@ -264,7 +265,7 @@ func TestEventLog_QueryEventMinIsInclusive(t *testing.T) {
 // buckets and returns results sorted by Number.
 func TestEventLog_MultiPriorityQuery(t *testing.T) {
 	t.Parallel()
-	log := NewEventLog()
+	log := NewEventLog(versiontest.Profile())
 
 	// Mix priorities — numbers will be 1, 2, 3, 4 in insertion order.
 	log.AppendRecord(EventRecord{Priority: EventPriorityCritical, Endpoint: 1, Cluster: 0x0028, EventID: 0x00})
@@ -291,7 +292,7 @@ func TestEventLog_MultiPriorityQuery(t *testing.T) {
 // EventReports matching the EventRequests of a ReadRequest.
 func TestBuildEventReports_RequestPaths(t *testing.T) {
 	t.Parallel()
-	log := NewEventLog()
+	log := NewEventLog(versiontest.Profile())
 
 	log.AppendRecord(EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00, Payload: "startup"})
 	log.AppendRecord(EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0033, EventID: 0x03, Payload: "bootreason"})
@@ -369,7 +370,7 @@ func TestBuildEventReports_RequestPaths(t *testing.T) {
 // monotonicity).
 func TestEventLog_SeedNumber_AdvancesCounter(t *testing.T) {
 	t.Parallel()
-	log := NewEventLog()
+	log := NewEventLog(versiontest.Profile())
 	log.SeedNumber(1000)
 
 	num := appended(log, EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00}).Number
@@ -383,7 +384,7 @@ func TestEventLog_SeedNumber_AdvancesCounter(t *testing.T) {
 // a no-op.
 func TestEventLog_SeedNumber_IgnoresLowerBase(t *testing.T) {
 	t.Parallel()
-	log := NewEventLog()
+	log := NewEventLog(versiontest.Profile())
 
 	// Advance the counter to 5 via five appends.
 	var last datatype.EventNumber
@@ -419,7 +420,7 @@ func setStoredCeilingPersistence(l *EventLog, persist func(ceiling uint64), epoc
 // already observe.
 func TestEventLog_SetCeilingPersistence_CeilingAheadOfHandedOutNumber(t *testing.T) {
 	t.Parallel()
-	log := NewEventLog()
+	log := NewEventLog(versiontest.Profile())
 
 	type call struct {
 		atNumber uint64 // the Number the triggering Append handed out
@@ -457,7 +458,7 @@ func TestEventLog_SetCeilingPersistence_CeilingAheadOfHandedOutNumber(t *testing
 // again every epoch handed-out numbers, not once per Append.
 func TestEventLog_SetCeilingPersistence_CalledAtMostOncePerEpoch(t *testing.T) {
 	t.Parallel()
-	log := NewEventLog()
+	log := NewEventLog(versiontest.Profile())
 
 	var callCount int
 	setStoredCeilingPersistence(log, func(uint64) { callCount++ }, 16)
@@ -484,7 +485,7 @@ func TestEventLog_SetCeilingPersistence_CalledAtMostOncePerEpoch(t *testing.T) {
 func TestEventLog_CrashRestart_NeverReusesNumber(t *testing.T) {
 	t.Parallel()
 
-	log1 := NewEventLog()
+	log1 := NewEventLog(versiontest.Profile())
 	var lastCeiling uint64
 	setStoredCeilingPersistence(log1, func(ceiling uint64) { lastCeiling = ceiling }, 16)
 
@@ -502,7 +503,7 @@ func TestEventLog_CrashRestart_NeverReusesNumber(t *testing.T) {
 
 	// log1 "crashes" here — its in-memory counter is lost, only the
 	// last persisted ceiling survives.
-	log2 := NewEventLog()
+	log2 := NewEventLog(versiontest.Profile())
 	log2.SeedNumber(datatype.EventNumber(lastCeiling))
 	next := appended(log2, EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00}).Number
 

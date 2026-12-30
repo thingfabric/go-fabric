@@ -10,6 +10,7 @@ import (
 
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/opstate"
@@ -22,7 +23,7 @@ import (
 func TestMatterCloseStopsTheCountdownThrottle(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Unix(5000, 0))
-	srv, err := opstate.NewOperationalState(opstate.Config{States: []opstate.StateEntry{{ID: opstate.StateStopped}, {ID: opstate.StateError}}, Attributes: []datatype.AttributeID{opdef.AttrCountdownTime}, Clock: clk})
+	srv, err := opstate.NewOperationalState(opstate.Config{Version: versiontest.Profile(), States: []opstate.StateEntry{{ID: opstate.StateStopped}, {ID: opstate.StateError}}, Attributes: []datatype.AttributeID{opdef.AttrCountdownTime}, Clock: clk})
 	if err != nil {
 		t.Fatal(err)
 	}

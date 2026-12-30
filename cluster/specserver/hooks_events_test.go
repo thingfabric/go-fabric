@@ -10,6 +10,7 @@ import (
 
 	bsdef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestEventsEmitEventOnTheMountedEndpoint: a self-held server's
@@ -18,7 +19,7 @@ import (
 // event outside EventList.
 func TestEventsEmitEventOnTheMountedEndpoint(t *testing.T) {
 	t.Parallel()
-	inst, err := specserver.NewElements(bsdef.Definition, specserver.Selection{Features: uint32(bsdef.FeatureChangeEvent)})
+	inst, err := specserver.NewElements(bsdef.Definition(versiontest.Profile()), specserver.Selection{Features: uint32(bsdef.FeatureChangeEvent)})
 	if err != nil {
 		t.Fatal(err)
 	}

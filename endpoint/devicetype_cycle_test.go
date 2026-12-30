@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestValidateDeviceTypesReturnsOnAParentCycle: a topology whose
@@ -17,10 +18,10 @@ import (
 // taken.
 func TestValidateDeviceTypesReturnsOnAParentCycle(t *testing.T) {
 	t.Parallel()
-	topo := &Topology{Endpoints: []*Endpoint{
-		{ID: 0},
-		{ID: 5, ParentEndpointID: 6, HasParentEndpointID: true},
-		{ID: 6, ParentEndpointID: 5, HasParentEndpointID: true},
+	topo := &Topology{Version: versiontest.Profile(), Endpoints: []*Endpoint{
+		{Version: versiontest.Profile(), ID: 0},
+		{Version: versiontest.Profile(), ID: 5, ParentEndpointID: 6, HasParentEndpointID: true},
+		{Version: versiontest.Profile(), ID: 6, ParentEndpointID: 5, HasParentEndpointID: true},
 	}}
 	done := make(chan struct{})
 	go func() {

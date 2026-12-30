@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/reportchunk"
 	"thingfabric.dev/go-fabric/internal/valueenc"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -112,7 +113,7 @@ func TestValueThatCannotBeEncodedAnswersFailure(t *testing.T) {
 
 func encodedSizeBytes(t *testing.T, rd im.ReportData) []byte {
 	t.Helper()
-	b, err := reportchunk.Encode(rd, reportchunk.Writer(write))
+	b, err := reportchunk.Encode(rd, versiontest.IM(), reportchunk.Writer(write))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +186,7 @@ func TestChunkerRunsTheWriterOncePerValue(t *testing.T) {
 		t.Fatalf("%d chunks; the test needs several", len(chunks))
 	}
 	for _, chunk := range chunks {
-		if _, err := reportchunk.Encode(chunk, reportchunk.Writer(countingWrite(&calls))); err != nil {
+		if _, err := reportchunk.Encode(chunk, versiontest.IM(), reportchunk.Writer(countingWrite(&calls))); err != nil {
 			t.Fatal(err)
 		}
 	}

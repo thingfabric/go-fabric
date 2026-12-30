@@ -36,6 +36,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deviceseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestConfigFillLeavesWhatNoAttributeNames: an attribute the definition
@@ -65,25 +66,28 @@ func TestDeclaredServersRefuseASelectionOrAPortTheyLack(t *testing.T) {
 		build   defaultBuild
 	}{
 		{"Valve with Level on a StateSource without LevelSource", valvedef.ClusterID, defaultBuild{
-			opts: specserver.Selection{Features: uint32(valvedef.FeatureLevel)}, ports: valvedef.Declare{StateSource: fakeValve{}},
+			version: versiontest.Profile(),
+			opts:    specserver.Selection{Features: uint32(valvedef.FeatureLevel)}, ports: valvedef.Declare{StateSource: fakeValve{}},
 		}},
-		{"ServiceArea without a Selector", sadef.ClusterID, defaultBuild{def: sadef.Definition}},
+		{"ServiceArea without a Selector", sadef.ClusterID, defaultBuild{version: versiontest.Profile(), def: sadef.Definition(versiontest.Profile())}},
 		{"ClosureControl with an unknown feature", ccldef.ClusterID, defaultBuild{
-			opts: specserver.Selection{Features: 1 << 20}, ports: ccldef.Declare{Mover: fakeMover{}},
+			version: versiontest.Profile(),
+			opts:    specserver.Selection{Features: 1 << 20}, ports: ccldef.Declare{Mover: fakeMover{}},
 		}},
-		{"LaundryDryerControls without levels", ldcdef.ClusterID, defaultBuild{initial: map[datatype.AttributeID]any{}}},
-		{"CommodityTariff with an unknown feature", ctdef.ClusterID, defaultBuild{opts: specserver.Selection{Features: 1 << 20}}},
+		{"LaundryDryerControls without levels", ldcdef.ClusterID, defaultBuild{version: versiontest.Profile(), initial: map[datatype.AttributeID]any{}}},
+		{"CommodityTariff with an unknown feature", ctdef.ClusterID, defaultBuild{version: versiontest.Profile(), opts: specserver.Selection{Features: 1 << 20}}},
 		{"EnergyPreference without its lists", epdef.ClusterID, defaultBuild{
-			def: epdef.Definition, opts: specserver.Selection{Features: uint32(epdef.FeatureEnergyBalance)}, initial: map[datatype.AttributeID]any{},
+			version: versiontest.Profile(),
+			def:     epdef.Definition(versiontest.Profile()), opts: specserver.Selection{Features: uint32(epdef.FeatureEnergyBalance)}, initial: map[datatype.AttributeID]any{},
 		}},
-		{"OvenCavityOperationalState without a handler", ovendef.ClusterID, defaultBuild{def: ovendef.Definition}},
-		{"ApplicationLauncher without its port", launcherdef.ClusterID, defaultBuild{def: launcherdef.Definition}},
-		{"MediaInput without its port", inputdef.ClusterID, defaultBuild{def: inputdef.Definition}},
-		{"AudioOutput without its port", outputdef.ClusterID, defaultBuild{def: outputdef.Definition}},
-		{"Channel without its port", channeldef.ClusterID, defaultBuild{def: channeldef.Definition}},
-		{"TargetNavigator without its port", targetdef.ClusterID, defaultBuild{def: targetdef.Definition}},
-		{"LowPower without its port", lowpowerdef.ClusterID, defaultBuild{def: lowpowerdef.Definition}},
-		{"AccountLogin without its port", accountdef.ClusterID, defaultBuild{def: accountdef.Definition}},
+		{"OvenCavityOperationalState without a handler", ovendef.ClusterID, defaultBuild{version: versiontest.Profile(), def: ovendef.Definition(versiontest.Profile())}},
+		{"ApplicationLauncher without its port", launcherdef.ClusterID, defaultBuild{version: versiontest.Profile(), def: launcherdef.Definition(versiontest.Profile())}},
+		{"MediaInput without its port", inputdef.ClusterID, defaultBuild{version: versiontest.Profile(), def: inputdef.Definition(versiontest.Profile())}},
+		{"AudioOutput without its port", outputdef.ClusterID, defaultBuild{version: versiontest.Profile(), def: outputdef.Definition(versiontest.Profile())}},
+		{"Channel without its port", channeldef.ClusterID, defaultBuild{version: versiontest.Profile(), def: channeldef.Definition(versiontest.Profile())}},
+		{"TargetNavigator without its port", targetdef.ClusterID, defaultBuild{version: versiontest.Profile(), def: targetdef.Definition(versiontest.Profile())}},
+		{"LowPower without its port", lowpowerdef.ClusterID, defaultBuild{version: versiontest.Profile(), def: lowpowerdef.Definition(versiontest.Profile())}},
+		{"AccountLogin without its port", accountdef.ClusterID, defaultBuild{version: versiontest.Profile(), def: accountdef.Definition(versiontest.Profile())}},
 	}
 	for _, c := range cases {
 		c.build.sibling = noSiblings
@@ -109,7 +113,8 @@ func TestServiceAreaStartsInTheDeclaredArea(t *testing.T) {
 	}
 	for _, current := range []any{uint32(7), "kitchen"} {
 		srv, err := selfHeldDefaults[sadef.ClusterID](defaultBuild{
-			def: sadef.Definition, sibling: noSiblings,
+			version: versiontest.Profile(),
+			def:     sadef.Definition(versiontest.Profile()), sibling: noSiblings,
 			opts:  specserver.Selection{Attributes: []datatype.AttributeID{sadef.AttrCurrentArea}},
 			ports: sadef.Declare{Selector: fakeArea{}},
 			initial: map[datatype.AttributeID]any{
@@ -139,7 +144,8 @@ func TestMicrowaveModeStartsInTheDeclaredMode(t *testing.T) {
 		{Label: "Defrost", Mode: 1, ModeTags: []mwomdef.ModeTagStruct{{Value: mwomdef.ModeTagDefrost}}},
 	}
 	srv, err := selfHeldDefaults[mwomdef.ClusterID](defaultBuild{
-		def: mwomdef.Definition, sibling: noSiblings,
+		version: versiontest.Profile(),
+		def:     mwomdef.Definition(versiontest.Profile()), sibling: noSiblings,
 		initial: map[datatype.AttributeID]any{mwomdef.AttrSupportedModes: normal, mwomdef.AttrCurrentMode: uint8(1)},
 	})
 	if err != nil {
@@ -176,6 +182,7 @@ func TestCommodityTariffRunsOnTheDeclaredTimeSource(t *testing.T) {
 	src := &tariffTime{now: time.Unix(1_700_000_000, 0)}
 	var bound []func() func()
 	srv, err := selfHeldDefaults[ctdef.ClusterID](defaultBuild{
+		version: versiontest.Profile(),
 		sibling: noSiblings, clock: &deviceClock{}, opts: specserver.Selection{Features: uint32(ctdef.FeaturePricing)},
 		ports: ctdef.Declare{TimeSource: src},
 		bind:  func(subscribe func() func()) { bound = append(bound, subscribe) },
@@ -246,7 +253,8 @@ func TestOperationalStateStartsFromTheDeclaration(t *testing.T) {
 	t.Parallel()
 
 	b := defaultBuild{
-		def: opdef.Definition, sibling: noSiblings,
+		version: versiontest.Profile(),
+		def:     opdef.Definition(versiontest.Profile()), sibling: noSiblings,
 		ports: opdef.Declare{CommandHandler: labelledOps{}},
 		initial: map[datatype.AttributeID]any{
 			opdef.AttrOperationalStateList: []opdef.OperationalStateStruct{
@@ -289,7 +297,8 @@ func TestOperationalStateListOfAnotherShapeIsRefused(t *testing.T) {
 	t.Parallel()
 	for _, list := range []any{[]string{"running"}, 3, []uint8{1}} {
 		_, err := selfHeldDefaults[opdef.ClusterID](defaultBuild{
-			def: opdef.Definition, sibling: noSiblings, ports: opdef.Declare{CommandHandler: labelledOps{}},
+			version: versiontest.Profile(),
+			def:     opdef.Definition(versiontest.Profile()), sibling: noSiblings, ports: opdef.Declare{CommandHandler: labelledOps{}},
 			initial: map[datatype.AttributeID]any{opdef.AttrOperationalStateList: list},
 		})
 		if !errors.Is(err, specserver.ErrInvalidValue) {
@@ -312,12 +321,13 @@ func TestModeOptionsOfAnotherShape(t *testing.T) {
 func TestLevelControlPortCouplesTheColorTemperature(t *testing.T) {
 	t.Parallel()
 
-	cc, err := light.New(light.Config{Features: ccdef.FeatureColorTemperature})
+	cc, err := light.New(light.Config{Version: versiontest.Profile(), Features: ccdef.FeatureColorTemperature})
 	if err != nil {
 		t.Fatal(err)
 	}
 	srv, err := newLevelControlPortServer(defaultBuild{
-		opts: specserver.Selection{Features: uint32(lvldef.FeatureOnOff | lvldef.FeatureLighting)},
+		version: versiontest.Profile(),
+		opts:    specserver.Selection{Features: uint32(lvldef.FeatureOnOff | lvldef.FeatureLighting)},
 		sibling: func(id datatype.ClusterID) contract.ClusterServer {
 			if id == ccdef.ClusterID {
 				return cc
@@ -407,8 +417,8 @@ func TestAHookForAClusterThatIsNotMounted(t *testing.T) {
 func TestComposesWithoutADefinition(t *testing.T) {
 	t.Parallel()
 
-	unknown := &Type{ID: 0xFFFF, Name: "NoSuchType"}
-	if composes(unknown, OnOffLightType()) {
+	unknown := &Type{Version: versiontest.Profile(), ID: 0xFFFF, Name: "NoSuchType"}
+	if composes(unknown, OnOffLightType(versiontest.Profile())) {
 		t.Error("a type without a definition composes a part")
 	}
 }

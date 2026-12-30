@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestControllerLinks (#834): Links finds the controller's commissioned
@@ -21,7 +22,7 @@ import (
 // same from its image — knows no other node, and is nil once Close has begun.
 func TestControllerLinks(t *testing.T) {
 	t.Parallel()
-	sw, err := device.NewOnOffLightSwitch(context.Background(), device.Options{StableKey: device.StringKey("switch"), Name: "switch"})
+	sw, err := device.NewOnOffLightSwitch(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("switch"), Name: "switch"})
 	if err != nil {
 		t.Fatal(err)
 	}

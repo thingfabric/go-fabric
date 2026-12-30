@@ -26,6 +26,7 @@ import (
 	woldef "thingfabric.dev/go-fabric/cluster/spec/wakeonlan"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestParityMatterJS_MediaServers: each of the fourteen servers serves its
@@ -56,43 +57,49 @@ func TestParityMatterJS_MediaServers(t *testing.T) {
 		features uint32
 	}{
 		// media-playback.element.ts:19-21
-		{"media-playback", 0x0506, 2, mpdef.Definition, player, uint32(allPlaybackFeatures)},
+		{"media-playback", 0x0506, 2, mpdef.Definition(versiontest.Profile()), player, uint32(allPlaybackFeatures)},
 		// keypad-input.element.ts:18-20
-		{"keypad-input", 0x0509, 1, keypaddef.Definition, must(media.NewKeypad(media.KeypadConfig{Port: &keypad{}, Features: 7})), 7},
+		{"keypad-input", 0x0509, 1, keypaddef.Definition(versiontest.Profile()), must(media.NewKeypad(media.KeypadConfig{Version: versiontest.Profile(), Port: &keypad{}, Features: 7})), 7},
 		// content-launcher.element.ts:18-20
-		{"content-launcher", 0x050A, 2, launchdef.Definition, must(media.NewContentLauncher(media.ContentLauncherConfig{Port: &launcher{}, Features: 0x1F})), 0x1F},
+		{"content-launcher", 0x050A, 2, launchdef.Definition(versiontest.Profile()), must(media.NewContentLauncher(media.ContentLauncherConfig{Version: versiontest.Profile(), Port: &launcher{}, Features: 0x1F})), 0x1F},
 		// application-launcher.element.ts:18-20
-		{"application-launcher", 0x050C, 2, launcherdef.Definition, must(media.NewAppLauncher(media.AppLauncherConfig{
-			Port: &platform{app: app}, Features: 1, Attributes: []datatype.AttributeID{launcherdef.AttrCurrentApp},
+		{"application-launcher", 0x050C, 2, launcherdef.Definition(versiontest.Profile()), must(media.NewAppLauncher(media.AppLauncherConfig{
+			Version: versiontest.Profile(),
+			Port:    &platform{app: app}, Features: 1, Attributes: []datatype.AttributeID{launcherdef.AttrCurrentApp},
 			Initial: launcherdef.State{CatalogList: []uint16{}},
 		})), 1},
 		// application-basic.element.ts:17-19
-		{"application-basic", 0x050D, 1, basicdef.Definition, app, 0},
+		{"application-basic", 0x050D, 1, basicdef.Definition(versiontest.Profile()), app, 0},
 		// account-login.element.ts:18-20
-		{"account-login", 0x050E, 2, logindef.Definition, must(media.NewAccountLogin(media.AccountLoginConfig{Port: &login{}})), 0},
+		{"account-login", 0x050E, 2, logindef.Definition(versiontest.Profile()), must(media.NewAccountLogin(media.AccountLoginConfig{Version: versiontest.Profile(), Port: &login{}})), 0},
 		// audio-output.element.ts:18-20
-		{"audio-output", 0x050B, 1, outputdef.Definition, must(media.NewOutputs(media.OutputsConfig{
-			Port: &outputs{}, Features: 1, Initial: outputdef.State{OutputList: hdmiOutputs()},
+		{"audio-output", 0x050B, 1, outputdef.Definition(versiontest.Profile()), must(media.NewOutputs(media.OutputsConfig{
+			Version: versiontest.Profile(),
+			Port:    &outputs{}, Features: 1, Initial: outputdef.State{OutputList: hdmiOutputs()},
 		})), 1},
 		// channel.element.ts:18-20
-		{"channel", 0x0504, 2, channeldef.Definition, must(media.NewChannels(media.ChannelsConfig{
-			Port: &tuner{}, Features: 0xF, Attributes: []datatype.AttributeID{channeldef.AttrCurrentChannel},
+		{"channel", 0x0504, 2, channeldef.Definition(versiontest.Profile()), must(media.NewChannels(media.ChannelsConfig{
+			Version: versiontest.Profile(),
+			Port:    &tuner{}, Features: 0xF, Attributes: []datatype.AttributeID{channeldef.AttrCurrentChannel},
 		})), 0xF},
 		// target-navigator.element.ts:19-21
-		{"target-navigator", 0x0505, 2, targetdef.Definition, must(media.NewTargets(media.TargetsConfig{
-			Port: targets{}, Initial: targetdef.State{TargetList: []targetdef.TargetInfoStruct{}},
+		{"target-navigator", 0x0505, 2, targetdef.Definition(versiontest.Profile()), must(media.NewTargets(media.TargetsConfig{
+			Version: versiontest.Profile(),
+			Port:    targets{}, Initial: targetdef.State{TargetList: []targetdef.TargetInfoStruct{}},
 		})), 0},
 		// media-input.element.ts:18-20
-		{"media-input", 0x0507, 1, inputdef.Definition, must(media.NewInputs(media.InputsConfig{
-			Port: &inputs{}, Features: 1, Initial: inputdef.State{InputList: []inputdef.InputInfoStruct{}},
+		{"media-input", 0x0507, 1, inputdef.Definition(versiontest.Profile()), must(media.NewInputs(media.InputsConfig{
+			Version: versiontest.Profile(),
+			Port:    &inputs{}, Features: 1, Initial: inputdef.State{InputList: []inputdef.InputInfoStruct{}},
 		})), 1},
 		// low-power.element.ts:16-20
-		{"low-power", 0x0508, 1, lowpowerdef.Definition, must(media.NewLowPower(media.LowPowerConfig{Port: &sleeper{}})), 0},
+		{"low-power", 0x0508, 1, lowpowerdef.Definition(versiontest.Profile()), must(media.NewLowPower(media.LowPowerConfig{Version: versiontest.Profile(), Port: &sleeper{}})), 0},
 		// wake-on-lan.element.ts:12-14
-		{"wake-on-lan", 0x0503, 1, woldef.Definition, must(media.NewWakeOnLan(media.WakeOnLanConfig{})), 0},
+		{"wake-on-lan", 0x0503, 1, woldef.Definition(versiontest.Profile()), must(media.NewWakeOnLan(media.WakeOnLanConfig{Version: versiontest.Profile()})), 0},
 		// content-control.element.ts:19-21
-		{"content-control", 0x050F, 1, ccdef.Definition, must(media.NewContentControl(media.ContentControlConfig{
-			Port: &parental{}, Features: allContentControl,
+		{"content-control", 0x050F, 1, ccdef.Definition(versiontest.Profile()), must(media.NewContentControl(media.ContentControlConfig{
+			Version: versiontest.Profile(),
+			Port:    &parental{}, Features: allContentControl,
 			Initial: ccdef.State{
 				OnDemandRatings: []ccdef.RatingNameStruct{}, ScheduledContentRatings: []ccdef.RatingNameStruct{},
 				BlockChannelList: []ccdef.BlockChannelStruct{}, BlockApplicationList: []ccdef.AppInfoStruct{},
@@ -100,11 +107,11 @@ func TestParityMatterJS_MediaServers(t *testing.T) {
 			},
 		})), uint32(allContentControl)},
 		// content-app-observer.element.ts:18-20
-		{"content-app-observer", 0x0510, 1, observerdef.Definition, must(media.NewContentAppObserver(media.ContentAppObserverConfig{Port: observer{}})), 0},
+		{"content-app-observer", 0x0510, 1, observerdef.Definition(versiontest.Profile()), must(media.NewContentAppObserver(media.ContentAppObserverConfig{Version: versiontest.Profile(), Port: observer{}})), 0},
 	} {
 		t.Run(c.element, func(t *testing.T) {
 			t.Parallel()
-			spectest.CheckDefinition(t, c.def)
+			spectest.CheckDefinition(t, versiontest.Profile(), c.def)
 			if c.def.ID != datatype.ClusterID(c.id) || c.def.Revision != c.revision {
 				t.Errorf("definition 0x%04X revision %d, want 0x%04X revision %d", c.def.ID, c.def.Revision, c.id, c.revision)
 			}

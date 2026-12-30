@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 
@@ -34,15 +35,15 @@ import (
 // successful write.
 func TestUnchangedWriteKeepsTheDataVersionParity(t *testing.T) {
 	t.Parallel()
-	light, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Bridged: true})
+	light, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting, Bridged: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	labels, err := mattercore.NewUserLabel(mattercore.UserLabelConfig{})
+	labels, err := mattercore.NewUserLabel(mattercore.UserLabelConfig{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}
-	bridged, err := mattercore.NewBridgedDeviceBasicInformation(mattercore.BridgedConfig{UniqueID: "u-1", NodeLabel: "lamp"})
+	bridged, err := mattercore.NewBridgedDeviceBasicInformation(mattercore.BridgedConfig{Version: versiontest.Profile(), UniqueID: "u-1", NodeLabel: "lamp"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // racingSink closes the server from another goroutine under the call's context
@@ -30,7 +31,7 @@ func TestCloseBesideTheReturningCall(t *testing.T) {
 	t.Parallel()
 	for i := range 2000 {
 		sink := &racingSink{}
-		s, err := New(Config{Features: onoffdef.FeatureLighting, Sink: sink})
+		s, err := New(Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting, Sink: sink})
 		if err != nil {
 			t.Fatal(err)
 		}

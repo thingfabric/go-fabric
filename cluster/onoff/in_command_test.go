@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // insideSink runs a function from inside SetOnOff, once.
@@ -51,7 +52,7 @@ func TestInsideTheSink(t *testing.T) {
 		"Set": {func(ctx context.Context, s *onoff.Server) error { s.Set(ctx, true); return nil }, nil},
 	} {
 		sink := &insideSink{}
-		s, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Sink: sink})
+		s, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting, Sink: sink})
 		if err != nil {
 			t.Fatal(err)
 		}

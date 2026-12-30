@@ -5,11 +5,17 @@ package core
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
+	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
+	msdef "thingfabric.dev/go-fabric/cluster/spec/modeselect"
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestSceneableAttributesParityMatterJS pins the scene-able attributes and
@@ -37,9 +43,19 @@ func TestSceneableAttributesParityMatterJS(t *testing.T) {
 			{id: 0x4004, wide: true, max: 0xFFFF},
 		},
 	}
-	if !reflect.DeepEqual(sceneableAttributes, want) {
-		t.Fatalf("scene-able attributes\n got %+v\nwant %+v", sceneableAttributes, want)
+	check := func(line string) {
+		t.Helper()
+		for _, id := range []datatype.ClusterID{onoffdef.ClusterID, lvldef.ClusterID, ccdef.ClusterID, msdef.ClusterID, scenesdef.ClusterID, 0xFFF1FC00} {
+			if got := sceneableAttributes(versiontest.Of(line), id); !reflect.DeepEqual(got, want[id]) {
+				t.Errorf("Matter %s: scene-able attributes of 0x%04X\n got %+v\nwant %+v", line, id, got, want[id])
+			}
+		}
 	}
+	check(versiontest.Current)
+	// 1.7 adds ColorControl's CurrentHue and ModeSelect's CurrentMode.
+	want[ccdef.ClusterID] = slices.Insert(want[ccdef.ClusterID], 0, sceneAttr{id: ccdef.AttrCurrentHue, max: 254})
+	want[msdef.ClusterID] = []sceneAttr{{id: msdef.AttrCurrentMode, max: 0xFF}}
+	check("1.7")
 }
 
 // TestSceneNumber: what a scene stores for the Go types a server may answer

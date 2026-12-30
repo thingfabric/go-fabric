@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestDeviceTypeListedTwiceIsNoDuplicate: an endpoint whose device type
@@ -15,7 +16,7 @@ import (
 // each list entry counted as a sibling's.
 func TestDeviceTypeListedTwiceIsNoDuplicate(t *testing.T) {
 	t.Parallel()
-	std := deviceTypeLookups()
+	std := deviceTypeLookups(versiontest.Profile())
 	f, root := nodeTree()
 	solo := light(f, root, "solo", dtOnOffLight)
 	pass := newDTPass(f, std)

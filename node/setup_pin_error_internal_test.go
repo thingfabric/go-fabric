@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/bridge"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestSetupPINErrorsDoNotRenderThePasscode: no passcode check of this
@@ -41,7 +42,7 @@ func TestSetupPINErrorsDoNotRenderThePasscode(t *testing.T) {
 			t.Errorf("ValidateSetupPIN(%d) = %v, want ErrInvalidConfig", pin, err)
 		}
 
-		cfg := Config{Commissioning: Commissioning{Passcode: pin}}
+		cfg := Config{Surface: surface.Policies{Version: surface.Matter16}, Commissioning: Commissioning{Passcode: pin}}
 		check("Config.Validate", cfg.Validate())
 
 		creds := WindowCredentials{Passcode: pin}

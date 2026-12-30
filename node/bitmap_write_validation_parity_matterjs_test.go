@@ -22,7 +22,9 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 func TestBitmapWriteValidationParity(t *testing.T) {
@@ -31,11 +33,13 @@ func TestBitmapWriteValidationParity(t *testing.T) {
 	// TestWindowCoveringDevice: Lift, Tilt, PositionAwareLift,
 	// PositionAwareTilt, TiltBlindLift, InteriorVenetianBlind.
 	liftTilt := cover.Config{
+		Version:  versiontest.Profile(),
 		Features: cover.ServedLiftTiltFeatures, Type: uint8(wcdef.TypeTiltBlindLift),
 		EndProductType: uint8(wcdef.EndProductTypeInteriorVenetianBlind),
 	}
 	// TiltOnlyWindowCoveringDevice.
 	tiltOnly := cover.Config{
+		Version:  versiontest.Profile(),
 		Features: cover.ServedTiltFeatures, Type: uint8(wcdef.TypeTiltBlindTiltOnly),
 		EndProductType: uint8(wcdef.EndProductTypeTiltOnlyInteriorBlind),
 	}
@@ -55,7 +59,7 @@ func TestBitmapWriteValidationParity(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			site := quietSite(t)
-			wc, err := device.NewWindowCovering(context.Background(), device.Options{StableKey: endpoint.StringKey("cover:1"), Name: "cover"},
+			wc, err := device.NewWindowCovering(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("cover:1"), Name: "cover"},
 				wcdef.Declare{HostServer: mustServer(cover.New(c.cfg))})
 			if err != nil {
 				t.Fatal(err)

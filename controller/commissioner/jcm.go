@@ -201,7 +201,7 @@ func (t *jcmTrust) parseAdminFabricIndexAndEndpointID(r *interaction.Report) err
 // (DeviceCommissioner.cpp:138-256 at 043d5633, ParseOperationalCredentials).
 func (t *jcmTrust) parseOperationalCredentials(r *interaction.Report) error {
 	log := t.logger()
-	fabricDef := opcredsdef.FabricDescriptorStructDef
+	fabricDef := opcredsdef.FabricDescriptorStructDef(r.Version)
 	v, ok := r.Value(rootEndpoint, opCredsCluster, opcredsdef.AttrFabrics)
 	var fabrics []map[uint32]any
 	if ok {
@@ -229,7 +229,7 @@ func (t *jcmTrust) parseOperationalCredentials(r *interaction.Report) error {
 			return fmt.Errorf("%w: no fabric %d", errJCMParse, t.info.AdminFabricIndex)
 		}
 	}
-	nocDef := opcredsdef.NOCStructDef
+	nocDef := opcredsdef.NOCStructDef(r.Version)
 	v, ok = r.Value(rootEndpoint, opCredsCluster, opcredsdef.AttrNocs)
 	var nocs []map[uint32]any
 	if ok {

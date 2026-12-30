@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 
@@ -34,7 +35,7 @@ func TestGencomm_PASEAutoArmStartsTheCumulativeLimit(t *testing.T) {
 	t.Run("a chain of PASE auto-arms", func(t *testing.T) {
 		t.Parallel()
 		clk := clocktest.New(time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC))
-		gc := newGencomm(t, core.GeneralCommissioningConfig{Clock: clk})
+		gc := newGencomm(t, core.GeneralCommissioningConfig{Version: versiontest.Profile(), Clock: clk})
 		ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 		_ = gc.Ctl().ArmOnPaseSession(ctx, 0)
 		// A further PASE session every 50 s re-arms to 60 s from then,
@@ -55,7 +56,7 @@ func TestGencomm_PASEAutoArmStartsTheCumulativeLimit(t *testing.T) {
 	t.Run("the commissioner's ArmFailSafe after the auto-arm", func(t *testing.T) {
 		t.Parallel()
 		clk := clocktest.New(time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC))
-		gc := newGencomm(t, core.GeneralCommissioningConfig{Clock: clk})
+		gc := newGencomm(t, core.GeneralCommissioningConfig{Version: versiontest.Profile(), Clock: clk})
 		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 		_ = gc.Ctl().ArmOnPaseSession(ctx, 0)
 		clk.StepWall(50 * time.Second)

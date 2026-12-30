@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -85,7 +86,7 @@ func (r *reusedIndex) next(t *testing.T) {
 func (r *reusedIndex) read(t *testing.T, cluster datatype.ClusterID, event datatype.EventID) []im.EventReport {
 	t.Helper()
 	reader := contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: r.fi, NodeID: 1, FabricFiltered: true}
-	_, events := im.NewEventReports(t.Context(), im.EventReadAuthorizer{Checker: allowAll{}, Subject: reader}, r.n.Bridge().EventLog(),
+	_, events := im.NewEventReports(t.Context(), im.EventReadAuthorizer{Version: versiontest.Profile(), Checker: allowAll{}, Subject: reader}, r.n.Bridge().EventLog(),
 		[]im.ConcreteEventPath{{Cluster: cluster, HasCluster: true, Event: event, HasEvent: true}}, nil)
 	return events
 }

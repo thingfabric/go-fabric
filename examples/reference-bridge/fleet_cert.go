@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // The default fleet's devices for clusters the module serves that no
@@ -115,7 +116,7 @@ func (r *demoReading) pressureSensor(ctx context.Context, opts device.Options) (
 // TC-WEBRTCP-2.11, TC-WebRTCP-2.1). TESTING ONLY: the daemon
 // runs on mains, the battery and its charge are simulated, fixed at
 // 100 %. Its EndpointList is the root.
-func rootBattery() (contract.ClusterServer, error) {
+func rootBattery(v surface.Version) (contract.ClusterServer, error) {
 	decl, _ := batteryDeclaration(100).(psdef.Declare)
 	initial := decl.Initial
 	initial.EndpointList = &[]datatype.EndpointNumber{0}
@@ -123,7 +124,7 @@ func rootBattery() (contract.ClusterServer, error) {
 	// BatPercentRemaining is the one optional attribute the declaration
 	// sets ([BAT]); the others it sets are mandatory under Battery.
 	optional := []datatype.AttributeID{psdef.AttrBatPercentRemaining}
-	srv, err := specserver.New(psdef.Definition, specserver.Selection{Features: uint32(psdef.FeatureBattery), Attributes: optional},
+	srv, err := specserver.New(psdef.Definition(matterProfile(v)), specserver.Selection{Features: uint32(psdef.FeatureBattery), Attributes: optional},
 		specserver.Config{Initial: values})
 	if err != nil {
 		return nil, fmt.Errorf("root battery: %w", err)

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	def "thingfabric.dev/go-fabric/cluster/spec/ambientcontextsensing"
@@ -26,6 +27,7 @@ func TestObjectCountConfigIsTheServers(t *testing.T) {
 		ObjectCountThreshold: &threshold,
 	}
 	c, err := NewAmbientContext(AmbientContextConfig{
+		Version:           versiontest.Profile(),
 		Features:          def.FeatureObjectCounting | def.FeatureObjectIdentification,
 		ObjectCountConfig: &cfg,
 	})

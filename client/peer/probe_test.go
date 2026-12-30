@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -58,7 +59,7 @@ func (n nodeSide) send(t *testing.T, proto message.ProtocolHeader, payload []byt
 
 func reportData(more, suppress bool) []byte {
 	enc := tlv.NewEncoder()
-	im.ReportData{MoreChunkedMessages: more, SuppressResponse: suppress}.MarshalTLV(enc, nil)
+	im.ReportData{MoreChunkedMessages: more, SuppressResponse: suppress}.MarshalTLV(enc, versiontest.IM(), nil)
 	b, _ := enc.Bytes()
 	return b
 }
@@ -182,7 +183,7 @@ func TestProbeFailures(t *testing.T) {
 	answered:
 		res = probeAsync(h, s)
 		hdr, proto, _ := n.read(t, h.udp.next(t))
-		n.send(t, message.ProtocolHeader{HasAck: true, AckCounter: hdr.MessageCounter, Opcode: im.OpcodeStatusResponse, ExchangeID: proto.ExchangeID, ProtocolID: im.InteractionModelProtocolID}, statusSuccess())
+		n.send(t, message.ProtocolHeader{HasAck: true, AckCounter: hdr.MessageCounter, Opcode: im.OpcodeStatusResponse, ExchangeID: proto.ExchangeID, ProtocolID: im.InteractionModelProtocolID}, statusSuccess(versiontest.IM()))
 		if waitBool(t, res) {
 			t.Fatal("a StatusResponse passed as a report")
 		}

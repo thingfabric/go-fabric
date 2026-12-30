@@ -811,7 +811,7 @@ func connectionStateFor(active, hasSession, offline, waiting bool) ConnectionSta
 // BD-Matter-ClientNode-UnknownEventsDelivered.
 func (n *Node) deliverEvent(ctx context.Context, e *EventData, live bool) {
 	n.mu.RLock()
-	closing := n.closing
+	closing, version := n.closing, n.s.version
 	n.mu.RUnlock()
 	path := e.Path
 	if closing {
@@ -822,7 +822,7 @@ func (n *Node) deliverEvent(ctx context.Context, e *EventData, live bool) {
 	if e.HasValue {
 		value = e.Value
 	}
-	def := spec.Lookup(path.Cluster)
+	def := spec.DefinitionsOf(version).Cluster(path.Cluster)
 	var ev *spec.Event
 	if def != nil {
 		ev = def.Event(path.Event)

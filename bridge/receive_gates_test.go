@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/memnet"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -115,7 +116,7 @@ func TestReceiveGatesInOrder(t *testing.T) {
 	}
 	status := func(t *testing.T, s contract.Status) []byte {
 		t.Helper()
-		body, err := EncodeStatusResponse(im.StatusResponse{Status: s})
+		body, err := EncodeStatusResponse(versiontest.IM(), im.StatusResponse{Status: s})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -28,7 +29,8 @@ func TestBridge_EmitEvent_AppendsToLog(t *testing.T) {
 		wbEmptySnapshotter,
 		nil, // noop advertiser
 		Config{
-			Listen: "127.0.0.1:0",
+			Version: versiontest.Profile(),
+			Listen:  "127.0.0.1:0",
 		},
 		nil,
 	)
@@ -84,7 +86,8 @@ func TestBridge_EmitEvent_EventLogNumberConsistency(t *testing.T) {
 		wbEmptySnapshotter,
 		nil,
 		Config{
-			Listen: "127.0.0.1:0",
+			Version: versiontest.Profile(),
+			Listen:  "127.0.0.1:0",
 		},
 		nil,
 	)
@@ -181,7 +184,7 @@ func TestBridge_ReadEvent_ReturnsBufferedEvents(t *testing.T) {
 
 		// Also verify NewEventReports returns them for a wildcard path, to a
 		// PASE subject.
-		pase := im.EventReadAuthorizer{Subject: contract.Subject{AuthMode: datatype.AuthModePASE}}
+		pase := im.EventReadAuthorizer{Version: versiontest.Profile(), Subject: contract.Subject{AuthMode: datatype.AuthModePASE}}
 		_, reports := im.NewEventReports(ctx, pase, b.EventLog(), []im.ConcreteEventPath{{}}, nil)
 		if len(reports) != 3 {
 			t.Fatalf("NewEventReports returned %d reports, want 3", len(reports))
@@ -259,7 +262,7 @@ func TestBridge_EventLog_NotNil(t *testing.T) {
 	b, err := New(
 		wbEmptySnapshotter,
 		nil,
-		Config{},
+		Config{Version: versiontest.Profile()},
 		nil,
 	)
 	if err != nil {

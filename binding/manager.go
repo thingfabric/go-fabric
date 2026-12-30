@@ -18,6 +18,8 @@ import (
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/observe"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Kind is what a binding entry resolved to.
@@ -130,6 +132,9 @@ type Topology interface {
 
 // Config configures a [Manager].
 type Config struct {
+	// Version is the profile of the Matter version the node is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Topology is this node; required.
 	Topology Topology
 	// Peers gives the peer of a node entry; nil is a node without its
@@ -284,6 +289,9 @@ type Manager struct {
 // queued for it, so a manager built and dropped runs no goroutine (ADR
 // 0026 principle 5); [Manager.Close] ends it.
 func New(cfg Config) (*Manager, error) {
+	if err := versiondef.Check(cfg.Version, "binding.Config"); err != nil {
+		return nil, err
+	}
 	if cfg.Topology == nil {
 		return nil, ErrNoTopology
 	}

@@ -13,6 +13,7 @@ import (
 
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/cover"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -67,9 +68,9 @@ func TestParityMatterJS_WindowCoveringClusterRevision(t *testing.T) {
 		t.Fatalf("matter.js schema has no cluster 0x%04X (WindowCovering)", wcdef.ClusterID)
 	}
 
-	if wcdef.Revision != js.Revision {
+	if wcdef.Definition(versiontest.Profile()).Revision != js.Revision {
 		t.Errorf("ClusterRevision = %d, want %d (matter.js HEAD for %s 0x%04X)",
-			wcdef.Revision, js.Revision, js.Name, js.ID)
+			wcdef.Definition(versiontest.Profile()).Revision, js.Revision, js.Name, js.ID)
 	}
 }
 
@@ -136,7 +137,7 @@ func TestParityMatterJS_WindowCoveringCmdConstants(t *testing.T) {
 func TestWindowCoveringServer_ClusterID(t *testing.T) {
 	t.Parallel()
 
-	srv := mustServer(cover.New(cover.Config{}))
+	srv := mustServer(cover.New(cover.Config{Version: versiontest.Profile()}))
 	if got := srv.MatterDescribe().ID; got != wcdef.ClusterID {
 		t.Errorf("description ID = 0x%04X, want 0x%04X", got, wcdef.ClusterID)
 	}
@@ -148,6 +149,7 @@ func TestWindowCoveringServer_MandatoryAttributeRead(t *testing.T) {
 	t.Parallel()
 
 	srv := mustServer(cover.New(cover.Config{
+		Version:                      versiontest.Profile(),
 		Type:                         0,
 		EndProductType:               0,
 		Features:                     0x05, // LF | PA_LF
@@ -182,7 +184,7 @@ func TestWindowCoveringServer_InitialPosition(t *testing.T) {
 	t.Parallel()
 
 	const initial uint16 = 7500
-	srv := mustServer(cover.New(cover.Config{InitialPositionPercent100ths: initial}))
+	srv := mustServer(cover.New(cover.Config{Version: versiontest.Profile(), InitialPositionPercent100ths: initial}))
 
 	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrCurrentPositionLiftPercent100ths)
 	if !ok {
@@ -207,7 +209,7 @@ func TestWindowCoveringServer_InitialPosition(t *testing.T) {
 func TestWindowCoveringServer_UpOrOpen(t *testing.T) {
 	t.Parallel()
 
-	srv := mustServer(cover.New(cover.Config{InitialPositionPercent100ths: 10000}))
+	srv := mustServer(cover.New(cover.Config{Version: versiontest.Profile(), InitialPositionPercent100ths: 10000}))
 	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.CmdUpOrOpen, nil)
 	if err != nil {
 		t.Fatalf("UpOrOpen: %v", err)
@@ -223,7 +225,7 @@ func TestWindowCoveringServer_UpOrOpen(t *testing.T) {
 func TestWindowCoveringServer_DownOrClose(t *testing.T) {
 	t.Parallel()
 
-	srv := mustServer(cover.New(cover.Config{InitialPositionPercent100ths: 0}))
+	srv := mustServer(cover.New(cover.Config{Version: versiontest.Profile(), InitialPositionPercent100ths: 0}))
 	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.CmdDownOrClose, nil)
 	if err != nil {
 		t.Fatalf("DownOrClose: %v", err)
@@ -240,7 +242,7 @@ func TestWindowCoveringServer_DownOrClose(t *testing.T) {
 func TestWindowCoveringServer_StopMotion(t *testing.T) {
 	t.Parallel()
 
-	srv := mustServer(cover.New(cover.Config{MoveStep: time.Hour}))
+	srv := mustServer(cover.New(cover.Config{Version: versiontest.Profile(), MoveStep: time.Hour}))
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	status := func() uint8 {
 		v, _ := srv.MatterRead(ctx, wcdef.AttrOperationalStatus)
@@ -266,7 +268,7 @@ func TestWindowCoveringServer_StopMotion(t *testing.T) {
 func TestWindowCoveringServer_GoToLiftPercentage(t *testing.T) {
 	t.Parallel()
 
-	srv := mustServer(cover.New(cover.Config{}))
+	srv := mustServer(cover.New(cover.Config{Version: versiontest.Profile()}))
 	const target uint16 = 3500
 	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.CmdGoToLiftPercentage, wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: target})
 	if err != nil {
@@ -289,7 +291,7 @@ func TestWindowCoveringServer_GoToLiftPercentage(t *testing.T) {
 func TestWindowCoveringServer_UnknownCommandReturnsError(t *testing.T) {
 	t.Parallel()
 
-	srv := mustServer(cover.New(cover.Config{}))
+	srv := mustServer(cover.New(cover.Config{Version: versiontest.Profile()}))
 	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFF, nil)
 	if specserver.StatusOf(err) != contract.StatusUnsupportedCommand {
 		t.Errorf("unknown command: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedCommand)
@@ -301,7 +303,7 @@ func TestWindowCoveringServer_UnknownCommandReturnsError(t *testing.T) {
 func TestWindowCoveringServer_WriteReturnsError(t *testing.T) {
 	t.Parallel()
 
-	srv := mustServer(cover.New(cover.Config{}))
+	srv := mustServer(cover.New(cover.Config{Version: versiontest.Profile()}))
 	// Type (0x0000) is read-only; writes must be rejected.
 	_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrType, uint8(0))
 	if specserver.StatusOf(err) != contract.StatusUnsupportedWrite {
@@ -316,7 +318,7 @@ func TestWindowCoveringServer_WriteReturnsError(t *testing.T) {
 func TestWindowCoveringServer_WriteModeAccepted(t *testing.T) {
 	t.Parallel()
 
-	srv := mustServer(cover.New(cover.Config{}))
+	srv := mustServer(cover.New(cover.Config{Version: versiontest.Profile()}))
 	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrMode, uint8(9)); err != nil {
 		t.Fatalf("MatterWrite(Mode, 9): unexpected error: %v", err)
 	}
@@ -337,7 +339,7 @@ func TestWindowCoveringServer_WriteModeAccepted(t *testing.T) {
 func TestWindowCoveringServer_WriteModeConstraint(t *testing.T) {
 	t.Parallel()
 
-	srv := mustServer(cover.New(cover.Config{}))
+	srv := mustServer(cover.New(cover.Config{Version: versiontest.Profile()}))
 	_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrMode, uint8(16))
 	if err == nil {
 		t.Fatal("MatterWrite(Mode, 16) expected ConstraintError, got nil")
@@ -359,7 +361,7 @@ func TestWindowCoveringServer_WriteModeConstraint(t *testing.T) {
 func TestWindowCoveringServer_GoToLiftPercent_ConstraintMax10000(t *testing.T) {
 	t.Parallel()
 
-	srv := mustServer(cover.New(cover.Config{}))
+	srv := mustServer(cover.New(cover.Config{Version: versiontest.Profile()}))
 	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.CmdGoToLiftPercentage, wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 10001})
 	if err == nil {
 		t.Fatal("GoToLiftPercentage(10001) expected ConstraintError, got nil")
@@ -379,7 +381,7 @@ func TestWindowCoveringServer_GoToLiftPercent_ConstraintMax10000(t *testing.T) {
 func TestWindowCoveringServer_MatterAttributes(t *testing.T) {
 	t.Parallel()
 
-	srv := mustServer(cover.New(cover.Config{}))
+	srv := mustServer(cover.New(cover.Config{Version: versiontest.Profile()}))
 	attrs := srv.MatterDescribe().Attributes
 	if len(attrs) == 0 {
 		t.Fatal("description Attributes returned empty slice")
@@ -402,7 +404,7 @@ func TestWindowCoveringServer_MatterAttributes(t *testing.T) {
 func TestWindowCoveringServer_MatterReportable(t *testing.T) {
 	t.Parallel()
 
-	srv := mustServer(cover.New(cover.Config{}))
+	srv := mustServer(cover.New(cover.Config{Version: versiontest.Profile()}))
 	reportable := srv.MatterDescribe().Reportable
 
 	has := func(id uint32) bool {
@@ -437,7 +439,7 @@ func TestParityMatterJS_WindowCoveringServesGlobalAttributes(t *testing.T) {
 	}
 
 	const featureMap = wcdef.FeatureLift | wcdef.FeaturePositionAwareLift // LF (bit 0) + PA_LF (bit 2), window-covering-cluster.element.ts:24,26
-	srv := mustServer(cover.New(cover.Config{Features: featureMap}))
+	srv := mustServer(cover.New(cover.Config{Version: versiontest.Profile(), Features: featureMap}))
 
 	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 	if !ok {
@@ -486,13 +488,13 @@ func TestParityMatterJS_WindowCoveringGoToLiftPercentageAcceptsTheBridgeTagMap(t
 		if err != nil {
 			t.Fatal(err)
 		}
-		return wcdef.Definition.Command(wcdef.CmdGoToLiftPercentage, spec.Request).DecodeRequest(n)
+		return wcdef.Definition(versiontest.Profile()).Command(wcdef.CmdGoToLiftPercentage, spec.Request).DecodeRequest(n)
 	}
 	fields, err := decode(2500)
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := mustServer(cover.New(cover.Config{Features: 0x05}))
+	srv := mustServer(cover.New(cover.Config{Version: versiontest.Profile(), Features: 0x05}))
 	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.CmdGoToLiftPercentage, fields); err != nil {
 		t.Fatalf("GoToLiftPercentage(%T): %v", fields, err)
 	}
@@ -517,7 +519,7 @@ func TestParityMatterJS_WindowCoveringGoToLiftPercentageAcceptsTheBridgeTagMap(t
 // the optional GoToLiftPercentage with LF alone ("LF & PA_LF, [LF]").
 func TestParityMatterJS_WindowCoveringAcceptedCommands(t *testing.T) {
 	t.Parallel()
-	lift := mustServer(cover.New(cover.Config{Features: 1 | 1<<2}))
+	lift := mustServer(cover.New(cover.Config{Version: versiontest.Profile(), Features: 1 | 1<<2}))
 	if got, want := lift.MatterDescribe().AcceptedCommands, []datatype.CommandID{0x00, 0x01, 0x02, 0x05}; !slices.Equal(got, want) {
 		t.Errorf("LF|PA_LF AcceptedCommandList = %v, want %v", got, want)
 	}
@@ -525,7 +527,7 @@ func TestParityMatterJS_WindowCoveringAcceptedCommands(t *testing.T) {
 	// "LF & PA_LF, [LF]", optional there, and matter.js's server implements
 	// it for every axis (goToLiftPercentage, WindowCoveringServer.ts:576-592
 	// at 2fc8945be).
-	plain := mustServer(cover.New(cover.Config{Features: 1}))
+	plain := mustServer(cover.New(cover.Config{Version: versiontest.Profile(), Features: 1}))
 	if got, want := plain.MatterDescribe().AcceptedCommands, []datatype.CommandID{0x00, 0x01, 0x02, 0x05}; !slices.Equal(got, want) {
 		t.Errorf("LF AcceptedCommandList = %v, want %v", got, want)
 	}
@@ -554,7 +556,7 @@ func TestParityMatterJS_WindowCoveringAcceptedCommands(t *testing.T) {
 func TestWindowCoveringMaintenanceMode(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
-	srv := mustServer(cover.New(cover.Config{Features: 0x05}))
+	srv := mustServer(cover.New(cover.Config{Version: versiontest.Profile(), Features: 0x05}))
 	var notes [][]datatype.AttributeID
 	srv.OnAttributeChange(func(_ context.Context, change contract.Change) { ids := change.Attributes; notes = append(notes, ids) })
 	status := func() uint8 {

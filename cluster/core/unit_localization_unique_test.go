@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	unitdef "thingfabric.dev/go-fabric/cluster/spec/unitlocalization"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestUnitLocalizationRefusesADuplicateUnit: SupportedTemperatureUnits holds
@@ -18,6 +19,7 @@ import (
 func TestUnitLocalizationRefusesADuplicateUnit(t *testing.T) {
 	t.Parallel()
 	_, err := core.NewUnitLocalization(core.UnitLocalizationConfig{
+		Version:                   versiontest.Profile(),
 		SupportedTemperatureUnits: []unitdef.TempUnitEnum{unitdef.TempUnitCelsius, unitdef.TempUnitCelsius},
 	})
 	if !errors.Is(err, core.ErrLocalizationConfig) {

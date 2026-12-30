@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	sa "thingfabric.dev/go-fabric/cluster/spec/servicearea"
@@ -24,10 +25,10 @@ import (
 // that breaks them.
 func definitionWith(tb testing.TB, edit func(attrs []spec.Attribute)) *Server {
 	tb.Helper()
-	def := *sa.Definition
-	def.Attributes = append([]spec.Attribute(nil), sa.Definition.Attributes...)
+	def := *sa.Definition(versiontest.Profile())
+	def.Attributes = append([]spec.Attribute(nil), sa.Definition(versiontest.Profile()).Attributes...)
 	edit(def.Attributes)
-	s := &Server{op: make(chan struct{}, 1)}
+	s := &Server{profile: versiontest.Profile(), op: make(chan struct{}, 1)}
 	srv, err := newHeld(&def, specserver.Selection{}, s.localRead, s.invoke)
 	if err != nil {
 		tb.Fatal(err)

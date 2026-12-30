@@ -6,6 +6,7 @@ package bridge
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -136,7 +137,7 @@ func TestPaseAdapter_EmitsResponderMRPParams(t *testing.T) {
 // PaseServer.ts:82-88 (a pairing in progress refuses a new exchange).
 func TestBridge_SingleActivePASE(t *testing.T) {
 	t.Parallel()
-	b := &Bridge{}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 
 	if !b.claimPaseInFlight(onExchange(0x1111)) {
 		t.Fatal("first claim must succeed on an idle slot")
@@ -157,7 +158,7 @@ func TestBridge_SingleActivePASE(t *testing.T) {
 // release from a non-owning exchange does not free the slot.
 func TestBridge_SingleActivePASE_ReleaseWrongExchangeIgnored(t *testing.T) {
 	t.Parallel()
-	b := &Bridge{}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 	if !b.claimPaseInFlight(onExchange(0x1111)) {
 		t.Fatal("first claim must succeed")
 	}

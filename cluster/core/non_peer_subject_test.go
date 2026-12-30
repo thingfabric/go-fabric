@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 
@@ -52,7 +53,7 @@ func TestBindingWriteHandBuiltSubjectHasNoFabric(t *testing.T) {
 func TestAccessControlWriteHandBuiltSubjectHasNoFabric(t *testing.T) {
 	t.Parallel()
 	st := &recordingACLStore{}
-	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: st})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}

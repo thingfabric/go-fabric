@@ -62,8 +62,8 @@ type CaseInitiation struct {
 	// OnEstablished registers the session under Initiator.SessionID()
 	// (secure/operational.Manager.OpenFromSigmaAsInitiator) and may
 	// persist the new resumption record. ctx is the handshake's. known is
-	// what the session falls back to for an interval the peer's answer
-	// left out, decided by the bridge: on a resumption
+	// what the session falls back to for an interval, and on a resumption
+	// for the Interaction Model revision, the peer's answer left out, decided by the bridge: on a resumption
 	// KnownPeerParameters; after a full CASE whose Sigma2 stated no
 	// SessionParameters the composed timing the handshake ran on; nil
 	// after a Sigma2 that stated any. Returning an error abandons the
@@ -597,7 +597,7 @@ func composePeerTiming(known *sessionparams.Parameters, discovered sessionparams
 }
 
 // knownAfterHandshake is what a session the initiator opened falls back to
-// for an interval the peer's answer left out ([CaseInitiation].OnEstablished
+// for what the peer's answer left out ([CaseInitiation].OnEstablished
 // known). On a resumption it is the record (matter.js overlays the record
 // only there, packages/protocol/src/session/case/CaseClient.ts:185-189).
 // After a full CASE it is the composed timing the handshake ran on when

@@ -9,7 +9,7 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package otasoftwareupdaterequestor
 
@@ -18,6 +18,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -26,7 +27,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x002A
 	Name                         = "OtaSoftwareUpdateRequestor"
-	Revision  uint16             = 1
 )
 
 // Attribute ids.
@@ -59,12 +59,16 @@ const (
 	AnnouncementReasonUrgentUpdateAvailable AnnouncementReasonEnum = 2 // M
 )
 
-// AnnouncementReasonEnumDef describes AnnouncementReasonEnum.
-var AnnouncementReasonEnumDef = &spec.Enum{Name: "AnnouncementReasonEnum", Bits: 8, Values: []spec.EnumValue{
+var defAnnouncementReasonEnum = &spec.Enum{Name: "AnnouncementReasonEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "SimpleAnnouncement", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "UpdateAvailable", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "UrgentUpdateAvailable", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// AnnouncementReasonEnumDef describes AnnouncementReasonEnum in the Matter version of p.
+func AnnouncementReasonEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defAnnouncementReasonEnum, defAnnouncementReasonEnum)
+}
 
 // ChangeReasonEnum is the ChangeReasonEnum enum8.
 type ChangeReasonEnum uint8
@@ -78,14 +82,18 @@ const (
 	ChangeReasonDelayByProvider ChangeReasonEnum = 4 // O
 )
 
-// ChangeReasonEnumDef describes ChangeReasonEnum.
-var ChangeReasonEnumDef = &spec.Enum{Name: "ChangeReasonEnum", Bits: 8, Values: []spec.EnumValue{
+var defChangeReasonEnum = &spec.Enum{Name: "ChangeReasonEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Unknown", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Success", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Failure", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 3, Name: "TimeOut", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 4, Name: "DelayByProvider", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
+
+// ChangeReasonEnumDef describes ChangeReasonEnum in the Matter version of p.
+func ChangeReasonEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defChangeReasonEnum, defChangeReasonEnum)
+}
 
 // ProviderLocation is the ProviderLocation struct.
 type ProviderLocation struct {
@@ -112,12 +120,16 @@ func (v *ProviderLocation) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// ProviderLocationDef describes ProviderLocation.
-var ProviderLocationDef = &spec.Struct{Name: "ProviderLocation", Fields: []spec.Field{
+var defProviderLocation = &spec.Struct{Name: "ProviderLocation", Fields: []spec.Field{
 	{ID: 1, Name: "ProviderNodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 2, Name: "Endpoint", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 }}
+
+// ProviderLocationDef describes ProviderLocation in the Matter version of p.
+func ProviderLocationDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defProviderLocation, defProviderLocation)
+}
 
 // UpdateStateEnum is the UpdateStateEnum enum8.
 type UpdateStateEnum uint8
@@ -135,8 +147,7 @@ const (
 	UpdateStateDelayedOnUserConsent UpdateStateEnum = 8 // M
 )
 
-// UpdateStateEnumDef describes UpdateStateEnum.
-var UpdateStateEnumDef = &spec.Enum{Name: "UpdateStateEnum", Bits: 8, Values: []spec.EnumValue{
+var defUpdateStateEnum = &spec.Enum{Name: "UpdateStateEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Unknown", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Idle", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Querying", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -147,6 +158,11 @@ var UpdateStateEnumDef = &spec.Enum{Name: "UpdateStateEnum", Bits: 8, Values: []
 	{Value: 7, Name: "RollingBack", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 8, Name: "DelayedOnUserConsent", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// UpdateStateEnumDef describes UpdateStateEnum in the Matter version of p.
+func UpdateStateEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defUpdateStateEnum, defUpdateStateEnum)
+}
 
 // AnnounceOtaProviderRequest is the AnnounceOtaProvider command payload.
 type AnnounceOtaProviderRequest struct {
@@ -305,13 +321,12 @@ func decodeAttrDefaultOtaProviders(n spec.Node) (any, error) {
 	return spec.List[ProviderLocation](v), err
 }
 
-// Definition is the OtaSoftwareUpdateRequestor cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 1,
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrDefaultOtaProviders, Name: "DefaultOtaProviders",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ProviderLocation", Kind: spec.KindStruct, Struct: ProviderLocationDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ProviderLocation", Kind: spec.KindStruct, Struct: defProviderLocation}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeAdminister, Fabric: spec.FabricScoped},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -328,7 +343,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrUpdateState, Name: "UpdateState",
-			Type:        spec.Type{Name: "UpdateStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: UpdateStateEnumDef},
+			Type:        spec.Type{Name: "UpdateStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defUpdateStateEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Default:     spec.NumberDefault(0),
@@ -353,7 +368,7 @@ var Definition = &spec.Cluster{
 			Fields: []spec.Field{
 				{ID: 0, Name: "ProviderNodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 1, Name: "VendorId", Type: spec.Type{Name: "vendor-id", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 2, Name: "AnnouncementReason", Type: spec.Type{Name: "AnnouncementReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: AnnouncementReasonEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "AnnouncementReason", Type: spec.Type{Name: "AnnouncementReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: defAnnouncementReasonEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 3, Name: "MetadataForNode", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 512", Max: &spec.Bound{Int: 512}}},
 				{ID: 4, Name: "Endpoint", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
@@ -366,9 +381,9 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "PreviousState", Type: spec.Type{Name: "UpdateStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: UpdateStateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: spec.NumberDefault(0)},
-				{ID: 1, Name: "NewState", Type: spec.Type{Name: "UpdateStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: UpdateStateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 2, Name: "Reason", Type: spec.Type{Name: "ChangeReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: ChangeReasonEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "PreviousState", Type: spec.Type{Name: "UpdateStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defUpdateStateEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: spec.NumberDefault(0)},
+				{ID: 1, Name: "NewState", Type: spec.Type{Name: "UpdateStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defUpdateStateEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "Reason", Type: spec.Type{Name: "ChangeReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: defChangeReasonEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 3, Name: "TargetSoftwareVersion", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
 			},
 			Decode: decodeStateTransitionEvent,
@@ -398,4 +413,19 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the OtaSoftwareUpdateRequestor cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		at = atV1_6
+	case "1.7":
+		at = atV1_7
+	}
+	return at
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

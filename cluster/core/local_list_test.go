@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
@@ -99,7 +100,7 @@ func localLists() map[string]func(t *testing.T) (*localStore, *localServer) {
 	}
 	acl := func(t *testing.T, st *localStore) (*core.AccessControl, *fakeEmitter) {
 		t.Helper()
-		ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: st})
+		ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: st})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -138,7 +139,7 @@ func localLists() map[string]func(t *testing.T) (*localStore, *localServer) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: st, Groups: mgr})
+			gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: st, Groups: mgr})
 			if err != nil {
 				t.Fatal(err)
 			}

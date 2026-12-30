@@ -24,6 +24,7 @@ import (
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/memnet"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -92,7 +93,7 @@ func newStartedBridgeWithSnapshotter(t *testing.T, snap Snapshotter) *Bridge {
 func newStartedBridgeWithSnapshotterNet(t *testing.T, snap Snapshotter) (*Bridge, *memnet.Network) {
 	t.Helper()
 	n := newTestNet()
-	return startOn(t, n, snap, nil, Config{Listen: "127.0.0.1:0"}, nil), n
+	return startOn(t, n, snap, nil, Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil), n
 }
 
 // chunkTestPeer wires a CASE session pair plus a peer UDP socket onto

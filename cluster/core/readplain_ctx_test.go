@@ -10,6 +10,7 @@ import (
 	ecodef "thingfabric.dev/go-fabric/cluster/spec/ecosysteminformation"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 type readPlainCtxKey struct{}
@@ -33,7 +34,7 @@ func (d *ctxEcoDir) EcosystemLocations(ctx context.Context) []ecodef.EcosystemLo
 func TestEcosystemInformationLocalReadCarriesTheContext(t *testing.T) {
 	t.Parallel()
 	dir := &ctxEcoDir{}
-	e := mustNew(NewEcosystemInformation(EcosystemInformationConfig{Directory: dir}))
+	e := mustNew(NewEcosystemInformation(EcosystemInformationConfig{Version: versiontest.Profile(), Directory: dir}))
 	ctx := contract.WithSubject(context.WithValue(context.Background(), readPlainCtxKey{}, "local"), contract.InternalSubject())
 	for _, id := range []datatype.AttributeID{ecodef.AttrDeviceDirectory, ecodef.AttrLocationDirectory} {
 		if _, ok := e.MatterRead(ctx, id); !ok {

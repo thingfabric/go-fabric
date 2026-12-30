@@ -125,8 +125,8 @@ archcheck: ## layers and dependency direction (ADR 0026)
 	$(GO) test -count=1 ./script/archcheck/...
 
 .PHONY: principles-check
-principles-check: ## the ADR 0026 guards beside archcheck (principle 11): one status type (8), injected and passed loggers (9), Close takes a context (5), no anonymous capability probe (E21)
-	$(GO) test -count=1 ./script/statuscheck/... ./script/slogcheck/... ./script/loggercheck/... ./script/closecheck/... ./script/assertcheck/...
+principles-check: ## the ADR 0026 guards beside archcheck (principle 11): one status type (8), injected and passed loggers (9), Close takes a context (5), no anonymous capability probe (E21); the Matter version is resolved once (ADR 0039)
+	$(GO) test -count=1 ./script/statuscheck/... ./script/slogcheck/... ./script/loggercheck/... ./script/closecheck/... ./script/assertcheck/... ./script/versioncheck/...
 
 .PHONY: apidiff
 apidiff: ## the incompatible API changes of the public packages against the last tag
@@ -254,24 +254,25 @@ reachability-check: no-untracked-go reachability ## regenerate, then fail if the
 	$(GO) test -count=1 -run 'Reachab' ./script/reachability/
 
 .PHONY: surface
-surface: ## regenerate script/surfacecheck/surface.json and summary.md — what a controller sees of the reference daemon
+surface: ## regenerate script/surfacecheck's snapshots — what a controller sees of the reference daemon, per Matter version
 	@# Builds examples/reference-bridge and runs it with --dump-surface: default
-	@# flags, zero-value surface policies, the node started on a loopback port to
-	@# assemble its topology and stopped again (ADR 0030).
+	@# flags, surface policies of its Matter version alone, the node started on a loopback port to
+	@# assemble its topology and stopped again (ADR 0030); surface.json and summary.md at 1.6,
+	@# surface-1.7.json and summary-1.7.md at 1.7.
 	GO=$(GO) $(GO) run ./script/surfacecheck
 
 .PHONY: surface-check
 surface-check: no-untracked-go surface ## regenerate, then fail if the committed surface snapshot moved
-	@git diff --quiet HEAD -- script/surfacecheck/surface.json script/surfacecheck/summary.md || { \
+	@git diff --quiet HEAD -- 'script/surfacecheck/surface*.json' 'script/surfacecheck/summary*.md' || { \
 		echo ""; \
-		echo "The committed surface snapshot is stale: regenerating it changed the file."; \
+		echo "The committed surface snapshot is stale: regenerating it changed the files."; \
 		echo "Run 'make surface', read the diff — it is what a controller sees change — and"; \
 		echo "commit it with the change that moved it."; \
 		echo ""; \
 		git --no-pager diff --stat HEAD -- script/surfacecheck/; \
 		exit 1; \
 	}
-	$(GO) test -count=1 -run TestCommittedSnapshot ./script/surfacecheck/
+	$(GO) test -count=1 ./script/surfacecheck/
 
 .PHONY: testparity
 testparity: ## render notes/parity/matterjs_tests.md from the matter.js test register (no matter.js clone needed)
@@ -465,6 +466,12 @@ CHIP_DATA_MODEL_VERSION ?= 1.6.1
 # one per level in parity/levels (DataModelVersion: 1.6.0 reads data_model/1.6).
 CHIP_LEVEL_DATA_MODELS ?= 1.4 1.4.1 1.4.2 1.5.1 1.6 1.6.1
 
+# The versions in preview (ADR 0039 decision 7): parity/preview/<version>.json
+# is made of the ZAP XML under src/app at CHIP_TEST_IMAGE_COMMIT, and held to
+# data_model/<version>. TestChipDataModelPreviewPins holds the list to
+# parity/preview.
+CHIP_PREVIEW_VERSIONS ?= 1.7
+
 .PHONY: chiptool-extract
 chiptool-extract: ## copy chip-tool out of the pinned chip-cert-bins image into ./bin (arm64 hosts; ~2.5 GiB pull)
 	@# The image publishes arm64 manifests only. On any other host the pull
@@ -497,10 +504,10 @@ CHIP_ROOT ?= $(if $(GIT_COMMON_DIR),$(abspath $(dir $(GIT_COMMON_DIR))../connect
 
 .PHONY: chiptool-setup
 chiptool-setup: ## sparse connectedhomeip checkout at the harness image's CHIP commit (source to read, nothing to build)
-	script/chiptool-setup.sh "$(CHIP_TEST_IMAGE_COMMIT)" "$(CHIP_ROOT)" "data_model/$(CHIP_DATA_MODEL_VERSION)" $(addprefix data_model/,$(CHIP_LEVEL_DATA_MODELS))
+	script/chiptool-setup.sh "$(CHIP_TEST_IMAGE_COMMIT)" "$(CHIP_ROOT)" "data_model/$(CHIP_DATA_MODEL_VERSION)" $(addprefix data_model/,$(CHIP_LEVEL_DATA_MODELS) $(CHIP_PREVIEW_VERSIONS))
 
 .PHONY: chipdm-check
-chipdm-check: ## run the CHIP data model cross-check against CHIP_ROOT; fails instead of skipping without the checkout
+chipdm-check: ## run the CHIP data model cross-check against CHIP_ROOT, for the snapshot and the versions in preview; fails instead of skipping without the checkout
 	GOFABRIC_CHIP_ROOT="$(abspath $(CHIP_ROOT))" GOFABRIC_CHIP_REQUIRED=1 $(GO) test -count=1 -run 'TestChipDataModel|TestCompareSeededDifferences' -v ./internal/chipdm/
 
 .PHONY: chipcases-check
@@ -510,6 +517,11 @@ chipcases-check: ## hold the certification family table to chip's Python cases a
 .PHONY: pinned-examples-check
 pinned-examples-check: ## hold the certificates and setup data the tests carry in place of matter.js's to the originals at the schema pin (MATTERJS_DIR); fails instead of skipping without the clone
 	MATTERJS_DIR="$(abspath $(MATTERJS_DIR))" GOFABRIC_MATTERJS_REQUIRED=1 $(GO) test -count=1 -run 'TestPqcAnnexHCertificatesParityMatterJS|TestCertificatesPinnedSetParityMatterJS|TestQrCodeTlvDataPinnedParityMatterJS' -v ./controller/attestation/ ./secure/mattercert/ ./secure/setup/
+
+.PHONY: generate-preview-overlay
+generate-preview-overlay: ## write parity/preview/<version>.json of the versions in preview from the ZAP XML of CHIP_ROOT at CHIP_TEST_IMAGE_COMMIT and the list of the values not taken over
+	GOFABRIC_CHIP_ROOT="$(abspath $(CHIP_ROOT))" GOFABRIC_CHIP_REQUIRED=1 $(GO) test -count=1 -run 'TestChipDataModelPreviewRejected' ./internal/chipdm/ -args -update-preview-rejected
+	for v in $(CHIP_PREVIEW_VERSIONS); do $(GO) run ./script/zapextract -chip "$(abspath $(CHIP_ROOT))" -commit $(CHIP_TEST_IMAGE_COMMIT) -version $$v || exit 1; done
 
 .PHONY: chipdm-report
 chipdm-report: ## rewrite the generated block of docs/chip-datamodel-crosscheck.md from CHIP_ROOT
@@ -537,6 +549,10 @@ chiptool-build: ## build the reference daemon the chip-tool guard commissions
 # groups of its own (chiptool.yml, job gocert).
 CHIPTOOL_TIMEOUT      ?= 5400s
 CHIP_FAMILIES_TIMEOUT ?= 10h
+
+# GOFABRIC_MATTER_VERSION=1.7 in the environment runs chiptool-test, chiptool-gocert and
+# chiptool-families at that Matter version, held to the fixtures below testdata/1.7; without it they
+# run at 1.6 (internal/chiptool/doc.go, "The Matter version of a run").
 
 # The top-level tests `make chiptool-test` leaves to their own targets.
 # CI's chip-tool job adds TestGoCertificationCases, which its gocert job
@@ -645,11 +661,11 @@ chiptool-families-update: chiptool-build ## the families run that rewrites its f
 		-args -update-chip-cases -update-certifiability-doc
 
 .PHONY: chiptool-fixtures-apply
-chiptool-fixtures-apply: ## take a fixture run's artefacts into the tree (DIR=<directory of gh run download>, COMMIT=<the run's commit> where the artefacts do not name it)
+chiptool-fixtures-apply: ## take a fixture run's artefacts into the tree (DIR=<directory of gh run download>, COMMIT=<the run's commit> where the artefacts do not name it, MATTER_VERSION=1.7 for that version's)
 	@# Entry by entry against the run's commit (script/fixtures): a conflict
 	@# writes nothing. The status page is rendered from the result, and the
 	@# slices are held to the daemon's compositions.
-	$(GO) run ./script/fixtures -dir "$(DIR)" -commit "$(COMMIT)"
+	$(GO) run ./script/fixtures -dir "$(DIR)" -commit "$(COMMIT)" -matter-version "$(MATTER_VERSION)"
 	$(GO) test -count=1 -run '^TestCertifiabilityDocument$$' ./internal/chiptool/ -args -update-certifiability-doc
 	$(GO) test -count=1 -run '^(TestCertifiabilityDocument|TestCommittedSlicesMatchComposition)$$' ./internal/chiptool/
 

@@ -15,6 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	colordef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
@@ -108,8 +109,9 @@ func (s *sceneColor) MatterInvoke(_ context.Context, cmd datatype.CommandID, _ a
 
 func scenesWith(t *testing.T, siblings ...contract.ClusterServer) (*core.ScenesManagement, *core.ScenesState) {
 	t.Helper()
-	st := mustNew(core.NewScenesState(core.ScenesStateConfig{}))
+	st := mustNew(core.NewScenesState(core.ScenesStateConfig{Version: versiontest.Profile()}))
 	srv, err := core.NewScenesManagement(core.ScenesConfig{
+		Version:  versiontest.Profile(),
 		State:    st,
 		Siblings: func() []contract.ClusterServer { return siblings },
 		GroupKnown: func(_ context.Context, _ datatype.FabricIndex, g datatype.GroupID) bool {
@@ -409,10 +411,10 @@ func TestScenesCommandGates(t *testing.T) {
 	if max(datatype.PrivilegeOperate, s.MatterDescribe().InvokePrivilege[0x00]) != 4 || max(datatype.PrivilegeOperate, s.MatterDescribe().InvokePrivilege[0x01]) != 3 {
 		t.Error("AddScene needs Manage, ViewScene Operate")
 	}
-	if _, err := core.NewScenesManagement(core.ScenesConfig{}); err == nil {
+	if _, err := core.NewScenesManagement(core.ScenesConfig{Version: versiontest.Profile()}); err == nil {
 		t.Error("a server without state was built")
 	}
-	if _, err := core.LoadScenesState([]byte("not json"), core.ScenesStateConfig{}); err == nil {
+	if _, err := core.LoadScenesState([]byte("not json"), core.ScenesStateConfig{Version: versiontest.Profile()}); err == nil {
 		t.Error("a corrupt table was loaded")
 	}
 }
@@ -440,12 +442,13 @@ func (s *sceneApplier) MatterApplySceneValues(_ context.Context, values map[data
 func TestScenesRecallGoesOnPastARefusedApply(t *testing.T) {
 	t.Parallel()
 	var logs bytes.Buffer
-	st := mustNew(core.NewScenesState(core.ScenesStateConfig{Logger: slog.New(slog.NewTextHandler(&logs, nil))}))
+	st := mustNew(core.NewScenesState(core.ScenesStateConfig{Version: versiontest.Profile(), Logger: slog.New(slog.NewTextHandler(&logs, nil))}))
 	lvl := uint8(80)
 	level := &sceneLevel{level: &lvl}
 	color := &sceneApplier{sceneColor: sceneColor{mode: 2, mired: 300}, refuse: errors.New("writer refused")}
 	siblings := []contract.ClusterServer{color, level}
 	s, err := core.NewScenesManagement(core.ScenesConfig{
+		Version:     versiontest.Profile(),
 		State:       st,
 		Siblings:    func() []contract.ClusterServer { return siblings },
 		GroupKnown:  func(context.Context, datatype.FabricIndex, datatype.GroupID) bool { return true },
@@ -564,7 +567,7 @@ func TestLoadScenesStateTakesItsConfig(t *testing.T) {
 	t.Parallel()
 	load := func(context.Context) ([]byte, error) { return nil, nil }
 	save := func(context.Context, []byte) error { return nil }
-	for name, cfg := range map[string]core.ScenesStateConfig{"Load": {Load: load}, "Save": {Save: save}} {
+	for name, cfg := range map[string]core.ScenesStateConfig{"Load": {Version: versiontest.Profile(), Load: load}, "Save": {Version: versiontest.Profile(), Save: save}} {
 		if _, err := core.LoadScenesState(nil, cfg); err == nil {
 			t.Errorf("a configuration with %s was taken", name)
 		}
@@ -574,7 +577,7 @@ func TestLoadScenesStateTakesItsConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	var buf bytes.Buffer
-	st, err := core.LoadScenesState(data, core.ScenesStateConfig{Logger: slog.New(slog.NewTextHandler(&buf, nil))})
+	st, err := core.LoadScenesState(data, core.ScenesStateConfig{Version: versiontest.Profile(), Logger: slog.New(slog.NewTextHandler(&buf, nil))})
 	if err != nil || st == nil {
 		t.Fatalf("LoadScenesState: %v", err)
 	}

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	accesscontroldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
@@ -44,7 +45,7 @@ func TestBareDevicesServeTheDefaultSelection(t *testing.T) {
 			t.Errorf("cluster 0x%04X enables features of its own and is not in INTENTIONALLY_ENABLED", id)
 		}
 	}
-	for _, ty := range Types() {
+	for _, ty := range Types(versiontest.Profile()) {
 		d, err := New(context.Background(), ty, testOptions(ty.Name))
 		if err != nil {
 			continue // refused bare: TestEveryTypeConstructsAndConforms lists why

@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -219,7 +220,7 @@ func (p *thermostatPair) readSchedules(t *testing.T, q *fabrictest.Pair) []tdef.
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, err := tdef.Definition.Attribute(schedulesAttribute).Decode(d.Value)
+	v, err := tdef.Definition(versiontest.Profile()).Attribute(schedulesAttribute).Decode(d.Value)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,7 +272,7 @@ func (p *thermostatPair) subscribeSchedules(ctx context.Context, t *testing.T) *
 				if rep.Attributes[i].Path.Attribute != schedulesAttribute {
 					continue
 				}
-				if v, err := tdef.Definition.Attribute(schedulesAttribute).Decode(rep.Attributes[i].Value); err == nil {
+				if v, err := tdef.Definition(versiontest.Profile()).Attribute(schedulesAttribute).Decode(rep.Attributes[i].Value); err == nil {
 					r.mu.Lock()
 					r.reports = append(r.reports, []tdef.ScheduleStruct(v.(spec.List[tdef.ScheduleStruct])))
 					r.mu.Unlock()

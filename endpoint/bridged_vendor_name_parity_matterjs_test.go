@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/idvalue"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestParityMatterJS_BridgedVendorNameComesFromTheHost pins where a bridged
@@ -63,7 +64,7 @@ func TestParityMatterJS_BridgedVendorNameComesFromTheHost(t *testing.T) {
 			DeviceType: contract.MeasurementClassDeviceType(contract.MeasurementFlow), Measurement: labelFlow{},
 		}
 	}
-	base := endpoint.Config{VendorID: 0xFFF1, ProductID: 0x8001}
+	base := endpoint.Config{Version: versiontest.Profile(), VendorID: 0xFFF1, ProductID: 0x8001}
 	if v, ok := read(t, base, spec("Device Maker")); !ok || v != "Device Maker" {
 		t.Errorf("VendorName with a host value = %v (served %v), want the host's", v, ok)
 	}

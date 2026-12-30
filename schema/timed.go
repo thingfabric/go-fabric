@@ -28,8 +28,8 @@ import "thingfabric.dev/go-fabric/datatype"
 // per the matter.js "T" access quality — it may only be invoked inside a Timed
 // interaction. Mirrors matter.js Access.Timed.Required
 // (CommandInvokeResponse.ts:298 `limits.timed`).
-func IsTimedInvoke(clusterID datatype.ClusterID, commandID datatype.CommandID) bool {
-	cmds, ok := timedInvokePaths[clusterID]
+func (p *VersionProfile) IsTimedInvoke(clusterID datatype.ClusterID, commandID datatype.CommandID) bool {
+	cmds, ok := p.facts().timedInvokePaths[clusterID]
 	if !ok {
 		return false
 	}
@@ -44,7 +44,7 @@ func IsTimedInvoke(clusterID datatype.ClusterID, commandID datatype.CommandID) b
 // timedWritePaths (timed_gen.go) is generated from parity/schema.json the
 // same way as timedInvokePaths. No attribute of the snapshot at the pin
 // carries the quality, so the table is empty until one does.
-func IsTimedWrite(clusterID datatype.ClusterID, attributeID datatype.AttributeID) bool {
-	_, ok := timedWritePaths[clusterID][attributeID]
+func (p *VersionProfile) IsTimedWrite(clusterID datatype.ClusterID, attributeID datatype.AttributeID) bool {
+	_, ok := p.facts().timedWritePaths[clusterID][attributeID]
 	return ok
 }

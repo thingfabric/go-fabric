@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -51,7 +52,7 @@ func TestFabricFilteredFabricsRead(t *testing.T) {
 		t.Fatalf("AddFabric(2): %v", err)
 	}
 
-	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: fs, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: fs, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}

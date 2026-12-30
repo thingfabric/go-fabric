@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/tls"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -57,18 +58,18 @@ func (s *mapStore) SetSetting(_ context.Context, key store.SettingKey, value str
 func TestConfigRefusals(t *testing.T) {
 	keys := &mockKeys{}
 	for _, cfg := range []tls.CertificateManagementConfig{
-		{MaxRootCertificates: 4, MaxClientCertificates: 5, Port: keys},
-		{MaxRootCertificates: 5, MaxClientCertificates: 4, Port: keys},
+		{Version: versiontest.Profile(), MaxRootCertificates: 4, MaxClientCertificates: 5, Port: keys},
+		{Version: versiontest.Profile(), MaxRootCertificates: 5, MaxClientCertificates: 4, Port: keys},
 	} {
 		if _, err := tls.NewCertificateManagement(context.Background(), cfg); !errors.Is(err, tls.ErrCertificateConfig) {
 			t.Fatalf("%+v: %v", cfg, err)
 		}
 	}
-	if _, err := tls.NewCertificateManagement(context.Background(), tls.CertificateManagementConfig{MaxRootCertificates: 5, MaxClientCertificates: 5}); !errors.Is(err, tls.ErrNoCertificatePort) {
+	if _, err := tls.NewCertificateManagement(context.Background(), tls.CertificateManagementConfig{Version: versiontest.Profile(), MaxRootCertificates: 5, MaxClientCertificates: 5}); !errors.Is(err, tls.ErrNoCertificatePort) {
 		t.Fatal(err)
 	}
 	for _, n := range []uint8{4, 255} {
-		if _, err := tls.NewClientManagement(context.Background(), tls.ClientManagementConfig{MaxProvisioned: n}); !errors.Is(err, tls.ErrClientConfig) {
+		if _, err := tls.NewClientManagement(context.Background(), tls.ClientManagementConfig{Version: versiontest.Profile(), MaxProvisioned: n}); !errors.Is(err, tls.ErrClientConfig) {
 			t.Fatalf("MaxProvisioned %d: %v", n, err)
 		}
 	}
@@ -234,7 +235,7 @@ func TestProvisionClientRules(t *testing.T) {
 	if resp.Ccdid != ccdid {
 		t.Fatalf("lookup CCDID %d", resp.Ccdid)
 	}
-	m, err := tls.NewCertificateManagement(context.Background(), tls.CertificateManagementConfig{MaxRootCertificates: 5, MaxClientCertificates: 5, Port: mismatchedKeys{keys}})
+	m, err := tls.NewCertificateManagement(context.Background(), tls.CertificateManagementConfig{Version: versiontest.Profile(), MaxRootCertificates: 5, MaxClientCertificates: 5, Port: mismatchedKeys{keys}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -350,7 +351,7 @@ func TestProvisionEndpointRules(t *testing.T) {
 }
 
 func TestNoCertificatesLookup(t *testing.T) {
-	m, err := tls.NewClientManagement(context.Background(), tls.ClientManagementConfig{MaxProvisioned: 5})
+	m, err := tls.NewClientManagement(context.Background(), tls.ClientManagementConfig{Version: versiontest.Profile(), MaxProvisioned: 5})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -363,13 +364,13 @@ func TestNoCertificatesLookup(t *testing.T) {
 func TestPersistence(t *testing.T) {
 	st := &mapStore{}
 	keys := &mockKeys{invalid: map[string]bool{}}
-	ccfg := tls.CertificateManagementConfig{MaxRootCertificates: 5, MaxClientCertificates: 5, Port: keys, Store: st, Key: "root"}
+	ccfg := tls.CertificateManagementConfig{Version: versiontest.Profile(), MaxRootCertificates: 5, MaxClientCertificates: 5, Port: keys, Store: st, Key: "root"}
 	c, err := tls.NewCertificateManagement(context.Background(), ccfg)
 	if err != nil {
 		t.Fatal(err)
 	}
 	caid := provisionRoot(t, c, testCertificate(t, 1))
-	m, err := tls.NewClientManagement(context.Background(), tls.ClientManagementConfig{MaxProvisioned: 5, Certificates: c, Store: st, Key: "root"})
+	m, err := tls.NewClientManagement(context.Background(), tls.ClientManagementConfig{Version: versiontest.Profile(), MaxProvisioned: 5, Certificates: c, Store: st, Key: "root"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -387,7 +388,7 @@ func TestPersistence(t *testing.T) {
 	if next := provisionRoot(t, c2, testCertificate(t, 2)); next != caid+1 {
 		t.Fatalf("the restored allocator gave %d", next)
 	}
-	m2, err := tls.NewClientManagement(context.Background(), tls.ClientManagementConfig{MaxProvisioned: 5, Certificates: c2, Store: st, Key: "root"})
+	m2, err := tls.NewClientManagement(context.Background(), tls.ClientManagementConfig{Version: versiontest.Profile(), MaxProvisioned: 5, Certificates: c2, Store: st, Key: "root"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -403,7 +404,7 @@ func TestPersistence(t *testing.T) {
 		t.Fatalf("%d root certificates after a failed save", n)
 	}
 	st.m["tls.certificates:broken"] = "{"
-	if _, err := tls.NewCertificateManagement(context.Background(), tls.CertificateManagementConfig{MaxRootCertificates: 5, MaxClientCertificates: 5, Port: keys, Store: st, Key: "broken"}); !errors.Is(err, tls.ErrStore) {
+	if _, err := tls.NewCertificateManagement(context.Background(), tls.CertificateManagementConfig{Version: versiontest.Profile(), MaxRootCertificates: 5, MaxClientCertificates: 5, Port: keys, Store: st, Key: "broken"}); !errors.Is(err, tls.ErrStore) {
 		t.Fatal(err)
 	}
 }
@@ -450,7 +451,7 @@ func (h *hostLookup) SetDependencyChecker(checker tcmdef.DependencyChecker) erro
 // the certificates unguarded.
 func TestClientManagementInstallsItsChecker(t *testing.T) {
 	host := &hostLookup{}
-	m, err := tls.NewClientManagement(context.Background(), tls.ClientManagementConfig{MaxProvisioned: 5, Certificates: host})
+	m, err := tls.NewClientManagement(context.Background(), tls.ClientManagementConfig{Version: versiontest.Profile(), MaxProvisioned: 5, Certificates: host})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -458,12 +459,12 @@ func TestClientManagementInstallsItsChecker(t *testing.T) {
 		t.Fatalf("the host's lookup holds checker %v, want the ClientManagement", host.checker)
 	}
 	refused := errors.New("refused")
-	if _, err := tls.NewClientManagement(context.Background(), tls.ClientManagementConfig{MaxProvisioned: 5, Certificates: &hostLookup{refuse: refused}}); !errors.Is(err, refused) || !errors.Is(err, tls.ErrClientConfig) {
+	if _, err := tls.NewClientManagement(context.Background(), tls.ClientManagementConfig{Version: versiontest.Profile(), MaxProvisioned: 5, Certificates: &hostLookup{refuse: refused}}); !errors.Is(err, refused) || !errors.Is(err, tls.ErrClientConfig) {
 		t.Fatalf("refusing lookup: %v, want ErrClientConfig wrapping the refusal", err)
 	}
 	other, _, _ := newClient(t)
 	c, _ := newCerts(t, func(cfg *tls.CertificateManagementConfig) { cfg.Checker = other })
-	if _, err := tls.NewClientManagement(context.Background(), tls.ClientManagementConfig{MaxProvisioned: 5, Certificates: c}); !errors.Is(err, tls.ErrDependencyChecker) {
+	if _, err := tls.NewClientManagement(context.Background(), tls.ClientManagementConfig{Version: versiontest.Profile(), MaxProvisioned: 5, Certificates: c}); !errors.Is(err, tls.ErrDependencyChecker) {
 		t.Fatalf("over a configured Checker: %v, want ErrDependencyChecker", err)
 	}
 }
@@ -474,14 +475,14 @@ func TestClientManagementInstallsItsChecker(t *testing.T) {
 func TestEndpointSharesAreKeptByHolder(t *testing.T) {
 	ctx, fabric := context.Background(), datatype.FabricIndex(testFabric)
 	st := &mapStore{}
-	certs, err := tls.NewCertificateManagement(ctx, tls.CertificateManagementConfig{MaxRootCertificates: 5, MaxClientCertificates: 5, Port: &mockKeys{invalid: map[string]bool{}}, Store: st, Key: "root"})
+	certs, err := tls.NewCertificateManagement(ctx, tls.CertificateManagementConfig{Version: versiontest.Profile(), MaxRootCertificates: 5, MaxClientCertificates: 5, Port: &mockKeys{invalid: map[string]bool{}}, Store: st, Key: "root"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	caid := provisionRoot(t, certs, testCertificate(t, 1))
 	open := func() *tls.ClientManagement {
 		t.Helper()
-		m, err := tls.NewClientManagement(ctx, tls.ClientManagementConfig{MaxProvisioned: 5, Certificates: lookupOnly{certs}, Store: st, Key: "root"})
+		m, err := tls.NewClientManagement(ctx, tls.ClientManagementConfig{Version: versiontest.Profile(), MaxProvisioned: 5, Certificates: lookupOnly{certs}, Store: st, Key: "root"})
 		if err != nil {
 			t.Fatal(err)
 		}

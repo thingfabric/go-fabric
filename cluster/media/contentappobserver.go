@@ -9,6 +9,8 @@ import (
 
 	observerdef "thingfabric.dev/go-fabric/cluster/spec/contentappobserver"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // ContentAppObserver is the ContentAppObserver host port: ContentAppMessage
@@ -21,6 +23,9 @@ type ContentAppObserver interface {
 // ContentAppObserverConfig carries the construction parameters of a
 // ContentAppObserver server.
 type ContentAppObserverConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Port answers ContentAppMessage; required.
 	Port ContentAppObserver
 }
@@ -32,6 +37,9 @@ type ContentAppObserverServer struct {
 
 // NewContentAppObserver builds a ContentAppObserver server over cfg.Port.
 func NewContentAppObserver(cfg ContentAppObserverConfig) (*ContentAppObserverServer, error) {
+	if err := versiondef.Check(cfg.Version, "media.ContentAppObserverConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Port == nil {
 		return nil, fmt.Errorf("%w: ContentAppObserver", ErrNilPort)
 	}
@@ -40,7 +48,7 @@ func NewContentAppObserver(cfg ContentAppObserverConfig) (*ContentAppObserverSer
 	handle(h, observerdef.CmdContentAppMessage, func(ctx context.Context, req observerdef.ContentAppMessageRequest) (any, error) {
 		return port.ContentAppMessage(ctx, req)
 	})
-	srv, err := newServer(observerdef.Definition, specserver.Selection{}, specserver.Config{Handlers: h})
+	srv, err := newServer(observerdef.Definition(cfg.Version), specserver.Selection{}, specserver.Config{Handlers: h})
 	if err != nil {
 		return nil, fmt.Errorf("media: ContentAppObserver: %w", err)
 	}

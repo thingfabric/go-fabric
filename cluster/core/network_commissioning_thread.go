@@ -22,6 +22,8 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/thread"
 )
 
@@ -65,6 +67,9 @@ type ThreadNetworkCommissioning struct {
 
 // ThreadNetworkCommissioningConfig drives [NewThreadNetworkCommissioning].
 type ThreadNetworkCommissioningConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// BorderRouter is the border router; required.
 	BorderRouter tbrmdef.BorderRouter
 	// ScanMaxTimeSeconds and ConnectMaxTimeSeconds; 0 are the Thread
@@ -79,7 +84,7 @@ type ThreadNetworkCommissioningConfig struct {
 }
 
 // threadNetcommInst is the definition bound to the Thread feature.
-var threadNetcommInst = mustInstance(netcommdef.Definition, specserver.Selection{Features: NetworkCommFeatureThread})
+var threadNetcommInst = derived(netcommdef.Definition, specserver.Selection{Features: NetworkCommFeatureThread})
 
 // threadCapabilities is SupportedThreadFeatures of a border router: a
 // border-router-capable full Thread device that can route
@@ -95,11 +100,18 @@ const threadCapabilities = netcommdef.ThreadCapabilitiesIsBorderRouterCapable |
 // active dataset is the error, unless the border router does not serve
 // it ([errors.ErrUnsupported]).
 func NewThreadNetworkCommissioning(ctx context.Context, cfg ThreadNetworkCommissioningConfig) (*ThreadNetworkCommissioning, error) {
+	if err := versiondef.Check(cfg.Version, "core.ThreadNetworkCommissioningConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.BorderRouter == nil {
 		return nil, errors.New("core: Thread NetworkCommissioning needs a border router")
 	}
+	inst, err := threadNetcommInst.At(cfg.Version)
+	if err != nil {
+		return nil, err
+	}
 	n := &ThreadNetworkCommissioning{br: cfg.BorderRouter}
-	n.kind, n.inst, n.backend = "Thread", threadNetcommInst, n
+	n.kind, n.inst, n.backend = "Thread", inst, n
 	n.clk = clock.Or(cfg.Clock)
 	n.hooks = netcommHooks{abandoned: n.reattachReverted}
 	n.maxNetworks = 1

@@ -17,6 +17,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
@@ -38,6 +40,9 @@ type groupFakeDispatcher struct {
 	// subject.
 	timedStamp struct{ timed, known bool }
 }
+
+// Version implements [im.Dispatcher].
+func (*groupFakeDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *groupFakeDispatcher) Read(context.Context, contract.Subject, ConcreteAttributePath) []ReadResult {
 	return nil
@@ -186,6 +191,9 @@ func TestGroupInvokeParityMatterJS(t *testing.T) {
 type plainDispatcher struct {
 	testCapabilities
 }
+
+// Version implements [im.Dispatcher].
+func (plainDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (plainDispatcher) Read(context.Context, contract.Subject, ConcreteAttributePath) []ReadResult {
 	return nil

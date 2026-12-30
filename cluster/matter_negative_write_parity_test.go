@@ -31,6 +31,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
 
@@ -69,7 +70,7 @@ type statusCoder interface {
 // newSensitivityServer is a BooleanStateConfiguration with SENSLVL and
 // three sensitivity levels.
 func newSensitivityServer() *boolcfg.Server {
-	srv, err := boolcfg.New(boolcfg.Config{Features: boolcfgdef.FeatureSensitivityLevel, SupportedSensitivityLevels: 3})
+	srv, err := boolcfg.New(boolcfg.Config{Version: versiontest.Profile(), Features: boolcfgdef.FeatureSensitivityLevel, SupportedSensitivityLevels: 3})
 	if err != nil {
 		panic(err)
 	}
@@ -78,6 +79,7 @@ func newSensitivityServer() *boolcfg.Server {
 
 func newHeatOnlyServer() *thermo.ThermostatServer {
 	return mustServer(thermo.NewThermostat(thermo.ThermostatConfig{
+		Version:                 versiontest.Profile(),
 		Features:                tdef.FeatureHeating,
 		AbsMinHeatSetpointLimit: 700,
 		AbsMaxHeatSetpointLimit: 3000,
@@ -87,6 +89,7 @@ func newHeatOnlyServer() *thermo.ThermostatServer {
 
 func newCoolOnlyServer() *thermo.ThermostatServer {
 	return mustServer(thermo.NewThermostat(thermo.ThermostatConfig{
+		Version:                 versiontest.Profile(),
 		Features:                tdef.FeatureCooling,
 		AbsMinCoolSetpointLimit: 1600,
 		AbsMaxCoolSetpointLimit: 3200,
@@ -112,7 +115,7 @@ func (refusingThermostatSink) SetTemperatureSetpointHold(context.Context, tdef.T
 }
 
 func newRefusingThermostatServer() *thermo.ThermostatServer {
-	cfg := thermo.DefaultThermostatConfig()
+	cfg := thermo.DefaultThermostatConfig(versiontest.Profile())
 	cfg.Sink = refusingThermostatSink{}
 	return mustServer(thermo.NewThermostat(cfg))
 }
@@ -129,6 +132,7 @@ func (refusingMover) Stop(context.Context) error { return errors.New("device ref
 
 func newWindowCoveringServer() *cover.WindowCoveringServer {
 	return mustServer(cover.New(cover.Config{
+		Version:        versiontest.Profile(),
 		Type:           0,
 		EndProductType: 0,
 		Features:       0x05, // LF (bit 0) + PA_LF (bit 2)
@@ -148,6 +152,7 @@ func (s *smokeAlarmSource) SetSmokeSensitivityLevel(_ context.Context, level smo
 
 func newSmokeAlarmServer() *alarm.Server {
 	srv, err := alarm.New(alarm.Config{
+		Version:    versiontest.Profile(),
 		Source:     &smokeAlarmSource{st: smokedef.State{SmokeSensitivityLevel: smokedef.SensitivityStandard}},
 		Features:   smokedef.FeatureSmokeAlarm,
 		Attributes: []datatype.AttributeID{smokedef.AttrSmokeSensitivityLevel},
@@ -183,6 +188,7 @@ func (f *fanSource) ApplyFanSettings(_ context.Context, p fandef.Patch) error {
 // speeds, rocking left-right only, and the Step command.
 func newFanServer() *fan.Server {
 	srv, err := fan.New(fan.Config{
+		Version:     versiontest.Profile(),
 		Source:      &fanSource{},
 		Features:    fandef.FeatureMultiSpeed | fandef.FeatureRocking | fandef.FeatureStep,
 		Sequence:    fandef.FanModeSequenceOffLowHigh,
@@ -211,7 +217,7 @@ func newOpStateServer(rvc bool) *opstate.Server {
 		states = append(states, opstate.StateEntry{ID: opstate.StateSeekingCharger})
 		build, cmds = opstate.NewRvcOperationalState, []datatype.CommandID{opdef.CmdPause, opdef.CmdResume, rvcopdef.CmdGoHome}
 	}
-	srv, err := build(opstate.Config{Handler: opstateHost{}, Commands: cmds, States: states, State: opstate.StateRunning})
+	srv, err := build(opstate.Config{Version: versiontest.Profile(), Handler: opstateHost{}, Commands: cmds, States: states, State: opstate.StateRunning})
 	if err != nil {
 		panic(err)
 	}
@@ -227,7 +233,7 @@ func (modeHost) ChangeToMode(context.Context, uint8) (modebase.Status, string, e
 
 // newDishwasherModeServer is a DishwasherMode with Normal (0) and Heavy (1).
 func newDishwasherModeServer() *modebase.Server {
-	srv, err := modebase.NewDishwasherMode(modebase.Config{Changer: modeHost{}, SupportedModes: []modebase.ModeOption{
+	srv, err := modebase.NewDishwasherMode(modebase.Config{Version: versiontest.Profile(), Changer: modeHost{}, SupportedModes: []modebase.ModeOption{
 		{Label: "Normal", Mode: 0, Tags: []modebase.ModeTag{{Value: modebase.DishwasherTagNormal}}},
 		{Label: "Heavy", Mode: 1, Tags: []modebase.ModeTag{{Value: modebase.DishwasherTagHeavy}}},
 	}})
@@ -262,6 +268,7 @@ func (p *pumpSource) SetLifetimeRunningHours(_ context.Context, h *uint32) error
 // ControlMode and LifetimeRunningHours.
 func newPumpServer() *pump.Server {
 	srv, err := pump.New(pump.Config{
+		Version:    versiontest.Profile(),
 		Source:     &pumpSource{},
 		Features:   pumpdef.FeatureConstantPressure,
 		Attributes: []datatype.AttributeID{pumpdef.AttrControlMode, pumpdef.AttrLifetimeRunningHours},
@@ -753,7 +760,7 @@ func TestNegativeInvokeParity(t *testing.T) {
 			build: func() interface {
 				MatterInvoke(context.Context, datatype.CommandID, any) (any, error)
 			} {
-				return mustServer(cover.New(cover.Config{Features: 0x05, Mover: refusingMover{}}))
+				return mustServer(cover.New(cover.Config{Version: versiontest.Profile(), Features: 0x05, Mover: refusingMover{}}))
 			},
 			cmdID:      wcdef.CmdUpOrOpen,
 			wantStatus: contract.StatusFailure,
@@ -982,19 +989,19 @@ func TestPositiveInvokeControl(t *testing.T) {
 // ValidateWrite makes after access.
 func TestEnumManufacturerRangeParity(t *testing.T) {
 	t.Parallel()
-	ctx := spec.Context(opdef.Definition, 0)
+	ctx := spec.Context(opdef.Definition(versiontest.Profile()), 0)
 	for _, c := range []struct {
 		name   string
 		def    *spec.Enum
 		lo, hi uint64
 	}{
-		{"RvcRunMode.ModeChangeStatus.MfgCodes", rvcrundef.ModeChangeStatusDef, 128, 191},
-		{"RvcRunMode.ModeTag.MfgTags", rvcrundef.ModeTagDef, 32768, 49151},
-		{"DishwasherMode.ModeTag.MfgTags", dishdef.ModeTagDef, 32768, 49151},
-		{"OperationalState.OperationalStateEnum.ManufacturerStates", opdef.OperationalStateEnumDef, 128, 191},
-		{"OperationalState.ErrorStateEnum.ManufacturerError", opdef.ErrorStateEnumDef, 128, 191},
-		{"RvcOperationalState.ErrorStateEnum.ManufacturerError", rvcopdef.ErrorStateEnumDef, 128, 191},
-		{"ClosureControl.ClosureErrorEnum.ManufacturerError", closuredef.ClosureErrorEnumDef, 128, 191},
+		{"RvcRunMode.ModeChangeStatus.MfgCodes", rvcrundef.ModeChangeStatusDef(versiontest.Profile()), 128, 191},
+		{"RvcRunMode.ModeTag.MfgTags", rvcrundef.ModeTagDef(versiontest.Profile()), 32768, 49151},
+		{"DishwasherMode.ModeTag.MfgTags", dishdef.ModeTagDef(versiontest.Profile()), 32768, 49151},
+		{"OperationalState.OperationalStateEnum.ManufacturerStates", opdef.OperationalStateEnumDef(versiontest.Profile()), 128, 191},
+		{"OperationalState.ErrorStateEnum.ManufacturerError", opdef.ErrorStateEnumDef(versiontest.Profile()), 128, 191},
+		{"RvcOperationalState.ErrorStateEnum.ManufacturerError", rvcopdef.ErrorStateEnumDef(versiontest.Profile()), 128, 191},
+		{"ClosureControl.ClosureErrorEnum.ManufacturerError", closuredef.ClosureErrorEnumDef(versiontest.Profile()), 128, 191},
 	} {
 		for _, v := range []uint64{c.lo, c.hi} {
 			if !spec.EnumSupported(c.def, v, ctx) {
@@ -1010,7 +1017,7 @@ func TestEnumManufacturerRangeParity(t *testing.T) {
 		}
 	}
 
-	inst, err := specserver.NewElements(opdef.Definition, specserver.Selection{})
+	inst, err := specserver.NewElements(opdef.Definition(versiontest.Profile()), specserver.Selection{})
 	if err != nil {
 		t.Fatal(err)
 	}

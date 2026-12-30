@@ -13,33 +13,33 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// FlowSensor device type identity: 0x0306, revision 3.
-const (
-	FlowSensorID       datatype.DeviceTypeID = 0x0306
-	FlowSensorRevision uint16                = 3
-)
+// FlowSensorID is the id of the FlowSensor device type.
+const FlowSensorID datatype.DeviceTypeID = 0x0306
 
-// FlowSensorType returns the FlowSensor device type, matter.js's packages/node/src/devices/flow-sensor.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#flowsensor. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func FlowSensorType() *Type { return typeFlowSensor.clone() }
+// FlowSensorType returns the FlowSensor device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/flow-sensor.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#flowsensor. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func FlowSensorType(p *schema.VersionProfile) *Type { return typeAt(p, FlowSensorID) }
 
-// typeFlowSensor holds [FlowSensorType]'s cluster requirements.
-var typeFlowSensor = Type{
-	ID: FlowSensorID, Name: "FlowSensor", Revision: FlowSensorRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "M",
-			Mandatory:  true,
-			Definition: identifydef.Definition,
+// typeFlowSensor is [FlowSensorType] in Matter 1.6, 1.7: revision 3.
+func typeFlowSensor(p *schema.VersionProfile) Type {
+	return Type{
+		ID: FlowSensorID, Name: "FlowSensor", Revision: 3,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "M",
+				Mandatory:  true,
+				Definition: identifydef.Definition(p),
+			},
+			{
+				ID: 0x0404, Name: "FlowMeasurement", Conformance: "M",
+				Mandatory:  true,
+				Definition: flowmeasurementdef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0404, Name: "FlowMeasurement", Conformance: "M",
-			Mandatory:  true,
-			Definition: flowmeasurementdef.Definition,
-		},
-	},
+	}
 }
 
 // FlowSensor is an endpoint of the FlowSensor device type.

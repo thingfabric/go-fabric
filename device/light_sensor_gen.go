@@ -13,33 +13,33 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// LightSensor device type identity: 0x0106, revision 4.
-const (
-	LightSensorID       datatype.DeviceTypeID = 0x0106
-	LightSensorRevision uint16                = 4
-)
+// LightSensorID is the id of the LightSensor device type.
+const LightSensorID datatype.DeviceTypeID = 0x0106
 
-// LightSensorType returns the LightSensor device type, matter.js's packages/node/src/devices/light-sensor.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#lightsensor. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func LightSensorType() *Type { return typeLightSensor.clone() }
+// LightSensorType returns the LightSensor device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/light-sensor.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#lightsensor. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func LightSensorType(p *schema.VersionProfile) *Type { return typeAt(p, LightSensorID) }
 
-// typeLightSensor holds [LightSensorType]'s cluster requirements.
-var typeLightSensor = Type{
-	ID: LightSensorID, Name: "LightSensor", Revision: LightSensorRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "M",
-			Mandatory:  true,
-			Definition: identifydef.Definition,
+// typeLightSensor is [LightSensorType] in Matter 1.6, 1.7: revision 4.
+func typeLightSensor(p *schema.VersionProfile) Type {
+	return Type{
+		ID: LightSensorID, Name: "LightSensor", Revision: 4,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "M",
+				Mandatory:  true,
+				Definition: identifydef.Definition(p),
+			},
+			{
+				ID: 0x0400, Name: "IlluminanceMeasurement", Conformance: "M",
+				Mandatory:  true,
+				Definition: illuminancemeasurementdef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0400, Name: "IlluminanceMeasurement", Conformance: "M",
-			Mandatory:  true,
-			Definition: illuminancemeasurementdef.Definition,
-		},
-	},
+	}
 }
 
 // LightSensor is an endpoint of the LightSensor device type.

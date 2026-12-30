@@ -57,13 +57,13 @@ cluster/spec/bounds.go	matter.js	packages/general/src/util/Bytes.ts
 cluster/spec/codec.go	matter.js	packages/types/src/tlv/TlvOfModel.ts
 cluster/spec/convert.go	matter.js	packages/model/src/logic/cluster-variance/IllegalFeatureCombinations.ts
 cluster/spec/decode_value.go	matter.js	packages/protocol/src/action/client/InputChunk.ts
+cluster/spec/definitions.go	matter.js	packages/model/src/logic/cluster-variance/IllegalFeatureCombinations.ts
 cluster/spec/doc.go	matter.js	packages/model/src/logic/cluster-variance/IllegalFeatureCombinations.ts
 cluster/spec/features.go	matter.js	packages/model/src/logic/cluster-variance/FeatureSelectionErrors.ts
 cluster/spec/json.go	matter.js	packages/model/src/logic/cluster-variance/IllegalFeatureCombinations.ts
 cluster/spec/mei.go	matter.js	packages/model/src/logic/cluster-variance/IllegalFeatureCombinations.ts
 cluster/spec/node_encode.go	matter.js	packages/protocol/src/action/request/Write.ts
 cluster/spec/peer_state.go	matter.js	packages/protocol/src/action/client/InputChunk.ts
-cluster/spec/registry.go	matter.js	packages/model/src/logic/cluster-variance/IllegalFeatureCombinations.ts
 cluster/spec/status.go	matter.js	packages/model/src/logic/cluster-variance/IllegalFeatureCombinations.ts
 cluster/spec/stored.go	matter.js	packages/model/src/logic/cluster-variance/IllegalFeatureCombinations.ts
 cluster/spec/value.go	matter.js	packages/model/src/logic/cluster-variance/IllegalFeatureCombinations.ts

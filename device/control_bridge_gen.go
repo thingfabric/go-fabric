@@ -13,66 +13,66 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// ControlBridge device type identity: 0x0840, revision 4.
-const (
-	ControlBridgeID       datatype.DeviceTypeID = 0x0840
-	ControlBridgeRevision uint16                = 4
-)
+// ControlBridgeID is the id of the ControlBridge device type.
+const ControlBridgeID datatype.DeviceTypeID = 0x0840
 
-// ControlBridgeType returns the ControlBridge device type, matter.js's packages/node/src/devices/control-bridge.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#controlbridge. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func ControlBridgeType() *Type { return typeControlBridge.clone() }
+// ControlBridgeType returns the ControlBridge device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/control-bridge.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#controlbridge. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func ControlBridgeType(p *schema.VersionProfile) *Type { return typeAt(p, ControlBridgeID) }
 
-// typeControlBridge holds [ControlBridgeType]'s cluster requirements.
-var typeControlBridge = Type{
-	ID: ControlBridgeID, Name: "ControlBridge", Revision: ControlBridgeRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "M",
-			Mandatory:  true,
-			Definition: identifydef.Definition,
+// typeControlBridge is [ControlBridgeType] in Matter 1.6, 1.7: revision 4.
+func typeControlBridge(p *schema.VersionProfile) Type {
+	return Type{
+		ID: ControlBridgeID, Name: "ControlBridge", Revision: 4,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "M",
+				Mandatory:  true,
+				Definition: identifydef.Definition(p),
+			},
+			{
+				ID: 0x001E, Name: "Binding", Conformance: "Simple & Client",
+				Mandatory:    true,
+				BaseMandated: true,
+				Definition:   bindingdef.Definition(p),
+			},
 		},
-		{
-			ID: 0x001E, Name: "Binding", Conformance: "Simple & Client",
-			Mandatory:    true,
-			BaseMandated: true,
-			Definition:   bindingdef.Definition,
+		Clients: []ClusterRequirement{
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "M",
+				Mandatory: true,
+			},
+			{
+				ID: 0x0004, Name: "Groups", Conformance: "M",
+				Mandatory: true,
+			},
+			{
+				ID: 0x0006, Name: "OnOff", Conformance: "M",
+				Mandatory: true,
+			},
+			{
+				ID: 0x0008, Name: "LevelControl", Conformance: "M",
+				Mandatory: true,
+			},
+			{
+				ID: 0x0062, Name: "ScenesManagement", Conformance: "M",
+				Mandatory: true,
+			},
+			{
+				ID: 0x0300, Name: "ColorControl", Conformance: "M",
+				Mandatory: true,
+			},
+			{
+				ID: 0x0400, Name: "IlluminanceMeasurement", Conformance: "O",
+			},
+			{
+				ID: 0x0406, Name: "OccupancySensing", Conformance: "O",
+			},
 		},
-	},
-	Clients: []ClusterRequirement{
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "M",
-			Mandatory: true,
-		},
-		{
-			ID: 0x0004, Name: "Groups", Conformance: "M",
-			Mandatory: true,
-		},
-		{
-			ID: 0x0006, Name: "OnOff", Conformance: "M",
-			Mandatory: true,
-		},
-		{
-			ID: 0x0008, Name: "LevelControl", Conformance: "M",
-			Mandatory: true,
-		},
-		{
-			ID: 0x0062, Name: "ScenesManagement", Conformance: "M",
-			Mandatory: true,
-		},
-		{
-			ID: 0x0300, Name: "ColorControl", Conformance: "M",
-			Mandatory: true,
-		},
-		{
-			ID: 0x0400, Name: "IlluminanceMeasurement", Conformance: "O",
-		},
-		{
-			ID: 0x0406, Name: "OccupancySensing", Conformance: "O",
-		},
-	},
+	}
 }
 
 // ControlBridge is an endpoint of the ControlBridge device type.

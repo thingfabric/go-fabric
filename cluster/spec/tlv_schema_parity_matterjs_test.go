@@ -16,6 +16,7 @@ import (
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -349,32 +350,32 @@ func TestTlvOfModelParityMatterJS(t *testing.T) {
 	}
 	t.Run("preserves epoch-us fields in GroupKeySetStruct", func(t *testing.T) {
 		t.Parallel()
-		roundTrip(t, &spec.Field{Name: "GroupKeySet", Type: spec.Type{Kind: spec.KindStruct, Struct: gkmdef.GroupKeySetStructDef}}, keySet)
+		roundTrip(t, &spec.Field{Name: "GroupKeySet", Type: spec.Type{Kind: spec.KindStruct, Struct: gkmdef.GroupKeySetStructDef(versiontest.Profile())}}, keySet)
 	})
 	t.Run("round-trips CumulativeEnergyResetStruct", func(t *testing.T) {
 		t.Parallel()
-		roundTrip(t, attr(eemdef.Definition, uint32(eemdef.AttrCumulativeEnergyReset)), reset)
+		roundTrip(t, attr(eemdef.Definition(versiontest.Profile()), uint32(eemdef.AttrCumulativeEnergyReset)), reset)
 	})
 	t.Run("scalar (enum) attribute round-trips null", func(t *testing.T) {
 		t.Parallel()
-		roundTrip(t, attr(onoffdef.Definition, uint32(onoffdef.AttrStartUpOnOff)), `null`)
+		roundTrip(t, attr(onoffdef.Definition(versiontest.Profile()), uint32(onoffdef.AttrStartUpOnOff)), `null`)
 	})
 	t.Run("scalar (enum) attribute round-trips non-null values", func(t *testing.T) {
 		t.Parallel()
-		roundTrip(t, attr(onoffdef.Definition, uint32(onoffdef.AttrStartUpOnOff)), `0`)
-		roundTrip(t, attr(onoffdef.Definition, uint32(onoffdef.AttrStartUpOnOff)), `2`)
+		roundTrip(t, attr(onoffdef.Definition(versiontest.Profile()), uint32(onoffdef.AttrStartUpOnOff)), `0`)
+		roundTrip(t, attr(onoffdef.Definition(versiontest.Profile()), uint32(onoffdef.AttrStartUpOnOff)), `2`)
 	})
 	t.Run("struct attribute round-trips null", func(t *testing.T) {
 		t.Parallel()
-		roundTrip(t, attr(eemdef.Definition, uint32(eemdef.AttrCumulativeEnergyReset)), `null`)
+		roundTrip(t, attr(eemdef.Definition(versiontest.Profile()), uint32(eemdef.AttrCumulativeEnergyReset)), `null`)
 	})
 	t.Run("struct attribute round-trips non-null value", func(t *testing.T) {
 		t.Parallel()
-		roundTrip(t, attr(eemdef.Definition, uint32(eemdef.AttrCumulativeEnergyReset)), reset)
+		roundTrip(t, attr(eemdef.Definition(versiontest.Profile()), uint32(eemdef.AttrCumulativeEnergyReset)), reset)
 	})
 	t.Run("non-nullable conditional attribute round-trips false and true", func(t *testing.T) {
 		t.Parallel()
-		f := attr(onoffdef.Definition, uint32(onoffdef.AttrGlobalSceneControl))
+		f := attr(onoffdef.Definition(versiontest.Profile()), uint32(onoffdef.AttrGlobalSceneControl))
 		roundTrip(t, f, `false`)
 		roundTrip(t, f, `true`)
 		if _, err := spec.EncodeJSON(f, json.RawMessage(`null`)); err == nil {
@@ -387,6 +388,6 @@ func TestTlvOfModelParityMatterJS(t *testing.T) {
 	})
 	t.Run("preserves epoch-us fields in KeySetWrite", func(t *testing.T) {
 		t.Parallel()
-		roundTrip(t, spec.CommandField(gkmdef.Definition.CommandByName("KeySetWrite")), `{"groupKeySet":`+keySet+`}`)
+		roundTrip(t, spec.CommandField(gkmdef.Definition(versiontest.Profile()).CommandByName("KeySetWrite")), `{"groupKeySet":`+keySet+`}`)
 	})
 }

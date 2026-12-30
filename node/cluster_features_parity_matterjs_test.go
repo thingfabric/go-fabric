@@ -26,6 +26,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestIntentionallyEnabledFeaturesParityMatterJS ports the
@@ -42,11 +43,11 @@ import (
 // ICDManagement.
 func TestIntentionallyEnabledFeaturesParityMatterJS(t *testing.T) {
 	t.Parallel()
-	light, err := device.NewDimmableLight(context.Background(), device.Options{StableKey: endpoint.StringKey("features:light"), Name: "light"})
+	light, err := device.NewDimmableLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("features:light"), Name: "light"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	contact, err := device.NewContactSensor(context.Background(), device.Options{StableKey: endpoint.StringKey("features:contact"), Name: "contact"})
+	contact, err := device.NewContactSensor(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("features:contact"), Name: "contact"})
 	if err != nil {
 		t.Fatal(err)
 	}

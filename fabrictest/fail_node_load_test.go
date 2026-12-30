@@ -162,7 +162,10 @@ func TestFailNodeLoadRefusesANodeThatIsNotStored(t *testing.T) {
 	if !strings.Contains(got, "no stored node") {
 		t.Fatalf("FailNodeLoad on an unknown node failed with %q, want \"no stored node\"", got)
 	}
-	got = fails(t, func(tb testing.TB) { tb.Helper(); fabrictest.FailNodeLoad(tb, controller.Config{}, "peer0") })
+	got = fails(t, func(tb testing.TB) {
+		tb.Helper()
+		fabrictest.FailNodeLoad(tb, controller.Config{Version: controller.Matter16}, "peer0")
+	})
 	if !strings.Contains(got, "no DB") {
 		t.Fatalf("FailNodeLoad without a DB failed with %q, want \"no DB\"", got)
 	}

@@ -15,7 +15,9 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 var _ = spec.Register
@@ -24,29 +26,35 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	spectest.CheckDefinition(t, Definition)
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckDefinition(t, p, Definition(p))
+	}
 }
 
 // TestConstantsMatchTheDefinition holds the generated constants
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckFeatures[Feature](t, Definition, FeatureNavigationKeyCodes, FeatureLocationKeys, FeatureNumberKeys)
-	for _, f := range []spec.FeatureBit{FeatureNavigationKeyCodes, FeatureLocationKeys, FeatureNumberKeys} {
-		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
-			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckFeatures[Feature](t, Definition(p), FeatureNavigationKeyCodes, FeatureLocationKeys, FeatureNumberKeys)
+		for _, f := range []spec.FeatureBit{FeatureNavigationKeyCodes, FeatureLocationKeys, FeatureNumberKeys} {
+			if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+				t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+			}
 		}
+		spectest.CheckEnum[CecKeyCodeEnum](t, CecKeyCodeEnumDef(p), CecKeyCodeSelect, CecKeyCodeUp, CecKeyCodeDown, CecKeyCodeLeft, CecKeyCodeRight, CecKeyCodeRightUp, CecKeyCodeRightDown, CecKeyCodeLeftUp, CecKeyCodeLeftDown, CecKeyCodeRootMenu, CecKeyCodeSetupMenu, CecKeyCodeContentsMenu, CecKeyCodeFavoriteMenu, CecKeyCodeExit, CecKeyCodeMediaTopMenu, CecKeyCodeMediaContextSensitiveMenu, CecKeyCodeNumberEntryMode, CecKeyCodeNumber11, CecKeyCodeNumber12, CecKeyCodeNumber0OrNumber10, CecKeyCodeNumbers1, CecKeyCodeNumbers2, CecKeyCodeNumbers3, CecKeyCodeNumbers4, CecKeyCodeNumbers5, CecKeyCodeNumbers6, CecKeyCodeNumbers7, CecKeyCodeNumbers8, CecKeyCodeNumbers9, CecKeyCodeDot, CecKeyCodeEnter, CecKeyCodeClear, CecKeyCodeNextFavorite, CecKeyCodeChannelUp, CecKeyCodeChannelDown, CecKeyCodePreviousChannel, CecKeyCodeSoundSelect, CecKeyCodeInputSelect, CecKeyCodeDisplayInformation, CecKeyCodeHelp, CecKeyCodePageUp, CecKeyCodePageDown, CecKeyCodePower, CecKeyCodeVolumeUp, CecKeyCodeVolumeDown, CecKeyCodeMute, CecKeyCodePlay, CecKeyCodeStop, CecKeyCodePause, CecKeyCodeRecord, CecKeyCodeRewind, CecKeyCodeFastForward, CecKeyCodeEject, CecKeyCodeForward, CecKeyCodeBackward, CecKeyCodeStopRecord, CecKeyCodePauseRecord, CecKeyCodeAngle, CecKeyCodeSubPicture, CecKeyCodeVideoOnDemand, CecKeyCodeElectronicProgramGuide, CecKeyCodeTimerProgramming, CecKeyCodeInitialConfiguration, CecKeyCodeSelectBroadcastType, CecKeyCodeSelectSoundPresentation, CecKeyCodePlayFunction, CecKeyCodePausePlayFunction, CecKeyCodeRecordFunction, CecKeyCodePauseRecordFunction, CecKeyCodeStopFunction, CecKeyCodeMuteFunction, CecKeyCodeRestoreVolumeFunction, CecKeyCodeTuneFunction, CecKeyCodeSelectMediaFunction, CecKeyCodeSelectAvInputFunction, CecKeyCodeSelectAudioInputFunction, CecKeyCodePowerToggleFunction, CecKeyCodePowerOffFunction, CecKeyCodePowerOnFunction, CecKeyCodeF1Blue, CecKeyCodeF2Red, CecKeyCodeF3Green, CecKeyCodeF4Yellow, CecKeyCodeF5, CecKeyCodeData)
+		spectest.CheckEnum[StatusEnum](t, StatusEnumDef(p), StatusSuccess, StatusUnsupportedKey, StatusInvalidKeyInCurrentState)
 	}
-	spectest.CheckEnum[CecKeyCodeEnum](t, CecKeyCodeEnumDef, CecKeyCodeSelect, CecKeyCodeUp, CecKeyCodeDown, CecKeyCodeLeft, CecKeyCodeRight, CecKeyCodeRightUp, CecKeyCodeRightDown, CecKeyCodeLeftUp, CecKeyCodeLeftDown, CecKeyCodeRootMenu, CecKeyCodeSetupMenu, CecKeyCodeContentsMenu, CecKeyCodeFavoriteMenu, CecKeyCodeExit, CecKeyCodeMediaTopMenu, CecKeyCodeMediaContextSensitiveMenu, CecKeyCodeNumberEntryMode, CecKeyCodeNumber11, CecKeyCodeNumber12, CecKeyCodeNumber0OrNumber10, CecKeyCodeNumbers1, CecKeyCodeNumbers2, CecKeyCodeNumbers3, CecKeyCodeNumbers4, CecKeyCodeNumbers5, CecKeyCodeNumbers6, CecKeyCodeNumbers7, CecKeyCodeNumbers8, CecKeyCodeNumbers9, CecKeyCodeDot, CecKeyCodeEnter, CecKeyCodeClear, CecKeyCodeNextFavorite, CecKeyCodeChannelUp, CecKeyCodeChannelDown, CecKeyCodePreviousChannel, CecKeyCodeSoundSelect, CecKeyCodeInputSelect, CecKeyCodeDisplayInformation, CecKeyCodeHelp, CecKeyCodePageUp, CecKeyCodePageDown, CecKeyCodePower, CecKeyCodeVolumeUp, CecKeyCodeVolumeDown, CecKeyCodeMute, CecKeyCodePlay, CecKeyCodeStop, CecKeyCodePause, CecKeyCodeRecord, CecKeyCodeRewind, CecKeyCodeFastForward, CecKeyCodeEject, CecKeyCodeForward, CecKeyCodeBackward, CecKeyCodeStopRecord, CecKeyCodePauseRecord, CecKeyCodeAngle, CecKeyCodeSubPicture, CecKeyCodeVideoOnDemand, CecKeyCodeElectronicProgramGuide, CecKeyCodeTimerProgramming, CecKeyCodeInitialConfiguration, CecKeyCodeSelectBroadcastType, CecKeyCodeSelectSoundPresentation, CecKeyCodePlayFunction, CecKeyCodePausePlayFunction, CecKeyCodeRecordFunction, CecKeyCodePauseRecordFunction, CecKeyCodeStopFunction, CecKeyCodeMuteFunction, CecKeyCodeRestoreVolumeFunction, CecKeyCodeTuneFunction, CecKeyCodeSelectMediaFunction, CecKeyCodeSelectAvInputFunction, CecKeyCodeSelectAudioInputFunction, CecKeyCodePowerToggleFunction, CecKeyCodePowerOffFunction, CecKeyCodePowerOnFunction, CecKeyCodeF1Blue, CecKeyCodeF2Red, CecKeyCodeF3Green, CecKeyCodeF4Yellow, CecKeyCodeF5, CecKeyCodeData)
-	spectest.CheckEnum[StatusEnum](t, StatusEnumDef, StatusSuccess, StatusUnsupportedKey, StatusInvalidKeyInCurrentState)
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	spectest.RoundTripCommand(t, Definition, CmdSendKey, spec.Request, SendKeyRequest{KeyCode: CecKeyCodeEnum(0)})
-	spectest.RoundTripCommand(t, Definition, CmdSendKeyResponse, spec.Response, SendKeyResponse{Status: StatusEnum(0)})
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.RoundTripCommand(t, Definition(p), CmdSendKey, spec.Request, SendKeyRequest{KeyCode: CecKeyCodeEnum(0)})
+		spectest.RoundTripCommand(t, Definition(p), CmdSendKeyResponse, spec.Response, SendKeyResponse{Status: StatusEnum(0)})
+	}
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -67,7 +75,7 @@ func TestTypedServer(t *testing.T) {
 	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
 		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
-	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +84,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("the typed server does not hold its server")
 	}
 	// A server of another cluster is refused, never typed as this one.
-	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -24,6 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/tracing/tracetest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/node/tracing/logtrace"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // tracedLight is a commissioned pair whose bridged dimmable light runs on
@@ -34,7 +35,7 @@ import (
 func tracedLight(t *testing.T, tracer node.Tracer, onControl, onSet func(context.Context)) (*fabrictest.Pair, datatype.EndpointNumber) {
 	t.Helper()
 	light, err := device.NewDimmableLight(context.Background(),
-		device.Options{StableKey: endpoint.StringKey("light"), Name: "Lamp"},
+		device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("light"), Name: "Lamp"},
 		onoffdef.Declare{Initial: onoffdef.Patch{OnOff: new(false)}},
 		levelcontroldef.Declare{Initial: levelcontroldef.Patch{CurrentLevel: new(spec.ValueOf(uint8(1)))}},
 	)

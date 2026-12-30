@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package binding
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x001E
 	Name                         = "Binding"
-	Revision  uint16             = 1
 )
 
 // Attribute ids.
@@ -99,8 +99,7 @@ func (v TargetStruct) Clone() TargetStruct {
 	return c
 }
 
-// TargetStructDef describes TargetStruct.
-var TargetStructDef = &spec.Struct{Name: "TargetStruct", Fields: []spec.Field{
+var defTargetStruct = &spec.Struct{Name: "TargetStruct", Fields: []spec.Field{
 	{ID: 1, Name: "Node", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "Endpoint", Op: schema.ConfName, Name: "Endpoint"}},
 	{ID: 2, Name: "Group", Type: spec.Type{Name: "group-id", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "!Endpoint", Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "Endpoint"}}}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 	{ID: 3, Name: "Endpoint", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "!Group", Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "Group"}}}},
@@ -108,18 +107,22 @@ var TargetStructDef = &spec.Struct{Name: "TargetStruct", Fields: []spec.Field{
 	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 }}
 
+// TargetStructDef describes TargetStruct in the Matter version of p.
+func TargetStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defTargetStruct, defTargetStruct)
+}
+
 func decodeAttrBinding(n spec.Node) (any, error) {
 	v, err := spec.DecodeList(spec.DecodeStruct[TargetStruct])(n)
 	return spec.List[TargetStruct](v), err
 }
 
-// Definition is the Binding cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 1,
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrBinding, Name: "Binding",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TargetStruct", Kind: spec.KindStruct, Struct: TargetStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TargetStruct", Kind: spec.KindStruct, Struct: defTargetStruct}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage, Fabric: spec.FabricScoped},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -130,4 +133,19 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the Binding cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		at = atV1_6
+	case "1.7":
+		at = atV1_7
+	}
+	return at
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

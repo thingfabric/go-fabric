@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // mockChime is MockChimeDelegate (TestChimeCluster.cpp:40-81): two sounds, a
@@ -57,7 +58,7 @@ func (m *mockChime) PlayChimeSound(_ context.Context, id uint8) error {
 
 func newChime(t *testing.T, port chimedef.ChimePort, edit ...func(*camera.ChimeConfig)) *camera.Chime {
 	t.Helper()
-	cfg := camera.ChimeConfig{Port: port}
+	cfg := camera.ChimeConfig{Version: versiontest.Profile(), Port: port}
 	for _, e := range edit {
 		e(&cfg)
 	}
@@ -156,7 +157,7 @@ func TestChipChime(t *testing.T) { //nolint:gocognit,funlen // one subtest per c
 		}
 	})
 	t.Run("TestReadClusterRevision", func(t *testing.T) { // chip kRevision 2
-		if got := readChime[uint16](t, newChime(t, newMockChime()), 0xFFFD); got != 2 { // chimedef.Revision, chip kRevision (Chime/Metadata.h:20)
+		if got := readChime[uint16](t, newChime(t, newMockChime()), 0xFFFD); got != 2 { // chimedef.Definition(versiontest.Profile()).Revision, chip kRevision (Chime/Metadata.h:20)
 			t.Fatalf("ClusterRevision %d", got)
 		}
 	})

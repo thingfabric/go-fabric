@@ -140,6 +140,10 @@ func run(ctx context.Context, o options, out io.Writer) error {
 	return n.Run(ctx) // Start, wait for ctx, Stop
 }
 
+// policies name the Matter version; the node and the light take the same
+// value.
+var policies = node.SurfacePolicies{Version: node.Matter16}
+
 // newNode builds the node on o's storage with the BLE radio and the Wi-Fi
 // driver (none: the Ethernet NetworkCommissioning), and adds the light,
 // unstarted.
@@ -149,6 +153,7 @@ func newNode(ctx context.Context, o options, network node.Network, radio contrac
 		network.WiFi = &node.WiFi{Driver: wifi}
 	}
 	n, err := node.New(ctx, node.Config{
+		Surface: policies,
 		Network: network,
 		Commissioning: node.Commissioning{
 			Passcode: uint32(o.passcode), Discriminator: uint16(o.discriminator), //nolint:gosec // parseFlags bounds both
@@ -164,7 +169,7 @@ func newNode(ctx context.Context, o options, network node.Network, radio contrac
 	if err != nil {
 		return nil, err
 	}
-	light, err := device.NewOnOffLight(ctx, device.Options{StableKey: device.StringKey("light-1"), Name: "Light"})
+	light, err := device.NewOnOffLight(ctx, device.Options{StableKey: device.StringKey("light-1"), Name: "Light", Surface: policies})
 	if err == nil {
 		light.OnOff().OnChanged(func(ctx context.Context, s onoffdef.State, c contract.Change) {
 			if slices.Contains(c.Attributes, onoffdef.AttrOnOff) {

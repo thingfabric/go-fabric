@@ -9,7 +9,9 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // controllerParity is what one matter.js controller device file states
@@ -31,84 +33,84 @@ type controllerParity struct {
 
 var controllerTypes = []controllerParity{
 	{
-		OnOffLightSwitchType(), 0x0103, 4,
+		OnOffLightSwitchType(versiontest.Profile()), 0x0103, 4,
 		[]string{"Identify", "Binding"},
 		nil,
 		[]string{"Identify", "OnOff"},
 		[]string{"Groups", "ScenesManagement"},
 	},
 	{
-		DimmerSwitchType(), 0x0104, 4,
+		DimmerSwitchType(versiontest.Profile()), 0x0104, 4,
 		[]string{"Identify", "Binding"},
 		nil,
 		[]string{"Identify", "OnOff", "LevelControl"},
 		[]string{"Groups", "ScenesManagement"},
 	},
 	{
-		ColorDimmerSwitchType(), 0x0105, 4,
+		ColorDimmerSwitchType(versiontest.Profile()), 0x0105, 4,
 		[]string{"Identify", "Binding"},
 		nil,
 		[]string{"Identify", "OnOff", "LevelControl", "ColorControl"},
 		[]string{"Groups", "ScenesManagement"},
 	},
 	{
-		ControlBridgeType(), 0x0840, 4,
+		ControlBridgeType(versiontest.Profile()), 0x0840, 4,
 		[]string{"Identify", "Binding"},
 		nil,
 		[]string{"Identify", "Groups", "OnOff", "LevelControl", "ScenesManagement", "ColorControl"},
 		[]string{"IlluminanceMeasurement", "OccupancySensing"},
 	},
 	{
-		OnOffSensorType(), 0x0850, 4,
+		OnOffSensorType(versiontest.Profile()), 0x0850, 4,
 		[]string{"Identify", "Binding"},
 		nil,
 		[]string{"Identify", "OnOff"},
 		[]string{"Groups", "LevelControl", "ScenesManagement", "ColorControl"},
 	},
 	{
-		DoorLockControllerType(), 0x000B, 4,
+		DoorLockControllerType(versiontest.Profile()), 0x000B, 4,
 		[]string{"Binding"},
 		nil,
 		[]string{"DoorLock"},
 		[]string{"Groups", "ScenesManagement"},
 	},
 	{
-		WindowCoveringControllerType(), 0x0203, 5,
+		WindowCoveringControllerType(versiontest.Profile()), 0x0203, 5,
 		[]string{"Binding"},
 		[]string{"Identify"},
 		[]string{"WindowCovering"},
 		[]string{"Identify", "Groups"},
 	},
 	{
-		ThermostatControllerType(), 0x030A, 2,
+		ThermostatControllerType(versiontest.Profile()), 0x030A, 2,
 		[]string{"Binding"},
 		nil,
 		[]string{"Thermostat"},
 		[]string{"Identify", "Groups", "ScenesManagement"},
 	},
 	{
-		PumpControllerType(), 0x0304, 5,
+		PumpControllerType(versiontest.Profile()), 0x0304, 5,
 		[]string{"Identify", "Binding"},
 		nil,
 		[]string{"OnOff", "PumpConfigurationAndControl"},
 		[]string{"Identify", "Groups", "LevelControl", "ScenesManagement", "TemperatureMeasurement", "PressureMeasurement", "FlowMeasurement"},
 	},
 	{
-		ClosureControllerType(), 0x023E, 2,
+		ClosureControllerType(versiontest.Profile()), 0x023E, 2,
 		[]string{"Binding"},
 		nil,
 		[]string{"ClosureControl"},
 		[]string{"Identify", "ClosureDimension"},
 	},
 	{
-		VideoRemoteControlType(), 0x002A, 2,
+		VideoRemoteControlType(versiontest.Profile()), 0x002A, 2,
 		[]string{"Binding"},
 		nil,
 		[]string{"OnOff", "MediaPlayback", "KeypadInput"},
 		[]string{"LevelControl", "WakeOnLan", "Channel", "TargetNavigator", "MediaInput", "LowPower", "ContentLauncher", "AudioOutput", "ApplicationLauncher", "AccountLogin", "ContentControl"},
 	},
 	{
-		CastingVideoClientType(), 0x0029, 2,
+		CastingVideoClientType(versiontest.Profile()), 0x0029, 2,
 		[]string{"Binding"},
 		[]string{"ContentAppObserver"},
 		[]string{"OnOff", "KeypadInput", "ContentLauncher", "ApplicationBasic"},
@@ -142,7 +144,7 @@ func TestControllerDeviceTypesParity(t *testing.T) {
 			if ty.ID != c.id || ty.Revision != c.revision {
 				t.Errorf("identity 0x%04X r%d, want 0x%04X r%d", ty.ID, ty.Revision, c.id, c.revision)
 			}
-			if got, ok := Lookup(c.id); !ok || got.ID != ty.ID || got.Name != ty.Name {
+			if got, ok := Lookup(versiontest.Profile(), c.id); !ok || got.ID != ty.ID || got.Name != ty.Name {
 				t.Error("not in the registry")
 			}
 			sm, so := splitNames(ty.Servers)
@@ -153,7 +155,7 @@ func TestControllerDeviceTypesParity(t *testing.T) {
 			if !slices.Equal(cm, c.clientMandatory) || !slices.Equal(co, c.clientOptional) {
 				t.Errorf("clients %v / %v, want %v / %v", cm, co, c.clientMandatory, c.clientOptional)
 			}
-			def, ok := schema.DeviceTypeDefinitionOf(c.id)
+			def, ok := versiontest.Profile().DeviceTypeDefinitionOf(c.id)
 			if !ok {
 				t.Fatal("not in the snapshot")
 			}
@@ -202,7 +204,7 @@ func TestControllerDeviceDeclaresClients(t *testing.T) {
 	if d.Binding() == nil {
 		t.Fatal("no Binding server")
 	}
-	plain, err := NewOnOffLightSwitch(context.Background(), Options{StableKey: testOptions("plain").StableKey})
+	plain, err := NewOnOffLightSwitch(context.Background(), Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: testOptions("plain").StableKey})
 	if err != nil {
 		t.Fatal(err)
 	}

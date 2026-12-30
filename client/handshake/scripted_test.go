@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/secure/spake2"
@@ -86,7 +87,7 @@ func (c *scripted) Send(_ *net.UDPAddr, d []byte) error {
 func newScripted(t *testing.T, script func(opcode mrp.SCOpcode, payload []byte) (reply, bool)) (*exchange.Manager, *scripted) {
 	t.Helper()
 	c := &scripted{script: script}
-	m, err := exchange.NewManager(c, exchange.Config{})
+	m, err := exchange.NewManager(c, exchange.Config{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}

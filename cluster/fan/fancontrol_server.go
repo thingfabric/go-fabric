@@ -54,6 +54,8 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Device types that mandate FanControl (schema/devicetypes.go, from
@@ -67,6 +69,9 @@ const (
 
 // Config carries the construction parameters for [Server].
 type Config struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Source is the fan: its State, and a Patch for every setting a
 	// controller's write or a Step resolves to — what fancontroldef.Declare
 	// carries.
@@ -112,6 +117,9 @@ var ErrInvalidInState error = spec.Errorf(contract.StatusInvalidInState, "fan: n
 
 // Server implements [contract.ClusterServer] for FanControl.
 type Server struct {
+	// profile is the Matter version the server is built at.
+	profile *schema.VersionProfile
+
 	version contract.DataVersionTracker
 	cfg     Config
 	inst    *specserver.Elements
@@ -139,27 +147,30 @@ var (
 // New validates cfg against the cluster's conformance and
 // constraints and returns the server.
 func New(cfg Config) (*Server, error) {
+	if err := versiondef.Check(cfg.Version, "fan.Config"); err != nil {
+		return nil, err
+	}
 	if cfg.Source == nil {
 		return nil, ErrNoSource
 	}
-	if err := spec.CheckFeatures(fandef.Definition, uint32(cfg.Features)); err != nil {
+	if err := spec.CheckFeatures(fandef.Definition(cfg.Version), uint32(cfg.Features)); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrUnknownFeature, err)
 	}
 	// FanModeSequenceEnum: the three sequences without Auto are
 	// "[!AUT].a", the three with it "[AUT].b".
-	if !spec.EnumSupported(fandef.FanModeSequenceEnumDef, uint64(cfg.Sequence), spec.Context(fandef.Definition, uint32(cfg.Features))) {
+	if !spec.EnumSupported(fandef.FanModeSequenceEnumDef(cfg.Version), uint64(cfg.Sequence), spec.Context(fandef.Definition(cfg.Version), uint32(cfg.Features))) {
 		return nil, fmt.Errorf("%w: sequence %d", ErrSequence, cfg.Sequence)
 	}
 	if cfg.Features&fandef.FeatureMultiSpeed != 0 && (cfg.SpeedMax < 1 || cfg.SpeedMax > 100) {
 		return nil, ErrSpeedMax
 	}
 	if cfg.Features&fandef.FeatureRocking != 0 {
-		if cfg.RockSupport == 0 || uint64(cfg.RockSupport)&^fandef.RockBitmapDef.Defined() != 0 {
+		if cfg.RockSupport == 0 || uint64(cfg.RockSupport)&^fandef.RockBitmapDef(cfg.Version).Defined() != 0 {
 			return nil, ErrRockSupport
 		}
 	}
 	if cfg.Features&fandef.FeatureWind != 0 {
-		if cfg.WindSupport == 0 || uint64(cfg.WindSupport)&^fandef.WindBitmapDef.Defined() != 0 {
+		if cfg.WindSupport == 0 || uint64(cfg.WindSupport)&^fandef.WindBitmapDef(cfg.Version).Defined() != 0 {
 			return nil, ErrWindSupport
 		}
 	}
@@ -168,12 +179,9 @@ func New(cfg Config) (*Server, error) {
 	}
 	// Without declared optionals the feature check above is the only
 	// refusal New can make.
-	inst, _ := specserver.NewElements(fandef.Definition, specserver.Selection{Features: uint32(cfg.Features)})
-	return &Server{cfg: cfg, inst: inst}, nil
+	inst, _ := specserver.NewElements(fandef.Definition(cfg.Version), specserver.Selection{Features: uint32(cfg.Features)})
+	return &Server{profile: cfg.Version, cfg: cfg, inst: inst}, nil
 }
-
-// Revision returns the cluster revision of the generated definition.
-func Revision() uint16 { return fandef.Revision }
 
 func (s *Server) has(f fandef.Feature) bool { return s.cfg.Features&f != 0 }
 
@@ -295,7 +303,7 @@ func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, v
 		return nil, err
 	}
 	if err := s.cfg.Source.ApplyFanSettings(ctx, patch); err != nil {
-		return nil, fmt.Errorf("fan: %s write: %w", fandef.Definition.Attribute(attrID).Name, err)
+		return nil, fmt.Errorf("fan: %s write: %w", fandef.Definition(s.profile).Attribute(attrID).Name, err)
 	}
 	s.version.Bump()
 	siblings := slices.DeleteFunc(moved, func(id datatype.AttributeID) bool { return id == attrID })
@@ -312,7 +320,7 @@ func (s *Server) resolveWrite(attrID datatype.AttributeID, value any) (patch fan
 		if err != nil {
 			return patch, nil, err
 		}
-		return s.fanModeSettings(m), storedForm(attrID, m), nil
+		return s.fanModeSettings(m), s.storedForm(attrID, m), nil
 	}
 	v, err := s.inst.ValidateWrite(attrID, value, s.peer)
 	if err != nil {
@@ -329,19 +337,19 @@ func (s *Server) resolveWrite(attrID datatype.AttributeID, value any) (patch fan
 		patch = s.speedSettings(uint8(n)) //nolint:gosec // ≤ SpeedMax per ValidateWrite
 	case fandef.AttrRockSetting:
 		rock := fandef.RockBitmap(n) //nolint:gosec // a map8 per ValidateWrite
-		patch, err = fandef.Patch{RockSetting: &rock}, supported(attrID, uint8(rock), uint8(s.cfg.RockSupport))
+		patch, err = fandef.Patch{RockSetting: &rock}, s.supported(attrID, uint8(rock), uint8(s.cfg.RockSupport))
 	case fandef.AttrWindSetting:
 		wind := fandef.WindBitmap(n) //nolint:gosec // a map8 per ValidateWrite
-		patch, err = fandef.Patch{WindSetting: &wind}, supported(attrID, uint8(wind), uint8(s.cfg.WindSupport))
+		patch, err = fandef.Patch{WindSetting: &wind}, s.supported(attrID, uint8(wind), uint8(s.cfg.WindSupport))
 	default: // AttrAirflowDirection, the last writable attribute
 		dir := fandef.AirflowDirectionEnum(n) //nolint:gosec // an enum8 per ValidateWrite
 		patch.AirflowDirection = &dir
 	}
-	return patch, storedForm(attrID, v), err
+	return patch, s.storedForm(attrID, v), err
 }
 
-func storedForm(attrID datatype.AttributeID, v any) any {
-	return spec.Stored(fandef.Definition.Attribute(attrID).Type, v)
+func (s *Server) storedForm(attrID datatype.AttributeID, v any) any {
+	return spec.Stored(fandef.Definition(s.profile).Attribute(attrID).Type, v)
 }
 
 // supported refuses a RockSetting or WindSetting its Support bitmap does not
@@ -352,12 +360,12 @@ func storedForm(attrID datatype.AttributeID, v any) any {
 // Picking the lowest bit of a combination the device cannot run
 // (RockSetting, fan-control.resource.ts:166-168) needs to know which it runs,
 // so the host does that.
-func supported(attrID datatype.AttributeID, setting, support uint8) error {
+func (s *Server) supported(attrID datatype.AttributeID, setting, support uint8) error {
 	if setting&^support == 0 {
 		return nil
 	}
 	return spec.Errorf(contract.StatusConstraintError, "fan: %s 0x%02X outside the supported 0x%02X",
-		fandef.Definition.Attribute(attrID).Name, setting, support)
+		fandef.Definition(s.profile).Attribute(attrID).Name, setting, support)
 }
 
 // changes names the attributes of patch whose value differs from the one

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -40,7 +41,7 @@ func TestFlushedReportSentOnceUntracked(t *testing.T) {
 		peerConn := memPeer(t, nw)
 
 		const sessionID datatype.SessionID = 1
-		b := &Bridge{}
+		b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 		b.listener = listener
 		b.sessions = sessionLookupFunc(func(id uint16) (*channel.Session, bool) {
 			return bridgeSess, datatype.SessionID(id) == sessionID

@@ -19,7 +19,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/transport/route"
 )
 
@@ -29,7 +28,7 @@ import (
 // stacks — the bridge's, which serves, and the client stack, which
 // establishes — and the path composes them:
 //
-//  1. A command with the Large Message quality ([schema.CommandLargeMessage])
+//  1. A command with the Large Message quality ([schema.VersionProfile.CommandLargeMessage])
 //     requires a session that carries large messages, a TCP one; any other
 //     takes a session of any transport.
 //  2. Of the live sessions with the peer that meet the requirement, in
@@ -150,7 +149,7 @@ func (s *peerPathSession) clientPeer(ctx context.Context, req bridge.PeerSession
 // Success nil, any other status an error carrying it
 // ([im.StatusCodeError]).
 func (s *peerPathSession) Invoke(ctx context.Context, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, commandID datatype.CommandID, fields spec.Encodable) (*spec.Node, error) {
-	req := bridge.PeerSessionRequirement{LargeMessage: schema.CommandLargeMessage(clusterID, commandID)}
+	req := bridge.PeerSessionRequirement{LargeMessage: s.n.version.CommandLargeMessage(clusterID, commandID)}
 	if srv := s.serverSession(req); srv != nil {
 		return srv.Invoke(ctx, endpoint, clusterID, commandID, fields)
 	}

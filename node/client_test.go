@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // silentMDNS is an mDNS socket that sends nowhere and receives nothing.
@@ -51,7 +52,7 @@ func TestNodeBindingsFollowTheTopology(t *testing.T) {
 	if n.Bindings() == nil {
 		t.Fatal("no binding manager")
 	}
-	sw, err := device.NewOnOffLightSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey("switch"), Name: "switch"})
+	sw, err := device.NewOnOffLightSwitch(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("switch"), Name: "switch"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package smokecoalarm
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x005C
 	Name                         = "SmokeCoAlarm"
-	Revision  uint16             = 2
 )
 
 // Attribute ids.
@@ -90,12 +90,16 @@ const (
 	AlarmStateCritical AlarmStateEnum = 2 // M
 )
 
-// AlarmStateEnumDef describes AlarmStateEnum.
-var AlarmStateEnumDef = &spec.Enum{Name: "AlarmStateEnum", Bits: 8, Values: []spec.EnumValue{
+var defAlarmStateEnum = &spec.Enum{Name: "AlarmStateEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Normal", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Warning", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 2, Name: "Critical", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// AlarmStateEnumDef describes AlarmStateEnum in the Matter version of p.
+func AlarmStateEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defAlarmStateEnum, defAlarmStateEnum)
+}
 
 // ContaminationStateEnum is the ContaminationStateEnum enum8.
 type ContaminationStateEnum uint8
@@ -108,13 +112,17 @@ const (
 	ContaminationStateCritical ContaminationStateEnum = 3 // M
 )
 
-// ContaminationStateEnumDef describes ContaminationStateEnum.
-var ContaminationStateEnumDef = &spec.Enum{Name: "ContaminationStateEnum", Bits: 8, Values: []spec.EnumValue{
+var defContaminationStateEnum = &spec.Enum{Name: "ContaminationStateEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Normal", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Low", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 2, Name: "Warning", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 3, Name: "Critical", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ContaminationStateEnumDef describes ContaminationStateEnum in the Matter version of p.
+func ContaminationStateEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defContaminationStateEnum, defContaminationStateEnum)
+}
 
 // EndOfServiceEnum is the EndOfServiceEnum enum8.
 type EndOfServiceEnum uint8
@@ -125,11 +133,15 @@ const (
 	EndOfServiceExpired EndOfServiceEnum = 1 // M
 )
 
-// EndOfServiceEnumDef describes EndOfServiceEnum.
-var EndOfServiceEnumDef = &spec.Enum{Name: "EndOfServiceEnum", Bits: 8, Values: []spec.EnumValue{
+var defEndOfServiceEnum = &spec.Enum{Name: "EndOfServiceEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Normal", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Expired", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// EndOfServiceEnumDef describes EndOfServiceEnum in the Matter version of p.
+func EndOfServiceEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defEndOfServiceEnum, defEndOfServiceEnum)
+}
 
 // ExpressedStateEnum is the ExpressedStateEnum enum8.
 type ExpressedStateEnum uint8
@@ -148,8 +160,7 @@ const (
 	ExpressedStateInoperative       ExpressedStateEnum = 9 // [Rev >= v2]
 )
 
-// ExpressedStateEnumDef describes ExpressedStateEnum.
-var ExpressedStateEnumDef = &spec.Enum{Name: "ExpressedStateEnum", Bits: 8, Values: []spec.EnumValue{
+var defExpressedStateEnum = &spec.Enum{Name: "ExpressedStateEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Normal", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "SmokeAlarm", Conformance: schema.Conformance{Text: "SMOKE", Op: schema.ConfName, Name: "SMOKE"}},
 	{Value: 2, Name: "CoAlarm", Conformance: schema.Conformance{Text: "CO", Op: schema.ConfName, Name: "CO"}},
@@ -162,6 +173,11 @@ var ExpressedStateEnumDef = &spec.Enum{Name: "ExpressedStateEnum", Bits: 8, Valu
 	{Value: 9, Name: "Inoperative", Conformance: schema.Conformance{Text: "[Rev >= v2]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfRevision, Rev: 2}}}},
 }}
 
+// ExpressedStateEnumDef describes ExpressedStateEnum in the Matter version of p.
+func ExpressedStateEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defExpressedStateEnum, defExpressedStateEnum)
+}
+
 // MuteStateEnum is the MuteStateEnum enum8.
 type MuteStateEnum uint8
 
@@ -171,11 +187,15 @@ const (
 	MuteStateMuted    MuteStateEnum = 1 // M
 )
 
-// MuteStateEnumDef describes MuteStateEnum.
-var MuteStateEnumDef = &spec.Enum{Name: "MuteStateEnum", Bits: 8, Values: []spec.EnumValue{
+var defMuteStateEnum = &spec.Enum{Name: "MuteStateEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "NotMuted", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Muted", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// MuteStateEnumDef describes MuteStateEnum in the Matter version of p.
+func MuteStateEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defMuteStateEnum, defMuteStateEnum)
+}
 
 // SensitivityEnum is the SensitivityEnum enum8.
 type SensitivityEnum uint8
@@ -187,12 +207,16 @@ const (
 	SensitivityLow      SensitivityEnum = 2 // O
 )
 
-// SensitivityEnumDef describes SensitivityEnum.
-var SensitivityEnumDef = &spec.Enum{Name: "SensitivityEnum", Bits: 8, Values: []spec.EnumValue{
+var defSensitivityEnum = &spec.Enum{Name: "SensitivityEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "High", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 1, Name: "Standard", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Low", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
+
+// SensitivityEnumDef describes SensitivityEnum in the Matter version of p.
+func SensitivityEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defSensitivityEnum, defSensitivityEnum)
+}
 
 // SelfTestRequestRequest is the SelfTestRequest command payload.
 type SelfTestRequestRequest struct{}
@@ -420,9 +444,8 @@ func decodeInterconnectCoAlarmEvent(n spec.Node) (any, error) {
 
 func decodeAllClearEvent(n spec.Node) (any, error) { return spec.DecodeStruct[AllClearEvent](n) }
 
-// Definition is the SmokeCoAlarm cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 2,
 	Features: []spec.Feature{
 		{Name: "SMOKE", Title: "SmokeAlarm", Bit: 0, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
 		{Name: "CO", Title: "CoAlarm", Bit: 1, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
@@ -430,35 +453,35 @@ var Definition = &spec.Cluster{
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrExpressedState, Name: "ExpressedState",
-			Type:        spec.Type{Name: "ExpressedStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: ExpressedStateEnumDef},
+			Type:        spec.Type{Name: "ExpressedStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defExpressedStateEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 		},
 		{
 			ID: AttrSmokeState, Name: "SmokeState",
-			Type:        spec.Type{Name: "AlarmStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: AlarmStateEnumDef},
+			Type:        spec.Type{Name: "AlarmStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defAlarmStateEnum},
 			Conformance: schema.Conformance{Text: "SMOKE", Op: schema.ConfName, Name: "SMOKE"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 		},
 		{
 			ID: AttrCoState, Name: "CoState",
-			Type:        spec.Type{Name: "AlarmStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: AlarmStateEnumDef},
+			Type:        spec.Type{Name: "AlarmStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defAlarmStateEnum},
 			Conformance: schema.Conformance{Text: "CO", Op: schema.ConfName, Name: "CO"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 		},
 		{
 			ID: AttrBatteryAlert, Name: "BatteryAlert",
-			Type:        spec.Type{Name: "AlarmStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: AlarmStateEnumDef},
+			Type:        spec.Type{Name: "AlarmStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defAlarmStateEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 		},
 		{
 			ID: AttrDeviceMuted, Name: "DeviceMuted",
-			Type:        spec.Type{Name: "MuteStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: MuteStateEnumDef},
+			Type:        spec.Type{Name: "MuteStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defMuteStateEnum},
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -478,32 +501,32 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrEndOfServiceAlert, Name: "EndOfServiceAlert",
-			Type:        spec.Type{Name: "EndOfServiceEnum", Kind: spec.KindEnum, Bits: 8, Enum: EndOfServiceEnumDef},
+			Type:        spec.Type{Name: "EndOfServiceEnum", Kind: spec.KindEnum, Bits: 8, Enum: defEndOfServiceEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 		},
 		{
 			ID: AttrInterconnectSmokeAlarm, Name: "InterconnectSmokeAlarm",
-			Type:        spec.Type{Name: "AlarmStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: AlarmStateEnumDef},
+			Type:        spec.Type{Name: "AlarmStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defAlarmStateEnum},
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrInterconnectCoAlarm, Name: "InterconnectCoAlarm",
-			Type:        spec.Type{Name: "AlarmStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: AlarmStateEnumDef},
+			Type:        spec.Type{Name: "AlarmStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defAlarmStateEnum},
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrContaminationState, Name: "ContaminationState",
-			Type:        spec.Type{Name: "ContaminationStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: ContaminationStateEnumDef},
+			Type:        spec.Type{Name: "ContaminationStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defContaminationStateEnum},
 			Conformance: schema.Conformance{Text: "[SMOKE]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "SMOKE"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrSmokeSensitivityLevel, Name: "SmokeSensitivityLevel",
-			Type:        spec.Type{Name: "SensitivityEnum", Kind: spec.KindEnum, Bits: 8, Enum: SensitivityEnumDef},
+			Type:        spec.Type{Name: "SensitivityEnum", Kind: spec.KindEnum, Bits: 8, Enum: defSensitivityEnum},
 			Conformance: schema.Conformance{Text: "[SMOKE]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "SMOKE"}}},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 		},
@@ -537,7 +560,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "SMOKE", Op: schema.ConfName, Name: "SMOKE"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "AlarmSeverityLevel", Type: spec.Type{Name: "AlarmStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: AlarmStateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "AlarmSeverityLevel", Type: spec.Type{Name: "AlarmStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defAlarmStateEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeSmokeAlarmEvent,
 		},
@@ -546,7 +569,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "CO", Op: schema.ConfName, Name: "CO"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "AlarmSeverityLevel", Type: spec.Type{Name: "AlarmStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: AlarmStateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "AlarmSeverityLevel", Type: spec.Type{Name: "AlarmStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defAlarmStateEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeCoAlarmEvent,
 		},
@@ -555,7 +578,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "AlarmSeverityLevel", Type: spec.Type{Name: "AlarmStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: AlarmStateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "AlarmSeverityLevel", Type: spec.Type{Name: "AlarmStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defAlarmStateEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeLowBatteryEvent,
 		},
@@ -594,7 +617,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[SMOKE]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "SMOKE"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "AlarmSeverityLevel", Type: spec.Type{Name: "AlarmStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: AlarmStateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "AlarmSeverityLevel", Type: spec.Type{Name: "AlarmStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defAlarmStateEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeInterconnectSmokeAlarmEvent,
 		},
@@ -603,7 +626,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[CO]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "CO"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "AlarmSeverityLevel", Type: spec.Type{Name: "AlarmStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: AlarmStateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "AlarmSeverityLevel", Type: spec.Type{Name: "AlarmStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defAlarmStateEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeInterconnectCoAlarmEvent,
 		},
@@ -616,4 +639,19 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the SmokeCoAlarm cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		at = atV1_6
+	case "1.7":
+		at = atV1_7
+	}
+	return at
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

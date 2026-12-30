@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -20,7 +21,7 @@ import (
 func newUnsecuredRigOn(t *testing.T, clk clock.Clock) *unsecuredRig {
 	t.Helper()
 	n := newTestNet()
-	b := startOn(t, n, wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0", Clock: clk}, nil)
+	b := startOn(t, n, wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0", Clock: clk}, nil)
 	b.AttachAckTracker(mrp.NewAckTracker(50 * time.Millisecond))
 	return &unsecuredRig{b: b, net: n}
 }
@@ -37,7 +38,8 @@ func TestResumedHandshakeIsRecordedCompletedAtItsSigma1(t *testing.T) {
 		established := 0
 		provider := NewPerExchangeCaseProvider(func() *CaseAdapter {
 			responder := sigma.ResponderConfig{
-				Identity: newCaseTestIdentity(t, 0xBBBB, 1, ipk), Verifier: caseTestVerifier{}, SessionID: 0x2001,
+				SessionParameters: ownParameters(),
+				Identity:          newCaseTestIdentity(t, 0xBBBB, 1, ipk), Verifier: caseTestVerifier{}, SessionID: 0x2001,
 				Resumption: &fakeResumptionStore{id: rid, secret: secret},
 			}
 			a := NewCaseAdapter(CaseConfig{Responder: responder})

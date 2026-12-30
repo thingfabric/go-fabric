@@ -17,6 +17,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tcmdef "thingfabric.dev/go-fabric/cluster/spec/tlscertificatemanagement"
@@ -298,7 +299,7 @@ func TestRemoveRootAndProvisionEndpointInterleave(t *testing.T) {
 		c, _ := newCerts(t)
 		caid := provisionRoot(t, c, testCertificate(t, 1))
 		hook := &checkerHook{}
-		m, err := tls.NewClientManagement(context.Background(), tls.ClientManagementConfig{MaxProvisioned: 5, Certificates: &hookedChecker{CertificateManagement: c, hook: hook}})
+		m, err := tls.NewClientManagement(context.Background(), tls.ClientManagementConfig{Version: versiontest.Profile(), MaxProvisioned: 5, Certificates: &hookedChecker{CertificateManagement: c, hook: hook}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -314,7 +315,7 @@ func TestRemoveRootAndProvisionEndpointInterleave(t *testing.T) {
 		c, _ := newCerts(t)
 		caid := provisionRoot(t, c, testCertificate(t, 1))
 		look := &lookupHook{CertificateManagement: c}
-		m, err := tls.NewClientManagement(context.Background(), tls.ClientManagementConfig{MaxProvisioned: 5, Certificates: look})
+		m, err := tls.NewClientManagement(context.Background(), tls.ClientManagementConfig{Version: versiontest.Profile(), MaxProvisioned: 5, Certificates: look})
 		if err != nil {
 			t.Fatal(err)
 		}

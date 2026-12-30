@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestDeclaredClientMountsBinding: an endpoint that declares a bindable
@@ -36,7 +37,7 @@ import (
 func TestDeclaredClientMountsBinding(t *testing.T) {
 	t.Parallel()
 	const switchDT, onOff, webRTCProvider = 0x0103, 0x0006, 0x0553
-	a, err := New(newInternalFakeStore(), Config{VendorID: 1, ProductID: 1}, nil)
+	a, err := New(newInternalFakeStore(), Config{Version: versiontest.Profile(), VendorID: 1, ProductID: 1}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,13 +122,13 @@ func TestBaseMandatesBinding(t *testing.T) {
 		{"unknown device type", 0xFFF0, []datatype.ClusterID{0x0006}, false},
 	}
 	for _, c := range cases {
-		if got := baseMandatesBinding([]datatype.DeviceTypeID{datatype.DeviceTypeID(c.dt)}, c.clients); got != c.want {
+		if got := baseMandatesBinding(versiontest.Profile(), []datatype.DeviceTypeID{datatype.DeviceTypeID(c.dt)}, c.clients); got != c.want {
 			t.Errorf("%s: %v, want %v", c.name, got, c.want)
 		}
 	}
 	// The DeviceTypeList, not the primary device type alone, decides: a
 	// manufacturer-specific type that also lists OnOffLightSwitch is simple.
-	if !baseMandatesBinding([]datatype.DeviceTypeID{0xFFF0, 0x0103}, []datatype.ClusterID{0x0006}) {
+	if !baseMandatesBinding(versiontest.Profile(), []datatype.DeviceTypeID{0xFFF0, 0x0103}, []datatype.ClusterID{0x0006}) {
 		t.Error("a listed simple device type does not mandate Binding")
 	}
 }
@@ -151,7 +152,7 @@ func assembleOne(t *testing.T, spec Spec) (*Topology, *Endpoint) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, err := New(newInternalFakeStore(), Config{VendorID: 1, ProductID: 1, Groups: mgr}, nil)
+	a, err := New(newInternalFakeStore(), Config{Version: versiontest.Profile(), VendorID: 1, ProductID: 1, Groups: mgr}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -270,7 +271,7 @@ func TestBindingMountParityMatterJS(t *testing.T) {
 	// assembler's and declares no clients; the predicate is RootNode's.
 	t.Run("is not added to a node endpoint with an application client", func(t *testing.T) {
 		t.Parallel()
-		if baseMandatesBinding([]datatype.DeviceTypeID{0x0016}, []datatype.ClusterID{onOff}) {
+		if baseMandatesBinding(versiontest.Profile(), []datatype.DeviceTypeID{0x0016}, []datatype.ClusterID{onOff}) {
 			t.Error("Base mandates Binding of the node endpoint")
 		}
 		topo, _ := assembleOne(t, Spec{StableKey: StringKey("sw"), DeviceType: onOffSwitch, FriendlyName: "sw", ClientClusters: []datatype.ClusterID{onOff}, Source: switchSource()})
@@ -284,7 +285,7 @@ func TestBindingMountParityMatterJS(t *testing.T) {
 	// validation/DeviceTypeConformanceTest.ts:611-622: a Binding server the source declares is kept.
 	t.Run("keeps the Binding server the developer declares", func(t *testing.T) {
 		t.Parallel()
-		own := mustNew(mattercore.NewBinding(mattercore.BindingConfig{}))
+		own := mustNew(mattercore.NewBinding(mattercore.BindingConfig{Version: versiontest.Profile()}))
 		_, ep := assembleOne(t, Spec{StableKey: StringKey("sw"), DeviceType: onOffSwitch, FriendlyName: "sw", ClientClusters: []datatype.ClusterID{identify, onOff}, Source: switchSource(own)})
 		if got := bindingOf(ep); got != contract.ClusterServer(own) {
 			t.Errorf("Binding server = %p, want the source's %p", got, own)

@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/camera"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestKitSettingsBesideHostServerOrWithoutPortRefused (issue #600): a
@@ -27,13 +28,13 @@ func TestKitSettingsBesideHostServerOrWithoutPortRefused(t *testing.T) {
 	}
 	host := func(t *testing.T) *camera.Provider {
 		t.Helper()
-		srv, err := camera.NewProvider(camera.ProviderConfig{Port: boundProvider{}})
+		srv, err := camera.NewProvider(camera.ProviderConfig{Version: versiontest.Profile(), Port: boundProvider{}})
 		if err != nil {
 			t.Fatal(err)
 		}
 		return srv
 	}
-	if _, err := newWith(CameraType(), testOptions("plain-host"), streams, wpdef.Declare{HostServer: host(t)}); err != nil {
+	if _, err := newWith(CameraType(versiontest.Profile()), testOptions("plain-host"), streams, wpdef.Declare{HostServer: host(t)}); err != nil {
 		t.Fatalf("a plain HostServer: %v, want accepted", err)
 	}
 	for _, decl := range []wpdef.Declare{
@@ -42,20 +43,20 @@ func TestKitSettingsBesideHostServerOrWithoutPortRefused(t *testing.T) {
 		{HostServer: host(t), EvictIdle: time.Minute},
 		{HostServer: host(t), EvictAcrossFabrics: true},
 	} {
-		if _, err := newWith(CameraType(), testOptions("host-settings"), streams, decl); !errors.Is(err, ErrConfiguration) {
+		if _, err := newWith(CameraType(versiontest.Profile()), testOptions("host-settings"), streams, decl); !errors.Is(err, ErrConfiguration) {
 			t.Errorf("%+v: %v, want ErrConfiguration", decl, err)
 		}
 	}
 	for _, decl := range []wpdef.Declare{{MaxSessions: -1}, {MaxSessionsPerFabric: -1}} {
-		if _, err := newWith(CameraType(), testOptions("negative-no-port"), streams, decl); !errors.Is(err, camera.ErrNegativeMaxSessions) {
+		if _, err := newWith(CameraType(versiontest.Profile()), testOptions("negative-no-port"), streams, decl); !errors.Is(err, camera.ErrNegativeMaxSessions) {
 			t.Errorf("%+v: %v, want ErrNegativeMaxSessions", decl, err)
 		}
 	}
-	if _, err := newWith(CameraType(), testOptions("negative-evict-no-port"), streams, wpdef.Declare{EvictIdle: -time.Second}); !errors.Is(err, camera.ErrNegativeEvictIdle) {
+	if _, err := newWith(CameraType(versiontest.Profile()), testOptions("negative-evict-no-port"), streams, wpdef.Declare{EvictIdle: -time.Second}); !errors.Is(err, camera.ErrNegativeEvictIdle) {
 		t.Errorf("negative EvictIdle without a port: %v, want ErrNegativeEvictIdle", err)
 	}
 	for _, decl := range []wpdef.Declare{{MaxSessions: 1}, {MaxSessionsPerFabric: 1}, {EvictIdle: time.Minute}, {EvictAcrossFabrics: true}} {
-		if _, err := newWith(CameraType(), testOptions("bound-no-port"), streams, decl); err == nil {
+		if _, err := newWith(CameraType(versiontest.Profile()), testOptions("bound-no-port"), streams, decl); err == nil {
 			t.Errorf("%+v without a ProviderPort: accepted, want refused", decl)
 		}
 	}

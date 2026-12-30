@@ -12,6 +12,7 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // extraElements is an OnOff server that also accepts command 0x77 and
@@ -45,15 +46,15 @@ func (r *recordingTB) Errorf(format string, args ...any) {
 // passed.
 func TestCheckServerFlagsUndefinedCommandsAndEvents(t *testing.T) {
 	t.Parallel()
-	srv, err := specserver.New(onoffdef.Definition, specserver.Selection{}, specserver.Config{Unimplemented: true})
+	srv, err := specserver.New(onoffdef.Definition(versiontest.Profile()), specserver.Selection{}, specserver.Config{Unimplemented: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	var base, extra recordingTB
 	base.TB, extra.TB = t, t
-	checkServer(&base, srv, onoffdef.Definition, 0, srv.MatterWrite, false)
+	checkServer(&base, srv, onoffdef.Definition(versiontest.Profile()), 0, srv.MatterWrite, false)
 	var withExtra contract.ClusterServer = extraElements{srv}
-	checkServer(&extra, withExtra, onoffdef.Definition, 0, srv.MatterWrite, false)
+	checkServer(&extra, withExtra, onoffdef.Definition(versiontest.Profile()), 0, srv.MatterWrite, false)
 	added := slices.DeleteFunc(slices.Clone(extra.errs), func(e string) bool { return slices.Contains(base.errs, e) })
 	var cmd, ev bool
 	for _, e := range added {

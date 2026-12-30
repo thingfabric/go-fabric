@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"sync"
+	"sync/atomic"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
@@ -36,9 +37,10 @@ type Cluster struct {
 	// fields.
 	mu    *sync.RWMutex
 	id    datatype.ClusterID
-	name  string
-	def   *spec.Cluster
 	cache *cache
+	// desc is what the cluster is in the Matter version the peer is
+	// described in ([structure.describePeer] replaces it); read without mu.
+	desc atomic.Pointer[description]
 
 	// in are the shape's inputs as the structure last read them
 	// (ClientStructure.ts:898-944).
@@ -80,19 +82,34 @@ type shape struct {
 	extraCmds             []datatype.CommandID
 }
 
-// newCluster is the structure of cluster id over its cache — #clusterFor
-// (ClientStructure.ts:1150-1168) — named: the definition's name, schema's,
-// or "Cluster$<hex>" (PeerBehavior.ts:399-401, :426-427).
-func newCluster(mu *sync.RWMutex, id datatype.ClusterID, c *cache) *Cluster {
-	cl := &Cluster{mu: mu, id: id, cache: c, def: spec.Lookup(id)}
-	switch name, ok := schema.ClusterName(id); {
-	case cl.def != nil:
-		cl.name = cl.def.Name
+// description is what a cluster is in one Matter version: its definition,
+// nil for a named or unknown cluster, and its name.
+type description struct {
+	version *schema.VersionProfile
+	def     *spec.Cluster
+	name    string
+}
+
+// describe is what the cluster id is in version, named: the definition's
+// name, schema's, or "Cluster$<hex>" (PeerBehavior.ts:399-401, :426-427).
+func describe(version *schema.VersionProfile, id datatype.ClusterID) *description {
+	d := &description{version: version, def: spec.DefinitionsOf(version).Cluster(id)}
+	switch name, ok := version.ClusterName(id); {
+	case d.def != nil:
+		d.name = d.def.Name
 	case ok:
-		cl.name = name
+		d.name = name
 	default:
-		cl.name = unknownName("Cluster", id)
+		d.name = unknownName("Cluster", id)
 	}
+	return d
+}
+
+// newCluster is the structure of cluster id over its cache — #clusterFor
+// (ClientStructure.ts:1150-1168) — described in version.
+func newCluster(mu *sync.RWMutex, version *schema.VersionProfile, id datatype.ClusterID, c *cache) *Cluster {
+	cl := &Cluster{mu: mu, id: id, cache: c}
+	cl.desc.Store(describe(version, id))
 	return cl
 }
 
@@ -146,6 +163,7 @@ func (c *Cluster) buildable() bool {
 // FeatureMap names, and the ids the definition does not know (:443-455).
 // The caller holds the lock.
 func (c *Cluster) analyse() *shape {
+	def := c.Definition()
 	s := &shape{
 		featureMap:            c.in.featureMap,
 		attributes:            slices.Clone(c.in.attributes),
@@ -159,15 +177,15 @@ func (c *Cluster) analyse() *shape {
 	// The features are named by the schema, which knows every snapshot
 	// cluster, generated definition or not (matter.clusters(shape.id) at
 	// PeerBehavior.ts:425-426 resolves a named cluster's model).
-	s.features = schema.ClusterFeatureNames(c.id, c.in.featureMap)
+	s.features = c.version().ClusterFeatureNames(c.id, c.in.featureMap)
 	for _, id := range s.attributes {
-		if isGlobal(id) || (c.def != nil && c.def.Attribute(id) != nil) {
+		if isGlobal(id) || (def != nil && def.Attribute(id) != nil) {
 			continue
 		}
 		s.extraAttrs = append(s.extraAttrs, id)
 	}
 	for _, id := range s.accepted {
-		if c.def != nil && (c.def.Command(id, spec.Request) != nil || c.def.Command(id, spec.Response) != nil) {
+		if def != nil && (def.Command(id, spec.Request) != nil || def.Command(id, spec.Response) != nil) {
 			continue
 		}
 		s.extraCmds = append(s.extraCmds, id)
@@ -207,13 +225,22 @@ func idList[T ~uint32](n spec.Node) []T {
 // ID is the cluster id.
 func (c *Cluster) ID() datatype.ClusterID { return c.id }
 
+// version is the Matter version the cluster is described in.
+func (c *Cluster) version() *schema.VersionProfile { return c.desc.Load().version }
+
 // Name is the cluster's name: its definition's, the schema's for a named
 // cluster, "Cluster$<hex>" for an unknown one.
-func (c *Cluster) Name() string { return c.name }
+func (c *Cluster) Name() string { return c.desc.Load().name }
 
-// Definition is the cluster's generated definition, nil for a named or
-// unknown cluster.
-func (c *Cluster) Definition() *spec.Cluster { return c.def }
+// Definition is the cluster's generated definition in the Matter version the
+// peer is described in ([Node.Version]), nil for a named or unknown cluster
+// and on nil, a cluster the endpoint does not have.
+func (c *Cluster) Definition() *spec.Cluster {
+	if c == nil {
+		return nil
+	}
+	return c.desc.Load().def
+}
 
 // exposed is the shape the endpoint exposes, nil when not ready.
 func (c *Cluster) exposed() *shape {
@@ -241,7 +268,7 @@ func (c *Cluster) Revision() uint16 {
 	if s.revision != 0 {
 		return s.revision
 	}
-	if rev, ok := schema.ClusterRevision(c.id); ok {
+	if rev, ok := c.version().ClusterRevision(c.id); ok {
 		return rev
 	}
 	return 1
@@ -256,7 +283,7 @@ func (c *Cluster) FeatureMap() uint32 {
 }
 
 // Features are the codes of the features the FeatureMap sets
-// (schema.ClusterFeatureNames), nil for a cluster the snapshot does not
+// (schema.VersionProfile.ClusterFeatureNames), nil for a cluster the snapshot does not
 // know or whose FeatureMap sets none.
 func (c *Cluster) Features() []string {
 	if s := c.exposed(); s != nil {
@@ -315,14 +342,15 @@ func (c *Cluster) Supports(attr datatype.AttributeID) bool {
 	if s == nil || !slices.Contains(s.attributes, attr) {
 		return false
 	}
-	if c.def == nil {
+	def := c.Definition()
+	if def == nil {
 		return true
 	}
-	a := c.def.Attribute(attr)
+	a := def.Attribute(attr)
 	if a == nil {
 		return true
 	}
-	ctx := peerContext{FeatureContext: spec.Context(c.def, s.featureMap), revision: c.Revision()}
+	ctx := peerContext{FeatureContext: spec.Context(def, s.featureMap), revision: c.Revision()}
 	return a.Conformance.Applicability(ctx) != schema.ApplicabilityNone ||
 		a.Conformance.ApplicabilityDeprecatedOptional(ctx) != schema.ApplicabilityNone
 }
@@ -398,5 +426,5 @@ func (c *Cluster) Decoded(attr datatype.AttributeID) (any, error) {
 	if !ok {
 		return nil, ErrNoValue
 	}
-	return spec.DecodeAttribute(c.def, attr, n)
+	return spec.DecodeAttribute(c.Definition(), attr, n)
 }

@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/failsafetest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	admincommdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
@@ -33,6 +34,7 @@ func TestCommissioningCompleteEndsTheWindow(t *testing.T) {
 		for _, windowFirst := range []bool{true, false} {
 			b := newStartedBridge(t)
 			gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{
+				Version:            versiontest.Profile(),
 				LocationCapability: gencommdef.RegulatoryLocationTypeIndoor, FailSafeExpiryLengthSeconds: 600,
 			})
 			w := NewDisarmedWindowForTest()
@@ -82,7 +84,7 @@ func TestWindowTransitionsReachSubscribers(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		spy := &reachAttrReporterSpy{}
-		mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
+		mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, spy.report, nil)
 		if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 			PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60,
 			AttributePaths: []im.ConcreteAttributePath{{

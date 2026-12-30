@@ -16,49 +16,51 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// RoboticVacuumCleaner device type identity: 0x0074, revision 4.
-const (
-	RoboticVacuumCleanerID       datatype.DeviceTypeID = 0x0074
-	RoboticVacuumCleanerRevision uint16                = 4
-)
+// RoboticVacuumCleanerID is the id of the RoboticVacuumCleaner device type.
+const RoboticVacuumCleanerID datatype.DeviceTypeID = 0x0074
 
-// RoboticVacuumCleanerType returns the RoboticVacuumCleaner device type, matter.js's packages/node/src/devices/robotic-vacuum-cleaner.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#roboticvacuumcleaner. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func RoboticVacuumCleanerType() *Type { return typeRoboticVacuumCleaner.clone() }
+// RoboticVacuumCleanerType returns the RoboticVacuumCleaner device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/robotic-vacuum-cleaner.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#roboticvacuumcleaner. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func RoboticVacuumCleanerType(p *schema.VersionProfile) *Type {
+	return typeAt(p, RoboticVacuumCleanerID)
+}
 
-// typeRoboticVacuumCleaner holds [RoboticVacuumCleanerType]'s cluster requirements.
-var typeRoboticVacuumCleaner = Type{
-	ID: RoboticVacuumCleanerID, Name: "RoboticVacuumCleaner", Revision: RoboticVacuumCleanerRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "M",
-			Mandatory:  true,
-			Definition: identifydef.Definition,
-		},
-		{
-			ID: 0x0054, Name: "RvcRunMode", Conformance: "M",
-			Mandatory:  true,
-			Definition: rvcrunmodedef.Definition,
-		},
-		{
-			ID: 0x0061, Name: "RvcOperationalState", Conformance: "M",
-			Mandatory: true,
-			Elements: []ElementRequirement{
-				{Element: schema.RequirementEvent, Name: "OperationCompletion", ID: 0x0001, Presence: PresenceMandatory},
+// typeRoboticVacuumCleaner is [RoboticVacuumCleanerType] in Matter 1.6, 1.7: revision 4.
+func typeRoboticVacuumCleaner(p *schema.VersionProfile) Type {
+	return Type{
+		ID: RoboticVacuumCleanerID, Name: "RoboticVacuumCleaner", Revision: 4,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "M",
+				Mandatory:  true,
+				Definition: identifydef.Definition(p),
 			},
-			Definition: rvcoperationalstatedef.Definition,
+			{
+				ID: 0x0054, Name: "RvcRunMode", Conformance: "M",
+				Mandatory:  true,
+				Definition: rvcrunmodedef.Definition(p),
+			},
+			{
+				ID: 0x0061, Name: "RvcOperationalState", Conformance: "M",
+				Mandatory: true,
+				Elements: []ElementRequirement{
+					{Element: schema.RequirementEvent, Name: "OperationCompletion", ID: 0x0001, Presence: PresenceMandatory},
+				},
+				Definition: rvcoperationalstatedef.Definition(p),
+			},
+			{
+				ID: 0x0055, Name: "RvcCleanMode", Conformance: "O",
+				Definition: rvccleanmodedef.Definition(p),
+			},
+			{
+				ID: 0x0150, Name: "ServiceArea", Conformance: "O",
+				Definition: serviceareadef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0055, Name: "RvcCleanMode", Conformance: "O",
-			Definition: rvccleanmodedef.Definition,
-		},
-		{
-			ID: 0x0150, Name: "ServiceArea", Conformance: "O",
-			Definition: serviceareadef.Definition,
-		},
-	},
+	}
 }
 
 // RoboticVacuumCleaner is an endpoint of the RoboticVacuumCleaner device type.

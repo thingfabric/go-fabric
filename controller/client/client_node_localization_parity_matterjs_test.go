@@ -28,6 +28,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestClientNodeTemperatureUnitWithoutSupportedListParity ports the
@@ -72,7 +73,7 @@ func TestClientNodeSendsConstraintBreakingWriteParity(t *testing.T) {
 	setup := func(t *testing.T) *clientPair {
 		t.Helper()
 		levels, zero := uint8(3), uint8(0)
-		sensor, err := device.NewContactSensor(context.Background(), device.Options{StableKey: endpoint.StringKey("sensor:1"), Name: "sensor:1"}, bscdef.Declare{
+		sensor, err := device.NewContactSensor(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("sensor:1"), Name: "sensor:1"}, bscdef.Declare{
 			Features: bscdef.FeatureSensitivityLevel,
 			Initial: bscdef.Patch{
 				SupportedSensitivityLevels: &levels,

@@ -24,9 +24,17 @@ import (
 // from the current enhanced hue and restores no colour. Otherwise a
 // running loop stops, every colour movement stops, the light switches to
 // the scene's mode and moves to its values over the transition time: the
-// saturation alone in the hue and saturation mode (the scene stores no
-// CurrentHue), x and y, the colour temperature, or enhanced hue and
-// saturation. A scene without the values of its mode changes nothing.
+// saturation in the hue and saturation mode, with the hue where the scene
+// has it, x and y, the colour temperature, or enhanced hue and saturation. A
+// scene without the values of its mode changes nothing.
+//
+// CurrentHue is a scene's value from Matter 1.7 on, which both of
+// connectedhomeip's servers apply with the saturation
+// (src/app/clusters/color-control-server/ColorControlCluster.cpp:387-391
+// HueSatColor, :1489-1491 StartHueAndSatTransition, and
+// codegen/color-control-server.cpp:244-250 finalHue, :310-315
+// moveToHueAndSaturation at 043d5633). A scene without it, one stored at 1.6 or added so, moves the
+// saturation alone, as at 1.6 (BD-Matter-Preview17-ColorScenes).
 //
 // A step the host's writer refuses ends the apply: the server rolls its
 // state back to where the recall started, as [ColorControlServer.MatterInvoke]
@@ -101,13 +109,20 @@ func (s *ColorControlServer) applyScene(ctx context.Context, values map[datatype
 
 // sceneColorMove returns the function that moves to the values of a colour
 // mode, nil when one of them is not in values. Mirrors matter.js
-// #sceneColorMove (ColorControlServer.ts:2017-2066 at 2fc8945be).
+// #sceneColorMove (ColorControlServer.ts:2017-2066 at 2fc8945be), which has
+// no scene with CurrentHue.
 func (s *ColorControlServer) sceneColorMove(mode ccdef.EnhancedColorModeEnum, values map[datatype.AttributeID]uint64, tenths float64) func(context.Context) error {
 	sat, hasSat := values[ccdef.AttrCurrentSaturation]
 	sat = min(sat, maxSaturationValue)
 	ehue, hasEHue := values[ccdef.AttrEnhancedCurrentHue]
+	hue, hasHue := values[ccdef.AttrCurrentHue]
 	switch mode {
 	case ColorModeHueSaturation:
+		if hasHue && hasSat {
+			return func(ctx context.Context) error {
+				return s.moveToHueAndSaturationLogic(ctx, float64(min(hue, maxHueValue)), float64(sat), tenths, false)
+			}
+		}
 		if hasSat {
 			return func(ctx context.Context) error { return s.moveToSaturationLogic(ctx, float64(sat), tenths) }
 		}

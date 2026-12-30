@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // InitialRequirement is an attribute a device's kit server lists and has
@@ -57,17 +58,23 @@ func (r InitialRequirement) String() string {
 // not measured: the error is that refusal, and New with the host's
 // declarations names what is still missing. No rows and no error: the
 // type's defaults answer every attribute they list (a nil type requires
-// nothing).
+// nothing). The rows are those of the type's Matter version.
 func (t *Type) RequiredInitial() ([]InitialRequirement, error) {
 	if t == nil {
 		return nil, nil
 	}
+	if t.Version == nil {
+		return nil, fmt.Errorf("%w: device type %s has no Matter version", ErrConfiguration, t.Name)
+	}
 	s := newSettings()
+	s.version = t.Version
 	s.key = "device.RequiredInitial:" + t.Name
 	s.logger = slog.New(slog.DiscardHandler)
 	s.clock = &deviceClock{}
 	s.skipInitialCheck = true
-	d, err := buildDevice(context.Background(), t.clone(), Options{StableKey: endpoint.StringKey(s.key), Logger: s.logger}, s)
+	d, err := buildDevice(context.Background(), t.clone(), Options{
+		StableKey: endpoint.StringKey(s.key), Logger: s.logger, Surface: surface.Policies{Version: surface.Version(t.Version.Line())},
+	}, s)
 	if err != nil {
 		return nil, fmt.Errorf("device: %s: the defaults do not build without declarations, nothing measured: %w", t.Name, err)
 	}
@@ -82,7 +89,7 @@ func (t *Type) RequiredInitial() ([]InitialRequirement, error) {
 func (d *Device) refusedInitial(ctx context.Context) []InitialRequirement {
 	var out []InitialRequirement
 	for _, r := range d.missingInitial(ctx) {
-		def := spec.Lookup(r.Cluster)
+		def := d.definitions().Cluster(r.Cluster)
 		if def == nil {
 			continue
 		}
@@ -210,7 +217,7 @@ func (d *Device) missingInitial(ctx context.Context) []InitialRequirement {
 		if d.hosted[id] {
 			continue
 		}
-		def := spec.Lookup(id)
+		def := d.definitions().Cluster(id)
 		for _, attr := range srv.MatterDescribe().Attributes {
 			if attr >= spec.AttrGeneratedCommandList || answersRead(ctx, srv, def, attr) {
 				continue

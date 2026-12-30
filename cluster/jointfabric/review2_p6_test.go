@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	jfadef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	dsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
@@ -181,7 +182,7 @@ func TestDatastoreIsFabricScopedState(t *testing.T) {
 func TestAdministratorFabricIndexAfterRemoval(t *testing.T) {
 	ctx := t.Context()
 	d := newStore(t, nil)
-	fx := newAdminFixture(t, AdministratorConfig{Datastore: d})
+	fx := newAdminFixture(t, AdministratorConfig{Version: versiontest.Profile(), Datastore: d})
 	anchor := newJFFabric(t, 4, adminCAT, anchorCAT)
 	fx.a.AttachNode(&fakeFabrics{
 		fabrics: []store.FabricRecord{fx.f.record(), anchor.record()},
@@ -223,9 +224,9 @@ func TestAdministratorFabricIndexAfterRemoval(t *testing.T) {
 func TestAdministratorFabricIndexAfterRestart(t *testing.T) {
 	ctx := t.Context()
 	st := &memStore{}
-	d, err := NewDatastore(ctx, DatastoreConfig{Store: st, Key: "dev"})
+	d, err := NewDatastore(ctx, DatastoreConfig{Version: versiontest.Profile(), Store: st, Key: "dev"})
 	mustOK(t, err)
-	fx := newAdminFixture(t, AdministratorConfig{Datastore: d})
+	fx := newAdminFixture(t, AdministratorConfig{Version: versiontest.Profile(), Datastore: d})
 	anchor := newJFFabric(t, 4, adminCAT, anchorCAT)
 	table := &fakeFabrics{
 		fabrics: []store.FabricRecord{fx.f.record(), anchor.record()},
@@ -236,21 +237,21 @@ func TestAdministratorFabricIndexAfterRestart(t *testing.T) {
 	if got := fx.a.administratorFabricIndex(); got != 4 {
 		t.Fatalf("before the restart: %d", got)
 	}
-	d2, err := NewDatastore(ctx, DatastoreConfig{Store: st, Key: "dev"})
+	d2, err := NewDatastore(ctx, DatastoreConfig{Version: versiontest.Profile(), Store: st, Key: "dev"})
 	mustOK(t, err)
-	a2, err := NewAdministrator(AdministratorConfig{Datastore: d2})
+	a2, err := NewAdministrator(AdministratorConfig{Version: versiontest.Profile(), Datastore: d2})
 	mustOK(t, err)
 	a2.AttachNode(table, fx.window)
 	if got := a2.administratorFabricIndex(); got != 4 {
 		t.Fatalf("after the restart: AdministratorFabricIndex %d, datastore anchor %d", got, d2.AnchorFabricIndex())
 	}
-	a3, err := NewAdministrator(AdministratorConfig{Datastore: d2})
+	a3, err := NewAdministrator(AdministratorConfig{Version: versiontest.Profile(), Datastore: d2})
 	mustOK(t, err)
 	a3.AttachNode(&fakeFabrics{fabrics: []store.FabricRecord{fx.f.record()}, ids: map[uint8]store.IdentityRecord{3: {NOC: fx.f.noc}}}, fx.window)
 	if got := a3.administratorFabricIndex(); got != 0 {
 		t.Fatalf("the anchor fabric gone: AdministratorFabricIndex %d", got)
 	}
-	a4, err := NewAdministrator(AdministratorConfig{})
+	a4, err := NewAdministrator(AdministratorConfig{Version: versiontest.Profile()})
 	mustOK(t, err)
 	a4.AttachNode(table, fx.window)
 	if got := a4.administratorFabricIndex(); got != 4 {
@@ -265,11 +266,11 @@ func TestAdministratorFabricIndexAfterRestart(t *testing.T) {
 func TestRemovalReachesTheDatastoreIdempotently(t *testing.T) {
 	ctx := t.Context()
 	st := &switchStore{}
-	d, err := NewDatastore(ctx, DatastoreConfig{Store: st, Key: "dev"})
+	d, err := NewDatastore(ctx, DatastoreConfig{Version: versiontest.Profile(), Store: st, Key: "dev"})
 	mustOK(t, err)
 	mustOK(t, d.SetAnchorFabricIndex(ctx, 4))
 	mustOK(t, d.AddPendingNode(ctx, 9, "n"))
-	fx := newAdminFixture(t, AdministratorConfig{Datastore: d})
+	fx := newAdminFixture(t, AdministratorConfig{Version: versiontest.Profile(), Datastore: d})
 	if err := fx.a.MatterDropFabric(ctx, 4); err != nil {
 		t.Fatalf("MatterDropFabric: %v", err)
 	}
@@ -310,7 +311,7 @@ func TestRefreshEndsOnARefusedSave(t *testing.T) {
 	r := &refreshSync{trackingSync: newTrackingSync()}
 	r.endpointsToFetch = []dsdef.DatastoreEndpointEntryStruct{{EndpointId: 1}}
 	st := &switchStore{}
-	d, err := NewDatastore(ctx, DatastoreConfig{Sync: r, Store: st, Key: "dev"})
+	d, err := NewDatastore(ctx, DatastoreConfig{Version: versiontest.Profile(), Sync: r, Store: st, Key: "dev"})
 	mustOK(t, err)
 	mustOK(t, d.AddPendingNode(ctx, 5, "n"))
 	st.fmu.Lock()
@@ -443,7 +444,7 @@ func (r *parkingReach) ReadAdministratorFabricIndex(ctx context.Context, p jfade
 // a first announcement and a second began, the first one's end does not
 // cancel the second.
 func TestAnnouncementClearsOnlyItsOwn(t *testing.T) {
-	fx := newAdminFixture(t, AdministratorConfig{})
+	fx := newAdminFixture(t, AdministratorConfig{Version: versiontest.Profile()})
 	r := &parkingReach{
 		fakeReach: &fakeReach{f: fx.f, adminIndex: 3},
 		entered:   []chan struct{}{make(chan struct{}), make(chan struct{})},
@@ -534,9 +535,9 @@ func attrIDs() map[datatype.AttributeID]bool {
 func TestAnchorIsRecordedBeforeTheAttribute(t *testing.T) {
 	ctx := t.Context()
 	st := &switchStore{}
-	d, err := NewDatastore(ctx, DatastoreConfig{Store: st, Key: "dev"})
+	d, err := NewDatastore(ctx, DatastoreConfig{Version: versiontest.Profile(), Store: st, Key: "dev"})
 	mustOK(t, err)
-	fx := newAdminFixture(t, AdministratorConfig{Datastore: d})
+	fx := newAdminFixture(t, AdministratorConfig{Version: versiontest.Profile(), Datastore: d})
 	anchor := newJFFabric(t, 4, adminCAT, anchorCAT)
 	table := &fakeFabrics{
 		fabrics: []store.FabricRecord{fx.f.record(), anchor.record()},
@@ -567,7 +568,7 @@ func TestAnchoredDatastoreIsNeverRepointed(t *testing.T) {
 	ctx := t.Context()
 	d := newStore(t, nil)
 	mustOK(t, d.SetAnchorFabricIndex(ctx, 4))
-	fx := newAdminFixture(t, AdministratorConfig{Datastore: d})
+	fx := newAdminFixture(t, AdministratorConfig{Version: versiontest.Profile(), Datastore: d})
 	old := newJFFabric(t, 4, adminCAT, anchorCAT)
 	other := newJFFabric(t, 5, adminCAT, anchorCAT)
 	fx.a.AttachNode(&fakeFabrics{
@@ -578,7 +579,7 @@ func TestAnchoredDatastoreIsNeverRepointed(t *testing.T) {
 	if got := fx.a.administratorFabricIndex(); got != 4 || d.AnchorFabricIndex() != 4 {
 		t.Fatalf("anchor held: AdministratorFabricIndex %d, datastore anchor %d", got, d.AnchorFabricIndex())
 	}
-	a2, err := NewAdministrator(AdministratorConfig{Datastore: d})
+	a2, err := NewAdministrator(AdministratorConfig{Version: versiontest.Profile(), Datastore: d})
 	mustOK(t, err)
 	a2.AttachNode(&fakeFabrics{
 		fabrics: []store.FabricRecord{fx.f.record(), other.record()},
@@ -595,7 +596,7 @@ func TestAnchoredDatastoreIsNeverRepointed(t *testing.T) {
 func TestFailedWipeStaysWiped(t *testing.T) {
 	ctx := t.Context()
 	st := &switchStore{}
-	d, err := NewDatastore(ctx, DatastoreConfig{Store: st, Key: "dev"})
+	d, err := NewDatastore(ctx, DatastoreConfig{Version: versiontest.Profile(), Store: st, Key: "dev"})
 	mustOK(t, err)
 	mustOK(t, d.SetAnchorFabricIndex(ctx, 4))
 	mustOK(t, d.AddPendingNode(ctx, 9, "n"))
@@ -612,7 +613,7 @@ func TestFailedWipeStaysWiped(t *testing.T) {
 	st.fail = false
 	st.fmu.Unlock()
 	mustOK(t, d.SetFriendlyName(ctx, "x"))
-	d2, err := NewDatastore(ctx, DatastoreConfig{Store: st, Key: "dev"})
+	d2, err := NewDatastore(ctx, DatastoreConfig{Version: versiontest.Profile(), Store: st, Key: "dev"})
 	mustOK(t, err)
 	if len(d2.NodeList()) != 0 || d2.AnchorFabricIndex() != 0 {
 		t.Fatal("the next change did not save the wipe")
@@ -667,7 +668,7 @@ func refusingWipe(t *testing.T) (*Datastore, *switchStore) {
 	t.Helper()
 	ctx := t.Context()
 	st := &switchStore{}
-	d, err := NewDatastore(ctx, DatastoreConfig{Store: st, Key: "dev"})
+	d, err := NewDatastore(ctx, DatastoreConfig{Version: versiontest.Profile(), Store: st, Key: "dev"})
 	mustOK(t, err)
 	mustOK(t, d.SetAnchorFabricIndex(ctx, 4))
 	mustOK(t, d.AddPendingNode(ctx, 9, "n"))
@@ -701,7 +702,7 @@ func TestRefusedWipeSurvivesLaterRefusedSaves(t *testing.T) {
 	})
 	t.Run("the administrator's forward", func(t *testing.T) {
 		d, _ := refusingWipe(t)
-		fx := newAdminFixture(t, AdministratorConfig{Datastore: d})
+		fx := newAdminFixture(t, AdministratorConfig{Version: versiontest.Profile(), Datastore: d})
 		if err := fx.a.MatterDropFabric(ctx, 4); !errors.Is(err, ErrStore) {
 			t.Fatalf("MatterDropFabric over a refusing store: %v", err)
 		}
@@ -717,7 +718,7 @@ func TestRefusedWipeSurvivesLaterRefusedSaves(t *testing.T) {
 		st.fail = false
 		st.fmu.Unlock()
 		mustOK(t, d.SetFriendlyName(ctx, "y"))
-		d2, err := NewDatastore(ctx, DatastoreConfig{Store: st, Key: "dev"})
+		d2, err := NewDatastore(ctx, DatastoreConfig{Version: versiontest.Profile(), Store: st, Key: "dev"})
 		mustOK(t, err)
 		wiped(t, d2, "the store took a save")
 	})
@@ -731,10 +732,10 @@ func TestEveryAttributeIsWithheld(t *testing.T) {
 	ctx := t.Context()
 	d := newStore(t, nil)
 	mustOK(t, d.SetAnchorFabricIndex(ctx, 1))
-	if len(dsdef.Definition.Attributes) != len(allAttrs) || len(allAttrs) == 0 {
-		t.Fatalf("definition %d attributes, allAttrs %d", len(dsdef.Definition.Attributes), len(allAttrs))
+	if len(dsdef.Definition(versiontest.Profile()).Attributes) != len(d.allAttrs()) || len(d.allAttrs()) == 0 {
+		t.Fatalf("definition %d attributes, allAttrs %d", len(dsdef.Definition(versiontest.Profile()).Attributes), len(d.allAttrs()))
 	}
-	for _, a := range dsdef.Definition.Attributes {
+	for _, a := range dsdef.Definition(versiontest.Profile()).Attributes {
 		got, ok := d.MatterRead(peerOf(2), a.ID)
 		want, known := withheld(a.ID)
 		if !ok || !known || !reflect.DeepEqual(got, want) {
@@ -779,7 +780,7 @@ func TestAnchorChangeReportsEveryAttribute(t *testing.T) {
 func TestAReusedIndexIsNotTheAnchor(t *testing.T) {
 	ctx := t.Context()
 	st := &memStore{}
-	d, err := NewDatastore(ctx, DatastoreConfig{Store: st, Key: "dev"})
+	d, err := NewDatastore(ctx, DatastoreConfig{Version: versiontest.Profile(), Store: st, Key: "dev"})
 	mustOK(t, err)
 	d.AttachNode(tableOf(4, 0xA), nil)
 	mustOK(t, d.SetAnchorFabricIndex(ctx, 4))
@@ -789,7 +790,7 @@ func TestAReusedIndexIsNotTheAnchor(t *testing.T) {
 	}
 
 	// Restart: index 4 now holds a fabric of another root.
-	d2, err := NewDatastore(ctx, DatastoreConfig{Store: st, Key: "dev"})
+	d2, err := NewDatastore(ctx, DatastoreConfig{Version: versiontest.Profile(), Store: st, Key: "dev"})
 	mustOK(t, err)
 	d2.AttachNode(tableOf(4, 0xB), nil)
 	if len(d2.NodeList()) != 0 || d2.AnchorFabricIndex() != 0 {
@@ -925,7 +926,7 @@ func TestIdentityAdoptionReports(t *testing.T) {
 	}
 
 	st := &switchStore{}
-	d2, err := NewDatastore(ctx, DatastoreConfig{Store: st, Key: "dev"})
+	d2, err := NewDatastore(ctx, DatastoreConfig{Version: versiontest.Profile(), Store: st, Key: "dev"})
 	mustOK(t, err)
 	mustOK(t, d2.SetAnchorFabricIndex(ctx, 4))
 	st.fmu.Lock()

@@ -40,7 +40,7 @@ func TestRawOfferReachesTheCameraWhole(t *testing.T) {
 		t.Helper()
 		f := newPSFixture()
 		f.respond = func(string) (any, error) { return answer, nil }
-		return f, &Provider{s: f.svc, t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}
+		return f, &Provider{s: f.svc, node: cmdErrNode(t), t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}
 	}
 	sent := func(t *testing.T, f *psFixture) spec.Encodable {
 		t.Helper()

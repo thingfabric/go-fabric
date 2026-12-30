@@ -14,37 +14,37 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// SoilSensor device type identity: 0x0045, revision 1.
-const (
-	SoilSensorID       datatype.DeviceTypeID = 0x0045
-	SoilSensorRevision uint16                = 1
-)
+// SoilSensorID is the id of the SoilSensor device type.
+const SoilSensorID datatype.DeviceTypeID = 0x0045
 
-// SoilSensorType returns the SoilSensor device type, matter.js's packages/node/src/devices/soil-sensor.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#soilsensor. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func SoilSensorType() *Type { return typeSoilSensor.clone() }
+// SoilSensorType returns the SoilSensor device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/soil-sensor.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#soilsensor. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func SoilSensorType(p *schema.VersionProfile) *Type { return typeAt(p, SoilSensorID) }
 
-// typeSoilSensor holds [SoilSensorType]'s cluster requirements.
-var typeSoilSensor = Type{
-	ID: SoilSensorID, Name: "SoilSensor", Revision: SoilSensorRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "M",
-			Mandatory:  true,
-			Definition: identifydef.Definition,
+// typeSoilSensor is [SoilSensorType] in Matter 1.6, 1.7: revision 1.
+func typeSoilSensor(p *schema.VersionProfile) Type {
+	return Type{
+		ID: SoilSensorID, Name: "SoilSensor", Revision: 1,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "M",
+				Mandatory:  true,
+				Definition: identifydef.Definition(p),
+			},
+			{
+				ID: 0x0430, Name: "SoilMeasurement", Conformance: "M",
+				Mandatory:  true,
+				Definition: soilmeasurementdef.Definition(p),
+			},
+			{
+				ID: 0x0402, Name: "TemperatureMeasurement", Conformance: "O",
+				Definition: temperaturemeasurementdef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0430, Name: "SoilMeasurement", Conformance: "M",
-			Mandatory:  true,
-			Definition: soilmeasurementdef.Definition,
-		},
-		{
-			ID: 0x0402, Name: "TemperatureMeasurement", Conformance: "O",
-			Definition: temperaturemeasurementdef.Definition,
-		},
-	},
+	}
 }
 
 // SoilSensor is an endpoint of the SoilSensor device type.

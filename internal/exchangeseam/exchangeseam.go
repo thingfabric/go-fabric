@@ -45,6 +45,9 @@
 // on exchange.Config, and the packages above read it here rather than
 // through an exported accessor — a consumer configures the tracer, it
 // never needs to read it back.
+//
+// The fifth is a session's cipher, for a test that reads the wire: with it
+// the test decrypts what an in-memory network carried to the session.
 package exchangeseam
 
 import (
@@ -121,6 +124,9 @@ var (
 	// port of the exchange's manager, for a handler that holds only the
 	// exchange a peer opened.
 	ExchangeTracer any
+	// SecureChannel is func(*exchange.Session) *channel.Session: the
+	// session's cipher, nil on the unsecured session. TESTING ONLY.
+	SecureChannel any
 )
 
 // ContactAttempt is one operational contact attempt of a peer set: the

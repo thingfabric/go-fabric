@@ -11,6 +11,7 @@ import (
 	"time"
 
 	gddef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/onoff"
@@ -55,7 +56,7 @@ type fixture struct {
 func newFixture(t *testing.T, features onoffdef.Feature, initial onoffdef.Patch) *fixture {
 	t.Helper()
 	f := &fixture{t: t, clock: newFakeClock(), sink: &recSink{}}
-	srv, err := onoff.New(onoff.Config{Features: features, Sink: f.sink, Initial: initial, TimeSource: f.clock})
+	srv, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: features, Sink: f.sink, Initial: initial, TimeSource: f.clock})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -168,7 +169,7 @@ func TestStartUpOnOff(t *testing.T) {
 				}
 				initial.StartUpOnOff = &startUp
 			}
-			cfg := onoff.Config{Features: c.feat, Initial: initial, TimeSource: newFakeClock(), Bridged: c.bridged}
+			cfg := onoff.Config{Version: versiontest.Profile(), Features: c.feat, Initial: initial, TimeSource: newFakeClock(), Bridged: c.bridged}
 			if c.boot != nil {
 				b := *c.boot
 				cfg.BootReason = func() gddef.BootReasonEnum { return b }
@@ -418,7 +419,7 @@ func TestFeatureGatedCommands(t *testing.T) {
 	if _, ok := plain.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), onoffdef.AttrGlobalSceneControl); ok {
 		t.Error("GlobalSceneControl served without LT")
 	}
-	if _, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting | onoffdef.FeatureOffOnly}); !errors.Is(err, onoff.ErrInvalidConfig) {
+	if _, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting | onoffdef.FeatureOffOnly}); !errors.Is(err, onoff.ErrInvalidConfig) {
 		t.Errorf("LT | OFFONLY accepted: %v", err)
 	}
 }
@@ -466,10 +467,10 @@ func TestHostSet(t *testing.T) {
 // TestInitialRejected: an initial value outside the model is refused.
 func TestInitialRejected(t *testing.T) {
 	t.Parallel()
-	if _, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Initial: onoffdef.Patch{StartUpOnOff: new(spec.ValueOf(onoffdef.StartUpOnOffEnum(7)))}}); !errors.Is(err, onoff.ErrInvalidConfig) {
+	if _, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting, Initial: onoffdef.Patch{StartUpOnOff: new(spec.ValueOf(onoffdef.StartUpOnOffEnum(7)))}}); !errors.Is(err, onoff.ErrInvalidConfig) {
 		t.Errorf("StartUpOnOff 7 accepted: %v", err)
 	}
-	if _, err := onoff.New(onoff.Config{Initial: onoffdef.Patch{OnTime: new(uint16(1))}}); !errors.Is(err, onoff.ErrInvalidConfig) {
+	if _, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Initial: onoffdef.Patch{OnTime: new(uint16(1))}}); !errors.Is(err, onoff.ErrInvalidConfig) {
 		t.Errorf("OnTime without LT accepted: %v", err)
 	}
 }
@@ -477,7 +478,7 @@ func TestInitialRejected(t *testing.T) {
 // TestWallClock exercises the default clock: a one-tick countdown ends.
 func TestWallClock(t *testing.T) {
 	t.Parallel()
-	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting})
+	srv, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -512,7 +513,7 @@ func (s statusSink) SetOnOff(context.Context, bool) error { return s.err }
 // docs/guides/ports.md).
 func TestSinkStatusPassesThrough(t *testing.T) {
 	t.Parallel()
-	srv, err := onoff.New(onoff.Config{Sink: statusSink{err: contract.StatusError{Status: contract.StatusBusy, Message: "relay cooling down"}}, TimeSource: newFakeClock()})
+	srv, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Sink: statusSink{err: contract.StatusError{Status: contract.StatusBusy, Message: "relay cooling down"}}, TimeSource: newFakeClock()})
 	if err != nil {
 		t.Fatal(err)
 	}

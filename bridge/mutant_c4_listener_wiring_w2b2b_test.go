@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -140,7 +141,7 @@ func assembleW2B2b(t *testing.T, sources ...contract.EndpointSource) *endpoint.T
 // test is called on it directly.
 func unstartedBridgeW2B2b(t *testing.T) *Bridge {
 	t.Helper()
-	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -171,7 +172,7 @@ func TestMeasurementWiringPicksTheNotifierThatCoversPathsW2B2b(t *testing.T) {
 	}
 
 	b := unstartedBridgeW2B2b(t)
-	b.wireMeasurementListeners(subscription.NewManager(subscription.Config{}, nil), topo)
+	b.wireMeasurementListeners(subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil), topo)
 
 	if v, _ := covering.counts(); v != 1 {
 		t.Errorf("the notifying source beside a silent measurement was registered %d times, want 1", v)
@@ -213,12 +214,12 @@ func TestRootChangeNotifierIsNotWiredTwiceW2B2b(t *testing.T) {
 	t.Parallel()
 	b := unstartedBridgeW2B2b(t)
 	onRoot, onBare := &registrationsW2B2b{}, &registrationsW2B2b{}
-	root := &endpoint.Endpoint{ID: 0}
+	root := &endpoint.Endpoint{Version: versiontest.Profile(), ID: 0}
 	root.PublishClusterServers([]contract.ClusterServer{notifyingServerW2B2b{plainServerW2B2b{id: 0xFFF4, reportable: []datatype.AttributeID{0}}, onRoot}})
-	bare := &endpoint.Endpoint{ID: 5}
+	bare := &endpoint.Endpoint{Version: versiontest.Profile(), ID: 5}
 	bare.PublishClusterServers([]contract.ClusterServer{notifyingServerW2B2b{plainServerW2B2b{id: 0xFFF4, reportable: []datatype.AttributeID{0}}, onBare}})
 
-	b.wireAttributeNotifiers(&listenerSet{}, subscription.NewManager(subscription.Config{}, nil), &endpoint.Topology{Endpoints: []*endpoint.Endpoint{root, bare}})
+	b.wireAttributeNotifiers(&listenerSet{}, subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil), &endpoint.Topology{Version: versiontest.Profile(), Endpoints: []*endpoint.Endpoint{root, bare}})
 	if _, a := onRoot.counts(); a != 0 {
 		t.Errorf("the root's change notifier was subscribed for attribute changes %d times, want 0", a)
 	}
@@ -241,7 +242,7 @@ func TestReportServerChangeMarksAndAdvancesW2B2b(t *testing.T) {
 	hooks := 0
 	b.SetOnAttributeChange(func(context.Context, datatype.EndpointNumber, datatype.ClusterID, contract.Change) { hooks++ })
 	spy := &reachAttrReporterSpy{}
-	mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
+	mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, spy.report, nil)
 	if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 		FabricIndex: 1, PeerNodeID: 0x10, SessionID: 1, MaxIntervalCeiling: 60,
 		AttributePaths: []im.ConcreteAttributePath{{HasEndpoint: true, Endpoint: ep.ID, HasCluster: true, Cluster: cluster}},

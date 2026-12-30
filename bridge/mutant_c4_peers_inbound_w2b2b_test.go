@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -125,7 +126,7 @@ func TestReestablishStopsAtABlockMidwayW2B2b(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		mgr := subscription.NewManager(subscription.Config{}, nil)
+		mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 		b.AttachSubscriptionManager(mgr)
 		var (
 			mu     sync.Mutex
@@ -171,6 +172,7 @@ func TestSigma3WaitTreatsZeroActiveAsDefaultW2B2b(t *testing.T) {
 	t.Parallel()
 	unset := unstartedBridgeW2B2b(t)
 	set, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{
+		Version:          versiontest.Profile(),
 		Listen:           "127.0.0.1:0",
 		SessionIntervals: sessionparams.Intervals{Active: mrp.SessionActiveIntervalDefault},
 	}, nil)

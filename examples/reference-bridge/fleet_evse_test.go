@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagementmode"
 	"thingfabric.dev/go-fabric/cluster/spec/energyevsemode"
@@ -22,7 +23,6 @@ import (
 	psdef "thingfabric.dev/go-fabric/cluster/spec/powersource"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // TestEvseHasItsParts: the charger advertises EnergyEvse (0x050C) with
@@ -35,7 +35,7 @@ func TestEvseHasItsParts(t *testing.T) {
 		deviceTypeEnergyEvse: "EnergyEvse", deviceTypeDeviceEnergyManagement: "DeviceEnergyManagement",
 		deviceTypeElectricalSensor: "ElectricalSensor", deviceTypePowerSource: "PowerSource",
 	} {
-		if name, _ := schema.DeviceTypeName(datatype.DeviceTypeID(id)); name != want {
+		if name, _ := versiontest.Profile().DeviceTypeName(datatype.DeviceTypeID(id)); name != want {
 			t.Errorf("device type 0x%04X is %q in the snapshot, want %q", id, name, want)
 		}
 	}
@@ -100,7 +100,7 @@ func fire(t *testing.T, e *demoEvse, trigger uint64) {
 func TestEvseTriggerSession(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		e := newDemoEvse("test charger")
+		e := newDemoEvse(defaultVersion, "test charger")
 		e.build()
 		s := e.evse
 		fire(t, e, triggerEvseBasicFunctionality)
@@ -147,7 +147,7 @@ func TestEvseTriggerSession(t *testing.T) {
 // reports no SoC (TC_EEVSE_2_3.py steps 11-11d).
 func TestEvseChargingSchedule(t *testing.T) {
 	t.Parallel()
-	e := newDemoEvse("test charger")
+	e := newDemoEvse(defaultVersion, "test charger")
 	e.now = func() time.Time { return time.Date(2026, 10, 12, 10, 0, 0, 0, time.Local) }
 	e.build()
 	s := e.evse
@@ -204,8 +204,8 @@ func TestEvseChargingSchedule(t *testing.T) {
 // them.
 func TestDemTriggers(t *testing.T) {
 	t.Parallel()
-	e := newDemoEvse("test charger")
-	if _, err := e.device(t.Context(), bridged("evse", e.name)); err != nil {
+	e := newDemoEvse(defaultVersion, "test charger")
+	if _, err := e.device(t.Context(), bridged(at16, "evse", e.name)); err != nil {
 		t.Fatal(err)
 	}
 	d := e.dem.server()

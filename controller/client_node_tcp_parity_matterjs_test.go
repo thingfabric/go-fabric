@@ -37,6 +37,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
+	"thingfabric.dev/go-fabric/surface"
 	"thingfabric.dev/go-fabric/transport/route"
 )
 
@@ -66,7 +67,7 @@ func newTCPPair(t *testing.T, ctl fabrictest.ControllerOptions, deviceTCP bool) 
 func newTCPPairWith(t *testing.T, ctl fabrictest.ControllerOptions, deviceTCP *node.TCPConfig) *tcpPair {
 	t.Helper()
 	site := fabrictest.NewSite(t, fabrictest.Options{Loopback: true})
-	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("ep1"), Name: "ep1"})
+	light, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("ep1"), Name: "ep1"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -30,6 +30,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/sqlitestore"
 	"thingfabric.dev/go-fabric/groups"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
@@ -54,6 +55,7 @@ func TestHostTopology(t *testing.T) {
 	}
 	cfg := minimalConfig(db)
 	asm, err := endpoint.New(sqlitestore.New(db), endpoint.Config{
+		Version:  versiontest.Profile(),
 		VendorID: cfg.ProductDescription.VendorID, ProductID: cfg.ProductDescription.ProductID,
 	}, slog.New(slog.DiscardHandler))
 	if err != nil {

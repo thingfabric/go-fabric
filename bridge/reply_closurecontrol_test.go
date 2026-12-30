@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -26,7 +27,7 @@ import (
 // read from the generated definition.
 func closureStateField(t *testing.T, name string) uint32 {
 	t.Helper()
-	fields := closuredef.Definition.Attribute(closuredef.AttrOverallCurrentState).Type.Struct.Fields
+	fields := closuredef.Definition(versiontest.Profile()).Attribute(closuredef.AttrOverallCurrentState).Type.Struct.Fields
 	if i := slices.IndexFunc(fields, func(f spec.Field) bool { return f.Name == name }); i >= 0 {
 		return fields[i].ID
 	}

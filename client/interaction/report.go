@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 	"unsafe"
 
@@ -18,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -92,6 +94,11 @@ type Report struct {
 	// session matter.js takes the peer from and hands to reportStarted
 	// (ClientSubscriptionHandler.ts:89, :112-114).
 	Session *exchange.Session
+	// Version is the profile of the Matter version the peer's data is
+	// described in ([Interaction.PeerVersion]): [Report.Values] hands its
+	// definition on. A node's report has the node's, a version the report
+	// itself states included.
+	Version *schema.VersionProfile
 	// Attributes are the attribute values, in report order; [Report.Values]
 	// collects one cluster's for the generated <cluster>def.StateFrom.
 	Attributes []AttributeData
@@ -107,15 +114,17 @@ type Report struct {
 // Values returns the values the report carries for one cluster of one
 // endpoint, by attribute id — the input of a generated
 // <cluster>def.StateFrom. A later value of an attribute replaces an
-// earlier one; a report without the cluster gives empty values.
+// earlier one; a report without the cluster gives empty values. The values
+// carry the cluster's definition of the report's Version.
 func (r *Report) Values(endpoint datatype.EndpointNumber, cluster datatype.ClusterID) spec.AttributeValues {
-	v := spec.AttributeValues{}
+	v := spec.AttributeValues{Nodes: map[datatype.AttributeID]spec.Node{}}
 	if r == nil {
 		return v
 	}
+	v.Cluster = spec.DefinitionsOf(r.Version).Cluster(cluster)
 	for i := range r.Attributes {
 		if a := &r.Attributes[i]; a.Path.Endpoint == endpoint && a.Path.Cluster == cluster {
-			v[a.Path.Attribute] = a.Value
+			v.Nodes[a.Path.Attribute] = a.Value
 		}
 	}
 	return v
@@ -158,8 +167,31 @@ type assembler struct {
 	chunks   int
 }
 
-func newAssembler(log *slog.Logger) *assembler {
-	return &assembler{report: &Report{}, log: log}
+// newAssembler collects a report that arrives over session from a peer
+// described in version.
+func newAssembler(session *exchange.Session, version *schema.VersionProfile, log *slog.Logger) *assembler {
+	return &assembler{report: &Report{Session: session, Version: version}, log: log}
+}
+
+// modelOf is the version whose model says how a request for an element is
+// sent: the peer's when has says it knows the element, else the newest served
+// one that does. What a host asks for is sent whatever the peer's version; an
+// element of a newer version is timed, or large, as that version states it.
+func modelOf(peer *schema.VersionProfile, has func(*schema.VersionProfile) bool) *schema.VersionProfile {
+	if has(peer) {
+		return peer
+	}
+	for _, p := range slices.Backward(schema.VersionProfiles()) {
+		if has(p) {
+			return p
+		}
+	}
+	return peer
+}
+
+// commandModel is [modelOf] a request command.
+func commandModel(peer *schema.VersionProfile, cluster datatype.ClusterID, command datatype.CommandID) *schema.VersionProfile {
+	return modelOf(peer, func(p *schema.VersionProfile) bool { _, ok := p.CommandName(cluster, command); return ok })
 }
 
 // add takes one DataReport chunk — InputChunk (InputChunk.ts:169-175 at 2fc8945be): the attributes,

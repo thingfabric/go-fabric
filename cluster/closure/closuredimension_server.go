@@ -20,6 +20,8 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Parts of this file are ported from connectedhomeip:
@@ -98,6 +100,9 @@ const positionQuietInterval = 5 * time.Second
 
 // DimensionConfig carries the construction parameters.
 type DimensionConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Features is the FeatureMap: PS, LT or both, the rest with PS.
 	Features cd.Feature
 	// Handler carries out SetTarget and Step; required.
@@ -146,6 +151,9 @@ var (
 // ClosureDimension. The lists, globals and privileges are the embedded
 // [specserver.Elements]'s.
 type DimensionServer struct {
+	// profile is the Matter version the server is built at.
+	profile *schema.VersionProfile
+
 	*specserver.Elements
 	cluster.AttributeChanges
 	// held routes MatterInvoke through [specserver.InvokeHeld] — the request
@@ -176,12 +184,15 @@ var (
 
 // NewDimension builds a ClosureDimension server.
 func NewDimension(cfg DimensionConfig) (*DimensionServer, error) {
+	if err := versiondef.Check(cfg.Version, "closure.DimensionConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Handler == nil {
 		return nil, ErrNoDimensionHandler
 	}
 	cfg.Clock = clock.Or(cfg.Clock)
-	s := &DimensionServer{cfg: cfg}
-	srv, err := newHeld(cd.Definition, specserver.Selection{Features: uint32(cfg.Features)}, specserver.LocalRead(s), s.invoke)
+	s := &DimensionServer{profile: cfg.Version, cfg: cfg}
+	srv, err := newHeld(cd.Definition(cfg.Version), specserver.Selection{Features: uint32(cfg.Features)}, specserver.LocalRead(s), s.invoke)
 	if err != nil {
 		return nil, fmt.Errorf("closure: %w", err)
 	}
@@ -257,11 +268,11 @@ func (s *DimensionServer) checkFixed() error {
 		def     *spec.Enum
 		v       uint8
 	}{
-		{cd.FeatureUnit, cd.ClosureUnitEnumDef, uint8(c.Unit)},
-		{cd.FeatureTranslation, cd.TranslationDirectionEnumDef, uint8(c.TranslationDirection)},
-		{cd.FeatureRotation, cd.RotationAxisEnumDef, uint8(c.RotationAxis)},
-		{cd.FeatureRotation, cd.OverflowEnumDef, uint8(c.Overflow)},
-		{cd.FeatureModulation, cd.ModulationTypeEnumDef, uint8(c.ModulationType)},
+		{cd.FeatureUnit, cd.ClosureUnitEnumDef(s.profile), uint8(c.Unit)},
+		{cd.FeatureTranslation, cd.TranslationDirectionEnumDef(s.profile), uint8(c.TranslationDirection)},
+		{cd.FeatureRotation, cd.RotationAxisEnumDef(s.profile), uint8(c.RotationAxis)},
+		{cd.FeatureRotation, cd.OverflowEnumDef(s.profile), uint8(c.Overflow)},
+		{cd.FeatureModulation, cd.ModulationTypeEnumDef(s.profile), uint8(c.ModulationType)},
 	}
 	for _, e := range enums {
 		if s.has(e.feature) && !s.EnumSupported(e.def, uint64(e.v)) {
@@ -333,7 +344,7 @@ func (s *DimensionServer) checkState(st cd.DimensionStateStruct, target bool) er
 		if !s.has(cd.FeatureSpeed) {
 			return dimInvalid("Speed without Speed")
 		}
-		if !s.EnumSupported(cd.ThreeLevelAutoEnumDef, uint64(*st.Speed)) {
+		if !s.EnumSupported(cd.ThreeLevelAutoEnumDef(s.profile), uint64(*st.Speed)) {
 			return dimInvalid("Speed %d", *st.Speed)
 		}
 	}
@@ -463,7 +474,7 @@ func (s *DimensionServer) MatterWrite(ctx context.Context, attrID datatype.Attri
 	if err != nil {
 		return nil, err
 	}
-	if err := s.veto.Check(ctx, attrID, spec.Stored(cd.Definition.Attribute(attrID).Type, v)); err != nil {
+	if err := s.veto.Check(ctx, attrID, spec.Stored(cd.Definition(s.profile).Attribute(attrID).Type, v)); err != nil {
 		return nil, err
 	}
 	return nil, nil
@@ -482,15 +493,34 @@ func (s *DimensionServer) MatterInvoke(ctx context.Context, cmdID datatype.Comma
 
 // invoke is the server's own SetTarget and Step, which [specserver.InvokeHeld]
 // runs when the host registered no handler.
+//
+// GroupedSetTarget and GroupedStep, which a version that has them demands
+// without Access, are SetTarget and Step under another id, a host's handler of
+// those included. Mirrors connectedhomeip
+// src/app/clusters/closure-dimension-server/ClosureDimensionCluster.cpp:202-211
+// (GroupedSetTarget, GroupedStep) at 043d5633.
 func (s *DimensionServer) invoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
-	if cmdID == cd.CmdSetTarget {
+	switch cmdID {
+	case cd.CmdSetTarget:
 		req, ok := dimRequest[cd.SetTargetRequest](fields)
 		if !ok {
 			return nil, spec.Errorf(contract.StatusInvalidCommand, "closure: SetTarget fields %T", fields)
 		}
 		return nil, s.setTarget(ctx, req)
+	case cd.CmdGroupedSetTarget:
+		req, ok := dimRequest[cd.GroupedSetTargetRequest](fields)
+		if !ok {
+			return nil, spec.Errorf(contract.StatusInvalidCommand, "closure: GroupedSetTarget fields %T", fields)
+		}
+		return specserver.InvokeHeld(ctx, &s.held, cd.CmdSetTarget, cd.SetTargetRequest(req))
+	case cd.CmdGroupedStep:
+		req, ok := dimRequest[cd.GroupedStepRequest](fields)
+		if !ok {
+			return nil, spec.Errorf(contract.StatusInvalidCommand, "closure: GroupedStep fields %T", fields)
+		}
+		return specserver.InvokeHeld(ctx, &s.held, cd.CmdStep, cd.StepRequest(req))
 	}
-	// Step, the other command Accepts admits.
+	// Step, the last command Accepts admits.
 	req, ok := dimRequest[cd.StepRequest](fields)
 	if !ok {
 		return nil, spec.Errorf(contract.StatusInvalidCommand, "closure: Step fields %T", fields)
@@ -549,7 +579,7 @@ func (s *DimensionServer) setTarget(ctx context.Context, req cd.SetTargetRequest
 		target.Latch = &spec.Nullable[bool]{Value: *req.Latch}
 	}
 	if req.Speed != nil && s.has(cd.FeatureSpeed) {
-		if !s.EnumSupported(cd.ThreeLevelAutoEnumDef, uint64(*req.Speed)) {
+		if !s.EnumSupported(cd.ThreeLevelAutoEnumDef(s.profile), uint64(*req.Speed)) {
 			return spec.Errorf(contract.StatusConstraintError, "closure: Speed %d", *req.Speed)
 		}
 		target.Speed = clone(req.Speed)
@@ -635,7 +665,7 @@ func latched(st *cd.DimensionStateStruct) bool {
 
 // step is chip's HandleStepCommand (ClosureDimensionCluster.cpp:569-669).
 func (s *DimensionServer) step(ctx context.Context, req cd.StepRequest) error {
-	if !s.EnumSupported(cd.StepDirectionEnumDef, uint64(req.Direction)) {
+	if !s.EnumSupported(cd.StepDirectionEnumDef(s.profile), uint64(req.Direction)) {
 		return spec.Errorf(contract.StatusConstraintError, "closure: Direction %d", req.Direction)
 	}
 	if req.NumberOfSteps == 0 {
@@ -649,7 +679,7 @@ func (s *DimensionServer) step(ctx context.Context, req cd.StepRequest) error {
 	var target cd.DimensionStateStruct // the fields Step sets (mergeTarget)
 
 	if req.Speed != nil && s.has(cd.FeatureSpeed) {
-		if !s.EnumSupported(cd.ThreeLevelAutoEnumDef, uint64(*req.Speed)) {
+		if !s.EnumSupported(cd.ThreeLevelAutoEnumDef(s.profile), uint64(*req.Speed)) {
 			return spec.Errorf(contract.StatusConstraintError, "closure: Speed %d", *req.Speed)
 		}
 		target.Speed = clone(req.Speed)

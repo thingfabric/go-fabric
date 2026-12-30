@@ -12,22 +12,22 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// FloodlightCamera device type identity: 0x0144, revision 1.
-const (
-	FloodlightCameraID       datatype.DeviceTypeID = 0x0144
-	FloodlightCameraRevision uint16                = 1
-)
+// FloodlightCameraID is the id of the FloodlightCamera device type.
+const FloodlightCameraID datatype.DeviceTypeID = 0x0144
 
-// FloodlightCameraType returns the FloodlightCamera device type, matter.js's packages/node/src/devices/floodlight-camera.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#floodlightcamera. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func FloodlightCameraType() *Type { return typeFloodlightCamera.clone() }
+// FloodlightCameraType returns the FloodlightCamera device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/floodlight-camera.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#floodlightcamera. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func FloodlightCameraType(p *schema.VersionProfile) *Type { return typeAt(p, FloodlightCameraID) }
 
-// typeFloodlightCamera holds [FloodlightCameraType]'s cluster requirements.
-var typeFloodlightCamera = Type{
-	ID: FloodlightCameraID, Name: "FloodlightCamera", Revision: FloodlightCameraRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	components: []datatype.DeviceTypeID{OnOffLightID, CameraID},
+// typeFloodlightCamera is [FloodlightCameraType] in Matter 1.6, 1.7: revision 1.
+func typeFloodlightCamera(p *schema.VersionProfile) Type {
+	return Type{
+		ID: FloodlightCameraID, Name: "FloodlightCamera", Revision: 1,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		components: []datatype.DeviceTypeID{OnOffLightID, CameraID},
+	}
 }
 
 // FloodlightCamera is an endpoint of the FloodlightCamera device type, a composite: its

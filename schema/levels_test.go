@@ -8,8 +8,10 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/parity"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/script/levelgen/leveltable"
@@ -32,7 +34,11 @@ func TestLevelsGeneratedFileIsCurrent(t *testing.T) {
 	if err := leveltable.CheckPin(files, pin); err != nil {
 		t.Fatal(err)
 	}
-	want, err := leveltable.GoSource(files)
+	previews, err := leveltable.Previews(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := leveltable.GoSource(files, previews)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,8 +63,8 @@ func TestLevelsSnapshotHash(t *testing.T) {
 	}
 }
 
-// TestLevelsEndAtThePin: the levels ascend and the last is the pin's
-// revision (parity/schema.json matter.revision).
+// TestLevelsEndAtThePin: the levels ascend, and the last that is of no version
+// in preview is the pin's revision (parity/schema.json matter.revision).
 func TestLevelsEndAtThePin(t *testing.T) {
 	t.Parallel()
 	var snap struct {
@@ -70,7 +76,10 @@ func TestLevelsEndAtThePin(t *testing.T) {
 		t.Fatal(err)
 	}
 	ls := schema.Levels()
-	if len(ls) == 0 || string(ls[len(ls)-1]) != snap.Matter.Revision {
+	complete := slices.DeleteFunc(slices.Clone(ls), func(l schema.Level) bool {
+		return slices.ContainsFunc(schema.VersionProfiles(), func(p *schema.VersionProfile) bool { return p.Preview() && p.Level() == l })
+	})
+	if len(complete) == 0 || string(complete[len(complete)-1]) != snap.Matter.Revision {
 		t.Fatalf("Levels() = %v, the pin's revision %q must be last", ls, snap.Matter.Revision)
 	}
 	for i := 1; i < len(ls); i++ {
@@ -95,10 +104,10 @@ func TestLevelAccessors(t *testing.T) {
 			t.Errorf("SCH at %s = %v, want %v", c.l, got, c.want)
 		}
 	}
-	if got := schema.ClusterFeatureLevels(thermostat, 9).Levels(); len(got) != 2 || got[0] != "1.6.0" {
-		t.Errorf("TEVT levels = %v, want [1.6.0 1.6.1]", got)
+	if got := schema.ClusterFeatureLevels(thermostat, 9).Levels(); !slices.Equal(got, []schema.Level{"1.6.0", "1.6.1", "1.7"}) {
+		t.Errorf("TEVT levels = %v, want [1.6.0 1.6.1 1.7]", got)
 	}
-	if schema.LevelSet(0xFF).Has("1.7") {
+	if schema.LevelSet(0xFF).Has("0.1") {
 		t.Error("an unknown level is in no set")
 	}
 	all := schema.ClusterLevels(thermostat)
@@ -117,8 +126,8 @@ func TestLevelAccessors(t *testing.T) {
 	if got := req.Levels(); len(got) != 3 || got[0] != "1.4" || got[2] != "1.4.2" {
 		t.Errorf("request 2 levels = %v, want [1.4 1.4.1 1.4.2]", got)
 	}
-	if got := resp.Levels(); len(got) != 2 || got[0] != "1.6.0" || got[1] != "1.6.1" {
-		t.Errorf("response 2 levels = %v, want [1.6.0 1.6.1]", got)
+	if got := resp.Levels(); !slices.Equal(got, []schema.Level{"1.6.0", "1.6.1", "1.7"}) {
+		t.Errorf("response 2 levels = %v, want [1.6.0 1.6.1 1.7]", got)
 	}
 	if schema.ClusterLevels(0xFFFF_FFFF) != 0 || schema.ClusterFeatureLevels(0xFFFF_FFFF, 0) != 0 ||
 		schema.ClusterAttributeLevels(0xFFFF_FFFF, 0) != 0 || schema.ClusterRequestCommandLevels(0xFFFF_FFFF, 0) != 0 ||
@@ -129,7 +138,7 @@ func TestLevelAccessors(t *testing.T) {
 	if r, ok := schema.ClusterRevisionAt(thermostat, "1.4"); !ok || r == 0 {
 		t.Errorf("ClusterRevisionAt(Thermostat, 1.4) = %d, %v", r, ok)
 	}
-	if _, ok := schema.ClusterRevisionAt(thermostat, "1.7"); ok {
+	if _, ok := schema.ClusterRevisionAt(thermostat, "0.1"); ok {
 		t.Error("no revision at an unknown level")
 	}
 	// Groupcast (0x0065) is not in the 1.4 model (parity/levels, measured).
@@ -141,5 +150,28 @@ func TestLevelAccessors(t *testing.T) {
 	}
 	if got := schema.LevelSet(0xFF).Levels(); len(got) != len(schema.Levels()) {
 		t.Errorf("bits beyond the levels: %v", got)
+	}
+}
+
+// TestTheLevelOfAPreviewIsListed: the level of the version in preview is the
+// last one, and what only that version has is in no other.
+func TestTheLevelOfAPreviewIsListed(t *testing.T) {
+	t.Parallel()
+	next, levels := versiontest.Of("1.7").Level(), schema.Levels()
+	if levels[len(levels)-1] != next {
+		t.Fatalf("Levels is %v, want %s last", levels, next)
+	}
+	only := schema.ClusterLevels(0x0063) // ThermostatMode
+	const onOff = 0x0006
+	if got := schema.ClusterLevels(onOff); !got.Has(next) || len(got.Levels()) != len(levels) {
+		t.Errorf("OnOff: at %s %t, listed levels %v", next, got.Has(next), got.Levels())
+	}
+	if !slices.Equal(only.Levels(), []schema.Level{next}) {
+		t.Errorf("what only %s has is in the levels %v", next, only.Levels())
+	}
+	last := levels[len(levels)-2]
+	was, _ := schema.ClusterRevisionAt(onOff, last)
+	if r, ok := schema.ClusterRevisionAt(onOff, next); !ok || r != was+1 {
+		t.Errorf("OnOff is at revision %d (%t) at %s, %d at %s", r, ok, next, was, last)
 	}
 }

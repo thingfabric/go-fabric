@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -690,7 +691,7 @@ func TestParityMatterJS_ClientEventNotificationDelayed(t *testing.T) {
 		t.Parallel()
 		n, _, _ := testNode(t, &MemoryStore{})
 		n.apply(wildcard, &bridge(1).r, true)
-		r := &interaction.Report{Events: []interaction.EventData{ev(0, switchClusterID, 10), ev(0, clBasicInfo, 11)}}
+		r := &interaction.Report{Version: versiontest.Profile(), Events: []interaction.EventData{ev(0, switchClusterID, 10), ev(0, clBasicInfo, 11)}}
 		n.mu.Lock()
 		n.s.mutate(wildcard, r, true, nil)
 		em := n.s.takeEmissions()

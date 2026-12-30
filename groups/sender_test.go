@@ -22,6 +22,7 @@ import (
 	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -88,6 +89,7 @@ func senderSetup(t *testing.T) (*Manager, *memStore, *fakeTransport) {
 	m.counterRandom = fixedStart(0x0010_0000)
 	tr := &fakeTransport{}
 	m.SetTransport(tr)
+	m.SetInteractionModelRevision(versiontest.IM())
 	return m, st, tr
 }
 
@@ -477,19 +479,15 @@ func TestSenderInvokeAndWrite(t *testing.T) {
 // TestSenderOmitFalseFlags: a group request keeps both flags — its
 // SuppressResponse true, its TimedRequest false — unless OmitFalseFlags
 // forces the false TimedRequest out; SuppressResponse stays (im.RequestFlagsForSending
-// with group set, matter.js InteractionMessenger.ts:1647-1651 at 2fc8945be).
+// with group set, matter.js InteractionMessenger.ts:1647-1651 at 2fc8945be). It
+// does so at every Matter version, one from whose revision on unicast requests
+// leave the false flags out included: a group's receivers are not known.
 // An own test, not a port: matter.js's group case (ClientGroupTest.ts:49)
 // checks that the caller's request object is not mutated, which has no Go
 // counterpart.
 func TestSenderOmitFalseFlags(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	m, st, tr := senderSetup(t)
-	rx, _ := NewManager(st, nil)
-	s, err := m.Sender(ctx, 1, 257)
-	if err != nil {
-		t.Fatal(err)
-	}
 	topTags := func(payload []byte) map[uint32]bool {
 		t.Helper()
 		dec := tlv.NewDecoder(payload)
@@ -514,21 +512,48 @@ func TestSenderOmitFalseFlags(t *testing.T) {
 		}
 	}
 	path := im.ConcreteAttributePath{Cluster: 0x0006, Attribute: 0x4003, HasCluster: true, HasAttribute: true}
-	for _, omit := range []bool{false, true} {
-		if err := s.Invoke(ctx, spec.CustomRequest{Cluster: 0x0006, Command: 0x02}, RequestOptions{OmitFalseFlags: omit}); err != nil {
+	for _, rev := range []datatype.InteractionModelRevision{versiontest.IM(), versiontest.PreviewInteractionModelRevision} {
+		m, st, tr := senderSetup(t)
+		m.SetInteractionModelRevision(rev)
+		rx, _ := NewManager(st, nil)
+		s, err := m.Sender(ctx, 1, 257)
+		if err != nil {
 			t.Fatal(err)
 		}
-		payload, _ := decodeSent(t, rx, tr)
-		if tags := topTags(payload); !tags[0] || tags[1] == omit {
-			t.Errorf("invoke, omit %v: fields %v, want SuppressResponse and TimedRequest %v", omit, tags, !omit)
+		for _, omit := range []bool{false, true} {
+			if err := s.Invoke(ctx, spec.CustomRequest{Cluster: 0x0006, Command: 0x02}, RequestOptions{OmitFalseFlags: omit}); err != nil {
+				t.Fatal(err)
+			}
+			payload, _ := decodeSent(t, rx, tr)
+			if tags := topTags(payload); !tags[0] || tags[1] == omit {
+				t.Errorf("revision %d, invoke, omit %v: fields %v, want SuppressResponse and TimedRequest %v", rev, omit, tags, !omit)
+			}
+			if err := s.Write(ctx, path, boolValue(true), RequestOptions{OmitFalseFlags: omit}); err != nil {
+				t.Fatal(err)
+			}
+			payload, _ = decodeSent(t, rx, tr)
+			if tags := topTags(payload); !tags[0] || tags[1] == omit {
+				t.Errorf("revision %d, write, omit %v: fields %v, want SuppressResponse and TimedRequest %v", rev, omit, tags, !omit)
+			}
 		}
-		if err := s.Write(ctx, path, boolValue(true), RequestOptions{OmitFalseFlags: omit}); err != nil {
-			t.Fatal(err)
-		}
-		payload, _ = decodeSent(t, rx, tr)
-		if tags := topTags(payload); !tags[0] || tags[1] == omit {
-			t.Errorf("write, omit %v: fields %v, want SuppressResponse and TimedRequest %v", omit, tags, !omit)
-		}
+	}
+}
+
+// TestSenderWithoutARevisionSendsNothing: a manager nobody told its Matter
+// version's revision refuses a group request rather than state one.
+func TestSenderWithoutARevisionSendsNothing(t *testing.T) {
+	t.Parallel()
+	m, _, tr := senderSetup(t)
+	m.SetInteractionModelRevision(0)
+	s, err := m.Sender(context.Background(), 1, 257)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Invoke(context.Background(), spec.CustomRequest{Cluster: 0x0006, Command: 0x02}, RequestOptions{}); !errors.Is(err, im.ErrNoRevision) {
+		t.Errorf("invoke: %v, want im.ErrNoRevision", err)
+	}
+	if len(tr.out) != 0 {
+		t.Errorf("%d datagrams sent, want none", len(tr.out))
 	}
 }
 

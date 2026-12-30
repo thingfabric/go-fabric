@@ -12,6 +12,8 @@ import (
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestSensingValueErrorIsAConfigurationError: a value the kit's sensing
@@ -21,7 +23,7 @@ func TestSensingValueErrorIsAConfigurationError(t *testing.T) {
 	t.Parallel()
 	hold := uint16(5)
 	limits := occdef.HoldTimeLimitsStruct{HoldTimeMin: 10, HoldTimeMax: 100, HoldTimeDefault: 20}
-	_, err := New(context.Background(), OccupancySensorType(), Options{StableKey: endpoint.StringKey("occ")}, occdef.Declare{
+	_, err := New(context.Background(), OccupancySensorType(versiontest.Profile()), Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("occ")}, occdef.Declare{
 		Features: occdef.FeaturePassiveInfrared,
 		Initial:  occdef.Patch{HoldTime: &hold, HoldTimeLimits: &limits},
 	})
@@ -34,13 +36,14 @@ func TestSensingValueErrorIsAConfigurationError(t *testing.T) {
 	// Initial instead (TestConfigFillLeavesAValueItsFieldCannotHold).
 	sdl := uint8(200)
 	b := defaultBuild{
-		def: acsdef.Definition, initial: map[datatype.AttributeID]any{acsdef.AttrSimultaneousDetectionLimit: sdl},
+		version: versiontest.Profile(),
+		def:     acsdef.Definition(versiontest.Profile()), initial: map[datatype.AttributeID]any{acsdef.AttrSimultaneousDetectionLimit: sdl},
 	}
 	b.opts.Features = uint32(acsdef.FeatureHumanActivity)
 	if _, err := newAmbientContextServer(b); err == nil || errors.Is(err, ErrSelectionNotServed) {
 		t.Errorf("AmbientContextSensing SimultaneousDetectionLimit 200: %v, want a configuration error", err)
 	}
-	b = defaultBuild{def: acsdef.Definition, initial: map[datatype.AttributeID]any{}}
+	b = defaultBuild{version: versiontest.Profile(), def: acsdef.Definition(versiontest.Profile()), initial: map[datatype.AttributeID]any{}}
 	if _, err := newAmbientContextServer(b); !errors.Is(err, ErrSelectionNotServed) {
 		t.Errorf("AmbientContextSensing without HA, OC, OI, AUD: %v, want ErrSelectionNotServed", err)
 	}

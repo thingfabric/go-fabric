@@ -16,6 +16,7 @@ import (
 	tnddef "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
 	"thingfabric.dev/go-fabric/cluster/threadbr"
 	"thingfabric.dev/go-fabric/device"
+	"thingfabric.dev/go-fabric/surface"
 	"thingfabric.dev/go-fabric/thread/otbr"
 	"thingfabric.dev/go-fabric/thread/otbr/otbrtest"
 )
@@ -42,7 +43,7 @@ func fakeBorderRouter(t *testing.T) *otbr.BorderRouter {
 func TestThreadBorderRouterDeclaresTheThreadbrServers(t *testing.T) {
 	t.Parallel()
 	br := fakeBorderRouter(t)
-	d, err := device.NewThreadBorderRouter(context.Background(), device.Options{StableKey: device.StringKey("tbr"), Name: "tbr"}, required("ThreadBorderRouter",
+	d, err := device.NewThreadBorderRouter(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("tbr"), Name: "tbr"}, required("ThreadBorderRouter",
 		tbrmdef.Declare{BorderRouter: br, Features: tbrmdef.FeaturePanChange},
 		tnddef.Declare{Features: threadbr.DiagnosticsFeatures})...)
 	if err != nil {
@@ -66,7 +67,7 @@ func TestThreadBorderRouterDeclaresTheThreadbrServers(t *testing.T) {
 		t.Errorf("diagnostics FeatureMap %v", fm)
 	}
 
-	plain, err := device.NewThreadBorderRouter(context.Background(), device.Options{StableKey: device.StringKey("plain"), Name: "plain"}, required("ThreadBorderRouter")...)
+	plain, err := device.NewThreadBorderRouter(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("plain"), Name: "plain"}, required("ThreadBorderRouter")...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +84,7 @@ func TestThreadBorderRouterDeclaresTheThreadbrServers(t *testing.T) {
 // that server serves is not read here.
 func TestThreadBorderRouterServesTheFourCounts(t *testing.T) {
 	t.Parallel()
-	d, err := device.NewThreadBorderRouter(context.Background(), device.Options{StableKey: device.StringKey("tbr"), Name: "tbr"}, required("ThreadBorderRouter",
+	d, err := device.NewThreadBorderRouter(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("tbr"), Name: "tbr"}, required("ThreadBorderRouter",
 		tbrmdef.Declare{BorderRouter: fakeBorderRouter(t)},
 		tnddef.Declare{Features: threadbr.DiagnosticsFeatures})...)
 	if err != nil {

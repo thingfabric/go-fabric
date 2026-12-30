@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -54,7 +55,8 @@ func TestBridge_SetOnReassembled_CalledAfterReassemble(t *testing.T) {
 			emptySnapshotter,
 			mdns.NewNoop(),
 			bridge.Config{
-				Listen: "127.0.0.1:0",
+				Version: versiontest.Profile(),
+				Listen:  "127.0.0.1:0",
 			},
 			nil,
 		)
@@ -244,7 +246,7 @@ func TestBridge_StartInstallsTheLivePartsLists(t *testing.T) {
 // empty static PartsList.
 func liveListDescriptor(t *testing.T, deviceType datatype.DeviceTypeID) *mattercore.Descriptor {
 	t.Helper()
-	d, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: deviceType, Revision: 1}}, ServerList: []datatype.ClusterID{0x001D}})
+	d, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{Version: versiontest.Profile(), DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: deviceType, Revision: 1}}, ServerList: []datatype.ClusterID{0x001D}})
 	if err != nil {
 		t.Fatalf("NewDescriptor: %v", err)
 	}

@@ -12,6 +12,7 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // funcSink is a Sink that runs fn.
@@ -57,7 +58,7 @@ func countOnOff(ids []datatype.AttributeID) int {
 func TestSinkSynchronousEcho(t *testing.T) {
 	t.Parallel()
 	var srv *onoff.Server
-	srv, err := onoff.New(onoff.Config{Sink: funcSink(func(_ context.Context, on bool) error {
+	srv, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Sink: funcSink(func(_ context.Context, on bool) error {
 		srv.Set(context.Background(), on)
 		return nil
 	})})
@@ -89,7 +90,7 @@ func TestSinkSynchronousEcho(t *testing.T) {
 func TestSinkEchoFromAnotherGoroutine(t *testing.T) {
 	t.Parallel()
 	var srv *onoff.Server
-	srv, err := onoff.New(onoff.Config{Sink: funcSink(func(_ context.Context, on bool) error {
+	srv, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Sink: funcSink(func(_ context.Context, on bool) error {
 		echoed := make(chan struct{})
 		go func() {
 			defer close(echoed)
@@ -124,7 +125,7 @@ func TestHostChangeDuringSinkLosesToTheCommand(t *testing.T) {
 	t.Parallel()
 	sc := &recScenes{}
 	var srv *onoff.Server
-	srv, err := onoff.New(onoff.Config{Scenes: sc, Sink: funcSink(func(_ context.Context, on bool) error {
+	srv, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Scenes: sc, Sink: funcSink(func(_ context.Context, on bool) error {
 		if !on {
 			srv.Set(context.Background(), true)
 		}
@@ -154,7 +155,7 @@ func TestSinkEchoInTheTimedOffTick(t *testing.T) {
 	clock := newFakeClock()
 	var calls []bool
 	var srv *onoff.Server
-	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, TimeSource: clock, Sink: funcSink(func(_ context.Context, on bool) error {
+	srv, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting, TimeSource: clock, Sink: funcSink(func(_ context.Context, on bool) error {
 		calls = append(calls, on)
 		srv.Set(context.Background(), on)
 		return nil
@@ -201,7 +202,7 @@ func TestSinkEchoInvalidatesScenes(t *testing.T) {
 			t.Parallel()
 			sc := &recScenes{}
 			var srv *onoff.Server
-			srv, err := onoff.New(onoff.Config{Scenes: sc, Sink: funcSink(func(_ context.Context, on bool) error {
+			srv, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Scenes: sc, Sink: funcSink(func(_ context.Context, on bool) error {
 				srv.Set(context.Background(), on) // the host's echo of the change
 				return nil
 			})})

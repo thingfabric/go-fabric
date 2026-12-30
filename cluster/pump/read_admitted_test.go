@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
 
@@ -24,7 +25,8 @@ func TestReadServesOnlyAdmittedModes(t *testing.T) {
 	t.Parallel()
 	d := &device{}
 	srv, err := pump.New(pump.Config{
-		Source: d, Features: pumpdef.FeatureConstantFlow | pumpdef.FeatureLocalOperation,
+		Version: versiontest.Profile(),
+		Source:  d, Features: pumpdef.FeatureConstantFlow | pumpdef.FeatureLocalOperation,
 		Attributes: []datatype.AttributeID{pumpdef.AttrControlMode},
 	})
 	if err != nil {

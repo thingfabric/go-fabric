@@ -38,6 +38,7 @@ func newThreadBorderRouterManagementServer(b defaultBuild) (contract.ClusterServ
 		delete(b.initial, id)
 	}
 	return threadbr.NewManagement(b.ctx, threadbr.ManagementConfig{
+		Version:      b.version,
 		BorderRouter: d.BorderRouter, Features: tbrmdef.Feature(b.opts.Features),
 		Logger: b.logger,
 	})
@@ -61,6 +62,7 @@ func newThreadNetworkDiagnosticsServer(b defaultBuild) (contract.ClusterServer, 
 	}
 	clear(b.initial)
 	return threadbr.NewDiagnostics(b.ctx, threadbr.DiagnosticsConfig{
+		Version:      b.version,
 		BorderRouter: m.BorderRouter(), Features: features, Logger: b.logger,
 	})
 }

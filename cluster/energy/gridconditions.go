@@ -15,6 +15,8 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // ElectricalGridConditions (0x00A0). Its chip rules are in
@@ -23,6 +25,9 @@ import (
 
 // GridConditionsConfig carries the construction parameters.
 type GridConditionsConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version  *schema.VersionProfile
 	Features egc.Feature
 }
 
@@ -64,6 +69,9 @@ var (
 // is emitted: chip generates it on every CurrentConditions change
 // (electrical-grid-conditions-server.cpp:156-157).
 func NewElectricalGridConditions(cfg GridConditionsConfig) (*GridConditionsServer, error) {
+	if err := versiondef.Check(cfg.Version, "energy.GridConditionsConfig"); err != nil {
+		return nil, err
+	}
 	initial := map[datatype.AttributeID]any{
 		egc.AttrLocalGenerationAvailable: nil,
 		egc.AttrCurrentConditions:        nil,
@@ -71,7 +79,7 @@ func NewElectricalGridConditions(cfg GridConditionsConfig) (*GridConditionsServe
 	if cfg.Features&egc.FeatureForecasting != 0 {
 		initial[egc.AttrForecastConditions] = []egc.ElectricalGridConditionsStruct{}
 	}
-	srv, err := specserver.New(egc.Definition,
+	srv, err := specserver.New(egc.Definition(cfg.Version),
 		specserver.Selection{Features: uint32(cfg.Features), Events: []datatype.EventID{egc.EventCurrentConditionsChanged}},
 		specserver.Config{Initial: initial})
 	if err != nil {

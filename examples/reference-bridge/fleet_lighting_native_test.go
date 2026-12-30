@@ -14,6 +14,7 @@ import (
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/device"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // nativeDimmer is a dimmable light whose lamp ramps by itself — a dimmer
@@ -68,7 +69,7 @@ func newDemoNativeDimmer(name string) *nativeDimmer {
 // device layer's default server, followed so a switch-on applies OnLevel
 // as a dimmer's does.
 func (d *nativeDimmer) device(ctx context.Context, opts device.Options) (*device.Device, error) {
-	lvl := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: d.src, Features: levelcontroldef.FeatureOnOff | levelcontroldef.FeatureLighting}))
+	lvl := mustServer(levelcontrol.New(levelcontrol.PortConfig{Version: versiontest.Profile(), Source: d.src, Features: levelcontroldef.FeatureOnOff | levelcontroldef.FeatureLighting}))
 	l, err := device.NewDimmableLight(context.Background(), opts, levelcontroldef.Declare{HostServer: lvl}, device.WithChangeNotifier(d))
 	if err != nil {
 		return nil, err

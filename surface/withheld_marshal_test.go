@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -29,7 +30,7 @@ func TestWithheldSynthesisedClusterMarshals(t *testing.T) {
 			if !schema.ClusterLevels(cid).Has(l) {
 				continue
 			}
-			for _, f := range schema.ClusterFeatures(cid) {
+			for _, f := range versiontest.Profile().ClusterFeatures(cid) {
 				if schema.ClusterFeatureLevels(cid, f.Bit).Has(l) {
 					continue
 				}
@@ -38,7 +39,7 @@ func TestWithheldSynthesisedClusterMarshals(t *testing.T) {
 				if el.Levels == 0 {
 					continue
 				}
-				_, _, err := surface.Evaluate([]surface.Element{el}, surface.Policies{Level: l})
+				_, _, err := surface.Evaluate([]surface.Element{el}, surface.Policies{Version: surface.Matter16, Level: l})
 				var we *surface.WithheldError
 				if !errors.As(err, &we) {
 					continue

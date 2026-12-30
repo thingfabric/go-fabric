@@ -15,6 +15,7 @@ import (
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -232,7 +233,7 @@ func TestValidatedElementsParityMatterJS(t *testing.T) {
 	// servers — here their definitions — are accepted as they stand.
 	t.Run("accepts the default ${server.name} in strict mode", func(t *testing.T) {
 		t.Parallel()
-		for _, def := range []*spec.Cluster{groupsdef.Definition, scenesdef.Definition, gkmdef.Definition} {
+		for _, def := range []*spec.Cluster{groupsdef.Definition(versiontest.Profile()), scenesdef.Definition(versiontest.Profile()), gkmdef.Definition(versiontest.Profile())} {
 			if _, err := specserver.NewElements(def, specserver.Selection{}); err != nil {
 				t.Errorf("%s: %v", def.Name, err)
 			}

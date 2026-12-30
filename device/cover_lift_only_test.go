@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // directions is a cover.Mover that records the lift target each command
@@ -48,7 +49,7 @@ func (d *directions) Stop(context.Context) error {
 func TestWindowCoveringLiftAlone(t *testing.T) {
 	t.Parallel()
 	mover := &directions{}
-	wc, err := device.NewWindowCovering(context.Background(), device.Options{StableKey: device.StringKey("wc"), Name: "wc"},
+	wc, err := device.NewWindowCovering(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("wc"), Name: "wc"},
 		wcdef.Declare{Features: wcdef.FeatureLift, Mover: mover})
 	if err != nil {
 		t.Fatal(err)

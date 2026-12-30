@@ -21,6 +21,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Parts of this file are ported from matter.js:
@@ -51,6 +53,9 @@ import (
 //   - Reachable is mutable based on bridged-device availability.
 //   - UniqueID is mandatory (vs. optional on BasicInformation).
 type BridgedDeviceBasicInformation struct {
+	// profile is the Matter version the server is built at.
+	profile *schema.VersionProfile
+
 	// log is the cluster's logger ([BridgedConfig.Logger]; slog.Default() when nil).
 	log *slog.Logger
 	// mu guards every field below it but the ones with a lock of their own.
@@ -120,8 +125,7 @@ type reachableFlip struct {
 // attribute and event lists, the ReachableChanged priority, the write
 // privilege and the statuses of a refused write come from it as well.
 const (
-	bridgedBasicInfoClusterID       = bdbidef.ClusterID
-	bridgedBasicInfoClusterRevision = bdbidef.Revision
+	bridgedBasicInfoClusterID = bdbidef.ClusterID
 
 	bridgedBasicInfoAttrNodeLabel = bdbidef.AttrNodeLabel
 	bridgedBasicInfoAttrReachable = bdbidef.AttrReachable
@@ -153,6 +157,9 @@ var errBridgedBasicInfoUnknown = spec.Errorf(contract.StatusUnsupportedWrite, "c
 // (bridged-device-basic-information.element.ts:42 at 2fc8945be); a UniqueID
 // must be there too, stated or not.
 type BridgedConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Stated is what the host states of the device. An attribute it sets is
 	// served with that value, 0 and the empty string included; one it leaves
 	// nil is not served, but for UniqueId and NodeLabel, which fall back on
@@ -209,10 +216,14 @@ var ErrConfigurationVersionNotEnabled = errors.New("core: this bridged device se
 // what matter.js warns about (basic-information-validators.ts:42-44 at
 // 2fc8945be), so none is taken from it.
 func NewBridgedDeviceBasicInformation(cfg BridgedConfig) (*BridgedDeviceBasicInformation, error) {
+	if err := versiondef.Check(cfg.Version, "core.BridgedConfig"); err != nil {
+		return nil, err
+	}
 	if err := checkBridgedConfig(cfg); err != nil {
 		return nil, err
 	}
 	b := &BridgedDeviceBasicInformation{
+		profile:       cfg.Version,
 		log:           cmp.Or(cfg.Logger, slog.Default()),
 		reachable:     cfg.Reachable,
 		configVersion: cfg.ConfigurationVersion,
@@ -247,8 +258,8 @@ func checkBridgedConfig(cfg BridgedConfig) error {
 		if !stated {
 			continue
 		}
-		if err := specserver.CheckWrite(bdbidef.Definition, 0, id, v, nil); err != nil {
-			return fmt.Errorf("core: BridgedDeviceBasicInformation %s: %w", bdbidef.Definition.Attribute(id).Name, err)
+		if err := specserver.CheckWrite(bdbidef.Definition(cfg.Version), 0, id, v, nil); err != nil {
+			return fmt.Errorf("core: BridgedDeviceBasicInformation %s: %w", bdbidef.Definition(cfg.Version).Attribute(id).Name, err)
 		}
 	}
 	return nil
@@ -297,7 +308,7 @@ func (b *BridgedDeviceBasicInformation) describeLocked(cfg BridgedConfig) {
 // rebindLocked binds the definition to the optional attributes served
 // now; b.mu is held.
 func (b *BridgedDeviceBasicInformation) rebindLocked() {
-	b.def = mustInstance(bdbidef.Definition, b.instanceOptions())
+	b.def = mustInstance(bdbidef.Definition(b.profile), b.instanceOptions())
 }
 
 // labelLocked is the NodeLabel served: the written label, else the host's

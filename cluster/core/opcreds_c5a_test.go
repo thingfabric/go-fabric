@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
@@ -74,7 +75,7 @@ func goInvokeA1(oc *core.OperationalCredentials, fabric datatype.FabricIndex, cm
 func TestUpdateFabricLabelCheckAndWriteAreOneStepA1(t *testing.T) {
 	ctx := context.Background()
 	st := newHoldReadStoreA1()
-	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: st, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +130,7 @@ func TestUpdateFabricLabelCheckAndWriteAreOneStepA1(t *testing.T) {
 func TestSetVIDVerificationStatementReadAndWriteAreOneStepA1(t *testing.T) {
 	ctx := context.Background()
 	st := newHoldReadStoreA1()
-	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: st, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatal(err)
 	}

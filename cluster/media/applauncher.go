@@ -10,6 +10,8 @@ import (
 	launcherdef "thingfabric.dev/go-fabric/cluster/spec/applicationlauncher"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 func appLauncherValues(st launcherdef.State) map[datatype.AttributeID]any {
@@ -22,6 +24,9 @@ func appLauncherValues(st launcherdef.State) map[datatype.AttributeID]any {
 // AppLauncherConfig carries the construction parameters of an
 // ApplicationLauncher server.
 type AppLauncherConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Port carries out the commands; required.
 	Port launcherdef.AppLauncher
 	// Features is the FeatureMap (AP).
@@ -40,6 +45,9 @@ type AppLauncherServer struct {
 
 // NewAppLauncher builds an ApplicationLauncher server over cfg.Port.
 func NewAppLauncher(cfg AppLauncherConfig) (*AppLauncherServer, error) {
+	if err := versiondef.Check(cfg.Version, "media.AppLauncherConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Port == nil {
 		return nil, fmt.Errorf("%w: ApplicationLauncher", ErrNilPort)
 	}
@@ -55,7 +63,7 @@ func NewAppLauncher(cfg AppLauncherConfig) (*AppLauncherServer, error) {
 	handleState(h, &s.stateful, launcherdef.CmdHideApp, func(ctx context.Context, st *launcherdef.State, req launcherdef.HideAppRequest) (any, error) {
 		return port.HideApp(ctx, st, req)
 	})
-	srv, err := newServer(launcherdef.Definition, specserver.Selection{Features: uint32(cfg.Features), Attributes: cfg.Attributes},
+	srv, err := newServer(launcherdef.Definition(cfg.Version), specserver.Selection{Features: uint32(cfg.Features), Attributes: cfg.Attributes},
 		specserver.Config{Handlers: h})
 	if err != nil {
 		return nil, fmt.Errorf("media: ApplicationLauncher: %w", err)

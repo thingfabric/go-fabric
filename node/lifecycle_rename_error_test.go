@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // refusingLabels is an EndpointState whose NodeLabel saves fail while
@@ -53,7 +54,7 @@ func TestDeviceRenameReturnsTheStoresRefusal(t *testing.T) {
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
 	cfg.EndpointState = labels
 	n := newNode(t, cfg)
-	lamp, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("lamp"), Name: "Lamp"})
+	lamp, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("lamp"), Name: "Lamp"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -36,7 +36,9 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // holdTime is OnOffServerTest.ts:22 HOLD.
@@ -59,7 +61,7 @@ func setupLight(t *testing.T, initial onoffdef.Patch) *mockLight {
 	if initial.OnOff == nil {
 		initial.OnOff = new(false)
 	}
-	l, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("light:1"), Name: "light"},
+	l, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("light:1"), Name: "light"},
 		onoffdef.Declare{Initial: initial})
 	if err != nil {
 		t.Fatal(err)
@@ -170,7 +172,7 @@ func TestParityMatterJS_OnOffServerTest(t *testing.T) {
 	t.Run("accepts extensions of off-only commands", func(t *testing.T) {
 		// A type-only test in matter.js; here the compile-time assertion
 		// above and an OffOnly server built with the extension.
-		if _, err := onoff.New(onoff.Config{Features: onoffdef.FeatureOffOnly, Sink: myOnOffServer{}}); err != nil {
+		if _, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureOffOnly, Sink: myOnOffServer{}}); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -226,7 +228,7 @@ func testAsyncObservers(t *testing.T) {
 // advertises OnOffPlugInUnit — the device type is not what the case
 // checks.
 func testOffOnlyCommands(t *testing.T) {
-	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureOffOnly})
+	srv, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureOffOnly})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/filter"
 	carbon "thingfabric.dev/go-fabric/cluster/spec/activatedcarbonfiltermonitoring"
@@ -62,7 +63,7 @@ func TestFilterPayloadsMatchMatterJS(t *testing.T) {
 				if err := json.Unmarshal(f.Fixture, &products); err != nil {
 					t.Fatal(err)
 				}
-				cfg := filter.Config{Features: hepa.FeatureReplacementProductList}
+				cfg := filter.Config{Version: versiontest.Profile(), Features: hepa.FeatureReplacementProductList}
 				for _, p := range products {
 					cfg.ReplacementProducts = append(cfg.ReplacementProducts, hepa.ReplacementProductStruct{
 						ProductIdentifierType: hepa.ProductIdentifierTypeEnum(p.Type), ProductIdentifierValue: p.Value,

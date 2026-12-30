@@ -64,7 +64,7 @@ func TestGoControllerCommissionsReferenceBridge(t *testing.T) {
 		t.Fatal(err)
 	}
 	log := slog.New(slog.DiscardHandler)
-	mgr, err := exchange.NewManager(l, exchange.Config{Logger: log})
+	mgr, err := exchange.NewManager(l, exchange.Config{Version: runProfile(t), Logger: log})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -289,7 +289,7 @@ func TestGoControllerSubscribesReferenceBridge(t *testing.T) {
 		t.Fatal(err)
 	}
 	log := slog.New(slog.DiscardHandler)
-	mgr, err := exchange.NewManager(l, exchange.Config{Logger: log})
+	mgr, err := exchange.NewManager(l, exchange.Config{Version: runProfile(t), Logger: log})
 	if err != nil {
 		t.Fatal(err)
 	}

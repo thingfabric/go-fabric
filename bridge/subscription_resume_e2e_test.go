@@ -33,6 +33,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/memnet"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -325,7 +326,7 @@ func (c *fakeController) handle(datagram []byte) {
 		// report is in the channel.
 		c.reports <- reportSeen{subID: subID, sessionID: hdr.SessionID, attrs: attrs, payload: slices.Clone(payload)}
 		if !reportSuppressesResponse(payload) && answer != silentAnswer {
-			sr, _ := EncodeStatusResponse(im.StatusResponse{Status: answer})
+			sr, _ := EncodeStatusResponse(versiontest.IM(), im.StatusResponse{Status: answer})
 			c.sendSecureAck(proto, hdr.MessageCounter, im.OpcodeStatusResponse, sr)
 		}
 	case im.OpcodeSubscribeResponse:
@@ -401,7 +402,8 @@ func (c *fakeController) handleUnsecured(hdr *message.Header, body []byte) {
 		}
 	case mrp.SCOpcodeSigma1:
 		resp := sigma.NewResponder(sigma.ResponderConfig{
-			Identity: c.fab.controller, Verifier: c.fab.verifier, SessionID: datatype.SessionID(resumeCtrlSIDRun2),
+			SessionParameters: ownParameters(),
+			Identity:          c.fab.controller, Verifier: c.fab.verifier, SessionID: datatype.SessionID(resumeCtrlSIDRun2),
 			Resolver: c.fab,
 		})
 		sigma2, err := sigma2Of(resp.ProcessSigma1(payload))
@@ -468,7 +470,7 @@ func (c *fakeController) awaitStatusAck(t *testing.T) {
 
 func (c *fakeController) subscribe(req im.SubscribeRequest) {
 	enc := tlv.NewEncoder()
-	req.MarshalTLV(enc)
+	req.MarshalTLV(enc, versiontest.IM())
 	payload, err := enc.Bytes()
 	if err != nil {
 		c.t.Fatal(err)
@@ -579,12 +581,12 @@ func startResumeDevice(t *testing.T, n *memnet.Network, st SubscriptionStore, co
 // entries and further root cluster servers beside AccessControl.
 func startResumeDeviceWith(t *testing.T, n *memnet.Network, st SubscriptionStore, entries []store.ACLEntry, extra []contract.ClusterServer, configure func(*Bridge, *operational.Manager)) *resumeDevice {
 	t.Helper()
-	br, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+	br, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	acl := &aclStoreFake{entries: entries}
-	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: acl})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: acl})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -604,7 +606,7 @@ func startResumeDeviceWith(t *testing.T, n *memnet.Network, st SubscriptionStore
 		}
 		return entryDescriptor(e), true
 	}))
-	subs := subscription.NewManager(subscription.Config{TickInterval: 20 * time.Millisecond}, nil)
+	subs := subscription.NewManager(subscription.Config{Version: versiontest.Profile(), TickInterval: 20 * time.Millisecond}, nil)
 	br.AttachSubscriptionManager(subs)
 	sessions.OnSessionClose(subs.CloseSession)
 	farewells := new(atomic.Int32)
@@ -662,6 +664,12 @@ func (r staticResolver) ResolveOperational(_ context.Context, cfid [8]byte, _ da
 }
 
 func resumeInitiatorProvider(fab resumeFabric, sessions *operational.Manager) CaseInitiatorProvider {
+	return resumeInitiatorProviderWith(fab, sessions, func(*operational.CASESession) {})
+}
+
+// resumeInitiatorProviderWith is [resumeInitiatorProvider] whose sessions
+// edit changes before they are installed.
+func resumeInitiatorProviderWith(fab resumeFabric, sessions *operational.Manager, edit func(*operational.CASESession)) CaseInitiatorProvider {
 	return func(_ context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (*CaseInitiation, error) {
 		stake, err := sessions.AllocateStake()
 		if err != nil {
@@ -678,7 +686,9 @@ func resumeInitiatorProvider(fab resumeFabric, sessions *operational.Manager) Ca
 			Initiator:          ini,
 			CompressedFabricID: fab.cfid,
 			OnEstablished: func(_ context.Context, res sigma.InitiatorResult, _ *sessionparams.Parameters) error {
-				_, err := sessions.OpenFromSigmaAsInitiator(stake, operational.CASESession{FabricIndex: fabricIndex, LocalNodeID: datatype.NodeID(resumeDeviceNode), PeerNodeID: res.PeerNodeID, PeerSessionID: res.PeerSessionID, PeerCATs: res.PeerCATs, Keys: res.Keys})
+				session := operational.CASESession{FabricIndex: fabricIndex, LocalNodeID: datatype.NodeID(resumeDeviceNode), PeerNodeID: res.PeerNodeID, PeerSessionID: res.PeerSessionID, PeerCATs: res.PeerCATs, Keys: res.Keys}
+				edit(&session)
+				_, err := sessions.OpenFromSigmaAsInitiator(stake, session)
 				return err
 			},
 			OnAbandoned: func() { sessions.ReleaseStake(stake) },

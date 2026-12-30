@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
@@ -22,6 +23,9 @@ type timedWildcardDispatcher struct {
 	grantingDispatcher
 	timedCmd *WildcardCommandPath
 }
+
+// Version implements [im.Dispatcher].
+func (*timedWildcardDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *timedWildcardDispatcher) IsTimedCommand(_ datatype.EndpointNumber, cluster datatype.ClusterID, cmd datatype.CommandID) bool {
 	return d.timedCmd != nil && d.timedCmd.Cluster == cluster && d.timedCmd.Command == cmd
@@ -42,6 +46,9 @@ func (d *timedWildcardDispatcher) CommandTargets(p WildcardCommandPath, authoriz
 type plainWildcardDispatcher struct {
 	grantingDispatcher
 }
+
+// Version implements [im.Dispatcher].
+func (*plainWildcardDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *plainWildcardDispatcher) CommandTargets(p WildcardCommandPath, authorize CommandAuthorizer) []datatype.EndpointNumber {
 	var out []datatype.EndpointNumber
@@ -72,7 +79,7 @@ func TestWildcardInvokeSkipsTimedCommandWithoutTimedRequest(t *testing.T) {
 		onOff                   uint32 = 0x0006
 		toggle                  uint32 = 0x02
 	)
-	if !schema.IsTimedInvoke(datatype.ClusterID(adminCommissioning), datatype.CommandID(openCommissioningWindow)) {
+	if !versiontest.Profile().IsTimedInvoke(datatype.ClusterID(adminCommissioning), datatype.CommandID(openCommissioningWindow)) {
 		t.Fatal("precondition: AdministratorCommissioning.OpenCommissioningWindow is not timed in the schema")
 	}
 	type dispatcher interface {

@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // sentReport is one call of a recording [subscription.ReportSender].
@@ -59,7 +60,7 @@ func (r *recordingSender) take() []sentReport {
 
 func TestManagerWithoutAReportSenderRefusesSubscriptions(t *testing.T) {
 	t.Parallel()
-	m := subscription.NewManager(subscription.Config{}, nil)
+	m := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 	if _, err := m.Subscribe(defaultArgs()); !errors.Is(err, subscription.ErrNoReportSender) {
 		t.Fatalf("Subscribe without a sender: err = %v, want ErrNoReportSender", err)
 	}
@@ -67,7 +68,7 @@ func TestManagerWithoutAReportSenderRefusesSubscriptions(t *testing.T) {
 		t.Fatalf("Active() = %d after a refused Subscribe", m.Active())
 	}
 
-	wired := newManager(subscription.Config{}, nil)
+	wired := newManager(subscription.Config{Version: versiontest.Profile()}, nil)
 	sub, err := wired.Subscribe(defaultArgs())
 	if err != nil {
 		t.Fatalf("Subscribe with a sender: %v", err)
@@ -84,7 +85,7 @@ func TestManagerWithoutAReportSenderRefusesSubscriptions(t *testing.T) {
 
 func TestReportSenderCarriesEventsAndPathsInOneReport(t *testing.T) {
 	t.Parallel()
-	m, fire := newEventManager(subscription.Config{})
+	m, fire := newEventManager(subscription.Config{Version: versiontest.Profile()})
 	rec := &recordingSender{t0: time.Now()}
 	m.SetReportSender(rec.send)
 	args := defaultEventArgs()
@@ -115,7 +116,7 @@ func TestReportSenderCarriesEventsAndPathsInOneReport(t *testing.T) {
 
 func TestReportSenderFlush(t *testing.T) {
 	t.Parallel()
-	m, fire := newEventManager(subscription.Config{})
+	m, fire := newEventManager(subscription.Config{Version: versiontest.Profile()})
 	rec := &recordingSender{t0: time.Now()}
 	m.SetReportSender(rec.send)
 	args := defaultEventArgs()
@@ -140,7 +141,7 @@ func TestDetachedSenderDrainsNothing(t *testing.T) {
 	t.Parallel()
 	var logs bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelError}))
-	m := subscription.NewManager(subscription.Config{}, logger)
+	m := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, logger)
 	rec := &recordingSender{t0: time.Now()}
 	m.SetReportSender(rec.send)
 	sub, err := m.Subscribe(defaultArgs())

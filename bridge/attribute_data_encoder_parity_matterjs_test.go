@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -33,7 +34,7 @@ func TestAttributeDataEncoderChunkArray(t *testing.T) {
 			DataVersion: 12345678,
 		}
 		rd := im.ReportData{Reports: []im.AttributeReport{rep}}
-		whole, err := EncodeReportData(rd)
+		whole, err := EncodeReportData(versiontest.IM(), rd)
 		if err != nil {
 			t.Fatalf("EncodeReportData: %v", err)
 		}

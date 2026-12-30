@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
@@ -56,7 +57,7 @@ func testUncomparableRootServer(t *testing.T, mk func(*specserver.Server) contra
 	mem := memstore.New()
 	cfg := minimalConfig(nil)
 	cfg.Store = node.StorePorts{Credentials: mem, Endpoints: epmem.New()}
-	srv, err := specserver.New(fancontroldef.Definition, specserver.Selection{}, specserver.Config{Initial: fancontroldef.Patch{
+	srv, err := specserver.New(fancontroldef.Definition(versiontest.Profile()), specserver.Selection{}, specserver.Config{Initial: fancontroldef.Patch{
 		FanMode: new(fancontroldef.FanModeEnum), FanModeSequence: new(fancontroldef.FanModeSequenceEnum),
 		PercentCurrent: new(uint8), PercentSetting: new(spec.NullOf[uint8]()),
 	}.AttributeValues()})

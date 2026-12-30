@@ -12,6 +12,7 @@ import (
 	bsdef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -22,7 +23,7 @@ import (
 // ErrNotEmitted; after the emitter is withdrawn it is ErrNotMounted again.
 func TestEmitEventNeedsTheEndpoint(t *testing.T) {
 	t.Parallel()
-	srv, err := specserver.New(bsdef.Definition, specserver.Selection{Features: uint32(bsdef.FeatureChangeEvent)}, specserver.Config{})
+	srv, err := specserver.New(bsdef.Definition(versiontest.Profile()), specserver.Selection{Features: uint32(bsdef.FeatureChangeEvent)}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}

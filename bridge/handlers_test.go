@@ -214,7 +214,7 @@ func buildTestPBKDFParamRequest(t *testing.T, initRand []byte) []byte {
 // context derived from the real PBKDFParam round in paseRoundTrip.
 func newPaseAdapterWithVerifier(t *testing.T) *PaseAdapter {
 	t.Helper()
-	return NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
+	return NewPaseAdapter(PaseConfig{SessionParameters: ownParameters(), Verifier: newVerifierFactory(t, nil)})
 }
 
 // TestPaseAdapter_CallbackInvokedOnSuccess — runs a full PASE round and
@@ -543,7 +543,7 @@ func TestPaseAdapter_PBKDFSaltDefensiveCopy(t *testing.T) {
 		initRand[i] = byte(i + 0x40)
 	}
 
-	a := NewPaseAdapter(PaseConfig{Iterations: 1000, Salt: salt, SessionID: 2})
+	a := NewPaseAdapter(PaseConfig{SessionParameters: ownParameters(), Iterations: 1000, Salt: salt, SessionID: 2})
 	a.rand = fixedRandom(fixed32)
 
 	// The host's slice changes after the adapter was made.
@@ -607,7 +607,7 @@ func TestPaseAdapter_FactoryInvokedPerPake1(t *testing.T) {
 	factory := newVerifierFactory(t, &counter)
 
 	// Factory must not be called at construction time.
-	a := NewPaseAdapter(PaseConfig{Verifier: factory})
+	a := NewPaseAdapter(PaseConfig{SessionParameters: ownParameters(), Verifier: factory})
 	if counter.Load() != 0 {
 		t.Fatalf("factory called %d times at construction, want 0", counter.Load())
 	}
@@ -622,7 +622,7 @@ func TestPaseAdapter_FactoryInvokedPerPake1(t *testing.T) {
 
 	// Second ProcessPake1 call via a fresh round trip.
 	// Re-create the adapter from the same factory to allow a second full exchange.
-	a2 := NewPaseAdapter(PaseConfig{Verifier: factory})
+	a2 := NewPaseAdapter(PaseConfig{SessionParameters: ownParameters(), Verifier: factory})
 	if _, _, err := paseRoundTrip(t, a2); err != nil {
 		t.Fatalf("second paseRoundTrip: %v", err)
 	}
@@ -635,7 +635,7 @@ func TestPaseAdapter_FactoryInvokedPerPake1(t *testing.T) {
 // freshly constructed adapter (no Pake1 yet) is refused as out of order.
 func TestPaseAdapter_Pake3WithoutPake1Errors(t *testing.T) {
 	t.Parallel()
-	a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
+	a := NewPaseAdapter(PaseConfig{SessionParameters: ownParameters(), Verifier: newVerifierFactory(t, nil)})
 	_, err := a.ProcessPake3([]byte{0x01, 0x02})
 	if !errors.Is(err, errPaseStepOutOfOrder) {
 		t.Fatalf("ProcessPake3 without preceding Pake1: %v, want errPaseStepOutOfOrder", err)
@@ -724,7 +724,7 @@ func TestPaseAdapterTakesEachStepOnce(t *testing.T) {
 			t.Parallel()
 			var made []*spake2.Verifier
 			factory := newVerifierFactory(t, nil)
-			a := NewPaseAdapter(PaseConfig{Verifier: func(c []byte) *spake2.Verifier {
+			a := NewPaseAdapter(PaseConfig{SessionParameters: ownParameters(), Verifier: func(c []byte) *spake2.Verifier {
 				made = append(made, factory(c))
 				return made[len(made)-1]
 			}})
@@ -796,7 +796,7 @@ func TestPaseAdapter_ClosesTheVerifiersItDrops(t *testing.T) {
 
 	t.Run("success", func(t *testing.T) {
 		t.Parallel()
-		a := NewPaseAdapter(PaseConfig{})
+		a := NewPaseAdapter(PaseConfig{SessionParameters: ownParameters()})
 		made := observe(a)
 		var secret []byte
 		a.setOnEstablished(func(est PaseEstablished) error { secret = est.SharedSecret; return nil })
@@ -816,7 +816,7 @@ func TestPaseAdapter_ClosesTheVerifiersItDrops(t *testing.T) {
 
 	t.Run("refused Pake3", func(t *testing.T) {
 		t.Parallel()
-		a := NewPaseAdapter(PaseConfig{})
+		a := NewPaseAdapter(PaseConfig{SessionParameters: ownParameters()})
 		made := observe(a)
 		pake3 := paseHandshakeToPake3(t, a)
 		pake3[len(pake3)-2] ^= 0xFF // inside cA: the key confirmation fails
@@ -830,7 +830,7 @@ func TestPaseAdapter_ClosesTheVerifiersItDrops(t *testing.T) {
 
 	t.Run("refused Pake1", func(t *testing.T) {
 		t.Parallel()
-		a := NewPaseAdapter(PaseConfig{})
+		a := NewPaseAdapter(PaseConfig{SessionParameters: ownParameters()})
 		made := observe(a)
 		a.setPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
 		if _, err := a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequest(t, bytes.Repeat([]byte{0x44}, spake2.PBKDFRandomSize))); err != nil {
@@ -846,7 +846,7 @@ func TestPaseAdapter_ClosesTheVerifiersItDrops(t *testing.T) {
 
 	t.Run("ended by another Pake1", func(t *testing.T) {
 		t.Parallel()
-		a := NewPaseAdapter(PaseConfig{})
+		a := NewPaseAdapter(PaseConfig{SessionParameters: ownParameters()})
 		made := observe(a)
 		_ = paseHandshakeToPake3(t, a) // Pake1 answered, Pake3 not sent
 		if _, err := a.ProcessPake1(testPake1(t)); err == nil {

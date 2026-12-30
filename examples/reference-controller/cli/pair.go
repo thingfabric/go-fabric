@@ -285,7 +285,7 @@ func cmdPair(e *env, args []string) error { //nolint:funlen // one flag per line
 
 // setNodeLabel writes BasicInformation.NodeLabel.
 func setNodeLabel(ctx context.Context, n *client.Node, label string) error {
-	v, err := encodeArg(spec.AttributeField(basicinfo.Definition.Attribute(basicinfo.AttrNodeLabel)), fmt.Sprintf("%q", label))
+	v, err := encodeArg(spec.AttributeField(basicinfo.Definition(n.Version()).Attribute(basicinfo.AttrNodeLabel)), fmt.Sprintf("%q", label))
 	if err != nil {
 		return err
 	}

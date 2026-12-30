@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/bridge"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
@@ -19,6 +20,7 @@ func TestNewRefusesOpenListenerWithTCPIncoming(t *testing.T) {
 	t.Parallel()
 	open := func() (*udp.Listener, error) { return nil, errors.New("not called") }
 	_, err := bridge.New(emptySnapshotter, mdns.NewNoop(), bridge.Config{
+		Version:      versiontest.Profile(),
 		OpenListener: open,
 		TCP:          bridge.TCPConfig{Incoming: true},
 	}, nil)

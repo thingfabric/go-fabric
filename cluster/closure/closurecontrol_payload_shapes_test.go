@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -178,7 +179,7 @@ func TestClosureControlMoveToTagMapCarriesLatchAndSpeed(t *testing.T) {
 // when nothing was wired to move it.
 func TestClosureControlMoveToAndStopFailWithoutAHandler(t *testing.T) {
 	t.Parallel()
-	srv := mustServer(closure.NewControl(closure.ControlConfig{}))
+	srv := mustServer(closure.NewControl(closure.ControlConfig{Version: versiontest.Profile()}))
 	pos := closuredef.TargetPositionMoveToFullyOpen
 
 	if _, err := srv.MatterInvoke(
@@ -256,7 +257,7 @@ func invokeWire(ctx context.Context, srv *closure.ControlServer, cmd datatype.Co
 	case closureTagMap:
 		fields = map[uint8]any(m)
 	case map[uint8]any:
-		req, err := paritytest.WireRequest(closuredef.Definition, cmd, m)
+		req, err := paritytest.WireRequest(closuredef.Definition(versiontest.Profile()), cmd, m)
 		if err != nil {
 			return nil, err
 		}

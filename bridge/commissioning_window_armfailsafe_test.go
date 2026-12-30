@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/failsafetest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
@@ -23,9 +24,9 @@ import (
 // window's state to GeneralCommissioning.
 func TestWireCommissioned_ArmFailSafeOverCASEWhileWindowOpen(t *testing.T) {
 	t.Parallel()
-	gc, _ := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{})
+	gc, _ := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{Version: versiontest.Profile()})
 	w := NewDisarmedWindowForTest()
-	b := &Bridge{}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 	b.gate.setAttemptWindow(w)
 	if err := gc.AttachCommissioningSessions(commissioningSessions{b}); err != nil {
 		t.Fatal(err)

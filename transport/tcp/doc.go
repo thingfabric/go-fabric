@@ -33,7 +33,11 @@
 // one at a time, each starting once its predecessor returned or
 // released its turn — the same contract as transport/udp ServeOrdered,
 // for the same reason: a handler that waits for the peer's answer on
-// the same connection must let that answer through.
+// the same connection must let that answer through. The part of
+// ServeOrdered that has unicast messages wait for the group messages read
+// before them has no counterpart: no group message is served over a
+// connection, and between a connection and the UDP socket no order of
+// arrival is kept.
 //
 // IPv6 first, like transport/udp: the default listener is the dual-stack
 // `[::]:5540`.

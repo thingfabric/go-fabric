@@ -342,13 +342,13 @@ a host writes now.
 | `node.New(cfg)` | `node.New(ctx, cfg)`: ctx bounds the store work; nothing runs before `Start` |
 | `node.Health.OnSample`, `node.OTAProviderConfig.OnStatusChange`, the `error` result of every `node.Observers` hook | `Node.OnHealthSample` / `OnHealthSampleAsync`, `Node.OnOTAProviderStatus` / `OnOTAProviderStatusAsync`; hooks return nothing; `Node.ObserveAsync` for the queued form |
 | `device.Logger` | `device.Options.Logger` per device (nil is `slog.Default()`) |
-| `device.WithServer`, `device.Option`, `device.TypeByID` | `device.HostServer(srv)`; `device.Declaration`; `device.Lookup(uint32(id))` |
+| `device.WithServer`, `device.Option`, `device.TypeByID` | `device.HostServer(srv)`; `device.Declaration`; `device.Lookup(p, id)` |
 | `Node.PairingCodes`, `Aggregator.IncreaseConfigurationVersion`, `WindowCredentials.Iterations`, `Commissioning.PBKDFIterations int` | `Node.SetupPayload()` (`.QR`, `.Manual`); `Aggregator.IncreaseConfigurationVersions(ctx, keys...)` (`node.ErrNotStarted` before `Start`); `WindowCredentials.PBKDFIterations`; `Commissioning.PBKDFIterations uint32` |
 | `node.Client` (`Enabled`), `Config.DisableTimeSynchronization`, `Config.TimeSynchronization *TimeSynchronizationConfig`, `Network.ReannounceInterval`, `Network.DisableReannounce`, `MDNS.Disabled`, `Config.Health Health`, `Network.WiFi WiFi` | `Config.Client *ClientConfig` (nil off); `Config.TimeSynchronization{Off, Config}`; drop the re-announce settings (`Network.Reannounce` is gone too, [the mDNS responder](#removed-or-changed-in-v0170-the-mdns-responder)); `MDNS.Off`; `Config.Health *Health` (nil off); `Network.WiFi *WiFi` (nil off) |
 | `node.OTAConfig.Harness`, `node.Network.WiFiCommissioning`, `node.WiFiCommissioning`, `node.Config.BootID`, `node.BootID` | `node.OTAConfig.CanConsent` and `node.OTAConfig.AnnouncedUpdateQueryDelay` (the harness mode is gone since v0.36.0); `node.Network.WiFi.Driver` ([above](#removed-in-v0220-fabrictestusewificommissioning)); `bootid.EnableRotation()` before `node.New` |
 | `contract.InitialDataVersion`, `contract.SetMeasurementMaterializer` | none: unexported; a host kind is `contract.RegisterMeasurementKind` |
 | `device.AheadRows` | `node.AheadRows()` (the root's and the devices' rows) |
-| `contract.DeviceTypeName` | `schema.DeviceTypeName(datatype.DeviceTypeID(id))`; operator labels are the host's |
+| `contract.DeviceTypeName` | `schema.VersionProfile.DeviceTypeName(datatype.DeviceTypeID(id))`; operator labels are the host's |
 | `node.Config.Topology`, `node.OtaConfig`, `surface.Origin` (`OriginClusterMandatory`, `OriginDeviceType`, `OriginHostDeclared`, `OriginKitDefault`, `Element.Origin`) | `node.Config.Snapshotter`, `node.OTAConfig`, `surface.Provenance` (`Provenance…`, `Element.Provenance`) |
 | `device.<Name>Type` (the 91 generated variables) | `device.<Name>Type()`, a `*device.Type`; copy with `*` before modifying |
 | `device.Options.Surface *surface.Policies` | `device.Options.Surface surface.Policies` (the zero value is no policy) |
@@ -636,7 +636,7 @@ request, whatever the server returns ([ports](ports.md)).
 | a list-append write of a fabric-scoped list handed the server's whole list with the new element | handed the writing fabric's entries with the new element: the dispatcher keeps an entry that encodes itself (`EncodeTLV`) by its `FabricIndex`; an entry that does not is taken from the server's filtered `MatterRead` when its description sets `FilteredRead`, and the append answers `FAILURE` otherwise |
 | a server of a vendor cluster with a fabric-scoped list | states the scope in its description (`contract.ClusterDescription.FabricScopes`); a server built on a `spec.Instance` states its definition's |
 | an entry of a fabric-scoped list without a `FabricIndex`, or with one outside 1 to 254 | the request is answered `FAILURE` for the attribute's path: give every entry its owning fabric |
-| fabric-sensitive events gated per cluster | gated per event from the generated table (`schema.EventReadScope`), with the event's own read privilege |
+| fabric-sensitive events gated per cluster | gated per event from the generated table (`schema.VersionProfile.EventReadScope`), with the event's own read privilege |
 
 ## Changed in v0.23.0: store sealing, the RI and the core security servers
 
@@ -935,7 +935,7 @@ form now.
 | `<cluster>def.Server.OnChangedAsync(fn) (unsubscribe, error)`, `spec.OnChangedAsyncOf(w, fn) (unsubscribe, error)`, `spec.ErrNoQueue` | `OnChangedAsync(fn) (unsubscribe func())`, as `OnChanged` and `Device.OnChangedAsync`: a server wrapped outside a device has no queue and delivers nothing, as a device not added delivers nothing |
 | `device.Options.NodeLabel` | `Device.Rename(ctx, name)`: the node persists the label a controller or `Rename` set and restores it itself |
 | `device.Spec.Type uint16`, the device-type constants (`device.DimmableLightID`, …) as `uint16`, `device.Type.ID uint16`, `device.TypeByID(uint16)` | `datatype.DeviceTypeID` (a named `uint32`, matter.js's `DeviceTypeId`) for all of them, `device.Lookup` in place of `TypeByID`; an untyped constant (`0x0101`) still fits, an integer variable converts: `datatype.DeviceTypeID(v)` |
-| `schema.DeviceTypeRevision`, `DeviceTypeName`, `DeviceTypeAllowsServerCluster`, `DeviceTypeRequiresServerCluster`, `DeviceTypeDefinitionOf`, `DeviceTypeConditions`, `DeviceTypeClusterRequirement`, `DeviceTypeElementRequirements` and the `DeviceType*` tables over `uint32` | the same over `datatype.DeviceTypeID`; a Descriptor's 32-bit devtype-id is one already (`DeviceTypeStruct.DeviceType`), no conversion |
+| `schema.VersionProfile.DeviceTypeRevision`, `DeviceTypeName`, `DeviceTypeAllowsServerCluster`, `DeviceTypeRequiresServerCluster`, `DeviceTypeDefinitionOf`, `DeviceTypeConditions`, `DeviceTypeClusterRequirement`, `DeviceTypeElementRequirements` and the `DeviceType*` tables over `uint32` | the same over `datatype.DeviceTypeID`; a Descriptor's 32-bit devtype-id is one already (`DeviceTypeStruct.DeviceType`), no conversion |
 | `spec.PatchValues(patch any)` | `Patch.AttributeValues()` (the generated `spec.PatchValuer`); `spec.SetPatch` takes a `spec.PatchValuer` |
 | `spec.StateOf[S]`, `OnChangedOf`, `OnChangedAsyncOf`, `OnWriteOf` over any struct with `matter` tags | the same over a generated `State` (its `FromAttributeValues`, the `spec.StateReader` the generator writes per field); a call with a generated type compiles unchanged, a hand-written struct writes its own `FromAttributeValues`. The generated `State` and `Patch` carry no `matter` struct tags any more |
 | `lock.New` and `device.NewDoorLock` with an empty feature selection, which served Unbolting | an empty selection is none, matter.js's DoorLockServer without features; a lock that relied on Unbolting states it: `lock.DoorLockConfig{Features: lock.FeatureUBOLT}`, on the device kit `doorlockdef.Declare{Features: lock.FeatureUBOLT}` (`lock.Feature` is `doorlockdef.Feature`, the bit `doorlockdef.FeatureUnbolting`); without it UnboltDoor is refused and FeatureMap lacks the bit |
@@ -948,6 +948,30 @@ other and code written against the old names compiles.
 `fabrictest.Site.Eventually` and `Settle` on a context without a deadline
 now end after `Options.Wait` (default `fabrictest.DefaultWait`, 30 s on the
 wall clock) with `fabrictest.ErrWaited` instead of waiting forever.
+
+## Changed in the release after v0.51.0: the Matter version is named
+
+| Up to v0.51.0 | Now |
+| --- | --- |
+| `node.Config{…}` | `node.Config{Surface: policies, …}` with `policies := node.SurfacePolicies{Version: node.Matter16}` |
+| `device.Options{StableKey: …}`, every constructor of a device or a part | `device.Options{StableKey: …, Surface: policies}`, the node's value |
+| `controller.Config{…}` | `controller.Config{Version: controller.Matter16, …}` |
+| `surface.PinLevel()` | the `Level` of the version's entry in `surface.Versions()`, or `schema.VersionProfile.Level` |
+| `surface.ErrLevelAbovePin` | `surface.ErrLevelAboveVersion` |
+| `im.MatterInteractionModelRevision`, `cluster.SpecificationVersion` | `InteractionModelRevision()`, `SpecificationVersion()` of the version's profile (`surface.Matter16.Profile()`) |
+| an `im` encoder, `MarshalTLV(enc, …)` | `MarshalTLV(enc, rev, …)`, `rev` from the profile |
+| `bridge.New`, `exchange.NewManager`, `endpoint.New`, `core.NewBasicInformation`, `ble.Dial` with their configuration | the same with its `Version`, the profile |
+| `onoff.Definition`, `onoff.StartUpOnOffEnumDef`, `onoff.Revision` (packages under `cluster/spec`) | `onoff.Definition(p)`, `onoff.StartUpOnOffEnumDef(p)`, `onoff.Definition(p).Revision`; `p := policies.Version.Profile()` |
+| `spec.Lookup(id)`, `spec.StateFrom[S](def, values)` | `spec.DefinitionsOf(p).Cluster(id)`, `spec.StateFrom[S](values)` |
+| `schema.ClusterName(id)` and every other lookup of `schema` | `p.ClusterName(id)` |
+| `device.OnOffLightType()`, `device.OnOffLightRevision`, `device.Lookup(id)`, `device.Types()` | `device.OnOffLightType(p)`, `device.OnOffLightType(p).Revision`, `device.Lookup(p, id)`, `device.Types(p)`; a `device.Type` of the host's own sets `Version` |
+| a cluster server the host builds itself, `core.NewIdentify(core.IdentifyConfig{…})` | the same with `Version: p` |
+| `subscription.Config`, `binding.Config`, `im.NewEventLog()` of a host without `node` | the same with `Version: p`, `im.NewEventLog(p)`; `p := bridge.Version()` |
+| `client.AttributeField(cluster, id)`, `link.MatchClusters(clients, servers)` | `client.AttributeField(peer.Version(), cluster, id)`, `link.MatchClusters(p, clients, servers)` |
+| `endpoint.ComposeNodeLabel(name, id)`, `device.ComposeNodeLabel(name, id)` | the same with `p` first |
+
+What a host that leaves the choice to its user offers, and what the version
+decides: [Matter versions](../reference/spec-levels.md#matter-version-and-level).
 
 ## Moved in v0.25.0: the module path
 

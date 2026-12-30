@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/energy"
 	dem "thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagement"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // settingDemHost reports the device's state through the server's setter
@@ -34,6 +35,7 @@ func TestDEMHookMayCallTheSetters(t *testing.T) {
 	t.Parallel()
 	host := &settingDemHost{}
 	srv, err := energy.NewDeviceEnergyManagement(energy.DeviceEnergyConfig{
+		Version:  versiontest.Profile(),
 		Features: demPFRSet, EsaType: dem.ESATypeEvse, EsaState: dem.ESAStateOnline,
 		AbsMinPower: 1200000, AbsMaxPower: 7600000, Manager: host,
 	})

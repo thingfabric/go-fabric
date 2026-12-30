@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/contract"
 
@@ -61,7 +62,7 @@ func TestGroupKeyManagementHeldMarkFromReadAndWrite(t *testing.T) {
 	}
 	newServer := func(t *testing.T, s GroupStoreFacade) (*GroupKeyManagement, *heardAttrs) {
 		t.Helper()
-		g, err := NewGroupKeyManagement(GroupKeyMgmtConfig{Store: s, MaxGroupsPerFabric: 4, MaxGroupKeysPerFabric: 4})
+		g, err := NewGroupKeyManagement(GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: s, MaxGroupsPerFabric: 4, MaxGroupKeysPerFabric: 4})
 		if err != nil {
 			t.Fatal(err)
 		}

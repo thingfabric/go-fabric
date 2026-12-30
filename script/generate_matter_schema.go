@@ -3,8 +3,12 @@
 
 //go:build ignore
 
-// generate_matter_schema reads the matter.js HEAD schema snapshot embedded at
-// parity/schema.json and emits typed Go constant maps under schema/:
+// generate_matter_schema reads the snapshot of every Matter version the module
+// serves (script/versioninput; of the first, the matter.js HEAD schema
+// snapshot embedded at parity/schema.json) and emits typed Go constant maps
+// under schema/. A table two versions state alike is one variable, one that
+// differs a variable for each; version_profiles_gen.go gives every version
+// its own:
 //
 //   - clusters.go  — ClusterRevisions, ClusterNames (keyed by datatype.ClusterID)
 //   - devicetypes.go — DeviceTypeRevisions, DeviceTypeNames, DeviceTypeServerClusters
@@ -37,6 +41,8 @@
 //   - attribute_order_gen.go — attributeOrder (each cluster's attribute
 //     ids ranked in the order matter.js serves them, the snapshot's
 //     attributeOrder) and globalAttributeOrder
+//   - version_profiles_gen.go — versionProfiles (each served Matter
+//     version's profile, from its snapshot's "matter" block, with its tables)
 //   - schema_provenance_gen.go — SchemaSnapshotSHA256
 //
 // It reads the same bytes package parity embeds rather than a second copy of
@@ -63,7 +69,10 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"go/ast"
 	"go/format"
+	"go/parser"
+	"go/scanner"
 	"go/token"
 	"os"
 	"path/filepath"
@@ -74,17 +83,18 @@ import (
 
 	"thingfabric.dev/go-fabric/script/headercheck/fileheader"
 	"thingfabric.dev/go-fabric/script/schemaconst"
+	"thingfabric.dev/go-fabric/script/versioninput"
 )
 
 // Paths are module-relative; main resolves them against the module root so the
 // generator behaves the same run from the root and run by `go generate` with
 // the schema package directory as its working directory.
 const (
-	snapshotPath    = "parity/schema.json"
 	schemaDir       = "schema"
 	clustersFile    = "schema/clusters.go"
 	devicetypesFile = "schema/devicetypes.go"
 	provenanceFile  = "schema/schema_provenance_gen.go"
+	versionFile     = "schema/version_profiles_gen.go"
 	accessFile      = "schema/attribute_access_gen.go"
 	requirementFile = "schema/devicetype_requirements_gen.go"
 	timedFile       = "schema/timed_gen.go"
@@ -344,8 +354,18 @@ type snapshotDTRequirement struct {
 	Requirements []snapshotDTRequirement `json:"requirements"`
 }
 
+// snapshotMatter mirrors the revisions parity/schema.json states of the
+// specification it models.
+type snapshotMatter struct {
+	Revision                 string `json:"revision"`
+	SpecificationVersion     uint32 `json:"specificationVersion"`
+	DataModelRevision        uint16 `json:"dataModelRevision"`
+	InteractionModelRevision uint8  `json:"interactionModelRevision"`
+}
+
 // snapshot is the top-level structure of parity/schema.json.
 type snapshot struct {
+	Matter          snapshotMatter       `json:"matter"`
 	Clusters        []snapshotCluster    `json:"clusters"`
 	DeviceTypes     []snapshotDeviceType `json:"deviceTypes"`
 	BaseDeviceTypes []snapshotDeviceType `json:"baseDeviceTypes"`
@@ -368,6 +388,7 @@ func main() {
 	// never from -root: they are the generator's vocabulary, not the
 	// tree's input.
 	rootFlag := flag.String("root", "", "the tree to read parity/schema.json from and write schema/ into (default: this module); the schema constants are read from this module either way")
+	inputsFlag := flag.String("inputs", "", "the snapshots to read in place of the served versions', ascending, separated by commas and relative to -root (schema/generator_test.go: a version beside the served one)")
 	flag.Parse()
 	modRoot, err := moduleRoot()
 	if err != nil {
@@ -387,126 +408,230 @@ func main() {
 		os.Exit(1)
 	}
 
-	raw, err := os.ReadFile(snapshotPath)
+	versions, err := readVersions(*inputsFlag)
+	if err == nil {
+		err = generate(versions)
+	}
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "read %s: %v\n", snapshotPath, err)
-		os.Exit(1)
-	}
-
-	var snap snapshot
-	if err := json.Unmarshal(raw, &snap); err != nil {
-		fmt.Fprintf(os.Stderr, "parse %s: %v\n", snapshotPath, err)
-		os.Exit(1)
-	}
-
-	if len(snap.Clusters) == 0 || len(snap.DeviceTypes) == 0 {
-		fmt.Fprintf(os.Stderr, "snapshot appears empty: %d clusters, %d deviceTypes\n",
-			len(snap.Clusters), len(snap.DeviceTypes))
-		os.Exit(1)
-	}
-
-	// Sort for deterministic output.
-	sort.Slice(snap.Clusters, func(i, j int) bool {
-		return snap.Clusters[i].ID < snap.Clusters[j].ID
-	})
-	sort.Slice(snap.DeviceTypes, func(i, j int) bool {
-		return snap.DeviceTypes[i].ID < snap.DeviceTypes[j].ID
-	})
-
-	if err := os.MkdirAll(schemaDir, 0o755); err != nil {
-		fmt.Fprintf(os.Stderr, "mkdir %s: %v\n", schemaDir, err)
-		os.Exit(1)
-	}
-
-	// Compute the SHA-256 of the raw snapshot bytes so the generated
-	// provenance file lets tests detect when someone hand-edits a generated
-	// constant without re-running the generator.
-	sum := sha256.Sum256(raw)
-	snapshotSHA256 := hex.EncodeToString(sum[:])
-
-	if err := writeClustersFile(snap.Clusters); err != nil {
-		fmt.Fprintf(os.Stderr, "write %s: %v\n", clustersFile, err)
-		os.Exit(1)
-	}
-	fmt.Printf("wrote %s (%d clusters)\n", clustersFile, len(snap.Clusters))
-
-	if err := writeDeviceTypesFile(snap.DeviceTypes); err != nil {
-		fmt.Fprintf(os.Stderr, "write %s: %v\n", devicetypesFile, err)
-		os.Exit(1)
-	}
-	fmt.Printf("wrote %s (%d device types)\n", devicetypesFile, len(snap.DeviceTypes))
-
-	if err := writeAccessFile(snap.Clusters); err != nil {
-		fmt.Fprintf(os.Stderr, "write %s: %v\n", accessFile, err)
-		os.Exit(1)
-	}
-	fmt.Printf("wrote %s\n", accessFile)
-
-	if err := writeFabricScopeFile(snap); err != nil {
-		fmt.Fprintf(os.Stderr, "write %s: %v\n", fabricScopeFile, err)
-		os.Exit(1)
-	}
-	fmt.Printf("wrote %s\n", fabricScopeFile)
-
-	if err := writeTimedFile(snap.Clusters); err != nil {
-		fmt.Fprintf(os.Stderr, "write %s: %v\n", timedFile, err)
-		os.Exit(1)
-	}
-	fmt.Printf("wrote %s\n", timedFile)
-
-	if err := writeLargeMessageFile(snap.Clusters); err != nil {
-		fmt.Fprintf(os.Stderr, "write %s: %v\n", largeMsgFile, err)
-		os.Exit(1)
-	}
-	fmt.Printf("wrote %s\n", largeMsgFile)
-
-	if err := writeInvokeAccessFile(snap.Clusters); err != nil {
-		fmt.Fprintf(os.Stderr, "write %s: %v\n", invokeFile, err)
-		os.Exit(1)
-	}
-	fmt.Printf("wrote %s\n", invokeFile)
-
-	if err := writeNamesFile(snap.Clusters); err != nil {
-		fmt.Fprintf(os.Stderr, "write %s: %v\n", namesFile, err)
-		os.Exit(1)
-	}
-	fmt.Printf("wrote %s\n", namesFile)
-
-	if err := writeOrderFile(snap); err != nil {
-		fmt.Fprintf(os.Stderr, "write %s: %v\n", orderFile, err)
-		os.Exit(1)
-	}
-	fmt.Printf("wrote %s\n", orderFile)
-
-	if err := writeRequirementsFile(snap); err != nil {
-		fmt.Fprintf(os.Stderr, "write %s: %v\n", requirementFile, err)
-		os.Exit(1)
-	}
-	fmt.Printf("wrote %s\n", requirementFile)
-
-	if err := writeProvenanceFile(snapshotSHA256); err != nil {
-		fmt.Fprintf(os.Stderr, "write %s: %v\n", provenanceFile, err)
-		os.Exit(1)
-	}
-	fmt.Printf("wrote %s (SHA-256 %s)\n", provenanceFile, snapshotSHA256)
-
-	// Every table generated: only now does a file change on disk.
-	if err := commitStaged(); err != nil {
 		fmt.Fprintf(os.Stderr, "%v\n", err)
 		os.Exit(1)
 	}
 }
 
-const fileHeaderTpl = fileheader.FromMatterJS + `
+// version is one served Matter version: its input and the snapshot in it.
+type version struct {
+	in   versioninput.Input
+	snap snapshot
+}
+
+// readVersions reads the snapshots of the served versions, ascending
+// (script/versioninput), or those files names, separated by commas. Each is
+// sorted for a deterministic output.
+func readVersions(files string) ([]version, error) {
+	inputs, err := versioninput.Read(".")
+	if files != "" {
+		inputs, err = nil, nil
+		for _, name := range strings.Split(files, ",") {
+			raw, rerr := os.ReadFile(name)
+			if rerr != nil {
+				return nil, rerr
+			}
+			in, ierr := versioninput.Of(name, raw)
+			if ierr != nil {
+				return nil, ierr
+			}
+			inputs = append(inputs, in)
+		}
+		err = versioninput.Check(inputs)
+	}
+	if err != nil {
+		return nil, err
+	}
+	fileHeaderTpl = fileHeader(inputs)
+	out := make([]version, 0, len(inputs))
+	for _, in := range inputs {
+		v := version{in: in}
+		if err := json.Unmarshal(in.Snapshot, &v.snap); err != nil {
+			return nil, fmt.Errorf("parse %s: %w", in.Name, err)
+		}
+		if len(v.snap.Clusters) == 0 || len(v.snap.DeviceTypes) == 0 {
+			return nil, fmt.Errorf("%s appears empty: %d clusters, %d deviceTypes", in.Name, len(v.snap.Clusters), len(v.snap.DeviceTypes))
+		}
+		sort.Slice(v.snap.Clusters, func(i, j int) bool { return v.snap.Clusters[i].ID < v.snap.Clusters[j].ID })
+		sort.Slice(v.snap.DeviceTypes, func(i, j int) bool { return v.snap.DeviceTypes[i].ID < v.snap.DeviceTypes[j].ID })
+		out = append(out, v)
+	}
+	return out, nil
+}
+
+// generate renders every file and, once all of them generated, writes those
+// that changed.
+func generate(versions []version) error {
+	conditions, err := conditionConsts(versions)
+	if err != nil {
+		return err
+	}
+	tables := versionTables{}
+	for _, f := range []struct {
+		path string
+		// lead is what the versions share, ahead of the tables.
+		lead   string
+		render func(snapshot) ([]byte, error)
+	}{
+		{clustersFile, "", clustersTables},
+		{devicetypesFile, "", deviceTypesTables},
+		{accessFile, "", accessTables},
+		{fabricScopeFile, "", fabricScopeTables},
+		{timedFile, "", timedTables},
+		{largeMsgFile, "", largeMessageTables},
+		{invokeFile, "", invokeAccessTables},
+		{namesFile, "", namesTables},
+		{orderFile, "", orderTables},
+		{requirementFile, conditions, requirementsTables},
+	} {
+		src, err := tables.combine(versions, f.lead, f.render)
+		if err == nil {
+			err = writeIfChanged(f.path, src)
+		}
+		if err != nil {
+			return fmt.Errorf("write %s: %w", f.path, err)
+		}
+	}
+	if err := writeVersionFile(versions, tables); err != nil {
+		return fmt.Errorf("write %s: %w", versionFile, err)
+	}
+	if err := writeProvenanceFile(versions); err != nil {
+		return fmt.Errorf("write %s: %w", provenanceFile, err)
+	}
+	if err := stagePreviewAPI(versions, conditions); err != nil {
+		return fmt.Errorf("write %s: %w", previewList, err)
+	}
+	if err := os.MkdirAll(schemaDir, 0o755); err != nil {
+		return err
+	}
+	return commitStaged()
+}
+
+// previewList names the exported identifiers only a preview version has.
+const previewList = versioninput.PreviewAPIDir + "/schema.txt"
+
+// stagePreviewAPI stages the list of the condition constants, the only
+// exported identifiers this program takes from a snapshot, that no version but
+// a preview declares.
+func stagePreviewAPI(versions []version, conditions string) error {
+	released, err := conditionConsts(slices.DeleteFunc(slices.Clone(versions), func(v version) bool { return v.in.Overlay }))
+	if err != nil {
+		return err
+	}
+	file := func(consts string) map[string][]byte {
+		return map[string][]byte{requirementFile: []byte("package schema\n" + consts)}
+	}
+	list, err := versioninput.PreviewAPI("script/generate_matter_schema.go", file(conditions), file(released))
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(versioninput.PreviewAPIDir, 0o755); err != nil {
+		return err
+	}
+	staged = append(staged, stagedFile{path: previewList, content: list})
+	return nil
+}
+
+// versionTables are the Go variables that hold the tables, by the table's
+// name and the version's place.
+type versionTables map[string][]string
+
+// combine renders one file of tables: those of the first version as render
+// writes them, and of each later one the tables that differ from every
+// earlier version's, under the name with the version's suffix. The header names
+// the snapshots the file has a table of. Tables that
+// agree are one variable; they are compared token by token, comments left
+// out.
+func (t versionTables) combine(versions []version, lead string, render func(snapshot) ([]byte, error)) ([]byte, error) {
+	var out bytes.Buffer
+	stated := []versioninput.Input{versions[0].in}
+	type held struct{ tokens, variable string }
+	known := map[string][]held{}
+	for i, v := range versions {
+		src, err := render(v.snap)
+		if err != nil {
+			return nil, fmt.Errorf("matter %s: %w", v.in.Line, err)
+		}
+		set := token.NewFileSet()
+		file, err := parser.ParseFile(set, "", src, parser.ParseComments)
+		if err != nil {
+			return nil, fmt.Errorf("matter %s: %w", v.in.Line, err)
+		}
+		if i == 0 {
+			out.WriteString(lead)
+			out.Write(bytes.TrimPrefix(src, []byte(fileHeaderTpl)))
+		}
+		for _, d := range file.Decls {
+			spec := d.(*ast.GenDecl).Specs[0].(*ast.ValueSpec)
+			name := spec.Names[0].Name
+			body := src[set.Position(spec.Names[0].End()).Offset:set.Position(d.End()).Offset]
+			h := held{tokensOf(body), name}
+			at := slices.IndexFunc(known[name], func(k held) bool { return k.tokens == h.tokens })
+			switch {
+			case at >= 0:
+				h = known[name][at]
+			case i > 0:
+				if stated[len(stated)-1].Line != v.in.Line {
+					stated = append(stated, v.in)
+				}
+				h.variable += versioninput.Suffix(v.in.Line)
+				fmt.Fprintf(&out, "\n// %s is [%s] of Matter %s.\nvar %s%s\n", h.variable, name, v.in.Line, h.variable, body)
+				known[name] = append(known[name], h)
+			default:
+				known[name] = append(known[name], h)
+			}
+			if len(t[name]) != i {
+				return nil, fmt.Errorf("table %s is not in every version", name)
+			}
+			t[name] = append(t[name], h.variable)
+		}
+	}
+	return append([]byte(fileHeader(stated)), out.Bytes()...), nil
+}
+
+// tokensOf are the tokens of a piece of Go source, its comments left out.
+func tokensOf(src []byte) string {
+	var s scanner.Scanner
+	set := token.NewFileSet()
+	s.Init(set.AddFile("", set.Base(), len(src)), src, nil, 0)
+	var b strings.Builder
+	for {
+		_, tok, lit := s.Scan()
+		if tok == token.EOF {
+			return b.String()
+		}
+		b.WriteString(tok.String() + " " + lit + " ")
+	}
+}
+
+// fileHeaderTpl opens every generated file; main sets it with the names of
+// the snapshots it read.
+var fileHeaderTpl string
+
+func fileHeader(inputs []versioninput.Input) string {
+	names, head := make([]string, 0, len(inputs)), fileheader.FromMatterJS
+	for _, in := range inputs {
+		names = append(names, in.Name)
+		if in.Overlay {
+			head = fileheader.FromMatterJSAndCHIP(fileheader.OverlayNotice)
+		}
+	}
+	return head + `
 // Code generated by script/generate_matter_schema.go from
-// parity/schema.json — DO NOT EDIT.
+// ` + strings.Join(names, ",\n// ") + ` — DO NOT EDIT.
 // Run ` + "`go generate ./schema/...`" + ` to regenerate.
 
 package schema
 
 `
+}
 
-func writeClustersFile(clusters []snapshotCluster) error {
+func clustersTables(snap snapshot) ([]byte, error) {
 	var buf bytes.Buffer
 	buf.WriteString(fileHeaderTpl)
 
@@ -515,7 +640,7 @@ func writeClustersFile(clusters []snapshotCluster) error {
 	buf.WriteString("// schema snapshot to its revision number. Generated from\n")
 	buf.WriteString("// parity/schema.json.\n")
 	buf.WriteString("var clusterRevisions = map[datatype.ClusterID]uint16{\n")
-	for _, c := range clusters {
+	for _, c := range snap.Clusters {
 		fmt.Fprintf(&buf, "\t0x%04X: %d, // %s\n", c.ID, c.Revision, c.Name)
 	}
 	buf.WriteString("}\n\n")
@@ -523,15 +648,15 @@ func writeClustersFile(clusters []snapshotCluster) error {
 	// ClusterNames
 	buf.WriteString("// clusterNames maps every cluster ID to its canonical matter.js name.\n")
 	buf.WriteString("var clusterNames = map[datatype.ClusterID]string{\n")
-	for _, c := range clusters {
+	for _, c := range snap.Clusters {
 		fmt.Fprintf(&buf, "\t0x%04X: %q,\n", c.ID, c.Name)
 	}
 	buf.WriteString("}\n")
 
-	return writeIfChanged(clustersFile, buf.Bytes())
+	return buf.Bytes(), nil
 }
 
-func writeDeviceTypesFile(dts []snapshotDeviceType) error {
+func deviceTypesTables(snap snapshot) ([]byte, error) {
 	var buf bytes.Buffer
 	buf.WriteString(fileHeaderTpl)
 
@@ -540,7 +665,7 @@ func writeDeviceTypesFile(dts []snapshotDeviceType) error {
 	buf.WriteString("// HEAD schema snapshot to its revision number. Generated from\n")
 	buf.WriteString("// parity/schema.json.\n")
 	buf.WriteString("var deviceTypeRevisions = map[datatype.DeviceTypeID]uint16{\n")
-	for _, dt := range dts {
+	for _, dt := range snap.DeviceTypes {
 		fmt.Fprintf(&buf, "\t0x%04X: %d, // %s\n", dt.ID, dt.Revision, dt.Name)
 	}
 	buf.WriteString("}\n\n")
@@ -548,7 +673,7 @@ func writeDeviceTypesFile(dts []snapshotDeviceType) error {
 	// DeviceTypeNames
 	buf.WriteString("// deviceTypeNames maps every device-type ID to its canonical matter.js name.\n")
 	buf.WriteString("var deviceTypeNames = map[datatype.DeviceTypeID]string{\n")
-	for _, dt := range dts {
+	for _, dt := range snap.DeviceTypes {
 		fmt.Fprintf(&buf, "\t0x%04X: %q,\n", dt.ID, dt.Name)
 	}
 	buf.WriteString("}\n\n")
@@ -566,7 +691,7 @@ func writeDeviceTypesFile(dts []snapshotDeviceType) error {
 	buf.WriteString("//\n")
 	buf.WriteString("// Generated from parity/schema.json.\n")
 	buf.WriteString("var deviceTypeServerClusters = map[datatype.DeviceTypeID][]datatype.ClusterID{\n")
-	for _, dt := range dts {
+	for _, dt := range snap.DeviceTypes {
 		ids := serverClusterIDs(dt)
 		if len(ids) == 0 {
 			continue
@@ -590,7 +715,7 @@ func writeDeviceTypesFile(dts []snapshotDeviceType) error {
 	buf.WriteString("//\n")
 	buf.WriteString("// Generated from parity/schema.json.\n")
 	buf.WriteString("var deviceTypeMandatoryServerClusters = map[datatype.DeviceTypeID][]datatype.ClusterID{\n")
-	for _, dt := range dts {
+	for _, dt := range snap.DeviceTypes {
 		var ids []snapshotRequirement
 		for _, r := range serverClusterIDs(dt) {
 			if strings.TrimSpace(r.Conformance) == "M" {
@@ -608,18 +733,69 @@ func writeDeviceTypesFile(dts []snapshotDeviceType) error {
 	}
 	buf.WriteString("}\n")
 
-	return writeIfChanged(devicetypesFile, buf.Bytes())
+	return buf.Bytes(), nil
 }
 
-func writeProvenanceFile(sha256hex string) error {
+// writeVersionFile emits the profile of each version: what its snapshot
+// states of itself, and its tables. A revision a snapshot does not state is
+// an error.
+func writeVersionFile(versions []version, tables versionTables) error {
+	names := make([]string, 0, len(tables))
+	for name := range tables {
+		names = append(names, name)
+	}
+	sort.Strings(names)
 	var buf bytes.Buffer
 	buf.WriteString(fileHeaderTpl)
-	buf.WriteString("// SchemaSnapshotSHA256 is the SHA-256 hex digest of\n")
-	buf.WriteString("// parity/schema.json at generation time.\n")
-	buf.WriteString("// The TestMatterSchemaSnapshotHashMatchesEmbedded test recomputes the\n")
-	buf.WriteString("// hash at test time and fails when they diverge — catching hand-edits\n")
-	buf.WriteString("// to generated constants that did not go through the generator.\n")
-	fmt.Fprintf(&buf, "const SchemaSnapshotSHA256 = %q\n", sha256hex)
+	buf.WriteString("// versionProfiles are the Matter versions the module serves, ascending.\n")
+	buf.WriteString("var versionProfiles = []*VersionProfile{\n")
+	for i, v := range versions {
+		m := v.snap.Matter
+		if m.SpecificationVersion == 0 || m.DataModelRevision == 0 || m.InteractionModelRevision == 0 {
+			return fmt.Errorf("matter %s: specificationVersion %d, dataModelRevision %d, interactionModelRevision %d: the snapshot states not all of them",
+				v.in.Line, m.SpecificationVersion, m.DataModelRevision, m.InteractionModelRevision)
+		}
+		fmt.Fprintf(&buf, "\t{\n\t\tline: %q,\n", v.in.Line)
+		fmt.Fprintf(&buf, "\t\tlevel: %q,\n", m.Revision)
+		if v.in.Overlay {
+			buf.WriteString("\t\tpreview: true,\n")
+		}
+		fmt.Fprintf(&buf, "\t\tspecificationVersion: 0x%08X,\n", m.SpecificationVersion)
+		fmt.Fprintf(&buf, "\t\tdataModelRevision: %d,\n", m.DataModelRevision)
+		fmt.Fprintf(&buf, "\t\tinteractionModelRevision: %d,\n", m.InteractionModelRevision)
+		buf.WriteString("\t\ttables: tables{\n")
+		for _, name := range names {
+			fmt.Fprintf(&buf, "\t\t\t%s: %s,\n", name, tables[name][i])
+		}
+		buf.WriteString("\t\t},\n\t},\n")
+	}
+	buf.WriteString("}\n")
+	return writeIfChanged(versionFile, buf.Bytes())
+}
+
+// writeProvenanceFile emits the hash of each version's snapshot, which lets a
+// test detect a generated table edited without the generator.
+func writeProvenanceFile(versions []version) error {
+	var buf bytes.Buffer
+	buf.WriteString(fileHeaderTpl)
+	for i, v := range versions {
+		sum := sha256.Sum256(v.in.Snapshot)
+		if i > 0 {
+			name := "SchemaSnapshotSHA256" + versioninput.Suffix(v.in.Line)
+			of := v.in.Name
+			if v.in.Overlay {
+				of += ", merged into the first"
+			}
+			fmt.Fprintf(&buf, "\n// %s is [SchemaSnapshotSHA256] of\n// %s.\nconst %s = %q\n", name, of, name, hex.EncodeToString(sum[:]))
+			continue
+		}
+		buf.WriteString("// SchemaSnapshotSHA256 is the SHA-256 hex digest of\n")
+		fmt.Fprintf(&buf, "// %s at generation time.\n", v.in.Name)
+		buf.WriteString("// The TestMatterSchemaSnapshotHashMatchesEmbedded test recomputes the\n")
+		buf.WriteString("// hash at test time and fails when they diverge — catching hand-edits\n")
+		buf.WriteString("// to generated constants that did not go through the generator.\n")
+		fmt.Fprintf(&buf, "const SchemaSnapshotSHA256 = %q\n", hex.EncodeToString(sum[:]))
+	}
 	return writeIfChanged(provenanceFile, buf.Bytes())
 }
 
@@ -805,7 +981,7 @@ func privilegeConst(p uint8) (string, error) {
 	}
 }
 
-func writeAccessFile(clusters []snapshotCluster) error {
+func accessTables(snap snapshot) ([]byte, error) {
 	var buf bytes.Buffer
 	buf.WriteString(fileHeaderTpl)
 	buf.WriteString("// attributeWritePrivileges maps every writable attribute whose matter.js\n")
@@ -813,27 +989,27 @@ func writeAccessFile(clusters []snapshotCluster) error {
 	buf.WriteString("// privilege. Generated from each attribute's effective access in\n")
 	buf.WriteString("// parity/schema.json.\n")
 	buf.WriteString("var attributeWritePrivileges = map[datatype.ClusterID]map[datatype.AttributeID]datatype.Privilege{\n")
-	// The attribute's own effective access, as writeTimedFile reads it: a
+	// The attribute's own effective access, as timedTables reads it: a
 	// derived cluster (BridgedDeviceBasicInformation from BasicInformation,
 	// the mode clusters from ModeBase) lists the attributes it inherits
 	// without an access string, and matter.js's effectiveAccess — which the
 	// extractor records per attribute — is where the base's is resolved.
 	// Looking the string up by (id, name) in whichever cluster states one
 	// first would take another cluster's privilege as soon as two disagree.
-	for _, c := range clusters {
+	for _, c := range snap.Clusters {
 		var rows []string
 		for _, a := range c.Attributes {
 			if a.Effective == nil {
-				return fmt.Errorf("%s (0x%04X) attribute %s (0x%04X): the snapshot carries no effective layer", c.Name, c.ID, a.Name, a.ID)
+				return nil, fmt.Errorf("%s (0x%04X) attribute %s (0x%04X): the snapshot carries no effective layer", c.Name, c.ID, a.Name, a.ID)
 			}
 			p, err := writePrivilege(a.Effective.Access)
 			if err != nil {
-				return fmt.Errorf("%s (0x%04X) attribute %s (0x%04X): %w", c.Name, c.ID, a.Name, a.ID, err)
+				return nil, fmt.Errorf("%s (0x%04X) attribute %s (0x%04X): %w", c.Name, c.ID, a.Name, a.ID, err)
 			}
 			if p > 3 {
 				pc, err := privilegeConst(p)
 				if err != nil {
-					return fmt.Errorf("%s (0x%04X) attribute %s (0x%04X): %w", c.Name, c.ID, a.Name, a.ID, err)
+					return nil, fmt.Errorf("%s (0x%04X) attribute %s (0x%04X): %w", c.Name, c.ID, a.Name, a.ID, err)
 				}
 				rows = append(rows, fmt.Sprintf("\t\t0x%04X: %s, // %s %q\n", a.ID, pc, a.Name, a.Effective.Access))
 			}
@@ -853,17 +1029,17 @@ func writeAccessFile(clusters []snapshotCluster) error {
 	buf.WriteString("// privilege. Generated from each attribute's effective access in\n")
 	buf.WriteString("// parity/schema.json, as attributeWritePrivileges is.\n")
 	buf.WriteString("var attributeReadPrivileges = map[datatype.ClusterID]map[datatype.AttributeID]datatype.Privilege{\n")
-	for _, c := range clusters {
+	for _, c := range snap.Clusters {
 		var rows []string
 		for _, a := range c.Attributes {
 			p, err := readPrivilege(a.Effective.Access)
 			if err != nil {
-				return fmt.Errorf("%s (0x%04X) attribute %s (0x%04X): %w", c.Name, c.ID, a.Name, a.ID, err)
+				return nil, fmt.Errorf("%s (0x%04X) attribute %s (0x%04X): %w", c.Name, c.ID, a.Name, a.ID, err)
 			}
 			if p > 1 {
 				pc, err := privilegeConst(p)
 				if err != nil {
-					return fmt.Errorf("%s (0x%04X) attribute %s (0x%04X): %w", c.Name, c.ID, a.Name, a.ID, err)
+					return nil, fmt.Errorf("%s (0x%04X) attribute %s (0x%04X): %w", c.Name, c.ID, a.Name, a.ID, err)
 				}
 				rows = append(rows, fmt.Sprintf("\t\t0x%04X: %s, // %s %q\n", a.ID, pc, a.Name, a.Effective.Access))
 			}
@@ -882,14 +1058,14 @@ func writeAccessFile(clusters []snapshotCluster) error {
 	buf.WriteString("// carries \"C\" (changesOmitted): a change to it is never reported to a\n")
 	buf.WriteString("// subscriber. Generated from the effective quality in parity/schema.json.\n")
 	buf.WriteString("var changesOmittedAttributes = map[datatype.ClusterID]map[datatype.AttributeID]struct{}{\n")
-	for _, c := range clusters {
+	for _, c := range snap.Clusters {
 		var rows []string
 		for _, a := range c.Attributes {
 			// The effective quality, as every other table here reads the
 			// effective layer: an inherited attribute carries no quality
 			// string of its own.
 			if a.Effective == nil {
-				return fmt.Errorf("%s.%s: attribute without an effective block: no quality to generate from", c.Name, a.Name)
+				return nil, fmt.Errorf("%s.%s: attribute without an effective block: no quality to generate from", c.Name, a.Name)
 			}
 			if !a.Effective.Quality.ChangesOmitted {
 				continue
@@ -918,11 +1094,11 @@ func writeAccessFile(clusters []snapshotCluster) error {
 	buf.WriteString("// access in parity/schema.json has an \"F\" or an \"S\": a write\n")
 	buf.WriteString("// to it needs an accessing fabric.\n")
 	buf.WriteString("var fabricScopedWritePaths = map[datatype.ClusterID]map[datatype.AttributeID]struct{}{\n")
-	for _, c := range clusters {
+	for _, c := range snap.Clusters {
 		var rows []string
 		for _, a := range c.Attributes {
 			if a.Effective == nil {
-				return fmt.Errorf("%s (0x%04X) attribute %s (0x%04X): the snapshot carries no effective layer", c.Name, c.ID, a.Name, a.ID)
+				return nil, fmt.Errorf("%s (0x%04X) attribute %s (0x%04X): the snapshot carries no effective layer", c.Name, c.ID, a.Name, a.ID)
 			}
 			acc := a.Effective.Access
 			switch acc.Fabric {
@@ -930,11 +1106,11 @@ func writeAccessFile(clusters []snapshotCluster) error {
 				continue
 			case "F", "S":
 			default:
-				return fmt.Errorf("%s (0x%04X) attribute %s (0x%04X): effective access fabric %q is not one this generator knows", c.Name, c.ID, a.Name, a.ID, acc.Fabric)
+				return nil, fmt.Errorf("%s (0x%04X) attribute %s (0x%04X): effective access fabric %q is not one this generator knows", c.Name, c.ID, a.Name, a.ID, acc.Fabric)
 			}
 			p, err := writePrivilege(acc)
 			if err != nil {
-				return fmt.Errorf("%s (0x%04X) attribute %s (0x%04X): %w", c.Name, c.ID, a.Name, a.ID, err)
+				return nil, fmt.Errorf("%s (0x%04X) attribute %s (0x%04X): %w", c.Name, c.ID, a.Name, a.ID, err)
 			}
 			if p == 0 {
 				continue
@@ -964,18 +1140,18 @@ func writeAccessFile(clusters []snapshotCluster) error {
 	buf.WriteString("// (\"F\"). The global attributes are read-only on every cluster and are\n")
 	buf.WriteString("// answered by AttributeWritable itself.\n")
 	buf.WriteString("var readOnlyAttributes = map[datatype.ClusterID]map[datatype.AttributeID]struct{}{\n")
-	for _, c := range clusters {
+	for _, c := range snap.Clusters {
 		var rows []string
 		for _, a := range c.Attributes {
 			if a.ID >= globalAttributeFirst {
 				continue
 			}
 			if a.Effective == nil {
-				return fmt.Errorf("%s (0x%04X) attribute %s (0x%04X): the snapshot carries no effective layer", c.Name, c.ID, a.Name, a.ID)
+				return nil, fmt.Errorf("%s (0x%04X) attribute %s (0x%04X): the snapshot carries no effective layer", c.Name, c.ID, a.Name, a.ID)
 			}
 			p, err := writePrivilege(a.Effective.Access)
 			if err != nil {
-				return fmt.Errorf("%s (0x%04X) attribute %s (0x%04X): %w", c.Name, c.ID, a.Name, a.ID, err)
+				return nil, fmt.Errorf("%s (0x%04X) attribute %s (0x%04X): %w", c.Name, c.ID, a.Name, a.ID, err)
 			}
 			switch {
 			case p == 0:
@@ -996,9 +1172,9 @@ func writeAccessFile(clusters []snapshotCluster) error {
 	buf.WriteString("}\n")
 	out, err := format.Source(buf.Bytes())
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return writeIfChanged(accessFile, out)
+	return out, nil
 }
 
 // globalAttributeFirst is the first id of the global attribute range
@@ -1007,34 +1183,34 @@ func writeAccessFile(clusters []snapshotCluster) error {
 // at 2fc8945be).
 const globalAttributeFirst = 0xFFF8
 
-// writeTimedFile emits timedInvokePaths: every request command whose
+// timedTables emits timedInvokePaths: every request command whose
 // effective access carries the timed quality ("T", matter.js
 // Access.Timed.Required), which matter.js answers NeedsTimedInteraction for
 // outside a timed interaction
 // (packages/protocol/src/action/server/CommandInvokeResponse.ts:298-301).
 // A request command is one whose effective direction is (commandDirection),
 // and one without an effective block is an error (errNoEffective).
-func writeTimedFile(clusters []snapshotCluster) error {
+func timedTables(snap snapshot) ([]byte, error) {
 	var buf bytes.Buffer
 	buf.WriteString(fileHeaderTpl)
 	buf.WriteString("// timedInvokePaths lists every request command whose effective access in\n")
 	buf.WriteString("// parity/schema.json carries the timed quality (\"T\"): it may only be\n")
 	buf.WriteString("// invoked inside a timed interaction.\n")
 	buf.WriteString("var timedInvokePaths = map[datatype.ClusterID]map[datatype.CommandID]struct{}{\n")
-	for _, c := range clusters {
+	for _, c := range snap.Clusters {
 		cmds := slices.Clone(c.Commands)
 		sort.Slice(cmds, func(i, j int) bool { return cmds[i].ID < cmds[j].ID })
 		var rows []string
 		for _, m := range cmds {
 			req, err := isRequest(c, m)
 			if err != nil {
-				return err
+				return nil, err
 			}
 			if !req {
 				continue
 			}
 			if m.Effective == nil {
-				return errNoEffective(c, m)
+				return nil, errNoEffective(c, m)
 			}
 			if !m.Effective.Access.Timed {
 				continue
@@ -1058,7 +1234,7 @@ func writeTimedFile(clusters []snapshotCluster) error {
 	buf.WriteString("// parity/schema.json carries the timed quality (\"T\"): a client writes\n")
 	buf.WriteString("// it inside a timed interaction.\n")
 	buf.WriteString("var timedWritePaths = map[datatype.ClusterID]map[datatype.AttributeID]struct{}{\n")
-	for _, c := range clusters {
+	for _, c := range snap.Clusters {
 		attrs := slices.Clone(c.Attributes)
 		sort.Slice(attrs, func(i, j int) bool { return attrs[i].ID < attrs[j].ID })
 		var rows []string
@@ -1080,12 +1256,12 @@ func writeTimedFile(clusters []snapshotCluster) error {
 	buf.WriteString("}\n")
 	out, err := format.Source(buf.Bytes())
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return writeIfChanged(timedFile, out)
+	return out, nil
 }
 
-// writeFabricScopeFile emits attributeFabricScopes and eventScopes, the
+// fabricScopeTables emits attributeFabricScopes and eventScopes, the
 // table the dispatcher scopes a request's read by and the event gate reads.
 //
 // attributeFabricScopes: every readable attribute (an rw other than "W")
@@ -1102,7 +1278,7 @@ func writeTimedFile(clusters []snapshotCluster) error {
 //
 // eventScopes: every event of the snapshot, whether its effective access
 // is "S" and its read privilege.
-func writeFabricScopeFile(snap snapshot) error {
+func fabricScopeTables(snap snapshot) ([]byte, error) {
 	globals := map[string]snapshotDatatype{}
 	for _, t := range snap.GlobalDatatypes {
 		globals[t.Name] = t
@@ -1132,7 +1308,7 @@ func writeFabricScopeFile(snap snapshot) error {
 		var rows []string
 		for _, a := range attrs {
 			if a.Effective == nil {
-				return fmt.Errorf("%s (0x%04X) attribute %s (0x%04X): the snapshot carries no effective layer", c.Name, c.ID, a.Name, a.ID)
+				return nil, fmt.Errorf("%s (0x%04X) attribute %s (0x%04X): the snapshot carries no effective layer", c.Name, c.ID, a.Name, a.ID)
 			}
 			acc := a.Effective.Access
 			switch acc.Fabric {
@@ -1140,14 +1316,14 @@ func writeFabricScopeFile(snap snapshot) error {
 				continue
 			case "F", "S":
 			default:
-				return fmt.Errorf("%s (0x%04X) attribute %s (0x%04X): effective access fabric %q is not one this generator knows", c.Name, c.ID, a.Name, a.ID, acc.Fabric)
+				return nil, fmt.Errorf("%s (0x%04X) attribute %s (0x%04X): effective access fabric %q is not one this generator knows", c.Name, c.ID, a.Name, a.ID, acc.Fabric)
 			}
 			if acc.RW == "W" {
 				continue
 			}
 			entry := a.Effective.Entry
 			if a.Effective.Metatype != "array" || entry == nil || entry.Metatype != "object" {
-				return fmt.Errorf("%s (0x%04X) attribute %s (0x%04X): fabric %q on an attribute that is no list of structs", c.Name, c.ID, a.Name, a.ID, acc.Fabric)
+				return nil, fmt.Errorf("%s (0x%04X) attribute %s (0x%04X): fabric %q on an attribute that is no list of structs", c.Name, c.ID, a.Name, a.ID, acc.Fabric)
 			}
 			var st snapshotDatatype
 			var found bool
@@ -1160,7 +1336,7 @@ func writeFabricScopeFile(snap snapshot) error {
 				st, found = globals[entry.Type]
 			}
 			if !found {
-				return fmt.Errorf("%s (0x%04X) attribute %s (0x%04X): entry struct %q (scope %q) is not in the snapshot", c.Name, c.ID, a.Name, a.ID, entry.Type, entry.Scope)
+				return nil, fmt.Errorf("%s (0x%04X) attribute %s (0x%04X): entry struct %q (scope %q) is not in the snapshot", c.Name, c.ID, a.Name, a.ID, entry.Type, entry.Scope)
 			}
 			var fields []string
 			hasIndex := false
@@ -1173,7 +1349,7 @@ func writeFabricScopeFile(snap snapshot) error {
 				}
 			}
 			if !hasIndex {
-				return fmt.Errorf("%s (0x%04X) attribute %s (0x%04X): entry struct %q has no FabricIndex field (254)", c.Name, c.ID, a.Name, a.ID, entry.Type)
+				return nil, fmt.Errorf("%s (0x%04X) attribute %s (0x%04X): entry struct %q has no FabricIndex field (254)", c.Name, c.ID, a.Name, a.ID, entry.Type)
 			}
 			var fieldsOut []string
 			if acc.Fabric == "S" {
@@ -1204,7 +1380,7 @@ func writeFabricScopeFile(snap snapshot) error {
 		var rows []string
 		for _, e := range events {
 			if e.Effective == nil {
-				return fmt.Errorf("%s (0x%04X) event %s (0x%02X): the snapshot carries no effective layer", c.Name, c.ID, e.Name, e.ID)
+				return nil, fmt.Errorf("%s (0x%04X) event %s (0x%02X): the snapshot carries no effective layer", c.Name, c.ID, e.Name, e.ID)
 			}
 			acc := e.Effective.Access
 			var sensitive string
@@ -1213,15 +1389,15 @@ func writeFabricScopeFile(snap snapshot) error {
 			case "S":
 				sensitive = "Sensitive: true, "
 			default:
-				return fmt.Errorf("%s (0x%04X) event %s (0x%02X): effective access fabric %q is not one this generator knows", c.Name, c.ID, e.Name, e.ID, acc.Fabric)
+				return nil, fmt.Errorf("%s (0x%04X) event %s (0x%02X): effective access fabric %q is not one this generator knows", c.Name, c.ID, e.Name, e.ID, acc.Fabric)
 			}
 			p, err := readPrivilege(acc)
 			if err != nil {
-				return fmt.Errorf("%s (0x%04X) event %s (0x%02X): %w", c.Name, c.ID, e.Name, e.ID, err)
+				return nil, fmt.Errorf("%s (0x%04X) event %s (0x%02X): %w", c.Name, c.ID, e.Name, e.ID, err)
 			}
 			pc, err := privilegeConst(p)
 			if err != nil {
-				return fmt.Errorf("%s (0x%04X) event %s (0x%02X): %w", c.Name, c.ID, e.Name, e.ID, err)
+				return nil, fmt.Errorf("%s (0x%04X) event %s (0x%02X): %w", c.Name, c.ID, e.Name, e.ID, err)
 			}
 			rows = append(rows, fmt.Sprintf("\t\t0x%02X: {%sReadPrivilege: %s}, // %s %q\n", e.ID, sensitive, pc, e.Name, acc))
 		}
@@ -1237,39 +1413,39 @@ func writeFabricScopeFile(snap snapshot) error {
 	buf.WriteString("}\n")
 	out, err := format.Source(buf.Bytes())
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return writeIfChanged(fabricScopeFile, out)
+	return out, nil
 }
 
-// writeLargeMessageFile emits largeMessageCommands: every request command
+// largeMessageTables emits largeMessageCommands: every request command
 // whose effective quality carries the Large Message quality ("L", matter.js
 // Quality.largeMessage, packages/model/src/aspects/Quality.ts:71), which
 // matter.js's client reads to send the invoke over TCP
 // (packages/protocol/src/action/client/ClientInteraction.ts:130-146
 // inferLargeMessage, which probes the request command's schema). Request
-// commands are selected as writeTimedFile selects them.
-func writeLargeMessageFile(clusters []snapshotCluster) error {
+// commands are selected as timedTables selects them.
+func largeMessageTables(snap snapshot) ([]byte, error) {
 	var buf bytes.Buffer
 	buf.WriteString(fileHeaderTpl)
 	buf.WriteString("// largeMessageCommands lists every request command whose effective quality\n")
 	buf.WriteString("// in parity/schema.json carries the Large Message quality (\"L\"): its\n")
 	buf.WriteString("// invoke needs a transport that carries large messages (TCP).\n")
 	buf.WriteString("var largeMessageCommands = map[datatype.ClusterID]map[datatype.CommandID]struct{}{\n")
-	for _, c := range clusters {
+	for _, c := range snap.Clusters {
 		cmds := slices.Clone(c.Commands)
 		sort.Slice(cmds, func(i, j int) bool { return cmds[i].ID < cmds[j].ID })
 		var rows []string
 		for _, m := range cmds {
 			req, err := isRequest(c, m)
 			if err != nil {
-				return err
+				return nil, err
 			}
 			if !req {
 				continue
 			}
 			if m.Effective == nil {
-				return errNoEffective(c, m)
+				return nil, errNoEffective(c, m)
 			}
 			if !m.Effective.Quality.LargeMessage {
 				continue
@@ -1288,12 +1464,12 @@ func writeLargeMessageFile(clusters []snapshotCluster) error {
 	buf.WriteString("}\n")
 	out, err := format.Source(buf.Bytes())
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return writeIfChanged(largeMsgFile, out)
+	return out, nil
 }
 
-// writeInvokeAccessFile emits the two command tables the invoke gates read,
+// invokeAccessTables emits the two command tables the invoke gates read,
 // both from each request command's effective access (the command's
 // effective direction, commandDirection):
 //
@@ -1304,7 +1480,7 @@ func writeLargeMessageFile(clusters []snapshotCluster) error {
 //
 // A fabric quality other than "F", or a writePriv this table does not know,
 // is an error: the generator states no access the snapshot does not carry.
-func writeInvokeAccessFile(clusters []snapshotCluster) error {
+func invokeAccessTables(snap snapshot) ([]byte, error) {
 	type row struct {
 		id   uint32
 		name string
@@ -1316,20 +1492,20 @@ func writeInvokeAccessFile(clusters []snapshotCluster) error {
 		priv   []row
 	}
 	var all []clusterRows
-	for _, c := range clusters {
+	for _, c := range snap.Clusters {
 		cmds := slices.Clone(c.Commands)
 		sort.Slice(cmds, func(i, j int) bool { return cmds[i].ID < cmds[j].ID })
 		cr := clusterRows{c: c}
 		for _, m := range cmds {
 			req, err := isRequest(c, m)
 			if err != nil {
-				return err
+				return nil, err
 			}
 			if !req {
 				continue
 			}
 			if m.Effective == nil {
-				return errNoEffective(c, m)
+				return nil, errNoEffective(c, m)
 			}
 			acc := m.Effective.Access
 			switch acc.Fabric {
@@ -1337,7 +1513,7 @@ func writeInvokeAccessFile(clusters []snapshotCluster) error {
 			case "F":
 				cr.scoped = append(cr.scoped, row{id: m.ID, name: m.Name})
 			default:
-				return fmt.Errorf("%s.%s: command fabric quality %q, want \"F\" or none", c.Name, m.Name, acc.Fabric)
+				return nil, fmt.Errorf("%s.%s: command fabric quality %q, want \"F\" or none", c.Name, m.Name, acc.Fabric)
 			}
 			switch acc.WritePriv {
 			case "O":
@@ -1346,7 +1522,7 @@ func writeInvokeAccessFile(clusters []snapshotCluster) error {
 			case "A":
 				cr.priv = append(cr.priv, row{id: m.ID, name: m.Name, priv: 5})
 			default:
-				return fmt.Errorf("%s.%s: command writePriv %q, want O, M or A", c.Name, m.Name, acc.WritePriv)
+				return nil, fmt.Errorf("%s.%s: command writePriv %q, want O, M or A", c.Name, m.Name, acc.WritePriv)
 			}
 		}
 		all = append(all, cr)
@@ -1380,7 +1556,7 @@ func writeInvokeAccessFile(clusters []snapshotCluster) error {
 		for _, r := range cr.priv {
 			pc, err := privilegeConst(r.priv)
 			if err != nil {
-				return fmt.Errorf("%s (0x%04X) command %s (0x%02X): %w", cr.c.Name, cr.c.ID, r.name, r.id, err)
+				return nil, fmt.Errorf("%s (0x%04X) command %s (0x%02X): %w", cr.c.Name, cr.c.ID, r.name, r.id, err)
 			}
 			fmt.Fprintf(&buf, "\t\t0x%02X: %s, // %s\n", r.id, pc, r.name)
 		}
@@ -1389,32 +1565,19 @@ func writeInvokeAccessFile(clusters []snapshotCluster) error {
 	buf.WriteString("}\n")
 	out, err := format.Source(buf.Bytes())
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return writeIfChanged(invokeFile, out)
+	return out, nil
 }
 
-// writeRequirementsFile emits the device-type layer of the snapshot: every
+// requirementsTables emits the device-type layer of the snapshot: every
 // device type's requirement tree (deviceTypeDefinitions), the Base device
 // type (baseDeviceTypeDefinitions), and the cluster facts device type
 // validation reads (clusterFeatures, clusterClassifications,
 // unbindableClusters).
-func writeRequirementsFile(snap snapshot) error {
+func requirementsTables(snap snapshot) ([]byte, error) {
 	var buf bytes.Buffer
 	buf.WriteString(fileHeaderTpl)
-
-	conds, err := conditionConsts(snap)
-	if err != nil {
-		return err
-	}
-	buf.WriteString("// The conditions the snapshot's device types declare, one constant per\n")
-	buf.WriteString("// name, in name order. Generated from each device type's effective\n")
-	buf.WriteString("// conditions in parity/schema.json.\n")
-	buf.WriteString("const (\n")
-	for _, name := range conds {
-		fmt.Fprintf(&buf, "\t%s Condition = %q\n", conditionConst(name), name)
-	}
-	buf.WriteString(")\n\n")
 
 	buf.WriteString("// deviceTypeDefinitions holds every device type of the snapshot as\n")
 	buf.WriteString("// matter.js's device type validation reads it: its requirement tree in\n")
@@ -1424,11 +1587,11 @@ func writeRequirementsFile(snap snapshot) error {
 	buf.WriteString("var deviceTypeDefinitions = map[datatype.DeviceTypeID]*DeviceTypeDefinition{\n")
 	for _, dt := range snap.DeviceTypes {
 		if dt.Effective == nil {
-			return fmt.Errorf("device type %s has no effective layer; re-extract the snapshot", dt.Name)
+			return nil, fmt.Errorf("device type %s has no effective layer; re-extract the snapshot", dt.Name)
 		}
 		lit, err := deviceTypeLiteral(dt, true)
 		if err != nil {
-			return fmt.Errorf("device type %s: %w", dt.Name, err)
+			return nil, fmt.Errorf("device type %s: %w", dt.Name, err)
 		}
 		fmt.Fprintf(&buf, "\t0x%04X: %s,\n", dt.ID, lit)
 	}
@@ -1440,11 +1603,11 @@ func writeRequirementsFile(snap snapshot) error {
 	buf.WriteString("var baseDeviceTypeDefinitions = []*DeviceTypeDefinition{\n")
 	for _, dt := range snap.BaseDeviceTypes {
 		if dt.Effective == nil {
-			return fmt.Errorf("base device type %s has no effective layer", dt.Name)
+			return nil, fmt.Errorf("base device type %s has no effective layer", dt.Name)
 		}
 		lit, err := deviceTypeLiteral(dt, false)
 		if err != nil {
-			return fmt.Errorf("base device type %s: %w", dt.Name, err)
+			return nil, fmt.Errorf("base device type %s: %w", dt.Name, err)
 		}
 		fmt.Fprintf(&buf, "\t%s,\n", lit)
 	}
@@ -1460,10 +1623,10 @@ func writeRequirementsFile(snap snapshot) error {
 			// left out: a missing row would read as a feature the cluster
 			// does not define.
 			if f.Bit == nil {
-				return fmt.Errorf("%s.%s: feature without a bit", c.Name, f.Name)
+				return nil, fmt.Errorf("%s.%s: feature without a bit", c.Name, f.Name)
 			}
 			if *f.Bit < 0 || *f.Bit > 31 {
-				return fmt.Errorf("%s.%s: feature bit %d outside the 32-bit FeatureMap", c.Name, f.Name, *f.Bit)
+				return nil, fmt.Errorf("%s.%s: feature bit %d outside the 32-bit FeatureMap", c.Name, f.Name, *f.Bit)
 			}
 			title := ""
 			if f.Effective != nil {
@@ -1488,7 +1651,7 @@ func writeRequirementsFile(snap snapshot) error {
 		}
 		class, ok := clusterClassConst[c.Classification]
 		if !ok {
-			return fmt.Errorf("cluster %s: classification %q is none this generator knows", c.Name, c.Classification)
+			return nil, fmt.Errorf("cluster %s: classification %q is none this generator knows", c.Name, c.Classification)
 		}
 		fmt.Fprintf(&buf, "\t0x%04X: %s, // %s\n", c.ID, class, c.Name)
 	}
@@ -1505,7 +1668,7 @@ func writeRequirementsFile(snap snapshot) error {
 	}
 	buf.WriteString("}\n")
 
-	return writeIfChanged(requirementFile, buf.Bytes())
+	return buf.Bytes(), nil
 }
 
 // deviceTypeLiteral renders one device type as a *DeviceTypeDefinition
@@ -1610,33 +1773,53 @@ var schemaDeclared map[string]bool
 // conditionConst is the schema constant of a declared condition.
 func conditionConst(name string) string { return "Condition" + name }
 
-// conditionConsts lists every condition the snapshot's device types and
-// Base device types declare, each once, in name order. A name that is no
-// Go identifier fails the generation, as does one whose constant would
-// take an identifier package schema already declares ("Location" would be
+// conditionConsts is the constant block of the conditions the versions'
+// device types and Base device types declare, each once, in name order, with
+// the versions of one that is not in all of them. A name that is no Go
+// identifier fails the generation, as does one whose constant would take an
+// identifier package schema already declares ("Location" would be
 // ConditionLocation, a type there).
-func conditionConsts(snap snapshot) ([]string, error) {
-	seen := map[string]bool{}
-	var out []string
-	for _, dt := range append(slices.Clone(snap.DeviceTypes), snap.BaseDeviceTypes...) {
-		if dt.Effective == nil {
-			continue
-		}
-		for _, c := range dt.Effective.Conditions {
-			if !token.IsIdentifier(c) {
-				return nil, fmt.Errorf("device type %s: condition %q is no Go identifier", dt.Name, c)
+func conditionConsts(versions []version) (string, error) {
+	lines := make([]string, 0, len(versions))
+	has := map[string][]string{}
+	for _, v := range versions {
+		lines = append(lines, v.in.Line)
+		for _, dt := range append(slices.Clone(v.snap.DeviceTypes), v.snap.BaseDeviceTypes...) {
+			if dt.Effective == nil {
+				continue
 			}
-			if schemaDeclared[conditionConst(c)] {
-				return nil, fmt.Errorf("device type %s: condition %q: package schema already declares %s", dt.Name, c, conditionConst(c))
-			}
-			if !seen[c] {
-				seen[c] = true
-				out = append(out, c)
+			for _, c := range dt.Effective.Conditions {
+				if !token.IsIdentifier(c) {
+					return "", fmt.Errorf("device type %s: condition %q is no Go identifier", dt.Name, c)
+				}
+				if schemaDeclared[conditionConst(c)] {
+					return "", fmt.Errorf("device type %s: condition %q: package schema already declares %s", dt.Name, c, conditionConst(c))
+				}
+				if !slices.Contains(has[c], v.in.Line) {
+					has[c] = append(has[c], v.in.Line)
+				}
 			}
 		}
 	}
-	sort.Strings(out)
-	return out, nil
+	names := make([]string, 0, len(has))
+	for c := range has {
+		names = append(names, c)
+	}
+	sort.Strings(names)
+	var b strings.Builder
+	b.WriteString("// The conditions the snapshot's device types declare, one constant per\n")
+	b.WriteString("// name, in name order. Generated from each device type's effective\n")
+	b.WriteString("// conditions in parity/schema.json.\n")
+	b.WriteString("const (\n")
+	for _, c := range names {
+		fmt.Fprintf(&b, "\t%s Condition = %q", conditionConst(c), c)
+		if note := versioninput.Note(lines, has[c]); note != "" {
+			b.WriteString(" // " + note)
+		}
+		b.WriteString("\n")
+	}
+	b.WriteString(")\n\n")
+	return b.String(), nil
 }
 
 // requirementLiteral renders one requirement (and its nested ones).
@@ -1875,11 +2058,11 @@ func commandDirection(m snapshotCommand) string {
 	return m.Direction
 }
 
-// writeNamesFile writes the attribute, command and event names of every
-// cluster of the snapshot (schema.AttributeName, CommandName,
+// namesTables writes the attribute, command and event names of every
+// cluster of the snapshot (schema.VersionProfile.AttributeName, CommandName,
 // ResponseCommandName, EventName), whether or not cluster/spec holds a
 // generated definition of the cluster.
-func writeNamesFile(clusters []snapshotCluster) error {
+func namesTables(snap snapshot) ([]byte, error) {
 	var buf bytes.Buffer
 	buf.WriteString(fileHeaderTpl)
 	type idName struct {
@@ -1889,7 +2072,7 @@ func writeNamesFile(clusters []snapshotCluster) error {
 	table := func(doc, name, elemType string, elems func(c snapshotCluster) []idName) {
 		buf.WriteString(doc)
 		fmt.Fprintf(&buf, "var %s = map[datatype.ClusterID]map[datatype.%s]string{\n", name, elemType)
-		for _, c := range clusters {
+		for _, c := range snap.Clusters {
 			list := elems(c)
 			if len(list) == 0 {
 				continue
@@ -1932,18 +2115,18 @@ func writeNamesFile(clusters []snapshotCluster) error {
 			}
 			return out
 		})
-	return writeIfChanged(namesFile, buf.Bytes())
+	return buf.Bytes(), nil
 }
 
-// writeOrderFile writes each cluster's attribute order (attributeOrder in
+// orderTables writes each cluster's attribute order (attributeOrder in
 // parity/schema.json) as a rank per attribute id, the ids in that order,
 // and the order of a cluster the snapshot does not define
 // (globalAttributeOrder). A cluster without an order, or an order that
 // names an id twice, ends the run: the generated table must hold the
 // order the snapshot states, never one made up for it.
-func writeOrderFile(snap snapshot) error {
+func orderTables(snap snapshot) ([]byte, error) {
 	if len(snap.GlobalAttributeOrder) == 0 {
-		return fmt.Errorf("snapshot has no globalAttributeOrder")
+		return nil, fmt.Errorf("snapshot has no globalAttributeOrder")
 	}
 	var buf bytes.Buffer
 	buf.WriteString(fileHeaderTpl)
@@ -1964,11 +2147,11 @@ func writeOrderFile(snap snapshot) error {
 	buf.WriteString("var attributeOrder = map[datatype.ClusterID]map[datatype.AttributeID]int{\n")
 	for _, c := range snap.Clusters {
 		if len(c.AttributeOrder) == 0 {
-			return fmt.Errorf("cluster %s (0x%04X) has no attributeOrder", c.Name, c.ID)
+			return nil, fmt.Errorf("cluster %s (0x%04X) has no attributeOrder", c.Name, c.ID)
 		}
 		fmt.Fprintf(&buf, "\t0x%04X: { // %s\n", c.ID, c.Name)
 		if err := ranks("\t\t", c.AttributeOrder); err != nil {
-			return fmt.Errorf("cluster %s: %w", c.Name, err)
+			return nil, fmt.Errorf("cluster %s: %w", c.Name, err)
 		}
 		buf.WriteString("\t},\n")
 	}
@@ -1978,8 +2161,8 @@ func writeOrderFile(snap snapshot) error {
 	buf.WriteString("// from globalAttributeOrder in parity/schema.json.\n")
 	buf.WriteString("var globalAttributeOrder = map[datatype.AttributeID]int{\n")
 	if err := ranks("\t", snap.GlobalAttributeOrder); err != nil {
-		return err
+		return nil, err
 	}
 	buf.WriteString("}\n")
-	return writeIfChanged(orderFile, buf.Bytes())
+	return buf.Bytes(), nil
 }

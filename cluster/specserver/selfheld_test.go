@@ -14,11 +14,12 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 func hepaInstance(t *testing.T) *specserver.Elements {
 	t.Helper()
-	inst, err := specserver.NewElements(hepa.Definition, specserver.Selection{
+	inst, err := specserver.NewElements(hepa.Definition(versiontest.Profile()), specserver.Selection{
 		Features: uint32(hepa.FeatureCondition),
 		Commands: []datatype.CommandID{hepa.CmdResetCondition},
 	})
@@ -62,7 +63,7 @@ func TestHostHandlers(t *testing.T) {
 // event is dropped.
 func TestEvents(t *testing.T) {
 	t.Parallel()
-	inst, err := specserver.NewElements(smokecoalarm.Definition, specserver.Selection{Features: uint32(smokecoalarm.FeatureSmokeAlarm)})
+	inst, err := specserver.NewElements(smokecoalarm.Definition(versiontest.Profile()), specserver.Selection{Features: uint32(smokecoalarm.FeatureSmokeAlarm)})
 	if err != nil {
 		t.Fatal(err)
 	}

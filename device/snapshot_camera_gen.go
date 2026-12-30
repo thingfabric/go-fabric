@@ -16,46 +16,46 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// SnapshotCamera device type identity: 0x0145, revision 1.
-const (
-	SnapshotCameraID       datatype.DeviceTypeID = 0x0145
-	SnapshotCameraRevision uint16                = 1
-)
+// SnapshotCameraID is the id of the SnapshotCamera device type.
+const SnapshotCameraID datatype.DeviceTypeID = 0x0145
 
-// SnapshotCameraType returns the SnapshotCamera device type, matter.js's packages/node/src/devices/snapshot-camera.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#snapshotcamera. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func SnapshotCameraType() *Type { return typeSnapshotCamera.clone() }
+// SnapshotCameraType returns the SnapshotCamera device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/snapshot-camera.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#snapshotcamera. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func SnapshotCameraType(p *schema.VersionProfile) *Type { return typeAt(p, SnapshotCameraID) }
 
-// typeSnapshotCamera holds [SnapshotCameraType]'s cluster requirements.
-var typeSnapshotCamera = Type{
-	ID: SnapshotCameraID, Name: "SnapshotCamera", Revision: SnapshotCameraRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0551, Name: "CameraAvStreamManagement", Conformance: "M",
-			Mandatory: true,
-			Features:  0x4, FeatureNames: []string{"SNP"},
-			Definition: cameraavstreammanagementdef.Definition,
+// typeSnapshotCamera is [SnapshotCameraType] in Matter 1.6, 1.7: revision 1.
+func typeSnapshotCamera(p *schema.VersionProfile) Type {
+	return Type{
+		ID: SnapshotCameraID, Name: "SnapshotCamera", Revision: 1,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0551, Name: "CameraAvStreamManagement", Conformance: "M",
+				Mandatory: true,
+				Features:  0x4, FeatureNames: []string{"SNP"},
+				Definition: cameraavstreammanagementdef.Definition(p),
+			},
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "O",
+				Definition: identifydef.Definition(p),
+			},
+			{
+				ID: 0x0406, Name: "OccupancySensing", Conformance: "O",
+				Definition: occupancysensingdef.Definition(p),
+			},
+			{
+				ID: 0x0550, Name: "ZoneManagement", Conformance: "O",
+				Features: 0x1, FeatureNames: []string{"TWODCART"},
+				Definition: zonemanagementdef.Definition(p),
+			},
+			{
+				ID: 0x0552, Name: "CameraAvSettingsUserLevelManagement", Conformance: "O",
+				Definition: cameraavsettingsuserlevelmanagementdef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "O",
-			Definition: identifydef.Definition,
-		},
-		{
-			ID: 0x0406, Name: "OccupancySensing", Conformance: "O",
-			Definition: occupancysensingdef.Definition,
-		},
-		{
-			ID: 0x0550, Name: "ZoneManagement", Conformance: "O",
-			Features: 0x1, FeatureNames: []string{"TWODCART"},
-			Definition: zonemanagementdef.Definition,
-		},
-		{
-			ID: 0x0552, Name: "CameraAvSettingsUserLevelManagement", Conformance: "O",
-			Definition: cameraavsettingsuserlevelmanagementdef.Definition,
-		},
-	},
+	}
 }
 
 // SnapshotCamera is an endpoint of the SnapshotCamera device type.

@@ -32,6 +32,7 @@ import (
 	"testing"
 
 	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/contract"
 
@@ -66,7 +67,7 @@ func countAdvisories(t *testing.T, limit uint16) int {
 	t.Helper()
 	var buf bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelInfo}))
-	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot}))
+	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{Version: versiontest.Profile(), BootReason: gendiagdef.BootReasonPowerOnReboot}))
 	if err := g.CheckDataModelTest(maxPathsOf(t, limit), logger); err != nil {
 		t.Fatalf("the default selection refused: %v", err)
 	}
@@ -83,7 +84,7 @@ func TestGeneralDiagnosticsFeatures(t *testing.T) {
 	// FeatureMap and the command lists drop the feature's PayloadTest pair.
 	t.Run("constructs with a feature selection of its own", func(t *testing.T) {
 		t.Parallel()
-		g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot, Features: &core.GeneralDiagnosticsFeatures{}}))
+		g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{Version: versiontest.Profile(), BootReason: gendiagdef.BootReasonPowerOnReboot, Features: &core.GeneralDiagnosticsFeatures{}}))
 		if err := g.CheckDataModelTest(maxPathsOf(t, 1), nil); err != nil {
 			t.Fatalf("start with maxPathsPerInvoke 1: %v", err)
 		}
@@ -104,7 +105,7 @@ func TestGeneralDiagnosticsFeatures(t *testing.T) {
 	// GeneralDiagnosticsFeaturesTest.ts:80-95 — the default limit (10) without DataModelTest fails the start.
 	t.Run("rejects a node that accepts several paths per invoke without DataModelTest", func(t *testing.T) {
 		t.Parallel()
-		g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot, Features: &core.GeneralDiagnosticsFeatures{}}))
+		g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{Version: versiontest.Profile(), BootReason: gendiagdef.BootReasonPowerOnReboot, Features: &core.GeneralDiagnosticsFeatures{}}))
 		err := g.CheckDataModelTest(maxPathsOf(t, 0), nil)
 		if err == nil || !strings.Contains(err.Error(), "maxPathsPerInvoke of 10 needs DataModelTest") {
 			t.Errorf("CheckDataModelTest = %v, want the mandatory-feature error for 10", err)
@@ -114,7 +115,7 @@ func TestGeneralDiagnosticsFeatures(t *testing.T) {
 	// GeneralDiagnosticsFeaturesTest.ts:97-103
 	t.Run("accepts a node that accepts one path per invoke without DataModelTest", func(t *testing.T) {
 		t.Parallel()
-		g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot, Features: &core.GeneralDiagnosticsFeatures{}}))
+		g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{Version: versiontest.Profile(), BootReason: gendiagdef.BootReasonPowerOnReboot, Features: &core.GeneralDiagnosticsFeatures{}}))
 		if err := g.CheckDataModelTest(maxPathsOf(t, 1), nil); err != nil {
 			t.Errorf("CheckDataModelTest(1) = %v, want nil", err)
 		}

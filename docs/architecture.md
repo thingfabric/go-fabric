@@ -132,6 +132,8 @@ node's policies (`node.Config.Surface`, the same for every device;
 `device.Options.Surface` must match or `Add` refuses the device) judge
 each one — Refuse over Remove over Warn over Keep, a mandatory element
 never removed — and the servers are built from what they keep.
+The value names the node's **Matter version** first
+(`surface.Policies.Version`, [Matter versions](reference/spec-levels.md#matter-version-and-level)).
 `Device.Surface()` and `Node.Surface()` report the effective surface, read
 from the built servers through the function the dispatcher serves them
 with, and every decision. One policy is built in and judges first: the
@@ -140,13 +142,17 @@ matter.js* register row (`surface.AheadSet`; Thermostat TEVT, the
 root's TimeSynchronization features, the Thread NetworkCommissioning
 variant) unless `surface.Policies.Extensions` enables that row
 (`surface.ErrExtensionNotEnabled`). A row matter.js caught up with closes,
-and its ID leaves `node.AheadRows` in the same release; otherwise the
-zero-value policies keep everything, so a node that selects no ahead element composes as it did
+and its ID leaves `node.AheadRows` in the same release; otherwise
+policies that name the Matter version alone keep everything, so a node that selects no ahead element composes as it did
 before. The second built-in policy composes at a specification level
 (`surface.Policies.Level`, the daemon's `--spec-level`): a Matter revision
 matter.js has shipped, whose table (`schema.Levels`, `schema/levels_gen.go`)
 is generated from matter.js's release tags (`parity/levels/`), never from
-connectedhomeip's XML ([spec levels](reference/spec-levels.md)). The
+connectedhomeip's XML ([spec levels](reference/spec-levels.md)). The level of
+a version in preview comes from its overlay and is the last one listed. Before any policy the version itself decides: what only another
+Matter version has is not served, whether a device declares it or a host's own
+server brings it (`schema.VersionProfile.Foreign`), and the report has a
+decision for each (`surface.ReasonAbsentAtVersion`). The
 third axis is the controller profile (`surface.Policies.Profiles`, the
 daemon's `--profile`), generated from the evidence register
 [`notes/parity/controller_profiles.md`](https://github.com/thingfabric/go-fabric/blob/main/notes/parity/controller_profiles.md):

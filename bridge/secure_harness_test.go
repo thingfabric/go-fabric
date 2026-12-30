@@ -44,24 +44,24 @@ const harnessLocalSessionID datatype.SessionID = 0x0042
 // openHarnessStore opens a file-backed SQLite store with the module schema
 // applied and foreign keys enforced on every pooled connection, so the
 // cascades the production store relies on run here too.
-func openHarnessStore(t *testing.T) *store.Store {
-	t.Helper()
-	path := filepath.Join(t.TempDir(), "matter.db")
+func openHarnessStore(tb testing.TB) *store.Store {
+	tb.Helper()
+	path := filepath.Join(tb.TempDir(), "matter.db")
 	db, err := store.OpenSQLite(path, "journal_mode(WAL)")
 	if err != nil {
-		t.Fatalf("open store db: %v", err)
+		tb.Fatalf("open store db: %v", err)
 	}
-	t.Cleanup(func() { _ = db.Close() })
+	tb.Cleanup(func() { _ = db.Close() })
 	if err := store.Apply(context.Background(), db); err != nil {
-		t.Fatalf("apply schema: %v", err)
+		tb.Fatalf("apply schema: %v", err)
 	}
 	return store.New(db)
 }
 
 // addHarnessFabric installs one fabric row (plus its IPK key set 0, as
 // AddNOC does) and returns its index.
-func addHarnessFabric(t *testing.T, st *store.Store, fabricID datatype.FabricID, compressed [8]byte) datatype.FabricIndex {
-	t.Helper()
+func addHarnessFabric(tb testing.TB, st *store.Store, fabricID datatype.FabricID, compressed [8]byte) datatype.FabricIndex {
+	tb.Helper()
 	ctx := context.Background()
 	root := make([]byte, 65)
 	root[0] = 0x04
@@ -73,12 +73,12 @@ func addHarnessFabric(t *testing.T, st *store.Store, fabricID datatype.FabricID,
 		VendorID: 0xFFF1, CompressedID: compressed,
 	})
 	if err != nil {
-		t.Fatalf("AddFabric: %v", err)
+		tb.Fatalf("AddFabric: %v", err)
 	}
 	if err := st.UpsertGroupKeySet(ctx, store.GroupKeySet{
 		FabricIndex: idx, GroupKeySetID: 0, EpochKey0: make([]byte, 16),
 	}); err != nil {
-		t.Fatalf("install IPK key set: %v", err)
+		tb.Fatalf("install IPK key set: %v", err)
 	}
 	return idx
 }
@@ -243,6 +243,16 @@ func (h *secureHarness) exchange(opcode uint8, payload []byte) (replyOpcode uint
 // the further messages of one exchange (the chunks of a chunked write).
 func (h *secureHarness) exchangeOn(xid datatype.ExchangeID, opcode uint8, payload []byte) (replyOpcode uint8, replyPayload []byte, ok bool) {
 	h.t.Helper()
+	src, _ := h.conn.LocalAddr().(*net.UDPAddr)
+	if err := h.bridge.dispatch(context.Background(), h.sealOn(xid, opcode, payload), routeOf(src)); err != nil {
+		h.t.Fatalf("dispatch: %v", err)
+	}
+	return h.replyOn(xid)
+}
+
+// sealOn is the datagram of one IM request of the controller on exchange xid.
+func (h *secureHarness) sealOn(xid datatype.ExchangeID, opcode uint8, payload []byte) []byte {
+	h.t.Helper()
 	proto := message.ProtocolHeader{
 		Initiator: true, NeedsAck: true, Opcode: opcode,
 		ExchangeID: xid, ProtocolID: im.InteractionModelProtocolID,
@@ -253,12 +263,13 @@ func (h *secureHarness) exchangeOn(xid datatype.ExchangeID, opcode uint8, payloa
 	if err != nil {
 		h.t.Fatalf("controller Encrypt: %v", err)
 	}
-	datagram := append(headerBytes(hdr), sealed...)
-	src, _ := h.conn.LocalAddr().(*net.UDPAddr)
-	if err := h.bridge.dispatch(context.Background(), datagram, routeOf(src)); err != nil {
-		h.t.Fatalf("dispatch: %v", err)
-	}
+	return append(headerBytes(hdr), sealed...)
+}
 
+// replyOn is the bridge's next IM message on exchange xid; ok=false means
+// nothing came back.
+func (h *secureHarness) replyOn(xid datatype.ExchangeID) (replyOpcode uint8, replyPayload []byte, ok bool) {
+	h.t.Helper()
 	buf := make([]byte, 4096)
 	deadline := time.Now().Add(2 * time.Second)
 	for {

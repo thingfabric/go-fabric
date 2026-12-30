@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 type keypad struct {
@@ -36,16 +37,16 @@ func (k *keypad) SendKey(_ context.Context, req keypaddef.SendKeyRequest) (keypa
 func TestKeypadSendKey(t *testing.T) {
 	t.Parallel()
 	port := &keypad{}
-	srv, err := media.NewKeypad(media.KeypadConfig{Port: port, Features: keypaddef.FeatureNumberKeys | keypaddef.FeatureLocationKeys})
+	srv, err := media.NewKeypad(media.KeypadConfig{Version: versiontest.Profile(), Port: port, Features: keypaddef.FeatureNumberKeys | keypaddef.FeatureLocationKeys})
 	if err != nil {
 		t.Fatal(err)
 	}
-	resp, err := invoke(t, srv, keypaddef.Definition, keypaddef.CmdSendKey, keypaddef.SendKeyRequest{KeyCode: keypaddef.CecKeyCodeNumbers1})
+	resp, err := invoke(t, srv, keypaddef.Definition(versiontest.Profile()), keypaddef.CmdSendKey, keypaddef.SendKeyRequest{KeyCode: keypaddef.CecKeyCodeNumbers1})
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantResponse(t, keypaddef.Definition, uint32(keypaddef.CmdSendKeyResponse), resp.(keypaddef.SendKeyResponse), keypaddef.SendKeyResponse{Status: keypaddef.StatusSuccess})
-	resp, err = invoke(t, srv, keypaddef.Definition, keypaddef.CmdSendKey, keypaddef.SendKeyRequest{KeyCode: keypaddef.CecKeyCodePlay})
+	wantResponse(t, keypaddef.Definition(versiontest.Profile()), uint32(keypaddef.CmdSendKeyResponse), resp.(keypaddef.SendKeyResponse), keypaddef.SendKeyResponse{Status: keypaddef.StatusSuccess})
+	resp, err = invoke(t, srv, keypaddef.Definition(versiontest.Profile()), keypaddef.CmdSendKey, keypaddef.SendKeyRequest{KeyCode: keypaddef.CecKeyCodePlay})
 	if err != nil || resp.(keypaddef.SendKeyResponse).Status != keypaddef.StatusUnsupportedKey {
 		t.Fatalf("an unsupported key: %v %v", resp, err)
 	}
@@ -55,7 +56,7 @@ func TestKeypadSendKey(t *testing.T) {
 	if v := read(t, srv, 0xFFFC); v != uint32(keypaddef.FeatureNumberKeys|keypaddef.FeatureLocationKeys) {
 		t.Errorf("FeatureMap %v", v)
 	}
-	if _, err := media.NewKeypad(media.KeypadConfig{}); !errors.Is(err, media.ErrNilPort) {
+	if _, err := media.NewKeypad(media.KeypadConfig{Version: versiontest.Profile()}); !errors.Is(err, media.ErrNilPort) {
 		t.Errorf("no port: %v", err)
 	}
 }
@@ -76,11 +77,11 @@ func (s *sleeper) Sleep(context.Context) error {
 func TestLowPowerSleep(t *testing.T) {
 	t.Parallel()
 	port := &sleeper{}
-	srv, err := media.NewLowPower(media.LowPowerConfig{Port: port})
+	srv, err := media.NewLowPower(media.LowPowerConfig{Version: versiontest.Profile(), Port: port})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if resp, err := invoke(t, srv, lowpowerdef.Definition, lowpowerdef.CmdSleep, lowpowerdef.SleepRequest{}); err != nil || resp != nil {
+	if resp, err := invoke(t, srv, lowpowerdef.Definition(versiontest.Profile()), lowpowerdef.CmdSleep, lowpowerdef.SleepRequest{}); err != nil || resp != nil {
 		t.Fatalf("Sleep: %v %v", resp, err)
 	}
 	if port.slept != 1 {
@@ -91,12 +92,12 @@ func TestLowPowerSleep(t *testing.T) {
 		t.Fatal(err)
 	}
 	port.err = errPort
-	_, err = invoke(t, srv, lowpowerdef.Definition, lowpowerdef.CmdSleep, lowpowerdef.SleepRequest{})
+	_, err = invoke(t, srv, lowpowerdef.Definition(versiontest.Profile()), lowpowerdef.CmdSleep, lowpowerdef.SleepRequest{})
 	wantStatus(t, err, contract.StatusFailure)
 	// Fields of another type are INVALID_COMMAND.
 	_, err = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), lowpowerdef.CmdSleep, "garbage")
 	wantStatus(t, err, contract.StatusInvalidCommand)
-	if _, err := media.NewLowPower(media.LowPowerConfig{}); !errors.Is(err, media.ErrNilPort) {
+	if _, err := media.NewLowPower(media.LowPowerConfig{Version: versiontest.Profile()}); !errors.Is(err, media.ErrNilPort) {
 		t.Errorf("no port: %v", err)
 	}
 }
@@ -111,18 +112,18 @@ func (observer) ContentAppMessage(_ context.Context, req observerdef.ContentAppM
 // response goes out, as the APPOBSERVER-13.2 step expects it echoed.
 func TestContentAppObserverMessage(t *testing.T) {
 	t.Parallel()
-	srv, err := media.NewContentAppObserver(media.ContentAppObserverConfig{Port: observer{}})
+	srv, err := media.NewContentAppObserver(media.ContentAppObserverConfig{Version: versiontest.Profile(), Port: observer{}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	req := observerdef.ContentAppMessageRequest{Data: "exampleData", EncodingHint: spectest.Ptr("Zoo")}
-	resp, err := invoke(t, srv, observerdef.Definition, observerdef.CmdContentAppMessage, req)
+	resp, err := invoke(t, srv, observerdef.Definition(versiontest.Profile()), observerdef.CmdContentAppMessage, req)
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantResponse(t, observerdef.Definition, uint32(observerdef.CmdContentAppMessageResponse), resp.(observerdef.ContentAppMessageResponse),
+	wantResponse(t, observerdef.Definition(versiontest.Profile()), uint32(observerdef.CmdContentAppMessageResponse), resp.(observerdef.ContentAppMessageResponse),
 		observerdef.ContentAppMessageResponse{Status: observerdef.StatusSuccess, Data: spectest.Ptr("exampleData"), EncodingHint: spectest.Ptr("Zoo")})
-	if _, err := media.NewContentAppObserver(media.ContentAppObserverConfig{}); !errors.Is(err, media.ErrNilPort) {
+	if _, err := media.NewContentAppObserver(media.ContentAppObserverConfig{Version: versiontest.Profile()}); !errors.Is(err, media.ErrNilPort) {
 		t.Errorf("no port: %v", err)
 	}
 }
@@ -156,22 +157,22 @@ func (l *login) Logout(context.Context, logindef.LogoutRequest) error {
 func TestAccountLogin(t *testing.T) {
 	t.Parallel()
 	port := &login{pin: "20202021"}
-	srv, err := media.NewAccountLogin(media.AccountLoginConfig{Port: port, Events: []datatype.EventID{logindef.EventLoggedOut}})
+	srv, err := media.NewAccountLogin(media.AccountLoginConfig{Version: versiontest.Profile(), Port: port, Events: []datatype.EventID{logindef.EventLoggedOut}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	resp, err := invoke(t, srv, logindef.Definition, logindef.CmdGetSetupPin, logindef.GetSetupPinRequest{TempAccountIdentifier: "1234efgh5678abcd"})
+	resp, err := invoke(t, srv, logindef.Definition(versiontest.Profile()), logindef.CmdGetSetupPin, logindef.GetSetupPinRequest{TempAccountIdentifier: "1234efgh5678abcd"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantResponse(t, logindef.Definition, uint32(logindef.CmdGetSetupPinResponse), resp.(logindef.GetSetupPinResponse), logindef.GetSetupPinResponse{SetupPin: "20202021"})
+	wantResponse(t, logindef.Definition(versiontest.Profile()), uint32(logindef.CmdGetSetupPinResponse), resp.(logindef.GetSetupPinResponse), logindef.GetSetupPinResponse{SetupPin: "20202021"})
 	node := datatype.NodeID(0x12344321)
-	if _, err := invoke(t, srv, logindef.Definition, logindef.CmdLogin, logindef.LoginRequest{TempAccountIdentifier: "1234efgh5678abcd", SetupPin: "20202021", Node: &node}); err != nil {
+	if _, err := invoke(t, srv, logindef.Definition(versiontest.Profile()), logindef.CmdLogin, logindef.LoginRequest{TempAccountIdentifier: "1234efgh5678abcd", SetupPin: "20202021", Node: &node}); err != nil {
 		t.Fatal(err)
 	}
-	_, err = invoke(t, srv, logindef.Definition, logindef.CmdLogin, logindef.LoginRequest{TempAccountIdentifier: "1234efgh5678abcd", SetupPin: "00000000"})
+	_, err = invoke(t, srv, logindef.Definition(versiontest.Profile()), logindef.CmdLogin, logindef.LoginRequest{TempAccountIdentifier: "1234efgh5678abcd", SetupPin: "00000000"})
 	wantStatus(t, err, contract.StatusUnsupportedAccess)
-	if _, err := invoke(t, srv, logindef.Definition, logindef.CmdLogout, logindef.LogoutRequest{Node: &node}); err != nil {
+	if _, err := invoke(t, srv, logindef.Definition(versiontest.Profile()), logindef.CmdLogout, logindef.LogoutRequest{Node: &node}); err != nil {
 		t.Fatal(err)
 	}
 	if len(port.logins) != 2 || *port.logins[0].Node != node || port.outs != 1 {
@@ -194,7 +195,7 @@ func TestAccountLogin(t *testing.T) {
 	if len(ev.events) != 1 || ev.events[0].event != logindef.EventLoggedOut {
 		t.Errorf("events %+v", ev.events)
 	}
-	if _, err := media.NewAccountLogin(media.AccountLoginConfig{}); !errors.Is(err, media.ErrNilPort) {
+	if _, err := media.NewAccountLogin(media.AccountLoginConfig{Version: versiontest.Profile()}); !errors.Is(err, media.ErrNilPort) {
 		t.Errorf("no port: %v", err)
 	}
 }

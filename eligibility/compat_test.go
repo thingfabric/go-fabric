@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/schema"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestCompatDeviceTypesFromSchema: the device types Compat names are the
@@ -15,7 +15,7 @@ import (
 func TestCompatDeviceTypesFromSchema(t *testing.T) {
 	t.Parallel()
 	for name, id := range map[string]uint16{"WaterValve": uint16(deviceTypeWaterValve), "WaterLeakDetector": uint16(deviceTypeWaterLeakDetector)} {
-		if got, ok := schema.DeviceTypeName(datatype.DeviceTypeID(id)); !ok || got != name {
+		if got, ok := versiontest.Profile().DeviceTypeName(datatype.DeviceTypeID(id)); !ok || got != name {
 			t.Errorf("0x%04X is %q in the schema, want %s", id, got, name)
 		}
 	}

@@ -11,6 +11,7 @@ import (
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // memScenesStore is a [ScenesStore] holding one table per key.
@@ -70,7 +71,7 @@ func TestForgetFabricScenesReachesEveryTable(t *testing.T) {
 	t.Run("persisted, not loaded", func(t *testing.T) {
 		t.Parallel()
 		store, key := seeded(t)
-		e := &Endpoint{ID: 7, SourceKey: key, persistence: hookPersistence{scenes: store}}
+		e := &Endpoint{Version: versiontest.Profile(), ID: 7, SourceKey: key, persistence: hookPersistence{scenes: store}}
 		e.ForgetFabricScenes(2)
 		if got := store.fabricsIn(t, key); !slices.Equal(got, []datatype.FabricIndex{1}) {
 			t.Fatalf("persisted scene table holds fabrics %v after fabric 2 was forgotten, want [1]", got)
@@ -80,7 +81,7 @@ func TestForgetFabricScenesReachesEveryTable(t *testing.T) {
 	t.Run("loaded, store detached", func(t *testing.T) {
 		t.Parallel()
 		store, key := seeded(t)
-		e := &Endpoint{ID: 7, SourceKey: key, persistence: hookPersistence{scenes: store}}
+		e := &Endpoint{Version: versiontest.Profile(), ID: 7, SourceKey: key, persistence: hookPersistence{scenes: store}}
 		e.scenesState() // a dispatch loaded the table
 		e.persistence = nil
 		e.ForgetFabricScenes(2)

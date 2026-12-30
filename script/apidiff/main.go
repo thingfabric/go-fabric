@@ -34,6 +34,11 @@
 // that package's declarations (one line names the datatype path). Every
 // other change, a widened identifier included, is named.
 //
+// A change of an identifier that only a preview version of Matter had at the
+// base is no break (ADR 0039 decision 10). The generators write those
+// identifiers to script/apidiff/preview; the base's own lists count, so an
+// identifier a preview has lost since is among them.
+//
 // Usage: go run ./script/apidiff [-check] [-base TAG]
 package main
 
@@ -50,6 +55,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"thingfabric.dev/go-fabric/script/versioninput"
 )
 
 const module = "thingfabric.dev/go-fabric"
@@ -279,17 +286,13 @@ func compare(t target, base, head, tmp, tool string, check bool, changelog strin
 		return false, fmt.Errorf("tag %s: %w", base, err)
 	}
 	changes, moves := splitMoves(parse(out.String(), t), oldRoot, module)
+	if changes, err = released(changes, old, t.Path, base); err != nil {
+		return false, err
+	}
 	if len(moves) > 0 {
 		fmt.Printf("apidiff: %s: %d change(s) against %s only move the module path %s → %s\n", t.Path, len(moves), base, oldRoot, module)
-		if check {
-			text, err := unreleased(changelog, base)
-			if err != nil {
-				return false, err
-			}
-			if !word(module).MatchString(text) {
-				fmt.Printf("apidiff: %s: the move to %s is not named under [Unreleased] or a release newer than %s (### Changed, ### Removed or ### Deprecated) in CHANGELOG.md\n", t.Path, module, base)
-				return false, nil
-			}
+		if ok, err := moveAnnounced(t, base, check, changelog); err != nil || !ok {
+			return false, err
 		}
 	}
 	if t.Dir == "." {
@@ -323,6 +326,59 @@ func compare(t target, base, head, tmp, tool string, check bool, changelog strin
 		fmt.Printf("  %s (name %q)\n", c.Line, c.Symbol)
 	}
 	return false, nil
+}
+
+// moveAnnounced reports whether the CHANGELOG names the module's path, which a
+// move demands with check.
+func moveAnnounced(t target, base string, check bool, changelog string) (bool, error) {
+	if !check {
+		return true, nil
+	}
+	text, err := unreleased(changelog, base)
+	if err != nil {
+		return false, err
+	}
+	if !word(module).MatchString(text) {
+		fmt.Printf("apidiff: %s: the move to %s is not named under [Unreleased] or a release newer than %s (### Changed, ### Removed or ### Deprecated) in CHANGELOG.md\n", t.Path, module, base)
+		return false, nil
+	}
+	return true, nil
+}
+
+// released leaves out of changes those of the identifiers only a preview
+// version had in the tree old, which is base's, and prints their number.
+func released(changes []change, old, module, base string) ([]change, error) {
+	preview, err := previewIdentifiers(old)
+	if err != nil {
+		return nil, fmt.Errorf("tag %s: %w", base, err)
+	}
+	rest := withoutPreview(changes, preview)
+	if n := len(changes) - len(rest); n > 0 {
+		fmt.Printf("apidiff: %s: %d change(s) against %s are of identifiers only a preview version of Matter had\n", module, n, base)
+	}
+	return rest, nil
+}
+
+// previewIdentifiers reads the lists of the tree at root; a tree from before
+// them has none.
+func previewIdentifiers(root string) (map[string]bool, error) {
+	files, err := filepath.Glob(filepath.Join(root, versioninput.PreviewAPIDir, "*.txt"))
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]bool{}
+	for _, f := range files {
+		text, err := os.ReadFile(f) //nolint:gosec // a file of the release's own tree
+		if err != nil {
+			return nil, err
+		}
+		for line := range strings.Lines(string(text)) {
+			if line = strings.TrimSpace(line); line != "" && !strings.HasPrefix(line, "#") {
+				out[line] = true
+			}
+		}
+	}
+	return out, nil
 }
 
 // extract writes the tree of rev into dir: git archive, unpacked by tar.

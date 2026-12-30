@@ -18,6 +18,7 @@ import (
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
@@ -50,7 +51,8 @@ func TestNOCResponseTellsNothingOfTheStore(t *testing.T) {
 		t.Helper()
 		log := &bytes.Buffer{}
 		oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
-			Store: st, Keystore: ks, SupportedFabrics: 5, FailSafe: armedFailSafe(fabric),
+			Version: versiontest.Profile(),
+			Store:   st, Keystore: ks, SupportedFabrics: 5, FailSafe: armedFailSafe(fabric),
 			Logger: slog.New(slog.NewTextHandler(log, nil)),
 		})
 		if err != nil {

@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -48,7 +49,7 @@ func TestUnencodableValueAnswersFailure(t *testing.T) {
 		EventReports: []EventReport{event(1, refusedValue{}), event(2, uint8(3))},
 	}
 	enc := tlv.NewEncoder()
-	rd.MarshalTLV(enc, refusingWriter)
+	rd.MarshalTLV(enc, versiontest.IM(), refusingWriter)
 	b, err := enc.Bytes()
 	if err != nil {
 		t.Fatal(err)
@@ -84,7 +85,7 @@ func TestUnencodableValueFailsTheWriteRequest(t *testing.T) {
 		{Path: ConcreteAttributePath{Endpoint: 1, Cluster: 6, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}, Value: AttributeValue{Value: uint8(1)}},
 		{Path: ConcreteAttributePath{Endpoint: 1, Cluster: 6, Attribute: 0x4003, HasEndpoint: true, HasCluster: true, HasAttribute: true}, Value: AttributeValue{Value: refusedValue{}}},
 	}}
-	err := w.MarshalTLV(tlv.NewEncoder(), refusingWriter)
+	err := w.MarshalTLV(tlv.NewEncoder(), versiontest.IM(), refusingWriter)
 	if !errors.Is(err, ErrUnencodableValue) {
 		t.Fatalf("MarshalTLV = %v, want ErrUnencodableValue", err)
 	}
@@ -92,7 +93,7 @@ func TestUnencodableValueFailsTheWriteRequest(t *testing.T) {
 		t.Errorf("error %q does not name the path %s", err, want)
 	}
 	w.Writes = w.Writes[:1]
-	if err := w.MarshalTLV(tlv.NewEncoder(), refusingWriter); err != nil {
+	if err := w.MarshalTLV(tlv.NewEncoder(), versiontest.IM(), refusingWriter); err != nil {
 		t.Fatalf("a request of encodable values: %v", err)
 	}
 }
@@ -147,7 +148,7 @@ func TestUnencodableValueRewindTable(t *testing.T) {
 			{Path: neighbour, Value: AttributeValue{Value: uint8(1)}},
 		}}
 		enc := tlv.NewEncoder()
-		rd.MarshalTLV(enc, write)
+		rd.MarshalTLV(enc, versiontest.IM(), write)
 		b, err := enc.Bytes()
 		if err != nil {
 			t.Fatalf("%s: %v", tc.name, err)
@@ -185,7 +186,7 @@ func TestRewindAfterAWriterResetPanics(t *testing.T) {
 					t.Errorf("%s: no panic", name)
 				}
 			}()
-			rd.MarshalTLV(tlv.NewEncoder(), resetting)
+			rd.MarshalTLV(tlv.NewEncoder(), versiontest.IM(), resetting)
 		}()
 	}
 }

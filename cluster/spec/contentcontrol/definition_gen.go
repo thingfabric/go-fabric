@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package contentcontrol
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x050F
 	Name                         = "ContentControl"
-	Revision  uint16             = 1
 )
 
 // Attribute ids.
@@ -112,11 +112,15 @@ func (v *AppInfoStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// AppInfoStructDef describes AppInfoStruct.
-var AppInfoStructDef = &spec.Struct{Name: "AppInfoStruct", Fields: []spec.Field{
+var defAppInfoStruct = &spec.Struct{Name: "AppInfoStruct", Fields: []spec.Field{
 	{ID: 0, Name: "CatalogVendorId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "ApplicationId", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// AppInfoStructDef describes AppInfoStruct in the Matter version of p.
+func AppInfoStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defAppInfoStruct, defAppInfoStruct)
+}
 
 // BlockChannelStruct is the BlockChannelStruct struct.
 type BlockChannelStruct struct {
@@ -161,13 +165,17 @@ func (v BlockChannelStruct) Clone() BlockChannelStruct {
 	return c
 }
 
-// BlockChannelStructDef describes BlockChannelStruct.
-var BlockChannelStructDef = &spec.Struct{Name: "BlockChannelStruct", Fields: []spec.Field{
+var defBlockChannelStruct = &spec.Struct{Name: "BlockChannelStruct", Fields: []spec.Field{
 	{ID: 0, Name: "BlockChannelIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 	{ID: 1, Name: "MajorNumber", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 2, Name: "MinorNumber", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 3, Name: "Identifier", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
+
+// BlockChannelStructDef describes BlockChannelStruct in the Matter version of p.
+func BlockChannelStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defBlockChannelStruct, defBlockChannelStruct)
+}
 
 // DayOfWeekBitmap is the DayOfWeekBitmap map8.
 type DayOfWeekBitmap uint8
@@ -183,8 +191,7 @@ const (
 	DayOfWeekSaturday  DayOfWeekBitmap = 1 << 6
 )
 
-// DayOfWeekBitmapDef describes DayOfWeekBitmap.
-var DayOfWeekBitmapDef = &spec.Bitmap{Name: "DayOfWeekBitmap", Bits: 8, Members: []spec.BitmapMember{
+var defDayOfWeekBitmap = &spec.Bitmap{Name: "DayOfWeekBitmap", Bits: 8, Members: []spec.BitmapMember{
 	{Name: "Sunday", Bit: 0, Width: 1},
 	{Name: "Monday", Bit: 1, Width: 1},
 	{Name: "Tuesday", Bit: 2, Width: 1},
@@ -193,6 +200,11 @@ var DayOfWeekBitmapDef = &spec.Bitmap{Name: "DayOfWeekBitmap", Bits: 8, Members:
 	{Name: "Friday", Bit: 5, Width: 1},
 	{Name: "Saturday", Bit: 6, Width: 1},
 }}
+
+// DayOfWeekBitmapDef describes DayOfWeekBitmap in the Matter version of p.
+func DayOfWeekBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defDayOfWeekBitmap, defDayOfWeekBitmap)
+}
 
 // RatingNameStruct is the RatingNameStruct struct.
 type RatingNameStruct struct {
@@ -231,11 +243,15 @@ func (v RatingNameStruct) Clone() RatingNameStruct {
 	return c
 }
 
-// RatingNameStructDef describes RatingNameStruct.
-var RatingNameStructDef = &spec.Struct{Name: "RatingNameStruct", Fields: []spec.Field{
+var defRatingNameStruct = &spec.Struct{Name: "RatingNameStruct", Fields: []spec.Field{
 	{ID: 0, Name: "RatingName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}}},
 	{ID: 1, Name: "RatingNameDesc", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
 }}
+
+// RatingNameStructDef describes RatingNameStruct in the Matter version of p.
+func RatingNameStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defRatingNameStruct, defRatingNameStruct)
+}
 
 // StatusCodeEnum is the StatusCodeEnum enum8.
 type StatusCodeEnum uint8
@@ -254,8 +270,7 @@ const (
 	StatusCodeTimeWindowNotExist        StatusCodeEnum = 11
 )
 
-// StatusCodeEnumDef describes StatusCodeEnum.
-var StatusCodeEnumDef = &spec.Enum{Name: "StatusCodeEnum", Bits: 8, Values: []spec.EnumValue{
+var defStatusCodeEnum = &spec.Enum{Name: "StatusCodeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 2, Name: "InvalidPinCode"},
 	{Value: 3, Name: "InvalidRating"},
 	{Value: 4, Name: "InvalidChannel"},
@@ -267,6 +282,11 @@ var StatusCodeEnumDef = &spec.Enum{Name: "StatusCodeEnum", Bits: 8, Values: []sp
 	{Value: 10, Name: "TimeWindowAlreadyExist"},
 	{Value: 11, Name: "TimeWindowNotExist"},
 }}
+
+// StatusCodeEnumDef describes StatusCodeEnum in the Matter version of p.
+func StatusCodeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defStatusCodeEnum, defStatusCodeEnum)
+}
 
 // TimePeriodStruct is the TimePeriodStruct struct.
 type TimePeriodStruct struct {
@@ -296,13 +316,17 @@ func (v *TimePeriodStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// TimePeriodStructDef describes TimePeriodStruct.
-var TimePeriodStructDef = &spec.Struct{Name: "TimePeriodStruct", Fields: []spec.Field{
+var defTimePeriodStruct = &spec.Struct{Name: "TimePeriodStruct", Fields: []spec.Field{
 	{ID: 0, Name: "StartHour", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 23", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 23}}},
 	{ID: 1, Name: "StartMinute", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 59", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 59}}},
 	{ID: 2, Name: "EndHour", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 23", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 23}}},
 	{ID: 3, Name: "EndMinute", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 59", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 59}}},
 }}
+
+// TimePeriodStructDef describes TimePeriodStruct in the Matter version of p.
+func TimePeriodStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defTimePeriodStruct, defTimePeriodStruct)
+}
 
 // TimeWindowStruct is the TimeWindowStruct struct.
 type TimeWindowStruct struct {
@@ -345,12 +369,16 @@ func (v TimeWindowStruct) Clone() TimeWindowStruct {
 	return c
 }
 
-// TimeWindowStructDef describes TimeWindowStruct.
-var TimeWindowStructDef = &spec.Struct{Name: "TimeWindowStruct", Fields: []spec.Field{
+var defTimeWindowStruct = &spec.Struct{Name: "TimeWindowStruct", Fields: []spec.Field{
 	{ID: 0, Name: "TimeWindowIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-	{ID: 1, Name: "DayOfWeek", Type: spec.Type{Name: "DayOfWeekBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: DayOfWeekBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-	{ID: 2, Name: "TimePeriod", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TimePeriodStruct", Kind: spec.KindStruct, Struct: TimePeriodStructDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+	{ID: 1, Name: "DayOfWeek", Type: spec.Type{Name: "DayOfWeekBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defDayOfWeekBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+	{ID: 2, Name: "TimePeriod", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TimePeriodStruct", Kind: spec.KindStruct, Struct: defTimePeriodStruct}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 }}
+
+// TimeWindowStructDef describes TimeWindowStruct in the Matter version of p.
+func TimeWindowStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defTimeWindowStruct, defTimeWindowStruct)
+}
 
 // UpdatePinRequest is the UpdatePin command payload.
 type UpdatePinRequest struct {
@@ -960,9 +988,8 @@ func decodeAttrBlockContentTimeWindow(n spec.Node) (any, error) {
 	return spec.List[TimeWindowStruct](v), err
 }
 
-// Definition is the ContentControl cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 1,
 	Features: []spec.Feature{
 		{Name: "ST", Title: "ScreenTime", Bit: 0, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 		{Name: "PM", Title: "PinManagement", Bit: 1, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
@@ -982,7 +1009,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrOnDemandRatings, Name: "OnDemandRatings",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "RatingNameStruct", Kind: spec.KindStruct, Struct: RatingNameStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "RatingNameStruct", Kind: spec.KindStruct, Struct: defRatingNameStruct}}},
 			Conformance: schema.Conformance{Text: "OCR", Op: schema.ConfName, Name: "OCR"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodeAttrOnDemandRatings,
@@ -996,7 +1023,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrScheduledContentRatings, Name: "ScheduledContentRatings",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "RatingNameStruct", Kind: spec.KindStruct, Struct: RatingNameStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "RatingNameStruct", Kind: spec.KindStruct, Struct: defRatingNameStruct}}},
 			Conformance: schema.Conformance{Text: "SCR", Op: schema.ConfName, Name: "SCR"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodeAttrScheduledContentRatings,
@@ -1030,21 +1057,21 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrBlockChannelList, Name: "BlockChannelList",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "BlockChannelStruct", Kind: spec.KindStruct, Struct: BlockChannelStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "BlockChannelStruct", Kind: spec.KindStruct, Struct: defBlockChannelStruct}}},
 			Conformance: schema.Conformance{Text: "BC", Op: schema.ConfName, Name: "BC"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodeAttrBlockChannelList,
 		},
 		{
 			ID: AttrBlockApplicationList, Name: "BlockApplicationList",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AppInfoStruct", Kind: spec.KindStruct, Struct: AppInfoStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AppInfoStruct", Kind: spec.KindStruct, Struct: defAppInfoStruct}}},
 			Conformance: schema.Conformance{Text: "BA", Op: schema.ConfName, Name: "BA"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodeAttrBlockApplicationList,
 		},
 		{
 			ID: AttrBlockContentTimeWindow, Name: "BlockContentTimeWindow",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TimeWindowStruct", Kind: spec.KindStruct, Struct: TimeWindowStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TimeWindowStruct", Kind: spec.KindStruct, Struct: defTimeWindowStruct}}},
 			Conformance: schema.Conformance{Text: "BTW", Op: schema.ConfName, Name: "BTW"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 7", Max: &spec.Bound{Int: 7}},
@@ -1154,7 +1181,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "BC", Op: schema.ConfName, Name: "BC"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Channels", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "BlockChannelStruct", Kind: spec.KindStruct, Struct: BlockChannelStructDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "Channels", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "BlockChannelStruct", Kind: spec.KindStruct, Struct: defBlockChannelStruct}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeAddBlockChannelsRequest,
 		},
@@ -1174,7 +1201,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "BA", Op: schema.ConfName, Name: "BA"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Applications", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AppInfoStruct", Kind: spec.KindStruct, Struct: AppInfoStructDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "Applications", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AppInfoStruct", Kind: spec.KindStruct, Struct: defAppInfoStruct}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeAddBlockApplicationsRequest,
 		},
@@ -1184,7 +1211,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "BA", Op: schema.ConfName, Name: "BA"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Applications", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AppInfoStruct", Kind: spec.KindStruct, Struct: AppInfoStructDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "Applications", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AppInfoStruct", Kind: spec.KindStruct, Struct: defAppInfoStruct}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeRemoveBlockApplicationsRequest,
 		},
@@ -1194,7 +1221,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "BTW", Op: schema.ConfName, Name: "BTW"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "TimeWindow", Type: spec.Type{Name: "TimeWindowStruct", Kind: spec.KindStruct, Struct: TimeWindowStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "TimeWindow", Type: spec.Type{Name: "TimeWindowStruct", Kind: spec.KindStruct, Struct: defTimeWindowStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeSetBlockContentTimeWindowRequest,
 		},
@@ -1225,4 +1252,19 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the ContentControl cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		at = atV1_6
+	case "1.7":
+		at = atV1_7
+	}
+	return at
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 
@@ -74,7 +75,7 @@ type scopedPlug struct {
 
 func newScopedPlug(t *testing.T, key string, held ...datatype.FabricIndex) *scopedPlug {
 	t.Helper()
-	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting})
+	srv, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -236,7 +237,7 @@ func TestRemoveFabricReachesTheAggregatorsServers(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting})
+	srv, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting})
 	if err != nil {
 		t.Fatal(err)
 	}

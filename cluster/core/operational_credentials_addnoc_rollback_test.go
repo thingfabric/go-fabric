@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/contract"
 
@@ -65,6 +66,7 @@ func TestAddNOC_ReplaceACLFailure_CleansUpGroupKeys(t *testing.T) {
 	}
 
 	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
+		Version:          versiontest.Profile(),
 		Store:            wrapped,
 		FailSafe:         core.FixedFailSafe(0, false),
 		SupportedFabrics: 5,
@@ -158,6 +160,7 @@ func TestAddNOC_UpsertIdentityFailure_RevertsViaCanonicalHelper(t *testing.T) {
 	}
 
 	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
+		Version:          versiontest.Profile(),
 		Store:            wrapped,
 		FailSafe:         core.FixedFailSafe(0, false),
 		SupportedFabrics: 5,
@@ -242,7 +245,7 @@ func TestAddNOC_InvalidCaseAdminSubject_PersistsNothing(t *testing.T) {
 			t.Parallel()
 			ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 			store := newFakeStore()
-			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: store, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
+			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: store, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 			if err != nil {
 				t.Fatalf("NewOperationalCredentials: %v", err)
 			}
@@ -310,7 +313,7 @@ func TestAddNOC_VersionedCASEAuthTagSubjectIsAccepted(t *testing.T) {
 	const catSubject uint64 = 0xFFFF_FFFD_0001_0001 // CAT id 0x0001, version 1
 
 	store := newFakeStore()
-	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: store, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: store, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
@@ -354,7 +357,7 @@ func TestAddNOC_VersionedCASEAuthTagSubjectIsAccepted(t *testing.T) {
 	// The persisted subject must survive a controller round-trip through
 	// the ACL attribute — the write path is the same validator the
 	// AddNOC guard now uses.
-	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: store})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: store})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
@@ -384,7 +387,7 @@ func TestAddNOC_IPKKeySetWriteFailure_FailsAndRollsBack(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	inner := newFakeStore()
-	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: &upsertGroupKeySetFailStore{fakeStore: inner}, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: &upsertGroupKeySetFailStore{fakeStore: inner}, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatal(err)
 	}

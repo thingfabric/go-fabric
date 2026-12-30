@@ -13,7 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
-	"thingfabric.dev/go-fabric/schema"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestParityMatterJS_FilterServers builds every feature selection and
@@ -27,12 +27,12 @@ func TestParityMatterJS_FilterServers(t *testing.T) {
 		def *spec.Cluster
 		new func(filter.Config) (*filter.Server, error)
 	}{
-		{hepa.Definition, filter.NewHepaFilterMonitoring},
-		{carbon.Definition, filter.NewActivatedCarbonFilterMonitoring},
+		{hepa.Definition(versiontest.Profile()), filter.NewHepaFilterMonitoring},
+		{carbon.Definition(versiontest.Profile()), filter.NewActivatedCarbonFilterMonitoring},
 	} {
 		for features := range hepa.Feature(1 << 3) {
 			for mask := range 1 << 3 {
-				cfg := filter.Config{Features: features, Resetter: &host{}}
+				cfg := filter.Config{Version: versiontest.Profile(), Features: features, Resetter: &host{}}
 				if mask&1 != 0 {
 					cfg.Attributes = append(cfg.Attributes, hepa.AttrInPlaceIndicator)
 				}
@@ -75,16 +75,16 @@ func TestParityMatterJS_FilterSnapshot(t *testing.T) {
 			t.Errorf("LastChangedTime %+v", a)
 		}
 		for _, dt := range []uint32{0x002D, 0x007A} { // AirPurifier, ExtractorHood
-			if allowed, known := schema.DeviceTypeAllowsServerCluster(datatype.DeviceTypeID(dt), datatype.ClusterID(id)); !allowed || !known {
+			if allowed, known := versiontest.Profile().DeviceTypeAllowsServerCluster(datatype.DeviceTypeID(dt), datatype.ClusterID(id)); !allowed || !known {
 				t.Errorf("device type 0x%04X does not offer 0x%04X", dt, id)
 			}
 		}
 	}
-	warning := hepa.ChangeIndicationEnumDef.Values[1]
+	warning := hepa.ChangeIndicationEnumDef(versiontest.Profile()).Values[1]
 	if warning.Name != "Warning" || warning.Conformance.Text != "WRN" {
 		t.Errorf("Warning %+v", warning)
 	}
-	if c := hepa.ReplacementProductStructDef.Fields[1].Constraint; c.Text != "max 20" {
+	if c := hepa.ReplacementProductStructDef(versiontest.Profile()).Fields[1].Constraint; c.Text != "max 20" {
 		t.Errorf("ProductIdentifierValue %q", c.Text)
 	}
 }

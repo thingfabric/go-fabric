@@ -10,6 +10,7 @@ import (
 
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/device"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestIdentifyDeclarationStatesTheIdentifyType: an identifydef.Declare's
@@ -18,7 +19,7 @@ import (
 // value outside IdentifyTypeEnum are refused.
 func TestIdentifyDeclarationStatesTheIdentifyType(t *testing.T) {
 	t.Parallel()
-	opts := device.Options{StableKey: device.StringKey("lamp")}
+	opts := device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("lamp")}
 	d, err := device.NewOnOffLight(context.Background(), opts, identifydef.Declare{Initial: identifydef.Patch{IdentifyType: new(identifydef.IdentifyTypeVisibleIndicator)}})
 	if err != nil {
 		t.Fatal(err)

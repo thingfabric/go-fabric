@@ -14,6 +14,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
@@ -38,7 +39,7 @@ func TestSaveBoundsTheFabricWithoutLoadingRows(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		m := subscription.NewManager(subscription.Config{MaxSubscriptionsPerFabric: 3}, nil)
+		m := subscription.NewManager(subscription.Config{Version: versiontest.Profile(), MaxSubscriptionsPerFabric: 3}, nil)
 		b.AttachSubscriptionManager(m)
 		st := &loadCountingStore{Store: memstore.New()}
 		b.AttachSubscriptionStore(st)
@@ -89,7 +90,7 @@ func TestFailedStoreWriteFallsBackToLoading(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		m := subscription.NewManager(subscription.Config{MaxSubscriptionsPerFabric: 3}, nil)
+		m := subscription.NewManager(subscription.Config{Version: versiontest.Profile(), MaxSubscriptionsPerFabric: 3}, nil)
 		b.AttachSubscriptionManager(m)
 		st := &failingSaveStore{loadCountingStore: loadCountingStore{Store: memstore.New()}}
 		b.AttachSubscriptionStore(st)
@@ -133,7 +134,7 @@ func TestSlowStoreHoldsNoSubscribeUp(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		m := subscription.NewManager(subscription.Config{MaxSubscriptionsPerFabric: 8}, nil)
+		m := subscription.NewManager(subscription.Config{Version: versiontest.Profile(), MaxSubscriptionsPerFabric: 8}, nil)
 		b.AttachSubscriptionManager(m)
 		st := &slowSaveStore{Store: memstore.New(), release: make(chan struct{})}
 		b.AttachSubscriptionStore(st)

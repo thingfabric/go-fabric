@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 func lifecycleAttr(ep datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID) im.ConcreteAttributePath {
@@ -32,7 +33,7 @@ func TestDeviceReachableAndRename(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	lamp, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("lamp"), Name: "Lamp"})
+	lamp, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("lamp"), Name: "Lamp"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +88,7 @@ func TestAggregatorReplaceAndTopology(t *testing.T) {
 	ctx := context.Background()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
 	opts := func(key string) device.Options {
-		return device.Options{StableKey: endpoint.StringKey(key), Name: key}
+		return device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey(key), Name: key}
 	}
 	lamp, err := device.NewOnOffLight(context.Background(), opts("lamp"))
 	if err != nil {
@@ -203,7 +204,7 @@ func TestDeviceReachableReachesSubscription(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	lamp, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("lamp"), Name: "Lamp"})
+	lamp, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("lamp"), Name: "Lamp"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -302,8 +302,8 @@ type AttributeStatus struct {
 	Status StatusIB
 }
 
-// MarshalTLV encodes wr.
-func (wr WriteResponse) MarshalTLV(enc *tlv.Encoder) {
+// MarshalTLV encodes wr with rev as its InteractionModelRevision.
+func (wr WriteResponse) MarshalTLV(enc *tlv.Encoder, rev datatype.InteractionModelRevision) {
 	enc.StartStruct(tlv.AnonymousTag())
 	enc.StartArray(tlv.ContextTag(tagWriteRespResponses))
 	for _, st := range wr.Responses {
@@ -313,7 +313,7 @@ func (wr WriteResponse) MarshalTLV(enc *tlv.Encoder) {
 		_ = enc.EndContainer()
 	}
 	_ = enc.EndContainer()
-	enc.PutUint(tlv.ContextTag(tagInteractionModelRevision), uint64(MatterInteractionModelRevision))
+	putRevision(enc, rev)
 	_ = enc.EndContainer()
 }
 
@@ -473,7 +473,7 @@ func newWriteHandler(ctx context.Context, d Dispatcher, subject contract.Subject
 // resolves to: an attribute another interaction holds is skipped
 // (AttributeWriteResponse.ts:362-365 at 2fc8945be), then the ACL decides.
 func (h *writeHandler) authorizeWildcard(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) contract.Status {
-	if h.tx.heldByOther(h.fabricIndex, endpoint, clusterID, attrID) {
+	if h.tx.heldByOther(h.d.Version(), h.fabricIndex, endpoint, clusterID, attrID) {
 		return contract.StatusBusy
 	}
 	if !h.aclActive {
@@ -510,7 +510,7 @@ func (h *writeHandler) writeElement(w AttributeWrite) elementStep {
 // shape and of the node it names, and the interaction's acceptance of it.
 func (h *writeHandler) interactionGate(w AttributeWrite) elementStep {
 	// The interaction's BUSY checks come first (busyBefore).
-	if h.tx.busyBefore(w.Path, h.fabricIndex) {
+	if h.tx.busyBefore(h.d.Version(), w.Path, h.fabricIndex) {
 		return h.answer(w.Path, contract.StatusBusy, pairsignal.OriginMessage)
 	}
 	// WildcardPathFlags belong to Read and Subscribe only: a write path
@@ -559,7 +559,7 @@ func (h *writeHandler) interactionGate(w AttributeWrite) elementStep {
 	// following ADD is checked against (matter.js
 	// InteractionServer.ts:539-542 at 2fc8945be); it is held only once
 	// the access checks below have granted the write ([WriteTransaction.hold]).
-	h.tx.accept(w.Path, h.fabricIndex)
+	h.tx.accept(h.d.Version(), w.Path, h.fabricIndex)
 	// A concrete path naming another node: UnsupportedNode, the first
 	// check of #writeConcrete (AttributeWriteResponse.ts:178-180).
 	if otherNode {
@@ -616,7 +616,7 @@ func (h *writeHandler) accessGate(w AttributeWrite) elementStep {
 	// leaves the write to its behaviours; here the attribute is skipped,
 	// as that path skips whatever its other gates refuse — the cluster
 	// servers' own refusals remain behind both.
-	if !HasAccessingFabric(h.fabricIndex) && schema.IsFabricScopedWrite(w.Path.Cluster, w.Path.Attribute) {
+	if !HasAccessingFabric(h.fabricIndex) && h.d.Version().IsFabricScopedWrite(w.Path.Cluster, w.Path.Attribute) {
 		if !w.Path.HasEndpoint {
 			return elementDone
 		}
@@ -631,7 +631,7 @@ func (h *writeHandler) accessGate(w AttributeWrite) elementStep {
 	// checks access (InteractionServer.ts:541-548, :553 at 2fc8945be);
 	// this order departs from it (BD-chip-ChunkedWritesBounded). Another
 	// interaction that took the hold since busyBefore makes the path BUSY.
-	if !h.tx.hold(w.Path, h.fabricIndex, h.req.MoreChunkedMessages) {
+	if !h.tx.hold(h.d.Version(), w.Path, h.fabricIndex, h.req.MoreChunkedMessages) {
 		return h.answer(w.Path, contract.StatusBusy, pairsignal.OriginMessage)
 	}
 	// A DataVersion on a wildcard-endpoint path is ignored: Matter
@@ -813,10 +813,10 @@ func namesStaleDataVersion(ctx context.Context, d Dispatcher, subject contract.S
 // InteractionProtocolTest.ts:558-627 (WRITE_REQUEST: the read-only
 // ProductName with a version is UNSUPPORTED_WRITE).
 func reachesWriteGates(ctx context.Context, d Dispatcher, subject contract.Subject, p ConcreteAttributePath) bool {
-	if writable, known := schema.AttributeWritable(p.Cluster, p.Attribute); known && !writable {
+	if writable, known := d.Version().AttributeWritable(p.Cluster, p.Attribute); known && !writable {
 		return false
 	}
-	if !subject.Timed && schema.IsTimedWrite(p.Cluster, p.Attribute) {
+	if !subject.Timed && d.Version().IsTimedWrite(p.Cluster, p.Attribute) {
 		return false
 	}
 	for _, r := range d.Read(ctx, subject, p) {
@@ -882,10 +882,10 @@ type writeHoldKey struct {
 
 // holdKey is the key of the attribute for an interaction of fabricIndex:
 // the fabric is part of it only when the attribute's write is fabric-scoped
-// (schema.IsFabricScopedWrite).
-func holdKey(fabricIndex datatype.FabricIndex, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, attribute datatype.AttributeID) writeHoldKey {
+// (schema.VersionProfile.IsFabricScopedWrite).
+func holdKey(version *schema.VersionProfile, fabricIndex datatype.FabricIndex, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, attribute datatype.AttributeID) writeHoldKey {
 	k := writeHoldKey{endpoint: endpoint, cluster: cluster, attribute: attribute}
-	if schema.IsFabricScopedWrite(cluster, attribute) {
+	if version.IsFabricScopedWrite(cluster, attribute) {
 		k.fabric = fabricIndex
 	}
 	return k
@@ -903,22 +903,22 @@ type WriteHolds struct {
 // Held reports whether a write interaction holds the attribute for an
 // interaction of fabricIndex: a chunked write of it is in progress — for
 // an attribute whose write is fabric-scoped, one of that fabric's.
-func (h *WriteHolds) Held(fabricIndex datatype.FabricIndex, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, attribute datatype.AttributeID) bool {
+func (h *WriteHolds) Held(version *schema.VersionProfile, fabricIndex datatype.FabricIndex, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, attribute datatype.AttributeID) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	_, ok := h.held[holdKey(fabricIndex, endpoint, cluster, attribute)]
+	_, ok := h.held[holdKey(version, fabricIndex, endpoint, cluster, attribute)]
 	return ok
 }
 
 // heldByOther reports whether another interaction holds the attribute for
 // an interaction of fabricIndex (InteractionServer.ts:211-214).
-func (tx *WriteTransaction) heldByOther(fabricIndex datatype.FabricIndex, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, attribute datatype.AttributeID) bool {
+func (tx *WriteTransaction) heldByOther(version *schema.VersionProfile, fabricIndex datatype.FabricIndex, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, attribute datatype.AttributeID) bool {
 	if tx.holds == nil {
 		return false
 	}
 	tx.holds.mu.Lock()
 	defer tx.holds.mu.Unlock()
-	holder, ok := tx.holds.held[holdKey(fabricIndex, endpoint, cluster, attribute)]
+	holder, ok := tx.holds.held[holdKey(version, fabricIndex, endpoint, cluster, attribute)]
 	return ok && holder != tx
 }
 
@@ -933,11 +933,11 @@ func (tx *WriteTransaction) heldByOther(fabricIndex datatype.FabricIndex, endpoi
 //     read-only list is BUSY too, and a BUSY path leaves the marker where
 //     it was (:516-536, the marker previousProcessedAttributePath
 //     :461-463, not moved by a BUSY path, :534).
-func (tx *WriteTransaction) busyBefore(p ConcreteAttributePath, fabricIndex datatype.FabricIndex) bool {
-	if p.HasEndpoint && p.HasCluster && p.HasAttribute && tx.heldByOther(fabricIndex, p.Endpoint, p.Cluster, p.Attribute) {
+func (tx *WriteTransaction) busyBefore(version *schema.VersionProfile, p ConcreteAttributePath, fabricIndex datatype.FabricIndex) bool {
+	if p.HasEndpoint && p.HasCluster && p.HasAttribute && tx.heldByOther(version, fabricIndex, p.Endpoint, p.Cluster, p.Attribute) {
 		return true
 	}
-	return p.ListAppend && !tx.followsLastQueued(p, fabricIndex)
+	return p.ListAppend && !tx.followsLastQueued(version, p, fabricIndex)
 }
 
 // accept records a concrete attribute as the interaction's last accepted
@@ -945,11 +945,11 @@ func (tx *WriteTransaction) busyBefore(p ConcreteAttributePath, fabricIndex data
 // (InteractionServer.ts:539-542 at 2fc8945be, a concrete path only). The
 // hold is taken apart from it, by [WriteTransaction.hold] once the write's
 // access is granted.
-func (tx *WriteTransaction) accept(p ConcreteAttributePath, fabricIndex datatype.FabricIndex) {
+func (tx *WriteTransaction) accept(version *schema.VersionProfile, p ConcreteAttributePath, fabricIndex datatype.FabricIndex) {
 	if !p.HasEndpoint {
 		return
 	}
-	k := holdKey(fabricIndex, p.Endpoint, p.Cluster, p.Attribute)
+	k := holdKey(version, fabricIndex, p.Endpoint, p.Cluster, p.Attribute)
 	tx.lastQueued = &k
 }
 
@@ -957,9 +957,9 @@ func (tx *WriteTransaction) accept(p ConcreteAttributePath, fabricIndex datatype
 // interaction accepted last, the condition of a list ADD
 // (InteractionServer.ts:518-522 at 2fc8945be); a path without an endpoint
 // never does.
-func (tx *WriteTransaction) followsLastQueued(p ConcreteAttributePath, fabricIndex datatype.FabricIndex) bool {
+func (tx *WriteTransaction) followsLastQueued(version *schema.VersionProfile, p ConcreteAttributePath, fabricIndex datatype.FabricIndex) bool {
 	return tx.lastQueued != nil && p.HasEndpoint &&
-		*tx.lastQueued == holdKey(fabricIndex, p.Endpoint, p.Cluster, p.Attribute)
+		*tx.lastQueued == holdKey(version, fabricIndex, p.Endpoint, p.Cluster, p.Attribute)
 }
 
 // hold takes a concrete attribute for this interaction when the write is
@@ -969,7 +969,7 @@ func (tx *WriteTransaction) followsLastQueued(p ConcreteAttributePath, fabricInd
 // when another interaction holds the attribute — also for a write that
 // would take no hold itself: the check and the take are one step under
 // the table's lock. A path without an endpoint is never held.
-func (tx *WriteTransaction) hold(p ConcreteAttributePath, fabricIndex datatype.FabricIndex, more bool) bool {
+func (tx *WriteTransaction) hold(version *schema.VersionProfile, p ConcreteAttributePath, fabricIndex datatype.FabricIndex, more bool) bool {
 	if tx.holds == nil || !p.HasEndpoint {
 		return true
 	}
@@ -978,7 +978,7 @@ func (tx *WriteTransaction) hold(p ConcreteAttributePath, fabricIndex datatype.F
 	// Another interaction's hold is checked first, for a write that takes
 	// none as well: one that took the hold since busyBefore makes the path
 	// BUSY however this write is chunked.
-	k := holdKey(fabricIndex, p.Endpoint, p.Cluster, p.Attribute)
+	k := holdKey(version, fabricIndex, p.Endpoint, p.Cluster, p.Attribute)
 	if holder, ok := tx.holds.held[k]; ok && holder != tx {
 		return false
 	}

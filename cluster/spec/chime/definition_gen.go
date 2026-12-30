@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package chime
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0556
 	Name                         = "Chime"
-	Revision  uint16             = 2
 )
 
 // Attribute ids.
@@ -66,11 +66,15 @@ func (v *ChimeSoundStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// ChimeSoundStructDef describes ChimeSoundStruct.
-var ChimeSoundStructDef = &spec.Struct{Name: "ChimeSoundStruct", Fields: []spec.Field{
+var defChimeSoundStruct = &spec.Struct{Name: "ChimeSoundStruct", Fields: []spec.Field{
 	{ID: 0, Name: "ChimeId", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 48", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 48}}},
 }}
+
+// ChimeSoundStructDef describes ChimeSoundStruct in the Matter version of p.
+func ChimeSoundStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defChimeSoundStruct, defChimeSoundStruct)
+}
 
 // PlayChimeSoundRequest is the PlayChimeSound command payload.
 type PlayChimeSoundRequest struct {
@@ -143,13 +147,12 @@ func decodeAttrInstalledChimeSounds(n spec.Node) (any, error) {
 	return spec.List[ChimeSoundStruct](v), err
 }
 
-// Definition is the Chime cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 2,
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrInstalledChimeSounds, Name: "InstalledChimeSounds",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ChimeSoundStruct", Kind: spec.KindStruct, Struct: ChimeSoundStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ChimeSoundStruct", Kind: spec.KindStruct, Struct: defChimeSoundStruct}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "1 to 255", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 255}},
@@ -194,4 +197,19 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the Chime cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		at = atV1_6
+	case "1.7":
+		at = atV1_7
+	}
+	return at
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

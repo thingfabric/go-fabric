@@ -46,7 +46,7 @@ type HostHandlers struct {
 // command inst does not accept is refused with [ErrNotAccepted].
 func (h *HostHandlers) Register(inst *Elements, cmdID datatype.CommandID, fn CommandHandler) error {
 	if !inst.Accepts(cmdID) {
-		return fmt.Errorf("%w: %s command 0x%02X", ErrNotAccepted, inst.def.Name, cmdID)
+		return notAccepted(inst, cmdID)
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -118,8 +118,8 @@ func (e *Events) Endpoint() datatype.EndpointNumber {
 // It is a host's Record<Event>: ctx is the host's, entered as
 // [Server.EmitEvent] enters it, and the emitter gets the entered context.
 func (e *Events) EmitEvent(ctx context.Context, inst *Elements, eventID datatype.EventID, data any) error {
-	if !inst.Emits(eventID) {
-		return fmt.Errorf("%w: %s event 0x%02X", ErrNotEmitted, inst.def.Name, eventID)
+	if err := inst.CheckEvent(eventID, data); err != nil {
+		return err
 	}
 	e.mu.Lock()
 	emitter, endpoint, mounted := e.emitter, e.endpoint, e.mounted
@@ -144,8 +144,8 @@ func (e *Events) SetEmitter(emitter contract.EventEmitter) {
 // [SelfHeld.Emit] drops it. ctx is the emitting work's — a command's, a
 // timer's — and the emitter gets it as given.
 func (e *Events) Emit(ctx context.Context, inst *Elements, endpoint datatype.EndpointNumber, eventID datatype.EventID, data any) error {
-	if !inst.Emits(eventID) {
-		return fmt.Errorf("%w: %s event 0x%02X", ErrNotEmitted, inst.def.Name, eventID)
+	if err := inst.CheckEvent(eventID, data); err != nil {
+		return err
 	}
 	e.mu.Lock()
 	emitter := e.emitter

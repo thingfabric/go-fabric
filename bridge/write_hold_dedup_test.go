@@ -9,6 +9,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestHeldWriteKeepsOnePathPerNotification: N host notifications of one
@@ -18,7 +19,7 @@ func TestHeldWriteKeepsOnePathPerNotification(t *testing.T) {
 	t.Parallel()
 	var tbl writeHoldTable
 	tbl.begin(writeScope{wildcard: true})
-	ep := &endpointpkg.Endpoint{ID: 3}
+	ep := &endpointpkg.Endpoint{Version: versiontest.Profile(), ID: 3}
 	p := im.ConcreteAttributePath{Endpoint: 3, Cluster: 6, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	for range 100 {
 		if left := tbl.holdPaths(ep, nil, []im.ConcreteAttributePath{p}); len(left) != 0 {

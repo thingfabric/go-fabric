@@ -8,6 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -619,7 +620,7 @@ func TestReportData_MarshalTLV_NoEventReports_ArrayAbsent(t *testing.T) {
 		EventReports:    nil, // empty → must NOT emit tagReportEventReports
 	}
 	enc := tlv.NewEncoder()
-	rd.MarshalTLV(enc, nilValueWriter)
+	rd.MarshalTLV(enc, versiontest.IM(), nilValueWriter)
 	wire, err := enc.Bytes()
 	if err != nil {
 		t.Fatalf("Bytes: %v", err)
@@ -648,7 +649,7 @@ func TestReportData_MarshalTLV_WithEventReports_ArrayPresent(t *testing.T) {
 		},
 	}
 	enc := tlv.NewEncoder()
-	rd.MarshalTLV(enc, nilValueWriter)
+	rd.MarshalTLV(enc, versiontest.IM(), nilValueWriter)
 	wire, err := enc.Bytes()
 	if err != nil {
 		t.Fatalf("Bytes: %v", err)
@@ -668,7 +669,7 @@ func TestReportData_MarshalTLV_WithEventReports_ArrayPresent(t *testing.T) {
 // `eventRequests === undefined`).
 func TestBuildEventReports_EmptyPaths(t *testing.T) {
 	t.Parallel()
-	log := NewEventLog()
+	log := NewEventLog(versiontest.Profile())
 	log.AppendRecord(EventRecord{
 		Priority: EventPriorityInfo,
 		Endpoint: 1,
@@ -689,7 +690,7 @@ func TestBuildEventReports_EmptyPaths(t *testing.T) {
 // per-path log query + EventReport construction.
 func TestBuildEventReports_OneEvent(t *testing.T) {
 	t.Parallel()
-	log := NewEventLog()
+	log := NewEventLog(versiontest.Profile())
 	num := appended(log, EventRecord{
 		Priority: EventPriorityCritical,
 		Endpoint: 3,
@@ -736,7 +737,7 @@ func TestBuildEventReports_OneEvent(t *testing.T) {
 // #readAllowedEvents), which is globally ascending by construction.
 func TestBuildEventReports_MultiPathOutputIsGloballyAscending(t *testing.T) {
 	t.Parallel()
-	log := NewEventLog()
+	log := NewEventLog(versiontest.Profile())
 	// Interleave the two endpoints so a per-path query cannot
 	// accidentally produce ascending output.
 	for _, ep := range []uint16{1, 2, 1, 2} {

@@ -51,7 +51,7 @@ var cameraDefaults = map[datatype.ClusterID]serverFactory{
 // newRequestorServer is the module's WebRtcTransportRequestor server
 // ([camera.NewRequestor]); Initial.CurrentSessions registers sessions.
 func newRequestorServer(b defaultBuild) (contract.ClusterServer, error) {
-	cfg := camera.RequestorConfig{Logger: b.logger}
+	cfg := camera.RequestorConfig{Version: b.version, Logger: b.logger}
 	if d, ok := b.ports.(wrdef.Declare); ok {
 		cfg.Port = d.RequestorPort
 	}
@@ -65,7 +65,7 @@ func newChimeServer(b defaultBuild) (contract.ClusterServer, error) {
 	if d.ChimePort == nil {
 		return nil, notServed(fmt.Errorf("chime: %w", errNoPort))
 	}
-	cfg := camera.ChimeConfig{Port: d.ChimePort}
+	cfg := camera.ChimeConfig{Version: b.version, Port: d.ChimePort}
 	if v, ok := b.initial[chimedef.AttrSelectedChime].(uint8); ok {
 		cfg.SelectedChime = v
 		delete(b.initial, chimedef.AttrSelectedChime)
@@ -84,6 +84,7 @@ func newChimeServer(b defaultBuild) (contract.ClusterServer, error) {
 func newAvSettingsServer(b defaultBuild) (contract.ClusterServer, error) {
 	d, _ := b.ports.(avdef.Declare)
 	cfg := camera.AvSettingsConfig{
+		Version:    b.version,
 		Features:   avdef.Feature(b.opts.Features),
 		Mechanical: d.MechanicalPTZ, Digital: d.DigitalPTZ,
 	}
@@ -103,6 +104,7 @@ func newAvSettingsServer(b defaultBuild) (contract.ClusterServer, error) {
 func newAvStreamServer(b defaultBuild) (contract.ClusterServer, error) {
 	d, _ := b.ports.(csdef.Declare)
 	cfg := camera.AvStreamConfig{
+		Version:  b.version,
 		Features: csdef.Feature(b.opts.Features), Attributes: b.opts.Attributes,
 		Video: d.VideoStreamPort, Audio: d.AudioStreamPort, Snapshot: d.SnapshotStreamPort, Capture: d.SnapshotCapturePort,
 	}
@@ -123,7 +125,7 @@ func newZonesServer(b defaultBuild) (contract.ClusterServer, error) {
 	if d.ZonePort == nil {
 		return nil, notServed(fmt.Errorf("zone management: %w", errNoPort))
 	}
-	cfg := camera.ZonesConfig{Features: zmdef.Feature(b.opts.Features), Port: d.ZonePort}
+	cfg := camera.ZonesConfig{Version: b.version, Features: zmdef.Feature(b.opts.Features), Port: d.ZonePort}
 	fillCameraZonesConfig(&cfg, b.initial)
 	srv, err := camera.NewZones(cfg)
 	if errors.Is(err, camera.ErrZonesConfig) {
@@ -152,7 +154,8 @@ func newProviderServer(b defaultBuild) (contract.ClusterServer, error) {
 		return nil, notServed(fmt.Errorf("webrtc transport provider: %w", errNoPort))
 	}
 	cfg := camera.ProviderConfig{
-		Port: d.ProviderPort, MaxSessions: d.MaxSessions, MaxSessionsPerFabric: d.MaxSessionsPerFabric,
+		Version: b.version,
+		Port:    d.ProviderPort, MaxSessions: d.MaxSessions, MaxSessionsPerFabric: d.MaxSessionsPerFabric,
 		EvictIdle: d.EvictIdle, EvictAcrossFabrics: d.EvictAcrossFabrics, Logger: b.logger, Clock: b.clock,
 	}
 	if av, ok := b.sibling(csdef.ClusterID).(*camera.AvStream); ok {
@@ -172,6 +175,7 @@ func newPushTransportServer(b defaultBuild) (contract.ClusterServer, error) {
 		return nil, notServed(fmt.Errorf("push av stream transport: %w", errNoPort))
 	}
 	cfg := camera.PushTransportConfig{
+		Version:  b.version,
 		Features: padef.Feature(b.opts.Features), Port: d.PushTransportPort,
 		TLSEndpoints: d.TLSEndpoints, TLSCertificates: d.TLSCertificates, TLSHolder: b.key,
 		Clock: b.clock,

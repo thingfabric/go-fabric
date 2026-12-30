@@ -87,7 +87,7 @@ func wrongConfirmationTag() []byte { return bytes.Repeat([]byte{0xAB}, spake2.Co
 // StatusReport and count the attempt toward the brute-force cap.
 func TestPaseAdapter_Pake3ConfirmationMismatch_SurfacesErrorForBruteForceCount(t *testing.T) {
 	t.Parallel()
-	a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
+	a := NewPaseAdapter(PaseConfig{SessionParameters: ownParameters(), Verifier: newVerifierFactory(t, nil)})
 	primePaseAdapterToPake1(t, a)
 
 	var cbCalled atomic.Bool
@@ -122,7 +122,7 @@ func TestDispatchSecureChannel_WrongPasscodePake3_CountsAndRevokesWindowAtCap(t 
 		b := newStartedBridge(t)
 		w := openedWindow(t, b)
 
-		a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
+		a := NewPaseAdapter(PaseConfig{SessionParameters: ownParameters(), Verifier: newVerifierFactory(t, nil)})
 		a.setPBKDFParams(wrongPasscodeTestIterations, wrongPasscodeTestSalt(), 1)
 		a.rand = fixedRandom{0x11}
 		b.attachSharedPaseHandler(a)
@@ -184,7 +184,7 @@ func TestDispatchSecureChannel_WrongPasscodePake3_StatusReportUsesInvalidParamet
 		peer := memPeer(t, nw)
 		src := peer.UDPAddr()
 
-		a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
+		a := NewPaseAdapter(PaseConfig{SessionParameters: ownParameters(), Verifier: newVerifierFactory(t, nil)})
 		primePaseAdapterToPake1(t, a)
 		b.attachSharedPaseHandler(a)
 		beginPase(t, b, scKey(7))
@@ -216,7 +216,7 @@ func TestDispatchSecureChannel_WrongPasscodePake3_StatusReportUsesInvalidParamet
 // §4.14.1.2, PakeFinished.
 func TestPaseAdapter_HappyPathPake3_StillEstablishes(t *testing.T) {
 	t.Parallel()
-	a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
+	a := NewPaseAdapter(PaseConfig{SessionParameters: ownParameters(), Verifier: newVerifierFactory(t, nil)})
 	var cbCalls atomic.Int32
 	a.setOnEstablished(func(PaseEstablished) error {
 		cbCalls.Add(1)
@@ -253,7 +253,7 @@ func TestPaseAdapter_HappyPathPake3_StillEstablishes(t *testing.T) {
 // keys are derived).
 func TestPaseAdapter_TheCallbackOwnsKe(t *testing.T) {
 	t.Parallel()
-	a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
+	a := NewPaseAdapter(PaseConfig{SessionParameters: ownParameters(), Verifier: newVerifierFactory(t, nil)})
 	var seen [][]byte
 	a.setOnEstablished(func(est PaseEstablished) error {
 		ke := est.SharedSecret

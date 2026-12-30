@@ -12,34 +12,34 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// OtaRequestor device type identity: 0x0012, revision 1.
-const (
-	OtaRequestorID       datatype.DeviceTypeID = 0x0012
-	OtaRequestorRevision uint16                = 1
-)
+// OtaRequestorID is the id of the OtaRequestor device type.
+const OtaRequestorID datatype.DeviceTypeID = 0x0012
 
-// OtaRequestorType returns the OtaRequestor device type, matter.js's packages/node/src/endpoints/ota-requestor.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#otarequestor. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func OtaRequestorType() *Type { return typeOtaRequestor.clone() }
+// OtaRequestorType returns the OtaRequestor device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/endpoints/ota-requestor.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#otarequestor. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func OtaRequestorType(p *schema.VersionProfile) *Type { return typeAt(p, OtaRequestorID) }
 
-// typeOtaRequestor holds [OtaRequestorType]'s cluster requirements.
-var typeOtaRequestor = Type{
-	ID: OtaRequestorID, Name: "OtaRequestor", Revision: OtaRequestorRevision,
-	Classification: schema.DeviceClassUtility, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x002A, Name: "OtaSoftwareUpdateRequestor", Conformance: "M",
-			Mandatory:  true,
-			Definition: otasoftwareupdaterequestordef.Definition,
+// typeOtaRequestor is [OtaRequestorType] in Matter 1.6, 1.7: revision 1.
+func typeOtaRequestor(p *schema.VersionProfile) Type {
+	return Type{
+		ID: OtaRequestorID, Name: "OtaRequestor", Revision: 1,
+		Classification: schema.DeviceClassUtility, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x002A, Name: "OtaSoftwareUpdateRequestor", Conformance: "M",
+				Mandatory:  true,
+				Definition: otasoftwareupdaterequestordef.Definition(p),
+			},
 		},
-	},
-	Clients: []ClusterRequirement{
-		{
-			ID: 0x0029, Name: "OtaSoftwareUpdateProvider", Conformance: "M",
-			Mandatory: true,
+		Clients: []ClusterRequirement{
+			{
+				ID: 0x0029, Name: "OtaSoftwareUpdateProvider", Conformance: "M",
+				Mandatory: true,
+			},
 		},
-	},
+	}
 }
 
 // OtaRequestor is an endpoint of the OtaRequestor device type.

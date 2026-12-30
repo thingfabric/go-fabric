@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/netinfra"
 	tdir "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdirectory"
@@ -31,7 +32,7 @@ func TestThreadDirectoryPreferredRoundTrip(t *testing.T) {
 	store := netinfra.NewMemoryThreadNetworkStore(0)
 	mustT(t, store.SaveNetwork(ctx, exPanID1, dataset1))
 	mustT(t, store.SaveNetwork(ctx, exPanID2, dataset2))
-	s, err := netinfra.NewThreadDirectory(ctx, netinfra.ThreadDirectoryConfig{Store: store, PreferredExtendedPanID: exPanID2})
+	s, err := netinfra.NewThreadDirectory(ctx, netinfra.ThreadDirectoryConfig{Version: versiontest.Profile(), Store: store, PreferredExtendedPanID: exPanID2})
 	mustT(t, err)
 	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdir.AttrPreferredExtendedPanId); !bytes.Equal(asBytes(v), exPanID2) {
 		t.Errorf("start without a saved preferred: %X, want the configuration's %X", v, exPanID2)
@@ -43,7 +44,7 @@ func TestThreadDirectoryPreferredRoundTrip(t *testing.T) {
 	if id, ok, _ := store.LoadPreferred(ctx); !ok || !bytes.Equal(id, exPanID1) {
 		t.Errorf("saved preferred %X (%v), want %X", id, ok, exPanID1)
 	}
-	again, err := netinfra.NewThreadDirectory(ctx, netinfra.ThreadDirectoryConfig{Store: store, PreferredExtendedPanID: exPanID2})
+	again, err := netinfra.NewThreadDirectory(ctx, netinfra.ThreadDirectoryConfig{Version: versiontest.Profile(), Store: store, PreferredExtendedPanID: exPanID2})
 	mustT(t, err)
 	if v, _ := again.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdir.AttrPreferredExtendedPanId); !bytes.Equal(asBytes(v), exPanID1) {
 		t.Errorf("restart: %X, want the saved %X", v, exPanID1)
@@ -83,7 +84,7 @@ func TestThreadDirectoryPreferredRoundTrip(t *testing.T) {
 	null := netinfra.NewMemoryThreadNetworkStore(0)
 	mustT(t, null.SaveNetwork(ctx, exPanID1, dataset1))
 	mustT(t, null.SavePreferred(ctx, nil))
-	n, err := netinfra.NewThreadDirectory(ctx, netinfra.ThreadDirectoryConfig{Store: null, PreferredExtendedPanID: exPanID1})
+	n, err := netinfra.NewThreadDirectory(ctx, netinfra.ThreadDirectoryConfig{Version: versiontest.Profile(), Store: null, PreferredExtendedPanID: exPanID1})
 	mustT(t, err)
 	if v, _ := n.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdir.AttrPreferredExtendedPanId); v != nil {
 		t.Errorf("a saved null served as %X", v)
@@ -128,7 +129,7 @@ func TestThreadDirectoryUnknownPreferredIsCleared(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	stale := &failingStore{datasets: [][]byte{dataset1}, preferred: exPanID3, hasPreferred: true}
-	c, err := netinfra.NewThreadDirectory(ctx, netinfra.ThreadDirectoryConfig{Store: stale})
+	c, err := netinfra.NewThreadDirectory(ctx, netinfra.ThreadDirectoryConfig{Version: versiontest.Profile(), Store: stale})
 	mustT(t, err)
 	if v, _ := c.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdir.AttrPreferredExtendedPanId); v != nil {
 		t.Errorf("an unknown saved preferred served as %X, want null", v)
@@ -137,15 +138,15 @@ func TestThreadDirectoryUnknownPreferredIsCleared(t *testing.T) {
 		t.Errorf("the store still holds %X, want the clearing saved", stale.preferred)
 	}
 
-	if _, err := netinfra.NewThreadDirectory(ctx, netinfra.ThreadDirectoryConfig{Store: &failingStore{loadPref: errors.New("disk")}}); !errors.Is(err, netinfra.ErrInvalidThreadNetworks) {
+	if _, err := netinfra.NewThreadDirectory(ctx, netinfra.ThreadDirectoryConfig{Version: versiontest.Profile(), Store: &failingStore{loadPref: errors.New("disk")}}); !errors.Is(err, netinfra.ErrInvalidThreadNetworks) {
 		t.Errorf("LoadPreferred failing: %v, want ErrInvalidThreadNetworks", err)
 	}
 	failingClear := &failingStore{datasets: [][]byte{dataset1}, preferred: exPanID3, hasPreferred: true, savePref: errors.New("disk")}
-	if _, err := netinfra.NewThreadDirectory(ctx, netinfra.ThreadDirectoryConfig{Store: failingClear}); !errors.Is(err, netinfra.ErrInvalidThreadNetworks) {
+	if _, err := netinfra.NewThreadDirectory(ctx, netinfra.ThreadDirectoryConfig{Version: versiontest.Profile(), Store: failingClear}); !errors.Is(err, netinfra.ErrInvalidThreadNetworks) {
 		t.Errorf("the clearing failing: %v, want ErrInvalidThreadNetworks", err)
 	}
 	broken := &failingStore{datasets: [][]byte{dataset1}, savePref: errors.New("disk")}
-	b, err := netinfra.NewThreadDirectory(ctx, netinfra.ThreadDirectoryConfig{Store: broken})
+	b, err := netinfra.NewThreadDirectory(ctx, netinfra.ThreadDirectoryConfig{Version: versiontest.Profile(), Store: broken})
 	mustT(t, err)
 	if _, err := b.MatterWrite(caseCtx(), tdir.AttrPreferredExtendedPanId, exPanID1); statusOf(err) != contract.StatusFailure {
 		t.Errorf("SavePreferred failing: %v, want FAILURE", err)
@@ -162,7 +163,7 @@ func TestThreadDirectoryUnknownPreferredIsCleared(t *testing.T) {
 	// ReloadNetworks saves the clearing of a preferred network the store
 	// dropped, and a failing save refuses the reload.
 	store := &failingStore{datasets: [][]byte{dataset1}}
-	r, err := netinfra.NewThreadDirectory(ctx, netinfra.ThreadDirectoryConfig{Store: store})
+	r, err := netinfra.NewThreadDirectory(ctx, netinfra.ThreadDirectoryConfig{Version: versiontest.Profile(), Store: store})
 	mustT(t, err)
 	mustT(t, r.SetPreferredExtendedPanID(context.Background(), exPanID1))
 	store.datasets, store.savePref = nil, errors.New("disk")

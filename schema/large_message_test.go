@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/parity"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // TestCommandLargeMessage pins representative request commands that carry
@@ -34,7 +34,7 @@ func TestCommandLargeMessage(t *testing.T) {
 		{"UnknownCluster", 0xFFF1FC00, 0x00, false},
 	}
 	for _, c := range cases {
-		if got := schema.CommandLargeMessage(c.cluster, c.command); got != c.want {
+		if got := versiontest.Profile().CommandLargeMessage(c.cluster, c.command); got != c.want {
 			t.Errorf("%s: CommandLargeMessage(0x%04X, 0x%02X) = %v, want %v", c.name, c.cluster, c.command, got, c.want)
 		}
 	}
@@ -92,7 +92,7 @@ func TestCommandLargeMessageMatchesSnapshot(t *testing.T) {
 		total += len(want)
 		for id := range uint32(0x100) {
 			name, wantL := want[id]
-			if got := schema.CommandLargeMessage(datatype.ClusterID(c.ID), datatype.CommandID(id)); got != wantL {
+			if got := versiontest.Profile().CommandLargeMessage(datatype.ClusterID(c.ID), datatype.CommandID(id)); got != wantL {
 				t.Errorf("%s (0x%04X) command 0x%02X %s: CommandLargeMessage = %v, snapshot largeMessage = %v", c.Name, c.ID, id, name, got, wantL)
 			}
 		}

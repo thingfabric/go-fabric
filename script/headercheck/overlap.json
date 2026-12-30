@@ -28,6 +28,16 @@
     "source": "connectedhomeip",
     "file": "examples/tv-casting-app/tv-casting-common/Accessors-override.cpp",
     "windows": "5b94f5c662519425"
+   },
+   {
+    "hash": "6940b074a4ff0baf",
+    "words": 11,
+    "source": "connectedhomeip",
+    "file": "examples/tv-casting-app/tv-casting-common/Accessors-override.cpp",
+    "windows": "5b94f5c662519425",
+    "reason": "the generated tables of Matter 1.7 list the cluster names in the order of their ids too, the run already on record for 1.6",
+    "at": "17-151",
+    "from": "18-46"
    }
   ],
   "schema/devicetype_requirements_gen.go": [
@@ -37,6 +47,16 @@
     "source": "connectedhomeip",
     "file": "examples/tv-casting-app/tv-casting-common/Accessors-override.cpp",
     "windows": "5b94f5c662519425"
+   },
+   {
+    "hash": "6940b074a4ff0baf",
+    "words": 11,
+    "source": "connectedhomeip",
+    "file": "examples/tv-casting-app/tv-casting-common/Accessors-override.cpp",
+    "windows": "5b94f5c662519425",
+    "reason": "the generated tables of Matter 1.7 list the cluster names in the order of their ids too, the run already on record for 1.6",
+    "at": "2532-2666",
+    "from": "18-46"
    }
   ],
   "wifi/wpasupplicant/THIRD-PARTY-NOTICES.md": [

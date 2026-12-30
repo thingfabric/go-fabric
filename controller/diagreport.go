@@ -33,6 +33,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/attestids"
 	"thingfabric.dev/go-fabric/internal/diagrecord"
 	"thingfabric.dev/go-fabric/internal/exchangeseam"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/thread"
 )
@@ -611,7 +612,7 @@ func (rec *pairRecorder) stepError(err error) *diagreport.StepError {
 // reportCommand is a command as the report names it: its schema name with a
 // small first letter, "connectNetwork"; "" for one the schema does not name.
 func reportCommand(cluster datatype.ClusterID, command datatype.CommandID) string {
-	name, ok := schema.CommandName(cluster, command)
+	name, ok := versiondef.Any(func(p *schema.VersionProfile) (string, bool) { return p.CommandName(cluster, command) })
 	if !ok {
 		return ""
 	}

@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -193,7 +194,7 @@ func (s *ThermostatServer) seedSuggestions(cfg ThermostatConfig) error {
 	if !ok {
 		return nil
 	}
-	stored, err := decodeSuggestions(b)
+	stored, err := decodeSuggestions(s.profile, b)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrPresets, err)
 	}
@@ -233,12 +234,12 @@ func encodeSuggestions(list []tdef.ThermostatSuggestionStruct) []byte {
 }
 
 // decodeSuggestions decodes what encodeSuggestions encoded.
-func decodeSuggestions(b []byte) ([]tdef.ThermostatSuggestionStruct, error) {
+func decodeSuggestions(p *schema.VersionProfile, b []byte) ([]tdef.ThermostatSuggestionStruct, error) {
 	n, err := spec.ReadElement(tlv.NewDecoder(b))
 	if err != nil {
 		return nil, fmt.Errorf("thermo: decode thermostat suggestions: %w", err)
 	}
-	v, err := tdef.Definition.Attribute(tdef.AttrThermostatSuggestions).Decode(n)
+	v, err := tdef.Definition(p).Attribute(tdef.AttrThermostatSuggestions).Decode(n)
 	if err != nil {
 		return nil, fmt.Errorf("thermo: decode thermostat suggestions: %w", err)
 	}

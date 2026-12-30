@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
@@ -72,10 +73,10 @@ func addNOCLabel(t *testing.T, cfg core.OpcredsConfig) string {
 // a host-configured InitialFabricLabel replaces it.
 func TestAddNOC_FabricLabelStartsEmpty(t *testing.T) {
 	t.Parallel()
-	if got := addNOCLabel(t, core.OpcredsConfig{FailSafe: armedFailSafe(0)}); got != "" {
+	if got := addNOCLabel(t, core.OpcredsConfig{Version: versiontest.Profile(), FailSafe: armedFailSafe(0)}); got != "" {
 		t.Errorf("Label after AddNOC = %q, want \"\"", got)
 	}
-	if got := addNOCLabel(t, core.OpcredsConfig{InitialFabricLabel: "home", FailSafe: armedFailSafe(0)}); got != "home" {
+	if got := addNOCLabel(t, core.OpcredsConfig{Version: versiontest.Profile(), InitialFabricLabel: "home", FailSafe: armedFailSafe(0)}); got != "home" {
 		t.Errorf("Label after AddNOC with InitialFabricLabel = %q, want \"home\"", got)
 	}
 }
@@ -84,7 +85,7 @@ func TestAddNOC_FabricLabelStartsEmpty(t *testing.T) {
 // constraint is 32 bytes.
 func TestNewOperationalCredentials_RejectsALongInitialLabel(t *testing.T) {
 	t.Parallel()
-	if _, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), FailSafe: core.FixedFailSafe(0, false), InitialFabricLabel: strings.Repeat("x", 33)}); err == nil {
+	if _, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: newFakeStore(), FailSafe: core.FixedFailSafe(0, false), InitialFabricLabel: strings.Repeat("x", 33)}); err == nil {
 		t.Fatal("a 33-byte InitialFabricLabel was accepted")
 	}
 }

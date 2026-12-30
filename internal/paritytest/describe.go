@@ -9,18 +9,19 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // Describe is the description of a test server of cluster id that serves
-// every element the cluster's registered definition defines — its
+// every element the cluster's definition at [versiontest.Current] defines — its
 // attributes (the globals excluded), its requests, their responses and its
-// events — plus attrs. A cluster without a registered definition (a vendor
+// events — plus attrs. A cluster without a definition (a vendor
 // cluster) serves attrs alone. A description's lists are authoritative
 // ([contract.ClusterDescription]), so a test server that stands in for "a
 // server of this cluster" states them whole; this is that statement.
 func Describe(id datatype.ClusterID, attrs ...datatype.AttributeID) contract.ClusterDescription {
 	d := contract.ClusterDescription{ID: id}
-	if def := spec.Lookup(id); def != nil {
+	if def := spec.DefinitionsOf(versiontest.Profile()).Cluster(id); def != nil {
 		for i := range def.Attributes {
 			if a := def.Attributes[i].ID; a < spec.AttrGeneratedCommandList {
 				d.Attributes = append(d.Attributes, a)

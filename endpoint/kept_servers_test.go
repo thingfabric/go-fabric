@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // keptStub is a server that asks to be kept, as the materialised
@@ -34,7 +35,7 @@ func (s *keptStub) MatterDescribe() contract.ClusterDescription {
 func TestKeepStatefulTheNewestAssemblyDecides(t *testing.T) {
 	t.Parallel()
 	state := newEndpointState(nil)
-	old := &Endpoint{ID: 2, gen: 1, state: state}
+	old := &Endpoint{Version: versiontest.Profile(), ID: 2, gen: 1, state: state}
 	srcA, srcB := &struct{ n int }{1}, &struct{ n int }{2}
 	build := func() []contract.ClusterServer { return []contract.ClusterServer{&keptStub{id: 0x0430}} }
 
@@ -46,7 +47,7 @@ func TestKeepStatefulTheNewestAssemblyDecides(t *testing.T) {
 		t.Fatalf("retired %v before any replacement", r)
 	}
 
-	newer := &Endpoint{ID: 2, gen: 2, state: state}
+	newer := &Endpoint{Version: versiontest.Profile(), ID: 2, gen: 2, state: state}
 	keptB := newer.keepStateful(keptMeasurement, srcB, build())[0]
 	if keptB == keptA {
 		t.Fatal("a new source kept the old instance")

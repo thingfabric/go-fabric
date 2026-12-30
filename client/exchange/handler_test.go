@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -56,7 +57,7 @@ func waitHandled(t *testing.T, ch <-chan handled) handled {
 func TestHandlerTakesPeerOpenedIMExchange(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, conn, _ := newTestManager(t, Config{})
+		m, conn, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		s, p := newSecurePair(t, m, 0x0401, false)
 		release := make(chan struct{})
 		h, calls := recordingHandler(release)
@@ -113,7 +114,7 @@ func TestHandlerTakesPeerOpenedIMExchange(t *testing.T) {
 func TestHandlerNotForUnsecuredOrSecureChannel(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, conn, _ := newTestManager(t, Config{})
+		m, conn, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		s, p := newSecurePair(t, m, 0x0402, false)
 		h, calls := recordingHandler(nil)
 		m.SetProtocolHandler(im.InteractionModelProtocolID, h)
@@ -176,7 +177,7 @@ func countInbound(m *Manager) int {
 func TestSigma1ReachesHandlerOnInboundSession(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, conn, _ := newTestManager(t, Config{})
+		m, conn, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		got := make(chan handled, 1)
 		done := make(chan struct{})
 		m.SetProtocolHandler(mrp.SecureChannelProtocolID, func(x *Exchange, first *Message) {
@@ -229,7 +230,7 @@ func TestSigma1ReachesHandlerOnInboundSession(t *testing.T) {
 func TestSigma1WithoutHandlerIsAcknowledged(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, conn, _ := newTestManager(t, Config{})
+		m, conn, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		unsecuredRequest(m, 0x9999, 1, 0x6200, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeSigma1), nil)
 		ack := decodeUnsecured(t, conn.next(t).bytes)
 		if mrp.SCOpcode(ack.proto.Opcode) != mrp.StandaloneAckOpcode || ack.proto.AckCounter != 1 || ack.hdr.DestNodeID != 0x9999 {
@@ -249,7 +250,7 @@ func TestSigma1WithoutHandlerIsAcknowledged(t *testing.T) {
 func TestPBKDFParamRequestIsRefused(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, conn, _ := newTestManager(t, Config{})
+		m, conn, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		unsecuredRequest(m, 0xAAAA, 5, 0x6300, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodePBKDFParamRequest), []byte{0x15, 0x18})
 		d := decodeUnsecured(t, conn.next(t).bytes)
 		if mrp.SCOpcode(d.proto.Opcode) != mrp.SCOpcodeStatusReport || d.hdr.DestNodeID != 0xAAAA || !d.proto.HasAck || d.proto.AckCounter != 5 || !d.proto.NeedsAck {
@@ -281,7 +282,7 @@ func TestPBKDFParamRequestIsRefused(t *testing.T) {
 func TestPeerOpenedExchangeOnClosingSessionDeclined(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, conn, _ := newTestManager(t, Config{})
+		m, conn, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		s, p := newSecurePair(t, m, 0x0403, false)
 		h, calls := recordingHandler(nil)
 		m.SetProtocolHandler(im.InteractionModelProtocolID, h)
@@ -320,7 +321,7 @@ func TestPeerOpenedExchangeOnClosingSessionDeclined(t *testing.T) {
 func TestCloseWaitsForTheHandlers(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, _, _ := newTestManager(t, Config{})
+		m, _, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		s, p := newSecurePair(t, m, 0x0401, false)
 		release := make(chan struct{})
 		h, calls := recordingHandler(release)
@@ -369,7 +370,7 @@ func TestVendorProtocolIsNoCommonOne(t *testing.T) {
 		return p
 	}
 	synctest.Test(t, func(t *testing.T) {
-		m, conn, _ := newTestManager(t, Config{})
+		m, conn, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		s, p := newSecurePair(t, m, 0x0402, false)
 		h, calls := recordingHandler(nil)
 		m.SetProtocolHandler(im.InteractionModelProtocolID, h)

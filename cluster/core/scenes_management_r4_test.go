@@ -9,6 +9,8 @@ import (
 	"errors"
 	"sync/atomic"
 	"testing"
+
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestScenesPendingRemovalsAreKeyed: while the table does not load, a
@@ -30,7 +32,7 @@ func TestScenesPendingRemovalsAreKeyed(t *testing.T) {
 		t.Fatal(err)
 	}
 	var saved []byte
-	st := mustNew(NewScenesState(ScenesStateConfig{Load: func(context.Context) ([]byte, error) {
+	st := mustNew(NewScenesState(ScenesStateConfig{Version: versiontest.Profile(), Load: func(context.Context) ([]byte, error) {
 		if fail.Load() {
 			return nil, errors.New("load refused")
 		}

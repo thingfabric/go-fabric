@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -57,7 +58,7 @@ func newEmittingServer(t *testing.T, featureMap closuredef.Feature) (*closure.Co
 // M, Calibrate CL.
 func TestClosureControlListsFollowTheFeatures(t *testing.T) {
 	t.Parallel()
-	pv := mustServer(closure.NewControl(closure.ControlConfig{}))
+	pv := mustServer(closure.NewControl(closure.ControlConfig{Version: versiontest.Profile()}))
 	if got := pv.MatterDescribe().Events; !slices.Equal(got, []datatype.EventID{0x00, 0x01, 0x03}) {
 		t.Errorf("PS+VT events = %v", got)
 	}
@@ -68,7 +69,7 @@ func TestClosureControlListsFollowTheFeatures(t *testing.T) {
 		t.Errorf("generated commands = %v, want none", got)
 	}
 	// ManuallyOperable adds EngageStateChanged and nothing else.
-	mo := mustServer(closure.NewControl(closure.ControlConfig{Features: closuredef.FeaturePositioning |
+	mo := mustServer(closure.NewControl(closure.ControlConfig{Version: versiontest.Profile(), Features: closuredef.FeaturePositioning |
 		closuredef.FeatureManuallyOperable}))
 	if got := mo.MatterDescribe().Events; !slices.Equal(got, []datatype.EventID{0x00, 0x01, 0x02, 0x03}) {
 		t.Errorf("PS+MO events = %v", got)
@@ -84,7 +85,7 @@ func TestClosureControlListsFollowTheFeatures(t *testing.T) {
 		closuredef.FeaturePositioning | closuredef.FeatureCalibration | closuredef.FeatureManuallyOperable,
 		closuredef.FeatureMotionLatching | closuredef.FeatureInstantaneous,
 	} {
-		if _, err := closure.NewControl(closure.ControlConfig{Features: fm}); !errors.Is(err, closure.ErrFeatures) {
+		if _, err := closure.NewControl(closure.ControlConfig{Version: versiontest.Profile(), Features: fm}); !errors.Is(err, closure.ErrFeatures) {
 			t.Errorf("FeatureMap 0x%X: New error %v, want ErrFeatures", fm, err)
 		}
 	}

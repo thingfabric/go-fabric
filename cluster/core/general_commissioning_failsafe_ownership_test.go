@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 
@@ -167,6 +168,7 @@ func TestGencomm_ArmFailSafe_DisarmDifferentFabric_Busy_And_StaysArmed(t *testin
 	fired := make(chan uint8, 2)
 
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
+		Version:                     versiontest.Profile(),
 		LocationCapability:          gencommdef.RegulatoryLocationTypeIndoor,
 		FailSafeExpiryLengthSeconds: 600,
 		FailSafeContext: core.ExpiringFailSafe(func(_ context.Context, idx datatype.FabricIndex) {

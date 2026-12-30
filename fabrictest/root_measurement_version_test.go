@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -69,12 +70,12 @@ func TestMeasurementServerOffTheBridgedEndpoints(t *testing.T) {
 	}{
 		"PowerSource": {powersourcedef.ClusterID, powersourcedef.AttrBatPercentRemaining, func() (*hostReading, contract.ClusterServer, error) {
 			r := &hostReading{value: 80}
-			s, err := measurement.NewPowerSource(measurement.PowerSourceConfig{Supply: measurement.BatteryPercentRemaining{Source: r}})
+			s, err := measurement.NewPowerSource(measurement.PowerSourceConfig{Version: versiontest.Profile(), Supply: measurement.BatteryPercentRemaining{Source: r}})
 			return r, s, err
 		}},
 		"TemperatureMeasurement": {tempdef.ClusterID, tempdef.AttrMeasuredValue, func() (*hostReading, contract.ClusterServer, error) {
 			r := &hostReading{value: 80}
-			s, err := measurement.NewTemperature(measurement.TemperatureConfig{Source: r})
+			s, err := measurement.NewTemperature(measurement.TemperatureConfig{Version: versiontest.Profile(), Source: r})
 			return r, s, err
 		}},
 	}

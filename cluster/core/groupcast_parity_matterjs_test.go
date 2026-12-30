@@ -24,6 +24,7 @@ import (
 	"time"
 
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 
@@ -118,15 +119,16 @@ func newGCFixtureLimited(t *testing.T, fabrics int, maxGroups uint16, edit func(
 	if f.mgr, err = groups.NewManager(f.fs, nil); err != nil {
 		t.Fatal(err)
 	}
-	if f.gkm, err = core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: f.fs, Groups: f.mgr, MaxGroupsPerFabric: maxGroups}); err != nil {
+	if f.gkm, err = core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: f.fs, Groups: f.mgr, MaxGroupsPerFabric: maxGroups}); err != nil {
 		t.Fatal(err)
 	}
-	if f.acl, err = core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: f.fs}); err != nil {
+	if f.acl, err = core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: f.fs}); err != nil {
 		t.Fatal(err)
 	}
 	f.acl.SetMatterEventEmitter(f.emitter)
 	cfg := core.GroupcastConfig{
-		Groups: f.mgr, GroupKeyManagement: f.gkm, AccessControl: f.acl,
+		Version: versiontest.Profile(),
+		Groups:  f.mgr, GroupKeyManagement: f.gkm, AccessControl: f.acl,
 		TestingTimer: func(d time.Duration, fire func()) func() {
 			tm := &testingTimer{d: d, fire: fire}
 			f.timers = append(f.timers, tm)
@@ -140,7 +142,7 @@ func newGCFixtureLimited(t *testing.T, fabrics int, maxGroups uint16, edit func(
 		t.Fatal(err)
 	}
 	f.gc.SetMatterEventEmitter(f.emitter)
-	if f.ep3, err = core.NewGroups(core.GroupsConfig{Endpoint: 3, Manager: f.mgr}); err != nil {
+	if f.ep3, err = core.NewGroups(core.GroupsConfig{Version: versiontest.Profile(), Endpoint: 3, Manager: f.mgr}); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(f.gc.Close)
@@ -896,19 +898,19 @@ func TestNewGroupcastRequiresItsCollaborators(t *testing.T) {
 	fs := newFakeStore()
 	mgr, _ := groups.NewManager(fs, nil)
 	other, _ := groups.NewManager(fs, nil)
-	gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: fs, Groups: mgr})
-	acl, _ := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: fs})
+	gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: fs, Groups: mgr})
+	acl, _ := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: fs})
 	for name, cfg := range map[string]core.GroupcastConfig{
-		"no group state":           {GroupKeyManagement: gkm, AccessControl: acl},
-		"no GroupKeyManagement":    {Groups: mgr, AccessControl: acl},
-		"a different group state":  {Groups: other, GroupKeyManagement: gkm, AccessControl: acl},
-		"no AccessControl for AUX": {Groups: mgr, GroupKeyManagement: gkm},
+		"no group state":           {Version: versiontest.Profile(), GroupKeyManagement: gkm, AccessControl: acl},
+		"no GroupKeyManagement":    {Version: versiontest.Profile(), Groups: mgr, AccessControl: acl},
+		"a different group state":  {Version: versiontest.Profile(), Groups: other, GroupKeyManagement: gkm, AccessControl: acl},
+		"no AccessControl for AUX": {Version: versiontest.Profile(), Groups: mgr, GroupKeyManagement: gkm},
 	} {
 		if _, err := core.NewGroupcast(cfg); err == nil {
 			t.Errorf("%s: accepted", name)
 		}
 	}
-	gc, err := core.NewGroupcast(core.GroupcastConfig{Groups: mgr, GroupKeyManagement: gkm, AccessControl: acl})
+	gc, err := core.NewGroupcast(core.GroupcastConfig{Version: versiontest.Profile(), Groups: mgr, GroupKeyManagement: gkm, AccessControl: acl})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1017,7 +1019,7 @@ func TestGroupcastAndAuxiliarySurfaceMatchSchema(t *testing.T) {
 			f.acl.MatterDescribe().Attributes, f.acl.MatterDescribe().Events, afm, ac.attrs, ac.events, ac.featureMap)
 	}
 	// Without Groupcast the AccessControl surface stays Extension-only.
-	plain, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
+	plain, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: newFakeStore()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1323,7 +1325,7 @@ func TestGroupcastConfigureAuxiliaryACLMirrorParityMatterJS(t *testing.T) {
 	t.Run("rejects the Listener feature when AccessControl lacks the Auxiliary feature", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
-		_, err := core.NewGroupcast(core.GroupcastConfig{Groups: f.mgr, GroupKeyManagement: f.gkm})
+		_, err := core.NewGroupcast(core.GroupcastConfig{Version: versiontest.Profile(), Groups: f.mgr, GroupKeyManagement: f.gkm})
 		if err == nil || !strings.Contains(err.Error(), "requires AccessControl with the Auxiliary feature") {
 			t.Errorf("NewGroupcast without AccessControl: %v", err)
 		}

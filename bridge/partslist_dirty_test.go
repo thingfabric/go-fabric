@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestReassembleMarksEveryChangedPartsList: after a reassembly
@@ -30,19 +31,19 @@ func TestReassembleMarksEveryChangedPartsList(t *testing.T) {
 			mu.Lock()
 			defer mu.Unlock()
 			eps := []*endpoint.Endpoint{
-				{ID: 0},
-				{ID: 2, Aggregator: true},
-				{ID: 3, HasParentEndpointID: true, ParentEndpointID: 2},
-				{ID: 5, HasParentEndpointID: true, ParentEndpointID: 2},
+				{Version: versiontest.Profile(), ID: 0},
+				{Version: versiontest.Profile(), ID: 2, Aggregator: true},
+				{Version: versiontest.Profile(), ID: 3, HasParentEndpointID: true, ParentEndpointID: 2},
+				{Version: versiontest.Profile(), ID: 5, HasParentEndpointID: true, ParentEndpointID: 2},
 			}
 			if withPart {
-				eps = append(eps, &endpoint.Endpoint{ID: 4, Part: true, HasParentEndpointID: true, ParentEndpointID: 3})
+				eps = append(eps, &endpoint.Endpoint{Version: versiontest.Profile(), ID: 4, Part: true, HasParentEndpointID: true, ParentEndpointID: 3})
 			}
-			return &endpoint.Topology{Endpoints: eps}, nil
+			return &endpoint.Topology{Version: versiontest.Profile(), Endpoints: eps}, nil
 		}
 		b := newStartedBridgeWithSnapshotter(t, snap)
 		var got []uint16
-		mgr := newSpiedManager(subscription.Config{}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
+		mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
 			mu.Lock()
 			defer mu.Unlock()
 			for _, p := range paths {

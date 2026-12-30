@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -205,7 +206,7 @@ func TestClientChunkedWriteParity(t *testing.T) {
 				req.Writes = append(req.Writes, im.AttributeWrite{Path: nodeLabel, Value: im.AttributeValue{Value: spec.String("")}})
 			}
 			e := tlv.NewEncoder()
-			req.MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
+			req.MarshalTLV(e, versiontest.IM(), func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 				v.Value.(spec.Encodable).EncodeTLV(e, tag)
 				return nil
 			})

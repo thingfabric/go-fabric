@@ -45,6 +45,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/moved"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // maxLevel is the full level, 100 %: the level of an Open without
@@ -61,6 +63,9 @@ var ErrSelection = errors.New("valve: selection not served")
 
 // Config carries the construction parameters for [Server].
 type Config struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Source is the host port. A nil Source makes every attribute read
 	// null and every command fail — the server never pretends to have
 	// moved a valve it cannot reach.
@@ -90,6 +95,9 @@ type Config struct {
 // Server implements [contract.ClusterServer] for
 // ValveConfigurationAndControl (0x0081).
 type Server struct {
+	// profile is the Matter version the server is built at.
+	profile *schema.VersionProfile
+
 	embedded contract.DataVersionTracker
 	src      valvedef.StateSource
 	inst     *specserver.Elements // the definition with the selection and Config.Events
@@ -141,7 +149,10 @@ var (
 // reads the node's Matter time, which the node hands the server as it joins the
 // topology ([Server.AttachMatterTime]).
 func New(cfg Config) (*Server, error) {
-	s := &Server{src: cfg.Source, log: cfg.Logger}
+	if err := versiondef.Check(cfg.Version, "valve.Config"); err != nil {
+		return nil, err
+	}
+	s := &Server{profile: cfg.Version, src: cfg.Source, log: cfg.Logger}
 	if cfg.Features&^(valvedef.FeatureLevel|valvedef.FeatureTimeSync) != 0 {
 		return nil, fmt.Errorf("%w: FeatureMap 0x%X names an undefined feature", ErrSelection, cfg.Features)
 	}
@@ -169,7 +180,7 @@ func New(cfg Config) (*Server, error) {
 			return nil, fmt.Errorf("%w: LevelStep %d is outside 1 to 50", ErrSelection, s.levelStep)
 		}
 	}
-	srv, err := newHeld(valvedef.Definition, specserver.Selection{Features: uint32(cfg.Features), Attributes: cfg.Attributes, Events: cfg.Events}, s.localRead, s.invoke)
+	srv, err := newHeld(valvedef.Definition(cfg.Version), specserver.Selection{Features: uint32(cfg.Features), Attributes: cfg.Attributes, Events: cfg.Events}, s.localRead, s.invoke)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrSelection, err)
 	}
@@ -188,11 +199,6 @@ func (s *Server) localRead(ctx context.Context, attrID datatype.AttributeID) (an
 func (s *Server) tracker() *contract.DataVersionTracker {
 	return &s.embedded
 }
-
-// Revision returns the cluster revision of the generated definition. Reading
-// it rather than restating it is the point: a regeneration moves this value
-// and a hand-written copy would not follow.
-func Revision() uint16 { return valvedef.Revision }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (s *Server) MatterDataVersion() datatype.DataVersion { return s.tracker().Current() }
@@ -326,7 +332,7 @@ func (s *Server) writeChanged(ctx context.Context, attrID datatype.AttributeID, 
 	// The host's veto hears a change only, after the comparison with the
 	// value in effect ([specserver.WriteVeto.Check]).
 	veto := func() error {
-		return s.veto.Check(ctx, attrID, spec.Stored(valvedef.Definition.Attribute(attrID).Type, v))
+		return s.veto.Check(ctx, attrID, spec.Stored(valvedef.Definition(s.profile).Attribute(attrID).Type, v))
 	}
 	if attrID == valvedef.AttrDefaultOpenLevel {
 		return s.writeDefaultOpenLevel(ctx, v, veto)

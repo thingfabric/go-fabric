@@ -14,13 +14,13 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/schema"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 )
 
 func c3Assembler(t *testing.T) *Assembler {
 	t.Helper()
-	a, err := New(newInternalFakeStore(), Config{VendorID: 0xFFF1, ProductID: 0x8001}, nil)
+	a, err := New(newInternalFakeStore(), Config{Version: versiontest.Profile(), VendorID: 0xFFF1, ProductID: 0x8001}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,7 +175,7 @@ func (s valueSubject) PartNumbers() []datatype.EndpointNumber { return s.parts }
 // the one judged.
 func TestValidateTakesUncomparableSubjects(t *testing.T) {
 	t.Parallel()
-	tree := DeviceTypeTree{Endpoints: []DeviceTypeSubject{
+	tree := DeviceTypeTree{Version: versiontest.Profile(), Endpoints: []DeviceTypeSubject{
 		valueSubject{n: 0, types: []datatype.DeviceTypeID{0x0016}, parts: []datatype.EndpointNumber{1}},
 		valueSubject{n: 1, types: []datatype.DeviceTypeID{0x0100}, servers: []datatype.ClusterID{0x0003, 0x0006, 0x001D}},
 		valueSubject{n: 1, types: []datatype.DeviceTypeID{0x0100}, servers: nil, parts: []datatype.EndpointNumber{0}},
@@ -189,7 +189,7 @@ func TestValidateTakesUncomparableSubjects(t *testing.T) {
 		}()
 		_ = tree.Validate()
 		_ = tree.Check(1)
-		first = DeviceTypeTree{Endpoints: tree.Endpoints[:2]}.Check(1)
+		first = DeviceTypeTree{Version: versiontest.Profile(), Endpoints: tree.Endpoints[:2]}.Check(1)
 		dup = tree.Check(1)
 	}()
 	if len(first) != len(dup) {
@@ -284,7 +284,8 @@ func TestFabricSceneInfoOnAFabricListFault(t *testing.T) {
 		t.Fatal(err)
 	}
 	ep := &Endpoint{
-		ID: 7, DeviceType: 0x0100, FriendlyName: "Lamp", SourceKey: StringKey("lamp"),
+		Version: versiontest.Profile(),
+		ID:      7, DeviceType: 0x0100, FriendlyName: "Lamp", SourceKey: StringKey("lamp"),
 		Source: deviceTypeSource{dt: 0x0100, servers: []contract.ClusterServer{fakeServer{id: 0x0006}}},
 		groups: mgr,
 	}
@@ -324,7 +325,7 @@ func TestIdentifyOnEveryBridgedEndpointNotOnEveryPart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if schema.DeviceTypeRequiresServerCluster(datatype.DeviceTypeID(0x0510), identifyClusterID) {
+	if versiontest.Profile().DeviceTypeRequiresServerCluster(datatype.DeviceTypeID(0x0510), identifyClusterID) {
 		t.Fatal("the snapshot's ElectricalSensor mandates Identify now; the departure this test pins is gone — re-read by_design")
 	}
 	if !serves(topo.Endpoints[2]) {

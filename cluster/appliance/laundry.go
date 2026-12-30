@@ -16,6 +16,8 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // ErrLaundryValue reports a configured or device-set value outside the cluster's
@@ -35,6 +37,9 @@ type WasherListener interface {
 
 // WasherConfig carries the construction parameters.
 type WasherConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Features: [lwc.FeatureSpin], [lwc.FeatureRinse], or both.
 	Features lwc.Feature
 	// SpinSpeeds (SPIN) names the spin speeds: at most 16, each at most
@@ -78,6 +83,9 @@ type DryerListener interface {
 
 // DryerConfig carries the construction parameters.
 type DryerConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// SupportedDrynessLevels lists the levels the device offers, 1 to 4.
 	SupportedDrynessLevels []ldc.DrynessLevelEnum
 	// SelectedDrynessLevel is the initial level, one of
@@ -111,8 +119,11 @@ var (
 
 // NewLaundryWasherControls builds a LaundryWasherControls server.
 func NewLaundryWasherControls(cfg WasherConfig) (*WasherServer, error) {
+	if err := versiondef.Check(cfg.Version, "appliance.WasherConfig"); err != nil {
+		return nil, err
+	}
 	s := &WasherServer{speeds: slices.Clone(cfg.SpinSpeeds), rinses: slices.Clone(cfg.SupportedRinses), listener: cfg.Listener}
-	srv, err := specserver.New(lwc.Definition, specserver.Selection{Features: uint32(cfg.Features)},
+	srv, err := specserver.New(lwc.Definition(cfg.Version), specserver.Selection{Features: uint32(cfg.Features)},
 		specserver.Config{Sink: washerRules{s}})
 	if err != nil {
 		return nil, fmt.Errorf("laundrywashercontrols: %w", err)
@@ -270,8 +281,11 @@ func (s *WasherServer) SetNumberOfRinses(ctx context.Context, r lwc.NumberOfRins
 
 // NewLaundryDryerControls builds a LaundryDryerControls server.
 func NewLaundryDryerControls(cfg DryerConfig) (*DryerServer, error) {
+	if err := versiondef.Check(cfg.Version, "appliance.DryerConfig"); err != nil {
+		return nil, err
+	}
 	s := &DryerServer{levels: slices.Clone(cfg.SupportedDrynessLevels), listener: cfg.Listener}
-	srv, err := specserver.New(ldc.Definition, specserver.Selection{},
+	srv, err := specserver.New(ldc.Definition(cfg.Version), specserver.Selection{},
 		specserver.Config{Sink: dryerRules{s}})
 	if err != nil {
 		return nil, fmt.Errorf("laundrydryercontrols: %w", err)

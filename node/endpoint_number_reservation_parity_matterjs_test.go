@@ -29,6 +29,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // reservationDevice is a started device with an empty Aggregator.
@@ -142,7 +143,7 @@ func TestEndpointNumberReservationParityMatterJS(t *testing.T) {
 		t.Parallel()
 		d := reservationDevice(t)
 		subtree := func() *device.BridgedNode {
-			owner, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey("subtree-owner"), Name: "subtree-owner"})
+			owner, err := device.NewBridgedNode(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("subtree-owner"), Name: "subtree-owner"})
 			if err != nil {
 				t.Fatal(err)
 			}

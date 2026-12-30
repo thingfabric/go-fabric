@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -25,7 +26,7 @@ func profileDump(t *testing.T, profiles string, schedules bool) surface.Report {
 	dir := t.TempDir()
 	f := flags{
 		dbPath: filepath.Join(dir, "daemon.db"), listen: "127.0.0.1:0", label: "profile-test", salt: "go-fabric-ref-salt",
-		iterations: 1000, passcode: 20202021, discriminator: 3840, advertise: true,
+		iterations: 1000, passcode: 20202021, discriminator: 3840, advertise: true, matterVersion: "1.6",
 		profiles: profiles, thermostatSchedules: schedules,
 	}
 	var out bytes.Buffer
@@ -57,7 +58,7 @@ func profileRows(rep surface.Report) []surface.Decision {
 func TestDaemonProfileAppleHome(t *testing.T) {
 	base := profileDump(t, "", true)
 	rep := profileDump(t, "apple-home", true)
-	if !slices.Equal(rep.Profiles, []string{"apple-home"}) || rep.LevelOrigin.String() != "pin" || rep.Level != surface.PinLevel() {
+	if !slices.Equal(rep.Profiles, []string{"apple-home"}) || rep.LevelOrigin.String() != "pin" || rep.Level != versiontest.Profile().Level() {
 		t.Fatalf("head: profiles %v, level %s from %s", rep.Profiles, rep.Level, rep.LevelOrigin)
 	}
 	rows := profileRows(rep)
@@ -83,20 +84,20 @@ func TestDaemonProfileAppleHome(t *testing.T) {
 }
 
 func TestProfileFlag(t *testing.T) {
-	_, err := surfacePolicies(flags{profiles: "apple-home,nope"})
+	_, err := surfacePolicies(flags{matterVersion: "1.6", profiles: "apple-home,nope"})
 	if !errors.Is(err, surface.ErrUnknownProfile) || !strings.HasPrefix(err.Error(), "--profile: ") ||
 		!strings.Contains(err.Error(), profileList()) {
 		t.Fatalf("unknown profile: %v", err)
 	}
-	p, err := surfacePolicies(flags{profiles: " apple-home , alexa,"})
+	p, err := surfacePolicies(flags{matterVersion: "1.6", profiles: " apple-home , alexa,"})
 	if err != nil || !slices.Equal(p.Profiles, []string{"apple-home", "alexa"}) || p.LevelOrigin().String() != "pin" {
 		t.Fatalf("%+v %v", p, err)
 	}
-	p, err = surfacePolicies(flags{profiles: "apple-home", specLevel: "1.4"})
+	p, err = surfacePolicies(flags{matterVersion: "1.6", profiles: "apple-home", specLevel: "1.4"})
 	if err != nil || p.EffectiveLevel() != "1.4" || p.LevelOrigin().String() != "explicit" {
 		t.Fatalf("%+v %v", p, err)
 	}
-	if _, err := surfacePolicies(flags{specLevel: "0.9", profiles: "apple-home"}); !strings.HasPrefix(err.Error(), "--spec-level: ") {
+	if _, err := surfacePolicies(flags{matterVersion: "1.6", specLevel: "0.9", profiles: "apple-home"}); !strings.HasPrefix(err.Error(), "--spec-level: ") {
 		t.Fatalf("the level is named first: %v", err)
 	}
 	if !strings.Contains(profileList(), "apple-home") {

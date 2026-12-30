@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package diagnosticlogs
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0032
 	Name                         = "DiagnosticLogs"
-	Revision  uint16             = 1
 )
 
 // Command ids.
@@ -43,12 +43,16 @@ const (
 	IntentCrashLogs      IntentEnum = 2 // M
 )
 
-// IntentEnumDef describes IntentEnum.
-var IntentEnumDef = &spec.Enum{Name: "IntentEnum", Bits: 8, Values: []spec.EnumValue{
+var defIntentEnum = &spec.Enum{Name: "IntentEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "EndUserSupport", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "NetworkDiag", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "CrashLogs", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// IntentEnumDef describes IntentEnum in the Matter version of p.
+func IntentEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defIntentEnum, defIntentEnum)
+}
 
 // StatusEnum is the StatusEnum enum8.
 type StatusEnum uint8
@@ -62,14 +66,18 @@ const (
 	StatusDenied    StatusEnum = 4 // M
 )
 
-// StatusEnumDef describes StatusEnum.
-var StatusEnumDef = &spec.Enum{Name: "StatusEnum", Bits: 8, Values: []spec.EnumValue{
+var defStatusEnum = &spec.Enum{Name: "StatusEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Success", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Exhausted", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "NoLogs", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 3, Name: "Busy", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 4, Name: "Denied", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// StatusEnumDef describes StatusEnum in the Matter version of p.
+func StatusEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defStatusEnum, defStatusEnum)
+}
 
 // TransferProtocolEnum is the TransferProtocolEnum enum8.
 type TransferProtocolEnum uint8
@@ -80,11 +88,15 @@ const (
 	TransferProtocolBdx             TransferProtocolEnum = 1 // M
 )
 
-// TransferProtocolEnumDef describes TransferProtocolEnum.
-var TransferProtocolEnumDef = &spec.Enum{Name: "TransferProtocolEnum", Bits: 8, Values: []spec.EnumValue{
+var defTransferProtocolEnum = &spec.Enum{Name: "TransferProtocolEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "ResponsePayload", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Bdx", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// TransferProtocolEnumDef describes TransferProtocolEnum in the Matter version of p.
+func TransferProtocolEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defTransferProtocolEnum, defTransferProtocolEnum)
+}
 
 // RetrieveLogsRequestRequest is the RetrieveLogsRequest command payload.
 type RetrieveLogsRequestRequest struct {
@@ -204,9 +216,8 @@ func decodeRetrieveLogsResponse(n spec.Node) (any, error) {
 	return spec.DecodeStruct[RetrieveLogsResponse](n)
 }
 
-// Definition is the DiagnosticLogs cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 1,
 	Commands: []spec.Command{
 		{
 			ID: CmdRetrieveLogsRequest, Name: "RetrieveLogsRequest", Direction: spec.Request,
@@ -214,8 +225,8 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Intent", Type: spec.Type{Name: "IntentEnum", Kind: spec.KindEnum, Bits: 8, Enum: IntentEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Relaxed: "connectedhomeip src/app/clusters/diagnostic-logs-server/DiagnosticLogsCluster.cpp:194-197 at 043d5633 (BD-chip-DiagLogs-BDX)"},
-				{ID: 1, Name: "RequestedProtocol", Type: spec.Type{Name: "TransferProtocolEnum", Kind: spec.KindEnum, Bits: 8, Enum: TransferProtocolEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Relaxed: "connectedhomeip src/app/clusters/diagnostic-logs-server/DiagnosticLogsCluster.cpp:194-197 at 043d5633 (BD-chip-DiagLogs-BDX)"},
+				{ID: 0, Name: "Intent", Type: spec.Type{Name: "IntentEnum", Kind: spec.KindEnum, Bits: 8, Enum: defIntentEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Relaxed: "connectedhomeip src/app/clusters/diagnostic-logs-server/DiagnosticLogsCluster.cpp:194-197 at 043d5633 (BD-chip-DiagLogs-BDX)"},
+				{ID: 1, Name: "RequestedProtocol", Type: spec.Type{Name: "TransferProtocolEnum", Kind: spec.KindEnum, Bits: 8, Enum: defTransferProtocolEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Relaxed: "connectedhomeip src/app/clusters/diagnostic-logs-server/DiagnosticLogsCluster.cpp:194-197 at 043d5633 (BD-chip-DiagLogs-BDX)"},
 				{ID: 2, Name: "TransferFileDesignator", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}}},
 			},
 			Decode: decodeRetrieveLogsRequestRequest,
@@ -225,7 +236,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Status", Type: spec.Type{Name: "StatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: StatusEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "Status", Type: spec.Type{Name: "StatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: defStatusEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 1, Name: "LogContent", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 1024", Max: &spec.Bound{Int: 1024}}},
 				{ID: 2, Name: "UtcTimeStamp", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 				{ID: 3, Name: "TimeSinceBoot", Type: spec.Type{Name: "systime-us", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
@@ -235,4 +246,19 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the DiagnosticLogs cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		at = atV1_6
+	case "1.7":
+		at = atV1_7
+	}
+	return at
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

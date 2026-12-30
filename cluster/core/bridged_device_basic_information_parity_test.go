@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
@@ -208,7 +209,7 @@ func TestParityMatterJS_BridgedServer_ReachableChangedPayload(t *testing.T) {
 func TestParityMatterJS_BridgedServer_BridgeMakesChildrenBridged(t *testing.T) {
 	t.Parallel()
 	// The Descriptor directly: it stores the device-type list.
-	d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{
+	d, err := core.NewDescriptor(core.DescriptorConfig{Version: versiontest.Profile(), DeviceTypes: []descdef.DeviceTypeStruct{
 		{DeviceType: 0x0100, Revision: 3}, // OnOffLight (primary)
 		{DeviceType: 0x0013, Revision: 3}, // BridgedNode (mandatory secondary for bridges)
 	}})

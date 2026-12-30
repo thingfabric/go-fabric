@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 const testMaxProvisioned = 10 // kMaxProvisioned, TestTLSClientManagementCluster.cpp:43
@@ -36,7 +37,7 @@ func newClient(t *testing.T) (*tls.ClientManagement, *tls.CertificateManagement,
 	t.Helper()
 	certs, _ := newCerts(t)
 	roots := []uint16{provisionRoot(t, certs, testCertificate(t, 1)), provisionRoot(t, certs, testCertificate(t, 2))}
-	m, err := tls.NewClientManagement(context.Background(), tls.ClientManagementConfig{MaxProvisioned: testMaxProvisioned, Certificates: certs})
+	m, err := tls.NewClientManagement(context.Background(), tls.ClientManagementConfig{Version: versiontest.Profile(), MaxProvisioned: testMaxProvisioned, Certificates: certs})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +95,7 @@ func TestClientReadMaxProvisioned(t *testing.T) {
 
 func TestClientReadClusterRevision(t *testing.T) {
 	m, _, _ := newClient(t)
-	if got := readAs[uint16](t, specserver.LocalRead(m), 0xFFFD); got != tcldef.Revision {
+	if got := readAs[uint16](t, specserver.LocalRead(m), 0xFFFD); got != tcldef.Definition(versiontest.Profile()).Revision {
 		t.Fatalf("ClusterRevision %d", got)
 	}
 }

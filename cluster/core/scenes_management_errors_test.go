@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -41,6 +42,7 @@ func (b *lockedBuffer) String() string {
 func scenesErrServer(t *testing.T, st *core.ScenesState) *core.ScenesManagement {
 	t.Helper()
 	s, err := core.NewScenesManagement(core.ScenesConfig{
+		Version:     versiontest.Profile(),
 		State:       st,
 		Siblings:    func() []contract.ClusterServer { return []contract.ClusterServer{&sceneOnOff{on: true}} },
 		GroupKnown:  func(_ context.Context, _ datatype.FabricIndex, g datatype.GroupID) bool { return g == 0x0101 },
@@ -65,7 +67,8 @@ func TestScenesStoreRefusalReachesTheCaller(t *testing.T) {
 	refuse := false
 	var logs lockedBuffer
 	st := mustNew(core.NewScenesState(core.ScenesStateConfig{
-		Load: func(context.Context) ([]byte, error) { return nil, nil },
+		Version: versiontest.Profile(),
+		Load:    func(context.Context) ([]byte, error) { return nil, nil },
 		Save: func(context.Context, []byte) error {
 			if refuse {
 				return refused
@@ -121,6 +124,7 @@ func TestScenesUnloadedTableReachesTheCaller(t *testing.T) {
 	refuse := true
 	var logs lockedBuffer
 	st := mustNew(core.NewScenesState(core.ScenesStateConfig{
+		Version: versiontest.Profile(),
 		Load: func(context.Context) ([]byte, error) {
 			if refuse {
 				return nil, unavailable
@@ -164,9 +168,10 @@ func TestScenesUndecodableTableIsLogged(t *testing.T) {
 	t.Parallel()
 	var logs lockedBuffer
 	st := mustNew(core.NewScenesState(core.ScenesStateConfig{
-		Load:   func(context.Context) ([]byte, error) { return []byte(`{not a table`), nil },
-		Save:   func(context.Context, []byte) error { return nil },
-		Logger: slog.New(slog.NewTextHandler(&logs, nil)),
+		Version: versiontest.Profile(),
+		Load:    func(context.Context) ([]byte, error) { return []byte(`{not a table`), nil },
+		Save:    func(context.Context, []byte) error { return nil },
+		Logger:  slog.New(slog.NewTextHandler(&logs, nil)),
 	}))
 	s := scenesErrServer(t, st)
 	if err := s.MatterStart(context.Background()); err != nil {

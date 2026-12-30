@@ -28,6 +28,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 func TestClientStructureOffloadParity(t *testing.T) {
@@ -48,7 +49,7 @@ func TestClientStructureOffloadParity(t *testing.T) {
 	t.Run("delivers events emitted during the same interaction as attribute data", func(t *testing.T) {
 		t.Parallel()
 		site := quietSite(t)
-		sw, err := device.NewGenericSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey("switch:1"), Name: "switch:1"},
+		sw, err := device.NewGenericSwitch(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("switch:1"), Name: "switch:1"},
 			swdef.Declare{Features: swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease})
 		if err != nil {
 			t.Fatal(err)

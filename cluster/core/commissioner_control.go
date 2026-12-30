@@ -19,6 +19,8 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -136,6 +138,9 @@ type ReverseCommissioner interface {
 
 // CommissionerControlConfig configures a [CommissionerControl] server.
 type CommissionerControlConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Approver approves requests. Required.
 	Approver CommissioningApprover
 	// Commissioner commissions an approved client's node. Required.
@@ -242,6 +247,9 @@ var (
 
 // NewCommissionerControl builds a CommissionerControl server.
 func NewCommissionerControl(cfg CommissionerControlConfig) (*CommissionerControl, error) {
+	if err := versiondef.Check(cfg.Version, "core.CommissionerControlConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Approver == nil {
 		return nil, fmt.Errorf("core: CommissionerControl: %w", errNilApprover)
 	}
@@ -262,7 +270,7 @@ func NewCommissionerControl(cfg CommissionerControlConfig) (*CommissionerControl
 		commctrldef.CmdRequestCommissioningApproval: c.requestCommissioningApproval,
 		commctrldef.CmdCommissionNode:               c.commissionNode,
 	}
-	srv, err := specserver.New(commctrldef.Definition, specserver.Selection{
+	srv, err := specserver.New(commctrldef.Definition(cfg.Version), specserver.Selection{
 		Commands: []datatype.CommandID{commctrldef.CmdRequestCommissioningApproval, commctrldef.CmdCommissionNode},
 	}, specserver.Config{
 		Handlers: handlers,

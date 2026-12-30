@@ -22,6 +22,7 @@ import (
 	otadef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -43,7 +44,7 @@ func testOtaImage(t *testing.T, vendor datatype.VendorID, product uint16, versio
 // matter.js cert requestor runs it), for this vendor and product.
 func TestOtaApplier_Refusals(t *testing.T) {
 	t.Parallel()
-	bi, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{VendorID: testVendorID, ProductID: testProductID, NodeLabel: "ota", SoftwareVersion: 1})
+	bi, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{Version: versiontest.Profile(), VendorID: testVendorID, ProductID: testProductID, NodeLabel: "ota", SoftwareVersion: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,7 +199,7 @@ func (e *otaEvents) saw(id uint32) bool {
 // (#handlePreviousUpdateOnStart, OtaSoftwareUpdateRequestorServer.ts:264-314).
 func TestOtaHarness_UpdateReportedInPlace(t *testing.T) {
 	t.Parallel()
-	bi, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{VendorID: testVendorID, ProductID: testProductID, NodeLabel: "ota", SoftwareVersion: 1, SoftwareVersionStr: "1"})
+	bi, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{Version: versiontest.Profile(), VendorID: testVendorID, ProductID: testProductID, NodeLabel: "ota", SoftwareVersion: 1, SoftwareVersionStr: "1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,6 +215,7 @@ func TestOtaHarness_UpdateReportedInPlace(t *testing.T) {
 	}
 	quick := 250 * time.Millisecond
 	r, err = mattercore.NewOTASoftwareUpdateRequestor(mattercore.OTARequestorConfig{
+		Version:         versiontest.Profile(),
 		NodeInformation: bi.OTANodeInformation, Connector: provider, Applier: applier,
 		DownloadDir: dir, CanConsent: true, Logger: slog.Default(), AnnouncedUpdateQueryDelay: quick,
 	})
@@ -282,7 +284,7 @@ func TestOtaHarness_UpdateReportedInPlace(t *testing.T) {
 // (no consent, the random wait), and the applier is the daemon's either way.
 func TestOTAHarnessConfig(t *testing.T) {
 	build := func(a *otaApplier) *node.OTAConfig {
-		cfg := nodeConfig(flags{dbPath: filepath.Join(t.TempDir(), "d.db"), salt: "go-fabric-ref-salt", iterations: 1000},
+		cfg := nodeConfig(flags{dbPath: filepath.Join(t.TempDir(), "d.db"), salt: "go-fabric-ref-salt", iterations: 1000}, at16,
 			20202021, 3840, node.TCPConfig{}, a, nil, slog.New(slog.DiscardHandler))
 		if err := cfg.Validate(); err != nil {
 			t.Fatalf("the daemon's configuration: %v", err)
@@ -349,7 +351,7 @@ func (e *startUpEvents) count() int {
 // within it, it emits StartUp.
 func TestOtaHarnessRestartEndsWithTheDaemon(t *testing.T) {
 	t.Parallel()
-	bi, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{VendorID: testVendorID, ProductID: testProductID, NodeLabel: "ota", SoftwareVersion: 1})
+	bi, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{Version: versiontest.Profile(), VendorID: testVendorID, ProductID: testProductID, NodeLabel: "ota", SoftwareVersion: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -358,6 +360,7 @@ func TestOtaHarnessRestartEndsWithTheDaemon(t *testing.T) {
 	dir := t.TempDir()
 	var r *mattercore.OTASoftwareUpdateRequestor
 	r, err = mattercore.NewOTASoftwareUpdateRequestor(mattercore.OTARequestorConfig{
+		Version:         versiontest.Profile(),
 		NodeInformation: bi.OTANodeInformation, Connector: &harnessProvider{t: t}, Applier: &otaApplier{},
 		DownloadDir: dir, Logger: slog.New(slog.DiscardHandler),
 	})

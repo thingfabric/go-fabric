@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
@@ -19,6 +21,9 @@ type statusDispatcher struct {
 	labelDispatcher
 	status contract.Status
 }
+
+// Version implements [im.Dispatcher].
+func (*statusDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *statusDispatcher) Read(_ context.Context, subject contract.Subject, p ConcreteAttributePath) []ReadResult {
 	return []ReadResult{{Path: p, Status: d.status}}
@@ -62,17 +67,17 @@ func TestWriteTransactionRelease(t *testing.T) {
 	holds := &WriteHolds{}
 	p := ConcreteAttributePath{Cluster: 0x0028, Attribute: 5, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	holder, other := NewWriteTransaction(holds), NewWriteTransaction(holds)
-	if holder.heldByOther(1, p.Endpoint, p.Cluster, p.Attribute) {
+	if holder.heldByOther(versiontest.Profile(), 1, p.Endpoint, p.Cluster, p.Attribute) {
 		t.Fatal("the first hold was refused")
 	}
-	if !holder.hold(p, 1, true) {
+	if !holder.hold(versiontest.Profile(), p, 1, true) {
 		t.Fatal("the first hold was refused")
 	}
-	if !other.heldByOther(1, p.Endpoint, p.Cluster, p.Attribute) {
+	if !other.heldByOther(versiontest.Profile(), 1, p.Endpoint, p.Cluster, p.Attribute) {
 		t.Fatal("the attribute is not held for the other exchange")
 	}
 	holder.Release()
-	if other.heldByOther(1, p.Endpoint, p.Cluster, p.Attribute) {
+	if other.heldByOther(versiontest.Profile(), 1, p.Endpoint, p.Cluster, p.Attribute) {
 		t.Fatal("the attribute stays held after Release")
 	}
 }

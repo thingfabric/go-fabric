@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
@@ -255,7 +257,7 @@ func TestInvokeResponseWithoutMandatedFieldsIsDiscarded(t *testing.T) {
 // endpoint, cluster or event. The wildcard is the absent field.
 func TestConcreteEventPathWithSentinelValuesSelectsNoOtherEvent(t *testing.T) {
 	t.Parallel()
-	log := NewEventLog()
+	log := NewEventLog(versiontest.Profile())
 	log.AppendRecord(EventRecord{Priority: EventPriorityInfo, Endpoint: 1, Cluster: 0x3B, EventID: 1})
 	log.AppendRecord(EventRecord{Priority: EventPriorityInfo, Endpoint: 2, Cluster: 0x3B, EventID: 2})
 	for _, p := range []ConcreteEventPath{
@@ -293,6 +295,9 @@ type holdRaceDispatcher struct {
 	writes int
 }
 
+// Version implements [im.Dispatcher].
+func (*holdRaceDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
+
 func (d *holdRaceDispatcher) Read(_ context.Context, subject contract.Subject, p ConcreteAttributePath) []ReadResult {
 	return []ReadResult{{Path: p, Status: contract.StatusSuccess}}
 }
@@ -326,7 +331,7 @@ func TestSingleWriteIsBusyOnAHoldTakenSinceBusyBefore(t *testing.T) {
 		other := NewWriteTransaction(holds)
 		d := &holdRaceDispatcher{}
 		d.onACL = func() {
-			if !other.hold(path, 1, true) {
+			if !other.hold(versiontest.Profile(), path, 1, true) {
 				t.Fatal("the other interaction could not take the hold")
 			}
 		}
@@ -349,7 +354,7 @@ func TestSingleWriteIsBusyOnAHoldTakenSinceBusyBefore(t *testing.T) {
 	tx := NewWriteTransaction(holds)
 	ctx := WithWriteTransaction(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}), tx)
 	HandleWrite(ctx, d, contract.SubjectOf(ctx), WriteRequest{Writes: []AttributeWrite{{Path: path, Value: AttributeValue{Value: uint16(5)}}}})
-	if d.writes != 1 || len(tx.held) != 0 || holds.Held(1, 1, 6, 0x4001) {
+	if d.writes != 1 || len(tx.held) != 0 || holds.Held(versiontest.Profile(), 1, 1, 6, 0x4001) {
 		t.Errorf("an uncontended single write: writes=%d held=%d", d.writes, len(tx.held))
 	}
 }

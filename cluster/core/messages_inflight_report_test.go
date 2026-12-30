@@ -14,6 +14,7 @@ import (
 	messagesdef "thingfabric.dev/go-fabric/cluster/spec/messages"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // reportingDisplay is a MessagePresenter that reports what becomes of a
@@ -35,7 +36,7 @@ func (d *reportingDisplay) CancelMessage(context.Context, []byte) error { return
 
 func newReportingMessages(t *testing.T, d *reportingDisplay) *msgEvents {
 	t.Helper()
-	m, err := mattercore.NewMessages(mattercore.MessagesConfig{Presenter: d})
+	m, err := mattercore.NewMessages(mattercore.MessagesConfig{Version: versiontest.Profile(), Presenter: d})
 	if err != nil {
 		t.Fatal(err)
 	}

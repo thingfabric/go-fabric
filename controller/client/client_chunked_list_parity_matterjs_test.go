@@ -22,7 +22,9 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // channelCount is ClientChunkedListTest.ts:15 CHANNEL_COUNT.
@@ -76,11 +78,11 @@ func (channelPort) SkipChannel(context.Context, *channeldef.State, channeldef.Sk
 func channelPair(t *testing.T, o client.CommissionOptions) (*fabrictest.Site, *client.Node, datatype.EndpointNumber) {
 	t.Helper()
 	site := quietSite(t)
-	ch, err := media.NewChannels(media.ChannelsConfig{Port: channelPort{}, Features: channeldef.FeatureChannelList, Initial: channeldef.State{ChannelList: generateChannels(channelCount)}})
+	ch, err := media.NewChannels(media.ChannelsConfig{Version: versiontest.Profile(), Port: channelPort{}, Features: channeldef.FeatureChannelList, Initial: channeldef.State{ChannelList: generateChannels(channelCount)}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("light:1"), Name: "light:1"}, channeldef.Declare{HostServer: ch})
+	light, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("light:1"), Name: "light:1"}, channeldef.Declare{HostServer: ch})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +130,7 @@ func TestClientChunkedListParity(t *testing.T) {
 		if !ok {
 			t.Fatal("no ChannelList in the read")
 		}
-		v, err := channeldef.Definition.Attribute(channeldef.AttrChannelList).Decode(raw)
+		v, err := channeldef.Definition(versiontest.Profile()).Attribute(channeldef.AttrChannelList).Decode(raw)
 		if err != nil {
 			t.Fatal(err)
 		}

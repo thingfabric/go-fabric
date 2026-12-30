@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestAdminEntryClearsAnExtensionThatFailedToLoadA1: a fabric's stored
@@ -24,7 +25,7 @@ func TestAdminEntryClearsAnExtensionThatFailedToLoadA1(t *testing.T) {
 	key := "access_control.extension.2"
 	st := &p7ExtStore{settingsACLStore: settingsACLStore{settings: map[string]string{key: hex.EncodeToString(encodeExtensionTLV(t))}}}
 	st.getErr = errors.New("busy")
-	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: st})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +34,7 @@ func TestAdminEntryClearsAnExtensionThatFailedToLoadA1(t *testing.T) {
 	if v := st.settings[key]; v != "" {
 		t.Errorf("after the new fabric's admin entry the setting still holds %q", v)
 	}
-	again, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: st})
+	again, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}

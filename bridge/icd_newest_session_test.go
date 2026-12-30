@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // activityRegistry orders a peer's sessions as the operational manager's
@@ -39,7 +40,7 @@ func TestPeerSessionAddressIsTheNewestSessions(t *testing.T) {
 	newest := &net.UDPAddr{IP: net.IPv6loopback, Port: 6000}
 	for range 8 {
 		table := sessionTable{}
-		b := &Bridge{}
+		b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 		order := []uint16{40} // newest: a TCP route
 		table[40] = tableSession{1, node}
 		b.routes.storePeer(datatype.SessionID(40), routeOf(&net.TCPAddr{IP: net.IPv6loopback, Port: 5540}))

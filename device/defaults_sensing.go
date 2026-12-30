@@ -37,6 +37,7 @@ var sensingDefaults = map[datatype.ClusterID]serverFactory{
 // AmbientContextTypeSupported start from Initial.
 func newAmbientContextServer(b defaultBuild) (contract.ClusterServer, error) {
 	cfg := sensing.AmbientContextConfig{
+		Version:          b.version,
 		Features:         acsdef.Feature(b.opts.Features),
 		ServeObjectCount: slices.Contains(b.opts.Attributes, acsdef.AttrObjectCount),
 		Clock:            b.clock,
@@ -61,6 +62,7 @@ func newAmbientContextServer(b defaultBuild) (contract.ClusterServer, error) {
 // lists the cluster (OccupancySensor).
 func newOccupancyServer(b defaultBuild) (contract.ClusterServer, error) {
 	cfg := sensing.OccupancyConfig{
+		Version:    b.version,
 		Features:   occdef.Feature(b.opts.Features),
 		Attributes: slices.Clone(b.opts.Attributes), Events: slices.Clone(b.opts.Events),
 		Clock: b.clock,

@@ -45,6 +45,8 @@ import (
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/moved"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // PositioningVentilationFeatures is the feature set a garage drive with
@@ -66,14 +68,16 @@ const PositioningVentilationFeatures = closuredef.FeaturePositioning |
 // Protection only MainState Protected, and Instantaneous withdraws Stop,
 // MovementCompleted and CountdownTime — so a host may select them for a
 // drive that has them (closure-control.element.ts, conformance of every
-// element). The capability features ([capabilityFeatures]) are served on
+// element). Access, which Matter 1.7 has first, only withdraws GroupedMoveTo.
+// The capability features ([capabilityFeatures]) are served on
 // a mover that implements their interface.
 const servedFeatures = closuredef.FeaturePositioning |
 	closuredef.FeatureVentilation |
 	closuredef.FeaturePedestrian |
 	closuredef.FeatureProtection |
 	closuredef.FeatureManuallyOperable |
-	closuredef.FeatureInstantaneous
+	closuredef.FeatureInstantaneous |
+	closuredef.FeatureAccess
 
 // capabilityFeatures are the features served on a mover that implements
 // the optional interface each needs: MotionLatching (LatchControlModes,
@@ -93,10 +97,14 @@ var capabilityFeatures = []struct {
 	{closuredef.FeatureCalibration, "Calibration", "closurecontrol.Calibrator", func(m closuredef.Mover) bool { _, ok := m.(closuredef.Calibrator); return ok }},
 }
 
-// servable is the feature set the server serves on m: [servedFeatures]
-// and each capability feature whose interface m implements.
-func servable(m closuredef.Mover) closuredef.Feature {
+// servable is the feature set the server serves at p on m: [servedFeatures]
+// but Access where p does not have it, and each capability feature whose
+// interface m implements.
+func servable(p *schema.VersionProfile, m closuredef.Mover) closuredef.Feature {
 	fm := servedFeatures
+	if p == nil || closuredef.Definition(p).FeatureMask()&uint32(closuredef.FeatureAccess) == 0 {
+		fm &^= closuredef.FeatureAccess
+	}
 	for _, c := range capabilityFeatures {
 		if m != nil && c.has(m) {
 			fm |= c.bit
@@ -111,11 +119,14 @@ var ErrFeatures = errors.New("closure: Features names features this server does 
 // ControlConfig carries the handlers and initial state for a
 // [ControlServer].
 type ControlConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Features is the advertised feature set (the FeatureMap). Zero
 	// selects [PositioningVentilationFeatures]. Any other value must be the
 	// one [DerivedFeatures] derives from it — Positioning plus a choice of
-	// Ventilation, Pedestrian, Protection, ManuallyOperable and
-	// Instantaneous, and MotionLatching, Speed and Calibration where the
+	// Ventilation, Pedestrian, Protection, ManuallyOperable, Instantaneous
+	// and, from Matter 1.7 on, Access, and MotionLatching, Speed and Calibration where the
 	// Mover implements their interface — or [NewControl] refuses it. The
 	// conformance between them (Speed "[PS & !IS]") is the definition's.
 	Features closuredef.Feature
@@ -134,6 +145,9 @@ type ControlConfig struct {
 // the handlers in [ControlConfig]; the mapping between a Matter position and the
 // device's own vocabulary lives in the rich-model projection, not here.
 type ControlServer struct {
+	// profile is the Matter version the server is built at.
+	profile *schema.VersionProfile
+
 	// AttributeChanges tells the bridge which attributes moved, so a
 	// change the drive reports between commands (an arrival, an error)
 	// reaches subscribers for exactly those attributes.
@@ -206,7 +220,7 @@ func DerivedFeatures(cfg ControlConfig) closuredef.Feature {
 	if cfg.Features == 0 {
 		return PositioningVentilationFeatures
 	}
-	return closuredef.FeaturePositioning | cfg.Features&servable(cfg.Mover)
+	return closuredef.FeaturePositioning | cfg.Features&servable(cfg.Version, cfg.Mover)
 }
 
 // NewControl constructs a [ControlServer] from cfg. A cfg.Features other than
@@ -217,6 +231,9 @@ func DerivedFeatures(cfg ControlConfig) closuredef.Feature {
 // conformance refuses (Speed with Instantaneous) is refused with the
 // definition's error.
 func NewControl(cfg ControlConfig) (*ControlServer, error) {
+	if err := versiondef.Check(cfg.Version, "closure.ControlConfig"); err != nil {
+		return nil, err
+	}
 	fm := DerivedFeatures(cfg)
 	if cfg.Features != 0 && cfg.Features != fm {
 		var msg strings.Builder
@@ -231,8 +248,9 @@ func NewControl(cfg ControlConfig) (*ControlServer, error) {
 	// Positioning holds "O.a+" and "[PS]"; Speed "[PS & !IS]" is the one
 	// conformance a served selection can break, and specserver.New refuses it.
 	s := &ControlServer{
-		op:    make(chan struct{}, 1),
-		mover: cfg.Mover,
+		profile: cfg.Version,
+		op:      make(chan struct{}, 1),
+		mover:   cfg.Mover,
 		// SetupRequired, not Stopped: the drive has reported nothing yet,
 		// and Stopped is a claim about a device we have not heard from.
 		// Mirrors matter.js closure-control.element.ts:114 at 2fc8945be
@@ -240,7 +258,7 @@ func NewControl(cfg ControlConfig) (*ControlServer, error) {
 		mainState: closuredef.MainStateSetupRequired,
 		errorList: []closuredef.ClosureErrorEnum{},
 	}
-	srv, err := newHeld(closuredef.Definition, specserver.Selection{Features: uint32(fm)}, specserver.LocalRead(s), s.invoke)
+	srv, err := newHeld(closuredef.Definition(cfg.Version), specserver.Selection{Features: uint32(fm)}, specserver.LocalRead(s), s.invoke)
 	if err != nil {
 		return nil, fmt.Errorf("closure: %w", err)
 	}
@@ -331,7 +349,7 @@ func (s *ControlServer) MatterWrite(ctx context.Context, attrID datatype.Attribu
 	if err != nil {
 		return nil, err
 	}
-	if err := s.veto.Check(ctx, attrID, spec.Stored(closuredef.Definition.Attribute(attrID).Type, v)); err != nil {
+	if err := s.veto.Check(ctx, attrID, spec.Stored(closuredef.Definition(s.profile).Attribute(attrID).Type, v)); err != nil {
 		return nil, err
 	}
 	return nil, nil
@@ -350,11 +368,24 @@ func (s *ControlServer) MatterInvoke(
 	return specserver.InvokeHeld(ctx, &s.held, cmdID, fields)
 }
 
-// invoke is the server's own MoveTo, Stop and Calibrate, which
+// invoke is the server's own MoveTo, GroupedMoveTo, Stop and Calibrate, which
 // [specserver.InvokeHeld] runs when the host registered no handler with
 // [ControlServer.Handle]; the commands run one at a time (op); the
 // request's model check is the endpoint dispatcher's ([specserver.CheckRequest]).
+//
+// GroupedMoveTo, which a version that has it demands without Access, is MoveTo
+// under another id, a host's handler of MoveTo included. Mirrors
+// connectedhomeip
+// src/app/clusters/closure-control-server/ClosureControlCluster.cpp:176-180
+// (GroupedMoveTo) at 043d5633.
 func (s *ControlServer) invoke(ctx context.Context, cmdID datatype.CommandID, fields any) (response any, err error) {
+	if cmdID == closuredef.CmdGroupedMoveTo {
+		req, ok := specserver.RequestOf[closuredef.GroupedMoveToRequest](fields)
+		if !ok {
+			return nil, spec.Errorf(contract.StatusInvalidCommand, "closure: GroupedMoveTo expected closurecontrol.GroupedMoveToRequest, got %T", fields)
+		}
+		return specserver.InvokeHeld(ctx, &s.held, closuredef.CmdMoveTo, closuredef.MoveToRequest(req))
+	}
 	s.op <- struct{}{}
 	defer func() { <-s.op }()
 	// [specserver.InvokeHeld] hands over an accepted command only: MoveTo,
@@ -443,7 +474,7 @@ func (s *ControlServer) invokeMoveTo(ctx context.Context, fields any) error {
 	}
 	// chip ClosureControlCluster.cpp:597-602: a Speed outside
 	// ThreeLevelAutoEnum is CONSTRAINT_ERROR.
-	if speed != nil && !slices.ContainsFunc(closuredef.ThreeLevelAutoEnumDef.Values, func(v spec.EnumValue) bool { return v.Value == uint64(*speed) }) {
+	if speed != nil && !slices.ContainsFunc(closuredef.ThreeLevelAutoEnumDef(s.profile).Values, func(v spec.EnumValue) bool { return v.Value == uint64(*speed) }) {
 		return spec.Errorf(contract.StatusConstraintError, "closure: MoveTo speed %d is not a ThreeLevelAutoEnum value", *speed)
 	}
 	// Mirrors connectedhomeip
@@ -651,10 +682,10 @@ func (s *ControlServer) invokeStop(ctx context.Context) error {
 // whose feature is not advertised would move the drive somewhere the
 // controller was never told about.
 func (s *ControlServer) checkPositionSupported(p closuredef.TargetPositionEnum) error {
-	if !slices.ContainsFunc(closuredef.TargetPositionEnumDef.Values, func(v spec.EnumValue) bool { return v.Value == uint64(p) }) {
+	if !slices.ContainsFunc(closuredef.TargetPositionEnumDef(s.profile).Values, func(v spec.EnumValue) bool { return v.Value == uint64(p) }) {
 		return spec.Errorf(contract.StatusConstraintError, "closure: MoveTo position %d is not a TargetPositionEnum value", p)
 	}
-	if !s.inst.EnumSupported(closuredef.TargetPositionEnumDef, uint64(p)) {
+	if !s.inst.EnumSupported(closuredef.TargetPositionEnumDef(s.profile), uint64(p)) {
 		return spec.Errorf(contract.StatusConstraintError, "closure: MoveTo position %d needs a feature this server does not advertise", p)
 	}
 	return nil
@@ -880,10 +911,6 @@ func nullablePtr[T any](v *T) *spec.Nullable[T] {
 	return &n
 }
 
-// errorListMax is the bound of CurrentErrorList's constraint ("max 10"),
-// read from the generated definition.
-var errorListMax = int(closuredef.Definition.Attribute(closuredef.AttrCurrentErrorList).Constraint.Max.Int)
-
 // secureLocked derives SecureState (matter.js closure-control.element.ts:136-139
 // at 2fc8945be) by the rules of closure-control.resource.ts:483-501 (Position
 // FullyClosed with Positioning, :488-489; Latch true with MotionLatching,
@@ -986,8 +1013,8 @@ func (s *ControlServer) SetErrorList(ctx context.Context, list []closuredef.Clos
 // checkErrorList is the check of a CurrentErrorList the host reports:
 // within "max 10[all]" and accepted by the definition.
 func (s *ControlServer) checkErrorList(list []closuredef.ClosureErrorEnum) error {
-	if len(list) > errorListMax {
-		return fmt.Errorf("%w: closure: CurrentErrorList of %d errors, max %d", specserver.ErrInvalidValue, len(list), errorListMax)
+	if limit := s.inst.Definition().Attribute(closuredef.AttrCurrentErrorList).Constraint.Max; limit.IsInt() && int64(len(list)) > limit.Int {
+		return fmt.Errorf("%w: closure: CurrentErrorList of %d errors, max %d", specserver.ErrInvalidValue, len(list), limit.Int)
 	}
 	if _, err := s.inst.CheckSet(closuredef.AttrCurrentErrorList, list, nil); err != nil {
 		return fmt.Errorf("closure: CurrentErrorList: %w", err)

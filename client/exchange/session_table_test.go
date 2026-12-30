@@ -15,6 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // recordingTable is a [SessionTable] that records its calls.
@@ -76,7 +77,7 @@ func TestSessionTable(t *testing.T) {
 	t.Run("a session", func(t *testing.T) {
 		t.Parallel()
 		table := &recordingTable{}
-		m, _, _ := newTestManager(t, Config{Table: table})
+		m, _, _ := newTestManager(t, Config{Version: versiontest.Profile(), Table: table})
 		id, err := m.AllocateSessionID(t.Context())
 		if err != nil {
 			t.Fatal(err)
@@ -90,7 +91,7 @@ func TestSessionTable(t *testing.T) {
 	t.Run("a handshake without a session", func(t *testing.T) {
 		t.Parallel()
 		table := &recordingTable{refuse: errors.New("test: refused")}
-		m, _, _ := newTestManager(t, Config{Table: table})
+		m, _, _ := newTestManager(t, Config{Version: versiontest.Profile(), Table: table})
 		id, err := m.AllocateSessionID(t.Context())
 		if err != nil {
 			t.Fatal(err)
@@ -108,7 +109,7 @@ func TestSessionTable(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
 			table := &recordingTable{}
-			m, _, _ := newTestManager(t, Config{Table: table})
+			m, _, _ := newTestManager(t, Config{Version: versiontest.Profile(), Table: table})
 			s, err := newEstablishingSecureSession(m, SecureSessionConfig{ID: 0x0401, Route: peerAddr, Channel: newSecureConfig(), PeerParameters: PeerParameters(nil)})
 			if err != nil {
 				t.Fatal(err)
@@ -125,7 +126,7 @@ func TestSessionTable(t *testing.T) {
 	t.Run("an establishing session that closed", func(t *testing.T) {
 		t.Parallel()
 		table := &recordingTable{}
-		m, _, _ := newTestManager(t, Config{Table: table})
+		m, _, _ := newTestManager(t, Config{Version: versiontest.Profile(), Table: table})
 		s, err := newEstablishingSecureSession(m, SecureSessionConfig{ID: 0x0401, Route: peerAddr, Channel: newSecureConfig(), PeerParameters: PeerParameters(nil)})
 		if err != nil {
 			t.Fatal(err)
@@ -137,7 +138,7 @@ func TestSessionTable(t *testing.T) {
 	t.Run("the peer lost", func(t *testing.T) {
 		t.Parallel()
 		table := &recordingTable{}
-		m, _, _ := newTestManager(t, Config{Table: table})
+		m, _, _ := newTestManager(t, Config{Version: versiontest.Profile(), Table: table})
 		s, _ := newSecurePair(t, m, 0x0401, false)
 		s.HandlePeerLoss(errors.New("test: gone"))
 		got := table.taken()
@@ -152,7 +153,7 @@ func TestSessionTable(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
 			table := &recordingTable{}
-			m, _, _ := newTestManager(t, Config{Table: table})
+			m, _, _ := newTestManager(t, Config{Version: versiontest.Profile(), Table: table})
 			s, _ := rolloverSession(t, m, 0xFFFFFFFF-100_000)
 			table.onFlush = func() {
 				// What is owed still goes out on the closing session.
@@ -186,7 +187,7 @@ func TestReceiveAbort(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		lost := 0
-		m, _, _ := newTestManager(t, Config{PeerLost: func(*Session, error) { lost++ }})
+		m, _, _ := newTestManager(t, Config{Version: versiontest.Profile(), PeerLost: func(*Session, error) { lost++ }})
 		s, _ := newSecurePair(t, m, 0x0401, false)
 		x, err := m.Initiate(s, im.InteractionModelProtocolID, Options{})
 		if err != nil {

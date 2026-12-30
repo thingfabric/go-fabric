@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/closure"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -83,7 +84,7 @@ const bothLatchModes = closuredef.LatchControlModesRemoteLatching | closuredef.L
 
 func newFeatured(t *testing.T, fm closuredef.Feature, m *fullMover) *closure.ControlServer {
 	t.Helper()
-	s, err := closure.NewControl(closure.ControlConfig{Features: fm, Mover: m})
+	s, err := closure.NewControl(closure.ControlConfig{Version: versiontest.Profile(), Features: fm, Mover: m})
 	if err != nil {
 		t.Fatalf("NewControl(0x%X): %v", fm, err)
 	}
@@ -117,15 +118,15 @@ func TestClosureControlCapabilityRefusalNamesTheInterface(t *testing.T) {
 		fPS | fSP: "closurecontrol.SpeedMover",
 		fPS | fCL: "closurecontrol.Calibrator",
 	} {
-		_, err := closure.NewControl(closure.ControlConfig{Features: fm, Mover: &recordingHandlers{}})
+		_, err := closure.NewControl(closure.ControlConfig{Version: versiontest.Profile(), Features: fm, Mover: &recordingHandlers{}})
 		if !errors.Is(err, closure.ErrFeatures) || !strings.Contains(err.Error(), iface) {
 			t.Errorf("FeatureMap 0x%X on a plain Mover: %v, want ErrFeatures naming %s", fm, err, iface)
 		}
 	}
-	if _, err := closure.NewControl(closure.ControlConfig{Features: fPS | fSP | fIS, Mover: &fullMover{}}); err == nil {
+	if _, err := closure.NewControl(closure.ControlConfig{Version: versiontest.Profile(), Features: fPS | fSP | fIS, Mover: &fullMover{}}); err == nil {
 		t.Error("Speed with Instantaneous accepted, want the conformance refusal")
 	}
-	s, err := closure.NewControl(closure.ControlConfig{Features: fPS | fLT | fSP | fCL, Mover: &fullMover{}})
+	s, err := closure.NewControl(closure.ControlConfig{Version: versiontest.Profile(), Features: fPS | fLT | fSP | fCL, Mover: &fullMover{}})
 	if err != nil || s.FeatureMap() != uint32(fPS|fLT|fSP|fCL) {
 		t.Fatalf("PS|LT|SP|CL on a full mover: %v, FeatureMap %v", err, s)
 	}
@@ -189,7 +190,7 @@ func TestClosureControlHandleCalibrateChip(t *testing.T) {
 	// SetupRequired is a starting state too (chip
 	// ClosureControlCluster.cpp:660).
 	sr := &fullMover{}
-	s2, _ := closure.NewControl(closure.ControlConfig{Features: fPS | fCL, Mover: sr})
+	s2, _ := closure.NewControl(closure.ControlConfig{Version: versiontest.Profile(), Features: fPS | fCL, Mover: sr})
 	if got := invokeStatus(t, s2, closuredef.CmdCalibrate, nil); got != contract.StatusSuccess {
 		t.Errorf("Calibrate in SetupRequired = %v", got)
 	}

@@ -9,7 +9,7 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package identify
 
@@ -18,6 +18,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -26,7 +27,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0003
 	Name                         = "Identify"
-	Revision  uint16             = 6
 )
 
 // Attribute ids.
@@ -54,8 +54,7 @@ const (
 	EffectIdentifierStopEffect    EffectIdentifierEnum = 255 // M
 )
 
-// EffectIdentifierEnumDef describes EffectIdentifierEnum.
-var EffectIdentifierEnumDef = &spec.Enum{Name: "EffectIdentifierEnum", Bits: 8, Values: []spec.EnumValue{
+var defEffectIdentifierEnum = &spec.Enum{Name: "EffectIdentifierEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Blink", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Breathe", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Okay", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -63,6 +62,11 @@ var EffectIdentifierEnumDef = &spec.Enum{Name: "EffectIdentifierEnum", Bits: 8, 
 	{Value: 254, Name: "FinishEffect", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 255, Name: "StopEffect", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// EffectIdentifierEnumDef describes EffectIdentifierEnum in the Matter version of p.
+func EffectIdentifierEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defEffectIdentifierEnum, defEffectIdentifierEnum)
+}
 
 // EffectVariantEnum is the EffectVariantEnum enum8.
 type EffectVariantEnum uint8
@@ -72,10 +76,14 @@ const (
 	EffectVariantDefault EffectVariantEnum = 0 // M
 )
 
-// EffectVariantEnumDef describes EffectVariantEnum.
-var EffectVariantEnumDef = &spec.Enum{Name: "EffectVariantEnum", Bits: 8, Values: []spec.EnumValue{
+var defEffectVariantEnum = &spec.Enum{Name: "EffectVariantEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Default", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// EffectVariantEnumDef describes EffectVariantEnum in the Matter version of p.
+func EffectVariantEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defEffectVariantEnum, defEffectVariantEnum)
+}
 
 // IdentifyTypeEnum is the IdentifyTypeEnum enum8.
 type IdentifyTypeEnum uint8
@@ -90,8 +98,7 @@ const (
 	IdentifyTypeActuator         IdentifyTypeEnum = 5 // M
 )
 
-// IdentifyTypeEnumDef describes IdentifyTypeEnum.
-var IdentifyTypeEnumDef = &spec.Enum{Name: "IdentifyTypeEnum", Bits: 8, Values: []spec.EnumValue{
+var defIdentifyTypeEnum = &spec.Enum{Name: "IdentifyTypeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "None", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "LightOutput", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "VisibleIndicator", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -99,6 +106,11 @@ var IdentifyTypeEnumDef = &spec.Enum{Name: "IdentifyTypeEnum", Bits: 8, Values: 
 	{Value: 4, Name: "Display", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 5, Name: "Actuator", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// IdentifyTypeEnumDef describes IdentifyTypeEnum in the Matter version of p.
+func IdentifyTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defIdentifyTypeEnum, defIdentifyTypeEnum)
+}
 
 // IdentifyRequest is the Identify command payload.
 type IdentifyRequest struct {
@@ -159,9 +171,8 @@ func decodeTriggerEffectRequest(n spec.Node) (any, error) {
 	return spec.DecodeStruct[TriggerEffectRequest](n)
 }
 
-// Definition is the Identify cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 6,
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrIdentifyTime, Name: "IdentifyTime",
@@ -173,7 +184,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrIdentifyType, Name: "IdentifyType",
-			Type:        spec.Type{Name: "IdentifyTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: IdentifyTypeEnumDef},
+			Type:        spec.Type{Name: "IdentifyTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defIdentifyTypeEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
@@ -196,12 +207,27 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "EffectIdentifier", Type: spec.Type{Name: "EffectIdentifierEnum", Kind: spec.KindEnum, Bits: 8, Enum: EffectIdentifierEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Relaxed: "matter.js packages/node/src/behaviors/identify/IdentifyServer.ts:212-216 at 2fc8945be"},
-				{ID: 1, Name: "EffectVariant", Type: spec.Type{Name: "EffectVariantEnum", Kind: spec.KindEnum, Bits: 8, Enum: EffectVariantEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Relaxed: "matter.js packages/node/src/behaviors/identify/IdentifyServer.ts:212-216 at 2fc8945be"},
+				{ID: 0, Name: "EffectIdentifier", Type: spec.Type{Name: "EffectIdentifierEnum", Kind: spec.KindEnum, Bits: 8, Enum: defEffectIdentifierEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Relaxed: "matter.js packages/node/src/behaviors/identify/IdentifyServer.ts:212-216 at 2fc8945be"},
+				{ID: 1, Name: "EffectVariant", Type: spec.Type{Name: "EffectVariantEnum", Kind: spec.KindEnum, Bits: 8, Enum: defEffectVariantEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Relaxed: "matter.js packages/node/src/behaviors/identify/IdentifyServer.ts:212-216 at 2fc8945be"},
 			},
 			Decode: decodeTriggerEffectRequest,
 		},
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the Identify cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		at = atV1_6
+	case "1.7":
+		at = atV1_7
+	}
+	return at
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

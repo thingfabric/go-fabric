@@ -65,6 +65,13 @@ var (
 	// Server.MatterWrite. It takes Telling.Lock for the store alone, not for
 	// the veto and the Sink before it.
 	Write any
+	// Quiet is func(*specserver.Server, func(contract.Origin,
+	// datatype.AttributeID, any, any) bool): the server's quieter attributes
+	// go on the wire when the function says so of a change, from the old value
+	// to the new one, and not by their throttle. It is called before the
+	// server is served; the function runs in the hold that stores the change
+	// and calls nothing of the server.
+	Quiet any
 )
 
 // Tx is the collector of one host set, bound to the [Notifier] of the

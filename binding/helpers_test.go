@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // logEntry is one captured log record.
@@ -323,7 +324,7 @@ type harness struct {
 func newHarness(t *testing.T, mutate func(*Config)) *harness {
 	t.Helper()
 	h := &harness{topo: newFakeTopology(), peers: newFakePeers(), link: newFakeLink(), group: &fakeGroups{}, log: &logSink{}}
-	cfg := Config{Topology: h.topo, Peers: h.peers, Groups: h.group, Logger: slog.New(h.log)}
+	cfg := Config{Version: versiontest.Profile(), Topology: h.topo, Peers: h.peers, Groups: h.group, Logger: slog.New(h.log)}
 	if mutate != nil {
 		mutate(&cfg)
 	}

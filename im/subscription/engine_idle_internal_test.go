@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/restticker"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestEngineIdlesWithoutSubscriptions: the engine holds no timer while there
@@ -23,7 +24,7 @@ func TestEngineIdlesWithoutSubscriptions(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		clk := clocktest.New(time.Unix(1_700_000_000, 0))
 		reports := 0
-		m := NewManager(Config{Clock: clk, TickInterval: time.Second}, nil)
+		m := NewManager(Config{Version: versiontest.Profile(), Clock: clk, TickInterval: time.Second}, nil)
 		m.SetReportSender(func(context.Context, *Subscription, Report) {
 			reports++
 		})
@@ -71,7 +72,7 @@ func TestEngineRestsUntilSomethingIsDue(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		clk := clocktest.New(time.Unix(1_700_000_000, 0))
 		var at []time.Duration
-		m := NewManager(Config{Clock: clk, TickInterval: 250 * time.Millisecond}, nil)
+		m := NewManager(Config{Version: versiontest.Profile(), Clock: clk, TickInterval: 250 * time.Millisecond}, nil)
 		m.SetReportSender(func(context.Context, *Subscription, Report) {
 			at = append(at, clk.Monotonic())
 		})

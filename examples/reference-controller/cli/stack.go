@@ -168,7 +168,8 @@ func openStack(e *env) (_ *stack, err error) {
 		return nil, err
 	}
 	cfg := controller.Config{
-		DB: s.db, Attestation: trust, Listener: l,
+		Version: controller.Matter16,
+		DB:      s.db, Attestation: trust, Listener: l,
 		VendorID: fabricVendorID, Label: fabricLabel, CAKey: rootSigner, Sealer: sealer,
 		Logger: e.log, Node: client.Config{Logger: e.log}, ManualStart: true, Names: hooks.names, Interfaces: e.opts.interfaces,
 	}

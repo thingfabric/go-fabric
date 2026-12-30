@@ -3,14 +3,18 @@
 
 package im
 
-import "testing"
+import (
+	"testing"
+
+	"thingfabric.dev/go-fabric/internal/versiontest"
+)
 
 // TestEventLog_DropBufferedKeepsNumbering: going offline loses the
 // buffered events of a volatile log but never restarts its numbering
 // (matter.js EventsBehavior, #4594).
 func TestEventLog_DropBufferedKeepsNumbering(t *testing.T) {
 	t.Parallel()
-	l := NewEventLog()
+	l := NewEventLog(versiontest.Profile())
 	l.AppendRecord(EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x28, EventID: 1})
 	last := appended(l, EventRecord{Priority: EventPriorityInfo, Endpoint: 0, Cluster: 0x28, EventID: 2}).Number
 	l.DropBuffered()

@@ -96,7 +96,7 @@ func pairedCaseAdapter(t *testing.T) (*CaseAdapter, *sigma.Initiator, *sigma.Res
 	respID := newCaseTestIdentity(t, 0xBBBB, 1, ipk)
 	verifier := caseTestVerifier{}
 	initiator := newFixtureInitiator(t, initID, verifier, 0x1001)
-	a := NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{Identity: respID, Verifier: verifier, SessionID: 0x2001}})
+	a := NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{SessionParameters: ownParameters(), Identity: respID, Verifier: verifier, SessionID: 0x2001}})
 	return a, initiator, a.responder.(*sigma.Responder)
 }
 
@@ -442,7 +442,8 @@ func TestCaseAdapter_ProcessSigma1_ResumeFastPath(t *testing.T) {
 
 	sigma1Bytes, secret, rid := buildResumeSigma1(t)
 	responder := sigma.ResponderConfig{
-		Identity: respID, Verifier: caseTestVerifier{}, SessionID: 0x2001,
+		SessionParameters: ownParameters(),
+		Identity:          respID, Verifier: caseTestVerifier{}, SessionID: 0x2001,
 		Resumption: &fakeResumptionStore{id: rid, secret: secret},
 	}
 
@@ -496,7 +497,8 @@ func TestCaseAdapter_ProcessSigma1_ResumeFastPath_CallbackErrorBubbles(t *testin
 
 	sigma1Bytes, secret, rid := buildResumeSigma1(t)
 	responder := sigma.ResponderConfig{
-		Identity: respID, Verifier: caseTestVerifier{}, SessionID: 0x2001,
+		SessionParameters: ownParameters(),
+		Identity:          respID, Verifier: caseTestVerifier{}, SessionID: 0x2001,
 		Resumption: &fakeResumptionStore{id: rid, secret: secret},
 	}
 
@@ -583,7 +585,8 @@ func TestCaseAdapter_ProcessSigma1_ResumeInfoReadableInsideOnEstablished(t *test
 
 	sigma1Bytes, secret, rid := buildResumeSigma1(t)
 	responder := sigma.ResponderConfig{
-		Identity: respID, Verifier: caseTestVerifier{}, SessionID: 0x2001,
+		SessionParameters: ownParameters(),
+		Identity:          respID, Verifier: caseTestVerifier{}, SessionID: 0x2001,
 		Resumption: &fakeResumptionStore{id: rid, secret: secret},
 	}
 

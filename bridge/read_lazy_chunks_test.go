@@ -19,6 +19,8 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/contract"
 
@@ -40,6 +42,9 @@ type wideCountingDispatcher struct {
 	endpoints, attrs int
 	produced         atomic.Int64
 }
+
+// Version implements [im.Dispatcher].
+func (*wideCountingDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *wideCountingDispatcher) endpointResults(ep datatype.EndpointNumber, path im.ConcreteAttributePath) []im.ReadResult {
 	const cluster = 0x0006
@@ -214,7 +219,7 @@ func TestPrimingReportIsGeneratedChunkByChunk(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		const sessionID datatype.SessionID = 92
 		b, nw := newStartedBridgeNet(t)
-		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
+		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil))
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 		markPASE(b, sessionID)
 		d := &wideCountingDispatcher{endpoints: 20, attrs: 25}

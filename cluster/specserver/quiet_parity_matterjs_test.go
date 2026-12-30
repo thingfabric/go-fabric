@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestQuieterAttributeReportsThroughItsThrottleParityMatterJS: PowerSource's
@@ -29,11 +30,11 @@ import (
 // emit. MatterClose drops a held report.
 func TestQuieterAttributeReportsThroughItsThrottleParityMatterJS(t *testing.T) {
 	t.Parallel()
-	if a := powersource.Definition.Attribute(powersource.AttrBatPercentRemaining); a.QuietInterval != 10*time.Second {
+	if a := powersource.Definition(versiontest.Profile()).Attribute(powersource.AttrBatPercentRemaining); a.QuietInterval != 10*time.Second {
 		t.Fatalf("BatPercentRemaining QuietInterval %v, want 10s", a.QuietInterval)
 	}
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))
-	srv, err := specserver.New(powersource.Definition, specserver.Selection{Features: uint32(powersource.FeatureBattery), Attributes: []datatype.AttributeID{powersource.AttrBatPercentRemaining}}, specserver.Config{Clock: clk})
+	srv, err := specserver.New(powersource.Definition(versiontest.Profile()), specserver.Selection{Features: uint32(powersource.FeatureBattery), Attributes: []datatype.AttributeID{powersource.AttrBatPercentRemaining}}, specserver.Config{Clock: clk})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -149,18 +149,18 @@ func TestReadOnlyAttributeParity(t *testing.T) {
 	t.Logf("readOnlyAttributes: %d attributes of %d clusters; the snapshot has %d clusters", entries, len(readOnlyAttributes), len(snap.Clusters))
 	for _, sc := range snap.Clusters {
 		for _, a := range sc.Attributes {
-			writable, known := AttributeWritable(datatype.ClusterID(sc.ID), datatype.AttributeID(a.ID))
+			writable, known := served().AttributeWritable(datatype.ClusterID(sc.ID), datatype.AttributeID(a.ID))
 			if effectiveWritable(a) {
 				if globalAttribute(a.ID) {
 					t.Errorf("%s (0x%04X) attribute 0x%04X: the snapshot marks a global attribute writable (access %q); AttributeWritable answers the range read-only",
 						sc.Name, sc.ID, a.ID, a.Access)
 				}
 				if !writable {
-					t.Errorf("AttributeWritable(0x%04X, 0x%04X) writable=false, want true (access %q)",
+					t.Errorf("served().AttributeWritable(0x%04X, 0x%04X) writable=false, want true (access %q)",
 						sc.ID, a.ID, a.Access)
 				}
 			} else if !known || writable {
-				t.Errorf("AttributeWritable(0x%04X, 0x%04X) = (writable %v, known %v), want (false, true) (access %q)",
+				t.Errorf("served().AttributeWritable(0x%04X, 0x%04X) = (writable %v, known %v), want (false, true) (access %q)",
 					sc.ID, a.ID, writable, known, a.Access)
 			}
 		}
@@ -288,9 +288,9 @@ func TestAttributeWritable(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			writable, known := AttributeWritable(tc.cluster, tc.attr)
+			writable, known := served().AttributeWritable(tc.cluster, tc.attr)
 			if writable != tc.wantWritable || known != tc.wantKnown {
-				t.Errorf("AttributeWritable(0x%04X, 0x%04X) = (%v, %v), want (%v, %v)",
+				t.Errorf("served().AttributeWritable(0x%04X, 0x%04X) = (%v, %v), want (%v, %v)",
 					tc.cluster, tc.attr, writable, known, tc.wantWritable, tc.wantKnown)
 			}
 		})
@@ -314,8 +314,8 @@ func TestAttributeWritePrivilege(t *testing.T) {
 		{0xFFF1FC00, 0x0000, datatype.PrivilegeOperate},
 	}
 	for _, c := range cases {
-		if got := AttributeWritePrivilege(c.cluster, c.attr); got != c.want {
-			t.Errorf("AttributeWritePrivilege(0x%04X, 0x%04X) = %d, want %d", c.cluster, c.attr, got, c.want)
+		if got := served().AttributeWritePrivilege(c.cluster, c.attr); got != c.want {
+			t.Errorf("served().AttributeWritePrivilege(0x%04X, 0x%04X) = %d, want %d", c.cluster, c.attr, got, c.want)
 		}
 	}
 }
@@ -397,8 +397,8 @@ func TestAttributeReadPrivilegeParity(t *testing.T) {
 			if !ok {
 				t.Fatalf("%s (0x%04X) attribute %s (0x%04X): read privilege %q", c.Name, c.ID, a.Name, a.ID, a.Effective.Access.ReadPriv)
 			}
-			if got := AttributeReadPrivilege(datatype.ClusterID(c.ID), datatype.AttributeID(a.ID)); got != p {
-				t.Errorf("AttributeReadPrivilege(0x%04X, 0x%04X) = %d, the effective access says %d", c.ID, a.ID, got, p)
+			if got := served().AttributeReadPrivilege(datatype.ClusterID(c.ID), datatype.AttributeID(a.ID)); got != p {
+				t.Errorf("served().AttributeReadPrivilege(0x%04X, 0x%04X) = %d, the effective access says %d", c.ID, a.ID, got, p)
 			}
 			if p == datatype.PrivilegeView {
 				continue
@@ -425,13 +425,13 @@ func TestAttributeReadPrivilegeParity(t *testing.T) {
 // conformance oracle: a listed cluster, an unlisted one, an unknown type.
 func TestDeviceTypeAllowsServerCluster(t *testing.T) {
 	t.Parallel()
-	if allowed, known := DeviceTypeAllowsServerCluster(0x0100, 0x0006); !allowed || !known {
+	if allowed, known := served().DeviceTypeAllowsServerCluster(0x0100, 0x0006); !allowed || !known {
 		t.Errorf("OnOffLight / OnOff: allowed=%v known=%v", allowed, known)
 	}
-	if allowed, known := DeviceTypeAllowsServerCluster(0x0100, 0x0201); allowed || !known {
+	if allowed, known := served().DeviceTypeAllowsServerCluster(0x0100, 0x0201); allowed || !known {
 		t.Errorf("OnOffLight / Thermostat: allowed=%v known=%v", allowed, known)
 	}
-	if _, known := DeviceTypeAllowsServerCluster(0xFFFF, 0x0006); known {
+	if _, known := served().DeviceTypeAllowsServerCluster(0xFFFF, 0x0006); known {
 		t.Error("an unknown device type is reported known")
 	}
 }

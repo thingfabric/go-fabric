@@ -111,9 +111,9 @@ func (m *Manager) admit(it *item) (clients []datatype.ClusterID, isOurNode, ok b
 		m.drop(reasonNodeXorGroup, it)
 		return nil, false, false
 	}
-	clients, unbindable := selectClientClusters(topo.ClientClusters(it.source), e)
+	clients, unbindable := selectClientClusters(m.cfg.Version, topo.ClientClusters(it.source), e)
 	if len(clients) == 0 {
-		m.drop(ignoredEntryReason(it.source, valueOf(e.Cluster), e.Cluster != nil, unbindable), it)
+		m.drop(ignoredEntryReason(m.cfg.Version, it.source, valueOf(e.Cluster), e.Cluster != nil, unbindable), it)
 		return nil, false, false
 	}
 	ourID, fabricKnown := topo.NodeID(e.FabricIndex)
@@ -147,12 +147,12 @@ func (m *Manager) admit(it *item) (clients []datatype.ClusterID, isOurNode, ok b
 // the cluster it names, all of them when it names none — apart from the
 // ones no binding ever directs, which are returned beside them for the
 // warning.
-func selectClientClusters(declared []datatype.ClusterID, e bindingdef.TargetStruct) (clients, unbindable []datatype.ClusterID) {
+func selectClientClusters(version *schema.VersionProfile, declared []datatype.ClusterID, e bindingdef.TargetStruct) (clients, unbindable []datatype.ClusterID) {
 	for _, c := range declared {
 		if e.Cluster != nil && c != valueOf(e.Cluster) {
 			continue
 		}
-		if schema.ClusterBindable(c) {
+		if version.ClusterBindable(c) {
 			clients = append(clients, c)
 		} else {
 			unbindable = append(unbindable, c)

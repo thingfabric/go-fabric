@@ -10,9 +10,9 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // TestWildcardInvokeTargetGates pins the access and fabric-scope checks of
@@ -42,7 +42,7 @@ func TestWildcardInvokeTargetGates(t *testing.T) {
 		fabric, noFabric   uint8  = 1, 0
 		wantRun, wantNoRun        = true, false
 	)
-	if schema.IsFabricScopedInvoke(datatype.ClusterID(onOff), datatype.CommandID(toggle)) || !schema.IsFabricScopedInvoke(datatype.ClusterID(groups), datatype.CommandID(addGroup)) {
+	if versiontest.Profile().IsFabricScopedInvoke(datatype.ClusterID(onOff), datatype.CommandID(toggle)) || !versiontest.Profile().IsFabricScopedInvoke(datatype.ClusterID(groups), datatype.CommandID(addGroup)) {
 		t.Fatal("precondition: OnOff.Toggle is not fabric-scoped and Groups.AddGroup is")
 	}
 	pase := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE, Fabric: datatype.FabricIndex(noFabric)})

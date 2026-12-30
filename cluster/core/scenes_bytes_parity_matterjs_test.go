@@ -11,6 +11,7 @@ import (
 
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
@@ -34,11 +35,11 @@ func TestScenesManagementServerParityMatterJS(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		st, err := core.LoadScenesState(data, core.ScenesStateConfig{})
+		st, err := core.LoadScenesState(data, core.ScenesStateConfig{Version: versiontest.Profile()})
 		if err != nil {
 			t.Fatal(err)
 		}
-		srv, err := core.NewScenesManagement(core.ScenesConfig{State: st, ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1, 2}, nil }})
+		srv, err := core.NewScenesManagement(core.ScenesConfig{Version: versiontest.Profile(), State: st, ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1, 2}, nil }})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -98,11 +99,11 @@ func TestScenesRestoreCutsANameOverSixteenBytes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	st, err := core.LoadScenesState(data, core.ScenesStateConfig{})
+	st, err := core.LoadScenesState(data, core.ScenesStateConfig{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv, err := core.NewScenesManagement(core.ScenesConfig{State: st, ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1}, nil }})
+	srv, err := core.NewScenesManagement(core.ScenesConfig{Version: versiontest.Profile(), State: st, ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1}, nil }})
 	if err != nil {
 		t.Fatal(err)
 	}

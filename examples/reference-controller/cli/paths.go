@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -77,16 +78,30 @@ func parseU32(s string) (uint32, error) {
 	return uint32(v), err //nolint:gosec // G115: parsed at 32 bits
 }
 
+// clusterDefinition is a cluster's definition at the newest served Matter
+// version that has the cluster, by which a path typed at the command line is
+// read; nil when none has.
+func clusterDefinition(id datatype.ClusterID) *spec.Cluster {
+	for _, p := range slices.Backward(schema.VersionProfiles()) {
+		if def := spec.DefinitionsOf(p).Cluster(id); def != nil {
+			return def
+		}
+	}
+	return nil
+}
+
 // lookupCluster finds a cluster by its matter.js name (case ignored) or
 // its id, decimal or 0x hex. def is nil when no generated definition is
 // linked.
 func lookupCluster(s string) (id datatype.ClusterID, def *spec.Cluster, err error) {
 	if n, perr := parseU32(s); perr == nil {
-		return datatype.ClusterID(n), spec.Lookup(datatype.ClusterID(n)), nil
+		return datatype.ClusterID(n), clusterDefinition(datatype.ClusterID(n)), nil
 	}
-	for cid, name := range schema.Clusters() {
-		if strings.EqualFold(name, s) || strings.EqualFold(strings.ReplaceAll(name, " ", ""), s) {
-			return cid, spec.Lookup(cid), nil
+	for _, p := range slices.Backward(schema.VersionProfiles()) {
+		for cid, name := range p.Clusters() {
+			if strings.EqualFold(name, s) || strings.EqualFold(strings.ReplaceAll(name, " ", ""), s) {
+				return cid, clusterDefinition(cid), nil
+			}
 		}
 	}
 	return 0, nil, fmt.Errorf("unknown cluster %q", s)
@@ -94,8 +109,10 @@ func lookupCluster(s string) (id datatype.ClusterID, def *spec.Cluster, err erro
 
 // clusterName is the name of a cluster id for output.
 func clusterName(id datatype.ClusterID) string {
-	if n, ok := schema.ClusterName(id); ok {
-		return n
+	for _, p := range slices.Backward(schema.VersionProfiles()) {
+		if n, ok := p.ClusterName(id); ok {
+			return n
+		}
 	}
 	return fmt.Sprintf("0x%04X", id)
 }
@@ -315,10 +332,11 @@ func valueJSON(field *spec.Field, n spec.Node) json.RawMessage {
 
 // reportLines renders a report as JSON lines.
 func reportLines(r *interaction.Report) []any {
+	defs := spec.DefinitionsOf(r.Version)
 	out := make([]any, 0, len(r.Attributes)+len(r.Statuses)+len(r.Events)+len(r.EventStatuses))
 	for i := range r.Attributes {
 		a := &r.Attributes[i]
-		def := spec.Lookup(a.Path.Cluster)
+		def := defs.Cluster(a.Path.Cluster)
 		name, attr := attributeName(def, a.Path.Attribute)
 		var field *spec.Field
 		if attr != nil {
@@ -327,12 +345,12 @@ func reportLines(r *interaction.Report) []any {
 		out = append(out, attributeLine{Endpoint: a.Path.Endpoint, Cluster: clusterName(a.Path.Cluster), Attribute: name, Version: a.DataVersion, Value: valueJSON(field, a.Value)})
 	}
 	for _, s := range r.Statuses {
-		name, _ := attributeName(spec.Lookup(s.Path.Cluster), s.Path.Attribute)
+		name, _ := attributeName(defs.Cluster(s.Path.Cluster), s.Path.Attribute)
 		out = append(out, attributeLine{Endpoint: s.Path.Endpoint, Cluster: clusterName(s.Path.Cluster), Attribute: name, Status: s.Status.String()})
 	}
 	for i := range r.Events {
 		ev := &r.Events[i]
-		name, def := eventName(spec.Lookup(ev.Path.Cluster), ev.Path.Event)
+		name, def := eventName(defs.Cluster(ev.Path.Cluster), ev.Path.Event)
 		line := eventLine{Endpoint: ev.Path.Endpoint, Cluster: clusterName(ev.Path.Cluster), Event: name, Number: ev.Number, Priority: uint8(ev.Priority)}
 		if ev.HasValue {
 			var field *spec.Field
@@ -344,7 +362,7 @@ func reportLines(r *interaction.Report) []any {
 		out = append(out, line)
 	}
 	for _, s := range r.EventStatuses {
-		name, _ := eventName(spec.Lookup(s.Path.Cluster), s.Path.Event)
+		name, _ := eventName(defs.Cluster(s.Path.Cluster), s.Path.Event)
 		out = append(out, eventLine{Endpoint: s.Path.Endpoint, Cluster: clusterName(s.Path.Cluster), Event: name, Status: s.Status.String()})
 	}
 	return out

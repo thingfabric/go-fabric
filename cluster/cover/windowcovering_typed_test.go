@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -24,7 +25,7 @@ func ptrOf[T any](v T) *T { return &v }
 // lift at 50 %, no Mover) under its typed server.
 func typedCovering(t *testing.T) *wcdef.Server {
 	t.Helper()
-	srv, err := cover.New(cover.Config{Features: cover.ServedFeatures, InitialPositionPercent100ths: 5000})
+	srv, err := cover.New(cover.Config{Version: versiontest.Profile(), Features: cover.ServedFeatures, InitialPositionPercent100ths: 5000})
 	if err != nil {
 		t.Fatal(err)
 	}

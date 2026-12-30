@@ -36,6 +36,7 @@ import (
 	bsdef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
 	switchcluster "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
+	"thingfabric.dev/go-fabric/schema"
 
 	switchserver "thingfabric.dev/go-fabric/cluster/switch"
 	"thingfabric.dev/go-fabric/contract"
@@ -44,28 +45,28 @@ import (
 
 func init() {
 	setMaterializer(contract.MeasurementTemperature, floatServer(
-		func(f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
-			return served(NewTemperature(TemperatureConfig{Source: f}))
+		func(p *schema.VersionProfile, f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
+			return served(NewTemperature(TemperatureConfig{Version: p, Source: f}))
 		},
 	))
 	setMaterializer(contract.MeasurementHumidity, floatServer(
-		func(f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
-			return served(NewHumidity(HumidityConfig{Source: f}))
+		func(p *schema.VersionProfile, f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
+			return served(NewHumidity(HumidityConfig{Version: p, Source: f}))
 		},
 	))
 	setMaterializer(contract.MeasurementIlluminance, floatServer(
-		func(f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
-			return served(NewIlluminance(IlluminanceConfig{Source: f}))
+		func(p *schema.VersionProfile, f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
+			return served(NewIlluminance(IlluminanceConfig{Version: p, Source: f}))
 		},
 	))
 	setMaterializer(contract.MeasurementPressure, floatServer(
-		func(f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
-			return served(NewPressure(PressureConfig{Source: f}))
+		func(p *schema.VersionProfile, f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
+			return served(NewPressure(PressureConfig{Version: p, Source: f}))
 		},
 	))
 	setMaterializer(contract.MeasurementFlow, floatServer(
-		func(f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
-			return served(NewFlow(FlowConfig{Source: f}))
+		func(p *schema.VersionProfile, f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
+			return served(NewFlow(FlowConfig{Version: p, Source: f}))
 		},
 	))
 
@@ -76,20 +77,20 @@ func init() {
 	// its rating thresholds from which pollutant it reports on.
 	setMaterializer(contract.MeasurementCO2, airQualityServers(
 		contract.MeasurementCO2,
-		func(f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
-			return served(NewCO2Concentration(ConcentrationConfig{Source: f}))
+		func(p *schema.VersionProfile, f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
+			return served(NewCO2Concentration(ConcentrationConfig{Version: p, Source: f}))
 		},
 	))
 	setMaterializer(contract.MeasurementPM25, airQualityServers(
 		contract.MeasurementPM25,
-		func(f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
-			return served(NewPM25Concentration(ConcentrationConfig{Source: f}))
+		func(p *schema.VersionProfile, f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
+			return served(NewPM25Concentration(ConcentrationConfig{Version: p, Source: f}))
 		},
 	))
 	setMaterializer(contract.MeasurementPM10, airQualityServers(
 		contract.MeasurementPM10,
-		func(f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
-			return served(NewPM10Concentration(ConcentrationConfig{Source: f}))
+		func(p *schema.VersionProfile, f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
+			return served(NewPM10Concentration(ConcentrationConfig{Version: p, Source: f}))
 		},
 	))
 	concentrationMaterializers() // the seven further concentration kinds (concentration.go)
@@ -99,13 +100,13 @@ func init() {
 	// source's readings are stored into it
 	// ([HeldBooleanStateConfig].Source, [sensing.OccupancyConfig].Source),
 	// and the endpoint keeps the instance.
-	booleanState := boolServer(func(b contract.BoolMeasurementSource) (contract.ClusterServer, error) {
-		return served(sourcedBooleanState(b))
+	booleanState := boolServer(func(p *schema.VersionProfile, b contract.BoolMeasurementSource) (contract.ClusterServer, error) {
+		return served(sourcedBooleanState(p, b))
 	})
 	setMaterializer(contract.MeasurementContact, booleanState)
 	setMaterializer(contract.MeasurementLeak, booleanState)
-	setMaterializer(contract.MeasurementOccupancy, boolServer(func(b contract.BoolMeasurementSource) (contract.ClusterServer, error) {
-		return served(sourcedOccupancy(b))
+	setMaterializer(contract.MeasurementOccupancy, boolServer(func(p *schema.VersionProfile, b contract.BoolMeasurementSource) (contract.ClusterServer, error) {
+		return served(sourcedOccupancy(p, b))
 	}))
 
 	setMaterializer(contract.MeasurementBattery, powerSourceServers)
@@ -114,18 +115,29 @@ func init() {
 	setMaterializer(contract.MeasurementSoilMoisture, soilServer) // soil.go
 }
 
+// version is the profile of the Matter version mc names. It panics for one
+// the module does not serve, the empty one among them: a materialiser was
+// called without the version of its node, a wiring fault.
+func version(mc contract.MeasurementContext) *schema.VersionProfile {
+	p, ok := schema.VersionProfileOf(mc.Version)
+	if !ok {
+		panic(fmt.Sprintf("measurement: a measurement of endpoint %d is materialised for Matter version %q, which is not served: contract.MeasurementContext.Version is the version of the node", mc.EndpointID, mc.Version))
+	}
+	return p
+}
+
 // floatServer adapts a single-server constructor over
 // [contract.FloatMeasurementSource] to a materialiser. A src of another
 // shape yields no cluster: the class says what the reading means, the
 // interface says whether it can be read at all, and only both together
 // make an endpoint honest.
-func floatServer(build func(f contract.FloatMeasurementSource) (contract.ClusterServer, error)) contract.MeasurementMaterializer {
-	return func(src any, _ contract.MeasurementContext) []contract.ClusterServer {
+func floatServer(build func(p *schema.VersionProfile, f contract.FloatMeasurementSource) (contract.ClusterServer, error)) contract.MeasurementMaterializer {
+	return func(src any, mc contract.MeasurementContext) []contract.ClusterServer {
 		f, ok := src.(contract.FloatMeasurementSource)
 		if !ok {
 			return nil
 		}
-		srv, err := build(f)
+		srv, err := build(version(mc), f)
 		if err != nil {
 			return nil
 		}
@@ -143,13 +155,13 @@ func served[T contract.ClusterServer](srv T, err error) (contract.ClusterServer,
 }
 
 // boolServer is floatServer's counterpart for the boolean classes.
-func boolServer(build func(b contract.BoolMeasurementSource) (contract.ClusterServer, error)) contract.MeasurementMaterializer {
-	return func(src any, _ contract.MeasurementContext) []contract.ClusterServer {
+func boolServer(build func(p *schema.VersionProfile, b contract.BoolMeasurementSource) (contract.ClusterServer, error)) contract.MeasurementMaterializer {
+	return func(src any, mc contract.MeasurementContext) []contract.ClusterServer {
 		b, ok := src.(contract.BoolMeasurementSource)
 		if !ok {
 			return nil
 		}
-		srv, err := build(b)
+		srv, err := build(version(mc), b)
 		if err != nil {
 			return nil
 		}
@@ -160,37 +172,37 @@ func boolServer(build func(b contract.BoolMeasurementSource) (contract.ClusterSe
 // sourcedBooleanState is the BooleanState server of the Contact and Leak
 // classes: the held server with ChangeEvent — the feature matter.js
 // BooleanStateServer enables by default — whose StateValue follows b.
-func sourcedBooleanState(b contract.BoolMeasurementSource) (*HeldBooleanState, error) {
-	return NewHeldBooleanState(HeldBooleanStateConfig{Features: bsdef.FeatureChangeEvent, Source: b})
+func sourcedBooleanState(p *schema.VersionProfile, b contract.BoolMeasurementSource) (*HeldBooleanState, error) {
+	return NewHeldBooleanState(HeldBooleanStateConfig{Version: p, Features: bsdef.FeatureChangeEvent, Source: b})
 }
 
 // sourcedOccupancy is the OccupancySensing server of the Occupancy class:
 // cluster/sensing's server, with the features of the selection b states
 // ([OccupancyFeatures]), whose Occupancy follows b. HoldTime is not
 // served.
-func sourcedOccupancy(b contract.BoolMeasurementSource) (*sensing.Occupancy, error) {
+func sourcedOccupancy(p *schema.VersionProfile, b contract.BoolMeasurementSource) (*sensing.Occupancy, error) {
 	var sel contract.OccupancySelection
 	if ss, ok := b.(contract.OccupancySelectionSource); ok {
 		sel = ss.MatterOccupancySelection()
 	}
-	return sensing.NewOccupancy(sensing.OccupancyConfig{Features: occdef.Feature(OccupancyFeatures(sel)), Source: b})
+	return sensing.NewOccupancy(sensing.OccupancyConfig{Version: p, Features: occdef.Feature(OccupancyFeatures(sel)), Source: b})
 }
 
 // airQualityServers pairs the mandatory AirQualityServer with a
 // concentration cluster, AirQuality first: the ServerList the assembler
 // derives preserves the order, and the AirQuality cluster is the one the
 // device type requires (the comment named the reverse).
-func airQualityServers(class contract.MeasurementClass, build func(f contract.FloatMeasurementSource) (contract.ClusterServer, error)) contract.MeasurementMaterializer {
-	return func(src any, _ contract.MeasurementContext) []contract.ClusterServer {
+func airQualityServers(class contract.MeasurementClass, build func(p *schema.VersionProfile, f contract.FloatMeasurementSource) (contract.ClusterServer, error)) contract.MeasurementMaterializer {
+	return func(src any, mc contract.MeasurementContext) []contract.ClusterServer {
 		f, ok := src.(contract.FloatMeasurementSource)
 		if !ok {
 			return nil
 		}
-		aq, err := NewAirQuality(AirQualityConfig{Class: class, Source: f})
+		aq, err := NewAirQuality(AirQualityConfig{Version: version(mc), Class: class, Source: f})
 		if err != nil {
 			return nil
 		}
-		conc, err := build(f)
+		conc, err := build(version(mc), f)
 		if err != nil {
 			return nil
 		}
@@ -228,7 +240,7 @@ func powerSourceServers(src any, mc contract.MeasurementContext) []contract.Clus
 	if sel.Wired {
 		supply = WiredSupply{Current: sel.WiredCurrent}
 	}
-	ps, err := NewPowerSource(PowerSourceConfig{Supply: supply, Replaceability: sel.BatteryReplaceability})
+	ps, err := NewPowerSource(PowerSourceConfig{Version: version(mc), Supply: supply, Replaceability: sel.BatteryReplaceability})
 	if err != nil {
 		return nil
 	}
@@ -255,7 +267,7 @@ func genericSwitchServers(src any, mc contract.MeasurementContext) []contract.Cl
 	if !ok {
 		return nil
 	}
-	srv, err := switchserver.New(switchConfig(mc.EndpointID, s))
+	srv, err := switchserver.New(switchConfig(version(mc), mc.EndpointID, s))
 	if err != nil {
 		// switchConfig only builds selections inside the model.
 		return nil
@@ -270,7 +282,7 @@ func genericSwitchServers(src any, mc contract.MeasurementContext) []contract.Cl
 // with AS, which makes it mandatory ("AS, [MS & MSR]", matter.js
 // switch.element.ts). Two positions at the least ("min 2"); the start
 // position is the source's live one, when it has one in range.
-func switchConfig(endpoint datatype.EndpointNumber, s switchserver.GenericSwitchSource) switchserver.Config {
+func switchConfig(p *schema.VersionProfile, endpoint datatype.EndpointNumber, s switchserver.GenericSwitchSource) switchserver.Config {
 	features := switchcluster.FeatureMomentarySwitch
 	action := false
 	if a, ok := s.(switchserver.GenericSwitchActionSource); ok && a.MatterSwitchActionSwitch() {
@@ -290,7 +302,7 @@ func switchConfig(endpoint datatype.EndpointNumber, s switchserver.GenericSwitch
 		features |= switchcluster.FeatureMomentarySwitchMultiPress
 	}
 	n := max(s.MatterSwitchPositions(), 2)
-	cfg := switchserver.Config{Features: features, Endpoint: endpoint, NumberOfPositions: n, MultiPressMax: multiPressMax}
+	cfg := switchserver.Config{Version: p, Features: features, Endpoint: endpoint, NumberOfPositions: n, MultiPressMax: multiPressMax}
 	if p, ok := s.(switchserver.GenericSwitchPositionSource); ok && p.MatterSwitchCurrentPosition() < n {
 		cfg.CurrentPosition = p.MatterSwitchCurrentPosition()
 	}
@@ -303,22 +315,22 @@ func switchConfig(endpoint datatype.EndpointNumber, s switchserver.GenericSwitch
 // ElectricalEnergyMeasurement joins only when the channel actually
 // reports a counter, since conformance O.a+ requires at least one of the
 // two measurement clusters, not both.
-func electricalSensorServers(src any, _ contract.MeasurementContext) []contract.ClusterServer {
+func electricalSensorServers(src any, mc contract.MeasurementContext) []contract.ClusterServer {
 	r, ok := src.(ElectricalReadingsSource)
 	if !ok {
 		return nil
 	}
-	power, err := NewElectricalPower(ElectricalPowerConfig{Source: r, Readings: r})
+	power, err := NewElectricalPower(ElectricalPowerConfig{Version: version(mc), Source: r, Readings: r})
 	if err != nil {
 		return nil
 	}
-	topology, err := NewPowerTopology(PowerTopologyConfig{})
+	topology, err := NewPowerTopology(PowerTopologyConfig{Version: version(mc)})
 	if err != nil {
 		return nil
 	}
 	servers := []contract.ClusterServer{power, topology}
 	if r.HasEnergy() {
-		energy, err := NewElectricalEnergy(ElectricalEnergyConfig{Source: energyOf{r}})
+		energy, err := NewElectricalEnergy(ElectricalEnergyConfig{Version: version(mc), Source: energyOf{r}})
 		if err != nil {
 			return nil
 		}

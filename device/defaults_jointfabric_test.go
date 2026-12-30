@@ -11,6 +11,7 @@ import (
 	jfadef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
 	dsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -71,7 +72,7 @@ type fakeAdministratorPort struct{}
 func (fakeAdministratorPort) IcacCsr(context.Context) ([]byte, error) { return nil, nil }
 
 func jointFabricDevice() (*Device, error) {
-	return newWith(JointFabricAdministratorType(), testOptions("jfa"),
+	return newWith(JointFabricAdministratorType(versiontest.Profile()), testOptions("jfa"),
 		dsdef.Declare{Sync: fakeDatastoreSync{}}, jfadef.Declare{AdministratorPort: fakeAdministratorPort{}})
 }
 
@@ -93,7 +94,7 @@ func jointFabricCases() []struct {
 // TestJointFabricKit: without the ports the generated servers stay; with
 // them the kit's, the Administrator on the endpoint's Datastore.
 func TestJointFabricKit(t *testing.T) {
-	plain, err := newWith(JointFabricAdministratorType(), testOptions("jfa-plain"))
+	plain, err := newWith(JointFabricAdministratorType(versiontest.Profile()), testOptions("jfa-plain"))
 	if err != nil {
 		t.Fatal(err)
 	}

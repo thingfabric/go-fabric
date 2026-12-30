@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -68,7 +69,7 @@ func noMatchPathsW2B2b(n int) []im.ConcreteAttributePath {
 func senderlessBridgeW2B2b(t *testing.T) (*Bridge, *subscription.Manager) {
 	t.Helper()
 	b := newStartedBridge(t)
-	mgr := subscription.NewManager(subscription.Config{}, nil)
+	mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 	b.AttachSubscriptionManager(mgr)
 	mgr.SetReportSender(nil)
 	return b, mgr
@@ -148,7 +149,7 @@ func TestSubscribeBeyondTheChunkWaitBoundIsBusyW2B2b(t *testing.T) {
 // controller retries over MRP).
 func TestSubscribeWithoutDispatcherSendsNothingW2B2b(t *testing.T) {
 	t.Parallel()
-	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -207,7 +208,7 @@ func TestRejectSubscribeStatusDischargesTheOwedAckW2B2b(t *testing.T) {
 // subscription after the manager was detached does nothing.
 func TestAbandonPrimingSubscriptionWithoutManagerW2B2b(t *testing.T) {
 	t.Parallel()
-	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -218,7 +219,7 @@ func TestAbandonPrimingSubscriptionWithoutManagerW2B2b(t *testing.T) {
 // names no peer falls back as one with none recorded.
 func TestCurrentPeerAddrSkipsANilRouteW2B2b(t *testing.T) {
 	t.Parallel()
-	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -237,7 +238,7 @@ func TestSubscribeAtQuotaMatchingNothingEvictsNobodyW2B2b(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		mgr := subscription.NewManager(subscription.Config{MaxSubscriptionsPerFabric: 1}, nil)
+		mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile(), MaxSubscriptionsPerFabric: 1}, nil)
 		b.AttachSubscriptionManager(mgr)
 		oldest, err := mgr.Subscribe(subscription.SubscribeArgs{
 			FabricIndex: 0, PeerNodeID: 0x5A5A, SessionID: 0, MaxIntervalCeiling: 60,
@@ -287,7 +288,7 @@ func TestSubscribeResponseNotSentAbandonsTheSubscriptionW2B2b(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newACLTestBridge(t, &aclStoreFake{})
-		mgr := subscription.NewManager(subscription.Config{}, nil)
+		mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 		b.AttachSubscriptionManager(mgr)
 		attachPASETestPeer(t, b)
 		const exchange = 0x4600

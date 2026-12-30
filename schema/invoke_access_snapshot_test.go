@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/parity"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // snapshotRequestAccess is one request command of parity/schema.json with
@@ -106,7 +106,7 @@ func TestFabricScopedInvokeMatchesSnapshot(t *testing.T) {
 		total += len(want[cluster])
 		for id := range uint32(0x100) {
 			cmd, scoped := want[cluster][id]
-			if got := schema.IsFabricScopedInvoke(datatype.ClusterID(cluster), datatype.CommandID(id)); got != scoped {
+			if got := versiontest.Profile().IsFabricScopedInvoke(datatype.ClusterID(cluster), datatype.CommandID(id)); got != scoped {
 				t.Errorf("%s (0x%04X) command 0x%02X %s: IsFabricScopedInvoke = %v, snapshot fabric-scoped = %v", name, cluster, id, cmd, got, scoped)
 			}
 		}
@@ -134,7 +134,7 @@ func TestInvokePrivilegeMatchesSnapshot(t *testing.T) {
 		if want > datatype.PrivilegeOperate {
 			elevated++
 		}
-		if got := schema.InvokePrivilege(r.cluster, r.command); got != want {
+		if got := versiontest.Profile().InvokePrivilege(r.cluster, r.command); got != want {
 			t.Errorf("%s (0x%04X) command 0x%02X %s: InvokePrivilege = %d, snapshot writePriv %q = %d", r.clusterName, r.cluster, r.command, r.name, got, r.writePriv, want)
 		}
 	}

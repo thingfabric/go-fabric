@@ -10,7 +10,9 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // The composite device types pass the node's strict device-type
@@ -20,7 +22,9 @@ import (
 // them (FloodlightCamera, StandardDeviceTypeCorpusTest.ts:328-332, and
 // VideoDoorbell, StandardDeviceTypeCorpusTest.ts:355-359).
 func TestCompositeDeviceTypesValidate(t *testing.T) {
-	opts := func(key string) device.Options { return device.Options{StableKey: endpoint.StringKey(key), Name: key} }
+	opts := func(key string) device.Options {
+		return device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey(key), Name: key}
+	}
 	must := func(err error) {
 		t.Helper()
 		if err != nil {
@@ -62,7 +66,7 @@ func TestCompositeDeviceTypesValidate(t *testing.T) {
 
 	// The bare composite, without its components, carries the violations
 	// matter.js pins for it.
-	bare, err := device.New(context.Background(), device.VideoDoorbellType(), opts("bare"))
+	bare, err := device.New(context.Background(), device.VideoDoorbellType(versiontest.Profile()), opts("bare"))
 	must(err)
 	site2, lg2 := loggingSite(t)
 	_ = site2.AddDevice(fabrictest.Topology{Bridged: []node.Endpoint{bare}})

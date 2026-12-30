@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package ambientcontextsensing
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0431
 	Name                         = "AmbientContextSensing"
-	Revision  uint16             = 1
 )
 
 // Attribute ids.
@@ -110,10 +110,14 @@ func (v AmbientContextTypeStruct) Clone() AmbientContextTypeStruct {
 	return c
 }
 
-// AmbientContextTypeStructDef describes AmbientContextTypeStruct.
-var AmbientContextTypeStructDef = &spec.Struct{Name: "AmbientContextTypeStruct", Fields: []spec.Field{
-	{ID: 0, Name: "AmbientContextSensed", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "semtag", Kind: spec.KindStruct, Struct: SemtagDef}}}, Conformance: schema.Conformance{Text: "P, M", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfMandatory}}}, Constraint: spec.Constraint{Text: "max 2", Max: &spec.Bound{Int: 2}}},
+var defAmbientContextTypeStruct = &spec.Struct{Name: "AmbientContextTypeStruct", Fields: []spec.Field{
+	{ID: 0, Name: "AmbientContextSensed", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "semtag", Kind: spec.KindStruct, Struct: defSemtag}}}, Conformance: schema.Conformance{Text: "P, M", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfMandatory}}}, Constraint: spec.Constraint{Text: "max 2", Max: &spec.Bound{Int: 2}}},
 }}
+
+// AmbientContextTypeStructDef describes AmbientContextTypeStruct in the Matter version of p.
+func AmbientContextTypeStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defAmbientContextTypeStruct, defAmbientContextTypeStruct)
+}
 
 // Semtag is the semtag struct.
 type Semtag struct {
@@ -158,13 +162,15 @@ func (v Semtag) Clone() Semtag {
 	return c
 }
 
-// SemtagDef describes semtag.
-var SemtagDef = &spec.Struct{Name: "semtag", Fields: []spec.Field{
+var defSemtag = &spec.Struct{Name: "semtag", Fields: []spec.Field{
 	{ID: 0, Name: "MfgCode", Type: spec.Type{Name: "vendor-id", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
-	{ID: 1, Name: "NamespaceId", Type: spec.Type{Name: "namespace", Kind: spec.KindEnum, Bits: 8, Enum: NamespaceDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "NamespaceId", Type: spec.Type{Name: "namespace", Kind: spec.KindEnum, Bits: 8, Enum: defNamespace}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 2, Name: "Tag", Type: spec.Type{Name: "tag", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 3, Name: "Label", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}, Default: spec.NullDefault{}},
 }}
+
+// SemtagDef describes semtag in the Matter version of p.
+func SemtagDef(p *schema.VersionProfile) *spec.Struct { return byVersion(p, defSemtag, defSemtag) }
 
 // Namespace is the namespace enum8.
 type Namespace uint8
@@ -201,8 +207,7 @@ const (
 	NamespaceIdentifiedHumanActivity   Namespace = 75
 )
 
-// NamespaceDef describes namespace.
-var NamespaceDef = &spec.Enum{Name: "namespace", Bits: 8, Values: []spec.EnumValue{
+var defNamespace = &spec.Enum{Name: "namespace", Bits: 8, Values: []spec.EnumValue{
 	{Value: 1, Name: "CommonClosure"},
 	{Value: 2, Name: "CommonCompassDirection"},
 	{Value: 3, Name: "CommonCompassLocation"},
@@ -232,6 +237,11 @@ var NamespaceDef = &spec.Enum{Name: "namespace", Bits: 8, Values: []spec.EnumVal
 	{Value: 74, Name: "IdentifiedSound"},
 	{Value: 75, Name: "IdentifiedHumanActivity"},
 }}
+
+// NamespaceDef describes namespace in the Matter version of p.
+func NamespaceDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defNamespace, defNamespace)
+}
 
 // HoldTimeLimitsStruct is the HoldTimeLimitsStruct struct.
 type HoldTimeLimitsStruct struct {
@@ -287,12 +297,16 @@ func (v HoldTimeLimitsStruct) Clone() HoldTimeLimitsStruct {
 	return c
 }
 
-// HoldTimeLimitsStructDef describes HoldTimeLimitsStruct.
-var HoldTimeLimitsStructDef = &spec.Struct{Name: "HoldTimeLimitsStruct", Fields: []spec.Field{
+var defHoldTimeLimitsStruct = &spec.Struct{Name: "HoldTimeLimitsStruct", Fields: []spec.Field{
 	{ID: 0, Name: "HoldTimeMin", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "P, M", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfMandatory}}}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 	{ID: 1, Name: "HoldTimeMax", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "P, M", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfMandatory}}}, Constraint: spec.Constraint{Text: "min maxOf(holdTimeMin, 10)", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundMax, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "holdTimeMin"}, {Op: spec.BoundNumber, Num: 10}}}}}},
 	{ID: 2, Name: "HoldTimeDefault", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "P, M", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfMandatory}}}, Constraint: spec.Constraint{Text: "holdTimeMin to holdTimeMax", Min: &spec.Bound{Ref: "holdTimeMin"}, Max: &spec.Bound{Ref: "holdTimeMax"}}},
 }}
+
+// HoldTimeLimitsStructDef describes HoldTimeLimitsStruct in the Matter version of p.
+func HoldTimeLimitsStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defHoldTimeLimitsStruct, defHoldTimeLimitsStruct)
+}
 
 // ObjectCountConfigStruct is the ObjectCountConfigStruct struct.
 type ObjectCountConfigStruct struct {
@@ -338,11 +352,15 @@ func (v ObjectCountConfigStruct) Clone() ObjectCountConfigStruct {
 	return c
 }
 
-// ObjectCountConfigStructDef describes ObjectCountConfigStruct.
-var ObjectCountConfigStructDef = &spec.Struct{Name: "ObjectCountConfigStruct", Fields: []spec.Field{
-	{ID: 0, Name: "CountingObject", Type: spec.Type{Name: "semtag", Kind: spec.KindStruct, Struct: SemtagDef}, Conformance: schema.Conformance{Text: "P, M", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfMandatory}}}},
+var defObjectCountConfigStruct = &spec.Struct{Name: "ObjectCountConfigStruct", Fields: []spec.Field{
+	{ID: 0, Name: "CountingObject", Type: spec.Type{Name: "semtag", Kind: spec.KindStruct, Struct: defSemtag}, Conformance: schema.Conformance{Text: "P, M", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfMandatory}}}},
 	{ID: 1, Name: "ObjectCountThreshold", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "P, M", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfMandatory}}}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 }}
+
+// ObjectCountConfigStructDef describes ObjectCountConfigStruct in the Matter version of p.
+func ObjectCountConfigStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defObjectCountConfigStruct, defObjectCountConfigStruct)
+}
 
 // PredictedActivityStruct is the PredictedActivityStruct struct.
 type PredictedActivityStruct struct {
@@ -437,15 +455,19 @@ func (v PredictedActivityStruct) Clone() PredictedActivityStruct {
 	return c
 }
 
-// PredictedActivityStructDef describes PredictedActivityStruct.
-var PredictedActivityStructDef = &spec.Struct{Name: "PredictedActivityStruct", Fields: []spec.Field{
+var defPredictedActivityStruct = &spec.Struct{Name: "PredictedActivityStruct", Fields: []spec.Field{
 	{ID: 0, Name: "StartTimestamp", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "P, M", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfMandatory}}}, Constraint: spec.Constraint{Text: "max endTimestamp - 1", Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundSub, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "endTimestamp"}, {Op: spec.BoundNumber, Num: 1}}}}}},
 	{ID: 1, Name: "EndTimestamp", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "P, M", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfMandatory}}}, Constraint: spec.Constraint{Text: "min startTimestamp + 1", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundAdd, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "startTimestamp"}, {Op: spec.BoundNumber, Num: 1}}}}}},
-	{ID: 2, Name: "AmbientContextType", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "semtag", Kind: spec.KindStruct, Struct: SemtagDef}}}, Conformance: schema.Conformance{Text: "P, HA | OI | AUD", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfName, Name: "HA"}, {Op: schema.ConfName, Name: "OI"}}}, {Op: schema.ConfName, Name: "AUD"}}}}}, Constraint: spec.Constraint{Text: "max 100", Max: &spec.Bound{Int: 100}}},
+	{ID: 2, Name: "AmbientContextType", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "semtag", Kind: spec.KindStruct, Struct: defSemtag}}}, Conformance: schema.Conformance{Text: "P, HA | OI | AUD", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfName, Name: "HA"}, {Op: schema.ConfName, Name: "OI"}}}, {Op: schema.ConfName, Name: "AUD"}}}}}, Constraint: spec.Constraint{Text: "max 100", Max: &spec.Bound{Int: 100}}},
 	{ID: 3, Name: "CrowdDetected", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "P, OC", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfName, Name: "OC"}}}},
 	{ID: 4, Name: "CrowdCount", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "P, [OC]", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "OC"}}}}}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 	{ID: 5, Name: "Confidence", Type: spec.Type{Name: "percent", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "P, M", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfMandatory}}}, Constraint: spec.Constraint{Text: "max 100", Max: &spec.Bound{Int: 100}}},
 }}
+
+// PredictedActivityStructDef describes PredictedActivityStruct in the Matter version of p.
+func PredictedActivityStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defPredictedActivityStruct, defPredictedActivityStruct)
+}
 
 // AmbientContextDetectStartedEvent is the AmbientContextDetectStarted event payload.
 type AmbientContextDetectStartedEvent struct {
@@ -576,9 +598,8 @@ func decodeAttrPredictedActivity(n spec.Node) (any, error) {
 	return spec.List[PredictedActivityStruct](v), err
 }
 
-// Definition is the AmbientContextSensing cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 1,
 	Features: []spec.Feature{
 		{Name: "HA", Title: "HumanActivity", Bit: 0, Conformance: schema.Conformance{Text: "P, O.a+", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}}}},
 		{Name: "OC", Title: "ObjectCounting", Bit: 1, Conformance: schema.Conformance{Text: "P, O.a+", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}}}},
@@ -607,7 +628,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrAmbientContextType, Name: "AmbientContextType",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AmbientContextTypeStruct", Kind: spec.KindStruct, Struct: AmbientContextTypeStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AmbientContextTypeStruct", Kind: spec.KindStruct, Struct: defAmbientContextTypeStruct}}},
 			Conformance: schema.Conformance{Text: "P, HA | OI | AUD", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfName, Name: "HA"}, {Op: schema.ConfName, Name: "OI"}}}, {Op: schema.ConfName, Name: "AUD"}}}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "1 to simultaneousDetectionLimit", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "simultaneousDetectionLimit"}},
@@ -615,7 +636,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrAmbientContextTypeSupported, Name: "AmbientContextTypeSupported",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "semtag", Kind: spec.KindStruct, Struct: SemtagDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "semtag", Kind: spec.KindStruct, Struct: defSemtag}}},
 			Conformance: schema.Conformance{Text: "P, HA | OI | AUD", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfName, Name: "HA"}, {Op: schema.ConfName, Name: "OI"}}}, {Op: schema.ConfName, Name: "AUD"}}}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 50", Max: &spec.Bound{Int: 50}},
@@ -629,7 +650,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrObjectCountConfig, Name: "ObjectCountConfig",
-			Type:        spec.Type{Name: "ObjectCountConfigStruct", Kind: spec.KindStruct, Struct: ObjectCountConfigStructDef},
+			Type:        spec.Type{Name: "ObjectCountConfigStruct", Kind: spec.KindStruct, Struct: defObjectCountConfigStruct},
 			Conformance: schema.Conformance{Text: "P, OC & OI", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "OC"}, {Op: schema.ConfName, Name: "OI"}}}}},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -661,7 +682,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrHoldTimeLimits, Name: "HoldTimeLimits",
-			Type:        spec.Type{Name: "HoldTimeLimitsStruct", Kind: spec.KindStruct, Struct: HoldTimeLimitsStructDef},
+			Type:        spec.Type{Name: "HoldTimeLimitsStruct", Kind: spec.KindStruct, Struct: defHoldTimeLimitsStruct},
 			Conformance: schema.Conformance{Text: "P, M", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfMandatory}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -669,7 +690,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrPredictedActivity, Name: "PredictedActivity",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "PredictedActivityStruct", Kind: spec.KindStruct, Struct: PredictedActivityStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "PredictedActivityStruct", Kind: spec.KindStruct, Struct: defPredictedActivityStruct}}},
 			Conformance: schema.Conformance{Text: "P, PRED", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfName, Name: "PRED"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 20", Max: &spec.Bound{Int: 20}},
@@ -682,7 +703,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "P, HA | OI | AUD | OC & OI", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfName, Name: "HA"}, {Op: schema.ConfName, Name: "OI"}}}, {Op: schema.ConfName, Name: "AUD"}}}, {Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "OC"}, {Op: schema.ConfName, Name: "OI"}}}}}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "AmbientContextDetected", Type: spec.Type{Name: "AmbientContextTypeStruct", Kind: spec.KindStruct, Struct: AmbientContextTypeStructDef}, Conformance: schema.Conformance{Text: "P, HA | OI | OC | AUD", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfName, Name: "HA"}, {Op: schema.ConfName, Name: "OI"}}}, {Op: schema.ConfName, Name: "OC"}}}, {Op: schema.ConfName, Name: "AUD"}}}}}},
+				{ID: 0, Name: "AmbientContextDetected", Type: spec.Type{Name: "AmbientContextTypeStruct", Kind: spec.KindStruct, Struct: defAmbientContextTypeStruct}, Conformance: schema.Conformance{Text: "P, HA | OI | OC | AUD", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfName, Name: "HA"}, {Op: schema.ConfName, Name: "OI"}}}, {Op: schema.ConfName, Name: "OC"}}}, {Op: schema.ConfName, Name: "AUD"}}}}}},
 				{ID: 1, Name: "ObjectCountThresholdReached", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "P, OC & OI", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "OC"}, {Op: schema.ConfName, Name: "OI"}}}}}},
 				{ID: 2, Name: "ObjectCount", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "P, [OC & OI]", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "OC"}, {Op: schema.ConfName, Name: "OI"}}}}}}}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}, Default: spec.NullDefault{}},
 			},
@@ -701,4 +722,19 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the AmbientContextSensing cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		at = atV1_6
+	case "1.7":
+		at = atV1_7
+	}
+	return at
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

@@ -46,7 +46,7 @@ func TestElementNamesMatchSnapshot(t *testing.T) {
 	for _, c := range snap.Clusters {
 		for _, a := range c.Attributes {
 			attrs++
-			if got, ok := AttributeName(datatype.ClusterID(c.ID), datatype.AttributeID(a.ID)); !ok || got != a.Name {
+			if got, ok := served().AttributeName(datatype.ClusterID(c.ID), datatype.AttributeID(a.ID)); !ok || got != a.Name {
 				t.Errorf("%s attribute 0x%04X: %q %v, want %q", c.Name, a.ID, got, ok, a.Name)
 			}
 		}
@@ -55,13 +55,13 @@ func TestElementNamesMatchSnapshot(t *testing.T) {
 			if m.Effective != nil && m.Effective.Direction != "" {
 				dir = m.Effective.Direction
 			}
-			lookup := CommandName
+			lookup := served().CommandName
 			switch dir {
 			case "request":
 				reqs++
 			case "response":
 				resps++
-				lookup = ResponseCommandName
+				lookup = served().ResponseCommandName
 			default:
 				t.Errorf("%s command %s has no direction", c.Name, m.Name)
 				continue
@@ -72,7 +72,7 @@ func TestElementNamesMatchSnapshot(t *testing.T) {
 		}
 		for _, e := range c.Events {
 			events++
-			if got, ok := EventName(datatype.ClusterID(c.ID), datatype.EventID(e.ID)); !ok || got != e.Name {
+			if got, ok := served().EventName(datatype.ClusterID(c.ID), datatype.EventID(e.ID)); !ok || got != e.Name {
 				t.Errorf("%s event 0x%02X: %q %v, want %q", c.Name, e.ID, got, ok, e.Name)
 			}
 		}
@@ -81,7 +81,7 @@ func TestElementNamesMatchSnapshot(t *testing.T) {
 				continue
 			}
 			found := false
-			for _, cf := range ClusterFeatures(datatype.ClusterID(c.ID)) {
+			for _, cf := range served().ClusterFeatures(datatype.ClusterID(c.ID)) {
 				if int(cf.Bit) == *f.Bit {
 					found = true
 					if cf.Name != f.Name || cf.Title != f.Effective.Title {
@@ -109,35 +109,35 @@ func TestElementNameLookups(t *testing.T) {
 		got  func() (string, bool)
 		want string
 	}{
-		{func() (string, bool) { return AttributeName(0x0006, 0x0000) }, "OnOff"},
-		{func() (string, bool) { return AttributeName(0x0006, 0xFFFB) }, "AttributeList"},
-		{func() (string, bool) { return AttributeName(0xFFF1FC00, 0xFFF9) }, "AcceptedCommandList"},
-		{func() (string, bool) { return AttributeName(0x001D, 0x0004) }, "TagList"},
-		{func() (string, bool) { return CommandName(0x0006, 0x02) }, "Toggle"},
+		{func() (string, bool) { return served().AttributeName(0x0006, 0x0000) }, "OnOff"},
+		{func() (string, bool) { return served().AttributeName(0x0006, 0xFFFB) }, "AttributeList"},
+		{func() (string, bool) { return served().AttributeName(0xFFF1FC00, 0xFFF9) }, "AcceptedCommandList"},
+		{func() (string, bool) { return served().AttributeName(0x001D, 0x0004) }, "TagList"},
+		{func() (string, bool) { return served().CommandName(0x0006, 0x02) }, "Toggle"},
 		// DoorLock GetWeekDaySchedule and its response share id 0x0C.
-		{func() (string, bool) { return CommandName(0x0101, 0x0C) }, "GetWeekDaySchedule"},
-		{func() (string, bool) { return ResponseCommandName(0x0101, 0x0C) }, "GetWeekDayScheduleResponse"},
+		{func() (string, bool) { return served().CommandName(0x0101, 0x0C) }, "GetWeekDaySchedule"},
+		{func() (string, bool) { return served().ResponseCommandName(0x0101, 0x0C) }, "GetWeekDayScheduleResponse"},
 		// A derived cluster's override inherits its base's direction.
-		{func() (string, bool) { return ResponseCommandName(0x0061, 0x04) }, "OperationalCommandResponse"},
-		{func() (string, bool) { return EventName(0x0028, 0x00) }, "StartUp"},
+		{func() (string, bool) { return served().ResponseCommandName(0x0061, 0x04) }, "OperationalCommandResponse"},
+		{func() (string, bool) { return served().EventName(0x0028, 0x00) }, "StartUp"},
 	} {
 		if got, ok := c.got(); !ok || got != c.want {
 			t.Errorf("got %q %v, want %q", got, ok, c.want)
 		}
 	}
-	if _, ok := AttributeName(0x0006, 0x7777); ok {
+	if _, ok := served().AttributeName(0x0006, 0x7777); ok {
 		t.Error("an unknown attribute is named")
 	}
-	if _, ok := CommandName(0x0006, 0x77); ok {
+	if _, ok := served().CommandName(0x0006, 0x77); ok {
 		t.Error("an unknown command is named")
 	}
-	if _, ok := ResponseCommandName(0x0006, 0x00); ok {
+	if _, ok := served().ResponseCommandName(0x0006, 0x00); ok {
 		t.Error("OnOff's Off is named a response")
 	}
-	if _, ok := EventName(0xFFFF, 0); ok {
+	if _, ok := served().EventName(0xFFFF, 0); ok {
 		t.Error("an event of an unknown cluster is named")
 	}
-	if fs := ClusterFeatures(0x0006); len(fs) == 0 || fs[0].Title != "Lighting" {
+	if fs := served().ClusterFeatures(0x0006); len(fs) == 0 || fs[0].Title != "Lighting" {
 		t.Errorf("OnOff features = %v, want LT titled Lighting", fs)
 	}
 }

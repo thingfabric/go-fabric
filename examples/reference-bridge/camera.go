@@ -524,8 +524,7 @@ func (c *demoCamera) build(ctx context.Context) error {
 }
 
 func (c *demoCamera) options(key, name string) device.Options {
-	o := bridged(key, name)
-	o.Surface = c.surface
+	o := bridged(c.surface, key, name)
 	o.Logger = c.logger // the daemon's logger; the provider's signal lines among them (#596 B)
 	return o
 }

@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store/memstore"
 	"thingfabric.dev/go-fabric/surface"
@@ -41,12 +42,12 @@ func TestNoAttributeReadableBelowItsReadPrivilege(t *testing.T) {
 	}
 	// The terms and conditions are an "Ahead of matter.js" row a host
 	// enables (ADR 0030); their attributes read at Administer.
-	cfg.Surface = surface.Policies{Extensions: surface.NewExtensions("BD-chip-GeneralCommissioning-TermsAndConditions")}
+	cfg.Surface = surface.Policies{Version: surface.Matter16, Extensions: surface.NewExtensions("BD-chip-GeneralCommissioning-TermsAndConditions")}
 	cfg.Commissioning.TermsAndConditions = &node.TermsAndConditions{Version: 3, Acknowledgements: 1}
 	n := newNode(t, cfg)
 	ctx := t.Context()
 	added, refused := 0, 0
-	for _, ty := range device.Types() {
+	for _, ty := range device.Types(versiontest.Profile()) {
 		dev, err := device.New(context.Background(), ty, device.Options{StableKey: endpoint.StringKey("read:" + ty.Name), Name: ty.Name, Logger: slog.New(slog.DiscardHandler), Surface: cfg.Surface})
 		if err != nil {
 			refused++ // a type whose defaults need the host's declarations

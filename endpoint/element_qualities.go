@@ -4,7 +4,6 @@
 package endpoint
 
 import (
-	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -31,8 +30,8 @@ func (*TopologyDispatcher) DiagnosticsCluster(cluster datatype.ClusterID) bool {
 // AttributeFixed implements [im.ElementQualities] from the cluster's registered
 // definition (spec.Quality.Fixed, matter.js effectiveQuality.fixed). A cluster
 // without one has no Fixed attribute beyond the global ones im knows.
-func (*TopologyDispatcher) AttributeFixed(cluster datatype.ClusterID, attribute datatype.AttributeID) bool {
-	def := spec.Lookup(cluster)
+func (d *TopologyDispatcher) AttributeFixed(cluster datatype.ClusterID, attribute datatype.AttributeID) bool {
+	def := d.definitions().Cluster(cluster)
 	if def == nil {
 		return false
 	}

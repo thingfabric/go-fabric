@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -108,7 +109,7 @@ func ssEventReport(t *testing.T, id uint32, more, suppress bool, numbers ...uint
 		})
 	}
 	return encode(t, func(e *tlv.Encoder) {
-		rd.MarshalTLV(e, func(*tlv.Encoder, tlv.Tag, im.AttributeValue) error { return nil })
+		rd.MarshalTLV(e, versiontest.IM(), func(*tlv.Encoder, tlv.Tag, im.AttributeValue) error { return nil })
 	})
 }
 

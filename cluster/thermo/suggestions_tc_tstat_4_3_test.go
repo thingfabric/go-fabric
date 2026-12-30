@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
@@ -41,7 +42,7 @@ var (
 // of the harness's thermostat besides (TC_TSTAT_4_3 needs two), the hold
 // served (its steps 7a-7c), and the Matter time of clk.
 func tsuggestConfig(clk *suggestClock, edit ...func(*thermo.ThermostatConfig)) thermo.ThermostatConfig {
-	cfg := thermo.DefaultThermostatConfig()
+	cfg := thermo.DefaultThermostatConfig(versiontest.Profile())
 	cfg.Features = tdef.FeatureHeating | tdef.FeatureCooling | tdef.FeaturePresets | tdef.FeatureThermostatSuggestions
 	cfg.NumberOfPresets = 5
 	cfg.PresetTypes = []tdef.PresetTypeStruct{

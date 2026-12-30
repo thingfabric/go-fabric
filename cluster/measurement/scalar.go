@@ -14,6 +14,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // ErrNoSource is a constructor's refusal of a configuration without the
@@ -28,9 +30,18 @@ type readOnly struct {
 	moving   []datatype.AttributeID
 }
 
-// readOnlyServer is the common part over elements; of moving, the
-// attributes a change of the source changes, those elements serves are
+// boundServer is the common part over what bound holds in p's version; of
+// moving, the attributes a change of the source changes, those it serves are
 // reported.
+func boundServer(p *schema.VersionProfile, bound elements, moving ...datatype.AttributeID) (*readOnly, error) {
+	inst, err := bound.At(p)
+	if err != nil {
+		return nil, err
+	}
+	return readOnlyServer(inst, moving...), nil
+}
+
+// readOnlyServer is a server over elements; moving as in [boundServer].
 func readOnlyServer(elements *specserver.Elements, moving ...datatype.AttributeID) *readOnly {
 	r := &readOnly{elements: elements}
 	for _, id := range moving {
@@ -86,11 +97,15 @@ type scale struct {
 	wire            func(reading float64) any
 }
 
-func newScalar(elements *specserver.Elements, src contract.FloatMeasurementSource, s scale) (scalarServer, error) {
+func newScalar(p *schema.VersionProfile, bound elements, src contract.FloatMeasurementSource, s scale) (scalarServer, error) {
 	if src == nil {
 		return scalarServer{}, ErrNoSource
 	}
-	return scalarServer{readOnly: readOnlyServer(elements, attrMeasuredValue), src: src, scale: s}, nil
+	inst, err := bound.At(p)
+	if err != nil {
+		return scalarServer{}, err
+	}
+	return scalarServer{readOnly: readOnlyServer(inst, attrMeasuredValue), src: src, scale: s}, nil
 }
 
 // OnMatterValueChanged implements [contract.ChangeNotifier] by forwarding
@@ -200,6 +215,9 @@ type TemperatureServer struct{ scalarServer }
 
 // TemperatureConfig carries the construction parameters of [NewTemperature].
 type TemperatureConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Source is the reading the server projects.
 	Source contract.FloatMeasurementSource
 }
@@ -207,7 +225,10 @@ type TemperatureConfig struct {
 // NewTemperature is a TemperatureServer over cfg.Source; [ErrNoSource]
 // without one.
 func NewTemperature(cfg TemperatureConfig) (*TemperatureServer, error) {
-	s, err := newScalar(tempInst, cfg.Source, scale{
+	if err := versiondef.Check(cfg.Version, "measurement.TemperatureConfig"); err != nil {
+		return nil, err
+	}
+	s, err := newScalar(cfg.Version, tempInst, cfg.Source, scale{
 		lowest: temperatureMin, highest: temperatureMax,
 		// The one encoder the thermostat attributes share with this cluster.
 		wire: func(celsius float64) any { return thermostatdef.CelsiusToInt16(celsius) },
@@ -229,6 +250,9 @@ type HumidityServer struct{ scalarServer }
 
 // HumidityConfig carries the construction parameters of [NewHumidity].
 type HumidityConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Source is the reading the server projects.
 	Source contract.FloatMeasurementSource
 }
@@ -236,7 +260,10 @@ type HumidityConfig struct {
 // NewHumidity is a HumidityServer over cfg.Source; [ErrNoSource] without
 // one.
 func NewHumidity(cfg HumidityConfig) (*HumidityServer, error) {
-	s, err := newScalar(humidityInst, cfg.Source, scale{
+	if err := versiondef.Check(cfg.Version, "measurement.HumidityConfig"); err != nil {
+		return nil, err
+	}
+	s, err := newScalar(cfg.Version, humidityInst, cfg.Source, scale{
 		lowest: humidityMin, highest: humidityMax,
 		wire: func(percent float64) any { return boundedUint16(percent*100, humidityMin, humidityMax) },
 	})
@@ -256,6 +283,9 @@ type IlluminanceServer struct{ scalarServer }
 
 // IlluminanceConfig carries the construction parameters of [NewIlluminance].
 type IlluminanceConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Source is the reading the server projects.
 	Source contract.FloatMeasurementSource
 }
@@ -263,7 +293,10 @@ type IlluminanceConfig struct {
 // NewIlluminance is an IlluminanceServer over cfg.Source; [ErrNoSource]
 // without one.
 func NewIlluminance(cfg IlluminanceConfig) (*IlluminanceServer, error) {
-	s, err := newScalar(illuminanceInst, cfg.Source, scale{
+	if err := versiondef.Check(cfg.Version, "measurement.IlluminanceConfig"); err != nil {
+		return nil, err
+	}
+	s, err := newScalar(cfg.Version, illuminanceInst, cfg.Source, scale{
 		lowest: illuminanceMin, highest: illuminanceMax,
 		wire: func(lux float64) any {
 			return boundedUint16(10000*math.Log10(max(lux, 1))+1, illuminanceMin, illuminanceMax)
@@ -294,6 +327,9 @@ type PressureServer struct{ scalarServer }
 
 // PressureConfig carries the construction parameters of [NewPressure].
 type PressureConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Source is the reading the server projects.
 	Source contract.FloatMeasurementSource
 }
@@ -301,7 +337,10 @@ type PressureConfig struct {
 // NewPressure is a PressureServer over cfg.Source; [ErrNoSource] without
 // one.
 func NewPressure(cfg PressureConfig) (*PressureServer, error) {
-	s, err := newScalar(pressureInst, cfg.Source, scale{
+	if err := versiondef.Check(cfg.Version, "measurement.PressureConfig"); err != nil {
+		return nil, err
+	}
+	s, err := newScalar(cfg.Version, pressureInst, cfg.Source, scale{
 		lowest: pressureMin, highest: pressureMax,
 		wire: func(hPa float64) any {
 			return int16(boundedInt64(hPa, int64(pressureMin), int64(pressureMax))) //nolint:gosec // held to the range

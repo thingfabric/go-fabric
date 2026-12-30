@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/contract"
 
@@ -29,7 +30,7 @@ func TestACLWriteOfARemovedFabricStoresNothing(t *testing.T) {
 	if _, err := fs.AddFabric(ctx, mstore.FabricRecord{FabricID: 1}); err != nil {
 		t.Fatal(err)
 	}
-	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: fs})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: fs})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +86,7 @@ func TestACLExtensionWriteRefusedWhileItsLoadFailed(t *testing.T) {
 	}
 	st := &extLoadFailStore{fakeStore: fs}
 	st.fail.Store(true)
-	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: st})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +125,7 @@ func TestACLWriteOfAPendingFabricIsStored(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: fs})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: fs})
 	if err != nil {
 		t.Fatal(err)
 	}

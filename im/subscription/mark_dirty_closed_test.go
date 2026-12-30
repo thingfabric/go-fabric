@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestMarkDirtyAfterCloseIsIgnored: a change that reaches a subscription
@@ -17,7 +18,7 @@ import (
 func TestMarkDirtyAfterCloseIsIgnored(t *testing.T) {
 	t.Parallel()
 	path := im.ConcreteAttributePath{HasEndpoint: true, HasCluster: true, HasAttribute: true, Endpoint: 1, Cluster: 0x0006, Attribute: 0x0000}
-	m := newTestManager(Config{})
+	m := newTestManager(Config{Version: versiontest.Profile()})
 	sub, err := m.Subscribe(SubscribeArgs{
 		FabricIndex: 1, PeerNodeID: 1, SessionID: 1,
 		MinIntervalFloor: 0, MaxIntervalCeiling: 3600,

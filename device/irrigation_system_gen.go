@@ -14,40 +14,40 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// IrrigationSystem device type identity: 0x0040, revision 1.
-const (
-	IrrigationSystemID       datatype.DeviceTypeID = 0x0040
-	IrrigationSystemRevision uint16                = 1
-)
+// IrrigationSystemID is the id of the IrrigationSystem device type.
+const IrrigationSystemID datatype.DeviceTypeID = 0x0040
 
-// IrrigationSystemType returns the IrrigationSystem device type, matter.js's packages/node/src/devices/irrigation-system.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#irrigationsystem. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func IrrigationSystemType() *Type { return typeIrrigationSystem.clone() }
+// IrrigationSystemType returns the IrrigationSystem device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/irrigation-system.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#irrigationsystem. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func IrrigationSystemType(p *schema.VersionProfile) *Type { return typeAt(p, IrrigationSystemID) }
 
-// typeIrrigationSystem holds [IrrigationSystemType]'s cluster requirements.
-var typeIrrigationSystem = Type{
-	ID: IrrigationSystemID, Name: "IrrigationSystem", Revision: IrrigationSystemRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "O",
-			Definition: identifydef.Definition,
+// typeIrrigationSystem is [IrrigationSystemType] in Matter 1.6, 1.7: revision 1.
+func typeIrrigationSystem(p *schema.VersionProfile) Type {
+	return Type{
+		ID: IrrigationSystemID, Name: "IrrigationSystem", Revision: 1,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "O",
+				Definition: identifydef.Definition(p),
+			},
+			{
+				ID: 0x0060, Name: "OperationalState", Conformance: "O",
+				Definition: operationalstatedef.Definition(p),
+			},
+			{
+				ID: 0x0404, Name: "FlowMeasurement", Conformance: "O",
+				Definition: flowmeasurementdef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0060, Name: "OperationalState", Conformance: "O",
-			Definition: operationalstatedef.Definition,
+		Clients: []ClusterRequirement{
+			{
+				ID: 0x0404, Name: "FlowMeasurement", Conformance: "O",
+			},
 		},
-		{
-			ID: 0x0404, Name: "FlowMeasurement", Conformance: "O",
-			Definition: flowmeasurementdef.Definition,
-		},
-	},
-	Clients: []ClusterRequirement{
-		{
-			ID: 0x0404, Name: "FlowMeasurement", Conformance: "O",
-		},
-	},
+	}
 }
 
 // IrrigationSystem is an endpoint of the IrrigationSystem device type.

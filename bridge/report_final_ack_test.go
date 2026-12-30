@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -33,7 +34,7 @@ func TestReportStatusResponseAckedAtOnce(t *testing.T) {
 		const sessionID datatype.SessionID = 78
 		b, nw := newStartedBridgeNet(t)
 		b.AttachAckTracker(mrp.NewAckTracker(time.Hour))
-		mgr := subscription.NewManager(subscription.Config{}, nil)
+		mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 		b.AttachSubscriptionManager(mgr)
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
@@ -56,7 +57,7 @@ func TestReportStatusResponseAckedAtOnce(t *testing.T) {
 		if !ok || !proto.Initiator {
 			t.Fatalf("no bridge-initiated report reached the peer (%v, %+v)", ok, proto)
 		}
-		body, err := EncodeStatusResponse(im.StatusResponse{Status: contract.StatusSuccess})
+		body, err := EncodeStatusResponse(versiontest.IM(), im.StatusResponse{Status: contract.StatusSuccess})
 		if err != nil {
 			t.Fatal(err)
 		}

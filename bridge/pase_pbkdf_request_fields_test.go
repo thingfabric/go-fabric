@@ -93,7 +93,7 @@ func TestPaseAdapter_PBKDFParamRequestWithoutMandatoryFieldRejected(t *testing.T
 		return pbkdfRequestField{tag, func(enc *tlv.Encoder, tg tlv.Tag) { enc.PutInt(tg, 1) }}
 	}
 	adapter := func() *PaseAdapter {
-		a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
+		a := NewPaseAdapter(PaseConfig{SessionParameters: ownParameters(), Verifier: newVerifierFactory(t, nil)})
 		a.setPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
 		a.rand = fixedRandom{0x11}
 		return a

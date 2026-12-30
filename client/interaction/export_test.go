@@ -12,8 +12,11 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	clientpeer "thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -37,8 +40,8 @@ func FlushingBatches(c *Interaction) int { return int(c.flushing.Load()) }
 // snapshot carries the timed quality at the pin).
 func SetTimedWrite(cluster datatype.ClusterID, attribute datatype.AttributeID) (restore func()) {
 	prev := isTimedWrite
-	isTimedWrite = func(c datatype.ClusterID, a datatype.AttributeID) bool {
-		return (c == cluster && a == attribute) || prev(c, a)
+	isTimedWrite = func(p *schema.VersionProfile, c datatype.ClusterID, a datatype.AttributeID) bool {
+		return (c == cluster && a == attribute) || prev(p, c, a)
 	}
 	return func() { isTimedWrite = prev }
 }
@@ -110,7 +113,7 @@ func ReportChunkCharge(payload []byte) int {
 
 // InvokeChunkCharge is ReportChunkCharge for an InvokeResponse chunk.
 func InvokeChunkCharge(payload []byte) int {
-	resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(payload), readFields)
+	resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(payload), readFields(spec.DefinitionsOf(versiontest.Profile())))
 	if err != nil {
 		panic(err)
 	}

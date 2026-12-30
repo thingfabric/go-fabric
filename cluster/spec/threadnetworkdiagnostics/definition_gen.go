@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package threadnetworkdiagnostics
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0035
 	Name                         = "ThreadNetworkDiagnostics"
-	Revision  uint16             = 3
 )
 
 // Attribute ids.
@@ -133,11 +133,15 @@ const (
 	ConnectionStatusNotConnected ConnectionStatusEnum = 1 // M
 )
 
-// ConnectionStatusEnumDef describes ConnectionStatusEnum.
-var ConnectionStatusEnumDef = &spec.Enum{Name: "ConnectionStatusEnum", Bits: 8, Values: []spec.EnumValue{
+var defConnectionStatusEnum = &spec.Enum{Name: "ConnectionStatusEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Connected", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "NotConnected", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ConnectionStatusEnumDef describes ConnectionStatusEnum in the Matter version of p.
+func ConnectionStatusEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defConnectionStatusEnum, defConnectionStatusEnum)
+}
 
 // NeighborTableStruct is the NeighborTableStruct struct.
 type NeighborTableStruct struct {
@@ -197,8 +201,7 @@ func (v *NeighborTableStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// NeighborTableStructDef describes NeighborTableStruct.
-var NeighborTableStructDef = &spec.Struct{Name: "NeighborTableStruct", Fields: []spec.Field{
+var defNeighborTableStruct = &spec.Struct{Name: "NeighborTableStruct", Fields: []spec.Field{
 	{ID: 0, Name: "ExtAddress", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "Age", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 2, Name: "Rloc16", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -215,6 +218,11 @@ var NeighborTableStructDef = &spec.Struct{Name: "NeighborTableStruct", Fields: [
 	{ID: 13, Name: "IsChild", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
+// NeighborTableStructDef describes NeighborTableStruct in the Matter version of p.
+func NeighborTableStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defNeighborTableStruct, defNeighborTableStruct)
+}
+
 // NetworkFaultEnum is the NetworkFaultEnum enum8.
 type NetworkFaultEnum uint8
 
@@ -226,13 +234,17 @@ const (
 	NetworkFaultNetworkJammed   NetworkFaultEnum = 3 // M
 )
 
-// NetworkFaultEnumDef describes NetworkFaultEnum.
-var NetworkFaultEnumDef = &spec.Enum{Name: "NetworkFaultEnum", Bits: 8, Values: []spec.EnumValue{
+var defNetworkFaultEnum = &spec.Enum{Name: "NetworkFaultEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Unspecified", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "LinkDown", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "HardwareFailure", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 3, Name: "NetworkJammed", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// NetworkFaultEnumDef describes NetworkFaultEnum in the Matter version of p.
+func NetworkFaultEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defNetworkFaultEnum, defNetworkFaultEnum)
+}
 
 // OperationalDatasetComponents is the OperationalDatasetComponents struct.
 type OperationalDatasetComponents struct {
@@ -286,8 +298,7 @@ func (v *OperationalDatasetComponents) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// OperationalDatasetComponentsDef describes OperationalDatasetComponents.
-var OperationalDatasetComponentsDef = &spec.Struct{Name: "OperationalDatasetComponents", Fields: []spec.Field{
+var defOperationalDatasetComponents = &spec.Struct{Name: "OperationalDatasetComponents", Fields: []spec.Field{
 	{ID: 0, Name: "ActiveTimestampPresent", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "PendingTimestampPresent", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 2, Name: "MasterKeyPresent", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -301,6 +312,11 @@ var OperationalDatasetComponentsDef = &spec.Struct{Name: "OperationalDatasetComp
 	{ID: 10, Name: "SecurityPolicyPresent", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 11, Name: "ChannelMaskPresent", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// OperationalDatasetComponentsDef describes OperationalDatasetComponents in the Matter version of p.
+func OperationalDatasetComponentsDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defOperationalDatasetComponents, defOperationalDatasetComponents)
+}
 
 // RouteTableStruct is the RouteTableStruct struct.
 type RouteTableStruct struct {
@@ -348,8 +364,7 @@ func (v *RouteTableStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// RouteTableStructDef describes RouteTableStruct.
-var RouteTableStructDef = &spec.Struct{Name: "RouteTableStruct", Fields: []spec.Field{
+var defRouteTableStruct = &spec.Struct{Name: "RouteTableStruct", Fields: []spec.Field{
 	{ID: 0, Name: "ExtAddress", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "Rloc16", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 2, Name: "RouterId", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -361,6 +376,11 @@ var RouteTableStructDef = &spec.Struct{Name: "RouteTableStruct", Fields: []spec.
 	{ID: 8, Name: "Allocated", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 9, Name: "LinkEstablished", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// RouteTableStructDef describes RouteTableStruct in the Matter version of p.
+func RouteTableStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defRouteTableStruct, defRouteTableStruct)
+}
 
 // RoutingRoleEnum is the RoutingRoleEnum enum8.
 type RoutingRoleEnum uint8
@@ -376,8 +396,7 @@ const (
 	RoutingRoleLeader          RoutingRoleEnum = 6 // M
 )
 
-// RoutingRoleEnumDef describes RoutingRoleEnum.
-var RoutingRoleEnumDef = &spec.Enum{Name: "RoutingRoleEnum", Bits: 8, Values: []spec.EnumValue{
+var defRoutingRoleEnum = &spec.Enum{Name: "RoutingRoleEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Unspecified", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Unassigned", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "SleepyEndDevice", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -386,6 +405,11 @@ var RoutingRoleEnumDef = &spec.Enum{Name: "RoutingRoleEnum", Bits: 8, Values: []
 	{Value: 5, Name: "Router", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 6, Name: "Leader", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// RoutingRoleEnumDef describes RoutingRoleEnum in the Matter version of p.
+func RoutingRoleEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defRoutingRoleEnum, defRoutingRoleEnum)
+}
 
 // SecurityPolicy is the SecurityPolicy struct.
 type SecurityPolicy struct {
@@ -409,11 +433,15 @@ func (v *SecurityPolicy) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// SecurityPolicyDef describes SecurityPolicy.
-var SecurityPolicyDef = &spec.Struct{Name: "SecurityPolicy", Fields: []spec.Field{
+var defSecurityPolicy = &spec.Struct{Name: "SecurityPolicy", Fields: []spec.Field{
 	{ID: 0, Name: "RotationTime", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "Flags", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// SecurityPolicyDef describes SecurityPolicy in the Matter version of p.
+func SecurityPolicyDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defSecurityPolicy, defSecurityPolicy)
+}
 
 // ResetCountsRequest is the ResetCounts command payload.
 type ResetCountsRequest struct{}
@@ -533,9 +561,8 @@ func decodeAttrOperationalDatasetComponents(n spec.Node) (any, error) {
 	return spec.DecodeStruct[OperationalDatasetComponents](n)
 }
 
-// Definition is the ThreadNetworkDiagnostics cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 3,
 	Features: []spec.Feature{
 		{Name: "PKTCNT", Title: "PacketCounts", Bit: 0, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 		{Name: "ERRCNT", Title: "ErrorCounts", Bit: 1, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
@@ -552,7 +579,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrRoutingRole, Name: "RoutingRole",
-			Type:        spec.Type{Name: "RoutingRoleEnum", Kind: spec.KindEnum, Bits: 8, Enum: RoutingRoleEnumDef},
+			Type:        spec.Type{Name: "RoutingRoleEnum", Kind: spec.KindEnum, Bits: 8, Enum: defRoutingRoleEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
@@ -597,7 +624,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrNeighborTable, Name: "NeighborTable",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "NeighborTableStruct", Kind: spec.KindStruct, Struct: NeighborTableStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "NeighborTableStruct", Kind: spec.KindStruct, Struct: defNeighborTableStruct}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Default:     spec.EmptyListDefault{},
@@ -605,7 +632,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrRouteTable, Name: "RouteTable",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "RouteTableStruct", Kind: spec.KindStruct, Struct: RouteTableStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "RouteTableStruct", Kind: spec.KindStruct, Struct: defRouteTableStruct}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Default:     spec.EmptyListDefault{},
@@ -1012,7 +1039,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrSecurityPolicy, Name: "SecurityPolicy",
-			Type:        spec.Type{Name: "SecurityPolicy", Kind: spec.KindStruct, Struct: SecurityPolicyDef},
+			Type:        spec.Type{Name: "SecurityPolicy", Kind: spec.KindStruct, Struct: defSecurityPolicy},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
@@ -1028,7 +1055,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrOperationalDatasetComponents, Name: "OperationalDatasetComponents",
-			Type:        spec.Type{Name: "OperationalDatasetComponents", Kind: spec.KindStruct, Struct: OperationalDatasetComponentsDef},
+			Type:        spec.Type{Name: "OperationalDatasetComponents", Kind: spec.KindStruct, Struct: defOperationalDatasetComponents},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
@@ -1036,7 +1063,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrActiveNetworkFaultsList, Name: "ActiveNetworkFaultsList",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "NetworkFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: NetworkFaultEnumDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "NetworkFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: defNetworkFaultEnum}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 4", Max: &spec.Bound{Int: 4}},
@@ -1071,7 +1098,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ConnectionStatus", Type: spec.Type{Name: "ConnectionStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: ConnectionStatusEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "ConnectionStatus", Type: spec.Type{Name: "ConnectionStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: defConnectionStatusEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeConnectionStatusEvent,
 		},
@@ -1080,12 +1107,27 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Current", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "NetworkFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: NetworkFaultEnumDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 4", Max: &spec.Bound{Int: 4}}},
-				{ID: 1, Name: "Previous", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "NetworkFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: NetworkFaultEnumDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 4", Max: &spec.Bound{Int: 4}}},
+				{ID: 0, Name: "Current", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "NetworkFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: defNetworkFaultEnum}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 4", Max: &spec.Bound{Int: 4}}},
+				{ID: 1, Name: "Previous", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "NetworkFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: defNetworkFaultEnum}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 4", Max: &spec.Bound{Int: 4}}},
 			},
 			Decode: decodeNetworkFaultChangeEvent,
 		},
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the ThreadNetworkDiagnostics cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		at = atV1_6
+	case "1.7":
+		at = atV1_7
+	}
+	return at
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

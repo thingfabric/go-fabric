@@ -16,6 +16,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	valveconfigurationandcontrol "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/spec/refrigeratorandtemperaturecontrolledcabinetmode"
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
@@ -35,7 +36,6 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/parity"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // TestBridgedEndpointsMeetTheirDeviceTypeConformance holds every bridged
@@ -77,7 +77,7 @@ func TestBridgedEndpointsMeetTheirDeviceTypeConformance(t *testing.T) {
 			mounted = append(mounted, uint32(srv.MatterDescribe().ID))
 		}
 		deviceType := uint32(ep.DeviceType)
-		name, _ := schema.DeviceTypeName(datatype.DeviceTypeID(deviceType))
+		name, _ := versiontest.Profile().DeviceTypeName(datatype.DeviceTypeID(deviceType))
 		want, known := mandatory[deviceType]
 		if !known {
 			t.Errorf("%s (endpoint %d) advertises device type %#06x, which the schema snapshot does not know", ep.SourceKey, ep.ID, deviceType)
@@ -85,7 +85,7 @@ func TestBridgedEndpointsMeetTheirDeviceTypeConformance(t *testing.T) {
 		}
 		for _, id := range want {
 			if !slices.Contains(mounted, id) {
-				clusterName, _ := schema.ClusterName(datatype.ClusterID(id))
+				clusterName, _ := versiontest.Profile().ClusterName(datatype.ClusterID(id))
 				t.Errorf("%s (endpoint %d, %s %#06x) does not mount %s (%#06x), which the device type marks mandatory",
 					ep.SourceKey, ep.ID, name, deviceType, clusterName, id)
 			}
@@ -115,7 +115,7 @@ func assertOnOffLighting(t *testing.T, ep *endpoint.Endpoint, servers []contract
 		}
 		{
 			lister := srv
-			for _, id := range onoff.LightingAttributes() {
+			for _, id := range onoff.LightingAttributes(versiontest.Profile()) {
 				if !slices.Contains(lister.MatterDescribe().Attributes, id) {
 					t.Errorf("%s (endpoint %d): OnOff attribute %#06x is missing from the attribute list (LT)", ep.SourceKey, ep.ID, id)
 				}
@@ -123,7 +123,7 @@ func assertOnOffLighting(t *testing.T, ep *endpoint.Endpoint, servers []contract
 		}
 		{
 			cmds := srv
-			for _, id := range onoff.LightingCommands() {
+			for _, id := range onoff.LightingCommands(versiontest.Profile()) {
 				if !slices.Contains(cmds.MatterDescribe().AcceptedCommands, id) {
 					t.Errorf("%s (endpoint %d): OnOff command %#04x is missing from AcceptedCommandList (LT)", ep.SourceKey, ep.ID, id)
 				}
@@ -173,7 +173,7 @@ const onOffTick = 100 * time.Millisecond
 func testLight(t *testing.T, name string) (*demoLight, *onoffdef.Server) {
 	t.Helper()
 	light := newDemoLight(name)
-	dev, err := light.device(t.Context(), bridged(name, name))
+	dev, err := light.device(t.Context(), bridged(at16, name, name))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -283,7 +283,7 @@ func TestDelayedOffReportsItsCountdown(t *testing.T) {
 func TestCeilingLightOnDoesNotDeadlockItsNotifier(t *testing.T) {
 	t.Parallel()
 	light := newDemoCeilingLight("ceiling")
-	dev, err := light.device(t.Context(), bridged("ceiling", "ceiling"))
+	dev, err := light.device(t.Context(), bridged(at16, "ceiling", "ceiling"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -318,7 +318,7 @@ func TestCeilingLightOnDoesNotDeadlockItsNotifier(t *testing.T) {
 func TestLightKeepsItsOnOffStateAcrossDispatches(t *testing.T) {
 	t.Parallel()
 	light := newDemoLight("kept")
-	dev, err := light.device(t.Context(), bridged("kept", "kept"))
+	dev, err := light.device(t.Context(), bridged(at16, "kept", "kept"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -395,7 +395,7 @@ func TestValveTravelsThroughATarget(t *testing.T) {
 // validator reports nothing for either endpoint.
 func TestFridgeHasItsCoolingCabinetPart(t *testing.T) {
 	for id, want := range map[uint16]string{deviceTypeRefrigerator: "Refrigerator", deviceTypeTemperatureControlledCabinet: "TemperatureControlledCabinet"} {
-		if name, _ := schema.DeviceTypeName(datatype.DeviceTypeID(id)); name != want {
+		if name, _ := versiontest.Profile().DeviceTypeName(datatype.DeviceTypeID(id)); name != want {
 			t.Errorf("device type 0x%04X is %q in the snapshot, want %q", id, name, want)
 		}
 	}
@@ -447,14 +447,14 @@ func TestFridgeHasItsCoolingCabinetPart(t *testing.T) {
 // the root's system clusters are the bridge's, not the assembled
 // topology's, so the whole topology is not what this test judges.
 func TestWaterHeaterAndThermostatEnergyPreference(t *testing.T) {
-	if name, _ := schema.DeviceTypeName(datatype.DeviceTypeID(deviceTypeWaterHeater)); name != "WaterHeater" {
+	if name, _ := versiontest.Profile().DeviceTypeName(datatype.DeviceTypeID(deviceTypeWaterHeater)); name != "WaterHeater" {
 		t.Errorf("device type 0x%04X is %q in the snapshot", deviceTypeWaterHeater, name)
 	}
 	_, br := startFleetBridge(t)
 	heater := mountedEndpoint(t, br, "demo:waterheater:1")
 	thermostat := mountedEndpoint(t, br, "demo:thermostat:1")
 	meter := mountedEndpoint(t, br, "demo:meter:1")
-	endpointtest.AssertDeviceTypeConformance(t, &endpoint.Topology{Endpoints: []*endpoint.Endpoint{heater, thermostat, meter}})
+	endpointtest.AssertDeviceTypeConformance(t, &endpoint.Topology{Version: versiontest.Profile(), Endpoints: []*endpoint.Endpoint{heater, thermostat, meter}})
 	if v := readMounted(t, meter, mtriddef.ClusterID, mtriddef.AttrMeterSerialNumber); v != "DEMO-0001" {
 		t.Errorf("meter serial number %v", v)
 	}

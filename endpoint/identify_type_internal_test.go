@@ -9,6 +9,7 @@ import (
 
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 func servedIdentifyType(t *testing.T, ep *Endpoint) identifydef.IdentifyTypeEnum {
@@ -69,7 +70,7 @@ func TestSpecIdentifyTypeIsServed(t *testing.T) {
 	if _, _, err := assemble(identifydef.IdentifyTypeActuator + 1); err == nil {
 		t.Fatal("an IdentifyType outside IdentifyTypeEnum was assembled")
 	}
-	bare := &Endpoint{IdentifyType: identifydef.IdentifyTypeAudibleBeep}
+	bare := &Endpoint{Version: versiontest.Profile(), IdentifyType: identifydef.IdentifyTypeAudibleBeep}
 	if got := servedIdentifyType(t, bare); got != identifydef.IdentifyTypeAudibleBeep {
 		t.Fatalf("a bare endpoint serves %d, want AudibleBeep", got)
 	}

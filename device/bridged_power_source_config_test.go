@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestBridgedPowerSourceConfiguration: an OnOffLight that declares
@@ -25,7 +26,7 @@ import (
 // Sources.
 func TestBridgedPowerSourceConfiguration(t *testing.T) {
 	t.Parallel()
-	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey("light"), Name: "light"},
+	light, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("light"), Name: "light"},
 		psdef.Declare{Features: psdef.FeatureBattery, Initial: psdef.Patch{
 			Order: new(uint8(0)), BatReplacementNeeded: new(false),
 		}})

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/contract"
 
@@ -27,6 +28,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
 )
@@ -59,6 +61,9 @@ type fakeDispatcher struct {
 	writes []bool
 	timed  []bool
 }
+
+// Version implements [im.Dispatcher].
+func (*fakeDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *fakeDispatcher) Read(_ context.Context, subject contract.Subject, p im.ConcreteAttributePath) []im.ReadResult {
 	n, ok := d.sizes[uint32(p.Attribute)]
@@ -145,7 +150,7 @@ func TestServerHandsReportsToItsSubscriptions(t *testing.T) {
 		s.push(t, 0x7502, im.OpcodeReportData, pushedReport(t, 99, true, false, false, true))
 		s.ackPushed(t, expectStatus(t, s, contract.StatusInvalidSubscription))
 		sub := im.SubscribeRequest{MaxIntervalCeiling: 10, AttributeRequests: []im.ConcreteAttributePath{servedAttr(20)}}
-		s.push(t, 0x7503, im.OpcodeSubscribeRequest, encode(t, func(e *tlv.Encoder) { sub.MarshalTLV(e) }))
+		s.push(t, 0x7503, im.OpcodeSubscribeRequest, encode(t, func(e *tlv.Encoder) { sub.MarshalTLV(e, versiontest.IM()) }))
 		s.ackPushed(t, expectStatus(t, s, contract.StatusInvalidAction))
 		s.push(t, 0x7504, im.OpcodeStatusResponse, statusResponse(t, contract.StatusSuccess))
 		s.ackPushed(t, expectStatus(t, s, contract.StatusInvalidAction))
@@ -175,13 +180,13 @@ func readRequest(t *testing.T, attrs ...datatype.AttributeID) []byte {
 	for _, a := range attrs {
 		req.AttributeRequests = append(req.AttributeRequests, servedAttr(uint32(a)))
 	}
-	return encode(t, func(e *tlv.Encoder) { req.MarshalTLV(e) })
+	return encode(t, func(e *tlv.Encoder) { req.MarshalTLV(e, versiontest.IM()) })
 }
 
 func writeRequest(t *testing.T, timed, suppress bool) []byte {
 	t.Helper()
 	req := im.WriteRequest{TimedRequest: timed, SuppressResponse: suppress, Writes: []im.AttributeWrite{{Path: servedAttr(20), Value: im.AttributeValue{Value: uint8(4)}}}}
-	return encode(t, func(e *tlv.Encoder) { req.MarshalTLV(e, wire.AttributeValueWriter) })
+	return encode(t, func(e *tlv.Encoder) { req.MarshalTLV(e, versiontest.IM(), wire.AttributeValueWriter) })
 }
 
 func invokeRequest(t *testing.T, timed, suppress bool, cmds ...uint32) []byte {
@@ -190,12 +195,12 @@ func invokeRequest(t *testing.T, timed, suppress bool, cmds ...uint32) []byte {
 	for i, c := range cmds {
 		req.Invokes = append(req.Invokes, im.CommandInvocation{Path: servedCmd(c), CommandRef: uint16(i), HasCommandRef: len(cmds) > 1})
 	}
-	return encode(t, func(e *tlv.Encoder) { im.MarshalInvokeRequestTLV(e, req, wire.CommandFieldsWriter) })
+	return encode(t, func(e *tlv.Encoder) { im.MarshalInvokeRequestTLV(e, versiontest.IM(), req, wire.CommandFieldsWriter) })
 }
 
 func timedRequest(t *testing.T, ms uint16) []byte {
 	t.Helper()
-	return encode(t, func(e *tlv.Encoder) { im.TimedRequest{TimeoutMs: ms}.MarshalTLV(e) })
+	return encode(t, func(e *tlv.Encoder) { im.TimedRequest{TimeoutMs: ms}.MarshalTLV(e, versiontest.IM()) })
 }
 
 // expectOpcode reads the next message and fails unless it is opcode.
@@ -210,7 +215,7 @@ func expectOpcode(t *testing.T, s *scripted, opcode uint8) msg {
 
 func decodeReport(t *testing.T, b []byte) im.ReportData {
 	t.Helper()
-	rd, err := im.UnmarshalReportDataTLV(tlv.NewDecoder(b), wire.AttributeValueReader, nil)
+	rd, err := im.UnmarshalReportDataTLV(tlv.NewDecoder(b), wire.AttributeValueReader(spec.DefinitionsOf(versiontest.Profile())), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -292,7 +297,7 @@ func TestServeReadAnswersForItsOwnNodeOnly(t *testing.T) {
 		own := servedAttr(20)
 		own.Node, own.HasNode = 0x1111, true // the rig's local node id (helpers_test.go)
 		req.AttributeRequests = append(req.AttributeRequests, own)
-		s.push(t, 0x7301, im.OpcodeReadRequest, encode(t, func(e *tlv.Encoder) { req.MarshalTLV(e) }))
+		s.push(t, 0x7301, im.OpcodeReadRequest, encode(t, func(e *tlv.Encoder) { req.MarshalTLV(e, versiontest.IM()) }))
 		values, unsupported := 0, 0
 		for {
 			m := expectOpcode(t, s, im.OpcodeReportData)
@@ -402,11 +407,11 @@ func TestServeRefusals(t *testing.T) {
 			}
 		}
 		wild := im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{{Endpoint: 1, HasEndpoint: true, Attribute: 0, HasAttribute: true}}}
-		s.push(t, 0x7228, im.OpcodeReadRequest, encode(t, func(e *tlv.Encoder) { wild.MarshalTLV(e) }))
+		s.push(t, 0x7228, im.OpcodeReadRequest, encode(t, func(e *tlv.Encoder) { wild.MarshalTLV(e, versiontest.IM()) }))
 		s.ackPushed(t, expectStatus(t, s, contract.StatusInvalidAction))
 
 		sub := im.SubscribeRequest{MaxIntervalCeiling: 10, AttributeRequests: []im.ConcreteAttributePath{servedAttr(20)}}
-		s.push(t, 0x7229, im.OpcodeSubscribeRequest, encode(t, func(e *tlv.Encoder) { sub.MarshalTLV(e) }))
+		s.push(t, 0x7229, im.OpcodeSubscribeRequest, encode(t, func(e *tlv.Encoder) { sub.MarshalTLV(e, versiontest.IM()) }))
 		s.ackPushed(t, expectStatus(t, s, contract.StatusInvalidAction))
 
 		reg.Register(s.mgr)
@@ -457,7 +462,7 @@ func TestServeChunkedWriteRefusedWhole(t *testing.T) {
 		first := im.WriteRequest{MoreChunkedMessages: true, Writes: []im.AttributeWrite{
 			{Path: acl, Value: im.AttributeValue{Value: spec.List[acdef.AccessControlEntryStruct]{}}},
 		}}
-		s.push(t, 0x7238, im.OpcodeWriteRequest, encode(t, func(e *tlv.Encoder) { first.MarshalTLV(e, wire.AttributeValueWriter) }))
+		s.push(t, 0x7238, im.OpcodeWriteRequest, encode(t, func(e *tlv.Encoder) { first.MarshalTLV(e, versiontest.IM(), wire.AttributeValueWriter) }))
 		s.ackPushed(t, expectStatus(t, s, contract.StatusFailure))
 		synctest.Wait()
 
@@ -491,7 +496,7 @@ func TestServeWriteEndedAtAnElement(t *testing.T) {
 				{Path: indexed, Value: im.AttributeValue{Value: uint8(5)}},
 				{Path: servedAttr(22), Value: im.AttributeValue{Value: uint8(6)}},
 			}}
-			return encode(t, func(e *tlv.Encoder) { req.MarshalTLV(e, wire.AttributeValueWriter) })
+			return encode(t, func(e *tlv.Encoder) { req.MarshalTLV(e, versiontest.IM(), wire.AttributeValueWriter) })
 		}
 
 		s.push(t, 0x7235, im.OpcodeWriteRequest, ended(false))
@@ -524,7 +529,7 @@ func TestServeInvoke(t *testing.T) {
 			Path:   im.ConcreteCommandPath{Endpoint: 1, Cluster: groups.ClusterID, Command: groups.CmdAddGroup},
 			Fields: groups.AddGroupRequest{GroupId: 1, GroupName: "a"},
 		}}}
-		s.push(t, 0x7241, im.OpcodeInvokeRequest, encode(t, func(e *tlv.Encoder) { im.MarshalInvokeRequestTLV(e, add, wire.CommandFieldsWriter) }))
+		s.push(t, 0x7241, im.OpcodeInvokeRequest, encode(t, func(e *tlv.Encoder) { im.MarshalInvokeRequestTLV(e, versiontest.IM(), add, wire.CommandFieldsWriter) }))
 		m := expectOpcode(t, s, im.OpcodeInvokeResponse)
 		resp := decodeInvokeResponse(t, m.payload)
 		if len(resp.Responses) != 1 || resp.Responses[0].Path.Command != groups.CmdAddGroupResponse {
@@ -554,6 +559,9 @@ type blockingDispatcher struct {
 	*fakeDispatcher
 	entered, release chan struct{}
 }
+
+// Version implements [im.Dispatcher].
+func (*blockingDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *blockingDispatcher) Invoke(ctx context.Context, subject contract.Subject, p im.ConcreteCommandPath, f any) im.InvokeResult {
 	close(d.entered)
@@ -738,7 +746,7 @@ func TestReportValues(t *testing.T) {
 	path := func(ep datatype.EndpointNumber, cl datatype.ClusterID, attr datatype.AttributeID) im.ConcreteAttributePath {
 		return im.ConcreteAttributePath{Endpoint: ep, Cluster: cl, Attribute: attr}
 	}
-	r := &interaction.Report{Attributes: []interaction.AttributeData{
+	r := &interaction.Report{Version: versiontest.Profile(), Attributes: []interaction.AttributeData{
 		{Path: path(1, 6, 0), Value: node(1)},
 		{Path: path(1, 8, 0), Value: node(2)},
 		{Path: path(2, 6, 0), Value: node(3)},
@@ -746,11 +754,11 @@ func TestReportValues(t *testing.T) {
 		{Path: path(1, 6, 1), Value: node(5)},
 	}}
 	v := r.Values(1, 6)
-	if len(v) != 2 || v[0].El.Uint != 4 || v[1].El.Uint != 5 {
+	if len(v.Nodes) != 2 || v.Nodes[0].El.Uint != 4 || v.Nodes[1].El.Uint != 5 {
 		t.Fatalf("values %+v", v)
 	}
 	var none *interaction.Report
-	if len(none.Values(1, 6)) != 0 || len(r.Values(3, 6)) != 0 {
+	if len(none.Values(1, 6).Nodes) != 0 || len(r.Values(3, 6).Nodes) != 0 {
 		t.Fatal("values from no report")
 	}
 }
@@ -761,6 +769,9 @@ type lazyDispatcher struct {
 	*fakeDispatcher
 	reads atomic.Int32
 }
+
+// Version implements [im.Dispatcher].
+func (*lazyDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *lazyDispatcher) Read(ctx context.Context, subject contract.Subject, p im.ConcreteAttributePath) []im.ReadResult {
 	d.reads.Add(1)
@@ -868,7 +879,7 @@ func TestServeHandsOver(t *testing.T) {
 	request := func(t *testing.T) []byte {
 		t.Helper()
 		sub := im.SubscribeRequest{MaxIntervalCeiling: 10, AttributeRequests: []im.ConcreteAttributePath{servedAttr(20)}}
-		return encode(t, func(e *tlv.Encoder) { sub.MarshalTLV(e) })
+		return encode(t, func(e *tlv.Encoder) { sub.MarshalTLV(e, versiontest.IM()) })
 	}
 	type call struct {
 		session *exchange.Session

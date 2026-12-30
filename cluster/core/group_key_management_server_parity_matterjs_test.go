@@ -36,6 +36,7 @@ import (
 	"testing"
 
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/contract"
 
@@ -70,7 +71,7 @@ const (
 // (:29-33) on the server, as the file comment says.
 func TestGroupKeyManagementProvisionalGroupcast(t *testing.T) {
 	t.Parallel()
-	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: newFakeStore()})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: newFakeStore()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +115,7 @@ func TestGroupKeyManagementTooManyGroupKeys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: fs, MaxGroupKeysPerFabric: 3})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: fs, MaxGroupKeysPerFabric: 3})
 	if err != nil {
 		t.Fatal(err)
 	}

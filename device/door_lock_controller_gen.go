@@ -12,41 +12,41 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// DoorLockController device type identity: 0x000B, revision 4.
-const (
-	DoorLockControllerID       datatype.DeviceTypeID = 0x000B
-	DoorLockControllerRevision uint16                = 4
-)
+// DoorLockControllerID is the id of the DoorLockController device type.
+const DoorLockControllerID datatype.DeviceTypeID = 0x000B
 
-// DoorLockControllerType returns the DoorLockController device type, matter.js's packages/node/src/devices/door-lock-controller.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#doorlockcontroller. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func DoorLockControllerType() *Type { return typeDoorLockController.clone() }
+// DoorLockControllerType returns the DoorLockController device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/door-lock-controller.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#doorlockcontroller. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func DoorLockControllerType(p *schema.VersionProfile) *Type { return typeAt(p, DoorLockControllerID) }
 
-// typeDoorLockController holds [DoorLockControllerType]'s cluster requirements.
-var typeDoorLockController = Type{
-	ID: DoorLockControllerID, Name: "DoorLockController", Revision: DoorLockControllerRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x001E, Name: "Binding", Conformance: "Simple & Client",
-			Mandatory:    true,
-			BaseMandated: true,
-			Definition:   bindingdef.Definition,
+// typeDoorLockController is [DoorLockControllerType] in Matter 1.6, 1.7: revision 4.
+func typeDoorLockController(p *schema.VersionProfile) Type {
+	return Type{
+		ID: DoorLockControllerID, Name: "DoorLockController", Revision: 4,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x001E, Name: "Binding", Conformance: "Simple & Client",
+				Mandatory:    true,
+				BaseMandated: true,
+				Definition:   bindingdef.Definition(p),
+			},
 		},
-	},
-	Clients: []ClusterRequirement{
-		{
-			ID: 0x0101, Name: "DoorLock", Conformance: "M",
-			Mandatory: true,
+		Clients: []ClusterRequirement{
+			{
+				ID: 0x0101, Name: "DoorLock", Conformance: "M",
+				Mandatory: true,
+			},
+			{
+				ID: 0x0004, Name: "Groups", Conformance: "O",
+			},
+			{
+				ID: 0x0062, Name: "ScenesManagement", Conformance: "O",
+			},
 		},
-		{
-			ID: 0x0004, Name: "Groups", Conformance: "O",
-		},
-		{
-			ID: 0x0062, Name: "ScenesManagement", Conformance: "O",
-		},
-	},
+	}
 }
 
 // DoorLockController is an endpoint of the DoorLockController device type.

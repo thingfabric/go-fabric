@@ -33,6 +33,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/aesccm"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/store"
@@ -78,7 +79,7 @@ func (f *fakeMulticastMember) addresses() []string {
 // groupSender seals group messages for one operational group key, the way
 // matter.js GroupSession.encode does.
 type groupSender struct {
-	t         *testing.T
+	t         testing.TB
 	opKey     []byte
 	sessionID datatype.SessionID
 	source    uint64
@@ -86,17 +87,17 @@ type groupSender struct {
 	exchange  datatype.ExchangeID
 }
 
-func newGroupSender(t *testing.T, epochKey []byte) *groupSender {
-	t.Helper()
+func newGroupSender(tb testing.TB, epochKey []byte) *groupSender {
+	tb.Helper()
 	op, err := groups.OperationalKey(epochKey, harnessCompressedID)
 	if err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
 	sid, err := groups.SessionID(op)
 	if err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
-	return &groupSender{t: t, opKey: op, sessionID: sid, source: uint64(harnessControllerNodeID), counter: 0x0100_0000, exchange: 0x4000}
+	return &groupSender{t: tb, opKey: op, sessionID: sid, source: uint64(harnessControllerNodeID), counter: 0x0100_0000, exchange: 0x4000}
 }
 
 // seal builds one privacy-protected group message to groupID carrying an
@@ -143,8 +144,8 @@ func (g *groupSender) seal(groupID datatype.GroupID, opcode uint8, payload []byt
 }
 
 // groupInvoke encodes an InvokeRequest for a wildcard-endpoint command.
-func groupInvoke(t *testing.T, cluster datatype.ClusterID, command datatype.CommandID, concreteEndpoint *datatype.EndpointNumber) []byte {
-	t.Helper()
+func groupInvoke(tb testing.TB, cluster datatype.ClusterID, command datatype.CommandID, concreteEndpoint *datatype.EndpointNumber) []byte {
+	tb.Helper()
 	enc := tlv.NewEncoder()
 	enc.StartStruct(tlv.AnonymousTag())
 	enc.PutBool(tlv.ContextTag(0), true)  // SuppressResponse
@@ -164,7 +165,7 @@ func groupInvoke(t *testing.T, cluster datatype.ClusterID, command datatype.Comm
 	_ = enc.EndContainer()
 	b, err := enc.Bytes()
 	if err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
 	return b
 }
@@ -201,6 +202,15 @@ func groupWriteIdentifyTime(t *testing.T, seconds uint64, suppress bool) []byte 
 func (gh *groupsHarness) deliver(datagram []byte) {
 	src, _ := gh.conn.LocalAddr().(*net.UDPAddr)
 	gh.bridge.handleDatagram(datagram, src)
+}
+
+// send puts a datagram on the bridge's socket from the controller's, so it
+// takes the listener's way in, order included.
+func (gh *groupsHarness) send(t *testing.T, datagram []byte) {
+	t.Helper()
+	if _, err := gh.conn.WriteToUDP(datagram, bridgeUDPAddr(t, gh.bridge)); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // expectSilence asserts the bridge sent the controller nothing at all — a
@@ -632,7 +642,7 @@ func TestGroupWriteReachesASubscriber(t *testing.T) {
 			return im.ConcreteAttributePath{Endpoint: ep, Cluster: 0x0003, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		}
 		spy := &reachAttrReporterSpy{}
-		mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
+		mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, spy.report, nil)
 		if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 			PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60,
 			AttributePaths: []im.ConcreteAttributePath{identifyTime(lamps[0]), identifyTime(lamps[1])},

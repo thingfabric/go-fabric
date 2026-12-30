@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/secure/setup"
 	"thingfabric.dev/go-fabric/tlv"
@@ -49,7 +50,7 @@ func startUnitTestingNode(t *testing.T) *bridgetest.Session {
 	if err != nil {
 		t.Fatal(err)
 	}
-	n := testNodeWith(t, newFleet(), filepath.Join(t.TempDir(), "ut.db"), func(cfg *node.Config) {
+	n := testNodeWith(t, newFleet(at16), filepath.Join(t.TempDir(), "ut.db"), func(cfg *node.Config) {
 		cfg.Network.PreferIPv4 = true
 		cfg.AggregatorServers = append(cfg.AggregatorServers, contract.ClusterServer(ut))
 	})
@@ -216,7 +217,7 @@ func TestUnitTestingListAppend(t *testing.T) {
 	logger := slog.New(slog.DiscardHandler)
 	dir := t.TempDir()
 	applier := &otaApplier{vendorID: testVendorID, productID: testProductID, dir: filepath.Join(dir, "ota"), logger: logger}
-	actions, err := mattercore.NewActions(mattercore.ActionsConfig{Host: newFleet().actions})
+	actions, err := mattercore.NewActions(mattercore.ActionsConfig{Version: versiontest.Profile(), Host: newFleet(at16).actions})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -225,7 +226,7 @@ func TestUnitTestingListAppend(t *testing.T) {
 		t.Fatal(err)
 	}
 	const passcode, discriminator = 20202021, 3840
-	cfg := nodeConfig(flags{dbPath: filepath.Join(dir, "daemon.db"), listen: "127.0.0.1:0", label: "reference-daemon", salt: "go-fabric-ref-salt", iterations: 1000},
+	cfg := nodeConfig(flags{dbPath: filepath.Join(dir, "daemon.db"), listen: "127.0.0.1:0", label: "reference-daemon", salt: "go-fabric-ref-salt", iterations: 1000}, at16,
 		passcode, discriminator, node.TCPConfig{}, applier, actions, logger)
 	cfg.AggregatorServers = append(cfg.AggregatorServers, ut)
 	site.AddNode(cfg)

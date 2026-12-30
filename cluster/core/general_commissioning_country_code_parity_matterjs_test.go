@@ -16,6 +16,7 @@ import (
 	basicdef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -63,6 +64,7 @@ func TestSetRegulatoryConfigCountryCodeParityMatterJS(t *testing.T) {
 				t.Fatal(err)
 			}
 			gc := newGencomm(t, core.GeneralCommissioningConfig{
+				Version:          versiontest.Profile(),
 				BasicInformation: b, LocationCapability: gencommdef.RegulatoryLocationTypeIndoorOutdoor,
 				RefuseCountryCodeChange: tc.refuse, CountryCodeWhitelist: tc.whitelist,
 			})
@@ -107,7 +109,7 @@ func TestSetRegulatoryConfigStoreRefusesTheLocation(t *testing.T) {
 	b := core.NewTestBasicInformation()
 	errStore := errors.New("store")
 	b.SetOnPersistentWrite(func(context.Context, string, string) error { return errStore })
-	gc := newGencomm(t, core.GeneralCommissioningConfig{BasicInformation: b, LocationCapability: gencommdef.RegulatoryLocationTypeIndoorOutdoor})
+	gc := newGencomm(t, core.GeneralCommissioningConfig{Version: versiontest.Profile(), BasicInformation: b, LocationCapability: gencommdef.RegulatoryLocationTypeIndoorOutdoor})
 	ctx := contract.WithSubject(t.Context(), contract.InternalSubject())
 	if _, err := gc.MatterInvoke(ctx, gencommdef.CmdSetRegulatoryConfig, gencommdef.SetRegulatoryConfigRequest{
 		NewRegulatoryConfig: gencommdef.RegulatoryLocationTypeIndoor, CountryCode: "NL", Breadcrumb: 7,

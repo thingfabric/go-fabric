@@ -29,121 +29,121 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// RootNode device type identity: 0x0016, revision 5.
-const (
-	RootNodeID       datatype.DeviceTypeID = 0x0016
-	RootNodeRevision uint16                = 5
-)
+// RootNodeID is the id of the RootNode device type.
+const RootNodeID datatype.DeviceTypeID = 0x0016
 
-// RootNodeType returns the RootNode device type, matter.js's packages/node/src/endpoints/root.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#rootnode. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func RootNodeType() *Type { return typeRootNode.clone() }
+// RootNodeType returns the RootNode device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/endpoints/root.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#rootnode. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func RootNodeType(p *schema.VersionProfile) *Type { return typeAt(p, RootNodeID) }
 
-// typeRootNode holds [RootNodeType]'s cluster requirements.
-var typeRootNode = Type{
-	ID: RootNodeID, Name: "RootNode", Revision: RootNodeRevision,
-	Classification: schema.DeviceClassNode, Composition: schema.CompositionFullFamily,
-	Conditions: []schema.Condition{schema.ConditionCustomNetworkConfig, schema.ConditionManagedAclAllowed, schema.ConditionTimeSyncCond, schema.ConditionTimeSyncWithClientCond, schema.ConditionTimeSyncWithNtpcCond, schema.ConditionTimeSyncWithTzCond, schema.ConditionTlsCertificatesCond, schema.ConditionTlsClientCond, schema.ConditionPowerSourceCond, schema.ConditionAclExtensionCond, schema.ConditionGroupcastListenerCond, schema.ConditionGroupcastSenderCond},
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x001F, Name: "AccessControl", Conformance: "M",
-			Mandatory: true,
+// typeRootNode is [RootNodeType] in Matter 1.6, 1.7: revision 5.
+func typeRootNode(p *schema.VersionProfile) Type {
+	return Type{
+		ID: RootNodeID, Name: "RootNode", Revision: 5,
+		Classification: schema.DeviceClassNode, Composition: schema.CompositionFullFamily,
+		Conditions: []schema.Condition{schema.ConditionCustomNetworkConfig, schema.ConditionManagedAclAllowed, schema.ConditionTimeSyncCond, schema.ConditionTimeSyncWithClientCond, schema.ConditionTimeSyncWithNtpcCond, schema.ConditionTimeSyncWithTzCond, schema.ConditionTlsCertificatesCond, schema.ConditionTlsClientCond, schema.ConditionPowerSourceCond, schema.ConditionAclExtensionCond, schema.ConditionGroupcastListenerCond, schema.ConditionGroupcastSenderCond},
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x001F, Name: "AccessControl", Conformance: "M",
+				Mandatory: true,
+			},
+			{
+				ID: 0x0028, Name: "BasicInformation", Conformance: "M",
+				Mandatory:  true,
+				Definition: basicinformationdef.Definition(p),
+			},
+			{
+				ID: 0x0030, Name: "GeneralCommissioning", Conformance: "M",
+				Mandatory:  true,
+				Definition: generalcommissioningdef.Definition(p),
+			},
+			{
+				ID: 0x0033, Name: "GeneralDiagnostics", Conformance: "M",
+				Mandatory:  true,
+				Definition: generaldiagnosticsdef.Definition(p),
+			},
+			{
+				ID: 0x003C, Name: "AdministratorCommissioning", Conformance: "M",
+				Mandatory:  true,
+				Definition: administratorcommissioningdef.Definition(p),
+			},
+			{
+				ID: 0x003E, Name: "OperationalCredentials", Conformance: "M",
+				Mandatory: true,
+			},
+			{
+				ID: 0x003F, Name: "GroupKeyManagement", Conformance: "M",
+				Mandatory: true,
+			},
+			{
+				ID: 0x002B, Name: "LocalizationConfiguration", Conformance: "LanguageLocale",
+				Definition: localizationconfigurationdef.Definition(p),
+			},
+			{
+				ID: 0x002C, Name: "TimeFormatLocalization", Conformance: "TimeLocale",
+				Definition: timeformatlocalizationdef.Definition(p),
+			},
+			{
+				ID: 0x002D, Name: "UnitLocalization", Conformance: "UnitLocale",
+				Definition: unitlocalizationdef.Definition(p),
+			},
+			{
+				ID: 0x002E, Name: "PowerSourceConfiguration", Conformance: "O, D",
+				Definition: powersourceconfigurationdef.Definition(p),
+			},
+			{
+				ID: 0x0031, Name: "NetworkCommissioning", Conformance: "!CustomNetworkConfig",
+				Definition: networkcommissioningdef.Definition(p),
+			},
+			{
+				ID: 0x0032, Name: "DiagnosticLogs", Conformance: "O",
+				Definition: diagnosticlogsdef.Definition(p),
+			},
+			{
+				ID: 0x0034, Name: "SoftwareDiagnostics", Conformance: "O",
+				Definition: softwarediagnosticsdef.Definition(p),
+			},
+			{
+				ID: 0x0035, Name: "ThreadNetworkDiagnostics", Conformance: "[Thread]",
+				Definition: threadnetworkdiagnosticsdef.Definition(p),
+			},
+			{
+				ID: 0x0036, Name: "WiFiNetworkDiagnostics", Conformance: "[WiFi]",
+				Definition: wifinetworkdiagnosticsdef.Definition(p),
+			},
+			{
+				ID: 0x0037, Name: "EthernetNetworkDiagnostics", Conformance: "[Ethernet]",
+				Definition: ethernetnetworkdiagnosticsdef.Definition(p),
+			},
+			{
+				ID: 0x0038, Name: "TimeSynchronization", Conformance: "TimeSyncCond, TimeSyncWithClientCond, TimeSyncWithNtpcCond, TimeSyncWithTzCond, TlsClientCond, TlsCertificatesCond, O",
+				Definition: timesynchronizationdef.Definition(p),
+			},
+			{
+				ID: 0x0046, Name: "IcdManagement", Conformance: "Sit | Lit",
+				Definition: icdmanagementdef.Definition(p),
+			},
+			{
+				ID: 0x0065, Name: "Groupcast", Conformance: "GroupcastListenerCond, GroupcastSenderCond, O",
+				Definition: groupcastdef.Definition(p),
+			},
+			{
+				ID: 0x0801, Name: "TlsCertificateManagement", Conformance: "TlsCertificatesCond, O",
+				Definition: tlscertificatemanagementdef.Definition(p),
+			},
+			{
+				ID: 0x0802, Name: "TlsClientManagement", Conformance: "TlsClientCond, O",
+				Definition: tlsclientmanagementdef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0028, Name: "BasicInformation", Conformance: "M",
-			Mandatory:  true,
-			Definition: basicinformationdef.Definition,
+		Clients: []ClusterRequirement{
+			{
+				ID: 0x0038, Name: "TimeSynchronization", Conformance: "TimeSyncWithClientCond, O",
+			},
 		},
-		{
-			ID: 0x0030, Name: "GeneralCommissioning", Conformance: "M",
-			Mandatory:  true,
-			Definition: generalcommissioningdef.Definition,
-		},
-		{
-			ID: 0x0033, Name: "GeneralDiagnostics", Conformance: "M",
-			Mandatory:  true,
-			Definition: generaldiagnosticsdef.Definition,
-		},
-		{
-			ID: 0x003C, Name: "AdministratorCommissioning", Conformance: "M",
-			Mandatory:  true,
-			Definition: administratorcommissioningdef.Definition,
-		},
-		{
-			ID: 0x003E, Name: "OperationalCredentials", Conformance: "M",
-			Mandatory: true,
-		},
-		{
-			ID: 0x003F, Name: "GroupKeyManagement", Conformance: "M",
-			Mandatory: true,
-		},
-		{
-			ID: 0x002B, Name: "LocalizationConfiguration", Conformance: "LanguageLocale",
-			Definition: localizationconfigurationdef.Definition,
-		},
-		{
-			ID: 0x002C, Name: "TimeFormatLocalization", Conformance: "TimeLocale",
-			Definition: timeformatlocalizationdef.Definition,
-		},
-		{
-			ID: 0x002D, Name: "UnitLocalization", Conformance: "UnitLocale",
-			Definition: unitlocalizationdef.Definition,
-		},
-		{
-			ID: 0x002E, Name: "PowerSourceConfiguration", Conformance: "O, D",
-			Definition: powersourceconfigurationdef.Definition,
-		},
-		{
-			ID: 0x0031, Name: "NetworkCommissioning", Conformance: "!CustomNetworkConfig",
-			Definition: networkcommissioningdef.Definition,
-		},
-		{
-			ID: 0x0032, Name: "DiagnosticLogs", Conformance: "O",
-			Definition: diagnosticlogsdef.Definition,
-		},
-		{
-			ID: 0x0034, Name: "SoftwareDiagnostics", Conformance: "O",
-			Definition: softwarediagnosticsdef.Definition,
-		},
-		{
-			ID: 0x0035, Name: "ThreadNetworkDiagnostics", Conformance: "[Thread]",
-			Definition: threadnetworkdiagnosticsdef.Definition,
-		},
-		{
-			ID: 0x0036, Name: "WiFiNetworkDiagnostics", Conformance: "[WiFi]",
-			Definition: wifinetworkdiagnosticsdef.Definition,
-		},
-		{
-			ID: 0x0037, Name: "EthernetNetworkDiagnostics", Conformance: "[Ethernet]",
-			Definition: ethernetnetworkdiagnosticsdef.Definition,
-		},
-		{
-			ID: 0x0038, Name: "TimeSynchronization", Conformance: "TimeSyncCond, TimeSyncWithClientCond, TimeSyncWithNtpcCond, TimeSyncWithTzCond, TlsClientCond, TlsCertificatesCond, O",
-			Definition: timesynchronizationdef.Definition,
-		},
-		{
-			ID: 0x0046, Name: "IcdManagement", Conformance: "Sit | Lit",
-			Definition: icdmanagementdef.Definition,
-		},
-		{
-			ID: 0x0065, Name: "Groupcast", Conformance: "GroupcastListenerCond, GroupcastSenderCond, O",
-			Definition: groupcastdef.Definition,
-		},
-		{
-			ID: 0x0801, Name: "TlsCertificateManagement", Conformance: "TlsCertificatesCond, O",
-			Definition: tlscertificatemanagementdef.Definition,
-		},
-		{
-			ID: 0x0802, Name: "TlsClientManagement", Conformance: "TlsClientCond, O",
-			Definition: tlsclientmanagementdef.Definition,
-		},
-	},
-	Clients: []ClusterRequirement{
-		{
-			ID: 0x0038, Name: "TimeSynchronization", Conformance: "TimeSyncWithClientCond, O",
-		},
-	},
+	}
 }
 
 // RootNode is an endpoint of the RootNode device type.

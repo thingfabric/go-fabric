@@ -9,12 +9,14 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // wildcardInvoker is invokeChangeDispatcher on endpoint 7 that also runs
@@ -24,6 +26,9 @@ type wildcardInvoker struct {
 	invokeChangeDispatcher
 	targets []datatype.EndpointNumber
 }
+
+// Version implements [im.Dispatcher].
+func (*wildcardInvoker) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *wildcardInvoker) InvokeAuthorized(ctx context.Context, subject contract.Subject, p im.WildcardCommandPath, fields any, authorize im.CommandAuthorizer) []im.InvokeResult {
 	var out []im.InvokeResult
@@ -62,10 +67,10 @@ func TestWildcardAndGroupInvokeChangesReachASubscriber(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			t.Parallel()
 			inBubble(t, func(t *testing.T) {
-				ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("i"), Scope: "s"}
+				ep := &endpointpkg.Endpoint{Version: versiontest.Profile(), ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("i"), Scope: "s"}
 				b := newReachabilityBridge(t, ep)
 				spy := &reachAttrReporterSpy{}
-				mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
+				mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, spy.report, nil)
 				breadcrumb := im.ConcreteAttributePath{Endpoint: 7, Cluster: 0x0030, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 				if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 					PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60,
@@ -119,9 +124,9 @@ func TestWildcardAndGroupInvokeChangesReachASubscriber(t *testing.T) {
 func TestInvokeCommitAdvancesWithoutAManager(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("i"), Scope: "s"}
+		ep := &endpointpkg.Endpoint{Version: versiontest.Profile(), ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("i"), Scope: "s"}
 		b := newReachabilityBridge(t, ep)
-		attachSpied(b, newSpiedManager(subscription.Config{}, (&reachAttrReporterSpy{}).report, nil))
+		attachSpied(b, newSpiedManager(subscription.Config{Version: versiontest.Profile()}, (&reachAttrReporterSpy{}).report, nil))
 		topoEP := b.Topology().FindByID(7)
 		v0 := topoEP.ClusterDataVersion(0x0030)
 		d := &invokeChangeDispatcher{}

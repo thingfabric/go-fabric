@@ -15,6 +15,7 @@ import (
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
@@ -62,11 +63,11 @@ func TestTimeSyncStartSettlementReachesTheEventLog(t *testing.T) {
 					t.Fatal(err)
 				}
 				// A real time: the node's UTC is known.
-				ts, err := core.NewTimeSynchronization(core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone, Store: st, Clock: clocktest.New(now)})
+				ts, err := core.NewTimeSynchronization(core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tsdef.FeatureTimeZone, Store: st, Clock: clocktest.New(now)})
 				if err != nil {
 					t.Fatal(err)
 				}
-				b := startOn(t, newTestNet(), wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, func(b *Bridge) {
+				b := startOn(t, newTestNet(), wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, func(b *Bridge) {
 					mustAttachRoot(t, b, []contract.ClusterServer{ts})
 				})
 				if got := b.EventLog().Query(0, tsdef.ClusterID, tc.event, 0); len(got) != 1 {

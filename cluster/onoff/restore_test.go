@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestRestoreAppliesStartUpOnOffToTheRestoredOnOff: the values a store
@@ -24,6 +25,7 @@ func TestRestoreAppliesStartUpOnOffToTheRestoredOnOff(t *testing.T) {
 	build := func(t *testing.T, bridged bool) *onoff.Server {
 		t.Helper()
 		s, err := onoff.New(onoff.Config{
+			Version:  versiontest.Profile(),
 			Features: onoffdef.FeatureLighting, Bridged: bridged,
 			Initial: onoffdef.Patch{OnOff: new(false), StartUpOnOff: new(spec.ValueOf(onoffdef.StartUpOnOffEnum(toggle)))},
 		})

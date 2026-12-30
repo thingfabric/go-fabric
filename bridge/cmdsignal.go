@@ -122,8 +122,8 @@ func (b *Bridge) heldCanon(ctx context.Context, ep datatype.EndpointNumber, clus
 
 // secretAttribute reports an attribute the model marks secret, or one
 // holding a secret member: no value of it is compared.
-func secretAttribute(cluster datatype.ClusterID, attr datatype.AttributeID) bool {
-	return secretBearingAttribute(cluster, attr) != nil
+func secretAttribute(defs *spec.Definitions, cluster datatype.ClusterID, attr datatype.AttributeID) bool {
+	return secretBearingAttribute(defs, cluster, attr) != nil
 }
 
 // invokeTargets reads, before req runs, the attribute each concrete
@@ -170,7 +170,7 @@ func (b *Bridge) writeTargets(ctx context.Context, req im.WriteRequest) map[int]
 	for i := range req.Writes {
 		w := &req.Writes[i]
 		p := w.Path
-		if !p.HasEndpoint || !p.HasCluster || !p.HasAttribute || p.HasListIndex || secretAttribute(p.Cluster, p.Attribute) {
+		if !p.HasEndpoint || !p.HasCluster || !p.HasAttribute || p.HasListIndex || secretAttribute(b.definitions(), p.Cluster, p.Attribute) {
 			continue
 		}
 		expect := "null"
@@ -262,8 +262,8 @@ func encodeFields(v any) ([]byte, error) {
 
 // commandModels are the request and response models of a command, nil
 // when no registered definition describes it.
-func commandModels(cluster datatype.ClusterID, command datatype.CommandID) (req, resp *spec.Field) {
-	def := spec.Lookup(cluster)
+func commandModels(defs *spec.Definitions, cluster datatype.ClusterID, command datatype.CommandID) (req, resp *spec.Field) {
+	def := defs.Cluster(cluster)
 	if def == nil {
 		return nil, nil
 	}
@@ -280,8 +280,8 @@ func commandModels(cluster datatype.ClusterID, command datatype.CommandID) (req,
 
 // attributeModel is an attribute's model, nil when no registered
 // definition describes it.
-func attributeModel(cluster datatype.ClusterID, attr datatype.AttributeID) *spec.Field {
-	def := spec.Lookup(cluster)
+func attributeModel(defs *spec.Definitions, cluster datatype.ClusterID, attr datatype.AttributeID) *spec.Field {
+	def := defs.Cluster(cluster)
 	if def == nil {
 		return nil
 	}
@@ -355,7 +355,7 @@ func (b *Bridge) signalInvoke(trace *pairsignal.Trace, subject contract.Subject,
 		}
 		cluster, command, hasFields, hasResponse := ent.Path.Cluster, ent.Path.Command, idx >= 0, ent.HasResponse
 		e.Payloads = func() (request, answer *pairsignal.Payload) {
-			reqModel, respModel := commandModels(cluster, command)
+			reqModel, respModel := commandModels(b.definitions(), cluster, command)
 			if hasFields {
 				raw, err := encodeFields(fields)
 				request = payloadSummary(cluster, reqModel, raw, err)
@@ -391,7 +391,7 @@ func (b *Bridge) signalWrite(trace *pairsignal.Trace, subject contract.Subject, 
 			value, cluster, attr := req.Writes[idx].Value, r.Path.Cluster, r.Path.Attribute
 			e.Payloads = func() (request, _ *pairsignal.Payload) {
 				raw, err := encodeValueIsolated(value)
-				return payloadSummary(cluster, attributeModel(cluster, attr), raw, err), nil
+				return payloadSummary(cluster, attributeModel(b.definitions(), cluster, attr), raw, err), nil
 			}
 		}
 		e.Count, dropped = dropped, 0

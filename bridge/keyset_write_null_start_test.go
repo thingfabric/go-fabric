@@ -6,8 +6,10 @@ package bridge
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -46,7 +48,7 @@ func TestKeySetWriteKeepsANullStartTimeApartFromZero(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		f, err := commandFieldsReader(im.WildcardCommandPath{Cluster: gkmdef.ClusterID, Command: gkmdef.CmdKeySetWrite}, dec, open)
+		f, err := commandFieldsReader(spec.DefinitionsOf(versiontest.Profile()))(im.WildcardCommandPath{Cluster: gkmdef.ClusterID, Command: gkmdef.CmdKeySetWrite}, dec, open)
 		if err != nil {
 			t.Fatalf("null start %v: %v", nullStart, err)
 		}

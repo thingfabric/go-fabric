@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -23,7 +24,7 @@ import (
 // (packages/node/src/behavior/state/managed/Datasource.ts:1702-1708 at 2fc8945be).
 func TestThermostatOrigins(t *testing.T) {
 	t.Parallel()
-	cfg := thermo.DefaultThermostatConfig()
+	cfg := thermo.DefaultThermostatConfig(versiontest.Profile())
 	cfg.Features |= tdef.FeatureOccupancy
 	spectest.CheckOrigins(t, func(tb testing.TB) contract.ClusterServer {
 		tb.Helper()

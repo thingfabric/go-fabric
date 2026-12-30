@@ -51,7 +51,9 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestDeviceSideChangeReachesASubscriberThroughTheMountedEndpoint drives one
@@ -66,7 +68,7 @@ func TestDeviceSideChangeReachesASubscriberThroughTheMountedEndpoint(t *testing.
 	// The test's subscription manager is attached before Start: from
 	// Start on the bridge's required ports are fixed
 	// (bridge.ErrRequiredPortFixed).
-	mgr := subscription.NewManager(subscription.Config{}, nil)
+	mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 	f, n := startFleetNodeWith(t, func(n *node.Node) {
 		if err := n.Bridge().AttachSubscriptionManager(mgr); err != nil {
 			t.Fatalf("AttachSubscriptionManager: %v", err)
@@ -237,7 +239,7 @@ func startFleetNode(t *testing.T) (*fleet, *node.Node) {
 // built node before it starts — where a test attaches a port of its own.
 func startFleetNodeWith(t *testing.T, beforeStart func(*node.Node)) (*fleet, *node.Node) {
 	t.Helper()
-	f := newFleet()
+	f := newFleet(at16)
 	n := testNode(t, f, filepath.Join(t.TempDir(), "fleet.db"))
 	if beforeStart != nil {
 		beforeStart(n)
@@ -253,6 +255,9 @@ func startFleetNodeWith(t *testing.T, beforeStart func(*node.Node)) (*fleet, *no
 	}
 	return f, n
 }
+
+// at16 are the surface policies of a daemon started without flags.
+var at16 = surface.Policies{Version: defaultVersion}
 
 // testNode assembles f on a node over the database at path, as main()
 // does, unstarted; the node is stopped when the test ends.
@@ -270,12 +275,12 @@ func testNodeWith(t *testing.T, f *fleet, path string, edit func(*node.Config)) 
 		vendorID: testVendorID, productID: testProductID,
 		dir: filepath.Join(filepath.Dir(path), "ota"), logger: logger,
 	}
-	actions, err := mattercore.NewActions(mattercore.ActionsConfig{Host: f.actions})
+	actions, err := mattercore.NewActions(mattercore.ActionsConfig{Version: matterProfile(f.surface.Version), Host: f.actions})
 	if err != nil {
 		t.Fatalf("NewActions: %v", err)
 	}
 	// advertise is false: the node publishes nothing (Network.MDNS.Off).
-	cfg := nodeConfig(flags{dbPath: path, listen: "127.0.0.1:0", label: "fleet-test", salt: "go-fabric-ref-salt", iterations: 1000},
+	cfg := nodeConfig(flags{dbPath: path, listen: "127.0.0.1:0", label: "fleet-test", salt: "go-fabric-ref-salt", iterations: 1000}, f.surface,
 		20202021, 3840, node.TCPConfig{}, applier, actions, logger)
 	if edit != nil {
 		edit(&cfg)

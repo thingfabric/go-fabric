@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // controllerOnClientSession commissions a device with a client stack, ends
@@ -32,7 +33,7 @@ func controllerOnClientSession(t *testing.T, edits ...func(*node.Config)) (site 
 	t.Helper()
 	ctx := parityCtx(t)
 	site = tcpSite(t)
-	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("l:1"), Name: "l"})
+	light, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("l:1"), Name: "l"})
 	if err != nil {
 		t.Fatal(err)
 	}

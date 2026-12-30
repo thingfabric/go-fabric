@@ -12,6 +12,7 @@ import (
 	"time"
 
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/bridge"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -25,6 +26,7 @@ import (
 	"thingfabric.dev/go-fabric/secure/setup"
 	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/store"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // The facade's re-exported errors are the bridge's own values.
@@ -262,14 +264,14 @@ func TestFacadeAliases(t *testing.T) {
 		t.Fatal("an accessor returned nil")
 	}
 	var snap bridge.Snapshotter
-	cfg := node.Config{Snapshotter: snap, Network: node.Network{TCP: bridge.TCPConfig{Incoming: true}}}
+	cfg := node.Config{Surface: surface.Policies{Version: surface.Matter16}, Snapshotter: snap, Network: node.Network{TCP: bridge.TCPConfig{Incoming: true}}}
 	if cfg.Snapshotter != nil || !cfg.Network.TCP.Incoming {
 		t.Fatal("Config fields did not take the bridge's types")
 	}
-	if endpointTopology(&node.Topology{}) == nil || len(diagEvent(node.DiagnosticEvent{Message: "m"}).Message) != 1 {
+	if endpointTopology(&node.Topology{Version: versiontest.Profile()}) == nil || len(diagEvent(node.DiagnosticEvent{Message: "m"}).Message) != 1 {
 		t.Fatal("Topology or DiagnosticEvent did not pass as the original")
 	}
-	opts := device.Options{StableKey: endpoint.StringKey("plug")}
+	opts := device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("plug")}
 	if deviceKey(opts.StableKey).String() != "plug" {
 		t.Fatal("device.Options did not take the endpoint types")
 	}

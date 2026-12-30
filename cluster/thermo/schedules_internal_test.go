@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
@@ -81,11 +82,12 @@ func TestScheduleHelpersInternal(t *testing.T) {
 		t.Fatalf("scheduleRequest(pointer): %v", err)
 	}
 
+	srv := mustServer(NewThermostat(DefaultThermostatConfig(versiontest.Profile())))
 	// atomicAttributeName names a known attribute and hex-prints an unknown.
-	if got := atomicAttributeName(tdef.AttrSchedules); got != "Schedules" {
+	if got := srv.atomicAttributeName(tdef.AttrSchedules); got != "Schedules" {
 		t.Fatalf("atomicAttributeName(Schedules) = %q", got)
 	}
-	if got := atomicAttributeName(0xFFF0); got != "0xFFF0" {
+	if got := srv.atomicAttributeName(0xFFF0); got != "0xFFF0" {
 		t.Fatalf("atomicAttributeName(unknown) = %q", got)
 	}
 	// equalDuration over null and values.

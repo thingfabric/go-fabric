@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestReassembleRemovingAnEndpointEndsNoSubscription: a Reassemble that
@@ -34,18 +35,18 @@ func TestReassembleRemovingAnEndpointEndsNoSubscription(t *testing.T) {
 			mu.Lock()
 			defer mu.Unlock()
 			eps := []*endpoint.Endpoint{
-				{ID: 0},
-				{ID: 2, Aggregator: true},
-				{ID: 6, HasParentEndpointID: true, ParentEndpointID: 2},
+				{Version: versiontest.Profile(), ID: 0},
+				{Version: versiontest.Profile(), ID: 2, Aggregator: true},
+				{Version: versiontest.Profile(), ID: 6, HasParentEndpointID: true, ParentEndpointID: 2},
 			}
 			if withFive {
-				eps = append(eps, &endpoint.Endpoint{ID: 5, HasParentEndpointID: true, ParentEndpointID: 2})
+				eps = append(eps, &endpoint.Endpoint{Version: versiontest.Profile(), ID: 5, HasParentEndpointID: true, ParentEndpointID: 2})
 			}
-			return &endpoint.Topology{Endpoints: eps}, nil
+			return &endpoint.Topology{Version: versiontest.Profile(), Endpoints: eps}, nil
 		}
 		b := newStartedBridgeWithSnapshotter(t, snap)
 		var reported []im.ConcreteAttributePath
-		mgr := newSpiedManager(subscription.Config{}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
+		mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
 			mu.Lock()
 			defer mu.Unlock()
 			reported = append(reported, paths...)

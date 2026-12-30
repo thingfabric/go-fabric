@@ -8,7 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -67,7 +69,7 @@ func TestHandReadRequestIgnoresAnUnknownContainerField(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		f, err := commandFieldsReader(path, dec, el)
+		f, err := commandFieldsReader(spec.DefinitionsOf(versiontest.Profile()))(path, dec, el)
 		if err != nil {
 			t.Fatalf("%v", err)
 		}

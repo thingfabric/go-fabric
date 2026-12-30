@@ -11,11 +11,16 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // AccountLoginConfig carries the construction parameters of an
 // AccountLogin server.
 type AccountLoginConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Port carries out the commands; required.
 	Port logindef.AccountLogin
 	// Events lists the optional events emitted: EventLoggedOut.
@@ -30,6 +35,9 @@ type AccountLoginServer struct {
 
 // NewAccountLogin builds an AccountLogin server over cfg.Port.
 func NewAccountLogin(cfg AccountLoginConfig) (*AccountLoginServer, error) {
+	if err := versiondef.Check(cfg.Version, "media.AccountLoginConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Port == nil {
 		return nil, fmt.Errorf("%w: AccountLogin", ErrNilPort)
 	}
@@ -44,7 +52,7 @@ func NewAccountLogin(cfg AccountLoginConfig) (*AccountLoginServer, error) {
 	handle(h, logindef.CmdLogout, func(ctx context.Context, req logindef.LogoutRequest) (any, error) {
 		return nil, port.Logout(ctx, req)
 	})
-	srv, err := newServer(logindef.Definition, specserver.Selection{Events: cfg.Events}, specserver.Config{Handlers: h})
+	srv, err := newServer(logindef.Definition(cfg.Version), specserver.Selection{Events: cfg.Events}, specserver.Config{Handlers: h})
 	if err != nil {
 		return nil, fmt.Errorf("media: AccountLogin: %w", err)
 	}

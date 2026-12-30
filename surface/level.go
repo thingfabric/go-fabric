@@ -20,14 +20,17 @@ import (
 // [schema.Levels] does not list.
 var ErrUnknownLevel = errors.New("surface: unknown specification level")
 
-// ErrLevelAbovePin is returned by [Policies.Validate] for a level above
-// the pin's revision. [schema.Levels] lists none; a host that passes an
-// operator's string gets it for "1.7".
-var ErrLevelAbovePin = errors.New("surface: specification level above the pin")
+// ErrLevelAboveVersion is returned by [Policies.Validate] for a level above
+// the newest patch of [Policies].Version: a level limits a version, it
+// never extends it. A host that passes an operator's string gets it for
+// "1.7" at version "1.6".
+var ErrLevelAboveVersion = errors.New("surface: specification level above the Matter version")
 
 // ErrWithheld is wrapped by the [*WithheldError] a composition returns
-// when the specification level does not know the device's type or a
-// cluster the type mandates: the device is not composed, its report is
+// when the specification level or the Matter version does not have the device's
+// type or a cluster the type mandates, or when the device selects a feature the
+// module withholds in its version ([ReasonWithheldAtVersion]): the device is
+// not composed, its report is
 // (an operator's setting withholds, it never fails the node).
 var ErrWithheld = errors.New("surface: device withheld by the specification level")
 
@@ -45,9 +48,20 @@ type WithheldError struct {
 // Error names the endpoint, the level and each element.
 func (e *WithheldError) Error() string {
 	parts := make([]string, 0, len(e.Elements))
+	var held []string
 	for _, el := range e.Elements {
+		if i := slices.IndexFunc(e.Report.Decisions, func(d Decision) bool {
+			return d.Element == el && d.Reason.Code == ReasonWithheldAtVersion
+		}); i >= 0 {
+			held = append(held, el.String()+": "+e.Report.Decisions[i].Reason.Detail)
+			continue
+		}
 		parts = append(parts, el.String())
 	}
+	if len(held) > 0 && len(parts) == 0 {
+		return fmt.Sprintf("surface: device withheld by the Matter version: endpoint %q: %s does not serve %s", e.Endpoint, e.Report.Version, strings.Join(held, ", "))
+	}
+	parts = append(parts, held...)
 	level := ""
 	if e.Report.Level != "" {
 		level = " " + string(e.Report.Level)
@@ -58,15 +72,19 @@ func (e *WithheldError) Error() string {
 // Unwrap returns [ErrWithheld].
 func (e *WithheldError) Unwrap() error { return ErrWithheld }
 
-// PinLevel is the pin's level: the last of [schema.Levels].
-func PinLevel() schema.Level {
-	ls := schema.Levels()
-	return ls[len(ls)-1]
+// newestLevel is the newest patch of p's version, the level that limits
+// nothing; "" for a version that does not resolve.
+func (p Policies) newestLevel() schema.Level {
+	if v, err := p.Version.Profile(); err == nil {
+		return v.Level()
+	}
+	return ""
 }
 
 // EffectiveLevel is the level p composes at: [Policies].Level when it is
 // set, else the level the selected [Policies].Profiles agree on, else the
-// pin's ([Policies.LevelOrigin] names which).
+// newest patch of [Policies].Version ([Policies.LevelOrigin] names which);
+// "" when there is none, for policies [Policies.Validate] refuses.
 func (p Policies) EffectiveLevel() schema.Level {
 	if p.Level != "" {
 		return p.Level
@@ -74,27 +92,50 @@ func (p Policies) EffectiveLevel() schema.Level {
 	if l, _, ok := p.profileLevel(); ok && l != "" {
 		return l
 	}
-	return PinLevel()
+	return p.newestLevel()
 }
 
-// Validate rejects a level [schema.Levels] does not list:
-// [ErrLevelAbovePin] for one above the pin, [ErrUnknownLevel] otherwise;
-// then a profile name the register does not list ([ErrUnknownProfile]),
-// and two selected profiles with different levels when Level is ""
-// ([ErrProfileLevelConflict]). device.New and node.New call it first.
+// Validate rejects policies without a version ([ErrNoVersion]) or with one
+// the module does not serve ([ErrUnsupportedVersion]); then a level,
+// [Policies].Level or a selected profile's, above the version's newest
+// patch ([ErrLevelAboveVersion]) or one [schema.Levels] does not list
+// ([ErrUnknownLevel]); then a profile name the register does not list
+// ([ErrUnknownProfile]), and two selected profiles with different levels
+// when Level is "" ([ErrProfileLevelConflict]). device.New and node.New
+// call it first.
 func (p Policies) Validate() error {
-	if p.Level == "" || slices.Contains(schema.Levels(), p.Level) {
-		return p.validateProfiles()
+	v, err := p.Version.Profile()
+	if err != nil {
+		return err
 	}
-	names := make([]string, 0, len(schema.Levels()))
-	for _, l := range schema.Levels() {
-		names = append(names, string(l))
+	if err := checkLevel(p.Level, v); err != nil {
+		return err
 	}
-	known := strings.Join(names, ", ")
-	if above(p.Level, PinLevel()) {
-		return fmt.Errorf("%w: %q (the pin is %s; levels: %s)", ErrLevelAbovePin, p.Level, PinLevel(), known)
+	return p.validateProfiles(v)
+}
+
+// checkLevel rejects a level the version v cannot be limited to; "" sets
+// none.
+func checkLevel(l schema.Level, v *schema.VersionProfile) error {
+	if l == "" || l == v.Level() {
+		return nil
 	}
-	return fmt.Errorf("%w: %q (levels: %s)", ErrUnknownLevel, p.Level, known)
+	var names []string
+	known := false
+	for _, k := range schema.Levels() {
+		if !above(k, v.Level()) {
+			names = append(names, string(k))
+			known = known || k == l
+		}
+	}
+	if known {
+		return nil
+	}
+	list := strings.Join(names, ", ")
+	if above(l, v.Level()) {
+		return fmt.Errorf("%w: %q (version %s is served at %s; levels: %s)", ErrLevelAboveVersion, l, v.Line(), v.Level(), list)
+	}
+	return fmt.Errorf("%w: %q (levels: %s)", ErrUnknownLevel, l, list)
 }
 
 // above reports whether a parses as a dotted revision above b.
@@ -150,9 +191,12 @@ type clusterKey struct {
 // ""), which keeps such an element as mandatory at the pin. [Policies.chain] builds it
 // over the candidates, so it judges each cluster's features as a set.
 type levelPolicy struct {
+	// defs are the definitions of the policies' version.
+	defs  *spec.Definitions
 	level schema.Level
-	// pin: the level is the pin's; the policy keeps everything silently.
-	pin bool
+	// unlimited: the level is the version's newest patch; the policy keeps
+	// everything silently.
+	unlimited bool
 	// readd are the features re-added so the selection stays valid at
 	// the pin (rule 4).
 	readd map[Element]bool
@@ -163,10 +207,11 @@ type levelPolicy struct {
 
 func (*levelPolicy) Name() string { return levelPolicyName }
 
-// newLevelPolicy precomputes the level's set decisions over candidates.
-func newLevelPolicy(level schema.Level, candidates []Element) *levelPolicy {
-	p := &levelPolicy{level: level, pin: level == PinLevel(), readd: map[Element]bool{}}
-	if p.pin {
+// newLevelPolicy precomputes the level's set decisions over candidates;
+// unlimited says the level is the version's newest patch.
+func newLevelPolicy(defs *spec.Definitions, level schema.Level, unlimited bool, candidates []Element) *levelPolicy {
+	p := &levelPolicy{defs: defs, level: level, unlimited: unlimited, readd: map[Element]bool{}}
+	if p.unlimited {
 		return p
 	}
 	var order []clusterKey
@@ -202,7 +247,7 @@ func newLevelPolicy(level schema.Level, candidates []Element) *levelPolicy {
 // first, until the remaining selection passes spec.CheckFeatures (rule
 // 4); when none does, the cluster withholds its endpoint.
 func (p *levelPolicy) checkFeatureSet(k clusterKey, feats []Element, clusters map[clusterKey]Element) {
-	def := spec.Lookup(k.cluster)
+	def := p.defs.Cluster(k.cluster)
 	if def == nil {
 		return
 	}
@@ -256,7 +301,7 @@ func (p *levelPolicy) checkFeatureSet(k clusterKey, feats []Element, clusters ma
 // withheld reason, a re-added feature and ConfigurationVersion with
 // theirs, and any other is removed (the chain keeps a mandatory one).
 func (p *levelPolicy) Judge(el Element) (v Verdict, reason Reason) {
-	if p.pin || el.Levels == 0 || el.Levels.Has(p.level) {
+	if p.unlimited || el.Levels == 0 || el.Levels.Has(p.level) {
 		return Keep, Reason{}
 	}
 	if slices.Contains(p.withheld, el) {
@@ -278,14 +323,14 @@ func (p *levelPolicy) Judge(el Element) (v Verdict, reason Reason) {
 // endpoint assembler chose itself ([ReasonServerInternal]) — and on
 // BridgedDeviceBasicInformation's ConfigurationVersion, which the
 // assembler mounts on every bridged endpoint, the rule that keeps it at
-// every level ([ReasonSurfaceChangeSignal]). It returns none at the pin's
-// level. A feature is its one-bit mask. A command id's levels are those
+// every level ([ReasonSurfaceChangeSignal]). It returns none at the
+// version's newest patch. A feature is its one-bit mask. A command id's levels are those
 // of the directions the endpoint serves it in: a request's where the id
 // is accepted, a response's where it is generated, both where it is both
 // — the level table keys a command id by its direction.
 func (p Policies) ServerInternal(ep Endpoint, decided []Element) []Decision {
 	level := p.EffectiveLevel()
-	if level == PinLevel() {
+	if level == p.newestLevel() {
 		return nil
 	}
 	type key struct {

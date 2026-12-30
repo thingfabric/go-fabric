@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/route"
@@ -46,7 +47,7 @@ func TestInboundConnectionWithASessionIsNotReclaimedAsSessionless(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	mgr, err := exchange.NewManager(discardConn{}, exchange.Config{})
+	mgr, err := exchange.NewManager(discardConn{}, exchange.Config{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -110,7 +110,7 @@ type built struct {
 var clusterIDPattern = regexp.MustCompile(`(?m)^\s*ClusterID datatype.ClusterID = 0x([0-9A-Fa-f]+)`)
 
 // definitionBuilders are the calls that build a server over a definition.
-var definitionBuilders = map[string]bool{"specserver.NewElements": true, "specserver.New": true, "mustInstance": true}
+var definitionBuilders = map[string]bool{"specserver.NewElements": true, "specserver.New": true, "mustInstance": true, "derived": true, "boundOnce": true, "versiondef.Derive": true}
 
 // scanBuilt walks the module at root and returns every package outside
 // cluster/spec, script and examples that builds a server over a generated
@@ -180,21 +180,44 @@ func scanBuilt(root string) ([]built, error) {
 			}
 			specAlias[name] = "cluster/spec/" + sub
 		}
+		// definitionOf is the specification package whose Definition x is:
+		// the function, its value for a version, or the variable that holds
+		// one.
+		held := map[string]string{}
+		definitionOf := func(x ast.Expr) string {
+			if id, ok := x.(*ast.Ident); ok {
+				return held[id.Name]
+			}
+			if call, ok := x.(*ast.CallExpr); ok {
+				x = call.Fun
+			}
+			sel, ok := x.(*ast.SelectorExpr)
+			if !ok || sel.Sel.Name != "Definition" {
+				return ""
+			}
+			if id, ok := sel.X.(*ast.Ident); ok {
+				return specAlias[id.Name]
+			}
+			return ""
+		}
 		var walkErr error
 		ast.Inspect(f, func(n ast.Node) bool {
+			if a, ok := n.(*ast.AssignStmt); ok && len(a.Lhs) == len(a.Rhs) {
+				for i, l := range a.Lhs {
+					if id, ok := l.(*ast.Ident); ok {
+						held[id.Name] = definitionOf(a.Rhs[i])
+					}
+				}
+			}
 			call, ok := n.(*ast.CallExpr)
 			if !ok || len(call.Args) == 0 || !definitionBuilders[callName(call.Fun)] {
 				return true
 			}
-			sel, ok := call.Args[0].(*ast.SelectorExpr)
-			if !ok || sel.Sel.Name != "Definition" {
+			specPkg := definitionOf(call.Args[0])
+			if specPkg == "" {
 				return true
 			}
-			x, ok := sel.X.(*ast.Ident)
-			if !ok || specAlias[x.Name] == "" {
-				return true
-			}
-			id, found, err := clusterOf(specAlias[x.Name])
+			id, found, err := clusterOf(specPkg)
 			if err != nil {
 				walkErr = err
 				return false

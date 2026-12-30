@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/route"
@@ -56,7 +57,7 @@ func paseTo(t *testing.T, addr *net.UDPAddr) (*exchange.Manager, *exchange.Sessi
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := exchange.NewManager(l, exchange.Config{})
+	m, err := exchange.NewManager(l, exchange.Config{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}

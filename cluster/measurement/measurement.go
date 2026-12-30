@@ -34,6 +34,8 @@ import (
 	tmpdef "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Common attribute IDs. The single-value measurement clusters
@@ -46,10 +48,6 @@ const (
 	attrMaxMeasuredValue = tmpdef.AttrMaxMeasuredValue
 	attrTolerance        = tmpdef.AttrTolerance
 )
-
-// concentrationClusterRevision is the revision the concentration clusters
-// share, the generated CO2 definition's (matter.js HEAD).
-const concentrationClusterRevision = co2def.Revision
 
 // AirQuality (0x005B) attribute ID per Matter §2.9.6.1.
 const attrAirQualityLevel = aqdef.AttrAirQuality
@@ -287,6 +285,9 @@ var _ contract.ChangeNotifier = (*ElectricalPowerServer)(nil)
 // ElectricalPowerConfig carries the construction parameters of
 // [NewElectricalPower].
 type ElectricalPowerConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Source is the ActivePower reading; a source that states direct
 	// current ([contract.ElectricalCurrentSource]) makes the server DIRC.
 	Source contract.FloatMeasurementSource
@@ -307,16 +308,23 @@ type ElectricalPowerConfig struct {
 // its throttle. A reading the source does not carry reads null and never
 // changes.
 func NewElectricalPower(cfg ElectricalPowerConfig) (*ElectricalPowerServer, error) {
+	if err := versiondef.Check(cfg.Version, "measurement.ElectricalPowerConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Source == nil {
 		return nil, ErrNoSource
 	}
 	dc := directCurrent(cfg.Source)
-	elements := electricalPowerInst
+	bound := electricalPowerInst
 	if dc {
-		elements = electricalPowerInstDC
+		bound = electricalPowerInstDC
+	}
+	surface, err := boundServer(cfg.Version, bound, attrElPwrVoltage, attrElPwrActiveCurrnt, attrElPwrActivePower, attrElPwrFrequency)
+	if err != nil {
+		return nil, err
 	}
 	return &ElectricalPowerServer{
-		readOnly: readOnlyServer(elements, attrElPwrVoltage, attrElPwrActiveCurrnt, attrElPwrActivePower, attrElPwrFrequency),
+		readOnly: surface,
 		src:      cfg.Source, readings: cfg.Readings, dc: dc,
 	}, nil
 }
@@ -453,16 +461,26 @@ var _ contract.ChangeNotifier = (*ElectricalEnergyServer)(nil)
 
 // ElectricalEnergyConfig carries the construction parameters of [NewElectricalEnergy].
 type ElectricalEnergyConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Source is the reading the server projects.
 	Source contract.FloatMeasurementSource
 }
 
 // NewElectricalEnergy wraps cfg.Source; [ErrNoSource] without one.
 func NewElectricalEnergy(cfg ElectricalEnergyConfig) (*ElectricalEnergyServer, error) {
+	if err := versiondef.Check(cfg.Version, "measurement.ElectricalEnergyConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Source == nil {
 		return nil, ErrNoSource
 	}
-	return &ElectricalEnergyServer{readOnly: readOnlyServer(electricalEnergyInst, attrElEnCumulativeImported), src: cfg.Source}, nil
+	surface, err := boundServer(cfg.Version, electricalEnergyInst, attrElEnCumulativeImported)
+	if err != nil {
+		return nil, err
+	}
+	return &ElectricalEnergyServer{readOnly: surface, src: cfg.Source}, nil
 }
 
 // OnMatterValueChanged implements [contract.ChangeNotifier] by
@@ -573,6 +591,9 @@ var _ contract.ChangeNotifier = (*AirQualityServer)(nil)
 // AirQualityConfig carries the construction parameters of
 // [NewAirQuality].
 type AirQualityConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Class is the pollutant whose guideline scale grades the readings.
 	Class contract.MeasurementClass
 	// Source is the concentration reading the server grades.
@@ -584,12 +605,19 @@ type AirQualityConfig struct {
 // source's [contract.ConcentrationSelection] serves; [ErrNoSource] without
 // one.
 func NewAirQuality(cfg AirQualityConfig) (*AirQualityServer, error) {
+	if err := versiondef.Check(cfg.Version, "measurement.AirQualityConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Source == nil {
 		return nil, ErrNoSource
 	}
 	levels := concentrationSelectionOf(cfg.Source).AirQuality
+	inst, err := boundOnce(aqdef.Definition(cfg.Version), uint32(levels))
+	if err != nil {
+		return nil, err
+	}
 	return &AirQualityServer{
-		readOnly: readOnlyServer(airQualityInsts[levels], attrAirQualityLevel),
+		readOnly: readOnlyServer(inst, attrAirQualityLevel),
 		src:      cfg.Source, class: cfg.Class, levels: levels,
 	}, nil
 }
@@ -652,6 +680,9 @@ type concentrationServer struct {
 // ConcentrationConfig carries the construction parameters of the ten
 // concentration servers ([NewCO2Concentration] and its siblings).
 type ConcentrationConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Source is the concentration reading, with the selection it states
 	// ([contract.ConcentrationSelectionSource]).
 	Source contract.FloatMeasurementSource
@@ -748,8 +779,11 @@ var _ contract.ChangeNotifier = (*CO2ConcentrationServer)(nil)
 // NewCO2Concentration constructs a CO2ConcentrationServer backed by
 // cfg.Source; a selection the definition refuses is its error.
 func NewCO2Concentration(cfg ConcentrationConfig) (*CO2ConcentrationServer, error) {
+	if err := versiondef.Check(cfg.Version, "measurement.ConcentrationConfig"); err != nil {
+		return nil, err
+	}
 	s := &CO2ConcentrationServer{}
-	if err := s.bind(cfg.Source, co2def.Definition, concUnitPPM); err != nil {
+	if err := s.bind(cfg.Source, co2def.Definition(cfg.Version), concUnitPPM); err != nil {
 		return nil, err
 	}
 	return s, nil
@@ -766,8 +800,11 @@ var _ contract.ChangeNotifier = (*PM25ConcentrationServer)(nil)
 // NewPM25Concentration constructs a PM25ConcentrationServer backed by
 // cfg.Source; a selection the definition refuses is its error.
 func NewPM25Concentration(cfg ConcentrationConfig) (*PM25ConcentrationServer, error) {
+	if err := versiondef.Check(cfg.Version, "measurement.ConcentrationConfig"); err != nil {
+		return nil, err
+	}
 	s := &PM25ConcentrationServer{}
-	if err := s.bind(cfg.Source, pm25def.Definition, concUnitMicroGramPerCubicMeter); err != nil {
+	if err := s.bind(cfg.Source, pm25def.Definition(cfg.Version), concUnitMicroGramPerCubicMeter); err != nil {
 		return nil, err
 	}
 	return s, nil
@@ -784,8 +821,11 @@ var _ contract.ChangeNotifier = (*PM10ConcentrationServer)(nil)
 // NewPM10Concentration constructs a PM10ConcentrationServer backed by
 // cfg.Source; a selection the definition refuses is its error.
 func NewPM10Concentration(cfg ConcentrationConfig) (*PM10ConcentrationServer, error) {
+	if err := versiondef.Check(cfg.Version, "measurement.ConcentrationConfig"); err != nil {
+		return nil, err
+	}
 	s := &PM10ConcentrationServer{}
-	if err := s.bind(cfg.Source, pm10def.Definition, concUnitMicroGramPerCubicMeter); err != nil {
+	if err := s.bind(cfg.Source, pm10def.Definition(cfg.Version), concUnitMicroGramPerCubicMeter); err != nil {
 		return nil, err
 	}
 	return s, nil
@@ -844,6 +884,9 @@ var _ contract.ChangeNotifier = (*PowerSourceServer)(nil)
 // PowerSourceConfig carries the construction parameters of
 // [NewPowerSource].
 type PowerSourceConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Supply is what powers the device: [BatteryChargeLevel],
 	// [BatteryPercentRemaining] or [WiredSupply].
 	Supply PowerSupply
@@ -860,7 +903,7 @@ type PowerSourceConfig struct {
 type PowerSupply interface {
 	// surface is what the cluster serves for the supply; [ErrNoSource]
 	// where it lacks the source it reads.
-	surface() (*readOnly, error)
+	surface(p *schema.VersionProfile) (*readOnly, error)
 	// description is the Description matter.js gives a power source that
 	// states none (packages/node/src/behaviors/power-source/
 	// PowerSourceServer.ts:40-46 at 2fc8945be).
@@ -895,11 +938,11 @@ type WiredSupply struct {
 	Current contract.WiredCurrent
 }
 
-func (b BatteryChargeLevel) surface() (*readOnly, error) {
+func (b BatteryChargeLevel) surface(p *schema.VersionProfile) (*readOnly, error) {
 	if b.Source == nil {
 		return nil, ErrNoSource
 	}
-	return readOnlyServer(powerSourceInst, attrPwrBatChargeLevel, attrPwrBatReplacementNeeded), nil
+	return boundServer(p, powerSourceInst, attrPwrBatChargeLevel, attrPwrBatReplacementNeeded)
 }
 
 func (BatteryChargeLevel) description() string { return batteryPower }
@@ -910,11 +953,11 @@ func (b BatteryChargeLevel) read(ctx context.Context, attrID datatype.AttributeI
 	return batteryLow(attrID, low && observed)
 }
 
-func (b BatteryPercentRemaining) surface() (*readOnly, error) {
+func (b BatteryPercentRemaining) surface(p *schema.VersionProfile) (*readOnly, error) {
 	if b.Source == nil {
 		return nil, ErrNoSource
 	}
-	return readOnlyServer(powerSourceFloatInst, attrPwrBatChargeLevel, attrPwrBatReplacementNeeded, attrPwrBatPercentRemaining), nil
+	return boundServer(p, powerSourceFloatInst, attrPwrBatChargeLevel, attrPwrBatReplacementNeeded, attrPwrBatPercentRemaining)
 }
 
 func (BatteryPercentRemaining) description() string { return batteryPower }
@@ -931,9 +974,11 @@ func (b BatteryPercentRemaining) read(ctx context.Context, attrID datatype.Attri
 }
 
 // surface of a mains-powered device is constant: nothing moves.
-func (WiredSupply) surface() (*readOnly, error) { return readOnlyServer(powerSourceWiredInst), nil }
-func (WiredSupply) description() string         { return "Mains power" }
-func (WiredSupply) notifier() any               { return nil }
+func (WiredSupply) surface(p *schema.VersionProfile) (*readOnly, error) {
+	return boundServer(p, powerSourceWiredInst)
+}
+func (WiredSupply) description() string { return "Mains power" }
+func (WiredSupply) notifier() any       { return nil }
 
 func (w WiredSupply) read(_ context.Context, attrID datatype.AttributeID) (any, bool) {
 	if attrID != attrPwrWiredCurrentType {
@@ -970,10 +1015,13 @@ var ErrNoSupply = errors.New("measurement: PowerSource needs a Supply")
 // NewPowerSource constructs the PowerSource server of cfg.Supply;
 // [ErrNoSupply] without one, [ErrNoSource] for a battery without a source.
 func NewPowerSource(cfg PowerSourceConfig) (*PowerSourceServer, error) {
+	if err := versiondef.Check(cfg.Version, "measurement.PowerSourceConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Supply == nil {
 		return nil, ErrNoSupply
 	}
-	surface, err := cfg.Supply.surface()
+	surface, err := cfg.Supply.surface(cfg.Version)
 	if err != nil {
 		return nil, err
 	}
@@ -1065,13 +1113,23 @@ const powerTopologyFeatureNode = uint32(ptdef.FeatureNodeTopology)
 type PowerTopologyServer struct{ *readOnly }
 
 // PowerTopologyConfig carries the construction parameters of
-// [NewPowerTopology]; the server serves the NODE topology and takes
-// nothing yet.
-type PowerTopologyConfig struct{}
+// [NewPowerTopology]; the server serves the NODE topology.
+type PowerTopologyConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
+}
 
 // NewPowerTopology returns the NODE-topology server.
-func NewPowerTopology(PowerTopologyConfig) (*PowerTopologyServer, error) {
-	return &PowerTopologyServer{readOnlyServer(powerTopologyInst)}, nil
+func NewPowerTopology(cfg PowerTopologyConfig) (*PowerTopologyServer, error) {
+	if err := versiondef.Check(cfg.Version, "measurement.PowerTopologyConfig"); err != nil {
+		return nil, err
+	}
+	surface, err := boundServer(cfg.Version, powerTopologyInst)
+	if err != nil {
+		return nil, err
+	}
+	return &PowerTopologyServer{surface}, nil
 }
 
 // MatterRead answers the cluster's globals; under NODE it has no other

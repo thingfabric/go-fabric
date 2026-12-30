@@ -4,6 +4,7 @@
 package fabrictest
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -17,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/internal/inflight"
+	"thingfabric.dev/go-fabric/surface"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
@@ -91,6 +93,11 @@ const closeTimeout = 10 * time.Second
 
 // Options configures a [Site].
 type Options struct {
+	// Version is the Matter version of the hosts the site configures: the
+	// devices of [Site.AddDevice] and the controllers, unless their own
+	// options name another; "" is [surface.Matter16]. A device's own
+	// policies name the version too, or the node refuses it.
+	Version surface.Version
 	// Clock is the time source of every device and controller of the site;
 	// nil is a new [clocktest.Fake] at [DefaultStart]. A test that drives
 	// parts of its own on the system clock against a device of the site
@@ -191,6 +198,7 @@ type Site struct {
 // [Program.Close].
 func NewSite(tb TB, opts Options) *Site {
 	tb.Helper()
+	opts.Version = cmp.Or(opts.Version, surface.Matter16)
 	s := &Site{tb: tb, opts: opts, clk: opts.Clock, wall: clock.Or(opts.Wall), log: opts.Logger, nextIndex: 1}
 	if s.clk == nil {
 		s.fake = clocktest.New(DefaultStart)

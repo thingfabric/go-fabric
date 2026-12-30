@@ -151,7 +151,7 @@ func thermostat(t *testing.T, key string, withSchedules bool, p *surface.Policie
 		one, transitions := uint8(1), uint8(4)
 		decl.Initial = thermostatdef.Patch{ScheduleTypes: &types, NumberOfSchedules: &one, NumberOfScheduleTransitions: &transitions}
 	}
-	d, err := device.NewThermostat(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key, Surface: *cmp.Or(p, &surface.Policies{})}, decl)
+	d, err := device.NewThermostat(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key, Surface: *cmp.Or(p, &surface.Policies{Version: surface.Matter16})}, decl)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +164,7 @@ func thermostat(t *testing.T, key string, withSchedules bool, p *surface.Policie
 // nothing.
 func TestSurfaceStableAcrossRestarts(t *testing.T) {
 	db := openDB(t, filepath.Join(t.TempDir(), "stable.db"))
-	first := startRun(t, db, surface.Policies{}, nil, light(t, "light", nil), thermostat(t, "thermo", false, nil))
+	first := startRun(t, db, surface.Policies{Version: surface.Matter16}, nil, light(t, "light", nil), thermostat(t, "thermo", false, nil))
 	want := []string{
 		"basic_information.surface_digest", "bridged_surface_digest.@1",
 		"bridged_surface_digest.light", "bridged_surface_digest.thermo",
@@ -180,7 +180,7 @@ func TestSurfaceStableAcrossRestarts(t *testing.T) {
 	}
 	first.stop(t)
 
-	again := startRun(t, db, surface.Policies{}, nil, light(t, "light", nil), thermostat(t, "thermo", false, nil))
+	again := startRun(t, db, surface.Policies{Version: surface.Matter16}, nil, light(t, "light", nil), thermostat(t, "thermo", false, nil))
 	if got := again.store.take(); len(got) != 0 {
 		t.Fatalf("a restart without a change wrote %v", got)
 	}
@@ -196,9 +196,9 @@ func TestSurfaceStableAcrossRestarts(t *testing.T) {
 // without a change writes nothing and serves them.
 func TestSurfaceChangeAcrossARestart(t *testing.T) {
 	db := openDB(t, filepath.Join(t.TempDir(), "change.db"))
-	startRun(t, db, surface.Policies{}, nil, light(t, "light", nil), thermostat(t, "thermo", false, nil)).stop(t)
+	startRun(t, db, surface.Policies{Version: surface.Matter16}, nil, light(t, "light", nil), thermostat(t, "thermo", false, nil)).stop(t)
 
-	var p surface.Policies // MSCH composes under the zero value (matter.js released it, #5044)
+	p := surface.Policies{Version: surface.Matter16} // MSCH composes without a level (matter.js released it, #5044)
 	run := startRun(t, db, p, nil, light(t, "light", &p), thermostat(t, "thermo", true, &p))
 	if got := rootVersion(t, run.n); got != 2 {
 		t.Errorf("root ConfigurationVersion %d, want 2", got)
@@ -255,7 +255,7 @@ func TestSurfaceChangeAcrossARestart(t *testing.T) {
 // of the changed cluster, not of a cluster that did not change.
 func TestSurfaceChangeInProcess(t *testing.T) {
 	db := openDB(t, filepath.Join(t.TempDir(), "replace.db"))
-	var p surface.Policies // MSCH composes under the zero value (matter.js released it, #5044)
+	p := surface.Policies{Version: surface.Matter16} // MSCH composes without a level (matter.js released it, #5044)
 	run := startRun(t, db, p, nil, thermostat(t, "thermo", false, &p))
 	ep := bridged(t, run.n, "thermo")
 	const identify datatype.ClusterID = 0x0003
@@ -292,8 +292,8 @@ func TestSurfaceChangeInProcess(t *testing.T) {
 // assembly raise their own versions and the root's once.
 func TestSurfaceTwoChangesRaiseTheRootOnce(t *testing.T) {
 	db := openDB(t, filepath.Join(t.TempDir(), "two.db"))
-	startRun(t, db, surface.Policies{}, nil, thermostat(t, "a", false, nil), thermostat(t, "b", false, nil)).stop(t)
-	var p surface.Policies // MSCH composes under the zero value (matter.js released it, #5044)
+	startRun(t, db, surface.Policies{Version: surface.Matter16}, nil, thermostat(t, "a", false, nil), thermostat(t, "b", false, nil)).stop(t)
+	p := surface.Policies{Version: surface.Matter16} // MSCH composes without a level (matter.js released it, #5044)
 	run := startRun(t, db, p, nil, thermostat(t, "a", true, &p), thermostat(t, "b", true, &p))
 	if got := rootVersion(t, run.n); got != 2 {
 		t.Errorf("root ConfigurationVersion %d, want 2 (one raise for both)", got)
@@ -313,8 +313,8 @@ func TestSurfaceTwoChangesRaiseTheRootOnce(t *testing.T) {
 // root's version and no bridged endpoint's.
 func TestSurfaceRootChangeRaisesTheRootAlone(t *testing.T) {
 	db := openDB(t, filepath.Join(t.TempDir(), "root.db"))
-	startRun(t, db, surface.Policies{}, nil, light(t, "light", nil)).stop(t)
-	p := surface.Policies{Extensions: surface.NewExtensions(timeSyncRow)}
+	startRun(t, db, surface.Policies{Version: surface.Matter16}, nil, light(t, "light", nil)).stop(t)
+	p := surface.Policies{Version: surface.Matter16, Extensions: surface.NewExtensions(timeSyncRow)}
 	run := startRun(t, db, p, func(c *node.Config) {
 		c.TimeSynchronization = node.TimeSynchronizationFeatures{Features: timeSyncFeatures}
 	}, light(t, "light", &p))
@@ -341,7 +341,7 @@ func TestSurfaceRootChangeRaisesTheRootAlone(t *testing.T) {
 func TestSurfaceWithheldIsAFirstAssembly(t *testing.T) {
 	db := openDB(t, filepath.Join(t.TempDir(), "withheld.db"))
 	closure := func(p *surface.Policies, label string) node.Endpoint {
-		d, err := device.NewClosure(context.Background(), device.Options{StableKey: endpoint.StringKey("closure"), Name: label, Surface: *cmp.Or(p, &surface.Policies{})},
+		d, err := device.NewClosure(context.Background(), device.Options{StableKey: endpoint.StringKey("closure"), Name: label, Surface: *cmp.Or(p, &surface.Policies{Version: surface.Matter16})},
 			// MainState is required: test input, no reference value.
 			closurecontroldef.Declare{Features: closurecontroldef.FeaturePositioning, Initial: closurecontroldef.Patch{MainState: new(closurecontroldef.MainStateStopped)}})
 		if d == nil {
@@ -349,9 +349,9 @@ func TestSurfaceWithheldIsAFirstAssembly(t *testing.T) {
 		}
 		return d
 	}
-	startRun(t, db, surface.Policies{}, nil, light(t, "light", nil), closure(nil, "closure")).stop(t)
+	startRun(t, db, surface.Policies{Version: surface.Matter16}, nil, light(t, "light", nil), closure(nil, "closure")).stop(t)
 
-	low := surface.Policies{Level: "1.4.2"}
+	low := surface.Policies{Version: surface.Matter16, Level: "1.4.2"}
 	ctx := context.Background()
 	counter := &countingStore{Port: store.New(db)}
 	cfg := minimalConfig(db)
@@ -377,7 +377,7 @@ func TestSurfaceWithheldIsAFirstAssembly(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	back := startRun(t, db, surface.Policies{}, nil, light(t, "light", nil), closure(nil, "closure"))
+	back := startRun(t, db, surface.Policies{Version: surface.Matter16}, nil, light(t, "light", nil), closure(nil, "closure"))
 	if got := back.store.take(); !slices.Equal(got, []string{"bridged_surface_digest.closure"}) {
 		t.Errorf("the return wrote %v, want the closure's surface alone", got)
 	}
@@ -394,7 +394,7 @@ func TestSurfaceWithheldIsAFirstAssembly(t *testing.T) {
 func TestSurfaceBridgedConfigurationVersionAtAnOlderLevel(t *testing.T) {
 	const bdbi, configurationVersion = mattercore.BridgedDeviceBasicInformationClusterID, uint32(0x0018)
 	for _, level := range []schema.Level{"1.4.1", ""} {
-		p := surface.Policies{Level: level}
+		p := surface.Policies{Version: surface.Matter16, Level: level}
 		run := startRun(t, openDB(t, filepath.Join(t.TempDir(), "d9.db")), p, nil, light(t, "light", &p))
 		rep := run.n.Surface()
 		served := false

@@ -16,50 +16,50 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// MicrowaveOven device type identity: 0x0079, revision 2.
-const (
-	MicrowaveOvenID       datatype.DeviceTypeID = 0x0079
-	MicrowaveOvenRevision uint16                = 2
-)
+// MicrowaveOvenID is the id of the MicrowaveOven device type.
+const MicrowaveOvenID datatype.DeviceTypeID = 0x0079
 
-// MicrowaveOvenType returns the MicrowaveOven device type, matter.js's packages/node/src/devices/microwave-oven.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#microwaveoven. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func MicrowaveOvenType() *Type { return typeMicrowaveOven.clone() }
+// MicrowaveOvenType returns the MicrowaveOven device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/microwave-oven.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#microwaveoven. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func MicrowaveOvenType(p *schema.VersionProfile) *Type { return typeAt(p, MicrowaveOvenID) }
 
-// typeMicrowaveOven holds [MicrowaveOvenType]'s cluster requirements.
-var typeMicrowaveOven = Type{
-	ID: MicrowaveOvenID, Name: "MicrowaveOven", Revision: MicrowaveOvenRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0060, Name: "OperationalState", Conformance: "M",
-			Mandatory: true,
-			Elements: []ElementRequirement{
-				{Element: schema.RequirementAttribute, Name: "CountdownTime", ID: 0x0002, Presence: PresenceMandatory},
-				{Element: schema.RequirementEvent, Name: "OperationCompletion", ID: 0x0001, Presence: PresenceMandatory},
+// typeMicrowaveOven is [MicrowaveOvenType] in Matter 1.6, 1.7: revision 2.
+func typeMicrowaveOven(p *schema.VersionProfile) Type {
+	return Type{
+		ID: MicrowaveOvenID, Name: "MicrowaveOven", Revision: 2,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0060, Name: "OperationalState", Conformance: "M",
+				Mandatory: true,
+				Elements: []ElementRequirement{
+					{Element: schema.RequirementAttribute, Name: "CountdownTime", ID: 0x0002, Presence: PresenceMandatory},
+					{Element: schema.RequirementEvent, Name: "OperationCompletion", ID: 0x0001, Presence: PresenceMandatory},
+				},
+				Definition: operationalstatedef.Definition(p),
 			},
-			Definition: operationalstatedef.Definition,
+			{
+				ID: 0x005E, Name: "MicrowaveOvenMode", Conformance: "M",
+				Mandatory:  true,
+				Definition: microwaveovenmodedef.Definition(p),
+			},
+			{
+				ID: 0x005F, Name: "MicrowaveOvenControl", Conformance: "M",
+				Mandatory:  true,
+				Definition: microwaveovencontroldef.Definition(p),
+			},
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "O",
+				Definition: identifydef.Definition(p),
+			},
+			{
+				ID: 0x0202, Name: "FanControl", Conformance: "O",
+				Definition: fancontroldef.Definition(p),
+			},
 		},
-		{
-			ID: 0x005E, Name: "MicrowaveOvenMode", Conformance: "M",
-			Mandatory:  true,
-			Definition: microwaveovenmodedef.Definition,
-		},
-		{
-			ID: 0x005F, Name: "MicrowaveOvenControl", Conformance: "M",
-			Mandatory:  true,
-			Definition: microwaveovencontroldef.Definition,
-		},
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "O",
-			Definition: identifydef.Definition,
-		},
-		{
-			ID: 0x0202, Name: "FanControl", Conformance: "O",
-			Definition: fancontroldef.Definition,
-		},
-	},
+	}
 }
 
 // MicrowaveOven is an endpoint of the MicrowaveOven device type.

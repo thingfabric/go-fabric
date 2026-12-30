@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/parity"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // TestInvokeAccessSpotChecks pins a few rows of the generated command
@@ -33,7 +33,7 @@ func TestInvokeAccessSpotChecks(t *testing.T) {
 		{0x9999, 0x00, false}, // an unknown cluster
 	}
 	for _, c := range scoped {
-		if got := schema.IsFabricScopedInvoke(c.cluster, c.command); got != c.want {
+		if got := versiontest.Profile().IsFabricScopedInvoke(c.cluster, c.command); got != c.want {
 			t.Errorf("IsFabricScopedInvoke(0x%04X, 0x%02X) = %v, want %v", c.cluster, c.command, got, c.want)
 		}
 	}
@@ -50,7 +50,7 @@ func TestInvokeAccessSpotChecks(t *testing.T) {
 		{0x9999, 0x00, datatype.PrivilegeOperate},    // an unknown cluster
 	}
 	for _, c := range privilege {
-		if got := schema.InvokePrivilege(c.cluster, c.command); got != c.want {
+		if got := versiontest.Profile().InvokePrivilege(c.cluster, c.command); got != c.want {
 			t.Errorf("InvokePrivilege(0x%04X, 0x%02X) = %d, want %d", c.cluster, c.command, got, c.want)
 		}
 	}
@@ -73,7 +73,7 @@ func TestAttributeChangesOmitted(t *testing.T) {
 		{0x001F, 0x0000, false}, // AccessControl Acl
 		{0x9999, 0x0000, false}, // unknown cluster
 	} {
-		if got := schema.AttributeChangesOmitted(c.cluster, c.attr); got != c.want {
+		if got := versiontest.Profile().AttributeChangesOmitted(c.cluster, c.attr); got != c.want {
 			t.Errorf("AttributeChangesOmitted(0x%04X, 0x%04X) = %v, want %v", c.cluster, c.attr, got, c.want)
 		}
 	}
@@ -87,7 +87,7 @@ func TestAttributeChangesOmitted(t *testing.T) {
 		{0x0006, false}, // OnOff
 		{0x9999, false}, // unknown cluster
 	} {
-		if got := schema.ClusterHasChangesOmittedAttribute(c.cluster); got != c.want {
+		if got := versiontest.Profile().ClusterHasChangesOmittedAttribute(c.cluster); got != c.want {
 			t.Errorf("ClusterHasChangesOmittedAttribute(0x%04X) = %v, want %v", c.cluster, got, c.want)
 		}
 	}
@@ -128,7 +128,7 @@ func TestAttributeChangesOmittedMatchesSnapshot(t *testing.T) {
 			if want {
 				total++
 			}
-			if got := schema.AttributeChangesOmitted(datatype.ClusterID(c.ID), datatype.AttributeID(a.ID)); got != want {
+			if got := versiontest.Profile().AttributeChangesOmitted(datatype.ClusterID(c.ID), datatype.AttributeID(a.ID)); got != want {
 				t.Errorf("%s.%s: AttributeChangesOmitted = %v, effective changesOmitted = %v", c.Name, a.Name, got, want)
 			}
 		}

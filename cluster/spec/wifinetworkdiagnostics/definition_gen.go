@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package wifinetworkdiagnostics
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0036
 	Name                         = "WiFiNetworkDiagnostics"
-	Revision  uint16             = 1
 )
 
 // Attribute ids.
@@ -82,13 +82,17 @@ const (
 	AssociationFailureCauseSsidNotFound         AssociationFailureCauseEnum = 3 // M
 )
 
-// AssociationFailureCauseEnumDef describes AssociationFailureCauseEnum.
-var AssociationFailureCauseEnumDef = &spec.Enum{Name: "AssociationFailureCauseEnum", Bits: 8, Values: []spec.EnumValue{
+var defAssociationFailureCauseEnum = &spec.Enum{Name: "AssociationFailureCauseEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Unknown", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "AssociationFailed", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "AuthenticationFailed", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 3, Name: "SsidNotFound", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// AssociationFailureCauseEnumDef describes AssociationFailureCauseEnum in the Matter version of p.
+func AssociationFailureCauseEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defAssociationFailureCauseEnum, defAssociationFailureCauseEnum)
+}
 
 // ConnectionStatusEnum is the ConnectionStatusEnum enum8.
 type ConnectionStatusEnum uint8
@@ -99,11 +103,15 @@ const (
 	ConnectionStatusNotConnected ConnectionStatusEnum = 1 // M
 )
 
-// ConnectionStatusEnumDef describes ConnectionStatusEnum.
-var ConnectionStatusEnumDef = &spec.Enum{Name: "ConnectionStatusEnum", Bits: 8, Values: []spec.EnumValue{
+var defConnectionStatusEnum = &spec.Enum{Name: "ConnectionStatusEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Connected", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "NotConnected", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ConnectionStatusEnumDef describes ConnectionStatusEnum in the Matter version of p.
+func ConnectionStatusEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defConnectionStatusEnum, defConnectionStatusEnum)
+}
 
 // SecurityTypeEnum is the SecurityTypeEnum enum8.
 type SecurityTypeEnum uint8
@@ -118,8 +126,7 @@ const (
 	SecurityTypeWpa3        SecurityTypeEnum = 5 // M
 )
 
-// SecurityTypeEnumDef describes SecurityTypeEnum.
-var SecurityTypeEnumDef = &spec.Enum{Name: "SecurityTypeEnum", Bits: 8, Values: []spec.EnumValue{
+var defSecurityTypeEnum = &spec.Enum{Name: "SecurityTypeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Unspecified", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "None", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Wep", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -127,6 +134,11 @@ var SecurityTypeEnumDef = &spec.Enum{Name: "SecurityTypeEnum", Bits: 8, Values: 
 	{Value: 4, Name: "Wpa2", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 5, Name: "Wpa3", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// SecurityTypeEnumDef describes SecurityTypeEnum in the Matter version of p.
+func SecurityTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defSecurityTypeEnum, defSecurityTypeEnum)
+}
 
 // WiFiVersionEnum is the WiFiVersionEnum enum8.
 type WiFiVersionEnum uint8
@@ -142,8 +154,7 @@ const (
 	WiFiVersionAh WiFiVersionEnum = 6 // M
 )
 
-// WiFiVersionEnumDef describes WiFiVersionEnum.
-var WiFiVersionEnumDef = &spec.Enum{Name: "WiFiVersionEnum", Bits: 8, Values: []spec.EnumValue{
+var defWiFiVersionEnum = &spec.Enum{Name: "WiFiVersionEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "A", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "B", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "G", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -152,6 +163,11 @@ var WiFiVersionEnumDef = &spec.Enum{Name: "WiFiVersionEnum", Bits: 8, Values: []
 	{Value: 5, Name: "Ax", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 6, Name: "Ah", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// WiFiVersionEnumDef describes WiFiVersionEnum in the Matter version of p.
+func WiFiVersionEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defWiFiVersionEnum, defWiFiVersionEnum)
+}
 
 // ResetCountsRequest is the ResetCounts command payload.
 type ResetCountsRequest struct{}
@@ -246,9 +262,8 @@ func decodeConnectionStatusEvent(n spec.Node) (any, error) {
 	return spec.DecodeStruct[ConnectionStatusEvent](n)
 }
 
-// Definition is the WiFiNetworkDiagnostics cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 1,
 	Features: []spec.Feature{
 		{Name: "PKTCNT", Title: "PacketCounts", Bit: 0, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 		{Name: "ERRCNT", Title: "ErrorCounts", Bit: 1, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
@@ -265,7 +280,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrSecurityType, Name: "SecurityType",
-			Type:        spec.Type{Name: "SecurityTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: SecurityTypeEnumDef},
+			Type:        spec.Type{Name: "SecurityTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defSecurityTypeEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
@@ -273,7 +288,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrWiFiVersion, Name: "WiFiVersion",
-			Type:        spec.Type{Name: "WiFiVersionEnum", Kind: spec.KindEnum, Bits: 8, Enum: WiFiVersionEnumDef},
+			Type:        spec.Type{Name: "WiFiVersionEnum", Kind: spec.KindEnum, Bits: 8, Enum: defWiFiVersionEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
@@ -385,7 +400,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "AssociationFailureCause", Type: spec.Type{Name: "AssociationFailureCauseEnum", Kind: spec.KindEnum, Bits: 8, Enum: AssociationFailureCauseEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "AssociationFailureCause", Type: spec.Type{Name: "AssociationFailureCauseEnum", Kind: spec.KindEnum, Bits: 8, Enum: defAssociationFailureCauseEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 1, Name: "Status", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeAssociationFailureEvent,
@@ -395,11 +410,26 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ConnectionStatus", Type: spec.Type{Name: "ConnectionStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: ConnectionStatusEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "ConnectionStatus", Type: spec.Type{Name: "ConnectionStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: defConnectionStatusEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeConnectionStatusEvent,
 		},
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the WiFiNetworkDiagnostics cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		at = atV1_6
+	case "1.7":
+		at = atV1_7
+	}
+	return at
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

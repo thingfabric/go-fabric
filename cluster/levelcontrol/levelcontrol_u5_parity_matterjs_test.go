@@ -30,7 +30,9 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // event is one report of the server: kind "level" or "time", the value
@@ -155,6 +157,7 @@ func TestParityMatterJS_LevelControlTransitionTimes(t *testing.T) {
 	t.Run("takes the OnOffTransitionTime where the command gives no transition time", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			srv := mustServer(levelcontrol.New(levelcontrol.HeldConfig{
+				Version:  versiontest.Profile(),
 				Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, CurrentLevel: u8(1), ManageTransitions: true,
 				OnOff: &notifyingOnOff{on: true}, OnOffTransitionTime: u16(20),
 			}))
@@ -338,6 +341,7 @@ func TestParityMatterJS_LevelControlOnOffCouplingEdges(t *testing.T) {
 		// change and not for the switch of a level command.
 		o := &notifyingOnOff{}
 		srv := mustServer(levelcontrol.New(levelcontrol.HeldConfig{
+			Version:  versiontest.Profile(),
 			Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, CurrentLevel: u8(10), OnLevel: u8(200), OnOff: o,
 		}))
 		wantInvoke(t, srv, lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelRequest{Level: 100, TransitionTime: nullable(u16(0))})
@@ -367,7 +371,7 @@ type kitLight struct {
 func newKitLight(t *testing.T, on bool, onTime uint16) *kitLight {
 	t.Helper()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	l, err := kit.NewDimmableLight(context.Background(), kit.Options{StableKey: endpoint.StringKey("light"), Name: "Lamp"},
+	l, err := kit.NewDimmableLight(context.Background(), kit.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("light"), Name: "Lamp"},
 		onoffdef.Declare{Initial: onoffdef.Patch{OnOff: new(on), OnTime: new(onTime)}},
 		lvldef.Declare{Initial: lvldef.Patch{CurrentLevel: new(spec.ValueOf(uint8(10)))}, Transitions: true})
 	if err != nil {
@@ -521,6 +525,7 @@ func TestParityMatterJS_LevelControlOffOnce(t *testing.T) {
 	t.Run("calls an off() override that leaves OnOff unchanged once", func(t *testing.T) {
 		o := &feedbackOnOff{}
 		srv := mustServer(levelcontrol.New(levelcontrol.HeldConfig{
+			Version:  versiontest.Profile(),
 			Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, CurrentLevel: u8(10), ManageTransitions: true, OnOff: o,
 		}))
 		wantInvoke(t, srv, lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelRequest{Level: 1, TransitionTime: nullable(u16(0))})
@@ -542,7 +547,7 @@ func TestParityMatterJS_LevelControlOffOnce(t *testing.T) {
 func TestParityMatterJS_LevelControlNullCurrentLevel(t *testing.T) {
 	both := lvldef.FeatureOnOff | lvldef.FeatureLighting
 	null := func(managed bool, o levelcontrol.OnOff, onLevel *uint8) *levelcontrol.Server {
-		return mustServer(levelcontrol.New(levelcontrol.HeldConfig{Features: both, ManageTransitions: managed, OnOff: o, OnLevel: onLevel}))
+		return mustServer(levelcontrol.New(levelcontrol.HeldConfig{Version: versiontest.Profile(), Features: both, ManageTransitions: managed, OnOff: o, OnLevel: onLevel}))
 	}
 	t.Run("answers ${command} with FAILURE naming the null CurrentLevel", func(t *testing.T) {
 		for _, cmd := range []struct {
@@ -597,7 +602,7 @@ func TestParityMatterJS_LevelControlNullCurrentLevel(t *testing.T) {
 	})
 	t.Run("sets the level at once on MoveToLevel with OnOffTransitionTime while CurrentLevel is null", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			srv := mustServer(levelcontrol.New(levelcontrol.HeldConfig{Features: both, ManageTransitions: true, OnOff: &notifyingOnOff{on: true}, OnOffTransitionTime: u16(50)}))
+			srv := mustServer(levelcontrol.New(levelcontrol.HeldConfig{Version: versiontest.Profile(), Features: both, ManageTransitions: true, OnOff: &notifyingOnOff{on: true}, OnOffTransitionTime: u16(50)}))
 			wantInvoke(t, srv, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 100, TransitionTime: nullable[uint16](nil)})
 			if l := level(t, srv); l != 100 || remaining(t, srv) != 0 {
 				t.Errorf("CurrentLevel %d RemainingTime %d, want 100 and 0", l, remaining(t, srv))
@@ -649,6 +654,7 @@ func TestParityMatterJS_LevelControlStartUpCurrentLevel(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			srv := mustServer(levelcontrol.New(levelcontrol.HeldConfig{
+				Version:  versiontest.Profile(),
 				Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, CurrentLevel: u8(100), StartUpCurrentLevel: tc.startUp,
 			}))
 			if l := level(t, srv); l != tc.want {
@@ -685,7 +691,8 @@ func TestParityMatterJS_LevelControlAsynchronousApply(t *testing.T) {
 		t.Helper()
 		d := &pendingDevice{device: newDevice(50, true), entered: make(chan struct{}), release: make(chan error)}
 		srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{
-			Source: d, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting,
+			Version: versiontest.Profile(),
+			Source:  d, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting,
 			Transitions: &levelcontrol.Transitions{OnOff: d.device},
 		}))
 		done := make(chan error, 1)

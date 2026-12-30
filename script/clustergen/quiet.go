@@ -70,8 +70,15 @@ func (g *generator) checkQuiet() error {
 	return nil
 }
 
-// quieter reports whether the cluster serves a Q attribute.
+// quieter reports whether the cluster has a Q attribute in a version.
 func (g *generator) quieter() bool {
+	if g.v != nil && g == g.v.union {
+		for _, own := range g.v.gens {
+			if own != g && own.quieter() {
+				return true
+			}
+		}
+	}
 	for _, a := range g.attributes() {
 		if g.quietInterval(a) > 0 {
 			return true

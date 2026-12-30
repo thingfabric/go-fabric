@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -17,6 +19,9 @@ import (
 // (0x0028) with the StartUp event (0x00) and no ReachableChanged (0x03),
 // and whose endpoint 1 serves OnOff (0x0006), which has no event.
 type eventPathDispatcher struct{ pathDispatcher }
+
+// Version implements [im.Dispatcher].
+func (eventPathDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (eventPathDispatcher) EventPathStatus(p im.ConcreteEventPath) contract.Status {
 	switch {
@@ -59,7 +64,7 @@ func TestAllowedEventPathsCountsExistingEvents(t *testing.T) {
 				{Path: onOffRevision, Value: im.AttributeValue{Value: uint16(6)}, Status: contract.StatusSuccess},
 			},
 		}}
-		auth := im.EventReadAuthorizer{Paths: d, Subject: contract.Subject{AuthMode: datatype.AuthModePASE}}
+		auth := im.EventReadAuthorizer{Version: versiontest.Profile(), Paths: d, Subject: contract.Subject{AuthMode: datatype.AuthModePASE}}
 		for _, tc := range []struct {
 			name string
 			path im.ConcreteEventPath

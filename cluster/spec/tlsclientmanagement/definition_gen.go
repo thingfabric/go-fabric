@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package tlsclientmanagement
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0802
 	Name                         = "TlsClientManagement"
-	Revision  uint16             = 1
 )
 
 // Attribute ids.
@@ -54,14 +54,18 @@ const (
 	StatusCodeInvalidTime               StatusCodeEnum = 6
 )
 
-// StatusCodeEnumDef describes StatusCodeEnum.
-var StatusCodeEnumDef = &spec.Enum{Name: "StatusCodeEnum", Bits: 8, Values: []spec.EnumValue{
+var defStatusCodeEnum = &spec.Enum{Name: "StatusCodeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 2, Name: "EndpointAlreadyInstalled"},
 	{Value: 3, Name: "RootCertificateNotFound"},
 	{Value: 4, Name: "ClientCertificateNotFound"},
 	{Value: 5, Name: "EndpointInUse"},
 	{Value: 6, Name: "InvalidTime"},
 }}
+
+// StatusCodeEnumDef describes StatusCodeEnum in the Matter version of p.
+func StatusCodeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defStatusCodeEnum, defStatusCodeEnum)
+}
 
 // TLSEndpointStruct is the TLSEndpointStruct struct.
 type TLSEndpointStruct struct {
@@ -116,8 +120,7 @@ func (v TLSEndpointStruct) Clone() TLSEndpointStruct {
 	return c
 }
 
-// TLSEndpointStructDef describes TLSEndpointStruct.
-var TLSEndpointStructDef = &spec.Struct{Name: "TLSEndpointStruct", Fields: []spec.Field{
+var defTLSEndpointStruct = &spec.Struct{Name: "TLSEndpointStruct", Fields: []spec.Field{
 	{ID: 0, Name: "EndpointId", Type: spec.Type{Name: "TLSEndpointID", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
 	{ID: 1, Name: "Hostname", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "4 to 253", Min: &spec.Bound{Int: 4}, Max: &spec.Bound{Int: 253}}},
 	{ID: 2, Name: "Port", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 65535", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 65535}}},
@@ -126,6 +129,11 @@ var TLSEndpointStructDef = &spec.Struct{Name: "TLSEndpointStruct", Fields: []spe
 	{ID: 5, Name: "ReferenceCount", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 }}
+
+// TLSEndpointStructDef describes TLSEndpointStruct in the Matter version of p.
+func TLSEndpointStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defTLSEndpointStruct, defTLSEndpointStruct)
+}
 
 // ProvisionEndpointRequest is the ProvisionEndpoint command payload.
 type ProvisionEndpointRequest struct {
@@ -309,9 +317,8 @@ func decodeAttrProvisionedEndpoints(n spec.Node) (any, error) {
 	return spec.List[TLSEndpointStruct](v), err
 }
 
-// Definition is the TlsClientManagement cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 1,
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrMaxProvisioned, Name: "MaxProvisioned",
@@ -323,7 +330,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrProvisionedEndpoints, Name: "ProvisionedEndpoints",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TLSEndpointStruct", Kind: spec.KindStruct, Struct: TLSEndpointStructDef}, FabricSensitive: true}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TLSEndpointStruct", Kind: spec.KindStruct, Struct: defTLSEndpointStruct}, FabricSensitive: true}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView, Fabric: spec.FabricSensitive},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -370,7 +377,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Endpoint", Type: spec.Type{Name: "TLSEndpointStruct", Kind: spec.KindStruct, Struct: TLSEndpointStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "none"}},
+				{ID: 0, Name: "Endpoint", Type: spec.Type{Name: "TLSEndpointStruct", Kind: spec.KindStruct, Struct: defTLSEndpointStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "none"}},
 			},
 			Decode: decodeFindEndpointResponse,
 		},
@@ -386,4 +393,19 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the TlsClientManagement cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		at = atV1_6
+	case "1.7":
+		at = atV1_7
+	}
+	return at
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

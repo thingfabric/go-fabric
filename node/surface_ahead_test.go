@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/surface"
 	"thingfabric.dev/go-fabric/surface/surfacetest"
@@ -90,7 +91,7 @@ func TestNodeAheadRows(t *testing.T) {
 
 func TestNodeAheadTimeSynchronizationDisabled(t *testing.T) {
 	for _, f := range []tsdef.Feature{tsdef.FeatureTimeZone, tsdef.FeatureNtpClient, tsdef.FeatureNtpServer, tsdef.FeatureTimeSyncClient} {
-		_, err := aheadNode(t, &node.TimeSynchronizationConfig{Features: f}, surface.Policies{})
+		_, err := aheadNode(t, &node.TimeSynchronizationConfig{Features: f}, surface.Policies{Version: surface.Matter16})
 		if !errors.Is(err, surface.ErrExtensionNotEnabled) || !errors.Is(err, surface.ErrRefused) {
 			t.Errorf("feature 0x%X: err = %v, want ErrExtensionNotEnabled", uint32(f), err)
 			continue
@@ -101,22 +102,22 @@ func TestNodeAheadTimeSynchronizationDisabled(t *testing.T) {
 	}
 	// Another row enabled does not enable this one.
 	if _, err := aheadNode(t, &node.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone},
-		surface.Policies{Extensions: surface.NewExtensions(threadRow)}); !errors.Is(err, surface.ErrExtensionNotEnabled) {
+		surface.Policies{Version: surface.Matter16, Extensions: surface.NewExtensions(threadRow)}); !errors.Is(err, surface.ErrExtensionNotEnabled) {
 		t.Errorf("with only %s enabled: %v", threadRow, err)
 	}
 }
 
 // TestNodeAheadNotSelected: a node that selects no ahead element builds
-// under the zero-value policies with no root decision, and its root is the
+// under policies that name the version alone with no root decision, and its root is the
 // one it has with every row enabled. The root's NetworkCommissioning is
 // Ethernet: the Thread row's bit is never a candidate.
 func TestNodeAheadNotSelected(t *testing.T) {
 	for _, ts := range []*node.TimeSynchronizationConfig{nil, {}} {
-		plain, err := aheadNode(t, ts, surface.Policies{})
+		plain, err := aheadNode(t, ts, surface.Policies{Version: surface.Matter16})
 		if err != nil {
 			t.Fatal(err)
 		}
-		all, err := aheadNode(t, ts, surface.Policies{Extensions: surface.NewExtensions(node.AheadRows()...)})
+		all, err := aheadNode(t, ts, surface.Policies{Version: surface.Matter16, Extensions: surface.NewExtensions(node.AheadRows()...)})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -138,7 +139,7 @@ func TestNodeAheadNotSelected(t *testing.T) {
 // kept decision tagged with the row, and the cluster is the one the
 // server serves built directly with the same features.
 func TestNodeAheadTimeSynchronizationEnabled(t *testing.T) {
-	p := surface.Policies{Extensions: surface.NewExtensions(timeSyncRow)}
+	p := surface.Policies{Version: surface.Matter16, Extensions: surface.NewExtensions(timeSyncRow)}
 	n, err := aheadNode(t, &node.TimeSynchronizationConfig{Features: timeSyncFeatures}, p)
 	if err != nil {
 		t.Fatal(err)
@@ -157,14 +158,14 @@ func TestNodeAheadTimeSynchronizationEnabled(t *testing.T) {
 			t.Errorf("decision %+v", d)
 		}
 	}
-	direct, err := mattercore.NewTimeSynchronization(mattercore.TimeSynchronizationConfig{Features: timeSyncFeatures})
+	direct, err := mattercore.NewTimeSynchronization(mattercore.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: timeSyncFeatures})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := endpoint.ClusterSurface(direct); !reflect.DeepEqual(c, want) {
+	if want := endpoint.ClusterSurface(versiontest.Profile(), direct); !reflect.DeepEqual(c, want) {
 		t.Errorf("root TimeSynchronization\n got %+v\nwant %+v", c, want)
 	}
-	plain, err := aheadNode(t, nil, surface.Policies{})
+	plain, err := aheadNode(t, nil, surface.Policies{Version: surface.Matter16})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,6 +178,7 @@ func TestNodeAheadTimeSynchronizationEnabled(t *testing.T) {
 // takes it out of the TimeSynchronization the node builds.
 func TestNodeAheadCustomRemove(t *testing.T) {
 	p := surface.Policies{
+		Version:    surface.Matter16,
 		Extensions: surface.NewExtensions(timeSyncRow),
 		Custom:     []surface.Policy{surfacetest.Remove(surface.KindFeature, surfacetest.Match{Cluster: tsdef.ClusterID, ID: uint32(tsdef.FeatureNtpServer)})},
 	}
@@ -195,12 +197,12 @@ func TestNodeAheadCustomRemove(t *testing.T) {
 
 func TestAddRefusesTheReservedKey(t *testing.T) {
 	ctx := context.Background()
-	n := surfaceNode(t, surface.Policies{})
+	n := surfaceNode(t, surface.Policies{Version: surface.Matter16})
 	agg := n.Aggregator()
 	if err := agg.Add(ctx, light(t, node.AggregatorSurfaceKey, nil)); !errors.Is(err, node.ErrReservedKey) {
 		t.Fatalf("Add with the reserved key: %v", err)
 	}
-	owner, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey("owner")})
+	owner, err := device.NewBridgedNode(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("owner")})
 	if err != nil {
 		t.Fatal(err)
 	}

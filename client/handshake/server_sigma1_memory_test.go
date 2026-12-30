@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
 
@@ -23,7 +24,7 @@ func (silentConn) Send(*net.UDPAddr, []byte) error { return nil }
 // clk; nothing in these tests reaches its manager.
 func newSigma1Memory(t *testing.T, clk *clocktest.Fake) *CASEServer {
 	t.Helper()
-	mgr, err := exchange.NewManager(silentConn{}, exchange.Config{})
+	mgr, err := exchange.NewManager(silentConn{}, exchange.Config{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}

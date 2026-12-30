@@ -43,7 +43,7 @@ func aheadThermostat(key string, features thermostatdef.Feature, p *surface.Poli
 		one, transitions := uint8(1), uint8(4)
 		decl.Initial = thermostatdef.Patch{ScheduleTypes: &types, NumberOfSchedules: &one, NumberOfScheduleTransitions: &transitions}
 	}
-	return NewThermostat(context.Background(), Options{StableKey: endpoint.StringKey(key), Name: key, Surface: *cmp.Or(p, &surface.Policies{})}, decl)
+	return NewThermostat(context.Background(), Options{StableKey: endpoint.StringKey(key), Name: key, Surface: *cmp.Or(p, &surface.Policies{Version: surface.Matter16})}, decl)
 }
 
 func TestAheadDeclarationsAreThermo(t *testing.T) {
@@ -80,7 +80,7 @@ func TestAheadThermostatDisabled(t *testing.T) {
 		}
 		// Every other row enabled does not enable this one.
 		others := slices.DeleteFunc(aheadRows(), func(id string) bool { return id == r.row })
-		other := surface.Policies{Extensions: surface.NewExtensions(others...)}
+		other := surface.Policies{Version: surface.Matter16, Extensions: surface.NewExtensions(others...)}
 		if _, err := aheadThermostat("refused", r.feature, &other); !errors.Is(err, surface.ErrExtensionNotEnabled) {
 			t.Errorf("%s: with only %v enabled, err = %v", r.row, others, err)
 		}
@@ -89,7 +89,7 @@ func TestAheadThermostatDisabled(t *testing.T) {
 
 // TestAheadThermostatSchedulesNeedNoExtension: matter.js released
 // MatterScheduleConfiguration (matter.js #5044), so the feature composes under the
-// zero-value policies, untagged. The ID BD-chip-Thermostat-Schedules names
+// policies of the version alone, untagged. The ID BD-chip-Thermostat-Schedules names
 // no declared row: enabling it does not change the surface.
 func TestAheadThermostatSchedulesNeedNoExtension(t *testing.T) {
 	const closed = "BD-chip-Thermostat-Schedules"
@@ -98,7 +98,7 @@ func TestAheadThermostatSchedulesNeedNoExtension(t *testing.T) {
 	}
 	plain, err := aheadThermostat("msch", thermostatdef.FeatureMatterScheduleConfiguration, nil)
 	if err != nil {
-		t.Fatalf("MSCH under the zero-value policies: %v", err)
+		t.Fatalf("MSCH under policies that name the version alone: %v", err)
 	}
 	rep := plain.Surface()
 	if c := clusterOf(rep, thermostatdef.ClusterID); c.FeatureMap&uint32(thermostatdef.FeatureMatterScheduleConfiguration) == 0 {
@@ -109,7 +109,7 @@ func TestAheadThermostatSchedulesNeedNoExtension(t *testing.T) {
 			t.Errorf("decision %+v names a row", d)
 		}
 	}
-	named := surface.Policies{Extensions: surface.NewExtensions(closed)}
+	named := surface.Policies{Version: surface.Matter16, Extensions: surface.NewExtensions(closed)}
 	withID, err := aheadThermostat("msch", thermostatdef.FeatureMatterScheduleConfiguration, &named)
 	if err != nil {
 		t.Fatalf("MSCH with the closed ID named: %v", err)
@@ -121,14 +121,14 @@ func TestAheadThermostatSchedulesNeedNoExtension(t *testing.T) {
 }
 
 // TestAheadThermostatNotSelected: a host that never selects an ahead
-// feature builds under the zero-value policies, its decisions name no
+// feature builds under policies that name the version alone, its decisions name no
 // register row, and its surface is the one it has with every row enabled.
 func TestAheadThermostatNotSelected(t *testing.T) {
 	plain, err := aheadThermostat("plain", 0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	all := surface.Policies{Extensions: surface.NewExtensions(thermo.Ahead.IDs()...)}
+	all := surface.Policies{Version: surface.Matter16, Extensions: surface.NewExtensions(thermo.Ahead.IDs()...)}
 	enabled, err := aheadThermostat("plain", 0, &all)
 	if err != nil {
 		t.Fatal(err)
@@ -154,7 +154,7 @@ func TestAheadThermostatEnabled(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, r := range thermostatAheadRows {
-		p := surface.Policies{Extensions: surface.NewExtensions(r.row)}
+		p := surface.Policies{Version: surface.Matter16, Extensions: surface.NewExtensions(r.row)}
 		d, err := aheadThermostat("ahead", r.feature, &p)
 		if err != nil {
 			t.Fatalf("%s: %v", r.row, err)

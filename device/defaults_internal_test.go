@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 func noSiblings(datatype.ClusterID) contract.ClusterServer { return nil }
@@ -40,7 +41,7 @@ func TestSelfHeldFactoriesRefuseASelectionTheyDoNotServe(t *testing.T) {
 		{"HepaFilterMonitoring ResetCondition", 0x0071, specserver.Selection{Commands: []datatype.CommandID{hepadef.CmdResetCondition}}},
 	}
 	for _, tc := range cases {
-		_, err := selfHeldDefaults[tc.cluster](defaultBuild{opts: tc.opts, sibling: noSiblings})
+		_, err := selfHeldDefaults[tc.cluster](defaultBuild{version: versiontest.Profile(), opts: tc.opts, sibling: noSiblings})
 		if !errors.Is(err, ErrSelectionNotServed) {
 			t.Errorf("%s: %v, want ErrSelectionNotServed", tc.name, err)
 		}
@@ -55,6 +56,7 @@ func TestSelfHeldFactoriesMapTheSelection(t *testing.T) {
 		return srv.MatterDescribe().Attributes
 	}
 	bsc, err := selfHeldDefaults[0x0080](defaultBuild{
+		version: versiontest.Profile(),
 		opts:    specserver.Selection{Features: uint32(bscdef.FeatureSensitivityLevel | bscdef.FeatureVisual), Attributes: []datatype.AttributeID{bscdef.AttrDefaultSensitivityLevel, bscdef.AttrAlarmsEnabled, bscdef.AttrSensorFault}},
 		sibling: noSiblings,
 	})
@@ -65,6 +67,7 @@ func TestSelfHeldFactoriesMapTheSelection(t *testing.T) {
 		t.Errorf("BooleanStateConfiguration lacks %v", missing)
 	}
 	hepa, err := selfHeldDefaults[0x0071](defaultBuild{
+		version: versiontest.Profile(),
 		opts:    specserver.Selection{Attributes: []datatype.AttributeID{hepadef.AttrInPlaceIndicator, hepadef.AttrLastChangedTime}},
 		sibling: noSiblings,
 	})
@@ -75,6 +78,7 @@ func TestSelfHeldFactoriesMapTheSelection(t *testing.T) {
 		t.Errorf("HepaFilterMonitoring lacks %v", missing)
 	}
 	tui, err := selfHeldDefaults[0x0204](defaultBuild{
+		version: versiontest.Profile(),
 		opts:    specserver.Selection{Attributes: []datatype.AttributeID{tuidef.AttrScheduleProgrammingVisibility}},
 		sibling: noSiblings,
 	})
@@ -219,7 +223,7 @@ func (r *invokeRecorder) MatterInvoke(_ context.Context, cmd datatype.CommandID,
 func TestOnOffPortSwitchesAnOffOnlyServerOn(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
-	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureOffOnly})
+	srv, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureOffOnly})
 	if err != nil {
 		t.Fatal(err)
 	}

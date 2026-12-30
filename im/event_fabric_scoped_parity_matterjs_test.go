@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestFabricScopedEventParityMatterJS: a record of a fabric whose event is not
@@ -37,7 +38,7 @@ func TestFabricScopedEventParityMatterJS(t *testing.T) {
 		"filtered, PASE without a fabric":  {contract.Subject{AuthMode: datatype.AuthModePASE, FabricFiltered: true}, []datatype.EventNumber{3, 4}},
 		"filtered, PASE on another fabric": {contract.Subject{AuthMode: datatype.AuthModePASE, Fabric: other, FabricFiltered: true}, []datatype.EventNumber{2, 3}},
 	} {
-		got := AuthorizeEventReports(context.Background(), EventReadAuthorizer{Checker: everyFabricACL{}, Subject: tc.subject}, in)
+		got := AuthorizeEventReports(context.Background(), EventReadAuthorizer{Version: versiontest.Profile(), Checker: everyFabricACL{}, Subject: tc.subject}, in)
 		ok := len(got) == len(tc.want)
 		for i := range min(len(got), len(tc.want)) {
 			ok = ok && got[i].Number == tc.want[i]

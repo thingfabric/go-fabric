@@ -117,6 +117,7 @@ func (n *Node) buildOTAProvider() error {
 		mgr = mattercore.NewOTAStandaloneManager(n.defaultOTAManagerConfig(cfg))
 	}
 	pcfg := mattercore.OTAProviderConfig{
+		Version:     n.version,
 		ImageSource: cfg.ImageSource, Consent: cfg.Consent, Manager: mgr, ApplyDelay: cfg.ApplyDelay,
 		BDX: n.bdx,
 		// The URI names this node on the requestor's fabric. matter.js

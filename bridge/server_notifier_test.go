@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -136,7 +137,7 @@ func newSourceHarness(t *testing.T, src contract.EndpointSource) (h *secureHarne
 func subscribeTo(t *testing.T, h *secureHarness, ep datatype.EndpointNumber, clusterID datatype.ClusterID) (*subscription.Manager, *reachAttrReporterSpy) {
 	t.Helper()
 	spy := &reachAttrReporterSpy{}
-	mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
+	mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, spy.report, nil)
 	if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 		FabricIndex: h.fabric, PeerNodeID: harnessControllerNodeID, SessionID: 1, MaxIntervalCeiling: 60,
 		AttributePaths: []im.ConcreteAttributePath{{HasEndpoint: true, HasCluster: true, Endpoint: ep, Cluster: clusterID}},

@@ -12,7 +12,9 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/reportchunk"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -33,14 +35,14 @@ func writeValue(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 	return spec.EncodeWritten(e, tag, value)
 }
 
-// encodeWrite encodes req, its flags as how says. The chunking measures
+// encodeWrite encodes req at the revision rev, its flags as how says. The chunking measures
 // with the same how the chunks are sent with: the flags are decided once,
 // before the write is chunked, as matter.js applies requestFlagsForSending
 // before #chunkWriteRequest (InteractionMessenger.ts:1348-1349 at
 // 2fc8945be), so every chunk goes without the omitted flags.
-func encodeWrite(req im.WriteRequest, how im.RequestEncoding) ([]byte, error) {
+func encodeWrite(req im.WriteRequest, rev datatype.InteractionModelRevision, how im.RequestEncoding) ([]byte, error) {
 	enc := tlv.NewEncoder()
-	if err := req.MarshalTLVWith(enc, writeValue, how); err != nil {
+	if err := req.MarshalTLVWith(enc, rev, writeValue, how); err != nil {
 		return nil, err
 	}
 	return enc.Bytes()
@@ -48,7 +50,7 @@ func encodeWrite(req im.WriteRequest, how im.RequestEncoding) ([]byte, error) {
 
 // writeSize is the size of req's encoding with how.
 func writeSize(req im.WriteRequest, how im.RequestEncoding) int {
-	b, err := encodeWrite(req, how)
+	b, err := encodeWrite(req, reportchunk.SizingRevision, how)
 	if err != nil {
 		return 0
 	}
@@ -65,7 +67,7 @@ func attributeDataSize(w im.AttributeWrite) int {
 // responseSize is the size of a WriteResponse of statuses.
 func responseSize(statuses ...im.AttributeStatus) int {
 	enc := tlv.NewEncoder()
-	im.WriteResponse{Responses: statuses}.MarshalTLV(enc)
+	im.WriteResponse{Responses: statuses}.MarshalTLV(enc, reportchunk.SizingRevision)
 	b, _ := enc.Bytes()
 	return len(b)
 }
@@ -343,7 +345,7 @@ func noteReplaces(replaces []versionedReplace, sent []im.AttributeWrite, statuse
 // (InteractionMessenger.ts:1415-1428 at 2fc8945be).
 func endWrite(ctx context.Context, m *messenger, chunk im.WriteRequest, how im.RequestEncoding, log *slog.Logger) {
 	chunk.Writes = nil
-	payload, err := encodeWrite(chunk, how)
+	payload, err := encodeWrite(chunk, m.x.InteractionModelRevision(), how)
 	if err == nil {
 		if err = m.send(ctx, im.OpcodeWriteRequest, payload, 0); err == nil {
 			_, err = m.next(ctx, im.OpcodeWriteResponse, 0)

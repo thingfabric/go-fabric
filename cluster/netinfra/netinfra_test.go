@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/netinfra"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -62,16 +63,16 @@ func TestThreadDirectoryStoreRefusals(t *testing.T) {
 		"duplicate":     {datasets: [][]byte{dataset1, dataset1Updated}},
 		"over capacity": {datasets: [][]byte{dataset1, dataset2, dataset3}},
 	} {
-		if _, err := netinfra.NewThreadDirectory(ctx, netinfra.ThreadDirectoryConfig{Store: store}); !errors.Is(err, netinfra.ErrInvalidThreadNetworks) {
+		if _, err := netinfra.NewThreadDirectory(ctx, netinfra.ThreadDirectoryConfig{Version: versiontest.Profile(), Store: store}); !errors.Is(err, netinfra.ErrInvalidThreadNetworks) {
 			t.Errorf("%s: %v, want ErrInvalidThreadNetworks", name, err)
 		}
 	}
-	if _, err := netinfra.NewThreadDirectory(ctx, netinfra.ThreadDirectoryConfig{PreferredExtendedPanID: exPanID1}); err == nil {
+	if _, err := netinfra.NewThreadDirectory(ctx, netinfra.ThreadDirectoryConfig{Version: versiontest.Profile(), PreferredExtendedPanID: exPanID1}); err == nil {
 		t.Error("a preferred network outside the store was accepted")
 	}
 
 	store := &failingStore{datasets: [][]byte{dataset1}, save: errors.New("disk"), remove: errors.New("disk")}
-	s, err := netinfra.NewThreadDirectory(ctx, netinfra.ThreadDirectoryConfig{Store: store, PreferredExtendedPanID: exPanID1})
+	s, err := netinfra.NewThreadDirectory(ctx, netinfra.ThreadDirectoryConfig{Version: versiontest.Profile(), Store: store, PreferredExtendedPanID: exPanID1})
 	mustT(t, err)
 	if _, st := invoke(s, tdir.CmdAddNetwork, tdir.AddNetworkRequest{OperationalDataset: dataset2}); st != contract.StatusFailure {
 		t.Errorf("failing save: %v, want FAILURE", st)
@@ -123,7 +124,7 @@ func TestThreadDirectoryKeepsTableAndAttributeTogether(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	store := &growingStore{netinfra.NewMemoryThreadNetworkStore(4), 1}
-	s, err := netinfra.NewThreadDirectory(ctx, netinfra.ThreadDirectoryConfig{Store: store})
+	s, err := netinfra.NewThreadDirectory(ctx, netinfra.ThreadDirectoryConfig{Version: versiontest.Profile(), Store: store})
 	mustT(t, err)
 	if _, st := invoke(s, tdir.CmdAddNetwork, tdir.AddNetworkRequest{OperationalDataset: dataset1}); st != contract.StatusSuccess {
 		t.Fatal(st)

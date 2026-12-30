@@ -9,6 +9,7 @@ import (
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Limits are the capacity limits a host may set: the ones matter.js keeps
@@ -118,8 +119,9 @@ func (l Limits) validate() []error {
 }
 
 // subscriptionConfig is the subscription engine's configuration under l.
-func (l Limits) subscriptionConfig(c Clock) subscription.Config {
+func (l Limits) subscriptionConfig(version *schema.VersionProfile, c Clock) subscription.Config {
 	return subscription.Config{
+		Version:                   version,
 		MaxIntervalCeilingSeconds: uint16(l.SubscriptionMaxInterval / time.Second), //nolint:gosec // validate bounds it to one hour
 		Clock:                     c,
 	}

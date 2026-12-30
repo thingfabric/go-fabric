@@ -17,7 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
-	"thingfabric.dev/go-fabric/schema"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // The PumpConfigurationAndControl entry of parity/schema.json, the
@@ -41,8 +41,8 @@ var featureByName = map[string]pumpdef.Feature{
 func TestParityMatterJS_PumpRevisionIDsAndAccess(t *testing.T) {
 	t.Parallel()
 	js := pumpSnapshot(t)
-	if pump.Revision() != js.Revision {
-		t.Errorf("Revision = %d, want %d", pump.Revision(), js.Revision)
+	if pumpdef.Definition(versiontest.Profile()).Revision != js.Revision {
+		t.Errorf("Revision = %d, want %d", pumpdef.Definition(versiontest.Profile()).Revision, js.Revision)
 	}
 	attrs := map[string]uint32{
 		"MaxPressure": uint32(pumpdef.AttrMaxPressure), "MaxSpeed": uint32(pumpdef.AttrMaxSpeed), "MaxFlow": uint32(pumpdef.AttrMaxFlow),
@@ -91,7 +91,8 @@ func TestParityMatterJS_PumpWireTypes(t *testing.T) {
 	d := &device{}
 	d.st.Capacity, d.st.Speed, d.st.LifetimeRunningHours, d.st.Power, d.st.LifetimeEnergyConsumed = i16(1), u16(1), u32(1), u32(1), u32(1)
 	srv, err := pump.New(pump.Config{
-		Source: d, Features: pumpdef.FeatureConstantFlow | pumpdef.FeatureAutomatic, Attributes: append(slices.Clone(everyOptional), automaticLimits...),
+		Version: versiontest.Profile(),
+		Source:  d, Features: pumpdef.FeatureConstantFlow | pumpdef.FeatureAutomatic, Attributes: append(slices.Clone(everyOptional), automaticLimits...),
 		Limits: pump.Limits{
 			MaxPressure: i16(1), MaxSpeed: u16(1), MaxFlow: u16(1), MinConstPressure: i16(1), MaxConstPressure: i16(1),
 			MinCompPressure: i16(1), MaxCompPressure: i16(1), MinConstSpeed: u16(1), MaxConstSpeed: u16(1),
@@ -129,7 +130,7 @@ func TestParityMatterJS_PumpConformance(t *testing.T) {
 	built := 0
 	for f := range pumpdef.Feature(1 << 7) {
 		for _, opt := range [][]datatype.AttributeID{nil, everyOptional, append(slices.Clone(everyOptional), automaticLimits...)} {
-			srv, err := pump.New(pump.Config{Source: &device{}, Features: f, Attributes: opt})
+			srv, err := pump.New(pump.Config{Version: versiontest.Profile(), Source: &device{}, Features: f, Attributes: opt})
 			if err != nil {
 				continue
 			}
@@ -160,7 +161,7 @@ func TestParityMatterJS_PumpConformance(t *testing.T) {
 		t.Fatal("no configuration built")
 	}
 	// "O.a+": no control feature at all is refused.
-	if _, err := pump.New(pump.Config{Source: &device{}, Features: pumpdef.FeatureAutomatic | pumpdef.FeatureLocalOperation}); err == nil {
+	if _, err := pump.New(pump.Config{Version: versiontest.Profile(), Source: &device{}, Features: pumpdef.FeatureAutomatic | pumpdef.FeatureLocalOperation}); err == nil {
 		t.Error("a pump without any control feature was accepted")
 	}
 }
@@ -182,7 +183,7 @@ func TestParityMatterJS_PumpEventsAndPriorities(t *testing.T) {
 			want[e.ID] = contract.EventPriorityCritical
 		}
 	}
-	srv, err := pump.New(pump.Config{Source: &device{}, Features: pumpdef.FeatureConstantSpeed, Events: all})
+	srv, err := pump.New(pump.Config{Version: versiontest.Profile(), Source: &device{}, Features: pumpdef.FeatureConstantSpeed, Events: all})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,11 +209,11 @@ func TestParityMatterJS_PumpEventsAndPriorities(t *testing.T) {
 // cluster and OnOff.
 func TestParityMatterJS_PumpDeviceType(t *testing.T) {
 	t.Parallel()
-	if name, _ := schema.DeviceTypeName(pump.DeviceTypePump); name != "Pump" {
+	if name, _ := versiontest.Profile().DeviceTypeName(pump.DeviceTypePump); name != "Pump" {
 		t.Errorf("device type 0x%04X is %q", pump.DeviceTypePump, name)
 	}
 	for _, c := range []uint32{uint32(pumpdef.ClusterID), 0x0006} {
-		if !schema.DeviceTypeRequiresServerCluster(pump.DeviceTypePump, datatype.ClusterID(c)) {
+		if !versiontest.Profile().DeviceTypeRequiresServerCluster(pump.DeviceTypePump, datatype.ClusterID(c)) {
 			t.Errorf("Pump does not mandate 0x%04X in the snapshot", c)
 		}
 	}

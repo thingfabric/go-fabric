@@ -8,6 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	netcomm "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -109,7 +110,7 @@ func FuzzDecodeNetworks(f *testing.F) {
 		if !ok {
 			return
 		}
-		nets, err := decodeNetworks(n)
+		nets, err := decodeNetworks(versiontest.Profile(), n)
 		if err == nil && len(nets) > len(b) {
 			t.Fatalf("decoded %d networks from %d bytes", len(nets), len(b))
 		}

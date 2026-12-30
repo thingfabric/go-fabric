@@ -16,7 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
-	"thingfabric.dev/go-fabric/schema"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // rootEndpointWith builds the root endpoint (ID 0) carrying servers as its
@@ -24,7 +24,7 @@ import (
 // production. The set has to be published rather than assigned, so tests
 // cannot build it in a composite literal.
 func rootEndpointWith(servers ...contract.ClusterServer) *Endpoint {
-	ep := &Endpoint{ID: 0}
+	ep := &Endpoint{Version: versiontest.Profile(), ID: 0}
 	ep.PublishClusterServers(servers)
 	return ep
 }
@@ -144,19 +144,20 @@ func makeTopology(endpoints ...*Endpoint) *Topology {
 	eps := make([]*Endpoint, 0, 2+len(endpoints))
 	eps = append(
 		eps,
-		&Endpoint{ID: 0}, // root
-		&Endpoint{ID: 1, Aggregator: true, DeviceType: 0x000E}, // aggregator — nothing published → UnsupportedCluster on wildcard
+		&Endpoint{Version: versiontest.Profile(), ID: 0},                                       // root
+		&Endpoint{Version: versiontest.Profile(), ID: 1, Aggregator: true, DeviceType: 0x000E}, // aggregator — nothing published → UnsupportedCluster on wildcard
 	)
 	eps = append(eps, endpoints...)
-	return &Topology{Endpoints: eps, VendorID: 0xFFF1, ProductID: 0x8000}
+	return &Topology{Version: versiontest.Profile(), Endpoints: eps, VendorID: 0xFFF1, ProductID: 0x8000}
 }
 
 // makeEndpointFull returns a bridged Endpoint whose cluster servers are
 // the supplied *fakeServerFull instances.
 func makeEndpointFull(id uint16, servers ...*fakeServerFull) *Endpoint {
 	return &Endpoint{
-		ID:     datatype.EndpointNumber(id),
-		Source: fullSource{servers: servers},
+		Version: versiontest.Profile(),
+		ID:      datatype.EndpointNumber(id),
+		Source:  fullSource{servers: servers},
 	}
 }
 
@@ -363,8 +364,9 @@ func TestRead_WildcardClusterFansOut(t *testing.T) {
 func TestRead_WildcardAttributeReturnsGlobals(t *testing.T) {
 	t.Parallel()
 	ep := &Endpoint{
-		ID:     2,
-		Source: singleServerSource{srv: &globalAttrServer{id: 0x0006}},
+		Version: versiontest.Profile(),
+		ID:      2,
+		Source:  singleServerSource{srv: &globalAttrServer{id: 0x0006}},
 	}
 	d := NewTopologyDispatcher(makeTopology(ep))
 	path := im.ConcreteAttributePath{
@@ -434,7 +436,7 @@ func TestRead_WildcardAttribute_GlobalsOnlyInModelOrder(t *testing.T) {
 		uint32(spec.AttrGeneratedCommandList),
 	}
 	for _, clusterID := range []uint32{0x0032, 0x0006} {
-		ep := &Endpoint{ID: 2, Source: singleServerSource{srv: &globalAttrServer{id: clusterID}}}
+		ep := &Endpoint{Version: versiontest.Profile(), ID: 2, Source: singleServerSource{srv: &globalAttrServer{id: clusterID}}}
 		d := NewTopologyDispatcher(makeTopology(ep))
 		results := d.Read(context.Background(), contract.InternalSubject(), im.ConcreteAttributePath{Endpoint: 2, Cluster: datatype.ClusterID(clusterID), HasEndpoint: true, HasCluster: true})
 		got := make([]uint32, len(results))
@@ -445,7 +447,7 @@ func TestRead_WildcardAttribute_GlobalsOnlyInModelOrder(t *testing.T) {
 			t.Errorf("cluster 0x%04X: attributes %#x, want %#x", clusterID, got, want)
 		}
 		if !slices.IsSortedFunc(got, func(a, b uint32) int {
-			return im.CompareAttributeIDs(datatype.ClusterID(clusterID), datatype.AttributeID(a), datatype.AttributeID(b))
+			return im.CompareAttributeIDs(versiontest.Profile(), datatype.ClusterID(clusterID), datatype.AttributeID(a), datatype.AttributeID(b))
 		}) {
 			t.Errorf("cluster 0x%04X: attributes %#x not in im.CompareAttributeIDs order", clusterID, got)
 		}
@@ -502,7 +504,7 @@ func TestRead_WildcardAttribute_ListerWithoutGlobalsStillGetsThem(t *testing.T) 
 		// Cluster-specific attributes only; NO global IDs.
 		attrs: []datatype.AttributeID{0x0000, 0x4001},
 	}
-	ep := &Endpoint{ID: 2, Source: listingSource{srv: srv}}
+	ep := &Endpoint{Version: versiontest.Profile(), ID: 2, Source: listingSource{srv: srv}}
 	d := NewTopologyDispatcher(makeTopology(ep))
 	path := im.ConcreteAttributePath{
 		Endpoint:     2,
@@ -539,7 +541,7 @@ func TestRead_WildcardAttribute_ListerExpands(t *testing.T) {
 		// dedupe globals so we don't get two FeatureMap results.
 		attrs: []datatype.AttributeID{0x4001, 0x0000, spec.AttrFeatureMap},
 	}
-	ep := &Endpoint{ID: 2, Source: listingSource{srv: srv}}
+	ep := &Endpoint{Version: versiontest.Profile(), ID: 2, Source: listingSource{srv: srv}}
 	d := NewTopologyDispatcher(makeTopology(ep))
 	path := im.ConcreteAttributePath{
 		Endpoint:     2,
@@ -1036,7 +1038,7 @@ func TestSynthesizeGlobalRead_AcceptedCommandList_WithLister(t *testing.T) {
 		accepted:  []datatype.CommandID{0x00, 0x01, 0x02},
 		generated: []datatype.CommandID{0x03},
 	}
-	r := readOne(context.Background(), nil, srv, makeConcretePath(2, 0x0006, spec.AttrAcceptedCommandList))
+	r := NewTopologyDispatcher(makeTopology()).readOne(context.Background(), &Endpoint{Version: versiontest.Profile()}, srv, makeConcretePath(2, 0x0006, spec.AttrAcceptedCommandList))
 	if r.Status != contract.StatusSuccess {
 		t.Errorf("status = %v, want StatusSuccess", r.Status)
 	}
@@ -1058,7 +1060,7 @@ func TestSynthesizeGlobalRead_GeneratedCommandList_WithLister(t *testing.T) {
 		accepted:  []datatype.CommandID{0x00},
 		generated: []datatype.CommandID{0x10, 0x11},
 	}
-	r := readOne(context.Background(), nil, srv, makeConcretePath(2, 0x0006, spec.AttrGeneratedCommandList))
+	r := NewTopologyDispatcher(makeTopology()).readOne(context.Background(), &Endpoint{Version: versiontest.Profile()}, srv, makeConcretePath(2, 0x0006, spec.AttrGeneratedCommandList))
 	if r.Status != contract.StatusSuccess {
 		t.Errorf("status = %v, want StatusSuccess", r.Status)
 	}
@@ -1076,7 +1078,7 @@ func TestSynthesizeGlobalRead_GeneratedCommandList_WithLister(t *testing.T) {
 func TestSynthesizeGlobalRead_EventList_ReturnsUnsupported(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, readOK: false}
-	r := readOne(context.Background(), nil, srv, makeConcretePath(2, 0x0006, spec.AttrEventList))
+	r := NewTopologyDispatcher(makeTopology()).readOne(context.Background(), &Endpoint{Version: versiontest.Profile()}, srv, makeConcretePath(2, 0x0006, spec.AttrEventList))
 	if r.Status != contract.StatusUnsupportedAttribute {
 		t.Errorf("status = %v, want StatusUnsupportedAttribute for EventList", r.Status)
 	}
@@ -1090,10 +1092,10 @@ func TestReadOneListedWithoutValueFails(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0xFFF1_FC40, readOK: false}
 	for _, ctx := range []context.Context{context.Background(), contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})} {
-		if r := readOne(ctx, nil, srv, makeConcretePath(2, 0xFFF1_FC40, 0x0010)); r.Status != contract.StatusFailure {
+		if r := NewTopologyDispatcher(makeTopology()).readOne(ctx, &Endpoint{Version: versiontest.Profile()}, srv, makeConcretePath(2, 0xFFF1_FC40, 0x0010)); r.Status != contract.StatusFailure {
 			t.Errorf("listed attribute: status = %v, want FAILURE", r.Status)
 		}
-		if r := readOne(ctx, nil, srv, makeConcretePath(2, 0xFFF1_FC40, 0x0020)); r.Status != contract.StatusUnsupportedAttribute {
+		if r := NewTopologyDispatcher(makeTopology()).readOne(ctx, &Endpoint{Version: versiontest.Profile()}, srv, makeConcretePath(2, 0xFFF1_FC40, 0x0020)); r.Status != contract.StatusUnsupportedAttribute {
 			t.Errorf("unlisted attribute: status = %v, want UNSUPPORTED_ATTRIBUTE", r.Status)
 		}
 	}
@@ -1104,7 +1106,7 @@ func TestReadOneListedWithoutValueFails(t *testing.T) {
 func TestReadOne_SynthesizeGlobal(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, readOK: false}
-	r := readOne(context.Background(), nil, srv, makeConcretePath(2, 0x0006, spec.AttrAcceptedCommandList))
+	r := NewTopologyDispatcher(makeTopology()).readOne(context.Background(), &Endpoint{Version: versiontest.Profile()}, srv, makeConcretePath(2, 0x0006, spec.AttrAcceptedCommandList))
 	if r.Status != contract.StatusSuccess {
 		t.Errorf("status = %v, want StatusSuccess for synthetic global", r.Status)
 	}
@@ -1221,7 +1223,7 @@ func (s *fabricScopedServer) MatterRead(ctx context.Context, attrID datatype.Att
 	if v, ok := s.readScoped(ctx, attrID); ok {
 		return v, true
 	}
-	if cluster.ScopedReadFailed(ctx, s.MatterDescribe().ID, attrID) {
+	if cluster.ScopedReadFailed(ctx, versiontest.Profile(), s.MatterDescribe().ID, attrID) {
 		return nil, false
 	}
 	return s.readPlain(attrID)
@@ -1234,7 +1236,7 @@ var _ contract.ClusterServer = (*fabricScopedServer)(nil)
 func TestReadOne_FabricScoped_NonNilValue(t *testing.T) {
 	t.Parallel()
 	srv := &fabricScopedServer{id: 0x0006, fVal: uint8(1), fOK: true}
-	r := readOne(context.Background(), nil, srv, makeConcretePath(2, 0x0006, 0x0000))
+	r := NewTopologyDispatcher(makeTopology()).readOne(context.Background(), &Endpoint{Version: versiontest.Profile()}, srv, makeConcretePath(2, 0x0006, 0x0000))
 	if r.Status != contract.StatusSuccess {
 		t.Errorf("status = %v, want StatusSuccess", r.Status)
 	}
@@ -1248,7 +1250,7 @@ func TestReadOne_FabricScoped_NonNilValue(t *testing.T) {
 func TestReadOne_FabricScoped_NilValue(t *testing.T) {
 	t.Parallel()
 	srv := &fabricScopedServer{id: 0x0006, fVal: nil, fOK: true}
-	r := readOne(context.Background(), nil, srv, makeConcretePath(2, 0x0006, 0x0000))
+	r := NewTopologyDispatcher(makeTopology()).readOne(context.Background(), &Endpoint{Version: versiontest.Profile()}, srv, makeConcretePath(2, 0x0006, 0x0000))
 	if r.Status != contract.StatusSuccess {
 		t.Errorf("status = %v, want StatusSuccess", r.Status)
 	}
@@ -1268,7 +1270,7 @@ func TestReadOne_FabricScoped_FallThrough(t *testing.T) {
 		readVal: uint8(7),
 		readOK:  true,
 	}
-	r := readOne(context.Background(), nil, srv, makeConcretePath(2, 0x0006, 0x0000))
+	r := NewTopologyDispatcher(makeTopology()).readOne(context.Background(), &Endpoint{Version: versiontest.Profile()}, srv, makeConcretePath(2, 0x0006, 0x0000))
 	if r.Status != contract.StatusSuccess {
 		t.Errorf("status = %v, want StatusSuccess", r.Status)
 	}
@@ -1282,7 +1284,7 @@ func TestReadOne_FabricScoped_FallThrough(t *testing.T) {
 func TestReadOne_MatterRead_NilValue(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, readVal: nil, readOK: true}
-	r := readOne(context.Background(), nil, srv, makeConcretePath(2, 0x0006, 0x0000))
+	r := NewTopologyDispatcher(makeTopology()).readOne(context.Background(), &Endpoint{Version: versiontest.Profile()}, srv, makeConcretePath(2, 0x0006, 0x0000))
 	if r.Status != contract.StatusSuccess {
 		t.Errorf("status = %v, want StatusSuccess", r.Status)
 	}
@@ -1334,10 +1336,11 @@ func TestCurrentDataVersion_BridgedStableAcrossCalls(t *testing.T) {
 func TestCurrentDataVersion_BridgedIgnoresInstanceTracker(t *testing.T) {
 	t.Parallel()
 	srv := &dvServer{id: 0x0006, ver: 7}
-	ep := &Endpoint{ID: 2, Source: dvSource{srv: srv}}
+	ep := &Endpoint{Version: versiontest.Profile(), ID: 2, Source: dvSource{srv: srv}}
 	top := &Topology{
+		Version: versiontest.Profile(),
 		Endpoints: []*Endpoint{
-			{ID: 0}, {ID: 1, Aggregator: true, DeviceType: 0x000E}, ep,
+			{Version: versiontest.Profile(), ID: 0}, {Version: versiontest.Profile(), ID: 1, Aggregator: true, DeviceType: 0x000E}, ep,
 		},
 		VendorID: 0xFFF1, ProductID: 0x8000,
 	}
@@ -1362,9 +1365,10 @@ func TestCurrentDataVersion_RootUsesInstanceTracker(t *testing.T) {
 	zero := &dvServer{id: 0x0007, ver: 0}
 	seven := &dvServer{id: 0x0008, ver: 7}
 	top := &Topology{
+		Version: versiontest.Profile(),
 		Endpoints: []*Endpoint{
 			rootEndpointWith(noIface, zero, seven),
-			{ID: 1, Aggregator: true, DeviceType: 0x000E},
+			{Version: versiontest.Profile(), ID: 1, Aggregator: true, DeviceType: 0x000E},
 		},
 		VendorID: 0xFFF1, ProductID: 0x8000,
 	}
@@ -1448,10 +1452,10 @@ func TestDeviceTypeRevision_KnownType(t *testing.T) {
 	t.Parallel()
 	// OnOffLight = 0x0100 — always present in the generated schema.
 	id := uint16(0x0100)
-	got := deviceTypeRevision(datatype.DeviceTypeID(id))
-	want, ok := schema.DeviceTypeRevision(datatype.DeviceTypeID(id))
+	got := deviceTypeRevision(versiontest.Profile(), datatype.DeviceTypeID(id))
+	want, ok := versiontest.Profile().DeviceTypeRevision(datatype.DeviceTypeID(id))
 	if !ok {
-		t.Fatal("OnOffLight 0x0100 is not in the generated schema (schema.DeviceTypeRevision): a regeneration dropped it")
+		t.Fatal("OnOffLight 0x0100 is not in the generated schema (versiontest.Profile().DeviceTypeRevision): a regeneration dropped it")
 	}
 	if got != want {
 		t.Errorf("deviceTypeRevision(0x0100) = %d, want %d", got, want)
@@ -1462,7 +1466,7 @@ func TestDeviceTypeRevision_KnownType(t *testing.T) {
 // falls back to revision 1.
 func TestDeviceTypeRevision_UnknownType(t *testing.T) {
 	t.Parallel()
-	got := deviceTypeRevision(0xFFFF)
+	got := deviceTypeRevision(versiontest.Profile(), 0xFFFF)
 	if got != 1 {
 		t.Errorf("deviceTypeRevision(0xFFFF) = %d, want 1", got)
 	}
@@ -1486,6 +1490,7 @@ func TestAssignOrReuseID_DeviceTypeDrift(t *testing.T) {
 	a := &Assembler{
 		store: fs,
 		cfg: Config{
+			Version:   versiontest.Profile(),
 			VendorID:  0x1234,
 			ProductID: 0x5678,
 		},
@@ -1611,12 +1616,12 @@ func TestCommandListsReadAscending(t *testing.T) {
 		spec.AttrGeneratedCommandList: {0x01, 0x05, 0x0B},
 	} {
 		// The synthesized list is typed, one form per attribute.
-		got, ok := synthesizeGlobalRead(srv, attr)
+		got, ok := synthesizeGlobalRead(srv.MatterDescribe(), attr)
 		typed, isTyped := got.([]datatype.CommandID)
 		if !ok || !isTyped || !slices.Equal(typed, want) {
 			t.Errorf("0x%04X reads %T %v, want []datatype.CommandID %v", attr, got, got, want)
 		}
-		if got := GlobalList(srv, attr); !slices.Equal(got, plainIDs(want)) {
+		if got := GlobalList(versiontest.Profile(), srv, attr); !slices.Equal(got, plainIDs(want)) {
 			t.Errorf("GlobalList 0x%04X = %v, want %v", attr, got, want)
 		}
 	}

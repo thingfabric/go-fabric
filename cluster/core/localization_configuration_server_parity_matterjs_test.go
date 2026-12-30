@@ -22,6 +22,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	lcfgdef "thingfabric.dev/go-fabric/cluster/spec/localizationconfiguration"
@@ -67,19 +68,19 @@ func TestLocalizationConfigurationServerParityMatterJS(t *testing.T) {
 	// LocalizationConfigurationServerTest.ts:53-58.
 	t.Run("defaults to the detected locale and lists it as the only supported locale", func(t *testing.T) {
 		t.Parallel()
-		check(t, build(t, core.LocalizationConfigurationConfig{ActiveLocale: "en-US"}), "en-US", []string{"en-US"})
+		check(t, build(t, core.LocalizationConfigurationConfig{Version: versiontest.Profile(), ActiveLocale: "en-US"}), "en-US", []string{"en-US"})
 	})
 
 	// LocalizationConfigurationServerTest.ts:60-65.
 	t.Run("treats an explicitly undefined SupportedLocales as unset", func(t *testing.T) {
 		t.Parallel()
-		check(t, build(t, core.LocalizationConfigurationConfig{ActiveLocale: "en-US", SupportedLocales: nil}), "en-US", []string{"en-US"})
+		check(t, build(t, core.LocalizationConfigurationConfig{Version: versiontest.Profile(), ActiveLocale: "en-US", SupportedLocales: nil}), "en-US", []string{"en-US"})
 	})
 
 	// LocalizationConfigurationServerTest.ts:77-83.
 	t.Run("accepts a controller write of a locale in SupportedLocales", func(t *testing.T) {
 		t.Parallel()
-		srv := build(t, core.LocalizationConfigurationConfig{ActiveLocale: "en-US", SupportedLocales: []string{"en-US", "de-DE"}})
+		srv := build(t, core.LocalizationConfigurationConfig{Version: versiontest.Profile(), ActiveLocale: "en-US", SupportedLocales: []string{"en-US", "de-DE"}})
 		if _, err := srv.MatterWrite(ctx, lcfgdef.AttrActiveLocale, "de-DE"); statusOf(err) != contract.StatusSuccess {
 			t.Fatalf("write of de-DE: %v, want SUCCESS", err)
 		}
@@ -91,6 +92,7 @@ func TestLocalizationConfigurationServerParityMatterJS(t *testing.T) {
 	t.Run("refuses a SupportedLocales entry longer than 35 characters", func(t *testing.T) {
 		t.Parallel()
 		_, err := core.NewLocalizationConfiguration(core.LocalizationConfigurationConfig{
+			Version:      versiontest.Profile(),
 			ActiveLocale: "en-US", SupportedLocales: []string{"en-US", strings.Repeat("x", 36)},
 		})
 		if !errors.Is(err, specserver.ErrInvalidValue) {
@@ -101,7 +103,7 @@ func TestLocalizationConfigurationServerParityMatterJS(t *testing.T) {
 	// LocalizationConfigurationServerTest.ts:94-99.
 	t.Run("builds SupportedLocales from a configured ActiveLocale", func(t *testing.T) {
 		t.Parallel()
-		check(t, build(t, core.LocalizationConfigurationConfig{ActiveLocale: "de-DE"}), "de-DE", []string{"de-DE"})
+		check(t, build(t, core.LocalizationConfigurationConfig{Version: versiontest.Profile(), ActiveLocale: "de-DE"}), "de-DE", []string{"de-DE"})
 	})
 
 	// LocalizationConfigurationServerTest.ts:120-127. The detected locale "en-US" is not listed, so matter.js
@@ -109,13 +111,13 @@ func TestLocalizationConfigurationServerParityMatterJS(t *testing.T) {
 	// leaves ActiveLocale empty.
 	t.Run("starts with a supported locale when the detected locale is not in the configured SupportedLocales", func(t *testing.T) {
 		t.Parallel()
-		check(t, build(t, core.LocalizationConfigurationConfig{SupportedLocales: []string{"de-DE", "fr-FR"}}), "de-DE", []string{"de-DE", "fr-FR"})
+		check(t, build(t, core.LocalizationConfigurationConfig{Version: versiontest.Profile(), SupportedLocales: []string{"de-DE", "fr-FR"}}), "de-DE", []string{"de-DE", "fr-FR"})
 	})
 
 	// LocalizationConfigurationServerTest.ts:129-133.
 	t.Run("prefers the detected locale when it is in the configured SupportedLocales", func(t *testing.T) {
 		t.Parallel()
-		check(t, build(t, core.LocalizationConfigurationConfig{ActiveLocale: "en-US", SupportedLocales: []string{"de-DE", "en-US"}}), "en-US", nil)
+		check(t, build(t, core.LocalizationConfigurationConfig{Version: versiontest.Profile(), ActiveLocale: "en-US", SupportedLocales: []string{"de-DE", "en-US"}}), "en-US", nil)
 	})
 
 	// LocalizationConfigurationServerTest.ts:135-150.
@@ -123,13 +125,14 @@ func TestLocalizationConfigurationServerParityMatterJS(t *testing.T) {
 		t.Parallel()
 		var stored string
 		first := build(t, core.LocalizationConfigurationConfig{
+			Version:      versiontest.Profile(),
 			ActiveLocale: "en-US", SupportedLocales: []string{"en-US", "de-DE"},
 			OnWrite: func(_ context.Context, l string) error { stored = l; return nil },
 		})
 		if _, err := first.MatterWrite(ctx, lcfgdef.AttrActiveLocale, "de-DE"); statusOf(err) != contract.StatusSuccess {
 			t.Fatalf("write of de-DE: %v, want SUCCESS", err)
 		}
-		second := build(t, core.LocalizationConfigurationConfig{ActiveLocale: stored, SupportedLocales: []string{"en-US", "de-DE"}})
+		second := build(t, core.LocalizationConfigurationConfig{Version: versiontest.Profile(), ActiveLocale: stored, SupportedLocales: []string{"en-US", "de-DE"}})
 		check(t, second, "de-DE", nil)
 	})
 
@@ -138,7 +141,7 @@ func TestLocalizationConfigurationServerParityMatterJS(t *testing.T) {
 	// at 2fc8945be).
 	t.Run("seeds an empty SupportedLocales with the ActiveLocale", func(t *testing.T) {
 		t.Parallel()
-		check(t, build(t, core.LocalizationConfigurationConfig{ActiveLocale: "de-DE", SupportedLocales: []string{}}), "de-DE", []string{"de-DE"})
+		check(t, build(t, core.LocalizationConfigurationConfig{Version: versiontest.Profile(), ActiveLocale: "de-DE", SupportedLocales: []string{}}), "de-DE", []string{"de-DE"})
 	})
 
 	// Go's own: with neither a locale nor a list there is nothing to start
@@ -146,7 +149,7 @@ func TestLocalizationConfigurationServerParityMatterJS(t *testing.T) {
 	t.Run("refuses a configuration with neither ActiveLocale nor SupportedLocales", func(t *testing.T) {
 		t.Parallel()
 		for _, supported := range [][]string{nil, {}} {
-			if _, err := core.NewLocalizationConfiguration(core.LocalizationConfigurationConfig{SupportedLocales: supported}); !errors.Is(err, core.ErrLocalizationConfig) {
+			if _, err := core.NewLocalizationConfiguration(core.LocalizationConfigurationConfig{Version: versiontest.Profile(), SupportedLocales: supported}); !errors.Is(err, core.ErrLocalizationConfig) {
 				t.Errorf("SupportedLocales %#v: %v, want ErrLocalizationConfig", supported, err)
 			}
 		}
@@ -157,7 +160,7 @@ func TestLocalizationConfigurationServerParityMatterJS(t *testing.T) {
 	// matter.js replaces it (LocalizationConfigurationServerTest.ts:101-110).
 	t.Run("refuses a configured ActiveLocale that is not in the configured SupportedLocales", func(t *testing.T) {
 		t.Parallel()
-		_, err := core.NewLocalizationConfiguration(core.LocalizationConfigurationConfig{ActiveLocale: "fr-FR", SupportedLocales: []string{"de-DE", "en-US"}})
+		_, err := core.NewLocalizationConfiguration(core.LocalizationConfigurationConfig{Version: versiontest.Profile(), ActiveLocale: "fr-FR", SupportedLocales: []string{"de-DE", "en-US"}})
 		if !errors.Is(err, core.ErrLocalizationConfig) {
 			t.Fatalf("fr-FR of [de-DE en-US]: %v, want ErrLocalizationConfig", err)
 		}

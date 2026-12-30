@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 
@@ -19,6 +20,7 @@ import (
 
 func newLiftServer() *cover.WindowCoveringServer {
 	return mustServer(cover.New(cover.Config{
+		Version:                      versiontest.Profile(),
 		Type:                         0,
 		EndProductType:               0,
 		Features:                     0b101, // Lift + PositionAwareLift
@@ -92,6 +94,7 @@ func TestWindowCoveringGoToLiftPercentageRejectsAPayloadItCannotRead(t *testing.
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			srv := mustServer(cover.New(cover.Config{
+				Version:                      versiontest.Profile(),
 				Features:                     0b101,
 				InitialPositionPercent100ths: 2500,
 			}))

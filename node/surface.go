@@ -120,15 +120,12 @@ func rootCandidates(cfg *Config) []surface.Element {
 	return out
 }
 
-// validateAndComposeRoot validates cfg ([Config.Validate]) and its
-// surface policies' level (surface.Policies.Validate), then decides the
+// validateAndComposeRoot validates cfg, its surface policies included
+// ([Config.Validate]), then decides the
 // root's feature surface ([composeRoot]).
 func validateAndComposeRoot(cfg *Config) ([]surface.Decision, []surface.Element, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, nil, err
-	}
-	if err := cfg.Surface.Validate(); err != nil {
-		return nil, nil, fmt.Errorf("node: %w", err)
 	}
 	return composeRoot(cfg)
 }
@@ -177,10 +174,10 @@ const rootNodeType datatype.DeviceTypeID = 0x0016
 // [Node.levelRootClusters] judges: mandatory when the RootNode device type
 // may mandate it at the pin, host-declared when the configuration adds
 // it (configured), a kit default otherwise.
-func rootClusterElement(id datatype.ClusterID, configured bool) surface.Element {
+func rootClusterElement(version *schema.VersionProfile, id datatype.ClusterID, configured bool) surface.Element {
 	el := surface.Element{Cluster: id, Kind: surface.KindCluster, ID: uint32(id), Provenance: surface.ProvenanceKitDefault}
 	switch {
-	case rootMandatory(id):
+	case rootMandatory(version, id):
 		el.Provenance, el.Mandatory = surface.ProvenanceDeviceType, true
 	case configured:
 		el.Provenance = surface.ProvenanceHostDeclared
@@ -192,7 +189,7 @@ func rootClusterElement(id datatype.ClusterID, configured bool) surface.Element 
 
 // rootMandatory reports whether the RootNode device type may mandate the
 // server cluster id at the pin: its requirement's conformance
-// (schema.DeviceTypeClusterRequirement) is "M", or mandatory under a
+// (schema.VersionProfile.DeviceTypeClusterRequirement) is "M", or mandatory under a
 // condition — a name, a negated name, "|" or "&" of those, or an otherwise
 // list with such a term. Groupcast's "GroupcastListenerCond,
 // GroupcastSenderCond, O" is one: the device types a host adds later
@@ -200,8 +197,8 @@ func rootClusterElement(id datatype.ClusterID, configured bool) surface.Element 
 // which the root's clusters are judged before. An element the pin may
 // mandate is never removed by an operator-side policy (ADR 0030
 // decision 3); the level keeps it.
-func rootMandatory(id datatype.ClusterID) bool {
-	r, ok := schema.DeviceTypeClusterRequirement(rootNodeType, id, schema.RequirementServerCluster)
+func rootMandatory(version *schema.VersionProfile, id datatype.ClusterID) bool {
+	r, ok := version.DeviceTypeClusterRequirement(rootNodeType, id, schema.RequirementServerCluster)
 	return ok && mayBeMandatory(r.Conformance)
 }
 
@@ -245,10 +242,20 @@ func (n *Node) levelRootClusters() error {
 	for _, s := range n.root.configured() {
 		configured[s.MatterDescribe().ID] = true
 	}
+	absent := endpoint.VersionDecisions(n.version, "", n.root.servers)
+	foreign := map[datatype.ClusterID]bool{}
+	for _, d := range absent {
+		if d.Kind == surface.KindCluster {
+			foreign[d.Cluster] = true
+		}
+	}
 	cands := make([]surface.Element, 0, len(n.root.servers))
 	for _, s := range n.root.servers {
+		if foreign[s.MatterDescribe().ID] {
+			continue
+		}
 		id := s.MatterDescribe().ID
-		cands = append(cands, rootClusterElement(id, configured[id]))
+		cands = append(cands, rootClusterElement(n.version, id, configured[id]))
 	}
 	kept, decisions, err := surface.Evaluate(cands, n.cfg.Surface)
 	if err != nil {
@@ -263,7 +270,7 @@ func (n *Node) levelRootClusters() error {
 		n.root.servers = servers
 		n.root.Descriptor.SetServerListProvider(clusterIDsOf(servers))
 	}
-	n.rootDecisions = append(n.rootDecisions, decisions...)
+	n.rootDecisions = append(append(n.rootDecisions, absent...), decisions...)
 	n.rootCandidates = append(n.rootCandidates, cands...)
 	return nil
 }
@@ -472,12 +479,12 @@ func (n *Node) Surface() SurfaceReport {
 		return n.assembledReport(rep, topo)
 	}
 	if n.root != nil {
-		rep.Effective.Root = endpoint.SurfaceEndpoint("", n.root.Servers())
+		rep.Effective.Root = endpoint.SurfaceEndpoint(n.version, "", n.root.Servers())
 		rep.Decisions = append(rep.Decisions, policies.ServerInternal(rep.Effective.Root, n.rootCandidates)...)
 	}
 	var entries []reportEntry
 	if n.aggServers != nil {
-		agg := endpoint.SurfaceEndpoint(AggregatorSurfaceKey, n.aggServers)
+		agg := endpoint.SurfaceEndpoint(n.version, AggregatorSurfaceKey, n.aggServers)
 		entries = append(entries, reportEntry{ep: agg, decisions: policies.ServerInternal(agg, nil)})
 	}
 	if n.agg != nil {
@@ -486,7 +493,7 @@ func (n *Node) Surface() SurfaceReport {
 			for i := range own {
 				e := &own[i]
 				if e.reporter == nil {
-					entries = append(entries, reportEntry{ep: plainSurface(e.key, e.spec)})
+					entries = append(entries, reportEntry{ep: plainSurface(n.version, e.key, e.spec), decisions: plainDecisions(n.version, e.key, e.spec)})
 					continue
 				}
 				r := e.reporter.Surface()
@@ -516,12 +523,15 @@ func (n *Node) assembledReport(rep SurfaceReport, topo *endpoint.Topology) Surfa
 	policies := n.cfg.Surface
 	rep.Assembled = true
 	own := map[string]SurfaceReport{}
+	plain := map[string][]surface.Decision{}
 	if n.agg != nil {
 		for _, ep := range n.agg.all() {
 			entries := surfaceEntries(ep)
 			for i := range entries {
 				if e := &entries[i]; e.reporter != nil {
 					own[e.key] = e.reporter.Surface()
+				} else {
+					plain[e.key] = plainDecisions(n.version, e.key, e.spec)
 				}
 			}
 		}
@@ -535,7 +545,7 @@ func (n *Node) assembledReport(rep SurfaceReport, topo *endpoint.Topology) Surfa
 		case a.ep.IsAggregator():
 			entries = append(entries, reportEntry{ep: a.surface, decisions: policies.ServerInternal(a.surface, nil)})
 		default:
-			en := reportEntry{ep: a.surface}
+			en := reportEntry{ep: a.surface, decisions: plain[a.key]}
 			var decided []surface.Element
 			if r, ok := own[a.key]; ok {
 				en.decisions, en.withheld = r.Decisions, r.Withheld
@@ -582,18 +592,27 @@ func (n *Node) withEntries(rep SurfaceReport, entries []reportEntry) SurfaceRepo
 
 // plainSurface is the surface of an endpoint that does not report its
 // own: its source's servers and its device type.
-func plainSurface(key string, spec EndpointSpec) surface.Endpoint {
+func plainSurface(version *schema.VersionProfile, key string, spec EndpointSpec) surface.Endpoint {
 	var servers []contract.ClusterServer
 	if spec.Source != nil {
 		servers = spec.Source.MatterClusterServers()
 	}
-	ep := endpoint.SurfaceEndpoint(key, servers)
+	ep := endpoint.SurfaceEndpoint(version, key, servers)
 	ep.DeviceTypes = nil
 	if spec.DeviceType != 0 {
 		id := spec.DeviceType
-		ep.DeviceTypes = []surface.DeviceTypeRef{{ID: id, Revision: deviceTypeRevision(id)}}
+		ep.DeviceTypes = []surface.DeviceTypeRef{{ID: id, Revision: deviceTypeRevision(version, id)}}
 	}
 	return ep
+}
+
+// plainDecisions are the decisions on what such an endpoint's source lists and
+// the version does not have.
+func plainDecisions(version *schema.VersionProfile, key string, spec EndpointSpec) []surface.Decision {
+	if spec.Source == nil {
+		return nil
+	}
+	return endpoint.VersionDecisions(version, key, spec.Source.MatterClusterServers())
 }
 
 // all returns every partition's endpoints, partitions in order, each in

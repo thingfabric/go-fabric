@@ -14,8 +14,8 @@ import (
 	"bytes"
 	"context"
 	"slices"
-	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
@@ -28,6 +28,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -234,7 +235,7 @@ func TestGroupcastChangeReachesASubscriber(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		gh := newGroupcastHarness(t, 1)
 		spy := &reachAttrReporterSpy{}
-		mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
+		mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, spy.report, nil)
 		if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 			FabricIndex: gh.fabric, PeerNodeID: harnessControllerNodeID, SessionID: 1, MaxIntervalCeiling: 60,
 			AttributePaths: []im.ConcreteAttributePath{{HasEndpoint: true, HasCluster: true, Endpoint: 0, Cluster: gcCluster}},
@@ -263,7 +264,7 @@ func TestGroupcastChangeReachesASubscriber(t *testing.T) {
 }
 
 // TestGroupcastTestingDuplicateCopiesKeepOrder delivers each group message
-// twice at once, as a controller that sends on two interfaces does (chip
+// twice back to back through the listener, as a controller that sends on two interfaces does (chip
 // SessionManager under CHIP_SYSTEM_CONFIG_MULTICAST_HOMING). The second copy
 // is a replay — MessageReplay, as matter.js and chip report it — and it is
 // reported after the first copy's Success, never before: connectedhomeip's TC-ACE-1.6 reads the
@@ -287,16 +288,9 @@ func TestGroupcastTestingDuplicateCopiesKeepOrder(t *testing.T) {
 		mark := gh.lastEventNumber()
 		for range rounds {
 			datagram := sender.seal(0x0303, im.OpcodeInvokeRequest, toggle)
-			start := make(chan struct{})
-			var wg sync.WaitGroup
-			for range 2 {
-				wg.Go(func() {
-					<-start
-					gh.deliver(datagram)
-				})
-			}
-			close(start)
-			wg.Wait()
+			gh.send(t, datagram)
+			gh.send(t, datagram)
+			synctest.Wait()
 		}
 		evs := gh.groupcastTestingEvents(uint64(mark + 1))
 		if len(evs) != 2*rounds {

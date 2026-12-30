@@ -54,7 +54,7 @@ As of `v0.24.0` (2026-11-22); the starting point of the milestones is [the roadm
 
 | Area | State |
 | --- | --- |
-| Matter versions | 1.6 is served completely (1.6.1), older versions only as a limit on optional functions; the policy is the current version and its predecessor complete, 1.7 as a preview is planned ([ADR 0039](./docs/adr/0039-matter-versions.md)) |
+| Matter versions | 1.6 is served completely (1.6.1) and 1.7 as a preview, older versions only as a limit on optional functions; the policy is the current version and its predecessor complete ([ADR 0039](./docs/adr/0039-matter-versions.md)) |
 | Device side | all 135 clusters of the matter.js snapshot served, all 91 device types generated ([comparison](./docs/matterjs-comparison.md), [roadmap](./docs/roadmap.md)) |
 | Controller side | full commissioner (BLE, Wi-Fi and Thread network steps, keys behind `crypto.Signer`, the embedded DCL snapshot), controller role stages 1–6c, Joint Commissioning after connectedhomeip ([comparison](./docs/matterjs-comparison.md)) |
 | BLE | controller: done with [milestone 1](./docs/roadmap.md#milestone-1-the-commissioner-in-the-field) — `ble/bluez` on Linux, `ble/esphome` through ESPHome Bluetooth proxies, `pair --ble`, proven against a matter.js node over virtual controllers; device: `node.Network.BLE` with `ble/bluez` as the GATT peripheral on Linux, commissioned over BLE onto Wi-Fi ([guide](./docs/guides/first-boot-without-network.md), [milestone 7](./docs/roadmap.md#milestone-7-ble-on-the-device-side)); proven by chip-tool under chip's BlueZ and wpa_supplicant mocks (`make chiptool-ble-wifi`) and by the weekly btvirt job in both directions, the hardware test follows |
@@ -147,11 +147,11 @@ package, and Go makes all of them unimportable from outside — the one-way
 seams through which the facade, the test-support packages, the reference
 programs and the module's own tests reach package internals (`attestseam`, `bridgeseam`,
 `controllerseam`, `coreseam`, `dclseam`, `deviceseam`, `exchangeseam`, `facadeseam`, `fabrictestseam`,
-`interactionseam`, `nodeseam`, `onoffseam`, `sealseam`, `sessionseam`, `storeseam`, `subscriptionseam`, `surfaceseam`, `vocabseam`, `wrapseam`, `inflight`, `clockvar`; each in one of
+`interactionseam`, `nodeseam`, `onoffseam`, `sealseam`, `sessionseam`, `storeseam`, `subscriptionseam`, `surfaceseam`, `versionseam`, `vocabseam`, `wrapseam`, `inflight`, `clockvar`; each in one of
 two forms, a resolver or a function variable its owner installs once,
 [ADR 0035](./docs/adr/0035-module-private-seams.md)); shared
-internals behind them (`serialqueue`, `observe`, `ordered`, `changetx`, `moved`, `outbox`, `forward`, `netwatch`, `netiface`, `memnet`, `valuejson`, `attestids`, `attestcert`, `reportchunk`, `valueenc`, `aclsubject`, `caseauth`, `deepcopy`, `commissionbound`, `idvalue`, `sessionturn`, `dclguard`, `dclcert`, `revocation`, `dclfetch`, `specbase`, `serverlife`, `portbind`, `der`, `pairsignal`, `thobserve`, `diagrecord`, `hostcall`, `logattrs`, `tracing`, `metriclabel`, `aclrule`, `keysetrule`, `restticker`, `writetx`);
-and test support (`paritytest`, `failsafetest`, `storeimage`, `changetest`, `tracing/tracetest`, `chipdm`, the chip-tool suite `chiptool`). One
+internals behind them (`serialqueue`, `observe`, `ordered`, `changetx`, `moved`, `outbox`, `forward`, `netwatch`, `netiface`, `memnet`, `valuejson`, `attestids`, `attestcert`, `reportchunk`, `valueenc`, `aclsubject`, `caseauth`, `deepcopy`, `commissionbound`, `idvalue`, `sessionturn`, `dclguard`, `dclcert`, `revocation`, `dclfetch`, `specbase`, `serverlife`, `portbind`, `der`, `pairsignal`, `thobserve`, `diagrecord`, `hostcall`, `logattrs`, `tracing`, `metriclabel`, `aclrule`, `keysetrule`, `restticker`, `writetx`, `versiondef`);
+and test support (`paritytest`, `failsafetest`, `storeimage`, `changetest`, `versiontest`, `canonical`, `tracing/tracetest`, `chipdm`, the chip-tool suite `chiptool`). One
 package tree keeps an `internal/` of its own: `controller/internal/` holds
 the controller's update manager, the seam to the value package it
 serves, the time service's schedule (`controller/internal/timekeeper`), the round over the nodes it

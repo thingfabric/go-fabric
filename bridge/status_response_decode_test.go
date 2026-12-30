@@ -19,6 +19,7 @@ import (
 
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
 )
@@ -38,7 +39,7 @@ func TestStatusResponseWithErrorStatusEndsTheOngoingSubscription(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		const sessionID datatype.SessionID = 77
 		b, nw := newStartedBridgeNet(t)
-		mgr := subscription.NewManager(subscription.Config{}, nil)
+		mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 		b.AttachSubscriptionManager(mgr)
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
@@ -74,7 +75,7 @@ func TestStatusResponseWithErrorStatusEndsTheOngoingSubscription(t *testing.T) {
 			if !proto.Initiator {
 				t.Fatal("report did not open a bridge-initiated exchange")
 			}
-			body, err := EncodeStatusResponse(im.StatusResponse{Status: status})
+			body, err := EncodeStatusResponse(versiontest.IM(), im.StatusResponse{Status: status})
 			if err != nil {
 				t.Fatalf("EncodeStatusResponse: %v", err)
 			}
@@ -111,7 +112,7 @@ func TestStatusResponseWithErrorStatusEndsTheOngoingSubscription(t *testing.T) {
 func buildWildcardReadRequestPayload(t *testing.T) []byte {
 	t.Helper()
 	enc := tlv.NewEncoder()
-	im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{{}}}.MarshalTLV(enc)
+	im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{{}}}.MarshalTLV(enc, versiontest.IM())
 	out, err := enc.Bytes()
 	if err != nil {
 		t.Fatalf("ReadRequest.MarshalTLV: %v", err)
@@ -151,7 +152,7 @@ func TestReadChunkLoopAbortsOnErrorStatusResponse(t *testing.T) {
 			t.Fatalf("chunk exchange = %d, want the read exchange %d", proto.ExchangeID, readExchange)
 		}
 		// The peer rejects the first chunk.
-		body, err := EncodeStatusResponse(im.StatusResponse{Status: contract.StatusFailure})
+		body, err := EncodeStatusResponse(versiontest.IM(), im.StatusResponse{Status: contract.StatusFailure})
 		if err != nil {
 			t.Fatalf("EncodeStatusResponse: %v", err)
 		}

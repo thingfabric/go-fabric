@@ -80,7 +80,7 @@ func inferDeviceType(topo *endpoint.Topology) (datatype.DeviceTypeID, bool) {
 		info := &infos[i]
 		simple := false
 		if ep := topo.FindByID(info.Endpoint); ep != nil {
-			def, ok := schema.DeviceTypeDefinitionOf(ep.DeviceType)
+			def, ok := topo.Version.DeviceTypeDefinitionOf(ep.DeviceType)
 			simple = !ok || def.Classification == schema.DeviceClassSimple
 		}
 		recurse := false

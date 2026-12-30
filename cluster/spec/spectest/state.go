@@ -17,13 +17,13 @@ import (
 // WireValues encodes stored attribute values — a generated
 // Patch.AttributeValues, a server's MatterRead — as a device puts them on
 // the wire and decodes each back into its node: the [spec.Values] a
-// controller holds after a read. A value is encoded by its Go type: nil
+// controller holds after a read of the cluster def defines. A value is encoded by its Go type: nil
 // as null, an [spec.Encodable] by its EncodeTLV, a number at the smallest
 // width, a string as UTF-8, []byte as an octet string, any other slice as
 // an array of its entries.
-func WireValues(tb testing.TB, stored map[datatype.AttributeID]any) spec.AttributeValues {
+func WireValues(tb testing.TB, def *spec.Cluster, stored map[datatype.AttributeID]any) spec.AttributeValues {
 	tb.Helper()
-	out := spec.AttributeValues{}
+	out := spec.AttributeValues{Cluster: def, Nodes: map[datatype.AttributeID]spec.Node{}}
 	for id, v := range stored {
 		enc := tlv.NewEncoder()
 		if err := putStored(enc, tlv.AnonymousTag(), v); err != nil {
@@ -33,7 +33,7 @@ func WireValues(tb testing.TB, stored map[datatype.AttributeID]any) spec.Attribu
 		if err != nil {
 			tb.Fatalf("attribute 0x%04X: %v", id, err)
 		}
-		out[id] = Decode(tb, b)
+		out.Nodes[id] = Decode(tb, b)
 	}
 	return out
 }

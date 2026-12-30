@@ -22,7 +22,7 @@ func TestWireValues(t *testing.T) {
 		0: nil, 1: true, 2: int16(-3), 3: uint32(7), 4: float32(1.5), 5: 2.5,
 		6: "x", 7: []byte{1}, 8: &one, 9: nilPtr, 10: []uint16{1, 2}, 11: spec.Uint8(9),
 	}
-	v := spectest.WireValues(t, stored)
+	v := spectest.WireValues(t, nil, stored)
 	check := func(id uint32, want tlv.ElementType) {
 		t.Helper()
 		n, ok := v.Value(datatype.AttributeID(id))
@@ -41,7 +41,7 @@ func TestWireValues(t *testing.T) {
 	if n, _ := v.Value(8); n.El.Uint != 1 {
 		t.Errorf("pointer: %+v", n.El)
 	}
-	if errs := run(t, func(r *recorder) { spectest.WireValues(r, map[datatype.AttributeID]any{0: struct{ A int }{1}}) }); len(errs) == 0 {
+	if errs := run(t, func(r *recorder) { spectest.WireValues(r, nil, map[datatype.AttributeID]any{0: struct{ A int }{1}}) }); len(errs) == 0 {
 		t.Error("a struct without EncodeTLV was encoded")
 	}
 }

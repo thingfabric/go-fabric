@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -60,7 +61,7 @@ const regFabricID datatype.FabricID = 0x0F0D
 func newRegHarness(t *testing.T) *regHarness {
 	t.Helper()
 	h := &regHarness{clock: &manualClock{clocktest.New(time.UnixMilli(1_900_000_000_000))}, store: &MemoryStore{}, logs: &logRecorder{}}
-	mgr, err := exchange.NewManager(silentConn{}, exchange.Config{Logger: slog.New(slog.DiscardHandler)})
+	mgr, err := exchange.NewManager(silentConn{}, exchange.Config{Version: versiontest.Profile(), Logger: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		t.Fatal(err)
 	}

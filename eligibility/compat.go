@@ -8,6 +8,7 @@ import (
 	"sort"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -86,10 +87,16 @@ var (
 // name; it panics at init for a name the snapshot does not list, a
 // mistake of this file.
 func deviceTypeNamed(name string) datatype.DeviceTypeID {
-	for id, n := range schema.DeviceTypes() {
-		if n == name {
-			return id
+	id, ok := versiondef.Any(func(p *schema.VersionProfile) (datatype.DeviceTypeID, bool) {
+		for id, n := range p.DeviceTypes() {
+			if n == name {
+				return id, true
+			}
 		}
+		return 0, false
+	})
+	if ok {
+		return id
 	}
 	panic("eligibility: the schema names no device type " + name)
 }

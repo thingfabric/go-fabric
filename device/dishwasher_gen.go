@@ -17,52 +17,52 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// Dishwasher device type identity: 0x0075, revision 2.
-const (
-	DishwasherID       datatype.DeviceTypeID = 0x0075
-	DishwasherRevision uint16                = 2
-)
+// DishwasherID is the id of the Dishwasher device type.
+const DishwasherID datatype.DeviceTypeID = 0x0075
 
-// DishwasherType returns the Dishwasher device type, matter.js's packages/node/src/devices/dishwasher.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#dishwasher. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func DishwasherType() *Type { return typeDishwasher.clone() }
+// DishwasherType returns the Dishwasher device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/dishwasher.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#dishwasher. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func DishwasherType(p *schema.VersionProfile) *Type { return typeAt(p, DishwasherID) }
 
-// typeDishwasher holds [DishwasherType]'s cluster requirements.
-var typeDishwasher = Type{
-	ID: DishwasherID, Name: "Dishwasher", Revision: DishwasherRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0060, Name: "OperationalState", Conformance: "M",
-			Mandatory: true,
-			Elements: []ElementRequirement{
-				{Element: schema.RequirementEvent, Name: "OperationCompletion", ID: 0x0001, Presence: PresenceMandatory},
+// typeDishwasher is [DishwasherType] in Matter 1.6, 1.7: revision 2.
+func typeDishwasher(p *schema.VersionProfile) Type {
+	return Type{
+		ID: DishwasherID, Name: "Dishwasher", Revision: 2,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0060, Name: "OperationalState", Conformance: "M",
+				Mandatory: true,
+				Elements: []ElementRequirement{
+					{Element: schema.RequirementEvent, Name: "OperationCompletion", ID: 0x0001, Presence: PresenceMandatory},
+				},
+				Definition: operationalstatedef.Definition(p),
 			},
-			Definition: operationalstatedef.Definition,
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "O",
+				Definition: identifydef.Definition(p),
+			},
+			{
+				ID: 0x0006, Name: "OnOff", Conformance: "O",
+				Features: 0x2, FeatureNames: []string{"DF"},
+				Definition: onoffdef.Definition(p),
+			},
+			{
+				ID: 0x0056, Name: "TemperatureControl", Conformance: "O",
+				Definition: temperaturecontroldef.Definition(p),
+			},
+			{
+				ID: 0x0059, Name: "DishwasherMode", Conformance: "O",
+				Definition: dishwashermodedef.Definition(p),
+			},
+			{
+				ID: 0x005D, Name: "DishwasherAlarm", Conformance: "O",
+				Definition: dishwasheralarmdef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "O",
-			Definition: identifydef.Definition,
-		},
-		{
-			ID: 0x0006, Name: "OnOff", Conformance: "O",
-			Features: 0x2, FeatureNames: []string{"DF"},
-			Definition: onoffdef.Definition,
-		},
-		{
-			ID: 0x0056, Name: "TemperatureControl", Conformance: "O",
-			Definition: temperaturecontroldef.Definition,
-		},
-		{
-			ID: 0x0059, Name: "DishwasherMode", Conformance: "O",
-			Definition: dishwashermodedef.Definition,
-		},
-		{
-			ID: 0x005D, Name: "DishwasherAlarm", Conformance: "O",
-			Definition: dishwasheralarmdef.Definition,
-		},
-	},
+	}
 }
 
 // Dishwasher is an endpoint of the Dishwasher device type.

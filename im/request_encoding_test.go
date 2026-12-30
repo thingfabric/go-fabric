@@ -6,6 +6,7 @@ package im
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -68,7 +69,7 @@ func TestRequestEncodingOmitFalseFlags(t *testing.T) {
 			r := inv
 			r.SuppressResponse, r.TimedRequest = tc.suppress, tc.timed
 			enc := tlv.NewEncoder()
-			MarshalInvokeRequestTLVWith(enc, r, fields, RequestEncoding{OmitFalseFlags: tc.omit})
+			MarshalInvokeRequestTLVWith(enc, versiontest.IM(), r, fields, RequestEncoding{OmitFalseFlags: tc.omit})
 			b, err := enc.Bytes()
 			if err != nil {
 				t.Fatal(err)
@@ -85,7 +86,7 @@ func TestRequestEncodingOmitFalseFlags(t *testing.T) {
 			w := wr
 			w.SuppressResponse, w.TimedRequest = tc.suppress, tc.timed
 			enc = tlv.NewEncoder()
-			w.MarshalTLVWith(enc, values, RequestEncoding{OmitFalseFlags: tc.omit})
+			w.MarshalTLVWith(enc, versiontest.IM(), values, RequestEncoding{OmitFalseFlags: tc.omit})
 			if b, err = enc.Bytes(); err != nil {
 				t.Fatal(err)
 			}

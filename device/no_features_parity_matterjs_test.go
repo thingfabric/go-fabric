@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	booleanstatedef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	"thingfabric.dev/go-fabric/device"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestDeclareSelectsNoFeatureParityMatterJS ports "drops all features
@@ -25,7 +26,9 @@ import (
 // beside a non-zero Features is refused at New.
 func TestDeclareSelectsNoFeatureParityMatterJS(t *testing.T) {
 	t.Parallel()
-	opts := func(key string) device.Options { return device.Options{StableKey: device.StringKey(key), Name: key} }
+	opts := func(key string) device.Options {
+		return device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey(key), Name: key}
+	}
 	d, err := device.NewContactSensor(context.Background(), opts("default"))
 	if err != nil {
 		t.Fatal(err)

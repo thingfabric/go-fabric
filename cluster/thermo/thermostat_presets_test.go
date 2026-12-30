@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -272,7 +273,7 @@ func TestAtomicRequestRefusals(t *testing.T) {
 	}
 
 	// Without Presets the command is unsupported.
-	plain := mustNew(t, thermo.DefaultThermostatConfig())
+	plain := mustNew(t, thermo.DefaultThermostatConfig(versiontest.Profile()))
 	_, err = plain.MatterInvoke(peer, tdef.CmdAtomicRequest, tdef.AtomicRequestRequest{RequestType: beginWrite, AttributeRequests: presets, Timeout: timeoutMs(5000)})
 	wantStatusCode(t, err, contract.StatusUnsupportedCommand, "")
 }
@@ -298,7 +299,7 @@ func TestPresetStoreRestoresPresetsAndActiveHandle(t *testing.T) {
 		t.Errorf("restored active handle %x, want %x", h, handle)
 	}
 
-	decoded, err := thermo.DecodePresets(thermo.EncodePresets(first.Presets()))
+	decoded, err := thermo.DecodePresets(versiontest.Profile(), thermo.EncodePresets(first.Presets()))
 	if err != nil || len(decoded) != 1 || !bytes.Equal(decoded[0].PresetHandle.Value, handle) {
 		t.Errorf("round trip %+v, %v", decoded, err)
 	}
@@ -329,7 +330,7 @@ func TestPresetConfigurationRefused(t *testing.T) {
 		}
 	}
 	negative := int8(-1)
-	cfg := thermo.DefaultThermostatConfig()
+	cfg := thermo.DefaultThermostatConfig(versiontest.Profile())
 	cfg.MinSetpointDeadBand = &negative
 	if _, err := thermo.NewThermostat(cfg); !errors.Is(err, thermo.ErrSetpoints) {
 		t.Errorf("negative deadband: New error %v, want ErrSetpoints", err)

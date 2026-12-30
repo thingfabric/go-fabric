@@ -56,6 +56,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // featureReset is the Reset feature (RESET), bit 0 in every derivation.
@@ -84,6 +86,9 @@ type Delegate interface {
 // DishwasherAlarmConfig carries the construction parameters of a
 // DishwasherAlarm server ([NewDishwasherAlarm]).
 type DishwasherAlarmConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Features is the FeatureMap: [dwa.FeatureReset] or none.
 	Features dwa.Feature
 	// Supported (fixed) is the set of alarms the device has.
@@ -108,6 +113,9 @@ type DishwasherAlarmConfig struct {
 // its Reset feature and both commands ("X"), so it has no feature, no
 // Latch, no command and no Delegate to configure.
 type RefrigeratorAlarmConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Supported (fixed) is the set of alarms the device has.
 	Supported uint32
 	// Mask is the initial set of enabled alarms, a subset of Supported.
@@ -119,6 +127,9 @@ type RefrigeratorAlarmConfig struct {
 // TemperatureAlarmConfig carries the construction parameters of a
 // TemperatureAlarm server ([NewTemperatureAlarm]).
 type TemperatureAlarmConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Features is the FeatureMap: [tma.FeatureReset] and the threshold
 	// features; the *ADJ features are refused ([ErrAdjustableThresholds]).
 	Features tma.Feature
@@ -170,6 +181,8 @@ var (
 
 // variant is what distinguishes the derivations.
 type variant struct {
+	define func(*schema.VersionProfile) *spec.Cluster
+	// def is define's at the server's version ([newServer]).
 	def    *spec.Cluster
 	notify func(active, inactive, state, mask uint32) any
 	// alarmsOf extracts the bitmap of a Reset / ModifyEnabledAlarms
@@ -179,7 +192,7 @@ type variant struct {
 
 var (
 	dishwasher = variant{
-		def: dwa.Definition,
+		define: dwa.Definition,
 		notify: func(a, i, s, m uint32) any {
 			return dwa.NotifyEvent{Active: dwa.AlarmBitmap(a), Inactive: dwa.AlarmBitmap(i), State: dwa.AlarmBitmap(s), Mask: dwa.AlarmBitmap(m)}
 		},
@@ -193,7 +206,7 @@ var (
 		},
 	}
 	refrigerator = variant{
-		def: rfa.Definition,
+		define: rfa.Definition,
 		notify: func(a, i, s, m uint32) any {
 			return rfa.NotifyEvent{Active: rfa.AlarmBitmap(a), Inactive: rfa.AlarmBitmap(i), State: rfa.AlarmBitmap(s), Mask: rfa.AlarmBitmap(m)}
 		},
@@ -202,7 +215,7 @@ var (
 		// select either, so no request reaches a handler.
 	}
 	temperature = variant{
-		def: tma.Definition,
+		define: tma.Definition,
 		notify: func(a, i, s, m uint32) any {
 			return tma.NotifyEvent{Active: tma.AlarmBitmap(a), Inactive: tma.AlarmBitmap(i), State: tma.AlarmBitmap(s), Mask: tma.AlarmBitmap(m)}
 		},
@@ -270,7 +283,10 @@ var (
 
 // NewDishwasherAlarm builds a DishwasherAlarm (0x005D) server.
 func NewDishwasherAlarm(cfg DishwasherAlarmConfig) (*Server, error) {
-	return newServer(dishwasher, config{
+	if err := versiondef.Check(cfg.Version, "alarmbase.DishwasherAlarmConfig"); err != nil {
+		return nil, err
+	}
+	return newServer(cfg.Version, dishwasher, config{
 		features: uint32(cfg.Features), supported: cfg.Supported, latch: cfg.Latch, mask: cfg.Mask, state: cfg.State,
 		commands: cfg.Commands, delegate: cfg.Delegate,
 	})
@@ -279,7 +295,10 @@ func NewDishwasherAlarm(cfg DishwasherAlarmConfig) (*Server, error) {
 // NewRefrigeratorAlarm builds a RefrigeratorAlarm (0x0057) server. Its
 // Reset feature and ModifyEnabledAlarms are disallowed ("X").
 func NewRefrigeratorAlarm(cfg RefrigeratorAlarmConfig) (*Server, error) {
-	return newServer(refrigerator, config{supported: cfg.Supported, mask: cfg.Mask, state: cfg.State})
+	if err := versiondef.Check(cfg.Version, "alarmbase.RefrigeratorAlarmConfig"); err != nil {
+		return nil, err
+	}
+	return newServer(cfg.Version, refrigerator, config{supported: cfg.Supported, mask: cfg.Mask, state: cfg.State})
 }
 
 // NewTemperatureAlarm builds a TemperatureAlarm (0x0064) server. The
@@ -287,16 +306,22 @@ func NewRefrigeratorAlarm(cfg RefrigeratorAlarmConfig) (*Server, error) {
 // TemperatureAlarmConfig.Thresholds; the *ADJ features are refused
 // ([ErrAdjustableThresholds]).
 func NewTemperatureAlarm(cfg TemperatureAlarmConfig) (*Server, error) {
+	if err := versiondef.Check(cfg.Version, "alarmbase.TemperatureAlarmConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Features&adjustable != 0 {
 		return nil, ErrAdjustableThresholds
 	}
-	return newServer(temperature, config{
+	return newServer(cfg.Version, temperature, config{
 		features: uint32(cfg.Features), supported: cfg.Supported, latch: cfg.Latch, mask: cfg.Mask, state: cfg.State,
 		commands: cfg.Commands, delegate: cfg.Delegate, thresholds: cfg.Thresholds,
 	})
 }
 
-func newServer(v variant, cfg config) (*Server, error) {
+func newServer(p *schema.VersionProfile, v variant, cfg config) (*Server, error) {
+	if v.def = v.define(p); v.def == nil {
+		return nil, fmt.Errorf("alarmbase: %w", specserver.ErrNoDefinition)
+	}
 	opts := specserver.Selection{Features: cfg.features, Commands: slices.Clone(cfg.commands)}
 	initial := map[datatype.AttributeID]any{
 		dwa.AttrSupported: cfg.supported,

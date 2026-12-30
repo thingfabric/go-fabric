@@ -70,7 +70,7 @@ func buildTestPBKDFParamRequestPasscodeID(t *testing.T, initRand []byte, passcod
 // stage rather than the "Pake1 before PBKDFParamRequest" guard.
 func primedPaseAdapter(t *testing.T) *PaseAdapter {
 	t.Helper()
-	a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
+	a := NewPaseAdapter(PaseConfig{SessionParameters: ownParameters(), Verifier: newVerifierFactory(t, nil)})
 	a.setPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
 	a.rand = fixedRandom{0x11}
 	initRand := bytes.Repeat([]byte{0x22}, spake2.PBKDFRandomSize)
@@ -87,7 +87,7 @@ func primedPaseAdapter(t *testing.T) *PaseAdapter {
 // 2fc8945be (throw UnexpectedDataError on passcodeId !== DEFAULT_PASSCODE_ID).
 func TestPaseAdapter_NonDefaultPasscodeID_Rejected(t *testing.T) {
 	t.Parallel()
-	a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
+	a := NewPaseAdapter(PaseConfig{SessionParameters: ownParameters(), Verifier: newVerifierFactory(t, nil)})
 	a.setPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
 	a.rand = fixedRandom{0x11}
 	initRand := bytes.Repeat([]byte{0x22}, spake2.PBKDFRandomSize)
@@ -118,7 +118,7 @@ func TestDispatchSecureChannel_NonDefaultPasscodeID_CountsPaseFailure(t *testing
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
+		a := NewPaseAdapter(PaseConfig{SessionParameters: ownParameters(), Verifier: newVerifierFactory(t, nil)})
 		a.setPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
 		a.rand = fixedRandom{0x11}
 		b.attachSharedPaseHandler(a)
@@ -186,7 +186,7 @@ func TestDispatchSecureChannel_Pake1Failure_CountsPaseFailure(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
+		a := NewPaseAdapter(PaseConfig{SessionParameters: ownParameters(), Verifier: newVerifierFactory(t, nil)})
 		a.setPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
 		a.rand = fixedRandom{0x11}
 		b.attachSharedPaseHandler(a)

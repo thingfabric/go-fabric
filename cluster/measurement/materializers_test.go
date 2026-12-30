@@ -5,15 +5,17 @@ package measurement_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	aqdef "thingfabric.dev/go-fabric/cluster/spec/airquality"
 	co2def "thingfabric.dev/go-fabric/cluster/spec/carbondioxideconcentrationmeasurement"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/cluster/measurement"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // TestBuiltinMaterializersAreInstalled pins which built-in classes carry
@@ -98,7 +100,7 @@ func TestFromMeasurementClassRunsAHostRegisteredKind(t *testing.T) {
 	}
 
 	src := struct{}{}
-	got := measurement.FromMeasurementClass(class, src, contract.MeasurementContext{})
+	got := measurement.FromMeasurementClass(class, src, contract.MeasurementContext{Version: versiontest.Current})
 	if len(got) != 1 || got[0] != want {
 		t.Fatalf("FromMeasurementClass(host class) = %v, want the registered kind's own server", got)
 	}
@@ -134,7 +136,7 @@ func (s *recordingServer) MatterDescribe() contract.ClusterDescription {
 }
 
 // TestEveryMeasurementDeviceTypeHasASchemaName: every device type a
-// built-in measurement class advertises is named by schema.DeviceTypeName,
+// built-in measurement class advertises is named by schema.VersionProfile.DeviceTypeName,
 // the module's one device-type name — the guard contract.DeviceTypeName's
 // test held for issue #57 (SoilSensor, 0x0045).
 func TestEveryMeasurementDeviceTypeHasASchemaName(t *testing.T) {
@@ -144,12 +146,12 @@ func TestEveryMeasurementDeviceTypeHasASchemaName(t *testing.T) {
 		if dt == 0 {
 			continue
 		}
-		if name, ok := schema.DeviceTypeName(dt); !ok || name == "" {
+		if name, ok := versiontest.Profile().DeviceTypeName(dt); !ok || name == "" {
 			t.Errorf("measurement class %d advertises 0x%04X, which schema does not name", class, dt)
 		}
 	}
-	if name, _ := schema.DeviceTypeName(0x0045); name != "SoilSensor" {
-		t.Errorf("schema.DeviceTypeName(0x0045) = %q, want SoilSensor", name)
+	if name, _ := versiontest.Profile().DeviceTypeName(0x0045); name != "SoilSensor" {
+		t.Errorf("versiontest.Profile().DeviceTypeName(0x0045) = %q, want SoilSensor", name)
 	}
 }
 
@@ -158,7 +160,7 @@ func TestEveryMeasurementDeviceTypeHasASchemaName(t *testing.T) {
 // the ServerList keeps and the comment states.
 func TestAirQualityServersOrder(t *testing.T) {
 	t.Parallel()
-	srvs := measurement.FromMeasurementClass(contract.MeasurementCO2, fakeFloat{class: contract.MeasurementCO2, val: 400, obs: true}, contract.MeasurementContext{})
+	srvs := measurement.FromMeasurementClass(contract.MeasurementCO2, fakeFloat{class: contract.MeasurementCO2, val: 400, obs: true}, contract.MeasurementContext{Version: versiontest.Current})
 	if len(srvs) != 2 || srvs[0].MatterDescribe().ID != aqdef.ClusterID || srvs[1].MatterDescribe().ID != co2def.ClusterID {
 		ids := make([]uint32, len(srvs))
 		for i, s := range srvs {
@@ -166,4 +168,23 @@ func TestAirQualityServersOrder(t *testing.T) {
 		}
 		t.Errorf("CO2 materialises clusters %#x, want AirQuality then CO2Concentration", ids)
 	}
+}
+
+// TestAMeasurementWithoutAServedVersionPanics: a materialiser takes the version
+// its context names, and one the module does not serve is a wiring fault the
+// panic names with the endpoint.
+func TestAMeasurementWithoutAServedVersionPanics(t *testing.T) {
+	t.Parallel()
+	for _, p := range schema.VersionProfiles() {
+		if got := measurement.VersionOf(contract.MeasurementContext{Version: p.Line()}); got != p {
+			t.Errorf("version %q is another profile", p.Line())
+		}
+	}
+	defer func() {
+		msg, _ := recover().(string)
+		if !strings.Contains(msg, "endpoint 7") || !strings.Contains(msg, "contract.MeasurementContext.Version") {
+			t.Errorf("the panic %q names neither the endpoint nor the field", msg)
+		}
+	}()
+	measurement.VersionOf(contract.MeasurementContext{EndpointID: 7})
 }

@@ -29,6 +29,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/aesccm"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/tlv"
@@ -186,7 +187,7 @@ func TestExchangeManagerGroupReceive(t *testing.T) {
 			// A bridge of its own over the provisioned group state, so the
 			// recording logger is set before any goroutine reads it.
 			rec := &emGroupLog{}
-			b := &Bridge{logger: slog.New(rec), groupMessaging: gh.groups}
+			b := &Bridge{cfg: Config{Version: versiontest.Profile()}, logger: slog.New(rec), groupMessaging: gh.groups}
 			sender := newGroupSender(t, key)
 			for _, initiator := range []bool{false, true} {
 				datagram := sender.sealProto(0x0101, message.ProtocolHeader{Initiator: initiator, Opcode: 0x01, ExchangeID: 0x4100, ProtocolID: 0x7777}, nil)

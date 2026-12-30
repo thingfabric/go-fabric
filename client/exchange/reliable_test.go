@@ -10,6 +10,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/mrp"
 	"thingfabric.dev/go-fabric/transport/route"
 )
@@ -22,7 +23,7 @@ import (
 func TestReliableManagerRunsNoMRP(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, conn, clock := newTestManager(t, Config{})
+		m, conn, clock := newTestManager(t, Config{Version: versiontest.Profile()})
 		s, p := newUnsecuredOn(t, m, bleRoute)
 		if s.UsesMRP() || s.Transport() != route.TransportBLE {
 			t.Fatalf("UsesMRP %v on the %s route", s.UsesMRP(), s.Transport())

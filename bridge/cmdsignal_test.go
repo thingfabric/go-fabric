@@ -33,6 +33,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport"
 )
@@ -67,9 +68,9 @@ func concrete(ep datatype.EndpointNumber, c datatype.ClusterID, a datatype.Attri
 // serveBare installs a topology of bare endpoints with the given servers
 // on b.
 func serveBare(b *Bridge, servers map[datatype.EndpointNumber][]contract.ClusterServer) {
-	topo := &endpoint.Topology{}
+	topo := &endpoint.Topology{Version: versiontest.Profile()}
 	for id, srvs := range servers {
-		ep := &endpoint.Endpoint{ID: id}
+		ep := &endpoint.Endpoint{Version: versiontest.Profile(), ID: id}
 		ep.PublishClusterServers(srvs)
 		topo.Endpoints = append(topo.Endpoints, ep)
 	}
@@ -86,7 +87,7 @@ func serveBare(b *Bridge, servers map[datatype.EndpointNumber][]contract.Cluster
 func TestCommandTargets(t *testing.T) {
 	t.Parallel()
 	b := newStartedBridge(t)
-	lamp, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Bridged: true})
+	lamp, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting, Bridged: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -395,7 +396,7 @@ func TestSignalEndpointsNamedAndEstablished(t *testing.T) {
 	}
 	b.signalEndpointsNamed(pairsignal.OpInvoke, 7, func() []uint16 { return invokeEndpoints(inv) })
 	b.signalEndpointsNamed(pairsignal.OpWrite, 7, func() []uint16 { return nil })
-	m := subscription.NewManager(subscription.Config{}, nil)
+	m := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 	b.AttachSubscriptionManager(m)
 	s, err := m.Subscribe(subscription.SubscribeArgs{
 		FabricIndex: 2, PeerNodeID: 0x1234, SessionID: 7, MaxIntervalCeiling: 60,
@@ -425,22 +426,22 @@ func TestSignalEndpointsNamedAndEstablished(t *testing.T) {
 // the model does not define is named by its number.
 func TestPayloadModels(t *testing.T) {
 	t.Parallel()
-	if req, _ := commandModels(onoffdef.ClusterID, onoffdef.CmdOn); req == nil {
+	if req, _ := commandModels(spec.DefinitionsOf(versiontest.Profile()), onoffdef.ClusterID, onoffdef.CmdOn); req == nil {
 		t.Error("OnOff.On has no request model")
 	}
-	if req, resp := commandModels(0xFFF1_FC00, 0); req != nil || resp != nil {
+	if req, resp := commandModels(spec.DefinitionsOf(versiontest.Profile()), 0xFFF1_FC00, 0); req != nil || resp != nil {
 		t.Error("an unknown cluster has command models")
 	}
-	if req, resp := commandModels(onoffdef.ClusterID, 0xFE); req != nil || resp != nil {
+	if req, resp := commandModels(spec.DefinitionsOf(versiontest.Profile()), onoffdef.ClusterID, 0xFE); req != nil || resp != nil {
 		t.Error("an unknown command has models")
 	}
-	if attributeModel(onoffdef.ClusterID, onoffdef.AttrOnTime) == nil {
+	if attributeModel(spec.DefinitionsOf(versiontest.Profile()), onoffdef.ClusterID, onoffdef.AttrOnTime) == nil {
 		t.Error("OnOff.OnTime has no model")
 	}
-	if attributeModel(0xFFF1_FC00, 0) != nil || attributeModel(onoffdef.ClusterID, 0xFFF0) != nil {
+	if attributeModel(spec.DefinitionsOf(versiontest.Profile()), 0xFFF1_FC00, 0) != nil || attributeModel(spec.DefinitionsOf(versiontest.Profile()), onoffdef.ClusterID, 0xFFF0) != nil {
 		t.Error("an unknown attribute has a model")
 	}
-	req, _ := commandModels(onoffdef.ClusterID, onoffdef.CmdOffWithEffect)
+	req, _ := commandModels(spec.DefinitionsOf(versiontest.Profile()), onoffdef.ClusterID, onoffdef.CmdOffWithEffect)
 	if req == nil {
 		t.Fatal("OffWithEffect has no request model")
 	}
@@ -450,7 +451,7 @@ func TestPayloadModels(t *testing.T) {
 	if got := fieldName(req, tlv.ContextTag(9)); got != "#9" {
 		t.Errorf("undefined member named %q, want #9", got)
 	}
-	if got := fieldName(attributeModel(onoffdef.ClusterID, onoffdef.AttrOnTime), tlv.ContextTag(0)); got != "#0" {
+	if got := fieldName(attributeModel(spec.DefinitionsOf(versiontest.Profile()), onoffdef.ClusterID, onoffdef.AttrOnTime), tlv.ContextTag(0)); got != "#0" {
 		t.Errorf("a scalar's member named %q, want #0", got)
 	}
 }
@@ -496,7 +497,7 @@ func TestObserveCommissioningInvoke(t *testing.T) {
 // BTP connection is reported as "ble", one over TCP or UDP as "ip".
 func TestPairingReportNamesTheTransportOfTheRoute(t *testing.T) {
 	t.Parallel()
-	b := &Bridge{}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 	for _, tc := range []struct {
 		conn transport.Conn
 		want string
@@ -539,7 +540,7 @@ func TestPayloadSummaryKeepsNoDiagnosticSecret(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			req, resp := commandModels(c.cluster, c.command)
+			req, resp := commandModels(spec.DefinitionsOf(versiontest.Profile()), c.cluster, c.command)
 			model := req
 			if c.answer {
 				model = resp
@@ -564,7 +565,7 @@ func TestPayloadSummaryKeepsNoDiagnosticSecret(t *testing.T) {
 func TestDiagSecretsNameFields(t *testing.T) {
 	t.Parallel()
 	for cluster, names := range diagSecrets {
-		def := spec.Lookup(cluster)
+		def := spec.DefinitionsOf(versiontest.Profile()).Cluster(cluster)
 		if def == nil {
 			t.Errorf("cluster 0x%04X has no definition", cluster)
 			continue
@@ -589,7 +590,7 @@ func TestDiagSecretsNameFields(t *testing.T) {
 			walk(spec.EventField(&def.Events[i]), nil)
 		}
 		for i := range def.Attributes {
-			walk(attributeModel(cluster, def.Attributes[i].ID), nil)
+			walk(attributeModel(spec.DefinitionsOf(versiontest.Profile()), cluster, def.Attributes[i].ID), nil)
 		}
 		for name := range names {
 			if !found[name] {

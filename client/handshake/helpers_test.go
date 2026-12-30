@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -162,7 +163,7 @@ func unsecuredMessage(d []byte) (opcode mrp.SCOpcode, payload []byte, ok bool) {
 // newManager opens a controller socket on loopback and its manager.
 func newManager(t *testing.T) (*exchange.Manager, *recorder) {
 	t.Helper()
-	return newManagerWith(t, exchange.Config{})
+	return newManagerWith(t, exchange.Config{Version: versiontest.Profile()})
 }
 
 // newManagerWith is newManager with the manager's configuration cfg. The socket
@@ -211,7 +212,7 @@ func readNodeLabel(t *testing.T, m *exchange.Manager, s *exchange.Session) {
 	enc := tlv.NewEncoder()
 	im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{{
 		Endpoint: 0, Cluster: 0x0028, Attribute: 0x0005, HasEndpoint: true, HasCluster: true, HasAttribute: true,
-	}}, FabricFiltered: true}.MarshalTLV(enc)
+	}}, FabricFiltered: true}.MarshalTLV(enc, versiontest.IM())
 	req, err := enc.Bytes()
 	if err != nil {
 		t.Fatal(err)

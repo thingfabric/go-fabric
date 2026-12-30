@@ -74,7 +74,7 @@ func TestReportChangedAndAssembledJSON(t *testing.T) {
 func TestServerInternalKeepsTheSurfaceChangeSignal(t *testing.T) {
 	t.Parallel()
 	ep := surface.Endpoint{Key: "b", Clusters: []surface.Cluster{{ID: 0x0039, Attributes: []datatype.AttributeID{0x0005, 0x0011, 0x0018}}}}
-	got := (surface.Policies{Level: "1.4.1"}).ServerInternal(ep, nil)
+	got := (surface.Policies{Version: surface.Matter16, Level: "1.4.1"}).ServerInternal(ep, nil)
 	reasons := map[uint32]surface.Reason{}
 	for _, d := range got {
 		if d.Kind == surface.KindAttribute {
@@ -87,7 +87,7 @@ func TestServerInternalKeepsTheSurfaceChangeSignal(t *testing.T) {
 	if _, ok := reasons[0x0005]; ok {
 		t.Error("NodeLabel is known at 1.4.1 and has no decision")
 	}
-	if got := (surface.Policies{Level: "1.4.2"}).ServerInternal(ep, nil); len(got) != 0 {
+	if got := (surface.Policies{Version: surface.Matter16, Level: "1.4.2"}).ServerInternal(ep, nil); len(got) != 0 {
 		t.Errorf("at 1.4.2 the level knows ConfigurationVersion: %v", got)
 	}
 }

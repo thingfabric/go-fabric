@@ -54,12 +54,18 @@
 // own behaviour, and the *Ahead of matter.js* register describes this
 // module's code.
 //
+// Two settings say what the surface is composed for (ADR 0039). The
+// Matter version ([Policies].Version, required) decides the profile: the
+// revisions a node states, in the surface and in the protocol. The level
+// ([Policies].Level) limits the optional elements within the version, and
+// one above it is refused.
+//
 // The second built-in policy, judged next, is the level policy
 // ([Policies].Level): the specification level is a Matter revision
 // matter.js has shipped, and what exists at each is the generated table
 // of package schema ([schema.Levels], from matter.js's release tags),
 // which the device layer and the node copy into each candidate's
-// [Element].Levels. At a level below the pin it removes an optional
+// [Element].Levels. At a level below the version's newest patch it removes an optional
 // element the level does not know, keeps one the pin mandates
 // ([ReasonMandatoryAtPin]), re-adds features
 // whose removal would leave a selection the pin's conformance rejects,
@@ -67,8 +73,8 @@
 // withholds an endpoint whose device type or mandated cluster the level
 // does not know ([ErrWithheld]). An element no level knows — a vendor's —
 // is not level-controlled, and [Policies.ServerInternal] records what a
-// hand-written server or the endpoint assembler chose itself. The served
-// ClusterRevision stays the pin's.
+// hand-written server or the endpoint assembler chose itself. The level
+// changes no revision: those are the version's.
 //
 // The third axis is the controller profile ([Policies].Profiles, ADR 0030
 // decision 8): what a named controller ecosystem tolerates. The

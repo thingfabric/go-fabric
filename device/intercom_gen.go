@@ -16,60 +16,60 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// Intercom device type identity: 0x0140, revision 2.
-const (
-	IntercomID       datatype.DeviceTypeID = 0x0140
-	IntercomRevision uint16                = 2
-)
+// IntercomID is the id of the Intercom device type.
+const IntercomID datatype.DeviceTypeID = 0x0140
 
-// IntercomType returns the Intercom device type, matter.js's packages/node/src/devices/intercom.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#intercom. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func IntercomType() *Type { return typeIntercom.clone() }
+// IntercomType returns the Intercom device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/intercom.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#intercom. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func IntercomType(p *schema.VersionProfile) *Type { return typeAt(p, IntercomID) }
 
-// typeIntercom holds [IntercomType]'s cluster requirements.
-var typeIntercom = Type{
-	ID: IntercomID, Name: "Intercom", Revision: IntercomRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0551, Name: "CameraAvStreamManagement", Conformance: "M",
-			Mandatory: true,
-			Features:  0x1, FeatureNames: []string{"ADO"},
-			Definition: cameraavstreammanagementdef.Definition,
+// typeIntercom is [IntercomType] in Matter 1.6, 1.7: revision 2.
+func typeIntercom(p *schema.VersionProfile) Type {
+	return Type{
+		ID: IntercomID, Name: "Intercom", Revision: 2,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0551, Name: "CameraAvStreamManagement", Conformance: "M",
+				Mandatory: true,
+				Features:  0x1, FeatureNames: []string{"ADO"},
+				Definition: cameraavstreammanagementdef.Definition(p),
+			},
+			{
+				ID: 0x0553, Name: "WebRtcTransportProvider", Conformance: "M",
+				Mandatory:  true,
+				Definition: webrtctransportproviderdef.Definition(p),
+			},
+			{
+				ID: 0x0554, Name: "WebRtcTransportRequestor", Conformance: "M",
+				Mandatory:  true,
+				Definition: webrtctransportrequestordef.Definition(p),
+			},
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "O",
+				Definition: identifydef.Definition(p),
+			},
+			{
+				ID: 0x0552, Name: "CameraAvSettingsUserLevelManagement", Conformance: "O",
+				Definition: cameraavsettingsuserlevelmanagementdef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0553, Name: "WebRtcTransportProvider", Conformance: "M",
-			Mandatory:  true,
-			Definition: webrtctransportproviderdef.Definition,
+		Clients: []ClusterRequirement{
+			{
+				ID: 0x0553, Name: "WebRtcTransportProvider", Conformance: "M",
+				Mandatory: true,
+			},
+			{
+				ID: 0x0554, Name: "WebRtcTransportRequestor", Conformance: "M",
+				Mandatory: true,
+			},
+			{
+				ID: 0x0556, Name: "Chime", Conformance: "O",
+			},
 		},
-		{
-			ID: 0x0554, Name: "WebRtcTransportRequestor", Conformance: "M",
-			Mandatory:  true,
-			Definition: webrtctransportrequestordef.Definition,
-		},
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "O",
-			Definition: identifydef.Definition,
-		},
-		{
-			ID: 0x0552, Name: "CameraAvSettingsUserLevelManagement", Conformance: "O",
-			Definition: cameraavsettingsuserlevelmanagementdef.Definition,
-		},
-	},
-	Clients: []ClusterRequirement{
-		{
-			ID: 0x0553, Name: "WebRtcTransportProvider", Conformance: "M",
-			Mandatory: true,
-		},
-		{
-			ID: 0x0554, Name: "WebRtcTransportRequestor", Conformance: "M",
-			Mandatory: true,
-		},
-		{
-			ID: 0x0556, Name: "Chime", Conformance: "O",
-		},
-	},
+	}
 }
 
 // Intercom is an endpoint of the Intercom device type.

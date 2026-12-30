@@ -12,6 +12,7 @@ import (
 	diaglogsdef "thingfabric.dev/go-fabric/cluster/spec/diagnosticlogs"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -31,7 +32,7 @@ func diagLogsWire(t *testing.T, d *core.DiagnosticLogs, req diaglogsdef.Retrieve
 	if err != nil {
 		t.Fatal(err)
 	}
-	fields, ok, err := spec.DecodeRequest(diaglogsdef.ClusterID, diaglogsdef.CmdRetrieveLogsRequest, dec, open)
+	fields, ok, err := spec.DefinitionsOf(versiontest.Profile()).DecodeRequest(diaglogsdef.ClusterID, diaglogsdef.CmdRetrieveLogsRequest, dec, open)
 	if !ok {
 		t.Fatal("RetrieveLogsRequest has no request decoder")
 	}
@@ -39,7 +40,7 @@ func diagLogsWire(t *testing.T, d *core.DiagnosticLogs, req diaglogsdef.Retrieve
 		return err
 	}
 	ctx, _ := invokeCtx(newDLOpener())
-	if err := specserver.CheckRequest(ctx, diaglogsdef.Definition, 0, diaglogsdef.CmdRetrieveLogsRequest, fields, nil); err != nil {
+	if err := specserver.CheckRequest(ctx, diaglogsdef.Definition(versiontest.Profile()), 0, diaglogsdef.CmdRetrieveLogsRequest, fields, nil); err != nil {
 		return err
 	}
 	_, err = d.MatterInvoke(ctx, diaglogsdef.CmdRetrieveLogsRequest, fields)
@@ -55,7 +56,7 @@ func diagLogsWire(t *testing.T, d *core.DiagnosticLogs, req diaglogsdef.Retrieve
 // (TC_DLOG_2_1.py:416-418, step 14). TC-DLOG-2.1 steps 11, 12 and 14.
 func TestDiagLogsWire_UnknownEnumIsInvalidCommand(t *testing.T) {
 	t.Parallel()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: &dlCollector{logs: []byte{1}}}))
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Version: versiontest.Profile(), Collector: &dlCollector{logs: []byte{1}}}))
 	designator := "logs.txt"
 	for _, tc := range []struct {
 		name string

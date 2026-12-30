@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -89,7 +90,7 @@ func TestSchedulesFromTheDevice(t *testing.T) {
 	if n, m := len(port.activeCalls()), len(port.commitCalls()); n != 0 || m != 0 {
 		t.Errorf("the setters called the port %d and %d times", n, m)
 	}
-	plain := mustServer(thermo.NewThermostat(thermo.DefaultThermostatConfig()))
+	plain := mustServer(thermo.NewThermostat(thermo.DefaultThermostatConfig(versiontest.Profile())))
 	if err := plain.SetSchedules(context.Background(), nil); err == nil {
 		t.Error("SetSchedules without MSCH succeeded")
 	}

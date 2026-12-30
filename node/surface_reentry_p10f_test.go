@@ -37,7 +37,7 @@ func testWait(t *testing.T) context.Context {
 // observer returned, in announcement order, and its Add is served.
 func TestSurfaceObserverReentersAggregator(t *testing.T) {
 	db := openDB(t, filepath.Join(t.TempDir(), "reentry.db"))
-	var p surface.Policies
+	p := surface.Policies{Version: surface.Matter16}
 	run := startRun(t, db, p, nil, thermostat(t, "thermo", false, &p), thermostat(t, "thermo2", false, &p))
 	defer run.stop(t)
 	ctx := context.Background()
@@ -95,7 +95,7 @@ func TestSurfaceObserverReentersAggregator(t *testing.T) {
 // — after the call that caused it returned.
 func TestSurfaceObserverHoldsNoNodeLock(t *testing.T) {
 	db := openDB(t, filepath.Join(t.TempDir(), "nolock.db"))
-	var p surface.Policies
+	p := surface.Policies{Version: surface.Matter16}
 	run := startRun(t, db, p, nil, thermostat(t, "a", false, &p), thermostat(t, "b", false, &p))
 	defer run.stop(t)
 	ctx := context.Background()

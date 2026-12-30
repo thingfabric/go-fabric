@@ -25,19 +25,28 @@ package onoff
 import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 )
 
-// lighting is the definition bound to the LT feature: the mandatory
+// lighting describes the definition of p's version bound to the LT feature: the mandatory
 // elements of a Lighting OnOff cluster that is not OffOnly. The generated
 // definition admits LT on its own, so New has nothing to refuse;
 // TestLightingSetsAreOrderedAndComplete holds the lists it yields.
-var lighting, _ = specserver.NewElements(onoffdef.Definition, specserver.Selection{Features: uint32(onoffdef.FeatureLighting)})
+func lighting(p *schema.VersionProfile) contract.ClusterDescription {
+	inst, _ := specserver.NewElements(onoffdef.Definition(p), specserver.Selection{Features: uint32(onoffdef.FeatureLighting)})
+	return inst.MatterDescribe()
+}
 
 // LightingAttributes returns the attribute ids an OnOff cluster advertising
-// [onoffdef.FeatureLighting] must expose, in id order.
-func LightingAttributes() []datatype.AttributeID { return lighting.MatterDescribe().Attributes }
+// [onoffdef.FeatureLighting] must expose in the Matter version p, in id order.
+func LightingAttributes(p *schema.VersionProfile) []datatype.AttributeID {
+	return lighting(p).Attributes
+}
 
 // LightingCommands returns the accepted command ids for an OnOff cluster
-// advertising [onoffdef.FeatureLighting] and not OffOnly, in id order.
-func LightingCommands() []datatype.CommandID { return lighting.MatterDescribe().AcceptedCommands }
+// advertising [onoffdef.FeatureLighting] and not OffOnly in the Matter version p, in id order.
+func LightingCommands(p *schema.VersionProfile) []datatype.CommandID {
+	return lighting(p).AcceptedCommands
+}

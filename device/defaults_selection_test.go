@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/pump"
@@ -73,7 +74,7 @@ func TestALevelSourceServesTheSelection(t *testing.T) {
 // not AUTO's optional group.
 func TestPumpSpeedLimitsWithoutAuto(t *testing.T) {
 	lo, hi := uint16(500), uint16(3200)
-	d, err := newWith(PumpType(), testOptions("pump"), pumpdef.Declare{
+	d, err := newWith(PumpType(versiontest.Profile()), testOptions("pump"), pumpdef.Declare{
 		Features: pumpdef.FeatureConstantSpeed, StateSource: fakePump{},
 		Initial: pumpdef.Patch{MinConstSpeed: new(spec.ValueOf(lo)), MaxConstSpeed: new(spec.ValueOf(hi))},
 	})

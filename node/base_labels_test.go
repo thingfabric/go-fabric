@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestBaseLabelsByDeclaration: FixedLabel and UserLabel, which the Base
@@ -30,7 +31,7 @@ func TestBaseLabelsByDeclaration(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
 	fixed := []fixedlabeldef.LabelStruct{{Label: "room", Value: "hall"}}
-	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey("light"), Name: "Lamp"},
+	light, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("light"), Name: "Lamp"},
 		fixedlabeldef.Declare{Initial: fixedlabeldef.Patch{LabelList: &fixed}},
 		userlabeldef.Declare{})
 	if err != nil {
@@ -87,7 +88,7 @@ func TestBridgedUserLabelPersisted(t *testing.T) {
 	boot := func() (*node.Node, *device.OnOffLight) {
 		t.Helper()
 		n := newNode(t, minimalConfig(db))
-		light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey("light"), Name: "Lamp"}, userlabeldef.Declare{})
+		light, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("light"), Name: "Lamp"}, userlabeldef.Declare{})
 		if err != nil {
 			t.Fatal(err)
 		}

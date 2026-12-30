@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -17,11 +18,12 @@ import (
 )
 
 func newHeatCool() *thermo.ThermostatServer {
-	return mustServer(thermo.NewThermostat(thermo.DefaultThermostatConfig()))
+	return mustServer(thermo.NewThermostat(thermo.DefaultThermostatConfig(versiontest.Profile())))
 }
 
 func newHeatOnly() *thermo.ThermostatServer {
 	cfg := thermo.ThermostatConfig{
+		Version:                 versiontest.Profile(),
 		Features:                tdef.FeatureHeating,
 		AbsMinHeatSetpointLimit: 700,
 		AbsMaxHeatSetpointLimit: 3000,
@@ -32,6 +34,7 @@ func newHeatOnly() *thermo.ThermostatServer {
 
 func newCoolOnly() *thermo.ThermostatServer {
 	cfg := thermo.ThermostatConfig{
+		Version:                 versiontest.Profile(),
 		Features:                tdef.FeatureCooling,
 		AbsMinCoolSetpointLimit: 1600,
 		AbsMaxCoolSetpointLimit: 3200,
@@ -54,6 +57,7 @@ func TestThermostatServer_AUTO_ClearedWithoutHeatCool(t *testing.T) {
 	t.Parallel()
 	// Try to create AUTO with HEAT-only — AUTO must be stripped.
 	cfg := thermo.ThermostatConfig{
+		Version:                 versiontest.Profile(),
 		Features:                tdef.FeatureHeating | tdef.FeatureAutoMode,
 		AbsMinHeatSetpointLimit: 700,
 		AbsMaxHeatSetpointLimit: 3000,
@@ -147,6 +151,7 @@ func TestThermostatServer_MinSetpointDeadBand_RequiresAUTO(t *testing.T) {
 func TestThermostatServer_LTNE_HidesLocalTemperatureCalibration(t *testing.T) {
 	t.Parallel()
 	cfg := thermo.ThermostatConfig{
+		Version:                 versiontest.Profile(),
 		Features:                tdef.FeatureHeating | tdef.FeatureLocalTemperatureNotExposed,
 		AbsMinHeatSetpointLimit: 700,
 		AbsMaxHeatSetpointLimit: 3000,
@@ -232,6 +237,7 @@ func TestSetpointRaiseLower_Both_NoClamp(t *testing.T) {
 func TestSetpointRaiseLower_Both_HeatingLimited(t *testing.T) {
 	t.Parallel()
 	cfg := thermo.ThermostatConfig{
+		Version:                 versiontest.Profile(),
 		Features:                tdef.FeatureHeating | tdef.FeatureCooling | tdef.FeatureAutoMode,
 		AbsMinHeatSetpointLimit: 700,
 		AbsMaxHeatSetpointLimit: 2100, // tight ceiling so heat overshoots
@@ -282,6 +288,7 @@ func TestSetpointRaiseLower_Both_HeatingLimited(t *testing.T) {
 func TestSetpointRaiseLower_Both_CoolingLimited(t *testing.T) {
 	t.Parallel()
 	cfg := thermo.ThermostatConfig{
+		Version:                 versiontest.Profile(),
 		Features:                tdef.FeatureHeating | tdef.FeatureCooling | tdef.FeatureAutoMode,
 		AbsMinHeatSetpointLimit: 700,
 		AbsMaxHeatSetpointLimit: 3000,

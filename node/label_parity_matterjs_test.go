@@ -32,7 +32,9 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -78,7 +80,7 @@ func newLabelPair(t *testing.T, decl device.Declaration) *labelPair {
 
 func (lp *labelPair) newLight(t *testing.T, decl device.Declaration) *device.OnOffLight {
 	t.Helper()
-	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("ep1"), Name: "ep1"}, decl)
+	light, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("ep1"), Name: "ep1"}, decl)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +99,7 @@ func userLabelDecl(t *testing.T, maxLabels int) userlabeldef.Declare {
 	t.Helper()
 	decl := userlabeldef.Declare{}
 	if maxLabels != 0 {
-		srv, err := core.NewUserLabel(core.UserLabelConfig{MaxLabels: maxLabels})
+		srv, err := core.NewUserLabel(core.UserLabelConfig{Version: versiontest.Profile(), MaxLabels: maxLabels})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	cameraavstreammanagement "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -69,7 +70,7 @@ func TestCameraProviderPortStatusReachesController(t *testing.T) {
 	site := fabrictest.NewSite(t, fabrictest.Options{Loopback: true, Logger: slog.New(slog.DiscardHandler)})
 	ctx := parityCtx(t)
 	stack := refusingCameraStack{err: contract.StatusError{Status: contract.StatusInvalidInState, Message: "the relay takes the client's offer only"}}
-	prov, err := camera.NewProvider(camera.ProviderConfig{Port: stack, Streams: liveViewStreams{}})
+	prov, err := camera.NewProvider(camera.ProviderConfig{Version: versiontest.Profile(), Port: stack, Streams: liveViewStreams{}})
 	if err != nil {
 		t.Fatal(err)
 	}

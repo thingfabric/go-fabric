@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -21,6 +23,9 @@ type lockoutACL struct {
 	emptied bool
 	writes  int
 }
+
+// Version implements [im.Dispatcher].
+func (*lockoutACL) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *lockoutACL) Read(context.Context, contract.Subject, ConcreteAttributePath) []ReadResult {
 	return nil

@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // pointerEntry and optionalOwnerEntry are the other two shapes an entry
@@ -43,7 +44,7 @@ func TestWrittenFabricScopedListCarriesTheAccessingFabric(t *testing.T) {
 	write := func(t *testing.T, item any) any {
 		t.Helper()
 		srv := &appendScopeServer{}
-		d := NewTopologyDispatcher(makeTopology(&Endpoint{ID: 2, Source: gateSource{srvs: []contract.ClusterServer{srv}}}))
+		d := NewTopologyDispatcher(makeTopology(&Endpoint{Version: versiontest.Profile(), ID: 2, Source: gateSource{srvs: []contract.ClusterServer{srv}}}))
 		res := d.WriteAuthorized(ctx, contract.SubjectOf(ctx), path, im.AttributeValue{Value: item}, nil)
 		if len(res) != 1 || res[0].Status != contract.StatusSuccess {
 			t.Fatalf("results %+v, want one Success", res)
@@ -132,7 +133,7 @@ func TestFabricScopedWriteWithoutAnAccessingFabricIsRefused(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE})
 	for _, appendWrite := range []bool{false, true} {
 		srv := &appendScopeServer{list: []ownedEntry{}}
-		d := NewTopologyDispatcher(makeTopology(&Endpoint{ID: 2, Source: gateSource{srvs: []contract.ClusterServer{srv}}}))
+		d := NewTopologyDispatcher(makeTopology(&Endpoint{Version: versiontest.Profile(), ID: 2, Source: gateSource{srvs: []contract.ClusterServer{srv}}}))
 		path := concreteAttrPath(2, appendScopeCluster, appendScopeAttr)
 		path.ListAppend = appendWrite
 		res := d.WriteAuthorized(ctx, contract.SubjectOf(ctx), path, im.AttributeValue{Value: []ownedEntry{{1, 0}}}, nil)

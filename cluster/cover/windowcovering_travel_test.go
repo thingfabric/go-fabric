@@ -16,6 +16,7 @@ import (
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -28,7 +29,7 @@ func TestParityMatterJS_WindowCovering_TravellingMovement(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		const step = 950 * time.Millisecond
-		s := mustServer(cover.New(cover.Config{Features: 0b101, InitialPositionPercent100ths: 10000, MoveStep: step}))
+		s := mustServer(cover.New(cover.Config{Version: versiontest.Profile(), Features: 0b101, InitialPositionPercent100ths: 10000, MoveStep: step}))
 		var mu sync.Mutex
 		var reported [][]datatype.AttributeID
 		s.OnAttributeChange(func(_ context.Context, change contract.Change) {
@@ -111,7 +112,7 @@ func TestTravelFromAPositionTheHostMadeUnknown(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		const step = 950 * time.Millisecond
-		srv := mustServer(cover.New(cover.Config{Features: 0b101, InitialPositionPercent100ths: 10000, MoveStep: step}))
+		srv := mustServer(cover.New(cover.Config{Version: versiontest.Profile(), Features: 0b101, InitialPositionPercent100ths: 10000, MoveStep: step}))
 		typed := wrapseam.Wrap[wcdef.Server](srv)
 		ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 		if _, err := srv.MatterInvoke(ctx, wcdef.CmdUpOrOpen, nil); err != nil {
@@ -179,7 +180,7 @@ func TestCommandWithoutMoverNotifies(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			s := mustServer(cover.New(cover.Config{Features: wcdef.Feature(c.features), InitialPositionPercent100ths: 10000}))
+			s := mustServer(cover.New(cover.Config{Version: versiontest.Profile(), Features: wcdef.Feature(c.features), InitialPositionPercent100ths: 10000}))
 			var mu sync.Mutex
 			var got []contract.Change
 			s.OnAttributeChange(func(_ context.Context, ch contract.Change) {

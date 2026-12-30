@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // fencedCounter serves attribute 0, which its command 0 advances without
@@ -75,10 +76,10 @@ func TestInvokeCommitSeesAChangeTheInvokerMayNotRead(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		srv := &fencedCounter{}
-		ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("f"), Scope: "s", Source: fencedSource{srv: srv}}
+		ep := &endpointpkg.Endpoint{Version: versiontest.Profile(), ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("f"), Scope: "s", Source: fencedSource{srv: srv}}
 		b := newReachabilityBridge(t, ep)
 		spy := &reachAttrReporterSpy{}
-		mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
+		mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, spy.report, nil)
 		attr := im.ConcreteAttributePath{Endpoint: 7, Cluster: 0xFFF1FC08, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		if _, err := mgr.Subscribe(subscription.SubscribeArgs{PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{attr}}); err != nil {
 			t.Fatal(err)

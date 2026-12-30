@@ -13,6 +13,7 @@ import (
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -34,7 +35,7 @@ func TestReattachedDescriptorServesTheLivePartsList(t *testing.T) {
 		t.Run(ep.name, func(t *testing.T) {
 			t.Parallel()
 			inBubble(t, func(t *testing.T) {
-				b, err := New(withBridgedEndpoint, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+				b, err := New(withBridgedEndpoint, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 				if err != nil {
 					t.Fatalf("New: %v", err)
 				}
@@ -45,7 +46,7 @@ func TestReattachedDescriptorServesTheLivePartsList(t *testing.T) {
 				}
 				t.Cleanup(func() { _ = b.Stop(context.Background()) })
 				descriptor := func() *mattercore.Descriptor {
-					d, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: ep.deviceType, Revision: 1}}, ServerList: []datatype.ClusterID{0x001D}})
+					d, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{Version: versiontest.Profile(), DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: ep.deviceType, Revision: 1}}, ServerList: []datatype.ClusterID{0x001D}})
 					if err != nil {
 						t.Fatalf("NewDescriptor: %v", err)
 					}

@@ -24,6 +24,7 @@ import (
 	psdef "thingfabric.dev/go-fabric/cluster/spec/powersource"
 	radondef "thingfabric.dev/go-fabric/cluster/spec/radonconcentrationmeasurement"
 	tvocdef "thingfabric.dev/go-fabric/cluster/spec/totalvolatileorganiccompoundsconcentrationmeasurement"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -88,7 +89,7 @@ func clusterByID(s *matterSchema, id uint32) (matterCluster, bool) {
 // including EndpointList (0x001F).
 func TestParityMatterJS_PowerSourceMandatoryAttributes(t *testing.T) {
 	t.Parallel()
-	srv := mustServer(NewPowerSource(PowerSourceConfig{Supply: BatteryChargeLevel{Source: stubBoolSrc(false)}}))
+	srv := mustServer(NewPowerSource(PowerSourceConfig{Version: versiontest.Profile(), Supply: BatteryChargeLevel{Source: stubBoolSrc(false)}}))
 	attrs := make(map[uint32]bool, len(srv.MatterDescribe().Attributes))
 	for _, id := range srv.MatterDescribe().Attributes {
 		attrs[uint32(id)] = true
@@ -233,19 +234,19 @@ func TestParityMatterJS_FeatureGatedAttributesMatchFeatureMap(t *testing.T) {
 		name string
 		srv  listingServer
 	}{
-		{"PowerSource", mustServer(NewPowerSource(PowerSourceConfig{Supply: BatteryChargeLevel{Source: stubBoolSrc(false)}}))},
-		{"ElectricalEnergyMeasurement", mustServer(NewElectricalEnergy(ElectricalEnergyConfig{Source: stubFloatSrc(0)}))},
-		{"ElectricalPowerMeasurement", mustServer(NewElectricalPower(ElectricalPowerConfig{Source: stubFloatSrc(0)}))},
+		{"PowerSource", mustServer(NewPowerSource(PowerSourceConfig{Version: versiontest.Profile(), Supply: BatteryChargeLevel{Source: stubBoolSrc(false)}}))},
+		{"ElectricalEnergyMeasurement", mustServer(NewElectricalEnergy(ElectricalEnergyConfig{Version: versiontest.Profile(), Source: stubFloatSrc(0)}))},
+		{"ElectricalPowerMeasurement", mustServer(NewElectricalPower(ElectricalPowerConfig{Version: versiontest.Profile(), Source: stubFloatSrc(0)}))},
 		// The concentration selections (contract.ConcentrationSelection):
 		// the numeric reading alone, every feature, the levels alone, and
 		// MED closed onto LEV.
-		{"CO2/MEA", mustServer(NewCO2Concentration(ConcentrationConfig{Source: stubFloatSrc(0)}))},
-		{"CO2/all", mustServer(NewCO2Concentration(ConcentrationConfig{Source: selectedFloatSrc{sel: contract.ConcentrationSelection{
+		{"CO2/MEA", mustServer(NewCO2Concentration(ConcentrationConfig{Version: versiontest.Profile(), Source: stubFloatSrc(0)}))},
+		{"CO2/all", mustServer(NewCO2Concentration(ConcentrationConfig{Version: versiontest.Profile(), Source: selectedFloatSrc{sel: contract.ConcentrationSelection{
 			Level: true, MediumLevel: true, CriticalLevel: true, Peak: true, Average: true,
 		}}}))},
-		{"PM10/LEV", mustServer(NewPM10Concentration(ConcentrationConfig{Source: selectedFloatSrc{sel: contract.ConcentrationSelection{Level: true}}}))},
-		{"Radon/PEA", mustServer(NewRadonConcentration(ConcentrationConfig{Source: selectedFloatSrc{sel: contract.ConcentrationSelection{Peak: true}}}))},
-		{"TVOC/AVG+MED", mustServer(NewTVOCConcentration(ConcentrationConfig{Source: selectedFloatSrc{sel: contract.ConcentrationSelection{Average: true, MediumLevel: true}}}))},
+		{"PM10/LEV", mustServer(NewPM10Concentration(ConcentrationConfig{Version: versiontest.Profile(), Source: selectedFloatSrc{sel: contract.ConcentrationSelection{Level: true}}}))},
+		{"Radon/PEA", mustServer(NewRadonConcentration(ConcentrationConfig{Version: versiontest.Profile(), Source: selectedFloatSrc{sel: contract.ConcentrationSelection{Peak: true}}}))},
+		{"TVOC/AVG+MED", mustServer(NewTVOCConcentration(ConcentrationConfig{Version: versiontest.Profile(), Source: selectedFloatSrc{sel: contract.ConcentrationSelection{Average: true, MediumLevel: true}}}))},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -318,9 +319,10 @@ func TestParityMatterJS_ConcentrationClustersShareRevision(t *testing.T) {
 		}
 		t.Run(js.Name, func(t *testing.T) {
 			t.Parallel()
-			if concentrationClusterRevision != js.Revision {
+			revision := spec.DefinitionsOf(versiontest.Profile()).Cluster(datatype.ClusterID(js.ID)).Revision
+			if revision != js.Revision {
 				t.Errorf("code revision %d != matter.js %d for %s (0x%04X)",
-					concentrationClusterRevision, js.Revision, js.Name, js.ID)
+					revision, js.Revision, js.Name, js.ID)
 			}
 		})
 	}

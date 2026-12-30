@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -95,7 +96,7 @@ func (p *imPeer) status() contract.Status {
 func writeRequestBytes(t *testing.T, req im.WriteRequest) []byte {
 	t.Helper()
 	enc := tlv.NewEncoder()
-	req.MarshalTLV(enc, defaultAttributeValueWriter)
+	req.MarshalTLV(enc, versiontest.IM(), defaultAttributeValueWriter)
 	b, err := enc.Bytes()
 	if err != nil {
 		t.Fatal(err)
@@ -336,7 +337,7 @@ func (p *imPeer) silent(wait time.Duration) bool {
 func timedRequestBytes(t *testing.T, ms uint16) []byte {
 	t.Helper()
 	enc := tlv.NewEncoder()
-	im.TimedRequest{TimeoutMs: ms}.MarshalTLV(enc)
+	im.TimedRequest{TimeoutMs: ms}.MarshalTLV(enc, versiontest.IM())
 	b, err := enc.Bytes()
 	if err != nil {
 		t.Fatal(err)
@@ -380,7 +381,7 @@ func TestSecondTimedRequestParity(t *testing.T) {
 func TestExpiredTimedWindowParity(t *testing.T) {
 	t.Parallel()
 	for _, flag := range []bool{false, true} {
-		b := &Bridge{}
+		b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 		b.routing.timedDeadlines.Store(mrp.ExchangeKey{SessionID: 4, ExchangeID: 21}, time.Now().Add(-time.Millisecond))
 		status, gated := b.checkTimedGate(flag, 4, 21)
 		if !gated || status != contract.StatusTimeout {

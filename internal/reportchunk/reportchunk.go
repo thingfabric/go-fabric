@@ -41,6 +41,7 @@ import (
 	"fmt"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/valueenc"
 	"thingfabric.dev/go-fabric/tlv"
@@ -92,10 +93,15 @@ func Writer(write im.AttributeValueWriter) im.AttributeValueWriter {
 	}
 }
 
-// Encode is rd's ReportData payload, every value written by write.
-func Encode(rd im.ReportData, write im.AttributeValueWriter) ([]byte, error) {
+// SizingRevision stands for the sender's InteractionModelRevision where a
+// message is only measured: the field takes one byte at every revision. No
+// message goes out with it.
+const SizingRevision datatype.InteractionModelRevision = 0xFF
+
+// Encode is rd's ReportData payload at the revision rev, every value written by write.
+func Encode(rd im.ReportData, rev datatype.InteractionModelRevision, write im.AttributeValueWriter) ([]byte, error) {
 	enc := tlv.NewEncoder()
-	rd.MarshalTLV(enc, write)
+	rd.MarshalTLV(enc, rev, write)
 	buf, err := enc.Bytes()
 	if err != nil {
 		return nil, fmt.Errorf("reportchunk: report data: %w", err)
@@ -146,7 +152,7 @@ func Split(rd im.ReportData, budget, hardCap int, write im.AttributeValueWriter,
 		}
 		rd.EventReports = events
 	}
-	probe, err := Encode(rd, r.write)
+	probe, err := Encode(rd, SizingRevision, r.write)
 	if err != nil {
 		return nil, err
 	}
@@ -227,8 +233,10 @@ func (c *Chunker) fresh() im.ReportData {
 	return im.ReportData{HasSubscription: c.template.HasSubscription, SubscriptionID: c.template.SubscriptionID}
 }
 
-// encode is rd's payload by the chunker's writer.
-func (c *Chunker) encode(rd im.ReportData) ([]byte, error) { return Encode(rd, c.write) }
+// encode is rd's payload by the chunker's writer, for its size.
+func (c *Chunker) encode(rd im.ReportData) ([]byte, error) {
+	return Encode(rd, SizingRevision, c.write)
+}
 
 // Next returns the next chunk; ok is false once the last went out.
 func (c *Chunker) Next() (chunk im.ReportData, ok bool, err error) {
@@ -469,7 +477,7 @@ func SplitList(rd im.ReportData, rep im.AttributeReport, budget int, write im.At
 	}
 	write = Writer(write)
 	size := func(r im.AttributeReport) int {
-		body, err := Encode(im.ReportData{HasSubscription: rd.HasSubscription, SubscriptionID: rd.SubscriptionID, Reports: []im.AttributeReport{r}}, write)
+		body, err := Encode(im.ReportData{HasSubscription: rd.HasSubscription, SubscriptionID: rd.SubscriptionID, Reports: []im.AttributeReport{r}}, SizingRevision, write)
 		if err != nil {
 			return budget + 1
 		}

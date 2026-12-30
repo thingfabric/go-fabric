@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/closure"
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
@@ -79,9 +80,9 @@ func idOf(t *testing.T, kind string, entries []matterFieldEntry, name string) ui
 func TestParityMatterJS_ClosureControlClusterRevision(t *testing.T) {
 	t.Parallel()
 	js := closureSchema(t)
-	if closuredef.Revision != js.Revision {
+	if closuredef.Definition(versiontest.Profile()).Revision != js.Revision {
 		t.Errorf("ClusterRevision = %d, want %d (matter.js HEAD for %s 0x%04X)",
-			closuredef.Revision, js.Revision, js.Name, js.ID)
+			closuredef.Definition(versiontest.Profile()).Revision, js.Revision, js.Name, js.ID)
 	}
 }
 
@@ -231,7 +232,7 @@ func TestParityMatterJS_ClosureControlVentilationRequiresPositioning(t *testing.
 func TestParityMatterJS_ClosureControlServesEveryMandatoryAttribute(t *testing.T) {
 	t.Parallel()
 	js := closureSchema(t)
-	srv := mustServer(closure.NewControl(closure.ControlConfig{}))
+	srv := mustServer(closure.NewControl(closure.ControlConfig{Version: versiontest.Profile()}))
 
 	served := make(map[uint32]bool)
 	for _, id := range srv.MatterDescribe().Attributes {
@@ -261,7 +262,7 @@ func TestParityMatterJS_ClosureControlServesEveryMandatoryAttribute(t *testing.T
 // mandatory attribute.
 func TestParityMatterJS_ControlServerListsOnlyServableAttributes(t *testing.T) {
 	t.Parallel()
-	srv := mustServer(closure.NewControl(closure.ControlConfig{}))
+	srv := mustServer(closure.NewControl(closure.ControlConfig{Version: versiontest.Profile()}))
 	for _, id := range srv.MatterDescribe().Attributes {
 		if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok {
 			t.Errorf("description Attributes lists 0x%04X but MatterRead declines it", id)

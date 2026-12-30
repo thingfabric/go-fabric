@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster"
 	tsuic "thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
@@ -51,7 +52,7 @@ func keypadLockoutOf(t *testing.T, srv *thermo.ThermostatUIServer) tsuic.KeypadL
 // temperature sensor with the server, KeypadLockout as configured.
 func uiSensor(t *testing.T, keypadLockout *tsuic.KeypadLockoutEnum) *thermo.ThermostatUIServer {
 	t.Helper()
-	srv, err := thermo.NewThermostatUserInterfaceConfiguration(thermo.ThermostatUIConfig{KeypadLockout: keypadLockout})
+	srv, err := thermo.NewThermostatUserInterfaceConfiguration(thermo.ThermostatUIConfig{Version: versiontest.Profile(), KeypadLockout: keypadLockout})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +63,7 @@ func uiSensor(t *testing.T, keypadLockout *tsuic.KeypadLockoutEnum) *thermo.Ther
 
 func TestParityMatterJS_ThermostatUserInterfaceConfigurationServerTest(t *testing.T) {
 	t.Run("instantiates", func(t *testing.T) {
-		srv, err := thermo.NewThermostatUserInterfaceConfiguration(thermo.ThermostatUIConfig{})
+		srv, err := thermo.NewThermostatUserInterfaceConfiguration(thermo.ThermostatUIConfig{Version: versiontest.Profile()})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -90,7 +91,7 @@ func TestParityMatterJS_ThermostatUserInterfaceConfigurationServerTest(t *testin
 			var srv *thermo.ThermostatUIServer
 			if err := dev.Act(func(n *node.Node) error {
 				var err error
-				srv, err = thermo.NewThermostatUserInterfaceConfiguration(thermo.ThermostatUIConfig{Settings: n.Store()})
+				srv, err = thermo.NewThermostatUserInterfaceConfiguration(thermo.ThermostatUIConfig{Version: versiontest.Profile(), Settings: n.Store()})
 				if err != nil {
 					return err
 				}

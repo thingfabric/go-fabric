@@ -16,6 +16,7 @@ import (
 	"time"
 
 	gddef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -28,6 +29,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/onoffseam"
 	"thingfabric.dev/go-fabric/internal/outbox"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 )
 
 // Parts of this file are ported from matter.js:
@@ -118,6 +120,9 @@ func (p portClock) AfterFunc(d time.Duration, f func()) func() bool {
 
 // Config carries the construction parameters.
 type Config struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Features is the FeatureMap selection.
 	Features onoffdef.Feature
 	// Sink is the optional host port.
@@ -152,6 +157,9 @@ type Config struct {
 // ErrInvalidConfig reports a configuration the cluster's model refuses.
 var ErrInvalidConfig = errors.New("onoff: configuration outside the cluster's model")
 
+// reportNotifier is the capability [Server] takes over from its store.
+type reportNotifier = contract.AttributeReportNotifier
+
 // Server is the default OnOff server: matter.js OnOffBaseServer
 // (packages/node/src/behaviors/on-off/OnOffServer.ts at 2fc8945be). The
 // lists, globals, privileges, codecs and write checks come from the
@@ -183,6 +191,10 @@ var ErrInvalidConfig = errors.New("onoff: configuration outside the cluster's mo
 // windowcovering_server.go invokeMover).
 type Server struct {
 	*specserver.Elements
+	// OnAttributeReport is srv's: the changes that go on the wire, all of them
+	// but the steps of OnTime and OffWaitTime a version with the two as quieter
+	// leaves out ([Server.reportsTime]).
+	reportNotifier
 
 	srv      *specserver.Server
 	host     specserver.HostHandlers
@@ -211,6 +223,10 @@ type Server struct {
 	// store under it goes through a specserver.Tx committed after it is
 	// released.
 	mu sync.Mutex
+
+	// counting: the change being stored is a countdown's ([Server.reportsTime]),
+	// under mu.
+	counting bool
 
 	// told are the changes stored and not told yet, in the order of the
 	// stores: each is added under mu, and delivered under no lock
@@ -241,6 +257,7 @@ var (
 	_ contract.ClusterServer           = (*Server)(nil)
 	_ contract.ClusterDataVersion      = (*Server)(nil)
 	_ contract.AttributeChangeNotifier = (*Server)(nil)
+	_ contract.AttributeReportNotifier = (*Server)(nil)
 	_ contract.Lifecycle               = (*Server)(nil)
 	_ contract.EventReceiver           = (*Server)(nil)
 	_ specserver.AttributeSetter       = (*Server)(nil)
@@ -254,6 +271,9 @@ var (
 // unless the boot reason is SoftwareUpdateCompleted or the server is
 // Bridged (OnOffServer.ts:34-51).
 func New(cfg Config) (*Server, error) {
+	if err := versiondef.Check(cfg.Version, "onoff.Config"); err != nil {
+		return nil, err
+	}
 	s := &Server{sink: cfg.Sink, clock: portClock{clock.Or(cfg.TimeSource)}, scenes: cfg.Scenes}
 	handlers := map[datatype.CommandID]specserver.CommandHandler{
 		onoffdef.CmdOff:                     s.command(func(ctx context.Context, st *state, _ any) error { return s.off(ctx, st) }),
@@ -263,11 +283,12 @@ func New(cfg Config) (*Server, error) {
 		onoffdef.CmdOnWithRecallGlobalScene: s.command(s.onWithRecallGlobalScene),
 		onoffdef.CmdOnWithTimedOff:          s.command(s.onWithTimedOff),
 	}
-	srv, err := specserver.New(onoffdef.Definition, specserver.Selection{Features: uint32(cfg.Features)}, specserver.Config{Handlers: handlers})
+	srv, err := specserver.New(onoffdef.Definition(cfg.Version), specserver.Selection{Features: uint32(cfg.Features)}, specserver.Config{Handlers: handlers})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalidConfig, err)
 	}
-	s.Elements, s.srv, s.lighting = srv.Elements, srv, srv.HasFeature(onoffdef.FeatureLighting)
+	decideQuiet(srv, s.reportsTime)
+	s.Elements, s.reportNotifier, s.srv, s.lighting = srv.Elements, srv, srv, srv.HasFeature(onoffdef.FeatureLighting)
 	initial := map[datatype.AttributeID]any{onoffdef.AttrOnOff: false}
 	if s.lighting {
 		initial[onoffdef.AttrGlobalSceneControl] = false
@@ -362,6 +383,9 @@ type state struct {
 	device *onoffseam.Device
 	// by is who switches ([onoffseam.WithAuthor]), nil for a command.
 	by any
+	// counting: a countdown changes the state, no command
+	// ([Server.reportsTime]).
+	counting bool
 	// closed: the server was closed from inside this operation
 	// ([Server.MatterClose]).
 	closed bool
@@ -443,12 +467,14 @@ func init() {
 func (s *Server) module() *Server { return s }
 
 // storeIn and writeIn are a Set and a controller's write whose telling is
-// handed over ([changetx.Set], [changetx.Write]).
+// handed over ([changetx.Set], [changetx.Write]); decideQuiet hands the
+// reports of the quieter attributes to the server ([changetx.Quiet]).
 //
 //nolint:errcheck,forcetypeassert // a seam of the wrong type is a build defect: it panics at initialisation, by design
 var (
-	storeIn = changetx.Set.(func(*specserver.Server, context.Context, contract.Origin, map[datatype.AttributeID]any, func(tell func())) error)
-	writeIn = changetx.Write.(func(*specserver.Server, context.Context, datatype.AttributeID, any, changetx.Telling) ([]datatype.AttributeID, error))
+	storeIn     = changetx.Set.(func(*specserver.Server, context.Context, contract.Origin, map[datatype.AttributeID]any, func(tell func())) error)
+	decideQuiet = changetx.Quiet.(func(*specserver.Server, func(contract.Origin, datatype.AttributeID, any, any) bool))
+	writeIn     = changetx.Write.(func(*specserver.Server, context.Context, datatype.AttributeID, any, changetx.Telling) ([]datatype.AttributeID, error))
 )
 
 // commit stores st and starts or stops the timers to match it; a
@@ -483,7 +509,41 @@ func (s *Server) store(ctx context.Context, st state) {
 		values[onoffdef.AttrOnTime] = st.onTime
 		values[onoffdef.AttrOffWaitTime] = st.offWaitTime
 	}
+	s.counting = st.counting
+	defer func() { s.counting = false }()
 	_ = s.storeLocked(ctx, onoffseam.Switched{Origin: contract.OriginCommand, By: st.by}, values) // every value is one the model admits
+}
+
+// timeReportDelta is the step a command moves OnTime or OffWaitTime by without
+// a report, where the two are quieter ([Server.reportsTime]).
+const timeReportDelta = 10
+
+// reportsTime reports whether a change of OnTime or OffWaitTime goes on the
+// wire where the definition has them as quieter; where it does not, every
+// change does and nothing asks. A change to 0 is reported. Otherwise a command
+// reports a step of more than [timeReportDelta] tenths of a second and the
+// countdown nothing. What a controller writes is reported, and so is the reset
+// to 0 when the level cluster switches the light.
+//
+// Mirrors connectedhomeip src/app/clusters/on-off-server/OnOffLightingCluster.cpp:222-246
+// (SetOnTime, SetOffWaitTime), :294-328 (TimerFired), :163-197 (WriteAttribute,
+// WriteImpl) and :262-292 (SetOnOffWithTimeReset) at 043d5633, with the
+// step of OnOffLightingCluster.h:109 (kValueDeltaReportTrigger).
+//
+// Every change the host sets is reported as well. That is this module's own: an
+// application there calls SetOnTime and SetOffWaitTime, which leave a small step out.
+// The caller holds s.mu.
+func (s *Server) reportsTime(origin contract.Origin, _ datatype.AttributeID, old, now any) bool {
+	was, _ := old.(uint16)
+	is, _ := now.(uint16)
+	switch {
+	case is == 0 || origin != contract.OriginCommand:
+		return true
+	case s.counting:
+		return false
+	default:
+		return max(was, is)-min(was, is) > timeReportDelta
+	}
 }
 
 // command wraps one command's logic in the queue and the
@@ -926,6 +986,7 @@ func (s *Server) onWithTimedOff(ctx context.Context, st *state, fields any) erro
 // command that started the timer ([timerContext]). The caller holds s.op.
 func (s *Server) timedOnTick(ctx context.Context, passed int) {
 	st := s.load()
+	st.counting = true
 	if st.onTime == hold {
 		st.timedOnRunning = false
 		s.commit(ctx, st)
@@ -953,6 +1014,7 @@ func (s *Server) timedOnTick(ctx context.Context, passed int) {
 // The caller holds s.op.
 func (s *Server) delayedOffTick(ctx context.Context, passed int) {
 	st := s.load()
+	st.counting = true
 	if st.offWaitTime == hold {
 		st.delayedOffRunning = false
 		s.commit(ctx, st)

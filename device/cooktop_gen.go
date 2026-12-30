@@ -13,33 +13,33 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// Cooktop device type identity: 0x0078, revision 1.
-const (
-	CooktopID       datatype.DeviceTypeID = 0x0078
-	CooktopRevision uint16                = 1
-)
+// CooktopID is the id of the Cooktop device type.
+const CooktopID datatype.DeviceTypeID = 0x0078
 
-// CooktopType returns the Cooktop device type, matter.js's packages/node/src/devices/cooktop.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#cooktop. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func CooktopType() *Type { return typeCooktop.clone() }
+// CooktopType returns the Cooktop device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/cooktop.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#cooktop. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func CooktopType(p *schema.VersionProfile) *Type { return typeAt(p, CooktopID) }
 
-// typeCooktop holds [CooktopType]'s cluster requirements.
-var typeCooktop = Type{
-	ID: CooktopID, Name: "Cooktop", Revision: CooktopRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0006, Name: "OnOff", Conformance: "M",
-			Mandatory: true,
-			Features:  0x4, FeatureNames: []string{"OFFONLY"},
-			Definition: onoffdef.Definition,
+// typeCooktop is [CooktopType] in Matter 1.6, 1.7: revision 1.
+func typeCooktop(p *schema.VersionProfile) Type {
+	return Type{
+		ID: CooktopID, Name: "Cooktop", Revision: 1,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0006, Name: "OnOff", Conformance: "M",
+				Mandatory: true,
+				Features:  0x4, FeatureNames: []string{"OFFONLY"},
+				Definition: onoffdef.Definition(p),
+			},
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "O",
+				Definition: identifydef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "O",
-			Definition: identifydef.Definition,
-		},
-	},
+	}
 }
 
 // Cooktop is an endpoint of the Cooktop device type.

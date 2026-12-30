@@ -12,28 +12,28 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// ModeSelect device type identity: 0x0027, revision 1.
-const (
-	ModeSelectID       datatype.DeviceTypeID = 0x0027
-	ModeSelectRevision uint16                = 1
-)
+// ModeSelectID is the id of the ModeSelect device type.
+const ModeSelectID datatype.DeviceTypeID = 0x0027
 
-// ModeSelectType returns the ModeSelect device type, matter.js's packages/node/src/devices/mode-select.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#modeselect. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func ModeSelectType() *Type { return typeModeSelect.clone() }
+// ModeSelectType returns the ModeSelect device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/mode-select.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#modeselect. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func ModeSelectType(p *schema.VersionProfile) *Type { return typeAt(p, ModeSelectID) }
 
-// typeModeSelect holds [ModeSelectType]'s cluster requirements.
-var typeModeSelect = Type{
-	ID: ModeSelectID, Name: "ModeSelect", Revision: ModeSelectRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0050, Name: "ModeSelect", Conformance: "M",
-			Mandatory:  true,
-			Definition: modeselectdef.Definition,
+// typeModeSelect is [ModeSelectType] in Matter 1.6, 1.7: revision 1.
+func typeModeSelect(p *schema.VersionProfile) Type {
+	return Type{
+		ID: ModeSelectID, Name: "ModeSelect", Revision: 1,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0050, Name: "ModeSelect", Conformance: "M",
+				Mandatory:  true,
+				Definition: modeselectdef.Definition(p),
+			},
 		},
-	},
+	}
 }
 
 // ModeSelect is an endpoint of the ModeSelect device type.

@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -53,7 +54,7 @@ func TestSubscribeClosedBeforeItsTargetLeavesNoTarget(t *testing.T) {
 			fabric:  map[datatype.SessionID]uint8{datatype.SessionID(sess): 1},
 			subject: map[datatype.SessionID]uint64{datatype.SessionID(sess): peerNode},
 		})
-		mgr := subscription.NewManager(subscription.Config{}, nil)
+		mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 		b.AttachSubscriptionManager(mgr)
 		closeSessionOnFirstAdd(mgr)
 

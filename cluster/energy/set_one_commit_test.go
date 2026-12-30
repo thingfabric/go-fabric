@@ -17,6 +17,7 @@ import (
 	whm "thingfabric.dev/go-fabric/cluster/spec/waterheatermanagement"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestSetIsOneCommit: one host SetAttributes that changes several
@@ -26,7 +27,7 @@ func TestSetIsOneCommit(t *testing.T) {
 	t.Parallel()
 	t.Run("CommodityPrice", func(t *testing.T) {
 		t.Parallel()
-		srv, err := energy.NewCommodityPrice(energy.CommodityPriceConfig{Features: cp.FeatureForecasting})
+		srv, err := energy.NewCommodityPrice(energy.CommodityPriceConfig{Version: versiontest.Profile(), Features: cp.FeatureForecasting})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -37,7 +38,7 @@ func TestSetIsOneCommit(t *testing.T) {
 	})
 	t.Run("ElectricalGridConditions", func(t *testing.T) {
 		t.Parallel()
-		srv, err := energy.NewElectricalGridConditions(energy.GridConditionsConfig{Features: egc.FeatureForecasting})
+		srv, err := energy.NewElectricalGridConditions(energy.GridConditionsConfig{Version: versiontest.Profile(), Features: egc.FeatureForecasting})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -50,7 +51,7 @@ func TestSetIsOneCommit(t *testing.T) {
 	})
 	t.Run("CommodityMetering", func(t *testing.T) {
 		t.Parallel()
-		srv, err := energy.NewCommodityMetering(energy.CommodityMeteringConfig{})
+		srv, err := energy.NewCommodityMetering(energy.CommodityMeteringConfig{Version: versiontest.Profile()})
 		if err != nil {
 			t.Fatal(err)
 		}

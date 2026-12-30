@@ -19,6 +19,8 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	timesyncdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
@@ -51,6 +53,9 @@ import (
 // TimeSynchronizationConfig selects the features a [TimeSynchronization]
 // serves and what each needs of the host.
 type TimeSynchronizationConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Features is the FeatureMap selection: [timesyncdef.FeatureTimeZone]
 	// (TZ), [timesyncdef.FeatureNtpClient] (NTPC),
 	// [timesyncdef.FeatureNtpServer] (NTPS) and
@@ -170,11 +175,14 @@ type timeSyncState struct {
 // the defaults — no trusted time source, the one default time zone
 // (offset 0) and no DST offsets.
 func NewTimeSynchronization(cfg TimeSynchronizationConfig) (*TimeSynchronization, error) {
+	if err := versiondef.Check(cfg.Version, "core.TimeSynchronizationConfig"); err != nil {
+		return nil, err
+	}
 	known := timesyncdef.FeatureTimeZone | timesyncdef.FeatureNtpClient | timesyncdef.FeatureNtpServer | timesyncdef.FeatureTimeSyncClient
 	if cfg.Features&^known != 0 {
 		return nil, fmt.Errorf("core: TimeSynchronization feature 0x%X is not one of TZ, NTPC, NTPS, TSC", uint32(cfg.Features&^known))
 	}
-	inst, err := specserver.NewElements(timesyncdef.Definition, specserver.Selection{Features: uint32(cfg.Features), Attributes: timeSyncOptionalAttrs})
+	inst, err := specserver.NewElements(timesyncdef.Definition(cfg.Version), specserver.Selection{Features: uint32(cfg.Features), Attributes: timeSyncOptionalAttrs})
 	if err != nil {
 		return nil, fmt.Errorf("core: TimeSynchronization: %w", err)
 	}
@@ -327,7 +335,7 @@ func (t *TimeSynchronization) save(ctx context.Context, key string, v any) error
 // helpers do (kRootEndpointId, TimeSynchronizationCluster.cpp:91-168); an event outside the selection's
 // EventList is dropped (the helpers' feature checks).
 func (t *TimeSynchronization) emit(ctx context.Context, eventID datatype.EventID, data any) {
-	if err := t.events.Emit(ctx, t.instance(), 0, eventID, data); err != nil && !errors.Is(err, specserver.ErrNotEmitted) {
+	if err := t.events.Emit(ctx, t.inst, 0, eventID, data); err != nil && !errors.Is(err, specserver.ErrNotEmitted) {
 		t.logger().Warn("matter.timesync.event_failed", slog.String("reason", err.Error()))
 	}
 }

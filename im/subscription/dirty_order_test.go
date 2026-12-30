@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestTakeDirtyOrderFollowsThePrimingReport: the changed paths of one report
@@ -31,7 +32,7 @@ func TestTakeDirtyOrderFollowsThePrimingReport(t *testing.T) {
 		// Second request path, the full wildcard: the rest, ascending.
 		at(1, 0x0006, 0x0000), at(2, 0x0006, 0x0000), at(2, 0x0008, 0x0000), at(3, 0x0006, 0x0000),
 	}
-	m := newTestManager(Config{})
+	m := newTestManager(Config{Version: versiontest.Profile()})
 	sub, err := m.Subscribe(SubscribeArgs{
 		FabricIndex: 1, PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60,
 		AttributePaths: []im.ConcreteAttributePath{{Endpoint: 3, Cluster: 0x0300, HasEndpoint: true, HasCluster: true}, {}},
@@ -61,7 +62,7 @@ func BenchmarkTakeDirtyOfALargeSubscription(b *testing.B) {
 	for i := range paths {
 		paths[i] = im.ConcreteAttributePath{Endpoint: datatype.EndpointNumber(i / 100), Cluster: 6, Attribute: datatype.AttributeID(i % 100), HasEndpoint: true, HasCluster: true, HasAttribute: true} //nolint:gosec // i < 10 000
 	}
-	sub := &Subscription{AttributePaths: paths}
+	sub := &Subscription{version: versiontest.Profile(), AttributePaths: paths}
 	for b.Loop() {
 		for i := range 200 {
 			sub.markDirty([]im.ConcreteAttributePath{paths[len(paths)-1-i*7]})

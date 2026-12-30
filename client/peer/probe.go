@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/route"
@@ -110,7 +111,7 @@ var errNotAReport = errors.New("peer: probe reply is not a ReportData")
 // is out.
 func readEmpty(ctx context.Context, x *exchange.Exchange) error {
 	enc := tlv.NewEncoder()
-	im.ReadRequest{FabricFiltered: false}.MarshalTLV(enc)
+	im.ReadRequest{FabricFiltered: false}.MarshalTLV(enc, x.InteractionModelRevision())
 	req, err := enc.Bytes()
 	if err != nil {
 		return err
@@ -118,7 +119,7 @@ func readEmpty(ctx context.Context, x *exchange.Exchange) error {
 	if err := x.Send(ctx, im.OpcodeReadRequest, req, exchange.SendOptions{SuppressPeerLoss: true, MaxRetransmissions: probeMaxRetransmissions}); err != nil {
 		return err
 	}
-	success := statusSuccess()
+	success := statusSuccess(x.InteractionModelRevision())
 	for chunks := 1; ; chunks++ {
 		msg, err := x.Next(ctx, exchange.ReceiveOptions{})
 		if err != nil {
@@ -154,9 +155,9 @@ func readEmpty(ctx context.Context, x *exchange.Exchange) error {
 	}
 }
 
-func statusSuccess() []byte {
+func statusSuccess(rev datatype.InteractionModelRevision) []byte {
 	enc := tlv.NewEncoder()
-	im.StatusResponse{Status: contract.StatusSuccess}.MarshalTLV(enc)
+	im.StatusResponse{Status: contract.StatusSuccess}.MarshalTLV(enc, rev)
 	b, _ := enc.Bytes()
 	return b
 }

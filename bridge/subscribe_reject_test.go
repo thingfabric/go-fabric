@@ -26,6 +26,7 @@ import (
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/message"
 )
 
@@ -93,7 +94,7 @@ func TestHandleSubscribeRequest_EmptyRequest_RejectsInvalidAction(t *testing.T) 
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b, nw := newStartedBridgeNet(t)
-		mgr := subscription.NewManager(subscription.Config{}, nil)
+		mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 		b.AttachSubscriptionManager(mgr)
 
 		hdr := &message.Header{SessionID: 0, MessageCounter: 100, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
@@ -134,7 +135,7 @@ func TestHandleSubscribeRequest_NoMatchingPaths_RejectsInvalidAction(t *testing.
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b, nw := newStartedBridgeNet(t)
-		mgr := subscription.NewManager(subscription.Config{}, nil)
+		mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 		b.AttachSubscriptionManager(mgr)
 
 		hdr := &message.Header{SessionID: 0, MessageCounter: 101, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
@@ -179,12 +180,12 @@ func TestHandleSubscribeRequest_ManagerRejection_SendsStatusResponse(t *testing.
 		wantStatus contract.Status
 	}{
 		"cadence inverted": {
-			cfg:        subscription.Config{},
+			cfg:        subscription.Config{Version: versiontest.Profile()},
 			req:        im.SubscribeRequest{MinIntervalFloor: 120, MaxIntervalCeiling: 60},
 			wantStatus: contract.StatusInvalidAction,
 		},
 		"cadence inverted after clamp": {
-			cfg:        subscription.Config{MaxIntervalCeilingSeconds: 30, MinIntervalFloorSeconds: 60},
+			cfg:        subscription.Config{Version: versiontest.Profile(), MaxIntervalCeilingSeconds: 30, MinIntervalFloorSeconds: 60},
 			req:        im.SubscribeRequest{MinIntervalFloor: 0, MaxIntervalCeiling: 3600},
 			wantStatus: contract.StatusInvalidAction,
 		},
@@ -225,7 +226,7 @@ func TestHandleSubscribeRequest_NoMatchingPaths_TerminatesNothing(t *testing.T) 
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b, nw := newStartedBridgeNet(t)
-		mgr := subscription.NewManager(subscription.Config{}, nil)
+		mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 		b.AttachSubscriptionManager(mgr)
 		var terminated atomic.Int32
 		var closed atomic.Int32

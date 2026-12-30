@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -53,7 +54,7 @@ func (p *readingPresenter) CancelMessage(context.Context, []byte) error {
 func TestMessagesPresenterRunsWithoutTheLock(t *testing.T) {
 	t.Parallel()
 	p := &readingPresenter{}
-	m, err := mattercore.NewMessages(mattercore.MessagesConfig{Presenter: p})
+	m, err := mattercore.NewMessages(mattercore.MessagesConfig{Version: versiontest.Profile(), Presenter: p})
 	if err != nil {
 		t.Fatal(err)
 	}

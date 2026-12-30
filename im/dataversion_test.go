@@ -13,8 +13,10 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -30,6 +32,9 @@ type dataVersionDispatcher struct {
 	readStat    contract.Status
 	dataVersion datatype.DataVersion
 }
+
+// Version implements [im.Dispatcher].
+func (*dataVersionDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *dataVersionDispatcher) Read(_ context.Context, subject contract.Subject, p ConcreteAttributePath) []ReadResult {
 	return []ReadResult{{
@@ -86,7 +91,7 @@ func TestRead_DataVersionStampedFromCluster(t *testing.T) {
 
 	// Also verify the TLV wire encodes the value at DataVersion field.
 	enc := tlv.NewEncoder()
-	rd.MarshalTLV(enc, func(e *tlv.Encoder, tag tlv.Tag, _ AttributeValue) error {
+	rd.MarshalTLV(enc, versiontest.IM(), func(e *tlv.Encoder, tag tlv.Tag, _ AttributeValue) error {
 		e.PutBool(tag, true)
 		return nil
 	})

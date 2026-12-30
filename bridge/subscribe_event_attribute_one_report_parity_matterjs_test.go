@@ -26,6 +26,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -104,7 +105,7 @@ func TestEventAndAttributeChangeDueTogetherAreOneReportData(t *testing.T) {
 			t.Fatal("the topology has no reportable attribute")
 		}
 
-		m := subscription.NewManager(subscription.Config{}, nil)
+		m := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 		b.AttachSubscriptionManager(m)
 		sub, err := m.Subscribe(subscription.SubscribeArgs{
 			FabricIndex: 1, PeerNodeID: 0xBBBB4444, SessionID: sessionID,

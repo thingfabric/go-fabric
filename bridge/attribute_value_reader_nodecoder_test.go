@@ -10,6 +10,7 @@ import (
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -43,7 +44,7 @@ func TestAttributeValueReader_ContainerWithoutDecoder(t *testing.T) {
 		}
 		dec := tlv.NewDecoder(b)
 		path := im.ConcreteAttributePath{HasCluster: true, HasAttribute: true, Cluster: cluster, Attribute: attr}
-		_, _ = attributeValueReader(path, advanceToContent(t, dec), dec)
+		_, _ = attributeValueReader(spec.DefinitionsOf(versiontest.Profile()))(path, advanceToContent(t, dec), dec)
 	}
 	// The read-only list of octet strings first, by name.
 	for _, body := range containers {
@@ -51,7 +52,7 @@ func TestAttributeValueReader_ContainerWithoutDecoder(t *testing.T) {
 	}
 	clusters, attrs := 0, 0
 	for id := range uint32(0x2000) {
-		def := spec.Lookup(datatype.ClusterID(id))
+		def := spec.DefinitionsOf(versiontest.Profile()).Cluster(datatype.ClusterID(id))
 		if def == nil {
 			continue
 		}

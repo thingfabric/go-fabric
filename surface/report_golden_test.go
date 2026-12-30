@@ -35,11 +35,13 @@ func goldenReport() surface.Report {
 		digest[i] = byte(i)
 	}
 	return surface.Report{
-		Policies:    digest,
-		Level:       "1.4.2",
-		LevelOrigin: surface.LevelOrigin{Kind: surface.LevelOriginProfiles, Profiles: []string{"a", "b"}},
-		Profiles:    []string{"a", "b"},
-		Effective:   surface.Surface{},
+		Policies:     digest,
+		Version:      surface.Matter16,
+		VersionState: surface.VersionComplete,
+		Level:        "1.4.2",
+		LevelOrigin:  surface.LevelOrigin{Kind: surface.LevelOriginProfiles, Profiles: []string{"a", "b"}},
+		Profiles:     []string{"a", "b"},
+		Effective:    surface.Surface{},
 		Decisions: []surface.Decision{
 			{Element: dt},
 			{Element: ahead, Policy: "reference", Verdict: surface.Refuse, Reason: surface.Reason{Code: surface.ReasonExtensionNotEnabled, Detail: "BD-X"}},
@@ -119,6 +121,8 @@ func TestReasonAndLevelOriginText(t *testing.T) {
 		{surface.Reason{Code: surface.ReasonServerInternal}, "kept: server-internal, not level-controlled"},
 		{surface.Reason{Code: surface.ReasonProfileRemove, Detail: "a: r (s)"}, "removed by profile a: r (s)"},
 		{surface.Reason{Code: surface.ReasonProfileWarn, Detail: "warning (Reported) profile a: r (s)"}, "warning (Reported) profile a: r (s)"},
+		{surface.Reason{Code: surface.ReasonAbsentAtVersion, Detail: "1.6"}, "not in Matter 1.6"},
+		{surface.Reason{Code: surface.ReasonWithheldAtVersion, Detail: "no port"}, "withheld: no port"},
 		{surface.Reason{Code: surface.ReasonMandatoryAtPin, Overruled: surface.ReasonAbsentAtLevel, Detail: "1.4"}, "kept: mandatory at pin (absent at level 1.4)"},
 		{surface.Reason{Code: surface.ReasonMandatoryAtPin, Overruled: surface.ReasonCustom, Detail: "x"}, "kept: mandatory at pin (x)"},
 	} {

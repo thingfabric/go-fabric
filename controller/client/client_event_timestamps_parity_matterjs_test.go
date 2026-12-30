@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
 )
@@ -54,7 +55,7 @@ func systemDeltaReport(t *testing.T, subscription uint32, stamps [][2]uint64) []
 		}
 		_ = e.EndContainer()
 		e.PutBool(tlv.ContextTag(4), true)
-		e.PutUint(tlv.ContextTag(0xFF), uint64(im.MatterInteractionModelRevision))
+		e.PutUint(tlv.ContextTag(0xFF), uint64(versiontest.IM()))
 		_ = e.EndContainer()
 	})
 }

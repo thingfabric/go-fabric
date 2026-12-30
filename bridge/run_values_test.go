@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/groups"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
@@ -84,7 +85,7 @@ func TestLifecyclePortsCarryTheHostValues(t *testing.T) {
 		st := &ctxRecordingStore{Store: memstore.New()}
 		port := &ctxRecordingGroupPort{}
 		b := startOn(t, newTestNet(), wbEmptySnapshotter, mdns.NewNoop(),
-			Config{Listen: "127.0.0.1:0", HandlerContext: stampHost},
+			Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0", HandlerContext: stampHost},
 			func(b *Bridge) {
 				b.AttachSubscriptionStore(st)
 				b.AttachGroupMessaging(port)

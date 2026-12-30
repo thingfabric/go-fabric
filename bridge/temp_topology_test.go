@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -111,7 +112,7 @@ func encodeScenarioWriteRequest(path im.ConcreteAttributePath, value bool) ([]by
 	enc.PutBool(tlv.ContextTag(2), value)
 	_ = enc.EndContainer()
 	_ = enc.EndContainer()
-	enc.PutUint(tlv.ContextTag(0xFF), uint64(im.MatterInteractionModelRevision))
+	enc.PutUint(tlv.ContextTag(0xFF), uint64(versiontest.IM()))
 	_ = enc.EndContainer()
 	return enc.Bytes()
 }

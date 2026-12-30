@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/reportchunk"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -124,7 +125,7 @@ func TestChunkerFillIsTheExactGreedyFill(t *testing.T) {
 			chunks := drain(t, c)
 			size := func(rd im.ReportData) int {
 				rd.MoreChunkedMessages, rd.SuppressResponse = false, false
-				b, err := reportchunk.Encode(rd, write)
+				b, err := reportchunk.Encode(rd, versiontest.IM(), write)
 				if err != nil {
 					t.Fatal(err)
 				}

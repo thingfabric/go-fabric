@@ -1,0 +1,24 @@
+# Endpoint 53: generated from the device by internal/chiptool/testdata/gen_pics.py.
+# What the endpoint has, server side; a code that is not here is 0. Do not edit.
+BRBINFO.S=1
+BRBINFO.S.A0005=1
+BRBINFO.S.A0011=1
+BRBINFO.S.A0012=1
+BRBINFO.S.A0018=1
+BRBINFO.S.E03=1
+CHIME.S=1
+CHIME.S.A0000=1
+CHIME.S.A0001=1
+CHIME.S.A0002=1
+CHIME.S.C00.Rsp=1
+CHIME.S.E00=1
+DESC.S=1
+DESC.S.A0000=1
+DESC.S.A0001=1
+DESC.S.A0002=1
+DESC.S.A0003=1
+I.S=1
+I.S.A0000=1
+I.S.A0001=1
+I.S.C00.Rsp=1
+I.S.C40.Rsp=1

@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -112,7 +113,7 @@ func TestControlTyped(t *testing.T) {
 // Disengaged and back moves the engage state and emits EngageStateChanged.
 func TestControlEngage(t *testing.T) {
 	t.Parallel()
-	srv, err := closure.NewControl(closure.ControlConfig{Features: closure.PositioningVentilationFeatures | closuredef.FeatureManuallyOperable})
+	srv, err := closure.NewControl(closure.ControlConfig{Version: versiontest.Profile(), Features: closure.PositioningVentilationFeatures | closuredef.FeatureManuallyOperable})
 	if err != nil {
 		t.Fatal(err)
 	}

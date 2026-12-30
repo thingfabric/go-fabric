@@ -15,7 +15,9 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 var _ = spec.Register
@@ -24,49 +26,64 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	spectest.CheckDefinition(t, Definition)
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckDefinition(t, p, Definition(p))
+	}
 }
 
 // TestConstantsMatchTheDefinition holds the generated constants
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckFeatures[Feature](t, Definition, FeatureChannelList, FeatureLineupInfo, FeatureElectronicGuide, FeatureRecordProgram)
-	for _, f := range []spec.FeatureBit{FeatureChannelList, FeatureLineupInfo, FeatureElectronicGuide, FeatureRecordProgram} {
-		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
-			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckFeatures[Feature](t, Definition(p), FeatureChannelList, FeatureLineupInfo, FeatureElectronicGuide, FeatureRecordProgram)
+		for _, f := range []spec.FeatureBit{FeatureChannelList, FeatureLineupInfo, FeatureElectronicGuide, FeatureRecordProgram} {
+			if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+				t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+			}
 		}
+		spectest.CheckStruct[ChannelInfoStruct](t, ChannelInfoStructDef(p))
+		spectest.CheckEnum[ChannelTypeEnum](t, ChannelTypeEnumDef(p), ChannelTypeSatellite, ChannelTypeCable, ChannelTypeTerrestrial, ChannelTypeOtt)
+		spectest.CheckStruct[ChannelPagingStruct](t, ChannelPagingStructDef(p))
+		spectest.CheckStruct[PageTokenStruct](t, PageTokenStructDef(p))
+		spectest.CheckStruct[LineupInfoStruct](t, LineupInfoStructDef(p))
+		spectest.CheckEnum[LineupInfoTypeEnum](t, LineupInfoTypeEnumDef(p), LineupInfoTypeMso)
+		spectest.CheckStruct[ProgramCastStruct](t, ProgramCastStructDef(p))
+		spectest.CheckStruct[ProgramCategoryStruct](t, ProgramCategoryStructDef(p))
+		spectest.CheckStruct[ProgramStruct](t, ProgramStructDef(p))
+		spectest.CheckBitmap[RecordingFlagBitmap](t, RecordingFlagBitmapDef(p), RecordingFlagScheduled, RecordingFlagRecordSeries, RecordingFlagRecorded)
+		spectest.CheckStruct[SeriesInfoStruct](t, SeriesInfoStructDef(p))
+		spectest.CheckStruct[AdditionalInfoStruct](t, AdditionalInfoStructDef(p))
+		spectest.CheckEnum[StatusEnum](t, StatusEnumDef(p), StatusSuccess, StatusMultipleMatches, StatusNoMatches)
 	}
-	spectest.CheckEnum[ChannelTypeEnum](t, ChannelTypeEnumDef, ChannelTypeSatellite, ChannelTypeCable, ChannelTypeTerrestrial, ChannelTypeOtt)
-	spectest.CheckEnum[LineupInfoTypeEnum](t, LineupInfoTypeEnumDef, LineupInfoTypeMso)
-	spectest.CheckBitmap[RecordingFlagBitmap](t, RecordingFlagBitmapDef, RecordingFlagScheduled, RecordingFlagRecordSeries, RecordingFlagRecorded)
-	spectest.CheckEnum[StatusEnum](t, StatusEnumDef, StatusSuccess, StatusMultipleMatches, StatusNoMatches)
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	spectest.RoundTrip(t, ChannelInfoStruct{MajorNumber: uint16(1), MinorNumber: uint16(1), Name: spectest.Ptr("x"), CallSign: spectest.Ptr("x"), AffiliateCallSign: spectest.Ptr("x"), Identifier: spectest.Ptr("x"), Type: spectest.Ptr(ChannelTypeEnum(0))}, spec.DecodeStruct[ChannelInfoStruct])
-	spectest.RoundTrip(t, ChannelPagingStruct{PreviousToken: spectest.Ptr(spec.ValueOf(PageTokenStruct{Limit: spectest.Ptr(uint16(1)), After: spectest.Ptr("x"), Before: spectest.Ptr("x")})), NextToken: spectest.Ptr(spec.ValueOf(PageTokenStruct{Limit: spectest.Ptr(uint16(1)), After: spectest.Ptr("x"), Before: spectest.Ptr("x")}))}, spec.DecodeStruct[ChannelPagingStruct])
-	spectest.RoundTrip(t, PageTokenStruct{Limit: spectest.Ptr(uint16(1)), After: spectest.Ptr("x"), Before: spectest.Ptr("x")}, spec.DecodeStruct[PageTokenStruct])
-	spectest.RoundTrip(t, LineupInfoStruct{OperatorName: "x", LineupName: spectest.Ptr("x"), PostalCode: spectest.Ptr("x"), LineupInfoType: LineupInfoTypeEnum(0)}, spec.DecodeStruct[LineupInfoStruct])
-	spectest.RoundTrip(t, ProgramCastStruct{Name: "x", Role: "x"}, spec.DecodeStruct[ProgramCastStruct])
-	spectest.RoundTrip(t, ProgramCategoryStruct{Category: "x", SubCategory: spectest.Ptr("x")}, spec.DecodeStruct[ProgramCategoryStruct])
-	spectest.RoundTrip(t, ProgramStruct{Identifier: "x", Channel: ChannelInfoStruct{MajorNumber: uint16(1), MinorNumber: uint16(1), Name: spectest.Ptr("x"), CallSign: spectest.Ptr("x"), AffiliateCallSign: spectest.Ptr("x"), Identifier: spectest.Ptr("x"), Type: spectest.Ptr(ChannelTypeEnum(0))}, StartTime: uint32(1), EndTime: uint32(1), Title: "x", Subtitle: spectest.Ptr("x"), Description: spectest.Ptr("x"), AudioLanguages: spectest.Ptr([]string{"x"}), Ratings: spectest.Ptr([]string{"x"}), ThumbnailUrl: spectest.Ptr("x"), PosterArtUrl: spectest.Ptr("x"), DvbiUrl: spectest.Ptr("x"), ReleaseDate: spectest.Ptr("x"), ParentalGuidanceText: spectest.Ptr("x"), RecordingFlag: spectest.Ptr(RecordingFlagBitmap(1 << 0)), SeriesInfo: spectest.Ptr(spec.ValueOf(SeriesInfoStruct{Season: "x", Episode: "x"})), CategoryList: spectest.Ptr([]ProgramCategoryStruct{ProgramCategoryStruct{Category: "x", SubCategory: spectest.Ptr("x")}}), CastList: spectest.Ptr([]ProgramCastStruct{ProgramCastStruct{Name: "x", Role: "x"}}), ExternalIdList: spectest.Ptr([]AdditionalInfoStruct{AdditionalInfoStruct{Name: "x", Value: "x"}})}, spec.DecodeStruct[ProgramStruct])
-	spectest.RoundTrip(t, SeriesInfoStruct{Season: "x", Episode: "x"}, spec.DecodeStruct[SeriesInfoStruct])
-	spectest.RoundTrip(t, AdditionalInfoStruct{Name: "x", Value: "x"}, spec.DecodeStruct[AdditionalInfoStruct])
-	spectest.RoundTripCommand(t, Definition, CmdChangeChannel, spec.Request, ChangeChannelRequest{Match: "x"})
-	spectest.RoundTripCommand(t, Definition, CmdChangeChannelResponse, spec.Response, ChangeChannelResponse{Status: StatusEnum(0), Data: spectest.Ptr("x")})
-	spectest.RoundTripCommand(t, Definition, CmdChangeChannelByNumber, spec.Request, ChangeChannelByNumberRequest{MajorNumber: uint16(1), MinorNumber: uint16(1)})
-	spectest.RoundTripCommand(t, Definition, CmdSkipChannel, spec.Request, SkipChannelRequest{Count: int16(1)})
-	spectest.RoundTripCommand(t, Definition, CmdGetProgramGuide, spec.Request, GetProgramGuideRequest{StartTime: uint32(1), EndTime: uint32(1), ChannelList: spectest.Ptr([]ChannelInfoStruct{ChannelInfoStruct{MajorNumber: uint16(1), MinorNumber: uint16(1), Name: spectest.Ptr("x"), CallSign: spectest.Ptr("x"), AffiliateCallSign: spectest.Ptr("x"), Identifier: spectest.Ptr("x"), Type: spectest.Ptr(ChannelTypeEnum(0))}}), PageToken: spectest.Ptr(spec.ValueOf(PageTokenStruct{Limit: spectest.Ptr(uint16(1)), After: spectest.Ptr("x"), Before: spectest.Ptr("x")})), RecordingFlag: spectest.Ptr(spec.ValueOf(RecordingFlagBitmap(1 << 0))), ExternalIdList: spectest.Ptr([]AdditionalInfoStruct{AdditionalInfoStruct{Name: "x", Value: "x"}}), Data: spectest.Ptr([]byte{1})})
-	spectest.RoundTripCommand(t, Definition, CmdProgramGuideResponse, spec.Response, ProgramGuideResponse{Paging: ChannelPagingStruct{PreviousToken: spectest.Ptr(spec.ValueOf(PageTokenStruct{Limit: spectest.Ptr(uint16(1)), After: spectest.Ptr("x"), Before: spectest.Ptr("x")})), NextToken: spectest.Ptr(spec.ValueOf(PageTokenStruct{Limit: spectest.Ptr(uint16(1)), After: spectest.Ptr("x"), Before: spectest.Ptr("x")}))}, ProgramList: []ProgramStruct{ProgramStruct{Identifier: "x", Channel: ChannelInfoStruct{MajorNumber: uint16(1), MinorNumber: uint16(1), Name: spectest.Ptr("x"), CallSign: spectest.Ptr("x"), AffiliateCallSign: spectest.Ptr("x"), Identifier: spectest.Ptr("x"), Type: spectest.Ptr(ChannelTypeEnum(0))}, StartTime: uint32(1), EndTime: uint32(1), Title: "x", Subtitle: spectest.Ptr("x"), Description: spectest.Ptr("x"), AudioLanguages: spectest.Ptr([]string{"x"}), Ratings: spectest.Ptr([]string{"x"}), ThumbnailUrl: spectest.Ptr("x"), PosterArtUrl: spectest.Ptr("x"), DvbiUrl: spectest.Ptr("x"), ReleaseDate: spectest.Ptr("x"), ParentalGuidanceText: spectest.Ptr("x"), RecordingFlag: spectest.Ptr(RecordingFlagBitmap(1 << 0)), SeriesInfo: spectest.Ptr(spec.ValueOf(SeriesInfoStruct{Season: "x", Episode: "x"})), CategoryList: spectest.Ptr([]ProgramCategoryStruct{ProgramCategoryStruct{Category: "x", SubCategory: spectest.Ptr("x")}}), CastList: spectest.Ptr([]ProgramCastStruct{ProgramCastStruct{Name: "x", Role: "x"}}), ExternalIdList: spectest.Ptr([]AdditionalInfoStruct{AdditionalInfoStruct{Name: "x", Value: "x"}})}}})
-	spectest.RoundTripCommand(t, Definition, CmdRecordProgram, spec.Request, RecordProgramRequest{ProgramIdentifier: "x", ShouldRecordSeries: true, ExternalIdList: spectest.Ptr([]AdditionalInfoStruct{AdditionalInfoStruct{Name: "x", Value: "x"}}), Data: spectest.Ptr([]byte{1})})
-	spectest.RoundTripCommand(t, Definition, CmdCancelRecordProgram, spec.Request, CancelRecordProgramRequest{ProgramIdentifier: "x", ShouldRecordSeries: true, ExternalIdList: spectest.Ptr([]AdditionalInfoStruct{AdditionalInfoStruct{Name: "x", Value: "x"}}), Data: spectest.Ptr([]byte{1})})
-	spectest.RoundTripAttribute(t, Definition, AttrChannelList, spec.List[ChannelInfoStruct]([]ChannelInfoStruct{ChannelInfoStruct{MajorNumber: uint16(1), MinorNumber: uint16(1), Name: spectest.Ptr("x"), CallSign: spectest.Ptr("x"), AffiliateCallSign: spectest.Ptr("x"), Identifier: spectest.Ptr("x"), Type: spectest.Ptr(ChannelTypeEnum(0))}}))
-	spectest.RoundTripAttribute(t, Definition, AttrLineup, LineupInfoStruct{OperatorName: "x", LineupName: spectest.Ptr("x"), PostalCode: spectest.Ptr("x"), LineupInfoType: LineupInfoTypeEnum(0)})
-	spectest.RoundTripAttribute(t, Definition, AttrCurrentChannel, ChannelInfoStruct{MajorNumber: uint16(1), MinorNumber: uint16(1), Name: spectest.Ptr("x"), CallSign: spectest.Ptr("x"), AffiliateCallSign: spectest.Ptr("x"), Identifier: spectest.Ptr("x"), Type: spectest.Ptr(ChannelTypeEnum(0))})
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.RoundTrip(t, ChannelInfoStruct{MajorNumber: uint16(1), MinorNumber: uint16(1), Name: spectest.Ptr("x"), CallSign: spectest.Ptr("x"), AffiliateCallSign: spectest.Ptr("x"), Identifier: spectest.Ptr("x"), Type: spectest.Ptr(ChannelTypeEnum(0))}, spec.DecodeStruct[ChannelInfoStruct])
+		spectest.RoundTrip(t, ChannelPagingStruct{PreviousToken: spectest.Ptr(spec.ValueOf(PageTokenStruct{Limit: spectest.Ptr(uint16(1)), After: spectest.Ptr("x"), Before: spectest.Ptr("x")})), NextToken: spectest.Ptr(spec.ValueOf(PageTokenStruct{Limit: spectest.Ptr(uint16(1)), After: spectest.Ptr("x"), Before: spectest.Ptr("x")}))}, spec.DecodeStruct[ChannelPagingStruct])
+		spectest.RoundTrip(t, PageTokenStruct{Limit: spectest.Ptr(uint16(1)), After: spectest.Ptr("x"), Before: spectest.Ptr("x")}, spec.DecodeStruct[PageTokenStruct])
+		spectest.RoundTrip(t, LineupInfoStruct{OperatorName: "x", LineupName: spectest.Ptr("x"), PostalCode: spectest.Ptr("x"), LineupInfoType: LineupInfoTypeEnum(0)}, spec.DecodeStruct[LineupInfoStruct])
+		spectest.RoundTrip(t, ProgramCastStruct{Name: "x", Role: "x"}, spec.DecodeStruct[ProgramCastStruct])
+		spectest.RoundTrip(t, ProgramCategoryStruct{Category: "x", SubCategory: spectest.Ptr("x")}, spec.DecodeStruct[ProgramCategoryStruct])
+		spectest.RoundTrip(t, ProgramStruct{Identifier: "x", Channel: ChannelInfoStruct{MajorNumber: uint16(1), MinorNumber: uint16(1), Name: spectest.Ptr("x"), CallSign: spectest.Ptr("x"), AffiliateCallSign: spectest.Ptr("x"), Identifier: spectest.Ptr("x"), Type: spectest.Ptr(ChannelTypeEnum(0))}, StartTime: uint32(1), EndTime: uint32(1), Title: "x", Subtitle: spectest.Ptr("x"), Description: spectest.Ptr("x"), AudioLanguages: spectest.Ptr([]string{"x"}), Ratings: spectest.Ptr([]string{"x"}), ThumbnailUrl: spectest.Ptr("x"), PosterArtUrl: spectest.Ptr("x"), DvbiUrl: spectest.Ptr("x"), ReleaseDate: spectest.Ptr("x"), ParentalGuidanceText: spectest.Ptr("x"), RecordingFlag: spectest.Ptr(RecordingFlagBitmap(1 << 0)), SeriesInfo: spectest.Ptr(spec.ValueOf(SeriesInfoStruct{Season: "x", Episode: "x"})), CategoryList: spectest.Ptr([]ProgramCategoryStruct{ProgramCategoryStruct{Category: "x", SubCategory: spectest.Ptr("x")}}), CastList: spectest.Ptr([]ProgramCastStruct{ProgramCastStruct{Name: "x", Role: "x"}}), ExternalIdList: spectest.Ptr([]AdditionalInfoStruct{AdditionalInfoStruct{Name: "x", Value: "x"}})}, spec.DecodeStruct[ProgramStruct])
+		spectest.RoundTrip(t, SeriesInfoStruct{Season: "x", Episode: "x"}, spec.DecodeStruct[SeriesInfoStruct])
+		spectest.RoundTrip(t, AdditionalInfoStruct{Name: "x", Value: "x"}, spec.DecodeStruct[AdditionalInfoStruct])
+		spectest.RoundTripCommand(t, Definition(p), CmdChangeChannel, spec.Request, ChangeChannelRequest{Match: "x"})
+		spectest.RoundTripCommand(t, Definition(p), CmdChangeChannelResponse, spec.Response, ChangeChannelResponse{Status: StatusEnum(0), Data: spectest.Ptr("x")})
+		spectest.RoundTripCommand(t, Definition(p), CmdChangeChannelByNumber, spec.Request, ChangeChannelByNumberRequest{MajorNumber: uint16(1), MinorNumber: uint16(1)})
+		spectest.RoundTripCommand(t, Definition(p), CmdSkipChannel, spec.Request, SkipChannelRequest{Count: int16(1)})
+		spectest.RoundTripCommand(t, Definition(p), CmdGetProgramGuide, spec.Request, GetProgramGuideRequest{StartTime: uint32(1), EndTime: uint32(1), ChannelList: spectest.Ptr([]ChannelInfoStruct{ChannelInfoStruct{MajorNumber: uint16(1), MinorNumber: uint16(1), Name: spectest.Ptr("x"), CallSign: spectest.Ptr("x"), AffiliateCallSign: spectest.Ptr("x"), Identifier: spectest.Ptr("x"), Type: spectest.Ptr(ChannelTypeEnum(0))}}), PageToken: spectest.Ptr(spec.ValueOf(PageTokenStruct{Limit: spectest.Ptr(uint16(1)), After: spectest.Ptr("x"), Before: spectest.Ptr("x")})), RecordingFlag: spectest.Ptr(spec.ValueOf(RecordingFlagBitmap(1 << 0))), ExternalIdList: spectest.Ptr([]AdditionalInfoStruct{AdditionalInfoStruct{Name: "x", Value: "x"}}), Data: spectest.Ptr([]byte{1})})
+		spectest.RoundTripCommand(t, Definition(p), CmdProgramGuideResponse, spec.Response, ProgramGuideResponse{Paging: ChannelPagingStruct{PreviousToken: spectest.Ptr(spec.ValueOf(PageTokenStruct{Limit: spectest.Ptr(uint16(1)), After: spectest.Ptr("x"), Before: spectest.Ptr("x")})), NextToken: spectest.Ptr(spec.ValueOf(PageTokenStruct{Limit: spectest.Ptr(uint16(1)), After: spectest.Ptr("x"), Before: spectest.Ptr("x")}))}, ProgramList: []ProgramStruct{ProgramStruct{Identifier: "x", Channel: ChannelInfoStruct{MajorNumber: uint16(1), MinorNumber: uint16(1), Name: spectest.Ptr("x"), CallSign: spectest.Ptr("x"), AffiliateCallSign: spectest.Ptr("x"), Identifier: spectest.Ptr("x"), Type: spectest.Ptr(ChannelTypeEnum(0))}, StartTime: uint32(1), EndTime: uint32(1), Title: "x", Subtitle: spectest.Ptr("x"), Description: spectest.Ptr("x"), AudioLanguages: spectest.Ptr([]string{"x"}), Ratings: spectest.Ptr([]string{"x"}), ThumbnailUrl: spectest.Ptr("x"), PosterArtUrl: spectest.Ptr("x"), DvbiUrl: spectest.Ptr("x"), ReleaseDate: spectest.Ptr("x"), ParentalGuidanceText: spectest.Ptr("x"), RecordingFlag: spectest.Ptr(RecordingFlagBitmap(1 << 0)), SeriesInfo: spectest.Ptr(spec.ValueOf(SeriesInfoStruct{Season: "x", Episode: "x"})), CategoryList: spectest.Ptr([]ProgramCategoryStruct{ProgramCategoryStruct{Category: "x", SubCategory: spectest.Ptr("x")}}), CastList: spectest.Ptr([]ProgramCastStruct{ProgramCastStruct{Name: "x", Role: "x"}}), ExternalIdList: spectest.Ptr([]AdditionalInfoStruct{AdditionalInfoStruct{Name: "x", Value: "x"}})}}})
+		spectest.RoundTripCommand(t, Definition(p), CmdRecordProgram, spec.Request, RecordProgramRequest{ProgramIdentifier: "x", ShouldRecordSeries: true, ExternalIdList: spectest.Ptr([]AdditionalInfoStruct{AdditionalInfoStruct{Name: "x", Value: "x"}}), Data: spectest.Ptr([]byte{1})})
+		spectest.RoundTripCommand(t, Definition(p), CmdCancelRecordProgram, spec.Request, CancelRecordProgramRequest{ProgramIdentifier: "x", ShouldRecordSeries: true, ExternalIdList: spectest.Ptr([]AdditionalInfoStruct{AdditionalInfoStruct{Name: "x", Value: "x"}}), Data: spectest.Ptr([]byte{1})})
+		spectest.RoundTripAttribute(t, Definition(p), AttrChannelList, spec.List[ChannelInfoStruct]([]ChannelInfoStruct{ChannelInfoStruct{MajorNumber: uint16(1), MinorNumber: uint16(1), Name: spectest.Ptr("x"), CallSign: spectest.Ptr("x"), AffiliateCallSign: spectest.Ptr("x"), Identifier: spectest.Ptr("x"), Type: spectest.Ptr(ChannelTypeEnum(0))}}))
+		spectest.RoundTripAttribute(t, Definition(p), AttrLineup, LineupInfoStruct{OperatorName: "x", LineupName: spectest.Ptr("x"), PostalCode: spectest.Ptr("x"), LineupInfoType: LineupInfoTypeEnum(0)})
+		spectest.RoundTripAttribute(t, Definition(p), AttrCurrentChannel, ChannelInfoStruct{MajorNumber: uint16(1), MinorNumber: uint16(1), Name: spectest.Ptr("x"), CallSign: spectest.Ptr("x"), AffiliateCallSign: spectest.Ptr("x"), Identifier: spectest.Ptr("x"), Type: spectest.Ptr(ChannelTypeEnum(0))})
+	}
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -98,7 +115,7 @@ func TestTypedServer(t *testing.T) {
 	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
 		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
-	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +124,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("the typed server does not hold its server")
 	}
 	// A server of another cluster is refused, never typed as this one.
-	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +167,7 @@ func TestTypedServer(t *testing.T) {
 	stored := sample.AttributeValues()
 	var device State
 	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
-	peer, absent := StateFrom(spectest.WireValues(t, stored))
+	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.7")), stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
 	// FromAttributeValues reads but does not store fails here.

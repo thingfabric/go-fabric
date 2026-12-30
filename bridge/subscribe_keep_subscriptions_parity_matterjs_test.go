@@ -9,6 +9,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/message"
 )
 
@@ -40,7 +41,7 @@ func TestKeepSubscriptionsFalseTearsDownOnlyWithAFabric(t *testing.T) {
 					lookup.subject[datatype.SessionID(sess)] = tc.peer
 				}
 				b.AttachSessionLookup(lookup)
-				mgr := subscription.NewManager(subscription.Config{}, nil)
+				mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 				b.AttachSubscriptionManager(mgr)
 				earlier, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: tc.fabric, PeerNodeID: datatype.NodeID(tc.peer), SessionID: datatype.SessionID(sess), MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{path}})
 				if err != nil {

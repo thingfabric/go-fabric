@@ -22,6 +22,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 
 	core "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
@@ -88,7 +90,7 @@ func newACLTestBridge(t *testing.T, fake *aclStoreFake) *Bridge {
 func newACLTestBridgeNet(t *testing.T, fake *aclStoreFake) (*Bridge, *memnet.Network) {
 	t.Helper()
 	b, nw := newStartedBridgeNet(t)
-	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: fake})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: fake})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
@@ -189,6 +191,9 @@ type fakeReadOnlyDispatcher struct {
 	results []im.ReadResult
 }
 
+// Version implements [im.Dispatcher].
+func (*fakeReadOnlyDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
+
 func (f *fakeReadOnlyDispatcher) Read(_ context.Context, subject contract.Subject, _ im.ConcreteAttributePath) []im.ReadResult {
 	return f.results
 }
@@ -214,7 +219,7 @@ func TestReadAuthorizedResults_NoACLChecker_Denies(t *testing.T) {
 
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x0000000000001111, FabricFiltered: true})
 
-	b := &Bridge{}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 	if got := b.readAuthorizedResults(ctx, fd, path); len(got) != 0 {
 		t.Errorf("readAuthorizedResults: want no result without an ACLChecker, got %+v", got)
 	}
@@ -241,6 +246,9 @@ type grantingDispatcher struct {
 	fakeReadOnlyDispatcher
 	asked []uint8
 }
+
+// Version implements [im.Dispatcher].
+func (*grantingDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *grantingDispatcher) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.Privilege) contract.Status {
 	fabricIndex := subject.Fabric
@@ -272,7 +280,7 @@ func TestReadAuthorizedResults_UnresolvableFabricIsNoAccessingFabric(t *testing.
 	} {
 		d := &grantingDispatcher{fakeReadOnlyDispatcher: fakeReadOnlyDispatcher{results: []im.ReadResult{{Path: path, Status: contract.StatusSuccess}}}}
 		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: tc.fabricIndex, NodeID: 0x0000000000001111, FabricFiltered: true})
-		got := (&Bridge{}).readAuthorizedResults(ctx, d, path)
+		got := (&Bridge{cfg: Config{Version: versiontest.Profile()}}).readAuthorizedResults(ctx, d, path)
 		if len(got) != tc.want {
 			t.Errorf("fabric index %d: %d results, want %d", tc.fabricIndex, len(got), tc.want)
 		}

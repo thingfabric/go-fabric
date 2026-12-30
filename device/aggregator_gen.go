@@ -14,36 +14,36 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// Aggregator device type identity: 0x000E, revision 2.
-const (
-	AggregatorID       datatype.DeviceTypeID = 0x000E
-	AggregatorRevision uint16                = 2
-)
+// AggregatorID is the id of the Aggregator device type.
+const AggregatorID datatype.DeviceTypeID = 0x000E
 
-// AggregatorType returns the Aggregator device type, matter.js's packages/node/src/endpoints/aggregator.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#aggregator. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func AggregatorType() *Type { return typeAggregator.clone() }
+// AggregatorType returns the Aggregator device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/endpoints/aggregator.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#aggregator. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func AggregatorType(p *schema.VersionProfile) *Type { return typeAt(p, AggregatorID) }
 
-// typeAggregator holds [AggregatorType]'s cluster requirements.
-var typeAggregator = Type{
-	ID: AggregatorID, Name: "Aggregator", Revision: AggregatorRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionFullFamily,
-	Conditions: []schema.Condition{schema.ConditionFabricSynchronization},
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0025, Name: "Actions", Conformance: "O",
-			Definition: actionsdef.Definition,
+// typeAggregator is [AggregatorType] in Matter 1.6, 1.7: revision 2.
+func typeAggregator(p *schema.VersionProfile) Type {
+	return Type{
+		ID: AggregatorID, Name: "Aggregator", Revision: 2,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionFullFamily,
+		Conditions: []schema.Condition{schema.ConditionFabricSynchronization},
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0025, Name: "Actions", Conformance: "O",
+				Definition: actionsdef.Definition(p),
+			},
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "O",
+				Definition: identifydef.Definition(p),
+			},
+			{
+				ID: 0x0751, Name: "CommissionerControl", Conformance: "FabricSynchronization",
+				Definition: commissionercontroldef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "O",
-			Definition: identifydef.Definition,
-		},
-		{
-			ID: 0x0751, Name: "CommissionerControl", Conformance: "FabricSynchronization",
-			Definition: commissionercontroldef.Definition,
-		},
-	},
+	}
 }
 
 // Aggregator is an endpoint of the Aggregator device type.

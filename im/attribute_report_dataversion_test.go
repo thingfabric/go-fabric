@@ -11,6 +11,7 @@ package im
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -46,7 +47,7 @@ func TestAttributeReport_DataVersionPresent(t *testing.T) {
 	// Encode via ReportData.MarshalTLV using a trivial valueWriter.
 	rd := ReportData{Reports: []AttributeReport{rep}}
 	enc := tlv.NewEncoder()
-	rd.MarshalTLV(enc, func(e *tlv.Encoder, tag tlv.Tag, v AttributeValue) error {
+	rd.MarshalTLV(enc, versiontest.IM(), func(e *tlv.Encoder, tag tlv.Tag, v AttributeValue) error {
 		e.PutBool(tag, true)
 		return nil // value does not matter for this test
 	})

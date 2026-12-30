@@ -83,6 +83,23 @@ func (m *Manager) SetTransport(t MulticastTransport) {
 	m.senderMu.Unlock()
 }
 
+// SetInteractionModelRevision sets the Interaction Model revision the group
+// requests state: that of the node or controller that sends them, which
+// calls this before it sends. Without one, [Sender.Invoke] and
+// [Sender.Write] fail ([im.ErrNoRevision]).
+func (m *Manager) SetInteractionModelRevision(rev datatype.InteractionModelRevision) {
+	m.senderMu.Lock()
+	m.revision = rev
+	m.senderMu.Unlock()
+}
+
+// interactionModelRevision is what [Manager.SetInteractionModelRevision] set.
+func (m *Manager) interactionModelRevision() datatype.InteractionModelRevision {
+	m.senderMu.Lock()
+	defer m.senderMu.Unlock()
+	return m.revision
+}
+
 // senderKey finds the session a send can go on with (GroupSession.matches,
 // GroupSession.ts:285-291, in the group's bucket, SessionManager.ts:877-879).
 // The operational key is in it because the session id, 16 bits of a hash, may

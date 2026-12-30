@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package accesscontrol
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x001F
 	Name                         = "AccessControl"
-	Revision  uint16             = 3
 )
 
 // Attribute ids.
@@ -78,11 +78,15 @@ const (
 	AccessControlAuxiliaryTypeGroupcast AccessControlAuxiliaryTypeEnum = 1 // M
 )
 
-// AccessControlAuxiliaryTypeEnumDef describes AccessControlAuxiliaryTypeEnum.
-var AccessControlAuxiliaryTypeEnumDef = &spec.Enum{Name: "AccessControlAuxiliaryTypeEnum", Bits: 8, Values: []spec.EnumValue{
+var defAccessControlAuxiliaryTypeEnum = &spec.Enum{Name: "AccessControlAuxiliaryTypeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "System", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Groupcast", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// AccessControlAuxiliaryTypeEnumDef describes AccessControlAuxiliaryTypeEnum in the Matter version of p.
+func AccessControlAuxiliaryTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defAccessControlAuxiliaryTypeEnum, defAccessControlAuxiliaryTypeEnum)
+}
 
 // AccessControlEntryAuthModeEnum is the AccessControlEntryAuthModeEnum enum8.
 type AccessControlEntryAuthModeEnum uint8
@@ -94,12 +98,16 @@ const (
 	AccessControlEntryAuthModeGroup AccessControlEntryAuthModeEnum = 3 // M
 )
 
-// AccessControlEntryAuthModeEnumDef describes AccessControlEntryAuthModeEnum.
-var AccessControlEntryAuthModeEnumDef = &spec.Enum{Name: "AccessControlEntryAuthModeEnum", Bits: 8, Values: []spec.EnumValue{
+var defAccessControlEntryAuthModeEnum = &spec.Enum{Name: "AccessControlEntryAuthModeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 1, Name: "Pase", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Case", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 3, Name: "Group", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// AccessControlEntryAuthModeEnumDef describes AccessControlEntryAuthModeEnum in the Matter version of p.
+func AccessControlEntryAuthModeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defAccessControlEntryAuthModeEnum, defAccessControlEntryAuthModeEnum)
+}
 
 // AccessControlEntryPrivilegeEnum is the AccessControlEntryPrivilegeEnum enum8.
 type AccessControlEntryPrivilegeEnum uint8
@@ -113,14 +121,18 @@ const (
 	AccessControlEntryPrivilegeAdminister AccessControlEntryPrivilegeEnum = 5 // M
 )
 
-// AccessControlEntryPrivilegeEnumDef describes AccessControlEntryPrivilegeEnum.
-var AccessControlEntryPrivilegeEnumDef = &spec.Enum{Name: "AccessControlEntryPrivilegeEnum", Bits: 8, Values: []spec.EnumValue{
+var defAccessControlEntryPrivilegeEnum = &spec.Enum{Name: "AccessControlEntryPrivilegeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 1, Name: "View", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "ProxyView", Conformance: schema.Conformance{Text: "D", Op: schema.ConfDeprecated}},
 	{Value: 3, Name: "Operate", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 4, Name: "Manage", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 5, Name: "Administer", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// AccessControlEntryPrivilegeEnumDef describes AccessControlEntryPrivilegeEnum in the Matter version of p.
+func AccessControlEntryPrivilegeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defAccessControlEntryPrivilegeEnum, defAccessControlEntryPrivilegeEnum)
+}
 
 // AccessControlEntryStruct is the AccessControlEntryStruct struct.
 type AccessControlEntryStruct struct {
@@ -187,15 +199,19 @@ func (v AccessControlEntryStruct) Clone() AccessControlEntryStruct {
 	return c
 }
 
-// AccessControlEntryStructDef describes AccessControlEntryStruct.
-var AccessControlEntryStructDef = &spec.Struct{Name: "AccessControlEntryStruct", Fields: []spec.Field{
-	{ID: 1, Name: "Privilege", Type: spec.Type{Name: "AccessControlEntryPrivilegeEnum", Kind: spec.KindEnum, Bits: 8, Enum: AccessControlEntryPrivilegeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, FabricSensitive: true},
-	{ID: 2, Name: "AuthMode", Type: spec.Type{Name: "AccessControlEntryAuthModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: AccessControlEntryAuthModeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, FabricSensitive: true},
+var defAccessControlEntryStruct = &spec.Struct{Name: "AccessControlEntryStruct", Fields: []spec.Field{
+	{ID: 1, Name: "Privilege", Type: spec.Type{Name: "AccessControlEntryPrivilegeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defAccessControlEntryPrivilegeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, FabricSensitive: true},
+	{ID: 2, Name: "AuthMode", Type: spec.Type{Name: "AccessControlEntryAuthModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defAccessControlEntryAuthModeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, FabricSensitive: true},
 	{ID: 3, Name: "Subjects", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "subject-id", Kind: spec.KindUint, Bits: 64}, FabricSensitive: true}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max subjectsPerAccessControlEntry", Max: &spec.Bound{Ref: "subjectsPerAccessControlEntry"}}, FabricSensitive: true},
-	{ID: 4, Name: "Targets", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AccessControlTargetStruct", Kind: spec.KindStruct, Struct: AccessControlTargetStructDef}, FabricSensitive: true}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max targetsPerAccessControlEntry", Max: &spec.Bound{Ref: "targetsPerAccessControlEntry"}}, FabricSensitive: true},
-	{ID: 5, Name: "AuxiliaryType", Type: spec.Type{Name: "AccessControlAuxiliaryTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: AccessControlAuxiliaryTypeEnumDef}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, FabricSensitive: true},
+	{ID: 4, Name: "Targets", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AccessControlTargetStruct", Kind: spec.KindStruct, Struct: defAccessControlTargetStruct}, FabricSensitive: true}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max targetsPerAccessControlEntry", Max: &spec.Bound{Ref: "targetsPerAccessControlEntry"}}, FabricSensitive: true},
+	{ID: 5, Name: "AuxiliaryType", Type: spec.Type{Name: "AccessControlAuxiliaryTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defAccessControlAuxiliaryTypeEnum}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, FabricSensitive: true},
 	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 }}
+
+// AccessControlEntryStructDef describes AccessControlEntryStruct in the Matter version of p.
+func AccessControlEntryStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defAccessControlEntryStruct, defAccessControlEntryStruct)
+}
 
 // AccessControlTargetStruct is the AccessControlTargetStruct struct.
 type AccessControlTargetStruct struct {
@@ -222,12 +238,16 @@ func (v *AccessControlTargetStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// AccessControlTargetStructDef describes AccessControlTargetStruct.
-var AccessControlTargetStructDef = &spec.Struct{Name: "AccessControlTargetStruct", Fields: []spec.Field{
+var defAccessControlTargetStruct = &spec.Struct{Name: "AccessControlTargetStruct", Fields: []spec.Field{
 	{ID: 0, Name: "Cluster", Type: spec.Type{Name: "cluster-id", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 	{ID: 1, Name: "Endpoint", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 	{ID: 2, Name: "DeviceType", Type: spec.Type{Name: "devtype-id", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 }}
+
+// AccessControlTargetStructDef describes AccessControlTargetStruct in the Matter version of p.
+func AccessControlTargetStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defAccessControlTargetStruct, defAccessControlTargetStruct)
+}
 
 // AccessControlExtensionStruct is the AccessControlExtensionStruct struct.
 type AccessControlExtensionStruct struct {
@@ -267,11 +287,15 @@ func (v AccessControlExtensionStruct) Clone() AccessControlExtensionStruct {
 	return c
 }
 
-// AccessControlExtensionStructDef describes AccessControlExtensionStruct.
-var AccessControlExtensionStructDef = &spec.Struct{Name: "AccessControlExtensionStruct", Fields: []spec.Field{
+var defAccessControlExtensionStruct = &spec.Struct{Name: "AccessControlExtensionStruct", Fields: []spec.Field{
 	{ID: 1, Name: "Data", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 128", Max: &spec.Bound{Int: 128}}, FabricSensitive: true},
 	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 }}
+
+// AccessControlExtensionStructDef describes AccessControlExtensionStruct in the Matter version of p.
+func AccessControlExtensionStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defAccessControlExtensionStruct, defAccessControlExtensionStruct)
+}
 
 // AccessRestrictionEntryStruct is the AccessRestrictionEntryStruct struct.
 type AccessRestrictionEntryStruct struct {
@@ -317,13 +341,17 @@ func (v AccessRestrictionEntryStruct) Clone() AccessRestrictionEntryStruct {
 	return c
 }
 
-// AccessRestrictionEntryStructDef describes AccessRestrictionEntryStruct.
-var AccessRestrictionEntryStructDef = &spec.Struct{Name: "AccessRestrictionEntryStruct", Fields: []spec.Field{
+var defAccessRestrictionEntryStruct = &spec.Struct{Name: "AccessRestrictionEntryStruct", Fields: []spec.Field{
 	{ID: 0, Name: "Endpoint", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, FabricSensitive: true},
 	{ID: 1, Name: "Cluster", Type: spec.Type{Name: "cluster-id", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, FabricSensitive: true},
-	{ID: 2, Name: "Restrictions", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AccessRestrictionStruct", Kind: spec.KindStruct, Struct: AccessRestrictionStructDef}, FabricSensitive: true}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}, FabricSensitive: true},
+	{ID: 2, Name: "Restrictions", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AccessRestrictionStruct", Kind: spec.KindStruct, Struct: defAccessRestrictionStruct}, FabricSensitive: true}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}, FabricSensitive: true},
 	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 }}
+
+// AccessRestrictionEntryStructDef describes AccessRestrictionEntryStruct in the Matter version of p.
+func AccessRestrictionEntryStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defAccessRestrictionEntryStruct, defAccessRestrictionEntryStruct)
+}
 
 // AccessRestrictionStruct is the AccessRestrictionStruct struct.
 type AccessRestrictionStruct struct {
@@ -347,11 +375,15 @@ func (v *AccessRestrictionStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// AccessRestrictionStructDef describes AccessRestrictionStruct.
-var AccessRestrictionStructDef = &spec.Struct{Name: "AccessRestrictionStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Type", Type: spec.Type{Name: "AccessRestrictionTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: AccessRestrictionTypeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+var defAccessRestrictionStruct = &spec.Struct{Name: "AccessRestrictionStruct", Fields: []spec.Field{
+	{ID: 0, Name: "Type", Type: spec.Type{Name: "AccessRestrictionTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defAccessRestrictionTypeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "Id", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 }}
+
+// AccessRestrictionStructDef describes AccessRestrictionStruct in the Matter version of p.
+func AccessRestrictionStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defAccessRestrictionStruct, defAccessRestrictionStruct)
+}
 
 // AccessRestrictionTypeEnum is the AccessRestrictionTypeEnum enum8.
 type AccessRestrictionTypeEnum uint8
@@ -364,13 +396,17 @@ const (
 	AccessRestrictionTypeEventForbidden           AccessRestrictionTypeEnum = 3 // M
 )
 
-// AccessRestrictionTypeEnumDef describes AccessRestrictionTypeEnum.
-var AccessRestrictionTypeEnumDef = &spec.Enum{Name: "AccessRestrictionTypeEnum", Bits: 8, Values: []spec.EnumValue{
+var defAccessRestrictionTypeEnum = &spec.Enum{Name: "AccessRestrictionTypeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "AttributeAccessForbidden", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "AttributeWriteForbidden", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "CommandForbidden", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 3, Name: "EventForbidden", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// AccessRestrictionTypeEnumDef describes AccessRestrictionTypeEnum in the Matter version of p.
+func AccessRestrictionTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defAccessRestrictionTypeEnum, defAccessRestrictionTypeEnum)
+}
 
 // ChangeTypeEnum is the ChangeTypeEnum enum8.
 type ChangeTypeEnum uint8
@@ -382,12 +418,16 @@ const (
 	ChangeTypeRemoved ChangeTypeEnum = 2 // M
 )
 
-// ChangeTypeEnumDef describes ChangeTypeEnum.
-var ChangeTypeEnumDef = &spec.Enum{Name: "ChangeTypeEnum", Bits: 8, Values: []spec.EnumValue{
+var defChangeTypeEnum = &spec.Enum{Name: "ChangeTypeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Changed", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Added", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Removed", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ChangeTypeEnumDef describes ChangeTypeEnum in the Matter version of p.
+func ChangeTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defChangeTypeEnum, defChangeTypeEnum)
+}
 
 // CommissioningAccessRestrictionEntryStruct is the CommissioningAccessRestrictionEntryStruct struct.
 type CommissioningAccessRestrictionEntryStruct struct {
@@ -430,12 +470,16 @@ func (v CommissioningAccessRestrictionEntryStruct) Clone() CommissioningAccessRe
 	return c
 }
 
-// CommissioningAccessRestrictionEntryStructDef describes CommissioningAccessRestrictionEntryStruct.
-var CommissioningAccessRestrictionEntryStructDef = &spec.Struct{Name: "CommissioningAccessRestrictionEntryStruct", Fields: []spec.Field{
+var defCommissioningAccessRestrictionEntryStruct = &spec.Struct{Name: "CommissioningAccessRestrictionEntryStruct", Fields: []spec.Field{
 	{ID: 0, Name: "Endpoint", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "Cluster", Type: spec.Type{Name: "cluster-id", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 2, Name: "Restrictions", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AccessRestrictionStruct", Kind: spec.KindStruct, Struct: AccessRestrictionStructDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
+	{ID: 2, Name: "Restrictions", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AccessRestrictionStruct", Kind: spec.KindStruct, Struct: defAccessRestrictionStruct}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 }}
+
+// CommissioningAccessRestrictionEntryStructDef describes CommissioningAccessRestrictionEntryStruct in the Matter version of p.
+func CommissioningAccessRestrictionEntryStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defCommissioningAccessRestrictionEntryStruct, defCommissioningAccessRestrictionEntryStruct)
+}
 
 // ReviewFabricRestrictionsRequest is the ReviewFabricRestrictions command payload.
 type ReviewFabricRestrictionsRequest struct {
@@ -720,9 +764,8 @@ func decodeAttrAuxiliaryAcl(n spec.Node) (any, error) {
 	return spec.List[AccessControlEntryStruct](v), err
 }
 
-// Definition is the AccessControl cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 3,
 	Features: []spec.Feature{
 		{Name: "EXTS", Title: "Extension", Bit: 0, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 		{Name: "MNGD", Title: "ManagedDevice", Bit: 1, Conformance: schema.Conformance{Text: "desc", Op: schema.ConfDesc}},
@@ -731,7 +774,7 @@ var Definition = &spec.Cluster{
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrAcl, Name: "Acl",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AccessControlEntryStruct", Kind: spec.KindStruct, Struct: AccessControlEntryStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AccessControlEntryStruct", Kind: spec.KindStruct, Struct: defAccessControlEntryStruct}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister, Fabric: spec.FabricScoped},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
@@ -739,7 +782,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrExtension, Name: "Extension",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AccessControlExtensionStruct", Kind: spec.KindStruct, Struct: AccessControlExtensionStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AccessControlExtensionStruct", Kind: spec.KindStruct, Struct: defAccessControlExtensionStruct}}},
 			Conformance: schema.Conformance{Text: "EXTS", Op: schema.ConfName, Name: "EXTS"},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister, Fabric: spec.FabricScoped},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
@@ -771,7 +814,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrCommissioningArl, Name: "CommissioningArl",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CommissioningAccessRestrictionEntryStruct", Kind: spec.KindStruct, Struct: CommissioningAccessRestrictionEntryStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CommissioningAccessRestrictionEntryStruct", Kind: spec.KindStruct, Struct: defCommissioningAccessRestrictionEntryStruct}}},
 			Conformance: schema.Conformance{Text: "MNGD", Op: schema.ConfName, Name: "MNGD"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -780,7 +823,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrArl, Name: "Arl",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AccessRestrictionEntryStruct", Kind: spec.KindStruct, Struct: AccessRestrictionEntryStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AccessRestrictionEntryStruct", Kind: spec.KindStruct, Struct: defAccessRestrictionEntryStruct}}},
 			Conformance: schema.Conformance{Text: "MNGD", Op: schema.ConfName, Name: "MNGD"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView, Fabric: spec.FabricScoped},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
@@ -788,7 +831,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrAuxiliaryAcl, Name: "AuxiliaryAcl",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AccessControlEntryStruct", Kind: spec.KindStruct, Struct: AccessControlEntryStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AccessControlEntryStruct", Kind: spec.KindStruct, Struct: defAccessControlEntryStruct}}},
 			Conformance: schema.Conformance{Text: "AUX", Op: schema.ConfName, Name: "AUX"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister, Fabric: spec.FabricScoped},
 			Quality:     spec.Quality{ChangesOmitted: true},
@@ -803,7 +846,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "MNGD", Op: schema.ConfName, Name: "MNGD"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Arl", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CommissioningAccessRestrictionEntryStruct", Kind: spec.KindStruct, Struct: CommissioningAccessRestrictionEntryStructDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 0, Name: "Arl", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CommissioningAccessRestrictionEntryStruct", Kind: spec.KindStruct, Struct: defCommissioningAccessRestrictionEntryStruct}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Decode: decodeReviewFabricRestrictionsRequest,
 		},
@@ -825,8 +868,8 @@ var Definition = &spec.Cluster{
 			Fields: []spec.Field{
 				{ID: 1, Name: "AdminNodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "desc", Desc: true}, FabricSensitive: true},
 				{ID: 2, Name: "AdminPasscodeId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "desc", Desc: true}, FabricSensitive: true},
-				{ID: 3, Name: "ChangeType", Type: spec.Type{Name: "ChangeTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: ChangeTypeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, FabricSensitive: true},
-				{ID: 4, Name: "LatestValue", Type: spec.Type{Name: "AccessControlEntryStruct", Kind: spec.KindStruct, Struct: AccessControlEntryStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, FabricSensitive: true},
+				{ID: 3, Name: "ChangeType", Type: spec.Type{Name: "ChangeTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defChangeTypeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, FabricSensitive: true},
+				{ID: 4, Name: "LatestValue", Type: spec.Type{Name: "AccessControlEntryStruct", Kind: spec.KindStruct, Struct: defAccessControlEntryStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, FabricSensitive: true},
 				{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 			},
 			Decode: decodeAccessControlEntryChangedEvent,
@@ -838,8 +881,8 @@ var Definition = &spec.Cluster{
 			Fields: []spec.Field{
 				{ID: 1, Name: "AdminNodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "desc", Desc: true}, FabricSensitive: true},
 				{ID: 2, Name: "AdminPasscodeId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "desc", Desc: true}, FabricSensitive: true},
-				{ID: 3, Name: "ChangeType", Type: spec.Type{Name: "ChangeTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: ChangeTypeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, FabricSensitive: true},
-				{ID: 4, Name: "LatestValue", Type: spec.Type{Name: "AccessControlExtensionStruct", Kind: spec.KindStruct, Struct: AccessControlExtensionStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, FabricSensitive: true},
+				{ID: 3, Name: "ChangeType", Type: spec.Type{Name: "ChangeTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defChangeTypeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, FabricSensitive: true},
+				{ID: 4, Name: "LatestValue", Type: spec.Type{Name: "AccessControlExtensionStruct", Kind: spec.KindStruct, Struct: defAccessControlExtensionStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, FabricSensitive: true},
 				{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 			},
 			Decode: decodeAccessControlExtensionChangedEvent,
@@ -869,4 +912,19 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the AccessControl cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		at = atV1_6
+	case "1.7":
+		at = atV1_7
+	}
+	return at
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

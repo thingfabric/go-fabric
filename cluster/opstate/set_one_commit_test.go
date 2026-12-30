@@ -12,6 +12,7 @@ import (
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestSetIsOneCommit: one host SetAttributes that changes several of
@@ -37,6 +38,7 @@ func TestSetIsOneCommit(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			srv, err := opstate.NewOperationalState(opstate.Config{
+				Version:    versiontest.Profile(),
 				States:     []opstate.StateEntry{{ID: opstate.StateStopped}, {ID: opstate.StateRunning}, {ID: opstate.StateError}},
 				State:      opstate.StateRunning,
 				Attributes: []datatype.AttributeID{opdef.AttrCountdownTime},

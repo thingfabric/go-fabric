@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // The command sides of cluster/core read the accessing fabric through
@@ -99,7 +100,7 @@ func TestArmFailSafeRefusesASubjectThatIsNoPeer(t *testing.T) {
 // subject's CSRRequest is served and its UpdateNOC CSR is INVALID_COMMAND.
 func TestOpcredsFailSafeCommandsOfASubjectThatIsNoPeer(t *testing.T) {
 	t.Parallel()
-	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), SupportedFabrics: 5, FailSafe: core.FixedFailSafe(0, true)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: newFakeStore(), SupportedFabrics: 5, FailSafe: core.FixedFailSafe(0, true)})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/light"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // countingScenes is an onoff.Scenes that counts the invalidations.
@@ -60,7 +61,7 @@ func TestParityMatterJS_ColorControlInvalidatesScenes(t *testing.T) {
 	}
 	for _, on := range []bool{true, false} {
 		sc := &countingScenes{}
-		srv := mustServer(light.New(light.Config{Features: allColorFeatures, OnOff: &onOff{on: on}}))
+		srv := mustServer(light.New(light.Config{Version: versiontest.Profile(), Features: allColorFeatures, OnOff: &onOff{on: on}}))
 		if srv.MatterInvalidatesScenes() {
 			t.Fatal("invalidates scenes without a scenes port")
 		}

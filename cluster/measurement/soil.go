@@ -13,13 +13,15 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // --- SoilMeasurement (0x0430) ------------------------------------------
 
 // soilInst serves the definition's two mandatory attributes; the cluster
 // has no features, no optional attributes, commands or events.
-var soilInst = mustInstance(soildef.Definition, specserver.Selection{})
+var soilInst = derived(soildef.Definition, specserver.Selection{})
 
 // SoilMoistureSource is the read surface of a soil moisture sensor: the
 // reading in percent ([contract.FloatMeasurementSource], class
@@ -87,6 +89,9 @@ var (
 // SoilMeasurementConfig carries the construction parameters of
 // [NewSoilMeasurement].
 type SoilMeasurementConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Source is the reading the server projects, with the limits it
 	// states.
 	Source SoilMoistureSource
@@ -95,11 +100,18 @@ type SoilMeasurementConfig struct {
 // NewSoilMeasurement constructs a SoilMeasurementServer backed by
 // cfg.Source, with the limits it states; [ErrNoSource] without one.
 func NewSoilMeasurement(cfg SoilMeasurementConfig) (*SoilMeasurementServer, error) {
+	if err := versiondef.Check(cfg.Version, "measurement.SoilMeasurementConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Source == nil {
 		return nil, ErrNoSource
 	}
+	surface, err := boundServer(cfg.Version, soilInst, soildef.AttrSoilMoistureMeasuredValue)
+	if err != nil {
+		return nil, err
+	}
 	return &SoilMeasurementServer{
-		readOnly: readOnlyServer(soilInst, soildef.AttrSoilMoistureMeasuredValue),
+		readOnly: surface,
 		src:      cfg.Source, limits: cfg.Source.MatterSoilMoistureLimits(),
 	}, nil
 }
@@ -122,7 +134,7 @@ func (s *SoilMeasurementServer) MatterRead(ctx context.Context, attrID datatype.
 		}
 		return nil, true
 	case spec.AttrFeatureMap, spec.AttrClusterRevision:
-		return soilInst.ReadGlobal(attrID)
+		return s.elements.ReadGlobal(attrID)
 	}
 	return nil, false
 }
@@ -183,12 +195,12 @@ func (s *SoilMeasurementServer) MatterDescribe() contract.ClusterDescription {
 // soilServer is the materialiser of [contract.MeasurementSoilMoisture]: a
 // src without the limits is not a soil sensor this server can describe,
 // and mounts nothing.
-func soilServer(src any, _ contract.MeasurementContext) []contract.ClusterServer {
+func soilServer(src any, mc contract.MeasurementContext) []contract.ClusterServer {
 	s, ok := src.(SoilMoistureSource)
 	if !ok {
 		return nil
 	}
-	srv, err := NewSoilMeasurement(SoilMeasurementConfig{Source: s})
+	srv, err := NewSoilMeasurement(SoilMeasurementConfig{Version: version(mc), Source: s})
 	if err != nil {
 		return nil
 	}

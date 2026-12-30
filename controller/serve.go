@@ -134,13 +134,14 @@ func (c *Controller) composeTree(cfg Config, log *slog.Logger) error {
 	parts := []datatype.EndpointNumber{}
 	if cfg.Camera != nil {
 		requestor, err := camera.NewRequestor(camera.RequestorConfig{
-			Port: cameraPort{s: s, ring: c.diagRing}, Clock: cfg.Clock, Logger: log.With(slog.Int("endpoint", int(CameraControllerEndpoint))),
+			Version: c.version,
+			Port:    cameraPort{s: s, ring: c.diagRing}, Clock: cfg.Clock, Logger: log.With(slog.Int("endpoint", int(CameraControllerEndpoint))),
 		})
 		if err != nil {
 			return err
 		}
 		s.requestor = requestor
-		ep, err := bareEndpoint(CameraControllerEndpoint, datatype.DeviceTypeID(0x0147), requestor)
+		ep, err := bareEndpoint(c.version, CameraControllerEndpoint, datatype.DeviceTypeID(0x0147), requestor)
 		if err != nil {
 			return err
 		}
@@ -148,19 +149,19 @@ func (c *Controller) composeTree(cfg Config, log *slog.Logger) error {
 		parts = append(parts, CameraControllerEndpoint)
 	}
 	if c.otaProvider != nil {
-		ep, err := bareEndpoint(OTAProviderEndpoint, datatype.DeviceTypeID(0x0014), c.otaProvider.server)
+		ep, err := bareEndpoint(c.version, OTAProviderEndpoint, datatype.DeviceTypeID(0x0014), c.otaProvider.server)
 		if err != nil {
 			return err
 		}
 		endpoints = append(endpoints, ep)
 		parts = append(parts, OTAProviderEndpoint)
 	}
-	root, err := bareEndpoint(0, datatype.DeviceTypeID(0x0016))
+	root, err := bareEndpoint(c.version, 0, datatype.DeviceTypeID(0x0016))
 	if err != nil {
 		return err
 	}
 	rootDescriptor(root).SetPartsList(parts)
-	s.topology = &endpoint.Topology{Endpoints: append([]*endpoint.Endpoint{root}, endpoints...), VendorID: c.fabric.RootVendorID}
+	s.topology = &endpoint.Topology{Version: c.version, Endpoints: append([]*endpoint.Endpoint{root}, endpoints...), VendorID: c.fabric.RootVendorID}
 	s.dispatcher = endpoint.NewTopologyDispatcher(s.topology)
 	s.dispatcher.SetACLLister(servedACL{c: c, s: s, ota: c.otaProvider != nil})
 	// The tree's server takes the protocol from the registry's report-only
@@ -190,22 +191,22 @@ func (c *Controller) composeTree(cfg Config, log *slog.Logger) error {
 }
 
 // bareEndpoint lists one endpoint of the tree: its Descriptor (device
-// type at the snapshot's revision, the server list of what it serves) and
+// type at the version's revision, the server list of what it serves) and
 // the servers themselves, published as its attached set.
-func bareEndpoint(id datatype.EndpointNumber, deviceType datatype.DeviceTypeID, servers ...contract.ClusterServer) (*endpoint.Endpoint, error) {
-	rev, ok := schema.DeviceTypeRevision(deviceType)
+func bareEndpoint(version *schema.VersionProfile, id datatype.EndpointNumber, deviceType datatype.DeviceTypeID, servers ...contract.ClusterServer) (*endpoint.Endpoint, error) {
+	rev, ok := version.DeviceTypeRevision(deviceType)
 	if !ok {
-		return nil, fmt.Errorf("controller: device type 0x%04X is not in the snapshot", uint32(deviceType))
+		return nil, fmt.Errorf("controller: device type 0x%04X is not in the Matter version", uint32(deviceType))
 	}
 	serverList := []datatype.ClusterID{descdef.ClusterID}
 	for _, srv := range servers {
 		serverList = append(serverList, srv.MatterDescribe().ID)
 	}
-	desc, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: deviceType, Revision: rev}}, ServerList: serverList})
+	desc, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{Version: version, DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: deviceType, Revision: rev}}, ServerList: serverList})
 	if err != nil {
 		return nil, err
 	}
-	ep := &endpoint.Endpoint{ID: id, DeviceType: deviceType, Reachable: true} //nolint:gosec // a device type id of the snapshot
+	ep := &endpoint.Endpoint{ID: id, DeviceType: deviceType, Reachable: true, Version: version} //nolint:gosec // a device type id of the snapshot
 	ep.PublishClusterServers(append([]contract.ClusterServer{desc}, servers...))
 	return ep, nil
 }

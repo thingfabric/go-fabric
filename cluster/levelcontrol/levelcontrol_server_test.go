@@ -18,7 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/schema"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -165,7 +165,7 @@ func decodeByDefinition(t *testing.T, cmd datatype.CommandID, payload []byte) an
 	if err != nil {
 		t.Fatal(err)
 	}
-	fields, err := lvldef.Definition.Command(cmd, spec.Request).DecodeRequest(n)
+	fields, err := lvldef.Definition(versiontest.Profile()).Command(cmd, spec.Request).DecodeRequest(n)
 	if err != nil {
 		t.Fatalf("decode 0x%02X: %v", cmd, err)
 	}
@@ -194,7 +194,7 @@ func wantStatus(t *testing.T, err error, want contract.Status) {
 func TestAttributesReadBackWhatThePortReports(t *testing.T) {
 	t.Parallel()
 
-	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: observedHost(), Features: lvldef.FeatureOnOff}))
+	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Version: versiontest.Profile(), Source: observedHost(), Features: lvldef.FeatureOnOff}))
 
 	tests := []struct {
 		name   string
@@ -240,7 +240,7 @@ func TestAttributesReadBackWhatThePortReports(t *testing.T) {
 func TestUnobservedQualityXAttributesReadAsNull(t *testing.T) {
 	t.Parallel()
 
-	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: &fakeHost{}}))
+	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Version: versiontest.Profile(), Source: &fakeHost{}}))
 	for _, attrID := range []datatype.AttributeID{lvldef.AttrCurrentLevel, lvldef.AttrOnLevel} {
 		got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 		if !ok {
@@ -257,7 +257,7 @@ func TestUnobservedQualityXAttributesReadAsNull(t *testing.T) {
 func TestUnservedAttributesAreNotResolved(t *testing.T) {
 	t.Parallel()
 
-	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: observedHost()}))
+	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Version: versiontest.Profile(), Source: observedHost()}))
 	// RemainingTime (LT), CurrentFrequency (FQ), OnOffTransitionTime (O),
 	// DefaultMoveRate (O), StartUpCurrentLevel (LT). MinLevel / MaxLevel
 	// are served — see TestMinAndMaxLevelAreServed.
@@ -274,7 +274,7 @@ func TestUnservedAttributesAreNotResolved(t *testing.T) {
 // and 254.
 func TestMinAndMaxLevelAreServed(t *testing.T) {
 	t.Parallel()
-	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: observedHost()}))
+	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Version: versiontest.Profile(), Source: observedHost()}))
 	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrMinLevel); !ok || v != lvldef.LevelMin {
 		t.Errorf("MinLevel = %v, %v; want %d", v, ok, lvldef.LevelMin)
 	}
@@ -350,7 +350,7 @@ func TestEveryCommandReachesThePort(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			host := observedHost()
-			srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: host}))
+			srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Version: versiontest.Profile(), Source: host}))
 			reports := countChanges(t, srv)
 			before := currentLevel(srv)
 
@@ -472,7 +472,7 @@ func TestRawPayloadGoesThroughTheWireDecoders(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			host := observedHost()
-			srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: host}))
+			srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Version: versiontest.Profile(), Source: host}))
 			if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.cmdID, decodeByDefinition(t, tc.cmdID, buildPayload(t, tc.build))); err != nil {
 				t.Fatalf("MatterInvoke: %v", err)
 			}
@@ -520,7 +520,7 @@ func TestHostRefusalIsNotSuccess(t *testing.T) {
 			t.Parallel()
 			host := observedHost()
 			host.refuse = refusal
-			srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: host}))
+			srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Version: versiontest.Profile(), Source: host}))
 			reports := countChanges(t, srv)
 			before := currentLevel(srv)
 
@@ -543,7 +543,7 @@ func TestHostRefusalIsNotSuccess(t *testing.T) {
 func TestNoHostPortIsNotSuccess(t *testing.T) {
 	t.Parallel()
 
-	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{}))
+	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Version: versiontest.Profile()}))
 	if _, err := srv.MatterInvoke(
 		context.Background(), lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 1, TransitionTime: spec.NullOf[uint16]()},
 	); specserver.StatusOf(err) != contract.StatusFailure {
@@ -562,7 +562,7 @@ func TestDeviceSideChangeIsReported(t *testing.T) {
 	t.Parallel()
 
 	host := observedHost()
-	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: host}))
+	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Version: versiontest.Profile(), Source: host}))
 
 	var fired int
 	unsubscribe := srv.OnMatterValueChanged(func(context.Context) { fired++ })
@@ -620,7 +620,7 @@ func TestHandOffCommandReportsTheMoveOnce(t *testing.T) {
 			t.Run(fmt.Sprintf("notifies=%v scene=%v", notifies, scene), func(t *testing.T) {
 				t.Parallel()
 				host := movingHost{observedHost(), notifies}
-				srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: host}))
+				srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Version: versiontest.Profile(), Source: host}))
 				fired := 0
 				defer srv.OnMatterValueChanged(func(context.Context) { fired++ })()
 				reports := countChanges(t, srv)
@@ -712,7 +712,7 @@ func TestHandOffCommandReportsEveryLevelOnItsOwn(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			host := observedHost()
-			srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: tc.src(host)}))
+			srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Version: versiontest.Profile(), Source: tc.src(host)}))
 			if got := currentLevel(srv); got != uint8(128) {
 				t.Fatalf("CurrentLevel %v before the command, want 128", got)
 			}
@@ -741,7 +741,7 @@ func TestHandOffCommandReportsEveryLevelOnItsOwn(t *testing.T) {
 func TestChangeNotifierIsOptional(t *testing.T) {
 	t.Parallel()
 
-	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: silentHost{observedHost()}}))
+	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Version: versiontest.Profile(), Source: silentHost{observedHost()}}))
 	unsubscribe := srv.OnMatterValueChanged(func(context.Context) { t.Error("a silent port fired a change") })
 	if unsubscribe == nil {
 		t.Fatal("OnMatterValueChanged returned a nil unsubscribe")
@@ -762,7 +762,7 @@ func TestWritesReachThePort(t *testing.T) {
 	t.Run("Options", func(t *testing.T) {
 		t.Parallel()
 		host := observedHost()
-		srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: host}))
+		srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Version: versiontest.Profile(), Source: host}))
 		e := serve(t, srv)
 		before := e.version()
 		// The host starts with ExecuteIfOff; the write clears it.
@@ -780,7 +780,7 @@ func TestWritesReachThePort(t *testing.T) {
 	t.Run("OnLevel", func(t *testing.T) {
 		t.Parallel()
 		host := observedHost()
-		srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: host}))
+		srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Version: versiontest.Profile(), Source: host}))
 		if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrOnLevel, uint64(64)); err != nil {
 			t.Fatalf("MatterWrite(OnLevel): %v", err)
 		}
@@ -859,7 +859,7 @@ func TestRejectedPayloadsCarryTheRightStatus(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			host := observedHost()
-			srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: host}))
+			srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Version: versiontest.Profile(), Source: host}))
 			_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.cmdID, forCommand(tc.cmdID, tc.fields))
 			wantStatus(t, err, tc.want)
 			if len(host.calls) != 0 {
@@ -917,7 +917,7 @@ func TestWriteStatuses(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			host := observedHost()
-			srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: host}))
+			srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Version: versiontest.Profile(), Source: host}))
 			wantStatus(t, func() error {
 				_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.attrID, tc.value)
 				return err
@@ -934,7 +934,7 @@ func TestWriteStatuses(t *testing.T) {
 func TestUnknownCommandIsUnsupported(t *testing.T) {
 	t.Parallel()
 
-	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: observedHost()}))
+	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Version: versiontest.Profile(), Source: observedHost()}))
 	// 0x8 is MoveToClosestFrequency, which carries conformance "FQ".
 	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x08, forCommand(0x08, nil))
 	if specserver.StatusOf(err) != contract.StatusUnsupportedCommand {
@@ -981,7 +981,7 @@ func TestEffectiveOptions(t *testing.T) {
 func TestSurfaceLists(t *testing.T) {
 	t.Parallel()
 
-	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: observedHost()}))
+	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Version: versiontest.Profile(), Source: observedHost()}))
 
 	wantAttrs := []datatype.AttributeID{lvldef.AttrCurrentLevel, lvldef.AttrMinLevel, lvldef.AttrMaxLevel, lvldef.AttrOptions, lvldef.AttrOnLevel}
 	if got := srv.MatterDescribe().Attributes; !reflect.DeepEqual(got, wantAttrs) {
@@ -1001,7 +1001,7 @@ func TestSurfaceLists(t *testing.T) {
 	if got := srv.MatterDescribe().ID; got != 0x0008 {
 		t.Errorf("description ID = 0x%04X, want 0x0008", got)
 	}
-	if got := levelcontrol.Revision(); got != snapshotRevision(lvldef.ClusterID) {
+	if got := lvldef.Definition(versiontest.Profile()).Revision; got != snapshotRevision(lvldef.ClusterID) {
 		t.Errorf("Revision() = %d, want the snapshot's %d", got, snapshotRevision(lvldef.ClusterID))
 	}
 }
@@ -1019,6 +1019,7 @@ func TestReportsOnlyAChange(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	lvl := uint8(100)
 	srv, err := levelcontrol.New(levelcontrol.HeldConfig{
+		Version:  versiontest.Profile(),
 		Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, CurrentLevel: &lvl,
 		OnOff: offSwitch{},
 	})
@@ -1096,6 +1097,6 @@ func (offSwitch) SetOnOff(context.Context, bool) error { return nil }
 // snapshotRevision is the cluster's revision in the generated schema
 // snapshot, 0 for a cluster it does not hold.
 func snapshotRevision(id datatype.ClusterID) uint16 {
-	rev, _ := schema.ClusterRevision(id)
+	rev, _ := versiontest.Profile().ClusterRevision(id)
 	return rev
 }

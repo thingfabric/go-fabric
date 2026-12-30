@@ -202,6 +202,12 @@ the same two mechanisms CHIP's own example apps take (`control.go`):
   when the daemon starts, as chip's Linux driver does. Without the flag
   the composition is unchanged.
 
+- `--matter-version 1.6|1.7` names the Matter version the node and every
+  device serve; without it the daemon serves 1.6. It is this example's way of
+  leaving the choice to its operator: the module has no default, and the list
+  the flag takes is `surface.Versions`. 1.7 is a preview. The same `--db` can
+  be started at another version: fabrics, endpoint numbers and settings stay,
+  and the node raises its ConfigurationVersion, so controllers read it again.
 - `--custom-flow N` states the commissioning flow in the onboarding
   payload (`node.Commissioning.Flow`): 0 Standard (the default), 1
   User-Intent, 2 Custom; flows 1 and 2 print the long manual code with
@@ -264,7 +270,10 @@ the same two mechanisms CHIP's own example apps take (`control.go`):
   content app (catalog vendor 123, `exampleid`, setup PIN `34567890`),
   whose ApplicationBasic.Status the player's LaunchApp, HideApp and StopApp
   move. The app pipe's `{"Name": "MediaPlaybackState", "Operation":
-  "Playing"|"Paused"|"NotPlaying"|"Buffering"}` moves the transport.
+  "Playing"|"Paused"|"NotPlaying"|"Buffering"}` moves the transport, and
+  `{"Name": "MediaPlayContent", "Content": "show"|"music"}` starts one of
+  two contents. At Matter 1.7 each has its own AvailableCommands and
+  ContentInfo; at 1.6, which has neither attribute, only the transport moves.
   Nothing plays: a product's host implements the `cluster/media` ports
   over its own player. The player's Messages (`messages.go`) presents a
   message at its StartTime and completes it when its Duration is over, as

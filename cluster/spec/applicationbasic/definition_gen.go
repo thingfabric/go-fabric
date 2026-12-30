@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package applicationbasic
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x050D
 	Name                         = "ApplicationBasic"
-	Revision  uint16             = 1
 )
 
 // Attribute ids.
@@ -50,13 +50,17 @@ const (
 	ApplicationStatusActiveVisibleNotFocus ApplicationStatusEnum = 3 // M
 )
 
-// ApplicationStatusEnumDef describes ApplicationStatusEnum.
-var ApplicationStatusEnumDef = &spec.Enum{Name: "ApplicationStatusEnum", Bits: 8, Values: []spec.EnumValue{
+var defApplicationStatusEnum = &spec.Enum{Name: "ApplicationStatusEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Stopped", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "ActiveVisibleFocus", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "ActiveHidden", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 3, Name: "ActiveVisibleNotFocus", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ApplicationStatusEnumDef describes ApplicationStatusEnum in the Matter version of p.
+func ApplicationStatusEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defApplicationStatusEnum, defApplicationStatusEnum)
+}
 
 // ApplicationStruct is the ApplicationStruct struct.
 type ApplicationStruct struct {
@@ -80,19 +84,22 @@ func (v *ApplicationStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// ApplicationStructDef describes ApplicationStruct.
-var ApplicationStructDef = &spec.Struct{Name: "ApplicationStruct", Fields: []spec.Field{
+var defApplicationStruct = &spec.Struct{Name: "ApplicationStruct", Fields: []spec.Field{
 	{ID: 0, Name: "CatalogVendorId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "ApplicationId", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ApplicationStructDef describes ApplicationStruct in the Matter version of p.
+func ApplicationStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defApplicationStruct, defApplicationStruct)
+}
 
 func decodeAttrApplication(n spec.Node) (any, error) {
 	return spec.DecodeStruct[ApplicationStruct](n)
 }
 
-// Definition is the ApplicationBasic cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 1,
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrVendorName, Name: "VendorName",
@@ -126,7 +133,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrApplication, Name: "Application",
-			Type:        spec.Type{Name: "ApplicationStruct", Kind: spec.KindStruct, Struct: ApplicationStructDef},
+			Type:        spec.Type{Name: "ApplicationStruct", Kind: spec.KindStruct, Struct: defApplicationStruct},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -135,7 +142,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrStatus, Name: "Status",
-			Type:        spec.Type{Name: "ApplicationStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: ApplicationStatusEnumDef},
+			Type:        spec.Type{Name: "ApplicationStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: defApplicationStatusEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
@@ -158,4 +165,19 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the ApplicationBasic cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		at = atV1_6
+	case "1.7":
+		at = atV1_7
+	}
+	return at
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

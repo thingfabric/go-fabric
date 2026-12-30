@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -75,7 +76,7 @@ func minimalACLEntry(fabricIndex datatype.FabricIndex) mstore.ACLEntry {
 // newAccessControl builds an AccessControl with a no-error fake store.
 func newAccessControl(t *testing.T) *core.AccessControl {
 	t.Helper()
-	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: &fakeACLStore{}})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: &fakeACLStore{}})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
@@ -93,7 +94,7 @@ func writeACL(ac *core.AccessControl, entries []acldef.AccessControlEntryStruct)
 // ACL snapshots).
 func newAccessControlWithStore(t *testing.T, s core.ACLStoreFacade) *core.AccessControl {
 	t.Helper()
-	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: s})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: s})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
@@ -591,7 +592,7 @@ func TestAccessControl_FabricScopedRead_ReturnsCallerFabricACL(t *testing.T) {
 			{FabricIndex: 2, Privilege: 5, AuthMode: 2, Subjects: []uint64{0xBEEF}},
 		},
 	}
-	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: storeFake})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: storeFake})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
@@ -663,7 +664,7 @@ func TestAccessControl_ACLWrite_FabricFromContext(t *testing.T) {
 
 	const sessionFabric datatype.FabricIndex = 4 // the CASE session's fabric
 	store := &captureACLStore{}
-	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: store})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: store})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
@@ -702,7 +703,7 @@ func TestAccessControl_ACLWrite_CtxFabricBeatsCurrentFabric(t *testing.T) {
 	t.Parallel()
 
 	store := &captureACLStore{}
-	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: store})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: store})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
@@ -776,7 +777,7 @@ func (s *errACLStore) ReplaceACL(_ context.Context, _ datatype.FabricIndex, _ []
 // newValidAccessControl reuses fakeACLStore defined above.
 func newValidAccessControl(t *testing.T) *core.AccessControl {
 	t.Helper()
-	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: &fakeACLStore{}})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: &fakeACLStore{}})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
@@ -787,7 +788,7 @@ func newValidAccessControl(t *testing.T) *core.AccessControl {
 // when passed a nil ACLStoreFacade.
 func TestNewAccessControl_NilStore(t *testing.T) {
 	t.Parallel()
-	_, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: nil})
+	_, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: nil})
 	if err == nil {
 		t.Fatal("NewAccessControl(context.Background(), AccessControlConfig{Store: nil}): expected error, got nil")
 	}
@@ -814,7 +815,7 @@ func TestAccessControl_MatterRead_ACL(t *testing.T) {
 			},
 		},
 	}}
-	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: store})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: store})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
@@ -838,7 +839,7 @@ func TestAccessControl_MatterRead_ACL(t *testing.T) {
 // (nil, false) for an attribute ID that the cluster does not implement.
 func TestAccessControl_MatterRead_UnknownAttr(t *testing.T) {
 	t.Parallel()
-	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: &fakeACLStore{}})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: &fakeACLStore{}})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
@@ -852,7 +853,7 @@ func TestAccessControl_MatterRead_UnknownAttr(t *testing.T) {
 // returns (nil, false) when the store returns an error.
 func TestAccessControl_MatterRead_ACL_StoreError(t *testing.T) {
 	t.Parallel()
-	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: &errACLStore{listErr: errors.New("db error")}})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: &errACLStore{listErr: errors.New("db error")}})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
@@ -882,7 +883,7 @@ func TestAccessControl_MatterReadFiltered_WithFabric(t *testing.T) {
 			},
 		},
 	}
-	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: store})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: store})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
@@ -904,7 +905,7 @@ func TestAccessControl_MatterReadFiltered_WithFabric(t *testing.T) {
 // MatterRead returns (nil, false) when the store errors.
 func TestAccessControl_MatterReadFiltered_StoreError(t *testing.T) {
 	t.Parallel()
-	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: &errACLStore{listErr: errors.New("db error")}})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: &errACLStore{listErr: errors.New("db error")}})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
@@ -922,7 +923,7 @@ func TestAccessControl_MatterReadFiltered_StoreError(t *testing.T) {
 // the same classes.
 func TestAccessControl_MatterWrite_WrongType(t *testing.T) {
 	t.Parallel()
-	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: &fakeACLStore{}})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: &fakeACLStore{}})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
@@ -969,7 +970,7 @@ func (*recordingACLStore) ListFabrics(context.Context) ([]mstore.FabricRecord, e
 func TestAccessControl_MatterWrite_NoAccessingFabricIsUnsupportedAccess(t *testing.T) {
 	t.Parallel()
 	st := &recordingACLStore{}
-	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: st})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: st})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
@@ -995,7 +996,7 @@ func TestAccessControl_MatterWrite_NoAccessingFabricIsUnsupportedAccess(t *testi
 // from ReplaceACL is propagated.
 func TestAccessControl_MatterWrite_ReplaceACLError(t *testing.T) {
 	t.Parallel()
-	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: &errACLStore{replaceErr: errors.New("store write failed")}})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: &errACLStore{replaceErr: errors.New("store write failed")}})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
@@ -1013,7 +1014,7 @@ func TestAccessControl_MatterWrite_ReplaceACLError(t *testing.T) {
 // GroupKeyManagement answers a write of any attribute but GroupKeyMap.
 func TestAccessControl_MatterWrite_UnknownAttr(t *testing.T) {
 	t.Parallel()
-	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: &fakeACLStore{}})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: &fakeACLStore{}})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
@@ -1038,7 +1039,7 @@ func TestAccessControl_MatterReadFiltered_ACL_FabricZero(t *testing.T) {
 			{FabricIndex: 1, Privilege: datatype.Privilege(5), AuthMode: datatype.AuthMode(2), Subjects: []uint64{1}},
 		},
 	}}
-	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: store})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: store})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}

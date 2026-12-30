@@ -22,6 +22,8 @@
 // or the peer's transport preference asks for it and the peer serves it
 // (transport.go, Peer.ts:358-416).
 //
-// Out of scope here, by ADR 0020's stage split: group peers, the BasicInformation and LIT ICD inputs of the
-// session parameters and the client interaction beyond the liveness probe.
+// Out of scope here, by ADR 0020's stage split: group peers, the inputs of the session
+// parameters that BasicInformation beyond the SpecificationVersion
+// ([Peer.SetSpecificationVersion]) and a LIT ICD give, and the client
+// interaction beyond the liveness probe.
 package peer

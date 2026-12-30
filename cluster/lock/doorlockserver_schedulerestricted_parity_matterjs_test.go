@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/lock"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -120,8 +121,8 @@ func TestDoorLockServerScheduleRestrictedAccessParity(t *testing.T) {
 }
 
 func userTypeName(u lockdef.UserTypeEnum) string {
-	for i := range lockdef.UserTypeEnumDef.Values {
-		if v := &lockdef.UserTypeEnumDef.Values[i]; v.Value == uint64(u) {
+	for i := range lockdef.UserTypeEnumDef(versiontest.Profile()).Values {
+		if v := &lockdef.UserTypeEnumDef(versiontest.Profile()).Values[i]; v.Value == uint64(u) {
 			return v.Name
 		}
 	}

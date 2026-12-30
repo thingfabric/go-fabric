@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -527,7 +528,7 @@ func storeBinding(t bindingdef.TargetStruct) storedBinding {
 // settings table — the Binding attribute is nonvolatile (quality N,
 // matter.js packages/model/src/standard/elements/binding.element.ts:
 // 21-25), persisted as UserLabel's list is (buildLabels).
-func (p persisted) bindingConfig(ctx context.Context, key string) mattercore.BindingConfig {
+func (p persisted) bindingConfig(ctx context.Context, version *schema.VersionProfile, key string) mattercore.BindingConfig {
 	// The node's fabric list, the source AccessControl checks a write's
 	// fabric against: the node's store.Port lists its fabrics. A settings
 	// store without the list leaves Fabrics nil, the persisted Binding
@@ -538,6 +539,7 @@ func (p persisted) bindingConfig(ctx context.Context, key string) mattercore.Bin
 			slog.String("reason", "the store lists no fabrics; request writes to this Binding are refused"))
 	}
 	return mattercore.BindingConfig{
+		Version: version,
 		Fabrics: fabrics,
 		// Load and Save run under the context the Binding hands them: the
 		// entered one of Persist, the change's without its cancellation.

@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestNodeIDIsClaimedForTheCommissioning: the node id a commissioning
@@ -23,7 +24,7 @@ import (
 // release frees the id.
 func TestNodeIDIsClaimedForTheCommissioning(t *testing.T) {
 	t.Parallel()
-	mgr, err := exchange.NewManager(refusingConn{}, exchange.Config{})
+	mgr, err := exchange.NewManager(refusingConn{}, exchange.Config{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}

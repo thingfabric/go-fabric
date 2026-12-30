@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -45,7 +46,7 @@ func TestParityMatterJS_BridgedIdentityIsRefused(t *testing.T) {
 		"ProductID 0":     {ProductId: new(uint16(0))},
 		"no UniqueID":     {UniqueId: new("")},
 	} {
-		if _, err := NewBridgedDeviceBasicInformation(BridgedConfig{UniqueID: "u", Stated: st}); !errors.Is(err, ErrBridgedIdentity) {
+		if _, err := NewBridgedDeviceBasicInformation(BridgedConfig{Version: versiontest.Profile(), UniqueID: "u", Stated: st}); !errors.Is(err, ErrBridgedIdentity) {
 			t.Errorf("a server with %s: %v, want ErrBridgedIdentity", name, err)
 		}
 	}

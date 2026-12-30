@@ -26,6 +26,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/controller/ble"
 	"thingfabric.dev/go-fabric/controller/ble/bletest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/btp"
 )
 
@@ -59,7 +60,7 @@ func newStallPeer(served int) *stallPeer {
 
 func (s *stallPeer) dial(t *testing.T, clock *clocktest.Fake) *ble.Channel {
 	t.Helper()
-	ch, err := ble.Dial(t.Context(), bletest.NewCentral(s.p), ble.Peripheral{Address: s.p.Address}, ble.DialOptions{Clock: clock})
+	ch, err := ble.Dial(t.Context(), bletest.NewCentral(s.p), ble.Peripheral{Address: s.p.Address}, ble.DialOptions{Version: versiontest.Profile(), Clock: clock})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +118,7 @@ func TestNobleBleChannelAttMtuSettle(t *testing.T) {
 			peer.p.ATTMTUReady = ready
 			chc := make(chan *ble.Channel, 1)
 			go func() {
-				ch, err := ble.Dial(t.Context(), bletest.NewCentral(peer.p), ble.Peripheral{Address: peer.p.Address}, ble.DialOptions{Clock: clock})
+				ch, err := ble.Dial(t.Context(), bletest.NewCentral(peer.p), ble.Peripheral{Address: peer.p.Address}, ble.DialOptions{Version: versiontest.Profile(), Clock: clock})
 				if err != nil {
 					t.Error(err)
 				}
@@ -142,7 +143,7 @@ func TestNobleBleChannelAttMtuSettle(t *testing.T) {
 			peer.p.ATTMTUReady = make(chan struct{})
 			chc := make(chan *ble.Channel, 1)
 			go func() {
-				ch, err := ble.Dial(t.Context(), bletest.NewCentral(peer.p), ble.Peripheral{Address: peer.p.Address}, ble.DialOptions{Clock: clock})
+				ch, err := ble.Dial(t.Context(), bletest.NewCentral(peer.p), ble.Peripheral{Address: peer.p.Address}, ble.DialOptions{Version: versiontest.Profile(), Clock: clock})
 				if err != nil {
 					t.Error(err)
 				}
@@ -165,7 +166,7 @@ func TestNobleBleChannelAttMtuSettle(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
 			errc := make(chan error, 1)
 			go func() {
-				_, err := ble.Dial(ctx, bletest.NewCentral(peer.p), ble.Peripheral{Address: peer.p.Address}, ble.DialOptions{Clock: clock})
+				_, err := ble.Dial(ctx, bletest.NewCentral(peer.p), ble.Peripheral{Address: peer.p.Address}, ble.DialOptions{Version: versiontest.Profile(), Clock: clock})
 				errc <- err
 			}()
 			synctest.Wait()
@@ -184,7 +185,7 @@ func TestNobleBleChannelAttMtuSettle(t *testing.T) {
 			peer.p.ATTMTUReady = make(chan struct{})
 			ctx, cancel := context.WithCancel(t.Context())
 			cancel()
-			_, err := ble.Dial(ctx, bletest.NewCentral(peer.p), ble.Peripheral{Address: peer.p.Address}, ble.DialOptions{Clock: clocktest.New(time.Unix(0, 0))})
+			_, err := ble.Dial(ctx, bletest.NewCentral(peer.p), ble.Peripheral{Address: peer.p.Address}, ble.DialOptions{Version: versiontest.Profile(), Clock: clocktest.New(time.Unix(0, 0))})
 			if !errors.Is(err, context.Canceled) {
 				t.Fatalf("Dial = %v", err)
 			}
@@ -500,7 +501,7 @@ func TestNobleBleChannelRenegotiationLoss(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
 			errc := make(chan error, 1)
 			go func() {
-				_, err := ble.Dial(ctx, bletest.NewCentral(peer.p), ble.Peripheral{Address: peer.p.Address}, ble.DialOptions{Clock: clock})
+				_, err := ble.Dial(ctx, bletest.NewCentral(peer.p), ble.Peripheral{Address: peer.p.Address}, ble.DialOptions{Version: versiontest.Profile(), Clock: clock})
 				errc <- err
 			}()
 			synctest.Wait()

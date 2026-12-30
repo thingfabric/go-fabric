@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/sensing"
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestOccupancyHostReportBeatsAFiringHoldTimer: the hold timer firing and
@@ -25,6 +26,7 @@ func TestOccupancyHostReportBeatsAFiringHoldTimer(t *testing.T) {
 	for i := range runs {
 		clk := newFake()
 		o, _ := newOcc(t, sensing.OccupancyConfig{
+			Version:    versiontest.Profile(),
 			Features:   occdef.FeaturePassiveInfrared,
 			Attributes: holdTimeAttrs, HoldTimeLimits: occLimits(1, 10, 1), HoldTime: ptr[uint16](5), Clock: clk,
 		})

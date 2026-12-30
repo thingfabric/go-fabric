@@ -468,7 +468,8 @@ func newResumeRecordRig(t *testing.T, hooked bool) *resumeRecordRig {
 	rec := &completions{}
 	provider := NewPerExchangeCaseProvider(func() *CaseAdapter {
 		responder := sigma.ResponderConfig{
-			Identity: id, Verifier: caseTestVerifier{}, SessionID: 0x2001,
+			SessionParameters: ownParameters(),
+			Identity:          id, Verifier: caseTestVerifier{}, SessionID: 0x2001,
 			Resumption: &fakeResumptionStore{id: rid, secret: secret},
 		}
 		a := NewCaseAdapter(CaseConfig{Responder: responder})

@@ -10,6 +10,7 @@ import (
 	tbrmdef "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
 	"thingfabric.dev/go-fabric/cluster/threadbr"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/thread/otbr"
 	"thingfabric.dev/go-fabric/thread/otbr/otbrtest"
 )
@@ -32,7 +33,7 @@ func threadbrCases() (cases []struct {
 		if err != nil {
 			return nil, err
 		}
-		return newWith(ThreadBorderRouterType(), testOptions("tbr"), tbrmdef.Declare{BorderRouter: br})
+		return newWith(ThreadBorderRouterType(versiontest.Profile()), testOptions("tbr"), tbrmdef.Declare{BorderRouter: br})
 	}
 	return []struct {
 		cluster datatype.ClusterID

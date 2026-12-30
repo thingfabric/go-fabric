@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
@@ -55,7 +56,7 @@ func FuzzFanStepFieldsReader(f *testing.F) {
 		if err != nil || !open.IsContainer || open.Type != tlv.TypeStructure {
 			return
 		}
-		if _, err := commandFieldsReader(path, dec, open); err != nil {
+		if _, err := commandFieldsReader(spec.DefinitionsOf(versiontest.Profile()))(path, dec, open); err != nil {
 			return
 		}
 		generic := tlv.NewDecoder(payload)
@@ -64,7 +65,7 @@ func FuzzFanStepFieldsReader(f *testing.F) {
 		if err != nil {
 			return // the generic salvage is stricter about nesting; nothing to compare
 		}
-		if _, ok := fields[requestFieldID(t, fandef.Definition, fandef.CmdStep, "Direction")]; !ok {
+		if _, ok := fields[requestFieldID(t, fandef.Definition(versiontest.Profile()), fandef.CmdStep, "Direction")]; !ok {
 			t.Fatalf("Step accepted without Direction: %x", payload)
 		}
 	})

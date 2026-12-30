@@ -14,7 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/schema"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestFabricSensitiveEventsGoToTheirFabricAlone emits every fabric-sensitive
@@ -42,7 +42,7 @@ func TestFabricSensitiveEventsGoToTheirFabricAlone(t *testing.T) {
 		"CommissioningRequestResult":    {ccdef.ClusterID, 0, func(f datatype.FabricIndex) any { return ccdef.CommissioningRequestResultEvent{FabricIndex: f} }},
 	}
 	for name, ev := range events {
-		if scope, ok := schema.EventReadScope(ev.cluster, ev.id); !ok || !scope.Sensitive {
+		if scope, ok := versiontest.Profile().EventReadScope(ev.cluster, ev.id); !ok || !scope.Sensitive {
 			t.Fatalf("%s is no fabric-sensitive event", name)
 		}
 		for _, owner := range []datatype.FabricIndex{own, 0} {
@@ -58,7 +58,7 @@ func TestFabricSensitiveEventsGoToTheirFabricAlone(t *testing.T) {
 				"another fabric":               {contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: other}, false},
 				"PASE without a fabric":        {contract.Subject{AuthMode: datatype.AuthModePASE}, false},
 			} {
-				_, got := im.NewEventReports(context.Background(), im.EventReadAuthorizer{Checker: grantAll{}, Subject: tc.subject}, b.eventLog,
+				_, got := im.NewEventReports(context.Background(), im.EventReadAuthorizer{Version: versiontest.Profile(), Checker: grantAll{}, Subject: tc.subject}, b.eventLog,
 					[]im.ConcreteEventPath{{Cluster: ev.cluster, HasCluster: true}}, nil)
 				if (len(got) == 1) != tc.sees {
 					t.Errorf("%s of fabric %d read by %s: %d records, visible want %v", name, owner, reader, len(got), tc.sees)

@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/secure/mattercert"
@@ -172,7 +173,7 @@ func newLiveSet(t *testing.T, names *discovery.Names, fabric handshake.Fabric, l
 	if err != nil {
 		t.Fatal(err)
 	}
-	mgr, err := exchange.NewManager(l, exchange.Config{})
+	mgr, err := exchange.NewManager(l, exchange.Config{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -279,7 +280,7 @@ func readOnce(t *testing.T, m *exchange.Manager, s *exchange.Session) {
 	enc := tlv.NewEncoder()
 	im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{{
 		Endpoint: 0, Cluster: 0x0028, Attribute: 0x0005, HasEndpoint: true, HasCluster: true, HasAttribute: true,
-	}}, FabricFiltered: true}.MarshalTLV(enc)
+	}}, FabricFiltered: true}.MarshalTLV(enc, versiontest.IM())
 	req, err := enc.Bytes()
 	if err != nil {
 		t.Fatal(err)

@@ -18,6 +18,7 @@ import (
 	mpdef "thingfabric.dev/go-fabric/cluster/spec/mediaplayback"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // mediaPort is one host port for every media server the three device
@@ -95,17 +96,18 @@ func newMediaServers(t *testing.T) mediaServers {
 	t.Helper()
 	p := mediaPort{}
 	return mediaServers{
-		playback: built(media.NewPlayback(media.PlaybackConfig{Port: p})),
-		keypad:   built(media.NewKeypad(media.KeypadConfig{Port: p})),
-		launcher: built(media.NewContentLauncher(media.ContentLauncherConfig{Port: p, Features: launchdef.FeatureContentSearch | launchdef.FeatureUrlPlayback})),
+		playback: built(media.NewPlayback(media.PlaybackConfig{Version: versiontest.Profile(), Port: p})),
+		keypad:   built(media.NewKeypad(media.KeypadConfig{Version: versiontest.Profile(), Port: p})),
+		launcher: built(media.NewContentLauncher(media.ContentLauncherConfig{Version: versiontest.Profile(), Port: p, Features: launchdef.FeatureContentSearch | launchdef.FeatureUrlPlayback})),
 		apps: built(media.NewAppLauncher(media.AppLauncherConfig{
-			Port: p, Features: launcherdef.FeatureApplicationPlatform,
+			Version: versiontest.Profile(),
+			Port:    p, Features: launcherdef.FeatureApplicationPlatform,
 			Initial: launcherdef.State{CatalogList: []uint16{123}},
 		})),
-		inputs: built(media.NewInputs(media.InputsConfig{Port: p, Initial: inputdef.State{
+		inputs: built(media.NewInputs(media.InputsConfig{Version: versiontest.Profile(), Port: p, Initial: inputdef.State{
 			InputList: []inputdef.InputInfoStruct{{Index: 1, InputType: inputdef.InputTypeHdmi, Name: "HDMI", Description: "HDMI 1"}},
 		}})),
-		outputs: built(media.NewOutputs(media.OutputsConfig{Port: p, Initial: outputdef.State{
+		outputs: built(media.NewOutputs(media.OutputsConfig{Version: versiontest.Profile(), Port: p, Initial: outputdef.State{
 			OutputList: []outputdef.OutputInfoStruct{{Index: 1, OutputType: outputdef.OutputTypeHdmi, Name: "HDMI"}},
 		}})),
 	}
@@ -170,9 +172,9 @@ func TestMediaDeviceTypesMountTheMediaServers(t *testing.T) {
 	t.Run("ContentApp", func(t *testing.T) {
 		t.Parallel()
 		p := mediaPort{}
-		keypad := built(media.NewKeypad(media.KeypadConfig{Port: p}))
-		apps := built(media.NewAppLauncher(media.AppLauncherConfig{Port: p}))
-		basic := built(media.NewAppBasic(media.AppBasicConfig{Initial: media.AppBasicState{
+		keypad := built(media.NewKeypad(media.KeypadConfig{Version: versiontest.Profile(), Port: p}))
+		apps := built(media.NewAppLauncher(media.AppLauncherConfig{Version: versiontest.Profile(), Port: p}))
+		basic := built(media.NewAppBasic(media.AppBasicConfig{Version: versiontest.Profile(), Initial: media.AppBasicState{
 			ApplicationName: "Example", Application: &basicdef.ApplicationStruct{CatalogVendorId: 123, ApplicationId: "exampleid"},
 			ApplicationVersion: "1.0", AllowedVendorList: []datatype.VendorID{},
 		}}))

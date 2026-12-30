@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 
@@ -36,6 +37,7 @@ func TestGencomm_ReArmKeepsOneExpiryWatcher(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		clk := clocktest.New(time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC))
 		gc := newGencomm(t, core.GeneralCommissioningConfig{
+			Version:                     versiontest.Profile(),
 			LocationCapability:          gencommdef.RegulatoryLocationTypeIndoor,
 			FailSafeExpiryLengthSeconds: 900,
 			Clock:                       clk,

@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // The UniqueIDs the module derives for the keys "dev" and "other": the
@@ -78,7 +79,7 @@ func TestBridgedUniqueIDStated(t *testing.T) {
 		"the endpoint's hash":  {&own, uidOfDev},
 		"not only hexadecimal": {new("Gerät/7"), "Gerät/7"},
 	} {
-		topo, err := uidAssemble(uidAssembler(t, endpoint.Config{}), uidSpec("dev", tc.stated), uidSpec("other", nil))
+		topo, err := uidAssemble(uidAssembler(t, endpoint.Config{Version: versiontest.Profile()}), uidSpec("dev", tc.stated), uidSpec("other", nil))
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
@@ -89,7 +90,7 @@ func TestBridgedUniqueIDStated(t *testing.T) {
 		}
 	}
 
-	topo, err := uidAssemble(uidAssembler(t, endpoint.Config{UniqueIDSalt: [16]byte{1}}), uidSpec("dev", new("stated")), uidSpec("other", nil))
+	topo, err := uidAssemble(uidAssembler(t, endpoint.Config{Version: versiontest.Profile(), UniqueIDSalt: [16]byte{1}}), uidSpec("dev", new("stated")), uidSpec("other", nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +125,7 @@ func TestBridgedUniqueIDRefused(t *testing.T) {
 		"the hash of an earlier one":  {[]endpoint.Spec{uidSpec("other", nil), uidSpec("dev", &other)}, endpoint.ErrUniqueIDShared, []string{"dev", "other"}},
 		"across scopes, see the body": {nil, endpoint.ErrUniqueIDShared, []string{"dev", "other"}},
 	} {
-		a := uidAssembler(t, endpoint.Config{})
+		a := uidAssembler(t, endpoint.Config{Version: versiontest.Profile()})
 		live, err := uidAssemble(a, uidSpec("dev", new("live")))
 		if err != nil {
 			t.Fatal(err)
@@ -174,7 +175,7 @@ func TestBridgedUniqueIDChanged(t *testing.T) {
 		"stated no longer":     {new("a"), nil, uidOfDev, true},
 		"its own hash, stated": {nil, &own, uidOfDev, false},
 	} {
-		a := uidAssembler(t, endpoint.Config{})
+		a := uidAssembler(t, endpoint.Config{Version: versiontest.Profile()})
 		topo, err := uidAssemble(a, uidSpec("dev", tc.first))
 		if err != nil {
 			t.Fatal(err)

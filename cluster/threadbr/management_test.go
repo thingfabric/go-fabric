@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tbrm "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
@@ -212,17 +213,17 @@ func TestManagementRefresh(t *testing.T) {
 // or an empty name is refused.
 func TestNewManagementRefusals(t *testing.T) {
 	t.Parallel()
-	if _, err := threadbr.NewManagement(context.Background(), threadbr.ManagementConfig{}); !errors.Is(err, threadbr.ErrNoBorderRouter) {
+	if _, err := threadbr.NewManagement(context.Background(), threadbr.ManagementConfig{Version: versiontest.Profile()}); !errors.Is(err, threadbr.ErrNoBorderRouter) {
 		t.Errorf("no border router = %v", err)
 	}
 	br := newFake()
 	br.agentErr = errors.New("down")
-	if _, err := threadbr.NewManagement(context.Background(), threadbr.ManagementConfig{BorderRouter: br}); err == nil {
+	if _, err := threadbr.NewManagement(context.Background(), threadbr.ManagementConfig{Version: versiontest.Profile(), BorderRouter: br}); err == nil {
 		t.Error("a border router without an agent id was accepted")
 	}
 	br = newFake()
 	br.name = ""
-	if _, err := threadbr.NewManagement(context.Background(), threadbr.ManagementConfig{BorderRouter: br}); err == nil {
+	if _, err := threadbr.NewManagement(context.Background(), threadbr.ManagementConfig{Version: versiontest.Profile(), BorderRouter: br}); err == nil {
 		t.Error("an empty name was accepted")
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -26,10 +27,10 @@ import (
 // derive_base_pics_facts_from_device_wildcard's mandatory_events_by_cluster
 // (matter/testing/pics.py:305-326) misses OperationCompletion on a
 // LaundryWasher or RoboticVacuumCleaner.
-func deviceTypeEvents() map[string]map[string][]uint32 {
+func deviceTypeEvents(p *schema.VersionProfile) map[string]map[string][]uint32 {
 	out := map[string]map[string][]uint32{}
 	for id := range uint32(0x10000) {
-		dt, ok := schema.DeviceTypeDefinitionOf(datatype.DeviceTypeID(id))
+		dt, ok := p.DeviceTypeDefinitionOf(datatype.DeviceTypeID(id))
 		if !ok {
 			continue
 		}
@@ -57,7 +58,9 @@ func deviceTypeEvents() map[string]map[string][]uint32 {
 }
 
 // deviceTypeEventsJSON is [deviceTypeEvents] as gen_pics.py reads it.
-func deviceTypeEventsJSON() ([]byte, error) { return json.Marshal(deviceTypeEvents()) }
+func deviceTypeEventsJSON(p *schema.VersionProfile) ([]byte, error) {
+	return json.Marshal(deviceTypeEvents(p))
+}
 
 // TestDeviceTypeEvents: the device types whose endpoints the reference
 // daemon serves with an event their cluster leaves optional —
@@ -66,7 +69,7 @@ func deviceTypeEventsJSON() ([]byte, error) { return json.Marshal(deviceTypeEven
 // (0x0074) — are in the table gen_pics.py reads.
 func TestDeviceTypeEvents(t *testing.T) {
 	t.Parallel()
-	got := deviceTypeEvents()
+	got := deviceTypeEvents(versiontest.Profile())
 	for _, c := range []struct {
 		dt, cluster string
 		event       uint32
@@ -75,7 +78,7 @@ func TestDeviceTypeEvents(t *testing.T) {
 			t.Errorf("device type %s cluster %s: events %v, want %d", c.dt, c.cluster, got[c.dt][c.cluster], c.event)
 		}
 	}
-	if _, err := deviceTypeEventsJSON(); err != nil {
+	if _, err := deviceTypeEventsJSON(versiontest.Profile()); err != nil {
 		t.Fatal(err)
 	}
 }

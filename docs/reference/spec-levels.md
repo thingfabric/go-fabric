@@ -1,12 +1,62 @@
 # Specification levels
 
+## Matter version and level
+
+A node, each of its devices and a controller are built at a **Matter
+version** the host names: `surface.Policies.Version` (`node.Config.Surface`,
+`device.Options.Surface`) and `controller.Config.Version`, a line such as
+`surface.Matter16`, `"1.6"`, or `surface.Matter17`, `"1.7"`, a preview
+([ADR 0039](https://github.com/thingfabric/go-fabric/blob/main/docs/adr/0039-matter-versions.md)).
+There is no default. `surface.Versions` lists what the module serves, each
+with its state, complete or preview, and the newest patch it implements; a
+missing or an unsupported version is refused with that list
+(`surface.ErrNoVersion`, `surface.ErrUnsupportedVersion`).
+[Choosing a Matter version](../guides/choosing-a-matter-version.md) says which
+one to name and how a paired node moves to another.
+
+The version decides what the node says about itself: SpecificationVersion and
+DataModelRevision in BasicInformation, the device type revisions in every
+Descriptor, the revisions in the session parameters, and the
+InteractionModelRevision in every message. They come from one table
+(`schema.VersionProfiles`).
+
+It also decides what there is to serve. Every cluster has one complete
+definition for each version (`onoff.Definition(p)`, with `p` the version's
+`schema.VersionProfile`), and with it its `ClusterRevision`, attributes,
+commands and events; the access, name and requirement lookups of `schema` are
+methods of the profile, and a device type is the one of its version
+(`device.OnOffLightType(p)`). The Go types are the same in every version, so a
+host's code compiles for all of them. A device of a type the version does not
+have is withheld, as one a level removes is: `surface.WithheldError`, and one
+decision in the report (`absent-at-version`) that names the version. A struct
+field, an enum value or a bit the version does not have is refused by `Set`
+and by an event (`specserver.ErrInvalidValue`), and an event it does not have
+is `specserver.ErrNotEmitted`.
+
+Of a version in preview the module can withhold a feature
+(`spec.Cluster.Withheld` names each with its reason). A device that declares
+one is withheld as a whole, with `surface.ErrWithheld` and
+`spec.ErrFeatureWithheld` in the error and `withheld-at-version` in the report;
+it is never served without the feature in silence.
+
+A node that starts at another version than before raises its
+ConfigurationVersion, once in a run even when its store refuses the record of
+the change. Its fabrics, endpoint numbers and state stay; a session
+opened before the change keeps its parameters while it lives, and the next
+one, resumed or new, states the new version.
+
+The **level** is the other setting, and it is optional: a limit on optional
+elements within the version, for a controller that does not cope with them.
+
+## Selecting a level
+
 A **specification level** is a Matter revision matter.js has shipped a
 release for. A host selects one with `surface.Policies.Level` (the
 reference daemon: `--spec-level`); the built-in level policy then composes
 every device as that revision's model knows it — while the behaviour, and
-every `ClusterRevision`, stay the pin's
-([ADR 0030](https://github.com/thingfabric/go-fabric/blob/main/docs/adr/0030-the-served-surface-is-a-value-under-policies.md)). The zero value of `Level` is the pin's level and changes
-nothing.
+every `ClusterRevision`, stay the version's
+([ADR 0030](https://github.com/thingfabric/go-fabric/blob/main/docs/adr/0030-the-served-surface-is-a-value-under-policies.md)). Without a `Level` the version's newest patch applies, which changes
+nothing; a level above it is refused (`surface.ErrLevelAboveVersion`).
 
 What exists at each level is generated from matter.js's tagged releases,
 whose `Specification.REVISION` names the revision each tag models:

@@ -599,6 +599,8 @@ func (i *Elements) checkFieldConformance(where string, s *spec.Struct, rv reflec
 // checkFields judges the struct value rv of s: of each field first whether it
 // may and must be there, with the struct as the record, and then, with value
 // set, its value; after the fields the counts of the choice groups, by name.
+// Before them a field rv carries and s does not state is refused
+// ([lackedField]).
 // Each error goes to scope.reject: the first ends the check, unless scope
 // collects them.
 //
@@ -608,6 +610,11 @@ func (i *Elements) checkFieldConformance(where string, s *spec.Struct, rv reflec
 // collecting scope here gets every group's. The status is the same, since
 // the first error decides it.
 func (i *Elements) checkFields(where string, s *spec.Struct, rv reflect.Value, scope nameScope, value func(f *spec.Field) error) error {
+	if name := lackedField(s.Fields, rv); name != "" {
+		if err := scope.reject(spec.Errorf(contract.StatusConstraintError, "%s has no field %s", where, name)); err != nil {
+			return err
+		}
+	}
 	rec := &confRecord{fields: s, value: rv, choices: map[string]*choiceGroup{}, scope: scope}
 	for fi := range s.Fields {
 		f := &s.Fields[fi]
@@ -677,6 +684,9 @@ func (i *Elements) CheckConformance(attrID datatype.AttributeID, value any, peer
 // (packages/node/src/behaviors/door-lock/DoorLockServer.ts:441, at 2fc8945be). A
 // payload in neither the definition's generated form nor a declared one
 // ([payloadValue]) is not judged.
+//
+// A field at any depth that the definition does not state is refused: another
+// Matter version has it, and the encoder would write it.
 func (i *Elements) checkResponse(cmdID datatype.CommandID, request, response any, peers Siblings, write im.CommandFieldsWriter) error {
 	req := i.def.Command(cmdID, spec.Request)
 	if req == nil {
@@ -701,6 +711,11 @@ func (i *Elements) checkResponse(cmdID datatype.CommandID, request, response any
 	}}
 	if err := i.checkFieldConformance(i.def.Name+": "+resp.Name, &spec.Struct{Name: resp.Name, Fields: resp.Fields}, rv, scope); err != nil {
 		return spec.Errorf(contract.StatusFailure, "%s: response validation failed for %s: %w", i.def.Name, req.Name, err)
+	}
+	if rv.Kind() == reflect.Struct {
+		if lacked := lackedStruct(resp.Name, resp.Fields, rv, false); lacked != "" {
+			return spec.Errorf(contract.StatusFailure, "%s: response validation failed for %s: %s", i.def.Name, req.Name, lacked)
+		}
 	}
 	return nil
 }

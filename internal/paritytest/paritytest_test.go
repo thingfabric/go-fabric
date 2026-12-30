@@ -4,10 +4,15 @@
 package paritytest
 
 import (
+	"encoding/json"
+	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 func TestConformance(t *testing.T) {
@@ -83,6 +88,7 @@ type fatalRecorder struct {
 
 func (r *fatalRecorder) Helper()               {}
 func (r *fatalRecorder) Fatalf(string, ...any) { r.failed = true }
+func (r *fatalRecorder) Fatal(...any)          { r.failed = true }
 
 func TestLookupsFailOnUnknownNames(t *testing.T) {
 	t.Parallel()
@@ -92,6 +98,7 @@ func TestLookupsFailOnUnknownNames(t *testing.T) {
 		"command":   func(tb testing.TB) { tb.Helper(); c.Command(tb, "Nope") },
 		"event":     func(tb testing.TB) { tb.Helper(); c.Event(tb, "Nope") },
 		"cluster":   func(tb testing.TB) { tb.Helper(); ClusterSnapshot(tb, 0xFFFF_0000) },
+		"file":      func(tb testing.TB) { tb.Helper(); readFile(tb, filepath.Join(t.TempDir(), "none.json")) },
 	} {
 		rec := &fatalRecorder{TB: t}
 		lookup(rec)
@@ -147,5 +154,34 @@ func TestUint32s(t *testing.T) {
 	}
 	if got := Uint32s([]datatype.CommandID(nil)); got == nil || len(got) != 0 {
 		t.Errorf("Uint32s(nil) = %#v, want an empty list", got)
+	}
+}
+
+// TestClusterSnapshotAt: the snapshot of a version is the one its definitions
+// are generated from.
+func TestClusterSnapshotAt(t *testing.T) {
+	t.Parallel()
+	const onOff = 0x0006
+	if got, want := ClusterSnapshotAt(t, versiontest.Profile(), onOff), ClusterSnapshot(t, onOff); got.ID != onOff || !reflect.DeepEqual(got, want) {
+		t.Errorf("the snapshot of Matter %s states %+v, want %+v", versiontest.Current, got, want)
+	}
+	next := ClusterSnapshotAt(t, versiontest.Of("1.7"), onOff)
+	if got, want := next.Revision, ClusterSnapshot(t, onOff).Revision; got <= want {
+		t.Errorf("Matter %s has OnOff at revision %d, Matter %s at %d", "1.7", got, versiontest.Current, want)
+	}
+	var s struct {
+		Matter struct {
+			Revision string `json:"revision"`
+		} `json:"matter"`
+	}
+	for _, p := range []*schema.VersionProfile{versiontest.Profile(), versiontest.Of("1.7")} {
+		if err := json.Unmarshal(SnapshotAt(t, p), &s); err != nil || s.Matter.Revision != string(p.Level()) {
+			t.Errorf("the snapshot of Matter %s states revision %q (%v), want %s", p.Line(), s.Matter.Revision, err, p.Level())
+		}
+	}
+	rec := &fatalRecorder{TB: t}
+	clusterSnapshotAt(rec, "0.1", onOff)
+	if !rec.failed {
+		t.Error("a line without a snapshot did not fail")
 	}
 }

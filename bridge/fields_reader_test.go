@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	admincommdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
@@ -192,7 +193,7 @@ func TestCommandFieldsReader_ArmFailSafe(t *testing.T) {
 	dec := tlv.NewDecoder(raw)
 	opener, _ := dec.Next()
 
-	v, err := commandFieldsReader(cmdPath(0x0030, 0x00), dec, opener)
+	v, err := commandFieldsReader(spec.DefinitionsOf(versiontest.Profile()))(cmdPath(0x0030, 0x00), dec, opener)
 	if err != nil {
 		t.Fatalf("commandFieldsReader ArmFailSafe: %v", err)
 	}
@@ -215,7 +216,7 @@ func TestCommandFieldsReader_RemoveFabric(t *testing.T) {
 	dec := tlv.NewDecoder(raw)
 	opener, _ := dec.Next()
 
-	v, err := commandFieldsReader(cmdPath(0x003E, 0x0A), dec, opener)
+	v, err := commandFieldsReader(spec.DefinitionsOf(versiontest.Profile()))(cmdPath(0x003E, 0x0A), dec, opener)
 	if err != nil {
 		t.Fatalf("commandFieldsReader RemoveFabric: %v", err)
 	}
@@ -238,7 +239,7 @@ func TestCommandFieldsReader_UpdateFabricLabel(t *testing.T) {
 	dec := tlv.NewDecoder(raw)
 	opener, _ := dec.Next()
 
-	v, err := commandFieldsReader(cmdPath(0x003E, 0x09), dec, opener)
+	v, err := commandFieldsReader(spec.DefinitionsOf(versiontest.Profile()))(cmdPath(0x003E, 0x09), dec, opener)
 	if err != nil {
 		t.Fatalf("commandFieldsReader UpdateFabricLabel: %v", err)
 	}
@@ -260,7 +261,7 @@ func TestCommandFieldsReader_CommissioningComplete(t *testing.T) {
 	dec := tlv.NewDecoder(raw)
 	opener, _ := dec.Next()
 
-	v, err := commandFieldsReader(cmdPath(0x0030, 0x04), dec, opener)
+	v, err := commandFieldsReader(spec.DefinitionsOf(versiontest.Profile()))(cmdPath(0x0030, 0x04), dec, opener)
 	if err != nil {
 		t.Fatalf("commandFieldsReader CommissioningComplete: %v", err)
 	}
@@ -303,7 +304,7 @@ func TestCommandFieldsReader_MoveToLevelVariants_AbsentTransitionTime(t *testing
 			dec := tlv.NewDecoder(raw)
 			opener, _ := dec.Next()
 
-			v, err := commandFieldsReader(cmdPath(0x0008, tc.command), dec, opener)
+			v, err := commandFieldsReader(spec.DefinitionsOf(versiontest.Profile()))(cmdPath(0x0008, tc.command), dec, opener)
 			if err != nil {
 				t.Fatalf("commandFieldsReader %s: %v", tc.name, err)
 			}
@@ -340,7 +341,7 @@ func TestCommandFieldsReader_UnknownCommand_GenericTagMap(t *testing.T) {
 	dec := tlv.NewDecoder(raw)
 	opener, _ := dec.Next()
 
-	v, err := commandFieldsReader(cmdPath(0x9999, 0x00), dec, opener)
+	v, err := commandFieldsReader(spec.DefinitionsOf(versiontest.Profile()))(cmdPath(0x9999, 0x00), dec, opener)
 	if err != nil {
 		t.Fatalf("commandFieldsReader unknown: %v", err)
 	}
@@ -367,7 +368,7 @@ func TestCommandFieldsReader_AddNOC(t *testing.T) {
 	dec := tlv.NewDecoder(raw)
 	opener, _ := dec.Next()
 
-	v, err := commandFieldsReader(cmdPath(0x003E, 0x06), dec, opener)
+	v, err := commandFieldsReader(spec.DefinitionsOf(versiontest.Profile()))(cmdPath(0x003E, 0x06), dec, opener)
 	if err != nil {
 		t.Fatalf("commandFieldsReader AddNOC: %v", err)
 	}
@@ -390,7 +391,7 @@ func TestCommandFieldsReader_UpdateNOC(t *testing.T) {
 	dec := tlv.NewDecoder(raw)
 	opener, _ := dec.Next()
 
-	v, err := commandFieldsReader(cmdPath(0x003E, 0x07), dec, opener)
+	v, err := commandFieldsReader(spec.DefinitionsOf(versiontest.Profile()))(cmdPath(0x003E, 0x07), dec, opener)
 	if err != nil {
 		t.Fatalf("commandFieldsReader UpdateNOC: %v", err)
 	}
@@ -409,7 +410,7 @@ func TestCommandFieldsReader_AddTrustedRootCertificate(t *testing.T) {
 	dec := tlv.NewDecoder(raw)
 	opener, _ := dec.Next()
 
-	v, err := commandFieldsReader(cmdPath(0x003E, 0x0B), dec, opener)
+	v, err := commandFieldsReader(spec.DefinitionsOf(versiontest.Profile()))(cmdPath(0x003E, 0x0B), dec, opener)
 	if err != nil {
 		t.Fatalf("commandFieldsReader AddTrustedRootCertificate: %v", err)
 	}
@@ -429,7 +430,7 @@ func TestCommandFieldsReader_CSR(t *testing.T) {
 	dec := tlv.NewDecoder(raw)
 	opener, _ := dec.Next()
 
-	v, err := commandFieldsReader(cmdPath(0x003E, 0x04), dec, opener)
+	v, err := commandFieldsReader(spec.DefinitionsOf(versiontest.Profile()))(cmdPath(0x003E, 0x04), dec, opener)
 	if err != nil {
 		t.Fatalf("commandFieldsReader CSR: %v", err)
 	}
@@ -448,7 +449,7 @@ func TestCommandFieldsReader_Attestation(t *testing.T) {
 	dec := tlv.NewDecoder(raw)
 	opener, _ := dec.Next()
 
-	v, err := commandFieldsReader(cmdPath(0x003E, 0x00), dec, opener)
+	v, err := commandFieldsReader(spec.DefinitionsOf(versiontest.Profile()))(cmdPath(0x003E, 0x00), dec, opener)
 	if err != nil {
 		t.Fatalf("commandFieldsReader Attestation: %v", err)
 	}
@@ -467,7 +468,7 @@ func TestCommandFieldsReader_CertificateChain(t *testing.T) {
 	dec := tlv.NewDecoder(raw)
 	opener, _ := dec.Next()
 
-	v, err := commandFieldsReader(cmdPath(0x003E, 0x02), dec, opener)
+	v, err := commandFieldsReader(spec.DefinitionsOf(versiontest.Profile()))(cmdPath(0x003E, 0x02), dec, opener)
 	if err != nil {
 		t.Fatalf("commandFieldsReader CertificateChain: %v", err)
 	}
@@ -488,7 +489,7 @@ func TestCommandFieldsReader_SetRegulatoryConfig(t *testing.T) {
 	dec := tlv.NewDecoder(raw)
 	opener, _ := dec.Next()
 
-	v, err := commandFieldsReader(cmdPath(0x0030, 0x02), dec, opener)
+	v, err := commandFieldsReader(spec.DefinitionsOf(versiontest.Profile()))(cmdPath(0x0030, 0x02), dec, opener)
 	if err != nil {
 		t.Fatalf("commandFieldsReader SetRegulatoryConfig: %v", err)
 	}
@@ -503,7 +504,7 @@ func TestCommandFieldsReader_SetRegulatoryConfig(t *testing.T) {
 // commandFieldsReader does: through the generated definition, with the
 // fallbacks of the omitted fields.
 func decodeMoveToLevel(dec *tlv.Decoder) (lvldef.MoveToLevelRequest, error) {
-	fields, ok, err := decodeByDefinition(im.WildcardCommandPath{Cluster: lvldef.ClusterID, Command: lvldef.CmdMoveToLevel}, dec, structOpener)
+	fields, ok, err := decodeByDefinition(spec.DefinitionsOf(versiontest.Profile()), im.WildcardCommandPath{Cluster: lvldef.ClusterID, Command: lvldef.CmdMoveToLevel}, dec, structOpener)
 	if !ok {
 		return lvldef.MoveToLevelRequest{}, errors.New("no definition decodes MoveToLevel")
 	}
@@ -670,7 +671,7 @@ func TestCommandFieldsReader_OpenCommissioningWindow(t *testing.T) {
 	dec := tlv.NewDecoder(raw)
 	opener, _ := dec.Next()
 
-	v, err := commandFieldsReader(cmdPath(0x003C, 0x00), dec, opener)
+	v, err := commandFieldsReader(spec.DefinitionsOf(versiontest.Profile()))(cmdPath(0x003C, 0x00), dec, opener)
 	if err != nil {
 		t.Fatalf("commandFieldsReader OpenCommissioningWindow: %v", err)
 	}
@@ -697,7 +698,7 @@ func TestCommandFieldsReader_OpenCommissioningWindow(t *testing.T) {
 	raw, _ = enc.Bytes()
 	dec = tlv.NewDecoder(raw)
 	opener, _ = dec.Next()
-	v, err = commandFieldsReader(cmdPath(0x003C, 0x00), dec, opener)
+	v, err = commandFieldsReader(spec.DefinitionsOf(versiontest.Profile()))(cmdPath(0x003C, 0x00), dec, opener)
 	if err != nil {
 		t.Fatalf("a 13-bit discriminator: %v, want it decoded for the handler", err)
 	}
@@ -727,7 +728,7 @@ func TestCommandFieldsReader_LevelControlStepAbsentTransitionTime(t *testing.T) 
 		dec := tlv.NewDecoder(raw)
 		opener, _ := dec.Next()
 
-		v, err := commandFieldsReader(cmdPath(0x0008, datatype.CommandID(command)), dec, opener)
+		v, err := commandFieldsReader(spec.DefinitionsOf(versiontest.Profile()))(cmdPath(0x0008, datatype.CommandID(command)), dec, opener)
 		if err != nil {
 			t.Fatalf("command 0x%02X: %v", command, err)
 		}

@@ -19,8 +19,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	matterparity "thingfabric.dev/go-fabric/parity"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // TestParityMatterJS_EnergyServers builds every feature selection of both
@@ -32,19 +32,20 @@ func TestParityMatterJS_EnergyServers(t *testing.T) {
 	t.Parallel()
 	for features := range whm.Feature(1 << 2) {
 		srv, err := energy.NewWaterHeaterManagement(energy.WaterHeaterConfig{
+			Version:  versiontest.Profile(),
 			Features: features, HeaterTypes: whm.WaterHeaterHeatSourceImmersionElement1, Booster: &booster{},
 		})
 		if err != nil {
 			t.Fatalf("WaterHeaterManagement 0b%02b: %v", features, err)
 		}
-		spectest.CheckServer(t, srv, whm.Definition, uint32(features))
+		spectest.CheckServer(t, srv, whm.Definition(versiontest.Profile()), uint32(features))
 	}
 	for features := ep.Feature(1); features < 1<<2; features++ {
 		srv, err := energy.NewEnergyPreference(preferenceConfig(features))
 		if err != nil {
 			t.Fatalf("EnergyPreference 0b%02b: %v", features, err)
 		}
-		spectest.CheckServer(t, srv, ep.Definition, uint32(features))
+		spectest.CheckServer(t, srv, ep.Definition(versiontest.Profile()), uint32(features))
 	}
 	// BALA and LPMS are "O.a+": at least one.
 	if _, err := energy.NewEnergyPreference(preferenceConfig(0)); err == nil {
@@ -59,8 +60,8 @@ func TestParityMatterJS_EnergyServers(t *testing.T) {
 func TestParityMatterJS_EnergySnapshot(t *testing.T) {
 	t.Parallel()
 	w := paritytest.ClusterSnapshot(t, whm.ClusterID)
-	if w.Revision != whm.Revision {
-		t.Errorf("WaterHeaterManagement revision %d, generated %d", w.Revision, whm.Revision)
+	if w.Revision != whm.Definition(versiontest.Profile()).Revision {
+		t.Errorf("WaterHeaterManagement revision %d, generated %d", w.Revision, whm.Definition(versiontest.Profile()).Revision)
 	}
 	for _, name := range []string{"Boost", "CancelBoost"} {
 		if c := w.Command(t, name); c.Response != "status" || c.Conformance != "M" {
@@ -85,8 +86,8 @@ func TestParityMatterJS_EnergySnapshot(t *testing.T) {
 	})
 
 	p := paritytest.ClusterSnapshot(t, ep.ClusterID)
-	if p.Revision != ep.Revision {
-		t.Errorf("EnergyPreference revision %d, generated %d", p.Revision, ep.Revision)
+	if p.Revision != ep.Definition(versiontest.Profile()).Revision {
+		t.Errorf("EnergyPreference revision %d, generated %d", p.Revision, ep.Definition(versiontest.Profile()).Revision)
 	}
 	for _, name := range []string{"CurrentEnergyBalance", "CurrentLowPowerModeSensitivity"} {
 		if a := p.Attribute(t, name); a.Access != "RW VO" || a.Type != "uint8" {
@@ -110,7 +111,7 @@ func TestParityMatterJS_EnergySnapshot(t *testing.T) {
 		{0x050F, whm.ClusterID}, // WaterHeater
 		{0x0301, ep.ClusterID},  // Thermostat
 	} {
-		if allowed, known := schema.DeviceTypeAllowsServerCluster(c.deviceType, c.cluster); !allowed || !known {
+		if allowed, known := versiontest.Profile().DeviceTypeAllowsServerCluster(c.deviceType, c.cluster); !allowed || !known {
 			t.Errorf("device type 0x%04X does not offer 0x%04X", c.deviceType, c.cluster)
 		}
 	}
@@ -268,11 +269,11 @@ func snapshotDatatypes(t *testing.T, clusterID datatype.ClusterID) map[string]ma
 func TestParityMatterJS_MeterIdentification(t *testing.T) {
 	t.Parallel()
 	utility, serial, version := mtrid.MeterTypeUtility, "M-1", "DLMS 1"
-	srv, err := energy.NewMeterIdentification(energy.MeterConfig{MeterType: &utility, MeterSerialNumber: &serial})
+	srv, err := energy.NewMeterIdentification(energy.MeterConfig{Version: versiontest.Profile(), MeterType: &utility, MeterSerialNumber: &serial})
 	if err != nil {
 		t.Fatal(err)
 	}
-	spectest.CheckServer(t, srv, mtrid.Definition, 0)
+	spectest.CheckServer(t, srv, mtrid.Definition(versiontest.Profile()), 0)
 	for id, want := range map[datatype.AttributeID]any{mtrid.AttrMeterType: uint8(mtrid.MeterTypeUtility), mtrid.AttrMeterSerialNumber: "M-1", mtrid.AttrPointOfDelivery: nil} {
 		if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok || v != want {
 			t.Errorf("0x%04X = %v (%v), want %v", id, v, ok, want)
@@ -282,7 +283,7 @@ func TestParityMatterJS_MeterIdentification(t *testing.T) {
 		t.Error("ProtocolVersion served without a value")
 	}
 	pod := "DE0001"
-	srv, err = energy.NewMeterIdentification(energy.MeterConfig{PointOfDelivery: &pod, ProtocolVersion: &version})
+	srv, err = energy.NewMeterIdentification(energy.MeterConfig{Version: versiontest.Profile(), PointOfDelivery: &pod, ProtocolVersion: &version})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -293,10 +294,10 @@ func TestParityMatterJS_MeterIdentification(t *testing.T) {
 		t.Errorf("PointOfDelivery %v", v)
 	}
 	bad := mtrid.MeterTypeEnum(9)
-	if _, err := energy.NewMeterIdentification(energy.MeterConfig{MeterType: &bad}); err == nil {
+	if _, err := energy.NewMeterIdentification(energy.MeterConfig{Version: versiontest.Profile(), MeterType: &bad}); err == nil {
 		t.Error("an undefined MeterType was accepted")
 	}
-	if allowed, known := schema.DeviceTypeAllowsServerCluster(0x0511, mtrid.ClusterID); !allowed || !known {
+	if allowed, known := versiontest.Profile().DeviceTypeAllowsServerCluster(0x0511, mtrid.ClusterID); !allowed || !known {
 		t.Error("ElectricalUtilityMeter does not offer MeterIdentification")
 	}
 }

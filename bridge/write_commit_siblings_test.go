@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // stepAll is [clusterWatch.step] for several attributes: how far the
@@ -74,6 +75,7 @@ func TestWriteCommitSiblingsReportedOnceBesideAHostNotifier(t *testing.T) {
 			src = dev
 		}
 		srv, err := matterfan.New(matterfan.Config{
+			Version:  versiontest.Profile(),
 			Source:   src,
 			Features: fandef.FeatureMultiSpeed | fandef.FeatureAuto | fandef.FeatureStep,
 			Sequence: fandef.FanModeSequenceOffLowMedHighAuto, SpeedMax: 4,
@@ -128,7 +130,7 @@ func TestWriteCommitSiblingsReportedOnceBesideAHostNotifier(t *testing.T) {
 	t.Run("WindowCovering Mode, the endpoint source notifies after the write", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
-			srv, err := cover.New(cover.Config{Features: wcdef.FeatureLift | wcdef.FeaturePositionAwareLift})
+			srv, err := cover.New(cover.Config{Version: versiontest.Profile(), Features: wcdef.FeatureLift | wcdef.FeaturePositionAwareLift})
 			if err != nil {
 				t.Fatal(err)
 			}

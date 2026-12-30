@@ -26,6 +26,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -44,6 +46,9 @@ type labelDispatcher struct {
 	values  map[uint32]string
 	onWrite func(attribute datatype.AttributeID, value string)
 }
+
+// Version implements [im.Dispatcher].
+func (*labelDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *labelDispatcher) Read(context.Context, contract.Subject, ConcreteAttributePath) []ReadResult {
 	return nil

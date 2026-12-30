@@ -42,26 +42,26 @@ func TestAttributeOrderMatchesSnapshot(t *testing.T) {
 			t.Errorf("%s: %d attributes ranked, the snapshot orders %d", c.Name, len(attributeOrder[datatype.ClusterID(c.ID)]), len(c.AttributeOrder))
 		}
 		for i, id := range c.AttributeOrder {
-			if rank, ok := AttributeOrder(datatype.ClusterID(c.ID), datatype.AttributeID(id)); !ok || rank != i {
-				t.Errorf("%s: AttributeOrder(0x%04X) = %d, %v; want %d, true", c.Name, id, rank, ok, i)
+			if rank, ok := served().AttributeOrder(datatype.ClusterID(c.ID), datatype.AttributeID(id)); !ok || rank != i {
+				t.Errorf("%s: served().AttributeOrder(0x%04X) = %d, %v; want %d, true", c.Name, id, rank, ok, i)
 			}
 		}
 		for _, a := range c.Attributes {
-			if _, ok := AttributeOrder(datatype.ClusterID(c.ID), datatype.AttributeID(a.ID)); !ok {
+			if _, ok := served().AttributeOrder(datatype.ClusterID(c.ID), datatype.AttributeID(a.ID)); !ok {
 				t.Errorf("%s: attribute 0x%04X has no place in the order", c.Name, a.ID)
 			}
 		}
-		if _, ok := AttributeOrder(datatype.ClusterID(c.ID), 0x1234_0000); ok {
+		if _, ok := served().AttributeOrder(datatype.ClusterID(c.ID), 0x1234_0000); ok {
 			t.Errorf("%s: a vendor attribute has a place in the order", c.Name)
 		}
 	}
 	const hostCluster = 0xFFF1_FC01
 	for i, id := range snap.GlobalAttributeOrder {
-		if rank, ok := AttributeOrder(hostCluster, datatype.AttributeID(id)); !ok || rank != i {
-			t.Errorf("host cluster: AttributeOrder(0x%04X) = %d, %v; want %d, true", id, rank, ok, i)
+		if rank, ok := served().AttributeOrder(hostCluster, datatype.AttributeID(id)); !ok || rank != i {
+			t.Errorf("host cluster: served().AttributeOrder(0x%04X) = %d, %v; want %d, true", id, rank, ok, i)
 		}
 	}
-	if _, ok := AttributeOrder(hostCluster, 0x0000); ok {
+	if _, ok := served().AttributeOrder(hostCluster, 0x0000); ok {
 		t.Error("host cluster: its own attribute 0x0000 has a place in the order")
 	}
 }

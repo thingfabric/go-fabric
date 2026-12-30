@@ -15,6 +15,7 @@ import (
 	whm "thingfabric.dev/go-fabric/cluster/spec/waterheatermanagement"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // booster is a host that records the commands and fails on request.
@@ -71,6 +72,7 @@ func (e *emitter) take() []event {
 func newWaterHeater(t *testing.T, features whm.Feature, host *booster) *energy.WaterHeaterManagementServer {
 	t.Helper()
 	srv, err := energy.NewWaterHeaterManagement(energy.WaterHeaterConfig{
+		Version:     versiontest.Profile(),
 		Features:    features,
 		HeaterTypes: whm.WaterHeaterHeatSourceImmersionElement1 | whm.WaterHeaterHeatSourceImmersionElement2,
 		Initial:     energy.WaterHeaterState{TankVolume: 100, TankPercentage: 40},
@@ -85,6 +87,7 @@ func newWaterHeater(t *testing.T, features whm.Feature, host *booster) *energy.W
 func preferenceConfig(features ep.Feature) energy.PreferenceConfig {
 	label := func(s string) *string { return &s }
 	return energy.PreferenceConfig{
+		Version:  versiontest.Profile(),
 		Features: features,
 		EnergyBalances: []ep.BalanceStruct{
 			{Step: 0, Label: label("Efficient")}, {Step: 50}, {Step: 100, Label: label("Comfort")},
@@ -276,20 +279,22 @@ func TestWaterHeaterState(t *testing.T) {
 // initial state outside the model.
 func TestWaterHeaterConfig(t *testing.T) {
 	t.Parallel()
-	if _, err := energy.NewWaterHeaterManagement(energy.WaterHeaterConfig{}); !errors.Is(err, energy.ErrNoBooster) {
+	if _, err := energy.NewWaterHeaterManagement(energy.WaterHeaterConfig{Version: versiontest.Profile()}); !errors.Is(err, energy.ErrNoBooster) {
 		t.Errorf("no booster: %v", err)
 	}
 	if _, err := energy.NewWaterHeaterManagement(energy.WaterHeaterConfig{
+		Version:     versiontest.Profile(),
 		HeaterTypes: whm.WaterHeaterHeatSourceHeatPump, Initial: energy.WaterHeaterState{HeatDemand: whm.WaterHeaterHeatSourceBoiler}, Booster: &booster{},
 	}); !errors.Is(err, energy.ErrInvalidValue) {
 		t.Errorf("demand outside types: %v", err)
 	}
 	if _, err := energy.NewWaterHeaterManagement(energy.WaterHeaterConfig{
+		Version:  versiontest.Profile(),
 		Features: whm.FeatureTankPercent, Initial: energy.WaterHeaterState{TankPercentage: 120}, Booster: &booster{},
 	}); !errors.Is(err, energy.ErrInvalidValue) {
 		t.Errorf("percentage over 100: %v", err)
 	}
-	if _, err := energy.NewWaterHeaterManagement(energy.WaterHeaterConfig{Features: 1 << 5, Booster: &booster{}}); err == nil {
+	if _, err := energy.NewWaterHeaterManagement(energy.WaterHeaterConfig{Version: versiontest.Profile(), Features: 1 << 5, Booster: &booster{}}); err == nil {
 		t.Error("an undefined feature was accepted")
 	}
 }

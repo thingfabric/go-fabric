@@ -9,7 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/schema"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // testCapabilities is the part of a [Dispatcher] a test fake does not
@@ -41,7 +41,7 @@ func (testCapabilities) MinInvokePrivilege(datatype.EndpointNumber, datatype.Clu
 
 // IsTimedCommand is the generated schema's verdict.
 func (testCapabilities) IsTimedCommand(_ datatype.EndpointNumber, clusterID datatype.ClusterID, cmdID datatype.CommandID) bool {
-	return schema.IsTimedInvoke(clusterID, cmdID)
+	return versiontest.Profile().IsTimedInvoke(clusterID, cmdID)
 }
 
 // AttributePathStatus answers every path as existing: its value is read at

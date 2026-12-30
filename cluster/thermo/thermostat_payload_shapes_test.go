@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
@@ -398,7 +399,7 @@ func TestThermostatCoolOnlySystemModeGuard(t *testing.T) {
 func TestThermostatWithoutHeatOrCoolIsRefused(t *testing.T) {
 	t.Parallel()
 	for _, f := range []tdef.Feature{0, tdef.FeatureLocalTemperatureNotExposed, tdef.FeatureAutoMode} {
-		if _, err := thermo.NewThermostat(thermo.ThermostatConfig{Features: f}); !errors.Is(err, thermo.ErrFeatures) {
+		if _, err := thermo.NewThermostat(thermo.ThermostatConfig{Version: versiontest.Profile(), Features: f}); !errors.Is(err, thermo.ErrFeatures) {
 			t.Errorf("Features 0x%X: New error %v, want ErrFeatures", f, err)
 		}
 	}

@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestValueOfRendersAGeneratedResponse: camera.Provider.ProvideOffer's
@@ -29,7 +30,7 @@ func TestValueOfRendersAGeneratedResponse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := client.ResponseField(wpdef.ClusterID, wpdef.CmdProvideOfferResponse)
+	f := client.ResponseField(versiontest.Profile(), wpdef.ClusterID, wpdef.CmdProvideOfferResponse)
 	for form, want := range map[client.Form]string{
 		client.NameBased: `{"webRtcSessionId":7,"videoStreamId":1,"audioStreamId":null}`,
 		client.TagBased:  `{"0":7,"1":1,"2":null}`,

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -106,7 +107,7 @@ func (h messageHook) Handle(_ context.Context, r slog.Record) error {
 func TestAttemptCapLeavesTheWindowOpenedSince(t *testing.T) {
 	t.Parallel()
 	hooks := map[string]func(){}
-	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, slog.New(messageHook{Handler: slog.DiscardHandler, hooks: hooks}))
+	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, slog.New(messageHook{Handler: slog.DiscardHandler, hooks: hooks}))
 	if err != nil {
 		t.Fatal(err)
 	}

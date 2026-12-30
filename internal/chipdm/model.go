@@ -103,6 +103,11 @@ type Element struct {
 	// Quality is the sorted set of quality flags; nil is "not stated".
 	Quality []string `json:"quality,omitempty"`
 
+	// Undescribed is set on the CHIP side for an element with a deprecate
+	// conformance and nothing else that describes it: no type attribute and no
+	// access element.
+	Undescribed bool `json:"undescribed,omitempty"`
+
 	Default *Value `json:"default,omitempty"`
 
 	Direction string `json:"direction,omitempty"` // "request" or "response"

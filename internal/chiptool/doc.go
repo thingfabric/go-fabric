@@ -121,6 +121,27 @@
 // carries --unit-testing, CHIP's UnitTesting cluster on the Aggregator,
 // for its IDM cases; a cluster without a PICS code, it moves no slice.
 //
+// # The Matter version of a run
+//
+// $GOFABRIC_MATTER_VERSION names the version the daemon serves in every leg of
+// this package but the BLE ones, and the Go controllers with it. Unset is 1.6,
+// and such a run is what everything above describes. At another version the
+// daemon is started with --matter-version, and the golden file and the slices
+// are those below testdata/<version>/, so no run touches another version's.
+// The hand declarations and the family table are shared; what a family has
+// differently at a version stands in familyRowsAt (version_test.go). The page
+// has a block per version.
+//
+// A version has no fixtures until a family run wrote them, and a run that is to
+// be held to them stops and says so. The Go-TH leg reads the default
+// composition's slices, and every update run on a runner of its own starts from
+// the fixtures in the tree, so a version's first ones come from a run of one
+// family:
+//
+//	GOFABRIC_MATTER_VERSION=1.7 GOFABRIC_CHIP_FAMILIES=DESC make chiptool-families-update
+//
+// In CI chiptool-1.7.yml has the legs at 1.7.
+//
 // # The Go-TH leg
 //
 // matter.js has 121 certification cases at 2fc8945be in

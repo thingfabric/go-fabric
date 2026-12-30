@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	sa "thingfabric.dev/go-fabric/cluster/spec/servicearea"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -22,7 +23,7 @@ import (
 func TestHeldServerReadsTheServersState(t *testing.T) {
 	t.Parallel()
 	sentinel := struct{ held bool }{true}
-	srv, err := newHeld(sa.Definition, specserver.Selection{}, func(context.Context, datatype.AttributeID) (any, bool) { return sentinel, true },
+	srv, err := newHeld(sa.Definition(versiontest.Profile()), specserver.Selection{}, func(context.Context, datatype.AttributeID) (any, bool) { return sentinel, true },
 		func(context.Context, datatype.CommandID, any) (any, error) { return nil, nil })
 	if err != nil {
 		t.Fatal(err)
@@ -53,7 +54,7 @@ func (selectAll) SelectAreas(context.Context, []uint32) (sa.SelectAreasStatus, s
 // the internal subject, with the reading operation's ctx.
 func TestLocalReadIsTheServersReadAsTheModule(t *testing.T) {
 	t.Parallel()
-	s, err := New(Config{Selector: selectAll{}})
+	s, err := New(Config{Version: versiontest.Profile(), Selector: selectAll{}})
 	if err != nil {
 		t.Fatal(err)
 	}

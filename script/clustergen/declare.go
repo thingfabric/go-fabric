@@ -513,6 +513,7 @@ var ports = map[string]portSet{
 	"EnergyEvseMode":             modeChanger,
 	"WaterHeaterMode":            modeChanger,
 	"DeviceEnergyManagementMode": modeChanger,
+	"ThermostatMode":             modeChanger,
 }
 
 // declaration renders the Declare section of server_gen.go.
@@ -592,7 +593,7 @@ func (g *generator) declaration(w *writer, cmds []hullCommand) {
 	}
 	for _, hc := range cmds {
 		w.p("\t// %s handles the %s command in place of the server", hc.method, strings.TrimPrefix(hc.cmdID, "Cmd"))
-		w.p("\t// (Server.%s), inline; an optional command it handles is accepted.", hc.method)
+		w.p("\t// (Server.%s), inline; an optional command it handles is accepted.%s", hc.method, noteSentence(hc.note))
 		w.p("\t%s func(ctx context.Context, req %s) (%s, error)", hc.method, hc.request, hc.response)
 	}
 	for _, p := range ps.ports {
@@ -702,6 +703,14 @@ func kitOnly(ps portSet) string {
 	return strings.Join(stated, " || ")
 }
 
+// noteSentence is a version note as a sentence behind another, "" for none.
+func noteSentence(note string) string {
+	if note == "" {
+		return ""
+	}
+	return " " + note + "."
+}
+
 // elementSets renders Commands and Events, the optional commands and
 // events a Declare selects: one field per request command and per event
 // of the definition, so an id of another cluster, or none at all, is not
@@ -714,7 +723,7 @@ func (g *generator) elementSets(w *writer, cmds []hullCommand) {
 		w.p("// command of [Definition].")
 		w.p("type Commands struct {")
 		for _, hc := range cmds {
-			w.p("\t%s bool", strings.TrimPrefix(hc.cmdID, "Cmd"))
+			w.p("\t%s bool%s", strings.TrimPrefix(hc.cmdID, "Cmd"), comment(hc.note))
 		}
 		w.p("}")
 		w.p("")
@@ -736,7 +745,7 @@ func (g *generator) elementSets(w *writer, cmds []hullCommand) {
 		w.p("// [Definition].")
 		w.p("type Events struct {")
 		for _, he := range evs {
-			w.p("\t%s bool", strings.TrimPrefix(he.eventID, "Event"))
+			w.p("\t%s bool%s", strings.TrimPrefix(he.eventID, "Event"), comment(he.note))
 		}
 		w.p("}")
 		w.p("")

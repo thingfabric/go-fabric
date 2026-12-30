@@ -26,6 +26,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -75,7 +76,7 @@ func (h *emLog) count(msg string) int {
 func newLoggedManager(t *testing.T) (*Manager, *fakeConn, *fakeClock, *emLog) {
 	t.Helper()
 	rec := &emLog{}
-	m, conn, clk := newTestManager(t, Config{Logger: slog.New(rec)})
+	m, conn, clk := newTestManager(t, Config{Version: versiontest.Profile(), Logger: slog.New(rec)})
 	return m, conn, clk, rec
 }
 
@@ -133,7 +134,7 @@ func TestExchangeManagerU6ExchangeLimit(t *testing.T) {
 	t.Run("closes the least recently active exchange after an older exchange became active again", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			m, _, clk := newTestManager(t, Config{})
+			m, _, clk := newTestManager(t, Config{Version: versiontest.Profile()})
 			s, p := newSecurePair(t, m, 10, false)
 			xs := make([]*Exchange, 0, MaxConcurrentExchangesPerSession+1)
 			for range MaxConcurrentExchangesPerSession {
@@ -172,7 +173,7 @@ func TestExchangeManagerU6ExchangeLimit(t *testing.T) {
 	t.Run("does not count a closing exchange toward the exchange limit", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			m, conn, _ := newTestManager(t, Config{})
+			m, conn, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 			s, _ := newSecurePair(t, m, 11, false)
 			xs := make([]*Exchange, 0, MaxConcurrentExchangesPerSession+1)
 			for range MaxConcurrentExchangesPerSession {
@@ -214,7 +215,7 @@ func TestExchangeManagerU6ExchangeLimit(t *testing.T) {
 // other id in use, so an exchange there can only take the first's.
 func emWrapped(t *testing.T) (m *Manager, second, third *Session, open *Exchange) {
 	t.Helper()
-	m, _, _ = newTestManager(t, Config{})
+	m, _, _ = newTestManager(t, Config{Version: versiontest.Profile()})
 	var ss [3]*Session
 	for i := range ss {
 		s, err := m.NewUnsecuredSession(peerAddr, nil)
@@ -307,7 +308,7 @@ func TestExchangeManagerU6UnsecuredExchanges(t *testing.T) {
 	t.Run("keeps the exchanges of two unsecured sessions with the same exchange id apart", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			m, _, _ := newTestManager(t, Config{})
+			m, _, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 			h, delivered := emKeepingHandler()
 			m.SetProtocolHandler(mrp.SecureChannelProtocolID, h)
 			sigma1 := uint8(mrp.SCOpcodeSigma1)
@@ -328,7 +329,7 @@ func TestExchangeManagerU6UnsecuredExchanges(t *testing.T) {
 	t.Run("closes the open exchanges when it closes", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			m, _, _ := newTestManager(t, Config{})
+			m, _, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 			got := make(chan *Exchange, 1)
 			h, _ := emKeepingHandler()
 			m.SetProtocolHandler(mrp.SecureChannelProtocolID, func(x *Exchange, first *Message) {
@@ -357,7 +358,7 @@ func TestExchangeManagerU6UnsecuredExchanges(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
 			conn := &emFailingConn{}
-			m, err := NewManager(conn, Config{Clock: newFakeClock(), Rand: func() float64 { return 0.5 }})
+			m, err := NewManager(conn, Config{Version: versiontest.Profile(), Clock: newFakeClock(), Rand: func() float64 { return 0.5 }})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -386,7 +387,7 @@ func TestExchangeManagerU6Routing(t *testing.T) {
 	t.Parallel()
 	t.Run("does not deliver a group message to a unicast exchange with the same session and exchange id", func(t *testing.T) {
 		t.Parallel()
-		m, conn, _ := newTestManager(t, Config{})
+		m, conn, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		s, _ := newSecurePair(t, m, 0x0410, false)
 		x, err := m.Initiate(s, mrp.SecureChannelProtocolID, Options{})
 		if err != nil {
@@ -547,7 +548,7 @@ func TestExchangeManagerU6Delivery(t *testing.T) {
 	t.Run("delivers the next message of an unsecured session to its exchange", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			m, _, _ := newTestManager(t, Config{})
+			m, _, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 			h, delivered := emKeepingHandler()
 			m.SetProtocolHandler(mrp.SecureChannelProtocolID, h)
 			unsecuredRequest(m, 1, 1, 1, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeSigma1), nil)
@@ -566,7 +567,7 @@ func TestExchangeManagerU6Delivery(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			// On a secure session: Go's inbound unsecured session takes one
 			// handshake exchange only (manager.go route/dispatch, Busy).
-			m, _, _ := newTestManager(t, Config{})
+			m, _, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 			s, p := newSecurePair(t, m, 14, false)
 			got := make(chan *Exchange, 2)
 			m.SetProtocolHandler(im.InteractionModelProtocolID, func(x *Exchange, _ *Message) { got <- x })

@@ -399,9 +399,9 @@ func unicastReplyHeader(requestHdr *message.Header) message.Header {
 // through its chunker, which resolves every value once in isolation and
 // answers a failing one FAILURE for its path (#625); a caller that builds
 // a ReportData itself checks a host value first with [AttributeValueTLV].
-func EncodeReportData(rd im.ReportData) ([]byte, error) {
+func EncodeReportData(rev datatype.InteractionModelRevision, rd im.ReportData) ([]byte, error) {
 	enc := tlv.NewEncoder()
-	rd.MarshalTLV(enc, defaultAttributeValueWriter)
+	rd.MarshalTLV(enc, rev, defaultAttributeValueWriter)
 	buf, err := enc.Bytes()
 	if err != nil {
 		return nil, fmt.Errorf("%w: report data: %w", ErrReplyEncode, err)
@@ -574,9 +574,9 @@ type (
 
 // EncodeWriteResponse serialises wr into the TLV bytes that ride as
 // the IM WriteResponse payload.
-func EncodeWriteResponse(wr im.WriteResponse) ([]byte, error) {
+func EncodeWriteResponse(rev datatype.InteractionModelRevision, wr im.WriteResponse) ([]byte, error) {
 	enc := tlv.NewEncoder()
-	wr.MarshalTLV(enc)
+	wr.MarshalTLV(enc, rev)
 	buf, err := enc.Bytes()
 	if err != nil {
 		return nil, fmt.Errorf("%w: write response: %w", ErrReplyEncode, err)
@@ -589,9 +589,9 @@ func EncodeWriteResponse(wr im.WriteResponse) ([]byte, error) {
 // for response payloads: each response type it names is written field
 // by field, and any other value as the empty struct of a status-only
 // command.
-func EncodeInvokeResponse(ir im.InvokeResponse) ([]byte, error) {
+func EncodeInvokeResponse(rev datatype.InteractionModelRevision, ir im.InvokeResponse) ([]byte, error) {
 	enc := tlv.NewEncoder()
-	ir.MarshalTLV(enc, defaultCommandFieldsWriter)
+	ir.MarshalTLV(enc, rev, defaultCommandFieldsWriter)
 	buf, err := enc.Bytes()
 	if err != nil {
 		return nil, fmt.Errorf("%w: invoke response: %w", ErrReplyEncode, err)
@@ -604,9 +604,9 @@ func EncodeInvokeResponse(ir im.InvokeResponse) ([]byte, error) {
 // to a TimedRequest and wherever it answers an interaction with a status
 // alone: a request that does not decode, invalid paths, a batch beyond
 // its bound, a Subscribe it cannot establish.
-func EncodeStatusResponse(sr im.StatusResponse) ([]byte, error) {
+func EncodeStatusResponse(rev datatype.InteractionModelRevision, sr im.StatusResponse) ([]byte, error) {
 	enc := tlv.NewEncoder()
-	sr.MarshalTLV(enc)
+	sr.MarshalTLV(enc, rev)
 	buf, err := enc.Bytes()
 	if err != nil {
 		return nil, fmt.Errorf("%w: status response: %w", ErrReplyEncode, err)
@@ -616,9 +616,9 @@ func EncodeStatusResponse(sr im.StatusResponse) ([]byte, error) {
 
 // EncodeSubscribeResponse serialises sr into the TLV bytes for an
 // IM SubscribeResponse payload.
-func EncodeSubscribeResponse(sr im.SubscribeResponse) ([]byte, error) {
+func EncodeSubscribeResponse(rev datatype.InteractionModelRevision, sr im.SubscribeResponse) ([]byte, error) {
 	enc := tlv.NewEncoder()
-	sr.MarshalTLV(enc)
+	sr.MarshalTLV(enc, rev)
 	buf, err := enc.Bytes()
 	if err != nil {
 		return nil, fmt.Errorf("%w: subscribe response: %w", ErrReplyEncode, err)

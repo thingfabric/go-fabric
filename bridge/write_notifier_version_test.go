@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -93,6 +94,7 @@ func (s unchangedVerdictFan) MatterWrite(ctx context.Context, attrID datatype.At
 func newNotifyingFan(t *testing.T, dev *notifyingFanHost) *matterfan.Server {
 	t.Helper()
 	srv, err := matterfan.New(matterfan.Config{
+		Version:  versiontest.Profile(),
 		Source:   dev,
 		Features: fandef.FeatureMultiSpeed | fandef.FeatureAuto | fandef.FeatureStep,
 		Sequence: fandef.FanModeSequenceOffLowMedHighAuto, SpeedMax: 4,
@@ -238,7 +240,7 @@ type clusterWatch struct {
 func watchCluster(t *testing.T, h *appHarness, epID datatype.EndpointNumber, cluster datatype.ClusterID) *clusterWatch {
 	t.Helper()
 	spy := &reachAttrReporterSpy{}
-	mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
+	mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, spy.report, nil)
 	if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 		PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 600,
 		AttributePaths: []im.ConcreteAttributePath{{Endpoint: epID, Cluster: cluster, HasEndpoint: true, HasCluster: true}},
@@ -317,7 +319,7 @@ func TestControllerWriteAdvancesOnceBesideAHostNotifier(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			port := &notifyingLevelPort{}
-			srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: port}))
+			srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Version: versiontest.Profile(), Source: port}))
 			h := newAppHarness(t, appDevice{deviceType: 0x0101, servers: []contract.ClusterServer{srv}})
 			epID := h.endpoints[0x0101]
 			w := watchCluster(t, h, datatype.EndpointNumber(epID), lvldef.ClusterID)
@@ -374,7 +376,7 @@ func TestControllerWriteAdvancesOnceBesideAHostNotifier(t *testing.T) {
 	t.Run("OnOff OnTime, the endpoint source notifies after the write", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
-			srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Bridged: true})
+			srv, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting, Bridged: true})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -396,7 +398,7 @@ func TestControllerWriteAdvancesOnceBesideAHostNotifier(t *testing.T) {
 // write's hold open.
 func TestWriteHoldScope(t *testing.T) {
 	t.Parallel()
-	ep2, ep3 := &endpoint.Endpoint{ID: 2}, &endpoint.Endpoint{ID: 3}
+	ep2, ep3 := &endpoint.Endpoint{Version: versiontest.Profile(), ID: 2}, &endpoint.Endpoint{Version: versiontest.Profile(), ID: 3}
 	path := func(ep datatype.EndpointNumber) []im.ConcreteAttributePath {
 		return []im.ConcreteAttributePath{{Endpoint: ep, Cluster: 6, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}}
 	}
@@ -441,17 +443,17 @@ func TestWriteHoldScope(t *testing.T) {
 // changed it — and the held path is not marked again.
 func TestOverlappingWritesSettleTheHoldOnce(t *testing.T) {
 	t.Parallel()
-	ep := &endpoint.Endpoint{ID: 3}
+	ep := &endpoint.Endpoint{Version: versiontest.Profile(), ID: 3}
 	p := im.ConcreteAttributePath{Endpoint: 3, Cluster: onoffdef.ClusterID, Attribute: onoffdef.AttrOnTime, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	spy := &reachAttrReporterSpy{}
-	mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
+	mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, spy.report, nil)
 	if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 		PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 600,
 		AttributePaths: []im.ConcreteAttributePath{p},
 	}); err != nil {
 		t.Fatal(err)
 	}
-	b := &Bridge{}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 	first := writeScope{endpoints: []datatype.EndpointNumber{3}}
 	second := writeScope{endpoints: []datatype.EndpointNumber{3}}
 	b.wiring.holdTable().begin(first)

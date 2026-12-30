@@ -82,7 +82,7 @@ func TestOpenStoresSaysAnOwedScrubOnce(t *testing.T) {
 	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM matter_client_values`).Scan(&rows); err != nil {
 		t.Fatal(err)
 	}
-	cfg := Config{DB: db, Sealer: aesSealer(t, 7)}
+	cfg := Config{Version: Matter16, DB: db, Sealer: aesSealer(t, 7)}
 	w := &warnings{}
 	if _, _, err := openStores(ctx, cfg, slog.New(w)); err != nil {
 		t.Fatalf("openStores with a scrub a reader blocks: %v", err)

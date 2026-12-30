@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -28,11 +29,11 @@ func TestStringBoundsCountBytes(t *testing.T) {
 	// The standing guard: every string field with a length ceiling of
 	// every provider command and of the ICE candidate struct, by the
 	// check the contract builds for it.
-	fields := make([]spec.Field, 0, len(wpdef.ICECandidateStructDef.Fields))
+	fields := make([]spec.Field, 0, len(wpdef.ICECandidateStructDef(versiontest.Profile()).Fields))
 	for _, name := range providerCommandNames {
-		fields = append(fields, requestFields(name)...)
+		fields = append(fields, requestFields(versiontest.Profile(), name)...)
 	}
-	fields = append(fields, wpdef.ICECandidateStructDef.Fields...)
+	fields = append(fields, wpdef.ICECandidateStructDef(versiontest.Profile()).Fields...)
 	str := func(s string) spec.Node { return spec.Node{El: tlv.Element{Type: tlv.TypeUTF8Str2, String: s}} }
 	checked := 0
 	for i := range fields {
@@ -42,11 +43,11 @@ func TestStringBoundsCountBytes(t *testing.T) {
 		}
 		checked++
 		maxLength := int(f.Constraint.Max.Int)
-		if err := checkFor(f)(str(overBytes(maxLength)), f.Name); !errors.Is(err, ErrInvalidArgument) {
+		if err := checkFor(f, &testModel.ice)(str(overBytes(maxLength)), f.Name); !errors.Is(err, ErrInvalidArgument) {
 			t.Errorf("%s (max %d): %d bytes refused with %v, want ErrInvalidArgument", f.Name, maxLength, len(overBytes(maxLength)), err)
 		}
 		if within := strings.Repeat("é", maxLength/2); within != "" {
-			if err := checkFor(f)(str(within), f.Name); err != nil {
+			if err := checkFor(f, &testModel.ice)(str(within), f.Name); err != nil {
 				t.Errorf("%s (max %d): %d bytes refused: %v", f.Name, maxLength, len(within), err)
 			}
 		}
@@ -56,33 +57,33 @@ func TestStringBoundsCountBytes(t *testing.T) {
 	}
 
 	// The typed requests end to end.
-	policy := overBytes(iceServerLimits.maxTransportPolicyLength)
+	policy := overBytes(testModel.ice.maxTransportPolicyLength)
 	for cmd, req := range map[string]spec.Encodable{
 		cmdSolicitOffer: wpdef.SolicitOfferRequest{StreamUsage: 3, IceTransportPolicy: &policy},
 		cmdProvideOffer: wpdef.ProvideOfferRequest{WebRtcSessionId: spec.NullOf[uint16](), Sdp: "v=0", StreamUsage: ptr(wpdef.StreamUsageEnum(3)), IceTransportPolicy: &policy},
 	} {
-		if _, err := checkRequest(cmd, req, ""); !errors.Is(err, ErrInvalidArgument) {
+		if _, err := testModel.checkRequest(cmd, req, ""); !errors.Is(err, ErrInvalidArgument) {
 			t.Errorf("%s iceTransportPolicy: %v, want ErrInvalidArgument", cmd, err)
 		}
 	}
 
 	// ICEServerStruct, on the raw route and on a start.
 	servers := map[string]wpdef.ICEServerStruct{
-		"urls":       {Urls: []string{overBytes(iceServerLimits.maxURLLength)}},
-		"username":   {Urls: []string{"stun:x"}, Username: ptr(overBytes(iceServerLimits.maxUsernameLength))},
-		"credential": {Urls: []string{"stun:x"}, Credential: ptr(overBytes(iceServerLimits.maxCredentialLength))},
+		"urls":       {Urls: []string{overBytes(testModel.ice.maxURLLength)}},
+		"username":   {Urls: []string{"stun:x"}, Username: ptr(overBytes(testModel.ice.maxUsernameLength))},
+		"credential": {Urls: []string{"stun:x"}, Credential: ptr(overBytes(testModel.ice.maxCredentialLength))},
 	}
 	for name, s := range servers {
 		req := wpdef.SolicitOfferRequest{StreamUsage: 3, IceServers: &[]wpdef.ICEServerStruct{s}}
-		if _, err := checkRequest(cmdSolicitOffer, req, ""); !errors.Is(err, ErrInvalidArgument) {
+		if _, err := testModel.checkRequest(cmdSolicitOffer, req, ""); !errors.Is(err, ErrInvalidArgument) {
 			t.Errorf("raw iceServers %s: %v, want ErrInvalidArgument", name, err)
 		}
-		if err := validateICEServers([]wpdef.ICEServerStruct{s}); !errors.Is(err, ErrInvalidArgument) {
+		if err := testModel.ice.validateServers([]wpdef.ICEServerStruct{s}); !errors.Is(err, ErrInvalidArgument) {
 			t.Errorf("typed ICEServers %s: %v, want ErrInvalidArgument", name, err)
 		}
 	}
 	if _, err := cmdErrStart(t, func(r *StartRequest) {
-		r.ICETransportPolicy = ICETransportPolicy(overBytes(iceServerLimits.maxTransportPolicyLength))
+		r.ICETransportPolicy = ICETransportPolicy(overBytes(testModel.ice.maxTransportPolicyLength))
 	}); !errors.Is(err, ErrInvalidArgument) {
 		t.Errorf("typed ICETransportPolicy: %v, want ErrInvalidArgument", err)
 	}

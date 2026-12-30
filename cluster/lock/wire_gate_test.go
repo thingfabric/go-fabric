@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // wireInvoke invokes cmd on srv as a command over the wire reaches it: the
@@ -23,7 +24,7 @@ func wireInvoke(ctx context.Context, srv contract.ClusterServer, cmd datatype.Co
 	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); ok {
 		features, _ = v.(uint32)
 	}
-	def := spec.Lookup(srv.MatterDescribe().ID)
+	def := spec.DefinitionsOf(versiontest.Profile()).Cluster(srv.MatterDescribe().ID)
 	if err := specserver.CheckRequest(ctx, def, features, cmd, fields, specserver.LocalRead(srv)); err != nil {
 		return nil, err
 	}

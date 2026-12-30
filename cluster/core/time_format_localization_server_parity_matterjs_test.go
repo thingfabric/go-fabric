@@ -28,6 +28,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	tfldef "thingfabric.dev/go-fabric/cluster/spec/timeformatlocalization"
@@ -48,6 +49,7 @@ func TestTimeFormatLocalizationServerParityMatterJS(t *testing.T) {
 	} {
 		t.Helper()
 		srv, err := core.NewTimeFormatLocalization(core.TimeFormatLocalizationConfig{
+			Version:            versiontest.Profile(),
 			HourFormat:         new(tfldef.HourFormatV24Hr),
 			ActiveCalendarType: new(tfldef.CalendarTypeCoptic),
 			SupportedCalendarTypes: []tfldef.CalendarTypeEnum{
@@ -66,7 +68,7 @@ func TestTimeFormatLocalizationServerParityMatterJS(t *testing.T) {
 	// adds the FeatureMap and the calendar attributes the server leaves out.
 	t.Run("starts without the CalendarFormat feature", func(t *testing.T) {
 		t.Parallel()
-		srv, err := core.NewTimeFormatLocalization(core.TimeFormatLocalizationConfig{HourFormat: new(tfldef.HourFormatV24Hr), NoFeatures: true})
+		srv, err := core.NewTimeFormatLocalization(core.TimeFormatLocalizationConfig{Version: versiontest.Profile(), HourFormat: new(tfldef.HourFormatV24Hr), NoFeatures: true})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -134,7 +136,7 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 	}
 	// detecting is DetectingServer's start: 24Hr, Gregorian.
 	detecting := func(supported ...tfldef.CalendarTypeEnum) core.TimeFormatLocalizationConfig {
-		return core.TimeFormatLocalizationConfig{HourFormat: new(tfldef.HourFormatV24Hr), ActiveCalendarType: new(tfldef.CalendarTypeGregorian), SupportedCalendarTypes: supported}
+		return core.TimeFormatLocalizationConfig{Version: versiontest.Profile(), HourFormat: new(tfldef.HourFormatV24Hr), ActiveCalendarType: new(tfldef.CalendarTypeGregorian), SupportedCalendarTypes: supported}
 	}
 	read := func(t *testing.T, srv *specserver.Server, attr datatype.AttributeID) uint8 {
 		t.Helper()
@@ -304,6 +306,7 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 	t.Run("uses the overridden detected formats of a derived type", func(t *testing.T) {
 		t.Parallel()
 		srv := build(t, core.TimeFormatLocalizationConfig{
+			Version:    versiontest.Profile(),
 			HourFormat: new(tfldef.HourFormatV12Hr), ActiveCalendarType: new(tfldef.CalendarTypeBuddhist),
 			SupportedCalendarTypes: []tfldef.CalendarTypeEnum{tfldef.CalendarTypeBuddhist},
 		})
@@ -357,9 +360,9 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 	t.Run("refuses a calendar configured beside NoFeatures", func(t *testing.T) {
 		t.Parallel()
 		for name, cfg := range map[string]core.TimeFormatLocalizationConfig{
-			"ActiveCalendarType":     {HourFormat: new(tfldef.HourFormatV24Hr), ActiveCalendarType: new(tfldef.CalendarTypeGregorian), NoFeatures: true},
-			"SupportedCalendarTypes": {HourFormat: new(tfldef.HourFormatV24Hr), SupportedCalendarTypes: []tfldef.CalendarTypeEnum{tfldef.CalendarTypeGregorian}, NoFeatures: true},
-			"no HourFormat":          {NoFeatures: true},
+			"ActiveCalendarType":     {Version: versiontest.Profile(), HourFormat: new(tfldef.HourFormatV24Hr), ActiveCalendarType: new(tfldef.CalendarTypeGregorian), NoFeatures: true},
+			"SupportedCalendarTypes": {Version: versiontest.Profile(), HourFormat: new(tfldef.HourFormatV24Hr), SupportedCalendarTypes: []tfldef.CalendarTypeEnum{tfldef.CalendarTypeGregorian}, NoFeatures: true},
+			"no HourFormat":          {Version: versiontest.Profile(), NoFeatures: true},
 		} {
 			if _, err := core.NewTimeFormatLocalization(cfg); !errors.Is(err, core.ErrLocalizationConfig) {
 				t.Errorf("%s: %v, want ErrLocalizationConfig", name, err)

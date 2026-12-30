@@ -9,6 +9,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	icddef "thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -37,7 +38,7 @@ func list(t *testing.T, entries ...entry) []byte {
 
 func TestFabricSensitiveListsFindsTheMarkedEntryFields(t *testing.T) {
 	t.Parallel()
-	got := spectest.FabricSensitiveLists(icddef.Definition)
+	got := spectest.FabricSensitiveLists(icddef.Definition(versiontest.Profile()))
 	if len(got) != 1 || got[0].Attribute.ID != icddef.AttrRegisteredClients {
 		t.Fatalf("IcdManagement: %v", got)
 	}
@@ -57,7 +58,7 @@ func TestFabricSensitiveListsFindsTheMarkedEntryFields(t *testing.T) {
 		{ID: 1, Access: spec.Access{Fabric: spec.FabricScoped}, Type: spec.Type{Kind: spec.KindStruct}},
 		{ID: 2, Access: spec.Access{Fabric: spec.FabricScoped}, Type: spec.Type{Kind: spec.KindList, Entry: &spec.Field{Type: spec.Type{Kind: spec.KindUint}}}},
 		{ID: 3, Access: spec.Access{Fabric: spec.FabricScoped}, Type: spec.Type{Kind: spec.KindList, Entry: &spec.Field{Type: spec.Type{Kind: spec.KindStruct, Struct: &spec.Struct{Fields: []spec.Field{{ID: 254}}}}}}},
-		{ID: 4, Type: spec.Type{Kind: spec.KindList, Entry: &spec.Field{Type: spec.Type{Kind: spec.KindStruct, Struct: icddef.MonitoringRegistrationStructDef}}}},
+		{ID: 4, Type: spec.Type{Kind: spec.KindList, Entry: &spec.Field{Type: spec.Type{Kind: spec.KindStruct, Struct: icddef.MonitoringRegistrationStructDef(versiontest.Profile())}}}},
 	}}
 	if got := spectest.FabricSensitiveLists(def); len(got) != 0 {
 		t.Errorf("unmarked lists found: %v", got)
@@ -66,12 +67,12 @@ func TestFabricSensitiveListsFindsTheMarkedEntryFields(t *testing.T) {
 
 func TestCheckWithheld(t *testing.T) {
 	t.Parallel()
-	icd := spectest.FabricSensitiveLists(icddef.Definition)[0]
+	icd := spectest.FabricSensitiveLists(icddef.Definition(versiontest.Profile()))[0]
 	// No list of the model is fabric-sensitive ("S") with an entry struct
 	// that has "S" fields; this one is RegisteredClients made so.
 	sensitive := spectest.FabricSensitiveLists(&spec.Cluster{Name: "X", Attributes: []spec.Attribute{{
 		ID: 9, Name: "Y", Access: spec.Access{RW: spec.RWRead, Fabric: spec.FabricSensitive},
-		Type: spec.Type{Kind: spec.KindList, Entry: &spec.Field{Type: spec.Type{Kind: spec.KindStruct, Struct: icddef.MonitoringRegistrationStructDef}}},
+		Type: spec.Type{Kind: spec.KindList, Entry: &spec.Field{Type: spec.Type{Kind: spec.KindStruct, Struct: icddef.MonitoringRegistrationStructDef(versiontest.Profile())}}},
 	}}})
 	if len(sensitive) != 1 {
 		t.Fatalf("sensitive list: %v", sensitive)

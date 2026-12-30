@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/tracing"
 	"thingfabric.dev/go-fabric/internal/tracing/tracetest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // clusterCallServer answers every write and invoke with err, or panics.
@@ -134,7 +135,7 @@ func TestClusterSpansOffAllocateNothing(t *testing.T) {
 // dispatcher's tracer, set before or after the view was made.
 func TestSetTracerReachesRequestViews(t *testing.T) {
 	t.Parallel()
-	d := NewTopologyDispatcher(&Topology{})
+	d := NewTopologyDispatcher(&Topology{Version: versiontest.Profile()})
 	view := d.ForRequest()
 	if view.trace().Enabled() {
 		t.Fatal("a view traces before a tracer is set")

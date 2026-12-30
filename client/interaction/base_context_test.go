@@ -11,6 +11,8 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // SubscriptionsConfig.BaseContext (issue 814): the role's values reach
@@ -24,6 +26,9 @@ type surfaceDispatcher struct {
 	*fakeDispatcher
 	seen chan string
 }
+
+// Version implements [im.Dispatcher].
+func (*surfaceDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *surfaceDispatcher) Invoke(ctx context.Context, subject contract.Subject, p im.ConcreteCommandPath, f any) im.InvokeResult {
 	v, _ := ctx.Value(baseKey{}).(string)

@@ -5,31 +5,33 @@ package bridge
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
 
-	"thingfabric.dev/go-fabric/cluster"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
 
-// TestNewCaseAdapterDefaultsSessionParameters pins what Sigma2 advertises
-// when the host set nothing: matter.js SessionParameters.defaults, with
+// TestDefaultSessionParametersMatchBasicInformation pins what Sigma2 advertises
+// with [DefaultSessionParameters]: matter.js SessionParameters.defaults, with
 // MaxPathsPerInvoke, the revisions and SpecificationVersion equal to what
-// BasicInformation reports. A responder the host configured keeps its own.
+// BasicInformation reports. An adapter whose responder has no parameters refuses the Sigma1
+// (ADR 0039).
 // connectedhomeip's TC-IDM-1.4 reads MaxPathsPerInvoke from these CASE session
 // parameters (maxPathsPerInvoke, TC_IDM_1_4.py:106 at 043d5633).
-func TestNewCaseAdapterDefaultsSessionParameters(t *testing.T) {
+func TestDefaultSessionParametersMatchBasicInformation(t *testing.T) {
 	t.Parallel()
-	p := NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{SessionID: 1}}).responder.SessionParameters()
-	if p == nil {
-		t.Fatal("NewCaseAdapter left the responder without session parameters")
+	p := NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{SessionID: 1, SessionParameters: ownParameters()}}).responder.SessionParameters()
+	if _, err := NewCaseAdapter(CaseConfig{}).ProcessSigma1(nil); !errors.Is(err, ErrSessionParametersMissing) {
+		t.Errorf("an adapter without session parameters: %v, want ErrSessionParametersMissing", err)
 	}
-	bi, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{VendorID: 0xFFF1, ProductID: 0x8001, NodeLabel: "n", VendorName: "v", ProductName: "p", SerialNumber: "s"})
+	bi, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{Version: versiontest.Profile(), VendorID: 0xFFF1, ProductID: 0x8001, NodeLabel: "n", VendorName: "v", ProductName: "p", SerialNumber: "s"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,10 +52,10 @@ func TestNewCaseAdapterDefaultsSessionParameters(t *testing.T) {
 	if uint64(p.DataModelRevision) != read(0x0000) {
 		t.Errorf("DataModelRevision %d, BasicInformation says %d", p.DataModelRevision, read(0x0000))
 	}
-	if p.SpecificationVersion != cluster.SpecificationVersion || uint64(p.SpecificationVersion) != read(0x0015) {
+	if p.SpecificationVersion != versiontest.Profile().SpecificationVersion() || uint64(p.SpecificationVersion) != read(0x0015) {
 		t.Errorf("SpecificationVersion 0x%08X", p.SpecificationVersion)
 	}
-	if p.InteractionModelRevision != uint16(im.MatterInteractionModelRevision) {
+	if p.InteractionModelRevision != uint16(versiontest.IM()) {
 		t.Errorf("InteractionModelRevision %d", p.InteractionModelRevision)
 	}
 	if p.SessionIdleInterval != 500 || p.SessionActiveInterval != 300 || p.SessionActiveThreshold != 4000 {

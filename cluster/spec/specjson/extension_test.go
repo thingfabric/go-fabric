@@ -17,6 +17,7 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec/specjson"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 const (
@@ -42,7 +43,7 @@ func onOffExtension() *spec.Extension {
 // is unknown until its extension is registered, and typed from then on, while
 // the cluster's definition does not have it.
 func TestExtensionElementsAreTyped(t *testing.T) {
-	if _, err := specjson.AttributeField(onoffdef.ClusterID, addedAttr); !errors.Is(err, specjson.ErrUnknown) {
+	if _, err := specjson.AttributeField(spec.DefinitionsOf(versiontest.Profile()), onoffdef.ClusterID, addedAttr); !errors.Is(err, specjson.ErrUnknown) {
 		t.Fatalf("before the registration: %v, want ErrUnknown", err)
 	}
 	x := onOffExtension()
@@ -51,35 +52,35 @@ func TestExtensionElementsAreTyped(t *testing.T) {
 	if n := len(spec.ExtensionsOf(onoffdef.ClusterID)); n != 1 {
 		t.Errorf("registered three times: %d extensions, want 1", n)
 	}
-	f, err := specjson.AttributeField(onoffdef.ClusterID, addedAttr)
+	f, err := specjson.AttributeField(spec.DefinitionsOf(versiontest.Profile()), onoffdef.ClusterID, addedAttr)
 	if err != nil || f.Type.Name != "uint8" || f.ID != uint32(addedAttr) {
 		t.Errorf("the attribute: %+v, %v", f, err)
 	}
-	req, resp, err := specjson.CommandFields(onoffdef.ClusterID, addedCommand)
+	req, resp, err := specjson.CommandFields(spec.DefinitionsOf(versiontest.Profile()), onoffdef.ClusterID, addedCommand)
 	if err != nil || req == nil || resp == nil || req.Type.Struct.Fields[0].Name != "Question" || resp.Type.Struct.Fields[0].Name != "Answer" {
 		t.Errorf("the command: %+v, %+v, %v", req, resp, err)
 	}
-	if f, err := specjson.ResponseField(onoffdef.ClusterID, addedCommand); err != nil || f.Type.Struct.Fields[0].Name != "Answer" {
+	if f, err := specjson.ResponseField(spec.DefinitionsOf(versiontest.Profile()), onoffdef.ClusterID, addedCommand); err != nil || f.Type.Struct.Fields[0].Name != "Answer" {
 		t.Errorf("the response: %+v, %v", f, err)
 	}
-	req, _, err = specjson.CommandFields(onoffdef.ClusterID, lostCommand)
+	req, _, err = specjson.CommandFields(spec.DefinitionsOf(versiontest.Profile()), onoffdef.ClusterID, lostCommand)
 	var miss *specjson.UnknownError
 	if !errors.As(err, &miss) || miss.Kind != specjson.KindResponse || req == nil {
 		t.Errorf("a response nobody defines: %+v, %v", req, err)
 	}
 	var level uint8
-	if err := specjson.UnmarshalAttribute(onoffdef.ClusterID, addedAttr, []byte("7"), &level); err != nil || level != 7 {
+	if err := specjson.UnmarshalAttribute(spec.DefinitionsOf(versiontest.Profile()), onoffdef.ClusterID, addedAttr, []byte("7"), &level); err != nil || level != 7 {
 		t.Errorf("unmarshalled %d, %v", level, err)
 	}
 
-	def := spec.Lookup(onoffdef.ClusterID)
-	if def != onoffdef.Definition || def.Attribute(addedAttr) != nil || def.Command(addedCommand, spec.Request) != nil {
+	def := spec.DefinitionsOf(versiontest.Profile()).Cluster(onoffdef.ClusterID)
+	if def != onoffdef.Definition(versiontest.Profile()) || def.Attribute(addedAttr) != nil || def.Command(addedCommand, spec.Request) != nil {
 		t.Error("the extension changed the cluster's definition")
 	}
-	if a, err := specjson.AttributeField(onoffdef.ClusterID, onoffdef.AttrOnOff); err != nil || a.Type.Name != "bool" {
+	if a, err := specjson.AttributeField(spec.DefinitionsOf(versiontest.Profile()), onoffdef.ClusterID, onoffdef.AttrOnOff); err != nil || a.Type.Name != "bool" {
 		t.Errorf("a standard attribute: %+v, %v", a, err)
 	}
-	if _, err := specjson.AttributeField(onoffdef.ClusterID, addedAttr+1); !errors.Is(err, specjson.ErrUnknown) {
+	if _, err := specjson.AttributeField(spec.DefinitionsOf(versiontest.Profile()), onoffdef.ClusterID, addedAttr+1); !errors.Is(err, specjson.ErrUnknown) {
 		t.Errorf("an attribute no extension has: %v", err)
 	}
 }
@@ -95,15 +96,15 @@ func TestExtensionAccepts(t *testing.T) {
 			{ID: 0xFFF4_00FF, Name: "Highest", Direction: spec.Request, Response: "status"},
 		},
 	})
-	want, err := specjson.ResponseField(groupsdef.ClusterID, groupsdef.CmdAddGroupResponse)
+	want, err := specjson.ResponseField(spec.DefinitionsOf(versiontest.Profile()), groupsdef.ClusterID, groupsdef.CmdAddGroupResponse)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, resp, err := specjson.CommandFields(groupsdef.ClusterID, 0x0001_0000)
+	_, resp, err := specjson.CommandFields(spec.DefinitionsOf(versiontest.Profile()), groupsdef.ClusterID, 0x0001_0000)
 	if err != nil || resp == nil || resp.Name != want.Name || len(resp.Type.Struct.Fields) != len(want.Type.Struct.Fields) {
 		t.Errorf("the cluster's response: %+v, %v", resp, err)
 	}
-	if req, resp, err := specjson.CommandFields(groupsdef.ClusterID, 0xFFF4_00FF); err != nil || req == nil || resp != nil {
+	if req, resp, err := specjson.CommandFields(spec.DefinitionsOf(versiontest.Profile()), groupsdef.ClusterID, 0xFFF4_00FF); err != nil || req == nil || resp != nil {
 		t.Errorf("a request answered with a status: %+v, %+v, %v", req, resp, err)
 	}
 }
@@ -119,12 +120,12 @@ func TestDefinitionBeforeExtension(t *testing.T) {
 	spec.RegisterExtension(&spec.Extension{Cluster: cluster, Name: "Acme", Attributes: []spec.Attribute{
 		{ID: attribute, Name: "Level", Type: spec.Type{Name: "string", Kind: spec.KindString}},
 	}})
-	f, err := specjson.AttributeField(cluster, attribute)
+	f, err := specjson.AttributeField(spec.DefinitionsOf(versiontest.Profile()), cluster, attribute)
 	if err != nil || f.Type.Name != "uint8" {
 		t.Errorf("the field: %+v, %v", f, err)
 	}
 	var level uint8
-	if err := specjson.UnmarshalAttribute(cluster, attribute, []byte("7"), &level); err != nil || level != 7 {
+	if err := specjson.UnmarshalAttribute(spec.DefinitionsOf(versiontest.Profile()), cluster, attribute, []byte("7"), &level); err != nil || level != 7 {
 		t.Errorf("unmarshalled %d, %v", level, err)
 	}
 }

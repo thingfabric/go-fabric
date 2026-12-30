@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
@@ -22,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	godevice "thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestFanControlServerParityMatterJS ports the describe "FanControlServer"
@@ -36,7 +38,7 @@ func TestFanControlServerParityMatterJS(t *testing.T) {
 		t.Parallel()
 		half := uint8(50)
 		host := &device{st: fandef.State{FanMode: fandef.FanModeOn, PercentSetting: &half, PercentCurrent: 50}}
-		srv, err := fan.New(fan.Config{Source: host, Sequence: fandef.FanModeSequenceOffLowMedHigh})
+		srv, err := fan.New(fan.Config{Version: versiontest.Profile(), Source: host, Sequence: fandef.FanModeSequenceOffLowMedHigh})
 		if err != nil {
 			t.Fatalf("building the server: %v", err)
 		}
@@ -50,7 +52,7 @@ func TestFanControlServerParityMatterJS(t *testing.T) {
 	// completes.
 	t.Run("has not-off-only commands by default", func(t *testing.T) {
 		t.Parallel()
-		purifier, err := godevice.NewAirPurifier(context.Background(), godevice.Options{StableKey: endpoint.StringKey("purifier"), Name: "purifier"},
+		purifier, err := godevice.NewAirPurifier(context.Background(), godevice.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("purifier"), Name: "purifier"},
 			// The test's fanModeSequence (FanControlTest.ts:28 at 2fc8945be),
 			// which device.New requires.
 			onoffdef.Declare{}, fandef.Declare{Initial: fandef.Patch{FanModeSequence: new(fandef.FanModeSequenceOffLowMedHigh)}})

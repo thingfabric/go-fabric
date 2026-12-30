@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	messagesdef "thingfabric.dev/go-fabric/cluster/spec/messages"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // refusingPresenter blocks the first two PresentMessage calls until
@@ -89,7 +90,7 @@ func TestMessagesRefusedPresentInheritsTheTakeDown(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			p := newRefusingPresenter()
-			m, err := NewMessages(MessagesConfig{Presenter: p})
+			m, err := NewMessages(MessagesConfig{Version: versiontest.Profile(), Presenter: p})
 			if err != nil {
 				t.Fatal(err)
 			}

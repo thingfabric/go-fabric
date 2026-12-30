@@ -43,7 +43,7 @@ func (e *localTempEvents) count() int {
 func newThermostatHost(t *testing.T, key string, features thermostatdef.Feature, start int16) (thermostatdef.Host, *localTempEvents) {
 	t.Helper()
 	// TEVT is the ahead-of-matter.js row BD-chip-Thermostat-Events.
-	opts := device.Options{StableKey: device.StringKey(key), Name: "thermo", Surface: surface.Policies{Extensions: surface.NewExtensions("BD-chip-Thermostat-Events")}}
+	opts := device.Options{StableKey: device.StringKey(key), Name: "thermo", Surface: surface.Policies{Version: surface.Matter16, Extensions: surface.NewExtensions("BD-chip-Thermostat-Events")}}
 	d, err := device.NewThermostat(context.Background(), opts, thermostatdef.Declare{Features: features})
 	if err != nil {
 		t.Fatal(err)

@@ -3,8 +3,10 @@
 
 // Package schema exposes typed Go lookups for Matter cluster and device-type
 // metadata extracted from matter.js HEAD. The primary data lives in the
-// generated files clusters.go and devicetypes.go (maps keyed by uint32 ID);
-// this file adds the hand-written lookup helpers that wrap the maps.
+// generated files (clusters.go, devicetypes.go, the *_gen.go files), one
+// complete table per served Matter version and fact, held once when versions
+// state it alike. The lookups are methods of the version's [VersionProfile];
+// there is none without a version.
 //
 // Source of truth: parity/schema.json — the same embedded snapshot every
 // parity test in this module reads, extracted from a matter.js HEAD checkout

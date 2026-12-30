@@ -24,6 +24,7 @@ import (
 	"time"
 
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/binding"
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -77,7 +78,7 @@ func TestBindingServerParityMatterJS(t *testing.T) {
 	// BindingServerTest.ts:191-212.
 	t.Run("resolves a stored entry for a behavior that observes established after the entries registered", func(t *testing.T) {
 		t.Parallel()
-		def, ok := schema.DeviceTypeDefinitionOf(0x0103) // OnOffLightSwitch
+		def, ok := versiontest.Profile().DeviceTypeDefinitionOf(0x0103) // OnOffLightSwitch
 		if !ok {
 			t.Fatal("no OnOffLightSwitch in the schema")
 		}
@@ -89,7 +90,7 @@ func TestBindingServerParityMatterJS(t *testing.T) {
 			}
 		}
 		log := dormantLog{dormant: make(chan struct{}, 1)}
-		m, err := binding.New(binding.Config{Topology: switchTopology{clients: clients}, Logger: slog.New(log)})
+		m, err := binding.New(binding.Config{Version: versiontest.Profile(), Topology: switchTopology{clients: clients}, Logger: slog.New(log)})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -97,8 +98,9 @@ func TestBindingServerParityMatterJS(t *testing.T) {
 		b := sourcedBinding()
 		stored := []bindingdef.TargetStruct{{FabricIndex: 1, Node: new(datatype.NodeID(100)), Endpoint: new(datatype.EndpointNumber(1))}}
 		if err := b.Persist(context.Background(), core.BindingConfig{
-			Load: func(_ context.Context) ([]bindingdef.TargetStruct, error) { return slices.Clone(stored), nil },
-			Save: func(context.Context, []bindingdef.TargetStruct) error { return nil },
+			Version: versiontest.Profile(),
+			Load:    func(_ context.Context) ([]bindingdef.TargetStruct, error) { return slices.Clone(stored), nil },
+			Save:    func(context.Context, []bindingdef.TargetStruct) error { return nil },
 		}); err != nil {
 			t.Fatal(err)
 		}

@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -80,7 +81,7 @@ func TestParityRetransmissionInterval(t *testing.T) {
 // threshold, the expected processing time and the 5 s buffer.
 func TestParityMaxPeerResponseTime(t *testing.T) {
 	t.Parallel()
-	local := IntervalsOf(DefaultLocalParameters())
+	local := IntervalsOf(DefaultLocalParameters(versiontest.Profile()))
 	// Local, active throughout: 412 + 412 + 660 + 1056 + 1689 = 4229.
 	if got := MaxPeerResponseTime(nil, false, local, DefaultExpectedProcessingTime, Pad{}); got != 11229*time.Millisecond {
 		t.Errorf("without peer = %v, want 11229ms", got)
@@ -119,9 +120,9 @@ func TestParitySessionParameterFallbacks(t *testing.T) {
 	if tcp.SupportedTransports != sessionparams.TransportTCPServer || tcp.MaxTCPMessageSize != 64000 {
 		t.Errorf("1.5 peer with TCP: %+v", tcp)
 	}
-	local := DefaultLocalParameters()
+	local := DefaultLocalParameters(versiontest.Profile())
 	if local.DataModelRevision != 21 || local.SpecificationVersion != 0x01060100 ||
-		local.InteractionModelRevision != uint16(im.MatterInteractionModelRevision) || im.MatterInteractionModelRevision != 12 || local.MaxPathsPerInvoke != 1 ||
+		local.InteractionModelRevision != uint16(versiontest.IM()) || versiontest.IM() != 12 || local.MaxPathsPerInvoke != 1 ||
 		local.SessionIdleInterval != 500 || local.SessionActiveInterval != 300 || local.SessionActiveThreshold != 4000 {
 		t.Errorf("DefaultLocalParameters = %+v", local)
 	}
@@ -197,7 +198,7 @@ func TestParityStatusReport(t *testing.T) {
 // (BD-Matter-Controller-Sigma1OnSecureSessionIgnored).
 func TestParityPeerOpenedExchangeDispatch(t *testing.T) {
 	t.Parallel()
-	m, _, _ := newTestManager(t, Config{})
+	m, _, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 	installed := func(*Exchange, *Message) {}
 	m.SetProtocolHandler(mrp.SecureChannelProtocolID, installed)
 	m.SetProtocolHandler(im.InteractionModelProtocolID, installed)

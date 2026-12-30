@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/fabrictest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/thread/otbr"
 	"thingfabric.dev/go-fabric/thread/otbr/otbrtest"
@@ -45,11 +46,11 @@ func TestThreadBorderRouterOverTheWire(t *testing.T) {
 	mustT(t, err)
 	br, err := otbr.NewBorderRouter(c, otbr.BorderRouterConfig{Name: "wire OTBR", ThreadVersion: 5, PollInterval: 5 * time.Millisecond})
 	mustT(t, err)
-	mgmt, err := threadbr.NewManagement(ctx, threadbr.ManagementConfig{BorderRouter: br, Features: tbrm.FeaturePanChange})
+	mgmt, err := threadbr.NewManagement(ctx, threadbr.ManagementConfig{Version: versiontest.Profile(), BorderRouter: br, Features: tbrm.FeaturePanChange})
 	mustT(t, err)
-	diag, err := threadbr.NewDiagnostics(ctx, threadbr.DiagnosticsConfig{BorderRouter: br, Features: threadbr.DiagnosticsFeatures})
+	diag, err := threadbr.NewDiagnostics(ctx, threadbr.DiagnosticsConfig{Version: versiontest.Profile(), BorderRouter: br, Features: threadbr.DiagnosticsFeatures})
 	mustT(t, err)
-	nc, err := core.NewThreadNetworkCommissioning(ctx, core.ThreadNetworkCommissioningConfig{BorderRouter: br})
+	nc, err := core.NewThreadNetworkCommissioning(ctx, core.ThreadNetworkCommissioningConfig{Version: versiontest.Profile(), BorderRouter: br})
 	mustT(t, err)
 
 	site := fabrictest.NewSite(t, fabrictest.Options{Clock: clock.System{}})
@@ -136,7 +137,7 @@ func TestThreadBorderRouterFailSafeExpiryOverTheWire(t *testing.T) {
 	mustT(t, err)
 	br, err := otbr.NewBorderRouter(c, otbr.BorderRouterConfig{Name: "wire OTBR", ThreadVersion: 5, PollInterval: 20 * time.Millisecond})
 	mustT(t, err)
-	mgmt, err := threadbr.NewManagement(ctx, threadbr.ManagementConfig{BorderRouter: br})
+	mgmt, err := threadbr.NewManagement(ctx, threadbr.ManagementConfig{Version: versiontest.Profile(), BorderRouter: br})
 	mustT(t, err)
 	site := fabrictest.NewSite(t, fabrictest.Options{Clock: clock.System{}})
 	pair := site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{

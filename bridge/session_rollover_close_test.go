@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -79,7 +80,7 @@ func TestRolloverCloseFlushesTheSessionsSubscriptions(t *testing.T) {
 		b := newStartedBridge(t)
 		reg := &fakeSessionRegistry{}
 		b.AttachSessionRegistry(reg)
-		mgr := subscription.NewManager(subscription.Config{}, nil)
+		mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 		attachSpied(b, mgr)
 		const sid, otherSID datatype.SessionID = 7, 8
 		path := im.ConcreteAttributePath{HasEndpoint: true, HasCluster: true, HasAttribute: true, Endpoint: 0, Cluster: 0x0028, Attribute: 0x0005}

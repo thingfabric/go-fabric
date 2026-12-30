@@ -18,6 +18,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // TemperatureControl (0x0056) is built on its generated definition
@@ -54,6 +56,9 @@ import (
 
 // TemperatureControlConfig carries the construction parameters.
 type TemperatureControlConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Features: TemperatureControlFeatureNumber or
 	// TemperatureControlFeatureLevel, exactly one; Step only with Number.
 	Features tc.Feature
@@ -94,6 +99,9 @@ var ErrTemperatureRefused = errors.New("thermo: the device cannot accept the cha
 // TemperatureControl. The lists, globals and privileges are the embedded
 // [specserver.Elements]'s.
 type TemperatureControlServer struct {
+	// profile is the Matter version the server is built at.
+	profile *schema.VersionProfile
+
 	*specserver.Elements
 	cluster.AttributeChanges
 	// held routes MatterInvoke through [specserver.InvokeHeld] — the response
@@ -129,11 +137,14 @@ var (
 
 // NewTemperatureControl builds a TemperatureControl server.
 func NewTemperatureControl(cfg TemperatureControlConfig) (*TemperatureControlServer, error) {
+	if err := versiondef.Check(cfg.Version, "thermo.TemperatureControlConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Setter == nil {
 		return nil, ErrNoTemperatureSetter
 	}
-	s := &TemperatureControlServer{cfg: cfg, op: make(chan struct{}, 1)}
-	srv, err := newHeld(tc.Definition, specserver.Selection{Features: uint32(cfg.Features)}, specserver.LocalRead(s), s.invoke)
+	s := &TemperatureControlServer{profile: cfg.Version, cfg: cfg, op: make(chan struct{}, 1)}
+	srv, err := newHeld(tc.Definition(cfg.Version), specserver.Selection{Features: uint32(cfg.Features)}, specserver.LocalRead(s), s.invoke)
 	if err != nil {
 		return nil, fmt.Errorf("thermo: %w", err)
 	}
@@ -249,7 +260,7 @@ func (s *TemperatureControlServer) MatterWrite(ctx context.Context, attrID datat
 	if err != nil {
 		return nil, err
 	}
-	if err := s.veto.Check(ctx, attrID, spec.Stored(tc.Definition.Attribute(attrID).Type, v)); err != nil {
+	if err := s.veto.Check(ctx, attrID, spec.Stored(tc.Definition(s.profile).Attribute(attrID).Type, v)); err != nil {
 		return nil, err
 	}
 	return nil, nil

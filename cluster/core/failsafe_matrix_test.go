@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/coreseam"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // failSafeLog is a GeneralCommissioning server with the terms feature whose
@@ -199,7 +200,7 @@ func TestFailSafeEndsMatrix(t *testing.T) {
 		t.Run(e.name+"/armed", func(t *testing.T) {
 			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
-				r := newFailSafeLog(t, core.GeneralCommissioningConfig{})
+				r := newFailSafeLog(t, core.GeneralCommissioningConfig{Version: versiontest.Profile()})
 				ctx := rigCASE()
 				if e.pase {
 					ctx = rigPASECtx()
@@ -246,7 +247,7 @@ func TestFailSafeEndsMatrix(t *testing.T) {
 		t.Run(e.name+"/disarmed", func(t *testing.T) {
 			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
-				r := newFailSafeLog(t, core.GeneralCommissioningConfig{})
+				r := newFailSafeLog(t, core.GeneralCommissioningConfig{Version: versiontest.Profile()})
 				r.setBreadcrumb(t, 5)
 				r.take()
 				version := r.gc.MatterDataVersion()
@@ -279,7 +280,7 @@ func TestFailSafeForcedExpiryBreadcrumbReport(t *testing.T) {
 		for _, breadcrumb := range []uint64{0, 7} {
 			t.Run(fmt.Sprintf("%s/breadcrumb %d", e.name, breadcrumb), func(t *testing.T) {
 				t.Parallel()
-				r := newFailSafeLog(t, core.GeneralCommissioningConfig{})
+				r := newFailSafeLog(t, core.GeneralCommissioningConfig{Version: versiontest.Profile()})
 				ctx := rigCASE()
 				if e.pase {
 					ctx = rigPASECtx()
@@ -303,7 +304,7 @@ func TestFailSafeForcedExpiryBreadcrumbReport(t *testing.T) {
 func TestArmFailSafeForRefusesZero(t *testing.T) {
 	t.Parallel()
 	for _, armed := range []bool{false, true} {
-		r := newFailSafeLog(t, core.GeneralCommissioningConfig{})
+		r := newFailSafeLog(t, core.GeneralCommissioningConfig{Version: versiontest.Profile()})
 		if armed {
 			if err := r.gc.Ctl().ArmFailSafeFor(context.Background(), 60, 0); err != nil {
 				t.Fatal(err)
@@ -387,7 +388,7 @@ func TestFailSafeArmsMatrix(t *testing.T) {
 		t.Run(a.name+"/fresh", func(t *testing.T) {
 			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
-				r := newFailSafeLog(t, core.GeneralCommissioningConfig{})
+				r := newFailSafeLog(t, core.GeneralCommissioningConfig{Version: versiontest.Profile()})
 				r.setBreadcrumb(t, 5)
 				r.take()
 				version := r.gc.MatterDataVersion()
@@ -434,7 +435,7 @@ func TestFailSafeArmsMatrix(t *testing.T) {
 		})
 		t.Run(a.name+"/over PASE", func(t *testing.T) {
 			t.Parallel()
-			r := newFailSafeLog(t, core.GeneralCommissioningConfig{})
+			r := newFailSafeLog(t, core.GeneralCommissioningConfig{Version: versiontest.Profile()})
 			if got := a.arm(rigPASECtx(), t, r); got != "" {
 				t.Fatalf("refused: %s", got)
 			}
@@ -449,7 +450,7 @@ func TestFailSafeArmsMatrix(t *testing.T) {
 		})
 		t.Run(a.name+"/another fabric's", func(t *testing.T) {
 			t.Parallel()
-			r := newFailSafeLog(t, core.GeneralCommissioningConfig{})
+			r := newFailSafeLog(t, core.GeneralCommissioningConfig{Version: versiontest.Profile()})
 			if err := r.gc.Ctl().ArmFailSafeFor(context.Background(), 60, 2); err != nil {
 				t.Fatal(err)
 			}
@@ -467,7 +468,7 @@ func TestFailSafeArmsMatrix(t *testing.T) {
 		})
 		t.Run(a.name+"/closed", func(t *testing.T) {
 			t.Parallel()
-			r := newFailSafeLog(t, core.GeneralCommissioningConfig{})
+			r := newFailSafeLog(t, core.GeneralCommissioningConfig{Version: versiontest.Profile()})
 			if err := r.gc.Close(context.Background()); err != nil {
 				t.Fatal(err)
 			}
@@ -491,7 +492,7 @@ func TestFailSafeArmsMatrix(t *testing.T) {
 				return r.gc.Ctl().ArmFailSafeFor(context.Background(), 60, rigFabric) == nil
 			}, true},
 		} {
-			r := newFailSafeLog(t, core.GeneralCommissioningConfig{})
+			r := newFailSafeLog(t, core.GeneralCommissioningConfig{Version: versiontest.Profile()})
 			r.gc.SetIsCommissioningWindowOpenForTest(func() bool { return true })
 			if got := tc.arm(r); got != tc.want || r.gc.FailSafeArmed() != tc.want {
 				t.Errorf("%s: armed %t, want %t", name, got, tc.want)
@@ -530,7 +531,7 @@ func TestCommissioningCompleteCheckOrder(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			r := newFailSafeLog(t, core.GeneralCommissioningConfig{})
+			r := newFailSafeLog(t, core.GeneralCommissioningConfig{Version: versiontest.Profile()})
 			if tc.armed {
 				if code := r.invokeArm(rigCASE(), t, 60, 0); code != gencommdef.CommissioningErrorOk {
 					t.Fatalf("ArmFailSafe: %v", code)

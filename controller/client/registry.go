@@ -463,8 +463,12 @@ func (r *Registry) bindPeer(h *held, p *peer.Peer) {
 		d := p.Descriptor()
 		n.warnUnsaved(n.updateRecord(r.ctx, func(rec *Record) { rec.applyPeer(d) }))
 	}
-	stopAdded := p.OnSessionAdded(func(*exchange.Session) { follow() })
+	stopAdded := p.OnSessionAdded(func(*exchange.Session) {
+		n.describe()
+		follow()
+	})
 	stopUpdated := p.OnUpdated(follow)
+	n.describe()
 	stop := func() { stopAdded(); stopUpdated() }
 	r.mu.Lock()
 	old := h.unfollow

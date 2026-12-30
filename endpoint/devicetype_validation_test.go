@@ -16,6 +16,7 @@ import (
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -83,7 +84,7 @@ func light(f *fakeTree, parent *fakeEP, name string, extra ...datatype.DeviceTyp
 
 func TestDeviceTypeClusterRequirements(t *testing.T) {
 	t.Parallel()
-	l := deviceTypeLookups()
+	l := deviceTypeLookups(versiontest.Profile())
 	f, root := standardTree()
 
 	wantKinds(t, f.check(l, light(f, root, "light")))
@@ -125,7 +126,7 @@ func TestDeviceTypeClusterRequirements(t *testing.T) {
 
 func TestDeviceTypeElementRequirements(t *testing.T) {
 	t.Parallel()
-	l := deviceTypeLookups()
+	l := deviceTypeLookups(versiontest.Profile())
 	f, root := standardTree()
 
 	// A feature the device type requires.
@@ -166,7 +167,7 @@ func TestDeviceTypeElementRequirements(t *testing.T) {
 
 func TestDeviceTypeConditionsRootAssertions(t *testing.T) {
 	t.Parallel()
-	l := deviceTypeLookups()
+	l := deviceTypeLookups(versiontest.Profile())
 
 	// An OnOffLight asserts RootNode's GroupcastListenerCond on the root
 	// (on-off-light.element.ts, location Root), so the root must serve
@@ -200,7 +201,7 @@ func TestDeviceTypeConditionsRootAssertions(t *testing.T) {
 
 func TestDeviceTypeConditionsStructural(t *testing.T) {
 	t.Parallel()
-	l := deviceTypeLookups()
+	l := deviceTypeLookups(versiontest.Profile())
 	f, root := standardTree()
 	a := light(f, root, "a")
 	pass := newDTPass(f, l)
@@ -244,7 +245,7 @@ func TestDeviceTypeConditionsStructural(t *testing.T) {
 
 func TestDeviceTypeConditionsNode(t *testing.T) {
 	t.Parallel()
-	l := deviceTypeLookups()
+	l := deviceTypeLookups(versiontest.Profile())
 
 	// CustomNetworkConfig, which a node not commissioning over BLE states, leaves
 	// RootNode's NetworkCommissioning unrequired; without it the root must
@@ -271,7 +272,7 @@ func TestDeviceTypeConditionsNode(t *testing.T) {
 
 func TestDeviceTypeConditionsStated(t *testing.T) {
 	t.Parallel()
-	l := deviceTypeLookups()
+	l := deviceTypeLookups(versiontest.Profile())
 	f, root := standardTree()
 
 	// A stated condition can make a requirement mandatory …
@@ -309,7 +310,7 @@ func TestDeviceTypeConditionsStated(t *testing.T) {
 
 func TestDeviceTypeConditionsNeverDisallow(t *testing.T) {
 	t.Parallel()
-	l := deviceTypeLookups()
+	l := deviceTypeLookups(versiontest.Profile())
 	f, root := standardTree()
 	// LocalizationConfiguration is required under LanguageLocale; serving
 	// it without the condition is not disallowed, and IcdManagement under
@@ -324,7 +325,7 @@ func TestDeviceTypeConditionsNeverDisallow(t *testing.T) {
 
 func TestDeviceTypeConditionsDescendant(t *testing.T) {
 	t.Parallel()
-	l := deviceTypeLookups()
+	l := deviceTypeLookups(versiontest.Profile())
 	f, root := standardTree()
 	// A Refrigerator asserts Cooler on its TemperatureControlledCabinet
 	// components (location Descendant, min 1) and requires one.
@@ -344,7 +345,7 @@ func TestDeviceTypeConditionsDescendant(t *testing.T) {
 
 func TestDeviceTypeSingletons(t *testing.T) {
 	t.Parallel()
-	l := deviceTypeLookups()
+	l := deviceTypeLookups(versiontest.Profile())
 	f, root := standardTree()
 	agg := f.add("aggregator", root, dtAggregator).server(clDescriptor)
 	bridged := light(f, agg, "bridged", dtBridgedNode).server(0x0039)
@@ -374,7 +375,7 @@ func TestDeviceTypeSingletons(t *testing.T) {
 
 func TestDeviceTypeViolationReportedOnce(t *testing.T) {
 	t.Parallel()
-	l := deviceTypeLookups()
+	l := deviceTypeLookups(versiontest.Profile())
 	f, root := standardTree()
 	// OnOffLight and DimmableLight both require Identify: one report, the
 	// first listed device type's.
@@ -478,7 +479,7 @@ func descriptorFor(t *testing.T, clients []datatype.ClusterID, deviceTypes ...da
 	for _, id := range deviceTypes {
 		dts = append(dts, descdef.DeviceTypeStruct{DeviceType: id, Revision: 1})
 	}
-	d, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: dts, ClientList: clients})
+	d, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{Version: versiontest.Profile(), DeviceTypes: dts, ClientList: clients})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -487,7 +488,7 @@ func descriptorFor(t *testing.T, clients []datatype.ClusterID, deviceTypes ...da
 
 func TestTopologyFacts(t *testing.T) {
 	t.Parallel()
-	root := &Endpoint{ID: 0, DeviceType: dtRootNode}
+	root := &Endpoint{Version: versiontest.Profile(), ID: 0, DeviceType: dtRootNode}
 	root.PublishClusterServers([]contract.ClusterServer{
 		descriptorFor(t, []datatype.ClusterID{0x0029}, dtRootNode),
 		dtServer{id: clOnOff, features: uint32(1), attrs: []datatype.AttributeID{0x4000}, cmds: []datatype.CommandID{0x40}, events: []datatype.EventID{1}},
@@ -500,10 +501,10 @@ func TestTopologyFacts(t *testing.T) {
 		listedServer{dtServer{id: clIdentify}},
 		nil,
 	})
-	agg := &Endpoint{ID: 1, Aggregator: true, DeviceType: dtAggregator}
-	orphan := &Endpoint{ID: 7, DeviceType: 0, ParentEndpointID: 9, HasParentEndpointID: true}
-	self := &Endpoint{ID: 8, ParentEndpointID: 8, HasParentEndpointID: true}
-	f := newTopologyFacts(&Topology{Endpoints: []*Endpoint{root, agg, nil, orphan, self}})
+	agg := &Endpoint{Version: versiontest.Profile(), ID: 1, Aggregator: true, DeviceType: dtAggregator}
+	orphan := &Endpoint{Version: versiontest.Profile(), ID: 7, DeviceType: 0, ParentEndpointID: 9, HasParentEndpointID: true}
+	self := &Endpoint{Version: versiontest.Profile(), ID: 8, ParentEndpointID: 8, HasParentEndpointID: true}
+	f := newTopologyFacts(&Topology{Version: versiontest.Profile(), Endpoints: []*Endpoint{root, agg, nil, orphan, self}})
 
 	if _, ok := f.parentOf(0); ok {
 		t.Error("the root has a parent")
@@ -565,7 +566,7 @@ func TestTopologyFacts(t *testing.T) {
 // without the Lighting feature.
 func TestValidateDeviceTypesAssembledBridge(t *testing.T) {
 	t.Parallel()
-	a, err := New(&oneEndpointStore{}, Config{VendorID: 1, ProductID: 1, RootDeviceConditions: []string{conditionLanguage}}, nil)
+	a, err := New(&oneEndpointStore{}, Config{Version: versiontest.Profile(), VendorID: 1, ProductID: 1, RootDeviceConditions: []string{conditionLanguage}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -598,15 +599,15 @@ func TestValidateDeviceTypesAssembledBridge(t *testing.T) {
 func TestDeviceTypeValidatorModes(t *testing.T) {
 	t.Parallel()
 	topo := func(withSingleton bool) *Topology {
-		root := &Endpoint{ID: 0, DeviceType: dtRootNode}
+		root := &Endpoint{Version: versiontest.Profile(), ID: 0, DeviceType: dtRootNode}
 		root.PublishClusterServers([]contract.ClusterServer{descriptorFor(t, nil, dtRootNode)})
-		agg := &Endpoint{ID: 1, Aggregator: true, DeviceType: dtAggregator}
+		agg := &Endpoint{Version: versiontest.Profile(), ID: 1, Aggregator: true, DeviceType: dtAggregator}
 		servers := []contract.ClusterServer{descriptorFor(t, nil, dtAggregator)}
 		if withSingleton {
 			servers = append(servers, dtServer{id: clBasicInfo})
 		}
 		agg.PublishClusterServers(servers)
-		return &Topology{Endpoints: []*Endpoint{root, agg}}
+		return &Topology{Version: versiontest.Profile(), Endpoints: []*Endpoint{root, agg}}
 	}
 
 	warn := NewDeviceTypeValidator(DeviceTypeValidationWarn)
@@ -639,7 +640,7 @@ func TestDeviceTypeValidatorModes(t *testing.T) {
 	if _, err := strict.Validate(topo(false)); !errors.As(err, &refusal) || len(strict.Violations()) != 0 {
 		t.Errorf("strict accepted a non-conforming topology: %v", err)
 	}
-	if _, err := strict.Validate(&Topology{}); err != nil {
+	if _, err := strict.Validate(&Topology{Version: versiontest.Profile()}); err != nil {
 		t.Errorf("strict refused an empty topology: %v", err)
 	}
 
@@ -668,10 +669,10 @@ func TestDeviceTypeValidatorModes(t *testing.T) {
 // ServerEndpointFacts.ts:131-145 at 2fc8945be).
 func TestTopologyCommissionsOverBLE(t *testing.T) {
 	t.Parallel()
-	if got := topologyTree(&Topology{}).NodeConditions(0); !slices.Equal(got, []string{string(schema.ConditionCustomNetworkConfig)}) {
+	if got := topologyTree(&Topology{Version: versiontest.Profile()}).NodeConditions(0); !slices.Equal(got, []string{string(schema.ConditionCustomNetworkConfig)}) {
 		t.Fatalf("without BLE: %v", got)
 	}
-	if got := topologyTree(&Topology{CommissionsOverBLE: true}).NodeConditions(0); len(got) != 0 {
+	if got := topologyTree(&Topology{Version: versiontest.Profile(), CommissionsOverBLE: true}).NodeConditions(0); len(got) != 0 {
 		t.Fatalf("over BLE: %v", got)
 	}
 }

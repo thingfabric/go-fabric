@@ -9,11 +9,13 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -39,7 +41,7 @@ func TestAttributeValueReader_BindingAppend(t *testing.T) {
 		t.Fatal(err)
 	}
 	dec := tlv.NewDecoder(b)
-	av, err := attributeValueReader(item, advanceToContent(t, dec), dec)
+	av, err := attributeValueReader(spec.DefinitionsOf(versiontest.Profile()))(item, advanceToContent(t, dec), dec)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +49,7 @@ func TestAttributeValueReader_BindingAppend(t *testing.T) {
 	if !ok || len(got) != 1 || *got[0].Node != node || *got[0].Endpoint != ep || *got[0].Cluster != cl {
 		t.Fatalf("append item decoded %#v", av.Value)
 	}
-	srv := mustNew(mattercore.NewBinding(mattercore.BindingConfig{}))
+	srv := mustNew(mattercore.NewBinding(mattercore.BindingConfig{Version: versiontest.Profile()}))
 	srv.SetFabricSource(endpointtest.EveryFabric)
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	current, ok := srv.MatterRead(ctx, bindingdef.AttrBinding)

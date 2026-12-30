@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/link"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -380,7 +381,9 @@ func TestReadACLSaysTheFabric(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	acl := func() (link.NodeACL, error) { return link.DecodeACL(spec.AttributeValues{acldef.AttrAcl: n}) }
+	acl := func() (link.NodeACL, error) {
+		return link.DecodeACL(spec.AttributeValues{Cluster: acldef.Definition(versiontest.Profile()), Nodes: map[datatype.AttributeID]spec.Node{acldef.AttrAcl: n}})
+	}
 	if got, err := acl(); err != nil || len(got.Entries) != 1 {
 		t.Fatalf("the ACL as reported: %+v, %v", got, err)
 	}

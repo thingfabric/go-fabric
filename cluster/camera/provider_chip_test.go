@@ -20,6 +20,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -95,7 +96,7 @@ func (m *mockProvider) EndSession(_ context.Context, id uint16, _ wpdef.WebRTCEn
 func newProvider(t *testing.T, streams camera.StreamSource, edit ...func(*camera.ProviderConfig)) (*camera.Provider, *mockProvider) {
 	t.Helper()
 	m := &mockProvider{}
-	cfg := camera.ProviderConfig{Port: m, Streams: streams}
+	cfg := camera.ProviderConfig{Version: versiontest.Profile(), Port: m, Streams: streams}
 	for _, e := range edit {
 		e(&cfg)
 	}
@@ -160,7 +161,7 @@ func TestProviderReadClusterRevision(t *testing.T) {
 	p, _ := newProvider(t, nil)
 	v, ok := p.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFD)
 	var got uint16
-	if !ok || !spec.Assign(&got, v) || got != wpdef.Revision {
+	if !ok || !spec.Assign(&got, v) || got != wpdef.Definition(versiontest.Profile()).Revision {
 		t.Fatalf("ClusterRevision %v", v)
 	}
 }

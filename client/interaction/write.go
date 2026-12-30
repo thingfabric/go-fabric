@@ -51,7 +51,7 @@ func Raw(n spec.Node) spec.Encodable { return n }
 // (Write.ts:208-219).
 type WriteOptions struct {
 	// Timed sends a TimedRequest first (ClientInteraction.ts:439-441). An
-	// attribute [schema.IsTimedWrite] names is written timed without it
+	// attribute [schema.VersionProfile.IsTimedWrite] names is written timed without it
 	// (Write.ts:202).
 	Timed bool
 	// TimedTimeout is the TimedRequest's timeout; 0 is
@@ -165,7 +165,7 @@ var ErrMalformedRequest = errors.New("interaction: malformed request")
 func (c *Interaction) Write(ctx context.Context, writes []WriteRequest, opts WriteOptions) (_ WriteStatuses, err error) {
 	ctx, sp := c.trace().Start(ctx, contract.SpanIMWrite, contract.SpanClient)
 	defer func() { endClient(sp, err) }()
-	req, err := formulateWrite(writes, opts)
+	req, err := formulateWrite(c.PeerVersion(), writes, opts)
 	traceWrite(sp, writes, req, err)
 	if err != nil {
 		return nil, err
@@ -199,7 +199,7 @@ func (c *Interaction) Write(ctx context.Context, writes []WriteRequest, opts Wri
 	}
 	c.log.DebugContext(ctx, "matter.controller.interaction.write", slog.Int("attributes", len(req.Writes)), slog.Bool("timed", req.TimedRequest), slog.Int("chunks", len(chunks)))
 	if req.SuppressResponse {
-		payload, err := encodeWrite(chunks[0], how)
+		payload, err := encodeWrite(chunks[0], m.x.InteractionModelRevision(), how)
 		if err != nil {
 			return nil, err
 		}
@@ -232,7 +232,7 @@ func (c *Interaction) writeChunks(ctx context.Context, m *messenger, chunks []im
 			endWrite(ctx, m, chunk, how, c.log)
 			break
 		}
-		payload, err := encodeWrite(chunk, how)
+		payload, err := encodeWrite(chunk, m.x.InteractionModelRevision(), how)
 		if err != nil {
 			return nil, err
 		}
@@ -298,12 +298,12 @@ func statusOf(msg *exchange.Message) error {
 	return nil
 }
 
-// isTimedWrite is [schema.IsTimedWrite], a variable so a test can name a
+// isTimedWrite is [schema.VersionProfile.IsTimedWrite], a variable so a test can name a
 // timed attribute: none of the snapshot at the pin carries the quality.
-var isTimedWrite = schema.IsTimedWrite
+var isTimedWrite = (*schema.VersionProfile).IsTimedWrite
 
 // formulateWrite is Write() (Write.ts:58-205) over numeric paths.
-func formulateWrite(writes []WriteRequest, opts WriteOptions) (im.WriteRequest, error) {
+func formulateWrite(peer *schema.VersionProfile, writes []WriteRequest, opts WriteOptions) (im.WriteRequest, error) {
 	req := im.WriteRequest{
 		TimedRequest:     opts.Timed || opts.TimedTimeout > 0,
 		SuppressResponse: opts.SuppressResponse,
@@ -315,7 +315,10 @@ func formulateWrite(writes []WriteRequest, opts WriteOptions) (im.WriteRequest, 
 		// An attribute with the timed access quality makes the write timed.
 		// Mirrors matter.js Write.ts:202 (result.timedRequest ||=
 		// attribute.schema.effectiveAccess.timed === true).
-		if isTimedWrite(w.Path.Cluster, w.Path.Attribute) {
+		if isTimedWrite(modelOf(peer, func(p *schema.VersionProfile) bool {
+			_, ok := p.AttributeName(w.Path.Cluster, w.Path.Attribute)
+			return ok
+		}), w.Path.Cluster, w.Path.Attribute) {
 			req.TimedRequest = true
 		}
 		if w.DataVersion != nil && !w.Path.HasEndpoint {

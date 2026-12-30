@@ -130,15 +130,21 @@ var sweptTriggers = []struct {
 }
 
 // TestEveryTriggerAtEveryLevelAnswersWithoutPanic: every TestEventTrigger
-// the daemon knows, sent to a fleet composed at every specification
-// level, returns — a device the level withheld is not built, and its
+// the daemon knows, sent to a fleet composed at every version and
+// specification level, returns — a device the level withheld is not built, and its
 // handler answers not handled instead of reaching a nil server.
 func TestEveryTriggerAtEveryLevelAnswersWithoutPanic(t *testing.T) {
 	t.Parallel()
-	for _, level := range append([]schema.Level{""}, schema.Levels()...) {
+	var compositions []surface.Policies
+	for _, v := range surface.Versions() {
+		for _, level := range append([]schema.Level{""}, levelsOf(v.Version)...) {
+			compositions = append(compositions, surface.Policies{Version: v.Version, Level: level})
+		}
+	}
+	for _, p := range compositions {
+		level := string(p.Version) + "/" + string(p.Level)
 		for _, tr := range sweptTriggers {
-			f := newFleet()
-			f.surface = surface.Policies{Level: level}
+			f := newFleet(p)
 			if _, err := f.endpoints(t.Context()); err != nil {
 				t.Fatalf("level %q: endpoints: %v", level, err)
 			}
@@ -211,7 +217,7 @@ func TestStateForecastEsaTakesNoPowerAdjustmentCapability(t *testing.T) {
 	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
 	t.Cleanup(func() { slog.SetDefault(saved) })
 	e := newDemoEsa("Charger ESA")
-	if _, err := e.device(t.Context(), bridged("esa", e.name)); err != nil {
+	if _, err := e.device(t.Context(), bridged(at16, "esa", e.name)); err != nil {
 		t.Fatal(err)
 	}
 	for _, tr := range []uint64{triggerDemPowerAdjustment, triggerDemPowerAdjustmentClear, triggerDemPausableClear, triggerDemForecastAdjustmentClear, triggerDemConstraintBasedAdjustmentClear} {
@@ -232,7 +238,7 @@ func TestStateForecastEsaTakesNoPowerAdjustmentCapability(t *testing.T) {
 // in it.
 func TestWithheldDevicesHandleNoTrigger(t *testing.T) {
 	t.Parallel()
-	f := newFleet()
+	f := newFleet(at16)
 	handlers := map[string]func(context.Context, uint64) bool{
 		"demoGarage":          f.garage.testEventTrigger,
 		"demoMeter":           f.meter.testEventTrigger,

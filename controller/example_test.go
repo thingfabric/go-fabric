@@ -29,6 +29,7 @@ func Example() {
 	defer func() { _ = db.Close() }()
 
 	c, err := controller.New(ctx, controller.Config{
+		Version:     controller.Matter16,
 		DB:          db,
 		Attestation: attestation.TestStore(), // the CSA test PAAs: development devices only
 		Listen:      "[::]:0",

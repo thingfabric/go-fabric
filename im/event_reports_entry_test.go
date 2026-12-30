@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestNewEventReports_NoReportWithoutAuth pins that the one entry of the
@@ -19,7 +20,7 @@ import (
 // (no caller can leave the ACL verdict out).
 func TestNewEventReports_NoReportWithoutAuth(t *testing.T) {
 	t.Parallel()
-	log := NewEventLog()
+	log := NewEventLog(versiontest.Profile())
 	log.AppendRecord(EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00})
 	log.AppendRecord(EventRecord{Priority: EventPriorityInfo, Endpoint: 1, Cluster: 0x0006, EventID: 0x00})
 	startUp := ConcreteEventPath{Endpoint: 0, HasEndpoint: true, Cluster: 0x0028, HasCluster: true, Event: 0x00, HasEvent: true}
@@ -30,9 +31,9 @@ func TestNewEventReports_NoReportWithoutAuth(t *testing.T) {
 		name string
 		auth EventReadAuthorizer
 	}{
-		{"zero authorizer", EventReadAuthorizer{}},
-		{"CASE without a Checker", EventReadAuthorizer{Subject: caseSubject}},
-		{"CASE denied", EventReadAuthorizer{Checker: denyAllEvents{}, Subject: caseSubject}},
+		{"zero authorizer", EventReadAuthorizer{Version: versiontest.Profile()}},
+		{"CASE without a Checker", EventReadAuthorizer{Version: versiontest.Profile(), Subject: caseSubject}},
+		{"CASE denied", EventReadAuthorizer{Version: versiontest.Profile(), Checker: denyAllEvents{}, Subject: caseSubject}},
 	} {
 		statuses, events := NewEventReports(context.Background(), c.auth, log, paths, nil)
 		if len(events) != 0 {
@@ -44,7 +45,7 @@ func TestNewEventReports_NoReportWithoutAuth(t *testing.T) {
 	}
 
 	// The control: a PASE subject reads both records.
-	pase := EventReadAuthorizer{Subject: contract.Subject{AuthMode: datatype.AuthModePASE}}
+	pase := EventReadAuthorizer{Version: versiontest.Profile(), Subject: contract.Subject{AuthMode: datatype.AuthModePASE}}
 	if statuses, events := NewEventReports(context.Background(), pase, log, paths, nil); len(events) != 2 || len(statuses) != 0 {
 		t.Fatalf("PASE: %d event(s), statuses %+v; want 2 and none", len(events), statuses)
 	}

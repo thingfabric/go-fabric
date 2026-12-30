@@ -9,6 +9,8 @@ import (
 	woldef "thingfabric.dev/go-fabric/cluster/spec/wakeonlan"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 func wakeOnLanValues(st woldef.State) map[datatype.AttributeID]any {
@@ -21,6 +23,9 @@ func wakeOnLanValues(st woldef.State) map[datatype.AttributeID]any {
 // WakeOnLanConfig carries the construction parameters of a WakeOnLan
 // server; the cluster has no commands.
 type WakeOnLanConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Attributes lists the optional attributes served: AttrMacAddress,
 	// AttrLinkLocalAddress.
 	Attributes []datatype.AttributeID
@@ -36,7 +41,10 @@ type WakeOnLanServer struct {
 
 // NewWakeOnLan builds a WakeOnLan server.
 func NewWakeOnLan(cfg WakeOnLanConfig) (*WakeOnLanServer, error) {
-	srv, err := specserver.New(woldef.Definition, specserver.Selection{Attributes: cfg.Attributes},
+	if err := versiondef.Check(cfg.Version, "media.WakeOnLanConfig"); err != nil {
+		return nil, err
+	}
+	srv, err := specserver.New(woldef.Definition(cfg.Version), specserver.Selection{Attributes: cfg.Attributes},
 		specserver.Config{})
 	if err != nil {
 		return nil, fmt.Errorf("media: WakeOnLan: %w", err)

@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // Every cluster instance has a DataVersion: the endpoint keeps one for every
@@ -23,9 +24,10 @@ import (
 // across calls; one with its own reports that one.
 func TestRootAndAggregatorClustersHaveAVersion(t *testing.T) {
 	t.Parallel()
-	agg := &Endpoint{ID: 1, Aggregator: true, DeviceType: 0x000E}
+	agg := &Endpoint{Version: versiontest.Profile(), ID: 1, Aggregator: true, DeviceType: 0x000E}
 	agg.PublishClusterServers([]contract.ClusterServer{&fakeServerFull{id: 0x0039}})
 	top := &Topology{
+		Version: versiontest.Profile(),
 		Endpoints: []*Endpoint{
 			rootEndpointWith(&fakeServerFull{id: 0x0038}, &dvServer{id: 0x0008, ver: 7}),
 			agg,
@@ -60,7 +62,8 @@ func TestRootWriteAdvancesTheEndpointHeldVersion(t *testing.T) {
 	plain := &fakeServerFull{id: 0x0006}
 	root := rootEndpointWith(plain)
 	d := NewTopologyDispatcher(&Topology{
-		Endpoints: []*Endpoint{root, {ID: 1, Aggregator: true, DeviceType: 0x000E}},
+		Version:   versiontest.Profile(),
+		Endpoints: []*Endpoint{root, {Version: versiontest.Profile(), ID: 1, Aggregator: true, DeviceType: 0x000E}},
 		VendorID:  0xFFF1, ProductID: 0x8000,
 	})
 	ctx := context.Background()
@@ -79,7 +82,8 @@ func TestRootWriteAdvancesTheEndpointHeldVersion(t *testing.T) {
 func TestRootReadCarriesTheVersion(t *testing.T) {
 	t.Parallel()
 	d := NewTopologyDispatcher(&Topology{
-		Endpoints: []*Endpoint{rootEndpointWith(&fakeServerFull{id: 0x0038, readVal: uint64(1), readOK: true}), {ID: 1, Aggregator: true, DeviceType: 0x000E}},
+		Version:   versiontest.Profile(),
+		Endpoints: []*Endpoint{rootEndpointWith(&fakeServerFull{id: 0x0038, readVal: uint64(1), readOK: true}), {Version: versiontest.Profile(), ID: 1, Aggregator: true, DeviceType: 0x000E}},
 		VendorID:  0xFFF1, ProductID: 0x8000,
 	})
 	ctx := context.Background()
@@ -99,7 +103,7 @@ func TestRootReadCarriesTheVersion(t *testing.T) {
 // endpoint's.
 func TestRootAndAggregatorVersionsSurviveReassembly(t *testing.T) {
 	t.Parallel()
-	a, err := New(newInternalFakeStore(), Config{VendorID: 1, ProductID: 1}, nil)
+	a, err := New(newInternalFakeStore(), Config{Version: versiontest.Profile(), VendorID: 1, ProductID: 1}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

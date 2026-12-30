@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 
@@ -33,7 +34,7 @@ func TestAccessControlReadWithoutSubjectShowsNoEntry(t *testing.T) {
 		{FabricIndex: 1, Privilege: 5, AuthMode: 2, Subjects: []uint64{0xCAFE}},
 		{FabricIndex: 2, Privilege: 5, AuthMode: 2, Subjects: []uint64{0xBEEF}},
 	}}}
-	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: storeFake})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: storeFake})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}

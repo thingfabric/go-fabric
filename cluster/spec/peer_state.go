@@ -16,21 +16,35 @@ import (
 var ErrUntyped = errors.New("spec: attribute has no type")
 
 // Values are a peer's values of one cluster as it reported them: the TLV
-// of each attribute, by id. A controller's client image of the cluster
-// (client.Cluster) is one, the values of one cluster of a report
-// (client.Report.Values) another, [AttributeValues] a third.
+// of each attribute, by id, with the definition that describes them. A
+// controller's client image of the cluster (client.Cluster) is one, the
+// values of one cluster of a report (client.Report.Values) another,
+// [AttributeValues] a third.
 type Values interface {
+	// Definition returns the definition the values are decoded by: the one of
+	// the version the peer is read at, which whoever received them knows and
+	// a caller of a typed State does not have to; nil when the cluster has
+	// none there, and then no value but a global attribute's decodes.
+	Definition() *Cluster
 	// Value returns the attribute's value as the peer reported it; false
 	// when the values hold none.
 	Value(attrID datatype.AttributeID) (Node, bool)
 }
 
 // AttributeValues are [Values] held in a map.
-type AttributeValues map[datatype.AttributeID]Node
+type AttributeValues struct {
+	// Cluster is the definition the values are decoded by.
+	Cluster *Cluster
+	// Nodes are the values by attribute.
+	Nodes map[datatype.AttributeID]Node
+}
+
+// Definition implements [Values].
+func (v AttributeValues) Definition() *Cluster { return v.Cluster }
 
 // Value implements [Values].
 func (v AttributeValues) Value(attrID datatype.AttributeID) (Node, bool) {
-	n, ok := v[attrID]
+	n, ok := v.Nodes[attrID]
 	return n, ok
 }
 
@@ -83,9 +97,9 @@ func globalType(attrID datatype.AttributeID) (Type, bool) {
 	return Type{}, false
 }
 
-// StateFrom returns the generated State S of a peer's values of the
-// cluster def defines: each attribute the values hold decoded by def
-// ([DecodeAttribute]) and converted to its field's type as a stored value
+// StateFrom returns the generated State S of a peer's values of a cluster:
+// each attribute the values hold decoded by their definition
+// ([Values].Definition, [DecodeAttribute]) and converted to its field's type as a stored value
 // is for specserver.StateOf — the one generated path ([StateReader]) a device's
 // Get and a controller's read share. absent lists, in State's field
 // order, the attributes of S the values do not hold, or hold in a form
@@ -101,7 +115,11 @@ func globalType(attrID datatype.AttributeID) (Type, bool) {
 func StateFrom[S any, P interface {
 	*S
 	StateReader
-}](def *Cluster, values Values) (state S, absent []datatype.AttributeID) {
+}](values Values) (state S, absent []datatype.AttributeID) {
+	var def *Cluster
+	if values != nil {
+		def = values.Definition()
+	}
 	P(&state).FromAttributeValues(func(attrID datatype.AttributeID) (any, bool) {
 		if values == nil {
 			absent = append(absent, attrID)

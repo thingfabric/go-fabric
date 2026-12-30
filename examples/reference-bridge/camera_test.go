@@ -39,7 +39,7 @@ func openTestStore(t *testing.T) *store.Store {
 // decide an allocation (camera-device-interface.h:51-62).
 func TestCameraVideoStreamCompatibility(t *testing.T) {
 	t.Parallel()
-	c := newDemoCamera(surface.Policies{}, cameraOptions{}, slog.Default())
+	c := newDemoCamera(surface.Policies{Version: surface.Matter16}, cameraOptions{}, slog.Default())
 	if _, err := c.devices(t.Context()); err != nil {
 		t.Fatal(err)
 	}

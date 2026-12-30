@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/metriclabel"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/operational"
 )
 
@@ -82,7 +83,7 @@ func (r *recordingMetrics) violations() []error {
 // panics; the panic hook counts; a detach stops the recording.
 func TestMetricsPortAttach(t *testing.T) {
 	t.Parallel()
-	b := &Bridge{}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 	b.panicRecovered()
 	b.recordSessionsOpen(context.Background())
 	b.recordSubscriptionsActive(context.Background(), nil)
@@ -129,7 +130,7 @@ func (s *sessionCounts) set(c ...operational.SessionCount) {
 // reported.
 func TestSessionsOpenGaugePerAttributeSet(t *testing.T) {
 	t.Parallel()
-	b := &Bridge{}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 	m := &recordingMetrics{}
 	b.AttachMetrics(m)
 	reg := &sessionCounts{}
@@ -186,10 +187,10 @@ func TestSessionsOpenGaugePerAttributeSet(t *testing.T) {
 // per fabric; a fabric whose last subscription closes reads 0.
 func TestSubscriptionsActiveGaugePerFabric(t *testing.T) {
 	t.Parallel()
-	b := &Bridge{}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 	m := &recordingMetrics{}
 	b.AttachMetrics(m)
-	subs := subscription.NewManager(subscription.Config{}, nil)
+	subs := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 	subs.SetReportSender(func(context.Context, *subscription.Subscription, subscription.Report) {})
 	sub := func(f datatype.FabricIndex, sid datatype.SessionID) *subscription.Subscription {
 		t.Helper()
@@ -224,7 +225,7 @@ func TestSubscriptionsActiveGaugePerFabric(t *testing.T) {
 // detach zeroes the last port too.
 func TestAttachMetricsSwapZeroesTheOldPort(t *testing.T) {
 	t.Parallel()
-	b := &Bridge{}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 	reg := &sessionCounts{}
 	reg.set(operational.SessionCount{FabricIndex: 1, Sessions: 2})
 	b.obs.sessionCount.Store(&sessionCounterRef{c: reg})

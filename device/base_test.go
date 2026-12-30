@@ -15,8 +15,8 @@ import (
 	pscdef "thingfabric.dev/go-fabric/cluster/spec/powersourceconfiguration"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // TestBaseOptionalServers: the Base device type's plain optional server
@@ -26,8 +26,8 @@ import (
 // them.
 func TestBaseOptionalServers(t *testing.T) {
 	t.Parallel()
-	ids := make([]datatype.ClusterID, 0, len(baseOptionalServers()))
-	for _, r := range baseOptionalServers() {
+	ids := make([]datatype.ClusterID, 0, len(baseOptionalServers(versiontest.Profile())))
+	for _, r := range baseOptionalServers(versiontest.Profile()) {
 		ids = append(ids, r.ID)
 		if r.Conformance != "O" || r.Definition == nil {
 			t.Errorf("%s: conformance %q, definition %v", r.Name, r.Conformance, r.Definition != nil)
@@ -45,7 +45,7 @@ func TestBaseOptionalOnEveryType(t *testing.T) {
 	t.Parallel()
 	fixed := []fixedlabeldef.LabelStruct{{Label: "room", Value: "hall"}}
 	user := []userlabeldef.LabelStruct{{Label: "owner", Value: "me"}}
-	for _, ty := range Types() {
+	for _, ty := range Types(versiontest.Profile()) {
 		if _, refused := refusedDefaults[ty.Name]; refused {
 			continue
 		}
@@ -110,12 +110,12 @@ func TestBaseOptionalConformsAndRefuses(t *testing.T) {
 // the condition is the Base device type's (base.element.ts:40).
 func TestBridgedPowerSourceServers(t *testing.T) {
 	t.Parallel()
-	got := bridgedPowerSourceServers()
+	got := typesAt(versiontest.Profile()).bridgedPowerSource
 	if len(got) != 2 || got[0].ID != pscdef.ClusterID || got[1].ID != powersourcedef.ClusterID ||
 		got[0].Mandatory || got[1].Mandatory || got[0].Definition == nil || got[1].Definition == nil {
 		t.Fatalf("bridged power-source servers %+v, want PowerSourceConfiguration and PowerSource with their definitions", got)
 	}
-	for _, b := range schema.BaseDeviceTypes() {
+	for _, b := range versiontest.Profile().BaseDeviceTypes() {
 		if slices.Contains(b.Conditions, ConditionBridgedPowerSourceInfo) {
 			return
 		}

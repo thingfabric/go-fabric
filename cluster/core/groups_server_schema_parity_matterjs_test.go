@@ -29,7 +29,9 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -64,7 +66,7 @@ func encodeNode(t *testing.T, v spec.Encodable) spec.Node {
 func invokeAddGroup(t *testing.T, groupID datatype.GroupID, groupName string) (status contract.Status, respGroupID datatype.GroupID) {
 	t.Helper()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("light"), Name: "light"})
+	light, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("light"), Name: "light"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +109,7 @@ func TestGroupsServerSchemaRelaxation(t *testing.T) {
 	// both.
 	t.Run("relaxes AddGroup GroupId/GroupName constraints relative to the base cluster", func(t *testing.T) {
 		t.Parallel()
-		cmd := groupsdef.Definition.Command(groupsdef.CmdAddGroup, spec.Request)
+		cmd := groupsdef.Definition(versiontest.Profile()).Command(groupsdef.CmdAddGroup, spec.Request)
 		for _, f := range cmd.Fields {
 			want := map[string]string{"GroupId": "min 1", "GroupName": "max 16"}[f.Name]
 			if want == "" {

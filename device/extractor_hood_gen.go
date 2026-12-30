@@ -15,40 +15,40 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// ExtractorHood device type identity: 0x007A, revision 1.
-const (
-	ExtractorHoodID       datatype.DeviceTypeID = 0x007A
-	ExtractorHoodRevision uint16                = 1
-)
+// ExtractorHoodID is the id of the ExtractorHood device type.
+const ExtractorHoodID datatype.DeviceTypeID = 0x007A
 
-// ExtractorHoodType returns the ExtractorHood device type, matter.js's packages/node/src/devices/extractor-hood.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#extractorhood. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func ExtractorHoodType() *Type { return typeExtractorHood.clone() }
+// ExtractorHoodType returns the ExtractorHood device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/extractor-hood.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#extractorhood. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func ExtractorHoodType(p *schema.VersionProfile) *Type { return typeAt(p, ExtractorHoodID) }
 
-// typeExtractorHood holds [ExtractorHoodType]'s cluster requirements.
-var typeExtractorHood = Type{
-	ID: ExtractorHoodID, Name: "ExtractorHood", Revision: ExtractorHoodRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0202, Name: "FanControl", Conformance: "M",
-			Mandatory:  true,
-			Definition: fancontroldef.Definition,
+// typeExtractorHood is [ExtractorHoodType] in Matter 1.6, 1.7: revision 1.
+func typeExtractorHood(p *schema.VersionProfile) Type {
+	return Type{
+		ID: ExtractorHoodID, Name: "ExtractorHood", Revision: 1,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0202, Name: "FanControl", Conformance: "M",
+				Mandatory:  true,
+				Definition: fancontroldef.Definition(p),
+			},
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "O",
+				Definition: identifydef.Definition(p),
+			},
+			{
+				ID: 0x0071, Name: "HepaFilterMonitoring", Conformance: "O",
+				Definition: hepafiltermonitoringdef.Definition(p),
+			},
+			{
+				ID: 0x0072, Name: "ActivatedCarbonFilterMonitoring", Conformance: "O",
+				Definition: activatedcarbonfiltermonitoringdef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "O",
-			Definition: identifydef.Definition,
-		},
-		{
-			ID: 0x0071, Name: "HepaFilterMonitoring", Conformance: "O",
-			Definition: hepafiltermonitoringdef.Definition,
-		},
-		{
-			ID: 0x0072, Name: "ActivatedCarbonFilterMonitoring", Conformance: "O",
-			Definition: activatedcarbonfiltermonitoringdef.Definition,
-		},
-	},
+	}
 }
 
 // ExtractorHood is an endpoint of the ExtractorHood device type.

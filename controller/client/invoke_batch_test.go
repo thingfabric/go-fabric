@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestInvokeBatch: Node.InvokeBatch sends On to two lights and Toggle to
@@ -30,7 +31,7 @@ func TestInvokeBatch(t *testing.T) {
 			lights := make([]*device.OnOffLight, 2)
 			eps := make([]node.Endpoint, 2)
 			for i := range lights {
-				l, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey("light" + string(rune('a'+i))), Name: "light"})
+				l, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("light" + string(rune('a'+i))), Name: "light"})
 				if err != nil {
 					t.Fatal(err)
 				}

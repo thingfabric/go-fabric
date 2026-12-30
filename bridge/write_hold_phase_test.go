@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestHeldChangeAdvancesOncePerAttributeData: a host's change held while a write message
@@ -33,7 +34,7 @@ func TestHeldChangeAdvancesOncePerAttributeData(t *testing.T) {
 		written := attributeOf(0, datatype.ClusterID(cluster), 0x0005)
 		other := attributeOf(0, datatype.ClusterID(cluster), 0x0010)
 		ok := []im.WriteResult{{Path: written, Status: contract.StatusSuccess, Commit: &im.WriteCommit{Changed: []datatype.AttributeID{written.Attribute}}}}
-		mgr := subscription.NewManager(subscription.Config{}, nil)
+		mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 
 		for _, tc := range []struct {
 			name    string
@@ -80,7 +81,7 @@ func TestHoldOutsideAnAttributeDataFollowsTheRecord(t *testing.T) {
 		written := attributeOf(0, datatype.ClusterID(cluster), 0x0005)
 		other := attributeOf(0, datatype.ClusterID(cluster), 0x0010)
 		ok := []im.WriteResult{{Path: written, Status: contract.StatusSuccess, Commit: &im.WriteCommit{Changed: []datatype.AttributeID{written.Attribute}}}}
-		mgr := subscription.NewManager(subscription.Config{}, nil)
+		mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 		scope := writeScope{endpoints: []datatype.EndpointNumber{0}}
 
 		// A unicast write numbers its attribute data.
@@ -214,7 +215,7 @@ func TestUnattributedHeldChangeAdvancesOnce(t *testing.T) {
 		written := attributeOf(0, datatype.ClusterID(cluster), 0x0005)
 		other := attributeOf(0, datatype.ClusterID(cluster), 0x0010)
 		ok := []im.WriteResult{{Path: written, Status: contract.StatusSuccess, Commit: &im.WriteCommit{Changed: []datatype.AttributeID{written.Attribute}}}}
-		mgr := subscription.NewManager(subscription.Config{}, nil)
+		mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 		scopeA, scopeB := writeScope{endpoints: []datatype.EndpointNumber{0}}, writeScope{endpoints: []datatype.EndpointNumber{0}}
 		b.wiring.holdTable().begin(scopeA)
 		b.wiring.holdTable().begin(scopeB)

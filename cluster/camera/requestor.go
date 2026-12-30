@@ -21,6 +21,8 @@ import (
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/sessionturn"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -36,6 +38,9 @@ const EarlySignalHoldTime = 5 * time.Second
 
 // RequestorConfig carries the construction parameters of a [Requestor].
 type RequestorConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Port receives the signalling; nil drops it (the commands are still
 	// checked and answered).
 	Port wrdef.RequestorPort
@@ -121,6 +126,9 @@ type Requestor struct {
 	// stored: a test that blocks in it holds the table as a transaction
 	// holds matter.js's lock.
 	heldForTests func()
+
+	// profile is the Matter version the server is built at.
+	profile *schema.VersionProfile
 }
 
 // signalWaiter is one held signal: the key it waits for, and whether a
@@ -153,14 +161,17 @@ var (
 
 // NewRequestor builds a WebRtcTransportRequestor server with no session.
 func NewRequestor(cfg RequestorConfig) (*Requestor, error) {
-	r := &Requestor{port: cfg.Port, clock: clock.Or(cfg.Clock), log: cmp.Or(cfg.Logger, slog.Default()), holds: map[*signalHold]struct{}{}, waiters: map[*signalWaiter]struct{}{}, recheck: make(chan struct{})}
+	if err := versiondef.Check(cfg.Version, "camera.RequestorConfig"); err != nil {
+		return nil, err
+	}
+	r := &Requestor{profile: cfg.Version, port: cfg.Port, clock: clock.Or(cfg.Clock), log: cmp.Or(cfg.Logger, slog.Default()), holds: map[*signalHold]struct{}{}, waiters: map[*signalWaiter]struct{}{}, recheck: make(chan struct{})}
 	handlers := map[datatype.CommandID]specserver.CommandHandler{
 		wrdef.CmdOffer:         r.offer,
 		wrdef.CmdAnswer:        r.answer,
 		wrdef.CmdIceCandidates: r.iceCandidates,
 		wrdef.CmdEnd:           r.end,
 	}
-	srv, err := specserver.New(wrdef.Definition, specserver.Selection{}, specserver.Config{Handlers: handlers})
+	srv, err := specserver.New(wrdef.Definition(cfg.Version), specserver.Selection{}, specserver.Config{Handlers: handlers})
 	if err != nil {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
@@ -495,7 +506,7 @@ func (r *Requestor) MatterRead(ctx context.Context, attrID datatype.AttributeID)
 	if v, ok := r.readScoped(ctx, attrID); ok {
 		return v, true
 	}
-	if cluster.ScopedReadFailed(ctx, r.MatterDescribe().ID, attrID) {
+	if cluster.ScopedReadFailed(ctx, r.profile, r.MatterDescribe().ID, attrID) {
 		return nil, false
 	}
 	return r.readPlain(attrID)

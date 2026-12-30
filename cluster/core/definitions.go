@@ -6,6 +6,7 @@ package core
 import (
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -13,18 +14,42 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
-// mustInstance binds a generated definition (cluster/spec/<name>, ADR
-// 0013) to the fixed selection a server of this package serves. The
-// selections are constants of the package, so an error is a programming
-// error its tests catch at init.
+// derived binds a generated definition (cluster/spec/<name>, ADR 0013) to
+// the fixed selection a server of this package serves, once per Matter
+// version: the servers of a version share it.
+func derived(define func(*schema.VersionProfile) *spec.Cluster, opts specserver.Selection) *versiondef.Derived[spec.Cluster, *specserver.Elements] {
+	return versiondef.Derive(define, func(def *spec.Cluster) (*specserver.Elements, error) {
+		inst, err := specserver.NewElements(def, opts)
+		if err != nil {
+			return nil, fmt.Errorf("core: %w", err)
+		}
+		return inst, nil
+	})
+}
+
+// mustInstance binds a version's definition to a selection its server's
+// constructor held to it, so an error is a programming error.
 func mustInstance(def *spec.Cluster, opts specserver.Selection) *specserver.Elements {
 	inst, err := specserver.NewElements(def, opts)
 	if err != nil {
 		panic(fmt.Sprintf("core: %v", err))
 	}
 	return inst
+}
+
+// maxLength is the largest length the definition gives the field name, in
+// bytes; [math.MaxInt] where it states none.
+func maxLength(fields []spec.Field, name string) int {
+	for i := range fields {
+		if f := &fields[i]; f.Name == name && f.Constraint.Max.IsInt() {
+			return int(f.Constraint.Max.Int)
+		}
+	}
+	return math.MaxInt
 }
 
 // describeWithGlobals is the description of a fabric-filtering server that

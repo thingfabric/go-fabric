@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/operational"
 )
 
@@ -24,7 +25,7 @@ import (
 func TestSendInterval_LongMaxIntervalStillBeatsSessionIdleTimeout(t *testing.T) {
 	t.Parallel()
 	ch := make(chan reporterCall, 4)
-	m := newManager(subscription.Config{}, chanReporter(ch))
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, chanReporter(ch))
 
 	args := defaultArgs()
 	args.MaxIntervalCeiling = 3600 // the manager's default negotiation ceiling
@@ -48,7 +49,7 @@ func TestSendInterval_LongMaxIntervalStillBeatsSessionIdleTimeout(t *testing.T) 
 // subscription instead.
 func TestSendInterval_FloorAboveSessionIdleTimeoutIsKept(t *testing.T) {
 	t.Parallel()
-	m := newManager(subscription.Config{}, nil)
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, nil)
 	args := defaultArgs()
 	args.MinIntervalFloor = 600
 	args.MaxIntervalCeiling = 3600

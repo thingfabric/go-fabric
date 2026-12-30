@@ -28,6 +28,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/route"
 )
@@ -340,7 +341,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 			{"suppressResponse", interaction.InvokeOptions{SuppressResponse: true}},
 			{"largeMessage", interaction.InvokeOptions{ClientRequest: interaction.ClientRequest{LargeMessage: &large}}},
 			{"batchDuration false", interaction.InvokeOptions{NoBatch: true, ExpectedProcessingTime: 90 * time.Second}},
-			{"interactionModelRevision", interaction.InvokeOptions{InteractionModelRevision: im.MatterInteractionModelRevision - 1}},
+			{"interactionModelRevision", interaction.InvokeOptions{InteractionModelRevision: versiontest.IM() - 1}},
 			{"delayReportData", interaction.InvokeOptions{DelayReportData: &im.DelayReportData{}}},
 			// ClientInvokeTest.ts:559 at 2fc8945be (matter.js #4928); the rig's provider
 			// is bound to its session, which the option does not change.
@@ -605,16 +606,16 @@ func TestInvokeBatcherParity(t *testing.T) {
 			// blocks a revision only when it is set and not the default
 			// (ClientInteraction.ts:215-217). matter.js's default is
 			// SessionParameters.fallbacks (Invoke.ts:103); this module's is
-			// im.MatterInteractionModelRevision, the revision its batch
+			// versiontest.IM(), the revision its batch
 			// request carries.
 			s, c := batchingPair(t, 10)
 			opts := batched()
-			opts.InteractionModelRevision = im.MatterInteractionModelRevision
+			opts.InteractionModelRevision = versiontest.IM()
 			on := ciInvoke(context.Background(), c, ciPath(1, ciOn), opts)
 			queued(t, c, 1)
 			toggle := ciInvoke(context.Background(), c, ciPath(1, ciToggle), opts)
 			queued(t, c, 2)
-			opts.InteractionModelRevision = im.MatterInteractionModelRevision - 1
+			opts.InteractionModelRevision = versiontest.IM() - 1
 			off := ciInvoke(context.Background(), c, ciPath(1, ciOff), opts)
 			direct := ciRefLess(t, s, s.next(t))
 			s.clock.Advance(batchWindow)
@@ -624,10 +625,10 @@ func TestInvokeBatcherParity(t *testing.T) {
 			if !slices.Equal(counts, []int{1, 2}) {
 				t.Fatalf("command counts %v, want [1 2]", counts)
 			}
-			if direct.Invokes[0].Path.CommandID() != ciOff || direct.InteractionModelRevision != im.MatterInteractionModelRevision-1 {
+			if direct.Invokes[0].Path.CommandID() != ciOff || direct.InteractionModelRevision != versiontest.IM()-1 {
 				t.Fatalf("direct request %+v", direct)
 			}
-			if batch.InteractionModelRevision != im.MatterInteractionModelRevision {
+			if batch.InteractionModelRevision != versiontest.IM() {
 				t.Fatalf("batch revision %d", batch.InteractionModelRevision)
 			}
 			wantSuccess(t, on, toggle, off)

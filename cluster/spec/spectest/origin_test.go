@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // notifying is a server that reports its attribute changes.
@@ -97,9 +98,9 @@ func TestCheckOriginsReportsWhatDiffers(t *testing.T) {
 func TestCheckDefinitionReportsAnEventPriority(t *testing.T) {
 	t.Parallel()
 
-	d := clone(opdef.Definition)
+	d := clone(opdef.Definition(versiontest.Profile()))
 	d.Events[0].Priority = spec.PriorityDebug
-	wantReport(t, "priority", run(t, func(tb *recorder) { spectest.CheckDefinition(tb, d) }), "priority")
+	wantReport(t, "priority", run(t, func(tb *recorder) { spectest.CheckDefinition(tb, versiontest.Profile(), d) }), "priority")
 }
 
 // TestRoundTripHelpersReportAMissingElement: the command, event and
@@ -110,13 +111,13 @@ func TestRoundTripHelpersReportAMissingElement(t *testing.T) {
 
 	good := broken{v: 1}
 	wantReport(t, "command", run(t, func(tb *recorder) {
-		spectest.RoundTripCommand(tb, opdef.Definition, 0x7F, spec.Request, good)
+		spectest.RoundTripCommand(tb, opdef.Definition(versiontest.Profile()), 0x7F, spec.Request, good)
 	}), "no command 0x7F")
 	wantReport(t, "event", run(t, func(tb *recorder) {
-		spectest.RoundTripEvent(tb, opdef.Definition, 0x7F, good)
+		spectest.RoundTripEvent(tb, opdef.Definition(versiontest.Profile()), 0x7F, good)
 	}), "no event 0x7F")
 	wantReport(t, "attribute", run(t, func(tb *recorder) {
-		spectest.RoundTripAttribute(tb, opdef.Definition, 0x7F7F, good)
+		spectest.RoundTripAttribute(tb, opdef.Definition(versiontest.Profile()), 0x7F7F, good)
 	}), "no attribute 0x7F7F")
 	wantReport(t, "decode", run(t, func(tb *recorder) {
 		spectest.Decode(tb, []byte{0xFF})

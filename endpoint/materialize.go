@@ -69,7 +69,7 @@ func ClusterServers(ep *Endpoint) []contract.ClusterServer {
 		return nil
 	}
 	if ep.IsRoot() || ep.IsAggregator() {
-		return ep.AttachedClusterServers()
+		return ep.versionServers(ep.AttachedClusterServers())
 	}
 	if ep.IsBare() {
 		// A bare endpoint: one its composer lists by hand with the servers
@@ -79,7 +79,7 @@ func ClusterServers(ep *Endpoint) []contract.ClusterServer {
 		// matterjs-server composes them
 		// (packages/ws-controller/src/controller/ControllerNode.ts:140-147
 		// at 9df552b). It carries no bridged-device identity.
-		return ep.AttachedClusterServers()
+		return ep.versionServers(ep.AttachedClusterServers())
 	}
 	inner, ok := ep.innerClusterServers()
 	if !ok {
@@ -117,7 +117,7 @@ func (ep *Endpoint) innerClusterServers() ([]contract.ClusterServer, bool) {
 	// Every server set the source and the materialisers hand over passes
 	// dropNilServers once, the battery's and a host-registered measurement
 	// kind's included.
-	inner = ep.dropNilServers(inner)
+	inner = ep.versionServers(ep.dropNilServers(inner))
 
 	if len(inner) == 0 && ep.Source == nil {
 		// Defensive: a bridged endpoint with neither source nor
@@ -242,7 +242,7 @@ func bridgedClusterServers(ep *Endpoint, inner []contract.ClusterServer) []contr
 	// pattern in daemon.go). A static buildServerList call here would
 	// silently drift whenever clusters are added before or after the
 	// Descriptor construction.
-	descriptor, derr := mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: deviceTypes, ClientList: ep.ClientClusters, PartsList: ep.PartIDs})
+	descriptor, derr := mattercore.NewDescriptor(mattercore.DescriptorConfig{Version: ep.Version, DeviceTypes: deviceTypes, ClientList: ep.ClientClusters, PartsList: ep.PartIDs})
 	if derr != nil {
 		if bridged == nil {
 			return clusters
@@ -299,7 +299,7 @@ func (ep *Endpoint) setClock(servers []contract.ClusterServer) []contract.Cluste
 // materialize runs the measurement's and the battery's materialisers and
 // keeps nothing.
 func (ep *Endpoint) materialize() (measured, battery []contract.ClusterServer) {
-	mc := contract.MeasurementContext{EndpointID: ep.ID}
+	mc := contract.MeasurementContext{EndpointID: ep.ID, Version: ep.Version.Line()}
 	if ep.Measurement != nil {
 		measured = measurement.FromMeasurementClass(ep.Measurement.MatterMeasurementClass(), ep.Measurement, mc)
 	}
@@ -326,11 +326,11 @@ func (ep *Endpoint) measuredServers() []contract.ClusterServer {
 // PowerSourceServer and its Descriptor only).
 func partClusterServers(ep *Endpoint, inner []contract.ClusterServer) []contract.ClusterServer {
 	out := make([]contract.ClusterServer, 0, len(inner)+2)
-	if schema.DeviceTypeRequiresServerCluster(ep.DeviceType, identifyClusterID) {
+	if ep.Version.DeviceTypeRequiresServerCluster(ep.DeviceType, identifyClusterID) {
 		out = append(out, ep.identifyServer())
 	}
 	out = append(out, inner...)
-	descriptor, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: descriptorDeviceTypes(ep), ClientList: ep.ClientClusters, PartsList: ep.PartIDs})
+	descriptor, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{Version: ep.Version, DeviceTypes: descriptorDeviceTypes(ep), ClientList: ep.ClientClusters, PartsList: ep.PartIDs})
 	if err != nil {
 		return out
 	}
@@ -443,7 +443,7 @@ func mountGroups(ep *Endpoint, identify *mattercore.Identify, inner []contract.C
 	if !supplied && !stackClusterWanted(ep, groupsdef.ClusterID) {
 		return inner
 	}
-	srv, err := mattercore.NewGroups(mattercore.GroupsConfig{Endpoint: ep.ID, Manager: ep.groups, IdentifyTime: func(ctx context.Context) uint16 {
+	srv, err := mattercore.NewGroups(mattercore.GroupsConfig{Version: ep.Version, Endpoint: ep.ID, Manager: ep.groups, IdentifyTime: func(ctx context.Context) uint16 {
 		v, _ := identify.MatterRead(contract.WithSubject(ctx, contract.InternalSubject()), 0x0000) // IdentifyTime
 		t, _ := v.(uint16)
 		return t
@@ -461,13 +461,13 @@ func mountGroups(ep *Endpoint, identify *mattercore.Identify, inner []contract.C
 // (packages/node/src/endpoint/type/MutableEndpoint.ts:95-112).
 func stackClusterWanted(ep *Endpoint, id datatype.ClusterID) bool {
 	dt := ep.DeviceType
-	if schema.DeviceTypeRequiresServerCluster(dt, id) {
+	if ep.Version.DeviceTypeRequiresServerCluster(dt, id) {
 		return true
 	}
 	if !slices.Contains(ep.OptIn, id) {
 		return false
 	}
-	allowed, _ := schema.DeviceTypeAllowsServerCluster(dt, id)
+	allowed, _ := ep.Version.DeviceTypeAllowsServerCluster(dt, id)
 	return allowed
 }
 
@@ -500,6 +500,7 @@ func mountScenes(ep *Endpoint, inner []contract.ClusterServer) []contract.Cluste
 	siblings := append([]contract.ClusterServer(nil), kept...)
 	gm := ep.groups
 	srv, err := mattercore.NewScenesManagement(mattercore.ScenesConfig{
+		Version:  ep.Version,
 		State:    state,
 		Siblings: func() []contract.ClusterServer { return siblings },
 		GroupKnown: func(ctx context.Context, fabric datatype.FabricIndex, groupID datatype.GroupID) bool {
@@ -541,14 +542,15 @@ func mountScenes(ep *Endpoint, inner []contract.ClusterServer) []contract.Cluste
 // friendlyName where stated has no VendorName and NodeLabel of its own, its
 // written labels stored through save. Of the module's own it holds only the
 // UniqueID that is served where none is stated, the hash of key under salt.
-func bridgedDescription(salt [16]byte, key SourceKey, vendorName string, stated bdbidef.Patch, friendlyName string, save func(context.Context, string) error, logger *slog.Logger) mattercore.BridgedConfig {
+func bridgedDescription(p *schema.VersionProfile, salt [16]byte, key SourceKey, vendorName string, stated bdbidef.Patch, friendlyName string, save func(context.Context, string) error, logger *slog.Logger) mattercore.BridgedConfig {
 	if stated.VendorName == nil && vendorName != "" {
 		stated.VendorName = &vendorName
 	}
 	return mattercore.BridgedConfig{
+		Version:       p,
 		Stated:        stated,
 		UniqueID:      uniqueIDSalted(salt, key),
-		NodeLabel:     truncateLabel(friendlyName),
+		NodeLabel:     truncateLabel(p, friendlyName),
 		SaveNodeLabel: save,
 		Logger:        logger,
 	}
@@ -569,12 +571,18 @@ func enableTags(descriptor *mattercore.Descriptor, ep *Endpoint) {
 }
 
 // descriptorDeviceTypes is ep's DeviceTypeList: [listedDeviceTypes], each
-// with the revision [deviceTypeRevision] advertises for it.
+// with the revision [deviceTypeRevision] advertises for it at the
+// endpoint's Matter version; nil for an endpoint without one, whose
+// Descriptor is not built.
 func descriptorDeviceTypes(ep *Endpoint) []descdef.DeviceTypeStruct {
+	if ep.Version == nil {
+		ep.logger().Error("endpoint: no Matter version; the endpoint is served without a Descriptor", slog.Int("endpoint", int(ep.ID)))
+		return nil
+	}
 	ids := listedDeviceTypes(ep)
 	out := make([]descdef.DeviceTypeStruct, 0, len(ids))
 	for _, id := range ids {
-		out = append(out, descdef.DeviceTypeStruct{DeviceType: id, Revision: deviceTypeRevision(id)})
+		out = append(out, descdef.DeviceTypeStruct{DeviceType: id, Revision: deviceTypeRevision(ep.Version, id)})
 	}
 	return out
 }

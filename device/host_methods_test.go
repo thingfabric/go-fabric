@@ -101,6 +101,7 @@ import (
 	h_ta "thingfabric.dev/go-fabric/cluster/spec/temperaturealarm"
 	h_tc "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
 	h_thermostat "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	h_tm "thingfabric.dev/go-fabric/cluster/spec/thermostatmode"
 	h_tui "thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
 	h_tbrm "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
 	h_tnd "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
@@ -249,7 +250,7 @@ var hostCases = map[uint32]hostCase{
 	uint32(h_content.ClusterID):  {kit: kitOf[*media.ContentControlServer](), covered: []string{"EmitEnteringBlockContentTimeWindow", "EmitRemainingScreenTimeExpired"}},
 	uint32(h_pump.ClusterID):     {kit: kitOf[*pump.Server](), covered: []string{"Endpoint", "SupportsControlMode", "SupportsOperationMode"}},
 	uint32(h_valve.ClusterID):    {kit: kitOf[*valve.Server](), covered: []string{"AttachMatterTime", "FeatureMap", "RequiresMatterTime"}},
-	uint32(h_ms.ClusterID):       {kit: kitOf[*modeselect.Server]()},
+	uint32(h_ms.ClusterID):       {kit: kitOf[*modeselect.Server](), covered: []string{"SetScenes"}},
 	uint32(h_sa.ClusterID): {kit: kitOf[*servicearea.Server](), host: hostOf[h_sa.Host](wrapseam.Wrap[h_sa.Server, *h_sa.Server]), covered: []string{
 		"SetCurrentArea", "SetEstimatedEndTime", "SetProgress", "SetSelectedAreas", "SetSupportedAreas", "SetSupportedMaps",
 	}},
@@ -262,7 +263,7 @@ var hostCases = map[uint32]hostCase{
 		"BoostState", "EndBoost", "SetEstimatedHeatRequired", "SetHeatDemand", "SetTankPercentage", "SetTankVolume", "State",
 	}},
 	uint32(h_dem.ClusterID): {kit: kitOf[*energy.DeviceEnergyManagementServer](), host: hostOf[h_dem.Host](wrapseam.Wrap[h_dem.Server, *h_dem.Server]), covered: []string{
-		"AbsMaxPower", "AbsMinPower", "EsaState", "Forecast", "OptOutState", "PowerAdjustmentCapability",
+		"AbsMaxPower", "AbsMinPower", "EsaState", "Forecast", "OptOutState", "PowerAdjustmentCapability", "PowerRangeAdjustment",
 		"SetAbsMaxPower", "SetAbsMinPower", "SetEsaState", "SetForecast", "SetOptOutState", "SetPowerAdjustmentCapability",
 	}},
 	uint32(h_ldc.ClusterID):    {kit: kitOf[*appliance.DryerServer](), covered: []string{"SelectedDrynessLevel", "SetSelectedDrynessLevel"}},
@@ -280,6 +281,7 @@ var hostCases = map[uint32]hostCase{
 	uint32(h_evsem.ClusterID): {kit: kitOf[*modebase.Server](), covered: modeCovered},
 	uint32(h_whm.ClusterID):   {kit: kitOf[*modebase.Server](), covered: modeCovered},
 	uint32(h_demm.ClusterID):  {kit: kitOf[*modebase.Server](), covered: modeCovered},
+	uint32(h_tm.ClusterID):    {kit: kitOf[*modebase.Server](), covered: modeCovered},
 	// The OperationalState derivations (cluster/opstate).
 	uint32(h_op.ClusterID):    {kit: kitOf[*opstate.Server](), covered: opstateCovered},
 	uint32(h_rvcop.ClusterID): {kit: kitOf[*opstate.Server](), covered: opstateCovered},

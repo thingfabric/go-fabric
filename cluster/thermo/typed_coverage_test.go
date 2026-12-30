@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -121,7 +122,7 @@ func TestTemperatureControlHandleEmitAndVeto(t *testing.T) {
 // thermostatServer is a self-held Thermostat server, the default heating and cooling one with mutate applied.
 func thermostatServer(tb testing.TB, mutate func(*thermo.ThermostatConfig)) *thermo.ThermostatServer {
 	tb.Helper()
-	cfg := thermo.DefaultThermostatConfig()
+	cfg := thermo.DefaultThermostatConfig(versiontest.Profile())
 	if mutate != nil {
 		mutate(&cfg)
 	}

@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
@@ -38,7 +39,7 @@ func TestFabricUpdateWaitsForTheHandshakeWhateverItsContext(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		logger := slog.New(slog.DiscardHandler)
 		names := discovery.NewNames(&quietMDNS{out: make(chan mdns.QueryResponse)}, logger)
-		mgr, err := exchange.NewManager(discardConn{}, exchange.Config{Logger: logger})
+		mgr, err := exchange.NewManager(discardConn{}, exchange.Config{Version: versiontest.Profile(), Logger: logger})
 		if err != nil {
 			t.Fatal(err)
 		}

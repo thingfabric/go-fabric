@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	msgdef "thingfabric.dev/go-fabric/cluster/spec/messages"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // The --media player's Messages (cluster/core Messages): a simulation of
@@ -43,11 +44,11 @@ type tvMessages struct {
 }
 
 // newTVMessages returns the Messages server over the presenter.
-func newTVMessages(logger *slog.Logger) (*core.Messages, error) {
+func newTVMessages(v surface.Version, logger *slog.Logger) (*core.Messages, error) {
 	p := &tvMessages{logger: logger, timers: map[string]*latestTimer{}}
 	// The host builds Messages, so the host hands it its logger: the
 	// take-down after a fabric's removal logs a refusal there.
-	srv, err := core.NewMessages(core.MessagesConfig{Presenter: p, Logger: logger})
+	srv, err := core.NewMessages(core.MessagesConfig{Version: matterProfile(v), Presenter: p, Logger: logger})
 	if err != nil {
 		return nil, err
 	}

@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 	"thingfabric.dev/go-fabric/internal/tracing/tracetest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // valueServer serves one number at every attribute of its cluster.
@@ -181,7 +182,7 @@ func TestEveryChangePathHoldsAdvancesAndMarks(t *testing.T) {
 			t.Run(p.name+" "+c.when, func(t *testing.T) {
 				t.Parallel()
 				inBubble(t, func(t *testing.T) {
-					ep := &endpointpkg.Endpoint{ID: bridged, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("changed"), Scope: "s"}
+					ep := &endpointpkg.Endpoint{Version: versiontest.Profile(), ID: bridged, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("changed"), Scope: "s"}
 					b := newReachabilityBridge(t, ep)
 					change := p.mount(b.Topology().FindByID(root), ep)
 					rec := tracetest.New(t)
@@ -195,7 +196,7 @@ func TestEveryChangePathHoldsAdvancesAndMarks(t *testing.T) {
 					commitID, _ := tracetest.SpanFromContext(commit)
 					spans := map[int]string{changeID: "change", commitID: "commit"}
 					b.SetOnAttributeChange(func(context.Context, datatype.EndpointNumber, datatype.ClusterID, contract.Change) { got.hooks++ })
-					m := subscription.NewManager(subscription.Config{}, nil)
+					m := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 					if err := b.AttachSubscriptionManager(m); err != nil {
 						t.Fatal(err)
 					}
@@ -242,14 +243,14 @@ func TestEveryChangePathHoldsAdvancesAndMarks(t *testing.T) {
 func TestAChangeThatNamesNoAttributeAdvancesOnce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		b := newReachabilityBridge(t, &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("beside"), Scope: "s"})
+		b := newReachabilityBridge(t, &endpointpkg.Endpoint{Version: versiontest.Profile(), ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("beside"), Scope: "s"})
 		root := b.Topology().FindByID(0)
 		srv := &struct {
 			valueServer
 			hostNotifier
 		}{valueServer: valueServer{cluster: onoffdef.ClusterID}}
 		root.PublishClusterServers([]contract.ClusterServer{srv})
-		m := subscription.NewManager(subscription.Config{}, nil)
+		m := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 		if err := b.AttachSubscriptionManager(m); err != nil {
 			t.Fatal(err)
 		}

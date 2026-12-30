@@ -19,6 +19,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -33,6 +34,7 @@ func TestThermostatRequestCheckParityMatterJS(t *testing.T) {
 	raiseLowerOnCoolingThermostat := func(t *testing.T, mode tdef.SetpointRaiseLowerModeEnum) contract.Status {
 		t.Helper()
 		srv := mustServer(thermo.NewThermostat(thermo.ThermostatConfig{
+			Version:                 versiontest.Profile(),
 			Features:                tdef.FeatureCooling,
 			AbsMinCoolSetpointLimit: 1600,
 			AbsMaxCoolSetpointLimit: 3200,
@@ -44,7 +46,7 @@ func TestThermostatRequestCheckParityMatterJS(t *testing.T) {
 		ctx, req := context.Background(), tdef.SetpointRaiseLowerRequest{Mode: mode, Amount: 5}
 		fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC)
 		features, _ := fm.(uint32)
-		if err := specserver.CheckRequest(ctx, tdef.Definition, features, tdef.CmdSetpointRaiseLower, req, specserver.LocalRead(srv)); err != nil {
+		if err := specserver.CheckRequest(ctx, tdef.Definition(versiontest.Profile()), features, tdef.CmdSetpointRaiseLower, req, specserver.LocalRead(srv)); err != nil {
 			return specserver.StatusOf(err)
 		}
 		_, err := srv.MatterInvoke(ctx, tdef.CmdSetpointRaiseLower, req)

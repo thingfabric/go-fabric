@@ -13,6 +13,7 @@ import (
 	def "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestSetAttributesIsOneCommit: one host set of CurrentSensitivityLevel,
@@ -21,6 +22,7 @@ import (
 func TestSetAttributesIsOneCommit(t *testing.T) {
 	t.Parallel()
 	srv, err := boolcfg.New(boolcfg.Config{
+		Version:    versiontest.Profile(),
 		Features:   def.FeatureSensitivityLevel | def.FeatureVisual | def.FeatureFaultEvents,
 		Attributes: []datatype.AttributeID{def.AttrSensorFault, def.AttrAlarmsEnabled}, SupportedSensitivityLevels: 3,
 		AlarmsSupported: def.AlarmModeVisual, AlarmsEnabled: def.AlarmModeVisual,

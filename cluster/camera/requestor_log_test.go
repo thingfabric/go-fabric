@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // requestorLog is a requestor and what it logs, from debug on; the default
@@ -21,7 +22,8 @@ func requestorLog(t *testing.T) (*camera.Requestor, *bytes.Buffer) {
 	t.Helper()
 	log := &bytes.Buffer{}
 	r, err := camera.NewRequestor(camera.RequestorConfig{
-		Logger: slog.New(slog.NewTextHandler(log, &slog.HandlerOptions{Level: slog.LevelDebug})).With(slog.Int("endpoint", 3)),
+		Version: versiontest.Profile(),
+		Logger:  slog.New(slog.NewTextHandler(log, &slog.HandlerOptions{Level: slog.LevelDebug})).With(slog.Int("endpoint", 3)),
 	})
 	if err != nil {
 		t.Fatal(err)

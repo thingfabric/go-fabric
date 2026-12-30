@@ -66,7 +66,7 @@ func (s *settings) declareIdentify(d Declaration, decl specserver.ClusterDeclara
 // a generated Identify server that is never mounted, whose commands are
 // unimplemented until a handler is installed.
 func newIdentifyHandlers(s *settings) (*specserver.Server, error) {
-	srv, err := specserver.New(identifydef.Definition, specserver.Selection{Commands: []datatype.CommandID{identifydef.CmdTriggerEffect}}, specserver.Config{Unimplemented: true})
+	srv, err := specserver.New(identifydef.Definition(s.version), specserver.Selection{Commands: []datatype.CommandID{identifydef.CmdTriggerEffect}}, specserver.Config{Unimplemented: true})
 	if err != nil {
 		return nil, err
 	}

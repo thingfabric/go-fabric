@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/tracing/tracetest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/route"
 )
 
@@ -38,7 +39,7 @@ func TestPASESpan(t *testing.T) {
 	t.Parallel()
 	_, addr := startNode(t)
 	rec := tracetest.New(t)
-	m, _ := newManagerWith(t, exchange.Config{Tracer: rec})
+	m, _ := newManagerWith(t, exchange.Config{Version: versiontest.Profile(), Tracer: rec})
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	if _, err := handshake.PASE(ctx, m, route.FromUDPAddr(addr), testPasscode+1, handshake.PASEOptions{}); !errors.Is(err, handshake.ErrPasscodeMismatch) {
@@ -76,7 +77,7 @@ func TestCASESpan(t *testing.T) {
 	t.Parallel()
 	n, addr, fabric := commissionedNode(t, nil)
 	rec := tracetest.New(t)
-	m, _ := newManagerWith(t, exchange.Config{Tracer: rec})
+	m, _ := newManagerWith(t, exchange.Config{Version: versiontest.Profile(), Tracer: rec})
 	store := &handshake.MemoryResumptionStore{}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()

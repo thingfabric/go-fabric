@@ -10,6 +10,8 @@ import (
 	swdiagdef "thingfabric.dev/go-fabric/cluster/spec/softwarediagnostics"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // HeapReporter is the host port for SoftwareDiagnostics' heap attributes,
@@ -48,6 +50,9 @@ type WatermarkReporter interface {
 // SoftwareDiagnosticsConfig carries the construction parameters of a
 // SoftwareDiagnostics server.
 type SoftwareDiagnosticsConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Heap, when set, serves CurrentHeapFree and CurrentHeapUsed.
 	Heap HeapReporter
 	// Watermarks, when set, turns on the WTRMRK feature.
@@ -64,6 +69,9 @@ type SoftwareDiagnosticsConfig struct {
 // answer every read (SoftwareDiagnosticsCluster.cpp ReadAttribute
 // :54-83). ThreadMetrics and the SoftwareFault event are not served.
 func NewSoftwareDiagnostics(cfg SoftwareDiagnosticsConfig) (*specserver.Server, error) {
+	if err := versiondef.Check(cfg.Version, "core.SoftwareDiagnosticsConfig"); err != nil {
+		return nil, err
+	}
 	var opts specserver.Selection
 	if cfg.Heap != nil {
 		opts.Attributes = []datatype.AttributeID{swdiagdef.AttrCurrentHeapFree, swdiagdef.AttrCurrentHeapUsed}
@@ -81,7 +89,7 @@ func NewSoftwareDiagnostics(cfg SoftwareDiagnosticsConfig) (*specserver.Server, 
 			return nil, nil
 		}}
 	}
-	srv, err := specserver.New(swdiagdef.Definition, opts, sc)
+	srv, err := specserver.New(swdiagdef.Definition(cfg.Version), opts, sc)
 	if err != nil {
 		return nil, fmt.Errorf("core: SoftwareDiagnostics: %w", err)
 	}

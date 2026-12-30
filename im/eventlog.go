@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // EventRecord is one persisted event entry.
@@ -159,6 +160,10 @@ func (c bufferConfig) normalized() bufferConfig {
 // 2fc8945be (OccurrenceManager, over BaseEventStore.ts for the
 // numbering).
 type EventLog struct {
+	// version is the node's Matter version, whose model says which events
+	// are fabric-sensitive.
+	version *schema.VersionProfile
+
 	// ceilingMu serialises the persistence of a new counter ceiling
 	// (persistFn): Append and DropBuffered take it before mu when the
 	// ceiling has to move, hold it across persistFn — the host's store —
@@ -210,16 +215,17 @@ type EventLog struct {
 	utcClock func() (time.Time, bool)
 }
 
-// NewEventLog constructs an EventLog with [defaultBufferConfig].
-func NewEventLog() *EventLog {
-	return newEventLogWithBuffer(defaultBufferConfig())
+// NewEventLog constructs the EventLog of a node at version, whose model says
+// which events are fabric-sensitive, with [defaultBufferConfig].
+func NewEventLog(version *schema.VersionProfile) *EventLog {
+	return newEventLogWithBuffer(version, defaultBufferConfig())
 }
 
 // newEventLogWithBuffer constructs an EventLog with custom buffer sizing.
 // Unset or contradictory fields fall back to the defaults; see
 // [bufferConfig.normalized].
-func newEventLogWithBuffer(cfg bufferConfig) *EventLog {
-	return &EventLog{buf: cfg.normalized()}
+func newEventLogWithBuffer(version *schema.VersionProfile, cfg bufferConfig) *EventLog {
+	return &EventLog{version: version, buf: cfg.normalized()}
 }
 
 // AppendRecord records an event with a freshly-allocated monotonic Number
@@ -273,7 +279,7 @@ func (l *EventLog) AppendRecord(rec EventRecord) (stamped EventRecord, ok bool) 
 // refusesLocked reports whether rec is a fabric-sensitive record of a fabric
 // that is gone. The caller holds mu.
 func (l *EventLog) refusesLocked(rec EventRecord) bool {
-	return rec.HasFabric && l.gone[rec.Fabric] && eventScope(rec.Cluster, rec.EventID).Sensitive
+	return rec.HasFabric && l.gone[rec.Fabric] && eventScope(l.version, rec.Cluster, rec.EventID).Sensitive
 }
 
 // AdmitFabric takes records of fabricIndex again after [EventLog.DropFabric]:
@@ -362,7 +368,7 @@ func (l *EventLog) DropFabric(fabricIndex datatype.FabricIndex) int {
 	kept := l.occurrences[:0]
 	dropped := 0
 	for _, rec := range l.occurrences {
-		if eventScope(rec.Cluster, rec.EventID).Sensitive && ownedBy(rec.Fabric, rec.HasFabric, fabricIndex) {
+		if eventScope(l.version, rec.Cluster, rec.EventID).Sensitive && ownedBy(rec.Fabric, rec.HasFabric, fabricIndex) {
 			dropped++
 			continue
 		}

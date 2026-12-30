@@ -23,6 +23,8 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/outbox"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -39,6 +41,9 @@ import (
 // ([AccessControl.MatterWrite]), and both are persisted. Without an entry no
 // request of the fabric passes the access check.
 type AccessControl struct {
+	// profile is the Matter version the server is built at.
+	profile *schema.VersionProfile
+
 	store ACLStoreFacade
 	// log is [AccessControlConfig].Logger; nil is slog.Default().
 	log atomic.Pointer[slog.Logger]
@@ -222,6 +227,9 @@ const accessControlAuxiliaryACLMaxEntries = 2000
 
 // AccessControlConfig drives [NewAccessControl].
 type AccessControlConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Store is the ACL store; required.
 	Store ACLStoreFacade
 	// Logger receives the server's diagnostics; nil is slog.Default().
@@ -239,13 +247,16 @@ type AccessControlConfig struct {
 // holding Acl rows marked, under ctx. A config without a store, or with a
 // limit outside its range, is refused with an error naming it.
 func NewAccessControl(ctx context.Context, cfg AccessControlConfig) (*AccessControl, error) {
+	if err := versiondef.Check(cfg.Version, "core.AccessControlConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Store == nil {
 		return nil, errors.New("core: AccessControl needs a store")
 	}
 	if err := cfg.Limits.check(); err != nil {
 		return nil, err
 	}
-	a := &AccessControl{store: cfg.Store, limits: cfg.Limits}
+	a := &AccessControl{profile: cfg.Version, store: cfg.Store, limits: cfg.Limits}
 	a.log.Store(cfg.Logger)
 	a.loadExtensions(ctx)
 	a.loadACLHeld(ctx)
@@ -560,7 +571,7 @@ func (a *AccessControl) readSettled(attrID datatype.AttributeID) (any, bool) {
 		// list with FeatureMap = 0 would contradict the model.
 		return a.featureMap(), true
 	case spec.AttrClusterRevision:
-		return acldef.Revision, true
+		return acldef.Definition(a.profile).Revision, true
 	case acldef.AttrAuxiliaryAcl:
 		// A read without an IM request behind it is a local one and
 		// sees every entry whole.
@@ -635,7 +646,7 @@ func (a *AccessControl) MatterRead(ctx context.Context, attrID datatype.Attribut
 	if v, ok := a.readScoped(ctx, attrID); ok {
 		return v, true
 	}
-	if cluster.ScopedReadFailed(ctx, a.MatterDescribe().ID, attrID) {
+	if cluster.ScopedReadFailed(ctx, a.profile, a.MatterDescribe().ID, attrID) {
 		return nil, false
 	}
 	return a.readPlain(attrID)

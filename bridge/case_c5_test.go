@@ -30,7 +30,8 @@ func TestCaseStepTakesTheStatedSessionParams(t *testing.T) {
 	ipk := newCaseTestIPK(t)
 	ours := newCaseTestIdentity(t, 0xBBBB, 1, ipk)
 	responder := sigma.ResponderConfig{
-		Identity: ours, Verifier: caseTestVerifier{}, SessionID: 0x2001,
+		SessionParameters: ownParameters(),
+		Identity:          ours, Verifier: caseTestVerifier{}, SessionID: 0x2001,
 		Resolver: oneFabricResolver{ours: ours, rootPub: rootPub},
 	}
 	a := NewCaseAdapter(CaseConfig{Responder: responder})
@@ -89,7 +90,8 @@ func TestUninstalledResumeClearsItsSecret(t *testing.T) {
 			ipk := newCaseTestIPK(t)
 			s1, secret, rid := buildResumeSigma1(t)
 			responder := sigma.ResponderConfig{
-				Identity: newCaseTestIdentity(t, 0xBBBB, 1, ipk), Verifier: caseTestVerifier{}, SessionID: 0x2001,
+				SessionParameters: ownParameters(),
+				Identity:          newCaseTestIdentity(t, 0xBBBB, 1, ipk), Verifier: caseTestVerifier{}, SessionID: 0x2001,
 				Resumption: resumeRecords{string(rid): secret},
 			}
 			a := NewCaseAdapter(CaseConfig{Responder: responder})
@@ -138,7 +140,7 @@ func sigma3AdapterA7(t *testing.T) (*CaseAdapter, []byte, *watchedResponder) {
 	t.Helper()
 	ipk := newCaseTestIPK(t)
 	initiator := newFixtureInitiator(t, newCaseTestIdentity(t, 0xAAAA, 1, ipk), caseTestVerifier{}, 0x1001)
-	a := NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{Identity: newCaseTestIdentity(t, 0xBBBB, 1, ipk), Verifier: caseTestVerifier{}, SessionID: 0x2001}})
+	a := NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{SessionParameters: ownParameters(), Identity: newCaseTestIdentity(t, 0xBBBB, 1, ipk), Verifier: caseTestVerifier{}, SessionID: 0x2001}})
 	w := watchResponder(a)
 	s1, err := initiator.GenerateSigma1()
 	if err != nil {
@@ -168,7 +170,8 @@ func TestDroppedSessionValuesClearTheirSecret(t *testing.T) {
 		ipk := newCaseTestIPK(t)
 		s1, secret, rid := buildResumeSigma1(t)
 		responder := sigma.ResponderConfig{
-			Identity: newCaseTestIdentity(t, 0xBBBB, 1, ipk), Verifier: caseTestVerifier{}, SessionID: 0x2001,
+			SessionParameters: ownParameters(),
+			Identity:          newCaseTestIdentity(t, 0xBBBB, 1, ipk), Verifier: caseTestVerifier{}, SessionID: 0x2001,
 			Resumption: resumeRecords{string(rid): secret},
 		}
 		a := NewCaseAdapter(CaseConfig{Responder: responder})

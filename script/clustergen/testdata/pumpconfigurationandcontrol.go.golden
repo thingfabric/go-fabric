@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package pumpconfigurationandcontrol
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0200
 	Name                         = "PumpConfigurationAndControl"
-	Revision  uint16             = 5
 )
 
 // Attribute ids.
@@ -109,8 +109,7 @@ const (
 	ControlModeAutomatic            ControlModeEnum = 7 // AUTO
 )
 
-// ControlModeEnumDef describes ControlModeEnum.
-var ControlModeEnumDef = &spec.Enum{Name: "ControlModeEnum", Bits: 8, Values: []spec.EnumValue{
+var defControlModeEnum = &spec.Enum{Name: "ControlModeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "ConstantSpeed", Conformance: schema.Conformance{Text: "SPD", Op: schema.ConfName, Name: "SPD"}},
 	{Value: 1, Name: "ConstantPressure", Conformance: schema.Conformance{Text: "PRSCONST", Op: schema.ConfName, Name: "PRSCONST"}},
 	{Value: 2, Name: "ProportionalPressure", Conformance: schema.Conformance{Text: "PRSCOMP", Op: schema.ConfName, Name: "PRSCOMP"}},
@@ -118,6 +117,9 @@ var ControlModeEnumDef = &spec.Enum{Name: "ControlModeEnum", Bits: 8, Values: []
 	{Value: 5, Name: "ConstantTemperature", Conformance: schema.Conformance{Text: "TEMP", Op: schema.ConfName, Name: "TEMP"}},
 	{Value: 7, Name: "Automatic", Conformance: schema.Conformance{Text: "AUTO", Op: schema.ConfName, Name: "AUTO"}},
 }}
+
+// ControlModeEnumDef describes ControlModeEnum in the Matter version of p.
+func ControlModeEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defControlModeEnum) }
 
 // OperationModeEnum is the OperationModeEnum enum8.
 type OperationModeEnum uint8
@@ -130,13 +132,17 @@ const (
 	OperationModeLocal   OperationModeEnum = 3 // LOCAL
 )
 
-// OperationModeEnumDef describes OperationModeEnum.
-var OperationModeEnumDef = &spec.Enum{Name: "OperationModeEnum", Bits: 8, Values: []spec.EnumValue{
+var defOperationModeEnum = &spec.Enum{Name: "OperationModeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Normal", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Minimum", Conformance: schema.Conformance{Text: "SPD", Op: schema.ConfName, Name: "SPD"}},
 	{Value: 2, Name: "Maximum", Conformance: schema.Conformance{Text: "SPD", Op: schema.ConfName, Name: "SPD"}},
 	{Value: 3, Name: "Local", Conformance: schema.Conformance{Text: "LOCAL", Op: schema.ConfName, Name: "LOCAL"}},
 }}
+
+// OperationModeEnumDef describes OperationModeEnum in the Matter version of p.
+func OperationModeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defOperationModeEnum)
+}
 
 // PumpStatusBitmap is the PumpStatusBitmap map16.
 type PumpStatusBitmap uint16
@@ -154,8 +160,7 @@ const (
 	PumpStatusRemoteTemperature PumpStatusBitmap = 1 << 8 // M
 )
 
-// PumpStatusBitmapDef describes PumpStatusBitmap.
-var PumpStatusBitmapDef = &spec.Bitmap{Name: "PumpStatusBitmap", Bits: 16, Members: []spec.BitmapMember{
+var defPumpStatusBitmap = &spec.Bitmap{Name: "PumpStatusBitmap", Bits: 16, Members: []spec.BitmapMember{
 	{Name: "DeviceFault", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "SupplyFault", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "SpeedLow", Bit: 2, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -166,6 +171,11 @@ var PumpStatusBitmapDef = &spec.Bitmap{Name: "PumpStatusBitmap", Bits: 16, Membe
 	{Name: "RemoteFlow", Bit: 7, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "RemoteTemperature", Bit: 8, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// PumpStatusBitmapDef describes PumpStatusBitmap in the Matter version of p.
+func PumpStatusBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defPumpStatusBitmap)
+}
 
 // SupplyVoltageLowEvent is the SupplyVoltageLow event payload.
 type SupplyVoltageLowEvent struct{}
@@ -457,9 +467,8 @@ func decodeTurbineOperationEvent(n spec.Node) (any, error) {
 	return spec.DecodeStruct[TurbineOperationEvent](n)
 }
 
-// Definition is the PumpConfigurationAndControl cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 5,
 	Features: []spec.Feature{
 		{Name: "PRSCONST", Title: "ConstantPressure", Bit: 0, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
 		{Name: "PRSCOMP", Title: "CompensatedPressure", Bit: 1, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
@@ -578,7 +587,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrPumpStatus, Name: "PumpStatus",
-			Type:        spec.Type{Name: "PumpStatusBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: PumpStatusBitmapDef},
+			Type:        spec.Type{Name: "PumpStatusBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: defPumpStatusBitmap},
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
@@ -586,7 +595,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrEffectiveOperationMode, Name: "EffectiveOperationMode",
-			Type:        spec.Type{Name: "OperationModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: OperationModeEnumDef},
+			Type:        spec.Type{Name: "OperationModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defOperationModeEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -594,7 +603,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrEffectiveControlMode, Name: "EffectiveControlMode",
-			Type:        spec.Type{Name: "ControlModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: ControlModeEnumDef},
+			Type:        spec.Type{Name: "ControlModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defControlModeEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -642,7 +651,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrOperationMode, Name: "OperationMode",
-			Type:        spec.Type{Name: "OperationModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: OperationModeEnumDef},
+			Type:        spec.Type{Name: "OperationModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defOperationModeEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -651,7 +660,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrControlMode, Name: "ControlMode",
-			Type:        spec.Type{Name: "ControlModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: ControlModeEnumDef},
+			Type:        spec.Type{Name: "ControlModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defControlModeEnum},
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -771,4 +780,17 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the PumpConfigurationAndControl cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		at = atV1_6
+	}
+	return at
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
@@ -21,9 +22,9 @@ import (
 // view of the same cluster (ADR 0013, amendment of 2026-10-25).
 func TestCoreServerMatchesDefinition(t *testing.T) {
 	t.Parallel()
-	srv, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: memstore.New()})
+	srv, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: memstore.New()})
 	if err != nil {
 		t.Fatal(err)
 	}
-	spectest.CheckHandWrittenServer(t, srv, accesscontrol.Definition)
+	spectest.CheckHandWrittenServer(t, srv, accesscontrol.Definition(versiontest.Profile()))
 }

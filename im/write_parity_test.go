@@ -17,7 +17,9 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/schema"
 
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -325,6 +327,9 @@ type clusterStatusDispatcher struct {
 	globalStatus  contract.Status
 }
 
+// Version implements [im.Dispatcher].
+func (*clusterStatusDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
+
 func (d *clusterStatusDispatcher) Read(_ context.Context, subject contract.Subject, p ConcreteAttributePath) []ReadResult {
 	return []ReadResult{{Path: p, Status: contract.StatusSuccess}}
 }
@@ -406,7 +411,7 @@ func TestWriteParity_WriteResponseMarshal(t *testing.T) {
 		},
 	}
 	enc := tlv.NewEncoder()
-	wr.MarshalTLV(enc)
+	wr.MarshalTLV(enc, versiontest.IM())
 	wire, err := enc.Bytes()
 	if err != nil {
 		t.Fatalf("MarshalTLV: %v", err)

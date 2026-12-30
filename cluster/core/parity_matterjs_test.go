@@ -396,7 +396,7 @@ func TestParityMatterJS_NoSpuriousAttributes(t *testing.T) {
 // TestParityMatterJS_DeviceTypeRevisions holds a hand-written list of
 // device-type revisions to the matter.js snapshot, so a regeneration that
 // moves one is noticed. The module advertises the snapshot's revision
-// itself (schema.DeviceTypeRevision, through deviceTypeRevision in
+// itself (schema.VersionProfile.DeviceTypeRevision, through deviceTypeRevision in
 // endpoint/helpers.go and node/root.go).
 func TestParityMatterJS_DeviceTypeRevisions(t *testing.T) {
 	t.Parallel()

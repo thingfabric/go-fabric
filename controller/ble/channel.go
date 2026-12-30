@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/btp"
 	"thingfabric.dev/go-fabric/transport/route"
@@ -79,6 +80,9 @@ func NotRetried(err error) error {
 // log, the default session parameters and the segment size the ATT_MTU
 // gives.
 type DialOptions struct {
+	// Version is the profile of the Matter version the controller speaks;
+	// required (exchange.ErrNoVersion).
+	Version *schema.VersionProfile
 	// Clock paces the BTP timers, the handshake timeout and the channel's
 	// exchanges.
 	Clock clock.Clock
@@ -233,6 +237,9 @@ func (h *handshakeState) onC2(data []byte) {
 // Mirrors matter.js NobleBleCentralInterface #openChannel
 // (NobleBleChannel.ts:107-489 at 2fc8945be).
 func Dial(ctx context.Context, central Central, p Peripheral, opts DialOptions) (*Channel, error) {
+	if opts.Version == nil {
+		return nil, exchange.ErrNoVersion
+	}
 	if opts.Clock == nil {
 		opts.Clock = clock.System{}
 	}
@@ -324,7 +331,7 @@ func open(ctx context.Context, central Central, p Peripheral, opts DialOptions) 
 		c.life.end()
 		return nil, conn, err
 	}
-	c.mgr, err = exchange.NewManager(c, exchange.Config{Clock: opts.Clock, Logger: opts.Logger, LocalParameters: opts.LocalParameters, Tracer: opts.Tracer})
+	c.mgr, err = exchange.NewManager(c, exchange.Config{Version: opts.Version, Clock: opts.Clock, Logger: opts.Logger, LocalParameters: opts.LocalParameters, Tracer: opts.Tracer})
 	if err != nil {
 		c.life.end()
 		_ = session.Close()

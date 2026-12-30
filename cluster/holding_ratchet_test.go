@@ -25,8 +25,13 @@ import (
 // The counts are exact and only fall: lower a number in the commit that
 // removes one. A field of a type that is not listed is a new way to hold the
 // framework, and fails.
+//
+// The Elements were 56 as long as a server without a selection of its own
+// shared a package variable, which is no field and was not counted. What a
+// cluster is follows from the Matter version of the server's configuration, so
+// those servers hold it as the others do.
 var heldByHand = map[string]int{
-	"field *specserver.Elements":       56,
+	"field *specserver.Elements":       70,
 	"field *specserver.Server":         34,
 	"field *specserver.Tx":             2,
 	"field cluster.AttributeChanges":   26,

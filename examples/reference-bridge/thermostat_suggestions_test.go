@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/device"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestDemoThermostatServesSuggestions: the demo thermostat serves
@@ -22,7 +23,7 @@ import (
 // hasSynchronizedTime reads the host clock.
 func TestDemoThermostatServesSuggestions(t *testing.T) {
 	t.Parallel()
-	opts := device.Options{StableKey: device.StringKey("demo-thermostat"), Name: "Thermostat"}
+	opts := device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("demo-thermostat"), Name: "Thermostat"}
 	d, err := newDemoThermostat("Thermostat").device(t.Context(), opts)
 	if err != nil {
 		t.Fatal(err)

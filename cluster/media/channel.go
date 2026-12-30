@@ -11,6 +11,8 @@ import (
 	channeldef "thingfabric.dev/go-fabric/cluster/spec/channel"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 func channelValues(st channeldef.State) map[datatype.AttributeID]any {
@@ -27,6 +29,9 @@ func channelValues(st channeldef.State) map[datatype.AttributeID]any {
 
 // ChannelsConfig carries the construction parameters of a Channel server.
 type ChannelsConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Port carries out the commands; required.
 	Port channeldef.Channels
 	// Features is the FeatureMap (CL, LI, EG, RP).
@@ -45,6 +50,9 @@ type ChannelsServer struct {
 
 // NewChannels builds a Channel server over cfg.Port.
 func NewChannels(cfg ChannelsConfig) (*ChannelsServer, error) {
+	if err := versiondef.Check(cfg.Version, "media.ChannelsConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Port == nil {
 		return nil, fmt.Errorf("%w: Channel", ErrNilPort)
 	}
@@ -75,7 +83,7 @@ func NewChannels(cfg ChannelsConfig) (*ChannelsServer, error) {
 		handleState(h, &s.stateful, channeldef.CmdRecordProgram, statusOnly(recorder.RecordProgram))
 		handleState(h, &s.stateful, channeldef.CmdCancelRecordProgram, statusOnly(recorder.CancelRecordProgram))
 	}
-	srv, err := newServer(channeldef.Definition, specserver.Selection{Features: uint32(cfg.Features), Attributes: cfg.Attributes},
+	srv, err := newServer(channeldef.Definition(cfg.Version), specserver.Selection{Features: uint32(cfg.Features), Attributes: cfg.Attributes},
 		specserver.Config{Handlers: h})
 	if err != nil {
 		return nil, fmt.Errorf("media: Channel: %w", err)

@@ -61,11 +61,16 @@ func randomSalt() []byte {
 	return salt
 }
 
+// policies name the Matter version; the node and each of its devices take
+// the same value.
+var policies = node.SurfacePolicies{Version: node.Matter16}
+
 // newNode builds the node on the SQLite file at path — the node opens it
 // (foreign keys on, a new file created 0600), applies the schemas and
 // closes it on Stop — and adds the light, unstarted.
 func newNode(ctx context.Context, path string, network node.Network) (*node.Node, error) {
 	n, err := node.New(ctx, node.Config{
+		Surface: policies,
 		Network: network,
 		Commissioning: node.Commissioning{ // change the passcode and discriminator for anything real
 			Passcode: 20202021, Discriminator: 3840,
@@ -81,7 +86,7 @@ func newNode(ctx context.Context, path string, network node.Network) (*node.Node
 	if err != nil {
 		return nil, err
 	}
-	light, err := device.NewOnOffLight(ctx, device.Options{StableKey: device.StringKey("light-1"), Name: "Desk lamp"})
+	light, err := device.NewOnOffLight(ctx, device.Options{StableKey: device.StringKey("light-1"), Name: "Desk lamp", Surface: policies})
 	if err == nil {
 		light.OnOff().OnChanged(func(ctx context.Context, s onoffdef.State, c contract.Change) {
 			if slices.Contains(c.Attributes, onoffdef.AttrOnOff) {

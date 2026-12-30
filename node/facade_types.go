@@ -90,6 +90,9 @@ type (
 	// SurfacePolicies are the policies a node composes its devices under
 	// ([surface.Policies]).
 	SurfacePolicies = surface.Policies
+	// Version is the Matter version the node is built at,
+	// [Config].Surface.Version ([surface.Version]).
+	Version = surface.Version
 	// SurfaceReport is what the node states about its surface
 	// ([surface.Report]).
 	SurfaceReport = surface.Report

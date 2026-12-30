@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 	"thingfabric.dev/go-fabric/internal/valueenc"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -114,7 +115,7 @@ func (*failingServerW625) MatterInvoke(context.Context, datatype.CommandID, any)
 func newLoggedBridgeW625(t *testing.T, srv contract.ClusterServer) (*Bridge, *logSinkW2B10, *memnet.Network) {
 	t.Helper()
 	logs := &logSinkW2B10{}
-	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"},
+	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"},
 		slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
 	if err != nil {
 		t.Fatalf("New: %v", err)
@@ -279,7 +280,7 @@ func TestHostEncoderFailureCostsItsPathOnSubscribeW625(t *testing.T) {
 				srv := &failingServerW625{}
 				srv.set(kind)
 				b, logs, nw := newLoggedBridgeW625(t, srv)
-				mgr := subscription.NewManager(subscription.Config{}, nil)
+				mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 				b.AttachSubscriptionManager(mgr)
 				path := im.ConcreteAttributePath{Endpoint: 0, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0, HasAttribute: true}
 				other := path
@@ -428,7 +429,7 @@ func TestChunkInvokeResponseRunsTheWriterOnce(t *testing.T) {
 			CommandRef: uint16(i), HasCommandRef: true,
 		})
 	}
-	chunks, err := chunkInvokeResponse(nil, im.InvokeRequest{}, im.InvokeResponse{Responses: entries}, reportChunkPayloadBudget, reportChunkHardCap)
+	chunks, err := chunkInvokeResponse(nil, versiontest.IM(), im.InvokeRequest{}, im.InvokeResponse{Responses: entries}, reportChunkPayloadBudget, reportChunkHardCap)
 	if err != nil || len(chunks) < 2 {
 		t.Fatalf("%d chunks, %v; want the response split", len(chunks), err)
 	}
@@ -539,7 +540,7 @@ func TestAlwaysFailingValueIsNoChangeW625(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
 			srv := &failingServerW625{}
-			ep := &endpointpkg.Endpoint{ID: 5}
+			ep := &endpointpkg.Endpoint{Version: versiontest.Profile(), ID: 5}
 			ep.PublishClusterServers([]contract.ClusterServer{srv})
 			path := im.ConcreteAttributePath{Endpoint: 5, Cluster: 0x0006, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 			v := newPathValues(ep, []im.ConcreteAttributePath{path})
@@ -580,7 +581,7 @@ func TestFailingResponseInAChunkedBatchW625(t *testing.T) {
 		{Path: path(0x82), Response: failingValueW625{kind: "two open"}, HasResponse: true, CommandRef: 2, HasCommandRef: true},
 		{Path: path(0x83), Response: countingResponseW625{calls: &calls, n: 700}, HasResponse: true, CommandRef: 3, HasCommandRef: true},
 	}}
-	chunks, err := chunkInvokeResponse(nil, req, resp, reportChunkPayloadBudget, reportChunkHardCap)
+	chunks, err := chunkInvokeResponse(nil, versiontest.IM(), req, resp, reportChunkPayloadBudget, reportChunkHardCap)
 	if err != nil || len(chunks) < 2 {
 		t.Fatalf("%d chunks, %v; want the batch chunked", len(chunks), err)
 	}

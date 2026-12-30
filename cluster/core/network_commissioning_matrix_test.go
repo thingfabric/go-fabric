@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // netcommServer is what the Wi-Fi and the Thread server have in common for
@@ -150,7 +151,8 @@ func netcommFlavors() []netcommFlavor {
 				t.Helper()
 				u := &netcommUnderTest{radio: newNetcommRadio(), clk: clocktest.New(time.Unix(0, 0))}
 				w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{
-					Driver: u.radio, ConnectMaxTimeSeconds: 2, ScanMaxTimeSeconds: 2,
+					Version: versiontest.Profile(),
+					Driver:  u.radio, ConnectMaxTimeSeconds: 2, ScanMaxTimeSeconds: 2,
 					Clock: u.clk,
 				}, u.failSafe, u.crumb)
 				if err != nil {
@@ -169,7 +171,7 @@ func netcommFlavors() []netcommFlavor {
 			make: func(t *testing.T) *netcommUnderTest {
 				t.Helper()
 				u := &netcommUnderTest{radio: newNetcommRadio(), clk: clocktest.New(time.Unix(0, 0))}
-				n, err := NewThreadNetworkCommissioning(context.Background(), ThreadNetworkCommissioningConfig{BorderRouter: u.radio, ConnectMaxTimeSeconds: 2, Clock: u.clk})
+				n, err := NewThreadNetworkCommissioning(context.Background(), ThreadNetworkCommissioningConfig{Version: versiontest.Profile(), BorderRouter: u.radio, ConnectMaxTimeSeconds: 2, Clock: u.clk})
 				if err != nil {
 					t.Fatal(err)
 				}

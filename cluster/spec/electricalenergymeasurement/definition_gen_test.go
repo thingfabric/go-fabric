@@ -15,7 +15,9 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 var _ = spec.Register
@@ -24,38 +26,48 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	spectest.CheckDefinition(t, Definition)
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckDefinition(t, p, Definition(p))
+	}
 }
 
 // TestConstantsMatchTheDefinition holds the generated constants
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckFeatures[Feature](t, Definition, FeatureImportedEnergy, FeatureExportedEnergy, FeatureCumulativeEnergy, FeaturePeriodicEnergy, FeatureApparentEnergy, FeatureReactiveEnergy)
-	for _, f := range []spec.FeatureBit{FeatureImportedEnergy, FeatureExportedEnergy, FeatureCumulativeEnergy, FeaturePeriodicEnergy, FeatureApparentEnergy, FeatureReactiveEnergy} {
-		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
-			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckFeatures[Feature](t, Definition(p), FeatureImportedEnergy, FeatureExportedEnergy, FeatureCumulativeEnergy, FeaturePeriodicEnergy, FeatureApparentEnergy, FeatureReactiveEnergy)
+		for _, f := range []spec.FeatureBit{FeatureImportedEnergy, FeatureExportedEnergy, FeatureCumulativeEnergy, FeaturePeriodicEnergy, FeatureApparentEnergy, FeatureReactiveEnergy} {
+			if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+				t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+			}
 		}
+		spectest.CheckStruct[CumulativeEnergyResetStruct](t, CumulativeEnergyResetStructDef(p))
+		spectest.CheckStruct[EnergyMeasurementStruct](t, EnergyMeasurementStructDef(p))
+		spectest.CheckEnum[MeasurementTypeEnum](t, MeasurementTypeEnumDef(p), MeasurementTypeUnspecified, MeasurementTypeVoltage, MeasurementTypeActiveCurrent, MeasurementTypeReactiveCurrent, MeasurementTypeApparentCurrent, MeasurementTypeActivePower, MeasurementTypeReactivePower, MeasurementTypeApparentPower, MeasurementTypeRmsVoltage, MeasurementTypeRmsCurrent, MeasurementTypeRmsPower, MeasurementTypeFrequency, MeasurementTypePowerFactor, MeasurementTypeNeutralCurrent, MeasurementTypeElectricalEnergy, MeasurementTypeReactiveEnergy, MeasurementTypeApparentEnergy)
+		spectest.CheckStruct[MeasurementAccuracyStruct](t, MeasurementAccuracyStructDef(p))
+		spectest.CheckStruct[MeasurementAccuracyRangeStruct](t, MeasurementAccuracyRangeStructDef(p))
 	}
-	spectest.CheckEnum[MeasurementTypeEnum](t, MeasurementTypeEnumDef, MeasurementTypeUnspecified, MeasurementTypeVoltage, MeasurementTypeActiveCurrent, MeasurementTypeReactiveCurrent, MeasurementTypeApparentCurrent, MeasurementTypeActivePower, MeasurementTypeReactivePower, MeasurementTypeApparentPower, MeasurementTypeRmsVoltage, MeasurementTypeRmsCurrent, MeasurementTypeRmsPower, MeasurementTypeFrequency, MeasurementTypePowerFactor, MeasurementTypeNeutralCurrent, MeasurementTypeElectricalEnergy, MeasurementTypeReactiveEnergy, MeasurementTypeApparentEnergy)
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	spectest.RoundTrip(t, CumulativeEnergyResetStruct{ImportedResetTimestamp: spectest.Ptr(spec.ValueOf(uint32(1))), ExportedResetTimestamp: spectest.Ptr(spec.ValueOf(uint32(1))), ImportedResetSystime: spectest.Ptr(spec.ValueOf(uint64(1))), ExportedResetSystime: spectest.Ptr(spec.ValueOf(uint64(1)))}, spec.DecodeStruct[CumulativeEnergyResetStruct])
-	spectest.RoundTrip(t, EnergyMeasurementStruct{Energy: int64(1), StartTimestamp: spectest.Ptr(uint32(1)), EndTimestamp: spectest.Ptr(uint32(1)), StartSystime: spectest.Ptr(uint64(1)), EndSystime: spectest.Ptr(uint64(1)), ApparentEnergy: spectest.Ptr(int64(1)), ReactiveEnergy: spectest.Ptr(int64(1))}, spec.DecodeStruct[EnergyMeasurementStruct])
-	spectest.RoundTrip(t, MeasurementAccuracyStruct{MeasurementType: MeasurementTypeEnum(0), Measured: true, MinMeasuredValue: int64(1), MaxMeasuredValue: int64(1), AccuracyRanges: []MeasurementAccuracyRangeStruct{MeasurementAccuracyRangeStruct{RangeMin: int64(1), RangeMax: int64(1), PercentMax: spectest.Ptr(uint16(1)), PercentMin: spectest.Ptr(uint16(1)), PercentTypical: spectest.Ptr(uint16(1)), FixedMax: spectest.Ptr(uint64(1)), FixedMin: spectest.Ptr(uint64(1)), FixedTypical: spectest.Ptr(uint64(1))}}}, spec.DecodeStruct[MeasurementAccuracyStruct])
-	spectest.RoundTrip(t, MeasurementAccuracyRangeStruct{RangeMin: int64(1), RangeMax: int64(1), PercentMax: spectest.Ptr(uint16(1)), PercentMin: spectest.Ptr(uint16(1)), PercentTypical: spectest.Ptr(uint16(1)), FixedMax: spectest.Ptr(uint64(1)), FixedMin: spectest.Ptr(uint64(1)), FixedTypical: spectest.Ptr(uint64(1))}, spec.DecodeStruct[MeasurementAccuracyRangeStruct])
-	spectest.RoundTripEvent(t, Definition, EventCumulativeEnergyMeasured, CumulativeEnergyMeasuredEvent{EnergyImported: spectest.Ptr(EnergyMeasurementStruct{Energy: int64(1), StartTimestamp: spectest.Ptr(uint32(1)), EndTimestamp: spectest.Ptr(uint32(1)), StartSystime: spectest.Ptr(uint64(1)), EndSystime: spectest.Ptr(uint64(1)), ApparentEnergy: spectest.Ptr(int64(1)), ReactiveEnergy: spectest.Ptr(int64(1))}), EnergyExported: spectest.Ptr(EnergyMeasurementStruct{Energy: int64(1), StartTimestamp: spectest.Ptr(uint32(1)), EndTimestamp: spectest.Ptr(uint32(1)), StartSystime: spectest.Ptr(uint64(1)), EndSystime: spectest.Ptr(uint64(1)), ApparentEnergy: spectest.Ptr(int64(1)), ReactiveEnergy: spectest.Ptr(int64(1))})})
-	spectest.RoundTripEvent(t, Definition, EventPeriodicEnergyMeasured, PeriodicEnergyMeasuredEvent{EnergyImported: spectest.Ptr(EnergyMeasurementStruct{Energy: int64(1), StartTimestamp: spectest.Ptr(uint32(1)), EndTimestamp: spectest.Ptr(uint32(1)), StartSystime: spectest.Ptr(uint64(1)), EndSystime: spectest.Ptr(uint64(1)), ApparentEnergy: spectest.Ptr(int64(1)), ReactiveEnergy: spectest.Ptr(int64(1))}), EnergyExported: spectest.Ptr(EnergyMeasurementStruct{Energy: int64(1), StartTimestamp: spectest.Ptr(uint32(1)), EndTimestamp: spectest.Ptr(uint32(1)), StartSystime: spectest.Ptr(uint64(1)), EndSystime: spectest.Ptr(uint64(1)), ApparentEnergy: spectest.Ptr(int64(1)), ReactiveEnergy: spectest.Ptr(int64(1))})})
-	spectest.RoundTripAttribute(t, Definition, AttrAccuracy, MeasurementAccuracyStruct{MeasurementType: MeasurementTypeEnum(0), Measured: true, MinMeasuredValue: int64(1), MaxMeasuredValue: int64(1), AccuracyRanges: []MeasurementAccuracyRangeStruct{MeasurementAccuracyRangeStruct{RangeMin: int64(1), RangeMax: int64(1), PercentMax: spectest.Ptr(uint16(1)), PercentMin: spectest.Ptr(uint16(1)), PercentTypical: spectest.Ptr(uint16(1)), FixedMax: spectest.Ptr(uint64(1)), FixedMin: spectest.Ptr(uint64(1)), FixedTypical: spectest.Ptr(uint64(1))}}})
-	spectest.RoundTripAttribute(t, Definition, AttrCumulativeEnergyImported, EnergyMeasurementStruct{Energy: int64(1), StartTimestamp: spectest.Ptr(uint32(1)), EndTimestamp: spectest.Ptr(uint32(1)), StartSystime: spectest.Ptr(uint64(1)), EndSystime: spectest.Ptr(uint64(1)), ApparentEnergy: spectest.Ptr(int64(1)), ReactiveEnergy: spectest.Ptr(int64(1))})
-	spectest.RoundTripAttribute(t, Definition, AttrCumulativeEnergyExported, EnergyMeasurementStruct{Energy: int64(1), StartTimestamp: spectest.Ptr(uint32(1)), EndTimestamp: spectest.Ptr(uint32(1)), StartSystime: spectest.Ptr(uint64(1)), EndSystime: spectest.Ptr(uint64(1)), ApparentEnergy: spectest.Ptr(int64(1)), ReactiveEnergy: spectest.Ptr(int64(1))})
-	spectest.RoundTripAttribute(t, Definition, AttrPeriodicEnergyImported, EnergyMeasurementStruct{Energy: int64(1), StartTimestamp: spectest.Ptr(uint32(1)), EndTimestamp: spectest.Ptr(uint32(1)), StartSystime: spectest.Ptr(uint64(1)), EndSystime: spectest.Ptr(uint64(1)), ApparentEnergy: spectest.Ptr(int64(1)), ReactiveEnergy: spectest.Ptr(int64(1))})
-	spectest.RoundTripAttribute(t, Definition, AttrPeriodicEnergyExported, EnergyMeasurementStruct{Energy: int64(1), StartTimestamp: spectest.Ptr(uint32(1)), EndTimestamp: spectest.Ptr(uint32(1)), StartSystime: spectest.Ptr(uint64(1)), EndSystime: spectest.Ptr(uint64(1)), ApparentEnergy: spectest.Ptr(int64(1)), ReactiveEnergy: spectest.Ptr(int64(1))})
-	spectest.RoundTripAttribute(t, Definition, AttrCumulativeEnergyReset, CumulativeEnergyResetStruct{ImportedResetTimestamp: spectest.Ptr(spec.ValueOf(uint32(1))), ExportedResetTimestamp: spectest.Ptr(spec.ValueOf(uint32(1))), ImportedResetSystime: spectest.Ptr(spec.ValueOf(uint64(1))), ExportedResetSystime: spectest.Ptr(spec.ValueOf(uint64(1)))})
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.RoundTrip(t, CumulativeEnergyResetStruct{ImportedResetTimestamp: spectest.Ptr(spec.ValueOf(uint32(1))), ExportedResetTimestamp: spectest.Ptr(spec.ValueOf(uint32(1))), ImportedResetSystime: spectest.Ptr(spec.ValueOf(uint64(1))), ExportedResetSystime: spectest.Ptr(spec.ValueOf(uint64(1)))}, spec.DecodeStruct[CumulativeEnergyResetStruct])
+		spectest.RoundTrip(t, EnergyMeasurementStruct{Energy: int64(1), StartTimestamp: spectest.Ptr(uint32(1)), EndTimestamp: spectest.Ptr(uint32(1)), StartSystime: spectest.Ptr(uint64(1)), EndSystime: spectest.Ptr(uint64(1)), ApparentEnergy: spectest.Ptr(int64(1)), ReactiveEnergy: spectest.Ptr(int64(1))}, spec.DecodeStruct[EnergyMeasurementStruct])
+		spectest.RoundTrip(t, MeasurementAccuracyStruct{MeasurementType: MeasurementTypeEnum(0), Measured: true, MinMeasuredValue: int64(1), MaxMeasuredValue: int64(1), AccuracyRanges: []MeasurementAccuracyRangeStruct{MeasurementAccuracyRangeStruct{RangeMin: int64(1), RangeMax: int64(1), PercentMax: spectest.Ptr(uint16(1)), PercentMin: spectest.Ptr(uint16(1)), PercentTypical: spectest.Ptr(uint16(1)), FixedMax: spectest.Ptr(uint64(1)), FixedMin: spectest.Ptr(uint64(1)), FixedTypical: spectest.Ptr(uint64(1))}}}, spec.DecodeStruct[MeasurementAccuracyStruct])
+		spectest.RoundTrip(t, MeasurementAccuracyRangeStruct{RangeMin: int64(1), RangeMax: int64(1), PercentMax: spectest.Ptr(uint16(1)), PercentMin: spectest.Ptr(uint16(1)), PercentTypical: spectest.Ptr(uint16(1)), FixedMax: spectest.Ptr(uint64(1)), FixedMin: spectest.Ptr(uint64(1)), FixedTypical: spectest.Ptr(uint64(1))}, spec.DecodeStruct[MeasurementAccuracyRangeStruct])
+		spectest.RoundTripEvent(t, Definition(p), EventCumulativeEnergyMeasured, CumulativeEnergyMeasuredEvent{EnergyImported: spectest.Ptr(EnergyMeasurementStruct{Energy: int64(1), StartTimestamp: spectest.Ptr(uint32(1)), EndTimestamp: spectest.Ptr(uint32(1)), StartSystime: spectest.Ptr(uint64(1)), EndSystime: spectest.Ptr(uint64(1)), ApparentEnergy: spectest.Ptr(int64(1)), ReactiveEnergy: spectest.Ptr(int64(1))}), EnergyExported: spectest.Ptr(EnergyMeasurementStruct{Energy: int64(1), StartTimestamp: spectest.Ptr(uint32(1)), EndTimestamp: spectest.Ptr(uint32(1)), StartSystime: spectest.Ptr(uint64(1)), EndSystime: spectest.Ptr(uint64(1)), ApparentEnergy: spectest.Ptr(int64(1)), ReactiveEnergy: spectest.Ptr(int64(1))})})
+		spectest.RoundTripEvent(t, Definition(p), EventPeriodicEnergyMeasured, PeriodicEnergyMeasuredEvent{EnergyImported: spectest.Ptr(EnergyMeasurementStruct{Energy: int64(1), StartTimestamp: spectest.Ptr(uint32(1)), EndTimestamp: spectest.Ptr(uint32(1)), StartSystime: spectest.Ptr(uint64(1)), EndSystime: spectest.Ptr(uint64(1)), ApparentEnergy: spectest.Ptr(int64(1)), ReactiveEnergy: spectest.Ptr(int64(1))}), EnergyExported: spectest.Ptr(EnergyMeasurementStruct{Energy: int64(1), StartTimestamp: spectest.Ptr(uint32(1)), EndTimestamp: spectest.Ptr(uint32(1)), StartSystime: spectest.Ptr(uint64(1)), EndSystime: spectest.Ptr(uint64(1)), ApparentEnergy: spectest.Ptr(int64(1)), ReactiveEnergy: spectest.Ptr(int64(1))})})
+		spectest.RoundTripAttribute(t, Definition(p), AttrAccuracy, MeasurementAccuracyStruct{MeasurementType: MeasurementTypeEnum(0), Measured: true, MinMeasuredValue: int64(1), MaxMeasuredValue: int64(1), AccuracyRanges: []MeasurementAccuracyRangeStruct{MeasurementAccuracyRangeStruct{RangeMin: int64(1), RangeMax: int64(1), PercentMax: spectest.Ptr(uint16(1)), PercentMin: spectest.Ptr(uint16(1)), PercentTypical: spectest.Ptr(uint16(1)), FixedMax: spectest.Ptr(uint64(1)), FixedMin: spectest.Ptr(uint64(1)), FixedTypical: spectest.Ptr(uint64(1))}}})
+		spectest.RoundTripAttribute(t, Definition(p), AttrCumulativeEnergyImported, EnergyMeasurementStruct{Energy: int64(1), StartTimestamp: spectest.Ptr(uint32(1)), EndTimestamp: spectest.Ptr(uint32(1)), StartSystime: spectest.Ptr(uint64(1)), EndSystime: spectest.Ptr(uint64(1)), ApparentEnergy: spectest.Ptr(int64(1)), ReactiveEnergy: spectest.Ptr(int64(1))})
+		spectest.RoundTripAttribute(t, Definition(p), AttrCumulativeEnergyExported, EnergyMeasurementStruct{Energy: int64(1), StartTimestamp: spectest.Ptr(uint32(1)), EndTimestamp: spectest.Ptr(uint32(1)), StartSystime: spectest.Ptr(uint64(1)), EndSystime: spectest.Ptr(uint64(1)), ApparentEnergy: spectest.Ptr(int64(1)), ReactiveEnergy: spectest.Ptr(int64(1))})
+		spectest.RoundTripAttribute(t, Definition(p), AttrPeriodicEnergyImported, EnergyMeasurementStruct{Energy: int64(1), StartTimestamp: spectest.Ptr(uint32(1)), EndTimestamp: spectest.Ptr(uint32(1)), StartSystime: spectest.Ptr(uint64(1)), EndSystime: spectest.Ptr(uint64(1)), ApparentEnergy: spectest.Ptr(int64(1)), ReactiveEnergy: spectest.Ptr(int64(1))})
+		spectest.RoundTripAttribute(t, Definition(p), AttrPeriodicEnergyExported, EnergyMeasurementStruct{Energy: int64(1), StartTimestamp: spectest.Ptr(uint32(1)), EndTimestamp: spectest.Ptr(uint32(1)), StartSystime: spectest.Ptr(uint64(1)), EndSystime: spectest.Ptr(uint64(1)), ApparentEnergy: spectest.Ptr(int64(1)), ReactiveEnergy: spectest.Ptr(int64(1))})
+		spectest.RoundTripAttribute(t, Definition(p), AttrCumulativeEnergyReset, CumulativeEnergyResetStruct{ImportedResetTimestamp: spectest.Ptr(spec.ValueOf(uint32(1))), ExportedResetTimestamp: spectest.Ptr(spec.ValueOf(uint32(1))), ImportedResetSystime: spectest.Ptr(spec.ValueOf(uint64(1))), ExportedResetSystime: spectest.Ptr(spec.ValueOf(uint64(1)))})
+	}
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -82,7 +94,7 @@ func TestTypedServer(t *testing.T) {
 	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
 		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
-	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +103,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("the typed server does not hold its server")
 	}
 	// A server of another cluster is refused, never typed as this one.
-	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +158,7 @@ func TestTypedServer(t *testing.T) {
 	stored := sample.AttributeValues()
 	var device State
 	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
-	peer, absent := StateFrom(spectest.WireValues(t, stored))
+	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.7")), stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
 	// FromAttributeValues reads but does not store fails here.

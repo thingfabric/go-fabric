@@ -16,45 +16,45 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// BridgedNode device type identity: 0x0013, revision 3.
-const (
-	BridgedNodeID       datatype.DeviceTypeID = 0x0013
-	BridgedNodeRevision uint16                = 3
-)
+// BridgedNodeID is the id of the BridgedNode device type.
+const BridgedNodeID datatype.DeviceTypeID = 0x0013
 
-// BridgedNodeType returns the BridgedNode device type, matter.js's packages/node/src/endpoints/bridged-node.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#bridgednode. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func BridgedNodeType() *Type { return typeBridgedNode.clone() }
+// BridgedNodeType returns the BridgedNode device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/endpoints/bridged-node.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#bridgednode. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func BridgedNodeType(p *schema.VersionProfile) *Type { return typeAt(p, BridgedNodeID) }
 
-// typeBridgedNode holds [BridgedNodeType]'s cluster requirements.
-var typeBridgedNode = Type{
-	ID: BridgedNodeID, Name: "BridgedNode", Revision: BridgedNodeRevision,
-	Classification: schema.DeviceClassUtility, Composition: schema.CompositionFullFamily,
-	Conditions: []schema.Condition{schema.ConditionFabricSynchronizedNode},
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0039, Name: "BridgedDeviceBasicInformation", Conformance: "M",
-			Mandatory:  true,
-			Definition: bridgeddevicebasicinformationdef.Definition,
+// typeBridgedNode is [BridgedNodeType] in Matter 1.6, 1.7: revision 3.
+func typeBridgedNode(p *schema.VersionProfile) Type {
+	return Type{
+		ID: BridgedNodeID, Name: "BridgedNode", Revision: 3,
+		Classification: schema.DeviceClassUtility, Composition: schema.CompositionFullFamily,
+		Conditions: []schema.Condition{schema.ConditionFabricSynchronizedNode},
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0039, Name: "BridgedDeviceBasicInformation", Conformance: "M",
+				Mandatory:  true,
+				Definition: bridgeddevicebasicinformationdef.Definition(p),
+			},
+			{
+				ID: 0x002E, Name: "PowerSourceConfiguration", Conformance: "BridgedPowerSourceInfo, D",
+				Definition: powersourceconfigurationdef.Definition(p),
+			},
+			{
+				ID: 0x002F, Name: "PowerSource", Conformance: "BridgedPowerSourceInfo",
+				Definition: powersourcedef.Definition(p),
+			},
+			{
+				ID: 0x003C, Name: "AdministratorCommissioning", Conformance: "FabricSynchronizedNode",
+				Definition: administratorcommissioningdef.Definition(p),
+			},
+			{
+				ID: 0x0750, Name: "EcosystemInformation", Conformance: "FabricSynchronizedNode, O",
+				Definition: ecosysteminformationdef.Definition(p),
+			},
 		},
-		{
-			ID: 0x002E, Name: "PowerSourceConfiguration", Conformance: "BridgedPowerSourceInfo, D",
-			Definition: powersourceconfigurationdef.Definition,
-		},
-		{
-			ID: 0x002F, Name: "PowerSource", Conformance: "BridgedPowerSourceInfo",
-			Definition: powersourcedef.Definition,
-		},
-		{
-			ID: 0x003C, Name: "AdministratorCommissioning", Conformance: "FabricSynchronizedNode",
-			Definition: administratorcommissioningdef.Definition,
-		},
-		{
-			ID: 0x0750, Name: "EcosystemInformation", Conformance: "FabricSynchronizedNode, O",
-			Definition: ecosysteminformationdef.Definition,
-		},
-	},
+	}
 }
 
 // BridgedNode is an endpoint of the BridgedNode device type.

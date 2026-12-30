@@ -12,41 +12,41 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// ClosureController device type identity: 0x023E, revision 2.
-const (
-	ClosureControllerID       datatype.DeviceTypeID = 0x023E
-	ClosureControllerRevision uint16                = 2
-)
+// ClosureControllerID is the id of the ClosureController device type.
+const ClosureControllerID datatype.DeviceTypeID = 0x023E
 
-// ClosureControllerType returns the ClosureController device type, matter.js's packages/node/src/devices/closure-controller.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#closurecontroller. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func ClosureControllerType() *Type { return typeClosureController.clone() }
+// ClosureControllerType returns the ClosureController device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/closure-controller.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#closurecontroller. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func ClosureControllerType(p *schema.VersionProfile) *Type { return typeAt(p, ClosureControllerID) }
 
-// typeClosureController holds [ClosureControllerType]'s cluster requirements.
-var typeClosureController = Type{
-	ID: ClosureControllerID, Name: "ClosureController", Revision: ClosureControllerRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x001E, Name: "Binding", Conformance: "Simple & Client",
-			Mandatory:    true,
-			BaseMandated: true,
-			Definition:   bindingdef.Definition,
+// typeClosureController is [ClosureControllerType] in Matter 1.6, 1.7: revision 2.
+func typeClosureController(p *schema.VersionProfile) Type {
+	return Type{
+		ID: ClosureControllerID, Name: "ClosureController", Revision: 2,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x001E, Name: "Binding", Conformance: "Simple & Client",
+				Mandatory:    true,
+				BaseMandated: true,
+				Definition:   bindingdef.Definition(p),
+			},
 		},
-	},
-	Clients: []ClusterRequirement{
-		{
-			ID: 0x0104, Name: "ClosureControl", Conformance: "M",
-			Mandatory: true,
+		Clients: []ClusterRequirement{
+			{
+				ID: 0x0104, Name: "ClosureControl", Conformance: "M",
+				Mandatory: true,
+			},
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "O",
+			},
+			{
+				ID: 0x0105, Name: "ClosureDimension", Conformance: "O",
+			},
 		},
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "O",
-		},
-		{
-			ID: 0x0105, Name: "ClosureDimension", Conformance: "O",
-		},
-	},
+	}
 }
 
 // ClosureController is an endpoint of the ClosureController device type.

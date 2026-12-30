@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // keyRecorder is a credential store that records the settings keys it was
@@ -62,7 +63,7 @@ func (s *keyRecorder) mark() int {
 // bridgedWithParts is a bridged node under key with one light per part key.
 func bridgedWithParts(t *testing.T, key string, parts ...string) *device.BridgedNode {
 	t.Helper()
-	d, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key})
+	d, err := device.NewBridgedNode(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey(key), Name: key})
 	if err != nil {
 		t.Fatal(err)
 	}

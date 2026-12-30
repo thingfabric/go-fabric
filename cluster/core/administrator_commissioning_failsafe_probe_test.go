@@ -12,6 +12,7 @@ import (
 	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestAdmComm_FailSafeProbeRequired: a server without its FailSafeArmed
@@ -22,7 +23,7 @@ import (
 // fails closed: Busy.
 func TestAdmComm_FailSafeProbeRequired(t *testing.T) {
 	t.Parallel()
-	for _, cfg := range []core.AdministratorCommissioningConfig{{}, {BasicCommissioning: true}} {
+	for _, cfg := range []core.AdministratorCommissioningConfig{{Version: versiontest.Profile()}, {Version: versiontest.Profile(), BasicCommissioning: true}} {
 		if ac, err := core.NewAdministratorCommissioning(cfg); !errors.Is(err, core.ErrFailSafeProbeMissing) || ac != nil {
 			t.Errorf("NewAdministratorCommissioning(%+v) = %v, %v; want nil, ErrFailSafeProbeMissing", cfg, ac, err)
 		}
@@ -61,6 +62,7 @@ func TestAdmComm_FailSafeArmedBusyOrder(t *testing.T) {
 		newServer := func(armed bool, window admdef.CommissioningWindowStatusEnum) (*core.AdministratorCommissioning, *fakeWindowController, *int) {
 			calls := new(int)
 			ac := core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{
+				Version:            versiontest.Profile(),
 				BasicCommissioning: true,
 				FailSafeArmed:      func() bool { *calls++; return armed },
 			})
@@ -98,7 +100,7 @@ func TestAdmComm_FailSafeArmedBusyOrder(t *testing.T) {
 	}
 
 	// Disarmed and closed: the enhanced command's parameters answer.
-	ac := core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{FailSafeArmed: neverArmed})
+	ac := core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{Version: versiontest.Profile(), FailSafeArmed: neverArmed})
 	ac.SetControllerForTest(&fakeWindowController{})
 	if _, err := ac.MatterInvoke(caseSubject(1), admCommCmdOpenWindow, badEnhanced); !errors.Is(err, core.ErrAdmCommPakeParameter) {
 		t.Errorf("disarmed, bad verifier: %v, want ErrAdmCommPakeParameter", err)
@@ -114,6 +116,7 @@ func TestAdmComm_FailSafeProbeCalledWithoutLock(t *testing.T) {
 	ctrl := &fakeWindowController{}
 	var ac *core.AdministratorCommissioning
 	ac = core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{
+		Version:            versiontest.Profile(),
 		BasicCommissioning: true,
 		FailSafeArmed: func() bool {
 			_ = ac.AttachWindowController(ctrl) // takes the write lock

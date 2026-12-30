@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/alarm"
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
@@ -51,7 +52,8 @@ func TestSmokeSensitivityWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testi
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	host := &laterAlarm{st: smokedef.State{SmokeSensitivityLevel: smokedef.SensitivityStandard}}
 	srv, err := alarm.New(alarm.Config{
-		Source: host, Features: smokedef.FeatureSmokeAlarm, Attributes: []datatype.AttributeID{smokedef.AttrSmokeSensitivityLevel},
+		Version: versiontest.Profile(),
+		Source:  host, Features: smokedef.FeatureSmokeAlarm, Attributes: []datatype.AttributeID{smokedef.AttrSmokeSensitivityLevel},
 	})
 	if err != nil {
 		t.Fatal(err)

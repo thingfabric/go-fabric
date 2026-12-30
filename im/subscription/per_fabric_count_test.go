@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestPerFabricCountsTheTable: whichever way subscriptions leave the manager,
@@ -43,7 +44,7 @@ func TestPerFabricCountsTheTable(t *testing.T) {
 			m.evictOldestLocked(2)
 		}, map[datatype.FabricIndex]int{1: 4}},
 	} {
-		m := newTestManager(Config{MaxSubscriptionsPerFabric: 8})
+		m := newTestManager(Config{Version: versiontest.Profile(), MaxSubscriptionsPerFabric: 8})
 		add := func(f datatype.FabricIndex, peer datatype.NodeID, session datatype.SessionID, priming bool) *Subscription {
 			sub, err := m.Subscribe(SubscribeArgs{FabricIndex: f, PeerNodeID: peer, SessionID: session, MaxIntervalCeiling: 60, KeepSubscriptions: true, Priming: priming, AttributePaths: []im.ConcreteAttributePath{{}}})
 			if err != nil {

@@ -12,6 +12,7 @@ import (
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 func noop(context.Context, any) (any, error) { return nil, nil }
@@ -22,13 +23,13 @@ func noop(context.Context, any) (any, error) { return nil, nil }
 // ("Implementation missing").
 func TestNewServer_MandatoryCommandWithoutHandler(t *testing.T) {
 	t.Parallel()
-	_, err := specserver.New(provdef.Definition, specserver.Selection{}, specserver.Config{
+	_, err := specserver.New(provdef.Definition(versiontest.Profile()), specserver.Selection{}, specserver.Config{
 		Handlers: map[datatype.CommandID]specserver.CommandHandler{provdef.CmdQueryImage: noop, provdef.CmdApplyUpdateRequest: noop},
 	})
 	if !errors.Is(err, specserver.ErrMissingHandler) {
 		t.Fatalf("NewServer without NotifyUpdateApplied: %v, want ErrMissingHandler", err)
 	}
-	srv, err := specserver.New(provdef.Definition, specserver.Selection{}, specserver.Config{Handlers: map[datatype.CommandID]specserver.CommandHandler{
+	srv, err := specserver.New(provdef.Definition(versiontest.Profile()), specserver.Selection{}, specserver.Config{Handlers: map[datatype.CommandID]specserver.CommandHandler{
 		provdef.CmdQueryImage: noop, provdef.CmdApplyUpdateRequest: noop, provdef.CmdNotifyUpdateApplied: noop,
 	}})
 	if err != nil {
@@ -47,7 +48,7 @@ func TestNewServer_MandatoryCommandWithoutHandler(t *testing.T) {
 // is registered.
 func TestNewServer_UnimplementedStub(t *testing.T) {
 	t.Parallel()
-	srv, err := specserver.New(provdef.Definition, specserver.Selection{}, specserver.Config{Unimplemented: true})
+	srv, err := specserver.New(provdef.Definition(versiontest.Profile()), specserver.Selection{}, specserver.Config{Unimplemented: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +75,7 @@ func TestNewServer_UnimplementedStub(t *testing.T) {
 		t.Fatalf("AcceptedCommandList %v with every handler", got)
 	}
 	// A server without stubs answers the instance's lists.
-	full, err := specserver.New(provdef.Definition, specserver.Selection{}, specserver.Config{Handlers: map[datatype.CommandID]specserver.CommandHandler{
+	full, err := specserver.New(provdef.Definition(versiontest.Profile()), specserver.Selection{}, specserver.Config{Handlers: map[datatype.CommandID]specserver.CommandHandler{
 		provdef.CmdQueryImage: noop, provdef.CmdApplyUpdateRequest: noop, provdef.CmdNotifyUpdateApplied: noop,
 	}})
 	if err != nil {

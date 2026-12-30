@@ -150,15 +150,15 @@ func TestStateFrom(t *testing.T) {
 		}
 		return n
 	}
-	st, absent := spec.StateFrom[probeState](def, spec.AttributeValues{0: node(spec.Bool(true))})
+	st, absent := spec.StateFrom[probeState](spec.AttributeValues{Cluster: def, Nodes: map[datatype.AttributeID]spec.Node{0: node(spec.Bool(true))}})
 	if !st.OnOff || st.Level != nil || len(absent) != 1 || absent[0] != 1 {
 		t.Errorf("partial: %+v, absent %v", st, absent)
 	}
-	st, absent = spec.StateFrom[probeState](def, spec.AttributeValues{1: node(spec.Uint8(42)), 0: node(spec.Uint8(1))})
+	st, absent = spec.StateFrom[probeState](spec.AttributeValues{Cluster: def, Nodes: map[datatype.AttributeID]spec.Node{1: node(spec.Uint8(42)), 0: node(spec.Uint8(1))}})
 	if st.Level == nil || *st.Level != 42 || len(absent) != 1 || absent[0] != 0 {
 		t.Errorf("a value of the wrong type is absent: %+v, absent %v", st, absent)
 	}
-	if _, absent := spec.StateFrom[probeState](def, nil); len(absent) != 2 {
+	if _, absent := spec.StateFrom[probeState](spec.AttributeValues{Cluster: def}); len(absent) != 2 {
 		t.Errorf("nil values: absent %v", absent)
 	}
 }

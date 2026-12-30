@@ -17,53 +17,55 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// TemperatureControlledCabinet device type identity: 0x0071, revision 6.
-const (
-	TemperatureControlledCabinetID       datatype.DeviceTypeID = 0x0071
-	TemperatureControlledCabinetRevision uint16                = 6
-)
+// TemperatureControlledCabinetID is the id of the TemperatureControlledCabinet device type.
+const TemperatureControlledCabinetID datatype.DeviceTypeID = 0x0071
 
-// TemperatureControlledCabinetType returns the TemperatureControlledCabinet device type, matter.js's packages/node/src/devices/temperature-controlled-cabinet.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#temperaturecontrolledcabinet. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func TemperatureControlledCabinetType() *Type { return typeTemperatureControlledCabinet.clone() }
+// TemperatureControlledCabinetType returns the TemperatureControlledCabinet device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/temperature-controlled-cabinet.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#temperaturecontrolledcabinet. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func TemperatureControlledCabinetType(p *schema.VersionProfile) *Type {
+	return typeAt(p, TemperatureControlledCabinetID)
+}
 
-// typeTemperatureControlledCabinet holds [TemperatureControlledCabinetType]'s cluster requirements.
-var typeTemperatureControlledCabinet = Type{
-	ID: TemperatureControlledCabinetID, Name: "TemperatureControlledCabinet", Revision: TemperatureControlledCabinetRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Conditions: []schema.Condition{schema.ConditionCooler, schema.ConditionHeater},
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0056, Name: "TemperatureControl", Conformance: "M",
-			Mandatory: true,
-			Features:  0x1, FeatureNames: []string{"TN"},
-			Definition: temperaturecontroldef.Definition,
-		},
-		{
-			ID: 0x0402, Name: "TemperatureMeasurement", Conformance: "O",
-			Definition: temperaturemeasurementdef.Definition,
-		},
-		{
-			ID: 0x0052, Name: "RefrigeratorAndTemperatureControlledCabinetMode", Conformance: "[Cooler]",
-			Definition: refrigeratorandtemperaturecontrolledcabinetmodedef.Definition,
-		},
-		{
-			ID: 0x0049, Name: "OvenMode", Conformance: "[Heater]",
-			Definition: ovenmodedef.Definition,
-		},
-		{
-			ID: 0x0048, Name: "OvenCavityOperationalState", Conformance: "[Heater]",
-			Elements: []ElementRequirement{
-				{Element: schema.RequirementEvent, Name: "OperationCompletion", ID: 0x0001, Presence: PresenceMandatory},
+// typeTemperatureControlledCabinet is [TemperatureControlledCabinetType] in Matter 1.6, 1.7: revision 6.
+func typeTemperatureControlledCabinet(p *schema.VersionProfile) Type {
+	return Type{
+		ID: TemperatureControlledCabinetID, Name: "TemperatureControlledCabinet", Revision: 6,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Conditions: []schema.Condition{schema.ConditionCooler, schema.ConditionHeater},
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0056, Name: "TemperatureControl", Conformance: "M",
+				Mandatory: true,
+				Features:  0x1, FeatureNames: []string{"TN"},
+				Definition: temperaturecontroldef.Definition(p),
 			},
-			Definition: ovencavityoperationalstatedef.Definition,
+			{
+				ID: 0x0402, Name: "TemperatureMeasurement", Conformance: "O",
+				Definition: temperaturemeasurementdef.Definition(p),
+			},
+			{
+				ID: 0x0052, Name: "RefrigeratorAndTemperatureControlledCabinetMode", Conformance: "[Cooler]",
+				Definition: refrigeratorandtemperaturecontrolledcabinetmodedef.Definition(p),
+			},
+			{
+				ID: 0x0049, Name: "OvenMode", Conformance: "[Heater]",
+				Definition: ovenmodedef.Definition(p),
+			},
+			{
+				ID: 0x0048, Name: "OvenCavityOperationalState", Conformance: "[Heater]",
+				Elements: []ElementRequirement{
+					{Element: schema.RequirementEvent, Name: "OperationCompletion", ID: 0x0001, Presence: PresenceMandatory},
+				},
+				Definition: ovencavityoperationalstatedef.Definition(p),
+			},
+			{
+				ID: 0x0064, Name: "TemperatureAlarm", Conformance: "P, O",
+				Definition: temperaturealarmdef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0064, Name: "TemperatureAlarm", Conformance: "P, O",
-			Definition: temperaturealarmdef.Definition,
-		},
-	},
+	}
 }
 
 // TemperatureControlledCabinet is an endpoint of the TemperatureControlledCabinet device type.

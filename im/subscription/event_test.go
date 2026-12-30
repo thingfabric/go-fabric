@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // ---- helpers ----
@@ -43,7 +44,7 @@ func mkEventFiring(endpoint datatype.EndpointNumber, cluster datatype.ClusterID,
 // append to the log, then fan the numbered firing out.
 func newEventManager(cfg subscription.Config) (m *subscription.Manager, fire func(subscription.EventFiring)) {
 	m = newManager(cfg, nil)
-	log := im.NewEventLog()
+	log := im.NewEventLog(versiontest.Profile())
 	m.SetEventSource(log)
 	return m, func(ev subscription.EventFiring) {
 		ev.Number = appended(log, im.EventRecord{
@@ -115,7 +116,7 @@ func defaultEventArgs() subscription.SubscribeArgs {
 func TestOnEventFired_MatchingPath_ReporterReceivesOne(t *testing.T) {
 	t.Parallel()
 	ch := make(chan eventReporterCall, 4)
-	m, fire := newEventManager(subscription.Config{})
+	m, fire := newEventManager(subscription.Config{Version: versiontest.Profile()})
 	subscription.HooksOf(m).SetEvents(chanEventReporter(ch))
 
 	sub, err := m.Subscribe(defaultEventArgs())
@@ -153,7 +154,7 @@ func TestOnEventFired_MatchingPath_ReporterReceivesOne(t *testing.T) {
 func owingEventManager(t *testing.T) (m *subscription.Manager, fire func(subscription.EventFiring), reported func() int) {
 	t.Helper()
 	ch := make(chan eventReporterCall, 4)
-	m, fire = newEventManager(subscription.Config{})
+	m, fire = newEventManager(subscription.Config{Version: versiontest.Profile()})
 	subscription.HooksOf(m).SetEvents(chanEventReporter(ch))
 	args := defaultEventArgs()
 	urgent := urgentEventPath(0, 0x003B, 0x01)
@@ -189,7 +190,7 @@ func TestOnEventFired_NonMatchingPath_ReporterSilent(t *testing.T) {
 func TestOnEventFired_TwoSubscriptions_BothReceive(t *testing.T) {
 	t.Parallel()
 	ch := make(chan eventReporterCall, 8)
-	m, fire := newEventManager(subscription.Config{})
+	m, fire := newEventManager(subscription.Config{Version: versiontest.Profile()})
 	subscription.HooksOf(m).SetEvents(chanEventReporter(ch))
 
 	// Subscription A: wildcard endpoint, concrete cluster+event.
@@ -253,7 +254,7 @@ func TestOnEventFired_TwoSubscriptions_BothReceive(t *testing.T) {
 func TestOnEventFired_CriticalPriority_HonoursMinIntervalFloor(t *testing.T) {
 	t.Parallel()
 	ch := make(chan eventReporterCall, 4)
-	cfg := subscription.Config{MinIntervalFloorSeconds: 10}
+	cfg := subscription.Config{Version: versiontest.Profile(), MinIntervalFloorSeconds: 10}
 	m, fire := newEventManager(cfg)
 	subscription.HooksOf(m).SetEvents(chanEventReporter(ch))
 
@@ -292,7 +293,7 @@ func TestOnEventFired_CriticalPriority_HonoursMinIntervalFloor(t *testing.T) {
 func TestOnEventFired_InfoPriority_WaitsForMinIntervalFloor(t *testing.T) {
 	t.Parallel()
 	ch := make(chan eventReporterCall, 4)
-	cfg := subscription.Config{MinIntervalFloorSeconds: 5}
+	cfg := subscription.Config{Version: versiontest.Profile(), MinIntervalFloorSeconds: 5}
 	m, fire := newEventManager(cfg)
 	subscription.HooksOf(m).SetEvents(chanEventReporter(ch))
 
@@ -364,7 +365,7 @@ func TestOnEventFired_NonConcretePath_IsNoOp(t *testing.T) {
 func TestFlushFabricReportsNowExceptTheInvokingSession(t *testing.T) {
 	t.Parallel()
 	ch := make(chan eventReporterCall, 8)
-	m, fire := newEventManager(subscription.Config{})
+	m, fire := newEventManager(subscription.Config{Version: versiontest.Profile()})
 	subscription.HooksOf(m).SetEvents(chanEventReporter(ch))
 	flushes := make(chan flushReporterCall, 8)
 	subscription.HooksOf(m).SetFlush(chanFlushReporter(flushes))
@@ -426,7 +427,7 @@ func TestFlushFabricReportsNowExceptTheInvokingSession(t *testing.T) {
 func TestFlushFabricWaitsForTheReportInFlight(t *testing.T) {
 	t.Parallel()
 	ch := make(chan flushReporterCall, 8)
-	m, fire := newEventManager(subscription.Config{})
+	m, fire := newEventManager(subscription.Config{Version: versiontest.Profile()})
 	subscription.HooksOf(m).SetFlush(chanFlushReporter(ch))
 	sub, err := m.Subscribe(defaultEventArgs())
 	if err != nil {
@@ -480,7 +481,7 @@ func TestFlushFabricWaitsForTheReportInFlight(t *testing.T) {
 func TestFlushFabricOneReportPerSubscription(t *testing.T) {
 	t.Parallel()
 	events := make(chan eventReporterCall, 8)
-	m, fire := newEventManager(subscription.Config{})
+	m, fire := newEventManager(subscription.Config{Version: versiontest.Profile()})
 	subscription.HooksOf(m).SetEvents(chanEventReporter(events))
 	attrPath := im.ConcreteAttributePath{Endpoint: 1, Cluster: 0x0006, Attribute: 0x0000}
 	args := defaultEventArgs()

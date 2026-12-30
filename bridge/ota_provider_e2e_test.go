@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/memnet"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -115,7 +116,7 @@ func (p *otaProviderPeer) answerInvoke(hdr *message.Header, proto message.Protoc
 		return
 	}
 	enc := tlv.NewEncoder()
-	im.InvokeResponse{Responses: []im.InvokeResponseEntry{resp}}.MarshalTLV(enc, func(enc *tlv.Encoder, tag tlv.Tag, v any) {
+	im.InvokeResponse{Responses: []im.InvokeResponseEntry{resp}}.MarshalTLV(enc, versiontest.IM(), func(enc *tlv.Encoder, tag tlv.Tag, v any) {
 		v.(spec.Encodable).EncodeTLV(enc, tag) //nolint:forcetypeassert // test responses are generated structs
 	})
 	b, err := enc.Bytes()
@@ -212,6 +213,7 @@ func TestOtaRequestor_EndToEnd_QueryBDXApply(t *testing.T) {
 		applier := &e2eApplier{applied: make(chan []byte, 1)}
 		quick := 10 * time.Millisecond
 		r, err := core.NewOTASoftwareUpdateRequestor(core.OTARequestorConfig{
+			Version: versiontest.Profile(),
 			NodeInformation: func() core.OTANodeInformation {
 				return core.OTANodeInformation{VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 1, HardwareVersion: 1, Location: "XX"}
 			},
@@ -327,6 +329,7 @@ func TestOtaRequestor_EndToEnd_TCPBlockSize(t *testing.T) {
 	applier := &e2eApplier{applied: make(chan []byte, 1)}
 	quick := 10 * time.Millisecond
 	r, err := core.NewOTASoftwareUpdateRequestor(core.OTARequestorConfig{
+		Version: versiontest.Profile(),
 		NodeInformation: func() core.OTANodeInformation {
 			return core.OTANodeInformation{VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 1, HardwareVersion: 1, Location: "XX"}
 		},

@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -22,7 +23,7 @@ import (
 // before any timer (:1327-1335).
 func TestRetransmissionCountAndRestartSaving(t *testing.T) {
 	t.Parallel()
-	m, conn, clock := newTestManager(t, Config{})
+	m, conn, clock := newTestManager(t, Config{Version: versiontest.Profile()})
 	s, p := newSecurePair(t, m, 0x0301, false)
 	x, _ := m.Initiate(s, im.InteractionModelProtocolID, Options{})
 	if got := x.RetransmissionRestartSaving(); got != 0 {

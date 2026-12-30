@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	epmdef "thingfabric.dev/go-fabric/cluster/spec/electricalpowermeasurement"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // dcReadings is a consolidated electrical group of a direct-current meter.
@@ -41,7 +42,7 @@ func TestElectricalPowerCurrentKind(t *testing.T) {
 		{"AC", acReadings{}, epmdef.FeatureAlternatingCurrent, 2, true},
 		{"DC", dcReadings{}, epmdef.FeatureDirectCurrent, 1, false},
 	} {
-		for _, s := range []*ElectricalPowerServer{mustServer(NewElectricalPower(ElectricalPowerConfig{Source: c.src, Readings: c.src})), mustServer(NewElectricalPower(ElectricalPowerConfig{Source: c.src}))} {
+		for _, s := range []*ElectricalPowerServer{mustServer(NewElectricalPower(ElectricalPowerConfig{Version: versiontest.Profile(), Source: c.src, Readings: c.src})), mustServer(NewElectricalPower(ElectricalPowerConfig{Version: versiontest.Profile(), Source: c.src}))} {
 			if fm, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm != uint32(c.feature) {
 				t.Errorf("%s: FeatureMap %v, want %d", c.name, fm, c.feature)
 			}

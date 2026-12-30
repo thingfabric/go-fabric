@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // aggregatorIdentify records the Aggregator's Identify commands.
@@ -40,12 +41,12 @@ func (*aggregatorIdentify) MatterTriggerEffect(context.Context, uint8, uint8) er
 func TestIdentifyTypeThroughTheFacade(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	lit, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey("lit")},
+	lit, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("lit")},
 		identifydef.Declare{Initial: identifydef.Patch{IdentifyType: new(identifydef.IdentifyTypeLightOutput)}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	plain, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey("plain")})
+	plain, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("plain")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +92,7 @@ func TestIdentifyTypeThroughTheFacade(t *testing.T) {
 // AggregatorIdentify.Type to IdentifyTypeEnum.
 func TestAggregatorIdentifyTypeOutsideTheEnumIsRefused(t *testing.T) {
 	t.Parallel()
-	cfg := node.Config{AggregatorIdentify: node.AggregatorIdentify{Type: identifydef.IdentifyTypeActuator + 1}}
+	cfg := node.Config{Surface: surface.Policies{Version: surface.Matter16}, AggregatorIdentify: node.AggregatorIdentify{Type: identifydef.IdentifyTypeActuator + 1}}
 	if err := cfg.Validate(); err == nil {
 		t.Fatal("Validate accepted an AggregatorIdentify.Type outside IdentifyTypeEnum")
 	}

@@ -16,6 +16,8 @@ import (
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // transitioningServer is a LevelControl-shaped server that reports
@@ -75,6 +77,9 @@ type levelDispatcher struct {
 	level, onLevel uint8
 }
 
+// Version implements [im.Dispatcher].
+func (*levelDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
+
 func (d *levelDispatcher) Read(_ context.Context, subject contract.Subject, p im.ConcreteAttributePath) []im.ReadResult {
 	mk := func(attr datatype.AttributeID, v any) im.ReadResult {
 		return im.ReadResult{Path: im.ConcreteAttributePath{
@@ -105,11 +110,12 @@ func TestCommandLeavesSelfReportedAttributesToTheServer(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		srv := &transitioningServer{}
 		ep := &endpointpkg.Endpoint{
-			ID: 7, DeviceType: 0x0101, SourceKey: endpointpkg.StringKey("lamp"), Scope: "s", Source: &serverSource{servers: []contract.ClusterServer{srv}},
+			Version: versiontest.Profile(),
+			ID:      7, DeviceType: 0x0101, SourceKey: endpointpkg.StringKey("lamp"), Scope: "s", Source: &serverSource{servers: []contract.ClusterServer{srv}},
 		}
 		b := newReachabilityBridge(t, ep)
 		spy := &reachAttrReporterSpy{}
-		mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
+		mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, spy.report, nil)
 		currentLevel := im.ConcreteAttributePath{Endpoint: 7, Cluster: 0x0008, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		onLevel := currentLevel
 		onLevel.Attribute = 0x0011
@@ -147,17 +153,19 @@ func TestQuiescedOnRemovalAndStop(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		removed, kept := &transitioningServer{}, &transitioningServer{}
 		keptEP := &endpointpkg.Endpoint{
-			ID: 8, DeviceType: 0x0101, SourceKey: endpointpkg.StringKey("kept"), Scope: "s", Source: &serverSource{servers: []contract.ClusterServer{kept}},
+			Version: versiontest.Profile(),
+			ID:      8, DeviceType: 0x0101, SourceKey: endpointpkg.StringKey("kept"), Scope: "s", Source: &serverSource{servers: []contract.ClusterServer{kept}},
 		}
 		ep := &endpointpkg.Endpoint{
-			ID: 7, DeviceType: 0x0101, SourceKey: endpointpkg.StringKey("gone"), Scope: "s", Source: &serverSource{servers: []contract.ClusterServer{removed}},
+			Version: versiontest.Profile(),
+			ID:      7, DeviceType: 0x0101, SourceKey: endpointpkg.StringKey("gone"), Scope: "s", Source: &serverSource{servers: []contract.ClusterServer{removed}},
 		}
 		b := newReachabilityBridge(t, ep)
 		b.mu.Lock()
 		b.topology.Endpoints = append(b.topology.Endpoints, keptEP)
 		b.snapshotter = func(context.Context) (*endpointpkg.Topology, error) {
-			return &endpointpkg.Topology{Endpoints: []*endpointpkg.Endpoint{
-				{ID: 0, DeviceType: 0x0016}, {ID: 1, Aggregator: true, DeviceType: 0x000E}, keptEP,
+			return &endpointpkg.Topology{Version: versiontest.Profile(), Endpoints: []*endpointpkg.Endpoint{
+				{Version: versiontest.Profile(), ID: 0, DeviceType: 0x0016}, {Version: versiontest.Profile(), ID: 1, Aggregator: true, DeviceType: 0x000E}, keptEP,
 			}}, nil
 		}
 		b.mu.Unlock()

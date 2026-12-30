@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -79,7 +80,7 @@ func TestPresetWriteRules(t *testing.T) {
 func TestPresetAPIsWithoutTheirFeature(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	plain := mustNew(t, thermo.DefaultThermostatConfig())
+	plain := mustNew(t, thermo.DefaultThermostatConfig(versiontest.Profile()))
 	wantStatusCode(t, plain.SetPresets(ctx, nil), contract.StatusUnsupportedAttribute, "")
 	wantStatusCode(t, plain.SetActivePresetHandle(ctx, nil), contract.StatusUnsupportedAttribute, "")
 	if err := plain.SetOccupied(context.Background(), false); !errors.Is(err, specserver.ErrNotServed) {
@@ -114,7 +115,7 @@ func TestPresetAPIsWithoutTheirFeature(t *testing.T) {
 	if _, err := srv.MatterWrite(remoteCtx(1, 5), presetsAttribute, "not a list"); err == nil {
 		t.Error("a Presets write of a string accepted")
 	}
-	if _, err := thermo.DecodePresets([]byte{0xFF}); err == nil {
+	if _, err := thermo.DecodePresets(versiontest.Profile(), []byte{0xFF}); err == nil {
 		t.Error("DecodePresets of garbage succeeded")
 	}
 }
@@ -123,7 +124,7 @@ func TestPresetAPIsWithoutTheirFeature(t *testing.T) {
 // limit is stored and announced when the user limits stay within it.
 func TestSetAbsoluteSetpointLimit(t *testing.T) {
 	t.Parallel()
-	srv := mustNew(t, thermo.DefaultThermostatConfig())
+	srv := mustNew(t, thermo.DefaultThermostatConfig(versiontest.Profile()))
 	changes := recordThermostatChanges(srv)
 	if err := srv.SetAbsoluteSetpointLimit(context.Background(), tdef.AttrOccupiedHeatingSetpoint, 1); err == nil {
 		t.Error("a setpoint taken for an absolute limit")
@@ -144,7 +145,7 @@ func TestSetAbsoluteSetpointLimit(t *testing.T) {
 	}
 	wantStatusCode(t, srv.SetAbsoluteSetpointLimit(context.Background(), tdef.AttrAbsMaxHeatSetpointLimit, 2000), contract.StatusConstraintError,
 		"maxHeatSetpointLimit 3000 above absMaxHeatSetpointLimit 2000")
-	heat := mustNew(t, thermo.ThermostatConfig{Features: tdef.FeatureHeating, AbsMinHeatSetpointLimit: 700, AbsMaxHeatSetpointLimit: 3000, InitialHeatingSetpoint: 2000})
+	heat := mustNew(t, thermo.ThermostatConfig{Version: versiontest.Profile(), Features: tdef.FeatureHeating, AbsMinHeatSetpointLimit: 700, AbsMaxHeatSetpointLimit: 3000, InitialHeatingSetpoint: 2000})
 	wantStatusCode(t, heat.SetAbsoluteSetpointLimit(context.Background(), tdef.AttrAbsMinCoolSetpointLimit, 1600), contract.StatusUnsupportedAttribute, "")
 	// min > max of the user limits cannot arise from an absolute limit
 	// change alone; an absolute minimum above the maximum is refused by the
@@ -231,7 +232,7 @@ func (m *memorySettings) SetSetting(_ context.Context, key store.SettingKey, val
 func TestKeypadLockoutPersistsAControllersWrite(t *testing.T) {
 	t.Parallel()
 	settings := &memorySettings{}
-	srv, err := thermo.NewThermostatUserInterfaceConfiguration(thermo.ThermostatUIConfig{Settings: settings, SettingKey: "ui.1"})
+	srv, err := thermo.NewThermostatUserInterfaceConfiguration(thermo.ThermostatUIConfig{Version: versiontest.Profile(), Settings: settings, SettingKey: "ui.1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -253,7 +254,7 @@ func TestKeypadLockoutPersistsAControllersWrite(t *testing.T) {
 		t.Error("an undefined KeypadLockout accepted")
 	}
 	settings.values["ui.1"] = "x"
-	if _, err := thermo.NewThermostatUserInterfaceConfiguration(thermo.ThermostatUIConfig{Settings: settings, SettingKey: "ui.1"}); err == nil {
+	if _, err := thermo.NewThermostatUserInterfaceConfiguration(thermo.ThermostatUIConfig{Version: versiontest.Profile(), Settings: settings, SettingKey: "ui.1"}); err == nil {
 		t.Error("a stored KeypadLockout that is not a number accepted")
 	}
 }

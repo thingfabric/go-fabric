@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	icddef "thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
@@ -39,7 +40,7 @@ func (s *icdListHoldA2) ListICDRegistrations(ctx context.Context) ([]store.ICDRe
 func TestICDStartDoesNotUndoARegistration(t *testing.T) {
 	t.Parallel()
 	hs := &icdListHoldA2{Store: icdStore(t), held: make(chan struct{}), release: make(chan struct{})}
-	s := newICDServer(t, core.ICDManagementConfig{Store: hs, ClientsSupportedPerFabric: 2})
+	s := newICDServer(t, core.ICDManagementConfig{Version: versiontest.Profile(), Store: hs, ClientsSupportedPerFabric: 2})
 	if err := s.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}

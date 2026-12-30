@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/tls"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestLoadRefusesARecordTheServerCannotWrite: a stored table with an id
@@ -26,6 +27,7 @@ func TestLoadRefusesARecordTheServerCannotWrite(t *testing.T) {
 	} {
 		st := &mapStore{m: map[string]string{"tls.certificates:k": raw}}
 		_, err := tls.NewCertificateManagement(context.Background(), tls.CertificateManagementConfig{
+			Version:             versiontest.Profile(),
 			MaxRootCertificates: 5, MaxClientCertificates: 5, Port: keys, Store: st, Key: "k",
 		})
 		if !errors.Is(err, tls.ErrStore) {
@@ -37,7 +39,7 @@ func TestLoadRefusesARecordTheServerCannotWrite(t *testing.T) {
 		"endpoint id 0xFFFF":    `{"endpoints":[{"fabric":1,"endpointId":65535}]}`,
 	} {
 		st := &mapStore{m: map[string]string{"tls.endpoints:k": raw}}
-		_, err := tls.NewClientManagement(context.Background(), tls.ClientManagementConfig{MaxProvisioned: 5, Store: st, Key: "k"})
+		_, err := tls.NewClientManagement(context.Background(), tls.ClientManagementConfig{Version: versiontest.Profile(), MaxProvisioned: 5, Store: st, Key: "k"})
 		if !errors.Is(err, tls.ErrStore) {
 			t.Errorf("%s: %v, want ErrStore", name, err)
 		}

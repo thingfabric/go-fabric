@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestSetAttributesIsOneCommit: one host set of CurrentLevel and the
@@ -26,6 +27,7 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 			t.Parallel()
 			l10 := uint8(10)
 			srv, err := levelcontrol.New(levelcontrol.HeldConfig{
+				Version:  versiontest.Profile(),
 				Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, Clock: clocktest.New(time.Unix(0, 0)),
 				CurrentLevel: &l10, ManageTransitions: managed,
 			})

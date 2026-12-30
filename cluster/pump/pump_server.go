@@ -45,6 +45,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // DeviceTypePump is the Pump device type (pump.element.ts), which
@@ -130,6 +132,9 @@ type Limits struct {
 
 // Config carries the construction parameters for [Server].
 type Config struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version  *schema.VersionProfile
 	Source   pumpdef.StateSource
 	Features pumpdef.Feature
 	// Attributes lists the optional attributes the server serves:
@@ -160,6 +165,9 @@ var (
 // Server implements [contract.ClusterServer] for
 // PumpConfigurationAndControl.
 type Server struct {
+	// profile is the Matter version the server is built at.
+	profile *schema.VersionProfile
+
 	embedded contract.DataVersionTracker
 	src      pumpdef.StateSource
 	cfg      Config
@@ -195,10 +203,13 @@ var (
 // New validates cfg against the cluster's conformance and returns
 // the server.
 func New(cfg Config) (*Server, error) {
+	if err := versiondef.Check(cfg.Version, "pump.Config"); err != nil {
+		return nil, err
+	}
 	if cfg.Source == nil {
 		return nil, ErrNoSource
 	}
-	if err := spec.CheckFeatures(pumpdef.Definition, uint32(cfg.Features)); err != nil {
+	if err := spec.CheckFeatures(pumpdef.Definition(cfg.Version), uint32(cfg.Features)); err != nil {
 		if errors.Is(err, spec.ErrUnknownFeature) {
 			return nil, fmt.Errorf("%w: %w", ErrUnknownFeature, err)
 		}
@@ -219,7 +230,7 @@ func New(cfg Config) (*Server, error) {
 	// The event ids first, so ErrUnknownEvent names an unknown event and
 	// nothing else.
 	for _, id := range cfg.Events {
-		if pumpdef.Definition.Event(id) == nil {
+		if pumpdef.Definition(cfg.Version).Event(id) == nil {
 			return nil, fmt.Errorf("%w: 0x%02X", ErrUnknownEvent, id)
 		}
 	}
@@ -229,12 +240,12 @@ func New(cfg Config) (*Server, error) {
 			opts.Attributes = append(opts.Attributes, o.attrs...)
 		}
 	}
-	inst, err := specserver.NewElements(pumpdef.Definition, opts)
+	inst, err := specserver.NewElements(pumpdef.Definition(cfg.Version), opts)
 	if err != nil {
 		return nil, fmt.Errorf("pump: %w", err)
 	}
-	s := &Server{src: cfg.Source, cfg: cfg, inst: inst, admitted: map[datatype.AttributeID]*atomic.Uint32{}, log: cfg.Logger}
-	for id, def := range modeEnums {
+	s := &Server{profile: cfg.Version, src: cfg.Source, cfg: cfg, inst: inst, admitted: map[datatype.AttributeID]*atomic.Uint32{}, log: cfg.Logger}
+	for id, def := range modeEnums(cfg.Version) {
 		s.admitted[id] = new(atomic.Uint32)
 		for i := range def.Values {
 			if _, err := inst.CheckValue(id, def.Values[i].Value, nil); err == nil {
@@ -250,9 +261,6 @@ func implements[T any](v any) bool {
 	_, ok := v.(T)
 	return ok
 }
-
-// Revision returns the cluster revision of the generated definition.
-func Revision() uint16 { return pumpdef.Revision }
 
 func (s *Server) tracker() *contract.DataVersionTracker {
 	return &s.embedded
@@ -321,7 +329,7 @@ func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (a
 	switch attrID {
 	case pumpdef.AttrPumpStatus:
 		// A bitmap carries only its defined bits.
-		return uint16(st.PumpStatus) & uint16(pumpdef.PumpStatusBitmapDef.Defined()), true //nolint:gosec // a map16's bits
+		return uint16(st.PumpStatus) & uint16(pumpdef.PumpStatusBitmapDef(s.profile).Defined()), true //nolint:gosec // a map16's bits
 	case pumpdef.AttrEffectiveOperationMode:
 		return s.admit(attrID, uint8(st.EffectiveOperationMode)), true
 	case pumpdef.AttrEffectiveControlMode:
@@ -354,11 +362,13 @@ func (s *Server) logger() *slog.Logger {
 
 // modeEnums are the enum attributes [Server.MatterRead] holds to the
 // selection on the way out.
-var modeEnums = map[datatype.AttributeID]*spec.Enum{
-	pumpdef.AttrEffectiveOperationMode: pumpdef.OperationModeEnumDef,
-	pumpdef.AttrOperationMode:          pumpdef.OperationModeEnumDef,
-	pumpdef.AttrEffectiveControlMode:   pumpdef.ControlModeEnumDef,
-	pumpdef.AttrControlMode:            pumpdef.ControlModeEnumDef,
+func modeEnums(p *schema.VersionProfile) map[datatype.AttributeID]*spec.Enum {
+	return map[datatype.AttributeID]*spec.Enum{
+		pumpdef.AttrEffectiveOperationMode: pumpdef.OperationModeEnumDef(p),
+		pumpdef.AttrOperationMode:          pumpdef.OperationModeEnumDef(p),
+		pumpdef.AttrEffectiveControlMode:   pumpdef.ControlModeEnumDef(p),
+		pumpdef.AttrControlMode:            pumpdef.ControlModeEnumDef(p),
+	}
 }
 
 // admit is the host's enum value v of attrID when the selection admits
@@ -403,7 +413,7 @@ func (s *Server) readLimit(attrID datatype.AttributeID) (any, bool) {
 	if get, ok := signedLimits[attrID]; ok {
 		v := get(s.cfg.Limits)
 		// A numeric lower bound ("min -27315" on the temperature limits).
-		if b := pumpdef.Definition.Attribute(attrID).Constraint.Min; b.IsInt() && v != nil && int64(*v) < b.Int {
+		if b := pumpdef.Definition(s.profile).Attribute(attrID).Constraint.Min; b.IsInt() && v != nil && int64(*v) < b.Int {
 			floor := int16(b.Int) //nolint:gosec // an int16 attribute's own bound
 			v = &floor
 		}
@@ -472,7 +482,7 @@ func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, v
 	if heldEquals(s.src.PumpState(ctx), attrID, v) {
 		return nil, nil
 	}
-	if err := s.veto.Check(ctx, attrID, spec.Stored(pumpdef.Definition.Attribute(attrID).Type, v)); err != nil {
+	if err := s.veto.Check(ctx, attrID, spec.Stored(pumpdef.Definition(s.profile).Attribute(attrID).Type, v)); err != nil {
 		return nil, err
 	}
 	n, _ := v.(uint64) // an enum8 or a counter per ValidateWrite; nil for null
@@ -540,13 +550,13 @@ func (s *Server) MatterDescribe() contract.ClusterDescription {
 // SupportsOperationMode reports whether the configuration offers m:
 // Normal always, Minimum and Maximum with SPD, Local with LOCAL.
 func (s *Server) SupportsOperationMode(m pumpdef.OperationModeEnum) bool {
-	return s.inst.EnumSupported(pumpdef.OperationModeEnumDef, uint64(m))
+	return s.inst.EnumSupported(pumpdef.OperationModeEnumDef(s.profile), uint64(m))
 }
 
 // SupportsControlMode reports whether the configuration offers m, each
 // value gated on its feature.
 func (s *Server) SupportsControlMode(m pumpdef.ControlModeEnum) bool {
-	return s.inst.EnumSupported(pumpdef.ControlModeEnumDef, uint64(m))
+	return s.inst.EnumSupported(pumpdef.ControlModeEnumDef(s.profile), uint64(m))
 }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].

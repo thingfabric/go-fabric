@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	icddef "thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
 	"thingfabric.dev/go-fabric/icd"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
@@ -47,6 +48,7 @@ func TestICDManagementNoCheckInPassAfterStop(t *testing.T) {
 			t.Fatal(err)
 		}
 		s, err := NewICDManagement(ICDManagementConfig{
+			Version:          versiontest.Profile(),
 			IdleModeDuration: 4, MaximumCheckInBackoff: 4, ActiveModeDuration: 2000, ActiveModeThreshold: 1000,
 			ClientsSupportedPerFabric: 2, Store: st, Clock: clocktest.New(time.Unix(1_700_000_000, 0)),
 		})

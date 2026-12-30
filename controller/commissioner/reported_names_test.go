@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestReportedFieldNamesExist: every name the flow asks a reported struct
@@ -21,9 +22,9 @@ import (
 func TestReportedFieldNamesExist(t *testing.T) {
 	t.Parallel()
 	defs := map[string]*spec.Struct{
-		"flow.go:def":      gencomm.BasicCommissioningInfoDef,
-		"jcm.go:fabricDef": opcredsdef.FabricDescriptorStructDef,
-		"jcm.go:nocDef":    opcredsdef.NOCStructDef,
+		"flow.go:def":      gencomm.BasicCommissioningInfoDef(versiontest.Profile()),
+		"jcm.go:fabricDef": opcredsdef.FabricDescriptorStructDef(versiontest.Profile()),
+		"jcm.go:nocDef":    opcredsdef.NOCStructDef(versiontest.Profile()),
 	}
 	call := regexp.MustCompile(`\bfield(?:Uint\[[^\]]+\]|Bytes)?\((\w+), \w+, "(\w+)"\)`)
 	files, err := os.ReadDir(".")

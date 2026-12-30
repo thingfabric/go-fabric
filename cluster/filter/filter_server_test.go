@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	carbon "thingfabric.dev/go-fabric/cluster/spec/activatedcarbonfiltermonitoring"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/filter"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -55,6 +56,7 @@ var products = []hepa.ReplacementProductStruct{
 func full(t *testing.T, h *host) *filter.Server {
 	t.Helper()
 	srv, err := filter.NewHepaFilterMonitoring(filter.Config{
+		Version:               versiontest.Profile(),
 		Features:              hepa.FeatureCondition | hepa.FeatureWarning | hepa.FeatureReplacementProductList,
 		Attributes:            []datatype.AttributeID{hepa.AttrInPlaceIndicator, hepa.AttrLastChangedTime},
 		Commands:              []datatype.CommandID{hepa.CmdResetCondition},
@@ -78,15 +80,15 @@ func TestNewRejects(t *testing.T) {
 		cfg  filter.Config
 		want error
 	}{
-		{"reset without resetter", filter.Config{Commands: []datatype.CommandID{hepa.CmdResetCondition}}, filter.ErrNoResetter},
-		{"unknown feature", filter.Config{Features: 1 << 3}, spec.ErrUnknownFeature},
-		{"direction", filter.Config{DegradationDirection: 2}, filter.ErrInvalidValue},
-		{"too many products", filter.Config{ReplacementProducts: slices.Repeat(products[:1], 6)}, filter.ErrInvalidValue},
-		{"identifier type", filter.Config{ReplacementProducts: []hepa.ReplacementProductStruct{{ProductIdentifierType: 5}}}, filter.ErrInvalidValue},
-		{"identifier length", filter.Config{ReplacementProducts: []hepa.ReplacementProductStruct{{ProductIdentifierValue: long}}}, filter.ErrInvalidValue},
-		{"condition", filter.Config{Initial: filter.State{Condition: 101}}, filter.ErrInvalidValue},
-		{"warning without WRN", filter.Config{Initial: filter.State{ChangeIndication: hepa.ChangeIndicationWarning}}, filter.ErrInvalidValue},
-		{"null time", filter.Config{Initial: filter.State{LastChangedTime: u32(0xFFFFFFFF)}}, filter.ErrInvalidValue},
+		{"reset without resetter", filter.Config{Version: versiontest.Profile(), Commands: []datatype.CommandID{hepa.CmdResetCondition}}, filter.ErrNoResetter},
+		{"unknown feature", filter.Config{Version: versiontest.Profile(), Features: 1 << 3}, spec.ErrUnknownFeature},
+		{"direction", filter.Config{Version: versiontest.Profile(), DegradationDirection: 2}, filter.ErrInvalidValue},
+		{"too many products", filter.Config{Version: versiontest.Profile(), ReplacementProducts: slices.Repeat(products[:1], 6)}, filter.ErrInvalidValue},
+		{"identifier type", filter.Config{Version: versiontest.Profile(), ReplacementProducts: []hepa.ReplacementProductStruct{{ProductIdentifierType: 5}}}, filter.ErrInvalidValue},
+		{"identifier length", filter.Config{Version: versiontest.Profile(), ReplacementProducts: []hepa.ReplacementProductStruct{{ProductIdentifierValue: long}}}, filter.ErrInvalidValue},
+		{"condition", filter.Config{Version: versiontest.Profile(), Initial: filter.State{Condition: 101}}, filter.ErrInvalidValue},
+		{"warning without WRN", filter.Config{Version: versiontest.Profile(), Initial: filter.State{ChangeIndication: hepa.ChangeIndicationWarning}}, filter.ErrInvalidValue},
+		{"null time", filter.Config{Version: versiontest.Profile(), Initial: filter.State{LastChangedTime: u32(0xFFFFFFFF)}}, filter.ErrInvalidValue},
 	}
 	for _, tc := range cases {
 		if _, err := filter.NewHepaFilterMonitoring(tc.cfg); !errors.Is(err, tc.want) {
@@ -97,7 +99,7 @@ func TestNewRejects(t *testing.T) {
 
 func TestListsAndReads(t *testing.T) {
 	t.Parallel()
-	minimal, err := filter.NewActivatedCarbonFilterMonitoring(filter.Config{})
+	minimal, err := filter.NewActivatedCarbonFilterMonitoring(filter.Config{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +123,7 @@ func TestListsAndReads(t *testing.T) {
 		t.Errorf("ResetCondition answers with a status: %v", got)
 	}
 	want := map[datatype.AttributeID]any{
-		spec.AttrFeatureMap: uint32(7), spec.AttrClusterRevision: hepa.Revision,
+		spec.AttrFeatureMap: uint32(7), spec.AttrClusterRevision: hepa.Definition(versiontest.Profile()).Revision,
 		hepa.AttrCondition: uint8(40), hepa.AttrDegradationDirection: uint8(1), hepa.AttrChangeIndication: uint8(1),
 		hepa.AttrInPlaceIndicator: true, hepa.AttrLastChangedTime: nil,
 	}
@@ -256,6 +258,7 @@ func TestResetCondition(t *testing.T) {
 		t.Errorf("unknown command: %v", err)
 	}
 	up, err := filter.NewHepaFilterMonitoring(filter.Config{
+		Version:  versiontest.Profile(),
 		Features: hepa.FeatureCondition, Commands: []datatype.CommandID{hepa.CmdResetCondition}, Resetter: &host{},
 		DegradationDirection: hepa.DegradationDirectionUp, Initial: filter.State{Condition: 80, ChangeIndication: hepa.ChangeIndicationCritical},
 	})
@@ -265,7 +268,7 @@ func TestResetCondition(t *testing.T) {
 	if _, err := up.MatterInvoke(ctx, hepa.CmdResetCondition, nil); err != nil || up.State().Condition != 0 {
 		t.Errorf("an upward-degrading condition resets to 0: %+v %v", up.State(), err)
 	}
-	noCon, err := filter.NewHepaFilterMonitoring(filter.Config{Commands: []datatype.CommandID{hepa.CmdResetCondition}, Resetter: &host{}})
+	noCon, err := filter.NewHepaFilterMonitoring(filter.Config{Version: versiontest.Profile(), Commands: []datatype.CommandID{hepa.CmdResetCondition}, Resetter: &host{}})
 	if err != nil {
 		t.Fatal(err)
 	}

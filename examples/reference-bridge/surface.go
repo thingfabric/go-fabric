@@ -22,8 +22,36 @@ import (
 	"thingfabric.dev/go-fabric/surface"
 )
 
+// defaultVersion is the Matter version of a daemon started without
+// --matter-version. The module has no default (surface.Version); this one is
+// this host's choice, the complete version.
+const defaultVersion = surface.Matter16
+
+// versionList names the versions --matter-version takes, with their states,
+// for the flag's help: what a host that leaves the choice to its operator
+// offers.
+func versionList() string {
+	infos := surface.Versions()
+	out := make([]string, 0, len(infos))
+	for _, i := range infos {
+		out = append(out, fmt.Sprintf("%s (%s)", i.Version, i.State))
+	}
+	return strings.Join(out, ", ")
+}
+
+// matterProfile is the profile of a version surfacePolicies accepted. One the
+// module does not serve is a programming error in this program.
+func matterProfile(v surface.Version) *schema.VersionProfile {
+	p, err := v.Profile()
+	if err != nil {
+		panic(err)
+	}
+	return p
+}
+
 // surfacePolicies are the daemon's surface policies, the node's and every
-// device's (node.Config.Surface, device.Options.Surface): the
+// device's (node.Config.Surface, device.Options.Surface): the version
+// --matter-version names, one of surface.Versions; the
 // "Ahead of matter.js" register rows --extensions names and
 // BD-chip-GeneralCommissioning-TermsAndConditions with --tc-required and
 // BD-chip-TimeSynchronization-Features with --timesync-full; the level
@@ -53,14 +81,17 @@ func surfacePolicies(f flags) (surface.Policies, error) {
 	if f.timeSyncFull {
 		ids = append(ids, timeSyncRow)
 	}
-	var p surface.Policies
+	p := surface.Policies{Version: surface.Version(strings.TrimSpace(f.matterVersion))}
+	if _, err := p.Version.Profile(); err != nil {
+		return surface.Policies{}, fmt.Errorf("--matter-version: %w", err)
+	}
 	if len(ids) > 0 {
 		p.Extensions = surface.NewExtensions(ids...)
 	}
-	// --spec-level: an operator's setting; "" is the pin's level. An
+	// --spec-level: an operator's setting; "" is the version's newest patch. An
 	// unknown level stops the daemon with the list.
 	p.Level = schema.Level(strings.TrimSpace(f.specLevel))
-	if err := (surface.Policies{Level: p.Level}).Validate(); err != nil {
+	if err := (surface.Policies{Version: p.Version, Level: p.Level}).Validate(); err != nil {
 		return surface.Policies{}, fmt.Errorf("--spec-level: %w", err)
 	}
 	// --profile: an operator's setting. An unknown profile, or two whose
@@ -86,11 +117,18 @@ func profileList() string {
 	return strings.Join(names, ", ")
 }
 
-// levelList names the selectable levels (schema.Levels) for the flag's
-// help.
+// levelsOf are the levels Matter version v can be limited to: those of
+// schema.Levels up to its newest patch.
+func levelsOf(v surface.Version) []schema.Level {
+	return slices.DeleteFunc(schema.Levels(), func(l schema.Level) bool {
+		return (surface.Policies{Version: v, Level: l}).Validate() != nil
+	})
+}
+
+// levelList names the levels of the default version for the flag's help.
 func levelList() string {
 	names := make([]string, 0, len(schema.Levels()))
-	for _, l := range schema.Levels() {
+	for _, l := range levelsOf(defaultVersion) {
 		names = append(names, string(l))
 	}
 	return strings.Join(names, ", ")
@@ -128,7 +166,7 @@ func addAll(ctx context.Context, agg *node.Aggregator, eps []node.Endpoint, logg
 		var w *surface.WithheldError
 		switch {
 		case errors.As(err, &w):
-			name, _ := schema.DeviceTypeName(ep.Spec().DeviceType)
+			name, _ := matterProfile(w.Report.Version).DeviceTypeName(ep.Spec().DeviceType)
 			logger.Warn("surface.withheld", slog.String("key", w.Endpoint), slog.String("device_type", name),
 				slog.String("spec_level", string(w.Report.Level)))
 		case err != nil:

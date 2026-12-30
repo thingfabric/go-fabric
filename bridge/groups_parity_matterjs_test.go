@@ -24,6 +24,7 @@ import (
 
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
@@ -122,7 +123,7 @@ func decodeCommandFields(t *testing.T, cluster datatype.ClusterID, command datat
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	got, err := commandFieldsReader(im.WildcardCommandPath{Cluster: cluster, Command: command}, dec, open)
+	got, err := commandFieldsReader(spec.DefinitionsOf(versiontest.Profile()))(im.WildcardCommandPath{Cluster: cluster, Command: command}, dec, open)
 	if err != nil {
 		t.Fatalf("commandFieldsReader: %v", err)
 	}

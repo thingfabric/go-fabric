@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/internal/tracing/tracetest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -92,7 +93,7 @@ func newTraceRun(t *testing.T, tracer contract.Tracer) *traceRun {
 	}
 	srv := &spanServer{}
 	mustAttachRoot(t, b, []contract.ClusterServer{srv})
-	mgr := subscription.NewManager(subscription.Config{}, nil)
+	mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 	if err := b.AttachSubscriptionManager(mgr); err != nil {
 		t.Fatal(err)
 	}
@@ -187,15 +188,15 @@ func tlvBytes(t *testing.T, marshal func(*tlv.Encoder)) []byte {
 func (r *traceRun) interact(changeCtxs []context.Context) [][]byte {
 	t := r.t
 	all := make([][]byte, 0, 8)
-	all = append(all, r.send(0x21, im.OpcodeReadRequest, tlvBytes(t, im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{onOffPath()}}.MarshalTLV), 1)...)
+	all = append(all, r.send(0x21, im.OpcodeReadRequest, tlvBytes(t, versiontest.At(im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{onOffPath()}}.MarshalTLV)), 1)...)
 	all = append(all, r.send(0x22, im.OpcodeTimedRequest, timedRequestBytes(t, 5000), 1)...)
 	all = append(all, r.send(0x22, im.OpcodeWriteRequest, writeRequestBytes(t, im.WriteRequest{TimedRequest: true, Writes: []im.AttributeWrite{
 		{Path: onOffPath(), Value: im.AttributeValue{Value: uint16(7)}},
 	}}), 1)...)
 	all = append(all, r.send(0x23, im.OpcodeInvokeRequest, encodeTimedTestInvokeRequest(t, false, im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0006, Command: 0x02}), 1)...)
-	all = append(all, r.send(0x24, im.OpcodeSubscribeRequest, tlvBytes(t, im.SubscribeRequest{
+	all = append(all, r.send(0x24, im.OpcodeSubscribeRequest, tlvBytes(t, versiontest.At(im.SubscribeRequest{
 		AttributeRequests: []im.ConcreteAttributePath{onOffPath()}, MinIntervalFloor: 1, MaxIntervalCeiling: 60,
-	}.MarshalTLV), 2)...)
+	}.MarshalTLV)), 2)...)
 	// Changes told through the notify seam, each with its context, then
 	// the session's flush carries them in one report.
 	root := r.b.Topology().FindByID(0)
@@ -439,7 +440,7 @@ func TestIMServerSpanStatusRule(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		rec := tracetest.New(t)
 		run := newTraceRun(t, rec)
-		run.send(0x31, im.OpcodeSubscribeRequest, tlvBytes(t, im.SubscribeRequest{MaxIntervalCeiling: 60}.MarshalTLV), 1)
+		run.send(0x31, im.OpcodeSubscribeRequest, tlvBytes(t, versiontest.At(im.SubscribeRequest{MaxIntervalCeiling: 60}.MarshalTLV)), 1)
 		// A Read whose struct is never closed: dispatch returns the decode
 		// error, the peer gets its status.
 		proto := headerBytes(message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeReadRequest, ExchangeID: 0x32, Initiator: true})
@@ -464,7 +465,7 @@ func TestIMServerSpanStatusRule(t *testing.T) {
 
 	for _, status := range []contract.Status{contract.StatusFailure, contract.StatusBusy, contract.StatusResourceExhausted} {
 		rec := tracetest.New(t)
-		b := &Bridge{}
+		b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 		b.AttachTracer(rec)
 		_, tr := b.beginIMTrace(context.Background(), contract.SpanIMInvoke, contract.SpanServer)
 		tr.served = true
@@ -480,7 +481,7 @@ func TestIMServerSpanStatusRule(t *testing.T) {
 // sites: without a tracer the lookups and notes of a request allocate
 // nothing.
 func TestIMTracingOffAllocatesNothing(t *testing.T) {
-	b := &Bridge{}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 	ctx := context.Background()
 	allocs := testing.AllocsPerRun(100, func() {
 		c, tr := b.beginIMTrace(ctx, contract.SpanIMInvoke, contract.SpanServer)
@@ -505,7 +506,7 @@ func TestIMTracingOffAllocatesNothing(t *testing.T) {
 // AttachTracer promises.
 func TestIMTraceSurvivesDetach(t *testing.T) {
 	rec := tracetest.New(t)
-	b := &Bridge{}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 	b.AttachTracer(rec)
 	ctx, tr := b.beginIMTrace(context.Background(), contract.SpanIMInvoke, contract.SpanServer)
 	tr.served = true
@@ -541,9 +542,9 @@ func TestIMFlushUnderRequestNotesNothingIntoIt(t *testing.T) {
 				rec := tracetest.New(t)
 				r := newTraceRun(t, rec)
 				for _, ex := range []datatype.ExchangeID{0x24, 0x25} {
-					r.send(ex, im.OpcodeSubscribeRequest, tlvBytes(t, im.SubscribeRequest{
+					r.send(ex, im.OpcodeSubscribeRequest, tlvBytes(t, versiontest.At(im.SubscribeRequest{
 						AttributeRequests: []im.ConcreteAttributePath{onOffPath()}, MinIntervalFloor: 1, MaxIntervalCeiling: 60,
-					}.MarshalTLV), 2)
+					}.MarshalTLV)), 2)
 				}
 				ctx, req := r.b.beginIMTrace(context.Background(), contract.SpanIMInvoke, contract.SpanServer)
 				if detach {
@@ -630,9 +631,9 @@ func TestIMReportSpanFailsUnacknowledged(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		rec := tracetest.New(t)
 		run := newTraceRun(t, rec)
-		run.send(0x41, im.OpcodeSubscribeRequest, tlvBytes(t, im.SubscribeRequest{
+		run.send(0x41, im.OpcodeSubscribeRequest, tlvBytes(t, versiontest.At(im.SubscribeRequest{
 			AttributeRequests: []im.ConcreteAttributePath{onOffPath()}, MaxIntervalCeiling: 60,
-		}.MarshalTLV), 2)
+		}.MarshalTLV)), 2)
 		run.silent.Store(true)
 		run.b.reportServerChange(context.Background(), run.mgr, run.b.Topology().FindByID(0), 0x0006, contract.Change{Attributes: []datatype.AttributeID{0x4001}, Origin: contract.OriginHostSet}, false)
 		run.mgr.FlushSession(context.Background(), paseTestSessionID)

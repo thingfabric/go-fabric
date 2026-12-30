@@ -21,6 +21,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Parts of this file have the behaviour of connectedhomeip:
@@ -91,6 +93,9 @@ type EcosystemInformation struct {
 	host   specserver.HostHandlers
 	events specserver.Events
 	veto   specserver.WriteVeto
+
+	// profile is the Matter version the server is built at.
+	profile *schema.VersionProfile
 }
 
 // Compile-time assertions.
@@ -107,17 +112,14 @@ var (
 
 // ecoInst is the definition bound: no features, both attributes
 // mandatory, no commands or events.
-var ecoInst = func() *specserver.Elements {
-	inst, err := specserver.NewElements(ecodef.Definition, specserver.Selection{})
-	if err != nil {
-		panic("core: EcosystemInformation: " + err.Error())
-	}
-	return inst
-}()
+var ecoInst = derived(ecodef.Definition, specserver.Selection{})
 
 // EcosystemInformationConfig is an EcosystemInformation server's
 // configuration.
 type EcosystemInformationConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Directory is the host's directory of devices and locations the
 	// server serves; required.
 	Directory EcosystemDirectory
@@ -125,10 +127,17 @@ type EcosystemInformationConfig struct {
 
 // NewEcosystemInformation builds the server over cfg.Directory.
 func NewEcosystemInformation(cfg EcosystemInformationConfig) (*EcosystemInformation, error) {
+	if err := versiondef.Check(cfg.Version, "core.EcosystemInformationConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Directory == nil {
 		return nil, errors.New("core: EcosystemInformation: a directory is required")
 	}
-	return &EcosystemInformation{Elements: ecoInst, dir: cfg.Directory}, nil
+	inst, err := ecoInst.At(cfg.Version)
+	if err != nil {
+		return nil, err
+	}
+	return &EcosystemInformation{profile: cfg.Version, Elements: inst, dir: cfg.Directory}, nil
 }
 
 // DirectoryChanged tells the server the host's directory moved: both
@@ -178,7 +187,7 @@ func (e *EcosystemInformation) MatterRead(ctx context.Context, attrID datatype.A
 	if v, ok := e.readScoped(ctx, attrID); ok {
 		return v, true
 	}
-	if cluster.ScopedReadFailed(ctx, e.MatterDescribe().ID, attrID) {
+	if cluster.ScopedReadFailed(ctx, e.profile, e.MatterDescribe().ID, attrID) {
 		return nil, false
 	}
 	return e.readPlain(ctx, attrID)

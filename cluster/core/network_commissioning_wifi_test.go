@@ -23,11 +23,14 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
+	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -67,7 +70,8 @@ func newWiFiNC(t *testing.T, armed *bool, crumbs *[]uint64) (*WiFiNetworkCommiss
 	t.Helper()
 	d := &simDriver{}
 	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{
-		Driver: d,
+		Version: versiontest.Profile(),
+		Driver:  d,
 		// A held clock: the rejoin a revert arms stays armed, so the
 		// commands below meet no join of their own.
 		Clock: clocktest.New(time.Unix(0, 0)),
@@ -93,7 +97,7 @@ func TestWiFiNetworkCommissioningAttributes(t *testing.T) {
 	armed := false
 	var crumbs []uint64
 	w, _ := newWiFiNC(t, &armed, &crumbs)
-	if _, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{}); err == nil {
+	if _, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Version: versiontest.Profile()}); err == nil {
 		t.Fatal("no driver accepted")
 	}
 	if fm, _ := w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm != NetworkCommFeatureWiFi {
@@ -119,8 +123,12 @@ func TestWiFiNetworkCommissioningAttributes(t *testing.T) {
 	if _, ok := w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x7777); ok {
 		t.Fatal("unknown attribute read")
 	}
+	inst, err := wifiNetcommInst.At(versiontest.Profile())
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, id := range []uint32{uint32(netcommAttrScanMaxTimeSeconds), uint32(netcommAttrConnectMaxTimeSeconds), uint32(netcommdef.AttrSupportedWiFiBands)} {
-		if !wifiNetcommInst.Serves(datatype.AttributeID(id)) {
+		if !inst.Serves(datatype.AttributeID(id)) {
 			t.Errorf("Wi-Fi attribute 0x%04X not served", id)
 		}
 	}
@@ -209,7 +217,7 @@ func (d *switchDriver) answer(err error) {
 func newSwitchingWiFiNC(t *testing.T) (*WiFiNetworkCommissioning, *switchDriver) {
 	t.Helper()
 	d := &switchDriver{simDriver: &simDriver{}}
-	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Driver: d, Clock: clocktest.New(time.Unix(0, 0))})
+	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Version: versiontest.Profile(), Driver: d, Clock: clocktest.New(time.Unix(0, 0))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -306,6 +314,55 @@ func TestWiFiInterfaceEnabledSwitchesTheInterface(t *testing.T) {
 	}
 	if got, want := d.switched(), []bool{false, false, false, true}; !slices.Equal(got, want) {
 		t.Errorf("switches %v, want %v", got, want)
+	}
+}
+
+// TestAddOrUpdateWiFiNetworkWithAnIdentity: at 1.7 a request with a
+// NetworkIdentity, a network with per-device credentials, answers
+// INVALID_COMMAND after the fail-safe's and the SSID's check and before the
+// credentials' and stages nothing (NetworkCommissioningCluster.cpp:380-398);
+// ClientIdentifier and PossessionNonce alone change nothing. The decoder of 1.6
+// knows none of the three, so the same bytes stage the network.
+func TestAddOrUpdateWiFiNetworkWithAnIdentity(t *testing.T) {
+	t.Parallel()
+	id, client, nonce := make([]byte, 100), make([]byte, 20), make([]byte, 32)
+	identity := netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("lab"), NetworkIdentity: &id, ClientIdentifier: &client, PossessionNonce: &nonce}
+	noSSID, badCredentials, others := identity, identity, identity
+	noSSID.Ssid = nil
+	badCredentials.Credentials = []byte("1234")
+	others.NetworkIdentity = nil
+	const ok = contract.StatusSuccess
+	for _, tc := range []struct {
+		name      string
+		req       netcommdef.AddOrUpdateWiFiNetworkRequest
+		unarmed   bool
+		now, next contract.Status
+	}{
+		{name: "identity", req: identity, now: ok, next: contract.StatusInvalidCommand},
+		{name: "identity without a fail-safe", req: identity, unarmed: true, now: contract.StatusFailsafeRequired, next: contract.StatusFailsafeRequired},
+		{name: "identity without an SSID", req: noSSID, now: contract.StatusConstraintError, next: contract.StatusConstraintError},
+		{name: "identity with bad credentials", req: badCredentials, now: contract.StatusConstraintError, next: contract.StatusInvalidCommand},
+		{name: "no identity", req: others, now: ok, next: ok},
+	} {
+		for p, want := range map[*schema.VersionProfile]contract.Status{versiontest.Profile(): tc.now, versiontest.Of("1.7"): tc.next} {
+			w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Version: p, Driver: &simDriver{}, Clock: clocktest.New(time.Unix(0, 0))},
+				func() (datatype.FabricIndex, bool) { return 0, !tc.unarmed }, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			req, err := netcommdef.Definition(p).Command(netcommdef.CmdAddOrUpdateWiFiNetwork, spec.Request).Decode(spectest.Decode(t, spectest.Encode(t, tc.req)))
+			if err != nil {
+				t.Fatalf("%s at %s: %v", tc.name, p.Line(), err)
+			}
+			got := ok
+			ctx := contract.WithSubject(t.Context(), contract.Subject{AuthMode: datatype.AuthModePASE})
+			if _, err := w.MatterInvoke(ctx, netcommdef.CmdAddOrUpdateWiFiNetwork, req); err != nil {
+				got = wifiStatusOf(t, err)
+			}
+			if got != want || (len(w.networks) != 0) != (want == ok) {
+				t.Errorf("%s at %s: %v with %d networks, want %v", tc.name, p.Line(), got, len(w.networks), want)
+			}
+		}
 	}
 }
 
@@ -518,7 +575,7 @@ func TestWiFiNetworkCommissioningFailSafeOfAnotherFabric(t *testing.T) {
 		t.Errorf("AddOrUpdateWiFiNetwork from the arming fabric = %v", st)
 	}
 	// Neither port wired: disarmed.
-	bare, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Driver: &simDriver{}})
+	bare, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Version: versiontest.Profile(), Driver: &simDriver{}})
 	if err != nil {
 		t.Fatal(err)
 	}

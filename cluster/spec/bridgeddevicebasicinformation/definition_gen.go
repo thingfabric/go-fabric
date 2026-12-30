@@ -9,7 +9,7 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package bridgeddevicebasicinformation
 
@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -25,7 +26,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0039
 	Name                         = "BridgedDeviceBasicInformation"
-	Revision  uint16             = 6
 )
 
 // Attribute ids.
@@ -83,6 +83,53 @@ func (f Feature) FeatureMask() uint32 { return uint32(f) }
 
 // FeatureCluster implements spec.FeatureBit: the BridgedDeviceBasicInformation cluster.
 func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
+
+var defCapabilityMinimaStruct = &spec.Struct{Name: "CapabilityMinimaStruct", Fields: []spec.Field{
+	{ID: 0, Name: "CaseSessionsPerFabric", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "3 to 10000", Min: &spec.Bound{Int: 3}, Max: &spec.Bound{Int: 10000}}, Default: spec.NumberDefault(3)},
+	{ID: 1, Name: "SubscriptionsPerFabric", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "3 to 10000", Min: &spec.Bound{Int: 3}, Max: &spec.Bound{Int: 10000}}, Default: spec.NumberDefault(3)},
+	{ID: 2, Name: "SimultaneousInvocationsSupported", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "Rev >= v6", Op: schema.ConfRevision, Rev: 6}, Constraint: spec.Constraint{Text: "1 to 10000", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 10000}}},
+	{ID: 3, Name: "SimultaneousWritesSupported", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "Rev >= v6", Op: schema.ConfRevision, Rev: 6}, Constraint: spec.Constraint{Text: "1 to 10000", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 10000}}},
+	{ID: 4, Name: "ReadPathsSupported", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "Rev >= v6", Op: schema.ConfRevision, Rev: 6}, Constraint: spec.Constraint{Text: "9 to 10000", Min: &spec.Bound{Int: 9}, Max: &spec.Bound{Int: 10000}}},
+	{ID: 5, Name: "SubscribePathsSupported", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "Rev >= v6", Op: schema.ConfRevision, Rev: 6}, Constraint: spec.Constraint{Text: "3 to 10000", Min: &spec.Bound{Int: 3}, Max: &spec.Bound{Int: 10000}}},
+}}
+
+var defColorEnum = &spec.Enum{Name: "ColorEnum", Bits: 8, Values: []spec.EnumValue{
+	{Value: 0, Name: "Black", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Navy", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Green", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "Teal", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "Maroon", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 5, Name: "Purple", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 6, Name: "Olive", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 7, Name: "Gray", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 8, Name: "Blue", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 9, Name: "Lime", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 10, Name: "Aqua", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 11, Name: "Red", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 12, Name: "Fuchsia", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 13, Name: "Yellow", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 14, Name: "White", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 15, Name: "Nickel", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 16, Name: "Chrome", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 17, Name: "Brass", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 18, Name: "Copper", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 19, Name: "Silver", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 20, Name: "Gold", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+}}
+
+var defProductAppearanceStruct = &spec.Struct{Name: "ProductAppearanceStruct", Fields: []spec.Field{
+	{ID: 0, Name: "Finish", Type: spec.Type{Name: "ProductFinishEnum", Kind: spec.KindEnum, Bits: 8, Enum: defProductFinishEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "PrimaryColor", Type: spec.Type{Name: "ColorEnum", Kind: spec.KindEnum, Bits: 8, Enum: defColorEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+}}
+
+var defProductFinishEnum = &spec.Enum{Name: "ProductFinishEnum", Bits: 8, Values: []spec.EnumValue{
+	{Value: 0, Name: "Other", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Matte", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Satin", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "Polished", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "Rugged", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 5, Name: "Fabric", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+}}
 
 // KeepActiveRequest is the KeepActive command payload.
 type KeepActiveRequest struct {
@@ -240,9 +287,8 @@ func decodeAttrProductAppearance(n spec.Node) (any, error) {
 	return spec.DecodeStruct[basicinformation.ProductAppearanceStruct](n)
 }
 
-// Definition is the BridgedDeviceBasicInformation cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 6,
 	Base: "BasicInformation",
 	Features: []spec.Feature{
 		{Name: "BIS", Title: "BridgedIcdSupport", Bit: 20, Conformance: schema.Conformance{Text: "[Rev >= v4]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfRevision, Rev: 4}}}},
@@ -401,7 +447,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrCapabilityMinima, Name: "CapabilityMinima",
-			Type:        spec.Type{Name: "CapabilityMinimaStruct", Kind: spec.KindStruct, Struct: basicinformation.CapabilityMinimaStructDef},
+			Type:        spec.Type{Name: "CapabilityMinimaStruct", Kind: spec.KindStruct, Struct: defCapabilityMinimaStruct},
 			Conformance: schema.Conformance{Text: "X", Op: schema.ConfDisallowed},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -410,7 +456,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrProductAppearance, Name: "ProductAppearance",
-			Type:        spec.Type{Name: "ProductAppearanceStruct", Kind: spec.KindStruct, Struct: basicinformation.ProductAppearanceStructDef},
+			Type:        spec.Type{Name: "ProductAppearanceStruct", Kind: spec.KindStruct, Struct: defProductAppearanceStruct},
 			Conformance: schema.Conformance{Text: "[Rev >= v2]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfRevision, Rev: 2}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -503,4 +549,19 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the BridgedDeviceBasicInformation cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		at = atV1_6
+	case "1.7":
+		at = atV1_7
+	}
+	return at
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

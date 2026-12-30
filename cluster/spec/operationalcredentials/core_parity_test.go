@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/internal/failsafetest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
@@ -23,9 +24,9 @@ import (
 // of 2026-10-25).
 func TestCoreServerMatchesDefinition(t *testing.T) {
 	t.Parallel()
-	srv, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: memstore.New(), SupportedFabrics: 5, FailSafe: failsafetest.Control(t)})
+	srv, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: memstore.New(), SupportedFabrics: 5, FailSafe: failsafetest.Control(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	spectest.CheckHandWrittenServer(t, srv, operationalcredentials.Definition)
+	spectest.CheckHandWrittenServer(t, srv, operationalcredentials.Definition(versiontest.Profile()))
 }

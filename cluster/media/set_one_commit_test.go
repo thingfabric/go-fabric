@@ -19,6 +19,7 @@ import (
 	woldef "thingfabric.dev/go-fabric/cluster/spec/wakeonlan"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestSetAttributesIsOneCommit: one host set of two attributes of every
@@ -37,7 +38,8 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 		srv := func(t *testing.T) paritytest.OneCommitSetter {
 			t.Helper()
 			return mustSetter(t)(media.NewAppLauncher(media.AppLauncherConfig{
-				Port: &platform{app: newApp(t)}, Features: launcherdef.FeatureApplicationPlatform,
+				Version: versiontest.Profile(),
+				Port:    &platform{app: newApp(t)}, Features: launcherdef.FeatureApplicationPlatform,
 				Attributes: []datatype.AttributeID{launcherdef.AttrCurrentApp}, Initial: launcherdef.State{CatalogList: []uint16{123, 456}},
 			}))
 		}(t)
@@ -50,7 +52,7 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 		t.Parallel()
 		srv := func(t *testing.T) paritytest.OneCommitSetter {
 			t.Helper()
-			return mustSetter(t)(media.NewChannels(media.ChannelsConfig{Port: &tuner{}, Features: 0xF, Attributes: []datatype.AttributeID{channeldef.AttrCurrentChannel}}))
+			return mustSetter(t)(media.NewChannels(media.ChannelsConfig{Version: versiontest.Profile(), Port: &tuner{}, Features: 0xF, Attributes: []datatype.AttributeID{channeldef.AttrCurrentChannel}}))
 		}(t)
 		paritytest.SetIsOneCommit(t, "*media.ChannelsServer", srv, map[datatype.AttributeID]any{
 			channeldef.AttrChannelList:    []channeldef.ChannelInfoStruct{{MajorNumber: 1}},
@@ -62,7 +64,8 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 		srv := func(t *testing.T) paritytest.OneCommitSetter {
 			t.Helper()
 			return mustSetter(t)(media.NewContentControl(media.ContentControlConfig{
-				Port: &parental{pin: "123456"}, Features: allContentControl,
+				Version: versiontest.Profile(),
+				Port:    &parental{pin: "123456"}, Features: allContentControl,
 				Initial: ccdef.State{
 					OnDemandRatings: []ccdef.RatingNameStruct{{RatingName: "G"}}, ScheduledContentRatings: []ccdef.RatingNameStruct{{RatingName: "TV-Y"}},
 					BlockChannelList: []ccdef.BlockChannelStruct{}, BlockApplicationList: []ccdef.AppInfoStruct{}, BlockContentTimeWindow: []ccdef.TimeWindowStruct{},
@@ -75,7 +78,7 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 		t.Parallel()
 		srv := func(t *testing.T) paritytest.OneCommitSetter {
 			t.Helper()
-			return mustSetter(t)(media.NewContentLauncher(media.ContentLauncherConfig{Port: &launcher{}, Features: 0x1F}))
+			return mustSetter(t)(media.NewContentLauncher(media.ContentLauncherConfig{Version: versiontest.Profile(), Port: &launcher{}, Features: 0x1F}))
 		}(t)
 		paritytest.SetIsOneCommit(t, "*media.ContentLauncherServer", srv, map[datatype.AttributeID]any{
 			launchdef.AttrAcceptHeader: []string{"text/html"}, launchdef.AttrSupportedStreamingProtocols: launchdef.SupportedProtocolsDash,
@@ -85,7 +88,7 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 		t.Parallel()
 		srv := func(t *testing.T) paritytest.OneCommitSetter {
 			t.Helper()
-			return mustSetter(t)(media.NewInputs(media.InputsConfig{Port: &inputs{}, Features: 1, Initial: inputdef.State{InputList: []inputdef.InputInfoStruct{}}}))
+			return mustSetter(t)(media.NewInputs(media.InputsConfig{Version: versiontest.Profile(), Port: &inputs{}, Features: 1, Initial: inputdef.State{InputList: []inputdef.InputInfoStruct{}}}))
 		}(t)
 		paritytest.SetIsOneCommit(t, "*media.InputsServer", srv, map[datatype.AttributeID]any{
 			inputdef.AttrInputList:    []inputdef.InputInfoStruct{{Index: 1, InputType: inputdef.InputTypeHdmi, Name: "HDMI"}},
@@ -96,7 +99,7 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 		t.Parallel()
 		srv := func(t *testing.T) paritytest.OneCommitSetter {
 			t.Helper()
-			return mustSetter(t)(media.NewOutputs(media.OutputsConfig{Port: &outputs{}, Features: 1, Initial: outputdef.State{OutputList: hdmiOutputs()}}))
+			return mustSetter(t)(media.NewOutputs(media.OutputsConfig{Version: versiontest.Profile(), Port: &outputs{}, Features: 1, Initial: outputdef.State{OutputList: hdmiOutputs()}}))
 		}(t)
 		paritytest.SetIsOneCommit(t, "*media.OutputsServer", srv, map[datatype.AttributeID]any{
 			outputdef.AttrOutputList:    []outputdef.OutputInfoStruct{{Index: 1, OutputType: outputdef.OutputTypeHdmi, Name: "TV"}},
@@ -123,6 +126,7 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 		srv := func(t *testing.T) paritytest.OneCommitSetter {
 			t.Helper()
 			return mustSetter(t)(media.NewWakeOnLan(media.WakeOnLanConfig{
+				Version:    versiontest.Profile(),
 				Attributes: []datatype.AttributeID{woldef.AttrMacAddress, woldef.AttrLinkLocalAddress},
 				Initial:    woldef.State{MacAddress: "02005E102001", LinkLocalAddress: []byte{0xfe, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1}},
 			}))

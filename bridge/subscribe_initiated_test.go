@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
 )
@@ -67,7 +68,7 @@ func TestSendInitiatedReport_FreshExchange(t *testing.T) {
 		}
 
 		const sessionID datatype.SessionID = 1
-		b := &Bridge{}
+		b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 		b.listener = listener
 		b.sessions = sessionLookupFunc(func(id uint16) (*channel.Session, bool) {
 			if datatype.SessionID(id) == sessionID {
@@ -89,7 +90,7 @@ func TestSendInitiatedReport_FreshExchange(t *testing.T) {
 				Value:       im.AttributeValue{Value: true},
 			}},
 		}
-		payload, err := EncodeReportData(report)
+		payload, err := EncodeReportData(versiontest.IM(), report)
 		if err != nil {
 			t.Fatalf("EncodeReportData: %v", err)
 		}
@@ -186,7 +187,7 @@ func TestSendInitiatedReport_MonotonicallyIncreasing(t *testing.T) {
 		}
 
 		const sessionID datatype.SessionID = 2
-		b := &Bridge{}
+		b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 		b.listener = listener
 		b.sessions = sessionLookupFunc(func(id uint16) (*channel.Session, bool) {
 			if datatype.SessionID(id) == sessionID {

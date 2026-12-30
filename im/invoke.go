@@ -85,11 +85,11 @@ type InvokeRequest struct {
 	// (BD-Matter-DelayReportData).
 	DelayReportData *DelayReportData
 	// InteractionModelRevision is the request's InteractionModelRevision
-	// (tag 0xFF, TlvInvokeRequest.ts:38 at 2fc8945be):
-	// [MarshalInvokeRequestTLV] writes it, 0 writing
-	// [MatterInteractionModelRevision]; [UnmarshalInvokeRequestTLV] fills
-	// it, 0 when the field is absent. The server acts on neither.
-	InteractionModelRevision uint8
+	// (tag 0xFF, TlvInvokeRequest.ts:38 at 2fc8945be) as
+	// [UnmarshalInvokeRequestTLV] read it, 0 when the field is absent. The
+	// server does not act on it, and the encoders do not read it: they
+	// write the revision they are given.
+	InteractionModelRevision datatype.InteractionModelRevision
 }
 
 // DelayReportData is the DelayReportData structure of an InvokeRequest
@@ -301,7 +301,7 @@ func UnmarshalInvokeRequestTLV(dec *tlv.Decoder, fieldsReader CommandFieldsReade
 			req.DelayReportData = drd
 		case tagInteractionModelRevision:
 			if el.Type >= tlv.TypeUnsignedInt1 && el.Type <= tlv.TypeUnsignedInt8 && el.Uint <= 0xFF {
-				req.InteractionModelRevision = uint8(el.Uint)
+				req.InteractionModelRevision = datatype.InteractionModelRevision(el.Uint)
 			}
 		default:
 			if el.IsContainer {
@@ -689,9 +689,9 @@ func ValidateInvokeBatch(req InvokeRequest, maxPaths int) contract.Status {
 // CommandFieldsWriter is the encoder counterpart of [CommandFieldsReader].
 type CommandFieldsWriter func(enc *tlv.Encoder, tag tlv.Tag, fields any)
 
-// MarshalTLV encodes ir. fieldsWriter is invoked for each non-status
+// MarshalTLV encodes ir with rev as its InteractionModelRevision. fieldsWriter is invoked for each non-status
 // response that carries a payload.
-func (ir InvokeResponse) MarshalTLV(enc *tlv.Encoder, fieldsWriter CommandFieldsWriter) {
+func (ir InvokeResponse) MarshalTLV(enc *tlv.Encoder, rev datatype.InteractionModelRevision, fieldsWriter CommandFieldsWriter) {
 	enc.StartStruct(tlv.AnonymousTag())
 	enc.PutBool(tlv.ContextTag(tagInvokeRespSuppressResponse), ir.SuppressResponse)
 	enc.StartArray(tlv.ContextTag(tagInvokeRespResponses))
@@ -702,7 +702,7 @@ func (ir InvokeResponse) MarshalTLV(enc *tlv.Encoder, fieldsWriter CommandFields
 	if ir.MoreChunkedMessages {
 		enc.PutBool(tlv.ContextTag(tagInvokeRespMoreChunked), true)
 	}
-	enc.PutUint(tlv.ContextTag(tagInteractionModelRevision), uint64(MatterInteractionModelRevision))
+	putRevision(enc, rev)
 	_ = enc.EndContainer()
 }
 
@@ -945,6 +945,8 @@ type CommandTargeter interface {
 // interaction, and the dispatcher's access, privilege, timed and path
 // sources.
 type invokeGate struct {
+	// version is the node's Matter version.
+	version       *schema.VersionProfile
 	ctx           context.Context
 	subject       contract.Subject
 	fabricIndex   datatype.FabricIndex
@@ -961,6 +963,7 @@ type invokeGate struct {
 func newInvokeGate(ctx context.Context, d Dispatcher, subject contract.Subject) *invokeGate {
 	fabric, _ := subject.AccessingFabric()
 	g := &invokeGate{ctx: ctx, subject: subject, fabricIndex: fabric, pase: subject.IsPASE()}
+	g.version = d.Version()
 	g.aclChecker, g.privProvider, g.pathChecker, g.timedProvider = d, d, d, d
 	g.timed, g.largeMessage = subject.Timed, subject.LargeMessage
 	return g
@@ -970,7 +973,7 @@ func newInvokeGate(ctx context.Context, d Dispatcher, subject contract.Subject) 
 // Message quality and the session does not carry such messages
 // ([contract.Subject.LargeMessage]).
 func (g *invokeGate) refusesLargeMessage(clusterID datatype.ClusterID, commandID datatype.CommandID) bool {
-	return !g.largeMessage && schema.CommandLargeMessage(clusterID, commandID)
+	return !g.largeMessage && g.version.CommandLargeMessage(clusterID, commandID)
 }
 
 // isTimed reports whether the command needs a timed interaction: the
@@ -1044,7 +1047,7 @@ func (g *invokeGate) concrete(at ConcreteCommandPath) contract.Status {
 	// packages/protocol/src/action/server/CommandInvokeResponse.ts:293-296
 	// at 2fc8945be (`limits.fabricScoped && !this.session.fabric`). Found by
 	// the CHIP Python harness: TC-IDM-1.2 step 5 sends KeySetRead over PASE.
-	if !HasAccessingFabric(g.fabricIndex) && schema.IsFabricScopedInvoke(at.Cluster, at.Command) {
+	if !HasAccessingFabric(g.fabricIndex) && g.version.IsFabricScopedInvoke(at.Cluster, at.Command) {
 		return g.refuse(at, contract.StatusUnsupportedAccess, pairsignal.OriginMessage)
 	}
 	// A timed-required command ("T") outside a timed interaction answers
@@ -1083,7 +1086,7 @@ func (g *invokeGate) wildcardTarget(endpoint datatype.EndpointNumber, clusterID 
 	}
 	// CommandInvokeResponse.ts:394 at 2fc8945be, the same check at a
 	// wildcard path's endpoint.
-	if !HasAccessingFabric(g.fabricIndex) && schema.IsFabricScopedInvoke(clusterID, commandID) {
+	if !HasAccessingFabric(g.fabricIndex) && g.version.IsFabricScopedInvoke(clusterID, commandID) {
 		return contract.StatusUnsupportedAccess
 	}
 	if !g.timed && g.isTimed(at) {

@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -62,7 +63,7 @@ func readRequest(t *testing.T, cluster datatype.ClusterID, cmd datatype.CommandI
 	if err != nil {
 		return nil, err
 	}
-	return commandFieldsReader(im.WildcardCommandPath{Cluster: cluster, Command: cmd}, dec, el)
+	return commandFieldsReader(spec.DefinitionsOf(versiontest.Profile()))(im.WildcardCommandPath{Cluster: cluster, Command: cmd}, dec, el)
 }
 
 // statusOfErr is err's Matter status, 0 without one.
@@ -81,16 +82,16 @@ var definitionDecoded = []struct {
 	command datatype.CommandID
 	tags    []uint8
 }{
-	{"MoveToLevel", lvldef.Definition, lvldef.CmdMoveToLevel, []uint8{0, 1, 2, 3}},
-	{"Move", lvldef.Definition, lvldef.CmdMove, []uint8{0, 1, 2, 3}},
-	{"Step", lvldef.Definition, lvldef.CmdStep, []uint8{0, 1, 2, 3, 4}},
-	{"Stop", lvldef.Definition, lvldef.CmdStop, []uint8{0, 1}},
-	{"MoveToLevelWithOnOff", lvldef.Definition, lvldef.CmdMoveToLevelWithOnOff, []uint8{0, 1, 2, 3}},
-	{"MoveWithOnOff", lvldef.Definition, lvldef.CmdMoveWithOnOff, []uint8{0, 1, 2, 3}},
-	{"StepWithOnOff", lvldef.Definition, lvldef.CmdStepWithOnOff, []uint8{0, 1, 2, 3, 4}},
-	{"StopWithOnOff", lvldef.Definition, lvldef.CmdStopWithOnOff, []uint8{0, 1}},
-	{"OffWithEffect", onoffdef.Definition, onoffdef.CmdOffWithEffect, []uint8{0, 1}},
-	{"OnWithTimedOff", onoffdef.Definition, onoffdef.CmdOnWithTimedOff, []uint8{0, 1, 2}},
+	{"MoveToLevel", lvldef.Definition(versiontest.Profile()), lvldef.CmdMoveToLevel, []uint8{0, 1, 2, 3}},
+	{"Move", lvldef.Definition(versiontest.Profile()), lvldef.CmdMove, []uint8{0, 1, 2, 3}},
+	{"Step", lvldef.Definition(versiontest.Profile()), lvldef.CmdStep, []uint8{0, 1, 2, 3, 4}},
+	{"Stop", lvldef.Definition(versiontest.Profile()), lvldef.CmdStop, []uint8{0, 1}},
+	{"MoveToLevelWithOnOff", lvldef.Definition(versiontest.Profile()), lvldef.CmdMoveToLevelWithOnOff, []uint8{0, 1, 2, 3}},
+	{"MoveWithOnOff", lvldef.Definition(versiontest.Profile()), lvldef.CmdMoveWithOnOff, []uint8{0, 1, 2, 3}},
+	{"StepWithOnOff", lvldef.Definition(versiontest.Profile()), lvldef.CmdStepWithOnOff, []uint8{0, 1, 2, 3, 4}},
+	{"StopWithOnOff", lvldef.Definition(versiontest.Profile()), lvldef.CmdStopWithOnOff, []uint8{0, 1}},
+	{"OffWithEffect", onoffdef.Definition(versiontest.Profile()), onoffdef.CmdOffWithEffect, []uint8{0, 1}},
+	{"OnWithTimedOff", onoffdef.Definition(versiontest.Profile()), onoffdef.CmdOnWithTimedOff, []uint8{0, 1, 2}},
 }
 
 // TestCommandFieldsReaderRefusesWhatTheDefinitionRefuses: the bridge's reader

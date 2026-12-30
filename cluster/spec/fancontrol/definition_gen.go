@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package fancontrol
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0202
 	Name                         = "FanControl"
-	Revision  uint16             = 6
 )
 
 // Attribute ids.
@@ -76,11 +76,15 @@ const (
 	AirflowDirectionReverse AirflowDirectionEnum = 1 // M
 )
 
-// AirflowDirectionEnumDef describes AirflowDirectionEnum.
-var AirflowDirectionEnumDef = &spec.Enum{Name: "AirflowDirectionEnum", Bits: 8, Values: []spec.EnumValue{
+var defAirflowDirectionEnum = &spec.Enum{Name: "AirflowDirectionEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Forward", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Reverse", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// AirflowDirectionEnumDef describes AirflowDirectionEnum in the Matter version of p.
+func AirflowDirectionEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defAirflowDirectionEnum, defAirflowDirectionEnum)
+}
 
 // FanModeEnum is the FanModeEnum enum8.
 type FanModeEnum uint8
@@ -96,8 +100,7 @@ const (
 	FanModeSmart  FanModeEnum = 6 // D
 )
 
-// FanModeEnumDef describes FanModeEnum.
-var FanModeEnumDef = &spec.Enum{Name: "FanModeEnum", Bits: 8, Values: []spec.EnumValue{
+var defFanModeEnum = &spec.Enum{Name: "FanModeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Off", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Low", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 2, Name: "Medium", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
@@ -106,6 +109,11 @@ var FanModeEnumDef = &spec.Enum{Name: "FanModeEnum", Bits: 8, Values: []spec.Enu
 	{Value: 5, Name: "Auto", Conformance: schema.Conformance{Text: "AUT", Op: schema.ConfName, Name: "AUT"}},
 	{Value: 6, Name: "Smart", Conformance: schema.Conformance{Text: "D", Op: schema.ConfDeprecated}},
 }}
+
+// FanModeEnumDef describes FanModeEnum in the Matter version of p.
+func FanModeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defFanModeEnum, defFanModeEnum)
+}
 
 // FanModeSequenceEnum is the FanModeSequenceEnum enum8.
 type FanModeSequenceEnum uint8
@@ -120,8 +128,7 @@ const (
 	FanModeSequenceOffHigh           FanModeSequenceEnum = 5 // [!AUT].a
 )
 
-// FanModeSequenceEnumDef describes FanModeSequenceEnum.
-var FanModeSequenceEnumDef = &spec.Enum{Name: "FanModeSequenceEnum", Bits: 8, Values: []spec.EnumValue{
+var defFanModeSequenceEnum = &spec.Enum{Name: "FanModeSequenceEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "OffLowMedHigh", Conformance: schema.Conformance{Text: "[!AUT].a", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "AUT"}}}}}}}},
 	{Value: 1, Name: "OffLowHigh", Conformance: schema.Conformance{Text: "[!AUT].a", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "AUT"}}}}}}}},
 	{Value: 2, Name: "OffLowMedHighAuto", Conformance: schema.Conformance{Text: "[AUT].b", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "b", Num: 1, OrMore: false, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "AUT"}}}}}},
@@ -129,6 +136,11 @@ var FanModeSequenceEnumDef = &spec.Enum{Name: "FanModeSequenceEnum", Bits: 8, Va
 	{Value: 4, Name: "OffHighAuto", Conformance: schema.Conformance{Text: "[AUT].b", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "b", Num: 1, OrMore: false, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "AUT"}}}}}},
 	{Value: 5, Name: "OffHigh", Conformance: schema.Conformance{Text: "[!AUT].a", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "AUT"}}}}}}}},
 }}
+
+// FanModeSequenceEnumDef describes FanModeSequenceEnum in the Matter version of p.
+func FanModeSequenceEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defFanModeSequenceEnum, defFanModeSequenceEnum)
+}
 
 // RockBitmap is the RockBitmap map8.
 type RockBitmap uint8
@@ -140,12 +152,16 @@ const (
 	RockRockRound     RockBitmap = 1 << 2 // M
 )
 
-// RockBitmapDef describes RockBitmap.
-var RockBitmapDef = &spec.Bitmap{Name: "RockBitmap", Bits: 8, Members: []spec.BitmapMember{
+var defRockBitmap = &spec.Bitmap{Name: "RockBitmap", Bits: 8, Members: []spec.BitmapMember{
 	{Name: "RockLeftRight", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "RockUpDown", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "RockRound", Bit: 2, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// RockBitmapDef describes RockBitmap in the Matter version of p.
+func RockBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defRockBitmap, defRockBitmap)
+}
 
 // StepDirectionEnum is the StepDirectionEnum enum8.
 type StepDirectionEnum uint8
@@ -156,11 +172,15 @@ const (
 	StepDirectionDecrease StepDirectionEnum = 1 // M
 )
 
-// StepDirectionEnumDef describes StepDirectionEnum.
-var StepDirectionEnumDef = &spec.Enum{Name: "StepDirectionEnum", Bits: 8, Values: []spec.EnumValue{
+var defStepDirectionEnum = &spec.Enum{Name: "StepDirectionEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Increase", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Decrease", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// StepDirectionEnumDef describes StepDirectionEnum in the Matter version of p.
+func StepDirectionEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defStepDirectionEnum, defStepDirectionEnum)
+}
 
 // WindBitmap is the WindBitmap map8.
 type WindBitmap uint8
@@ -171,11 +191,15 @@ const (
 	WindNaturalWind WindBitmap = 1 << 1 // M
 )
 
-// WindBitmapDef describes WindBitmap.
-var WindBitmapDef = &spec.Bitmap{Name: "WindBitmap", Bits: 8, Members: []spec.BitmapMember{
+var defWindBitmap = &spec.Bitmap{Name: "WindBitmap", Bits: 8, Members: []spec.BitmapMember{
 	{Name: "SleepWind", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "NaturalWind", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// WindBitmapDef describes WindBitmap in the Matter version of p.
+func WindBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defWindBitmap, defWindBitmap)
+}
 
 // StepRequest is the Step command payload.
 type StepRequest struct {
@@ -231,9 +255,8 @@ func (StepRequest) RequestCommand() (clusterID datatype.ClusterID, commandID dat
 
 func decodeStepRequest(n spec.Node) (any, error) { return spec.DecodeStruct[StepRequest](n) }
 
-// Definition is the FanControl cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 6,
 	Features: []spec.Feature{
 		{Name: "SPD", Title: "MultiSpeed", Bit: 0, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 		{Name: "AUT", Title: "Auto", Bit: 1, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
@@ -245,7 +268,7 @@ var Definition = &spec.Cluster{
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrFanMode, Name: "FanMode",
-			Type:        spec.Type{Name: "FanModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: FanModeEnumDef},
+			Type:        spec.Type{Name: "FanModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defFanModeEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -253,7 +276,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrFanModeSequence, Name: "FanModeSequence",
-			Type:        spec.Type{Name: "FanModeSequenceEnum", Kind: spec.KindEnum, Bits: 8, Enum: FanModeSequenceEnumDef},
+			Type:        spec.Type{Name: "FanModeSequenceEnum", Kind: spec.KindEnum, Bits: 8, Enum: defFanModeSequenceEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -298,7 +321,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrRockSupport, Name: "RockSupport",
-			Type:        spec.Type{Name: "RockBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: RockBitmapDef},
+			Type:        spec.Type{Name: "RockBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defRockBitmap},
 			Conformance: schema.Conformance{Text: "RCK", Op: schema.ConfName, Name: "RCK"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -306,14 +329,14 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrRockSetting, Name: "RockSetting",
-			Type:        spec.Type{Name: "RockBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: RockBitmapDef},
+			Type:        spec.Type{Name: "RockBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defRockBitmap},
 			Conformance: schema.Conformance{Text: "RCK", Op: schema.ConfName, Name: "RCK"},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 		},
 		{
 			ID: AttrWindSupport, Name: "WindSupport",
-			Type:        spec.Type{Name: "WindBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: WindBitmapDef},
+			Type:        spec.Type{Name: "WindBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defWindBitmap},
 			Conformance: schema.Conformance{Text: "WND", Op: schema.ConfName, Name: "WND"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -321,14 +344,14 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrWindSetting, Name: "WindSetting",
-			Type:        spec.Type{Name: "WindBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: WindBitmapDef},
+			Type:        spec.Type{Name: "WindBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defWindBitmap},
 			Conformance: schema.Conformance{Text: "WND", Op: schema.ConfName, Name: "WND"},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 		},
 		{
 			ID: AttrAirflowDirection, Name: "AirflowDirection",
-			Type:        spec.Type{Name: "AirflowDirectionEnum", Kind: spec.KindEnum, Bits: 8, Enum: AirflowDirectionEnumDef},
+			Type:        spec.Type{Name: "AirflowDirectionEnum", Kind: spec.KindEnum, Bits: 8, Enum: defAirflowDirectionEnum},
 			Conformance: schema.Conformance{Text: "DIR", Op: schema.ConfName, Name: "DIR"},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 		},
@@ -340,7 +363,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "STEP", Op: schema.ConfName, Name: "STEP"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Direction", Type: spec.Type{Name: "StepDirectionEnum", Kind: spec.KindEnum, Bits: 8, Enum: StepDirectionEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "Direction", Type: spec.Type{Name: "StepDirectionEnum", Kind: spec.KindEnum, Bits: 8, Enum: defStepDirectionEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 1, Name: "Wrap", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Default: spec.BoolDefault(false)},
 				{ID: 2, Name: "LowestOff", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Default: spec.BoolDefault(true)},
 			},
@@ -349,4 +372,19 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the FanControl cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		at = atV1_6
+	case "1.7":
+		at = atV1_7
+	}
+	return at
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

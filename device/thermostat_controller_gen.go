@@ -12,44 +12,46 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// ThermostatController device type identity: 0x030A, revision 2.
-const (
-	ThermostatControllerID       datatype.DeviceTypeID = 0x030A
-	ThermostatControllerRevision uint16                = 2
-)
+// ThermostatControllerID is the id of the ThermostatController device type.
+const ThermostatControllerID datatype.DeviceTypeID = 0x030A
 
-// ThermostatControllerType returns the ThermostatController device type, matter.js's packages/node/src/devices/thermostat-controller.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#thermostatcontroller. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func ThermostatControllerType() *Type { return typeThermostatController.clone() }
+// ThermostatControllerType returns the ThermostatController device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/thermostat-controller.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#thermostatcontroller. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func ThermostatControllerType(p *schema.VersionProfile) *Type {
+	return typeAt(p, ThermostatControllerID)
+}
 
-// typeThermostatController holds [ThermostatControllerType]'s cluster requirements.
-var typeThermostatController = Type{
-	ID: ThermostatControllerID, Name: "ThermostatController", Revision: ThermostatControllerRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x001E, Name: "Binding", Conformance: "Simple & Client",
-			Mandatory:    true,
-			BaseMandated: true,
-			Definition:   bindingdef.Definition,
+// typeThermostatController is [ThermostatControllerType] in Matter 1.6, 1.7: revision 2.
+func typeThermostatController(p *schema.VersionProfile) Type {
+	return Type{
+		ID: ThermostatControllerID, Name: "ThermostatController", Revision: 2,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x001E, Name: "Binding", Conformance: "Simple & Client",
+				Mandatory:    true,
+				BaseMandated: true,
+				Definition:   bindingdef.Definition(p),
+			},
 		},
-	},
-	Clients: []ClusterRequirement{
-		{
-			ID: 0x0201, Name: "Thermostat", Conformance: "M",
-			Mandatory: true,
+		Clients: []ClusterRequirement{
+			{
+				ID: 0x0201, Name: "Thermostat", Conformance: "M",
+				Mandatory: true,
+			},
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "O",
+			},
+			{
+				ID: 0x0004, Name: "Groups", Conformance: "O",
+			},
+			{
+				ID: 0x0062, Name: "ScenesManagement", Conformance: "O",
+			},
 		},
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "O",
-		},
-		{
-			ID: 0x0004, Name: "Groups", Conformance: "O",
-		},
-		{
-			ID: 0x0062, Name: "ScenesManagement", Conformance: "O",
-		},
-	},
+	}
 }
 
 // ThermostatController is an endpoint of the ThermostatController device type.

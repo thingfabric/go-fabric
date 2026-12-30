@@ -19,6 +19,7 @@ import (
 	messagesdef "thingfabric.dev/go-fabric/cluster/spec/messages"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/inflight"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -132,6 +133,7 @@ func TestParityMatterJS_FabricSceneInfoOfAnotherFabricWithoutSensitiveFields(t *
 func TestParityMatterJS_RegisteredClientOfAnotherFabricWithoutSensitiveFields(t *testing.T) {
 	t.Parallel()
 	s := newICDServer(t, core.ICDManagementConfig{
+		Version:          versiontest.Profile(),
 		IdleModeDuration: 4, MaximumCheckInBackoff: 4, ActiveModeDuration: 2000, ActiveModeThreshold: 1000,
 		ClientsSupportedPerFabric: 2, Store: icdStore(t), Clock: inflight.WithGroup(clocktest.New(icdEpoch), inflight.New("icd-fs-test")),
 	})

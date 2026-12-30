@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/tls"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 func FuzzCertificateUpserts(f *testing.F) {
@@ -27,6 +28,7 @@ func FuzzCertificateUpserts(f *testing.F) {
 	f.Fuzz(func(t *testing.T, ops []byte) {
 		keys := &mockKeys{invalid: map[string]bool{}}
 		c, err := tls.NewCertificateManagement(context.Background(), tls.CertificateManagementConfig{
+			Version:             versiontest.Profile(),
 			MaxRootCertificates: 5, MaxClientCertificates: 5, Port: keys,
 		})
 		if err != nil {

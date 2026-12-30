@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestListenerPanicReachesTheHostsLogger: the panic of a host's OnChanged
@@ -23,7 +24,7 @@ import (
 func TestListenerPanicReachesTheHostsLogger(t *testing.T) {
 	t.Parallel()
 	light, err := device.NewOnOffLight(context.Background(),
-		device.Options{StableKey: endpoint.StringKey("light"), Name: "Lamp"},
+		device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("light"), Name: "Lamp"},
 		onoffdef.Declare{Initial: onoffdef.Patch{OnOff: new(false)}},
 	)
 	if err != nil {

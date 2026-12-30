@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -142,6 +143,17 @@ func tidy(symbol string) string {
 func unexported(symbol string) bool {
 	r := []rune(symbol)
 	return len(r) > 0 && unicode.IsLower(r[0])
+}
+
+// withoutPreview leaves out the changes of the identifiers preview names, and
+// of the packages: "cluster/spec/onoff.Name", "cluster/spec/thermostatmode".
+func withoutPreview(changes []change, preview map[string]bool) []change {
+	return slices.DeleteFunc(slices.Clone(changes), func(c change) bool {
+		if c.Bare == "" {
+			return preview[c.Symbol]
+		}
+		return preview[c.Path+"."+c.Bare]
+	})
 }
 
 func isExcluded(pkg string) bool {

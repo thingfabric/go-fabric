@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestLevelControlSetAttributesAdvancesOnce: one host SetAttributes that
@@ -42,6 +43,7 @@ func TestLevelControlSetAttributesAdvancesOnce(t *testing.T) {
 				clk := clocktest.New(time.Unix(5000, 0))
 				l10 := uint8(10)
 				srv, err := levelcontrol.New(levelcontrol.HeldConfig{
+					Version:  versiontest.Profile(),
 					Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, Clock: clk,
 					CurrentLevel: &l10, ManageTransitions: managed,
 				})
@@ -50,7 +52,7 @@ func TestLevelControlSetAttributesAdvancesOnce(t *testing.T) {
 				}
 				h := newAppHarness(t, appDevice{deviceType: 0x0101, servers: []contract.ClusterServer{srv}})
 				spy := &reachAttrReporterSpy{}
-				mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
+				mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, spy.report, nil)
 				attachSpied(h.bridge, mgr)
 				ep := h.bridge.Topology().FindByID(datatype.EndpointNumber(h.endpoints[0x0101]))
 				path := func(attr datatype.AttributeID) im.ConcreteAttributePath {

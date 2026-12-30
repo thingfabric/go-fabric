@@ -31,12 +31,12 @@ const bindingClusterID datatype.ClusterID = 0x001E
 // Simple, Dynamic, Client); Base's requirement is evaluated against them,
 // not hand-coded. A device type the schema does not define decides
 // nothing; an endpoint listing none it defines is not judged.
-func baseMandatesBinding(deviceTypes []datatype.DeviceTypeID, clients []datatype.ClusterID) bool {
-	l := deviceTypeLookups()
+func baseMandatesBinding(version *schema.VersionProfile, deviceTypes []datatype.DeviceTypeID, clients []datatype.ClusterID) bool {
+	l := deviceTypeLookups(version)
 	conds := nameSet{}
 	known := false
 	for _, id := range deviceTypes {
-		dt, ok := schema.DeviceTypeDefinitionOf(id)
+		dt, ok := version.DeviceTypeDefinitionOf(id)
 		if !ok {
 			continue
 		}
@@ -83,8 +83,8 @@ func mountBinding(ep *Endpoint, inner []contract.ClusterServer) []contract.Clust
 			break
 		}
 	}
-	if !mounted && baseMandatesBinding(listedDeviceTypes(ep), ep.ClientClusters) {
-		out = append(out, ep.endpointState().bindingServer())
+	if !mounted && baseMandatesBinding(ep.Version, listedDeviceTypes(ep), ep.ClientClusters) {
+		out = append(out, ep.endpointState().bindingServer(ep.Version))
 	}
 	// Every Binding server the endpoint serves — the stack's or one a
 	// device supplies — checks a request's write against the node's
@@ -103,11 +103,11 @@ func mountBinding(ep *Endpoint, inner []contract.ClusterServer) []contract.Clust
 // server, the one [mountBinding] mounts.
 //
 //nolint:contextcheck // assembly-time construction with the zero config: nothing is restored, no request is behind it
-func (s *endpointState) bindingServer() *mattercore.Binding {
+func (s *endpointState) bindingServer(version *schema.VersionProfile) *mattercore.Binding {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.binding == nil {
-		b, err := mattercore.NewBinding(mattercore.BindingConfig{})
+		b, err := mattercore.NewBinding(mattercore.BindingConfig{Version: version})
 		if err != nil {
 			panic("endpoint: " + err.Error()) // unreachable: the zero config is valid
 		}

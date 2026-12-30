@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
@@ -42,7 +43,7 @@ func TestUnresolvableFabricIsDenied(t *testing.T) {
 	// non-PASE call whatever the fabric. The ACL source grants every
 	// fabric, so the denial below comes from the guard on the unresolvable
 	// index and nothing else: an empty ACL would deny it on its own.
-	d := endpoint.NewTopologyDispatcher(&endpoint.Topology{})
+	d := endpoint.NewTopologyDispatcher(&endpoint.Topology{Version: versiontest.Profile()})
 	d.SetACLLister(endpoint.UnenforcedACL{})
 	// Positive control: the same call on a real fabric is granted.
 	if got := d.CheckACL(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 1}, 1, 0x0006, 1); got != contract.StatusSuccess {
@@ -92,7 +93,7 @@ func TestFabricZeroWithoutPASEIsDenied(t *testing.T) {
 	// one CheckACL consults: on NewTopologyDispatcher(nil) every non-PASE
 	// call is denied for want of a dispatcher, and the fabric-0 guard this
 	// test is named for held nothing.
-	d := endpoint.NewTopologyDispatcher(&endpoint.Topology{})
+	d := endpoint.NewTopologyDispatcher(&endpoint.Topology{Version: versiontest.Profile()})
 	d.SetACLLister(emptyACLLister{})
 	if got := d.CheckACL(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, NodeID: 1}, 1, 0x0006, 1); got != contract.StatusUnsupportedAccess {
 		t.Fatalf("CheckACL(fabric 0, not PASE) = %v, want UnsupportedAccess", got)

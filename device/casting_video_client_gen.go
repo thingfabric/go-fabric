@@ -13,87 +13,87 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// CastingVideoClient device type identity: 0x0029, revision 2.
-const (
-	CastingVideoClientID       datatype.DeviceTypeID = 0x0029
-	CastingVideoClientRevision uint16                = 2
-)
+// CastingVideoClientID is the id of the CastingVideoClient device type.
+const CastingVideoClientID datatype.DeviceTypeID = 0x0029
 
-// CastingVideoClientType returns the CastingVideoClient device type, matter.js's packages/node/src/devices/casting-video-client.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#castingvideoclient. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func CastingVideoClientType() *Type { return typeCastingVideoClient.clone() }
+// CastingVideoClientType returns the CastingVideoClient device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/casting-video-client.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#castingvideoclient. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func CastingVideoClientType(p *schema.VersionProfile) *Type { return typeAt(p, CastingVideoClientID) }
 
-// typeCastingVideoClient holds [CastingVideoClientType]'s cluster requirements.
-var typeCastingVideoClient = Type{
-	ID: CastingVideoClientID, Name: "CastingVideoClient", Revision: CastingVideoClientRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x001E, Name: "Binding", Conformance: "Simple & Client",
-			Mandatory:    true,
-			BaseMandated: true,
-			Definition:   bindingdef.Definition,
+// typeCastingVideoClient is [CastingVideoClientType] in Matter 1.6, 1.7: revision 2.
+func typeCastingVideoClient(p *schema.VersionProfile) Type {
+	return Type{
+		ID: CastingVideoClientID, Name: "CastingVideoClient", Revision: 2,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x001E, Name: "Binding", Conformance: "Simple & Client",
+				Mandatory:    true,
+				BaseMandated: true,
+				Definition:   bindingdef.Definition(p),
+			},
+			{
+				ID: 0x0510, Name: "ContentAppObserver", Conformance: "O",
+				Definition: contentappobserverdef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0510, Name: "ContentAppObserver", Conformance: "O",
-			Definition: contentappobserverdef.Definition,
+		Clients: []ClusterRequirement{
+			{
+				ID: 0x0006, Name: "OnOff", Conformance: "M",
+				Mandatory: true,
+			},
+			{
+				ID: 0x0509, Name: "KeypadInput", Conformance: "M",
+				Mandatory: true,
+			},
+			{
+				ID: 0x050A, Name: "ContentLauncher", Conformance: "M",
+				Mandatory: true,
+			},
+			{
+				ID: 0x050D, Name: "ApplicationBasic", Conformance: "M",
+				Mandatory: true,
+			},
+			{
+				ID: 0x0008, Name: "LevelControl", Conformance: "O",
+			},
+			{
+				ID: 0x0097, Name: "Messages", Conformance: "O",
+			},
+			{
+				ID: 0x0503, Name: "WakeOnLan", Conformance: "O",
+			},
+			{
+				ID: 0x0504, Name: "Channel", Conformance: "O",
+			},
+			{
+				ID: 0x0505, Name: "TargetNavigator", Conformance: "O",
+			},
+			{
+				ID: 0x0506, Name: "MediaPlayback", Conformance: "O",
+			},
+			{
+				ID: 0x0507, Name: "MediaInput", Conformance: "O",
+			},
+			{
+				ID: 0x0508, Name: "LowPower", Conformance: "O",
+			},
+			{
+				ID: 0x050B, Name: "AudioOutput", Conformance: "O",
+			},
+			{
+				ID: 0x050C, Name: "ApplicationLauncher", Conformance: "O",
+			},
+			{
+				ID: 0x050E, Name: "AccountLogin", Conformance: "O",
+			},
+			{
+				ID: 0x050F, Name: "ContentControl", Conformance: "P, O",
+			},
 		},
-	},
-	Clients: []ClusterRequirement{
-		{
-			ID: 0x0006, Name: "OnOff", Conformance: "M",
-			Mandatory: true,
-		},
-		{
-			ID: 0x0509, Name: "KeypadInput", Conformance: "M",
-			Mandatory: true,
-		},
-		{
-			ID: 0x050A, Name: "ContentLauncher", Conformance: "M",
-			Mandatory: true,
-		},
-		{
-			ID: 0x050D, Name: "ApplicationBasic", Conformance: "M",
-			Mandatory: true,
-		},
-		{
-			ID: 0x0008, Name: "LevelControl", Conformance: "O",
-		},
-		{
-			ID: 0x0097, Name: "Messages", Conformance: "O",
-		},
-		{
-			ID: 0x0503, Name: "WakeOnLan", Conformance: "O",
-		},
-		{
-			ID: 0x0504, Name: "Channel", Conformance: "O",
-		},
-		{
-			ID: 0x0505, Name: "TargetNavigator", Conformance: "O",
-		},
-		{
-			ID: 0x0506, Name: "MediaPlayback", Conformance: "O",
-		},
-		{
-			ID: 0x0507, Name: "MediaInput", Conformance: "O",
-		},
-		{
-			ID: 0x0508, Name: "LowPower", Conformance: "O",
-		},
-		{
-			ID: 0x050B, Name: "AudioOutput", Conformance: "O",
-		},
-		{
-			ID: 0x050C, Name: "ApplicationLauncher", Conformance: "O",
-		},
-		{
-			ID: 0x050E, Name: "AccountLogin", Conformance: "O",
-		},
-		{
-			ID: 0x050F, Name: "ContentControl", Conformance: "P, O",
-		},
-	},
+	}
 }
 
 // CastingVideoClient is an endpoint of the CastingVideoClient device type.

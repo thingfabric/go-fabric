@@ -88,14 +88,14 @@ func TestTrustModes(t *testing.T) {
 func TestCheckRequiredTakesTheUncheckedStore(t *testing.T) {
 	t.Parallel()
 	db := &sql.DB{}
-	if err := checkRequired(&Config{DB: db}); !errors.Is(err, ErrConfiguration) {
+	if err := checkRequired(&Config{Version: Matter16, DB: db}); !errors.Is(err, ErrConfiguration) {
 		t.Fatalf("no Attestation: %v, want ErrConfiguration", err)
 	}
 	none, err := Trust(attestation.None, TrustOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := checkRequired(&Config{DB: db, Attestation: none}); err != nil {
+	if err := checkRequired(&Config{Version: Matter16, DB: db, Attestation: none}); err != nil {
 		t.Fatalf("Attestation = Trust(None): %v", err)
 	}
 }

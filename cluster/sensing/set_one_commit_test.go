@@ -11,6 +11,7 @@ import (
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestSetIsOneCommit: one host SetAttributes that changes several
@@ -21,7 +22,8 @@ func TestSetIsOneCommit(t *testing.T) {
 	t.Run("OccupancySensing", func(t *testing.T) {
 		t.Parallel()
 		o, _ := newOcc(t, sensing.OccupancyConfig{
-			Clock: newFake(), Attributes: holdTimeAttrs, HoldTimeLimits: occLimits(1, 10, 1), HoldTime: ptr[uint16](5),
+			Version: versiontest.Profile(),
+			Clock:   newFake(), Attributes: holdTimeAttrs, HoldTimeLimits: occLimits(1, 10, 1), HoldTime: ptr[uint16](5),
 		})
 		paritytest.SetIsOneCommit(t, "*sensing.Occupancy", o, map[datatype.AttributeID]any{
 			occdef.AttrOccupancy: occdef.OccupancyOccupied,
@@ -31,6 +33,7 @@ func TestSetIsOneCommit(t *testing.T) {
 	t.Run("AmbientContextSensing", func(t *testing.T) {
 		t.Parallel()
 		c := newACS(t, sensing.AmbientContextConfig{
+			Version:  versiontest.Profile(),
 			Features: def.FeatureHumanActivity, HoldTimeLimits: limits(10, 300, 20), HoldTime: ptr[uint16](20),
 			SimultaneousDetectionLimit: 3, AmbientContextTypeSupported: []def.Semtag{haFall}, Clock: newFake(),
 		})

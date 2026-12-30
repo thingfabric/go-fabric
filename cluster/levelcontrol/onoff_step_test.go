@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // notifyingOnOff is an On/Off cluster that tells its changes, as an
@@ -56,6 +57,7 @@ func (o *notifyingOnOff) OnAttributeChange(cb func(context.Context, contract.Cha
 func heldOn(t *testing.T, features lvldef.Feature, level uint8, onOff *notifyingOnOff, onLevel *uint8) *levelcontrol.Server {
 	t.Helper()
 	return mustServer(levelcontrol.New(levelcontrol.HeldConfig{
+		Version:  versiontest.Profile(),
 		Features: features, CurrentLevel: &level, OnLevel: onLevel,
 		ManageTransitions: true, OnOff: onOff,
 	}))
@@ -216,7 +218,8 @@ func TestOffDuringAStepsHostWriteStopsTheTransition(t *testing.T) {
 		o := &notifyingOnOff{on: true}
 		d := &offDuringWrite{device: newDevice(10, true), onOff: o, at: 50}
 		srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{
-			Source: d, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting,
+			Version: versiontest.Profile(),
+			Source:  d, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting,
 			Transitions: &levelcontrol.Transitions{OnOff: o},
 		}))
 		if err := invoke(t, srv, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 200, TransitionTime: nullable(u16(100))}); err != nil {

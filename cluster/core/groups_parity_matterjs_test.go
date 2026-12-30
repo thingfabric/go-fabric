@@ -17,6 +17,7 @@ import (
 	"testing"
 
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
@@ -50,15 +51,15 @@ func newGroupsFixture(t *testing.T, maxGroups uint16) *groupsFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: fs, MaxGroupsPerFabric: maxGroups, Groups: mgr})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: fs, MaxGroupsPerFabric: maxGroups, Groups: mgr})
 	if err != nil {
 		t.Fatal(err)
 	}
 	f := &groupsFixture{ctx: contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), store: fs, gkm: gkm, mgr: mgr}
-	if f.ep3, err = core.NewGroups(core.GroupsConfig{Endpoint: 3, Manager: mgr, IdentifyTime: func(_ context.Context) uint16 { return f.identify }}); err != nil {
+	if f.ep3, err = core.NewGroups(core.GroupsConfig{Version: versiontest.Profile(), Endpoint: 3, Manager: mgr, IdentifyTime: func(_ context.Context) uint16 { return f.identify }}); err != nil {
 		t.Fatal(err)
 	}
-	if f.ep4, err = core.NewGroups(core.GroupsConfig{Endpoint: 4, Manager: mgr}); err != nil {
+	if f.ep4, err = core.NewGroups(core.GroupsConfig{Version: versiontest.Profile(), Endpoint: 4, Manager: mgr}); err != nil {
 		t.Fatal(err)
 	}
 	// Key set 0x10 and a GroupKeyMap binding groups 1..5 to it.
@@ -304,7 +305,7 @@ func TestGroupsRejectsWrongFieldsAndUnknownCommands(t *testing.T) {
 	if _, err := f.ep3.MatterWrite(f.ctx, 0x0000, uint8(0)); err == nil {
 		t.Error("NameSupport accepted a write")
 	}
-	if _, err := core.NewGroups(core.GroupsConfig{Endpoint: 3}); err == nil {
+	if _, err := core.NewGroups(core.GroupsConfig{Version: versiontest.Profile(), Endpoint: 3}); err == nil {
 		t.Error("NewGroups without a manager succeeded")
 	}
 }

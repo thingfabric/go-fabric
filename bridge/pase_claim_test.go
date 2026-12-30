@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -236,7 +237,7 @@ func TestFailureReportOfAnotherInitiatorKeepsTheHold(t *testing.T) {
 // slot is free.
 func TestPaseClaimIsReadUnderTheLock(t *testing.T) {
 	t.Parallel()
-	b := &Bridge{}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 	a, other := HandshakeKey{InitiatorNodeID: 1, ExchangeID: 1}, HandshakeKey{InitiatorNodeID: 2, ExchangeID: 2}
 	claimAndRelease := func(key HandshakeKey) {
 		if got := b.claimPase(key); got == paseClaimRepeated {
@@ -267,7 +268,7 @@ func TestPaseClaimIsReadUnderTheLock(t *testing.T) {
 func TestPASEClaimHeldUntilItsTimeoutPasses(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))
-	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0", Clock: clk}, nil)
+	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0", Clock: clk}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

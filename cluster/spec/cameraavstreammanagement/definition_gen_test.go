@@ -15,7 +15,9 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 var _ = spec.Register
@@ -24,66 +26,82 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	spectest.CheckDefinition(t, Definition)
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckDefinition(t, p, Definition(p))
+	}
 }
 
 // TestConstantsMatchTheDefinition holds the generated constants
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckFeatures[Feature](t, Definition, FeatureAudio, FeatureVideo, FeatureSnapshot, FeaturePrivacy, FeatureSpeaker, FeatureImageControl, FeatureWatermark, FeatureOnScreenDisplay, FeatureLocalStorage, FeatureHighDynamicRange, FeatureNightVision)
-	for _, f := range []spec.FeatureBit{FeatureAudio, FeatureVideo, FeatureSnapshot, FeaturePrivacy, FeatureSpeaker, FeatureImageControl, FeatureWatermark, FeatureOnScreenDisplay, FeatureLocalStorage, FeatureHighDynamicRange, FeatureNightVision} {
-		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
-			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckFeatures[Feature](t, Definition(p), FeatureAudio, FeatureVideo, FeatureSnapshot, FeaturePrivacy, FeatureSpeaker, FeatureImageControl, FeatureWatermark, FeatureOnScreenDisplay, FeatureLocalStorage, FeatureHighDynamicRange, FeatureNightVision)
+		for _, f := range []spec.FeatureBit{FeatureAudio, FeatureVideo, FeatureSnapshot, FeaturePrivacy, FeatureSpeaker, FeatureImageControl, FeatureWatermark, FeatureOnScreenDisplay, FeatureLocalStorage, FeatureHighDynamicRange, FeatureNightVision} {
+			if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+				t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+			}
 		}
+		spectest.CheckStruct[AudioCapabilitiesStruct](t, AudioCapabilitiesStructDef(p))
+		spectest.CheckEnum[AudioCodecEnum](t, AudioCodecEnumDef(p), AudioCodecOpus, AudioCodecAacLc)
+		spectest.CheckStruct[AudioStreamStruct](t, AudioStreamStructDef(p))
+		spectest.CheckEnum[StreamUsageEnum](t, StreamUsageEnumDef(p), StreamUsageInternal, StreamUsageRecording, StreamUsageAnalysis, StreamUsageLiveView)
+		spectest.CheckStruct[AVMetadataStruct](t, AVMetadataStructDef(p))
+		spectest.CheckEnum[ImageCodecEnum](t, ImageCodecEnumDef(p), ImageCodecJpeg, ImageCodecHeic)
+		spectest.CheckStruct[RateDistortionTradeOffPointsStruct](t, RateDistortionTradeOffPointsStructDef(p))
+		spectest.CheckEnum[VideoCodecEnum](t, VideoCodecEnumDef(p), VideoCodecH264, VideoCodecHevc, VideoCodecVvc, VideoCodecAv1)
+		spectest.CheckStruct[VideoResolutionStruct](t, VideoResolutionStructDef(p))
+		spectest.CheckStruct[SnapshotCapabilitiesStruct](t, SnapshotCapabilitiesStructDef(p))
+		spectest.CheckStruct[SnapshotStreamStruct](t, SnapshotStreamStructDef(p))
+		spectest.CheckEnum[TriStateAutoEnum](t, TriStateAutoEnumDef(p), TriStateAutoOff, TriStateAutoOn, TriStateAutoAuto)
+		spectest.CheckEnum[TwoWayTalkSupportTypeEnum](t, TwoWayTalkSupportTypeEnumDef(p), TwoWayTalkSupportTypeNotSupported, TwoWayTalkSupportTypeHalfDuplex, TwoWayTalkSupportTypeFullDuplex)
+		spectest.CheckStruct[VideoSensorParamsStruct](t, VideoSensorParamsStructDef(p))
+		spectest.CheckStruct[VideoStreamStruct](t, VideoStreamStructDef(p))
+		spectest.CheckStruct[ViewportStruct](t, ViewportStructDef(p))
+		spectest.CheckEnum[ThreeLevelAutoEnum](t, ThreeLevelAutoEnumDef(p), ThreeLevelAutoAuto, ThreeLevelAutoLow, ThreeLevelAutoMedium, ThreeLevelAutoHigh)
 	}
-	spectest.CheckEnum[AudioCodecEnum](t, AudioCodecEnumDef, AudioCodecOpus, AudioCodecAacLc)
-	spectest.CheckEnum[StreamUsageEnum](t, StreamUsageEnumDef, StreamUsageInternal, StreamUsageRecording, StreamUsageAnalysis, StreamUsageLiveView)
-	spectest.CheckEnum[ImageCodecEnum](t, ImageCodecEnumDef, ImageCodecJpeg, ImageCodecHeic)
-	spectest.CheckEnum[VideoCodecEnum](t, VideoCodecEnumDef, VideoCodecH264, VideoCodecHevc, VideoCodecVvc, VideoCodecAv1)
-	spectest.CheckEnum[TriStateAutoEnum](t, TriStateAutoEnumDef, TriStateAutoOff, TriStateAutoOn, TriStateAutoAuto)
-	spectest.CheckEnum[TwoWayTalkSupportTypeEnum](t, TwoWayTalkSupportTypeEnumDef, TwoWayTalkSupportTypeNotSupported, TwoWayTalkSupportTypeHalfDuplex, TwoWayTalkSupportTypeFullDuplex)
-	spectest.CheckEnum[ThreeLevelAutoEnum](t, ThreeLevelAutoEnumDef, ThreeLevelAutoAuto, ThreeLevelAutoLow, ThreeLevelAutoMedium, ThreeLevelAutoHigh)
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	spectest.RoundTrip(t, AudioCapabilitiesStruct{MaxNumberOfChannels: uint8(1), SupportedCodecs: []AudioCodecEnum{AudioCodecEnum(0)}, SupportedSampleRates: []uint32{uint32(1)}, SupportedBitDepths: []uint8{uint8(1)}}, spec.DecodeStruct[AudioCapabilitiesStruct])
-	spectest.RoundTrip(t, AudioStreamStruct{AudioStreamId: uint16(1), StreamUsage: StreamUsageEnum(0), AudioCodec: AudioCodecEnum(0), ChannelCount: uint8(1), SampleRate: uint32(1), BitRate: uint32(1), BitDepth: uint8(1), ReferenceCount: uint8(1)}, spec.DecodeStruct[AudioStreamStruct])
-	spectest.RoundTrip(t, AVMetadataStruct{UtcTime: spec.ValueOf(uint64(1)), MotionZonesActive: spectest.Ptr([]uint16{uint16(1)}), BlackAndWhiteActive: spectest.Ptr(true), UserDefined: spectest.Ptr([]byte{1})}, spec.DecodeStruct[AVMetadataStruct])
-	spectest.RoundTrip(t, RateDistortionTradeOffPointsStruct{Codec: VideoCodecEnum(0), Resolution: VideoResolutionStruct{Width: uint16(1), Height: uint16(1)}, MinBitRate: uint32(1)}, spec.DecodeStruct[RateDistortionTradeOffPointsStruct])
-	spectest.RoundTrip(t, VideoResolutionStruct{Width: uint16(1), Height: uint16(1)}, spec.DecodeStruct[VideoResolutionStruct])
-	spectest.RoundTrip(t, SnapshotCapabilitiesStruct{Resolution: VideoResolutionStruct{Width: uint16(1), Height: uint16(1)}, MaxFrameRate: uint16(1), ImageCodec: ImageCodecEnum(0), RequiresEncodedPixels: true, RequiresHardwareEncoder: spectest.Ptr(true)}, spec.DecodeStruct[SnapshotCapabilitiesStruct])
-	spectest.RoundTrip(t, SnapshotStreamStruct{SnapshotStreamId: uint16(1), ImageCodec: ImageCodecEnum(0), FrameRate: uint16(1), MinResolution: VideoResolutionStruct{Width: uint16(1), Height: uint16(1)}, MaxResolution: VideoResolutionStruct{Width: uint16(1), Height: uint16(1)}, Quality: uint8(1), ReferenceCount: uint8(1), EncodedPixels: true, HardwareEncoder: true, WatermarkEnabled: spectest.Ptr(true), OsdEnabled: spectest.Ptr(true)}, spec.DecodeStruct[SnapshotStreamStruct])
-	spectest.RoundTrip(t, VideoSensorParamsStruct{SensorWidth: uint16(64), SensorHeight: uint16(64), MaxFps: uint16(1), MaxHdrfps: spectest.Ptr(uint16(1))}, spec.DecodeStruct[VideoSensorParamsStruct])
-	spectest.RoundTrip(t, VideoStreamStruct{VideoStreamId: uint16(1), StreamUsage: StreamUsageEnum(0), VideoCodec: VideoCodecEnum(0), MinFrameRate: uint16(1), MaxFrameRate: uint16(1), MinResolution: VideoResolutionStruct{Width: uint16(1), Height: uint16(1)}, MaxResolution: VideoResolutionStruct{Width: uint16(1), Height: uint16(1)}, MinBitRate: uint32(1), MaxBitRate: uint32(1), KeyFrameInterval: uint16(1), WatermarkEnabled: spectest.Ptr(true), OsdEnabled: spectest.Ptr(true), ReferenceCount: uint8(1)}, spec.DecodeStruct[VideoStreamStruct])
-	spectest.RoundTrip(t, ViewportStruct{X1: uint16(1), Y1: uint16(1), X2: uint16(1), Y2: uint16(1)}, spec.DecodeStruct[ViewportStruct])
-	spectest.RoundTripCommand(t, Definition, CmdAudioStreamAllocate, spec.Request, AudioStreamAllocateRequest{StreamUsage: StreamUsageEnum(0), AudioCodec: AudioCodecEnum(0), ChannelCount: uint8(1), SampleRate: uint32(1), BitRate: uint32(1), BitDepth: uint8(1)})
-	spectest.RoundTripCommand(t, Definition, CmdAudioStreamAllocateResponse, spec.Response, AudioStreamAllocateResponse{AudioStreamId: uint16(1)})
-	spectest.RoundTripCommand(t, Definition, CmdAudioStreamDeallocate, spec.Request, AudioStreamDeallocateRequest{AudioStreamId: uint16(1)})
-	spectest.RoundTripCommand(t, Definition, CmdVideoStreamAllocate, spec.Request, VideoStreamAllocateRequest{StreamUsage: StreamUsageEnum(0), VideoCodec: VideoCodecEnum(0), MinFrameRate: uint16(1), MaxFrameRate: uint16(1), MinResolution: VideoResolutionStruct{Width: uint16(1), Height: uint16(1)}, MaxResolution: VideoResolutionStruct{Width: uint16(1), Height: uint16(1)}, MinBitRate: uint32(1), MaxBitRate: uint32(1), KeyFrameInterval: uint16(1), WatermarkEnabled: spectest.Ptr(true), OsdEnabled: spectest.Ptr(true)})
-	spectest.RoundTripCommand(t, Definition, CmdVideoStreamAllocateResponse, spec.Response, VideoStreamAllocateResponse{VideoStreamId: uint16(1)})
-	spectest.RoundTripCommand(t, Definition, CmdVideoStreamModify, spec.Request, VideoStreamModifyRequest{VideoStreamId: uint16(1), WatermarkEnabled: spectest.Ptr(true), OsdEnabled: spectest.Ptr(true)})
-	spectest.RoundTripCommand(t, Definition, CmdVideoStreamDeallocate, spec.Request, VideoStreamDeallocateRequest{VideoStreamId: uint16(1)})
-	spectest.RoundTripCommand(t, Definition, CmdSnapshotStreamAllocate, spec.Request, SnapshotStreamAllocateRequest{ImageCodec: ImageCodecEnum(0), MaxFrameRate: uint16(1), MinResolution: VideoResolutionStruct{Width: uint16(1), Height: uint16(1)}, MaxResolution: VideoResolutionStruct{Width: uint16(1), Height: uint16(1)}, Quality: uint8(1), WatermarkEnabled: spectest.Ptr(true), OsdEnabled: spectest.Ptr(true)})
-	spectest.RoundTripCommand(t, Definition, CmdSnapshotStreamAllocateResponse, spec.Response, SnapshotStreamAllocateResponse{SnapshotStreamId: uint16(1)})
-	spectest.RoundTripCommand(t, Definition, CmdSnapshotStreamModify, spec.Request, SnapshotStreamModifyRequest{SnapshotStreamId: uint16(1), WatermarkEnabled: spectest.Ptr(true), OsdEnabled: spectest.Ptr(true)})
-	spectest.RoundTripCommand(t, Definition, CmdSnapshotStreamDeallocate, spec.Request, SnapshotStreamDeallocateRequest{SnapshotStreamId: uint16(1)})
-	spectest.RoundTripCommand(t, Definition, CmdSetStreamPriorities, spec.Request, SetStreamPrioritiesRequest{StreamPriorities: []StreamUsageEnum{StreamUsageEnum(0)}})
-	spectest.RoundTripCommand(t, Definition, CmdCaptureSnapshot, spec.Request, CaptureSnapshotRequest{SnapshotStreamId: spec.ValueOf(uint16(1)), RequestedResolution: VideoResolutionStruct{Width: uint16(1), Height: uint16(1)}})
-	spectest.RoundTripCommand(t, Definition, CmdCaptureSnapshotResponse, spec.Response, CaptureSnapshotResponse{Data: []byte{1}, ImageCodec: ImageCodecEnum(0), Resolution: VideoResolutionStruct{Width: uint16(1), Height: uint16(1)}})
-	spectest.RoundTripAttribute(t, Definition, AttrVideoSensorParams, VideoSensorParamsStruct{SensorWidth: uint16(64), SensorHeight: uint16(64), MaxFps: uint16(1), MaxHdrfps: spectest.Ptr(uint16(1))})
-	spectest.RoundTripAttribute(t, Definition, AttrMinViewportResolution, VideoResolutionStruct{Width: uint16(1), Height: uint16(1)})
-	spectest.RoundTripAttribute(t, Definition, AttrRateDistortionTradeOffPoints, spec.List[RateDistortionTradeOffPointsStruct]([]RateDistortionTradeOffPointsStruct{RateDistortionTradeOffPointsStruct{Codec: VideoCodecEnum(0), Resolution: VideoResolutionStruct{Width: uint16(1), Height: uint16(1)}, MinBitRate: uint32(1)}}))
-	spectest.RoundTripAttribute(t, Definition, AttrMicrophoneCapabilities, AudioCapabilitiesStruct{MaxNumberOfChannels: uint8(1), SupportedCodecs: []AudioCodecEnum{AudioCodecEnum(0)}, SupportedSampleRates: []uint32{uint32(1)}, SupportedBitDepths: []uint8{uint8(1)}})
-	spectest.RoundTripAttribute(t, Definition, AttrSpeakerCapabilities, AudioCapabilitiesStruct{MaxNumberOfChannels: uint8(1), SupportedCodecs: []AudioCodecEnum{AudioCodecEnum(0)}, SupportedSampleRates: []uint32{uint32(1)}, SupportedBitDepths: []uint8{uint8(1)}})
-	spectest.RoundTripAttribute(t, Definition, AttrSnapshotCapabilities, spec.List[SnapshotCapabilitiesStruct]([]SnapshotCapabilitiesStruct{SnapshotCapabilitiesStruct{Resolution: VideoResolutionStruct{Width: uint16(1), Height: uint16(1)}, MaxFrameRate: uint16(1), ImageCodec: ImageCodecEnum(0), RequiresEncodedPixels: true, RequiresHardwareEncoder: spectest.Ptr(true)}}))
-	spectest.RoundTripAttribute(t, Definition, AttrAllocatedVideoStreams, spec.List[VideoStreamStruct]([]VideoStreamStruct{VideoStreamStruct{VideoStreamId: uint16(1), StreamUsage: StreamUsageEnum(0), VideoCodec: VideoCodecEnum(0), MinFrameRate: uint16(1), MaxFrameRate: uint16(1), MinResolution: VideoResolutionStruct{Width: uint16(1), Height: uint16(1)}, MaxResolution: VideoResolutionStruct{Width: uint16(1), Height: uint16(1)}, MinBitRate: uint32(1), MaxBitRate: uint32(1), KeyFrameInterval: uint16(1), WatermarkEnabled: spectest.Ptr(true), OsdEnabled: spectest.Ptr(true), ReferenceCount: uint8(1)}}))
-	spectest.RoundTripAttribute(t, Definition, AttrAllocatedAudioStreams, spec.List[AudioStreamStruct]([]AudioStreamStruct{AudioStreamStruct{AudioStreamId: uint16(1), StreamUsage: StreamUsageEnum(0), AudioCodec: AudioCodecEnum(0), ChannelCount: uint8(1), SampleRate: uint32(1), BitRate: uint32(1), BitDepth: uint8(1), ReferenceCount: uint8(1)}}))
-	spectest.RoundTripAttribute(t, Definition, AttrAllocatedSnapshotStreams, spec.List[SnapshotStreamStruct]([]SnapshotStreamStruct{SnapshotStreamStruct{SnapshotStreamId: uint16(1), ImageCodec: ImageCodecEnum(0), FrameRate: uint16(1), MinResolution: VideoResolutionStruct{Width: uint16(1), Height: uint16(1)}, MaxResolution: VideoResolutionStruct{Width: uint16(1), Height: uint16(1)}, Quality: uint8(1), ReferenceCount: uint8(1), EncodedPixels: true, HardwareEncoder: true, WatermarkEnabled: spectest.Ptr(true), OsdEnabled: spectest.Ptr(true)}}))
-	spectest.RoundTripAttribute(t, Definition, AttrViewport, ViewportStruct{X1: uint16(1), Y1: uint16(1), X2: uint16(1), Y2: uint16(1)})
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.RoundTrip(t, AudioCapabilitiesStruct{MaxNumberOfChannels: uint8(1), SupportedCodecs: []AudioCodecEnum{AudioCodecEnum(0)}, SupportedSampleRates: []uint32{uint32(1)}, SupportedBitDepths: []uint8{uint8(1)}}, spec.DecodeStruct[AudioCapabilitiesStruct])
+		spectest.RoundTrip(t, AudioStreamStruct{AudioStreamId: uint16(1), StreamUsage: StreamUsageEnum(0), AudioCodec: AudioCodecEnum(0), ChannelCount: uint8(1), SampleRate: uint32(1), BitRate: uint32(1), BitDepth: uint8(1), ReferenceCount: uint8(1)}, spec.DecodeStruct[AudioStreamStruct])
+		spectest.RoundTrip(t, AVMetadataStruct{UtcTime: spec.ValueOf(uint64(1)), MotionZonesActive: spectest.Ptr([]uint16{uint16(1)}), BlackAndWhiteActive: spectest.Ptr(true), UserDefined: spectest.Ptr([]byte{1})}, spec.DecodeStruct[AVMetadataStruct])
+		spectest.RoundTrip(t, RateDistortionTradeOffPointsStruct{Codec: VideoCodecEnum(0), Resolution: VideoResolutionStruct{Width: uint16(1), Height: uint16(1)}, MinBitRate: uint32(1)}, spec.DecodeStruct[RateDistortionTradeOffPointsStruct])
+		spectest.RoundTrip(t, VideoResolutionStruct{Width: uint16(1), Height: uint16(1)}, spec.DecodeStruct[VideoResolutionStruct])
+		spectest.RoundTrip(t, SnapshotCapabilitiesStruct{Resolution: VideoResolutionStruct{Width: uint16(1), Height: uint16(1)}, MaxFrameRate: uint16(1), ImageCodec: ImageCodecEnum(0), RequiresEncodedPixels: true, RequiresHardwareEncoder: spectest.Ptr(true)}, spec.DecodeStruct[SnapshotCapabilitiesStruct])
+		spectest.RoundTrip(t, SnapshotStreamStruct{SnapshotStreamId: uint16(1), ImageCodec: ImageCodecEnum(0), FrameRate: uint16(1), MinResolution: VideoResolutionStruct{Width: uint16(1), Height: uint16(1)}, MaxResolution: VideoResolutionStruct{Width: uint16(1), Height: uint16(1)}, Quality: uint8(1), ReferenceCount: uint8(1), EncodedPixels: true, HardwareEncoder: true, WatermarkEnabled: spectest.Ptr(true), OsdEnabled: spectest.Ptr(true)}, spec.DecodeStruct[SnapshotStreamStruct])
+		spectest.RoundTrip(t, VideoSensorParamsStruct{SensorWidth: uint16(64), SensorHeight: uint16(64), MaxFps: uint16(1), MaxHdrfps: spectest.Ptr(uint16(1))}, spec.DecodeStruct[VideoSensorParamsStruct])
+		spectest.RoundTrip(t, VideoStreamStruct{VideoStreamId: uint16(1), StreamUsage: StreamUsageEnum(0), VideoCodec: VideoCodecEnum(0), MinFrameRate: uint16(1), MaxFrameRate: uint16(1), MinResolution: VideoResolutionStruct{Width: uint16(1), Height: uint16(1)}, MaxResolution: VideoResolutionStruct{Width: uint16(1), Height: uint16(1)}, MinBitRate: uint32(1), MaxBitRate: uint32(1), KeyFrameInterval: uint16(1), WatermarkEnabled: spectest.Ptr(true), OsdEnabled: spectest.Ptr(true), ReferenceCount: uint8(1)}, spec.DecodeStruct[VideoStreamStruct])
+		spectest.RoundTrip(t, ViewportStruct{X1: uint16(1), Y1: uint16(1), X2: uint16(1), Y2: uint16(1)}, spec.DecodeStruct[ViewportStruct])
+		spectest.RoundTripCommand(t, Definition(p), CmdAudioStreamAllocate, spec.Request, AudioStreamAllocateRequest{StreamUsage: StreamUsageEnum(0), AudioCodec: AudioCodecEnum(0), ChannelCount: uint8(1), SampleRate: uint32(1), BitRate: uint32(1), BitDepth: uint8(1)})
+		spectest.RoundTripCommand(t, Definition(p), CmdAudioStreamAllocateResponse, spec.Response, AudioStreamAllocateResponse{AudioStreamId: uint16(1)})
+		spectest.RoundTripCommand(t, Definition(p), CmdAudioStreamDeallocate, spec.Request, AudioStreamDeallocateRequest{AudioStreamId: uint16(1)})
+		spectest.RoundTripCommand(t, Definition(p), CmdVideoStreamAllocate, spec.Request, VideoStreamAllocateRequest{StreamUsage: StreamUsageEnum(0), VideoCodec: VideoCodecEnum(0), MinFrameRate: uint16(1), MaxFrameRate: uint16(1), MinResolution: VideoResolutionStruct{Width: uint16(1), Height: uint16(1)}, MaxResolution: VideoResolutionStruct{Width: uint16(1), Height: uint16(1)}, MinBitRate: uint32(1), MaxBitRate: uint32(1), KeyFrameInterval: uint16(1), WatermarkEnabled: spectest.Ptr(true), OsdEnabled: spectest.Ptr(true)})
+		spectest.RoundTripCommand(t, Definition(p), CmdVideoStreamAllocateResponse, spec.Response, VideoStreamAllocateResponse{VideoStreamId: uint16(1)})
+		spectest.RoundTripCommand(t, Definition(p), CmdVideoStreamModify, spec.Request, VideoStreamModifyRequest{VideoStreamId: uint16(1), WatermarkEnabled: spectest.Ptr(true), OsdEnabled: spectest.Ptr(true)})
+		spectest.RoundTripCommand(t, Definition(p), CmdVideoStreamDeallocate, spec.Request, VideoStreamDeallocateRequest{VideoStreamId: uint16(1)})
+		spectest.RoundTripCommand(t, Definition(p), CmdSnapshotStreamAllocate, spec.Request, SnapshotStreamAllocateRequest{ImageCodec: ImageCodecEnum(0), MaxFrameRate: uint16(1), MinResolution: VideoResolutionStruct{Width: uint16(1), Height: uint16(1)}, MaxResolution: VideoResolutionStruct{Width: uint16(1), Height: uint16(1)}, Quality: uint8(1), WatermarkEnabled: spectest.Ptr(true), OsdEnabled: spectest.Ptr(true)})
+		spectest.RoundTripCommand(t, Definition(p), CmdSnapshotStreamAllocateResponse, spec.Response, SnapshotStreamAllocateResponse{SnapshotStreamId: uint16(1)})
+		spectest.RoundTripCommand(t, Definition(p), CmdSnapshotStreamModify, spec.Request, SnapshotStreamModifyRequest{SnapshotStreamId: uint16(1), WatermarkEnabled: spectest.Ptr(true), OsdEnabled: spectest.Ptr(true)})
+		spectest.RoundTripCommand(t, Definition(p), CmdSnapshotStreamDeallocate, spec.Request, SnapshotStreamDeallocateRequest{SnapshotStreamId: uint16(1)})
+		spectest.RoundTripCommand(t, Definition(p), CmdSetStreamPriorities, spec.Request, SetStreamPrioritiesRequest{StreamPriorities: []StreamUsageEnum{StreamUsageEnum(0)}})
+		spectest.RoundTripCommand(t, Definition(p), CmdCaptureSnapshot, spec.Request, CaptureSnapshotRequest{SnapshotStreamId: spec.ValueOf(uint16(1)), RequestedResolution: VideoResolutionStruct{Width: uint16(1), Height: uint16(1)}})
+		spectest.RoundTripCommand(t, Definition(p), CmdCaptureSnapshotResponse, spec.Response, CaptureSnapshotResponse{Data: []byte{1}, ImageCodec: ImageCodecEnum(0), Resolution: VideoResolutionStruct{Width: uint16(1), Height: uint16(1)}})
+		spectest.RoundTripAttribute(t, Definition(p), AttrVideoSensorParams, VideoSensorParamsStruct{SensorWidth: uint16(64), SensorHeight: uint16(64), MaxFps: uint16(1), MaxHdrfps: spectest.Ptr(uint16(1))})
+		spectest.RoundTripAttribute(t, Definition(p), AttrMinViewportResolution, VideoResolutionStruct{Width: uint16(1), Height: uint16(1)})
+		spectest.RoundTripAttribute(t, Definition(p), AttrRateDistortionTradeOffPoints, spec.List[RateDistortionTradeOffPointsStruct]([]RateDistortionTradeOffPointsStruct{RateDistortionTradeOffPointsStruct{Codec: VideoCodecEnum(0), Resolution: VideoResolutionStruct{Width: uint16(1), Height: uint16(1)}, MinBitRate: uint32(1)}}))
+		spectest.RoundTripAttribute(t, Definition(p), AttrMicrophoneCapabilities, AudioCapabilitiesStruct{MaxNumberOfChannels: uint8(1), SupportedCodecs: []AudioCodecEnum{AudioCodecEnum(0)}, SupportedSampleRates: []uint32{uint32(1)}, SupportedBitDepths: []uint8{uint8(1)}})
+		spectest.RoundTripAttribute(t, Definition(p), AttrSpeakerCapabilities, AudioCapabilitiesStruct{MaxNumberOfChannels: uint8(1), SupportedCodecs: []AudioCodecEnum{AudioCodecEnum(0)}, SupportedSampleRates: []uint32{uint32(1)}, SupportedBitDepths: []uint8{uint8(1)}})
+		spectest.RoundTripAttribute(t, Definition(p), AttrSnapshotCapabilities, spec.List[SnapshotCapabilitiesStruct]([]SnapshotCapabilitiesStruct{SnapshotCapabilitiesStruct{Resolution: VideoResolutionStruct{Width: uint16(1), Height: uint16(1)}, MaxFrameRate: uint16(1), ImageCodec: ImageCodecEnum(0), RequiresEncodedPixels: true, RequiresHardwareEncoder: spectest.Ptr(true)}}))
+		spectest.RoundTripAttribute(t, Definition(p), AttrAllocatedVideoStreams, spec.List[VideoStreamStruct]([]VideoStreamStruct{VideoStreamStruct{VideoStreamId: uint16(1), StreamUsage: StreamUsageEnum(0), VideoCodec: VideoCodecEnum(0), MinFrameRate: uint16(1), MaxFrameRate: uint16(1), MinResolution: VideoResolutionStruct{Width: uint16(1), Height: uint16(1)}, MaxResolution: VideoResolutionStruct{Width: uint16(1), Height: uint16(1)}, MinBitRate: uint32(1), MaxBitRate: uint32(1), KeyFrameInterval: uint16(1), WatermarkEnabled: spectest.Ptr(true), OsdEnabled: spectest.Ptr(true), ReferenceCount: uint8(1)}}))
+		spectest.RoundTripAttribute(t, Definition(p), AttrAllocatedAudioStreams, spec.List[AudioStreamStruct]([]AudioStreamStruct{AudioStreamStruct{AudioStreamId: uint16(1), StreamUsage: StreamUsageEnum(0), AudioCodec: AudioCodecEnum(0), ChannelCount: uint8(1), SampleRate: uint32(1), BitRate: uint32(1), BitDepth: uint8(1), ReferenceCount: uint8(1)}}))
+		spectest.RoundTripAttribute(t, Definition(p), AttrAllocatedSnapshotStreams, spec.List[SnapshotStreamStruct]([]SnapshotStreamStruct{SnapshotStreamStruct{SnapshotStreamId: uint16(1), ImageCodec: ImageCodecEnum(0), FrameRate: uint16(1), MinResolution: VideoResolutionStruct{Width: uint16(1), Height: uint16(1)}, MaxResolution: VideoResolutionStruct{Width: uint16(1), Height: uint16(1)}, Quality: uint8(1), ReferenceCount: uint8(1), EncodedPixels: true, HardwareEncoder: true, WatermarkEnabled: spectest.Ptr(true), OsdEnabled: spectest.Ptr(true)}}))
+		spectest.RoundTripAttribute(t, Definition(p), AttrViewport, ViewportStruct{X1: uint16(1), Y1: uint16(1), X2: uint16(1), Y2: uint16(1)})
+	}
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -116,7 +134,7 @@ func TestTypedServer(t *testing.T) {
 	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
 		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
-	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +143,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("the typed server does not hold its server")
 	}
 	// A server of another cluster is refused, never typed as this one.
-	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -237,7 +255,7 @@ func TestTypedServer(t *testing.T) {
 	stored := sample.AttributeValues()
 	var device State
 	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
-	peer, absent := StateFrom(spectest.WireValues(t, stored))
+	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.7")), stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
 	// FromAttributeValues reads but does not store fails here.

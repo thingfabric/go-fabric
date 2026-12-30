@@ -10,6 +10,7 @@ import (
 
 	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // lateFaultHost is a fault port whose faults change while the server
@@ -34,7 +35,7 @@ func TestGeneralDiagnosticsFaultsChangedWhileAttaching(t *testing.T) {
 	t.Parallel()
 	sensor := uint8(gendiagdef.HardwareFaultSensor)
 	host := &lateFaultHost{late: contract.Faults{Hardware: []uint8{sensor}}}
-	g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot, Faults: host}))
+	g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{Version: versiontest.Profile(), BootReason: gendiagdef.BootReasonPowerOnReboot, Faults: host}))
 	t.Cleanup(g.Stop)
 	settle(t, g)
 	if got := readFaults(t, g, gendiagAttrActiveHardwareFaults); !slices.Equal(got, []uint8{sensor}) {

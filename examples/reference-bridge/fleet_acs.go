@@ -14,6 +14,7 @@ import (
 	acsdef "thingfabric.dev/go-fabric/cluster/spec/ambientcontextsensing"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // demoAmbient is the AmbientContextSensing of the hall motion sensor
@@ -64,8 +65,9 @@ func ambientSupported() []acsdef.Semtag {
 	}
 }
 
-func newDemoAmbient() (*demoAmbient, error) {
+func newDemoAmbient(v surface.Version) (*demoAmbient, error) {
 	srv, err := sensing.NewAmbientContext(sensing.AmbientContextConfig{
+		Version: matterProfile(v),
 		Features: acsdef.FeatureHumanActivity | acsdef.FeatureObjectCounting |
 			acsdef.FeatureObjectIdentification | acsdef.FeatureSoundIdentification,
 		ServeObjectCount: true,

@@ -14,6 +14,7 @@ import (
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -39,7 +40,7 @@ func TestReportAssemblyIsBounded(t *testing.T) {
 		value := bytes.Repeat([]byte{0xA5}, 1000)
 		chunk := encode(t, func(e *tlv.Encoder) {
 			im.ReportData{MoreChunkedMessages: true, Reports: []im.AttributeReport{{Path: path, Value: im.AttributeValue{Value: value}}}}.
-				MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
+				MarshalTLV(e, versiontest.IM(), func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 					e.PutOctets(tag, v.Value.([]byte))
 					return nil
 				})
@@ -133,7 +134,7 @@ func TestReportBoundCountsDecodedElements(t *testing.T) {
 		const elements = 1000
 		chunk := encode(t, func(e *tlv.Encoder) {
 			im.ReportData{MoreChunkedMessages: true, Reports: []im.AttributeReport{{Path: path, Value: im.AttributeValue{Value: struct{}{}}}}}.
-				MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, _ im.AttributeValue) error { nullsArray(e, tag, elements); return nil })
+				MarshalTLV(e, versiontest.IM(), func(e *tlv.Encoder, tag tlv.Tag, _ im.AttributeValue) error { nullsArray(e, tag, elements); return nil })
 		})
 		// Every chunk holds more than elements × 100 heap bytes once decoded.
 		admitted := interaction.MaxAssemblyBytesPerSession / (elements * 100)
@@ -170,7 +171,7 @@ func TestInvokeBoundCountsDecodedElements(t *testing.T) {
 		respPath := im.ConcreteCommandPath{Endpoint: armPath.Endpoint, Cluster: armPath.Cluster, Command: 1}
 		chunk := encode(t, func(e *tlv.Encoder) {
 			im.InvokeResponse{MoreChunkedMessages: true, Responses: []im.InvokeResponseEntry{{Path: respPath, Response: struct{}{}, HasResponse: true}}}.
-				MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, _ any) {
+				MarshalTLV(e, versiontest.IM(), func(e *tlv.Encoder, tag tlv.Tag, _ any) {
 					e.StartStruct(tag)
 					nullsArray(e, tlv.ContextTag(0), elements)
 					_ = e.EndContainer()

@@ -9,6 +9,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/media"
 	targetdef "thingfabric.dev/go-fabric/cluster/spec/targetnavigator"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestMediaServersStayEndpointReceivers: the servers that embed a
@@ -18,16 +19,17 @@ import (
 // the endpoint too.
 func TestMediaServersStayEndpointReceivers(t *testing.T) {
 	t.Parallel()
-	login, err := media.NewAccountLogin(media.AccountLoginConfig{Port: &login{}})
+	login, err := media.NewAccountLogin(media.AccountLoginConfig{Version: versiontest.Profile(), Port: &login{}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	control, err := media.NewContentControl(media.ContentControlConfig{Port: &onOffParental{}})
+	control, err := media.NewContentControl(media.ContentControlConfig{Version: versiontest.Profile(), Port: &onOffParental{}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	targets, err := media.NewTargets(media.TargetsConfig{
-		Port: targets{}, Initial: targetdef.State{TargetList: []targetdef.TargetInfoStruct{{Identifier: 1, Name: "home"}}, CurrentTarget: 0xFF},
+		Version: versiontest.Profile(),
+		Port:    targets{}, Initial: targetdef.State{TargetList: []targetdef.TargetInfoStruct{{Identifier: 1, Name: "home"}}, CurrentTarget: 0xFF},
 	})
 	if err != nil {
 		t.Fatal(err)

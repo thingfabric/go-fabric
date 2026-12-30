@@ -8,6 +8,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestFailedUpdateCountIsOneStep: the count of a subscription's failed
@@ -25,7 +27,7 @@ func TestFailedUpdateCountIsOneStep(t *testing.T) {
 	)
 	errSend := errors.New("send failed")
 	for round := range rounds {
-		b := &Bridge{}
+		b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 		sub := b.plantTarget(subID, subTarget{})
 		b.setFailedUpdates(subID, 1)
 
@@ -65,7 +67,7 @@ func TestFailedUpdateCountDoesNotOutliveItsSubscription(t *testing.T) {
 
 	t.Run("a failure after the release", func(t *testing.T) {
 		t.Parallel()
-		b := &Bridge{}
+		b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 		sub := b.plantTarget(subID, subTarget{})
 		_ = b.subscriptionManagerLocked().Close(subID)
 		b.noteSubscriptionSendError(sub, "report", errSend)
@@ -77,7 +79,7 @@ func TestFailedUpdateCountDoesNotOutliveItsSubscription(t *testing.T) {
 	t.Run("a failure beside the one that reaps", func(t *testing.T) {
 		t.Parallel()
 		for round := range 2000 {
-			b := &Bridge{}
+			b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 			sub := b.plantTarget(subID, subTarget{})
 			b.setFailedUpdates(subID, sendErrorRetryLimit)
 			start := make(chan struct{})

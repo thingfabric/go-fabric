@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // triggerServer is a cluster server that takes the triggers in codes and
@@ -22,6 +23,10 @@ type triggerServer struct {
 	name  string
 	codes map[uint64]bool
 	seen  *[]string
+}
+
+func (triggerServer) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{ID: 0xFFF1_FC02}
 }
 
 func (s triggerServer) HandleTestEventTrigger(_ context.Context, trigger uint64) error {
@@ -34,6 +39,10 @@ func (s triggerServer) HandleTestEventTrigger(_ context.Context, trigger uint64)
 
 // plainServer is a cluster server without test event triggers.
 type plainServer struct{ contract.ClusterServer }
+
+func (plainServer) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{ID: 0xFFF1_FC01}
+}
 
 // TestNodeTestEventTriggersDispatch: the node offers a trigger to the
 // topology's servers, endpoint by endpoint, then to the host's handlers,
@@ -51,13 +60,13 @@ func TestNodeTestEventTriggersDispatch(t *testing.T) {
 		return triggerServer{name: name, codes: m, seen: &seen}
 	}
 	ep := func(id uint16, servers ...contract.ClusterServer) *endpoint.Endpoint {
-		e := &endpoint.Endpoint{ID: datatype.EndpointNumber(id)}
+		e := &endpoint.Endpoint{Version: versiontest.Profile(), ID: datatype.EndpointNumber(id)}
 		e.PublishClusterServers(servers)
 		return e
 	}
 	// Out of number order, with a nil entry: the dispatcher sorts and
 	// skips it.
-	topo := &endpoint.Topology{Endpoints: []*endpoint.Endpoint{
+	topo := &endpoint.Topology{Version: versiontest.Profile(), Endpoints: []*endpoint.Endpoint{
 		ep(0, plainServer{}),
 		ep(5, srv("ep5", 0x10, 0x20)),
 		nil,
@@ -129,6 +138,7 @@ func TestDGGEN23(t *testing.T) {
 	t.Parallel()
 	key := []byte{0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff}
 	g, err := mattercore.NewGeneralDiagnostics(mattercore.GeneralDiagnosticsConfig{
+		Version:       versiontest.Profile(),
 		BootReason:    gendiagdef.BootReasonPowerOnReboot,
 		TestEnableKey: key,
 		TestEventTriggers: nodeTestEventTriggers{

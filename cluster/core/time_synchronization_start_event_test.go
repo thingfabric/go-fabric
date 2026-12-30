@@ -17,6 +17,7 @@ import (
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -97,7 +98,7 @@ func TestTimeSyncStartReportsAnEmptyDSTList(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			_, rec, changes := tsStarted(t, core.TimeSynchronizationConfig{Features: tc.features, Store: tc.store}, tc.now)
+			_, rec, changes := tsStarted(t, core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tc.features, Store: tc.store}, tc.now)
 			ids, _ := rec.take()
 			if got := tsCount(ids, tsdef.EventDstTableEmpty); got != tc.want {
 				t.Errorf("DSTTableEmpty emitted %d times at MatterStart (events %v), want %d", got, ids, tc.want)
@@ -115,7 +116,7 @@ func TestTimeSyncStartReportsAnEmptyDSTList(t *testing.T) {
 func TestTimeSyncStartEventOncePerStart(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	srv, rec, _ := tsStarted(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone, Store: &tsSettings{}}, tsNow)
+	srv, rec, _ := tsStarted(t, core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tsdef.FeatureTimeZone, Store: &tsSettings{}}, tsNow)
 	if ids, _ := rec.take(); tsCount(ids, tsdef.EventDstTableEmpty) != 1 {
 		t.Fatalf("first MatterStart emitted %v, want one DSTTableEmpty", ids)
 	}
@@ -141,7 +142,7 @@ func TestTimeSyncStartEventOncePerStart(t *testing.T) {
 // DSTTableEmpty comes before the command's own event.
 func TestTimeSyncStartEventFirstOnFirstUse(t *testing.T) {
 	t.Parallel()
-	srv, err := core.NewTimeSynchronization(core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone | tsdef.FeatureTimeSyncClient, Store: &tsSettings{}, Clock: clocktest.New(tsNow)})
+	srv, err := core.NewTimeSynchronization(core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tsdef.FeatureTimeZone | tsdef.FeatureTimeSyncClient, Store: &tsSettings{}, Clock: clocktest.New(tsNow)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +165,7 @@ func TestTimeSyncStartEventFirstOnFirstUse(t *testing.T) {
 func TestTimeSyncStartKeepsAStoredValueThatDoesNotLoad(t *testing.T) {
 	t.Parallel()
 	st := &tsSettings{m: map[string]string{"timesync.dst_offset": "{"}}
-	_, rec, _ := tsStarted(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone, Store: st}, tsNow)
+	_, rec, _ := tsStarted(t, core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tsdef.FeatureTimeZone, Store: st}, tsNow)
 	if ids, _ := rec.take(); tsCount(ids, tsdef.EventDstTableEmpty) != 1 {
 		t.Fatalf("MatterStart emitted %v, want one DSTTableEmpty", ids)
 	}

@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // requestorACLSite is a node store of two fabrics and a start of a node
@@ -54,7 +55,7 @@ func (s *requestorACLSite) start(rc *node.WebRTCRequestorConfig) *node.Node {
 	cfg := s.cfg()
 	cfg.WebRTCRequestor = rc
 	n := newNode(s.t, cfg)
-	ctl, err := device.NewCameraController(context.Background(), device.Options{StableKey: endpoint.StringKey("ctl:1"), Name: "ctl"})
+	ctl, err := device.NewCameraController(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("ctl:1"), Name: "ctl"})
 	if err != nil {
 		s.t.Fatal(err)
 	}
@@ -170,7 +171,7 @@ func TestWebRTCRequestorACLOnEndpointAddedAfterStart(t *testing.T) {
 	if got := s.holding(); len(got) != 0 {
 		t.Fatalf("before the controller is added fabrics %v hold the requestor's entry, want none", got)
 	}
-	ctl, err := device.NewCameraController(context.Background(), device.Options{StableKey: endpoint.StringKey("ctl:1"), Name: "ctl"})
+	ctl, err := device.NewCameraController(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("ctl:1"), Name: "ctl"})
 	if err != nil {
 		t.Fatal(err)
 	}

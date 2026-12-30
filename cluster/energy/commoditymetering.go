@@ -12,11 +12,13 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 
 	commtr "thingfabric.dev/go-fabric/cluster/spec/commoditymetering"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -46,7 +48,11 @@ var (
 )
 
 // CommodityMeteringConfig carries the construction parameters.
-type CommodityMeteringConfig struct{}
+type CommodityMeteringConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
+}
 
 // CommodityMeteringServer is the CommodityMetering server: the generated
 // server, which serves the four read-only attributes, with chip's setter
@@ -68,7 +74,10 @@ type CommodityMeteringServer struct {
 // NewCommodityMetering builds a CommodityMetering server. Every attribute
 // starts null, as chip's cluster has them (CommodityMeteringCluster.h:72-75).
 func NewCommodityMetering(cfg CommodityMeteringConfig) (*CommodityMeteringServer, error) {
-	srv, err := specserver.New(commtr.Definition, specserver.Selection{}, specserver.Config{
+	if err := versiondef.Check(cfg.Version, "energy.CommodityMeteringConfig"); err != nil {
+		return nil, err
+	}
+	srv, err := specserver.New(commtr.Definition(cfg.Version), specserver.Selection{}, specserver.Config{
 		Initial: map[datatype.AttributeID]any{
 			commtr.AttrMeteredQuantity:          nil,
 			commtr.AttrMeteredQuantityTimestamp: nil,

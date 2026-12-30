@@ -15,7 +15,9 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestTagListOverTheWire: a bridged plug built with device.Options.Tags
@@ -31,6 +33,7 @@ func TestTagListOverTheWire(t *testing.T) {
 	label, own := spec.ValueOf("Left"), spec.ValueOf("Own")
 	fixed := []fixedlabeldef.LabelStruct{{Label: "room", Value: "hall"}}
 	plug, err := device.NewOnOffPlugInUnit(context.Background(), device.Options{
+		Surface:   surface.Policies{Version: surface.Matter16},
 		StableKey: device.StringKey("plug"), Name: "Plug",
 		Tags: []device.SemanticTag{
 			{MfgCode: spec.Nullable[datatype.VendorID]{Null: true}, NamespaceId: 7, Tag: 1, Label: &label},
@@ -68,7 +71,7 @@ func TestTagListOverTheWire(t *testing.T) {
 		if !ok {
 			t.Fatalf("0x%04X/%d: not in the image", c.cluster, c.attr)
 		}
-		got, err := client.DecodeJSON(client.AttributeField(c.cluster, c.attr), v, client.NameBased)
+		got, err := client.DecodeJSON(client.AttributeField(versiontest.Profile(), c.cluster, c.attr), v, client.NameBased)
 		if err != nil {
 			t.Fatal(err)
 		}

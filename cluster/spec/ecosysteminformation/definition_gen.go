@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package ecosysteminformation
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0750
 	Name                         = "EcosystemInformation"
-	Revision  uint16             = 1
 )
 
 // Attribute ids.
@@ -55,11 +55,15 @@ func (v *DeviceTypeStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// DeviceTypeStructDef describes DeviceTypeStruct.
-var DeviceTypeStructDef = &spec.Struct{Name: "DeviceTypeStruct", Fields: []spec.Field{
+var defDeviceTypeStruct = &spec.Struct{Name: "DeviceTypeStruct", Fields: []spec.Field{
 	{ID: 0, Name: "DeviceType", Type: spec.Type{Name: "devtype-id", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "Revision", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 }}
+
+// DeviceTypeStructDef describes DeviceTypeStruct in the Matter version of p.
+func DeviceTypeStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defDeviceTypeStruct, defDeviceTypeStruct)
+}
 
 // EcosystemDeviceStruct is the EcosystemDeviceStruct struct.
 type EcosystemDeviceStruct struct {
@@ -153,17 +157,21 @@ func (v EcosystemDeviceStruct) Clone() EcosystemDeviceStruct {
 	return c
 }
 
-// EcosystemDeviceStructDef describes EcosystemDeviceStruct.
-var EcosystemDeviceStructDef = &spec.Struct{Name: "EcosystemDeviceStruct", Fields: []spec.Field{
+var defEcosystemDeviceStruct = &spec.Struct{Name: "EcosystemDeviceStruct", Fields: []spec.Field{
 	{ID: 0, Name: "DeviceName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}, FabricSensitive: true},
 	{ID: 1, Name: "DeviceNameLastEdit", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "DeviceName", Op: schema.ConfName, Name: "DeviceName"}, FabricSensitive: true, Default: spec.NumberDefault(0)},
 	{ID: 2, Name: "BridgedEndpoint", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "desc", Op: schema.ConfDesc}, Constraint: spec.Constraint{Text: "desc", Desc: true}, FabricSensitive: true},
 	{ID: 3, Name: "OriginalEndpoint", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "desc", Op: schema.ConfDesc}, Constraint: spec.Constraint{Text: "desc", Desc: true}, FabricSensitive: true},
-	{ID: 4, Name: "DeviceTypes", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DeviceTypeStruct", Kind: spec.KindStruct, Struct: DeviceTypeStructDef}, FabricSensitive: true}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}, FabricSensitive: true},
+	{ID: 4, Name: "DeviceTypes", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DeviceTypeStruct", Kind: spec.KindStruct, Struct: defDeviceTypeStruct}, FabricSensitive: true}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}, FabricSensitive: true},
 	{ID: 5, Name: "UniqueLocationIds", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "string", Kind: spec.KindString}, FabricSensitive: true}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 64[max 64]", Max: &spec.Bound{Int: 64}, Entry: &spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}}, FabricSensitive: true},
 	{ID: 6, Name: "UniqueLocationIdsLastEdit", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, FabricSensitive: true, Default: spec.NumberDefault(0)},
 	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 }}
+
+// EcosystemDeviceStructDef describes EcosystemDeviceStruct in the Matter version of p.
+func EcosystemDeviceStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defEcosystemDeviceStruct, defEcosystemDeviceStruct)
+}
 
 // EcosystemLocationStruct is the EcosystemLocationStruct struct.
 type EcosystemLocationStruct struct {
@@ -193,13 +201,17 @@ func (v *EcosystemLocationStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// EcosystemLocationStructDef describes EcosystemLocationStruct.
-var EcosystemLocationStructDef = &spec.Struct{Name: "EcosystemLocationStruct", Fields: []spec.Field{
+var defEcosystemLocationStruct = &spec.Struct{Name: "EcosystemLocationStruct", Fields: []spec.Field{
 	{ID: 0, Name: "UniqueLocationId", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}, FabricSensitive: true},
-	{ID: 1, Name: "LocationDescriptor", Type: spec.Type{Name: "locationdesc", Kind: spec.KindStruct, Struct: LocationdescDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, FabricSensitive: true},
+	{ID: 1, Name: "LocationDescriptor", Type: spec.Type{Name: "locationdesc", Kind: spec.KindStruct, Struct: defLocationdesc}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, FabricSensitive: true},
 	{ID: 2, Name: "LocationDescriptorLastEdit", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, FabricSensitive: true, Default: spec.NumberDefault(0)},
 	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 }}
+
+// EcosystemLocationStructDef describes EcosystemLocationStruct in the Matter version of p.
+func EcosystemLocationStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defEcosystemLocationStruct, defEcosystemLocationStruct)
+}
 
 // Locationdesc is the locationdesc struct.
 type Locationdesc struct {
@@ -226,12 +238,16 @@ func (v *Locationdesc) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// LocationdescDef describes locationdesc.
-var LocationdescDef = &spec.Struct{Name: "locationdesc", Fields: []spec.Field{
+var defLocationdesc = &spec.Struct{Name: "locationdesc", Fields: []spec.Field{
 	{ID: 0, Name: "LocationName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 128", Max: &spec.Bound{Int: 128}}},
 	{ID: 1, Name: "FloorNumber", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 	{ID: 2, Name: "AreaType", Type: spec.Type{Name: "tag", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 }}
+
+// LocationdescDef describes locationdesc in the Matter version of p.
+func LocationdescDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defLocationdesc, defLocationdesc)
+}
 
 func decodeAttrDeviceDirectory(n spec.Node) (any, error) {
 	v, err := spec.DecodeList(spec.DecodeStruct[EcosystemDeviceStruct])(n)
@@ -243,13 +259,12 @@ func decodeAttrLocationDirectory(n spec.Node) (any, error) {
 	return spec.List[EcosystemLocationStruct](v), err
 }
 
-// Definition is the EcosystemInformation cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 1,
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrDeviceDirectory, Name: "DeviceDirectory",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "EcosystemDeviceStruct", Kind: spec.KindStruct, Struct: EcosystemDeviceStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "EcosystemDeviceStruct", Kind: spec.KindStruct, Struct: defEcosystemDeviceStruct}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage, Fabric: spec.FabricScoped},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -257,7 +272,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrLocationDirectory, Name: "LocationDirectory",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "EcosystemLocationStruct", Kind: spec.KindStruct, Struct: EcosystemLocationStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "EcosystemLocationStruct", Kind: spec.KindStruct, Struct: defEcosystemLocationStruct}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage, Fabric: spec.FabricScoped},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -266,4 +281,19 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the EcosystemInformation cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		at = atV1_6
+	case "1.7":
+		at = atV1_7
+	}
+	return at
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

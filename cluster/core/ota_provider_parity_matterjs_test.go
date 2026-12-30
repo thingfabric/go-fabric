@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -29,10 +30,10 @@ import (
 // Operate access ("O").
 func TestParityMatterJS_OTAProviderDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckDefinition(t, provdef.Definition)
+	spectest.CheckDefinition(t, versiontest.Profile(), provdef.Definition(versiontest.Profile()))
 	f := newOTAFixture(t, nil)
-	if f.p.MatterDescribe().ID != 0x0029 || provdef.Revision != 1 {
-		t.Fatalf("cluster 0x%04X revision %d", f.p.MatterDescribe().ID, provdef.Revision)
+	if f.p.MatterDescribe().ID != 0x0029 || provdef.Definition(versiontest.Profile()).Revision != 1 {
+		t.Fatalf("cluster 0x%04X revision %d", f.p.MatterDescribe().ID, provdef.Definition(versiontest.Profile()).Revision)
 	}
 	if v, ok := f.p.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision); !ok || v != uint16(1) {
 		t.Fatalf("ClusterRevision %v %v", v, ok)
@@ -44,7 +45,7 @@ func TestParityMatterJS_OTAProviderDefinition(t *testing.T) {
 		t.Errorf("GeneratedCommandList %v", got)
 	}
 	for _, cmd := range []datatype.CommandID{provdef.CmdQueryImage, provdef.CmdApplyUpdateRequest, provdef.CmdNotifyUpdateApplied} {
-		c := provdef.Definition.Command(cmd, spec.Request)
+		c := provdef.Definition(versiontest.Profile()).Command(cmd, spec.Request)
 		if c == nil || c.Access.WritePrivilege() != datatype.PrivilegeOperate {
 			t.Errorf("command 0x%02X access %+v, want Operate", cmd, c)
 		}

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/internal/failsafetest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -32,7 +33,7 @@ func TestPASESessionWhoseFailSafeArmIsRefusedIsClosed(t *testing.T) {
 	)
 	salt := []byte("SPAKE2P Key Salt")
 	clk := clocktest.New(time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC))
-	gc, role := failsafetest.GeneralCommissioning(t, mattercore.GeneralCommissioningConfig{Clock: clk})
+	gc, role := failsafetest.GeneralCommissioning(t, mattercore.GeneralCommissioningConfig{Version: versiontest.Profile(), Clock: clk})
 	// The rollback ends every PASE session (the bridge wires its PASE
 	// close here): this closer names each PASE session the manager holds,
 	// the new one included, and leaves the close itself to the node.
@@ -59,7 +60,7 @@ func TestPASESessionWhoseFailSafeArmIsRefusedIsClosed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pa, err := buildPaseAdapterFromContext(ctx, sessions, &RootClusters{GeneralCommissioning: gc, failSafe: role.Control()}, vc, salt, iterations, nil)
+	pa, err := buildPaseAdapterFromContext(ctx, sessions, &RootClusters{GeneralCommissioning: gc, failSafe: role.Control()}, vc, salt, iterations, versiontestParameters())
 	if err != nil {
 		t.Fatal(err)
 	}

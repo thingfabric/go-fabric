@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/netwatch"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // The cases of matter.js packages/node/test/behaviors/general-diagnostics/
@@ -52,7 +53,7 @@ func (f *fakeInterfaces) addIPv6(addr string) {
 
 func networkInterfacesDevice(t *testing.T) (*GeneralDiagnostics, *fakeInterfaces, *clocktest.Fake) {
 	t.Helper()
-	return networkInterfacesDeviceWith(t, GeneralDiagnosticsConfig{})
+	return networkInterfacesDeviceWith(t, GeneralDiagnosticsConfig{Version: versiontest.Profile()})
 }
 
 // networkInterfacesDeviceWith is networkInterfacesDevice with cfg, its
@@ -152,7 +153,7 @@ func TestGeneralDiagnosticsNetworkInterfaces(t *testing.T) {
 
 	t.Run("the host disables the interface check", func(t *testing.T) {
 		t.Parallel()
-		g, ifaces, clk := networkInterfacesDeviceWith(t, GeneralDiagnosticsConfig{InterfaceCheckInterval: -1})
+		g, ifaces, clk := networkInterfacesDeviceWith(t, GeneralDiagnosticsConfig{Version: versiontest.Profile(), InterfaceCheckInterval: -1})
 		fired := false
 		defer g.OnAttributeChange(func(context.Context, contract.Change) { fired = true })()
 		ifaces.addIPv6("2001:db8::99")
@@ -179,7 +180,7 @@ func TestGeneralDiagnosticsNetworkInterfacesSelection(t *testing.T) {
 	}
 	read := func(t *testing.T, candidates spec.List[gendiagdef.NetworkInterface]) []string {
 		t.Helper()
-		g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot}))
+		g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{Version: versiontest.Profile(), BootReason: gendiagdef.BootReasonPowerOnReboot}))
 		g.interfaces = func() spec.List[gendiagdef.NetworkInterface] { return candidates }
 		v, ok := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), gendiagAttrNetworkInterfaces)
 		if !ok {
@@ -287,7 +288,7 @@ func TestGeneralDiagnosticsNetworkInterfacesTypeAndOperational(t *testing.T) {
 
 	t.Run("by default every entry is Ethernet and operational", func(t *testing.T) {
 		t.Parallel()
-		for _, e := range read(t, mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot}))) {
+		for _, e := range read(t, mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{Version: versiontest.Profile(), BootReason: gendiagdef.BootReasonPowerOnReboot}))) {
 			if e.Type != gendiagdef.InterfaceTypeEthernet || !e.IsOperational {
 				t.Errorf("%s: InterfaceType %d, IsOperational %v; want Ethernet, operational", e.Name, e.Type, e.IsOperational)
 			}
@@ -296,12 +297,13 @@ func TestGeneralDiagnosticsNetworkInterfacesTypeAndOperational(t *testing.T) {
 
 	t.Run("a Wi-Fi node restricted to one interface", func(t *testing.T) {
 		t.Parallel()
-		host := read(t, mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot})))
+		host := read(t, mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{Version: versiontest.Profile(), BootReason: gendiagdef.BootReasonPowerOnReboot})))
 		if len(host) == 0 {
 			t.Skip("the host has no interface NetworkInterfaces lists")
 		}
 		advertised := host[len(host)-1].Name
 		g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{
+			Version:    versiontest.Profile(),
 			BootReason: gendiagdef.BootReasonPowerOnReboot, NetworkInterfaceType: gendiagdef.InterfaceTypeWiFi, AdvertisedInterfaces: []string{advertised},
 		}))
 		list := read(t, g)

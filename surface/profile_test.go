@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/surface"
 	"thingfabric.dev/go-fabric/surface/surfacetest"
@@ -92,7 +93,7 @@ func TestElementPattern(t *testing.T) {
 // warning decision under apple-home, and removes nothing.
 func TestProfileWarnRow(t *testing.T) {
 	cands := append(candidates(), msch)
-	kept, ds, err := surface.Evaluate(cands, surface.Policies{Profiles: []string{"apple-home"}})
+	kept, ds, err := surface.Evaluate(cands, surface.Policies{Version: surface.Matter16, Profiles: []string{"apple-home"}})
 	if err != nil || len(kept) != len(cands) {
 		t.Fatalf("kept %d of %d: %v", len(kept), len(cands), err)
 	}
@@ -122,7 +123,7 @@ func TestProfileRemoveRule(t *testing.T) {
 		// Only a Reproduced rule removes: a Reported remove warns.
 		{Element: attr, Effect: surface.EffectRemove, Confidence: surface.Reported, Source: "s3", Reason: "r3"},
 	}}
-	p := surfacetest.WithProfiles(surface.Policies{}, prof)
+	p := surfacetest.WithProfiles(surface.Policies{Version: surface.Matter16}, prof)
 	if !slices.Equal(p.Profiles, []string{"synthetic"}) {
 		t.Fatalf("selected %v", p.Profiles)
 	}
@@ -154,24 +155,24 @@ func TestProfileRemoveRule(t *testing.T) {
 
 func TestProfileLevel(t *testing.T) {
 	levels := schema.Levels()
-	low, mid, pin := levels[0], levels[1], surface.PinLevel()
+	low, mid, pin := levels[0], levels[1], versiontest.Profile().Level()
 	a := surface.Profile{Name: "a", Level: low, Rules: []surface.ProfileRule{{Effect: surface.EffectLevel, Level: low, Confidence: surface.Reproduced, Source: "s", Reason: "r"}}}
 	a2 := surface.Profile{Name: "a2", Level: low}
 	b := surface.Profile{Name: "b", Level: mid}
 	plain := surface.Profile{Name: "plain"}
 
-	if p := (surface.Policies{}); p.EffectiveLevel() != pin || p.LevelOrigin().String() != "pin" {
+	if p := (surface.Policies{Version: surface.Matter16}); p.EffectiveLevel() != pin || p.LevelOrigin().String() != "pin" {
 		t.Fatalf("zero: %s %s", p.EffectiveLevel(), p.LevelOrigin())
 	}
-	p := surfacetest.WithProfiles(surface.Policies{}, a, plain)
+	p := surfacetest.WithProfiles(surface.Policies{Version: surface.Matter16}, a, plain)
 	if p.Validate() != nil || p.EffectiveLevel() != low || p.LevelOrigin().String() != "profile a" {
 		t.Fatalf("one profile: %v %s %s", p.Validate(), p.EffectiveLevel(), p.LevelOrigin())
 	}
-	p = surfacetest.WithProfiles(surface.Policies{}, a, a2)
+	p = surfacetest.WithProfiles(surface.Policies{Version: surface.Matter16}, a, a2)
 	if p.Validate() != nil || p.EffectiveLevel() != low || p.LevelOrigin().String() != "profile a, a2" {
 		t.Fatalf("two agreeing: %v %s %s", p.Validate(), p.EffectiveLevel(), p.LevelOrigin())
 	}
-	p = surfacetest.WithProfiles(surface.Policies{}, a, b)
+	p = surfacetest.WithProfiles(surface.Policies{Version: surface.Matter16}, a, b)
 	err := p.Validate()
 	if !errors.Is(err, surface.ErrProfileLevelConflict) || !strings.Contains(err.Error(), `"a"`) || !strings.Contains(err.Error(), `"b"`) {
 		t.Fatalf("conflict: %v", err)
@@ -182,66 +183,66 @@ func TestProfileLevel(t *testing.T) {
 	if p.EffectiveLevel() != pin || p.LevelOrigin().String() != "pin" {
 		t.Fatalf("conflict level: %s %s", p.EffectiveLevel(), p.LevelOrigin())
 	}
-	p = surfacetest.WithProfiles(surface.Policies{Level: pin}, a, b)
+	p = surfacetest.WithProfiles(surface.Policies{Version: surface.Matter16, Level: pin}, a, b)
 	if p.Validate() != nil || p.EffectiveLevel() != pin || p.LevelOrigin().String() != "explicit" {
 		t.Fatalf("explicit wins: %v %s %s", p.Validate(), p.EffectiveLevel(), p.LevelOrigin())
 	}
-	bad := surfacetest.WithProfiles(surface.Policies{}, surface.Profile{Name: "bad", Level: "0.9"})
+	bad := surfacetest.WithProfiles(surface.Policies{Version: surface.Matter16}, surface.Profile{Name: "bad", Level: "0.9"})
 	if err := bad.Validate(); !errors.Is(err, surface.ErrUnknownLevel) {
 		t.Fatalf("a profile's unknown level: %v", err)
 	}
-	rep := surfacetest.WithProfiles(surface.Policies{}, a).Report()
+	rep := surfacetest.WithProfiles(surface.Policies{Version: surface.Matter16}, a).Report()
 	if rep.Level != low || rep.LevelOrigin.String() != "profile a" || !slices.Equal(rep.Profiles, []string{"a"}) {
 		t.Fatalf("report head: %+v", rep)
 	}
 }
 
 func TestUnknownProfile(t *testing.T) {
-	err := surface.Policies{Profiles: []string{"apple-home", "nope"}}.Validate()
+	err := surface.Policies{Version: surface.Matter16, Profiles: []string{"apple-home", "nope"}}.Validate()
 	if !errors.Is(err, surface.ErrUnknownProfile) || !strings.Contains(err.Error(), `"nope"`) || !strings.Contains(err.Error(), "apple-home, google-home") {
 		t.Fatalf("%v", err)
 	}
-	if err := (surface.Policies{Level: "0.9", Profiles: []string{"nope"}}).Validate(); !errors.Is(err, surface.ErrUnknownLevel) {
+	if err := (surface.Policies{Version: surface.Matter16, Level: "0.9", Profiles: []string{"nope"}}).Validate(); !errors.Is(err, surface.ErrUnknownLevel) {
 		t.Fatalf("the level is checked first: %v", err)
 	}
-	if err := (surface.Policies{Profiles: []string{"alexa", "apple-home"}}).Validate(); err != nil {
+	if err := (surface.Policies{Version: surface.Matter16, Profiles: []string{"alexa", "apple-home"}}).Validate(); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func TestProfilesDigest(t *testing.T) {
-	zero := surface.Policies{}.Digest()
-	if (surface.Policies{Profiles: []string{}}).Digest() != zero {
+	zero := surface.Policies{Version: surface.Matter16}.Digest()
+	if (surface.Policies{Version: surface.Matter16, Profiles: []string{}}).Digest() != zero {
 		t.Fatal("an empty selection changed the digest")
 	}
-	apple := surface.Policies{Profiles: []string{"apple-home"}}.Digest()
-	both := surface.Policies{Profiles: []string{"apple-home", "alexa"}}.Digest()
+	apple := surface.Policies{Version: surface.Matter16, Profiles: []string{"apple-home"}}.Digest()
+	both := surface.Policies{Version: surface.Matter16, Profiles: []string{"apple-home", "alexa"}}.Digest()
 	if apple == zero || both == apple {
 		t.Fatal("a selection shares a digest")
 	}
-	if (surface.Policies{Profiles: []string{"alexa", "apple-home", "alexa"}}).Digest() != both {
+	if (surface.Policies{Version: surface.Matter16, Profiles: []string{"alexa", "apple-home", "alexa"}}).Digest() != both {
 		t.Fatal("the digest depends on the selection's order or repetition")
 	}
 	r1 := surface.Profile{Name: "apple-home", Rules: []surface.ProfileRule{{Element: surface.ElementPattern{Kind: surface.KindFeature, Cluster: 6, ID: 1}, Effect: surface.EffectRemove, Confidence: surface.Reproduced, Source: "s", Reason: "r"}}}
 	r2 := r1
 	r2.Rules = []surface.ProfileRule{{Element: surface.ElementPattern{Kind: surface.KindFeature, Cluster: 6, ID: 2}, Effect: surface.EffectRemove, Confidence: surface.Reproduced, Source: "s", Reason: "r"}}
-	d1 := surfacetest.WithProfiles(surface.Policies{}, r1).Digest()
-	if d1 == apple || d1 == surfacetest.WithProfiles(surface.Policies{}, r2).Digest() {
+	d1 := surfacetest.WithProfiles(surface.Policies{Version: surface.Matter16}, r1).Digest()
+	if d1 == apple || d1 == surfacetest.WithProfiles(surface.Policies{Version: surface.Matter16}, r2).Digest() {
 		t.Fatal("an injected profile is identified by its name alone")
 	}
-	if d1 != surfacetest.WithProfiles(surface.Policies{}, r1).Digest() {
+	if d1 != surfacetest.WithProfiles(surface.Policies{Version: surface.Matter16}, r1).Digest() {
 		t.Fatal("the same injected profile has two digests")
 	}
 	// A profile's level enters the digest as the effective level.
 	low := schema.Levels()[0]
-	if surfacetest.WithProfiles(surface.Policies{}, surface.Profile{Name: "x", Level: low}).Digest() ==
-		surfacetest.WithProfiles(surface.Policies{}, surface.Profile{Name: "x"}).Digest() {
+	if surfacetest.WithProfiles(surface.Policies{Version: surface.Matter16}, surface.Profile{Name: "x", Level: low}).Digest() ==
+		surfacetest.WithProfiles(surface.Policies{Version: surface.Matter16}, surface.Profile{Name: "x"}).Digest() {
 		t.Fatal("a profile's level is not in the digest")
 	}
 }
 
 func TestReportProfilesJSON(t *testing.T) {
-	r := surface.Policies{Profiles: []string{"apple-home"}}.Report()
+	r := surface.Policies{Version: surface.Matter16, Profiles: []string{"apple-home"}}.Report()
 	if r.LevelOrigin.String() != "pin" || !slices.Equal(r.Profiles, []string{"apple-home"}) {
 		t.Fatalf("head %+v", r)
 	}
@@ -261,7 +262,7 @@ func TestReportProfilesJSON(t *testing.T) {
 	if r.Profiles[0] == "changed" {
 		t.Fatal("Clone shares the profiles")
 	}
-	b, _ = json.Marshal(surface.Policies{}.Report())
+	b, _ = json.Marshal(surface.Policies{Version: surface.Matter16}.Report())
 	if !strings.Contains(string(b), `"profiles":[]`) {
 		t.Fatalf("no selection: %s", b)
 	}

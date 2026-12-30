@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // setter is a host device: it records what SetTemperature asked for.
@@ -44,6 +45,7 @@ func ptr[T any](v T) *T { return &v }
 
 func numberConfig(s *setter) thermo.TemperatureControlConfig {
 	return thermo.TemperatureControlConfig{
+		Version:  versiontest.Profile(),
 		Features: tc.FeatureTemperatureNumber | tc.FeatureTemperatureStep,
 		Setter:   s, MinTemperature: -2000, MaxTemperature: 500, Step: 100, TemperatureSetpoint: -1800,
 	}
@@ -51,6 +53,7 @@ func numberConfig(s *setter) thermo.TemperatureControlConfig {
 
 func levelConfig(s *setter) thermo.TemperatureControlConfig {
 	return thermo.TemperatureControlConfig{
+		Version:  versiontest.Profile(),
 		Features: tc.FeatureTemperatureLevel, Setter: s,
 		SupportedTemperatureLevels: []string{"Cold", "Colder", "Coldest"}, SelectedTemperatureLevel: 1,
 	}
@@ -119,7 +122,7 @@ func TestTemperatureControlConstruction(t *testing.T) {
 func TestTemperatureControlReadsAndLists(t *testing.T) {
 	t.Parallel()
 	num := newTC(t, numberConfig(&setter{}))
-	if num.MatterDescribe().ID != tc.ClusterID || num.Revision() != tc.Revision || num.MatterDataVersion() == 0 {
+	if num.MatterDescribe().ID != tc.ClusterID || num.Revision() != tc.Definition(versiontest.Profile()).Revision || num.MatterDataVersion() == 0 {
 		t.Errorf("identity")
 	}
 	if !slices.Equal(num.MatterDescribe().Attributes[:4], []datatype.AttributeID{tc.AttrTemperatureSetpoint, tc.AttrMinTemperature, tc.AttrMaxTemperature, tc.AttrStep}) {

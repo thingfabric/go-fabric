@@ -17,6 +17,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // Role is a [core.FailSafeContext] for tests outside cluster/core: its
@@ -74,6 +75,7 @@ func (r *Role) FailSafeExpired(ctx context.Context, e core.FailSafeExpiry) {
 func BasicInformation(tb testing.TB) *core.BasicInformation {
 	tb.Helper()
 	b, err := core.NewBasicInformation(core.BasicInformationConfig{
+		Version:    versiontest.Profile(),
 		VendorName: "test", VendorID: 0xFFF1, ProductName: "test", ProductID: 0x8000, UniqueID: "failsafetest",
 		Logger: slog.New(slog.DiscardHandler),
 	})
@@ -106,6 +108,6 @@ func GeneralCommissioning(tb testing.TB, cfg core.GeneralCommissioningConfig) (*
 // ([core.FailSafeControl.ArmFailSafeFor]).
 func Control(tb testing.TB) *core.FailSafeControl {
 	tb.Helper()
-	_, r := GeneralCommissioning(tb, core.GeneralCommissioningConfig{Logger: slog.New(slog.DiscardHandler)})
+	_, r := GeneralCommissioning(tb, core.GeneralCommissioningConfig{Version: versiontest.Profile(), Logger: slog.New(slog.DiscardHandler)})
 	return r.Control()
 }

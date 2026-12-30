@@ -7,6 +7,8 @@ import (
 	"context"
 	"strings"
 	"testing"
+
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestHostName: the host's name is served until a label is written, is
@@ -14,7 +16,7 @@ import (
 func TestHostName(t *testing.T) {
 	t.Parallel()
 	var written []string
-	e := &Endpoint{FriendlyName: "spec", persistence: hookPersistence{onLabel: func(_ SourceKey, l string) { written = append(written, l) }}}
+	e := &Endpoint{Version: versiontest.Profile(), FriendlyName: "spec", persistence: hookPersistence{onLabel: func(_ SourceKey, l string) { written = append(written, l) }}}
 	if got := e.NodeLabel(); got != "spec" {
 		t.Fatalf("NodeLabel %q", got)
 	}
@@ -31,19 +33,19 @@ func TestHostName(t *testing.T) {
 		t.Errorf("a host name won over a written label: %q", e.NodeLabel())
 	}
 	long := strings.Repeat("x", 40)
-	f := &Endpoint{}
+	f := &Endpoint{Version: versiontest.Profile()}
 	f.SetHostName(context.Background(), long)
-	if got := f.NodeLabel(); len(got) != labelMaxBytes {
+	if got := f.NodeLabel(); len(got) != labelMaxBytes(versiontest.Profile()) {
 		t.Errorf("host name not capped: %d bytes", len(got))
 	}
 	f.bridgedInfo().ClearHostName()
 	if f.NodeLabel() != "" {
 		t.Errorf("cleared host name still served: %q", f.NodeLabel())
 	}
-	if labelMaxBytes != 32 {
-		t.Errorf("labelMaxBytes %d from the generated constraint, want 32", labelMaxBytes)
+	if labelMaxBytes(versiontest.Profile()) != 32 {
+		t.Errorf("labelMaxBytes %d from the generated constraint, want 32", labelMaxBytes(versiontest.Profile()))
 	}
-	if got := ComposeNodeLabel("a", "b"); got != "a (b)" {
+	if got := ComposeNodeLabel(versiontest.Profile(), "a", "b"); got != "a (b)" {
 		t.Errorf("ComposeNodeLabel %q", got)
 	}
 }

@@ -26,7 +26,7 @@ import (
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/groups"
-	"thingfabric.dev/go-fabric/schema"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // The application device types the cluster/alarm, cluster/fan,
@@ -37,7 +37,7 @@ import (
 // Groups where the device type mandates it, Descriptor and
 // BridgedDeviceBasicInformation. Each case must come out carrying every
 // server cluster the matter.js Device Library makes mandatory for its
-// type (schema.DeviceTypeMandatoryServerClusters, generated from
+// type (schema.VersionProfile.DeviceTypeMandatoryServerClusters, generated from
 // packages/model/src/standard/elements/<device>.element.ts) and a
 // Descriptor that says so.
 
@@ -65,7 +65,7 @@ func assembleApplicationDevice(t *testing.T, tc applicationDeviceCase) *Endpoint
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, err := New(&oneEndpointStore{}, Config{VendorID: 1, ProductID: 1, Groups: mgr}, nil)
+	a, err := New(&oneEndpointStore{}, Config{Version: versiontest.Profile(), VendorID: 1, ProductID: 1, Groups: mgr}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +90,7 @@ func assertMandatoryClusterSet(t *testing.T, ep *Endpoint, deviceType datatype.D
 	servers := ClusterServers(ep)
 	mounted := clusterIDs(servers)
 
-	mandatory, known := schema.DeviceTypeMandatoryServerClusters(deviceType)
+	mandatory, known := versiontest.Profile().DeviceTypeMandatoryServerClusters(deviceType)
 	if !known {
 		t.Fatalf("device type 0x%04X has no mandatory-cluster entry in the snapshot", deviceType)
 	}
@@ -105,7 +105,7 @@ func assertMandatoryClusterSet(t *testing.T, ep *Endpoint, deviceType datatype.D
 		if id == mattercore.BridgedDeviceBasicInformationClusterID {
 			continue
 		}
-		if ok, _ := schema.DeviceTypeAllowsServerCluster(deviceType, id); !ok {
+		if ok, _ := versiontest.Profile().DeviceTypeAllowsServerCluster(deviceType, id); !ok {
 			t.Errorf("device type 0x%04X: cluster 0x%04X is mounted but not a server cluster of the type", deviceType, id)
 		}
 	}
@@ -133,7 +133,7 @@ func assertMandatoryClusterSet(t *testing.T, ep *Endpoint, deviceType datatype.D
 	}
 	v, _ = desc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000) // DeviceTypeList
 	types, _ := v.([]descdef.DeviceTypeStruct)
-	wantRev, _ := schema.DeviceTypeRevision(deviceType)
+	wantRev, _ := versiontest.Profile().DeviceTypeRevision(deviceType)
 	if len(types) == 0 || types[0].DeviceType != deviceType || types[0].Revision != wantRev {
 		t.Errorf("DeviceTypeList = %+v, want the primary 0x%04X rev %d first", types, deviceType, wantRev)
 	}
@@ -151,7 +151,7 @@ func (fanReading) FanState(context.Context) fandef.State                { return
 func (fanReading) ApplyFanSettings(context.Context, fandef.Patch) error { return nil }
 
 func fanServer(dt uint16) contract.ClusterServer {
-	srv, err := fan.New(fan.Config{Source: fanReading{}, Sequence: fandef.FanModeSequenceOffLowMedHigh, DeviceType: datatype.DeviceTypeID(dt)})
+	srv, err := fan.New(fan.Config{Version: versiontest.Profile(), Source: fanReading{}, Sequence: fandef.FanModeSequenceOffLowMedHigh, DeviceType: datatype.DeviceTypeID(dt)})
 	if err != nil {
 		panic(err)
 	}
@@ -168,6 +168,7 @@ func (pumpReading) SetOperationMode(context.Context, pumpdef.OperationModeEnum) 
 // dishwasher host builds for its device type.
 func applianceServer(dt uint16) contract.ClusterServer {
 	srv, err := opstate.NewOperationalState(opstate.Config{
+		Version:    versiontest.Profile(),
 		States:     []opstate.StateEntry{{ID: opstate.StateStopped}, {ID: opstate.StateError}},
 		DeviceType: datatype.DeviceTypeID(dt),
 	})
@@ -189,20 +190,21 @@ func (modeChanger) ChangeToMode(context.Context, uint8) (modebase.Status, string
 // RvcCleanMode.
 func rvcServers() []contract.ClusterServer {
 	state, err := opstate.NewRvcOperationalState(opstate.Config{
+		Version:    versiontest.Profile(),
 		States:     []opstate.StateEntry{{ID: opstate.StateStopped}, {ID: opstate.StateError}, {ID: opstate.StateDocked}},
 		DeviceType: opstate.DeviceTypeRoboticVacuumCleaner,
 	})
 	if err != nil {
 		panic(err)
 	}
-	run, err := modebase.NewRvcRunMode(modebase.Config{Changer: modeChanger{}, SupportedModes: []modebase.ModeOption{
+	run, err := modebase.NewRvcRunMode(modebase.Config{Version: versiontest.Profile(), Changer: modeChanger{}, SupportedModes: []modebase.ModeOption{
 		{Label: "Idle", Mode: 0, Tags: []modebase.ModeTag{{Value: modebase.RvcRunTagIdle}}},
 		{Label: "Cleaning", Mode: 1, Tags: []modebase.ModeTag{{Value: modebase.RvcRunTagCleaning}}},
 	}})
 	if err != nil {
 		panic(err)
 	}
-	clean, err := modebase.NewRvcCleanMode(modebase.Config{Changer: modeChanger{}, SupportedModes: []modebase.ModeOption{
+	clean, err := modebase.NewRvcCleanMode(modebase.Config{Version: versiontest.Profile(), Changer: modeChanger{}, SupportedModes: []modebase.ModeOption{
 		{Label: "Vacuum", Mode: 0, Tags: []modebase.ModeTag{{Value: modebase.RvcCleanTagVacuum}}},
 		{Label: "Mop", Mode: 1, Tags: []modebase.ModeTag{{Value: modebase.RvcCleanTagMop}}},
 	}})
@@ -213,11 +215,11 @@ func rvcServers() []contract.ClusterServer {
 }
 
 func applicationDeviceCases() []applicationDeviceCase {
-	smoke, err := alarm.New(alarm.Config{Source: smokeReading{}, Features: smokedef.FeatureSmokeAlarm | smokedef.FeatureCoAlarm})
+	smoke, err := alarm.New(alarm.Config{Version: versiontest.Profile(), Source: smokeReading{}, Features: smokedef.FeatureSmokeAlarm | smokedef.FeatureCoAlarm})
 	if err != nil {
 		panic(err)
 	}
-	pumpServer, err := pump.New(pump.Config{Source: pumpReading{}, Features: pumpdef.FeatureConstantSpeed})
+	pumpServer, err := pump.New(pump.Config{Version: versiontest.Profile(), Source: pumpReading{}, Features: pumpdef.FeatureConstantSpeed})
 	if err != nil {
 		panic(err)
 	}

@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/internal/ordered"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // SubscriptionsConfig configures [NewSubscriptions].
@@ -347,6 +348,15 @@ type Subscription struct {
 	// sustained is the state of a sustained subscription, nil for a
 	// plain one.
 	sustained *sustainedState
+}
+
+// peerVersion is the Matter version of the interaction's peer; the oldest
+// served one for a subscription without an interaction.
+func (s *Subscription) peerVersion() *schema.VersionProfile {
+	if s.by == nil {
+		return schema.VersionProfileNearest(0)
+	}
+	return s.by.PeerVersion()
 }
 
 // NoSubscription is the id of a subscription the peer has not granted yet.

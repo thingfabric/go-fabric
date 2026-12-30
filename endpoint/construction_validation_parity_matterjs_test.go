@@ -29,9 +29,11 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	tcdef "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -75,7 +77,7 @@ func (s *service) unimplementedPass() ([]string, error) {
 			shape.parent[datatype.EndpointNumber(ep.id)] = datatype.EndpointNumber(ep.parent.id)
 		}
 		all = append(all, pass.judged(datatype.EndpointNumber(ep.id))...)
-		all = append(all, unimplementedOf(fakeSubject{s.f, ep})...)
+		all = append(all, unimplementedOf(spec.DefinitionsOf(versiontest.Profile()), fakeSubject{s.f, ep})...)
 	}
 	verdict, err := s.v.judge(all, shape)
 	if err != nil {
@@ -130,7 +132,7 @@ func TestConstructionValidationParityMatterJS(t *testing.T) {
 			for i := range 100 {
 				lightWithoutIdentify(f, root, "light"+strconv.Itoa(i))
 			}
-			s := newService(t, DeviceTypeValidationWarn, deviceTypeLookups(), f)
+			s := newService(t, DeviceTypeValidationWarn, deviceTypeLookups(versiontest.Profile()), f)
 			if n := countLines(s.mustPass(), "Identify"); n != 100 {
 				t.Errorf("%d lines name Identify, want 100", n)
 			}
@@ -270,7 +272,7 @@ func TestConstructionValidationParityMatterJS(t *testing.T) {
 			// RootNode's NetworkCommissioning.
 			f, root := nodeTree()
 			f.node = assembledNodeConditions(true)(0)
-			s := newService(t, DeviceTypeValidationStrict, deviceTypeLookups(), f)
+			s := newService(t, DeviceTypeValidationStrict, deviceTypeLookups(versiontest.Profile()), f)
 			_, err := s.pass()
 			var refusal *DeviceTypeConformanceError
 			if !errors.As(err, &refusal) || len(refusal.Violations) == 0 {
@@ -285,7 +287,7 @@ func TestConstructionValidationParityMatterJS(t *testing.T) {
 		t.Run("of a cluster server whose mandatory command throws unimplemented", func(t *testing.T) {
 			// The generated server with SetTemperature left unimplemented:
 			// what it lists and what it reports.
-			srv, err := specserver.New(tcdef.Definition, specserver.Selection{Features: uint32(tcdef.FeatureTemperatureNumber)}, specserver.Config{Unimplemented: true})
+			srv, err := specserver.New(tcdef.Definition(versiontest.Profile()), specserver.Selection{Features: uint32(tcdef.FeatureTemperatureNumber)}, specserver.Config{Unimplemented: true})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -320,7 +322,7 @@ func TestConstructionValidationParityMatterJS(t *testing.T) {
 				for i := range 3 {
 					lightWithoutIdentify(f, root, "light"+strconv.Itoa(i))
 				}
-				s := newService(t, DeviceTypeValidationOff, deviceTypeLookups(), f)
+				s := newService(t, DeviceTypeValidationOff, deviceTypeLookups(versiontest.Profile()), f)
 				first := s.mustPass()
 				fridge, _ := fridgeOf(f, root, "fridge", 0)
 				second := s.mustPass()

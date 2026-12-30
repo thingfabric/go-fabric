@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/controller/ca"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -130,7 +131,7 @@ func commissionAsAnsweredAttempt(t *testing.T, overChannel bool) {
 	t.Helper()
 	ctx := t.Context()
 	dev := &paseAnswerer{addr: &net.UDPAddr{IP: net.ParseIP("fd00::2"), Port: 5540}, overChannel: overChannel, pake1: make(chan struct{}, 1), closed: make(chan struct{})}
-	mgr, err := exchange.NewManager(dev, exchange.Config{Clock: newFakeClock()})
+	mgr, err := exchange.NewManager(dev, exchange.Config{Version: versiontest.Profile(), Clock: newFakeClock()})
 	if err != nil {
 		t.Fatal(err)
 	}

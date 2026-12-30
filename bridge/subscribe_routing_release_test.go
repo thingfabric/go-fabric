@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/message"
 )
 
@@ -63,7 +64,7 @@ func TestSubscriptionCloseReleasesBridgeRouting(t *testing.T) {
 			t.Parallel()
 			inBubble(t, func(t *testing.T) {
 				b := newStartedBridge(t)
-				m := subscription.NewManager(subscription.Config{}, nil)
+				m := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 				b.AttachSubscriptionManager(m)
 
 				subID := subscribeAndCapture(t, b, m, 9, 4)

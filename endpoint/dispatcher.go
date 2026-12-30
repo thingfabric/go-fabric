@@ -96,7 +96,7 @@ type TopologyDispatcher struct {
 	// ([TopologyDispatcher.SetTracer]); nil for none.
 	tracer atomic.Pointer[tracing.Port]
 	// timedWrite reports an attribute with the timed access quality; nil
-	// is [schema.IsTimedWrite]. A test sets it: no attribute of the
+	// is [schema.VersionProfile.IsTimedWrite]. A test sets it: no attribute of the
 	// snapshot at the pin carries the quality. A pointer keeps the
 	// dispatcher comparable.
 	timedWrite *timedWriteTable
@@ -135,6 +135,12 @@ func (d *TopologyDispatcher) ForRequest() *TopologyDispatcher {
 	return &TopologyDispatcher{topology: d.topology, timedWrite: d.timedWrite, base: base, surfaces: &surfaceCache{}}
 }
 
+// describe is what srv describes of itself, as far as the topology's Matter
+// version has it.
+func (d *TopologyDispatcher) describe(srv contract.ClusterServer) contract.ClusterDescription {
+	return describe(d.Version(), srv)
+}
+
 // servers returns ep's cluster servers: on a request view the request's
 // one materialisation of them, otherwise a fresh [ClusterServers].
 func (d *TopologyDispatcher) servers(ep *Endpoint) []contract.ClusterServer {
@@ -165,7 +171,7 @@ func (d *TopologyDispatcher) isTimedWrite(clusterID datatype.ClusterID, attribut
 	if d.timedWrite != nil {
 		return d.timedWrite.isTimed(clusterID, attributeID)
 	}
-	return schema.IsTimedWrite(clusterID, attributeID)
+	return d.Version().IsTimedWrite(clusterID, attributeID)
 }
 
 // AuxiliaryACLLister supplies the auxiliary access control entries of the
@@ -208,12 +214,30 @@ func (UnenforcedACL) ListACL(context.Context, datatype.FabricIndex) ([]contract.
 }
 
 // NewTopologyDispatcher wraps t. Returns nil when t is nil so the
-// caller can short-circuit before dispatching.
+// caller can short-circuit before dispatching; it panics for a topology
+// without its Version, and for one with an endpoint without a version or at
+// another ([Topology.CheckVersion]): the wiring faults of a hand-built one,
+// found here and not by the first request.
 func NewTopologyDispatcher(t *Topology) *TopologyDispatcher {
 	if t == nil {
 		return nil
 	}
+	if t.Version == nil {
+		panic("endpoint: NewTopologyDispatcher: the topology has no Matter version (Topology.Version); an Assembler sets its Config.Version")
+	}
+	if err := t.CheckVersion(); err != nil {
+		panic("endpoint: NewTopologyDispatcher: " + err.Error())
+	}
 	return &TopologyDispatcher{topology: t}
+}
+
+// Version is the profile of the Matter version the dispatcher answers at,
+// its topology's.
+func (d *TopologyDispatcher) Version() *schema.VersionProfile { return d.topology.Version }
+
+// definitions are the cluster definitions of [TopologyDispatcher.Version].
+func (d *TopologyDispatcher) definitions() *spec.Definitions {
+	return spec.DefinitionsOf(d.topology.Version)
 }
 
 // SetACLLister wires the ACL source that [TopologyDispatcher.CheckACL]
@@ -442,13 +466,13 @@ func (d *TopologyDispatcher) AttributePathStatus(ctx context.Context, subject co
 	// out does not exist, and readOne answers it UNSUPPORTED_ATTRIBUTE
 	// without reading the server. A refused requester is answered
 	// UNSUPPORTED_ACCESS before that.
-	if !d.readAuthorized(ctx, path) || !readAllowed(ctx, srv, path.Attribute) {
+	if !d.readAuthorized(ctx, path) || !d.readAllowed(ctx, srv, path.Attribute) {
 		return contract.StatusUnsupportedAccess
 	}
-	if slices.Contains(srv.MatterDescribe().Attributes, path.Attribute) {
+	if slices.Contains(d.describe(srv).Attributes, path.Attribute) {
 		return contract.StatusSuccess
 	}
-	return readOne(ctx, ep, srv, path).Status
+	return d.readOne(ctx, ep, srv, path).Status
 }
 
 // readAuthorized asks the subject's access check the request carries
@@ -476,13 +500,15 @@ func (d *TopologyDispatcher) readAuthorized(ctx context.Context, path im.Concret
 // path, the attribute skipped under a wildcard — matter.js
 // AttributeReadResponse.ts:272 with :474-476 (concrete path:
 // UNSUPPORTED_ACCESS) and :408-415 (wildcard: the attribute is skipped) at
-// 2fc8945be, and chip src/app/reporting/Engine.cpp:81-88.
-func readAllowed(ctx context.Context, srv contract.ClusterServer, attrID datatype.AttributeID) bool {
+// 2fc8945be, and chip src/app/reporting/Engine.cpp:81-88. An attribute that is
+// not served ([TopologyDispatcher.attributeListed]) is not asked for: the read
+// answers that it does not exist, whatever the server says of it.
+func (d *TopologyDispatcher) readAllowed(ctx context.Context, srv contract.ClusterServer, attrID datatype.AttributeID) bool {
 	allowed := srv.MatterDescribe().ReadAccess
 	if allowed == nil {
 		return true
 	}
-	if contract.SubjectOf(ctx).IsInternal() {
+	if contract.SubjectOf(ctx).IsInternal() || !d.attributeListed(srv, attrID) {
 		return true
 	}
 	return allowed(ctx, attrID)
@@ -546,13 +572,13 @@ func (d *TopologyDispatcher) readAt(ctx context.Context, ep *Endpoint, path im.C
 			aPath := cPath
 			aPath.Attribute = attrID
 			aPath.HasAttribute = true
-			if !d.readAuthorized(ctx, aPath) || !readAllowed(ctx, srv, attrID) {
+			if !d.readAuthorized(ctx, aPath) || !d.readAllowed(ctx, srv, attrID) {
 				if concrete {
 					results = append(results, im.ReadResult{Path: aPath, Status: contract.StatusUnsupportedAccess})
 				}
 				continue
 			}
-			res := readOne(ctx, ep, srv, aPath)
+			res := d.readOne(ctx, ep, srv, aPath)
 			if wildcardEndpoint && res.Status != contract.StatusSuccess {
 				continue
 			}
@@ -713,7 +739,7 @@ func (w *attributeWrite) attributeGate(srv contract.ClusterServer, clusterID dat
 	// rejects a WriteRequest to a non-writable attribute BEFORE
 	// any behavior runs, so the write never reaches the cluster
 	// server (and, downstream, the host). The writability verdict
-	// is schema.AttributeWritable's, generated from the effective
+	// is schema.VersionProfile.AttributeWritable's, generated from the effective
 	// access of every attribute of every snapshot cluster. A
 	// concrete path is answered with UNSUPPORTED_WRITE (mirrors
 	// packages/protocol/src/action/server/AttributeWriteResponse.ts:238-241
@@ -739,10 +765,10 @@ func (w *attributeWrite) attributeGate(srv contract.ClusterServer, clusterID dat
 	if isGlobalAttribute(attrID) {
 		return refuseWrite(contract.StatusUnsupportedWrite, w.concrete(), pairsignal.OriginPath)
 	}
-	if w.path.HasAttribute && !attributeListed(srv, attrID) {
+	if w.path.HasAttribute && !w.d.attributeListed(srv, attrID) {
 		return refuseWrite(contract.StatusUnsupportedAttribute, !w.wildcardEndpoint, pairsignal.OriginPath)
 	}
-	if writable, known := schema.AttributeWritable(clusterID, attrID); known && !writable {
+	if writable, known := w.d.Version().AttributeWritable(clusterID, attrID); known && !writable {
 		// "Concrete" means endpoint AND cluster AND attribute are
 		// all named — the split matter.js makes before it picks a
 		// write path (AttributeWriteResponse.ts:75-88). A wildcard
@@ -768,7 +794,7 @@ func (w *attributeWrite) accessGate(ctx context.Context, srv contract.ClusterSer
 	// declarer's attribute included — im's gate knows only the snapshot's.
 	// matter.js answers it after the timed check
 	// (AttributeWriteResponse.ts:255-258 at 2fc8945be).
-	scope := fabricScopeFor(ctx, srv, aPath.Attribute)
+	scope := fabricScopeFor(ctx, w.d.Version(), srv, aPath.Attribute)
 	noFabric := scope != nil && !im.HasAccessingFabric(scope.Fabric)
 	// A path whose value im's authorizer ends the interaction
 	// at — a numeric ListIndex, a value its type cannot decode
@@ -847,7 +873,7 @@ func (w *attributeWrite) apply(ctx context.Context, ep *Endpoint, srv contract.C
 	// (src/app/WriteHandler.cpp:557-561 at 043d5633).
 	v := w.value
 	if w.path.ListAppend {
-		merged, status := appendListValue(ctx, srv, attrID, w.value)
+		merged, status := appendListValue(ctx, w.d.Version(), srv, attrID, w.value)
 		if status != contract.StatusSuccess {
 			return refusedWrite(ctx, aPath, status, pairsignal.OriginValidation)
 		}
@@ -873,7 +899,7 @@ func (w *attributeWrite) apply(ctx context.Context, ep *Endpoint, srv contract.C
 	// (packages/node/src/behavior/state/managed/Datasource.ts:833-842 at
 	// 2fc8945be), for every server with a generated definition, the
 	// hand-written ones included.
-	if status := writtenHeld(srv, attrID, v); !status.IsSuccess() {
+	if status := writtenHeld(w.d.definitions(), srv, attrID, v); !status.IsSuccess() {
 		return refusedWrite(ctx, aPath, status, pairsignal.OriginValidation)
 	}
 	res := w.d.writeStored(writeCtx, ep, srv, aPath, v)
@@ -918,11 +944,11 @@ func (d *TopologyDispatcher) Invoke(ctx context.Context, subject contract.Subjec
 		if srv.MatterDescribe().ID != path.Cluster {
 			continue
 		}
-		if !slices.Contains(srv.MatterDescribe().AcceptedCommands, path.Command) {
+		if !slices.Contains(d.describe(srv).AcceptedCommands, path.Command) {
 			return refusedInvoke(ctx, path, contract.StatusUnsupportedCommand, pairsignal.OriginPath)
 		}
 		invokeCtx := contract.WithOrigin(im.WithCommandPath(ctx, path), contract.OriginCommand)
-		resp, err := invokeHeld(invokeCtx, d.trace(), srv, path, fields, d.responseWriter())
+		resp, err := invokeHeld(invokeCtx, d.definitions(), d.trace(), srv, path, fields, d.responseWriter())
 		if err != nil {
 			status, cs, hasCS := classifyError(err)
 			return im.InvokeResult{Path: path, Response: resp, Status: status, ClusterStatus: cs, HasClusterStatus: hasCS}
@@ -1011,7 +1037,7 @@ func (d *TopologyDispatcher) CommandPathStatus(path im.ConcreteCommandPath) cont
 		if srv.MatterDescribe().ID != path.Cluster {
 			continue
 		}
-		if !slices.Contains(srv.MatterDescribe().AcceptedCommands, path.Command) {
+		if !slices.Contains(d.describe(srv).AcceptedCommands, path.Command) {
 			return contract.StatusUnsupportedCommand
 		}
 		return contract.StatusSuccess
@@ -1039,7 +1065,7 @@ func (d *TopologyDispatcher) EventPathStatus(path im.ConcreteEventPath) contract
 		if srv.MatterDescribe().ID != path.Cluster {
 			continue
 		}
-		events := srv.MatterDescribe().Events
+		events := d.describe(srv).Events
 		switch {
 		case !path.HasEvent && len(events) == 0:
 			return contract.StatusUnsupportedEvent
@@ -1068,7 +1094,7 @@ func (d *TopologyDispatcher) InvokeAuthorized(ctx context.Context, subject contr
 	for _, t := range d.commandTargets(path, authorize) {
 		ePath := path.At(t.ep.ID)
 		invokeCtx := contract.WithOrigin(im.WithCommandPath(ctx, ePath), contract.OriginCommand)
-		resp, err := invokeHeld(invokeCtx, d.trace(), t.srv, ePath, fields, d.responseWriter())
+		resp, err := invokeHeld(invokeCtx, d.definitions(), d.trace(), t.srv, ePath, fields, d.responseWriter())
 		res := im.InvokeResult{Path: ePath, Response: resp, Status: contract.StatusSuccess}
 		if err != nil {
 			res.Status, res.ClusterStatus, res.HasClusterStatus = classifyError(err)
@@ -1114,7 +1140,7 @@ func (d *TopologyDispatcher) commandTargets(path im.WildcardCommandPath, authori
 			if srv.MatterDescribe().ID != path.Cluster {
 				continue
 			}
-			if !slices.Contains(srv.MatterDescribe().AcceptedCommands, path.Command) {
+			if !slices.Contains(d.describe(srv).AcceptedCommands, path.Command) {
 				break
 			}
 			if authorize != nil && !authorize(ep.ID, path.Cluster, path.Command).IsSuccess() {
@@ -1218,7 +1244,7 @@ func (d *TopologyDispatcher) attributesFor(srv contract.ClusterServer, path im.C
 		spec.AttrFeatureMap,
 		spec.AttrClusterRevision,
 	}
-	extra := srv.MatterDescribe().Attributes
+	extra := d.describe(srv).Attributes
 	seen := make(map[datatype.AttributeID]struct{}, len(out)+len(extra))
 	for _, id := range out {
 		seen[id] = struct{}{}
@@ -1236,7 +1262,7 @@ func (d *TopologyDispatcher) attributesFor(srv contract.ClusterServer, path im.C
 	// (packages/node/src/node/integration/ProtocolService.ts:450-524 at
 	// 2fc8945be).
 	clusterID := srv.MatterDescribe().ID
-	slices.SortFunc(out, func(a, b datatype.AttributeID) int { return im.CompareAttributeIDs(clusterID, a, b) })
+	slices.SortFunc(out, func(a, b datatype.AttributeID) int { return im.CompareAttributeIDs(d.Version(), clusterID, a, b) })
 	return out
 }
 
@@ -1271,19 +1297,20 @@ func (d *TopologyDispatcher) attributesFor(srv contract.ClusterServer, path im.C
 // Mirrors matter.js, whose attribute value carries the cluster's version
 // (packages/protocol/src/action/server/AttributeReadResponse.ts:302-308,
 // :508-515 at 2fc8945be).
-func readOne(ctx context.Context, ep *Endpoint, srv contract.ClusterServer, path im.ConcreteAttributePath) im.ReadResult {
-	if !isGlobalAttribute(path.Attribute) && !slices.Contains(srv.MatterDescribe().Attributes, path.Attribute) {
+func (d *TopologyDispatcher) readOne(ctx context.Context, ep *Endpoint, srv contract.ClusterServer, path im.ConcreteAttributePath) im.ReadResult {
+	if !isGlobalAttribute(path.Attribute) && !slices.Contains(d.describe(srv).Attributes, path.Attribute) {
 		return im.ReadResult{Path: path, Status: contract.StatusUnsupportedAttribute}
 	}
 	dv, hasDV := clusterDataVersionFor(ep, srv)
-	scope := fabricScopeFor(ctx, srv, path.Attribute)
+	scope := fabricScopeFor(ctx, d.Version(), srv, path.Attribute)
 	v, ok := srv.MatterRead(ctx, path.Attribute)
 	if !ok {
-		if status, failed := fabricScopedReadFailed(ctx, srv, path.Attribute); failed {
+		if status, failed := fabricScopedReadFailed(ctx, d.Version(), srv, path.Attribute); failed {
 			return im.ReadResult{Path: path, Status: status}
 		}
 	}
 	if ok {
+		v = globalValue(d.Version(), srv, path.Attribute, v)
 		if v == nil {
 			return im.ReadResult{Path: path, Value: im.AttributeValue{IsNull: true}, Status: contract.StatusSuccess, DataVersion: dv, HasDataVersion: hasDV, FabricScope: scope}
 		}
@@ -1296,7 +1323,7 @@ func readOne(ctx context.Context, ep *Endpoint, srv contract.ClusterServer, path
 	// [synthesizeGlobalRead]). The cluster-internal MatterRead still
 	// wins when it returns a value (so clusters that want a richer
 	// AcceptedCommandList can override).
-	if synth, synthOK := synthesizeGlobalRead(srv, path.Attribute); synthOK {
+	if synth, synthOK := synthesizeGlobalRead(d.describe(srv), path.Attribute); synthOK {
 		return im.ReadResult{Path: path, Value: im.AttributeValue{Value: synth}, Status: contract.StatusSuccess, DataVersion: dv, HasDataVersion: hasDV}
 	}
 	if !isGlobalAttribute(path.Attribute) {
@@ -1319,13 +1346,13 @@ func readOne(ctx context.Context, ep *Endpoint, srv contract.ClusterServer, path
 // nil for the node's own read ([datatype.AuthModeInternal]) and for an
 // attribute that is not fabric-scoped. For a cluster of the schema
 // snapshot the generated table is the whole answer
-// ([schema.AttributeFabricScope]) — whatever the server is, a host's own
+// ([schema.VersionProfile.AttributeFabricScope]) — whatever the server is, a host's own
 // or the module's, and whatever its read returns. A cluster outside the snapshot, and a
 // manufacturer-specific attribute ([spec.VendorPrefix]) the table does not
 // hold on a cluster of the snapshot, is scoped as its server's description
 // states ([contract.ClusterDescription.FabricScopes]; specserver.Elements
 // states its definition's), and not at all without an entry.
-func fabricScopeFor(ctx context.Context, srv contract.ClusterServer, attrID datatype.AttributeID) *im.FabricScope {
+func fabricScopeFor(ctx context.Context, version *schema.VersionProfile, srv contract.ClusterServer, attrID datatype.AttributeID) *im.FabricScope {
 	subject := contract.SubjectOf(ctx)
 	if subject.IsInternal() {
 		return nil
@@ -1333,8 +1360,8 @@ func fabricScopeFor(ctx context.Context, srv contract.ClusterServer, attrID data
 	clusterID := srv.MatterDescribe().ID
 	var sensitive bool
 	var fields []uint32
-	_, standard := schema.ClusterRevision(clusterID)
-	s, tabled := schema.AttributeFabricScope(clusterID, attrID)
+	_, standard := version.ClusterRevision(clusterID)
+	s, tabled := version.AttributeFabricScope(clusterID, attrID)
 	switch {
 	case standard && tabled:
 		sensitive, fields = s.Sensitive, s.Fields
@@ -1358,7 +1385,7 @@ func fabricScopeFor(ctx context.Context, srv contract.ClusterServer, attrID data
 
 // fabricScopedReadFailed decides a server's (nil, false) on a request — any
 // subject but the node itself ([datatype.AuthModeInternal]) — for an attribute
-// whose access is fabric-scoped ([schema.IsFabricScopedRead]): the
+// whose access is fabric-scoped ([schema.VersionProfile.IsFabricScopedRead]): the
 // server's read of the request is the only read such a request may get —
 // a read without the request answers what a local actor sees, every
 // fabric's entries whole. So the request answers FAILURE when the server
@@ -1373,8 +1400,8 @@ func fabricScopeFor(ctx context.Context, srv contract.ClusterServer, attrID data
 // 2fc8945be (InteractionServerMessenger.handleRequest: a read that throws
 // is answered with Status.Failure, no other read stands in for it). There
 // the whole interaction answers it; here the attribute's path does.
-func fabricScopedReadFailed(ctx context.Context, srv contract.ClusterServer, attrID datatype.AttributeID) (contract.Status, bool) {
-	if contract.SubjectOf(ctx).IsInternal() || !schema.IsFabricScopedRead(srv.MatterDescribe().ID, attrID) {
+func fabricScopedReadFailed(ctx context.Context, version *schema.VersionProfile, srv contract.ClusterServer, attrID datatype.AttributeID) (contract.Status, bool) {
+	if contract.SubjectOf(ctx).IsInternal() || !version.IsFabricScopedRead(srv.MatterDescribe().ID, attrID) {
 		return contract.StatusSuccess, false
 	}
 	if !slices.Contains(srv.MatterDescribe().Attributes, attrID) {
@@ -1395,7 +1422,7 @@ func fabricScopedReadFailed(ctx context.Context, srv contract.ClusterServer, att
 // Attributes) and the five global IDs, per Matter §7.13.3: AttributeList shall
 // name every attribute the server supports. That the global attributes are
 // among them is this module's reading.
-func synthesizeGlobalRead(srv contract.ClusterServer, attrID datatype.AttributeID) (any, bool) {
+func synthesizeGlobalRead(desc contract.ClusterDescription, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case spec.AttrAttributeList:
 		// EventList (0xFFFA) intentionally omitted — see the EventList
@@ -1415,7 +1442,7 @@ func synthesizeGlobalRead(srv contract.ClusterServer, attrID datatype.AttributeI
 			spec.AttrFeatureMap,
 			spec.AttrClusterRevision,
 		}
-		for _, id := range srv.MatterDescribe().Attributes {
+		for _, id := range desc.Attributes {
 			if _, dup := seen[id]; dup {
 				continue
 			}
@@ -1429,9 +1456,9 @@ func synthesizeGlobalRead(srv contract.ClusterServer, attrID datatype.AttributeI
 	// matter.js packages/node/src/behavior/internal/ServerBehaviorBacking.ts:139-140
 	// at 2fc8945be (acceptedIds.sort, [...generatedIds].sort, ascending).
 	case spec.AttrAcceptedCommandList:
-		return ascending(srv.MatterDescribe().AcceptedCommands), true
+		return ascending(desc.AcceptedCommands), true
 	case spec.AttrGeneratedCommandList:
-		return ascending(srv.MatterDescribe().GeneratedCommands), true
+		return ascending(desc.GeneratedCommands), true
 	case spec.AttrEventList:
 		// EventList is deprecated (matter.js
 		// packages/model/src/standard/elements/event-list.element.ts:12 at
@@ -1458,8 +1485,8 @@ func ascending[T ~uint32](ids []T) []T {
 // ([contract.ClusterDescription.Attributes]). It reads nothing of the
 // server, so the privilege checks that ask it drive no read of a server
 // the requester may not read.
-func attributeListed(srv contract.ClusterServer, attrID datatype.AttributeID) bool {
-	return isGlobalAttribute(attrID) || slices.Contains(srv.MatterDescribe().Attributes, attrID)
+func (d *TopologyDispatcher) attributeListed(srv contract.ClusterServer, attrID datatype.AttributeID) bool {
+	return isGlobalAttribute(attrID) || slices.Contains(d.describe(srv).Attributes, attrID)
 }
 
 // writeStored is [writeOne] behind the topology's [WritePersister]: a
@@ -1508,9 +1535,9 @@ func persistedWrite(ctx context.Context, tr tracing.Port, srv contract.ClusterSe
 // ([markHandlerError]), the response check the server's; the server's
 // run is timed ([pairsignal.BeginHandler]) and, with a tracer on tr, a
 // span of its own ([matterInvokeTraced]).
-func invokeHeld(ctx context.Context, tr tracing.Port, srv contract.ClusterServer, at im.ConcreteCommandPath, fields any, write im.CommandFieldsWriter) (any, error) {
+func invokeHeld(ctx context.Context, defs *spec.Definitions, tr tracing.Port, srv contract.ClusterServer, at im.ConcreteCommandPath, fields any, write im.CommandFieldsWriter) (any, error) {
 	cmdID := at.Command
-	if err := requestHeld(ctx, srv, cmdID, fields); err != nil {
+	if err := requestHeld(ctx, defs, srv, cmdID, fields); err != nil {
 		pairsignal.MarkOrigin(ctx, uint16(at.Endpoint), uint32(at.Cluster), uint32(cmdID), pairsignal.OriginValidation)
 		return nil, err
 	}
@@ -1521,7 +1548,7 @@ func invokeHeld(ctx context.Context, tr tracing.Port, srv contract.ClusterServer
 		markHandlerError(ctx, at.Endpoint, at.Cluster, uint32(cmdID), err)
 		return resp, err
 	}
-	if err := responseHeld(ctx, srv, cmdID, fields, resp, write); err != nil {
+	if err := responseHeld(ctx, defs, srv, cmdID, fields, resp, write); err != nil {
 		pairsignal.MarkOrigin(ctx, uint16(at.Endpoint), uint32(at.Cluster), uint32(cmdID), pairsignal.OriginServer)
 		return nil, err
 	}
@@ -1543,12 +1570,12 @@ func invokeHeld(ctx context.Context, tr tracing.Port, srv contract.ClusterServer
 // Mirrors matter.js packages/node/src/node/integration/ProtocolService.ts:710-726
 // at 2fc8945be (completeResponse; the response validated as `data ?? {}`,
 // :617-618).
-func responseHeld(ctx context.Context, srv contract.ClusterServer, cmdID datatype.CommandID, request, response any, write im.CommandFieldsWriter) error {
+func responseHeld(ctx context.Context, defs *spec.Definitions, srv contract.ClusterServer, cmdID datatype.CommandID, request, response any, write im.CommandFieldsWriter) error {
 	switch response.(type) {
 	case im.NoResponse, *im.NoResponse:
 		return nil
 	}
-	def := spec.Lookup(srv.MatterDescribe().ID)
+	def := defs.Cluster(srv.MatterDescribe().ID)
 	if def == nil {
 		return nil
 	}
@@ -1572,8 +1599,8 @@ func responseHeld(ctx context.Context, srv contract.ClusterServer, cmdID datatyp
 // invokeCommand, whose gate is :664-698), reached only from the wire path
 // (packages/protocol/src/action/server/CommandInvokeResponse.ts:322, :364)
 // after the accepted-command check (:275-277) and the access check.
-func requestHeld(ctx context.Context, srv contract.ClusterServer, cmdID datatype.CommandID, fields any) error {
-	def := spec.Lookup(srv.MatterDescribe().ID)
+func requestHeld(ctx context.Context, defs *spec.Definitions, srv contract.ClusterServer, cmdID datatype.CommandID, fields any) error {
+	def := defs.Cluster(srv.MatterDescribe().ID)
 	if def == nil {
 		return nil
 	}
@@ -1588,8 +1615,8 @@ func requestHeld(ctx context.Context, srv contract.ClusterServer, cmdID datatype
 // server's FeatureMap selects the enum values and conformance, its
 // attributes resolve the ones a constraint names. Success for a cluster
 // without a registered definition.
-func writtenHeld(srv contract.ClusterServer, attrID datatype.AttributeID, value im.AttributeValue) contract.Status {
-	def := spec.Lookup(srv.MatterDescribe().ID)
+func writtenHeld(defs *spec.Definitions, srv contract.ClusterServer, attrID datatype.AttributeID, value im.AttributeValue) contract.Status {
+	def := defs.Cluster(srv.MatterDescribe().ID)
 	if def == nil {
 		return contract.StatusSuccess
 	}
@@ -1684,7 +1711,7 @@ func hostStatusError(err error) (contract.StatusError, bool) {
 }
 
 // MinReadPrivilege implements [im.AttributeReadPrivilegeProvider]: the
-// read privilege of the data model ([schema.AttributeReadPrivilege],
+// read privilege of the data model ([schema.VersionProfile.AttributeReadPrivilege],
 // generated from the effective access strings of parity/schema.json, as
 // the write and invoke privileges are), raised further when the cluster
 // server's description asks for more
@@ -1697,12 +1724,13 @@ func hostStatusError(err error) (contract.StatusError, bool) {
 // :409-412 on the wildcard path, at 2fc8945be).
 //
 // A path that does not resolve — no such endpoint, no such cluster on it,
-// an attribute the cluster does not list — takes no floor from the data
-// model: matter.js authorizes a concrete read at View first, answers the
+// an attribute the cluster does not list or the node's version does not have
+// ([TopologyDispatcher.attributeListed]) — takes no floor, neither from the
+// data model nor from the description: matter.js authorizes a concrete read at View first, answers the
 // existence statuses next and checks limits.readLevel only for an
 // attribute that exists (AttributeReadResponse.ts:250-274 at 2fc8945be), as
 // [MinWritePrivilege] does for a write. The attribute list is asked only
-// for an attribute the data model reads above View.
+// for an attribute one of the two reads above View.
 func (d *TopologyDispatcher) MinReadPrivilege(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) datatype.Privilege {
 	ep := d.topology.FindByID(endpoint)
 	if ep == nil {
@@ -1712,18 +1740,17 @@ func (d *TopologyDispatcher) MinReadPrivilege(endpoint datatype.EndpointNumber, 
 		if srv.MatterDescribe().ID != clusterID {
 			continue
 		}
-		want := schema.AttributeReadPrivilege(clusterID, attrID)
-		if want > datatype.PrivilegeView && !isGlobalAttribute(attrID) && !attributeListed(srv, attrID) {
-			want = datatype.PrivilegeView
+		want := max(d.Version().AttributeReadPrivilege(clusterID, attrID), srv.MatterDescribe().ReadPrivilege[attrID])
+		if want > datatype.PrivilegeView && !d.attributeListed(srv, attrID) {
+			return datatype.PrivilegeView
 		}
-		want = max(want, srv.MatterDescribe().ReadPrivilege[attrID])
 		return want
 	}
 	return datatype.PrivilegeView
 }
 
 // MinWritePrivilege implements [im.AttributeWritePrivilegeProvider]: the
-// write privilege matter.js gives the attribute ([schema.AttributeWritePrivilege],
+// write privilege matter.js gives the attribute ([schema.VersionProfile.AttributeWritePrivilege],
 // generated from the access strings of parity/schema.json), raised further
 // when the cluster server's description asks for more
 // ([contract.ClusterDescription.WritePrivilege]). Servers without the optional interface used to fall back to Operate,
@@ -1749,10 +1776,10 @@ func (d *TopologyDispatcher) MinReadPrivilege(endpoint datatype.EndpointNumber, 
 // read-only whatever else it may do. Before, such a subject was answered
 // UNSUPPORTED_ACCESS, at the Operate default.
 func (d *TopologyDispatcher) MinWritePrivilege(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) datatype.Privilege {
-	if writable, known := schema.AttributeWritable(clusterID, attrID); known && !writable {
+	if writable, known := d.Version().AttributeWritable(clusterID, attrID); known && !writable {
 		return datatype.PrivilegeView
 	}
-	want := schema.AttributeWritePrivilege(clusterID, attrID)
+	want := d.Version().AttributeWritePrivilege(clusterID, attrID)
 	ep := d.topology.FindByID(endpoint)
 	if ep == nil {
 		return datatype.PrivilegeView
@@ -1761,7 +1788,7 @@ func (d *TopologyDispatcher) MinWritePrivilege(endpoint datatype.EndpointNumber,
 		if srv.MatterDescribe().ID != clusterID {
 			continue
 		}
-		if !isGlobalAttribute(attrID) && !attributeListed(srv, attrID) {
+		if !isGlobalAttribute(attrID) && !d.attributeListed(srv, attrID) {
 			return datatype.PrivilegeView
 		}
 		want = max(want, srv.MatterDescribe().WritePrivilege[attrID])
@@ -1771,7 +1798,7 @@ func (d *TopologyDispatcher) MinWritePrivilege(endpoint datatype.EndpointNumber,
 }
 
 // MinInvokePrivilege implements [im.CommandInvokePrivilegeProvider]: the
-// privilege matter.js gives the command ([schema.InvokePrivilege], Operate
+// privilege matter.js gives the command ([schema.VersionProfile.InvokePrivilege], Operate
 // unless the element file says Manage or Administer), raised further when the
 // cluster server's description asks for more
 // ([contract.ClusterDescription.InvokePrivilege]).
@@ -1789,7 +1816,7 @@ func (d *TopologyDispatcher) MinWritePrivilege(endpoint datatype.EndpointNumber,
 // Manage command's cluster is absent. The existence check then answers
 // UNSUPPORTED_ENDPOINT, _CLUSTER or _COMMAND.
 func (d *TopologyDispatcher) MinInvokePrivilege(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, cmdID datatype.CommandID) datatype.Privilege {
-	want := schema.InvokePrivilege(clusterID, cmdID)
+	want := d.Version().InvokePrivilege(clusterID, cmdID)
 	ep := d.topology.FindByID(endpoint)
 	if ep == nil {
 		return min(want, datatype.PrivilegeOperate)
@@ -1798,7 +1825,7 @@ func (d *TopologyDispatcher) MinInvokePrivilege(endpoint datatype.EndpointNumber
 		if srv.MatterDescribe().ID != clusterID {
 			continue
 		}
-		if !slices.Contains(srv.MatterDescribe().AcceptedCommands, cmdID) {
+		if !slices.Contains(d.describe(srv).AcceptedCommands, cmdID) {
 			return min(want, datatype.PrivilegeOperate)
 		}
 		want = max(want, srv.MatterDescribe().InvokePrivilege[cmdID])
@@ -1808,14 +1835,14 @@ func (d *TopologyDispatcher) MinInvokePrivilege(endpoint datatype.EndpointNumber
 }
 
 // IsTimedCommand implements [im.TimedCommandProvider]: a command the
-// module's generated table marks timed ([schema.IsTimedInvoke]), or one the
+// module's generated table marks timed ([schema.VersionProfile.IsTimedInvoke]), or one the
 // description of the cluster server the path resolves to lists
 // ([contract.ClusterDescription.TimedCommands]) — a description adds a
 // command, never drops one the model marks.
 // Mirrors matter.js packages/protocol/src/action/server/CommandInvokeResponse.ts:298-301
 // (`limits.timed` read from the command's model).
 func (d *TopologyDispatcher) IsTimedCommand(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, cmdID datatype.CommandID) bool {
-	if schema.IsTimedInvoke(clusterID, cmdID) {
+	if d.Version().IsTimedInvoke(clusterID, cmdID) {
 		return true
 	}
 	if ep := d.topology.FindByID(endpoint); ep != nil {
@@ -2149,7 +2176,7 @@ func isGlobalAttribute(id datatype.AttributeID) bool { return id >= 0xFFF8 && id
 // inside the try of writeValue, so the path's status). The attribute's type
 // is read from its current value: a nil one (a null list, or none) stays
 // CONSTRAINT_ERROR.
-func appendListValue(ctx context.Context, srv contract.ClusterServer, attrID datatype.AttributeID, value im.AttributeValue) (im.AttributeValue, contract.Status) {
+func appendListValue(ctx context.Context, version *schema.VersionProfile, srv contract.ClusterServer, attrID datatype.AttributeID, value im.AttributeValue) (im.AttributeValue, contract.Status) {
 	filtered := contract.SubjectOf(ctx)
 	filtered.FabricFiltered = true
 	current, ok := srv.MatterRead(contract.WithSubject(ctx, filtered), attrID)
@@ -2167,7 +2194,7 @@ func appendListValue(ctx context.Context, srv contract.ClusterServer, attrID dat
 	if list.Kind() != reflect.Slice || list.Type() != item.Type() {
 		return value, contract.StatusConstraintError
 	}
-	if scope := fabricScopeFor(ctx, srv, attrID); scope != nil {
+	if scope := fabricScopeFor(ctx, version, srv, attrID); scope != nil {
 		var status contract.Status
 		if list, status = writersEntries(list, scope.Fabric, filteredRead); status != contract.StatusSuccess {
 			return value, status

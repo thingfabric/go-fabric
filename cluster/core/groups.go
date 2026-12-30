@@ -16,6 +16,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Groups cluster (0x0004) identifiers: the generated definition's
@@ -59,6 +61,10 @@ const (
 // paths) is inert there with the default GroupKeyManagementServer and is
 // not modelled here.
 type Groups struct {
+	// inst is the definition of the version the server is built at, bound to
+	// what it serves.
+	inst *specserver.Elements
+
 	endpoint     datatype.EndpointNumber
 	groups       *groups.Manager
 	identifyTime func(context.Context) uint16
@@ -74,6 +80,9 @@ func (s *Groups) SetScenes(st *ScenesState) { s.scenes = st }
 
 // GroupsConfig is a Groups server's configuration.
 type GroupsConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Endpoint is the endpoint the server serves.
 	Endpoint datatype.EndpointNumber
 	// Manager is the node's group manager; required.
@@ -86,15 +95,22 @@ type GroupsConfig struct {
 
 // NewGroups returns the Groups server of cfg.Endpoint.
 func NewGroups(cfg GroupsConfig) (*Groups, error) {
+	if err := versiondef.Check(cfg.Version, "core.GroupsConfig"); err != nil {
+		return nil, err
+	}
+	inst, err := groupsInst.At(cfg.Version)
+	if err != nil {
+		return nil, err
+	}
 	if cfg.Manager == nil {
 		return nil, errors.New("core: Groups: group manager is required")
 	}
-	return &Groups{endpoint: cfg.Endpoint, groups: cfg.Manager, identifyTime: cfg.IdentifyTime}, nil
+	return &Groups{inst: inst, endpoint: cfg.Endpoint, groups: cfg.Manager, identifyTime: cfg.IdentifyTime}, nil
 }
 
 // groupsInst is the definition bound to GN, the feature the default
 // GroupsServer enables.
-var groupsInst = mustInstance(groupsdef.Definition, specserver.Selection{Features: groupsFeatureGroupNames})
+var groupsInst = derived(groupsdef.Definition, specserver.Selection{Features: groupsFeatureGroupNames})
 
 // Compile-time assertions.
 var (
@@ -109,14 +125,14 @@ func (s *Groups) MatterRead(ctx context.Context, attrID datatype.AttributeID) (a
 		// GroupNames feature, which the default server enables.
 		return groupsNameSupportGroupNames, true
 	case spec.AttrFeatureMap, spec.AttrClusterRevision:
-		return groupsInst.ReadGlobal(attrID)
+		return s.inst.ReadGlobal(attrID)
 	case spec.AttrAcceptedCommandList:
 		return s.MatterDescribe().AcceptedCommands, true
 	case spec.AttrGeneratedCommandList:
 		return s.MatterDescribe().GeneratedCommands, true
 	case spec.AttrAttributeList:
 		return append(
-			groupsInst.MatterDescribe().Attributes,
+			s.inst.MatterDescribe().Attributes,
 			spec.AttrGeneratedCommandList,
 			spec.AttrAcceptedCommandList,
 			spec.AttrAttributeList,
@@ -130,13 +146,13 @@ func (s *Groups) MatterRead(ctx context.Context, attrID datatype.AttributeID) (a
 // MatterWrite implements [contract.ClusterServer]: Groups has no writable
 // attribute.
 func (s *Groups) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
-	_, err := groupsInst.ValidateWrite(attrID, value, nil)
+	_, err := s.inst.ValidateWrite(attrID, value, nil)
 	return nil, refusedWrite(fmt.Errorf("core: Groups attribute 0x%04X is read-only", attrID), err)
 }
 
 // MatterDescribe implements [contract.ClusterServer].
 func (s *Groups) MatterDescribe() contract.ClusterDescription {
-	d := groupsInst.MatterDescribe()
+	d := s.inst.MatterDescribe()
 	d.ID = groupsdef.ClusterID
 	d.Reportable = []datatype.AttributeID{groupsAttrNameSupport}
 	return d

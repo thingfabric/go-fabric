@@ -56,7 +56,7 @@ import (
 // is not on endpoint 1.
 
 var updateChipCases = flag.Bool("update-chip-cases", false,
-	"rewrite internal/chiptool/testdata/chip-cases.golden.json with the counts of this run")
+	"rewrite the golden file of the run's Matter version (internal/chiptool/testdata/chip-cases.golden.json at 1.6) with the counts of this run")
 
 // chipFamilyEnv narrows the run to a comma-separated list of families.
 const chipFamilyEnv = "GOFABRIC_CHIP_FAMILIES"
@@ -468,10 +468,11 @@ func loadGolden(t *testing.T) *goldenFile {
 		return goldenLoaded
 	}
 	g := &goldenFile{Cases: map[string]caseCounts{}}
-	data, err := os.ReadFile(filepath.Join("testdata", chipCasesGoldenFile))
+	file := goldenPath(runVersion(t))
+	data, err := os.ReadFile(file) //nolint:gosec // a committed fixture
 	if err == nil {
 		if err := json.Unmarshal(data, g); err != nil {
-			t.Fatalf("decode testdata/%s: %v", chipCasesGoldenFile, err)
+			t.Fatalf("decode %s: %v", file, err)
 		}
 	}
 	goldenLoaded = g
@@ -491,8 +492,8 @@ func checkCounts(t *testing.T, h *harness, id string, got caseCounts) {
 	}
 	want, ok := g.Cases[id]
 	if !ok {
-		t.Fatalf("%s passed with %+v but has no entry in testdata/%s; run with -update-chip-cases, read the diff, commit it",
-			id, got, chipCasesGoldenFile)
+		t.Fatalf("%s passed with %+v but has no entry in %s; run with -update-chip-cases, read the diff, commit it",
+			id, got, goldenPath(runVersion(t)))
 	}
 	if g.Image != h.image {
 		t.Logf("golden counts were taken with %s; this run uses %s", g.Image, h.image)
@@ -520,7 +521,7 @@ func writeGolden(t *testing.T, h *harness) {
 	saveGolden(t, g)
 }
 
-// saveGolden writes g to testdata/chip-cases.golden.json.
+// saveGolden writes g to the golden file of the run's version.
 func saveGolden(t *testing.T, g *goldenFile) {
 	t.Helper()
 	// The committed file keeps '&', '<' and '>' literal (no HTML escaping),
@@ -532,7 +533,10 @@ func saveGolden(t *testing.T, g *goldenFile) {
 	if err := enc.Encode(g); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join("testdata", chipCasesGoldenFile), buf.Bytes(), 0o644); err != nil { //nolint:gosec // a committed fixture
+	if err := os.MkdirAll(fixtureDir(runVersion(t)), 0o755); err != nil { //nolint:gosec // a committed fixture directory
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(goldenPath(runVersion(t)), buf.Bytes(), 0o644); err != nil { //nolint:gosec // a committed fixture
 		t.Fatal(err)
 	}
 }

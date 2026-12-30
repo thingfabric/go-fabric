@@ -22,6 +22,9 @@ import (
 // AttributeValue is one attribute value the node serves, as
 // [Node.ReadAttribute] and [Node.ReadCluster] return it.
 type AttributeValue struct {
+	// Version is the node's Matter version, whose definition names the value
+	// in [AttributeValue.JSON].
+	Version   Version
 	Endpoint  datatype.EndpointNumber
 	Cluster   datatype.ClusterID
 	Attribute datatype.AttributeID
@@ -51,7 +54,12 @@ type AttributeValue struct {
 // generated enum or bitmap renders as its number, as the node serves it,
 // not as null (go-fabric#674).
 func (v AttributeValue) JSON() (json.RawMessage, error) {
-	f, val := attributeField(v.Cluster, v.Attribute), v.Value
+	version, err := v.Version.Profile()
+	if err != nil {
+		return nil, err
+	}
+	f, _ := specjson.AttributeField(spec.DefinitionsOf(version), v.Cluster, v.Attribute)
+	val := v.Value
 	if f != nil && val != nil {
 		val = spec.Stored(f.Type, val)
 	}
@@ -88,7 +96,7 @@ func (n *Node) ReadAttribute(ctx context.Context, endpoint datatype.EndpointNumb
 	if r := results[0]; r.Status != contract.StatusSuccess {
 		return AttributeValue{}, statusError(r)
 	}
-	return attributeValueOf(results[0]), nil
+	return n.attributeValueOf(results[0]), nil
 }
 
 // ReadCluster returns every attribute one cluster of an endpoint serves,
@@ -114,11 +122,12 @@ func (n *Node) ReadCluster(ctx context.Context, endpoint datatype.EndpointNumber
 				return nil, statusError(r)
 			}
 			out = append(out, AttributeValue{
+				Version:  Version(n.version.Line()),
 				Endpoint: r.Path.Endpoint, Cluster: r.Path.Cluster, Attribute: r.Path.Attribute, Status: r.Status,
 			})
 			continue
 		}
-		out = append(out, attributeValueOf(r))
+		out = append(out, n.attributeValueOf(r))
 	}
 	return out, nil
 }
@@ -134,12 +143,13 @@ func (n *Node) readServed(ctx context.Context, path im.ConcreteAttributePath) ([
 	return d.Read(ctx, contract.InternalSubject(), path), nil
 }
 
-func attributeValueOf(r im.ReadResult) AttributeValue {
+func (n *Node) attributeValueOf(r im.ReadResult) AttributeValue {
 	v := r.Value.Value
 	if r.Value.IsNull {
 		v = nil
 	}
 	return AttributeValue{
+		Version:  Version(n.version.Line()),
 		Endpoint: r.Path.Endpoint, Cluster: r.Path.Cluster, Attribute: r.Path.Attribute,
 		Value: v, DataVersion: r.DataVersion,
 	}
@@ -156,6 +166,9 @@ func statusError(r im.ReadResult) error {
 // [Observers].OnEvent receives it: the record of the node's event log,
 // which answers a controller's event read.
 type Event struct {
+	// Version is the node's Matter version, whose definition names the
+	// payload in [Event.JSON].
+	Version Version
 	// Number is the node-wide event number (Matter Core §7.14.1.1).
 	Number   datatype.EventNumber
 	Priority contract.EventPriority
@@ -172,7 +185,12 @@ type Event struct {
 // JSON renders Payload by name, as [AttributeValue.JSON] renders a value,
 // with the event's type from the generated cluster definitions.
 func (e Event) JSON() (json.RawMessage, error) {
-	return renderJSON(eventField(e.Cluster, e.Event), e.Payload)
+	version, err := e.Version.Profile()
+	if err != nil {
+		return nil, err
+	}
+	f, _ := specjson.EventField(spec.DefinitionsOf(version), e.Cluster, e.Event)
+	return renderJSON(f, e.Payload)
 }
 
 // EventQuery selects the events [Node.Events] returns. A nil Endpoint,
@@ -210,31 +228,18 @@ func (n *Node) Events(q EventQuery) []Event {
 	}
 	out := make([]Event, 0, len(records))
 	for _, r := range records {
-		out = append(out, eventOf(r))
+		out = append(out, n.eventOf(r))
 	}
 	return out
 }
 
-func eventOf(r im.EventRecord) Event {
+func (n *Node) eventOf(r im.EventRecord) Event {
 	return Event{
-		Number: r.Number, Priority: contract.EventPriority(r.Priority),
+		Version: Version(n.version.Line()),
+		Number:  r.Number, Priority: contract.EventPriority(r.Priority),
 		Endpoint: r.Endpoint, Cluster: r.Cluster, Event: r.EventID,
 		Time: time.UnixMilli(int64(r.EpochMS)), Payload: r.Payload, //nolint:gosec // an epoch in milliseconds fits int64
 	}
-}
-
-// attributeField is the attribute's field (specjson.AttributeField); nil,
-// rendered untyped, when no definition names it.
-func attributeField(cluster datatype.ClusterID, attribute datatype.AttributeID) *spec.Field {
-	f, _ := specjson.AttributeField(cluster, attribute)
-	return f
-}
-
-// eventField is the event's field (specjson.EventField); nil, rendered
-// untyped, when no definition names it.
-func eventField(cluster datatype.ClusterID, event datatype.EventID) *spec.Field {
-	f, _ := specjson.EventField(cluster, event)
-	return f
 }
 
 // renderJSON encodes v as the node puts it on the wire and renders the

@@ -13,6 +13,7 @@ import (
 	"sync"
 
 	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/client/jcm"
 	"thingfabric.dev/go-fabric/cluster"
@@ -24,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/caseauth"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -66,6 +68,9 @@ func statusErr(s contract.Status, format string, args ...any) error {
 // AdministratorConfig carries the construction parameters of an
 // [Administrator].
 type AdministratorConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Port holds the administrator key; without one ICACCSRRequest
 	// answers FAILURE and AddICAC's public key check fails, as
 	// connectedhomeip whose GetDelegate has none
@@ -150,6 +155,9 @@ var (
 
 // NewAdministrator builds a JointFabricAdministrator server.
 func NewAdministrator(cfg AdministratorConfig) (*Administrator, error) {
+	if err := versiondef.Check(cfg.Version, "jointfabric.AdministratorConfig"); err != nil {
+		return nil, err
+	}
 	a := &Administrator{port: cfg.Port, reach: cfg.Reach, trustAnchors: cfg.TrustAnchors, datastore: cfg.Datastore, peerEndpoint: jcm.InvalidEndpointID}
 	handlers := map[datatype.CommandID]specserver.CommandHandler{
 		jfadef.CmdOpenJointCommissioningWindow:     a.openJointCommissioningWindow,
@@ -159,7 +167,7 @@ func NewAdministrator(cfg AdministratorConfig) (*Administrator, error) {
 		jfadef.CmdTransferAnchorRequest:            a.transferAnchorRequest,
 		jfadef.CmdTransferAnchorComplete:           a.transferAnchorComplete,
 	}
-	srv, err := specserver.New(jfadef.Definition, specserver.Selection{}, specserver.Config{Handlers: handlers})
+	srv, err := specserver.New(jfadef.Definition(cfg.Version), specserver.Selection{}, specserver.Config{Handlers: handlers})
 	if err != nil {
 		return nil, fmt.Errorf("jointfabric: %w", err)
 	}

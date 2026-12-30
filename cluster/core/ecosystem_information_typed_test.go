@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -35,7 +36,7 @@ func (typedEcoDir) EcosystemLocations(context.Context) []ecodef.EcosystemLocatio
 // a handler and an event are refused (the cluster has neither).
 func TestTypedEcosystemInformationServer(t *testing.T) {
 	t.Parallel()
-	e := mustNew(core.NewEcosystemInformation(core.EcosystemInformationConfig{Directory: typedEcoDir{}}))
+	e := mustNew(core.NewEcosystemInformation(core.EcosystemInformationConfig{Version: versiontest.Profile(), Directory: typedEcoDir{}}))
 	s := wrapseam.Wrap[ecodef.Server](e)
 
 	if err := e.SetAttributes(context.Background(), specbase.Values{ecodef.AttrDeviceDirectory: []ecodef.EcosystemDeviceStruct{}}); !errors.Is(err, specserver.ErrNotHeld) {

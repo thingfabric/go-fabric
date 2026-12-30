@@ -25,7 +25,8 @@ func TestResumePickupFailureEndsTheAdapter(t *testing.T) {
 	var released []uint16
 	p := NewPerExchangeCaseProvider(func() *CaseAdapter {
 		responder := sigma.ResponderConfig{
-			Identity: respID, Verifier: caseTestVerifier{}, SessionID: 0x2001,
+			SessionParameters: ownParameters(),
+			Identity:          respID, Verifier: caseTestVerifier{}, SessionID: 0x2001,
 			Resumption: &fakeResumptionStore{id: rid, secret: secret},
 		}
 		a := NewCaseAdapter(CaseConfig{Responder: responder})
@@ -66,7 +67,8 @@ func TestResumePickupFailureKeepsALaterResume(t *testing.T) {
 	var released, installed []datatype.SessionID
 	p := NewPerExchangeCaseProvider(func() *CaseAdapter {
 		responder := sigma.ResponderConfig{
-			Identity: respID, Verifier: caseTestVerifier{}, SessionID: 0x2001,
+			SessionParameters: ownParameters(),
+			Identity:          respID, Verifier: caseTestVerifier{}, SessionID: 0x2001,
 			RenewSessionID: func(prev datatype.SessionID) (datatype.SessionID, bool) { return prev + 1, true },
 			Resumption:     resumeRecords{string(rid1): secret1, string(rid2): secret2},
 		}
@@ -117,7 +119,8 @@ func TestOverlappingResumesBothRefused(t *testing.T) {
 	first, secret1, rid1 := buildResumeSigma1(t)
 	second, secret2, rid2 := buildResumeSigma1(t)
 	responder := sigma.ResponderConfig{
-		Identity: newCaseTestIdentity(t, 0xBBBB, 1, ipk), Verifier: caseTestVerifier{}, SessionID: 0x2001,
+		SessionParameters: ownParameters(),
+		Identity:          newCaseTestIdentity(t, 0xBBBB, 1, ipk), Verifier: caseTestVerifier{}, SessionID: 0x2001,
 		RenewSessionID: func(prev datatype.SessionID) (datatype.SessionID, bool) { return prev + 1, true },
 		Resumption:     resumeRecords{string(rid1): secret1, string(rid2): secret2},
 	}
@@ -163,7 +166,8 @@ func TestResumeReplayDoesNotKeepARefusedResume(t *testing.T) {
 	first, secret1, rid1 := buildResumeSigma1(t)
 	second, secret2, rid2 := buildResumeSigma1(t)
 	responder := sigma.ResponderConfig{
-		Identity: newCaseTestIdentity(t, 0xBBBB, 1, ipk), Verifier: caseTestVerifier{}, SessionID: 0x2001,
+		SessionParameters: ownParameters(),
+		Identity:          newCaseTestIdentity(t, 0xBBBB, 1, ipk), Verifier: caseTestVerifier{}, SessionID: 0x2001,
 		RenewSessionID: func(prev datatype.SessionID) (datatype.SessionID, bool) { return prev, true },
 		Resumption:     resumeRecords{string(rid1): secret1, string(rid2): secret2},
 	}

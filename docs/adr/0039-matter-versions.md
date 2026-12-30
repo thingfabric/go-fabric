@@ -65,11 +65,13 @@ setting, a host that wants 1.6 would tell its controllers the revisions of 1.7.
    specification changed it.
 
 5. **The sender follows the peer, the receiver is tolerant.** From
-   interaction model 14 on a sender may leave out a SuppressResponse or
-   TimedRequest that is false, and does so only toward a peer whose revision
-   is known to be 14 or later, never in a group. A receiver reads an absent
-   flag as false in every version, except in a group write, where an absent
-   SuppressResponse counts as true, as today (matter.js
+   interaction model 14 on a sender may omit SuppressResponse and TimedRequest
+   while they are false, and does so only toward a peer whose revision
+   is known to be 14 or later, never in a group. Senders follow this rule on
+   their own; `OmitFalseFlags` is a caller's explicit claim about its
+   receivers and still leaves the flags out, groups included. A receiver
+   reads an absent flag as false in every version, except in a group write,
+   where an absent SuppressResponse counts as true, as today (matter.js
    `handleWriteRequest`,
    `packages/node/src/node/server/InteractionServer.ts:410-413`).
 
@@ -119,8 +121,19 @@ setting, a host that wants 1.6 would tell its controllers the revisions of 1.7.
    Revision 5 as connectedhomeip serves it refuses most group commands
    (`StubbedGroupsCluster::InvokeCommand`,
    `src/app/clusters/groups-server/StubbedGroupsCluster.cpp:103-118`), which would shut out a controller
-   without Groupcast. The certification case that compares the revision
-   (TC-IDM-10.3) fails for it; it is a `by_design` entry. ADR 0037 does not
+   without Groupcast. The certification case that compares revisions
+   (TC-IDM-10.3) does not judge it in the harness: the run carries the
+   arguments of connectedhomeip's CI, which set
+   `ignore_in_progress_test_event_only_disallowed_for_certification_and_sve`
+   (`src/python_testing/TC_DeviceConformance.py:35`, and the same in its other
+   run blocks), and
+   with that argument the case leaves Groups and five more clusters out of the
+   comparison
+   (`src/python_testing/matter_testing_infrastructure/matter/testing/device_conformance_tests.py:306-311`
+   `in_progress_revisions`, `:323-324` `ignore_revisions`). Without the argument, which is the case's default
+   (`TC_DeviceConformance.py:129-132` `test_TC_IDM_10_3`), revision 4 is compared with the
+   revision 1.7 gives Groups and is expected to fail; that run has not been
+   made. It is a `by_design` entry. ADR 0037 does not
    apply: matter.js has no 1.7 model it could depart from.
 
 10. **A new version is a preview first.** The report says so, a node logs it

@@ -13,6 +13,7 @@ import (
 	"sync"
 
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -26,13 +27,18 @@ import (
 // The node's own label is not the assembler's: the root's BasicInformation
 // server (cluster/core) serves it.
 type Config struct {
+	// Version is the profile of the Matter version the topology is built
+	// for; required. Every Descriptor lists its device types at its
+	// revisions. A node passes its own; a host with an assembler of its own
+	// passes that of its node's version, which the bridge holds it to.
+	Version *schema.VersionProfile
 	// VendorID is the bridge's IANA-assigned vendor identifier.
 	VendorID datatype.VendorID
 	// ProductID is the bridge's vendor-assigned product identifier.
 	ProductID uint16
 	// Groups is the node's group state. When set, every bridged endpoint
 	// whose device type mandates the Groups cluster (an on-off light, a
-	// plug-in unit, … — schema.DeviceTypeRequiresServerCluster)
+	// plug-in unit, … — schema.VersionProfile.DeviceTypeRequiresServerCluster)
 	// serves a real Groups server over it, and a Groups server a source
 	// supplies itself is replaced by one: group membership is stack state,
 	// as in matter.js (GroupsServer keeps it in the root's
@@ -106,6 +112,9 @@ func (c Config) persistence() Persistence { return c.Persistence }
 
 // Validate returns nil when the config is internally consistent.
 func (c Config) Validate() error {
+	if c.Version == nil {
+		return errors.New("endpoint: Config.Version is required")
+	}
 	if c.VendorID == 0 {
 		return errors.New("endpoint: Config.VendorID must be non-zero")
 	}
@@ -245,6 +254,7 @@ func (a *Assembler) assemble(ctx context.Context, snapshots []Snapshot) (*Topolo
 	root := &Endpoint{
 		ID:               0,
 		DeviceType:       deviceTypeRootNode,
+		Version:          a.cfg.Version,
 		Reachable:        true,
 		DeviceConditions: append([]string(nil), a.cfg.RootDeviceConditions...),
 		state:            a.rootState,
@@ -253,10 +263,12 @@ func (a *Assembler) assemble(ctx context.Context, snapshots []Snapshot) (*Topolo
 		ID:         1,
 		Aggregator: true,
 		DeviceType: deviceTypeAggregator,
+		Version:    a.cfg.Version,
 		Reachable:  true,
 		state:      a.aggregatorState,
 	}
 	topology := &Topology{
+		Version:   a.cfg.Version,
 		Endpoints: []*Endpoint{root, aggregator},
 		VendorID:  a.cfg.VendorID,
 		ProductID: a.cfg.ProductID,
@@ -374,7 +386,7 @@ func (a *Assembler) buildEndpointTree(ctx context.Context, run *assemblyRun, sco
 	if err := run.claimKey(spec.StableKey); err != nil {
 		return nil, err
 	}
-	if err := checkBridgedInfo(spec, part); err != nil {
+	if err := checkBridgedInfo(a.cfg.Version, spec, part); err != nil {
 		return nil, err
 	}
 	if servesBridgedInfo(spec, part) {
@@ -458,10 +470,11 @@ func (a *Assembler) buildEndpoint(ctx context.Context, run *assemblyRun, scope s
 	return &Endpoint{
 		ID:         id,
 		DeviceType: spec.DeviceType,
+		Version:    a.cfg.Version,
 		Reachable:  reachable,
 		// The 32-byte NodeLabel cap is Matter's constraint, so the
 		// assembly enforces it however the label was produced.
-		FriendlyName: truncateLabel(spec.FriendlyName),
+		FriendlyName: truncateLabel(a.cfg.Version, spec.FriendlyName),
 		Availability: spec.Availability,
 		Source:       spec.Source,
 		Measurement:  spec.Measurement,
@@ -534,7 +547,7 @@ func (r *assemblyRun) claimKey(key SourceKey) error {
 func (a *Assembler) restoredState(run *assemblyRun, spec *Spec, instance any, uniqueID string, part bool) *endpointState {
 	label, identifyType := spec.NodeLabel, spec.IdentifyType
 	bridged := servesBridgedInfo(spec, part)
-	description := bridgedDescription(a.cfg.UniqueIDSalt, spec.StableKey, spec.VendorName, spec.BridgedBasicInformation, spec.FriendlyName, labelStoreFor(a.cfg.persistence(), spec.StableKey), a.logger)
+	description := bridgedDescription(a.cfg.Version, a.cfg.UniqueIDSalt, spec.StableKey, spec.VendorName, spec.BridgedBasicInformation, spec.FriendlyName, labelStoreFor(a.cfg.persistence(), spec.StableKey), a.logger)
 	description.ConfigurationVersion = spec.ConfigurationVersion
 	if reachable := spec.Availability; reachable != nil {
 		description.Reachable = reachable()
@@ -554,7 +567,7 @@ func (a *Assembler) restoredState(run *assemblyRun, spec *Spec, instance any, un
 		// a name set live (Endpoint.SetHostName) is what the Spec carries
 		// by now, and a stale one must not outlive the device that set it.
 		if bridged {
-			st.describeBridged(description, truncateLabel(label))
+			st.describeBridged(description, truncateLabel(a.cfg.Version, label))
 		}
 	}
 	if first {

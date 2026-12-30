@@ -100,7 +100,7 @@ type (
 	// and its Request, which names the cluster and the command.
 	CommandRequest = interaction.CommandRequest
 	// InvokeOptions are an invoke's options: Timed (a TimedRequest first;
-	// a command schema.IsTimedInvoke names is timed without it), TimedTimeout,
+	// a command schema.VersionProfile.IsTimedInvoke names is timed without it), TimedTimeout,
 	// ExpectedProcessingTime, ExtendedFailSafeTimeout, SuppressResponse.
 	InvokeOptions = interaction.InvokeOptions
 	// Result is a command's answer: the response Command and its Fields

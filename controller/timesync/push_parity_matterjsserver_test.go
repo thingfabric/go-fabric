@@ -19,6 +19,7 @@ import (
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -224,13 +225,18 @@ type text string
 
 func (v text) EncodeTLV(e *tlv.Encoder, tag tlv.Tag) { e.PutUTF8(tag, string(v)) }
 
+// values are a report's values of the TimeSynchronization cluster.
+func values(nodes map[datatype.AttributeID]spec.Node) spec.AttributeValues {
+	return spec.AttributeValues{Cluster: tsdef.Definition(versiontest.Profile()), Nodes: nodes}
+}
+
 // TestTargetParityMatterjsServer are the list-size cases of
 // TimeSyncCommandsTest.ts and the predicates of TimeSyncManagerTest.ts
 // (packages/ws-controller/test, 9df552b). That they are read on endpoint 0
 // is the caller's.
 func TestTargetParityMatterjsServer(t *testing.T) {
 	t.Parallel()
-	granularity := spec.AttributeValues{tsdef.AttrGranularity: node(num(1))}
+	granularity := values(map[datatype.AttributeID]spec.Node{tsdef.AttrGranularity: node(num(1))})
 	for _, c := range []struct {
 		name  string
 		v     spec.AttributeValues
@@ -238,12 +244,12 @@ func TestTargetParityMatterjsServer(t *testing.T) {
 		serve bool
 	}{
 		{"returns true when Granularity attribute (1) is present", granularity, Target{}, true},
-		{"returns false when only non-Granularity attributes are present", spec.AttributeValues{tsdef.AttrUtcTime: node(num(1))}, Target{}, false},
-		{"returns false when no attributes are present", nil, Target{}, false},
-		{"returns true when the TimeZone attribute (5) is present", spec.AttributeValues{tsdef.AttrTimeZone: node(num(0))}, Target{TimeZone: true}, false},
-		{"returns the numeric attribute value", spec.AttributeValues{tsdef.AttrDstOffsetListMaxSize: node(num(4)), tsdef.AttrTimeZoneListMaxSize: node(num(1))}, Target{Limits: Limits{TimeZones: 1, DSTOffsets: 4}}, false},
-		{"returns undefined when absent or non-numeric", spec.AttributeValues{tsdef.AttrDstOffsetListMaxSize: node(text("x"))}, Target{}, false},
-		{"leaves a DSTOffsetListMaxSize below the spec minimum to the plan builder", spec.AttributeValues{tsdef.AttrDstOffsetListMaxSize: node(num(0))}, Target{Limits: Limits{DSTOffsets: 1}}, false},
+		{"returns false when only non-Granularity attributes are present", values(map[datatype.AttributeID]spec.Node{tsdef.AttrUtcTime: node(num(1))}), Target{}, false},
+		{"returns false when no attributes are present", values(nil), Target{}, false},
+		{"returns true when the TimeZone attribute (5) is present", values(map[datatype.AttributeID]spec.Node{tsdef.AttrTimeZone: node(num(0))}), Target{TimeZone: true}, false},
+		{"returns the numeric attribute value", values(map[datatype.AttributeID]spec.Node{tsdef.AttrDstOffsetListMaxSize: node(num(4)), tsdef.AttrTimeZoneListMaxSize: node(num(1))}), Target{Limits: Limits{TimeZones: 1, DSTOffsets: 4}}, false},
+		{"returns undefined when absent or non-numeric", values(map[datatype.AttributeID]spec.Node{tsdef.AttrDstOffsetListMaxSize: node(text("x"))}), Target{}, false},
+		{"leaves a DSTOffsetListMaxSize below the spec minimum to the plan builder", values(map[datatype.AttributeID]spec.Node{tsdef.AttrDstOffsetListMaxSize: node(num(0))}), Target{Limits: Limits{DSTOffsets: 1}}, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

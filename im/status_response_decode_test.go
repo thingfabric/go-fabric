@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -19,7 +20,7 @@ func TestUnmarshalStatusResponseTLV_RoundTrip(t *testing.T) {
 	t.Parallel()
 	for _, status := range []contract.Status{contract.StatusSuccess, contract.StatusFailure, contract.StatusInvalidSubscription} {
 		enc := tlv.NewEncoder()
-		StatusResponse{Status: status}.MarshalTLV(enc)
+		StatusResponse{Status: status}.MarshalTLV(enc, versiontest.IM())
 		wire, err := enc.Bytes()
 		if err != nil {
 			t.Fatalf("Bytes: %v", err)
@@ -42,7 +43,7 @@ func TestUnmarshalStatusResponseTLV_Malformed(t *testing.T) {
 	noStatus := func() []byte {
 		enc := tlv.NewEncoder()
 		enc.StartStruct(tlv.AnonymousTag())
-		enc.PutUint(tlv.ContextTag(tagInteractionModelRevision), uint64(MatterInteractionModelRevision))
+		enc.PutUint(tlv.ContextTag(tagInteractionModelRevision), uint64(versiontest.IM()))
 		_ = enc.EndContainer()
 		b, _ := enc.Bytes()
 		return b

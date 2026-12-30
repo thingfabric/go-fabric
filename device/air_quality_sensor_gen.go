@@ -25,81 +25,81 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// AirQualitySensor device type identity: 0x002C, revision 1.
-const (
-	AirQualitySensorID       datatype.DeviceTypeID = 0x002C
-	AirQualitySensorRevision uint16                = 1
-)
+// AirQualitySensorID is the id of the AirQualitySensor device type.
+const AirQualitySensorID datatype.DeviceTypeID = 0x002C
 
-// AirQualitySensorType returns the AirQualitySensor device type, matter.js's packages/node/src/devices/air-quality-sensor.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#airqualitysensor. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func AirQualitySensorType() *Type { return typeAirQualitySensor.clone() }
+// AirQualitySensorType returns the AirQualitySensor device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/air-quality-sensor.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#airqualitysensor. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func AirQualitySensorType(p *schema.VersionProfile) *Type { return typeAt(p, AirQualitySensorID) }
 
-// typeAirQualitySensor holds [AirQualitySensorType]'s cluster requirements.
-var typeAirQualitySensor = Type{
-	ID: AirQualitySensorID, Name: "AirQualitySensor", Revision: AirQualitySensorRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "M",
-			Mandatory:  true,
-			Definition: identifydef.Definition,
+// typeAirQualitySensor is [AirQualitySensorType] in Matter 1.6, 1.7: revision 1.
+func typeAirQualitySensor(p *schema.VersionProfile) Type {
+	return Type{
+		ID: AirQualitySensorID, Name: "AirQualitySensor", Revision: 1,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "M",
+				Mandatory:  true,
+				Definition: identifydef.Definition(p),
+			},
+			{
+				ID: 0x005B, Name: "AirQuality", Conformance: "M",
+				Mandatory:  true,
+				Definition: airqualitydef.Definition(p),
+			},
+			{
+				ID: 0x0402, Name: "TemperatureMeasurement", Conformance: "O",
+				Definition: temperaturemeasurementdef.Definition(p),
+			},
+			{
+				ID: 0x0405, Name: "RelativeHumidityMeasurement", Conformance: "O",
+				Definition: relativehumiditymeasurementdef.Definition(p),
+			},
+			{
+				ID: 0x040C, Name: "CarbonMonoxideConcentrationMeasurement", Conformance: "O",
+				Definition: carbonmonoxideconcentrationmeasurementdef.Definition(p),
+			},
+			{
+				ID: 0x040D, Name: "CarbonDioxideConcentrationMeasurement", Conformance: "O",
+				Definition: carbondioxideconcentrationmeasurementdef.Definition(p),
+			},
+			{
+				ID: 0x0413, Name: "NitrogenDioxideConcentrationMeasurement", Conformance: "O",
+				Definition: nitrogendioxideconcentrationmeasurementdef.Definition(p),
+			},
+			{
+				ID: 0x0415, Name: "OzoneConcentrationMeasurement", Conformance: "O",
+				Definition: ozoneconcentrationmeasurementdef.Definition(p),
+			},
+			{
+				ID: 0x042A, Name: "Pm25ConcentrationMeasurement", Conformance: "O",
+				Definition: pm25concentrationmeasurementdef.Definition(p),
+			},
+			{
+				ID: 0x042B, Name: "FormaldehydeConcentrationMeasurement", Conformance: "O",
+				Definition: formaldehydeconcentrationmeasurementdef.Definition(p),
+			},
+			{
+				ID: 0x042C, Name: "Pm1ConcentrationMeasurement", Conformance: "O",
+				Definition: pm1concentrationmeasurementdef.Definition(p),
+			},
+			{
+				ID: 0x042D, Name: "Pm10ConcentrationMeasurement", Conformance: "O",
+				Definition: pm10concentrationmeasurementdef.Definition(p),
+			},
+			{
+				ID: 0x042E, Name: "TotalVolatileOrganicCompoundsConcentrationMeasurement", Conformance: "O",
+				Definition: totalvolatileorganiccompoundsconcentrationmeasurementdef.Definition(p),
+			},
+			{
+				ID: 0x042F, Name: "RadonConcentrationMeasurement", Conformance: "O",
+				Definition: radonconcentrationmeasurementdef.Definition(p),
+			},
 		},
-		{
-			ID: 0x005B, Name: "AirQuality", Conformance: "M",
-			Mandatory:  true,
-			Definition: airqualitydef.Definition,
-		},
-		{
-			ID: 0x0402, Name: "TemperatureMeasurement", Conformance: "O",
-			Definition: temperaturemeasurementdef.Definition,
-		},
-		{
-			ID: 0x0405, Name: "RelativeHumidityMeasurement", Conformance: "O",
-			Definition: relativehumiditymeasurementdef.Definition,
-		},
-		{
-			ID: 0x040C, Name: "CarbonMonoxideConcentrationMeasurement", Conformance: "O",
-			Definition: carbonmonoxideconcentrationmeasurementdef.Definition,
-		},
-		{
-			ID: 0x040D, Name: "CarbonDioxideConcentrationMeasurement", Conformance: "O",
-			Definition: carbondioxideconcentrationmeasurementdef.Definition,
-		},
-		{
-			ID: 0x0413, Name: "NitrogenDioxideConcentrationMeasurement", Conformance: "O",
-			Definition: nitrogendioxideconcentrationmeasurementdef.Definition,
-		},
-		{
-			ID: 0x0415, Name: "OzoneConcentrationMeasurement", Conformance: "O",
-			Definition: ozoneconcentrationmeasurementdef.Definition,
-		},
-		{
-			ID: 0x042A, Name: "Pm25ConcentrationMeasurement", Conformance: "O",
-			Definition: pm25concentrationmeasurementdef.Definition,
-		},
-		{
-			ID: 0x042B, Name: "FormaldehydeConcentrationMeasurement", Conformance: "O",
-			Definition: formaldehydeconcentrationmeasurementdef.Definition,
-		},
-		{
-			ID: 0x042C, Name: "Pm1ConcentrationMeasurement", Conformance: "O",
-			Definition: pm1concentrationmeasurementdef.Definition,
-		},
-		{
-			ID: 0x042D, Name: "Pm10ConcentrationMeasurement", Conformance: "O",
-			Definition: pm10concentrationmeasurementdef.Definition,
-		},
-		{
-			ID: 0x042E, Name: "TotalVolatileOrganicCompoundsConcentrationMeasurement", Conformance: "O",
-			Definition: totalvolatileorganiccompoundsconcentrationmeasurementdef.Definition,
-		},
-		{
-			ID: 0x042F, Name: "RadonConcentrationMeasurement", Conformance: "O",
-			Definition: radonconcentrationmeasurementdef.Definition,
-		},
-	},
+	}
 }
 
 // AirQualitySensor is an endpoint of the AirQualitySensor device type.

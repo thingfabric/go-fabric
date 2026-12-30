@@ -27,8 +27,9 @@
 //     and each must implement contract.FabricScopedState, or [listed]
 //     gives the reason the cluster's server holds no fabric state;
 //   - every package that builds a server over the cluster's generated
-//     definition — a call of specserver.NewElements, specserver.New or mustInstance with
-//     the definition package's Definition, outside cluster/spec — must
+//     definition — a call of specserver.NewElements, specserver.New,
+//     mustInstance, derived, boundOnce or versiondef.Derive with the definition
+//     package's Definition, outside cluster/spec — must
 //     have a registry entry for the cluster in that package, or the
 //     cluster is listed. This is how a new hand-written server is found.
 //
@@ -46,7 +47,7 @@
 //
 // The dispatcher scopes every fabric-scoped attribute of the model on a
 // request, whatever the server returns: endpoint.TopologyDispatcher
-// attaches the generated scope (schema.AttributeFabricScope) and
+// attaches the generated scope (schema.VersionProfile.AttributeFabricScope) and
 // im.MaskFabricScoped applies it to the encoded value. A server returns
 // every fabric's entries whole. redaction_test.go holds both halves:
 // [TestNoHandWrittenRedactionOutsideTheMask] finds a field withheld by

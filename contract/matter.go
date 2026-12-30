@@ -294,8 +294,9 @@ var ErrMeasurementKind = errors.New("contract: measurement kind refused")
 type MeasurementMaterializer func(src any, mc MeasurementContext) []ClusterServer
 
 // MeasurementContext carries what a materialiser needs beyond the
-// source. Today that is the endpoint id, and the two built-in kinds
-// that need it need it at different moments: GenericSwitch captures it
+// source: the node's Matter version, which every server is built at, and
+// the endpoint id. The two built-in kinds that need the id need it at
+// different moments: GenericSwitch captures it
 // at construction, because its press events address a Matter path, and
 // PowerSource takes it post-construction, because EndpointList
 // (Matter §11.7.7.32) must name the endpoint the power source feeds.
@@ -312,6 +313,10 @@ type MeasurementContext struct {
 	// the endpoint-aware library clusters, so a server built here
 	// addresses events to the endpoint it actually lives on.
 	EndpointID datatype.EndpointNumber
+	// Version is the Matter version of the node, "major.minor": the
+	// servers are built from its definitions. It is the text of a
+	// surface.Version, whose Profile a host's materialiser asks for.
+	Version string
 }
 
 // MeasurementKind describes what one measurement class materialises as.

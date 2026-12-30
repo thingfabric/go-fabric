@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestBridgedBasicInformationServesWhatTheHostStated:
@@ -36,7 +37,7 @@ func TestBridgedBasicInformationServesWhatTheHostStated(t *testing.T) {
 			bdbidef.AttrVendorId: datatype.VendorID(0x1234), bdbidef.AttrPartNumber: "P-1",
 		}},
 	} {
-		a, err := endpoint.New(memstore.New(), endpoint.Config{VendorID: 0xFFF1, ProductID: 0x8001}, nil)
+		a, err := endpoint.New(memstore.New(), endpoint.Config{Version: versiontest.Profile(), VendorID: 0xFFF1, ProductID: 0x8001}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -81,7 +82,7 @@ func TestBridgedBasicInformationServesStatedZeros(t *testing.T) {
 		HardwareVersion: new(uint16(0)), SoftwareVersion: new(uint32(0)), NodeLabel: &desk,
 	}
 	want := stated.AttributeValues()
-	a, err := endpoint.New(memstore.New(), endpoint.Config{VendorID: 0xFFF1, ProductID: 0x8001}, nil)
+	a, err := endpoint.New(memstore.New(), endpoint.Config{Version: versiontest.Profile(), VendorID: 0xFFF1, ProductID: 0x8001}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

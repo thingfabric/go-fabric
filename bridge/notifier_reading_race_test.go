@@ -14,6 +14,7 @@ import (
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // heldReadServer answers attribute 0 with a boolean: once armed, its first
@@ -64,7 +65,7 @@ func (s *heldReadServer) MatterDescribe() contract.ClusterDescription {
 func TestPathValuesKeepTheLatestReading(t *testing.T) {
 	t.Parallel()
 	srv := &heldReadServer{entered: make(chan struct{}), release: make(chan struct{})}
-	ep := &endpointpkg.Endpoint{ID: 5}
+	ep := &endpointpkg.Endpoint{Version: versiontest.Profile(), ID: 5}
 	ep.PublishClusterServers([]contract.ClusterServer{srv})
 	path := im.ConcreteAttributePath{Endpoint: 5, Cluster: 0x0045, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	v := newPathValues(ep, []im.ConcreteAttributePath{path}) // remembers false

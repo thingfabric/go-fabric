@@ -16,6 +16,8 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -53,6 +55,9 @@ type MessagePresenter interface {
 
 // MessagesConfig carries the construction parameters of a Messages server.
 type MessagesConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Presenter shows the messages; required.
 	Presenter MessagePresenter
 	// Features is the FeatureMap (CONF, RESP, RPLY, PROT).
@@ -138,6 +143,9 @@ type Messages struct {
 	// them (removeFabric).
 	takeDowns  []messagesTakeDown
 	takingDown bool
+
+	// profile is the Matter version the server is built at.
+	profile *schema.VersionProfile
 }
 
 // messagesTakeDown is one removal's take-down at the presenter: the
@@ -164,15 +172,16 @@ type messagesInFlight struct {
 	// display down in that take-down's place.
 	inherits   bool
 	takingDown chan struct{}
-	// presented and complete are what the host reported of the message
-	// while its present was still at the presenter — [Messages.Presented]
-	// and [Messages.Complete] from inside PresentMessage, or from a timer
+	// notPresented, presented and complete are what the host reported of the message
+	// while its present was still at the presenter — [Messages.NotPresented]
+	// with its removed, [Messages.Presented] and [Messages.Complete] from inside PresentMessage, or from a timer
 	// it armed — applied once the message is queued. A present the
 	// presenter refuses applies them to the message of its id still
 	// queued, which the display keeps showing; any other present that
 	// queues nothing drops them.
-	presented bool
-	complete  *MessageOutcome
+	notPresented *bool
+	presented    bool
+	complete     *MessageOutcome
 }
 
 // beginFlightLocked records an id at the presenter; endFlightLocked takes
@@ -205,14 +214,17 @@ var (
 // NewMessages builds a Messages server over cfg.Presenter with an empty
 // queue.
 func NewMessages(cfg MessagesConfig) (*Messages, error) {
+	if err := versiondef.Check(cfg.Version, "core.MessagesConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Presenter == nil {
 		return nil, ErrNilPresenter
 	}
-	inst, err := specserver.NewElements(messagesdef.Definition, specserver.Selection{Features: uint32(cfg.Features)})
+	inst, err := specserver.NewElements(messagesdef.Definition(cfg.Version), specserver.Selection{Features: uint32(cfg.Features)})
 	if err != nil {
 		return nil, fmt.Errorf("core: Messages: %w", err)
 	}
-	m := &Messages{Elements: inst, presenter: cfg.Presenter}
+	m := &Messages{profile: cfg.Version, Elements: inst, presenter: cfg.Presenter}
 	m.log.Store(cfg.Logger)
 	return m, nil
 }
@@ -292,7 +304,7 @@ func (m *Messages) MatterRead(ctx context.Context, attrID datatype.AttributeID) 
 	if v, ok := m.readScoped(ctx, attrID); ok {
 		return v, true
 	}
-	if cluster.ScopedReadFailed(ctx, m.MatterDescribe().ID, attrID) {
+	if cluster.ScopedReadFailed(ctx, m.profile, m.MatterDescribe().ID, attrID) {
 		return nil, false
 	}
 	return m.readPlain(attrID)
@@ -446,14 +458,24 @@ func (m *Messages) present(ctx context.Context, fabric datatype.FabricIndex, req
 	m.changedLocked(messagesdef.AttrMessages, messagesdef.AttrActiveMessageIds)
 	m.emitLocked(messagesdef.EventMessageQueued, messagesdef.MessageQueuedEvent{MessageId: slices.Clone(msg.MessageId), FabricIndex: fabric})
 	// What the host reported while the presenter had the message applies
-	// now, in the order a display reports it: presented, then complete.
+	// now, in the order a display reports it.
+	m.applyMarksLocked(msg.MessageId, flight)
+	return nil
+}
+
+// applyMarksLocked applies what the host reported of a message while its
+// present was at the presenter to the queued message id: not presented, then
+// presented, then complete. Caller holds mu.
+func (m *Messages) applyMarksLocked(id []byte, flight *messagesInFlight) {
+	if flight.notPresented != nil {
+		m.notPresentedLocked(id, *flight.notPresented)
+	}
 	if flight.presented {
-		m.presentedLocked(msg.MessageId)
+		m.presentedLocked(id)
 	}
 	if flight.complete != nil {
-		m.completeLocked(msg.MessageId, *flight.complete)
+		m.completeLocked(id, *flight.complete)
 	}
-	return nil
 }
 
 // applyRefusedMarksLocked applies what the host reported while a refused
@@ -464,7 +486,7 @@ func (m *Messages) present(ctx context.Context, fabric datatype.FabricIndex, req
 // queue: that present carries the same marks and owns the report. Called
 // after endFlightLocked, with mu held.
 func (m *Messages) applyRefusedMarksLocked(flight *messagesInFlight) {
-	if !flight.presented && flight.complete == nil {
+	if flight.notPresented == nil && !flight.presented && flight.complete == nil {
 		return
 	}
 	if i := m.indexLocked(flight.id); i < 0 || m.messages[i].FabricIndex != flight.fabric {
@@ -473,12 +495,7 @@ func (m *Messages) applyRefusedMarksLocked(flight *messagesInFlight) {
 	if m.markFlightsLocked(flight.id, func(*messagesInFlight) {}) {
 		return
 	}
-	if flight.presented {
-		m.presentedLocked(flight.id)
-	}
-	if flight.complete != nil {
-		m.completeLocked(flight.id, *flight.complete)
-	}
+	m.applyMarksLocked(flight.id, flight)
 }
 
 // takeDown answers a present whose message is not queued: the presenter
@@ -750,6 +767,57 @@ func (m *Messages) presentedLocked(id []byte) bool {
 	m.active = append(m.active, slices.Clone(id))
 	m.changedLocked(messagesdef.AttrActiveMessageIds)
 	m.emitLocked(messagesdef.EventMessagePresented, messagesdef.MessagePresentedEvent{MessageId: slices.Clone(id), FabricIndex: m.messages[i].FabricIndex})
+	return true
+}
+
+// NotPresented records that the message id was not shown when it was due: a
+// display that is muted, say. From Matter 1.7 on MessageNotPresented is
+// emitted, to the fabric the message is of. With removed the message leaves
+// the queue; without, it stays and the host may still report it presented.
+// Which message a muted display drops, holds back or shows anyway is the
+// host's to decide. At a version without the event only the queue changes.
+//
+// A message whose present is still at the presenter is reported once it is
+// queued, as [Messages.Presented] is. An id neither queued nor at the
+// presenter, or presented already, changes nothing and answers false.
+//
+// connectedhomeip leaves the report to the application too
+// (src/app/clusters/messages-server/MessagesCluster.cpp:90-106
+// LogMessageNotPresentedEvent, called by PresentOrSuppressMessage,
+// examples/tv-app/tv-common/clusters/messages/MessagesManager.cpp:291-317 at
+// 043d5633).
+//
+// ctx is the host's, entered as [Messages.Presented] enters it.
+func (m *Messages) NotPresented(ctx context.Context, id []byte, removed bool) bool {
+	ctx = hostcall.Enter(ctx)
+	m.mu.Lock()
+	defer m.unlock(ctx)
+	taken := false
+	if m.markFlightsLocked(id, func(f *messagesInFlight) {
+		if !f.presented && f.complete == nil {
+			f.notPresented, taken = &removed, true
+		}
+	}) {
+		return taken
+	}
+	return m.notPresentedLocked(id, removed)
+}
+
+// notPresentedLocked is [Messages.NotPresented] of a queued id. Caller holds mu.
+func (m *Messages) notPresentedLocked(id []byte, removed bool) bool {
+	i := m.indexLocked(id)
+	if i < 0 || slices.ContainsFunc(m.active, func(a []byte) bool { return bytes.Equal(a, id) }) {
+		return false
+	}
+	if m.Emits(messagesdef.EventMessageNotPresented) {
+		m.emitLocked(messagesdef.EventMessageNotPresented, messagesdef.MessageNotPresentedEvent{
+			MessageId: slices.Clone(id), RemovedFromQueue: removed, FabricIndex: m.messages[i].FabricIndex,
+		})
+	}
+	if removed {
+		m.messages = slices.Delete(m.messages, i, i+1)
+		m.changedLocked(messagesdef.AttrMessages)
+	}
 	return true
 }
 

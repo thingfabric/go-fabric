@@ -17,7 +17,7 @@ import (
 func TestPaseResponderRandomIsRand(t *testing.T) {
 	t.Parallel()
 	respond := func(source io.Reader) ([]byte, error) {
-		a := NewPaseAdapter(PaseConfig{Iterations: 1000, Salt: []byte("SPAKE2P Key Salt"), SessionID: 1})
+		a := NewPaseAdapter(PaseConfig{SessionParameters: ownParameters(), Iterations: 1000, Salt: []byte("SPAKE2P Key Salt"), SessionID: 1})
 		if source != nil {
 			a.rand = source
 		}

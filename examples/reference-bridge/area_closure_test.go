@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/closure"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -18,7 +19,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // mountedServer returns the server of clusterID on ep.
@@ -97,7 +97,7 @@ func TestVacuumServesItsAreas(t *testing.T) {
 // ClosureDimension; a SetTarget that unlatches and moves arrives at the
 // target, a tick at a time.
 func TestPanelUnlatchesAndMoves(t *testing.T) {
-	if name, _ := schema.DeviceTypeName(closure.DeviceTypeClosurePanel); name != "ClosurePanel" {
+	if name, _ := versiontest.Profile().DeviceTypeName(closure.DeviceTypeClosurePanel); name != "ClosurePanel" {
 		t.Fatalf("device type 0x0231 is %q", name)
 	}
 	_, br := startFleetBridge(t)

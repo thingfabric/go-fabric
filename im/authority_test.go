@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -19,6 +21,9 @@ type authorityProbe struct {
 
 	granted map[datatype.Privilege]bool // privilege → CheckACL grants
 }
+
+// Version implements [im.Dispatcher].
+func (*authorityProbe) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *authorityProbe) Read(context.Context, contract.Subject, ConcreteAttributePath) []ReadResult {
 	return nil
@@ -36,6 +41,9 @@ func (d *authorityProbe) Invoke(ctx context.Context, subject contract.Subject, p
 type authorityProbeACL struct {
 	*authorityProbe
 }
+
+// Version implements [im.Dispatcher].
+func (authorityProbeACL) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d authorityProbeACL) CheckACL(_ context.Context, subject contract.Subject, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, privilege datatype.Privilege) contract.Status {
 	fabric, node := subject.Fabric, subject.NodeID
@@ -190,19 +198,19 @@ func TestGroupInvokeReport(t *testing.T) {
 // carries access "S A" (groupcast.element.ts).
 func TestGroupcastEventsAreAdministerAndFabricSensitive(t *testing.T) {
 	t.Parallel()
-	if s := eventScope(0x0065, 0x00); s.ReadPrivilege != 5 || !s.Sensitive {
+	if s := eventScope(versiontest.Profile(), 0x0065, 0x00); s.ReadPrivilege != 5 || !s.Sensitive {
 		t.Error("Groupcast events are not gated like AccessControl's")
 	}
 	// CommissionerControl's CommissioningRequestResult is "S M"
 	// (commissioner-control.element.ts:28): fabric-sensitive, Manage.
-	if s := eventScope(0x0751, 0x00); s.ReadPrivilege != 4 || !s.Sensitive {
+	if s := eventScope(versiontest.Profile(), 0x0751, 0x00); s.ReadPrivilege != 4 || !s.Sensitive {
 		t.Error("CommissionerControl's event is not fabric-sensitive at Manage")
 	}
-	if s := eventScope(0x0006, 0x00); s.ReadPrivilege != 1 || s.Sensitive {
+	if s := eventScope(versiontest.Profile(), 0x0006, 0x00); s.ReadPrivilege != 1 || s.Sensitive {
 		t.Error("an ordinary cluster's events are gated")
 	}
 	// An event the model does not hold takes its cluster's scope.
-	if s := eventScope(0x001F, 0x7F); s.ReadPrivilege != 5 || !s.Sensitive {
+	if s := eventScope(versiontest.Profile(), 0x001F, 0x7F); s.ReadPrivilege != 5 || !s.Sensitive {
 		t.Error("an unknown AccessControl event is not gated as the cluster's")
 	}
 }

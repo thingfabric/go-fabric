@@ -6,6 +6,7 @@ package exchange
 import (
 	"thingfabric.dev/go-fabric/internal/exchangeseam"
 	"thingfabric.dev/go-fabric/internal/tracing"
+	"thingfabric.dev/go-fabric/secure/channel"
 )
 
 // The one-way seam for a test outside this package that stands in for
@@ -15,6 +16,7 @@ import (
 // exchangeseam package doc for why they are not methods on Session or
 // Manager.
 func init() {
+	exchangeseam.SecureChannel = func(s *Session) *channel.Session { return s.secure }
 	exchangeseam.NotifyActivity = (*Session).notifyActivity
 	exchangeseam.NewEstablishingSecureSession = newEstablishingSecureSession
 	exchangeseam.ActivateSecureSession = (*Session).activate

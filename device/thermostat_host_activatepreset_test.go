@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/device"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestThermostatHostActivatePreset: the device facade reaches the kit's
@@ -33,7 +34,7 @@ func TestThermostatHostActivatePreset(t *testing.T) { //nolint:tparallel // the 
 		Features: thermostatdef.FeatureHeating | thermostatdef.FeaturePresets,
 		Initial:  thermostatdef.Patch{NumberOfPresets: &count, PresetTypes: &types, Presets: &presets},
 	}
-	d, err := device.NewThermostat(context.Background(), device.Options{StableKey: device.StringKey("thermo-host-preset"), Name: "thermo"}, decl)
+	d, err := device.NewThermostat(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("thermo-host-preset"), Name: "thermo"}, decl)
 	if err != nil {
 		t.Fatal(err)
 	}

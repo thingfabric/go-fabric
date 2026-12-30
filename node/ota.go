@@ -8,12 +8,13 @@ import (
 	"os"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // buildOtaRequestor builds the root's OTA Software Update Requestor
 // (ota.go:183-216 at b4ea1f96^) with the host's applier, which
 // [Config.Validate] requires ([ErrOTAApplierRequired]).
-func buildOtaRequestor(cfg *Config, st StorePort, connector mattercore.OTAProviderConnector, basicInfo *BasicInformationServer) (*OTARequestorServer, error) {
+func buildOtaRequestor(version *schema.VersionProfile, cfg *Config, st StorePort, connector mattercore.OTAProviderConnector, basicInfo *BasicInformationServer) (*OTARequestorServer, error) {
 	ota := cfg.OTA
 	if ota.Applier == nil {
 		return nil, ErrOTAApplierRequired
@@ -22,6 +23,7 @@ func buildOtaRequestor(cfg *Config, st StorePort, connector mattercore.OTAProvid
 		return nil, fmt.Errorf("ota download directory: %w", err)
 	}
 	rcfg := mattercore.OTARequestorConfig{
+		Version:         version,
 		NodeInformation: basicInfo.OTANodeInformation,
 		Connector:       connector,
 		Applier:         ota.Applier,

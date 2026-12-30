@@ -32,6 +32,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -39,7 +40,7 @@ import (
 // and the running state (idle), on sink.
 func newHoldThermostat(t *testing.T, sink thermo.Sink) *thermo.ThermostatServer {
 	t.Helper()
-	cfg := thermo.DefaultThermostatConfig()
+	cfg := thermo.DefaultThermostatConfig(versiontest.Profile())
 	cfg.Sink = sink
 	hold, running := tdef.TemperatureSetpointHoldSetpointHoldOff, tdef.RelayStateBitmap(0)
 	cfg.TemperatureSetpointHold, cfg.ThermostatRunningState = &hold, &running
@@ -94,7 +95,7 @@ func TestTemperatureSetpointHoldServedOnRequest(t *testing.T) {
 		tdef.AttrThermostatRunningState, tdef.AttrSetpointHoldExpiryTimestamp,
 	}
 
-	plain := mustServer(thermo.NewThermostat(thermo.DefaultThermostatConfig()))
+	plain := mustServer(thermo.NewThermostat(thermo.DefaultThermostatConfig(versiontest.Profile())))
 	for _, id := range optional {
 		if slices.Contains(plain.MatterDescribe().Attributes, id) {
 			t.Errorf("attribute 0x%04X served without the configuration", id)
@@ -134,13 +135,13 @@ func TestTemperatureSetpointHoldServedOnRequest(t *testing.T) {
 // RelayStateBitmap does not define are refused at construction.
 func TestNewRefusesAnInitialHoldOutsideItsType(t *testing.T) {
 	t.Parallel()
-	cfg := thermo.DefaultThermostatConfig()
+	cfg := thermo.DefaultThermostatConfig(versiontest.Profile())
 	bad := tdef.TemperatureSetpointHoldEnum(2)
 	cfg.TemperatureSetpointHold = &bad
 	if _, err := thermo.NewThermostat(cfg); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("hold 2: %v, want specserver.ErrInvalidValue", err)
 	}
-	cfg = thermo.DefaultThermostatConfig()
+	cfg = thermo.DefaultThermostatConfig(versiontest.Profile())
 	reserved := tdef.RelayStateBitmap(1 << 7)
 	cfg.ThermostatRunningState = &reserved
 	if _, err := thermo.NewThermostat(cfg); !errors.Is(err, specserver.ErrInvalidValue) {
@@ -304,7 +305,7 @@ func TestInboundHoldAndRunningState(t *testing.T) {
 		t.Errorf("reported %v, want %v", got, want)
 	}
 
-	plain := mustServer(thermo.NewThermostat(thermo.DefaultThermostatConfig()))
+	plain := mustServer(thermo.NewThermostat(thermo.DefaultThermostatConfig(versiontest.Profile())))
 	plain.SetTemperatureSetpointHold(context.Background(), 1)
 	plain.SetThermostatRunningState(context.Background(), 1)
 	if _, ok := plain.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrTemperatureSetpointHold); ok {

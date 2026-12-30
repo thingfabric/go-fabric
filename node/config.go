@@ -11,10 +11,11 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 
@@ -227,10 +228,14 @@ type Config struct {
 	// the pending credential state on its own.
 	withoutFailSafeHooks failSafeHooks
 	// Surface are the surface policies the node's devices are composed
-	// under (package surface, ADR 0030). A device carries the digest of the
-	// policies it was built with (device.Options.Surface), and
+	// under (package surface, ADR 0030), and with them the Matter version
+	// the node is built at: Surface.Version is required, one of
+	// [surface.Versions] ([surface.ErrNoVersion], [surface.ErrUnsupportedVersion]). The rest
+	// is optional. A device carries the digest of the policies it was built
+	// with (device.Options.Surface), its version included, and
 	// [Aggregator.Add] refuses one whose digest is not this one's
-	// ([ErrPolicyMismatch]). The zero value is no policy.
+	// ([ErrPolicyMismatch]). A node started at another version than the
+	// store's last one keeps its state and raises its ConfigurationVersion.
 	Surface SurfacePolicies
 	// TimeSynchronization is the root TimeSynchronization cluster
 	// (0x0038), mounted by default ([TimeSynchronization]);
@@ -747,14 +752,16 @@ type TimeFormatConfig struct {
 
 // core converts the start to the server's configuration; nil is
 // 24-hour and Gregorian.
-func (t *TimeFormatConfig) core() mattercore.TimeFormatLocalizationConfig {
+func (t *TimeFormatConfig) core(version *schema.VersionProfile) mattercore.TimeFormatLocalizationConfig {
 	if t == nil {
 		return mattercore.TimeFormatLocalizationConfig{
+			Version:            version,
 			HourFormat:         new(tfldef.HourFormatV24Hr),
 			ActiveCalendarType: new(tfldef.CalendarTypeGregorian),
 		}
 	}
 	return mattercore.TimeFormatLocalizationConfig{
+		Version:                version,
 		HourFormat:             t.HourFormat,
 		ActiveCalendarType:     t.ActiveCalendarType,
 		SupportedCalendarTypes: slices.Clone(t.SupportedCalendarTypes),
@@ -825,8 +832,8 @@ type BasicInformation struct {
 // basicInformationChecks holds a value to the generated BasicInformation
 // definition's type and constraint (specserver.Elements.CheckValue): the
 // constraints are the schema's, never stated here.
-var basicInformationChecks = sync.OnceValues(func() (*specserver.Elements, error) {
-	return specserver.NewElements(basicdef.Definition, specserver.Selection{})
+var basicInformationChecks = versiondef.Derive(basicdef.Definition, func(def *spec.Cluster) (*specserver.Elements, error) {
+	return specserver.NewElements(def, specserver.Selection{})
 })
 
 // constraintErrors refuses each BasicInformation string beyond its
@@ -836,8 +843,8 @@ var basicInformationChecks = sync.OnceValues(func() (*specserver.Elements, error
 // over-long value is a wrong answer to every controller. An empty string
 // is the field's default (NodeLabel the ProductName, a version string the
 // server's fallback) and is not checked here.
-func (b BasicInformation) constraintErrors() []error {
-	inst, err := basicInformationChecks()
+func (b BasicInformation) constraintErrors(version *schema.VersionProfile) []error {
+	inst, err := basicInformationChecks.At(version)
 	if err != nil {
 		return []error{fmt.Errorf("node: the BasicInformation definition: %w", err)}
 	}
@@ -858,7 +865,8 @@ func (b BasicInformation) constraintErrors() []error {
 			continue
 		}
 		if _, err := inst.CheckValue(f.attr, f.value, nil); err != nil {
-			errs = append(errs, fmt.Errorf("node: BasicInformation.%s (constraint %q): %w", basicdef.Definition.Attribute(f.attr).Name, basicdef.Definition.Attribute(f.attr).Constraint.Text, err))
+			a := inst.Definition().Attribute(f.attr)
+			errs = append(errs, fmt.Errorf("node: BasicInformation.%s (constraint %q): %w", a.Name, a.Constraint.Text, err))
 		}
 	}
 	if b.ProductAppearance != nil {
@@ -1121,7 +1129,9 @@ const defaultSupportedFabrics = 5
 
 // supportedFabricsRange is the constraint of SupportedFabrics, 5 to 254 (Core
 // §11.18.5; operational-credentials.element.ts:38-41 at 2fc8945be).
-var supportedFabricsRange = opcredsdef.Definition.Attribute(opcredsdef.AttrSupportedFabrics).Constraint
+func supportedFabricsRange(version *schema.VersionProfile) spec.Constraint {
+	return opcredsdef.Definition(version).Attribute(opcredsdef.AttrSupportedFabrics).Constraint
+}
 
 // maxDeviceNameBytes bounds the commissionable record's `DN` key, the
 // advertised device name (mdns.CommissionableServiceConfig.DeviceName:
@@ -1188,7 +1198,8 @@ type AggregatorIdentify struct {
 	Handler contract.IdentifyHandler
 }
 
-// Validate holds the checks the daemon applies to its flags
+// Validate holds the surface policies' own check, the Matter version first
+// ([surface.Policies.Validate]), and the checks the daemon applies to its flags
 // (main.go:108-124 at b4ea1f96^): the discriminator's 12 bits, the passcode's range
 // and the trivially-guessable list, the PBKDF iteration range and salt
 // length the SPAKE2+ verifier needs, and the identity the bridge and the
@@ -1202,6 +1213,9 @@ type AggregatorIdentify struct {
 // ProductName ([BasicInformation.defaultNodeLabel]).
 func (c *Config) Validate() error {
 	var errs []error
+	if err := c.Surface.Validate(); err != nil {
+		errs = append(errs, err)
+	}
 	if t := c.AggregatorIdentify.Type; t > identifydef.IdentifyTypeActuator {
 		errs = append(errs, fmt.Errorf("node: AggregatorIdentify.Type %d is not an IdentifyTypeEnum value", t))
 	}
@@ -1246,12 +1260,17 @@ func (c *Config) Validate() error {
 	if len(c.BasicInformation.UniqueID) > maxUniqueIDBytes {
 		errs = append(errs, fmt.Errorf("node: BasicInformation.UniqueID is %d bytes, at most %d", len(c.BasicInformation.UniqueID), maxUniqueIDBytes))
 	}
-	errs = append(errs, c.BasicInformation.constraintErrors()...)
+	// Without a served version there is no definition to hold a value to; the
+	// refused version is in errs already.
+	version, versionErr := c.Surface.Version.Profile()
+	if versionErr == nil {
+		errs = append(errs, c.BasicInformation.constraintErrors(version)...)
+		if f, r := int64(c.Limits.SupportedFabrics), supportedFabricsRange(version); f != 0 && (f < r.Min.Int || f > r.Max.Int) {
+			errs = append(errs, fmt.Errorf("node: SupportedFabrics %d is not within %s", f, r.Text))
+		}
+	}
 	errs = append(errs, c.advertisementErrors()...)
 	errs = append(errs, c.tlsLevelErrors()...)
-	if f, r := int64(c.Limits.SupportedFabrics), supportedFabricsRange; f != 0 && (f < r.Min.Int || f > r.Max.Int) {
-		errs = append(errs, fmt.Errorf("node: SupportedFabrics %d is not within %s", f, r.Text))
-	}
 	errs = append(errs, c.Limits.validate()...)
 	errs = append(errs, sessionsErrors(c.Sessions)...)
 	errs = append(errs, c.timeSynchronizationErrors()...)
@@ -1340,8 +1359,8 @@ func (c *Config) optionalErrors() []error {
 	if c.OTA != nil && c.OTA.Applier == nil {
 		errs = append(errs, ErrOTAApplierRequired)
 	}
-	if c.ICD != nil {
-		if err := c.ICD.validate(); err != nil {
+	if version, err := c.Surface.Version.Profile(); err == nil && c.ICD != nil {
+		if err := c.ICD.validate(version); err != nil {
 			errs = append(errs, err)
 		}
 	}
@@ -1386,8 +1405,11 @@ func (c *Config) boundErrors() []error {
 		}
 	}
 	if dt := c.ProductDescription.DeviceType; dt != 0 {
-		if _, ok := schema.DeviceTypeRevision(dt); !ok {
-			errs = append(errs, fmt.Errorf("node: ProductDescription.DeviceType 0x%04X is not a device type of the schema", dt))
+		// A Version that resolves to none is an error of its own.
+		if p, err := c.Surface.Version.Profile(); err == nil {
+			if _, ok := p.DeviceTypeRevision(dt); !ok {
+				errs = append(errs, fmt.Errorf("node: ProductDescription.DeviceType 0x%04X is not a device type of Matter %s", dt, p.Line()))
+			}
 		}
 	}
 	if m, _ := responderOf(c.Network.MDNS); m.HostName != "" && (strings.ContainsAny(m.HostName, ". \t") || len(m.HostName) > maxHostLabel) {

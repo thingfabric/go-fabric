@@ -12,6 +12,7 @@ import (
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 
 	"thingfabric.dev/go-fabric/internal/failsafetest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/datatype"
 
@@ -78,6 +79,7 @@ func newFailSafeRig(t *testing.T) *failSafeRig {
 	r.b, nw = newStartedBridgeNet(t)
 	r.b.AttachACLLister(endpoint.UnenforcedACL{})
 	gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{
+		Version:            versiontest.Profile(),
 		LocationCapability: gencommdef.RegulatoryLocationTypeIndoor, FailSafeExpiryLengthSeconds: 600, Clock: r.clk,
 	})
 	r.gc = gc

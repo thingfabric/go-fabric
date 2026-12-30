@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -24,7 +25,7 @@ import (
 // Patch.AttributeValues), so the attribute writer encodes it byte for byte
 // as the list, not as null.
 func TestATypedPatchListIsStoredAsItsList(t *testing.T) {
-	srv, err := specserver.New(epmdef.Definition, specserver.Selection{Features: uint32(epmdef.FeatureAlternatingCurrent)}, specserver.Config{})
+	srv, err := specserver.New(epmdef.Definition(versiontest.Profile()), specserver.Selection{Features: uint32(epmdef.FeatureAlternatingCurrent)}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}

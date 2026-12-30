@@ -29,6 +29,7 @@ import (
 	tstatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -90,7 +91,7 @@ func patchWidget(t *testing.T, features uint32, w widget) widget {
 
 func patchPreset(t *testing.T, features tstatdef.Feature) tstatdef.PresetStruct {
 	t.Helper()
-	inst, err := specserver.NewElements(tstatdef.Definition, specserver.Selection{Features: uint32(tstatdef.FeaturePresets | features)})
+	inst, err := specserver.NewElements(tstatdef.Definition(versiontest.Profile()), specserver.Selection{Features: uint32(tstatdef.FeaturePresets | features)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +171,7 @@ func TestValuePatcherParityMatterJS(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, err = inst.PatchDefaults(0, []any{strayWidget{Id: one}})
+		_, err = inst.PatchDefaults(0, []any{strayWidget{Id: one, Nope: one}})
 		if err == nil || !strings.Contains(err.Error(), "Nope is not a property of WidgetStruct") {
 			t.Fatalf("PatchDefaults = %v, want Nope is not a property of WidgetStruct", err)
 		}

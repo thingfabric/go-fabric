@@ -156,24 +156,27 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src peerRoute) error 
 	// type the same way). refuseUnicastPrivacy below therefore only ever
 	// sees unicast frames, where it drops one carrying the P bit.
 	if isGroupDatagram(buf) {
-		// One group datagram at a time, in arrival order. The listener
-		// hands every datagram its own goroutine; a controller that sends
+		// One group datagram at a time, in arrival order: the listener
+		// keeps the group messages in one stream (message.SessionOrderKey,
+		// transport/udp ServeOrdered), the only way a group message gets
+		// here — a connection's is dropped in [Bridge.receive] — and
+		// nothing below releases that stream's turn. A controller that sends
 		// a group message on each of its interfaces (chip SessionManager
 		// under CHIP_SYSTEM_CONFIG_MULTICAST_HOMING) delivers two copies
 		// microseconds apart, and run concurrently the copy that lost the
-		// replay check reported MessageReplay while the winner was still
-		// dispatching — the GroupcastTesting events came out as
+		// replay check would report MessageReplay while the winner is still
+		// dispatching — the GroupcastTesting events would come out as
 		// MessageReplay before Success (TC-ACE-1.6 steps 20a / 20g). The
 		// second copy IS a replay and is reported as one, as matter.js
 		// (ExchangeManager #receiveMessage, DuplicateMessageError →
 		// MessageReplay) and chip (SessionManager VerifyOrTrustFirstGroup)
-		// report it; what they also do is finish the first copy before
-		// looking at the second — matter.js on its single event loop, chip
-		// on its single device loop. Group messages get no response and no
-		// MRP traffic, so holding the line here cannot stall an exchange
-		// the way serialising unicast receive did (transport/udp Serve).
-		b.groupRx.Lock()
-		defer b.groupRx.Unlock()
+		// report it; what they also do is check the first copy's counter
+		// before they look at the second — matter.js because nothing
+		// suspends before its updateMessageCounter, chip on its single
+		// device loop. Group messages get no response and no
+		// MRP traffic, so a group handler waits for no later datagram; a
+		// unicast one read after it waits for it, within the listener's
+		// bound.
 		return b.dispatchGroupMessage(ctx, buf, src)
 	}
 	// A unicast frame carrying the P bit is dropped before its header is
@@ -844,7 +847,7 @@ func (b *Bridge) serveIMRequest(ctx context.Context, rx inbound, payload []byte,
 		}
 		return b.dispatchReadRequest(ctx, rx, dispatcher, req)
 	case im.OpcodeWriteRequest:
-		req, err := im.UnmarshalWriteRequestTLV(dec, attributeValueReader)
+		req, err := im.UnmarshalWriteRequestTLV(dec, attributeValueReader(b.definitions()))
 		if err != nil {
 			b.logger.WarnContext(ctx, "matter.rx.im.write_decode", slog.Any("err", err))
 			if im.SuppressResponseOf(payload) {
@@ -863,7 +866,7 @@ func (b *Bridge) serveIMRequest(ctx context.Context, rx inbound, payload []byte,
 		}
 		return b.dispatchWriteRequest(ctx, rx, dispatcher, req)
 	case im.OpcodeInvokeRequest:
-		req, err := im.UnmarshalInvokeRequestTLV(dec, commandFieldsReader)
+		req, err := im.UnmarshalInvokeRequestTLV(dec, commandFieldsReader(b.definitions()))
 		if err != nil {
 			b.logger.WarnContext(ctx, "matter.rx.im.invoke_decode", slog.Any("err", err))
 			if im.SuppressResponseOf(payload) {
@@ -1082,7 +1085,7 @@ func (b *Bridge) ackUnansweredRequest(rx inbound) {
 // replyStatus answers rx with a StatusResponse of status, which carries the
 // acknowledgement owed. op names what is refused, for the log.
 func (b *Bridge) replyStatus(rx inbound, op string, status contract.Status) error {
-	body, err := EncodeStatusResponse(im.StatusResponse{Status: status})
+	body, err := EncodeStatusResponse(b.imRevision(), im.StatusResponse{Status: status})
 	if err != nil {
 		debugReplyError(b.logger, "encode_status_"+op, rx.src, err)
 		return err
@@ -1304,7 +1307,7 @@ func markConfigurationVersionDirty(mgr *subscription.Manager, ep datatype.Endpoi
 // ten seconds for a WriteResponse to a write it could not decode).
 func (b *Bridge) replyDecodeError(rx inbound, op string, decodeErr error) error {
 	status := im.StatusOf(decodeErr)
-	body, err := EncodeStatusResponse(im.StatusResponse{Status: status})
+	body, err := EncodeStatusResponse(b.imRevision(), im.StatusResponse{Status: status})
 	if err != nil {
 		return err
 	}

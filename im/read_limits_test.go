@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // wildcardPaths returns n copies of the all-wildcard attribute path.
@@ -55,6 +57,9 @@ type countingDispatcher struct {
 	fakeDispatcher
 	reads int
 }
+
+// Version implements [im.Dispatcher].
+func (*countingDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *countingDispatcher) Read(ctx context.Context, subject contract.Subject, p ConcreteAttributePath) []ReadResult {
 	d.reads++

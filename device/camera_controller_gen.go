@@ -12,61 +12,61 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// CameraController device type identity: 0x0147, revision 1.
-const (
-	CameraControllerID       datatype.DeviceTypeID = 0x0147
-	CameraControllerRevision uint16                = 1
-)
+// CameraControllerID is the id of the CameraController device type.
+const CameraControllerID datatype.DeviceTypeID = 0x0147
 
-// CameraControllerType returns the CameraController device type, matter.js's packages/node/src/devices/camera-controller.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#cameracontroller. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func CameraControllerType() *Type { return typeCameraController.clone() }
+// CameraControllerType returns the CameraController device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/camera-controller.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#cameracontroller. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func CameraControllerType(p *schema.VersionProfile) *Type { return typeAt(p, CameraControllerID) }
 
-// typeCameraController holds [CameraControllerType]'s cluster requirements.
-var typeCameraController = Type{
-	ID: CameraControllerID, Name: "CameraController", Revision: CameraControllerRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0554, Name: "WebRtcTransportRequestor", Conformance: "M",
-			Mandatory:  true,
-			Definition: webrtctransportrequestordef.Definition,
+// typeCameraController is [CameraControllerType] in Matter 1.6, 1.7: revision 1.
+func typeCameraController(p *schema.VersionProfile) Type {
+	return Type{
+		ID: CameraControllerID, Name: "CameraController", Revision: 1,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0554, Name: "WebRtcTransportRequestor", Conformance: "M",
+				Mandatory:  true,
+				Definition: webrtctransportrequestordef.Definition(p),
+			},
 		},
-	},
-	Clients: []ClusterRequirement{
-		{
-			ID: 0x0553, Name: "WebRtcTransportProvider", Conformance: "M",
-			Mandatory: true,
+		Clients: []ClusterRequirement{
+			{
+				ID: 0x0553, Name: "WebRtcTransportProvider", Conformance: "M",
+				Mandatory: true,
+			},
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "O",
+			},
+			{
+				ID: 0x002F, Name: "PowerSource", Conformance: "O",
+			},
+			{
+				ID: 0x0406, Name: "OccupancySensing", Conformance: "O",
+			},
+			{
+				ID: 0x0550, Name: "ZoneManagement", Conformance: "O",
+			},
+			{
+				ID: 0x0551, Name: "CameraAvStreamManagement", Conformance: "O",
+			},
+			{
+				ID: 0x0552, Name: "CameraAvSettingsUserLevelManagement", Conformance: "O",
+			},
+			{
+				ID: 0x0555, Name: "PushAvStreamTransport", Conformance: "O",
+			},
+			{
+				ID: 0x0801, Name: "TlsCertificateManagement", Conformance: "O",
+			},
+			{
+				ID: 0x0802, Name: "TlsClientManagement", Conformance: "O",
+			},
 		},
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "O",
-		},
-		{
-			ID: 0x002F, Name: "PowerSource", Conformance: "O",
-		},
-		{
-			ID: 0x0406, Name: "OccupancySensing", Conformance: "O",
-		},
-		{
-			ID: 0x0550, Name: "ZoneManagement", Conformance: "O",
-		},
-		{
-			ID: 0x0551, Name: "CameraAvStreamManagement", Conformance: "O",
-		},
-		{
-			ID: 0x0552, Name: "CameraAvSettingsUserLevelManagement", Conformance: "O",
-		},
-		{
-			ID: 0x0555, Name: "PushAvStreamTransport", Conformance: "O",
-		},
-		{
-			ID: 0x0801, Name: "TlsCertificateManagement", Conformance: "O",
-		},
-		{
-			ID: 0x0802, Name: "TlsClientManagement", Conformance: "O",
-		},
-	},
+	}
 }
 
 // CameraController is an endpoint of the CameraController device type.

@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -65,8 +66,9 @@ func (s *Sender) Invoke(ctx context.Context, req spec.RequestPayload, opts Reque
 	cluster, command := req.RequestCommand()
 	path := im.WildcardCommandPath{Cluster: cluster, Command: command}
 	enc := tlv.NewEncoder()
-	im.MarshalInvokeRequestTLVWith(enc, im.InvokeRequest{SuppressResponse: true, Invokes: []im.CommandInvocation{{Path: path}}},
-		func(e *tlv.Encoder, tag tlv.Tag, _ any) { req.EncodeTLV(e, tag) }, groupRequestEncoding(opts))
+	rev := s.m.interactionModelRevision()
+	im.MarshalInvokeRequestTLVWith(enc, rev, im.InvokeRequest{SuppressResponse: true, Invokes: []im.CommandInvocation{{Path: path}}},
+		func(e *tlv.Encoder, tag tlv.Tag, _ any) { req.EncodeTLV(e, tag) }, groupRequestEncoding(rev, opts))
 	payload, err := enc.Bytes()
 	if err != nil {
 		return fmt.Errorf("groups: encode InvokeRequest: %w", err)
@@ -76,8 +78,8 @@ func (s *Sender) Invoke(ctx context.Context, req spec.RequestPayload, opts Reque
 
 // groupRequestEncoding is the encoding of a group request's flags: the
 // sender's rule for a group request, the peer's revision unknown.
-func groupRequestEncoding(opts RequestOptions) im.RequestEncoding {
-	return im.RequestFlagsForSending(opts.OmitFalseFlags, true, 0)
+func groupRequestEncoding(rev datatype.InteractionModelRevision, opts RequestOptions) im.RequestEncoding {
+	return im.RequestFlagsForSending(rev, opts.OmitFalseFlags, true, 0)
 }
 
 // logInvoke logs a group invoke as it leaves, naming the group and the
@@ -87,10 +89,7 @@ func groupRequestEncoding(opts RequestOptions) im.RequestEncoding {
 // and the destination for a group session; the path has no endpoint
 // (matter.js prints "*.onOff.on") and suppressResponse is set.
 func (s *Sender) logInvoke(ctx context.Context, path im.WildcardCommandPath, exchangeID datatype.ExchangeID) {
-	cluster, ok := schema.ClusterName(path.Cluster)
-	if !ok {
-		cluster = fmt.Sprintf("0x%x", path.Cluster)
-	}
+	cluster := clusterName(path.Cluster)
 	s.logSent(ctx, "matter.groups.invoke", exchangeID, slog.String("cluster", cluster), slog.String("command", fmt.Sprintf("0x%02x", path.Command)))
 }
 
@@ -99,11 +98,18 @@ func (s *Sender) logInvoke(ctx context.Context, path im.WildcardCommandPath, exc
 // ClientInteraction.ts:443-449 at 2fc8945be (peerAddressDiagnostic), which logs every write at info.
 // The value is left out: it may be a secret.
 func (s *Sender) logWrite(ctx context.Context, path im.ConcreteAttributePath, exchangeID datatype.ExchangeID) {
-	cluster, ok := schema.ClusterName(path.Cluster)
-	if !ok {
-		cluster = fmt.Sprintf("0x%x", path.Cluster)
-	}
+	cluster := clusterName(path.Cluster)
 	s.logSent(ctx, "matter.groups.write", exchangeID, slog.String("cluster", cluster), slog.String("attribute", fmt.Sprintf("0x%04x", path.Attribute)))
+}
+
+// clusterName is the cluster's name in the log, its id for one no served
+// version has.
+func clusterName(id datatype.ClusterID) string {
+	name, ok := versiondef.Any(func(p *schema.VersionProfile) (string, bool) { return p.ClusterName(id) })
+	if !ok {
+		return fmt.Sprintf("0x%x", id)
+	}
+	return name
 }
 
 // logSent is the line of a group request: the group, where the message goes,
@@ -153,14 +159,15 @@ func (s *Sender) Write(ctx context.Context, path im.ConcreteAttributePath, value
 		}
 	}
 	enc := tlv.NewEncoder()
-	if err := (im.WriteRequest{SuppressResponse: true, Writes: writes}).MarshalTLVWith(enc,
+	rev := s.m.interactionModelRevision()
+	if err := (im.WriteRequest{SuppressResponse: true, Writes: writes}).MarshalTLVWith(enc, rev,
 		func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 			value, ok := v.Value.(spec.Encodable)
 			if !ok {
 				return fmt.Errorf("%w: %T", im.ErrUnencodableValue, v.Value)
 			}
 			return spec.EncodeWritten(e, tag, value)
-		}, groupRequestEncoding(opts)); err != nil {
+		}, groupRequestEncoding(rev, opts)); err != nil {
 		return fmt.Errorf("groups: encode WriteRequest: %w", err)
 	}
 	payload, err := enc.Bytes()

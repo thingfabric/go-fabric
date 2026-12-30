@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestSpecClientClustersReadBackInTheDescriptor: Spec.ClientClusters is the
@@ -20,7 +21,7 @@ import (
 func TestSpecClientClustersReadBackInTheDescriptor(t *testing.T) {
 	t.Parallel()
 	const dtDoorbell, dtPowerSource, chime = 0x0148, 0x0011, 0x0556
-	a, err := New(newInternalFakeStore(), Config{VendorID: 1, ProductID: 1}, nil)
+	a, err := New(newInternalFakeStore(), Config{Version: versiontest.Profile(), VendorID: 1, ProductID: 1}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -51,7 +51,7 @@ func TestAttestationConfig(t *testing.T) {
 		cfg := nodeConfig(flags{
 			dbPath: filepath.Join(t.TempDir(), name), listen: "127.0.0.1:0", label: "attestation-test",
 			salt: "go-fabric-ref-salt", iterations: 1000,
-		},
+		}, at16,
 			20202021, 3840, node.TCPConfig{}, &otaApplier{dir: t.TempDir()}, nil, slog.New(slog.DiscardHandler))
 		cfg.OTA, cfg.AggregatorServers = nil, nil
 		cfg.Attestation = attestationConfig(dir)

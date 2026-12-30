@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -67,7 +68,7 @@ func TestTimeSyncRefusedDSTCutStillSettlesTheTimeZone(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	st := &dstRefusingSettings{}
-	srv, rec, clk := tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone, Store: st})
+	srv, rec, clk := tsServer(t, core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tsdef.FeatureTimeZone, Store: st})
 	at := epochUs(tsNow) + uint64(2*time.Hour/time.Microsecond)
 	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetTimeZone, tsdef.SetTimeZoneRequest{TimeZone: []tsdef.TimeZoneStruct{{Offset: 0}, {Offset: 3600, ValidAt: at}}}); err != nil {
 		t.Fatal(err)
@@ -106,7 +107,7 @@ func TestTimeSyncUsableWithoutMatterStart(t *testing.T) {
 	stored := `[{"offset":7200,"validAt":0,"name":"Stored"}]`
 	st := &dstRefusingSettings{m: map[string]string{"timesync.time_zone": stored}}
 	clk := clocktest.New(tsNow)
-	srv, err := core.NewTimeSynchronization(core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone, Store: st, Clock: clk})
+	srv, err := core.NewTimeSynchronization(core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tsdef.FeatureTimeZone, Store: st, Clock: clk})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +151,7 @@ func TestTimeSyncDropBeforeStartRemovesTheStoredSource(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := &dstRefusingSettings{m: map[string]string{"timesync.trusted_time_source": string(raw)}}
-	srv, err := core.NewTimeSynchronization(core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeSyncClient, Store: st, Clock: clocktest.New(tsNow)})
+	srv, err := core.NewTimeSynchronization(core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tsdef.FeatureTimeSyncClient, Store: st, Clock: clocktest.New(tsNow)})
 	if err != nil {
 		t.Fatal(err)
 	}

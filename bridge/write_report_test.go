@@ -11,6 +11,7 @@ import (
 
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/schema"
 
 	core "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/onoff"
@@ -26,6 +27,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -38,11 +40,11 @@ import (
 func TestWrittenAttributeReachesASubscriber(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("w"), Scope: "s"}
+		ep := &endpointpkg.Endpoint{Version: versiontest.Profile(), ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("w"), Scope: "s"}
 		b := newReachabilityBridge(t, ep)
 
 		spy := &reachAttrReporterSpy{}
-		mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
+		mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, spy.report, nil)
 		nodeLabel := im.ConcreteAttributePath{
 			Endpoint: 7, Cluster: core.BridgedDeviceBasicInformationClusterID, Attribute: 0x0005,
 			HasEndpoint: true, HasCluster: true, HasAttribute: true,
@@ -89,14 +91,14 @@ func (s labelSource) MatterClusterServers() []contract.ClusterServer {
 func TestUnchangedWrittenAttributeIsNotReported(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		labels, err := core.NewUserLabel(core.UserLabelConfig{})
+		labels, err := core.NewUserLabel(core.UserLabelConfig{Version: versiontest.Profile()})
 		if err != nil {
 			t.Fatal(err)
 		}
-		ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("u"), Scope: "s", Source: labelSource{labels}}
+		ep := &endpointpkg.Endpoint{Version: versiontest.Profile(), ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("u"), Scope: "s", Source: labelSource{labels}}
 		b := newReachabilityBridge(t, ep)
 		spy := &reachAttrReporterSpy{}
-		mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
+		mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, spy.report, nil)
 		labelList := im.ConcreteAttributePath{
 			Endpoint: 7, Cluster: userlabeldef.ClusterID, Attribute: userlabeldef.AttrLabelList,
 			HasEndpoint: true, HasCluster: true, HasAttribute: true,
@@ -148,7 +150,7 @@ func TestUnchangedWrittenAttributeIsNotReported(t *testing.T) {
 func TestUnchangedWriteOverTheWireIsNotReported(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Bridged: true})
+		srv, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting, Bridged: true})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -175,6 +177,9 @@ type invokeChangeDispatcher struct {
 
 	breadcrumb uint64
 }
+
+// Version implements [im.Dispatcher].
+func (*invokeChangeDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *invokeChangeDispatcher) Read(_ context.Context, subject contract.Subject, p im.ConcreteAttributePath) []im.ReadResult {
 	mk := func(attr datatype.AttributeID, v any) im.ReadResult {
@@ -203,10 +208,10 @@ func (d *invokeChangeDispatcher) Invoke(_ context.Context, subject contract.Subj
 func TestCommandChangedAttributeReachesASubscriber(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("i"), Scope: "s"}
+		ep := &endpointpkg.Endpoint{Version: versiontest.Profile(), ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("i"), Scope: "s"}
 		b := newReachabilityBridge(t, ep)
 		spy := &reachAttrReporterSpy{}
-		mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
+		mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, spy.report, nil)
 		breadcrumb := im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x0030, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		regulatory := breadcrumb
 		regulatory.Attribute = 0x0002
@@ -346,7 +351,7 @@ func TestHostChangeInsideAWriteAdvancesOnce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		sink := &conditionSink{}
-		srv, err := specserver.New(hepadef.Definition, specserver.Selection{
+		srv, err := specserver.New(hepadef.Definition(versiontest.Profile()), specserver.Selection{
 			Features:   uint32(hepadef.FeatureCondition),
 			Attributes: []datatype.AttributeID{hepadef.AttrLastChangedTime},
 		}, specserver.Config{Sink: sink, Initial: map[datatype.AttributeID]any{hepadef.AttrCondition: uint8(40)}})
@@ -482,7 +487,7 @@ func TestHostChangeInsideARootWriteAdvancesOnce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		sink := &conditionSink{}
-		srv, err := specserver.New(hepadef.Definition, specserver.Selection{
+		srv, err := specserver.New(hepadef.Definition(versiontest.Profile()), specserver.Selection{
 			Features:   uint32(hepadef.FeatureCondition),
 			Attributes: []datatype.AttributeID{hepadef.AttrLastChangedTime},
 		}, specserver.Config{Sink: sink, Initial: map[datatype.AttributeID]any{hepadef.AttrCondition: uint8(40)}})
@@ -555,7 +560,7 @@ func TestHostChangeInsideARootWriteAdvancesOnce(t *testing.T) {
 func TestWrittenAttributeIsNotReportedBeforeTheWriteAdvances(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		srv, err := specserver.New(hepadef.Definition, specserver.Selection{
+		srv, err := specserver.New(hepadef.Definition(versiontest.Profile()), specserver.Selection{
 			Features:   uint32(hepadef.FeatureCondition),
 			Attributes: []datatype.AttributeID{hepadef.AttrLastChangedTime},
 		}, specserver.Config{Initial: map[datatype.AttributeID]any{hepadef.AttrCondition: uint8(40)}})
@@ -611,7 +616,7 @@ func (noReportViewServer) OnAttributeReport() {}
 func TestWrittenAttributeOfAServerWithoutReportViewWaitsForTheAdvance(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		inner, err := specserver.New(hepadef.Definition, specserver.Selection{
+		inner, err := specserver.New(hepadef.Definition(versiontest.Profile()), specserver.Selection{
 			Features:   uint32(hepadef.FeatureCondition),
 			Attributes: []datatype.AttributeID{hepadef.AttrLastChangedTime},
 		}, specserver.Config{Initial: map[datatype.AttributeID]any{hepadef.AttrCondition: uint8(40)}})

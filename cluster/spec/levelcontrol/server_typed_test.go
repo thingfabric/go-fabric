@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -26,7 +27,7 @@ func ptr[T any](v T) *T { return &v }
 // MoveToLevel left to the typed handler.
 func typedServer(t *testing.T) *levelcontroldef.Server {
 	t.Helper()
-	srv, err := specserver.New(levelcontroldef.Definition, specserver.Selection{
+	srv, err := specserver.New(levelcontroldef.Definition(versiontest.Profile()), specserver.Selection{
 		Features:   uint32(levelcontroldef.FeatureOnOff),
 		Attributes: []datatype.AttributeID{levelcontroldef.AttrMinLevel, levelcontroldef.AttrMaxLevel},
 	}, specserver.Config{
@@ -115,7 +116,7 @@ func TestTypedHandleMoveToLevel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fields, err := levelcontroldef.Definition.Command(levelcontroldef.CmdMoveToLevel, spec.Request).Decode(n)
+	fields, err := levelcontroldef.Definition(versiontest.Profile()).Command(levelcontroldef.CmdMoveToLevel, spec.Request).Decode(n)
 	if err != nil {
 		t.Fatal(err)
 	}

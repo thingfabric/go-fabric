@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // The reaction to an Off no level command made (matter.js
@@ -54,7 +55,8 @@ func TestOffDuringAStepThenACommandKeepsTheCommandsTransition(t *testing.T) {
 		o := &notifyingOnOff{on: true}
 		d := &blockOnceDevice{device: newDevice(10, true), entered: make(chan struct{}), release: make(chan struct{})}
 		srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{
-			Source: d, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting,
+			Version: versiontest.Profile(),
+			Source:  d, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting,
 			Transitions: &levelcontrol.Transitions{OnOff: o, StepInterval: 5 * time.Millisecond},
 		}))
 		if err := invoke(t, srv, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 200, TransitionTime: nullable(u16(100))}); err != nil {
@@ -149,7 +151,8 @@ func TestOffUnderTheOnOffQueueDoesNotWaitForTheEngine(t *testing.T) {
 	ct := &queueCT{onOff: o, entered: make(chan struct{})}
 	d := newDevice(10, true)
 	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{
-		Source: d, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting,
+		Version: versiontest.Profile(),
+		Source:  d, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting,
 		Transitions: &levelcontrol.Transitions{OnOff: o, ColorTemperature: ct, StepInterval: 5 * time.Millisecond},
 	}))
 	defer func() { _ = srv.MatterClose(context.Background()) }()
@@ -228,6 +231,7 @@ func TestOnlyTheCommandsOwnSwitchIsSkipped(t *testing.T) {
 		o := &switchBackOnOff{notifyingOnOff: &notifyingOnOff{on: true}}
 		lvl := uint8(100)
 		srv := mustServer(levelcontrol.New(levelcontrol.HeldConfig{
+			Version:  versiontest.Profile(),
 			Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, CurrentLevel: &lvl, OnLevel: u8(200),
 			ManageTransitions: true, OnOff: o,
 		}))

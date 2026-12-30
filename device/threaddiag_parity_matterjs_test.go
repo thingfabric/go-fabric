@@ -12,6 +12,7 @@ import (
 	tndef "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // threadDiagAttributes builds a ThreadBorderRouter whose
@@ -19,7 +20,7 @@ import (
 // AttributeList.
 func threadDiagAttributes(t *testing.T, key string, decl tndef.Declare) []datatype.AttributeID {
 	t.Helper()
-	d, err := device.NewThreadBorderRouter(context.Background(), device.Options{StableKey: device.StringKey(key), Name: key}, required("ThreadBorderRouter", decl)...)
+	d, err := device.NewThreadBorderRouter(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey(key), Name: key}, required("ThreadBorderRouter", decl)...)
 	if err != nil {
 		t.Fatal(err)
 	}

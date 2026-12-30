@@ -29,6 +29,7 @@ import (
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // refusedDefaults are the device types whose constructor refuses its
@@ -122,7 +123,7 @@ func build(t *testing.T, ty *Type) *Device {
 // part adds a part of the named type to owner, with a unique key.
 func part(t *testing.T, owner *Device, name string, conds []string, with ...Declaration) {
 	t.Helper()
-	ty := typeByName(name)
+	ty := typesAt(versiontest.Profile()).byName[name]
 	opts := testOptions(fmt.Sprintf("%s/%s#%d", owner.Type().Name, name, len(owner.Parts())))
 	opts.Conditions = conds
 	p, err := New(context.Background(), ty, opts, append(slices.Clone(with), initialFor(name)...)...)
@@ -320,7 +321,7 @@ var noFixture = map[string]string{
 func TestEveryTypeConstructsAndConforms(t *testing.T) {
 	t.Parallel()
 	seen := map[string]bool{}
-	for _, ty := range Types() {
+	for _, ty := range Types(versiontest.Profile()) {
 		seen[ty.Name] = true
 		t.Run(ty.Name, func(t *testing.T) {
 			t.Parallel()
@@ -381,12 +382,12 @@ func TestEveryTypeConstructsAndConforms(t *testing.T) {
 func TestRefusalsWrapTheirSentinel(t *testing.T) {
 	t.Parallel()
 	for name := range refusedDefaults {
-		_, err := New(context.Background(), typeByName(name), testOptions(name))
+		_, err := New(context.Background(), typesAt(versiontest.Profile()).byName[name], testOptions(name))
 		if !errors.Is(err, ErrConfiguration) && !errors.Is(err, ErrNoDefaultServer) {
 			t.Errorf("%s: %v wraps neither sentinel", name, err)
 		}
 	}
-	if !slices.ContainsFunc(Types(), func(ty *Type) bool { return ty.Name == "DimmableLight" }) {
+	if !slices.ContainsFunc(Types(versiontest.Profile()), func(ty *Type) bool { return ty.Name == "DimmableLight" }) {
 		t.Error("Types has no DimmableLight")
 	}
 }

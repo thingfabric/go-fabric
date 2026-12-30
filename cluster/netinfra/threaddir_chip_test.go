@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/netinfra"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -63,7 +64,7 @@ var (
 func newDirectory(t *testing.T, capacity uint8) (*netinfra.ThreadDirectoryServer, *netinfra.MemoryThreadNetworkStore) {
 	t.Helper()
 	store := netinfra.NewMemoryThreadNetworkStore(capacity)
-	s, err := netinfra.NewThreadDirectory(context.Background(), netinfra.ThreadDirectoryConfig{Store: store})
+	s, err := netinfra.NewThreadDirectory(context.Background(), netinfra.ThreadDirectoryConfig{Version: versiontest.Profile(), Store: store})
 	mustT(t, err)
 	return s, store
 }

@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 
@@ -46,7 +47,7 @@ func TestScenesAddSceneNameLengthParity(t *testing.T) {
 // accessing fabric gets none.
 func TestScenesFabricSceneInfoWithoutFabrics(t *testing.T) {
 	t.Parallel()
-	srv, err := core.NewScenesManagement(core.ScenesConfig{State: mustNew(core.NewScenesState(core.ScenesStateConfig{}))})
+	srv, err := core.NewScenesManagement(core.ScenesConfig{Version: versiontest.Profile(), State: mustNew(core.NewScenesState(core.ScenesStateConfig{Version: versiontest.Profile()}))})
 	if err != nil {
 		t.Fatal(err)
 	}

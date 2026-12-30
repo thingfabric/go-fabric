@@ -17,6 +17,7 @@ import (
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -49,7 +50,7 @@ func TestReportedValueDecodedByShapeParityMatterjs(t *testing.T) {
 			_ = e.EndContainer()
 			_ = e.EndContainer()
 		})
-		def := opcredsdef.FabricDescriptorStructDef
+		def := opcredsdef.FabricDescriptorStructDef(versiontest.Profile())
 		got, ok := reportedStructList(log, "Fabrics", def, n)
 		if !ok || len(got) != 1 {
 			t.Fatalf("decoded %v, %v", got, ok)
@@ -64,7 +65,7 @@ func TestReportedValueDecodedByShapeParityMatterjs(t *testing.T) {
 
 	t.Run("a missing mandatory field is left unset", func(t *testing.T) {
 		t.Parallel()
-		def := gencomm.BasicCommissioningInfoDef
+		def := gencomm.BasicCommissioningInfoDef(versiontest.Profile())
 		n := nodeOf(t, func(e *tlv.Encoder) {
 			e.StartStruct(anon)
 			e.PutUint(tlv.ContextTag(0), 60)
@@ -85,7 +86,7 @@ func TestReportedValueDecodedByShapeParityMatterjs(t *testing.T) {
 	t.Run("a value of the wrong shape is absent", func(t *testing.T) {
 		t.Parallel()
 		n := nodeOf(t, func(e *tlv.Encoder) { e.PutUint(anon, 7) })
-		if _, ok := reportedStruct(log, "BasicCommissioningInfo", gencomm.BasicCommissioningInfoDef, n); ok {
+		if _, ok := reportedStruct(log, "BasicCommissioningInfo", gencomm.BasicCommissioningInfoDef(versiontest.Profile()), n); ok {
 			t.Fatal("an integer decoded as a struct")
 		}
 	})
@@ -163,7 +164,7 @@ func TestReportedValueDecodedByShapeParityMatterjs(t *testing.T) {
 			}
 			kept = append(kept, a)
 		}
-		r = &interaction.Report{Attributes: kept}
+		r = &interaction.Report{Version: versiontest.Profile(), Attributes: kept}
 		err := tr.parse(r)
 		if !errors.Is(err, errJCMParse) || !strings.Contains(err.Error(), "no root public key") {
 			t.Fatalf("parse: %v", err)

@@ -27,6 +27,7 @@ import (
 	rtccdef "thingfabric.dev/go-fabric/cluster/spec/refrigeratorandtemperaturecontrolledcabinetmode"
 	rvccdef "thingfabric.dev/go-fabric/cluster/spec/rvccleanmode"
 	rvcrdef "thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
+	tmdef "thingfabric.dev/go-fabric/cluster/spec/thermostatmode"
 	whmdef "thingfabric.dev/go-fabric/cluster/spec/waterheatermode"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -80,6 +81,10 @@ var modeDefaults = map[datatype.ClusterID]serverFactory{
 		d, _ := p.(demmdef.Declare)
 		return modeChangerOf[demmdef.ModeChangeStatus](d.ModeChanger)
 	}),
+	tmdef.ClusterID: modeServer(modebase.NewThermostatMode, func(p any) modebase.ModeChanger {
+		d, _ := p.(tmdef.Declare)
+		return modeChangerOf[tmdef.ModeChangeStatus](d.ModeChanger)
+	}),
 }
 
 // newFanControlServer is the module's FanControl server ([fan.New])
@@ -93,7 +98,8 @@ func newFanControlServer(b defaultBuild) (contract.ClusterServer, error) {
 		return nil, notServed(fmt.Errorf("fancontrol: %w", errNoPort))
 	}
 	cfg := fan.Config{
-		Source: d.StateSource, Stepper: d.Stepper,
+		Version: b.version,
+		Source:  d.StateSource, Stepper: d.Stepper,
 		Features: fandef.Feature(b.opts.Features), DeviceType: b.deviceType, Logger: b.logger,
 	}
 	if v, ok := consume8(b.initial, fandef.AttrFanModeSequence); ok {
@@ -118,7 +124,7 @@ func newFanControlServer(b defaultBuild) (contract.ClusterServer, error) {
 // held server does: a "with On/Off" command switches the OnOff server,
 // and the colour temperature follows the level (CoupleColorTempToLevel).
 func newLevelControlPortServer(b defaultBuild, d lvldef.Declare) (contract.ClusterServer, error) {
-	cfg := levelcontrol.PortConfig{Source: d.LevelSource, Features: lvldef.Feature(b.opts.Features)}
+	cfg := levelcontrol.PortConfig{Version: b.version, Source: d.LevelSource, Features: lvldef.Feature(b.opts.Features)}
 	cfg.OnOffTransitionTime, cfg.DefaultMoveRate = optionalLevelAttributes(b)
 	if d.Transitions {
 		t := &levelcontrol.Transitions{Clock: b.clock}
@@ -214,7 +220,8 @@ func modeChangerOf[S ~uint8](p modePort[S]) modebase.ModeChanger {
 }
 
 // modeServer is the factory of a ModeBase derivation's server on the
-// declared ModeChanger, with SupportedModes and CurrentMode from the
+// declared ModeChanger, with SupportedModes, CurrentMode and
+// ThermostatMode's CoreModeTags from the
 // declaration's Initial — matter.js's ModeBase servers
 // (packages/node/src/behaviors/<derivation>-mode/*ModeServer.ts), whose modes
 // the device type's application states.
@@ -224,13 +231,17 @@ func modeServer(newServer func(modebase.Config) (*modebase.Server, error), port 
 		if p == nil {
 			return nil, notServed(fmt.Errorf("%s: %w", b.def.Name, errNoPort))
 		}
-		cfg := modebase.Config{Changer: p, Features: modebase.Feature(b.opts.Features), Logger: b.logger}
+		cfg := modebase.Config{Version: b.version, Changer: p, Features: modebase.Feature(b.opts.Features), Logger: b.logger}
 		if v, ok := b.initial[modeAttrSupportedModes]; ok {
 			delete(b.initial, modeAttrSupportedModes)
 			cfg.SupportedModes = modeOptionsOf(v)
 		}
 		if v, ok := consume8(b.initial, modeAttrCurrentMode); ok {
 			cfg.CurrentMode = v
+		}
+		if v, ok := b.initial[tmdef.AttrCoreModeTags].([]uint16); ok {
+			delete(b.initial, tmdef.AttrCoreModeTags)
+			cfg.CoreModeTags = v
 		}
 		return newServer(cfg)
 	}

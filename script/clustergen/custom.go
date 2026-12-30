@@ -343,7 +343,18 @@ func (g *generator) held() string {
 	if g.c.Extension {
 		return "added"
 	}
-	return "Definition"
+	if g.custom() {
+		return "Definition"
+	}
+	return "Definition(p)"
+}
+
+// described is the descriptor a generated test hands to spectest.
+func (g *generator) described(di *dataInfo) string {
+	if g.custom() {
+		return di.goName + "Def"
+	}
+	return di.goName + "Def(p)"
 }
 
 // hasNamedValues reports whether the package declares an enum or a bitmap.
@@ -354,7 +365,7 @@ func (g *generator) hasNamedValues() bool {
 // generateCustom are the packages of the snapshot's entries and, as the last,
 // the index package that lists them.
 func generateCustom(custom *snapshot, st *style) ([]*output, error) {
-	outs := make([]*output, 0, len(custom.Clusters)+1)
+	outs := make([]*output, 0, len(custom.Clusters))
 	for _, c := range custom.Clusters {
 		o, err := generateAs(custom, c, st)
 		if err != nil {

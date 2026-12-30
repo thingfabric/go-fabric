@@ -38,6 +38,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -151,7 +152,7 @@ func guardedNode(t *testing.T, mode DeviceTypeValidationMode) (s *service, f *fa
 func standardNode(t *testing.T, mode DeviceTypeValidationMode) (*service, *fakeTree, *fakeEP) {
 	t.Helper()
 	f, root := nodeTree()
-	s := newService(t, mode, deviceTypeLookups(), f)
+	s := newService(t, mode, deviceTypeLookups(versiontest.Profile()), f)
 	s.mustPass()
 	return s, f, root
 }
@@ -710,7 +711,7 @@ func testRuntimeOffMode(t *testing.T) {
 		f, root := nodeTree()
 		fridge, cabinets := fridgeOf(f, root, "fridge", 1)
 		l := light(f, root, "light")
-		s := newService(t, DeviceTypeValidationOff, deviceTypeLookups(), f)
+		s := newService(t, DeviceTypeValidationOff, deviceTypeLookups(versiontest.Profile()), f)
 		s.mustPass()
 		l.deviceTypes = append(l.deviceTypes, dtTempSensor)
 		f.remove(cabinets[0])

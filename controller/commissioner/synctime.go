@@ -103,10 +103,10 @@ func (f *flow) timeTarget(ctx context.Context) (timesync.Target, error) {
 	if err != nil {
 		return timesync.Target{}, err
 	}
-	reported := spec.AttributeValues{}
+	reported := spec.AttributeValues{Cluster: tsdef.Definition(f.peerVersion()), Nodes: map[datatype.AttributeID]spec.Node{}}
 	for i, id := range ids {
 		if ok[i] {
-			reported[id] = v[i]
+			reported.Nodes[id] = v[i]
 		}
 	}
 	t, _ := timesync.TargetOf(reported)

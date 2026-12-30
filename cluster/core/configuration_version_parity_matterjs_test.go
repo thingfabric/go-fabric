@@ -24,6 +24,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -31,6 +32,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // configVersionDevice is a fabrictest device serving bridged OnOffLights
@@ -41,6 +43,7 @@ func configVersionDevice(t *testing.T, keys ...string) *fabrictest.Device {
 	eps := make([]node.Endpoint, 0, len(keys))
 	for _, k := range keys {
 		l, err := device.NewOnOffLight(context.Background(), device.Options{
+			Surface:   surface.Policies{Version: surface.Matter16},
 			StableKey: endpoint.StringKey(k), Name: k,
 		})
 		if err != nil {
@@ -202,7 +205,7 @@ func TestConfigurationVersionStandaloneRaisesTheBridge(t *testing.T) {
 // ConfigurationVersion is enabled by an initial value (:22-23).
 func TestBridgedConfigurationVersionNotEnabledRefusesBeforeTheChange(t *testing.T) {
 	t.Parallel()
-	b, err := core.NewBridgedDeviceBasicInformation(core.BridgedConfig{UniqueID: "u", Reachable: true})
+	b, err := core.NewBridgedDeviceBasicInformation(core.BridgedConfig{Version: versiontest.Profile(), UniqueID: "u", Reachable: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -230,7 +233,7 @@ func TestBridgedConfigurationVersionNotEnabledRefusesBeforeTheChange(t *testing.
 // version goes to 1, never 0, and every raise is reported once.
 func TestBridgedConfigurationVersionOverflowsToOne(t *testing.T) {
 	t.Parallel()
-	b, err := core.NewBridgedDeviceBasicInformation(core.BridgedConfig{UniqueID: "u", Reachable: true, ConfigurationVersion: 0xFFFFFFFE})
+	b, err := core.NewBridgedDeviceBasicInformation(core.BridgedConfig{Version: versiontest.Profile(), UniqueID: "u", Reachable: true, ConfigurationVersion: 0xFFFFFFFE})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -252,7 +255,7 @@ func TestBridgedConfigurationVersionOverflowsToOne(t *testing.T) {
 // lowers one.
 func TestBridgedConfigurationVersionRestoreNeverLowers(t *testing.T) {
 	t.Parallel()
-	b, err := core.NewBridgedDeviceBasicInformation(core.BridgedConfig{UniqueID: "u", Reachable: true})
+	b, err := core.NewBridgedDeviceBasicInformation(core.BridgedConfig{Version: versiontest.Profile(), UniqueID: "u", Reachable: true})
 	if err != nil {
 		t.Fatal(err)
 	}

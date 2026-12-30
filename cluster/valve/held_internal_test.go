@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -22,7 +23,7 @@ import (
 func TestHeldServerReadsTheServersState(t *testing.T) {
 	t.Parallel()
 	sentinel := struct{ held bool }{true}
-	srv, err := newHeld(valvedef.Definition, specserver.Selection{}, func(context.Context, datatype.AttributeID) (any, bool) { return sentinel, true },
+	srv, err := newHeld(valvedef.Definition(versiontest.Profile()), specserver.Selection{}, func(context.Context, datatype.AttributeID) (any, bool) { return sentinel, true },
 		func(context.Context, datatype.CommandID, any) (any, error) { return nil, nil })
 	if err != nil {
 		t.Fatal(err)
@@ -47,7 +48,7 @@ func TestHeldServerReadsTheServersState(t *testing.T) {
 // the internal subject, with the reading operation's ctx.
 func TestLocalReadIsTheServersReadAsTheModule(t *testing.T) {
 	t.Parallel()
-	s, err := New(Config{})
+	s, err := New(Config{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}

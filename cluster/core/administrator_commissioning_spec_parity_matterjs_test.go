@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
@@ -24,7 +25,7 @@ import (
 // UNSUPPORTED_WRITE on every read-only attribute.
 func TestAdmCommMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckServer(t, core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{FailSafeArmed: neverArmed}), admdef.Definition, 0)
+	spectest.CheckServer(t, core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{Version: versiontest.Profile(), FailSafeArmed: neverArmed}), admdef.Definition(versiontest.Profile()), 0)
 }
 
 // TestAdmCommTakesTheGeneratedOpenWindowRequest: OpenCommissioningWindow takes
@@ -33,7 +34,7 @@ func TestAdmCommMatchesTheGeneratedDefinition(t *testing.T) {
 func TestAdmCommTakesTheGeneratedOpenWindowRequest(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
-	ac := core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{FailSafeArmed: neverArmed})
+	ac := core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{Version: versiontest.Profile(), FailSafeArmed: neverArmed})
 	ac.SetControllerForTest(&fakeWindowController{})
 	for _, fields := range []any{
 		admdef.OpenCommissioningWindowRequest{Iterations: 1},

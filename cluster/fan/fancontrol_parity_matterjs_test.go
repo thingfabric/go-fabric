@@ -17,7 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/fan"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
-	"thingfabric.dev/go-fabric/schema"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // The FanControl entry of parity/schema.json, the matter.js HEAD pin.
@@ -42,8 +42,8 @@ var featureByName = map[string]fandef.Feature{
 func TestParityMatterJS_FanControlRevisionIDsAndFeatures(t *testing.T) {
 	t.Parallel()
 	js := fanSnapshot(t)
-	if fan.Revision() != js.Revision {
-		t.Errorf("Revision = %d, want %d", fan.Revision(), js.Revision)
+	if fandef.Definition(versiontest.Profile()).Revision != js.Revision {
+		t.Errorf("Revision = %d, want %d", fandef.Definition(versiontest.Profile()).Revision, js.Revision)
 	}
 	attrs := map[string]uint32{
 		"FanMode": uint32(fandef.AttrFanMode), "FanModeSequence": uint32(fandef.AttrFanModeSequence), "PercentSetting": uint32(fandef.AttrPercentSetting),
@@ -97,7 +97,8 @@ func TestParityMatterJS_FanControlConformance(t *testing.T) {
 			seq = fandef.FanModeSequenceOffLowMedHighAuto
 		}
 		srv, err := fan.New(fan.Config{
-			Source: &device{}, Features: f, Sequence: seq, SpeedMax: 5,
+			Version: versiontest.Profile(),
+			Source:  &device{}, Features: f, Sequence: seq, SpeedMax: 5,
 			RockSupport: fandef.RockRockRound, WindSupport: fandef.WindSleepWind,
 		})
 		if err != nil {
@@ -171,7 +172,7 @@ func TestParityMatterJS_FanControlConstraints(t *testing.T) {
 		}
 	}
 	for _, sm := range []uint8{0, 101} {
-		if _, err := fan.New(fan.Config{Source: &device{}, Features: fandef.FeatureMultiSpeed, Sequence: fandef.FanModeSequenceOffHigh, SpeedMax: sm}); err == nil {
+		if _, err := fan.New(fan.Config{Version: versiontest.Profile(), Source: &device{}, Features: fandef.FeatureMultiSpeed, Sequence: fandef.FanModeSequenceOffHigh, SpeedMax: sm}); err == nil {
 			t.Errorf("SpeedMax %d accepted against \"1 to 100\"", sm)
 		}
 	}
@@ -186,16 +187,17 @@ func TestParityMatterJS_FanControlDeviceTypes(t *testing.T) {
 	for id, name := range map[uint16]string{
 		uint16(fan.DeviceTypeFan): "Fan", uint16(fan.DeviceTypeAirPurifier): "AirPurifier", uint16(fan.DeviceTypeExtractorHood): "ExtractorHood",
 	} {
-		if got, _ := schema.DeviceTypeName(datatype.DeviceTypeID(id)); got != name {
+		if got, _ := versiontest.Profile().DeviceTypeName(datatype.DeviceTypeID(id)); got != name {
 			t.Errorf("device type 0x%04X is %q, want %q", id, got, name)
 		}
-		if !schema.DeviceTypeRequiresServerCluster(datatype.DeviceTypeID(id), fandef.ClusterID) {
+		if !versiontest.Profile().DeviceTypeRequiresServerCluster(datatype.DeviceTypeID(id), fandef.ClusterID) {
 			t.Errorf("%s does not mandate FanControl in the snapshot", name)
 		}
 	}
 	for _, f := range []fandef.Feature{fandef.FeatureRocking, fandef.FeatureWind, fandef.FeatureAirflowDirection} {
 		_, err := fan.New(fan.Config{
-			Source: &device{}, DeviceType: fan.DeviceTypeExtractorHood, Features: f, Sequence: fandef.FanModeSequenceOffHigh,
+			Version: versiontest.Profile(),
+			Source:  &device{}, DeviceType: fan.DeviceTypeExtractorHood, Features: f, Sequence: fandef.FanModeSequenceOffHigh,
 			RockSupport: fandef.RockRockRound, WindSupport: fandef.WindSleepWind,
 		})
 		if err == nil {

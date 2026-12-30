@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -108,7 +109,7 @@ func TestWrittenFabricIndexIsNeverTheClients(t *testing.T) {
 					t.Fatal(err)
 				}
 				dec := tlv.NewDecoder(b)
-				v, err := wire.AttributeValueReader(path, advanceToContent(t, dec), dec)
+				v, err := wire.AttributeValueReader(spec.DefinitionsOf(versiontest.Profile()))(path, advanceToContent(t, dec), dec)
 				if err != nil {
 					t.Fatal(err)
 				}

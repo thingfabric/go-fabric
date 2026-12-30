@@ -19,6 +19,7 @@ import (
 	commctrldef "thingfabric.dev/go-fabric/cluster/spec/commissionercontrol"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/setup"
 	"thingfabric.dev/go-fabric/secure/spake2"
 )
@@ -82,6 +83,7 @@ func newCCHarness(t *testing.T, edit func(*CommissionerControlConfig)) *ccHarnes
 	t.Helper()
 	h := &ccHarness{events: newCCEvents(), decisions: make(chan bool, 4), approved: make(chan CommissioningApprovalRequest, 4), commissed: make(chan ReverseCommissioning, 4)}
 	cfg := CommissionerControlConfig{
+		Version: versiontest.Profile(),
 		Approver: approverFunc(func(ctx context.Context, r CommissioningApprovalRequest) (bool, error) {
 			h.approved <- r
 			select {

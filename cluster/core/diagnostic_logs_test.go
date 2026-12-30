@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -22,7 +23,7 @@ import (
 
 func TestDiagLogs_ClusterID(t *testing.T) {
 	t.Parallel()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Version: versiontest.Profile()}))
 	if got := d.MatterDescribe().ID; got != 0x0032 {
 		t.Fatalf("description ID = 0x%04X, want 0x0032", got)
 	}
@@ -30,7 +31,7 @@ func TestDiagLogs_ClusterID(t *testing.T) {
 
 func TestDiagLogs_ClusterRevision(t *testing.T) {
 	t.Parallel()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Version: versiontest.Profile()}))
 	v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision)
 	if !ok {
 		t.Fatal("ClusterRevision: ok=false")
@@ -42,7 +43,7 @@ func TestDiagLogs_ClusterRevision(t *testing.T) {
 
 func TestDiagLogs_ReadFeatureMapZero(t *testing.T) {
 	t.Parallel()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Version: versiontest.Profile()}))
 	v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 	if !ok {
 		t.Fatal("FeatureMap: ok=false")
@@ -54,7 +55,7 @@ func TestDiagLogs_ReadFeatureMapZero(t *testing.T) {
 
 func TestDiagLogs_ReadUnknownAttrReturnsFalse(t *testing.T) {
 	t.Parallel()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Version: versiontest.Profile()}))
 	for _, attrID := range []uint32{0x0000, 0x0001, 0xBEEF} {
 		v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(attrID))
 		if ok || v != nil {
@@ -65,7 +66,7 @@ func TestDiagLogs_ReadUnknownAttrReturnsFalse(t *testing.T) {
 
 func TestDiagLogs_InvokeRetrieveLogsRequest(t *testing.T) {
 	t.Parallel()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Version: versiontest.Profile()}))
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	resp, err := d.MatterInvoke(ctx, 0x00, diaglogsdef.RetrieveLogsRequestRequest{})
 	if err != nil {
@@ -88,7 +89,7 @@ func TestDiagLogs_InvokeRetrieveLogsRequest(t *testing.T) {
 
 func TestDiagLogs_InvokeUnknownCmdReturnsError(t *testing.T) {
 	t.Parallel()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Version: versiontest.Profile()}))
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for _, cmdID := range []uint32{0x01, 0x02, 0xFF} {
 		_, err := d.MatterInvoke(ctx, datatype.CommandID(cmdID), nil)
@@ -100,7 +101,7 @@ func TestDiagLogs_InvokeUnknownCmdReturnsError(t *testing.T) {
 
 func TestDiagLogs_WriteReturnsError(t *testing.T) {
 	t.Parallel()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Version: versiontest.Profile()}))
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	// A global is UNSUPPORTED_WRITE, as on the wire.
 	for attrID, want := range map[uint32]contract.Status{
@@ -125,7 +126,7 @@ func (f *fakeLogProvider) Logs(_ context.Context, _ diaglogsdef.IntentEnum) ([]b
 func TestDiagLogs_AttachProvider_NilProvider(t *testing.T) {
 	t.Parallel()
 	// No provider must not panic.
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Provider: nil}))
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Version: versiontest.Profile(), Provider: nil}))
 	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, diaglogsdef.RetrieveLogsRequestRequest{})
 	if err != nil {
 		t.Fatalf("MatterInvoke after nil provider: %v", err)
@@ -139,7 +140,7 @@ func TestDiagLogs_AttachProvider_NilProvider(t *testing.T) {
 func TestDiagLogs_AttachProvider_SuccessSmallPayload(t *testing.T) {
 	t.Parallel()
 	want := []byte("hello logs")
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Provider: &fakeLogProvider{payload: want}}))
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Version: versiontest.Profile(), Provider: &fakeLogProvider{payload: want}}))
 	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, diaglogsdef.RetrieveLogsRequestRequest{})
 	if err != nil {
 		t.Fatalf("MatterInvoke: %v", err)
@@ -161,7 +162,7 @@ func TestDiagLogs_AttachProvider_SuccessSmallPayload(t *testing.T) {
 func TestDiagLogs_AttachProvider_LargePayloadNewestBytes(t *testing.T) {
 	t.Parallel()
 	big := append(bytes.Repeat([]byte("X"), core.MatterDiagnosticLogsInlineCap), []byte("newest")...)
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Provider: &fakeLogProvider{payload: big}}))
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Version: versiontest.Profile(), Provider: &fakeLogProvider{payload: big}}))
 	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, diaglogsdef.RetrieveLogsRequestRequest{})
 	if err != nil {
 		t.Fatalf("MatterInvoke: %v", err)
@@ -179,7 +180,7 @@ func TestDiagLogs_AttachProvider_LargePayloadNewestBytes(t *testing.T) {
 // (DiagnosticLogsCluster.cpp:93 at the harness pin).
 func TestDiagLogs_AttachProvider_ProviderError(t *testing.T) {
 	t.Parallel()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Provider: &fakeLogProvider{err: errors.New("transient I/O failure")}}))
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Version: versiontest.Profile(), Provider: &fakeLogProvider{err: errors.New("transient I/O failure")}}))
 	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, diaglogsdef.RetrieveLogsRequestRequest{})
 	if err != nil {
 		t.Fatalf("MatterInvoke must not return IM error on provider failure: %v", err)
@@ -195,7 +196,7 @@ func TestDiagLogs_AttachProvider_ProviderError(t *testing.T) {
 
 func TestDiagLogs_AttachProvider_EmptyPayloadIsNoLogs(t *testing.T) {
 	t.Parallel()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Provider: &fakeLogProvider{payload: []byte{}}}))
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Version: versiontest.Profile(), Provider: &fakeLogProvider{payload: []byte{}}}))
 	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, diaglogsdef.RetrieveLogsRequestRequest{})
 	if err != nil {
 		t.Fatalf("MatterInvoke: %v", err)
@@ -209,7 +210,7 @@ func TestDiagLogs_AttachProvider_EmptyPayloadIsNoLogs(t *testing.T) {
 func TestDiagLogs_ConfigBootEpoch(t *testing.T) {
 	t.Parallel()
 	past := time.Now().Add(-5 * time.Second)
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{BootEpoch: past, Provider: &fakeLogProvider{payload: []byte("x")}}))
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Version: versiontest.Profile(), BootEpoch: past, Provider: &fakeLogProvider{payload: []byte("x")}}))
 	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, diaglogsdef.RetrieveLogsRequestRequest{})
 	if err != nil {
 		t.Fatalf("MatterInvoke: %v", err)
@@ -234,7 +235,7 @@ func TestDiagLogs_ConfigBootEpoch(t *testing.T) {
 // by pointer; anything else is INVALID_COMMAND and reaches no provider.
 func TestDiagLogs_RequestPayload(t *testing.T) {
 	t.Parallel()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Provider: &fakeLogProvider{payload: []byte("x")}}))
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Version: versiontest.Profile(), Provider: &fakeLogProvider{payload: []byte("x")}}))
 	req := diaglogsdef.RetrieveLogsRequestRequest{Intent: diaglogsdef.IntentCrashLogs}
 	for _, fields := range []any{req, &req} {
 		resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, fields)
@@ -252,7 +253,7 @@ func TestDiagLogs_RequestPayload(t *testing.T) {
 
 func TestDiagLogs_MatterAcceptedCommands(t *testing.T) {
 	t.Parallel()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Version: versiontest.Profile()}))
 	list := d.MatterDescribe().AcceptedCommands
 	if len(list) == 0 {
 		t.Fatal("description AcceptedCommands is empty")
@@ -266,7 +267,7 @@ func TestDiagLogs_MatterAcceptedCommands(t *testing.T) {
 
 func TestDiagLogs_MatterGeneratedCommands(t *testing.T) {
 	t.Parallel()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Version: versiontest.Profile()}))
 	list := d.MatterDescribe().GeneratedCommands
 	if len(list) == 0 {
 		t.Fatal("description GeneratedCommands is empty")
@@ -280,7 +281,7 @@ func TestDiagLogs_MatterGeneratedCommands(t *testing.T) {
 
 func TestDiagLogs_MatterReportableIsEmpty(t *testing.T) {
 	t.Parallel()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Version: versiontest.Profile()}))
 	list := d.MatterDescribe().Reportable
 	if len(list) != 0 {
 		t.Fatalf("description Reportable = %v, want nil/empty (no push-able attrs)", list)
@@ -289,7 +290,7 @@ func TestDiagLogs_MatterReportableIsEmpty(t *testing.T) {
 
 func TestDiagLogs_MatterAttributesIsEmpty(t *testing.T) {
 	t.Parallel()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Version: versiontest.Profile()}))
 	list := d.MatterDescribe().Attributes
 	if len(list) != 0 {
 		t.Fatalf("description Attributes = %v, want nil/empty (globals only)", list)
@@ -304,7 +305,7 @@ func TestDiagLogs_MatterAttributesIsEmpty(t *testing.T) {
 // epoch and 1000x too large.
 func TestDiagLogs_UTCTimeStampIsMatterEpochMicros(t *testing.T) {
 	t.Parallel()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Provider: &fakeLogProvider{payload: []byte("x")}}))
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Version: versiontest.Profile(), Provider: &fakeLogProvider{payload: []byte("x")}}))
 	before := time.Now()
 	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, diaglogsdef.RetrieveLogsRequestRequest{})
 	if err != nil {

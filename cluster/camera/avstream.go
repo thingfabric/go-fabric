@@ -20,6 +20,8 @@ import (
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
@@ -68,6 +70,9 @@ var avStreamOptional = []datatype.AttributeID{
 
 // AvStreamConfig carries the construction parameters of an [AvStream].
 type AvStreamConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version  *schema.VersionProfile
 	Features csdef.Feature
 	// Attributes are the optional attributes served, among
 	// HardPrivacyModeOn, NightVisionIllum, MicrophoneAgcEnabled,
@@ -150,6 +155,9 @@ var (
 // optional-attribute rules are chip's ValidateConfiguration
 // (CameraAVStreamManagementCluster.cpp:103-184), which its Startup runs.
 func NewAvStream(cfg AvStreamConfig) (*AvStream, error) {
+	if err := versiondef.Check(cfg.Version, "camera.AvStreamConfig"); err != nil {
+		return nil, err
+	}
 	if err := checkAvStreamConfig(cfg); err != nil {
 		return nil, err
 	}
@@ -178,7 +186,7 @@ func NewAvStream(cfg AvStreamConfig) (*AvStream, error) {
 		csdef.CmdCaptureSnapshot:          serial(&a.op, a.captureSnapshot),
 	}
 	opts := specserver.Selection{Features: uint32(f), Attributes: slices.Clone(cfg.Attributes)}
-	srv, err := specserver.New(csdef.Definition, opts, specserver.Config{
+	srv, err := specserver.New(csdef.Definition(cfg.Version), opts, specserver.Config{
 		Handlers: handlers, WriteRule: a.writeRule,
 	})
 	if err != nil {
@@ -187,7 +195,7 @@ func NewAvStream(cfg AvStreamConfig) (*AvStream, error) {
 	a.srv, a.Elements, a.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
 	// no request: the constructor's initial stores, before any observer.
 	ctx := context.Background()
-	defaults := chipDefaults()
+	defaults := chipDefaults(csdef.Definition(cfg.Version))
 	if err := srv.SetAttributes(ctx, specbase.Values(published(a.Elements, defaults, slices.Collect(maps.Keys(defaults))))); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrAvStreamConfig, err)
 	}
@@ -223,7 +231,7 @@ const maxAudioLevel = uint8(254)
 // InitArguments, and :401-427, DefaultAttributeValues) of the attributes whose
 // definition names no default; a definition's default (matter.js's model)
 // stands where it names one.
-func chipDefaults() map[datatype.AttributeID]any {
+func chipDefaults(def *spec.Cluster) map[datatype.AttributeID]any {
 	all := map[datatype.AttributeID]any{
 		csdef.AttrMaxConcurrentEncoders:            uint8(0),
 		csdef.AttrMaxEncodedPixelRate:              uint32(0),
@@ -257,7 +265,7 @@ func chipDefaults() map[datatype.AttributeID]any {
 		csdef.AttrStatusLightBrightness:            csdef.ThreeLevelAutoMedium,
 	}
 	for id := range all {
-		if a := csdef.Definition.Attribute(id); a == nil || a.Default != nil {
+		if a := def.Attribute(id); a == nil || a.Default != nil {
 			delete(all, id)
 		}
 	}
@@ -328,7 +336,7 @@ func (a *AvStream) checkInitial(cfg AvStreamConfig) error {
 func checkAvStreamConfig(cfg AvStreamConfig) error {
 	f := cfg.Features
 	has := func(id datatype.AttributeID) bool { return slices.Contains(cfg.Attributes, id) }
-	mandatory, err := specserver.NewElements(csdef.Definition, specserver.Selection{Features: uint32(f)})
+	mandatory, err := specserver.NewElements(csdef.Definition(cfg.Version), specserver.Selection{Features: uint32(f)})
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrAvStreamConfig, err)
 	}

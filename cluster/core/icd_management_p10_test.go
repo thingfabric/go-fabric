@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
@@ -37,7 +38,7 @@ func (s *icdListCountP10) ListICDRegistrations(ctx context.Context) ([]store.ICD
 func TestICDParallelStartLoadsOnce(t *testing.T) {
 	t.Parallel()
 	hs := &icdListCountP10{Store: icdStore(t), held: make(chan struct{}), release: make(chan struct{})}
-	s := newICDServer(t, core.ICDManagementConfig{Store: hs})
+	s := newICDServer(t, core.ICDManagementConfig{Version: versiontest.Profile(), Store: hs})
 
 	first := make(chan error, 1)
 	go func() { first <- s.Start(context.Background()) }()

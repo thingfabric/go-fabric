@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -71,7 +72,7 @@ func TestStopDuringStartWaitsForIt(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		snap := newHeldSnapshotter(t, 1)
-		b, err := New(snap.snapshot, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+		b, err := New(snap.snapshot, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -125,11 +126,11 @@ func TestFailedStartLeavesNoHostListeners(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = busy.Close() })
 	snap := newHeldSnapshotter(t, 0)
-	b, err := New(snap.snapshot, mdns.NewNoop(), Config{Listen: busy.LocalAddr().String()}, nil)
+	b, err := New(snap.snapshot, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: busy.LocalAddr().String()}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
+	b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil))
 	skipRequiredPortCheck(b)
 	if err := b.Start(t.Context()); err == nil {
 		t.Fatal("Start on a busy port succeeded; the test needs it to fail after the assembly")
@@ -148,7 +149,7 @@ func TestReassembleOverlappingStopLeavesNoHostListeners(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		snap := newHeldSnapshotter(t, 2)
 		b := newStartedBridgeWithSnapshotter(t, snap.snapshot)
-		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
+		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil))
 		if got := snap.src.live.Load(); got != sensorListeners {
 			t.Fatalf("%d listeners on the started bridge, want %d", got, sensorListeners)
 		}
@@ -183,7 +184,7 @@ func TestStopWithDoneContextTearsDown(t *testing.T) {
 	const runs = 200
 	var last *net.UDPAddr
 	for i := range runs {
-		b, err := New(snap.snapshot, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+		b, err := New(snap.snapshot, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -252,7 +253,7 @@ func TestReassembleStraddlingARestartKeepsTheNewRunsListeners(t *testing.T) {
 			}}}})
 		}
 		b := newStartedBridgeWithSnapshotter(t, snap)
-		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
+		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil))
 		if got := src.live.Load(); got != sensorListeners {
 			t.Fatalf("%d listeners on the started bridge, want %d", got, sensorListeners)
 		}
@@ -291,7 +292,7 @@ func TestAttachSubscriptionManagerAfterStopWiresNoHostListeners(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		snap := newHeldSnapshotter(t, 0)
-		b, err := New(snap.snapshot, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+		b, err := New(snap.snapshot, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -300,7 +301,7 @@ func TestAttachSubscriptionManagerAfterStopWiresNoHostListeners(t *testing.T) {
 		if err := b.Start(t.Context()); err != nil {
 			t.Fatal(err)
 		}
-		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
+		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil))
 		if got := snap.src.live.Load(); got == 0 {
 			t.Fatal("a manager attached to the running bridge wired no host listener")
 		}
@@ -311,7 +312,7 @@ func TestAttachSubscriptionManagerAfterStopWiresNoHostListeners(t *testing.T) {
 			t.Fatalf("%d host listeners registered after Stop, want 0", got)
 		}
 
-		m := subscription.NewManager(subscription.Config{}, nil)
+		m := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 		b.AttachSubscriptionManager(m)
 		if got := snap.src.live.Load(); got != 0 {
 			t.Fatalf("%d host listeners registered by an attach after Stop, want 0", got)
@@ -344,7 +345,7 @@ func TestAttachSubscriptionManagerDuringStartIsWired(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		snap := newHeldSnapshotter(t, 0)
-		b, err := New(snap.snapshot, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+		b, err := New(snap.snapshot, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -358,7 +359,7 @@ func TestAttachSubscriptionManagerDuringStartIsWired(t *testing.T) {
 		if got := snap.src.live.Load(); got != 0 {
 			t.Fatalf("%d host listeners after an assembly without a manager, want 0", got)
 		}
-		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
+		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil))
 		close(st.release)
 		if err := <-started; err != nil {
 			t.Fatal(err)
@@ -378,7 +379,7 @@ func TestAttachSubscriptionManagerDuringStartIsWired(t *testing.T) {
 func TestStopReportsAWaitCutShort(t *testing.T) {
 	t.Parallel()
 	snap := newHeldSnapshotter(t, 0)
-	b, err := New(snap.snapshot, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+	b, err := New(snap.snapshot, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

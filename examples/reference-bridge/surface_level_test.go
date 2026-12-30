@@ -17,8 +17,8 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
-	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/script/levelgen/leveltable"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -30,7 +30,7 @@ func levelDump(t *testing.T, level string) surface.Report {
 	dir := t.TempDir()
 	f := flags{
 		dbPath: filepath.Join(dir, "daemon.db"), listen: "127.0.0.1:0", label: "level-test", salt: "go-fabric-ref-salt",
-		iterations: 1000, passcode: 20202021, discriminator: 3840, advertise: true, specLevel: level,
+		iterations: 1000, passcode: 20202021, discriminator: 3840, advertise: true, matterVersion: string(defaultVersion), specLevel: level,
 	}
 	var out bytes.Buffer
 	if err := dumpSurface(context.Background(), f, slog.New(slog.DiscardHandler), 20202021, 3840, node.TCPConfig{}, &out); err != nil {
@@ -97,7 +97,7 @@ func servedElements(ep surface.Endpoint) []elementKey {
 // surface is the one without the flag, and no level decision exists.
 func TestDaemonAtEveryLevel(t *testing.T) {
 	plain := levelDump(t, "")
-	for _, l := range schema.Levels() {
+	for _, l := range levelsOf(defaultVersion) {
 		rep := levelDump(t, string(l))
 		if rep.Level != l {
 			t.Fatalf("level %s: report level %q", l, rep.Level)
@@ -128,11 +128,11 @@ func TestDaemonAtEveryLevel(t *testing.T) {
 				t.Errorf("level %s: withheld %s is served", l, ep.Key)
 			}
 		}
-		if l != surface.PinLevel() {
+		if l != versiontest.Profile().Level() {
 			continue
 		}
 		if rep.Effective.Digest() != plain.Effective.Digest() || len(rep.Withheld) != 0 {
-			t.Errorf("the pin's level differs from no flag")
+			t.Errorf("the version's newest patch differs from no flag")
 		}
 		for _, d := range rep.Decisions {
 			if d.Policy == "level" {
@@ -180,11 +180,11 @@ func TestSpecLevelsDocIsCurrent(t *testing.T) {
 
 // TestSpecLevelFlag: an unknown level stops the daemon with the list.
 func TestSpecLevelFlag(t *testing.T) {
-	_, err := surfacePolicies(flags{specLevel: "1.5"})
+	_, err := surfacePolicies(flags{matterVersion: "1.6", specLevel: "1.5"})
 	if !errors.Is(err, surface.ErrUnknownLevel) || !strings.Contains(err.Error(), "--spec-level") || !strings.Contains(err.Error(), "1.5.1") {
 		t.Fatalf("--spec-level 1.5: %v", err)
 	}
-	if p, err := surfacePolicies(flags{specLevel: " 1.4.2 "}); err != nil || p.Level != "1.4.2" {
+	if p, err := surfacePolicies(flags{matterVersion: "1.6", specLevel: " 1.4.2 "}); err != nil || p.Level != "1.4.2" {
 		t.Fatalf("--spec-level 1.4.2: %+v, %v", p, err)
 	}
 	if !strings.Contains(levelList(), "1.6.1") {
@@ -209,7 +209,7 @@ func TestNilEndpointSeesATypedNil(t *testing.T) {
 	if !nilEndpoint(ep) || !nilEndpoint(nil) {
 		t.Fatal("nilEndpoint took a typed nil or a nil interface for a device")
 	}
-	sensor, err := device.NewTemperatureSensor(context.Background(), bridged("t", "t"), temperatureDeclaration(thermometerCelsius))
+	sensor, err := device.NewTemperatureSensor(context.Background(), bridged(at16, "t", "t"), temperatureDeclaration(thermometerCelsius))
 	if err != nil {
 		t.Fatal(err)
 	}

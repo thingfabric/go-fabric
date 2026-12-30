@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // A consumer's bridge on the declaration: a dimmable light whose level a
@@ -48,7 +49,7 @@ func newConsumerDevices(onControl func(consumerEvent)) (*consumerDevices, error)
 	d := &consumerDevices{level: 1, contact: true}
 	var err error
 	d.Light, err = device.NewDimmableLight(context.Background(),
-		device.Options{StableKey: endpoint.StringKey("light:1"), Name: "Kitchen light", Vendor: "G1"},
+		device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("light:1"), Name: "Kitchen light", Vendor: "G1"},
 		onoffdef.Declare{Initial: onoffdef.Patch{OnOff: new(false)}},
 		levelcontroldef.Declare{Initial: levelcontroldef.Patch{CurrentLevel: new(spec.ValueOf(uint8(1)))}},
 	)
@@ -56,7 +57,7 @@ func newConsumerDevices(onControl func(consumerEvent)) (*consumerDevices, error)
 		return nil, err
 	}
 	d.Sensor, err = device.NewContactSensor(context.Background(),
-		device.Options{StableKey: endpoint.StringKey("contact:1"), Name: "Front door", Vendor: "G1"},
+		device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("contact:1"), Name: "Front door", Vendor: "G1"},
 		booleanstatedef.Declare{Initial: booleanstatedef.Patch{StateValue: new(true)}},
 	)
 	if err != nil {

@@ -19,6 +19,7 @@ import (
 	"testing/synctest"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
@@ -26,6 +27,7 @@ import (
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -38,6 +40,9 @@ type factDispatcher struct {
 	mu    sync.Mutex
 	facts []bool
 }
+
+// Version implements [im.Dispatcher].
+func (*factDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *factDispatcher) Invoke(ctx context.Context, subject contract.Subject, p im.ConcreteCommandPath, f any) im.InvokeResult {
 	large, known := subject.LargeMessage, subject.IsPeer()
@@ -61,7 +66,7 @@ func provideOffer(t *testing.T) []byte {
 		Path:   im.ConcreteCommandPath{Endpoint: 1, Cluster: 0x0553, Command: 0x02},
 		Fields: wpdef.ProvideOfferRequest{WebRtcSessionId: spec.NullOf[uint16](), Sdp: "v=0"},
 	}}}
-	return encode(t, func(e *tlv.Encoder) { im.MarshalInvokeRequestTLV(e, req, wire.CommandFieldsWriter) })
+	return encode(t, func(e *tlv.Encoder) { im.MarshalInvokeRequestTLV(e, versiontest.IM(), req, wire.CommandFieldsWriter) })
 }
 
 func TestServeInvokeLargeMessageGateParity(t *testing.T) {

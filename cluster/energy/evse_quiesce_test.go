@@ -9,6 +9,7 @@ import (
 	"time"
 
 	evse "thingfabric.dev/go-fabric/cluster/spec/energyevse"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/energy"
@@ -35,6 +36,7 @@ func TestEvseMatterCloseStopsTheEnabledTimer(t *testing.T) {
 			clk := clocktest.New(time.Unix(1700000000, 0))
 			host := &evseHost{}
 			srv, err := energy.NewEnergyEvse(energy.EvseConfig{
+				Version:  versiontest.Profile(),
 				Features: evse.FeatureChargingPreferences, UserMaximumChargeCurrent: true,
 				RandomizationDelayWindow: true, ApproximateEvEfficiency: true, StartDiagnostics: true,
 				Host: host, Clock: clk,
@@ -110,6 +112,7 @@ func TestEvseReAddedAfterMatterCloseEnforcesTheDeadline(t *testing.T) {
 			clk := clocktest.New(time.Unix(1700000000, 0))
 			host := &evseHost{}
 			srv, err := energy.NewEnergyEvse(energy.EvseConfig{
+				Version:  versiontest.Profile(),
 				Features: evse.FeatureChargingPreferences, UserMaximumChargeCurrent: true,
 				RandomizationDelayWindow: true, ApproximateEvEfficiency: true, StartDiagnostics: true,
 				Host: host, Clock: clk,

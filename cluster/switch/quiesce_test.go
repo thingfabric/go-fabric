@@ -9,6 +9,7 @@ import (
 	"time"
 
 	swdef "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 )
@@ -20,7 +21,7 @@ import (
 func TestMatterCloseStopsTheTimers(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Unix(0, 0))
-	s, err := New(Config{Features: swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease | swdef.FeatureMomentarySwitchLongPress, Clock: clk})
+	s, err := New(Config{Version: versiontest.Profile(), Features: swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease | swdef.FeatureMomentarySwitchLongPress, Clock: clk})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -11,6 +11,7 @@ import (
 	"testing/synctest"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // assertClosed fails t unless Close has set closed. Called after
@@ -31,7 +32,7 @@ func assertClosed(t *testing.T, g *GeneralCommissioning) {
 func TestGeneralCommissioningArmWaitingForARollbackRefusedAfterClose(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		g, err := NewGeneralCommissioning(GeneralCommissioningConfig{BasicInformation: NewTestBasicInformation(), FailSafeContext: NewTestFailSafe()})
+		g, err := NewGeneralCommissioning(GeneralCommissioningConfig{Version: versiontest.Profile(), BasicInformation: NewTestBasicInformation(), FailSafeContext: NewTestFailSafe()})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -75,7 +76,7 @@ func TestGeneralCommissioningArmWaitingForARollbackRefusedAfterClose(t *testing.
 func TestGeneralCommissioningArmRunningTheStartHookRefusedAfterClose(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		g, err := NewGeneralCommissioning(GeneralCommissioningConfig{BasicInformation: NewTestBasicInformation(), FailSafeContext: NewTestFailSafe()})
+		g, err := NewGeneralCommissioning(GeneralCommissioningConfig{Version: versiontest.Profile(), BasicInformation: NewTestBasicInformation(), FailSafeContext: NewTestFailSafe()})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -10,6 +10,7 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -36,7 +37,7 @@ func TestCustomChecks(t *testing.T) {
 	spectest.CheckCustomExtension(missing, hostSnapshot, extension())
 	wantReport(t, "a missing element", missing.errs, "AcmeDimmedLevel missing")
 	standard := &recorder{TB: t}
-	spectest.CheckCustomExtension(standard, hostSnapshot, extension(dimmed, *onoffdef.Definition.Attribute(onoffdef.AttrOnOff)))
+	spectest.CheckCustomExtension(standard, hostSnapshot, extension(dimmed, *onoffdef.Definition(versiontest.Profile()).Attribute(onoffdef.AttrOnOff)))
 	wantReport(t, "an element of the standard cluster", standard.errs, "the standard cluster has the attribute 0x0000")
 
 	changed := &recorder{TB: t}

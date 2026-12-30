@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -41,7 +42,7 @@ func TestReportDataOmitsEmptyReportArrays(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			enc := tlv.NewEncoder()
-			tc.rd.MarshalTLV(enc, nilWriter)
+			tc.rd.MarshalTLV(enc, versiontest.IM(), nilWriter)
 			got, err := enc.Bytes()
 			if err != nil {
 				t.Fatalf("MarshalTLV: %v", err)
@@ -55,7 +56,7 @@ func TestReportDataOmitsEmptyReportArrays(t *testing.T) {
 	t.Run("an event-only report carries the events alone", func(t *testing.T) {
 		t.Parallel()
 		enc := tlv.NewEncoder()
-		ReportData{EventReports: []EventReport{{IsStatus: true, Status: StatusIB{Status: contract.StatusSuccess}}}}.MarshalTLV(enc, nilWriter)
+		ReportData{EventReports: []EventReport{{IsStatus: true, Status: StatusIB{Status: contract.StatusSuccess}}}}.MarshalTLV(enc, versiontest.IM(), nilWriter)
 		got, err := enc.Bytes()
 		if err != nil {
 			t.Fatalf("MarshalTLV: %v", err)
@@ -76,7 +77,7 @@ func TestReportDataOmitsEmptyReportArrays(t *testing.T) {
 	t.Run("a report with an attribute keeps its array", func(t *testing.T) {
 		t.Parallel()
 		enc := tlv.NewEncoder()
-		ReportData{Reports: []AttributeReport{{IsStatus: true, Status: StatusIB{Status: contract.StatusUnsupportedAttribute}}}}.MarshalTLV(enc, nilWriter)
+		ReportData{Reports: []AttributeReport{{IsStatus: true, Status: StatusIB{Status: contract.StatusUnsupportedAttribute}}}}.MarshalTLV(enc, versiontest.IM(), nilWriter)
 		got, err := enc.Bytes()
 		if err != nil {
 			t.Fatalf("MarshalTLV: %v", err)

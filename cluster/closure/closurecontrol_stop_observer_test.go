@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/closure"
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // observingMover is a Mover that is also a closuredef.StopObserver.
@@ -31,7 +32,7 @@ var _ closuredef.StopObserver = (*observingMover)(nil)
 // reports counted.
 func stopServer(t *testing.T, m closuredef.Mover, state closuredef.MainStateEnum) (srv *closure.ControlServer, changes *int) {
 	t.Helper()
-	srv = mustServer(closure.NewControl(closure.ControlConfig{Mover: m}))
+	srv = mustServer(closure.NewControl(closure.ControlConfig{Version: versiontest.Profile(), Mover: m}))
 	srv.SetMainState(context.Background(), state)
 	n, ok := any(srv).(contract.AttributeChangeNotifier)
 	if !ok {

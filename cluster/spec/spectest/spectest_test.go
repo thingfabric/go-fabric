@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -87,7 +88,9 @@ func clone(d *spec.Cluster) *spec.Cluster {
 
 func TestCheckDefinition(t *testing.T) {
 	t.Parallel()
-	if errs := run(t, func(tb *recorder) { spectest.CheckDefinition(tb, rvcrunmode.Definition) }); len(errs) != 0 {
+	if errs := run(t, func(tb *recorder) {
+		spectest.CheckDefinition(tb, versiontest.Profile(), rvcrunmode.Definition(versiontest.Profile()))
+	}); len(errs) != 0 {
 		t.Fatalf("the generated definition fails: %q", errs)
 	}
 	mutations := []struct {
@@ -111,9 +114,9 @@ func TestCheckDefinition(t *testing.T) {
 		{"extra event", func(c *spec.Cluster) { c.Events = append(c.Events, spec.Event{ID: 1}) }, "events, snapshot"},
 	}
 	for _, m := range mutations {
-		d := clone(rvcrunmode.Definition)
+		d := clone(rvcrunmode.Definition(versiontest.Profile()))
 		m.mutate(d)
-		wantReport(t, m.name, run(t, func(tb *recorder) { spectest.CheckDefinition(tb, d) }), m.report)
+		wantReport(t, m.name, run(t, func(tb *recorder) { spectest.CheckDefinition(tb, versiontest.Profile(), d) }), m.report)
 	}
 }
 
@@ -121,7 +124,7 @@ func TestCheckDefinitionEvents(t *testing.T) {
 	t.Parallel()
 	// A definition of a cluster with events: OperationalState (0x0060).
 	d := &spec.Cluster{ID: 0x0060, Name: "OperationalState", Revision: 4}
-	errs := run(t, func(tb *recorder) { spectest.CheckDefinition(tb, d) })
+	errs := run(t, func(tb *recorder) { spectest.CheckDefinition(tb, versiontest.Profile(), d) })
 	wantReport(t, "missing events", errs, "event 0x00 OperationalError missing")
 }
 
@@ -274,10 +277,10 @@ func TestRoundTrips(t *testing.T) {
 	good := rvcrunmode.ChangeToModeRequest{NewMode: 2}
 	if errs := run(t, func(tb *recorder) {
 		spectest.RoundTrip(tb, good, spec.DecodeStruct[rvcrunmode.ChangeToModeRequest])
-		spectest.RoundTripCommand(tb, rvcrunmode.Definition, rvcrunmode.CmdChangeToMode, spec.Request, good)
-		spectest.RoundTripCommand(tb, rvcrunmode.Definition, rvcrunmode.CmdChangeToModeResponse, spec.Response,
+		spectest.RoundTripCommand(tb, rvcrunmode.Definition(versiontest.Profile()), rvcrunmode.CmdChangeToMode, spec.Request, good)
+		spectest.RoundTripCommand(tb, rvcrunmode.Definition(versiontest.Profile()), rvcrunmode.CmdChangeToModeResponse, spec.Response,
 			rvcrunmode.ChangeToModeResponse{Status: rvcrunmode.ModeChangeStatusStuck, StatusText: "s"})
-		spectest.RoundTripAttribute(tb, rvcrunmode.Definition, rvcrunmode.AttrSupportedModes, spec.List[rvcrunmode.ModeOptionStruct]{
+		spectest.RoundTripAttribute(tb, rvcrunmode.Definition(versiontest.Profile()), rvcrunmode.AttrSupportedModes, spec.List[rvcrunmode.ModeOptionStruct]{
 			{Label: "a", Mode: 1, ModeTags: []rvcrunmode.ModeTagStruct{{Value: rvcrunmode.ModeTagIdle}}},
 			{Label: "b", Mode: 2, ModeTags: []rvcrunmode.ModeTagStruct{{Value: rvcrunmode.ModeTagCleaning}}},
 		})
@@ -299,29 +302,31 @@ func TestRoundTrips(t *testing.T) {
 			spectest.RoundTrip(tb, broken{v: 1}, func(spec.Node) (broken, error) { return broken{v: 2}, nil })
 		}, "round trip"},
 		{"unknown command", func(tb *recorder) {
-			spectest.RoundTripCommand(tb, rvcrunmode.Definition, 9, spec.Request, good)
+			spectest.RoundTripCommand(tb, rvcrunmode.Definition(versiontest.Profile()), 9, spec.Request, good)
 		}, "no command"},
 		{"command decode error", func(tb *recorder) {
-			spectest.RoundTripCommand(tb, rvcrunmode.Definition, rvcrunmode.CmdChangeToMode, spec.Request, broken{v: 1})
+			spectest.RoundTripCommand(tb, rvcrunmode.Definition(versiontest.Profile()), rvcrunmode.CmdChangeToMode, spec.Request, broken{v: 1})
 		}, "round trip"},
 		{"not a response", func(tb *recorder) {
-			spectest.RoundTripCommand(tb, rvcrunmode.Definition, rvcrunmode.CmdChangeToModeResponse, spec.Response,
+			spectest.RoundTripCommand(tb, rvcrunmode.Definition(versiontest.Profile()), rvcrunmode.CmdChangeToModeResponse, spec.Response,
 				rvcrunmode.ChangeToModeRequest{})
 		}, "no response payload"},
 		{"wrong response", func(tb *recorder) {
-			spectest.RoundTripCommand(tb, rvcrunmode.Definition, rvcrunmode.CmdChangeToModeResponse, spec.Response, &broken{})
+			spectest.RoundTripCommand(tb, rvcrunmode.Definition(versiontest.Profile()), rvcrunmode.CmdChangeToModeResponse, spec.Response, &broken{})
 		}, "names response"},
-		{"unknown event", func(tb *recorder) { spectest.RoundTripEvent(tb, rvcrunmode.Definition, 0, good) }, "no event"},
+		{"unknown event", func(tb *recorder) { spectest.RoundTripEvent(tb, rvcrunmode.Definition(versiontest.Profile()), 0, good) }, "no event"},
 		{"sensitive event without an owner", func(tb *recorder) {
-			spectest.RoundTripEvent(tb, acldef.Definition, acldef.EventAccessControlEntryChanged, ownerless{FabricIndex: 1})
+			spectest.RoundTripEvent(tb, acldef.Definition(versiontest.Profile()), acldef.EventAccessControlEntryChanged, ownerless{FabricIndex: 1})
 		}, "implements contract.FabricEvent false"},
 		{"event of another fabric than its field's", func(tb *recorder) {
-			spectest.RoundTripEvent(tb, acldef.Definition, acldef.EventAccessControlEntryChanged,
+			spectest.RoundTripEvent(tb, acldef.Definition(versiontest.Profile()), acldef.EventAccessControlEntryChanged,
 				otherOwner{acldef.AccessControlEntryChangedEvent{FabricIndex: 1}})
 		}, "belongs to fabric 9, its field says 1"},
-		{"unknown attribute", func(tb *recorder) { spectest.RoundTripAttribute(tb, rvcrunmode.Definition, 99, good) }, "no attribute"},
+		{"unknown attribute", func(tb *recorder) {
+			spectest.RoundTripAttribute(tb, rvcrunmode.Definition(versiontest.Profile()), 99, good)
+		}, "no attribute"},
 		{"no decoder", func(tb *recorder) {
-			spectest.RoundTripAttribute(tb, rvcrunmode.Definition, rvcrunmode.AttrCurrentMode, good)
+			spectest.RoundTripAttribute(tb, rvcrunmode.Definition(versiontest.Profile()), rvcrunmode.AttrCurrentMode, good)
 		}, "no decoder"},
 		{"undecodable bytes", func(tb *recorder) { spectest.Decode(tb, []byte{0x15}) }, "decode"},
 	}

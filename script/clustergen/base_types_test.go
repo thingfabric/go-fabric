@@ -118,9 +118,10 @@ func TestSameAsBaseFollowsEveryReference(t *testing.T) {
 
 // TestDerivedPackageNamesTheBaseType: the derived package declares
 // nothing of a datatype its base declares unchanged — no type, no
-// constants, no descriptor — and names the base package's wherever it
-// uses one, the one name of the type (archcheck allows no alias outside
-// the facade).
+// constants, no function for its descriptor — and names the base package's
+// wherever it uses one, the one name of the type (archcheck allows no alias
+// outside the facade). The descriptor its own definition refers to is a
+// literal of the package: a definition by version refers to its version's.
 func TestDerivedPackageNamesTheBaseType(t *testing.T) {
 	t.Parallel()
 	s, err := parseSnapshot([]byte(`{"matter":{"revision":"1.6.1","sourceCommit":"0123456789"},"clusters":[` +
@@ -136,15 +137,10 @@ func TestDerivedPackageNamesTheBaseType(t *testing.T) {
 		t.Fatal(err)
 	}
 	src := string(out.Source)
-	for _, want := range []string{
-		"Enum: operationalstate.EDef",
-		`"thingfabric.dev/go-fabric/cluster/spec/operationalstate"`,
-	} {
-		if !strings.Contains(src, want) {
-			t.Errorf("generated source lacks %q:\n%s", want, src)
-		}
+	if want := "Enum: defE}"; !strings.Contains(src, want) {
+		t.Errorf("generated source lacks %q:\n%s", want, src)
 	}
-	for _, not := range []string{"type E ", "EA ", "var EDef"} {
+	for _, not := range []string{"type E ", "EA ", "func EDef"} {
 		if strings.Contains(src, not) {
 			t.Errorf("generated source declares %q:\n%s", not, src)
 		}

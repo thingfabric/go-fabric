@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // A PASE session AddNOC adopted carries the new fabric (AuthModePASE,
@@ -67,7 +68,7 @@ func TestArmFailSafeWhileWindowOpenAsksIsPASE(t *testing.T) {
 // the armed fail-safe.
 func TestCSRRequestForUpdateNOCAsksIsPASE(t *testing.T) {
 	t.Parallel()
-	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), SupportedFabrics: 5, FailSafe: core.FixedFailSafe(1, true)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: newFakeStore(), SupportedFabrics: 5, FailSafe: core.FixedFailSafe(1, true)})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -17,6 +17,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/clock"
@@ -107,7 +108,7 @@ func raceFixtureOn(t *testing.T, clk clock.Clock) (*psFixture, *racePort, *clust
 	t.Helper()
 	f := newPSFixture()
 	port := &racePort{svc: f.svc}
-	r, err := clustercamera.NewRequestor(clustercamera.RequestorConfig{Port: port, Clock: clk})
+	r, err := clustercamera.NewRequestor(clustercamera.RequestorConfig{Version: versiontest.Profile(), Port: port, Clock: clk})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -18,6 +18,8 @@ import (
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // freshStructServer answers attribute 0 with a struct allocated per read,
@@ -67,6 +69,9 @@ type freshStructDispatcher struct {
 	srv *freshStructServer
 }
 
+// Version implements [im.Dispatcher].
+func (freshStructDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
+
 func (d freshStructDispatcher) Read(_ context.Context, subject contract.Subject, p im.ConcreteAttributePath) []im.ReadResult {
 	v, _ := d.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0)
 	return []im.ReadResult{{Path: im.ConcreteAttributePath{
@@ -93,10 +98,10 @@ func (d freshStructDispatcher) Invoke(ctx context.Context, subject contract.Subj
 func TestInvokeChangesCompareByValue(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x0230, SourceKey: endpointpkg.StringKey("c"), Scope: "s"}
+		ep := &endpointpkg.Endpoint{Version: versiontest.Profile(), ID: 7, DeviceType: 0x0230, SourceKey: endpointpkg.StringKey("c"), Scope: "s"}
 		b := newReachabilityBridge(t, ep)
 		spy := &reachAttrReporterSpy{}
-		mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
+		mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, spy.report, nil)
 		state := im.ConcreteAttributePath{Endpoint: 7, Cluster: 0x0104, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 			PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60,
@@ -139,7 +144,7 @@ func TestInvokeChangesCompareByValue(t *testing.T) {
 func TestPathValuesCompareByValue(t *testing.T) {
 	t.Parallel()
 	srv := &freshStructServer{}
-	ep := &endpointpkg.Endpoint{ID: 5}
+	ep := &endpointpkg.Endpoint{Version: versiontest.Profile(), ID: 5}
 	ep.PublishClusterServers([]contract.ClusterServer{srv})
 	state := im.ConcreteAttributePath{Endpoint: 5, Cluster: 0x0104, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	v := newPathValues(ep, []im.ConcreteAttributePath{state})

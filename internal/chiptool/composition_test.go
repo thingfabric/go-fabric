@@ -43,14 +43,14 @@ var harnessExtensions = []string{
 }
 
 // compositionArgs are the flags that decide which device the harness's daemon
-// is: those every daemon carries, then the variant's. has says whether the
-// binary knows a flag.
+// is: those every daemon carries, then the variant's
+// and the version's. has says whether the binary knows a flag.
 //
 // Every daemon of the suite carries --wifi and --media, not only the families
 // that need them: the PICS slices are generated once from one daemon
 // (devicePICS) and TC-IDM-10.4 holds them against every run, so the device has
 // to be the same device in every case.
-func compositionArgs(has func(flag string) bool, variant string) []string {
+func compositionArgs(has func(flag string) bool, v surface.Version, variant string) []string {
 	// --ota-harness applies a downloaded OTA image in place, so TC-SU cases
 	// that read the new SoftwareVersion see it.
 	args := []string{"--ota-harness"}
@@ -77,7 +77,7 @@ func compositionArgs(has func(flag string) bool, variant string) []string {
 			args = append(args, "--media-messages")
 		}
 	}
-	return append(args, daemonVariants[variant]...)
+	return slices.Concat(args, daemonVariants[variant], versionArgs(v))
 }
 
 // daemonVariants are the compositions a family row may run against besides
@@ -120,8 +120,9 @@ var reServerCode = regexp.MustCompile(`^([A-Z0-9]+)\.S$`)
 // picsOmitted are the clusters gen_pics.py writes no code of (its `ota` set).
 var picsOmitted = []uint32{0x0029, 0x002A}
 
-// TestCommittedSlicesMatchComposition holds testdata/pics/ and every
-// testdata/pics-<variant>/ to the device they were generated from, without the
+// TestCommittedSlicesMatchComposition holds, per version with a recorded run
+// (fixtureDir), testdata/pics/ and every testdata/pics-<variant>/ to the device
+// they were generated from, without the
 // harness: the daemon prints the endpoints it assembles with the flags of a
 // composition (--dump-surface), and each has to have its slice, each slice its
 // endpoint, and the two the same server clusters. A slice of an endpoint the
@@ -142,8 +143,17 @@ func TestCommittedSlicesMatchComposition(t *testing.T) {
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build the reference daemon: %v\n%s", err, out)
 	}
-	defaults := readSliceDir(t, filepath.Join("testdata", "pics"))
-	dirs, err := filepath.Glob(filepath.Join("testdata", "pics-*"))
+	for _, v := range recordedVersions(t) {
+		t.Run("matter="+string(v), func(t *testing.T) { t.Parallel(); checkCommittedSlices(t, bin, v) })
+	}
+}
+
+// checkCommittedSlices holds the slices of one version, those of every
+// composition [recordedVariants] names.
+func checkCommittedSlices(t *testing.T, bin string, v surface.Version) {
+	t.Helper()
+	defaults := readSliceDir(t, picsDir(v, ""))
+	dirs, err := filepath.Glob(filepath.Join(fixtureDir(v), "pics-*"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,33 +162,58 @@ func TestCommittedSlicesMatchComposition(t *testing.T) {
 			t.Errorf("%s belongs to no daemon variant (daemonVariants)", d)
 		}
 	}
-	for _, variant := range append([]string{""}, slices.Sorted(maps.Keys(daemonVariants))...) {
+	for _, variant := range append([]string{""}, recordedVariants(t, v)...) {
 		t.Run("variant="+variant, func(t *testing.T) {
 			t.Parallel()
-			var own map[uint16]map[string]string
-			if variant != "" {
-				own = readSliceDir(t, filepath.Join("testdata", "pics-"+variant))
-			}
-			problems := sliceProblems(servedClusters(t, bin, variant), defaults, own)
-			why, known := staleSlices[variant]
-			switch {
-			case known && len(problems) == 0:
-				t.Errorf("the slices match the composition again: remove the row of staleSlices (%s)", why)
-			case known:
-				t.Logf("known: %s\n%s", why, strings.Join(problems, "\n"))
-			case len(problems) > 0:
-				t.Errorf("the committed PICS slices are not this composition's; an update run writes them "+
-					"(make chiptool-fixtures-apply):\n%s", strings.Join(problems, "\n"))
-			}
+			checkVariantSlices(t, bin, v, variant, defaults)
 		})
+	}
+}
+
+// recordedVariants are the compositions a version's slices are held for: every
+// one at 1.6. Of a preview whose families have not all run, only those of the
+// families its golden file has.
+func recordedVariants(t *testing.T, v surface.Version) []string {
+	t.Helper()
+	if v == surface.Matter16 {
+		return slices.Sorted(maps.Keys(daemonVariants))
+	}
+	ran, has := readGoldenFor(t, v).Families, map[string]bool{}
+	fams := familiesAt(v)
+	for i := range fams {
+		if _, ok := ran[fams[i].name]; ok && fams[i].variant != "" {
+			has[fams[i].variant] = true
+		}
+	}
+	return slices.Sorted(maps.Keys(has))
+}
+
+// checkVariantSlices holds the slices of one composition; defaults are those
+// of the daemon without a variant.
+func checkVariantSlices(t *testing.T, bin string, v surface.Version, variant string, defaults map[uint16]map[string]string) {
+	t.Helper()
+	var own map[uint16]map[string]string
+	if variant != "" {
+		own = readSliceDir(t, picsDir(v, variant))
+	}
+	problems := sliceProblems(servedClusters(t, bin, v, variant), defaults, own)
+	why, known := staleSlices[variant]
+	switch {
+	case known && len(problems) == 0:
+		t.Errorf("the slices match the composition again: remove the row of staleSlices (%s)", why)
+	case known:
+		t.Logf("known: %s\n%s", why, strings.Join(problems, "\n"))
+	case len(problems) > 0:
+		t.Errorf("the committed PICS slices are not this composition's; an update run writes them "+
+			"(make chiptool-fixtures-apply):\n%s", strings.Join(problems, "\n"))
 	}
 }
 
 // servedClusters runs the daemon's --dump-surface in a composition and
 // returns the server clusters of every endpoint.
-func servedClusters(t *testing.T, bin, variant string) map[uint16][]surface.Cluster {
+func servedClusters(t *testing.T, bin string, v surface.Version, variant string) map[uint16][]surface.Cluster {
 	t.Helper()
-	args := append([]string{"--dump-surface"}, compositionArgs(func(string) bool { return true }, variant)...)
+	args := append([]string{"--dump-surface"}, compositionArgs(func(string) bool { return true }, v, variant)...)
 	if i := slices.Index(args, otbrURL); i >= 0 {
 		agent := otbrtest.New(otbrtest.Options{})
 		defer agent.Close()
@@ -359,15 +394,26 @@ func elementProblems(name string, c *surface.Cluster, codes map[string]string) [
 	return out
 }
 
+// committedSlices are the slice files of every version.
+func committedSlices(t *testing.T) []string {
+	t.Helper()
+	var out []string
+	for _, v := range recordedVersions(t) {
+		files, err := filepath.Glob(filepath.Join(fixtureDir(v), "pics*", "ep*.txt"))
+		if err != nil || len(files) == 0 {
+			t.Fatalf("no committed slices at Matter %s (%v)", v, err)
+		}
+		out = append(out, files...)
+	}
+	return out
+}
+
 // TestSlicesHoldOnlyWhatTheDeviceHas: a committed slice has no code at 0. The
 // list of all codes is CHIP's data model's and is made inside the harness image
 // for a run (testdata/gen_pics.py).
 func TestSlicesHoldOnlyWhatTheDeviceHas(t *testing.T) {
 	t.Parallel()
-	files, err := filepath.Glob(filepath.Join("testdata", "pics*", "ep*.txt"))
-	if err != nil || len(files) == 0 {
-		t.Fatalf("no committed slices (%v)", err)
-	}
+	files := committedSlices(t)
 	for _, f := range files {
 		codes, err := readPICS(f)
 		if err != nil {
@@ -408,12 +454,8 @@ func foreignCodes(text []byte, has map[string]bool) []string {
 // (docs/adr/0015-chip-data-model-read-at-run-time.md).
 func TestNoFileListsCodesTheDeviceLacks(t *testing.T) {
 	t.Parallel()
-	slicesOf, err := filepath.Glob(filepath.Join("testdata", "pics*", "ep*.txt"))
-	if err != nil || len(slicesOf) == 0 {
-		t.Fatalf("no committed slices (%v)", err)
-	}
 	has := map[string]bool{}
-	for _, f := range slicesOf {
+	for _, f := range committedSlices(t) {
 		codes, err := readPICS(f)
 		if err != nil {
 			t.Fatal(err)

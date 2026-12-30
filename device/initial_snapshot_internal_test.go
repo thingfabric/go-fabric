@@ -14,6 +14,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	// Every generated cluster definition is linked, so the walk below
 	// reads every struct attribute of the snapshot (spec.Lookup knows a
@@ -124,6 +125,7 @@ import (
 	_ "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 	_ "thingfabric.dev/go-fabric/cluster/spec/servicearea"
 	_ "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
+	_ "thingfabric.dev/go-fabric/cluster/spec/smokeconcentrationmeasurement"
 	_ "thingfabric.dev/go-fabric/cluster/spec/softwarediagnostics"
 	_ "thingfabric.dev/go-fabric/cluster/spec/soilmeasurement"
 	_ "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
@@ -132,6 +134,7 @@ import (
 	_ "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
 	_ "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
 	_ "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	_ "thingfabric.dev/go-fabric/cluster/spec/thermostatmode"
 	_ "thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
 	_ "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
 	_ "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
@@ -205,7 +208,10 @@ func TestRefusedStructsOfTheSnapshot(t *testing.T) {
 			t.Fatalf("%s states no ClusterID", f)
 		}
 		id, _ := strconv.ParseUint(string(m[1]), 16, 32)
-		def := spec.Lookup(datatype.ClusterID(id))
+		def := spec.DefinitionsOf(versiontest.Profile()).Cluster(datatype.ClusterID(id))
+		if def == nil {
+			def = spec.DefinitionsOf(versiontest.Of("1.7")).Cluster(datatype.ClusterID(id))
+		}
 		if def == nil {
 			t.Errorf("%s (0x%04X) is not linked: add it to this file's imports", filepath.Dir(f), id)
 			continue

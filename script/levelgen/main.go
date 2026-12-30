@@ -67,7 +67,11 @@ func run(doc bool) (err error) {
 	if err := leveltable.CheckPin(files, pin); err != nil {
 		return err
 	}
-	src, err := leveltable.GoSource(files)
+	previews, err := leveltable.Previews(".")
+	if err != nil {
+		return err
+	}
+	src, err := leveltable.GoSource(files, previews)
 	if err != nil {
 		return err
 	}

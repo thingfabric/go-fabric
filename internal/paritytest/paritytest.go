@@ -12,6 +12,7 @@
 package paritytest
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"regexp"
@@ -20,7 +21,10 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	matterparity "thingfabric.dev/go-fabric/parity"
+	"thingfabric.dev/go-fabric/parity/preview"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Element is an attribute, command or event of a cluster entry in the
@@ -130,6 +134,77 @@ func ClusterSnapshot(tb testing.TB, id datatype.ClusterID) *Cluster {
 	tb.Helper()
 	return clusterOf(tb, clusterIndex(), "the matter.js schema snapshot", id)
 }
+
+// ClusterSnapshotAt returns the entry of cluster id in the snapshot the
+// definitions of p's version are generated from, or fails tb.
+func ClusterSnapshotAt(tb testing.TB, p *schema.VersionProfile, id datatype.ClusterID) *Cluster {
+	tb.Helper()
+	return clusterSnapshotAt(tb, versiondef.Line(p, "a snapshot"), id)
+}
+
+func clusterSnapshotAt(tb testing.TB, line string, id datatype.ClusterID) *Cluster {
+	tb.Helper()
+	if line == snapshotLine() {
+		return ClusterSnapshot(tb, id)
+	}
+	return clusterOf(tb, indexAt(tb, line), "the snapshot of Matter "+line, id)
+}
+
+// SnapshotAt is the snapshot the definitions of p's version are generated
+// from, in the form of parity/schema.json: that one, or the one a version in
+// preview has with its overlay merged in. It fails tb without one.
+func SnapshotAt(tb testing.TB, p *schema.VersionProfile) []byte {
+	tb.Helper()
+	line := versiondef.Line(p, "a snapshot")
+	if line == snapshotLine() {
+		return matterparity.SchemaJSON()
+	}
+	raw, err := previews(line)
+	if err != nil {
+		tb.Fatalf("the module has no snapshot of Matter %s: %v", line, err)
+	}
+	return bytes.Clone(raw)
+}
+
+func indexAt(tb testing.TB, line string) map[datatype.ClusterID]json.RawMessage {
+	tb.Helper()
+	index, err := previewIndex(line)
+	if err != nil {
+		tb.Fatalf("the module has no snapshot of Matter %s: %v", line, err)
+	}
+	return index
+}
+
+// previews are the merged snapshots of the versions in preview, by line, and
+// previewIndex their cluster entries; each is made once.
+var (
+	previews     = byLine(preview.Snapshot)
+	previewIndex = byLine(func(line string) (map[datatype.ClusterID]json.RawMessage, error) {
+		raw, err := previews(line)
+		return indexOf(raw, "clusters"), err
+	})
+)
+
+func byLine[T any](read func(line string) (T, error)) func(line string) (T, error) {
+	var of sync.Map
+	return func(line string) (T, error) {
+		once, _ := of.LoadOrStore(line, sync.OnceValues(func() (T, error) { return read(line) }))
+		return once.(func() (T, error))() //nolint:errcheck // the map holds nothing else
+	}
+}
+
+// snapshotLine is the line the embedded snapshot states.
+var snapshotLine = sync.OnceValue(func() string {
+	var s struct {
+		Matter struct {
+			Revision string `json:"revision"`
+		} `json:"matter"`
+	}
+	_ = json.Unmarshal(matterparity.SchemaJSON(), &s)
+	major, rest, _ := strings.Cut(s.Matter.Revision, ".")
+	minor, _, _ := strings.Cut(rest, ".")
+	return major + "." + minor
+})
 
 // CustomClusterSnapshot returns the entry of cluster id in the snapshot of
 // clusters outside the Matter model at path, a host's

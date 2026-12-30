@@ -39,7 +39,8 @@ func newResumeRig(t *testing.T, provided bool) (rr *resumeRig, sigma1 []byte) {
 	sigma1Bytes, secret, rid := buildResumeSigma1(t)
 	adapter := func() *CaseAdapter {
 		responder := sigma.ResponderConfig{
-			Identity: id, Verifier: caseTestVerifier{}, SessionID: 0x2001,
+			SessionParameters: ownParameters(),
+			Identity:          id, Verifier: caseTestVerifier{}, SessionID: 0x2001,
 			Resumption: &fakeResumptionStore{id: rid, secret: secret},
 		}
 		a := NewCaseAdapter(CaseConfig{Responder: responder})

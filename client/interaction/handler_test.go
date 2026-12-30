@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
 )
@@ -28,7 +29,7 @@ func pushedReport(t *testing.T, id uint32, withData, more, suppress, value bool)
 		rd.Reports = []im.AttributeReport{{Path: onOff, Value: im.AttributeValue{Value: value}, DataVersion: 3}}
 	}
 	return encode(t, func(e *tlv.Encoder) {
-		rd.MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
+		rd.MarshalTLV(e, versiontest.IM(), func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 			e.PutBool(tag, v.Value.(bool))
 			return nil
 		})
@@ -140,7 +141,7 @@ func TestInboundReportsRefused(t *testing.T) {
 		s.ackPushed(t, expectStatus(t, s, contract.StatusInvalidSubscription))
 		s.push(t, 0x7102, im.OpcodeReportData, pushedReport(t, 99, true, false, false, true))
 		s.ackPushed(t, expectStatus(t, s, contract.StatusInvalidSubscription))
-		s.push(t, 0x7103, im.OpcodeReadRequest, encode(t, func(e *tlv.Encoder) { im.ReadRequest{}.MarshalTLV(e) }))
+		s.push(t, 0x7103, im.OpcodeReadRequest, encode(t, func(e *tlv.Encoder) { im.ReadRequest{}.MarshalTLV(e, versiontest.IM()) }))
 		s.ackPushed(t, expectStatus(t, s, contract.StatusInvalidAction))
 
 		s.push(t, 0x7104, im.OpcodeReportData, pushedReport(t, 5, true, true, false, true))

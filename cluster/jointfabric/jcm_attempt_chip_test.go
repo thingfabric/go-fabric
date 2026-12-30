@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -91,7 +92,7 @@ func announceOn(fx *adminFixture, fabric datatype.FabricIndex, endpoint datatype
 // announcement and its AddICAC, fabric 4's announcement answers BUSY and its
 // expiry changes nothing: fabric 3's ICACCSRRequest still passes.
 func TestAnnounceLeavesAnotherFabricsAttempt(t *testing.T) {
-	fx := newAdminFixture(t, AdministratorConfig{})
+	fx := newAdminFixture(t, AdministratorConfig{Version: versiontest.Profile()})
 	secondFabric(t, fx)
 	mustOK(t, fx.a.SetAttributes(t.Context(), specbase.Values{jfadef.AttrAdministratorFabricIndex: datatype.FabricIndex(3)}))
 	mustOK(t, announceOn(fx, 3, 1))
@@ -117,7 +118,7 @@ func TestAnnounceLeavesAnotherFabricsAttempt(t *testing.T) {
 // fail-safe; fabric 4's announcement ends its attempt first — also one that is
 // refused afterwards.
 func TestAnnounceTakesOverAStaleAttempt(t *testing.T) {
-	fx := newAdminFixture(t, AdministratorConfig{})
+	fx := newAdminFixture(t, AdministratorConfig{Version: versiontest.Profile()})
 	secondFabric(t, fx)
 	mustOK(t, announceOn(fx, 3, 1))
 	if err := announceOn(fx, 4, jcm.InvalidEndpointID); statusOf(err) != contract.StatusConstraintError {
@@ -134,7 +135,7 @@ func TestAnnounceTakesOverAStaleAttempt(t *testing.T) {
 // announcement of any fabric is INVALID_IN_STATE, until the joined fabric
 // leaves the node.
 func TestAnnounceAfterACompletedCommissioning(t *testing.T) {
-	fx := newAdminFixture(t, AdministratorConfig{})
+	fx := newAdminFixture(t, AdministratorConfig{Version: versiontest.Profile()})
 	secondFabric(t, fx)
 	mustOK(t, announceOn(fx, 3, 1))
 	fx.arm(true)
@@ -163,7 +164,7 @@ func TestAnnounceAfterACompletedCommissioning(t *testing.T) {
 // repeated announcement that fails does not end the attempt; without one it
 // does, and another fabric may begin.
 func TestFailedRepeatAnnounceKeepsTheAttempt(t *testing.T) {
-	fx := newAdminFixture(t, AdministratorConfig{})
+	fx := newAdminFixture(t, AdministratorConfig{Version: versiontest.Profile()})
 	secondFabric(t, fx)
 	good := fx.a.reach
 	mustOK(t, announceOn(fx, 3, 1))
@@ -190,7 +191,7 @@ func TestFailedRepeatAnnounceKeepsTheAttempt(t *testing.T) {
 // TestReadAdminFabricsRejectsInvalidRootPublicKeyLength is the case of that
 // name in tests/TestJCMCommissionee.cpp (:585) at 043d5633.
 func TestReadAdminFabricsRejectsInvalidRootPublicKeyLength(t *testing.T) {
-	fx := newAdminFixture(t, AdministratorConfig{})
+	fx := newAdminFixture(t, AdministratorConfig{Version: versiontest.Profile()})
 	for _, n := range []int{0, 1, 64} {
 		f := *fx.f
 		f.rootPub = make([]byte, n)

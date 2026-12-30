@@ -11,7 +11,7 @@ import (
 	sa "thingfabric.dev/go-fabric/cluster/spec/servicearea"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/internal/paritytest"
-	"thingfabric.dev/go-fabric/schema"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestParityMatterJS_ServiceAreaServer builds every feature selection with
@@ -24,6 +24,7 @@ func TestParityMatterJS_ServiceAreaServer(t *testing.T) {
 	for features := range sa.Feature(1 << 3) {
 		for optional := range 1 << 3 {
 			cfg := servicearea.Config{
+				Version:        versiontest.Profile(),
 				Features:       features,
 				Selector:       &device{},
 				SupportedAreas: []sa.AreaStruct{area(1, nil, "Kitchen")},
@@ -41,7 +42,7 @@ func TestParityMatterJS_ServiceAreaServer(t *testing.T) {
 			if err != nil {
 				t.Fatalf("features 0b%03b optional 0b%03b: %v", features, optional, err)
 			}
-			spectest.CheckServer(t, srv, sa.Definition, uint32(features))
+			spectest.CheckServer(t, srv, sa.Definition(versiontest.Profile()), uint32(features))
 		}
 	}
 }
@@ -54,7 +55,7 @@ func TestParityMatterJS_ServiceAreaServer(t *testing.T) {
 // type offering the cluster.
 func TestParityMatterJS_ServiceAreaSnapshot(t *testing.T) {
 	t.Parallel()
-	spectest.CheckDefinition(t, sa.Definition)
+	spectest.CheckDefinition(t, versiontest.Profile(), sa.Definition(versiontest.Profile()))
 	js := paritytest.ClusterSnapshot(t, sa.ClusterID)
 	for name, conf := range map[string]string{
 		"SupportedMaps":    "MAPS",
@@ -75,7 +76,7 @@ func TestParityMatterJS_ServiceAreaSnapshot(t *testing.T) {
 	if c := js.Command(t, "SkipArea"); c.Conformance != "[CurrentArea | Progress]" || c.Response != "SkipAreaResponse" {
 		t.Errorf("SkipArea %+v", c)
 	}
-	if allowed, known := schema.DeviceTypeAllowsServerCluster(servicearea.DeviceTypeRoboticVacuumCleaner, sa.ClusterID); !allowed || !known {
+	if allowed, known := versiontest.Profile().DeviceTypeAllowsServerCluster(servicearea.DeviceTypeRoboticVacuumCleaner, sa.ClusterID); !allowed || !known {
 		t.Error("RoboticVacuumCleaner does not offer ServiceArea")
 	}
 }
@@ -84,11 +85,11 @@ func TestParityMatterJS_ServiceAreaSnapshot(t *testing.T) {
 // and the struct attributes through the generated codecs.
 func TestParityMatterJS_ServiceAreaPayloads(t *testing.T) {
 	t.Parallel()
-	spectest.RoundTripCommand(t, sa.Definition, sa.CmdSelectAreas, spec.Request, sa.SelectAreasRequest{NewAreas: []uint32{1, 2}})
-	spectest.RoundTripCommand(t, sa.Definition, sa.CmdSkipArea, spec.Request, sa.SkipAreaRequest{SkippedArea: 7})
-	spectest.RoundTripCommand(t, sa.Definition, sa.CmdSelectAreasResponse, spec.Response, sa.SelectAreasResponse{Status: sa.SelectAreasStatusInvalidInMode, StatusText: "busy"})
-	spectest.RoundTripCommand(t, sa.Definition, sa.CmdSkipAreaResponse, spec.Response, sa.SkipAreaResponse{Status: sa.SkipAreaStatusInvalidSkippedArea})
-	spectest.RoundTripAttribute(t, sa.Definition, sa.AttrSupportedAreas, spec.List[sa.AreaStruct]{area(1, ptr[uint32](0), "Kitchen"), landmark(2)})
-	spectest.RoundTripAttribute(t, sa.Definition, sa.AttrSupportedMaps, spec.List[sa.MapStruct]{{MapId: 0, Name: "Ground"}})
-	spectest.RoundTripAttribute(t, sa.Definition, sa.AttrProgress, spec.List[sa.ProgressStruct]{{AreaId: 1, Status: sa.OperationalStatusOperating}})
+	spectest.RoundTripCommand(t, sa.Definition(versiontest.Profile()), sa.CmdSelectAreas, spec.Request, sa.SelectAreasRequest{NewAreas: []uint32{1, 2}})
+	spectest.RoundTripCommand(t, sa.Definition(versiontest.Profile()), sa.CmdSkipArea, spec.Request, sa.SkipAreaRequest{SkippedArea: 7})
+	spectest.RoundTripCommand(t, sa.Definition(versiontest.Profile()), sa.CmdSelectAreasResponse, spec.Response, sa.SelectAreasResponse{Status: sa.SelectAreasStatusInvalidInMode, StatusText: "busy"})
+	spectest.RoundTripCommand(t, sa.Definition(versiontest.Profile()), sa.CmdSkipAreaResponse, spec.Response, sa.SkipAreaResponse{Status: sa.SkipAreaStatusInvalidSkippedArea})
+	spectest.RoundTripAttribute(t, sa.Definition(versiontest.Profile()), sa.AttrSupportedAreas, spec.List[sa.AreaStruct]{area(1, ptr[uint32](0), "Kitchen"), landmark(2)})
+	spectest.RoundTripAttribute(t, sa.Definition(versiontest.Profile()), sa.AttrSupportedMaps, spec.List[sa.MapStruct]{{MapId: 0, Name: "Ground"}})
+	spectest.RoundTripAttribute(t, sa.Definition(versiontest.Profile()), sa.AttrProgress, spec.List[sa.ProgressStruct]{{AreaId: 1, Status: sa.OperationalStatusOperating}})
 }

@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/modebase"
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
@@ -38,7 +39,7 @@ func (c *blockingChanger) ChangeToMode(context.Context, uint8) (modebase.Status,
 // and answers InvalidInMode without reaching the host.
 func TestConcurrentChangeToModeIsOneAtATime(t *testing.T) {
 	c := &blockingChanger{entered: make(chan struct{}), release: make(chan struct{})}
-	srv, err := modebase.NewRvcRunMode(modebase.Config{Changer: c, SupportedModes: runModes})
+	srv, err := modebase.NewRvcRunMode(modebase.Config{Version: versiontest.Profile(), Changer: c, SupportedModes: runModes})
 	if err != nil {
 		t.Fatal(err)
 	}

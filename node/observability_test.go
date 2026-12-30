@@ -21,13 +21,14 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // observedPair is a commissioned pair whose device reports to m and has
 // one bridged light.
 func observedPair(t *testing.T, site *fabrictest.Site, m *fabrictest.Metrics, extra func(*node.Config)) (*fabrictest.Pair, *device.OnOffLight) {
 	t.Helper()
-	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey("light"), Name: "Lamp"})
+	light, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("light"), Name: "Lamp"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -287,7 +288,7 @@ func TestMetricsReassemblyAndRetransmit(t *testing.T) {
 	pair, _ := observedPair(t, site, m, nil)
 	ctx := observeContext(t)
 	before := m.Count(node.MetricAggregatorReassemblies)
-	second, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey("light2"), Name: "Lamp 2"})
+	second, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("light2"), Name: "Lamp 2"})
 	if err != nil {
 		t.Fatal(err)
 	}

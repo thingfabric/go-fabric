@@ -22,12 +22,15 @@ package modeselect
 import (
 	"context"
 	"fmt"
+	"sync/atomic"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	msdef "thingfabric.dev/go-fabric/cluster/spec/modeselect"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -42,33 +45,11 @@ import (
 // attribute that is not there. There is deliberately no knob to set it.
 const featureMap uint32 = 0
 
-// instance is the definition bound to [featureMap] with no optional
-// element declared: the four mandatory attributes and ChangeToMode. The
-// selection is conformant, so New has nothing to refuse; the parity test
-// holds the server against it (spectest.CheckServer). A definition that
-// refused it would be a programming error, reported at init where it is
-// made rather than as a nil instance at its first use, as
-// cluster/measurement's mustInstance does.
-var instance = must(specserver.NewElements(msdef.Definition, specserver.Selection{Features: featureMap}))
-
-// must is a construction over the package's fixed selection: an error is
-// a programming error, reported where it is made.
-func must[T any](v T, err error) T {
-	if err != nil {
-		panic(fmt.Sprintf("modeselect: the fixed selection: %v", err))
-	}
-	return v
-}
-
-// descriptionMaxBytes is the bound of the Description constraint, read
-// from the generated definition. The bound is applied at encode time
-// rather than trusted from the host, because a host string longer than
-// the constraint is a wire violation a controller sees before anyone
-// reads the host's code.
-var descriptionMaxBytes = int(msdef.Definition.Attribute(msdef.AttrDescription).Constraint.Max.Int)
-
 // Config carries the construction parameters for [Server].
 type Config struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Source supplies the mode list and takes ChangeToMode. A nil
 	// Source makes every attribute read null and ChangeToMode fail —
 	// the server never invents a mode for a device it cannot reach.
@@ -78,11 +59,16 @@ type Config struct {
 // Server implements [contract.ClusterServer] for the Matter ModeSelect
 // cluster (0x0050).
 type Server struct {
-	src msdef.ModeSource
+	// inst is the definition of the server's version bound to [featureMap].
+	inst *specserver.Elements
+	src  msdef.ModeSource
 	// held is the generated store beside the server's own reads: it reads
 	// the ModeSource through [modeSource] and carries the typed server's
 	// command path ([specserver.InvokeHeld]).
 	held specserver.SelfHeld
+	// scenes is the endpoint's ScenesManagement ([Server.SetScenes]), nil
+	// without one.
+	scenes atomic.Pointer[scenesRef]
 }
 
 // Compile-time assertions.
@@ -93,16 +79,18 @@ var (
 
 // New constructs a ModeSelect server over cfg.Source.
 func New(cfg Config) (*Server, error) {
+	if err := versiondef.Check(cfg.Version, "modeselect.Config"); err != nil {
+		return nil, err
+	}
 	s := &Server{src: cfg.Source}
-	// The selection is the fixed one [instance] was built from.
-	srv, err := specserver.New(msdef.Definition, specserver.Selection{Features: featureMap}, specserver.Config{
+	srv, err := specserver.New(msdef.Definition(cfg.Version), specserver.Selection{Features: featureMap}, specserver.Config{
 		Source:   modeSource{s},
 		Handlers: map[datatype.CommandID]specserver.CommandHandler{msdef.CmdChangeToMode: s.changeToMode},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("modeselect: %w", err)
 	}
-	s.held = specserver.NewSelfHeld(srv)
+	s.held, s.inst = specserver.NewSelfHeld(srv), srv.Elements
 	return s, nil
 }
 
@@ -178,11 +166,6 @@ func (s *Server) OnMatterValueChanged(cb func(ctx context.Context)) (unsubscribe
 	})
 }
 
-// Revision returns the cluster revision of the generated definition.
-// Reading it rather than restating it is the point: a regeneration moves
-// this value, and a hand-written copy would not follow.
-func Revision() uint16 { return msdef.Revision }
-
 // MatterRead resolves the four conformance-M attributes plus the two
 // universal globals every cluster server answers itself.
 //
@@ -200,7 +183,7 @@ func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (v
 		}
 		return s.readFromSource(ctx, attrID)
 	default:
-		return instance.ReadGlobal(attrID)
+		return s.inst.ReadGlobal(attrID)
 	}
 }
 
@@ -211,7 +194,7 @@ func (s *Server) readFromSource(ctx context.Context, attrID datatype.AttributeID
 	case msdef.AttrDescription:
 		// BoundedString so the encoder applies the spec's "max 64" at
 		// encode time instead of trusting the host's string length.
-		return tlv.BoundedString{Value: s.src.ModeDescription(ctx), MaxBytes: descriptionMaxBytes}, true
+		return tlv.BoundedString{Value: s.src.ModeDescription(ctx), MaxBytes: int(s.inst.Definition().Attribute(msdef.AttrDescription).Constraint.Max.Int)}, true
 	case msdef.AttrStandardNamespace:
 		// Quality "X F", default null (mode-select-cluster.element.ts:29-32).
 		// The datatype `namespace` is enum8 (matter.js
@@ -252,8 +235,8 @@ func copyModes(in []msdef.ModeOptionStruct) []msdef.ModeOptionStruct {
 // ("RW VO"), belong to surfaces this server does not implement, so a write
 // to them is UNSUPPORTED_ATTRIBUTE — the attribute is absent, not
 // read-only. The definition answers both.
-func (*Server) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
-	_, err := instance.ValidateWrite(attrID, value, nil)
+func (s *Server) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	_, err := s.inst.ValidateWrite(attrID, value, nil)
 	return nil, err
 }
 
@@ -285,9 +268,14 @@ func (s *Server) changeToMode(ctx context.Context, fields any) (any, error) {
 	if !s.isSupported(ctx, req.NewMode) {
 		return nil, spec.Errorf(contract.StatusInvalidCommand, "modeselect: mode %d provided in NewMode is not supported", req.NewMode)
 	}
+	sc := s.scenesPort()
+	ends := sc != nil && s.src.CurrentMode(ctx) != req.NewMode
 	if err := s.src.ChangeToMode(ctx, req.NewMode); err != nil {
 		// The device refused: nothing a subscriber caches has changed.
 		return nil, fmt.Errorf("modeselect: ChangeToMode: %w", err)
+	}
+	if ends {
+		sc.MakeAllFabricSceneInfoEntriesInvalid()
 	}
 	// The server keeps no DataVersion and reports nothing itself: the
 	// host's notifier reports CurrentMode ([Server.OnMatterValueChanged]),
@@ -338,7 +326,7 @@ func changeToModeRequest(fields any) (msdef.ChangeToModeRequest, error) {
 // (fixed, mode-select-cluster.element.ts:25-40) and never report; CurrentMode
 // carries quality N (:42) and does.
 func (s *Server) MatterDescribe() contract.ClusterDescription {
-	d := instance.MatterDescribe()
+	d := s.inst.MatterDescribe()
 	d.ID = msdef.ClusterID
 	d.GeneratedCommands = nil
 	d.Reportable = []datatype.AttributeID{msdef.AttrCurrentMode}

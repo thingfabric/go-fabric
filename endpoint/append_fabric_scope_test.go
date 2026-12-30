@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -125,7 +126,7 @@ func TestListAppendHandsTheServerTheWritersEntries(t *testing.T) {
 	// hands it; the ADD's status and value are the ones looked at.
 	write := func(srv *appendScopeServer, as contract.ClusterServer, item any) contract.Status {
 		t.Helper()
-		d := NewTopologyDispatcher(makeTopology(&Endpoint{ID: 2, Source: gateSource{srvs: []contract.ClusterServer{as}}}))
+		d := NewTopologyDispatcher(makeTopology(&Endpoint{Version: versiontest.Profile(), ID: 2, Source: gateSource{srvs: []contract.ClusterServer{as}}}))
 		d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{caseEntry(2, datatype.PrivilegeAdminister, nil)}})
 		replace := path
 		replace.ListAppend = false
@@ -204,7 +205,7 @@ func TestLocalListAppendKeepsEveryFabricsEntries(t *testing.T) {
 	path.ListAppend = true
 	write := func(srv *appendScopeServer, as contract.ClusterServer, item any) any {
 		t.Helper()
-		d := NewTopologyDispatcher(makeTopology(&Endpoint{ID: 2, Source: gateSource{srvs: []contract.ClusterServer{as}}}))
+		d := NewTopologyDispatcher(makeTopology(&Endpoint{Version: versiontest.Profile(), ID: 2, Source: gateSource{srvs: []contract.ClusterServer{as}}}))
 		res := d.Write(context.Background(), contract.InternalSubject(), path, im.AttributeValue{Value: item})
 		if len(res) != 1 || res[0].Status != contract.StatusSuccess {
 			t.Fatalf("local append: %+v, want Success", res)

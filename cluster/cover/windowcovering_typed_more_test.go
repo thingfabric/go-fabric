@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // recordingEmitter records every event the server emits.
@@ -71,7 +72,7 @@ func TestWindowCoveringTypedSetRules(t *testing.T) {
 // and nothing reaches the emitter.
 func TestWindowCoveringTypedEmitThroughTheEmitter(t *testing.T) {
 	t.Parallel()
-	srv, err := cover.New(cover.Config{Features: cover.ServedFeatures})
+	srv, err := cover.New(cover.Config{Version: versiontest.Profile(), Features: cover.ServedFeatures})
 	if err != nil {
 		t.Fatal(err)
 	}

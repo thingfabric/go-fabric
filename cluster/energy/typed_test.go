@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -27,7 +28,7 @@ func typedPtr[T any](v T) *T { return &v }
 // read-only.
 func TestTypedCommodityPriceServer(t *testing.T) {
 	t.Parallel()
-	srv, err := energy.NewCommodityPrice(energy.CommodityPriceConfig{DetailedPrice: true})
+	srv, err := energy.NewCommodityPrice(energy.CommodityPriceConfig{Version: versiontest.Profile(), DetailedPrice: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +80,7 @@ func TestTypedCommodityPriceServer(t *testing.T) {
 // CurrentConditionsChanged; a carbon level outside its enum is refused.
 func TestTypedGridConditionsServer(t *testing.T) {
 	t.Parallel()
-	srv, err := energy.NewElectricalGridConditions(energy.GridConditionsConfig{})
+	srv, err := energy.NewElectricalGridConditions(energy.GridConditionsConfig{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}

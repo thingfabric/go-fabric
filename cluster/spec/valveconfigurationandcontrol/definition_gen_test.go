@@ -15,7 +15,9 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 var _ = spec.Register
@@ -24,32 +26,38 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	spectest.CheckDefinition(t, Definition)
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckDefinition(t, p, Definition(p))
+	}
 }
 
 // TestConstantsMatchTheDefinition holds the generated constants
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckFeatures[Feature](t, Definition, FeatureTimeSync, FeatureLevel)
-	for _, f := range []spec.FeatureBit{FeatureTimeSync, FeatureLevel} {
-		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
-			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckFeatures[Feature](t, Definition(p), FeatureTimeSync, FeatureLevel)
+		for _, f := range []spec.FeatureBit{FeatureTimeSync, FeatureLevel} {
+			if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+				t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+			}
 		}
+		spectest.CheckEnum[StatusCodeEnum](t, StatusCodeEnumDef(p), StatusCodeFailureDueToFault)
+		spectest.CheckBitmap[ValveFaultBitmap](t, ValveFaultBitmapDef(p), ValveFaultGeneralFault, ValveFaultBlocked, ValveFaultLeaking, ValveFaultNotConnected, ValveFaultShortCircuit, ValveFaultCurrentExceeded)
+		spectest.CheckEnum[ValveStateEnum](t, ValveStateEnumDef(p), ValveStateClosed, ValveStateOpen, ValveStateTransitioning)
 	}
-	spectest.CheckEnum[StatusCodeEnum](t, StatusCodeEnumDef, StatusCodeFailureDueToFault)
-	spectest.CheckBitmap[ValveFaultBitmap](t, ValveFaultBitmapDef, ValveFaultGeneralFault, ValveFaultBlocked, ValveFaultLeaking, ValveFaultNotConnected, ValveFaultShortCircuit, ValveFaultCurrentExceeded)
-	spectest.CheckEnum[ValveStateEnum](t, ValveStateEnumDef, ValveStateClosed, ValveStateOpen, ValveStateTransitioning)
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	spectest.RoundTripCommand(t, Definition, CmdOpen, spec.Request, OpenRequest{OpenDuration: spectest.Ptr(spec.ValueOf(uint32(1))), TargetLevel: spectest.Ptr(uint8(1))})
-	spectest.RoundTripCommand(t, Definition, CmdClose, spec.Request, CloseRequest{})
-	spectest.RoundTripEvent(t, Definition, EventValveStateChanged, ValveStateChangedEvent{ValveState: ValveStateEnum(0), ValveLevel: spectest.Ptr(uint8(1))})
-	spectest.RoundTripEvent(t, Definition, EventValveFault, ValveFaultEvent{ValveFault: ValveFaultBitmap(1 << 0)})
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.RoundTripCommand(t, Definition(p), CmdOpen, spec.Request, OpenRequest{OpenDuration: spectest.Ptr(spec.ValueOf(uint32(1))), TargetLevel: spectest.Ptr(uint8(1))})
+		spectest.RoundTripCommand(t, Definition(p), CmdClose, spec.Request, CloseRequest{})
+		spectest.RoundTripEvent(t, Definition(p), EventValveStateChanged, ValveStateChangedEvent{ValveState: ValveStateEnum(0), ValveLevel: spectest.Ptr(uint8(1))})
+		spectest.RoundTripEvent(t, Definition(p), EventValveFault, ValveFaultEvent{ValveFault: ValveFaultBitmap(1 << 0)})
+	}
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -72,7 +80,7 @@ func TestTypedServer(t *testing.T) {
 	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
 		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
-	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +89,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("the typed server does not hold its server")
 	}
 	// A server of another cluster is refused, never typed as this one.
-	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +160,7 @@ func TestTypedServer(t *testing.T) {
 	stored := sample.AttributeValues()
 	var device State
 	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
-	peer, absent := StateFrom(spectest.WireValues(t, stored))
+	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.7")), stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
 	// FromAttributeValues reads but does not store fails here.

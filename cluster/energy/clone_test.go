@@ -9,6 +9,7 @@ import (
 	"time"
 
 	cp "thingfabric.dev/go-fabric/cluster/spec/commodityprice"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/energy"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -48,7 +49,7 @@ func TestEnergyStateIsHandedOutAsDeepCopies(t *testing.T) {
 		t.Errorf("TargetSoC %d after an edit of Targets(), want 50", got)
 	}
 
-	p, err := energy.NewCommodityPrice(energy.CommodityPriceConfig{})
+	p, err := energy.NewCommodityPrice(energy.CommodityPriceConfig{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}

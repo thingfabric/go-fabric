@@ -37,7 +37,8 @@ func newJointFabricDatastoreServer(b defaultBuild) (contract.ClusterServer, erro
 		return nil, notServed(fmt.Errorf("joint fabric datastore: %w", errNoPort))
 	}
 	return jointfabric.NewDatastore(b.ctx, jointfabric.DatastoreConfig{
-		Sync: d.Sync, Store: d.Store, Key: b.key,
+		Version: b.version,
+		Sync:    d.Sync, Store: d.Store, Key: b.key,
 	})
 }
 
@@ -53,7 +54,8 @@ func newJointFabricAdministratorServer(b defaultBuild) (contract.ClusterServer, 
 	}
 	ds, _ := b.sibling(dsdef.ClusterID).(*jointfabric.Datastore)
 	cfg := jointfabric.AdministratorConfig{
-		Port: d.AdministratorPort, Reach: d.CommissionerReach, Datastore: ds,
+		Version: b.version,
+		Port:    d.AdministratorPort, Reach: d.CommissionerReach, Datastore: ds,
 	}
 	if d.TrustAnchors != nil {
 		cfg.TrustAnchors = d.TrustAnchors.LookupTrustAnchor

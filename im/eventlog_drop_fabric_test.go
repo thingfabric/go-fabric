@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestEventLogDropFabric: the fabric-sensitive records of the removed
@@ -18,7 +19,7 @@ func TestEventLogDropFabric(t *testing.T) {
 	of := func(cluster datatype.ClusterID, event datatype.EventID, fabric datatype.FabricIndex) EventRecord {
 		return EventRecord{Cluster: cluster, EventID: event, Fabric: fabric, HasFabric: true}
 	}
-	l := NewEventLog()
+	l := NewEventLog(versiontest.Profile())
 	l.AppendRecord(of(0x001F, 0, 1))
 	l.AppendRecord(of(0x001F, 0, 2))
 	l.AppendRecord(of(0x0097, 0, 1))
@@ -50,7 +51,7 @@ func appended(l *EventLog, rec EventRecord) EventRecord {
 // so is one of an index nobody dropped.
 func TestEventLogRefusesTheEventsOfAGoneFabric(t *testing.T) {
 	t.Parallel()
-	l := NewEventLog()
+	l := NewEventLog(versiontest.Profile())
 	var ceilings []datatype.EventNumber
 	l.SetCeilingPersistence(func(ceiling datatype.EventNumber) error {
 		ceilings = append(ceilings, ceiling)
@@ -84,7 +85,7 @@ func TestEventLogRefusesTheEventsOfAGoneFabric(t *testing.T) {
 // is dropped, no fabric-sensitive record of it is in the log afterwards.
 func TestEventLogDropFabricAgainstAppenders(t *testing.T) {
 	t.Parallel()
-	l := NewEventLog()
+	l := NewEventLog(versiontest.Profile())
 	l.SetCeilingPersistence(func(datatype.EventNumber) error { return nil }, 1)
 	var appenders sync.WaitGroup
 	for range 8 {

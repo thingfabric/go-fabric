@@ -13,6 +13,7 @@ import (
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	"thingfabric.dev/go-fabric/controller/link"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 func bindTo(node datatype.NodeID, ep datatype.EndpointNumber, cluster *datatype.ClusterID) bindingdef.TargetStruct {
@@ -207,6 +208,7 @@ func TestMatchClusters(t *testing.T) {
 	t.Parallel()
 	const identify, groups, otaProvider, vendor = datatype.ClusterID(0x0003), datatype.ClusterID(0x0004), datatype.ClusterID(0x0029), datatype.ClusterID(0xFFF1_FC01)
 	got := link.MatchClusters(
+		versiontest.Profile(),
 		[]datatype.ClusterID{vendor, level, onOff, identify, groups, color, otaProvider, onOff},
 		[]datatype.ClusterID{identify, groups, onOff, level, scene, otaProvider, vendor},
 	)
@@ -214,7 +216,7 @@ func TestMatchClusters(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("matches %+v, want %+v", got, want)
 	}
-	if got := link.MatchClusters([]datatype.ClusterID{color}, []datatype.ClusterID{onOff}); len(got) != 0 {
+	if got := link.MatchClusters(versiontest.Profile(), []datatype.ClusterID{color}, []datatype.ClusterID{onOff}); len(got) != 0 {
 		t.Errorf("nothing in common: %+v", got)
 	}
 }

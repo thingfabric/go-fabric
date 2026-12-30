@@ -32,7 +32,7 @@ type InvokeOptions struct {
 	// (ClientInteraction.ts:538-546 at 2fc8945be).
 	ExtendedFailSafeTimeout bool
 	// Timed sends a TimedRequest first (ClientInteraction.ts:510-512) and marks the invoke as
-	// timed. A command [schema.IsTimedInvoke] names is timed without it
+	// timed. A command [schema.VersionProfile.IsTimedInvoke] names is timed without it
 	// (Invoke.ts:140-143).
 	Timed bool
 	// TimedOff sends the invoke untimed even when a command's model is
@@ -52,8 +52,7 @@ type InvokeOptions struct {
 	// OmitFalseFlags leaves a false SuppressResponse and TimedRequest out of
 	// the InvokeRequest, whatever the revisions; without it they are left
 	// out only when this node and the peer are both at Interaction Model
-	// revision 14 or later ([im.RequestFlagsForSending]; this module is at
-	// [im.MatterInteractionModelRevision]). A command with the option goes
+	// revision 14 or later ([im.RequestFlagsForSending]). A command with the option goes
 	// on its own, never in a batch. Mirrors matter.js
 	// RequestFlagsOptions.omitFalseFlags
 	// (packages/protocol/src/action/client/RequestFlagsOptions.ts:10-22 at
@@ -73,10 +72,10 @@ type InvokeOptions struct {
 	// InteractionModelRevision is the InvokeRequest's
 	// InteractionModelRevision — matter.js Invoke.Definition
 	// .interactionModelRevision (packages/protocol/src/action/request/Invoke.ts:181
-	// at 2fc8945be); 0 is this module's [im.MatterInteractionModelRevision].
+	// at 2fc8945be); 0 is our own, the Matter version's.
 	// Any other revision sends the command on its own, as the batch
 	// request carries the default (ClientInteraction.ts:215-217).
-	InteractionModelRevision uint8
+	InteractionModelRevision datatype.InteractionModelRevision
 	// DelayReportData asks the peer to report late what the commands change
 	// to those who subscribed to their endpoints — matter.js
 	// Invoke.Definition.delayReportData (Invoke.ts:192-195), written under
@@ -195,7 +194,7 @@ func (c *Interaction) Invoke(ctx context.Context, ep datatype.EndpointNumber, re
 	}
 	cmd := CommandRequest{Endpoint: ep, Request: req}
 	path := cmd.Path()
-	opts = opts.inferLargeMessage(path)
+	opts = opts.inferLargeMessage(c.PeerVersion(), path)
 	if sp.Recording() {
 		sp.SetAttributes(
 			slog.Int(contract.TracePaths, 1),
@@ -205,7 +204,7 @@ func (c *Interaction) Invoke(ctx context.Context, ep datatype.EndpointNumber, re
 	}
 	// Batching buys nothing when the peer takes one path per invoke
 	// (ClientInteraction.ts:731-739).
-	if c.maxPathsPerInvoke() > 1 && batchable(path, opts) {
+	if c.maxPathsPerInvoke() > 1 && batchable(c.PeerVersion(), path, opts, c.provider.Manager().InteractionModelRevision()) {
 		res, answered, err := c.invokeBatched(ctx, cmd, opts)
 		switch {
 		case err != nil:
@@ -233,7 +232,7 @@ func (c *Interaction) Invoke(ctx context.Context, ep datatype.EndpointNumber, re
 
 // inferLargeMessage returns opts with LargeMessage set when the caller left
 // it nil and any of paths names a request command carrying the matter.js
-// Large Message quality ("L", [schema.CommandLargeMessage]). An explicit
+// Large Message quality ("L", [schema.VersionProfile.CommandLargeMessage]). An explicit
 // value — false included — stands. opts is a copy and the caller's
 // LargeMessage pointer is never written through, so the caller's options
 // stay as they were.
@@ -244,12 +243,12 @@ func (c *Interaction) Invoke(ctx context.Context, ep datatype.EndpointNumber, re
 // effectiveQuality.largeMessage. matter.js skips a legacy command request,
 // which carries no model; here every command is named by its path, and a
 // path the snapshot does not model (a custom cluster) infers nothing.
-func (o InvokeOptions) inferLargeMessage(paths ...im.ConcreteCommandPath) InvokeOptions {
+func (o InvokeOptions) inferLargeMessage(peer *schema.VersionProfile, paths ...im.ConcreteCommandPath) InvokeOptions {
 	if o.LargeMessage != nil {
 		return o
 	}
 	for _, p := range paths {
-		if schema.CommandLargeMessage(p.Cluster, p.Command) {
+		if commandModel(peer, p.Cluster, p.Command).CommandLargeMessage(p.Cluster, p.Command) {
 			large := true
 			o.LargeMessage = &large
 			return o
@@ -260,10 +259,10 @@ func (o InvokeOptions) inferLargeMessage(paths ...im.ConcreteCommandPath) Invoke
 
 // timedFor reports whether an invoke of invokes with o is timed: the
 // caller asked for it (Timed or a TimedTimeout), or any command is
-// timed-required in the snapshot ([schema.IsTimedInvoke]) — matter.js
+// timed-required in the snapshot ([schema.VersionProfile.IsTimedInvoke]) — matter.js
 // Invoke.ts:118, :140-143, :229. A path the snapshot does not model (a
 // custom cluster) infers nothing.
-func (o InvokeOptions) timedFor(invokes ...im.CommandInvocation) bool {
+func (o InvokeOptions) timedFor(peer *schema.VersionProfile, invokes ...im.CommandInvocation) bool {
 	if o.TimedOff {
 		return o.TimedTimeout > 0
 	}
@@ -271,7 +270,7 @@ func (o InvokeOptions) timedFor(invokes ...im.CommandInvocation) bool {
 		return true
 	}
 	for _, inv := range invokes {
-		if schema.IsTimedInvoke(inv.Path.ClusterID(), inv.Path.CommandID()) {
+		if commandModel(peer, inv.Path.ClusterID(), inv.Path.CommandID()).IsTimedInvoke(inv.Path.ClusterID(), inv.Path.CommandID()) {
 			return true
 		}
 	}
@@ -303,7 +302,7 @@ func (c *Interaction) exchangeInvoke(ctx context.Context, sp tracing.Span, invok
 			if msg.ProtocolID != im.InteractionModelProtocolID || msg.Opcode != im.OpcodeInvokeResponse {
 				return
 			}
-			resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(msg.Payload), readFields)
+			resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(msg.Payload), readFields(spec.DefinitionsOf(c.PeerVersion())))
 			if err != nil {
 				return // the read below reports it
 			}
@@ -321,7 +320,7 @@ func (c *Interaction) exchangeInvoke(ctx context.Context, sp tracing.Span, invok
 	// (timedRequest = !!options.timed || !!timeout) and :140-143
 	// (timedRequest ||= !!cmdData.timed, cmdData.timed from
 	// effectiveAccess.timed, :229).
-	timed := opts.timedFor(invokes...)
+	timed := opts.timedFor(c.PeerVersion(), invokes...)
 	if sp.Recording() {
 		sp.SetAttributes(slog.Bool(contract.TraceTimed, timed))
 	}
@@ -338,12 +337,16 @@ func (c *Interaction) exchangeInvoke(ctx context.Context, sp tracing.Span, invok
 	if ept == 0 && opts.ExtendedFailSafeTimeout {
 		ept = DefaultMinimumResponseTimeoutWithFailsafe
 	}
+	rev := opts.InteractionModelRevision
+	if rev == 0 {
+		rev = m.x.InteractionModelRevision()
+	}
 	enc := tlv.NewEncoder()
 	// The flags go as the sender's rule says, decided before the send
 	// (requestFlagsForSending, InteractionMessenger.ts:1279 at 2fc8945be).
-	im.MarshalInvokeRequestTLVWith(enc, im.InvokeRequest{
+	im.MarshalInvokeRequestTLVWith(enc, rev, im.InvokeRequest{
 		SuppressResponse: opts.SuppressResponse, TimedRequest: timed, Invokes: invokes,
-		DelayReportData: opts.DelayReportData, InteractionModelRevision: opts.InteractionModelRevision,
+		DelayReportData: opts.DelayReportData,
 	},
 		func(e *tlv.Encoder, tag tlv.Tag, v any) {
 			fields, _ := v.(spec.Encodable)
@@ -386,7 +389,7 @@ func (c *Interaction) exchangeInvoke(ctx context.Context, sp tracing.Span, invok
 			c.logInvokeRefused(ctx, m.x, err)
 			return nil, err
 		}
-		resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(msg.Payload), readFields)
+		resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(msg.Payload), readFields(spec.DefinitionsOf(c.PeerVersion())))
 		if err != nil {
 			return nil, fmt.Errorf("%w: InvokeResponse: %w", ErrUnexpectedMessage, err)
 		}
@@ -433,22 +436,24 @@ func resultOf(e im.InvokeResponseEntry) Result {
 // packages/protocol/src/action/client/ClientInteraction.ts:573-580 at 2fc8945be;
 // its decodeTlv leaves a missing field undefined
 // (packages/types/src/tlv/TlvObject.ts:205-251, decodeTlvInternalValue).
-func readFields(path im.CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
-	if !el.IsContainer {
-		return spec.Received(spec.Node{El: el}, spec.InResponse), nil
-	}
-	n, err := spec.InResponse.ReadContainer(dec, el)
-	if err != nil {
-		return nil, err
-	}
-	if el.Tag.Kind == tlv.TagKindAnonymous {
-		if def := spec.Lookup(path.ClusterID()); def != nil {
-			if cmd := def.Command(path.CommandID(), spec.Response); cmd != nil {
-				return nil, &spec.FieldError{Status: contract.StatusInvalidCommand, Msg: fmt.Sprintf("%s.%s: no CommandFields", def.Name, cmd.Name)}
+func readFields(defs *spec.Definitions) im.CommandFieldsReader {
+	return func(path im.CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
+		if !el.IsContainer {
+			return spec.Received(spec.Node{El: el}, spec.InResponse), nil
+		}
+		n, err := spec.InResponse.ReadContainer(dec, el)
+		if err != nil {
+			return nil, err
+		}
+		if el.Tag.Kind == tlv.TagKindAnonymous {
+			if def := defs.Cluster(path.ClusterID()); def != nil {
+				if cmd := def.Command(path.CommandID(), spec.Response); cmd != nil {
+					return nil, &spec.FieldError{Status: contract.StatusInvalidCommand, Msg: fmt.Sprintf("%s.%s: no CommandFields", def.Name, cmd.Name)}
+				}
 			}
 		}
+		return n, nil
 	}
-	return n, nil
 }
 
 // timed sends a TimedRequest and waits for its Success — matter.js
@@ -465,7 +470,7 @@ func (m *messenger) timed(ctx context.Context, timeout time.Duration) error {
 		return fmt.Errorf("%w: TimedTimeout %v is negative", ErrMalformedRequest, timeout)
 	}
 	enc := tlv.NewEncoder()
-	im.TimedRequest{TimeoutMs: uint16(min(timeout.Milliseconds(), 0xFFFF))}.MarshalTLV(enc) //nolint:gosec // bounded to uint16
+	im.TimedRequest{TimeoutMs: uint16(min(timeout.Milliseconds(), 0xFFFF))}.MarshalTLV(enc, m.x.InteractionModelRevision()) //nolint:gosec // bounded to uint16
 	req, err := enc.Bytes()
 	if err != nil {
 		return err

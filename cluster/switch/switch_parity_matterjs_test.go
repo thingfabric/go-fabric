@@ -45,6 +45,7 @@ import (
 	swdef "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // device is a MockEndpoint carrying one Switch server.
@@ -121,7 +122,7 @@ func raw(o, n uint8) string { return fmt.Sprintf("rawPosition$Changed %d->%d", o
 func newDevice(t *testing.T, features swdef.Feature) *device {
 	t.Helper()
 	clk := clocktest.New(time.Unix(0, 0))
-	s, err := New(Config{Features: features, Clock: clk, Endpoint: 1})
+	s, err := New(Config{Version: versiontest.Profile(), Features: features, Clock: clk, Endpoint: 1})
 	if err != nil {
 		t.Fatalf("New(features 0x%02X): %v", features, err)
 	}

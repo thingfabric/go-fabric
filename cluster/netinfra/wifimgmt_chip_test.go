@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/netinfra"
@@ -33,7 +34,7 @@ var (
 
 func newWiFi(t *testing.T) *netinfra.WiFiManagementServer {
 	t.Helper()
-	s, err := netinfra.NewWiFiManagement(netinfra.WiFiManagementConfig{})
+	s, err := netinfra.NewWiFiManagement(netinfra.WiFiManagementConfig{Version: versiontest.Profile()})
 	mustT(t, err)
 	return s
 }
@@ -61,8 +62,8 @@ func TestWiFiNetworkManagementCluster_AttributeListTest(t *testing.T) {
 func TestWiFiNetworkManagementCluster_ReadGlobalAttributesTest(t *testing.T) {
 	t.Parallel()
 	s := newWiFi(t)
-	if rev, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFD); rev != wdef.Revision {
-		t.Errorf("ClusterRevision %v, want %d", rev, wdef.Revision)
+	if rev, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFD); rev != wdef.Definition(versiontest.Profile()).Revision {
+		t.Errorf("ClusterRevision %v, want %d", rev, wdef.Definition(versiontest.Profile()).Revision)
 	}
 	if fm, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); fm != uint32(0) {
 		t.Errorf("FeatureMap %v, want 0", fm)
@@ -196,7 +197,7 @@ func TestWiFiNetworkManagementCluster_PassphraseSurrogateChangesOnPassphraseChan
 	}
 
 	clk := clocktest.New(time.UnixMilli(5000))
-	c, err := netinfra.NewWiFiManagement(netinfra.WiFiManagementConfig{Clock: clk})
+	c, err := netinfra.NewWiFiManagement(netinfra.WiFiManagementConfig{Version: versiontest.Profile(), Clock: clk})
 	mustT(t, err)
 	mustT(t, c.SetNetworkCredentials(context.Background(), testSSID, []byte("password1")))
 	if v := readNullable(t, c, wdef.AttrPassphraseSurrogate); v != uint64(5000) {

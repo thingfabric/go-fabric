@@ -8,6 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestSnapshot: Snapshot lists the open subscriptions by id as copies —
@@ -17,7 +18,7 @@ func TestSnapshot(t *testing.T) {
 	t.Parallel()
 	path := im.ConcreteAttributePath{HasEndpoint: true, HasCluster: true, HasAttribute: true, Endpoint: 1, Cluster: 0x0006, Attribute: 0x0000}
 	event := im.ConcreteEventPath{HasEndpoint: true, HasCluster: true, HasEvent: true, Endpoint: 0, Cluster: 0x0028, Event: 0x00}
-	m := newTestManager(Config{})
+	m := newTestManager(Config{Version: versiontest.Profile()})
 	subs := make([]*Subscription, 0, 3)
 	for i := range 3 {
 		sub, err := m.Subscribe(SubscribeArgs{

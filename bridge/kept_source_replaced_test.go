@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // liveContact is a contact reading that counts its live subscriptions.
@@ -95,7 +96,7 @@ func TestKeptServerOfAReplacedSourceIsClosed(t *testing.T) {
 			}}}})
 		}
 		br := newStartedBridgeWithSnapshotter(t, snap)
-		br.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
+		br.AttachSubscriptionManager(subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil))
 		var ep datatype.EndpointNumber
 		for _, e := range br.Topology().Bridged() {
 			ep = e.ID
@@ -165,7 +166,7 @@ func TestSourcedServerSubscriptionUnderReassembleAndStop(t *testing.T) {
 				FriendlyName: "Contact", Measurement: src,
 			}}}})
 		})
-		br.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
+		br.AttachSubscriptionManager(subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil))
 		var wg sync.WaitGroup
 		for i := range 4 {
 			wg.Go(func() {

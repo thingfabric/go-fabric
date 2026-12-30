@@ -83,7 +83,7 @@ func TestStartRequestRefusalsNameGoFields(t *testing.T) {
 	for i := range long {
 		long[i] = 'k'
 	}
-	tooMany := make([]wpdef.ICEServerStruct, iceServerLimits.maxServers+1)
+	tooMany := make([]wpdef.ICEServerStruct, testModel.ice.maxServers+1)
 	for i := range tooMany {
 		tooMany[i] = wpdef.ICEServerStruct{Urls: []string{"stun:a.example"}}
 	}

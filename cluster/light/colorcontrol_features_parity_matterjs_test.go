@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 const allColorFeatures = ccdef.FeatureHueSaturation | ccdef.FeatureEnhancedHue |
@@ -37,9 +38,9 @@ func validSelection(f ccdef.Feature) bool {
 // read-only writes); a selection the conformance forbids is refused.
 func TestParityMatterJS_ColorControlEveryFeatureSelection(t *testing.T) {
 	t.Parallel()
-	spectest.CheckDefinition(t, ccdef.Definition)
+	spectest.CheckDefinition(t, versiontest.Profile(), ccdef.Definition(versiontest.Profile()))
 	for f := range ccdef.Feature(1 << 5) {
-		srv, err := light.New(light.Config{Features: f, MinMireds: 153, MaxMireds: 500, InitialMireds: 250})
+		srv, err := light.New(light.Config{Version: versiontest.Profile(), Features: f, MinMireds: 153, MaxMireds: 500, InitialMireds: 250})
 		want := f
 		if f == 0 {
 			want = ccdef.FeatureColorTemperature // zero is CT only
@@ -53,7 +54,7 @@ func TestParityMatterJS_ColorControlEveryFeatureSelection(t *testing.T) {
 		if err != nil {
 			t.Fatalf("features 0b%05b: %v", f, err)
 		}
-		spectest.CheckServer(t, srv, ccdef.Definition, uint32(want))
+		spectest.CheckServer(t, srv, ccdef.Definition(versiontest.Profile()), uint32(want))
 		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrColorCapabilities); v != uint16(want) {
 			t.Errorf("features 0b%05b: ColorCapabilities %v, want the FeatureMap (matter.js initialize)", f, v)
 		}
@@ -90,7 +91,7 @@ func TestParityMatterJS_ExtendedColorLightFeatures(t *testing.T) {
 			t.Errorf("feature %s not in the snapshot", name)
 		}
 	}
-	srv := mustServer(light.New(light.Config{Features: ccdef.FeatureXy | ccdef.FeatureColorTemperature}))
+	srv := mustServer(light.New(light.Config{Version: versiontest.Profile(), Features: ccdef.FeatureXy | ccdef.FeatureColorTemperature}))
 	for _, id := range []datatype.AttributeID{ccdef.AttrCurrentX, ccdef.AttrCurrentY, ccdef.AttrRemainingTime, ccdef.AttrColorTemperatureMireds} {
 		if !slices.Contains(srv.MatterDescribe().Attributes, id) {
 			t.Errorf("XY+CT server lacks 0x%04X", id)
@@ -114,7 +115,7 @@ func TestParityMatterJS_ExtendedColorLightFeatures(t *testing.T) {
 // missing feature is refused.
 func TestColorControlUnsupportedCommandAndInitialMode(t *testing.T) {
 	t.Parallel()
-	srv := mustServer(light.New(light.DefaultConfig()))
+	srv := mustServer(light.New(light.DefaultConfig(versiontest.Profile())))
 	for _, cmd := range []datatype.CommandID{ccdef.CmdMoveToHue, ccdef.CmdMoveToColor, ccdef.CmdEnhancedMoveHue, ccdef.CmdColorLoopSet} {
 		_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cmd, nil)
 		if !statusIs(err, contract.StatusUnsupportedCommand) {
@@ -122,11 +123,12 @@ func TestColorControlUnsupportedCommandAndInitialMode(t *testing.T) {
 		}
 	}
 	mode := light.ColorModeXY
-	if _, err := light.New(light.Config{InitialColorMode: &mode}); !errors.Is(err, light.ErrColorFeatures) {
+	if _, err := light.New(light.Config{Version: versiontest.Profile(), InitialColorMode: &mode}); !errors.Is(err, light.ErrColorFeatures) {
 		t.Errorf("XY initial mode on a CT server: %v", err)
 	}
 	ehue := light.ColorModeEnhancedHueSaturation
 	srv, err := light.New(light.Config{
+		Version:  versiontest.Profile(),
 		Features: ccdef.FeatureHueSaturation | ccdef.FeatureEnhancedHue, InitialColorMode: &ehue,
 	})
 	if err != nil {
@@ -138,7 +140,7 @@ func TestColorControlUnsupportedCommandAndInitialMode(t *testing.T) {
 	if m, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrEnhancedColorMode); m != uint8(3) {
 		t.Errorf("EnhancedColorMode %v, want 3", m)
 	}
-	if _, err := light.New(light.Config{Features: ccdef.FeatureColorLoop}); err == nil {
+	if _, err := light.New(light.Config{Version: versiontest.Profile(), Features: ccdef.FeatureColorLoop}); err == nil {
 		t.Error("New accepted CL without EHUE")
 	}
 }
@@ -149,7 +151,7 @@ func TestColorControlUnsupportedCommandAndInitialMode(t *testing.T) {
 // writable ones take their privileges from the element file.
 func TestColorControlNegativeWrites(t *testing.T) {
 	t.Parallel()
-	srv := mustServer(light.New(light.Config{Features: allColorFeatures}))
+	srv := mustServer(light.New(light.Config{Version: versiontest.Profile(), Features: allColorFeatures}))
 	for _, id := range []datatype.AttributeID{
 		ccdef.AttrCurrentHue, ccdef.AttrCurrentSaturation, ccdef.AttrCurrentX, ccdef.AttrCurrentY,
 		ccdef.AttrEnhancedCurrentHue, ccdef.AttrEnhancedColorMode, ccdef.AttrColorMode, ccdef.AttrColorLoopActive,
@@ -172,7 +174,7 @@ func TestColorControlNegativeWrites(t *testing.T) {
 	if got := max(datatype.PrivilegeOperate, srv.MatterDescribe().WritePrivilege[ccdef.AttrStartUpColorTemperatureMireds]); got != 4 {
 		t.Errorf("StartUpColorTemperatureMireds write privilege %d, want Manage", got)
 	}
-	xyOnly := mustServer(light.New(light.Config{Features: ccdef.FeatureXy}))
+	xyOnly := mustServer(light.New(light.Config{Version: versiontest.Profile(), Features: ccdef.FeatureXy}))
 	if _, err := xyOnly.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrStartUpColorTemperatureMireds, uint64(250)); !statusIs(err, contract.StatusUnsupportedAttribute) {
 		t.Errorf("StartUpColorTemperatureMireds without CT: %v, want UNSUPPORTED_ATTRIBUTE", err)
 	}

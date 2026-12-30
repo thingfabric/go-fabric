@@ -11,7 +11,6 @@ import (
 	threaddiagdef "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // settle is the time until the first round of a rule that is in no hurry: a
@@ -62,7 +61,7 @@ func ChangesOmitted(every time.Duration, clusters ...datatype.ClusterID) Rule {
 					continue
 				}
 				for _, attr := range c.AttributeList() {
-					if schema.AttributeChangesOmitted(id, attr) {
+					if n.Version().AttributeChangesOmitted(id, attr) {
 						out = append(out, client.AttributeAt(ep.Number(), id, attr))
 					}
 				}

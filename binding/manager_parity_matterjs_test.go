@@ -33,6 +33,7 @@ import (
 	"testing"
 
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
@@ -70,7 +71,7 @@ const (
 // (`.withClientClusters`, `.with`), each once.
 func deviceClients(t *testing.T, dt uint32, with ...datatype.ClusterID) []datatype.ClusterID {
 	t.Helper()
-	def, ok := schema.DeviceTypeDefinitionOf(datatype.DeviceTypeID(dt))
+	def, ok := versiontest.Profile().DeviceTypeDefinitionOf(datatype.DeviceTypeID(dt))
 	if !ok {
 		t.Fatalf("no device type 0x%04X in the schema", dt)
 	}

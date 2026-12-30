@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"strconv"
 	"sync"
 	"testing"
@@ -16,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -25,7 +27,7 @@ import (
 func shaped(id uint32, values map[datatype.AttributeID]spec.Node) *Cluster {
 	var mu sync.RWMutex
 	p, _ := newTestPersister(&MemoryStore{}, 0, newManualClock())
-	c := newCluster(&mu, datatype.ClusterID(id), newCache(p, 1, datatype.ClusterID(id), values, new(datatype.DataVersion(4))))
+	c := newCluster(&mu, versiontest.Profile(), datatype.ClusterID(id), newCache(p, 1, datatype.ClusterID(id), values, new(datatype.DataVersion(4))))
 	c.readInput()
 	if c.buildable() {
 		c.current = c.analyse()
@@ -89,7 +91,7 @@ func TestClusterShape(t *testing.T) {
 	// (ClientStructure.ts:922-930, `received`); a revision below 1 is none, so
 	// the model's stands (PeerBehavior.ts:429-434).
 	e := shaped(uint32(onoff.ClusterID), map[datatype.AttributeID]spec.Node{onoff.AttrOnOff: boolNode(false), spec.AttrAttributeList: listNode(), spec.AttrClusterRevision: uintNode(0)})
-	if rev, _ := schema.ClusterRevision(onoff.ClusterID); e.AttributeListReported() || !reflect.DeepEqual(e.AttributeList(), []datatype.AttributeID{0, 0xFFFB, 0xFFFD}) || e.Revision() != rev {
+	if rev, _ := versiontest.Profile().ClusterRevision(onoff.ClusterID); e.AttributeListReported() || !reflect.DeepEqual(e.AttributeList(), []datatype.AttributeID{0, 0xFFFB, 0xFFFD}) || e.Revision() != rev {
 		t.Fatalf("fallback %v revision %d", e.AttributeList(), e.Revision())
 	}
 
@@ -176,8 +178,72 @@ func TestEveryGeneratedClusterIsKnown(t *testing.T) {
 			t.Fatalf("%s states no ClusterID", f)
 		}
 		id, _ := strconv.ParseUint(string(m[1]), 16, 32)
-		if spec.Lookup(datatype.ClusterID(id)) == nil {
+		if spec.DefinitionsOf(versiontest.Profile()).Cluster(datatype.ClusterID(id)) == nil &&
+			spec.DefinitionsOf(versiontest.Of("1.7")).Cluster(datatype.ClusterID(id)) == nil {
 			t.Errorf("%s (0x%04X) is not linked: add it to known.go", filepath.Dir(f), id)
 		}
+	}
+}
+
+// TestForeignIsWhatTheDefinitionsDifferBy: what [schema.VersionProfile.Foreign]
+// names of a cluster is what another version's definition has and this
+// version's does not, no more and no less.
+func TestForeignIsWhatTheDefinitionsDifferBy(t *testing.T) {
+	t.Parallel()
+	profiles := []*schema.VersionProfile{versiontest.Profile(), versiontest.Of("1.7")}
+	differ := 0
+	for i, p := range profiles {
+		for id := range datatype.ClusterID(0x1000) {
+			own, other := spec.DefinitionsOf(p).Cluster(id), spec.DefinitionsOf(profiles[1-i]).Cluster(id)
+			want := schema.Foreign{Cluster: own == nil && other != nil}
+			if own == nil {
+				own = &spec.Cluster{}
+			}
+			if other == nil {
+				other = &spec.Cluster{}
+			}
+			for j := range other.Features {
+				if f := other.Features[j]; !slices.ContainsFunc(own.Features, func(o spec.Feature) bool { return o.Bit == f.Bit }) {
+					want.Features |= 1 << f.Bit
+				}
+			}
+			for j := range other.Attributes {
+				if a := other.Attributes[j].ID; own.Attribute(a) == nil && !isGlobal(a) {
+					want.Attributes = append(want.Attributes, a)
+				}
+			}
+			for j := range other.Commands {
+				c := &other.Commands[j]
+				if own.Command(c.ID, c.Direction) != nil {
+					continue
+				}
+				if c.Direction == spec.Request {
+					want.RequestCommands = append(want.RequestCommands, c.ID)
+				} else {
+					want.ResponseCommands = append(want.ResponseCommands, c.ID)
+				}
+			}
+			for j := range other.Events {
+				if e := other.Events[j].ID; own.Event(e) == nil {
+					want.Events = append(want.Events, e)
+				}
+			}
+			slices.Sort(want.Attributes)
+			slices.Sort(want.RequestCommands)
+			slices.Sort(want.ResponseCommands)
+			slices.Sort(want.Events)
+			got := p.Foreign(id)
+			if got == nil {
+				got = &schema.Foreign{}
+			} else {
+				differ++
+			}
+			if !reflect.DeepEqual(*got, want) {
+				t.Errorf("Matter %s, cluster 0x%04X: %+v, the definitions differ by %+v", p.Line(), id, *got, want)
+			}
+		}
+	}
+	if differ == 0 {
+		t.Error("no cluster differs: the test compares nothing")
 	}
 }

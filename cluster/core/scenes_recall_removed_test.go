@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
@@ -50,8 +51,9 @@ func TestScenesRecallOfASceneRemovedDuringTheApplyLeavesItInvalid(t *testing.T) 
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			light := &hookOnOff{}
-			st := mustNew(core.NewScenesState(core.ScenesStateConfig{}))
+			st := mustNew(core.NewScenesState(core.ScenesStateConfig{Version: versiontest.Profile()}))
 			s, err := core.NewScenesManagement(core.ScenesConfig{
+				Version:     versiontest.Profile(),
 				State:       st,
 				Siblings:    func() []contract.ClusterServer { return []contract.ClusterServer{light} },
 				GroupKnown:  func(_ context.Context, _ datatype.FabricIndex, g datatype.GroupID) bool { return g == 0x0101 },

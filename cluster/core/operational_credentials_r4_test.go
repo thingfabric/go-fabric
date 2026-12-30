@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestFabricRemovalSurfacesNotifyChange holds every surface that removes a
@@ -34,7 +35,7 @@ func TestFabricRemovalSurfacesNotifyChange(t *testing.T) {
 		for name, open := range restartStores {
 			t.Run(sname+"/"+name, func(t *testing.T) {
 				ctx := context.Background()
-				oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: open(t), SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+				oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: open(t), SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 				if err != nil {
 					t.Fatal(err)
 				}

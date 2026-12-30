@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -41,7 +42,7 @@ func (b *Bridge) plantTarget(id uint32, target subTarget) *subscription.Subscrip
 	b.describePlanted(target)
 	m := b.subscriptionManagerLocked()
 	if m == nil {
-		m = subscription.NewManager(subscription.Config{MaxSubscriptionsPerFabric: 100}, nil)
+		m = subscription.NewManager(subscription.Config{Version: versiontest.Profile(), MaxSubscriptionsPerFabric: 100}, nil)
 		if err := b.AttachSubscriptionManager(m); err != nil {
 			panic(err)
 		}

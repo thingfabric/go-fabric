@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestParityMatterJS_OnOffServers builds every feature selection and holds
@@ -29,7 +30,7 @@ import (
 func TestParityMatterJS_OnOffServers(t *testing.T) {
 	t.Parallel()
 	for features := range onoffdef.Feature(1 << 3) {
-		srv, err := onoff.New(onoff.Config{Features: features, TimeSource: newFakeClock()})
+		srv, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: features, TimeSource: newFakeClock()})
 		conflict := features&onoffdef.FeatureOffOnly != 0 && features&(onoffdef.FeatureLighting|onoffdef.FeatureDeadFrontBehavior) != 0
 		if conflict {
 			if !errors.Is(err, onoff.ErrInvalidConfig) {
@@ -40,7 +41,7 @@ func TestParityMatterJS_OnOffServers(t *testing.T) {
 		if err != nil {
 			t.Fatalf("0b%03b: %v", features, err)
 		}
-		spectest.CheckServer(t, srv, onoffdef.Definition, uint32(features))
+		spectest.CheckServer(t, srv, onoffdef.Definition(versiontest.Profile()), uint32(features))
 	}
 }
 
@@ -53,8 +54,8 @@ func TestParityMatterJS_OnOffServers(t *testing.T) {
 func TestParityMatterJS_OnOffSnapshot(t *testing.T) {
 	t.Parallel()
 	js := paritytest.ClusterSnapshot(t, onoffdef.ClusterID)
-	if js.Revision != onoffdef.Revision {
-		t.Errorf("revision %d, generated %d", js.Revision, onoffdef.Revision)
+	if js.Revision != onoffdef.Definition(versiontest.Profile()).Revision {
+		t.Errorf("revision %d, generated %d", js.Revision, onoffdef.Definition(versiontest.Profile()).Revision)
 	}
 	for _, name := range []string{"GlobalSceneControl", "OnTime", "OffWaitTime", "StartUpOnOff"} {
 		if a := js.Attribute(t, name); a.Conformance != "LT" {
@@ -71,7 +72,7 @@ func TestParityMatterJS_OnOffSnapshot(t *testing.T) {
 			t.Errorf("%s %+v", name, c)
 		}
 	}
-	spectest.RoundTripCommand(t, onoffdef.Definition, onoffdef.CmdOnWithTimedOff, spec.Request, onoffdef.OnWithTimedOffRequest{OnOffControl: onoffdef.OnOffControlAcceptOnlyWhenOn, OnTime: 65534, OffWaitTime: 1})
+	spectest.RoundTripCommand(t, onoffdef.Definition(versiontest.Profile()), onoffdef.CmdOnWithTimedOff, spec.Request, onoffdef.OnWithTimedOffRequest{OnOffControl: onoffdef.OnOffControlAcceptOnlyWhenOn, OnTime: 65534, OffWaitTime: 1})
 }
 
 // TestParityMatterJS_OnOffServerBehaviour walks the matter.js

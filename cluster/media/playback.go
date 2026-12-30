@@ -11,6 +11,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 func playbackValues(st mpdef.State) map[datatype.AttributeID]any {
@@ -26,19 +28,42 @@ func playbackValues(st mpdef.State) map[datatype.AttributeID]any {
 		mpdef.AttrAvailableAudioTracks: nullListOr(st.AvailableAudioTracks),
 		mpdef.AttrActiveTextTrack:      nullOr(st.ActiveTextTrack),
 		mpdef.AttrAvailableTextTracks:  nullListOr(st.AvailableTextTracks),
+		mpdef.AttrAvailableCommands:    commandsOrNone(st.AvailableCommands),
+		mpdef.AttrContentInfo:          nullOr(st.ContentInfo),
 	}
+}
+
+// commandsOrNone is *p, or the empty list when p is nil: a host that states no
+// available commands names none, as one that states no ContentInfo has null. The attribute's null is set through
+// [specserver.Server]'s Set and stays until the host states another value.
+//
+// Mirrors connectedhomeip
+// src/app/clusters/media-playback-server/media-playback-delegate.h:60-61
+// (HandleGetAvailableCommands, HandleGetContentInfo) at 043d5633. That server
+// has the two attributes only where its application asks for them, this one
+// always (BD-Matter-Preview17-MediaPlaybackContent).
+func commandsOrNone(p *[]uint32) []uint32 {
+	if p == nil || *p == nil {
+		return []uint32{}
+	}
+	return *p
 }
 
 // PlaybackConfig carries the construction parameters of a MediaPlayback
 // server.
 type PlaybackConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Port carries out the commands; required.
 	Port mpdef.Playback
 	// Features is the FeatureMap (AS, VS, TT, AT, AA).
 	Features mpdef.Feature
 	// Events lists the optional events emitted: EventStateChanged.
 	Events []datatype.EventID
-	// Initial is the state the server starts with.
+	// Initial is the state the server starts with. AvailableCommands and
+	// ContentInfo are served from Matter 1.7 on: without a value they are the
+	// empty list and null.
 	Initial mpdef.State
 }
 
@@ -50,6 +75,9 @@ type PlaybackServer struct {
 
 // NewPlayback builds a MediaPlayback server over cfg.Port.
 func NewPlayback(cfg PlaybackConfig) (*PlaybackServer, error) {
+	if err := versiondef.Check(cfg.Version, "media.PlaybackConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Port == nil {
 		return nil, fmt.Errorf("%w: MediaPlayback", ErrNilPort)
 	}
@@ -127,7 +155,7 @@ func NewPlayback(cfg PlaybackConfig) (*PlaybackServer, error) {
 			return nil, text.DeactivateTextTrack(ctx, st)
 		})
 	}
-	srv, err := newServer(mpdef.Definition, specserver.Selection{
+	srv, err := newServer(mpdef.Definition(cfg.Version), specserver.Selection{
 		Features: uint32(cfg.Features),
 		Commands: optionalCommands(cmds),
 		Events:   cfg.Events,

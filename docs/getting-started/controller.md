@@ -177,6 +177,7 @@ func openDB(path string) (*sql.DB, error) { return controller.OpenDB(path) }
 // set, changes the configuration first.
 func open(ctx context.Context, db *sql.DB, listen string, log *slog.Logger, edit func(*controller.Config)) (*controller.Controller, error) {
 	cfg := controller.Config{
+		Version:     controller.Matter16, // the Matter version it speaks
 		DB:          db,
 		Attestation: attestation.TestStore(),
 		Listen:      listen,
@@ -236,6 +237,9 @@ With `-code` the program uses the node `Pair` returned — on a database
 that already holds nodes too, so a second device is not mistaken for the
 first; without it, it uses the first node an earlier run paired and says
 which.
+
+`Version` is the controller's own Matter version, whatever the version of the nodes it pairs;
+[Choosing a Matter version](../guides/choosing-a-matter-version.md) has the 1.7 preview.
 
 The test opens the controller twice on one database and checks that the
 second run is the same fabric. It also checks that a malformed code is
@@ -597,7 +601,7 @@ trust, err := controller.Trust(attestation.Production, controller.TrustOptions{L
 report, err := trust.InstallRevocationSet(data) // the script's JSON
 outcome, err := trust.AddPAA(ctx, der, false)   // false: a root for tests
 // …
-c, err := controller.New(ctx, controller.Config{DB: db, Attestation: trust})
+c, err := controller.New(ctx, controller.Config{Version: controller.Matter16, DB: db, Attestation: trust})
 ```
 
 - **`InstallRevocationSet`** takes the JSON that connectedhomeip's
@@ -1233,7 +1237,7 @@ local image; matter.js's `allowTestOtaImages` is both of them on.
 
 ```go
 images := softwareupdate.NewImages(softwareupdate.ImagesConfig{})
-c, err := controller.New(ctx, controller.Config{ /* … */
+c, err := controller.New(ctx, controller.Config{ /* Version, … */
 	OTA: &controller.OTAConfig{Images: images, AllowLocalImages: true},
 })
 _, _ = images.Store(ctx, image, softwareupdate.ModeLocal, nil)
@@ -1364,7 +1368,7 @@ in its session parameters is reached over TCP when the controller prefers
 it (`Config.TransportPreference`) or an interaction carries a large message
 (`ClientRequest.LargeMessage`; an invoke that leaves it nil sets it when one
 of its commands has matter.js's Large Message quality, as
-`schema.CommandLargeMessage` reports it); the sessions of a dropped connection close. `Controller.TCPAddr()` is the listener's
+`schema.VersionProfile.CommandLargeMessage` reports it); the sessions of a dropped connection close. `Controller.TCPAddr()` is the listener's
 address. `TCPConfig.MaxInboundConnections` bounds the connections the
 listener holds in all (zero is 256; a negative value is
 `ErrConfiguration`): at the bound a new connection takes the place of the

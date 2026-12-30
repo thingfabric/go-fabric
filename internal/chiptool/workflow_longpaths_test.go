@@ -81,6 +81,7 @@ var longOutside = map[string]string{
 // list. They run in the test process, never in the DUT.
 var longHarnessOnly = map[string]string{
 	"internal/chiptool.test": "the test binary's main package itself",
+	"internal/versiontest":   "the version the test kits compose with (endpoint/endpointtest, bridge/bridgetest); the daemon names its own",
 }
 
 // TestLongExercisedPaths holds long-exercised-paths.txt to the tree and to

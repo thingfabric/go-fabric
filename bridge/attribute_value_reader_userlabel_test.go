@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -39,14 +40,14 @@ func TestAttributeValueReader_UserLabel(t *testing.T) {
 		}
 		return tlv.NewDecoder(b)
 	}
-	srv, err := mattercore.NewUserLabel(mattercore.UserLabelConfig{})
+	srv, err := mattercore.NewUserLabel(mattercore.UserLabelConfig{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	want := spec.List[userlabeldef.LabelStruct]{{Label: "room", Value: "hall"}, {Label: "floor", Value: "1"}}
 	dec := encode(want)
-	av, err := attributeValueReader(path, advanceToContent(t, dec), dec)
+	av, err := attributeValueReader(spec.DefinitionsOf(versiontest.Profile()))(path, advanceToContent(t, dec), dec)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +62,7 @@ func TestAttributeValueReader_UserLabel(t *testing.T) {
 	item := path
 	item.ListAppend = true
 	dec = encode(userlabeldef.LabelStruct{Label: "zone", Value: "a"})
-	av, err = attributeValueReader(item, advanceToContent(t, dec), dec)
+	av, err = attributeValueReader(spec.DefinitionsOf(versiontest.Profile()))(item, advanceToContent(t, dec), dec)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +76,7 @@ func TestAttributeValueReader_UserLabel(t *testing.T) {
 			v = userlabeldef.LabelStruct{Label: "seventeen-chars-x"}
 		}
 		dec = encode(v)
-		av, err = attributeValueReader(p, advanceToContent(t, dec), dec)
+		av, err = attributeValueReader(spec.DefinitionsOf(versiontest.Profile()))(p, advanceToContent(t, dec), dec)
 		if err != nil {
 			t.Fatalf("append %v: an undecodable value failed the request: %v", p.ListAppend, err)
 		}

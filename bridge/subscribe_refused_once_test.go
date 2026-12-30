@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -22,7 +23,7 @@ func TestRefusedReportIsClosedByItsWaiterOnly(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b, nw := newStartedBridgeNet(t)
-		m := subscription.NewManager(subscription.Config{}, nil)
+		m := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 		b.AttachSubscriptionManager(m)
 		attachPASETestPeer(t, b)
 		sub, err := m.Subscribe(subscription.SubscribeArgs{FabricIndex: 1, PeerNodeID: 1, SessionID: paseTestSessionID, MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{{}}})
@@ -33,7 +34,7 @@ func TestRefusedReportIsClosedByItsWaiterOnly(t *testing.T) {
 		b.plantTarget(sub.ID, subTarget{sessionID: paseTestSessionID})
 		b.plantReport(sub.ID, paseTestSessionID, exch, 1)
 		wait := b.armStatusResponseWait(mrp.ExchangeKey{SessionID: paseTestSessionID, ExchangeID: exch, Initiator: true})
-		body, err := EncodeStatusResponse(im.StatusResponse{Status: contract.StatusFailure})
+		body, err := EncodeStatusResponse(versiontest.IM(), im.StatusResponse{Status: contract.StatusFailure})
 		if err != nil {
 			t.Fatal(err)
 		}

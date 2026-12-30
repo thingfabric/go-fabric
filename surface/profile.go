@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/surfaceseam"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -74,8 +75,8 @@ func (p ElementPattern) Matches(e Element) bool {
 }
 
 // String renders the pattern in the register's form: "cluster 0x0201
-// feature MSCH" (the feature's code from the pin's schema, its mask when
-// the schema names none), "cluster 0x0006 attribute 0x4000", "device-type
+// feature MSCH" (the feature's code, its mask when no served version names
+// one), "cluster 0x0006 attribute 0x4000", "device-type
 // 0x0301", and "level" for the zero value.
 func (p ElementPattern) String() string {
 	switch p.Kind {
@@ -84,10 +85,15 @@ func (p ElementPattern) String() string {
 	case KindDeviceType:
 		return fmt.Sprintf("device-type 0x%04X", p.ID)
 	case KindFeature:
-		for _, f := range schema.ClusterFeatures(p.Cluster) {
-			if f.Bit < 32 && uint32(1)<<f.Bit == p.ID {
-				return fmt.Sprintf("cluster 0x%04X feature %s", p.Cluster, f.Name)
+		if code, ok := versiondef.Any(func(v *schema.VersionProfile) (string, bool) {
+			for _, f := range v.ClusterFeatures(p.Cluster) {
+				if f.Bit < 32 && uint32(1)<<f.Bit == p.ID {
+					return f.Name, true
+				}
 			}
+			return "", false
+		}); ok {
+			return fmt.Sprintf("cluster 0x%04X feature %s", p.Cluster, code)
 		}
 		return fmt.Sprintf("cluster 0x%04X feature 0x%X", p.Cluster, p.ID)
 	default:
@@ -206,10 +212,10 @@ func (p Policies) profileLevel() (level schema.Level, from []string, ok bool) {
 // LevelOriginKind is where a report's level comes from ([LevelOrigin]).
 type LevelOriginKind uint8
 
-// Level origins. The zero value is the pin's level.
+// Level origins. The zero value is the version's newest patch.
 const (
 	// LevelOriginPin: neither [Policies].Level nor a selected profile sets
-	// the level; it is the pin's.
+	// the level; it is the newest patch of [Policies].Version.
 	LevelOriginPin LevelOriginKind = iota
 	// LevelOriginExplicit: [Policies].Level sets it.
 	LevelOriginExplicit
@@ -232,7 +238,7 @@ func (k LevelOriginKind) MarshalText() ([]byte, error) { return marshalEnum(leve
 func (k *LevelOriginKind) UnmarshalText(b []byte) error { return unmarshalEnum(levelOriginNames, k, b) }
 
 // LevelOrigin is where a report's level comes from. The zero value is the
-// pin's level.
+// newest patch of the policies' Matter version.
 type LevelOrigin struct {
 	Kind LevelOriginKind
 	// Profiles are, for [LevelOriginProfiles], the selected profiles that
@@ -303,8 +309,8 @@ func (p Policies) LevelOrigin() LevelOrigin {
 // validateProfiles rejects an unknown profile name ([ErrUnknownProfile],
 // naming the known ones) and, without an explicit level, two selected
 // profiles that imply different levels ([ErrProfileLevelConflict], naming
-// both).
-func (p Policies) validateProfiles() error {
+// both) or one that implies a level v cannot be limited to ([checkLevel]).
+func (p Policies) validateProfiles(v *schema.VersionProfile) error {
 	for _, n := range p.profileNames() {
 		if _, ok := p.lookupProfile(n); !ok {
 			known := make([]string, 0, len(registerProfiles))
@@ -324,8 +330,8 @@ func (p Policies) validateProfiles() error {
 			ErrProfileLevelConflict, a.Name, a.Level, b.Name, b.Level)
 	}
 	for _, q := range p.selectedProfiles() {
-		if q.Level != "" && !slices.Contains(schema.Levels(), q.Level) {
-			return fmt.Errorf("%w: %q, the level of profile %q", ErrUnknownLevel, q.Level, q.Name)
+		if err := checkLevel(q.Level, v); err != nil {
+			return fmt.Errorf("profile %q: %w", q.Name, err)
 		}
 	}
 	return nil
@@ -383,12 +389,12 @@ func init() {
 }
 
 // Report returns the head of a report composed under p: the policies'
-// digest, the effective level and its origin, the selected profiles and
+// digest, the version and its state, the effective level and its origin, the selected profiles and
 // the enabled extensions but the retired ones, each sorted and each once; no surface and no
 // decision. device.Device and the
 // node start their reports with it.
 func (p Policies) Report() Report {
-	r := Report{Policies: p.Digest(), Level: p.EffectiveLevel(), LevelOrigin: p.LevelOrigin()}
+	r := Report{Policies: p.Digest(), Version: p.Version, VersionState: p.versionState(), Level: p.EffectiveLevel(), LevelOrigin: p.LevelOrigin()}
 	if names := p.profileNames(); len(names) > 0 {
 		r.Profiles = names
 	}

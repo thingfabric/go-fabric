@@ -42,6 +42,21 @@ func TestCheckEnum(t *testing.T) {
 	wantReport(t, "too wide", run(t, func(r *recorder) { spectest.CheckEnum(r, wide, uint16(256)) }), "does not fit 8 bits")
 }
 
+func TestCheckStruct(t *testing.T) {
+	type stated struct {
+		First  uint8
+		VTwo2D *uint8
+		Later  *uint8
+	}
+	def := &spec.Struct{Name: "S", Fields: []spec.Field{{Name: "first"}, {Name: "Two2D"}}}
+	if errs := run(t, func(r *recorder) { spectest.CheckStruct[stated](r, def) }); len(errs) != 0 {
+		t.Errorf("a struct with every field: %v", errs)
+	}
+	def.Fields = append(def.Fields, spec.Field{Name: "Other"})
+	wantReport(t, "a field missing", run(t, func(r *recorder) { spectest.CheckStruct[stated](r, def) }), "no field for S.Other")
+	wantReport(t, "no descriptor", run(t, func(r *recorder) { spectest.CheckStruct[stated](r, nil) }), "no descriptor")
+}
+
 func TestCheckBitmap(t *testing.T) {
 	t.Parallel()
 	def := &spec.Bitmap{Name: "B", Bits: 8, Members: []spec.BitmapMember{{Name: "Flag", Bit: 0, Width: 1}, {Name: "Range", Bit: 2, Width: 3}}}

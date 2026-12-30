@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // reportPanicLogP10 runs one report whose sender panics with what panics
@@ -20,7 +21,7 @@ func reportPanicLogP10(t *testing.T, level slog.Level, panics func()) string {
 	t.Helper()
 	logs := &lockedBufferW2B10{}
 	logger := slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: level}))
-	m := subscription.NewManager(subscription.Config{}, logger)
+	m := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, logger)
 	m.SetReportSender(func(context.Context, *subscription.Subscription, subscription.Report) {
 		panics()
 	})

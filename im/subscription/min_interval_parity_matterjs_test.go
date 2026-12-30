@@ -6,6 +6,8 @@ package subscription
 import (
 	"testing"
 	"time"
+
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestGrantedMaxIntervalIsAtLeastTwoSeconds: the granted MaxInterval is never below 2 s, whatever
@@ -25,7 +27,7 @@ func TestGrantedMaxIntervalIsAtLeastTwoSeconds(t *testing.T) {
 		{0, 3, 3},
 		{3, 3, 3},
 	} {
-		m := newTestManager(Config{})
+		m := newTestManager(Config{Version: versiontest.Profile()})
 		sub, err := m.Subscribe(SubscribeArgs{FabricIndex: 1, PeerNodeID: 1, SessionID: 1, MinIntervalFloor: tc.floor, MaxIntervalCeiling: tc.ceiling})
 		if err != nil {
 			t.Fatalf("floor %d ceiling %d: %v", tc.floor, tc.ceiling, err)

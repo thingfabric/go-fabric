@@ -15,18 +15,19 @@ import (
 
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bidef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 func validBasicInfoConfig() core.BasicInformationConfig {
 	return core.BasicInformationConfig{
+		Version:     versiontest.Profile(),
 		VendorID:    0x1234,
 		ProductID:   0x5678,
 		NodeLabel:   "go-fabric-bridge",
@@ -83,7 +84,6 @@ func TestBasicInfo_DefaultLocation(t *testing.T) {
 func TestBasicInfo_DefaultDataModelRevision(t *testing.T) {
 	t.Parallel()
 	cfg := validBasicInfoConfig()
-	cfg.DataModelRevision = 0
 	b, err := core.NewBasicInformation(cfg)
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
@@ -141,8 +141,8 @@ func TestBasicInfo_ReadSpecificationVersion(t *testing.T) {
 	if !ok {
 		t.Fatal("SpecificationVersion: ok=false")
 	}
-	if v.(uint32) != cluster.SpecificationVersion {
-		t.Fatalf("SpecificationVersion = 0x%08X, want 0x%08X", v.(uint32), cluster.SpecificationVersion)
+	if v.(uint32) != versiontest.Profile().SpecificationVersion() {
+		t.Fatalf("SpecificationVersion = 0x%08X, want 0x%08X", v.(uint32), versiontest.Profile().SpecificationVersion())
 	}
 }
 
@@ -943,6 +943,7 @@ func (f *fakeEventEmitter) MatterEmitEvent(_ context.Context, ep datatype.Endpoi
 func TestBasicInfo_MatterEventsIncludesReachableChanged(t *testing.T) {
 	t.Parallel()
 	bi, err := core.NewBasicInformation(core.BasicInformationConfig{
+		Version:   versiontest.Profile(),
 		VendorID:  0xFFF1,
 		ProductID: 0x8000,
 		NodeLabel: "test-bridge",
@@ -965,6 +966,7 @@ func TestBasicInfo_MatterEventsIncludesReachableChanged(t *testing.T) {
 func TestBasicInfo_EmitReachableChanged(t *testing.T) {
 	t.Parallel()
 	bi, err := core.NewBasicInformation(core.BasicInformationConfig{
+		Version:   versiontest.Profile(),
 		VendorID:  0xFFF1,
 		ProductID: 0x8000,
 		NodeLabel: "test-bridge",
@@ -1372,6 +1374,7 @@ func newValidBasicInfoWithSerial(t *testing.T, cfg core.BasicInformationConfig) 
 func TestCapabilityMinimaRev6Defaults(t *testing.T) {
 	t.Parallel()
 	b, err := core.NewBasicInformation(core.BasicInformationConfig{
+		Version:  versiontest.Profile(),
 		VendorID: 0xFFF1, ProductID: 0x8001, NodeLabel: "n", VendorName: "v", ProductName: "p", SerialNumber: "s",
 		CapabilityMinima: core.CapabilityMinimaStruct{ReadPathsSupported: 50},
 	})

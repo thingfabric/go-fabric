@@ -18,6 +18,8 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestServedClusterRevisionAndFeatureMap reads ClusterRevision (0xFFFD)
@@ -49,8 +51,8 @@ func TestServedClusterRevisionAndFeatureMap(t *testing.T) {
 		all = append(all, served{"root", srv})
 	}
 	built, refused := 0, 0
-	for _, ty := range device.Types() {
-		dev, err := device.New(context.Background(), ty, device.Options{StableKey: endpoint.StringKey("rev:" + ty.Name), Name: ty.Name, Logger: slog.New(slog.DiscardHandler)})
+	for _, ty := range device.Types(versiontest.Profile()) {
+		dev, err := device.New(context.Background(), ty, device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("rev:" + ty.Name), Name: ty.Name, Logger: slog.New(slog.DiscardHandler)})
 		if err != nil {
 			// A type whose defaults need the host's declarations (a
 			// feature selection, a port); the device package's

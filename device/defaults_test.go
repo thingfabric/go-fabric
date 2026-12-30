@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/alarmbase"
 	"thingfabric.dev/go-fabric/cluster/appliance"
@@ -56,47 +57,61 @@ func TestSelfHeldDefaults(t *testing.T) {
 		build   func() (*Device, error)
 		want    any
 	}{
-		{0x0006, func() (*Device, error) { return newWith(OnOffLightType(), testOptions("oo")) }, (*onoff.Server)(nil)},
-		{0x0008, func() (*Device, error) { return newWith(DimmableLightType(), testOptions("lvl")) }, (*levelcontrol.Server)(nil)},
-		{0x0300, func() (*Device, error) { return newWith(ColorTemperatureLightType(), testOptions("cc")) }, (*light.ColorControlServer)(nil)},
-		{0x001E, func() (*Device, error) { return newWith(OnOffLightSwitchType(), testOptions("bind")) }, (*core.Binding)(nil)},
-		{0x0750, func() (*Device, error) { return newWith(BridgedNodeType(), testOptions("eco"), withOptional(0x0750)) }, (*core.EcosystemInformation)(nil)},
+		{0x0006, func() (*Device, error) { return newWith(OnOffLightType(versiontest.Profile()), testOptions("oo")) }, (*onoff.Server)(nil)},
+		{0x0008, func() (*Device, error) { return newWith(DimmableLightType(versiontest.Profile()), testOptions("lvl")) }, (*levelcontrol.Server)(nil)},
+		{0x0300, func() (*Device, error) {
+			return newWith(ColorTemperatureLightType(versiontest.Profile()), testOptions("cc"))
+		}, (*light.ColorControlServer)(nil)},
+		{0x001E, func() (*Device, error) {
+			return newWith(OnOffLightSwitchType(versiontest.Profile()), testOptions("bind"))
+		}, (*core.Binding)(nil)},
+		{0x0750, func() (*Device, error) {
+			return newWith(BridgedNodeType(versiontest.Profile()), testOptions("eco"), withOptional(0x0750))
+		}, (*core.EcosystemInformation)(nil)},
 		// The Base device type's optional clusters, on a type that does not
 		// list them (base.go).
-		{0x0040, func() (*Device, error) { return newWith(OnOffLightType(), testOptions("fl"), withOptional(0x0040)) }, (*specserver.Server)(nil)},
-		{0x0041, func() (*Device, error) { return newWith(OnOffLightType(), testOptions("ul"), withOptional(0x0041)) }, (*specserver.Server)(nil)},
+		{0x0040, func() (*Device, error) {
+			return newWith(OnOffLightType(versiontest.Profile()), testOptions("fl"), withOptional(0x0040))
+		}, (*specserver.Server)(nil)},
+		{0x0041, func() (*Device, error) {
+			return newWith(OnOffLightType(versiontest.Profile()), testOptions("ul"), withOptional(0x0041))
+		}, (*specserver.Server)(nil)},
 		{0x003B, func() (*Device, error) {
-			return newWith(GenericSwitchType(), testOptions("sw"), withFeatures(0x003B, uint32(swdef.FeatureMomentarySwitch)))
+			return newWith(GenericSwitchType(versiontest.Profile()), testOptions("sw"), withFeatures(0x003B, uint32(swdef.FeatureMomentarySwitch)))
 		}, (*switchserver.Server)(nil)},
 		{0x0101, func() (*Device, error) {
-			return newWith(DoorLockType(), testOptions("dl"), withFeatures(0x0101, uint32(lockdef.FeatureUnbolting)))
+			return newWith(DoorLockType(versiontest.Profile()), testOptions("dl"), withFeatures(0x0101, uint32(lockdef.FeatureUnbolting)))
 		}, (*lock.DoorLockServer)(nil)},
 		{0x0102, func() (*Device, error) {
-			return newWith(WindowCoveringType(), testOptions("wc"), withFeatures(0x0102, uint32(cover.ServedFeatures)))
+			return newWith(WindowCoveringType(versiontest.Profile()), testOptions("wc"), withFeatures(0x0102, uint32(cover.ServedFeatures)))
 		}, (*cover.WindowCoveringServer)(nil)},
 		{0x0201, func() (*Device, error) {
-			return newWith(ThermostatType(), testOptions("th"), withFeatures(0x0201, uint32(tdef.FeatureHeating)))
+			return newWith(ThermostatType(versiontest.Profile()), testOptions("th"), withFeatures(0x0201, uint32(tdef.FeatureHeating)))
 		}, (*thermo.ThermostatServer)(nil)},
 		{0x0053, func() (*Device, error) {
-			return newWith(LaundryWasherType(), testOptions("lw"), withOptional(0x0053), withFeatures(0x0053, uint32(lwcdef.FeatureSpin)))
+			return newWith(LaundryWasherType(versiontest.Profile()), testOptions("lw"), withOptional(0x0053), withFeatures(0x0053, uint32(lwcdef.FeatureSpin)))
 		}, (*appliance.WasherServer)(nil)},
-		{0x0057, optIn(RefrigeratorType(), 0x0057), (*alarmbase.Server)(nil)},
-		{0x005D, optIn(DishwasherType(), 0x005D), (*alarmbase.Server)(nil)},
-		{0x0071, optIn(AirPurifierType(), 0x0071), (*filter.Server)(nil)},
-		{0x0072, optIn(AirPurifierType(), 0x0072), (*filter.Server)(nil)},
-		{0x0080, optIn(ContactSensorType(), 0x0080), (*boolcfg.Server)(nil)},
-		{0x0095, optIn(ElectricalEnergyTariffType(), 0x0095), (*energy.CommodityPriceServer)(nil)},
-		{0x0099, func() (*Device, error) { return newWith(EnergyEvseType(), testOptions("evse")) }, (*energy.EvseServer)(nil)},
-		{0x00A0, optIn(ElectricalEnergyTariffType(), 0x00A0), (*energy.GridConditionsServer)(nil)},
+		{0x0057, optIn(RefrigeratorType(versiontest.Profile()), 0x0057), (*alarmbase.Server)(nil)},
+		{0x005D, optIn(DishwasherType(versiontest.Profile()), 0x005D), (*alarmbase.Server)(nil)},
+		{0x0071, optIn(AirPurifierType(versiontest.Profile()), 0x0071), (*filter.Server)(nil)},
+		{0x0072, optIn(AirPurifierType(versiontest.Profile()), 0x0072), (*filter.Server)(nil)},
+		{0x0080, optIn(ContactSensorType(versiontest.Profile()), 0x0080), (*boolcfg.Server)(nil)},
+		{0x0095, optIn(ElectricalEnergyTariffType(versiontest.Profile()), 0x0095), (*energy.CommodityPriceServer)(nil)},
+		{0x0099, func() (*Device, error) { return newWith(EnergyEvseType(versiontest.Profile()), testOptions("evse")) }, (*energy.EvseServer)(nil)},
+		{0x00A0, optIn(ElectricalEnergyTariffType(versiontest.Profile()), 0x00A0), (*energy.GridConditionsServer)(nil)},
 		{0x0204, func() (*Device, error) {
-			return newWith(ThermostatType(), testOptions("tui"), withFeatures(0x0201, uint32(tdef.FeatureHeating)), withOptional(0x0204))
+			return newWith(ThermostatType(versiontest.Profile()), testOptions("tui"), withFeatures(0x0201, uint32(tdef.FeatureHeating)), withOptional(0x0204))
 		}, (*thermo.ThermostatUIServer)(nil)},
 		{0x0B07, func() (*Device, error) {
-			return newWith(ElectricalMeterType(), testOptions("meter"), withOptional(0x0B07), withFeatures(0x0090, uint32(epmdef.FeatureAlternatingCurrent)),
+			return newWith(ElectricalMeterType(versiontest.Profile()), testOptions("meter"), withOptional(0x0B07), withFeatures(0x0090, uint32(epmdef.FeatureAlternatingCurrent)),
 				withFeatures(0x0091, uint32(eemdef.FeatureImportedEnergy|eemdef.FeatureCumulativeEnergy)))
 		}, (*energy.CommodityMeteringServer)(nil)},
-		{0x0451, func() (*Device, error) { return newWith(NetworkInfrastructureManagerType(), testOptions("nim")) }, (*netinfra.WiFiManagementServer)(nil)},
-		{0x0453, func() (*Device, error) { return newWith(NetworkInfrastructureManagerType(), testOptions("nim-tnd")) }, (*netinfra.ThreadDirectoryServer)(nil)},
+		{0x0451, func() (*Device, error) {
+			return newWith(NetworkInfrastructureManagerType(versiontest.Profile()), testOptions("nim"))
+		}, (*netinfra.WiFiManagementServer)(nil)},
+		{0x0453, func() (*Device, error) {
+			return newWith(NetworkInfrastructureManagerType(versiontest.Profile()), testOptions("nim-tnd"))
+		}, (*netinfra.ThreadDirectoryServer)(nil)},
 	}
 	covered := map[uint32]bool{}
 	for _, tc := range slices.Concat(cases, portCases(), declaredCases(), mediaCases(), cameraCases(), threadbrCases(), sensingCases(), jointFabricCases()) {
@@ -110,7 +125,7 @@ func TestSelfHeldDefaults(t *testing.T) {
 			if reflect.TypeOf(srv) != reflect.TypeOf(tc.want) {
 				t.Fatalf("mounts %T, want the self-held %T", srv, tc.want)
 			}
-			def := spec.Lookup(tc.cluster)
+			def := spec.DefinitionsOf(versiontest.Profile()).Cluster(tc.cluster)
 			if req, listed := d.Type().Server(tc.cluster); listed {
 				def = req.Definition
 			}
@@ -145,14 +160,14 @@ func TestSelfHeldDefaults(t *testing.T) {
 // (TestSelfHeldFactoriesRefuseASelectionTheyDoNotServe).
 func TestADeclaredSelectionTheServerDoesNotServeIsRefused(t *testing.T) {
 	t.Parallel()
-	wc, err := newWith(WindowCoveringType(), testOptions("wc2"), wcdef.Declare{Features: wcdef.FeatureLift})
+	wc, err := newWith(WindowCoveringType(versiontest.Profile()), testOptions("wc2"), wcdef.Declare{Features: wcdef.FeatureLift})
 	if err != nil {
 		t.Fatalf("WindowCovering Lift alone: %v", err)
 	}
 	if _, ok := wc.Server(wcdef.ClusterID).(*cover.WindowCoveringServer); !ok {
 		t.Errorf("WindowCovering Lift alone: %T, want the self-held cover", wc.Server(wcdef.ClusterID))
 	}
-	dl, err := newWith(DoorLockType(), testOptions("dl"))
+	dl, err := newWith(DoorLockType(versiontest.Profile()), testOptions("dl"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +187,7 @@ func TestADefaultSelectionKeepsTheGeneratedServer(t *testing.T) {
 	var logs bytes.Buffer
 	opts := testOptions("pump")
 	opts.Logger = slog.New(slog.NewTextHandler(&logs, nil))
-	d, err := newWith(PumpType(), opts, pumpdef.Declare{Features: pumpdef.FeatureConstantSpeed})
+	d, err := newWith(PumpType(versiontest.Profile()), opts, pumpdef.Declare{Features: pumpdef.FeatureConstantSpeed})
 	if err != nil {
 		t.Fatal(err)
 	}

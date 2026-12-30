@@ -31,6 +31,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // handFormServer is a server of a cluster whose requests the bridge decodes
@@ -81,25 +82,27 @@ func TestRequestGateReachesEveryServer(t *testing.T) {
 		return srv
 	}
 	thermostat := func() contract.ClusterServer {
-		return newOr(thermo.NewThermostat(thermo.ThermostatConfig{Features: tstatdef.FeatureHeating}))
+		return newOr(thermo.NewThermostat(thermo.ThermostatConfig{Version: versiontest.Profile(), Features: tstatdef.FeatureHeating}))
 	}
 	covering := func() contract.ClusterServer {
-		return newOr(cover.New(cover.Config{Features: wcdef.FeatureLift | wcdef.FeaturePositionAwareLift}))
+		return newOr(cover.New(cover.Config{Version: versiontest.Profile(), Features: wcdef.FeatureLift | wcdef.FeaturePositionAwareLift}))
 	}
 	fanServer := func() contract.ClusterServer {
-		return newOr(fan.New(fan.Config{Features: fandef.FeatureStep, Source: fanState{}}))
+		return newOr(fan.New(fan.Config{Version: versiontest.Profile(), Features: fandef.FeatureStep, Source: fanState{}}))
 	}
 	level := func() contract.ClusterServer {
 		lvl := uint8(10)
-		return newOr(levelcontrol.New(levelcontrol.HeldConfig{Features: lvldef.FeatureLighting, CurrentLevel: &lvl}))
+		return newOr(levelcontrol.New(levelcontrol.HeldConfig{Version: versiontest.Profile(), Features: lvldef.FeatureLighting, CurrentLevel: &lvl}))
 	}
 	color := func() contract.ClusterServer {
-		return newOr(cclight.New(cclight.Config{Features: ccdef.FeatureHueSaturation}))
+		return newOr(cclight.New(cclight.Config{Version: versiontest.Profile(), Features: ccdef.FeatureHueSaturation}))
 	}
 	icd := func() contract.ClusterServer {
-		return newOr(mattercore.NewICDManagement(mattercore.ICDManagementConfig{}))
+		return newOr(mattercore.NewICDManagement(mattercore.ICDManagementConfig{Version: versiontest.Profile()}))
 	}
-	identify := func() contract.ClusterServer { return mustNew(mattercore.NewIdentify(mattercore.IdentifyConfig{})) }
+	identify := func() contract.ClusterServer {
+		return mustNew(mattercore.NewIdentify(mattercore.IdentifyConfig{Version: versiontest.Profile()}))
+	}
 	hand := func(id uint32) func() contract.ClusterServer {
 		return func() contract.ClusterServer { return handFormServer{id} }
 	}
@@ -149,7 +152,7 @@ func TestRequestGateReachesEveryServer(t *testing.T) {
 			defer slog.SetDefault(prev)
 
 			srv := c.srv()
-			err := requestHeld(context.Background(), srv, c.cmd, c.fields)
+			err := requestHeld(context.Background(), spec.DefinitionsOf(versiontest.Profile()), srv, c.cmd, c.fields)
 			if got := specserver.StatusOf(err); got != c.status {
 				t.Errorf("gate: %v (%v), want %v", got, err, c.status)
 			}

@@ -13,6 +13,7 @@ import (
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/surface"
 )
 
@@ -23,8 +24,8 @@ import (
 func TestLevelRemovesAnOptionalFeature(t *testing.T) {
 	tevt := uint32(thermostatdef.FeatureEvents)
 	ext := surface.NewExtensions("BD-chip-Thermostat-Events")
-	pin := surface.Policies{Extensions: ext}
-	low := surface.Policies{Extensions: ext, Level: "1.5.1"}
+	pin := surface.Policies{Version: surface.Matter16, Extensions: ext}
+	low := surface.Policies{Version: surface.Matter16, Extensions: ext, Level: "1.5.1"}
 	a, err := aheadThermostat("t", thermostatdef.FeatureEvents, &pin)
 	if err != nil {
 		t.Fatal(err)
@@ -50,7 +51,7 @@ func TestLevelRemovesAnOptionalFeature(t *testing.T) {
 	if !found {
 		t.Error("no level removal of TEVT")
 	}
-	if rb.Level != "1.5.1" || ra.Level != surface.PinLevel() {
+	if rb.Level != "1.5.1" || ra.Level != versiontest.Profile().Level() {
 		t.Errorf("levels %q, %q", ra.Level, rb.Level)
 	}
 	for _, d := range ra.Decisions {
@@ -76,7 +77,7 @@ func wireCluster(t *testing.T, r surface.Report, id datatype.ClusterID) surface.
 // not in the 1.4.2 model (parity/levels, measured): New returns the
 // device with a WithheldError, the typed constructor too.
 func TestLevelWithholdsAnUnknownType(t *testing.T) {
-	p := surface.Policies{Level: "1.4.2"}
+	p := surface.Policies{Version: surface.Matter16, Level: "1.4.2"}
 	d, err := NewClosure(context.Background(), Options{StableKey: endpoint.StringKey("c"), Name: "c", Surface: p}, req("Closure")...)
 	var w *surface.WithheldError
 	if !errors.As(err, &w) || d == nil || !strings.Contains(err.Error(), "Closure") {
@@ -88,7 +89,7 @@ func TestLevelWithholdsAnUnknownType(t *testing.T) {
 	if rep := d.Surface(); len(rep.Withheld) != len(w.Elements) || len(rep.Effective.Endpoints) != 0 || d.Server(0x0104) != nil {
 		t.Errorf("withheld device %+v", rep)
 	}
-	if _, err := NewClosure(context.Background(), Options{StableKey: endpoint.StringKey("c"), Name: "c", Surface: surface.Policies{Level: "1.5"}}, req("Closure")...); !errors.Is(err, surface.ErrUnknownLevel) {
+	if _, err := NewClosure(context.Background(), Options{StableKey: endpoint.StringKey("c"), Name: "c", Surface: surface.Policies{Version: surface.Matter16, Level: "1.5"}}, req("Closure")...); !errors.Is(err, surface.ErrUnknownLevel) {
 		t.Errorf("unknown level: %v", err)
 	}
 }
@@ -96,7 +97,7 @@ func TestLevelWithholdsAnUnknownType(t *testing.T) {
 // TestLevelServerInternal: a decision for every effective element the
 // level does not know that no candidate decided.
 func TestLevelServerInternal(t *testing.T) {
-	p := surface.Policies{Level: "1.4"}
+	p := surface.Policies{Version: surface.Matter16, Level: "1.4"}
 	d, err := aheadThermostat("t", 0, &p)
 	if err != nil {
 		t.Fatal(err)

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/modeselect"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -17,7 +18,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -75,7 +75,7 @@ func TestMatterReadProjectsThePort(t *testing.T) {
 	t.Parallel()
 
 	src := coffeeSource()
-	srv := mustServer(modeselect.New(modeselect.Config{Source: src}))
+	srv := mustServer(modeselect.New(modeselect.Config{Version: versiontest.Profile(), Source: src}))
 
 	tests := []struct {
 		name   string
@@ -85,7 +85,7 @@ func TestMatterReadProjectsThePort(t *testing.T) {
 		{
 			name:   "Description carries the spec's max-64 bound",
 			attrID: msdef.AttrDescription,
-			want:   tlv.BoundedString{Value: "Milk", MaxBytes: int(msdef.Definition.Attribute(msdef.AttrDescription).Constraint.Max.Int)},
+			want:   tlv.BoundedString{Value: "Milk", MaxBytes: int(msdef.Definition(versiontest.Profile()).Attribute(msdef.AttrDescription).Constraint.Max.Int)},
 		},
 		{
 			name:   "StandardNamespace is the port's enum8",
@@ -134,7 +134,7 @@ func TestMatterReadProjectsThePort(t *testing.T) {
 func TestStandardNamespaceAbsentReadsAsNull(t *testing.T) {
 	t.Parallel()
 
-	srv := mustServer(modeselect.New(modeselect.Config{Source: &fakeSource{}}))
+	srv := mustServer(modeselect.New(modeselect.Config{Version: versiontest.Profile(), Source: &fakeSource{}}))
 	got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), msdef.AttrStandardNamespace)
 	if !ok {
 		t.Fatal("MatterRead(StandardNamespace) returned ok=false")
@@ -150,7 +150,7 @@ func TestSupportedModesReadIsACopy(t *testing.T) {
 	t.Parallel()
 
 	src := coffeeSource()
-	srv := mustServer(modeselect.New(modeselect.Config{Source: src}))
+	srv := mustServer(modeselect.New(modeselect.Config{Version: versiontest.Profile(), Source: src}))
 	got, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), msdef.AttrSupportedModes)
 	modes, ok := got.(spec.List[msdef.ModeOptionStruct])
 	if !ok {
@@ -184,7 +184,7 @@ func TestChangeToModeReachesThePort(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			src := coffeeSource()
-			srv := mustServer(modeselect.New(modeselect.Config{Source: src}))
+			srv := mustServer(modeselect.New(modeselect.Config{Version: versiontest.Profile(), Source: src}))
 			if got := currentMode(srv); got != uint8(2) {
 				t.Fatalf("CurrentMode %v before the command, want 2", got)
 			}
@@ -214,7 +214,7 @@ func TestChangeToModeUnsupportedModeIsInvalidCommand(t *testing.T) {
 	t.Parallel()
 
 	src := coffeeSource()
-	srv := mustServer(modeselect.New(modeselect.Config{Source: src}))
+	srv := mustServer(modeselect.New(modeselect.Config{Version: versiontest.Profile(), Source: src}))
 
 	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), msdef.CmdChangeToMode,
 		msdef.ChangeToModeRequest{NewMode: 42})
@@ -238,7 +238,7 @@ func TestChangeToModeUnsupportedModeIsInvalidCommand(t *testing.T) {
 func TestUnknownCommandIsUnsupportedCommand(t *testing.T) {
 	t.Parallel()
 
-	srv := mustServer(modeselect.New(modeselect.Config{Source: coffeeSource()}))
+	srv := mustServer(modeselect.New(modeselect.Config{Version: versiontest.Profile(), Source: coffeeSource()}))
 	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x07, nil)
 	if !errors.Is(err, im.ErrUnsupportedCommand) {
 		t.Fatalf("err = %v, want an UnsupportedCommand-typed error", err)
@@ -253,7 +253,7 @@ func TestUnknownCommandIsUnsupportedCommand(t *testing.T) {
 func TestMatterWriteRefusesEveryAttribute(t *testing.T) {
 	t.Parallel()
 
-	srv := mustServer(modeselect.New(modeselect.Config{Source: coffeeSource()}))
+	srv := mustServer(modeselect.New(modeselect.Config{Version: versiontest.Profile(), Source: coffeeSource()}))
 
 	tests := []struct {
 		name   string
@@ -293,7 +293,7 @@ func TestMatterWriteRefusesEveryAttribute(t *testing.T) {
 func TestAdvertisedSurface(t *testing.T) {
 	t.Parallel()
 
-	srv := mustServer(modeselect.New(modeselect.Config{Source: coffeeSource()}))
+	srv := mustServer(modeselect.New(modeselect.Config{Version: versiontest.Profile(), Source: coffeeSource()}))
 	if got := srv.MatterDescribe().ID; got != 0x0050 {
 		t.Errorf("description ID = %#04x, want 0x0050", got)
 	}
@@ -339,7 +339,7 @@ func (n *notifyingSource) OnMatterValueChanged(cb func(context.Context)) func() 
 func TestChangeToModeOfTheCurrentModeChangesNothing(t *testing.T) {
 	t.Parallel()
 	src := coffeeSource()
-	srv := mustServer(modeselect.New(modeselect.Config{Source: src}))
+	srv := mustServer(modeselect.New(modeselect.Config{Version: versiontest.Profile(), Source: src}))
 	before := currentMode(srv)
 	if _, err := srv.MatterInvoke(contract.WithSubject(t.Context(), contract.InternalSubject()), msdef.CmdChangeToMode, msdef.ChangeToModeRequest{NewMode: src.current}); err != nil {
 		t.Fatal(err)
@@ -388,7 +388,7 @@ func TestChangeToModeServesTheNewModeWithTheHostsNotification(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			srv := mustServer(modeselect.New(modeselect.Config{Source: tc.src}))
+			srv := mustServer(modeselect.New(modeselect.Config{Version: versiontest.Profile(), Source: tc.src}))
 			fired := 0
 			defer srv.OnMatterValueChanged(func(context.Context) { fired++ })()
 			if got := currentMode(srv); got != uint8(2) {
@@ -436,7 +436,7 @@ func TestChangeToModeServesEveryModeOnItsOwn(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			srv := mustServer(modeselect.New(modeselect.Config{Source: tc.src(&notifyingSource{fakeSource: coffeeSource()})}))
+			srv := mustServer(modeselect.New(modeselect.Config{Version: versiontest.Profile(), Source: tc.src(&notifyingSource{fakeSource: coffeeSource()})}))
 			if got := currentMode(srv); got != uint8(2) {
 				t.Fatalf("CurrentMode %v before the command, want 2", got)
 			}
@@ -470,7 +470,7 @@ func TestDeviceSideChangeReachesSubscribers(t *testing.T) {
 	t.Parallel()
 
 	src := &notifyingSource{fakeSource: coffeeSource()}
-	srv := mustServer(modeselect.New(modeselect.Config{Source: src}))
+	srv := mustServer(modeselect.New(modeselect.Config{Version: versiontest.Profile(), Source: src}))
 	if got := currentMode(srv); got != uint8(2) {
 		t.Fatalf("CurrentMode %v before the change, want 2", got)
 	}
@@ -510,7 +510,7 @@ func TestChangeNotifierIsANoOpWithoutAPortThatPushes(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			srv := mustServer(modeselect.New(modeselect.Config{Source: tc.src}))
+			srv := mustServer(modeselect.New(modeselect.Config{Version: versiontest.Profile(), Source: tc.src}))
 			unsub := srv.OnMatterValueChanged(func(context.Context) { t.Error("callback fired without a notifying port") })
 			if unsub == nil {
 				t.Fatal("OnMatterValueChanged returned a nil unsubscribe")
@@ -527,7 +527,7 @@ func TestChangeNotifierIsANoOpWithoutAPortThatPushes(t *testing.T) {
 func TestNilSourceReadsNullAndRefusesCommands(t *testing.T) {
 	t.Parallel()
 
-	srv := mustServer(modeselect.New(modeselect.Config{}))
+	srv := mustServer(modeselect.New(modeselect.Config{Version: versiontest.Profile()}))
 	for _, attrID := range srv.MatterDescribe().Attributes {
 		got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 		if !ok {
@@ -549,11 +549,11 @@ func TestNilSourceReadsNullAndRefusesCommands(t *testing.T) {
 func TestRevisionComesFromTheGeneratedSnapshot(t *testing.T) {
 	t.Parallel()
 
-	want, ok := schema.ClusterRevision(msdef.ClusterID)
+	want, ok := versiontest.Profile().ClusterRevision(msdef.ClusterID)
 	if !ok {
 		t.Fatalf("cluster %#04x missing from the generated schema", msdef.ClusterID)
 	}
-	if got := modeselect.Revision(); got != want {
+	if got := msdef.Definition(versiontest.Profile()).Revision; got != want {
 		t.Errorf("Revision() = %d, want %d from the snapshot", got, want)
 	}
 }
@@ -561,6 +561,6 @@ func TestRevisionComesFromTheGeneratedSnapshot(t *testing.T) {
 // snapshotRevision is the cluster's revision in the generated schema
 // snapshot, 0 for a cluster it does not hold.
 func snapshotRevision(id datatype.ClusterID) uint16 {
-	rev, _ := schema.ClusterRevision(id)
+	rev, _ := versiontest.Profile().ClusterRevision(id)
 	return rev
 }

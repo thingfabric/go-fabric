@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/tracing/tracetest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -37,7 +38,7 @@ func oneMRPSpan(t *testing.T, rec *tracetest.Recorder) tracetest.Record {
 func TestMRPSendSpanRetransmitThenAck(t *testing.T) {
 	t.Parallel()
 	rec := tracetest.New(t)
-	m, conn, clock := newTestManager(t, Config{Tracer: rec})
+	m, conn, clock := newTestManager(t, Config{Version: versiontest.Profile(), Tracer: rec})
 	s, p := newSecurePair(t, m, 0x0311, false)
 	x, _ := m.Initiate(s, im.InteractionModelProtocolID, Options{})
 	parent, _ := rec.StartSpan(context.Background(), contract.SpanIMRead, contract.SpanStart{Kind: contract.SpanClient})
@@ -87,7 +88,7 @@ func TestMRPSendSpanGiveUp(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		rec := tracetest.New(t)
-		m, conn, clk := newTestManager(t, Config{Tracer: rec})
+		m, conn, clk := newTestManager(t, Config{Version: versiontest.Profile(), Tracer: rec})
 		s, _ := newUnsecured(t, m)
 		x, _ := m.Initiate(s, mrp.SecureChannelProtocolID, Options{})
 		done := sendAsync(x, 0x20, []byte{1}, SendOptions{})
@@ -124,7 +125,7 @@ func TestMRPSendSpanGiveUp(t *testing.T) {
 func TestMRPSendSpanOnlyReliable(t *testing.T) {
 	t.Parallel()
 	rec := tracetest.New(t)
-	m, conn, _ := newTestManager(t, Config{Tracer: rec})
+	m, conn, _ := newTestManager(t, Config{Version: versiontest.Profile(), Tracer: rec})
 	s, _ := newSecurePair(t, m, 0x0312, false)
 	x, _ := m.Initiate(s, im.InteractionModelProtocolID, Options{})
 	for _, opts := range []SendOptions{{SuppressAck: true}, {DisableMRP: true}} {
@@ -155,7 +156,7 @@ func TestMRPSendSpanHostileTracer(t *testing.T) {
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
 	rec.Return = func(context.Context, context.Context) context.Context { return cancelled }
-	m, conn, _ := newTestManager(t, Config{Tracer: rec})
+	m, conn, _ := newTestManager(t, Config{Version: versiontest.Profile(), Tracer: rec})
 	s, p := newSecurePair(t, m, 0x0313, false)
 	x, _ := m.Initiate(s, im.InteractionModelProtocolID, Options{})
 	done := sendAsync(x, im.OpcodeReadRequest, nil, SendOptions{})
@@ -214,7 +215,7 @@ func TestSendOffPathAllocs(t *testing.T) {
 	if raceEnabled {
 		t.Skip("allocation counts differ under the race detector")
 	}
-	m, err := NewManager(discardConn{}, Config{Clock: newFakeClock(), Rand: func() float64 { return 0.5 }})
+	m, err := NewManager(discardConn{}, Config{Version: versiontest.Profile(), Clock: newFakeClock(), Rand: func() float64 { return 0.5 }})
 	if err != nil {
 		t.Fatal(err)
 	}

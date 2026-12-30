@@ -13,33 +13,33 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// PressureSensor device type identity: 0x0305, revision 3.
-const (
-	PressureSensorID       datatype.DeviceTypeID = 0x0305
-	PressureSensorRevision uint16                = 3
-)
+// PressureSensorID is the id of the PressureSensor device type.
+const PressureSensorID datatype.DeviceTypeID = 0x0305
 
-// PressureSensorType returns the PressureSensor device type, matter.js's packages/node/src/devices/pressure-sensor.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#pressuresensor. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func PressureSensorType() *Type { return typePressureSensor.clone() }
+// PressureSensorType returns the PressureSensor device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/pressure-sensor.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#pressuresensor. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func PressureSensorType(p *schema.VersionProfile) *Type { return typeAt(p, PressureSensorID) }
 
-// typePressureSensor holds [PressureSensorType]'s cluster requirements.
-var typePressureSensor = Type{
-	ID: PressureSensorID, Name: "PressureSensor", Revision: PressureSensorRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "M",
-			Mandatory:  true,
-			Definition: identifydef.Definition,
+// typePressureSensor is [PressureSensorType] in Matter 1.6, 1.7: revision 3.
+func typePressureSensor(p *schema.VersionProfile) Type {
+	return Type{
+		ID: PressureSensorID, Name: "PressureSensor", Revision: 3,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "M",
+				Mandatory:  true,
+				Definition: identifydef.Definition(p),
+			},
+			{
+				ID: 0x0403, Name: "PressureMeasurement", Conformance: "M",
+				Mandatory:  true,
+				Definition: pressuremeasurementdef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0403, Name: "PressureMeasurement", Conformance: "M",
-			Mandatory:  true,
-			Definition: pressuremeasurementdef.Definition,
-		},
-	},
+	}
 }
 
 // PressureSensor is an endpoint of the PressureSensor device type.

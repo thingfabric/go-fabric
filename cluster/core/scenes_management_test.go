@@ -10,11 +10,11 @@ import (
 	"testing"
 
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // sceneOnOff is an OnOff server whose On/Off commands set its state.
@@ -51,8 +51,9 @@ func newScenes(t *testing.T, onoff *sceneOnOff, persist func([]byte)) (*core.Sce
 	if persist != nil {
 		keep = func(_ context.Context, b []byte) { persist(b) }
 	}
-	st := mustNew(core.NewScenesState(core.ScenesStateConfig{Persist: keep}))
+	st := mustNew(core.NewScenesState(core.ScenesStateConfig{Version: versiontest.Profile(), Persist: keep}))
 	srv, err := core.NewScenesManagement(core.ScenesConfig{
+		Version:  versiontest.Profile(),
 		State:    st,
 		Siblings: func() []contract.ClusterServer { return []contract.ClusterServer{onoff} },
 		GroupKnown: func(_ context.Context, _ datatype.FabricIndex, g datatype.GroupID) bool {
@@ -195,11 +196,11 @@ func TestScenesStateRoundTrip(t *testing.T) {
 	var saved []byte
 	s, _ := newScenes(t, &sceneOnOff{on: true}, func(b []byte) { saved = b })
 	invoke(t, s, 0x04, scenesdef.StoreSceneRequest{SceneId: 1})
-	restored, err := core.LoadScenesState(saved, core.ScenesStateConfig{})
+	restored, err := core.LoadScenesState(saved, core.ScenesStateConfig{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s2, err := core.NewScenesManagement(core.ScenesConfig{State: restored, ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1}, nil }})
+	s2, err := core.NewScenesManagement(core.ScenesConfig{Version: versiontest.Profile(), State: restored, ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1}, nil }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,8 +217,9 @@ func TestScenesStateRoundTrip(t *testing.T) {
 // reaches FabricSceneInfo subscribers.
 func TestScenesRemainingCapacityIsBoundByTheTable(t *testing.T) {
 	t.Parallel()
-	st := mustNew(core.NewScenesState(core.ScenesStateConfig{}))
+	st := mustNew(core.NewScenesState(core.ScenesStateConfig{Version: versiontest.Profile()}))
 	srv, err := core.NewScenesManagement(core.ScenesConfig{
+		Version:     versiontest.Profile(),
 		State:       st,
 		ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1, 2, 3}, nil },
 	})
@@ -281,7 +283,7 @@ func TestScenesRemainingCapacityIsBoundByTheTable(t *testing.T) {
 func TestScenesParityWithSchema(t *testing.T) {
 	t.Parallel()
 	s, _ := newScenes(t, &sceneOnOff{}, nil)
-	want, ok := schema.ClusterRevision(scenesdef.ClusterID)
+	want, ok := versiontest.Profile().ClusterRevision(scenesdef.ClusterID)
 	if !ok {
 		t.Fatal("ScenesManagement missing from the schema")
 	}
@@ -310,13 +312,14 @@ func TestScenesRefusedStoreRestoresSceneInfo(t *testing.T) {
 	t.Parallel()
 	light := &sceneOnOff{on: true}
 	refuse := false
-	st := mustNew(core.NewScenesState(core.ScenesStateConfig{Load: func(context.Context) ([]byte, error) { return nil, nil }, Save: func(context.Context, []byte) error {
+	st := mustNew(core.NewScenesState(core.ScenesStateConfig{Version: versiontest.Profile(), Load: func(context.Context) ([]byte, error) { return nil, nil }, Save: func(context.Context, []byte) error {
 		if refuse {
 			return errors.New("the store refuses")
 		}
 		return nil
 	}}))
 	s, err := core.NewScenesManagement(core.ScenesConfig{
+		Version:     versiontest.Profile(),
 		State:       st,
 		Siblings:    func() []contract.ClusterServer { return []contract.ClusterServer{light} },
 		GroupKnown:  func(_ context.Context, _ datatype.FabricIndex, g datatype.GroupID) bool { return g == 0x0101 },
@@ -362,8 +365,9 @@ func TestScenesRefusedStoreRestoresSceneInfo(t *testing.T) {
 // stayed (ScenesState.Fabrics listed the fabric).
 func TestScenesRefusedFirstStoreLeavesNoSceneInfo(t *testing.T) {
 	t.Parallel()
-	st := mustNew(core.NewScenesState(core.ScenesStateConfig{Load: func(context.Context) ([]byte, error) { return nil, nil }, Save: func(context.Context, []byte) error { return errors.New("the store refuses") }}))
+	st := mustNew(core.NewScenesState(core.ScenesStateConfig{Version: versiontest.Profile(), Load: func(context.Context) ([]byte, error) { return nil, nil }, Save: func(context.Context, []byte) error { return errors.New("the store refuses") }}))
 	s, err := core.NewScenesManagement(core.ScenesConfig{
+		Version:     versiontest.Profile(),
 		State:       st,
 		Siblings:    func() []contract.ClusterServer { return []contract.ClusterServer{&sceneOnOff{on: true}} },
 		GroupKnown:  func(_ context.Context, _ datatype.FabricIndex, g datatype.GroupID) bool { return g == 0x0101 },
@@ -391,13 +395,14 @@ func TestScenesInfoReadFailsWhileTheTableDoesNotLoad(t *testing.T) {
 	t.Parallel()
 	refuse := true
 	stored := []byte(`[{"f":1,"g":257,"s":1}]`)
-	st := mustNew(core.NewScenesState(core.ScenesStateConfig{Load: func(context.Context) ([]byte, error) {
+	st := mustNew(core.NewScenesState(core.ScenesStateConfig{Version: versiontest.Profile(), Load: func(context.Context) ([]byte, error) {
 		if refuse {
 			return nil, errors.New("the store refuses")
 		}
 		return stored, nil
 	}, Save: func(context.Context, []byte) error { return nil }}))
 	s, err := core.NewScenesManagement(core.ScenesConfig{
+		Version:     versiontest.Profile(),
 		State:       st,
 		Siblings:    func() []contract.ClusterServer { return nil },
 		GroupKnown:  func(context.Context, datatype.FabricIndex, datatype.GroupID) bool { return true },
@@ -434,7 +439,7 @@ func TestScenesInfoReadFailsWhileTheTableDoesNotLoad(t *testing.T) {
 // reported once, one that changes nothing of it not at all.
 func TestScenesReportOneChangeOnce(t *testing.T) {
 	t.Parallel()
-	srv := mustNew(core.NewScenesManagement(core.ScenesConfig{State: mustNew(core.NewScenesState(core.ScenesStateConfig{}))}))
+	srv := mustNew(core.NewScenesManagement(core.ScenesConfig{Version: versiontest.Profile(), State: mustNew(core.NewScenesState(core.ScenesStateConfig{Version: versiontest.Profile()}))}))
 	reports := 0
 	srv.OnAttributeChange(func(context.Context, contract.Change) { reports++ })
 	for _, c := range []struct {

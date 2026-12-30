@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/tlv"
@@ -47,7 +48,7 @@ func TestChunkedFlushAwaitsTheLastChunk(t *testing.T) {
 			inBubble(t, func(t *testing.T) {
 				const sessionID datatype.SessionID = 91
 				fake := clocktest.New(time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC))
-				b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0", Clock: fake}, nil)
+				b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0", Clock: fake}, nil)
 				if err != nil {
 					t.Fatal(err)
 				}

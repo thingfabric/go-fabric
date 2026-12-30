@@ -14,6 +14,7 @@ import (
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // Cases of matter.js's ColorControlServerTest.ts and
@@ -27,6 +28,7 @@ import (
 func lightIn(t *testing.T, managed bool, mode ccdef.EnhancedColorModeEnum, cfg func(*light.Config)) *light.ColorControlServer {
 	t.Helper()
 	c := light.Config{
+		Version:  versiontest.Profile(),
 		Features: allColorFeatures, MinMireds: 153, MaxMireds: 370, InitialMireds: 250,
 		InitialColorMode: &mode, ManageTransitions: managed, OnOff: &onOff{on: true},
 	}
@@ -426,6 +428,7 @@ func TestColorControlSceneRecallOrder(t *testing.T) {
 	t.Run("ignores the color of a scene in a color mode the light does not support", func(t *testing.T) {
 		mode := light.ColorModeColorTemperature
 		srv := mustServer(light.New(light.Config{
+			Version:  versiontest.Profile(),
 			Features: ccdef.FeatureColorTemperature, MinMireds: 153, MaxMireds: 370, InitialMireds: 200, InitialColorMode: &mode,
 		}))
 		_ = srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{ccdef.AttrEnhancedColorMode: 0, ccdef.AttrColorTemperatureMireds: 300}, 0)

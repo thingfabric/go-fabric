@@ -10,6 +10,7 @@ import (
 	"testing/synctest"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/energy"
 	whm "thingfabric.dev/go-fabric/cluster/spec/waterheatermanagement"
@@ -50,6 +51,7 @@ func TestWaterHeaterBoostAndCancelAreSerialised(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		g := &gatedBooster{release: make(chan struct{}), inCancel: make(chan struct{}), boosted: make(chan struct{}, 1)}
 		srv2, err := energy.NewWaterHeaterManagement(energy.WaterHeaterConfig{
+			Version:     versiontest.Profile(),
 			HeaterTypes: whm.WaterHeaterHeatSourceImmersionElement1,
 			Initial:     energy.WaterHeaterState{TankVolume: 100},
 			Booster:     g,

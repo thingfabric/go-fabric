@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // device is a host whose lamp cannot ramp: it applies every level at once
@@ -206,7 +207,8 @@ func (r *reports) snapshot() (levels []uint8, times []uint16) {
 // engineServer is a Lighting LevelControl server with the engine over d.
 func engineServer(d *device, ct levelcontrol.ColorTemperatureCoupling) *levelcontrol.Server {
 	return mustServer(levelcontrol.New(levelcontrol.PortConfig{
-		Source: d, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting,
+		Version: versiontest.Profile(),
+		Source:  d, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting,
 		Transitions: &levelcontrol.Transitions{OnOff: d, ColorTemperature: ct},
 	}))
 }
@@ -671,7 +673,7 @@ func TestExecuteIfOff(t *testing.T) {
 // not ported here.
 func TestColorTemperatureCoupling(t *testing.T) {
 	newCT := func() *light.ColorControlServer {
-		return mustServer(light.New(light.Config{MinMireds: 153, MaxMireds: 370, InitialMireds: 300}))
+		return mustServer(light.New(light.Config{Version: versiontest.Profile(), MinMireds: 153, MaxMireds: 370, InitialMireds: 300}))
 	}
 	mireds := func(t *testing.T, ct *light.ColorControlServer) uint16 {
 		t.Helper()
@@ -749,7 +751,7 @@ func TestColorTemperatureCoupling(t *testing.T) {
 func TestLightingSurface(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := newDevice(50, true)
-	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: d, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting}))
+	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Version: versiontest.Profile(), Source: d, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting}))
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); v != uint32(lvldef.FeatureOnOff|lvldef.FeatureLighting) {
 		t.Errorf("FeatureMap = %v, want OO|LT", v)
 	}
@@ -793,7 +795,7 @@ func TestLightingSurface(t *testing.T) {
 		t.Error("the hand-off path reports CurrentLevel through the host notifier")
 	}
 
-	plain := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: d}))
+	plain := mustServer(levelcontrol.New(levelcontrol.PortConfig{Version: versiontest.Profile(), Source: d}))
 	if _, ok := plain.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrRemainingTime); ok {
 		t.Error("RemainingTime served without LT")
 	}
@@ -909,14 +911,14 @@ func TestStepMoveAndStartup(t *testing.T) {
 		{"Step", lvldef.CmdStep, lvldef.StepRequest{StepMode: lvldef.StepModeUp, StepSize: 10, TransitionTime: nullable(u16(10))}},
 		{"StepWithOnOff", lvldef.CmdStepWithOnOff, lvldef.StepWithOnOffRequest{StepMode: lvldef.StepModeUp, StepSize: 10, TransitionTime: nullable(u16(10))}},
 	} {
-		srv := mustServer(levelcontrol.New(levelcontrol.HeldConfig{Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, OnOff: off}))
+		srv := mustServer(levelcontrol.New(levelcontrol.HeldConfig{Version: versiontest.Profile(), Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, OnOff: off}))
 		var sce im.StatusCodeError
 		if _, err := srv.MatterInvoke(ctx, cmd.id, forCommand(cmd.id, cmd.req)); !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusFailure {
 			t.Errorf("answers %s with FAILURE while CurrentLevel is null even if the options check would skip it: %v", cmd.name, err)
 		}
 	}
 	for _, managed := range []bool{false, true} {
-		srv := mustServer(levelcontrol.New(levelcontrol.HeldConfig{Features: lvldef.FeatureLighting, ManageTransitions: managed}))
+		srv := mustServer(levelcontrol.New(levelcontrol.HeldConfig{Version: versiontest.Profile(), Features: lvldef.FeatureLighting, ManageTransitions: managed}))
 		if err := invoke(t, srv, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 100, TransitionTime: nullable(u16(10))}); err != nil {
 			t.Errorf("managed %v: MoveToLevel at a null level = %v", managed, err)
 		}
@@ -937,7 +939,7 @@ func TestStepMoveAndStartup(t *testing.T) {
 		{"limits a retained CurrentLevel to MaxLevel without the Lighting feature", 0, u8(255), 0, uint8(254)},
 		{"keeps a null CurrentLevel at startup", lvldef.FeatureLighting, nil, 0, nil},
 	} {
-		srv := mustServer(levelcontrol.New(levelcontrol.HeldConfig{Features: tc.features, CurrentLevel: tc.level, BootReason: tc.boot}))
+		srv := mustServer(levelcontrol.New(levelcontrol.HeldConfig{Version: versiontest.Profile(), Features: tc.features, CurrentLevel: tc.level, BootReason: tc.boot}))
 		if got, _ := srv.MatterRead(ctx, lvldef.AttrCurrentLevel); got != tc.want {
 			t.Errorf("%s: CurrentLevel %v, want %v", tc.name, got, tc.want)
 		}

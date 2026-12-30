@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/fabrictest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -36,10 +37,10 @@ func TestNetinfraOverTheWire(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	wifi, err := netinfra.NewWiFiManagement(netinfra.WiFiManagementConfig{Clock: site.Clock()})
+	wifi, err := netinfra.NewWiFiManagement(netinfra.WiFiManagementConfig{Version: versiontest.Profile(), Clock: site.Clock()})
 	mustT(t, err)
 	mustT(t, wifi.SetNetworkCredentials(context.Background(), testSSID, testPassphrase))
-	dir, err := netinfra.NewThreadDirectory(ctx, netinfra.ThreadDirectoryConfig{})
+	dir, err := netinfra.NewThreadDirectory(ctx, netinfra.ThreadDirectoryConfig{Version: versiontest.Profile()})
 	mustT(t, err)
 	pair := site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{
 		Bridged: []node.Endpoint{fabrictest.Endpoint("nim", 0x0090, wifi, dir)},

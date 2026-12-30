@@ -12,22 +12,22 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// VideoDoorbell device type identity: 0x0143, revision 1.
-const (
-	VideoDoorbellID       datatype.DeviceTypeID = 0x0143
-	VideoDoorbellRevision uint16                = 1
-)
+// VideoDoorbellID is the id of the VideoDoorbell device type.
+const VideoDoorbellID datatype.DeviceTypeID = 0x0143
 
-// VideoDoorbellType returns the VideoDoorbell device type, matter.js's packages/node/src/devices/video-doorbell.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#videodoorbell. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func VideoDoorbellType() *Type { return typeVideoDoorbell.clone() }
+// VideoDoorbellType returns the VideoDoorbell device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/video-doorbell.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#videodoorbell. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func VideoDoorbellType(p *schema.VersionProfile) *Type { return typeAt(p, VideoDoorbellID) }
 
-// typeVideoDoorbell holds [VideoDoorbellType]'s cluster requirements.
-var typeVideoDoorbell = Type{
-	ID: VideoDoorbellID, Name: "VideoDoorbell", Revision: VideoDoorbellRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	components: []datatype.DeviceTypeID{CameraID, DoorbellID},
+// typeVideoDoorbell is [VideoDoorbellType] in Matter 1.6, 1.7: revision 1.
+func typeVideoDoorbell(p *schema.VersionProfile) Type {
+	return Type{
+		ID: VideoDoorbellID, Name: "VideoDoorbell", Revision: 1,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		components: []datatype.DeviceTypeID{CameraID, DoorbellID},
+	}
 }
 
 // VideoDoorbell is an endpoint of the VideoDoorbell device type, a composite: its

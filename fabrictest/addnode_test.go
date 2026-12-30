@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // daemonConfig is a node configuration as a daemon composes it: its own
@@ -21,6 +22,7 @@ import (
 // TCP the site replaces.
 func daemonConfig() node.Config {
 	return node.Config{
+		Surface: surface.Policies{Version: surface.Matter16},
 		Network: node.Network{Listen: "[::]:5540"},
 		Commissioning: node.Commissioning{
 			Passcode: 34567890, Discriminator: 1234, PBKDFIterations: 1000, Salt: []byte("SPAKE2P Key Salt daemon"),
@@ -43,7 +45,7 @@ func TestAddNode(t *testing.T) {
 	if dev.Passcode() != 34567890 || dev.Discriminator() != 1234 {
 		t.Fatalf("passcode %d, discriminator %d", dev.Passcode(), dev.Discriminator())
 	}
-	plug, err := device.NewOnOffPlugInUnit(context.Background(), device.Options{StableKey: device.StringKey("plug"), Name: "plug"})
+	plug, err := device.NewOnOffPlugInUnit(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("plug"), Name: "plug"})
 	if err != nil {
 		t.Fatal(err)
 	}

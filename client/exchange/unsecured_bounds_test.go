@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -21,7 +22,7 @@ import (
 // time the unsecured session at most one hour each.
 func TestUnauthenticatedTimingIsClamped(t *testing.T) {
 	t.Parallel()
-	m, _, _ := newTestManager(t, Config{})
+	m, _, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 	huge := sessionparams.Parameters{SessionIdleInterval: 0xFFFFFFFF, SessionActiveInterval: 0xFFFFFFFF, SessionActiveThreshold: 0xFFFF}
 	s, err := m.NewUnsecuredSession(peerAddr, &huge)
 	if err != nil {
@@ -47,7 +48,7 @@ func TestUnauthenticatedTimingIsClamped(t *testing.T) {
 func TestInboundUnsecuredAckWaitsAreBounded(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, _, _ := newTestManager(t, Config{})
+		m, _, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		for src := uint64(1); src <= inboundUnsecuredAckWaitLimit+1; src++ {
 			unsecuredRequest(m, src, 1, 0x6300, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodePBKDFParamRequest), []byte{0x15, 0x18})
 			synctest.Wait()
@@ -70,7 +71,7 @@ func TestInboundUnsecuredAckWaitsAreBounded(t *testing.T) {
 func TestInboundUnsecuredSessionLifetime(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, _, clock := newTestManager(t, Config{})
+		m, _, clock := newTestManager(t, Config{Version: versiontest.Profile()})
 		release := make(chan struct{})
 		defer close(release)
 		h, calls := recordingHandler(release)
@@ -97,7 +98,7 @@ func TestInboundUnsecuredSessionLifetime(t *testing.T) {
 func TestInboundUnsecuredSessionsAreBounded(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, _, _ := newTestManager(t, Config{})
+		m, _, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		release := make(chan struct{})
 		defer close(release)
 		calls := make(chan *Exchange, maxInboundUnsecuredSessions+1)
@@ -141,7 +142,7 @@ func TestInboundUnsecuredSessionsAreBounded(t *testing.T) {
 func TestInboundUnsecuredSessionHoldsOneHandshake(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, conn, _ := newTestManager(t, Config{})
+		m, conn, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		release := make(chan struct{})
 		end := sync.OnceFunc(func() { close(release) })
 		defer end()
@@ -259,7 +260,7 @@ func TestBusyWaitIsTheSigma3Wait(t *testing.T) {
 func TestRefusedSigma1OnSentSigma2IsToldTheWait(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, conn, _ := newTestManager(t, Config{})
+		m, conn, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		running := make(chan *Exchange, 1)
 		got := make(chan *Message, 1)
 		m.SetProtocolHandler(mrp.SecureChannelProtocolID, func(x *Exchange, _ *Message) {
@@ -319,7 +320,7 @@ func TestRefusedSigma1OnSentSigma2IsToldTheWait(t *testing.T) {
 func TestSigma1AfterTheHandlerEndedIsServed(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, conn, _ := newTestManager(t, Config{})
+		m, conn, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		calls := make(chan uint16, 4)
 		m.SetProtocolHandler(mrp.SecureChannelProtocolID, func(x *Exchange, _ *Message) {
 			calls <- uint16(x.ID())
@@ -380,7 +381,7 @@ func TestPeerOpenedHandshakeOnInitiatedSessionIsRefused(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
-				m, conn, _ := newTestManager(t, Config{})
+				m, conn, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 				h, calls := recordingHandler(nil)
 				m.SetProtocolHandler(mrp.SecureChannelProtocolID, h)
 				m.SetCheckInReceiver(func([]byte) bool { t.Error("the Check-In receiver ran"); return true })
@@ -433,7 +434,7 @@ func TestPeerOpenedHandshakeOnInitiatedSessionIsRefused(t *testing.T) {
 func TestHandshakePlaceIsGivenUpOnce(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, _, _ := newTestManager(t, Config{})
+		m, _, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		release := make(chan struct{})
 		defer close(release)
 		h, calls := recordingHandler(release)

@@ -11,6 +11,7 @@ import (
 	swdef "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestStorePathsKeepThePressLogic: CurrentPosition is the press logic's —
@@ -20,7 +21,7 @@ import (
 // range the next position is checked against (issue #768).
 func TestStorePathsKeepThePressLogic(t *testing.T) {
 	t.Parallel()
-	s, err := New(Config{Features: swdef.FeatureLatchingSwitch})
+	s, err := New(Config{Version: versiontest.Profile(), Features: swdef.FeatureLatchingSwitch})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +70,7 @@ func TestStorePathsKeepThePressLogic(t *testing.T) {
 // value from New — and every other attribute from the store.
 func TestValueIsTheReportedPosition(t *testing.T) {
 	t.Parallel()
-	s, err := New(Config{Features: swdef.FeatureLatchingSwitch})
+	s, err := New(Config{Version: versiontest.Profile(), Features: swdef.FeatureLatchingSwitch})
 	if err != nil {
 		t.Fatal(err)
 	}

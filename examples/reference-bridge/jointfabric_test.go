@@ -52,7 +52,7 @@ func TestJointFabricSimKeepsItsAdministratorKey(t *testing.T) {
 	st := openTestStore(t)
 	logger := slog.New(slog.DiscardHandler)
 
-	cfg := node.Config{}
+	cfg := node.Config{Surface: surface.Policies{Version: surface.Matter16}}
 	applyJointFabric(&cfg)
 	if cfg.Client == nil {
 		t.Fatal("--jointfabric-sim left the node's client stack off")
@@ -63,7 +63,7 @@ func TestJointFabricSimKeepsItsAdministratorKey(t *testing.T) {
 		t.Fatal("applyJointFabric replaced a configured client stack")
 	}
 
-	j := newDemoJointFabric(surface.Policies{}, logger)
+	j := newDemoJointFabric(surface.Policies{Version: surface.Matter16}, logger)
 	j.attach(st)
 	eps, err := j.devices(ctx)
 	if err != nil || len(eps) != 1 {
@@ -82,7 +82,7 @@ func TestJointFabricSimKeepsItsAdministratorKey(t *testing.T) {
 		t.Fatalf("a second CSR = %v; want the same key", err)
 	}
 
-	restarted := newDemoJointFabric(surface.Policies{}, logger)
+	restarted := newDemoJointFabric(surface.Policies{Version: surface.Matter16}, logger)
 	restarted.attach(st)
 	csr, err := restarted.IcacCsr(ctx)
 	if err != nil || !csrKey(t, csr).Equal(key) {
@@ -94,7 +94,7 @@ func TestJointFabricSimKeepsItsAdministratorKey(t *testing.T) {
 	if err := st.SetSetting(ctx, jfKeySetting, "not base64"); err != nil {
 		t.Fatal(err)
 	}
-	broken := newDemoJointFabric(surface.Policies{}, logger)
+	broken := newDemoJointFabric(surface.Policies{Version: surface.Matter16}, logger)
 	broken.attach(st)
 	if _, err := broken.IcacCsr(ctx); err == nil {
 		t.Fatal("the CSR over a broken setting drew a new key; want a refusal")
@@ -102,7 +102,7 @@ func TestJointFabricSimKeepsItsAdministratorKey(t *testing.T) {
 	if v, _, _ := st.GetSetting(ctx, jfKeySetting); v != "not base64" {
 		t.Fatalf("the broken setting was overwritten: %q", v)
 	}
-	volatile := newDemoJointFabric(surface.Policies{}, logger)
+	volatile := newDemoJointFabric(surface.Policies{Version: surface.Matter16}, logger)
 	if _, err := volatile.devices(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +118,7 @@ func TestJointFabricSimKeepsItsAdministratorKey(t *testing.T) {
 func TestJointFabricSimSyncReachesNoNode(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	j := newDemoJointFabric(surface.Policies{}, slog.New(slog.DiscardHandler))
+	j := newDemoJointFabric(surface.Policies{Version: surface.Matter16}, slog.New(slog.DiscardHandler))
 	j.attach(openTestStore(t))
 	if _, err := j.devices(ctx); err != nil {
 		t.Fatal(err)

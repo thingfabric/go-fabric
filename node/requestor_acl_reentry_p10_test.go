@@ -13,6 +13,7 @@ import (
 
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/contract"
@@ -20,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestWebRTCRequestorGrantFabricReentersAggregator: a GrantFabric that
@@ -45,7 +47,7 @@ func TestWebRTCRequestorGrantFabricReentersAggregator(t *testing.T) {
 	n = newNode(t, cfg)
 	// other serves no requestor, so before ctl's Add no fabric holds the
 	// entry: the assertion at the end pins the ensure after ctl's reassembly.
-	other, err := device.NewContactSensor(context.Background(), device.Options{StableKey: endpoint.StringKey("other:1"), Name: "o"})
+	other, err := device.NewContactSensor(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("other:1"), Name: "o"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +59,7 @@ func TestWebRTCRequestorGrantFabricReentersAggregator(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = n.Stop(context.Background()) })
-	ctl, err := device.NewCameraController(context.Background(), device.Options{StableKey: endpoint.StringKey("ctl:1"), Name: "ctl"})
+	ctl, err := device.NewCameraController(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("ctl:1"), Name: "ctl"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +146,7 @@ func (p *healablePlug) heal() {
 
 func newHealablePlug(t *testing.T, key string) *healablePlug {
 	t.Helper()
-	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting})
+	srv, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +185,7 @@ func TestWebRTCRequestorGrantFabricReentersAfterRefusedReassembly(t *testing.T) 
 		return true
 	}}
 	n = newNode(t, cfg)
-	other, err := device.NewContactSensor(context.Background(), device.Options{StableKey: endpoint.StringKey("other:1"), Name: "o"})
+	other, err := device.NewContactSensor(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("other:1"), Name: "o"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -195,7 +197,7 @@ func TestWebRTCRequestorGrantFabricReentersAfterRefusedReassembly(t *testing.T) 
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = n.Stop(context.Background()) })
-	ctl, err := device.NewCameraController(context.Background(), device.Options{StableKey: endpoint.StringKey("ctl:1"), Name: "ctl"})
+	ctl, err := device.NewCameraController(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("ctl:1"), Name: "ctl"})
 	if err != nil {
 		t.Fatal(err)
 	}

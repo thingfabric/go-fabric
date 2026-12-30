@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/contract"
 
@@ -34,7 +35,7 @@ func TestAccessControlHeldMarkFromReadAndWrite(t *testing.T) {
 		t.Helper()
 		// Fabric 3 is listed but holds no rows at construction: unmarked.
 		st := &dropACLStore{acl: map[uint8][]store.ACLEntry{1: {dropAdmin(1)}}, fabrics: []datatype.FabricIndex{1, f}}
-		a, err := NewAccessControl(context.Background(), AccessControlConfig{Store: st})
+		a, err := NewAccessControl(context.Background(), AccessControlConfig{Version: versiontest.Profile(), Store: st})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -87,7 +88,7 @@ func TestAccessControlHeldMarkFromReadAndWrite(t *testing.T) {
 	t.Run("read only", func(t *testing.T) {
 		t.Parallel()
 		inner := &dropACLStore{acl: map[uint8][]store.ACLEntry{uint8(f): {dropAdmin(uint8(f))}}}
-		a, err := NewAccessControl(context.Background(), AccessControlConfig{Store: inner})
+		a, err := NewAccessControl(context.Background(), AccessControlConfig{Version: versiontest.Profile(), Store: inner})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -103,7 +104,7 @@ func TestAccessControlHeldMarkFromReadAndWrite(t *testing.T) {
 		t.Parallel()
 		// The control: without the read nothing marked the fabric.
 		inner := &dropACLStore{acl: map[uint8][]store.ACLEntry{uint8(f): {dropAdmin(uint8(f))}}}
-		a, err := NewAccessControl(context.Background(), AccessControlConfig{Store: inner})
+		a, err := NewAccessControl(context.Background(), AccessControlConfig{Version: versiontest.Profile(), Store: inner})
 		if err != nil {
 			t.Fatal(err)
 		}

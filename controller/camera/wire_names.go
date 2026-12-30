@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // The camera cluster's enums by their wire names. A name in the reported
@@ -53,16 +54,24 @@ var imageCodecNames = map[csdef.ImageCodecEnum]string{
 // streamUsageNames and twoWayTalkSupportNames are the enums' member names,
 // read off the generated definitions as namesOfEnum reads matter.js's enum
 // in matterjs-server packages/ws-controller/src/camera/wireNames.ts:33-42
-// at 9df552b.
+// at 9df552b, over
+// the served Matter versions: a value has one name in every version that has
+// it.
 var (
 	streamUsageNames       = namesOfEnum[csdef.StreamUsageEnum](csdef.StreamUsageEnumDef)
 	twoWayTalkSupportNames = namesOfEnum[csdef.TwoWayTalkSupportTypeEnum](csdef.TwoWayTalkSupportTypeEnumDef)
 )
 
-func namesOfEnum[E ~uint8](def *spec.Enum) map[E]string {
-	names := make(map[E]string, len(def.Values))
-	for i := range def.Values {
-		names[E(def.Values[i].Value)] = def.Values[i].Name
+func namesOfEnum[E ~uint8](define func(*schema.VersionProfile) *spec.Enum) map[E]string {
+	names := map[E]string{}
+	for _, p := range schema.VersionProfiles() {
+		def := define(p)
+		if def == nil {
+			continue
+		}
+		for i := range def.Values {
+			names[E(def.Values[i].Value)] = def.Values[i].Name
+		}
 	}
 	return names
 }

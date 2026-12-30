@@ -38,7 +38,7 @@ func TestNodeTermsAndConditionsServed(t *testing.T) {
 	m := newMockPair(t, mockOptions{
 		configure: func(cfg *node.Config) {
 			cfg.Commissioning.TermsAndConditions = &node.TermsAndConditions{Version: 2, Acknowledgements: 0b11, UpdateDeadline: &deadline}
-			cfg.Surface = surface.Policies{Extensions: surface.NewExtensions(termsRow)}
+			cfg.Surface = surface.Policies{Version: surface.Matter16, Extensions: surface.NewExtensions(termsRow)}
 		},
 		// The commissioner acknowledges the terms (the commissioner's
 		// ConfigureTCAcknowledgements step); without it the device refuses
@@ -127,7 +127,7 @@ func TestNodeTermsAndConditionsNeedsTheExtension(t *testing.T) {
 		t.Fatalf("error %q does not name the row and the root", err)
 	}
 	// A policy that removes the feature leaves the node without it.
-	cfg.Surface = surface.Policies{Extensions: surface.NewExtensions(termsRow)}
+	cfg.Surface = surface.Policies{Version: surface.Matter16, Extensions: surface.NewExtensions(termsRow)}
 	n := newNode(t, cfg)
 	if n.Root().GeneralCommissioning.TermsAndConditions() == nil {
 		t.Fatal("the enabled row serves no terms")
@@ -142,7 +142,7 @@ func TestNodeTermsAndConditionsPersistence(t *testing.T) {
 	db := openDB(t, filepath.Join(t.TempDir(), "tc.db"))
 	cfg := minimalConfig(db)
 	cfg.Commissioning.TermsAndConditions = &node.TermsAndConditions{Version: 1, Acknowledgements: 1}
-	cfg.Surface = surface.Policies{Extensions: surface.NewExtensions(termsRow)}
+	cfg.Surface = surface.Policies{Version: surface.Matter16, Extensions: surface.NewExtensions(termsRow)}
 	n := newNode(t, cfg)
 	gc := n.Root().GeneralCommissioning
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})

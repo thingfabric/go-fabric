@@ -20,6 +20,7 @@ import (
 	opcreds "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -110,7 +111,7 @@ type exitFixture struct {
 
 func newExitFixture(t *testing.T) *exitFixture {
 	t.Helper()
-	fx := &exitFixture{adminFixture: newAdminFixture(t, AdministratorConfig{}), fabric: 3, endpoint: 1}
+	fx := &exitFixture{adminFixture: newAdminFixture(t, AdministratorConfig{Version: versiontest.Profile()}), fabric: 3, endpoint: 1}
 	fx.reach = &recordingReach{fakeReach: &fakeReach{f: fx.f, adminIndex: 3}}
 	fx.records = []store.FabricRecord{fx.f.record()}
 	return fx

@@ -70,7 +70,7 @@ var aroundStorePaths = map[string]struct {
 // handler stores through a Set, which is classified).
 var aroundStoreNotStoring = []string{
 	"Server.Accepts", "Server.Begin", "Server.CheckConformance", "Server.CheckRequest", "Server.CheckSet",
-	"Server.CheckValue", "Server.Context", "Server.Definition", "Server.EmitEvent", "Server.Emits",
+	"Server.CheckEvent", "Server.CheckValue", "Server.Context", "Server.Definition", "Server.EmitEvent", "Server.Emits",
 	"Server.EnumSupported", "Server.EventPriority", "Server.FeatureMap", "Server.Handle", "Server.Handles",
 	"Server.HasFeature", "Server.IsTimed", "Server.MarkChanged", "Server.MarkQuietChanged", "Server.MatterClose",
 	"Server.MatterDataVersion", "Server.MatterDescribe", "Server.MatterInvoke", "Server.MatterRead",

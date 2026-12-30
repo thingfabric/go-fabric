@@ -26,6 +26,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -82,7 +83,7 @@ func TestSessionManagerEstablishing(t *testing.T) {
 	t.Parallel()
 	t.Run("does not establish a session that is closing", func(t *testing.T) {
 		t.Parallel()
-		m, _, _ := newTestManager(t, Config{})
+		m, _, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		establishing, _ := newResponderSession(t, m, 0x0101, true)
 		release := holdClosing(t, m, establishing)
 		defer release()
@@ -100,7 +101,7 @@ func TestSessionManagerEstablishing(t *testing.T) {
 		// fifth established one makes the new one the sixth, so its
 		// establishment evicts exactly one, and a second completion no
 		// further one.
-		m, _, clock := newTestManager(t, Config{})
+		m, _, clock := newTestManager(t, Config{Version: versiontest.Profile()})
 		older := make([]*Session, 0, maxSessionsPerPeer)
 		for i := range maxSessionsPerPeer {
 			s, _ := newResponderSession(t, m, 0x0110+uint16(i), false)
@@ -125,7 +126,7 @@ func TestSessionManagerEstablishing(t *testing.T) {
 	})
 	t.Run("lists an establishing session in sessions only once it is established", func(t *testing.T) {
 		t.Parallel()
-		m, _, _ := newTestManager(t, Config{})
+		m, _, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		establishing, _ := newResponderSession(t, m, 0x0121, true)
 		if !establishing.establishing.Load() {
 			t.Fatal("not establishing")
@@ -140,7 +141,7 @@ func TestSessionManagerEstablishing(t *testing.T) {
 	})
 	t.Run("never lists a session whose handshake fails", func(t *testing.T) {
 		t.Parallel()
-		m, _, _ := newTestManager(t, Config{})
+		m, _, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		establishing, _ := newResponderSession(t, m, 0x0131, true)
 		establishing.Close()
 		if establishing.completeEstablishment() {
@@ -152,7 +153,7 @@ func TestSessionManagerEstablishing(t *testing.T) {
 	})
 	t.Run("reports an established session that is closing as established", func(t *testing.T) {
 		t.Parallel()
-		m, _, _ := newTestManager(t, Config{})
+		m, _, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		established, _ := newResponderSession(t, m, 0x0141, false)
 		release := holdClosing(t, m, established)
 		defer release()
@@ -162,7 +163,7 @@ func TestSessionManagerEstablishing(t *testing.T) {
 	})
 	t.Run("neither counts nor evicts an establishing session for the per-peer cap", func(t *testing.T) {
 		t.Parallel()
-		m, _, clock := newTestManager(t, Config{})
+		m, _, clock := newTestManager(t, Config{Version: versiontest.Profile()})
 		sessions := make([]*Session, 0, 6)
 		for i := range 3 {
 			clock.Advance(time.Second)
@@ -202,7 +203,7 @@ func TestSessionManagerPeerLossByRegistrationOrder(t *testing.T) {
 	cause := errors.New("test: unresponsive")
 	t.Run("keeps the session given to peer shutdown and every session registered after it", func(t *testing.T) {
 		t.Parallel()
-		m, _, _ := newTestManager(t, Config{})
+		m, _, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		older := newFabricSession(t, m, 0x0201)
 		kept := newFabricSession(t, m, 0x0202)
 		newer := newFabricSession(t, m, 0x0203)
@@ -219,7 +220,7 @@ func TestSessionManagerPeerLossByRegistrationOrder(t *testing.T) {
 		// A Go session is created and registered in one step; the case
 		// holds by meaning as a session registered after the count at the
 		// same instant: its creation time does not decide.
-		m, _, _ := newTestManager(t, Config{})
+		m, _, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		lost := newFabricSession(t, m, 0x0211)
 		registeredBefore := m.registrations.Load()
 		later := newFabricSession(t, m, 0x0212)
@@ -235,7 +236,7 @@ func TestSessionManagerPeerLossByRegistrationOrder(t *testing.T) {
 		t.Parallel()
 		var m *Manager
 		var registeredDuringLoss *Session
-		m, _, _ = newTestManager(t, Config{PeerLost: func(*Session, error) {
+		m, _, _ = newTestManager(t, Config{Version: versiontest.Profile(), PeerLost: func(*Session, error) {
 			if registeredDuringLoss == nil {
 				registeredDuringLoss = newFabricSession(t, m, 0x0222)
 			}
@@ -248,7 +249,7 @@ func TestSessionManagerPeerLossByRegistrationOrder(t *testing.T) {
 	})
 	t.Run("keeps the session given to peer shutdown and the newer ones", func(t *testing.T) {
 		t.Parallel()
-		m, _, clock := newTestManager(t, Config{})
+		m, _, clock := newTestManager(t, Config{Version: versiontest.Profile()})
 		older := newFabricSession(t, m, 0x0231)
 		clock.Advance(time.Second)
 		kept := newFabricSession(t, m, 0x0232)
@@ -259,9 +260,9 @@ func TestSessionManagerPeerLossByRegistrationOrder(t *testing.T) {
 	})
 	t.Run("treats a session that never registered as keeping nothing", func(t *testing.T) {
 		t.Parallel()
-		m, _, _ := newTestManager(t, Config{})
+		m, _, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		registered := newFabricSession(t, m, 0x0241)
-		other, _, _ := newTestManager(t, Config{})
+		other, _, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		unregistered := newFabricSession(t, other, 0x0242)
 		m.HandlePeerLossBefore(responderPeer, cause, unregistered)
 		if !registered.IsPeerLost() {
@@ -274,7 +275,7 @@ func TestSessionManagerPeerLossByRegistrationOrder(t *testing.T) {
 // established responder session and its establishing one.
 func sessionViews(t *testing.T) (m *Manager, conn *fakeConn, established, establishing *Session, p *securePeer) {
 	t.Helper()
-	m, conn, _ = newTestManager(t, Config{})
+	m, conn, _ = newTestManager(t, Config{Version: versiontest.Profile()})
 	establishing, p = newResponderSession(t, m, 0x0301, true)
 	established, _ = newResponderSession(t, m, 0x0302, false)
 	return m, conn, established, establishing, p
@@ -391,7 +392,7 @@ func TestFabricSessionsForPeer(t *testing.T) {
 		// among them, as it is in matter.js's fabric session set
 		// (NodeSession.ts:173, Fabric.ts:493-497 at 2fc8945be), and it is
 		// then never established.
-		m, _, _ := newTestManager(t, Config{})
+		m, _, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		establishing, _ := newResponderSession(t, m, 0x0401, true)
 		for _, s := range m.SessionsFor(responderPeer) {
 			m.CloseSession(context.Background(), s)

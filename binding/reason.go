@@ -39,27 +39,27 @@ const (
 // its four cases. unbindable are the endpoint's clients the entry names but a
 // binding never directs; cluster names come from the schema, as matter.js's
 // from its model.
-func ignoredEntryReason(sourceEndpoint datatype.EndpointNumber, filterCluster datatype.ClusterID, hasFilter bool, unbindable []datatype.ClusterID) string {
+func ignoredEntryReason(version *schema.VersionProfile, sourceEndpoint datatype.EndpointNumber, filterCluster datatype.ClusterID, hasFilter bool, unbindable []datatype.ClusterID) string {
 	if len(unbindable) == 1 {
-		return fmt.Sprintf("Binding entry ignored: a binding does not direct the %s client", clusterName(unbindable[0]))
+		return fmt.Sprintf("Binding entry ignored: a binding does not direct the %s client", clusterName(version, unbindable[0]))
 	}
 	if len(unbindable) > 0 {
 		names := make([]string, 0, len(unbindable))
 		for _, c := range unbindable {
-			names = append(names, clusterName(c))
+			names = append(names, clusterName(version, c))
 		}
 		return fmt.Sprintf("Binding entry ignored: the clients %s choose their peers without one", strings.Join(names, ", "))
 	}
 	if !hasFilter {
 		return fmt.Sprintf("Binding entry ignored: endpoint %d declares no client", sourceEndpoint)
 	}
-	return fmt.Sprintf("Binding entry ignored: no %s client on endpoint %d", clusterName(filterCluster), sourceEndpoint)
+	return fmt.Sprintf("Binding entry ignored: no %s client on endpoint %d", clusterName(version, filterCluster), sourceEndpoint)
 }
 
 // clusterName is the cluster's model name, else its id as matter.js prints
 // it (`0x${id.toString(16)}`, BindingManager.ts:718).
-func clusterName(id datatype.ClusterID) string {
-	if n, ok := schema.ClusterName(id); ok {
+func clusterName(version *schema.VersionProfile, id datatype.ClusterID) string {
+	if n, ok := version.ClusterName(id); ok {
 		return n
 	}
 	return "0x" + strconv.FormatUint(uint64(id), 16)

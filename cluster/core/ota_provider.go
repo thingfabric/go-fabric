@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/clock"
@@ -29,6 +30,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/caseauth"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 )
 
 // OTAProvider is the OTA Software Update Provider (0x0029): it answers an
@@ -49,6 +51,10 @@ import (
 // peer's BasicInformation validation of SoftwareUpdateManager.updateExistsFor
 // are the image source's to do, or not.
 type OTAProvider struct {
+	// inst is the definition of the version the server is built at, bound to
+	// what it serves.
+	inst *specserver.Elements
+
 	*specserver.Server
 
 	cfg     OTAProviderConfig
@@ -181,6 +187,9 @@ func (s OTAUpdateStatus) String() string {
 
 // OTAProviderConfig configures [NewOTAProvider].
 type OTAProviderConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// ImageSource is the host's image catalogue; mandatory.
 	ImageSource OTAImageSource
 	// Consent asks the user; nil declines what needs a consent.
@@ -292,10 +301,17 @@ var errOTAManagerHooks = errors.New("core: OTA provider with a Manager takes no 
 
 // otaProviderInst is the definition the provider serves: no attribute but
 // the globals, the three commands and their responses.
-var otaProviderInst = mustInstance(provdef.Definition, specserver.Selection{})
+var otaProviderInst = derived(provdef.Definition, specserver.Selection{})
 
 // NewOTAProvider builds the provider.
 func NewOTAProvider(cfg OTAProviderConfig) (*OTAProvider, error) {
+	if err := versiondef.Check(cfg.Version, "core.OTAProviderConfig"); err != nil {
+		return nil, err
+	}
+	inst, err := otaProviderInst.At(cfg.Version)
+	if err != nil {
+		return nil, err
+	}
 	if cfg.ImageSource == nil {
 		return nil, ErrNoImageSource
 	}
@@ -320,8 +336,8 @@ func NewOTAProvider(cfg OTAProviderConfig) (*OTAProvider, error) {
 			Clock: cfg.Clock, Logger: cfg.Logger,
 		})
 	}
-	p := &OTAProvider{cfg: cfg, mgr: mgr, logger: logger, storage: &otaImageStorage{source: cfg.ImageSource}}
-	srv, err := specserver.New(provdef.Definition, specserver.Selection{}, specserver.Config{Handlers: map[datatype.CommandID]specserver.CommandHandler{
+	p := &OTAProvider{inst: inst, cfg: cfg, mgr: mgr, logger: logger, storage: &otaImageStorage{source: cfg.ImageSource}}
+	srv, err := specserver.New(provdef.Definition(cfg.Version), specserver.Selection{}, specserver.Config{Handlers: map[datatype.CommandID]specserver.CommandHandler{
 		provdef.CmdQueryImage: func(ctx context.Context, fields any) (any, error) {
 			req, err := fieldsAs[provdef.QueryImageRequest](fields)
 			if err != nil {
@@ -883,6 +899,6 @@ func (p *OTAProvider) MatterHeldFabrics() []datatype.FabricIndex {
 
 // MatterDescribe implements [contract.ClusterServer].
 func (p *OTAProvider) MatterDescribe() contract.ClusterDescription {
-	d := otaProviderInst.MatterDescribe()
+	d := p.inst.MatterDescribe()
 	return d
 }

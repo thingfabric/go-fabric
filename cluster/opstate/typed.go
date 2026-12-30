@@ -158,8 +158,8 @@ func (s *Server) Handle(cmdID datatype.CommandID, fn specserver.CommandHandler) 
 // [Server.SetOperationalError] on its own; emitted here it changes no
 // attribute. The emitter gets ctx.
 func (s *Server) emit(ctx context.Context, endpoint datatype.EndpointNumber, eventID datatype.EventID, data any) error {
-	if !s.inst.Emits(eventID) {
-		return fmt.Errorf("%w: %s event 0x%02X", specserver.ErrNotEmitted, s.v.def.Name, eventID)
+	if err := s.inst.CheckEvent(eventID, data); err != nil {
+		return err
 	}
 	if eventID == opdef.EventOperationCompletion {
 		if ev, ok := decode[opdef.OperationCompletionEvent](data); ok && !s.v.validError(ErrorID(ev.CompletionErrorCode)) {

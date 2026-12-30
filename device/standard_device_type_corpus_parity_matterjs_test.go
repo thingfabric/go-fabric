@@ -45,6 +45,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // standardDeviceTypeNames is STANDARD_DEVICE_TYPE_NAMES
@@ -152,14 +154,14 @@ func devicegenExcluded(t *testing.T) map[string]string {
 // (StandardDeviceTypeCorpusTest.ts:378-384, FeatureSelectionViolations of
 // the behavior's own selection, none).
 func needsFeatureSelection(clusterID datatype.ClusterID) bool {
-	def := spec.Lookup(clusterID)
+	def := spec.DefinitionsOf(versiontest.Profile()).Cluster(clusterID)
 	return def == nil || spec.CheckFeatures(def, 0) != nil
 }
 
 func TestStandardDeviceTypeCorpusParityMatterJS(t *testing.T) {
 	excluded := devicegenExcluded(t)
 	committed := map[string]*Type{}
-	for _, ty := range Types() {
+	for _, ty := range Types(versiontest.Profile()) {
 		committed[ty.Name] = ty
 	}
 
@@ -194,7 +196,7 @@ func TestStandardDeviceTypeCorpusParityMatterJS(t *testing.T) {
 		// validator refuses the endpoint, a warn-mode one reports it. With the
 		// tags matter.js's fixture gives it (ClosureTag.Door) nothing is owed.
 		t.Run("refuses a Closure endpoint without the tags its Descriptor TagList requires", func(t *testing.T) {
-			bare, err := newWith(ClosureType(), Options{StableKey: endpoint.StringKey("test:bare"), Name: "bare"}, testWith(t, "Closure")...)
+			bare, err := newWith(ClosureType(versiontest.Profile()), Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("test:bare"), Name: "bare"}, testWith(t, "Closure")...)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -216,7 +218,7 @@ func TestStandardDeviceTypeCorpusParityMatterJS(t *testing.T) {
 				t.Errorf("warn-mode validation refused: %v", err)
 			}
 
-			tagged, err := newWith(ClosureType(), Options{StableKey: endpoint.StringKey("test:tagged"), Name: "tagged", Tags: []SemanticTag{closureDoorTag}}, testWith(t, "Closure")...)
+			tagged, err := newWith(ClosureType(versiontest.Profile()), Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("test:tagged"), Name: "tagged", Tags: []SemanticTag{closureDoorTag}}, testWith(t, "Closure")...)
 			if err != nil {
 				t.Fatal(err)
 			}

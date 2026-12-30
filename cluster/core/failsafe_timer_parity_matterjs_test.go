@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 
@@ -46,6 +47,7 @@ func newFailsafeTimerFixture(t *testing.T, maxSeconds, cumulativeSeconds uint16)
 		expired: make(chan uint8, 4),
 	}
 	f.gc = newGencomm(t, core.GeneralCommissioningConfig{
+		Version:                      versiontest.Profile(),
 		LocationCapability:           gencommdef.RegulatoryLocationTypeIndoor,
 		FailSafeExpiryLengthSeconds:  maxSeconds,
 		MaxCumulativeFailsafeSeconds: cumulativeSeconds,

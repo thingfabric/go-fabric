@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/link"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/route"
@@ -86,7 +87,7 @@ func (p *listPeer) serve(ctx context.Context, x *exchange.Exchange, opcode uint8
 			res.Responses = append(res.Responses, im.AttributeStatus{Path: w.Path})
 		}
 		p.mu.Unlock()
-		res.MarshalTLV(enc)
+		res.MarshalTLV(enc, versiontest.IM())
 		answer, more = im.OpcodeWriteResponse, req.MoreChunkedMessages
 	} else {
 		req, err := im.UnmarshalReadRequestTLV(tlv.NewDecoder(payload))
@@ -104,7 +105,7 @@ func (p *listPeer) serve(ctx context.Context, x *exchange.Exchange, opcode uint8
 			}
 			data.Reports = append(data.Reports, im.AttributeReport{Path: a, DataVersion: p.version, Value: im.AttributeValue{Value: list}})
 		}
-		data.MarshalTLV(enc, wire.AttributeValueWriter)
+		data.MarshalTLV(enc, versiontest.IM(), wire.AttributeValueWriter)
 	}
 	b, err := enc.Bytes()
 	if err != nil {
@@ -132,7 +133,7 @@ func (p *listPeer) connect(t *testing.T, id datatype.NodeID) *client.Node {
 		return route.FromUDPAddr(&net.UDPAddr{IP: net.ParseIP("fd00::1"), Port: 5540 + side})
 	}
 	for side := range managers {
-		m, err := exchange.NewManager(crossConn{to: func() *exchange.Manager { return managers[1-side] }, from: addr(side)}, exchange.Config{})
+		m, err := exchange.NewManager(crossConn{to: func() *exchange.Manager { return managers[1-side] }, from: addr(side)}, exchange.Config{Version: versiontest.Profile()})
 		if err != nil {
 			t.Fatal(err)
 		}

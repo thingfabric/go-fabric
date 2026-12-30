@@ -249,9 +249,11 @@ func f() {
 // corrected, or the sentence. The citations that name no construct are held
 // at their count, exactly in both directions: a new citation names what its
 // lines show, and one that gains a name lowers the count in the same commit.
+// A citation a generated definition carries as a value (Relaxed) counts once for
+// each Matter version whose definition is written out.
 const (
 	citecheckConstructRatchet    = 0
-	citecheckNamesNothingInCode  = 5674
+	citecheckNamesNothingInCode  = 5685
 	citecheckNamesNothingInTests = 3228
 	citecheckNamesNothingInDocs  = 770
 )

@@ -15,7 +15,9 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 var _ = spec.Register
@@ -24,43 +26,51 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	spectest.CheckDefinition(t, Definition)
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckDefinition(t, p, Definition(p))
+	}
 }
 
 // TestConstantsMatchTheDefinition holds the generated constants
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckFeatures[uint32](t, Definition)
-	spectest.CheckEnum[ActionErrorEnum](t, ActionErrorEnumDef, ActionErrorUnknown, ActionErrorInterrupted)
-	spectest.CheckEnum[ActionStateEnum](t, ActionStateEnumDef, ActionStateInactive, ActionStateActive, ActionStatePaused, ActionStateDisabled)
-	spectest.CheckEnum[ActionTypeEnum](t, ActionTypeEnumDef, ActionTypeOther, ActionTypeScene, ActionTypeSequence, ActionTypeAutomation, ActionTypeException, ActionTypeNotification, ActionTypeAlarm)
-	spectest.CheckBitmap[CommandBits](t, CommandBitsDef, CommandBitsInstantAction, CommandBitsInstantActionWithTransition, CommandBitsStartAction, CommandBitsStartActionWithDuration, CommandBitsStopAction, CommandBitsPauseAction, CommandBitsPauseActionWithDuration, CommandBitsResumeAction, CommandBitsEnableAction, CommandBitsEnableActionWithDuration, CommandBitsDisableAction, CommandBitsDisableActionWithDuration)
-	spectest.CheckEnum[EndpointListTypeEnum](t, EndpointListTypeEnumDef, EndpointListTypeOther, EndpointListTypeRoom, EndpointListTypeZone)
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckFeatures[uint32](t, Definition(p))
+		spectest.CheckEnum[ActionErrorEnum](t, ActionErrorEnumDef(p), ActionErrorUnknown, ActionErrorInterrupted)
+		spectest.CheckEnum[ActionStateEnum](t, ActionStateEnumDef(p), ActionStateInactive, ActionStateActive, ActionStatePaused, ActionStateDisabled)
+		spectest.CheckStruct[ActionStruct](t, ActionStructDef(p))
+		spectest.CheckEnum[ActionTypeEnum](t, ActionTypeEnumDef(p), ActionTypeOther, ActionTypeScene, ActionTypeSequence, ActionTypeAutomation, ActionTypeException, ActionTypeNotification, ActionTypeAlarm)
+		spectest.CheckBitmap[CommandBits](t, CommandBitsDef(p), CommandBitsInstantAction, CommandBitsInstantActionWithTransition, CommandBitsStartAction, CommandBitsStartActionWithDuration, CommandBitsStopAction, CommandBitsPauseAction, CommandBitsPauseActionWithDuration, CommandBitsResumeAction, CommandBitsEnableAction, CommandBitsEnableActionWithDuration, CommandBitsDisableAction, CommandBitsDisableActionWithDuration)
+		spectest.CheckStruct[EndpointListStruct](t, EndpointListStructDef(p))
+		spectest.CheckEnum[EndpointListTypeEnum](t, EndpointListTypeEnumDef(p), EndpointListTypeOther, EndpointListTypeRoom, EndpointListTypeZone)
+	}
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	spectest.RoundTrip(t, ActionStruct{ActionId: uint16(1), Name: "x", Type: ActionTypeEnum(0), EndpointListId: uint16(1), SupportedCommands: CommandBits(1 << 0), State: ActionStateEnum(0)}, spec.DecodeStruct[ActionStruct])
-	spectest.RoundTrip(t, EndpointListStruct{EndpointListId: uint16(1), Name: "x", Type: EndpointListTypeEnum(0), Endpoints: []datatype.EndpointNumber{datatype.EndpointNumber(1)}}, spec.DecodeStruct[EndpointListStruct])
-	spectest.RoundTripCommand(t, Definition, CmdInstantAction, spec.Request, InstantActionRequest{ActionId: uint16(1), InvokeId: spectest.Ptr(uint32(1))})
-	spectest.RoundTripCommand(t, Definition, CmdInstantActionWithTransition, spec.Request, InstantActionWithTransitionRequest{ActionId: uint16(1), InvokeId: spectest.Ptr(uint32(1)), TransitionTime: uint16(1)})
-	spectest.RoundTripCommand(t, Definition, CmdStartAction, spec.Request, StartActionRequest{ActionId: uint16(1), InvokeId: spectest.Ptr(uint32(1))})
-	spectest.RoundTripCommand(t, Definition, CmdStartActionWithDuration, spec.Request, StartActionWithDurationRequest{ActionId: uint16(1), InvokeId: spectest.Ptr(uint32(1)), Duration: uint32(1)})
-	spectest.RoundTripCommand(t, Definition, CmdStopAction, spec.Request, StopActionRequest{ActionId: uint16(1), InvokeId: spectest.Ptr(uint32(1))})
-	spectest.RoundTripCommand(t, Definition, CmdPauseAction, spec.Request, PauseActionRequest{ActionId: uint16(1), InvokeId: spectest.Ptr(uint32(1))})
-	spectest.RoundTripCommand(t, Definition, CmdPauseActionWithDuration, spec.Request, PauseActionWithDurationRequest{ActionId: uint16(1), InvokeId: spectest.Ptr(uint32(1)), Duration: uint32(1)})
-	spectest.RoundTripCommand(t, Definition, CmdResumeAction, spec.Request, ResumeActionRequest{ActionId: uint16(1), InvokeId: spectest.Ptr(uint32(1))})
-	spectest.RoundTripCommand(t, Definition, CmdEnableAction, spec.Request, EnableActionRequest{ActionId: uint16(1), InvokeId: spectest.Ptr(uint32(1))})
-	spectest.RoundTripCommand(t, Definition, CmdEnableActionWithDuration, spec.Request, EnableActionWithDurationRequest{ActionId: uint16(1), InvokeId: spectest.Ptr(uint32(1)), Duration: uint32(1)})
-	spectest.RoundTripCommand(t, Definition, CmdDisableAction, spec.Request, DisableActionRequest{ActionId: uint16(1), InvokeId: spectest.Ptr(uint32(1))})
-	spectest.RoundTripCommand(t, Definition, CmdDisableActionWithDuration, spec.Request, DisableActionWithDurationRequest{ActionId: uint16(1), InvokeId: spectest.Ptr(uint32(1)), Duration: uint32(1)})
-	spectest.RoundTripEvent(t, Definition, EventStateChanged, StateChangedEvent{ActionId: uint16(1), InvokeId: uint32(1), NewState: ActionStateEnum(0)})
-	spectest.RoundTripEvent(t, Definition, EventActionFailed, ActionFailedEvent{ActionId: uint16(1), InvokeId: uint32(1), NewState: ActionStateEnum(0), Error: ActionErrorEnum(0)})
-	spectest.RoundTripAttribute(t, Definition, AttrActionList, spec.List[ActionStruct]([]ActionStruct{ActionStruct{ActionId: uint16(1), Name: "x", Type: ActionTypeEnum(0), EndpointListId: uint16(1), SupportedCommands: CommandBits(1 << 0), State: ActionStateEnum(0)}}))
-	spectest.RoundTripAttribute(t, Definition, AttrEndpointLists, spec.List[EndpointListStruct]([]EndpointListStruct{EndpointListStruct{EndpointListId: uint16(1), Name: "x", Type: EndpointListTypeEnum(0), Endpoints: []datatype.EndpointNumber{datatype.EndpointNumber(1)}}}))
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.RoundTrip(t, ActionStruct{ActionId: uint16(1), Name: "x", Type: ActionTypeEnum(0), EndpointListId: uint16(1), SupportedCommands: CommandBits(1 << 0), State: ActionStateEnum(0)}, spec.DecodeStruct[ActionStruct])
+		spectest.RoundTrip(t, EndpointListStruct{EndpointListId: uint16(1), Name: "x", Type: EndpointListTypeEnum(0), Endpoints: []datatype.EndpointNumber{datatype.EndpointNumber(1)}}, spec.DecodeStruct[EndpointListStruct])
+		spectest.RoundTripCommand(t, Definition(p), CmdInstantAction, spec.Request, InstantActionRequest{ActionId: uint16(1), InvokeId: spectest.Ptr(uint32(1))})
+		spectest.RoundTripCommand(t, Definition(p), CmdInstantActionWithTransition, spec.Request, InstantActionWithTransitionRequest{ActionId: uint16(1), InvokeId: spectest.Ptr(uint32(1)), TransitionTime: uint16(1)})
+		spectest.RoundTripCommand(t, Definition(p), CmdStartAction, spec.Request, StartActionRequest{ActionId: uint16(1), InvokeId: spectest.Ptr(uint32(1))})
+		spectest.RoundTripCommand(t, Definition(p), CmdStartActionWithDuration, spec.Request, StartActionWithDurationRequest{ActionId: uint16(1), InvokeId: spectest.Ptr(uint32(1)), Duration: uint32(1)})
+		spectest.RoundTripCommand(t, Definition(p), CmdStopAction, spec.Request, StopActionRequest{ActionId: uint16(1), InvokeId: spectest.Ptr(uint32(1))})
+		spectest.RoundTripCommand(t, Definition(p), CmdPauseAction, spec.Request, PauseActionRequest{ActionId: uint16(1), InvokeId: spectest.Ptr(uint32(1))})
+		spectest.RoundTripCommand(t, Definition(p), CmdPauseActionWithDuration, spec.Request, PauseActionWithDurationRequest{ActionId: uint16(1), InvokeId: spectest.Ptr(uint32(1)), Duration: uint32(1)})
+		spectest.RoundTripCommand(t, Definition(p), CmdResumeAction, spec.Request, ResumeActionRequest{ActionId: uint16(1), InvokeId: spectest.Ptr(uint32(1))})
+		spectest.RoundTripCommand(t, Definition(p), CmdEnableAction, spec.Request, EnableActionRequest{ActionId: uint16(1), InvokeId: spectest.Ptr(uint32(1))})
+		spectest.RoundTripCommand(t, Definition(p), CmdEnableActionWithDuration, spec.Request, EnableActionWithDurationRequest{ActionId: uint16(1), InvokeId: spectest.Ptr(uint32(1)), Duration: uint32(1)})
+		spectest.RoundTripCommand(t, Definition(p), CmdDisableAction, spec.Request, DisableActionRequest{ActionId: uint16(1), InvokeId: spectest.Ptr(uint32(1))})
+		spectest.RoundTripCommand(t, Definition(p), CmdDisableActionWithDuration, spec.Request, DisableActionWithDurationRequest{ActionId: uint16(1), InvokeId: spectest.Ptr(uint32(1)), Duration: uint32(1)})
+		spectest.RoundTripEvent(t, Definition(p), EventStateChanged, StateChangedEvent{ActionId: uint16(1), InvokeId: uint32(1), NewState: ActionStateEnum(0)})
+		spectest.RoundTripEvent(t, Definition(p), EventActionFailed, ActionFailedEvent{ActionId: uint16(1), InvokeId: uint32(1), NewState: ActionStateEnum(0), Error: ActionErrorEnum(0)})
+		spectest.RoundTripAttribute(t, Definition(p), AttrActionList, spec.List[ActionStruct]([]ActionStruct{ActionStruct{ActionId: uint16(1), Name: "x", Type: ActionTypeEnum(0), EndpointListId: uint16(1), SupportedCommands: CommandBits(1 << 0), State: ActionStateEnum(0)}}))
+		spectest.RoundTripAttribute(t, Definition(p), AttrEndpointLists, spec.List[EndpointListStruct]([]EndpointListStruct{EndpointListStruct{EndpointListId: uint16(1), Name: "x", Type: EndpointListTypeEnum(0), Endpoints: []datatype.EndpointNumber{datatype.EndpointNumber(1)}}}))
+	}
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -94,7 +104,7 @@ func TestTypedServer(t *testing.T) {
 	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
 		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
-	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +113,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("the typed server does not hold its server")
 	}
 	// A server of another cluster is refused, never typed as this one.
-	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +144,7 @@ func TestTypedServer(t *testing.T) {
 	stored := sample.AttributeValues()
 	var device State
 	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
-	peer, absent := StateFrom(spectest.WireValues(t, stored))
+	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.7")), stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
 	// FromAttributeValues reads but does not store fails here.

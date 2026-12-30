@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
@@ -25,7 +26,7 @@ import (
 // definition states no default absent.
 func TestServerDefaults(t *testing.T) {
 	t.Parallel()
-	temp, err := specserver.New(temperaturemeasurement.Definition, specserver.Selection{Attributes: []datatype.AttributeID{temperaturemeasurement.AttrTolerance}}, specserver.Config{})
+	temp, err := specserver.New(temperaturemeasurement.Definition(versiontest.Profile()), specserver.Selection{Attributes: []datatype.AttributeID{temperaturemeasurement.AttrTolerance}}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,14 +36,14 @@ func TestServerDefaults(t *testing.T) {
 	if v, ok := temp.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), temperaturemeasurement.AttrMeasuredValue); ok {
 		t.Errorf("MeasuredValue states no default, got %#v", v)
 	}
-	smoke, err := specserver.New(smokecoalarm.Definition, specserver.Selection{Features: uint32(smokecoalarm.FeatureSmokeAlarm), Attributes: []datatype.AttributeID{smokecoalarm.AttrUnmounted}}, specserver.Config{})
+	smoke, err := specserver.New(smokecoalarm.Definition(versiontest.Profile()), specserver.Selection{Features: uint32(smokecoalarm.FeatureSmokeAlarm), Attributes: []datatype.AttributeID{smokecoalarm.AttrUnmounted}}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if v, ok := smoke.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), smokecoalarm.AttrUnmounted); !ok || v != false {
 		t.Errorf("Unmounted %#v (%v)", v, ok)
 	}
-	if _, err := specserver.New(icdmanagement.Definition, specserver.Selection{}, specserver.Config{}); err != nil {
+	if _, err := specserver.New(icdmanagement.Definition(versiontest.Profile()), specserver.Selection{}, specserver.Config{}); err != nil {
 		t.Errorf("an unserved fabric-scoped attribute does not matter: %v", err)
 	}
 }

@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package softwarediagnostics
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0034
 	Name                         = "SoftwareDiagnostics"
-	Revision  uint16             = 1
 )
 
 // Attribute ids.
@@ -126,14 +126,18 @@ func (v ThreadMetricsStruct) Clone() ThreadMetricsStruct {
 	return c
 }
 
-// ThreadMetricsStructDef describes ThreadMetricsStruct.
-var ThreadMetricsStructDef = &spec.Struct{Name: "ThreadMetricsStruct", Fields: []spec.Field{
+var defThreadMetricsStruct = &spec.Struct{Name: "ThreadMetricsStruct", Fields: []spec.Field{
 	{ID: 0, Name: "Id", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}}},
 	{ID: 2, Name: "StackFreeCurrent", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{ID: 3, Name: "StackFreeMinimum", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{ID: 4, Name: "StackSize", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
+
+// ThreadMetricsStructDef describes ThreadMetricsStruct in the Matter version of p.
+func ThreadMetricsStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defThreadMetricsStruct, defThreadMetricsStruct)
+}
 
 // ResetWatermarksRequest is the ResetWatermarks command payload.
 type ResetWatermarksRequest struct{}
@@ -221,16 +225,15 @@ func decodeAttrThreadMetrics(n spec.Node) (any, error) {
 	return spec.List[ThreadMetricsStruct](v), err
 }
 
-// Definition is the SoftwareDiagnostics cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 1,
 	Features: []spec.Feature{
 		{Name: "WTRMRK", Title: "Watermarks", Bit: 0, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrThreadMetrics, Name: "ThreadMetrics",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ThreadMetricsStruct", Kind: spec.KindStruct, Struct: ThreadMetricsStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ThreadMetricsStruct", Kind: spec.KindStruct, Struct: defThreadMetricsStruct}}},
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
@@ -283,4 +286,19 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the SoftwareDiagnostics cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		at = atV1_6
+	case "1.7":
+		at = atV1_7
+	}
+	return at
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

@@ -24,6 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // linkSite is a fabrictest site with two device nodes on one controller:
@@ -59,15 +60,15 @@ func newLinkSiteOf(t *testing.T, second bool) *linkSite {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	t.Cleanup(cancel)
-	sw, err := device.NewOnOffLightSwitch(ctx, device.Options{StableKey: device.StringKey("switch"), Name: "switch"})
+	sw, err := device.NewOnOffLightSwitch(ctx, device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("switch"), Name: "switch"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	sw2, err := device.NewOnOffLightSwitch(ctx, device.Options{StableKey: device.StringKey("switch2"), Name: "switch2"})
+	sw2, err := device.NewOnOffLightSwitch(ctx, device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("switch2"), Name: "switch2"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	lt, err := device.NewOnOffLight(ctx, device.Options{StableKey: device.StringKey("light"), Name: "light"})
+	lt, err := device.NewOnOffLight(ctx, device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("light"), Name: "light"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,11 +95,11 @@ func newLinkSiteOf(t *testing.T, second bool) *linkSite {
 	s.light = link.Endpoint{Node: s.ltID, Endpoint: s.ltEP}
 	s.nodes = map[datatype.NodeID]*client.Node{s.swID: s.sw, s.ltID: s.lt}
 	if second {
-		lt2, err := device.NewOnOffLight(ctx, device.Options{StableKey: device.StringKey("light2"), Name: "light2"})
+		lt2, err := device.NewOnOffLight(ctx, device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("light2"), Name: "light2"})
 		if err != nil {
 			t.Fatal(err)
 		}
-		sw3, err := device.NewOnOffLightSwitch(ctx, device.Options{StableKey: device.StringKey("switch3"), Name: "switch3"})
+		sw3, err := device.NewOnOffLightSwitch(ctx, device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("switch3"), Name: "switch3"})
 		if err != nil {
 			t.Fatal(err)
 		}

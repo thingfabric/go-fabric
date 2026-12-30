@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/light"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestIssue84_OneWritePerCommand: a command that moves two attributes
@@ -49,6 +50,7 @@ func TestIssue84_OneWritePerCommand(t *testing.T) {
 			t.Parallel()
 			start := light.ColorModeHueSaturation
 			srv := mustServer(light.New(light.Config{
+				Version:  versiontest.Profile(),
 				Features: ccdef.FeatureHueSaturation | ccdef.FeatureXy, InitialColorMode: &start,
 			}))
 			// The device's colour as observed: HS 127/127, which the XY

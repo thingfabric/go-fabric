@@ -26,6 +26,10 @@ const (
 var (
 	// ErrUnknownFeature: a FeatureMap bit the cluster does not define.
 	ErrUnknownFeature = errors.New("spec: unknown FeatureMap bits")
+	// ErrFeatureWithheld: a feature the Matter version has and the module does
+	// not serve ([Cluster].Withheld). It comes with ErrUnknownFeature: the
+	// definition has no such bit.
+	ErrFeatureWithheld = errors.New("spec: withheld feature")
 	// ErrFeatureSelection: the feature selection violates a feature's
 	// conformance ("O.a+" with none of its group, "X", "[LEV]" without
 	// LEV, a mandatory feature left out).
@@ -70,13 +74,19 @@ func Context(def *Cluster, features uint32) schema.FeatureContext {
 }
 
 // CheckFeatures checks a FeatureMap against the definition: every bit must
-// be a defined feature, and the selection must satisfy every feature's
+// be a defined feature (one the module withholds is refused with its reason,
+// [ErrFeatureWithheld]), and the selection must satisfy every feature's
 // conformance, as matter.js's FeatureSelectionErrors judges a selection
 // (packages/model/src/logic/cluster-variance/FeatureSelectionErrors.ts).
 // The combinations it refuses are those of matter.js
 // packages/model/src/logic/cluster-variance/IllegalFeatureCombinations.ts.
 func CheckFeatures(def *Cluster, features uint32) error {
 	if extra := features &^ def.FeatureMask(); extra != 0 {
+		for _, w := range def.Withheld {
+			if extra&w.Mask() != 0 {
+				return fmt.Errorf("%w (%w): %s %s: %s", ErrFeatureWithheld, ErrUnknownFeature, def.Name, w.Name, w.Reason)
+			}
+		}
 		return fmt.Errorf("%w: %s 0x%X", ErrUnknownFeature, def.Name, extra)
 	}
 	// Conditions on ClusterRevision are left out, as in matter.js's

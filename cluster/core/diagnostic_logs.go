@@ -22,6 +22,8 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // DiagnosticLogs implements the Matter DiagnosticLogs cluster (0x0032),
@@ -38,6 +40,10 @@ import (
 // comes from a [LogCollector] — chip's DiagnosticLogsProviderDelegate — or from
 // a [LogProvider], which hands the whole log over as one byte slice.
 type DiagnosticLogs struct {
+	// inst is the definition of the version the server is built at, bound to
+	// what it serves.
+	inst *specserver.Elements
+
 	// collector, bdx, bootEpoch, clock, utcClock and logger are
 	// [DiagnosticLogsConfig]'s, fixed at construction; utcClock nil
 	// stamps clock's time.
@@ -126,8 +132,7 @@ var ErrNoLogs = errors.New("core: no logs")
 // refused write, the request the bridge decodes and the response codec
 // come from it as well.
 const (
-	diaglogsClusterID       = diaglogsdef.ClusterID
-	diaglogsClusterRevision = diaglogsdef.Revision
+	diaglogsClusterID = diaglogsdef.ClusterID
 
 	// MatterDiagnosticLogsInlineCap is the largest LogContent a response
 	// carries: chip's kMaxLogContentSize
@@ -163,6 +168,9 @@ func matterEpochMicros(t time.Time) uint64 {
 
 // DiagnosticLogsConfig is a DiagnosticLogs server's configuration.
 type DiagnosticLogsConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Logger receives the server's diagnostics; nil is slog.Default().
 	Logger *slog.Logger
 	// Clock is the clock the log timestamps are read from; nil is
@@ -203,10 +211,18 @@ var ErrDiagnosticLogsConfig = errors.New("core: DiagnosticLogs takes a Provider 
 
 // NewDiagnosticLogs returns a DiagnosticLogs server with cfg.
 func NewDiagnosticLogs(cfg DiagnosticLogsConfig) (*DiagnosticLogs, error) {
+	if err := versiondef.Check(cfg.Version, "core.DiagnosticLogsConfig"); err != nil {
+		return nil, err
+	}
+	inst, err := diaglogsInst.At(cfg.Version)
+	if err != nil {
+		return nil, err
+	}
 	if cfg.Provider != nil && cfg.Collector != nil {
 		return nil, ErrDiagnosticLogsConfig
 	}
 	d := &DiagnosticLogs{
+		inst:  inst,
 		clock: clock.Or(cfg.Clock), logger: cfg.Logger, bootEpoch: cfg.BootEpoch,
 		collector: cfg.Collector, bdx: cfg.BDX, utcClock: cfg.UTCClock,
 	}
@@ -298,20 +314,20 @@ var (
 func (d *DiagnosticLogs) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case spec.AttrFeatureMap, spec.AttrClusterRevision:
-		return diaglogsInst.ReadGlobal(attrID)
+		return d.inst.ReadGlobal(attrID)
 	}
 	return nil, false
 }
 
 // MatterWrite always rejects — DiagnosticLogs has no writable attributes.
 func (d *DiagnosticLogs) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
-	_, err := diaglogsInst.ValidateWrite(attrID, value, nil)
+	_, err := d.inst.ValidateWrite(attrID, value, nil)
 	return nil, refusedWrite(fmt.Errorf("core: DiagnosticLogs is read-only (got attr 0x%04X)", attrID), err)
 }
 
 // diaglogsInst is the definition bound to what the server serves: no
 // attribute but the globals, RetrieveLogsRequest and its response.
-var diaglogsInst = mustInstance(diaglogsdef.Definition, specserver.Selection{})
+var diaglogsInst = derived(diaglogsdef.Definition, specserver.Selection{})
 
 // MatterInvoke implements RetrieveLogsRequest (DiagnosticLogsCluster.cpp:181-210): an intent or
 // protocol outside its enum is InvalidCommand (DiagnosticLogsCluster.cpp:194-197), the response
@@ -573,7 +589,7 @@ func (r *logReader) Read(p []byte) (int, error) {
 // The description's Reportable returns no attributes — nothing on this cluster
 // changes outside command flow.
 func (d *DiagnosticLogs) MatterDescribe() contract.ClusterDescription {
-	desc := diaglogsInst.MatterDescribe()
+	desc := d.inst.MatterDescribe()
 	desc.ID = diaglogsClusterID
 	desc.Attributes = nil
 	desc.Reportable = nil

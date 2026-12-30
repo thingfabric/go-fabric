@@ -26,6 +26,7 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // largeBridgeNodeCount is matter.js's NODE_COUNT (LargeBridgeTest.ts:17).
@@ -36,7 +37,7 @@ func largeBridge(t *testing.T) []node.Endpoint {
 	eps := make([]node.Endpoint, 0, largeBridgeNodeCount)
 	for i := range largeBridgeNodeCount {
 		key := fmt.Sprintf("light-%d", i)
-		light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey(key), Name: key})
+		light, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey(key), Name: key})
 		if err != nil {
 			t.Fatal(err)
 		}

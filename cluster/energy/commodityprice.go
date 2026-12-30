@@ -31,6 +31,8 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Parts of this file are ported from connectedhomeip:
@@ -51,6 +53,9 @@ const (
 // CommodityPriceConfig carries the construction parameters: chip's
 // CommodityPriceCluster::Config (CommodityPriceCluster.h:58-62).
 type CommodityPriceConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version  *schema.VersionProfile
 	Features cp.Feature
 	// DetailedPrice accepts GetDetailedPriceRequest; DetailedForecast
 	// accepts GetDetailedForecastRequest, with FORE only (the
@@ -99,6 +104,9 @@ var (
 // emitted: chip generates it on every CurrentPrice change
 // (CommodityPriceCluster.cpp:434).
 func NewCommodityPrice(cfg CommodityPriceConfig) (*CommodityPriceServer, error) {
+	if err := versiondef.Check(cfg.Version, "energy.CommodityPriceConfig"); err != nil {
+		return nil, err
+	}
 	opts := specserver.Selection{Features: uint32(cfg.Features), Events: []datatype.EventID{cp.EventPriceChange}}
 	if cfg.DetailedPrice {
 		opts.Commands = append(opts.Commands, cp.CmdGetDetailedPriceRequest)
@@ -119,7 +127,7 @@ func NewCommodityPrice(cfg CommodityPriceConfig) (*CommodityPriceServer, error) 
 		cp.CmdGetDetailedPriceRequest:    s.getDetailedPrice,
 		cp.CmdGetDetailedForecastRequest: s.getDetailedForecast,
 	}
-	srv, err := specserver.New(cp.Definition, opts, specserver.Config{Handlers: handlers, Initial: initial})
+	srv, err := specserver.New(cp.Definition(cfg.Version), opts, specserver.Config{Handlers: handlers, Initial: initial})
 	if err != nil {
 		return nil, fmt.Errorf("energy: %w", err)
 	}

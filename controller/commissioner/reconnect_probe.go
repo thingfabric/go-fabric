@@ -22,6 +22,7 @@ import (
 	threaddiag "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // The reconnect probe (step 18.1): while the operational connection waits
@@ -55,6 +56,8 @@ const (
 // deviceNetworkReport is one probe's reading of the device's network; what the
 // device left out is nil or empty.
 type deviceNetworkReport struct {
+	// version is the Matter version the device is described in.
+	version *schema.VersionProfile
 	// ReconnectState is the part that leaves the probe (StepData.Reconnect).
 	ReconnectState
 	partitionID *uint32
@@ -268,7 +271,7 @@ func (p *reconnectProbe) once(probing context.Context) bool {
 		p.f.log.InfoContext(probing, "matter.controller.commissioning.reconnect_probe", r.logAttrs()...)
 		if r.interfacesOver > 0 {
 			p.f.log.WarnContext(probing, "matter.controller.commissioning.reconnect_probe_interfaces_dropped",
-				slog.Int("max", maxProbedInterfaces()), slog.Int("dropped", r.interfacesOver))
+				slog.Int("max", maxProbedInterfaces(r.version)), slog.Int("dropped", r.interfacesOver))
 		}
 	}
 	if routable := r.routable(); p.hint != nil && len(routable) > 0 {
@@ -361,8 +364,8 @@ func (f *flow) probePaths() []im.ConcreteAttributePath {
 // the generated definition ("max 8"; matter.js packages/model/src/standard/
 // elements/general-diagnostics.element.ts:27 at 2fc8945be). Without a bound
 // in the definition it takes none.
-func maxProbedInterfaces() int {
-	a := gendiag.Definition.Attribute(gendiag.AttrNetworkInterfaces)
+func maxProbedInterfaces(p *schema.VersionProfile) int {
+	a := gendiag.Definition(p).Attribute(gendiag.AttrNetworkInterfaces)
 	if a == nil || !a.Constraint.Max.IsInt() {
 		return 0
 	}
@@ -473,7 +476,7 @@ func (r *deviceNetworkReport) addInterfaces(ifaces []gendiag.NetworkInterface, p
 		usable = slices.Insert(usable, 0, first)
 	}
 	// Bound: the usable ones, then the others.
-	limit := max(maxProbedInterfaces(), 0)
+	limit := max(maxProbedInterfaces(r.version), 0)
 	kept := min(len(usable), limit)
 	r.interfacesOver = len(usable) - kept
 	take := slices.Concat(usable[:kept], others[:min(len(others), limit-kept)])
@@ -516,7 +519,7 @@ func (r *deviceNetworkReport) usableAddr(a netip.Addr) bool {
 // is left out, as one the device did not report: the probe informs, it
 // does not validate.
 func parseNetworkReport(report *interaction.Report, proven netip.Addr) *deviceNetworkReport {
-	r := &deviceNetworkReport{}
+	r := &deviceNetworkReport{version: report.Version}
 	value := func(cluster datatype.ClusterID, attribute datatype.AttributeID) (spec.Node, bool) {
 		return report.Value(rootEndpoint, cluster, attribute)
 	}
@@ -532,7 +535,7 @@ func parseNetworkReport(report *interaction.Report, proven netip.Addr) *deviceNe
 		}
 	}
 	if n, ok := value(netcomm.ClusterID, netcomm.AttrNetworks); ok {
-		if nets, err := decodeNetworks(n); err == nil {
+		if nets, err := decodeNetworks(r.version, n); err == nil {
 			connected := slices.ContainsFunc(nets, func(n netcomm.NetworkInfoStruct) bool { return n.Connected })
 			r.Connected = &connected
 		}

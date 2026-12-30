@@ -370,7 +370,7 @@ func (s *ThermostatServer) beginWrite(ctx context.Context, req tdef.AtomicReques
 	statuses := make([]tdef.AtomicAttributeStatusStruct, 0, len(req.AttributeRequests))
 	for _, attr := range req.AttributeRequests {
 		status := contract.StatusSuccess
-		a := tdef.Definition.Attribute(attr)
+		a := tdef.Definition(s.profile).Attribute(attr)
 		writePrivilege := datatype.PrivilegeOperate
 		if a != nil {
 			writePrivilege = a.Access.WritePrivilege()
@@ -456,7 +456,7 @@ func (s *ThermostatServer) commitWrite(ctx context.Context, req tdef.AtomicReque
 				continue
 			}
 			if err := check(v); err != nil {
-				statuses[i].StatusCode = statusOf(err, step+" attribute "+atomicAttributeName(statuses[i].AttributeId), s.logger())
+				statuses[i].StatusCode = statusOf(err, step+" attribute "+s.atomicAttributeName(statuses[i].AttributeId), s.logger())
 				ok = false
 			}
 		}
@@ -494,7 +494,7 @@ func (s *ThermostatServer) commitAll(ctx context.Context, values []atomicValue, 
 			continue
 		}
 		if err := v.commit(ctx); err != nil {
-			code := statusOf(err, "committing attribute "+atomicAttributeName(statuses[i].AttributeId), s.logger())
+			code := statusOf(err, "committing attribute "+s.atomicAttributeName(statuses[i].AttributeId), s.logger())
 			for j := range statuses {
 				statuses[j].StatusCode = code
 			}
@@ -504,7 +504,7 @@ func (s *ThermostatServer) commitAll(ctx context.Context, values []atomicValue, 
 				}
 				if err := committed.revert(ctx); err != nil {
 					s.logger().WarnContext(ctx, "matter.thermostat.atomic_revert_failed",
-						slog.String("attribute", atomicAttributeName(statuses[j].AttributeId)), slog.String("reason", err.Error()))
+						slog.String("attribute", s.atomicAttributeName(statuses[j].AttributeId)), slog.String("reason", err.Error()))
 				}
 			}
 			return false
@@ -681,8 +681,8 @@ func (c *atomicSchedules) revert(ctx context.Context) (err error) {
 }
 
 // atomicAttributeName names an atomic attribute for the log.
-func atomicAttributeName(attr datatype.AttributeID) string {
-	if a := tdef.Definition.Attribute(attr); a != nil {
+func (s *ThermostatServer) atomicAttributeName(attr datatype.AttributeID) string {
+	if a := tdef.Definition(s.profile).Attribute(attr); a != nil {
 		return a.Name
 	}
 	return fmt.Sprintf("0x%04X", attr)

@@ -22,15 +22,16 @@ func TestKeyStateFieldsAreClassified(t *testing.T) {
 	t.Parallel()
 	const none = ^uint32(0)
 	fields := map[string]uint32{
-		"mu":              none,
-		"identify":        uint32(identifyClusterID),
-		"identifyType":    uint32(identifyClusterID),
-		"clock":           none,
-		"bridged":         uint32(mattercore.BridgedDeviceBasicInformationClusterID),
-		"scenes":          uint32(scenesdef.ClusterID),
-		"binding":         uint32(bindingClusterID),
-		"nilServerLogged": none,
-		"served":          none,
+		"mu":                   none,
+		"identify":             uint32(identifyClusterID),
+		"identifyType":         uint32(identifyClusterID),
+		"clock":                none,
+		"bridged":              uint32(mattercore.BridgedDeviceBasicInformationClusterID),
+		"scenes":               uint32(scenesdef.ClusterID),
+		"binding":              uint32(bindingClusterID),
+		"nilServerLogged":      none,
+		"foreignClusterLogged": none,
+		"served":               none,
 	}
 	typ := reflect.TypeFor[keyState]()
 	seen := map[string]bool{}

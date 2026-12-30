@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/fan"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
@@ -27,13 +28,14 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 			seq = fandef.FanModeSequenceOffLowMedHighAuto
 		}
 		srv, err := fan.New(fan.Config{
-			Source: &device{}, Features: f, Sequence: seq, SpeedMax: 10,
+			Version: versiontest.Profile(),
+			Source:  &device{}, Features: f, Sequence: seq, SpeedMax: 10,
 			RockSupport: fandef.RockRockLeftRight, WindSupport: fandef.WindSleepWind,
 		})
 		if err != nil {
 			t.Fatalf("features 0x%X: %v", f, err)
 		}
-		spectest.CheckServer(t, srv, fandef.Definition, uint32(f))
+		spectest.CheckServer(t, srv, fandef.Definition(versiontest.Profile()), uint32(f))
 	}
 }
 
@@ -78,7 +80,8 @@ func (r *refusingDevice) ApplyFanSettings(ctx context.Context, p fandef.Patch) e
 func TestSetterRefusalReachesTheController(t *testing.T) {
 	t.Parallel()
 	srv, err := fan.New(fan.Config{
-		Source: &refusingDevice{}, Features: fandef.FeatureRocking | fandef.FeatureWind | fandef.FeatureAirflowDirection,
+		Version: versiontest.Profile(),
+		Source:  &refusingDevice{}, Features: fandef.FeatureRocking | fandef.FeatureWind | fandef.FeatureAirflowDirection,
 		Sequence: fandef.FanModeSequenceOffHigh, RockSupport: fandef.RockRockLeftRight, WindSupport: fandef.WindSleepWind,
 	})
 	if err != nil {

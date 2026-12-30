@@ -24,6 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -116,7 +117,7 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 		)
 		clk := clocktest.New(time.Unix(1_700_000_000, 0))
 		var logs syncBuffer
-		b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0", Clock: clk},
+		b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0", Clock: clk},
 			slog.New(slog.NewTextHandler(&logs, nil)))
 		if err != nil {
 			t.Fatalf("New: %v", err)
@@ -136,6 +137,7 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 		})
 		b.AttachACLLister(caseAdministerACL{fabric: fabric, subject: uint64(peerNodeID)})
 		gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{
+			Version:            versiontest.Profile(),
 			LocationCapability: gencommdef.RegulatoryLocationTypeIndoor, FailSafeExpiryLengthSeconds: 600,
 		})
 		mustAttachRoot(t, b, []contract.ClusterServer{gc})

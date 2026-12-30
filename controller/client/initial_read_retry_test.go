@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -28,7 +29,9 @@ func TestNewlyCommissionedReadIsMadeAgainAfterAFailure(t *testing.T) {
 		go func() { started <- sn.node.Start(ctx) }()
 		read := sn.next(t)
 		first := readRequestOf(t, read)
-		sn.reply(t, read, im.InteractionModelProtocolID, im.OpcodeStatusResponse, encode(t, func(e *tlv.Encoder) { im.StatusResponse{Status: contract.StatusFailure}.MarshalTLV(e) }))
+		sn.reply(t, read, im.InteractionModelProtocolID, im.OpcodeStatusResponse, encode(t, func(e *tlv.Encoder) {
+			im.StatusResponse{Status: contract.StatusFailure}.MarshalTLV(e, versiontest.IM())
+		}))
 		if err := <-started; err == nil {
 			t.Fatal("Start with a failed initial read succeeded")
 		}

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 
@@ -52,12 +53,14 @@ func newFailSafeRig(t *testing.T, st core.StoreFacade, settings mstore.Settings,
 ) failSafeRig {
 	t.Helper()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
+		Version:                     versiontest.Profile(),
 		LocationCapability:          gencommdef.RegulatoryLocationTypeIndoor,
 		FailSafeExpiryLengthSeconds: 900,
 		Settings:                    settings,
 		Clock:                       clk,
 	})
 	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
+		Version:          versiontest.Profile(),
 		Store:            st,
 		SupportedFabrics: 5,
 		FailSafe:         gc.Ctl(),

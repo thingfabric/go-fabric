@@ -54,13 +54,15 @@ func alarmServer(b defaultBuild) (contract.ClusterServer, error) {
 	switch b.def.ID {
 	case dwadef.ClusterID:
 		srv, err = alarmbase.NewDishwasherAlarm(alarmbase.DishwasherAlarmConfig{
+			Version:  b.version,
 			Features: dwadef.Feature(b.opts.Features), Supported: in.Supported, Latch: in.Latch, Mask: in.Mask, State: in.State,
 			Commands: commands, Delegate: delegate,
 		})
 	case rfadef.ClusterID:
-		srv, err = alarmbase.NewRefrigeratorAlarm(alarmbase.RefrigeratorAlarmConfig{Supported: in.Supported, Mask: in.Mask, State: in.State})
+		srv, err = alarmbase.NewRefrigeratorAlarm(alarmbase.RefrigeratorAlarmConfig{Version: b.version, Supported: in.Supported, Mask: in.Mask, State: in.State})
 	default:
 		cfg := alarmbase.TemperatureAlarmConfig{
+			Version:  b.version,
 			Features: tadef.Feature(b.opts.Features), Supported: in.Supported, Latch: in.Latch, Mask: in.Mask, State: in.State,
 			Commands: commands, Delegate: delegate,
 		}
@@ -133,7 +135,7 @@ func (d alarmDelegate[B]) ResetAlarms(ctx context.Context, alarms uint32) error 
 // BooleanStateConfiguration server without a delegate ([boolcfg.New]),
 // with the optional attributes the selection mandates.
 func newBooleanStateConfigurationServer(b defaultBuild) (contract.ClusterServer, error) {
-	cfg := boolcfg.Config{Features: bscdef.Feature(b.opts.Features), Attributes: slices.Clone(b.opts.Attributes)}
+	cfg := boolcfg.Config{Version: b.version, Features: bscdef.Feature(b.opts.Features), Attributes: slices.Clone(b.opts.Attributes)}
 	if d, ok := b.ports.(bscdef.Declare); ok && d.Delegate != nil {
 		cfg.Delegate = d.Delegate
 	}
@@ -160,6 +162,7 @@ func filterServer(build func(filter.Config) (*filter.Server, error)) serverFacto
 			return nil, notServed(filter.ErrNoResetter)
 		}
 		cfg := filter.Config{
+			Version:  b.version,
 			Features: hepadef.Feature(b.opts.Features), Attributes: slices.Clone(b.opts.Attributes), Commands: slices.Clone(b.opts.Commands),
 			Resetter: resetter, LastChangedTimeWriter: writer,
 			Clock: b.clock,
@@ -208,7 +211,7 @@ func filterPortsOf(ports any) (filter.Resetter, filter.LastChangedTimeWriter) {
 // valid NumberOfRinses): without them that selection keeps the generated
 // server.
 func newLaundryWasherControlsServer(b defaultBuild) (contract.ClusterServer, error) {
-	cfg := appliance.WasherConfig{Features: washerdef.Feature(b.opts.Features)}
+	cfg := appliance.WasherConfig{Version: b.version, Features: washerdef.Feature(b.opts.Features)}
 	fillApplianceWasherConfig(&cfg, b.initial)
 	srv, err := appliance.NewLaundryWasherControls(cfg)
 	if errors.Is(err, appliance.ErrLaundryValue) {
@@ -222,7 +225,7 @@ func newLaundryWasherControlsServer(b defaultBuild) (contract.ClusterServer, err
 // Celsius, no lockout, ScheduleProgrammingVisibility where the selection
 // mandates it.
 func newThermostatUIServer(b defaultBuild) (contract.ClusterServer, error) {
-	cfg := thermo.ThermostatUIConfig{Logger: b.logger}
+	cfg := thermo.ThermostatUIConfig{Version: b.version, Logger: b.logger}
 	if d, ok := b.ports.(tuidef.Declare); ok && d.SettingStore != nil {
 		cfg.Settings = d.SettingStore
 		if b.key != "" {
@@ -240,6 +243,7 @@ func newThermostatUIServer(b defaultBuild) (contract.ClusterServer, error) {
 // ([energy.NewCommodityPrice]), without a price until the host sets one.
 func newCommodityPriceServer(b defaultBuild) (contract.ClusterServer, error) {
 	return energy.NewCommodityPrice(energy.CommodityPriceConfig{
+		Version:          b.version,
 		Features:         cpdef.Feature(b.opts.Features),
 		DetailedPrice:    slices.Contains(b.opts.Commands, cpdef.CmdGetDetailedPriceRequest),
 		DetailedForecast: slices.Contains(b.opts.Commands, cpdef.CmdGetDetailedForecastRequest),
@@ -250,6 +254,7 @@ func newCommodityPriceServer(b defaultBuild) (contract.ClusterServer, error) {
 // ([energy.NewElectricalGridConditions]).
 func newGridConditionsServer(b defaultBuild) (contract.ClusterServer, error) {
 	return energy.NewElectricalGridConditions(energy.GridConditionsConfig{
+		Version:  b.version,
 		Features: electricalgridconditions.Feature(b.opts.Features),
 	})
 }
@@ -259,6 +264,7 @@ func newGridConditionsServer(b defaultBuild) (contract.ClusterServer, error) {
 // attributes and commands the selection mandates.
 func newEnergyEvseServer(b defaultBuild) (contract.ClusterServer, error) {
 	return energy.NewEnergyEvse(energy.EvseConfig{
+		Version:                  b.version,
 		Features:                 evsedef.Feature(b.opts.Features),
 		UserMaximumChargeCurrent: slices.Contains(b.opts.Attributes, evsedef.AttrUserMaximumChargeCurrent),
 		RandomizationDelayWindow: slices.Contains(b.opts.Attributes, evsedef.AttrRandomizationDelayWindow),
@@ -272,5 +278,5 @@ func newEnergyEvseServer(b defaultBuild) (contract.ClusterServer, error) {
 // ([energy.NewCommodityMetering]), every attribute null until the host
 // sets it.
 func newCommodityMeteringServer(b defaultBuild) (contract.ClusterServer, error) {
-	return energy.NewCommodityMetering(energy.CommodityMeteringConfig{})
+	return energy.NewCommodityMetering(energy.CommodityMeteringConfig{Version: b.version})
 }

@@ -25,6 +25,7 @@ import (
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store/memstore"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // benchBatchKeyLen is the length of a benchmark device's stable key.
@@ -81,7 +82,7 @@ func runBatchDeclare(b *testing.B, n int, live string) {
 		}
 		eps := make([]node.Endpoint, n)
 		for i := range eps {
-			l, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey(benchBatchKey(i)), Name: "light " + strconv.Itoa(i)})
+			l, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey(benchBatchKey(i)), Name: "light " + strconv.Itoa(i)})
 			if err != nil {
 				b.Fatal(err)
 			}

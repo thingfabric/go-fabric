@@ -38,6 +38,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -186,7 +187,7 @@ func encodeReportData(t *testing.T, raw json.RawMessage) []byte {
 		rd.HasSubscription = true
 	}
 	enc := tlv.NewEncoder()
-	rd.MarshalTLV(enc, fixtureNilValueWriter)
+	rd.MarshalTLV(enc, versiontest.IM(), fixtureNilValueWriter)
 	b, err := enc.Bytes()
 	if err != nil {
 		t.Fatalf("ReportData.MarshalTLV: %v", err)
@@ -202,7 +203,7 @@ func encodeStatusResponse(t *testing.T, raw json.RawMessage) []byte {
 	}
 	sr := StatusResponse{Status: contract.Status(f.Status)} //nolint:gosec // G115: status fits uint8 by spec
 	enc := tlv.NewEncoder()
-	sr.MarshalTLV(enc)
+	sr.MarshalTLV(enc, versiontest.IM())
 	b, err := enc.Bytes()
 	if err != nil {
 		t.Fatalf("StatusResponse.MarshalTLV: %v", err)
@@ -221,7 +222,7 @@ func encodeSubscribeResponse(t *testing.T, raw json.RawMessage) []byte {
 		MaxInterval:    f.MaxInterval,
 	}
 	enc := tlv.NewEncoder()
-	sr.MarshalTLV(enc)
+	sr.MarshalTLV(enc, versiontest.IM())
 	b, err := enc.Bytes()
 	if err != nil {
 		t.Fatalf("SubscribeResponse.MarshalTLV: %v", err)
@@ -258,7 +259,7 @@ func encodeWriteResponse(t *testing.T, raw json.RawMessage) []byte {
 		wr.Responses = append(wr.Responses, AttributeStatus{Path: path, Status: st})
 	}
 	enc := tlv.NewEncoder()
-	wr.MarshalTLV(enc)
+	wr.MarshalTLV(enc, versiontest.IM())
 	b, err := enc.Bytes()
 	if err != nil {
 		t.Fatalf("WriteResponse.MarshalTLV: %v", err)
@@ -277,7 +278,7 @@ func encodeInvokeResponse(t *testing.T, raw json.RawMessage) []byte {
 	}
 	enc := tlv.NewEncoder()
 	noopWriter := CommandFieldsWriter(func(_ *tlv.Encoder, _ tlv.Tag, _ any) {})
-	ir.MarshalTLV(enc, noopWriter)
+	ir.MarshalTLV(enc, versiontest.IM(), noopWriter)
 	b, err := enc.Bytes()
 	if err != nil {
 		t.Fatalf("InvokeResponse.MarshalTLV: %v", err)

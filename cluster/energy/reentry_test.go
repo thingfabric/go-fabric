@@ -18,6 +18,7 @@ import (
 	whm "thingfabric.dev/go-fabric/cluster/spec/waterheatermanagement"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // reentry runs the next call it is given once, synchronously, from inside
@@ -96,7 +97,7 @@ func hooked(srv interface {
 // stores under the server's mutex calls another such setter.
 func TestCommodityMeteringObserverCallsBack(t *testing.T) {
 	t.Parallel()
-	srv, err := energy.NewCommodityMetering(energy.CommodityMeteringConfig{})
+	srv, err := energy.NewCommodityMetering(energy.CommodityMeteringConfig{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +119,7 @@ func TestCommodityMeteringObserverCallsBack(t *testing.T) {
 // lock.
 func TestEvseObserverCallsBack(t *testing.T) {
 	t.Parallel()
-	srv, err := energy.NewEnergyEvse(energy.EvseConfig{Features: evse.FeatureChargingPreferences, UserMaximumChargeCurrent: true})
+	srv, err := energy.NewEnergyEvse(energy.EvseConfig{Version: versiontest.Profile(), Features: evse.FeatureChargingPreferences, UserMaximumChargeCurrent: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +173,7 @@ func TestWaterHeaterObserverCallsBack(t *testing.T) {
 // server's mutex.
 func TestCommodityPriceObserverCallsBack(t *testing.T) {
 	t.Parallel()
-	srv, err := energy.NewCommodityPrice(energy.CommodityPriceConfig{Features: cp.FeatureForecasting})
+	srv, err := energy.NewCommodityPrice(energy.CommodityPriceConfig{Version: versiontest.Profile(), Features: cp.FeatureForecasting})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,7 +197,7 @@ func TestCommodityPriceObserverCallsBack(t *testing.T) {
 // call back into the server.
 func TestGridConditionsObserverCallsBack(t *testing.T) {
 	t.Parallel()
-	srv, err := energy.NewElectricalGridConditions(energy.GridConditionsConfig{})
+	srv, err := energy.NewElectricalGridConditions(energy.GridConditionsConfig{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -224,6 +225,7 @@ func TestGridConditionsObserverCallsBack(t *testing.T) {
 func TestDEMObserverCallsBack(t *testing.T) {
 	t.Parallel()
 	srv, err := energy.NewDeviceEnergyManagement(energy.DeviceEnergyConfig{
+		Version:  versiontest.Profile(),
 		Features: dem.FeaturePowerAdjustment, EsaType: dem.ESATypeEvse, EsaState: dem.ESAStateOnline,
 		AbsMinPower: 1200000, AbsMaxPower: 7600000, Manager: energy.NopDemManager{},
 	})

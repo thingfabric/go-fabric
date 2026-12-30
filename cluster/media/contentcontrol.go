@@ -11,6 +11,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 func contentControlValues(st ccdef.State) map[datatype.AttributeID]any {
@@ -32,6 +34,9 @@ func contentControlValues(st ccdef.State) map[datatype.AttributeID]any {
 // ContentControlConfig carries the construction parameters of a
 // ContentControl server.
 type ContentControlConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Port carries out the commands; required.
 	Port ccdef.ContentControl
 	// Features is the FeatureMap (ST, PM, BU, OCR, SCR, BC, BA, BTW).
@@ -49,7 +54,11 @@ type ContentControlServer struct {
 }
 
 // NewContentControl builds a ContentControl server over cfg.Port.
-func NewContentControl(cfg ContentControlConfig) (*ContentControlServer, error) { //nolint:funlen // one registration per command of eight features
+func NewContentControl(cfg ContentControlConfig) (*ContentControlServer, error) {
+	if err := versiondef.Check(cfg.Version, "media.ContentControlConfig"); err != nil {
+		return nil, err
+	}
+	//nolint:funlen // one registration per command of eight features
 	if cfg.Port == nil {
 		return nil, fmt.Errorf("%w: ContentControl", ErrNilPort)
 	}
@@ -122,7 +131,7 @@ func NewContentControl(cfg ContentControlConfig) (*ContentControlServer, error) 
 		handleState(h, &s.stateful, ccdef.CmdSetBlockContentTimeWindow, statusOnly(windows.SetBlockContentTimeWindow))
 		handleState(h, &s.stateful, ccdef.CmdRemoveBlockContentTimeWindow, statusOnly(windows.RemoveBlockContentTimeWindow))
 	}
-	srv, err := newServer(ccdef.Definition, specserver.Selection{Features: uint32(cfg.Features)},
+	srv, err := newServer(ccdef.Definition(cfg.Version), specserver.Selection{Features: uint32(cfg.Features)},
 		specserver.Config{Handlers: h})
 	if err != nil {
 		return nil, fmt.Errorf("media: ContentControl: %w", err)

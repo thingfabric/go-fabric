@@ -54,6 +54,11 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 	if topology == nil {
 		return errors.New("bridge: snapshotter returned a nil topology")
 	}
+	// An endpoint at another version than the bridge's: refused as any
+	// topology is that the bridge cannot serve, and the served one stays.
+	if err := b.foreignVersion(topology); err != nil {
+		return fmt.Errorf("bridge: assemble: %w", err)
+	}
 	// Reattach the daemon-supplied root cluster servers to the fresh
 	// root endpoint so reads on endpoint 0 (BasicInformation,
 	// GeneralCommissioning, OperationalCredentials, …) keep resolving

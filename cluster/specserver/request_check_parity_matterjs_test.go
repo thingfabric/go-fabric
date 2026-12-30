@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -33,7 +34,7 @@ func decodeRequest(t *testing.T, clusterID datatype.ClusterID, cmdID datatype.Co
 	if err != nil {
 		t.Fatal(err)
 	}
-	fields, ok, err := spec.DecodeRequest(clusterID, cmdID, dec, open)
+	fields, ok, err := spec.DefinitionsOf(versiontest.Profile()).DecodeRequest(clusterID, cmdID, dec, open)
 	if !ok {
 		t.Fatalf("cluster 0x%04X command 0x%02X has no request decoder", clusterID, cmdID)
 	}
@@ -91,8 +92,8 @@ func TestRequestCheckParityMatterJS(t *testing.T) {
 		lockdef.CmdGetWeekDaySchedule: true, lockdef.CmdGetYearDaySchedule: true, lockdef.CmdGetHolidaySchedule: true,
 		lockdef.CmdClearCredential: true, lockdef.CmdGetCredentialStatus: true,
 	}
-	for ci := range lockdef.Definition.Commands {
-		cmd := &lockdef.Definition.Commands[ci]
+	for ci := range lockdef.Definition(versiontest.Profile()).Commands {
+		cmd := &lockdef.Definition(versiontest.Profile()).Commands[ci]
 		if cmd.Direction != spec.Request {
 			continue
 		}
@@ -109,8 +110,8 @@ func TestRequestCheckParityMatterJS(t *testing.T) {
 		"GetYearDaySchedule.YearDayIndex": true, "GetYearDaySchedule.UserIndex": true,
 		"GetHolidaySchedule.HolidayIndex": true,
 	}
-	for ci := range lockdef.Definition.Commands {
-		cmd := &lockdef.Definition.Commands[ci]
+	for ci := range lockdef.Definition(versiontest.Profile()).Commands {
+		cmd := &lockdef.Definition(versiontest.Profile()).Commands[ci]
 		if cmd.Direction != spec.Request {
 			continue
 		}
@@ -210,7 +211,7 @@ func TestDoorLockRefusalKindsParityMatterJS(t *testing.T) {
 // run, SetUser and SetWeekDaySchedule; a valid request of each passes.
 func TestDoorLockRequestGateRefusalKindsParityMatterJS(t *testing.T) {
 	t.Parallel()
-	inst, err := specserver.NewElements(lockdef.Definition, specserver.Selection{
+	inst, err := specserver.NewElements(lockdef.Definition(versiontest.Profile()), specserver.Selection{
 		Features: uint32(lockdef.FeaturePinCredential | lockdef.FeatureUser | lockdef.FeatureWeekDayAccessSchedules),
 	})
 	if err != nil {
@@ -225,7 +226,7 @@ func TestDoorLockRequestGateRefusalKindsParityMatterJS(t *testing.T) {
 			t.Fatalf("the decoder refused the payload: %v", err)
 		}
 		if err := inst.CheckRequest(cmd, fields, nil); err != nil {
-			return lockdef.Definition.Command(cmd, spec.Request).Check.Refusal
+			return lockdef.Definition(versiontest.Profile()).Command(cmd, spec.Request).Check.Refusal
 		}
 		return contract.StatusSuccess
 	}
@@ -273,11 +274,11 @@ func TestDoorLockRequestGateRefusalKindsParityMatterJS(t *testing.T) {
 // server judges the rest (LaundryWasherControls NumberOfRinses).
 func TestRelaxedAttributeIsHeldToItsWidth(t *testing.T) {
 	t.Parallel()
-	inst, err := specserver.NewElements(lwc.Definition, specserver.Selection{Features: uint32(lwc.FeatureRinse)})
+	inst, err := specserver.NewElements(lwc.Definition(versiontest.Profile()), specserver.Selection{Features: uint32(lwc.FeatureRinse)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if a := lwc.Definition.Attribute(lwc.AttrNumberOfRinses); a.Relaxed == "" {
+	if a := lwc.Definition(versiontest.Profile()).Attribute(lwc.AttrNumberOfRinses); a.Relaxed == "" {
 		t.Fatal("NumberOfRinses carries no relaxation")
 	}
 	if _, err := inst.ValidateWrite(lwc.AttrNumberOfRinses, uint64(4), nil); err != nil {
@@ -295,11 +296,11 @@ func TestRelaxedAttributeIsHeldToItsWidth(t *testing.T) {
 // SetStreamPriorities, BD-chip-CameraAvStreamManagement-RulesInServer).
 func TestRelaxedListEntryIsHeldToItsWidth(t *testing.T) {
 	t.Parallel()
-	cmd := csdef.Definition.Command(csdef.CmdSetStreamPriorities, spec.Request)
+	cmd := csdef.Definition(versiontest.Profile()).Command(csdef.CmdSetStreamPriorities, spec.Request)
 	if cmd == nil || len(cmd.Fields) != 1 || cmd.Fields[0].Type.Entry == nil || cmd.Fields[0].Type.Entry.Relaxed == "" {
 		t.Fatal("SetStreamPriorities.StreamPriorities carries no relaxed entry")
 	}
-	inst, err := specserver.NewElements(csdef.Definition, specserver.Selection{Features: uint32(csdef.FeatureVideo)})
+	inst, err := specserver.NewElements(csdef.Definition(versiontest.Profile()), specserver.Selection{Features: uint32(csdef.FeatureVideo)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -307,7 +308,7 @@ func TestRelaxedListEntryIsHeldToItsWidth(t *testing.T) {
 	if err := inst.CheckRequest(csdef.CmdSetStreamPriorities, req, nil); err != nil {
 		t.Errorf("StreamPriorities [LiveView, 0xFF]: %v, want it to reach the server", err)
 	}
-	fields, err := decodeRequest(t, csdef.Definition.ID, csdef.CmdSetStreamPriorities, req)
+	fields, err := decodeRequest(t, csdef.Definition(versiontest.Profile()).ID, csdef.CmdSetStreamPriorities, req)
 	if err != nil {
 		t.Fatalf("decode: %v", err)
 	}

@@ -288,6 +288,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagevent"
@@ -297,6 +298,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/restticker"
 	"thingfabric.dev/go-fabric/internal/sessionturn"
 	"thingfabric.dev/go-fabric/mdns"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/mrp"
 	"thingfabric.dev/go-fabric/transport/tcp"
@@ -364,6 +366,12 @@ var (
 	// ends neither the window nor the PASE sessions, and a CASE arm is not
 	// refused while a window is open.
 	ErrRootGeneralCommissioningUnattached = fmt.Errorf("%w: AttachRootClusters (a GeneralCommissioning server is assembled on the root)", ErrPortMissing)
+	// ErrEndpointVersion: the topology Start or a Reassemble assembles holds
+	// an endpoint — a part, the root and the Aggregator included — without a
+	// Matter version, or at another than the bridge's ([Config].Version): its
+	// Descriptor would be missing, or list device types at revisions the node
+	// does not state elsewhere. The error names the endpoint.
+	ErrEndpointVersion = errors.New("bridge: an endpoint is not at the bridge's Matter version")
 	// ErrRequiredPortFixed is returned by the Attach call of a required
 	// port — AttachACLLister, AttachSessionLookup, AttachSessionRegistry,
 	// AttachAckTracker, AttachSubscriptionManager,
@@ -406,6 +414,11 @@ var (
 // — leaves the assembler's per-key state as the served topology's. A
 // topology from [endpoint.Assembler.Assemble] is committed already.
 //
+// Every endpoint of the topology is at the bridge's Matter version
+// ([Config].Version), as those of an assembler with the same
+// [endpoint.Config].Version are; another topology is refused
+// ([ErrEndpointVersion]).
+//
 // The topology must come from an [endpoint.Assembler] over the host's
 // [endpoint.Spec]s: a host's "own assembler" is its own Spec producer, not
 // its own [endpoint.Topology]. [endpoint.Endpoint] and [endpoint.Topology]
@@ -436,6 +449,11 @@ type Snapshotter func(ctx context.Context) (*endpoint.Topology, error)
 // [Snapshotter], and holding a second copy of them here would be a
 // setting that looks live and changes nothing.
 type Config struct {
+	// Version is the profile of the Matter version the node is built at;
+	// required ([ErrNoVersion]). Every message the bridge sends states its
+	// Interaction Model revision.
+	Version *schema.VersionProfile
+
 	// Listen is the UDP bind address. Empty defaults to ":5540" via
 	// the udp package's MatterPort default.
 	Listen string
@@ -520,11 +538,6 @@ type Config struct {
 type Bridge struct {
 	// clock is cfg.Clock resolved; it never changes after New.
 	clock clock.Clock
-	// groupRx serialises the group-message receive path: decode, replay
-	// check, dispatch and the GroupcastTesting outcome of one datagram
-	// complete before the next group datagram is looked at. See
-	// [Bridge.dispatch].
-	groupRx sync.Mutex
 
 	// load counts the Interaction Model traffic GeneralDiagnostics'
 	// DeviceLoadStatus reports (see device_load.go).
@@ -844,10 +857,14 @@ type Bridge struct {
 // store — to build that topology — but it passes it to its assembler,
 // not here.
 //
-// New does NOT touch the network — call [Start] for that.
+// New does NOT touch the network — call [Start] for that. A cfg without a
+// Version is refused ([ErrNoVersion]).
 func New(snap Snapshotter, advertiser mdns.Advertiser, cfg Config, logger *slog.Logger) (*Bridge, error) {
 	if snap == nil {
 		return nil, errors.New("bridge: snapshotter is required")
+	}
+	if cfg.Version == nil {
+		return nil, ErrNoVersion
 	}
 	if cfg.TCP.MaxInboundConnections < 0 {
 		return nil, fmt.Errorf("bridge: TCP.MaxInboundConnections %d is negative", cfg.TCP.MaxInboundConnections)
@@ -873,7 +890,7 @@ func New(snap Snapshotter, advertiser mdns.Advertiser, cfg Config, logger *slog.
 		advertiser:     advertiser,
 		sessions:       noopSessionLookup{},
 		groupMessaging: noopGroupMessaging{},
-		eventLog:       im.NewEventLog(),
+		eventLog:       im.NewEventLog(cfg.Version),
 	}
 	br.eventLog.SetClock(br.clock)
 	br.sc.init()
@@ -882,6 +899,23 @@ func New(snap Snapshotter, advertiser mdns.Advertiser, cfg Config, logger *slog.
 	}
 	return br, nil
 }
+
+// ErrNoVersion refuses a [Config] without a Version.
+var ErrNoVersion = errors.New("bridge: no Matter version")
+
+// Version is the Matter version the bridge serves, that of its Config: a port
+// built for it is built at the same one.
+func (b *Bridge) Version() *schema.VersionProfile { return b.cfg.Version }
+
+// imRevision is the node's Interaction Model revision, which every message
+// the bridge sends states.
+func (b *Bridge) imRevision() datatype.InteractionModelRevision {
+	return b.cfg.Version.InteractionModelRevision()
+}
+
+// definitions are the cluster definitions of the bridge's Matter version:
+// every payload it decodes, checks or redacts is described by them.
+func (b *Bridge) definitions() *spec.Definitions { return spec.DefinitionsOf(b.cfg.Version) }
 
 // isNilPort reports whether a port an interface carries is absent: a nil
 // interface, or a typed nil — a nil pointer, map, slice, func or channel

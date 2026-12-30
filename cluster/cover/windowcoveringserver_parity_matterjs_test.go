@@ -30,6 +30,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/cover"
@@ -48,6 +49,7 @@ func operationalStatus(global, lift, tilt uint8) uint8 { return global | lift<<2
 func createTiltBlindLift(t *testing.T) *cover.WindowCoveringServer {
 	t.Helper()
 	srv, err := cover.New(cover.Config{
+		Version:  versiontest.Profile(),
 		Features: cover.ServedLiftTiltFeatures,
 		Type:     uint8(wcdef.TypeTiltBlindLift), EndProductType: uint8(wcdef.EndProductTypeInteriorVenetianBlind),
 		InitialPositionPercent100ths: 5000, InitialTiltPositionPercent100ths: 5000,
@@ -98,7 +100,7 @@ func TestParityMatterJS_WindowCoveringServerTest(t *testing.T) {
 	t.Run("WindowCoveringServer type", func(t *testing.T) {
 		t.Parallel()
 		// shutter, WindowCoveringServerTest.ts:113-116.
-		shutter := cover.Config{Type: uint8(wcdef.TypeShutter), EndProductType: uint8(wcdef.EndProductTypeSwingingShutter)}
+		shutter := cover.Config{Version: versiontest.Profile(), Type: uint8(wcdef.TypeShutter), EndProductType: uint8(wcdef.EndProductTypeSwingingShutter)}
 		with := func(c cover.Config, features wcdef.Feature) cover.Config {
 			c.Features = features
 			return c
@@ -111,10 +113,12 @@ func TestParityMatterJS_WindowCoveringServerTest(t *testing.T) {
 			{"accepts a shutter that lifts", with(shutter, wcdef.FeatureLift), true},
 			{"accepts a shutter that tilts", with(shutter, wcdef.FeatureTilt), true},
 			{"rejects a shutter that lifts and tilts", cover.Config{
+				Version:  versiontest.Profile(),
 				Features: wcdef.FeatureLift | wcdef.FeatureTilt,
 				Type:     uint8(wcdef.TypeShutter), EndProductType: uint8(wcdef.EndProductTypeInteriorVenetianBlind),
 			}, false},
 			{"rejects an end product that only lifts on a covering that lifts and tilts", cover.Config{
+				Version:  versiontest.Profile(),
 				Features: wcdef.FeatureLift | wcdef.FeatureTilt,
 				Type:     uint8(wcdef.TypeTiltBlindLift), EndProductType: uint8(wcdef.EndProductTypeRollerShade),
 			}, false},

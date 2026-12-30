@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/valve"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/surface"
 )
 
@@ -38,13 +39,13 @@ func measureClosure(t *testing.T, row string, with bool) surface.Cluster {
 	if with {
 		features |= closure.AheadFeatures &^ ccldef.FeatureInstantaneous
 	}
-	p := surface.Policies{Extensions: surface.NewExtensions(closure.Ahead.IDs()...)}
+	p := surface.Policies{Version: surface.Matter16, Extensions: surface.NewExtensions(closure.Ahead.IDs()...)}
 	d, err := device.NewClosure(context.Background(), device.Options{StableKey: endpoint.StringKey("cc"), Name: "cc", Surface: p},
 		ccldef.Declare{Features: features, Mover: measureMover{}})
 	if err != nil {
 		t.Fatalf("%s: %v", row, err)
 	}
-	return endpoint.ClusterSurface(d.Server(ccldef.ClusterID))
+	return endpoint.ClusterSurface(versiontest.Profile(), d.Server(ccldef.ClusterID))
 }
 
 // measureValveSource is a valve StateSource with a level.
@@ -76,11 +77,11 @@ func measureValve(t *testing.T, row string, with bool) surface.Cluster {
 	if with {
 		features = valvedef.FeatureLevel | valvedef.FeatureTimeSync
 	}
-	p := surface.Policies{Extensions: surface.NewExtensions(valve.Ahead.IDs()...)}
+	p := surface.Policies{Version: surface.Matter16, Extensions: surface.NewExtensions(valve.Ahead.IDs()...)}
 	d, err := device.NewWaterValve(context.Background(), device.Options{StableKey: endpoint.StringKey("v"), Name: "v", Surface: p},
 		valvedef.Declare{Features: features, StateSource: measureValveSource{}})
 	if err != nil {
 		t.Fatalf("%s: %v", row, err)
 	}
-	return endpoint.ClusterSurface(d.Server(valvedef.ClusterID))
+	return endpoint.ClusterSurface(versiontest.Profile(), d.Server(valvedef.ClusterID))
 }

@@ -13,6 +13,7 @@ import (
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // checkBridgedInfo holds what a [Spec] that serves BridgedDeviceBasicInformation
@@ -27,7 +28,7 @@ import (
 // refusal. A part serves no BridgedDeviceBasicInformation and is not checked;
 // nor is a Spec with no Source, Measurement or PowerSource, which the assembler
 // refuses as one that would serve nothing.
-func checkBridgedInfo(s *Spec, part bool) error {
+func checkBridgedInfo(p *schema.VersionProfile, s *Spec, part bool) error {
 	if !servesBridgedInfo(s, part) {
 		return nil
 	}
@@ -51,14 +52,14 @@ func checkBridgedInfo(s *Spec, part bool) error {
 			return fmt.Errorf("endpoint: %s: %w", key, err)
 		}
 	}
-	values := st.AttributeValues()
+	values, def := st.AttributeValues(), bdbidef.Definition(p)
 	if _, stated := values[bdbidef.AttrVendorName]; !stated && s.VendorName != "" {
 		values[bdbidef.AttrVendorName] = s.VendorName
 	}
 	for _, id := range slices.Sorted(maps.Keys(values)) {
-		if err := specserver.CheckWrite(bdbidef.Definition, 0, id, values[id], nil); err != nil {
+		if err := specserver.CheckWrite(def, 0, id, values[id], nil); err != nil {
 			return fmt.Errorf("endpoint: %s: BridgedDeviceBasicInformation %s (0x%04X): %w",
-				key, bdbidef.Definition.Attribute(id).Name, id, err)
+				key, def.Attribute(id).Name, id, err)
 		}
 	}
 	return nil

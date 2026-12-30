@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
@@ -81,7 +82,7 @@ func TestOpcredsKeystore_AddNOCExpiryDiscardsTheKey(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	st := memstore.New()
-	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +112,7 @@ func TestOpcredsKeystore_UpdateNOCExpiryRestoresTheKey(t *testing.T) {
 			t.Parallel()
 			ctx := context.Background()
 			st := open(t)
-			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -152,7 +153,7 @@ func TestOpcredsKeystore_RestartWithAPendingKey(t *testing.T) {
 			t.Parallel()
 			ctx := context.Background()
 			st := open(t)
-			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -394,7 +395,7 @@ func TestOpcredsKeystore_HostKeystoreKeepsTheKey(t *testing.T) {
 			ctx := context.Background()
 			st := open(t)
 			ks := &opaqueKeystore{committed: make(map[datatype.FabricIndex]*ecdsa.PrivateKey)}
-			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0), Keystore: ks})
+			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0), Keystore: ks})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -466,7 +467,7 @@ func TestOpcredsKeystore_CSRForAnotherTargetDrawsANewPair(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	ks := &opaqueKeystore{committed: make(map[datatype.FabricIndex]*ecdsa.PrivateKey)}
-	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: memstore.New(), SupportedFabrics: 5, FailSafe: armedFailSafe(0), Keystore: ks})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: memstore.New(), SupportedFabrics: 5, FailSafe: armedFailSafe(0), Keystore: ks})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -536,7 +537,7 @@ func TestOpcredsKeystore_CommitRefusedDeletesTheFabric(t *testing.T) {
 				ctx := context.Background()
 				st := open(t)
 				ks := &refusingKeystore{opaqueKeystore: &opaqueKeystore{committed: make(map[datatype.FabricIndex]*ecdsa.PrivateKey)}}
-				oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0), Keystore: ks})
+				oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0), Keystore: ks})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -654,7 +655,7 @@ func TestOpcredsKeystore_HostKeystoreUpdateRollbackOnASealedStore(t *testing.T) 
 	ctx := context.Background()
 	st := sealedSQLite(t)
 	ks := &opaqueKeystore{committed: make(map[datatype.FabricIndex]*ecdsa.PrivateKey)}
-	cfg := core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0), Keystore: ks}
+	cfg := core.OpcredsConfig{Version: versiontest.Profile(), Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0), Keystore: ks}
 	oc, err := core.NewOperationalCredentials(cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -675,7 +676,7 @@ func TestOpcredsKeystore_HostKeystoreUpdateRollbackOnASealedStore(t *testing.T) 
 	if !bytes.Equal(nocPublicKey(ctx, t, st, idx), oldNOC) || !signsWith(t, ks.Signer(idx), oldNOC) {
 		t.Fatal("the rollback did not bring the replaced NOC and key back")
 	}
-	if _, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: core.FixedFailSafe(0, false), Keystore: ks}); err != nil {
+	if _, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: st, SupportedFabrics: 5, FailSafe: core.FixedFailSafe(0, false), Keystore: ks}); err != nil {
 		t.Fatalf("the node does not start after the rollback: %v", err)
 	}
 }
@@ -718,7 +719,7 @@ func TestOpcredsKeystore_KeyCommittedWithItsRow(t *testing.T) {
 			t.Parallel()
 			ctx := context.Background()
 			st := &stuckStore{restartStore: memstore.New()}
-			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0), Keystore: keys()})
+			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0), Keystore: keys()})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -767,7 +768,7 @@ func TestOpcredsKeystore_NoCommitWithoutAKey(t *testing.T) {
 	ctx := context.Background()
 	st := memstore.New()
 	ks := &opaqueKeystore{committed: make(map[datatype.FabricIndex]*ecdsa.PrivateKey)}
-	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0), Keystore: ks})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0), Keystore: ks})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -814,7 +815,7 @@ func TestOpcredsKeystore_ActivateErrorsMapAsChip(t *testing.T) {
 			ctx := context.Background()
 			st := memstore.New()
 			ks := &activateFailingKeystore{opaqueKeystore: &opaqueKeystore{committed: make(map[datatype.FabricIndex]*ecdsa.PrivateKey)}, err: tc.err}
-			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0), Keystore: ks})
+			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0), Keystore: ks})
 			if err != nil {
 				t.Fatal(err)
 			}

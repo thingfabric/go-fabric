@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	pscfgdef "thingfabric.dev/go-fabric/cluster/spec/powersourceconfiguration"
 	"thingfabric.dev/go-fabric/datatype"
@@ -28,14 +29,14 @@ func TestPowerSourceConfigurationSources(t *testing.T) {
 		}
 		return l
 	}
-	p, err := NewPowerSourceConfiguration(PowerSourceConfigurationConfig{Sources: []datatype.EndpointNumber{9, 2, 7, 4, 5, 6, 8}})
+	p, err := NewPowerSourceConfiguration(PowerSourceConfigurationConfig{Version: versiontest.Profile(), Sources: []datatype.EndpointNumber{9, 2, 7, 4, 5, 6, 8}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := read(p); !slices.Equal(got, []datatype.EndpointNumber{9, 2, 7, 4, 5, 6}) {
 		t.Errorf("Sources = %v, want the first six in the given order", got)
 	}
-	empty, err := NewPowerSourceConfiguration(PowerSourceConfigurationConfig{})
+	empty, err := NewPowerSourceConfiguration(PowerSourceConfigurationConfig{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}

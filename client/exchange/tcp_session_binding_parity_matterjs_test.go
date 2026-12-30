@@ -21,6 +21,7 @@ import (
 	"testing/synctest"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -92,7 +93,7 @@ func sessionOn(t *testing.T, m *Manager, id uint16, ch Channel) *Session {
 
 func bindingManager(t *testing.T) *Manager {
 	t.Helper()
-	m, err := NewManager(&mxConn{sent: make(chan struct{}, 64)}, Config{Clock: newFakeClock()})
+	m, err := NewManager(&mxConn{sent: make(chan struct{}, 64)}, Config{Version: versiontest.Profile(), Clock: newFakeClock()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -400,7 +401,7 @@ func TestCloseWithAnExpiredContextReleases(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
 
-		idle, err := NewManager(&mxConn{sent: make(chan struct{}, 64)}, Config{Clock: newFakeClock()})
+		idle, err := NewManager(&mxConn{sent: make(chan struct{}, 64)}, Config{Version: versiontest.Profile(), Clock: newFakeClock()})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -408,7 +409,7 @@ func TestCloseWithAnExpiredContextReleases(t *testing.T) {
 			t.Fatalf("Close of an idle manager with an expired ctx = %v, want nil", err)
 		}
 
-		m, err := NewManager(&mxConn{sent: make(chan struct{}, 64)}, Config{Clock: newFakeClock()})
+		m, err := NewManager(&mxConn{sent: make(chan struct{}, 64)}, Config{Version: versiontest.Profile(), Clock: newFakeClock()})
 		if err != nil {
 			t.Fatal(err)
 		}

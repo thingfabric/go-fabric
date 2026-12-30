@@ -16,6 +16,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -44,7 +45,7 @@ func edAssemble(t *testing.T, events ...edEvent) *Report {
 		rd.EventReports = append(rd.EventReports, rep)
 	}
 	enc := tlv.NewEncoder()
-	rd.MarshalTLV(enc, func(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
+	rd.MarshalTLV(enc, versiontest.IM(), func(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 		enc.StartStruct(tag)
 		enc.PutUint(tlv.ContextTag(0), v.Value.(uint64))
 		_ = enc.EndContainer()

@@ -10,13 +10,14 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestElementQualities: an attribute is Fixed by its cluster's definition, none
 // without one, and the six diagnostics clusters are marked.
 func TestElementQualities(t *testing.T) {
 	t.Parallel()
-	var d endpoint.TopologyDispatcher
+	d := endpoint.NewTopologyDispatcher(&endpoint.Topology{Version: versiontest.Profile()})
 	if !d.AttributeFixed(basicinformation.ClusterID, basicinformation.AttrVendorId) {
 		t.Error("BasicInformation.VendorID is not Fixed")
 	}

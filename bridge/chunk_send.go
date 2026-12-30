@@ -143,7 +143,7 @@ var errChunkUnsent = errors.New("bridge: chunk not sent")
 // report ([Bridge.awaitChunkAnswer]).
 func (b *Bridge) streamChunks(leg chunkLeg, first im.ReportData, chunker *reportChunker) (sent int, err error) {
 	for chunk, more := first, true; more; sent++ {
-		body, err := EncodeReportData(chunk)
+		body, err := EncodeReportData(b.imRevision(), chunk)
 		if err != nil {
 			debugReplyError(b.logger, "encode_"+leg.op+"_chunk", leg.src, err)
 			return sent, err

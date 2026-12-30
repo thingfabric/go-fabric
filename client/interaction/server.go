@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/aclrule"
@@ -37,7 +38,7 @@ type ServerConfig struct {
 	MaxPathsPerInvoke int
 	// FieldsReader, FieldsWriter and ValueWriter are the codecs of the
 	// served clusters; nil is the application codec of the generated
-	// definitions ([wire.CommandFieldsReader], [wire.CommandFieldsWriter],
+	// definitions of the Dispatcher's version ([wire.CommandFieldsReader], [wire.CommandFieldsWriter],
 	// [wire.AttributeValueWriter]) — every generated server encodes through
 	// it.
 	FieldsReader im.CommandFieldsReader
@@ -116,17 +117,20 @@ func NewServer(reports *Subscriptions, cfg ServerConfig) (*Server, error) {
 	if cfg.MaxPathsPerInvoke <= 0 {
 		cfg.MaxPathsPerInvoke = 1
 	}
-	if cfg.FieldsReader == nil {
-		cfg.FieldsReader = wire.CommandFieldsReader
+	if cfg.Dispatcher != nil {
+		defs := spec.DefinitionsOf(cfg.Dispatcher.Version())
+		if cfg.FieldsReader == nil {
+			cfg.FieldsReader = wire.CommandFieldsReader(defs)
+		}
+		if cfg.ValueReader == nil {
+			cfg.ValueReader = wire.AttributeValueReader(defs)
+		}
 	}
 	if cfg.FieldsWriter == nil {
 		cfg.FieldsWriter = wire.CommandFieldsWriter
 	}
 	if cfg.ValueWriter == nil {
 		cfg.ValueWriter = wire.AttributeValueWriter
-	}
-	if cfg.ValueReader == nil {
-		cfg.ValueReader = wire.AttributeValueReader
 	}
 	return &Server{cfg: cfg, reports: reports, log: reports.log, clk: reports.clock}, nil
 }
@@ -417,7 +421,7 @@ func (s *Server) read(ctx context.Context, x *exchange.Exchange, req im.ReadRequ
 		}
 		var body []byte
 		if err == nil {
-			body, err = reportchunk.Encode(chunk, write)
+			body, err = reportchunk.Encode(chunk, x.InteractionModelRevision(), write)
 		}
 		if err != nil {
 			s.log.DebugContext(rctx, "matter.controller.interaction.server.report_encode", slog.Any("err", err))
@@ -485,7 +489,7 @@ func (s *Server) write(ctx context.Context, x *exchange.Exchange, req im.WriteRe
 		return contract.StatusSuccess
 	}
 	enc := tlv.NewEncoder()
-	resp.MarshalTLV(enc)
+	resp.MarshalTLV(enc, x.InteractionModelRevision())
 	body, err := enc.Bytes()
 	if err != nil {
 		return contract.StatusFailure
@@ -544,7 +548,7 @@ func (s *Server) invoke(ctx context.Context, x *exchange.Exchange, req im.Invoke
 	for i, chunk := range chunks {
 		last := i == len(chunks)-1
 		enc := tlv.NewEncoder()
-		chunk.MarshalTLV(enc, write)
+		chunk.MarshalTLV(enc, x.InteractionModelRevision(), write)
 		body, err := enc.Bytes()
 		if err != nil {
 			s.log.DebugContext(ictx, "matter.controller.interaction.server.invoke_encode", slog.Any("err", err))
@@ -593,7 +597,7 @@ func (s *Server) timedInteraction(ctx context.Context, x *exchange.Exchange, req
 // for one that answers no traced request.
 func (s *Server) sendStatus(ctx context.Context, x *exchange.Exchange, status contract.Status, tr *served) {
 	enc := tlv.NewEncoder()
-	im.StatusResponse{Status: status}.MarshalTLV(enc)
+	im.StatusResponse{Status: status}.MarshalTLV(enc, x.InteractionModelRevision())
 	body, err := enc.Bytes()
 	if err != nil {
 		return

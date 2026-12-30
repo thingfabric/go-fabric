@@ -20,76 +20,76 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// Pump device type identity: 0x0303, revision 4.
-const (
-	PumpID       datatype.DeviceTypeID = 0x0303
-	PumpRevision uint16                = 4
-)
+// PumpID is the id of the Pump device type.
+const PumpID datatype.DeviceTypeID = 0x0303
 
-// PumpType returns the Pump device type, matter.js's packages/node/src/devices/pump.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#pump. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func PumpType() *Type { return typePump.clone() }
+// PumpType returns the Pump device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/pump.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#pump. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func PumpType(p *schema.VersionProfile) *Type { return typeAt(p, PumpID) }
 
-// typePump holds [PumpType]'s cluster requirements.
-var typePump = Type{
-	ID: PumpID, Name: "Pump", Revision: PumpRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "M",
-			Mandatory:  true,
-			Definition: identifydef.Definition,
+// typePump is [PumpType] in Matter 1.6, 1.7: revision 4.
+func typePump(p *schema.VersionProfile) Type {
+	return Type{
+		ID: PumpID, Name: "Pump", Revision: 4,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "M",
+				Mandatory:  true,
+				Definition: identifydef.Definition(p),
+			},
+			{
+				ID: 0x0006, Name: "OnOff", Conformance: "M",
+				Mandatory:  true,
+				Definition: onoffdef.Definition(p),
+			},
+			{
+				ID: 0x0200, Name: "PumpConfigurationAndControl", Conformance: "M",
+				Mandatory:  true,
+				Definition: pumpconfigurationandcontroldef.Definition(p),
+			},
+			{
+				ID: 0x0004, Name: "Groups", Conformance: "O",
+				Definition: groupsdef.Definition(p),
+			},
+			{
+				ID: 0x0008, Name: "LevelControl", Conformance: "O",
+				Definition: levelcontroldef.Definition(p),
+			},
+			{
+				ID: 0x0062, Name: "ScenesManagement", Conformance: "O",
+				Definition: scenesmanagementdef.Definition(p),
+			},
+			{
+				ID: 0x0402, Name: "TemperatureMeasurement", Conformance: "O",
+				Definition: temperaturemeasurementdef.Definition(p),
+			},
+			{
+				ID: 0x0403, Name: "PressureMeasurement", Conformance: "O",
+				Definition: pressuremeasurementdef.Definition(p),
+			},
+			{
+				ID: 0x0404, Name: "FlowMeasurement", Conformance: "O",
+				Definition: flowmeasurementdef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0006, Name: "OnOff", Conformance: "M",
-			Mandatory:  true,
-			Definition: onoffdef.Definition,
+		Clients: []ClusterRequirement{
+			{
+				ID: 0x0402, Name: "TemperatureMeasurement", Conformance: "O",
+			},
+			{
+				ID: 0x0403, Name: "PressureMeasurement", Conformance: "O",
+			},
+			{
+				ID: 0x0404, Name: "FlowMeasurement", Conformance: "O",
+			},
+			{
+				ID: 0x0406, Name: "OccupancySensing", Conformance: "O",
+			},
 		},
-		{
-			ID: 0x0200, Name: "PumpConfigurationAndControl", Conformance: "M",
-			Mandatory:  true,
-			Definition: pumpconfigurationandcontroldef.Definition,
-		},
-		{
-			ID: 0x0004, Name: "Groups", Conformance: "O",
-			Definition: groupsdef.Definition,
-		},
-		{
-			ID: 0x0008, Name: "LevelControl", Conformance: "O",
-			Definition: levelcontroldef.Definition,
-		},
-		{
-			ID: 0x0062, Name: "ScenesManagement", Conformance: "O",
-			Definition: scenesmanagementdef.Definition,
-		},
-		{
-			ID: 0x0402, Name: "TemperatureMeasurement", Conformance: "O",
-			Definition: temperaturemeasurementdef.Definition,
-		},
-		{
-			ID: 0x0403, Name: "PressureMeasurement", Conformance: "O",
-			Definition: pressuremeasurementdef.Definition,
-		},
-		{
-			ID: 0x0404, Name: "FlowMeasurement", Conformance: "O",
-			Definition: flowmeasurementdef.Definition,
-		},
-	},
-	Clients: []ClusterRequirement{
-		{
-			ID: 0x0402, Name: "TemperatureMeasurement", Conformance: "O",
-		},
-		{
-			ID: 0x0403, Name: "PressureMeasurement", Conformance: "O",
-		},
-		{
-			ID: 0x0404, Name: "FlowMeasurement", Conformance: "O",
-		},
-		{
-			ID: 0x0406, Name: "OccupancySensing", Conformance: "O",
-		},
-	},
+	}
 }
 
 // Pump is an endpoint of the Pump device type.

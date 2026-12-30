@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
@@ -57,12 +58,12 @@ func EncodePresets(presets []tdef.PresetStruct) []byte {
 }
 
 // DecodePresets decodes what [EncodePresets] encoded.
-func DecodePresets(b []byte) ([]tdef.PresetStruct, error) {
+func DecodePresets(p *schema.VersionProfile, b []byte) ([]tdef.PresetStruct, error) {
 	n, err := spec.ReadElement(tlv.NewDecoder(b))
 	if err != nil {
 		return nil, fmt.Errorf("thermo: decode presets: %w", err)
 	}
-	v, err := tdef.Definition.Attribute(tdef.AttrPresets).Decode(n)
+	v, err := tdef.Definition(p).Attribute(tdef.AttrPresets).Decode(n)
 	if err != nil {
 		return nil, fmt.Errorf("thermo: decode presets: %w", err)
 	}
@@ -103,18 +104,6 @@ func presetName(p tdef.PresetStruct) *string {
 	return &p.Name.Value
 }
 
-// presetScenarioName is the PresetScenarioEnum name of a scenario, for
-// the messages.
-func presetScenarioName(sc tdef.PresetScenarioEnum) string {
-	values := tdef.PresetScenarioEnumDef.Values
-	for i := range values {
-		if values[i].Value == uint64(sc) {
-			return values[i].Name
-		}
-	}
-	return fmt.Sprintf("%d", sc)
-}
-
 // presetRules is what the preset validation reads besides the presets:
 // the feature selection, the effective setpoint limits, the preset types
 // and the count.
@@ -124,13 +113,26 @@ type presetRules struct {
 	coolMin, coolMax int
 	numberOfPresets  int
 	types            []tdef.PresetTypeStruct
+	scenarios        *spec.Enum
+}
+
+// scenarioName is the PresetScenarioEnum name of a scenario, for
+// the messages.
+func (r presetRules) scenarioName(sc tdef.PresetScenarioEnum) string {
+	values := r.scenarios.Values
+	for i := range values {
+		if values[i].Value == uint64(sc) {
+			return values[i].Name
+		}
+	}
+	return fmt.Sprintf("%d", sc)
 }
 
 // presetRules reads the rules from the server's state; the caller holds
 // s.mu.
 func (s *ThermostatServer) presetRules() presetRules {
 	st := &s.setpoints
-	r := presetRules{heat: st.heat.served, cool: st.cool.served, numberOfPresets: int(s.numberOfPresets), types: s.presetTypes}
+	r := presetRules{heat: st.heat.served, cool: st.cool.served, numberOfPresets: int(s.numberOfPresets), types: s.presetTypes, scenarios: tdef.PresetScenarioEnumDef(s.profile)}
 	if r.heat {
 		r.heatMin, r.heatMax = st.heat.effectiveLimits()
 	}
@@ -169,7 +171,7 @@ func (r presetRules) validatePresetWrite(presets, old []tdef.PresetStruct, seedi
 	for index, p := range presets {
 		name := presetName(p)
 		builtIn := !p.BuiltIn.Null && p.BuiltIn.Value
-		scenario := presetScenarioName(p.PresetScenario)
+		scenario := r.scenarioName(p.PresetScenario)
 		if !p.PresetHandle.Null {
 			key := handleKey(p.PresetHandle.Value)
 			if seen[key] {
@@ -719,7 +721,7 @@ func (s *ThermostatServer) seedPresets(cfg ThermostatConfig) error {
 			return fmt.Errorf("%w: load: %w", ErrPresets, err)
 		}
 		if ok {
-			if presets, err = DecodePresets(b); err != nil {
+			if presets, err = DecodePresets(s.profile, b); err != nil {
 				return fmt.Errorf("%w: %w", ErrPresets, err)
 			}
 			active, loaded = bytes.Clone(h), true

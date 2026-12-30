@@ -7,11 +7,13 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // validEndpointConfig is the minimal config [endpoint.New] accepts.
 func validEndpointConfig() endpoint.Config {
 	return endpoint.Config{
+		Version:   versiontest.Profile(),
 		VendorID:  0x1234,
 		ProductID: 0x5678,
 	}

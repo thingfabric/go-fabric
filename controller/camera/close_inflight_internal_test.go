@@ -30,7 +30,7 @@ func sendDuringClose(t *testing.T, f *psFixture, during func()) error {
 		}
 		return wpdef.ProvideOfferResponse{WebRtcSessionId: 9}, nil
 	}
-	p := &Provider{s: f.svc, t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}
+	p := &Provider{s: f.svc, node: cmdErrNode(t), t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}
 	offer := rawOffer(spec.NullOf[uint16](), psOffer, 1)
 	_, _, err := p.ProvideOffer(t.Context(), offer)
 	return err
@@ -151,7 +151,7 @@ func TestProviderReOfferAnsweredDuringCloseAddsNothing(t *testing.T) {
 			}
 			return wpdef.ProvideOfferResponse{WebRtcSessionId: 9}, nil
 		}
-		p := &Provider{s: f.svc, t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}
+		p := &Provider{s: f.svc, node: cmdErrNode(t), t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}
 		offer := rawOffer(spec.ValueOf[uint16](9), psOffer, 1)
 		if _, _, err := p.ProvideOffer(t.Context(), offer); !errors.Is(err, ErrClosed) {
 			t.Errorf("re-offer answered during Close = %v, want ErrClosed", err)
@@ -237,7 +237,7 @@ func TestReOfferCloseWindowLeavesNoEntry(t *testing.T) {
 		}
 		return wpdef.ProvideOfferResponse{WebRtcSessionId: 9}, nil
 	}
-	p := &Provider{s: f.svc, t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}
+	p := &Provider{s: f.svc, node: cmdErrNode(t), t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}
 	offer := rawOffer(spec.ValueOf[uint16](9), psOffer, 1)
 	_, _, _ = p.ProvideOffer(t.Context(), offer)
 	if closed == nil {
@@ -262,7 +262,7 @@ func TestNewRawSessionCloseWindowLeavesNoEntry(t *testing.T) {
 	f.svc.ps.requestor = h
 	var closed <-chan error
 	h.beforeWrite = func() { closed = closeBegins(f) }
-	p := &Provider{s: f.svc, t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}
+	p := &Provider{s: f.svc, node: cmdErrNode(t), t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}
 	offer := rawOffer(spec.NullOf[uint16](), psOffer, 1)
 	_, _, _ = p.ProvideOffer(t.Context(), offer)
 	if closed == nil {
@@ -293,7 +293,7 @@ func TestCloseEndsRawSessions(t *testing.T) {
 	f := newPSFixture()
 	var ends []SessionEnd
 	f.svc.cfg.Observer.SessionEnded = func(_ context.Context, e SessionEnd) { ends = append(ends, e) }
-	p := &Provider{s: f.svc, t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}
+	p := &Provider{s: f.svc, node: cmdErrNode(t), t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}
 	offer := rawOffer(spec.NullOf[uint16](), psOffer, 1)
 	if _, _, err := p.ProvideOffer(t.Context(), offer); err != nil {
 		t.Fatalf("raw offer: %v", err)

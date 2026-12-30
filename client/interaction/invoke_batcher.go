@@ -14,8 +14,10 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/tracing"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // maxCommandRef is the highest command reference the batcher hands out
@@ -51,11 +53,11 @@ func (c *Interaction) maxPathsPerInvoke() int {
 // TimedTimeout, which makes it timed (`timedRequest`, Invoke.ts:118): the model
 // adds nothing to it with `timed: false` (`cmdData.timed`, Invoke.ts:140-143), and
 // the batch goes out untimed ([Interaction.executeBatch]).
-func batchable(path im.ConcreteCommandPath, opts InvokeOptions) bool {
+func batchable(peer *schema.VersionProfile, path im.ConcreteCommandPath, opts InvokeOptions, own datatype.InteractionModelRevision) bool {
 	return path.Endpoint != 0 && !opts.NoBatch && !opts.SuppressResponse &&
-		!opts.timedFor(im.CommandInvocation{Path: path}) && opts.ExpectedProcessingTime == 0 &&
+		!opts.timedFor(peer, im.CommandInvocation{Path: path}) && opts.ExpectedProcessingTime == 0 &&
 		!opts.ExtendedFailSafeTimeout && opts.AdditionalMrpDelay == nil && !opts.large() &&
-		(opts.InteractionModelRevision == 0 || opts.InteractionModelRevision == im.MatterInteractionModelRevision) &&
+		(opts.InteractionModelRevision == 0 || opts.InteractionModelRevision == own) &&
 		opts.DelayReportData == nil && !opts.AddressOverride.IsValid() && !opts.RequireExistingSession &&
 		opts.ResponseArrived == nil && !opts.OmitFalseFlags
 }
