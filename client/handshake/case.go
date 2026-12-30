@@ -91,6 +91,8 @@ type CASEOptions struct {
 //
 // A failure is reported to the peer as InvalidParam where it can still
 // learn of it ([reportsFailureToPeer]). A cancelled ctx reports nothing.
+// The report, and the Success of a resumption, wait at most five minutes for
+// their acknowledgement, whatever ctx says.
 //
 // The steps, their order and what is reported are matter.js's
 // (packages/protocol/src/session/case/CaseClient.ts:54-385 at 2fc8945be);
@@ -135,7 +137,7 @@ func CASE(ctx context.Context, mgr *exchange.Manager, r route.Route, fabric Fabr
 	s, rec, resumed, err := c.pair(ctx)
 	if err != nil {
 		if ctx.Err() == nil && reportsFailureToPeer(x, err) {
-			if serr := sendStatus(context.WithoutCancel(ctx), x, mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam); serr != nil {
+			if serr := sendCommittedStatus(ctx, mgr, x, mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam); serr != nil {
 				log.DebugContext(ctx, "matter.controller.case.invalid_param_failed", slog.Any("err", serr))
 			}
 		}
@@ -293,7 +295,7 @@ func (c *caseClient) resume(ctx context.Context, init *sigma.Initiator, record *
 	rec.SessionParameters = s.Parameters()
 	// The session is registered before Success goes out, and stays when the
 	// send fails: the peer may have got it all the same.
-	if err := sendStatus(context.WithoutCancel(ctx), c.x, mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess); err != nil {
+	if err := sendCommittedStatus(ctx, c.mgr, c.x, mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess); err != nil {
 		c.log.InfoContext(ctx, "matter.controller.case.resume_success_failed", slog.Any("err", err))
 	}
 	return s, rec, nil

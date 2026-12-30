@@ -61,7 +61,9 @@ type PASEOptions struct {
 // the device's shows at Pake2, as [ErrPasscodeMismatch].
 //
 // ctx ends the handshake up to Pake2. From Pake3 on it does not: the device
-// may have the session then, and a caller that wants none closes ours.
+// may have the session then, and a caller that wants none closes ours. A device
+// that leaves Pake3 unanswered for five minutes ends it, with the
+// [*exchange.PeerUnresponsiveError] of one that stopped responding.
 //
 // A failure is reported to the device as InvalidParam where it can still
 // learn of it ([reportsFailureToPeer]) — here also when ctx was cancelled,
@@ -94,7 +96,7 @@ func PASE(ctx context.Context, mgr *exchange.Manager, r route.Route, passcode ui
 	}
 	s, err = pairPASE(ctx, mgr, us, x, passcode, opts)
 	if err != nil && reportsFailureToPeer(x, err) {
-		if serr := sendStatus(context.WithoutCancel(ctx), x, mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam); serr != nil {
+		if serr := sendCommittedStatus(ctx, mgr, x, mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam); serr != nil {
 			log.DebugContext(ctx, "matter.controller.pase.invalid_param_failed", slog.Any("err", serr))
 		}
 	}
@@ -175,11 +177,13 @@ func pairPASE(ctx context.Context, mgr *exchange.Manager, us *exchange.Session, 
 	}
 
 	// With Pake3 the device gets its session: ctx ends nothing any more.
-	committed := context.WithoutCancel(ctx)
-	if err := send(committed, x, mrp.SCOpcodePake3, spake2.EncodePake3(cA), exchange.SendOptions{ExpectedProcessingTime: ExpectedCryptoProcessingTime}); err != nil {
-		return nil, err
-	}
-	if _, err := nextMessage(committed, x, mrp.SCOpcodeStatusReport, ExpectedCryptoProcessingTime); err != nil {
+	if err := committed(ctx, mgr, func(ctx context.Context) error {
+		if err := send(ctx, x, mrp.SCOpcodePake3, spake2.EncodePake3(cA), exchange.SendOptions{ExpectedProcessingTime: ExpectedCryptoProcessingTime}); err != nil {
+			return err
+		}
+		_, err := nextMessage(ctx, x, mrp.SCOpcodeStatusReport, ExpectedCryptoProcessingTime)
+		return err
+	}); err != nil {
 		return nil, err
 	}
 

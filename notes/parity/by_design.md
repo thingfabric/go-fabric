@@ -9715,11 +9715,16 @@ and what follows it without the caller's signal
 keeps the cut-off and gives each such request at most five minutes
 (`uncancelableWait`, `controller/commissioner/overdue.go`), the end of the
 fail-safe and the requests of a certificate update too; a device silent that
-long counts as one that stopped responding. Reasoning: a device that states the
-longest interval and withholds one acknowledgement would otherwise hold the call
-for months. Who sees it: a caller whose device answers later than that. Pinned by
+long counts as one that stopped responding. The handshakes
+hold their steps of this kind to the same time (`committedWait`,
+`client/handshake/overdue.go`): PASE from Pake3 on, and the status report that
+ends a PASE or CASE handshake; the clamp above alone leaves them half a day.
+The number is this module's judgement in both places. Reasoning: a device that
+states the longest interval and withholds one acknowledgement would otherwise
+hold the call for months. Who sees it: a caller whose device answers later than that. Pinned by
 `controller/commissioner:TestCommissionStepsPastTheCutOffAreBounded`,
-`TestFailsafeEndIsBounded` and `TestUncancelable`.
+`TestFailsafeEndIsBounded` and `TestUncancelable`, and by
+`client/handshake:TestPASEPastPake3IsBounded` and `TestFailureReportIsBounded`.
 
 ### BD-Matter-Controller-DnssdCacheBounded — the controller's DNS-SD cache holds at most 8192 records and 8 MiB of names and values
 

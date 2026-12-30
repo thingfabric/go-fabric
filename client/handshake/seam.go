@@ -7,6 +7,7 @@ import (
 	"log/slog"
 
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/exchangeseam"
 	"thingfabric.dev/go-fabric/internal/tracing"
@@ -23,6 +24,8 @@ var (
 	completeSecureSessionEstablishment = exchangeseam.CompleteSecureSessionEstablishment.(func(*exchange.Session, func()) bool)
 	// managerTracer is the manager's tracer port.
 	managerTracer = exchangeseam.ManagerTracer.(func(*exchange.Manager) tracing.Port)
+	// managerClock is the manager's clock.
+	managerClock = exchangeseam.ManagerClock.(func(*exchange.Manager) clock.Clock)
 )
 
 // endHandshake ends a client handshake's span: the established session's
