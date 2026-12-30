@@ -7769,8 +7769,12 @@ A SetTimeZone list over two entries answers chip's RESOURCE_EXHAUSTED
 (`SetTimeZone` :621-634, `HandleSetTimeZone` :1164-1179 at `043d5633`),
 which TC-TIMESYNC-2.4 step 16 expects (`TC_TIMESYNC_2_4.py:154-162`): the
 field's "1 to 2" is relaxed in the generated decoder
-(`script/clustergen/relaxed.go`) and judged by the server. One edge: an
-IPv4 NTP address counts as a domain, as in chip's default delegate.
+(`script/clustergen/relaxed.go`) and judged by the server. Two edges: an
+IPv4 NTP address counts as a domain, as in chip's default delegate; an
+empty DefaultNTP, which SetDefaultNTP accepts, is not handed to the NTP
+client, where chip hands its delegate every name that loads
+(`AttemptToGetFallbackNTPTimeFromDelegate` :379-398 at `043d5633`) —
+it names no server.
 
 DSTTableEmpty at start follows chip. chip's `Startup` clears the DST list
 when it does not load (`TimeSynchronizationCluster.cpp:348-351` at `6170af84` → `ClearDSTOffset` `:824-830`: list

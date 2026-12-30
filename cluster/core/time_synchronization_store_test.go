@@ -118,3 +118,53 @@ func TestTimeSyncRefusedTimeZoneTouchesNothing(t *testing.T) {
 		t.Errorf("stored %s after the refused list, want %s", got, stored)
 	}
 }
+
+// TestTimeSyncClearedDefaultNTPStaysNull: a DefaultNTP cleared to null reads
+// null after a restart, and the time client asks no NTP server.
+func TestTimeSyncClearedDefaultNTPStaysNull(t *testing.T) {
+	t.Parallel()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	st := &tsSettings{}
+	cfg := core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tsdef.FeatureNtpClient, Store: st, PlatformTime: noPlatformTime}
+	srv, _, _ := tsServer(t, cfg)
+	for _, req := range []tsdef.SetDefaultNtpRequest{{DefaultNtp: spec.ValueOf("fd00::1")}, {DefaultNtp: spec.NullOf[string]()}} {
+		if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetDefaultNtp, req); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ntp := &fakeNTP{at: tsNow}
+	cfg.NTPClient = ntp
+	again, sig, _ := tsClient(t, cfg, "")
+	if v, _ := again.MatterRead(ctx, tsdef.AttrDefaultNtp); v != nil {
+		t.Errorf("DefaultNTP %q after the restart, want null", v)
+	}
+	if name, ok := again.DefaultNTP(); ok {
+		t.Errorf("DefaultNTP() = %q, true after the restart, want none", name)
+	}
+	again.Start(context.Background())
+	sig.wait(t, "TimeFailure")
+	if ev, _ := sig.seen(); !slices.Equal(ev, []datatype.EventID{tsdef.EventTimeFailure}) {
+		t.Errorf("events %v, want TimeFailure", ev)
+	}
+	again.Stop()
+	if len(ntp.servers) != 0 {
+		t.Errorf("NTP servers asked: %q, want none", ntp.servers)
+	}
+}
+
+// TestTimeSyncEmptyDefaultNTPNamesNoServer: an empty DefaultNTP, which
+// SetDefaultNTP accepts, is no server to ask.
+func TestTimeSyncEmptyDefaultNTPNamesNoServer(t *testing.T) {
+	t.Parallel()
+	ntp := &fakeNTP{at: tsNow}
+	srv, sig, _ := tsClient(t, core.TimeSynchronizationConfig{
+		Version: versiontest.Profile(), Features: tsdef.FeatureNtpClient, PlatformTime: noPlatformTime, NTPClient: ntp,
+		Store: &tsSettings{m: map[string]string{"timesync.default_ntp": `""`}},
+	}, "")
+	srv.Start(context.Background())
+	sig.wait(t, "TimeFailure")
+	srv.Stop()
+	if ev, _ := sig.seen(); !slices.Equal(ev, []datatype.EventID{tsdef.EventTimeFailure}) || len(ntp.servers) != 0 {
+		t.Errorf("events %v, NTP servers asked %q; want TimeFailure and none", ev, ntp.servers)
+	}
+}

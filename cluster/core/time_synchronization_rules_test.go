@@ -15,11 +15,13 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/versiontest"
 
+	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
@@ -476,5 +478,79 @@ func TestTimeSyncSetUTCTimeStatuses(t *testing.T) {
 		if src, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrTimeSource); src != uint8(tsdef.TimeSourceAdmin) {
 			t.Errorf("%s: TimeSource %v, want Admin", label, src)
 		}
+	}
+}
+
+// TestTimeSyncDatabaseMayCallTheServer: DSTOffsetsFor runs with no lock of
+// the server held, so it may call the server, and a reader does not wait
+// for it. It sees the state before the command.
+func TestTimeSyncDatabaseMayCallTheServer(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		full := tsdef.TimeZoneDatabaseFull
+		ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+		var srv *core.TimeSynchronization
+		var seen any
+		release := make(chan struct{})
+		srv, _, _ = tsServer(t, core.TimeSynchronizationConfig{
+			Version:  versiontest.Profile(),
+			Features: tsdef.FeatureTimeZone, TimeZoneDatabase: &full,
+			DSTOffsetsFor: func(ctx context.Context, _ string) ([]tsdef.DSTOffsetStruct, bool) {
+				seen, _ = srv.MatterRead(ctx, tsdef.AttrTimeZone)
+				<-release
+				return []tsdef.DSTOffsetStruct{{Offset: 3600, ValidUntil: spec.NullOf[uint64]()}}, true
+			},
+		})
+		type answer struct {
+			resp any
+			err  error
+		}
+		answered := make(chan answer, 1)
+		go func() {
+			resp, err := srv.MatterInvoke(ctx, tsdef.CmdSetTimeZone, tsdef.SetTimeZoneRequest{TimeZone: []tsdef.TimeZoneStruct{{Offset: 3600, Name: name("Europe/Berlin")}}})
+			answered <- answer{resp, err}
+		}()
+		synctest.Wait()
+		if tz, _ := srv.MatterRead(ctx, tsdef.AttrTimeZone); tz.(spec.List[tsdef.TimeZoneStruct])[0].Name != nil {
+			t.Errorf("TimeZone %v while the database is asked, want the default entry", tz)
+		}
+		close(release)
+		got := <-answered
+		if got.err != nil || got.resp.(tsdef.SetTimeZoneResponse).DstOffsetRequired {
+			t.Errorf("SetTimeZone answered %+v, %v; want the database's offsets taken", got.resp, got.err)
+		}
+		if tz, ok := seen.(spec.List[tsdef.TimeZoneStruct]); !ok || tz[0].Name != nil {
+			t.Errorf("the database saw TimeZone %v, want the default entry", seen)
+		}
+	})
+}
+
+// TestTimeSyncDatabaseOffsetsAreTheActiveZones: a time zone that starts
+// while the database is asked leaves the answer for the zone before it
+// unused, and SetTimeZone answers that offsets are required.
+func TestTimeSyncDatabaseOffsetsAreTheActiveZones(t *testing.T) {
+	t.Parallel()
+	full := tsdef.TimeZoneDatabaseFull
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	var clk *clocktest.Fake
+	var srv *core.TimeSynchronization
+	srv, _, clk = tsServer(t, core.TimeSynchronizationConfig{
+		Version:  versiontest.Profile(),
+		Features: tsdef.FeatureTimeZone, TimeZoneDatabase: &full,
+		DSTOffsetsFor: func(context.Context, string) ([]tsdef.DSTOffsetStruct, bool) {
+			clk.StepWall(2 * time.Hour)
+			return []tsdef.DSTOffsetStruct{{Offset: 3600, ValidUntil: spec.NullOf[uint64]()}}, true
+		},
+	})
+	later := epochUs(tsNow) + uint64(time.Hour/time.Microsecond)
+	resp, err := srv.MatterInvoke(ctx, tsdef.CmdSetTimeZone, tsdef.SetTimeZoneRequest{TimeZone: []tsdef.TimeZoneStruct{{Offset: 3600, Name: name("A/A")}, {Offset: 7200, ValidAt: later, Name: name("B/B")}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !resp.(tsdef.SetTimeZoneResponse).DstOffsetRequired {
+		t.Error("the offsets of the zone before were taken for the active one")
+	}
+	if dst, _ := srv.MatterRead(ctx, tsdef.AttrDstOffset); len(dst.(spec.List[tsdef.DSTOffsetStruct])) != 0 {
+		t.Errorf("DSTOffset %v, want none", dst)
 	}
 }

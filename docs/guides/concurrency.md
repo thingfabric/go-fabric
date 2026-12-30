@@ -144,6 +144,8 @@ behind a port that runs, so a port must not issue one; what the command
 records after the port returns stands over what the port set meanwhile.
 WindowCovering's `Mover` and MicrowaveOvenControl's `Oven` run behind the
 command queue alike.
+TimeSynchronization's `DSTOffsetsFor` is asked before SetTimeZone changes
+anything, with no lock held.
 
 **`node.Config.Observers`**, and the hooks `Node.Observe` registers after
 them, run synchronously on the event's goroutine. For
