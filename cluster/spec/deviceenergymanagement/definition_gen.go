@@ -313,9 +313,17 @@ var defESAStateEnum = &spec.Enum{Name: "ESAStateEnum", Bits: 8, Values: []spec.E
 	{Value: 4, Name: "Paused", Conformance: schema.Conformance{Text: "PAU", Op: schema.ConfName, Name: "PAU"}},
 }}
 
+var defESAStateEnumV1_7 = &spec.Enum{Name: "ESAStateEnum", Bits: 8, Values: []spec.EnumValue{
+	{Value: 0, Name: "Offline", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Online", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Fault", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "PowerAdjustActive", Conformance: schema.Conformance{Text: "PA | PRA", Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PA"}, {Op: schema.ConfName, Name: "PRA"}}}},
+	{Value: 4, Name: "Paused", Conformance: schema.Conformance{Text: "PAU", Op: schema.ConfName, Name: "PAU"}},
+}}
+
 // ESAStateEnumDef describes ESAStateEnum in the Matter version of p.
 func ESAStateEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defESAStateEnum, defESAStateEnum)
+	return byVersion(p, defESAStateEnum, defESAStateEnumV1_7)
 }
 
 // ESATypeEnum is the ESATypeEnum enum8.
@@ -1626,7 +1634,7 @@ var definitionV1_7 = &spec.Cluster{
 		},
 		{
 			ID: AttrEsaState, Name: "EsaState",
-			Type:        spec.Type{Name: "ESAStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defESAStateEnum},
+			Type:        spec.Type{Name: "ESAStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defESAStateEnumV1_7},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},

@@ -168,6 +168,30 @@
     "note": "The grouped command has the handler of the ungrouped one, so its field has the rule the base states there (SetTarget)."
   },
   {
+    "key": "DeviceEnergyManagement.ESAStateEnum.PowerAdjustActive.conformance",
+    "cluster": "DeviceEnergyManagement",
+    "element": "datatype.ESAStateEnum.PowerAdjustActive",
+    "aspect": "conformance",
+    "value": {
+      "text": "PA | PRA",
+      "ast": {
+        "type": "|",
+        "param": {
+          "lhs": {
+            "type": "name",
+            "param": "PA"
+          },
+          "rhs": {
+            "type": "name",
+            "param": "PRA"
+          }
+        }
+      }
+    },
+    "source": "src/app/clusters/device-energy-management-server/DeviceEnergyManagementCluster.cpp:838-934",
+    "note": "The base has the state for PA alone, which PRA excludes; the request of PRA is accepted in it and its cancel only in it."
+  },
+  {
     "key": "DeviceEnergyManagement.PowerRangeAdjustRequest.response",
     "cluster": "DeviceEnergyManagement",
     "element": "command.PowerRangeAdjustRequest",

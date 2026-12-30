@@ -425,6 +425,25 @@ func (s *Server) Host() Host {
 	return h
 }
 
+// DemPowerRangeManager is what a [DemManager] implements beside its own
+// methods to serve PowerRangeAdjustment (PRA, Matter 1.7): the kit's
+// server refuses the feature on a manager without them. The hooks run
+// after the server's checks and under the contexts of DemManager's; an
+// error of the first or the last answers its status, FAILURE without
+// one, and changes nothing. ApproxEnergyDuringSession is
+// PowerRangeAdjustEnd's EnergyUse as well.
+type DemPowerRangeManager interface {
+	// PowerRangeAdjust keeps the device's power within the bounds given for
+	// durationS seconds, a nil one leaving its side open; at least one is
+	// set. During an adjustment it replaces the one before.
+	PowerRangeAdjust(ctx context.Context, minPowerMw, maxPowerMw *int64, durationS uint32, cause AdjustmentCauseEnum) error
+	// PowerRangeAdjustCompleted tells that the duration is over.
+	PowerRangeAdjustCompleted(ctx context.Context) error
+	// CancelPowerRangeAdjust ends the adjustment before that. The user's
+	// opt-out (CauseUserOptOut) ends it whatever the answer.
+	CancelPowerRangeAdjust(ctx context.Context, cause CauseEnum) error
+}
+
 // DemManager is the device's energy management behind the kit's
 // server: the hooks run after the server's checks; an error
 // answers its status, FAILURE without one, and changes nothing

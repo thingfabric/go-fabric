@@ -431,7 +431,26 @@ var devicePorts = map[string]portSet{
 			"ModifyForecast(ctx context.Context, forecastID uint32, adjustments []SlotAdjustmentStruct, cause AdjustmentCauseEnum) error",
 			"RequestConstraintBasedForecast(ctx context.Context, constraints []ConstraintsStruct, cause AdjustmentCauseEnum) error",
 		},
-	}}},
+	}}, types: []string{
+		"// DemPowerRangeManager is what a [DemManager] implements beside its own",
+		"// methods to serve PowerRangeAdjustment (PRA, Matter 1.7): the kit's",
+		"// server refuses the feature on a manager without them. The hooks run",
+		"// after the server's checks and under the contexts of DemManager's; an",
+		"// error of the first or the last answers its status, FAILURE without",
+		"// one, and changes nothing. ApproxEnergyDuringSession is",
+		"// PowerRangeAdjustEnd's EnergyUse as well.",
+		"type DemPowerRangeManager interface {",
+		"\t// PowerRangeAdjust keeps the device's power within the bounds given for",
+		"\t// durationS seconds, a nil one leaving its side open; at least one is",
+		"\t// set. During an adjustment it replaces the one before.",
+		"\tPowerRangeAdjust(ctx context.Context, minPowerMw, maxPowerMw *int64, durationS uint32, cause AdjustmentCauseEnum) error",
+		"\t// PowerRangeAdjustCompleted tells that the duration is over.",
+		"\tPowerRangeAdjustCompleted(ctx context.Context) error",
+		"\t// CancelPowerRangeAdjust ends the adjustment before that. The user's",
+		"\t// opt-out (CauseUserOptOut) ends it whatever the answer.",
+		"\tCancelPowerRangeAdjust(ctx context.Context, cause CauseEnum) error",
+		"}",
+	}},
 }
 
 // operationalCommands is the port of the three OperationalState

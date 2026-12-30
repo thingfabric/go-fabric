@@ -51,9 +51,11 @@ import (
 //     bookkeeping and the opt-out cancellation. Its manufacturer hooks
 //     (DEMManufacturerDelegate.h) are the host port, [dem.DemManager].
 //
-// PowerRangeAdjustment (the PRA feature, PowerRangeAdjustRequest) exists at
-// the pin but not in the snapshot this module is generated from; it is not
-// served.
+// PowerRangeAdjustment (PRA) is a feature of Matter 1.7, which PA excludes and
+// which needs OptOutState: the definition refuses a selection of both. Its two
+// commands have the cluster's checks; the adjustment behind them, its timer,
+// events and end, is this server's, on the pattern of the power adjustment
+// above it, and the host's part is [dem.DemPowerRangeManager].
 
 // NopDemManager is DEMManufacturerDelegate's defaults: every hook
 // succeeds and does nothing, and the session used no energy.
@@ -119,7 +121,8 @@ type DeviceEnergyConfig struct {
 	// AbsMinPower and AbsMaxPower are in mW.
 	AbsMinPower int64
 	AbsMaxPower int64
-	// Manager carries out the requests; required.
+	// Manager carries out the requests; required. With PRA it is a
+	// [dem.DemPowerRangeManager] too ([ErrNoPowerRangeManager]).
 	Manager dem.DemManager
 	// Clock is the wall clock the epoch-s times are read from and the
 	// PowerAdjust and Pause timers run on. Nil is [clock.System].
@@ -128,6 +131,10 @@ type DeviceEnergyConfig struct {
 
 // ErrNoDemManager is a DeviceEnergyConfig without a Manager.
 var ErrNoDemManager = errors.New("energy: DeviceEnergyManagement needs an DemManager")
+
+// ErrNoPowerRangeManager is a DeviceEnergyConfig with PRA whose Manager is no
+// [dem.DemPowerRangeManager].
+var ErrNoPowerRangeManager = errors.New("energy: PowerRangeAdjustment needs a DemManager that is a DemPowerRangeManager")
 
 // DeviceEnergyManagementServer implements [contract.ClusterServer] for
 // DeviceEnergyManagement. Reads, the data version, the change
@@ -143,6 +150,7 @@ type DeviceEnergyManagementServer struct {
 
 	srv     *specserver.Server
 	manager dem.DemManager
+	ranges  dem.DemPowerRangeManager // nil without PRA
 	now     func() time.Time
 	clock   clock.Clock // the timers' clock
 
@@ -167,6 +175,11 @@ type DeviceEnergyManagementServer struct {
 	powerAdjustTimer      heldTimer
 	pauseInProgress       bool
 	pauseTimer            heldTimer
+	// rangeInProgress, rangeStartUtc and rangeTimer are the power range
+	// adjustment's, as the first three are the power adjustment's.
+	rangeInProgress bool
+	rangeStartUtc   uint32
+	rangeTimer      heldTimer
 	// quiesced is set by MatterClose, which holds the timers, and cleared
 	// by SetEndpoint, which resumes them; a timer a command arms meanwhile
 	// waits for SetEndpoint too.
@@ -197,6 +210,7 @@ func NewDeviceEnergyManagement(cfg DeviceEnergyConfig) (*DeviceEnergyManagementS
 	s := &DeviceEnergyManagementServer{manager: cfg.Manager, clock: clock.Or(cfg.Clock)}
 	s.powerAdjustTimer = heldTimer{clock: s.clock, expired: s.powerAdjustExpired}
 	s.pauseTimer = heldTimer{clock: s.clock, expired: s.pauseExpired}
+	s.rangeTimer = heldTimer{clock: s.clock, expired: s.rangeExpired}
 	handlers := map[datatype.CommandID]specserver.CommandHandler{
 		dem.CmdPowerAdjustRequest:             s.powerAdjustRequest,
 		dem.CmdCancelPowerAdjustRequest:       s.cancelPowerAdjustRequest,
@@ -207,9 +221,19 @@ func NewDeviceEnergyManagement(cfg DeviceEnergyConfig) (*DeviceEnergyManagementS
 		dem.CmdRequestConstraintBasedForecast: s.requestConstraintBasedForecast,
 		dem.CmdCancelRequest:                  s.cancelRequest,
 	}
+	if cfg.Features&dem.FeaturePowerRangeAdjustment != 0 {
+		handlers[dem.CmdPowerRangeAdjustRequest] = s.powerRangeAdjustRequest
+		handlers[dem.CmdCancelPowerRangeAdjustRequest] = s.cancelPowerRangeAdjustRequest
+	}
 	srv, err := specserver.New(dem.Definition(cfg.Version), specserver.Selection{Features: uint32(cfg.Features)}, specserver.Config{Handlers: handlers})
 	if err != nil {
 		return nil, fmt.Errorf("energy: %w", err)
+	}
+	if cfg.Features&dem.FeaturePowerRangeAdjustment != 0 {
+		var ok bool
+		if s.ranges, ok = cfg.Manager.(dem.DemPowerRangeManager); !ok {
+			return nil, ErrNoPowerRangeManager
+		}
 	}
 	s.Elements, s.srv, s.SelfHeld = srv.Elements, srv, specserver.NewSelfHeld(srv)
 	s.now = s.clock.Now
@@ -222,6 +246,9 @@ func NewDeviceEnergyManagement(cfg DeviceEnergyConfig) (*DeviceEnergyManagementS
 	}
 	if s.Serves(dem.AttrPowerAdjustmentCapability) {
 		values[dem.AttrPowerAdjustmentCapability] = nil
+	}
+	if s.Serves(dem.AttrPowerRangeAdjustment) {
+		values[dem.AttrPowerRangeAdjustment] = nil
 	}
 	if s.Serves(dem.AttrForecast) {
 		values[dem.AttrForecast] = nil
@@ -277,6 +304,15 @@ func (s *DeviceEnergyManagementServer) PowerAdjustmentCapability() *dem.PowerAdj
 	if c, ok := v.(dem.PowerAdjustCapabilityStruct); ok {
 		c = c.Clone()
 		return &c
+	}
+	return nil
+}
+
+// PowerRangeAdjustment returns the running adjustment; nil while null.
+func (s *DeviceEnergyManagementServer) PowerRangeAdjustment() *dem.PowerRangeAdjustStruct {
+	v, _ := s.srv.Value(dem.AttrPowerRangeAdjustment)
+	if a, ok := v.(dem.PowerRangeAdjustStruct); ok {
+		return &a
 	}
 	return nil
 }
@@ -399,6 +435,13 @@ func (s *DeviceEnergyManagementServer) setOptOutState(ctx context.Context, tx *s
 			((local && c.Cause == dem.PowerAdjustReasonLocalOptimizationAdjustment) ||
 				(grid && c.Cause == dem.PowerAdjustReasonGridOptimizationAdjustment)) {
 			errs = append(errs, s.cancelPowerAdjustLocked(ctx, tx, contract.OriginHostSet, dem.CauseUserOptOut))
+		}
+	}
+	if s.rangeInProgress {
+		if a := s.PowerRangeAdjustment(); a != nil &&
+			((local && a.Cause == dem.PowerAdjustReasonLocalOptimizationAdjustment) ||
+				(grid && a.Cause == dem.PowerAdjustReasonGridOptimizationAdjustment)) {
+			errs = append(errs, s.cancelRangeLocked(ctx, tx, contract.OriginHostSet, dem.CauseUserOptOut))
 		}
 	}
 	if s.pauseInProgress {
@@ -729,6 +772,147 @@ func (s *DeviceEnergyManagementServer) cancelPowerAdjustRequest(ctx context.Cont
 		return nil, demConstraint("PowerAdjustmentCapability cause not reset")
 	}
 	return nil, nil
+}
+
+// powerRangeAdjustRequest is HandlePowerRangeAdjustRequest
+// (DeviceEnergyManagementCluster.cpp:838-909): the opt-out, the ESAState, the
+// duration and the bounds, each held to the absolute range and to the other;
+// what the host does with a bound the device cannot keep is its own answer.
+func (s *DeviceEnergyManagementServer) powerRangeAdjustRequest(ctx context.Context, fields any) (_ any, err error) {
+	r, err := energyRequest[dem.PowerRangeAdjustRequestRequest]("PowerRangeAdjustRequest", fields)
+	if err != nil {
+		return nil, err
+	}
+	tx, end := s.begin(ctx, nil)
+	defer end(&err) // after op and mu: see mu
+	s.op.Lock()
+	defer s.op.Unlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.checkOptOut(r.Cause); err != nil {
+		return nil, err
+	}
+	if st := s.EsaState(); st != dem.ESAStateOnline && st != dem.ESAStatePowerAdjustActive {
+		return nil, demInvalidInState("ESAState %d", st)
+	}
+	if err := s.checkRange(r); err != nil {
+		return nil, err
+	}
+	return nil, s.startRangeLocked(ctx, tx, r)
+}
+
+// maxRangeDuration is the longest power range adjustment, a day in seconds.
+const maxRangeDuration = 86400
+
+// checkRange holds the duration and the bounds of r.
+func (s *DeviceEnergyManagementServer) checkRange(r dem.PowerRangeAdjustRequestRequest) error {
+	if r.Duration == 0 || r.Duration > maxRangeDuration {
+		return demConstraint("a power range for %d s", r.Duration)
+	}
+	if r.MinPower == nil && r.MaxPower == nil {
+		return demConstraint("a power range without a bound")
+	}
+	lo, hi := s.AbsMinPower(), s.AbsMaxPower()
+	for _, bound := range []*int64{r.MinPower, r.MaxPower} {
+		if bound != nil && (*bound < lo || *bound > hi) {
+			return demConstraint("power %d mW is outside %d..%d", *bound, lo, hi)
+		}
+	}
+	if r.MinPower != nil && r.MaxPower != nil && *r.MinPower > *r.MaxPower {
+		return demConstraint("MinPower %d mW above MaxPower %d", *r.MinPower, *r.MaxPower)
+	}
+	return nil
+}
+
+// startRangeLocked starts the adjustment r asks for, or replaces the running
+// one: a refusal of the host leaves that one as it is.
+func (s *DeviceEnergyManagementServer) startRangeLocked(ctx context.Context, tx *specserver.Tx, r dem.PowerRangeAdjustRequestRequest) error {
+	start, ok := s.nowEpoch()
+	if !ok { // EndTime needs one
+		return demFailure("PowerRangeAdjustRequest: unable to get the time")
+	}
+	if err := s.hook(func() error {
+		return s.ranges.PowerRangeAdjust(ctx, r.MinPower, r.MaxPower, r.Duration, r.Cause)
+	}); err != nil {
+		return demRefusal("PowerRangeAdjustRequest", err)
+	}
+	adjustment := dem.PowerRangeAdjustStruct{
+		MinPower: spec.NullableOf(r.MinPower), MaxPower: spec.NullableOf(r.MaxPower),
+		Cause: powerAdjustReason(r.Cause), EndTime: start + r.Duration,
+	}
+	if err := s.setLocked(ctx, tx, contract.OriginCommand, dem.AttrPowerRangeAdjustment, adjustment); err != nil {
+		return err
+	}
+	if err := s.setLocked(ctx, tx, contract.OriginCommand, dem.AttrEsaState, dem.ESAStatePowerAdjustActive); err != nil {
+		return err
+	}
+	s.rangeInProgress, s.rangeStartUtc = true, start
+	s.rangeTimer.arm(ctx, time.Duration(r.Duration)*time.Second, s.quiesced)
+	return s.emitLocked(ctx, dem.EventPowerRangeAdjustStart, dem.PowerRangeAdjustStartEvent{Adjustment: adjustment, Duration: r.Duration})
+}
+
+// rangeExpired ends the adjustment whose duration is over; ctx is as
+// [DeviceEnergyManagementServer.powerAdjustExpired]'s.
+func (s *DeviceEnergyManagementServer) rangeExpired(ctx context.Context, gen uint64) {
+	tx, end := s.begin(ctx, nil)
+	defer end(new(error)) // after op and mu: see mu; an emit error is logged
+	s.op.Lock()
+	defer s.op.Unlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.rangeTimer.claim(gen) || !s.rangeInProgress {
+		return
+	}
+	_ = s.endRangeLocked(ctx, tx, contract.OriginHostSet, dem.CauseNormalCompletion)
+	_ = s.hook(func() error { return s.ranges.PowerRangeAdjustCompleted(ctx) })
+}
+
+// endRangeLocked clears the adjustment, returns to Online and tells the end;
+// without a running one it emits nothing.
+func (s *DeviceEnergyManagementServer) endRangeLocked(ctx context.Context, tx *specserver.Tx, origin contract.Origin, cause dem.CauseEnum) error {
+	s.rangeTimer.stop()
+	running := s.rangeInProgress
+	s.rangeInProgress = false
+	err := errors.Join(
+		s.setLocked(ctx, tx, origin, dem.AttrEsaState, dem.ESAStateOnline),
+		s.setLocked(ctx, tx, origin, dem.AttrPowerRangeAdjustment, nil),
+	)
+	if !running {
+		return err
+	}
+	var energy int64
+	_ = s.hook(func() error { energy = s.manager.ApproxEnergyDuringSession(ctx); return nil })
+	var duration uint32
+	if now, ok := s.nowEpoch(); ok { // without a time the duration stays 0
+		duration = now - s.rangeStartUtc
+	}
+	return errors.Join(err, s.emitLocked(ctx, dem.EventPowerRangeAdjustEnd, dem.PowerRangeAdjustEndEvent{Cause: cause, Duration: duration, EnergyUse: energy}))
+}
+
+// cancelRangeLocked asks the host to end the adjustment and ends it. A
+// controller's cancel the host refuses changes nothing; the user's opt-out
+// ends it all the same.
+func (s *DeviceEnergyManagementServer) cancelRangeLocked(ctx context.Context, tx *specserver.Tx, origin contract.Origin, cause dem.CauseEnum) error {
+	refused := s.hook(func() error { return s.ranges.CancelPowerRangeAdjust(ctx, cause) })
+	if refused != nil && cause == dem.CauseCancelled {
+		return demRefusal("CancelPowerRangeAdjustRequest", refused)
+	}
+	return errors.Join(refused, s.endRangeLocked(ctx, tx, origin, cause))
+}
+
+// cancelPowerRangeAdjustRequest is HandleCancelPowerRangeAdjustRequest
+// (DeviceEnergyManagementCluster.cpp:912-934).
+func (s *DeviceEnergyManagementServer) cancelPowerRangeAdjustRequest(ctx context.Context, _ any) (_ any, err error) {
+	tx, end := s.begin(ctx, nil)
+	defer end(&err) // after op and mu: see mu
+	s.op.Lock()
+	defer s.op.Unlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if st := s.EsaState(); st != dem.ESAStatePowerAdjustActive {
+		return nil, demInvalidInState("ESAState %d, not PowerAdjustActive", st)
+	}
+	return nil, s.cancelRangeLocked(ctx, tx, contract.OriginCommand, dem.CauseCancelled)
 }
 
 // startTimeAdjustRequest is HandleStartTimeAdjustRequest
@@ -1140,10 +1324,11 @@ func (s *DeviceEnergyManagementServer) SetEndpoint(endpoint datatype.EndpointNum
 	s.quiesced = false
 	s.powerAdjustTimer.resume()
 	s.pauseTimer.resume()
+	s.rangeTimer.resume()
 	s.mu.Unlock()
 }
 
-// Close stops the adjustment and pause timers (chip's destructor,
+// Close stops the adjustment, power-range and pause timers (chip's destructor,
 // DeviceEnergyManagementDelegateImpl.cpp:45-53).
 func (s *DeviceEnergyManagementServer) Close() {
 	s.op.Lock()
@@ -1152,6 +1337,7 @@ func (s *DeviceEnergyManagementServer) Close() {
 	defer s.mu.Unlock()
 	s.powerAdjustTimer.stop()
 	s.pauseTimer.stop()
+	s.rangeTimer.stop()
 }
 
 // hook calls a manager hook with mu released: the caller holds op and mu,
@@ -1186,8 +1372,8 @@ func (s *DeviceEnergyManagementServer) OnAttributeReport(cb func(ctx context.Con
 }
 
 // MatterClose implements [contract.Lifecycle]: the bridge calls it
-// when the server leaves the topology or stops. The power-adjustment and
-// pause timers stop, so neither changes ESAState, emits PowerAdjustEnd or
+// when the server leaves the topology or stops. The power-adjustment,
+// power-range and pause timers stop, so neither changes ESAState, emits PowerAdjustEnd or
 // Resumed, nor calls the host's PowerAdjustCompleted or PauseCompleted
 // afterwards; their deadlines are kept for the
 // [DeviceEnergyManagementServer.SetEndpoint] of a reassembly that puts the
@@ -1199,6 +1385,7 @@ func (s *DeviceEnergyManagementServer) MatterClose(ctx context.Context) error {
 	s.quiesced = true
 	s.powerAdjustTimer.hold()
 	s.pauseTimer.hold()
+	s.rangeTimer.hold()
 	s.mu.Unlock()
 	return s.srv.MatterClose(ctx)
 }
@@ -1219,7 +1406,7 @@ func (s *DeviceEnergyManagementServer) MatterWrite(ctx context.Context, attrID d
 	return s.srv.MatterWrite(ctx, attrID, value)
 }
 
-// MatterInvoke dispatches the eight requests: the host's handler where it
+// MatterInvoke dispatches the requests: the host's handler where it
 // registered one ([specserver.SelfHeld]), the server's own otherwise.
 func (s *DeviceEnergyManagementServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
@@ -1233,8 +1420,8 @@ func (s *DeviceEnergyManagementServer) MatterInvoke(ctx context.Context, cmdID d
 // AbsMinPower and AbsMaxPower, PowerAdjustmentCapability and Forecast
 // (nil for null), and OptOutState
 // ([DeviceEnergyManagementServer.SetOptOutState], which cancels what it
-// opts out of). EsaType and EsaCanGenerate are the configuration's
-// ([specserver.ErrNotHeld]).
+// opts out of). EsaType and EsaCanGenerate are the configuration's,
+// PowerRangeAdjustment the commands' ([specserver.ErrNotHeld]).
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers and events see it, and the call is not abortable.
@@ -1257,7 +1444,7 @@ func (s *DeviceEnergyManagementServer) SetAttributes(ctx context.Context, patch 
 			n, _ := v.(uint8)
 			apply = append(apply, func(tx *specserver.Tx) error { return s.setOptOutState(ctx, tx, dem.OptOutStateEnum(n)) })
 		default:
-			return fmt.Errorf("%w: energy: DeviceEnergyManagement attribute 0x%04X is the configuration's", specserver.ErrNotHeld, id)
+			return fmt.Errorf("%w: energy: DeviceEnergyManagement attribute 0x%04X is not the host's to set", specserver.ErrNotHeld, id)
 		}
 	}
 	// One set, one commit: the setters collect in tx, told once when the

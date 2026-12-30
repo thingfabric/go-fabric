@@ -263,7 +263,7 @@ var hostCases = map[uint32]hostCase{
 		"BoostState", "EndBoost", "SetEstimatedHeatRequired", "SetHeatDemand", "SetTankPercentage", "SetTankVolume", "State",
 	}},
 	uint32(h_dem.ClusterID): {kit: kitOf[*energy.DeviceEnergyManagementServer](), host: hostOf[h_dem.Host](wrapseam.Wrap[h_dem.Server, *h_dem.Server]), covered: []string{
-		"AbsMaxPower", "AbsMinPower", "EsaState", "Forecast", "OptOutState", "PowerAdjustmentCapability",
+		"AbsMaxPower", "AbsMinPower", "EsaState", "Forecast", "OptOutState", "PowerAdjustmentCapability", "PowerRangeAdjustment",
 		"SetAbsMaxPower", "SetAbsMinPower", "SetEsaState", "SetForecast", "SetOptOutState", "SetPowerAdjustmentCapability",
 	}},
 	uint32(h_ldc.ClusterID):    {kit: kitOf[*appliance.DryerServer](), covered: []string{"SelectedDrynessLevel", "SetSelectedDrynessLevel"}},
