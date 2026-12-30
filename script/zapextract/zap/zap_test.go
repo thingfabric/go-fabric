@@ -58,6 +58,17 @@ func TestParse(t *testing.T) {
 	if v, ok := c.Kid("item").Number("value"); !ok || v != 31 {
 		t.Errorf("0x1F reads as %d, %v", v, ok)
 	}
+	for text, want := range map[string][2]bool{ // an id, a small number
+		"0x7FFFFFFF": {true, true}, "0xFFFFFFFF": {true, false}, "4294967296": {false, false},
+		"-1": {false, true}, "": {false, false}, "x": {false, false},
+	} {
+		n := &Node{Attr: map[string]string{"code": text}}
+		_, id := n.ID("code")
+		_, small := n.Small("code")
+		if id != want[0] || small != want[1] {
+			t.Errorf("%q: an id %t, a small number %t", text, id, small)
+		}
+	}
 	for _, bad := range []string{"", "<a><b></a>"} {
 		if _, err := Parse("b.xml", []byte(bad)); err == nil {
 			t.Errorf("%q parses", bad)
@@ -130,6 +141,7 @@ func TestConformance(t *testing.T) {
 		{xml: `<optionalConform choice="a" max="1"/>`, text: "O.a-"},
 		{xml: `<optionalConform choice="a" min="1" max="2"/>`, err: "is not handled"},
 		{xml: `<optionalConform choice="a" more="true" max="2"/>`, err: "at most"},
+		{xml: `<optionalConform choice="a" max="4294967297"/>`, err: "is no number"},
 		{xml: `<mandatoryConform><xorTerm/></mandatoryConform>`, err: "<xorTerm> is not handled"},
 		{xml: `<mandatoryConform><feature name="A"/><feature name="B"/></mandatoryConform>`, err: "2 expressions"},
 		{xml: `<mandatoryConform><orTerm><feature name="A"/></orTerm></mandatoryConform>`, err: "1 expressions"},
@@ -229,6 +241,7 @@ func TestParseRevisions(t *testing.T) {
 		"another version": strings.Replace(text, "0x0107", "0x0108", 1),
 		"no notice":       strings.Replace(text, "Apache", "", 1),
 		"no constant":     strings.Replace(text, "kDataModelRevision", "k", 1),
+		"a wide number":   strings.Replace(text, "= 22", "= 0x80000000", 1),
 	} {
 		if _, err := parseRevisions([]byte(bad), "1.7"); err == nil {
 			t.Errorf("%s: no error", name)

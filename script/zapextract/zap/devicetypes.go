@@ -272,8 +272,8 @@ func (e *deviceEdit) side(inc *Node, id uint32, side string) *preview.Requiremen
 		return nil
 	}
 	r := &preview.Requirement{
-		Element: element, Name: name, ID: u32(int64(id)), Conformance: flagConformance(state == "O"),
-		Referent: &preview.Referent{ID: u32(int64(id)), Name: name},
+		Element: element, Name: name, ID: u32(id), Conformance: flagConformance(state == "O"),
+		Referent: &preview.Referent{ID: u32(id), Name: name},
 	}
 	// Behind the other clusters, before the composed device types.
 	at := len(e.d.Effective.Requirements)

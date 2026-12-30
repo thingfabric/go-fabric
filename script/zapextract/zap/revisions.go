@@ -6,6 +6,7 @@ package zap
 import (
 	"bytes"
 	"fmt"
+	"math"
 	"regexp"
 	"strconv"
 
@@ -36,7 +37,11 @@ func parseRevisions(data []byte, version string) (preview.Matter, error) {
 			return 0, fmt.Errorf("%s: no %s", revisionsFile, constant)
 		}
 		m.Sources[aspect] = fmt.Sprintf("%s:%s:%d", "file", revisionsFile, bytes.Count(data[:at[0]], []byte("\n"))+1)
-		return strconv.ParseUint(string(data[at[2]:at[3]]), 0, 32)
+		v, err := strconv.ParseUint(string(data[at[2]:at[3]]), 0, 32)
+		if err != nil || v > math.MaxInt32 {
+			return 0, fmt.Errorf("%s: %s is no revision: %s", revisionsFile, constant, data[at[2]:at[3]])
+		}
+		return v, nil
 	}
 	spec, err := read("kSpecificationVersion", "specificationVersion")
 	if err != nil {

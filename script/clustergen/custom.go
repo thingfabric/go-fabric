@@ -365,7 +365,7 @@ func (g *generator) hasNamedValues() bool {
 // generateCustom are the packages of the snapshot's entries and, as the last,
 // the index package that lists them.
 func generateCustom(custom *snapshot, st *style) ([]*output, error) {
-	outs := make([]*output, 0, len(custom.Clusters)+1)
+	outs := make([]*output, 0, len(custom.Clusters))
 	for _, c := range custom.Clusters {
 		o, err := generateAs(custom, c, st)
 		if err != nil {

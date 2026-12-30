@@ -256,8 +256,8 @@ func (x *extractor) indexFiles(files []*File) error {
 		for _, tag := range []string{"enum", "bitmap", "struct"} {
 			for _, n := range f.Root.All(tag) {
 				for _, k := range n.All("cluster") {
-					if id, ok := k.Number("code"); ok && x.clusters[uint32(id)] != nil { //nolint:gosec // a cluster id
-						c := x.clusters[uint32(id)] //nolint:gosec // a cluster id
+					if id, ok := k.ID("code"); ok && x.clusters[id] != nil {
+						c := x.clusters[id]
 						c.types = append(c.types, n)
 					}
 				}
@@ -361,8 +361,8 @@ func (x *extractor) cluster(c *preview.Cluster, z *zapCluster, fresh *preview.Cl
 func revision(n *Node) (rev int, source string) {
 	for _, g := range n.All("globalAttribute") {
 		if code, _ := g.Number("code"); code == 0xFFFD {
-			v, _ := g.Number("value")
-			return int(v), g.Source()
+			v, _ := g.Small("value")
+			return v, g.Source()
 		}
 	}
 	return 0, ""
@@ -393,26 +393,26 @@ func (x *extractor) features(c *preview.Cluster, z *zapCluster, ch *preview.Clus
 		nodes = list.All("feature")
 	}
 	for _, n := range nodes {
-		bit, ok := n.Number("bit")
+		bit, ok := n.Small("bit")
 		cn := conformNode(n)
 		if !ok || cn == nil {
 			x.fail("%s: a feature without a bit or a conformance", n.Source())
 			continue
 		}
-		seen[int(bit)] = true
+		seen[bit] = true
 		conf, err := conformance(cn)
 		if err != nil {
 			x.errs = append(x.errs, err)
 			continue
 		}
-		i := slices.IndexFunc(c.Features, func(f *preview.Feature) bool { return f.Bit == int(bit) })
+		i := slices.IndexFunc(c.Features, func(f *preview.Feature) bool { return f.Bit == bit })
 		if i < 0 {
 			path := c.Name + "." + n.Attr["code"]
 			if x.withheld("feature", path, true) != nil ||
 				!x.accept(Change{Path: path, Aspect: presence, Zap: present, Base: absent, Source: n.Source()}) {
 				continue
 			}
-			f := &preview.Feature{Name: n.Attr["code"], Bit: int(bit), Conformance: conf.Text, Sources: preview.Sources{"*": n.Source()}}
+			f := &preview.Feature{Name: n.Attr["code"], Bit: bit, Conformance: conf.Text, Sources: preview.Sources{"*": n.Source()}}
 			f.Effective.Title, f.Effective.Conformance = elementName(n.Attr["name"]), conf
 			c.Features = append(c.Features, f)
 			ch.Features = append(ch.Features, f)

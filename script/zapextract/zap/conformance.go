@@ -113,17 +113,19 @@ func conform(n *Node) (*ast, error) {
 			return out, nil
 		}
 		c := &choice{Name: n.Attr["choice"], Expr: out, Num: 1}
-		low, hasLow := n.Number("min")
-		high, hasHigh := n.Number("max")
+		low, hasLow := n.Small("min")
+		high, hasHigh := n.Small("max")
 		switch more := n.Attr["more"] == "true"; {
+		case !hasLow && n.Attr["min"] != "" || !hasHigh && n.Attr["max"] != "":
+			return nil, fmt.Errorf("a choice of %q to %q is no number", n.Attr["min"], n.Attr["max"])
 		case hasLow && hasHigh:
 			return nil, fmt.Errorf("a choice of %d to %d is not handled", low, high)
 		case more && hasHigh:
 			return nil, fmt.Errorf("a choice of more and of %d at most", high)
 		case hasHigh:
-			c.Num, c.OrLess = int(high), true
+			c.Num, c.OrLess = high, true
 		case hasLow:
-			c.Num, c.OrMore = int(low), more
+			c.Num, c.OrMore = low, more
 		default:
 			c.OrMore = more
 		}

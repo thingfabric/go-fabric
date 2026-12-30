@@ -82,16 +82,35 @@ func (n *Node) All(tag string) []*Node {
 // Number reads an attribute as a number: hexadecimal behind 0x, else decimal,
 // also with leading zeros ("08").
 func (n *Node) Number(attr string) (int64, bool) {
-	text, ok := n.Attr[attr]
-	if !ok {
-		return 0, false
-	}
-	text, base := strings.TrimSpace(text), 10
-	if hex, ok := strings.CutPrefix(strings.ToLower(text), "0x"); ok {
-		text, base = hex, 16
-	}
+	text, base := n.digits(attr)
 	v, err := strconv.ParseInt(text, base, 64)
 	return v, err == nil
+}
+
+// ID is Number for an id or a value of 32 bits; a wider or a negative one is
+// none.
+func (n *Node) ID(attr string) (uint32, bool) {
+	text, base := n.digits(attr)
+	v, err := strconv.ParseUint(text, base, 32)
+	return uint32(v), err == nil
+}
+
+// Small is Number for a count, a bit or a revision; one that does not fit 32
+// bits is none.
+func (n *Node) Small(attr string) (int, bool) {
+	text, base := n.digits(attr)
+	v, err := strconv.ParseInt(text, base, 32)
+	return int(v), err == nil
+}
+
+// digits are the digits of the attribute's number and their base; none, which
+// parses as no number, without the attribute.
+func (n *Node) digits(attr string) (text string, base int) {
+	text = strings.TrimSpace(n.Attr[attr])
+	if hex, ok := strings.CutPrefix(strings.ToLower(text), "0x"); ok {
+		return hex, 16
+	}
+	return text, 10
 }
 
 // File is one XML file.

@@ -205,8 +205,8 @@ func compact(raw json.RawMessage) []byte {
 func (x *extractor) newMember(c *preview.Cluster, d *preview.Datatype, n *Node) *preview.Value {
 	switch {
 	case d.Metatype == "enum" && n.Tag == "item":
-		v, ok := n.Number("value")
-		if !ok || v < 0 {
+		v, ok := n.ID("value")
+		if !ok {
 			x.fail("%s: an enum value without a number", n.Source())
 			return nil
 		}
@@ -227,22 +227,19 @@ func (x *extractor) newMember(c *preview.Cluster, d *preview.Datatype, n *Node) 
 			con = fmt.Sprintf(`{"text":"%d to %d","min":%d,"max":%d}`, low, low+width-1, low, low+width-1)
 		}
 		// The base numbers a bitmap's members by their position.
-		return &preview.Value{ID: u32(int64(len(d.Fields))), Name: elementName(n.Attr["name"]), Constraint: json.RawMessage(con)}
+		return &preview.Value{ID: u32(uint32(len(d.Fields))), Name: elementName(n.Attr["name"]), Constraint: json.RawMessage(con)} //nolint:gosec // the members of one bitmap
 	case d.Metatype == "object" && n.Tag == "item":
 		return x.newField(c, n)
 	}
 	return nil
 }
 
-func u32(v int64) *uint32 {
-	out := uint32(v) //nolint:gosec // an id of the XML
-	return &out
-}
+func u32(v uint32) *uint32 { return &v }
 
 // fieldID is a member's id: every file with a stamp states it.
-func fieldID(n *Node) (int64, error) {
+func fieldID(n *Node) (uint32, error) {
 	for _, attr := range []string{"fieldId", "id"} {
-		if v, ok := n.Number(attr); ok {
+		if v, ok := n.ID(attr); ok {
 			return v, nil
 		}
 	}
@@ -252,7 +249,7 @@ func fieldID(n *Node) (int64, error) {
 // fields compares the fields of a command, an event or a struct by id.
 func (x *extractor) fields(c *preview.Cluster, path string, base []*preview.Value, nodes []*Node, owner *Node, fabric string, src preview.Sources) []*preview.Value {
 	out := slices.Clone(base)
-	seen := map[int64]bool{}
+	seen := map[uint32]bool{}
 	for _, n := range nodes {
 		id, err := fieldID(n)
 		if err == nil && seen[id] {
@@ -261,7 +258,7 @@ func (x *extractor) fields(c *preview.Cluster, path string, base []*preview.Valu
 		}
 		seen[id] = true
 	}
-	seen = map[int64]bool{}
+	seen = map[uint32]bool{}
 	for _, n := range nodes {
 		id, err := fieldID(n)
 		if err != nil {
@@ -269,7 +266,7 @@ func (x *extractor) fields(c *preview.Cluster, path string, base []*preview.Valu
 			continue
 		}
 		seen[id] = true
-		i := slices.IndexFunc(out, func(f *preview.Value) bool { return f.ID != nil && int64(*f.ID) == id })
+		i := slices.IndexFunc(out, func(f *preview.Value) bool { return f.ID != nil && *f.ID == id })
 		if i < 0 {
 			v := x.newField(c, n)
 			if v == nil {
@@ -280,7 +277,7 @@ func (x *extractor) fields(c *preview.Cluster, path string, base []*preview.Valu
 			}
 			if x.withheld("field", path+"."+v.Name, true) == nil &&
 				x.accept(Change{Path: path + "." + v.Name, Aspect: presence, Zap: present, Base: absent, Source: n.Source()}) {
-				at := slices.IndexFunc(out, func(f *preview.Value) bool { return f.ID != nil && int64(*f.ID) > id })
+				at := slices.IndexFunc(out, func(f *preview.Value) bool { return f.ID != nil && *f.ID > id })
 				if at < 0 {
 					at = len(out)
 				}
@@ -293,7 +290,7 @@ func (x *extractor) fields(c *preview.Cluster, path string, base []*preview.Valu
 		x.value(c, path+"."+f.Name, f, nil, n, "fields."+f.Name+".", src)
 	}
 	return slices.DeleteFunc(out, func(f *preview.Value) bool {
-		return f.ID != nil && !seen[int64(*f.ID)] && f.Name != "FabricIndex" && x.memberGone(path, f, owner, src)
+		return f.ID != nil && !seen[*f.ID] && f.Name != "FabricIndex" && x.memberGone(path, f, owner, src)
 	})
 }
 

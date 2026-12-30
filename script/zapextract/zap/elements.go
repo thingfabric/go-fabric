@@ -33,7 +33,7 @@ func (x *extractor) elements(c *preview.Cluster, z *zapCluster, ch *preview.Clus
 		if kind == "attribute" && n.Attr["side"] != "server" {
 			continue
 		}
-		id, ok := n.Number("code")
+		id, ok := n.ID("code")
 		if !ok {
 			x.fail("%s: a %s without a code", n.Source(), kind)
 			continue
@@ -52,7 +52,7 @@ func (x *extractor) elements(c *preview.Cluster, z *zapCluster, ch *preview.Clus
 				!x.accept(Change{Path: path, Aspect: presence, Zap: present, Base: absent, Source: n.Source()}) {
 				continue
 			}
-			e, err := x.newElement(c, n, kind, uint32(id), direction) //nolint:gosec // an id of the XML
+			e, err := x.newElement(c, n, kind, id, direction)
 			if err != nil {
 				x.errs = append(x.errs, err)
 				continue
