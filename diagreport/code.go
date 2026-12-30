@@ -91,24 +91,24 @@ const (
 // StepHint is one guided step of a diagnosis: a stable ID a user
 // interface translates by, and the English default text.
 type StepHint struct {
-	ID   string `json:"id"`
-	Text string `json:"text"`
+	ID   string `json:"id" public:"keep"`
+	Text string `json:"text" public:"text"`
 }
 
 // Diagnosis is what [Classify] reads from a report. The zero value is a
 // successful attempt's.
 type Diagnosis struct {
-	Code Code `json:"code,omitempty"`
+	Code Code `json:"code,omitempty" public:"keep"`
 	// Responsibility is who acts first; Shared, when set, who shares it
 	// (several codes name two).
-	Responsibility Responsibility `json:"responsibility,omitempty"`
-	Shared         Responsibility `json:"shared,omitempty"`
+	Responsibility Responsibility `json:"responsibility,omitempty" public:"keep"`
+	Shared         Responsibility `json:"shared,omitempty" public:"keep"`
 	// Summary is the English default sentence of Code.
-	Summary string `json:"summary,omitempty"`
+	Summary string `json:"summary,omitempty" public:"text"`
 	// Steps are the guided steps, in the order to try them.
 	Steps []StepHint `json:"steps,omitempty"`
 	// Evidence are the observations the diagnosis rests on, as sentences.
-	Evidence []string `json:"evidence,omitempty"`
+	Evidence []string `json:"evidence,omitempty" public:"text"`
 	// Likely marks a verdict that rests on a correlation the signal does
 	// not prove: the report states it as likely, never as certain, and
 	// its evidence names what it cannot tell apart.

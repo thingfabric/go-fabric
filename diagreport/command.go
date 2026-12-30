@@ -12,8 +12,8 @@ import "time"
 type CommandRecord struct {
 	// Trigger is why the report was cut: [TriggerOnDemand] or
 	// [TriggerHostFailure].
-	Trigger  string `json:"trigger"`
-	Endpoint uint16 `json:"endpoint"`
+	Trigger  string `json:"trigger" public:"keep"`
+	Endpoint uint16 `json:"endpoint" public:"keep"`
 	// Since is the start of the window the host asked about (the time a
 	// user acted); zero for the whole record.
 	Since time.Time `json:"since,omitzero"`
@@ -29,7 +29,7 @@ type CommandRecord struct {
 	// timeout is not visible here, so a slower handler was likely a
 	// timeout at the controller. With entries of several sessions, the
 	// largest.
-	BudgetMS int64 `json:"budget_ms"`
+	BudgetMS int64 `json:"budget_ms" public:"keep"`
 	// Entries are the endpoint's requests, oldest first: a bounded ring
 	// ([Report].Truncated names what it dropped).
 	Entries []CommandEntry `json:"entries,omitempty"`
@@ -78,27 +78,27 @@ const (
 // Whole set and no element.
 type CommandEntry struct {
 	At          time.Time `json:"at"`
-	Op          string    `json:"op"`
+	Op          string    `json:"op" public:"keep"`
 	Whole       bool      `json:"whole,omitempty"`
-	Cluster     uint32    `json:"cluster,omitempty"`
-	Element     uint32    `json:"element,omitempty"`
-	Name        string    `json:"name,omitempty"`
-	FabricIndex uint8     `json:"fabric_index,omitempty"`
+	Cluster     uint32    `json:"cluster,omitempty" public:"keep"`
+	Element     uint32    `json:"element,omitempty" public:"keep"`
+	Name        string    `json:"name,omitempty" public:"keep"`
+	FabricIndex uint8     `json:"fabric_index,omitempty" public:"keep"`
 	// Subject is the requester's node id (16 hex digits); the public
 	// variant hashes it.
-	Subject string `json:"subject,omitempty"`
+	Subject string `json:"subject,omitempty" public:"node"`
 	Timed   bool   `json:"timed,omitempty"`
 	// Status and ClusterStatus are the answer; Origin the layer that
 	// created a status other than Success.
-	Status        uint8  `json:"status"`
-	ClusterStatus *uint8 `json:"cluster_status,omitempty"`
-	Origin        string `json:"origin,omitempty"`
+	Status        uint8  `json:"status" public:"keep"`
+	ClusterStatus *uint8 `json:"cluster_status,omitempty" public:"keep"`
+	Origin        string `json:"origin,omitempty" public:"keep"`
 	// HostError marks a host's error of no status type, answered FAILURE.
 	HostError bool `json:"host_error,omitempty"`
 	// HandlerMS is how long the cluster server and the host port behind it
 	// ran; LateByMS how late a timed action came after its window.
-	HandlerMS int64 `json:"handler_ms,omitempty"`
-	LateByMS  int64 `json:"late_by_ms,omitempty"`
+	HandlerMS int64 `json:"handler_ms,omitempty" public:"keep"`
+	LateByMS  int64 `json:"late_by_ms,omitempty" public:"keep"`
 	// Reachable is the endpoint's Reachable when the request came, nil
 	// when unknown.
 	Reachable *bool `json:"reachable,omitempty"`
@@ -109,7 +109,7 @@ type CommandEntry struct {
 	Target *CommandTarget `json:"target,omitempty"`
 	// Text is the host's or the server's error text; the public variant
 	// drops it.
-	Text string `json:"text,omitempty"`
+	Text string `json:"text,omitempty" public:"drop"`
 }
 
 // PayloadSummary is a payload as a report keeps it: field names, the
@@ -119,24 +119,24 @@ type CommandEntry struct {
 // is in neither variant: Value holds the placeholder "(redacted)" where
 // it was, and the hash is of the redacted form.
 type PayloadSummary struct {
-	Fields []string `json:"fields,omitempty"`
-	Size   int      `json:"size"`
-	Hash   string   `json:"hash,omitempty"`
-	Value  string   `json:"value,omitempty"`
+	Fields []string `json:"fields,omitempty" public:"keep"`
+	Size   int      `json:"size" public:"keep"`
+	Hash   string   `json:"hash,omitempty" public:"opaque"`
+	Value  string   `json:"value,omitempty" public:"drop"`
 }
 
 // CommandTarget is the attribute an element implies: its value before,
 // the value the element implies and the value at the window's end, with
 // the verdict. The public variant hashes the values.
 type CommandTarget struct {
-	Cluster   uint32 `json:"cluster"`
-	Attribute uint32 `json:"attribute"`
-	Before    string `json:"before,omitempty"`
-	Expect    string `json:"expect,omitempty"`
-	After     string `json:"after,omitempty"`
+	Cluster   uint32 `json:"cluster" public:"keep"`
+	Attribute uint32 `json:"attribute" public:"keep"`
+	Before    string `json:"before,omitempty" public:"opaque"`
+	Expect    string `json:"expect,omitempty" public:"opaque"`
+	After     string `json:"after,omitempty" public:"opaque"`
 	// Changed reports that the attribute left its value before at some
 	// point of the window.
 	Changed  bool   `json:"changed,omitempty"`
-	Applied  string `json:"applied,omitempty"`
-	WindowMS int64  `json:"window_ms,omitempty"`
+	Applied  string `json:"applied,omitempty" public:"keep"`
+	WindowMS int64  `json:"window_ms,omitempty" public:"keep"`
 }

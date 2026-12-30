@@ -21,7 +21,7 @@ func markdownReachability(w writer, b *Reachability) {
 	}
 	w(".")
 	if b.Instance != "" {
-		w(" Instance `%s`.", b.Instance)
+		w(" Instance `%s`.", code(b.Instance))
 	}
 	if icd := b.ICD; icd != nil {
 		w(" ICD: LIT %t, registered %t, check-in missed %t.", icd.LIT, icd.Registered, icd.CheckInMissed)
@@ -32,7 +32,7 @@ func markdownReachability(w writer, b *Reachability) {
 		for i := range b.Subscriptions {
 			s := &b.Subscriptions[i]
 			w("| %d | %d/%d s (%d) | %s | %s | %s | %s |\n", s.ID, s.MinIntervalS, s.MaxIntervalS, s.RequestedMaxS,
-				clockOf(s.Established), clockOf(s.LastReport), clockOf(s.Ended), cell(s.EndReason))
+				clockOf(s.Established), clockOf(s.LastReport), clockOf(s.Ended), s.EndReason)
 		}
 		w("\n")
 	}
@@ -40,7 +40,7 @@ func markdownReachability(w writer, b *Reachability) {
 		w("<details><summary>Events (%d)</summary>\n\n| Time | Event | Fabric | Detail |\n| --- | --- | --- | --- |\n", len(b.Events))
 		for i := range b.Events {
 			e := &b.Events[i]
-			w("| %s | %s | %d | %s |\n", e.At.UTC().Format("15:04:05.000"), e.Kind, e.FabricIndex, cell(eventDetail(e)))
+			w("| %s | %s | %d | %s |\n", e.At.UTC().Format("15:04:05.000"), e.Kind, e.FabricIndex, eventDetail(e))
 		}
 		w("\n</details>\n\n")
 	}

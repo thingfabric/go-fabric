@@ -65,15 +65,19 @@ func JoinsFinding(m *diagreport.StartMDNS, unobserved string) diagreport.Finding
 		return ok
 	}
 	var refused []string
+	var ids []diagreport.Identifier
 	for _, j := range m.Joins {
 		if !j.OK {
 			refused = append(refused, fmt.Sprintf("The %s join on %s was refused: %s.", j.Family, j.Interface, j.Error))
+			ids = append(ids, diagreport.Identifier{Kind: diagreport.IdentifierInterface, Value: j.Interface})
 		}
 	}
 	if len(refused) == 0 || len(refused) == len(m.Joins) {
 		return ok
 	}
-	return finding(diagreport.ProbeJoins, diagreport.CodeMulticastJoinPartial, refused...)
+	f := finding(diagreport.ProbeJoins, diagreport.CodeMulticastJoinPartial, refused...)
+	f.Identifiers = ids
+	return f
 }
 
 // AttestationFinding states the node's attestation material: the CSA
@@ -103,7 +107,11 @@ var interfaceCodes = map[string]diagreport.Code{
 func InterfacesFinding(allow []string) diagreport.Finding {
 	for _, f := range mdns.DiagnoseInterfaces(allow) {
 		if code, ok := interfaceCodes[f.Code]; ok {
-			return finding(diagreport.ProbeInterfaces, code, f.Message)
+			out := finding(diagreport.ProbeInterfaces, code, f.Message)
+			for _, name := range allow {
+				out.Identifiers = append(out.Identifiers, diagreport.Identifier{Kind: diagreport.IdentifierInterface, Value: name})
+			}
+			return out
 		}
 	}
 	return diagreport.Finding{Probe: diagreport.ProbeInterfaces, OK: true}
@@ -165,9 +173,12 @@ func NameConflictFinding(ctx context.Context, conn mdns.QueryConn, services []md
 	}
 	mine := ownAddrs(own)
 	var conflicts []string
+	var ids []diagreport.Identifier
 	result := func() diagreport.Finding {
 		if len(conflicts) > 0 {
-			return finding(diagreport.ProbeNameConflict, diagreport.CodeMDNSNameConflict, conflicts...)
+			f := finding(diagreport.ProbeNameConflict, diagreport.CodeMDNSNameConflict, conflicts...)
+			f.Identifiers = ids
+			return f
 		}
 		return diagreport.Finding{Probe: diagreport.ProbeNameConflict, OK: true}
 	}
@@ -189,35 +200,47 @@ func NameConflictFinding(ctx context.Context, conn mdns.QueryConn, services []md
 				continue
 			}
 			for _, rec := range slices.Concat(m.Answers, m.Additional) {
-				if c := conflictOf(rec, hosts, srvs, mine); c != "" && !slices.Contains(conflicts, c) {
+				if c, named := conflictOf(rec, hosts, srvs, mine); c != "" && !slices.Contains(conflicts, c) {
 					conflicts = append(conflicts, c)
+					for _, id := range named {
+						if !slices.Contains(ids, id) {
+							ids = append(ids, id)
+						}
+					}
 				}
 			}
 		}
 	}
 }
 
-// conflictOf is the conflict one answer shows, "" for none.
-func conflictOf(rec mdns.DNSRecord, hosts map[string]bool, srvs map[string]mdns.Service, mine map[netip.Addr]bool) string {
+// conflictOf is the conflict one answer shows, "" for none, and the
+// identifiers it names. The names are quoted: another device chose them.
+func conflictOf(rec mdns.DNSRecord, hosts map[string]bool, srvs map[string]mdns.Service, mine map[netip.Addr]bool) (string, []diagreport.Identifier) {
 	name := strings.ToLower(rec.Name)
 	switch rec.Type {
 	case mdns.DNSTypeA, mdns.DNSTypeAAAA:
 		if hosts[name] && rec.IP.IsValid() && !mine[rec.IP.Unmap().WithZone("")] {
-			return fmt.Sprintf("The host name %s was answered with %s, which is no address of this host.", rec.Name, rec.IP)
+			return fmt.Sprintf("The host name %q was answered with %s, which is no address of this host.", rec.Name, rec.IP), []diagreport.Identifier{
+				{Kind: diagreport.IdentifierHost, Value: rec.Name}, {Kind: diagreport.IdentifierAddress, Value: rec.IP.String()},
+			}
 		}
 	case mdns.DNSTypeSRV:
 		s, ok := srvs[name]
 		if !ok {
-			return ""
+			return "", nil
 		}
 		target := strings.ToLower(strings.TrimSuffix(rec.SRV.Target, "."))
 		if target != strings.ToLower(strings.TrimSuffix(s.HostFQDN(), ".")) || rec.SRV.Port != s.Port {
-			return fmt.Sprintf("The instance %s was answered with target %s port %d, where this node advertises %s port %d.", rec.Name, rec.SRV.Target, rec.SRV.Port, s.HostFQDN(), s.Port)
+			return fmt.Sprintf("The instance %q was answered with target %q port %d, where this node advertises %q port %d.", rec.Name, rec.SRV.Target, rec.SRV.Port, s.HostFQDN(), s.Port), []diagreport.Identifier{
+				{Kind: diagreport.IdentifierInstance, Value: rec.Name},
+				{Kind: diagreport.IdentifierHost, Value: rec.SRV.Target},
+				{Kind: diagreport.IdentifierHost, Value: strings.TrimSuffix(s.HostFQDN(), ".")},
+			}
 		}
 	case mdns.DNSTypePTR, mdns.DNSTypeTXT:
 		// Shared records: answers from other devices are expected.
 	}
-	return ""
+	return "", nil
 }
 
 // ownAddrs are own and every address this host's interfaces hold.

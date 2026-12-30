@@ -24,7 +24,7 @@ func markdownComposition(w writer, b *Composition) {
 			w(" (%d subscription(s), wildcard %t)\n", d.Subscriptions, d.Wildcard)
 		}
 		for _, id := range c.Identity {
-			w("  - endpoint %d %s: `%s` → `%s`\n", id.Endpoint, id.Kind, id.Before, id.After)
+			w("  - endpoint %d %s: `%s` → `%s`\n", id.Endpoint, id.Kind, code(id.Before), code(id.After))
 		}
 	}
 	if len(b.Uses) > 0 {
@@ -37,7 +37,7 @@ func markdownComposition(w writer, b *Composition) {
 		w("\n<details><summary>Events (%d)</summary>\n\n| Time | Event | Endpoint | Fabric | Detail |\n| --- | --- | --- | --- | --- |\n", len(b.Events))
 		for i := range b.Events {
 			e := &b.Events[i]
-			w("| %s | %s | %d | %d | %s |\n", e.At.UTC().Format("15:04:05.000"), e.Kind, e.Endpoint, e.FabricIndex, cell(fmt.Sprintf("%t %s", e.OK, e.Text)))
+			w("| %s | %s | %d | %d | %s |\n", e.At.UTC().Format("15:04:05.000"), e.Kind, e.Endpoint, e.FabricIndex, fmt.Sprintf("%t %s", e.OK, e.Text))
 		}
 		w("\n</details>\n")
 	}
@@ -73,8 +73,8 @@ func markdownCommand(w writer, b *CommandRecord) {
 		if t := e.Target; t != nil {
 			target = fmt.Sprintf("%s → %s: %s", t.Before, t.Expect, nonEmpty(t.Applied, "-"))
 		}
-		w("| %s | %s | %s | %d | 0x%02X | %s | %d ms | %s | %s |\n", e.At.UTC().Format("15:04:05.000"), e.Op, cell(el), e.FabricIndex,
-			e.Status, e.Origin, e.HandlerMS, cell(payload), cell(target))
+		w("| %s | %s | %s | %d | 0x%02X | %s | %d ms | %s | %s |\n", e.At.UTC().Format("15:04:05.000"), e.Op, el, e.FabricIndex,
+			e.Status, e.Origin, e.HandlerMS, payload, target)
 	}
 	w("\n")
 }

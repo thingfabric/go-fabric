@@ -18,7 +18,7 @@ refuses its arguments before any step (a malformed code,
 | Section | Content |
 | --- | --- |
 | Head | id, kind, role (`controller`), start, end, outcome, module version, Go version, OS/arch |
-| `pairing.input` | the entry (`pair` by code, `pair-passcode` by identifier and passcode, `pair-discovered`), the code's kind, discriminator, VID/PID and discovery capabilities or the identifier's kind and value (an instance id is hashed in the public variant), the transport, the network (Wi-Fi SSID, Thread channel and active timestamp), the bounds — never the passcode or the code itself |
+| `pairing.input` | the entry (`pair` by code, `pair-passcode` by identifier and passcode, `pair-discovered`), the code's kind, discriminator, VID/PID and discovery capabilities or the identifier's kind and value (the public variant hashes an instance id and drops the discriminator), the transport, the network (Wi-Fi SSID, Thread channel and active timestamp), the bounds — never the passcode or the code itself |
 | `environment` | the interfaces with their address classes, whether one carries IPv6 with multicast, the DNS-SD stack, BLE, the clock, the host name |
 | `pairing.discovery` | every candidate tried (transport, instance, host, addresses, CM, TXT), its result and error, the winner |
 | `steps` | the commissioning steps under matter.js's names plus Discovery 2.1, PASE 2.2 and Subscribe 21.1: start, duration, result, typed error (error classes, Secure Channel status, IM and cluster status, GeneralCommissioning code, terms version, attestation check) and the step's data (NetworkingStatus and error value, scan result and its comparison with the Thread dataset by Extended PAN ID and channel, NOC status, fabric counts, attestation verdict with DAC/PAI, the reconnect probe as a sentence and as data) |
@@ -28,8 +28,8 @@ refuses its arguments before any step (a malformed code,
 | `sections` | what the host added (below) |
 | `diagnosis` | the code, the responsibility, the guided steps, the evidence |
 
-A report is capped at 2 MiB: the middle of the log and the messages is
-dropped first, and `truncated` names the cut. The controller keeps the
+A report is capped at 2 MiB: the middle of the log, of the messages and of
+a camera session's signals is dropped first, and `truncated` names the cut. The controller keeps the
 newest 20 reports per kind in its store, so they survive a restart; a
 successful attempt is kept compact, without messages and log.
 
@@ -142,16 +142,38 @@ newest 20 reports per kind in its store (`node.diagreport.…`).
   their values; share the public variant.
 - **Public** — every identifier replaced by a hash that is stable within
   the report (addresses keep their class: `link-local-…`, `global-…`):
-  SSIDs, instance and host names, MACs, the host name, certificate
-  subjects, serials and key ids, node and fabric ids; the TXT keys DN and
-  RI are dropped; the Thread network name and Extended PAN ID are hashed
-  like the SSID. VID/PID, the ecosystem and the codes stay. A log or
-  section attribute keeps its value only when its key is a known
-  descriptive one (`err`, `reason`, `step`, `state`, …) or the value is a
-  number, a boolean or a duration; every other value is hashed, so a key
-  added later is hidden until it is classified. Free text (errors, log
-  messages) has every identifier the report names replaced by the same
-  hash, and any further IP or MAC address by its own.
+  SSIDs, instance and host names, MACs, certificate subjects, serials and
+  key ids, node and fabric ids, an interface name that carries a MAC or is
+  no plain kernel name; the Thread network name and Extended PAN ID are
+  hashed like the SSID. The host name, the discriminators and the TXT keys
+  DN, RI and PI are dropped. VID/PID, the ecosystem, the codes, counts,
+  times and versions stay.
+
+The public variant fails closed:
+
+- Every field a report can carry names in its `public` struct tag what the
+  public variant makes of it. A field without a class is emptied, and a
+  test fails for it.
+- A log or section attribute has the class of its key, the last segment of a
+  dotted one. A key that names an identifier (`node_id`, `peer`, `name`,
+  `ssid`, …) is hashed in its class, a descriptive one (`err`, `reason`,
+  `step`, `state`, …) keeps its text, and every other key of the module's
+  [log records](observability.md) keeps a number, a boolean or a duration.
+  Of a key the module does not know — one a host's section brings — a
+  boolean, a duration and a number of up to three digits stay; every other
+  value is hashed.
+- Free text (errors, log messages, evidence) has every identifier the report
+  names replaced by the same hash, also where the text states it in another
+  form (a node id in decimal, a quoted name). A probe's finding lists what
+  its evidence names in `identifiers`. What only has the shape of an
+  identifier gets a hash of its own: an IP or MAC address, an operational
+  instance name, a hex run of 12 digits or 16 and more, a name under `.local`,
+  an interface name with a MAC, a URL's host, a mail address, an absolute
+  file path; an onboarding code reads `(hidden)`.
+
+`Markdown` renders every value as text in either variant: what a peer or a
+host wrote opens no heading, link, image or HTML tag, and a control character
+shows as its code.
 
 Secrets are in neither: the passcode and the onboarding code, Wi-Fi
 credentials, the Thread dataset beyond channel, active timestamp, network
@@ -513,7 +535,9 @@ start fails (trigger `start-failed`) and when a session ends
   transport, address and its class, an mDNS name flagged), end with its
   reason, a refused signal — and a first signal (the offer for a
   solicited session, the answer for a provided offer) that did not come
-  within 5 s.
+  within 5 s. The newest 64 signals are kept, of one signal's description at
+  most 16 media lines, 32 codecs and 16 directions; `truncated` names what
+  the bounds left out (`camera.signals`, `camera.sdp`).
 - The end with its cause (`peer`, `released`, `camera_dropped`,
   `camera_restarted`, `signal_overflow`, …) and reason.
 

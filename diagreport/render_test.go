@@ -41,7 +41,7 @@ func sample() *diagreport.Report {
 		Pairing: &diagreport.Pairing{
 			Input: diagreport.Input{Entry: "pair", CodeKind: "qr", Discriminator: u16(3840), VendorID: u16(0xFFF1), ProductID: u16(0x8000), Capabilities: u8(4), Transport: "search", Network: "wifi", WiFiSSID: "HomeNet"},
 			Discovery: diagreport.Discovery{Searched: true, DurationMS: 800, Candidates: []diagreport.Candidate{{
-				At: at(800), Transport: "ip", Instance: "C0FFEE1234567890", Hostname: "esp-1234.local", Discriminator: 3840, CommissioningMode: u8(1),
+				At: at(800), Transport: "ip", Instance: "C0FFEE1234567890", Hostname: "esp-1234.local", Discriminator: u16(3840), CommissioningMode: u8(1),
 				Addresses: []diagreport.Address{{IP: "fe80::1", Port: 5540, Class: diagreport.ClassLinkLocal}},
 				TXT:       map[string]string{"VP": "65521+32768", "DN": "Anna's lamp", "RI": "0400AABBCC"},
 				Result:    "failed", Error: kinds(diagreport.KindPASEUnreachable),
@@ -286,5 +286,32 @@ func TestPublicRedaction_IPv4WithPort(t *testing.T) {
 		if !strings.Contains(out, ":5580-") || !strings.Contains(out, ":51234: connection reset") {
 			t.Errorf("the public variant lost the ports: %s", out)
 		}
+	}
+}
+
+// TestFitCameraSignals: a camera report over the limit loses the middle of
+// its signals, not the first and the last, before its host sections, and
+// names the cut.
+func TestFitCameraSignals(t *testing.T) {
+	t.Parallel()
+	r := sample()
+	r.Kind, r.Pairing, r.Camera = diagreport.KindCamera, nil, &diagreport.CameraSession{}
+	for i := range 64 {
+		r.Camera.Signals = append(r.Camera.Signals, diagreport.CameraSignal{Kind: "answer", SDP: &diagreport.SDPSummary{Length: i, Directions: strings.Fields(strings.Repeat("inactive ", 500))}})
+	}
+	limit := 256 << 10
+	if !r.Fit(limit) {
+		t.Fatal("nothing cut")
+	}
+	b, err := r.JSON(diagreport.Full)
+	if err != nil || len(b) > limit {
+		t.Fatalf("%d bytes after Fit(%d): %v", len(b), limit, err)
+	}
+	s := r.Camera.Signals
+	if len(s) < 3 || s[0].SDP.Length != 0 || s[len(s)-1].SDP.Length != 63 || r.Sections == nil {
+		t.Fatalf("%d signals and %d sections left", len(s), len(r.Sections))
+	}
+	if last := r.Truncated[len(r.Truncated)-1]; last.Section != "camera.signals" || last.Dropped != 64-len(s) {
+		t.Fatalf("truncated %+v", r.Truncated)
 	}
 }
