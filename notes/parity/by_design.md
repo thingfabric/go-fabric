@@ -11339,3 +11339,11 @@ By design (ADR 0039 decision 7). Pinned by `cluster/core:TestScenesOfTheVersion`
 - **Here** the definition follows the XML, so a MediaPlayback server at 1.7 always has both. Without a value of the host they read as the empty list and as null, the defaults of that delegate.
 
 By design (ADR 0039 decision 7: the overlay is what the XML states). A controller that finds the attributes empty learns the same as from their absence, that the player names nothing. At 1.6 neither exists. Pinned by `cluster/media:TestPlaybackContentByVersion` and `fabrictest:TestPlaybackContentAcrossVersions`.
+
+### BD-Matter-Preview17-ThermostatModeCoreTag — ChangeToModeByCoreTag asks the host only for a change
+
+- **matter.js** at `2fc8945be` has no ThermostatMode and no model of 1.7.
+- **connectedhomeip** at `043d5633` looks the tag up in CoreModeTags, keeps CurrentMode when it carries the tag, else takes a supported mode with it, and hands the mode to the application (`src/app/clusters/mode-base-server/ModeBaseCluster.cpp:430-490`). The application is asked when CurrentMode stays as well, and may name another mode for the tag.
+- **Here** the mode is chosen by the same rule, and from there on the command is a ChangeToMode of the kit's server: the host's `ModeChanger` is asked for a change only and answers whether it takes place.
+
+By design: one port for both commands, so a host states once which changes it carries out. The answers differ only where an application of connectedhomeip would name another mode, or refuse one that is current. Pinned by `cluster/modebase:TestThermostatModeByCoreTag`.
