@@ -10273,7 +10273,8 @@ Pinned by `node:TestStartReconcilesFabricStateAgainstTheTable`,
 `TestRemoveFabricDropsTheFabricStateOfEveryEndpoint` and
 `TestRemoveFabricReachesTheAggregatorsServers`; the guard
 `script/fabricscopecheck` holds every server of a cluster with a fabric-scoped
-attribute to a removal path.
+attribute, and every other server that keeps a fabric index in a field, to a
+removal path.
 
 ### BD-Matter-DoorLock-CreatorFabricIndexCleared — a removed fabric's index leaves a lock user's and credential's creator and last-modified fields, as in connectedhomeip
 

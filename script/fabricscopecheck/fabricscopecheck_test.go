@@ -43,8 +43,10 @@ var servers = []server{
 	{0x001E, (*core.Binding)(nil)},
 	{0x001F, (*core.AccessControl)(nil)},
 	{0x002A, (*core.OTASoftwareUpdateRequestor)(nil)},
+	{0x003F, (*core.GroupKeyManagement)(nil)},
 	{0x0046, (*core.ICDManagement)(nil)},
 	{0x0062, (*core.ScenesManagement)(nil)},
+	{0x0065, (*core.Groupcast)(nil)},
 	{0x0097, (*core.Messages)(nil)},
 	{0x0553, (*camera.Provider)(nil)},
 	{0x0554, (*camera.Requestor)(nil)},
@@ -57,8 +59,6 @@ var servers = []server{
 // holds no fabric state of its own, with the reason.
 var listed = map[uint32]string{
 	0x003E: "OperationalCredentials is the fabric table: Fabrics and NOCs are the store's fabric rows, which RemoveFabric deletes before the removal contract runs",
-	0x003F: "GroupKeyManagement holds no state of its own: the key sets, the key map and the group table are store rows the fabric cascade deletes, held in memory by groups.Manager, which the bridge's fabric removal forgets (ForgetFabric)",
-	0x0065: "Groupcast holds no state of its own: Membership and the Groupcast groups are groups.Manager's, as for GroupKeyManagement",
 	0x0750: "EcosystemInformation holds no entries: the host's EcosystemDirectory answers every read, behind contract/",
 }
 
