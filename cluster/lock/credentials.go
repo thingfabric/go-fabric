@@ -24,7 +24,9 @@ func (s *DoorLockServer) handleSetCredential(ctx context.Context, fields any) (a
 	if err != nil {
 		return nil, err
 	}
-	s.op.Lock()
+	if err := s.enter(ctx); err != nil {
+		return nil, err
+	}
 	defer s.op.Unlock()
 	var resp lockdef.SetCredentialResponse
 	err = s.commit(ctx, func() error {
@@ -201,12 +203,14 @@ func (s *DoorLockServer) addCredentialCaseLocked(ctx context.Context, req lockde
 	return respond(success, created)
 }
 
-func (s *DoorLockServer) handleGetCredentialStatus(_ context.Context, fields any) (any, error) {
+func (s *DoorLockServer) handleGetCredentialStatus(ctx context.Context, fields any) (any, error) {
 	req, err := requestAs[lockdef.GetCredentialStatusRequest](fields)
 	if err != nil {
 		return nil, err
 	}
-	s.op.Lock()
+	if err := s.enter(ctx); err != nil {
+		return nil, err
+	}
 	defer s.op.Unlock()
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -241,7 +245,9 @@ func (s *DoorLockServer) handleClearCredential(ctx context.Context, fields any) 
 	if err != nil {
 		return nil, err
 	}
-	s.op.Lock()
+	if err := s.enter(ctx); err != nil {
+		return nil, err
+	}
 	defer s.op.Unlock()
 	return nil, s.commit(ctx, func() error { return s.clearCredentialLocked(ctx, req) })
 }

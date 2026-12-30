@@ -9,6 +9,7 @@ import (
 	"errors"
 	"log/slog"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -156,6 +157,48 @@ func TestAttemptLimitIsNotLoosenedByTheAttributes(t *testing.T) {
 	l.want("past the limit", l.set(2, lockdef.DataOperationTypeAdd, 5, "1234"), contract.StatusFailure)
 }
 
+// TestAWaitingCommandEndsWithItsRequest: a command that waits behind an
+// operation the hardware holds answers when its request ends, and does nothing
+// once the operation is over.
+func TestAWaitingCommandEndsWithItsRequest(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		hw := &blockedHardware{entered: make(chan struct{}, 1), release: make(chan struct{})}
+		srv, _ := newLocal(t, func(c *lock.Config) {
+			relock := uint32(5)
+			c.AutoRelockTime, c.Hardware = &relock, hw
+		})
+		unlock := lockdef.UnlockDoorRequest{PinCode: pinPtr("1234")}
+		if _, st := invokeStatus(t, srv, withPairFabric(), lockdef.CmdUnlockDoor, unlock); st != contract.StatusSuccess {
+			t.Fatal(st)
+		}
+		<-hw.entered // the auto-relock holds at the hardware
+		moves := hw.moves.Load()
+		ctx, cancel := context.WithTimeout(withPairFabric(), time.Second)
+		defer cancel()
+		for name, c := range map[string]struct {
+			cmd datatype.CommandID
+			req any
+		}{
+			"UnlockDoor": {lockdef.CmdUnlockDoor, unlock},
+			"SetUser":    {lockdef.CmdSetUser, setUserReq(lockdef.DataOperationTypeAdd, 2)},
+			"GetUser":    {lockdef.CmdGetUser, lockdef.GetUserRequest{UserIndex: 1}},
+		} {
+			if _, err := srv.MatterInvoke(ctx, c.cmd, c.req); !errors.Is(err, context.DeadlineExceeded) {
+				t.Errorf("%s = %v, want the request's end", name, err)
+			}
+		}
+		if err := srv.MatterDropFabric(ctx, 2); !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("MatterDropFabric = %v, want the context's end", err)
+		}
+		close(hw.release)
+		synctest.Wait()
+		if n := hw.moves.Load(); n != moves || len(srv.Users()) != 1 {
+			t.Errorf("after the relock: %d moves, %d users; want %d, 1", n, len(srv.Users()), moves)
+		}
+	})
+}
+
 // TestCloseEndsWithItsContext: MatterClose waits for a running auto-relock
 // until its context ends.
 func TestCloseEndsWithItsContext(t *testing.T) {
@@ -183,9 +226,13 @@ func TestCloseEndsWithItsContext(t *testing.T) {
 }
 
 // blockedHardware holds a lock operation until release.
-type blockedHardware struct{ entered, release chan struct{} }
+type blockedHardware struct {
+	entered, release chan struct{}
+	moves            atomic.Int32
+}
 
 func (h *blockedHardware) HandleLockOperation(_ context.Context, op lock.LockOperation) error {
+	h.moves.Add(1)
 	if op.Source == lockdef.OperationSourceAuto {
 		h.entered <- struct{}{}
 		<-h.release

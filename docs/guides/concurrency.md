@@ -140,9 +140,10 @@ level source and a colour writer therefore send no command to the servers of
 their endpoint.
 
 **A wait behind a host port ends with the context.** A command or a write of
-OnOff, LevelControl and ColorControl that waits for a running one gives up
-when its request ends, and the `MatterClose` of these servers waits for a port
-until its own `ctx` ends. A port that never returns holds up its server, not
+OnOff, LevelControl and ColorControl, and a command of DoorLock and
+ClosureControl, that waits for a running one gives up
+when its request ends, and the `MatterClose` of the lights' servers and of
+DoorLock waits for a port until its own `ctx` ends. A port that never returns holds up its server, not
 `Node.Stop` or a reassembly.
 
 **The other host ports** — DeviceEnergyManagement's `DemManager` hooks,
@@ -151,6 +152,8 @@ source — run the same way: with the server's state lock released, so they
 may call that server's setters and reads. Commands of the server wait
 behind a port that runs, so a port must not issue one; what the command
 records after the port returns stands over what the port set meanwhile.
+DeviceEnergyManagement's `SetOptOutState` waits with the commands: from
+inside a `DemManager` hook both are refused with `energy.ErrInCommand`.
 WindowCovering's `Mover` and MicrowaveOvenControl's `Oven` run behind the
 command queue alike.
 TimeSynchronization's `DSTOffsetsFor` is asked before SetTimeZone changes

@@ -44,7 +44,9 @@ func (s *DoorLockServer) MatterDropFabric(ctx context.Context, fabricIndex datat
 	if err := s.renewRecords(ctx); err != nil {
 		return err
 	}
-	s.op.Lock()
+	if err := s.enter(ctx); err != nil {
+		return err
+	}
 	defer s.op.Unlock()
 	return s.commit(ctx, func() error {
 		delete(s.guesses, fabricIndex)

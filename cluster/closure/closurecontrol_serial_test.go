@@ -5,9 +5,11 @@ package closure_test
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/versiontest"
@@ -93,6 +95,42 @@ func TestClosureControlCommandsRunOneAtATime(t *testing.T) {
 		v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrOverallTargetState)
 		if got := v.(*closuredef.OverallTargetStateStruct).Position; got == nil || got.Null || got.Value != closuredef.TargetPositionMoveToFullyClosed {
 			t.Errorf("OverallTargetState.Position %v, want the second MoveTo's FullyClosed", got)
+		}
+	})
+}
+
+// TestAWaitingClosureCommandEndsWithItsRequest: a command that waits behind
+// one the mover holds answers when its request ends, and never reaches the
+// mover.
+func TestAWaitingClosureCommandEndsWithItsRequest(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		m := &blockingMover{entered: make(chan struct{}), release: make(chan struct{})}
+		srv, err := closure.NewControl(closure.ControlConfig{Version: versiontest.Profile(), Features: closuredef.FeaturePositioning, Mover: m})
+		if err != nil {
+			t.Fatal(err)
+		}
+		srv.SetMainState(context.Background(), closuredef.MainStateStopped)
+		subject := contract.WithSubject(context.Background(), contract.InternalSubject())
+		open, closed := closuredef.TargetPositionMoveToFullyOpen, closuredef.TargetPositionMoveToFullyClosed
+		first := make(chan error, 1)
+		go func() {
+			_, err := srv.MatterInvoke(subject, closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &open})
+			first <- err
+		}()
+		<-m.entered
+		ctx, cancel := context.WithTimeout(subject, time.Second)
+		defer cancel()
+		if _, err := srv.MatterInvoke(ctx, closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &closed}); !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("the waiting MoveTo = %v, want the request's end", err)
+		}
+		close(m.release)
+		if err := <-first; err != nil {
+			t.Error(err)
+		}
+		synctest.Wait()
+		if len(m.targets) != 1 || m.targets[0] != open {
+			t.Errorf("the mover got %v, want the first command alone", m.targets)
 		}
 	})
 }

@@ -53,6 +53,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/observe"
+	"thingfabric.dev/go-fabric/internal/opqueue"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
@@ -269,8 +270,9 @@ type DoorLockServer struct {
 
 	// op serialises lock operations end to end — the hardware move
 	// included, as matter.js runs them under `{ lock: true }` — and is
-	// taken before mu.
-	op sync.Mutex
+	// taken before mu. A command that waits gives up when its request ends
+	// ([DoorLockServer.enter]), so none moves the lock after that.
+	op opqueue.Queue
 
 	// mu guards the fields below.
 	mu       sync.Mutex
@@ -910,6 +912,15 @@ func (s *DoorLockServer) ReportAlarm(ctx context.Context, code lockdef.AlarmCode
 	s.emit(hostcall.Enter(ctx), []queuedEvent{{lockdef.EventDoorLockAlarm, lockdef.DoorLockAlarmEvent{AlarmCode: code}}})
 }
 
+// enter takes op for a command, waiting until ctx, the request's, ends at
+// most.
+func (s *DoorLockServer) enter(ctx context.Context) error {
+	if err := s.op.LockContext(ctx); err != nil {
+		return fmt.Errorf("lock: waiting for the running operation: %w", err)
+	}
+	return nil
+}
+
 // ── Core lock operations ────────────────────────────────────────────────
 
 // lockCommand is LockDoor, UnlockDoor, UnlockWithTimeout or UnboltDoor:
@@ -926,7 +937,9 @@ func (s *DoorLockServer) lockCommand(actuation Actuation) specserver.CommandHand
 		// conformance is "[COTA & PIN]": matter.js passes request.pinCode
 		// to #actuate and #authorize identifies it without a feature test
 		// (DoorLockServer.ts:198-201, :1049-1080 at 2fc8945be).
-		s.op.Lock()
+		if err := s.enter(ctx); err != nil {
+			return nil, err
+		}
 		defer s.op.Unlock()
 		err = s.actuate(ctx, actuation, pinCode)
 		// The lock moved but its records were not saved: the physical
