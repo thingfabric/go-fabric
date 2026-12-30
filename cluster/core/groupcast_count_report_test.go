@@ -22,7 +22,7 @@ func TestGroupcastReportsTheAddressCount(t *testing.T) {
 	t.Parallel()
 	for _, line := range []string{versiontest.Current, "1.7"} {
 		f := newGCFixtureWith(t, 1, func(c *core.GroupcastConfig) { c.Version = versiontest.Of(line) })
-		if !slices.Contains(f.gc.MatterDescribe().Reportable, datatype.AttributeID(groupcastdef.AttrUsedMcastAddrCount)) {
+		if !slices.Contains(f.gc.MatterDescribe().Reportable, groupcastdef.AttrUsedMcastAddrCount) {
 			t.Errorf("Matter %s: UsedMcastAddrCount is not reported", line)
 		}
 		count := func() uint16 {

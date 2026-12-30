@@ -384,40 +384,45 @@ func largeMessage(n *Node) bool {
 	return q != nil && flag(q, "largeMessage")
 }
 
+// newAttribute describes an attribute only the XML has in e.
+func (x *extractor) newAttribute(c *preview.Cluster, n *Node, e *preview.Element) (*preview.Element, error) {
+	v, err := x.describe(c, n)
+	if err != nil {
+		return nil, err
+	}
+	v.Access = attributeAccess(n)
+	if q := n.Kid("quality"); q != nil {
+		if v.Quality == nil {
+			v.Quality = map[string]bool{}
+		}
+		if q.Attr["persistence"] == "fixed" {
+			v.Quality["fixed"] = true
+		}
+		if flag(q, "changeOmitted") {
+			v.Quality["changesOmitted"] = true
+		}
+	}
+	if flag(n, "mustUseAtomicWrite") {
+		if v.Quality == nil {
+			v.Quality = map[string]bool{}
+		}
+		v.Quality["atomic"] = true
+	}
+	if x.fabricScoped(c, v) {
+		// The base marks the attribute and its entry.
+		v.Access.Fabric, v.Entry.Access = "F", &preview.Access{Fabric: "F"}
+	}
+	e.Type, e.Conformance, e.Access = v.Type, v.Conformance.Text, accessText(v.Access)
+	e.Constraint, e.Default, e.Effective = constraintText(v.Constraint), v.Default, v
+	e.Quality, err = preview.QualityText(v.Quality)
+	return e, err
+}
+
 // newElement describes an element only the XML has.
 func (x *extractor) newElement(c *preview.Cluster, n *Node, kind string, id uint32, direction string) (*preview.Element, error) {
 	e := &preview.Element{ID: id, Name: elementName(n.name()), Sources: preview.Sources{"*": n.Source()}}
 	if kind == "attribute" {
-		v, err := x.describe(c, n)
-		if err != nil {
-			return nil, err
-		}
-		v.Access = attributeAccess(n)
-		if q := n.Kid("quality"); q != nil {
-			if v.Quality == nil {
-				v.Quality = map[string]bool{}
-			}
-			if q.Attr["persistence"] == "fixed" {
-				v.Quality["fixed"] = true
-			}
-			if flag(q, "changeOmitted") {
-				v.Quality["changesOmitted"] = true
-			}
-		}
-		if flag(n, "mustUseAtomicWrite") {
-			if v.Quality == nil {
-				v.Quality = map[string]bool{}
-			}
-			v.Quality["atomic"] = true
-		}
-		if x.fabricScoped(c, v) {
-			// The base marks the attribute and its entry.
-			v.Access.Fabric, v.Entry.Access = "F", &preview.Access{Fabric: "F"}
-		}
-		e.Type, e.Conformance, e.Access = v.Type, v.Conformance.Text, accessText(v.Access)
-		e.Constraint, e.Default, e.Effective = constraintText(v.Constraint), v.Default, v
-		e.Quality, err = preview.QualityText(v.Quality)
-		return e, err
+		return x.newAttribute(c, n, e)
 	}
 	conf := flagConformance(flag(n, "optional"))
 	if cn := conformNode(n); cn != nil {

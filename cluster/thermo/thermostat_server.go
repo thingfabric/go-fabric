@@ -191,19 +191,6 @@ type ThermostatConfig struct {
 	// it. The device reports changes through
 	// [ThermostatServer.SetThermostatRunningState].
 	ThermostatRunningState *tdef.RelayStateBitmap
-	// CriticalFreezeProtection and CriticalOverheatProtection serve the
-	// attributes of the name, optional with HEAT and COOL from Matter 1.7
-	// on: whether the device heats against frost, or cools against heat, on
-	// its own, whatever the setpoints say. They start at the value given,
-	// nil does not serve one, and the device reports a change through
-	// [ThermostatServer.SetAttributes]. A version or a selection without the
-	// attribute refuses it ([ErrFeatures]). connectedhomeip serves each when
-	// its feature is there and the application lists it, with the value of
-	// its delegate (src/app/clusters/thermostat-server/CodegenIntegration.cpp:78-81,
-	// ThermostatClusterHeatingSetpoints.cpp:290-292,
-	// ThermostatClusterCoolingSetpoints.cpp:157-159 at 043d5633).
-	CriticalFreezeProtection   *bool
-	CriticalOverheatProtection *bool
 	// ScheduleTypes, NumberOfSchedules, NumberOfScheduleTransitions and
 	// NumberOfScheduleTransitionPerDay (nil for no per-day limit) configure
 	// MatterScheduleConfiguration (MSCH): the schedule types the device
@@ -262,6 +249,20 @@ type ThermostatConfig struct {
 	Sink Sink
 	// Logger receives the server's diagnostics; nil is slog.Default().
 	Logger *slog.Logger
+	// CriticalFreezeProtection and CriticalOverheatProtection serve the
+	// attributes of the name, optional with HEAT and COOL from Matter 1.7
+	// on: whether the device heats against frost, or cools against heat, on
+	// its own, whatever the setpoints say. They start at the value given,
+	// nil does not serve one, and the device reports a change through
+	// [ThermostatServer.SetAttributes]. A version or a selection without the
+	// attribute refuses it ([ErrFeatures]). connectedhomeip serves each when
+	// its feature is there and the application lists it, with the value of
+	// its delegate (src/app/clusters/thermostat-server/CodegenIntegration.cpp:78-81
+	// emberAfContainsAttribute, ThermostatClusterHeatingSetpoints.cpp:290-292
+	// GetCriticalFreezeProtection, ThermostatClusterCoolingSetpoints.cpp:157-159
+	// GetCriticalOverheatProtection at 043d5633).
+	CriticalFreezeProtection   *bool
+	CriticalOverheatProtection *bool
 }
 
 // Sink is the optional host port: told about every SystemMode and

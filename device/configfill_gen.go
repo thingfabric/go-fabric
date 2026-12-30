@@ -486,6 +486,8 @@ func fillThermostatConfig(cfg *thermo.ThermostatConfig, initial map[datatype.Att
 	take(initial, thermostatdef.AttrAbsMinHeatSetpointLimit, &cfg.AbsMinHeatSetpointLimit)
 	take(initial, thermostatdef.AttrActivePresetHandle, &cfg.ActivePresetHandle)
 	take(initial, thermostatdef.AttrActiveScheduleHandle, &cfg.ActiveScheduleHandle)
+	take(initial, thermostatdef.AttrCriticalFreezeProtection, &cfg.CriticalFreezeProtection)
+	take(initial, thermostatdef.AttrCriticalOverheatProtection, &cfg.CriticalOverheatProtection)
 	take(initial, thermostatdef.AttrMaxCoolSetpointLimit, &cfg.MaxCoolSetpointLimit)
 	take(initial, thermostatdef.AttrMaxHeatSetpointLimit, &cfg.MaxHeatSetpointLimit)
 	take(initial, thermostatdef.AttrMaxThermostatSuggestions, &cfg.MaxThermostatSuggestions)
@@ -502,8 +504,6 @@ func fillThermostatConfig(cfg *thermo.ThermostatConfig, initial map[datatype.Att
 	take(initial, thermostatdef.AttrSchedules, &cfg.Schedules)
 	take(initial, thermostatdef.AttrTemperatureSetpointHold, &cfg.TemperatureSetpointHold)
 	take(initial, thermostatdef.AttrThermostatRunningState, &cfg.ThermostatRunningState)
-	take(initial, thermostatdef.AttrCriticalFreezeProtection, &cfg.CriticalFreezeProtection)
-	take(initial, thermostatdef.AttrCriticalOverheatProtection, &cfg.CriticalOverheatProtection)
 }
 
 // fillValveConfig fills the fields of cfg the ValveConfigurationAndControl attributes name

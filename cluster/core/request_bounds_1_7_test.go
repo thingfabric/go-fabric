@@ -60,7 +60,7 @@ func TestBoundsOfAnAbsentFeaturesFields(t *testing.T) {
 			if err == nil {
 				err = specserver.CheckRequest(t.Context(), def, uint32(netcommdef.FeatureWiFiNetworkInterface), c.cmd, fields, nil)
 			}
-			want := contract.Status(contract.StatusSuccess)
+			want := contract.StatusSuccess
 			if c.refused && line == "1.7" {
 				want = contract.StatusConstraintError
 			}

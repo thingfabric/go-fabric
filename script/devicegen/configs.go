@@ -236,12 +236,12 @@ var configs = []configFill{
 		clusters: []string{"Thermostat"},
 		fields: []string{
 			"AbsMaxCoolSetpointLimit", "AbsMaxHeatSetpointLimit", "AbsMinCoolSetpointLimit",
-			"AbsMinHeatSetpointLimit", "ActivePresetHandle", "ActiveScheduleHandle", "MaxCoolSetpointLimit",
+			"AbsMinHeatSetpointLimit", "ActivePresetHandle", "ActiveScheduleHandle", "CriticalFreezeProtection",
+			"CriticalOverheatProtection", "MaxCoolSetpointLimit",
 			"MaxHeatSetpointLimit", "MaxThermostatSuggestions", "MinCoolSetpointLimit", "MinHeatSetpointLimit",
 			"MinSetpointDeadBand", "NumberOfPresets", "NumberOfScheduleTransitionPerDay",
 			"NumberOfScheduleTransitions", "NumberOfSchedules", "PresetTypes", "Presets", "ScheduleTypes",
 			"Schedules", "TemperatureSetpointHold", "ThermostatRunningState",
-			"CriticalFreezeProtection", "CriticalOverheatProtection",
 		},
 	},
 	{

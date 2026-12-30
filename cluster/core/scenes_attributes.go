@@ -39,7 +39,7 @@ type sceneAttr struct {
 // sceneableAttributes are the attributes with the scene quality ("S") the
 // cluster has in p's version, read from its definition; none for a cluster
 // the version does not have. matter.js reads the quality from its model too
-// (ScenesManagementServer.ts:836-839 at 2fc8945be).
+// (effectiveQuality, ScenesManagementServer.ts:836-839 at 2fc8945be).
 func sceneableAttributes(p *schema.VersionProfile, cluster datatype.ClusterID) []sceneAttr {
 	def := spec.DefinitionsOf(p).Cluster(cluster)
 	if def == nil {

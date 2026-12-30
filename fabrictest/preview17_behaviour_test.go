@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2026 Project CHIP Authors, Apache-2.0.
 
 package fabrictest_test
 
@@ -118,6 +118,7 @@ func (m *lampModes) ChangeToMode(_ context.Context, mode uint8) error {
 func TestScenesAcrossVersions(t *testing.T) {
 	t.Parallel()
 	eachPair(t, func(t *testing.T, nodeAt, controllerAt surface.Version) {
+		t.Helper()
 		ctx, profile := testContext(t), profileOf(t, nodeAt)
 		on, err := onoff.New(onoff.Config{Version: profile, Features: onoffdef.FeatureLighting})
 		if err != nil {
@@ -204,6 +205,7 @@ func (c *groupedCover) moves() []closuredef.TargetPositionEnum {
 func TestGroupedMoveToAcrossVersions(t *testing.T) {
 	t.Parallel()
 	eachPair(t, func(t *testing.T, nodeAt, controllerAt surface.Version) {
+		t.Helper()
 		const group = 0x0101
 		ctx, cover := testContext(t), &groupedCover{}
 		srv, err := closure.NewControl(closure.ControlConfig{Version: profileOf(t, nodeAt), Mover: cover})
@@ -330,6 +332,7 @@ func controllerWith(ctx context.Context, t *testing.T, site *fabrictest.Site, de
 func TestOnTimeReportsAcrossVersions(t *testing.T) {
 	t.Parallel()
 	eachPair(t, func(t *testing.T, nodeAt, controllerAt surface.Version) {
+		t.Helper()
 		ctx := testContext(t)
 		site := fabrictest.NewSite(t, fabrictest.Options{Version: nodeAt})
 		lamp, err := onoff.New(onoff.Config{Version: profileOf(t, nodeAt), Features: onoffdef.FeatureLighting, TimeSource: site.Clock()})
@@ -416,6 +419,7 @@ func (player) Stop(context.Context, *playbackdef.State) (playbackdef.PlaybackRes
 func TestPlaybackContentAcrossVersions(t *testing.T) {
 	t.Parallel()
 	eachPair(t, func(t *testing.T, nodeAt, controllerAt surface.Version) {
+		t.Helper()
 		ctx := testContext(t)
 		srv, err := media.NewPlayback(media.PlaybackConfig{Version: profileOf(t, nodeAt), Port: player{}, Initial: playbackdef.State{
 			AvailableCommands: &[]uint32{uint32(playbackdef.CmdPlay), uint32(playbackdef.CmdPause)},

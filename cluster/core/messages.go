@@ -783,7 +783,7 @@ func (m *Messages) presentedLocked(id []byte) bool {
 //
 // connectedhomeip leaves the report to the application too
 // (src/app/clusters/messages-server/MessagesCluster.cpp:90-100
-// LogMessageNotPresentedEvent, called by
+// LogMessageNotPresentedEvent, called by PresentOrSuppressMessage,
 // examples/tv-app/tv-common/clusters/messages/MessagesManager.cpp:291-311 at
 // 043d5633).
 //

@@ -279,18 +279,18 @@ func (h *hostHueLight) MatterInvoke(_ context.Context, _ datatype.CommandID, f a
 func TestSceneOfAHostsOwnHueLight(t *testing.T) {
 	t.Parallel()
 	for line, want := range map[string]uint8{versiontest.Current: 0x20, "1.7": 90} {
-		p, light := versiontest.Of(line), &hostHueLight{}
+		p, host := versiontest.Of(line), &hostHueLight{}
 		s, err := core.NewScenesManagement(core.ScenesConfig{
 			Version: p, State: mustNew(core.NewScenesState(core.ScenesStateConfig{Version: p})),
-			Siblings: func() []contract.ClusterServer { return []contract.ClusterServer{light} },
+			Siblings: func() []contract.ClusterServer { return []contract.ClusterServer{host} },
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
 		invoke(t, s, scenesdef.CmdStoreScene, scenesdef.StoreSceneRequest{SceneId: 1})
 		invoke(t, s, scenesdef.CmdRecallScene, scenesdef.RecallSceneRequest{SceneId: 1})
-		if light.move.Hue != want || light.move.Saturation != 100 {
-			t.Errorf("Matter %s: hue %d, saturation %d; want %d, 100", line, light.move.Hue, light.move.Saturation, want)
+		if host.move.Hue != want || host.move.Saturation != 100 {
+			t.Errorf("Matter %s: hue %d, saturation %d; want %d, 100", line, host.move.Hue, host.move.Saturation, want)
 		}
 	}
 }

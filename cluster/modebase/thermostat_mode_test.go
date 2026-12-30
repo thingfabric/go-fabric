@@ -12,7 +12,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/modebase"
 	"thingfabric.dev/go-fabric/cluster/spec/thermostatmode"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
@@ -109,11 +110,11 @@ func TestThermostatModeSurface(t *testing.T) {
 	if v, ok := s.MatterRead(t.Context(), thermostatmode.AttrCoreModeTags); ok {
 		t.Errorf("CoreModeTags without the feature = %v", v)
 	}
-	if slices.Contains(s.MatterDescribe().AcceptedCommands, datatype.CommandID(thermostatmode.CmdChangeToModeByCoreTag)) {
+	if slices.Contains(s.MatterDescribe().AcceptedCommands, thermostatmode.CmdChangeToModeByCoreTag) {
 		t.Error("ChangeToModeByCoreTag is accepted without the feature")
 	}
-	if _, err := s.MatterInvoke(t.Context(), thermostatmode.CmdChangeToModeByCoreTag, thermostatmode.ChangeToModeByCoreTagRequest{}); err == nil {
-		t.Error("ChangeToModeByCoreTag was served without the feature")
+	if _, err := s.MatterInvoke(t.Context(), thermostatmode.CmdChangeToModeByCoreTag, thermostatmode.ChangeToModeByCoreTagRequest{}); im.StatusOf(err) != contract.StatusUnsupportedCommand {
+		t.Errorf("ChangeToModeByCoreTag without the feature answers %v, want UNSUPPORTED_COMMAND", err)
 	}
 }
 

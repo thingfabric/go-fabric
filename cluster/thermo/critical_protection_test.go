@@ -47,8 +47,8 @@ func TestCriticalProtections(t *testing.T) {
 	if !slices.Equal(told, []datatype.AttributeID{tdef.AttrCriticalFreezeProtection}) {
 		t.Errorf("told of %v, want CriticalFreezeProtection alone", told)
 	}
-	if _, err := s.MatterWrite(t.Context(), tdef.AttrCriticalFreezeProtection, false); err == nil {
-		t.Error("a controller's write was taken")
+	if _, err := s.MatterWrite(t.Context(), tdef.AttrCriticalFreezeProtection, false); im.StatusOf(err) != contract.StatusUnsupportedWrite {
+		t.Errorf("a controller's write answers %v, want UNSUPPORTED_WRITE", err)
 	}
 
 	cfg.CriticalFreezeProtection, cfg.CriticalOverheatProtection = nil, nil
