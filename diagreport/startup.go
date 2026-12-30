@@ -27,8 +27,9 @@ type Startup struct {
 	// Fabrics is the device side's load of its stored fabrics.
 	Fabrics *StartFabrics `json:"fabrics,omitempty"`
 	// Attestation is the device side's attestation material:
-	// [AttestationConfigured], [AttestationTestChain] or
-	// [AttestationInvalid]; "" on the controller.
+	// [AttestationConfigured], [AttestationTestChain],
+	// [AttestationFromProvider] or [AttestationInvalid]; "" on the
+	// controller.
 	Attestation string `json:"attestation,omitempty"`
 	// Clock is the clock check against the floor.
 	Clock *StartClock `json:"clock,omitempty"`
@@ -45,11 +46,18 @@ const (
 
 // The attestation material a node started with.
 const (
-	// AttestationConfigured: the configured files loaded.
+	// AttestationConfigured: the chain and the Certification Declaration
+	// are the host's, loaded from files or given in memory.
 	AttestationConfigured = "configured"
-	// AttestationTestChain: no files were configured; the node attests
-	// with the CSA test chain.
+	// AttestationTestChain: the host gave no chain or no Certification
+	// Declaration; the node attests with the CSA test material in its
+	// place.
 	AttestationTestChain = "test-chain"
+	// AttestationFromProvider: a provider of the host's supplies the
+	// material when a commissioner first asks, so the report cannot say
+	// what it is. A provider that leaves the chain or the Certification
+	// Declaration to the CSA test material is logged then.
+	AttestationFromProvider = "provider"
 	// AttestationInvalid: the configured files did not load, and
 	// commissioning is blocked.
 	AttestationInvalid = "invalid"

@@ -77,14 +77,18 @@ func JoinsFinding(m *diagreport.StartMDNS, unobserved string) diagreport.Finding
 }
 
 // AttestationFinding states the node's attestation material: the CSA
-// test chain is [diagreport.CodeAttestationTestChain], a property of the
-// node, not a failure.
+// test material is [diagreport.CodeAttestationTestChain], a property of the
+// node, not a failure; a provider's is not known before a commissioner asks.
 func AttestationFinding(material string) diagreport.Finding {
-	if material != diagreport.AttestationTestChain {
+	switch material {
+	case diagreport.AttestationTestChain:
+		return finding(diagreport.ProbeAttestation, diagreport.CodeAttestationTestChain,
+			"The configuration lacks an attestation chain, a Certification Declaration or both: the node attests with the CSA test material in their place.")
+	case diagreport.AttestationFromProvider:
+		return NotRun(diagreport.ProbeAttestation, "The host's provider supplies the attestation material when a commissioner first asks for it.")
+	default:
 		return diagreport.Finding{Probe: diagreport.ProbeAttestation, OK: true}
 	}
-	return finding(diagreport.ProbeAttestation, diagreport.CodeAttestationTestChain,
-		"No attestation files are configured: the node attests with the CSA test chain.")
 }
 
 // interfaceCodes maps the advertiser's interface findings to their codes.

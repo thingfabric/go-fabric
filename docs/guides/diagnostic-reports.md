@@ -579,8 +579,13 @@ its steps and its log capture. `Node.DiagnoseStartup(ctx)` and
   announcement's reach.
 - The stored fabrics: how many, how many loaded, and each one that did
   not with its index and error.
-- The attestation material (`configured`, `test-chain`, `invalid`) and
-  the clock against its floor.
+- The attestation material and the clock against its floor. The material
+  is `configured` when the chain and the Certification Declaration are the
+  host's, `test-chain` when either is left to the CSA test material,
+  `provider` when an `AttestationProvider` supplies it once a commissioner
+  asks — the report cannot say what it is, the finding is `probe-not-run`,
+  and test material it leaves is logged (`matter.attestation.test_material`)
+  — and `invalid` when the files did not load.
 
 A failed `New` or `Start` carries its report on the error:
 `diagreport.ReportOf(err)` returns it, also when no keeper exists yet.

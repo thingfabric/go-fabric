@@ -189,6 +189,9 @@ func TestStartProbes(t *testing.T) {
 	if f := AttestationFinding(diagreport.AttestationTestChain); f.Diagnosis.Code != diagreport.CodeAttestationTestChain {
 		t.Errorf("test chain: %+v", f)
 	}
+	if f := AttestationFinding(diagreport.AttestationFromProvider); f.OK || f.Diagnosis.Code != diagreport.CodeProbeNotRun {
+		t.Errorf("provider: %+v", f)
+	}
 	if f := AttestationFinding(diagreport.AttestationConfigured); !f.OK {
 		t.Errorf("configured: %+v", f)
 	}
