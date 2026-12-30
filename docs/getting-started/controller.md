@@ -1305,6 +1305,14 @@ bound (the cut at the announcement names the announced size too) and
 matches `dcl.ErrOTAImageTooLarge` (and `softwareupdate.ErrOTA` from the
 store). matter.js has no such bound; it streams the answer to storage.
 
+The stored images may hold `ImagesConfig.MaxTotalSize` bytes together, 0 is
+`softwareupdate.DefaultMaxTotalSize`, 1 GiB. Beyond it the update manager has
+the store remove ledger images of products no known node reports
+(`Images.Trim`), after every download and every check; an image removed so is
+downloaded again once a node needs it. The images of the nodes' products and
+those the host stored itself stay, also beyond the size. matter.js keeps the
+image of a product no node has.
+
 ```go
 images := softwareupdate.NewImages(softwareupdate.ImagesConfig{
 	Ledger: &dcl.OTAVersions{

@@ -117,6 +117,23 @@ func (m *Manager) registryAnnounce(ctx context.Context, a *announcements, p exch
 	return a.announceOtaProvider(ctx, n, endpoint, announceUpdateAvailable)
 }
 
+// product is a vendor's product.
+type product struct {
+	vid datatype.VendorID
+	pid uint16
+}
+
+// registryProducts is products through the registry (liveDeps).
+func (m *Manager) registryProducts() []product {
+	var out []product
+	for _, n := range m.cfg.Registry.Nodes() {
+		if st, ok := basicInformation(n); ok {
+			out = append(out, product{st.VendorId, st.ProductId})
+		}
+	}
+	return out
+}
+
 // basicInformation is the node's BasicInformation from its image, false
 // without one.
 func basicInformation(n *client.Node) (basicinfo.State, bool) {

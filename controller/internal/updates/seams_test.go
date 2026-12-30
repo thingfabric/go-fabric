@@ -59,6 +59,17 @@ func (d *testDeps) updatable(only *client.Node) []prepared {
 	return d.live.updatable(only)
 }
 
+func (d *testDeps) products() []product {
+	if d.nodes == nil {
+		return d.live.products()
+	}
+	out := make([]product, 0, len(d.nodes))
+	for _, n := range d.nodes {
+		out = append(out, product{datatype.VendorID(n.vendorID), n.productID})
+	}
+	return out
+}
+
 func (d *testDeps) nodesPresent() func(exchange.PeerAddress) bool {
 	switch {
 	case d.presenceOf != nil:

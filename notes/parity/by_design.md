@@ -264,6 +264,7 @@ unit removes the line with the row.
 | BD-Matter-OTAManager-ConsentsPersist | `SoftwareUpdateManager.ts:1558` at `db91886c`: the doc of `addUpdateConsent` states that the consents are kept in memory only (`:1557-1558`; the store itself, `Internal.consents`, `:2211-2218`, "The content is not persisted.") (presence) | `packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts` | `"The consents are not persisted."` | this module's own rule (go-fabric#705); whether connectedhomeip has a counterpart was not read (unverified) | no |
 | BD-Matter-OTAManager-KnownUpdatesKept | `SoftwareUpdateManager.ts:2256` at `db91886c`: `Internal.knownUpdates` is a `PeerAddressMap<SoftwareUpdateInfo>` in memory, with no getter; `:854`: it is read only inside `queryUpdates`; `:886-888`: a check that finds nothing returns without clearing it (presence) | `packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts`<br>`packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts`<br>`packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts` | `"knownUpdates = new PeerAddressMap<SoftwareUpdateInfo>();"`<br>`"const info = this.internal.knownUpdates.get(peer);"`<br>`"this.internal.suppressUpdates) {\n            return [];\n        }"` | this module's own rule (go-fabric#733); connectedhomeip has no cache of available updates (not read in depth) | no |
 | BD-Matter-OTAManager-ActiveTimeBounded | `SoftwareUpdateManager.ts:1302-1340` at `2fc8945be`: an update whose transfer moved since the last check, or that is not stalled, counts as active for as long as it runs, and the queue starts nothing beside it (presence, `:1319-1326`) | `packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts` | `"            activeCount++;"` | this module's own rule: an update holds the queue for two hours at most, a number chosen without a source. connectedhomeip was not read (unverified) | no |
+| BD-Matter-OtaImages-TotalSizeBounded | `SoftwareUpdateManager.ts:783-785` at `2fc8945be`: the cleanup keeps the image of a product no node has, and nothing sums the stored sizes (presence) | `packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts` | `"                continue; // No known nodes for this vid/pid, keep the file"` | this module's own rule: beyond 1 GiB, a number chosen without a source, ledger images of products no known node reports are removed. connectedhomeip was not read (unverified) | no |
 | BD-Matter-ControllerProgressAndUpdateEvents | `OtaSoftwareUpdateProviderServer.ts:281` at `db91886c`: the provider subscribes to the BDX session's `progressInfo` only to keep the attempt alive and reads neither value; `SoftwareUpdateManager.Events` (`SoftwareUpdateManager.ts:2280-2314`) has no progress observable, the numbers are pull-only through `queuedUpdates` (`:426-427`) (presence: the listener that drops the values) | `packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts` | `"bdxSession.progressInfo.on(() => attempt.touch());"` | this module's own shape (issue #714); connectedhomeip not read (unverified) | no |
 | BD-Matter-Datatype-TransportIDsTyped | `MessageCodec.ts:39`, `:44`, `:58`, `:63`, `Session.ts:269-270`, `MessageExchange.ts:294` at `db91886c`: the session id, the message counter, the exchange id and the acknowledged counter of the header are plain numbers, and so are a session's id and peer session id and an exchange's id (presence) | `packages/protocol/src/codec/MessageCodec.ts`<br>`packages/protocol/src/session/Session.ts`<br>`packages/protocol/src/protocol/MessageExchange.ts` | `"sessionId: number"`<br>`"abstract peerSessionId: number"`<br>`"readonly #exchangeId: number"` | this module's own rule (ADR 0034); connectedhomeip was not read for it (unverified) | no |
 | BD-chip-GeneralCommissioning-FailSafeLimitsConsistent | `GeneralCommissioningServer.ts:37-48` at `db91886c` seeds `failSafeExpiryLengthSeconds` and `maxCumulativeFailsafeSeconds` only where undefined and compares them nowhere (absence: no comparison of the two values; the marker quotes `initialize` from `const bci` through the breadcrumb, :38-50) | `packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts` | `"const bci = this.state.basicCommissioningInfo;\n\n        if (bci.failSafeExpiryLengthSeconds === undefined) {\n            // One minute\n            bci.failSafeExpiryLengthSeconds = 60;\n        }\n\n        if (bci.maxCumulativeFailsafeSeconds === undefined) {\n            // 5 minutes, recommended by spec\n            bci.maxCumulativeFailsafeSeconds = 900;\n        }\n\n        this.state.breadcrumb = 0;"` | connectedhomeip `src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp:186-187` at `6170af84` | no |
@@ -6984,6 +6985,29 @@ image of the same name as it was. Pinned by `TestImagesStoreFromAsStore`,
 `TestImagesStoreFromRefusedKeepsTheStoredImage`,
 `TestImagesStoreFromCancelledMidStream` and
 `TestImagesStoreFromInfoCheckedBeforeWriting`.
+
+### BD-Matter-OtaImages-TotalSizeBounded — beyond its total size the image store gives up ledger images of products no node reports
+
+matter.js removes a stored image once every node of its product runs its version
+or a later one, and keeps the image of a product no node has
+(`packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:734-799`,
+the keep `:783-785` at `2fc8945be`); nothing there sums the stored sizes. Here
+the store has a total size, `softwareupdate.ImagesConfig.MaxTotalSize`, 1 GiB by
+default, and beyond it `Images.Trim` removes ledger images, the largest first,
+of products that no known node reports and no consented or queued update is of.
+The update manager calls it after every download and every check
+(`controller/internal/updates/manager_check.go` `trimImages`). An image the host
+stored, local or not, is never removed, nor one a known node needs, also when
+the rest does not fit then: the store logs a warning. Reasoning: the product a
+node reports decides which image is downloaded, a node may report another one at
+any time, and the default store is in memory. An image removed too early is
+downloaded again. The number is this module's judgement, four images of the
+largest size a download may have. Who sees it: a host that kept more than that
+of former products' ledger images. Pinned by
+`controller/softwareupdate:TestImagesTrim` and
+`controller/internal/updates:TestImagesOfFormerProductsAreGivenUp`; the limit is
+in `docs/guides/limits.md`. Register row above; the row closes when matter.js
+bounds the store.
 
 ### BD-Matter-OtaImages-DeleteProductWithoutMode — `Images.Delete` narrows by product without a mode too
 
