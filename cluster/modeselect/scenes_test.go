@@ -4,12 +4,14 @@
 package modeselect_test
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/modeselect"
 	msdef "thingfabric.dev/go-fabric/cluster/spec/modeselect"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/versiontest"
 )
@@ -64,5 +66,53 @@ func TestSceneRecallRefused(t *testing.T) {
 	none := mustServer(modeselect.New(modeselect.Config{Version: versiontest.Of("1.7")}))
 	if err := none.MatterApplySceneValues(t.Context(), values, 0); err == nil {
 		t.Error("a server without a source recalled a mode")
+	}
+}
+
+// fakeScenes counts how often the current scene was ended.
+type fakeScenes struct{ ended int }
+
+func (f *fakeScenes) MakeAllFabricSceneInfoEntriesInvalid()                   { f.ended++ }
+func (f *fakeScenes) StoreGlobalScene(context.Context, datatype.FabricIndex)  {}
+func (f *fakeScenes) RecallGlobalScene(context.Context, datatype.FabricIndex) {}
+
+// TestChangeToModeEndsTheCurrentScene: at a version that gives CurrentMode the
+// scene quality an accepted ChangeToMode to another mode ends the current
+// scene. One to the same mode, one the host refuses and one without a scenes
+// port do not, nor does any at the version before.
+func TestChangeToModeEndsTheCurrentScene(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name    string
+		version string
+		mode    uint8
+		refused error
+		removed bool
+		ends    bool
+		want    int
+	}{
+		{name: "another mode", version: "1.7", mode: 4, ends: true, want: 1},
+		{name: "the same mode", version: "1.7", mode: 1, ends: true},
+		{name: "refused", version: "1.7", mode: 4, refused: errors.New("busy"), ends: true},
+		{name: "the port removed", version: "1.7", mode: 4, removed: true},
+		{name: "no scene quality", version: "1.6", mode: 4},
+	} {
+		src := &fakeSource{current: 1, modes: []msdef.ModeOptionStruct{{Mode: 1}, {Mode: 4}}, changeErr: c.refused}
+		srv := mustServer(modeselect.New(modeselect.Config{Version: versiontest.Of(c.version), Source: src}))
+		sc := &fakeScenes{}
+		srv.SetScenes(sc)
+		if c.removed {
+			srv.SetScenes(nil)
+		}
+		if got := srv.MatterInvalidatesScenes(); got != c.ends {
+			t.Errorf("%s: MatterInvalidatesScenes %v, want %v", c.name, got, c.ends)
+		}
+		ctx := contract.WithSubject(t.Context(), contract.InternalSubject())
+		if _, err := srv.MatterInvoke(ctx, msdef.CmdChangeToMode, msdef.ChangeToModeRequest{NewMode: c.mode}); !errors.Is(err, c.refused) {
+			t.Errorf("%s: %v, want %v", c.name, err, c.refused)
+		}
+		if sc.ended != c.want {
+			t.Errorf("%s: the scene was ended %d times, want %d", c.name, sc.ended, c.want)
+		}
 	}
 }
