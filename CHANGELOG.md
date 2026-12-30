@@ -190,6 +190,13 @@ A host names the Matter version of its nodes and controllers (ADR 0039). The mod
 - `store`, `controller/client/sqlstore`: the first `NewSealed` of a database always rewrites the file once, also when no secret was in clear.
 - **An unpaired node opens its own commissioning window again when its lockout ends.** After 20 failed commissioning attempts the window closes and PASE is refused for 15 minutes, doubling up to 4 hours. A node without a fabric stayed without a window after that until its host or a restart opened one; it now opens its own window again by itself, with the configured credentials and for the time the closed one was opened for. That open does not reset the doubling. It does not happen when a window opened or the host closed or revoked it (`Node.CloseWindow`) meanwhile, while commissioning is blocked, or with `Commissioning.WindowOnDemand`. matter.js opens none (`BD-Matter-PASE-TimedLockout`).
 - **Log lines a sender causes before it authenticated reach their level once a minute per event.** `matter.rx.sc.case_err`, `matter.rx.sc.pase_window_closed`, `matter.rx.sc.pase_session_exists`, `matter.rx.sc.pase_busy`, `matter.tx.reliable.unsecured_evicted`, `matter.tcp.reject`, `matter.tcp.reclaim`, `matter.tcp.frame` and `matter.udp.read_error` keep their names and levels; the lines in between are written at Debug and counted on the next one (`suppressed_since_last`), as the header lines already were.
+- **A PAA the production ledger lists no more is withdrawn.** After a complete listing without error the certificate store marks every root that came from the ledger and is not listed any more; the trust store refuses it in every layer, so a device under it gets the finding "PAA not trusted" with a message that names the withdrawal. A root of the embedded snapshot falls with it when the store was given the snapshot (`CertificateOptions.Snapshot`) and asks the same ledger. Listed again, it counts again; a root the host added is not touched, and adding a withdrawn one again is the host's word for it. A listing that failed, was cut, is empty or lacks more than a quarter of 16 or more known roots withdraws nothing (`dcl.certificates.withdrawals_refused`). New log lines: `dcl.certificates.withdrawn`, `dcl.certificates.listed_again`. matter.js keeps such a root (`BD-Matter-Controller-DclWithdrawnRoots`).
+- **The module's client for HTTPS OTA images connects to public addresses only.** With `node.OTAConfig.HTTPClient` nil, a loopback, private, link-local, unspecified or multicast address is refused when it is dialled, for the image's URL and every redirect, as for the downloads a ledger record names. Migration: a host whose provider names images on the local network passes its own `HTTPClient`, which is not judged. HTTPS stays opt-in (`BD-Matter-OTARequestor-HTTPS`).
+- **The requests to the ledger and to the GitHub mirror refuse a redirect from https to http**, with a host's `dcl.Client.HTTPClient` too, as the downloads they name did already.
+- **An answer of the ledger or the GitHub mirror with more than 65,536 array elements is an error**, also where the answer is not paginated.
+- **An OTA update its provider holds back with AwaitNextAction ends after 24 hours in all**: the image is dropped, the state is Idle with reason Failure, and the next query goes to the provider asked longest ago.
+- **Joint commissioning: the administrator's fabric id has to be the one its NOC names.** `jcm.Verify` answers `jcm.ErrSignature` for another one.
+- The reference controller keeps the certificates of the test net under the store key `controller.dcl.trust.testnet`.
 
 ### Preview
 
@@ -222,6 +229,7 @@ Matter 1.7. A node at 1.6 is not affected by any of it.
 - `client/exchange`: `Manager.InteractionModelRevision`, `Exchange.InteractionModelRevision`; `secure/operational`: `Entry.PeerInteractionModelRevision`; `tlv`: `Encoder.Fail`; `fabrictest`: `Options.Version`, `ControllerOptions.Version`, 1.6 when empty.
 - `transport/udp`: `Listener.KernelSocket` reports whether the listener's socket is the operating system's.
 - `diagreport`: `AttestationFromProvider` (`"provider"`), the attestation source a start report states for a node whose `Config.Attestation` is a provider: its material is not known before a commissioner asks.
+- `attestation.PAA.WithdrawnAt`, `dcl.CertificateMetadata.WithdrawnAt`, `dcl.CertificateOptions.Snapshot` with the interface `dcl.LedgerSnapshot`, and `snapshot.Snapshot.Roots`: a root certificate the ledger lists no more, and the embedded snapshot a store judges by the same list.
 
 ### Fixed
 
@@ -238,6 +246,9 @@ Matter 1.7. A node at 1.6 is not affected by any of it.
 - `cluster/core`: TimeSynchronization asks the host's time-zone database outside its lock, so the database may call the server. A DefaultNTP a controller cleared stays null over a restart, and `NTPClient` is not asked for a server with an empty name.
 - **A Sigma1 is held once by its initiator random.** While a node holds a CASE handshake's record, a Sigma1 with the same random under another source node id or exchange id is acknowledged and begins no handshake, also when another field of it differs. Before, only identical bytes were recognised.
 - **Windows: datagrams longer than the receive buffer no longer end UDP reception.** Windows reports each as a read error; the listener counted them towards the 100 errors in a row after which it gives up. They are dropped without a pause and logged as `matter.udp.oversized`.
+- **`Commission` no longer waits without a bound for a device that states very long session intervals.** CommissioningComplete and the steps after it, the command that ends the fail-safe, and the requests of a certificate update wait at most five minutes each and then fail with `exchange.PeerUnresponsiveError`. A read ends with the caller's context also while the acknowledgement of its last status is outstanding.
+- **A CRL's entries are read once its signature has verified**, the names of indirect entries are compared once per named issuer, and a cancelled lookup ends the reading.
+- Documentation: what an `OTAApplier` has to verify before it installs (payload digest, vendor and product, signature), and that the ledger's vendor texts and URLs are not checked.
 
 ### Documentation
 
