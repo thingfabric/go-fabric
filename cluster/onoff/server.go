@@ -217,6 +217,10 @@ type Server struct {
 	// released.
 	mu sync.Mutex
 
+	// counting: the change being stored is a countdown's ([Server.reportsTime]),
+	// under mu.
+	counting bool
+
 	// told are the changes stored and not told yet, in the order of the
 	// stores: each is added under mu, and delivered under no lock
 	// ([Server.store], [Server.queued]).
@@ -246,6 +250,7 @@ var (
 	_ contract.ClusterServer           = (*Server)(nil)
 	_ contract.ClusterDataVersion      = (*Server)(nil)
 	_ contract.AttributeChangeNotifier = (*Server)(nil)
+	_ contract.AttributeReportNotifier = (*Server)(nil)
 	_ contract.Lifecycle               = (*Server)(nil)
 	_ contract.EventReceiver           = (*Server)(nil)
 	_ specserver.AttributeSetter       = (*Server)(nil)
@@ -275,6 +280,7 @@ func New(cfg Config) (*Server, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalidConfig, err)
 	}
+	decideQuiet(srv, s.reportsTime)
 	s.Elements, s.srv, s.lighting = srv.Elements, srv, srv.HasFeature(onoffdef.FeatureLighting)
 	initial := map[datatype.AttributeID]any{onoffdef.AttrOnOff: false}
 	if s.lighting {
@@ -370,6 +376,9 @@ type state struct {
 	device *onoffseam.Device
 	// by is who switches ([onoffseam.WithAuthor]), nil for a command.
 	by any
+	// counting: a countdown changes the state, no command
+	// ([Server.reportsTime]).
+	counting bool
 	// closed: the server was closed from inside this operation
 	// ([Server.MatterClose]).
 	closed bool
@@ -451,12 +460,14 @@ func init() {
 func (s *Server) module() *Server { return s }
 
 // storeIn and writeIn are a Set and a controller's write whose telling is
-// handed over ([changetx.Set], [changetx.Write]).
+// handed over ([changetx.Set], [changetx.Write]); decideQuiet hands the
+// reports of the quieter attributes to the server ([changetx.Quiet]).
 //
 //nolint:errcheck,forcetypeassert // a seam of the wrong type is a build defect: it panics at initialisation, by design
 var (
-	storeIn = changetx.Set.(func(*specserver.Server, context.Context, contract.Origin, map[datatype.AttributeID]any, func(tell func())) error)
-	writeIn = changetx.Write.(func(*specserver.Server, context.Context, datatype.AttributeID, any, changetx.Telling) ([]datatype.AttributeID, error))
+	storeIn     = changetx.Set.(func(*specserver.Server, context.Context, contract.Origin, map[datatype.AttributeID]any, func(tell func())) error)
+	decideQuiet = changetx.Quiet.(func(*specserver.Server, func(contract.Origin, datatype.AttributeID, any, any) bool))
+	writeIn     = changetx.Write.(func(*specserver.Server, context.Context, datatype.AttributeID, any, changetx.Telling) ([]datatype.AttributeID, error))
 )
 
 // commit stores st and starts or stops the timers to match it; a
@@ -491,7 +502,35 @@ func (s *Server) store(ctx context.Context, st state) {
 		values[onoffdef.AttrOnTime] = st.onTime
 		values[onoffdef.AttrOffWaitTime] = st.offWaitTime
 	}
+	s.counting = st.counting
+	defer func() { s.counting = false }()
 	_ = s.storeLocked(ctx, onoffseam.Switched{Origin: contract.OriginCommand, By: st.by}, values) // every value is one the model admits
+}
+
+// timeReportDelta is the step a command moves OnTime or OffWaitTime by without
+// a report, where the two are quieter ([Server.reportsTime]).
+const timeReportDelta = 10
+
+// reportsTime reports whether a change of OnTime or OffWaitTime goes on the
+// wire where the definition has them as quieter; where it does not, every
+// change does and nothing asks. A change to 0 is reported. Otherwise a command
+// reports a step of more than [timeReportDelta] tenths of a second and the
+// countdown nothing. What a controller writes or the host sets is reported.
+//
+// Mirrors connectedhomeip src/app/clusters/on-off-server/OnOffLightingCluster.cpp:222-246
+// (SetOnTime, SetOffWaitTime) and :294-328 (TimerFired) at 043d5633, with the
+// step of OnOffLightingCluster.h:109. The caller holds s.mu.
+func (s *Server) reportsTime(origin contract.Origin, _ datatype.AttributeID, old, now any) bool {
+	was, _ := old.(uint16)
+	is, _ := now.(uint16)
+	switch {
+	case is == 0 || origin != contract.OriginCommand:
+		return true
+	case s.counting:
+		return false
+	default:
+		return max(was, is)-min(was, is) > timeReportDelta
+	}
 }
 
 // command wraps one command's logic in the queue and the
@@ -934,6 +973,7 @@ func (s *Server) onWithTimedOff(ctx context.Context, st *state, fields any) erro
 // command that started the timer ([timerContext]). The caller holds s.op.
 func (s *Server) timedOnTick(ctx context.Context, passed int) {
 	st := s.load()
+	st.counting = true
 	if st.onTime == hold {
 		st.timedOnRunning = false
 		s.commit(ctx, st)
@@ -961,6 +1001,7 @@ func (s *Server) timedOnTick(ctx context.Context, passed int) {
 // The caller holds s.op.
 func (s *Server) delayedOffTick(ctx context.Context, passed int) {
 	st := s.load()
+	st.counting = true
 	if st.offWaitTime == hold {
 		st.delayedOffRunning = false
 		s.commit(ctx, st)
@@ -982,6 +1023,13 @@ func (s *Server) MatterDataVersion() datatype.DataVersion { return s.srv.MatterD
 // gets the change's context, its cancellation stripped.
 func (s *Server) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return s.srv.OnAttributeChange(cb)
+}
+
+// OnAttributeReport implements [contract.AttributeReportNotifier]: cb gets the
+// changes that go on the wire, all of them but the steps of OnTime and
+// OffWaitTime a version with the two as quieter leaves out.
+func (s *Server) OnAttributeReport(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
+	return s.srv.OnAttributeReport(cb)
 }
 
 // MatterRead resolves an attribute.

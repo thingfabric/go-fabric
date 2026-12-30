@@ -288,6 +288,9 @@ type Server struct {
 	// quiet holds the report throttle of every served quieter attribute,
 	// by id; set at construction, read-only after.
 	quiet map[datatype.AttributeID]*quietAttr
+	// reportsQuiet, when set, decides in the throttles' place whether a
+	// stored change of a quieter attribute is reported ([changetx.Quiet]).
+	reportsQuiet func(origin contract.Origin, attrID datatype.AttributeID, old, now any) bool
 
 	// commit, guarded by mu, collects while a controller's write runs its
 	// host veto and Sink the attributes a Set made meanwhile changed: they
@@ -938,6 +941,9 @@ func init() {
 	changetx.Write = func(s *Server, ctx context.Context, attrID datatype.AttributeID, value any, to changetx.Telling) ([]datatype.AttributeID, error) {
 		return s.write(ctx, attrID, value, &to)
 	}
+	changetx.Quiet = func(s *Server, reports func(origin contract.Origin, attrID datatype.AttributeID, old, now any) bool) {
+		s.reportsQuiet = reports
+	}
 }
 
 // keepBoth is a Set's keep step and then its reaction's, either nil.
@@ -1191,7 +1197,8 @@ func (s *Server) told(notify func()) {
 // the commit for every noted property (Datasource.ts:1662-1673 at
 // 2fc8945be). A change of a quieter attribute goes to the change listeners
 // at once and to the report listeners when its throttle emits
-// ([Server.quietReport]); every other change is reported at once.
+// ([Server.quietReport]), or at once or not at all where the server decides
+// it itself ([changetx.Quiet]); every other change is reported at once.
 //
 // notify tells the change; nil when nothing changed, or when a commit is
 // open: then the notification joins that commit's, in the same hold of
@@ -1244,7 +1251,12 @@ func (s *Server) storeWith(ctx context.Context, tx *changetx.Tx, origin contract
 		}
 		s.values[id] = v
 		changed = append(changed, id)
-		if qa := s.quiet[id]; qa != nil {
+		if qa := s.quiet[id]; qa != nil && s.reportsQuiet != nil {
+			if s.reportsQuiet(origin, id, old, v) {
+				plain = append(plain, id)
+			}
+			continue
+		} else if qa != nil {
 			quiets[id] = quietChange{qa, !ok || old == nil, v == nil}
 			qa.null, qa.origin, qa.computed = v == nil, origin, false
 			continue
