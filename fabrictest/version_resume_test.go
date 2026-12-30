@@ -23,8 +23,7 @@ import (
 
 // statedAt are the revisions a node at each version states in its session
 // parameters: 1.6 as parity/schema.json has them at its head, 1.7 as
-// connectedhomeip defines it (src/app/SpecificationDefinedRevisions.h:34,50,59
-// at 043d5633).
+// parity/preview/1.7.json has them, which names the source of each.
 var statedAt = map[surface.Version]sessionparams.Parameters{
 	surface.Matter16: {InteractionModelRevision: 12, DataModelRevision: 21, SpecificationVersion: 0x01060100},
 	surface.Matter17: {InteractionModelRevision: 14, DataModelRevision: 22, SpecificationVersion: 0x01070000},
