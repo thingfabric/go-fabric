@@ -417,7 +417,7 @@ func (n *Name) installRecord(rec *Record, sourceIntf string, at time.Time) bool 
 	if rec.Type == mdns.DNSTypeSRV && !isAvailableService(rec.SRV) {
 		if !n.unavailableServiceReported {
 			n.unavailableServiceReported = true
-			n.names.logger.Info("matter.discovery.srv_unavailable",
+			n.names.logPerPacket(n.names.logger.Info, "matter.discovery.srv_unavailable",
 				slog.String("name", n.qname),
 				slog.String("target", rec.SRV.Target),
 				slog.Int("port", int(rec.SRV.Port)))

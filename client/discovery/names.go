@@ -252,6 +252,8 @@ type Names struct {
 	// and the staged addresses expires.
 	expiryTimer *timer
 	expiryAt    time.Time
+	// logLimit bounds the lines about what packets bring.
+	logLimit logLimiter
 }
 
 // namesConfig carries the knobs tests turn; production uses the defaults.
@@ -612,7 +614,7 @@ func (n *Names) evictOverflow() {
 		unstaged++
 	}
 	if unstaged > 0 {
-		n.logger.Warn("matter.discovery.staged_addresses_evicted", slog.Int("dropped", unstaged),
+		n.logPerPacket(n.logger.Warn, "matter.discovery.staged_addresses_evicted", slog.Int("dropped", unstaged),
 			slog.String("reason", "the cache holds at most "+strconv.Itoa(maxCachedRecords)+" records and staged addresses"))
 	}
 	evicted := 0
@@ -625,7 +627,7 @@ func (n *Names) evictOverflow() {
 		evicted++
 	}
 	if evicted > 0 {
-		n.logger.Warn("matter.discovery.cache_records_evicted", slog.Int("dropped", evicted),
+		n.logPerPacket(n.logger.Warn, "matter.discovery.cache_records_evicted", slog.Int("dropped", evicted),
 			slog.String("reason", "the cache holds at most "+strconv.Itoa(maxCachedRecords)+" records and "+strconv.Itoa(maxCachedBytes)+" bytes of names and values"))
 	}
 }

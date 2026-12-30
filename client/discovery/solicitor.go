@@ -274,7 +274,7 @@ func (s *Solicitor) query(entries []*pendingSolicitation) {
 		}
 	}
 	if err != nil {
-		s.names.logger.Warn("matter.discovery.solicit", slog.Any("err", err))
+		s.names.logPerPacket(s.names.logger.Warn, "matter.discovery.solicit", slog.Any("err", err))
 	}
 }
 
