@@ -157,6 +157,12 @@
       "reason": "The XML has a place for numeric bounds only; the module keeps the ones the XML or the base states."
     },
     {
+      "path": "DeviceEnergyManagement.ESAStateEnum.PowerAdjustActive",
+      "property": "conformance",
+      "ours": "pa|pra",
+      "reason": "The XML states an enum value without a conformance and the base names PA alone. The module keeps the fill: chip's server accepts PowerRangeAdjustRequest in this state (DeviceEnergyManagementCluster.cpp:853-858) and refuses PA beside PRA (:112-117), so a server with PRA could not state it under the base's."
+    },
+    {
       "path": "DeviceEnergyManagement.PowerRangeAdjustRequest.Cause",
       "property": "constraint",
       "ours": "undefined",
