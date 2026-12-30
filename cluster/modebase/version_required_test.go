@@ -33,6 +33,7 @@ func TestConfigWithoutAVersionIsRefused(t *testing.T) {
 		"NewEnergyEvseMode":             {"modebase.Config", func() error { _, err := modebase.NewEnergyEvseMode(modebase.Config{}); return err }},
 		"NewWaterHeaterMode":            {"modebase.Config", func() error { _, err := modebase.NewWaterHeaterMode(modebase.Config{}); return err }},
 		"NewDeviceEnergyManagementMode": {"modebase.Config", func() error { _, err := modebase.NewDeviceEnergyManagementMode(modebase.Config{}); return err }},
+		"NewThermostatMode":             {"modebase.Config", func() error { _, err := modebase.NewThermostatMode(modebase.Config{}); return err }},
 	} {
 		if err := tc.build(); !errors.Is(err, versiondef.ErrNoVersion) || !strings.Contains(err.Error(), tc.config) {
 			t.Errorf("%s: %v, want %v for %s", name, err, versiondef.ErrNoVersion, tc.config)

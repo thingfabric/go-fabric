@@ -142,3 +142,41 @@ func TestThermostatModeConfig(t *testing.T) {
 		}
 	}
 }
+
+// TestThermostatModeSupportedModes: the modes are read as the cluster's own
+// structs, a manufacturer's code beside its tag.
+func TestThermostatModeSupportedModes(t *testing.T) {
+	s, err := modebase.NewThermostatMode(thermostatConfig(&changer{}, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, _ := s.MatterRead(t.Context(), thermostatmode.AttrSupportedModes)
+	modes, ok := v.([]thermostatmode.ModeOptionStruct)
+	if !ok || len(modes) != len(thermostatModes) {
+		t.Fatalf("SupportedModes = %#v, want the %d modes of the configuration", v, len(thermostatModes))
+	}
+	for i, m := range modes {
+		want := thermostatModes[i]
+		got := modebase.ModeOption{Label: m.Label, Mode: m.Mode}
+		for _, tag := range m.ModeTags {
+			got.Tags = append(got.Tags, modebase.ModeTag{MfgCode: tag.MfgCode, Value: uint16(tag.Value)})
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("mode %d = %+v, want %+v", i, got, want)
+		}
+	}
+}
+
+// TestThermostatModeByCoreTagRequestType: a payload that is not the command's
+// request is INVALID_COMMAND, and the device is not asked.
+func TestThermostatModeByCoreTagRequestType(t *testing.T) {
+	host := &changer{}
+	s, err := modebase.NewThermostatMode(thermostatConfig(host, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.MatterInvoke(t.Context(), thermostatmode.CmdChangeToModeByCoreTag, thermostatmode.ChangeToModeRequest{NewMode: 1})
+	if im.StatusOf(err) != contract.StatusInvalidCommand || len(host.asked) != 0 {
+		t.Errorf("ChangeToMode's request answers %v, the host was asked for %v", err, host.asked)
+	}
+}
