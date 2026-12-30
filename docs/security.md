@@ -244,17 +244,37 @@ not:
 | the nodes' attribute values and versions | `matter_client_values`, `matter_client_versions` |
 | the nodes' settings and commissioning records, the onboarding code's source, time and checks, an ICD registration's counters, subject and client type | `matter_client_entries`, entries `settings`, `record`, `onboarding`, `icd` |
 | the DCL trust store a host keeps there (`controller.dcl.trust`) and every other setting | `matter_settings` |
-| a CA kept under another `ca.SettingStore.Key` than the default | `matter_settings` |
+
+A CA kept under another `ca.SettingStore.Key` than the default is sealed as
+the default one is: both of its records are `store.SecretSetting`s. An
+earlier release kept the records of such a key in clear, also in a sealed
+store; those rows are refused (`store.ErrUnseal`) until the host adopts them
+once with `store.AdoptSecretSetting`.
 
 With `Config.CAKey` (`ca.Config.RootSigner`) the root key is not in the
-database at all.
+database. A CA whose root key the database held loses it at the first `New`
+with `CAKey`: the record is rewritten without the key, and the file is
+scrubbed as the factory reset scrubs it, so the key's former bytes are in
+none of the database's files, with or without a `Sealer`. When the scrub
+cannot finish — a reader holding the `-wal`, a full disk — `New` succeeds,
+logs `matter.store.seal_scrub_owed`, and the scrub stays owed
+(`store.Store.ScrubOwed`) and is run by the next `New`. **Copies made
+earlier still hold the key**: a backup or a snapshot, a file-system
+snapshot, the storage's own old blocks. Where one may have left the host's
+control, moving the key to a signer does not take it back; only a new CA
+does. A database whose key an earlier release of this module moved to a
+signer was not scrubbed: run `store.Scrub` on it once. The ICAC private key
+of a controller with `Config.IntermediateCA` stays in the record under
+`CAKey`. A program that builds `ca.New` with a signer on a store of its own
+scrubs that store's medium itself.
 
 *Source: `store/seal.go` (`Sealer`, `AESGCMSealer`, `NewSealed`;
 `TestSealedStoreLeavesNoClearSecret`, `TestNewSealedSealsAClearDatabase`,
 `TestSealedStoreWrongKeyOrNoSealer`, `TestSealedValueMovedDoesNotOpen`,
 `TestSealedStoreRefusesClearRows`, `TestNewSealedLeavesNoClearSecretPerJournalMode`,
+`TestNewSealedLeavesNoSecretDeletedBefore`, `TestAdoptSecretSettingLeavesNoFormerValue`,
 `TestReadSideLengthChecks`, `TestMigrationV10DownRefusesSealedRows`), `store/migrations/v10.up.sql`,
-`store/schema.sql` (`matter_resumption`), `store/resumption.go` (`SharedSecret`), `store/erase.go` (`Erase`, `Scrub`, `ErrScrubIncomplete`; `TestStoreEraseLeavesNoResidue`, `TestStoreEraseWhoseCheckpointAReaderBlocks`), `node/factory_reset.go` (`eraseStores`; `TestFactoryResetLeavesNoEndpointRecordResidue`, `TestFactoryResetWhoseScrubAReaderBlocksStillPins`), `cluster/core/network_commissioning_wifi.go` (`wifiNetworksKey`, `storedWiFiNetwork`, `WiFiNetworkCommissioning.save`), `store/icd_cipher.go` (`SettingICDKey`), `store/doorlock.go` (`SettingDoorLockCredentialKey`), `store/sqlite.go` (`OpenSQLite`).*
+`store/schema.sql` (`matter_resumption`), `store/resumption.go` (`SharedSecret`), `store/erase.go` (`Erase`, `Scrub`, `ErrScrubIncomplete`; `TestStoreEraseLeavesNoResidue`, `TestStoreEraseWhoseCheckpointAReaderBlocks`), `node/factory_reset.go` (`eraseStores`; `TestFactoryResetLeavesNoEndpointRecordResidue`, `TestFactoryResetWhoseScrubAReaderBlocksStillPins`), `cluster/core/network_commissioning_wifi.go` (`wifiNetworksKey`, `storedWiFiNetwork`, `WiFiNetworkCommissioning.save`), `store/icd_cipher.go` (`SettingICDKey`), `store/doorlock.go` (`SettingDoorLockCredentialKey`), `store/sqlite.go` (`OpenSQLite`), `controller/controller.go` (`Controller.oweRootKeyScrub`, `Controller.settleScrub`; `TestNewCAKeyLeavesNoFormerRootKey`, `TestNewCAKeyScrubStaysOwed`), `controller/ca/persist.go` (`SettingStore`).*
 
 ## Controller side
 

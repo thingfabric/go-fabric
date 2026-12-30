@@ -70,7 +70,9 @@ the first. `Config` takes:
 - `CAKey`: the certificate authority's root key held outside the
   database, a P-256 `crypto.Signer` (a key file through
   `controller/ca/keyfile`, an HSM, a KMS). nil keeps the root key in the
-  database; with it, a stored root private key leaves the database.
+  database; with it, a stored root private key leaves the database and its
+  files, but not the copies made of them before
+  ([security](../security.md#sealing-at-rest)).
 
 `Controller.Registry`, `Controller.Commissioner`, `Controller.Fabric` and
 `Controller.Peers` are the role's seams

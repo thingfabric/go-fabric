@@ -73,6 +73,11 @@ func loadGroup(ctx context.Context, s *stack, id datatype.GroupID) (groupRecord,
 		if err := saveGroup(ctx, s, g); err != nil {
 			return g, fmt.Errorf("group %d: drop the record's key copy: %w", id, err)
 		}
+		// The record no longer holds the key; the file does until it is
+		// scrubbed.
+		if err := store.Scrub(ctx, s.db); err != nil {
+			return g, fmt.Errorf("group %d: the record's key copy is gone, its bytes may remain in the database file (store.Scrub clears them): %w", id, err)
+		}
 	}
 	return g, nil
 }

@@ -6302,6 +6302,10 @@ the existing entry) and since v0.12.2 a host passes the key through
 `controller.Config.CAKey`: the reference CLI reads it from a file so a
 controller can be rebuilt from a backup of the key alone. The certificate
 chain and fabric identity are unchanged; only where the key comes from.
+A root private key the database held leaves its files as well: `New` rewrites
+the record without it and scrubs the file, and a scrub that does not finish
+stays owed to the next `New` (`Controller.oweRootKeyScrub`,
+`TestNewCAKeyLeavesNoFormerRootKey`).
 
 ### BD-Matter-WindowBasic-OwnCredentials — a node's own window with host-supplied credentials is named `node.WindowBasic` in the window snapshot
 
