@@ -115,48 +115,6 @@
       "reason": "The XML states a field as optional or not and has no place for a condition; the module keeps that."
     },
     {
-      "path": "ContentLauncher.LaunchUrl.ContentHeaders",
-      "property": "conformance",
-      "ours": "o",
-      "reason": "The XML states a field as optional or not and has no place for a condition; the module keeps that."
-    },
-    {
-      "path": "ContentLauncher.LaunchUrl.ContentHeaders",
-      "property": "constraint",
-      "ours": "max10",
-      "reason": "The XML states the length of the list, not of its entries."
-    },
-    {
-      "path": "ContentLauncher.LaunchUrl.ContentType",
-      "property": "conformance",
-      "ours": "o",
-      "reason": "The XML states a field as optional or not and has no place for a condition; the module keeps that."
-    },
-    {
-      "path": "ContentLauncher.LaunchUrl.NextUrl",
-      "property": "conformance",
-      "ours": "o",
-      "reason": "The XML states a field as optional or not and has no place for a condition; the module keeps that."
-    },
-    {
-      "path": "ContentLauncher.LaunchUrl.OffsetMillisecs",
-      "property": "conformance",
-      "ours": "o",
-      "reason": "The XML states a field as optional or not and has no place for a condition; the module keeps that."
-    },
-    {
-      "path": "ContentLauncher.LaunchUrl.QueueType",
-      "property": "conformance",
-      "ours": "o",
-      "reason": "The XML states a field as optional or not and has no place for a condition; the module keeps that."
-    },
-    {
-      "path": "ContentLauncher.LaunchUrl.QueueType",
-      "property": "constraint",
-      "ours": "undefined",
-      "reason": "The XML has a place for numeric bounds only; the module keeps the ones the XML or the base states."
-    },
-    {
       "path": "ContentLauncher.StatusEnum.AccountMismatch",
       "property": "conformance",
       "ours": "undefined",
@@ -1085,23 +1043,53 @@
     {
       "kind": "datatype",
       "path": "ContentLauncher.ContentAppInfoStruct",
-      "reason": "Of the optional feature CR, which is withheld."
+      "reason": "Used only by elements of the optional feature CR, which is withheld."
     },
     {
       "kind": "datatype",
       "path": "ContentLauncher.LaunchURLInfoStruct",
-      "reason": "Of the optional feature CR, which is withheld."
+      "reason": "Used only by elements of the optional feature CR, which is withheld."
     },
     {
       "kind": "datatype",
       "path": "ContentLauncher.ReplicationInfoStruct",
-      "reason": "Of the optional feature CR, which is withheld."
+      "reason": "Used only by elements of the optional feature CR, which is withheld."
     },
     {
       "kind": "feature",
       "path": "ContentLauncher.CQ",
       "id": 6,
       "reason": "An optional feature that needs a port of the host; no host of the module has a device for it."
+    },
+    {
+      "kind": "field",
+      "path": "ContentLauncher.LaunchUrl.ContentType",
+      "reason": "Of the optional feature CQ, which is withheld (src/app/clusters/content-launch-server/content-launch-delegate.h:69-75)."
+    },
+    {
+      "kind": "field",
+      "path": "ContentLauncher.LaunchUrl.ContentHeaders",
+      "reason": "Of the optional feature CQ, which is withheld (src/app/clusters/content-launch-server/content-launch-delegate.h:69-75)."
+    },
+    {
+      "kind": "field",
+      "path": "ContentLauncher.LaunchUrl.OffsetMillisecs",
+      "reason": "Of the optional feature CQ, which is withheld (src/app/clusters/content-launch-server/content-launch-delegate.h:69-75)."
+    },
+    {
+      "kind": "field",
+      "path": "ContentLauncher.LaunchUrl.QueueType",
+      "reason": "Of the optional feature CQ, which is withheld (src/app/clusters/content-launch-server/content-launch-delegate.h:69-75)."
+    },
+    {
+      "kind": "field",
+      "path": "ContentLauncher.LaunchUrl.NextUrl",
+      "reason": "Of the optional feature CQ, which is withheld (src/app/clusters/content-launch-server/content-launch-delegate.h:69-75)."
+    },
+    {
+      "kind": "datatype",
+      "path": "ContentLauncher.QueueTypeEnum",
+      "reason": "Used only by elements of the optional features CR and CQ, which are withheld."
     },
     {
       "kind": "feature",
@@ -1122,7 +1110,7 @@
     {
       "kind": "datatype",
       "path": "ContentLauncher.ContentPresetStruct",
-      "reason": "Of the optional feature PS, which is withheld."
+      "reason": "Used only by elements of the optional feature PS, which is withheld."
     },
     {
       "kind": "feature",

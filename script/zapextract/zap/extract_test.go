@@ -157,14 +157,19 @@ func TestExtractLists(t *testing.T) {
 }
 
 // TestExtractWithheldParts: a withheld feature is absent and states its bit as
-// the XML has it, and a withheld field leaves the data type it is new with.
+// the XML has it, and a withheld field leaves the data type it is new with,
+// also when its type is withheld with it.
 func TestExtractWithheldParts(t *testing.T) {
 	xml := demo("REV", "2", "MORE", `<features><feature bit="3" code="XTRA" name="Extra"><optionalConform/></feature></features>`+
 		`<attribute side="server" code="0x0001" name="Extra" type="ExtraStruct"/>`) +
-		`<struct name="ExtraStruct"><cluster code="0x0041"/><item fieldId="0" name="Kept" type="int8u"/><item fieldId="1" name="Left" type="int8u"/></struct>`
+		`<struct name="ExtraStruct"><cluster code="0x0041"/><item fieldId="0" name="Kept" type="int8u"/><item fieldId="1" name="Left" type="int8u"/><item fieldId="2" name="Queue" type="GoneEnum"/></struct>` +
+		`<enum name="GoneEnum" type="enum8"><cluster code="0x0041"/><item name="A" value="0"/></enum>`
 	feature := func(id *uint32) preview.Lists {
 		return preview.Lists{Withheld: []preview.Withheld{
-			{Kind: "feature", Path: "UserLabel.XTRA", ID: id}, {Kind: "field", Path: "UserLabel.ExtraStruct.Left"},
+			{Kind: "feature", Path: "UserLabel.XTRA", ID: id},
+			{Kind: "field", Path: "UserLabel.ExtraStruct.Left"},
+			{Kind: "field", Path: "UserLabel.ExtraStruct.Queue"},
+			{Kind: "datatype", Path: "UserLabel.GoneEnum"},
 		}}
 	}
 	lists := feature(new(uint32(3)))
@@ -176,7 +181,7 @@ func TestExtractWithheldParts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if text := string(out); strings.Contains(text, "XTRA") || strings.Contains(text, `"Left"`) || !strings.Contains(text, `"Kept"`) {
+	if text := string(out); strings.Contains(text, "XTRA") || strings.Contains(text, `"Left"`) || strings.Contains(text, "Queue") || strings.Contains(text, "GoneEnum") || !strings.Contains(text, `"Kept"`) {
 		t.Errorf("the overlay %s", text)
 	}
 	for name, id := range map[string]*uint32{"no bit": nil, "another bit": new(uint32(4))} {

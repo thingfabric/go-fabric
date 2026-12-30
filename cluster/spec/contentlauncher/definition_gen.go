@@ -594,27 +594,6 @@ func TrackPreferenceStructDef(p *schema.VersionProfile) *spec.Struct {
 	return byVersion(p, defTrackPreferenceStruct, defTrackPreferenceStruct)
 }
 
-// QueueTypeEnum is the QueueTypeEnum enum8.
-type QueueTypeEnum uint8
-
-// QueueTypeEnum values.
-const (
-	QueueTypeReplace QueueTypeEnum = 0 // Matter 1.7
-	QueueTypeNext    QueueTypeEnum = 1 // Matter 1.7
-	QueueTypeLast    QueueTypeEnum = 2 // Matter 1.7
-)
-
-var defQueueTypeEnum = &spec.Enum{Name: "QueueTypeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Replace"},
-	{Value: 1, Name: "Next"},
-	{Value: 2, Name: "Last"},
-}}
-
-// QueueTypeEnumDef describes QueueTypeEnum in the Matter version of p.
-func QueueTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, nil, defQueueTypeEnum)
-}
-
 // StatusEnum is the StatusEnum enum8.
 type StatusEnum uint8
 
@@ -767,15 +746,10 @@ func (LaunchContentRequest) RequestCommand() (clusterID datatype.ClusterID, comm
 
 // LaunchUrlRequest is the LaunchUrl command payload.
 type LaunchUrlRequest struct {
-	ContentUrl          string                        // 0: string, M, max 8192
-	DisplayString       *string                       // 1: string, O, max 256
-	BrandingInformation *BrandingInformationStruct    // 2: BrandingInformationStruct, O
-	PlaybackPreferences *PlaybackPreferencesStruct    // 3: PlaybackPreferencesStruct, O
-	ContentType         *spec.Nullable[string]        // 4: string, O, max 256, X, Matter 1.7
-	ContentHeaders      *spec.Nullable[[]string]      // 5: list[string], O, max 10, X, Matter 1.7
-	OffsetMillisecs     *spec.Nullable[uint32]        // 6: uint32, O, X, Matter 1.7
-	QueueType           *spec.Nullable[QueueTypeEnum] // 7: QueueTypeEnum, O, X, Matter 1.7
-	NextUrl             *spec.Nullable[string]        // 8: string, O, max 8192, X, Matter 1.7
+	ContentUrl          string                     // 0: string, M, max 8192
+	DisplayString       *string                    // 1: string, O, max 256
+	BrandingInformation *BrandingInformationStruct // 2: BrandingInformationStruct, O
+	PlaybackPreferences *PlaybackPreferencesStruct // 3: PlaybackPreferencesStruct, O
 }
 
 // EncodeTLV implements spec.Encodable.
@@ -785,11 +759,6 @@ func (v LaunchUrlRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	spec.PutOptional(enc, tlv.ContextTag(1), v.DisplayString, spec.PutString)
 	spec.PutOptional(enc, tlv.ContextTag(2), v.BrandingInformation, spec.PutStruct[BrandingInformationStruct])
 	spec.PutOptional(enc, tlv.ContextTag(3), v.PlaybackPreferences, spec.PutStruct[PlaybackPreferencesStruct])
-	spec.PutOptional(enc, tlv.ContextTag(4), v.ContentType, spec.PutNullable(spec.PutString))
-	spec.PutOptional(enc, tlv.ContextTag(5), v.ContentHeaders, spec.PutNullable(spec.PutList(spec.PutString)))
-	spec.PutOptional(enc, tlv.ContextTag(6), v.OffsetMillisecs, spec.PutNullable(spec.PutUint[uint32]))
-	spec.PutOptional(enc, tlv.ContextTag(7), v.QueueType, spec.PutNullable(spec.PutUint[QueueTypeEnum]))
-	spec.PutOptional(enc, tlv.ContextTag(8), v.NextUrl, spec.PutNullable(spec.PutString))
 	_ = enc.EndContainer()
 }
 
@@ -800,11 +769,6 @@ func (v *LaunchUrlRequest) DecodeTLV(n spec.Node) error {
 		spec.Bind(1, "DisplayString", false, &v.DisplayString, spec.DecodeOptional(spec.DecodeStringIn(0, 256))),
 		spec.Bind(2, "BrandingInformation", false, &v.BrandingInformation, spec.DecodeOptional(spec.DecodeStruct[BrandingInformationStruct])),
 		spec.Bind(3, "PlaybackPreferences", false, &v.PlaybackPreferences, spec.DecodeOptional(spec.DecodeStruct[PlaybackPreferencesStruct])),
-		spec.Bind(4, "ContentType", false, &v.ContentType, spec.DecodeOptional(spec.DecodeNullable(spec.DecodeStringIn(0, 256)))),
-		spec.Bind(5, "ContentHeaders", false, &v.ContentHeaders, spec.DecodeOptional(spec.DecodeNullable(spec.DecodeListIn(spec.DecodeString, 0, 10)))),
-		spec.Bind(6, "OffsetMillisecs", false, &v.OffsetMillisecs, spec.DecodeOptional(spec.DecodeNullable(spec.DecodeUint[uint32](32)))),
-		spec.Bind(7, "QueueType", false, &v.QueueType, spec.DecodeOptional(spec.DecodeNullable(spec.DecodeUint[QueueTypeEnum](8)))),
-		spec.Bind(8, "NextUrl", false, &v.NextUrl, spec.DecodeOptional(spec.DecodeNullable(spec.DecodeStringIn(0, 8192)))),
 	)
 }
 
@@ -834,48 +798,6 @@ func (v LaunchUrlRequest) Clone() LaunchUrlRequest {
 		x := (*p).Clone()
 		return &x
 	}(v.PlaybackPreferences)
-	c.ContentType = func(p *spec.Nullable[string]) *spec.Nullable[string] {
-		if p == nil {
-			return nil
-		}
-		x := *p
-		return &x
-	}(v.ContentType)
-	c.ContentHeaders = func(p *spec.Nullable[[]string]) *spec.Nullable[[]string] {
-		if p == nil {
-			return nil
-		}
-		x := spec.Nullable[[]string]{Value: func(s []string) []string {
-			if s == nil {
-				return nil
-			}
-			out := make([]string, len(s))
-			copy(out, s)
-			return out
-		}((*p).Value), Null: (*p).Null}
-		return &x
-	}(v.ContentHeaders)
-	c.OffsetMillisecs = func(p *spec.Nullable[uint32]) *spec.Nullable[uint32] {
-		if p == nil {
-			return nil
-		}
-		x := *p
-		return &x
-	}(v.OffsetMillisecs)
-	c.QueueType = func(p *spec.Nullable[QueueTypeEnum]) *spec.Nullable[QueueTypeEnum] {
-		if p == nil {
-			return nil
-		}
-		x := *p
-		return &x
-	}(v.QueueType)
-	c.NextUrl = func(p *spec.Nullable[string]) *spec.Nullable[string] {
-		if p == nil {
-			return nil
-		}
-		x := *p
-		return &x
-	}(v.NextUrl)
 	return c
 }
 
@@ -939,18 +861,6 @@ func decodeLaunchContentRequestAtV1_6(n spec.Node) (LaunchContentRequest, error)
 		spec.Bind(2, "Data", false, &v.Data, spec.DecodeOptional(spec.DecodeString)),
 		spec.Bind(3, "PlaybackPreferences", false, &v.PlaybackPreferences, spec.DecodeOptional(spec.DecodeStruct[PlaybackPreferencesStruct])),
 		spec.Bind(4, "UseCurrentContext", false, &v.UseCurrentContext, spec.DecodeOptional(spec.DecodeBool)),
-	)
-	return v, err
-}
-
-// decodeLaunchUrlRequestAtV1_6 decodes LaunchUrlRequest as Matter 1.6 states it.
-func decodeLaunchUrlRequestAtV1_6(n spec.Node) (LaunchUrlRequest, error) {
-	var v LaunchUrlRequest
-	err := spec.DecodeFields(n, "LaunchUrl",
-		spec.Bind(0, "ContentUrl", true, &v.ContentUrl, spec.DecodeStringIn(0, 8192)),
-		spec.Bind(1, "DisplayString", false, &v.DisplayString, spec.DecodeOptional(spec.DecodeStringIn(0, 256))),
-		spec.Bind(2, "BrandingInformation", false, &v.BrandingInformation, spec.DecodeOptional(spec.DecodeStruct[BrandingInformationStruct])),
-		spec.Bind(3, "PlaybackPreferences", false, &v.PlaybackPreferences, spec.DecodeOptional(spec.DecodeStruct[PlaybackPreferencesStruct])),
 	)
 	return v, err
 }
@@ -1024,7 +934,7 @@ var definition = &spec.Cluster{
 				{ID: 2, Name: "BrandingInformation", Type: spec.Type{Name: "BrandingInformationStruct", Kind: spec.KindStruct, Struct: defBrandingInformationStruct}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 				{ID: 3, Name: "PlaybackPreferences", Type: spec.Type{Name: "PlaybackPreferencesStruct", Kind: spec.KindStruct, Struct: defPlaybackPreferencesStruct}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 			},
-			Decode: func(n spec.Node) (any, error) { return decodeLaunchUrlRequestAtV1_6(n) },
+			Decode: decodeLaunchUrlRequest,
 		},
 		{
 			ID: CmdLauncherResponse, Name: "LauncherResponse", Direction: spec.Response,
@@ -1099,11 +1009,6 @@ var definitionV1_7 = &spec.Cluster{
 				{ID: 1, Name: "DisplayString", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}},
 				{ID: 2, Name: "BrandingInformation", Type: spec.Type{Name: "BrandingInformationStruct", Kind: spec.KindStruct, Struct: defBrandingInformationStruct}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 				{ID: 3, Name: "PlaybackPreferences", Type: spec.Type{Name: "PlaybackPreferencesStruct", Kind: spec.KindStruct, Struct: defPlaybackPreferencesStruct}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
-				{ID: 4, Name: "ContentType", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}},
-				{ID: 5, Name: "ContentHeaders", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "string", Kind: spec.KindString}}}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 10", Max: &spec.Bound{Int: 10}}},
-				{ID: 6, Name: "OffsetMillisecs", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}},
-				{ID: 7, Name: "QueueType", Type: spec.Type{Name: "QueueTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defQueueTypeEnum}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}},
-				{ID: 8, Name: "NextUrl", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 8192", Max: &spec.Bound{Int: 8192}}},
 			},
 			Decode: decodeLaunchUrlRequest,
 		},

@@ -45,16 +45,6 @@ cluster/spec/closuredimension.Server.HandleGroupedStep
 cluster/spec/commoditytariff.TariffComponentStruct.ExternalId
 cluster/spec/contentlauncher.LaunchContentRequest.ContentAppProductId
 cluster/spec/contentlauncher.LaunchContentRequest.ContentAppVendorId
-cluster/spec/contentlauncher.LaunchUrlRequest.ContentHeaders
-cluster/spec/contentlauncher.LaunchUrlRequest.ContentType
-cluster/spec/contentlauncher.LaunchUrlRequest.NextUrl
-cluster/spec/contentlauncher.LaunchUrlRequest.OffsetMillisecs
-cluster/spec/contentlauncher.LaunchUrlRequest.QueueType
-cluster/spec/contentlauncher.QueueTypeEnum
-cluster/spec/contentlauncher.QueueTypeEnumDef
-cluster/spec/contentlauncher.QueueTypeLast
-cluster/spec/contentlauncher.QueueTypeNext
-cluster/spec/contentlauncher.QueueTypeReplace
 cluster/spec/contentlauncher.StatusAccountMismatch
 cluster/spec/contentlauncher.StatusContentAppNotAvailable
 cluster/spec/contentlauncher.StatusInvalidData

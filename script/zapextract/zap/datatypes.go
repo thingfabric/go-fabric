@@ -47,8 +47,11 @@ func (x *extractor) datatypes(c *preview.Cluster, z *zapCluster, ch *preview.Clu
 		d := c.Datatypes[i]
 		if slices.Contains(fresh, n) {
 			for _, m := range n.Kids {
-				v := x.newMember(c, d, m)
-				if v != nil && x.withheld("field", c.Name+"."+d.Name+"."+v.Name, true) == nil {
+				// Asked before the member is described, as in fields.
+				if x.withheld("field", c.Name+"."+d.Name+"."+elementName(m.Attr["name"]), true) != nil {
+					continue
+				}
+				if v := x.newMember(c, d, m); v != nil {
 					d.Fields = append(d.Fields, v)
 				}
 			}
@@ -269,6 +272,10 @@ func (x *extractor) fields(c *preview.Cluster, path string, base []*preview.Valu
 		seen[id] = true
 		i := slices.IndexFunc(out, func(f *preview.Value) bool { return f.ID != nil && *f.ID == id })
 		if i < 0 {
+			// Before the field is described: its type may be withheld with it.
+			if x.withheld("field", path+"."+elementName(n.Attr["name"]), true) != nil {
+				continue
+			}
 			v := x.newField(c, n)
 			if v == nil {
 				continue
@@ -276,8 +283,7 @@ func (x *extractor) fields(c *preview.Cluster, path string, base []*preview.Valu
 			if fabric != "" && v.Access == nil {
 				v.Access = &preview.Access{Fabric: fabric}
 			}
-			if x.withheld("field", path+"."+v.Name, true) == nil &&
-				x.accept(Change{Path: path + "." + v.Name, Aspect: presence, Zap: present, Base: absent, Source: n.Source()}) {
+			if x.accept(Change{Path: path + "." + v.Name, Aspect: presence, Zap: present, Base: absent, Source: n.Source()}) {
 				at := slices.IndexFunc(out, func(f *preview.Value) bool { return f.ID != nil && *f.ID > id })
 				if at < 0 {
 					at = len(out)

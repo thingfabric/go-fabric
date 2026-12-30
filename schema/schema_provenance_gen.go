@@ -17,4 +17,4 @@ const SchemaSnapshotSHA256 = "16fe04cd426f3811cfdccb4395f96deee6e73a92156071f1cb
 
 // SchemaSnapshotSHA256V1_7 is [SchemaSnapshotSHA256] of
 // parity/preview/1.7.json, merged into the first.
-const SchemaSnapshotSHA256V1_7 = "280aff3dbdf0cfcb2113cf88a33af763feaaecca5341d88bc6fae6db3e53c8c1"
+const SchemaSnapshotSHA256V1_7 = "fa85a9e48d29ffc664c98ce9e12ce350747eaf022637b348513bb6747fa49603"

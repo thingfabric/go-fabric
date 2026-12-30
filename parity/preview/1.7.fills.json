@@ -6,7 +6,7 @@
     "aspect": "quality.quieter",
     "value": true,
     "source": "src/app/clusters/on-off-server/OnOffLightingCluster.cpp:222-233,296-308",
-    "note": "A value set by a command is reported when it moves by more than ten or to zero, the countdown only when it ends. The certification test TC_OO_2_8.py counts the reports (:114-117)."
+    "note": "A value set by a command is reported when it moves by more than ten (OnOffLightingCluster.h:109) or to zero, the countdown only when it ends. A written value is reported every time (OnOffLightingCluster.cpp:166,174-189), as is the reset to zero when the level cluster switches (:271-276,284-289). The certification test TC_OO_2_8.py counts the reports (:114-117)."
   },
   {
     "key": "OnOff.OffWaitTime.quality.quieter",
@@ -15,7 +15,7 @@
     "aspect": "quality.quieter",
     "value": true,
     "source": "src/app/clusters/on-off-server/OnOffLightingCluster.cpp:235-246,314-327",
-    "note": "A value set by a command is reported when it moves by more than ten or to zero, the countdown only when it ends. The certification test TC_OO_2_8.py counts the reports (:130-133)."
+    "note": "A value set by a command is reported when it moves by more than ten (OnOffLightingCluster.h:109) or to zero, the countdown only when it ends. A written value is reported every time (OnOffLightingCluster.cpp:166,174-189), as is the reset to zero when the level cluster switches (:271-276,284-289). The certification test TC_OO_2_8.py counts the reports (:130-133)."
   },
   {
     "key": "ModeSelect.CurrentMode.quality.scene",

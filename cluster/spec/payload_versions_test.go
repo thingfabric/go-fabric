@@ -35,17 +35,12 @@ type versionedPayload struct {
 
 func versionedPayloads() map[string]versionedPayload {
 	one, two := uint16(1), uint16(2)
-	text := new(spec.ValueOf("text"))
 	octets := func(n int) []byte { return bytes.Repeat([]byte{7}, n) }
 
 	search := launcherdef.ContentSearchStruct{ParameterList: []launcherdef.ParameterStruct{{Value: "film"}}}
 	content := launcherdef.LaunchContentRequest{Search: search, Data: new("data")}
 	contentNext := content
 	contentNext.ContentAppVendorId, contentNext.ContentAppProductId = new(spec.ValueOf(one)), new(spec.ValueOf(two))
-	url := launcherdef.LaunchUrlRequest{ContentUrl: "https://a.example"}
-	urlNext := url
-	urlNext.ContentType, urlNext.NextUrl, urlNext.OffsetMillisecs = text, text, new(spec.ValueOf(uint32(3)))
-	urlNext.ContentHeaders, urlNext.QueueType = new(spec.ValueOf([]string{"a: b"})), new(spec.ValueOf(launcherdef.QueueTypeLast))
 
 	component := tariffdef.TariffComponentStruct{TariffComponentId: 1}
 	componentNext := component
@@ -77,7 +72,6 @@ func versionedPayloads() map[string]versionedPayload {
 
 	return map[string]versionedPayload{
 		"ContentLauncher.LaunchContent":                   {contentNext, content, contentNext, "ContentAppVendorId", ""},
-		"ContentLauncher.LaunchUrl":                       {urlNext, url, urlNext, "ContentType", ""},
 		"CommodityTariff.GetTariffComponentResponse":      {tariff(componentNext), tariff(component), tariff(componentNext), "ExternalId", ""},
 		"NetworkCommissioning.AddOrUpdateWiFiNetwork":     {wifiNext, wifi, wifiNext, "NetworkIdentity", ""},
 		"NetworkCommissioning.NetworkConfigResponse":      {configNext, config, configNext, "ClientIdentity", ""},

@@ -161,7 +161,9 @@ func (x *extractor) deviceTypes(files []*File) {
 // side: whether the cluster is there and whether that is locked. Present and
 // locked is mandatory, neither is optional; the other two are no statement, nor
 // is "optional" against a condition of the base. The clusters the Base device type
-// has are not looked at: the XML repeats them for every device type.
+// has are not looked at: the XML repeats them for every device type. Binding is
+// one of them: the Base device type requires it of every simple client, which
+// the XML writes out at each of these.
 func (x *extractor) deviceType(d *preview.DeviceType, n *Node, names map[uint32]string) {
 	e := &deviceEdit{x: x, d: d, src: preview.Sources{}, names: names}
 	if rev := n.Kid("revision"); rev != nil && e.change(d.Name, "revision", rev.Text, strconv.Itoa(d.Revision), rev, "revision") {
