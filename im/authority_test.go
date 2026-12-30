@@ -158,11 +158,11 @@ func TestGroupInvokeReport(t *testing.T) {
 	concrete.Path = WildcardCommandPath{Cluster: 6, Command: 2}.At(2)
 
 	d := &groupFakeDispatcher{deny: map[uint16]bool{3: true}}
-	r := HandleGroupInvoke(groupCtx(2, 3), d, contract.SubjectOf(groupCtx(2, 3)), InvokeRequest{Invokes: []CommandInvocation{toggle}}, nil)
+	r := HandleGroupInvoke(groupCtx(2, 3), d, contract.SubjectOf(groupCtx(2, 3)), InvokeRequest{Invokes: []CommandInvocation{toggle}})
 	if !r.Processed || len(r.Requested) != 1 || len(r.Dispatched) != 1 || r.Status != contract.StatusSuccess {
 		t.Errorf("one member granted, one denied: %+v", r)
 	}
-	r = HandleGroupInvoke(groupCtx(), d, contract.SubjectOf(groupCtx()), InvokeRequest{Invokes: []CommandInvocation{toggle}}, nil)
+	r = HandleGroupInvoke(groupCtx(), d, contract.SubjectOf(groupCtx()), InvokeRequest{Invokes: []CommandInvocation{toggle}})
 	if !r.Processed || len(r.Dispatched) != 0 || len(r.Requested) != 1 {
 		t.Errorf("no member endpoints: %+v", r)
 	}
@@ -171,7 +171,7 @@ func TestGroupInvokeReport(t *testing.T) {
 		"concrete": {Invokes: []CommandInvocation{concrete}},
 		"two":      {Invokes: []CommandInvocation{toggle, toggle}},
 	} {
-		if r := HandleGroupInvoke(groupCtx(2), d, contract.SubjectOf(groupCtx(2)), req, nil); r.Processed || r.Status.IsSuccess() {
+		if r := HandleGroupInvoke(groupCtx(2), d, contract.SubjectOf(groupCtx(2)), req); r.Processed || r.Status.IsSuccess() {
 			t.Errorf("%s: %+v, want an unprocessed failure", name, r)
 		}
 	}
@@ -184,7 +184,7 @@ func TestGroupInvokeReport(t *testing.T) {
 	bad := toggle
 	bad.DecodeStatus = contract.StatusConstraintError
 	invokedBefore := len(d.invoked)
-	r = HandleGroupInvoke(groupCtx(2, 3), d, contract.SubjectOf(groupCtx(2, 3)), InvokeRequest{Invokes: []CommandInvocation{bad}}, nil)
+	r = HandleGroupInvoke(groupCtx(2, 3), d, contract.SubjectOf(groupCtx(2, 3)), InvokeRequest{Invokes: []CommandInvocation{bad}})
 	if !r.Processed || r.Status != contract.StatusConstraintError || len(r.Dispatched) != 1 ||
 		r.Dispatched[0].Path.Endpoint != 2 || r.Dispatched[0].Status != contract.StatusConstraintError {
 		t.Errorf("rejected fields: %+v", r)

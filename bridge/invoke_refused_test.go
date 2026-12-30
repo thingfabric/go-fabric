@@ -16,15 +16,25 @@ import (
 	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
-// readCountingCounter counts the reads it answers.
+// readCountingCounter counts the reads it answers; timed names its command
+// in the description as one that needs a timed interaction.
 type readCountingCounter struct {
 	fencedCounter
 	reads atomic.Int32
+	timed bool
 }
 
 func (s *readCountingCounter) MatterRead(ctx context.Context, attr datatype.AttributeID) (any, bool) {
 	s.reads.Add(1)
 	return s.fencedCounter.MatterRead(ctx, attr)
+}
+
+func (s *readCountingCounter) MatterDescribe() contract.ClusterDescription {
+	d := s.fencedCounter.MatterDescribe()
+	if s.timed {
+		d.TimedCommands = []datatype.CommandID{0}
+	}
+	return d
 }
 
 func (s *readCountingCounter) ran() uint8 {
@@ -83,6 +93,24 @@ func TestARefusedCommandReadsNoServer(t *testing.T) {
 		invokeCounter(t, srv, aclEntries{}, group, true)
 		if n := srv.reads.Load(); n != 0 || srv.ran() != 0 {
 			t.Errorf("refused group command: %d reads, command ran %d times; want none", n, srv.ran())
+		}
+	})
+}
+
+// TestAGroupCommandHonoursTheServersTimedQuality: a command the server's own
+// description names as timed does not run for a group, which has no timed
+// interaction, as it does not run for a node without one.
+func TestAGroupCommandHonoursTheServersTimedQuality(t *testing.T) {
+	t.Parallel()
+	group := contract.Subject{AuthMode: datatype.AuthModeGroup, Fabric: 1, Group: contract.GroupSubject{GroupID: 1, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{7}}}
+	operate := contract.ACLEntry{FabricIndex: 1, Privilege: datatype.PrivilegeOperate, AuthMode: datatype.AuthModeGroup, Subjects: []uint64{1}}
+	inBubble(t, func(t *testing.T) {
+		for _, timed := range []bool{false, true} {
+			srv := &readCountingCounter{timed: timed}
+			invokeCounter(t, srv, aclEntries{operate}, group, true)
+			if srv.ran() == 0 != timed {
+				t.Errorf("timed %t: the command ran %d times", timed, srv.ran())
+			}
 		}
 	})
 }

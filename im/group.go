@@ -71,8 +71,7 @@ type GroupInvokeReport struct {
 // its fabric and group); for any other subject — the zero value above all
 // — nothing runs and the report is Success with Processed false, as for a
 // group invoke none of whose paths passes (connectedhomeip
-// src/app/CommandHandlerImpl.cpp:699-741 at 043d5633). timedRequired reports a
-// command whose model access requires a timed interaction; may be nil.
+// src/app/CommandHandlerImpl.cpp:699-741 at 043d5633).
 //
 // Mirrors matter.js InteractionServer.handleInvokeRequest for a group
 // session and CommandInvokeResponse.process / #processWildcard /
@@ -83,9 +82,10 @@ type GroupInvokeReport struct {
 // command; the command then runs on each member endpoint of the group
 // that hosts the cluster and accepts the command, where the Group subject
 // holds the command's privilege and the command needs no timed
-// interaction. A denied endpoint is skipped silently, as every wildcard
+// interaction, which the server at the endpoint answers for
+// ([TimedCommandProvider]). A denied endpoint is skipped silently, as every wildcard
 // expansion skips it.
-func HandleGroupInvoke(ctx context.Context, d GroupDispatcher, subject contract.Subject, req InvokeRequest, timedRequired func(clusterID datatype.ClusterID, commandID datatype.CommandID) bool) GroupInvokeReport {
+func HandleGroupInvoke(ctx context.Context, d GroupDispatcher, subject contract.Subject, req InvokeRequest) GroupInvokeReport {
 	if req.TimedRequest {
 		return GroupInvokeReport{Status: contract.StatusTimedRequestMismatch}
 	}
@@ -115,9 +115,6 @@ func HandleGroupInvoke(ctx context.Context, d GroupDispatcher, subject contract.
 	}
 	authorize := groupAuthorizer(ctx, d, subject)
 	check := func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, commandID datatype.CommandID) contract.Status {
-		if timedRequired != nil && timedRequired(clusterID, commandID) {
-			return contract.StatusNeedsTimedInteraction
-		}
 		if status := authorize(endpoint, clusterID, d.MinInvokePrivilege(endpoint, clusterID, commandID)); !status.IsSuccess() {
 			return status
 		}
@@ -128,6 +125,10 @@ func HandleGroupInvoke(ctx context.Context, d GroupDispatcher, subject contract.
 		// and #wildcardTargetOf (:390-392).
 		if d.Version().CommandLargeMessage(clusterID, commandID) {
 			return contract.StatusInvalidTransportType
+		}
+		// A group session is never timed (:398-400).
+		if d.IsTimedCommand(endpoint, clusterID, commandID) {
+			return contract.StatusNeedsTimedInteraction
 		}
 		return contract.StatusSuccess
 	}

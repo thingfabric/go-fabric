@@ -186,7 +186,7 @@ func TestGatesTreatAnUnresolvableFabricAsNoFabric(t *testing.T) {
 		// The group authorizer.
 		d = &grantingDispatcher{}
 		group := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeGroup, Fabric: datatype.FabricIndex(index), Group: contract.GroupSubject{GroupID: 1, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{2, 3}}})
-		HandleGroupInvoke(group, d, contract.SubjectOf(group), InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(datatype.ClusterID(onOff), datatype.CommandID(toggle))}}, nil)
+		HandleGroupInvoke(group, d, contract.SubjectOf(group), InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(datatype.ClusterID(onOff), datatype.CommandID(toggle))}})
 		if len(d.invoked) != 0 || len(d.checked) != 0 {
 			t.Errorf("fabric %d: group Toggle ran on %v, asked the ACL for %v", index, d.invoked, d.checked)
 		}
@@ -234,7 +234,7 @@ func TestGatesPassAnAccessingFabric(t *testing.T) {
 		}
 		d = &grantingDispatcher{}
 		group := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeGroup, Fabric: datatype.FabricIndex(index), Group: contract.GroupSubject{GroupID: 1, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{2, 3}}})
-		HandleGroupInvoke(group, d, contract.SubjectOf(group), InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(0x0006, 0x02)}}, nil)
+		HandleGroupInvoke(group, d, contract.SubjectOf(group), InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(0x0006, 0x02)}})
 		if len(d.invoked) != 2 {
 			t.Errorf("fabric %d: group Toggle ran on %v, want endpoints 2 and 3", index, d.invoked)
 		}
