@@ -836,7 +836,7 @@
     {
       "file": "examples/reference-bridge/control.go",
       "tree": "connectedhomeip",
-      "line": 477,
+      "line": 485,
       "citation": "opstate_common.py:102",
       "resolved": "src/python_testing/support_modules/opstate_common.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -880,7 +880,7 @@
     {
       "file": "examples/reference-bridge/media.go",
       "tree": "connectedhomeip",
-      "line": 94,
+      "line": 98,
       "citation": "AppTv.cpp:687",
       "resolved": "examples/tv-app/tv-common/src/AppTv.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1034,7 +1034,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 1407,
+      "line": 1409,
       "citation": "TC_WEBRTCP_2_22.py:143",
       "resolved": "src/python_testing/TC_WEBRTCP_2_22.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1045,7 +1045,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 1465,
+      "line": 1467,
       "citation": "TC_JFADMIN_1_2.py:57",
       "resolved": "src/python_testing/TC_JFADMIN_1_2.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1056,7 +1056,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 1477,
+      "line": 1479,
       "citation": "TC_JFADMIN_2_2.py:264-289",
       "resolved": "src/python_testing/TC_JFADMIN_2_2.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",

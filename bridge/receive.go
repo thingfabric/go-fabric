@@ -170,9 +170,10 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src peerRoute) error 
 		// second copy IS a replay and is reported as one, as matter.js
 		// (ExchangeManager #receiveMessage, DuplicateMessageError →
 		// MessageReplay) and chip (SessionManager VerifyOrTrustFirstGroup)
-		// report it; what they also do is finish the first copy before
-		// looking at the second — matter.js on its single event loop, chip
-		// on its single device loop. Group messages get no response and no
+		// report it; what they also do is check the first copy's counter
+		// before they look at the second — matter.js because nothing
+		// suspends before its updateMessageCounter, chip on its single
+		// device loop. Group messages get no response and no
 		// MRP traffic, so a group handler waits for no later datagram; a
 		// unicast one read after it waits for it, within the listener's
 		// bound.

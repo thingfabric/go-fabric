@@ -308,13 +308,16 @@ func (h Header) AAD() []byte {
 // message read after one is handled after it (transport/udp ServeOrdered
 // says for how long it waits). So a controller that reads right behind a
 // group command reads the state the command left (connectedhomeip's
-// TC-CLCTRL-7.1 step 7b does). Both references have this order as an effect
-// of their one loop, neither states it as a guarantee: chip's
-// HandlePendingIO takes one datagram from the socket and hands it on
-// synchronously (src/inet/UDPEndPointImplSockets.cpp:642-682 at 043d5633),
-// and in matter.js the group branch around groupSessionFromPacket has no
-// await (packages/protocol/src/protocol/ExchangeManager.ts:364-381 at
-// 2fc8945be), in the one task #onMessage is per datagram (:663-670).
+// TC-CLCTRL-7.1 step 7b does). The order is chip's, an effect of its one
+// loop and no stated guarantee: HandlePendingIO reads one datagram from a
+// socket and hands it on in the same call, down to the command
+// (src/inet/UDPEndPointImplSockets.cpp:642-770 at 043d5633), so the group
+// command is done before that socket is read again. matter.js begins the
+// datagrams of a socket in order, each in a task of its own (#onMessage,
+// packages/protocol/src/protocol/ExchangeManager.ts:663-670 at 2fc8945be):
+// the group branch around groupSessionFromPacket does not suspend
+// (:364-390), the command after it is awaited. Between an IPv4 and an IPv6
+// socket neither keeps an order; here one socket serves both.
 //
 // A node and a controller both key their receive path by it.
 func SessionOrderKey(datagram []byte) (key uint32, barrier, ok bool) {

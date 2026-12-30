@@ -78,8 +78,8 @@ const maxBarrierWait = 250 * time.Millisecond
 
 // ServeOrdered is [Listener.Serve] for a protocol whose datagrams fall into
 // streams that must be handled in arrival order — the messages of one
-// Matter session, which matter.js and chip handle in order on their single
-// event loop. key names a datagram's stream ([OrderKey]). Datagrams of one
+// Matter session, whose handling matter.js and chip begin in the order their
+// socket delivered them, on one event loop. key names a datagram's stream ([OrderKey]). Datagrams of one
 // stream are handled one at a time, in the order they were read, each
 // starting once its predecessor returned or released its turn.
 //
