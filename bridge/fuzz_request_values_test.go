@@ -76,7 +76,8 @@ func putSample(enc *tlv.Encoder, tag tlv.Tag, t spec.Type, depth int) {
 
 func putSampleFields(enc *tlv.Encoder, tag tlv.Tag, fields []spec.Field, depth int) {
 	enc.StartStruct(tag)
-	for _, f := range fields {
+	for i := range fields {
+		f := &fields[i]
 		if f.ID <= math.MaxUint8 {
 			putSample(enc, tlv.ContextTag(uint8(f.ID)), f.Type, depth)
 		}
