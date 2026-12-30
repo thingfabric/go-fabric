@@ -596,3 +596,47 @@ func TestRaceCancelAfterOutcomeIsNotHandedToWinner(t *testing.T) {
 		}
 	})
 }
+
+// TestRace_AttemptErrorsAreBounded: a race keeps the errors of a fixed number
+// of attempts, however many candidates fail, counts every one of them in its
+// message, and keeps the error of a device that answered before those of the
+// candidates that did not.
+func TestRace_AttemptErrorsAreBounded(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		clk, f := newClock(), make(feed)
+		errAnswered := errors.New("the device's own answer")
+		s := discovery.Race(t.Context(), []discovery.Transport{f},
+			discovery.SessionOptions{Clock: clk, Timeout: 10 * time.Minute},
+			func(ctx context.Context, c discovery.Candidate, _ func() bool) (string, error) {
+				if c.Device.InstanceID == "device" {
+					discovery.AttemptAnswered(ctx)
+					return "", errAnswered
+				}
+				return "", errors.New("no answer")
+			})
+		const others = 200
+		for i := range others {
+			if i == others/2 {
+				f <- discovery.Device{InstanceID: "device"}
+				synctest.Wait()
+			}
+			f <- discovery.Device{InstanceID: fmt.Sprintf("other-%03d", i)}
+			synctest.Wait()
+		}
+		_, err := settledOutcome(t, s, clk, time.Second, 11*time.Minute)
+		var agg *discovery.AggregateError
+		if !errors.As(err, &agg) {
+			t.Fatalf("the race = %v, want an AggregateError", err)
+		}
+		if len(agg.Errs) > discovery.MaxRaceErrors {
+			t.Errorf("%d errors kept, want at most %d", len(agg.Errs), discovery.MaxRaceErrors)
+		}
+		if !errors.Is(err, errAnswered) {
+			t.Error("the error of the device that answered is not among those kept")
+		}
+		if want := fmt.Sprintf("errors from %d of %d attempts", others+1, others+1); !strings.Contains(agg.Message, want) {
+			t.Errorf("message %q, want it to say %q", agg.Message, want)
+		}
+	})
+}
