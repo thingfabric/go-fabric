@@ -528,8 +528,9 @@ func (v MessageCompleteEvent) Clone() MessageCompleteEvent {
 
 // MessageNotPresentedEvent is the MessageNotPresented event payload.
 type MessageNotPresentedEvent struct {
-	MessageId        []byte // 0: octstr, M, 16, Matter 1.7
-	RemovedFromQueue bool   // 1: bool, M, Matter 1.7
+	MessageId        []byte               // 0: octstr, M, 16, Matter 1.7
+	RemovedFromQueue bool                 // 1: bool, M, Matter 1.7
+	FabricIndex      datatype.FabricIndex // 254: FabricIndex, M, 1 to 254, Matter 1.7
 }
 
 // EncodeTLV implements spec.Encodable.
@@ -537,6 +538,7 @@ func (v MessageNotPresentedEvent) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	spec.PutBytes(enc, tlv.ContextTag(0), v.MessageId)
 	spec.PutBool(enc, tlv.ContextTag(1), v.RemovedFromQueue)
+	spec.PutUint[datatype.FabricIndex](enc, tlv.ContextTag(254), v.FabricIndex)
 	_ = enc.EndContainer()
 }
 
@@ -545,8 +547,13 @@ func (v *MessageNotPresentedEvent) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "MessageNotPresented",
 		spec.Bind(0, "MessageId", true, &v.MessageId, spec.DecodeBytesIn(16, 16)),
 		spec.Bind(1, "RemovedFromQueue", true, &v.RemovedFromQueue, spec.DecodeBool),
+		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
 	)
 }
+
+// EventFabric implements contract.FabricEvent: the event goes to this fabric
+// alone.
+func (v MessageNotPresentedEvent) EventFabric() datatype.FabricIndex { return v.FabricIndex }
 
 // Clone returns a deep copy of v: every list, octet string, optional
 // field and nested struct of the copy is its own, so a change to the
@@ -782,6 +789,7 @@ var definitionV1_7 = &spec.Cluster{
 			Fields: []spec.Field{
 				{ID: 0, Name: "MessageId", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, FabricSensitive: true},
 				{ID: 1, Name: "RemovedFromQueue", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, FabricSensitive: true},
+				{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 			},
 			Decode: decodeMessageNotPresentedEvent,
 		},

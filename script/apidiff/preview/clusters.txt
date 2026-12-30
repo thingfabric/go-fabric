@@ -147,6 +147,8 @@ cluster/spec/messages.MessageNotPresentedEvent
 cluster/spec/messages.MessageNotPresentedEvent.Clone
 cluster/spec/messages.MessageNotPresentedEvent.DecodeTLV
 cluster/spec/messages.MessageNotPresentedEvent.EncodeTLV
+cluster/spec/messages.MessageNotPresentedEvent.EventFabric
+cluster/spec/messages.MessageNotPresentedEvent.FabricIndex
 cluster/spec/messages.MessageNotPresentedEvent.MessageId
 cluster/spec/messages.MessageNotPresentedEvent.RemovedFromQueue
 cluster/spec/messages.Server.RecordMessageNotPresented

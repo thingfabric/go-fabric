@@ -93,7 +93,8 @@ func TestExtractChanges(t *testing.T) {
 		clr.Fields[0].Access.Fabric != "F" || string(clr.Fields[0].Default) != "5" || resp.Direction != "response" {
 		t.Errorf("command %+v", clr)
 	}
-	if ev := c.Events[0].Effective; ev.Access.Fabric != "S" || !ev.Fields[0].Quality["nullable"] || ev.Priority != "info" {
+	if ev := c.Events[0].Effective; ev.Access.Fabric != "S" || !ev.Fields[0].Quality["nullable"] || ev.Priority != "info" ||
+		len(ev.Fields) != 2 || ev.Fields[1].Name != "FabricIndex" || *ev.Fields[1].ID != 254 {
 		t.Errorf("event %+v", ev)
 	}
 	names := map[string]*preview.Datatype{}

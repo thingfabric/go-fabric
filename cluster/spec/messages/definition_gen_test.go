@@ -77,7 +77,7 @@ func TestCodecsRoundTripV1_7(t *testing.T) {
 	spectest.RoundTripEvent(t, Definition(p), EventMessageQueued, MessageQueuedEvent{MessageId: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, FabricIndex: datatype.FabricIndex(1)})
 	spectest.RoundTripEvent(t, Definition(p), EventMessagePresented, MessagePresentedEvent{MessageId: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, FabricIndex: datatype.FabricIndex(1)})
 	spectest.RoundTripEvent(t, Definition(p), EventMessageComplete, MessageCompleteEvent{MessageId: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, ResponseId: spectest.Ptr(spec.ValueOf(uint32(1))), Reply: spectest.Ptr(spec.ValueOf("x")), FutureMessagesPreference: spec.ValueOf(FutureMessagePreferenceEnum(0)), FabricIndex: datatype.FabricIndex(1)})
-	spectest.RoundTripEvent(t, Definition(p), EventMessageNotPresented, MessageNotPresentedEvent{MessageId: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, RemovedFromQueue: true})
+	spectest.RoundTripEvent(t, Definition(p), EventMessageNotPresented, MessageNotPresentedEvent{MessageId: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, RemovedFromQueue: true, FabricIndex: datatype.FabricIndex(1)})
 	spectest.RoundTripAttribute(t, Definition(p), AttrMessages, spec.List[MessageStruct]([]MessageStruct{MessageStruct{MessageId: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, Priority: MessagePriorityEnum(0), MessageControl: MessageControlBitmap(1 << 0), StartTime: spec.ValueOf(uint32(1)), Duration: spec.ValueOf(uint64(1)), MessageText: "x", Responses: spectest.Ptr([]MessageResponseOptionStruct{MessageResponseOptionStruct{MessageResponseId: uint32(1), Label: "x"}}), FabricIndex: datatype.FabricIndex(1)}}))
 }
 
