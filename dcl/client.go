@@ -92,7 +92,8 @@ type Client struct {
 	// guarded client: it connects to public addresses only (see
 	// AllowPrivateDestinations). A host's HTTPClient is the host's policy
 	// for those downloads too: the destination guard does not apply to
-	// it, only the refusal of a redirect away from https does.
+	// it. The refusal of a redirect away from https applies to it, and
+	// to every request of the client.
 	HTTPClient *http.Client
 	// AllowPrivateDestinations lets the download of a URL a ledger
 	// record names connect to any address. Without it, when HTTPClient
@@ -142,11 +143,15 @@ func (c *Client) log() *slog.Logger {
 	return c.Logger
 }
 
+// httpClient is the client of a request to a URL the host configured or
+// supplied — the ledger's base URL, an image of [OTAVersions.DownloadHostURL]:
+// the host's HTTPClient or http.DefaultClient, with the redirect rule of
+// downloadClient and no destination guard.
 func (c *Client) httpClient() *http.Client {
-	if c.HTTPClient != nil {
-		return c.HTTPClient
+	if c != nil && c.HTTPClient != nil {
+		return downloadClient(c.HTTPClient)
 	}
-	return http.DefaultClient
+	return downloadClient(http.DefaultClient)
 }
 
 // ledgerURLClient is the client of the download of a URL a ledger
@@ -165,20 +170,10 @@ func (c *Client) ledgerURLClient() *http.Client {
 	return downloadClient(destguard.Default())
 }
 
-// hostURLClient is the client of the download of a URL the host supplied
-// ([OTAVersions.DownloadHostURL]): the host's HTTPClient or
-// http.DefaultClient, with the redirect rule of downloadClient and no
-// destination guard.
-func (c *Client) hostURLClient() *http.Client {
-	if c != nil && c.HTTPClient != nil {
-		return downloadClient(c.HTTPClient)
-	}
-	return downloadClient(http.DefaultClient)
-}
-
-// downloadClient is hc for the download of a URL a ledger record names —
-// an OTA image, a CRL: a redirect away from https is refused, so the
-// bytes of a URL the ledger named https come over https. hc's own redirect
+// downloadClient is hc with the rule every request of this module's ledger
+// clients keeps — the ledger's own, the GitHub mirror's, the download of an
+// OTA image or a CRL: a redirect away from https is refused, so what is asked
+// for over https, the trust anchors first, comes over https. hc's own redirect
 // policy applies besides; without one, net/http's default (ten redirects,
 // src/net/http/client.go:845-850 at go1.27.4). matter.js passes its fetch
 // no redirect option
@@ -266,6 +261,9 @@ func (c *Client) fetchJSON(ctx context.Context, path string, out any) error {
 		}
 		return &ResponseError{Path: path, Code: apiErr.Code, Message: apiErr.Message, Details: apiErr.Details}
 	}
+	if !dclseam.ItemsWithin(body, maxListingItems) {
+		return wrap(fmt.Errorf("dcl: %s: the answer passes %d items", path, maxListingItems))
+	}
 	if err := json.Unmarshal(body, out); err != nil {
 		return wrap(err)
 	}
@@ -277,7 +275,8 @@ func (c *Client) fetchJSON(ctx context.Context, path string, out any) error {
 // bytes of the items those pages hold together (the first two alone
 // multiply to 16 GiB) and maxListingItems their count (an item of three
 // wire bytes, "{},", decodes to a whole struct, so the bytes alone let a
-// listing decode to gigabytes). Decoded, a listing holds at most
+// listing decode to gigabytes). An answer that is not paginated keeps the same
+// count, over all its arrays together (dclseam.ItemsWithin). Decoded, a listing holds at most
 // maxListingItems structs and the strings of at most maxListingBytes: a
 // misbehaving endpoint costs bounded memory. matter.js reads the whole
 // answer (DclClient.ts:91-121, Github.ts:120-141) and follows next_key
@@ -287,7 +286,7 @@ const (
 	maxResponseBody = dclseam.MaxResponseBody
 	maxPages        = 1000
 	maxListingBytes = 64 << 20
-	maxListingItems = 1 << 16
+	maxListingItems = dclseam.MaxAnswerItems
 )
 
 // fetchPaginated is DclClient.#fetchPaginatedJson (DclClient.ts:62-89):

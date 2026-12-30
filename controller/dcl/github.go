@@ -131,6 +131,9 @@ func (g *githubClient) tree(ctx context.Context, url string, named bool) ([]gith
 	var resp struct {
 		Tree []githubEntry `json:"tree"`
 	}
+	if !dclseam.ItemsWithin(body, dclseam.MaxAnswerItems) {
+		return nil, fmt.Errorf("dcl: the tree at %s passes %d items", url, dclseam.MaxAnswerItems)
+	}
 	if err := json.Unmarshal(body, &resp); err != nil {
 		return nil, err
 	}

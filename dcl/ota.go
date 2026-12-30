@@ -426,7 +426,7 @@ func (o *OTAVersions) download(ctx context.Context, u SoftwareVersion, w io.Writ
 	}
 	hc := o.Client.ledgerURLClient()
 	if hostURL {
-		hc = o.Client.hostURLClient()
+		hc = o.Client.httpClient()
 	}
 	resp, err := hc.Do(req)
 	if err != nil {

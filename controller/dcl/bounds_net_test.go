@@ -29,6 +29,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/dcl"
+	"thingfabric.dev/go-fabric/internal/dclseam"
 	"thingfabric.dev/go-fabric/internal/destguard"
 )
 
@@ -148,6 +149,35 @@ func TestCRLDownloadRefusesARedirectFromHTTPSToHTTP(t *testing.T) {
 	s := &CertificateStore{opts: CertificateOptions{Client: &dcl.Client{HTTPClient: secure.Client()}}}
 	if body, err := newRevocationCache(s).downloadCRL(t.Context(), secure.URL+"/x.crl", 0); err == nil || plainHits.Load() != 0 {
 		t.Fatalf("the CRL download followed a redirect to plain http: %q, err %v, %d plain request(s)", body, err, plainHits.Load())
+	}
+}
+
+// TestGitHubTreeIsBoundedAndKeepsHTTPS: a tree of more entries than an answer
+// may hold is refused, and so is a redirect of the API to plain http.
+func TestGitHubTreeIsBoundedAndKeepsHTTPS(t *testing.T) {
+	t.Parallel()
+	var plainHits atomic.Int32
+	plain := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		plainHits.Add(1)
+		_, _ = w.Write([]byte(`{"tree":[]}`))
+	}))
+	t.Cleanup(plain.Close)
+	api := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/moved") {
+			http.Redirect(w, r, plain.URL, http.StatusFound)
+			return
+		}
+		_, _ = w.Write([]byte(`{"tree":[{}` + strings.Repeat(",{}", dclseam.MaxAnswerItems) + `]}`))
+	}))
+	t.Cleanup(api.Close)
+	client := func(branch string) *githubClient {
+		return newGitHubClient(GitHubConfig{APIURL: api.URL, Owner: "o", Repo: "r", Branch: branch}, &dcl.Client{HTTPClient: api.Client()})
+	}
+	if _, err := client("large").list(t.Context(), "a"); err == nil || !strings.Contains(err.Error(), "items") {
+		t.Errorf("a tree of %d entries: %v, want it refused", dclseam.MaxAnswerItems+1, err)
+	}
+	if _, err := client("moved").list(t.Context(), "a"); err == nil || plainHits.Load() != 0 {
+		t.Errorf("a redirect to plain http: %v after %d requests there, want it refused", err, plainHits.Load())
 	}
 }
 

@@ -42,8 +42,8 @@ type Client interface {
 	// module's guarded client.
 	LedgerURLClient() *http.Client
 	// HTTPClient returns the client of a request to a URL the host
-	// configured: its HTTPClient, else http.DefaultClient. The
-	// *dcl.Client must not be nil.
+	// configured: its HTTPClient, else http.DefaultClient, each
+	// refusing a redirect away from https.
 	HTTPClient() *http.Client
 	// SetTestGuard gives the client a destination guard built from cfg in
 	// place of the module's, for a test of a ledger-named download. The
