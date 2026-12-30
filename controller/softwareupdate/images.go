@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/bdx/otaimage"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/dcl"
+	"thingfabric.dev/go-fabric/internal/dclseam"
 )
 
 // The image store: the storage half of matter.js's DclOtaUpdateService
@@ -84,9 +85,11 @@ type UpdateInfo struct {
 	SoftwareVersion              uint32
 	SoftwareVersionString        string
 	MinApplicable, MaxApplicable uint32
-	ReleaseNotesURL              string
-	SpecificationVersion         uint32
-	Source                       dcl.Source
+	// ReleaseNotesURL is an http:// or https:// URL or "": any other the
+	// record or the image's header states is cleared.
+	ReleaseNotesURL      string
+	SpecificationVersion uint32
+	Source               dcl.Source
 	// origin is where the image comes from. The rules it is under follow
 	// from it alone; Source, which a host may change, names the ledger or
 	// the mode.
@@ -1396,7 +1399,7 @@ func UpdateInfoFromImage(r io.Reader, opts LocalImageOptions) (UpdateInfo, error
 		u.MaxApplicable = opts.MaxApplicable.version
 	}
 	if h.ReleaseNotesURL != nil {
-		u.ReleaseNotesURL = *h.ReleaseNotesURL
+		u.ReleaseNotesURL = dclseam.WebURL(*h.ReleaseNotesURL)
 	}
 	return u, nil
 }

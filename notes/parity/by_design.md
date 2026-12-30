@@ -231,6 +231,7 @@ unit removes the line with the row.
 | BD-chip-BDX-RangeFormByValue | `BdxInitMessagesSchema.ts:115` (Init) and `BdxAcceptMessagesSchema.ts:110` (ReceiveAccept) at `db91886c` choose the wide form by the value's JavaScript type, not by value; `packages/general/src/util/DataWriter.ts:33-35` writes a 32-bit field with `setUint32(0, toNumber(value))` (presence) | `packages/protocol/src/bdx/schema/BdxInitMessagesSchema.ts`<br>`packages/protocol/src/bdx/schema/BdxAcceptMessagesSchema.ts`<br>`packages/general/src/util/DataWriter.ts` | `"wideRange: typeof startOffset === \"bigint\""`<br>`"wideRange: typeof length === \"bigint\","`<br>`"setUint32(0, toNumber(value), this.littleEndian);"` | connectedhomeip at `6170af84`: `src/protocols/bdx/BdxMessages.cpp:47-48`, `:53`, `:302`, `:307` | no |
 | BD-Matter-Controller-DclUpdateBounded | `DclCertificateService.ts:1258-1261` (`fetchRootCertificateList`, `for (const certRef of certRefs)`), `:1418-1421` and `:1449-1452` (the two GitHub loops) at `2fc8945be`: no cap (presence) | `packages/protocol/src/dcl/DclCertificateService.ts`<br>`packages/protocol/src/dcl/DclCertificateService.ts` | `"for (const certRef of certRefs) {"`<br>`"for (const filename of certFiles) {"` | this module's own rule: 1024 ledger roots and 1024 GitHub files an update, numbers chosen without a source | no |
 | BD-Matter-Controller-DclWithdrawnRoots | `DclCertificateService.ts:1250-1267` at `2fc8945be` (`#fetchDclCertificates`): the listed roots are fetched and nothing is compared with what the store holds (presence); the one removal is `deleteCertificate`, the caller's (`:912-933`) | `packages/protocol/src/dcl/DclCertificateService.ts` | `"await this.#fetchAndStoreCertificate(storage, dclClient, certRef, isProduction, force, this.#options);"` | this module's own rule, the owner's decision; the share of a quarter and the 16 roots it begins at are chosen without a source. connectedhomeip was not read (unverified) | no |
+| BD-Matter-Controller-DclWebURLs | `DclVendorInfoService.ts:391-403` at `2fc8945be`: `#normalizeDclVendor` hands the ledger's landing page on as the vendor wrote it (presence, `:400`), as `#normalizeProductModel` does the product's URLs (`:281-342`), `mapRawModelVersion` a version's release notes (`DclClient.ts:396`) and the image header's reader its own (`DclOtaUpdateService.ts:906`) | `packages/protocol/src/dcl/DclVendorInfoService.ts` | `"            vendorLandingPageUrl: dclVendor.vendorLandingPageURL ?? \"\","` | this module's own rule: a URL handed to a host is http or https with a host, or cleared. connectedhomeip was not read (unverified) | no |
 | BD-Matter-DnssdCachedAddressesBounded | `DnssdName.ts:158` at `db91886c` (`this.#records.set(key, recordWithExpire)` in `installRecord` `:114`): no bound per name; the only bound is on staged hosts, `DnssdNames.ts:21` (`STAGED_IP_RECORDS_MAX_HOSTS = 250`), `:141` (presence) | `packages/general/src/net/dns-sd/DnssdName.ts` | `"this.#records.set(key, recordWithExpire);"` | this module's own rule: 16 A/AAAA records a host, shared among the kinds of address, as in the staging | no |
 | BD-Matter-Controller-HostDiscoveriesBounded | `IpServiceResolution.ts:54-63` at `db91886c`: a host without A/AAAA records gets `hostResolvers.set` (`:54`) and `solicitor.discover` in `workers.add` (`:55-63`) — no count, no bound (presence) | `packages/general/src/net/dns-sd/IpServiceResolution.ts` | `"        hostResolvers.set(name, hostAbort);\n        workers.add(\n            service.names.solicitor\n                .discover({"` | this module's own rule: at most four host discoveries per resolution (`maxHostDiscoveries`), the rest wait in SRV order until a target is dropped; a host with cached addresses takes none | no |
 | BD-Matter-Binding-CreatedPeerReleased | `BindingManager.ts:584-585` at `2fc8945be` (`PeerSet.for(peerAddress)` + `peer.connect()`), with `#clearPending` `:613-627` (only `pending.cancel()`): nothing releases the peer (presence) | `packages/node/src/behaviors/binding/BindingManager.ts` | `"const peer = this.#node.env.get(PeerSet).for(peerAddress);"` | this module's own rule; connectedhomeip keeps no standing peer (`src/app/clusters/bindings/BindingManager.cpp:36-40`, `:141-149` at `6170af84`) | no |
@@ -11155,6 +11156,28 @@ matter.js's `#decodeRec` (`packages/general/src/codec/DerCodec.ts:465-478` at `2
 ### BD-Matter-Controller-OtaVersionsPerCheckBounded — an OTA check looks up at most the 64 highest listed versions
 
 matter.js takes the newer versions highest first (`packages/protocol/src/dcl/DclOtaUpdateService.ts:238-240` at `db91886c`) and looks up every one until one applies (`:253`, `for (const version of newerVersions)`), with no cap in `:235-253`. Here (`dcl/ota.go` `maxOTAVersionsPerCheck`) a check looks up at most the 64 highest and logs the cut (`dcl.ota.too_many_versions`). The result differs: with more than 64 newer versions listed and none of the highest 64 applicable, this module finds no update where matter.js would find one. 64 is this module's judgement. Pinned by `dcl:TestOTAVersionsExaminedPerCheckAreBounded`. Register row above; the row closes when matter.js bounds a check.
+
+### BD-Matter-Controller-DclWebURLs — a URL a vendor wrote is handed to the host only when it is an http or https one
+
+matter.js hands the URLs of the ledger's vendor and product records on as the
+vendor wrote them (`packages/protocol/src/dcl/DclVendorInfoService.ts:281-342`,
+`:391-403` at `2fc8945be`), and so the release notes a version record or an OTA
+image's header names (`packages/protocol/src/dcl/DclClient.ts:396`,
+`packages/protocol/src/dcl/DclOtaUpdateService.ts:906`). Here
+`dcl.VendorInfo.VendorLandingPageURL`, every URL of `dcl.ProductInfo`, and
+`ReleaseNotesURL` of `dcl.SoftwareVersion` and `softwareupdate.UpdateInfo` are
+an http:// or https:// URL with a host, or "" (`dclseam.WebURL`,
+`internal/dclseam/weburl.go`), whether they come from the ledger, a stored list,
+a seed or an image. The raw records `dcl.Vendor` and `dcl.DeviceModel` keep what
+the ledger states. Reason: these fields exist to be shown as links, and anyone
+who can write a vendor's record chooses the text; a host that shows one would
+otherwise have to check the scheme itself. Who sees it: a host of a vendor that
+wrote its page without a scheme, which has no link; none of the 882 vendors of
+the embedded snapshot did. Pinned by `internal/dclseam:TestWebURL`,
+`dcl:TestVendorLandingPageIsAWebURL`, `TestProductURLsAreWebURLs`,
+`TestReleaseNotesIsAWebURL`, `controller/dcl/snapshot:TestVendorLandingPageIsAWebURL`
+and `controller/softwareupdate:TestReleaseNotesOfAnImageHeaderAreAWebURL`.
+Register row above; the row closes when matter.js checks them.
 
 ### BD-Matter-Controller-DclCertificatesPerAnswerBounded — one root's ledger answer adds at most 16 certificates
 

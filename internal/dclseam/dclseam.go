@@ -7,7 +7,7 @@
 // client of a host-configured request and, for the tests of the CRL and
 // GitHub downloads, the test seam of the destination guard, which is
 // internal/destguard's. The bound on an answer's size is a plain value both
-// packages read here.
+// packages read here, and so is the check of the URLs a vendor wrote ([WebURL]).
 //
 // Direction of the edge: package dcl installs the hooks below from its init;
 // package controller/dcl reads them. It mirrors
