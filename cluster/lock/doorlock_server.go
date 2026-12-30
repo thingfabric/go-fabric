@@ -291,8 +291,12 @@ type DoorLockServer struct {
 	// meant while lockoutSet.
 	lockoutEndsAt time.Duration
 	lockoutSet    bool
-	autoRelock    *serverTimer
-	expiryTimers  map[uint16]*serverTimer
+	// guesses are the fabrics' SetCredential attempts at data another
+	// fabric's credential may have, guard their limit ([credentialGuesses]).
+	guesses      map[datatype.FabricIndex]*credentialGuesses
+	guard        guessGuard
+	autoRelock   *serverTimer
+	expiryTimers map[uint16]*serverTimer
 	// actions counts the timer actions running on goroutines of their own
 	// (goTimerAction); idle, on mu, signals it reached zero, which
 	// MatterClose waits for.
@@ -525,6 +529,7 @@ func (s *DoorLockServer) initialAttributes(cfg Config, mode lockdef.OperatingMod
 	if s.pin || s.rid {
 		initial[lockdef.AttrWrongCodeEntryLimit] = cfg.WrongCodeEntryLimit
 		initial[lockdef.AttrUserCodeTemporaryDisableTime] = cfg.UserCodeTemporaryDisableTime
+		s.guard = guessGuard{limit: cfg.WrongCodeEntryLimit, disable: cfg.UserCodeTemporaryDisableTime}
 	}
 	if s.cota && s.pin {
 		initial[lockdef.AttrRequirePinForRemoteOperation] = cfg.RequirePinForRemoteOperation
@@ -801,9 +806,7 @@ func (s *DoorLockServer) SetEndpoint(endpoint datatype.EndpointNumber) {
 // again; an ExpiringUser's deadline stays stored and is checked on its
 // next use. A timer action already running (an auto-relock moving the
 // hardware) finishes first: MatterClose returns once the cancelled timer
-// action has returned. The wait has no bound of its own — the interface
-// carries no context — and is bounded by the action, whose hardware call
-// the host keeps short.
+// action has returned, or with ctx's error when ctx ends before it.
 func (s *DoorLockServer) MatterClose(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -812,7 +815,15 @@ func (s *DoorLockServer) MatterClose(ctx context.Context) error {
 		t.stop()
 		delete(s.expiryTimers, idx)
 	}
+	defer context.AfterFunc(ctx, func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.idle.Broadcast()
+	})()
 	for s.actions > 0 {
+		if err := ctx.Err(); err != nil {
+			return fmt.Errorf("lock: a timer action still runs: %w", err)
+		}
 		s.idle.Wait() // releases mu: the action takes op, then mu
 	}
 	s.served = false

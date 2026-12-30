@@ -64,14 +64,35 @@ func (s *DoorLockServer) setCredentialLocked(ctx context.Context, req lockdef.Se
 	if !s.validateCredentialDataLength(req.Credential.CredentialType, req.CredentialData) {
 		return respond(invalidCommand, nil)
 	}
-	if s.isDuplicateCredential(credType, req.CredentialData, credIndex) {
+	// The answers from here on tell whether the lock holds the data.
+	guarded := s.holdsForeignCredential(credType, fabricIndex)
+	if guarded && s.guessesSpentLocked(fabricIndex) {
+		return respond(contract.StatusFailure, nil)
+	}
+	ref := store.DoorLockCredentialRef{Type: credType, Index: credIndex}
+	if held := s.duplicateCredential(credType, req.CredentialData, credIndex); held != nil {
+		if held.CreatorFabricIndex != fabricIndex {
+			s.countGuessLocked(ctx, fabricIndex, ref, true)
+		}
 		return respond(duplicate, nil)
 	}
+	resp, err := s.storeCredentialLocked(ctx, req, fabricIndex, ref, respond)
+	if guarded && (err != nil || resp.Status != success || s.setAgainLocked(fabricIndex, ref)) {
+		s.countGuessLocked(ctx, fabricIndex, ref, false)
+	}
+	return resp, err
+}
+
+// storeCredentialLocked is the rest of setCredential, behind the duplicate
+// check (DoorLockServer.ts:444-572).
+func (s *DoorLockServer) storeCredentialLocked(ctx context.Context, req lockdef.SetCredentialRequest, fabricIndex datatype.FabricIndex,
+	ref store.DoorLockCredentialRef, respond func(contract.Status, *uint16) (lockdef.SetCredentialResponse, error),
+) (lockdef.SetCredentialResponse, error) {
+	credType, credIndex := ref.Type, ref.Index
 	if !requestMatchesUseCase(req) {
 		return respond(invalidCommand, nil)
 	}
 
-	ref := store.DoorLockCredentialRef{Type: credType, Index: credIndex}
 	switch req.OperationType {
 	case lockdef.DataOperationTypeAdd:
 		return s.addCredentialCaseLocked(ctx, req, fabricIndex, ref, respond)
@@ -418,15 +439,16 @@ func (s *DoorLockServer) findNextOccupiedCredentialIndex(credType uint8, after u
 	return next
 }
 
-// isDuplicateCredential is LockAuth.Store's (LockAuth.ts:217-225): another
-// credential of the type carries the same data.
-func (s *DoorLockServer) isDuplicateCredential(credType uint8, data []byte, exclude uint16) bool {
-	for _, c := range s.data.Credentials {
-		if c.Type == credType && c.Index != exclude && s.matches(c, data) {
-			return true
+// duplicateCredential is LockAuth.Store's isDuplicateCredential
+// (LockAuth.ts:217-225): another credential of the type that carries the same
+// data, nil for none.
+func (s *DoorLockServer) duplicateCredential(credType uint8, data []byte, exclude uint16) *store.DoorLockCredential {
+	for i := range s.data.Credentials {
+		if c := &s.data.Credentials[i]; c.Type == credType && c.Index != exclude && s.matches(*c, data) {
+			return c
 		}
 	}
-	return false
+	return nil
 }
 
 // matches reports whether a stored credential decrypts to data.
