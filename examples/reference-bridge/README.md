@@ -270,7 +270,10 @@ the same two mechanisms CHIP's own example apps take (`control.go`):
   content app (catalog vendor 123, `exampleid`, setup PIN `34567890`),
   whose ApplicationBasic.Status the player's LaunchApp, HideApp and StopApp
   move. The app pipe's `{"Name": "MediaPlaybackState", "Operation":
-  "Playing"|"Paused"|"NotPlaying"|"Buffering"}` moves the transport.
+  "Playing"|"Paused"|"NotPlaying"|"Buffering"}` moves the transport, and
+  `{"Name": "MediaPlayContent", "Content": "show"|"music"}` starts one of
+  two contents. At Matter 1.7 each has its own AvailableCommands and
+  ContentInfo; at 1.6, which has neither attribute, only the transport moves.
   Nothing plays: a product's host implements the `cluster/media` ports
   over its own player. The player's Messages (`messages.go`) presents a
   message at its StartTime and completes it when its Duration is over, as

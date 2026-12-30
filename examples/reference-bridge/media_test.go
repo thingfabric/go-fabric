@@ -4,10 +4,14 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"log/slog"
 	"math"
 	"path/filepath"
+	"reflect"
+	"slices"
+	"strings"
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -36,8 +40,14 @@ import (
 // startMediaFleet is a fleet with --media on a started node.
 func startMediaFleet(t *testing.T) (f *fleet, player, app *endpoint.Endpoint, br *matterbridge.Bridge) {
 	t.Helper()
-	f = newFleet(at16)
-	m, err := newDemoMedia(t.Context(), surface.Policies{Version: surface.Matter16}, slog.New(slog.DiscardHandler), true)
+	return startMediaFleetAt(t, surface.Matter16, slog.New(slog.DiscardHandler))
+}
+
+func startMediaFleetAt(t *testing.T, v surface.Version, logger *slog.Logger) (f *fleet, player, app *endpoint.Endpoint, br *matterbridge.Bridge) {
+	t.Helper()
+	policies := surface.Policies{Version: v}
+	f = newFleet(policies)
+	m, err := newDemoMedia(t.Context(), policies, logger, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,6 +123,89 @@ func TestMediaFlag(t *testing.T) {
 	}
 	if err := f.applyPipeCommand(t.Context(), pipeCommand{Name: "MediaPlaybackState", Operation: "Rewinding"}); err == nil {
 		t.Error("an unknown playback state accepted")
+	}
+}
+
+// TestMediaPlayContent: a content started through the app pipe plays from its
+// start at every version. Where the server has AvailableCommands and
+// ContentInfo, the two contents differ in both, and each names commands the
+// player accepts and not all of them; at 1.6 the player goes on without the
+// two attributes, and the log claims neither.
+func TestMediaPlayContent(t *testing.T) {
+	if err := newFleet(at16).applyPipeCommand(t.Context(), pipeCommand{Name: "MediaPlayContent", Content: "show"}); err == nil {
+		t.Error("MediaPlayContent accepted without --media")
+	}
+	for _, tc := range []struct {
+		version surface.Version
+		content bool
+	}{{surface.Matter16, false}, {surface.Matter17, true}} {
+		t.Run(string(tc.version), func(t *testing.T) {
+			var log bytes.Buffer
+			f, player, _, _ := startMediaFleetAt(t, tc.version, slog.New(slog.NewTextHandler(&log, nil)))
+			srv := f.media.player.MediaPlayback()
+			about := srv.Underlying().MatterDescribe()
+			for _, id := range []datatype.AttributeID{mpdef.AttrAvailableCommands, mpdef.AttrContentInfo} {
+				if slices.Contains(about.Attributes, id) != tc.content {
+					t.Fatalf("attribute 0x%04X served: %v, want %v", id, !tc.content, tc.content)
+				}
+			}
+			play := func(name string) mpdef.State {
+				t.Helper()
+				log.Reset()
+				applyPipeLine(t.Context(), f, `{"Name":"MediaPlaybackState","Operation":"Paused"}`, slog.New(slog.DiscardHandler))
+				if err := f.applyPipeCommand(t.Context(), pipeCommand{Name: "MediaPlayContent", Content: name}); err != nil {
+					t.Fatal(err)
+				}
+				st := srv.Get(t.Context())
+				if st.CurrentState != mpdef.PlaybackStatePlaying || st.PlaybackSpeed != 1 || positionOf(&st) != 0 {
+					t.Errorf("%s: state %v, speed %v, position %d", name, st.CurrentState, st.PlaybackSpeed, positionOf(&st))
+				}
+				line := log.String()
+				if !strings.Contains(line, "msg=media.content_started content="+name+" playing=true") ||
+					strings.Contains(line, "available_commands=") != tc.content || strings.Contains(line, "content_type=") != tc.content {
+					t.Errorf("%s: logged %q", name, line)
+				}
+				return st
+			}
+			invokeMounted(t, player, mpdef.ClusterID, mpdef.CmdSeek, mpdef.SeekRequest{Position: 5000})
+			show, music := play("show"), play("music")
+			if err := f.applyPipeCommand(t.Context(), pipeCommand{Name: "MediaPlayContent", Content: "radio"}); err == nil {
+				t.Error("an unknown content accepted")
+			}
+			if !tc.content {
+				if show.AvailableCommands != nil || show.ContentInfo != nil {
+					t.Errorf("content stated: %v %v", show.AvailableCommands, show.ContentInfo)
+				}
+				return
+			}
+			for name, st := range map[string]mpdef.State{"show": show, "music": music} {
+				if st.AvailableCommands == nil || st.ContentInfo == nil {
+					t.Fatalf("%s: AvailableCommands %v, ContentInfo %v", name, st.AvailableCommands, st.ContentInfo)
+				}
+				available := *st.AvailableCommands
+				if len(available) == 0 || len(available) >= len(about.AcceptedCommands) {
+					t.Errorf("%s: %d commands available of %d accepted", name, len(available), len(about.AcceptedCommands))
+				}
+				if n := len(slices.Compact(slices.Sorted(slices.Values(available)))); n != len(available) {
+					t.Errorf("%s: a command twice in %v", name, available)
+				}
+				for _, id := range available {
+					if !slices.Contains(about.AcceptedCommands, datatype.CommandID(id)) {
+						t.Errorf("%s: command 0x%02X is available and not accepted", name, id)
+					}
+				}
+			}
+			if reflect.DeepEqual(show.AvailableCommands, music.AvailableCommands) {
+				t.Errorf("both contents have the commands %v", *show.AvailableCommands)
+			}
+			tv, track := show.ContentInfo, music.ContentInfo
+			if tv.ContentType != mpdef.MediaTypeTvShow || tv.Show == nil || tv.Season == nil || tv.Episode == nil {
+				t.Errorf("show: ContentInfo %+v", tv)
+			}
+			if track.ContentType != mpdef.MediaTypeMusic || track.Provider == nil || track.Artist == nil || track.Album == nil || track.Track == nil {
+				t.Errorf("music: ContentInfo %+v", track)
+			}
+		})
 	}
 }
 

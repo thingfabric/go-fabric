@@ -893,7 +893,7 @@ var chipFamilies = []family{
 	// fabric-sync apps, whose console it writes to. Here they take the path of
 	// a test lab: the DUT is the daemon as a fabric-synchronizing
 	// administrator, and the operator's part of each prompt is carried out
-	// through its app pipe (fabricsync_test.go casePrompts).
+	// through its app pipe (operator_test.go casePrompts).
 	{name: "ECOINFO", variant: variantFabricSync, labPath: map[string]bool{"2.1": true, "2.2": true}},
 	{
 		name: "CCTRL", deviceType: dtAggregator, variant: variantFabricSync,
@@ -1312,7 +1312,9 @@ var chipFamilies = []family{
 	// every step is disabled as manual; the
 	// Python cases gate on PICS codes past the model at the pin
 	// (MEDIAPLAYBACK.S.A000b/A000c, CONTENTLAUNCHER.S.F05/F06/A0003,
-	// ALOGIN.S.F00) and are not applicable.
+	// ALOGIN.S.F00) and are not applicable. At 1.7 the player has the
+	// attributes behind A000b and A000c, and TC-MEDIAPLAYBACK-6.11 and 6.12
+	// run (operator_test.go casePrompts).
 	{name: "ALOGIN", deviceType: dtContentApp},
 	{name: "APBSC", deviceType: dtContentApp},
 	{

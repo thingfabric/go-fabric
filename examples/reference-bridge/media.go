@@ -8,7 +8,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"math"
+	"slices"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	logindef "thingfabric.dev/go-fabric/cluster/spec/accountlogin"
@@ -82,7 +84,9 @@ import (
 //
 // The app pipe moves the transport: {"Name":"MediaPlaybackState",
 // "Operation":"Playing"|"Paused"|"NotPlaying"|"Buffering"} (a command of
-// this daemon; the tv-app has no app pipe).
+// this daemon; the tv-app has no app pipe). {"Name":"MediaPlayContent",
+// "Content":"show"|"music"} starts one of the player's two contents
+// (demoContents), as a viewer does at the device.
 
 // The test suite's content app (AppTv.cpp:568-571, :687-689 at 043d5633). Its setup
 // PIN is the one matter.js's test device returns and accepts,
@@ -288,6 +292,87 @@ func (m *demoMedia) setPlaybackState(ctx context.Context, state string) error {
 		return fmt.Errorf("MediaPlaybackState %q: want Playing, Paused, NotPlaying or Buffering", state)
 	}
 	return m.player.MediaPlayback().Set(ctx, mpdef.Patch{CurrentState: &s})
+}
+
+// demoContent is something the player can play: what ContentInfo says of it,
+// and the commands it allows. The two are the content's, not the transport's:
+// Pause, or Stop, leaves them.
+type demoContent struct {
+	info     mpdef.ContentInfoStruct
+	commands []uint32
+}
+
+// demoContents are the contents of the app pipe's MediaPlayContent. The episode
+// stands alone, so there is no Previous and no Next; the track of an album has
+// both and plays at its own speed only, without Rewind and FastForward.
+func demoContents() map[string]demoContent {
+	text := func(s string) *spec.Nullable[string] { return new(spec.ValueOf(s)) }
+	commands := func(own ...datatype.CommandID) []uint32 {
+		ids := slices.Concat(own, []datatype.CommandID{
+			mpdef.CmdPlay, mpdef.CmdPause, mpdef.CmdStop, mpdef.CmdStartOver,
+			mpdef.CmdSkipForward, mpdef.CmdSkipBackward, mpdef.CmdSeek,
+			mpdef.CmdActivateAudioTrack, mpdef.CmdActivateTextTrack, mpdef.CmdDeactivateTextTrack,
+		})
+		out := make([]uint32, 0, len(ids))
+		for _, id := range ids {
+			out = append(out, uint32(id))
+		}
+		slices.Sort(out)
+		return out
+	}
+	return map[string]demoContent{
+		"show": {
+			info: mpdef.ContentInfoStruct{
+				ContentType: mpdef.MediaTypeTvShow,
+				Show:        text("Harbour Lights"), Season: text("Season 2"), Episode: text("The Long Night"),
+			},
+			commands: commands(mpdef.CmdRewind, mpdef.CmdFastForward),
+		},
+		"music": {
+			info: mpdef.ContentInfoStruct{
+				ContentType: mpdef.MediaTypeMusic,
+				Provider:    text("Demo Music"), Artist: text("The Examples"), Album: text("First Pressing"), Track: text("Opening"),
+			},
+			commands: commands(mpdef.CmdPrevious, mpdef.CmdNext),
+		},
+	}
+}
+
+// playContent is the app pipe's MediaPlayContent: the named content plays from
+// its start. A server without AvailableCommands and ContentInfo plays it all
+// the same and says nothing of it.
+//
+// What the server then answers is logged as media.content_started: the
+// driver's proof that the content plays.
+func (m *demoMedia) playContent(ctx context.Context, name string) error {
+	contents := demoContents()
+	c, ok := contents[name]
+	if !ok {
+		return fmt.Errorf("MediaPlayContent %q: want one of %q", name, slices.Sorted(maps.Keys(contents)))
+	}
+	playing, speed := mpdef.PlaybackStatePlaying, float32(1)
+	patch := mpdef.Patch{CurrentState: &playing, PlaybackSpeed: &speed, SampledPosition: new(spec.ValueOf(*position(0)))}
+	srv := m.player.MediaPlayback()
+	served := srv.Underlying().MatterDescribe().Attributes
+	if slices.Contains(served, mpdef.AttrAvailableCommands) {
+		patch.AvailableCommands = new(spec.ValueOf(c.commands))
+	}
+	if slices.Contains(served, mpdef.AttrContentInfo) {
+		patch.ContentInfo = new(spec.ValueOf(c.info))
+	}
+	if err := srv.Set(ctx, patch); err != nil {
+		return err
+	}
+	st := srv.Get(ctx)
+	attrs := []any{slog.String("content", name), slog.Bool("playing", st.CurrentState == mpdef.PlaybackStatePlaying)}
+	if st.AvailableCommands != nil {
+		attrs = append(attrs, slog.Any("available_commands", *st.AvailableCommands))
+	}
+	if st.ContentInfo != nil {
+		attrs = append(attrs, slog.Uint64("content_type", uint64(st.ContentInfo.ContentType)))
+	}
+	m.logger.Info("media.content_started", attrs...)
+	return nil
 }
 
 // --- the tv-app managers -------------------------------------------------

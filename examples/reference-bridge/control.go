@@ -89,6 +89,8 @@ type pipeCommand struct {
 	// SetupCode is the QR or manual code of FabricSyncPairDevice and
 	// FabricSyncAddBridge (fabric_sync.go).
 	SetupCode string `json:"SetupCode"`
+	// Content is MediaPlayContent's "show" or "music" (media.go).
+	Content string `json:"Content"`
 	// Type is ModeChange's (ToggleFailTransition, TC-DISHM-2.1).
 	Type string `json:"Type"`
 	// AmbientContextType and ObjectCount are the ACS commands'
@@ -401,6 +403,12 @@ func (f *fleet) applyPipeCommand(ctx context.Context, cmd pipeCommand) error {
 			return errors.New("MediaPlaybackState: the daemon runs without --media")
 		}
 		return f.media.setPlaybackState(ctx, cmd.Operation)
+	case "MediaPlayContent":
+		// A content started at the player (--media, media.go).
+		if f.media == nil {
+			return errors.New("MediaPlayContent: the daemon runs without --media")
+		}
+		return f.media.playContent(ctx, cmd.Content)
 	case "SendOnOffToBindings":
 		// The light switch of --light-switch (light_switch.go).
 		ctx, cancel := context.WithTimeout(ctx, 2*lightSwitchResolutionTimeout)
