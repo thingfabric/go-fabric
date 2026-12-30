@@ -454,7 +454,7 @@ func (b *Bridge) dispatchSecureChannel(rx inbound, payload []byte) error {
 			// refusal has to live on the receive path — and has to expire,
 			// or the refusal itself becomes the denial of service
 			// (BD-Matter-PASE-TimedLockout).
-			b.warnPerDatagram(b.handlerContext(), "matter.rx.sc.pase_locked_out",
+			b.logPerDatagram(b.handlerContext(), slog.LevelWarn, "matter.rx.sc.pase_locked_out",
 				slog.String("src", srcString(rx.src)),
 				slog.Int("opcode", int(rx.proto.Opcode)),
 				slog.String("hint", "too many failed pairing attempts; PASE re-enables after the lockout period, or immediately when a new pairing window is opened"))

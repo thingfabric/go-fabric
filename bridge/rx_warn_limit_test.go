@@ -31,25 +31,3 @@ func TestUnparsableHeadersWarnOncePerInterval(t *testing.T) {
 		t.Fatalf("%d Warn lines for 50 unparsable datagrams, want 1:\n%s", n, buf.String())
 	}
 }
-
-// TestRxWarnLimiterCountsWhatItHolds: inside an interval one line per
-// event is let through, each event on its own; the next interval's line
-// carries the count of the lines held back.
-func TestRxWarnLimiterCountsWhatItHolds(t *testing.T) {
-	t.Parallel()
-	var l rxWarnLimiter
-	if w, _ := l.allow("a", 0); !w {
-		t.Fatal("the first line was held")
-	}
-	if w, _ := l.allow("b", 0); !w {
-		t.Fatal("another event's first line was held")
-	}
-	for range 5 {
-		if w, _ := l.allow("a", rxWarnInterval-1); w {
-			t.Fatal("a line inside the interval passed")
-		}
-	}
-	if w, n := l.allow("a", rxWarnInterval); !w || n != 5 {
-		t.Fatalf("the next interval's line: warn=%v suppressed=%d, want true, 5", w, n)
-	}
-}

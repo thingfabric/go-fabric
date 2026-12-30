@@ -114,7 +114,7 @@ flowchart TD
   L3["model-and-protocol (175)"]
   L2["security-and-storage (23)"]
   L1["transport (9)"]
-  L0["foundation (38)"]
+  L0["foundation (39)"]
   L8 -->|7| L7
   L8 -->|36| L6
   L8 -->|10| L5
@@ -135,7 +135,7 @@ flowchart TD
   L6 -->|287| L3
   L6 -->|40| L2
   L6 -->|22| L1
-  L6 -->|96| L0
+  L6 -->|97| L0
   L5 -->|33| L4
   L5 -->|157| L3
   L5 -->|1| L1
@@ -564,7 +564,7 @@ flowchart TD
 
 ### foundation
 
-38 packages.
+39 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -584,6 +584,7 @@ flowchart TD
 | `internal/idvalue` | Package idvalue turns the Matter identifier types of package datatype back into the plain integers they are on the wire, for the code that dispatches on a value's dynamic Go type: the attribute value writers, the numeric coercions of a written value and the store's sealing. |
 | `internal/inflight` | Package inflight counts the work a host's stack has in hand, so a test site that paces the stack on a fake clock moves the clock only while the stack has none: a datagram read and not yet handled, a message an exchange took and its reader has not finished with, a report queued and not yet sent, a host callback queued, a node's start in progress. |
 | `internal/logattrs` | Package logattrs states the peer, the session, the exchange and the request a log line is about, under the keys of docs/guides/observability.md: the client stack, the BDX responder and the cluster servers name one exchange with the same attributes, so a reader can correlate their lines. |
+| `internal/loglimit` | Package loglimit bounds the log lines a role writes once per datagram or per connection before it knows the sender, so a sender on the link cannot turn its rate into the host's log rate. |
 | `internal/netiface` | Package netiface holds a role to network interfaces the host names: which names are valid, which interfaces they are now, and which addresses may be dialled. |
 | `internal/netwatch` | Package netwatch notices changes of the host's network interfaces by comparing a snapshot of them at an interval — matter.js Network.interfacesChanged (packages/general/src/net/Network.ts:142-215 at 2fc8945be). |
 | `internal/observe` | Package observe is the one observer form of the module: the host callbacks of one event, registered with an \`On…(fn) (stop func())\` method and run in registration order, each guarded so that a panicking callback is logged and the others still run (ADR 0025 principles 8 and 10). |

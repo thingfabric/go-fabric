@@ -295,6 +295,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/loglimit"
 	"thingfabric.dev/go-fabric/internal/restticker"
 	"thingfabric.dev/go-fabric/internal/sessionturn"
 	"thingfabric.dev/go-fabric/mdns"
@@ -798,9 +799,9 @@ type Bridge struct {
 	// log makes the failure mode self-diagnosing.
 	sessionMissTracker sessionMissBurst
 
-	// rxWarns bounds the per-datagram Warn lines of unauthenticated
-	// senders ([Bridge.warnPerDatagram]).
-	rxWarns rxWarnLimiter
+	// rxLogs bounds the per-datagram lines of unauthenticated senders
+	// ([Bridge.logPerDatagram]).
+	rxLogs loglimit.Limiter
 
 	// sessionRegistry is the seam to the operational session
 	// manager, wired via [Bridge.AttachSessionRegistry]. The
