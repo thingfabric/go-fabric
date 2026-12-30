@@ -96,7 +96,7 @@ func FuzzParseCRL(f *testing.F) {
 		if withAuthority {
 			name = authority
 		}
-		r, err := parseCRL(data, name)
+		r, err := readCRL(data, name)
 		if err != nil {
 			return
 		}
@@ -127,10 +127,10 @@ func TestDERDepthIsBounded(t *testing.T) {
 	if _, err := derDecode(nestedDER(1000)); err == nil {
 		t.Fatal("a 1000-level nesting decoded; want it refused")
 	}
-	if _, err := parseCRL(nestedDER(1000), nil); err == nil {
+	if _, err := readCRL(nestedDER(1000), nil); err == nil {
 		t.Fatal("parseCRL accepted a 1000-level nesting")
 	}
-	if _, err := parseCRL(nestedDER(derMaxDepth+1), nil); err == nil {
+	if _, err := readCRL(nestedDER(derMaxDepth+1), nil); err == nil {
 		t.Fatalf("parseCRL accepted a %d-level nesting", derMaxDepth+1)
 	}
 	n, err := derDecode(nestedDER(derMaxDepth))
