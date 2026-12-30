@@ -62,6 +62,9 @@ func TestChipCertificationFamilies(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Hour)
 	defer cancel()
+	if !*updateChipCases {
+		requireFixtures(t, runVersion(t))
+	}
 	cases, err := loadChipCases(ctx, h)
 	if err != nil {
 		t.Fatal(err)
@@ -79,7 +82,7 @@ func TestChipCertificationFamilies(t *testing.T) {
 		}
 	}
 	for range repeat {
-		for _, fam := range chipFamilies {
+		for _, fam := range familiesAt(runVersion(t)) {
 			if only != nil && !slices.Contains(only, fam.name) {
 				continue
 			}
@@ -208,7 +211,7 @@ func devicePICS(ctx context.Context, t *testing.T, h *harness, bin string, flags
 	if err := os.WriteFile(filepath.Join(work, "gen_pics.py"), script, 0o644); err != nil { //nolint:gosec // read by the container
 		t.Fatal(err)
 	}
-	events, err := deviceTypeEventsJSON()
+	events, err := deviceTypeEventsJSON(runProfile(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -261,10 +264,11 @@ func devicePICS(ctx context.Context, t *testing.T, h *harness, bin string, flags
 	// A variant's slices are committed only where they differ from the
 	// default composition's (testdata/pics-<variant>/), and held to those,
 	// else to the default's.
-	defaultSlices := filepath.Join("testdata", "pics")
+	version := runVersion(t)
+	defaultSlices := picsDir(version, "")
 	committed := defaultSlices
 	if daemonVariant != "" {
-		committed = filepath.Join("testdata", "pics-"+daemonVariant)
+		committed = picsDir(version, daemonVariant)
 	}
 	if *updateChipCases {
 		_ = os.RemoveAll(committed)

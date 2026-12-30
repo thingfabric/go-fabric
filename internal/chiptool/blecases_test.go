@@ -17,6 +17,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // The BLE cases leg: connectedhomeip's Python certification cases whose TH commissions
@@ -179,7 +181,7 @@ func TestChipToolBLECases(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	events, err := deviceTypeEventsJSON()
+	events, err := deviceTypeEventsJSON(versiontest.Profile())
 	if err != nil {
 		t.Fatal(err)
 	}
