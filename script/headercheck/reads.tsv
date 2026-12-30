@@ -705,11 +705,11 @@ cluster/filter/lifecycle_test.go	f33fadd9713e	own	-	-	whole	-
 cluster/filter/typed.go	aeba5ff3469c	own	-	-	whole	-
 cluster/jointfabric/administrator.go	1557983bc124	mirrors behaviour	connectedhomeip	src/app/clusters/joint-fabric-administrator-server/joint-fabric-administrator-server.cpp	whole	-
 cluster/jointfabric/commissionee.go	f9edb4f6cbb1	parallel structure	connectedhomeip	src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.cpp	whole	-
-cluster/jointfabric/datastore.go	e56f720b6c52	mirrors behaviour	connectedhomeip	src/app/server/JointFabricDatastore.cpp	whole	JointFabricDatastore.h: two setters; the third acts at the removal of a fabric
+cluster/jointfabric/datastore.go	76111a476324	mirrors behaviour	connectedhomeip	src/app/server/JointFabricDatastore.cpp	whole	JointFabricDatastore.h: two setters; the third acts at the removal of a fabric
 cluster/jointfabric/datastore_commands.go	0106e20717af	mirrors behaviour	connectedhomeip	src/app/clusters/joint-fabric-datastore-server/joint-fabric-datastore-server.cpp	whole	-
 cluster/jointfabric/datastore_ops.go	c47cce5291d8	parallel structure	connectedhomeip	src/app/server/JointFabricDatastore.cpp	whole	-
 cluster/jointfabric/datastore_refresh.go	c4b74a78f207	mirrors behaviour	connectedhomeip	src/app/server/JointFabricDatastore.cpp	whole	-
-cluster/jointfabric/datastore_rules_test.go	8d15f3f33da7	mirrors behaviour	connectedhomeip	src/app/server/JointFabricDatastore.h	passages	JointFabricDatastore.h: a fake: the methods of the interface
+cluster/jointfabric/datastore_rules_test.go	5b5ce809242c	mirrors behaviour	connectedhomeip	src/app/server/JointFabricDatastore.h	passages	JointFabricDatastore.h: a fake: the methods of the interface
 cluster/jointfabric/doc.go	c1696b36db83	mirrors behaviour	-	-	whole	-
 cluster/jointfabric/icac.go	73c8113a6ce2	mirrors behaviour	connectedhomeip	src/app/clusters/joint-fabric-administrator-server/joint-fabric-administrator-server.cpp	whole	-
 cluster/jointfabric/read_access_test.go	46fad80bfce8	own	-	-	whole	-
@@ -735,7 +735,7 @@ cluster/levelcontrol/typed.go	247325339f3e	mirrors behaviour	matter.js	packages/
 cluster/levelcontrol/write_verdict_test.go	b2cb62b0f5f6	mirrors behaviour	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	passages	-
 cluster/light/attribute_scalers.go	e41528b5e255	mirrors behaviour	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts	whole	-
 cluster/light/colorcontrol_bounds_internal_test.go	1c296b6b6459	own	-	-	whole	-
-cluster/light/colorcontrol_commands.go	d02568cd5281	mirrors behaviour	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts	whole	the domain divides it so: one handler per command of the cluster, in the order of the command ids
+cluster/light/colorcontrol_commands.go	27319c4d73d6	mirrors behaviour	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts	whole	the domain divides it so: one handler per command of the cluster, in the order of the command ids
 cluster/light/colorcontrol_features_parity_matterjs_test.go	b634042383c2	mirrors behaviour	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts	whole	-
 cluster/light/colorcontrol_fields.go	cdcb0f536764	mirrors behaviour	matter.js	packages/model/src/standard/elements/color-control.element.ts	whole	-
 cluster/light/colorcontrol_modes.go	0241fb2ca67b	mirrors behaviour	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts	whole	the cluster divides it so: ColorMode, EnhancedColorMode and the hue between them; the conversion, one reader and one writer per mode, is own
@@ -972,7 +972,7 @@ cluster/thermo/preset_helpers_parity_matterjs_test.go	a4e243b29200	ported test	m
 cluster/thermo/presets.go	3b3568f38df7	parallel structure	matter.js	packages/node/src/behaviors/thermostat/ThermostatServer.ts	whole	-
 cluster/thermo/presets_persist_test.go	22c08d08222b	own	-	-	whole	-
 cluster/thermo/schedule_helpers_parity_matterjs_test.go	ffc64a816873	ported test	matter.js	packages/node/test/behaviors/thermostat/schedule-helpers.ts	passages	-
-cluster/thermo/schedules.go	b3d9bb848cd0	mirrors behaviour	matter.js	packages/node/src/behaviors/thermostat/ThermostatServer.ts	whole	ThermostatServer.ts: one check of the source between a start and a setter of its own
+cluster/thermo/schedules.go	8440699f785f	mirrors behaviour	matter.js	packages/node/src/behaviors/thermostat/ThermostatServer.ts	whole	ThermostatServer.ts: one check of the source between a start and a setter of its own
 cluster/thermo/schedules_rules_test.go	1bf2419e0e3d	mirrors behaviour	matter.js	packages/node/src/behaviors/thermostat/ThermostatServer.ts	passages	-
 cluster/thermo/schedules_write.go	fce76b3b54dc	parallel structure	matter.js	packages/node/src/behaviors/thermostat/ThermostatServer.ts	whole	-
 cluster/thermo/setpoints.go	9a7c550babba	parallel structure	matter.js	packages/node/src/behaviors/thermostat/ThermostatServer.ts	whole	-
