@@ -33,6 +33,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/destguard"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
@@ -1202,7 +1203,7 @@ func (r *OTASoftwareUpdateRequestor) goRun(fn func(ctx context.Context)) {
 	r.mu.Unlock()
 	go func() {
 		defer r.wg.Done()
-		fn(ctx)
+		observe.Contain(r.logger, "matter.ota.panic", "run", func() { fn(ctx) })
 	}()
 }
 

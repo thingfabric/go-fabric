@@ -365,3 +365,33 @@ func TestParityMatterJS_IdentifyServerCloseBeforeTheStartCommits(t *testing.T) {
 		}
 	})
 }
+
+// panickingIdentify panics when it is told to stop.
+type panickingIdentify struct{ identifyRecorder }
+
+func (p *panickingIdentify) MatterIdentify(ctx context.Context, t uint16) error {
+	_ = p.identifyRecorder.MatterIdentify(ctx, t)
+	if t == 0 {
+		panic("handler")
+	}
+	return nil
+}
+
+// TestIdentify_PanicOfTheHostsStopIsContained: the server tells the host to
+// stop on a goroutine of its own, where a panic of the host's handler ends
+// the call and not the process.
+func TestIdentify_PanicOfTheHostsStopIsContained(t *testing.T) {
+	t.Parallel()
+	h := &panickingIdentify{}
+	id, clk := armedIdentify(t, h, 5)
+	id.Close()
+	for range 10_000 {
+		if len(h.handled()) == 2 {
+			break
+		}
+		clk.Yield()
+	}
+	if got := h.handled(); !slices.Equal(got, []uint16{5, 0}) {
+		t.Errorf("the host heard %v, want the start and the stop", got)
+	}
+}

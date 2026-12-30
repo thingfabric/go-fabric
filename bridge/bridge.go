@@ -978,7 +978,7 @@ func (b *Bridge) EmitFabricLeavingContext(ctx context.Context, fabricIndex datat
 	flushed := make(chan struct{})
 	go func() {
 		defer close(flushed)
-		m.FlushFabric(ctx, fabricIndex, 0)
+		b.contain("fabric_leaving", func() { m.FlushFabric(ctx, fabricIndex, 0) })
 	}()
 	select {
 	case <-flushed:
@@ -1031,7 +1031,9 @@ const fabricLeavingBudget = 2500 * time.Millisecond
 // without a CloseSession.
 func (b *Bridge) EmitFabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	b.signalFabricClosing(fabricIndex, "removed")
-	b.emitFabricRemoved(ctx, fabricIndex)
+	// The sessions close whatever a step before them runs into: the host's
+	// servers, store and hook are asked there.
+	b.contain("fabric_removed", func() { b.emitFabricRemoved(ctx, fabricIndex) })
 	b.mu.RLock()
 	reg := b.sessionRegistry
 	b.mu.RUnlock()
@@ -1210,7 +1212,7 @@ func (b *Bridge) emitFabricRemoved(ctx context.Context, fabricIndex datatype.Fab
 	hook := b.onFabricRemoved
 	b.mu.RUnlock()
 	if hook != nil {
-		hook(fabricIndex)
+		b.contain("fabric_removed_hook", func() { hook(fabricIndex) })
 	}
 }
 
@@ -1220,7 +1222,9 @@ func (b *Bridge) emitFabricRemoved(ctx context.Context, fabricIndex datatype.Fab
 func (b *Bridge) dropFabricState(ctx context.Context, ep *endpoint.Endpoint, fabricIndex datatype.FabricIndex) {
 	for _, srv := range endpoint.ClusterServers(ep) {
 		if s, ok := srv.(contract.FabricScopedState); ok {
-			if err := s.MatterDropFabric(ctx, fabricIndex); err != nil {
+			err := errors.New("bridge: MatterDropFabric panicked")
+			b.contain("drop_fabric_state", func() { err = s.MatterDropFabric(ctx, fabricIndex) })
+			if err != nil {
 				b.logger.WarnContext(ctx, "matter.fabric.drop_state",
 					slog.Int("endpoint", int(ep.ID)), slog.Uint64("cluster", uint64(srv.MatterDescribe().ID)),
 					slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))

@@ -980,7 +980,9 @@ func (r *failSafeRole) FailSafeCommit(ctx context.Context, complete func(commit 
 func (r *failSafeRole) FailSafeExpired(ctx context.Context, e mattercore.FailSafeExpiry) {
 	fi := expiredFabric(e)
 	if !r.without.has(failSafeHookExpiry) {
-		r.ctl.RollBackCredentials(ctx, fi)
+		// The participants are reverted also when the credentials' rollback,
+		// which reaches the store and the fabric's removal, panics.
+		r.participants.contain("credentials_rollback", func() { r.ctl.RollBackCredentials(ctx, fi) })
 	}
 	r.participants.expired(ctx, fi)
 }

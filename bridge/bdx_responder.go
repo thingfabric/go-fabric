@@ -111,7 +111,9 @@ func (b *Bridge) failRespondedExchange(sessionID datatype.SessionID, exchangeID 
 }
 
 // goResponder runs fn, one exchange's responder, on a goroutine the
-// bridge owns: Stop waits for it after the handler context's cancel.
+// bridge owns: Stop waits for it after the handler context's cancel. A panic
+// of it — a peer's blocks and the host's reader or writer meet there — ends
+// the exchange, not the process.
 func (b *Bridge) goResponder(fn func()) {
 	b.bdx.mu.Lock()
 	if b.bdx.active == 0 {
@@ -128,7 +130,7 @@ func (b *Bridge) goResponder(fn func()) {
 			}
 			b.bdx.mu.Unlock()
 		}()
-		fn()
+		b.contain("bdx_responder", fn)
 	}()
 }
 

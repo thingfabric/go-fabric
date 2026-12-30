@@ -3568,7 +3568,12 @@ root servers' (`GeneralCommissioning.OnCommissioningComplete`,
 manager's close observers — runs inside `internal/observe`: a panic is
 recovered and logged (`node.observer.panic` in package node) and the
 remaining observers run; the command's own work, the facade's FabricRemoved
-clean-up included, is not stopped by a host's observer. ADR 0025 principle 8 has the rule. By design: one
+clean-up included, is not stopped by a host's observer. The same guard (`observe.Contain`) stands on the
+goroutines of the module's own that run a host's code or handle a peer's message outside a listener's
+dispatch, where a Go panic ends the process: a queued callback, a BDX responder, a peer-opened exchange of the
+client side, the re-establishment of a peer's subscriptions, the re-announcements, the health probe, the
+fail-safe's expiry. A fabric's removal and a fail-safe's end go on with the next server or participant
+after one that panicked. ADR 0025 principle 8 has the rule. By design: one
 host's defect does not take the node's fabric bookkeeping with it.
 The listeners of an attribute's change (`cluster.AttributeChanges`) are no part of this divergence:
 matter.js's `$Changed` events are `OnlineEvent`s, which log an observer's error and go on

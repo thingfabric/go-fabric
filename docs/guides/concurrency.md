@@ -153,6 +153,9 @@ fabric events, that is inside the command that caused the event, before
 its response is sent, so a blocking observer delays the response.
 `Node.ObserveAsync` queues the same hooks on the node's callback
 goroutine instead. An observer returns nothing; its panic is logged and the next observer still runs.
+The same holds for a callback queued with `…Async`, and for the steps of a
+fabric's removal and of a fail-safe's end that call a host's server or
+participant: the next one runs.
 The `On…(fn) (stop func())` registrations of the root's servers
 (`OperationalCredentials.OnFabricRemoved`, `OnFabricUpdated`,
 `OnFabricLeaving`, `GeneralCommissioning.OnCommissioningComplete`, the

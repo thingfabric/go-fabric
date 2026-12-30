@@ -5,6 +5,7 @@ package bridge
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -60,8 +61,10 @@ func (b *Bridge) triggerSessionReannounce(fabricIndex datatype.FabricIndex) {
 	}
 	go func() {
 		defer b.reannounces.Done()
-		advertiser.ServiceDisconnected(instance, mdns.ServiceTypeOperational)
-		b.logger.Debug("matter.mdns.session_reannounce.done")
+		b.contain("session_reannounce", func() {
+			advertiser.ServiceDisconnected(instance, mdns.ServiceTypeOperational)
+			b.logger.Debug("matter.mdns.session_reannounce.done")
+		})
 	}()
 	// An mDNS advertisement change is exactly what an operator needs in
 	// the trace when a controller stopped finding the bridge: the
@@ -113,7 +116,9 @@ func (b *Bridge) triggerCommissioningReannounce(datatype.SessionID) {
 		defer b.reannounces.Done()
 		ctx, cancel := clock.WithTimeout(base, b.clk(), timeout)
 		defer cancel()
-		if err := advertiser.Publish(ctx, svc, mdns.EventStartup); err != nil {
+		err := errors.New("bridge: the advertiser panicked")
+		b.contain("commissioning_reannounce", func() { err = advertiser.Publish(ctx, svc, mdns.EventStartup) })
+		if err != nil {
 			b.logger.DebugContext(ctx, "matter.mdns.commissioning_reannounce",
 				slog.String("instance", instance), slog.Any("err", err))
 			return

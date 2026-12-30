@@ -213,7 +213,7 @@ func (b *Bridge) StartBLE(ctx context.Context, adv CommissioningAdvertisement) e
 				return
 			}
 		}
-		b.advertiseBLE(advCtx, p, want)
+		b.contain("ble_advertise", func() { b.advertiseBLE(advCtx, p, want) })
 	}()
 	return nil
 }
@@ -285,7 +285,8 @@ func (b *Bridge) registerBLELocked(ctx context.Context, p contract.GATTPeriphera
 // closes done.
 func (b *Bridge) serveBLE(serveCtx context.Context, cancel context.CancelFunc, done chan struct{}, svc contract.GATTService) {
 	defer close(done)
-	err := svc.Serve(serveCtx, b.acceptBLE)
+	err := errors.New("bridge: BLE: the GATT service panicked")
+	b.contain("ble_serve", func() { err = svc.Serve(serveCtx, b.acceptBLE) })
 	if err != nil {
 		b.logger.Warn("matter.ble.serve", slog.Any("err", err))
 	}

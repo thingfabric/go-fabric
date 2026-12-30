@@ -52,6 +52,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
@@ -375,7 +376,8 @@ func (s *DoorLockServer) goTimerAction(t *serverTimer, fn func(ctx context.Conte
 			}
 			s.mu.Unlock()
 		}()
-		fn(ctx)
+		// The host's lock is asked there, and no request is above it.
+		observe.Contain(nil, "matter.doorlock.panic", "timer_action", func() { fn(ctx) })
 	}()
 }
 

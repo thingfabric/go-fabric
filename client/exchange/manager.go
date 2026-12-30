@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/inflight"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/tracing"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -1558,7 +1559,9 @@ func (m *Manager) dispatch(s *Session, msg *Message, h ProtocolHandler) (release
 	x.onMessageReceived(msg, false)
 	x.takeFirst(msg)
 	if !m.goWork(func() {
-		h(x, msg)
+		// The listener's recover does not reach this goroutine: a panic of the
+		// handler ends its exchange as a return does.
+		observe.Contain(m.log, "matter.controller.exchange.handler_panic", "handle_message", func() { h(x, msg) })
 		x.Close()
 		if s.inbound {
 			<-x.Done()

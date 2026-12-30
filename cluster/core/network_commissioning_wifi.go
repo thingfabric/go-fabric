@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
@@ -439,7 +440,7 @@ func (w *WiFiNetworkCommissioning) Start(ctx context.Context) {
 	if w.caps.watcher != nil {
 		// The radio's own link changes, for the node's lifetime; a loss starts
 		// no rejoin here — the driver's radio rejoins by itself.
-		go w.caps.watcher.WatchLink(ctx, w.linkChanged)
+		go observe.Contain(nil, "matter.wifi.panic", "watch_link", func() { w.caps.watcher.WatchLink(ctx, w.linkChanged) })
 	}
 	if len(w.committed) == 0 || !w.enabled {
 		w.mu.Unlock()

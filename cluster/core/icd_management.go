@@ -841,7 +841,7 @@ func (s *ICDManagement) takeCheckIns() (sendAll func()) {
 			defer s.passes.Done()
 			defer g.Leave(inflight.ICDCheckIns)
 			defer s.sending.Store(false)
-			s.sendCheckIns(ctx, send, counter, due, stepped)
+			observe.Contain(nil, "matter.icd.panic", "check_in", func() { s.sendCheckIns(ctx, send, counter, due, stepped) })
 		}()
 	}
 }

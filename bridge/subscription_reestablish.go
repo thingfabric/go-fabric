@@ -142,7 +142,8 @@ func (b *Bridge) ReestablishFormerSubscriptions(ctx context.Context) Reestablish
 	)
 	for _, k := range order {
 		wg.Go(func() {
-			ids := b.reestablishPeer(ctx, k, byPeer[k], block)
+			var ids []uint32
+			b.contain("subscription_reestablish", func() { ids = b.reestablishPeer(ctx, k, byPeer[k], block) })
 			mu.Lock()
 			done = append(done, ids...)
 			mu.Unlock()

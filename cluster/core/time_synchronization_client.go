@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/observe"
 )
 
 // Parts of this file are ported from connectedhomeip:
@@ -247,7 +248,7 @@ func (t *TimeSynchronization) runAttempts(ctx context.Context) {
 	defer t.client.wg.Done()
 	for {
 		if t.quality().granularity == timesyncdef.GranularityNoTimeGranularity {
-			t.attemptToGetTime(ctx)
+			observe.Contain(nil, "matter.timesync.panic", "attempt", func() { t.attemptToGetTime(ctx) })
 		}
 		t.client.mu.Lock()
 		if !t.client.again || ctx.Err() != nil {

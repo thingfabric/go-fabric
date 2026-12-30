@@ -297,6 +297,16 @@ func TestCommissionerControlDenied(t *testing.T) {
 	if ev := failing.events.next(t); ev.StatusCode != contract.StatusFailure {
 		t.Fatalf("approver error: %+v", ev)
 	}
+
+	panicking := newCCHarness(t, func(c *CommissionerControlConfig) {
+		c.Approver = approverFunc(func(context.Context, CommissioningApprovalRequest) (bool, error) { panic("approver") })
+	})
+	if err := panicking.request(ctx, goodRequest); err != nil {
+		t.Fatal(err)
+	}
+	if ev := panicking.events.next(t); ev.StatusCode != contract.StatusFailure {
+		t.Fatalf("approver panic: %+v", ev)
+	}
 }
 
 // TestCommissionerControlTimeout: an approver that does not decide within

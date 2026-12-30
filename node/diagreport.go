@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/diagreport"
 	"thingfabric.dev/go-fabric/internal/bridgeseam"
 	"thingfabric.dev/go-fabric/internal/diagrecord"
+	obs "thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -959,7 +960,7 @@ func (q *recorderQueue) drain() {
 		fn := q.jobs[0]
 		q.jobs = q.jobs[1:]
 		q.mu.Unlock()
-		fn()
+		obs.Contain(nil, "node.panic", "diagnostic_recorder", fn)
 	}
 }
 
@@ -985,7 +986,7 @@ func (q *recorderQueue) goTrack(fn func()) {
 	q.wg.Add(1)
 	go func() {
 		defer q.wg.Done()
-		fn()
+		obs.Contain(nil, "node.panic", "diagnostic_recorder", fn)
 	}()
 }
 
