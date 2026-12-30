@@ -5041,6 +5041,7 @@ internal/valuejson/valuejson_test.go	d2af106c5f93	0
 internal/versiondef/versiondef.go	13f8de5eae05	0
 internal/versiondef/versiondef_test.go	8812d7202c0c	0
 internal/versionseam/versionseam.go	d8f44b41f84f	0
+internal/versionseam/versionseam_test.go	d7dee05ca461	0
 internal/versiontest/versiontest.go	98f2de459e68	0
 internal/versiontest/versiontest_test.go	e521b96b905e	0
 internal/vocabseam/vocabseam.go	f076723656af	0
@@ -5741,7 +5742,7 @@ script/clustergen/testdata/rvcrunmode_server.go.golden	de1175f49f08	0
 script/clustergen/testdata/rvcrunmode_test.go.golden	d8737496f0c5	0
 script/clustergen/versions.go	9c2be69339c4	0
 script/clustergen/versions_test.go	603222c6757c	0
-script/coverfloor/floors.go	2ae673c35a2c	0
+script/coverfloor/floors.go	67947a56c9cf	0
 script/coverfloor/main.go	ca51b0d6b22f	0
 script/coverfloor/main_test.go	7478f4bf288c	0
 script/dclsnapshot/main.go	5a2cb133b32a	0
