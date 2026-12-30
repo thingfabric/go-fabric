@@ -201,7 +201,7 @@ OperationalCredentials codes, the attestation findings.
 | `passcode-mismatch` | user | Pake2 arrived and its confirmation did not verify against the setup code. |
 | `device-busy` | user, device | ArmFailSafe answered BusyWithOtherAdmin, or PASE or CASE a Busy StatusReport. |
 | `attestation-test-device` | user | A test PAA, the test CD signer, or a CD of type test or provisional. |
-| `attestation-untrusted` | user, vendor | PAA unknown, CD signer unknown. |
+| `attestation-untrusted` | user, vendor | PAA unknown or withdrawn from the ledger, CD signer unknown. |
 | `attestation-revoked` | device, vendor | DAC or PAI revoked. No bypass step. |
 | `attestation-invalid` | device | Signature, nonce, chain, VID/PID mismatch. No bypass step. |
 | `attestation-unverifiable` | environment | DCL unreachable, trust store and clock disagree, a certificate id not verified. |

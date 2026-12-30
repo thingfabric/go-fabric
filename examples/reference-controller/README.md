@@ -318,7 +318,7 @@ One SQLite file holds:
 | --- | --- |
 | `matter_settings` `controller.ca` | The CA: root certificate, root key, certificate counter (JSON, matter.js `CertificateAuthority` field names). With `--ca-key` the root key is not here; `rootKeyRef` names the key file. |
 | `matter_settings` `controller.ca.fabric` | The fabric: fabric id, root node id, vendor id, IPK, fabric index, label, the controller's operational key and NOC (matter.js `Fabric.Config` names). |
-| `matter_settings` `controller.dcl.trust` | The DCL trust store, with `--dcl prod` or `testnet`. |
+| `matter_settings` `controller.dcl.trust` | The DCL trust store, with `--dcl prod`; `controller.dcl.trust.testnet` with `testnet`. |
 | `matter_settings` `controller.group.<id>` | Each group `group create` made (key set id, members, endpoints). The epoch key is not here: it is in the controller's key set (`matter_group_keys`). A record an earlier version wrote with an `epochKey` is rewritten without it by the next `bind --group` of that group. |
 | `matter_settings` `controller.self`, `controller.ownnode` | Only in a database from before v0.18.0: the record of the second node the tool ran then (passcode, discriminator, salt, node id). The first `group` or `ota` command removes it. |
 | `matter_client_values`, `matter_client_versions` | The client registry: every paired node's record and cached image (`controller/client/sqlstore`). |
@@ -348,7 +348,8 @@ checked: the snapshot holds trust anchors, not CRLs.
 With `--dcl prod` or `--dcl testnet`, `pair` — and only `pair` — opens the
 ledger trust store (`controller/dcl`): it updates the store from the ledger
 (`https://on.dcl.csa-iot.org`, or `https://on.test-net.dcl.csa-iot.org`)
-over HTTPS — the PAA list — and, while it attests the device, looks up the
+over HTTPS — the PAA list; a PAA the production ledger lists no more is
+refused, one of the embedded snapshot too — and, while it attests the device, looks up the
 CD signer and the revocation points by their subject key identifiers. The
 ledger learns which manufacturers' devices the controller commissions; no
 device identity, passcode or fabric key is sent. The store is kept in the

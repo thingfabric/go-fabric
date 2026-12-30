@@ -64,7 +64,8 @@ type TrustOptions struct {
 // [Unchecked], whatever snapshot and online are. snapshot and online may be
 // nil (an empty snapshot, no ledger). Revocation is the online store's and
 // that of the sets the host installs: the snapshot holds trust anchors, never
-// revocation data. What a host adds to the store is [TrustStore]'s.
+// revocation data. So is the withdrawal of a root, also of one of the snapshot
+// (dcl.CertificateOptions.Snapshot of controller/dcl). What a host adds to the store is [TrustStore]'s.
 //
 // A mode that is none of the three — the zero value, a value out of range
 // — is an error and no store: an unset mode never becomes a store that
@@ -129,7 +130,8 @@ func isUnchecked(s PAAStore) bool {
 }
 
 // Layered is a [PAAStore] over several: a root or CD signer is the first
-// layer's that has it; test certificates are accepted when a layer
+// layer's that has it, but a root one layer holds as withdrawn is withdrawn
+// ([PAA].WithdrawnAt); test certificates are accepted when a layer
 // accepts them. Every layer is asked about a revocation — one without
 // revocation information (a snapshot, a static store: [NoRevocationCheck])
 // answers "not revoked", so a root found in it is still checked against
@@ -140,12 +142,18 @@ var _ PAAStore = Layered(nil)
 
 // PAA implements [PAAStore].
 func (l Layered) PAA(ctx context.Context, skid []byte) (PAA, bool) {
+	var first PAA
+	found := false
 	for _, s := range l {
-		if p, ok := s.PAA(ctx, skid); ok {
+		p, ok := s.PAA(ctx, skid)
+		if ok && p.withdrawn() {
 			return p, true
 		}
+		if ok && !found {
+			first, found = p, true
+		}
 	}
-	return PAA{}, false
+	return first, found
 }
 
 // AcceptsTestCertificates implements [PAAStore].

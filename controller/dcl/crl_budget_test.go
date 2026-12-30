@@ -68,7 +68,8 @@ func readCRL(crlDER, authorityName []byte) (crlParseResult, error) {
 	if err != nil {
 		return r, err
 	}
-	return r, r.readEntries(context.Background(), authorityName, revocation.SameName)
+	err = r.readEntries(context.Background(), authorityName, revocation.SameName)
+	return r, err
 }
 
 // TestCRLIssuerNamesComparedOncePerNamedIssuer: the entries that follow a

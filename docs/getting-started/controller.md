@@ -590,6 +590,31 @@ The commissioner checks the device's attestation against a trust store:
   a `CRLStore` is refused with `controller/dcl.ErrCRLStoreRequired`; a host that keeps
   nothing between runs passes a `dcl.MemoryCRLStore` and has this for the life
   of the process only.
+  An update also compares the roots with the ledger's list. A root the ledger
+  lists no more is withdrawn: it stays in the store
+  (`CertificateMetadata.WithdrawnAt`, the warning `dcl.certificates.withdrawn`),
+  and a device under it is refused with `attestation.PaaNotTrusted` until the
+  ledger lists the root again. Hand the snapshot to
+  `CertificateOptions.Snapshot` as well as to `attestation.Trust`, so that a root
+  withdrawn since the snapshot was taken is refused from the first update on:
+
+```go
+snap, err := snapshot.Embedded()
+// …
+online, err := dcl.OpenCertificateStore(ctx, dcl.CertificateOptions{
+	Client: client, Snapshot: snap, Store: certificates, CRLStore: lists,
+})
+// …
+trust, err := attestation.Trust(attestation.Production, snap, online, attestation.TrustOptions{})
+```
+
+  A failed, empty or cut list withdraws nothing. Nor does one that lacks more
+  than a quarter of 16 or more known roots: it is taken for incomplete and logged
+  as `dcl.certificates.withdrawals_refused`. The snapshot is compared with a
+  client of the ledger it was taken from only (`snapshot.Source().Ledger`), so
+  behind a mirror under another URL the store withdraws the roots it fetched
+  itself and no others. A `Store` belongs to one production ledger. A root the host
+  added with `AddCertificate` as one of production is not withdrawn.
 
 ### A host's own revocations and roots
 
@@ -632,6 +657,9 @@ c, err := controller.New(ctx, controller.Config{Version: controller.Matter16, DB
 | `attestation.PAAAdded` | the store did not know the root |
 | `attestation.PAAUpgraded` | a test root, the host's or one of the CSA test PAAs, is one of production now |
 | `attestation.PAAKnown` | nothing changed: the store, its snapshot or the online ledger has the root, which keeps its certificate and its mark |
+
+A root the ledger has withdrawn is not known in this sense: added by the host,
+it is trusted on the host's word.
 
 Neither changes whether the store accepts test certificates; the mode decides
 that. Both live in memory, so the host adds them again at each start and
