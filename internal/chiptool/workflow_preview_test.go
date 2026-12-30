@@ -66,7 +66,7 @@ func TestWorkflowPreviewIsNotRequired(t *testing.T) {
 	const caller = "matter-1-7"
 	wf := chiptoolWorkflow(t)
 	job := workflowJob(t, wf, caller)
-	if !strings.Contains(job, "    uses: ./.github/workflows/"+previewWorkflow+"\n") {
+	if !strings.Contains(job, "    uses: ./.github/workflows/"+previewWorkflow+" ") {
 		t.Fatalf("job %s does not call %s", caller, previewWorkflow)
 	}
 	if got, want := jobCondition(t, job), jobCondition(t, workflowJob(t, wf, "chip-families")); got != want {

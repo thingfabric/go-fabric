@@ -907,7 +907,9 @@ jobs:
         github.event_name == 'workflow_dispatch' ||
         needs.changes.outputs.full == 'true' ||
         needs.changes.outputs.code == 'true')
-    uses: ./.github/workflows/chiptool-1.7.yml
+    # actionlint v1.7.12 refuses the $/ form zizmor asks for; in a call of a
+    # reusable workflow both name the file at the calling workflow's commit.
+    uses: ./.github/workflows/chiptool-1.7.yml # zizmor: ignore[self-repository]
     with:
       families: ${{ needs.changes.outputs.families }}
       update_fixtures: ${{ github.event.inputs.update_fixtures == 'true' }}

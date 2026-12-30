@@ -11,7 +11,7 @@
 .github/workflows/chiptool-1.7.yml	5f4e1cd33b66	0
 .github/workflows/chiptool-on-merge.yml	97db30d47d22	0
 .github/workflows/chiptool-release-wait.yml	b7b19e3f1bcd	0
-.github/workflows/chiptool.yml	2ac78ae14ec0	0
+.github/workflows/chiptool.yml	0e5c9a5ec9cb	0
 .github/workflows/ci.yml	27768150de23	0
 .github/workflows/codeql.yml	855440319d66	0
 .github/workflows/dependabot-auto-merge.yml	cc79c6376cf1	0
