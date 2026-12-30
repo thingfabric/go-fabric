@@ -199,7 +199,7 @@ func (r *OTASoftwareUpdateRequestor) queryForUpdate(ctx context.Context) {
 	// image without the provider's Proceed (BD-Matter-OTARequestor-
 	// NoApplyWithoutProceed): a file left over is dropped and the update
 	// asked for again.
-	r.dropDownloadedImage(ctx, "matter.ota.file_dropped")
+	r.dropDownloadedImage(ctx)
 
 	r.setProgress(ctx, nil)
 
@@ -404,7 +404,13 @@ func (r *OTASoftwareUpdateRequestor) sleep(ctx context.Context, d time.Duration)
 // ApplyUpdateRequest, then Proceed (after the delay the provider names,
 // capped at 24 h), AwaitNextAction (ask again after the delay floored to
 // the minimum apply delay, capped at 24 h) or Discontinue.
-func (r *OTASoftwareUpdateRequestor) validateApplyUpdate(ctx context.Context, req provdef.ApplyUpdateRequestRequest, sess OTAProviderSession, loc otadef.ProviderLocation) bool {
+//
+// waited is how long AwaitNextAction held this update already. At 24 h in all
+// a further one ends it as a failed request does, and the provider counts as
+// asked: the node has one requestor, and matter.js, which asks without an end
+// (:810-823 at 2fc8945be), would let one provider keep every other fabric's
+// from being asked (BD-Matter-OTARequestor-NoApplyWithoutProceed).
+func (r *OTASoftwareUpdateRequestor) validateApplyUpdate(ctx context.Context, req provdef.ApplyUpdateRequestRequest, sess OTAProviderSession, loc otadef.ProviderLocation, waited time.Duration) bool {
 	r.setProgress(ctx, nil)
 	v := req.NewVersion
 	r.updateState(ctx, otadef.UpdateStateApplying, otadef.ChangeReasonSuccess, &v)
@@ -430,7 +436,7 @@ func (r *OTASoftwareUpdateRequestor) validateApplyUpdate(ctx context.Context, re
 		// the next query; this requestor drops it, so the next query asks
 		// and downloads again (BD-Matter-OTARequestor-NoApplyWithoutProceed).
 		r.logger.InfoContext(ctx, "matter.ota.apply_request_failed", slog.Any("err", err))
-		r.dropDownloadedImage(ctx, "matter.ota.file_dropped")
+		r.dropDownloadedImage(ctx)
 		r.resetStateToIdle(ctx, otadef.ChangeReasonFailure)
 		return false
 	}
@@ -443,16 +449,23 @@ func (r *OTASoftwareUpdateRequestor) validateApplyUpdate(ctx context.Context, re
 		r.resetStateToIdle(ctx, otadef.ChangeReasonSuccess)
 		return false
 	case provdef.ApplyUpdateActionAwaitNextAction:
+		if waited >= otaMaxDelay {
+			r.logger.InfoContext(ctx, "matter.ota.apply_never_released", slog.Duration("waited", waited))
+			r.dropDownloadedImage(ctx)
+			r.markActiveOtaProviderNoUpdate(ctx, loc)
+			r.resetStateToIdle(ctx, otadef.ChangeReasonFailure)
+			return false
+		}
 		r.updateState(ctx, otadef.UpdateStateDelayedOnApply, otadef.ChangeReasonDelayByProvider, nil)
 		d := min(max(time.Duration(resp.DelayedActionTime)*time.Second, r.cfg.MinimumApplyDelay), otaMaxDelay)
 		if r.sleep(ctx, d) != nil {
 			return false
 		}
-		return r.validateApplyUpdate(ctx, req, sess, loc)
+		return r.validateApplyUpdate(ctx, req, sess, loc, waited+d)
 	case provdef.ApplyUpdateActionProceed:
 	default:
 		r.logger.InfoContext(ctx, "matter.ota.apply_action_unknown", slog.Int("action", int(resp.Action)))
-		r.dropDownloadedImage(ctx, "matter.ota.file_dropped")
+		r.dropDownloadedImage(ctx)
 		r.resetStateToIdle(ctx, otadef.ChangeReasonFailure)
 		return false
 	}
@@ -544,7 +557,7 @@ func (r *OTASoftwareUpdateRequestor) queryOtaProvider(ctx context.Context, sess 
 	}
 
 	// OtaSoftwareUpdateRequestorServer.ts:949-962.
-	if !r.validateApplyUpdate(ctx, provdef.ApplyUpdateRequestRequest{UpdateToken: details.updateToken, NewVersion: details.softwareVersion}, sess, loc) {
+	if !r.validateApplyUpdate(ctx, provdef.ApplyUpdateRequestRequest{UpdateToken: details.updateToken, NewVersion: details.softwareVersion}, sess, loc, 0) {
 		return outcomeFinished, nil
 	}
 	l := loc
@@ -1125,13 +1138,12 @@ func changeReasonName(r otadef.ChangeReasonEnum) string {
 
 // dropDownloadedImage deletes the downloaded image, if there is one: an
 // image the provider has not released with Proceed is never applied
-// (BD-Matter-OTARequestor-NoApplyWithoutProceed). msg is logged when a
-// file was there.
-func (r *OTASoftwareUpdateRequestor) dropDownloadedImage(ctx context.Context, msg string) {
+// (BD-Matter-OTARequestor-NoApplyWithoutProceed).
+func (r *OTASoftwareUpdateRequestor) dropDownloadedImage(ctx context.Context) {
 	err := os.Remove(r.downloadPath())
 	switch {
 	case err == nil:
-		r.logger.InfoContext(ctx, msg)
+		r.logger.InfoContext(ctx, "matter.ota.file_dropped")
 	case !errors.Is(err, os.ErrNotExist):
 		r.logger.WarnContext(ctx, "matter.ota.file_delete_failed", slog.Any("err", err))
 	}

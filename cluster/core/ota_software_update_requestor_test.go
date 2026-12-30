@@ -1016,6 +1016,52 @@ func TestOTARequestor_ApplyActions(t *testing.T) {
 	})
 }
 
+// TestOTARequestor_AwaitNextActionEnds: a provider that answers every
+// ApplyUpdateRequest with AwaitNextAction holds the update for 24 h in all. The
+// image is dropped then, the state is Idle with reason Failure, and the next
+// query goes to the other provider.
+func TestOTARequestor_AwaitNextActionEnds(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		h := newOtaHarness(t, nil)
+		h.addActive(t)
+		asked := 0
+		h.provider.apply = func(int) provdef.ApplyUpdateResponse {
+			asked++
+			return provdef.ApplyUpdateResponse{Action: provdef.ApplyUpdateActionAwaitNextAction, DelayedActionTime: 12 * 3600}
+		}
+		first := *h.r.chooseUpdateProvider()
+		other := first
+		other.FabricIndex++
+		h.r.active = append(h.r.active, activeProvider{Location: other})
+		done := make(chan struct{})
+		go func() {
+			h.r.performUpdateQuery(context.Background())
+			close(done)
+		}()
+		for range 2 {
+			synctest.Wait()
+			h.clock.advance(12 * time.Hour)
+		}
+		synctest.Wait()
+		select {
+		case <-done:
+		default:
+			t.Fatal("the requestor still waits for the provider after 24 h")
+		}
+		tr := h.events.transitions()
+		if l := tr[len(tr)-1]; asked != 3 || l.NewState != otadef.UpdateStateIdle || l.Reason != otadef.ChangeReasonFailure || len(h.applier.applied) != 0 {
+			t.Errorf("asked %d times, last transition %+v, applied %v; want 3, Idle with Failure and none", asked, l, h.applier.applied)
+		}
+		if _, err := os.Stat(h.r.downloadPath()); !os.IsNotExist(err) {
+			t.Errorf("the image is still there: %v", err)
+		}
+		if next := h.r.chooseUpdateProvider(); next == nil || *next != other {
+			t.Errorf("the next query asks %+v, want the other provider %+v", next, other)
+		}
+	})
+}
+
 // TestOTARequestor_ApplyFailure: after a failing applyUpdate the state is
 // Idle, reason Failure, and the update forgotten (OtaSoftwareUpdateRequestorServer.ts:1317-1325).
 func TestOTARequestor_ApplyFailure(t *testing.T) {

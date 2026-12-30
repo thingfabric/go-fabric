@@ -3124,6 +3124,16 @@ downloaded again. Pinned by `TestOTARequestor_FailedApplyRequestDropsTheImage`
 and `TestOTARequestor_FileAlreadyDownloaded` (`cluster/core`), the latter
 changed from matter.js's behaviour.
 
+A provider that never proceeds has an end too. matter.js asks again after each
+AwaitNextAction for as long as the provider answers it
+(`OtaSoftwareUpdateRequestorServer.ts:810-823` at `2fc8945be`). Here, once
+AwaitNextAction held an update for 24 hours in all — the cap of one delay — the
+next one ends it as a failed ApplyUpdateRequest does, and the provider counts as
+asked, so the next query goes to the provider asked longest ago. Reasoning: a
+node has one requestor for all its fabrics. Who sees it: a provider that holds
+an update back for longer, whose node downloads it again. Pinned by
+`cluster/core:TestOTARequestor_AwaitNextActionEnds`.
+
 ### BD-Daemon-OTA-HarnessAppliesInPlace — the reference daemon's `--ota-harness` applies an image in place, after a 2 s Applying hold, with the requestor on the root
 
 matter.js's certification requestor
