@@ -703,7 +703,7 @@ func (b *Bridge) dispatchPase(rx inbound, payload []byte) error {
 			// (onNewExchange) logs it and ignores the exchange. The MRP layer
 			// has already acked the datagram; the rejected commissioner times
 			// out and retries after the active handshake finished or expired.
-			b.logger.Info("matter.rx.sc.pase_busy",
+			b.logPerDatagram(b.handlerContext(), slog.LevelInfo, "matter.rx.sc.pase_busy",
 				slog.String("src", srcString(rx.src)),
 				slog.Int("exchange_id", int(rx.proto.ExchangeID)))
 			if !b.firstBusyOfClaim() {
@@ -1038,17 +1038,16 @@ func (b *Bridge) caseFailed(m handshakeRequest, stage caseStage, res stepResult,
 	// [errSigma1OverCompleted], a state refusal too) are logged at DEBUG and
 	// not answered.
 	quiet := errors.Is(err, sigma.ErrSessionState) || errors.Is(err, ErrCaseHandlerMissing)
-	level := slog.LevelWarn
-	if quiet {
-		level = slog.LevelDebug
-	}
-	b.logger.Log(b.handlerContext(), level, "matter.rx.sc.case_err",
+	attrs := []slog.Attr{
 		slog.String("stage", stage.String()),
 		slog.String("src", srcString(m.src)),
-		slog.Any("err", err))
+		slog.Any("err", err),
+	}
 	if quiet {
+		b.logger.LogAttrs(b.handlerContext(), slog.LevelDebug, "matter.rx.sc.case_err", attrs...)
 		return
 	}
+	b.logPerDatagram(b.handlerContext(), slog.LevelWarn, "matter.rx.sc.case_err", attrs...)
 	// The peer learns that the exchange is rejected rather than waiting
 	// through MRP retransmission timeouts, as chip's CASESession.cpp
 	// reports on its error paths. A Sigma1 addressing no fabric this node

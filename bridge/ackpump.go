@@ -85,19 +85,20 @@ func (b *Bridge) AttachAckTracker(t *mrp.AckTracker) error {
 // place, and with it its retransmissions, nothing else, to a newer one of its
 // session. On the unsecured session ([unsecuredEntryLimit]) sixteen handshake
 // messages waiting for an acknowledgement at once is not what a home's
-// controllers produce; a line of this kind per datagram is what a flood of
-// handshake openers looks like. On a secure one ([secureExchangeLimit]) it is
+// controllers produce; a flood of handshake openers does, one eviction per
+// datagram, so the line is limited and counts what it held back
+// ([Bridge.logPerDatagram]). On a secure one ([secureExchangeLimit]) it is
 // what a peer that never acknowledges looks like.
 func (b *Bridge) outboundEvicted(m outboundMessage) {
-	attrs := []any{
+	attrs := []slog.Attr{
 		slog.Int("exchange_id", int(m.exchange.ExchangeID)),
 		slog.Uint64("counter", uint64(m.counter)),
 	}
 	if sid := m.exchange.SessionID; sid != 0 {
-		b.logger.Warn("matter.tx.reliable.secure_evicted", append(attrs, slog.Int("session_id", int(sid)), slog.Int("max", secureExchangeLimit))...)
+		b.logger.LogAttrs(b.handlerContext(), slog.LevelWarn, "matter.tx.reliable.secure_evicted", append(attrs, slog.Int("session_id", int(sid)), slog.Int("max", secureExchangeLimit))...)
 		return
 	}
-	b.logger.Warn("matter.tx.reliable.unsecured_evicted", append(attrs, slog.Int("max", unsecuredEntryLimit))...)
+	b.logPerDatagram(b.handlerContext(), slog.LevelWarn, "matter.tx.reliable.unsecured_evicted", append(attrs, slog.Int("max", unsecuredEntryLimit))...)
 }
 
 // outboundBaseInterval resolves the peer-appropriate MRP base

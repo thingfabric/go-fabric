@@ -45,7 +45,7 @@ func (b *Bridge) paseWindowAndSessionGates(rx inbound) (handled bool) {
 		// established (src/app/server/CommissioningWindowManager.cpp:263,
 		// :611-612 at 043d5633). Nothing is resolved or counted; the MRP
 		// layer has already acknowledged the datagram.
-		b.logger.Info("matter.rx.sc.pase_session_exists",
+		b.logPerDatagram(b.handlerContext(), slog.LevelInfo, "matter.rx.sc.pase_session_exists",
 			slog.String("src", srcString(rx.src)),
 			slog.Int("opcode", int(rx.proto.Opcode)),
 			slog.Int("exchange_id", int(rx.proto.ExchangeID)))
@@ -62,7 +62,7 @@ func (b *Bridge) paseWindowAndSessionGates(rx inbound) (handled bool) {
 // single-active-PASE claim is not taken and no PASE failure is counted.
 func (b *Bridge) refusePaseWindowClosed(rx inbound) {
 	b.pairSignal(pairsignal.Event{Kind: pairsignal.PASERefused, Cause: "window-closed", Peer: srcString(rx.src), Transport: transportOf(rx.src)})
-	b.logger.Info("matter.rx.sc.pase_window_closed",
+	b.logPerDatagram(b.handlerContext(), slog.LevelInfo, "matter.rx.sc.pase_window_closed",
 		slog.String("src", srcString(rx.src)),
 		slog.Int("exchange_id", int(rx.proto.ExchangeID)))
 	body := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
