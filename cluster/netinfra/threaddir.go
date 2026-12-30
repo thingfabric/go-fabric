@@ -695,6 +695,9 @@ func (s *ThreadDirectoryServer) OnAttributeChange(cb func(ctx context.Context, c
 	return s.srv.OnAttributeChange(cb)
 }
 
+// SettleChanges implements [contract.ChangeSettler].
+func (s *ThreadDirectoryServer) SettleChanges(ctx context.Context) { s.srv.SettleChanges(ctx) }
+
 // MatterRead implements [contract.ClusterServer].
 func (s *ThreadDirectoryServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	return s.srv.MatterRead(ctx, attrID)

@@ -360,6 +360,9 @@ func (g *GroupKeyManagement) OnAttributeChange(cb func(ctx context.Context, chan
 	return g.changes.OnAttributeChange(cb)
 }
 
+// SettleChanges implements [contract.ChangeSettler].
+func (g *GroupKeyManagement) SettleChanges(ctx context.Context) { g.changes.SettleChanges(ctx) }
+
 // MatterDropFabric implements [contract.FabricScopedState]. The store's
 // fabric cascade removes the fabric's key sets, GroupKeyMap rows and
 // GroupTable entries, and the group state forgets the fabric

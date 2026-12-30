@@ -884,6 +884,9 @@ func (p *Provider) OnAttributeChange(cb func(ctx context.Context, change contrac
 	return p.srv.OnAttributeChange(cb)
 }
 
+// SettleChanges implements [contract.ChangeSettler].
+func (p *Provider) SettleChanges(ctx context.Context) { p.srv.SettleChanges(ctx) }
+
 // readPlain resolves an attribute for a local caller: CurrentSessions
 // holds every fabric's sessions.
 //

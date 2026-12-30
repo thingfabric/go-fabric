@@ -150,6 +150,9 @@ func (n *NetworkCommissioning) OnAttributeChange(cb func(ctx context.Context, ch
 	return n.changes.OnAttributeChange(cb)
 }
 
+// SettleChanges implements [contract.ChangeSettler].
+func (n *NetworkCommissioning) SettleChanges(ctx context.Context) { n.changes.SettleChanges(ctx) }
+
 // MatterDataVersion implements [contract.ClusterDataVersion].
 // Returns the per-cluster monotonic counter seeded at construction, which
 // a write that changes InterfaceEnabled advances.

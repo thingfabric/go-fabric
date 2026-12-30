@@ -852,6 +852,9 @@ func (s *ScenesManagement) OnAttributeChange(cb func(ctx context.Context, change
 	return s.cfg.State.changes.OnAttributeChange(cb)
 }
 
+// SettleChanges implements [contract.ChangeSettler].
+func (s *ScenesManagement) SettleChanges(ctx context.Context) { s.cfg.State.changes.SettleChanges(ctx) }
+
 // MatterDropFabric implements [contract.FabricScopedState]: the endpoint's
 // table forgets the fabric ([ScenesState.ForgetFabric]); a removal the
 // store refuses is kept and stored with the next change, and one that

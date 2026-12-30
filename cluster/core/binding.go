@@ -307,6 +307,9 @@ func (b *Binding) OnAttributeChange(fn func(ctx context.Context, change contract
 	return b.changes.OnAttributeChange(fn)
 }
 
+// SettleChanges implements [contract.ChangeSettler].
+func (b *Binding) SettleChanges(ctx context.Context) { b.changes.SettleChanges(ctx) }
+
 // Compile-time assertions: Binding satisfies MatterClusterServer, the
 // attribute-lister and the fabric-scoped-reader capabilities.
 var (

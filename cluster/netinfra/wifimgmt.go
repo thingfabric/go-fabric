@@ -304,6 +304,9 @@ func (s *WiFiManagementServer) OnAttributeChange(cb func(ctx context.Context, ch
 	return s.srv.OnAttributeChange(cb)
 }
 
+// SettleChanges implements [contract.ChangeSettler].
+func (s *WiFiManagementServer) SettleChanges(ctx context.Context) { s.srv.SettleChanges(ctx) }
+
 // MatterRead implements [contract.ClusterServer].
 func (s *WiFiManagementServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	return s.srv.MatterRead(ctx, attrID)

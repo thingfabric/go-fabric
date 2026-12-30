@@ -125,7 +125,7 @@ var stateNotStoring = []string{
 	"HeldBooleanState.HasFeature", "HeldBooleanState.IsTimed", "HeldBooleanState.MarkChanged",
 	"HeldBooleanState.MarkQuietChanged", "HeldBooleanState.MatterClose", "HeldBooleanState.MatterDataVersion",
 	"HeldBooleanState.MatterDescribe", "HeldBooleanState.MatterInvoke", "HeldBooleanState.MatterRead",
-	"HeldBooleanState.MatterStart", "HeldBooleanState.OnAttributeChange", "HeldBooleanState.OnAttributeReport",
+	"HeldBooleanState.MatterStart", "HeldBooleanState.OnAttributeChange", "HeldBooleanState.OnAttributeReport", "HeldBooleanState.SettleChanges",
 	"HeldBooleanState.PatchDefaults", "HeldBooleanState.ReadGlobal", "HeldBooleanState.Revision",
 	"HeldBooleanState.Serves", "HeldBooleanState.SetBeforeWrite", "HeldBooleanState.SetEndpoint",
 	"HeldBooleanState.SetMatterEventEmitter", "HeldBooleanState.UnimplementedMandatoryCommands",

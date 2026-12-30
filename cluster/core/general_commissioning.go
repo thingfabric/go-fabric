@@ -467,6 +467,9 @@ func (g *GeneralCommissioning) OnAttributeChange(cb func(ctx context.Context, ch
 	return g.changes.OnAttributeChange(cb)
 }
 
+// SettleChanges implements [contract.ChangeSettler].
+func (g *GeneralCommissioning) SettleChanges(ctx context.Context) { g.changes.SettleChanges(ctx) }
+
 // MatterInvoke implements [contract.ClusterServer].
 func (g *GeneralCommissioning) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	cmdName := gencommCmdName(cmdID)

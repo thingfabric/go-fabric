@@ -334,8 +334,8 @@ func kitMethods(kit, host reflect.Type) []string {
 		return nil // the generated server, whose methods are the typed layer's
 	}
 	// SetEndpoint is the bridge's; EmitEvent the typed layer's
-	// Record<Event>.
-	skip := map[string]bool{"SetEndpoint": true, "EmitEvent": true}
+	// Record<Event>; SettleChanges the dispatcher's.
+	skip := map[string]bool{"SetEndpoint": true, "EmitEvent": true, "SettleChanges": true}
 	for _, it := range typedLayer {
 		if !kit.Implements(it) {
 			continue

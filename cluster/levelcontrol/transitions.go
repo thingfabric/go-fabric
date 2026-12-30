@@ -263,6 +263,9 @@ func (s *Server) OnAttributeChange(cb func(ctx context.Context, change contract.
 	return s.listen(s.changes.OnAttributeChange(cb))
 }
 
+// SettleChanges implements [contract.ChangeSettler].
+func (s *Server) SettleChanges(ctx context.Context) { s.changes.SettleChanges(ctx) }
+
 // OnAttributeReport implements [contract.AttributeReportNotifier]: what
 // goes on the wire — CurrentLevel under the engine by the quieter rules of
 // its "Q" quality, every other change at once. On the hand-off path

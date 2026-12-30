@@ -76,7 +76,7 @@ var notStoring = []string{
 	"ThermostatUIServer.HasFeature", "ThermostatUIServer.IsTimed", "ThermostatUIServer.MarkChanged",
 	"ThermostatUIServer.MarkQuietChanged", "ThermostatUIServer.MatterClose", "ThermostatUIServer.MatterDataVersion",
 	"ThermostatUIServer.MatterDescribe", "ThermostatUIServer.MatterInvoke", "ThermostatUIServer.MatterRead",
-	"ThermostatUIServer.MatterStart", "ThermostatUIServer.OnAttributeChange", "ThermostatUIServer.OnAttributeReport",
+	"ThermostatUIServer.MatterStart", "ThermostatUIServer.OnAttributeChange", "ThermostatUIServer.OnAttributeReport", "ThermostatUIServer.SettleChanges",
 	"ThermostatUIServer.PatchDefaults", "ThermostatUIServer.ReadGlobal", "ThermostatUIServer.Revision",
 	"ThermostatUIServer.Serves", "ThermostatUIServer.SetBeforeWrite", "ThermostatUIServer.SetEndpoint",
 	"ThermostatUIServer.SetMatterEventEmitter", "ThermostatUIServer.UnimplementedMandatoryCommands",

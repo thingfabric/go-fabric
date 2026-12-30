@@ -1512,6 +1512,9 @@ func (s *ThermostatServer) OnAttributeChange(cb func(ctx context.Context, change
 	return s.changes.OnAttributeChange(cb)
 }
 
+// SettleChanges implements [contract.ChangeSettler].
+func (s *ThermostatServer) SettleChanges(ctx context.Context) { s.changes.SettleChanges(ctx) }
+
 // MatterInvoke handles SetpointRaiseLower and, with PRES,
 // SetActivePresetRequest and AtomicRequest, with MSCH
 // SetActiveScheduleRequest, with TSUGGEST AddThermostatSuggestion and

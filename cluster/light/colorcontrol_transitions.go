@@ -252,6 +252,9 @@ func (s *ColorControlServer) OnAttributeChange(cb func(ctx context.Context, chan
 	return s.changes.OnAttributeChange(cb)
 }
 
+// SettleChanges implements [contract.ChangeSettler].
+func (s *ColorControlServer) SettleChanges(ctx context.Context) { s.changes.SettleChanges(ctx) }
+
 // OnAttributeReport implements [contract.AttributeReportNotifier]: what
 // goes on the wire — the "Q" attributes by their quieter rules, at most
 // once a second while a transition runs and the end flushing the last

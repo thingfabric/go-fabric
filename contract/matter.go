@@ -929,6 +929,20 @@ type AttributeChangeNotifier interface {
 	OnAttributeChange(cb func(ctx context.Context, change Change)) (unsubscribe func())
 }
 
+// ChangeSettler is the optional capability of an [AttributeChangeNotifier] that
+// tells its changes in the order it stored them, on the goroutine that made one
+// or on another that is telling already. SettleChanges returns when every change
+// made before the call was told, or when ctx ended.
+//
+// The dispatcher calls it for a peer's write and invoke, once the server
+// returned and before the response leaves, holding no lock: what the request
+// changed is then in the report and in the data version before the peer knows
+// that the request is done. A server that wraps another one forwards it. Nothing
+// a listener runs in calls it, because it would wait for itself.
+type ChangeSettler interface {
+	SettleChanges(ctx context.Context)
+}
+
 // AttributeReportNotifier is the optional capability of an
 // [AttributeChangeNotifier] whose changes do not all go on the wire as
 // they happen: a server with a quieter ("Q") attribute — LevelControl

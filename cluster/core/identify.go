@@ -440,6 +440,9 @@ func (i *Identify) OnAttributeChange(cb func(ctx context.Context, change contrac
 	return i.attributeChanges().OnAttributeChange(cb)
 }
 
+// SettleChanges implements [contract.ChangeSettler].
+func (i *Identify) SettleChanges(ctx context.Context) { i.attributeChanges().SettleChanges(ctx) }
+
 // attributeChanges is the change listeners, created on first use.
 func (i *Identify) attributeChanges() *cluster.AttributeChanges {
 	if c := i.changes.Load(); c != nil {

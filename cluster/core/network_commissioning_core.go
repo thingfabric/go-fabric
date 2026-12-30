@@ -189,6 +189,9 @@ func (c *netcommCore) OnAttributeChange(cb func(ctx context.Context, change cont
 	return c.changes.OnAttributeChange(cb)
 }
 
+// SettleChanges implements [contract.ChangeSettler].
+func (c *netcommCore) SettleChanges(ctx context.Context) { c.changes.SettleChanges(ctx) }
+
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (c *netcommCore) MatterDataVersion() datatype.DataVersion {
 	return c.dataVersion.Current()

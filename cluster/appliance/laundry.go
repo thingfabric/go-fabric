@@ -204,6 +204,9 @@ func (s *WasherServer) OnAttributeChange(cb func(ctx context.Context, change con
 	return s.srv.OnAttributeChange(cb)
 }
 
+// SettleChanges implements [contract.ChangeSettler].
+func (s *WasherServer) SettleChanges(ctx context.Context) { s.srv.SettleChanges(ctx) }
+
 // MatterRead resolves an attribute.
 func (s *WasherServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	return s.srv.MatterRead(ctx, attrID)
@@ -338,6 +341,9 @@ func (s *DryerServer) MatterDataVersion() datatype.DataVersion { return s.srv.Ma
 func (s *DryerServer) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return s.srv.OnAttributeChange(cb)
 }
+
+// SettleChanges implements [contract.ChangeSettler].
+func (s *DryerServer) SettleChanges(ctx context.Context) { s.srv.SettleChanges(ctx) }
 
 // MatterRead resolves an attribute.
 func (s *DryerServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {

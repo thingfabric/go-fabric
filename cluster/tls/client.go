@@ -558,6 +558,9 @@ func (m *ClientManagement) OnAttributeChange(cb func(ctx context.Context, change
 	return m.srv.OnAttributeChange(cb)
 }
 
+// SettleChanges implements [contract.ChangeSettler].
+func (m *ClientManagement) SettleChanges(ctx context.Context) { m.srv.SettleChanges(ctx) }
+
 // readPlain resolves an attribute for a local caller: ProvisionedEndpoints
 // holds every fabric's endpoints.
 //

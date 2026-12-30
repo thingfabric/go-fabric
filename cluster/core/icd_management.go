@@ -1325,3 +1325,6 @@ func (s *ICDManagement) MatterDataVersion() datatype.DataVersion { return s.data
 func (s *ICDManagement) OnAttributeChange(fn func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return s.changes.OnAttributeChange(fn)
 }
+
+// SettleChanges implements [contract.ChangeSettler].
+func (s *ICDManagement) SettleChanges(ctx context.Context) { s.changes.SettleChanges(ctx) }

@@ -269,6 +269,9 @@ func (s *Server) OnAttributeChange(cb func(ctx context.Context, change contract.
 	return s.srv.OnAttributeChange(cb)
 }
 
+// SettleChanges implements [contract.ChangeSettler].
+func (s *Server) SettleChanges(ctx context.Context) { s.srv.SettleChanges(ctx) }
+
 // State returns the current state.
 func (s *Server) State() State {
 	s.mu.Lock()

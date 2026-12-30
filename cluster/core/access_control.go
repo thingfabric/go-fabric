@@ -381,6 +381,9 @@ func (a *AccessControl) OnAttributeChange(cb func(ctx context.Context, change co
 	return a.changes.OnAttributeChange(cb)
 }
 
+// SettleChanges implements [contract.ChangeSettler].
+func (a *AccessControl) SettleChanges(ctx context.Context) { a.changes.SettleChanges(ctx) }
+
 // MatterDataVersion implements [contract.ClusterDataVersion].
 // Returns the current per-cluster monotonic counter bumped on every
 // successful ACL replace. matter.js advances a cluster's version when a

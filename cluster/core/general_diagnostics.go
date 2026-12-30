@@ -1147,6 +1147,9 @@ func (g *GeneralDiagnostics) OnAttributeChange(cb func(ctx context.Context, chan
 	}
 }
 
+// SettleChanges implements [contract.ChangeSettler].
+func (g *GeneralDiagnostics) SettleChanges(ctx context.Context) { g.changes.SettleChanges(ctx) }
+
 // Stop ends the interface comparison: matter.js closes the Network, and
 // with it the periodic check, when the node's environment shuts down
 // (Network.ts close, :239-244 at 2fc8945be). The node calls it from Stop,

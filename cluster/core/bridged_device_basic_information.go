@@ -713,6 +713,11 @@ func (b *BridgedDeviceBasicInformation) OnAttributeChange(cb func(ctx context.Co
 	return b.changes.OnAttributeChange(cb)
 }
 
+// SettleChanges implements [contract.ChangeSettler].
+func (b *BridgedDeviceBasicInformation) SettleChanges(ctx context.Context) {
+	b.changes.SettleChanges(ctx)
+}
+
 // changed advances the version and tells every listener that attr moved;
 // no lock is held.
 func (b *BridgedDeviceBasicInformation) changed(ctx context.Context, origin contract.Origin, attr datatype.AttributeID) {

@@ -1069,6 +1069,9 @@ func (b *BasicInformation) OnAttributeChange(cb func(ctx context.Context, change
 	return b.changes.OnAttributeChange(cb)
 }
 
+// SettleChanges implements [contract.ChangeSettler].
+func (b *BasicInformation) SettleChanges(ctx context.Context) { b.changes.SettleChanges(ctx) }
+
 // MatterDataVersion implements [contract.ClusterDataVersion].
 // Bumped on every successful NodeLabel / Location write so
 // DataVersionFilter evaluation correctly detects the cluster
