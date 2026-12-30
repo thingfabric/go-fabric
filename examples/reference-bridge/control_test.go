@@ -183,7 +183,7 @@ func TestSmokeSelfTestEndsOnItsOwn(t *testing.T) {
 func TestWasherStopReportsTheCycleTimes(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		w := newDemoWasher("cycle")
-		if _, err := w.device(t.Context(), bridged("washer", w.name)); err != nil {
+		if _, err := w.device(t.Context(), bridged(at16, "washer", w.name)); err != nil {
 			t.Fatal(err)
 		}
 		events := &eventCapture{}
@@ -250,7 +250,7 @@ func (c *eventCapture) all() []any {
 // BUSY (TC-SMOKECO-2.2 steps 9-10).
 func TestSmokeTestButtonIsIgnoredWhileAlarming(t *testing.T) {
 	a := newDemoSmokeAlarm("busy")
-	d, err := device.NewSmokeCoAlarm(context.Background(), bridged("smoke", a.name), a.declaration())
+	d, err := device.NewSmokeCoAlarm(context.Background(), bridged(at16, "smoke", a.name), a.declaration())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -323,7 +323,7 @@ func TestOvenPipeDrivesTheCavity(t *testing.T) {
 // logged as apppipe.error and skipped, and the writer's next command
 // still applies; a read error ends the writer with an apppipe.error.
 func TestAppPipeSkipsAnOverlongLine(t *testing.T) {
-	f := newFleet()
+	f := newFleet(at16)
 	long := `{"Name":"SetSensorValue","Device":"humidity","Pad":"` + strings.Repeat("x", 70<<10) + `"}`
 	in := long + "\n" + `{"Name":"SetSensorValue","Device":"humidity","Value":61.5}` + "\n"
 	var logs bytes.Buffer

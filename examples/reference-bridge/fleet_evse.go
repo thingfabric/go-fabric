@@ -22,6 +22,7 @@ import (
 	psdef "thingfabric.dev/go-fabric/cluster/spec/powersource"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // --- device: an EV charger ---------------------------------------------------
@@ -139,8 +140,9 @@ type evseTriggerSave struct {
 // The mode cluster, the DeviceEnergyManagement part, the PowerSource and
 // the ElectricalSensor are declared.
 type demoEvse struct {
-	name string
-	now  func() time.Time
+	version surface.Version
+	name    string
+	now     func() time.Time
 
 	once     sync.Once
 	evse     *energy.EvseServer
@@ -155,7 +157,9 @@ var (
 	_ evsemdef.ModeChanger = (*demoEvse)(nil)
 )
 
-func newDemoEvse(name string) *demoEvse { return &demoEvse{name: name, now: time.Now} }
+func newDemoEvse(v surface.Version, name string) *demoEvse {
+	return &demoEvse{version: v, name: name, now: time.Now}
+}
 
 func (e *demoEvse) build() {
 	e.once.Do(func() {
@@ -163,7 +167,7 @@ func (e *demoEvse) build() {
 		// optional attributes and StartDiagnostics (EnergyEvseMain.cpp:
 		// 106-114).
 		srv, err := energy.NewEnergyEvse(energy.EvseConfig{
-			Version: daemonProfile(),
+			Version: matterProfile(e.version),
 			Features: evse.FeatureChargingPreferences | evse.FeatureRfid | evse.FeatureSoCReporting |
 				evse.FeaturePlugAndCharge | evse.FeatureV2X,
 			UserMaximumChargeCurrent: true, RandomizationDelayWindow: true, ApproximateEvEfficiency: true,

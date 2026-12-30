@@ -24,7 +24,7 @@ import (
 // and the fleet.
 func TestDumpSurface(t *testing.T) {
 	dir := t.TempDir()
-	f := flags{dbPath: filepath.Join(dir, "daemon.db"), listen: "127.0.0.1:0", label: "surface-test", salt: "go-fabric-ref-salt", iterations: 1000, passcode: 20202021, discriminator: 3840, advertise: true}
+	f := flags{dbPath: filepath.Join(dir, "daemon.db"), listen: "127.0.0.1:0", label: "surface-test", salt: "go-fabric-ref-salt", iterations: 1000, passcode: 20202021, discriminator: 3840, advertise: true, matterVersion: "1.6"}
 	var out bytes.Buffer
 	if err := dumpSurface(context.Background(), f, slog.New(slog.DiscardHandler), 20202021, 3840, node.TCPConfig{}, &out); err != nil {
 		t.Fatal(err)
@@ -89,6 +89,9 @@ func dumpReport(t *testing.T, f flags) surface.Report {
 	dir := t.TempDir()
 	f.dbPath, f.listen, f.label, f.salt = filepath.Join(dir, "daemon.db"), "127.0.0.1:0", "surface-test", "go-fabric-ref-salt"
 	f.iterations, f.passcode, f.discriminator, f.advertise, f.media = 1000, 20202021, 3840, true, true
+	if f.matterVersion == "" {
+		f.matterVersion = string(defaultVersion)
+	}
 	var out bytes.Buffer
 	if err := dumpSurface(context.Background(), f, slog.New(slog.DiscardHandler), 20202021, 3840, node.TCPConfig{}, &out); err != nil {
 		t.Fatal(err)
@@ -121,11 +124,11 @@ func TestDumpSurfaceWithThermostatSchedules(t *testing.T) {
 }
 
 func TestSurfacePolicies(t *testing.T) {
-	p, err := surfacePolicies(flags{})
+	p, err := surfacePolicies(flags{matterVersion: "1.6"})
 	if err != nil || p.Digest() != (surface.Policies{Version: surface.Matter16}).Digest() {
 		t.Fatalf("no flag: %+v, %v; want the zero value", p, err)
 	}
-	p, err = surfacePolicies(flags{extensions: " BD-chip-Thermostat-Events, ,BD-chip-TimeSynchronization-Features", thermostatSchedules: true})
+	p, err = surfacePolicies(flags{matterVersion: "1.6", extensions: " BD-chip-Thermostat-Events, ,BD-chip-TimeSynchronization-Features", thermostatSchedules: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,11 +137,11 @@ func TestSurfacePolicies(t *testing.T) {
 	}
 	// The closed row's ID is no extension the module declares any more:
 	// it fails like any unknown ID, named with the known ones.
-	_, err = surfacePolicies(flags{extensions: "BD-chip-Thermostat-Schedules"})
+	_, err = surfacePolicies(flags{matterVersion: "1.6", extensions: "BD-chip-Thermostat-Schedules"})
 	if err == nil || !strings.Contains(err.Error(), `"BD-chip-Thermostat-Schedules" is no extension this module declares`) {
 		t.Fatalf("the closed row's ID: %v, want the unknown-extension error", err)
 	}
-	_, err = surfacePolicies(flags{extensions: "BD-chip-Thermostat-Schedule"})
+	_, err = surfacePolicies(flags{matterVersion: "1.6", extensions: "BD-chip-Thermostat-Schedule"})
 	if err == nil || !strings.Contains(err.Error(), `"BD-chip-Thermostat-Schedule"`) || !strings.Contains(err.Error(), "BD-Thread-NetComm-ThreadVariant") {
 		t.Fatalf("a typo: %v, want it named with the known IDs", err)
 	}

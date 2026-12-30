@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"log/slog"
+	"maps"
 	"slices"
 	"strconv"
 
@@ -137,8 +138,8 @@ func surfaceValue(ep surface.Endpoint) (string, error) {
 }
 
 // storeSurface persists ep (its number left out) and its digest under
-// storeKey.
-func (p persisted) storeSurface(ctx context.Context, storeKey string, ep surface.Endpoint) {
+// storeKey; stored is false when the store refused it.
+func (p persisted) storeSurface(ctx context.Context, storeKey string, ep surface.Endpoint) (stored bool) {
 	v, err := surfaceValue(ep)
 	if err == nil {
 		err = p.st.SetSetting(ctx, store.Setting(storeKey), v)
@@ -146,6 +147,107 @@ func (p persisted) storeSurface(ctx context.Context, storeKey string, ep surface
 	if err != nil {
 		p.logger.WarnContext(ctx, "surface.persist", slog.String("key", storeKey), slog.Any("err", err))
 	}
+	return err == nil
+}
+
+// owedSurfaces is what the store has not taken of the announcements of this
+// run.
+// A surface is announced once, whether or not the store takes it: until it
+// does, the announced surface is the one the endpoint is compared with, and
+// each later announcement repeats the write. It is kept in memory alone, so
+// the next start compares with what the store holds and raises again for a
+// surface it never took. The zero value owes nothing.
+type owedSurfaces struct {
+	// surfaces are the refused surfaces by settings key.
+	surfaces map[string]surface.Endpoint
+	// versions are the settings keys of the ConfigurationVersions raised
+	// with them. The values are read when the write is repeated: a version
+	// may have been raised further since.
+	versions map[store.SettingKey]bool
+}
+
+func (o *owedSurfaces) empty() bool { return len(o.surfaces) == 0 && len(o.versions) == 0 }
+
+// owe records a refused surface.
+func (o *owedSurfaces) owe(storeKey string, ep surface.Endpoint) {
+	if o.surfaces == nil {
+		o.surfaces = map[string]surface.Endpoint{}
+	}
+	o.surfaces[storeKey] = ep
+}
+
+// oweVersion records the settings key of a refused ConfigurationVersion.
+func (o *owedSurfaces) oweVersion(key store.SettingKey) {
+	if o.versions == nil {
+		o.versions = map[store.SettingKey]bool{}
+	}
+	o.versions[key] = true
+}
+
+// served restricts what is owed to the endpoints of the assembly and
+// returns the ConfigurationVersions owed, at the value each endpoint of topo
+// serves now. An endpoint that left the topology owes nothing: added again it
+// restores its version from the store, and is compared with it.
+func (o *owedSurfaces) served(topo *endpoint.Topology, assembled []assembledEndpoint) map[store.SettingKey]string {
+	present := make(map[string]bool, len(assembled))
+	values := map[store.SettingKey]string{}
+	for i := range assembled {
+		e := &assembled[i]
+		present[e.storeKey] = true
+		var key store.SettingKey
+		var version uint32
+		if e.ep.IsRoot() {
+			key = store.Setting(rootConfigVersionKey)
+			version, _ = servedValue(topo.FindByID(0), bidef.ClusterID, bidef.AttrConfigurationVersion).(uint32)
+		} else if k, ok := keyString(e.ep.SourceKey); ok {
+			key, version = store.Setting(endpointConfigVersionKey+k), e.ep.ConfigurationVersion()
+		}
+		if version != 0 && o.versions[key] {
+			values[key] = strconv.FormatUint(uint64(version), 10)
+		}
+	}
+	maps.DeleteFunc(o.surfaces, func(k string, _ surface.Endpoint) bool { return !present[k] })
+	maps.DeleteFunc(o.versions, func(k store.SettingKey, _ bool) bool { _, ok := values[k]; return !ok })
+	return values
+}
+
+// loadAnnounced returns the surface the endpoint under storeKey was last
+// announced with: the one the store refused in this run, else the persisted
+// one ([persisted.loadSurface]).
+func (n *Node) loadAnnounced(ctx context.Context, storeKey string) (digest [32]byte, before *surface.Endpoint, ok bool, err error) {
+	if ep, owed := n.owed.surfaces[storeKey]; owed {
+		return ep.Digest(), &ep, true, nil
+	}
+	return n.persisted.loadSurface(ctx, storeKey)
+}
+
+// persistAnnouncement writes values — the raised versions, what an earlier
+// announcement of this run is owed of them, and the Matter version — and the
+// surfaces, new and owed, as one write: a surface stored without its raised
+// version would keep the next start from finding the change again, and the
+// version served now would go back down after a restart. A refused write
+// stores none of it and is owed; raised names the versions this announcement
+// raised.
+func (n *Node) persistAnnouncement(ctx context.Context, values, raised map[store.SettingKey]string, drifts []surfaceDrift) {
+	for i := range drifts {
+		n.owed.owe(drifts[i].storeKey, drifts[i].surface)
+	}
+	for k := range raised {
+		n.owed.oweVersion(k)
+	}
+	for storeKey := range n.owed.surfaces {
+		v, err := surfaceValue(n.owed.surfaces[storeKey])
+		if err != nil {
+			n.logger.WarnContext(ctx, "surface.persist", slog.String("key", storeKey), slog.Any("err", err))
+			continue
+		}
+		values[store.Setting(storeKey)] = v
+	}
+	if err := n.persisted.st.SetSettings(ctx, values); err != nil {
+		n.logger.WarnContext(ctx, "configuration_version.persist", slog.Any("err", err))
+		return
+	}
+	n.owed = owedSurfaces{}
 }
 
 // forgetSurface drops the surface persisted for the bridged endpoint with
@@ -264,7 +366,8 @@ type surfaceDrift struct {
 // version alone, and so does another Matter version than the store's last
 // ([Node.versionChange]), with or without a changed surface. An endpoint
 // without a persisted surface — its first assembly — is persisted without a raise; an unchanged one writes
-// nothing.
+// nothing. A change is announced once a run: when the store refuses the
+// write, a later announcement repeats the write alone ([owedSurfaces]).
 //
 // matter.js provides the raise and leaves the "when" to the application
 // (increaseConfigurationVersion,
@@ -287,9 +390,12 @@ func (n *Node) announceSurface(ctx context.Context) {
 	// endpoint with a persisted surface, and the root's version before
 	// this announcement raises it.
 	seed := n.compRec.startSeed(topo)
-	for _, e := range assembledSurface(topo) {
+	assembled := assembledSurface(topo)
+	owedVersions := n.owed.served(topo, assembled)
+	repeat := !n.owed.empty()
+	for _, e := range assembled {
 		after := e.surface.Digest()
-		before, prev, ok, err := n.persisted.loadSurface(ctx, e.storeKey)
+		before, prev, ok, err := n.loadAnnounced(ctx, e.storeKey)
 		seed.add(uint16(e.ep.ID), &e.surface, prev, err == nil && ok)
 		switch {
 		case err != nil:
@@ -297,7 +403,9 @@ func (n *Node) announceSurface(ctx context.Context) {
 			// stored over it, and the next announcement compares again.
 			n.logger.WarnContext(ctx, "surface.restore", slog.String("key", e.storeKey), slog.Any("err", err))
 		case !ok:
-			n.persisted.storeSurface(ctx, e.storeKey, e.surface)
+			if !n.persisted.storeSurface(ctx, e.storeKey, e.surface) {
+				n.owed.owe(e.storeKey, e.surface)
+			}
 		case before != after:
 			d := surfaceDrift{assembledEndpoint: e, before: before, after: after}
 			if prev != nil {
@@ -308,33 +416,20 @@ func (n *Node) announceSurface(ctx context.Context) {
 		}
 	}
 	versionBefore, versionChanged := n.versionChange(ctx)
-	if len(drifts) == 0 && !versionChanged {
+	if len(drifts) == 0 && !versionChanged && !repeat {
 		return
 	}
 	var versions bridge.ConfigurationVersions
-	if len(drifts) > 0 || !n.versionRaised {
+	if len(drifts) > 0 || (versionChanged && !n.versionRaised) {
 		versions = n.raiseVersions(ctx, topo, drifts)
 	}
-	// The raised versions and the new surfaces are one write: a surface
-	// stored without its raised version would keep the next start from
-	// finding the change again, and the version served now would go back
-	// down after a restart. A refused write stores neither, and the next
-	// start raises again.
-	values := n.persisted.configVersionValues(topo, versions)
-	for i := range drifts {
-		v, err := surfaceValue(drifts[i].surface)
-		if err != nil {
-			n.logger.WarnContext(ctx, "surface.persist", slog.String("key", drifts[i].storeKey), slog.Any("err", err))
-			continue
-		}
-		values[store.Setting(drifts[i].storeKey)] = v
-	}
+	raised := n.persisted.configVersionValues(topo, versions)
+	values := owedVersions
+	maps.Copy(values, raised)
 	if versionChanged {
 		n.announceVersion(ctx, topo, versionBefore, versions.Node, values)
 	}
-	if err := n.persisted.st.SetSettings(ctx, values); err != nil {
-		n.logger.WarnContext(ctx, "configuration_version.persist", slog.Any("err", err))
-	}
+	n.persistAnnouncement(ctx, values, raised, drifts)
 	at := n.cfg.Clock.Now()
 	announced := make([]SurfaceChange, 0, len(drifts))
 	for i := range drifts {

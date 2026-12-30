@@ -53,7 +53,7 @@ func TestWiFiSim(t *testing.T) {
 	if d := parseWiFiSimSSIDs(defaultWiFiSimSSIDs); len(d) != 1 || string(d[0].ssid) != "zigbeehome" || string(d[0].passphrase) != "password123" {
 		t.Fatalf("default networks %v", d)
 	}
-	n := testNodeWith(t, newFleet(), filepath.Join(t.TempDir(), "wifisim.db"), func(cfg *node.Config) {
+	n := testNodeWith(t, newFleet(at16), filepath.Join(t.TempDir(), "wifisim.db"), func(cfg *node.Config) {
 		applyTestWiFi(cfg, flags{wifiSim: true, wifiSimSSIDs: defaultWiFiSimSSIDs}, nil)
 	})
 	if n.Root().WiFiNetworkCommissioning == nil {

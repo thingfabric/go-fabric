@@ -64,7 +64,7 @@ func TestCertWaveDevicesComposeWithoutViolation(t *testing.T) {
 func TestDishwasherModeFailToggle(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	f := newFleet()
+	f := newFleet(at16)
 	if st, _, _ := f.dishwasher.ChangeToMode(ctx, dishwasherLight); st != dwmdef.ModeChangeStatusSuccess {
 		t.Fatalf("before the toggle: status %d, want Success", st)
 	}
@@ -93,7 +93,7 @@ func TestDishwasherModeFailToggle(t *testing.T) {
 func TestAmbientPipeCommands(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	f := newFleet()
+	f := newFleet(at16)
 	if _, err := f.endpoints(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +168,7 @@ func TestTimeSyncFullFlag(t *testing.T) {
 	if ts := timeSynchronization(flags{}); ts != nil {
 		t.Fatalf("no flag: %#v, want the node's default", ts)
 	}
-	f := flags{timeSyncFull: true}
+	f := flags{matterVersion: "1.6", timeSyncFull: true}
 	ts, ok := timeSynchronization(f).(node.TimeSynchronizationFeatures)
 	want := timesyncdef.FeatureTimeZone | timesyncdef.FeatureNtpClient | timesyncdef.FeatureTimeSyncClient
 	if !ok || ts.Features != want {
@@ -185,7 +185,7 @@ func TestTimeSyncFullFlag(t *testing.T) {
 func TestRootBattery(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	srv, err := rootBattery()
+	srv, err := rootBattery(defaultVersion)
 	if err != nil {
 		t.Fatal(err)
 	}

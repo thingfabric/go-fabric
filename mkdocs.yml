@@ -78,6 +78,7 @@ nav:
       - "A host's view": guides/host-view.md
       - Embed in a daemon: guides/embed-in-a-daemon.md
       - The controller side: getting-started/controller.md
+      - Choosing a Matter version: guides/choosing-a-matter-version.md
   - Architecture: architecture.md
   - Roadmap: roadmap.md
   - Guides:

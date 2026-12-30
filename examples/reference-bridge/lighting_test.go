@@ -29,7 +29,7 @@ func TestCeilingLightRampsThroughTheEngine(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		lamp := newDemoCeilingLight("ceiling")
-		d, err := lamp.device(t.Context(), part("demo:ceiling:test"))
+		d, err := lamp.device(t.Context(), part(at16, "demo:ceiling:test"))
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -30,7 +30,7 @@ func TestNativeDimmerTakesTheHandOffPath(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		lamp := newDemoNativeDimmer("dimmer")
-		dev, err := lamp.device(t.Context(), part("native-dimmer"))
+		dev, err := lamp.device(t.Context(), part(at16, "native-dimmer"))
 		if err != nil {
 			t.Fatal(err)
 		}

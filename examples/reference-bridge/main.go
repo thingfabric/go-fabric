@@ -57,7 +57,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/node"
-	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -110,6 +109,7 @@ type flags struct {
 	timeSyncFull                                   bool
 	dumpSurface                                    bool
 	extensions                                     string
+	matterVersion                                  string
 	specLevel                                      string
 	profiles                                       string
 	// passcodeErr is a --passcode that did not parse (passcodeValue).
@@ -159,7 +159,8 @@ func parseFlags() flags {
 	flag.UintVar(&f.icdActiveMillis, "icd-active-mode-duration-ms", defaultICDActiveMillis, "with --icd-lit: the ActiveModeDuration in milliseconds (the lit-icd app's --icdActiveModeDurationMs)")
 	flag.BoolVar(&f.lightSwitch, "light-switch", false, "TESTING ONLY: add an On/Off Light Switch whose Binding entries the node resolves, and the app-pipe command SendOnOffToBindings that has it send OnOff On or Off to them, for the binding certification cases; turns on the node's client stack; see light_switch.go")
 	flag.BoolVar(&f.bridgeSim, "bridge-sim", false, "TESTING ONLY: add the bridge matter.js's bridge test instance simulates after chip's bridge-app — \"Light 1\", \"TempSensor 1\" and \"2\", a battery-powered \"Composed Device\" with two temperature sensors as its parts, \"Action Light 1\"–\"4\" — and the app-pipe commands toggleBridgedLights, warmBridgedTemperatureSensors, renameBridgedLights, addBridgedLight and removeBridgedLight, for the bridge-client certification case TC-BR-4; see bridge_sim.go")
-	flag.StringVar(&f.specLevel, "spec-level", "", "the Matter specification level to compose at (surface.Policies.Level): one of the revisions matter.js has shipped, "+levelList()+"; the default is the newest patch of the daemon's Matter version. Optional elements the level does not know are removed, devices whose type it does not know are withheld and logged, behaviour and ClusterRevision stay the pin's; an unknown level stops the daemon with the list; see surface.go")
+	flag.StringVar(&f.matterVersion, "matter-version", string(defaultVersion), "the Matter version the node and every device serve (surface.Policies.Version), one of "+versionList()+": the whole version, its SpecificationVersion, revisions and definitions included — --spec-level limits optional elements within it. The --db store may be served at another version at the next start; an unknown version stops the daemon with the list; see surface.go")
+	flag.StringVar(&f.specLevel, "spec-level", "", "the Matter specification level to compose at (surface.Policies.Level): one of the revisions matter.js has shipped, "+levelList()+" (a newer --matter-version adds its own); the default is the newest patch of --matter-version. Optional elements the level does not know are removed, devices whose type it does not know are withheld and logged, behaviour and ClusterRevision stay the pin's; an unknown level stops the daemon with the list; see surface.go")
 	flag.StringVar(&f.profiles, "profile", "", "comma-separated controller profiles to compose for (surface.Policies.Profiles): "+profileList()+". A profile removes only what a Reproduced row of notes/parity/controller_profiles.md names and logs every other row that names a served element as a warning decision; a profile's level applies when --spec-level is not set; an unknown profile stops the daemon with the list; see surface.go")
 	flag.BoolVar(&f.tlsSim, "tls-sim", false, "TESTING ONLY: serve TlsCertificateManagement and TlsClientManagement on the root over a software P-256 key store kept in --db, for the TLS certification families and the camera's push transport; see tls.go")
 	flag.BoolVar(&f.cameraSim, "camera-sim", false, "TESTING ONLY: add a simulated Camera and Chime after chip's camera-app (no media is captured or sent), and a simulated battery PowerSource on the root, for the camera certification families; with --tls-sim its push transports reach the root's TLS clusters; see camera.go")
@@ -259,7 +260,7 @@ func run() error { //nolint:funlen // the composition root: one sequential pass,
 	}
 	if devices.fabricSync != nil {
 		// The simulated administrator's own controller, beside the node.
-		ctrl, stopController, err := openFabricSyncController(ctx, logger)
+		ctrl, stopController, err := openFabricSyncController(ctx, devices.surface.Version, logger)
 		if err != nil {
 			return fmt.Errorf("--fabric-sync-sim: %w", err)
 		}
@@ -316,8 +317,7 @@ func compose(ctx context.Context, f flags, logger *slog.Logger, passcode uint32,
 	if err != nil {
 		return nil, nil, err
 	}
-	devices := newFleet()
-	devices.surface = policies
+	devices := newFleet(policies)
 	devices.thermostat.schedules = f.thermostatSchedules
 	otaDownloads := f.otaDir
 	if otaDownloads == "" {
@@ -334,13 +334,12 @@ func compose(ctx context.Context, f flags, logger *slog.Logger, passcode uint32,
 	}
 	// Actions on the Aggregator (Aggregator: optional), over the demo
 	// scenes (fleet_node.go).
-	actions, err := node.NewActions(node.ActionsConfig{Version: daemonProfile(), Host: devices.actions})
+	actions, err := node.NewActions(node.ActionsConfig{Version: matterProfile(policies.Version), Host: devices.actions})
 	if err != nil {
 		return nil, nil, fmt.Errorf("aggregator actions: %w", err)
 	}
-	cfg := nodeConfig(f, passcode, discriminator, tcpConfig, applier, actions, logger)
+	cfg := nodeConfig(f, policies, passcode, discriminator, tcpConfig, applier, actions, logger)
 	cfg.Attestation = attestationConfig(f.attestationDir)
-	cfg.Surface = policies
 	// The listener's verdict every probe interval (node.Config.Health),
 	// logged when it fails (Node.OnHealthSample, registered after New).
 	cfg.Health = &node.Health{Interval: node.DefaultProbeInterval}
@@ -420,7 +419,7 @@ func compose(ctx context.Context, f flags, logger *slog.Logger, passcode uint32,
 		devices.camera = newDemoCamera(policies, f.camera, logger)
 		// The node as a battery-powered camera: PowerSource with Battery
 		// on the root, simulated (fleet_cert.go rootBattery).
-		battery, err := rootBattery()
+		battery, err := rootBattery(policies.Version)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -559,13 +558,13 @@ func assemble(ctx context.Context, devices *fleet, cfg node.Config, applier *ota
 	return n, nil
 }
 
-// nodeConfig is the daemon's node.Config: the CSA test identity, the
-// flags, and the root's optional labels and locales.
-func nodeConfig(f flags, passcode uint32, discriminator uint16, tcp node.TCPConfig,
+// nodeConfig is the daemon's node.Config: the surface policies, the CSA test
+// identity, the flags, and the root's optional labels and locales.
+func nodeConfig(f flags, policies surface.Policies, passcode uint32, discriminator uint16, tcp node.TCPConfig,
 	applier *otaApplier, actions contract.ClusterServer, logger *slog.Logger,
 ) node.Config {
 	cfg := node.Config{
-		Surface: surface.Policies{Version: daemonVersion},
+		Surface: policies,
 		Network: node.Network{Listen: f.listen, TCP: tcp, MDNS: mdnsConfig(f)},
 		Commissioning: node.Commissioning{
 			Passcode: passcode, Discriminator: discriminator,
@@ -745,24 +744,14 @@ func topologyBlock(endpoints []node.EndpointInfo) string {
 	return b.String()
 }
 
-// daemonProfile is the profile of the daemon's Matter version. A version the
-// module does not serve is a programming error in this program.
-func daemonProfile() *schema.VersionProfile {
-	p, err := daemonVersion.Profile()
-	if err != nil {
-		panic(err)
-	}
-	return p
-}
-
-// deviceTypeRevision reads a device type's revision from the daemon's
-// profile instead of restating it, so a schema regeneration propagates here
+// deviceTypeRevision reads a device type's revision from the profile of the
+// daemon's version v instead of restating it, so a schema regeneration propagates here
 // without an edit. A device type the version does not have is a programming
 // error in this file, not a runtime condition.
-func deviceTypeRevision(id datatype.DeviceTypeID) uint16 {
-	rev, ok := daemonProfile().DeviceTypeRevision(id)
+func deviceTypeRevision(v surface.Version, id datatype.DeviceTypeID) uint16 {
+	rev, ok := matterProfile(v).DeviceTypeRevision(id)
 	if !ok {
-		panic(fmt.Sprintf("Matter %s has no device type %#06x", daemonVersion, id))
+		panic(fmt.Sprintf("Matter %s has no device type %#06x", v, id))
 	}
 	return rev
 }

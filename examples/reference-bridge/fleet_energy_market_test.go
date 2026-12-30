@@ -152,7 +152,7 @@ func fireMarket(t *testing.T, f *fleet, trigger uint64) {
 func marketFleet(t *testing.T) *fleet {
 	t.Helper()
 	f := &fleet{energyTariff: newDemoEnergyTariff("test tariff"), electricalMeter: newDemoElectricalMeter("test meter")}
-	dev, err := f.energyTariff.device(t.Context(), bridged("tariff", f.energyTariff.name))
+	dev, err := f.energyTariff.device(t.Context(), bridged(at16, "tariff", f.energyTariff.name))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +161,7 @@ func marketFleet(t *testing.T) *fleet {
 		t.Fatal("the tariff server takes no Matter time")
 	}
 	p.AttachMatterTime(clock.MatterTimeOf(nil))
-	if _, err := f.electricalMeter.device(t.Context(), bridged("electricalmeter", f.electricalMeter.name)); err != nil {
+	if _, err := f.electricalMeter.device(t.Context(), bridged(at16, "electricalmeter", f.electricalMeter.name)); err != nil {
 		t.Fatal(err)
 	}
 	return f

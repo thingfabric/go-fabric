@@ -27,7 +27,6 @@ import (
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -65,7 +64,7 @@ func TestGoControllerCommissionsReferenceBridge(t *testing.T) {
 		t.Fatal(err)
 	}
 	log := slog.New(slog.DiscardHandler)
-	mgr, err := exchange.NewManager(l, exchange.Config{Version: versiontest.Profile(), Logger: log})
+	mgr, err := exchange.NewManager(l, exchange.Config{Version: runProfile(t), Logger: log})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -290,7 +289,7 @@ func TestGoControllerSubscribesReferenceBridge(t *testing.T) {
 		t.Fatal(err)
 	}
 	log := slog.New(slog.DiscardHandler)
-	mgr, err := exchange.NewManager(l, exchange.Config{Version: versiontest.Profile(), Logger: log})
+	mgr, err := exchange.NewManager(l, exchange.Config{Version: runProfile(t), Logger: log})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -79,6 +79,15 @@
 #     nested-release-check`, each nested module built against the go-fabric
 #     version its go.mod requires, its replace dropped.
 #
+# And one job that calls a workflow of its own, not counted above:
+#
+#   - matter-1-7: the suite, the Go-TH groups and the certification families
+#     of this run once more, with the daemon at Matter 1.7, a preview
+#     (chiptool-1.7.yml, ADR 0039). It runs when they run, shows its results on
+#     the pull request as "Matter 1.7 (preview) / <name>", and is not required:
+#     the gate below does not need it. Everything else in this file is about
+#     the daemon at 1.6.
+#
 # Not a blanket per-PR gate — the runs are slow and the image is large. It
 # runs nightly, on manual dispatch, on the `needs-chiptool` label, and
 # automatically whenever a pull request changes anything but documentation.
@@ -141,7 +150,7 @@ on:
         required: false
         default: ""
       update_fixtures:
-        description: "Rewrite the PICS slices, the chip-cases golden and docs/certifiability.md and upload them as an artifact (a Linux harness run nobody has locally)"
+        description: "Rewrite the PICS slices, the chip-cases golden and docs/certifiability.md, at 1.6 and at 1.7, and upload them as artifacts (a Linux harness run nobody has locally)"
         type: boolean
         required: false
         default: false
@@ -883,6 +892,25 @@ jobs:
             /tmp/families.log
             bin/chip-harness/logs
           if-no-files-found: ignore
+
+  # The daemon at Matter 1.7, a preview: shown on the pull request, never
+  # required. chip-families-gate does not need this job, and no name it reports
+  # is one another job or workflow reads (TestWorkflowPreviewIsNotRequired).
+  matter-1-7:
+    name: Matter 1.7 (preview)
+    needs: changes
+    # When the jobs at 1.6 run. In release shape the pull request builds what
+    # its base commit built, and nothing waits for this verdict.
+    if: |
+      needs.changes.outputs.release_shape != 'true' && (
+        (github.event_name == 'schedule' && needs.changes.outputs.nightly_due == 'true') ||
+        github.event_name == 'workflow_dispatch' ||
+        needs.changes.outputs.full == 'true' ||
+        needs.changes.outputs.code == 'true')
+    uses: ./.github/workflows/chiptool-1.7.yml
+    with:
+      families: ${{ needs.changes.outputs.families }}
+      update_fixtures: ${{ github.event.inputs.update_fixtures == 'true' }}
 
   # A release pull request only: each nested module built with its replace
   # of go-fabric dropped, against the versions its go.mod requires — the

@@ -284,7 +284,10 @@ func startBridgeWith(t *testing.T, bin string, flags map[string]bool, opts bridg
 	if opts.unitTesting {
 		args = append(args, "--unit-testing")
 	}
-	args = append(args, compositionArgs(func(f string) bool { return flags[f] }, daemonVariant)...)
+	if v := runVersion(t); len(versionArgs(v)) > 0 && !flags["matter-version"] {
+		t.Fatalf("the daemon binary has no --matter-version, which a run at Matter %s needs", v)
+	}
+	args = append(args, compositionArgs(func(f string) bool { return flags[f] }, runVersion(t), daemonVariant)...)
 	args = append(args, opts.extraArgs...)
 	// On a host whose LAN interfaces have no IPv6, the MAC-derived SRV
 	// target carries only IPv4 address records, and the image's chip-tool

@@ -15,8 +15,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/parity"
+	"thingfabric.dev/go-fabric/parity/preview"
 )
 
 // The data-model sweep. It has no table of expected clusters: it reads what
@@ -24,7 +24,8 @@ import (
 // attribute a wildcard read returns — and holds each against two
 // authorities: the daemon's own global lists (AttributeList,
 // AcceptedCommandList, GeneratedCommandList, ServerList) and the matter.js
-// schema snapshot this module embeds (parity/schema.json). A cluster added
+// schema snapshot this module embeds (parity/schema.json), at a version in
+// preview with its overlay (parity/preview). A cluster added
 // to the reference daemon is covered the moment it is mounted.
 
 // Global attribute ids (Matter Core §7.13).
@@ -69,7 +70,21 @@ type schemaCluster struct {
 	} `json:"features"`
 }
 
-// loadSchemaClusters decodes the embedded matter.js snapshot.
+// runSnapshot is the snapshot of the run's version.
+func runSnapshot(t *testing.T) []byte {
+	t.Helper()
+	v := string(runVersion(t))
+	if !slices.Contains(preview.Versions(), v) {
+		return parity.SchemaJSON()
+	}
+	data, err := preview.Snapshot(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+// loadSchemaClusters decodes the snapshot of the run's version.
 //
 // A derived cluster (RvcOperationalState from OperationalState, the ModeBase
 // family) carries in the snapshot only what it overrides; an inherited
@@ -84,7 +99,7 @@ func loadSchemaClusters(t *testing.T) map[uint32]*schemaCluster {
 	var snap struct {
 		Clusters []*schemaCluster `json:"clusters"`
 	}
-	if err := json.Unmarshal(parity.SchemaJSON(), &snap); err != nil {
+	if err := json.Unmarshal(runSnapshot(t), &snap); err != nil {
 		t.Fatalf("decode the schema snapshot: %v", err)
 	}
 	out := make(map[uint32]*schemaCluster, len(snap.Clusters))
@@ -123,8 +138,9 @@ func loadSchemaClusters(t *testing.T) map[uint32]*schemaCluster {
 
 // deviceTypeName is the snapshot's name of a DeviceTypeList entry's
 // 32-bit devtype-id, empty when the snapshot has none.
-func deviceTypeName(dt uint32) string {
-	name, _ := versiontest.Profile().DeviceTypeName(datatype.DeviceTypeID(dt))
+func deviceTypeName(tb testing.TB, dt uint32) string {
+	tb.Helper()
+	name, _ := runProfile(tb).DeviceTypeName(datatype.DeviceTypeID(dt))
 	return name
 }
 
@@ -146,7 +162,7 @@ func deviceTypeForbids(t *testing.T, deviceType, cluster uint32) bool {
 				} `json:"requirements"`
 			} `json:"deviceTypes"`
 		}
-		if err := json.Unmarshal(parity.SchemaJSON(), &snap); err != nil {
+		if err := json.Unmarshal(runSnapshot(t), &snap); err != nil {
 			t.Fatalf("decode the schema snapshot: %v", err)
 		}
 		deviceTypeRequirements = map[uint32]map[uint32]string{}
@@ -221,7 +237,7 @@ func testDataModelSweep(t *testing.T, f *fixture) {
 			attrs := wild[epID][cl]
 			t.Run(fmt.Sprintf("ep%d/%s", epID, name), func(t *testing.T) {
 				if spec == nil {
-					t.Fatalf("cluster 0x%04X is in ServerList but not in the matter.js schema", cl)
+					t.Fatalf("cluster 0x%04X is in ServerList but not in the schema", cl)
 				}
 				checkCluster(t, f, epID, spec, attrs)
 			})
@@ -250,19 +266,19 @@ func checkDescriptor(t *testing.T, f *fixture, ep *endpointInfo, wild map[uint32
 	}
 	for dt, rev := range ep.deviceTypes {
 		id := datatype.DeviceTypeID(dt)
-		want, ok := versiontest.Profile().DeviceTypeRevision(id)
+		want, ok := runProfile(t).DeviceTypeRevision(id)
 		if !ok {
-			t.Errorf("device type 0x%04X is not in the matter.js schema", dt)
+			t.Errorf("device type 0x%04X is not in the schema", dt)
 			continue
 		}
 		if rev != want {
 			t.Errorf("device type 0x%04X revision %d, schema says %d", dt, rev, want)
 		}
-		mandatory, _ := versiontest.Profile().DeviceTypeMandatoryServerClusters(id)
+		mandatory, _ := runProfile(t).DeviceTypeMandatoryServerClusters(id)
 		for _, cl := range mandatory {
 			if !ep.has(uint32(cl)) {
-				name, _ := versiontest.Profile().ClusterName(cl)
-				dtName, _ := versiontest.Profile().DeviceTypeName(id)
+				name, _ := runProfile(t).ClusterName(cl)
+				dtName, _ := runProfile(t).DeviceTypeName(id)
 				t.Errorf("device type %s (0x%04X) mandates server cluster %s (0x%04X); ServerList lacks it",
 					dtName, dt, name, cl)
 			}
@@ -276,8 +292,8 @@ func checkDescriptor(t *testing.T, f *fixture, ep *endpointInfo, wild map[uint32
 	for _, cl := range ep.servers {
 		for dt := range ep.deviceTypes {
 			if deviceTypeForbids(t, dt, cl) {
-				name, _ := versiontest.Profile().ClusterName(datatype.ClusterID(cl))
-				dtName := deviceTypeName(dt)
+				name, _ := runProfile(t).ClusterName(datatype.ClusterID(cl))
+				dtName := deviceTypeName(t, dt)
 				t.Errorf("cluster %s (0x%04X) is served, but device type %s (0x%04X) marks it X (disallowed)",
 					name, cl, dtName, dt)
 			}
@@ -406,7 +422,7 @@ func checkCluster(t *testing.T, f *fixture, epID uint16, spec *schemaCluster, wi
 	}
 
 	rev, _ := asInt(wild[attrClusterRevision])
-	if want, ok := versiontest.Profile().ClusterRevision(datatype.ClusterID(spec.ID)); ok && uint16(rev) != want {
+	if want, ok := runProfile(t).ClusterRevision(datatype.ClusterID(spec.ID)); ok && uint16(rev) != want {
 		t.Errorf("ClusterRevision %d, matter.js schema says %d", rev, want)
 	}
 
@@ -448,7 +464,7 @@ func checkCluster(t *testing.T, f *fixture, epID uint16, spec *schemaCluster, wi
 			continue
 		}
 		if attrName(spec, a) == "?" && a < 0xF000 {
-			t.Errorf("AttributeList names 0x%04X, which the matter.js schema does not define for %s", a, spec.Name)
+			t.Errorf("AttributeList names 0x%04X, which the schema does not define for %s", a, spec.Name)
 		}
 	}
 

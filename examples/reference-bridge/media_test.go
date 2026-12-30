@@ -36,7 +36,7 @@ import (
 // startMediaFleet is a fleet with --media on a started node.
 func startMediaFleet(t *testing.T) (f *fleet, player, app *endpoint.Endpoint, br *matterbridge.Bridge) {
 	t.Helper()
-	f = newFleet()
+	f = newFleet(at16)
 	m, err := newDemoMedia(t.Context(), surface.Policies{Version: surface.Matter16}, slog.New(slog.DiscardHandler), true)
 	if err != nil {
 		t.Fatal(err)
@@ -79,7 +79,7 @@ func invokeMounted(t *testing.T, ep *endpoint.Endpoint, clusterID datatype.Clust
 // and 3; without the flag there is neither, and the app pipe's
 // MediaPlaybackState is refused.
 func TestMediaFlag(t *testing.T) {
-	plain := newFleet()
+	plain := newFleet(at16)
 	if err := plain.applyPipeCommand(t.Context(), pipeCommand{Name: "MediaPlaybackState", Operation: "Paused"}); err == nil {
 		t.Error("MediaPlaybackState accepted without --media")
 	}

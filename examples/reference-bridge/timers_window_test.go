@@ -108,7 +108,7 @@ func TestGarageReportsActUnderTheLockThatTookThem(t *testing.T) {
 	g := newDemoGarage("garage")
 	lock := installFifo(&g.mu)
 	g.travel.after, g.calibration.after = travel.after, calibration.after
-	opts := bridged("garage", g.name)
+	opts := bridged(at16, "garage", g.name)
 	opts.Surface = surface.Policies{Version: surface.Matter16, Extensions: surface.NewExtensions(closureRow)}
 	d, err := g.device(t.Context(), opts)
 	if err != nil {

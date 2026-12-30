@@ -284,7 +284,7 @@ func TestOtaHarness_UpdateReportedInPlace(t *testing.T) {
 // (no consent, the random wait), and the applier is the daemon's either way.
 func TestOTAHarnessConfig(t *testing.T) {
 	build := func(a *otaApplier) *node.OTAConfig {
-		cfg := nodeConfig(flags{dbPath: filepath.Join(t.TempDir(), "d.db"), salt: "go-fabric-ref-salt", iterations: 1000},
+		cfg := nodeConfig(flags{dbPath: filepath.Join(t.TempDir(), "d.db"), salt: "go-fabric-ref-salt", iterations: 1000}, at16,
 			20202021, 3840, node.TCPConfig{}, a, nil, slog.New(slog.DiscardHandler))
 		if err := cfg.Validate(); err != nil {
 			t.Fatalf("the daemon's configuration: %v", err)

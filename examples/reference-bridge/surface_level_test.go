@@ -30,7 +30,7 @@ func levelDump(t *testing.T, level string) surface.Report {
 	dir := t.TempDir()
 	f := flags{
 		dbPath: filepath.Join(dir, "daemon.db"), listen: "127.0.0.1:0", label: "level-test", salt: "go-fabric-ref-salt",
-		iterations: 1000, passcode: 20202021, discriminator: 3840, advertise: true, specLevel: level,
+		iterations: 1000, passcode: 20202021, discriminator: 3840, advertise: true, matterVersion: string(defaultVersion), specLevel: level,
 	}
 	var out bytes.Buffer
 	if err := dumpSurface(context.Background(), f, slog.New(slog.DiscardHandler), 20202021, 3840, node.TCPConfig{}, &out); err != nil {
@@ -97,7 +97,7 @@ func servedElements(ep surface.Endpoint) []elementKey {
 // surface is the one without the flag, and no level decision exists.
 func TestDaemonAtEveryLevel(t *testing.T) {
 	plain := levelDump(t, "")
-	for _, l := range daemonLevels() {
+	for _, l := range levelsOf(defaultVersion) {
 		rep := levelDump(t, string(l))
 		if rep.Level != l {
 			t.Fatalf("level %s: report level %q", l, rep.Level)
@@ -180,11 +180,11 @@ func TestSpecLevelsDocIsCurrent(t *testing.T) {
 
 // TestSpecLevelFlag: an unknown level stops the daemon with the list.
 func TestSpecLevelFlag(t *testing.T) {
-	_, err := surfacePolicies(flags{specLevel: "1.5"})
+	_, err := surfacePolicies(flags{matterVersion: "1.6", specLevel: "1.5"})
 	if !errors.Is(err, surface.ErrUnknownLevel) || !strings.Contains(err.Error(), "--spec-level") || !strings.Contains(err.Error(), "1.5.1") {
 		t.Fatalf("--spec-level 1.5: %v", err)
 	}
-	if p, err := surfacePolicies(flags{specLevel: " 1.4.2 "}); err != nil || p.Level != "1.4.2" {
+	if p, err := surfacePolicies(flags{matterVersion: "1.6", specLevel: " 1.4.2 "}); err != nil || p.Level != "1.4.2" {
 		t.Fatalf("--spec-level 1.4.2: %+v, %v", p, err)
 	}
 	if !strings.Contains(levelList(), "1.6.1") {
@@ -209,7 +209,7 @@ func TestNilEndpointSeesATypedNil(t *testing.T) {
 	if !nilEndpoint(ep) || !nilEndpoint(nil) {
 		t.Fatal("nilEndpoint took a typed nil or a nil interface for a device")
 	}
-	sensor, err := device.NewTemperatureSensor(context.Background(), bridged("t", "t"), temperatureDeclaration(thermometerCelsius))
+	sensor, err := device.NewTemperatureSensor(context.Background(), bridged(at16, "t", "t"), temperatureDeclaration(thermometerCelsius))
 	if err != nil {
 		t.Fatal(err)
 	}

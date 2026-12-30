@@ -25,12 +25,12 @@ func TestTermsAndConditionsFlag(t *testing.T) {
 	if tc := termsAndConditions(flags{}); tc != nil {
 		t.Fatalf("no flag: terms %+v, want nil", tc)
 	}
-	p, err := surfacePolicies(flags{})
+	p, err := surfacePolicies(flags{matterVersion: "1.6"})
 	if err != nil || p.Extensions.Has(termsAndConditionsRow) {
 		t.Fatalf("no flag: extensions %v, %v; want no %s", p.Extensions.IDs(), err, termsAndConditionsRow)
 	}
 
-	f := flags{tcRequired: true}
+	f := flags{matterVersion: "1.6", tcRequired: true}
 	tc := termsAndConditions(f)
 	if tc == nil || tc.Version != 1 || tc.Acknowledgements != 1 || tc.UpdateDeadline != nil {
 		t.Fatalf("--tc-required: terms %+v, want version 1, acknowledgements 1, no deadline", tc)
@@ -55,13 +55,13 @@ func TestTermsAndConditionsFlag(t *testing.T) {
 		t.Fatal("the root serves no GeneralCommissioning")
 		return nil
 	}
-	off := testNode(t, newFleet(), filepath.Join(t.TempDir(), "off.db"))
+	off := testNode(t, newFleet(at16), filepath.Join(t.TempDir(), "off.db"))
 	if fm := read(off, spec.AttrFeatureMap); fm != uint32(0) {
 		t.Errorf("without --tc-required: GeneralCommissioning FeatureMap = %v, want 0", fm)
 	}
 	// The devices are composed under the node's policies (compose's
 	// devices.surface).
-	devices := newFleet()
+	devices := newFleet(at16)
 	devices.surface = p
 	on := testNodeWith(t, devices, filepath.Join(t.TempDir(), "on.db"), func(cfg *node.Config) {
 		cfg.Commissioning.TermsAndConditions = termsAndConditions(f)

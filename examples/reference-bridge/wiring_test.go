@@ -40,7 +40,7 @@ import (
 // returns its servers in mount order and their handles.
 func testRootClusters(t *testing.T) (servers []contract.ClusterServer, root *node.RootClusters) {
 	t.Helper()
-	n := testNode(t, newFleet(), filepath.Join(t.TempDir(), "reference-bridge.db"))
+	n := testNode(t, newFleet(at16), filepath.Join(t.TempDir(), "reference-bridge.db"))
 	return n.Root().Servers(), n.Root()
 }
 
@@ -250,7 +250,7 @@ func TestBlindPositionSurvivesARestart(t *testing.T) {
 	restoreBlind(ctx, st, first, slog.Default())
 	persist := first.persist
 	first.persist = func(pos uint16) { persist(pos); saved <- struct{}{} }
-	firstDevice, err := first.device(ctx, part("demo:blind:test"))
+	firstDevice, err := first.device(ctx, part(at16, "demo:blind:test"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,7 +271,7 @@ func TestBlindPositionSurvivesARestart(t *testing.T) {
 	}
 	second := newDemoBlind("blind")
 	restoreBlind(ctx, st, second, slog.Default())
-	secondDevice, err := second.device(ctx, part("demo:blind:test"))
+	secondDevice, err := second.device(ctx, part(at16, "demo:blind:test"))
 	if err != nil {
 		t.Fatal(err)
 	}
