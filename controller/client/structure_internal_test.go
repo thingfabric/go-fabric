@@ -873,7 +873,7 @@ func assertAcyclic(t *testing.T, n *Node) {
 	}
 }
 
-// TestStructureWalksEndOnACycle: visitBelow and erase visit each endpoint
+// TestStructureWalksEndOnACycle: heldBelow and eraseBelow visit each endpoint
 // once even when the children links form a cycle.
 func TestStructureWalksEndOnACycle(t *testing.T) {
 	t.Parallel()
@@ -883,12 +883,11 @@ func TestStructureWalksEndOnACycle(t *testing.T) {
 	defer n.mu.Unlock()
 	root, agg := n.s.endpoints[0], n.s.endpoints[1]
 	agg.children = append(agg.children, root)
-	var visited []uint16
-	n.s.visitBelow(root, func(ep *Endpoint) { visited = append(visited, uint16(ep.number)) })
-	if !slices.Equal(visited, []uint16{1, 2}) {
-		t.Fatalf("visited %v", visited)
+	held := n.s.heldBelow(root, map[datatype.EndpointNumber]bool{1: true, 2: true}, map[*Endpoint]*heldEndpoints{})
+	if held.count != 2 || !slices.Equal(held.first, []datatype.EndpointNumber{1, 2}) {
+		t.Fatalf("held %+v", held)
 	}
-	n.s.erase(agg)
+	n.s.eraseBelow(agg)
 	if len(n.s.endpoints) != 0 {
 		t.Fatalf("endpoints left %d", len(n.s.endpoints))
 	}
