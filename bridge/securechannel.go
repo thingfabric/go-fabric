@@ -4,7 +4,6 @@
 package bridge
 
 import (
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -484,8 +483,8 @@ func (b *Bridge) dispatchSecureChannel(rx inbound, payload []byte) error {
 		// :593-596), and a message whose id the pending reply acknowledges gets
 		// that reply again (:525-533).
 		key := handshakeKeyOf(rx.hdr, rx.proto.ExchangeID)
-		h := sha256.Sum256(payload)
-		replay, overRecord := b.markSigma1Replied(key, h)
+		mark := sigma1MarkOf(payload)
+		replay, overRecord := b.markSigma1Replied(key, mark)
 		if replay {
 			b.logger.Debug("matter.rx.sc.sigma1.replay_dropped",
 				slog.String("src", srcString(rx.src)),
@@ -509,7 +508,7 @@ func (b *Bridge) dispatchSecureChannel(rx inbound, payload []byte) error {
 		if !overRecord {
 			b.holdHandshake(rx.src, key, false)
 		}
-		return b.handleSigma1(rx, payload, h, overRecord)
+		return b.handleSigma1(rx, payload, mark, overRecord)
 	case mrp.SCOpcodeSigma3:
 		return b.dispatchSigma3(rx, payload)
 	case mrp.SCOpcodeSigma2Resume:
@@ -1221,11 +1220,11 @@ func handshakePeerTimingOf(stated *sessionparams.Parameters, rxAt time.Time) *ha
 // another handshake the span joins the record the Sigma1 makes once it began
 // a handshake ([Bridge.sigma1BeganHandshake]). A Sigma1 that began nothing
 // fails the span.
-func (b *Bridge) handleSigma1(rx inbound, payload []byte, hash [32]byte, overRecord bool) error {
+func (b *Bridge) handleSigma1(rx inbound, payload []byte, mark sigma1Mark, overRecord bool) error {
 	m := b.handshakeRequestOf(rx)
 	src, key := m.src, m.key
 	tr := b.beginHandshakeTrace(contract.SpanCASE, "case", contract.SpanEventSigma1)
-	stored := tr != nil && !overRecord && b.sc.setCaseTrace(key, hash, tr)
+	stored := tr != nil && !overRecord && b.sc.setCaseTrace(key, mark, tr)
 	ch := b.resolveCaseHandler(key)
 	tr.beginStep()
 	res, err := caseStepperOf(ch).step(caseAwaitSigma1, payload)
@@ -1258,7 +1257,7 @@ func (b *Bridge) handleSigma1(rx inbound, payload []byte, hash [32]byte, overRec
 	switch {
 	case !begun && overRecord:
 		tr.end(stepErr)
-		b.sigma1BeganNothingOverRecord(key, hash)
+		b.sigma1BeganNothingOverRecord(key, mark)
 		return b.dropHandshakeNotBegun(m.inbound)
 	case !begun:
 		tr.end(stepErr)
@@ -1272,7 +1271,7 @@ func (b *Bridge) handleSigma1(rx inbound, payload []byte, hash [32]byte, overRec
 	if overRecord {
 		b.holdHandshake(src, key, false)
 	}
-	if !b.sigma1BeganHandshake(key, hash, overRecord, res.adapter, connectionOf(src) != nil, tr) {
+	if !b.sigma1BeganHandshake(key, mark, overRecord, res.adapter, connectionOf(src) != nil, tr) {
 		b.endUnrecordedHandshake(key, res.adapter, established)
 		if established {
 			b.endCaseTraceEstablished(tr, res.session)

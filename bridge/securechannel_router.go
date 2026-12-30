@@ -4,6 +4,7 @@
 package bridge
 
 import (
+	"crypto/sha256"
 	"log/slog"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
+	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -172,7 +174,7 @@ func (b *Bridge) paseHandshakeOfAnother(key HandshakeKey) bool {
 }
 
 // markSigma1Replied records that we have produced a Sigma2 reply for
-// `(key, hash)`. Returns true when an earlier Sigma1 arrival of the
+// `(key, mark)`. Returns true when an earlier Sigma1 arrival of the
 // same handshake (initiator and exchange) with the SAME hash was
 // already replied to — caller drops the duplicate. Returns false when
 // the entry is fresh or the previous hash for the handshake differs
@@ -198,20 +200,27 @@ func (b *Bridge) paseHandshakeOfAnother(key HandshakeKey) bool {
 // initiator's Sigma3. The Sigma1 being judged is marked on the record, so
 // its concurrent copies are dropped as those of a first Sigma1 are.
 //
-// A Sigma1 is held once across keys: bytes a record carries — answered, or
-// being judged — under another key are a replay too. A Sigma1 travels in
-// the clear and nothing in it binds it to the header's source node id or
-// exchange id, so without this a node on the link that captured one could
-// send it again under [maxCaseHandshakes] other keys, begin a handshake
-// with each copy and take the place of every handshake in progress, the one
-// it was captured from included. Copies of one initiator's Sigma1 arrive
+// A Sigma1 is held once across keys, by its initiator random: a Sigma1 with
+// the random of one a record carries — answered, or being judged — under
+// another key is a copy too, whatever its other fields say. A Sigma1 travels
+// in the clear, nothing in it binds it to the header's source node id or
+// exchange id, and its destination id covers the random and the fabric's
+// data alone (Matter Core §4.14.2.4), so a copy whose initiator session id
+// differs still addresses this node; without this one Sigma1 could begin
+// [maxCaseHandshakes] handshakes and take the place of every one in
+// progress. An initiator draws a new random for each handshake (matter.js
+// packages/protocol/src/session/case/CaseClient.ts:120 at 2fc8945be,
+// connectedhomeip CASESession.cpp:798-800 at 043d5633), so no handshake of
+// its own meets this. The controller's responder holds it the same way
+// (client/handshake/server.go, claim). Under one key the bytes decide, as
+// above. Copies of one initiator's Sigma1 arrive
 // under its one key (Apple's multicast above) and stay a replay of that
 // key.
-func (b *Bridge) markSigma1Replied(key HandshakeKey, hash [32]byte) (replay, overRecord bool) {
-	return b.sc.markSigma1(key, hash)
+func (b *Bridge) markSigma1Replied(key HandshakeKey, mark sigma1Mark) (replay, overRecord bool) {
+	return b.sc.markSigma1(key, mark)
 }
 
-// sigma1BeganHandshake follows a Sigma1 of hash that began a handshake on
+// sigma1BeganHandshake follows a Sigma1 of mark that began a handshake on
 // key: over the record of another handshake ([Bridge.markSigma1Replied]) its
 // record is made now, replacing that one, whose deadline stops; otherwise
 // [Bridge.markSigma1Replied] made it already. The record takes the adapter
@@ -229,12 +238,12 @@ func (b *Bridge) markSigma1Replied(key HandshakeKey, hash [32]byte) (replay, ove
 //
 // Over the record of another handshake the new record takes t, the
 // Sigma1's span, and the span of the handshake it replaces ends failed.
-func (b *Bridge) sigma1BeganHandshake(key HandshakeKey, hash [32]byte, overRecord bool, adapter *CaseAdapter, overConn bool, t *handshakeTrace) bool {
+func (b *Bridge) sigma1BeganHandshake(key HandshakeKey, mark sigma1Mark, overRecord bool, adapter *CaseAdapter, overConn bool, t *handshakeTrace) bool {
 	d := b.caseSigma3Wait(overConn)
 	if !overConn {
 		d += unsecuredEntryLifetime
 	}
-	held, replaced := b.sc.beganHandshake(b, key, hash, overRecord, adapter, overConn, d, t)
+	held, replaced := b.sc.beganHandshake(b, key, mark, overRecord, adapter, overConn, d, t)
 	replaced.end(errCASEReplaced)
 	return held
 }
@@ -291,11 +300,11 @@ func (b *Bridge) abortFabricHandshakes(fabricIndex datatype.FabricIndex) int {
 	return ended
 }
 
-// sigma1BeganNothingOverRecord follows a Sigma1 of hash that began nothing
+// sigma1BeganNothingOverRecord follows a Sigma1 of mark that began nothing
 // over the record of another handshake: the record stays as it was, without
 // the mark of that Sigma1 ([Bridge.markSigma1Replied]).
-func (b *Bridge) sigma1BeganNothingOverRecord(key HandshakeKey, hash [32]byte) {
-	b.sc.unmarkJudged(key, hash)
+func (b *Bridge) sigma1BeganNothingOverRecord(key HandshakeKey, mark sigma1Mark) {
+	b.sc.unmarkJudged(key, mark)
 }
 
 // boundSigma1Records takes their place from the oldest records past
@@ -313,17 +322,37 @@ func (b *Bridge) boundSigma1Records(key HandshakeKey) {
 	}
 }
 
-// sigma1Record is the router's record of a Sigma1 it answered: the
-// payload's hash, and its place in the order the records were made.
-type sigma1Record struct {
+// sigma1Mark is what the router knows a Sigma1 by: hash, of its whole
+// payload, on its own handshake's key, and once across keys
+// ([Bridge.markSigma1Replied]).
+type sigma1Mark struct {
 	hash [32]byte
+	// once is the initiator random, or the hash for a payload that does
+	// not decode as a Sigma1: that one begins nothing.
+	once [sigma.RandomSize]byte
+}
+
+// sigma1MarkOf returns the mark of a Sigma1's payload.
+func sigma1MarkOf(payload []byte) sigma1Mark {
+	m := sigma1Mark{hash: sha256.Sum256(payload)}
+	m.once = m.hash
+	if s1, err := sigma.UnmarshalSigma1(payload); err == nil {
+		m.once = s1.InitiatorRandom
+	}
+	return m
+}
+
+// sigma1Record is the router's record of a Sigma1 it answered: the
+// Sigma1's mark, and its place in the order the records were made.
+type sigma1Record struct {
+	mark sigma1Mark
 	seq  uint64
 	// completed is set once a Sigma3 completed the handshake
 	// ([Bridge.sigma3Handled]).
 	completed bool
-	// judged is the hash of a Sigma1 of other bytes while it is judged
+	// judged is the mark of a Sigma1 of other bytes while it is judged
 	// over this record ([Bridge.markSigma1Replied]), else nil.
-	judged *[32]byte
+	judged *sigma1Mark
 	// adapter is the [CaseAdapter] the Sigma1 that began the handshake ran
 	// on, as its step took it ([Bridge.sigma1BeganHandshake]); nil for
 	// another handler and while the Sigma1 is judged.
@@ -356,12 +385,12 @@ func oldestSigma1Record(records map[HandshakeKey]sigma1Record, except HandshakeK
 		seq    uint64
 		found  bool
 	)
-	for k, r := range records {
+	for k := range records {
 		if k == except {
 			continue
 		}
-		if !found || r.seq < seq {
-			oldest, seq, found = k, r.seq, true
+		if s := records[k].seq; !found || s < seq {
+			oldest, seq, found = k, s, true
 		}
 	}
 	return oldest, found

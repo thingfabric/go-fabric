@@ -236,7 +236,7 @@ bridge/securechannel.go	09f3fe5c27f5	mirrors behaviour	matter.js	packages/protoc
 bridge/securechannel_bruteforce_test.go	d1dfb0b3a703	mirrors behaviour	matter.js	packages/protocol/src/protocol/DeviceCommissioner.ts	passages	-
 bridge/securechannel_noop_test.go	b78c98863fa9	own	-	-	whole	-
 bridge/securechannel_pase_failure_counting_test.go	f5f4fab1aa72	mirrors behaviour	matter.js	packages/protocol/src/session/pase/PaseServer.ts	passages	-
-bridge/securechannel_router.go	7a5030bcd2bd	mirrors behaviour	matter.js	packages/protocol/src/session/pase/PaseServer.ts	passages	PaseServer.ts: a claim held in a table, where the source keeps one messenger
+bridge/securechannel_router.go	2729ad503e38	mirrors behaviour	matter.js	packages/protocol/src/session/pase/PaseServer.ts	passages	PaseServer.ts: a claim held in a table, where the source keeps one messenger
 bridge/server_notifier_test.go	da1d6391726b	mirrors behaviour	matter.js	packages/node/src/behavior/state/managed/Datasource.ts	whole	-
 bridge/session_activity_test.go	2f111eca785f	mirrors behaviour	matter.js	packages/protocol/src/session/Session.ts	passages	-
 bridge/session_close.go	a9618a86c88e	mirrors behaviour	matter.js	packages/protocol/src/securechannel/SecureChannelProtocol.ts	passages	-

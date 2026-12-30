@@ -541,7 +541,8 @@ func (r *scRouter) records() []sigma1Entry {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	out := make([]sigma1Entry, 0, len(r.sigma1Replied))
-	for key, rec := range r.sigma1Replied {
+	for key := range r.sigma1Replied {
+		rec := r.sigma1Replied[key]
 		out = append(out, sigma1Entry{key, rec})
 	}
 	return out
@@ -553,7 +554,8 @@ func (r *scRouter) pendingWithAdapter() []sigma1Entry {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	var out []sigma1Entry
-	for key, rec := range r.sigma1Replied {
+	for key := range r.sigma1Replied {
+		rec := r.sigma1Replied[key]
 		if !rec.completed && rec.adapter != nil {
 			out = append(out, sigma1Entry{key, rec})
 		}
@@ -561,15 +563,15 @@ func (r *scRouter) pendingWithAdapter() []sigma1Entry {
 	return out
 }
 
-// setCaseTrace gives the record of key, which a Sigma1 of hash made
+// setCaseTrace gives the record of key, which a Sigma1 of mark made
 // ([scRouter.markSigma1]), the handshake's span t, so every end of the
 // record ends it. Reports false, and takes nothing, when the record is gone,
 // another Sigma1's, or has a span already.
-func (r *scRouter) setCaseTrace(key HandshakeKey, hash [32]byte, t *handshakeTrace) bool {
+func (r *scRouter) setCaseTrace(key HandshakeKey, mark sigma1Mark, t *handshakeTrace) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	rec, ok := r.sigma1Replied[key]
-	if !ok || rec.hash != hash || rec.trace != nil {
+	if !ok || rec.mark != mark || rec.trace != nil {
 		return false
 	}
 	rec.trace = t
@@ -577,31 +579,32 @@ func (r *scRouter) setCaseTrace(key HandshakeKey, hash [32]byte, t *handshakeTra
 	return true
 }
 
-// markSigma1 checks a Sigma1 of hash on key against the records and makes
+// markSigma1 checks a Sigma1 of mark on key against the records and makes
 // its record, in one step ([Bridge.markSigma1Replied]).
-func (r *scRouter) markSigma1(key HandshakeKey, hash [32]byte) (replay, overRecord bool) {
+func (r *scRouter) markSigma1(key HandshakeKey, mark sigma1Mark) (replay, overRecord bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	existing, ok := r.sigma1Replied[key]
-	if ok && (existing.hash == hash || (existing.judged != nil && *existing.judged == hash)) {
+	if ok && (existing.mark.hash == mark.hash || (existing.judged != nil && existing.judged.hash == mark.hash)) {
 		return true, false
 	}
-	for k, rec := range r.sigma1Replied {
-		if k != key && (rec.hash == hash || (rec.judged != nil && *rec.judged == hash)) {
+	for k := range r.sigma1Replied {
+		rec := r.sigma1Replied[k]
+		if k != key && (rec.mark.once == mark.once || (rec.judged != nil && rec.judged.once == mark.once)) {
 			return true, false
 		}
 	}
 	if ok {
-		existing.judged = &hash
+		existing.judged = &mark
 		r.sigma1Replied[key] = existing
 		return false, true
 	}
 	r.sigma1Seq++
-	r.sigma1Replied[key] = sigma1Record{hash: hash, seq: r.sigma1Seq}
+	r.sigma1Replied[key] = sigma1Record{mark: mark, seq: r.sigma1Seq}
 	return false, false
 }
 
-// beganHandshake records that a Sigma1 of hash began a handshake on key
+// beganHandshake records that a Sigma1 of mark began a handshake on key
 // ([Bridge.sigma1BeganHandshake]); d is the deadline it arms when the
 // record has none and is not completed. Over the record of another
 // handshake the new record takes t, the Sigma1's span, and the span of the
@@ -609,7 +612,7 @@ func (r *scRouter) markSigma1(key HandshakeKey, hash [32]byte) (replay, overReco
 // the initiator's Success goes over with it, since the one of the handshake
 // before ended when this Sigma1 came ([Bridge.dispatchSecureChannel]) and what
 // waits is this one's. Reports whether a record holds the handshake.
-func (r *scRouter) beganHandshake(h scHost, key HandshakeKey, hash [32]byte, overRecord bool, adapter *CaseAdapter, overConn bool, d time.Duration, t *handshakeTrace) (held bool, replaced *handshakeTrace) {
+func (r *scRouter) beganHandshake(h scHost, key HandshakeKey, mark sigma1Mark, overRecord bool, adapter *CaseAdapter, overConn bool, d time.Duration, t *handshakeTrace) (held bool, replaced *handshakeTrace) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if overRecord {
@@ -617,7 +620,7 @@ func (r *scRouter) beganHandshake(h scHost, key HandshakeKey, hash [32]byte, ove
 		stopSigma1Deadline(&old)
 		replaced = old.trace
 		r.sigma1Seq++
-		r.sigma1Replied[key] = sigma1Record{hash: hash, seq: r.sigma1Seq, trace: t, resume: old.resume}
+		r.sigma1Replied[key] = sigma1Record{mark: mark, seq: r.sigma1Seq, trace: t, resume: old.resume}
 	}
 	rec, ok := r.sigma1Replied[key]
 	if !ok {
@@ -632,12 +635,12 @@ func (r *scRouter) beganHandshake(h scHost, key HandshakeKey, hash [32]byte, ove
 	return true, replaced
 }
 
-// unmarkJudged takes the mark of a Sigma1 of hash that began nothing off
-// key's record ([Bridge.sigma1BeganNothingOverRecord]).
-func (r *scRouter) unmarkJudged(key HandshakeKey, hash [32]byte) {
+// unmarkJudged takes the mark of a Sigma1 that began nothing off key's
+// record ([Bridge.sigma1BeganNothingOverRecord]).
+func (r *scRouter) unmarkJudged(key HandshakeKey, mark sigma1Mark) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if rec, ok := r.sigma1Replied[key]; ok && rec.judged != nil && *rec.judged == hash {
+	if rec, ok := r.sigma1Replied[key]; ok && rec.judged != nil && *rec.judged == mark {
 		rec.judged = nil
 		r.sigma1Replied[key] = rec
 	}
