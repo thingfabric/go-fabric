@@ -5740,7 +5740,7 @@ script/clustergen/testdata/rvcrunmode.go.golden	c4e706c82e57	0
 script/clustergen/testdata/rvcrunmode_server.go.golden	de1175f49f08	0
 script/clustergen/testdata/rvcrunmode_test.go.golden	d8737496f0c5	0
 script/clustergen/versions.go	9c2be69339c4	0
-script/clustergen/versions_test.go	a5afe47c2573	0
+script/clustergen/versions_test.go	603222c6757c	0
 script/coverfloor/floors.go	2ae673c35a2c	0
 script/coverfloor/main.go	ca51b0d6b22f	0
 script/coverfloor/main_test.go	7478f4bf288c	0
