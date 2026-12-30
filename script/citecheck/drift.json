@@ -891,7 +891,7 @@
   },
   {
     "file": "examples/reference-bridge/main.go",
-    "line": 627,
+    "line": 626,
     "citation": "OtaRequestorTestInstance.ts:65",
     "resolved": "support/chip-testing/src/OtaRequestorTestInstance.ts",
     "at": "2fc8945be",

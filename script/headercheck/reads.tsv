@@ -1564,7 +1564,7 @@ examples/reference-bridge/fabric_sync_test.go	0b14fd23a420	own	-	-	whole	-
 examples/reference-bridge/fifo_other.go	2f2aa2b961d6	own	-	-	whole	-
 examples/reference-bridge/fifo_unix.go	c77734f82757	own	-	-	whole	-
 examples/reference-bridge/fifo_unix_test.go	36bbdc8e56cf	own	-	-	whole	-
-examples/reference-bridge/fleet.go	3d3a10f3580f	own	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	whole	the names are the commands the level port demands; every one ends in one function
+examples/reference-bridge/fleet.go	0568d376d9e2	own	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	whole	the names are the commands the level port demands; every one that moves the level ends in one function, and the two stops do nothing
 examples/reference-bridge/fleet_acs.go	4ee937067802	mirrors behaviour	connectedhomeip	examples/all-devices-app/all-devices-common/device/types/ambient-context-sensor/impl/LoggingAmbientContextSensor.cpp	passages	-
 examples/reference-bridge/fleet_appliances.go	f8bfb9a99461	mirrors behaviour	matter.js	support/chip-testing/src/RvcTestInstance.ts	whole	-
 examples/reference-bridge/fleet_cert.go	cb99621ad0b9	own	-	-	whole	-
