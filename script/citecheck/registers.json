@@ -85,6 +85,13 @@
     "error": "ambiguous"
   },
   {
+    "file": "notes/parity/by_design.md",
+    "line": 11321,
+    "citation": "packages/model/src/standard/elements/color-control-cluster.element.ts:32-33",
+    "at": "2fc8945be",
+    "error": "file not found"
+  },
+  {
     "file": "notes/parity/matter_behaviour_findings.md",
     "line": 55,
     "citation": "ValueValidator.ts:392-467",

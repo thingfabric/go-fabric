@@ -36,52 +36,63 @@ type sceneAttr struct {
 	max      uint64
 }
 
-// sceneAttrs are scene-able attributes by cluster.
-type sceneAttrs map[datatype.ClusterID][]sceneAttr
-
-// sceneableAttributes are the attributes with the scene quality ("S") of,
-// in p's version, the clusters whose servers take part in scenes, read from the generated
-// definitions. In matter.js these are the servers that call implementScenes
-// (OnOffServer.ts:62, LevelControlServer.ts:148, ColorControlServer.ts:417
-// at 2fc8945be), and it reads the quality from its model too
-// (ScenesManagementServer.ts:836-839).
-func sceneableAttributes(p *schema.VersionProfile) sceneAttrs {
-	return sceneAttributesOf(onoffdef.Definition(p), lvldef.Definition(p), ccdef.Definition(p))
-}
-
-// sceneAttributesOf reads the scene-able attributes of defs.
-func sceneAttributesOf(defs ...*spec.Cluster) sceneAttrs {
-	out := make(sceneAttrs, len(defs))
-	for _, def := range defs {
-		if def == nil {
-			continue // not in the version
-		}
-		for i := range def.Attributes {
-			if a := &def.Attributes[i]; a.Quality.Scene {
-				out[def.ID] = append(out[def.ID], sceneAttrOf(def, a))
+// sceneableAttributes are the attributes with the scene quality ("S") the
+// cluster has in p's version, read from its definition; none for a cluster
+// the version does not have. matter.js reads the quality from its model too
+// (ScenesManagementServer.ts:836-839 at 2fc8945be).
+func sceneableAttributes(p *schema.VersionProfile, cluster datatype.ClusterID) []sceneAttr {
+	def := spec.DefinitionsOf(p).Cluster(cluster)
+	if def == nil {
+		return nil
+	}
+	var out []sceneAttr
+	for i := range def.Attributes {
+		if a := &def.Attributes[i]; a.Quality.Scene {
+			if sa, ok := sceneAttrOf(a); ok {
+				out = append(out, sa)
 			}
 		}
 	}
 	return out
 }
 
+// takesPart reports whether srv, a server of a cluster with scene-able
+// attributes, takes part in the endpoint's scenes: it recalls a scene's
+// values itself ([SceneValuesApplier]), as in matter.js the servers that call
+// implementScenes do (OnOffServer.ts:62, LevelControlServer.ts:148,
+// ColorControlServer.ts:417 at 2fc8945be), or it is a host's own server of
+// one of the clusters [recallByCommand] drives. No other cluster is named
+// here: one whose definition gives an attribute the quality joins with its
+// server's port.
+func takesPart(srv contract.ClusterServer, cluster datatype.ClusterID) bool {
+	if _, ok := srv.(SceneValuesApplier); ok {
+		return true
+	}
+	switch cluster {
+	case onoffdef.ClusterID, lvldef.ClusterID, ccdef.ClusterID:
+		return true
+	}
+	return false
+}
+
 // sceneAttrOf is a's place in an AttributeValuePairStruct: a boolean and an 8-bit
 // number in ValueUnsigned8, a 16-bit one in ValueUnsigned16, as matter.js
-// maps the types (ScenesManagementServer.ts:114-135 at 2fc8945be); no
-// scene-able attribute has another type. The largest value is the
+// maps the types (ScenesManagementServer.ts:114-135 at 2fc8945be); ok is false
+// for another type, which only a host's own definition can give the quality.
+// The largest value is the
 // constraint's when it is a number, else the type's, less the one a
 // nullable number gives up for its null; a bound named by another attribute
 // ("minLevel to maxLevel") bounds nothing here, as in matter.js's schemas
 // (packages/types/src/common/ModelBounds.ts:89-108, a bound that is no
 // number is none).
-func sceneAttrOf(def *spec.Cluster, a *spec.Attribute) sceneAttr {
-	out := sceneAttr{id: a.ID, nullable: a.Quality.Nullable}
+func sceneAttrOf(a *spec.Attribute) (out sceneAttr, ok bool) {
+	out = sceneAttr{id: a.ID, nullable: a.Quality.Nullable}
 	switch {
 	case a.Type.Kind == spec.KindBool:
 		out.boolean, out.max = true, 1
-		return out
+		return out, true
 	case a.Type.Kind == spec.KindInt || a.Type.Bits != 8 && a.Type.Bits != 16:
-		panic(fmt.Sprintf("core: scene-able attribute %s.%s has the type %s, which no scene value carries", def.Name, a.Name, a.Type.Name))
+		return sceneAttr{}, false
 	case a.Type.Bits == 16:
 		out.wide = true
 	}
@@ -92,7 +103,7 @@ func sceneAttrOf(def *spec.Cluster, a *spec.Attribute) sceneAttr {
 	if a.Constraint.Max.IsInt() {
 		out.max = min(out.max, uint64(a.Constraint.Max.Int)) //nolint:gosec // an unsigned type's bound
 	}
-	return out
+	return out, true
 }
 
 // valueOf is what the pair p carries for the attribute; false unless p has
@@ -146,7 +157,8 @@ type sceneSibling struct {
 	attrs   []sceneAttr
 }
 
-// sceneSiblings returns the endpoint's servers with the scene-able
+// sceneSiblings returns the endpoint's servers that take part in scenes
+// ([takesPart]) with the scene-able
 // attributes they serve (matter.js implementScenes registers only
 // attributes present on the endpoint), in the endpoint's order.
 func (s *ScenesManagement) sceneSiblings() []sceneSibling {
@@ -156,7 +168,10 @@ func (s *ScenesManagement) sceneSiblings() []sceneSibling {
 	var out []sceneSibling
 	for _, srv := range s.cfg.Siblings() {
 		d := srv.MatterDescribe()
-		attrs := slices.DeleteFunc(slices.Clone(s.sceneable[d.ID]), func(a sceneAttr) bool {
+		if !takesPart(srv, d.ID) {
+			continue
+		}
+		attrs := slices.DeleteFunc(sceneableAttributes(s.cfg.Version, d.ID), func(a sceneAttr) bool {
 			return !slices.Contains(d.Attributes, a.id)
 		})
 		if len(attrs) > 0 {
@@ -250,9 +265,10 @@ func (s *ScenesManagement) encodeExtensionFieldSets(values []SceneClusterValues)
 	out := []scenesdef.ExtensionFieldSetStruct{}
 	for _, cv := range values {
 		set := scenesdef.ExtensionFieldSetStruct{ClusterId: cv.ClusterID}
+		attrs := sceneableAttributes(s.cfg.Version, cv.ClusterID)
 		for _, v := range cv.Values {
-			if a, ok := s.sceneable.attr(cv.ClusterID, v.AttributeID); ok {
-				set.AttributeValueList = append(set.AttributeValueList, a.pairOf(v))
+			if i := slices.IndexFunc(attrs, func(a sceneAttr) bool { return a.id == v.AttributeID }); i >= 0 {
+				set.AttributeValueList = append(set.AttributeValueList, attrs[i].pairOf(v))
 			}
 		}
 		if len(set.AttributeValueList) > 0 {
@@ -260,16 +276,6 @@ func (s *ScenesManagement) encodeExtensionFieldSets(values []SceneClusterValues)
 		}
 	}
 	return out
-}
-
-// attr is the scene-able attribute attrID of the cluster.
-func (s sceneAttrs) attr(clusterID datatype.ClusterID, attrID datatype.AttributeID) (sceneAttr, bool) {
-	for _, a := range s[clusterID] {
-		if a.id == attrID {
-			return a, true
-		}
-	}
-	return sceneAttr{}, false
 }
 
 // captureValues is matter.js #collectSceneAttributeValues: the current
@@ -339,7 +345,9 @@ func sceneNumber(raw any) (n uint64, null, ok bool) {
 // non-null values by attribute id (matter.js passes them as a struct and
 // each apply function tests `typeof value === "number"`); transitionMs is
 // the scene's transition in milliseconds. light.ColorControlServer,
-// levelcontrol.Server and onoff.Server implement it.
+// levelcontrol.Server, onoff.Server and modeselect.Server implement it. A
+// server with it takes part in scenes with the attributes its definition, at
+// the endpoint's version, gives the scene quality.
 //
 // The error is the apply's failure — matter.js's applyFunc returns a
 // promise that can reject (Mirrors matter.js packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:908-911
@@ -356,8 +364,8 @@ type SceneValuesApplier interface {
 // ColorControlServer only past the ExecuteIfOff gate.
 // MatterInvalidatesScenes reports whether it does so now; the endpoint
 // then leaves the invalidation after that server's commands to it.
-// onoff.Server, levelcontrol.Server and light.ColorControlServer implement
-// it.
+// onoff.Server, levelcontrol.Server, light.ColorControlServer and
+// modeselect.Server implement it.
 type SceneInvalidator interface {
 	MatterInvalidatesScenes() bool
 }
@@ -397,6 +405,7 @@ func (s *ScenesManagement) applyValues(ctx context.Context, values []SceneCluste
 	for _, srv := range s.cfg.Siblings() {
 		servers[srv.MatterDescribe().ID] = srv
 	}
+	values = s.sceneableValues(values)
 	joined, refused := recallOnAtLevel(ctx, servers, values, transitionMs)
 	if refused != nil {
 		s.cfg.State.logger().WarnContext(ctx, "scenes: the device refused to switch on at the recalled level", "err", refused)
@@ -415,6 +424,22 @@ func (s *ScenesManagement) applyValues(ctx context.Context, values []SceneCluste
 			s.cfg.State.logger().WarnContext(ctx, "scenes: a cluster refused the recalled scene values", "cluster", cv.ClusterID, "err", err)
 		}
 	}
+}
+
+// sceneableValues is values without what is no scene-able attribute at the
+// server's version: a table a node of another version stored may hold more.
+func (s *ScenesManagement) sceneableValues(values []SceneClusterValues) []SceneClusterValues {
+	out := make([]SceneClusterValues, 0, len(values))
+	for _, cv := range values {
+		attrs := sceneableAttributes(s.cfg.Version, cv.ClusterID)
+		cv.Values = slices.DeleteFunc(slices.Clone(cv.Values), func(v SceneAttributeValue) bool {
+			return !slices.ContainsFunc(attrs, func(a sceneAttr) bool { return a.id == v.AttributeID })
+		})
+		if len(cv.Values) > 0 {
+			out = append(out, cv)
+		}
+	}
+	return out
 }
 
 // recallOnAtLevel is [onoffseam.RecallOn] for a recall at once of a scene
@@ -438,7 +463,8 @@ func recallOnAtLevel(ctx context.Context, servers map[datatype.ClusterID]contrac
 // recallByCommand recalls values, a scene's non-null ones, on a host's own
 // server that has no [SceneValuesApplier]: OnOff On or Off,
 // LevelControl MoveToLevel, ColorControl MoveToColorTemperature or
-// MoveToHueAndSaturation for the stored color mode, each with ExecuteIfOff.
+// MoveToHueAndSaturation for the stored color mode, with CurrentHue where the
+// scene has it, each with ExecuteIfOff.
 // A refused command changes nothing. It is this module's own: matter.js
 // ignores the values of a cluster without an apply function and logs it
 // (ScenesManagementServer.ts:912-915 at 2fc8945be;
@@ -479,10 +505,14 @@ func recallByCommand(ctx context.Context, srv contract.ClusterServer, cluster da
 			return
 		}
 		hue, okH := values[ccdef.AttrEnhancedCurrentHue]
+		hue >>= 8
+		if short, ok := values[ccdef.AttrCurrentHue]; ok && inMode(ccdef.EnhancedColorModeCurrentHueAndCurrentSaturation) {
+			hue, okH = short, true
+		}
 		sat, okS := values[ccdef.AttrCurrentSaturation]
 		if okH && okS && inMode(ccdef.EnhancedColorModeCurrentHueAndCurrentSaturation, ccdef.EnhancedColorModeEnhancedCurrentHueAndCurrentSaturation) {
 			_, _ = srv.MatterInvoke(ctx, ccdef.CmdMoveToHueAndSaturation, ccdef.MoveToHueAndSaturationRequest{
-				Hue: uint8(hue >> 8), Saturation: uint8(sat), TransitionTime: tenths, //nolint:gosec // bounded
+				Hue: uint8(hue), Saturation: uint8(sat), TransitionTime: tenths, //nolint:gosec // bounded
 				OptionsMask: executeIfOff, OptionsOverride: executeIfOff,
 			})
 		}

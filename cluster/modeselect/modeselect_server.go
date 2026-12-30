@@ -22,6 +22,7 @@ package modeselect
 import (
 	"context"
 	"fmt"
+	"sync/atomic"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	msdef "thingfabric.dev/go-fabric/cluster/spec/modeselect"
@@ -65,6 +66,9 @@ type Server struct {
 	// the ModeSource through [modeSource] and carries the typed server's
 	// command path ([specserver.InvokeHeld]).
 	held specserver.SelfHeld
+	// scenes is the endpoint's ScenesManagement ([Server.SetScenes]), nil
+	// without one.
+	scenes atomic.Pointer[scenesRef]
 }
 
 // Compile-time assertions.
@@ -264,9 +268,14 @@ func (s *Server) changeToMode(ctx context.Context, fields any) (any, error) {
 	if !s.isSupported(ctx, req.NewMode) {
 		return nil, spec.Errorf(contract.StatusInvalidCommand, "modeselect: mode %d provided in NewMode is not supported", req.NewMode)
 	}
+	sc := s.scenesPort()
+	ends := sc != nil && s.src.CurrentMode(ctx) != req.NewMode
 	if err := s.src.ChangeToMode(ctx, req.NewMode); err != nil {
 		// The device refused: nothing a subscriber caches has changed.
 		return nil, fmt.Errorf("modeselect: ChangeToMode: %w", err)
+	}
+	if ends {
+		sc.MakeAllFabricSceneInfoEntriesInvalid()
 	}
 	// The server keeps no DataVersion and reports nothing itself: the
 	// host's notifier reports CurrentMode ([Server.OnMatterValueChanged]),

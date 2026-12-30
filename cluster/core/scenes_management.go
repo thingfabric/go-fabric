@@ -733,10 +733,7 @@ type ScenesManagement struct {
 	// inst is the definition of the version the server is built at, bound to
 	// what it serves.
 	inst *specserver.Elements
-	// sceneable are the scene-able attributes of the version.
-	sceneable sceneAttrs
-
-	cfg ScenesConfig
+	cfg  ScenesConfig
 }
 
 // NewScenesManagement returns the server; cfg.State is required.
@@ -751,7 +748,7 @@ func NewScenesManagement(cfg ScenesConfig) (*ScenesManagement, error) {
 	if cfg.State == nil {
 		return nil, errors.New("core: ScenesManagement: state is required")
 	}
-	return &ScenesManagement{inst: inst, sceneable: sceneableAttributes(cfg.Version), cfg: cfg}, nil
+	return &ScenesManagement{inst: inst, cfg: cfg}, nil
 }
 
 var (

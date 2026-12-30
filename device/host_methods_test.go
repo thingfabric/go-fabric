@@ -250,7 +250,7 @@ var hostCases = map[uint32]hostCase{
 	uint32(h_content.ClusterID):  {kit: kitOf[*media.ContentControlServer](), covered: []string{"EmitEnteringBlockContentTimeWindow", "EmitRemainingScreenTimeExpired"}},
 	uint32(h_pump.ClusterID):     {kit: kitOf[*pump.Server](), covered: []string{"Endpoint", "SupportsControlMode", "SupportsOperationMode"}},
 	uint32(h_valve.ClusterID):    {kit: kitOf[*valve.Server](), covered: []string{"AttachMatterTime", "FeatureMap", "RequiresMatterTime"}},
-	uint32(h_ms.ClusterID):       {kit: kitOf[*modeselect.Server]()},
+	uint32(h_ms.ClusterID):       {kit: kitOf[*modeselect.Server](), covered: []string{"SetScenes"}},
 	uint32(h_sa.ClusterID): {kit: kitOf[*servicearea.Server](), host: hostOf[h_sa.Host](wrapseam.Wrap[h_sa.Server, *h_sa.Server]), covered: []string{
 		"SetCurrentArea", "SetEstimatedEndTime", "SetProgress", "SetSelectedAreas", "SetSupportedAreas", "SetSupportedMaps",
 	}},

@@ -39,8 +39,8 @@ Line citations whose sentence names a matter.js commit other than the pin are ch
 | … checked at another matter.js commit | 3 |
 | … with a hard error at the commit it was checked at | 1 |
 | A bare line part after a .ts citation or after no file (read by paragraph, below) | 3187 |
-| A chip citation (a chip source named in a Go file whose sentence beside one names chip or connectedhomeip; a file of this repository excepted) | 4354 |
-| … naming a commit that is no matter.js commit | 1875 |
+| A chip citation (a chip source named in a Go file whose sentence beside one names chip or connectedhomeip; a file of this repository excepted) | 4357 |
+| … naming a commit that is no matter.js commit | 1878 |
 | … at a commit other than the harness commit `043d5633` (Makefile CHIP_TEST_IMAGE_COMMIT) | 22 |
 
 | chip commit | chip citations |
@@ -58,7 +58,7 @@ Read by paragraph: each means the file named last before it, at its sentence's c
 
 | Metric | Count |
 |---|---|
-| Bare line parts in Go files that cite a source | 4794 |
+| Bare line parts in Go files that cite a source | 4798 |
 | … after a file of another language or tree (not checked) | 37 |
 | … no file named before it in the paragraph | 0 |
 | … file not found or ambiguous | 0 |
@@ -74,14 +74,14 @@ Resolved in `CHIP_ROOT` at `043d5633` (Makefile CHIP_TEST_IMAGE_COMMIT); hard er
 | Bound by the file, dropped: no file of the tree, nor named in a chip sentence of the Go file, at no chip commit of the Go file | 46 |
 | Named in a chip sentence, dropped: a file of this repository, none of the tree | 21 |
 | Not checked: naming another chip commit | 22 |
-| Checked at the harness commit | 4332 |
-| … resolved: exact path | 1128 |
-| … resolved: unique suffix | 96 |
+| Checked at the harness commit | 4335 |
+| … resolved: exact path | 1130 |
+| … resolved: unique suffix | 97 |
 | … resolved: unique basename | 2909 |
 | … resolved: a name the Go file or its package defines | 0 |
 | … resolved: named in full elsewhere in the Go file | 181 |
 | … naming no line (resolution only) | 603 |
-| … drift-checked (the sentence names a name the file contains) | 1998 |
+| … drift-checked (the sentence names a name the file contains) | 2000 |
 | … file not found | 11 |
 | … ambiguous | 7 |
 | … line beyond end of file | 0 |
