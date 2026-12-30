@@ -9702,6 +9702,10 @@ records the cache admits. Pinned by `client/discovery:TestNames_CachedRecordsAre
 limit is in `docs/guides/limits.md`. Register row above; the row closes
 when matter.js bounds the names it collects.
 
+### BD-Matter-DnssdUnencodableNames — a DNS-SD record whose name or target goes into no query is left out
+
+A label may contain dots, and both stacks read a name as its labels joined with dots (`decodeQName`, `packages/general/src/codec/DnsCodec.ts:319-321` at `2fc8945be`; `trimName`, `mdns/query_conn.go`). A label with two dots in a row, or one at its start, so becomes an empty label when the name is written again. matter.js writes it as a zero length (`encodeQName`, `:509-521`), which ends the name there, so its receiver reads the rest of the name as the fields after it. Go's DNS library refuses to write it. Here `mdns.ParseDNSMessage` leaves out a question or a record with such a name or target, each for itself, so it never enters the DNS-SD cache, and `mdns.PackDNSQueries` leaves out what a caller names so and tells of a question. Who reaches it: an instance or a host whose label has two dots in a row or begins with one is not found; a label with single dots is read as before. Reason: a name that is held is asked for and listed as a known answer, and no message can say it, so it must not decide whether the other questions of a query go out. Pinned by `mdns:TestParseDNSMessage_LeavesOutWhatNoQueryCarries`, `mdns:TestPackDNSQueries_LeavesOutWhatDoesNotEncode`, `mdns:FuzzParseDNSMessage` and `client/discovery:TestNames_ASearchGoesOnBesideATargetNoQueryCarries`. Retires when names keep their labels in the cache.
+
 Past the record bound the cache evicts the records of names no operational resolution observes first; a per-name bound is a later decision. A flood of records that names the observed service or its target is among the observed names and can still evict them. Pinned by `client/discovery:TestNames_FloodEvictsUnresolvedNamesFirst`.
 
 ### BD-Matter-Controller-HostDiscoveriesBounded — a service resolution runs at most four host discoveries at once

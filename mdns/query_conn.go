@@ -5,6 +5,7 @@ package mdns
 
 import (
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/netip"
@@ -146,7 +147,9 @@ type DNSMessage struct {
 
 // ParseDNSMessage decodes msg. A peer's bad record value costs that record
 // only, since its length says where the next one starts; anything else that
-// does not parse fails the message.
+// does not parse fails the message. A question or a record with a name or a
+// target that goes into no query ([encodable]) is left out as well: every name
+// it returns is one [PackDNSQuery] takes.
 // Mirrors matter.js packages/general/src/codec/DnsCodec.ts:265-289 at
 // 2fc8945be (decodeRecord) and DnsCodec.ts:216-253 (decode, undefined on
 // failure).
@@ -165,7 +168,9 @@ func ParseDNSMessage(msg []byte) (DNSMessage, error) {
 		Additional:  recordsOf(m.Extra),
 	}
 	for _, q := range m.Question {
-		out.Questions = append(out.Questions, DNSQuestion{Name: trimName(q.Name), Type: DNSType(q.Qtype)})
+		if name := trimName(q.Name); encodable(name) {
+			out.Questions = append(out.Questions, DNSQuestion{Name: name, Type: DNSType(q.Qtype)})
+		}
 	}
 	return out, nil
 }
@@ -248,6 +253,11 @@ const MaxMessageSize = 1232
 // the truncated flag on all but the last (RFC 6762 §7.2). Too many questions
 // make several queries, and these go without known answers, as an answer could
 // not be matched to its query any more.
+//
+// A name that does not encode takes no other with it: a known answer with one
+// is left out, which costs an answer the asker has, and so is a question, which
+// the error names. The messages returned beside that error ask the other
+// questions; there is none when no question is left.
 // Mirrors matter.js packages/general/src/net/dns-sd/MdnsSocket.ts:140-249 at
 // 2fc8945be (send) and MdnsSocket.ts:255-285 (#splitQueries).
 func PackDNSQueries(questions []DNSQuestion, knownAnswers []DNSRecord) ([][]byte, error) {
@@ -264,9 +274,17 @@ func PackDNSQueries(questions []DNSQuestion, knownAnswers []DNSRecord) ([][]byte
 		return out, nil
 	}
 	const header = 12
+	var leftOut error
 	qs := make([]dns.Question, 0, len(questions))
 	for _, q := range questions {
+		if !encodable(q.Name) {
+			leftOut = errors.Join(leftOut, fmt.Errorf("mdns: the question %q %s does not encode", q.Name, q.Type))
+			continue
+		}
 		qs = append(qs, dns.Question{Name: fqdnOf(q.Name), Qtype: uint16(q.Type), Qclass: dns.ClassINET})
+	}
+	if len(qs) == 0 && leftOut != nil {
+		return nil, leftOut
 	}
 	var chunks [][]dns.Question
 	cur := make([]dns.Question, 0, len(qs))
@@ -290,13 +308,13 @@ func PackDNSQueries(questions []DNSQuestion, knownAnswers []DNSRecord) ([][]byte
 			}
 			out = append(out, b)
 		}
-		return out, nil
+		return out, leftOut
 	}
 	m := msgOf(chunks[0], nil, false)
 	size = m.Len()
 	for _, r := range knownAnswers {
 		rr := rrOf(r)
-		if rr == nil {
+		if rr == nil || !r.encodable() {
 			continue
 		}
 		n := msgOf(nil, []dns.RR{rr}, false).Len() - header
@@ -317,7 +335,7 @@ func PackDNSQueries(questions []DNSQuestion, knownAnswers []DNSRecord) ([][]byte
 	if err != nil {
 		return nil, err
 	}
-	return append(out, b), nil
+	return append(out, b), leftOut
 }
 
 func recordsOf(rrs []dns.RR) []DNSRecord {
@@ -352,7 +370,9 @@ func recordsOf(rrs []dns.RR) []DNSRecord {
 				rec.TXT = append(rec.TXT, unescapeText(s))
 			}
 		}
-		out = append(out, rec)
+		if rec.encodable() {
+			out = append(out, rec)
+		}
 	}
 	return out
 }
@@ -403,6 +423,27 @@ func trimName(name string) string {
 // fqdnOf is the inverse of trimName for the names a query carries.
 func fqdnOf(name string) string {
 	return dns.Fqdn(string(escapeName(name)))
+}
+
+// encodable reports whether name goes into a message. A name read from one is
+// its labels joined with dots, so a label with dots of its own can leave an
+// empty label behind ("a..b"), which no name has but at its end. matter.js
+// writes such a label as a zero length (packages/general/src/codec/
+// DnsCodec.ts:509-521 at 2fc8945be, encodeQName), which ends the name there
+// and leaves the rest of it to be read as something else
+// (notes/parity/by_design.md BD-Matter-DnssdUnencodableNames).
+func encodable(name string) bool {
+	var wire [maxWireName]byte
+	_, err := dns.PackDomainName(fqdnOf(name), wire[:], 0, nil, false)
+	return err == nil
+}
+
+// maxWireName is the longest a name is on the wire (RFC 1035 §3.1).
+const maxWireName = 255
+
+// encodable reports whether the names of r go into a message.
+func (r DNSRecord) encodable() bool {
+	return encodable(r.Name) && encodable(r.PTR) && encodable(r.SRV.Target)
 }
 
 // unescapeText reverses miekg/dns's presentation escapes (`\"`, `\\`,
