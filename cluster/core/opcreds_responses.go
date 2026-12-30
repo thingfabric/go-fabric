@@ -71,6 +71,9 @@ func (o *OperationalCredentials) failNOC(ctx context.Context, status opcredsdef.
 // length the definition of the server's version bounds it to.
 func (o *OperationalCredentials) fitted(resp any) any {
 	r, ok := resp.(opcredsdef.NocResponse)
+	if p, isPointer := resp.(*opcredsdef.NocResponse); isPointer && p != nil {
+		r, ok = *p, true
+	}
 	if ok && r.DebugText != nil {
 		r.DebugText = debugText(cutText(*r.DebugText, o.debugTextMax))
 		return r
