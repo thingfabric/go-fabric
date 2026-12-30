@@ -2480,8 +2480,8 @@ cluster/spec/spectest/spectest.go	4e31c2ed9648	0
 cluster/spec/spectest/spectest_test.go	41ef38ff934c	0
 cluster/spec/spectest/state.go	e01db586ae10	0
 cluster/spec/spectest/state_test.go	9ac9ebe6edcc	0
-cluster/spec/spectest/values.go	3283cf70cbff	0
-cluster/spec/spectest/values_test.go	874011db282a	0
+cluster/spec/spectest/values.go	c23c9389b857	0
+cluster/spec/spectest/values_test.go	1f252c80f829	0
 cluster/spec/status.go	5d510d8faff6	0
 cluster/spec/stored.go	0323435d5029	0
 cluster/spec/stored_export_test.go	e6cdc625da37	0
@@ -3919,8 +3919,8 @@ device/typed_coverage_test.go	104b184cd5ed	0
 device/typed_test.go	63cdc4dfd5e5	0
 device/types.go	ce75c00f7b7b	0
 device/types_gen.go	00e5f08a9fcd	0
-device/types_gen_test.go	d4e8c16eb98f	0
-device/types_version_internal_test.go	1a479bcc8997	0
+device/types_gen_test.go	63ee5c4f0ef9	0
+device/types_version_internal_test.go	c878a2bc5c5b	0
 device/unimplemented_commands_test.go	b601e723123a	0
 device/validated_elements_parity_matterjs_test.go	a599e6cf94c3	0
 device/video_doorbell_gen.go	687d8890da30	0
@@ -5011,7 +5011,7 @@ internal/versiondef/versiondef.go	13f8de5eae05	0
 internal/versiondef/versiondef_test.go	8812d7202c0c	0
 internal/versionseam/versionseam.go	d8f44b41f84f	0
 internal/versiontest/versiontest.go	98f2de459e68	0
-internal/versiontest/versiontest_test.go	0bc46a3d6e4b	0
+internal/versiontest/versiontest_test.go	7aca10aae219	0
 internal/vocabseam/vocabseam.go	f076723656af	0
 internal/wrapseam/wrapseam.go	6b4f508bfd1d	0
 internal/wrapseam/wrapseam_test.go	26f8f762f554	0
@@ -5587,7 +5587,7 @@ schema/timed.go	db9e2e21b3cb	0
 schema/timed_gen.go	acce22924a61	0
 schema/timed_snapshot_test.go	ce25cc4ed666	0
 schema/timed_test.go	f4f339c73ed0	0
-schema/version_nearest_internal_test.go	6ed6cf0caaee	0
+schema/version_nearest_internal_test.go	6eeba53f3462	0
 schema/version_profile.go	bd247a24a6a1	0
 schema/version_profile_test.go	dac26bec61b7	0
 schema/version_profiles_gen.go	cfd39323e047	0
@@ -5670,7 +5670,7 @@ script/clustergen/custom_test.go	504ffb0169cf	0
 script/clustergen/declare.go	4ae1e2cc2275	0
 script/clustergen/default_value_parity_matterjs_test.go	d5508bc48bbf	0
 script/clustergen/format.go	4cd7716064df	0
-script/clustergen/gen.go	23744191cc95	0
+script/clustergen/gen.go	f8ae146c53b2	0
 script/clustergen/gen_errors_test.go	3d4803160f77	0
 script/clustergen/gen_test.go	ca399221a17d	0
 script/clustergen/hosts.go	e9df466cf831	0
@@ -5709,7 +5709,7 @@ script/clustergen/testdata/rvcrunmode.go.golden	c4e706c82e57	0
 script/clustergen/testdata/rvcrunmode_server.go.golden	de1175f49f08	0
 script/clustergen/testdata/rvcrunmode_test.go.golden	d8737496f0c5	0
 script/clustergen/versions.go	07c60a12ba36	0
-script/clustergen/versions_test.go	08fc5400b694	0
+script/clustergen/versions_test.go	a5afe47c2573	0
 script/coverfloor/floors.go	2ae673c35a2c	0
 script/coverfloor/main.go	ca51b0d6b22f	0
 script/coverfloor/main_test.go	7478f4bf288c	0
@@ -5723,7 +5723,7 @@ script/devicegen/conformance.go	89c86c8f7f7b	0
 script/devicegen/coverage_test.go	1dc70f1f6098	0
 script/devicegen/devicetypes.go	cdaa4bbe3853	0
 script/devicegen/docs.go	935cc7bedb36	0
-script/devicegen/gen.go	38fc180801ba	0
+script/devicegen/gen.go	c9e27bdc4199	0
 script/devicegen/gen_test.go	275e1c7911af	0
 script/devicegen/hostserver.go	c8e77721fb78	0
 script/devicegen/main.go	3c84639978b0	0
