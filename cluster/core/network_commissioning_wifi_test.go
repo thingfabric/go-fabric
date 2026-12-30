@@ -23,12 +23,14 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
+	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -312,6 +314,55 @@ func TestWiFiInterfaceEnabledSwitchesTheInterface(t *testing.T) {
 	}
 	if got, want := d.switched(), []bool{false, false, false, true}; !slices.Equal(got, want) {
 		t.Errorf("switches %v, want %v", got, want)
+	}
+}
+
+// TestAddOrUpdateWiFiNetworkWithAnIdentity: at 1.7 a request with a
+// NetworkIdentity, a network with per-device credentials, answers
+// INVALID_COMMAND after the fail-safe's and the SSID's check and before the
+// credentials' and stages nothing (NetworkCommissioningCluster.cpp:380-398);
+// ClientIdentifier and PossessionNonce alone change nothing. The decoder of 1.6
+// knows none of the three, so the same bytes stage the network.
+func TestAddOrUpdateWiFiNetworkWithAnIdentity(t *testing.T) {
+	t.Parallel()
+	id, client, nonce := make([]byte, 100), make([]byte, 20), make([]byte, 32)
+	identity := netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("lab"), NetworkIdentity: &id, ClientIdentifier: &client, PossessionNonce: &nonce}
+	noSSID, badCredentials, others := identity, identity, identity
+	noSSID.Ssid = nil
+	badCredentials.Credentials = []byte("1234")
+	others.NetworkIdentity = nil
+	const ok = contract.StatusSuccess
+	for _, tc := range []struct {
+		name      string
+		req       netcommdef.AddOrUpdateWiFiNetworkRequest
+		unarmed   bool
+		now, next contract.Status
+	}{
+		{name: "identity", req: identity, now: ok, next: contract.StatusInvalidCommand},
+		{name: "identity without a fail-safe", req: identity, unarmed: true, now: contract.StatusFailsafeRequired, next: contract.StatusFailsafeRequired},
+		{name: "identity without an SSID", req: noSSID, now: contract.StatusConstraintError, next: contract.StatusConstraintError},
+		{name: "identity with bad credentials", req: badCredentials, now: contract.StatusConstraintError, next: contract.StatusInvalidCommand},
+		{name: "no identity", req: others, now: ok, next: ok},
+	} {
+		for p, want := range map[*schema.VersionProfile]contract.Status{versiontest.Profile(): tc.now, versiontest.NextProfile(): tc.next} {
+			w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Version: p, Driver: &simDriver{}, Clock: clocktest.New(time.Unix(0, 0))},
+				func() (datatype.FabricIndex, bool) { return 0, !tc.unarmed }, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			req, err := netcommdef.Definition(p).Command(netcommdef.CmdAddOrUpdateWiFiNetwork, spec.Request).Decode(spectest.Decode(t, spectest.Encode(t, tc.req)))
+			if err != nil {
+				t.Fatalf("%s at %s: %v", tc.name, p.Line(), err)
+			}
+			got := ok
+			ctx := contract.WithSubject(t.Context(), contract.Subject{AuthMode: datatype.AuthModePASE})
+			if _, err := w.MatterInvoke(ctx, netcommdef.CmdAddOrUpdateWiFiNetwork, req); err != nil {
+				got = wifiStatusOf(t, err)
+			}
+			if got != want || (len(w.networks) != 0) != (want == ok) {
+				t.Errorf("%s at %s: %v with %d networks, want %v", tc.name, p.Line(), got, len(w.networks), want)
+			}
+		}
 	}
 }
 

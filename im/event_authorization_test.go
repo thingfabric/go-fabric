@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -137,6 +138,24 @@ func TestAuthorizeEventReports_PlainEventReturnedToAuthorized(t *testing.T) {
 	got := AuthorizeEventReports(context.Background(), auth, []EventReport{plainEventReport()})
 	if len(got) != 1 {
 		t.Fatalf("plain event to View subject: want 1, got %d", len(got))
+	}
+}
+
+// TestAuthorizeEventReports_ForeignEventDropped: a record of an event only
+// another Matter version has — a log filled at 1.7 and read at 1.6 — goes to
+// nobody, whatever the session; at its own version it does.
+func TestAuthorizeEventReports_ForeignEventDropped(t *testing.T) {
+	t.Parallel()
+	const energyManagement, rangeAdjustStart = 0x0098, 4
+	foreign := plainEventReport()
+	foreign.Path.Cluster, foreign.Path.Event = energyManagement, rangeAdjustStart
+	for p, want := range map[*schema.VersionProfile]int{versiontest.Profile(): 1, versiontest.NextProfile(): 2} {
+		for _, mode := range []datatype.AuthMode{datatype.AuthModePASE, datatype.AuthModeCASE} {
+			auth := EventReadAuthorizer{Version: p, Checker: fakeEventACL{allowFabric: 1, maxPriv: 5}, Subject: contract.Subject{AuthMode: mode, Fabric: 1}}
+			if got := AuthorizeEventReports(t.Context(), auth, []EventReport{foreign, plainEventReport()}); len(got) != want {
+				t.Errorf("at %s, auth mode %v: %d events, want %d", p.Line(), mode, len(got), want)
+			}
+		}
 	}
 }
 

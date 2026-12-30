@@ -88,7 +88,9 @@ type ClusterDescription struct {
 	// Operate to write and to invoke. A value must be a requirement level
 	// ([datatype.Privilege.IsRequirement]): ProxyView, 0 or a value above
 	// Administer refuses the endpoint assembly
-	// (endpoint.ErrPrivilegeNotRequirement).
+	// (endpoint.ErrPrivilegeNotRequirement). An entry counts for an element
+	// the endpoint serves: one not in Attributes or AcceptedCommands, or that
+	// the node's Matter version does not have, answers that it does not exist.
 	ReadPrivilege   map[datatype.AttributeID]datatype.Privilege
 	WritePrivilege  map[datatype.AttributeID]datatype.Privilege
 	InvokePrivilege map[datatype.CommandID]datatype.Privilege
@@ -128,7 +130,8 @@ type ClusterDescription struct {
 	// called for a refused attribute, so nothing of its value — not even
 	// that a read of it failed — reaches the requester. The global
 	// attributes (AttributeList, FeatureMap, …) are asked too; a server that
-	// serves them to everyone answers true for them.
+	// serves them to everyone answers true for them. An attribute the endpoint
+	// does not serve is not asked for.
 	//
 	// It covers attribute reads and reports only: the server's events go
 	// out under the access control list alone, and a subscription whose

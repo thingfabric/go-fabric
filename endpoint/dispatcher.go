@@ -466,7 +466,7 @@ func (d *TopologyDispatcher) AttributePathStatus(ctx context.Context, subject co
 	// out does not exist, and readOne answers it UNSUPPORTED_ATTRIBUTE
 	// without reading the server. A refused requester is answered
 	// UNSUPPORTED_ACCESS before that.
-	if !d.readAuthorized(ctx, path) || !readAllowed(ctx, srv, path.Attribute) {
+	if !d.readAuthorized(ctx, path) || !d.readAllowed(ctx, srv, path.Attribute) {
 		return contract.StatusUnsupportedAccess
 	}
 	if slices.Contains(d.describe(srv).Attributes, path.Attribute) {
@@ -500,13 +500,15 @@ func (d *TopologyDispatcher) readAuthorized(ctx context.Context, path im.Concret
 // path, the attribute skipped under a wildcard — matter.js
 // AttributeReadResponse.ts:272 with :474-476 (concrete path:
 // UNSUPPORTED_ACCESS) and :408-415 (wildcard: the attribute is skipped) at
-// 2fc8945be, and chip src/app/reporting/Engine.cpp:81-88.
-func readAllowed(ctx context.Context, srv contract.ClusterServer, attrID datatype.AttributeID) bool {
+// 2fc8945be, and chip src/app/reporting/Engine.cpp:81-88. An attribute that is
+// not served ([TopologyDispatcher.attributeListed]) is not asked for: the read
+// answers that it does not exist, whatever the server says of it.
+func (d *TopologyDispatcher) readAllowed(ctx context.Context, srv contract.ClusterServer, attrID datatype.AttributeID) bool {
 	allowed := srv.MatterDescribe().ReadAccess
 	if allowed == nil {
 		return true
 	}
-	if contract.SubjectOf(ctx).IsInternal() {
+	if contract.SubjectOf(ctx).IsInternal() || !d.attributeListed(srv, attrID) {
 		return true
 	}
 	return allowed(ctx, attrID)
@@ -570,7 +572,7 @@ func (d *TopologyDispatcher) readAt(ctx context.Context, ep *Endpoint, path im.C
 			aPath := cPath
 			aPath.Attribute = attrID
 			aPath.HasAttribute = true
-			if !d.readAuthorized(ctx, aPath) || !readAllowed(ctx, srv, attrID) {
+			if !d.readAuthorized(ctx, aPath) || !d.readAllowed(ctx, srv, attrID) {
 				if concrete {
 					results = append(results, im.ReadResult{Path: aPath, Status: contract.StatusUnsupportedAccess})
 				}
@@ -1722,12 +1724,13 @@ func hostStatusError(err error) (contract.StatusError, bool) {
 // :409-412 on the wildcard path, at 2fc8945be).
 //
 // A path that does not resolve — no such endpoint, no such cluster on it,
-// an attribute the cluster does not list — takes no floor from the data
-// model: matter.js authorizes a concrete read at View first, answers the
+// an attribute the cluster does not list or the node's version does not have
+// ([TopologyDispatcher.attributeListed]) — takes no floor, neither from the
+// data model nor from the description: matter.js authorizes a concrete read at View first, answers the
 // existence statuses next and checks limits.readLevel only for an
 // attribute that exists (AttributeReadResponse.ts:250-274 at 2fc8945be), as
 // [MinWritePrivilege] does for a write. The attribute list is asked only
-// for an attribute the data model reads above View.
+// for an attribute one of the two reads above View.
 func (d *TopologyDispatcher) MinReadPrivilege(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) datatype.Privilege {
 	ep := d.topology.FindByID(endpoint)
 	if ep == nil {
@@ -1737,11 +1740,10 @@ func (d *TopologyDispatcher) MinReadPrivilege(endpoint datatype.EndpointNumber, 
 		if srv.MatterDescribe().ID != clusterID {
 			continue
 		}
-		want := d.Version().AttributeReadPrivilege(clusterID, attrID)
-		if want > datatype.PrivilegeView && !isGlobalAttribute(attrID) && !d.attributeListed(srv, attrID) {
-			want = datatype.PrivilegeView
+		want := max(d.Version().AttributeReadPrivilege(clusterID, attrID), srv.MatterDescribe().ReadPrivilege[attrID])
+		if want > datatype.PrivilegeView && !d.attributeListed(srv, attrID) {
+			return datatype.PrivilegeView
 		}
-		want = max(want, srv.MatterDescribe().ReadPrivilege[attrID])
 		return want
 	}
 	return datatype.PrivilegeView

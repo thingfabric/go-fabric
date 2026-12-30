@@ -999,7 +999,8 @@ func (w *WiFiNetworkCommissioning) add(ctx context.Context, cmdID datatype.Comma
 }
 
 // addOrUpdate stages a network: an empty or overlong SSID and credentials
-// of a length no security has are a ConstraintError; a network of the list
+// of a length no security has are a ConstraintError, a NetworkIdentity is an
+// InvalidCommand; a network of the list
 // gets the new credentials, a new one is appended while there is room, else
 // BoundsExceeded.
 func (w *WiFiNetworkCommissioning) addOrUpdate(ctx context.Context, req netcommdef.AddOrUpdateWiFiNetworkRequest) (any, error) {
@@ -1015,6 +1016,15 @@ func (w *WiFiNetworkCommissioning) addOrUpdate(ctx context.Context, req netcommd
 	}
 	if len(req.Ssid) == 0 || len(req.Ssid) > maxWiFiSSIDLength {
 		return nil, netcommStatus(contract.StatusConstraintError, "core: AddOrUpdateWiFiNetwork ssid")
+	}
+	if req.NetworkIdentity != nil {
+		// A NetworkIdentity asks for a network with per-device credentials,
+		// which this server does not have. Staged without them it would be
+		// joined with the request's Credentials, an open network where they
+		// are empty. ClientIdentifier and PossessionNonce alone ask for
+		// nothing. Mirrors connectedhomeip HandleAddOrUpdateWiFiNetwork
+		// (NetworkCommissioningCluster.cpp:388-398 at 043d5633).
+		return nil, netcommStatus(contract.StatusInvalidCommand, "core: AddOrUpdateWiFiNetwork with a NetworkIdentity: per-device credentials are not supported")
 	}
 	if !validCredentials(req.Credentials) {
 		return nil, netcommStatus(contract.StatusConstraintError, "core: AddOrUpdateWiFiNetwork credentials of %d bytes", len(req.Credentials))

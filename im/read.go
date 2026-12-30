@@ -878,6 +878,11 @@ func (a EventReadAuthorizer) allowsAt(ctx context.Context, endpoint datatype.End
 //	reader (:361). It discloses nothing: the event is not fabric-sensitive, and
 //	that reader gets the record without the filter in both. The model has no such event; one of a host's own cluster can
 //	be one ([contract.FabricEvent]).
+//
+// (d) Version: a record of an event auth.Version does not have and another
+// Matter version has ([schema.VersionProfile.Foreign]) goes to nobody, however
+// it came into the log ([EventLog.AppendRecord] takes any): the version's
+// tables state no privilege for it.
 func AuthorizeEventReports(ctx context.Context, auth EventReadAuthorizer, events []EventReport) []EventReport {
 	aclBypass := auth.Subject.IsPASE()
 	if !aclBypass && auth.Checker == nil {
@@ -885,6 +890,9 @@ func AuthorizeEventReports(ctx context.Context, auth EventReadAuthorizer, events
 	}
 	out := make([]EventReport, 0, len(events))
 	for _, ev := range events {
+		if f := auth.Version.Foreign(ev.Path.Cluster); f != nil && (f.Cluster || slices.Contains(f.Events, ev.Path.Event)) {
+			continue // the version does not have the event — omit
+		}
 		if !aclBypass {
 			priv := eventScope(auth.Version, ev.Path.Cluster, ev.Path.Event).ReadPrivilege
 			if status := checkSubjectACL(ctx, auth.Checker, auth.Subject, ev.Path.Endpoint, ev.Path.Cluster, priv); !status.IsSuccess() {
