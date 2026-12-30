@@ -135,8 +135,11 @@ type Node struct {
 	// versionRaised, under announceMu: this run raised the root's
 	// ConfigurationVersion for its Matter version ([Node.announceVersion]).
 	versionRaised bool
-	changedMu     sync.Mutex
-	changed       []SurfaceChange
+	// owed, under announceMu, is what the store refused of this run's
+	// announcements.
+	owed      owedSurfaces
+	changedMu sync.Mutex
+	changed   []SurfaceChange
 	// deliverQ holds the announced changes deliverSurfaceChanges has not
 	// yet handed to the OnSurfaceChanged observers; delivering is set
 	// while one goroutine delivers. Both under deliverMu, which no

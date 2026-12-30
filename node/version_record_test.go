@@ -37,7 +37,7 @@ func (s *versionRefusingStore) SetSettings(ctx context.Context, values map[store
 // record; each later announcement of the run repeats the write alone, and
 // once it is taken the next start finds nothing changed. The version the store
 // held before is one whose surface is the same, so that nothing but the version
-// raises: a changed surface shares the write and, refused, is announced again.
+// raises; a refused surface is TestSurfaceChangeRefused.
 func TestVersionRecordRefused(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
