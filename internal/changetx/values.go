@@ -18,8 +18,8 @@ import (
 // An attribute added twice is one change of the act: from what the first one
 // replaced to what the last one stored, as matter.js compares the committed
 // value with the one before the transaction
-// (packages/node/src/behavior/state/managed/Datasource.ts:1692-1711 at
-// 2fc8945be). A step that states no value leaves a gap no other step closes:
+// (packages/node/src/behavior/state/managed/Datasource.ts:1692-1711
+// #noteIfChanged at 2fc8945be). A step that states no value leaves a gap no other step closes:
 // after it, the value the attribute has is unknown, and so is the one a later
 // step replaced. An attribute that ends with the value it had stays in the
 // list, because a reader may have seen the value between.

@@ -37,7 +37,7 @@ func from(id datatype.AttributeID, old, now any) contract.AttributeValue {
 // TestChangeStatesTheCommittedValuesParityMatterJS: a change listener is
 // handed the value the change stored and the one it replaced, captured with
 // the store (packages/node/src/behavior/state/managed/Datasource.ts:1692-1711
-// at 2fc8945be #noteIfChanged, the pair at :1704-1707), whoever made it: a
+// at 2fc8945be #noteIfChanged), whoever made it: a
 // host's Set, a controller's write, a Set of several attributes.
 func TestChangeStatesTheCommittedValuesParityMatterJS(t *testing.T) {
 	t.Parallel()
@@ -73,9 +73,10 @@ func TestChangeStatesTheCommittedValuesParityMatterJS(t *testing.T) {
 
 // TestOneSetIsOneValuePairParityMatterJS: several stores of an attribute in
 // one host set are one change, from the value before the set to the last one
-// stored (Datasource.ts:1662-1670, :1693-1695 at 2fc8945be). A set that ends
-// where it began is told with equal values, where matter.js tells nobody
-// (:1695-1697): each store here is readable before the set commits.
+// stored (Datasource.ts:1662-1670 #computeStoredChanges, :1693-1695
+// #noteIfChanged, at 2fc8945be). A set that ends where it began is told with
+// equal values, where matter.js tells nobody (:1695-1697 #noteIfChanged): each
+// store here is readable before the set commits.
 func TestOneSetIsOneValuePairParityMatterJS(t *testing.T) {
 	t.Parallel()
 	srv := hepaServer(t, specserver.Config{Initial: map[datatype.AttributeID]any{hepa.AttrCondition: uint8(80)}})
@@ -104,9 +105,9 @@ func TestOneSetIsOneValuePairParityMatterJS(t *testing.T) {
 
 // TestQuieterChangesStateEachValueParityMatterJS: the change listeners get
 // every change of a quieter attribute at once with its values, as an observer
-// of the event itself does (packages/node/src/behavior/Events.ts:274-298 at
-// 2fc8945be), and the reports none: the wire is told of names
-// (internal/ServerBehaviorBacking.ts:227-266).
+// of the event itself does (QuietEvent, packages/node/src/behavior/Events.ts:274-298
+// at 2fc8945be), and the reports none: the wire is told of names
+// (#configureEventSuppression, internal/ServerBehaviorBacking.ts:227-266).
 func TestQuieterChangesStateEachValueParityMatterJS(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))

@@ -2646,7 +2646,7 @@ cluster/specserver/bound_check_internal_test.go	8eb05e96e731	0
 cluster/specserver/bound_exact_internal_test.go	fbb6c14168c2	0
 cluster/specserver/bound_expr.go	a6c0abc5cac2	0
 cluster/specserver/bound_expr_parity_matterjs_test.go	a99a34477e42	0
-cluster/specserver/change_values_parity_matterjs_test.go	daa28f36de3e	0
+cluster/specserver/change_values_parity_matterjs_test.go	5a342ecdb892	0
 cluster/specserver/changes_omitted_test.go	b26105cdffa7	0
 cluster/specserver/checks_internal_test.go	dd164561681e	0
 cluster/specserver/conformance_enum_member_test.go	31773463e752	0
@@ -2902,7 +2902,7 @@ conformance/vectors.go	bfedac88cc5e	0
 contract/accessing_fabric_test.go	a96d82a02ffd	0
 contract/acl.go	81e8ae974e54	0
 contract/ble.go	5d0a6f3bfdcb	0
-contract/change.go	b4d81ecabd63	0
+contract/change.go	b4367e27f233	0
 contract/change_test.go	862caf5b4bbc	0
 contract/commissioning.go	5bbd8de4473c	0
 contract/commissioning_test.go	1c11e554427c	0
@@ -4829,7 +4829,7 @@ internal/changetx/origin.go	c3fed658e6b1	0
 internal/changetx/origin_test.go	5509378081e4	0
 internal/changetx/tx.go	f0f3acc4084d	0
 internal/changetx/tx_test.go	75c8f2a910c0	0
-internal/changetx/values.go	b1c7a53668a5	0
+internal/changetx/values.go	2b643891c1ca	0
 internal/changetx/values_test.go	3dfedb508ac3	0
 internal/chipdm/acknowledged.go	3deead995f55	0
 internal/chipdm/chipxml.go	98b794c5c7b7	0
@@ -5582,7 +5582,7 @@ node/window_generation_test.go	fc363a5640da	0
 node/window_on_demand_test.go	b2e1b8448d49	0
 node/window_salt_internal_test.go	7316aaea00fd	0
 node/wiring_internal_test.go	c2e3c72ecfff	0
-notes/parity/by_design.md	c2c4f6358011	0
+notes/parity/by_design.md	d9c23446edbf	0
 notes/parity/controller_profiles.md	d3e730b6952b	0
 notes/parity/matter/README.md	81a9e082d2d0	0
 notes/parity/matter/dnssd-query-packets.ts	85a62a76c5d9	0

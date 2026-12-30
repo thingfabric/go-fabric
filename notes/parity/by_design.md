@@ -5625,8 +5625,8 @@ transaction.
 matter.js compares each write of a transaction with the value the version
 before the transaction held, and an attribute that ends with that value again
 is not among the transaction's changes: no `$Changed` for it, and no version
-advance when nothing else moved (`Datasource.ts:1662-1673`, `:1692-1711` at
-2fc8945be). A Go server stores each step of a host set as it comes, so
+advance when nothing else moved (`Datasource.ts:1662-1673`
+`#computeStoredChanges`, `:1692-1711` `#noteIfChanged` at 2fc8945be). A Go server stores each step of a host set as it comes, so
 a read between two steps sees the first one. Where one set stores an attribute
 twice, from A to B and back to A, the set's one `contract.Change`
 (`internal/changetx`) names the attribute with the old and the new value A,

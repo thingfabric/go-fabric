@@ -65,7 +65,7 @@ func (o Origin) String() string {
 // by then. matter.js hands a `$Changed` observer the new and the old value
 // the same way, captured inside the commit and not read again when the
 // observer runs (packages/node/src/behavior/state/managed/Datasource.ts:1692-1711
-// #noteIfChanged, emitted :1494-1534, at 2fc8945be). It emits once for each
+// #noteIfChanged, emitted :1494-1534 emitChanged, at 2fc8945be). It emits once for each
 // attribute; here the attributes one act changed are one Change.
 //
 // Two changes made at the same time by two goroutines may be told in the other
