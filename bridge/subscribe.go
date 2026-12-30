@@ -49,6 +49,16 @@ const (
 	chunkStatusResponseReliable           = 30 * time.Second
 )
 
+// maxPeerWaitInterval is the largest idle and active interval of a peer the
+// wait for its StatusResponse counts with ([Bridge.chunkStatusResponseTimeout]):
+// 15 s, the longest an intermittently connected device may sleep between two
+// polls while it is not a LIT one (connectedhomeip kSitIcdSlowPollMaximum,
+// src/app/icd/server/ICDConfigurationData.h:266-267 at 043d5633). A LIT one
+// that subscribes is in its active mode. That it bounds this wait is this
+// module's judgement; matter.js's wait has no term of the peer's at all. The
+// retransmissions to the peer keep the intervals it stated.
+const maxPeerWaitInterval = 15 * time.Second
+
 // chunkStatusResponseTimeout bounds how long a chunk loop (Subscribe-
 // Initial and Read-response) waits for the peer's IM StatusResponse on
 // one ReportData chunk before abandoning the interaction — the ongoing
@@ -71,7 +81,8 @@ const (
 // (MRP.ts:101-102, :198-224 at 2fc8945be): on the peer's idle interval,
 // active interval and active threshold, starting active or idle as the
 // peer is at the send, where the session lookup states them
-// ([SessionLookup].PeerMRPSchedule); else on the spec idle default. Not in
+// ([SessionLookup].PeerMRPSchedule), each interval counted with at most
+// [maxPeerWaitInterval]; else on the spec idle default. Not in
 // either term: the per-transmission margin a tracked send may carry
 // (outboundMessage.margin, the OTA provider link's), which the backoff
 // amplifies.
@@ -89,7 +100,9 @@ func (b *Bridge) chunkStatusResponseTimeout(route peerRoute, sessionID datatype.
 	if !ok {
 		s.Idle = mrp.SessionIdleIntervalDefault
 	}
-	peer := maxScheduleTime(s.Idle, s.Active, s.Threshold, s.PeerActive, 0)
+	// Bounded: the intervals are the peer's own statement, any uint32 of
+	// milliseconds, and must not decide how long the node waits for it.
+	peer := maxScheduleTime(min(s.Idle, maxPeerWaitInterval), min(s.Active, maxPeerWaitInterval), s.Threshold, s.PeerActive, 0)
 	local := b.cfg.SessionIntervals
 	if local.Idle <= 0 {
 		local.Idle = mrp.SessionIdleIntervalDefault

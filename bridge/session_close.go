@@ -4,6 +4,7 @@
 package bridge
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"strconv"
@@ -16,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/udp"
 )
 
 // ---------------------------------------------------------------------------
@@ -466,7 +468,7 @@ func (b *Bridge) sendCloseSessionReport(sessionID datatype.SessionID, sess *chan
 			slog.Any("err", err))
 		return
 	}
-	if err := b.sendRouted(listener, dst, sessionID, datagram); err != nil {
+	if err := b.sendFarewell(listener, dst, sessionID, datagram); err != nil {
 		b.logger.Debug("matter.tx.sc.close_session.send",
 			slog.Int("session_id", int(sessionID)),
 			slog.Any("err", err))
@@ -475,6 +477,38 @@ func (b *Bridge) sendCloseSessionReport(sessionID datatype.SessionID, sess *chan
 	b.logger.Debug("matter.tx.sc.close_session",
 		slog.String("peer", srcString(dst)),
 		slog.Int("session_id", int(sessionID)))
+}
+
+// farewellSendTimeout bounds the hand-over of a CloseSession to a
+// connection: this module's judgement, the time a flushed report waits for
+// its answer ([flushStatusResponseTimeout]). A connection whose peer reads
+// takes the few bytes at once.
+const farewellSendTimeout = 500 * time.Millisecond
+
+// errFarewellNotTaken reports a connection that did not take a CloseSession
+// within [farewellSendTimeout].
+var errFarewellNotTaken = errors.New("bridge: the connection does not take the CloseSession")
+
+// sendFarewell sends datagram, the CloseSession of sessionID, to dst. A
+// connection whose peer stopped reading would hold the send for as long as
+// the transport allows (30 s over TCP), and with it the close of the session
+// the farewell belongs to; past [farewellSendTimeout] the close goes on
+// without it. The send ends with the connection, which the session's route
+// closes with its last session ([Bridge.unbindSessionRoute]).
+func (b *Bridge) sendFarewell(listener *udp.Listener, dst peerRoute, sessionID datatype.SessionID, datagram []byte) error {
+	if connectionOf(dst) == nil {
+		return b.sendRouted(listener, dst, sessionID, datagram)
+	}
+	sent := make(chan error, 1)
+	go b.contain("close_session", func() { sent <- b.sendRouted(listener, dst, sessionID, datagram) })
+	timer := b.clk().NewTimer(farewellSendTimeout)
+	defer timer.Stop()
+	select {
+	case err := <-sent:
+		return err
+	case <-timer.C():
+		return errFarewellNotTaken
+	}
 }
 
 // closeSecureSessionsForShutdown drains every operational session with

@@ -6,6 +6,7 @@ package subscription_test
 import (
 	"context"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -513,4 +514,58 @@ func TestFlushFabricOneReportPerSubscription(t *testing.T) {
 		t.Fatalf("the event reporter was called, subscription %d", call.sub.ID)
 	default:
 	}
+}
+
+// TestFlushFabricReportsBesideAReportInFlight: a subscription whose report
+// in flight does not end holds back no other subscription's flush.
+func TestFlushFabricReportsBesideAReportInFlight(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		m, fire := newEventManager(subscription.Config{Version: versiontest.Profile()})
+		ctx, cancel := context.WithCancel(context.Background())
+		stuck := map[uint32]bool{}
+		flushed := make(chan uint32, 8)
+		m.SetReportSender(func(ctx context.Context, sub *subscription.Subscription, r subscription.Report) {
+			if r.Flush {
+				flushed <- sub.ID
+				return
+			}
+			<-ctx.Done() // the report whose answer does not come
+		})
+		args := defaultEventArgs()
+		for sid := range datatype.SessionID(4) {
+			args.SessionID = 20 + sid
+			sub, err := m.Subscribe(args)
+			if err != nil {
+				t.Fatalf("Subscribe: %v", err)
+			}
+			stuck[sub.ID] = true
+		}
+		fire(mkEventFiring(1, 0x003B, 0x01, im.EventPriorityInfo))
+		go subscriptionseam.Of(m).Tick(ctx, time.Now().Add(time.Hour))
+		synctest.Wait()
+		args.SessionID = 30
+		answering, err := m.Subscribe(args)
+		if err != nil {
+			t.Fatalf("Subscribe: %v", err)
+		}
+		fire(mkEventFiring(1, 0x003B, 0x01, im.EventPriorityInfo))
+
+		flushCtx, giveUp := context.WithCancel(context.Background())
+		done := make(chan struct{})
+		go func() { defer close(done); m.FlushFabric(flushCtx, args.FabricIndex, 0) }()
+		synctest.Wait()
+		select {
+		case id := <-flushed:
+			if id != answering.ID {
+				t.Errorf("flushed subscription %d, want %d", id, answering.ID)
+			}
+		default:
+			t.Errorf("subscription %d was not flushed while the reports of %d others are in flight", answering.ID, len(stuck))
+		}
+		giveUp()
+		<-done
+		cancel()
+		synctest.Wait()
+	})
 }
