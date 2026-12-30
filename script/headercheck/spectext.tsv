@@ -24,7 +24,7 @@
 .github/workflows/release.yml	23cc56cf3c6f	0
 .gitignore	07371a371b51	0
 .golangci.yaml	95c46a656eb2	0
-AGENTS.md	bce0ea3f0294	0
+AGENTS.md	fbbad5ba53ab	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
 CHANGELOG.md	b8aa634ec8e3	0
@@ -5610,6 +5610,7 @@ notes/reference/read-matterjs-delta-db021da0.md	2f47def85297	0
 notes/reference/read-matterjs-inventory-roadmap.md	ee679e2f4f5c	0
 notes/reference/read-matterjs-tests-862ad75f.md	8a05354133c5	0
 notes/reference/read-test-helpers-for-fabrictest.md	98f19df9c5e5	0
+notes/security/audit-profile.md	e97d5a50dc6a	0
 notes/upstream/README.md	d42b07dd77f9	0
 notes/upstream/uc-01-commissionable-scanner-pending-service.md	0836f54adfde	0
 notes/upstream/uc-02-ota-requestor-idle-after-failed-download.md	e41ef24645b1	0
