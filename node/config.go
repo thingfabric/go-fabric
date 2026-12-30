@@ -1080,7 +1080,14 @@ type OTAConfig struct {
 	// either — its applyUpdate and requestUserConsent throw until a product
 	// overrides them (OtaSoftwareUpdateRequestorServer.ts:1337-1339,
 	// :1341-1348 at 2fc8945be). The reference daemon's (examples/reference-bridge/ota.go)
-	// validates the image and keeps it under Dir/applied.
+	// checks the image's digest, vendor and product and keeps it under
+	// Dir/applied.
+	//
+	// The image comes from a provider any administrator can name. The node has
+	// checked its header, its payload's size and its version when it hands it
+	// over; the payload's digest, the vendor and product ids and the vendor's
+	// signature are the Applier's to verify before it installs
+	// ([mattercore.OTAApplier].ApplyUpdate).
 	Applier OTAApplier
 	// CanConsent declares that the node can ask its user for consent
 	// (Applier.RequestUserConsent): the requestor then sends

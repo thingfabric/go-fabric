@@ -295,12 +295,22 @@ type OTAApplier interface {
 	// newSoftwareVersionString is the provider's text as sent, of any length
 	// and possibly empty: nothing holds it to the model's 1 to 64.
 	RequestUserConsent(ctx context.Context, newSoftwareVersion uint32, newSoftwareVersionString string) (bool, error)
-	// ApplyUpdate applies the downloaded, validated image at file
+	// ApplyUpdate applies the downloaded image at file
 	// (applyUpdate, OtaSoftwareUpdateRequestorServer.ts:1337-1339). A product restarts into the new version,
-	// after which [OTASoftwareUpdateRequestor.Start] reports it applied. An
-	// update that fails, or a node that keeps running the old version,
-	// deletes the file: the next query applies a file it still finds, and
-	// asks no provider (OtaSoftwareUpdateRequestorServer.ts:155-161).
+	// after which [OTASoftwareUpdateRequestor.Start] reports it applied.
+	//
+	// The requestor has checked that the image's header parses, that the
+	// payload has the size the header states, and that the header's version is
+	// the one offered. It has not checked the payload against the header's
+	// digest, the header's vendor and product against the node's, nor who made
+	// the image. The image comes from a provider any administrator can name,
+	// so before it installs anything the host verifies its vendor's signature
+	// over the payload, the payload's digest ([otaimage.ExtractPayload]), and
+	// the vendor and product ids; matter.js leaves the signature to the
+	// product too (validateUpdateFile, :1161-1168 at 2fc8945be).
+	//
+	// The file is the host's from here: move it away or delete it. The next
+	// query deletes one it still finds, never applies it, and asks again.
 	ApplyUpdate(ctx context.Context, newSoftwareVersion uint32, file string) error
 }
 
