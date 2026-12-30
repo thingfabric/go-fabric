@@ -15,7 +15,6 @@ import (
 	"slices"
 	"sync"
 	"testing"
-	"time"
 
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	"thingfabric.dev/go-fabric/internal/paritytest"
@@ -40,9 +39,9 @@ type recordingOnOff struct {
 	// invoked, when set (under mu), receives each command id (without
 	// blocking: a full channel drops it).
 	invoked chan uint32
-	// takes is how long a command takes before it changes anything; set
-	// before the first one.
-	takes time.Duration
+	// work, when set before the first command, runs in each command before it
+	// changes anything.
+	work func()
 }
 
 func (s *recordingOnOff) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
@@ -59,8 +58,8 @@ func (s *recordingOnOff) MatterWrite(_ context.Context, attrID datatype.Attribut
 }
 
 func (s *recordingOnOff) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) (any, error) {
-	if s.takes > 0 {
-		time.Sleep(s.takes)
+	if s.work != nil {
+		s.work()
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

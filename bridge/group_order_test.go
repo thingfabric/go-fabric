@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -25,11 +26,11 @@ import (
 // through the socket, whose listener keeps the order.
 func TestReadBehindAGroupCommandSeesIt(t *testing.T) {
 	t.Parallel()
-	inBubble(t, func(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
 		const takes = 100 * time.Millisecond // within the listener's bound
 		gh := newGroupcastHarness(t, 1)
 		lamp := gh.lampIDs()[0]
-		gh.lamps[uint16(lamp)].takes = takes
+		gh.lamps[uint16(lamp)].work = func() { time.Sleep(takes) }
 		key := bytes.Repeat([]byte{0x3C}, 16)
 		if st := gh.gcStatus(t, 0x00, joinGroupFields(0x0303, []datatype.EndpointNumber{lamp}, 0x0044, key, bptr(true), nil, nil)); !st.IsSuccess() {
 			t.Fatalf("JoinGroup: %v", st)

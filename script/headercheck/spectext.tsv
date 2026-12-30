@@ -383,7 +383,7 @@ bridge/groupcast_parity_matterjs_test.go	de64400d582b	0
 bridge/groupcast_rejection_test.go	76814b316d9c	0
 bridge/groupcast_wire_test.go	1b748b42651e	0
 bridge/groupkeys_wire_test.go	a4a5e09ba2b5	0
-bridge/groups_harness_test.go	228fa72edeb8	0
+bridge/groups_harness_test.go	1510be97a8d5	0
 bridge/groups_parity_matterjs_test.go	de2836333649	0
 bridge/groups_wire_test.go	58605580db79	0
 bridge/hand_read_checked_tree_test.go	2d078d4709b0	0
@@ -5891,7 +5891,7 @@ script/headercheck/ledger.go	097f72cac0f9	0
 script/headercheck/ledger_test.go	6a74c1b958e7	0
 script/headercheck/licences.tsv	17e5099abc3e	0
 script/headercheck/lists.go	17de0f5eea9e	0
-script/headercheck/lists.tsv	cf10dfbb3ba2	0
+script/headercheck/lists.tsv	c1799eeff628	0
 script/headercheck/lists_test.go	5a4ec745daa3	0
 script/headercheck/main.go	8fdff53798bf	0
 script/headercheck/overlap.go	9586efa124ff	0

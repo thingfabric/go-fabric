@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 13715,
+  "entry_points": 13730,
   "initializers": 457,
   "entry_packages": [
     ".",
@@ -368,9 +368,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 31046,
-    "reachable": 23421,
-    "whitelisted": 7609,
+    "total_exported": 31062,
+    "reachable": 23422,
+    "whitelisted": 7624,
     "unreachable": 16
   },
   "by_package": [
@@ -454,7 +454,7 @@
       "package": "bridge",
       "identifier": "Bridge.ControllerRTT",
       "file": "bridge/bridge.go",
-      "line": 1313,
+      "line": 1308,
       "kind": "method"
     },
     {
@@ -801,6 +801,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/bench_test.go",
       "line": 117
+    },
+    {
+      "package": "bridge",
+      "identifier": "BenchmarkGroupDatagramUnopened",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/group_order_test.go",
+      "line": 67
     },
     {
       "package": "bridge",
@@ -5112,7 +5119,7 @@
       "identifier": "TestGroupJoinFailureIsRetried",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/group_messaging_e2e_test.go",
-      "line": 458
+      "line": 467
     },
     {
       "package": "bridge",
@@ -5161,7 +5168,7 @@
       "identifier": "TestGroupMessageArrivesOverRealMulticast",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/group_messaging_e2e_test.go",
-      "line": 495
+      "line": 504
     },
     {
       "package": "bridge",
@@ -5182,14 +5189,14 @@
       "identifier": "TestGroupMessagesAreDroppedWithoutGroupMessaging",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/group_messaging_e2e_test.go",
-      "line": 435
+      "line": 444
     },
     {
       "package": "bridge",
       "identifier": "TestGroupMessagingEndToEnd",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/group_messaging_e2e_test.go",
-      "line": 239
+      "line": 248
     },
     {
       "package": "bridge",
@@ -5238,7 +5245,7 @@
       "identifier": "TestGroupWriteReachesASubscriber",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/group_messaging_e2e_test.go",
-      "line": 616
+      "line": 625
     },
     {
       "package": "bridge",
@@ -7664,6 +7671,13 @@
     },
     {
       "package": "bridge",
+      "identifier": "TestReadBehindAGroupCommandSeesIt",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/group_order_test.go",
+      "line": 27
+    },
+    {
+      "package": "bridge",
       "identifier": "TestReadChunkLoopAbortsOnErrorStatusResponse",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/status_response_decode_test.go",
@@ -9543,7 +9557,7 @@
       "identifier": "TestStopGroupNetworkingLeavesWithoutTheLock",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/group_messaging_e2e_test.go",
-      "line": 584
+      "line": 593
     },
     {
       "package": "bridge",
@@ -38054,28 +38068,35 @@
       "identifier": "TestMediaFlag",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/media_test.go",
-      "line": 81
+      "line": 91
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestMediaPlatformMovesTheAppStatus",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/media_test.go",
-      "line": 257
+      "line": 350
+    },
+    {
+      "package": "examples/reference-bridge",
+      "identifier": "TestMediaPlayContent",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "examples/reference-bridge/media_test.go",
+      "line": 134
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestMediaPlaybackLikeTheTvApp",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/media_test.go",
-      "line": 121
+      "line": 214
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestMediaPlayerClustersLikeTheTvApp",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/media_test.go",
-      "line": 183
+      "line": 276
     },
     {
       "package": "examples/reference-bridge",
@@ -38334,7 +38355,7 @@
       "identifier": "TestSkipForwardSaturates",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/media_test.go",
-      "line": 307
+      "line": 400
     },
     {
       "package": "examples/reference-bridge",
@@ -52789,7 +52810,7 @@
       "identifier": "TestCheckFixedHeader",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "transport/message/message_test.go",
-      "line": 685
+      "line": 690
     },
     {
       "package": "transport/message",
@@ -53076,14 +53097,14 @@
       "identifier": "TestSessionOrderKey",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "transport/message/message_test.go",
-      "line": 592
+      "line": 593
     },
     {
       "package": "transport/message",
       "identifier": "TestUnmarshalHeaderEdges",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "transport/message/message_test.go",
-      "line": 650
+      "line": 655
     },
     {
       "package": "transport/mrp",
@@ -53598,10 +53619,66 @@
     },
     {
       "package": "transport/udp",
+      "identifier": "TestBarrierBacklogAndDisplacement",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "transport/udp/ordered_barrier_test.go",
+      "line": 244
+    },
+    {
+      "package": "transport/udp",
+      "identifier": "TestBarrierDatagramsInOrder",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "transport/udp/ordered_barrier_test.go",
+      "line": 124
+    },
+    {
+      "package": "transport/udp",
+      "identifier": "TestBarrierDoesNotWaitForEarlierDatagrams",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "transport/udp/ordered_barrier_test.go",
+      "line": 142
+    },
+    {
+      "package": "transport/udp",
+      "identifier": "TestBarrierEndsWithTheReleasedTurn",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "transport/udp/ordered_barrier_test.go",
+      "line": 218
+    },
+    {
+      "package": "transport/udp",
+      "identifier": "TestBarrierHasPlacesBesideTheBudget",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "transport/udp/ordered_barrier_test.go",
+      "line": 327
+    },
+    {
+      "package": "transport/udp",
+      "identifier": "TestBarrierHoldsLaterDatagrams",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "transport/udp/ordered_barrier_test.go",
+      "line": 105
+    },
+    {
+      "package": "transport/udp",
+      "identifier": "TestBarrierWaitIsBounded",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "transport/udp/ordered_barrier_test.go",
+      "line": 161
+    },
+    {
+      "package": "transport/udp",
       "identifier": "TestBindAddr",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "transport/udp/listener_extra_test.go",
       "line": 18
+    },
+    {
+      "package": "transport/udp",
+      "identifier": "TestBlockedBarrierHandlerIsNoBarrierForLong",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "transport/udp/ordered_barrier_test.go",
+      "line": 196
     },
     {
       "package": "transport/udp",
@@ -53630,6 +53707,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "transport/udp/conn_test.go",
       "line": 14
+    },
+    {
+      "package": "transport/udp",
+      "identifier": "TestDisplacedBarrierDatagramLeavesNoBarrier",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "transport/udp/ordered_barrier_test.go",
+      "line": 299
     },
     {
       "package": "transport/udp",
@@ -53692,21 +53776,21 @@
       "identifier": "TestOrderedBacklogBound",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "transport/udp/ordered_test.go",
-      "line": 122
+      "line": 125
     },
     {
       "package": "transport/udp",
       "identifier": "TestOrderedBacklogLeavesRoomForAnotherSource",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "transport/udp/ordered_test.go",
-      "line": 205
+      "line": 208
     },
     {
       "package": "transport/udp",
       "identifier": "TestOrderedDispatchSharesTheConcurrencyBudget",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "transport/udp/ordered_test.go",
-      "line": 142
+      "line": 145
     },
     {
       "package": "transport/udp",
@@ -53797,21 +53881,42 @@
       "identifier": "TestServeOrderedKeepsAStreamInOrder",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "transport/udp/ordered_test.go",
-      "line": 26
+      "line": 29
+    },
+    {
+      "package": "transport/udp",
+      "identifier": "TestServeOrderedStopsDuringABarrierWait",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "transport/udp/ordered_barrier_test.go",
+      "line": 401
     },
     {
       "package": "transport/udp",
       "identifier": "TestServeOrderedUnkeyedAndNil",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "transport/udp/ordered_test.go",
-      "line": 93
+      "line": 96
+    },
+    {
+      "package": "transport/udp",
+      "identifier": "TestStopEndsTheBarrierWait",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "transport/udp/ordered_barrier_test.go",
+      "line": 358
+    },
+    {
+      "package": "transport/udp",
+      "identifier": "TestUnkeyedDatagramWaitsForNoBarrier",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "transport/udp/ordered_barrier_test.go",
+      "line": 432
     },
     {
       "package": "transport/udp",
       "identifier": "TestWaitIdleWaitsForRunningHandlers",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "transport/udp/ordered_test.go",
-      "line": 181
+      "line": 184
     }
   ],
   "redundant_annotations": [],
