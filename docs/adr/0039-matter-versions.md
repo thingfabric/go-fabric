@@ -125,12 +125,13 @@ setting, a host that wants 1.6 would tell its controllers the revisions of 1.7.
    (TC-IDM-10.3) does not judge it in the harness: the run carries the
    arguments of connectedhomeip's CI, which set
    `ignore_in_progress_test_event_only_disallowed_for_certification_and_sve`
-   (`src/python_testing/TC_DeviceConformance.py:35`, `:54`, `:72`, `:91`), and
+   (`src/python_testing/TC_DeviceConformance.py:35`, and the same in its other
+   run blocks), and
    with that argument the case leaves Groups and five more clusters out of the
    comparison
-   (`src/python_testing/matter_testing_infrastructure/matter/testing/device_conformance_tests.py:306-311`,
-   `:323-324`). Without the argument, which is the case's default
-   (`TC_DeviceConformance.py:129-132`), revision 4 is compared with the
+   (`src/python_testing/matter_testing_infrastructure/matter/testing/device_conformance_tests.py:306-311`
+   `in_progress_revisions`, `:323-324` `ignore_revisions`). Without the argument, which is the case's default
+   (`TC_DeviceConformance.py:129-132` `test_TC_IDM_10_3`), revision 4 is compared with the
    revision 1.7 gives Groups and is expected to fail; that run has not been
    made. It is a `by_design` entry. ADR 0037 does not
    apply: matter.js has no 1.7 model it could depart from.

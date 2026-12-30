@@ -104,11 +104,14 @@ type versionRows struct {
 // familyRowsAt are the version-dependent rows, by version and family.
 var familyRowsAt = map[surface.Version]map[string]versionRows{
 	surface.Matter17: {
-		// The verdict of a probe: src/python_testing/support_modules/idm_support.py:1653-1667,
-		// strict from 1.7 on :1078-1089, :1112-1115. The answer to an index out of bounds:
-		// src/app/clusters/door-lock-server/CodegenIntegration.cpp:1180-1186, :1380-1386, :3545-3550
-		// at 043d5633; matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:698-708,
-		// :798-808, :891-895 at 2fc8945be; cluster/lock/schedules.go (findLocked).
+		// The verdict of a probe: src/python_testing/support_modules/idm_support.py:1653-1667
+		// record_accepted_violation, strict from 1.7 on :1078-1089
+		// enforces_constraints_strictly, :1112-1115 accepted_paths. The answer to an index out of bounds:
+		// src/app/clusters/door-lock-server/CodegenIntegration.cpp:1180-1186 weekDayIndexValid,
+		// :1380-1386 yearDayIndexValid, :3545-3550 holidayIndexValid at 043d5633; matter.js
+		// packages/node/src/behaviors/door-lock/DoorLockServer.ts:698-708 weekDayIndex,
+		// :798-808 yearDayIndex, :891-895 holidayIndex at 2fc8945be; cluster/lock/schedules.go
+		// (findLocked).
 		"IDM": {
 			exclude: map[string]gap{
 				"9.1": {classHarness, "at 1.7 the case fails a DUT that accepts a value out of bounds, and it counts every response that states no IM status as an acceptance " +

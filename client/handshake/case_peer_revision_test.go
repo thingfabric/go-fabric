@@ -37,10 +37,10 @@ func (oneRecord) ClaimResumptionID([]byte) (func(), bool) { return func() {}, tr
 // session parameters, a resumption goes by the record and a full handshake by
 // what the controller knew of the peer before, the parameters the peer
 // reported last: matter.js opens the unsecured session with them
-// (packages/protocol/src/peer/PeerConnection.ts:580-584,
-// packages/protocol/src/peer/Peer.ts:287-297 at 2fc8945be) and lays the
+// (packages/protocol/src/peer/PeerConnection.ts:580-584 sessionParameters,
+// packages/protocol/src/peer/Peer.ts:287-297 sessionParameters at 2fc8945be) and lays the
 // Sigma2's over that session's
-// (packages/protocol/src/session/case/CaseClient.ts:252-255).
+// (packages/protocol/src/session/case/CaseClient.ts:252-255 peerSessionParameters).
 func TestCASEPeerRevision(t *testing.T) {
 	t.Parallel()
 	ca, fabric := commissionedFabricOffline(t)

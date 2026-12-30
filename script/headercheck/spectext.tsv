@@ -868,7 +868,7 @@ client/exchange/unanswered.go	355cc626360a	0
 client/exchange/unsecured_bounds_test.go	ab9b7900d083	0
 client/handshake/case.go	8826d1ca2579	0
 client/handshake/case_early_test.go	d7c272534566	0
-client/handshake/case_peer_revision_test.go	d17a3d626325	0
+client/handshake/case_peer_revision_test.go	55c5a8047a04	0
 client/handshake/case_test.go	10fcf912b21d	0
 client/handshake/destination_bench_test.go	4c1eb52539c6	0
 client/handshake/doc.go	c0cc336ff98c	0
@@ -4092,7 +4092,7 @@ docs/adr/0035-module-private-seams.md	4a98626df4a0	0
 docs/adr/0036-the-server-contract.md	7f123f2b6b19	0
 docs/adr/0037-spec-over-matterjs-when-a-certification-case-tests-it.md	1a891b224a84	0
 docs/adr/0038-operational-keystore-port.md	aba8bef3b00e	0
-docs/adr/0039-matter-versions.md	9353a247eee0	0
+docs/adr/0039-matter-versions.md	2cd12bc0fd46	0
 docs/adr/README.md	c1da9d5f3167	0
 docs/architecture.md	72d1b342f30e	0
 docs/certifiability.md	e66efe1c8d7e	0
@@ -4923,7 +4923,7 @@ internal/chiptool/testdata/provision_wifi.py	c3cc0ab3aaf5	0
 internal/chiptool/testdata/pythonpath/chiptest.py	106bef7d1f10	0
 internal/chiptool/testdata/webrtc_peer.py	f9e929303f01	0
 internal/chiptool/thermostat_test.go	f285707b3389	0
-internal/chiptool/version_test.go	ecb3ca587500	0
+internal/chiptool/version_test.go	1a44a7033cdd	0
 internal/chiptool/workflow_longpaths_test.go	8b4b6e163520	0
 internal/chiptool/workflow_nightly_test.go	a8a7df4759f0	0
 internal/chiptool/workflow_preview_test.go	e587c70c7908	0
@@ -5573,7 +5573,7 @@ node/window_generation_test.go	fc363a5640da	0
 node/window_on_demand_test.go	b2e1b8448d49	0
 node/window_salt_internal_test.go	7316aaea00fd	0
 node/wiring_internal_test.go	c2e3c72ecfff	0
-notes/parity/by_design.md	0f9b4f134488	0
+notes/parity/by_design.md	09f5882529d4	0
 notes/parity/controller_profiles.md	d3e730b6952b	0
 notes/parity/matter/README.md	81a9e082d2d0	0
 notes/parity/matter/dnssd-query-packets.ts	85a62a76c5d9	0
