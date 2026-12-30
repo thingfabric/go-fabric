@@ -4,7 +4,10 @@
 package versioninput_test
 
 import (
+	"errors"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"thingfabric.dev/go-fabric/schema"
@@ -89,5 +92,28 @@ func TestNote(t *testing.T) {
 	}
 	if got := versioninput.Suffix("1.10"); got != "V1_10" {
 		t.Errorf("Suffix = %q", got)
+	}
+}
+
+// TestReadNamesTheMissingFile: a tree without a version's overlay is refused
+// with the file, not read as one without the version.
+func TestReadNamesTheMissingFile(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	if _, err := versioninput.Read(root); err == nil || !strings.Contains(err.Error(), "parity/schema.json") {
+		t.Errorf("an empty tree: %v", err)
+	}
+	base, err := os.ReadFile(filepath.Join("..", "..", "parity", "schema.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, "parity"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "parity", "schema.json"), base, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := versioninput.Read(root); !errors.Is(err, os.ErrNotExist) || !strings.Contains(err.Error(), "parity/preview/1.7.json") {
+		t.Errorf("a tree without the overlay: %v", err)
 	}
 }

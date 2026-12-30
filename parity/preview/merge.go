@@ -57,6 +57,10 @@ func WithheldFeatures(version string) ([]WithheldFeature, error) {
 	if err != nil {
 		return nil, err
 	}
+	return lists.withheldFeatures(version)
+}
+
+func (lists *Lists) withheldFeatures(version string) ([]WithheldFeature, error) {
 	var out []WithheldFeature
 	for i := range lists.Withheld {
 		w := &lists.Withheld[i]
