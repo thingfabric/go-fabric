@@ -1286,7 +1286,7 @@ func (s *structure) eraseEndpointsOffTheNode(previous, current map[datatype.Endp
 			continue
 		}
 		attrs := []any{
-			slog.Int("endpoint", int(no)), slog.Any("holds", held.first), slog.Int("holds_count", held.count),
+			slog.Int("endpoint", int(no)), slog.Any("holds", held.first), slog.Int("count", held.count),
 			slog.String("reason", "no PartsList names it now, but endpoints below it are named"),
 		}
 		if s.keptOffTheNode[uint16(no)] {

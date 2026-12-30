@@ -102,7 +102,8 @@ func (c *Interaction) Probe(ctx context.Context, opts ProbeOptions) bool {
 	}
 	chunks := 0
 	if err := readDataReports(ictx, c.log, m, nil, nil, func(rd *im.ReportData) error {
-		if chunks++; rd.MoreChunkedMessages && chunks >= probeMaxReportChunks {
+		chunks++
+		if rd.MoreChunkedMessages && chunks >= probeMaxReportChunks {
 			return errProbeChunks
 		}
 		return nil
