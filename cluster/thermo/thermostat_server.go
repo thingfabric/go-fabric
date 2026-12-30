@@ -299,12 +299,18 @@ type ThermostatConfig struct {
 // [ThermostatServer.SetOccupiedCoolingSetpoint],
 // [ThermostatServer.SetTemperatureSetpointHold]) do not call it.
 //
-// The Sink runs with no lock held that the inbound setters or a read
-// take: it may read the server (MatterRead) and may confirm the change
-// through the inbound setters before it returns — on its own goroutine or
-// from any other — without waiting for the write or command that called
-// it. Writes and SetpointRaiseLower stay serialised behind it (the next
-// one waits until it returned); the host never takes that queue. After
+// The Sink runs with no lock held that a read or the setters of a held
+// value take: it may read the server (MatterRead) and may confirm the
+// change through [ThermostatServer.SetSystemMode], the setpoint setters,
+// [ThermostatServer.SetTemperatureSetpointHold], SetLocalTemperature,
+// SetOccupied and the running-state setters before it returns — on its own
+// goroutine or from any other — without waiting for the write or command
+// that called it. Writes and commands stay serialised behind it (the next
+// one waits until it returned), and [ThermostatServer.SetPresets],
+// [ThermostatServer.SetActivePresetHandle], [ThermostatServer.ActivatePreset]
+// and [ThermostatServer.SetAbsoluteSetpointLimit] take their turn with
+// them: from inside the call they are refused with [ErrInCommand], and the
+// host reports such a change after the call returned. After
 // the Sink consented, the server stores on the state as it is then: the
 // value the Sink consented to, over whatever an inbound setter stored for
 // that attribute meanwhile, and — for a write and SetActivePresetRequest —
@@ -372,9 +378,11 @@ type ThermostatServer struct {
 	// log is the server's logger ([ThermostatConfig.Logger]; slog.Default() when nil).
 	log *slog.Logger
 	// op serialises the controller's changes (writes, commands): the
-	// queue, held across the Sink, never taken by the inbound setters. mu
-	// guards the values; the setters take only mu, and it is not held
-	// while the Sink runs (issue #63).
+	// queue, held across the Sink. Of the host's setters those of the
+	// presets and of the absolute limits take it, and are refused from
+	// inside a host's call made under it ([ErrInCommand]). mu guards the
+	// values; the other setters take only mu, and it is not held while the
+	// Sink runs (issue #63).
 	op sync.Mutex
 	// mu guards the values that change after construction: localTemp
 	// through systemMode. It is taken inside op and not held while the Sink
@@ -1156,6 +1164,9 @@ func (s *ThermostatServer) writeChanged(ctx context.Context, attrID datatype.Att
 	case tdef.AttrSchedules:
 		return false, s.writeSchedules(ctx, v)
 	}
+	if hostcall.InCommand(ctx, s) {
+		return false, ErrInCommand
+	}
 	s.op.Lock()
 	defer s.op.Unlock()
 	switch attrID {
@@ -1305,7 +1316,7 @@ func (s *ThermostatServer) writeSystemMode(ctx context.Context, v tdef.SystemMod
 		return false, nil
 	}
 	if s.sink != nil {
-		if err := s.sink.SetSystemMode(ctx, v); err != nil {
+		if err := s.inCall(ctx, func(ctx context.Context) error { return s.sink.SetSystemMode(ctx, v) }); err != nil {
 			return false, sinkError(fmt.Sprintf("SystemMode %d", v), err)
 		}
 	}
@@ -1339,7 +1350,7 @@ func (s *ThermostatServer) writeHold(ctx context.Context, v tdef.TemperatureSetp
 		return false, nil
 	}
 	if s.sink != nil {
-		if err := s.sink.SetTemperatureSetpointHold(ctx, v); err != nil {
+		if err := s.inCall(ctx, func(ctx context.Context) error { return s.sink.SetTemperatureSetpointHold(ctx, v) }); err != nil {
 			return false, sinkError(fmt.Sprintf("TemperatureSetpointHold %d", v), err)
 		}
 	}
@@ -1431,7 +1442,9 @@ func (s *ThermostatServer) writeSetpoint(ctx context.Context, attrID datatype.At
 	saw := withoutChange(setpointDiff(cur, st), attrID)
 	s.mu.Unlock()
 
-	if err := s.sink.SetSetpoint(ctx, attrID, wireSetpoint(primary), saw); err != nil {
+	if err := s.inCall(ctx, func(ctx context.Context) error {
+		return s.sink.SetSetpoint(ctx, attrID, wireSetpoint(primary), saw)
+	}); err != nil {
 		return nil, sinkError(fmt.Sprintf("setpoint 0x%04X = %d", attrID, primary), err)
 	}
 
@@ -1521,6 +1534,9 @@ func (s *ThermostatServer) OnAttributeChange(cb func(ctx context.Context, change
 func (s *ThermostatServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	if resp, handled, err := s.host.Invoke(ctx, cmdID, fields); handled {
 		return resp, err
+	}
+	if hostcall.InCommand(ctx, s) {
+		return nil, ErrInCommand
 	}
 	switch {
 	case cmdID == tdef.CmdSetpointRaiseLower:
@@ -1620,7 +1636,9 @@ func (s *ThermostatServer) askSink(ctx context.Context, what string, moves []tde
 	if len(companions) == 0 {
 		companions = nil
 	}
-	if err := s.sink.SetSetpoint(ctx, primary.AttrID, primary.Value, companions); err != nil {
+	if err := s.inCall(ctx, func(ctx context.Context) error {
+		return s.sink.SetSetpoint(ctx, primary.AttrID, primary.Value, companions)
+	}); err != nil {
 		return sinkError(fmt.Sprintf("%s setpoint 0x%04X = %d", what, primary.AttrID, primary.Value), err)
 	}
 	return nil
@@ -1733,8 +1751,12 @@ func (s *ThermostatServer) SetOccupied(ctx context.Context, occupied bool) error
 // (ThermostatServer.ts:1266-1289 at 2fc8945be), which the absolute limits'
 // change reactors run. The attributes are read-only to a controller.
 // ctx is the host's, entered as [ThermostatServer.SetLocalTemperature]
-// enters it.
+// enters it. It waits for a running write or command; from inside the
+// host's call of one it is refused ([ErrInCommand]).
 func (s *ThermostatServer) SetAbsoluteSetpointLimit(ctx context.Context, attrID datatype.AttributeID, v int16) error {
+	if hostcall.InCommand(ctx, s) {
+		return ErrInCommand
+	}
 	ctx = hostcall.Enter(ctx)
 	role, ok := setpointRoles[attrID]
 	if !ok || !role.absolute() {

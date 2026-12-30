@@ -407,7 +407,9 @@ func (s *DeviceEnergyManagementServer) SetForecast(ctx context.Context, f *dem.F
 // returns to InternalOptimization.
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
-// observers and events see it, and the call is not abortable.
+// observers and events see it, and the call is not abortable. It waits for a
+// running command, so a [dem.DemManager] hook must not call it, nor wait for
+// a goroutine that does: the command waits for the hook.
 func (s *DeviceEnergyManagementServer) SetOptOutState(ctx context.Context, state dem.OptOutStateEnum) error {
 	ctx = hostcall.Enter(ctx)
 	return s.setOptOutState(ctx, nil, state)

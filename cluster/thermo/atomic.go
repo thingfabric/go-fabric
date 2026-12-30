@@ -668,7 +668,7 @@ func (c *atomicSchedules) commit(ctx context.Context) error {
 func (c *atomicSchedules) revert(ctx context.Context) (err error) {
 	s := c.u.s
 	if s.schedulePort != nil {
-		err = s.schedulePort.CommitSchedules(ctx, deepcopy.Each(c.before))
+		err = s.inCall(ctx, func(ctx context.Context) error { return s.schedulePort.CommitSchedules(ctx, deepcopy.Each(c.before)) })
 	}
 	s.mu.Lock()
 	changed := !schedulesTLVEqual(s.schedules, c.before)
