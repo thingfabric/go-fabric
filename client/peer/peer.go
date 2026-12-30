@@ -183,8 +183,9 @@ func (p *Peer) SetSpecificationVersion(fn func() uint32) {
 // SpecificationVersion is the higher of the two the peer states, in its
 // BasicInformation and in the parameters of its last session that had any; 0
 // for a peer that states none. Either may be known before the other after the
-// peer's firmware changed. Mirrors matter.js
-// packages/protocol/src/peer/Peer.ts:306-308 at 2fc8945be.
+// peer's firmware changed. Mirrors matter.js Peer.sessionParameters, its
+// specificationVersion (packages/protocol/src/peer/Peer.ts:306-308 at
+// 2fc8945be).
 func (p *Peer) SpecificationVersion() uint32 {
 	var stated uint32
 	if fn := p.statedVersion.Load(); fn != nil {
