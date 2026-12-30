@@ -661,11 +661,11 @@ chiptool-families-update: chiptool-build ## the families run that rewrites its f
 		-args -update-chip-cases -update-certifiability-doc
 
 .PHONY: chiptool-fixtures-apply
-chiptool-fixtures-apply: ## take a fixture run's artefacts into the tree (DIR=<directory of gh run download>, COMMIT=<the run's commit> where the artefacts do not name it)
+chiptool-fixtures-apply: ## take a fixture run's artefacts into the tree (DIR=<directory of gh run download>, COMMIT=<the run's commit> where the artefacts do not name it, MATTER_VERSION=1.7 for that version's)
 	@# Entry by entry against the run's commit (script/fixtures): a conflict
 	@# writes nothing. The status page is rendered from the result, and the
 	@# slices are held to the daemon's compositions.
-	$(GO) run ./script/fixtures -dir "$(DIR)" -commit "$(COMMIT)"
+	$(GO) run ./script/fixtures -dir "$(DIR)" -commit "$(COMMIT)" -matter-version "$(MATTER_VERSION)"
 	$(GO) test -count=1 -run '^TestCertifiabilityDocument$$' ./internal/chiptool/ -args -update-certifiability-doc
 	$(GO) test -count=1 -run '^(TestCertifiabilityDocument|TestCommittedSlicesMatchComposition)$$' ./internal/chiptool/
 

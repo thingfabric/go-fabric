@@ -56,9 +56,40 @@ const (
 	goldenPath = testdata + "/chip-cases.golden.json"
 	runPath    = testdata + "/fixture-run.json"
 
-	// artefactPrefix opens the name of a group's artefact.
+	// artefactPrefix opens the name of a group's artefact at Matter 1.6.
 	artefactPrefix = "chip-fixtures-"
 )
+
+// matterVersion is the Matter version whose fixtures are applied, "" for 1.6. Every
+// other version has its fixtures below testdata/<version> and its artefacts
+// under a name of their own (.github/workflows/chiptool-1.7.yml); everything
+// but the edges to the disk and to git goes by the paths of 1.6.
+type matterVersion string
+
+func (v matterVersion) prefix() string {
+	if v == "" {
+		return artefactPrefix
+	}
+	return "chip-" + string(v) + "-fixtures-"
+}
+
+// real is the path of the version's file or directory p stands for.
+func (v matterVersion) real(p string) string {
+	if rest, ok := strings.CutPrefix(p, testdata); ok && v != "" {
+		return testdata + "/" + string(v) + rest
+	}
+	return p
+}
+
+// fs is fsys with the version's fixtures at the paths of 1.6.
+func (v matterVersion) fs(fsys fs.FS) fs.FS { return versionFS{fsys, v} }
+
+type versionFS struct {
+	fs.FS
+	v matterVersion
+}
+
+func (f versionFS) Open(name string) (fs.File, error) { return f.FS.Open(f.v.real(name)) }
 
 var (
 	// slicePath is a PICS slice: testdata/pics/ep<N>.txt or
@@ -70,8 +101,13 @@ var (
 func main() {
 	dir := flag.String("dir", "", "the directory `gh run download <run> -D <dir>` filled")
 	commit := flag.String("commit", "", "the run's commit, for artefacts without "+runPath)
+	matter := flag.String("matter-version", "", "the Matter version of the artefacts and the fixtures (\"1.7\"); empty is 1.6")
 	flag.Parse()
-	report, err := run(context.Background(), ".", *dir, *commit)
+	v := matterVersion(*matter)
+	if v == "1.6" {
+		v = ""
+	}
+	report, err := run(context.Background(), ".", *dir, *commit, v)
 	fmt.Print(report)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "fixtures:", err)
@@ -81,19 +117,19 @@ func main() {
 
 // run applies the artefacts below dir to the module at root and returns what
 // it did, for the reader.
-func run(ctx context.Context, root, dir, commit string) (string, error) {
+func run(ctx context.Context, root, dir, commit string, v matterVersion) (string, error) {
 	if dir == "" {
 		return "", errors.New("no artefacts: name the directory of `gh run download <run> -D <dir>` (DIR=)")
 	}
-	groups, commit, err := readArtefacts(dir, commit)
+	groups, commit, err := readArtefacts(dir, commit, v)
 	if err != nil {
 		return "", err
 	}
-	base, err := readCommit(ctx, root, commit)
+	base, err := readCommit(ctx, root, commit, v)
 	if err != nil {
 		return "", err
 	}
-	ours, err := readTree(os.DirFS(root))
+	ours, err := readTree(v.fs(os.DirFS(root)))
 	if err != nil {
 		return "", fmt.Errorf("the working tree: %w", err)
 	}
@@ -119,23 +155,23 @@ func run(ctx context.Context, root, dir, commit string) (string, error) {
 		report.WriteString("  " + c + "\n")
 	}
 	fmt.Fprintf(&report, "%d entries applied, %d already in the tree\n", len(res.changes), res.present)
-	return report.String(), writeTree(root, ours, res.state)
+	return report.String(), writeTree(root, ours, res.state, v)
 }
 
 // readArtefacts reads every chip-fixtures-<group> directory below dir and
 // the commit they were made at.
-func readArtefacts(dir, commit string) ([]group, string, error) {
+func readArtefacts(dir, commit string, v matterVersion) ([]group, string, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, "", err
 	}
 	var groups []group
 	for _, e := range entries {
-		name, ok := strings.CutPrefix(e.Name(), artefactPrefix)
+		name, ok := strings.CutPrefix(e.Name(), v.prefix())
 		if !ok || !e.IsDir() {
 			continue
 		}
-		fsys := os.DirFS(filepath.Join(dir, e.Name()))
+		fsys := v.fs(os.DirFS(filepath.Join(dir, e.Name())))
 		s, fsys, err := readArtefact(fsys)
 		if err != nil {
 			return nil, "", fmt.Errorf("artefact %s: %w", e.Name(), err)
@@ -146,7 +182,7 @@ func readArtefacts(dir, commit string) ([]group, string, error) {
 		groups = append(groups, group{name: name, state: s})
 	}
 	if len(groups) == 0 {
-		return nil, "", fmt.Errorf("%s holds no %s<group> directory; download the run whole (`gh run download <run> -D <dir>`, without -n)", dir, artefactPrefix)
+		return nil, "", fmt.Errorf("%s holds no %s<group> directory; download the run whole (`gh run download <run> -D <dir>`, without -n)", dir, v.prefix())
 	}
 	if commit == "" {
 		return nil, "", fmt.Errorf("the artefacts do not name the run's commit (%s): give it (COMMIT=, `gh run view <run> --json headSha`)", runPath)
@@ -250,7 +286,7 @@ func readTree(fsys fs.FS) (state, error) {
 }
 
 // readCommit reads the fixtures of a commit out of root's repository.
-func readCommit(ctx context.Context, root, commit string) (state, error) {
+func readCommit(ctx context.Context, root, commit string, v matterVersion) (state, error) {
 	s := state{slices: map[string]string{}}
 	git := func(args ...string) ([]byte, error) {
 		out, err := exec.CommandContext(ctx, "git", append([]string{"-C", root}, args...)...).Output() //nolint:gosec // G204: git with a checked hash and paths git listed
@@ -263,16 +299,17 @@ func readCommit(ctx context.Context, root, commit string) (state, error) {
 	if _, err := git("cat-file", "-e", commit+"^{commit}"); err != nil {
 		return s, fmt.Errorf("the run's commit is not in this repository, fetch its branch: %w", err)
 	}
-	list, err := git("ls-tree", "-r", "--full-tree", "--name-only", commit, "--", testdata)
+	list, err := git("ls-tree", "-r", "--full-tree", "--name-only", commit, "--", v.real(testdata))
 	if err != nil {
 		return s, err
 	}
 	for p := range strings.Lines(string(list)) {
-		p = strings.TrimSpace(p)
+		file := strings.TrimSpace(p)
+		p = testdata + strings.TrimPrefix(file, v.real(testdata))
 		if p != goldenPath && !slicePath.MatchString(p) {
 			continue
 		}
-		data, err := git("cat-file", "blob", commit+":"+p)
+		data, err := git("cat-file", "blob", commit+":"+file)
 		if err != nil {
 			return s, err
 		}
@@ -304,8 +341,8 @@ func (s state) complete() error {
 }
 
 // writeTree writes what want changes of have below root.
-func writeTree(root string, have, want state) error {
-	at := func(p string) string { return filepath.Join(root, filepath.FromSlash(p)) }
+func writeTree(root string, have, want state, v matterVersion) error {
+	at := func(p string) string { return filepath.Join(root, filepath.FromSlash(v.real(p))) }
 	for _, p := range sortedKeys(have.slices) {
 		if _, ok := want.slices[p]; ok {
 			continue

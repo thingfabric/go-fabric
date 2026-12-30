@@ -170,14 +170,22 @@ func TestGoldenLayout(t *testing.T) {
 }
 
 // TestRun applies artefacts to a repository: the commit out of the artefact,
-// the deletion on disk, and nothing written with a conflict.
+// the deletion on disk, and nothing written with a conflict; at 1.7 the same below
+// its own directory, with 1.6's fixtures and artefacts beside it left alone.
 func TestRun(t *testing.T) {
 	t.Parallel()
+	for _, v := range []matterVersion{"", "1.7"} {
+		t.Run("version "+string(v), func(t *testing.T) { t.Parallel(); testRun(t, v) })
+	}
+}
+
+func testRun(t *testing.T, v matterVersion) {
+	t.Helper()
 	const golden = "{\n  \"image\": \"i\",\n  \"cases\": {\n    \"A/1\": {\n      \"steps\": 1\n    }\n  }\n}\n"
 	root := t.TempDir()
 	write := func(dir, p, content string) {
 		t.Helper()
-		file := filepath.Join(dir, filepath.FromSlash(p))
+		file := filepath.Join(dir, filepath.FromSlash(v.real(p)))
 		if err := os.MkdirAll(filepath.Dir(file), 0o750); err != nil {
 			t.Fatal(err)
 		}
@@ -197,6 +205,18 @@ func TestRun(t *testing.T) {
 	write(root, goldenPath, golden)
 	write(root, ep0, "zero")
 	write(root, cam9, "cam nine")
+	const other = "1.6's"
+	beside := []string{filepath.Join(root, filepath.FromSlash(goldenPath)), filepath.Join(root, filepath.FromSlash(ep0))}
+	if v != "" {
+		for _, file := range beside {
+			if err := os.MkdirAll(filepath.Dir(file), 0o750); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(file, []byte(other), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
 	git("init", "-q")
 	git("add", ".")
 	git("commit", "-q", "-m", "the run's commit")
@@ -209,8 +229,8 @@ func TestRun(t *testing.T) {
 	artefacts := func(ep0Text, names string) string {
 		dir := t.TempDir()
 		// A Go-case group: the golden file alone, at the artefact's top.
-		write(dir, artefactPrefix+"gocert-dd/"+filepath.Base(goldenPath), withGoCase(golden))
-		g := filepath.Join(dir, artefactPrefix+"app-camera")
+		write(dir, v.prefix()+"gocert-dd/"+filepath.Base(goldenPath), withGoCase(golden))
+		g := filepath.Join(dir, v.prefix()+"app-camera")
 		write(g, goldenPath, strings.Replace(golden, `"steps": 1`, `"steps": 2`, 1))
 		write(g, ep0, ep0Text)
 		write(g, "docs/certifiability.md", "rendered by the group")
@@ -222,14 +242,14 @@ func TestRun(t *testing.T) {
 		return dir
 	}
 	apply := func(dir, commit string) (string, error) {
-		return run(t.Context(), root, dir, commit)
+		return run(t.Context(), root, dir, commit, v)
 	}
 
 	for name, tc := range map[string]struct{ dir, commit, want string }{
 		"no commit named":    {artefacts("zero", ""), "", "do not name the run's commit"},
 		"another commit":     {artefacts("zero", commit), strings.Repeat("0", 40), "apply one run at a time"},
 		"an unknown commit":  {artefacts("zero", ""), strings.Repeat("0", 40), "not in this repository"},
-		"no artefact":        {t.TempDir(), commit, "holds no chip-fixtures-"},
+		"no artefact":        {t.TempDir(), commit, "holds no " + v.prefix()},
 		"no directory named": {"", commit, "DIR="},
 	} {
 		if _, err := apply(tc.dir, tc.commit); err == nil || !strings.Contains(err.Error(), tc.want) {
@@ -241,7 +261,7 @@ func TestRun(t *testing.T) {
 	if _, err := apply(artefacts("zero, measured", commit), ""); err == nil || !strings.Contains(err.Error(), "nothing written") {
 		t.Fatalf("a conflict: %v", err)
 	}
-	if st := git("status", "--porcelain", "--", goldenPath, cam9); st != "" {
+	if st := git("status", "--porcelain", "--", v.real(goldenPath), v.real(cam9)); st != "" {
 		t.Errorf("a conflict wrote %s", st)
 	}
 
@@ -252,15 +272,20 @@ func TestRun(t *testing.T) {
 	if !strings.Contains(out, "removed pics-camera-sim/ep9.txt (app-camera)") || !strings.Contains(out, "set case A/1 (app-camera)") || !strings.Contains(out, "DD/1.1") {
 		t.Errorf("the report names neither change:\n%s", out)
 	}
-	if _, err := os.Stat(filepath.Join(root, testdata, "pics-camera-sim")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(root, v.real(testdata), "pics-camera-sim")); !os.IsNotExist(err) {
 		t.Errorf("the emptied variant directory stays: %v", err)
 	}
 	for p, want := range map[string]string{
 		goldenPath: withGoCase(strings.Replace(golden, `"steps": 1`, `"steps": 2`, 1)),
 		ep0:        "zero, newer", ep1: "one, added after the run started",
 	} {
-		if got, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(p))); err != nil || string(got) != want {
+		if got, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(v.real(p)))); err != nil || string(got) != want {
 			t.Errorf("%s holds %q (%v), want %q", p, got, err, want)
+		}
+	}
+	for _, file := range beside {
+		if got, err := os.ReadFile(file); v != "" && (err != nil || string(got) != other) { //nolint:gosec // the test's own directory
+			t.Errorf("%s holds %q (%v), want it left alone", file, got, err)
 		}
 	}
 	if _, err := os.Stat(filepath.Join(root, "docs")); !os.IsNotExist(err) {
@@ -291,7 +316,7 @@ func TestReadGoCaseArtefact(t *testing.T) {
 	golden, runFile := filepath.Base(goldenPath), filepath.Base(runPath)
 	named := `{"commit":"` + commit + `"}`
 
-	groups, got, err := readArtefacts(artefact(map[string]string{golden: `{"goCert":{"DD/1.1":{"steps":3}}}`, runFile: named}), "")
+	groups, got, err := readArtefacts(artefact(map[string]string{golden: `{"goCert":{"DD/1.1":{"steps":3}}}`, runFile: named}), "", "")
 	if err != nil || got != commit || len(groups) != 1 || groups[0].name != "gocert-dd" || groups[0].slices != nil {
 		t.Fatalf("groups %+v at %q: %v", groups, got, err)
 	}
@@ -299,7 +324,7 @@ func TestReadGoCaseArtefact(t *testing.T) {
 		"with slices":          {golden: `{}`, runFile: named, "pics/ep0.txt": "zero"},
 		"an empty golden file": {golden: "", runFile: named},
 	} {
-		if _, _, err := readArtefacts(artefact(files), ""); err == nil {
+		if _, _, err := readArtefacts(artefact(files), "", ""); err == nil {
 			t.Errorf("%s: accepted", name)
 		}
 	}
