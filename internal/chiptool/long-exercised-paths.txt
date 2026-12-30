@@ -176,6 +176,7 @@ internal/moved/
 internal/nodeseam/
 internal/observe/
 internal/onoffseam/
+internal/opqueue/
 internal/ordered/
 internal/outbox/
 internal/pairsignal/

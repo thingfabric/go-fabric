@@ -74,6 +74,7 @@
 package transition
 
 import (
+	"context"
 	"math"
 	"slices"
 	"sync"
@@ -81,6 +82,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/opqueue"
 	"thingfabric.dev/go-fabric/internal/ordered"
 )
 
@@ -206,7 +208,7 @@ type Engine struct {
 	cfg Config
 
 	// op serialises the operations, callbacks included.
-	op sync.Mutex
+	op opqueue.Queue
 
 	// mu guards everything below for a reader that does not hold op, a
 	// callback's among them. A write holds op and mu, so the holder of op
@@ -446,14 +448,18 @@ func (e *Engine) Stop(attr datatype.AttributeID) {
 // Close ends every transition without a report and without running a
 // hook (matter.js Transitions.close, #remove()); a server runs it when it
 // leaves the topology, so no timer outlives it. The engine stays usable.
-func (e *Engine) Close() {
-	e.op.Lock()
-	defer e.op.Unlock()
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	e.mark++ // a cancel at an earlier mark ends nothing ([Engine.CancelAllAt])
-	e.running.Clear()
-	e.disarmLocked()
+//
+// A running operation may wait for the host, in a callback. Close waits for it
+// until ctx ends at most and then returns ctx's error; the transitions end
+// when that operation returns, before any later one begins.
+func (e *Engine) Close(ctx context.Context) error {
+	return e.op.Close(ctx, func() {
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		e.mark++ // a cancel at an earlier mark ends nothing ([Engine.CancelAllAt])
+		e.running.Clear()
+		e.disarmLocked()
+	})
 }
 
 // ReportNow settles attr now unless it has a transition of its own, which

@@ -3657,6 +3657,23 @@ from them — `cluster/energy/evse.go`, `EvseEnergyMeter`) and is the one docume
 
 A command that stores after its port call re-reads the state under the lock and re-checks or merges: thermo SetActiveScheduleRequest, BooleanStateConfiguration's EnableDisableAlarm and SuppressAlarm, ServiceArea's SelectAreas, ClosureDimension's SetTarget and Step; the command still wins the attribute it sets, and a host change to anything else survives. ClosureControl's commands run one at a time; the wait takes no context, so a second command waits as long as the mover holds the first.
 
+### BD-Matter-OnOff-RecallOutsideTheQueue — OnWithRecallGlobalScene recalls the scene without holding the OnOff server
+
+matter.js runs `onWithRecallGlobalScene` with the recall inside it
+(`packages/node/src/behaviors/on-off/OnOffServer.ts:172-192` at 2fc8945be) in one
+transaction, which locks each cluster it changes, as a "with On/Off" level command does
+(`LevelControlServer.ts:684-692`). Two transactions that would wait for each
+other are told apart by a search of the waits, and one is refused
+(`packages/general/src/transaction/ResourceSet.ts:146-171` `#detectDeadlock`). The Go
+servers have a queue each, and the queues of an endpoint are taken in one fixed order
+(`internal/opqueue`), OnOff's last. So the command holds a queue of its own over the recall,
+not the server's: the recalled OnOff goes to the device at once and is stored with the
+command at its end, as one change. Reached without a second command, the result is
+matter.js's, an OnLevel applied last included. A command, countdown or scene that switches the
+device in between is the later one and stands; matter.js would let it wait. Chosen because an
+order needs no refusal: both commands are carried out, whichever comes first.
+Pinned by `cluster/levelcontrol/queue_order_test.go`.
+
 ### BD-Matter-Thermostat-CompanionsAfterSink — the thermostat re-runs the reconcile after the Sink and logs companions that moved
 
 matter.js validates and reconciles a setpoint write inside the write's

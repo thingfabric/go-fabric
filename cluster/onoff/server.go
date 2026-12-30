@@ -27,6 +27,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/onoffseam"
+	"thingfabric.dev/go-fabric/internal/opqueue"
 	"thingfabric.dev/go-fabric/internal/outbox"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/internal/versiondef"
@@ -97,7 +98,8 @@ type Scenes interface {
 	// RecallGlobalScene applies the fabric's global scene, if stored
 	// (OnWithRecallGlobalScene, OnOffServer.ts:176-185). The OnOff value
 	// comes back to the server through [Server.MatterApplySceneValues] with
-	// ctx.
+	// ctx. It runs outside the server's queue: it waits for the endpoint's
+	// other servers, which may wait for this one.
 	RecallGlobalScene(ctx context.Context, fabricIndex datatype.FabricIndex)
 }
 
@@ -176,6 +178,10 @@ type reportNotifier = contract.AttributeReportNotifier
 // once without a transition time, after it otherwise
 // ([Server.MatterApplySceneValues], :268-309).
 //
+// The recall reaches the endpoint's other servers, whose commands may hold
+// their own queue and wait for this one's, so it runs outside op
+// ([Server.onWithRecallGlobalScene]).
+//
 // Two locks. Every operation the server starts itself — a command, a write, a
 // timer tick, a scene apply — runs in one queue (op), as matter.js runs the
 // timer callbacks with `lock: true` (OnOffServer.ts:234, :262), and stores
@@ -214,9 +220,18 @@ type Server struct {
 	// under mu: [Server.Set] drops it when it changes OnOff.
 	sceneApply pendingSceneApply
 
+	// recalling is held over an OnWithRecallGlobalScene, so a second one finds
+	// what the first left. It is taken before op and before anything a server
+	// the recall reaches takes.
+	recalling opqueue.Queue
 	// op is the queue: commands, writes, timer ticks, scene applies and
-	// the timers' running state. The host never takes it.
-	op sync.Mutex
+	// the timers' running state. The host never takes it. It is the last of
+	// the endpoint's queues (internal/opqueue): its holder calls no other
+	// server.
+	op opqueue.Queue
+	// switches says whether anything switched the device since, which an
+	// OnWithRecallGlobalScene asks after its recall; under op.
+	switches switches
 	// mu guards the stored state's read-modify-write ([Server.load],
 	// [Server.commit], [Server.Set]) and sceneApply. It is never held
 	// while a host port runs, nor while change listeners are told: a
@@ -280,7 +295,7 @@ func New(cfg Config) (*Server, error) {
 		onoffdef.CmdOn:                      s.command(func(ctx context.Context, st *state, _ any) error { return s.on(ctx, st) }),
 		onoffdef.CmdToggle:                  s.command(s.toggle),
 		onoffdef.CmdOffWithEffect:           s.command(s.offWithEffect),
-		onoffdef.CmdOnWithRecallGlobalScene: s.command(s.onWithRecallGlobalScene),
+		onoffdef.CmdOnWithRecallGlobalScene: s.onWithRecallGlobalScene,
 		onoffdef.CmdOnWithTimedOff:          s.command(s.onWithTimedOff),
 	}
 	srv, err := specserver.New(onoffdef.Definition(cfg.Version), specserver.Selection{Features: uint32(cfg.Features)}, specserver.Config{Handlers: handlers})
@@ -417,10 +432,13 @@ func (s *Server) uint16Value(attrID datatype.AttributeID) uint16 {
 // queued runs fn in the queue (s.op) and, once the queue is released, tells
 // what is stored and not told yet, in the order of the stores: an observer may
 // call the server back from the change, also with a command. With await it
-// returns when what fn stored is told, also by another goroutine.
-func (s *Server) queued(await bool, fn func() error) error {
+// returns when what fn stored is told, also by another goroutine. A wait for
+// the queue ends with ctx, whose error is then the answer; fn has not run.
+func (s *Server) queued(ctx context.Context, await bool, fn func() error) error {
+	if err := s.op.LockContext(ctx); err != nil {
+		return fmt.Errorf("onoff: waiting for the running command: %w", err)
+	}
 	defer func() { s.told.Deliver(await) }() // after op's release
-	s.op.Lock()
 	defer s.op.Unlock()
 	return fn()
 }
@@ -558,19 +576,25 @@ func (s *Server) command(fn func(ctx context.Context, st *state, fields any) err
 		// switch does not wait: it may hold what the telling goroutine's
 		// listener waits for.
 		by := onoffseam.AuthorOf(ctx)
-		return nil, s.queued(by == nil && contract.SubjectOf(ctx).IsPeer(), func() error {
+		return nil, s.queued(ctx, by == nil && contract.SubjectOf(ctx).IsPeer(), func() error {
 			st := s.load()
 			st.by = by
 			if err := fn(ctx, &st, fields); err != nil {
 				return err
 			}
-			s.commit(ctx, st)
-			now := s.clock.Monotonic()
-			s.timedOn.countFrom(now)
-			s.delayedOff.countFrom(now)
+			s.commitCommand(ctx, st)
 			return nil
 		})
 	}
+}
+
+// commitCommand is [Server.commit] of a command, whose values the countdowns
+// count from now on. The caller holds s.op.
+func (s *Server) commitCommand(ctx context.Context, st state) {
+	s.commit(ctx, st)
+	now := s.clock.Monotonic()
+	s.timedOn.countFrom(now)
+	s.delayedOff.countFrom(now)
 }
 
 // setOnOff tells the sink, which may refuse, and then re-loads OnOff: when
@@ -586,7 +610,7 @@ func (s *Server) command(fn func(ctx context.Context, st *state, fields any) err
 // context that names it, so what it sends this server is refused instead of
 // waiting for it ([ErrInCommand]).
 func (s *Server) setOnOff(ctx context.Context, st *state, on bool) error {
-	ctx, end := s.within(ctx, st, true)
+	ctx, end := s.within(ctx, st)
 	defer end()
 	switch {
 	case st.device != nil:
@@ -594,12 +618,14 @@ func (s *Server) setOnOff(ctx context.Context, st *state, on bool) error {
 			return err
 		}
 	case s.sink == nil:
+		s.switches.count(st)
 		return nil
 	default:
 		if err := s.tellSink(ctx, on); err != nil {
 			return err
 		}
 	}
+	s.switches.count(st)
 	if now := s.OnOff(); now != st.stored {
 		st.onOff, st.stored = now, now
 	}
@@ -702,36 +728,132 @@ func (s *Server) offWithEffect(ctx context.Context, st *state, _ any) error {
 // fabric is recalled (:176-185), GlobalSceneControl goes true, OffWaitTime
 // is cleared with OnTime 0, then on. The recall's OnOff value is applied to
 // this command's state (the same matter.js transaction), through the
-// context it carries.
-func (s *Server) onWithRecallGlobalScene(ctx context.Context, st *state, _ any) error {
-	if st.globalSceneControl {
+// context it carries, and stored with it at the end.
+//
+// The queue is not held while the scene is recalled. The recall takes the
+// queues of the endpoint's other servers, and a "with On/Off" level command
+// holds its own while it switches this server: each would wait for the other.
+// matter.js locks both clusters in one transaction, and refuses an operation
+// that would close such a circle.
+//
+// So another operation may switch the device between the recall and the end of
+// this command. A command, a countdown or a scene that did came later, and what
+// it made of OnOff stands: this command then stores nothing. The switch of a
+// level command is not one of them: the recall gives the level the scene's
+// value after it, and the device is to be on at that level.
+func (s *Server) onWithRecallGlobalScene(ctx context.Context, _ any) (any, error) {
+	if s.runningIn(ctx) != nil {
+		return nil, ErrInCommand
+	}
+	if err := s.recalling.LockContext(ctx); err != nil {
+		return nil, fmt.Errorf("onoff: waiting for a running recall: %w", err)
+	}
+	defer s.recalling.Unlock()
+	r := &recall{}
+	recalls := false
+	if err := s.queued(ctx, false, func() error {
+		st := s.load()
+		r.onOff, r.stored, r.switches = st.onOff, st.stored, s.switches
+		recalls = !st.globalSceneControl
 		return nil
+	}); err != nil || !recalls {
+		return nil, err
 	}
-	wasOn := st.onOff
-	s.recallGlobalScene(ctx, st)
-	st.globalSceneControl = true
-	if st.onTime == 0 {
-		st.offWaitTime = 0
+	s.recallGlobalScene(ctx, r)
+	// The recall may have switched the device: its state is stored also when
+	// the request has ended by now.
+	return nil, s.queued(context.WithoutCancel(ctx), contract.SubjectOf(ctx).IsPeer(), func() error {
+		if s.switches.own != r.switches.own {
+			if !s.OnOff() {
+				s.invalidateScenes() // the recall made its scene the current one
+			}
+			return nil
+		}
+		st := s.load()
+		on := st.onOff // the device was last told to be on
+		if s.switches == r.switches {
+			on = r.switched && r.onOff
+			st.onOff, st.stored = r.onOff, r.stored
+			if r.switched && !r.onOff {
+				st.timedOnRunning, st.onTime = false, 0 // as [Server.off] left them
+			}
+		}
+		st.globalSceneControl = true
+		if st.onTime == 0 {
+			st.offWaitTime = 0
+		}
+		if on {
+			// It is at the scene's level; a second call could take it to
+			// another one.
+			st.device = &onoffseam.Device{Call: func(context.Context) error { return nil }}
+		}
+		if err := s.on(ctx, &st); err != nil {
+			return err
+		}
+		s.commitCommand(ctx, st)
+		return nil
+	})
+}
+
+// recall is what the recall of a running OnWithRecallGlobalScene has made of
+// the command's OnOff, under op.
+type recall struct {
+	// onOff and stored are the command's ([state]).
+	onOff, stored bool
+	// switched: the recall told the device onOff.
+	switched bool
+	// switches is the server's as the command knows it: another count says
+	// that another operation switched the device since.
+	switches switches
+}
+
+// switches counts the times the device was told On or Off and took it: by a
+// level command's switch ([onoffseam.WithAuthor]), and by an operation of this
+// server's own.
+type switches struct{ coupled, own uint64 }
+
+// count adds the switch of the operation whose state st is.
+func (n *switches) count(st *state) {
+	if st.by != nil {
+		n.coupled++
+		return
 	}
-	if !wasOn && st.onOff {
-		// The recall switched the device on, at the scene's level; a second
-		// call could take it to another one.
-		st.device = &onoffseam.Device{Call: func(context.Context) error { return nil }}
-		defer func() { st.device = nil }()
-	}
-	return s.on(ctx, st)
+	n.own++
 }
 
 // recallGlobalScene recalls the accessing fabric's global scene, if there is
-// one to recall, inside the command whose state st is.
-func (s *Server) recallGlobalScene(ctx context.Context, st *state) {
+// one to recall, for the command r is of.
+func (s *Server) recallGlobalScene(ctx context.Context, r *recall) {
 	sc, fabric := s.scenesPort(), accessingFabric(ctx)
 	if sc == nil || fabric == 0 {
 		return
 	}
-	ctx, end := s.within(ctx, st, false)
-	defer end()
-	sc.RecallGlobalScene(ctx, datatype.FabricIndex(fabric))
+	in := &inCommand{srv: s, recall: r}
+	defer in.over.Store(true)
+	sc.RecallGlobalScene(context.WithValue(ctx, inCommandKey{}, in), datatype.FabricIndex(fabric))
+}
+
+// inRecall runs fn, which may switch the device, on the state of the command
+// whose recall r is. What fn makes of OnOff is stored by that command. An
+// operation that switched the device since r last did came later: fn is then
+// left out.
+func (s *Server) inRecall(ctx context.Context, r *recall, fn func(ctx context.Context, st *state) error) error {
+	return s.queued(ctx, false, func() error {
+		if s.switches.own != r.switches.own {
+			return nil
+		}
+		st := s.load()
+		if s.switches == r.switches {
+			st.onOff, st.stored = r.onOff, r.stored
+		}
+		before := s.switches
+		if err := fn(ctx, &st); err != nil {
+			return err
+		}
+		r.onOff, r.stored, r.switched = st.onOff, st.stored, r.switched || s.switches != before
+		r.switches = s.switches
+		return nil
+	})
 }
 
 // accessingFabric is the fabric of the session a command arrived on, 0 for
@@ -772,24 +894,22 @@ func (s *Server) scenesPort() Scenes {
 // write, and neither returns.
 var ErrInCommand = errors.New("onoff: sent from inside the host's call of a running OnOff command, which it would wait for")
 
-// inCommandKey marks a context as inside a command this server is running
-// (under s.op).
+// inCommandKey marks a context as inside a command this server is running.
 type inCommandKey struct{}
 
 // ModuleRequestKey marks inCommandKey as a module-owned context key
 // (internal/hostcall.RequestKey): a host call's entry masks it.
 func (inCommandKey) ModuleRequestKey() {}
 
-// inCommand is one stretch of a command of srv, whose state st is: the recall
-// of OnWithRecallGlobalScene, whose scene values change that state instead of
-// waiting for the lock the command holds, or, with host set, the host's call,
-// which changes nothing of the command's. closing is set by a
-// [Server.MatterClose] from inside it, over when it ended: a context the host
-// kept says nothing any more.
+// inCommand is one stretch of a command of srv: the recall of
+// OnWithRecallGlobalScene, whose OnOff value goes into that command's state
+// ([Server.inRecall]), or, with recall nil, the host's call, which changes
+// nothing of the command's and is made while it holds the queue. closing is
+// set by a [Server.MatterClose] from inside a host's call, over when the
+// stretch ended: a context the host kept says nothing any more.
 type inCommand struct {
 	srv     *Server
-	st      *state
-	host    bool
+	recall  *recall
 	closing atomic.Bool
 	over    atomic.Bool
 }
@@ -801,9 +921,10 @@ func (in *inCommand) close() bool {
 	return !in.over.Load()
 }
 
-// within is ctx inside the running command, until end, which the command runs.
-func (s *Server) within(ctx context.Context, st *state, host bool) (inside context.Context, end func()) {
-	in := &inCommand{srv: s, st: st, host: host}
+// within is ctx inside the host's call of the running command whose state st
+// is, until end, which the command runs.
+func (s *Server) within(ctx context.Context, st *state) (inside context.Context, end func()) {
+	in := &inCommand{srv: s}
 	return context.WithValue(ctx, inCommandKey{}, in), func() {
 		in.over.Store(true)
 		if in.closing.Load() {
@@ -846,13 +967,15 @@ func timerContext(ctx context.Context) context.Context {
 // fails is the error.
 func (s *Server) MatterApplySceneValues(ctx context.Context, values map[datatype.AttributeID]uint64, transitionMs uint32) error {
 	if in := s.runningIn(ctx); in != nil {
-		if in.host {
+		if in.recall == nil {
 			return ErrInCommand
 		}
-		_, err := s.applySceneValues(ctx, in.st, values, transitionMs)
-		return err
+		return s.inRecall(ctx, in.recall, func(ctx context.Context, st *state) error {
+			_, err := s.applySceneValues(ctx, st, values, transitionMs)
+			return err
+		})
 	}
-	return s.queued(false, func() error {
+	return s.queued(ctx, false, func() error {
 		st := s.load()
 		changed, err := s.applySceneValues(ctx, &st, values, transitionMs)
 		if changed {
@@ -917,7 +1040,7 @@ func (s *Server) clearSceneApply() {
 // turns the server on or off, under the values of the call that armed it
 // (ctx, [timerContext]).
 func (s *Server) applyDelayedSceneOnOffValue(ctx context.Context, gen uint64) {
-	_ = s.queued(false, func() error { // a refusal has no caller to reach
+	_ = s.queued(ctx, false, func() error { // a refusal has no caller to reach
 		s.mu.Lock()
 		if !s.sceneApply.pending || s.sceneApply.gen != gen {
 			s.mu.Unlock()
@@ -1054,7 +1177,7 @@ func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, v
 		return nil, ErrInCommand
 	}
 	var changed []datatype.AttributeID
-	err := s.queued(contract.SubjectOf(ctx).IsPeer(), func() (err error) {
+	err := s.queued(ctx, contract.SubjectOf(ctx).IsPeer(), func() (err error) {
 		if changed, err = writeIn(s.srv, ctx, attrID, value, changetx.Telling{Lock: &s.mu, Add: s.told.Add}); err != nil {
 			return err
 		}
@@ -1117,8 +1240,8 @@ func (s *Server) Switch(ctx context.Context, on bool) error {
 	}
 	// Inside a command of this server — the recall of
 	// OnWithRecallGlobalScene — the switch is that command's.
-	if in := s.runningIn(ctx); in != nil && !in.host {
-		return run(ctx, in.st, nil)
+	if in := s.runningIn(ctx); in != nil && in.recall != nil {
+		return s.inRecall(ctx, in.recall, func(ctx context.Context, st *state) error { return run(ctx, st, nil) })
 	}
 	_, err := s.command(run)(ctx, nil)
 	return err
@@ -1163,13 +1286,16 @@ func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.Att
 // it does not wait for that command: the timers stop when the call returned,
 // and the command starts none. A change stored before the close may be told
 // after it, by a goroutine that is telling.
+//
+// Otherwise it waits for a running command until ctx ends at most. It then
+// returns ctx's error, and the timers stop with that command's end.
 func (s *Server) MatterClose(ctx context.Context) error {
-	if in := s.runningIn(ctx); in != nil && in.close() {
+	if in := s.runningIn(ctx); in != nil && in.recall == nil && in.close() {
 		return nil
 	}
-	s.op.Lock()
-	defer s.op.Unlock()
-	s.quiesceLocked(ctx)
+	if err := s.op.Close(ctx, func() { s.quiesceLocked(ctx) }); err != nil {
+		return fmt.Errorf("onoff: close behind a running command: %w", err)
+	}
 	return nil
 }
 
@@ -1302,7 +1428,7 @@ func (s *Server) setTimer(ctx context.Context, t *ticker, run bool, tick func(ct
 // the timer. tick is told how many periods have passed since the one before.
 func (s *Server) arm(ctx context.Context, t *ticker, gen uint64, tick func(ctx context.Context, passed int)) {
 	t.stop = s.clock.AfterFunc(max(t.due-s.clock.Monotonic(), 0), func() {
-		_ = s.queued(false, func() error { // fn returns no error
+		_ = s.queued(ctx, false, func() error { // fn returns no error, and ctx does not end
 			if !t.running || t.gen != gen {
 				return nil
 			}

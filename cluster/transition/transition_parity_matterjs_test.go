@@ -395,7 +395,7 @@ func TestMaximumTransitionTime(t *testing.T) {
 		if got := a.engine.RemainingTime(); got < 0xFFFE-101 || got > 0xFFFE-99 {
 			t.Errorf("RemainingTime after 10 s = %d, want about %d", got, 0xFFFE-100)
 		}
-		a.engine.Close()
+		_ = a.engine.Close(t.Context())
 	})
 }
 
@@ -423,7 +423,7 @@ func TestStopAllLeavesNoTimer(t *testing.T) {
 		_ = a.engine.Start(transition.Transition{Attribute: attrA, Rate: 1, NoTarget: true}) // endless
 		_ = a.engine.Start(transition.Transition{Attribute: attrB, Rate: 1, Target: 100})
 		sleep(time.Second)
-		a.engine.Close()
+		_ = a.engine.Close(t.Context())
 		a.mu.Lock()
 		n := len(a.applied)
 		a.mu.Unlock()
@@ -518,7 +518,7 @@ func TestCyclicEndless(t *testing.T) {
 		if !wrapped {
 			t.Error("the value never wrapped")
 		}
-		a.engine.Close()
+		_ = a.engine.Close(t.Context())
 	})
 }
 
@@ -563,7 +563,7 @@ func TestConcurrentCommands(t *testing.T) {
 			})
 		}
 		wg.Wait()
-		a.engine.Close()
+		_ = a.engine.Close(t.Context())
 	})
 }
 
@@ -633,7 +633,7 @@ func TestStopFinishAndEdgeCases(t *testing.T) {
 		quiet.CancelAll()
 		_ = quiet.Start(transition.Transition{Attribute: attrB, Rate: 10, NoTarget: true})
 		sleep(2 * time.Second)
-		quiet.Close()
+		_ = quiet.Close(t.Context())
 	})
 }
 

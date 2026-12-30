@@ -293,10 +293,25 @@ func (s *ColorControlServer) describeSelfReported() []datatype.AttributeID {
 // [Symbol.asyncDispose]), and a report a quieter holds back is dropped
 // with its timer, so no timer of the server outlives it, as LevelControl's
 // MatterClose drops its own. The quieters stay usable.
+//
+// It waits for a running step or command, which may wait for the host, until
+// ctx ends at most. It then returns ctx's error, and the transition stops with
+// that operation's end.
 func (s *ColorControlServer) MatterClose(ctx context.Context) error {
-	s.engine.Close()
+	err := s.engine.Close(ctx)
 	for _, q := range s.quiet {
 		q.Stop()
+	}
+	if err != nil {
+		return fmt.Errorf("light: close behind a running operation: %w", err)
+	}
+	return nil
+}
+
+// lockCommands takes the command queue, waiting until ctx ends at most.
+func (s *ColorControlServer) lockCommands(ctx context.Context) error {
+	if err := s.cmd.LockContext(ctx); err != nil {
+		return fmt.Errorf("light: waiting for the running command: %w", err)
 	}
 	return nil
 }
@@ -489,7 +504,9 @@ func (s *ColorControlServer) ReportColorTemperatureNow() {
 // a level in between linearly; the value applies at once. It implements
 // levelcontrol.ColorTemperatureCoupling.
 func (s *ColorControlServer) SyncColorTemperatureWithLevel(ctx context.Context, level uint8) error {
-	s.cmd.Lock()
+	if err := s.lockCommands(ctx); err != nil {
+		return err
+	}
 	defer s.cmd.Unlock()
 	if st := s.state(); st.mode != ColorModeColorTemperature && st.enhancedMode != ColorModeColorTemperature {
 		return nil

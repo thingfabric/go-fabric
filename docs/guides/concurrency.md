@@ -134,7 +134,16 @@ other sessions. A server must therefore be safe for concurrent use. The
 
 **OnOff's `Sink`** runs with no lock held that `Server.Set` or a read
 takes. It may confirm through `Set`, from its own goroutine or another.
-Commands, writes and countdown ticks of that server wait behind it.
+Commands, writes and countdown ticks of that server wait behind it, and so
+does a LevelControl command or transition step that switches it. A `Sink`, a
+level source and a colour writer therefore send no command to the servers of
+their endpoint.
+
+**A wait behind a host port ends with the context.** A command or a write of
+OnOff, LevelControl and ColorControl that waits for a running one gives up
+when its request ends, and the `MatterClose` of these servers waits for a port
+until its own `ctx` ends. A port that never returns holds up its server, not
+`Node.Stop` or a reassembly.
 
 **The other host ports** — DeviceEnergyManagement's `DemManager` hooks,
 the media servers' ports, Messages' `MessagePresenter`, SoilMeasurement's
@@ -195,7 +204,7 @@ network belongs in a goroutine of its own: its query leaves only after the
 callback returned. A `log/slog` handler is no callback: it may run with
 the lock held and must not call the cache.
 
-*Source: `endpoint/dispatcher.go` (`TopologyDispatcher.Read`, `Write`, `Invoke`), `internal/sessionturn/sessionturn.go` (`Leave`), `bridge/receive.go`, `bridge/ackpump.go` (`owedInboundAck`, `refreshAckCounter`), `transport/mrp/ack.go` (`DefaultStandaloneAckDelay`), `im/subscription/engine.go` (`Manager.tick`), `cluster/onoff/server.go` (`Sink`, `Server.Set`), `node/observers.go` (`Observers`), `cluster/core/operational_credentials.go` (`OnFabricRemoved`), `cluster/core/general_commissioning.go` (`OnCommissioningComplete`), `bridge/commissioning_window.go` (`OnTransition`), `node/surface_stability.go` (`deliverSurfaceChanges`), `device/lifecycle.go` (`OnChanged`, `OnChangedAsync`), `device/queue.go`, `client/interaction/handler.go` (`Subscriptions.handleReport`), `client/interaction/subscribe.go` (`SubscribeRequest.Updated`), `examples/reference-controller/cli/interact.go` (`cmdSubscribe`), `client/discovery/names.go` (`Names`, `receive`, `Close`), `client/discovery/turn.go` (`turn`), `internal/outbox/outbox.go` (`Queue`).*
+*Source: `endpoint/dispatcher.go` (`TopologyDispatcher.Read`, `Write`, `Invoke`), `internal/sessionturn/sessionturn.go` (`Leave`), `bridge/receive.go`, `bridge/ackpump.go` (`owedInboundAck`, `refreshAckCounter`), `transport/mrp/ack.go` (`DefaultStandaloneAckDelay`), `im/subscription/engine.go` (`Manager.tick`), `cluster/onoff/server.go` (`Sink`, `Server.Set`), `internal/opqueue/opqueue.go` (`Queue`, the order of an endpoint's queues), `node/observers.go` (`Observers`), `cluster/core/operational_credentials.go` (`OnFabricRemoved`), `cluster/core/general_commissioning.go` (`OnCommissioningComplete`), `bridge/commissioning_window.go` (`OnTransition`), `node/surface_stability.go` (`deliverSurfaceChanges`), `device/lifecycle.go` (`OnChanged`, `OnChangedAsync`), `device/queue.go`, `client/interaction/handler.go` (`Subscriptions.handleReport`), `client/interaction/subscribe.go` (`SubscribeRequest.Updated`), `examples/reference-controller/cli/interact.go` (`cmdSubscribe`), `client/discovery/names.go` (`Names`, `receive`, `Close`), `client/discovery/turn.go` (`turn`), `internal/outbox/outbox.go` (`Queue`).*
 
 ## Changing the topology
 
