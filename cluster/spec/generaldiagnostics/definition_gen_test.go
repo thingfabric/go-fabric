@@ -43,9 +43,11 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 		}
 	}
 	spectest.CheckEnum[BootReasonEnum](t, BootReasonEnumDef(p), BootReasonUnspecified, BootReasonPowerOnReboot, BootReasonBrownOutReset, BootReasonSoftwareWatchdogReset, BootReasonHardwareWatchdogReset, BootReasonSoftwareUpdateCompleted, BootReasonSoftwareReset)
+	spectest.CheckStruct[DeviceLoadStruct](t, DeviceLoadStructDef(p))
 	spectest.CheckEnum[HardwareFaultEnum](t, HardwareFaultEnumDef(p), HardwareFaultUnspecified, HardwareFaultRadio, HardwareFaultSensor, HardwareFaultResettableOverTemp, HardwareFaultNonResettableOverTemp, HardwareFaultPowerSource, HardwareFaultVisualDisplayFault, HardwareFaultAudioOutputFault, HardwareFaultUserInterfaceFault, HardwareFaultNonVolatileMemoryError, HardwareFaultTamperDetected)
 	spectest.CheckEnum[InterfaceTypeEnum](t, InterfaceTypeEnumDef(p), InterfaceTypeUnspecified, InterfaceTypeWiFi, InterfaceTypeEthernet, InterfaceTypeCellular, InterfaceTypeThread)
 	spectest.CheckEnum[NetworkFaultEnum](t, NetworkFaultEnumDef(p), NetworkFaultUnspecified, NetworkFaultHardwareFailure, NetworkFaultNetworkJammed, NetworkFaultConnectionFailed)
+	spectest.CheckStruct[NetworkInterface](t, NetworkInterfaceDef(p))
 	spectest.CheckEnum[RadioFaultEnum](t, RadioFaultEnumDef(p), RadioFaultUnspecified, RadioFaultWiFiFault, RadioFaultCellularFault, RadioFaultThreadFault, RadioFaultNfcFault, RadioFaultBleFault, RadioFaultEthernetFault)
 }
 

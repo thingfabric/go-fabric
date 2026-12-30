@@ -896,6 +896,24 @@ func (v versions) generateRegistry(names []string) (*output, error) {
 	return &output{File: "types_gen.go", Source: out}, nil
 }
 
+// writeTypesTest writes the test that holds every type's function to the
+// registry.
+func writeTypesTest(w *bytes.Buffer, names []string) {
+	w.WriteString("// TestGeneratedTypes holds every type's function to the registry in each\n")
+	w.WriteString("// Matter version: the type of the id, or none in a version without it.\n")
+	w.WriteString("func TestGeneratedTypes(t *testing.T) {\n\tt.Parallel()\n")
+	w.WriteString("\tfor _, p := range schema.VersionProfiles() {\n")
+	w.WriteString("\t\tfor id, typeOf := range map[datatype.DeviceTypeID]func(*schema.VersionProfile) *Type{\n")
+	for _, name := range names {
+		n := exportName(name)
+		fmt.Fprintf(w, "\t\t\t%sID: %sType,\n", n, n)
+	}
+	w.WriteString("\t\t} {\n")
+	w.WriteString("\t\t\tif want, ok := Lookup(p, id); (typeOf(p) != nil) != ok || !reflect.DeepEqual(typeOf(p), want) {\n")
+	w.WriteString("\t\t\t\tt.Errorf(\"the type of 0x%04X in Matter %s is not the registry's\", id, p.Line())\n")
+	w.WriteString("\t\t\t}\n\t\t}\n\t}\n}\n")
+}
+
 // generateTest renders device/types_gen_test.go: each generated
 // constructor refusing a device without a StableKey, and called with the
 // options a host gives a device of the type (the hand-written testWith);
@@ -908,7 +926,7 @@ func (v versions) generateTest(names []string) (*output, error) {
 	var w bytes.Buffer
 	w.WriteString(fileheader.FromMatterJS + "\n")
 	w.WriteString(v.header(""))
-	w.WriteString("package device\n\nimport \"testing\"\n\n")
+	w.WriteString("package device\n\nimport (\n\t\"reflect\"\n\t\"testing\"\n\n\t\"thingfabric.dev/go-fabric/datatype\"\n\t\"thingfabric.dev/go-fabric/schema\"\n)\n\n")
 	w.WriteString("// TestGeneratedConstructorsAndAccessors calls every generated constructor\n")
 	w.WriteString("// with a host's options (testWith); a device that constructs has every\n")
 	w.WriteString("// mandatory accessor mounted. Which types refuse, and why, is\n")
@@ -950,7 +968,8 @@ func (v versions) generateTest(names []string) (*output, error) {
 		fmt.Fprintf(&w, "\t\tif s, err := FromSpec(t.Context(), Spec{Type: %sID, Options: testOptions(%q), Declarations: testWith(t, %q)}); err != nil {\n\t\t\tt.Errorf(\"%s: FromSpec: %%v\", err)\n\t\t} else {\n\t\t\tsameDevice(t, %q, s, d.Device)\n\t\t}\n", n, name, name, name, name)
 		fmt.Fprintf(&w, "\t} else if _, serr := FromSpec(t.Context(), Spec{Type: %sID, Options: testOptions(%q), Declarations: testWith(t, %q)}); serr == nil || serr.Error() != err.Error() {\n\t\tt.Errorf(\"%s: FromSpec refuses with %%v, %s with %%v\", serr, err)\n\t} else if !refusesFixture(%q) {\n\t\tt.Errorf(\"%s: %%v\", err)\n\t}\n", n, name, name, name, ctor, name, name)
 	}
-	w.WriteString("}\n")
+	w.WriteString("}\n\n")
+	writeTypesTest(&w, names)
 	out, err := format.Source(w.Bytes())
 	if err != nil {
 		return nil, fmt.Errorf("format: %w\n%s", err, w.Bytes())

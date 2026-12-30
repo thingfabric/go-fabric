@@ -43,8 +43,11 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 		}
 	}
 	spectest.CheckEnum[NetworkCommissioningStatusEnum](t, NetworkCommissioningStatusEnumDef(p), NetworkCommissioningStatusSuccess, NetworkCommissioningStatusOutOfRange, NetworkCommissioningStatusBoundsExceeded, NetworkCommissioningStatusNetworkIdNotFound, NetworkCommissioningStatusDuplicateNetworkId, NetworkCommissioningStatusNetworkNotFound, NetworkCommissioningStatusRegulatoryError, NetworkCommissioningStatusAuthFailure, NetworkCommissioningStatusUnsupportedSecurity, NetworkCommissioningStatusOtherConnectionFailure, NetworkCommissioningStatusIpv6Failed, NetworkCommissioningStatusIpBindFailed, NetworkCommissioningStatusUnknownError)
+	spectest.CheckStruct[NetworkInfoStruct](t, NetworkInfoStructDef(p))
 	spectest.CheckBitmap[ThreadCapabilitiesBitmap](t, ThreadCapabilitiesBitmapDef(p), ThreadCapabilitiesIsBorderRouterCapable, ThreadCapabilitiesIsRouterCapable, ThreadCapabilitiesIsSleepyEndDeviceCapable, ThreadCapabilitiesIsFullThreadDevice, ThreadCapabilitiesIsSynchronizedSleepyEndDeviceCapable)
+	spectest.CheckStruct[ThreadInterfaceScanResultStruct](t, ThreadInterfaceScanResultStructDef(p))
 	spectest.CheckEnum[WiFiBandEnum](t, WiFiBandEnumDef(p), WiFiBandV2G4, WiFiBandV3G65, WiFiBandV5G, WiFiBandV6G, WiFiBandV60G, WiFiBandV1G)
+	spectest.CheckStruct[WiFiInterfaceScanResultStruct](t, WiFiInterfaceScanResultStructDef(p))
 	spectest.CheckBitmap[WiFiSecurityBitmap](t, WiFiSecurityBitmapDef(p), WiFiSecurityUnencrypted, WiFiSecurityWep, WiFiSecurityWpaPersonal, WiFiSecurityWpa2Personal, WiFiSecurityWpa3Personal)
 }
 

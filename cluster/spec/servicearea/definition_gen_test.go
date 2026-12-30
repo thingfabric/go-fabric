@@ -42,7 +42,13 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
 		}
 	}
+	spectest.CheckStruct[AreaInfoStruct](t, AreaInfoStructDef(p))
+	spectest.CheckStruct[Locationdesc](t, LocationdescDef(p))
+	spectest.CheckStruct[LandmarkInfoStruct](t, LandmarkInfoStructDef(p))
+	spectest.CheckStruct[AreaStruct](t, AreaStructDef(p))
+	spectest.CheckStruct[MapStruct](t, MapStructDef(p))
 	spectest.CheckEnum[OperationalStatusEnum](t, OperationalStatusEnumDef(p), OperationalStatusPending, OperationalStatusOperating, OperationalStatusSkipped, OperationalStatusCompleted)
+	spectest.CheckStruct[ProgressStruct](t, ProgressStructDef(p))
 	spectest.CheckEnum[SelectAreasStatus](t, SelectAreasStatusDef(p), SelectAreasStatusSuccess, SelectAreasStatusUnsupportedArea, SelectAreasStatusInvalidInMode, SelectAreasStatusInvalidSet)
 	spectest.CheckEnum[SkipAreaStatus](t, SkipAreaStatusDef(p), SkipAreaStatusSuccess, SkipAreaStatusInvalidAreaList, SkipAreaStatusInvalidInMode, SkipAreaStatusInvalidSkippedArea)
 }

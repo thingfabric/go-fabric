@@ -42,10 +42,14 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
 		}
 	}
+	spectest.CheckStruct[DSTOffsetStruct](t, DSTOffsetStructDef(p))
+	spectest.CheckStruct[FabricScopedTrustedTimeSourceStruct](t, FabricScopedTrustedTimeSourceStructDef(p))
 	spectest.CheckEnum[GranularityEnum](t, GranularityEnumDef(p), GranularityNoTimeGranularity, GranularityMinutesGranularity, GranularitySecondsGranularity, GranularityMillisecondsGranularity, GranularityMicrosecondsGranularity)
 	spectest.CheckEnum[StatusCodeEnum](t, StatusCodeEnumDef(p), StatusCodeTimeNotAccepted)
 	spectest.CheckEnum[TimeSourceEnum](t, TimeSourceEnumDef(p), TimeSourceNone, TimeSourceUnknown, TimeSourceAdmin, TimeSourceNodeTimeCluster, TimeSourceNonMatterSntp, TimeSourceNonMatterNtp, TimeSourceMatterSntp, TimeSourceMatterNtp, TimeSourceMixedNtp, TimeSourceNonMatterSntpnts, TimeSourceNonMatterNtpnts, TimeSourceMatterSntpnts, TimeSourceMatterNtpnts, TimeSourceMixedNtpnts, TimeSourceCloudSource, TimeSourcePtp, TimeSourceGnss)
 	spectest.CheckEnum[TimeZoneDatabaseEnum](t, TimeZoneDatabaseEnumDef(p), TimeZoneDatabaseFull, TimeZoneDatabasePartial, TimeZoneDatabaseNone)
+	spectest.CheckStruct[TimeZoneStruct](t, TimeZoneStructDef(p))
+	spectest.CheckStruct[TrustedTimeSourceStruct](t, TrustedTimeSourceStructDef(p))
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated

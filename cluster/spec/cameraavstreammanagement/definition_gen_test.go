@@ -42,12 +42,22 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
 		}
 	}
+	spectest.CheckStruct[AudioCapabilitiesStruct](t, AudioCapabilitiesStructDef(p))
 	spectest.CheckEnum[AudioCodecEnum](t, AudioCodecEnumDef(p), AudioCodecOpus, AudioCodecAacLc)
+	spectest.CheckStruct[AudioStreamStruct](t, AudioStreamStructDef(p))
 	spectest.CheckEnum[StreamUsageEnum](t, StreamUsageEnumDef(p), StreamUsageInternal, StreamUsageRecording, StreamUsageAnalysis, StreamUsageLiveView)
+	spectest.CheckStruct[AVMetadataStruct](t, AVMetadataStructDef(p))
 	spectest.CheckEnum[ImageCodecEnum](t, ImageCodecEnumDef(p), ImageCodecJpeg, ImageCodecHeic)
+	spectest.CheckStruct[RateDistortionTradeOffPointsStruct](t, RateDistortionTradeOffPointsStructDef(p))
 	spectest.CheckEnum[VideoCodecEnum](t, VideoCodecEnumDef(p), VideoCodecH264, VideoCodecHevc, VideoCodecVvc, VideoCodecAv1)
+	spectest.CheckStruct[VideoResolutionStruct](t, VideoResolutionStructDef(p))
+	spectest.CheckStruct[SnapshotCapabilitiesStruct](t, SnapshotCapabilitiesStructDef(p))
+	spectest.CheckStruct[SnapshotStreamStruct](t, SnapshotStreamStructDef(p))
 	spectest.CheckEnum[TriStateAutoEnum](t, TriStateAutoEnumDef(p), TriStateAutoOff, TriStateAutoOn, TriStateAutoAuto)
 	spectest.CheckEnum[TwoWayTalkSupportTypeEnum](t, TwoWayTalkSupportTypeEnumDef(p), TwoWayTalkSupportTypeNotSupported, TwoWayTalkSupportTypeHalfDuplex, TwoWayTalkSupportTypeFullDuplex)
+	spectest.CheckStruct[VideoSensorParamsStruct](t, VideoSensorParamsStructDef(p))
+	spectest.CheckStruct[VideoStreamStruct](t, VideoStreamStructDef(p))
+	spectest.CheckStruct[ViewportStruct](t, ViewportStructDef(p))
 	spectest.CheckEnum[ThreeLevelAutoEnum](t, ThreeLevelAutoEnumDef(p), ThreeLevelAutoAuto, ThreeLevelAutoLow, ThreeLevelAutoMedium, ThreeLevelAutoHigh)
 }
 

@@ -43,8 +43,11 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 		}
 	}
 	spectest.CheckEnum[CharacteristicEnum](t, CharacteristicEnumDef(p), CharacteristicForcedSubtitles, CharacteristicDescribesVideo, CharacteristicEasyToRead, CharacteristicFrameBased, CharacteristicMainProgram, CharacteristicOriginalContent, CharacteristicVoiceOverTranslation, CharacteristicCaption, CharacteristicSubtitle, CharacteristicAlternate, CharacteristicSupplementary, CharacteristicCommentary, CharacteristicDubbedTranslation, CharacteristicDescription, CharacteristicMetadata, CharacteristicEnhancedAudioIntelligibility, CharacteristicEmergency, CharacteristicKaraoke)
+	spectest.CheckStruct[PlaybackPositionStruct](t, PlaybackPositionStructDef(p))
 	spectest.CheckEnum[PlaybackStateEnum](t, PlaybackStateEnumDef(p), PlaybackStatePlaying, PlaybackStatePaused, PlaybackStateNotPlaying, PlaybackStateBuffering)
 	spectest.CheckEnum[StatusEnum](t, StatusEnumDef(p), StatusSuccess, StatusInvalidStateForCommand, StatusNotAllowed, StatusNotActive, StatusSpeedOutOfRange, StatusSeekOutOfRange)
+	spectest.CheckStruct[TrackAttributesStruct](t, TrackAttributesStructDef(p))
+	spectest.CheckStruct[TrackStruct](t, TrackStructDef(p))
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated

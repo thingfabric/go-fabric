@@ -43,6 +43,7 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 		}
 	}
 	spectest.CheckEnum[ClientTypeEnum](t, ClientTypeEnumDef(p), ClientTypePermanent, ClientTypeEphemeral)
+	spectest.CheckStruct[MonitoringRegistrationStruct](t, MonitoringRegistrationStructDef(p))
 	spectest.CheckEnum[OperatingModeEnum](t, OperatingModeEnumDef(p), OperatingModeSit, OperatingModeLit)
 	spectest.CheckBitmap[UserActiveModeTriggerBitmap](t, UserActiveModeTriggerBitmapDef(p), UserActiveModeTriggerPowerCycle, UserActiveModeTriggerSettingsMenu, UserActiveModeTriggerCustomInstruction, UserActiveModeTriggerDeviceManual, UserActiveModeTriggerActuateSensor, UserActiveModeTriggerActuateSensorSeconds, UserActiveModeTriggerActuateSensorTimes, UserActiveModeTriggerActuateSensorLightsBlink, UserActiveModeTriggerResetButton, UserActiveModeTriggerResetButtonLightsBlink, UserActiveModeTriggerResetButtonSeconds, UserActiveModeTriggerResetButtonTimes, UserActiveModeTriggerSetupButton, UserActiveModeTriggerSetupButtonSeconds, UserActiveModeTriggerSetupButtonLightsBlink, UserActiveModeTriggerSetupButtonTimes, UserActiveModeTriggerAppDefinedButton)
 }

@@ -43,13 +43,26 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 		}
 	}
 	spectest.CheckEnum[AuxiliaryLoadSettingEnum](t, AuxiliaryLoadSettingEnumDef(p), AuxiliaryLoadSettingOff, AuxiliaryLoadSettingOn, AuxiliaryLoadSettingNone)
+	spectest.CheckStruct[AuxiliaryLoadSwitchesSettingsStruct](t, AuxiliaryLoadSwitchesSettingsStructDef(p))
+	spectest.CheckStruct[AuxiliaryLoadSwitchSettingsStruct](t, AuxiliaryLoadSwitchSettingsStructDef(p))
 	spectest.CheckEnum[BlockModeEnum](t, BlockModeEnumDef(p), BlockModeNoBlock, BlockModeCombined, BlockModeIndividual)
+	spectest.CheckStruct[CalendarPeriodStruct](t, CalendarPeriodStructDef(p))
 	spectest.CheckEnum[DayEntryRandomizationTypeEnum](t, DayEntryRandomizationTypeEnumDef(p), DayEntryRandomizationTypeNone, DayEntryRandomizationTypeFixed, DayEntryRandomizationTypeRandom, DayEntryRandomizationTypeRandomPositive, DayEntryRandomizationTypeRandomNegative)
+	spectest.CheckStruct[DayEntryStruct](t, DayEntryStructDef(p))
 	spectest.CheckBitmap[DayPatternDayOfWeekBitmap](t, DayPatternDayOfWeekBitmapDef(p), DayPatternDayOfWeekSunday, DayPatternDayOfWeekMonday, DayPatternDayOfWeekTuesday, DayPatternDayOfWeekWednesday, DayPatternDayOfWeekThursday, DayPatternDayOfWeekFriday, DayPatternDayOfWeekSaturday)
+	spectest.CheckStruct[DayPatternStruct](t, DayPatternStructDef(p))
+	spectest.CheckStruct[DayStruct](t, DayStructDef(p))
 	spectest.CheckEnum[DayTypeEnum](t, DayTypeEnumDef(p), DayTypeStandard, DayTypeHoliday, DayTypeDynamic, DayTypeEvent)
 	spectest.CheckEnum[PeakPeriodSeverityEnum](t, PeakPeriodSeverityEnumDef(p), PeakPeriodSeverityUnused, PeakPeriodSeverityLow, PeakPeriodSeverityMedium, PeakPeriodSeverityHigh)
+	spectest.CheckStruct[PeakPeriodStruct](t, PeakPeriodStructDef(p))
+	spectest.CheckStruct[TariffComponentStruct](t, TariffComponentStructDef(p))
+	spectest.CheckStruct[TariffPriceStruct](t, TariffPriceStructDef(p))
 	spectest.CheckEnum[TariffPriceTypeEnum](t, TariffPriceTypeEnumDef(p), TariffPriceTypeStandard, TariffPriceTypeCritical, TariffPriceTypeVirtual, TariffPriceTypeIncentive, TariffPriceTypeIncentiveSignal)
+	spectest.CheckStruct[PowerThresholdStruct](t, PowerThresholdStructDef(p))
 	spectest.CheckEnum[PowerThresholdSourceEnum](t, PowerThresholdSourceEnumDef(p), PowerThresholdSourceContract, PowerThresholdSourceRegulator, PowerThresholdSourceEquipment)
+	spectest.CheckStruct[TariffInformationStruct](t, TariffInformationStructDef(p))
+	spectest.CheckStruct[Currency](t, CurrencyDef(p))
+	spectest.CheckStruct[TariffPeriodStruct](t, TariffPeriodStructDef(p))
 	spectest.CheckEnum[TariffUnitEnum](t, TariffUnitEnumDef(p), TariffUnitKWh, TariffUnitKVAh)
 }
 

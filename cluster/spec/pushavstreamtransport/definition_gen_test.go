@@ -42,13 +42,23 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
 		}
 	}
+	spectest.CheckStruct[AudioStreamStruct](t, AudioStreamStructDef(p))
+	spectest.CheckStruct[CMAFContainerOptionsStruct](t, CMAFContainerOptionsStructDef(p))
 	spectest.CheckEnum[CMAFInterfaceEnum](t, CMAFInterfaceEnumDef(p), CMAFInterfaceInterface1, CMAFInterfaceInterface2Dash, CMAFInterfaceInterface2Hls)
 	spectest.CheckEnum[ContainerFormatEnum](t, ContainerFormatEnumDef(p), ContainerFormatCmaf)
+	spectest.CheckStruct[ContainerOptionsStruct](t, ContainerOptionsStructDef(p))
 	spectest.CheckEnum[IngestMethodsEnum](t, IngestMethodsEnumDef(p), IngestMethodsCmafIngest)
 	spectest.CheckEnum[StatusCodeEnum](t, StatusCodeEnumDef(p), StatusCodeInvalidTlsEndpoint, StatusCodeInvalidStream, StatusCodeInvalidUrl, StatusCodeInvalidZone, StatusCodeInvalidCombination, StatusCodeInvalidTriggerType, StatusCodeInvalidTransportStatus, StatusCodeInvalidOptions, StatusCodeInvalidStreamUsage, StatusCodeInvalidTime, StatusCodeInvalidPreRollLength, StatusCodeDuplicateStreamValues)
+	spectest.CheckStruct[SupportedFormatStruct](t, SupportedFormatStructDef(p))
+	spectest.CheckStruct[TransportConfigurationStruct](t, TransportConfigurationStructDef(p))
 	spectest.CheckEnum[TransportStatusEnum](t, TransportStatusEnumDef(p), TransportStatusActive, TransportStatusInactive)
+	spectest.CheckStruct[TransportOptionsStruct](t, TransportOptionsStructDef(p))
 	spectest.CheckEnum[StreamUsageEnum](t, StreamUsageEnumDef(p), StreamUsageInternal, StreamUsageRecording, StreamUsageAnalysis, StreamUsageLiveView)
+	spectest.CheckStruct[TransportTriggerOptionsStruct](t, TransportTriggerOptionsStructDef(p))
 	spectest.CheckEnum[TransportTriggerTypeEnum](t, TransportTriggerTypeEnumDef(p), TransportTriggerTypeCommand, TransportTriggerTypeMotion, TransportTriggerTypeContinuous)
+	spectest.CheckStruct[TransportZoneOptionsStruct](t, TransportZoneOptionsStructDef(p))
+	spectest.CheckStruct[TransportMotionTriggerTimeControlStruct](t, TransportMotionTriggerTimeControlStructDef(p))
+	spectest.CheckStruct[VideoStreamStruct](t, VideoStreamStructDef(p))
 	spectest.CheckEnum[TriggerActivationReasonEnum](t, TriggerActivationReasonEnumDef(p), TriggerActivationReasonUserInitiated, TriggerActivationReasonAutomation, TriggerActivationReasonEmergency, TriggerActivationReasonDoorbellPressed)
 }
 

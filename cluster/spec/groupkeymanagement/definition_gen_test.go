@@ -37,8 +37,12 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
 		}
 	}
+	spectest.CheckStruct[GroupcastAdoptionStruct](t, GroupcastAdoptionStructDef(p))
+	spectest.CheckStruct[GroupInfoMapStruct](t, GroupInfoMapStructDef(p))
+	spectest.CheckStruct[GroupKeyMapStruct](t, GroupKeyMapStructDef(p))
 	spectest.CheckEnum[GroupKeyMulticastPolicyEnum](t, GroupKeyMulticastPolicyEnumDef(p), GroupKeyMulticastPolicyPerGroupId, GroupKeyMulticastPolicyAllNodes)
 	spectest.CheckEnum[GroupKeySecurityPolicyEnum](t, GroupKeySecurityPolicyEnumDef(p), GroupKeySecurityPolicyTrustFirst, GroupKeySecurityPolicyCacheAndSync)
+	spectest.CheckStruct[GroupKeySetStruct](t, GroupKeySetStructDef(p))
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated

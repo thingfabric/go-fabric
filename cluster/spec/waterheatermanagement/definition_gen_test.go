@@ -43,6 +43,7 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 		}
 	}
 	spectest.CheckEnum[BoostStateEnum](t, BoostStateEnumDef(p), BoostStateInactive, BoostStateActive)
+	spectest.CheckStruct[WaterHeaterBoostInfoStruct](t, WaterHeaterBoostInfoStructDef(p))
 	spectest.CheckBitmap[WaterHeaterHeatSourceBitmap](t, WaterHeaterHeatSourceBitmapDef(p), WaterHeaterHeatSourceImmersionElement1, WaterHeaterHeatSourceImmersionElement2, WaterHeaterHeatSourceHeatPump, WaterHeaterHeatSourceBoiler, WaterHeaterHeatSourceOther)
 }
 

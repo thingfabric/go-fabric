@@ -39,6 +39,7 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 	spectest.CheckFeatures[uint32](t, Definition(p))
 	spectest.CheckEnum[AnnouncementReasonEnum](t, AnnouncementReasonEnumDef(p), AnnouncementReasonSimpleAnnouncement, AnnouncementReasonUpdateAvailable, AnnouncementReasonUrgentUpdateAvailable)
 	spectest.CheckEnum[ChangeReasonEnum](t, ChangeReasonEnumDef(p), ChangeReasonUnknown, ChangeReasonSuccess, ChangeReasonFailure, ChangeReasonTimeOut, ChangeReasonDelayByProvider)
+	spectest.CheckStruct[ProviderLocation](t, ProviderLocationDef(p))
 	spectest.CheckEnum[UpdateStateEnum](t, UpdateStateEnumDef(p), UpdateStateUnknown, UpdateStateIdle, UpdateStateQuerying, UpdateStateDelayedOnQuery, UpdateStateDownloading, UpdateStateApplying, UpdateStateDelayedOnApply, UpdateStateRollingBack, UpdateStateDelayedOnUserConsent)
 }
 

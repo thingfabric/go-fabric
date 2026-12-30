@@ -42,6 +42,10 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
 		}
 	}
+	spectest.CheckStruct[DPTZStruct](t, DPTZStructDef(p))
+	spectest.CheckStruct[ViewportStruct](t, ViewportStructDef(p))
+	spectest.CheckStruct[MPTZPresetStruct](t, MPTZPresetStructDef(p))
+	spectest.CheckStruct[MPTZStruct](t, MPTZStructDef(p))
 	spectest.CheckEnum[PhysicalMovementEnum](t, PhysicalMovementEnumDef(p), PhysicalMovementIdle, PhysicalMovementMoving)
 }
 

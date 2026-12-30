@@ -37,6 +37,8 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	p := versiontest.Of("1.6")
 	spectest.CheckFeatures[uint32](t, Definition(p))
+	spectest.CheckStruct[TLSCertStruct](t, TLSCertStructDef(p))
+	spectest.CheckStruct[TLSClientCertificateDetailStruct](t, TLSClientCertificateDetailStructDef(p))
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated

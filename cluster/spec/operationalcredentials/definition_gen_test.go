@@ -33,6 +33,8 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 	p := versiontest.Of("1.6")
 	spectest.CheckFeatures[uint32](t, Definition(p))
 	spectest.CheckEnum[CertificateChainTypeEnum](t, CertificateChainTypeEnumDef(p), CertificateChainTypeDacCertificate, CertificateChainTypePaiCertificate)
+	spectest.CheckStruct[FabricDescriptorStruct](t, FabricDescriptorStructDef(p))
+	spectest.CheckStruct[NOCStruct](t, NOCStructDef(p))
 	spectest.CheckEnum[NodeOperationalCertStatusEnum](t, NodeOperationalCertStatusEnumDef(p), NodeOperationalCertStatusOk, NodeOperationalCertStatusInvalidPublicKey, NodeOperationalCertStatusInvalidNodeOpId, NodeOperationalCertStatusInvalidNoc, NodeOperationalCertStatusMissingCsr, NodeOperationalCertStatusTableFull, NodeOperationalCertStatusInvalidAdminSubject, NodeOperationalCertStatusFabricConflict, NodeOperationalCertStatusLabelConflict, NodeOperationalCertStatusInvalidFabricIndex)
 }
 

@@ -37,7 +37,9 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	p := versiontest.Of("1.6")
 	spectest.CheckFeatures[uint32](t, Definition(p))
+	spectest.CheckStruct[CapabilityMinimaStruct](t, CapabilityMinimaStructDef(p))
 	spectest.CheckEnum[ColorEnum](t, ColorEnumDef(p), ColorBlack, ColorNavy, ColorGreen, ColorTeal, ColorMaroon, ColorPurple, ColorOlive, ColorGray, ColorBlue, ColorLime, ColorAqua, ColorRed, ColorFuchsia, ColorYellow, ColorWhite, ColorNickel, ColorChrome, ColorBrass, ColorCopper, ColorSilver, ColorGold)
+	spectest.CheckStruct[ProductAppearanceStruct](t, ProductAppearanceStructDef(p))
 	spectest.CheckEnum[ProductFinishEnum](t, ProductFinishEnumDef(p), ProductFinishOther, ProductFinishMatte, ProductFinishSatin, ProductFinishPolished, ProductFinishRugged, ProductFinishFabric)
 }
 

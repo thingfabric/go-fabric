@@ -40,8 +40,14 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 	spectest.CheckEnum[AccessControlAuxiliaryTypeEnum](t, AccessControlAuxiliaryTypeEnumDef(p), AccessControlAuxiliaryTypeSystem, AccessControlAuxiliaryTypeGroupcast)
 	spectest.CheckEnum[AccessControlEntryAuthModeEnum](t, AccessControlEntryAuthModeEnumDef(p), AccessControlEntryAuthModePase, AccessControlEntryAuthModeCase, AccessControlEntryAuthModeGroup)
 	spectest.CheckEnum[AccessControlEntryPrivilegeEnum](t, AccessControlEntryPrivilegeEnumDef(p), AccessControlEntryPrivilegeView, AccessControlEntryPrivilegeProxyView, AccessControlEntryPrivilegeOperate, AccessControlEntryPrivilegeManage, AccessControlEntryPrivilegeAdminister)
+	spectest.CheckStruct[AccessControlEntryStruct](t, AccessControlEntryStructDef(p))
+	spectest.CheckStruct[AccessControlTargetStruct](t, AccessControlTargetStructDef(p))
+	spectest.CheckStruct[AccessControlExtensionStruct](t, AccessControlExtensionStructDef(p))
+	spectest.CheckStruct[AccessRestrictionEntryStruct](t, AccessRestrictionEntryStructDef(p))
+	spectest.CheckStruct[AccessRestrictionStruct](t, AccessRestrictionStructDef(p))
 	spectest.CheckEnum[AccessRestrictionTypeEnum](t, AccessRestrictionTypeEnumDef(p), AccessRestrictionTypeAttributeAccessForbidden, AccessRestrictionTypeAttributeWriteForbidden, AccessRestrictionTypeCommandForbidden, AccessRestrictionTypeEventForbidden)
 	spectest.CheckEnum[ChangeTypeEnum](t, ChangeTypeEnumDef(p), ChangeTypeChanged, ChangeTypeAdded, ChangeTypeRemoved)
+	spectest.CheckStruct[CommissioningAccessRestrictionEntryStruct](t, CommissioningAccessRestrictionEntryStructDef(p))
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated

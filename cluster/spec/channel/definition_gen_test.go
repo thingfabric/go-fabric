@@ -42,9 +42,18 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
 		}
 	}
+	spectest.CheckStruct[ChannelInfoStruct](t, ChannelInfoStructDef(p))
 	spectest.CheckEnum[ChannelTypeEnum](t, ChannelTypeEnumDef(p), ChannelTypeSatellite, ChannelTypeCable, ChannelTypeTerrestrial, ChannelTypeOtt)
+	spectest.CheckStruct[ChannelPagingStruct](t, ChannelPagingStructDef(p))
+	spectest.CheckStruct[PageTokenStruct](t, PageTokenStructDef(p))
+	spectest.CheckStruct[LineupInfoStruct](t, LineupInfoStructDef(p))
 	spectest.CheckEnum[LineupInfoTypeEnum](t, LineupInfoTypeEnumDef(p), LineupInfoTypeMso)
+	spectest.CheckStruct[ProgramCastStruct](t, ProgramCastStructDef(p))
+	spectest.CheckStruct[ProgramCategoryStruct](t, ProgramCategoryStructDef(p))
+	spectest.CheckStruct[ProgramStruct](t, ProgramStructDef(p))
 	spectest.CheckBitmap[RecordingFlagBitmap](t, RecordingFlagBitmapDef(p), RecordingFlagScheduled, RecordingFlagRecordSeries, RecordingFlagRecorded)
+	spectest.CheckStruct[SeriesInfoStruct](t, SeriesInfoStructDef(p))
+	spectest.CheckStruct[AdditionalInfoStruct](t, AdditionalInfoStructDef(p))
 	spectest.CheckEnum[StatusEnum](t, StatusEnumDef(p), StatusSuccess, StatusMultipleMatches, StatusNoMatches)
 }
 

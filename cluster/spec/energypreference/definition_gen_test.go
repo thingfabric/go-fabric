@@ -42,6 +42,7 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
 		}
 	}
+	spectest.CheckStruct[BalanceStruct](t, BalanceStructDef(p))
 	spectest.CheckEnum[EnergyPriorityEnum](t, EnergyPriorityEnumDef(p), EnergyPriorityComfort, EnergyPrioritySpeed, EnergyPriorityEfficiency, EnergyPriorityWaterConsumption)
 }
 

@@ -42,7 +42,11 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
 		}
 	}
+	spectest.CheckStruct[AttributeValuePairStruct](t, AttributeValuePairStructDef(p))
 	spectest.CheckBitmap[CopyModeBitmap](t, CopyModeBitmapDef(p), CopyModeCopyAllScenes)
+	spectest.CheckStruct[ExtensionFieldSetStruct](t, ExtensionFieldSetStructDef(p))
+	spectest.CheckStruct[LogicalSceneTable](t, LogicalSceneTableDef(p))
+	spectest.CheckStruct[SceneInfoStruct](t, SceneInfoStructDef(p))
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated

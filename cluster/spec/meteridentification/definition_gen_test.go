@@ -43,6 +43,7 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 		}
 	}
 	spectest.CheckEnum[MeterTypeEnum](t, MeterTypeEnumDef(p), MeterTypeUtility, MeterTypePrivate, MeterTypeGeneric)
+	spectest.CheckStruct[PowerThresholdStruct](t, PowerThresholdStructDef(p))
 	spectest.CheckEnum[PowerThresholdSourceEnum](t, PowerThresholdSourceEnumDef(p), PowerThresholdSourceContract, PowerThresholdSourceRegulator, PowerThresholdSourceEquipment)
 }
 

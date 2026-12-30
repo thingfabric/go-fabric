@@ -38,6 +38,7 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 	p := versiontest.Of("1.6")
 	spectest.CheckFeatures[uint32](t, Definition(p))
 	spectest.CheckEnum[StatusCodeEnum](t, StatusCodeEnumDef(p), StatusCodeEndpointAlreadyInstalled, StatusCodeRootCertificateNotFound, StatusCodeClientCertificateNotFound, StatusCodeEndpointInUse, StatusCodeInvalidTime)
+	spectest.CheckStruct[TLSEndpointStruct](t, TLSEndpointStructDef(p))
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated

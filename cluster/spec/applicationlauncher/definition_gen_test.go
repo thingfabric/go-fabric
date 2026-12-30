@@ -42,6 +42,8 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
 		}
 	}
+	spectest.CheckStruct[ApplicationEPStruct](t, ApplicationEPStructDef(p))
+	spectest.CheckStruct[ApplicationStruct](t, ApplicationStructDef(p))
 	spectest.CheckEnum[StatusEnum](t, StatusEnumDef(p), StatusSuccess, StatusAppNotAvailable, StatusSystemBusy, StatusPendingUserApproval, StatusDownloading, StatusInstalling)
 }
 

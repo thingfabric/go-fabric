@@ -44,6 +44,7 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 	}
 	spectest.CheckEnum[GroupcastTestingEnum](t, GroupcastTestingEnumDef(p), GroupcastTestingDisableTesting, GroupcastTestingEnableListenerTesting, GroupcastTestingEnableSenderTesting)
 	spectest.CheckEnum[GroupcastTestResultEnum](t, GroupcastTestResultEnumDef(p), GroupcastTestResultSuccess, GroupcastTestResultGeneralError, GroupcastTestResultMessageReplay, GroupcastTestResultFailedAuth, GroupcastTestResultNoAvailableKey, GroupcastTestResultSendFailure)
+	spectest.CheckStruct[MembershipStruct](t, MembershipStructDef(p))
 	spectest.CheckEnum[MulticastAddrPolicyEnum](t, MulticastAddrPolicyEnumDef(p), MulticastAddrPolicyIanaAddr, MulticastAddrPolicyPerGroup)
 }
 

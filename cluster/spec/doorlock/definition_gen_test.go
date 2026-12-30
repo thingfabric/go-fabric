@@ -47,6 +47,7 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 	spectest.CheckBitmap[ConfigurationRegisterBitmap](t, ConfigurationRegisterBitmapDef(p), ConfigurationRegisterLocalProgramming, ConfigurationRegisterKeypadInterface, ConfigurationRegisterRemoteInterface, ConfigurationRegisterSoundVolume, ConfigurationRegisterAutoRelockTime, ConfigurationRegisterLedSettings)
 	spectest.CheckEnum[CredentialRuleEnum](t, CredentialRuleEnumDef(p), CredentialRuleSingle, CredentialRuleDual, CredentialRuleTri)
 	spectest.CheckBitmap[CredentialRulesBitmap](t, CredentialRulesBitmapDef(p), CredentialRulesSingle, CredentialRulesDual, CredentialRulesTri)
+	spectest.CheckStruct[CredentialStruct](t, CredentialStructDef(p))
 	spectest.CheckEnum[CredentialTypeEnum](t, CredentialTypeEnumDef(p), CredentialTypeProgrammingPin, CredentialTypePin, CredentialTypeRfid, CredentialTypeFingerprint, CredentialTypeFingerVein, CredentialTypeFace, CredentialTypeAliroCredentialIssuerKey, CredentialTypeAliroEvictableEndpointKey, CredentialTypeAliroNonEvictableEndpointKey)
 	spectest.CheckEnum[DataOperationTypeEnum](t, DataOperationTypeEnumDef(p), DataOperationTypeAdd, DataOperationTypeClear, DataOperationTypeModify)
 	spectest.CheckBitmap[DaysMaskBitmap](t, DaysMaskBitmapDef(p), DaysMaskSunday, DaysMaskMonday, DaysMaskTuesday, DaysMaskWednesday, DaysMaskThursday, DaysMaskFriday, DaysMaskSaturday)

@@ -43,6 +43,8 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 		}
 	}
 	spectest.CheckEnum[ModeChangeStatus](t, ModeChangeStatusDef(p), ModeChangeStatusSuccess, ModeChangeStatusUnsupportedMode, ModeChangeStatusGenericFailure, ModeChangeStatusInvalidInMode)
+	spectest.CheckStruct[ModeOptionStruct](t, ModeOptionStructDef(p))
+	spectest.CheckStruct[ModeTagStruct](t, ModeTagStructDef(p))
 	spectest.CheckEnum[ModeTag](t, ModeTagDef(p), ModeTagAuto, ModeTagQuick, ModeTagQuiet, ModeTagLowNoise, ModeTagLowEnergy, ModeTagVacation, ModeTagMin, ModeTagMax, ModeTagNight, ModeTagDay, ModeTagOff, ModeTagManual, ModeTagTimed)
 }
 

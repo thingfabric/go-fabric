@@ -42,6 +42,7 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
 		}
 	}
+	spectest.CheckStruct[OutputInfoStruct](t, OutputInfoStructDef(p))
 	spectest.CheckEnum[OutputTypeEnum](t, OutputTypeEnumDef(p), OutputTypeHdmi, OutputTypeBt, OutputTypeOptical, OutputTypeHeadphone, OutputTypeInternal, OutputTypeOther)
 }
 

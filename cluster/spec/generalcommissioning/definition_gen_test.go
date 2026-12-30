@@ -42,6 +42,7 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
 		}
 	}
+	spectest.CheckStruct[BasicCommissioningInfo](t, BasicCommissioningInfoDef(p))
 	spectest.CheckEnum[CommissioningErrorEnum](t, CommissioningErrorEnumDef(p), CommissioningErrorOk, CommissioningErrorValueOutsideRange, CommissioningErrorInvalidAuthentication, CommissioningErrorNoFailSafe, CommissioningErrorBusyWithOtherAdmin, CommissioningErrorRequiredTcNotAccepted, CommissioningErrorTcAcknowledgementsNotReceived, CommissioningErrorTcMinVersionNotMet)
 	spectest.CheckEnum[NetworkRecoveryReasonEnum](t, NetworkRecoveryReasonEnumDef(p), NetworkRecoveryReasonUnspecified, NetworkRecoveryReasonAuth, NetworkRecoveryReasonVisibility)
 	spectest.CheckEnum[RegulatoryLocationTypeEnum](t, RegulatoryLocationTypeEnumDef(p), RegulatoryLocationTypeIndoor, RegulatoryLocationTypeOutdoor, RegulatoryLocationTypeIndoorOutdoor)

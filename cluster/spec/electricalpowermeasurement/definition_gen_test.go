@@ -42,8 +42,12 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
 		}
 	}
+	spectest.CheckStruct[HarmonicMeasurementStruct](t, HarmonicMeasurementStructDef(p))
+	spectest.CheckStruct[MeasurementRangeStruct](t, MeasurementRangeStructDef(p))
 	spectest.CheckEnum[MeasurementTypeEnum](t, MeasurementTypeEnumDef(p), MeasurementTypeUnspecified, MeasurementTypeVoltage, MeasurementTypeActiveCurrent, MeasurementTypeReactiveCurrent, MeasurementTypeApparentCurrent, MeasurementTypeActivePower, MeasurementTypeReactivePower, MeasurementTypeApparentPower, MeasurementTypeRmsVoltage, MeasurementTypeRmsCurrent, MeasurementTypeRmsPower, MeasurementTypeFrequency, MeasurementTypePowerFactor, MeasurementTypeNeutralCurrent, MeasurementTypeElectricalEnergy, MeasurementTypeReactiveEnergy, MeasurementTypeApparentEnergy)
 	spectest.CheckEnum[PowerModeEnum](t, PowerModeEnumDef(p), PowerModeUnknown, PowerModeDc, PowerModeAc)
+	spectest.CheckStruct[MeasurementAccuracyStruct](t, MeasurementAccuracyStructDef(p))
+	spectest.CheckStruct[MeasurementAccuracyRangeStruct](t, MeasurementAccuracyRangeStructDef(p))
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated

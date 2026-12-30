@@ -42,6 +42,7 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
 		}
 	}
+	spectest.CheckStruct[HoldTimeLimitsStruct](t, HoldTimeLimitsStructDef(p))
 	spectest.CheckBitmap[OccupancyBitmap](t, OccupancyBitmapDef(p), OccupancyOccupied)
 	spectest.CheckBitmap[OccupancySensorTypeBitmap](t, OccupancySensorTypeBitmapDef(p), OccupancySensorTypeBitmapPir, OccupancySensorTypeBitmapUltrasonic, OccupancySensorTypeBitmapPhysicalContact)
 	spectest.CheckEnum[OccupancySensorTypeEnum](t, OccupancySensorTypeEnumDef(p), OccupancySensorTypeEnumPir, OccupancySensorTypeEnumUltrasonic, OccupancySensorTypeEnumPirAndUltrasonic, OccupancySensorTypeEnumPhysicalContact)

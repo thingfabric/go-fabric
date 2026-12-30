@@ -46,7 +46,9 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 	spectest.CheckEnum[CurrentPositionEnum](t, CurrentPositionEnumDef(p), CurrentPositionFullyClosed, CurrentPositionFullyOpened, CurrentPositionPartiallyOpened, CurrentPositionOpenedForPedestrian, CurrentPositionOpenedForVentilation, CurrentPositionOpenedAtSignature)
 	spectest.CheckBitmap[LatchControlModesBitmap](t, LatchControlModesBitmapDef(p), LatchControlModesRemoteLatching, LatchControlModesRemoteUnlatching)
 	spectest.CheckEnum[MainStateEnum](t, MainStateEnumDef(p), MainStateStopped, MainStateMoving, MainStateWaitingForMotion, MainStateError, MainStateCalibrating, MainStateProtected, MainStateDisengaged, MainStateSetupRequired)
+	spectest.CheckStruct[OverallCurrentStateStruct](t, OverallCurrentStateStructDef(p))
 	spectest.CheckEnum[ThreeLevelAutoEnum](t, ThreeLevelAutoEnumDef(p), ThreeLevelAutoAuto, ThreeLevelAutoLow, ThreeLevelAutoMedium, ThreeLevelAutoHigh)
+	spectest.CheckStruct[OverallTargetStateStruct](t, OverallTargetStateStructDef(p))
 	spectest.CheckEnum[TargetPositionEnum](t, TargetPositionEnumDef(p), TargetPositionMoveToFullyClosed, TargetPositionMoveToFullyOpen, TargetPositionMoveToPedestrianPosition, TargetPositionMoveToVentilationPosition, TargetPositionMoveToSignaturePosition)
 }
 

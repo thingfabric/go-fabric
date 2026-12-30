@@ -44,12 +44,19 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 	}
 	spectest.CheckEnum[AdjustmentCauseEnum](t, AdjustmentCauseEnumDef(p), AdjustmentCauseLocalOptimization, AdjustmentCauseGridOptimization)
 	spectest.CheckEnum[CauseEnum](t, CauseEnumDef(p), CauseNormalCompletion, CauseOffline, CauseFault, CauseUserOptOut, CauseCancelled)
+	spectest.CheckStruct[ConstraintsStruct](t, ConstraintsStructDef(p))
+	spectest.CheckStruct[CostStruct](t, CostStructDef(p))
 	spectest.CheckEnum[CostTypeEnum](t, CostTypeEnumDef(p), CostTypeFinancial, CostTypeGhgEmissions, CostTypeComfort, CostTypeTemperature)
 	spectest.CheckEnum[ESAStateEnum](t, ESAStateEnumDef(p), ESAStateOffline, ESAStateOnline, ESAStateFault, ESAStatePowerAdjustActive, ESAStatePaused)
 	spectest.CheckEnum[ESATypeEnum](t, ESATypeEnumDef(p), ESATypeEvse, ESATypeSpaceHeating, ESATypeWaterHeating, ESATypeSpaceCooling, ESATypeSpaceHeatingCooling, ESATypeBatteryStorage, ESATypeSolarPv, ESATypeFridgeFreezer, ESATypeWashingMachine, ESATypeDishwasher, ESATypeCooking, ESATypeHomeWaterPump, ESATypeIrrigationWaterPump, ESATypePoolPump, ESATypeOther)
+	spectest.CheckStruct[ForecastStruct](t, ForecastStructDef(p))
+	spectest.CheckStruct[SlotStruct](t, SlotStructDef(p))
 	spectest.CheckEnum[ForecastUpdateReasonEnum](t, ForecastUpdateReasonEnumDef(p), ForecastUpdateReasonInternalOptimization, ForecastUpdateReasonLocalOptimization, ForecastUpdateReasonGridOptimization)
 	spectest.CheckEnum[OptOutStateEnum](t, OptOutStateEnumDef(p), OptOutStateNoOptOut, OptOutStateLocalOptOut, OptOutStateGridOptOut, OptOutStateOptOut)
+	spectest.CheckStruct[PowerAdjustCapabilityStruct](t, PowerAdjustCapabilityStructDef(p))
+	spectest.CheckStruct[PowerAdjustStruct](t, PowerAdjustStructDef(p))
 	spectest.CheckEnum[PowerAdjustReasonEnum](t, PowerAdjustReasonEnumDef(p), PowerAdjustReasonNoAdjustment, PowerAdjustReasonLocalOptimizationAdjustment, PowerAdjustReasonGridOptimizationAdjustment)
+	spectest.CheckStruct[SlotAdjustmentStruct](t, SlotAdjustmentStructDef(p))
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated

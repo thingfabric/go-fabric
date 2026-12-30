@@ -42,7 +42,9 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
 		}
 	}
+	spectest.CheckStruct[ChargingTargetScheduleStruct](t, ChargingTargetScheduleStructDef(p))
 	spectest.CheckBitmap[TargetDayOfWeekBitmap](t, TargetDayOfWeekBitmapDef(p), TargetDayOfWeekSunday, TargetDayOfWeekMonday, TargetDayOfWeekTuesday, TargetDayOfWeekWednesday, TargetDayOfWeekThursday, TargetDayOfWeekFriday, TargetDayOfWeekSaturday)
+	spectest.CheckStruct[ChargingTargetStruct](t, ChargingTargetStructDef(p))
 	spectest.CheckEnum[EnergyTransferStoppedReasonEnum](t, EnergyTransferStoppedReasonEnumDef(p), EnergyTransferStoppedReasonEvStopped, EnergyTransferStoppedReasonEvseStopped, EnergyTransferStoppedReasonOther)
 	spectest.CheckEnum[FaultStateEnum](t, FaultStateEnumDef(p), FaultStateNoError, FaultStateMeterFailure, FaultStateOverVoltage, FaultStateUnderVoltage, FaultStateOverCurrent, FaultStateContactWetFailure, FaultStateContactDryFailure, FaultStateGroundFault, FaultStatePowerLoss, FaultStatePowerQuality, FaultStatePilotShortCircuit, FaultStateEmergencyStop, FaultStateEvDisconnected, FaultStateWrongPowerSupply, FaultStateLiveNeutralSwap, FaultStateOverTemperature, FaultStateOther)
 	spectest.CheckEnum[StateEnum](t, StateEnumDef(p), StateNotPluggedIn, StatePluggedInNoDemand, StatePluggedInDemand, StatePluggedInCharging, StatePluggedInDischarging, StateSessionEnding, StateFault)

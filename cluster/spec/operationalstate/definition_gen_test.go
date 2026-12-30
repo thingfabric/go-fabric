@@ -38,7 +38,9 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 	p := versiontest.Of("1.6")
 	spectest.CheckFeatures[uint32](t, Definition(p))
 	spectest.CheckEnum[ErrorStateEnum](t, ErrorStateEnumDef(p), ErrorStateNoError, ErrorStateUnableToStartOrResume, ErrorStateUnableToCompleteOperation, ErrorStateCommandInvalidInState)
+	spectest.CheckStruct[ErrorStateStruct](t, ErrorStateStructDef(p))
 	spectest.CheckEnum[OperationalStateEnum](t, OperationalStateEnumDef(p), OperationalStateStopped, OperationalStateRunning, OperationalStatePaused, OperationalStateError)
+	spectest.CheckStruct[OperationalStateStruct](t, OperationalStateStructDef(p))
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated

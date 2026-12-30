@@ -42,11 +42,15 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
 		}
 	}
+	spectest.CheckStruct[TwoDCartesianVertexStruct](t, TwoDCartesianVertexStructDef(p))
+	spectest.CheckStruct[TwoDCartesianZoneStruct](t, TwoDCartesianZoneStructDef(p))
 	spectest.CheckEnum[ZoneUseEnum](t, ZoneUseEnumDef(p), ZoneUseMotion, ZoneUsePrivacy, ZoneUseFocus)
 	spectest.CheckEnum[ZoneEventStoppedReasonEnum](t, ZoneEventStoppedReasonEnumDef(p), ZoneEventStoppedReasonActionStopped, ZoneEventStoppedReasonTimeout)
 	spectest.CheckEnum[ZoneEventTriggeredReasonEnum](t, ZoneEventTriggeredReasonEnumDef(p), ZoneEventTriggeredReasonMotion)
+	spectest.CheckStruct[ZoneInformationStruct](t, ZoneInformationStructDef(p))
 	spectest.CheckEnum[ZoneTypeEnum](t, ZoneTypeEnumDef(p), ZoneTypeTwoDcartZone)
 	spectest.CheckEnum[ZoneSourceEnum](t, ZoneSourceEnumDef(p), ZoneSourceMfg, ZoneSourceUser)
+	spectest.CheckStruct[ZoneTriggerControlStruct](t, ZoneTriggerControlStructDef(p))
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated

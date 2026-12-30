@@ -4,7 +4,10 @@
 package spectest
 
 import (
+	"reflect"
+	"strings"
 	"testing"
+	"unicode"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 )
@@ -53,6 +56,29 @@ func CheckEnum[E unsigned](tb testing.TB, def *spec.Enum, values ...E) {
 		}
 		if !fits(uint64(v), def.Bits) {
 			tb.Errorf("%s: %s value %d does not fit %d bits", def.Name, ev.Name, uint64(v), def.Bits)
+		}
+	}
+}
+
+// CheckStruct holds the Go type T of a struct to its descriptor in a Matter
+// version: T has a field for every field the version states. A field T has and
+// the descriptor lacks is another version's.
+func CheckStruct[T any](tb testing.TB, def *spec.Struct) {
+	tb.Helper()
+	t := reflect.TypeFor[T]()
+	if def == nil {
+		tb.Errorf("%s has no descriptor", t)
+		return
+	}
+	for fi := range def.Fields {
+		stated := strings.Map(func(r rune) rune {
+			if unicode.IsLetter(r) || unicode.IsDigit(r) {
+				return r
+			}
+			return -1
+		}, def.Fields[fi].Name)
+		if _, ok := t.FieldByNameFunc(func(n string) bool { return strings.EqualFold(n, stated) || n == "V"+stated }); !ok {
+			tb.Errorf("%s has no field for %s.%s", t, def.Name, def.Fields[fi].Name)
 		}
 	}
 }

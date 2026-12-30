@@ -38,6 +38,7 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 	p := versiontest.Of("1.6")
 	spectest.CheckFeatures[uint32](t, Definition(p))
 	spectest.CheckEnum[ApplicationStatusEnum](t, ApplicationStatusEnumDef(p), ApplicationStatusStopped, ApplicationStatusActiveVisibleFocus, ApplicationStatusActiveHidden, ApplicationStatusActiveVisibleNotFocus)
+	spectest.CheckStruct[ApplicationStruct](t, ApplicationStructDef(p))
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated

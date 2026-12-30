@@ -37,7 +37,10 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	p := versiontest.Of("1.6")
 	spectest.CheckFeatures[uint32](t, Definition(p))
+	spectest.CheckStruct[WebRTCSessionStruct](t, WebRTCSessionStructDef(p))
 	spectest.CheckEnum[StreamUsageEnum](t, StreamUsageEnumDef(p), StreamUsageInternal, StreamUsageRecording, StreamUsageAnalysis, StreamUsageLiveView)
+	spectest.CheckStruct[ICEServerStruct](t, ICEServerStructDef(p))
+	spectest.CheckStruct[ICECandidateStruct](t, ICECandidateStructDef(p))
 	spectest.CheckEnum[WebRTCEndReasonEnum](t, WebRTCEndReasonEnumDef(p), WebRTCEndReasonIceFailed, WebRTCEndReasonIceTimeout, WebRTCEndReasonUserHangup, WebRTCEndReasonUserBusy, WebRTCEndReasonReplaced, WebRTCEndReasonNoUserMedia, WebRTCEndReasonInviteTimeout, WebRTCEndReasonAnsweredElsewhere, WebRTCEndReasonOutOfResources, WebRTCEndReasonMediaTimeout, WebRTCEndReasonLowPower, WebRTCEndReasonPrivacyMode, WebRTCEndReasonUnknownReason)
 }
 

@@ -39,9 +39,22 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 	spectest.CheckFeatures[uint32](t, Definition(p))
 	spectest.CheckEnum[DatastoreAccessControlEntryAuthModeEnum](t, DatastoreAccessControlEntryAuthModeEnumDef(p), DatastoreAccessControlEntryAuthModePase, DatastoreAccessControlEntryAuthModeCase, DatastoreAccessControlEntryAuthModeGroup)
 	spectest.CheckEnum[DatastoreAccessControlEntryPrivilegeEnum](t, DatastoreAccessControlEntryPrivilegeEnumDef(p), DatastoreAccessControlEntryPrivilegeView, DatastoreAccessControlEntryPrivilegeOperate, DatastoreAccessControlEntryPrivilegeManage, DatastoreAccessControlEntryPrivilegeAdminister)
+	spectest.CheckStruct[DatastoreAccessControlEntryStruct](t, DatastoreAccessControlEntryStructDef(p))
+	spectest.CheckStruct[DatastoreAccessControlTargetStruct](t, DatastoreAccessControlTargetStructDef(p))
+	spectest.CheckStruct[DatastoreACLEntryStruct](t, DatastoreACLEntryStructDef(p))
+	spectest.CheckStruct[DatastoreStatusEntryStruct](t, DatastoreStatusEntryStructDef(p))
 	spectest.CheckEnum[DatastoreStateEnum](t, DatastoreStateEnumDef(p), DatastoreStatePending, DatastoreStateCommitted, DatastoreStateDeletePending, DatastoreStateCommitFailed)
+	spectest.CheckStruct[DatastoreAdministratorInformationEntryStruct](t, DatastoreAdministratorInformationEntryStructDef(p))
+	spectest.CheckStruct[DatastoreBindingTargetStruct](t, DatastoreBindingTargetStructDef(p))
+	spectest.CheckStruct[DatastoreEndpointBindingEntryStruct](t, DatastoreEndpointBindingEntryStructDef(p))
+	spectest.CheckStruct[DatastoreEndpointEntryStruct](t, DatastoreEndpointEntryStructDef(p))
+	spectest.CheckStruct[DatastoreEndpointGroupIDEntryStruct](t, DatastoreEndpointGroupIDEntryStructDef(p))
+	spectest.CheckStruct[DatastoreGroupInformationEntryStruct](t, DatastoreGroupInformationEntryStructDef(p))
 	spectest.CheckEnum[DatastoreGroupKeyMulticastPolicyEnum](t, DatastoreGroupKeyMulticastPolicyEnumDef(p), DatastoreGroupKeyMulticastPolicyPerGroupId, DatastoreGroupKeyMulticastPolicyAllNodes)
 	spectest.CheckEnum[DatastoreGroupKeySecurityPolicyEnum](t, DatastoreGroupKeySecurityPolicyEnumDef(p), DatastoreGroupKeySecurityPolicyTrustFirst)
+	spectest.CheckStruct[DatastoreGroupKeySetStruct](t, DatastoreGroupKeySetStructDef(p))
+	spectest.CheckStruct[DatastoreNodeInformationEntryStruct](t, DatastoreNodeInformationEntryStructDef(p))
+	spectest.CheckStruct[DatastoreNodeKeySetEntryStruct](t, DatastoreNodeKeySetEntryStructDef(p))
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated

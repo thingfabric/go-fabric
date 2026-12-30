@@ -37,7 +37,9 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	p := versiontest.Of("1.6")
 	spectest.CheckFeatures[uint32](t, Definition(p))
+	spectest.CheckStruct[MeasurementAccuracyStruct](t, MeasurementAccuracyStructDef(p))
 	spectest.CheckEnum[MeasurementTypeEnum](t, MeasurementTypeEnumDef(p), MeasurementTypeUnspecified, MeasurementTypeVoltage, MeasurementTypeActiveCurrent, MeasurementTypeReactiveCurrent, MeasurementTypeApparentCurrent, MeasurementTypeActivePower, MeasurementTypeReactivePower, MeasurementTypeApparentPower, MeasurementTypeRmsVoltage, MeasurementTypeRmsCurrent, MeasurementTypeRmsPower, MeasurementTypeFrequency, MeasurementTypePowerFactor, MeasurementTypeNeutralCurrent, MeasurementTypeElectricalEnergy, MeasurementTypeReactiveEnergy, MeasurementTypeApparentEnergy, MeasurementTypeSoilMoisture)
+	spectest.CheckStruct[MeasurementAccuracyRangeStruct](t, MeasurementAccuracyRangeStructDef(p))
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated

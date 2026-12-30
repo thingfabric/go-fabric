@@ -45,6 +45,7 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 	spectest.CheckEnum[ChangeIndicationEnum](t, ChangeIndicationEnumDef(p), ChangeIndicationOk, ChangeIndicationWarning, ChangeIndicationCritical)
 	spectest.CheckEnum[DegradationDirectionEnum](t, DegradationDirectionEnumDef(p), DegradationDirectionUp, DegradationDirectionDown)
 	spectest.CheckEnum[ProductIdentifierTypeEnum](t, ProductIdentifierTypeEnumDef(p), ProductIdentifierTypeUpc, ProductIdentifierTypeGtin8, ProductIdentifierTypeEan, ProductIdentifierTypeGtin14, ProductIdentifierTypeOem)
+	spectest.CheckStruct[ReplacementProductStruct](t, ReplacementProductStructDef(p))
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated

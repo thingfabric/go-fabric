@@ -43,8 +43,12 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 		}
 	}
 	spectest.CheckEnum[ConnectionStatusEnum](t, ConnectionStatusEnumDef(p), ConnectionStatusConnected, ConnectionStatusNotConnected)
+	spectest.CheckStruct[NeighborTableStruct](t, NeighborTableStructDef(p))
 	spectest.CheckEnum[NetworkFaultEnum](t, NetworkFaultEnumDef(p), NetworkFaultUnspecified, NetworkFaultLinkDown, NetworkFaultHardwareFailure, NetworkFaultNetworkJammed)
+	spectest.CheckStruct[OperationalDatasetComponents](t, OperationalDatasetComponentsDef(p))
+	spectest.CheckStruct[RouteTableStruct](t, RouteTableStructDef(p))
 	spectest.CheckEnum[RoutingRoleEnum](t, RoutingRoleEnumDef(p), RoutingRoleUnspecified, RoutingRoleUnassigned, RoutingRoleSleepyEndDevice, RoutingRoleEndDevice, RoutingRoleReed, RoutingRoleRouter, RoutingRoleLeader)
+	spectest.CheckStruct[SecurityPolicy](t, SecurityPolicyDef(p))
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated

@@ -42,7 +42,12 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
 		}
 	}
+	spectest.CheckStruct[AmbientContextTypeStruct](t, AmbientContextTypeStructDef(p))
+	spectest.CheckStruct[Semtag](t, SemtagDef(p))
 	spectest.CheckEnum[Namespace](t, NamespaceDef(p), NamespaceCommonClosure, NamespaceCommonCompassDirection, NamespaceCommonCompassLocation, NamespaceCommonDirection, NamespaceCommonLevel, NamespaceCommonLocation, NamespaceCommonNumber, NamespaceCommonPosition, NamespaceElectricalMeasurement, NamespaceCommodityTariffChronology, NamespaceCommodityTariffCommodity, NamespaceLaundry, NamespacePowerSource, NamespaceCommonAreaNamespace, NamespaceCommonLandmarkNamespace, NamespaceCommonRelativePosition, NamespaceCommodityTariffFlow, NamespaceRefrigerator, NamespaceRoomAirConditioner, NamespaceSwitches, NamespaceClosure, NamespaceClosurePanel, NamespaceClosureCovering, NamespaceClosureWindow, NamespaceClosureCabinet, NamespaceIdentifiedObject, NamespaceIdentifiedSound, NamespaceIdentifiedHumanActivity)
+	spectest.CheckStruct[HoldTimeLimitsStruct](t, HoldTimeLimitsStructDef(p))
+	spectest.CheckStruct[ObjectCountConfigStruct](t, ObjectCountConfigStructDef(p))
+	spectest.CheckStruct[PredictedActivityStruct](t, PredictedActivityStructDef(p))
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated

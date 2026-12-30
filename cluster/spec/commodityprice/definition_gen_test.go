@@ -42,9 +42,12 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
 		}
 	}
+	spectest.CheckStruct[CommodityPriceComponentStruct](t, CommodityPriceComponentStructDef(p))
 	spectest.CheckEnum[TariffPriceTypeEnum](t, TariffPriceTypeEnumDef(p), TariffPriceTypeStandard, TariffPriceTypeCritical, TariffPriceTypeVirtual, TariffPriceTypeIncentive, TariffPriceTypeIncentiveSignal)
 	spectest.CheckBitmap[CommodityPriceDetailBitmap](t, CommodityPriceDetailBitmapDef(p), CommodityPriceDetailDescription, CommodityPriceDetailComponents)
+	spectest.CheckStruct[CommodityPriceStruct](t, CommodityPriceStructDef(p))
 	spectest.CheckEnum[TariffUnitEnum](t, TariffUnitEnumDef(p), TariffUnitKWh, TariffUnitKVAh)
+	spectest.CheckStruct[Currency](t, CurrencyDef(p))
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated

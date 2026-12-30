@@ -42,8 +42,16 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
 		}
 	}
+	spectest.CheckStruct[AdditionalInfoStruct](t, AdditionalInfoStructDef(p))
+	spectest.CheckStruct[BrandingInformationStruct](t, BrandingInformationStructDef(p))
+	spectest.CheckStruct[StyleInformationStruct](t, StyleInformationStructDef(p))
+	spectest.CheckStruct[DimensionStruct](t, DimensionStructDef(p))
 	spectest.CheckEnum[MetricTypeEnum](t, MetricTypeEnumDef(p), MetricTypePixels, MetricTypePercentage)
+	spectest.CheckStruct[ContentSearchStruct](t, ContentSearchStructDef(p))
+	spectest.CheckStruct[ParameterStruct](t, ParameterStructDef(p))
 	spectest.CheckEnum[ParameterEnum](t, ParameterEnumDef(p), ParameterActor, ParameterChannel, ParameterCharacter, ParameterDirector, ParameterEvent, ParameterFranchise, ParameterGenre, ParameterLeague, ParameterPopularity, ParameterProvider, ParameterSport, ParameterSportsTeam, ParameterType, ParameterVideo, ParameterSeason, ParameterEpisode, ParameterAny)
+	spectest.CheckStruct[PlaybackPreferencesStruct](t, PlaybackPreferencesStructDef(p))
+	spectest.CheckStruct[TrackPreferenceStruct](t, TrackPreferenceStructDef(p))
 	spectest.CheckEnum[StatusEnum](t, StatusEnumDef(p), StatusSuccess, StatusUrlNotAvailable, StatusAuthFailed, StatusTextTrackNotAvailable, StatusAudioTrackNotAvailable)
 	spectest.CheckBitmap[SupportedProtocolsBitmap](t, SupportedProtocolsBitmapDef(p), SupportedProtocolsDash, SupportedProtocolsHls)
 }

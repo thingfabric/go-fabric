@@ -2872,7 +2872,7 @@ func (w *writer) closeTest(stmts []string) {
 // constantChecks is the body of TestConstantsMatchTheDefinition: the Feature
 // constants against Definition's feature bits, and every enum's and
 // bitmap's constants against its descriptor, through the type the
-// constants are declared with. Definition is held against the snapshot by
+// constants are declared with, and each struct's Go type against its own. Definition is held against the snapshot by
 // TestDefinitionMatchesSnapshot, so a constant that drifted from its bit
 // fails here (the types are reached by a test, not annotated as
 // reachable).
@@ -2915,6 +2915,8 @@ func (g *generator) constantChecks() []string {
 			for _, f := range di.dt.Fields {
 				args = append(args, g.prefix(di)+exportName(f.Name))
 			}
+		case kindStruct:
+			// Its fields are the Go type's own.
 		default:
 			continue
 		}

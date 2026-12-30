@@ -39,8 +39,10 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 	spectest.CheckFeatures[uint32](t, Definition(p))
 	spectest.CheckEnum[ActionErrorEnum](t, ActionErrorEnumDef(p), ActionErrorUnknown, ActionErrorInterrupted)
 	spectest.CheckEnum[ActionStateEnum](t, ActionStateEnumDef(p), ActionStateInactive, ActionStateActive, ActionStatePaused, ActionStateDisabled)
+	spectest.CheckStruct[ActionStruct](t, ActionStructDef(p))
 	spectest.CheckEnum[ActionTypeEnum](t, ActionTypeEnumDef(p), ActionTypeOther, ActionTypeScene, ActionTypeSequence, ActionTypeAutomation, ActionTypeException, ActionTypeNotification, ActionTypeAlarm)
 	spectest.CheckBitmap[CommandBits](t, CommandBitsDef(p), CommandBitsInstantAction, CommandBitsInstantActionWithTransition, CommandBitsStartAction, CommandBitsStartActionWithDuration, CommandBitsStopAction, CommandBitsPauseAction, CommandBitsPauseActionWithDuration, CommandBitsResumeAction, CommandBitsEnableAction, CommandBitsEnableActionWithDuration, CommandBitsDisableAction, CommandBitsDisableActionWithDuration)
+	spectest.CheckStruct[EndpointListStruct](t, EndpointListStructDef(p))
 	spectest.CheckEnum[EndpointListTypeEnum](t, EndpointListTypeEnumDef(p), EndpointListTypeOther, EndpointListTypeRoom, EndpointListTypeZone)
 }
 

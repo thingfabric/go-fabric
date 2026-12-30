@@ -43,13 +43,16 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 		}
 	}
 	spectest.CheckEnum[ClosureUnitEnum](t, ClosureUnitEnumDef(p), ClosureUnitMillimeter, ClosureUnitDegree)
+	spectest.CheckStruct[DimensionStateStruct](t, DimensionStateStructDef(p))
 	spectest.CheckEnum[ThreeLevelAutoEnum](t, ThreeLevelAutoEnumDef(p), ThreeLevelAutoAuto, ThreeLevelAutoLow, ThreeLevelAutoMedium, ThreeLevelAutoHigh)
 	spectest.CheckBitmap[LatchControlModesBitmap](t, LatchControlModesBitmapDef(p), LatchControlModesRemoteLatching, LatchControlModesRemoteUnlatching)
 	spectest.CheckEnum[ModulationTypeEnum](t, ModulationTypeEnumDef(p), ModulationTypeSlatsOrientation, ModulationTypeSlatsOpenwork, ModulationTypeStripesAlignment, ModulationTypeOpacity, ModulationTypeVentilation)
 	spectest.CheckEnum[OverflowEnum](t, OverflowEnumDef(p), OverflowNoOverflow, OverflowInside, OverflowOutside, OverflowTopInside, OverflowTopOutside, OverflowBottomInside, OverflowBottomOutside, OverflowLeftInside, OverflowLeftOutside, OverflowRightInside, OverflowRightOutside)
+	spectest.CheckStruct[RangePercent100thsStruct](t, RangePercent100thsStructDef(p))
 	spectest.CheckEnum[RotationAxisEnum](t, RotationAxisEnumDef(p), RotationAxisLeft, RotationAxisCenteredVertical, RotationAxisLeftAndRight, RotationAxisRight, RotationAxisTop, RotationAxisCenteredHorizontal, RotationAxisTopAndBottom, RotationAxisBottom, RotationAxisLeftBarrier, RotationAxisLeftAndRightBarriers, RotationAxisRightBarrier)
 	spectest.CheckEnum[StepDirectionEnum](t, StepDirectionEnumDef(p), StepDirectionDecrease, StepDirectionIncrease)
 	spectest.CheckEnum[TranslationDirectionEnum](t, TranslationDirectionEnumDef(p), TranslationDirectionDownward, TranslationDirectionUpward, TranslationDirectionVerticalMask, TranslationDirectionVerticalSymmetry, TranslationDirectionLeftward, TranslationDirectionRightward, TranslationDirectionHorizontalMask, TranslationDirectionHorizontalSymmetry, TranslationDirectionForward, TranslationDirectionBackward, TranslationDirectionDepthMask, TranslationDirectionDepthSymmetry)
+	spectest.CheckStruct[UnitRangeStruct](t, UnitRangeStructDef(p))
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated

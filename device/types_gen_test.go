@@ -5,7 +5,13 @@
 
 package device
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
+)
 
 // TestGeneratedConstructorsAndAccessors calls every generated constructor
 // with a host's options (testWith); a device that constructs has every
@@ -2362,5 +2368,110 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Errorf("WindowCoveringController: FromSpec refuses with %v, NewWindowCoveringController with %v", serr, err)
 	} else if !refusesFixture("WindowCoveringController") {
 		t.Errorf("WindowCoveringController: %v", err)
+	}
+}
+
+// TestGeneratedTypes holds every type's function to the registry in each
+// Matter version: the type of the id, or none in a version without it.
+func TestGeneratedTypes(t *testing.T) {
+	t.Parallel()
+	for _, p := range schema.VersionProfiles() {
+		for id, typeOf := range map[datatype.DeviceTypeID]func(*schema.VersionProfile) *Type{
+			AggregatorID:                   AggregatorType,
+			AirPurifierID:                  AirPurifierType,
+			AirQualitySensorID:             AirQualitySensorType,
+			AudioDoorbellID:                AudioDoorbellType,
+			BasicVideoPlayerID:             BasicVideoPlayerType,
+			BatteryStorageID:               BatteryStorageType,
+			BridgedNodeID:                  BridgedNodeType,
+			CameraID:                       CameraType,
+			CameraControllerID:             CameraControllerType,
+			CastingVideoClientID:           CastingVideoClientType,
+			CastingVideoPlayerID:           CastingVideoPlayerType,
+			ChimeID:                        ChimeType,
+			ClosureID:                      ClosureType,
+			ClosureControllerID:            ClosureControllerType,
+			ClosurePanelID:                 ClosurePanelType,
+			ColorDimmerSwitchID:            ColorDimmerSwitchType,
+			ColorTemperatureLightID:        ColorTemperatureLightType,
+			ContactSensorID:                ContactSensorType,
+			ContentAppID:                   ContentAppType,
+			ControlBridgeID:                ControlBridgeType,
+			CookSurfaceID:                  CookSurfaceType,
+			CooktopID:                      CooktopType,
+			DeviceEnergyManagementID:       DeviceEnergyManagementType,
+			DimmableLightID:                DimmableLightType,
+			DimmablePlugInUnitID:           DimmablePlugInUnitType,
+			DimmerSwitchID:                 DimmerSwitchType,
+			DishwasherID:                   DishwasherType,
+			DoorLockID:                     DoorLockType,
+			DoorLockControllerID:           DoorLockControllerType,
+			DoorbellID:                     DoorbellType,
+			ElectricalEnergyTariffID:       ElectricalEnergyTariffType,
+			ElectricalMeterID:              ElectricalMeterType,
+			ElectricalSensorID:             ElectricalSensorType,
+			ElectricalUtilityMeterID:       ElectricalUtilityMeterType,
+			EnergyEvseID:                   EnergyEvseType,
+			ExtendedColorLightID:           ExtendedColorLightType,
+			ExtractorHoodID:                ExtractorHoodType,
+			FanID:                          FanType,
+			FloodlightCameraID:             FloodlightCameraType,
+			FlowSensorID:                   FlowSensorType,
+			GenericSwitchID:                GenericSwitchType,
+			HeatPumpID:                     HeatPumpType,
+			HumiditySensorID:               HumiditySensorType,
+			IntercomID:                     IntercomType,
+			IrrigationSystemID:             IrrigationSystemType,
+			JointFabricAdministratorID:     JointFabricAdministratorType,
+			LaundryDryerID:                 LaundryDryerType,
+			LaundryWasherID:                LaundryWasherType,
+			LightSensorID:                  LightSensorType,
+			MeterReferencePointID:          MeterReferencePointType,
+			MicrowaveOvenID:                MicrowaveOvenType,
+			ModeSelectID:                   ModeSelectType,
+			MountedDimmableLoadControlID:   MountedDimmableLoadControlType,
+			MountedOnOffControlID:          MountedOnOffControlType,
+			NetworkInfrastructureManagerID: NetworkInfrastructureManagerType,
+			OccupancySensorID:              OccupancySensorType,
+			OnOffLightID:                   OnOffLightType,
+			OnOffLightSwitchID:             OnOffLightSwitchType,
+			OnOffPlugInUnitID:              OnOffPlugInUnitType,
+			OnOffSensorID:                  OnOffSensorType,
+			OtaProviderID:                  OtaProviderType,
+			OtaRequestorID:                 OtaRequestorType,
+			OvenID:                         OvenType,
+			PowerSourceID:                  PowerSourceType,
+			PressureSensorID:               PressureSensorType,
+			PumpID:                         PumpType,
+			PumpControllerID:               PumpControllerType,
+			RainSensorID:                   RainSensorType,
+			RefrigeratorID:                 RefrigeratorType,
+			RoboticVacuumCleanerID:         RoboticVacuumCleanerType,
+			RoomAirConditionerID:           RoomAirConditionerType,
+			RootNodeID:                     RootNodeType,
+			SecondaryNetworkInterfaceID:    SecondaryNetworkInterfaceType,
+			SmokeCoAlarmID:                 SmokeCoAlarmType,
+			SnapshotCameraID:               SnapshotCameraType,
+			SoilSensorID:                   SoilSensorType,
+			SolarPowerID:                   SolarPowerType,
+			SpeakerID:                      SpeakerType,
+			TemperatureControlledCabinetID: TemperatureControlledCabinetType,
+			TemperatureSensorID:            TemperatureSensorType,
+			ThermostatID:                   ThermostatType,
+			ThermostatControllerID:         ThermostatControllerType,
+			ThreadBorderRouterID:           ThreadBorderRouterType,
+			VideoDoorbellID:                VideoDoorbellType,
+			VideoRemoteControlID:           VideoRemoteControlType,
+			WaterFreezeDetectorID:          WaterFreezeDetectorType,
+			WaterHeaterID:                  WaterHeaterType,
+			WaterLeakDetectorID:            WaterLeakDetectorType,
+			WaterValveID:                   WaterValveType,
+			WindowCoveringID:               WindowCoveringType,
+			WindowCoveringControllerID:     WindowCoveringControllerType,
+		} {
+			if want, ok := Lookup(p, id); (typeOf(p) != nil) != ok || !reflect.DeepEqual(typeOf(p), want) {
+				t.Errorf("the type of 0x%04X in Matter %s is not the registry's", id, p.Line())
+			}
+		}
 	}
 }

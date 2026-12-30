@@ -42,8 +42,13 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
 		}
 	}
+	spectest.CheckStruct[AppInfoStruct](t, AppInfoStructDef(p))
+	spectest.CheckStruct[BlockChannelStruct](t, BlockChannelStructDef(p))
 	spectest.CheckBitmap[DayOfWeekBitmap](t, DayOfWeekBitmapDef(p), DayOfWeekSunday, DayOfWeekMonday, DayOfWeekTuesday, DayOfWeekWednesday, DayOfWeekThursday, DayOfWeekFriday, DayOfWeekSaturday)
+	spectest.CheckStruct[RatingNameStruct](t, RatingNameStructDef(p))
 	spectest.CheckEnum[StatusCodeEnum](t, StatusCodeEnumDef(p), StatusCodeInvalidPinCode, StatusCodeInvalidRating, StatusCodeInvalidChannel, StatusCodeChannelAlreadyExist, StatusCodeChannelNotExist, StatusCodeUnidentifiableApplication, StatusCodeApplicationAlreadyExist, StatusCodeApplicationNotExist, StatusCodeTimeWindowAlreadyExist, StatusCodeTimeWindowNotExist)
+	spectest.CheckStruct[TimePeriodStruct](t, TimePeriodStructDef(p))
+	spectest.CheckStruct[TimeWindowStruct](t, TimeWindowStructDef(p))
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated

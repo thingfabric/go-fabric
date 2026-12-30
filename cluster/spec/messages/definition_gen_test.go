@@ -45,6 +45,8 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 	spectest.CheckEnum[FutureMessagePreferenceEnum](t, FutureMessagePreferenceEnumDef(p), FutureMessagePreferenceAllowed, FutureMessagePreferenceIncreased, FutureMessagePreferenceReduced, FutureMessagePreferenceDisallowed, FutureMessagePreferenceBanned)
 	spectest.CheckBitmap[MessageControlBitmap](t, MessageControlBitmapDef(p), MessageControlConfirmationRequired, MessageControlResponseRequired, MessageControlReplyMessage, MessageControlMessageConfirmed, MessageControlMessageProtected)
 	spectest.CheckEnum[MessagePriorityEnum](t, MessagePriorityEnumDef(p), MessagePriorityLow, MessagePriorityMedium, MessagePriorityHigh, MessagePriorityCritical)
+	spectest.CheckStruct[MessageResponseOptionStruct](t, MessageResponseOptionStructDef(p))
+	spectest.CheckStruct[MessageStruct](t, MessageStructDef(p))
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated

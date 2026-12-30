@@ -37,6 +37,7 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	p := versiontest.Of("1.6")
 	spectest.CheckFeatures[uint32](t, Definition(p))
+	spectest.CheckStruct[MeteredQuantityStruct](t, MeteredQuantityStructDef(p))
 	spectest.CheckEnum[TariffUnitEnum](t, TariffUnitEnumDef(p), TariffUnitKWh, TariffUnitKVAh)
 }
 
