@@ -208,6 +208,11 @@ A host names the Matter version of its nodes and controllers (ADR 0039). The mod
 - `thread/otbr`: the client `NewClient` makes when `Config.HTTPClient` is nil uses no proxy of the environment (`HTTP_PROXY`). Migration: a host that reaches its border router through a proxy passes its own `HTTPClient`.
 - Reference bridge: `--th-observe` refuses a file that is there already and that others than its owner may read or write. A malformed `--app-pipe` line is logged by its length, not its text.
 - CI: Dependabot's updates of GitHub Actions wait for a person; those of the Go modules are merged automatically as before.
+- **Breaking:** `diagreport`: `Candidate.Discriminator` is a `*uint16` (was `uint16`), nil in the public variant. The JSON of the full variant is the same. Migration: test for nil and dereference.
+- `diagreport`: the public variant of a report fails closed. Every field states its class in a `public` struct tag, and one without a class is emptied; a log or section attribute stays only as far as the class of its key says. Of a key the module does not know, which a host's section brings, a boolean, a duration and a number of up to three digits stay (was: every number); a longer number is hashed.
+- `diagreport`: the public variant of a pairing report drops the discriminator of the input and of the candidates, and of a candidate's TXT record the pairing instruction `PI` and every key the module does not know, besides `DN` and `RI`.
+- `diagreport`: `Report.Markdown` renders every value as text: Markdown and HTML characters in a value are escaped, and a control character shows as its code.
+- `diagreport`: `Report.Fit` drops the middle of a camera session's signals as well, after the log and the messages and before the host's sections.
 
 ### Preview
 
@@ -242,6 +247,7 @@ Matter 1.7. A node at 1.6 is not affected by any of it.
 - `diagreport`: `AttestationFromProvider` (`"provider"`), the attestation source a start report states for a node whose `Config.Attestation` is a provider: its material is not known before a commissioner asks.
 - `attestation.PAA.WithdrawnAt`, `dcl.CertificateMetadata.WithdrawnAt`, `dcl.CertificateOptions.Snapshot` with the interface `dcl.LedgerSnapshot`, and `snapshot.Snapshot.Roots`: a root certificate the ledger lists no more, and the embedded snapshot a store judges by the same list.
 - Reference controller: `pair --code`, `--passcode`, the API key in `--bluetooth-proxy` and `--bluetooth-proxy-key`, `group create --key` and `discover --code` take `@file`. Without the flag the values come from `GOFABRIC_PAIRING_CODE`, `GOFABRIC_PASSCODE`, `GOFABRIC_BLUETOOTH_PROXY_KEYS` (`name=key`, separated by spaces) and `GOFABRIC_GROUP_KEY`. `examples/ble-wifi-light` takes `--passcode @file` and `GOFABRIC_PASSCODE`.
+- `diagreport`: `Finding.Identifiers` (JSON `identifiers`), the identifiers a probe's evidence names, each an `Identifier` with its `IdentifierKind`: `IdentifierInstance`, `IdentifierHost`, `IdentifierInterface`, `IdentifierAddress`, `IdentifierNode`. The public variant hashes them, and with them every text that names them.
 
 ### Fixed
 
@@ -266,6 +272,9 @@ Matter 1.7. A node at 1.6 is not affected by any of it.
 - `mdns`: on Windows a datagram longer than the receive buffer no longer counts as a read error of the responder and the querier.
 - `mdns`: the responder goes through each question of a query once, however often a packet repeats it; the answer is the same.
 - `ble/esphome`: a keyed proxy found over DNS-SD joins as soon as it answers itself, after another device answered under its name in plaintext or with another key. It stayed out until its name disappeared or its `config_hash` changed. Such a refusal is tried again at every browse and logged once; one the device states on the keyed connection still lasts.
+- `diagreport`: the public variant hashes the node's instance and host name in a startup report's findings, an interface name in a reachability event, a node id under every attribute key, a name that evidence quotes with escaped characters, and in free text what has the shape of an identifier: an operational instance name, a hex node id, a name under `.local`, a MAC address in any spelling, an interface name with a MAC, a mail address and a file path. One node id has one hash in a report, in hex and in decimal.
+- `controller/camera`: a diagnostic report keeps a bounded part of a camera's SDPs and candidates and names the cut in `truncated` (`camera.sdp`), so it keeps to 2 MiB.
+- `ble/esphome`: the errors of `ParseKey` and `ParseProxy` no longer repeat the setting, which holds the API key.
 
 ### Documentation
 
