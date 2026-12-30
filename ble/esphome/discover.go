@@ -86,14 +86,19 @@ var _ Browser = (*discovery.Names)(nil)
 type Keys map[string]string
 
 // ParseKey parses name=key — the reference controller's
-// --bluetooth-proxy-key — and checks that key is base64 of 32 bytes.
+// --bluetooth-proxy-key — and checks that key is base64 of 32 bytes. No
+// error repeats spec: a setting written the wrong way round, or without its
+// name, holds the key where the name belongs.
 func ParseKey(spec string) (name, key string, err error) {
 	name, key, ok := strings.Cut(spec, "=")
 	name, key = strings.TrimSpace(name), strings.TrimSpace(key)
 	if !ok || name == "" || key == "" {
-		return "", "", fmt.Errorf("esphome: %q is not name=key", spec)
+		return "", "", errors.New("esphome: a proxy key setting is not name=key")
 	}
 	if _, err := wire.DecodeKey(key); err != nil {
+		if _, kerr := wire.DecodeKey(name + "="); kerr == nil {
+			return "", "", errors.New("esphome: a proxy key setting is not name=key: the key stands before the name")
+		}
 		return "", "", fmt.Errorf("esphome: key of %s: %w", name, err)
 	}
 	return name, key, nil

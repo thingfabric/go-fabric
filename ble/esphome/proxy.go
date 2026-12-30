@@ -44,12 +44,12 @@ type Proxy struct {
 }
 
 // ParseProxy parses host[:port][,key] — the reference controller's
-// --bluetooth-proxy.
+// --bluetooth-proxy. The error does not repeat spec, which may hold the key.
 func ParseProxy(spec string) (Proxy, error) {
 	addr, key, _ := strings.Cut(spec, ",")
 	addr = strings.TrimSpace(addr)
 	if addr == "" {
-		return Proxy{}, fmt.Errorf("esphome: empty proxy address in %q", spec)
+		return Proxy{}, errors.New("esphome: a proxy setting has no address before the comma")
 	}
 	return Proxy{Addr: addr, Key: strings.TrimSpace(key)}, nil
 }
