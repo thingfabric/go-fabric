@@ -8,6 +8,7 @@ import (
 	"container/heap"
 	"container/list"
 	"time"
+	"unsafe"
 )
 
 // recordAges is every cached record in the two orders the cache ends records
@@ -21,6 +22,8 @@ type recordAges struct {
 	due             expiryHeap
 	plain, resolved list.List
 	seq             uint64
+	// bytes is what the records' texts take ([heldBytes]).
+	bytes int
 }
 
 // recordAge is one record's place in both orders.
@@ -45,6 +48,18 @@ func (a *recordAges) evictsWith(resolved bool) *list.List {
 	return &a.plain
 }
 
+// heldBytes is what the texts of rec take in the cache: the name and the target
+// or the entries, once in the record and once in the key it is found by, where
+// an entry stands in hexadecimal ([recordKey]), and an entry's slice header.
+// What every record takes beside them the number of records bounds.
+func heldBytes(rec *Record) int {
+	size := 2 * (len(rec.Name) + len(rec.PTR) + len(rec.SRV.Target))
+	for _, e := range rec.TXT {
+		size += int(unsafe.Sizeof(e)) + 3*len(e) + 1
+	}
+	return size
+}
+
 // add takes up rec, which is newest now; a record it has already stays where it
 // is.
 func (a *recordAges) add(rec *Record, resolved bool) {
@@ -58,6 +73,7 @@ func (a *recordAges) add(rec *Record, resolved bool) {
 	age := &recordAge{rec: rec, seq: a.seq, list: a.evictsWith(resolved)}
 	age.at = age.list.PushBack(rec)
 	a.of[rec] = age
+	a.bytes += heldBytes(rec)
 	heap.Push(&a.due, age)
 }
 
@@ -68,6 +84,7 @@ func (a *recordAges) remove(rec *Record) {
 		return
 	}
 	delete(a.of, rec)
+	a.bytes -= heldBytes(rec)
 	age.list.Remove(age.at)
 	heap.Remove(&a.due, age.index)
 }

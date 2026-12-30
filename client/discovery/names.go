@@ -92,6 +92,34 @@ const (
 	// two of its answers; the browser asks again for a name it still
 	// needs.
 	maxCachedRecords = 8192
+	// maxCachedBytes is what the texts of the cached records may take in
+	// memory ([heldBytes]), 1 KiB for each of maxCachedRecords: more than
+	// an A, AAAA, PTR or SRV record can bring with two names of 255 bytes,
+	// and several times a Matter node's TXT record. So the number decides
+	// for ordinary records, and the bytes for a flood of large TXT records.
+	// The records go in the same order at either.
+	maxCachedBytes = maxCachedRecords << 10
+	// maxTXTBytes and maxTXTEntries are the largest TXT record the cache
+	// takes, on the wire and in entries. RFC 6763 §6.2 does not recommend
+	// one past 1300 bytes. The entries are this module's judgement: four
+	// times the 16 a commissionable node may need, connectedhomeip knowing
+	// 15 keys (src/lib/dnssd/TxtFields.h:98-113 at 043d5633). An entry costs
+	// a slice of its own here, however short it is on the wire.
+	maxTXTBytes   = 1300
+	maxTXTEntries = 64
+	// maxCachedSRVPerName is how many SRV records one name holds: a
+	// [Service] tracks no more targets.
+	maxCachedSRVPerName = maxServiceTargets
+	// maxCachedTXTPerName is how many TXT records one name holds. A name has
+	// one, and for a moment the one it replaces beside it; as many as SRV
+	// records are room for every responder that answers for the name.
+	maxCachedTXTPerName = maxCachedSRVPerName
+	// maxCachedPTRPerName is how many PTR records one name holds: every
+	// instance of a service type on the link is one. It is half the cache, so
+	// that a sender who wants to displace the pointers to instances that have
+	// records needs as many records as the whole cache holds, one pointer and
+	// one record at its target each ([Name.boundPointers]).
+	maxCachedPTRPerName = maxCachedRecords / 2
 )
 
 // admittedServiceSuffixes are the DNS-SD service types whose records enter
@@ -475,10 +503,13 @@ func (n *Names) processMessage(msg mdns.DNSMessage, sourceIntf string) {
 	if !msg.Response {
 		return
 	}
-	wire := slices.Concat(msg.Answers, msg.Additional)
-	records := make([]*Record, len(wire))
-	for i, r := range wire {
-		records[i] = recordOf(r)
+	records := make([]*Record, 0, len(msg.Answers)+len(msg.Additional))
+	for _, section := range [][]mdns.DNSRecord{msg.Answers, msg.Additional} {
+		for _, r := range section {
+			if cacheable(r) {
+				records = append(records, recordOf(r))
+			}
+		}
 	}
 	records = n.heldFirst(records)
 	consumed := make([]bool, len(records))
@@ -536,6 +567,20 @@ func (n *Names) processMessage(msg mdns.DNSMessage, sourceIntf string) {
 	n.evictOverflow()
 }
 
+// cacheable reports whether a received record is one the cache works with at
+// all; any other is as if it had not been in the packet. It is not for a TXT
+// record past [maxTXTBytes] or [maxTXTEntries].
+func cacheable(r mdns.DNSRecord) bool {
+	if r.Type != mdns.DNSTypeTXT {
+		return true
+	}
+	size := 0
+	for _, e := range r.TXT {
+		size += 1 + len(e)
+	}
+	return size <= maxTXTBytes && len(r.TXT) <= maxTXTEntries
+}
+
 // boundedTTL is rec with its TTL raised to the cache's minimum or lowered
 // to [maxRecordTTL], rec itself when it is within both.
 func (n *Names) boundedTTL(rec *Record) *Record {
@@ -549,7 +594,8 @@ func (n *Names) boundedTTL(rec *Record) *Record {
 }
 
 // evictOverflow keeps the cached records and the staged addresses
-// together within [maxCachedRecords]: past it the staged addresses go
+// together within [maxCachedRecords], and the records' texts within
+// [maxCachedBytes]: past it the staged addresses go
 // first, those of the host touched longest ago, then the records installed
 // or refreshed longest ago — those of names no resolution observes before
 // those of names one does, so the records a peer being connected uses go
@@ -566,7 +612,7 @@ func (n *Names) evictOverflow() {
 			slog.String("reason", "the cache holds at most "+strconv.Itoa(maxCachedRecords)+" records and staged addresses"))
 	}
 	evicted := 0
-	for n.ages.len() > maxCachedRecords {
+	for n.ages.len() > maxCachedRecords || n.ages.bytes > maxCachedBytes {
 		rec := n.ages.oldest()
 		n.ages.remove(rec)
 		if nm := n.maybeGet(rec.Name); nm != nil {
@@ -576,7 +622,7 @@ func (n *Names) evictOverflow() {
 	}
 	if evicted > 0 {
 		n.logger.Warn("matter.discovery.cache_records_evicted", slog.Int("dropped", evicted),
-			slog.String("reason", "the cache holds at most "+strconv.Itoa(maxCachedRecords)+" records"))
+			slog.String("reason", "the cache holds at most "+strconv.Itoa(maxCachedRecords)+" records and "+strconv.Itoa(maxCachedBytes)+" bytes of names and values"))
 	}
 }
 
