@@ -33589,7 +33589,7 @@
       "identifier": "TestATypeTheVersionLacksIsWithheld",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/types_version_internal_test.go",
-      "line": 57
+      "line": 74
     },
     {
       "package": "device",
@@ -34205,7 +34205,7 @@
       "identifier": "TestNewRefusesATypeOfAnotherVersion",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/types_version_internal_test.go",
-      "line": 34
+      "line": 51
     },
     {
       "package": "device",
@@ -34626,6 +34626,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/types_version_internal_test.go",
       "line": 18
+    },
+    {
+      "package": "device",
+      "identifier": "TestTypesHaveTheVersionsRevisions",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "device/types_version_internal_test.go",
+      "line": 34
     },
     {
       "package": "device",
@@ -43046,21 +43053,14 @@
       "identifier": "TestAtIsTheCurrentRevision",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/versiontest/versiontest_test.go",
-      "line": 42
-    },
-    {
-      "package": "internal/versiontest",
-      "identifier": "TestDefinitionsHaveTheVersionsRevisions",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "internal/versiontest/versiontest_test.go",
-      "line": 64
+      "line": 38
     },
     {
       "package": "internal/versiontest",
       "identifier": "TestThePreviewIsNoServedVersion",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/versiontest/versiontest_test.go",
-      "line": 21
+      "line": 17
     },
     {
       "package": "logring",
