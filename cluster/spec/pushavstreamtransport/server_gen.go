@@ -318,7 +318,11 @@ type TLSCredentials struct {
 // of the previous ones. TransportBusy reports a
 // connection that uploads now; ValidateBandwidthLimit refuses a
 // transport the network cannot carry; CMAFSessionNumber is the CMAF
-// session number of the events. An error answers its status,
+// session number of the events. A privacy mode is the port's to keep:
+// the server judges it for ManuallyTriggerTransport alone. The port
+// stops the uploads of the usages a mode covers when it goes on, and
+// refuses SetTransportStatus Active with INVALID_IN_STATE while one is
+// on. An error answers its status,
 // FAILURE without one.
 //
 // Every method takes the context of the server's work that calls it,

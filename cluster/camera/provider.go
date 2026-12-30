@@ -512,7 +512,7 @@ func (p *Provider) streamList(in *[]uint16, video bool, out *[]uint16) (*[]uint1
 	return &streams, nil
 }
 
-// offerRequest is what SolicitOffer and a new ProvideOffer validate alike.
+// offerRequest is what SolicitOffer and ProvideOffer validate alike.
 type offerRequest struct {
 	usage                      uint8
 	videoID, audioID           *spec.Nullable[uint16]
@@ -546,7 +546,7 @@ func checkConstraints(r offerRequest) error {
 	return nil
 }
 
-// checkStreams is the effect-on-receipt validation of a new offer
+// checkStreams is the effect-on-receipt validation of an offer
 // (SolicitOffer WebRTCTransportProviderCluster.cpp:711-775, ProvideOffer
 // :1048-1109): the privacy modes, the prioritised usage, the deprecated and
 // the list fields exclusive, each stream field against the allocated streams.
@@ -660,12 +660,13 @@ func streamIDOf(id *spec.Nullable[uint16]) *spec.Nullable[uint16] {
 // provideOffer carries out ProvideOffer. Mirrors chip HandleProvideOffer
 // (WebRTCTransportProviderCluster.cpp:908-1226): the constraints; a session
 // id names the invoker's session (NOT_FOUND otherwise) and a re-offer keeps
-// its id, taking of each kind the stream id (VideoStreamID, AudioStreamID) or
-// the list the request names and the session's streams when it names neither
-// (WebRTCTransportProviderCluster.cpp:982-1044 at 043d5633); a null id is a
-// new session, validated as SolicitOffer's but RESOURCE_EXHAUSTED when the
-// camera cannot provide the usage; then the port, and the session it returns
-// is stored.
+// its id, taking of each kind the streams the request names and the session's
+// when it names none (WebRTCTransportProviderCluster.cpp:982-1044 at
+// 043d5633); a null id is a new session. Both are validated as SolicitOffer's
+// but RESOURCE_EXHAUSTED when the camera cannot provide the usage, the
+// re-offer for the session's usage when it names none; connectedhomeip checks
+// of a re-offer the stream lists alone. Then the port, and the session it
+// returns is stored.
 func (p *Provider) provideOffer(ctx context.Context, fields any) (any, error) {
 	req, err := providerRequest[wpdef.ProvideOfferRequest](fields, "ProvideOffer")
 	if err != nil {
@@ -690,9 +691,28 @@ func (p *Provider) provideOffer(ctx context.Context, fields any) (any, error) {
 		}
 		if req.StreamUsage == nil {
 			usage = existing.StreamUsage
+			r.usage = uint8(usage)
 		}
 	} else if req.StreamUsage == nil {
 		return nil, spec.Errorf(contract.StatusInvalidCommand, "WebRtcTransportProvider: a new session needs a StreamUsage")
+	}
+	videos, audios, err := p.checkStreams(r)
+	if err != nil {
+		return nil, err
+	}
+	// A null stream id selects a stream for a new session; a re-offer takes
+	// the kind out of the session with it, as connectedhomeip's does.
+	var provided bool
+	if req.WebRtcSessionId.Null {
+		provided = p.view.autoSelect(r.usage, videos, audios)
+	} else {
+		provided = p.view.usageSupported(r.usage)
+	}
+	if !provided {
+		return nil, spec.Errorf(contract.StatusResourceExhausted, "WebRtcTransportProvider: the camera cannot provide StreamUsage %d", r.usage)
+	}
+	if err := p.checkTurnsOrStuns(req.IceServers); err != nil {
+		return nil, err
 	}
 	node, fabric := peerOf(ctx)
 	newSession, crossed := req.WebRtcSessionId.Null, false
@@ -705,25 +725,10 @@ func (p *Provider) provideOffer(ctx context.Context, fields any) (any, error) {
 	} else {
 		args.OriginatingEndpointID = existing.PeerEndpointId
 	}
-	if !req.WebRtcSessionId.Null {
+	if !newSession {
 		args.SessionID = existing.Id
-		if args.VideoStreams, err = p.reofferedStreams(req.VideoStreamId, req.VideoStreams, true, existing.VideoStreams); err != nil {
-			return nil, err
-		}
-		if args.AudioStreams, err = p.reofferedStreams(req.AudioStreamId, req.AudioStreams, false, existing.AudioStreams); err != nil {
-			return nil, err
-		}
+		args.VideoStreams, args.AudioStreams = reofferedStreams(videos, existing.VideoStreams), reofferedStreams(audios, existing.AudioStreams)
 	} else {
-		videos, audios, err := p.checkStreams(r)
-		if err != nil {
-			return nil, err
-		}
-		if !p.view.autoSelect(r.usage, videos, audios) {
-			return nil, spec.Errorf(contract.StatusResourceExhausted, "WebRtcTransportProvider: the camera cannot provide StreamUsage %d", r.usage)
-		}
-		if err := p.checkTurnsOrStuns(req.IceServers); err != nil {
-			return nil, err
-		}
 		var refused bool
 		if refused, crossed, err = p.admitNew(ctx, fabric); err != nil {
 			return nil, err
@@ -766,30 +771,13 @@ func (p *Provider) provideOffer(ctx context.Context, fields any) (any, error) {
 	return resp, nil
 }
 
-// reofferedStreams are a re-offer's streams of one kind: the deprecated
-// id's, else the validated list, else the session's own, so that the camera
-// goes on using and counting them.
-func (p *Provider) reofferedStreams(id *spec.Nullable[uint16], list *[]uint16, video bool, current *[]uint16) (*[]uint16, error) {
-	if id != nil {
-		return nullableList(id), nil
+// reofferedStreams are a re-offer's streams of one kind: those it names, else
+// the session's own, so that the camera goes on using and counting them.
+func reofferedStreams(named, current *[]uint16) *[]uint16 {
+	if named != nil || current == nil {
+		return named
 	}
-	if list != nil {
-		return p.streamList(list, video, nil)
-	}
-	if current == nil {
-		return nil, nil
-	}
-	return new(slices.Clone(*current)), nil
-}
-
-// nullableList is a re-offer's deprecated stream id as a list: empty for null
-// (WebRTCTransportProviderCluster.cpp:995-1015).
-func nullableList(id *spec.Nullable[uint16]) *[]uint16 {
-	out := []uint16{}
-	if !id.Null {
-		out = append(out, id.Value)
-	}
-	return &out
+	return new(slices.Clone(*current))
 }
 
 // provideAnswer carries out ProvideAnswer. Mirrors chip HandleProvideAnswer

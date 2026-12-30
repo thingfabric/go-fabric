@@ -10,7 +10,9 @@ import (
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/camera"
+	padef "thingfabric.dev/go-fabric/cluster/spec/pushavstreamtransport"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 var _ contract.Lifecycle = (*camera.PushTransport)(nil)
@@ -74,6 +76,61 @@ func TestPushTransportRemountAfterTheDeadlineExpiresAtOnce(t *testing.T) {
 	clk.Advance(0)
 	if len(m.deallocated) != 1 || len(p.Connections()) != 0 {
 		t.Fatalf("after the remount: deallocated %v, connections %d", m.deallocated, len(p.Connections()))
+	}
+}
+
+// TestRestoredTransportExpires: a transport allocated for a time is
+// deallocated after a restart too, the whole time after it, whether the host
+// hands the connections to the constructor or a store's values are restored
+// before or after the server has its endpoint.
+func TestRestoredTransportExpires(t *testing.T) {
+	t.Parallel()
+	first, _ := newPush(t)
+	o := motionOptions()
+	o.ExpiryTime = new(uint32(30))
+	allocatePush(t, first, o)
+	kept := first.Connections()
+	restore := func(t *testing.T, p *camera.PushTransport) {
+		t.Helper()
+		if err := p.RestoreAttributes(context.Background(), specbase.Values{padef.AttrCurrentConnections: kept}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, start := range map[string]func(*testing.T, *clocktest.Fake) (*camera.PushTransport, *mockPush){
+		"constructed": func(t *testing.T, clk *clocktest.Fake) (*camera.PushTransport, *mockPush) {
+			t.Helper()
+			p, m := newPush(t, func(c *camera.PushTransportConfig) { c.Clock, c.Connections = clk, kept })
+			p.SetEndpoint(1)
+			return p, m
+		},
+		"restored before the endpoint": func(t *testing.T, clk *clocktest.Fake) (*camera.PushTransport, *mockPush) {
+			t.Helper()
+			p, m := newPush(t, func(c *camera.PushTransportConfig) { c.Clock = clk })
+			restore(t, p)
+			p.SetEndpoint(1)
+			return p, m
+		},
+		"restored after the endpoint": func(t *testing.T, clk *clocktest.Fake) (*camera.PushTransport, *mockPush) {
+			t.Helper()
+			p, m := newPush(t, func(c *camera.PushTransportConfig) { c.Clock = clk })
+			p.SetEndpoint(1)
+			restore(t, p)
+			return p, m
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			clk := clocktest.New(time.Unix(1_000_000, 0))
+			p, m := start(t, clk)
+			clk.Advance(29 * time.Second)
+			if len(m.deallocated) != 0 || len(p.Connections()) != 1 {
+				t.Fatalf("before the time: deallocated %v, connections %d", m.deallocated, len(p.Connections()))
+			}
+			clk.Advance(time.Second)
+			if len(m.deallocated) != 1 || len(p.Connections()) != 0 {
+				t.Fatalf("after the time: deallocated %v, connections %d", m.deallocated, len(p.Connections()))
+			}
+		})
 	}
 }
 
