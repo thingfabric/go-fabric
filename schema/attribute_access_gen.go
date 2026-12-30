@@ -2000,9 +2000,6 @@ var fabricScopedWritePathsV1_7 = map[datatype.ClusterID]map[datatype.AttributeID
 	0x003F: { // GroupKeyManagement
 		0x0000: {}, // GroupKeyMap "RW F VM"
 	},
-	0x009C: { // PowerTopology
-		0x0002: {}, // ElectricalCircuitNodes "RW F VO"
-	},
 }
 
 // readOnlyAttributesV1_7 is [readOnlyAttributes] of Matter 1.7.
@@ -3049,6 +3046,21 @@ var readOnlyAttributesV1_7 = map[datatype.ClusterID]map[datatype.AttributeID]str
 		0x0000: {}, // TargetList "R V"
 		0x0001: {}, // CurrentTarget "R V"
 	},
+	0x0506: { // MediaPlayback
+		0x0000: {}, // CurrentState "R V"
+		0x0001: {}, // StartTime "R V"
+		0x0002: {}, // Duration "R V"
+		0x0003: {}, // SampledPosition "R V"
+		0x0004: {}, // PlaybackSpeed "R V"
+		0x0005: {}, // SeekRangeEnd "R V"
+		0x0006: {}, // SeekRangeStart "R V"
+		0x0007: {}, // ActiveAudioTrack "R V"
+		0x0008: {}, // AvailableAudioTracks "R V"
+		0x0009: {}, // ActiveTextTrack "R V"
+		0x000A: {}, // AvailableTextTracks "R V"
+		0x000B: {}, // AvailableCommands "R V"
+		0x000C: {}, // ContentInfo "R V"
+	},
 	0x0507: { // MediaInput
 		0x0000: {}, // InputList "R V"
 		0x0001: {}, // CurrentInput "R V"
@@ -3056,8 +3068,6 @@ var readOnlyAttributesV1_7 = map[datatype.ClusterID]map[datatype.AttributeID]str
 	0x050A: { // ContentLauncher
 		0x0000: {}, // AcceptHeader "R V"
 		0x0001: {}, // SupportedStreamingProtocols "R V"
-		0x0002: {}, // Movable "R V"
-		0x0003: {}, // Presets "R V"
 	},
 	0x050B: { // AudioOutput
 		0x0000: {}, // OutputList "R V"
@@ -3076,9 +3086,6 @@ var readOnlyAttributesV1_7 = map[datatype.ClusterID]map[datatype.AttributeID]str
 		0x0005: {}, // Status "R V"
 		0x0006: {}, // ApplicationVersion "R V"
 		0x0007: {}, // AllowedVendorList "R A"
-	},
-	0x050E: { // AccountLogin
-		0x0000: {}, // OAuthLoggedIn "R V"
 	},
 	0x050F: { // ContentControl
 		0x0000: {}, // Enabled "R V"

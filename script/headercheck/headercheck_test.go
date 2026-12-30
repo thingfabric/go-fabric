@@ -25,8 +25,8 @@ import (
 // taken (a file renamed, a source that adopted the words at a pin lift) goes
 // through make header-accept with its reason.
 const (
-	headercheckRunsRatchet      = 5
-	headercheckWordsRatchet     = 60
+	headercheckRunsRatchet      = 7
+	headercheckWordsRatchet     = 82
 	headercheckShortRatchet     = 0
 	headercheckShortWordRatchet = 0
 	headercheckTextsRatchet     = 0

@@ -15,6 +15,7 @@ THIRD-PARTY-NOTICES.md	connectedhomeip	src/python_testing/TC_RVCCLEANM_1_2.py	11
 ble/bluez/THIRD-PARTY-NOTICES.md	connectedhomeip	examples/java-matter-controller/.gn	b5ed803abe0aa28c	a copyright notice, reproduced as its licence asks
 ble/bluez/THIRD-PARTY-NOTICES.md	connectedhomeip	src/platform/Linux/bluez/BluezEndpoint.cpp	57ad46f68aacc666	a copyright notice, reproduced as its licence asks
 cluster/energy/devicemanagement.go	connectedhomeip	examples/energy-management/device-energy-management/include/DeviceEnergyManagementDelegateImpl.h	6f9bbaf3710ef8d3	the path of a source file
+cluster/media/playback.go	connectedhomeip	src/app/clusters/media-playback-server/README.md	516909f39aa6f9d9	the path of a source file
 cluster/spec/scenesmanagement/definition_gen.go	specification	§1.4.7.3.2	1486357f6f4b1d7e	the names of a struct's fields, in the order of their ids
 cluster/threadbr/management.go	connectedhomeip	src/app/clusters/thread-border-router-management-server/thread-border-router-management-server.h	e0aef873ade0317a	the path of the source file the declaration names
 controller/camera/errors.go	matterjs-server	packages/ws-controller/src/types/WebSocketMessageTypes.ts	06d9da8ac2887bd8	the message of error 102, which go-fabric-server sends as the peers of that protocol read it (WebSocketMessageTypes.ts:148 at 9df552b)
@@ -83,9 +84,7 @@ notes/reference/read-matterjs-inventory-roadmap.md	connectedhomeip	examples/all-
 notes/reference/read-matterjs-tests-862ad75f.md	matter.js	packages/node/src/behavior/system/commissioning/CommissioningClient.ts	dd1708986f8dc0d1	the name of a matter.js test case
 notes/upstream/uc-04-chip-large-message-gate-generated-metadata.md	matter.js	support/chip-testing/src/cert/unit-testing-cluster.ts	bbd952f62e87ba99	the path of a source file
 schema/clusters.go	connectedhomeip	examples/tv-casting-app/tv-casting-common/Accessors-override.cpp	6940b074a4ff0baf	cluster names in the order of their ids, which are data of the model
-schema/clusters.go	connectedhomeip	examples/tv-casting-app/tv-casting-common/Accessors-override.cpp	dcfb6c84a128ab08	cluster names in the order of their ids, which are data of the model
 schema/devicetype_requirements_gen.go	connectedhomeip	examples/tv-casting-app/tv-casting-common/Accessors-override.cpp	6940b074a4ff0baf	cluster names in the order of their ids, which are data of the model
-schema/devicetype_requirements_gen.go	connectedhomeip	examples/tv-casting-app/tv-casting-common/Accessors-override.cpp	dcfb6c84a128ab08	cluster names in the order of their ids, which are data of the model
 secure/channel/privacy.go	matter.js	packages/thread-br-client/src/tlv/meshcop/UdpEncapsulationTlv.ts	e759570b2d93e8a0	common words of a bounds error: a minimum of bytes and what was there
 wifi/wpasupplicant/THIRD-PARTY-NOTICES.md	connectedhomeip	src/platform/Linux/ConnectivityManagerImpl.cpp	9dc075ab69740df1	a copyright notice, reproduced as its licence asks
 wifi/wpasupplicant/driver.go	connectedhomeip	src/platform/NuttX/ConnectivityManagerImpl.cpp	65a13ca4ecac903b	the text of src/platform/Linux/WpaSupplicantClient.cpp:488 and :662 at 043d5633, which the row in chip.tsv names; there it stands behind a macro and starts later

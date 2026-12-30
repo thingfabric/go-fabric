@@ -57,6 +57,11 @@ const (
 	// version. A device type it is said of withholds its endpoint
 	// ([ErrWithheld]).
 	ReasonAbsentAtVersion
+	// ReasonWithheldAtVersion: the module does not serve a feature the
+	// Matter version of the policies has, and the element that selects it
+	// withholds its endpoint ([ErrWithheld]); Detail says why. Only a version
+	// in preview has such features ([Report].VersionState).
+	ReasonWithheldAtVersion
 )
 
 // versionPolicyName names the Matter version in a [Decision] it decides.
@@ -79,7 +84,7 @@ var reasonCodeNames = map[ReasonCode]string{
 	ReasonFeatureSetInvalid: "feature-set-invalid", ReasonSurfaceChangeSignal: "surface-change-signal",
 	ReasonServerInternal: "server-internal", ReasonProfileRemove: "profile-remove",
 	ReasonProfileWarn: "profile-warn", ReasonMandatoryAtPin: "mandatory-at-pin",
-	ReasonAbsentAtVersion: "absent-at-version",
+	ReasonAbsentAtVersion: "absent-at-version", ReasonWithheldAtVersion: "withheld-at-version",
 }
 
 // String returns the code's name ("" for no reason, "custom",
@@ -103,6 +108,13 @@ type Reason struct {
 	// Overruled is, for [ReasonMandatoryAtPin], the code of the removing
 	// policy's reason, whose detail is Detail; 0 for every other code.
 	Overruled ReasonCode
+}
+
+// WithheldAtVersion is the decision on el, a feature the Matter version has and
+// the module does not serve, for the reason why: the endpoint that selects it
+// is withheld ([ErrWithheld]), never served without it in silence.
+func WithheldAtVersion(el Element, why string) Decision {
+	return Decision{Element: el, Policy: versionPolicyName, Verdict: Keep, Reason: Reason{Code: ReasonWithheldAtVersion, Detail: why}}
 }
 
 // IsZero reports whether r is no reason.
@@ -131,6 +143,8 @@ func (r Reason) String() string {
 		return "removed by profile " + r.Detail
 	case ReasonAbsentAtVersion:
 		return "not in Matter " + r.Detail
+	case ReasonWithheldAtVersion:
+		return "withheld: " + r.Detail
 	case ReasonMandatoryAtPin:
 		return "kept: mandatory at pin (" + r.overruled().String() + ")"
 	default:

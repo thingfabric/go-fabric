@@ -1844,6 +1844,13 @@ func (g *generator) definitionLiteral() string {
 		}
 		w.p("\t},")
 	}
+	if len(c.withheld) > 0 {
+		w.p("\tWithheld: []spec.WithheldFeature{")
+		for _, f := range c.withheld {
+			w.p("\t\t{Name: %q, Bit: %d, Reason: %q},", f.Name, f.Bit, f.Reason)
+		}
+		w.p("\t},")
+	}
 	attrs := g.attributes()
 	if len(attrs) > 0 {
 		w.p("\tAttributes: []spec.Attribute{")

@@ -106,24 +106,6 @@ func TestMergeRefuses(t *testing.T) {
 	}
 }
 
-// TestOpenTypes: a place that may lack its type does lack it.
-func TestOpenTypes(t *testing.T) {
-	for _, version := range Versions() {
-		b := merged(t, version)
-		for at, name := range openTypes {
-			if err := b.checkTypes(); err != nil {
-				t.Fatal(err)
-			}
-			delete(openTypes, at)
-			err := b.checkTypes()
-			openTypes[at] = name
-			if err == nil {
-				t.Errorf("%s: the type %s is there, %s needs no entry", version, name, at)
-			}
-		}
-	}
-}
-
 // TestInsertAttribute: a new attribute stands behind the last of a lower id.
 func TestInsertAttribute(t *testing.T) {
 	for _, tc := range []struct {

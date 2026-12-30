@@ -337,9 +337,6 @@ var attributeFabricScopesV1_7 = map[datatype.ClusterID]map[datatype.AttributeID]
 	0x0097: { // Messages
 		0x0000: {Fields: []uint32{0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06}}, // Messages "R F V", entry MessageStruct
 	},
-	0x009C: { // PowerTopology
-		0x0002: {}, // ElectricalCircuitNodes "RW F VO", entry CircuitNodeStruct
-	},
 	0x0553: { // WebRtcTransportProvider
 		0x0000: {Sensitive: true}, // CurrentSessions "R S M", entry WebRtcTransportDefinitions.WebRTCSessionStruct
 	},
@@ -570,8 +567,8 @@ var eventScopesV1_7 = map[datatype.ClusterID]map[datatype.EventID]EventScope{
 	0x0505: { // TargetNavigator
 		0x00: {ReadPrivilege: datatype.PrivilegeView}, // TargetUpdated "R V"
 	},
-	0x050A: { // ContentLauncher
-		0x00: {ReadPrivilege: datatype.PrivilegeView}, // ContentReplication "R V"
+	0x0506: { // MediaPlayback
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // StateChanged "R V"
 	},
 	0x050E: { // AccountLogin
 		0x00: {Sensitive: true, ReadPrivilege: datatype.PrivilegeAdminister}, // LoggedOut "R S A"

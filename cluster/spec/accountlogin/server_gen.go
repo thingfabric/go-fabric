@@ -22,7 +22,6 @@ import (
 // slice. [Server.Get] fills it from the stored values; an attribute the
 // server does not serve stays at its zero value.
 type State struct {
-	OAuthLoggedIn bool // attribute 0x0000: bool, OA, R V, Matter 1.7
 }
 
 // Clone returns a deep copy of st: every list, octet string, nullable
@@ -36,18 +35,13 @@ func (st State) Clone() State {
 // Patch is a change to the AccountLogin state: each non-nil field is set, the
 // others are left as they are.
 type Patch struct {
-	OAuthLoggedIn *bool // attribute 0x0000, Matter 1.7
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
 // read answers for its attribute, converted to the field's type; an
 // attribute read does not answer, or answers with a value the field
 // cannot hold, leaves the field as it is.
-func (st *State) FromAttributeValues(read func(attrID datatype.AttributeID) (any, bool)) {
-	if v, ok := read(AttrOAuthLoggedIn); ok {
-		spec.Assign(&st.OAuthLoggedIn, v)
-	}
-}
+func (st *State) FromAttributeValues(func(attrID datatype.AttributeID) (any, bool)) {}
 
 // StateFrom is the State of a peer's values of the AccountLogin cluster —
 // a controller's client image of it (client.Cluster), one cluster of a
@@ -64,9 +58,6 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 // spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
-	if p.OAuthLoggedIn != nil {
-		v[AttrOAuthLoggedIn] = *p.OAuthLoggedIn
-	}
 	return v
 }
 
@@ -176,16 +167,6 @@ func (s *Server) HandleLogout(fn func(ctx context.Context, req LogoutRequest) (s
 	return specserver.Handle(s.Underlying(), CmdLogout, fn)
 }
 
-// HandleGetDeviceAuthUri registers fn for the GetDeviceAuthUri command (specserver.CommandRegistrar); nil
-// hands the command back to the server — the generated server restores
-// the handler it was built with, a self-held one its own logic;
-// specserver.ErrNoHandlers for a server that takes none. Declare.HandleGetDeviceAuthUri is
-// the handler at construction; this setter changes it at run time.
-// The command is of Matter 1.7: a server of another version never calls fn.
-func (s *Server) HandleGetDeviceAuthUri(fn func(ctx context.Context, req GetDeviceAuthUriRequest) (GetDeviceAuthUriResponse, error)) error {
-	return specserver.Handle(s.Underlying(), CmdGetDeviceAuthUri, fn)
-}
-
 // RecordLoggedOut records the LoggedOut event on the endpoint the server is mounted
 // on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
@@ -216,10 +197,9 @@ type AccountLogin interface {
 // accepts beyond the ones its selection mandates: one field per request
 // command of [Definition].
 type Commands struct {
-	GetSetupPin      bool
-	Login            bool
-	Logout           bool
-	GetDeviceAuthUri bool // Matter 1.7
+	GetSetupPin bool
+	Login       bool
+	Logout      bool
 }
 
 // ids returns the commands c selects, in the definition's order.
@@ -233,9 +213,6 @@ func (c Commands) ids() []datatype.CommandID {
 	}
 	if c.Logout {
 		ids = append(ids, CmdLogout)
-	}
-	if c.GetDeviceAuthUri {
-		ids = append(ids, CmdGetDeviceAuthUri)
 	}
 	return ids
 }
@@ -265,12 +242,6 @@ type Declare struct {
 	// Initial is the state the server starts with, over the device
 	// type's defaults; an optional attribute it sets is served.
 	Initial Patch
-	// Features is the FeatureMap selection; zero is the device type's.
-	Features Feature
-	// NoFeatures selects no feature: FeatureMap 0, also where the
-	// device type's default selection enables one. Set beside a
-	// non-zero Features it is refused when the device is built.
-	NoFeatures bool
 	// Commands are optional commands the server accepts beyond the
 	// ones the selection mandates: the kit's server carries them out
 	// (through its port), a Handle field below handles one in its place.
@@ -294,9 +265,6 @@ type Declare struct {
 	// HandleLogout handles the Logout command in place of the server
 	// (Server.HandleLogout), inline; an optional command it handles is accepted.
 	HandleLogout func(ctx context.Context, req LogoutRequest) (struct{}, error)
-	// HandleGetDeviceAuthUri handles the GetDeviceAuthUri command in place of the server
-	// (Server.HandleGetDeviceAuthUri), inline; an optional command it handles is accepted. Matter 1.7.
-	HandleGetDeviceAuthUri func(ctx context.Context, req GetDeviceAuthUriRequest) (GetDeviceAuthUriResponse, error)
 	// AccountLogin is the host port the kit's server runs on ([AccountLogin]).
 	AccountLogin AccountLogin
 	// HostServer is the host's own server for the cluster, mounted in
@@ -317,7 +285,6 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 		decl.Attach = d.attach
 	}
 	decl.KitOnly = d.AccountLogin != nil
-	decl.Features, decl.HasFeatures = uint32(d.Features), d.Features != 0 || d.NoFeatures
 	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands.ids()...)
 	decl.Elements.Events = append(decl.Elements.Events, d.Events.ids()...)
 	if d.HandleGetSetupPin != nil {
@@ -331,15 +298,6 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 	if d.HandleLogout != nil {
 		decl.Elements.Commands = append(decl.Elements.Commands, CmdLogout)
 		decl.Attach = d.attach
-	}
-	if d.HandleGetDeviceAuthUri != nil {
-		decl.Elements.Commands = append(decl.Elements.Commands, CmdGetDeviceAuthUri)
-		decl.Attach = d.attach
-	}
-	if d.NoFeatures && d.Features != 0 {
-		decl.Attach = func(contract.ClusterServer) error {
-			return errors.New(Name + ": Declare sets both NoFeatures and Features")
-		}
 	}
 	return decl
 }
@@ -364,9 +322,6 @@ func (d Declare) attach(srv contract.ClusterServer) error {
 	}
 	if d.HandleLogout != nil {
 		errs = append(errs, specserver.HookError(Name, "HandleLogout", s.HandleLogout(d.HandleLogout)))
-	}
-	if d.HandleGetDeviceAuthUri != nil {
-		errs = append(errs, specserver.HookError(Name, "HandleGetDeviceAuthUri", s.HandleGetDeviceAuthUri(d.HandleGetDeviceAuthUri)))
 	}
 	return errors.Join(errs...)
 }

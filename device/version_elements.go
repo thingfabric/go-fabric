@@ -8,6 +8,7 @@ import (
 	"math/bits"
 	"slices"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -65,6 +66,29 @@ func (s *settings) dropForeign(t *Type, key string) []surface.Decision {
 		c.elements, c.implied = named(c.elements), named(c.implied)
 		for _, a := range f.Attributes {
 			delete(c.initial, a)
+		}
+	}
+	return out
+}
+
+// withheldFeatures is a decision on every declared feature the module does not
+// serve in the device's Matter version ([spec.Cluster].Withheld), in the order
+// of the clusters.
+func (s *settings) withheldFeatures(key string) []surface.Decision {
+	var out []surface.Decision
+	for _, id := range s.ids() {
+		c := s.at(id)
+		def := spec.DefinitionsOf(s.version).Cluster(id)
+		if c.features == nil || def == nil {
+			continue
+		}
+		for _, w := range def.Withheld {
+			if *c.features&w.Mask() == 0 {
+				continue
+			}
+			el := surface.Element{Endpoint: key, Cluster: id, Kind: surface.KindFeature, ID: w.Mask(), Provenance: surface.ProvenanceHostDeclared}
+			el.Levels = surface.ElementLevels(el)
+			out = append(out, surface.WithheldAtVersion(el, w.Reason))
 		}
 	}
 	return out

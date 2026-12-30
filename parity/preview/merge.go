@@ -42,6 +42,36 @@ func LoadOverlay(version string) (*Overlay, error) { return load[Overlay](versio
 // LoadLists reads a version's gaps, withheld and rejected entries.
 func LoadLists(version string) (*Lists, error) { return load[Lists](version, ".gaps.json") }
 
+// WithheldFeature is an optional feature of a cluster a preview does not have
+// although the XML has it: no device can select it.
+type WithheldFeature struct {
+	Cluster, Name string
+	Bit           uint
+	Reason        string
+}
+
+// WithheldFeatures are the features among the version's withheld entries, in
+// their order.
+func WithheldFeatures(version string) ([]WithheldFeature, error) {
+	lists, err := LoadLists(version)
+	if err != nil {
+		return nil, err
+	}
+	var out []WithheldFeature
+	for i := range lists.Withheld {
+		w := &lists.Withheld[i]
+		if w.Kind != "feature" {
+			continue
+		}
+		cluster, name, ok := strings.Cut(w.Path, ".")
+		if !ok || w.ID == nil || *w.ID > 31 {
+			return nil, fmt.Errorf("preview: the withheld feature %q of Matter %s is not <cluster>.<code> with its bit", w.Path, version)
+		}
+		out = append(out, WithheldFeature{Cluster: cluster, Name: name, Bit: uint(*w.ID), Reason: w.Reason})
+	}
+	return out, nil
+}
+
 // LoadStamps reads a version's list of files without the expected stamp.
 func LoadStamps(version string) (*Stamps, error) { return load[Stamps](version, ".stamps.json") }
 
@@ -156,12 +186,6 @@ func Merge(base, overlay, fills []byte) ([]byte, error) {
 	return b.encode(&o)
 }
 
-// openTypes are the references to a type that a merged snapshot may lack, by the
-// place that refers to it: the cluster of the type is withheld.
-var openTypes = map[string]string{
-	"ContentLauncher.TrackPreferenceStruct.Characteristics[]": "MediaPlayback.CharacteristicEnum",
-}
-
 // checkTypes holds every reference to a data type to a definition.
 func (b *Base) checkTypes() error {
 	var definitions []struct {
@@ -191,7 +215,7 @@ func (b *Base) checkTypes() error {
 		if !strings.Contains(name, ".") {
 			name = cluster + "." + name
 		}
-		if v.Scope == "cluster" && !types[name] && openTypes[at] != name {
+		if v.Scope == "cluster" && !types[name] {
 			errs = append(errs, fmt.Errorf("preview: %s has the type %s, which nothing defines", at, v.Type))
 		}
 		if v.Entry != nil {

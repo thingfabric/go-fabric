@@ -121,7 +121,7 @@ type Gap struct {
 type Withheld struct {
 	Kind   string  `json:"kind"` // as Removed.Kind, field of a data type, command or event, or revision
 	Path   string  `json:"path"`
-	ID     *uint32 `json:"id,omitempty"` // of a cluster or a device type
+	ID     *uint32 `json:"id,omitempty"` // of a cluster or a device type, the bit of a feature
 	Reason string  `json:"reason"`
 
 	// OptionalFor are the device types that gain an optional requirement of a

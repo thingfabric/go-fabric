@@ -2629,6 +2629,9 @@ var definitionV1_7 = &spec.Cluster{
 		{Name: "TEVT", Title: "Events", Bit: 9, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 		{Name: "TSUGGEST", Title: "ThermostatSuggestions", Bit: 10, Conformance: schema.Conformance{Text: "[PRES]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PRES"}}}},
 	},
+	Withheld: []spec.WithheldFeature{
+		{Name: "SENSORS", Bit: 11, Reason: "Of the optional feature SENSORS: no allowed source states what the module needs of its attributes and structs."},
+	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrLocalTemperature, Name: "LocalTemperature",

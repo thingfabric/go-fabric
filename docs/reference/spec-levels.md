@@ -31,6 +31,12 @@ field, an enum value or a bit the version does not have is refused by `Set`
 and by an event (`specserver.ErrInvalidValue`), and an event it does not have
 is `specserver.ErrNotEmitted`.
 
+Of a version in preview the module can withhold a feature
+(`spec.Cluster.Withheld` names each with its reason). A device that declares
+one is withheld as a whole, with `surface.ErrWithheld` and
+`spec.ErrFeatureWithheld` in the error and `withheld-at-version` in the report;
+it is never served without the feature in silence.
+
 A node that starts at another version than before raises its
 ConfigurationVersion. Its fabrics, endpoint numbers and state stay; a session
 opened before the change keeps its parameters while it lives, and the next

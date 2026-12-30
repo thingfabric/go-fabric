@@ -691,6 +691,11 @@ var definitionV1_7 = &spec.Cluster{
 		{Name: "RPLY", Title: "ConfirmationReply", Bit: 2, Conformance: schema.Conformance{Text: "[CONF]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "CONF"}}}},
 		{Name: "PROT", Title: "ProtectedMessages", Bit: 3, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	},
+	Withheld: []spec.WithheldFeature{
+		{Name: "SPKN", Bit: 4, Reason: "Of the optional features for spoken and audio messages: no allowed source states that the new fields of MessageStruct are fabric-sensitive or not, and a reader of another fabric would see them."},
+		{Name: "AUDO", Bit: 5, Reason: "Of the optional features for spoken and audio messages: no allowed source states that the new fields of MessageStruct are fabric-sensitive or not, and a reader of another fabric would see them."},
+		{Name: "MMSG", Bit: 6, Reason: "Of the optional features for spoken and audio messages: no allowed source states that the new fields of MessageStruct are fabric-sensitive or not, and a reader of another fabric would see them."},
+	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrMessages, Name: "Messages",

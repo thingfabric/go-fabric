@@ -408,8 +408,13 @@ func (x *extractor) features(c *preview.Cluster, z *zapCluster, ch *preview.Clus
 		i := slices.IndexFunc(c.Features, func(f *preview.Feature) bool { return f.Bit == bit })
 		if i < 0 {
 			path := c.Name + "." + n.Attr["code"]
-			if x.withheld("feature", path, true) != nil ||
-				!x.accept(Change{Path: path, Aspect: presence, Zap: present, Base: absent, Source: n.Source()}) {
+			if w := x.withheld("feature", path, true); w != nil {
+				if w.ID == nil || int64(*w.ID) != int64(bit) {
+					x.fail("withheld: the feature %s is bit %d (%s)", path, bit, n.Source())
+				}
+				continue
+			}
+			if !x.accept(Change{Path: path, Aspect: presence, Zap: present, Base: absent, Source: n.Source()}) {
 				continue
 			}
 			f := &preview.Feature{Name: n.Attr["code"], Bit: bit, Conformance: conf.Text, Sources: preview.Sources{"*": n.Source()}}

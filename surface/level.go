@@ -27,8 +27,10 @@ var ErrUnknownLevel = errors.New("surface: unknown specification level")
 var ErrLevelAboveVersion = errors.New("surface: specification level above the Matter version")
 
 // ErrWithheld is wrapped by the [*WithheldError] a composition returns
-// when the specification level does not know the device's type or a
-// cluster the type mandates: the device is not composed, its report is
+// when the specification level or the Matter version does not have the device's
+// type or a cluster the type mandates, or when the device selects a feature the
+// module withholds in its version ([ReasonWithheldAtVersion]): the device is
+// not composed, its report is
 // (an operator's setting withholds, it never fails the node).
 var ErrWithheld = errors.New("surface: device withheld by the specification level")
 
@@ -46,9 +48,20 @@ type WithheldError struct {
 // Error names the endpoint, the level and each element.
 func (e *WithheldError) Error() string {
 	parts := make([]string, 0, len(e.Elements))
+	var held []string
 	for _, el := range e.Elements {
+		if i := slices.IndexFunc(e.Report.Decisions, func(d Decision) bool {
+			return d.Element == el && d.Reason.Code == ReasonWithheldAtVersion
+		}); i >= 0 {
+			held = append(held, el.String()+": "+e.Report.Decisions[i].Reason.Detail)
+			continue
+		}
 		parts = append(parts, el.String())
 	}
+	if len(held) > 0 && len(parts) == 0 {
+		return fmt.Sprintf("surface: device withheld by the Matter version: endpoint %q: %s does not serve %s", e.Endpoint, e.Report.Version, strings.Join(held, ", "))
+	}
+	parts = append(parts, held...)
 	level := ""
 	if e.Report.Level != "" {
 		level = " " + string(e.Report.Level)

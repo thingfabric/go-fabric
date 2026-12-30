@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+
+	"thingfabric.dev/go-fabric/parity/preview"
 )
 
 // The resolved layer of parity/schema.json, as script/extract-from-matter-js.ts
@@ -45,6 +47,8 @@ type cluster struct {
 	// Extension is set for an entry of a host's "extensions": the
 	// elements a source adds to the standard cluster of this id and name.
 	Extension bool `json:"-"`
+	// withheld are the features the version's overlay leaves out.
+	withheld []preview.WithheldFeature
 	// raw is the cluster's whole JSON object, by which two versions'
 	// statements are compared.
 	raw json.RawMessage

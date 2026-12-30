@@ -21,9 +21,6 @@ import (
 // of [Definition], a nullable one a pointer (nil for null), a list a
 // slice. [Server.Get] fills it from the stored values; an attribute the
 // server does not serve stays at its zero value.
-//
-// Not in State, and set only untyped (specserver.Server.Set):
-//   - ElectricalCircuitNodes (0x0002): fabric-scoped: specserver.New refuses to serve it.
 type State struct {
 	AvailableEndpoints []datatype.EndpointNumber // attribute 0x0000: list[endpoint-no], SET, R V, F
 	ActiveEndpoints    []datatype.EndpointNumber // attribute 0x0001: list[endpoint-no], DYPF, R V, N

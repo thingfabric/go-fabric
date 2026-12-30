@@ -35,36 +35,14 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.CheckFeatures[Feature](t, Definition(p), FeatureNodeTopology, FeatureTreeTopology, FeatureSetTopology, FeatureDynamicPowerFlow)
-	for _, f := range []spec.FeatureBit{FeatureNodeTopology, FeatureTreeTopology, FeatureSetTopology, FeatureDynamicPowerFlow} {
-		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
-			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckFeatures[Feature](t, Definition(p), FeatureNodeTopology, FeatureTreeTopology, FeatureSetTopology, FeatureDynamicPowerFlow)
+		for _, f := range []spec.FeatureBit{FeatureNodeTopology, FeatureTreeTopology, FeatureSetTopology, FeatureDynamicPowerFlow} {
+			if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+				t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+			}
 		}
 	}
-}
-
-// TestConstantsMatchTheDefinitionV1_7 holds the generated constants
-// against the definition and the datatype descriptors.
-func TestConstantsMatchTheDefinitionV1_7(t *testing.T) {
-	t.Parallel()
-	p := versiontest.Of("1.7")
-	spectest.CheckFeatures[Feature](t, Definition(p), FeatureNodeTopology, FeatureTreeTopology, FeatureSetTopology, FeatureDynamicPowerFlow, FeatureElectricalCircuit)
-	for _, f := range []spec.FeatureBit{FeatureNodeTopology, FeatureTreeTopology, FeatureSetTopology, FeatureDynamicPowerFlow, FeatureElectricalCircuit} {
-		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
-			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
-		}
-	}
-	spectest.CheckStruct[CircuitNodeStruct](t, CircuitNodeStructDef(p))
-}
-
-// TestCodecsRoundTripV1_7 encodes a populated value of every generated
-// struct and payload and decodes it back.
-func TestCodecsRoundTripV1_7(t *testing.T) {
-	t.Parallel()
-	p := versiontest.Of("1.7")
-	spectest.RoundTrip(t, CircuitNodeStruct{Node: datatype.NodeID(1), Endpoint: spectest.Ptr(datatype.EndpointNumber(1)), Label: spectest.Ptr("x"), FabricIndex: datatype.FabricIndex(1)}, spec.DecodeStruct[CircuitNodeStruct])
-	spectest.RoundTripAttribute(t, Definition(p), AttrElectricalCircuitNodes, spec.List[CircuitNodeStruct]([]CircuitNodeStruct{CircuitNodeStruct{Node: datatype.NodeID(1), Endpoint: spectest.Ptr(datatype.EndpointNumber(1)), Label: spectest.Ptr("x"), FabricIndex: datatype.FabricIndex(1)}}))
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -74,7 +52,6 @@ func TestCloneIsDeep(t *testing.T) {
 	t.Parallel()
 	for _, check := range []func(testing.TB){
 		spectest.CheckClone[State],
-		spectest.CheckClone[CircuitNodeStruct],
 	} {
 		check(t)
 	}

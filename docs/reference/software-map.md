@@ -122,7 +122,7 @@ flowchart TD
   L8 -->|189| L3
   L8 -->|17| L2
   L8 -->|17| L1
-  L8 -->|53| L0
+  L8 -->|54| L0
   L7 -->|4| L6
   L7 -->|4| L5
   L7 -->|8| L4
@@ -145,7 +145,7 @@ flowchart TD
   L4 -->|191| L0
   L3 -->|26| L2
   L3 -->|13| L1
-  L3 -->|635| L0
+  L3 -->|634| L0
   L2 -->|5| L1
   L2 -->|40| L0
   L1 -->|15| L0
@@ -417,7 +417,7 @@ flowchart TD
 | `cluster/spec/localizationconfiguration` | Package localizationconfiguration is the generated definition of the Matter LocalizationConfiguration cluster (0x002B, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/lowpower` | Package lowpower is the generated definition of the Matter LowPower cluster (0x0508, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/mediainput` | Package mediainput is the generated definition of the Matter MediaInput cluster (0x0507, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/mediaplayback` | Package mediaplayback is the generated definition of the Matter MediaPlayback cluster (0x0506, revision 2 in Matter 1.6), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/mediaplayback` | Package mediaplayback is the generated definition of the Matter MediaPlayback cluster (0x0506, revision 2 in Matter 1.6, 3 in Matter 1.7), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
 | `cluster/spec/messages` | Package messages is the generated definition of the Matter Messages cluster (0x0097, revision 3 in Matter 1.6, 4 in Matter 1.7), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
 | `cluster/spec/meteridentification` | Package meteridentification is the generated definition of the Matter MeterIdentification cluster (0x0B06, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/microwaveovencontrol` | Package microwaveovencontrol is the generated definition of the Matter MicrowaveOvenControl cluster (0x005F, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |

@@ -658,7 +658,7 @@
   },
   {
     "file": "cluster/spec/features.go",
-    "line": 255,
+    "line": 265,
     "citation": "conformance-compiler.ts:856-860",
     "resolved": "packages/node/src/behavior/state/validation/conformance-compiler.ts",
     "at": "2fc8945be",
@@ -861,7 +861,7 @@
   },
   {
     "file": "device/device.go",
-    "line": 784,
+    "line": 790,
     "citation": "packages/node/src/endpoints/bridged-node.ts:39-73",
     "resolved": "packages/node/src/endpoints/bridged-node.ts",
     "at": "2fc8945be",

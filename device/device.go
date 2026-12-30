@@ -164,7 +164,9 @@ var assemblerMounted = map[datatype.ClusterID]string{
 //
 // Under [Options].Surface New first rejects a level the policies do not
 // know (surface.Policies.Validate). When the specification level does not
-// know the type or a cluster the type mandates, New returns the device
+// know the type or a cluster the type mandates, or a declaration selects a
+// feature the module withholds in the Matter version (spec.ErrFeatureWithheld),
+// New returns the device
 // together with a *surface.WithheldError (errors.Is surface.ErrWithheld):
 // the device serves nothing, its Surface() reports the decisions and the
 // withheld elements, and node.Aggregator.Add of it records it as withheld
@@ -227,6 +229,26 @@ func (d *Device) definitions() *spec.Definitions {
 	return spec.DefinitionsOf(d.version)
 }
 
+// checkedOptions is opts as the device keeps it: named, checked, with its
+// slices its own.
+func checkedOptions(t *Type, opts Options, version *schema.VersionProfile, bridgedPowerSource bool) (Options, error) {
+	opts.Name = endpoint.ComposeNodeLabel(version, opts.Name, "")
+	for _, id := range opts.DeviceTypes {
+		if _, ok := version.DeviceTypeRevision(id); !ok {
+			return opts, fmt.Errorf("device: %s: Options.DeviceTypes: device type 0x%04X is not in Matter %s", t.Name, uint32(id), version.Line())
+		}
+	}
+	if err := core.CheckTagList(opts.Tags); err != nil {
+		return opts, fmt.Errorf("%w: Options.Tags: %w", ErrConfiguration, err)
+	}
+	opts.DeviceTypes = slices.Clone(opts.DeviceTypes)
+	opts.Tags = slices.Clone(opts.Tags)
+	if bridgedPowerSource && !slices.Contains(opts.Conditions, ConditionBridgedPowerSourceInfo) {
+		opts.Conditions = append(slices.Clone(opts.Conditions), ConditionBridgedPowerSourceInfo)
+	}
+	return opts, nil
+}
+
 // buildDevice is New's construction once the declarations are collected; t is
 // the device's own copy.
 func buildDevice(ctx context.Context, t *Type, opts Options, s *settings) (*Device, error) {
@@ -237,6 +259,10 @@ func buildDevice(ctx context.Context, t *Type, opts Options, s *settings) (*Devi
 	eff := withBaseOptional(t, s)
 	eff, bridgedPS := withBridgedPowerSource(eff, s)
 	absent := s.dropForeign(eff, endpoint.RenderSourceKey(opts.StableKey))
+	if held := s.withheldFeatures(endpoint.RenderSourceKey(opts.StableKey)); len(held) > 0 {
+		d, err := withheldDevice(t, opts, s.version, append(absent, held...))
+		return d, fmt.Errorf("%w: %w", err, spec.ErrFeatureWithheld)
+	}
 	if err := checkOptedClusters(eff, s); err != nil {
 		return nil, err
 	}
@@ -244,19 +270,8 @@ func buildDevice(ctx context.Context, t *Type, opts Options, s *settings) (*Devi
 	if err != nil {
 		return nil, err
 	}
-	opts.Name = endpoint.ComposeNodeLabel(s.version, opts.Name, "")
-	for _, id := range opts.DeviceTypes {
-		if _, ok := s.version.DeviceTypeRevision(id); !ok {
-			return nil, fmt.Errorf("device: %s: Options.DeviceTypes: device type 0x%04X is not in Matter %s", t.Name, uint32(id), s.version.Line())
-		}
-	}
-	if err := core.CheckTagList(opts.Tags); err != nil {
-		return nil, fmt.Errorf("%w: Options.Tags: %w", ErrConfiguration, err)
-	}
-	opts.DeviceTypes = slices.Clone(opts.DeviceTypes)
-	opts.Tags = slices.Clone(opts.Tags)
-	if bridgedPS && !slices.Contains(opts.Conditions, ConditionBridgedPowerSourceInfo) {
-		opts.Conditions = append(slices.Clone(opts.Conditions), ConditionBridgedPowerSourceInfo)
+	if opts, err = checkedOptions(t, opts, s.version, bridgedPS); err != nil {
+		return nil, err
 	}
 	d := &Device{
 		version: s.version, typ: t, opts: opts, clients: slices.Clone(s.clients), measured: m,

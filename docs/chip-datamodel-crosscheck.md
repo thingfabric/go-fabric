@@ -160,6 +160,9 @@ XML proposes a value and the base holds what the XML does not state;
   `1.7.stamps.json` releases it with a reason.
 - A gap or a withheld element has a reason: what the XML or the base states, and
   why the module keeps its value. It never has the value of CHIP's model.
+- A withheld feature states its bit, and the cluster's definition names it
+  (`spec.Cluster.Withheld`). A device that declares it is withheld, with the
+  reason in the error and in the report (`withheld-at-version`).
 - A type name of the XML the extractor does not map, a file on no list, an entry
   that meets nothing and a type nothing defines are errors.
 

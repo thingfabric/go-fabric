@@ -4,6 +4,7 @@
 package zap
 
 import (
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
@@ -151,6 +152,37 @@ func TestExtractLists(t *testing.T) {
 				t.Errorf("%v, %v, want %d changes", res, err, tc.changes)
 			}
 		})
+	}
+}
+
+// TestExtractWithheldParts: a withheld feature is absent and states its bit as
+// the XML has it, and a withheld field leaves the data type it is new with.
+func TestExtractWithheldParts(t *testing.T) {
+	xml := demo("REV", "2", "MORE", `<features><feature bit="3" code="XTRA" name="Extra"><optionalConform/></feature></features>`+
+		`<attribute side="server" code="0x0001" name="Extra" type="ExtraStruct"/>`) +
+		`<struct name="ExtraStruct"><cluster code="0x0041"/><item fieldId="0" name="Kept" type="int8u"/><item fieldId="1" name="Left" type="int8u"/></struct>`
+	feature := func(id *uint32) preview.Lists {
+		return preview.Lists{Withheld: []preview.Withheld{
+			{Kind: "feature", Path: "UserLabel.XTRA", ID: id}, {Kind: "field", Path: "UserLabel.ExtraStruct.Left"},
+		}}
+	}
+	lists := feature(new(uint32(3)))
+	res, err := Extract(input(&lists, parse(t, "w.xml", xml)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := json.Marshal(res.Overlay)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := string(out); strings.Contains(text, "XTRA") || strings.Contains(text, `"Left"`) || !strings.Contains(text, `"Kept"`) {
+		t.Errorf("the overlay %s", text)
+	}
+	for name, id := range map[string]*uint32{"no bit": nil, "another bit": new(uint32(4))} {
+		lists := feature(id)
+		if _, err := Extract(input(&lists, parse(t, "w.xml", xml))); err == nil || !strings.Contains(err.Error(), "UserLabel.XTRA is bit 3") {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }
 

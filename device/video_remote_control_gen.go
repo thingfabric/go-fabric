@@ -12,7 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// VideoRemoteControlID is the id of the VideoRemoteControl device type, which the module has in Matter 1.6 only.
+// VideoRemoteControlID is the id of the VideoRemoteControl device type.
 const VideoRemoteControlID datatype.DeviceTypeID = 0x002A
 
 // VideoRemoteControlType returns the VideoRemoteControl device type as p's Matter version states it, nil
@@ -21,7 +21,7 @@ const VideoRemoteControlID datatype.DeviceTypeID = 0x002A
 // [Lookup]'s: modifying it changes nothing else.
 func VideoRemoteControlType(p *schema.VersionProfile) *Type { return typeAt(p, VideoRemoteControlID) }
 
-// typeVideoRemoteControl is [VideoRemoteControlType] in Matter 1.6: revision 2.
+// typeVideoRemoteControl is [VideoRemoteControlType] in Matter 1.6, 1.7: revision 2.
 func typeVideoRemoteControl(p *schema.VersionProfile) Type {
 	return Type{
 		ID: VideoRemoteControlID, Name: "VideoRemoteControl", Revision: 2,

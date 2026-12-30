@@ -3417,7 +3417,6 @@ var attributeNamesV1_7 = map[datatype.ClusterID]map[datatype.AttributeID]string{
 	0x009C: { // PowerTopology
 		0x0000: "AvailableEndpoints",
 		0x0001: "ActiveEndpoints",
-		0x0002: "ElectricalCircuitNodes",
 		0xFFFC: "FeatureMap",
 		0xFFFD: "ClusterRevision",
 	},
@@ -4013,6 +4012,23 @@ var attributeNamesV1_7 = map[datatype.ClusterID]map[datatype.AttributeID]string{
 		0x0001: "CurrentTarget",
 		0xFFFD: "ClusterRevision",
 	},
+	0x0506: { // MediaPlayback
+		0x0000: "CurrentState",
+		0x0001: "StartTime",
+		0x0002: "Duration",
+		0x0003: "SampledPosition",
+		0x0004: "PlaybackSpeed",
+		0x0005: "SeekRangeEnd",
+		0x0006: "SeekRangeStart",
+		0x0007: "ActiveAudioTrack",
+		0x0008: "AvailableAudioTracks",
+		0x0009: "ActiveTextTrack",
+		0x000A: "AvailableTextTracks",
+		0x000B: "AvailableCommands",
+		0x000C: "ContentInfo",
+		0xFFFC: "FeatureMap",
+		0xFFFD: "ClusterRevision",
+	},
 	0x0507: { // MediaInput
 		0x0000: "InputList",
 		0x0001: "CurrentInput",
@@ -4029,8 +4045,6 @@ var attributeNamesV1_7 = map[datatype.ClusterID]map[datatype.AttributeID]string{
 	0x050A: { // ContentLauncher
 		0x0000: "AcceptHeader",
 		0x0001: "SupportedStreamingProtocols",
-		0x0002: "Movable",
-		0x0003: "Presets",
 		0xFFFC: "FeatureMap",
 		0xFFFD: "ClusterRevision",
 	},
@@ -4058,7 +4072,6 @@ var attributeNamesV1_7 = map[datatype.ClusterID]map[datatype.AttributeID]string{
 		0xFFFD: "ClusterRevision",
 	},
 	0x050E: { // AccountLogin
-		0x0000: "OAuthLoggedIn",
 		0xFFFD: "ClusterRevision",
 	},
 	0x050F: { // ContentControl
@@ -4635,6 +4648,22 @@ var commandNamesV1_7 = map[datatype.ClusterID]map[datatype.CommandID]string{
 	0x0505: { // TargetNavigator
 		0x0000: "NavigateTarget",
 	},
+	0x0506: { // MediaPlayback
+		0x0000: "Play",
+		0x0001: "Pause",
+		0x0002: "Stop",
+		0x0003: "StartOver",
+		0x0004: "Previous",
+		0x0005: "Next",
+		0x0006: "Rewind",
+		0x0007: "FastForward",
+		0x0008: "SkipForward",
+		0x0009: "SkipBackward",
+		0x000B: "Seek",
+		0x000C: "ActivateAudioTrack",
+		0x000D: "ActivateTextTrack",
+		0x000E: "DeactivateTextTrack",
+	},
 	0x0507: { // MediaInput
 		0x0000: "SelectInput",
 		0x0001: "ShowInputStatus",
@@ -4650,8 +4679,6 @@ var commandNamesV1_7 = map[datatype.ClusterID]map[datatype.CommandID]string{
 	0x050A: { // ContentLauncher
 		0x0000: "LaunchContent",
 		0x0001: "LaunchUrl",
-		0x0003: "ContentReplicationRequest",
-		0x0005: "PlayPreset",
 	},
 	0x050B: { // AudioOutput
 		0x0000: "SelectOutput",
@@ -4666,7 +4693,6 @@ var commandNamesV1_7 = map[datatype.ClusterID]map[datatype.CommandID]string{
 		0x0000: "GetSetupPin",
 		0x0002: "Login",
 		0x0003: "Logout",
-		0x0004: "GetDeviceAuthUri",
 	},
 	0x050F: { // ContentControl
 		0x0000: "UpdatePin",
@@ -4942,19 +4968,20 @@ var responseCommandNamesV1_7 = map[datatype.ClusterID]map[datatype.CommandID]str
 	0x0505: { // TargetNavigator
 		0x0001: "NavigateTargetResponse",
 	},
+	0x0506: { // MediaPlayback
+		0x000A: "PlaybackResponse",
+	},
 	0x0509: { // KeypadInput
 		0x0001: "SendKeyResponse",
 	},
 	0x050A: { // ContentLauncher
 		0x0002: "LauncherResponse",
-		0x0004: "ContentReplicationResponse",
 	},
 	0x050C: { // ApplicationLauncher
 		0x0003: "LauncherResponse",
 	},
 	0x050E: { // AccountLogin
 		0x0001: "GetSetupPinResponse",
-		0x0005: "GetDeviceAuthUriResponse",
 	},
 	0x050F: { // ContentControl
 		0x0002: "ResetPinResponse",
@@ -5213,8 +5240,8 @@ var eventNamesV1_7 = map[datatype.ClusterID]map[datatype.EventID]string{
 	0x0505: { // TargetNavigator
 		0x0000: "TargetUpdated",
 	},
-	0x050A: { // ContentLauncher
-		0x0000: "ContentReplication",
+	0x0506: { // MediaPlayback
+		0x0000: "StateChanged",
 	},
 	0x050E: { // AccountLogin
 		0x0000: "LoggedOut",

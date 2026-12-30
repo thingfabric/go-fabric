@@ -23,7 +23,7 @@ const (
 	ConditionBridgedPowerSourceInfo Condition = "BridgedPowerSourceInfo"
 	ConditionClient                 Condition = "Client"
 	ConditionComposed               Condition = "Composed"
-	ConditionContentAppPlatform     Condition = "ContentAppPlatform" // Matter 1.6 only
+	ConditionContentAppPlatform     Condition = "ContentAppPlatform"
 	ConditionControllableEsa        Condition = "ControllableEsa"
 	ConditionCooler                 Condition = "Cooler"
 	ConditionCustomNetworkConfig    Condition = "CustomNetworkConfig"
@@ -44,7 +44,7 @@ const (
 	ConditionManagedAclAllowed      Condition = "ManagedAclAllowed"
 	ConditionNode                   Condition = "Node"
 	ConditionObserverClient         Condition = "ObserverClient"
-	ConditionPhysicalInputs         Condition = "PhysicalInputs" // Matter 1.6 only
+	ConditionPhysicalInputs         Condition = "PhysicalInputs"
 	ConditionPowerSourceCond        Condition = "PowerSourceCond"
 	ConditionServer                 Condition = "Server"
 	ConditionSimple                 Condition = "Simple"
@@ -3107,6 +3107,37 @@ var deviceTypeDefinitionsV1_7 = map[datatype.DeviceTypeID]*DeviceTypeDefinition{
 			{Element: RequirementServerCluster, Name: "LevelControl", ID: 0x0008, HasID: true, Conformance: Conformance{Text: "M", Op: ConfMandatory}, Referent: Referent{Resolved: true, ID: 0x0008, Name: "LevelControl"}},
 		},
 	},
+	0x0023: {
+		ID: 0x0023, Name: "CastingVideoPlayer", Classification: DeviceClassSimple, Revision: 3, Composition: "tree",
+		Conditions: []Condition{ConditionContentAppPlatform, ConditionPhysicalInputs},
+		Requirements: []DeviceTypeRequirement{
+			{
+				Element: RequirementServerCluster, Name: "Descriptor", ID: 0x001D, HasID: true, Referent: Referent{Resolved: true, ID: 0x001D, Name: "Descriptor"},
+				Requirements: []DeviceTypeRequirement{
+					{Element: RequirementAttribute, Name: "DeviceTypeList", Referent: Referent{Resolved: true, ID: 0x0000, Name: "DeviceTypeList"}},
+				},
+			},
+			{Element: RequirementServerCluster, Name: "OnOff", ID: 0x0006, HasID: true, Conformance: Conformance{Text: "M", Op: ConfMandatory}, Referent: Referent{Resolved: true, ID: 0x0006, Name: "OnOff"}},
+			{Element: RequirementServerCluster, Name: "Messages", ID: 0x0097, HasID: true, Conformance: Conformance{Text: "[Rev >= v2]", Op: ConfOptionalIf, Args: []Conformance{{Op: ConfRevision, Rev: 2}}}, Referent: Referent{Resolved: true, ID: 0x0097, Name: "Messages"}},
+			{Element: RequirementServerCluster, Name: "WakeOnLan", ID: 0x0503, HasID: true, Conformance: Conformance{Text: "O", Op: ConfOptional}, Referent: Referent{Resolved: true, ID: 0x0503, Name: "WakeOnLan"}},
+			{Element: RequirementServerCluster, Name: "Channel", ID: 0x0504, HasID: true, Conformance: Conformance{Text: "O", Op: ConfOptional}, Referent: Referent{Resolved: true, ID: 0x0504, Name: "Channel"}},
+			{Element: RequirementServerCluster, Name: "TargetNavigator", ID: 0x0505, HasID: true, Conformance: Conformance{Text: "O", Op: ConfOptional}, Referent: Referent{Resolved: true, ID: 0x0505, Name: "TargetNavigator"}},
+			{Element: RequirementServerCluster, Name: "MediaPlayback", ID: 0x0506, HasID: true, Conformance: Conformance{Text: "M", Op: ConfMandatory}, Referent: Referent{Resolved: true, ID: 0x0506, Name: "MediaPlayback"}},
+			{Element: RequirementServerCluster, Name: "MediaInput", ID: 0x0507, HasID: true, Conformance: Conformance{Text: "PhysicalInputs", Op: ConfName, Name: "PhysicalInputs"}, Referent: Referent{Resolved: true, ID: 0x0507, Name: "MediaInput"}},
+			{Element: RequirementServerCluster, Name: "LowPower", ID: 0x0508, HasID: true, Conformance: Conformance{Text: "O", Op: ConfOptional}, Referent: Referent{Resolved: true, ID: 0x0508, Name: "LowPower"}},
+			{Element: RequirementServerCluster, Name: "KeypadInput", ID: 0x0509, HasID: true, Conformance: Conformance{Text: "M", Op: ConfMandatory}, Referent: Referent{Resolved: true, ID: 0x0509, Name: "KeypadInput"}},
+			{Element: RequirementServerCluster, Name: "ContentLauncher", ID: 0x050A, HasID: true, Conformance: Conformance{Text: "M", Op: ConfMandatory}, Referent: Referent{Resolved: true, ID: 0x050A, Name: "ContentLauncher"}},
+			{Element: RequirementServerCluster, Name: "AudioOutput", ID: 0x050B, HasID: true, Conformance: Conformance{Text: "O", Op: ConfOptional}, Referent: Referent{Resolved: true, ID: 0x050B, Name: "AudioOutput"}},
+			{
+				Element: RequirementServerCluster, Name: "ApplicationLauncher", ID: 0x050C, HasID: true, Conformance: Conformance{Text: "ContentAppPlatform", Op: ConfName, Name: "ContentAppPlatform"}, Referent: Referent{Resolved: true, ID: 0x050C, Name: "ApplicationLauncher"},
+				Requirements: []DeviceTypeRequirement{
+					{Element: RequirementFeature, Name: "AP", Conformance: Conformance{Text: "M", Op: ConfMandatory}, Referent: Referent{Resolved: true, ID: 0, Name: "AP"}},
+				},
+			},
+			{Element: RequirementServerCluster, Name: "AccountLogin", ID: 0x050E, HasID: true, Conformance: Conformance{Text: "O", Op: ConfOptional}, Referent: Referent{Resolved: true, ID: 0x050E, Name: "AccountLogin"}},
+			{Element: RequirementServerCluster, Name: "ContentControl", ID: 0x050F, HasID: true, Conformance: Conformance{Text: "P, [Rev >= v2]", Op: ConfOtherwise, Args: []Conformance{{Op: ConfProvisional}, {Op: ConfOptionalIf, Args: []Conformance{{Op: ConfRevision, Rev: 2}}}}}, Referent: Referent{Resolved: true, ID: 0x050F, Name: "ContentControl"}},
+		},
+	},
 	0x0024: {
 		ID: 0x0024, Name: "ContentApp", Classification: DeviceClassSimple, Revision: 2, Composition: "tree",
 		Conditions: []Condition{ConditionObserverClient},
@@ -3119,6 +3150,7 @@ var deviceTypeDefinitionsV1_7 = map[datatype.DeviceTypeID]*DeviceTypeDefinition{
 			},
 			{Element: RequirementServerCluster, Name: "Channel", ID: 0x0504, HasID: true, Conformance: Conformance{Text: "O", Op: ConfOptional}, Referent: Referent{Resolved: true, ID: 0x0504, Name: "Channel"}},
 			{Element: RequirementServerCluster, Name: "TargetNavigator", ID: 0x0505, HasID: true, Conformance: Conformance{Text: "O", Op: ConfOptional}, Referent: Referent{Resolved: true, ID: 0x0505, Name: "TargetNavigator"}},
+			{Element: RequirementServerCluster, Name: "MediaPlayback", ID: 0x0506, HasID: true, Conformance: Conformance{Text: "O", Op: ConfOptional}, Referent: Referent{Resolved: true, ID: 0x0506, Name: "MediaPlayback"}},
 			{Element: RequirementServerCluster, Name: "KeypadInput", ID: 0x0509, HasID: true, Conformance: Conformance{Text: "M", Op: ConfMandatory}, Referent: Referent{Resolved: true, ID: 0x0509, Name: "KeypadInput"}},
 			{Element: RequirementServerCluster, Name: "ContentLauncher", ID: 0x050A, HasID: true, Conformance: Conformance{Text: "O", Op: ConfOptional}, Referent: Referent{Resolved: true, ID: 0x050A, Name: "ContentLauncher"}},
 			{
@@ -3144,6 +3176,35 @@ var deviceTypeDefinitionsV1_7 = map[datatype.DeviceTypeID]*DeviceTypeDefinition{
 			{Element: RequirementServerCluster, Name: "ModeSelect", ID: 0x0050, HasID: true, Conformance: Conformance{Text: "M", Op: ConfMandatory}, Referent: Referent{Resolved: true, ID: 0x0050, Name: "ModeSelect"}},
 		},
 	},
+	0x0028: {
+		ID: 0x0028, Name: "BasicVideoPlayer", Classification: DeviceClassSimple, Revision: 4, Composition: "tree",
+		Conditions: []Condition{ConditionPhysicalInputs},
+		Requirements: []DeviceTypeRequirement{
+			{
+				Element: RequirementServerCluster, Name: "Descriptor", ID: 0x001D, HasID: true, Referent: Referent{Resolved: true, ID: 0x001D, Name: "Descriptor"},
+				Requirements: []DeviceTypeRequirement{
+					{Element: RequirementAttribute, Name: "DeviceTypeList", Referent: Referent{Resolved: true, ID: 0x0000, Name: "DeviceTypeList"}},
+				},
+			},
+			{Element: RequirementServerCluster, Name: "OnOff", ID: 0x0006, HasID: true, Conformance: Conformance{Text: "M", Op: ConfMandatory}, Referent: Referent{Resolved: true, ID: 0x0006, Name: "OnOff"}},
+			{Element: RequirementServerCluster, Name: "Messages", ID: 0x0097, HasID: true, Conformance: Conformance{Text: "[Rev >= v2]", Op: ConfOptionalIf, Args: []Conformance{{Op: ConfRevision, Rev: 2}}}, Referent: Referent{Resolved: true, ID: 0x0097, Name: "Messages"}},
+			{Element: RequirementServerCluster, Name: "WakeOnLan", ID: 0x0503, HasID: true, Conformance: Conformance{Text: "O", Op: ConfOptional}, Referent: Referent{Resolved: true, ID: 0x0503, Name: "WakeOnLan"}},
+			{Element: RequirementServerCluster, Name: "Channel", ID: 0x0504, HasID: true, Conformance: Conformance{Text: "O", Op: ConfOptional}, Referent: Referent{Resolved: true, ID: 0x0504, Name: "Channel"}},
+			{Element: RequirementServerCluster, Name: "TargetNavigator", ID: 0x0505, HasID: true, Conformance: Conformance{Text: "O", Op: ConfOptional}, Referent: Referent{Resolved: true, ID: 0x0505, Name: "TargetNavigator"}},
+			{Element: RequirementServerCluster, Name: "MediaPlayback", ID: 0x0506, HasID: true, Conformance: Conformance{Text: "M", Op: ConfMandatory}, Referent: Referent{Resolved: true, ID: 0x0506, Name: "MediaPlayback"}},
+			{Element: RequirementServerCluster, Name: "MediaInput", ID: 0x0507, HasID: true, Conformance: Conformance{Text: "PhysicalInputs", Op: ConfName, Name: "PhysicalInputs"}, Referent: Referent{Resolved: true, ID: 0x0507, Name: "MediaInput"}},
+			{Element: RequirementServerCluster, Name: "LowPower", ID: 0x0508, HasID: true, Conformance: Conformance{Text: "O", Op: ConfOptional}, Referent: Referent{Resolved: true, ID: 0x0508, Name: "LowPower"}},
+			{Element: RequirementServerCluster, Name: "KeypadInput", ID: 0x0509, HasID: true, Conformance: Conformance{Text: "M", Op: ConfMandatory}, Referent: Referent{Resolved: true, ID: 0x0509, Name: "KeypadInput"}},
+			{Element: RequirementServerCluster, Name: "AudioOutput", ID: 0x050B, HasID: true, Conformance: Conformance{Text: "O", Op: ConfOptional}, Referent: Referent{Resolved: true, ID: 0x050B, Name: "AudioOutput"}},
+			{Element: RequirementServerCluster, Name: "ContentControl", ID: 0x050F, HasID: true, Conformance: Conformance{Text: "P, [Rev >= v2]", Op: ConfOtherwise, Args: []Conformance{{Op: ConfProvisional}, {Op: ConfOptionalIf, Args: []Conformance{{Op: ConfRevision, Rev: 2}}}}}, Referent: Referent{Resolved: true, ID: 0x050F, Name: "ContentControl"}},
+			{
+				Element: RequirementServerCluster, Name: "ApplicationLauncher", ID: 0x050C, HasID: true, Conformance: Conformance{Text: "O", Op: ConfOptional}, Referent: Referent{Resolved: true, ID: 0x050C, Name: "ApplicationLauncher"},
+				Requirements: []DeviceTypeRequirement{
+					{Element: RequirementFeature, Name: "AP", Conformance: Conformance{Text: "M", Op: ConfMandatory}, Referent: Referent{Resolved: true, ID: 0, Name: "AP"}},
+				},
+			},
+		},
+	},
 	0x0029: {
 		ID: 0x0029, Name: "CastingVideoClient", Classification: DeviceClassSimple, Revision: 2, Composition: "tree",
 		Requirements: []DeviceTypeRequirement{
@@ -3159,6 +3220,7 @@ var deviceTypeDefinitionsV1_7 = map[datatype.DeviceTypeID]*DeviceTypeDefinition{
 			{Element: RequirementClientCluster, Name: "WakeOnLan", ID: 0x0503, HasID: true, Conformance: Conformance{Text: "O", Op: ConfOptional}, Referent: Referent{Resolved: true, ID: 0x0503, Name: "WakeOnLan"}},
 			{Element: RequirementClientCluster, Name: "Channel", ID: 0x0504, HasID: true, Conformance: Conformance{Text: "O", Op: ConfOptional}, Referent: Referent{Resolved: true, ID: 0x0504, Name: "Channel"}},
 			{Element: RequirementClientCluster, Name: "TargetNavigator", ID: 0x0505, HasID: true, Conformance: Conformance{Text: "O", Op: ConfOptional}, Referent: Referent{Resolved: true, ID: 0x0505, Name: "TargetNavigator"}},
+			{Element: RequirementClientCluster, Name: "MediaPlayback", ID: 0x0506, HasID: true, Conformance: Conformance{Text: "O", Op: ConfOptional}, Referent: Referent{Resolved: true, ID: 0x0506, Name: "MediaPlayback"}},
 			{Element: RequirementClientCluster, Name: "MediaInput", ID: 0x0507, HasID: true, Conformance: Conformance{Text: "O", Op: ConfOptional}, Referent: Referent{Resolved: true, ID: 0x0507, Name: "MediaInput"}},
 			{Element: RequirementClientCluster, Name: "LowPower", ID: 0x0508, HasID: true, Conformance: Conformance{Text: "O", Op: ConfOptional}, Referent: Referent{Resolved: true, ID: 0x0508, Name: "LowPower"}},
 			{Element: RequirementClientCluster, Name: "KeypadInput", ID: 0x0509, HasID: true, Conformance: Conformance{Text: "M", Op: ConfMandatory}, Referent: Referent{Resolved: true, ID: 0x0509, Name: "KeypadInput"}},
@@ -3169,6 +3231,31 @@ var deviceTypeDefinitionsV1_7 = map[datatype.DeviceTypeID]*DeviceTypeDefinition{
 			{Element: RequirementClientCluster, Name: "AccountLogin", ID: 0x050E, HasID: true, Conformance: Conformance{Text: "O", Op: ConfOptional}, Referent: Referent{Resolved: true, ID: 0x050E, Name: "AccountLogin"}},
 			{Element: RequirementClientCluster, Name: "ContentControl", ID: 0x050F, HasID: true, Conformance: Conformance{Text: "P, O", Op: ConfOtherwise, Args: []Conformance{{Op: ConfProvisional}, {Op: ConfOptional}}}, Referent: Referent{Resolved: true, ID: 0x050F, Name: "ContentControl"}},
 			{Element: RequirementServerCluster, Name: "ContentAppObserver", ID: 0x0510, HasID: true, Conformance: Conformance{Text: "O", Op: ConfOptional}, Referent: Referent{Resolved: true, ID: 0x0510, Name: "ContentAppObserver"}},
+		},
+	},
+	0x002A: {
+		ID: 0x002A, Name: "VideoRemoteControl", Classification: DeviceClassSimple, Revision: 2, Composition: "tree",
+		Requirements: []DeviceTypeRequirement{
+			{
+				Element: RequirementServerCluster, Name: "Descriptor", ID: 0x001D, HasID: true, Referent: Referent{Resolved: true, ID: 0x001D, Name: "Descriptor"},
+				Requirements: []DeviceTypeRequirement{
+					{Element: RequirementAttribute, Name: "DeviceTypeList", Referent: Referent{Resolved: true, ID: 0x0000, Name: "DeviceTypeList"}},
+				},
+			},
+			{Element: RequirementClientCluster, Name: "OnOff", ID: 0x0006, HasID: true, Conformance: Conformance{Text: "M", Op: ConfMandatory}, Referent: Referent{Resolved: true, ID: 0x0006, Name: "OnOff"}},
+			{Element: RequirementClientCluster, Name: "LevelControl", ID: 0x0008, HasID: true, Conformance: Conformance{Text: "O", Op: ConfOptional}, Referent: Referent{Resolved: true, ID: 0x0008, Name: "LevelControl"}},
+			{Element: RequirementClientCluster, Name: "WakeOnLan", ID: 0x0503, HasID: true, Conformance: Conformance{Text: "O", Op: ConfOptional}, Referent: Referent{Resolved: true, ID: 0x0503, Name: "WakeOnLan"}},
+			{Element: RequirementClientCluster, Name: "Channel", ID: 0x0504, HasID: true, Conformance: Conformance{Text: "O", Op: ConfOptional}, Referent: Referent{Resolved: true, ID: 0x0504, Name: "Channel"}},
+			{Element: RequirementClientCluster, Name: "TargetNavigator", ID: 0x0505, HasID: true, Conformance: Conformance{Text: "O", Op: ConfOptional}, Referent: Referent{Resolved: true, ID: 0x0505, Name: "TargetNavigator"}},
+			{Element: RequirementClientCluster, Name: "MediaPlayback", ID: 0x0506, HasID: true, Conformance: Conformance{Text: "M", Op: ConfMandatory}, Referent: Referent{Resolved: true, ID: 0x0506, Name: "MediaPlayback"}},
+			{Element: RequirementClientCluster, Name: "MediaInput", ID: 0x0507, HasID: true, Conformance: Conformance{Text: "O", Op: ConfOptional}, Referent: Referent{Resolved: true, ID: 0x0507, Name: "MediaInput"}},
+			{Element: RequirementClientCluster, Name: "LowPower", ID: 0x0508, HasID: true, Conformance: Conformance{Text: "O", Op: ConfOptional}, Referent: Referent{Resolved: true, ID: 0x0508, Name: "LowPower"}},
+			{Element: RequirementClientCluster, Name: "KeypadInput", ID: 0x0509, HasID: true, Conformance: Conformance{Text: "M", Op: ConfMandatory}, Referent: Referent{Resolved: true, ID: 0x0509, Name: "KeypadInput"}},
+			{Element: RequirementClientCluster, Name: "ContentLauncher", ID: 0x050A, HasID: true, Conformance: Conformance{Text: "O", Op: ConfOptional}, Referent: Referent{Resolved: true, ID: 0x050A, Name: "ContentLauncher"}},
+			{Element: RequirementClientCluster, Name: "AudioOutput", ID: 0x050B, HasID: true, Conformance: Conformance{Text: "O", Op: ConfOptional}, Referent: Referent{Resolved: true, ID: 0x050B, Name: "AudioOutput"}},
+			{Element: RequirementClientCluster, Name: "ApplicationLauncher", ID: 0x050C, HasID: true, Conformance: Conformance{Text: "O", Op: ConfOptional}, Referent: Referent{Resolved: true, ID: 0x050C, Name: "ApplicationLauncher"}},
+			{Element: RequirementClientCluster, Name: "AccountLogin", ID: 0x050E, HasID: true, Conformance: Conformance{Text: "O", Op: ConfOptional}, Referent: Referent{Resolved: true, ID: 0x050E, Name: "AccountLogin"}},
+			{Element: RequirementClientCluster, Name: "ContentControl", ID: 0x050F, HasID: true, Conformance: Conformance{Text: "P, O", Op: ConfOtherwise, Args: []Conformance{{Op: ConfProvisional}, {Op: ConfOptional}}}, Referent: Referent{Resolved: true, ID: 0x050F, Name: "ContentControl"}},
 		},
 	},
 	0x002B: {
@@ -5009,7 +5096,7 @@ var clusterFeaturesV1_7 = map[datatype.ClusterID][]ClusterFeature{
 	0x0098: {{Name: "PA", Bit: 0, Title: "PowerAdjustment"}, {Name: "PFR", Bit: 1, Title: "PowerForecastReporting"}, {Name: "SFR", Bit: 2, Title: "StateForecastReporting"}, {Name: "STA", Bit: 3, Title: "StartTimeAdjustment"}, {Name: "PAU", Bit: 4, Title: "Pausable"}, {Name: "FA", Bit: 5, Title: "ForecastAdjustment"}, {Name: "CON", Bit: 6, Title: "ConstraintBasedAdjustment"}, {Name: "PRA", Bit: 7, Title: "PowerRangeAdjustment"}},                                                                                                                                                                                                                                                      // DeviceEnergyManagement
 	0x0099: {{Name: "PREF", Bit: 0, Title: "ChargingPreferences"}, {Name: "SOC", Bit: 1, Title: "SoCReporting"}, {Name: "PNC", Bit: 2, Title: "PlugAndCharge"}, {Name: "RFID", Bit: 3, Title: "Rfid"}, {Name: "V2X", Bit: 4, Title: "V2X"}},                                                                                                                                                                                                                                                                                                                                                                                                                                                          // EnergyEvse
 	0x009B: {{Name: "BALA", Bit: 0, Title: "EnergyBalance"}, {Name: "LPMS", Bit: 1, Title: "LowPowerModeSensitivity"}},                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               // EnergyPreference
-	0x009C: {{Name: "NODE", Bit: 0, Title: "NodeTopology"}, {Name: "TREE", Bit: 1, Title: "TreeTopology"}, {Name: "SET", Bit: 2, Title: "SetTopology"}, {Name: "DYPF", Bit: 3, Title: "DynamicPowerFlow"}, {Name: "CIRC", Bit: 4, Title: "ElectricalCircuit"}},                                                                                                                                                                                                                                                                                                                                                                                                                                       // PowerTopology
+	0x009C: {{Name: "NODE", Bit: 0, Title: "NodeTopology"}, {Name: "TREE", Bit: 1, Title: "TreeTopology"}, {Name: "SET", Bit: 2, Title: "SetTopology"}, {Name: "DYPF", Bit: 3, Title: "DynamicPowerFlow"}},                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           // PowerTopology
 	0x009D: {{Name: "DEPONOFF", Bit: 0, Title: "OnOff"}},                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             // EnergyEvseMode
 	0x009E: {{Name: "DEPONOFF", Bit: 0, Title: "OnOff"}},                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             // WaterHeaterMode
 	0x009F: {{Name: "DEPONOFF", Bit: 0, Title: "OnOff"}},                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             // DeviceEnergyManagementMode
@@ -5039,12 +5126,12 @@ var clusterFeaturesV1_7 = map[datatype.ClusterID][]ClusterFeature{
 	0x0434: {{Name: "MEA", Bit: 0, Title: "NumericMeasurement"}, {Name: "LEV", Bit: 1, Title: "LevelIndication"}, {Name: "MED", Bit: 2, Title: "MediumLevel"}, {Name: "CRI", Bit: 3, Title: "CriticalLevel"}, {Name: "PEA", Bit: 4, Title: "PeakMeasurement"}, {Name: "AVG", Bit: 5, Title: "AverageMeasurement"}},                                                                                                                                                                                                                                                                                                                                                                                   // SmokeConcentrationMeasurement
 	0x0452: {{Name: "PC", Bit: 0, Title: "PanChange"}},                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               // ThreadBorderRouterManagement
 	0x0504: {{Name: "CL", Bit: 0, Title: "ChannelList"}, {Name: "LI", Bit: 1, Title: "LineupInfo"}, {Name: "EG", Bit: 2, Title: "ElectronicGuide"}, {Name: "RP", Bit: 3, Title: "RecordProgram"}},                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    // Channel
+	0x0506: {{Name: "AS", Bit: 0, Title: "AdvancedSeek"}, {Name: "VS", Bit: 1, Title: "VariableSpeed"}, {Name: "TT", Bit: 2, Title: "TextTracks"}, {Name: "AT", Bit: 3, Title: "AudioTracks"}, {Name: "AA", Bit: 4, Title: "AudioAdvance"}},                                                                                                                                                                                                                                                                                                                                                                                                                                                          // MediaPlayback
 	0x0507: {{Name: "NU", Bit: 0, Title: "NameUpdates"}},                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             // MediaInput
 	0x0509: {{Name: "NV", Bit: 0, Title: "NavigationKeyCodes"}, {Name: "LK", Bit: 1, Title: "LocationKeys"}, {Name: "NK", Bit: 2, Title: "NumberKeys"}},                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              // KeypadInput
-	0x050A: {{Name: "CS", Bit: 0, Title: "ContentSearch"}, {Name: "UP", Bit: 1, Title: "UrlPlayback"}, {Name: "AS", Bit: 2, Title: "AdvancedSeek"}, {Name: "TT", Bit: 3, Title: "TextTracks"}, {Name: "AT", Bit: 4, Title: "AudioTracks"}, {Name: "CR", Bit: 5, Title: "ContentReplication"}, {Name: "CQ", Bit: 6, Title: "ContentQueueing"}, {Name: "PS", Bit: 7, Title: "Presets"}},                                                                                                                                                                                                                                                                                                                // ContentLauncher
+	0x050A: {{Name: "CS", Bit: 0, Title: "ContentSearch"}, {Name: "UP", Bit: 1, Title: "UrlPlayback"}, {Name: "AS", Bit: 2, Title: "AdvancedSeek"}, {Name: "TT", Bit: 3, Title: "TextTracks"}, {Name: "AT", Bit: 4, Title: "AudioTracks"}},                                                                                                                                                                                                                                                                                                                                                                                                                                                           // ContentLauncher
 	0x050B: {{Name: "NU", Bit: 0, Title: "NameUpdates"}},                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             // AudioOutput
 	0x050C: {{Name: "AP", Bit: 0, Title: "ApplicationPlatform"}},                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     // ApplicationLauncher
-	0x050E: {{Name: "OA", Bit: 0, Title: "OAuth"}},                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   // AccountLogin
 	0x050F: {{Name: "ST", Bit: 0, Title: "ScreenTime"}, {Name: "PM", Bit: 1, Title: "PinManagement"}, {Name: "BU", Bit: 2, Title: "BlockUnrated"}, {Name: "OCR", Bit: 3, Title: "OnDemandContentRating"}, {Name: "SCR", Bit: 4, Title: "ScheduledContentRating"}, {Name: "BC", Bit: 5, Title: "BlockChannels"}, {Name: "BA", Bit: 6, Title: "BlockApplications"}, {Name: "BTW", Bit: 7, Title: "BlockContentTimeWindow"}},                                                                                                                                                                                                                                                                            // ContentControl
 	0x0550: {{Name: "TWODCART", Bit: 0, Title: "TwoDimensionalCartesianZone"}, {Name: "PERZONESENS", Bit: 1, Title: "PerZoneSensitivity"}, {Name: "USERDEFINED", Bit: 2, Title: "UserDefined"}, {Name: "FOCUSZONES", Bit: 3, Title: "FocusZones"}},                                                                                                                                                                                                                                                                                                                                                                                                                                                   // ZoneManagement
 	0x0551: {{Name: "ADO", Bit: 0, Title: "Audio"}, {Name: "VDO", Bit: 1, Title: "Video"}, {Name: "SNP", Bit: 2, Title: "Snapshot"}, {Name: "PRIV", Bit: 3, Title: "Privacy"}, {Name: "SPKR", Bit: 4, Title: "Speaker"}, {Name: "ICTL", Bit: 5, Title: "ImageControl"}, {Name: "WMARK", Bit: 6, Title: "Watermark"}, {Name: "OSD", Bit: 7, Title: "OnScreenDisplay"}, {Name: "STOR", Bit: 8, Title: "LocalStorage"}, {Name: "HDR", Bit: 9, Title: "HighDynamicRange"}, {Name: "NV", Bit: 10, Title: "NightVision"}},                                                                                                                                                                                  // CameraAvStreamManagement
@@ -5167,6 +5254,7 @@ var clusterClassificationsV1_7 = map[datatype.ClusterID]ClusterClass{
 	0x0503: ClusterClassApplication, // WakeOnLan
 	0x0504: ClusterClassApplication, // Channel
 	0x0505: ClusterClassApplication, // TargetNavigator
+	0x0506: ClusterClassApplication, // MediaPlayback
 	0x0507: ClusterClassApplication, // MediaInput
 	0x0508: ClusterClassApplication, // LowPower
 	0x0509: ClusterClassApplication, // KeypadInput

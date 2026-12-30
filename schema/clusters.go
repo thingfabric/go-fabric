@@ -402,6 +402,7 @@ var clusterRevisionsV1_7 = map[datatype.ClusterID]uint16{
 	0x0503: 1,  // WakeOnLan
 	0x0504: 2,  // Channel
 	0x0505: 2,  // TargetNavigator
+	0x0506: 3,  // MediaPlayback
 	0x0507: 1,  // MediaInput
 	0x0508: 1,  // LowPower
 	0x0509: 1,  // KeypadInput
@@ -542,6 +543,7 @@ var clusterNamesV1_7 = map[datatype.ClusterID]string{
 	0x0503: "WakeOnLan",
 	0x0504: "Channel",
 	0x0505: "TargetNavigator",
+	0x0506: "MediaPlayback",
 	0x0507: "MediaInput",
 	0x0508: "LowPower",
 	0x0509: "KeypadInput",

@@ -36,6 +36,10 @@ type Input struct {
 	// no host can name yet: only the module's tests reach it
 	// (internal/versionseam).
 	Unserved bool
+	// Withheld are the features an overlay leaves out although its source has
+	// them, by cluster: the version's definition names them, so that a device
+	// that selects one is refused with the reason.
+	Withheld map[string][]preview.WithheldFeature
 }
 
 // sources are the versions' snapshots, ascending. An entry reads the bytes
@@ -90,6 +94,16 @@ func Read(root string) ([]Input, error) {
 			return nil, err
 		}
 		in.Overlay, in.Unserved = s.overlay, s.unserved
+		if s.overlay {
+			withheld, err := preview.WithheldFeatures(in.Line)
+			if err != nil {
+				return nil, err
+			}
+			in.Withheld = map[string][]preview.WithheldFeature{}
+			for _, w := range withheld {
+				in.Withheld[w.Cluster] = append(in.Withheld[w.Cluster], w)
+			}
+		}
 		out = append(out, in)
 	}
 	return out, Check(out)

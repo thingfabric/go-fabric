@@ -114,19 +114,30 @@ func withheldByVersion(t *Type, s Spec) (*Device, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", t.Name, err)
 	}
-	logger := s.Options.Logger
+	el := surface.Element{Endpoint: endpoint.RenderSourceKey(s.Options.StableKey), Kind: surface.KindDeviceType, ID: uint32(t.ID), Provenance: surface.ProvenanceDeviceType, Mandatory: true}
+	return withheldDevice(t, s.Options, version, []surface.Decision{surface.AbsentAtVersion(el, s.Options.Surface.Version)})
+}
+
+// withheldDevice is a device of type t that serves nothing: it reports the
+// decisions, and the elements the version policy kept among them withhold it.
+func withheldDevice(t *Type, opts Options, version *schema.VersionProfile, decisions []surface.Decision) (*Device, error) {
+	logger := opts.Logger
 	if logger == nil {
 		logger = slog.Default()
 	}
 	clk := &deviceClock{}
-	d := &Device{version: version, typ: t, opts: s.Options, clock: clk, queue: newQueue(clk, logger)}
+	d := &Device{version: version, typ: t, opts: opts, clock: clk, queue: newQueue(clk, logger)}
 	d.source = d
-	d.report = s.Options.Surface.Report()
-	key := endpoint.RenderSourceKey(s.Options.StableKey)
-	el := surface.Element{Endpoint: key, Kind: surface.KindDeviceType, ID: uint32(t.ID), Provenance: surface.ProvenanceDeviceType, Mandatory: true}
-	d.report.Decisions = []surface.Decision{surface.AbsentAtVersion(el, s.Options.Surface.Version)}
-	d.report.Withheld = []surface.Element{el}
-	return d, fmt.Errorf("%s: %w", t.Name, &surface.WithheldError{Endpoint: key, Elements: []surface.Element{el}, Report: d.report.Clone()})
+	d.report = opts.Surface.Report()
+	d.report.Decisions = decisions
+	for i := range decisions {
+		if decisions[i].Verdict == surface.Keep {
+			d.report.Withheld = append(d.report.Withheld, decisions[i].Element)
+		}
+	}
+	return d, fmt.Errorf("%s: %w", t.Name, &surface.WithheldError{
+		Endpoint: endpoint.RenderSourceKey(opts.StableKey), Elements: slices.Clone(d.report.Withheld), Report: d.report.Clone(),
+	})
 }
 
 // newOfSpec is [New] with s's type, options and declarations — no parts

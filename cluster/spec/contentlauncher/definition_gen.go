@@ -32,23 +32,13 @@ const (
 const (
 	AttrAcceptHeader                datatype.AttributeID = 0x0000 // list[string], UP, R V, N
 	AttrSupportedStreamingProtocols datatype.AttributeID = 0x0001 // SupportedProtocolsBitmap, UP, R V, N
-	AttrMovable                     datatype.AttributeID = 0x0002 // bool, CR, R V, Matter 1.7
-	AttrPresets                     datatype.AttributeID = 0x0003 // list[ContentPresetStruct], PS, R V, Matter 1.7
 )
 
 // Command ids.
 const (
-	CmdLaunchContent              datatype.CommandID = 0x00 // request → LauncherResponse, CS
-	CmdLaunchUrl                  datatype.CommandID = 0x01 // request → LauncherResponse, UP
-	CmdLauncherResponse           datatype.CommandID = 0x02 // response, CS | UP
-	CmdContentReplicationRequest  datatype.CommandID = 0x03 // request → ContentReplicationResponse, CR, Matter 1.7
-	CmdContentReplicationResponse datatype.CommandID = 0x04 // response, CR, Matter 1.7
-	CmdPlayPreset                 datatype.CommandID = 0x05 // request, PS, Matter 1.7
-)
-
-// Event ids.
-const (
-	EventContentReplication datatype.EventID = 0x00 // info, CR, Matter 1.7
+	CmdLaunchContent    datatype.CommandID = 0x00 // request → LauncherResponse, CS
+	CmdLaunchUrl        datatype.CommandID = 0x01 // request → LauncherResponse, UP
+	CmdLauncherResponse datatype.CommandID = 0x02 // response, CS | UP
 )
 
 // Feature is a ContentLauncher FeatureMap bit.
@@ -56,14 +46,11 @@ type Feature uint32
 
 // FeatureMap bits.
 const (
-	FeatureContentSearch      Feature = 1 << 0 // CS, O
-	FeatureUrlPlayback        Feature = 1 << 1 // UP, O
-	FeatureAdvancedSeek       Feature = 1 << 2 // AS, O
-	FeatureTextTracks         Feature = 1 << 3 // TT, O
-	FeatureAudioTracks        Feature = 1 << 4 // AT, O
-	FeatureContentReplication Feature = 1 << 5 // CR, O, Matter 1.7
-	FeatureContentQueueing    Feature = 1 << 6 // CQ, O, Matter 1.7
-	FeaturePresets            Feature = 1 << 7 // PS, O, Matter 1.7
+	FeatureContentSearch Feature = 1 << 0 // CS, O
+	FeatureUrlPlayback   Feature = 1 << 1 // UP, O
+	FeatureAdvancedSeek  Feature = 1 << 2 // AS, O
+	FeatureTextTracks    Feature = 1 << 3 // TT, O
+	FeatureAudioTracks   Feature = 1 << 4 // AT, O
 )
 
 // FeatureMask implements spec.FeatureBit.
@@ -315,74 +302,6 @@ func MetricTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
 	return byVersion(p, defMetricTypeEnum, defMetricTypeEnum)
 }
 
-// ContentAppInfoStruct is the ContentAppInfoStruct struct.
-type ContentAppInfoStruct struct {
-	ContentAppVendorId  uint16 // 0: uint16, M, Matter 1.7
-	ContentAppProductId uint16 // 1: uint16, M, Matter 1.7
-	Data                string // 2: string, M, max 1024, Matter 1.7
-}
-
-// EncodeTLV implements spec.Encodable.
-func (v ContentAppInfoStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
-	enc.StartStruct(tag)
-	spec.PutUint[uint16](enc, tlv.ContextTag(0), v.ContentAppVendorId)
-	spec.PutUint[uint16](enc, tlv.ContextTag(1), v.ContentAppProductId)
-	spec.PutString(enc, tlv.ContextTag(2), v.Data)
-	_ = enc.EndContainer()
-}
-
-// DecodeTLV decodes the structure n into v.
-func (v *ContentAppInfoStruct) DecodeTLV(n spec.Node) error {
-	return spec.DecodeFields(n, "ContentAppInfoStruct",
-		spec.Bind(0, "ContentAppVendorId", true, &v.ContentAppVendorId, spec.DecodeUint[uint16](16)),
-		spec.Bind(1, "ContentAppProductId", true, &v.ContentAppProductId, spec.DecodeUint[uint16](16)),
-		spec.Bind(2, "Data", true, &v.Data, spec.DecodeStringIn(0, 1024)),
-	)
-}
-
-var defContentAppInfoStruct = &spec.Struct{Name: "ContentAppInfoStruct", Fields: []spec.Field{
-	{ID: 0, Name: "ContentAppVendorId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 1, Name: "ContentAppProductId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 2, Name: "Data", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 1024", Max: &spec.Bound{Int: 1024}}},
-}}
-
-// ContentAppInfoStructDef describes ContentAppInfoStruct in the Matter version of p.
-func ContentAppInfoStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, nil, defContentAppInfoStruct)
-}
-
-// ContentPresetStruct is the ContentPresetStruct struct.
-type ContentPresetStruct struct {
-	PresetId   uint8  // 0: uint8, M, Matter 1.7
-	PresetName string // 1: string, M, 1 to 48, Matter 1.7
-}
-
-// EncodeTLV implements spec.Encodable.
-func (v ContentPresetStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
-	enc.StartStruct(tag)
-	spec.PutUint[uint8](enc, tlv.ContextTag(0), v.PresetId)
-	spec.PutString(enc, tlv.ContextTag(1), v.PresetName)
-	_ = enc.EndContainer()
-}
-
-// DecodeTLV decodes the structure n into v.
-func (v *ContentPresetStruct) DecodeTLV(n spec.Node) error {
-	return spec.DecodeFields(n, "ContentPresetStruct",
-		spec.Bind(0, "PresetId", true, &v.PresetId, spec.DecodeUint[uint8](8)),
-		spec.Bind(1, "PresetName", true, &v.PresetName, spec.DecodeStringIn(1, 48)),
-	)
-}
-
-var defContentPresetStruct = &spec.Struct{Name: "ContentPresetStruct", Fields: []spec.Field{
-	{ID: 0, Name: "PresetId", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 1, Name: "PresetName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 48", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 48}}},
-}}
-
-// ContentPresetStructDef describes ContentPresetStruct in the Matter version of p.
-func ContentPresetStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, nil, defContentPresetStruct)
-}
-
 // ContentSearchStruct is the ContentSearchStruct struct.
 type ContentSearchStruct struct {
 	ParameterList []ParameterStruct // 0: list[ParameterStruct], M
@@ -536,136 +455,6 @@ func ParameterEnumDef(p *schema.VersionProfile) *spec.Enum {
 	return byVersion(p, defParameterEnum, defParameterEnum)
 }
 
-// LaunchURLInfoStruct is the LaunchURLInfoStruct struct.
-type LaunchURLInfoStruct struct {
-	Url             string                        // 0: string, M, max 8192, Matter 1.7
-	Data            *spec.Nullable[string]        // 1: string, O, max 1024, X, Matter 1.7
-	ContentType     *spec.Nullable[string]        // 2: string, O, max 256, X, Matter 1.7
-	ContentHeaders  *spec.Nullable[[]string]      // 3: list[string], O, max 10, X, Matter 1.7
-	OffsetMillisecs *spec.Nullable[uint32]        // 4: uint32, O, X, Matter 1.7
-	QueueType       *spec.Nullable[QueueTypeEnum] // 5: QueueTypeEnum, O, X, Matter 1.7
-	NextUrl         *spec.Nullable[string]        // 6: string, O, max 8192, X, Matter 1.7
-}
-
-// EncodeTLV implements spec.Encodable.
-func (v LaunchURLInfoStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
-	enc.StartStruct(tag)
-	spec.PutString(enc, tlv.ContextTag(0), v.Url)
-	spec.PutOptional(enc, tlv.ContextTag(1), v.Data, spec.PutNullable(spec.PutString))
-	spec.PutOptional(enc, tlv.ContextTag(2), v.ContentType, spec.PutNullable(spec.PutString))
-	spec.PutOptional(enc, tlv.ContextTag(3), v.ContentHeaders, spec.PutNullable(spec.PutList(spec.PutString)))
-	spec.PutOptional(enc, tlv.ContextTag(4), v.OffsetMillisecs, spec.PutNullable(spec.PutUint[uint32]))
-	spec.PutOptional(enc, tlv.ContextTag(5), v.QueueType, spec.PutNullable(spec.PutUint[QueueTypeEnum]))
-	spec.PutOptional(enc, tlv.ContextTag(6), v.NextUrl, spec.PutNullable(spec.PutString))
-	_ = enc.EndContainer()
-}
-
-// DecodeTLV decodes the structure n into v.
-func (v *LaunchURLInfoStruct) DecodeTLV(n spec.Node) error {
-	return spec.DecodeFields(n, "LaunchURLInfoStruct",
-		spec.Bind(0, "Url", true, &v.Url, spec.DecodeStringIn(0, 8192)),
-		spec.Bind(1, "Data", false, &v.Data, spec.DecodeOptional(spec.DecodeNullable(spec.DecodeStringIn(0, 1024)))),
-		spec.Bind(2, "ContentType", false, &v.ContentType, spec.DecodeOptional(spec.DecodeNullable(spec.DecodeStringIn(0, 256)))),
-		spec.Bind(3, "ContentHeaders", false, &v.ContentHeaders, spec.DecodeOptional(spec.DecodeNullable(spec.DecodeListIn(spec.DecodeString, 0, 10)))),
-		spec.Bind(4, "OffsetMillisecs", false, &v.OffsetMillisecs, spec.DecodeOptional(spec.DecodeNullable(spec.DecodeUint[uint32](32)))),
-		spec.Bind(5, "QueueType", false, &v.QueueType, spec.DecodeOptional(spec.DecodeNullable(spec.DecodeUint[QueueTypeEnum](8)))),
-		spec.Bind(6, "NextUrl", false, &v.NextUrl, spec.DecodeOptional(spec.DecodeNullable(spec.DecodeStringIn(0, 8192)))),
-	)
-}
-
-// Clone returns a deep copy of v: every list, octet string, optional
-// field and nested struct of the copy is its own, so a change to the
-// copy does not reach v. A field of type any is copied as it is.
-func (v LaunchURLInfoStruct) Clone() LaunchURLInfoStruct {
-	c := v
-	c.Data = func(p *spec.Nullable[string]) *spec.Nullable[string] {
-		if p == nil {
-			return nil
-		}
-		x := *p
-		return &x
-	}(v.Data)
-	c.ContentType = func(p *spec.Nullable[string]) *spec.Nullable[string] {
-		if p == nil {
-			return nil
-		}
-		x := *p
-		return &x
-	}(v.ContentType)
-	c.ContentHeaders = func(p *spec.Nullable[[]string]) *spec.Nullable[[]string] {
-		if p == nil {
-			return nil
-		}
-		x := spec.Nullable[[]string]{Value: func(s []string) []string {
-			if s == nil {
-				return nil
-			}
-			out := make([]string, len(s))
-			copy(out, s)
-			return out
-		}((*p).Value), Null: (*p).Null}
-		return &x
-	}(v.ContentHeaders)
-	c.OffsetMillisecs = func(p *spec.Nullable[uint32]) *spec.Nullable[uint32] {
-		if p == nil {
-			return nil
-		}
-		x := *p
-		return &x
-	}(v.OffsetMillisecs)
-	c.QueueType = func(p *spec.Nullable[QueueTypeEnum]) *spec.Nullable[QueueTypeEnum] {
-		if p == nil {
-			return nil
-		}
-		x := *p
-		return &x
-	}(v.QueueType)
-	c.NextUrl = func(p *spec.Nullable[string]) *spec.Nullable[string] {
-		if p == nil {
-			return nil
-		}
-		x := *p
-		return &x
-	}(v.NextUrl)
-	return c
-}
-
-var defLaunchURLInfoStruct = &spec.Struct{Name: "LaunchURLInfoStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Url", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 8192", Max: &spec.Bound{Int: 8192}}},
-	{ID: 1, Name: "Data", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 1024", Max: &spec.Bound{Int: 1024}}},
-	{ID: 2, Name: "ContentType", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}},
-	{ID: 3, Name: "ContentHeaders", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "string", Kind: spec.KindString}}}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 10", Max: &spec.Bound{Int: 10}}},
-	{ID: 4, Name: "OffsetMillisecs", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}},
-	{ID: 5, Name: "QueueType", Type: spec.Type{Name: "QueueTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defQueueTypeEnum}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}},
-	{ID: 6, Name: "NextUrl", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 8192", Max: &spec.Bound{Int: 8192}}},
-}}
-
-// LaunchURLInfoStructDef describes LaunchURLInfoStruct in the Matter version of p.
-func LaunchURLInfoStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, nil, defLaunchURLInfoStruct)
-}
-
-// QueueTypeEnum is the QueueTypeEnum enum8.
-type QueueTypeEnum uint8
-
-// QueueTypeEnum values.
-const (
-	QueueTypeReplace QueueTypeEnum = 0 // Matter 1.7
-	QueueTypeNext    QueueTypeEnum = 1 // Matter 1.7
-	QueueTypeLast    QueueTypeEnum = 2 // Matter 1.7
-)
-
-var defQueueTypeEnum = &spec.Enum{Name: "QueueTypeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Replace"},
-	{Value: 1, Name: "Next"},
-	{Value: 2, Name: "Last"},
-}}
-
-// QueueTypeEnumDef describes QueueTypeEnum in the Matter version of p.
-func QueueTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, nil, defQueueTypeEnum)
-}
-
 // PlaybackPreferencesStruct is the PlaybackPreferencesStruct struct.
 type PlaybackPreferencesStruct struct {
 	PlaybackPosition *spec.Nullable[uint64]                  // 0: uint64, AS, X
@@ -805,58 +594,25 @@ func TrackPreferenceStructDef(p *schema.VersionProfile) *spec.Struct {
 	return byVersion(p, defTrackPreferenceStruct, defTrackPreferenceStruct)
 }
 
-// ReplicationInfoStruct is the ReplicationInfoStruct struct.
-type ReplicationInfoStruct struct {
-	LaunchUrlInfo  *spec.Nullable[LaunchURLInfoStruct]  // 0: LaunchURLInfoStruct, O, X, Matter 1.7
-	ContentAppInfo *spec.Nullable[ContentAppInfoStruct] // 1: ContentAppInfoStruct, O, X, Matter 1.7
-}
+// QueueTypeEnum is the QueueTypeEnum enum8.
+type QueueTypeEnum uint8
 
-// EncodeTLV implements spec.Encodable.
-func (v ReplicationInfoStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
-	enc.StartStruct(tag)
-	spec.PutOptional(enc, tlv.ContextTag(0), v.LaunchUrlInfo, spec.PutNullable(spec.PutStruct[LaunchURLInfoStruct]))
-	spec.PutOptional(enc, tlv.ContextTag(1), v.ContentAppInfo, spec.PutNullable(spec.PutStruct[ContentAppInfoStruct]))
-	_ = enc.EndContainer()
-}
+// QueueTypeEnum values.
+const (
+	QueueTypeReplace QueueTypeEnum = 0 // Matter 1.7
+	QueueTypeNext    QueueTypeEnum = 1 // Matter 1.7
+	QueueTypeLast    QueueTypeEnum = 2 // Matter 1.7
+)
 
-// DecodeTLV decodes the structure n into v.
-func (v *ReplicationInfoStruct) DecodeTLV(n spec.Node) error {
-	return spec.DecodeFields(n, "ReplicationInfoStruct",
-		spec.Bind(0, "LaunchUrlInfo", false, &v.LaunchUrlInfo, spec.DecodeOptional(spec.DecodeNullable(spec.DecodeStruct[LaunchURLInfoStruct]))),
-		spec.Bind(1, "ContentAppInfo", false, &v.ContentAppInfo, spec.DecodeOptional(spec.DecodeNullable(spec.DecodeStruct[ContentAppInfoStruct]))),
-	)
-}
-
-// Clone returns a deep copy of v: every list, octet string, optional
-// field and nested struct of the copy is its own, so a change to the
-// copy does not reach v. A field of type any is copied as it is.
-func (v ReplicationInfoStruct) Clone() ReplicationInfoStruct {
-	c := v
-	c.LaunchUrlInfo = func(p *spec.Nullable[LaunchURLInfoStruct]) *spec.Nullable[LaunchURLInfoStruct] {
-		if p == nil {
-			return nil
-		}
-		x := spec.Nullable[LaunchURLInfoStruct]{Value: (*p).Value.Clone(), Null: (*p).Null}
-		return &x
-	}(v.LaunchUrlInfo)
-	c.ContentAppInfo = func(p *spec.Nullable[ContentAppInfoStruct]) *spec.Nullable[ContentAppInfoStruct] {
-		if p == nil {
-			return nil
-		}
-		x := *p
-		return &x
-	}(v.ContentAppInfo)
-	return c
-}
-
-var defReplicationInfoStruct = &spec.Struct{Name: "ReplicationInfoStruct", Fields: []spec.Field{
-	{ID: 0, Name: "LaunchUrlInfo", Type: spec.Type{Name: "LaunchURLInfoStruct", Kind: spec.KindStruct, Struct: defLaunchURLInfoStruct}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}},
-	{ID: 1, Name: "ContentAppInfo", Type: spec.Type{Name: "ContentAppInfoStruct", Kind: spec.KindStruct, Struct: defContentAppInfoStruct}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}},
+var defQueueTypeEnum = &spec.Enum{Name: "QueueTypeEnum", Bits: 8, Values: []spec.EnumValue{
+	{Value: 0, Name: "Replace"},
+	{Value: 1, Name: "Next"},
+	{Value: 2, Name: "Last"},
 }}
 
-// ReplicationInfoStructDef describes ReplicationInfoStruct in the Matter version of p.
-func ReplicationInfoStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, nil, defReplicationInfoStruct)
+// QueueTypeEnumDef describes QueueTypeEnum in the Matter version of p.
+func QueueTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, nil, defQueueTypeEnum)
 }
 
 // StatusEnum is the StatusEnum enum8.
@@ -1170,134 +926,9 @@ func (LauncherResponse) ResponseCommand() (clusterID datatype.ClusterID, command
 	return ClusterID, CmdLauncherResponse
 }
 
-// ContentReplicationRequestRequest is the ContentReplicationRequest command payload.
-type ContentReplicationRequestRequest struct{}
-
-// EncodeTLV implements spec.Encodable.
-func (v ContentReplicationRequestRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
-	enc.StartStruct(tag)
-	_ = enc.EndContainer()
-}
-
-// DecodeTLV decodes the structure n into v.
-func (v *ContentReplicationRequestRequest) DecodeTLV(n spec.Node) error {
-	return spec.DecodeFields(n, "ContentReplicationRequest")
-}
-
-// RequestCommand implements spec.RequestPayload.
-func (ContentReplicationRequestRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
-	return ClusterID, CmdContentReplicationRequest
-}
-
-// ContentReplicationResponse is the ContentReplicationResponse command payload.
-type ContentReplicationResponse struct {
-	Status          StatusEnum                            // 0: StatusEnum, M, Matter 1.7
-	ReplicationInfo *spec.Nullable[ReplicationInfoStruct] // 1: ReplicationInfoStruct, O, X, Matter 1.7
-}
-
-// EncodeTLV implements spec.Encodable.
-func (v ContentReplicationResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
-	enc.StartStruct(tag)
-	spec.PutUint[StatusEnum](enc, tlv.ContextTag(0), v.Status)
-	spec.PutOptional(enc, tlv.ContextTag(1), v.ReplicationInfo, spec.PutNullable(spec.PutStruct[ReplicationInfoStruct]))
-	_ = enc.EndContainer()
-}
-
-// DecodeTLV decodes the structure n into v.
-func (v *ContentReplicationResponse) DecodeTLV(n spec.Node) error {
-	return spec.DecodeFields(n, "ContentReplicationResponse",
-		spec.Bind(0, "Status", true, &v.Status, spec.DecodeUint[StatusEnum](8)),
-		spec.Bind(1, "ReplicationInfo", false, &v.ReplicationInfo, spec.DecodeOptional(spec.DecodeNullable(spec.DecodeStruct[ReplicationInfoStruct]))),
-	)
-}
-
-// Clone returns a deep copy of v: every list, octet string, optional
-// field and nested struct of the copy is its own, so a change to the
-// copy does not reach v. A field of type any is copied as it is.
-func (v ContentReplicationResponse) Clone() ContentReplicationResponse {
-	c := v
-	c.ReplicationInfo = func(p *spec.Nullable[ReplicationInfoStruct]) *spec.Nullable[ReplicationInfoStruct] {
-		if p == nil {
-			return nil
-		}
-		x := spec.Nullable[ReplicationInfoStruct]{Value: (*p).Value.Clone(), Null: (*p).Null}
-		return &x
-	}(v.ReplicationInfo)
-	return c
-}
-
-// ResponseCommand implements spec.ResponsePayload.
-func (ContentReplicationResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
-	return ClusterID, CmdContentReplicationResponse
-}
-
-// PlayPresetRequest is the PlayPreset command payload.
-type PlayPresetRequest struct {
-	PresetId uint8 // 0: uint8, M, Matter 1.7
-}
-
-// EncodeTLV implements spec.Encodable.
-func (v PlayPresetRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
-	enc.StartStruct(tag)
-	spec.PutUint[uint8](enc, tlv.ContextTag(0), v.PresetId)
-	_ = enc.EndContainer()
-}
-
-// DecodeTLV decodes the structure n into v.
-func (v *PlayPresetRequest) DecodeTLV(n spec.Node) error {
-	return spec.DecodeFields(n, "PlayPreset",
-		spec.Bind(0, "PresetId", true, &v.PresetId, spec.DecodeUint[uint8](8)),
-	)
-}
-
-// RequestCommand implements spec.RequestPayload.
-func (PlayPresetRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
-	return ClusterID, CmdPlayPreset
-}
-
-// ContentReplicationEvent is the ContentReplication event payload.
-type ContentReplicationEvent struct {
-	Status StatusEnum // 0: StatusEnum, M, Matter 1.7
-}
-
-// EncodeTLV implements spec.Encodable.
-func (v ContentReplicationEvent) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
-	enc.StartStruct(tag)
-	spec.PutUint[StatusEnum](enc, tlv.ContextTag(0), v.Status)
-	_ = enc.EndContainer()
-}
-
-// DecodeTLV decodes the structure n into v.
-func (v *ContentReplicationEvent) DecodeTLV(n spec.Node) error {
-	return spec.DecodeFields(n, "ContentReplication",
-		spec.Bind(0, "Status", true, &v.Status, spec.DecodeUint[StatusEnum](8)),
-	)
-}
-
 func decodeLaunchUrlRequest(n spec.Node) (any, error) { return spec.DecodeStruct[LaunchUrlRequest](n) }
 
 func decodeLauncherResponse(n spec.Node) (any, error) { return spec.DecodeStruct[LauncherResponse](n) }
-
-func decodeContentReplicationRequestRequest(n spec.Node) (any, error) {
-	return spec.DecodeStruct[ContentReplicationRequestRequest](n)
-}
-
-func decodeContentReplicationResponse(n spec.Node) (any, error) {
-	return spec.DecodeStruct[ContentReplicationResponse](n)
-}
-
-func decodePlayPresetRequest(n spec.Node) (any, error) {
-	return spec.DecodeStruct[PlayPresetRequest](n)
-}
-
-func decodeContentReplicationEvent(n spec.Node) (any, error) {
-	return spec.DecodeStruct[ContentReplicationEvent](n)
-}
-
-func decodeAttrPresets(n spec.Node) (any, error) {
-	v, err := spec.DecodeListIn(spec.DecodeStruct[ContentPresetStruct], 1, 255)(n)
-	return spec.List[ContentPresetStruct](v), err
-}
 
 // decodeLaunchContentRequestAtV1_6 decodes LaunchContentRequest as Matter 1.6 states it.
 func decodeLaunchContentRequestAtV1_6(n spec.Node) (LaunchContentRequest, error) {
@@ -1416,9 +1047,11 @@ var definitionV1_7 = &spec.Cluster{
 		{Name: "AS", Title: "AdvancedSeek", Bit: 2, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 		{Name: "TT", Title: "TextTracks", Bit: 3, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 		{Name: "AT", Title: "AudioTracks", Bit: 4, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
-		{Name: "CR", Title: "ContentReplication", Bit: 5, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
-		{Name: "CQ", Title: "ContentQueueing", Bit: 6, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
-		{Name: "PS", Title: "Presets", Bit: 7, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+	},
+	Withheld: []spec.WithheldFeature{
+		{Name: "CR", Bit: 5, Reason: "An optional feature that needs a port of the host; no host of the module has a device for it."},
+		{Name: "CQ", Bit: 6, Reason: "An optional feature that needs a port of the host; no host of the module has a device for it."},
+		{Name: "PS", Bit: 7, Reason: "An optional feature that needs a port of the host; no host of the module has a device for it."},
 	},
 	Attributes: []spec.Attribute{
 		{
@@ -1437,21 +1070,6 @@ var definitionV1_7 = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 			Default:     spec.NumberDefault(0),
-		},
-		{
-			ID: AttrMovable, Name: "Movable",
-			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: schema.Conformance{Text: "CR", Op: schema.ConfName, Name: "CR"},
-			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
-			Default:     spec.BoolDefault(false),
-		},
-		{
-			ID: AttrPresets, Name: "Presets",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ContentPresetStruct", Kind: spec.KindStruct, Struct: defContentPresetStruct}}},
-			Conformance: schema.Conformance{Text: "PS", Op: schema.ConfName, Name: "PS"},
-			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
-			Constraint:  spec.Constraint{Text: "1 to 255", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 255}},
-			Decode:      decodeAttrPresets,
 		},
 	},
 	Commands: []spec.Command{
@@ -1498,43 +1116,6 @@ var definitionV1_7 = &spec.Cluster{
 				{ID: 1, Name: "Data", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 			},
 			Decode: decodeLauncherResponse,
-		},
-		{
-			ID: CmdContentReplicationRequest, Name: "ContentReplicationRequest", Direction: spec.Request,
-			Response:    "ContentReplicationResponse",
-			Conformance: schema.Conformance{Text: "CR", Op: schema.ConfName, Name: "CR"},
-			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
-			Decode:      decodeContentReplicationRequestRequest,
-		},
-		{
-			ID: CmdContentReplicationResponse, Name: "ContentReplicationResponse", Direction: spec.Response,
-			Conformance: schema.Conformance{Text: "CR", Op: schema.ConfName, Name: "CR"},
-			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
-			Fields: []spec.Field{
-				{ID: 0, Name: "Status", Type: spec.Type{Name: "StatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: defStatusEnumV1_7}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 1, Name: "ReplicationInfo", Type: spec.Type{Name: "ReplicationInfoStruct", Kind: spec.KindStruct, Struct: defReplicationInfoStruct}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}},
-			},
-			Decode: decodeContentReplicationResponse,
-		},
-		{
-			ID: CmdPlayPreset, Name: "PlayPreset", Direction: spec.Request,
-			Conformance: schema.Conformance{Text: "PS", Op: schema.ConfName, Name: "PS"},
-			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
-			Fields: []spec.Field{
-				{ID: 0, Name: "PresetId", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-			},
-			Decode: decodePlayPresetRequest,
-		},
-	},
-	Events: []spec.Event{
-		{
-			ID: EventContentReplication, Name: "ContentReplication", Priority: spec.PriorityInfo,
-			Conformance: schema.Conformance{Text: "CR", Op: schema.ConfName, Name: "CR"},
-			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
-			Fields: []spec.Field{
-				{ID: 0, Name: "Status", Type: spec.Type{Name: "StatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: defStatusEnumV1_7}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-			},
-			Decode: decodeContentReplicationEvent,
 		},
 	},
 }

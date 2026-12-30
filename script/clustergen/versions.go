@@ -43,6 +43,13 @@ func loadVersions(in []versioninput.Input) ([]version, error) {
 			return nil, fmt.Errorf("%s: %w", i.Name, err)
 		}
 		s.name = i.Name
+		for name, withheld := range i.Withheld {
+			c := s.cluster(name)
+			if c == nil {
+				return nil, fmt.Errorf("%s: a feature of %s is withheld, which the version does not have", i.Name, name)
+			}
+			c.withheld = withheld
+		}
 		out = append(out, version{line: i.Line, snap: s, overlay: i.Overlay})
 	}
 	return out, nil

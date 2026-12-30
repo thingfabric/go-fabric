@@ -5,8 +5,8 @@
     "element": "attribute.OnTime",
     "aspect": "quality.quieter",
     "value": true,
-    "source": "src/python_testing/TC_OO_2_8.py:114-117",
-    "note": "A certification test holds the reports of the attribute to three over a countdown; the server code is silent."
+    "source": "src/app/clusters/on-off-server/OnOffLightingCluster.cpp:222-233,296-308",
+    "note": "A value set by a command is reported when it moves by more than ten or to zero, the countdown only when it ends. The certification test TC_OO_2_8.py counts the reports (:114-117)."
   },
   {
     "key": "OnOff.OffWaitTime.quality.quieter",
@@ -14,8 +14,8 @@
     "element": "attribute.OffWaitTime",
     "aspect": "quality.quieter",
     "value": true,
-    "source": "src/python_testing/TC_OO_2_8.py:130-133",
-    "note": "A certification test holds the reports of the attribute to three over a countdown; the server code is silent."
+    "source": "src/app/clusters/on-off-server/OnOffLightingCluster.cpp:235-246,314-327",
+    "note": "A value set by a command is reported when it moves by more than ten or to zero, the countdown only when it ends. The certification test TC_OO_2_8.py counts the reports (:130-133)."
   },
   {
     "key": "ModeSelect.CurrentMode.quality.scene",
@@ -166,15 +166,6 @@
     },
     "source": "src/app/clusters/closure-dimension-server/ClosureDimensionCluster.cpp:202-206,464-468",
     "note": "The grouped command has the handler of the ungrouped one, so its field has the rule the base states there (SetTarget)."
-  },
-  {
-    "key": "PowerTopology.ElectricalCircuitNodes.quality.nonvolatile",
-    "cluster": "PowerTopology",
-    "element": "attribute.ElectricalCircuitNodes",
-    "aspect": "quality.nonvolatile",
-    "value": true,
-    "source": "src/app/clusters/power-topology-server/DefaultPowerTopologyCircuitNodeStorage.cpp:36-38,54-64,149-180",
-    "note": "The default storage of the server keeps the list and loads it at the start."
   },
   {
     "key": "DeviceEnergyManagement.PowerRangeAdjustRequest.response",

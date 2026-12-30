@@ -43,6 +43,18 @@
       "reason": "Deprecated or disallowed in the base: the overlay takes out live elements only."
     },
     {
+      "path": "BasicVideoPlayer.*",
+      "property": "condition",
+      "ours": "absent",
+      "reason": "The XML names a condition only where a requirement refers to one, and none here beyond the base's."
+    },
+    {
+      "path": "BasicVideoPlayer.ApplicationLauncher (server)",
+      "property": "conformance",
+      "ours": "o",
+      "reason": "The XML states a cluster requirement as mandatory or optional and has no place for a condition; the module keeps the value stated here."
+    },
+    {
       "path": "Closure.RootNode.GroupcastListenerCond (condition)",
       "property": "conditionRequirement",
       "ours": "absent",
@@ -103,18 +115,6 @@
       "reason": "The XML states a field as optional or not and has no place for a condition; the module keeps that."
     },
     {
-      "path": "ContentLauncher.LaunchURLInfoStruct.ContentHeaders",
-      "property": "constraint",
-      "ours": "max10",
-      "reason": "The XML states the length of the list, not of its entries."
-    },
-    {
-      "path": "ContentLauncher.LaunchURLInfoStruct.QueueType",
-      "property": "constraint",
-      "ours": "undefined",
-      "reason": "The XML has a place for numeric bounds only; the module keeps the ones the XML or the base states."
-    },
-    {
       "path": "ContentLauncher.LaunchUrl.ContentHeaders",
       "property": "conformance",
       "ours": "o",
@@ -155,30 +155,6 @@
       "property": "constraint",
       "ours": "undefined",
       "reason": "The XML has a place for numeric bounds only; the module keeps the ones the XML or the base states."
-    },
-    {
-      "path": "ContentLauncher.Movable",
-      "property": "quality",
-      "ours": "none",
-      "reason": "The XML has no mark for a nonvolatile attribute; no server code read states it."
-    },
-    {
-      "path": "ContentLauncher.Presets",
-      "property": "quality",
-      "ours": "none",
-      "reason": "The XML has no mark for a nonvolatile attribute; no server code read states it."
-    },
-    {
-      "path": "ContentLauncher.ReplicationInfoStruct.ContentAppInfo",
-      "property": "conformance",
-      "ours": "o",
-      "reason": "The XML states a field as optional or not and has no place for a condition; the module keeps that."
-    },
-    {
-      "path": "ContentLauncher.ReplicationInfoStruct.LaunchUrlInfo",
-      "property": "conformance",
-      "ours": "o",
-      "reason": "The XML states a field as optional or not and has no place for a condition; the module keeps that."
     },
     {
       "path": "ContentLauncher.StatusEnum.AccountMismatch",
@@ -365,6 +341,24 @@
       "property": "command",
       "ours": "present",
       "reason": "Of the provisional feature FQ, which the XML deprecates; the module keeps the base's provisional state."
+    },
+    {
+      "path": "MediaPlayback.AvailableCommands",
+      "property": "constraint",
+      "ours": "undefined",
+      "reason": "The XML has a place for numeric bounds only; the module keeps the ones the XML or the base states."
+    },
+    {
+      "path": "MediaPlayback.ContentInfo",
+      "property": "constraint",
+      "ours": "undefined",
+      "reason": "The XML has a place for numeric bounds only; the module keeps the ones the XML or the base states."
+    },
+    {
+      "path": "MediaPlayback.ContentInfoStruct.ContentType",
+      "property": "quality",
+      "ours": "none",
+      "reason": "The XML marks no quality for the field; the module keeps that."
     },
     {
       "path": "Messages.MessageNotPresented.MessageId",
@@ -855,7 +849,11 @@
       "kind": "cluster",
       "path": "MediaFileManagement",
       "id": 1297,
-      "reason": "The XML has it and the base does not; no host of the module has a device for it."
+      "reason": "The XML has it and the base does not; no host of the module has a device for it.",
+      "optionalFor": [
+        "BasicVideoPlayer",
+        "CastingVideoPlayer"
+      ]
     },
     {
       "kind": "cluster",
@@ -865,34 +863,6 @@
       "optionalFor": [
         "Speaker"
       ]
-    },
-    {
-      "kind": "cluster",
-      "path": "MediaPlayback",
-      "id": 1286,
-      "reason": "The XML has revision 3 with two more attributes, neither marked optional (media-playback-cluster.xml:104-105); chip's server treats both as optional (MediaPlaybackCluster.h:29-30, MediaPlaybackCluster.cpp:186-193), and no server of the module has them yet.",
-      "optionalFor": [
-        "CastingVideoClient",
-        "ContentApp"
-      ]
-    },
-    {
-      "kind": "deviceType",
-      "path": "BasicVideoPlayer",
-      "id": 40,
-      "reason": "It requires MediaPlayback, which is withheld."
-    },
-    {
-      "kind": "deviceType",
-      "path": "CastingVideoPlayer",
-      "id": 35,
-      "reason": "It requires MediaPlayback, which is withheld."
-    },
-    {
-      "kind": "deviceType",
-      "path": "VideoRemoteControl",
-      "id": 42,
-      "reason": "It requires MediaPlayback, which is withheld."
     },
     {
       "kind": "deviceType",
@@ -969,6 +939,7 @@
     {
       "kind": "feature",
       "path": "Thermostat.SENSORS",
+      "id": 11,
       "reason": "Of the optional feature SENSORS: no allowed source states what the module needs of its attributes and structs."
     },
     {
@@ -1009,16 +980,19 @@
     {
       "kind": "feature",
       "path": "Messages.SPKN",
+      "id": 4,
       "reason": "Of the optional features for spoken and audio messages: no allowed source states that the new fields of MessageStruct are fabric-sensitive or not, and a reader of another fabric would see them."
     },
     {
       "kind": "feature",
       "path": "Messages.AUDO",
+      "id": 5,
       "reason": "Of the optional features for spoken and audio messages: no allowed source states that the new fields of MessageStruct are fabric-sensitive or not, and a reader of another fabric would see them."
     },
     {
       "kind": "feature",
       "path": "Messages.MMSG",
+      "id": 6,
       "reason": "Of the optional features for spoken and audio messages: no allowed source states that the new fields of MessageStruct are fabric-sensitive or not, and a reader of another fabric would see them."
     },
     {
@@ -1060,6 +1034,116 @@
       "kind": "field",
       "path": "Messages.PresentMessagesRequest.MessageUri",
       "reason": "Of the optional features for spoken and audio messages: no allowed source states that the new fields of MessageStruct are fabric-sensitive or not, and a reader of another fabric would see them."
+    },
+    {
+      "kind": "field",
+      "path": "MediaPlayback.ContentInfoStruct.ImageUrl",
+      "reason": "The XML marks the field as provisional (media-playback-cluster.xml:230)."
+    },
+    {
+      "kind": "feature",
+      "path": "PowerTopology.CIRC",
+      "id": 4,
+      "reason": "An optional feature that needs a port of the host; no host of the module has a device for it."
+    },
+    {
+      "kind": "attribute",
+      "path": "PowerTopology.ElectricalCircuitNodes",
+      "reason": "Of the optional feature CIRC, which is withheld."
+    },
+    {
+      "kind": "datatype",
+      "path": "PowerTopology.CircuitNodeStruct",
+      "reason": "Of the optional feature CIRC, which is withheld."
+    },
+    {
+      "kind": "feature",
+      "path": "ContentLauncher.CR",
+      "id": 5,
+      "reason": "An optional feature that needs a port of the host; no host of the module has a device for it."
+    },
+    {
+      "kind": "attribute",
+      "path": "ContentLauncher.Movable",
+      "reason": "Of the optional feature CR, which is withheld."
+    },
+    {
+      "kind": "command",
+      "path": "ContentLauncher.ContentReplicationRequest",
+      "reason": "Of the optional feature CR, which is withheld."
+    },
+    {
+      "kind": "command",
+      "path": "ContentLauncher.ContentReplicationResponse",
+      "reason": "Of the optional feature CR, which is withheld."
+    },
+    {
+      "kind": "event",
+      "path": "ContentLauncher.ContentReplication",
+      "reason": "Of the optional feature CR, which is withheld."
+    },
+    {
+      "kind": "datatype",
+      "path": "ContentLauncher.ContentAppInfoStruct",
+      "reason": "Of the optional feature CR, which is withheld."
+    },
+    {
+      "kind": "datatype",
+      "path": "ContentLauncher.LaunchURLInfoStruct",
+      "reason": "Of the optional feature CR, which is withheld."
+    },
+    {
+      "kind": "datatype",
+      "path": "ContentLauncher.ReplicationInfoStruct",
+      "reason": "Of the optional feature CR, which is withheld."
+    },
+    {
+      "kind": "feature",
+      "path": "ContentLauncher.CQ",
+      "id": 6,
+      "reason": "An optional feature that needs a port of the host; no host of the module has a device for it."
+    },
+    {
+      "kind": "feature",
+      "path": "ContentLauncher.PS",
+      "id": 7,
+      "reason": "An optional feature that needs a port of the host; no host of the module has a device for it."
+    },
+    {
+      "kind": "attribute",
+      "path": "ContentLauncher.Presets",
+      "reason": "Of the optional feature PS, which is withheld."
+    },
+    {
+      "kind": "command",
+      "path": "ContentLauncher.PlayPreset",
+      "reason": "Of the optional feature PS, which is withheld."
+    },
+    {
+      "kind": "datatype",
+      "path": "ContentLauncher.ContentPresetStruct",
+      "reason": "Of the optional feature PS, which is withheld."
+    },
+    {
+      "kind": "feature",
+      "path": "AccountLogin.OA",
+      "id": 0,
+      "reason": "An optional feature that needs a port of the host; no host of the module has a device for it."
+    },
+    {
+      "kind": "attribute",
+      "path": "AccountLogin.OAuthLoggedIn",
+      "reason": "Of the optional feature OA, which is withheld."
+    },
+    {
+      "kind": "command",
+      "path": "AccountLogin.GetDeviceAuthUri",
+      "reason": "Of the optional feature OA, which is withheld."
+    },
+    {
+      "kind": "command",
+      "path": "AccountLogin.GetDeviceAuthUriResponse",
+      "reason": "Of the optional feature OA, which is withheld."
     },
     {
       "kind": "revision",
@@ -1134,6 +1218,11 @@
       "zap": "present"
     },
     {
+      "path": "BasicVideoPlayer.ContentControl (server)",
+      "aspect": "conformance",
+      "zap": "O"
+    },
+    {
       "path": "BatteryStorage.DeviceEnergyManagement (server)",
       "aspect": "presence",
       "zap": "M"
@@ -1200,6 +1289,11 @@
     },
     {
       "path": "CastingVideoClient.ContentControl (client)",
+      "aspect": "conformance",
+      "zap": "O"
+    },
+    {
+      "path": "CastingVideoPlayer.ContentControl (server)",
       "aspect": "conformance",
       "zap": "O"
     },
@@ -1779,6 +1873,16 @@
       "zap": "D"
     },
     {
+      "path": "MediaPlayback.ActivateAudioTrack.AudioOutputIndex",
+      "aspect": "quality.nullable",
+      "zap": "false"
+    },
+    {
+      "path": "MediaPlayback.TrackStruct.TrackAttributes",
+      "aspect": "quality.nullable",
+      "zap": "true"
+    },
+    {
       "path": "Messages.MessageComplete",
       "aspect": "access",
       "zap": "R V"
@@ -2167,6 +2271,11 @@
       "path": "ValveConfigurationAndControl",
       "aspect": "revision",
       "zap": "2"
+    },
+    {
+      "path": "VideoRemoteControl.ContentControl (client)",
+      "aspect": "conformance",
+      "zap": "O"
     },
     {
       "path": "WaterHeater.DeviceEnergyManagement (server)",

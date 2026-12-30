@@ -35,20 +35,8 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.CheckFeatures[uint32](t, Definition(p))
-}
-
-// TestConstantsMatchTheDefinitionV1_7 holds the generated constants
-// against the definition and the datatype descriptors.
-func TestConstantsMatchTheDefinitionV1_7(t *testing.T) {
-	t.Parallel()
-	p := versiontest.Of("1.7")
-	spectest.CheckFeatures[Feature](t, Definition(p), FeatureOAuth)
-	for _, f := range []spec.FeatureBit{FeatureOAuth} {
-		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
-			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
-		}
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckFeatures[uint32](t, Definition(p))
 	}
 }
 
@@ -56,26 +44,13 @@ func TestConstantsMatchTheDefinitionV1_7(t *testing.T) {
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.RoundTripCommand(t, Definition(p), CmdGetSetupPin, spec.Request, GetSetupPinRequest{TempAccountIdentifier: "xxxxxxxxxxxxxxxx"})
-	spectest.RoundTripCommand(t, Definition(p), CmdGetSetupPinResponse, spec.Response, GetSetupPinResponse{SetupPin: "x"})
-	spectest.RoundTripCommand(t, Definition(p), CmdLogin, spec.Request, LoginRequest{TempAccountIdentifier: "xxxxxxxxxxxxxxxx", SetupPin: "xxxxxxxx", Node: spectest.Ptr(datatype.NodeID(1))})
-	spectest.RoundTripCommand(t, Definition(p), CmdLogout, spec.Request, LogoutRequest{Node: spectest.Ptr(datatype.NodeID(1))})
-	spectest.RoundTripEvent(t, Definition(p), EventLoggedOut, LoggedOutEvent{Node: spectest.Ptr(datatype.NodeID(1))})
-}
-
-// TestCodecsRoundTripV1_7 encodes a populated value of every generated
-// struct and payload and decodes it back.
-func TestCodecsRoundTripV1_7(t *testing.T) {
-	t.Parallel()
-	p := versiontest.Of("1.7")
-	spectest.RoundTripCommand(t, Definition(p), CmdGetSetupPin, spec.Request, GetSetupPinRequest{TempAccountIdentifier: "xxxxxxxxxxxxxxxx"})
-	spectest.RoundTripCommand(t, Definition(p), CmdGetSetupPinResponse, spec.Response, GetSetupPinResponse{SetupPin: "x"})
-	spectest.RoundTripCommand(t, Definition(p), CmdLogin, spec.Request, LoginRequest{TempAccountIdentifier: "xxxxxxxxxxxxxxxx", SetupPin: "xxxxxxxx", Node: spectest.Ptr(datatype.NodeID(1))})
-	spectest.RoundTripCommand(t, Definition(p), CmdLogout, spec.Request, LogoutRequest{Node: spectest.Ptr(datatype.NodeID(1))})
-	spectest.RoundTripCommand(t, Definition(p), CmdGetDeviceAuthUri, spec.Request, GetDeviceAuthUriRequest{})
-	spectest.RoundTripCommand(t, Definition(p), CmdGetDeviceAuthUriResponse, spec.Response, GetDeviceAuthUriResponse{UserCode: "x", VerificationUri: "x", VerificationUriComplete: spectest.Ptr("x"), ExpiresIn: uint16(1), Interval: uint8(1)})
-	spectest.RoundTripEvent(t, Definition(p), EventLoggedOut, LoggedOutEvent{Node: spectest.Ptr(datatype.NodeID(1))})
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.RoundTripCommand(t, Definition(p), CmdGetSetupPin, spec.Request, GetSetupPinRequest{TempAccountIdentifier: "xxxxxxxxxxxxxxxx"})
+		spectest.RoundTripCommand(t, Definition(p), CmdGetSetupPinResponse, spec.Response, GetSetupPinResponse{SetupPin: "x"})
+		spectest.RoundTripCommand(t, Definition(p), CmdLogin, spec.Request, LoginRequest{TempAccountIdentifier: "xxxxxxxxxxxxxxxx", SetupPin: "xxxxxxxx", Node: spectest.Ptr(datatype.NodeID(1))})
+		spectest.RoundTripCommand(t, Definition(p), CmdLogout, spec.Request, LogoutRequest{Node: spectest.Ptr(datatype.NodeID(1))})
+		spectest.RoundTripEvent(t, Definition(p), EventLoggedOut, LoggedOutEvent{Node: spectest.Ptr(datatype.NodeID(1))})
+	}
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -87,7 +62,6 @@ func TestCloneIsDeep(t *testing.T) {
 		spectest.CheckClone[State],
 		spectest.CheckClone[LoginRequest],
 		spectest.CheckClone[LogoutRequest],
-		spectest.CheckClone[GetDeviceAuthUriResponse],
 		spectest.CheckClone[LoggedOutEvent],
 	} {
 		check(t)
@@ -120,36 +94,11 @@ func TestTypedServer(t *testing.T) {
 		t.Error(err)
 	}
 	_ = s.Get(t.Context())
-	full := Patch{
-		OAuthLoggedIn: new(bool),
+	if got := (Patch{}).AttributeValues(); len(got) != 0 {
+		t.Errorf("an empty patch sets %v", got)
 	}
-	values := full.AttributeValues()
-	// The stored values read back into a State, field by field.
-	var back State
-	back.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := values[id]; return v, ok })
-	// A populated value of every attribute over the wire, decoded by the
-	// definition: the controller's typed read equals the State the
-	// device reads from the same stored values.
-	sample := Patch{
-		OAuthLoggedIn: spectest.Ptr(true),
-	}
-	stored := sample.AttributeValues()
-	var device State
-	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
-	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.7")), stored))
-	spectest.EqualState(t, peer, device)
-	// Each State holds the patch it was read from, so a value
-	// FromAttributeValues reads but does not store fails here.
-	spectest.StateHoldsPatch(t, device, sample)
-	spectest.StateHoldsPatch(t, back, full)
-	if len(absent) != 0 {
-		t.Errorf("StateFrom: %v absent, want none", absent)
-	}
-	if _, absent := StateFrom(nil); len(absent) != 1 {
-		t.Errorf("StateFrom(nil): %v absent, want all 1", absent)
-	}
-	if len(values) != 1 {
-		t.Errorf("a patch of every field sets %d values, want 1", len(values))
+	if _, absent := StateFrom(nil); len(absent) != 0 {
+		t.Errorf("StateFrom(nil): %v absent, want none", absent)
 	}
 	s.OnChanged(func(context.Context, State, contract.Change) {})()
 	if s.MarkChanged(t.Context()) == nil {
@@ -170,21 +119,10 @@ func TestTypedServer(t *testing.T) {
 	if err := s.HandleLogout(func(context.Context, LogoutRequest) (struct{}, error) { return struct{}{}, nil }); err == nil {
 		t.Error("HandleLogout: a command the server does not accept was registered")
 	}
-	if err := s.HandleGetDeviceAuthUri(func(context.Context, GetDeviceAuthUriRequest) (GetDeviceAuthUriResponse, error) {
-		return GetDeviceAuthUriResponse{}, nil
-	}); err == nil {
-		t.Error("HandleGetDeviceAuthUri: a command the server does not accept was registered")
-	}
 	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv}) // no EmitEvent
 	_ = s.RecordLoggedOut(t.Context(), LoggedOutEvent{})                 // not in the empty definition's EventList: refused
 	if err := bare.RecordLoggedOut(t.Context(), LoggedOutEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordLoggedOut on a server without EmitEvent: %v", err)
-	}
-	if decl := (Declare{NoFeatures: true}).ClusterDeclaration(); !decl.HasFeatures || decl.Features != 0 {
-		t.Error("Declare: NoFeatures selects no feature")
-	}
-	if decl := (Declare{NoFeatures: true, Features: 1}).ClusterDeclaration(); decl.Attach == nil || decl.Attach(srv) == nil {
-		t.Error("Declare: NoFeatures beside Features is not refused")
 	}
 	// The declaration: its cluster, its kit form, its veto installed.
 	d := Declare{OnWrite: func(context.Context, State, datatype.AttributeID) error { return nil }}
@@ -207,13 +145,10 @@ func TestTypedServer(t *testing.T) {
 	}
 	all.HandleLogin = func(context.Context, LoginRequest) (struct{}, error) { return struct{}{}, nil }
 	all.HandleLogout = func(context.Context, LogoutRequest) (struct{}, error) { return struct{}{}, nil }
-	all.HandleGetDeviceAuthUri = func(context.Context, GetDeviceAuthUriRequest) (GetDeviceAuthUriResponse, error) {
-		return GetDeviceAuthUriResponse{}, nil
-	}
-	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 4 || decl.Attach(srv) == nil {
+	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 3 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{GetSetupPin: true, Login: true, Logout: true, GetDeviceAuthUri: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 4 || decl.Elements.Commands[0] != CmdGetSetupPin {
+	if decl := (Declare{Commands: Commands{GetSetupPin: true, Login: true, Logout: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 3 || decl.Elements.Commands[0] != CmdGetSetupPin {
 		t.Error("Declare: an optional command not among the elements")
 	}
 	if decl := (Declare{Events: Events{LoggedOut: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 || decl.Elements.Events[0] != EventLoggedOut {

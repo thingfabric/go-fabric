@@ -28,7 +28,23 @@ func playbackValues(st mpdef.State) map[datatype.AttributeID]any {
 		mpdef.AttrAvailableAudioTracks: nullListOr(st.AvailableAudioTracks),
 		mpdef.AttrActiveTextTrack:      nullOr(st.ActiveTextTrack),
 		mpdef.AttrAvailableTextTracks:  nullListOr(st.AvailableTextTracks),
+		mpdef.AttrAvailableCommands:    commandsOrNone(st.AvailableCommands),
+		mpdef.AttrContentInfo:          nullOr(st.ContentInfo),
 	}
+}
+
+// commandsOrNone is *p, or the empty list when p is nil: a host that states no
+// available commands names none. The attribute's null is set through
+// [specserver.Server]'s Set and stays until the host states another value.
+//
+// Mirrors connectedhomeip
+// src/app/clusters/media-playback-server/media-playback-delegate.h:60
+// (HandleGetAvailableCommands) at 043d5633.
+func commandsOrNone(p *[]uint32) []uint32 {
+	if p == nil || *p == nil {
+		return []uint32{}
+	}
+	return *p
 }
 
 // PlaybackConfig carries the construction parameters of a MediaPlayback
@@ -43,7 +59,9 @@ type PlaybackConfig struct {
 	Features mpdef.Feature
 	// Events lists the optional events emitted: EventStateChanged.
 	Events []datatype.EventID
-	// Initial is the state the server starts with.
+	// Initial is the state the server starts with. AvailableCommands and
+	// ContentInfo are served from Matter 1.7 on: without a value they are the
+	// empty list and null.
 	Initial mpdef.State
 }
 

@@ -47,7 +47,8 @@ func (x *extractor) datatypes(c *preview.Cluster, z *zapCluster, ch *preview.Clu
 		d := c.Datatypes[i]
 		if slices.Contains(fresh, n) {
 			for _, m := range n.Kids {
-				if v := x.newMember(c, d, m); v != nil {
+				v := x.newMember(c, d, m)
+				if v != nil && x.withheld("field", c.Name+"."+d.Name+"."+v.Name, true) == nil {
 					d.Fields = append(d.Fields, v)
 				}
 			}

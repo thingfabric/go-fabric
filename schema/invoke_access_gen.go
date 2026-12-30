@@ -345,103 +345,6 @@ var elevatedInvokePrivileges = map[datatype.ClusterID]map[datatype.CommandID]dat
 	},
 }
 
-// fabricScopedInvokePathsV1_7 is [fabricScopedInvokePaths] of Matter 1.7.
-var fabricScopedInvokePathsV1_7 = map[datatype.ClusterID]map[datatype.CommandID]struct{}{
-	0x0004: { // Groups
-		0x00: {}, // AddGroup
-		0x01: {}, // ViewGroup
-		0x02: {}, // GetGroupMembership
-		0x03: {}, // RemoveGroup
-		0x04: {}, // RemoveAllGroups
-		0x05: {}, // AddGroupIfIdentifying
-	},
-	0x001F: { // AccessControl
-		0x00: {}, // ReviewFabricRestrictions
-	},
-	0x002A: { // OtaSoftwareUpdateRequestor
-		0x00: {}, // AnnounceOtaProvider
-	},
-	0x0030: { // GeneralCommissioning
-		0x04: {}, // CommissioningComplete
-	},
-	0x0038: { // TimeSynchronization
-		0x01: {}, // SetTrustedTimeSource
-	},
-	0x003E: { // OperationalCredentials
-		0x07: {}, // UpdateNoc
-		0x09: {}, // UpdateFabricLabel
-		0x0C: {}, // SetVidVerificationStatement
-	},
-	0x003F: { // GroupKeyManagement
-		0x00: {}, // KeySetWrite
-		0x01: {}, // KeySetRead
-		0x03: {}, // KeySetRemove
-		0x04: {}, // KeySetReadAllIndices
-	},
-	0x0046: { // IcdManagement
-		0x00: {}, // RegisterClient
-		0x02: {}, // UnregisterClient
-	},
-	0x0062: { // ScenesManagement
-		0x00: {}, // AddScene
-		0x01: {}, // ViewScene
-		0x02: {}, // RemoveScene
-		0x03: {}, // RemoveAllScenes
-		0x04: {}, // StoreScene
-		0x05: {}, // RecallScene
-		0x06: {}, // GetSceneMembership
-		0x40: {}, // CopyScene
-	},
-	0x0065: { // Groupcast
-		0x00: {}, // JoinGroup
-		0x01: {}, // LeaveGroup
-		0x03: {}, // UpdateGroupKey
-		0x04: {}, // ConfigureAuxiliaryAcl
-		0x05: {}, // GroupcastTesting
-	},
-	0x0097: { // Messages
-		0x00: {}, // PresentMessagesRequest
-		0x01: {}, // CancelMessagesRequest
-	},
-	0x050E: { // AccountLogin
-		0x00: {}, // GetSetupPin
-		0x02: {}, // Login
-		0x03: {}, // Logout
-		0x04: {}, // GetDeviceAuthUri
-	},
-	0x0553: { // WebRtcTransportProvider
-		0x00: {}, // SolicitOffer
-		0x02: {}, // ProvideOffer
-		0x04: {}, // ProvideAnswer
-		0x05: {}, // ProvideIceCandidates
-		0x06: {}, // EndSession
-	},
-	0x0555: { // PushAvStreamTransport
-		0x00: {}, // AllocatePushTransport
-		0x02: {}, // DeallocatePushTransport
-		0x03: {}, // ModifyPushTransport
-		0x04: {}, // SetTransportStatus
-		0x05: {}, // ManuallyTriggerTransport
-		0x06: {}, // FindTransport
-	},
-	0x0801: { // TlsCertificateManagement
-		0x00: {}, // ProvisionRootCertificate
-		0x02: {}, // FindRootCertificate
-		0x04: {}, // LookupRootCertificate
-		0x06: {}, // RemoveRootCertificate
-		0x07: {}, // ClientCsr
-		0x09: {}, // ProvisionClientCertificate
-		0x0A: {}, // FindClientCertificate
-		0x0C: {}, // LookupClientCertificate
-		0x0E: {}, // RemoveClientCertificate
-	},
-	0x0802: { // TlsClientManagement
-		0x00: {}, // ProvisionEndpoint
-		0x02: {}, // FindEndpoint
-		0x04: {}, // RemoveEndpoint
-	},
-}
-
 // elevatedInvokePrivilegesV1_7 is [elevatedInvokePrivileges] of Matter 1.7.
 var elevatedInvokePrivilegesV1_7 = map[datatype.ClusterID]map[datatype.CommandID]datatype.Privilege{
 	0x0003: { // Identify
@@ -593,7 +496,6 @@ var elevatedInvokePrivilegesV1_7 = map[datatype.ClusterID]map[datatype.CommandID
 	0x050E: { // AccountLogin
 		0x00: datatype.PrivilegeAdminister, // GetSetupPin
 		0x02: datatype.PrivilegeAdminister, // Login
-		0x04: datatype.PrivilegeAdminister, // GetDeviceAuthUri
 	},
 	0x050F: { // ContentControl
 		0x00: datatype.PrivilegeManage,     // UpdatePin

@@ -139,6 +139,26 @@ func TestShownDifference(t *testing.T) {
 	}
 }
 
+// TestAddsAbove: a change below an element the overlay adds is fresh, one
+// beside it or below a changed one is not.
+func TestAddsAbove(t *testing.T) {
+	added := zap.Change{Path: "Player.Launcher", Aspect: "presence", Base: "absent"}
+	for _, tc := range []struct {
+		parent zap.Change
+		path   string
+		want   bool
+	}{
+		{added, "Player.Launcher.AP", true},
+		{added, "Player.Launcher", false},
+		{added, "Player.LauncherOther", false},
+		{zap.Change{Path: "Player.Launcher", Aspect: "conformance", Base: "O"}, "Player.Launcher.AP", false},
+	} {
+		if got := addsAbove(tc.parent, zap.Change{Path: tc.path}); got != tc.want {
+			t.Errorf("%s below %+v: %t", tc.path, tc.parent, got)
+		}
+	}
+}
+
 // TestChipDataModelPreviewPins holds the Makefile's list of versions to the
 // overlays, and the overlays to the pinned commit.
 func TestChipDataModelPreviewPins(t *testing.T) {
@@ -254,10 +274,17 @@ func TestChipDataModelPreviewReproducible(t *testing.T) {
 
 // verdict judges a change the XML proposes by the findings before and after
 // it: it stands when it resolves a finding and leaves none. An element of a new
-// cluster has no finding before: it stands when it causes none.
+// cluster, or of one the overlay adds, has no finding before: it stands when it
+// causes none.
 func verdict(ch zap.Change, before, after []Difference, fresh bool) bool {
 	about := func(d Difference) bool { return concerns(ch, d) }
 	return !slices.ContainsFunc(after, about) && (fresh || slices.ContainsFunc(before, about))
+}
+
+// addsAbove reports whether parent adds the element ch's is a part of: the
+// feature of a requirement the device type did not have.
+func addsAbove(parent, ch zap.Change) bool {
+	return parent.Aspect == "presence" && parent.Base == "absent" && strings.HasPrefix(ch.Path, parent.Path+".")
 }
 
 // concerns reports whether a difference is about the aspect a change changes.
@@ -295,7 +322,8 @@ func survey(t *testing.T, in zap.Input, chip *Model) []preview.Rejected {
 		known := len(in.Lists.Rejected)
 		for _, ch := range res.Changes {
 			cluster, _, _ := strings.Cut(ch.Path, ".")
-			fresh := slices.ContainsFunc(res.Overlay.Clusters, func(c *preview.ClusterChange) bool { return c.New && c.Name == cluster })
+			fresh := slices.ContainsFunc(res.Overlay.Clusters, func(c *preview.ClusterChange) bool { return c.New && c.Name == cluster }) ||
+				slices.ContainsFunc(res.Changes, func(parent zap.Change) bool { return addsAbove(parent, ch) })
 			if !verdict(ch, before, after, fresh) {
 				in.Lists.Rejected = append(in.Lists.Rejected, preview.Rejected{Path: ch.Path, Aspect: ch.Aspect, Zap: ch.Zap})
 			}

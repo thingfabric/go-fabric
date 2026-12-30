@@ -19,7 +19,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
-	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
@@ -30,9 +29,8 @@ const (
 
 // Attribute ids.
 const (
-	AttrAvailableEndpoints     datatype.AttributeID = 0x0000 // list[endpoint-no], SET, R V, F
-	AttrActiveEndpoints        datatype.AttributeID = 0x0001 // list[endpoint-no], DYPF, R V, N
-	AttrElectricalCircuitNodes datatype.AttributeID = 0x0002 // list[CircuitNodeStruct], CIRC, RW F VO, N, Matter 1.7
+	AttrAvailableEndpoints datatype.AttributeID = 0x0000 // list[endpoint-no], SET, R V, F
+	AttrActiveEndpoints    datatype.AttributeID = 0x0001 // list[endpoint-no], DYPF, R V, N
 )
 
 // Feature is a PowerTopology FeatureMap bit.
@@ -40,11 +38,10 @@ type Feature uint32
 
 // FeatureMap bits.
 const (
-	FeatureNodeTopology      Feature = 1 << 0 // NODE, O.a
-	FeatureTreeTopology      Feature = 1 << 1 // TREE, O.a
-	FeatureSetTopology       Feature = 1 << 2 // SET, O.a
-	FeatureDynamicPowerFlow  Feature = 1 << 3 // DYPF, [SET]
-	FeatureElectricalCircuit Feature = 1 << 4 // CIRC, O, Matter 1.7
+	FeatureNodeTopology     Feature = 1 << 0 // NODE, O.a
+	FeatureTreeTopology     Feature = 1 << 1 // TREE, O.a
+	FeatureSetTopology      Feature = 1 << 2 // SET, O.a
+	FeatureDynamicPowerFlow Feature = 1 << 3 // DYPF, [SET]
 )
 
 // FeatureMask implements spec.FeatureBit.
@@ -52,73 +49,6 @@ func (f Feature) FeatureMask() uint32 { return uint32(f) }
 
 // FeatureCluster implements spec.FeatureBit: the PowerTopology cluster.
 func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
-
-// CircuitNodeStruct is the CircuitNodeStruct struct.
-type CircuitNodeStruct struct {
-	Node        datatype.NodeID          // 1: node-id, M, Matter 1.7
-	Endpoint    *datatype.EndpointNumber // 2: endpoint-no, O, Matter 1.7
-	Label       *string                  // 3: string, O, max 128, Matter 1.7
-	FabricIndex datatype.FabricIndex     // 254: FabricIndex, M, 1 to 254, Matter 1.7
-}
-
-// EncodeTLV implements spec.Encodable.
-func (v CircuitNodeStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
-	enc.StartStruct(tag)
-	spec.PutUint[datatype.NodeID](enc, tlv.ContextTag(1), v.Node)
-	spec.PutOptional(enc, tlv.ContextTag(2), v.Endpoint, spec.PutUint[datatype.EndpointNumber])
-	spec.PutOptional(enc, tlv.ContextTag(3), v.Label, spec.PutString)
-	spec.PutUint[datatype.FabricIndex](enc, tlv.ContextTag(254), v.FabricIndex)
-	_ = enc.EndContainer()
-}
-
-// DecodeTLV decodes the structure n into v.
-func (v *CircuitNodeStruct) DecodeTLV(n spec.Node) error {
-	return spec.DecodeFields(n, "CircuitNodeStruct",
-		spec.Bind(1, "Node", true, &v.Node, spec.DecodeUint[datatype.NodeID](64)),
-		spec.Bind(2, "Endpoint", false, &v.Endpoint, spec.DecodeOptional(spec.DecodeUint[datatype.EndpointNumber](16))),
-		spec.Bind(3, "Label", false, &v.Label, spec.DecodeOptional(spec.DecodeStringIn(0, 128))),
-		spec.BindFabricIndex(&v.FabricIndex),
-	)
-}
-
-// Clone returns a deep copy of v: every list, octet string, optional
-// field and nested struct of the copy is its own, so a change to the
-// copy does not reach v. A field of type any is copied as it is.
-func (v CircuitNodeStruct) Clone() CircuitNodeStruct {
-	c := v
-	c.Endpoint = func(p *datatype.EndpointNumber) *datatype.EndpointNumber {
-		if p == nil {
-			return nil
-		}
-		x := *p
-		return &x
-	}(v.Endpoint)
-	c.Label = func(p *string) *string {
-		if p == nil {
-			return nil
-		}
-		x := *p
-		return &x
-	}(v.Label)
-	return c
-}
-
-var defCircuitNodeStruct = &spec.Struct{Name: "CircuitNodeStruct", Fields: []spec.Field{
-	{ID: 1, Name: "Node", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 2, Name: "Endpoint", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
-	{ID: 3, Name: "Label", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 128", Max: &spec.Bound{Int: 128}}},
-	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
-}}
-
-// CircuitNodeStructDef describes CircuitNodeStruct in the Matter version of p.
-func CircuitNodeStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, nil, defCircuitNodeStruct)
-}
-
-func decodeAttrElectricalCircuitNodes(n spec.Node) (any, error) {
-	v, err := spec.DecodeListIn(spec.DecodeStruct[CircuitNodeStruct], 0, 50)(n)
-	return spec.List[CircuitNodeStruct](v), err
-}
 
 var definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: 1,
@@ -155,7 +85,9 @@ var definitionV1_7 = &spec.Cluster{
 		{Name: "TREE", Title: "TreeTopology", Bit: 1, Conformance: schema.Conformance{Text: "O.a", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
 		{Name: "SET", Title: "SetTopology", Bit: 2, Conformance: schema.Conformance{Text: "O.a", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
 		{Name: "DYPF", Title: "DynamicPowerFlow", Bit: 3, Conformance: schema.Conformance{Text: "[SET]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "SET"}}}},
-		{Name: "CIRC", Title: "ElectricalCircuit", Bit: 4, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+	},
+	Withheld: []spec.WithheldFeature{
+		{Name: "CIRC", Bit: 4, Reason: "An optional feature that needs a port of the host; no host of the module has a device for it."},
 	},
 	Attributes: []spec.Attribute{
 		{
@@ -173,15 +105,6 @@ var definitionV1_7 = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "max 20", Max: &spec.Bound{Int: 20}},
-		},
-		{
-			ID: AttrElectricalCircuitNodes, Name: "ElectricalCircuitNodes",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CircuitNodeStruct", Kind: spec.KindStruct, Struct: defCircuitNodeStruct}}},
-			Conformance: schema.Conformance{Text: "CIRC", Op: schema.ConfName, Name: "CIRC"},
-			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate, Fabric: spec.FabricScoped},
-			Quality:     spec.Quality{NonVolatile: true},
-			Constraint:  spec.Constraint{Text: "max 50", Max: &spec.Bound{Int: 50}},
-			Decode:      decodeAttrElectricalCircuitNodes,
 		},
 	},
 }

@@ -20,6 +20,7 @@ import (
 	ncdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	ptdef "thingfabric.dev/go-fabric/cluster/spec/powertopology"
 	thermostatmodedef "thingfabric.dev/go-fabric/cluster/spec/thermostatmode"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
@@ -151,11 +152,13 @@ func TestTheNextVersionOnTheWire(t *testing.T) {
 					t.Errorf("EsaState %v, want what the device was declared with", st.EsaState)
 				}
 
-				lacking, there := playbackdef.ClusterID, thermostatmodedef.ClusterID
-				if dv == versiontest.Current {
-					lacking, there = there, lacking
+				if dv == versiontest.Next {
+					// It has every cluster of the version before.
+					checkHostClusters(ctx, t, p, foreign, nil, []datatype.ClusterID{playbackdef.ClusterID, thermostatmodedef.ClusterID})
+					return
 				}
-				checkForeignCluster(ctx, t, p, foreign, lacking, there)
+				lacking := thermostatmodedef.ClusterID
+				checkHostClusters(ctx, t, p, foreign, []datatype.ClusterID{lacking}, []datatype.ClusterID{playbackdef.ClusterID})
 				if _, err := fabrictest.Invoke(ctx, p, foreign, spec.CustomRequest{Cluster: lacking, Command: 0}); err == nil || used {
 					t.Errorf("a command of cluster 0x%04X: %v, the host's server used: %t", lacking, err, used)
 				}
@@ -193,38 +196,49 @@ func checkOnTheWire(ctx context.Context, t *testing.T, p *fabrictest.Pair, ep da
 	}
 }
 
-// checkForeignCluster: of the host's two clusters the endpoint serves the one
-// its node's version has, in the Descriptor's ServerList as in the report,
-// which decides the other one by the version.
-func checkForeignCluster(ctx context.Context, t *testing.T, p *fabrictest.Pair, ep datatype.EndpointNumber, lacking, there datatype.ClusterID) {
+// checkHostClusters: of the host's clusters the endpoint serves those its
+// node's version has, in the Descriptor's ServerList as in the report, which
+// decides the others by the version.
+func checkHostClusters(ctx context.Context, t *testing.T, p *fabrictest.Pair, ep datatype.EndpointNumber, lacking, there []datatype.ClusterID) {
 	t.Helper()
 	values, err := fabrictest.ReadCluster(ctx, p, ep, descriptor.ClusterID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	st, _ := descriptor.StateFrom(values)
-	if slices.Contains(st.ServerList, lacking) || !slices.Contains(st.ServerList, there) {
-		t.Errorf("ServerList %v, want 0x%04X and not 0x%04X", st.ServerList, there, lacking)
+	for _, id := range there {
+		if !slices.Contains(st.ServerList, id) {
+			t.Errorf("ServerList %v, want 0x%04X", st.ServerList, id)
+		}
 	}
 	r := p.Device.Node().Surface()
-	for _, e := range r.Effective.Endpoints {
-		for _, c := range e.Clusters {
-			if c.ID == lacking {
-				t.Errorf("the report has cluster 0x%04X on %q", lacking, e.Key)
+	var decided []datatype.ClusterID
+	for _, d := range r.Decisions {
+		if d.Endpoint == "foreign" && d.Kind == surface.KindCluster && d.Reason.Code == surface.ReasonAbsentAtVersion {
+			decided = append(decided, d.Cluster)
+		}
+	}
+	if !slices.Equal(decided, lacking) {
+		t.Errorf("the version decides the clusters %v, want %v", decided, lacking)
+	}
+	for _, id := range lacking {
+		if slices.Contains(st.ServerList, id) {
+			t.Errorf("ServerList %v, want none of 0x%04X", st.ServerList, id)
+		}
+		for _, e := range r.Effective.Endpoints {
+			for _, c := range e.Clusters {
+				if c.ID == id {
+					t.Errorf("the report has cluster 0x%04X on %q", id, e.Key)
+				}
 			}
 		}
 	}
-	if !slices.ContainsFunc(r.Decisions, func(d surface.Decision) bool {
-		return d.Endpoint == "foreign" && d.Kind == surface.KindCluster && d.Cluster == lacking && d.Reason.Code == surface.ReasonAbsentAtVersion
-	}) {
-		t.Errorf("no decision on cluster 0x%04X: %+v", lacking, r.Decisions)
-	}
 }
 
-// TestAWithheldDeviceTypeAtTheNextVersion: a type the next version is not
-// served with yet is withheld there, in the error and in the node's report,
-// and the node serves the rest.
-func TestAWithheldDeviceTypeAtTheNextVersion(t *testing.T) {
+// TestAWithheldFeatureInTheNodesReport: a device that declares a feature the
+// module withholds at the next version is not added, the node's report has the
+// reason, and the node serves the rest.
+func TestAWithheldFeatureInTheNodesReport(t *testing.T) {
 	t.Parallel()
 	versiontest.NextProfile()
 	ctx := testContext(t)
@@ -233,20 +247,30 @@ func TestAWithheldDeviceTypeAtTheNextVersion(t *testing.T) {
 		Device:     fabrictest.Topology{Bridged: []node.Endpoint{newPlug(t)}},
 		Controller: fabrictest.ControllerOptions{Version: versiontest.Next},
 	})
-	d, err := device.FromSpec(ctx, device.Spec{Type: device.BasicVideoPlayerID, Options: device.Options{
-		Surface: surface.Policies{Version: versiontest.Next}, StableKey: device.StringKey("player"), Name: "player",
-	}})
-	if !errors.Is(err, surface.ErrWithheld) || d == nil {
-		t.Fatalf("FromSpec: %v, %v; want the withheld device", d, err)
+	const circuit = ptdef.Feature(1 << 4)
+	d, err := device.NewElectricalSensor(ctx, device.Options{
+		Surface: surface.Policies{Version: versiontest.Next}, StableKey: device.StringKey("meter"), Name: "meter",
+	}, ptdef.Declare{Features: ptdef.FeatureNodeTopology | circuit})
+	if !errors.Is(err, surface.ErrWithheld) || !errors.Is(err, spec.ErrFeatureWithheld) || d == nil {
+		t.Fatalf("NewElectricalSensor: %v, %v; want the withheld device", d, err)
 	}
 	if err := p.Device.Node().Aggregator().Add(ctx, d); !errors.Is(err, surface.ErrWithheld) {
 		t.Errorf("Add: %v, want ErrWithheld", err)
 	}
 	r := p.Device.Node().Surface()
-	if !slices.ContainsFunc(r.Withheld, func(e surface.Element) bool {
-		return e.Endpoint == "player" && e.Kind == surface.KindDeviceType && e.ID == uint32(device.BasicVideoPlayerID)
-	}) {
+	is := func(e surface.Element) bool {
+		return e.Endpoint == "meter" && e.Kind == surface.KindFeature && e.Cluster == ptdef.ClusterID && e.ID == uint32(circuit)
+	}
+	if !slices.ContainsFunc(r.Withheld, is) {
 		t.Errorf("the report withholds %+v", r.Withheld)
+	}
+	if !slices.ContainsFunc(r.Decisions, func(d surface.Decision) bool {
+		return is(d.Element) && d.Reason.Code == surface.ReasonWithheldAtVersion && d.Reason.Detail != ""
+	}) {
+		t.Errorf("no decision with the reason: %+v", r.Decisions)
+	}
+	if _, ok := p.Device.EndpointOf("meter"); ok {
+		t.Error("the withheld device has an endpoint")
 	}
 }
 
