@@ -254,24 +254,25 @@ reachability-check: no-untracked-go reachability ## regenerate, then fail if the
 	$(GO) test -count=1 -run 'Reachab' ./script/reachability/
 
 .PHONY: surface
-surface: ## regenerate script/surfacecheck/surface.json and summary.md — what a controller sees of the reference daemon
+surface: ## regenerate script/surfacecheck's snapshots — what a controller sees of the reference daemon, per Matter version
 	@# Builds examples/reference-bridge and runs it with --dump-surface: default
 	@# flags, surface policies of its Matter version alone, the node started on a loopback port to
-	@# assemble its topology and stopped again (ADR 0030).
+	@# assemble its topology and stopped again (ADR 0030); surface.json and summary.md at 1.6,
+	@# surface-1.7.json and summary-1.7.md at 1.7.
 	GO=$(GO) $(GO) run ./script/surfacecheck
 
 .PHONY: surface-check
 surface-check: no-untracked-go surface ## regenerate, then fail if the committed surface snapshot moved
-	@git diff --quiet HEAD -- script/surfacecheck/surface.json script/surfacecheck/summary.md || { \
+	@git diff --quiet HEAD -- 'script/surfacecheck/surface*.json' 'script/surfacecheck/summary*.md' || { \
 		echo ""; \
-		echo "The committed surface snapshot is stale: regenerating it changed the file."; \
+		echo "The committed surface snapshot is stale: regenerating it changed the files."; \
 		echo "Run 'make surface', read the diff — it is what a controller sees change — and"; \
 		echo "commit it with the change that moved it."; \
 		echo ""; \
 		git --no-pager diff --stat HEAD -- script/surfacecheck/; \
 		exit 1; \
 	}
-	$(GO) test -count=1 -run TestCommittedSnapshot ./script/surfacecheck/
+	$(GO) test -count=1 ./script/surfacecheck/
 
 .PHONY: testparity
 testparity: ## render notes/parity/matterjs_tests.md from the matter.js test register (no matter.js clone needed)
