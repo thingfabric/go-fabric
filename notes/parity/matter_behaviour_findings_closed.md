@@ -1600,7 +1600,7 @@ Moved here from the open register; text verbatim, the closing note appended.
 
 ## Closed with the matterjs-server pin 9df552b
 
-Moved here from the open register; text verbatim, the closing note appended.
+Moved here from the open register; text verbatim but for the path of a file that is gone, the closing note appended.
 
 - **F-9df552b-1: a camera's signal ahead of the response is refused, matterjs-server holds it.** The controller registers a WebRTC session when the response that names it arrives and adds the missing entry of a re-offered session after the invoke (`controller/camera/provider_sessions.go`, `newSession`, `reOffer`). An Answer that arrives before that is answered NOT_FOUND and reaches the application as a refused signal only; the session stays open without its answer. The order occurs when the camera signals while it still handles the offer, and when the response's datagram is lost and sent again. matterjs-server takes the requestor's hold around the request in both cases (`packages/ws-controller/src/controller/webRtcSessionStreams.ts:300-307`, `newSession`, and `:255-287`, `reOffer`, at `9df552b`). matter.js states the early signal as what its hold is for (`WebRtcTransportRequestorServer.ts:60-101`, `holdUnknownSignals`, at `2fc8945be`). Measured for a new session and a re-offer against the served requestor with an Answer invoked during the ProvideOffer: both NOT_FOUND, the session tracked afterwards. Fix: `newSession` and an untracked `reOffer` take `cluster/camera` `Requestor.HoldUnknownSignals` for the camera around the request, released before any EndSession; the registration at the arrival stays. Tests: the three cases listed as missing in `script/testparity/matterjsserver_register.json` ("relays the camera's answer once the session is registered" and the two of an untracked re-offer).
   **Closed at 9df552b:** `newSession` and a `reOffer` whose session the requestor lacks take the requestor's hold around the request and release it once the session is registered or given up, ahead of the EndSession. Pinned by `controller/camera:TestCameraAnswerBeforeTheResponseParityMatterjsServer` and `controller/camera:TestSignalHoldParityMatterjsServer`.
@@ -1619,7 +1619,7 @@ Moved here from the open register; text verbatim, the closing note appended.
   emitted, also when another goroutine is emitting and a hook of the host blocks
   it: AccessControl (`cluster/core/access_control.go`, `stored`, which holds the
   session's turn, the write hold of endpoint 0 and the write transaction), the
-  energy servers' event queue (`cluster/energy/eventqueue.go`, `emit`, a
+  energy servers' event queue (`emit` of `cluster/energy`, a
   `sync.Cond` that not even the node's stop ends) and BooleanState
   (`cluster/measurement/booleanstate_held.go`, `aroundStore`). A blocked hook then
   holds the requests of every peer to that server, where the wait for a change is
