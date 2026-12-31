@@ -32,7 +32,8 @@ func (*chainSetter) SettleChanges(context.Context) {}
 func (s *chainSetter) SetAttributes(ctx context.Context, patch specserver.Patch) error {
 	s.hold.Lock()
 	defer s.hold.Unlock()
-	if s.sets++; s.broken != nil && s.sets >= s.breaks {
+	s.sets++
+	if s.broken != nil && s.sets >= s.breaks {
 		if err := s.broken(s); err != nil {
 			return err
 		}

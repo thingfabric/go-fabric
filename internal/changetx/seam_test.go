@@ -5,6 +5,7 @@ package changetx_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"reflect"
 	"slices"
@@ -204,7 +205,7 @@ func TestAPortKeepsTheCommandsOwn(t *testing.T) {
 			changetx.Tell(ctx, &c, o, changetx.ChangeView, []datatype.AttributeID{id})
 			synctest.Wait()
 		}
-		refused := fmt.Errorf("refused")
+		refused := errors.New("refused")
 		resume := changetx.Pause(&c)
 		err := changetx.CallPort(t.Context(), &c, func(ctx context.Context) error {
 			tell(ctx, byCommand, 1)
