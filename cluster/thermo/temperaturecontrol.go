@@ -104,7 +104,7 @@ type TemperatureControlServer struct {
 	profile *schema.VersionProfile
 
 	*specserver.Elements
-	cluster.AttributeChanges
+	changes cluster.AttributeChanges
 	// held routes MatterInvoke through [specserver.InvokeHeld] — the response
 	// checked with the server's attributes (the request's model check is
 	// the endpoint dispatcher's, [specserver.CheckRequest]), a
@@ -128,6 +128,15 @@ type TemperatureControlServer struct {
 	setpoint int16
 	level    uint8
 }
+
+// OnAttributeChange implements [contract.AttributeChangeNotifier]
+// (cluster.AttributeChanges.OnAttributeChange).
+func (s *TemperatureControlServer) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
+	return s.changes.OnAttributeChange(cb)
+}
+
+// SettleChanges implements [contract.ChangeSettler].
+func (s *TemperatureControlServer) SettleChanges(ctx context.Context) { s.changes.SettleChanges(ctx) }
 
 // Compile-time assertions.
 var (
@@ -325,7 +334,7 @@ func (s *TemperatureControlServer) invoke(ctx context.Context, _ datatype.Comman
 	// Told after op is released, what the Setter reports from inside the call as
 	// well: a change listener that invokes SetTemperature on this goroutine does
 	// not wait for this command.
-	resume := s.PauseChanges()
+	resume := s.changes.PauseChanges()
 	defer func() { <-s.op; resume() }()
 	if err := s.cfg.Setter.SetTemperature(ctx, req.TargetTemperature, req.TargetTemperatureLevel); err != nil {
 		if errors.Is(err, ErrTemperatureRefused) {
@@ -383,7 +392,7 @@ func (s *TemperatureControlServer) SetSelectedTemperatureLevel(ctx context.Conte
 // store runs set under the lock and tells the change of attr, when it is one,
 // after the data version advanced.
 func (s *TemperatureControlServer) store(ctx context.Context, origin contract.Origin, attr datatype.AttributeID, set func()) {
-	st := s.Lock(&s.mu)
+	st := s.changes.Lock(&s.mu)
 	defer st.Unlock()
 	before := changetx.Snapshot([]datatype.AttributeID{attr}, s.valueLocked)
 	set()

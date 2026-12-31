@@ -135,7 +135,7 @@ type Server struct {
 	profile *schema.VersionProfile
 
 	*specserver.Elements
-	cluster.AttributeChanges
+	changes cluster.AttributeChanges
 	// held routes MatterInvoke through [specserver.InvokeHeld] — the request
 	// admitted and the response checked with the server's attributes, a
 	// host handler ([Server.Handle]) ahead of the server's own logic; events
@@ -167,6 +167,20 @@ type Server struct {
 	// endOrigin is the origin of endTime.
 	endOrigin contract.Origin
 }
+
+// OnAttributeChange implements [contract.AttributeChangeNotifier]
+// (cluster.AttributeChanges.OnAttributeChange).
+func (s *Server) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
+	return s.changes.OnAttributeChange(cb)
+}
+
+// OnAttributeReport implements [contract.AttributeReportNotifier].
+func (s *Server) OnAttributeReport(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
+	return s.changes.OnAttributeReport(cb)
+}
+
+// SettleChanges implements [contract.ChangeSettler].
+func (s *Server) SettleChanges(ctx context.Context) { s.changes.SettleChanges(ctx) }
 
 // Compile-time assertions.
 var (
@@ -457,7 +471,7 @@ var stateAttributes = []datatype.AttributeID{
 // EstimatedEndTime goes to the change listeners with the rest and on the wire
 // through its throttle: at once to or from null or 0 and when it decreases.
 func (s *Server) store(ctx context.Context, origin contract.Origin, change func() error) error {
-	st := s.Lock(&s.mu)
+	st := s.changes.Lock(&s.mu)
 	defer st.Unlock()
 	before, old := changetx.Snapshot(stateAttributes, s.valueLocked), s.endTime
 	if err := change(); err != nil {
@@ -499,7 +513,7 @@ func (s *Server) reportEndTime(ctx context.Context) {
 	s.mu.Lock()
 	origin := s.endOrigin
 	s.mu.Unlock()
-	s.ReportFrom(ctx, origin, sa.AttrEstimatedEndTime)
+	s.changes.ReportFrom(ctx, origin, sa.AttrEstimatedEndTime)
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
@@ -599,7 +613,7 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 // [specserver.InvokeHeld] runs when the host registered no handler.
 func (s *Server) invoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	s.op <- struct{}{}
-	resume := s.PauseChanges()
+	resume := s.changes.PauseChanges()
 	defer func() { <-s.op; resume() }() // a listener may send a command
 	if cmdID == sa.CmdSelectAreas {
 		req, ok := request[sa.SelectAreasRequest](fields)

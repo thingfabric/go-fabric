@@ -524,7 +524,7 @@ func (v variant) validError(e ErrorID) bool {
 // Server implements [contract.ClusterServer] for OperationalState or
 // RvcOperationalState.
 type Server struct {
-	cluster.AttributeChanges
+	changes cluster.AttributeChanges
 
 	v        variant
 	inst     *specserver.Elements
@@ -545,6 +545,20 @@ type Server struct {
 	endpoint    datatype.EndpointNumber
 	mounted     bool // the endpoint is known ([Server.SetEndpoint])
 }
+
+// OnAttributeChange implements [contract.AttributeChangeNotifier]
+// (cluster.AttributeChanges.OnAttributeChange).
+func (s *Server) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
+	return s.changes.OnAttributeChange(cb)
+}
+
+// OnAttributeReport implements [contract.AttributeReportNotifier].
+func (s *Server) OnAttributeReport(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
+	return s.changes.OnAttributeReport(cb)
+}
+
+// SettleChanges implements [contract.ChangeSettler].
+func (s *Server) SettleChanges(ctx context.Context) { s.changes.SettleChanges(ctx) }
 
 // opState is the state the host moves (state.go). It is a value: a change
 // replaces the slice and the pointers, never what they point to.
@@ -793,7 +807,7 @@ func (s *Server) reportCountdown(ctx context.Context) {
 	s.mu.Lock()
 	origin := s.countOrigin
 	s.mu.Unlock()
-	s.ReportFrom(ctx, origin, opdef.AttrCountdownTime)
+	s.changes.ReportFrom(ctx, origin, opdef.AttrCountdownTime)
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].

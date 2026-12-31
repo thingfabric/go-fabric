@@ -69,7 +69,7 @@ import (
 //     [OTARequestorDeviceType].
 type OTASoftwareUpdateRequestor struct {
 	*specserver.Elements
-	cluster.AttributeChanges
+	changes cluster.AttributeChanges
 
 	cfg    OTARequestorConfig
 	clock  clock.Clock
@@ -143,6 +143,15 @@ type OTASoftwareUpdateRequestor struct {
 	// ObserveOTARequestor); nil records nothing.
 	diagSink atomic.Pointer[pairsignal.Sink]
 }
+
+// OnAttributeChange implements [contract.AttributeChangeNotifier]
+// (cluster.AttributeChanges.OnAttributeChange).
+func (r *OTASoftwareUpdateRequestor) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
+	return r.changes.OnAttributeChange(cb)
+}
+
+// SettleChanges implements [contract.ChangeSettler].
+func (r *OTASoftwareUpdateRequestor) SettleChanges(ctx context.Context) { r.changes.SettleChanges(ctx) }
 
 // signal hands e to the ota recorder, stamped with the requestor's
 // clock; never under mu.
@@ -683,7 +692,7 @@ func (r *OTASoftwareUpdateRequestor) MatterWrite(ctx context.Context, attrID dat
 	// change another path made to another fabric's entries since the read
 	// above (a provider removed, a fabric dropped) stands.
 	r.mu.Lock()
-	st := r.Locked(&r.mu)
+	st := r.changes.Locked(&r.mu)
 	r.storeLocked(ctx, st, contract.OriginControllerWrite, otadef.AttrDefaultOtaProviders, func() {
 		others := slices.DeleteFunc(slices.Clone(r.defaults), func(p otadef.ProviderLocation) bool { return p.FabricIndex == fabric })
 		r.defaults = slices.Concat(others, entries)
@@ -884,7 +893,7 @@ func (r *OTASoftwareUpdateRequestor) activeIndexLocked(p otadef.ProviderLocation
 // and the default list.
 func (r *OTASoftwareUpdateRequestor) removeOtaProvider(ctx context.Context, p otadef.ProviderLocation) {
 	r.mu.Lock()
-	st := r.Locked(&r.mu)
+	st := r.changes.Locked(&r.mu)
 	if i := r.activeIndexLocked(p); i >= 0 {
 		r.active = append(r.active[:i], r.active[i+1:]...)
 	}
@@ -969,7 +978,7 @@ func (r *OTASoftwareUpdateRequestor) markActiveOtaProviderNoUpdate(ctx context.C
 // save lands, and the next drop of it saves again even though memory no
 // longer changes.
 func (r *OTASoftwareUpdateRequestor) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
-	st := r.Lock(&r.mu)
+	st := r.changes.Lock(&r.mu)
 	r.storeLocked(ctx, st, contract.OriginUnknown, otadef.AttrDefaultOtaProviders, func() {
 		r.defaults = slices.DeleteFunc(slices.Clone(r.defaults), func(d otadef.ProviderLocation) bool { return d.FabricIndex == fabricIndex })
 	})
@@ -1035,7 +1044,7 @@ func (r *OTASoftwareUpdateRequestor) MatterHeldFabrics() []datatype.FabricIndex 
 // listeners and the event emitter see it.
 func (r *OTASoftwareUpdateRequestor) SetUpdatePossible(ctx context.Context, v bool) {
 	ctx = hostcall.Enter(ctx)
-	st := r.Lock(&r.mu)
+	st := r.changes.Lock(&r.mu)
 	if r.updatePossible == v {
 		st.Unlock()
 		return

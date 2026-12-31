@@ -958,7 +958,7 @@ func (r *OTASoftwareUpdateRequestor) updateProgress(ctx context.Context, downloa
 }
 
 func (r *OTASoftwareUpdateRequestor) setProgress(ctx context.Context, p *uint8) {
-	st := r.Lock(&r.mu)
+	st := r.changes.Lock(&r.mu)
 	defer st.Unlock()
 	r.storeLocked(ctx, st, contract.OriginUnknown, otadef.AttrUpdateStateProgress, func() {
 		r.progress = nil
@@ -1010,7 +1010,7 @@ func (r *OTASoftwareUpdateRequestor) updateState(ctx context.Context, newState o
 	} else if target == nil {
 		panic(fmt.Sprintf("core: OTA requestor: state %d without its target software version", newState))
 	}
-	told := r.Lock(&r.mu)
+	told := r.changes.Lock(&r.mu)
 	previous := r.state
 	transition := newState != previous
 	if transition {

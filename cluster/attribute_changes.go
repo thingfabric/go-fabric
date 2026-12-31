@@ -84,7 +84,38 @@ type AttributeChanges struct {
 type seam = changetx.Changes
 
 // Storing is one hold of the lock that orders a server's stores
-// ([AttributeChanges.Lock]); its methods tell the changes made in it.
+// ([AttributeChanges.Lock], [AttributeChanges.Locked]): the changes stored in it
+// are queued through it, at the place of the store, and told after it. It belongs
+// to the goroutine that took it, and every use after its Unlock panics.
+//
+//	NotifyValues(ctx, origin, values, unstated...)
+//
+// queues one change for every listener: of the attributes in values, with the
+// value each was changed from and to in the form MatterRead answers, and of the
+// attributes unstated names, whose values the server cannot state. values is the
+// callee's from there on; a change of nothing is none.
+//
+//	ChangedValues(ctx, origin, values, unstated...)
+//
+// is NotifyValues for the listeners of OnAttributeChange alone, and
+//
+//	ReportFrom(ctx, origin, attrIDs...)
+//
+// queues a report for the listeners of OnAttributeReport alone: together they tell
+// a quieter attribute, whose report waits for its throttle.
+//
+//	Then(call)
+//
+// queues call behind what the hold queued so far: an event of the change, or a
+// follower. It runs after the hold, maybe on another goroutine, and a panic of it
+// is logged.
+//
+//	Unlock()
+//
+// ends the hold and tells what is queued, unless another goroutine is telling or
+// the changes are paused ([AttributeChanges.PauseChanges]). It releases the lock
+// Lock took; one given to Locked stays its holder's. The caller holds no lock then
+// that a listener's read of the server takes.
 type Storing = changetx.Storing
 
 // Lock takes l, the lock that orders the stores the caller is about to make, and

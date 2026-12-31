@@ -156,7 +156,7 @@ type DimensionServer struct {
 	profile *schema.VersionProfile
 
 	*specserver.Elements
-	cluster.AttributeChanges
+	changes cluster.AttributeChanges
 	// held routes MatterInvoke through [specserver.InvokeHeld] — the request
 	// admitted and the response checked with the server's attributes, a
 	// host handler ([DimensionServer.Handle]) ahead of the server's own
@@ -175,6 +175,20 @@ type DimensionServer struct {
 	limit       cd.RangePercent100thsStruct
 	lastPosDirt time.Time // the last reported Position change
 }
+
+// OnAttributeChange implements [contract.AttributeChangeNotifier]
+// (cluster.AttributeChanges.OnAttributeChange).
+func (s *DimensionServer) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
+	return s.changes.OnAttributeChange(cb)
+}
+
+// OnAttributeReport implements [contract.AttributeReportNotifier].
+func (s *DimensionServer) OnAttributeReport(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
+	return s.changes.OnAttributeReport(cb)
+}
+
+// SettleChanges implements [contract.ChangeSettler].
+func (s *DimensionServer) SettleChanges(ctx context.Context) { s.changes.SettleChanges(ctx) }
 
 // Compile-time assertions.
 var (
@@ -366,7 +380,7 @@ var dimensionState = []datatype.AttributeID{cd.AttrCurrentState, cd.AttrTargetSt
 // listeners are told under ctx, without the command it may have been handed out
 // for.
 func (s *DimensionServer) store(ctx context.Context, origin contract.Origin, change func() (quiet bool, err error)) error {
-	st := s.Lock(&s.mu)
+	st := s.changes.Lock(&s.mu)
 	defer st.Unlock()
 	before := changetx.Snapshot(dimensionState, s.valueLocked)
 	quiet, err := change()

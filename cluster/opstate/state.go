@@ -44,7 +44,7 @@ func (s *Server) held() opState {
 // event is dropped, as alarmbase's SetState drops its Notify.
 func (s *Server) move(ctx context.Context, change func(next *opState) error) error {
 	ctx, origin := changetx.EnterHost(ctx, s)
-	st := s.Lock(&s.mu)
+	st := s.changes.Lock(&s.mu)
 	defer st.Unlock()
 	prev := s.st
 	next := prev

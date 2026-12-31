@@ -113,7 +113,7 @@ const messagesMax = 8
 // fabric could take down another's presented message.
 type Messages struct {
 	*specserver.Elements
-	cluster.AttributeChanges
+	changes cluster.AttributeChanges
 
 	presenter MessagePresenter
 	embedded  contract.DataVersionTracker
@@ -150,6 +150,15 @@ type Messages struct {
 	// profile is the Matter version the server is built at.
 	profile *schema.VersionProfile
 }
+
+// OnAttributeChange implements [contract.AttributeChangeNotifier]
+// (cluster.AttributeChanges.OnAttributeChange).
+func (m *Messages) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
+	return m.changes.OnAttributeChange(cb)
+}
+
+// SettleChanges implements [contract.ChangeSettler].
+func (m *Messages) SettleChanges(ctx context.Context) { m.changes.SettleChanges(ctx) }
 
 // messagesTakeDown is one removal's take-down at the presenter: the
 // flights that hold its ids until each cancel returned.
@@ -723,7 +732,7 @@ func (m *Messages) emitLocked(eventID datatype.EventID, data any) {
 func (m *Messages) unlock(ctx context.Context) {
 	before, evs := m.before, m.pendingEvents
 	m.before, m.pendingEvents = nil, nil
-	st := m.Locked(&m.mu)
+	st := m.changes.Locked(&m.mu)
 	if changed := changetx.Changed(before, m.valueLocked); len(changed) > 0 {
 		m.tracker().Bump()
 		st.NotifyValues(ctx, contract.OriginUnknown, changed)

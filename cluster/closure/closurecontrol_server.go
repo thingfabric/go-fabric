@@ -147,10 +147,10 @@ type ControlServer struct {
 	// profile is the Matter version the server is built at.
 	profile *schema.VersionProfile
 
-	// AttributeChanges tells the bridge which attributes moved, so a
+	// changes tells the bridge which attributes moved, so a
 	// change the drive reports between commands (an arrival, an error)
 	// reaches subscribers for exactly those attributes.
-	cluster.AttributeChanges
+	changes cluster.AttributeChanges
 	// held routes MatterInvoke through [specserver.InvokeHeld] — the request
 	// admitted and the response checked with the server's attributes, a
 	// host handler ([ControlServer.Handle]) ahead of the server's own
@@ -207,6 +207,15 @@ type ControlServer struct {
 	emitter  contract.EventEmitter
 	endpoint datatype.EndpointNumber
 }
+
+// OnAttributeChange implements [contract.AttributeChangeNotifier]
+// (cluster.AttributeChanges.OnAttributeChange).
+func (s *ControlServer) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
+	return s.changes.OnAttributeChange(cb)
+}
+
+// SettleChanges implements [contract.ChangeSettler].
+func (s *ControlServer) SettleChanges(ctx context.Context) { s.changes.SettleChanges(ctx) }
 
 // DerivedFeatures is the feature set the server advertises for cfg: what
 // it serves. Zero selects [PositioningVentilationFeatures]; otherwise
@@ -350,7 +359,7 @@ func (s *ControlServer) valueLocked(attrID datatype.AttributeID) any {
 // as one change of the host, the events change returns behind it. tx is the host
 // set it is a part of (internal/changetx), nil outside one.
 func (s *ControlServer) report(ctx context.Context, tx *changetx.Tx, change func() []pendingEvent) {
-	st := changetx.Or(tx, &s.AttributeChanges).Lock(&s.mu)
+	st := changetx.Or(tx, &s.changes).Lock(&s.mu)
 	defer st.Unlock()
 	before := changetx.Snapshot(controlState, s.valueLocked)
 	events := change()
@@ -363,7 +372,7 @@ func (s *ControlServer) report(ctx context.Context, tx *changetx.Tx, change func
 // record stores what a command did, one change of it, told when
 // [ControlServer.invoke] ends the pause.
 func (s *ControlServer) record(ctx context.Context, change func()) {
-	st := s.Lock(&s.mu)
+	st := s.changes.Lock(&s.mu)
 	defer st.Unlock()
 	before := changetx.Snapshot(controlState, s.valueLocked)
 	change()
@@ -419,7 +428,7 @@ func (s *ControlServer) invoke(ctx context.Context, cmdID datatype.CommandID, fi
 		return specserver.InvokeHeld(ctx, &s.held, closuredef.CmdMoveTo, closuredef.MoveToRequest(req))
 	}
 	s.op <- struct{}{}
-	resume := s.PauseChanges()
+	resume := s.changes.PauseChanges()
 	defer func() { <-s.op; resume() }() // a listener may send a command
 	// [specserver.InvokeHeld] hands over an accepted command only: MoveTo,
 	// Calibrate with CL, and Stop, whose "!IS" conformance withdraws it

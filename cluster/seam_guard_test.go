@@ -137,3 +137,37 @@ func TestEveryNotifierSettles(t *testing.T) {
 		t.Errorf("found %d types with OnAttributeChange, want the servers of the module", n)
 	}
 }
+
+// TestNoServerEmbedsItsChanges: a struct under cluster/ holds a
+// cluster.AttributeChanges in a field and forwards what its callers need. Embedded,
+// it would hand a host Lock, PauseChanges and the methods that tell, with which the
+// host could hold back every change of the server or tell one that is none.
+func TestNoServerEmbedsItsChanges(t *testing.T) {
+	t.Parallel()
+	held := 0
+	for file, f := range sources(t) {
+		ast.Inspect(f, func(n ast.Node) bool {
+			st, ok := n.(*ast.StructType)
+			if !ok {
+				return true
+			}
+			for _, field := range st.Fields.List {
+				typ := field.Type
+				if star, ok := typ.(*ast.StarExpr); ok {
+					typ = star.X
+				}
+				if types.ExprString(typ) != "cluster.AttributeChanges" {
+					continue
+				}
+				held++
+				if len(field.Names) == 0 {
+					t.Errorf("%s: a struct embeds cluster.AttributeChanges: name the field", file)
+				}
+			}
+			return true
+		})
+	}
+	if held < 20 {
+		t.Errorf("found %d fields of cluster.AttributeChanges, want those of the servers", held)
+	}
+}

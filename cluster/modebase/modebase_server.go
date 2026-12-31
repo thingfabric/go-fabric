@@ -615,7 +615,7 @@ type Server struct {
 	// profile is the Matter version the server is built at.
 	profile *schema.VersionProfile
 
-	cluster.AttributeChanges
+	changes cluster.AttributeChanges
 	specserver.SelfHeld
 	k       kind
 	bounds  bounds
@@ -633,6 +633,15 @@ type Server struct {
 	mu      sync.Mutex
 	current uint8
 }
+
+// OnAttributeChange implements [contract.AttributeChangeNotifier]
+// (cluster.AttributeChanges.OnAttributeChange).
+func (s *Server) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
+	return s.changes.OnAttributeChange(cb)
+}
+
+// SettleChanges implements [contract.ChangeSettler].
+func (s *Server) SettleChanges(ctx context.Context) { s.changes.SettleChanges(ctx) }
 
 // modeSource answers the store's reads from the server's own state.
 type modeSource struct{ s *Server }
@@ -1038,7 +1047,7 @@ func (s *Server) changeToModeByCoreTag(ctx context.Context, fields any) (any, er
 // then tells what changed meanwhile: a listener may send a command.
 func (s *Server) command() (done func()) {
 	s.cmd.Lock()
-	resume := s.PauseChanges()
+	resume := s.changes.PauseChanges()
 	return func() {
 		s.cmd.Unlock()
 		resume()
@@ -1196,7 +1205,7 @@ func (s *Server) SetCurrentMode(ctx context.Context, mode uint8) error {
 
 // store makes mode the current one, a change of origin under ctx.
 func (s *Server) store(ctx context.Context, origin contract.Origin, mode uint8) {
-	st := s.Lock(&s.mu)
+	st := s.changes.Lock(&s.mu)
 	defer st.Unlock()
 	if old := s.current; old != mode {
 		s.current = mode

@@ -85,7 +85,7 @@ type EcosystemDirectory interface {
 // answers through [contract.ClusterDescription].
 type EcosystemInformation struct {
 	*specserver.Elements
-	cluster.AttributeChanges
+	changes cluster.AttributeChanges
 
 	dv  contract.DataVersionTracker
 	dir EcosystemDirectory
@@ -97,6 +97,15 @@ type EcosystemInformation struct {
 	// profile is the Matter version the server is built at.
 	profile *schema.VersionProfile
 }
+
+// OnAttributeChange implements [contract.AttributeChangeNotifier]
+// (cluster.AttributeChanges.OnAttributeChange).
+func (e *EcosystemInformation) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
+	return e.changes.OnAttributeChange(cb)
+}
+
+// SettleChanges implements [contract.ChangeSettler].
+func (e *EcosystemInformation) SettleChanges(ctx context.Context) { e.changes.SettleChanges(ctx) }
 
 // Compile-time assertions.
 var (
@@ -148,7 +157,7 @@ func NewEcosystemInformation(cfg EcosystemInformationConfig) (*EcosystemInformat
 // listeners see it.
 func (e *EcosystemInformation) DirectoryChanged(ctx context.Context) {
 	e.dv.Bump()
-	e.NotifyUnstated(hostcall.Enter(ctx), contract.OriginUnknown, ecodef.AttrDeviceDirectory, ecodef.AttrLocationDirectory)
+	e.changes.NotifyUnstated(hostcall.Enter(ctx), contract.OriginUnknown, ecodef.AttrDeviceDirectory, ecodef.AttrLocationDirectory)
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
