@@ -803,7 +803,8 @@ func (s *WindowCoveringServer) simulateLocked(ctx context.Context, c command) {
 //
 // Both stores are told in their place. This call tells them once it let go of
 // op, which a listener's own command takes; a report the device makes meanwhile
-// tells the first one ahead of itself.
+// tells the first one ahead of itself. A report the host makes from inside the
+// Mover's call, on this goroutine, is told there, while op is held.
 func (s *WindowCoveringServer) invokeMover(ctx context.Context, cmdID datatype.CommandID, c command) error {
 	var holds []*cluster.Storing
 	defer func() {

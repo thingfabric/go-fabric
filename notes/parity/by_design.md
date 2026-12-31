@@ -5642,15 +5642,21 @@ values, which the change states. Pinned by `TestCloseCoalescesValues`
 
 ### BD-Matter-Server-ChangeFromAListener — a change made inside a listener is told after the running one
 
-When a `$Changed` observer of matter.js changes state with its own transaction,
-that change is told where this transaction commits, inside the observer: the
-observers behind it in the emission (`packages/general/src/util/Observable.ts:304-409`
-`emit` at 2fc8945be) hear the later change first. A reactor that is `offline` has
-such a transaction (`packages/node/src/behavior/internal/Reactors.ts:304-349`
-`#react`, `packages/node/src/behavior/context/server/LocalActorContext.ts:60-84`
-`act`, both at 2fc8945be); one that writes through the emitter's transaction has its change told
-in a further cycle, after the running one
-(`packages/general/src/transaction/Tx.ts:467-512` `#executeCommitCycle` at 2fc8945be).
+When a `$Changed` observer of matter.js changes state with its own transaction and
+that transaction commits before the observer returns, the change is told inside the
+observer: the observers behind it in the emission
+(`packages/general/src/util/Observable.ts:304-409` `emit` at 2fc8945be) hear the
+later change first. An `offline` reactor has such a transaction
+(`packages/node/src/behavior/internal/Reactors.ts:304-349` `#react`,
+`packages/node/src/behavior/context/server/LocalActorContext.ts:60-84` `act`, both at
+2fc8945be); its commit ends inside the observer unless it stores a persisted field,
+whose store is asynchronous
+(`packages/node/src/behavior/state/managed/Datasource.ts:1424-1470` `commit1`,
+`packages/node/src/storage/server/DatasourceStore.ts:30` `set`, both at 2fc8945be) —
+then the change is told after the running emission, in no fixed place among later
+commits. One that writes through the emitter's transaction has its change told in a
+further cycle, after the running one (`packages/general/src/transaction/Tx.ts:467-512`
+`#executeCommitCycle` at 2fc8945be).
 Here a listener's change always waits for the running one: every listener of a
 server that states its values hears the changes in the order of their stores
 (`internal/outbox`, `internal/changetx`).
