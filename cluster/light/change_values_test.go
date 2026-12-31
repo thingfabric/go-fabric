@@ -5,7 +5,9 @@ package light_test
 
 import (
 	"context"
+	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
@@ -85,3 +87,48 @@ func TestASetInsideAWriterIsTold(t *testing.T) {
 type writerFunc func(ctx context.Context, c ccdef.Color) error
 
 func (f writerFunc) SetColor(ctx context.Context, c ccdef.Color) error { return f(ctx, c) }
+
+// TestCloseLeavesNoTimer: MatterClose drops the reports the quieters hold back
+// with their timers, also while a listener keeps the server's queue, and what
+// waits in the queue arms none that outlives the listener.
+func TestCloseLeavesNoTimer(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		clk := clocktest.New(time.Unix(1000, 0))
+		srv, err := light.New(light.Config{Version: versiontest.Profile(), Features: ccdef.FeatureXy, ManageTransitions: true, Clock: clk})
+		if err != nil {
+			t.Fatal(err)
+		}
+		set := func(x uint16) {
+			if err := srv.SetAttributes(context.Background(), specbase.Values{ccdef.AttrCurrentX: x}); err != nil {
+				t.Error(err)
+			}
+		}
+		set(10) // reported at once
+		set(20) // held back
+		if n := clk.Pending(); n != 1 {
+			t.Fatalf("%d timers before the close, want one", n)
+		}
+		reached, free := make(chan struct{}), make(chan struct{})
+		var once sync.Once
+		srv.OnAttributeChange(func(context.Context, contract.Change) {
+			once.Do(func() {
+				close(reached)
+				<-free
+			})
+		})
+		go set(30)
+		<-reached
+		if err := srv.MatterClose(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if n := clk.Pending(); n != 0 {
+			t.Errorf("%d timers armed after MatterClose, want none", n)
+		}
+		close(free)
+		synctest.Wait()
+		if n := clk.Pending(); n != 0 {
+			t.Errorf("%d timers armed once the listener returned, want none", n)
+		}
+	})
+}

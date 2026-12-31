@@ -219,14 +219,18 @@ func (s *ColorControlServer) report(ctx context.Context, hold *cluster.Storing, 
 	if len(changed) == 0 {
 		return
 	}
+	// Read before the hold takes changed over.
 	var atOnce []datatype.AttributeID
-	hold.ChangedValues(ctx, origin, changed)
+	var quiet []*quietAttribute
 	for i := range changed {
-		q := s.quiet[changed[i].ID]
-		if q == nil {
+		if q := s.quiet[changed[i].ID]; q != nil {
+			quiet = append(quiet, q)
+		} else {
 			atOnce = append(atOnce, changed[i].ID)
-			continue
 		}
+	}
+	hold.ChangedValues(ctx, origin, changed)
+	for _, q := range quiet {
 		hold.Then(func() {
 			q.origin.Store(uint32(origin))
 			q.Changed(ctx, false, false)
@@ -332,12 +336,15 @@ func (s *ColorControlServer) describeSelfReported() []datatype.AttributeID {
 // MatterClose drops its own. The quieters stay usable.
 func (s *ColorControlServer) MatterClose(ctx context.Context) error {
 	s.engine.Close()
-	// Behind the changes that are not told yet, which would arm them again.
-	s.queue(func() {
+	stop := func() {
 		for _, q := range s.quiet {
 			q.Stop()
 		}
-	})
+	}
+	// At once, whatever listener keeps the queue, and behind the changes that are
+	// not told yet, which would arm them again.
+	stop()
+	s.queue(stop)
 	s.tellQueued()
 	return nil
 }
@@ -519,7 +526,33 @@ func (s *ColorControlServer) cropToRange(attr datatype.AttributeID, v float64) f
 // levelcontrol.ColorTemperatureCoupling.
 func (s *ColorControlServer) ReportColorTemperatureNow() {
 	s.engine.ReportNow(ccdef.AttrColorTemperatureMireds)
-	s.tellQueued()
+	s.tellFollowed()
+}
+
+// FollowLevel begins an operation of the LevelControl server that may move the
+// colour temperature: what [ColorControlServer.SyncColorTemperatureWithLevel] and
+// [ColorControlServer.ReportColorTemperatureNow] change waits until done is
+// called, once the operation holds no lock a command of LevelControl takes. Each
+// done is called once. The two tell by themselves outside such an operation.
+func (s *ColorControlServer) FollowLevel() (done func()) {
+	s.following.Add(1)
+	return func() {
+		s.following.Add(-1)
+		s.mu.Lock()
+		writing := s.inflight != nil // as in Set
+		s.mu.Unlock()
+		if !writing {
+			s.tellQueued()
+		}
+	}
+}
+
+// tellFollowed tells what a call of the LevelControl server queued, unless its
+// operation tells it ([ColorControlServer.FollowLevel]).
+func (s *ColorControlServer) tellFollowed() {
+	if s.following.Load() == 0 {
+		s.tellQueued()
+	}
 }
 
 // SyncColorTemperatureWithLevel moves the colour temperature to the value
@@ -531,7 +564,9 @@ func (s *ColorControlServer) ReportColorTemperatureNow() {
 // a level in between linearly; the value applies at once. It implements
 // levelcontrol.ColorTemperatureCoupling.
 func (s *ColorControlServer) SyncColorTemperatureWithLevel(ctx context.Context, level uint8) error {
-	defer s.command()()
+	defer s.tellFollowed() // once cmd is free
+	s.cmd.Lock()
+	defer s.cmd.Unlock()
 	if st := s.state(); st.mode != ColorModeColorTemperature && st.enhancedMode != ColorModeColorTemperature {
 		return nil
 	}

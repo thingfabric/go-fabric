@@ -402,6 +402,9 @@ type ColorControlServer struct {
 	// inflight is the colour an update is pushing to the writers, nil
 	// outside one: a Set of that colour is the device confirming it.
 	inflight *colorState
+	// following counts the operations of the LevelControl server that run
+	// ([ColorControlServer.FollowLevel]).
+	following atomic.Int32
 	// loopEngaged is matter.js's internal colorLoopEngaged
 	// (ColorControlServer.ts:2093 at 2fc8945be): a colour loop moves the
 	// enhanced hue — set once ColorLoopSet started it, cleared when a hue
