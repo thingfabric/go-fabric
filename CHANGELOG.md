@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+### Changed
+
+- `ble/bluez`, `ble/esphome`, `wifi/wpasupplicant`: the nested modules require go-fabric `v0.52.0` (was `v0.51.0`) and are tagged `ble/bluez/v0.52.0`, `ble/esphome/v0.52.0` and `wifi/wpasupplicant/v0.52.0` at this commit; `examples/ble-wifi-light` requires `ble/bluez` and `wifi/wpasupplicant` at `v0.52.0`. What changed in `ble/esphome` and `wifi/wpasupplicant` stands under 0.52.0.
+
 ## [0.52.0] — 2026-12-31
 
 After v0.51.0, a minor release with breaks for every host. A host names the Matter version of its nodes and controllers (ADR 0039): the module serves 1.6 at 1.6.1, complete, and 1.7 as a preview, and an update of the module no longer moves a node to another version. A node at 1.6 states the same version and revisions as with v0.51.0; where its behaviour changed, the entries below say so. A change of a server carries the values it changed, and the changes are told in the order they were stored. Handshakes, queues, caches and downloads have bounds in time and size, a factory reset leaves the Wi-Fi network, and the public variant of a diagnostic report keeps only what is classed as public. A DoorLock gives a user above its capacity no access and spends a disposable user before the lock moves.

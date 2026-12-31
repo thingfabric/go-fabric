@@ -3,9 +3,9 @@ module thingfabric.dev/go-fabric/examples/ble-wifi-light
 go 1.27.5
 
 require (
-	thingfabric.dev/go-fabric v0.51.0
-	thingfabric.dev/go-fabric/ble/bluez v0.51.0
-	thingfabric.dev/go-fabric/wifi/wpasupplicant v0.51.0
+	thingfabric.dev/go-fabric v0.52.0
+	thingfabric.dev/go-fabric/ble/bluez v0.52.0
+	thingfabric.dev/go-fabric/wifi/wpasupplicant v0.52.0
 )
 
 require (
