@@ -119,7 +119,8 @@ type LockOperation struct {
 // Its error becomes a LockOperationError, with the reason of a
 // [LockOperationFailedError] or else Unspecified; the command answers the
 // error's IM status if it carries one, FAILURE otherwise, and an auto-relock
-// is not tried again. Mirrors matter.js handleLockOperation
+// is not tried again. An error says that the lock did not move: a
+// DisposableUser gets its use back. Mirrors matter.js handleLockOperation
 // (DoorLockServer.ts:218-236).
 //
 //nolint:revive // LockOperationHandler mirrors matter.js handleLockOperation.
@@ -173,7 +174,8 @@ type Config struct {
 	// DoorState is the DoorState a DPS lock starts with; nil is null.
 	DoorState *lockdef.DoorStateEnum
 	// The numbers belong to the features USR, PIN, RID, WDSCH, YDSCH and
-	// HDSCH.
+	// HDSCH. A stored user with an index above NumberOfTotalUsersSupported
+	// has no access: GetUser, SetUser and ClearUser refuse its index.
 	NumberOfTotalUsersSupported              uint16
 	NumberOfPinUsersSupported                uint16
 	NumberOfRfidUsersSupported               uint16
@@ -846,12 +848,26 @@ func (s *DoorLockServer) MatterClose(ctx context.Context) error {
 // MatterStart implements [contract.Lifecycle]: a lock whose records the
 // AuthStore no longer holds starts over from its initial ones
 // ([DoorLockServer.renewRecords]). It arms nothing ahead; the work MatterClose
-// ends starts with the command or report that needs it.
+// ends starts with the command or report that needs it. Stored users the lock
+// has no index for are logged as matter.doorlock.users_beyond_capacity: they
+// have no access until NumberOfTotalUsersSupported includes them.
 func (s *DoorLockServer) MatterStart(ctx context.Context) error {
 	err := s.renewRecords(ctx)
 	s.mu.Lock()
 	s.served = true
+	beyond := 0
+	for i := range s.data.Users {
+		if s.beyondCapacity(s.data.Users[i].UserIndex) {
+			beyond++
+		}
+	}
+	endpoint := s.endpoint
 	s.mu.Unlock()
+	if beyond > 0 {
+		supported, _ := s.uint16Attr(lockdef.AttrNumberOfTotalUsersSupported)
+		s.logger().WarnContext(ctx, "matter.doorlock.users_beyond_capacity",
+			slog.Uint64("endpoint", uint64(endpoint)), slog.Int("users", beyond), slog.Uint64("supported", uint64(supported)))
+	}
 	return err
 }
 
@@ -972,7 +988,7 @@ func (s *DoorLockServer) lockCommand(actuation Actuation) specserver.CommandHand
 
 // errRecordsNotSaved marks a lock operation the hardware carried out whose records
 // the AuthStore refused to save. The physical outcome stands: the records
-// keep what the operation did — a DisposableUser stays disabled, the lock
+// keep what the operation did — an ExpiringUser's deadline runs, the lock
 // state is the hardware's — and the auto-relock follows the lock. The
 // command answers FAILURE, as matter.js answers a commit that fails after
 // the hardware moved: it moves the hardware inside the command
@@ -1047,14 +1063,23 @@ func (s *DoorLockServer) actuate(ctx context.Context, actuation Actuation, pinCo
 	if err != nil {
 		return err
 	}
+	disposable := req.spentBy(opType)
+	if disposable {
+		if err := s.spendUser(ctx, opType, req); err != nil {
+			return err
+		}
+	}
 
 	op := LockOperation{Actuation: actuation, Source: lockdef.OperationSourceRemote, UserIndex: req.userIndex()}
 	if err := s.moveHardware(ctx, op); err != nil {
-		s.mu.Lock()
-		s.emitLockOperationErrorLocked(ctx, opType, hardwareFailureReason(err), req)
-		events := s.takeQueueLocked()
-		s.mu.Unlock()
-		s.emit(ctx, events)
+		// The records are saved whether or not the request still lives: a
+		// user the door did not open for keeps its use.
+		_ = s.commitMoved(context.WithoutCancel(ctx), func() { // logged there, and saved by the next commit
+			if disposable {
+				s.setUserStatusLocked(*req.userIndex(), lockdef.UserStatusEnum(req.user.UserStatus))
+			}
+			s.emitLockOperationErrorLocked(ctx, opType, hardwareFailureReason(err), req)
+		})
 		if specserver.CarriesStatus(err) { // a host's contract.StatusError or an im.StatusCodeError
 			return err
 		}
@@ -1067,6 +1092,33 @@ func (s *DoorLockServer) actuate(ctx context.Context, actuation Actuation, pinCo
 	return s.commitMoved(ctx, func() {
 		s.completeOperationLocked(ctx, opType, req)
 	})
+}
+
+// spentBy reports whether an operation of opType uses up the requester: an
+// unlock by a DisposableUser (DoorLockServer.ts:1138-1141).
+func (r requester) spentBy(opType lockdef.LockOperationTypeEnum) bool {
+	return r.user != nil && lockdef.UserTypeEnum(r.user.UserType) == lockdef.UserTypeDisposableUser && opType == lockdef.LockOperationTypeUnlock
+}
+
+// spendUser disables the DisposableUser of req and saves the records before
+// the lock moves, so a process that stops in between has not left the user a
+// second use. Records the AuthStore refuses leave the user enabled and the
+// lock where it is. The change is told once the lock moved
+// ([DoorLockServer.completeOperationLocked]). The caller holds op.
+func (s *DoorLockServer) spendUser(ctx context.Context, opType lockdef.LockOperationTypeEnum, req requester) error {
+	err := s.commit(ctx, func() error {
+		s.setUserStatusLocked(req.user.UserIndex, lockdef.UserStatusOccupiedDisabled)
+		return nil
+	})
+	if err == nil {
+		return nil
+	}
+	s.mu.Lock()
+	s.emitLockOperationErrorLocked(ctx, opType, lockdef.OperationErrorUnspecified, req)
+	events := s.takeQueueLocked()
+	s.mu.Unlock()
+	s.emit(ctx, events)
+	return err
 }
 
 // moveHardware runs one lock operation on the hardware: the configured
@@ -1277,16 +1329,16 @@ func (s *DoorLockServer) completeOperationLocked(ctx context.Context, opType loc
 	if user == nil {
 		return
 	}
-	// An unlock spends a DisposableUser (DoorLockServer.ts:1138-1141).
-	if lockdef.UserTypeEnum(user.UserType) == lockdef.UserTypeDisposableUser && opType == lockdef.LockOperationTypeUnlock {
-		s.disableUserLocked(user.UserIndex)
+	if req.spentBy(opType) { // disabled before the lock moved ([DoorLockServer.spendUser])
+		s.queueUserModifiedLocked(user.UserIndex)
 	}
 	s.armExpiringUserOnFirstUseLocked(ctx, *user)
 }
 
 // identifyPinLocked mirrors matter.js DoorLockServer.ts:1145-1167
 // (#identifyPin): the first PIN credential whose data matches; one no
-// user holds is a wrong code (§ 5.2.4.1, as in CHIP).
+// user holds is a wrong code (§ 5.2.4.1, as in CHIP), and so is one whose
+// user the lock has no index for ([DoorLockServer.beyondCapacity]).
 func (s *DoorLockServer) identifyPinLocked(pinCode []byte) (requester, bool) {
 	for _, c := range s.data.Credentials {
 		if lockdef.CredentialTypeEnum(c.Type) != lockdef.CredentialTypePin || !s.matches(c, pinCode) {
@@ -1297,7 +1349,7 @@ func (s *DoorLockServer) identifyPinLocked(pinCode []byte) (requester, bool) {
 			return anonymous, false
 		}
 		user := s.findUser(owner)
-		if user == nil {
+		if user == nil || s.beyondCapacity(owner) {
 			return anonymous, false
 		}
 		u := cloneUser(*user)

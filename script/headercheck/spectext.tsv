@@ -27,7 +27,7 @@
 AGENTS.md	fbbad5ba53ab	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	0d769c850cc9	0
+CHANGELOG.md	ddc6ac241859	0
 CLA.md	1b9d6c99dcb0	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	c4ad7baa1675	0
@@ -1915,6 +1915,7 @@ cluster/light/set_one_commit_test.go	9fa0d0c2e72f	0
 cluster/light/version_required_test.go	8de2c5a69740	0
 cluster/lock/auth.go	f8e81cd867e4	0
 cluster/lock/credentials.go	603648059e28	0
+cluster/lock/doorlock_access_test.go	a6a76c809e5c	0
 cluster/lock/doorlock_auth_test.go	425fded89f82	0
 cluster/lock/doorlock_commands_test.go	9951380afbcd	0
 cluster/lock/doorlock_face_test.go	6149fc5603ca	0
@@ -1925,11 +1926,11 @@ cluster/lock/doorlock_load_check_test.go	68dc040be45a	0
 cluster/lock/doorlock_owner_test.go	03ab4b0c834b	0
 cluster/lock/doorlock_parity_matterjs_test.go	a00a51ceb710	0
 cluster/lock/doorlock_parity_test.go	6df3011c3fd6	0
-cluster/lock/doorlock_pending_save_test.go	d9e524156de0	0
+cluster/lock/doorlock_pending_save_test.go	e9152128556d	0
 cluster/lock/doorlock_record_source_parity_test.go	7dd5bd40e9a1	0
 cluster/lock/doorlock_renew_records_test.go	c50c9bccd58d	0
-cluster/lock/doorlock_save_failure_test.go	1ed714a08b0d	0
-cluster/lock/doorlock_server.go	148791da8d8d	0
+cluster/lock/doorlock_save_failure_test.go	3e701743d222	0
+cluster/lock/doorlock_server.go	f5fe96038fde	0
 cluster/lock/doorlock_server_events_test.go	0c2fb6f14529	0
 cluster/lock/doorlock_source_operations_test.go	a63bc3322077	0
 cluster/lock/doorlock_spec_parity_matterjs_test.go	0d3347663387	0
@@ -1960,7 +1961,7 @@ cluster/lock/request_gate_test.go	1d5fd4343d71	0
 cluster/lock/schedules.go	279aaab17b0c	0
 cluster/lock/schedules_table_test.go	aac5a9d8c66f	0
 cluster/lock/store_check_test.go	774b5e8e74c1	0
-cluster/lock/users.go	580634ba4c7a	0
+cluster/lock/users.go	dc761b0a3cd0	0
 cluster/lock/version_required_test.go	89f9b68cf50f	0
 cluster/lock/wire_gate_test.go	f5571cd70c7e	0
 cluster/matter_negative_write_parity_test.go	6e68007bf98f	0
@@ -5712,7 +5713,7 @@ node/window_generation_test.go	fc363a5640da	0
 node/window_on_demand_test.go	b2e1b8448d49	0
 node/window_salt_internal_test.go	7316aaea00fd	0
 node/wiring_internal_test.go	c2e3c72ecfff	0
-notes/parity/by_design.md	b553eba3e74d	0
+notes/parity/by_design.md	ebfd5e6e1543	0
 notes/parity/controller_profiles.md	d3e730b6952b	0
 notes/parity/matter/README.md	81a9e082d2d0	0
 notes/parity/matter/dnssd-query-packets.ts	85a62a76c5d9	0

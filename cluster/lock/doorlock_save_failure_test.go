@@ -24,6 +24,12 @@ type failingAuth struct {
 	fail bool
 }
 
+func (a *failingAuth) setFail(v bool) {
+	a.mu.Lock()
+	a.fail = v
+	a.mu.Unlock()
+}
+
 func (a *failingAuth) SaveDoorLockAuth(ctx context.Context, key string, d store.DoorLockAuth) error {
 	a.mu.Lock()
 	fail := a.fail
@@ -34,28 +40,34 @@ func (a *failingAuth) SaveDoorLockAuth(ctx context.Context, key string, d store.
 	return a.memoryAuth.SaveDoorLockAuth(ctx, key, d)
 }
 
+// withExpiringUsers serves ExpiringUserTimeout, so an ExpiringUser's first use
+// sets its deadline: the record an unlock changes after the lock moved.
+func withExpiringUsers(c *lock.Config) {
+	minutes := uint16(5)
+	c.ExpiringUserTimeout = &minutes
+}
+
 // TestUnlockWhoseRecordsAreNotSavedKeepsThePhysicalOutcome: the hardware
 // unlocked, then the AuthStore refused the records. The command answers
 // FAILURE, as matter.js answers a failed commit; the physical outcome
-// stands — the DisposableUser that opened the door stays disabled, and the
+// stands — the ExpiringUser that opened the door keeps its deadline, and the
 // auto-relock locks the door again.
 func TestUnlockWhoseRecordsAreNotSavedKeepsThePhysicalOutcome(t *testing.T) {
 	auth := &failingAuth{memoryAuth: newMemoryAuth()}
 	f := setUpScheduledLock(t, func(c *lock.Config) {
 		autoRelockTime(5)(c)
+		withExpiringUsers(c)
 		c.Auth, c.AuthKey = auth, "lock"
-	}, scheduledUser(lockdef.UserTypeDisposableUser, nil))
-	auth.mu.Lock()
-	auth.fail = true
-	auth.mu.Unlock()
+	}, scheduledUser(lockdef.UserTypeExpiringUser, nil))
+	auth.setFail(true)
 
 	err := f.unlockScheduled()
 	var se *interaction.StatusError
 	if !errors.As(err, &se) || se.Status != contract.StatusFailure {
 		t.Fatalf("unlock with records not saved: %v, want FAILURE", err)
 	}
-	if got := f.userStatus(); got != lockdef.UserStatusOccupiedDisabled {
-		t.Errorf("user status %d: the DisposableUser that opened the door is enabled again", got)
+	if u, _ := f.srv.User(1); u.ExpiringUserExpiresAt == nil {
+		t.Error("the ExpiringUser that opened the door has no deadline")
 	}
 	if got := f.lockStateNow(); got != stateUnlocked {
 		t.Fatalf("lockState %v, want Unlocked: the hardware moved", got)
@@ -69,25 +81,22 @@ func TestUnlockWhoseRecordsAreNotSavedKeepsThePhysicalOutcome(t *testing.T) {
 
 // TestRecordsNotSavedAreSavedByTheNextCommit: records the store refused
 // stay dirty, so the next commit that saves — here a LockDoor that
-// changes no record — writes the disabled DisposableUser, and a restart
-// cannot enable it again.
+// changes no record — writes the ExpiringUser's deadline, and a restart does
+// not start it anew.
 func TestRecordsNotSavedAreSavedByTheNextCommit(t *testing.T) {
 	auth := &failingAuth{memoryAuth: newMemoryAuth()}
 	f := setUpScheduledLock(t, func(c *lock.Config) {
+		withExpiringUsers(c)
 		c.Auth, c.AuthKey = auth, "lock"
-	}, scheduledUser(lockdef.UserTypeDisposableUser, nil))
-	auth.mu.Lock()
-	auth.fail = true
-	auth.mu.Unlock()
+	}, scheduledUser(lockdef.UserTypeExpiringUser, nil))
+	auth.setFail(true)
 	if err := f.unlockScheduled(); err == nil {
 		t.Fatal("unlock with records not saved answered SUCCESS")
 	}
-	auth.mu.Lock()
-	auth.fail = false
-	auth.mu.Unlock()
+	auth.setFail(false)
 	f.must(lockdef.CmdLockDoor, lockdef.LockDoorRequest{})
 	saved, ok, _ := auth.LoadDoorLockAuth(context.Background(), "lock")
-	if !ok || len(saved.Users) == 0 || lockdef.UserStatusEnum(saved.Users[0].UserStatus) != lockdef.UserStatusOccupiedDisabled {
-		t.Errorf("the store holds %+v after the next commit, want the DisposableUser disabled", saved.Users)
+	if !ok || len(saved.Users) == 0 || saved.Users[0].ExpiringUserExpiresAt == nil {
+		t.Errorf("the store holds %+v after the next commit, want the ExpiringUser's deadline", saved.Users)
 	}
 }

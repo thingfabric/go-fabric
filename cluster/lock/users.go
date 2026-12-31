@@ -403,12 +403,35 @@ func (s *DoorLockServer) runExpireUser(ctx context.Context, userIndex uint16, t 
 // user is OccupiedDisabled, reported as a change of no fabric and no
 // source node.
 func (s *DoorLockServer) disableUserLocked(userIndex uint16) {
+	if s.setUserStatusLocked(userIndex, lockdef.UserStatusOccupiedDisabled) {
+		s.queueUserModifiedLocked(userIndex)
+	}
+}
+
+// setUserStatusLocked sets a user's status without telling of it; false when
+// there is no such user.
+func (s *DoorLockServer) setUserStatusLocked(userIndex uint16, status lockdef.UserStatusEnum) bool {
 	user := s.findUser(userIndex)
 	if user == nil {
-		return
+		return false
 	}
-	user.UserStatus = uint8(lockdef.UserStatusOccupiedDisabled)
+	user.UserStatus = uint8(status)
 	s.dirty = true
+	return true
+}
+
+// beyondCapacity reports whether the lock has no index for a user: one above
+// NumberOfTotalUsersSupported, stored before the host lowered it. GetUser,
+// SetUser and ClearUser refuse that index, so the user could not be read,
+// disabled or cleared alone. It asks a lock with users (USR) alone.
+func (s *DoorLockServer) beyondCapacity(userIndex uint16) bool {
+	supported, ok := s.uint16Attr(lockdef.AttrNumberOfTotalUsersSupported)
+	return ok && userIndex > supported
+}
+
+// queueUserModifiedLocked queues LockUserChange for a user the lock itself
+// changed.
+func (s *DoorLockServer) queueUserModifiedLocked(userIndex uint16) {
 	s.queue = append(s.queue, queuedEvent{lockdef.EventLockUserChange, lockdef.LockUserChangeEvent{
 		LockDataType:      lockdef.LockDataTypeUserIndex,
 		DataOperationType: lockdef.DataOperationTypeModify,

@@ -15,8 +15,8 @@ import (
 // TestRecordsNotSavedSurviveTheNextTransaction: records an unlock left
 // unsaved stay pending across a transaction that does not complete — a
 // command its own checks refuse, or one whose own save the store refuses —
-// so the disabled DisposableUser still reaches the store and a restart
-// cannot enable it again.
+// so the ExpiringUser's deadline still reaches the store and a restart does not
+// start it anew.
 func TestRecordsNotSavedSurviveTheNextTransaction(t *testing.T) {
 	refusedClear := func(f *lockFixture) {
 		f.refused(lockdef.CmdClearCredential, lockdef.ClearCredentialRequest{
@@ -47,24 +47,20 @@ func TestRecordsNotSavedSurviveTheNextTransaction(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			auth := &failingAuth{memoryAuth: newMemoryAuth()}
 			f := setUpScheduledLock(t, func(c *lock.Config) {
+				withExpiringUsers(c)
 				c.Auth, c.AuthKey = auth, "lock"
-			}, scheduledUser(lockdef.UserTypeDisposableUser, nil))
-			setFail := func(v bool) {
-				auth.mu.Lock()
-				auth.fail = v
-				auth.mu.Unlock()
-			}
-			setFail(true)
+			}, scheduledUser(lockdef.UserTypeExpiringUser, nil))
+			auth.setFail(true)
 			if err := f.unlockScheduled(); err == nil {
 				t.Fatal("unlock with records not saved answered SUCCESS")
 			}
-			setFail(tc.storeFails)
+			auth.setFail(tc.storeFails)
 			tc.step(f)
-			setFail(false)
+			auth.setFail(false)
 			f.must(lockdef.CmdLockDoor, lockdef.LockDoorRequest{})
 			saved, ok, _ := auth.LoadDoorLockAuth(context.Background(), "lock")
-			if !ok || len(saved.Users) == 0 || lockdef.UserStatusEnum(saved.Users[0].UserStatus) != lockdef.UserStatusOccupiedDisabled {
-				t.Errorf("the store holds ok=%v users=%+v, want the DisposableUser disabled", ok, saved.Users)
+			if !ok || len(saved.Users) == 0 || saved.Users[0].ExpiringUserExpiresAt == nil {
+				t.Errorf("the store holds ok=%v users=%+v, want the ExpiringUser's deadline", ok, saved.Users)
 			}
 		})
 	}
