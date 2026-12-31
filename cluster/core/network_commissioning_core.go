@@ -590,8 +590,9 @@ func (c *netcommCore) clearLastLocked() []datatype.AttributeID {
 // whether each value moved or not; any other attribute when it moved. What the
 // driver's own revert moves is a change of its own, behind it, with an advance
 // of the DataVersion of its own: the server is free while the driver works, and
-// another change may come between. The listeners run once the driver is through,
-// so that none of them keeps the node on the networks of the failed
+// another change may come between. This call tells its changes once the
+// driver is through (another goroutine that is telling may tell the first one
+// earlier), so that no listener keeps the node on the networks of the failed
 // commissioning. connectedhomeip:
 // src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp:997-1019
 // at 043d5633. The node calls it after it rolled the credentials back.

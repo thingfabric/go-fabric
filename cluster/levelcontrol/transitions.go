@@ -81,8 +81,9 @@ type OnOff interface {
 // the level. FollowLevel is called before the operation, and done, once, when the
 // operation let go of its turn: the cluster tells its listeners from there what
 // changed meanwhile, so that such a listener may command the LevelControl server.
-// A cluster without it that tells its listeners from inside the operation leaves
-// them no such command.
+// A cluster without it, such as a host's own [OnOff], that tells its listeners from
+// inside the operation leaves them no such command, and tells a switch-off at the
+// minimum before the level that caused it.
 type LevelFollower interface {
 	FollowLevel() (done func())
 }
