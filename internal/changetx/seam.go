@@ -125,8 +125,18 @@ func changeOf(origin contract.Origin, values []contract.AttributeValue, ids []da
 
 // then queues call: at once, or withheld by tx.
 func (c *Changes) then(tx *Tx, call func()) {
+	call = contained(call)
 	if !tx.withhold(call) {
 		c.queue.Add(call)
+	}
+}
+
+// contained is call with its panic logged, as a listener's is: it runs on
+// whichever goroutine tells, a peer's request or a host's unrelated Set among
+// them, and theirs is not the fault.
+func contained(call func()) func() {
+	return func() {
+		observe.Contain(nil, "cluster.attribute_changes.follower_panic", "attribute_changed", call)
 	}
 }
 
@@ -203,7 +213,8 @@ func (st *Storing) enter(ctx context.Context, origin contract.Origin, view View,
 
 // Then queues call behind what the hold queued so far. It runs after the hold
 // with no lock of the seam held, and may run on another goroutine: one that
-// tells an earlier change already.
+// tells an earlier change already. So a panic of it is logged and goes no
+// further, as a listener's.
 func (st *Storing) Then(call func()) {
 	st.check()
 	st.to.then(st.tx, call)

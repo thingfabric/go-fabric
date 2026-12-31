@@ -146,7 +146,9 @@ func (q *Queue) Deliver(await bool) {
 }
 
 // Await is [Queue.Deliver] with await, and gives up when ctx ends. It waits for
-// a withheld call ahead of it too.
+// a withheld call ahead of it too. A caller that delivers itself delivers until
+// nothing is left that may run, the calls added after its own included, and
+// looks at ctx only while it waits for another goroutine.
 func (q *Queue) Await(ctx context.Context) { q.await(ctx.Done()) }
 
 // await is [Queue.Await] until end is closed; nil never is.

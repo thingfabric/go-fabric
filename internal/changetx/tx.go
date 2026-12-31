@@ -275,7 +275,8 @@ func (t *Tx) Before(key any, fn func()) {
 
 // After runs fn when t closes, after the listeners were told — a quieter
 // attribute's throttle, whose report must follow the change — and outside an
-// open Tx behind the changes queued so far. In a hold, [Storing.Then] does it.
+// open Tx behind the changes queued so far. Its panic is logged and goes no
+// further. In a hold, [Storing.Then] does it.
 func (t *Tx) After(fn func()) {
 	t.mu.Lock()
 	if t.open {
@@ -284,7 +285,7 @@ func (t *Tx) After(fn func()) {
 		return
 	}
 	t.mu.Unlock()
-	t.c.queue.Add(fn)
+	t.c.queue.Add(contained(fn))
 	t.c.queue.Deliver(false)
 }
 
@@ -295,9 +296,10 @@ func (t *Tx) After(fn func()) {
 // and tells it unless another goroutine is telling. Nothing collected tells
 // nobody. A second Close, or one on a [Now] Tx, does nothing.
 //
-// A step that panics does not drop the steps after it: every step runs,
-// and the first panic is raised again once all have. A listener's panic
-// does not get here: it is contained where the change is told.
+// A [Tx.Before] step that panics does not drop the steps after it: every step
+// runs, and the first panic is raised again once all have. The panic of a
+// listener, of [Storing.Then]'s call or of a [Tx.After] function does not get
+// here: it is contained and logged where the call runs.
 func (t *Tx) Close() {
 	t.mu.Lock()
 	if !t.open {
@@ -307,7 +309,7 @@ func (t *Tx) Close() {
 	t.open = false
 	before := t.before
 	for _, fn := range t.after {
-		t.c.queue.AddCall(outbox.Func(fn), &t.batch)
+		t.c.queue.AddCall(outbox.Func(contained(fn)), &t.batch)
 	}
 	t.last, t.before, t.after, t.keys = nil, nil, nil, nil
 	t.mu.Unlock()

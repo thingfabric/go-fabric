@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"sync"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster"
@@ -174,6 +175,30 @@ func TestClosePanicTellsTheRest(t *testing.T) {
 		fmt.Sprintf("change %v [2]", cmd), fmt.Sprintf("report %v [2]", cmd), "throttle",
 	}
 	if got := r.take(); !slices.Equal(got, want) {
+		t.Errorf("told %v, want %v", got, want)
+	}
+}
+
+// TestAFollowersPanicIsContained: a panic of a Then call or of an After function
+// ends there: the goroutine that tells, whose change it need not be, goes on, and
+// so do the changes behind it.
+func TestAFollowersPanicIsContained(t *testing.T) {
+	t.Parallel()
+	var (
+		c  cluster.AttributeChanges
+		mu sync.Mutex
+	)
+	r := listen(&c)
+	st := c.Lock(&mu)
+	st.Then(func() { panic("then") })
+	st.Then(r.note("behind"))
+	st.Unlock()
+	tx := changetx.Begin(context.Background(), &c)
+	tx.After(func() { panic("after") })
+	tx.After(r.note("behind too"))
+	tx.Close()
+	tx.After(func() { panic("after the close") })
+	if got, want := r.take(), []string{"behind", "behind too"}; !slices.Equal(got, want) {
 		t.Errorf("told %v, want %v", got, want)
 	}
 }
