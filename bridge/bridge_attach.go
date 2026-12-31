@@ -96,6 +96,8 @@ type matterSwitchPositionReporter = contract.SwitchPositionSource
 // SetOnFabricRemoved wires the post-RemoveFabric hook, nil-safe. Used by the daemon's
 // WS-event publisher; the operational + subscription manager
 // cleanup runs separately on [core.OperationalCredentials.OnFabricRemoved].
+// The servers' listeners hear what was dropped with the fabric after fn: fn
+// returns soon and does not wait for one of them.
 func (b *Bridge) SetOnFabricRemoved(fn func(fabricIndex datatype.FabricIndex)) {
 	b.mu.Lock()
 	b.onFabricRemoved = fn

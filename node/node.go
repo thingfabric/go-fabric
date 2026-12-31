@@ -1026,10 +1026,10 @@ func (n *Node) fabricLeaving(ctx context.Context, fabricIndex datatype.FabricInd
 // last fabric is gone. A step that panics is logged and the next still runs
 // ([Node.contain]). The Leave event went out in [Node.fabricLeaving].
 //
-// The servers drop their state first, and what they tell under the context of the
-// drop their listeners hear once the fabric's sessions are closed: a listener is
-// the host's code and may take its time, and the sessions of a fabric that is gone
-// do not stay open for it. A server that sets itself as a host does tells at once
+// The servers drop their state first, and no listener of what they tell under the
+// context of the drop holds up the close of the fabric's sessions: it is the host's
+// code and may take its time. A server that is telling already on another goroutine
+// goes on, and one that sets itself as a host does tells at once
 // ([changetx.Postpone]).
 func (n *Node) fabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	if n.reachRec != nil {

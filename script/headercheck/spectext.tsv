@@ -27,7 +27,7 @@
 AGENTS.md	fbbad5ba53ab	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	cd064dd4b9a6	0
+CHANGELOG.md	1d5bea440a80	0
 CLA.md	1b9d6c99dcb0	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	c4ad7baa1675	0
@@ -201,7 +201,7 @@ bridge/boolean_state_unobserved_event_test.go	04b3d0f756c8	0
 bridge/bridge.go	e9dba96955b2	0
 bridge/bridge_advertise.go	a93b4839fa9a	0
 bridge/bridge_assembly.go	67fb15338db1	0
-bridge/bridge_attach.go	82dab4c04608	0
+bridge/bridge_attach.go	16a2834ba51d	0
 bridge/bridge_attach_clusters_concurrency_test.go	a98e29526e7d	0
 bridge/bridge_components_guard_test.go	141493659237	0
 bridge/bridge_diagnostic_events_test.go	da077f3d0f61	0
@@ -5534,7 +5534,7 @@ node/must_new_internal_test.go	29ad2f578850	0
 node/must_new_test.go	29ad2f578850	0
 node/must_server_test.go	e71fda5bb1b2	0
 node/new_goroutines_test.go	2c0d76c2680c	0
-node/node.go	7b39f4c21669	0
+node/node.go	0d8bbe0ae1f7	0
 node/node_label.go	88c41974364d	0
 node/node_label_parity_matterjs_test.go	be8f6f166cc9	0
 node/node_test.go	9174e9d1c16e	0
@@ -5704,7 +5704,7 @@ node/window_generation_test.go	fc363a5640da	0
 node/window_on_demand_test.go	b2e1b8448d49	0
 node/window_salt_internal_test.go	7316aaea00fd	0
 node/wiring_internal_test.go	c2e3c72ecfff	0
-notes/parity/by_design.md	a4989a317c32	0
+notes/parity/by_design.md	53a3c256766f	0
 notes/parity/controller_profiles.md	d3e730b6952b	0
 notes/parity/matter/README.md	81a9e082d2d0	0
 notes/parity/matter/dnssd-query-packets.ts	85a62a76c5d9	0
@@ -5718,7 +5718,7 @@ notes/parity/matter/generate-im-wire-fixtures.ts	afd9020c0b95	0
 notes/parity/matter/generate-modeselect-fixtures.ts	609badb0c35b	0
 notes/parity/matter/generate-session-params-fixtures.ts	485fd29b9718	0
 notes/parity/matter/generate-tlv-wire-fixtures.ts	5b57dc4f7eae	0
-notes/parity/matter_behaviour_findings.md	b45ba8fe2d81	0
+notes/parity/matter_behaviour_findings.md	1264a80b7f70	0
 notes/parity/matter_behaviour_findings_closed.md	9442ef708835	0
 notes/parity/matterjs_tests.md	59e3dc74c497	0
 notes/parity/matterjsserver_tests.md	2126c51b3f58	0

@@ -186,11 +186,16 @@ Found by the port of `packages/node/test` (2026-11-03). Line numbers at `862ad75
   networks and the end of Busy for the open-window commands. The second are the
   listeners of OperationalCredentials' fabric lists, told behind the close of the
   PASE sessions: they hold up the networks and Busy. Some servers still tell inside the
-  drop, before the fabric's sessions close: those that change themselves through
-  `SetAttributes` or `Begin` of a `specserver.Server`, whose context is entered as a
-  host's (`cluster/tls`, `cluster/camera`, AdministratorFabricIndex of
-  `cluster/jointfabric`; by reading only), and a host's own server that tells by other
-  means than `cluster.AttributeChanges`. Fix: tell
+  drop, before the fabric's sessions close, among them those that change themselves
+  through `SetAttributes` or `Begin` of a `specserver.Server`, whose context is entered
+  as a host's (`cluster/tls`, `cluster/camera`, AdministratorFabricIndex of
+  `cluster/jointfabric`; by reading only), those whose drop takes no context
+  (`ThermostatServer.MatterDropFabric`, `cluster/thermo/atomic.go`, and
+  CommissionerControl's), and a host's own server that tells by other means than
+  `cluster.AttributeChanges`. What the bridge itself drops without a context, the
+  window, the scenes and the group port (`emitFabricRemoved`, `bridge/bridge.go`), was
+  not read for its listeners. A server that is telling on another goroutine at that
+  moment goes on and tells the drop with the sessions open; it holds up no close. Fix: tell
   all of them when the rollback is out of flight, as the Breadcrumb. Closing the PASE
   sessions ahead of the hand-on is no candidate without a decision: matter.js deletes
   the fabric before it closes the PASE session, both in `rollback`
