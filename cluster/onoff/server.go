@@ -739,7 +739,9 @@ func (s *Server) offWithEffect(ctx context.Context, st *state, _ any) error {
 //
 // So another operation may switch the device between the recall and the end of
 // this command. A command, a countdown or a scene that did came later, and what
-// it made of OnOff stands: this command then stores nothing. The switch of a
+// it made of OnOff stands: this command then stores nothing, so
+// GlobalSceneControl and OffWaitTime stay as that operation left them. The
+// switch of a
 // level command is not one of them: the recall gives the level the scene's
 // value after it, and the device is to be on at that level.
 func (s *Server) onWithRecallGlobalScene(ctx context.Context, _ any) (any, error) {

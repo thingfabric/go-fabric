@@ -221,11 +221,14 @@ func rootDescriptor(root *endpoint.Endpoint) *mattercore.Descriptor {
 }
 
 // servedACL is the ACL the tree is served under: on our fabric, the
-// administrator is RootNodeID — ourselves — and every node of the fabric
-// may operate the requestor over CASE, the entry matter.js's requestor
-// adds for itself (WebRtcTransportRequestorServer.ts:167-176: Operate, CASE,
-// no subject, the requestor's endpoint and cluster) and node/ adds on the
-// device side (node/webrtc_requestor_acl.go). Another fabric holds nothing.
+// administrator is RootNodeID — ourselves — and the nodes the registry holds
+// may operate the requestor over CASE. The entry is the one matter.js's
+// requestor adds for itself (WebRtcTransportRequestorServer.ts:167-176:
+// Operate, CASE, no subject, the requestor's endpoint and cluster) and node/
+// adds on the device side (node/webrtc_requestor_acl.go), with the known nodes
+// as its subjects: a node the host forgot or decommissioned has its
+// certificate still (BD-Matter-Controller-ServedToKnownNodes). Another fabric
+// holds nothing.
 type servedACL struct {
 	c *Controller
 	s *served
@@ -243,22 +246,43 @@ func (a servedACL) ListACL(_ context.Context, fabricIndex datatype.FabricIndex) 
 		FabricIndex: fabricIndex, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE,
 		Subjects: []uint64{uint64(a.c.fabric.RootNodeID)},
 	}}
+	known := a.c.knownNodes(fabricIndex)
 	operate := func(cluster datatype.ClusterID, ep datatype.EndpointNumber) {
+		if len(known) == 0 {
+			return // an entry without a subject admits every node
+		}
 		entries = append(entries, contract.ACLEntry{
 			FabricIndex: fabricIndex, Privilege: datatype.PrivilegeOperate, AuthMode: datatype.AuthModeCASE,
-			Targets: []contract.ACLTarget{{Cluster: &cluster, Endpoint: &ep}},
+			Subjects: known,
+			Targets:  []contract.ACLTarget{{Cluster: &cluster, Endpoint: &ep}},
 		})
 	}
 	if a.s.requestor != nil {
 		operate(wrdef.ClusterID, CameraControllerEndpoint)
 	}
 	if a.ota {
-		// The requestors of the fabric reach the provider as node/ lets
-		// them (node/ota_provider.go: Operate, CASE, no subject, the
-		// provider's endpoint and cluster).
+		// The provider's entry is that of node/ (node/ota_provider.go:
+		// Operate, CASE, the provider's endpoint and cluster), for the
+		// known nodes.
 		operate(provdef.ClusterID, OTAProviderEndpoint)
 	}
 	return entries, nil
+}
+
+// knownNodes are the node ids of the registry's nodes on fabricIndex, one
+// whose record did not load included.
+func (c *Controller) knownNodes(fabricIndex datatype.FabricIndex) []uint64 {
+	reg := c.registry.Load()
+	if reg == nil {
+		return nil
+	}
+	var ids []uint64
+	for _, n := range reg.Nodes() {
+		if a, ok := n.PeerAddress(); ok && a.FabricIndex == fabricIndex && a.NodeID.IsOperational() {
+			ids = append(ids, uint64(a.NodeID))
+		}
+	}
+	return ids
 }
 
 // cameraPort is the requestor's port: every signal, and every refusal,

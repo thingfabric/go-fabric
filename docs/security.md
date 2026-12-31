@@ -305,9 +305,10 @@ device at all. What such a device still has:
   node's access control list does. The controller administers its nodes under
   its own node id, so a former device has rights at a node where an entry names
   it, names no subject, or names a CASE authenticated tag it has. The
-  controller itself lets every node of the fabric reach the OTA provider and
-  the WebRTC requestor, when it serves them, and nothing else
-  (`controller/serve.go`, `servedACL`).
+  controller itself lets only the nodes its registry holds reach the OTA
+  provider and the WebRTC requestor, when it serves them, so a node that was
+  decommissioned or forgotten is refused there (`controller/serve.go`,
+  `servedACL`).
 - **The epoch keys of its groups.** With them it can read and send the
   messages of those groups. `Controller.Groups().Remove` forgets the group on
   the controller alone; the members keep their keys.

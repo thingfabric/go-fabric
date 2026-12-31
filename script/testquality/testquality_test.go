@@ -116,17 +116,18 @@ var preconditionSkipsLeft = map[string]int{}
 var environmentSkips = map[string]int{
 	// The -short flag, the race detector, a tool not on PATH: a slow or
 	// tool-bound test outside its run.
-	"conformance/load_test.go:TestLoadSubscriptionFanout":                    1,
-	"client/exchange/tracing_test.go:TestSendOffPathAllocs":                  1,
-	"endpoint/sqlitestore/allocation_test.go:TestFullTableIsExhausted":       1,
-	"script/archcheck/aliases_test.go:skipTypeCheckUnderRace":                1,
-	"script/loggercheck/loggercheck_test.go:skipTypeCheckUnderRace":          1,
-	"script/statuscheck/statuscheck_test.go:skipTypeCheckUnderRace":          1,
-	"script/versioncheck/versioncheck_test.go:skipTypeCheckUnderRace":        1,
-	"script/clustergen/custom_test.go:TestHostGeneratesItsDefinitions":       2,
-	"internal/chiptool/workflow_verdict_test.go:stepBash":                    1,
-	"script/clustergen/compile_test.go:TestEveryClusterGeneratesAndCompiles": 2,
-	"script/docscheck/notices_test.go:TestNoticesListEveryLinkedModule":      1,
+	"conformance/load_test.go:TestLoadSubscriptionFanout":                       1,
+	"client/exchange/tracing_test.go:TestSendOffPathAllocs":                     1,
+	"endpoint/sqlitestore/allocation_test.go:TestFullTableIsExhausted":          1,
+	"examples/reference-bridge/observe_test.go:TestObserveNeedsAFileOfItsOwner": 1,
+	"script/archcheck/aliases_test.go:skipTypeCheckUnderRace":                   1,
+	"script/loggercheck/loggercheck_test.go:skipTypeCheckUnderRace":             1,
+	"script/statuscheck/statuscheck_test.go:skipTypeCheckUnderRace":             1,
+	"script/versioncheck/versioncheck_test.go:skipTypeCheckUnderRace":           1,
+	"script/clustergen/custom_test.go:TestHostGeneratesItsDefinitions":          2,
+	"internal/chiptool/workflow_verdict_test.go:stepBash":                       1,
+	"script/clustergen/compile_test.go:TestEveryClusterGeneratesAndCompiles":    2,
+	"script/docscheck/notices_test.go:TestNoticesListEveryLinkedModule":         1,
 
 	// The host's network: multicast, IPv6, the mDNS sockets, its interfaces
 	// and its OS host name.

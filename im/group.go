@@ -71,7 +71,7 @@ type GroupInvokeReport struct {
 // its fabric and group); for any other subject — the zero value above all
 // — nothing runs and the report is Success with Processed false, as for a
 // group invoke none of whose paths passes (connectedhomeip
-// src/app/CommandHandlerImpl.cpp:699-741 at 043d5633).
+// src/app/CommandHandlerImpl.cpp:699-743 at 043d5633).
 //
 // Mirrors matter.js InteractionServer.handleInvokeRequest for a group
 // session and CommandInvokeResponse.process / #processWildcard /
@@ -103,7 +103,7 @@ func HandleGroupInvoke(ctx context.Context, d GroupDispatcher, subject contract.
 	// processed as nothing: no path is judged, nothing runs, and the status
 	// is Success, which no wire carries (a group message is not answered).
 	// connectedhomeip ends a group invoke whose paths all fail with
-	// Success (src/app/CommandHandlerImpl.cpp:699-741 at 043d5633).
+	// Success (src/app/CommandHandlerImpl.cpp:699-743 at 043d5633).
 	if !subject.IsGroup() || len(req.Invokes) == 0 {
 		return GroupInvokeReport{Status: contract.StatusSuccess}
 	}

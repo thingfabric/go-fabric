@@ -38,6 +38,13 @@ type SecretAdopter interface {
 	AdoptSecret(ctx context.Context, key SecretSetting) (value string, ok, adopted bool, err error)
 }
 
+// scrubOwer is a [SecretAdopter] that says whether the scrub after an
+// adoption is still owed ([Store.ScrubOwed]). It decides about one log line,
+// so a wrapper without it loses that line alone.
+type scrubOwer interface {
+	ScrubOwed(ctx context.Context) (bool, error)
+}
+
 // AdoptSecretSetting reads key, a host's secret that a release of the
 // host kept in clear before it declared the key a [SecretSetting]: the
 // upgrade step a host owes such a key, in one form for every host.
@@ -87,9 +94,7 @@ func AdoptSecretSetting(ctx context.Context, st Settings, key SecretSetting, log
 		}
 		logger.WarnContext(ctx, "store: adopted a secret setting kept in clear and sealed it; a clear value of it is refused from now on",
 			"key", key.Name())
-		if s, can := st.(interface {
-			ScrubOwed(ctx context.Context) (bool, error)
-		}); can {
+		if s, can := st.(scrubOwer); can {
 			if owed, err := s.ScrubOwed(ctx); err != nil || owed {
 				logger.WarnContext(ctx, "matter.store.seal_scrub_owed",
 					slog.String("detail", "the adopted secret's former bytes may remain in the database file until a later start scrubs it"),

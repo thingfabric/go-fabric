@@ -1815,7 +1815,7 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 	incomplete = append(incomplete, failed...)
 	// The operational resolver is attached before anything that reaches a
 	// peer: the former subscriptions, an ICD check-in, a CASE initiator.
-	n.attachOperationalResolver()
+	n.attachOperationalResolver() //nolint:contextcheck // the resolver runs for the node's lifetime, not the call's
 	n.reestablishFormerSubscriptions(ctx, work)
 	if n.root.OTARequestor != nil {
 		if err := n.root.OTARequestor.Start(ctx); err != nil {

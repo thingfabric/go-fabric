@@ -3059,9 +3059,10 @@ lower the transport below the URI the requestor accepted; a host that needs
 more raises the idle timeout or supplies its own client.
 
 One download, all its attempts together, takes at most 24 hours
-(`otaMaxDownloadTime`), over BDX as over HTTPS; matter.js bounds none
-(`#handleBdxDownload` `:968-1029` and `#handleHttpsDownload` `:1032-1106` at
-`2fc8945be` have no clock). Then it fails as a transfer that timed out does,
+(`otaMaxDownloadTime`), over BDX as over HTTPS; matter.js bounds the
+total time of neither (`#handleBdxDownload` `:968-1029`, which has the BDX
+client's own timeouts, `:981`, and `#handleHttpsDownload` `:1032-1106` at
+`2fc8945be`). Then it fails as a transfer that timed out does,
 DownloadError with the bytes received and Idle with TimeOut, and the provider
 counts as asked, so the next query goes to another. Reasoning: a sender that
 moves a byte in time keeps every idle window open, and the requestor asks nobody
@@ -3671,7 +3672,9 @@ servers have a queue each, and the queues of an endpoint are taken in one fixed 
 not the server's: the recalled OnOff goes to the device at once and is stored with the
 command at its end, as one change. Reached without a second command, the result is
 matter.js's, an OnLevel applied last included. A command, countdown or scene that switches the
-device in between is the later one and stands; matter.js would let it wait. Chosen because an
+device in between is the later one and stands, and the command then stores nothing:
+GlobalSceneControl and OffWaitTime stay as that operation left them. matter.js would let
+it wait, and either order of the two would store the command's values as well. Chosen because an
 order needs no refusal: both commands are carried out, whichever comes first.
 Pinned by `cluster/levelcontrol/queue_order_test.go`.
 
@@ -8652,7 +8655,7 @@ answered as matter.js answers it.
 
 ### BD-Matter-Read-ACLPerChunk — a read is judged by one listing of the ACL per chunk
 
-matter.js keeps the access levels a request was found to have at a location for the whole request (`accessLevelCache`, `packages/node/src/behavior/context/server/RemoteActorContext.ts:224-245` at `2fc8945be`), so a grant withdrawn during a read that goes out in chunks holds for what is left of it at every location judged before. Here a read, a priming report and a later report keep the entries and the privileges per (endpoint, cluster) as well (`internal/readpass`, asked by `endpoint.TopologyDispatcher.CheckACL`), but the chunker forgets both before it generates the next chunk (`reportchunk.Chunker.ForRead`). By design: how long a chunk is waited for is the peer's to decide, and an ACL change must not wait for it; one listing per chunk costs what the chunk costs. Writes and commands keep nothing, as an earlier part of the same request may have changed the entries. Pinned by `bridge:TestAnACLChangeTakesEffectAtTheNextChunk` and `bridge:TestOneReadListsTheACLOncePerChunk`.
+matter.js keeps the access levels a request was found to have at a location for the whole request (`accessLevelCache`, `packages/node/src/behavior/context/server/RemoteActorContext.ts:224-245` at `2fc8945be`), so a grant withdrawn during a read that goes out in chunks holds for what is left of it at every location judged before. Here a read, a priming report and a later report keep the entries and the privileges per (endpoint, cluster) as well (`internal/readpass`, asked by `endpoint.TopologyDispatcher.CheckACL`), but the chunker of a read and of a priming report forgets both before it generates the next chunk (`reportchunk.Chunker.ForRead`). One list attribute, the events of the read and the report that opened the chunk are judged once, and a later or flushed report is judged once for all its chunks. By design: how long a chunk is waited for is the peer's to decide, and an ACL change must not wait for it; one listing per chunk costs what the chunk costs. Writes and commands keep nothing, as an earlier part of the same request may have changed the entries. Pinned by `bridge:TestAnACLChangeTakesEffectAtTheNextChunk` and `bridge:TestOneReadListsTheACLOncePerChunk`.
 
 ### BD-Matter-Peer-ConnectAfterDisconnectRetries — a connection process started after `Set.Disconnect` retries an attempt that cannot succeed
 
@@ -9817,7 +9820,7 @@ when matter.js bounds the names it collects.
 
 Past the record bound the cache evicts the records of names no operational resolution observes first. One name holds at most 8 SRV, 8 TXT and 4096 PTR records (`client/discovery/name.go`, `makeRoom`). A flood of records that names the observed service or its target is among the observed names and can still replace them within that. Pinned by `client/discovery:TestNames_FloodEvictsUnresolvedNamesFirst`, `TestNames_RecordsPerNameAreBounded` and `TestNames_PointersPerNameAreBounded`.
 
-The log has ten lines a minute of one event about what packets bring, the rest at Debug, where matter.js logs each (`DnssdName.ts:124` at `2fc8945be`, an SRV without a target or port); `client/discovery/log_limit.go`, pinned by `client/discovery:TestNames_LinesAboutPacketsAreBounded`.
+The log has ten lines a minute of one event about what packets bring, the rest at Debug, where matter.js logs it once per name (`DnssdName.ts:121-124` at `2fc8945be`, an SRV without a target or port); `client/discovery/log_limit.go`, pinned by `client/discovery:TestNames_LinesAboutPacketsAreBounded`.
 
 ### BD-Matter-DnssdUnencodableNames — a DNS-SD record whose name or target goes into no query is left out
 
@@ -10351,7 +10354,7 @@ matter.js stamps the accessing fabric's index into a user's `creatorFabricIndex`
 
 ### BD-Matter-DoorLock-SetCredentialAttemptsLimited — a fabric's SetCredential answers about another fabric's codes are limited like wrong codes
 
-matter.js compares the data of a SetCredential with every credential of the type, whichever fabric made it, and answers Duplicate (`packages/node/src/behaviors/door-lock/DoorLockServer.ts:440-442`, `LockAuth.ts:217-225` at `2fc8945be`); connectedhomeip does the same and logs the hit (`src/app/clusters/door-lock-server/DoorLockCluster.cpp:3183-3213` at `043d5633`). Neither counts it: their wrong-code limit is the door's (`DoorLockServer.ts:1175-1190`; `DoorLockCluster.cpp:725-739`). The answers stay, and stay in that order. While the lock holds a credential of the type from another fabric, this module counts the ones that tell something about it: a Duplicate of another fabric's credential, and each request the lock does not hold the data of, unless it stores it at an index the fabric had not set within the time. At WrongCodeEntryLimit the fabric's SetCredential answers FAILURE in the response for UserCodeTemporaryDisableTime, before any comparison. Counting the Duplicates alone would limit the codes found, not the codes tried. The count is each fabric's own and touches no lock operation: with the door's counter, an administrator who enters a code already taken could keep everybody out. Of the two attributes, which an administrator may write, and the host's configured values the stricter apply. Repeats of another fabric's code and the end of the attempts are logged with fabric and node, never the data. Chosen because an administrator of one fabric has no claim to the codes of another's users. Pinned by `cluster/lock/guesses_test.go`.
+matter.js compares the data of a SetCredential with every credential of the type, whichever fabric made it, and answers Duplicate (`packages/node/src/behaviors/door-lock/DoorLockServer.ts:440-442`, `LockAuth.ts:217-225` at `2fc8945be`); connectedhomeip compares the same way for every type but ProgrammingPIN and logs the hit (`src/app/clusters/door-lock-server/DoorLockCluster.cpp:3183-3213` at `043d5633`), after its check of the user index (`:3156-3164`). Neither counts it: their wrong-code limit is the door's (`DoorLockServer.ts:1175-1190`; `DoorLockCluster.cpp:725-739`). The answers stay, and stay in that order. While the lock holds a credential of the type from another fabric, this module counts the ones that tell something about it: a Duplicate of another fabric's credential, and each request the lock does not hold the data of, unless it stores it at an index the fabric had not set within the time. At WrongCodeEntryLimit the fabric's SetCredential answers FAILURE in the response for UserCodeTemporaryDisableTime, before any comparison. Counting the Duplicates alone would limit the codes found, not the codes tried. The count is each fabric's own and touches no lock operation: with the door's counter, an administrator who enters a code already taken could keep everybody out. Of the two attributes, which an administrator may write, and the host's configured values the stricter apply. Repeats of another fabric's code and the end of the attempts are logged with fabric and node, never the data. Chosen because an administrator of one fabric has no claim to the codes of another's users. Pinned by `cluster/lock/guesses_test.go`.
 
 ### BD-Matter-SessionRolloverClose — a secure session is closed 100 000 messages before its counter runs out, on the device after a flush of its subscriptions, and on the controller once its exchanges in flight have ended
 
@@ -11374,6 +11377,10 @@ A status resolution stopped and needed again before its cleanup ran is restarted
 ### BD-Matter-Bridge-AnnounceListsByRead — the announce of a new endpoint lists its attributes by a read, not from the cluster type
 
 The announce of a new endpoint or instance lists the attributes by a read of its servers under a context without the caller's request values (`bridge/bridge.go`, `announceNewEndpoints`, `withoutValues`), and marks the paths that read Success; each subscriber's report is then read again under its own identity and ACL. matter.js lists them from the cluster type without a read: `addCluster` takes the readable, not-changesOmitted attributes of `cluster.type.attributes` and emits `attrsChanged`, with no session or requester (`packages/node/src/node/integration/ProtocolService.ts:290-296` at `db91886c`; `addCluster(backing)` `:261`). The changes-omitted filter sits in the subscription manager here (`im/subscription/manager.go`, `OnAttributeChanged`), so the two sets agree on that point; a readable attribute whose read does not answer Success is announced there and not here (inferred from the two lists, not run). The read-free shape needs a new exported enumerator on `endpoint` and is not taken. Pinned by `bridge:TestAnnounceIgnoresTheReassemblyCallersRequest` and `node:TestReplaceUnderARefusingRequestAnnounces`. Reason: no caller's request decides the announced set any more, and every reassembly without a request announces what it announced before.
+
+### BD-Matter-Controller-ServedToKnownNodes — the controller's own endpoints answer the nodes its registry holds, not every node of the fabric
+
+matter.js gives the OTA provider and the WebRTC requestor an access control entry without a subject, so every node of the fabric may use them (`packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:127-138`, `packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts:167-176` at `2fc8945be`). The entry of a controller here names the operational nodes of its registry, read when the list is asked for, and is left out while there are none, because an entry without a subject admits everyone (`controller/serve.go`, `servedACL`, `Controller.knownNodes`). A device node's own provider and requestor (`node/`) keep matter.js's entry. Consequence: a node another controller of the fabric commissioned gets no update from this one until the host has it in its registry. Reason: no operational certificate is revoked in Matter, so a node that was decommissioned or forgotten can still open a session, and the registry is what the controller knows of who belongs to it. Pinned by `controller:TestServedClustersAreForKnownNodes`.
 
 ### BD-Matter-Controller-LeaveLiveAtArrival — a Leave counts only when the subscription was active as its report arrived and is active when the reaction runs
 

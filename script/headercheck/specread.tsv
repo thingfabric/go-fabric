@@ -2290,7 +2290,6 @@ diagreport/reachability.go	dcca4779e17e2a48
 diagreport/reachability.go	e68903f37b12214c
 diagreport/reachability.go	f4a89a81e1bf8c7a
 diagreport/redact.go	e1cbb939f4181e69
-diagreport/redact_ota.go	03eb6bc38222683f
 diagreport/report.go	0f20dbfafb2a5937
 diagreport/report.go	17c0a7936b114444
 diagreport/report.go	406da73be46376ab

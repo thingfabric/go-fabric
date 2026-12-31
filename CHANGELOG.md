@@ -233,6 +233,11 @@ A host names the Matter version of its nodes and controllers (ADR 0039). The mod
 - DoorLock: the answers of `SetCredential` that tell a fabric something about the codes of another one are limited. A fabric that reached `WrongCodeEntryLimit` with them gets `FAILURE` for `UserCodeTemporaryDisableTime`; lock, unlock and the other fabrics are not affected, and the first setting of each index in that time does not count. `Duplicate` itself is answered as before (`BD-Matter-DoorLock-SetCredentialAttemptsLimited`).
 - WebRTCTransportProvider: a `ProvideOffer` for a running session passes the checks of a first offer: the privacy modes, StreamUsagePriorities, the stream ids, whether the camera can provide the usage, and a `turns:` or `stuns:` server against UTCTime.
 - JointFabricDatastore: the memberships, bindings and ACL entries are bounded per node (256, 192 and 64; before, the ACL bound held for the whole list) for commands and refreshes alike, and an endpoint a node no longer lists takes its entries with it. A refresh beyond a bound changes nothing. A stored datastore beyond the bounds loads and is cut to them.
+- **The events of a vendor cluster are read at the access its definition states.** An event that needs more than View answers UNSUPPORTED_ACCESS without it, and a fabric-sensitive event goes to its own fabric alone. Before, both were readable with View by every fabric. A server that describes itself by hand sets `EventAccess` (`BD-Matter-Event-AccessAtEmit`).
+- **Closing a client session does not wait for a TCP connection that takes nothing.** The CloseSession has 500 ms; a leaving fabric's client peers are closed beside each other within 2.5 s in all (`docs/guides/limits.md`).
+- Of several DataVersionFilters for one cluster the last counts, as in matter.js; it was the first.
+- A command of DoorLock or ClosureControl that waits behind a running one gives up when its request ends, and moves nothing afterwards.
+- **A controller's own OTA provider and WebRTC requestor answer the nodes its registry holds.** They answered every node of the fabric, one that was decommissioned or forgotten included. A node another controller commissioned gets no update from this one until it is in the registry (`BD-Matter-Controller-ServedToKnownNodes`).
 
 ### Preview
 
@@ -270,6 +275,9 @@ Matter 1.7. A node at 1.6 is not affected by any of it.
 - `diagreport`: `Finding.Identifiers` (JSON `identifiers`), the identifiers a probe's evidence names, each an `Identifier` with its `IdentifierKind`: `IdentifierInstance`, `IdentifierHost`, `IdentifierInterface`, `IdentifierAddress`, `IdentifierNode`. The public variant hashes them, and with them every text that names them.
 - `softwareupdate.ImagesConfig.MaxTotalSize` (0: `softwareupdate.DefaultMaxTotalSize`, 1 GiB; negative: no bound) and `softwareupdate.Images.Trim`: the total size of the stored OTA images.
 - `thermo.ErrInCommand`: the refusal of `SetPresets`, `SetActivePresetHandle`, `ActivatePreset`, `SetAbsoluteSetpointLimit`, a `Set` with one of the two preset attributes, a write and a command that a host sends a thermostat from inside the call the server makes to its `Sink`, `SchedulePort`, `PresetStore` or `SuggestionStore`. They wait for the write or command that waits for that call; before, neither returned.
+- `contract.ClusterDescription.EventAccess` (`contract.EventAccess`): a server states the read privilege of an event and whether it is fabric-sensitive; a server built on a definition (`cluster/specserver`) states its definition's. It can only raise the model's access. `im.EventRecord` and `im.EventReport` carry it (`Access`), and `im.EventAccessProvider` is the optional interface of an event path checker that answers it.
+- `node.ICDConfig.MaximumStayActiveDuration` and `core.ICDManagementConfig.MaximumStayActiveDuration` bound how long a StayActiveRequest keeps an ICD active. Zero is no maximum, as matter.js; a maximum is at least 30 s.
+- `energy.ErrInCommand`: the refusal of `SetOptOutState`, a `Set` with `OptOutState` and a DeviceEnergyManagement command that a host sends from inside a `DemManager` hook. They wait for the operation that waits for the hook; before, neither returned.
 
 ### Fixed
 
@@ -304,6 +312,7 @@ Matter 1.7. A node at 1.6 is not affected by any of it.
 - JointFabricDatastore: `RemoveNode` removes every entry of the node, its key set entries included, so a group key set changed later is not sent to it.
 - PushAVStreamTransport: a transport allocated with an `ExpiryTime` is deallocated after a restart too, that many seconds after it.
 - The ports `ProviderPort` and `PushTransportPort` say what a camera's host ends when a privacy mode goes on, and `ContentControlScreenTime` that the port judges the PIN of `AddBonusTime`, and how it learns whether the caller has Manage.
+- A panic of host code in a timer of a cluster server (OnOff, LevelControl, WindowCovering, transitions, energy, thermostat, sensing, switch, time synchronisation, group keys, Groupcast, Wi-Fi, Thread border router, push transport) or in the network watch is recovered and logged with its stack; it ended the process. An OnOff Sink that panics at the end of a countdown is taken as one that refuses.
 
 ### Documentation
 
