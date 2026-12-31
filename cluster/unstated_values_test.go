@@ -20,9 +20,6 @@ import (
 // and ChangedValues instead; its entry falls with each call it converts, in
 // the same commit, and none is added.
 var tellsNoValues = map[string]int{
-	"closure/closurecontrol_events.go":         2,
-	"closure/closurecontrol_server.go":         6,
-	"closure/closuredimension_server.go":       2,
 	"core/access_control.go":                   1,
 	"core/access_control_local.go":             1,
 	"core/basic_information.go":                2,
@@ -50,9 +47,6 @@ var tellsNoValues = map[string]int{
 	"light/colorcontrol_server.go":             2,
 	"light/colorcontrol_transitions.go":        1,
 	"light/colorcontrol_typed.go":              1,
-	"modebase/modebase_server.go":              1,
-	"opstate/state.go":                         2,
-	"servicearea/servicearea.go":               2,
 	"thermo/atomic.go":                         2,
 	"thermo/events.go":                         1,
 	"thermo/presets.go":                        3,

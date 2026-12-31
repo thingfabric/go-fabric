@@ -44,16 +44,11 @@ var notStated = map[string]map[datatype.AttributeID]struct {
 	reason string
 }{
 	"*camera.Chime":                    {0x0001: {noOld, withSource}, 0x0002: {noOld, withSource}},
-	"*closure.ControlServer":           {0x0001: {noValue, notYet}, 0x0002: {noValue, notYet}},
-	"*closure.DimensionServer":         {0x0005: {noValue, notYet}, 0x0006: {noValue, notYet}},
 	"*core.Binding":                    {0x0000: {noValue, notYet}},
 	"*levelcontrol.Server":             {0x0000: {noValue, notYet}, 0x0011: {noValue, notYet}, 0x4000: {noValue, notYet}},
 	"*light.ColorControlServer":        {0x0003: {noValue, notYet}, 0x000F: {noValue, notYet}},
-	"*modebase.Server":                 {0x0001: {noValue, notYet}},
-	"*opstate.Server":                  {0x0000: {noValue, notYet}, 0x0001: {noValue, notYet}, 0x0002: {noValue, notYet}, 0x0004: {noValue, notYet}, 0x0005: {noValue, notYet}},
 	"*sensing.AmbientContext":          {0x0008: {noValue, "SimultaneousDetectionLimit is the Source's, reported with MarkChanged"}, 0x0009: {noOld, withSource}},
 	"*sensing.Occupancy":               {0x0000: {noOld, withSource}, 0x0003: {noOld, withSource}},
-	"*servicearea.Server":              {0x0002: {noValue, notYet}, 0x0003: {noValue, notYet}, 0x0004: {noValue, notYet}},
 	"*switchserver.Server":             {0x0001: {noValue, "CurrentPosition is the Source's, reported with MarkChanged"}},
 	"*thermo.TemperatureControlServer": {0x0000: {noValue, notYet}},
 	"*thermo.ThermostatServer":         {0x0012: {noValue, notYet}, 0x001C: {noValue, notYet}, 0x004E: {noValue, notYet}, 0x0050: {noValue, notYet}},

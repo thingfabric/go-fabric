@@ -43,7 +43,6 @@ func sources(t *testing.T) map[string]*ast.File {
 // its close on, as "file: function", with who closes it.
 var closedElsewhere = map[string]string{
 	"energy/devicemanagement.go: begin":  "the returned function commits it; each caller defers it",
-	"opstate/state.go: report":           "it closes it before the event that follows the change, with no foreign call between",
 	"specserver/tx.go: Begin":            "the public form; its callers are held to the same rule",
 	"energy/evse.go: lock":               "unlock commits it, once per lock",
 	"energy/waterheater.go: EndBoost":    "tell, deferred, commits it",

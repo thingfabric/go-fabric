@@ -75,6 +75,11 @@ var chains = map[string]func(t *testing.T) (srv paritytest.ChainServer, act func
 		m.srv = chainCover(t, m)
 		return everyCoverWay(t, m.srv)
 	},
+	"opstate.Server":          chainOperationalState,
+	"modebase.Server":         chainMode,
+	"servicearea.Server":      chainServiceArea,
+	"closure.ControlServer":   chainClosureControl,
+	"closure.DimensionServer": chainClosureDimension,
 }
 
 // balkyMover refuses every other movement, and reports a position from inside

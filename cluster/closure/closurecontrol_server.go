@@ -44,7 +44,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/hostcall"
-	"thingfabric.dev/go-fabric/internal/moved"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -312,30 +311,65 @@ func (s *ControlServer) MatterRead(ctx context.Context, attrID datatype.Attribut
 	if v, ok := s.inst.ReadGlobal(attrID); ok {
 		return v, true
 	}
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-
-	switch attrID {
-	case closuredef.AttrMainState:
-		return uint8(s.mainState), true
-	case closuredef.AttrCurrentErrorList:
-		// A copy: the caller must not be able to mutate cluster state
-		// through a value it read.
-		out := make([]closuredef.ClosureErrorEnum, len(s.errorList))
-		copy(out, s.errorList)
-		return out, true
-	case closuredef.AttrOverallCurrentState:
-		return s.currentStateLocked(), true
-	case closuredef.AttrOverallTargetState:
-		return s.targetStateLocked(), true
-	case closuredef.AttrLatchControlModes:
+	if attrID == closuredef.AttrLatchControlModes {
 		if !s.has(closuredef.FeatureMotionLatching) {
 			return nil, false
 		}
 		return uint8(s.latchModes), true
-	default:
+	}
+	if !slices.Contains(controlState, attrID) {
 		return nil, false
 	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.valueLocked(attrID), true
+}
+
+// controlState are the attributes the device's reports and the commands change.
+var controlState = []datatype.AttributeID{
+	closuredef.AttrMainState, closuredef.AttrCurrentErrorList, closuredef.AttrOverallCurrentState, closuredef.AttrOverallTargetState,
+}
+
+// valueLocked is what a read answers for attrID, one of [controlState]: a copy,
+// so the caller cannot change the server's state through it. Caller holds s.mu.
+func (s *ControlServer) valueLocked(attrID datatype.AttributeID) any {
+	switch attrID {
+	case closuredef.AttrMainState:
+		return uint8(s.mainState)
+	case closuredef.AttrCurrentErrorList:
+		out := make([]closuredef.ClosureErrorEnum, len(s.errorList))
+		copy(out, s.errorList)
+		return out
+	case closuredef.AttrOverallCurrentState:
+		return s.currentStateLocked()
+	}
+	return s.targetStateLocked()
+}
+
+// report is one report of the device: change stores it, and what it moved is told
+// as one change of the host, the events change returns behind it. tx is the host
+// set it is a part of (internal/changetx), nil outside one.
+func (s *ControlServer) report(ctx context.Context, tx *changetx.Tx, change func() []pendingEvent) {
+	st := changetx.Or(tx, &s.AttributeChanges).Lock(&s.mu)
+	defer st.Unlock()
+	before := changetx.Snapshot(controlState, s.valueLocked)
+	events := change()
+	st.NotifyValues(ctx, contract.OriginHostSet, changetx.Changed(before, s.valueLocked))
+	if len(events) > 0 {
+		st.Then(func() { s.emit(ctx, events) })
+	}
+}
+
+// record stores what a command did, one change of it, and returns the hold, whose
+// lock is free: [ControlServer.invoke] ends it.
+func (s *ControlServer) record(ctx context.Context, change func()) *cluster.Storing {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st := s.Locked(&s.mu)
+	before := changetx.Snapshot(controlState, s.valueLocked)
+	change()
+	st.NotifyValues(ctx, contract.OriginCommand, changetx.Changed(before, s.valueLocked))
+	return st
 }
 
 // MatterWrite refuses every write, as the definition answers it: every
@@ -386,6 +420,12 @@ func (s *ControlServer) invoke(ctx context.Context, cmdID datatype.CommandID, fi
 		}
 		return specserver.InvokeHeld(ctx, &s.held, closuredef.CmdMoveTo, closuredef.MoveToRequest(req))
 	}
+	var stored *cluster.Storing
+	defer func() { // after op's release: a listener may send a command
+		if stored != nil {
+			stored.Unlock()
+		}
+	}()
 	s.op <- struct{}{}
 	defer func() { <-s.op }()
 	// [specserver.InvokeHeld] hands over an accepted command only: MoveTo,
@@ -394,12 +434,13 @@ func (s *ControlServer) invoke(ctx context.Context, cmdID datatype.CommandID, fi
 	// UNSUPPORTED_COMMAND before this runs).
 	switch cmdID {
 	case closuredef.CmdMoveTo:
-		return nil, s.invokeMoveTo(ctx, fields)
+		stored, err = s.invokeMoveTo(ctx, fields)
 	case closuredef.CmdCalibrate:
-		return nil, s.invokeCalibrate(ctx)
+		stored, err = s.invokeCalibrate(ctx)
 	default: // Stop
-		return nil, s.invokeStop(ctx)
+		stored, err = s.invokeStop(ctx)
 	}
+	return nil, err
 }
 
 // invokeMoveTo applies a MoveTo request, as the specification text
@@ -426,10 +467,10 @@ func (s *ControlServer) invoke(ctx context.Context, cmdID datatype.CommandID, fi
 // change of a latched closure without Latch false INVALID_IN_STATE. The
 // mover hears the request in the order a drive carries it out — unlatch,
 // speed, motion, latch.
-func (s *ControlServer) invokeMoveTo(ctx context.Context, fields any) error {
+func (s *ControlServer) invokeMoveTo(ctx context.Context, fields any) (*cluster.Storing, error) {
 	req, err := moveToRequest(fields)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	s.mu.RLock()
 	fallback := s.targetPosition
@@ -456,7 +497,7 @@ func (s *ControlServer) invokeMoveTo(ctx context.Context, fields any) error {
 	}
 	if target != nil {
 		if err := s.checkPositionSupported(*target); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	// Mirrors connectedhomeip
@@ -469,13 +510,13 @@ func (s *ControlServer) invokeMoveTo(ctx context.Context, fields any) error {
 			need = closuredef.LatchControlModesRemoteLatching
 		}
 		if s.latchModes&need == 0 {
-			return spec.Errorf(contract.StatusInvalidInState, "closure: MoveTo Latch %t is not allowed remotely (LatchControlModes 0x%X)", *latch, s.latchModes)
+			return nil, spec.Errorf(contract.StatusInvalidInState, "closure: MoveTo Latch %t is not allowed remotely (LatchControlModes 0x%X)", *latch, s.latchModes)
 		}
 	}
 	// chip ClosureControlCluster.cpp:597-602: a Speed outside
 	// ThreeLevelAutoEnum is CONSTRAINT_ERROR.
 	if speed != nil && !slices.ContainsFunc(closuredef.ThreeLevelAutoEnumDef(s.profile).Values, func(v spec.EnumValue) bool { return v.Value == uint64(*speed) }) {
-		return spec.Errorf(contract.StatusConstraintError, "closure: MoveTo speed %d is not a ThreeLevelAutoEnum value", *speed)
+		return nil, spec.Errorf(contract.StatusConstraintError, "closure: MoveTo speed %d is not a ThreeLevelAutoEnum value", *speed)
 	}
 	// Mirrors connectedhomeip
 	// src/app/clusters/closure-control-server/ClosureControlCluster.cpp:604-610
@@ -488,28 +529,27 @@ func (s *ControlServer) invokeMoveTo(ctx context.Context, fields any) error {
 	switch state {
 	case closuredef.MainStateMoving, closuredef.MainStateWaitingForMotion, closuredef.MainStateStopped:
 	default:
-		return spec.Errorf(contract.StatusInvalidInState, "closure: MoveTo in MainState %d", state)
+		return nil, spec.Errorf(contract.StatusInvalidInState, "closure: MoveTo in MainState %d", state)
 	}
 	// Mirrors connectedhomeip ClosureControlCluster.cpp:612-625 at
 	// 043d5633: a Position change of a latched closure needs Latch false
 	// in the same request.
 	if latched && req.Position != nil && s.has(closuredef.FeatureMotionLatching) && (latch == nil || *latch) {
-		return spec.Errorf(contract.StatusInvalidInState, "closure: MoveTo Position while latched needs Latch false")
+		return nil, spec.Errorf(contract.StatusInvalidInState, "closure: MoveTo Position while latched needs Latch false")
 	}
 	if target == nil && latch == nil && speed == nil {
-		return nil
+		return nil, nil
 	}
 	if s.mover == nil {
-		return errors.New("closure: MoveTo has no mover")
+		return nil, errors.New("closure: MoveTo has no mover")
 	}
 	if err := s.drive(ctx, target, latch, speed); err != nil {
 		// Deliberately no state change: recording a target the device
 		// refused would leave the controller reading a move that never
 		// happened.
-		return fmt.Errorf("closure: MoveTo: %w", err)
+		return nil, fmt.Errorf("closure: MoveTo: %w", err)
 	}
-	s.recordMove(ctx, target, latch, speed, stateReports, currentReports)
-	return nil
+	return s.recordMove(ctx, target, latch, speed, stateReports, currentReports), nil
 }
 
 // recordMove writes the outcome of a MoveTo the mover accepted. It is
@@ -520,28 +560,25 @@ func (s *ControlServer) invokeMoveTo(ctx context.Context, fields any) error {
 // this write: a MainState it reported stays (stateReports moved), and a
 // target the position or latch it reported already fulfils is not left
 // outstanding (currentReports moved; the arrival rule of setCurrent).
-func (s *ControlServer) recordMove(ctx context.Context, target *closuredef.TargetPositionEnum, latch *bool, speed *closuredef.ThreeLevelAutoEnum, stateReports, currentReports uint64) {
-	s.mu.Lock()
-	before := s.observedLocked()
-	if target != nil {
-		t := *target
-		s.targetPosition = &t
-	}
-	if latch != nil {
-		s.targetLatch = copyOf(latch)
-	}
-	if speed != nil {
-		s.targetSpeed = copyOf(speed)
-	}
-	if s.currentReports != currentReports {
-		s.clearFulfilledTargetsLocked(true, true)
-	}
-	if s.stateReports == stateReports {
-		s.mainState = closuredef.MainStateMoving
-	}
-	changed := s.observedLocked().Since(before)
-	s.mu.Unlock()
-	s.NotifyFrom(ctx, contract.OriginCommand, changed...)
+func (s *ControlServer) recordMove(ctx context.Context, target *closuredef.TargetPositionEnum, latch *bool, speed *closuredef.ThreeLevelAutoEnum, stateReports, currentReports uint64) *cluster.Storing {
+	return s.record(ctx, func() {
+		if target != nil {
+			t := *target
+			s.targetPosition = &t
+		}
+		if latch != nil {
+			s.targetLatch = copyOf(latch)
+		}
+		if speed != nil {
+			s.targetSpeed = copyOf(speed)
+		}
+		if s.currentReports != currentReports {
+			s.clearFulfilledTargetsLocked(true, true)
+		}
+		if s.stateReports == stateReports {
+			s.mainState = closuredef.MainStateMoving
+		}
+	})
 }
 
 // drive hands a checked MoveTo to the mover in the order a drive carries
@@ -587,37 +624,33 @@ func (s *ControlServer) drive(ctx context.Context, target *closuredef.TargetPosi
 // Without the Calibration feature the instance does not accept Calibrate
 // ("CL"), and [specserver.InvokeHeld] answers UNSUPPORTED_COMMAND before this
 // runs.
-func (s *ControlServer) invokeCalibrate(ctx context.Context) error {
+func (s *ControlServer) invokeCalibrate(ctx context.Context) (*cluster.Storing, error) {
 	s.mu.RLock()
 	state, stateReports := s.mainState, s.stateReports
 	s.mu.RUnlock()
 	switch state {
 	case closuredef.MainStateCalibrating:
-		return nil
+		return nil, nil
 	case closuredef.MainStateStopped, closuredef.MainStateSetupRequired:
 	default:
-		return spec.Errorf(contract.StatusInvalidInState, "closure: Calibrate in MainState %d", state)
+		return nil, spec.Errorf(contract.StatusInvalidInState, "closure: Calibrate in MainState %d", state)
 	}
 	calibrator, ok := s.mover.(closuredef.Calibrator)
 	if !ok {
-		return errors.New("closure: Calibrate has no calibrator")
+		return nil, errors.New("closure: Calibrate has no calibrator")
 	}
 	if err := calibrator.Calibrate(ctx); err != nil {
-		return fmt.Errorf("closure: Calibrate: %w", err)
+		return nil, fmt.Errorf("closure: Calibrate: %w", err)
 	}
 	// chip sets Calibrating after the delegate (HandleCalibrate,
 	// ClosureControlCluster.cpp:662-667) under its stack lock; a MainState
 	// the drive reported while the calibrator had the command (Stopped from a
 	// calibration already done, Error) is newer and stays.
-	s.mu.Lock()
-	before := s.observedLocked()
-	if s.stateReports == stateReports {
-		s.mainState = closuredef.MainStateCalibrating
-	}
-	changed := s.observedLocked().Since(before)
-	s.mu.Unlock()
-	s.NotifyFrom(ctx, contract.OriginCommand, changed...)
-	return nil
+	return s.record(ctx, func() {
+		if s.stateReports == stateReports {
+			s.mainState = closuredef.MainStateCalibrating
+		}
+	}), nil
 }
 
 // copyOf is a copy of *p, nil for nil: a value read out of the server, or
@@ -639,7 +672,7 @@ func copyOf[T any](p *T) *T {
 // it is. matter.js has no Stop logic to mirror here: a case-insensitive
 // grep for "stop" in packages/node/src/behaviors/closure-control/
 // ClosureControlServer.ts at the pin (2fc8945be) finds nothing.
-func (s *ControlServer) invokeStop(ctx context.Context) error {
+func (s *ControlServer) invokeStop(ctx context.Context) (*cluster.Storing, error) {
 	s.mu.RLock()
 	state, stateReports := s.mainState, s.stateReports
 	s.mu.RUnlock()
@@ -648,31 +681,27 @@ func (s *ControlServer) invokeStop(ctx context.Context) error {
 	default:
 		if o, ok := s.mover.(closuredef.StopObserver); ok {
 			if err := o.StopIgnored(ctx); err != nil {
-				return fmt.Errorf("closure: Stop: %w", err)
+				return nil, fmt.Errorf("closure: Stop: %w", err)
 			}
 		}
-		return nil
+		return nil, nil
 	}
 	if s.mover == nil {
-		return errors.New("closure: Stop has no mover")
+		return nil, errors.New("closure: Stop has no mover")
 	}
 	if err := s.mover.Stop(ctx); err != nil {
-		return fmt.Errorf("closure: Stop: %w", err)
+		return nil, fmt.Errorf("closure: Stop: %w", err)
 	}
-	s.mu.Lock()
-	before := s.observedLocked()
-	// MainState only: OverallTargetState keeps the target, as
-	// connectedhomeip's HandleStop touches MainState alone
-	// (ClosureControlCluster.cpp:536-556 at 043d5633). A MainState the
-	// drive reported while the mover had the Stop (Error, Disengaged) is
-	// newer and stays, as for MoveTo and Calibrate (stateReports).
-	if s.stateReports == stateReports {
-		s.mainState = closuredef.MainStateStopped
-	}
-	changed := s.observedLocked().Since(before)
-	s.mu.Unlock()
-	s.NotifyFrom(ctx, contract.OriginCommand, changed...)
-	return nil
+	return s.record(ctx, func() {
+		// MainState only: OverallTargetState keeps the target, as
+		// connectedhomeip's HandleStop touches MainState alone
+		// (ClosureControlCluster.cpp:536-556 at 043d5633). A MainState the
+		// drive reported while the mover had the Stop (Error, Disengaged) is
+		// newer and stays, as for MoveTo and Calibrate (stateReports).
+		if s.stateReports == stateReports {
+			s.mainState = closuredef.MainStateStopped
+		}
+	}), nil
 }
 
 // checkPositionSupported rejects a target the advertised feature set does
@@ -799,44 +828,39 @@ type currentReport struct {
 // fulfils in OverallTargetState; tx is the host set it is a part of
 // (internal/changetx), nil outside one.
 func (s *ControlServer) setCurrent(ctx context.Context, tx *changetx.Tx, r currentReport) {
-	var events []pendingEvent
-	defer func() { s.emit(ctx, events) }()
-	var changed []datatype.AttributeID
-	defer func() { changetx.Or(tx, &s.AttributeChanges).NotifyFrom(ctx, contract.OriginHostSet, changed...) }()
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	before := s.observedLocked()
-	defer func() { changed = s.observedLocked().Since(before) }()
-	s.currentReports++
-	prevSecure := s.secureState
-	if r.setPosition {
-		s.currentPosition = r.position
-	}
-	if r.setLatch {
-		s.currentLatch = copyOf(r.latch)
-	}
-	if r.speed != nil {
-		s.currentSpeed = copyOf(r.speed)
-	}
-	s.secureState = s.secureLocked()
-	if s.secureState != nil && (prevSecure == nil || *prevSecure != *s.secureState) {
-		events = append(events, pendingEvent{
-			closuredef.EventSecureStateChanged,
-			closuredef.SecureStateChangedEvent{SecureValue: *s.secureState},
-			s.inst.EventPriority(closuredef.EventSecureStateChanged),
-		})
-	}
-	// A null Position means the drive's position is unknown (matter.js
-	// closure-control.resource.ts:429-439). Whether it is MOVING is a different question
-	// and a different attribute, answered by the model from the drive's
-	// own motion signal and delivered through [ControlServer.SetMainState]
-	// — reading it off the position made a stuck or unreferenced door
-	// report as perpetually in motion.
-	//
-	// The drive arrived at the target, so nothing is outstanding; a
-	// position on the way (PartiallyOpened while moving to FullyOpen) keeps
-	// it. The latch alike.
-	s.clearFulfilledTargetsLocked(r.setPosition, r.setLatch)
+	s.report(ctx, tx, func() (events []pendingEvent) {
+		s.currentReports++
+		prevSecure := s.secureState
+		if r.setPosition {
+			s.currentPosition = r.position
+		}
+		if r.setLatch {
+			s.currentLatch = copyOf(r.latch)
+		}
+		if r.speed != nil {
+			s.currentSpeed = copyOf(r.speed)
+		}
+		s.secureState = s.secureLocked()
+		if s.secureState != nil && (prevSecure == nil || *prevSecure != *s.secureState) {
+			events = []pendingEvent{{
+				closuredef.EventSecureStateChanged,
+				closuredef.SecureStateChangedEvent{SecureValue: *s.secureState},
+				s.inst.EventPriority(closuredef.EventSecureStateChanged),
+			}}
+		}
+		// A null Position means the drive's position is unknown (matter.js
+		// closure-control.resource.ts:429-439). Whether it is MOVING is a different question
+		// and a different attribute, answered by the model from the drive's
+		// own motion signal and delivered through [ControlServer.SetMainState]
+		// — reading it off the position made a stuck or unreferenced door
+		// report as perpetually in motion.
+		//
+		// The drive arrived at the target, so nothing is outstanding; a
+		// position on the way (PartiallyOpened while moving to FullyOpen) keeps
+		// it. The latch alike.
+		s.clearFulfilledTargetsLocked(r.setPosition, r.setLatch)
+		return events
+	})
 }
 
 // clearFulfilledTargetsLocked clears the position target the current
@@ -875,16 +899,6 @@ func (s *ControlServer) targetStateLocked() *closuredef.OverallTargetStateStruct
 		Position: nullablePtr(s.targetPosition),
 		Latch:    s.latchField(s.targetLatch),
 		Speed:    copyOf(s.targetSpeed),
-	}
-}
-
-// observedLocked is what the server reports changes of. Caller holds s.mu.
-func (s *ControlServer) observedLocked() moved.State {
-	return moved.State{
-		{ID: closuredef.AttrMainState, V: s.mainState},
-		{ID: closuredef.AttrCurrentErrorList, V: s.errorList},
-		{ID: closuredef.AttrOverallCurrentState, V: s.currentStateLocked()},
-		{ID: closuredef.AttrOverallTargetState, V: s.targetStateLocked()},
 	}
 }
 
@@ -982,16 +996,14 @@ func (s *ControlServer) SetMainState(ctx context.Context, state closuredef.MainS
 // setMainState is [ControlServer.SetMainState] as a part of the host set
 // tx collects (internal/changetx); nil outside one.
 func (s *ControlServer) setMainState(ctx context.Context, tx *changetx.Tx, state closuredef.MainStateEnum) {
-	s.mu.Lock()
-	prev := s.mainState
-	s.reportMainStateLocked(state)
-	s.mu.Unlock()
-	if prev != state {
-		changetx.Or(tx, &s.AttributeChanges).NotifyFrom(ctx, contract.OriginHostSet, closuredef.AttrMainState)
-	}
-	if prev == closuredef.MainStateMoving && state == closuredef.MainStateStopped && s.inst.Emits(closuredef.EventMovementCompleted) {
-		s.emit(ctx, []pendingEvent{{closuredef.EventMovementCompleted, closuredef.MovementCompletedEvent{}, s.inst.EventPriority(closuredef.EventMovementCompleted)}})
-	}
+	s.report(ctx, tx, func() []pendingEvent {
+		prev := s.mainState
+		s.reportMainStateLocked(state)
+		if prev != closuredef.MainStateMoving || state != closuredef.MainStateStopped || !s.inst.Emits(closuredef.EventMovementCompleted) {
+			return nil
+		}
+		return []pendingEvent{{closuredef.EventMovementCompleted, closuredef.MovementCompletedEvent{}, s.inst.EventPriority(closuredef.EventMovementCompleted)}}
+	})
 }
 
 // SetErrorList replaces CurrentErrorList. A list past the spec's
@@ -1026,11 +1038,8 @@ func (s *ControlServer) checkErrorList(list []closuredef.ClosureErrorEnum) error
 // tx collects (internal/changetx); nil outside one. The caller checked
 // list.
 func (s *ControlServer) setErrorList(ctx context.Context, tx *changetx.Tx, list []closuredef.ClosureErrorEnum) {
-	s.mu.Lock()
-	before := s.observedLocked()
-	s.errorList = make([]closuredef.ClosureErrorEnum, len(list))
-	copy(s.errorList, list)
-	changed := s.observedLocked().Since(before)
-	s.mu.Unlock()
-	changetx.Or(tx, &s.AttributeChanges).NotifyFrom(ctx, contract.OriginHostSet, changed...)
+	s.report(ctx, tx, func() []pendingEvent {
+		s.errorList = slices.Clone(list)
+		return nil
+	})
 }

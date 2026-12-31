@@ -1001,9 +1001,11 @@ func (s *Server) changeToMode(ctx context.Context, fields any) (any, error) {
 	if !ok {
 		return nil, spec.Errorf(contract.StatusInvalidCommand, "modebase: ChangeToMode fields %T", fields)
 	}
+	var stored *cluster.Storing
+	defer func() { tell(stored) }() // after cmd's release: a listener may send a command
 	s.cmd.Lock()
 	defer s.cmd.Unlock()
-	return s.moveTo(ctx, newMode)
+	return s.moveTo(ctx, newMode, &stored)
 }
 
 // changeToModeByCoreTag is the server's own ChangeToModeByCoreTag. A tag that
@@ -1024,6 +1026,8 @@ func (s *Server) changeToModeByCoreTag(ctx context.Context, fields any) (any, er
 	if !slices.Contains(s.coreTags, tag) {
 		return s.k.response(Status(rvcrunmode.ModeChangeStatusUnsupportedMode), fmt.Sprintf("Unsupported core mode tag: 0x%04X", tag)), nil
 	}
+	var stored *cluster.Storing
+	defer func() { tell(stored) }() // after cmd's release: a listener may send a command
 	s.cmd.Lock()
 	defer s.cmd.Unlock()
 	s.mu.Lock()
@@ -1033,11 +1037,12 @@ func (s *Server) changeToModeByCoreTag(ctx context.Context, fields any) (any, er
 		// checkCoreTags has found one.
 		newMode = s.modes[slices.IndexFunc(s.modes, func(m ModeOption) bool { return hasStandardTag(m, tag) })].Mode
 	}
-	return s.moveTo(ctx, newMode)
+	return s.moveTo(ctx, newMode, &stored)
 }
 
-// moveTo is the change to newMode a command asks for; s.cmd is held.
-func (s *Server) moveTo(ctx context.Context, newMode uint8) (any, error) {
+// moveTo is the change to newMode a command asks for; s.cmd is held. stored gets
+// the hold of the change, which the caller ends once it let go of s.cmd.
+func (s *Server) moveTo(ctx context.Context, newMode uint8, stored **cluster.Storing) (any, error) {
 	s.mu.Lock()
 	current := s.current
 	s.mu.Unlock()
@@ -1059,7 +1064,7 @@ func (s *Server) moveTo(ctx context.Context, newMode uint8) (any, error) {
 		return nil, spec.Errorf(contract.StatusFailure, "%w: 0x%02X", ErrInvalidHostStatus, uint8(status))
 	}
 	if status == Status(rvcrunmode.ModeChangeStatusSuccess) {
-		s.setCurrent(ctx, contract.OriginCommand, newMode)
+		*stored = s.store(ctx, contract.OriginCommand, newMode)
 	}
 	return s.k.response(status, truncate(text, s.bounds.statusTextMax)), nil
 }
@@ -1181,20 +1186,28 @@ func (s *Server) SetCurrentMode(ctx context.Context, mode uint8) error {
 	if !s.supports(mode) {
 		return fmt.Errorf("%w: %d", ErrUnsupportedMode, mode)
 	}
-	s.setCurrent(ctx, contract.OriginHostSet, mode)
+	tell(s.store(ctx, contract.OriginHostSet, mode))
 	return nil
 }
 
-// setCurrent stores mode and tells the listeners under ctx, from origin.
-func (s *Server) setCurrent(ctx context.Context, origin contract.Origin, mode uint8) {
+// store makes mode the current one, a change of origin under ctx, and returns
+// its hold, whose lock is free: [tell] ends it.
+func (s *Server) store(ctx context.Context, origin contract.Origin, mode uint8) *cluster.Storing {
 	s.mu.Lock()
-	if s.current == mode {
-		s.mu.Unlock()
-		return
+	defer s.mu.Unlock()
+	st := s.Locked(&s.mu)
+	if old := s.current; old != mode {
+		s.current = mode
+		st.NotifyValues(ctx, origin, []contract.AttributeValue{{ID: rvcrunmode.AttrCurrentMode, New: mode, Old: old, HasOld: true}})
 	}
-	s.current = mode
-	s.mu.Unlock()
-	s.NotifyFrom(ctx, origin, rvcrunmode.AttrCurrentMode)
+	return st
+}
+
+// tell ends the hold st and tells what was stored in it; nil is none.
+func tell(st *cluster.Storing) {
+	if st != nil {
+		st.Unlock()
+	}
 }
 
 // MatterStart implements [contract.Lifecycle]: it starts the

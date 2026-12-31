@@ -6,6 +6,7 @@ package closure
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -110,16 +111,12 @@ func (s *ControlServer) ReportError(ctx context.Context, errs []closuredef.Closu
 // collects (internal/changetx); nil outside one. The caller checked errs,
 // a non-empty list.
 func (s *ControlServer) reportError(ctx context.Context, tx *changetx.Tx, errs []closuredef.ClosureErrorEnum) {
-	list := make([]closuredef.ClosureErrorEnum, len(errs))
-	copy(list, errs)
-	s.mu.Lock()
-	before := s.observedLocked()
-	s.errorList = list
-	s.reportMainStateLocked(closuredef.MainStateError)
-	changed := s.observedLocked().Since(before)
-	s.mu.Unlock()
-	changetx.Or(tx, &s.AttributeChanges).NotifyFrom(ctx, contract.OriginHostSet, changed...)
-	s.emit(ctx, []pendingEvent{{closuredef.EventOperationalError, OperationalErrorEvent{ErrorState: list}, s.inst.EventPriority(closuredef.EventOperationalError)}})
+	list := slices.Clone(errs)
+	s.report(ctx, tx, func() []pendingEvent {
+		s.errorList = list
+		s.reportMainStateLocked(closuredef.MainStateError)
+		return []pendingEvent{{closuredef.EventOperationalError, OperationalErrorEvent{ErrorState: list}, s.inst.EventPriority(closuredef.EventOperationalError)}}
+	})
 }
 
 // SetEngaged records whether a manually operable closure is engaged
@@ -139,19 +136,17 @@ func (s *ControlServer) setEngaged(ctx context.Context, tx *changetx.Tx, engaged
 	if !s.inst.Emits(closuredef.EventEngageStateChanged) {
 		return
 	}
-	s.mu.Lock()
-	before := s.observedLocked()
-	was := s.mainState != closuredef.MainStateDisengaged
-	switch {
-	case !engaged:
-		s.reportMainStateLocked(closuredef.MainStateDisengaged)
-	case s.mainState == closuredef.MainStateDisengaged:
-		s.reportMainStateLocked(closuredef.MainStateStopped)
-	}
-	changed := s.observedLocked().Since(before)
-	s.mu.Unlock()
-	changetx.Or(tx, &s.AttributeChanges).NotifyFrom(ctx, contract.OriginHostSet, changed...)
-	if was != engaged {
-		s.emit(ctx, []pendingEvent{{closuredef.EventEngageStateChanged, closuredef.EngageStateChangedEvent{EngageValue: engaged}, s.inst.EventPriority(closuredef.EventEngageStateChanged)}})
-	}
+	s.report(ctx, tx, func() []pendingEvent {
+		was := s.mainState != closuredef.MainStateDisengaged
+		switch {
+		case !engaged:
+			s.reportMainStateLocked(closuredef.MainStateDisengaged)
+		case s.mainState == closuredef.MainStateDisengaged:
+			s.reportMainStateLocked(closuredef.MainStateStopped)
+		}
+		if was == engaged {
+			return nil
+		}
+		return []pendingEvent{{closuredef.EventEngageStateChanged, closuredef.EngageStateChangedEvent{EngageValue: engaged}, s.inst.EventPriority(closuredef.EventEngageStateChanged)}}
+	})
 }

@@ -68,7 +68,6 @@ import (
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/internal/hostcall"
-	"thingfabric.dev/go-fabric/internal/moved"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 
@@ -445,21 +444,57 @@ func (s *Server) tracker() *contract.DataVersionTracker {
 	return &s.embedded
 }
 
-// changed bumps the data version and reports attrIDs, made by origin. Inside
-// a host set (tx collects, internal/changetx) the version advances once, and
-// the listeners are told once, when the set closes tx; nil outside one. The
-// listeners see ctx, without the command it may have been handed out for.
-func (s *Server) changed(ctx context.Context, origin contract.Origin, tx *changetx.Tx, attrIDs ...datatype.AttributeID) {
-	if len(attrIDs) == 0 {
-		return
-	}
-	tx = changetx.Or(tx, &s.AttributeChanges)
-	tx.Before(s, s.bump)
-	tx.NotifyFrom(hostcall.PastCommand(ctx), origin, attrIDs...)
+// stateAttributes are the attributes a change can move.
+var stateAttributes = []datatype.AttributeID{
+	sa.AttrSupportedAreas, sa.AttrSupportedMaps, sa.AttrSelectedAreas, sa.AttrCurrentArea, sa.AttrEstimatedEndTime, sa.AttrProgress,
 }
 
-// bump advances the data version once.
-func (s *Server) bump() { s.tracker().Bump() }
+// set is [Server.store] for a call of the host.
+func (s *Server) set(ctx context.Context, origin contract.Origin, change func() error) error {
+	st, err := s.store(ctx, origin, change)
+	st.Unlock()
+	return err
+}
+
+// store runs change, which stores under s.mu, and states what it moved as one
+// change of origin: the data version advances once, the listeners see ctx, without
+// the command it may have been handed out for. A change that fails has stored
+// nothing. The lock of the returned hold is free; the caller ends the hold.
+//
+// EstimatedEndTime goes to the change listeners with the rest and on the wire
+// through its throttle: at once to or from null or 0 and when it decreases.
+func (s *Server) store(ctx context.Context, origin contract.Origin, change func() error) (*cluster.Storing, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st := s.Locked(&s.mu)
+	before, old := changetx.Snapshot(stateAttributes, s.valueLocked), s.endTime
+	if err := change(); err != nil {
+		return st, err
+	}
+	changed := changetx.Changed(before, s.valueLocked)
+	if len(changed) == 0 {
+		return st, nil
+	}
+	s.tracker().Bump()
+	ctx = hostcall.PastCommand(ctx)
+	st.ChangedValues(ctx, origin, changed)
+	var reported []datatype.AttributeID
+	for _, c := range changed {
+		if c.ID != sa.AttrEstimatedEndTime {
+			reported = append(reported, c.ID)
+		}
+	}
+	st.ReportFrom(ctx, origin, reported...)
+	if len(reported) != len(changed) {
+		s.endOrigin = origin
+		// Quieter reports at once for a change from or to null; now covers 0 and
+		// a decrease as well.
+		t := s.endTime
+		now := old == nil || *old == 0 || t == nil || *t == 0 || *t < *old
+		st.Then(func() { s.quiet.Changed(ctx, now, t == nil) })
+	}
+	return st, nil
+}
 
 // reportEndTime is the wire report of EstimatedEndTime when its throttle
 // emits: the report listeners are told, of the origin of the change the
@@ -512,20 +547,25 @@ func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (a
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.valueLocked(attrID), true
+}
+
+// valueLocked is what a read answers for attrID, one of [stateAttributes]. The
+// caller holds s.mu.
+func (s *Server) valueLocked(attrID datatype.AttributeID) any {
 	switch attrID {
 	case sa.AttrSupportedAreas:
-		return spec.List[sa.AreaStruct](slices.Clone(s.areas)), true
+		return spec.List[sa.AreaStruct](slices.Clone(s.areas))
 	case sa.AttrSupportedMaps:
-		return spec.List[sa.MapStruct](slices.Clone(s.maps)), true
+		return spec.List[sa.MapStruct](slices.Clone(s.maps))
 	case sa.AttrSelectedAreas:
-		return append([]uint32{}, s.selected...), true
+		return append([]uint32{}, s.selected...)
 	case sa.AttrCurrentArea:
-		return nullable(s.current), true
+		return nullable(s.current)
 	case sa.AttrEstimatedEndTime:
-		return nullable(s.endTime), true
+		return nullable(s.endTime)
 	}
-	// Progress, the last attribute Serves admits.
-	return spec.List[sa.ProgressStruct](deepcopy.Each(s.progress)), true
+	return spec.List[sa.ProgressStruct](deepcopy.Each(s.progress))
 }
 
 // nullable is a nullable uint32 in its read form: nil for null.
@@ -566,6 +606,12 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 // invoke is the server's own SelectAreas and SkipArea, which
 // [specserver.InvokeHeld] runs when the host registered no handler.
 func (s *Server) invoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
+	var stored *cluster.Storing
+	defer func() { // after op's release: a listener may send a command
+		if stored != nil {
+			stored.Unlock()
+		}
+	}()
 	s.op <- struct{}{}
 	defer func() { <-s.op }()
 	if cmdID == sa.CmdSelectAreas {
@@ -573,7 +619,7 @@ func (s *Server) invoke(ctx context.Context, cmdID datatype.CommandID, fields an
 		if !ok {
 			return nil, spec.Errorf(contract.StatusInvalidCommand, "servicearea: SelectAreas fields %T", fields)
 		}
-		return s.selectAreas(ctx, req.NewAreas)
+		return s.selectAreas(ctx, req.NewAreas, &stored)
 	}
 	// SkipArea, the other command Accepts admits.
 	req, ok := request[sa.SkipAreaRequest](fields)
@@ -598,8 +644,9 @@ func request[T any](fields any) (T, bool) {
 }
 
 // selectAreas is matter.js's selectAreas (ServiceAreaServer.ts:196-213) with
-// assertSelectServiceArea (:215-236) and the host's decision.
-func (s *Server) selectAreas(ctx context.Context, newAreas []uint32) (any, error) {
+// assertSelectServiceArea (:215-236) and the host's decision. stored gets the
+// hold of the selection, which the caller ends once it let go of s.op.
+func (s *Server) selectAreas(ctx context.Context, newAreas []uint32, stored **cluster.Storing) (any, error) {
 	s.mu.Lock()
 	var validated []uint32
 	for _, id := range newAreas {
@@ -622,31 +669,36 @@ func (s *Server) selectAreas(ctx context.Context, newAreas []uint32) (any, error
 	if status != sa.SelectAreasStatusSuccess {
 		return sa.SelectAreasResponse{Status: status, StatusText: text}, nil
 	}
-	s.mu.Lock()
-	// The host's setters take no command lock: re-check the selection on
-	// the areas as they are after the port, so a selection never names an
-	// area the host removed meanwhile.
-	for _, id := range validated {
-		if !s.supported(id) {
-			s.mu.Unlock()
-			return sa.SelectAreasResponse{
-				Status:     sa.SelectAreasStatusUnsupportedArea,
-				StatusText: fmt.Sprintf("AreaID %d left SupportedAreas while the device took the selection", id),
-			}, nil
-		}
-	}
-	before := s.observedLocked()
-	s.selected = validated
-	if s.Serves(sa.AttrProgress) && len(validated) > 0 {
-		progress := make([]sa.ProgressStruct, 0, len(validated))
+	var left *sa.SelectAreasResponse
+	*stored, err = s.store(ctx, contract.OriginCommand, func() error {
+		// The host's setters take no command lock: re-check the selection on
+		// the areas as they are after the port, so a selection never names an
+		// area the host removed meanwhile.
 		for _, id := range validated {
-			progress = append(progress, sa.ProgressStruct{AreaId: id, Status: sa.OperationalStatusPending})
+			if !s.supported(id) {
+				left = &sa.SelectAreasResponse{
+					Status:     sa.SelectAreasStatusUnsupportedArea,
+					StatusText: fmt.Sprintf("AreaID %d left SupportedAreas while the device took the selection", id),
+				}
+				return nil
+			}
 		}
-		s.progress = progress
+		s.selected = validated
+		if s.Serves(sa.AttrProgress) && len(validated) > 0 {
+			progress := make([]sa.ProgressStruct, 0, len(validated))
+			for _, id := range validated {
+				progress = append(progress, sa.ProgressStruct{AreaId: id, Status: sa.OperationalStatusPending})
+			}
+			s.progress = progress
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
-	changed := s.observedLocked().Since(before)
-	s.mu.Unlock()
-	s.changed(ctx, contract.OriginCommand, nil, changed...)
+	if left != nil {
+		return *left, nil
+	}
 	return sa.SelectAreasResponse{Status: sa.SelectAreasStatusSuccess, StatusText: text}, nil
 }
 
@@ -681,17 +733,13 @@ func (s *Server) skipArea(ctx context.Context, area uint32) (any, error) {
 // abortable.
 func (s *Server) SetSupportedAreas(ctx context.Context, areas []sa.AreaStruct) error {
 	ctx, origin := changetx.EnterHost(ctx, s)
-	s.mu.Lock()
-	if err := s.checkAreas(areas); err != nil {
-		s.mu.Unlock()
-		return err
-	}
-	before := s.observedLocked()
-	s.areas = slices.Clone(areas)
-	changed := s.observedLocked().Since(before)
-	s.mu.Unlock()
-	s.changed(ctx, origin, nil, changed...)
-	return nil
+	return s.set(ctx, origin, func() error {
+		if err := s.checkAreas(areas); err != nil {
+			return err
+		}
+		s.areas = slices.Clone(areas)
+		return nil
+	})
 }
 
 // SetSupportedMaps records the device's map list (MAPS); it is refused
@@ -716,26 +764,16 @@ func (s *Server) SetSupportedMaps(ctx context.Context, maps []sa.MapStruct) erro
 	if !s.Serves(sa.AttrSupportedMaps) {
 		return fmt.Errorf("%w: SupportedMaps needs MAPS", ErrConfig)
 	}
-	s.mu.Lock()
-	if err := s.checkMaps(maps); err != nil {
-		s.mu.Unlock()
-		return err
-	}
-	var gone []uint32
-	for _, a := range s.areas {
-		if len(maps) == 0 && len(s.maps) > 0 || !a.MapId.Null && !slices.ContainsFunc(maps, func(m sa.MapStruct) bool { return m.MapId == a.MapId.Value }) {
-			gone = append(gone, a.AreaId)
+	return s.set(ctx, origin, func() error {
+		if err := s.checkMaps(maps); err != nil {
+			return err
 		}
-	}
-	before := s.observedLocked()
-	for _, id := range gone {
-		s.removeAreaLocked(id)
-	}
-	s.maps = slices.Clone(maps)
-	changed := s.observedLocked().Since(before)
-	s.mu.Unlock()
-	s.report(ctx, origin, changed)
-	return nil
+		s.removeAreasLocked(func(a sa.AreaStruct) bool {
+			return len(maps) == 0 && len(s.maps) > 0 || !a.MapId.Null && !slices.ContainsFunc(maps, func(m sa.MapStruct) bool { return m.MapId == a.MapId.Value })
+		})
+		s.maps = slices.Clone(maps)
+		return nil
+	})
 }
 
 // SetSelectedAreas records a selection the device made; it is refused
@@ -747,17 +785,13 @@ func (s *Server) SetSupportedMaps(ctx context.Context, maps []sa.MapStruct) erro
 // abortable.
 func (s *Server) SetSelectedAreas(ctx context.Context, ids []uint32) error {
 	ctx, origin := changetx.EnterHost(ctx, s)
-	s.mu.Lock()
-	if err := s.checkSelected(ids); err != nil {
-		s.mu.Unlock()
-		return err
-	}
-	before := s.observedLocked()
-	s.selected = slices.Clone(ids)
-	changed := s.observedLocked().Since(before)
-	s.mu.Unlock()
-	s.changed(ctx, origin, nil, changed...)
-	return nil
+	return s.set(ctx, origin, func() error {
+		if err := s.checkSelected(ids); err != nil {
+			return err
+		}
+		s.selected = slices.Clone(ids)
+		return nil
+	})
 }
 
 // SetCurrentArea records where the device is; nil is null, which also
@@ -772,20 +806,16 @@ func (s *Server) SetCurrentArea(ctx context.Context, id *uint32) error {
 	if !s.Serves(sa.AttrCurrentArea) {
 		return fmt.Errorf("%w: CurrentArea is not served", ErrConfig)
 	}
-	s.mu.Lock()
-	if err := s.checkCurrent(id); err != nil {
-		s.mu.Unlock()
-		return err
-	}
-	before := s.observedLocked()
-	s.current = clonePtr(id)
-	changed := s.observedLocked().Since(before)
-	s.mu.Unlock()
-	s.changed(ctx, origin, nil, changed...)
-	if id == nil && s.Serves(sa.AttrEstimatedEndTime) {
-		return s.setEstimatedEndTime(ctx, origin, nil, nil)
-	}
-	return nil
+	return s.set(ctx, origin, func() error {
+		if err := s.checkCurrent(id); err != nil {
+			return err
+		}
+		s.current = clonePtr(id)
+		if id == nil {
+			s.endTime = nil
+		}
+		return nil
+	})
 }
 
 // SetEstimatedEndTime records when the device expects to finish the
@@ -802,31 +832,13 @@ func (s *Server) SetCurrentArea(ctx context.Context, id *uint32) error {
 // well.
 func (s *Server) SetEstimatedEndTime(ctx context.Context, t *uint32) error {
 	ctx, origin := changetx.EnterHost(ctx, s)
-	return s.setEstimatedEndTime(ctx, origin, nil, t)
-}
-
-// setEstimatedEndTime is [Server.SetEstimatedEndTime] as a part of the
-// host set tx collects (internal/changetx); nil outside one.
-func (s *Server) setEstimatedEndTime(ctx context.Context, origin contract.Origin, tx *changetx.Tx, t *uint32) error {
 	if !s.Serves(sa.AttrEstimatedEndTime) {
 		return fmt.Errorf("%w: EstimatedEndTime is not served", ErrConfig)
 	}
-	s.mu.Lock()
-	old := s.endTime
-	if (old == nil) == (t == nil) && (old == nil || *old == *t) {
-		s.mu.Unlock()
+	return s.set(ctx, origin, func() error {
+		s.endTime = clonePtr(t)
 		return nil
-	}
-	s.endTime, s.endOrigin = clonePtr(t), origin
-	s.mu.Unlock()
-	now := old == nil || *old == 0 || t == nil || *t == 0 || *t < *old
-	tx = changetx.Or(tx, &s.AttributeChanges)
-	tx.Before(s, s.bump)
-	tx.ChangedFrom(ctx, origin, sa.AttrEstimatedEndTime)
-	// Quieter reports at once for a change from or to null; "now" covers
-	// 0 and a decrease as well.
-	tx.After(func() { s.quiet.Changed(ctx, now, t == nil) })
-	return nil
+	})
 }
 
 // SetProgress records the device's progress (PROG); it is refused when it
@@ -841,17 +853,13 @@ func (s *Server) SetProgress(ctx context.Context, progress []sa.ProgressStruct) 
 	if !s.Serves(sa.AttrProgress) {
 		return fmt.Errorf("%w: Progress needs PROG", ErrConfig)
 	}
-	s.mu.Lock()
-	if err := s.checkProgress(progress); err != nil {
-		s.mu.Unlock()
-		return err
-	}
-	before := s.observedLocked()
-	s.progress = deepcopy.Each(progress)
-	changed := s.observedLocked().Since(before)
-	s.mu.Unlock()
-	s.changed(ctx, origin, nil, changed...)
-	return nil
+	return s.set(ctx, origin, func() error {
+		if err := s.checkProgress(progress); err != nil {
+			return err
+		}
+		s.progress = deepcopy.Each(progress)
+		return nil
+	})
 }
 
 // RemoveSupportedAreasEntry removes an area and everything that names it: it
@@ -865,48 +873,34 @@ func (s *Server) SetProgress(ctx context.Context, progress []sa.ProgressStruct) 
 // abortable.
 func (s *Server) RemoveSupportedAreasEntry(ctx context.Context, areaID uint32) {
 	ctx, origin := changetx.EnterHost(ctx, s)
-	s.mu.Lock()
-	if len(s.areas) == 0 {
-		s.mu.Unlock()
-		return
-	}
-	before := s.observedLocked()
-	s.removeAreaLocked(areaID)
-	changed := s.observedLocked().Since(before)
-	s.mu.Unlock()
-	s.report(ctx, origin, changed)
+	_ = s.set(ctx, origin, func() error { // removes without a check
+		if len(s.areas) > 0 {
+			s.removeAreaLocked(areaID)
+		}
+		return nil
+	})
 }
 
-// observedLocked is what the server reports a change of at once. Caller
-// holds s.mu; every setter replaces a list, none writes into one.
-func (s *Server) observedLocked() moved.State {
-	return moved.State{
-		{ID: sa.AttrSupportedAreas, V: s.areas},
-		{ID: sa.AttrSupportedMaps, V: s.maps},
-		{ID: sa.AttrSelectedAreas, V: s.selected},
-		{ID: sa.AttrCurrentArea, V: s.current},
-		{ID: sa.AttrProgress, V: s.progress},
+// removeAreasLocked removes the areas gone names and everything that names
+// them; EstimatedEndTime is null with the CurrentArea. Every list is replaced,
+// none written into. The caller holds s.mu.
+func (s *Server) removeAreasLocked(gone func(sa.AreaStruct) bool) {
+	for _, a := range slices.Clone(s.areas) {
+		if gone(a) {
+			s.removeAreaLocked(a.AreaId)
+		}
 	}
 }
 
 func (s *Server) removeAreaLocked(areaID uint32) {
 	s.selected = slices.DeleteFunc(slices.Clone(s.selected), func(id uint32) bool { return id == areaID })
 	if s.current != nil && *s.current == areaID {
-		s.current = nil
+		s.current, s.endTime = nil, nil
 	}
 	if s.Serves(sa.AttrProgress) {
 		s.progress = slices.DeleteFunc(slices.Clone(s.progress), func(p sa.ProgressStruct) bool { return p.AreaId == areaID })
 	}
 	s.areas = slices.DeleteFunc(slices.Clone(s.areas), func(a sa.AreaStruct) bool { return a.AreaId == areaID })
-}
-
-// report sends one report for the attributes a removal touched, and the
-// EstimatedEndTime reset a null CurrentArea brings, under ctx.
-func (s *Server) report(ctx context.Context, origin contract.Origin, changed []datatype.AttributeID) {
-	s.changed(ctx, origin, nil, changed...)
-	if slices.Contains(changed, sa.AttrCurrentArea) && s.Serves(sa.AttrEstimatedEndTime) {
-		_ = s.setEstimatedEndTime(ctx, origin, nil, nil) // served: checked above
-	}
 }
 
 // RemoveSupportedMapsEntry removes a map and every area that lies on it,
@@ -921,26 +915,15 @@ func (s *Server) report(ctx context.Context, origin contract.Origin, changed []d
 // abortable.
 func (s *Server) RemoveSupportedMapsEntry(ctx context.Context, mapID uint32) {
 	ctx, origin := changetx.EnterHost(ctx, s)
-	s.mu.Lock()
-	idx := slices.IndexFunc(s.maps, func(m sa.MapStruct) bool { return m.MapId == mapID })
-	if idx < 0 {
-		s.mu.Unlock()
-		return
-	}
-	var onMap []uint32
-	for _, a := range s.areas {
-		if !a.MapId.Null && a.MapId.Value == mapID {
-			onMap = append(onMap, a.AreaId)
+	_ = s.set(ctx, origin, func() error { // removes without a check
+		kept := slices.DeleteFunc(slices.Clone(s.maps), func(m sa.MapStruct) bool { return m.MapId == mapID })
+		if len(kept) == len(s.maps) {
+			return nil
 		}
-	}
-	before := s.observedLocked()
-	for _, id := range onMap {
-		s.removeAreaLocked(id)
-	}
-	s.maps = slices.Delete(slices.Clone(s.maps), idx, idx+1)
-	changed := s.observedLocked().Since(before)
-	s.mu.Unlock()
-	s.report(ctx, origin, changed)
+		s.removeAreasLocked(func(a sa.AreaStruct) bool { return !a.MapId.Null && a.MapId.Value == mapID })
+		s.maps = kept
+		return nil
+	})
 }
 
 // The host methods the typed server's Host returns.

@@ -826,32 +826,41 @@ func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (a
 	if attrID == opdef.AttrOperationalStateList {
 		return s.v.gen.stateList(s.states), true
 	}
-	st := s.held()
+	if attrID == opdef.AttrCountdownTime && !s.countOn {
+		return nil, false
+	}
+	if !slices.Contains(stateAttributes, attrID) {
+		return nil, false
+	}
+	return s.v.value(s.held(), attrID), true
+}
+
+// stateAttributes are the attributes of [opState].
+var stateAttributes = []datatype.AttributeID{
+	opdef.AttrPhaseList, opdef.AttrCurrentPhase, opdef.AttrCountdownTime, opdef.AttrOperationalState, opdef.AttrOperationalError,
+}
+
+// value is what a read answers for attrID, one of [stateAttributes], in state st.
+func (v variant) value(st opState, attrID datatype.AttributeID) any {
 	switch attrID {
 	case opdef.AttrPhaseList:
-		if st.phases == nil {
-			return nil, true
+		if st.phases != nil {
+			return slices.Clone(st.phases)
 		}
-		return slices.Clone(st.phases), true
 	case opdef.AttrCurrentPhase:
-		if st.currentPhase == nil {
-			return nil, true
+		if st.currentPhase != nil {
+			return *st.currentPhase
 		}
-		return *st.currentPhase, true
 	case opdef.AttrCountdownTime:
-		if !s.countOn {
-			return nil, false
+		if st.countdown != nil {
+			return *st.countdown
 		}
-		if st.countdown == nil {
-			return nil, true
-		}
-		return *st.countdown, true
 	case opdef.AttrOperationalState:
-		return uint8(st.state), true
+		return uint8(st.state)
 	case opdef.AttrOperationalError:
-		return s.v.gen.errorState(st.opError), true
+		return v.gen.errorState(st.opError)
 	}
-	return nil, false
+	return nil
 }
 
 // MatterWrite refuses every write: each attribute is "R V"
