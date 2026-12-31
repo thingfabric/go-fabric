@@ -1915,7 +1915,7 @@ cluster/light/set_one_commit_test.go	9fa0d0c2e72f	0
 cluster/light/version_required_test.go	8de2c5a69740	0
 cluster/lock/auth.go	f8e81cd867e4	0
 cluster/lock/credentials.go	603648059e28	0
-cluster/lock/doorlock_access_test.go	a6a76c809e5c	0
+cluster/lock/doorlock_access_test.go	90c7fc0c973f	0
 cluster/lock/doorlock_auth_test.go	425fded89f82	0
 cluster/lock/doorlock_commands_test.go	9951380afbcd	0
 cluster/lock/doorlock_face_test.go	6149fc5603ca	0
@@ -4204,7 +4204,7 @@ docs/guides/limits.md	ba7319865e9e	0
 docs/guides/linking.md	766d29c6808d	0
 docs/guides/migrating-to-the-facade.md	3f1104b03ae5	0
 docs/guides/network-infrastructure.md	7ac110cf16ba	0
-docs/guides/observability.md	65a6129fb7bb	0
+docs/guides/observability.md	1f4d978a9a9d	0
 docs/guides/operations.md	af504469bd3c	0
 docs/guides/persistence.md	15703a5adc46	0
 docs/guides/ports.md	f7108e9ccc40	0
@@ -6129,7 +6129,7 @@ script/schemaconst/schemaconst.go	4fd075d47f29	0
 script/schemaconst/schemaconst_test.go	5af19da48a17	0
 script/slogcheck/slogcheck_test.go	d2a228f60dc9	0
 script/slogcheck/testdata/fixture/fixture.go	cdcc735a77a6	0
-script/slogkeys/slogkeys_test.go	e8cb01e656f5	0
+script/slogkeys/slogkeys_test.go	f6841440db4d	0
 script/sqlitedsn/sqlitedsn_test.go	4db52833f397	0
 script/statuscheck/race_off_test.go	cd9a7c37d73d	0
 script/statuscheck/race_on_test.go	cd9a7c37d73d	0

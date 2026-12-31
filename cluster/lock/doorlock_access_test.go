@@ -236,8 +236,8 @@ func TestADisposableUserKeepsItsUseWhenTheRequestEnds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv.MatterInvoke(ctx, lockdef.CmdUnlockDoor, lockdef.UnlockDoorRequest{PinCode: pinPtr("1234")}); err == nil {
-		t.Fatal("the jammed lock unlocked")
+	if _, err := srv.MatterInvoke(ctx, lockdef.CmdUnlockDoor, lockdef.UnlockDoorRequest{PinCode: pinPtr("1234")}); statusOf(err) != contract.StatusFailure {
+		t.Fatalf("unlock of a jammed lock: %v, want FAILURE", err)
 	}
 	if got := storedStatus(t, auth); got != lockdef.UserStatusOccupiedEnabled {
 		t.Errorf("stored status %d after the request ended, want OccupiedEnabled", got)
