@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -27,7 +28,6 @@ import (
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/onoffseam"
-	"thingfabric.dev/go-fabric/internal/outbox"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 )
@@ -181,9 +181,10 @@ type reportNotifier = contract.AttributeReportNotifier
 // timer callbacks with `lock: true` (OnOffServer.ts:234, :262), and stores
 // its changes at once when it succeeds, as a matter.js command's transaction
 // commits. The listeners are told once the queue is released, in the order the
-// changes were stored, a host's [Server.Set] among them (told, internal/outbox):
-// a listener may send the server a command. While another goroutine tells, a
-// Set leaves its change to that one and returns. The stored state has its own lock (mu), held only while a state is
+// changes were stored, a host's [Server.Set] among them
+// (cluster.AttributeChanges.PauseChanges): a listener may send the server a
+// command. While another goroutine tells, a Set leaves its change to that one and
+// returns. The stored state has its own lock (mu), held only while a state is
 // read or stored and never across a host port: the host's [Server.Set] takes
 // only mu, so a [Sink] that confirms through it — synchronously or from
 // another goroutine — never waits on the command that called it (issue #63).
@@ -219,19 +220,14 @@ type Server struct {
 	op sync.Mutex
 	// mu guards the stored state's read-modify-write ([Server.load],
 	// [Server.commit], [Server.Set]) and sceneApply. It is never held
-	// while a host port runs, nor while change listeners are told: a
-	// store under it goes through a specserver.Tx committed after it is
-	// released.
+	// while a host port runs, nor while change listeners are told: srv's
+	// changes are paused while it is ([Server.lockState], [Server.queued]).
 	mu sync.Mutex
 
 	// counting: the change being stored is a countdown's ([Server.reportsTime]),
 	// under mu.
 	counting bool
 
-	// told are the changes stored and not told yet, in the order of the
-	// stores: each is added under mu, and delivered under no lock
-	// ([Server.store], [Server.queued]).
-	told outbox.Queue
 	// followers hear each change of OnOff as it is stored
 	// ([onoffseam.Follow]), under mu.
 	followers []func(onoffseam.Switched) (tell func(ctx context.Context))
@@ -327,9 +323,7 @@ func (s *Server) RestoreAttributes(ctx context.Context, patch specserver.Patch) 
 		return s.SetAttributes(ctx, patch)
 	}
 	values := maps.Clone(patch.AttributeValues())
-	defer s.told.Deliver(false)
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	defer s.lockState()()
 	if _, ok := values[onoffdef.AttrOnOff]; !ok {
 		values[onoffdef.AttrOnOff] = s.base
 	}
@@ -420,34 +414,43 @@ func (s *Server) uint16Value(attrID datatype.AttributeID) uint16 {
 // that tells already tells what fn stored too; who needs to know that it did
 // calls [Server.SettleChanges].
 func (s *Server) queued(fn func() error) error {
-	defer s.told.Deliver(false) // after op's release
-	s.op.Lock()
-	defer s.op.Unlock()
+	defer paused(s.srv, &s.op)()
 	return fn()
 }
 
+// lockState takes s.mu for a store outside the queue; what is stored is told
+// once unlock released it, and not while an operation has the queue: the caller
+// may be the host inside its [Sink].
+func (s *Server) lockState() (unlock func()) { return paused(s.srv, &s.mu) }
+
+// paused takes l and pauses srv's changes until done released it.
+func paused(srv *specserver.Server, l sync.Locker) (done func()) {
+	l.Lock()
+	resume := pauseOf(srv)
+	return func() {
+		l.Unlock()
+		resume()
+	}
+}
+
 // storeLocked stores values, checked, as one change of sw's origin and author,
-// and puts its telling under ctx in the outbox: what the followers of OnOff
-// make of it, then the change listeners. The data version advances with the
-// store. The caller holds s.mu.
+// to be told under ctx: what the followers of OnOff make of it, then the change
+// listeners. The data version advances with the store. The caller holds s.mu and
+// has the changes paused.
 func (s *Server) storeLocked(ctx context.Context, sw onoffseam.Switched, values map[datatype.AttributeID]any) error {
 	ctx = hostcall.Enter(ctx)
-	was := s.OnOff()
-	var tells []func()
-	if err := storeIn(s.srv, ctx, sw.Origin, values, func(tell func()) { tells = append(tells, tell) }); err != nil {
-		return err
-	}
-	if sw.On = s.OnOff(); sw.On != was {
-		for _, stored := range slices.Backward(s.followers) {
+	return storeIn(s.srv, ctx, sw.Origin, values, func(st *cluster.Storing, values []contract.AttributeValue) {
+		i := slices.IndexFunc(values, func(v contract.AttributeValue) bool { return v.ID == onoffdef.AttrOnOff })
+		if i < 0 {
+			return
+		}
+		sw.On, _ = values[i].New.(bool)
+		for _, stored := range s.followers {
 			if tell := stored(sw); tell != nil {
-				tells = slices.Insert(tells, 0, func() { tell(ctx) })
+				st.Then(func() { tell(ctx) })
 			}
 		}
-	}
-	for _, tell := range tells {
-		s.told.Add(tell)
-	}
-	return nil
+	})
 }
 
 func init() {
@@ -467,15 +470,15 @@ func init() {
 
 func (s *Server) module() *Server { return s }
 
-// storeIn and writeIn are a Set and a controller's write whose telling is
-// handed over ([changetx.Set], [changetx.Write]); decideQuiet hands the
+// storeIn is a Set that says what is told ahead of its change ([changetx.Set]);
+// pauseOf pauses the changes ([changetx.PauseOf]); decideQuiet hands the
 // reports of the quieter attributes to the server ([changetx.Quiet]).
 //
 //nolint:errcheck,forcetypeassert // a seam of the wrong type is a build defect: it panics at initialisation, by design
 var (
-	storeIn     = changetx.Set.(func(*specserver.Server, context.Context, contract.Origin, map[datatype.AttributeID]any, func(tell func())) error)
+	storeIn     = changetx.Set.(func(*specserver.Server, context.Context, contract.Origin, map[datatype.AttributeID]any, func(st *cluster.Storing, values []contract.AttributeValue)) error)
 	decideQuiet = changetx.Quiet.(func(*specserver.Server, func(contract.Origin, datatype.AttributeID, any, any) bool))
-	writeIn     = changetx.Write.(func(*specserver.Server, context.Context, datatype.AttributeID, any, changetx.Telling) ([]datatype.AttributeID, error))
+	pauseOf     = changetx.PauseOf.(func(*specserver.Server) (resume func()))
 )
 
 // commit stores st and starts or stops the timers to match it; a
@@ -491,8 +494,8 @@ func (s *Server) commit(ctx context.Context, st state) {
 	s.setTimer(ctx, &s.delayedOff, st.delayedOffRunning, s.delayedOffTick)
 }
 
-// store is commit's attribute half, stored under s.mu and told under ctx when
-// the outbox is delivered.
+// store is commit's attribute half, stored under s.mu and told under ctx once
+// the queue is released.
 func (s *Server) store(ctx context.Context, st state) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -1041,7 +1044,6 @@ func (s *Server) OnAttributeChange(cb func(ctx context.Context, change contract.
 
 // SettleChanges implements [contract.ChangeSettler].
 func (s *Server) SettleChanges(ctx context.Context) {
-	s.told.Await(ctx)
 	s.srv.SettleChanges(ctx)
 }
 
@@ -1062,7 +1064,7 @@ func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, v
 	}
 	var changed []datatype.AttributeID
 	err := s.queued(func() (err error) {
-		if changed, err = writeIn(s.srv, ctx, attrID, value, changetx.Telling{Lock: &s.mu, Add: s.told.Add}); err != nil {
+		if changed, err = s.srv.MatterWrite(ctx, attrID, value); err != nil {
 			return err
 		}
 		if s.lighting && (attrID == onoffdef.AttrOnTime || attrID == onoffdef.AttrOffWaitTime) {
@@ -1202,7 +1204,8 @@ func (*Server) MatterStart(context.Context) error { return nil }
 // called from inside the [Sink] — before SetOnOff returns, on the same
 // goroutine — and from any other goroutine while a Sink call is in
 // flight, without waiting for the command (issue #63). Its value is
-// stored and reported at once. A command whose Sink is in flight then
+// stored at once, and reported once no command is running: a listener may command
+// the server, and would wait for the one whose Sink called Set. A command whose Sink is in flight then
 // compares with it (a scene is invalidated only if the command changes
 // what Set stored) and, once the Sink consents, stores its own OnOff over
 // it: the command wins its own attribute, and the host's echo of the very
@@ -1242,9 +1245,7 @@ func (s *Server) SetAttributesFrom(ctx context.Context, origin contract.Origin, 
 	values := patch.AttributeValues()
 	// Stored under s.mu, told after it (specserver.Server's lock rule): a
 	// listener that sets the server again does not wait for s.mu.
-	defer s.told.Deliver(false)
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	defer s.lockState()()
 	before := s.OnOff()
 	if err := s.storeLocked(ctx, onoffseam.Switched{Origin: origin}, values); err != nil {
 		return err

@@ -103,6 +103,29 @@ func TestAStoreIsLeftToTheOneTelling(t *testing.T) {
 	})
 }
 
+// TestPausedChangesWaitForTheTurn: what is stored while the server's changes are
+// paused, a host set and what other goroutines store included, is told when the
+// last pause ends, in the order of the stores.
+func TestPausedChangesWaitForTheTurn(t *testing.T) {
+	t.Parallel()
+	var c counter
+	var l told
+	c.OnAttributeChange(func(_ context.Context, ch contract.Change) { l.change(ch) })
+	command, step := c.PauseChanges(), c.PauseChanges()
+	tx := changetx.Begin(t.Context(), &c)
+	c.set(t.Context(), tx, 0, 1)
+	tx.Close()
+	var wg sync.WaitGroup
+	wg.Go(func() { c.set(context.Background(), nil, 1, 5) })
+	wg.Wait()
+	command()
+	l.is(t)
+	step()
+	l.is(t, "0:0>1", "1:0>5")
+	c.set(t.Context(), nil, 0, 2)
+	l.is(t, "0:0>1", "1:0>5", "0:1>2")
+}
+
 // TestAListenerMayChangeTheServer: a listener that sets the server that tells
 // it, and another one that sets the first in turn, does not wait: every listener
 // hears its change after the one it was told, in the order of the stores.

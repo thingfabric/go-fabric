@@ -97,6 +97,21 @@ func (c *AttributeChanges) Lock(l sync.Locker) *Storing { return changetx.Lock(&
 // free.
 func (c *AttributeChanges) Locked(l sync.Locker) *Storing { return changetx.Locked(&c.seam, l) }
 
+// PauseChanges keeps the server's changes from being told until resume is called, once:
+// for a server that queues its commands, whose turn a listener's command would
+// wait for. The turn's holder pauses, and resumes when it let go of it:
+//
+//	s.cmd.Lock()
+//	resume := s.changes.PauseChanges()
+//	defer func() { s.cmd.Unlock(); resume() }()
+//
+// What a host port called in between stores through the server's setters, on the
+// same goroutine or on another one, is then told by resume, in the order of the
+// stores, to listeners that may command the server. A telling that runs already
+// goes on. Pauses may nest and overlap; the last one to end tells. A port that
+// waits for its own change to be told waits for good.
+func (c *AttributeChanges) PauseChanges() (resume func()) { return changetx.Pause(&c.seam) }
+
 // OnAttributeChange implements [contract.AttributeChangeNotifier]: cb
 // sees every change at once.
 func (c *AttributeChanges) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {

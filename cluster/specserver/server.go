@@ -572,19 +572,13 @@ func (s *Server) peersIn(ctx context.Context) Siblings {
 // ([StoreWrite]); one the reaction refuses changes nothing and is
 // answered with the reaction's error, FAILURE when it gave none.
 func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
-	return s.write(ctx, attrID, value, nil)
-}
-
-// write is [Server.MatterWrite]; to, when not nil, takes the notifications
-// ([changetx.Write]).
-func (s *Server) write(ctx context.Context, attrID datatype.AttributeID, value any, to *changetx.Telling) ([]datatype.AttributeID, error) {
 	if s.aroundStore == nil {
-		return s.matterWrite(ctx, attrID, value, nil, to)
+		return s.matterWrite(ctx, attrID, value, nil)
 	}
 	changed := []datatype.AttributeID{}
 	err := s.around(ctx, StoreWrite, contract.OriginControllerWrite, map[datatype.AttributeID]any{attrID: value}, func(keep func()) error {
 		var err error
-		changed, err = s.matterWrite(ctx, attrID, value, keep, to)
+		changed, err = s.matterWrite(ctx, attrID, value, keep)
 		return err
 	})
 	if err != nil {
@@ -595,12 +589,12 @@ func (s *Server) write(ctx context.Context, attrID datatype.AttributeID, value a
 
 // matterWrite is [Server.MatterWrite] inside the server's
 // [Config.AroundStore]; keep, when not nil, is the reaction's step in the
-// hold that stores the value ([Server.storeWith]); to is [Server.write]'s.
-func (s *Server) matterWrite(ctx context.Context, attrID datatype.AttributeID, value any, keep func(), to *changetx.Telling) ([]datatype.AttributeID, error) {
+// hold that stores the value ([Server.storeWith]).
+func (s *Server) matterWrite(ctx context.Context, attrID datatype.AttributeID, value any, keep func()) ([]datatype.AttributeID, error) {
 	// The write runs inside the server's commit window: one write's at a
 	// time, or the open one of the write whose veto or Sink makes this one
 	// ([Server.enterWindow]).
-	c, joined, err := s.enterWindow(ctx, to)
+	c, joined, err := s.enterWindow(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -616,13 +610,13 @@ func (s *Server) matterWrite(ctx context.Context, attrID datatype.AttributeID, v
 		// A panicking veto or Sink: what a Set changed meanwhile stays
 		// changed, so it advances the version once and is told before the
 		// panic goes on.
-		if len(c.changed) > 0 && c.to == nil {
+		if len(c.changed) > 0 {
 			s.bump()
 		}
-		c.release()
+		c.entries.Close()
 	}()
 	changed, wrote, err := func() ([]datatype.AttributeID, bool, error) {
-		defer s.settleWindow(c)
+		defer s.leaveWindow(c)
 		return s.writeIn(context.WithValue(ctx, commitKey{}, c), attrID, value, c, keep)
 	}()
 	settled = true
@@ -635,15 +629,13 @@ func (s *Server) matterWrite(ctx context.Context, attrID datatype.AttributeID, v
 	if !wrote && len(c.changed) > 0 {
 		// A refused write, or one of the held value: what a Set changed
 		// meanwhile stays changed and advances the version once.
-		if c.to == nil {
-			s.bump()
-		}
+		s.bump()
 		changed = slices.Compact(slices.Sorted(slices.Values(c.changed)))
 		if err != nil {
 			changed = nil
 		}
 	}
-	c.release()
+	c.entries.Close()
 	return changed, err
 }
 
@@ -714,7 +706,10 @@ func (s *Server) writeIn(ctx context.Context, attrID datatype.AttributeID, value
 		}
 	}
 	for {
-		all, stale := s.storeOwn(ctx, attrID, v, own, &at, keep)
+		s.mu.Lock()
+		s.commit = nil
+		s.mu.Unlock()
+		all, stale := s.storeWith(ctx, contract.OriginControllerWrite, map[datatype.AttributeID]any{attrID: v}, belongs{own: own}, &at, keep)
 		if !stale {
 			return all, true, nil
 		}
@@ -723,33 +718,6 @@ func (s *Server) writeIn(ctx context.Context, attrID datatype.AttributeID, value
 			return nil, false, err
 		}
 	}
-}
-
-// storeOwn stores the write whose window own is, with what a Set changed in it
-// meanwhile, unless a change was stored since at. With a [changetx.Telling] the
-// window's collection ends, the value is stored and the notifications are
-// handed over in one hold of its lock; a stale store opens the collection
-// again, so that no change of the window is told out of order.
-func (s *Server) storeOwn(ctx context.Context, attrID datatype.AttributeID, v any, own *writeCommit, at *uint64, keep func()) (all []datatype.AttributeID, stale bool) {
-	if own.to != nil {
-		own.to.Lock.Lock()
-		defer own.to.Lock.Unlock()
-	}
-	s.mu.Lock()
-	s.commit = nil
-	s.mu.Unlock()
-	all, stale = s.storeWith(ctx, contract.OriginControllerWrite, map[datatype.AttributeID]any{attrID: v}, belongs{own: own}, at, keep)
-	if own.to == nil {
-		return all, stale
-	}
-	if stale {
-		s.mu.Lock()
-		s.commit = own
-		s.mu.Unlock()
-		return nil, true
-	}
-	own.handOver()
-	return all, false
 }
 
 // judgeWrite holds a controller's write of attrID to the definition
@@ -921,14 +889,12 @@ func (s *Server) setAttributesKept(ctx context.Context, tx *changetx.Tx, origin 
 }
 
 func init() {
-	changetx.Set = func(s *Server, ctx context.Context, origin contract.Origin, values map[datatype.AttributeID]any, add func(tell func())) error {
+	changetx.Set = func(s *Server, ctx context.Context, origin contract.Origin, values map[datatype.AttributeID]any, ahead func(st *cluster.Storing, values []contract.AttributeValue)) error {
 		return s.around(ctx, StoreSet, origin, values, func(reaction func()) error {
-			return s.storeSet(ctx, origin, values, reaction, belongs{add: add})
+			return s.storeSet(ctx, origin, values, reaction, belongs{ahead: ahead})
 		})
 	}
-	changetx.Write = func(s *Server, ctx context.Context, attrID datatype.AttributeID, value any, to changetx.Telling) ([]datatype.AttributeID, error) {
-		return s.write(ctx, attrID, value, &to)
-	}
+	changetx.PauseOf = func(s *Server) (resume func()) { return s.changes.PauseChanges() }
 	changetx.Quiet = func(s *Server, reports func(origin contract.Origin, attrID datatype.AttributeID, old, now any) bool) {
 		s.reportsQuiet = reports
 	}
@@ -1155,9 +1121,8 @@ type belongs struct {
 	tx *changetx.Tx
 	// own is the commit of the write whose store it is.
 	own *writeCommit
-	// add takes the telling, for a server that keeps the order itself
-	// ([changetx.Set]).
-	add func(tell func())
+	// ahead queues what is told before the change ([changetx.Set]).
+	ahead func(st *cluster.Storing, values []contract.AttributeValue)
 }
 
 // storeWith stores a commit's values, each that differs from the one held, and
@@ -1212,13 +1177,18 @@ func (s *Server) storeWith(ctx context.Context, origin contract.Origin, stores m
 		all = slices.Compact(slices.Sorted(slices.Values(slices.Concat(c.changed, to.own.changed))))
 	}
 	if len(all) > 0 {
-		st = s.tellLocked(to, c.changed, c.tell)
+		st = s.tellLocked(to, c.changed, func(st *cluster.Storing) {
+			if to.ahead != nil && len(c.values) > 0 {
+				to.ahead(st, c.values)
+			}
+			c.tell(st)
+		})
 	}
 	if keep != nil {
 		keep()
 	}
 	s.mu.Unlock()
-	if to.own == nil && to.add == nil && s.storedForTests != nil {
+	if to.own == nil && s.storedForTests != nil {
 		s.storedForTests()
 	}
 	if st != nil {
@@ -1307,10 +1277,9 @@ func (c *storedChange) tell(st *cluster.Storing) {
 // but for the write whose store it is, which advances the version for what its
 // commit collected.
 //
-// The caller ends the returned hold after it released s.mu; it is nil when the
-// telling was handed to a server that keeps the order itself.
+// The caller ends the returned hold after it released s.mu.
 func (s *Server) tellLocked(to belongs, changed []datatype.AttributeID, tell func(st *cluster.Storing)) *cluster.Storing {
-	w, tx, add := to.own, to.tx, to.add
+	w, tx := to.own, to.tx
 	if s.commit != nil {
 		w = s.commit
 		w.changed = append(w.changed, changed...)
@@ -1319,10 +1288,7 @@ func (s *Server) tellLocked(to belongs, changed []datatype.AttributeID, tell fun
 		tx = nil
 	}
 	if w != nil {
-		tx, add = w.entries, nil
-		if w.to != nil {
-			add = func(tell func()) { w.notifies = append(w.notifies, tell) }
-		}
+		tx = w.entries
 	}
 	switch {
 	case s.commit != nil:
@@ -1333,14 +1299,6 @@ func (s *Server) tellLocked(to belongs, changed []datatype.AttributeID, tell fun
 		tx.Before(s, s.bump)
 	default:
 		s.bump()
-	}
-	if add != nil {
-		add(func() {
-			st := changetx.Handed(&s.changes)
-			tell(st)
-			st.Unlock()
-		})
-		return nil
 	}
 	var st *cluster.Storing
 	if tx != nil {

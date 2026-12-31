@@ -35,29 +35,19 @@ import (
 	"thingfabric.dev/go-fabric/internal/outbox"
 )
 
-// Telling is how a server that keeps the order of its changes itself takes
-// them from a specserver.Server: Lock is what orders its stores, and Add gets
-// the telling of a change in the hold of Lock that stored it. It runs the
-// telling later, under no lock, in the order it got them (internal/outbox).
-type Telling struct {
-	Lock sync.Locker
-	Add  func(tell func())
-}
-
-// The stores of a specserver.Server for such a server (cluster/onoff): each
-// advances the data version with the store, and hands the telling over instead
-// of telling. cluster/specserver installs them from its init; this package
+// What a server built around a specserver.Server needs of it beyond its methods
+// (cluster/onoff). cluster/specserver installs them from its init; this package
 // cannot import it, so the types are in these comments.
 var (
 	// Set is func(*specserver.Server, context.Context, contract.Origin,
-	// map[datatype.AttributeID]any, func(tell func())) error:
-	// Server.SetAttributesFrom. The caller holds its lock.
+	// map[datatype.AttributeID]any, func(*Storing, []contract.AttributeValue))
+	// error: Server.SetAttributesFrom. The function gets each change in the hold
+	// that stores it, before the change is queued there, so what it queues is
+	// told ahead of it; it calls nothing of the server.
 	Set any
-	// Write is func(*specserver.Server, context.Context,
-	// datatype.AttributeID, any, Telling) ([]datatype.AttributeID, error):
-	// Server.MatterWrite. It takes Telling.Lock for the store alone, not for
-	// the veto and the Sink before it.
-	Write any
+	// PauseOf is func(*specserver.Server) (resume func()): [Pause] of the
+	// server's changes.
+	PauseOf any
 	// Quiet is func(*specserver.Server, func(contract.Origin,
 	// datatype.AttributeID, any, any) bool): the server's quieter attributes
 	// go on the wire when the function says so of a change, from the old value

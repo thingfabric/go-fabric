@@ -80,9 +80,16 @@ func Locked(c *Changes, l sync.Locker) *Storing {
 	return &Storing{to: c, lock: l}
 }
 
-// Handed is a hold of no lock, for a change whose place in the order a server's
-// own queue kept until now ([Telling]).
-func Handed(n Notifier) *Storing { return &Storing{to: n.changes()} }
+// Pause keeps what is stored from being told until resume, which tells it unless
+// another pause runs or another goroutine is telling
+// (cluster.AttributeChanges.PauseChanges).
+func Pause(c *Changes) (resume func()) {
+	c.queue.Hold()
+	return func() {
+		c.queue.Release()
+		c.queue.Deliver(false)
+	}
+}
 
 // Lock is [Lock] for a store of the host set of t: what the hold queues waits
 // for [Tx.Close].
@@ -214,7 +221,8 @@ func (st *Storing) Then(call func()) {
 // Unlock ends the hold: it releases the lock [Lock] took — the holder of
 // a lock given to [Locked] releases that one itself — and then tells what is
 // queued, unless another goroutine is telling, which then tells this too. It
-// never waits for that, so a listener may set the server, or one that waits for
+// tells nothing while the changes are paused ([Pause]), and
+// never waits for a telling, so a listener may set the server, or one that waits for
 // this one. It tells whatever locks the caller holds then, so the holder of a
 // state lock a listener's read takes releases that before Unlock. A second
 // Unlock, and every other use after it, panics.
@@ -235,7 +243,5 @@ func (st *Storing) check() {
 	if st.ended {
 		panic("changetx: the hold has ended")
 	}
-	if st.lock != nil {
-		assertHeld(st.lock)
-	}
+	assertHeld(st.lock)
 }

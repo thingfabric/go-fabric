@@ -54,18 +54,55 @@ func TestCallsRunInTheOrderAdded(t *testing.T) {
 	j.is(t, "a", "b", "c")
 }
 
+// TestHoldKeepsTheCalls: nothing is delivered until the last of the holds that
+// run is released, and a caller that awaits meanwhile waits for that.
 func TestHoldKeepsTheCalls(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		var q outbox.Queue
+		var j journal
+		q.Hold()
+		q.Hold()
+		q.Add(j.add("a"))
+		q.Deliver(false)
+		awaited := false
+		go func() { q.Await(t.Context()); awaited = true }()
+		synctest.Wait()
+		q.Release()
+		q.Deliver(false)
+		synctest.Wait()
+		j.is(t)
+		if awaited {
+			t.Error("the caller that awaits returned while a hold runs")
+		}
+		q.Release()
+		j.is(t)
+		q.Deliver(false)
+		synctest.Wait()
+		j.is(t, "a")
+		if !awaited {
+			t.Error("the caller that awaits still waits")
+		}
+	})
+}
+
+// TestAHoldLeavesARunningDeliveryAlone: a hold taken while a call runs, by it or
+// by another goroutine, does not end the delivery.
+func TestAHoldLeavesARunningDeliveryAlone(t *testing.T) {
 	t.Parallel()
 	var q outbox.Queue
 	var j journal
-	q.Hold()
-	q.Add(j.add("a"))
-	q.Deliver(true)
-	j.is(t)
-	q.Release()
-	j.is(t)
+	q.Add(func() { q.Hold(); j.add("a")() })
+	q.Add(j.add("b"))
 	q.Deliver(false)
-	j.is(t, "a")
+	j.is(t, "a", "b")
+	q.Release()
+	defer func() {
+		if recover() == nil {
+			t.Error("a release without its hold did not panic")
+		}
+	}()
+	q.Release()
 }
 
 // TestAwaitWaitsForTheOwnCalls: beside a running delivery a caller that

@@ -28,8 +28,9 @@ type Queue struct {
 	// entries from first on have not begun.
 	entries []entry
 	first   int
-	held    bool
 	closed  bool
+	// holds counts the holds that run ([Queue.Hold]).
+	holds int
 	// delivering: a goroutine delivers. idle is closed when it stops, made by
 	// a [Queue.Close] that found one.
 	delivering bool
@@ -108,20 +109,26 @@ func (q *Queue) ReleaseBatch(b *Batch) {
 	q.mu.Unlock()
 }
 
-// Hold makes every Deliver leave the queue as it is until [Queue.Release]:
-// for a command that must not have a listener wait on it.
-func (q *Queue) Hold() { q.set(true) }
+// Hold keeps every Deliver from starting until [Queue.Release], for an owner
+// whose lock a call may take, while it runs something that may add to the queue
+// and deliver on its goroutine: a host's port. Holds nest, and each has its
+// Release. A delivery that runs already goes on: it is another goroutine's, which
+// has none of the owner's locks, or one the hold was taken inside.
+func (q *Queue) Hold() {
+	q.mu.Lock()
+	q.holds++
+	q.mu.Unlock()
+}
 
-// Release ends a [Queue.Hold]; it delivers nothing itself.
-func (q *Queue) Release() { q.set(false) }
-
-func (q *Queue) set(held bool) {
+// Release ends a [Queue.Hold]. It delivers nothing itself: the owner does, once
+// it let go of what a call may take.
+func (q *Queue) Release() {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	q.held = held
-	if held {
-		q.wakeLocked(q.added)
+	if q.holds == 0 {
+		panic("outbox: a release without its hold")
 	}
+	q.holds--
 }
 
 // Deliver runs the queued calls in order, with no lock held, until none is
@@ -132,7 +139,7 @@ func (q *Queue) set(held bool) {
 // not to run inside a call of the queue awaits — a peer's request, whose
 // response must not precede its event, or a reader that takes no more in than
 // it hands out; another one may be a listener's call back into the owner, which
-// would wait for itself.
+// would wait for itself, and one inside a [Queue.Hold] waits for its own.
 //
 // A call that panics is done, and the calls behind it are delivered: they may
 // be another goroutine's, which left them to this one. The first panic is
@@ -148,7 +155,7 @@ func (q *Queue) Deliver(await bool) {
 }
 
 // Await is [Queue.Deliver] with await, and gives up when ctx ends. It waits for
-// a withheld call ahead of it too, and for what the calls it waits for add while
+// a withheld call ahead of it and for a [Queue.Hold] too, and for what the calls it waits for add while
 // they run: a server queues the report of a change by a call behind the change.
 // The queue cannot tell who added a call, so what another goroutine adds during
 // such a call is waited for as well, and under steady changes only ctx bounds the
@@ -171,7 +178,7 @@ func (q *Queue) await(end <-chan struct{}) {
 	defer func() { q.waiters = slices.DeleteFunc(q.waiters, func(o *waiter) bool { return o == w }) }()
 	for {
 		q.deliverLocked()
-		if q.done >= w.mark || q.held || q.closed {
+		if q.done >= w.mark || q.closed {
 			return
 		}
 		ready := make(chan struct{})
@@ -190,7 +197,7 @@ func (q *Queue) await(end <-chan struct{}) {
 // deliverLocked runs what may run unless another goroutine does; the caller
 // holds q.mu, which is released for each call.
 func (q *Queue) deliverLocked() {
-	if q.delivering || q.held {
+	if q.delivering || q.holds > 0 {
 		return
 	}
 	q.delivering = true
