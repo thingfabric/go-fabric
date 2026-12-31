@@ -1,7 +1,7 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 14056,
-  "initializers": 465,
+  "entry_points": 14075,
+  "initializers": 466,
   "entry_packages": [
     ".",
     "bdx",
@@ -280,6 +280,7 @@
     "internal/paritytest",
     "internal/portbind",
     "internal/readpass",
+    "internal/redact",
     "internal/reportchunk",
     "internal/restticker",
     "internal/revocation",
@@ -374,9 +375,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 31391,
-    "reachable": 23615,
-    "whitelisted": 7760,
+    "total_exported": 31407,
+    "reachable": 23618,
+    "whitelisted": 7773,
     "unreachable": 16
   },
   "by_package": [
@@ -27081,10 +27082,31 @@
     },
     {
       "package": "controller/camera",
+      "identifier": "TestReleaseRetriesAreBounded",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/camera/release_retry_internal_test.go",
+      "line": 102
+    },
+    {
+      "package": "controller/camera",
+      "identifier": "TestReleaseRetrySparesANewerSession",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/camera/release_retry_internal_test.go",
+      "line": 121
+    },
+    {
+      "package": "controller/camera",
       "identifier": "TestReleaseReturnsFailedEnds",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/release_error_internal_test.go",
       "line": 14
+    },
+    {
+      "package": "controller/camera",
+      "identifier": "TestReleasedSessionIsEndedLater",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/camera/release_retry_internal_test.go",
+      "line": 75
     },
     {
       "package": "controller/camera",
@@ -29975,7 +29997,7 @@
       "identifier": "TestBLERearmInterval",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 624
+      "line": 631
     },
     {
       "package": "controller/commissioner",
@@ -30003,7 +30025,7 @@
       "identifier": "TestChannelDropFallback",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 576
+      "line": 583
     },
     {
       "package": "controller/commissioner",
@@ -30318,7 +30340,7 @@
       "identifier": "TestDecodeNetworksReadsAReportedValueByShape",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 658
+      "line": 665
     },
     {
       "package": "controller/commissioner",
@@ -30326,6 +30348,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/fabric_store_race_test.go",
       "line": 116
+    },
+    {
+      "package": "controller/commissioner",
+      "identifier": "TestDeviceTextHoldsNoCredential",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/commissioner/network_credential_echo_internal_test.go",
+      "line": 24
     },
     {
       "package": "controller/commissioner",
@@ -30521,7 +30550,7 @@
       "identifier": "TestFlowRearmsBeforeNetworkStep",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 607
+      "line": 614
     },
     {
       "package": "controller/commissioner",
@@ -30665,66 +30694,73 @@
     },
     {
       "package": "controller/commissioner",
+      "identifier": "TestLaterDeviceTextHoldsNoCredential",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/commissioner/network_credential_echo_internal_test.go",
+      "line": 78
+    },
+    {
+      "package": "controller/commissioner",
       "identifier": "TestNetworkStepsRegistration",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 547
+      "line": 554
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestNetworkThreadConfiguresAndConnects",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 331
+      "line": 338
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestNetworkThreadFailures",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 448
+      "line": 455
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestNetworkThreadScanComparesDataset",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 368
+      "line": 375
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestNetworkThreadScanDatasetWithoutExtPANID",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 429
+      "line": 436
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestNetworkWiFiConfiguresAndConnects",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 209
+      "line": 216
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestNetworkWiFiConnectFailsAndMissingIndex",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 272
+      "line": 279
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestNetworkWiFiScanRejectedThenAddFails",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 251
+      "line": 258
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestNetworkWiFiSkips",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 297
+      "line": 304
     },
     {
       "package": "controller/commissioner",
@@ -31004,7 +31040,7 @@
       "identifier": "TestResolveThreadNetworkName",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 488
+      "line": 495
     },
     {
       "package": "controller/commissioner",
@@ -31242,7 +31278,7 @@
       "identifier": "TestValidateNetwork",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 518
+      "line": 525
     },
     {
       "package": "controller/commissioner",
@@ -32145,35 +32181,49 @@
       "identifier": "TestCycleClose",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/nodecycle/nodecycle_parity_matterjsserver_test.go",
-      "line": 267
+      "line": 269
     },
     {
       "package": "controller/internal/nodecycle",
       "identifier": "TestCycleCloseWithinItsContext",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/nodecycle/nodecycle_parity_matterjsserver_test.go",
-      "line": 249
+      "line": 251
+    },
+    {
+      "package": "controller/internal/nodecycle",
+      "identifier": "TestCycleGoesOnWithoutAnOverdueNode",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/nodecycle/nodecycle_parity_matterjsserver_test.go",
+      "line": 291
     },
     {
       "package": "controller/internal/nodecycle",
       "identifier": "TestCycleNextDelay",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/nodecycle/nodecycle_parity_matterjsserver_test.go",
-      "line": 232
+      "line": 234
     },
     {
       "package": "controller/internal/nodecycle",
       "identifier": "TestCycleParityMatterjsServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/nodecycle/nodecycle_parity_matterjsserver_test.go",
-      "line": 112
+      "line": 114
     },
     {
       "package": "controller/internal/nodecycle",
       "identifier": "TestCycleStartsOver",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/nodecycle/nodecycle_parity_matterjsserver_test.go",
-      "line": 207
+      "line": 209
+    },
+    {
+      "package": "controller/internal/nodecycle",
+      "identifier": "TestDeferredNodeHoldsOnlyItself",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/nodecycle/nodecycle_parity_matterjsserver_test.go",
+      "line": 320
     },
     {
       "package": "controller/internal/timekeeper",
@@ -33311,6 +33361,20 @@
     },
     {
       "package": "controller/link",
+      "identifier": "BenchmarkEvaluate",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/link/linear_internal_test.go",
+      "line": 223
+    },
+    {
+      "package": "controller/link",
+      "identifier": "BenchmarkMatchClusters",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/link/linear_internal_test.go",
+      "line": 208
+    },
+    {
+      "package": "controller/link",
       "identifier": "DecodeACL",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/link/export_test.go",
@@ -33364,6 +33428,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/link/locks_test.go",
       "line": 16
+    },
+    {
+      "package": "controller/link",
+      "identifier": "TestEvaluateIsTheRule",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/link/linear_internal_test.go",
+      "line": 100
     },
     {
       "package": "controller/refresh",
@@ -43898,14 +43969,14 @@
       "identifier": "TestHandlerCapture",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/diagrecord/capture_test.go",
-      "line": 41
+      "line": 43
     },
     {
       "package": "internal/diagrecord",
       "identifier": "TestHubLevels",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/diagrecord/capture_test.go",
-      "line": 105
+      "line": 107
     },
     {
       "package": "internal/diagrecord",
@@ -44038,14 +44109,14 @@
       "identifier": "TestRing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/diagrecord/capture_test.go",
-      "line": 122
+      "line": 124
     },
     {
       "package": "internal/diagrecord",
       "identifier": "TestSecretAttrAndIdentity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/diagrecord/capture_test.go",
-      "line": 80
+      "line": 82
     },
     {
       "package": "internal/diagrecord",
@@ -44347,6 +44418,20 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/portbind/taken_unix_test.go",
       "line": 19
+    },
+    {
+      "package": "internal/redact",
+      "identifier": "TestCommissioning",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/redact/redact_test.go",
+      "line": 25
+    },
+    {
+      "package": "internal/redact",
+      "identifier": "TestValues",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/redact/redact_test.go",
+      "line": 13
     },
     {
       "package": "internal/reportchunk",
@@ -45578,7 +45663,7 @@
       "identifier": "AttachedBindings",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 123
+      "line": 126
     },
     {
       "package": "node",
@@ -45613,7 +45698,7 @@
       "identifier": "BeforeStartBindingSync",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 119
+      "line": 122
     },
     {
       "package": "node",
@@ -45641,7 +45726,7 @@
       "identifier": "CallbacksDropped",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 135
+      "line": 138
     },
     {
       "package": "node",
@@ -45662,21 +45747,21 @@
       "identifier": "CommandBudget",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 212
+      "line": 215
     },
     {
       "package": "node",
       "identifier": "CommandSignal",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 208
+      "line": 211
     },
     {
       "package": "node",
       "identifier": "CommandWatches",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 226
+      "line": 229
     },
     {
       "package": "node",
@@ -45690,14 +45775,14 @@
       "identifier": "CommissionerReachReports",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 61
+      "line": 64
     },
     {
       "package": "node",
       "identifier": "CommissionerReachSign",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 42
+      "line": 45
     },
     {
       "package": "node",
@@ -45711,7 +45796,7 @@
       "identifier": "CompositionSignal",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 218
+      "line": 221
     },
     {
       "package": "node",
@@ -45844,49 +45929,49 @@
       "identifier": "FabricUpdated",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 113
+      "line": 116
     },
     {
       "package": "node",
       "identifier": "FailSafeHookCommit",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 86
+      "line": 89
     },
     {
       "package": "node",
       "identifier": "FailSafeHookExpiry",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 88
+      "line": 91
     },
     {
       "package": "node",
       "identifier": "FailSafeHookStarting",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 87
+      "line": 90
     },
     {
       "package": "node",
       "identifier": "FailSafeHooksForTest",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/export_test.go",
-      "line": 95
+      "line": 98
     },
     {
       "package": "node",
       "identifier": "FailSafeOf",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 99
+      "line": 102
     },
     {
       "package": "node",
       "identifier": "FloodCallbacks",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 127
+      "line": 130
     },
     {
       "package": "node",
@@ -45935,7 +46020,7 @@
       "identifier": "HasCASEIdentity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 106
+      "line": 109
     },
     {
       "package": "node",
@@ -45949,7 +46034,7 @@
       "identifier": "HoldCommandQueue",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 201
+      "line": 204
     },
     {
       "package": "node",
@@ -46124,7 +46209,7 @@
       "identifier": "OnReopenCheck",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 79
+      "line": 82
     },
     {
       "package": "node",
@@ -46138,42 +46223,42 @@
       "identifier": "PairCASEOpened",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 155
+      "line": 158
     },
     {
       "package": "node",
       "identifier": "PairFlush",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 161
+      "line": 164
     },
     {
       "package": "node",
       "identifier": "PairLog",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 172
+      "line": 175
     },
     {
       "package": "node",
       "identifier": "PairRestarted",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 168
+      "line": 171
     },
     {
       "package": "node",
       "identifier": "PairSignal",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 151
+      "line": 154
     },
     {
       "package": "node",
       "identifier": "PairSubscribed",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 158
+      "line": 161
     },
     {
       "package": "node",
@@ -46222,56 +46307,56 @@
       "identifier": "ReachEvicted",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 192
+      "line": 195
     },
     {
       "package": "node",
       "identifier": "ReachMDNSEvent",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 176
+      "line": 179
     },
     {
       "package": "node",
       "identifier": "ReachSessionClosed",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 197
+      "line": 200
     },
     {
       "package": "node",
       "identifier": "Reassemble",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 29
+      "line": 32
     },
     {
       "package": "node",
       "identifier": "Reassemblies",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 54
+      "line": 57
     },
     {
       "package": "node",
       "identifier": "RecordDiagnostic",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 147
+      "line": 150
     },
     {
       "package": "node",
       "identifier": "RemoveFabricBindings",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 34
+      "line": 37
     },
     {
       "package": "node",
       "identifier": "ReopenPending",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 103
+      "line": 106
     },
     {
       "package": "node",
@@ -46285,7 +46370,7 @@
       "identifier": "RollBackCredentials",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 141
+      "line": 144
     },
     {
       "package": "node",
@@ -46341,14 +46426,14 @@
       "identifier": "SetAfterFailedReassembly",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 26
+      "line": 29
     },
     {
       "package": "node",
       "identifier": "SetGroupSendAddr",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 22
+      "line": 25
     },
     {
       "package": "node",
@@ -46362,7 +46447,7 @@
       "identifier": "SettleOTAReports",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 222
+      "line": 225
     },
     {
       "package": "node",
@@ -46397,7 +46482,7 @@
       "identifier": "SubscriptionRecorded",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 181
+      "line": 184
     },
     {
       "package": "node",
@@ -47731,6 +47816,13 @@
     },
     {
       "package": "node",
+      "identifier": "WiFiLeaveTimeout",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/export_test.go",
+      "line": 22
+    },
+    {
+      "package": "node",
       "identifier": "WiFiNetworkCommissioningServer",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade_types.go",
@@ -47762,7 +47854,7 @@
       "identifier": "WithoutFailSafeHooks",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 92
+      "line": 95
     },
     {
       "package": "parity/preview",

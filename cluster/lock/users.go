@@ -550,8 +550,14 @@ func (s *DoorLockServer) userEnums(u *store.DoorLockUser) []recordEnum {
 //
 // Mirrors matter.js
 // packages/node/src/behavior/internal/ServerBehaviorBacking.ts:50-68 at 2fc8945be
-// (finalizeState: the state is validated after initialization, and an error
-// leaves the behavior unstarted), which refuses the value the features rule out too.
+// (finalizeState: the state, the stored users and credentials included, is
+// validated after initialization). The error ends the construction as a
+// BehaviorInitializationError
+// (packages/node/src/behavior/internal/BehaviorBacking.ts:101-121). matter.js also
+// refuses a defined value the features rule out, and after a feature change drops
+// the stored list instead (reconcileStoredValues,
+// packages/node/src/behavior/state/managed/Datasource.ts:675-686); neither is done
+// here.
 func (s *DoorLockServer) checkRecords(d *store.DoorLockAuth) error {
 	check := func(record string, index uint16, values ...recordEnum) error {
 		for _, v := range values {

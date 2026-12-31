@@ -37,7 +37,7 @@ const Spacing = 2 * time.Second
 // 255 s matter.js gives the CASE connection of a commissioning
 // (DEFAULT_CASE_CONNECTION_TIMEOUT,
 // packages/protocol/src/peer/ControllerCommissioner.ts:130 at 2fc8945be) and the 90 s it
-// gives any other connection (defaultConnectionTimeout,
+// gives a connection by default (defaultConnectionTimeout,
 // packages/protocol/src/peer/PeerTimingParameters.ts:190), so that work which begins with a new session is not cut.
 const NodeLimit = 5 * time.Minute
 
@@ -274,7 +274,7 @@ func (c *Cycle) process(id string) {
 	defer cancel()
 	c.cfg.Process(ctx, id)
 	if ctx.Err() != nil && c.life.Err() == nil {
-		c.cfg.Logger.Warn("matter.controller.node_cycle.node_overdue", slog.String("node", id), slog.Duration("limit", NodeLimit))
+		c.cfg.Logger.Warn("matter.controller.node_cycle.node_overdue", slog.String("node", id), slog.Duration("timeout", NodeLimit))
 	}
 }
 

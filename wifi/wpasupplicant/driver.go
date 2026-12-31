@@ -705,10 +705,12 @@ var _ contract.WiFiDisconnector = (*Driver)(nil)
 // the SSID it had: a wpa_supplicant that started anew numbers its networks from
 // the beginning.
 //
-// connectedhomeip's Linux platform removes every network, the host's included
-// (ClearWiFiStationProvision,
-// src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:160
-// at 043d5633); BD-chip-WpaSupplicantDriver.
+// At a fail-safe revert without a saved network connectedhomeip's Linux platform
+// removes every network of the interface, the host's included (RevertConfiguration,
+// src/platform/Linux/NetworkCommissioningWiFiDriver.cpp:170-184; ClearNetworks,
+// src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1036-1040
+// at 043d5633). Its factory reset on Linux has no Wi-Fi step.
+// BD-chip-WpaSupplicantDriver.
 //
 // It waits for a join that runs, at most until ctx ends; its own calls are bounded
 // by removeTimeout. What could not be removed is the error, by its D-Bus error
