@@ -298,9 +298,7 @@ func (t *Tx) Close() {
 		}
 	}
 	t.c.queue.ReleaseBatch(&t.batch)
-	if p := run(func() { t.c.queue.Deliver(false) }); p != nil && first == nil {
-		first = p
-	}
+	t.c.queue.Deliver(false) // raises nothing: what the queue holds contains its panics
 	if first != nil {
 		panic(first)
 	}
