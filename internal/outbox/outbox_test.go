@@ -538,3 +538,44 @@ func TestAwaitCoversWhatItRanItself(t *testing.T) {
 		j.is(t, "withheld", "report")
 	})
 }
+
+// TestAwaitOfNothingWaitsForNoHold: where everything added has run, or nothing
+// ever was, there is nothing to wait for, also while a hold runs. A request that
+// changed nothing would wait for a stranger's command otherwise.
+func TestAwaitOfNothingWaitsForNoHold(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		var q outbox.Queue
+		var j journal
+		for _, add := range []func(){func() {}, func() { q.Add(j.add("told")); q.Deliver(false) }} {
+			add()
+			q.Hold()
+			awaited := false
+			go func() { q.Await(t.Context()); awaited = true }()
+			synctest.Wait()
+			if !awaited {
+				t.Error("an await of nothing waits for the hold")
+			}
+			q.Release()
+			q.Deliver(false)
+			synctest.Wait()
+		}
+		j.is(t, "told")
+	})
+}
+
+// TestAnEndWithoutItsPortPanics: a port ended twice would let the next one run
+// uncounted, and what waits for its hold would wait for the port.
+func TestAnEndWithoutItsPortPanics(t *testing.T) {
+	t.Parallel()
+	var q outbox.Queue
+	q.Hold()
+	q.OpenPort()
+	q.ClosePort()
+	defer func() {
+		if recover() == nil {
+			t.Error("the second end of a port passed")
+		}
+	}()
+	q.ClosePort()
+}
