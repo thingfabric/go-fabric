@@ -1,7 +1,7 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 13918,
-  "initializers": 463,
+  "entry_points": 13928,
+  "initializers": 464,
   "entry_packages": [
     ".",
     "bdx",
@@ -279,6 +279,7 @@
     "internal/pairsignal",
     "internal/paritytest",
     "internal/portbind",
+    "internal/readpass",
     "internal/reportchunk",
     "internal/restticker",
     "internal/revocation",

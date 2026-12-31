@@ -41,6 +41,10 @@ func TestInsideTheSink(t *testing.T) {
 			_, err := s.MatterInvoke(ctx, onoffdef.CmdOff, nil)
 			return err
 		}, onoff.ErrInCommand},
+		"a recall": {func(ctx context.Context, s *onoff.Server) error {
+			_, err := s.MatterInvoke(ctx, onoffdef.CmdOnWithRecallGlobalScene, nil)
+			return err
+		}, onoff.ErrInCommand},
 		"a write": {func(ctx context.Context, s *onoff.Server) error {
 			_, err := s.MatterWrite(ctx, onoffdef.AttrOnTime, uint16(5))
 			return err

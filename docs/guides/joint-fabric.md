@@ -99,8 +99,8 @@ not put on the node is taken over, what the node lacks is sent. A list the
 node refuses does not stop the later steps; the node then stays `Pending`
 and the error names what failed. A fetch that fails ends the refresh, except
 of an endpoint's groups or bindings. A node with a sync under way answers
-`BUSY`. What the registry had of an endpoint the node no longer lists leaves
-with the endpoint.
+`BUSY`. An endpoint that is missing from the node's list goes, with all the
+registry had of it.
 
 **What one node may have.** 256 endpoints, 256 group memberships, 192
 bindings and 64 ACL entries ([Limits](limits.md#joint-fabric-datastore)). The

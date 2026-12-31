@@ -63,8 +63,8 @@ type refresh struct {
 // would have more memberships, bindings or ACL entries than one node may,
 // all endpoints together, ends it with ErrNoMemory before anything of the
 // list is changed, as does one that lists more than maxEndpointsPerNode
-// endpoints. What the datastore had of an endpoint the node no longer lists
-// leaves with the endpoint.
+// endpoints. An endpoint that is missing from the list goes, with all the
+// datastore had of it.
 func (d *Datastore) RefreshNode(ctx context.Context, nodeID datatype.NodeID) error {
 	rf, rctx, err := d.beginRefresh(ctx, nodeID)
 	if err != nil {
@@ -216,8 +216,8 @@ func gone[E any, P synced[E]](e P) bool {
 
 // refreshEndpointsLocked takes over the node's endpoints and returns the
 // ones to fetch groups and bindings of, the root endpoint added when the
-// node did not list it (JointFabricDatastore.cpp:610-664). The memberships
-// and bindings of an endpoint the node no longer lists leave with it;
+// node did not list it (JointFabricDatastore.cpp:610-664). An endpoint
+// missing from the list takes its memberships and bindings with it;
 // connectedhomeip keeps them, and nothing visits them again.
 func (d *Datastore) refreshEndpointsLocked(nodeID datatype.NodeID, endpoints []dsdef.DatastoreEndpointEntryStruct) []datatype.EndpointNumber {
 	ids := make([]datatype.EndpointNumber, 0, len(endpoints)+1)

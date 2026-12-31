@@ -368,6 +368,7 @@ controller/client/opcreds.go	matter.js	packages/node/src/behavior/system/commiss
 controller/client/opcreds.go	matter.js	packages/protocol/src/fabric/FabricManager.ts	395-403	mirrors behaviour	the order and the outcomes of the steps
 controller/client/ping.go	matter.js	packages/protocol/src/action/client/ClientInteraction.ts	1396-1411	portion	the statements of the lines
 controller/client/ping.go	matter.js	packages/protocol/src/peer/PeerAddressMonitor.ts	26-27, 202-211, 229-237	portion	the statements of the lines
+controller/client/placement.go	matter.js	packages/node/src/node/client/ClientStructure.ts	1620-1628, 1640-1661	portion	the statements of the lines
 controller/client/reactions.go	matter.js	packages/node/src/node/client/Peers.ts	852-881, 894-915, 921-948	portion	the statements of the lines
 controller/client/reactions.go	matter.js	packages/node/src/node/client/Peers.ts	883-890	mirrors behaviour	the order and the outcomes of the steps
 controller/client/record.go	matter.js	packages/node/src/behavior/system/commissioning/CommissioningClient.ts	475-479	portion	the statements of the lines

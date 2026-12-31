@@ -1801,7 +1801,7 @@ cluster/jointfabric/datastore_hostcall_test.go	9889b949eff0	0
 cluster/jointfabric/datastore_ops.go	4cbe20f671da	0
 cluster/jointfabric/datastore_panic_test.go	736914f9a063	0
 cluster/jointfabric/datastore_queue.go	6b436b7e5cb9	0
-cluster/jointfabric/datastore_refresh.go	0178574628f7	0
+cluster/jointfabric/datastore_refresh.go	124392f6c39d	0
 cluster/jointfabric/datastore_refresh_push_test.go	fae42363b9c4	0
 cluster/jointfabric/datastore_rules_test.go	b808a156a4ab	0
 cluster/jointfabric/datastore_shared_keyset_test.go	f03d9b0207af	0
@@ -2068,7 +2068,7 @@ cluster/netinfra/wifimgmt_internal_test.go	109595f202c2	0
 cluster/netinfra/wifimgmt_lock_test.go	0d6fe20aae75	0
 cluster/onoff/close_race_internal_test.go	3ed3d9f162b1	0
 cluster/onoff/export_test.go	8779dc0f3dae	0
-cluster/onoff/in_command_test.go	36e5b6712e39	0
+cluster/onoff/in_command_test.go	2aeffde0e165	0
 cluster/onoff/late_ticks_test.go	e230d3eed8a5	0
 cluster/onoff/observer_test.go	5d9e2bbe6673	0
 cluster/onoff/onoff.go	740a30ac4857	0
@@ -2078,6 +2078,7 @@ cluster/onoff/onoff_server_test.go	cea5d6899293	0
 cluster/onoff/onoff_test.go	aa7bbcf37213	0
 cluster/onoff/onoffserver_parity_matterjs_test.go	95acab0d3f69	0
 cluster/onoff/origin_test.go	192170d8ff65	0
+cluster/onoff/recall_paths_test.go	e988dba1ec41	0
 cluster/onoff/reentry_test.go	263d97ee24b8	0
 cluster/onoff/restore_test.go	29fb611b7314	0
 cluster/onoff/server.go	89d6ca7b9f4e	0
@@ -4159,7 +4160,7 @@ docs/guides/embed-in-a-daemon.md	13373490ef4b	0
 docs/guides/first-boot-without-network.md	6c6ca4dc70d4	0
 docs/guides/host-view.md	832d8c21e279	0
 docs/guides/icd.md	12c735518ae6	0
-docs/guides/joint-fabric.md	6f0cefc1935f	0
+docs/guides/joint-fabric.md	89e7c89af813	0
 docs/guides/limits.md	7d393d00fcd5	0
 docs/guides/linking.md	766d29c6808d	0
 docs/guides/migrating-to-the-facade.md	3f1104b03ae5	0
@@ -4185,7 +4186,7 @@ docs/reference/software-map.md	3346d92f54cc	0
 docs/reference/spec-levels.md	1e1a81e8fba4	0
 docs/requirements.in	6217f02d828d	0
 docs/roadmap.md	8a5762705264	0
-docs/security.md	f762260cb3c1	0
+docs/security.md	443368834346	0
 docs/why-go-fabric.md	71ac07cf398e	0
 eligibility/compat.go	84fcca1bdf21	0
 eligibility/compat_internal_test.go	22b38d2440a0	0
@@ -5059,7 +5060,7 @@ internal/netwatch/netwatch.go	c7a2c9e9bca0	0
 internal/netwatch/netwatch_parity_matterjs_test.go	9e8a8de72110	0
 internal/nodeseam/nodeseam.go	48d1cbe9a827	0
 internal/observe/observe.go	aab3d867fe51	0
-internal/observe/observe_test.go	078f1ee0ba6d	0
+internal/observe/observe_test.go	a5e7038960d3	0
 internal/onoffseam/onoffseam.go	ed60a59b4110	0
 internal/onoffseam/onoffseam_test.go	aab67f2a6dba	0
 internal/opqueue/opqueue.go	e9c6217552f8	0
@@ -5092,6 +5093,7 @@ internal/portbind/taken_unix_test.go	843f2ed2e1e4	0
 internal/portbind/taken_windows.go	89cc39fbdea2	0
 internal/portbind/taken_windows_test.go	c3e9289dc8dd	0
 internal/readpass/readpass.go	113e726c2537	0
+internal/readpass/readpass_test.go	ef09b8ef6bff	0
 internal/reportchunk/cost_test.go	f3d819588bfa	0
 internal/reportchunk/encoded_shortcut_test.go	fe5ea7f01c69	0
 internal/reportchunk/invoke.go	ab39d296a5cd	0
@@ -5099,7 +5101,7 @@ internal/reportchunk/invoke_split.go	44808dcbf702	0
 internal/reportchunk/invoke_split_test.go	b4952c9221ef	0
 internal/reportchunk/member_size_internal_test.go	a1d604f3d429	0
 internal/reportchunk/reportchunk.go	670b6c658e57	0
-internal/reportchunk/reportchunk_test.go	9b30e521b00e	0
+internal/reportchunk/reportchunk_test.go	05151305822a	0
 internal/reportchunk/resolve_test.go	3370d2c973e4	0
 internal/reportchunk/valueenc_p10_test.go	7d1ec4115d01	0
 internal/reportchunk/valueenc_tripwire_test.go	123944d7f951	0
@@ -5649,7 +5651,7 @@ node/window_generation_test.go	fc363a5640da	0
 node/window_on_demand_test.go	b2e1b8448d49	0
 node/window_salt_internal_test.go	7316aaea00fd	0
 node/wiring_internal_test.go	c2e3c72ecfff	0
-notes/parity/by_design.md	2da3f68d5044	0
+notes/parity/by_design.md	f28f9b6134dd	0
 notes/parity/controller_profiles.md	d3e730b6952b	0
 notes/parity/matter/README.md	81a9e082d2d0	0
 notes/parity/matter/dnssd-query-packets.ts	85a62a76c5d9	0
@@ -5967,7 +5969,7 @@ script/headercheck/ledger.go	097f72cac0f9	0
 script/headercheck/ledger_test.go	6a74c1b958e7	0
 script/headercheck/licences.tsv	17e5099abc3e	0
 script/headercheck/lists.go	17de0f5eea9e	0
-script/headercheck/lists.tsv	c1799eeff628	0
+script/headercheck/lists.tsv	3ad75aa062b4	0
 script/headercheck/lists_test.go	5a4ec745daa3	0
 script/headercheck/main.go	8fdff53798bf	0
 script/headercheck/overlap.go	9586efa124ff	0
