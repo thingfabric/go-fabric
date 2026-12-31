@@ -176,16 +176,25 @@ Found by the port of `packages/node/test` (2026-11-03). Line numbers at `862ad75
   has to be queued behind the change in the same hold (`cluster.Storing.Then`)
   first.
 
-- **A listener of the fabric list runs inside the removal of a fabric
-  (2026-12-31, by reading only, no test).** `RemoveFabric`
-  (`cluster/core/operational_credentials.go`) tells the listeners of
-  OperationalCredentials (`OnMatterValueChanged`) after the fabric's row went and
-  before the removal is handed on (`fabricRemoved`), which among the rest ends the
-  fabric's sessions. A listener of the host that blocks there holds that up. The
-  rollback of a failed commissioning hands on first and tells last
-  (`handOnRolledBack`); there a listener that blocks still holds up the
-  participants of the fail-safe, which revert the networks. Fix: hand the removal on first
-  here as well; to be judged against both references.
+- **A blocked listener holds up the rest of a fail-safe's rollback (2026-12-31).**
+  Two kinds of listeners of the host run inside it. The first hear of what a server
+  dropped with the rolled-back fabric, `AccessControl.OnAttributeChange` among them:
+  the node tells them once the fabric's sessions are closed (`dropStateThenClose`,
+  `node/node.go`), but still inside the hand-on of the removal (`handOnRolledBack`,
+  `cluster/core/operational_credentials.go`). One that blocks there holds up the
+  close of the PASE sessions with their implicit Administer, the revert of the
+  networks and the end of Busy for the open-window commands. The second are the
+  listeners of OperationalCredentials' fabric lists, told behind the close of the
+  PASE sessions: they hold up the networks and Busy. Some servers still tell inside the
+  drop, before the fabric's sessions close: those that change themselves through
+  `SetAttributes` or `Begin` of a `specserver.Server`, whose context is entered as a
+  host's (`cluster/tls`, `cluster/camera`, AdministratorFabricIndex of
+  `cluster/jointfabric`; by reading only), and a host's own server that tells by other
+  means than `cluster.AttributeChanges`. Fix: tell
+  all of them when the rollback is out of flight, as the Breadcrumb. Closing the PASE
+  sessions ahead of the hand-on is no candidate without a decision: matter.js deletes
+  the fabric before it closes the PASE session, both in `rollback`
+  (`packages/protocol/src/common/FailsafeContext.ts:275-318` at 2fc8945be).
 
 - **On a bridged endpoint OnOff's DataVersion advances with the telling, not
   with the store (2026-12-23).** The endpoint keeps the version of a bridged

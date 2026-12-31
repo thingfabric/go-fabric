@@ -48,15 +48,16 @@ func (o *rollbackOutcome) add(more rollbackOutcome) {
 // window would be armed for nobody, and until its deadline every other
 // administrator's ArmFailSafe and every window would be Busy.
 //
-// The arm of a new PASE session names it, so only a close that named the
-// same session counts. The command does not: it runs in an interaction on
-// its session, whose close waits for the response, and every close of the
-// PASE sessions ends it.
+// An arm over PASE names its session, the command's as the arm of a new session
+// does, so only a close that named the same session counts: the sessions close
+// early in the rollback, and one opened during the rest of it stays. The session
+// a command runs on is among the named ones although its own close waits for the
+// response. Any close of the PASE sessions ends an arm that names none.
 func (o *rollbackOutcome) endedSessionOf(a failSafeArm) bool {
 	switch {
 	case !a.forSession():
 		return false
-	case a.via == failSafeByPASE && a.paseSession != 0:
+	case a.pase && a.paseSession != 0:
 		return slices.Contains(o.sessions, a.paseSession)
 	case a.fabric == 0:
 		return o.closedPASE

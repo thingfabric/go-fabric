@@ -37,6 +37,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint/sqlitestore"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/diagrecord"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/inflight"
@@ -1024,6 +1025,12 @@ func (n *Node) fabricLeaving(ctx context.Context, fabricIndex datatype.FabricInd
 // terms-and-conditions acceptance and the node's own window once the
 // last fabric is gone. A step that panics is logged and the next still runs
 // ([Node.contain]). The Leave event went out in [Node.fabricLeaving].
+//
+// The servers drop their state first, and what they tell under the context of the
+// drop their listeners hear once the fabric's sessions are closed: a listener is
+// the host's code and may take its time, and the sessions of a fabric that is gone
+// do not stay open for it. A server that sets itself as a host does tells at once
+// ([changetx.Postpone]).
 func (n *Node) fabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	if n.reachRec != nil {
 		n.reachRec.fabricGone(fabricIndex)
@@ -1032,16 +1039,7 @@ func (n *Node) fabricRemoved(ctx context.Context, fabricIndex datatype.FabricInd
 	n.cmdRec.fabricGone(fabricIndex)
 	n.otaRec.fabricGone(fabricIndex)
 	n.invalidateFabricCount()
-	n.dropFabricState(ctx, fabricIndex)
-	compressedID, nodeID, hadIdentity := n.caseIDs.forget(fabricIndex)
-	// The client stacks' peers of the fabric, after its identity went: no
-	// handshake starts for the fabric from here on, and the sweep ends one
-	// that started before.
-	n.contain("forget_client_peers", func() { n.forgetClientPeers(ctx, fabricIndex) })
-	if hadIdentity {
-		n.contain("withdraw_fabric", func() { n.withdrawFabric(ctx, fabricIndex, compressedID, nodeID) })
-	}
-	n.br.EmitFabricRemoved(ctx, fabricIndex)
+	n.dropStateThenClose(ctx, fabricIndex)
 	// The removed fabric's fabric-sensitive events leave the log
 	// (FabricScopedDataHandler.ts:111-159 at 2fc8945be), and one that a
 	// server still emits is not taken (BD-Matter-Event-GoneFabric).
@@ -1067,6 +1065,23 @@ func (n *Node) fabricRemoved(ctx context.Context, fabricIndex datatype.FabricInd
 		})
 	}
 	n.reopenIfDecommissionedWhenIdle(ctx)
+}
+
+// dropStateThenClose is the part of [Node.fabricRemoved] from the servers' drop to
+// the end of the fabric's sessions; the servers' listeners hear of the drop after it.
+func (n *Node) dropStateThenClose(ctx context.Context, fabricIndex datatype.FabricIndex) {
+	held, tell := changetx.Postpone(ctx)
+	defer tell()
+	n.dropFabricState(held, fabricIndex)
+	compressedID, nodeID, hadIdentity := n.caseIDs.forget(fabricIndex)
+	// The client stacks' peers of the fabric, after its identity went: no
+	// handshake starts for the fabric from here on, and the sweep ends one
+	// that started before.
+	n.contain("forget_client_peers", func() { n.forgetClientPeers(ctx, fabricIndex) })
+	if hadIdentity {
+		n.contain("withdraw_fabric", func() { n.withdrawFabric(ctx, fabricIndex, compressedID, nodeID) })
+	}
+	n.br.EmitFabricRemoved(ctx, fabricIndex)
 }
 
 // reopenIfDecommissionedWhenIdle reopens the own window after the removal

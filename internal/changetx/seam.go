@@ -130,6 +130,7 @@ func (c *Changes) enter(ctx context.Context, tx *Tx, origin contract.Origin, vie
 	if len(values)+len(ids) == 0 {
 		return
 	}
+	postpone(ctx, c)
 	foreign := !hostcall.CameFrom(ctx, c)
 	if tx.collect(ctx, origin, view, values, ids, foreign) {
 		return
