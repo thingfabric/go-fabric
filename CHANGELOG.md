@@ -10,7 +10,11 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
-A host names the Matter version of its nodes and controllers (ADR 0039). The module serves 1.6 at 1.6.1, complete, and 1.7 as a preview. What a node at 1.6 says on the wire is what v0.51.0 said; an update of the module no longer decides it alone.
+## [0.52.0] — 2026-12-31
+
+After v0.51.0, a minor release with breaks for every host. A host names the Matter version of its nodes and controllers (ADR 0039): the module serves 1.6 at 1.6.1, complete, and 1.7 as a preview, and an update of the module no longer moves a node to another version. A node at 1.6 states the same version and revisions as with v0.51.0; where its behaviour changed, the entries below say so. A change of a server carries the values it changed, and the changes are told in the order they were stored. Handshakes, queues, caches and downloads have bounds in time and size, a factory reset leaves the Wi-Fi network, and the public variant of a diagnostic report keeps only what is classed as public. A DoorLock gives a user above its capacity no access and spends a disposable user before the lock moves.
+
+**Upgrading requires source changes.** Every host names the version of its nodes, devices and controllers; each entry marked **Breaking** has its migration, and `docs/guides/migrating-to-the-facade.md` has the table for the version. A lock whose stored records hold values the model does not know refuses to start: handle `lock.ErrConfig`.
 
 ### Changed
 
@@ -3944,7 +3948,8 @@ since 0.3.1.
   `NewThermostatServer` panics on it. It used to be accepted unchecked,
   and every later setpoint write then failed.
 
-[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.51.0...HEAD
+[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.52.0...HEAD
+[0.52.0]: https://github.com/thingfabric/go-fabric/compare/v0.51.0...v0.52.0
 [0.51.0]: https://github.com/thingfabric/go-fabric/compare/v0.50.0...v0.51.0
 [0.50.0]: https://github.com/thingfabric/go-fabric/compare/v0.49.0...v0.50.0
 [0.49.0]: https://github.com/thingfabric/go-fabric/compare/v0.48.0...v0.49.0

@@ -949,7 +949,7 @@ other and code written against the old names compiles.
 now end after `Options.Wait` (default `fabrictest.DefaultWait`, 30 s on the
 wall clock) with `fabrictest.ErrWaited` instead of waiting forever.
 
-## Changed in the release after v0.51.0: the Matter version is named
+## Changed in v0.52.0: the Matter version is named
 
 | Up to v0.51.0 | Now |
 | --- | --- |
