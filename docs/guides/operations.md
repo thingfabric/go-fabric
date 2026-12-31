@@ -184,8 +184,23 @@ network the interface was on until it has ended: one that does not
 succeed removes the network it added, so wpa_supplicant does not keep
 trying it, and selects the earlier network again; one that succeeds
 removes the earlier network. A network that was joined stays configured
-in wpa_supplicant; reconnecting it after a lost link is left to
-wpa_supplicant. The rejoin at
+in wpa_supplicant while the node is commissioned on it; reconnecting it after
+a lost link is left to wpa_supplicant. The driver removes it, with its
+credential, at two points (`contract.WiFiDisconnector`):
+
+- at a [factory reset](#factory-reset), and
+- when a fail-safe expires that joined it: with no committed network, at once,
+  so a commissioning that did not complete leaves the interface on no network;
+  with one, when the rejoin of the committed network failed.
+
+It removes the network it joined and no other: one the host configured in
+wpa_supplicant stays (but for the one the join replaced), and is not selected
+in its place. Two things follow
+for the host. **A host reached over that link alone is offline afterwards**
+until it is commissioned again, over BLE for instance, or the host selects a
+network itself. And a network that an earlier process of the host joined stays
+when this one never joined a network itself; it goes when wpa_supplicant
+restarts, as the driver saves nothing there. The rejoin at
 `Node.Start` holds `Start` for up to the connect timeout when the network
 is out of range; when it fails, the node tries again after 5 s, the wait
 doubling up to 5 minutes, for its lifetime, on its clock
@@ -422,7 +437,12 @@ failed.
 fabric as RemoveFabric does, with each controller's Leave event,
 stops the node and erases its store and endpoint records, scrubbing the
 erased bytes from the file ([Files](#files),
-[Security model](../security.md#what-the-store-holds-in-clear)). The host
+[Security model](../security.md#what-the-store-holds-in-clear)). A Wi-Fi
+driver that can (`contract.WiFiDisconnector`, `wifi/wpasupplicant` among
+them) then leaves the network the commissioning joined, so a node reached over
+Wi-Fi alone is offline afterwards. The reset waits 10 s for the driver at most;
+one that fails or takes longer undoes nothing, and the error wraps
+`node.ErrWiFiNotLeft`. The host
 then builds a new node on the same store, which starts uncommissioned.
 Two lesser steps reach part of it:
 

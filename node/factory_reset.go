@@ -38,6 +38,11 @@ import (
 // not scrubbed: when it keeps its records in a file of the host's own,
 // scrubbing that file is the host's ([store.Scrub]).
 //
+// Last, a Wi-Fi driver that can ([contract.WiFiDisconnector]) leaves the network
+// the commissioning joined, so a node reached over that network alone is offline
+// afterwards. The reset waits 10 s for it at most, and one that fails or takes
+// longer undoes nothing: the error wraps [ErrWiFiNotLeft].
+//
 // A Go node is single-use — [Node.Stop] ends it, as [ErrStopped] says —
 // so the reset does not bring the node back: the host comes back by
 // building a new node on the same store and starting it if the old one
@@ -92,6 +97,7 @@ func (n *Node) FactoryReset(ctx context.Context) error {
 	}
 	errs = append(errs, n.eraseStores(ctx))
 	n.closeOwnedDB()
+	errs = append(errs, n.leaveWiFi(ctx))
 	return errors.Join(errs...)
 }
 

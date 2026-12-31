@@ -103,7 +103,8 @@ type WiFiLinkChange struct {
 }
 
 // WiFiDisconnector is an optional extension of a [WiFiDriver]: it takes the
-// radio off the network it is on. When the fail-safe expires, the cluster
+// radio off the network the driver joined. A factory reset of the node calls it
+// once the store that held the network is erased. When the fail-safe expires, the cluster
 // reverts its network list; it calls DisconnectNetwork when no committed
 // network is left, and when the radio is on a network the revert removed
 // and the rejoin of the committed network failed — so the radio does not
@@ -114,9 +115,10 @@ type WiFiLinkChange struct {
 // 043d5633), which is why the capability is optional here. Without it the
 // radio stays where the last join left it.
 type WiFiDisconnector interface {
-	// DisconnectNetwork leaves the network the radio is on; on none it
-	// does nothing. The driver bounds its own wait; ctx may carry no
-	// deadline.
+	// DisconnectNetwork leaves the network the driver joined and keeps
+	// nothing of it, its credentials included; without one it does nothing.
+	// A network the host configured beside the driver is not the driver's
+	// to leave. The driver bounds its own wait; ctx may carry no deadline.
 	DisconnectNetwork(ctx context.Context) error
 }
 

@@ -8569,7 +8569,7 @@ never found again — the defect a run on a simulated radio showed. The resolver
 `TestSockets_ReceiveAfterJoinNew` (`mdns/socket_live_test.go`). Reconcile
 when matter.js joins on an interface change.
 
-### BD-chip-WpaSupplicantDriver — the Linux Wi-Fi driver speaks wpa_supplicant's D-Bus API after connectedhomeip, with seven departures
+### BD-chip-WpaSupplicantDriver — the Linux Wi-Fi driver speaks wpa_supplicant's D-Bus API after connectedhomeip, with eight departures
 
 matter.js ships no Wi-Fi driver: its `NetworkCommissioningServer` is the
 empty class (`packages/node/src/behaviors/network-commissioning/NetworkCommissioningServer.ts:18`
@@ -8582,7 +8582,7 @@ at `6170af84`: bring-up `:464-520`, scan `:1251-1280` and `:1545-1595`, the
 BSS mapping `:1385-1543`, connect `:852-943`, the verdict from the
 interface's `State` `:287-418` with eight retries after an authentication
 timeout `:56-61`), under the Ahead row of
-BD-chip-WiFiNetworkCommissioningServer. Seven things differ. (1) A join that
+BD-chip-WiFiNetworkCommissioningServer. Eight things differ. (1) A join that
 does not end in Success removes the network it added; connectedhomeip
 disables it and keeps it until the next join removes every network
 (`:965-985`, `:1036-1067` at `043d5633`).
@@ -8619,7 +8619,9 @@ connectedhomeip removes the current network first (`:861-877`), then adds
 the new one, disconnects and selects it (`:881-904`). Here it is kept: a
 successful join removes it then — one network, as there — and a failed
 join, which removes the network it added (1), selects it again, so that
-wpa_supplicant is back on the network it was on (`TestAFailedJoinKeepsTheNetworkItWasOn`). As there, a
+wpa_supplicant is back on the network it was on (`TestAFailedJoinKeepsTheNetworkItWasOn`). (8) A
+factory reset and a fail-safe expiry without a committed network remove the
+network the driver joined, and no other (below). As there, a
 `ScanDone` of another client's scan ends a waiting scan and its `success` argument is not read
 (`:1545-1595`), and the attempt reads the interface's `State` only from
 its own `SelectNetwork` on, where connectedhomeip's one flag
@@ -8640,6 +8642,8 @@ it had added before it answers an error
 nothing to settle.
 
 Within departure (1): an `AddNetwork` that ends without wpa_supplicant's answer — the join's timeout or context, the bus daemon's NoReply — is settled by diffing the interface's `Networks` before the call against a later read: right after the call, or, when wpa_supplicant does not answer that read, before the next join or at Close; every new path is removed. Until that later read every network that appears in `Networks` and was not handed to the driver is removed — another client's included, and after a wpa_supplicant restart whatever comes back under a path not in the earlier list — so the window is bounded by the next join or Close, not by the one call; a Close whose read fails leaves the network behind. A join whose `Networks` read before `AddNetwork` stalls or fails — a timeout, the bus daemon's NoReply, a closed bus, any error name other than `org.freedesktop.DBus.Error.UnknownProperty` — ends there: no credential is sent that the driver could not settle (fail-closed). A wpa_supplicant that answers that read with `org.freedesktop.DBus.Error.UnknownProperty` serves no such property — connectedhomeip's test mock does (`matter/testing/linux/wifi.py:665-695` at `6170af84` declares no `Networks`; the name measured over `dbus-send` in the CHIP harness image, sdbus 0.14.3) — and is joined without the list, as chip's join is; there an unanswered `AddNetwork` cannot be settled and the network it may have added stays. chip's join (`_ConnectWiFiNetworkAsync`, `ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:851-911` at `6170af84`) reads no `Networks` before `AddNetwork` (`:881-882`) and has no settlement of an unanswered call: a failed `AddNetwork` is logged and fails the join, nothing removed (`:880-888`); so where the `Networks` read stalls or fails chip's join proceeds and this one fails. That wpa_supplicant carries out an `AddNetwork` whose caller stopped waiting, and that a later read on the same connection is answered after it, is unverified (hostap and dbus-daemon not pinned). Unverified as well (not performable, hostap not pinned and not read): that an `AddNetwork` answered with an error reply other than the bus daemon's NoReply added nothing — the premise on which such a join settles nothing and looks for no network afterwards (`refused`, `wifi/wpasupplicant/driver.go`). Settling after such an answer too would remove another client's network in the case `TestAnAddNetworkNobodyAnsweredIsRemoved` ("an answered refusal owes nothing") holds, so the premise stays and is labelled. Reason: the credential lives in the node's store only, as in (1). Pinned by `TestAnAddNetworkNobodyAnsweredIsRemoved`, `TestAJoinWithTheNetworksUnreadableSendsNoCredential`, `TestAJoinWithoutANetworksPropertyAddsTheNetwork` and `TestUnknownProperty` (`wifi/wpasupplicant/driver_test.go`).
+
+Departure (8): `Node.FactoryReset` has the driver leave its network once the store is erased (`node/wifi_driver.go`, `DisconnectNetwork` in `wifi/wpasupplicant/driver.go`). connectedhomeip differs by platform: on Linux `DoFactoryReset` clears its configuration, its counters and the Thread provision and has no step for Wi-Fi (`src/platform/Linux/ConfigurationManagerImpl.cpp:280-307` at `043d5633`), on ESP32 it restores the Wi-Fi settings (`src/platform/ESP32/ConfigurationManagerImpl.cpp:479-486`). matter.js has no driver to ask. Core §13.4 has a reset remove what a commissioning left on the node, and the network with its credentials is part of that; the copy in wpa_supplicant would otherwise outlive the store's until wpa_supplicant ends. At a fail-safe expiry connectedhomeip's Linux driver without a saved network removes every network of the interface, the host's included (`RevertConfiguration`, `src/platform/Linux/NetworkCommissioningWiFiDriver.cpp:170-184`; `ClearNetworks`, `src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1036-1040`); here the one the driver joined goes, recognised by its path and the SSID wpa_supplicant gave for it, since the host's networks are not the node's to remove (a join that succeeded took the place of the one the interface was on, (7)). wpa_supplicant leaves the network it is on when that is removed (hostap `wpa_supplicant/wpa_supplicant.c:6286-6294` at `6d3d778`). What stays: a network an earlier process joined and this one never replaced by a join of its own, as nothing tells it from the host's. The reset waits 10 s for a driver at most, and one that fails or hangs undoes nothing (`node.ErrWiFiNotLeft`). Pinned by `TestDisconnectRemovesTheNetworkItJoined`, `TestDisconnectSparesWhatItDidNotJoin` (`wifi/wpasupplicant/disconnect_test.go`), `TestFactoryResetLeavesTheWiFiNetwork` and `TestFactoryResetWithARadioThatHangs` (`node/factory_reset_wifi_test.go`).
 
 ### BD-Matter-CertValidityNotEnforced — a NOC or ICAC outside its validity period verifies; the verifier has no clock
 

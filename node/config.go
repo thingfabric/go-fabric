@@ -514,6 +514,8 @@ type WiFi struct {
 	// (DummyWifiNetworkCommissioningServer.ts:132-133 at 2fc8945be); after
 	// the rejoin at Start the trigger finds nothing published yet, and the
 	// start sequence publishes the records right after it.
+	// [Node.FactoryReset] has a driver that can leave the network it joined
+	// (contract.WiFiDisconnector).
 	// wifi/wpasupplicant is the Linux driver; nil mounts the Ethernet
 	// server.
 	Driver contract.WiFiDriver

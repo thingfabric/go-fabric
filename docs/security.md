@@ -101,7 +101,10 @@ another connection's reader holds the `-wal`, a full disk fails the
 `VACUUM` — the reset still completes (the rows are gone; a node pins its
 fresh UniqueID) and its error wraps `store.ErrScrubIncomplete`: the erased
 bytes may remain in the file until `store.Scrub` of it succeeds, which the
-host can run again once the reader is gone. Copies the module does not see — the
+host can run again once the reader is gone. The Wi-Fi driver's copy of the
+commissioned network goes with a node's reset when the driver can remove it
+(`contract.WiFiDisconnector`); a driver that did not is `node.ErrWiFiNotLeft`.
+Copies the module does not see — the
 flash controller's wear-levelled blocks, file-system snapshots, the free
 blocks of a deleted journal, backups — are outside what it can promise.
 A snapshot the module writes (`store.Snapshot`, `Node.SnapshotStore`) is

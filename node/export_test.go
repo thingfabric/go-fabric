@@ -18,6 +18,9 @@ import (
 	"thingfabric.dev/go-fabric/secure/operational"
 )
 
+// WiFiLeaveTimeout is how long a factory reset waits for the radio.
+const WiFiLeaveTimeout = wifiLeaveTimeout
+
 // SetGroupSendAddr makes n's Start bind its group send socket at addr.
 func SetGroupSendAddr(n *Node, addr string) { n.groupSendAddr = addr }
 
