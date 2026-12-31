@@ -22,7 +22,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/hostcall"
-	"thingfabric.dev/go-fabric/internal/outbox"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
@@ -56,12 +55,10 @@ type AccessControl struct {
 	// packages/node/src/behavior/state/managed/Datasource.ts:1554-1559 and
 	// :1662-1673 at 2fc8945be). It is taken before mu, never under it, and
 	// the store is called under it. No callback runs under it: a write's
-	// events are queued (events) and leave once it is released, and a read
+	// events are queued in its hold ([AccessControl.stored]) and leave once it is
+	// released, in the order of the writes, and a read
 	// of Acl orders its mark against a drop by aclDropEpoch.
 	writeMu sync.Mutex
-	// events are the change events of the stored writes, queued under
-	// writeMu, so they leave in the order of the writes.
-	events outbox.Queue
 	// mu guards the fields below: the cached ACL state the handlers
 	// read, the held marks and the drop epochs; the store is not called
 	// under it.
@@ -88,7 +85,8 @@ type AccessControl struct {
 	aclDropEpoch [256]uint64
 	// changes reports what moves outside a write of this cluster: a
 	// fabric drop's removal of Acl rows and of an Extension entry
-	// ([AccessControl.OnAttributeChange]).
+	// ([AccessControl.OnAttributeChange]). The events of the stored writes leave
+	// through its queue too.
 	changes cluster.AttributeChanges
 
 	// Event surface — wired by the bridge during topology assembly via
@@ -381,6 +379,9 @@ func (a *AccessControl) OnAttributeChange(cb func(ctx context.Context, change co
 	return a.changes.OnAttributeChange(cb)
 }
 
+// SettleChanges implements [contract.ChangeSettler].
+func (a *AccessControl) SettleChanges(ctx context.Context) { a.changes.SettleChanges(ctx) }
+
 // MatterDataVersion implements [contract.ClusterDataVersion].
 // Returns the current per-cluster monotonic counter bumped on every
 // successful ACL replace. matter.js advances a cluster's version when a
@@ -427,7 +428,7 @@ func (a *AccessControl) MatterDataVersion() datatype.DataVersion { return a.data
 func (a *AccessControl) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	moved, err := a.dropFabric(ctx, fabricIndex)
 	if len(moved) > 0 {
-		a.changes.Notify(ctx, moved...)
+		a.changes.NotifyUnstated(ctx, contract.OriginUnknown, moved...)
 	}
 	return err
 }
@@ -850,10 +851,10 @@ func (a *AccessControl) writeACL(ctx context.Context, value any) ([]datatype.Att
 	// The read of the held list, the comparison and the store are one
 	// step under writeMu: a write that answers unchanged has stored
 	// nothing, so it cannot undo a change another write made.
-	changed, err := a.stored(ctx, func() (bool, error) {
+	changed, err := a.stored(func(st *cluster.Storing) (bool, error) {
 		oldEntries, changed, err := a.commitACL(ctx, fabric, out)
 		if changed {
-			a.queueACLEvents(ctx, fabric, oldEntries, out)
+			a.queueACLEvents(ctx, st, fabric, oldEntries, out)
 		}
 		return changed, err
 	})
@@ -1090,8 +1091,8 @@ func (a *AccessControl) commitACL(ctx context.Context, fabric datatype.FabricInd
 }
 
 // queueACLEvents queues the AccessControlEntryChanged events of a stored
-// ACL write. The caller holds writeMu.
-func (a *AccessControl) queueACLEvents(ctx context.Context, fabric datatype.FabricIndex, oldEntries, out []store.ACLEntry) {
+// ACL write in the write's hold st.
+func (a *AccessControl) queueACLEvents(ctx context.Context, st *cluster.Storing, fabric datatype.FabricIndex, oldEntries, out []store.ACLEntry) {
 	// Emit AccessControlEntryChanged per Matter §9.10.9.1, one event per
 	// entry of the writing fabric, the way matter.js
 	// AccessControlServer.ts #handleAccessControlListChange does: each
@@ -1119,7 +1120,7 @@ func (a *AccessControl) queueACLEvents(ctx context.Context, fabric datatype.Fabr
 				LatestValue:     spec.ValueOf(aclEntryStruct(latest)),
 				FabricIndex:     fabric,
 			}
-			a.queueEvent(ctx, emitter, endpoint, acldef.EventAccessControlEntryChanged, ev)
+			a.queueEvent(ctx, st, emitter, endpoint, acldef.EventAccessControlEntryChanged, ev)
 		}
 		i := 0
 		if im.IsListAppendWrite(ctx) && len(out) > len(oldEntries) {
@@ -1146,34 +1147,23 @@ func (a *AccessControl) queueACLEvents(ctx context.Context, fabric datatype.Fabr
 	}
 }
 
-// stored runs commit, a write's comparison and store, under writeMu and
-// delivers the events it queued once the lock is released. A peer's write
-// waits until its events have left, whichever goroutine delivers them, so
-// its response does not precede them; a write of an emitter's hook, made with
-// the context it was handed, does not wait for itself, and its events follow
-// the ones queued before.
-func (a *AccessControl) stored(ctx context.Context, commit func() (changed bool, err error)) (changed bool, err error) {
-	defer func() { a.events.Deliver(contract.SubjectOf(ctx).IsPeer() && !a.tells(ctx)) }()
-	a.writeMu.Lock()
-	defer a.writeMu.Unlock()
-	return commit()
+// stored runs commit, a write's comparison and store, under writeMu, in the hold
+// that queues the events of the write, and tells them once the lock is released,
+// unless another goroutine is telling, which then tells them too. The write does not
+// wait for that one: for a peer's request the dispatcher does, for a bounded time
+// ([AccessControl.SettleChanges]), so a hook that blocks delays the answer to a write
+// and withholds none. After that time the answer may leave before the event of who
+// changed the list. The events share their queue with the server's changes, so a
+// listener of [AccessControl.OnAttributeChange] that blocks withholds them as well.
+func (a *AccessControl) stored(commit func(st *cluster.Storing) (changed bool, err error)) (changed bool, err error) {
+	st := a.changes.Lock(&a.writeMu)
+	defer st.Unlock()
+	return commit(st)
 }
 
-// tellingKey carries the server whose event the context was handed out with.
-type tellingKey struct{}
-
-// ModuleRequestKey marks tellingKey (internal/hostcall.RequestKey).
-func (tellingKey) ModuleRequestKey() {}
-
-// tells reports whether ctx is one an emitter was handed with an event of a.
-func (a *AccessControl) tells(ctx context.Context) bool {
-	return ctx != nil && ctx.Value(tellingKey{}) == a
-}
-
-// queueEvent queues ev for emitter. The caller holds writeMu.
-func (a *AccessControl) queueEvent(ctx context.Context, emitter contract.EventEmitter, endpoint datatype.EndpointNumber, id datatype.EventID, ev contract.FabricEvent) {
-	ctx = context.WithValue(ctx, tellingKey{}, a)
-	a.events.Add(func() {
+// queueEvent queues ev for emitter in the hold of its write.
+func (a *AccessControl) queueEvent(ctx context.Context, st *cluster.Storing, emitter contract.EventEmitter, endpoint datatype.EndpointNumber, id datatype.EventID, ev contract.FabricEvent) {
+	st.Then(func() {
 		emitter.MatterEmitEvent(ctx, endpoint, acldef.ClusterID, id, ev, contract.EventPriorityInfo)
 	})
 }
@@ -1204,10 +1194,10 @@ func (a *AccessControl) writeExtension(ctx context.Context, value any) ([]dataty
 	// one step under writeMu, as for the ACL in commitACL: entries equal to the
 	// held ones are neither persisted nor stored, advance no version
 	// and fire no event (Datasource.ts:1692-1708 at 2fc8945be).
-	changed, err := a.stored(ctx, func() (bool, error) {
+	changed, err := a.stored(func(st *cluster.Storing) (bool, error) {
 		c, changed, err := a.commitExtension(ctx, fabric, stamped)
 		if changed {
-			a.queueExtensionEvent(ctx, fabric, c, stamped)
+			a.queueExtensionEvent(ctx, st, fabric, c, stamped)
 		}
 		return changed, err
 	})
@@ -1317,8 +1307,8 @@ func (a *AccessControl) heldExtension(ctx context.Context, fabric datatype.Fabri
 }
 
 // queueExtensionEvent queues the AccessControlExtensionChanged event of
-// a stored Extension write. The caller holds writeMu.
-func (a *AccessControl) queueExtensionEvent(ctx context.Context, fabric datatype.FabricIndex, c extensionCommit, stamped []acldef.AccessControlExtensionStruct) {
+// a stored Extension write in the write's hold st.
+func (a *AccessControl) queueExtensionEvent(ctx context.Context, st *cluster.Storing, fabric datatype.FabricIndex, c extensionCommit, stamped []acldef.AccessControlExtensionStruct) {
 	emitter, endpoint, oldExtensions := c.emitter, c.endpoint, c.oldExtensions
 	// Emit AccessControlExtensionChanged per Matter §9.10.9.2, the
 	// same way queueACLEvents emits AccessControlEntryChanged:
@@ -1349,7 +1339,7 @@ func (a *AccessControl) queueExtensionEvent(ctx context.Context, fabric datatype
 			LatestValue:     latest,
 			FabricIndex:     fabric,
 		}
-		a.queueEvent(ctx, emitter, endpoint, acldef.EventAccessControlExtensionChanged, ev)
+		a.queueEvent(ctx, st, emitter, endpoint, acldef.EventAccessControlExtensionChanged, ev)
 	}
 }
 

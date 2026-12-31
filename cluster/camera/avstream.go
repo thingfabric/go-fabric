@@ -1502,6 +1502,9 @@ func (a *AvStream) OnAttributeChange(cb func(ctx context.Context, change contrac
 	return a.srv.OnAttributeChange(cb)
 }
 
+// SettleChanges implements [contract.ChangeSettler].
+func (a *AvStream) SettleChanges(ctx context.Context) { a.srv.SettleChanges(ctx) }
+
 // MatterRead resolves an attribute.
 func (a *AvStream) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	return a.srv.MatterRead(ctx, attrID)

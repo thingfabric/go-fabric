@@ -60,6 +60,7 @@ import (
 	"sync"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/versiondef"
@@ -441,12 +442,9 @@ type ThermostatServer struct {
 	runningMode tdef.ThermostatRunningModeEnum
 	// endpoint is where a host change's events go ([ThermostatServer.SetEndpoint]).
 	endpoint endpointStamp
-	// pendingSetpointEvents are the SetpointChange events commitSetpoints
-	// queued under mu (events.go).
-	pendingSetpointEvents []tdef.SetpointChangeEvent
 	// startupEvents are the events the construction produced, emitted at
 	// the first SetEndpoint (events.go).
-	startupEvents []startupEvent
+	startupEvents []pendingEvent
 	// ltEvent is the LocalTemperatureChange state (events.go).
 	ltEvent localTempEvent
 
@@ -466,7 +464,9 @@ type ThermostatServer struct {
 	clk    clock.Clock
 	atomic atomicWrites
 
-	// changes reports the setpoints a write's reconcile moved.
+	// changes are the listeners and the queue every change is told from: what is
+	// stored under mu is queued in the hold that stored it, with its events, and
+	// told once op, persist and mu are free ([ThermostatServer.command]).
 	changes cluster.AttributeChanges
 
 	// host, events and veto are the typed server's command handlers,
@@ -562,8 +562,9 @@ func NewThermostat(cfg ThermostatConfig) (*ThermostatServer, error) {
 	if err != nil {
 		return nil, err
 	}
+	var moved []contract.AttributeValue
 	if violation != "" {
-		s.commitSetpoints(st)
+		moved = s.commitSetpoints(st)
 		s.logger().Warn("matter.thermostat.initial_setpoints_adjusted",
 			slog.String("violation", violation),
 			slog.String("adjusted", adjustedText(adjusted)))
@@ -589,7 +590,11 @@ func NewThermostat(cfg ThermostatConfig) (*ThermostatServer, error) {
 	}
 
 	s.systemMode = defaultSystemMode(features)
-	s.queueReconcileEvents()
+	// A setpoint the initial reconcile moved is a change of the start; inferred
+	// from matter.js's setpoint reactions, which are installed before the
+	// initialization commits (ThermostatServer.ts:2134-2171 at 2fc8945be); no
+	// matter.js test asserts these events.
+	s.startupEvents = append(s.startupEvents, s.setpointEvents(moved)...)
 	return s, nil
 }
 
@@ -761,10 +766,10 @@ func servedOptional(features tdef.Feature) []datatype.AttributeID {
 // nullable). Pass nil to set null (sensor unavailable). With LTNE the
 // value is kept for the server's own use and the attribute reads null
 // (ThermostatServer.ts:990-993 at 2fc8945be). The value is
-// stored as given — no calibration, no range check, no log — and not
-// announced through the change notifier: LocalTemperature is in
-// [ThermostatServer.MatterDescribe]. With TEVT a changed value emits
-// LocalTemperatureChange (events.go). A host that reports what its sensor
+// stored as given — no calibration, no range check, no log. A changed value is
+// told to the change listeners and reported to the subscribers, as the host's
+// change ([contract.OriginHostSet]); one that LTNE hides is neither. With TEVT a
+// changed value emits LocalTemperatureChange (events.go). A host that reports what its sensor
 // measured calls [ThermostatServer.SetMeasuredTemperature], which applies
 // LocalTemperatureCalibration. It refuses nothing; the error is the
 // host setters' one shape.
@@ -778,12 +783,10 @@ func (s *ThermostatServer) SetLocalTemperature(ctx context.Context, t *int16) er
 	if t != nil {
 		t = new(*t) // the host keeps its variable
 	}
+	defer s.changes.PauseChanges()()
 	s.mu.Lock()
-	before := s.eventStateLocked()
-	s.localTemp = t
-	after := s.eventStateLocked()
-	s.mu.Unlock()
-	s.emitChanges(ctx, before, after)
+	defer s.mu.Unlock()
+	s.noteStore(ctx, s.changes.Locked(&s.mu), contract.OriginHostSet, localTemperatureAttrs, func() { s.localTemp = t })
 	return nil
 }
 
@@ -837,21 +840,10 @@ func (s *ThermostatServer) SetSystemMode(ctx context.Context, m tdef.SystemModeE
 	if _, err := s.inst.ValidateWrite(tdef.AttrSystemMode, uint8(m), nil); err != nil {
 		return fmt.Errorf("%w: thermo: SystemMode %d: %w", specserver.ErrInvalidValue, m, err)
 	}
+	defer s.changes.PauseChanges()()
 	s.mu.Lock()
-	before := s.eventStateLocked()
-	changed := s.systemMode != m
-	s.systemMode = m
-	running := changed && s.followSystemModeLocked(m)
-	after := s.eventStateLocked()
-	s.mu.Unlock()
-	if changed {
-		ids := []datatype.AttributeID{tdef.AttrSystemMode}
-		if running {
-			ids = append(ids, tdef.AttrThermostatRunningMode)
-		}
-		s.changes.NotifyFrom(ctx, contract.OriginHostSet, ids...)
-		s.emitChanges(ctx, before, after)
-	}
+	defer s.mu.Unlock()
+	s.noteStore(ctx, s.changes.Locked(&s.mu), contract.OriginHostSet, systemModeAttrs, func() { s.storeSystemModeLocked(m) })
 	return nil
 }
 
@@ -869,12 +861,8 @@ func (s *ThermostatServer) SetTemperatureSetpointHold(ctx context.Context, h tde
 	if _, err := s.inst.CheckSet(tdef.AttrTemperatureSetpointHold, uint8(h), specserver.LocalRead(s)); err != nil {
 		return fmt.Errorf("thermo: TemperatureSetpointHold %d: %w", h, err)
 	}
-	s.mu.Lock()
-	changed := s.hold != h
-	s.hold = h
-	s.mu.Unlock()
-	if changed {
-		s.changes.NotifyFrom(ctx, contract.OriginHostSet, tdef.AttrTemperatureSetpointHold)
+	defer s.changes.PauseChanges()()
+	if s.store(ctx, nil, contract.OriginHostSet, tdef.AttrTemperatureSetpointHold, func() { s.hold = h }) {
 		s.scheduleSuggestionReevaluation(ctx)
 	}
 	return nil
@@ -894,16 +882,8 @@ func (s *ThermostatServer) SetThermostatRunningState(ctx context.Context, r tdef
 	if _, err := s.inst.CheckSet(tdef.AttrThermostatRunningState, uint16(r), specserver.LocalRead(s)); err != nil {
 		return fmt.Errorf("thermo: ThermostatRunningState 0x%X: %w", uint16(r), err)
 	}
-	s.mu.Lock()
-	before := s.eventStateLocked()
-	changed := s.runningState != r
-	s.runningState = r
-	after := s.eventStateLocked()
-	s.mu.Unlock()
-	if changed {
-		s.changes.NotifyFrom(ctx, contract.OriginHostSet, tdef.AttrThermostatRunningState)
-		s.emitChanges(ctx, before, after)
-	}
+	defer s.changes.PauseChanges()()
+	s.store(ctx, nil, contract.OriginHostSet, tdef.AttrThermostatRunningState, func() { s.runningState = r })
 	return nil
 }
 
@@ -939,20 +919,17 @@ func (s *ThermostatServer) setInboundSetpoint(ctx context.Context, heat bool, v 
 	if s.features&feature == 0 {
 		return fmt.Errorf("%w: thermo: %s without its feature", specserver.ErrNotServed, name)
 	}
+	// Told at the end: the cleared preset does not wait for a listener of the
+	// setpoint.
+	defer s.changes.PauseChanges()()
 	s.mu.Lock()
-	before := s.eventStateLocked()
 	st := s.setpoints
 	lo, hi := st.mode(heat).effectiveLimits()
 	n := min(max(int(v), lo), hi)
 	*st.at(id) = n
 	err := st.reconcile(id)
-	var changed []datatype.AttributeID
-	if err == nil {
-		changed = s.commitSetpoints(st)
-	}
-	after := s.eventStateLocked()
+	changed := err == nil && s.noteSetpoints(ctx, s.changes.Locked(&s.mu), contract.OriginHostSet, s.commitSetpoints(st))
 	s.mu.Unlock()
-	s.emitChanges(ctx, before, after)
 	if err != nil {
 		return fmt.Errorf("%w: thermo: %s %d: %w", ErrSetpoints, name, v, err)
 	}
@@ -961,12 +938,11 @@ func (s *ThermostatServer) setInboundSetpoint(ctx context.Context, heat bool, v 
 			slog.String("attribute", name), slog.Int("value", int(v)), slog.Int("stored", n),
 			slog.Int("min", lo), slog.Int("max", hi))
 	}
-	s.changes.NotifyFrom(ctx, contract.OriginHostSet, changed...)
 	// A local change of an occupied setpoint is a direct one: it ends the
 	// active preset (ThermostatServer.ts:748-773, :1188-1204 at 2fc8945be);
-	// changed is empty unless the written setpoint itself moved, so a
+	// changed is false unless the written setpoint itself moved, so a
 	// companion the reconcile moved never ends it on its own.
-	if len(changed) > 0 && s.clearActivePresetOnDirectWrite(ctx, nil, false) {
+	if changed && s.clearActivePresetOnDirectWrite(ctx, nil, false) {
 		s.scheduleSuggestionReevaluation(ctx)
 	}
 	return nil
@@ -989,6 +965,64 @@ func (s *ThermostatServer) readPlain(attrID datatype.AttributeID) (any, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.readLocked(attrID)
+}
+
+// valueLocked is the value a read answers attrID with, nil for one the server
+// does not serve. A list is a copy. The caller holds s.mu.
+func (s *ThermostatServer) valueLocked(attrID datatype.AttributeID) any {
+	v, _ := s.readLocked(attrID)
+	return v
+}
+
+// noteStore runs set in hold, the caller's hold of s.mu, and queues there the
+// change of the attributes of ids it moved, from origin, and the events of what
+// it moved behind it. It reports whether one of ids changed.
+func (s *ThermostatServer) noteStore(ctx context.Context, hold *cluster.Storing, origin contract.Origin, ids []datatype.AttributeID, set func()) bool {
+	before, was := changetx.Snapshot(ids, s.valueLocked), s.eventStateLocked()
+	set()
+	changed := changetx.Changed(before, s.valueLocked)
+	hold.NotifyValues(ctx, origin, changed)
+	s.thenEmit(ctx, hold, s.changeEventsLocked(ctx, was, s.eventStateLocked()))
+	return len(changed) > 0
+}
+
+// store is [ThermostatServer.noteStore] of attrID alone in a hold of its own, as
+// a part of the host set tx collects, nil outside one. It tells nothing: the
+// caller does, whose pause ends once it holds no queue.
+func (s *ThermostatServer) store(ctx context.Context, tx *changetx.Tx, origin contract.Origin, attrID datatype.AttributeID, set func()) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.noteStore(ctx, changetx.Or(tx, &s.changes).Locked(&s.mu), origin, []datatype.AttributeID{attrID}, set)
+}
+
+// command takes the queue of the controller's changes ([ThermostatServer.op])
+// and returns its end, which lets go of the queue and then tells what was stored
+// meanwhile, so that a listener may command the server; a host's port in between
+// holds back nobody else's change ([cluster.AttributeChanges.CallPort]). The host's inbound
+// setters pause the changes too: one of its ports may be what calls them, from
+// inside a command, and they save the presets under persist.
+func (s *ThermostatServer) command() (end func()) {
+	s.op.Lock()
+	resume := s.changes.PauseChanges()
+	return func() {
+		s.op.Unlock()
+		resume()
+	}
+}
+
+// localTemperatureAttrs is LocalTemperature, as the host's setters store it.
+var localTemperatureAttrs = []datatype.AttributeID{tdef.AttrLocalTemperature}
+
+// systemModeAttrs are SystemMode and the attribute that follows it.
+var systemModeAttrs = []datatype.AttributeID{tdef.AttrSystemMode, tdef.AttrThermostatRunningMode}
+
+// storeSystemModeLocked stores mode, and ThermostatRunningMode with it when mode
+// is another one; the caller holds s.mu.
+func (s *ThermostatServer) storeSystemModeLocked(mode tdef.SystemModeEnum) {
+	if s.systemMode != mode {
+		s.systemMode = mode
+		s.followSystemModeLocked(mode)
+	}
 }
 
 // readLocked is [ThermostatServer.MatterRead] for a caller holding s.mu.
@@ -1167,18 +1201,13 @@ func (s *ThermostatServer) writeChanged(ctx context.Context, attrID datatype.Att
 	if hostcall.InCommand(ctx, s) {
 		return false, ErrInCommand
 	}
-	s.op.Lock()
-	defer s.op.Unlock()
+	defer s.command()()
 	switch attrID {
 	case tdef.AttrOccupiedHeatingSetpoint, tdef.AttrOccupiedCoolingSetpoint,
 		tdef.AttrUnoccupiedHeatingSetpoint, tdef.AttrUnoccupiedCoolingSetpoint,
 		tdef.AttrMinHeatSetpointLimit, tdef.AttrMaxHeatSetpointLimit,
 		tdef.AttrMinCoolSetpointLimit, tdef.AttrMaxCoolSetpointLimit:
 		n, _ := v.(int64) // an int16 per ValidateWrite
-		changed, err := s.writeSetpoint(ctx, attrID, int(n))
-		if err != nil {
-			return false, err
-		}
 		// The written attribute and what the reconcile moved besides it
 		// reach the listeners from the write, as matter.js emits each
 		// <setpoint>$Changed on the commit of the write's transaction
@@ -1186,9 +1215,7 @@ func (s *ThermostatServer) writeChanged(ctx context.Context, attrID datatype.Att
 		// emitted by postCommit, :1510-1525, at 2fc8945be). The
 		// subscriber's report of the written attribute is the write
 		// path's as well; a subscription reports it once.
-		slices.Sort(changed)
-		s.changes.NotifyFrom(ctx, contract.OriginControllerWrite, changed...)
-		return len(changed) > 0, nil
+		return s.writeSetpoint(ctx, attrID, int(n))
 	case tdef.AttrControlSequenceOfOperation:
 		// A write is accepted and changes nothing, which Application Cluster
 		// §4.3.11.21 asks for the sake of older thermostats: matter.js ThermostatServer.ts
@@ -1205,14 +1232,7 @@ func (s *ThermostatServer) writeChanged(ctx context.Context, attrID datatype.Att
 		// "RW VM", plain state in matter.js.
 		n, _ := v.(int64) // an int8 per ValidateWrite
 		calib := int16(n) //nolint:gosec // an int8 per ValidateWrite
-		s.mu.Lock()
-		changed := s.localTempCalib != calib
-		s.localTempCalib = calib
-		s.mu.Unlock()
-		if changed {
-			s.changes.NotifyFrom(ctx, contract.OriginControllerWrite, tdef.AttrLocalTemperatureCalibration)
-		}
-		return changed, nil
+		return s.store(ctx, nil, contract.OriginControllerWrite, attrID, func() { s.localTempCalib = calib }), nil
 	case tdef.AttrTemperatureSetpointHold:
 		n, _ := v.(uint64)                                           // an enum8 per ValidateWrite
 		return s.writeHold(ctx, tdef.TemperatureSetpointHoldEnum(n)) //nolint:gosec // an enum8 per ValidateWrite
@@ -1225,14 +1245,7 @@ func (s *ThermostatServer) writeChanged(ctx context.Context, attrID datatype.Att
 			m := uint16(n) //nolint:gosec // a uint16 per ValidateWrite
 			d = &m
 		}
-		s.mu.Lock()
-		changed := !equalDuration(s.holdDuration, d)
-		s.holdDuration = d
-		s.mu.Unlock()
-		if changed {
-			s.changes.NotifyFrom(ctx, contract.OriginControllerWrite, tdef.AttrTemperatureSetpointHoldDuration)
-		}
-		return changed, nil
+		return s.store(ctx, nil, contract.OriginControllerWrite, attrID, func() { s.holdDuration = d }), nil
 	default: // tdef.AttrSystemMode, the last writable attribute
 		n, _ := v.(uint64)                                    // an enum8 per ValidateWrite, its conformance checked
 		return s.writeSystemMode(ctx, tdef.SystemModeEnum(n)) //nolint:gosec // an enum8 per ValidateWrite
@@ -1321,19 +1334,16 @@ func (s *ThermostatServer) writeSystemMode(ctx context.Context, v tdef.SystemMod
 		}
 	}
 	s.mu.Lock()
-	before := s.eventStateLocked()
-	s.systemMode = v
-	running := s.followSystemModeLocked(v)
-	after := s.eventStateLocked()
-	s.mu.Unlock()
-	s.changes.NotifyFrom(ctx, contract.OriginControllerWrite, tdef.AttrSystemMode)
-	if running {
-		// matter.js sets it as a local actor (asLocalActor,
-		// ThermostatServer.ts:1655 at 2fc8945be).
-		s.changes.NotifyFrom(ctx, contract.OriginHostSet, tdef.AttrThermostatRunningMode)
+	defer s.mu.Unlock()
+	hold := s.changes.Locked(&s.mu)
+	changed = s.noteStore(ctx, hold, contract.OriginControllerWrite, systemModeAttrs[:1], func() { s.systemMode = v })
+	// The running mode follows a change of the mode alone: one the Sink reported
+	// through SetSystemMode has been followed already. matter.js sets it as a
+	// local actor (asLocalActor, ThermostatServer.ts:1655 at 2fc8945be).
+	if changed {
+		s.noteStore(ctx, hold, contract.OriginHostSet, systemModeAttrs[1:], func() { s.followSystemModeLocked(v) })
 	}
-	s.emitChanges(ctx, before, after)
-	return true, nil
+	return changed, nil
 }
 
 // writeHold applies a TemperatureSetpointHold the definition admitted. With
@@ -1354,30 +1364,19 @@ func (s *ThermostatServer) writeHold(ctx context.Context, v tdef.TemperatureSetp
 			return false, sinkError(fmt.Sprintf("TemperatureSetpointHold %d", v), err)
 		}
 	}
-	s.mu.Lock()
-	s.hold = v
-	s.mu.Unlock()
-	s.changes.NotifyFrom(ctx, contract.OriginControllerWrite, tdef.AttrTemperatureSetpointHold)
+	changed = s.store(ctx, nil, contract.OriginControllerWrite, tdef.AttrTemperatureSetpointHold, func() { s.hold = v })
 	// A hold keeps the thermostat off its current suggestion (suggestions.go).
 	s.reevaluateSuggestions(contract.WithOrigin(ctx, contract.OriginControllerWrite), nil)
-	return true, nil
-}
-
-// equalDuration compares two nullable TemperatureSetpointHoldDuration values.
-func equalDuration(a, b *uint16) bool {
-	if a == nil || b == nil {
-		return a == b
-	}
-	return *a == *b
+	return changed, nil
 }
 
 // writeSetpoint writes an occupied setpoint or a user setpoint limit and
 // reconciles the rest, as matter.js ThermostatServer does on
 // occupied*Setpoint$Changing (#assertSetpointWithinLimits, then
 // #reconcileSetpoints) and on the limits' $Changing
-// (#assertLimitWithinAbs, then #reconcileSetpoints). It returns the
-// attributes the write changed: the written one and what the reconcile
-// moved besides it.
+// (#assertLimitWithinAbs, then #reconcileSetpoints). It reports whether the
+// write changed an attribute: the written one, or what the reconcile moved
+// besides it.
 //
 // An occupied setpoint goes to the [Sink] after the assert and the
 // reconcile, with what the reconcile would move, and before anything is
@@ -1387,7 +1386,7 @@ func equalDuration(a, b *uint16) bool {
 // without s.mu; afterwards the value goes onto the state as it is then
 // and the reconcile runs on that ([Sink] describes the rule). The caller
 // holds s.op.
-func (s *ThermostatServer) writeSetpoint(ctx context.Context, attrID datatype.AttributeID, v int) ([]datatype.AttributeID, error) {
+func (s *ThermostatServer) writeSetpoint(ctx context.Context, attrID datatype.AttributeID, v int) (changed bool, err error) {
 	role := setpointRoles[attrID]
 	unoccupied := role.kind == unoccupiedSetpoint
 	s.mu.Lock()
@@ -1399,29 +1398,28 @@ func (s *ThermostatServer) writeSetpoint(ctx context.Context, attrID datatype.At
 	// assert nor the Sink.
 	if role.setpoint() && v == *cur.at(attrID) {
 		s.mu.Unlock()
-		return nil, nil
+		return false, nil
 	}
 	st := cur
 	if !role.setpoint() {
 		if err := st.assertLimitWithinAbs(role.heat, v); err != nil {
 			s.mu.Unlock()
-			return nil, err
+			return false, err
 		}
 	} else if err := st.assertSetpointWithinLimits(role.heat, unoccupied, v); err != nil {
 		s.mu.Unlock()
-		return nil, err
+		return false, err
 	}
 	*st.at(attrID) = v
 	if err := st.reconcile(attrID); err != nil {
 		s.mu.Unlock()
-		return nil, err
+		return false, err
 	}
 	if !role.setpoint() || s.sink == nil {
 		// No port call: computed and stored under one hold of s.mu, so an
 		// inbound setter cannot land in between.
-		changed := s.commitSetpoints(st)
+		changed = s.noteSetpoints(ctx, s.changes.Locked(&s.mu), contract.OriginControllerWrite, s.commitSetpoints(st))
 		s.mu.Unlock()
-		s.flushSetpointEvents(ctx)
 		if role.setpoint() && s.clearActivePresetOnDirectWrite(ctx, nil, unoccupied) {
 			s.reevaluateSuggestions(ctx, nil)
 		}
@@ -1445,7 +1443,7 @@ func (s *ThermostatServer) writeSetpoint(ctx context.Context, attrID datatype.At
 	if err := s.inCall(ctx, func(ctx context.Context) error {
 		return s.sink.SetSetpoint(ctx, attrID, wireSetpoint(primary), saw)
 	}); err != nil {
-		return nil, sinkError(fmt.Sprintf("setpoint 0x%04X = %d", attrID, primary), err)
+		return false, sinkError(fmt.Sprintf("setpoint 0x%04X = %d", attrID, primary), err)
 	}
 
 	s.mu.Lock()
@@ -1475,9 +1473,8 @@ func (s *ThermostatServer) writeSetpoint(ctx context.Context, attrID datatype.At
 		}
 		s.logger().WarnContext(ctx, "matter.thermostat.sink_companions_moved", attrs...)
 	}
-	changed := s.commitSetpoints(next)
+	changed = s.noteSetpoints(ctx, s.changes.Locked(&s.mu), contract.OriginControllerWrite, s.commitSetpoints(next))
 	s.mu.Unlock()
-	s.flushSetpointEvents(ctx)
 	if s.clearActivePresetOnDirectWrite(ctx, nil, unoccupied) {
 		s.reevaluateSuggestions(ctx, nil)
 	}
@@ -1520,16 +1517,25 @@ func companionsMoved(attrID datatype.AttributeID, st, next setpointState, saw, r
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier]:
 // the setpoints a write's reconcile moved besides the written attribute.
-// cb gets the change's context, its cancellation stripped. It may run while the
-// write, the command or the setter that made the change still holds the
-// server's queue, so it must not send the server what waits for that queue
-// ([ErrInCommand] lists it), nor wait for a goroutine that does; the server
-// cannot refuse it, since a listener may hand its context to work that runs
-// later and may wait. A goroutine of its own is free to
-// (device.Device.OnChangedAsync).
+// cb gets the change's context, its cancellation stripped. It is told once the
+// write or the command that made the change let go of the server's queue, so it may
+// send the server what waits for that queue ([ErrInCommand] lists it). What the
+// device reports while the host is being asked may be told before that, by a
+// goroutine of its own, which then waits for the queue.
 func (s *ThermostatServer) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return s.changes.OnAttributeChange(cb)
 }
+
+// OnAttributeReport implements [contract.AttributeReportNotifier]: every change
+// goes on the wire as it happens. With it the bridge compares what the server
+// tells with what it last read when the host's own [contract.ChangeNotifier]
+// fired, so a change that both announce advances the DataVersion once.
+func (s *ThermostatServer) OnAttributeReport(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
+	return s.changes.OnAttributeReport(cb)
+}
+
+// SettleChanges implements [contract.ChangeSettler].
+func (s *ThermostatServer) SettleChanges(ctx context.Context) { s.changes.SettleChanges(ctx) }
 
 // MatterInvoke handles SetpointRaiseLower and, with PRES,
 // SetActivePresetRequest and AtomicRequest, with MSCH
@@ -1556,8 +1562,7 @@ func (s *ThermostatServer) MatterInvoke(ctx context.Context, cmdID datatype.Comm
 	case cmdID == tdef.CmdRemoveThermostatSuggestion && s.inst.Accepts(cmdID):
 		return nil, s.handleRemoveThermostatSuggestion(ctx, fields)
 	case cmdID == tdef.CmdAtomicRequest && s.inst.Accepts(cmdID):
-		s.op.Lock()
-		defer s.op.Unlock()
+		defer s.command()()
 		return s.handleAtomicRequest(ctx, fields)
 	default:
 		return nil, im.UnsupportedCommandf("thermo: command 0x%02X not supported", cmdID)
@@ -1580,8 +1585,7 @@ func (s *ThermostatServer) handleSetpointRaiseLower(ctx context.Context, fields 
 	if err != nil {
 		return err
 	}
-	s.op.Lock()
-	defer s.op.Unlock()
+	defer s.command()()
 	s.mu.RLock()
 	cur, unoccupied := s.setpoints, !s.occupiedLocked()
 	s.mu.RUnlock()
@@ -1611,23 +1615,18 @@ func (s *ThermostatServer) applyRaiseLower(ctx context.Context, moves []tdef.Set
 	if err := s.askSink(ctx, "SetpointRaiseLower", moves); err != nil {
 		return err
 	}
-	changed := make([]datatype.AttributeID, 0, len(moves))
+	changed := make([]contract.AttributeValue, 0, len(moves))
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	for _, m := range moves { // each its own commit: the events go out in this order
 		next := s.setpoints
 		*next.at(m.AttrID) = int(m.Value)
-		s.commitSetpoints(next)
-		changed = append(changed, m.AttrID)
+		changed = append(changed, s.commitSetpoints(next)...)
 	}
-	s.mu.Unlock()
-	s.flushSetpointEvents(ctx)
 	// What the command moved reaches the listeners from the command, as
 	// applyCommandSetpoints reports it (Datasource.ts:1702-1708 at
 	// 2fc8945be).
-	if len(changed) > 0 {
-		slices.Sort(changed)
-		s.changes.NotifyFrom(ctx, contract.OriginCommand, changed...)
-	}
+	s.noteSetpoints(ctx, s.changes.Locked(&s.mu), contract.OriginCommand, changed)
 	return nil
 }
 
@@ -1665,7 +1664,7 @@ func (s *ThermostatServer) askSink(ctx context.Context, what string, moves []tde
 // one the re-run moves, ends at another value than the Sink was told, the
 // server logs matter.thermostat.sink_companions_moved; should the re-run
 // not reconcile, next is stored.
-func (s *ThermostatServer) applyCommandSetpoints(ctx context.Context, cur, next setpointState, set []datatype.AttributeID, what string) error {
+func (s *ThermostatServer) applyCommandSetpoints(ctx context.Context, tx *changetx.Tx, cur, next setpointState, set []datatype.AttributeID, what string) error {
 	moves := setpointDiff(cur, next)
 	if len(moves) == 0 {
 		return nil
@@ -1677,6 +1676,7 @@ func (s *ThermostatServer) applyCommandSetpoints(ctx context.Context, cur, next 
 		return err
 	}
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	// The state as it is now: an inbound setter may have moved a setpoint
 	// while the Sink ran; the limits cannot have moved (only writes change
 	// them, and writes wait in s.op).
@@ -1695,10 +1695,7 @@ func (s *ThermostatServer) applyCommandSetpoints(ctx context.Context, cur, next 
 		}
 		s.logger().WarnContext(ctx, "matter.thermostat.sink_companions_moved", attrs...)
 	}
-	changed := s.commitSetpoints(stored)
-	s.mu.Unlock()
-	s.flushSetpointEvents(ctx)
-	s.changes.NotifyFrom(ctx, contract.OriginCommand, changed...)
+	s.noteSetpoints(ctx, changetx.Or(tx, &s.changes).Locked(&s.mu), contract.OriginCommand, s.commitSetpoints(stored))
 	return nil
 }
 
@@ -1737,16 +1734,8 @@ func (s *ThermostatServer) SetOccupied(ctx context.Context, occupied bool) error
 	if s.features&tdef.FeatureOccupancy == 0 {
 		return fmt.Errorf("%w: thermo: Occupancy without the OCC feature", specserver.ErrNotServed)
 	}
-	s.mu.Lock()
-	before := s.eventStateLocked()
-	changed := s.occupied != occupied
-	s.occupied = occupied
-	after := s.eventStateLocked()
-	s.mu.Unlock()
-	if changed {
-		s.changes.NotifyFrom(ctx, contract.OriginHostSet, tdef.AttrOccupancy)
-		s.emitChanges(ctx, before, after)
-	}
+	defer s.changes.PauseChanges()()
+	s.store(ctx, nil, contract.OriginHostSet, tdef.AttrOccupancy, func() { s.occupied = occupied })
 	return nil
 }
 
@@ -1771,20 +1760,15 @@ func (s *ThermostatServer) SetAbsoluteSetpointLimit(ctx context.Context, attrID 
 	if !s.inst.Serves(attrID) {
 		return spec.Errorf(contract.StatusUnsupportedAttribute, "thermo: attribute 0x%04X is not served", attrID)
 	}
-	s.op.Lock()
-	defer s.op.Unlock()
+	defer s.command()()
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	st := s.setpoints
 	*st.at(attrID) = int(v)
 	if err := st.assertUserSetpointLimits(role.heat); err != nil {
-		s.mu.Unlock()
 		return err
 	}
-	changed := s.commitSetpoints(st)
-	s.mu.Unlock()
-	if len(changed) > 0 {
-		s.changes.NotifyFrom(ctx, contract.OriginHostSet, changed...)
-	}
+	s.noteSetpoints(ctx, s.changes.Locked(&s.mu), contract.OriginHostSet, s.commitSetpoints(st))
 	return nil
 }
 
@@ -1821,7 +1805,9 @@ func controlSequenceOfOperation(features tdef.Feature) uint8 {
 // The description's ID returns 0x0201.
 //
 // The description's Reportable returns attributes that emit reports on change outside
-// a write: the room temperature and SystemMode.
+// a write: the room temperature and SystemMode. The server tells both itself; a
+// host whose model also fires a notifier of its own makes no second change of it
+// ([ThermostatServer.OnAttributeReport]).
 func (s *ThermostatServer) MatterDescribe() contract.ClusterDescription {
 	d := s.inst.MatterDescribe()
 	d.ID = tdef.ClusterID

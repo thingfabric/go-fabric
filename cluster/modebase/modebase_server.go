@@ -214,7 +214,9 @@ type ModeOption struct {
 // other status is the response's — GenericFailure, InvalidInMode, a status
 // the derivation defines, or a product-specific one (0x80 and above) —
 // with text for the user. A Go error answers the invoke with FAILURE. A
-// ChangeToModeByCoreTag asks it with the mode the server found for the tag.
+// ChangeToModeByCoreTag asks it with the mode the server found for the tag. What it
+// sets on the server with the context it was given is told with the command, with
+// any other one while it runs.
 type ModeChanger interface {
 	ChangeToMode(ctx context.Context, newMode uint8) (status Status, text string, err error)
 }
@@ -615,7 +617,7 @@ type Server struct {
 	// profile is the Matter version the server is built at.
 	profile *schema.VersionProfile
 
-	cluster.AttributeChanges
+	changes cluster.AttributeChanges
 	specserver.SelfHeld
 	k       kind
 	bounds  bounds
@@ -633,6 +635,15 @@ type Server struct {
 	mu      sync.Mutex
 	current uint8
 }
+
+// OnAttributeChange implements [contract.AttributeChangeNotifier]
+// (cluster.AttributeChanges.OnAttributeChange).
+func (s *Server) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
+	return s.changes.OnAttributeChange(cb)
+}
+
+// SettleChanges implements [contract.ChangeSettler].
+func (s *Server) SettleChanges(ctx context.Context) { s.changes.SettleChanges(ctx) }
 
 // modeSource answers the store's reads from the server's own state.
 type modeSource struct{ s *Server }
@@ -1001,8 +1012,7 @@ func (s *Server) changeToMode(ctx context.Context, fields any) (any, error) {
 	if !ok {
 		return nil, spec.Errorf(contract.StatusInvalidCommand, "modebase: ChangeToMode fields %T", fields)
 	}
-	s.cmd.Lock()
-	defer s.cmd.Unlock()
+	defer s.command()()
 	return s.moveTo(ctx, newMode)
 }
 
@@ -1024,8 +1034,7 @@ func (s *Server) changeToModeByCoreTag(ctx context.Context, fields any) (any, er
 	if !slices.Contains(s.coreTags, tag) {
 		return s.k.response(Status(rvcrunmode.ModeChangeStatusUnsupportedMode), fmt.Sprintf("Unsupported core mode tag: 0x%04X", tag)), nil
 	}
-	s.cmd.Lock()
-	defer s.cmd.Unlock()
+	defer s.command()()
 	s.mu.Lock()
 	newMode := s.current
 	s.mu.Unlock()
@@ -1034,6 +1043,17 @@ func (s *Server) changeToModeByCoreTag(ctx context.Context, fields any) (any, er
 		newMode = s.modes[slices.IndexFunc(s.modes, func(m ModeOption) bool { return hasStandardTag(m, tag) })].Mode
 	}
 	return s.moveTo(ctx, newMode)
+}
+
+// command takes the turn of a command. The returned function gives it back and
+// then tells what changed meanwhile: a listener may send a command.
+func (s *Server) command() (done func()) {
+	s.cmd.Lock()
+	resume := s.changes.PauseChanges()
+	return func() {
+		s.cmd.Unlock()
+		resume()
+	}
 }
 
 // moveTo is the change to newMode a command asks for; s.cmd is held.
@@ -1051,7 +1071,12 @@ func (s *Server) moveTo(ctx context.Context, newMode uint8) (any, error) {
 	if s.runModeLocked(current, newMode) {
 		return s.k.response(Status(rvcrunmode.ModeChangeStatusInvalidInMode), "the running mode ends in an Idle mode before another one starts"), nil
 	}
-	status, text, err := s.changer.ChangeToMode(ctx, newMode)
+	var status Status
+	var text string
+	err := s.changes.CallPort(ctx, func(ctx context.Context) (err error) {
+		status, text, err = s.changer.ChangeToMode(ctx, newMode)
+		return err
+	})
 	if err != nil {
 		return nil, fmt.Errorf("modebase: ChangeToMode %d: %w", newMode, err)
 	}
@@ -1059,7 +1084,7 @@ func (s *Server) moveTo(ctx context.Context, newMode uint8) (any, error) {
 		return nil, spec.Errorf(contract.StatusFailure, "%w: 0x%02X", ErrInvalidHostStatus, uint8(status))
 	}
 	if status == Status(rvcrunmode.ModeChangeStatusSuccess) {
-		s.setCurrent(ctx, contract.OriginCommand, newMode)
+		s.store(ctx, contract.OriginCommand, newMode)
 	}
 	return s.k.response(status, truncate(text, s.bounds.statusTextMax)), nil
 }
@@ -1181,20 +1206,18 @@ func (s *Server) SetCurrentMode(ctx context.Context, mode uint8) error {
 	if !s.supports(mode) {
 		return fmt.Errorf("%w: %d", ErrUnsupportedMode, mode)
 	}
-	s.setCurrent(ctx, contract.OriginHostSet, mode)
+	s.store(ctx, contract.OriginHostSet, mode)
 	return nil
 }
 
-// setCurrent stores mode and tells the listeners under ctx, from origin.
-func (s *Server) setCurrent(ctx context.Context, origin contract.Origin, mode uint8) {
-	s.mu.Lock()
-	if s.current == mode {
-		s.mu.Unlock()
-		return
+// store makes mode the current one, a change of origin under ctx.
+func (s *Server) store(ctx context.Context, origin contract.Origin, mode uint8) {
+	st := s.changes.Lock(&s.mu)
+	defer st.Unlock()
+	if old := s.current; old != mode {
+		s.current = mode
+		st.NotifyValues(ctx, origin, []contract.AttributeValue{{ID: rvcrunmode.AttrCurrentMode, New: mode, Old: old, HasOld: true}})
 	}
-	s.current = mode
-	s.mu.Unlock()
-	s.NotifyFrom(ctx, origin, rvcrunmode.AttrCurrentMode)
 }
 
 // MatterStart implements [contract.Lifecycle]: it starts the

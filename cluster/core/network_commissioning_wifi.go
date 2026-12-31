@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -508,7 +509,8 @@ func (w *WiFiNetworkCommissioning) onCommittedLocked() bool {
 // error follow the radio, and the change is reported. It starts no
 // rejoin.
 func (w *WiFiNetworkCommissioning) linkChanged(c contract.WiFiLinkChange) {
-	w.mu.Lock()
+	st := w.changes.Lock(&w.mu)
+	defer st.Unlock()
 	before := w.observedLocked()
 	switch {
 	case c.Connected:
@@ -527,10 +529,8 @@ func (w *WiFiNetworkCommissioning) linkChanged(c contract.WiFiLinkChange) {
 		w.lastConnectErr = nil
 	}
 	w.setStatusLocked(netcommdef.NetworkCommissioningStatusEnum(c.Status))
-	changed := w.countLocked(before)
-	life := w.life // the radio's report runs under the lifetime's values (Start)
-	w.mu.Unlock()
-	w.changes.Notify(life, changed...)
+	// The radio's report runs under the lifetime's values (Start).
+	st.NotifyValues(w.life, contract.OriginUnknown, w.countLocked(before))
 }
 
 // armDisconnectLocked takes the radio off its network on the clock, with a
@@ -559,13 +559,12 @@ func (w *WiFiNetworkCommissioning) disconnect() {
 		w.log().WarnContext(ctx, "matter.wifi.disconnect", slog.Any("err", err))
 		return
 	}
-	w.mu.Lock()
+	st := w.changes.Lock(&w.mu)
+	defer st.Unlock()
 	before := w.observedLocked()
 	w.link = nil
 	w.markConnectedLocked()
-	changed := w.countLocked(before)
-	w.mu.Unlock()
-	w.changes.Notify(life, changed...)
+	st.NotifyValues(life, contract.OriginUnknown, w.countLocked(before))
 }
 
 // connected runs the OnConnected hook after a successful join.
@@ -596,14 +595,13 @@ func (w *WiFiNetworkCommissioning) joinCommitted(ctx context.Context, target wif
 	} else {
 		link = w.linkAfterFailure(ctx)
 	}
-	w.mu.Lock()
+	st := w.changes.Lock(&w.mu)
+	defer st.Unlock()
 	before := w.observedLocked()
 	w.link = link
 	w.markConnectedLocked()
 	if !ok && ctx.Err() != nil {
-		changed := w.countLocked(before)
-		w.mu.Unlock()
-		w.changes.Notify(ctx, changed...)
+		st.NotifyValues(ctx, contract.OriginUnknown, w.countLocked(before))
 		return false
 	}
 	if ok {
@@ -614,9 +612,7 @@ func (w *WiFiNetworkCommissioning) joinCommitted(ctx context.Context, target wif
 	}
 	w.lastNetworkID = bytes.Clone(target.ssid)
 	w.setStatusLocked(status)
-	changed := w.countLocked(before)
-	w.mu.Unlock()
-	w.changes.Notify(ctx, changed...)
+	st.NotifyValues(ctx, contract.OriginUnknown, w.countLocked(before))
 	return ok
 }
 
@@ -787,13 +783,17 @@ func (w *WiFiNetworkCommissioning) SetAttributes(ctx context.Context, patch spec
 // ([WiFiNetworkCommissioning.switchInterface]) and, once the interface is on
 // again, the rejoin at once when the link is on no committed network.
 func (w *WiFiNetworkCommissioning) setInterfaceEnabled(ctx context.Context, v bool) (changed bool, err error) {
-	changed, err = w.switchInterface(ctx, v)
-	if changed && v {
+	st, err := w.switchInterface(ctx, v, false)
+	if st == nil {
+		return false, err
+	}
+	st.Unlock()
+	if v {
 		w.mu.Lock()
 		w.rejoinNowLocked()
 		w.mu.Unlock()
 	}
-	return changed, err
+	return true, nil
 }
 
 // switchInterface sets InterfaceEnabled to v through the driver's
@@ -816,22 +816,30 @@ func (w *WiFiNetworkCommissioning) setInterfaceEnabled(ctx context.Context, v bo
 // Only a change advances the DataVersion. No rejoin runs while the interface
 // is off: switching it off disarms the retry and cancels a running attempt.
 // Starting one when it comes on is the caller's.
-func (w *WiFiNetworkCommissioning) switchInterface(ctx context.Context, v bool) (changed bool, err error) {
+//
+// The hold it returns, whose locks are free, is of the change, and the
+// caller ends it; nil when the value stands. With tell it tells the change:
+// one that is no controller's write, which the bridge reports itself.
+func (w *WiFiNetworkCommissioning) switchInterface(ctx context.Context, v, tell bool) (*cluster.Storing, error) {
 	w.switchMu.Lock()
 	defer w.switchMu.Unlock()
 	w.mu.Lock()
 	held := w.enabled
 	w.mu.Unlock()
 	if held == v {
-		return false, nil
+		return nil, nil
 	}
 	if err := w.driverSwitch(ctx, v); err != nil {
-		return false, err
+		return nil, err
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	st := w.changes.Locked(&w.mu)
 	w.enabled = v
 	w.dataVersion.Bump()
+	if tell {
+		st.NotifyValues(ctx, contract.OriginUnknown, []contract.AttributeValue{{ID: netcommAttrInterfaceEnabled, New: v, Old: held, HasOld: true}})
+	}
 	if !v {
 		w.rejoin.disarm()
 		w.rejoin.delay = 0
@@ -839,7 +847,7 @@ func (w *WiFiNetworkCommissioning) switchInterface(ctx context.Context, v bool) 
 			w.rejoin.attempt.cancel()
 		}
 	}
-	return true, nil
+	return st, nil
 }
 
 // driverSwitch has the driver switch its interface to v: InvalidAction
@@ -871,15 +879,12 @@ func (w *WiFiNetworkCommissioning) driverSwitch(ctx context.Context, v bool) err
 // returns without an answer there,
 // GenericNetworkCommissioningThreadDriver.cpp:212).
 func (w *WiFiNetworkCommissioning) enableForConnect(ctx context.Context) error {
-	changed, err := w.switchInterface(ctx, true)
-	if changed {
-		// Reported, not only bumped, and outside switchMu (a listener may
-		// write the attribute): the switch-on is no controller's write, and
-		// OnAttributeChange is the route a persister stores such a change
-		// by — without it the earlier write's false is what a restart
-		// restores.
-		w.changes.Notify(ctx, netcommAttrInterfaceEnabled)
-	}
+	// Told, not only counted, and outside switchMu (a listener may write the
+	// attribute): the switch-on is no controller's write, and
+	// OnAttributeChange is the route a persister stores such a change by —
+	// without it the earlier write's false is what a restart restores.
+	st, err := w.switchInterface(ctx, true, true)
+	endHold(st)
 	return err
 }
 
@@ -1146,7 +1151,7 @@ func (w *WiFiNetworkCommissioning) OnCommissioningComplete(ctx context.Context, 
 // The rejoin waits for its turn: an abandoned ConnectNetwork holds the
 // driver until it returned, so two joins never run at once. A scan's turn
 // is freed for it.
-func (w *WiFiNetworkCommissioning) revertLocked(connecting bool) (settle func(ctx context.Context) (moved func() []datatype.AttributeID)) {
+func (w *WiFiNetworkCommissioning) revertLocked(connecting bool) (settle func(ctx context.Context) (applyLocked func())) {
 	w.stored = nil
 	w.networks = slices.Clone(w.committed)
 	w.markConnectedLocked()

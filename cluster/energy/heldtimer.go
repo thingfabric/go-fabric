@@ -5,6 +5,7 @@ package energy
 
 import (
 	"context"
+	"log/slog"
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -91,3 +92,8 @@ func (t *heldTimer) claim(gen uint64) bool {
 	t.timer, t.ctx = nil, nil
 	return true
 }
+
+// logger is the package's logger: the process default, as specserver's
+// (request_check.go). A server has no configuration of its own to carry
+// one.
+func logger() *slog.Logger { return slog.Default() }

@@ -953,6 +953,9 @@ func (c *AmbientContext) OnAttributeChange(cb func(ctx context.Context, change c
 	return c.srv.OnAttributeChange(cb)
 }
 
+// SettleChanges implements [contract.ChangeSettler].
+func (c *AmbientContext) SettleChanges(ctx context.Context) { c.srv.SettleChanges(ctx) }
+
 // MatterRead resolves an attribute.
 func (c *AmbientContext) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	return c.srv.MatterRead(ctx, attrID)

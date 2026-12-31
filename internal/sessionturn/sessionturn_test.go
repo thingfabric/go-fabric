@@ -34,3 +34,22 @@ func TestLeaveNilRelease(t *testing.T) {
 	}
 	Leave(got)
 }
+
+// Leave reports whether the turn holds nobody up any more: always, but for a
+// kept one, which it does not release.
+func TestKeep(t *testing.T) {
+	t.Parallel()
+	calls := 0
+	ctx := With(context.Background(), func() { calls++ })
+	if Leave(Keep(ctx)) || calls != 0 {
+		t.Fatalf("a kept turn was released (%d)", calls)
+	}
+	for range 2 {
+		if !Leave(ctx) || calls != 1 {
+			t.Fatalf("release ran %d times, want 1, and Leave reporting it each time", calls)
+		}
+	}
+	if !Leave(context.Background()) {
+		t.Fatal("a context without a turn holds somebody up")
+	}
+}

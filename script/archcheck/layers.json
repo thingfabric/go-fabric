@@ -23,7 +23,9 @@
   ],
   "aliases": {
     "allowed": ["node", "controller", "device", "controller/client"],
-    "except": [],
+    "except": [
+      {"alias": "cluster.Storing", "reason": "the one public name of the type, not a second one: it is declared under internal/, where the host set of cluster/specserver and of the servers hands out the same hold, and a host's own server names it to pass a hold to a helper"}
+    ],
     "reason": "ADR 0025 principle 3: an exported alias of another package's type is a second name for it, and a second name belongs only where a role's facade owns its vocabulary — node and controller, and beside them device (the product package, ADR 0025 principle 1) and controller/client (the controller's read and write types); everywhere else a type has one name, the declaring package's"
   },
   "facade_signatures": {

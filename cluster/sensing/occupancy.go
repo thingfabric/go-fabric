@@ -625,6 +625,9 @@ func (o *Occupancy) OnAttributeChange(cb func(ctx context.Context, change contra
 	return o.srv.OnAttributeChange(cb)
 }
 
+// SettleChanges implements [contract.ChangeSettler].
+func (o *Occupancy) SettleChanges(ctx context.Context) { o.srv.SettleChanges(ctx) }
+
 // MatterRead resolves an attribute.
 func (o *Occupancy) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	return o.srv.MatterRead(ctx, attrID)

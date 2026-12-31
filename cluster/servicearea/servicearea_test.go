@@ -614,3 +614,46 @@ func TestAreasNameASupportedMap(t *testing.T) {
 		t.Errorf("SelectedAreas %v, want [9]", got)
 	}
 }
+
+// TestANullCurrentAreaIsOneChange: CurrentArea that becomes null takes
+// EstimatedEndTime along in one change: one advance of the data version, one call
+// of a change listener with both values, whether the device says so or its area
+// is removed.
+func TestANullCurrentAreaIsOneChange(t *testing.T) {
+	t.Parallel()
+	for name, act := range map[string]func(ctx context.Context, srv *servicearea.Server) error{
+		"SetCurrentArea": func(ctx context.Context, srv *servicearea.Server) error { return srv.SetCurrentArea(ctx, nil) },
+		"RemoveSupportedAreasEntry": func(ctx context.Context, srv *servicearea.Server) error {
+			srv.RemoveSupportedAreasEntry(ctx, 7)
+			return nil
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			cfg := vacuum(&device{})
+			cfg.InitialCurrentArea = ptr[uint32](7)
+			srv := newServer(t, cfg)
+			if err := srv.SetEstimatedEndTime(t.Context(), ptr[uint32](500)); err != nil {
+				t.Fatal(err)
+			}
+			var told []contract.Change
+			srv.OnAttributeChange(func(_ context.Context, c contract.Change) { told = append(told, c) })
+			before := srv.MatterDataVersion()
+			if err := act(t.Context(), srv); err != nil {
+				t.Fatal(err)
+			}
+			if got := srv.MatterDataVersion(); got != before+1 {
+				t.Errorf("DataVersion advanced by %d, want 1", got-before)
+			}
+			if len(told) != 1 {
+				t.Fatalf("told %d changes, want 1: %v", len(told), told)
+			}
+			for id, was := range map[datatype.AttributeID]uint32{sa.AttrCurrentArea: 7, sa.AttrEstimatedEndTime: 500} {
+				now, stated := told[0].Value(id)
+				if old, _ := told[0].Old(id); !stated || now != nil || old != was {
+					t.Errorf("0x%04X from %v to %v (stated %v), want from %d to null", id, old, now, stated, was)
+				}
+			}
+		})
+	}
+}

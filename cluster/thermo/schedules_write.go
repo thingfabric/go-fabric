@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"slices"
 
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -540,22 +539,8 @@ func (s *ThermostatServer) commitSchedules(ctx context.Context, staged []tdef.Sc
 		}
 	}
 	s.mu.Lock()
-	var changed []datatype.AttributeID
-	if !schedulesTLVEqual(s.schedules, list) {
-		changed = append(changed, tdef.AttrSchedules)
-	}
-	s.schedules = list
-	var dropped []byte
-	if s.activeScheduleHandle != nil && !scheduleHandleIn(list, s.activeScheduleHandle) {
-		dropped = s.activeScheduleHandle
-		s.activeScheduleHandle = nil
-		changed = append(changed, tdef.AttrActiveScheduleHandle)
-	}
-	s.mu.Unlock()
-	if len(changed) > 0 {
-		s.changes.NotifyFrom(ctx, contract.OriginFrom(ctx), changed...)
-	}
-	s.emitActiveScheduleChange(ctx, dropped, nil)
+	defer s.mu.Unlock()
+	s.noteSchedules(ctx, s.changes.Locked(&s.mu), contract.OriginFrom(ctx), list)
 	return nil
 }
 

@@ -15,6 +15,7 @@ import (
 	"sync/atomic"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
@@ -112,7 +113,7 @@ const messagesMax = 8
 // fabric could take down another's presented message.
 type Messages struct {
 	*specserver.Elements
-	cluster.AttributeChanges
+	changes cluster.AttributeChanges
 
 	presenter MessagePresenter
 	embedded  contract.DataVersionTracker
@@ -135,8 +136,10 @@ type Messages struct {
 	// another fabric's present of the same id is refused while the
 	// presenter has it.
 	inFlight []*messagesInFlight
-	// pending holds what a change under mu reports once mu is released.
-	pendingAttrs  []datatype.AttributeID
+	// before is what the queue read as before the first change of it in the
+	// present critical section, nil while there is none, and pendingEvents
+	// the events the section emits (unlock).
+	before        []contract.AttributeValue
 	pendingEvents []messagesEvent
 	// takeDowns are the removals whose cancels wait for the presenter,
 	// in removal order; takingDown is set while takeDownRemoved runs
@@ -147,6 +150,15 @@ type Messages struct {
 	// profile is the Matter version the server is built at.
 	profile *schema.VersionProfile
 }
+
+// OnAttributeChange implements [contract.AttributeChangeNotifier]
+// (cluster.AttributeChanges.OnAttributeChange).
+func (m *Messages) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
+	return m.changes.OnAttributeChange(cb)
+}
+
+// SettleChanges implements [contract.ChangeSettler].
+func (m *Messages) SettleChanges(ctx context.Context) { m.changes.SettleChanges(ctx) }
 
 // messagesTakeDown is one removal's take-down at the presenter: the
 // flights that hold its ids until each cancel returned.
@@ -196,7 +208,7 @@ func (m *Messages) endFlightLocked(f *messagesInFlight) {
 	m.inFlight = slices.DeleteFunc(m.inFlight, func(e *messagesInFlight) bool { return e == f })
 }
 
-// messagesEvent is an event a change emits once the lock is released.
+// messagesEvent is an event a change emits behind it.
 type messagesEvent struct {
 	id   datatype.EventID
 	data any
@@ -244,13 +256,23 @@ func (m *Messages) readPlain(attrID datatype.AttributeID) (any, bool) {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	v := m.valueLocked(attrID)
+	return v, v != nil
+}
+
+// messagesAttrs are the attributes a change of the queue moves.
+var messagesAttrs = []datatype.AttributeID{messagesdef.AttrMessages, messagesdef.AttrActiveMessageIds}
+
+// valueLocked is one of messagesAttrs as a read without a request answers it,
+// a copy; nil for any other. Caller holds mu.
+func (m *Messages) valueLocked(attrID datatype.AttributeID) any {
 	switch attrID {
 	case messagesdef.AttrMessages:
-		return spec.List[messagesdef.MessageStruct](deepcopy.Each(m.messages)), true
+		return spec.List[messagesdef.MessageStruct](deepcopy.Each(m.messages))
 	case messagesdef.AttrActiveMessageIds:
-		return activeIDs(m.active), true
+		return activeIDs(m.active)
 	}
-	return nil, false
+	return nil
 }
 
 // activeIDs copies the presented messages' ids; never nil, so an empty
@@ -447,6 +469,7 @@ func (m *Messages) present(ctx context.Context, fabric datatype.FabricIndex, req
 	}
 	m.endFlightLocked(flight)
 	defer m.unlock(ctx)
+	m.changingLocked()
 	// A message with the same id replaces the queued one, looked up again:
 	// it may have gone or come while the presenter ran. Only the accessing
 	// fabric's can be there: another fabric's present of the id was
@@ -455,7 +478,6 @@ func (m *Messages) present(ctx context.Context, fabric datatype.FabricIndex, req
 		m.removeLocked(i)
 	}
 	m.messages = append(m.messages, msg)
-	m.changedLocked(messagesdef.AttrMessages, messagesdef.AttrActiveMessageIds)
 	m.emitLocked(messagesdef.EventMessageQueued, messagesdef.MessageQueuedEvent{MessageId: slices.Clone(msg.MessageId), FabricIndex: fabric})
 	// What the host reported while the presenter had the message applies
 	// now, in the order a display reports it.
@@ -573,15 +595,9 @@ func (m *Messages) cancelPresentsLocked(id []byte, fabric datatype.FabricIndex) 
 // cancel takes the accessing fabric's messages with the given ids down.
 func (m *Messages) cancel(ctx context.Context, fabric datatype.FabricIndex, ids [][]byte) error {
 	// Each id is looked up under mu, cancelled at the presenter without it,
-	// and removed under it again if it is still queued (ADR 0026 P6).
-	changed := false
-	defer func() {
-		if changed {
-			m.mu.Lock()
-			m.changedLocked(messagesdef.AttrMessages, messagesdef.AttrActiveMessageIds)
-			m.unlock(ctx)
-		}
-	}()
+	// and removed under it again if it is still queued (ADR 0026 P6). Each
+	// removal is a change of its own: the queue is free while the presenter
+	// takes the next one down, and another change may come between.
 	for _, id := range ids {
 		m.mu.Lock()
 		i := m.indexLocked(id)
@@ -621,11 +637,10 @@ func (m *Messages) cancel(ctx context.Context, fabric datatype.FabricIndex, ids 
 			m.cancelPresentsLocked(id, fabric)
 			if i := m.indexLocked(id); i >= 0 && m.messages[i].FabricIndex == fabric {
 				m.removeLocked(i)
-				changed = true
 			}
 		}
 		close(done)
-		m.mu.Unlock() // the events queued go out with the attributes, below
+		m.unlock(ctx)
 		if err != nil {
 			return messagesStatus(err)
 		}
@@ -662,6 +677,7 @@ func (m *Messages) indexLocked(id []byte) int {
 // removeLocked drops the message at i; a presented one completes with
 // every response field null.
 func (m *Messages) removeLocked(i int) {
+	m.changingLocked()
 	msg := m.messages[i]
 	m.messages = slices.Delete(m.messages, i, i+1)
 	if a := slices.IndexFunc(m.active, func(id []byte) bool { return bytes.Equal(id, msg.MessageId) }); a >= 0 {
@@ -695,40 +711,41 @@ func (m *Messages) nullReply() *spec.Nullable[string] {
 	return &spec.Nullable[string]{Null: true}
 }
 
-// changedLocked bumps the data version; attrIDs are reported once the
-// lock is released (unlock).
-func (m *Messages) changedLocked(attrIDs ...datatype.AttributeID) {
-	m.tracker().Bump()
-	for _, id := range attrIDs {
-		if !slices.Contains(m.pendingAttrs, id) {
-			m.pendingAttrs = append(m.pendingAttrs, id)
-		}
+// changingLocked is called before the queue changes: unlock tells what
+// differs from now. Caller holds mu.
+func (m *Messages) changingLocked() {
+	if m.before == nil {
+		m.before = changetx.Snapshot(messagesAttrs, m.valueLocked)
 	}
 }
 
 // emitLocked queues eventID; it is emitted, with the definition's
-// priority, once the lock is released (unlock).
+// priority, behind the change of the critical section (unlock).
 func (m *Messages) emitLocked(eventID datatype.EventID, data any) {
 	m.pendingEvents = append(m.pendingEvents, messagesEvent{id: eventID, data: data})
 }
 
-// unlock releases mu, then reports the changes and emits the events the
-// critical section queued, outside the lock as [specserver.Server] does,
-// under ctx — the command's, the fabric removal's or the host's entered
-// call.
+// unlock releases mu, then tells what the critical section changed, as one
+// change with one advance of the data version, and emits its events behind
+// it, under ctx — the command's, the fabric removal's or the host's entered
+// call. A queue put back as it was is no change.
 func (m *Messages) unlock(ctx context.Context) {
-	attrs, evs := m.pendingAttrs, m.pendingEvents
-	m.pendingAttrs, m.pendingEvents = nil, nil
-	emitter, endpoint := m.emitter, m.endpoint
+	before, evs := m.before, m.pendingEvents
+	m.before, m.pendingEvents = nil, nil
+	st := m.changes.Locked(&m.mu)
+	if changed := changetx.Changed(before, m.valueLocked); len(changed) > 0 {
+		m.tracker().Bump()
+		st.NotifyValues(ctx, contract.OriginUnknown, changed)
+	}
+	if emitter, endpoint := m.emitter, m.endpoint; emitter != nil && len(evs) > 0 {
+		st.Then(func() {
+			for _, ev := range evs {
+				emitter.MatterEmitEvent(ctx, endpoint, messagesdef.ClusterID, ev.id, ev.data, m.EventPriority(ev.id))
+			}
+		})
+	}
 	m.mu.Unlock()
-	slices.Sort(attrs)
-	m.Notify(ctx, attrs...)
-	if emitter == nil {
-		return
-	}
-	for _, ev := range evs {
-		emitter.MatterEmitEvent(ctx, endpoint, messagesdef.ClusterID, ev.id, ev.data, m.EventPriority(ev.id))
-	}
+	st.Unlock()
 }
 
 // Presented records that the display shows the message id now: it joins
@@ -764,8 +781,8 @@ func (m *Messages) presentedLocked(id []byte) bool {
 	if i < 0 || slices.ContainsFunc(m.active, func(a []byte) bool { return bytes.Equal(a, id) }) {
 		return false
 	}
+	m.changingLocked()
 	m.active = append(m.active, slices.Clone(id))
-	m.changedLocked(messagesdef.AttrActiveMessageIds)
 	m.emitLocked(messagesdef.EventMessagePresented, messagesdef.MessagePresentedEvent{MessageId: slices.Clone(id), FabricIndex: m.messages[i].FabricIndex})
 	return true
 }
@@ -815,8 +832,8 @@ func (m *Messages) notPresentedLocked(id []byte, removed bool) bool {
 		})
 	}
 	if removed {
+		m.changingLocked()
 		m.messages = slices.Delete(m.messages, i, i+1)
-		m.changedLocked(messagesdef.AttrMessages)
 	}
 	return true
 }
@@ -870,6 +887,7 @@ func (m *Messages) completeLocked(id []byte, outcome MessageOutcome) bool {
 	if i < 0 {
 		return false
 	}
+	m.changingLocked()
 	msg := m.messages[i]
 	m.messages = slices.Delete(m.messages, i, i+1)
 	if a := slices.IndexFunc(m.active, func(x []byte) bool { return bytes.Equal(x, id) }); a >= 0 {
@@ -890,7 +908,6 @@ func (m *Messages) completeLocked(id []byte, outcome MessageOutcome) bool {
 		}
 		m.emitLocked(messagesdef.EventMessageComplete, ev)
 	}
-	m.changedLocked(messagesdef.AttrMessages, messagesdef.AttrActiveMessageIds)
 	return true
 }
 
@@ -926,6 +943,7 @@ func (m *Messages) removeFabric(ctx context.Context, fabricIndex datatype.Fabric
 			f.removed = true
 		}
 	}
+	m.changingLocked()
 	before := len(m.messages)
 	var gone [][]byte
 	m.messages = slices.DeleteFunc(m.messages, func(msg messagesdef.MessageStruct) bool {
@@ -942,7 +960,6 @@ func (m *Messages) removeFabric(ctx context.Context, fabricIndex datatype.Fabric
 	m.active = slices.DeleteFunc(m.active, func(id []byte) bool {
 		return slices.ContainsFunc(gone, func(g []byte) bool { return bytes.Equal(g, id) })
 	})
-	m.changedLocked(messagesdef.AttrMessages, messagesdef.AttrActiveMessageIds)
 	td := messagesTakeDown{ctx: hostcall.Enter(ctx), fabric: fabricIndex, flights: make([]*messagesInFlight, len(gone))}
 	for i, id := range gone {
 		td.flights[i] = m.beginFlightLocked(id, fabricIndex)

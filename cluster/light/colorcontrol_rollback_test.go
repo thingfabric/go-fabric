@@ -138,10 +138,15 @@ func TestAHeldBackColorReportNamesItsOwnChange(t *testing.T) {
 			hue[c.Origin]++
 		}
 	})
-	s.report(t.Context(), nil, contract.OriginCommand, colorState{hue: 1}, colorState{hue: 10})
+	tell := func(origin contract.Origin, prev, next colorState) {
+		hold := s.changes.Lock(&s.mu)
+		defer hold.Unlock()
+		s.report(t.Context(), hold, origin, s.served, &prev, &next)
+	}
+	tell(contract.OriginCommand, colorState{hue: 1}, colorState{hue: 10})
 	fc.Advance(100 * time.Millisecond)
-	s.report(t.Context(), nil, contract.OriginCommand, colorState{hue: 10}, colorState{hue: 20})
-	s.report(t.Context(), nil, contract.OriginHostSet, colorState{hue: 20}, colorState{hue: 20, saturation: 5})
+	tell(contract.OriginCommand, colorState{hue: 10}, colorState{hue: 20})
+	tell(contract.OriginHostSet, colorState{hue: 20}, colorState{hue: 20, saturation: 5})
 	fc.Advance(2 * time.Second)
 	if hue[contract.OriginCommand] != 2 || len(hue) != 1 {
 		t.Errorf("hue reports by origin %v, want two of the command's", hue)

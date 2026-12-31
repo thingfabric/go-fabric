@@ -534,7 +534,7 @@ type atomicValue interface {
 	// changed is the attribute's $AtomicChanged, after every value of the
 	// unit was staged (AtomicWriteHandler.ts:314-320).
 	changed() error
-	// commit stores the value; the caller holds s.op.
+	// commit stores the value and queues its change; the caller holds s.op.
 	commit(ctx context.Context) error
 	// revert restores a committed attribute to the value it had before:
 	// stored, handed to its host port again and reported. It returns the
@@ -609,13 +609,9 @@ func (p *atomicPresets) revert(ctx context.Context) error {
 		s.presetsBehind = true
 	}
 	s.mu.Lock()
-	changed := !presetsTLVEqual(s.presets, p.before)
-	s.presets = p.before
+	s.storePresetsLocked(ctx, nil, p.before)
 	s.mu.Unlock()
 	s.unlockPersist()
-	if changed {
-		s.changes.NotifyFrom(ctx, contract.OriginFrom(ctx), tdef.AttrPresets)
-	}
 	return err
 }
 
@@ -671,13 +667,10 @@ func (c *atomicSchedules) revert(ctx context.Context) (err error) {
 	if s.schedulePort != nil {
 		err = s.inCall(ctx, func(ctx context.Context) error { return s.schedulePort.CommitSchedules(ctx, deepcopy.Each(c.before)) })
 	}
-	s.mu.Lock()
-	changed := !schedulesTLVEqual(s.schedules, c.before)
-	s.schedules = c.before
-	s.mu.Unlock()
-	if changed {
-		s.changes.NotifyFrom(ctx, contract.OriginFrom(ctx), tdef.AttrSchedules)
+	if schedulesTLVEqual(s.Schedules(), c.before) {
+		return err
 	}
+	s.store(ctx, nil, contract.OriginFrom(ctx), tdef.AttrSchedules, func() { s.schedules = c.before })
 	return err
 }
 

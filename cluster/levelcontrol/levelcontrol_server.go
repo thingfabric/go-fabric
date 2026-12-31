@@ -108,6 +108,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/opqueue"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
@@ -303,9 +304,6 @@ type Server struct {
 	// engine.
 	changes cluster.AttributeChanges
 	quiet   *cluster.Quieter
-	// quiescing suppresses the quieter's report while MatterClose drops
-	// the one it holds back.
-	quiescing atomic.Bool
 	// levelOrigin is the contract.Origin of the last level change, for the
 	// quieter's report of it.
 	levelOrigin atomic.Uint32
@@ -342,8 +340,9 @@ type Server struct {
 	// ([Server.switchOnOff]) —, so the reaction to the On/Off cluster's
 	// change skips its own and only its own ([Server.followOnOff]).
 	levelSwitch [2]atomic.Int32
-	// observe serialises an observation of CurrentLevel: the read from
-	// the source and the compare-and-store ([Server.noteLevel]).
+	// observe orders the changes of CurrentLevel: a held server stores the
+	// level in it, and every server reads its source and compares and queues
+	// what it saw ([Server.noteLevel]).
 	observe sync.Mutex
 	// listeners counts the change listeners and forwards holds the
 	// callbacks [Server.OnMatterValueChanged] forwards the host's
@@ -467,15 +466,26 @@ func (s *Server) heldValueLocked(attrID datatype.AttributeID) (value any, ok boo
 	return nil, false
 }
 
-// setHeldValue sets an attribute of [Server.heldValue] to a checked value in its
-// stored form and reports whether that moved it.
-func (s *Server) setHeldValue(attrID datatype.AttributeID, value any) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if before, ok := s.heldValueLocked(attrID); !ok || before == value {
-		return false
+// setHeldValue sets an attribute the server holds — one of [Server.heldValue],
+// and Options and OnLevel of a server without a port — to a checked value in its
+// stored form, tells the change from origin and reports whether there was one.
+// tx is the host set it is a part of, nil outside one.
+func (s *Server) setHeldValue(ctx context.Context, tx *changetx.Tx, origin contract.Origin, attrID datatype.AttributeID, value any) bool {
+	lock, held := sync.Locker(&s.mu), func(id datatype.AttributeID) any {
+		v, _ := s.heldValueLocked(id)
+		return v
 	}
+	if attrID == lvldef.AttrOptions || attrID == lvldef.AttrOnLevel {
+		lock, held = &s.held.mu, func(id datatype.AttributeID) any { return s.held.valueLocked(id, s.optionsMask()) }
+	}
+	st := changetx.Or(tx, &s.changes).Lock(lock)
+	defer st.Unlock()
+	before := changetx.Snapshot([]datatype.AttributeID{attrID}, held)
 	switch attrID {
+	case lvldef.AttrOptions:
+		s.held.options, _ = value.(uint8)
+	case lvldef.AttrOnLevel:
+		s.held.onLevel = setUint8(value)
 	case lvldef.AttrStartUpCurrentLevel:
 		s.startUp = setUint8(value)
 	case lvldef.AttrOnOffTransitionTime:
@@ -485,7 +495,9 @@ func (s *Server) setHeldValue(attrID datatype.AttributeID, value any) bool {
 		v := nullableOf(setUint8(value))
 		s.moveRate = &v
 	}
-	return true
+	changed := changetx.Changed(before, held)
+	st.NotifyValues(ctx, origin, changed)
+	return len(changed) > 0
 }
 
 // transitionTimeOr is the TransitionTime a MoveToLevel runs with: its own, or
@@ -624,7 +636,7 @@ func (s *Server) onHost(ctx context.Context) {
 		}
 	}
 	if follow {
-		s.observeLevel(ctx, nil, s.sourceOrigin())
+		s.observeLevel(ctx, s.sourceOrigin())
 	}
 }
 
@@ -746,11 +758,7 @@ func (s *Server) writeChanged(ctx context.Context, attrID datatype.AttributeID, 
 		if err := s.veto.Check(ctx, attrID, next); err != nil {
 			return false, err
 		}
-		changed := s.setHeldValue(attrID, next)
-		if changed {
-			s.changes.NotifyFrom(ctx, contract.OriginControllerWrite, attrID)
-		}
-		return changed, nil
+		return s.setHeldValue(ctx, nil, contract.OriginControllerWrite, attrID, next), nil
 	}
 }
 
@@ -822,10 +830,13 @@ func (s *Server) writeOptions(ctx context.Context, options uint8) (changed bool,
 	if err := s.veto.Check(ctx, lvldef.AttrOptions, options); err != nil {
 		return false, err
 	}
+	if s.held != nil {
+		return s.setHeldValue(ctx, nil, contract.OriginControllerWrite, lvldef.AttrOptions, options), nil
+	}
 	if err := s.src.SetOptions(ctx, options); err != nil {
 		return false, fmt.Errorf("levelcontrol: Options write: %w", err)
 	}
-	s.changes.NotifyFrom(ctx, contract.OriginControllerWrite, lvldef.AttrOptions)
+	s.changes.NotifyUnstated(ctx, contract.OriginControllerWrite, lvldef.AttrOptions)
 	return true, nil
 }
 
@@ -847,10 +858,13 @@ func (s *Server) writeOnLevel(ctx context.Context, level *uint8) (changed bool, 
 	if err := s.veto.Check(ctx, lvldef.AttrOnLevel, vetoed); err != nil {
 		return false, err
 	}
+	if s.held != nil {
+		return s.setHeldValue(ctx, nil, contract.OriginControllerWrite, lvldef.AttrOnLevel, vetoed), nil
+	}
 	if err := s.src.SetOnLevel(ctx, level); err != nil {
 		return false, fmt.Errorf("levelcontrol: OnLevel write: %w", err)
 	}
-	s.changes.NotifyFrom(ctx, contract.OriginControllerWrite, lvldef.AttrOnLevel)
+	s.changes.NotifyUnstated(ctx, contract.OriginControllerWrite, lvldef.AttrOnLevel)
 	return true, nil
 }
 
@@ -912,7 +926,7 @@ func (s *Server) invokeMoveToLevel(ctx context.Context, cmdID datatype.CommandID
 		call = s.src.MoveToLevelWithOnOff
 	}
 	executes := s.handOffExecutes(cmdID == lvldef.CmdMoveToLevelWithOnOff, uint8(req.OptionsMask), uint8(req.OptionsOverride))
-	return s.forward(ctx, name, executes, func() error { return call(ctx, req) })
+	return s.forward(ctx, name, executes, func(ctx context.Context) error { return call(ctx, req) })
 }
 
 // invokeMove handles Move (0x1) and MoveWithOnOff (0x5), which share a
@@ -947,7 +961,7 @@ func (s *Server) invokeMove(ctx context.Context, cmdID datatype.CommandID, field
 		call = s.src.MoveWithOnOff
 	}
 	executes := s.handOffExecutes(cmdID == lvldef.CmdMoveWithOnOff, uint8(req.OptionsMask), uint8(req.OptionsOverride))
-	return s.forward(ctx, name, executes, func() error { return call(ctx, req) })
+	return s.forward(ctx, name, executes, func(ctx context.Context) error { return call(ctx, req) })
 }
 
 // invokeStep handles Step (0x2) and StepWithOnOff (0x6), which share a
@@ -983,7 +997,7 @@ func (s *Server) invokeStep(ctx context.Context, cmdID datatype.CommandID, field
 		call = s.src.StepWithOnOff
 	}
 	executes := s.handOffExecutes(cmdID == lvldef.CmdStepWithOnOff, uint8(req.OptionsMask), uint8(req.OptionsOverride))
-	return s.forward(ctx, name, executes, func() error { return call(ctx, req) })
+	return s.forward(ctx, name, executes, func(ctx context.Context) error { return call(ctx, req) })
 }
 
 // invokeStop handles Stop (0x3) and StopWithOnOff (0x7), which share a
@@ -1006,24 +1020,19 @@ func (s *Server) invokeStop(ctx context.Context, cmdID datatype.CommandID, field
 		call = s.src.StopWithOnOff
 	}
 	executes := s.handOffExecutes(cmdID == lvldef.CmdStopWithOnOff, uint8(req.OptionsMask), uint8(req.OptionsOverride))
-	return s.forward(ctx, name, executes, func() error { return call(ctx, req) })
+	return s.forward(ctx, name, executes, func(ctx context.Context) error { return call(ctx, req) })
 }
 
 // forward runs a command on the hand-off path — call hands it to the
 // port — and reports the level the port moved, from the command
-// ([Server.observeLevel]); a change the host's notifier reports while
+// ([Server.handOff]); a change the host's notifier reports while
 // call runs is the command's too. A command that executes
 // ([Server.handOffExecutes]) and that the port accepted ends the current
 // scene ([Server.MatterInvalidatesScenes]). ctx is the command's.
-func (s *Server) forward(ctx context.Context, name string, executes bool, call func() error) (any, error) {
-	s.forwarding.Add(1)
-	err := call()
-	s.forwarding.Add(-1)
-	if err == nil {
-		s.observeLevel(ctx, nil, contract.OriginCommand)
-		if executes {
-			s.invalidateScenes()
-		}
+func (s *Server) forward(ctx context.Context, name string, executes bool, call func(ctx context.Context) error) (any, error) {
+	err := s.handOff(ctx, call)
+	if err == nil && executes {
+		s.invalidateScenes()
 	}
 	return s.finish(name, err)
 }

@@ -5,6 +5,7 @@ package bridge
 
 import (
 	"context"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 	"thingfabric.dev/go-fabric/internal/versiontest"
 )
@@ -79,6 +81,27 @@ func TestChangeContextReachesTheHooksAndAbortsNothing(t *testing.T) {
 	b.reportServerChange(nil, mgr, ep, cluster, contract.Change{Attributes: []datatype.AttributeID{0}, Origin: contract.OriginHostSet}, true) //nolint:staticcheck // SA1012: a host notifier's nil context is the case under test
 	if len(seen) != 2 || seen[1] == nil {
 		t.Fatalf("a nil change context reached the hook as %v", seen)
+	}
+}
+
+// TestTheHookHearsNoValues: the attribute-change hook gets the ids and the
+// origin of a change from every server alike, whether the server is wired by
+// its report view or by its change view, whose changes state their values.
+func TestTheHookHearsNoValues(t *testing.T) {
+	t.Parallel()
+	const cluster = datatype.ClusterID(0xFFF1)
+	src := notifierSourceW2B2b{registrationsW2B2b: &registrationsW2B2b{}, servers: []contract.ClusterServer{plainServerW2B2b{id: uint32(cluster), reportable: []datatype.AttributeID{0}}}}
+	ep := assembleW2B2b(t, src).Bridged()[0]
+	b := unstartedBridgeW2B2b(t)
+	var heard []contract.Change
+	b.SetOnAttributeChange(func(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, c contract.Change) {
+		heard = append(heard, c)
+	})
+	mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, (&reachAttrReporterSpy{}).report, nil)
+	told := contract.Change{Attributes: []datatype.AttributeID{0}, Origin: contract.OriginCommand, Values: []contract.AttributeValue{{ID: 0, New: "secret"}}}
+	b.reportServerChange(t.Context(), mgr, ep, cluster, told, true)
+	if want := []contract.Change{{Attributes: []datatype.AttributeID{0}, Origin: contract.OriginCommand}}; !reflect.DeepEqual(heard, want) {
+		t.Errorf("the hook heard %s, want %s", paritytest.Show(heard...), paritytest.Show(want...))
 	}
 }
 

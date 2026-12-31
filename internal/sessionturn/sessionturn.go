@@ -35,14 +35,24 @@ func With(ctx context.Context, release func()) context.Context {
 		return ctx
 	}
 	var once sync.Once
-	return context.WithValue(ctx, key{}, func() { once.Do(release) })
+	return context.WithValue(ctx, key{}, func() bool { once.Do(release); return true })
+}
+
+// Keep returns a copy of ctx whose turn cannot be left: for a message whose
+// followers must not be handled beside it, whatever its handler waits for — a
+// group message, whose copies are told apart in the order they arrive, and a
+// part of a chunked write that another follows, which goes on from what this one
+// leaves.
+func Keep(ctx context.Context) context.Context {
+	return context.WithValue(ctx, key{}, func() bool { return false })
 }
 
 // Leave hands the turn of the session the message behind ctx arrived on
 // to that session's next message. A context without a turn releases
-// nothing, and leaving a turn already left is a no-op.
-func Leave(ctx context.Context) {
-	if release, ok := ctx.Value(key{}).(func()); ok {
-		release()
-	}
+// nothing, and leaving a turn already left is a no-op. It reports whether the
+// handler holds up no message of the session any more: false when the turn is
+// kept ([Keep]), and a wait that others hold up has to be short.
+func Leave(ctx context.Context) (left bool) {
+	leave, ok := ctx.Value(key{}).(func() bool)
+	return !ok || leave()
 }

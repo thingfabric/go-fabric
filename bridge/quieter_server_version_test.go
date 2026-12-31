@@ -122,21 +122,21 @@ func TestQuieterServerAttributeAdvancesAtTheChange(t *testing.T) {
 				}
 			}
 			host := contract.OriginHostSet
-			srv.ChangedFrom(context.Background(), host, ccdef.AttrCurrentHue, ccdef.AttrColorMode)
+			srv.ChangedUnstated(context.Background(), host, ccdef.AttrCurrentHue, ccdef.AttrColorMode)
 			srv.ReportFrom(context.Background(), host, ccdef.AttrColorMode)
 			step("a quieter and a plain attribute in one change", 1)
-			srv.ChangedFrom(context.Background(), host, ccdef.AttrCurrentHue)
+			srv.ChangedUnstated(context.Background(), host, ccdef.AttrCurrentHue)
 			step("a change the throttle holds", 2)
 			srv.ReportFrom(context.Background(), host, ccdef.AttrCurrentHue)
 			step("the throttle's report", 2)
-			srv.NotifyFrom(context.Background(), contract.OriginCommand, ccdef.AttrRemainingTime)
+			srv.NotifyUnstated(context.Background(), contract.OriginCommand, ccdef.AttrRemainingTime)
 			step("RemainingTime", 3)
-			srv.NotifyFrom(context.Background(), contract.OriginControllerWrite, ccdef.AttrColorMode)
+			srv.NotifyUnstated(context.Background(), contract.OriginControllerWrite, ccdef.AttrColorMode)
 			step("a controller's write", 3)
 
 			key := invokedCluster{ep.ID, ccdef.ClusterID}
 			h.bridge.wiring.commitTable().begin(key)
-			srv.ChangedFrom(context.Background(), contract.OriginCommand, ccdef.AttrCurrentHue)
+			srv.ChangedUnstated(context.Background(), contract.OriginCommand, ccdef.AttrCurrentHue)
 			step("a change while a command runs", 3)
 			end := h.bridge.wiring.commitTable().end(key)
 			if len(end.changed) != 0 || !end.advance {

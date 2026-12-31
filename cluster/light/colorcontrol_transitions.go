@@ -10,7 +10,10 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"time"
 
+	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/cluster"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/cluster/transition"
 	"thingfabric.dev/go-fabric/contract"
@@ -121,7 +124,11 @@ func (s *ColorControlServer) cropMireds(v float64) float64 {
 // transition that applies at once. It writes to the host under the values
 // of the call that started the transitions last ([ColorControlServer.startTransitions]).
 func (s *ColorControlServer) applyChanges(changes []transition.Change) error {
-	return s.update(contract.WithOrigin(s.stepContext(), contract.OriginCommand), func(st *colorState) {
+	moved := make([]datatype.AttributeID, len(changes))
+	for i, c := range changes {
+		moved[i] = c.Attribute
+	}
+	return s.updateOf(contract.WithOrigin(s.stepContext(), contract.OriginCommand), moved, func(st *colorState) {
 		for _, c := range changes {
 			st.setProperty(c.Attribute, c.Value)
 		}
@@ -139,6 +146,11 @@ func (s *ColorControlServer) applyChanges(changes []transition.Change) error {
 // the writers ran wins: the update then stores nothing and reports
 // nothing.
 func (s *ColorControlServer) update(ctx context.Context, change func(st *colorState)) error {
+	return s.updateOf(ctx, s.served, change)
+}
+
+// updateOf is [ColorControlServer.update] for a change of ids alone.
+func (s *ColorControlServer) updateOf(ctx context.Context, ids []datatype.AttributeID, change func(st *colorState)) error {
 	s.commit.Lock()
 	defer s.commit.Unlock()
 	s.mu.Lock()
@@ -162,26 +174,25 @@ func (s *ColorControlServer) update(ctx context.Context, change func(st *colorSt
 		return err
 	}
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.inflight = nil
 	if s.setGen != gen {
-		s.mu.Unlock()
 		return nil
 	}
 	s.st = next
-	s.mu.Unlock()
-	s.report(ctx, nil, contract.OriginFrom(ctx), prev, next)
+	s.report(ctx, s.changes.Locked(&s.mu), contract.OriginFrom(ctx), ids, &prev, &next)
 	return nil
 }
 
 // write pushes what changed between prev and next to the writers.
 func (s *ColorControlServer) write(ctx context.Context, ct ccdef.ColorTemperatureWriter, cw ccdef.ColorWriter, prev, next colorState) error {
 	if ct != nil && next.mireds != prev.mireds {
-		if err := ct.SetColorTemperatureMireds(ctx, next.mireds); err != nil {
+		if err := s.changes.CallPort(ctx, func(ctx context.Context) error { return ct.SetColorTemperatureMireds(ctx, next.mireds) }); err != nil {
 			return fmt.Errorf("light: ColorTemperatureMireds write-through: %w", err)
 		}
 	}
 	if cw != nil && next.color() != prev.color() {
-		if err := cw.SetColor(ctx, next.color()); err != nil {
+		if err := s.changes.CallPort(ctx, func(ctx context.Context) error { return cw.SetColor(ctx, next.color()) }); err != nil {
 			return fmt.Errorf("light: colour write-through: %w", err)
 		}
 	}
@@ -189,7 +200,8 @@ func (s *ColorControlServer) write(ctx context.Context, ct ccdef.ColorTemperatur
 }
 
 // report is the one place a change of the colour state is reported: the
-// attributes that differ between prev and next, from origin. The change
+// attributes of ids that differ between prev and next, from origin, and those of
+// plain, which are not the colour's. The change
 // listeners see all of them at once, as matter.js's change observers do
 // — the Datasource queues each committed change's notification with its
 // session (Datasource.ts:1702-1708 at 2fc8945be), and a QuietEvent's own
@@ -197,48 +209,72 @@ func (s *ColorControlServer) write(ctx context.Context, ct ccdef.ColorTemperatur
 // `online` view); on the wire the "Q" attributes follow their quieter
 // rules (ServerBehaviorBacking.ts:256-264) — a quieter report it defers
 // carries the origin of the attribute's last change before it — and the rest go at
-// once. tx is the host set the change is a part of (internal/changetx),
-// nil outside one: inside one it is told when the set closes tx, the
-// throttles after it. ctx is the change's context: the listeners and the
+// once. ctx is the change's context: the listeners and the
 // quieters' reports see it.
-func (s *ColorControlServer) report(ctx context.Context, tx *changetx.Tx, origin contract.Origin, prev, next colorState) {
-	var all, quiet, plain []datatype.AttributeID
-	add := func(id datatype.AttributeID, changed, isQuiet bool) {
-		if !changed || !s.inst.Serves(id) {
-			return
-		}
-		all = append(all, id)
-		if isQuiet {
-			quiet = append(quiet, id)
-		} else {
-			plain = append(plain, id)
-		}
-	}
-	add(ccdef.AttrCurrentHue, prev.hue != next.hue, true)
-	add(ccdef.AttrCurrentSaturation, prev.saturation != next.saturation, true)
-	add(ccdef.AttrCurrentX, prev.x != next.x, true)
-	add(ccdef.AttrCurrentY, prev.y != next.y, true)
-	add(ccdef.AttrColorTemperatureMireds, prev.mireds != next.mireds, true)
-	add(ccdef.AttrEnhancedCurrentHue, prev.enhancedHue != next.enhancedHue, true)
-	add(ccdef.AttrColorMode, prev.mode != next.mode, false)
-	add(ccdef.AttrEnhancedColorMode, prev.enhancedMode != next.enhancedMode, false)
-	add(ccdef.AttrColorLoopActive, prev.loopActive != next.loopActive, false)
-	add(ccdef.AttrColorLoopDirection, prev.loopDirection != next.loopDirection, false)
-	add(ccdef.AttrColorLoopTime, prev.loopTime != next.loopTime, false)
-	add(ccdef.AttrColorLoopStartEnhancedHue, prev.loopStart != next.loopStart, false)
-	add(ccdef.AttrColorLoopStoredEnhancedHue, prev.loopStored != next.loopStored, false)
-	if len(all) == 0 {
+//
+// It queues the change in hold, the caller's hold of mu that stored it, and
+// tells nothing itself.
+func (s *ColorControlServer) report(ctx context.Context, hold *cluster.Storing, origin contract.Origin, ids []datatype.AttributeID, prev, next *colorState, plain ...contract.AttributeValue) {
+	changed := append(changetx.Changed(changetx.Snapshot(ids, prev.attribute), next.attribute), plain...)
+	if len(changed) == 0 {
 		return
 	}
-	slices.Sort(all)
-	tx = changetx.Or(tx, &s.changes)
-	tx.ChangedFrom(ctx, origin, all...)
-	for _, id := range quiet {
-		q := s.quiet[id]
-		q.origin.Store(uint32(origin))
-		tx.After(func() { q.Changed(ctx, false, false) })
+	// Read before the hold takes changed over.
+	var atOnce []datatype.AttributeID
+	var quiet []*quietAttribute
+	for i := range changed {
+		if q := s.quiet[changed[i].ID]; q != nil {
+			quiet = append(quiet, q)
+		} else {
+			atOnce = append(atOnce, changed[i].ID)
+		}
 	}
-	tx.ReportFrom(ctx, origin, plain...)
+	hold.ChangedValues(ctx, origin, changed)
+	for _, q := range quiet {
+		hold.Then(func() {
+			q.origin.Store(uint32(origin))
+			q.Changed(ctx, false, false)
+		})
+	}
+	hold.ReportFrom(ctx, origin, atOnce...)
+}
+
+// queue queues call behind the changes stored so far. It runs nothing: what an
+// operation of the engine tells reaches the listeners once the operation let go
+// of the engine and the command of [ColorControlServer.cmd]
+// ([ColorControlServer.command]), which a command of theirs takes.
+func (s *ColorControlServer) queue(call func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.changes.Locked(&s.mu).Then(call)
+}
+
+// command takes the turn of a command, waiting until ctx ends at most. done gives it
+// back and then tells what the command changed, and what the host reported meanwhile.
+func (s *ColorControlServer) command(ctx context.Context) (done func(), err error) {
+	if err := s.cmd.LockContext(ctx); err != nil {
+		return nil, fmt.Errorf("light: waiting for the running command: %w", err)
+	}
+	resume := s.changes.PauseChanges()
+	return func() {
+		s.cmd.Unlock()
+		resume()
+	}, nil
+}
+
+// tellingClock is the engine's clock: once a step has let go of the engine, what
+// it changed is told.
+type tellingClock struct {
+	clock.Clock
+	pause func() (resume func())
+}
+
+// AfterFunc implements [clock.Clock].
+func (c tellingClock) AfterFunc(d time.Duration, f func()) clock.Timer {
+	return c.Clock.AfterFunc(d, func() {
+		defer c.pause()()
+		f()
+	})
 }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier]: every
@@ -251,6 +287,9 @@ func (s *ColorControlServer) report(ctx context.Context, tx *changetx.Tx, origin
 func (s *ColorControlServer) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return s.changes.OnAttributeChange(cb)
 }
+
+// SettleChanges implements [contract.ChangeSettler].
+func (s *ColorControlServer) SettleChanges(ctx context.Context) { s.changes.SettleChanges(ctx) }
 
 // OnAttributeReport implements [contract.AttributeReportNotifier]: what
 // goes on the wire — the "Q" attributes by their quieter rules, at most
@@ -299,19 +338,19 @@ func (s *ColorControlServer) describeSelfReported() []datatype.AttributeID {
 // that operation's end.
 func (s *ColorControlServer) MatterClose(ctx context.Context) error {
 	err := s.engine.Close(ctx)
-	for _, q := range s.quiet {
-		q.Stop()
+	stop := func() {
+		for _, q := range s.quiet {
+			q.Stop()
+		}
 	}
+	// At once, whatever listener keeps the queue, and behind the changes that are
+	// not told yet, which would arm them again.
+	stop()
+	st := s.changes.Lock(&s.mu)
+	st.Then(stop)
+	st.Unlock()
 	if err != nil {
 		return fmt.Errorf("light: close behind a running operation: %w", err)
-	}
-	return nil
-}
-
-// lockCommands takes the command queue, waiting until ctx ends at most.
-func (s *ColorControlServer) lockCommands(ctx context.Context) error {
-	if err := s.cmd.LockContext(ctx); err != nil {
-		return fmt.Errorf("light: waiting for the running command: %w", err)
 	}
 	return nil
 }
@@ -492,7 +531,22 @@ func (s *ColorControlServer) cropToRange(attr datatype.AttributeID, v float64) f
 // :232-236 at 2fc8945be). It implements
 // levelcontrol.ColorTemperatureCoupling.
 func (s *ColorControlServer) ReportColorTemperatureNow() {
+	defer s.changes.PauseChanges()()
 	s.engine.ReportNow(ccdef.AttrColorTemperatureMireds)
+}
+
+// FollowLevel begins an operation of the LevelControl server that may move the
+// colour temperature: what changes here meanwhile, by
+// [ColorControlServer.SyncColorTemperatureWithLevel] and
+// [ColorControlServer.ReportColorTemperatureNow] above all, is told when done is
+// called, once the operation holds no lock a command of LevelControl takes. Each
+// done is called once. The two tell by themselves outside such an operation.
+func (s *ColorControlServer) FollowLevel() (done func()) { return s.changes.PauseChanges() }
+
+// CallLevelPort calls a host's port of the operation [ColorControlServer.FollowLevel]
+// began: what changes here meanwhile, and not by the operation, does not wait for it.
+func (s *ColorControlServer) CallLevelPort(ctx context.Context, call func(ctx context.Context) error) error {
+	return s.changes.CallPort(ctx, call)
 }
 
 // SyncColorTemperatureWithLevel moves the colour temperature to the value
@@ -504,10 +558,11 @@ func (s *ColorControlServer) ReportColorTemperatureNow() {
 // a level in between linearly; the value applies at once. It implements
 // levelcontrol.ColorTemperatureCoupling.
 func (s *ColorControlServer) SyncColorTemperatureWithLevel(ctx context.Context, level uint8) error {
-	if err := s.lockCommands(ctx); err != nil {
+	done, err := s.command(ctx)
+	if err != nil {
 		return err
 	}
-	defer s.cmd.Unlock()
+	defer done()
 	if st := s.state(); st.mode != ColorModeColorTemperature && st.enhancedMode != ColorModeColorTemperature {
 		return nil
 	}

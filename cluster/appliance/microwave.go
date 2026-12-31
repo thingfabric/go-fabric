@@ -199,6 +199,9 @@ func (s *MicrowaveServer) OnAttributeChange(cb func(ctx context.Context, change 
 	return s.srv.OnAttributeChange(cb)
 }
 
+// SettleChanges implements [contract.ChangeSettler].
+func (s *MicrowaveServer) SettleChanges(ctx context.Context) { s.srv.SettleChanges(ctx) }
+
 // MatterRead resolves an attribute.
 func (s *MicrowaveServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	return s.srv.MatterRead(ctx, attrID)

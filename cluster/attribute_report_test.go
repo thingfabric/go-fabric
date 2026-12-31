@@ -30,14 +30,14 @@ func TestAttributeChangesTwoViews(t *testing.T) {
 	}
 	unChange := c.OnAttributeChange(record("change:"))
 	unReport := c.OnAttributeReport(record("report:"))
-	c.NotifyFrom(t.Context(), contract.OriginHostSet, 1)
-	c.ChangedFrom(t.Context(), contract.OriginCommand, 1)
+	c.NotifyUnstated(t.Context(), contract.OriginHostSet, 1)
+	c.ChangedUnstated(t.Context(), contract.OriginCommand, 1)
 	c.ReportFrom(t.Context(), contract.OriginControllerWrite, 1)
-	c.ChangedFrom(t.Context(), contract.OriginCommand) // an empty list tells nobody
+	c.ChangedUnstated(t.Context(), contract.OriginCommand) // an empty list tells nobody
 	unChange()
 	unReport()
 	unReport()
-	c.NotifyFrom(t.Context(), contract.OriginHostSet, 2)
+	c.NotifyUnstated(t.Context(), contract.OriginHostSet, 2)
 	want := []string{"change:host set", "report:host set", "change:command", "report:controller write"}
 	if !slices.Equal(got, want) {
 		t.Errorf("calls %v, want %v", got, want)

@@ -165,6 +165,9 @@ func (t *TimeSynchronization) OnAttributeChange(cb func(ctx context.Context, cha
 	return t.changes.OnAttributeChange(cb)
 }
 
+// SettleChanges implements [contract.ChangeSettler].
+func (t *TimeSynchronization) SettleChanges(ctx context.Context) { t.changes.SettleChanges(ctx) }
+
 var (
 	_ contract.ClusterServer           = (*TimeSynchronization)(nil)
 	_ contract.EventReceiver           = (*TimeSynchronization)(nil)

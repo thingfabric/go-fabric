@@ -399,8 +399,14 @@ func TestNetcommExpiryReportedAttributes(t *testing.T) {
 			if got := u.last(t); got != tc.after {
 				t.Errorf("the last networking status, id and error read %q, want %q", got, tc.after)
 			}
-			if got := u.MatterDataVersion(); got != version+1 {
-				t.Errorf("DataVersion moved by %d, want 1", got-version)
+			// The link the border router reports after its revert is a change
+			// of its own.
+			advances := datatype.DataVersion(1)
+			if slices.Contains(tc.want, netcommAttrInterfaceEnabled) {
+				advances = 2
+			}
+			if got := u.MatterDataVersion(); got != version+advances {
+				t.Errorf("DataVersion moved by %d, want %d", got-version, advances)
 			}
 		})
 	}

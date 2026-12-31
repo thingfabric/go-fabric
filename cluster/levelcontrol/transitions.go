@@ -71,12 +71,37 @@ type OnOff interface {
 	// towards a level above the minimum, off once one ends at the minimum.
 	// The change it causes is the level command's: the server applies no
 	// OnLevel to it and does not stop the transition for it.
+	//
+	// The level command holds its turn during the call ([LevelFollower]).
 	SetOnOff(ctx context.Context, on bool) error
+}
+
+// LevelFollower is the optional capability of an [OnOff] or a
+// [ColorTemperatureCoupling] that tells what a level operation changed in it after
+// the level. FollowLevel is called before the operation, and done, once, when the
+// operation let go of its turn: the cluster tells its listeners from there what
+// changed meanwhile, so that such a listener may command the LevelControl server.
+// A cluster without it, such as a host's own [OnOff], that tells its listeners from
+// inside the operation leaves them no such command, and tells a switch-off at the
+// minimum before the level that caused it.
+//
+// CallLevelPort runs a host's port the operation calls, a [lvldef.LevelSource], an
+// [OnOff] or a [ColorTemperatureCoupling], with the context the port is to have. The
+// operation may stand in it for as long as the host likes, and what changes in the
+// cluster meanwhile by another act, a report of the device or a peer's write, is
+// told without waiting for done.
+type LevelFollower interface {
+	FollowLevel() (done func())
+	CallLevelPort(ctx context.Context, call func(ctx context.Context) error) error
 }
 
 // ColorTemperatureCoupling is the ColorControl cluster a LevelControl
 // server under the engine moves along with the level
 // (light.ColorControlServer implements it).
+//
+// Both methods are called while the level command, or the step, holds its turn.
+// A [LevelFollower] tells its listeners what the two methods changed after the
+// level.
 type ColorTemperatureCoupling interface {
 	// SyncColorTemperatureWithLevel moves the colour temperature to the
 	// value level maps to (matter.js
@@ -117,15 +142,15 @@ func (s *Server) initEngine(cfg Transitions, manage, follows bool) {
 			s.followOnOff(n)
 		}
 	}()
+	// The host's clock, not the engine's: a report the quieter defers runs with
+	// no operation of the engine and tells itself.
 	s.quiet = &cluster.Quieter{Report: func(ctx context.Context) {
-		if !s.quiescing.Load() {
-			s.changes.ReportFrom(ctx, contract.Origin(s.levelOrigin.Load()), lvldef.AttrCurrentLevel) //nolint:gosec // only an Origin is stored
-		}
+		s.changes.ReportFrom(ctx, contract.Origin(s.levelOrigin.Load()), lvldef.AttrCurrentLevel) //nolint:gosec // only an Origin is stored
 	}, Clock: cfg.Clock}
 	s.engine = transition.New(transition.Config{
 		Manage:       manage,
 		StepInterval: cfg.StepInterval,
-		Clock:        cfg.Clock,
+		Clock:        tellingClock{clock.Or(cfg.Clock), s.operation},
 		Properties: []transition.Property{
 			{Attribute: lvldef.AttrCurrentLevel, Min: float64(s.minLevel()), Max: float64(lvldef.LevelMax)},
 		},
@@ -143,14 +168,150 @@ func (s *Server) initEngine(cfg Transitions, manage, follows bool) {
 		// when the attribute is supported).
 		RemainingTimeChanged: func() {
 			if s.lighting {
-				s.changes.NotifyFrom(s.stepContext(), contract.OriginCommand, lvldef.AttrRemainingTime)
+				ctx := s.stepContext()
+				// A call, so that the report of the level queued before it, a call
+				// as well, goes out first.
+				s.queue(func(st *cluster.Storing) {
+					st.Then(func() { s.changes.NotifyUnstated(ctx, contract.OriginCommand, lvldef.AttrRemainingTime) })
+				})
 			}
 		},
-		Settled: func(datatype.AttributeID) { s.quiet.EmitNow() },
+		// Behind the change it reports, which waits in the queue.
+		Settled: func(datatype.AttributeID) { s.queue(func(st *cluster.Storing) { st.Then(s.quiet.EmitNow) }) },
 	})
 	if s.src != nil {
 		s.level, s.levelKnown = s.src.CurrentLevel(context.Background()) // no request: construction
 	}
+}
+
+// queue lets add queue what an operation of the engine tells. It delivers
+// nothing: the listeners run once the operation let go of the engine and the
+// command of [Server.cmd] ([Server.operation]), which a command of theirs takes.
+func (s *Server) queue(add func(st *cluster.Storing)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	add(s.changes.Locked(&s.mu))
+}
+
+// tellQueued tells what is queued, unless an operation runs or another goroutine
+// is telling.
+func (s *Server) tellQueued() { s.changes.Lock(&s.mu).Unlock() }
+
+// operation begins an operation of the engine, or one handed to the port. The
+// returned function, called once the engine and [Server.cmd] are free, tells what
+// changed since here and in the clusters that move with the level: the level, the
+// On/Off cluster, the colour temperature. onFirst puts the On/Off cluster ahead
+// of the level.
+//
+// A command that switches the device on writes OnOff before the level, one that
+// ends at the minimum and the colour temperature follow it in the commit of the
+// level, and matter.js tells the clusters of a transaction in the order of their
+// first writes (packages/node/src/behaviors/level-control/LevelControlServer.ts:617-619,
+// :722-765 #coupleOnCommit, packages/node/src/behavior/state/managed/Datasource.ts:1554-1558
+// #startWrite at 2fc8945be).
+func (s *Server) operation() (tell func(onFirst bool)) {
+	level, onOff, colour := s.changes.PauseChanges(), followLevel(s.coupledOnOff()), followLevel(s.ct)
+	return func(onFirst bool) {
+		if onFirst {
+			onOff()
+			level()
+		} else {
+			level()
+			onOff()
+		}
+		colour()
+	}
+}
+
+// followLevel asks coupled, when it is a [LevelFollower], to tell nothing until
+// done is called.
+func followLevel(coupled any) (done func()) {
+	if f, ok := coupled.(LevelFollower); ok {
+		return f.FollowLevel()
+	}
+	return func() {}
+}
+
+// callPort calls a host's port of the operation ([Server.operation]) with none of
+// the clusters it pauses waiting for it ([cluster.AttributeChanges.CallPort]).
+func (s *Server) callPort(ctx context.Context, call func(ctx context.Context) error) error {
+	return s.changes.CallPort(ctx, func(ctx context.Context) error {
+		return callLevelPort(ctx, s.coupledOnOff(), func(ctx context.Context) error {
+			return callLevelPort(ctx, s.ct, call)
+		})
+	})
+}
+
+// callLevelPort is call through coupled, when it is a [LevelFollower].
+func callLevelPort(ctx context.Context, coupled any, call func(ctx context.Context) error) error {
+	if f, ok := coupled.(LevelFollower); ok {
+		return f.CallLevelPort(ctx, call)
+	}
+	return call(ctx)
+}
+
+// coupledOnOff is what a level command switches on and off: the engine's cluster, or a
+// [NativeSource]'s on the hand-off path; nil for none.
+func (s *Server) coupledOnOff() OnOff {
+	if n, ok := s.src.(nativeDriven); ok {
+		return n.onOff
+	}
+	return s.onOff
+}
+
+// command takes the turn of a command the engine runs, waiting until ctx ends at
+// most. done gives it back and then tells what the command changed.
+func (s *Server) command(ctx context.Context) (done func(), err error) {
+	if err := s.cmd.LockContext(ctx); err != nil {
+		return nil, fmt.Errorf("levelcontrol: waiting for the running command: %w", err)
+	}
+	tell, on := s.operation(), s.switchesOn()
+	return func() {
+		onFirst := on()
+		s.cmd.Unlock()
+		tell(onFirst)
+	}, nil
+}
+
+// switchesOn returns a function that reports whether the coupled On/Off cluster
+// went on since here.
+func (s *Server) switchesOn() func() bool {
+	onOff := s.coupledOnOff()
+	if onOff == nil || onOff.OnOff() {
+		return func() bool { return false }
+	}
+	return onOff.OnOff
+}
+
+// handOff runs a command of the hand-off path: call hands it to the port, and the
+// change of the level it made is the command's, as is one the host's notifier
+// reports while it runs.
+func (s *Server) handOff(ctx context.Context, call func(ctx context.Context) error) error {
+	tell, on := s.operation(), s.switchesOn()
+	defer func() { tell(on()) }()
+	s.forwarding.Add(1)
+	err := s.callPort(ctx, call)
+	s.forwarding.Add(-1)
+	if err != nil {
+		return err
+	}
+	s.noteLevel(ctx, nil, contract.OriginCommand, nil)
+	return nil
+}
+
+// tellingClock is the engine's clock: a step is an operation, which tells what it
+// changed once it has let go of the engine.
+type tellingClock struct {
+	clock.Clock
+	operation func() (tell func(onFirst bool))
+}
+
+// AfterFunc implements [clock.Clock].
+func (c tellingClock) AfterFunc(d time.Duration, f func()) clock.Timer {
+	return c.Clock.AfterFunc(d, func() {
+		defer c.operation()(false)
+		f()
+	})
 }
 
 // remainingTime is RemainingTime: the engine's, 0 on the hand-off path.
@@ -176,24 +337,35 @@ func (s *Server) readLevel(datatype.AttributeID) (float64, bool) {
 // values of the call that started the transition ([Server.stepContext]).
 func (s *Server) applyLevel(changes []transition.Change) error {
 	ctx := s.stepContext()
+	if s.held != nil {
+		for _, c := range changes {
+			s.noteLevel(ctx, nil, contract.OriginCommand, func() {
+				level := uint8(c.Value) //nolint:gosec // the engine keeps the value between MinLevel and MaxLevel
+				s.held.setLevel(&level)
+			})
+		}
+		return s.commit(ctx)
+	}
 	// A change the host's notifier reports while the level is handed over
 	// is the command's.
 	s.forwarding.Add(1)
 	for _, c := range changes {
-		if err := s.src.MoveToLevel(ctx, lvldef.MoveToLevelRequest{
-			Level: uint8(c.Value), TransitionTime: spec.Nullable[uint16]{}, //nolint:gosec // the engine keeps the value between MinLevel and MaxLevel
-			OptionsMask: lvldef.OptionsExecuteIfOff, OptionsOverride: lvldef.OptionsExecuteIfOff,
+		if err := s.callPort(ctx, func(ctx context.Context) error {
+			return s.src.MoveToLevel(ctx, lvldef.MoveToLevelRequest{
+				Level: uint8(c.Value), TransitionTime: spec.Nullable[uint16]{}, //nolint:gosec // the engine keeps the value between MinLevel and MaxLevel
+				OptionsMask: lvldef.OptionsExecuteIfOff, OptionsOverride: lvldef.OptionsExecuteIfOff,
+			})
 		}); err != nil {
 			s.forwarding.Add(-1)
 			return fmt.Errorf("levelcontrol: apply level %v: %w", c.Value, err)
 		}
 	}
 	s.forwarding.Add(-1)
-	s.observeLevel(ctx, nil, contract.OriginCommand)
+	s.noteLevel(ctx, nil, contract.OriginCommand, nil)
 	return s.commit(ctx)
 }
 
-// observeLevel is the one place a change of CurrentLevel is reported,
+// noteLevel is the one place a change of CurrentLevel is reported,
 // whoever made it: a command — at once or a transition's step —, the
 // host's Set, the OnOff coupling, the device's own change through the
 // host's notifier, and on the hand-off path what the host's port moved.
@@ -212,33 +384,59 @@ func (s *Server) applyLevel(changes []transition.Change) error {
 // The server keeps no DataVersion: the dispatcher reports the endpoint's,
 // which the bridge advances for the changes reported here.
 //
+// store, when it is not nil, stores the level of a held server; the change then
+// states the level it replaced and the new one. Over a host's port it states the
+// level the port answered and no old one: the port may have moved unseen.
+//
 // tx is the host set the change is a part of (internal/changetx), nil
 // outside one: inside one the change is told when the set closes tx, and
-// the throttle runs after it.
+// the throttle runs after it. Outside one the caller tells it
+// ([Server.tellQueued]) or ends the operation that does.
 //
 // ctx is the change's context: the source is read and the change told
 // under it.
-func (s *Server) observeLevel(ctx context.Context, tx *changetx.Tx, origin contract.Origin) {
-	// The read and the compare-and-store are one step, so an older reading
-	// is never stored after a newer one: the host's notifier, the engine's
+func (s *Server) noteLevel(ctx context.Context, tx *changetx.Tx, origin contract.Origin, store func()) {
+	// The store, the read and the compare are one step, so an older reading
+	// is never kept after a newer one: the host's notifier, the engine's
 	// step and a command observe concurrently.
 	s.observe.Lock()
+	defer s.observe.Unlock()
+	if store != nil {
+		store()
+	}
 	level, known := s.src.CurrentLevel(ctx)
 	s.mu.Lock()
-	wasNull := !s.levelKnown
-	changed := known != s.levelKnown || (known && level != s.level)
+	old, wasKnown := s.level, s.levelKnown
 	s.level, s.levelKnown = level, known
 	s.mu.Unlock()
-	s.observe.Unlock()
-	if !changed {
+	if known == wasKnown && (!known || level == old) {
 		return
 	}
-	tx = changetx.Or(tx, &s.changes)
-	tx.ChangedFrom(ctx, origin, lvldef.AttrCurrentLevel)
-	if s.quiet != nil {
-		s.levelOrigin.Store(uint32(origin))
-		tx.After(func() { s.quiet.Changed(ctx, wasNull, !known) })
+	change := contract.AttributeValue{ID: lvldef.AttrCurrentLevel, HasOld: s.held != nil}
+	change.New, _ = nullableLevel(level, known)
+	if change.HasOld {
+		change.Old, _ = nullableLevel(old, wasKnown)
 	}
+	hold := s.changes.Locked
+	if tx != nil {
+		hold = tx.Locked
+	}
+	st := hold(&s.observe)
+	st.ChangedValues(ctx, origin, []contract.AttributeValue{change})
+	if s.quiet != nil {
+		st.Then(func() {
+			s.levelOrigin.Store(uint32(origin))
+			s.quiet.Changed(ctx, !wasKnown, !known)
+		})
+	}
+}
+
+// observeLevel is [Server.noteLevel] of a level the port has, told at once unless
+// an operation runs: the operation then tells it at its end, or while a port of it
+// runs somebody else does ([Server.callPort]).
+func (s *Server) observeLevel(ctx context.Context, origin contract.Origin) {
+	s.noteLevel(ctx, nil, origin, nil)
+	s.tellQueued()
 }
 
 // sourceOrigin is the origin of a change the host's notifier reports: a
@@ -262,6 +460,9 @@ func (s *Server) sourceOrigin() contract.Origin {
 func (s *Server) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return s.listen(s.changes.OnAttributeChange(cb))
 }
+
+// SettleChanges implements [contract.ChangeSettler].
+func (s *Server) SettleChanges(ctx context.Context) { s.changes.SettleChanges(ctx) }
 
 // OnAttributeReport implements [contract.AttributeReportNotifier]: what
 // goes on the wire — CurrentLevel under the engine by the quieter rules of
@@ -332,11 +533,12 @@ func (s *Server) MatterClose(ctx context.Context) error {
 		return nil
 	}
 	err := s.engine.Close(ctx)
-	// EmitNow clears the pending report and stops its timer; the report
-	// itself is suppressed.
-	s.quiescing.Store(true)
-	s.quiet.EmitNow()
-	s.quiescing.Store(false)
+	// At once, whatever listener keeps the queue, and behind the changes that are
+	// not told yet, which would arm it again.
+	s.quiet.Stop()
+	st := s.changes.Lock(&s.mu)
+	st.Then(s.quiet.Stop)
+	st.Unlock()
 	if err != nil {
 		return fmt.Errorf("levelcontrol: close behind a running operation: %w", err)
 	}
@@ -380,23 +582,16 @@ func (s *Server) currentLevel(ctx context.Context) (uint8, error) {
 	return level, nil
 }
 
-// lockCommands takes the command queue, waiting until ctx ends at most.
-func (s *Server) lockCommands(ctx context.Context) error {
-	if err := s.cmd.LockContext(ctx); err != nil {
-		return fmt.Errorf("levelcontrol: waiting for the running command: %w", err)
-	}
-	return nil
-}
-
 // runMoveToLevel is matter.js moveToLevel / moveToLevelWithOnOff and
 // moveToLevelLogic: the level cropped to MinLevel..MaxLevel, a rate from
 // TransitionTime (none for a null or zero one; [Server.transitionTimeOr] has
 // filled in OnOffTransitionTime), and the plain command gated by ExecuteIfOff.
 func (s *Server) runMoveToLevel(ctx context.Context, req lvldef.MoveToLevelRequest, withOnOff bool) error {
-	if err := s.lockCommands(ctx); err != nil {
+	done, err := s.command(ctx)
+	if err != nil {
 		return err
 	}
-	defer s.cmd.Unlock()
+	defer done()
 	options := s.effectiveOptions(ctx, uint8(req.OptionsMask), uint8(req.OptionsOverride))
 	if !withOnOff && !s.executes(options) {
 		return nil
@@ -415,10 +610,11 @@ func (s *Server) runMoveToLevel(ctx context.Context, req lvldef.MoveToLevelReque
 // null Rate ([Server.moveRateOr] has filled in DefaultMoveRate). The zero Rate
 // was refused before.
 func (s *Server) runMove(ctx context.Context, req lvldef.MoveRequest, withOnOff bool) error {
-	if err := s.lockCommands(ctx); err != nil {
+	done, err := s.command(ctx)
+	if err != nil {
 		return err
 	}
-	defer s.cmd.Unlock()
+	defer done()
 	options := s.effectiveOptions(ctx, uint8(req.OptionsMask), uint8(req.OptionsOverride))
 	if !withOnOff && !s.executes(options) {
 		return nil
@@ -439,10 +635,11 @@ func (s *Server) runMove(ctx context.Context, req lvldef.MoveRequest, withOnOff 
 // the current level, over TransitionTime (at once for a null one, or a
 // zero one, whose rate is infinite).
 func (s *Server) runStep(ctx context.Context, req lvldef.StepRequest, withOnOff bool) error {
-	if err := s.lockCommands(ctx); err != nil {
+	done, err := s.command(ctx)
+	if err != nil {
 		return err
 	}
-	defer s.cmd.Unlock()
+	defer done()
 	options := s.effectiveOptions(ctx, uint8(req.OptionsMask), uint8(req.OptionsOverride))
 	if !withOnOff && !s.executes(options) {
 		return nil
@@ -467,10 +664,11 @@ func (s *Server) runStep(ctx context.Context, req lvldef.StepRequest, withOnOff 
 // gated by ExecuteIfOff. The RemainingTime the cancel reports is told
 // under ctx, the command's.
 func (s *Server) runStop(ctx context.Context, req lvldef.StopRequest, withOnOff bool) error {
-	if err := s.lockCommands(ctx); err != nil {
+	done, err := s.command(ctx)
+	if err != nil {
 		return err
 	}
-	defer s.cmd.Unlock()
+	defer done()
 	if !withOnOff && !s.executes(s.effectiveOptions(ctx, uint8(req.OptionsMask), uint8(req.OptionsOverride))) {
 		return nil
 	}
@@ -603,7 +801,7 @@ func (s *Server) couple(ctx context.Context, gen uint64, withOnOff bool, options
 		if err := s.switchOnOff(ctx, true); err != nil {
 			return fmt.Errorf("levelcontrol: switch on: %w", err)
 		}
-		s.observeLevel(ctx, nil, contract.OriginCommand)
+		s.noteLevel(ctx, nil, contract.OriginCommand, nil)
 	}
 	return nil
 }
@@ -620,7 +818,7 @@ func (s *Server) switchOnOff(ctx context.Context, on bool) error {
 	i := switchIndex(on)
 	s.levelSwitch[i].Add(1)
 	defer s.levelSwitch[i].Add(-1)
-	return s.onOff.SetOnOff(onoffseam.WithAuthor(ctx, s), on)
+	return s.callPort(onoffseam.WithAuthor(ctx, s), func(ctx context.Context) error { return s.onOff.SetOnOff(ctx, on) })
 }
 
 // switchIndex is the index of a switch towards on in [Server.levelSwitch].
@@ -660,7 +858,7 @@ func (s *Server) commit(ctx context.Context) error {
 		}
 	}
 	if c.colorTemperature {
-		if err := s.ct.SyncColorTemperatureWithLevel(ctx, level); err != nil {
+		if err := s.callPort(ctx, func(ctx context.Context) error { return s.ct.SyncColorTemperatureWithLevel(ctx, level) }); err != nil {
 			return fmt.Errorf("levelcontrol: couple colour temperature: %w", err)
 		}
 	}

@@ -236,6 +236,9 @@ func (c *Chime) OnAttributeChange(cb func(ctx context.Context, change contract.C
 	return c.srv.OnAttributeChange(cb)
 }
 
+// SettleChanges implements [contract.ChangeSettler].
+func (c *Chime) SettleChanges(ctx context.Context) { c.srv.SettleChanges(ctx) }
+
 // MatterRead resolves an attribute.
 func (c *Chime) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	return c.srv.MatterRead(ctx, attrID)

@@ -192,6 +192,9 @@ func (s *PreferenceServer) OnAttributeChange(cb func(ctx context.Context, change
 	return s.srv.OnAttributeChange(cb)
 }
 
+// SettleChanges implements [contract.ChangeSettler].
+func (s *PreferenceServer) SettleChanges(ctx context.Context) { s.srv.SettleChanges(ctx) }
+
 // MatterRead resolves an attribute.
 func (s *PreferenceServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	return s.srv.MatterRead(ctx, attrID)

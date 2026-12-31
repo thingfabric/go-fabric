@@ -151,31 +151,55 @@ Found by the port of `packages/node/test` (2026-11-03). Line numbers at `862ad75
 
 ---.
 
-- **A change listener that commands the server that tells it waits for ever
-  (2026-12-23, by reading only, no test).** These servers tell their listeners
-  while they hold the queue their commands take: Thermostat
-  (`cluster/thermo`, `op`), the alarm servers (`cluster/alarmbase`, `cmd` and
-  `op`; there the host's setters as well), the mode servers (`cluster/modebase`,
-  `cmd`), DoorLock (`cluster/lock`, `op`), ClosureControl (`cluster/closure`,
-  `op`), ServiceArea (`cluster/servicearea`, `op`), IcdManagement
-  (`cluster/core/icd_management.go`, `cmdMu`), Groupcast
-  (`cluster/core/groupcast.go`, `cmdMu`, through its AccessControl's telling),
-  LevelControl with `Transitions` and ColorControl (`cmd`, and the lock of
-  `cluster/transition` `Engine`, whose callbacks tell). ValveConfiguration and
-  WindowCovering do so only when the device reports from inside `Open`,
-  `Close` or the Mover's call. What a host sees: a function registered with
+- **A change listener that commands the server that tells it waits for ever, in
+  four clusters (2026-12-23; read again 2026-12-31, no test).** These servers tell
+  their listeners while they hold the queue their commands take: the alarm
+  servers (`cluster/alarmbase`, `op`, whose host setters take it too), DoorLock
+  (`cluster/lock`, `op`), Groupcast (`cluster/core/groupcast.go`, `cmdMu`,
+  through its AccessControl's telling) and, only when the device reports from
+  inside `Open` or `Close`, ValveConfiguration (`cluster/valve`, `cmd`, through
+  the notifier of its source). What a host sees: a function registered with
   `OnAttributeChange` that sends the same server a command, on the goroutine it
   is told on, never returns, and no later command of the server does either. A
   command sent from a goroutine of its own, or to another cluster's server that
-  does not wait for this one, is not affected. The shape that cures it is
-  OnOff's (`cluster/onoff`, `told`): each change goes into an
-  `internal/outbox` `Queue` in the hold that stores it and is delivered once
-  the queue is released, so the order told is the order stored; a reaction of
-  another server that needs a change's value takes it at the store and does
-  not read it when it is told. A write veto (`SetBeforeWrite`) that sends OnOff
-  a command still waits for ever: it runs in the queue and its context does not
-  name the write. LevelControl and ColorControl need the same of
-  the engine, whose callbacks run under its lock.
+  does not wait for this one, is not affected. DeviceEnergyManagement,
+  WaterHeaterManagement, MicrowaveOvenControl and the media and camera servers
+  tell what a command changed after it; there the same happens for a setter the
+  host calls from inside the port the command runs. A write veto
+  (`SetBeforeWrite`) that sends OnOff a command waits for ever as well: it runs in
+  the queue and its context does not name the write. The other servers with a
+  command queue are free of it, which
+  `cluster/port_reentry_test.go` holds. The shape that cures the rest is theirs: the holder of the queue
+  pauses the server's telling (`cluster.AttributeChanges.PauseChanges`) and
+  resumes it once the queue is released. It moves an event the operation emits by
+  itself, such as Notify of the alarm servers, ahead of the change, so the event
+  has to be queued behind the change in the same hold (`cluster.Storing.Then`)
+  first.
+
+- **A blocked listener holds up the rest of a fail-safe's rollback (2026-12-31).**
+  Two kinds of listeners of the host run inside it. The first hear of what a server
+  dropped with the rolled-back fabric, `AccessControl.OnAttributeChange` among them:
+  the node tells them once the fabric's sessions are closed (`dropStateThenClose`,
+  `node/node.go`), but still inside the hand-on of the removal (`handOnRolledBack`,
+  `cluster/core/operational_credentials.go`). One that blocks there holds up the
+  close of the PASE sessions with their implicit Administer, the revert of the
+  networks and the end of Busy for the open-window commands. The second are the
+  listeners of OperationalCredentials' fabric lists, told behind the close of the
+  PASE sessions: they hold up the networks and Busy. Some servers still tell inside the
+  drop, before the fabric's sessions close, among them those that change themselves
+  through `SetAttributes` or `Begin` of a `specserver.Server`, whose context is entered
+  as a host's (`cluster/tls`, `cluster/camera`, AdministratorFabricIndex of
+  `cluster/jointfabric`; by reading only), those whose drop takes no context
+  (`ThermostatServer.MatterDropFabric`, `cluster/thermo/atomic.go`, and
+  CommissionerControl's), and a host's own server that tells by other means than
+  `cluster.AttributeChanges`. What the bridge itself drops without a context, the
+  window, the scenes and the group port (`emitFabricRemoved`, `bridge/bridge.go`), was
+  not read for its listeners. A server that is telling on another goroutine at that
+  moment goes on and tells the drop with the sessions open; it holds up no close. Fix: tell
+  all of them when the rollback is out of flight, as the Breadcrumb. Closing the PASE
+  sessions ahead of the hand-on is no candidate without a decision: matter.js deletes
+  the fabric before it closes the PASE session, both in `rollback`
+  (`packages/protocol/src/common/FailsafeContext.ts:275-318` at 2fc8945be).
 
 - **On a bridged endpoint OnOff's DataVersion advances with the telling, not
   with the store (2026-12-23).** The endpoint keeps the version of a bridged
@@ -287,7 +311,6 @@ at 2fc8945be, Go lines at c69d2dfad. Closed entries move to
 - **F-2fc8945be-8: a DNS-SD question leaves on one interface.** Without `controller.Config.Interfaces` the querier joins the groups on every interface but sends each question once per address family, on the socket's multicast interface: the first joined one that qualifies (`multicastQueryConn.Send`, `mdns/query_conn_multicast.go`; `bindMcast4`, `bindMcast6`, `mdns/socket.go`). matter.js sends it on every interface of the host (`send`, `packages/general/src/net/udp/UdpMulticastServer.ts:196-225` at `2fc8945be`). Who would see it: a controller on a host with two networks and a device on the second, which is found by its own announcements only, or not at all while it is silent. No run was made (unverified). Way out today: name both interfaces, which sends on each. Fix: the default querier sends on every joined interface as the named one does; decide with it whether container bridges are left out.
 
 - **F-2fc8945be-9: candidate, not judged: a bound of power-mW and energy-mWh at Matter 1.7 is one above its text.** The definition of DeviceEnergyManagement has `Text: "max 4611686018427387903"` beside `Max: Int 4611686018427387904` (ten places in `cluster/spec/deviceenergymanagement/definition_gen.go`: MinPower and MaxPower of PowerRangeAdjustStruct and of the request, EnergyUse of PowerRangeAdjustEnd, the constraint and its decoder each); `parity/preview/1.7.json` has the number of the text, and the generator reads the number of a bound as a float64 (`boundExprOf`, `script/clustergen/gen.go`), which has no value between the two. The XML's lower bound, `min="0xC000000000000000"`, is not carried (`PowerRangeAdjustRequest`, `device-energy-management-cluster.xml:208-209` of connectedhomeip at `043d5633`). At 1.6 no power-mW has the bound. Open: whether a value at the edge matters to anyone; the server holds a request to AbsMinPower and AbsMaxPower besides.
-
 
 ## matterjs-server pin 9df552b — open items (2026-12)
 

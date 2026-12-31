@@ -166,7 +166,7 @@ func (st *ScenesState) update(ctx context.Context, f func()) {
 		return len(st.table) != entries || !maps.Equal(st.infos(), before)
 	}()
 	if changed {
-		st.changes.Notify(ctx, scenesAttrFabricSceneInfo)
+		st.changes.NotifyUnstated(ctx, contract.OriginUnknown, scenesAttrFabricSceneInfo)
 	}
 }
 
@@ -851,6 +851,9 @@ func (s *ScenesManagement) recall(ctx context.Context, fabric datatype.FabricInd
 func (s *ScenesManagement) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return s.cfg.State.changes.OnAttributeChange(cb)
 }
+
+// SettleChanges implements [contract.ChangeSettler].
+func (s *ScenesManagement) SettleChanges(ctx context.Context) { s.cfg.State.changes.SettleChanges(ctx) }
 
 // MatterDropFabric implements [contract.FabricScopedState]: the endpoint's
 // table forgets the fabric ([ScenesState.ForgetFabric]); a removal the

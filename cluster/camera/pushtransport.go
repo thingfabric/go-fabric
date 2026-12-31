@@ -1340,6 +1340,9 @@ func (p *PushTransport) OnAttributeChange(cb func(ctx context.Context, change co
 	return p.srv.OnAttributeChange(cb)
 }
 
+// SettleChanges implements [contract.ChangeSettler].
+func (p *PushTransport) SettleChanges(ctx context.Context) { p.srv.SettleChanges(ctx) }
+
 // readPlain resolves an attribute for a local caller: CurrentConnections
 // holds every fabric's connections.
 //

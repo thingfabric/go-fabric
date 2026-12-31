@@ -51,8 +51,10 @@ type FailSafeContext interface {
 	// FailSafeExpired runs when the fail-safe ends without a
 	// CommissioningComplete — its timer, an ArmFailSafe with expiry 0,
 	// [FailSafeControl.ExpireFailSafe] and its siblings — after the
-	// fail-safe is disarmed and before the PASE sessions close (the
-	// session closer of [GeneralCommissioning.AttachCommissioningSessions]).
+	// fail-safe is disarmed. The PASE sessions close inside it, once
+	// [FailSafeControl.RollBackCredentials] is through, or behind it when it does
+	// not call that (the session closer of
+	// [GeneralCommissioning.AttachCommissioningSessions]).
 	// ctx is the expiring command's context, or — on the timer — the
 	// context of the ArmFailSafe that armed the fail-safe.
 	FailSafeExpired(ctx context.Context, e FailSafeExpiry)
@@ -84,6 +86,7 @@ type FailSafeControl struct {
 // failSafeServer is the fail-safe of a [GeneralCommissioning] server.
 type failSafeServer interface {
 	FailSafeFabric() (fabricIndex datatype.FabricIndex, armed bool)
+	FailSafeArmed() bool
 	setCurrentFabric(idx datatype.FabricIndex)
 	armFailSafeFor(ctx context.Context, seconds uint32, fabricIndex datatype.FabricIndex) error
 	armOnPaseSession(ctx context.Context, sessionID datatype.SessionID) error
@@ -112,11 +115,10 @@ func (c *FailSafeControl) FailSafeFabric() (fabricIndex datatype.FabricIndex, ar
 	return c.g.FailSafeFabric()
 }
 
-// FailSafeArmed reports whether the fail-safe is armed
-// ([GeneralCommissioning.FailSafeArmed]).
+// FailSafeArmed reports whether the fail-safe is armed or its rollback still
+// runs ([GeneralCommissioning.FailSafeArmed]).
 func (c *FailSafeControl) FailSafeArmed() bool {
-	_, armed := c.FailSafeFabric()
-	return armed
+	return c.g.FailSafeArmed()
 }
 
 // SetCurrentFabric re-stamps the armed fail-safe with the fabric AddNOC
@@ -247,10 +249,21 @@ func (c *FailSafeControl) CommitCredentials(ctx context.Context, complete func(c
 // RollBackCredentials is the credentials' part of the fail-safe's expiry
 // ([FailSafeContext].FailSafeExpired): the fail-safe context goes and
 // every fabric row the store lists as pending is rolled back
-// ([OperationalCredentials] onFailSafeExpiry). Without such a server it
-// does nothing.
+// ([OperationalCredentials] onFailSafeExpiry), nothing without such a server.
+// Then, inside the expiry whose context ctx is, the PASE sessions close, and last
+// the listeners of the fabric lists hear of the change. A role calls it before it
+// reverts anything that may take its time.
 func (c *FailSafeControl) RollBackCredentials(ctx context.Context, fabricIndex datatype.FabricIndex) {
+	tell := c.endCredentials(ctx, fabricIndex)
+	tell() // last: a listener is the host's
+}
+
+// endCredentials rolls the credentials back and closes the PASE sessions, also when
+// a hook of the credentials panics; tell tells the listeners of the fabric lists.
+func (c *FailSafeControl) endCredentials(ctx context.Context, fabricIndex datatype.FabricIndex) (tell func()) {
+	defer closePASESessions(ctx)
 	if o := c.creds.Load(); o != nil {
-		o.onFailSafeExpiry(ctx, fabricIndex)
+		return o.onFailSafeExpiry(ctx, fabricIndex)
 	}
+	return func() {}
 }

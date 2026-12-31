@@ -109,6 +109,10 @@ type TopologyDispatcher struct {
 	// surfaces holds the request's materialisations, one per endpoint;
 	// nil on a dispatcher that is no view, which materialises per call.
 	surfaces *surfaceCache
+	// settling is what the request has waited for changes to be told
+	// ([TopologyDispatcher.settleChanges]); nil on a dispatcher that is no
+	// view, whose every call is a request of its own.
+	settling *settling
 }
 
 // surfaceCache is one request's cluster-server sets, by endpoint.
@@ -133,7 +137,7 @@ func (d *TopologyDispatcher) ForRequest() *TopologyDispatcher {
 	if d.base != nil {
 		base = d.base
 	}
-	return &TopologyDispatcher{topology: d.topology, timedWrite: d.timedWrite, base: base, surfaces: &surfaceCache{}}
+	return &TopologyDispatcher{topology: d.topology, timedWrite: d.timedWrite, base: base, surfaces: &surfaceCache{}, settling: &settling{}}
 }
 
 // describe is what srv describes of itself, as far as the topology's Matter
@@ -904,6 +908,7 @@ func (w *attributeWrite) apply(ctx context.Context, ep *Endpoint, srv contract.C
 		return refusedWrite(ctx, aPath, status, pairsignal.OriginValidation)
 	}
 	res := w.d.writeStored(writeCtx, ep, srv, aPath, v)
+	w.d.settleChanges(ctx, ep, srv)
 	// A successful write that changed the cluster advances the
 	// endpoint-hosted DataVersion once, so DataVersionFilters
 	// miss and subscribers see the change; one that changed
@@ -950,6 +955,7 @@ func (d *TopologyDispatcher) Invoke(ctx context.Context, subject contract.Subjec
 		}
 		invokeCtx := contract.WithOrigin(im.WithCommandPath(ctx, path), contract.OriginCommand)
 		resp, err := invokeHeld(invokeCtx, d.definitions(), d.trace(), srv, path, fields, d.responseWriter())
+		d.settleChanges(ctx, ep, srv)
 		if err != nil {
 			status, cs, hasCS := classifyError(err)
 			return im.InvokeResult{Path: path, Response: resp, Status: status, ClusterStatus: cs, HasClusterStatus: hasCS}
@@ -1120,6 +1126,7 @@ func (d *TopologyDispatcher) InvokeAuthorized(ctx context.Context, subject contr
 		ePath := path.At(t.ep.ID)
 		invokeCtx := contract.WithOrigin(im.WithCommandPath(ctx, ePath), contract.OriginCommand)
 		resp, err := invokeHeld(invokeCtx, d.definitions(), d.trace(), t.srv, ePath, fields, d.responseWriter())
+		d.settleChanges(ctx, t.ep, t.srv)
 		res := im.InvokeResult{Path: ePath, Response: resp, Status: contract.StatusSuccess}
 		if err != nil {
 			res.Status, res.ClusterStatus, res.HasClusterStatus = classifyError(err)

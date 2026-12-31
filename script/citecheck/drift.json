@@ -405,7 +405,7 @@
   },
   {
     "file": "cluster/core/group_key_management.go",
-    "line": 1056,
+    "line": 1059,
     "citation": "GroupKeyManagementServer.ts:236",
     "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
     "at": "2fc8945be",
@@ -415,7 +415,7 @@
   },
   {
     "file": "cluster/core/group_key_management.go",
-    "line": 1508,
+    "line": 1511,
     "citation": "GroupKeyManagementServer.ts:240",
     "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
     "at": "2fc8945be",
@@ -464,7 +464,7 @@
   },
   {
     "file": "cluster/core/icd_management.go",
-    "line": 979,
+    "line": 992,
     "citation": "packages/node/src/behaviors/icd-management/IcdManagementServer.ts:579-590",
     "resolved": "packages/node/src/behaviors/icd-management/IcdManagementServer.ts",
     "at": "2fc8945be",
@@ -553,7 +553,7 @@
   },
   {
     "file": "cluster/cover/windowcovering_server.go",
-    "line": 298,
+    "line": 303,
     "citation": "window-covering-cluster.element.ts:130-131",
     "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
     "identifier": "OperationalStatus",
@@ -562,7 +562,7 @@
   },
   {
     "file": "cluster/cover/windowcovering_server.go",
-    "line": 967,
+    "line": 942,
     "citation": "window-covering-cluster.element.ts:128-131",
     "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
     "at": "2fc8945be",
@@ -678,7 +678,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 279,
+    "line": 280,
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:1068-1077",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "2fc8945be",
@@ -688,7 +688,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 337,
+    "line": 338,
     "citation": "ThermostatServer.ts:437-438",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "2fc8945be",
@@ -698,7 +698,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1301,
+    "line": 1314,
     "citation": "ThermostatServer.ts:1088",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "2fc8945be",
@@ -708,7 +708,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1598,
+    "line": 1602,
     "citation": "ThermostatServer.ts:437-438",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "2fc8945be",
@@ -718,7 +718,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_typed.go",
-    "line": 356,
+    "line": 342,
     "citation": "ThermostatServer.ts:2280-2291",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "2fc8945be",
@@ -881,7 +881,7 @@
   },
   {
     "file": "endpoint/dispatcher.go",
-    "line": 1434,
+    "line": 1441,
     "citation": "packages/protocol/src/interaction/InteractionMessenger.ts:439-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "2fc8945be",

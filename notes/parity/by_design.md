@@ -5703,6 +5703,88 @@ By design. The Go servers have no transaction object a host could hold
 across commands; the `Act` of `fabrictest` runs one local change, not a
 transaction.
 
+### BD-Matter-Server-SetThatEndsWhereItBegan — a host set that ends where it began is told
+
+At commit matter.js compares each attribute's value in the transaction with the
+one it had before the transaction, once, whatever was written in between; an
+attribute that ends with that value again is not among the transaction's changes:
+no `$Changed` for it, and no version advance when nothing else moved (`Datasource.ts:1662-1673`
+`#computeStoredChanges`, `:1692-1711` `#noteIfChanged` at 2fc8945be). A Go server stores each step of a host set as it comes, so
+a read between two steps sees the first one. Where one set stores an attribute
+twice, from A to B and back to A, the set's one `contract.Change`
+(`internal/changetx`) names the attribute with the old and the new value A,
+and the cluster's DataVersion advances. A set another goroutine stores into is
+told as more than one change: what it stored before and after the foreign store
+stand on either side of that one, each from the value it replaced.
+
+By design. The value B was readable, so a client that read it at the version
+between has to see the version move once more, and the listener hears that the
+attribute was touched and that it is A. It tells the two by comparing the
+values, which the change states. Pinned by `TestCloseCoalescesValues`
+(`internal/changetx/values_test.go`).
+
+### BD-Matter-Server-ChangeFromAListener — a change made inside a listener is told after the running one
+
+When a `$Changed` observer of matter.js changes state with its own transaction and
+that transaction commits before the observer returns, the change is told inside the
+observer: the observers behind it in the emission
+(`packages/general/src/util/Observable.ts:304-409` `emit` at 2fc8945be) hear the
+later change first. An `offline` reactor has such a transaction
+(`packages/node/src/behavior/internal/Reactors.ts:304-349` `#react`,
+`packages/node/src/behavior/context/server/LocalActorContext.ts:60-84` `act`, both at
+2fc8945be); its commit ends inside the observer unless it stores a persisted field,
+whose store is asynchronous
+(`packages/node/src/behavior/state/managed/Datasource.ts:1424-1470` `commit1`,
+`packages/node/src/storage/server/DatasourceStore.ts:30` `set`, both at 2fc8945be) —
+then the change is told after the running emission, in no fixed place among later
+commits. One that writes through the emitter's transaction has its change told in a
+further cycle, after the running one (`packages/general/src/transaction/Tx.ts:467-512`
+`#executeCommitCycle` at 2fc8945be).
+Here a listener's change always waits for the running one: every listener of a
+server that states its values hears the changes in the order of their stores
+(`internal/outbox`, `internal/changetx`).
+
+By design. A change states the value it replaced, and a listener that heard the
+later change first would hold the older value last. Only a host's listeners can
+tell the difference; the wire has the state either way. Pinned by
+`TestAListenerMayChangeTheServer` (`cluster/storing_test.go`).
+
+### BD-Matter-NetworkCommissioning-ThreadRevertIsItsOwnChange — what the border router's revert moves is told behind the expiry's change
+
+At the expiry of the fail-safe `OnFailSafeTimerExpired` of connectedhomeip reverts the
+driver synchronously and marks the networks once behind it
+(`src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp:998-1010` at
+043d5633). Here the border router is a port of the host,
+called without the server's lock, so another change may come between: the reverted
+networks are one change, stored before the call, and what the driver moved
+(InterfaceEnabled, the Connected of Networks) is a second one with an advance of the
+DataVersion of its own. This call tells both once the driver returned
+(`cluster/core/network_commissioning_core.go`, `OnFailSafeExpired`). matter.js has no
+logic for the cluster (`NetworkCommissioningServer extends NetworkCommissioningBehavior {}`,
+`NetworkCommissioningServer.ts:18` at 2fc8945be).
+
+By design. A lock held over a host's call to a border router would stop every read of
+the cluster for as long as it takes. A subscriber gets the state either way, in one
+report or in two. Pinned by `TestThreadExpiryRevertsThoughAListenerBlocks`
+(`cluster/core/network_commissioning_thread_changes_test.go`).
+
+### BD-Matter-ClosureControl-EventAfterChange — an event of ClosureControl follows the change that raised it
+
+connectedhomeip has no one order: `SetMainState` generates EngageStateChanged before it
+stores the state
+(`src/app/clusters/closure-control-server/ClosureControlCluster.cpp:280-300` at 043d5633),
+`AddErrorToCurrentErrorList` generates OperationalError after it marked the attribute
+(`src/app/clusters/closure-control-server/ClosureControlCluster.cpp:473-493` at 043d5633).
+matter.js has no logic for the cluster (`ClosureControlServer extends ClosureControlBehavior {}`,
+`ClosureControlServer.ts:17` at 2fc8945be). Here each event is
+queued behind its change (`cluster/closure/closurecontrol_server.go`), as every server
+of the module does.
+
+By design. A listener of the event finds the state the event speaks of, both when it
+reads it and when it keeps what the changes stated. A controller gets both in the
+same report. Pinned by `TestClosureControlEventsFollowTheChange`
+(`cluster/closure/closurecontrol_events_test.go`).
+
 ### BD-Matter-Thermostat-AtomicWritesPerServer — each Thermostat server holds its own atomic writes
 
 matter.js keeps one `AtomicWriteHandler` per node environment
@@ -10639,6 +10721,10 @@ matter.js reads an event at the limits of the cluster that serves it: the served
 ### BD-Matter-Event-GoneFabric — the event log takes no fabric-sensitive event of a fabric that is gone
 
 matter.js removes a deleted fabric's fabric-scoped and fabric-sensitive occurrences once, when the fabric is deleted (`packages/node/src/behavior/cluster/FabricScopedDataHandler.ts:142-158` at `2fc8945be`, run from `packages/node/src/node/server/ServerEnvironment.ts:187-195`); an event emitted for the fabric afterwards is recorded as any other. connectedhomeip marks the records of a removed fabric with the undefined index (`src/app/EventManagement.cpp:693-745` at `043d5633`), and serves none of them (`:535-538`). A fabric index is handed out again, and an event may be on its way while its fabric goes: here `EventLog.DropFabric` also closes the index, and `EventLog.AppendRecord` refuses a fabric-sensitive record of it — nothing is recorded, no event number is used, no subscription and no host hook is told — until `EventLog.AdmitFabric` opens the index for the next fabric, before the event of the administrator's entry its AddNOC installs (`bridge/pase_close.go`, `rootAdminEntryLink`). An event that is not fabric-sensitive is not touched: BasicInformation's Leave names the fabric it left and is recorded. An index nobody dropped is open, and the mark lasts as long as the records do, one run. What a server runs for a fabric ends with the fabric by itself (BD-Matter-FabricEndsItsWork), and the index is not handed out while the removal is told (`cluster/core/operational_credentials.go`, `holdIndex`); this entry is about an event a goroutine had decided on before and emits after both. Who sees it: a fabric commissioned at the index of an earlier one does not read the earlier fabric's AuxiliaryAccessUpdated, GroupcastTesting, CommissioningRequestResult or AccessControl change events; a host's `OnEvent` observer does not hear them either. Ahead of matter.js; register row above. The row closes when matter.js records no such occurrence. Pinned by `im:TestEventLogRefusesTheEventsOfAGoneFabric` and `TestEventLogDropFabricAgainstAppenders`, `bridge:TestAnEventOfAGoneFabricReachesNobody`, `node:TestReusedFabricIndexReadsNoEventOfTheFormerFabric` and `cluster/core:TestAuxiliaryEventOfAFabricThatWentMeanwhile`.
+
+### BD-Matter-FabricRemoval-ToldAfterTheSessionsClose — what the servers drop with a fabric is told once its sessions are closed
+
+matter.js deletes a fabric in three steps: the `deleting` observers, the close of the fabric's sessions, the `deleted` observers (`#delete`, `packages/protocol/src/fabric/Fabric.ts:487-491` at `2fc8945be`). The node strips the fabric's entries from every fabric-scoped attribute in a `deleting` observer (`sanitize`, `packages/node/src/node/server/ServerEnvironment.ts:188-195`), and OperationalCredentials rewrites its fabric lists in another (`#handleRemovedFabric`, `packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:585-588`, registered `:598`), so an observer of those changes runs while the fabric's sessions are still open; that the `$Changed` observers run inside these awaited reactors is inferred from the lines, not run. A fail-safe's rollback reaches the same delete (`rollback`, `packages/protocol/src/common/FailsafeContext.ts:276-279`). connectedhomeip removes the entries in its fabric delegates and marks the attributes, which calls no application code (`OnFabricRemoved`, `src/app/server/Server.h:650-703`, and `OperationalCredentialsCluster::OnFabricRemoved`, `src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp:1374-1386`, at `043d5633`), and expires the sessions after the response (`ExpireAllSessionsForFabric`, `:884-896`). Here the order of the removal itself is the same — the fabric's rows and grants go, the servers drop their state, the sessions close — but the `OnAttributeChange` listeners of the servers built on `cluster.AttributeChanges` hear of the drop only after the sessions are closed (`Node.dropStateThenClose`, `node/node.go`; `changetx.Postpone`), and the session a RemoveFabric came over closes after its response as before. By design: a listener is the host's code and may take its time, and the sessions of a fabric that is gone do not stay open for it. Who sees it: a host's listener finds the removed fabric's sessions closed where a matter.js observer finds them open; nothing on the wire differs but the moment of a report. Servers that set themselves as a host does, and the listeners of OperationalCredentials' fabric lists at a RemoveFabric, are told before the close as in matter.js. Pinned by `node:TestRolledBackFabricsSessionsCloseBeforeTheServersTell` and `TestRemovedFabricsInvokingSessionOutlivesTheTelling`.
 
 ### BD-Matter-AccessControl-EnsureEntryWholeEntry — the node's own ACL entry is "already there" only when the whole entry is equal
 

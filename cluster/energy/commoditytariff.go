@@ -396,7 +396,7 @@ func (s *CommodityTariffServer) updateTariff(ctx context.Context, tx *specserver
 // (commodity-tariff-server.cpp:290-314): every carried attribute whose value
 // changed is committed and reported, and a change runs TariffDataUpdatedCb.
 func (s *CommodityTariffServer) finishLocked(ctx context.Context, tx *specserver.Tx, values map[datatype.AttributeID]any) error {
-	changed := maps.Clone(values)
+	changed := wireValues(values)
 	maps.DeleteFunc(changed, func(id datatype.AttributeID, v any) bool {
 		return !s.Serves(id) || reflect.DeepEqual(s.value(id), v) // UpdateFinish's HasChanged
 	})
@@ -926,17 +926,17 @@ func (s *CommodityTariffServer) updateCurrentLocked(ctx context.Context, tx *spe
 }
 
 func (s *CommodityTariffServer) dayEntries() []ct.DayEntryStruct {
-	l, _ := s.value(ct.AttrDayEntries).([]ct.DayEntryStruct)
+	l, _ := listOf[ct.DayEntryStruct](s.value(ct.AttrDayEntries))
 	return l
 }
 
 func (s *CommodityTariffServer) tariffComponents() []ct.TariffComponentStruct {
-	l, _ := s.value(ct.AttrTariffComponents).([]ct.TariffComponentStruct)
+	l, _ := listOf[ct.TariffComponentStruct](s.value(ct.AttrTariffComponents))
 	return l
 }
 
 func (s *CommodityTariffServer) tariffPeriods() []ct.TariffPeriodStruct {
-	l, _ := s.value(ct.AttrTariffPeriods).([]ct.TariffPeriodStruct)
+	l, _ := listOf[ct.TariffPeriodStruct](s.value(ct.AttrTariffPeriods))
 	return l
 }
 
@@ -974,14 +974,14 @@ func dayOfWeek(epochS uint32) ct.DayPatternDayOfWeekBitmap {
 // (DayIsValid, :732-739).
 func (s *CommodityTariffServer) findDay(ts uint32) (ct.DayStruct, bool) {
 	dayStart := ts - ts%tariffSecondsPerDay
-	if days, _ := s.value(ct.AttrIndividualDays).([]ct.DayStruct); days != nil {
+	if days, _ := listOf[ct.DayStruct](s.value(ct.AttrIndividualDays)); days != nil {
 		for _, d := range days {
 			if d.Date >= dayStart && d.Date < dayStart+tariffSecondsPerDay {
 				return d, d.Date != 0
 			}
 		}
 	}
-	calendar, _ := s.value(ct.AttrCalendarPeriods).([]ct.CalendarPeriodStruct)
+	calendar, _ := listOf[ct.CalendarPeriodStruct](s.value(ct.AttrCalendarPeriods))
 	if calendar == nil {
 		return ct.DayStruct{}, false
 	}
@@ -1005,7 +1005,7 @@ func (s *CommodityTariffServer) findDay(ts uint32) (ct.DayStruct, bool) {
 	if period == nil {
 		return ct.DayStruct{}, false
 	}
-	patterns, _ := s.value(ct.AttrDayPatterns).([]ct.DayPatternStruct)
+	patterns, _ := listOf[ct.DayPatternStruct](s.value(ct.AttrDayPatterns))
 	weekday := dayOfWeek(ts)
 	for _, id := range period.DayPatternIds {
 		for _, p := range patterns {
@@ -1257,10 +1257,12 @@ func (s *CommodityTariffServer) OnAttributeChange(cb func(ctx context.Context, c
 	return s.srv.OnAttributeChange(cb)
 }
 
-// MatterRead resolves an attribute; a list as its generated list
-// (commodityWireValue).
+// SettleChanges implements [contract.ChangeSettler].
+func (s *CommodityTariffServer) SettleChanges(ctx context.Context) { s.srv.SettleChanges(ctx) }
+
+// MatterRead resolves an attribute.
 func (s *CommodityTariffServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	return commodityRead(s.srv.MatterRead(ctx, attrID))
+	return s.srv.MatterRead(ctx, attrID)
 }
 
 // MatterWrite answers every write: the cluster has no writable attribute.
@@ -1287,5 +1289,5 @@ func (s *CommodityTariffServer) set(ctx context.Context, tx *specserver.Tx, attr
 // setAll stores values as the host's, as a part of the host set tx
 // collects; nil outside one.
 func (s *CommodityTariffServer) setAll(ctx context.Context, tx *specserver.Tx, values map[datatype.AttributeID]any) error {
-	return setIn(ctx, s.srv, tx, contract.OriginHostSet, attrs(values))
+	return setIn(ctx, s.srv, tx, contract.OriginHostSet, wireValues(values))
 }

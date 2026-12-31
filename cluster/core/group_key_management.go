@@ -361,6 +361,9 @@ func (g *GroupKeyManagement) OnAttributeChange(cb func(ctx context.Context, chan
 	return g.changes.OnAttributeChange(cb)
 }
 
+// SettleChanges implements [contract.ChangeSettler].
+func (g *GroupKeyManagement) SettleChanges(ctx context.Context) { g.changes.SettleChanges(ctx) }
+
 // MatterDropFabric implements [contract.FabricScopedState]. The store's
 // fabric cascade removes the fabric's key sets, GroupKeyMap rows and
 // GroupTable entries, and the group state forgets the fabric
@@ -397,7 +400,7 @@ func (g *GroupKeyManagement) MatterDropFabric(ctx context.Context, fabricIndex d
 	}
 	g.writeMu.Unlock()
 	if len(moved) > 0 {
-		g.changes.Notify(ctx, moved...)
+		g.changes.NotifyUnstated(ctx, contract.OriginUnknown, moved...)
 	}
 	return nil
 }
@@ -941,7 +944,7 @@ func (g *GroupKeyManagement) writeLocalMap(ctx context.Context, list []gkmdef.Gr
 	}
 	stored, err := g.commitLocalMap(ctx, attr, byFabric)
 	if stored {
-		g.changes.NotifyFrom(ctx, contract.OriginFrom(ctx), groupKeyMgmtAttrGroupKeyMap)
+		g.changes.NotifyUnstated(ctx, contract.OriginFrom(ctx), groupKeyMgmtAttrGroupKeyMap)
 	}
 	if err != nil || !stored {
 		return nil, err

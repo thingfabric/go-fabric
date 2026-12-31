@@ -127,14 +127,14 @@ func TestObserveLevelKeepsTheNewestReading(t *testing.T) {
 	s := mustServer(newServer(versiontest.Profile(), sourceOf(src), lvldef.FeatureOnOff, nil, nil))
 	var wg sync.WaitGroup
 	wg.Add(2)
-	go func() { defer wg.Done(); s.observeLevel(context.Background(), nil, contract.OriginHostSet) }()
+	go func() { defer wg.Done(); s.observeLevel(context.Background(), contract.OriginHostSet) }()
 	<-src.entered
 	src.level.Store(20)
 	second := make(chan struct{})
 	go func() {
 		defer wg.Done()
 		close(second)
-		s.observeLevel(context.Background(), nil, contract.OriginHostSet)
+		s.observeLevel(context.Background(), contract.OriginHostSet)
 	}()
 	<-second
 	// Give the second observer the chance to read and store while the
@@ -180,6 +180,8 @@ func TestSupersededTransitionKeepsTheNewCoupling(t *testing.T) {
 	}
 }
 
+var errPort = errors.New("port refused")
+
 // lcPort is a LevelSource whose SetOnLevel fails.
 type lcPort struct {
 	lvldef.LevelSource
@@ -191,7 +193,7 @@ func (p *lcPort) Options(context.Context) lvldef.OptionsBitmap {
 	return lvldef.OptionsBitmap(p.options.Load())
 }                                                          //nolint:gosec // a map8
 func (p *lcPort) OnLevel(context.Context) (uint8, bool)    { return 0, false }
-func (p *lcPort) SetOnLevel(context.Context, *uint8) error { return errors.New("port refused") }
+func (p *lcPort) SetOnLevel(context.Context, *uint8) error { return errPort }
 
 func (p *lcPort) SetOptions(_ context.Context, o lvldef.OptionsBitmap) error {
 	p.options.Store(uint32(o))
@@ -203,12 +205,12 @@ func (p *lcPort) SetOptions(_ context.Context, o lvldef.OptionsBitmap) error {
 // documentation says.
 func TestSetAttributesAllOrNothingOverAPort(t *testing.T) {
 	port := &lcPort{}
-	s := mustServer(New(PortConfig{Version: versiontest.Profile(), Source: port}))
+	s := mustServer(New(PortConfig{Version: versiontest.Profile(), Features: lvldef.FeatureLighting, Source: port}))
 	var reports atomic.Int32
 	s.OnAttributeChange(func(context.Context, contract.Change) { reports.Add(1) })
 	err := s.SetAttributes(context.Background(), specbase.Values{lvldef.AttrOptions: OptionExecuteIfOff, lvldef.AttrOnLevel: uint8(5)})
-	if err == nil {
-		t.Fatal("the refused set succeeded")
+	if !errors.Is(err, errPort) {
+		t.Fatalf("the refused set = %v, want the port's refusal", err)
 	}
 	if o := port.options.Load(); o != 0 {
 		t.Errorf("Options = %d after a refused set, want 0 (all or nothing)", o)

@@ -5,38 +5,68 @@ package cluster
 
 import (
 	"context"
-	"slices"
 	"sync"
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/observe"
 )
 
 // AttributeChanges is the listener set behind
 // [contract.AttributeChangeNotifier] and [contract.AttributeReportNotifier]
-// for a cluster server that keeps its own attribute state. Embed it (by
-// value, never copied after first use) and call [AttributeChanges.Notify]
-// with the attributes that moved; the zero value is ready to use.
+// for a cluster server that keeps its own attribute state, and the queue its
+// changes are told from. Embed it (by value, never copied after first use) and
+// store the attributes in its holds; the zero value is ready to use:
+//
+//	st := s.changes.Lock(&s.mu) // the lock that orders the stores
+//	defer st.Unlock()           // releases s.mu, then tells
+//	old := s.mode
+//	s.mode = mode
+//	st.NotifyValues(ctx, origin, []contract.AttributeValue{{ID: attrMode, New: mode, Old: old, HasOld: true}})
+//
+// The values are the change's ([contract.Change].Values), so a server
+// captures them in the hold that stores them, in the form its MatterRead
+// answers, and never reads its state again to fill one in: another
+// change may have been stored by then. What it cannot capture so it names as
+// unstated, and the listener knows that it does not know: a value computed on
+// read, or one a host port holds. A new value written to a host port is
+// stated without the old one (HasOld false), in a hold of the lock that
+// serialises those writes. Ids alone need no hold
+// ([AttributeChanges.NotifyUnstated]): whoever reads after the store reads the
+// newer value, whatever the order.
+//
+// Every listener is told the changes of one lock in the order they were stored,
+// one at a time. The goroutine that stored one tells it when its hold ends; one
+// that finds another goroutine telling leaves it to that one and returns. So a
+// change made from inside a listener is told after the listeners of the running
+// change, and a listener that blocks holds up the later changes of the server
+// but nobody who makes them. Nothing in a server waits for a change to be told:
+// a listener may set the server that tells it, or one that tells it in turn. The
+// one that waits is the dispatcher, for the response of a peer's request
+// ([AttributeChanges.SettleChanges]).
 //
 // A change goes to two listener sets: the change listeners
 // (OnAttributeChange, the host's view — matter.js's `$Changed` observers)
 // and the report listeners (OnAttributeReport, the wire's — matter.js's
-// OnlineEvent.online). [AttributeChanges.NotifyFrom] tells both; a server
+// OnlineEvent.online). [Storing.NotifyValues] tells both; a server
 // with a quieter ("Q") attribute tells the change listeners of its every
-// change with [AttributeChanges.ChangedFrom] and the report listeners
-// when its [Quieter] emits, with [AttributeChanges.ReportFrom].
+// change with [Storing.ChangedValues] and the report listeners
+// when its [Quieter] emits, with [AttributeChanges.ReportFrom]. The report
+// listeners get the attribute ids alone, whichever way they are told: a
+// report that waited is no longer the change's value, and the wire reads the
+// state it sends.
 //
-// A server whose one host set notifies more than once — a plain attribute
-// and a quieter one, or a stored and a derived one — collects the set's
-// notifications in a call-scoped collector its SetAttributes makes and
-// hands to its setters (internal/changetx), which tells them here once,
-// as one [contract.Change], when the set closes it; the bridge then
-// advances the cluster's DataVersion once for the set. Every other
-// notification is told at once.
+// A server whose one host set takes more than one hold — a plain attribute
+// and one of a held state, or setters that call a host port between — collects
+// the set in a call-scoped collector its SetAttributes makes and
+// hands to its setters (internal/changetx), which tells it as one
+// [contract.Change] when the set closes it; the bridge then
+// advances the cluster's DataVersion once for the set. What another goroutine
+// stores into the set is told in its place, between two changes of the set.
 //
 // Every notification carries the context of the change, which each
 // listener takes first ([contract.AttributeChangeNotifier] says which
@@ -47,88 +77,138 @@ import (
 // a listener's work outlives nothing of a request's but its values, and a
 // cancelled request never keeps a committed change from its listeners.
 type AttributeChanges struct {
-	// listeners are both sets in one registration order; a listener passes
-	// over the notices that are not for its set.
-	listeners observe.ContextListeners[changeNotice]
+	seam
 }
 
-// changeNotice is one notification: the change and the sets it is for.
-type changeNotice struct {
-	change           contract.Change
-	changes, reports bool
+// seam is unexported, so that what embeds an AttributeChanges shows its methods
+// alone.
+type seam = changetx.Changes
+
+// Storing is one hold of the lock that orders a server's stores
+// ([AttributeChanges.Lock], [AttributeChanges.Locked]): the changes stored in it
+// are queued through it, at the place of the store, and told after it. It belongs
+// to the goroutine that took it, and every use after its Unlock panics.
+//
+//	NotifyValues(ctx, origin, values, unstated...)
+//
+// queues one change for every listener: of the attributes in values, with the
+// value each was changed from and to in the form MatterRead answers, and of the
+// attributes unstated names, whose values the server cannot state. values is the
+// callee's from there on; a change of nothing is none.
+//
+//	ChangedValues(ctx, origin, values, unstated...)
+//
+// is NotifyValues for the listeners of OnAttributeChange alone, and
+//
+//	ReportFrom(ctx, origin, attrIDs...)
+//
+// queues a report for the listeners of OnAttributeReport alone: together they tell
+// a quieter attribute, whose report waits for its throttle.
+//
+//	Then(call)
+//
+// queues call behind what the hold queued so far: an event of the change, or a
+// follower. It runs after the hold, maybe on another goroutine, and a panic of it
+// is logged.
+//
+//	Unlock()
+//
+// ends the hold and tells what is queued, unless another goroutine is telling or
+// the changes are paused ([AttributeChanges.PauseChanges]). It releases the lock
+// Lock took; one given to Locked stays its holder's. The caller holds no lock then
+// that a listener's read of the server takes.
+type Storing = changetx.Storing
+
+// Lock takes l, the lock that orders the stores the caller is about to make, and
+// returns the hold. Attributes stored under different locks have no order between
+// them; a store names the lock of its attribute.
+func (c *AttributeChanges) Lock(l sync.Locker) *Storing { return changetx.Lock(&c.seam, l) }
+
+// Locked is the hold of a lock the caller holds already: the queue in front of a
+// host port, whose writes it orders. Under the race detector it panics when l is
+// free.
+func (c *AttributeChanges) Locked(l sync.Locker) *Storing { return changetx.Locked(&c.seam, l) }
+
+// PauseChanges keeps the server's changes from being told until resume is called, once:
+// for a server that queues its commands, whose turn a listener's command would
+// wait for. The turn's holder pauses, and resumes when it let go of it:
+//
+//	s.cmd.Lock()
+//	resume := s.changes.PauseChanges()
+//	defer func() { s.cmd.Unlock(); resume() }()
+//
+// What is stored in between is then told by resume, in the order of the stores, to
+// listeners that may command the server. A telling that runs already goes on.
+// Pauses may nest and overlap; the last one to end tells. A host port called in
+// between goes through [AttributeChanges.CallPort].
+func (c *AttributeChanges) PauseChanges() (resume func()) { return changetx.Pause(&c.seam) }
+
+// CallPort calls a host's port while the server's changes are paused
+// ([AttributeChanges.PauseChanges]). A port may take its time, and what the device
+// reports or a peer writes meanwhile does not wait for it: a change stored while
+// call runs, under any context but the one call was handed, is told at once, and
+// what is queued ahead of it before it, on a goroutine that holds none of the
+// server's locks. A change the port makes with the context it was handed is a part of the
+// command and told by resume, and without a change of another act the whole command
+// is: a command whose answer must not precede its changes needs no other goroutine
+// then. A change another act stored in the pause before call began cannot be told
+// from the command's own: it waits for the next change of another act, for a request
+// that settles ([AttributeChanges.SettleChanges]), or for the port's end. So do the
+// changes of a command that has ended when the next one calls its port before they
+// were told; a peer's command settles and does not meet this.
+//
+// A port that sets the server from inside the call with a context of its own
+// cannot be told from another act, so its change is told while the port runs, at
+// the same time as the command goes on. A port that waits for the change it made
+// with the context it was handed waits for good. A listener told meanwhile that
+// commands the server waits for the port, and the changes behind it wait for that
+// listener. Outside a pause CallPort only calls.
+//
+// The result is call's. What holds a pause of a second server around the same port
+// calls through the CallPort of both.
+func (c *AttributeChanges) CallPort(ctx context.Context, call func(ctx context.Context) error) error {
+	return changetx.CallPort(ctx, &c.seam, call)
 }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier]: cb
 // sees every change at once.
 func (c *AttributeChanges) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
-	return c.listen(cb, func(n changeNotice) bool { return n.changes })
+	return changetx.Listen(&c.seam, changetx.ChangeView, cb)
 }
 
 // OnAttributeReport implements [contract.AttributeReportNotifier]: cb
 // sees the changes that go on the wire — a quieter attribute's by its
-// throttle.
+// throttle —, without values.
 func (c *AttributeChanges) OnAttributeReport(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
-	return c.listen(cb, func(n changeNotice) bool { return n.reports })
+	return changetx.Listen(&c.seam, changetx.ReportView, cb)
 }
 
-// listen registers cb for the notices concerns admits, each with its own
-// copy of the attribute ids. A nil cb registers nothing.
-func (c *AttributeChanges) listen(cb func(context.Context, contract.Change), concerns func(changeNotice) bool) (unsubscribe func()) {
-	if cb == nil {
-		return func() {}
-	}
-	return c.listeners.Add(func(ctx context.Context, n changeNotice) {
-		if concerns(n) {
-			cb(ctx, contract.Change{Attributes: slices.Clone(n.change.Attributes), Origin: n.change.Origin})
-		}
-	})
+// SettleChanges returns when every change made before the call was told, with
+// what telling it added, or when ctx ended. It does not wait for a port that runs
+// ([AttributeChanges.CallPort]): what is queued is then told beside it. It is for the
+// dispatcher, which holds back the response of a peer's request until what the
+// request changed was told: a caller inside a listener would wait for itself, and one
+// that holds a lock a listener takes for good.
+func (c *AttributeChanges) SettleChanges(ctx context.Context) { changetx.Settle(ctx, &c.seam) }
+
+// NotifyUnstated tells every listener that attrIDs changed, whose values the
+// server does not know, in the order of the calls and of the holds. It needs no
+// hold, because the listener that wants a value reads it.
+func (c *AttributeChanges) NotifyUnstated(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID) {
+	changetx.Tell(ctx, &c.seam, origin, changetx.BothViews, attrIDs)
 }
 
-// Notify tells every listener that attrIDs changed, without saying where
-// the change came from ([contract.OriginUnknown]); [AttributeChanges.NotifyFrom]
-// says it. ctx is the change's.
-func (c *AttributeChanges) Notify(ctx context.Context, attrIDs ...datatype.AttributeID) {
-	c.NotifyFrom(ctx, contract.OriginUnknown, attrIDs...)
-}
-
-// NotifyFrom tells every listener — change and report listeners alike —
-// that attrIDs changed and where the change came from
-// ([contract.Change]); each listener gets its own copy of the ids. It
-// calls them outside its lock, in registration order; an empty list
-// notifies nobody. ctx is the change's: each listener takes it without
-// its cancellation and deadline, a nil ctx as [context.Background].
-func (c *AttributeChanges) NotifyFrom(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID) {
-	c.notify(ctx, origin, attrIDs, true, true)
-}
-
-// ChangedFrom tells the change listeners alone that attrIDs changed: a
-// quieter attribute's change, which the host sees at once while its
-// report waits for the throttle ([AttributeChanges.ReportFrom]).
-func (c *AttributeChanges) ChangedFrom(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID) {
-	c.notify(ctx, origin, attrIDs, true, false)
+// ChangedUnstated is [AttributeChanges.NotifyUnstated] for the change listeners
+// alone.
+func (c *AttributeChanges) ChangedUnstated(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID) {
+	changetx.Tell(ctx, &c.seam, origin, changetx.ChangeView, attrIDs)
 }
 
 // ReportFrom tells the report listeners alone that attrIDs changed: the
 // emit of a quieter attribute's throttle, whose changes the change
-// listeners saw already ([AttributeChanges.ChangedFrom]).
+// listeners saw already ([Storing.ChangedValues]).
 func (c *AttributeChanges) ReportFrom(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID) {
-	c.notify(ctx, origin, attrIDs, false, true)
-}
-
-// notify tells the change listeners when changes and the report listeners
-// when reports. A listener that panics is logged and the others still run
-// (internal/observe, which strips the context's cancellation too): the line
-// goes to the logger of the bridge that serves the server, which listens
-// like every other, and to slog.Default() for a server nothing serves.
-// matter.js's $Changed observers are contained and logged as well
-// (packages/node/src/behavior/internal/ClusterDerivation.ts:271-275, OnlineEvent
-// at packages/node/src/behavior/Events.ts:161-163, 2fc8945be).
-func (c *AttributeChanges) notify(ctx context.Context, origin contract.Origin, attrIDs []datatype.AttributeID, changes, reports bool) {
-	if len(attrIDs) == 0 {
-		return
-	}
-	c.listeners.Emit(ctx, nil, "cluster.attribute_changes.listener_panic", "attribute_changed",
-		changeNotice{change: contract.Change{Attributes: attrIDs, Origin: origin}, changes: changes, reports: reports})
+	changetx.Tell(ctx, &c.seam, origin, changetx.ReportView, attrIDs)
 }
 
 // QuietMinimumInterval is the minimum time between two reports of a
@@ -162,7 +242,7 @@ const QuietMinimumInterval = time.Second
 // dynamic property alone (advanceVersionFor, Datasource.ts:845-854) — so
 // the version is advanced at the change, by the throttle's user, and not
 // by Report. The throttle stands in front of the wire only: the host's
-// listeners see every change at once ([AttributeChanges.ChangedFrom]), as
+// listeners see every change at once ([Storing.ChangedValues]), as
 // every observer of a QuietEvent itself does (Events.ts:269-296 at
 // 2fc8945be, the QuietObservable is only its `online` view); Report is the
 // wire's ([AttributeChanges.ReportFrom]).

@@ -6,10 +6,12 @@
 package thermo
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
 
+	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
 
@@ -184,17 +186,28 @@ func (st setpointState) assignMoved(cur, next setpointState, set []datatype.Attr
 }
 
 // commitSetpoints makes st the server's and returns the attributes whose
-// value it changed, in setpointAttrs' order. The caller holds s.mu.
-func (s *ThermostatServer) commitSetpoints(st setpointState) []datatype.AttributeID {
-	var changed []datatype.AttributeID
+// value it changed, in setpointAttrs' order, for
+// [ThermostatServer.noteSetpoints]. The caller holds s.mu.
+func (s *ThermostatServer) commitSetpoints(st setpointState) []contract.AttributeValue {
+	var changed []contract.AttributeValue
 	for _, id := range setpointAttrs {
 		if was, is := wireSetpoint(*s.setpoints.at(id)), wireSetpoint(*st.at(id)); was != is {
-			s.queueSetpointEventLocked(id, was, is)
-			changed = append(changed, id)
+			changed = append(changed, contract.AttributeValue{ID: id, New: is, Old: was, HasOld: true})
 		}
 	}
 	s.setpoints = st
 	return changed
+}
+
+// noteSetpoints queues in hold, the caller's hold of s.mu, the change of the
+// setpoints and limits [ThermostatServer.commitSetpoints] made, from origin, and
+// their SetpointChange events behind it, in the order of changed. It reports
+// whether there is one. changed is its own from here on.
+func (s *ThermostatServer) noteSetpoints(ctx context.Context, hold *cluster.Storing, origin contract.Origin, changed []contract.AttributeValue) bool {
+	events := s.setpointEvents(changed)
+	hold.NotifyValues(ctx, origin, changed)
+	s.thenEmit(ctx, hold, events)
+	return len(changed) > 0
 }
 
 // wireSetpoint is a value of a setpointState as the attribute carries it:

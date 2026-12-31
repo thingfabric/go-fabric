@@ -25,8 +25,8 @@ import (
 
 // FailSafeChecker is the pre-open guard CommissioningWindow consults
 // before opening a new commissioning window; a window requires one
-// ([NewCommissioningWindow]). While a fail-safe is armed a window is refused as
-// Busy (Matter §11.19.8.1). The bridge wires this to
+// ([NewCommissioningWindow]). While a fail-safe is armed, or the rollback of one that
+// ended still runs, a window is refused as Busy (Matter §11.19.8.1). The bridge wires this to
 // GeneralCommissioning so OpenWindow can reject immediately rather than
 // overwriting an active commissioning session.
 //

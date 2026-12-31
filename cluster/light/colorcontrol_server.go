@@ -71,6 +71,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/transition"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/opqueue"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
@@ -288,6 +289,48 @@ func (st colorState) color() ccdef.Color {
 	}
 }
 
+// colorAttributes are the attributes the colour state holds, ascending.
+var colorAttributes = []datatype.AttributeID{
+	ccdef.AttrCurrentHue, ccdef.AttrCurrentSaturation, ccdef.AttrCurrentX, ccdef.AttrCurrentY,
+	ccdef.AttrColorTemperatureMireds, ccdef.AttrColorMode, ccdef.AttrEnhancedCurrentHue, ccdef.AttrEnhancedColorMode,
+	ccdef.AttrColorLoopActive, ccdef.AttrColorLoopDirection, ccdef.AttrColorLoopTime,
+	ccdef.AttrColorLoopStartEnhancedHue, ccdef.AttrColorLoopStoredEnhancedHue,
+}
+
+// attribute is the value a read answers for one of colorAttributes, nil for any
+// other.
+func (st *colorState) attribute(attrID datatype.AttributeID) any {
+	switch attrID {
+	case ccdef.AttrCurrentHue:
+		return st.hue
+	case ccdef.AttrCurrentSaturation:
+		return st.saturation
+	case ccdef.AttrCurrentX:
+		return st.x
+	case ccdef.AttrCurrentY:
+		return st.y
+	case ccdef.AttrColorTemperatureMireds:
+		return st.mireds
+	case ccdef.AttrColorMode:
+		return uint8(st.mode)
+	case ccdef.AttrEnhancedCurrentHue:
+		return st.enhancedHue
+	case ccdef.AttrEnhancedColorMode:
+		return uint8(st.enhancedMode)
+	case ccdef.AttrColorLoopActive:
+		return st.loopActive
+	case ccdef.AttrColorLoopDirection:
+		return st.loopDirection
+	case ccdef.AttrColorLoopTime:
+		return st.loopTime
+	case ccdef.AttrColorLoopStartEnhancedHue:
+		return st.loopStart
+	case ccdef.AttrColorLoopStoredEnhancedHue:
+		return st.loopStored
+	}
+	return nil
+}
+
 // quietAttribute is the throttle of one "Q" attribute and the
 // contract.Origin of the attribute's last change, for the throttle's report.
 type quietAttribute struct {
@@ -312,6 +355,8 @@ type ColorControlServer struct {
 	// stepCtx is the context the engine's steps write under
 	// ([ColorControlServer.stepContext]).
 	stepCtx atomic.Pointer[armedContext]
+	// served are the colorAttributes the feature selection serves.
+	served []datatype.AttributeID
 	// points are the primaries, white point and colour points the
 	// configuration supplies, by attribute; fixed after construction.
 	points map[datatype.AttributeID]any
@@ -460,6 +505,11 @@ func New(cfg Config) (*ColorControlServer, error) {
 		s.initializeColorTemperature()
 	}
 
+	for _, id := range colorAttributes {
+		if inst.Serves(id) {
+			s.served = append(s.served, id)
+		}
+	}
 	s.quiet = map[datatype.AttributeID]*quietAttribute{}
 	for _, id := range quietAttributes {
 		q := &quietAttribute{}
@@ -469,7 +519,7 @@ func New(cfg Config) (*ColorControlServer, error) {
 	s.engine = transition.New(transition.Config{
 		Manage:       cfg.ManageTransitions,
 		StepInterval: cfg.TransitionStepInterval,
-		Clock:        cfg.Clock,
+		Clock:        tellingClock{clock.Or(cfg.Clock), s.changes.PauseChanges},
 		Properties: []transition.Property{
 			{Attribute: ccdef.AttrCurrentHue, Min: minHueValue, Max: maxHueValue, Cyclic: true},
 			{Attribute: ccdef.AttrEnhancedCurrentHue, Min: minHueValue, Max: maxEnhancedHueValue, Cyclic: true},
@@ -483,11 +533,17 @@ func New(cfg Config) (*ColorControlServer, error) {
 			defer s.mu.Unlock()
 			return s.st.property(attr)
 		},
-		Apply:                s.applyChanges,
-		RemainingTimeChanged: func() { s.changes.NotifyFrom(s.stepContext(), contract.OriginCommand, ccdef.AttrRemainingTime) },
+		Apply: s.applyChanges,
+		RemainingTimeChanged: func() {
+			ctx := s.stepContext()
+			// A call, so that the reports queued before it, calls as well, go
+			// out first.
+			s.queue(func() { s.changes.NotifyUnstated(ctx, contract.OriginCommand, ccdef.AttrRemainingTime) })
+		},
 		Settled: func(attr datatype.AttributeID) {
+			// Behind the change it reports, which waits in the queue.
 			if q := s.quiet[attr]; q != nil {
-				q.EmitNow()
+				s.queue(q.EmitNow)
 			}
 		},
 	})
@@ -632,42 +688,24 @@ func (s *ColorControlServer) MatterRead(ctx context.Context, attrID datatype.Att
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	st := s.st
+	return s.valueLocked(attrID)
+}
+
+// valueLocked is what [ColorControlServer.MatterRead] answers for a served
+// attribute that is not a colour point. The caller holds mu.
+func (s *ColorControlServer) valueLocked(attrID datatype.AttributeID) (any, bool) {
+	if v := s.st.attribute(attrID); v != nil {
+		return v, true
+	}
 	switch attrID {
-	case ccdef.AttrCurrentHue:
-		return st.hue, true
-	case ccdef.AttrCurrentSaturation:
-		return st.saturation, true
 	case ccdef.AttrRemainingTime:
 		// The time left in the running transition, 0 outside one and
 		// whenever transitions are not managed (matter.js
 		// ColorControlServer State remainingTime →
 		// Transitions.remainingTime).
 		return uint16(min(s.engine.RemainingTime(), math.MaxUint16)), true //nolint:gosec // bounded by MaxUint16
-	case ccdef.AttrCurrentX:
-		return st.x, true
-	case ccdef.AttrCurrentY:
-		return st.y, true
-	case ccdef.AttrColorTemperatureMireds:
-		return st.mireds, true
-	case ccdef.AttrColorMode:
-		return uint8(st.mode), true
 	case ccdef.AttrOptions:
 		return s.options, true
-	case ccdef.AttrEnhancedCurrentHue:
-		return st.enhancedHue, true
-	case ccdef.AttrEnhancedColorMode:
-		return uint8(st.enhancedMode), true
-	case ccdef.AttrColorLoopActive:
-		return st.loopActive, true
-	case ccdef.AttrColorLoopDirection:
-		return st.loopDirection, true
-	case ccdef.AttrColorLoopTime:
-		return st.loopTime, true
-	case ccdef.AttrColorLoopStartEnhancedHue:
-		return st.loopStart, true
-	case ccdef.AttrColorLoopStoredEnhancedHue:
-		return st.loopStored, true
 	case ccdef.AttrColorCapabilities:
 		// matter.js initialize: `this.state.colorCapabilities = this.features`.
 		return uint16(s.cfg.Features), true //nolint:gosec // five feature bits, checked by specserver.New
@@ -690,6 +728,12 @@ func (s *ColorControlServer) MatterRead(ctx context.Context, attrID datatype.Att
 		return *s.startUpMireds, true
 	}
 	return nil, false
+}
+
+// presentLocked is [ColorControlServer.valueLocked] without its verdict.
+func (s *ColorControlServer) presentLocked(attrID datatype.AttributeID) any {
+	v, _ := s.valueLocked(attrID)
+	return v
 }
 
 // readColorPoint reads NumberOfPrimaries and the supplied colour points,
@@ -754,22 +798,21 @@ func (s *ColorControlServer) writeChanged(ctx context.Context, attrID datatype.A
 	if err := s.veto.Check(ctx, attrID, vetoed); err != nil {
 		return false, err
 	}
-	s.mu.Lock()
-	changed := !holds()
+	st := s.changes.Lock(&s.mu)
+	defer st.Unlock()
+	before := changetx.Snapshot([]datatype.AttributeID{attrID}, s.presentLocked)
 	if attrID == ccdef.AttrOptions {
 		s.options = options
 	} else {
 		s.startUpMireds = next
 	}
-	s.mu.Unlock()
 	// A change is reported to the server's listeners, as matter.js emits
 	// <attribute>$Changed when the write commits (#noteIfChanged queues it,
 	// Datasource.ts:1702-1708, and postCommit emits it, :1510-1525, at
 	// 2fc8945be).
-	if changed {
-		s.changes.NotifyFrom(ctx, contract.OriginFrom(ctx), attrID)
-	}
-	return changed, nil
+	changed := changetx.Changed(before, s.presentLocked)
+	st.NotifyValues(ctx, contract.OriginFrom(ctx), changed)
+	return len(changed) > 0, nil
 }
 
 // MatterWrite accepts the writable attributes: Options ("RW VO") and, with

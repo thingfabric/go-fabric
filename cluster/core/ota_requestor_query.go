@@ -28,6 +28,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	otadef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 )
 
@@ -992,18 +993,15 @@ func (r *OTASoftwareUpdateRequestor) updateProgress(ctx context.Context, downloa
 }
 
 func (r *OTASoftwareUpdateRequestor) setProgress(ctx context.Context, p *uint8) {
-	r.mu.Lock()
-	same := (r.progress == nil && p == nil) || (r.progress != nil && p != nil && *r.progress == *p)
-	if p != nil {
-		v := *p
-		r.progress = &v
-	} else {
+	st := r.changes.Lock(&r.mu)
+	defer st.Unlock()
+	r.storeLocked(ctx, st, contract.OriginUnknown, otadef.AttrUpdateStateProgress, func() {
 		r.progress = nil
-	}
-	r.mu.Unlock()
-	if !same {
-		r.changed(ctx, otadef.AttrUpdateStateProgress)
-	}
+		if p != nil {
+			v := *p
+			r.progress = &v
+		}
+	})
 }
 
 // validateUpdateFile mirrors validateUpdateFile (OtaSoftwareUpdateRequestorServer.ts:1168-1202): the file's
@@ -1049,20 +1047,19 @@ func (r *OTASoftwareUpdateRequestor) updateState(ctx context.Context, newState o
 	} else if target == nil {
 		panic(fmt.Sprintf("core: OTA requestor: state %d without its target software version", newState))
 	}
-	r.mu.Lock()
+	told := r.changes.Lock(&r.mu)
 	previous := r.state
 	transition := newState != previous
-	if transition {
-		r.state = newState
-	}
-	r.mu.Unlock()
 	if transition {
 		ev := otadef.StateTransitionEvent{PreviousState: previous, NewState: newState, Reason: reason, TargetSoftwareVersion: spec.Nullable[uint32]{Null: true}}
 		if target != nil {
 			ev.TargetSoftwareVersion = spec.Nullable[uint32]{Value: *target}
 		}
-		r.emit(ctx, otadef.EventStateTransition, ev)
-		r.changed(ctx, otadef.AttrUpdateState)
+		told.Then(func() { r.emit(ctx, otadef.EventStateTransition, ev) })
+		r.storeLocked(ctx, told, contract.OriginUnknown, otadef.AttrUpdateState, func() { r.state = newState })
+	}
+	told.Unlock()
+	if transition {
 		st := pairsignal.Event{Kind: pairsignal.OTAState, From: uint8(previous), To: uint8(newState), Cause: changeReasonName(reason)}
 		if target != nil {
 			st.TargetVersion = *target

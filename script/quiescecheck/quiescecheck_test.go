@@ -77,6 +77,7 @@ var exceptions = map[string]string{
 	"cluster/transition.Engine":       "helper: the transition step timer; its holder quiesces it",
 	"cluster/transition.Command":      "helper: one command's scope over its Engine, whose holder quiesces it",
 	"cluster/specserver.quietAttr":    "helper: holds a quieter attribute's Quieter; specserver.Server.MatterClose stops each (quiet.go)",
+	"cluster/specserver.quietChange":  "helper: one stored change's step for the Quieter its quietAttr holds; specserver.Server.MatterClose stops each (quiet.go)",
 	"cluster/light.quietAttribute":    "helper: embeds a quieter attribute's Quieter; ColorControlServer.MatterClose stops each (colorcontrol_transitions.go)",
 	"cluster/thermo.atomicWriteState": "helper: an open atomic write's timeout timer; ThermostatServer.MatterClose closes every one (s.atomic.closeAll)",
 	"cluster/core.otaIdleTimer":       "helper: the OTA requestor's BDX idle timer, held by otaHTTPSWriter",

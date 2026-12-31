@@ -34,8 +34,10 @@ func (b *Bridge) SetOnReassembled(fn func(ctx context.Context, endpointCount int
 // change a mounted cluster server reports through its
 // [contract.AttributeChangeNotifier] (or its report view,
 // [contract.AttributeReportNotifier]) on any endpoint, with the endpoint,
-// the cluster and the change as reported — its attribute ids and
-// origin, no value — after the subscriptions marked it dirty. It runs
+// the cluster and the change's attribute ids and origin after the
+// subscriptions marked it dirty. Its [contract.Change].Values are always
+// empty: a report view states none, so they would come from some servers and
+// not from others. The change listeners of a server get them. It runs
 // on the goroutine of the change; nil detaches. fn gets the change's
 // context without its cancellation and deadline: a controller request's
 // for a change a write or a command made, the host's for one it set,
@@ -94,6 +96,8 @@ type matterSwitchPositionReporter = contract.SwitchPositionSource
 // SetOnFabricRemoved wires the post-RemoveFabric hook, nil-safe. Used by the daemon's
 // WS-event publisher; the operational + subscription manager
 // cleanup runs separately on [core.OperationalCredentials.OnFabricRemoved].
+// The servers' listeners hear what was dropped with the fabric after fn: fn
+// returns soon and does not wait for one of them.
 func (b *Bridge) SetOnFabricRemoved(fn func(fabricIndex datatype.FabricIndex)) {
 	b.mu.Lock()
 	b.onFabricRemoved = fn

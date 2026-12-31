@@ -923,6 +923,9 @@ func (c *CertificateManagement) OnAttributeChange(cb func(ctx context.Context, c
 	return c.srv.OnAttributeChange(cb)
 }
 
+// SettleChanges implements [contract.ChangeSettler].
+func (c *CertificateManagement) SettleChanges(ctx context.Context) { c.srv.SettleChanges(ctx) }
+
 // readPlain resolves an attribute for a local caller: the lists hold
 // every fabric's entries.
 //

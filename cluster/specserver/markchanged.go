@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"slices"
 
+	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
@@ -36,7 +37,9 @@ type ChangeMarker interface {
 // the [Source] rather than a stored value, so no Set ever sees them
 // change: it advances the data version once and notifies the change
 // listeners and the report listeners, as the host's
-// ([contract.OriginHostSet]). The ids are reported ascending, each once.
+// ([contract.OriginHostSet]). The ids are reported ascending, each once, and
+// without values ([contract.Change].Values): the server does not have them,
+// and matter.js emits no `$Changed` here at all.
 // Called while a controller write's veto or Sink runs, the change joins
 // that write's commit, as a [Server.Set] there does: the write advances
 // the version once for both and tells them once it left its window.
@@ -87,26 +90,16 @@ func (s *Server) markChanged(ctx context.Context, tx *changetx.Tx, attrIDs ...da
 		}
 	}
 	ids := slices.Compact(slices.Sorted(slices.Values(attrIDs)))
-	notify := func() { s.changes.NotifyFrom(ctx, contract.OriginHostSet, ids...) }
 	// Inside an open commit — a controller write's veto or Sink — the
 	// change joins that commit as a Set there does ([Server.storeWith]):
 	// the write advances the version once for the union and tells it once
 	// the window is released.
 	s.mu.Lock()
-	if open := s.commit; open != nil {
-		open.changed = append(open.changed, ids...)
-		open.notifies = append(open.notifies, notify)
-		s.mu.Unlock()
-		return nil
-	}
+	st := s.tellLocked(belongs{tx: tx}, ids, func(st *cluster.Storing) { st.NotifyValues(ctx, contract.OriginHostSet, nil, ids...) })
 	s.mu.Unlock()
-	if tx.Collects(&s.changes) {
-		tx.Before(s, s.bump)
-		tx.NotifyFrom(ctx, contract.OriginHostSet, ids...)
-		return nil
+	if st != nil {
+		st.Unlock()
 	}
-	s.bump()
-	notify()
 	return nil
 }
 

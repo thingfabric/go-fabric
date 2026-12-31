@@ -735,6 +735,9 @@ func (z *Zones) OnAttributeChange(cb func(ctx context.Context, change contract.C
 	return z.srv.OnAttributeChange(cb)
 }
 
+// SettleChanges implements [contract.ChangeSettler].
+func (z *Zones) SettleChanges(ctx context.Context) { z.srv.SettleChanges(ctx) }
+
 // MatterRead resolves an attribute.
 func (z *Zones) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	return z.srv.MatterRead(ctx, attrID)

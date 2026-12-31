@@ -487,6 +487,9 @@ func (s *DiagnosticsServer) OnAttributeChange(cb func(ctx context.Context, chang
 	return s.srv.OnAttributeChange(cb)
 }
 
+// SettleChanges implements [contract.ChangeSettler].
+func (s *DiagnosticsServer) SettleChanges(ctx context.Context) { s.srv.SettleChanges(ctx) }
+
 // MatterRead implements [contract.ClusterServer].
 func (s *DiagnosticsServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	return s.srv.MatterRead(ctx, attrID)

@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/tlv"
@@ -576,9 +577,20 @@ var (
 )
 
 // MatterRead implements [contract.ClusterServer].
-func (b *BasicInformation) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) { //nolint:gocyclo,funlen // wire/dispatch table over many attribute/opcode cases
+func (b *BasicInformation) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	b.mu.RLock()
 	defer b.mu.RUnlock()
+	return b.readLocked(attrID)
+}
+
+// valueLocked is what a read answers for attrID; b.mu is held.
+func (b *BasicInformation) valueLocked(attrID datatype.AttributeID) any {
+	v, _ := b.readLocked(attrID)
+	return v
+}
+
+// readLocked is MatterRead with b.mu held.
+func (b *BasicInformation) readLocked(attrID datatype.AttributeID) (any, bool) { //nolint:gocyclo,funlen // wire/dispatch table over many attribute/opcode cases
 	switch attrID {
 	case basicInfoAttrDataModelRevision:
 		return b.dataModelRevision, true
@@ -801,13 +813,23 @@ func (b *BasicInformation) MatterWrite(ctx context.Context, attrID datatype.Attr
 //
 // writeMu holds from the compare through the store write to the set and
 // the advance, so racing writers persist and serve in one order. The
-// report goes out after it is released: a change names attributes, not
-// values — the subscription reads the served value when it reports — so
-// the order of two writers' reports does not matter, and an inline
-// observer that writes the label from OnAttributeChanged does not
+// change takes its place among the others where the value is set, and is
+// told after writeMu is released: a listener that writes the label does not
 // deadlock on its own write.
 func (b *BasicInformation) commitLabel(ctx context.Context, attrID datatype.AttributeID, s string) (changed bool, err error) {
+	st, err := b.storeLabel(ctx, attrID, s)
+	if st == nil {
+		return false, err
+	}
+	st.Unlock()
+	return true, nil
+}
+
+// storeLabel is commitLabel up to the telling: the hold it returns, whose
+// locks are free, tells the change when it ends; nil when nothing changed.
+func (b *BasicInformation) storeLabel(ctx context.Context, attrID datatype.AttributeID, s string) (*cluster.Storing, error) {
 	b.writeMu.Lock()
+	defer b.writeMu.Unlock()
 	b.mu.RLock()
 	label, loc, persist := b.nodeLabel, b.location, b.onPersistentWrite
 	b.mu.RUnlock()
@@ -816,27 +838,26 @@ func (b *BasicInformation) commitLabel(ctx context.Context, attrID datatype.Attr
 		cur = &loc
 	}
 	if *cur == s {
-		b.writeMu.Unlock()
-		return false, nil
+		return nil, nil
 	}
 	*cur = s
 	if persist != nil {
 		if err := persist(ctx, label, loc); err != nil {
-			b.writeMu.Unlock()
-			return false, fmt.Errorf("core: BasicInformation 0x%04X write not persisted: %w", attrID, err)
+			return nil, fmt.Errorf("core: BasicInformation 0x%04X write not persisted: %w", attrID, err)
 		}
 	}
 	b.mu.Lock()
+	defer b.mu.Unlock()
+	st := b.changes.Locked(&b.mu)
+	before := changetx.Snapshot([]datatype.AttributeID{attrID}, b.valueLocked)
 	if attrID == basicInfoAttrLocation {
 		b.location = s
 	} else {
 		b.nodeLabel = s
 	}
-	b.mu.Unlock()
 	b.dataVersion.Bump()
-	b.writeMu.Unlock()
-	b.changes.NotifyFrom(ctx, contract.OriginFrom(ctx), attrID)
-	return true, nil
+	st.NotifyValues(ctx, contract.OriginFrom(ctx), changetx.Changed(before, b.valueLocked))
+	return st, nil
 }
 
 // checkLabelWrite holds a NodeLabel or Location write to the attribute's
@@ -973,22 +994,16 @@ func (b *BasicInformation) SetSoftwareVersion(ctx context.Context, version uint3
 	if versionString == "" || len(versionString) > 64 {
 		return fmt.Errorf("core: SoftwareVersionString must be 1 to 64 bytes (got %d)", len(versionString))
 	}
-	var changed []datatype.AttributeID
-	b.mu.Lock()
-	if b.softwareVersion != version {
-		b.softwareVersion = version
-		changed = append(changed, basicInfoAttrSoftwareVersion)
-	}
-	if b.softwareString != versionString {
-		b.softwareString = versionString
-		changed = append(changed, basicInfoAttrSoftwareVersionStr)
-	}
-	b.mu.Unlock()
+	st := b.changes.Lock(&b.mu)
+	defer st.Unlock()
+	before := changetx.Snapshot([]datatype.AttributeID{basicInfoAttrSoftwareVersion, basicInfoAttrSoftwareVersionStr}, b.valueLocked)
+	b.softwareVersion, b.softwareString = version, versionString
+	changed := changetx.Changed(before, b.valueLocked)
 	if len(changed) == 0 {
 		return nil
 	}
 	b.dataVersion.Bump()
-	b.changes.NotifyFrom(ctx, contract.OriginHostSet, changed...)
+	st.NotifyValues(ctx, contract.OriginHostSet, changed)
 	return nil
 }
 
@@ -1068,6 +1083,9 @@ func (b *BasicInformation) MatterDescribe() contract.ClusterDescription {
 func (b *BasicInformation) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return b.changes.OnAttributeChange(cb)
 }
+
+// SettleChanges implements [contract.ChangeSettler].
+func (b *BasicInformation) SettleChanges(ctx context.Context) { b.changes.SettleChanges(ctx) }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
 // Bumped on every successful NodeLabel / Location write so

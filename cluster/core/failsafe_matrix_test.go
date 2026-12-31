@@ -146,12 +146,12 @@ func failSafeEnds() []failSafeEnd {
 					t.Fatalf("ArmFailSafe(0): %v", code)
 				}
 			},
-			armed: []string{"signal disarmed fabric=1", "report terms", byCASE, "sessions closed"},
+			armed: []string{"signal disarmed fabric=1", byCASE, "sessions closed", "report terms"},
 		},
 		{
 			name:  "timer",
 			end:   func(*testing.T, *failSafeLog) { time.Sleep(time.Minute); synctest.Wait() },
-			armed: []string{"signal timer-expired fabric=1", "report terms", "report [0]", byCASE, "sessions closed"}, needsArmed: true,
+			armed: []string{"signal timer-expired fabric=1", byCASE, "sessions closed", "report terms", "report [0]"}, needsArmed: true,
 		},
 		{
 			name: "CommissioningComplete",
@@ -166,27 +166,27 @@ func failSafeEnds() []failSafeEnd {
 		{
 			name:  "shutdown",
 			end:   control(func(ctx context.Context, c *core.FailSafeControl) { c.ExpireFailSafe(ctx) }),
-			armed: []string{"signal shutdown fabric=1", "report terms", "report [0]", byCASE, "sessions closed"},
+			armed: []string{"signal shutdown fabric=1", byCASE, "sessions closed", "report terms", "report [0]"},
 		},
 		{
 			name:  "fabric removed",
 			end:   control(func(ctx context.Context, c *core.FailSafeControl) { c.FabricRemoved(ctx, rigFabric) }),
-			armed: []string{"signal fabric-removed fabric=1", "report terms", "report [0]", byCASE, "sessions closed"},
+			armed: []string{"signal fabric-removed fabric=1", byCASE, "sessions closed", "report terms", "report [0]"},
 		},
 		{
 			name: "revoked", pase: true,
 			end:   control(func(ctx context.Context, c *core.FailSafeControl) { c.ExpireFailSafeArmedOverPASE(ctx) }),
-			armed: []string{"signal revoked fabric=0", "report terms", "report [0]", byPASE, "sessions closed"},
+			armed: []string{"signal revoked fabric=0", byPASE, "sessions closed", "report terms", "report [0]"},
 		},
 		{
 			name: "revoked with its PASE session", pase: true,
 			end:   control(func(ctx context.Context, c *core.FailSafeControl) { c.ExpireFailSafeOfPASESession(ctx, rigPASE) }),
-			armed: []string{"signal revoked fabric=0", "report terms", "report [0]", byPASE, "sessions closed"},
+			armed: []string{"signal revoked fabric=0", byPASE, "sessions closed", "report terms", "report [0]"},
 		},
 		{
 			name: "PASE session closed by the peer", pase: true,
 			end:   control(func(ctx context.Context, c *core.FailSafeControl) { c.ExpireFailSafeOnPASEClosed(ctx) }),
-			armed: []string{"signal session-closed fabric=0", "report terms", "report [0]", byPASE, "sessions closed"},
+			armed: []string{"signal session-closed fabric=0", byPASE, "sessions closed", "report terms", "report [0]"},
 		},
 	}
 }

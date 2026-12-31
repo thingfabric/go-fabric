@@ -160,7 +160,7 @@ func kitOf[T contract.ClusterServer]() reflect.Type { return reflect.TypeFor[T](
 // Set covers every attribute setter and getter of these servers; the
 // lists name the kit methods Set / Get reach or that are wiring.
 var hostCases = map[uint32]hostCase{
-	uint32(h_onoff.ClusterID): {kit: kitOf[*onoff.Server](), covered: []string{"OnOff", "Set", "SetAttributesFrom", "SetScenes", "Switch"}},
+	uint32(h_onoff.ClusterID): {kit: kitOf[*onoff.Server](), covered: []string{"CallLevelPort", "FollowLevel", "OnOff", "Set", "SetAttributesFrom", "SetScenes", "Switch"}},
 	uint32(h_level.ClusterID): {kit: kitOf[*levelcontrol.Server](), covered: []string{"SetScenes"}},
 	// Binding: Persist is the node's wiring.
 	uint32(h_binding.ClusterID): {kit: kitOf[*core.Binding](), host: hostOf[h_binding.Host](wrapseam.Wrap[h_binding.Server, *h_binding.Server]), covered: []string{"Persist", "SetFabricSource"}},
@@ -178,7 +178,7 @@ var hostCases = map[uint32]hostCase{
 		"SetSystemMode", "SetTemperatureSetpointHold", "SetThermostatRunningMode", "SetThermostatRunningState",
 		"Suggestions",
 	}},
-	uint32(h_color.ClusterID):  {kit: kitOf[*light.ColorControlServer](), covered: []string{"Color", "Set", "SetColorWriter", "SetScenes", "ReportColorTemperatureNow", "SetWriter", "SyncColorTemperatureWithLevel"}},
+	uint32(h_color.ClusterID):  {kit: kitOf[*light.ColorControlServer](), covered: []string{"Color", "Set", "SetColorWriter", "SetScenes", "CallLevelPort", "FollowLevel", "ReportColorTemperatureNow", "SetWriter", "SyncColorTemperatureWithLevel"}},
 	uint32(h_eco.ClusterID):    {kit: kitOf[*core.EcosystemInformation](), host: hostOf[h_eco.Host](wrapseam.Wrap[h_eco.Server, *h_eco.Server])},
 	uint32(h_fixed.ClusterID):  {kit: kitOf[*specserver.Server]()},
 	uint32(h_user.ClusterID):   {kit: kitOf[*specserver.Server]()},
@@ -334,8 +334,8 @@ func kitMethods(kit, host reflect.Type) []string {
 		return nil // the generated server, whose methods are the typed layer's
 	}
 	// SetEndpoint is the bridge's; EmitEvent the typed layer's
-	// Record<Event>.
-	skip := map[string]bool{"SetEndpoint": true, "EmitEvent": true}
+	// Record<Event>; SettleChanges the dispatcher's.
+	skip := map[string]bool{"SetEndpoint": true, "EmitEvent": true, "SettleChanges": true}
 	for _, it := range typedLayer {
 		if !kit.Implements(it) {
 			continue

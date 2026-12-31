@@ -34,7 +34,7 @@ type device struct {
 	options  uint8
 	on       bool
 	onLevel  *uint8
-	notify   []func()
+	notify   []func(ctx context.Context)
 	applied  []uint8
 	refuse   error
 	switches []bool
@@ -78,7 +78,7 @@ func (d *device) SetOnLevel(_ context.Context, l *uint8) error {
 	return nil
 }
 
-func (d *device) MoveToLevel(_ context.Context, generated lvldef.MoveToLevelRequest) error {
+func (d *device) MoveToLevel(ctx context.Context, generated lvldef.MoveToLevelRequest) error {
 	req, _ := levelcontrol.PlainOf(generated).(lvldef.MoveToLevelRequest)
 	d.mu.Lock()
 	if d.refuse != nil {
@@ -93,7 +93,7 @@ func (d *device) MoveToLevel(_ context.Context, generated lvldef.MoveToLevelRequ
 	cbs := slices.Clone(d.notify)
 	d.mu.Unlock()
 	for _, cb := range cbs {
-		cb()
+		cb(ctx)
 	}
 	return nil
 }
@@ -121,15 +121,14 @@ func (d *device) StopWithOnOff(context.Context, lvldef.StopWithOnOffRequest) err
 	return d.record("StopWithOnOff")
 }
 
-func (d *device) OnMatterValueChanged(ctxCB func(context.Context)) func() {
-	cb := func() { ctxCB(context.Background()) }
+func (d *device) OnMatterValueChanged(cb func(context.Context)) func() {
 	d.mu.Lock()
 	d.notify = append(d.notify, cb)
 	i := len(d.notify) - 1
 	d.mu.Unlock()
 	return func() {
 		d.mu.Lock()
-		d.notify[i] = func() {}
+		d.notify[i] = func(context.Context) {}
 		d.mu.Unlock()
 	}
 }

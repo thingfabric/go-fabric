@@ -362,17 +362,21 @@ func (s *ThermostatServer) applyPresets(ctx context.Context, tx *changetx.Tx, pr
 		return err
 	}
 	s.mu.Lock()
-	changed := !presetsTLVEqual(s.presets, presets)
-	s.presets = presets
-	s.mu.Unlock()
-	if !changed {
-		return nil
-	}
-	// Presets is computed from persistedPresets, whose change announces it
-	// (#handlePersistedPresetsChanged, ThermostatServer.ts:1975-1977 at
-	// 2fc8945be).
-	changetx.Or(tx, &s.changes).NotifyFrom(ctx, contract.OriginFrom(ctx), tdef.AttrPresets)
+	defer s.mu.Unlock()
+	s.storePresetsLocked(ctx, tx, presets)
 	return nil
+}
+
+// storePresetsLocked stores presets and queues the change of Presets as a part
+// of the host set tx collects, nil outside one; presets of the same encoding are
+// none. Presets is computed from persistedPresets, whose change announces it
+// (#handlePersistedPresetsChanged, ThermostatServer.ts:1975-1977 at
+// 2fc8945be). The caller holds persist and s.mu.
+func (s *ThermostatServer) storePresetsLocked(ctx context.Context, tx *changetx.Tx, presets []tdef.PresetStruct) {
+	if presetsTLVEqual(s.presets, presets) {
+		return
+	}
+	s.noteStore(ctx, changetx.Or(tx, &s.changes).Locked(&s.mu), contract.OriginFrom(ctx), []datatype.AttributeID{tdef.AttrPresets}, func() { s.presets = presets })
 }
 
 // commitPresets applies the presets an atomic write staged, as matter.js's
@@ -412,8 +416,7 @@ func (s *ThermostatServer) setPresets(ctx context.Context, tx *changetx.Tx, pres
 	if s.features&tdef.FeaturePresets == 0 {
 		return spec.Errorf(contract.StatusUnsupportedAttribute, "thermo: Presets needs the Presets feature")
 	}
-	s.op.Lock()
-	defer s.op.Unlock()
+	defer s.command()()
 	if err := s.applyPresets(ctx, tx, deepcopy.Each(presets), true); err != nil {
 		return err
 	}
@@ -461,8 +464,7 @@ func (s *ThermostatServer) setActivePresetHandle(ctx context.Context, tx *change
 			return err
 		}
 	}
-	s.op.Lock()
-	defer s.op.Unlock()
+	defer s.command()()
 	reevaluate, err := s.storeActiveHandle(ctx, tx, bytes.Clone(handle))
 	if reevaluate {
 		s.reevaluateSuggestions(ctx, tx)
@@ -498,46 +500,45 @@ func (s *ThermostatServer) ActivatePreset(ctx context.Context, handle []byte) er
 		return spec.Errorf(contract.StatusUnsupportedCommand, "thermo: SetActivePresetRequest needs the Presets feature")
 	}
 	handle = bytes.Clone(handle) // nil stays null, an empty handle empty
-	s.op.Lock()
-	defer s.op.Unlock()
-	return s.activatePreset(contract.WithOrigin(ctx, contract.OriginHostSet), handle)
+	defer s.command()()
+	return s.activatePreset(contract.WithOrigin(ctx, contract.OriginHostSet), nil, handle)
 }
 
-// storeActiveHandle saves and stores the active handle, announces it and,
-// when it changed, emits ActivePresetChange (emitActivePresetChange); it
-// reports whether the change started or ended a thermostat suggestion's
+// storeActiveHandle saves and stores the active handle under persist, and
+// queues the change and, behind it, ActivePresetChange as a part of the host set
+// tx collects, nil outside one; it reports whether the change started or ended a
+// thermostat suggestion's
 // override (trackOverrideLocked): the caller then re-evaluates the
 // suggestions, once it holds no persist. The caller holds s.op.
 func (s *ThermostatServer) storeActiveHandle(ctx context.Context, tx *changetx.Tx, handle []byte) (reevaluate bool, err error) {
-	previous, changed, reevaluate, err := s.saveActiveHandle(ctx, tx, handle)
-	if changed {
-		s.emitActivePresetChange(ctx, previous, handle)
-	}
-	return reevaluate, err
-}
-
-// saveActiveHandle is storeActiveHandle under persist, without the
-// event: it reports the handle before and whether it changed.
-func (s *ThermostatServer) saveActiveHandle(ctx context.Context, tx *changetx.Tx, handle []byte) (previous []byte, changed, reevaluate bool, err error) {
 	s.lockPersist()
 	defer s.unlockPersist()
 	s.mu.RLock()
-	presets := s.presets
-	previous = s.activePresetHandle
+	presets, stays := s.presets, sameHandle(s.activePresetHandle, handle)
 	s.mu.RUnlock()
-	if sameHandle(previous, handle) {
-		return nil, false, false, nil
+	if stays {
+		return false, nil
 	}
 	if err := s.savePresets(ctx, presets, handle); err != nil {
-		return nil, false, false, err
+		return false, err
 	}
 	s.mu.Lock()
-	previous = s.activePresetHandle
-	s.activePresetHandle = handle
-	reevaluate = s.trackOverrideLocked(handle, false)
-	s.mu.Unlock()
-	changetx.Or(tx, &s.changes).NotifyFrom(ctx, contract.OriginFrom(ctx), tdef.AttrActivePresetHandle)
-	return previous, true, reevaluate, nil
+	defer s.mu.Unlock()
+	return s.storeActiveHandleLocked(ctx, tx, handle, false), nil
+}
+
+// storeActiveHandleLocked is the store of
+// [ThermostatServer.storeActiveHandle] and of
+// [ThermostatServer.clearActivePresetOnDirectWrite], whose write of a setpoint
+// setpointWrite names. The caller holds persist and s.mu.
+func (s *ThermostatServer) storeActiveHandleLocked(ctx context.Context, tx *changetx.Tx, handle []byte, setpointWrite bool) (reevaluate bool) {
+	hold, previous := changetx.Or(tx, &s.changes).Locked(&s.mu), s.activePresetHandle
+	s.noteStore(ctx, hold, contract.OriginFrom(ctx), []datatype.AttributeID{tdef.AttrActivePresetHandle}, func() {
+		s.activePresetHandle = handle
+		reevaluate = s.trackOverrideLocked(handle, setpointWrite)
+	})
+	s.thenEmit(ctx, hold, s.activePresetEvents(previous, handle))
+	return reevaluate
 }
 
 // clearActivePresetOnDirectWrite clears the active preset after a direct
@@ -571,9 +572,9 @@ func (s *ThermostatServer) clearActivePresetOnDirectWrite(ctx context.Context, t
 		}
 		return false
 	}
-	previous := s.activePresetHandle
-	s.activePresetHandle = nil
-	reevaluate = s.trackOverrideLocked(nil, true)
+	// The cleared handle is a change of ActivePresetHandle, with its event; the
+	// caller tells it once it holds no queue.
+	reevaluate = s.storeActiveHandleLocked(ctx, tx, nil, true)
 	presets := s.presets
 	s.mu.Unlock()
 	// The setpoint is already changed, so the preset ends in memory
@@ -587,9 +588,6 @@ func (s *ThermostatServer) clearActivePresetOnDirectWrite(ctx context.Context, t
 	if err != nil {
 		s.logger().WarnContext(ctx, "matter.thermostat.active_preset_not_saved", slog.String("reason", err.Error()))
 	}
-	changetx.Or(tx, &s.changes).NotifyFrom(ctx, contract.OriginFrom(ctx), tdef.AttrActivePresetHandle)
-	// The cleared handle is a change of ActivePresetHandle: its event.
-	s.emitActivePresetChange(ctx, previous, nil)
 	return reevaluate
 }
 
@@ -628,16 +626,16 @@ func (s *ThermostatServer) handleSetActivePresetRequest(ctx context.Context, fie
 			handle = []byte{}
 		}
 	}
-	s.op.Lock()
-	defer s.op.Unlock()
-	return s.activatePreset(ctx, handle)
+	defer s.command()()
+	return s.activatePreset(ctx, nil, handle)
 }
 
 // activatePreset makes handle the active preset (nil: none) as
 // SetActivePresetRequest does — the body of
 // [ThermostatServer.handleSetActivePresetRequest], which a followed
-// thermostat suggestion runs too (suggestions.go). The caller holds s.op.
-func (s *ThermostatServer) activatePreset(ctx context.Context, handle []byte) error {
+// thermostat suggestion runs too (suggestions.go), then as a part of the host
+// set tx collects; nil outside one. The caller holds s.op.
+func (s *ThermostatServer) activatePreset(ctx context.Context, tx *changetx.Tx, handle []byte) error {
 	s.mu.RLock()
 	var preset *tdef.PresetStruct
 	if handle != nil {
@@ -675,19 +673,19 @@ func (s *ThermostatServer) activatePreset(ctx context.Context, handle []byte) er
 				return err
 			}
 		}
-		if err := s.applyCommandSetpoints(ctx, st, next, set, "SetActivePresetRequest"); err != nil {
+		if err := s.applyCommandSetpoints(ctx, tx, st, next, set, "SetActivePresetRequest"); err != nil {
 			return err
 		}
 	}
-	// storeActiveHandle emits ActivePresetChange when the handle changed,
+	// storeActiveHandle queues ActivePresetChange when the handle changed,
 	// none for the handle that stays (ThermostatEventsTest.ts:474-483 at
 	// 2fc8945be, "generates no event when the handle stays").
-	reevaluate, err := s.storeActiveHandle(ctx, nil, handle)
+	reevaluate, err := s.storeActiveHandle(ctx, tx, handle)
 	if err != nil {
 		return err
 	}
 	if reevaluate {
-		s.reevaluateSuggestions(ctx, nil)
+		s.reevaluateSuggestions(ctx, tx)
 	}
 	return nil
 }

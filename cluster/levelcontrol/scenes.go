@@ -109,16 +109,17 @@ func (s *Server) MatterApplySceneValues(ctx context.Context, values map[datatype
 	}
 	level := uint8(v) //nolint:gosec // within MinLevel..MaxLevel, checked above
 	if s.engine != nil {
-		if err := s.lockCommands(ctx); err != nil {
+		done, err := s.command(ctx)
+		if err != nil {
 			return err
 		}
-		defer s.cmd.Unlock()
+		defer done()
 		var rateFrom func(current float64) float64
 		if transitionMs != 0 {
 			tenths := float64(transitionMs) / 100
 			rateFrom = func(current float64) float64 { return (float64(level) - current) / tenths * 10 }
 		}
-		// Each change of CurrentLevel is reported ([Server.observeLevel]).
+		// Each change of CurrentLevel is reported ([Server.noteLevel]).
 		if err := s.transition(ctx, float64(level), 0, rateFrom, false, OptionExecuteIfOff); err != nil {
 			return err
 		}
@@ -130,13 +131,9 @@ func (s *Server) MatterApplySceneValues(ctx context.Context, values map[datatype
 		Level: level, TransitionTime: spec.Nullable[uint16]{Value: tenths},
 		OptionsMask: lvldef.OptionsExecuteIfOff, OptionsOverride: lvldef.OptionsExecuteIfOff,
 	}
-	s.forwarding.Add(1)
-	err := s.src.MoveToLevel(ctx, req)
-	s.forwarding.Add(-1)
-	if err != nil {
+	if err := s.handOff(ctx, func(ctx context.Context) error { return s.src.MoveToLevel(ctx, req) }); err != nil {
 		return err
 	}
-	s.observeLevel(ctx, nil, contract.OriginCommand)
 	s.invalidateScenes()
 	return nil
 }
@@ -160,13 +157,11 @@ func recallOn(ctx context.Context, srv contract.ClusterServer, level uint8) (joi
 	if _, joins := n.onOff.(onoffseam.Joiner); !joins || switches || n.onOff.OnOff() {
 		return false, nil
 	}
-	s.forwarding.Add(1)
-	err = n.ramp(ctx, level, func(uint8) time.Duration { return 0 }, true)
-	s.forwarding.Add(-1)
-	if err != nil {
+	if err := s.handOff(ctx, func(ctx context.Context) error {
+		return n.ramp(ctx, level, func(uint8) time.Duration { return 0 }, true)
+	}); err != nil {
 		return true, err
 	}
-	s.observeLevel(ctx, nil, contract.OriginCommand)
 	s.invalidateScenes()
 	return true, nil
 }

@@ -1100,6 +1100,9 @@ func (d *Datastore) OnAttributeChange(cb func(ctx context.Context, change contra
 	return d.srv.OnAttributeChange(cb)
 }
 
+// SettleChanges implements [contract.ChangeSettler].
+func (d *Datastore) SettleChanges(ctx context.Context) { d.srv.SettleChanges(ctx) }
+
 // readPlain resolves an attribute.
 //
 //nolint:contextcheck // the unfiltered read: ScopedReadFailed found no accessing fabric, so no request state applies below

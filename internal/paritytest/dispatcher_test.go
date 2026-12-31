@@ -30,6 +30,9 @@ func TestDispatcherIsTheFakeDefault(t *testing.T) {
 	if got, want := d.IsTimedCommand(0, 0x0101, 0x00), versiontest.Profile().IsTimedInvoke(0x0101, 0x00); got != want {
 		t.Errorf("IsTimedCommand = %v, want the schema's %v", got, want)
 	}
+	if got := d.Version(); got != versiontest.Profile() {
+		t.Errorf("Version = Matter %s, want the tests' %s", got.Line(), versiontest.Profile().Line())
+	}
 	path := im.ConcreteAttributePath{Endpoint: 1, Cluster: 6, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	cmd := im.ConcreteCommandPath{Endpoint: 1, Cluster: 6}
 	if d.AttributePathStatus(ctx, peer, path) != contract.StatusSuccess || d.CommandPathStatus(cmd) != contract.StatusSuccess {

@@ -1056,8 +1056,9 @@ func (o *OperationalCredentials) commitLocked(ctx context.Context) (added, updat
 // back.
 //
 // The node's [FailSafeContext].FailSafeExpired reaches it through the
-// control. It is idempotent and acquires its own lock.
-func (o *OperationalCredentials) onFailSafeExpiry(ctx context.Context, _ datatype.FabricIndex) {
+// control. It is idempotent and acquires its own lock. tell tells the listeners of
+// the fabric lists: the control calls it once the PASE sessions are closed too.
+func (o *OperationalCredentials) onFailSafeExpiry(ctx context.Context, _ datatype.FabricIndex) (tell func()) {
 	o.nocMu.Lock()
 	o.mu.Lock()
 	o.clearPendingState()
@@ -1065,18 +1066,33 @@ func (o *OperationalCredentials) onFailSafeExpiry(ctx context.Context, _ datatyp
 	o.revertPendingKey(ctx)
 	added, updated, _ := o.rollbackPendingLocked(ctx)
 	o.nocMu.Unlock()
-	o.reportRolledBack(ctx, added, updated)
+	return o.handOnRolledBack(ctx, added, updated)
 }
 
-// reportRolledBack reports the rollbacks rollbackPendingLocked landed.
-// Each is reported when it landed, and only then: one that did not land
+// reportRolledBack hands on the rollbacks rollbackPendingLocked landed
+// ([OperationalCredentials.handOnRolledBack]) and tells the listeners. nocMu is
+// not held.
+func (o *OperationalCredentials) reportRolledBack(ctx context.Context, added, updated []store.FabricRecord) {
+	o.handOnRolledBack(ctx, added, updated)()
+}
+
+// handOnRolledBack runs what the rollbacks rollbackPendingLocked landed entail:
+// for a removed fabric the end of its sessions, access control and group keys, for
+// a restored one its CASE identity and its operational record. tell then tells the
+// listeners of the fabric lists, once for all of them: a listener is the host's code
+// and may take its time, and one of these lists keeps no access of a fabric that is
+// gone. That holds for them alone: the listeners of what other servers dropped with
+// the fabric are told inside the hand-on, by the node once the fabric's sessions are
+// closed, and hold up what follows it, the close of the PASE sessions among it.
+//
+// Each rollback is reported when it landed, and only then: one that did not land
 // leaves its row pending, still listed and still served, and the next
 // fail-safe's end — or the next start — rolls it back and reports it.
 // nocMu is not held.
 //
 // The index of each added fabric is held since its row went
 // (rollbackPendingLocked) and is free again on the way out.
-func (o *OperationalCredentials) reportRolledBack(ctx context.Context, added, updated []store.FabricRecord) {
+func (o *OperationalCredentials) handOnRolledBack(ctx context.Context, added, updated []store.FabricRecord) (tell func()) {
 	defer func() {
 		for i := range added {
 			o.releaseIndex(added[i].FabricIndex)
@@ -1102,10 +1118,14 @@ func (o *OperationalCredentials) reportRolledBack(ctx context.Context, added, up
 		// Bridge.EmitFabricRemoved, the fabric's group keys, group table and
 		// multicast memberships).
 		o.notifyFabricRemoved(f.FabricIndex)
-		o.notifyChanged(ctx)
 		o.deliverOwedFabricEvent(ctx, store.FabricPendingAdd, f.FabricIndex, func(ctx context.Context) {
 			o.fabricRemoved.emit(ctx, o.logger(), "fabric_removed", f.FabricIndex)
 		})
+	}
+	return func() {
+		if len(added)+len(updated) > 0 {
+			o.notifyChanged(ctx)
+		}
 	}
 }
 
@@ -1190,9 +1210,9 @@ func (o *OperationalCredentials) rollbackPendingLocked(ctx context.Context) (add
 
 // reportUpdateRolledBack lets the node follow a rolled-back UpdateNOC:
 // the record of the node id the update installed is withdrawn when the
-// rollback moved the node id back, the cluster reports the change, and
-// the host re-reads the fabric (OnFabricUpdated: CASE identity,
-// operational record). before is the row as the update left it. Mirrors
+// rollback moved the node id back, and the host re-reads the fabric
+// (OnFabricUpdated: CASE identity, operational record); the listeners hear of the
+// change after it (handOnRolledBack). before is the row as the update left it. Mirrors
 // matter.js FailsafeContext rollback, which restores the fabric the update
 // replaced (FailsafeContext.ts:303-309 at 2fc8945be).
 //
@@ -1213,7 +1233,6 @@ func (o *OperationalCredentials) reportUpdateRolledBack(ctx context.Context, bef
 		withdraw(ctx, before.CompressedID, before.NodeID)
 	}
 	o.dataVersion.Bump()
-	o.notifyChanged(ctx)
 	o.fabricUpdated.emit(ctx, o.logger(), "fabric_updated", before.FabricIndex)
 }
 

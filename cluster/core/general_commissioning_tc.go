@@ -16,6 +16,7 @@ import (
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -160,24 +161,22 @@ func (g *GeneralCommissioning) handleSetTCAcknowledgements(ctx context.Context, 
 		return nil, fmt.Errorf("%w: SetTcAcknowledgementsRequest expected, got %T", errGencommInvalidArg, fields)
 	}
 	accepted := termsAcceptance{version: req.TcVersion, acks: req.TcUserResponse}
-	g.mu.Lock()
+	st := g.changes.Lock(&g.mu)
+	defer st.Unlock()
 	if g.tc == nil {
-		g.mu.Unlock()
 		return nil, errGencommNoTerms
 	}
 	if accepted.version < g.tc.RequiredVersion {
-		g.mu.Unlock()
 		return gencommdef.SetTcAcknowledgementsResponse{ErrorCode: gencommdef.CommissioningErrorTcMinVersionNotMet}, nil
 	}
 	if g.tc.RequiredAcknowledgements&accepted.acks != g.tc.RequiredAcknowledgements {
-		g.mu.Unlock()
 		return gencommdef.SetTcAcknowledgementsResponse{ErrorCode: gencommdef.CommissioningErrorRequiredTcNotAccepted}, nil
 	}
 	before := g.acceptanceLocked()
 	if before != nil && *before == accepted {
-		g.mu.Unlock()
 		return gencommdef.SetTcAcknowledgementsResponse{ErrorCode: gencommdef.CommissioningErrorOk}, nil
 	}
+	was := changetx.Snapshot(gencommTCAttrs, g.valueLocked)
 	prev := g.tcTemporal
 	g.tcTemporal = &accepted
 	if g.failSafe.window != nil {
@@ -188,12 +187,10 @@ func (g *GeneralCommissioning) handleSetTCAcknowledgements(ctx context.Context, 
 		// CommissioningComplete's gate and make a retry a no-op. The
 		// command fails with the acceptance as it was.
 		g.tcTemporal = prev
-		g.mu.Unlock()
 		return nil, err
 	}
 	g.dataVersion.Bump()
-	g.mu.Unlock()
-	g.changes.Notify(ctx, gencommdef.AttrTcAcceptedVersion, gencommdef.AttrTcAcknowledgements, gencommdef.AttrTcAcknowledgementsRequired)
+	st.NotifyValues(ctx, contract.OriginUnknown, changetx.Changed(was, g.valueLocked))
 	return gencommdef.SetTcAcknowledgementsResponse{ErrorCode: gencommdef.CommissioningErrorOk}, nil
 }
 
@@ -253,16 +250,11 @@ func (g *GeneralCommissioning) persistTermsLocked(ctx context.Context, acc *term
 
 // revertTermsLocked drops a tentative acceptance the expired fail-safe
 // window set (RevertAcceptance DefaultTermsAndConditionsProvider.cpp:243-246; only after a
-// SetTCAcknowledgements of that window, GeneralCommissioningCluster.cpp:149-157). It reports whether the
-// attributes moved.
-func (g *GeneralCommissioning) revertTermsLocked() bool {
-	touched := g.tcTouched
-	g.tcTouched = false
-	if !touched || g.tcTemporal == nil {
-		return false
+// SetTCAcknowledgements of that window, GeneralCommissioningCluster.cpp:149-157).
+func (g *GeneralCommissioning) revertTermsLocked() {
+	if g.tcTouched {
+		g.tcTemporal, g.tcTouched = nil, false
 	}
-	g.tcTemporal = nil
-	return true
 }
 
 // keepTermsLocked puts a tentative acceptance the window's
@@ -280,9 +272,9 @@ func (g *GeneralCommissioning) keepTermsLocked() {
 // DefaultTermsAndConditionsProvider.cpp:234-240). The node calls it
 // after the fabric's removal; it is a no-op without the feature.
 func (g *GeneralCommissioning) lastFabricRemoved(ctx context.Context) error {
-	g.mu.Lock()
+	st := g.changes.Lock(&g.mu)
+	defer st.Unlock()
 	if g.tc == nil || (g.tcCommitted == nil && g.tcTemporal == nil) {
-		g.mu.Unlock()
 		return nil
 	}
 	// The stored acceptance goes first: when its delete fails, the
@@ -291,14 +283,13 @@ func (g *GeneralCommissioning) lastFabricRemoved(ctx context.Context) error {
 	// node that serves no acceptance until a restart brings it back.
 	if g.tcSettings != nil {
 		if err := g.tcSettings.DeleteSettings(ctx, store.SettingTermsAcceptance); err != nil {
-			g.mu.Unlock()
 			return fmt.Errorf("core: GeneralCommissioning: reset the terms acceptance: %w", err)
 		}
 	}
+	was := changetx.Snapshot(gencommTCAttrs, g.valueLocked)
 	g.tcCommitted, g.tcTemporal, g.tcTouched = nil, nil, false
 	g.dataVersion.Bump()
-	g.mu.Unlock()
-	g.changes.Notify(ctx, gencommdef.AttrTcAcceptedVersion, gencommdef.AttrTcAcknowledgements, gencommdef.AttrTcAcknowledgementsRequired)
+	st.NotifyValues(ctx, contract.OriginUnknown, changetx.Changed(was, g.valueLocked))
 	return nil
 }
 

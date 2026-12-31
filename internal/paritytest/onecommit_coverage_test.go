@@ -22,9 +22,9 @@ import (
 var setIsOneCommitNotPerformable = map[string]string{
 	"*alarm.Server":                  "SetAttributes refuses every attribute: the state is the StateSource's (cluster/alarm/smokecoalarm_server.go)",
 	"*fan.Server":                    "SetAttributes refuses every attribute: the state is the source's or the Config's (cluster/fan/fancontrol_server.go)",
-	"*core.EcosystemInformation":     "SetAttributes refuses every attribute: the EcosystemDirectory's (cluster/core/ecosystem_information.go:286-288)",
-	"*core.NetworkCommissioning":     "SetAttributes is the restore only and tells no change listener: it stores InterfaceEnabled under the mutex and returns (cluster/core/network_commissioning.go:277-290); measured with a one-attribute set, the guard heard 0 Changes",
-	"*core.WiFiNetworkCommissioning": "SetAttributes is the restore only, as NetworkCommissioning's (cluster/core/network_commissioning_wifi.go:862-879) and tells no change listener; measured with a one-attribute set, the guard heard 0 Changes",
+	"*core.EcosystemInformation":     "SetAttributes refuses every attribute: the EcosystemDirectory's (cluster/core/ecosystem_information.go:330-332)",
+	"*core.NetworkCommissioning":     "SetAttributes is the restore only and tells no change listener: it stores InterfaceEnabled under the mutex and returns (cluster/core/network_commissioning.go:253-264); measured with a one-attribute set, the guard heard 0 Changes",
+	"*core.WiFiNetworkCommissioning": "SetAttributes is the restore only, as NetworkCommissioning's (cluster/core/network_commissioning_wifi.go:770-778) and tells no change listener; measured with a one-attribute set, the guard heard 0 Changes",
 	"*netinfra.WiFiManagementServer": "SetAttributes refuses every change: the values follow the credentials (cluster/netinfra/wifimgmt.go:243-251)",
 	"*pump.Server":                   "SetAttributes refuses every attribute: the state is the StateSource's or the Config's (cluster/pump/pump_server.go)",
 	"*specserver.SelfHeld":           "SelfHeld has no read or listener of its own; its SetAttributes forwards to the Server's (cluster/specserver/selfheld.go:201), held as *specserver.Server",
@@ -270,5 +270,144 @@ func f() { paritytest.SetIsOneCommit(t, c.name, srv, nil) }
 	}
 	if len(problems) != 1 || !strings.Contains(problems[0], "string literal") {
 		t.Errorf("problems %v, want the variable name of b", problems)
+	}
+}
+
+// notHeldToAChain are the servers under cluster/ with change listeners whose changes
+// no test holds to [paritytest.ChangesFormAChain], as "pkg.Type" with the reason.
+var notHeldToAChain = map[string]string{
+	"core.AccessControl":        "states no value: the lists are the store's rows (cluster's valuesUnstated)",
+	"core.EcosystemInformation": "states no value: the host's directory answers each read (cluster's valuesUnstated)",
+	"core.GroupKeyManagement":   "states no value: the map and the table are the store's rows (cluster's valuesUnstated)",
+	"core.ScenesManagement":     "states no value: a read lists the fabrics of the node (cluster's valuesUnstated)",
+	"core.Identify":             "states one change only, IdentifyTime's step from 1 to 0 at the end of a run; the steps before it are read, not told (cluster/core/identify.go)",
+	"core.netcommCore":          "the common part of the NetworkCommissioning servers, whose rows are in cluster/core's table",
+	"jointfabric.Datastore":     "states no value: the lists are computed from the record on each read and marked as changed (cluster/jointfabric/datastore.go)",
+}
+
+// notifiers is every type with a method OnAttributeChange declared in a non-test
+// file under root, as "pkg.Type" → its directory.
+func notifiers(t *testing.T, root string) map[string]string {
+	t.Helper()
+	out, fset := map[string]string{}, token.NewFileSet()
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return err
+		}
+		f, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
+		if err != nil {
+			return err
+		}
+		for _, decl := range f.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok || fn.Recv == nil || fn.Name.Name != "OnAttributeChange" {
+				continue
+			}
+			recv := fn.Recv.List[0].Type
+			if star, ok := recv.(*ast.StarExpr); ok {
+				recv = star.X
+			}
+			if id, ok := recv.(*ast.Ident); ok {
+				out[f.Name.Name+"."+id.Name] = filepath.Dir(path)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// chained is every "pkg.Type" a test under root holds to a chain: the name a
+// ChangesFormAChain call is given as a literal, and the keys of the tables named
+// chains, those of cluster/core without their package. What follows a comma or a
+// blank tells the rows of one server apart.
+func chained(t *testing.T, root string) map[string]bool {
+	t.Helper()
+	out, fset := map[string]bool{}, token.NewFileSet()
+	add := func(pkg string, e ast.Expr) {
+		lit, ok := e.(*ast.BasicLit)
+		name, err := strconv.Unquote(litValue(lit, ok))
+		if err != nil {
+			return
+		}
+		name = strings.FieldsFunc(name, func(r rune) bool { return r == ',' || r == ' ' })[0]
+		if !strings.Contains(name, ".") {
+			name = pkg + "." + name
+		}
+		out[name] = true
+	}
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(path, "_test.go") {
+			return err
+		}
+		f, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
+		if err != nil {
+			return err
+		}
+		pkg := strings.TrimSuffix(f.Name.Name, "_test")
+		ast.Inspect(f, func(n ast.Node) bool {
+			var table ast.Expr
+			switch n := n.(type) {
+			case *ast.CallExpr:
+				sel, ok := n.Fun.(*ast.SelectorExpr)
+				switch {
+				case ok && sel.Sel.Name == "ChangesFormAChain" && len(n.Args) > 1:
+					add(pkg, n.Args[1])
+				case ok && sel.Sel.Name == "Copy" && len(n.Args) == 2 && isIdent(n.Args[0], "chains"):
+					table = n.Args[1]
+				}
+			case *ast.ValueSpec:
+				if len(n.Values) == 1 && n.Names[0].Name == "chains" {
+					table = n.Values[0]
+				}
+			}
+			if lit, ok := table.(*ast.CompositeLit); ok {
+				for _, e := range lit.Elts {
+					if kv, ok := e.(*ast.KeyValueExpr); ok {
+						add(pkg, kv.Key)
+					}
+				}
+			}
+			return true
+		})
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// TestEveryNotifierIsHeldToAChain: every server under cluster/ with change listeners
+// has its changes held to the order of their stores: by a row of its own, by
+// SetIsOneCommit, which sets it back and forth, or notHeldToAChain says why not.
+func TestEveryNotifierIsHeldToAChain(t *testing.T) {
+	t.Parallel()
+	root := filepath.Join("..", "..", "cluster")
+	found, rows := notifiers(t, root), chained(t, root)
+	delete(found, "cluster.AttributeChanges") // the seam itself
+	sets, _, err := measured(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(found) < 50 || len(rows) < 25 {
+		t.Fatalf("the scan found %d servers and %d rows: it broke", len(found), len(rows))
+	}
+	for name, dir := range found {
+		held := rows[name] || sets[dir+"\x00*"+name]
+		_, exempt := notHeldToAChain[name]
+		switch {
+		case held && exempt:
+			t.Errorf("%s has a row and is listed in notHeldToAChain: remove the entry", name)
+		case !held && !exempt:
+			t.Errorf("%s (%s): no test holds its changes to a chain; give it a row (paritytest.ChangesFormAChain) or list it with the reason", name, dir)
+		}
+	}
+	for name := range notHeldToAChain {
+		if found[name] == "" {
+			t.Errorf("%s is listed in notHeldToAChain and is no server with change listeners: remove the entry", name)
+		}
 	}
 }

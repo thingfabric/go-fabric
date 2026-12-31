@@ -327,3 +327,33 @@ func TestAPanickingBindingObserverStopsNobody(t *testing.T) {
 		t.Errorf("told %+v, entries %+v; want one change", got, coreEntries(b))
 	}
 }
+
+// TestAReorderedBindingListIsAChange: the attribute's value is the list in its
+// order, so a list with the same entries in another order is told to the attribute
+// listeners; the entries are the same, so an OnChange observer has nothing to do
+// and hears nothing.
+func TestAReorderedBindingListIsAChange(t *testing.T) {
+	t.Parallel()
+	b := sourcedBinding()
+	e1 := bindingdef.TargetStruct{Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1))}
+	e2 := bindingdef.TargetStruct{Node: new(datatype.NodeID(3)), Endpoint: new(datatype.EndpointNumber(1))}
+	if _, err := b.MatterWrite(fabricCtx(1), 0, []bindingdef.TargetStruct{e1, e2}); err != nil {
+		t.Fatal(err)
+	}
+	var observers changeRecorder
+	b.OnChange(observers.fn)
+	var told []contract.Change
+	b.OnAttributeChange(func(_ context.Context, c contract.Change) { told = append(told, c) })
+	if _, err := b.MatterWrite(fabricCtx(1), 0, []bindingdef.TargetStruct{e2, e1}); err != nil {
+		t.Fatal(err)
+	}
+	if len(told) != 1 {
+		t.Fatalf("told %d changes, want 1", len(told))
+	}
+	if v, ok := told[0].Value(bindingdef.AttrBinding); !ok || core.BindingKey(v.([]bindingdef.TargetStruct)[0]) != "1/3//1/" {
+		t.Errorf("the change states %v, want the list in its new order", v)
+	}
+	if got := observers.take(); len(got) != 0 {
+		t.Errorf("the OnChange observers heard %+v of the same entries", got)
+	}
+}

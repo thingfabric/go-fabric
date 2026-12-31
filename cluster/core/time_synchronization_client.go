@@ -152,12 +152,13 @@ func (t *TimeSynchronization) setUTCLocked(ctx context.Context, utcTime uint64, 
 func (t *TimeSynchronization) adoptLocked(ctx context.Context, at time.Time, gran timesyncdef.GranularityEnum, src timesyncdef.TimeSourceEnum, p *pending) {
 	before := t.quality()
 	t.utc.Store(&timeSyncUTC{offset: at.Sub(t.now()), granularity: gran, source: src, adopted: true})
-	p.changed(timeSyncAttrUTCTime)
+	// UTCTime runs on with the clock: a read computes it.
+	p.changes.Add(nil, []datatype.AttributeID{timeSyncAttrUTCTime})
 	if before.granularity != gran {
-		p.changed(timeSyncAttrGranularity)
+		p.changed(contract.AttributeValue{ID: timeSyncAttrGranularity, New: uint8(gran), Old: uint8(before.granularity), HasOld: true})
 	}
 	if before.source != src && t.inst.Serves(timesyncdef.AttrTimeSource) {
-		p.changed(timesyncdef.AttrTimeSource)
+		p.changed(contract.AttributeValue{ID: timesyncdef.AttrTimeSource, New: uint8(src), Old: uint8(before.source), HasOld: true})
 	}
 	// The transitions lie at other distances from the new UTC.
 	t.runLocked(ctx, p)
@@ -328,13 +329,12 @@ func (t *TimeSynchronization) timeFromTrustedNode(ctx context.Context) bool {
 		ours = timesyncdef.GranularityMinutesGranularity
 	}
 	var p pending
-	t.mu.Lock()
-	err = t.setUTCLocked(ctx, utc.Value, ours, timesyncdef.TimeSourceNodeTimeCluster, &p)
-	t.mu.Unlock()
-	if err != nil {
+	st := t.changes.Lock(&t.mu)
+	if err := t.setUTCLocked(ctx, utc.Value, ours, timesyncdef.TimeSourceNodeTimeCluster, &p); err != nil {
+		st.Unlock()
 		return false
 	}
-	t.flush(ctx, contract.OriginHostSet, &p)
+	t.flush(ctx, st, contract.OriginHostSet, &p)
 	return true
 }
 
@@ -377,10 +377,9 @@ func (t *TimeSynchronization) fallbackNTP(ctx context.Context) {
 		return
 	}
 	var p pending
-	t.mu.Lock()
+	st := t.changes.Lock(&t.mu)
 	t.adoptLocked(ctx, at, timesyncdef.GranularityMillisecondsGranularity, timesyncdef.TimeSourceNonMatterSntp, &p)
-	t.mu.Unlock()
-	t.flush(ctx, contract.OriginHostSet, &p)
+	t.flush(ctx, st, contract.OriginHostSet, &p)
 }
 
 // emitTimeFailure is connectedhomeip's EmitTimeFailureEvent

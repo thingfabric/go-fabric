@@ -6,6 +6,7 @@ package closure_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 
@@ -295,5 +296,47 @@ func TestClosureControlReportErrorRefusesPastTen(t *testing.T) {
 	_, err = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdCalibrate, nil)
 	if err == nil || err.Error() == "" {
 		t.Error("Calibrate without CL carries no message")
+	}
+}
+
+// orderedEvents notes an event in the order it comes with the changes.
+type orderedEvents struct{ trace *[]string }
+
+func (o orderedEvents) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, _ any, _ contract.EventPriority) {
+	*o.trace = append(*o.trace, fmt.Sprintf("event %d", event))
+}
+
+// TestClosureControlEventsFollowTheChange: a state the drive reports is told
+// before the event it raises, so a listener of the event that reads the state, or
+// one that keeps what the changes stated, finds it there.
+func TestClosureControlEventsFollowTheChange(t *testing.T) {
+	t.Parallel()
+	srv, _, _ := newEmittingServer(t, closuredef.FeaturePositioning|closuredef.FeatureManuallyOperable)
+	ctx := t.Context()
+	if err := srv.SetMainState(ctx, closuredef.MainStateMoving); err != nil {
+		t.Fatal(err)
+	}
+	var trace []string
+	srv.SetMatterEventEmitter(orderedEvents{&trace})
+	srv.OnAttributeChange(func(_ context.Context, c contract.Change) {
+		trace = append(trace, fmt.Sprintf("change %d", c.Attributes[0]))
+	})
+	for _, step := range []struct {
+		name  string
+		act   func() error
+		attr  datatype.AttributeID
+		event datatype.EventID
+	}{
+		{"arrived", func() error { return srv.SetMainState(ctx, closuredef.MainStateStopped) }, closuredef.AttrMainState, closuredef.EventMovementCompleted},
+		{"disengaged", func() error { srv.SetEngaged(ctx, false); return nil }, closuredef.AttrMainState, closuredef.EventEngageStateChanged},
+		{"failed", func() error { return srv.ReportError(ctx, []closuredef.ClosureErrorEnum{1}) }, closuredef.AttrMainState, closuredef.EventOperationalError},
+	} {
+		trace = nil
+		if err := step.act(); err != nil {
+			t.Fatalf("%s: %v", step.name, err)
+		}
+		if want := []string{fmt.Sprintf("change %d", step.attr), fmt.Sprintf("event %d", step.event)}; !slices.Equal(trace, want) {
+			t.Errorf("%s: %q, want %q", step.name, trace, want)
+		}
 	}
 }

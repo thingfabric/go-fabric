@@ -394,6 +394,17 @@ func (g *GeneralCommissioning) MatterDataVersion() datatype.DataVersion {
 func (g *GeneralCommissioning) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	g.mu.RLock()
 	defer g.mu.RUnlock()
+	return g.readLocked(attrID)
+}
+
+// valueLocked is what a read answers for attrID; g.mu is held.
+func (g *GeneralCommissioning) valueLocked(attrID datatype.AttributeID) any {
+	v, _ := g.readLocked(attrID)
+	return v
+}
+
+// readLocked is MatterRead with g.mu held.
+func (g *GeneralCommissioning) readLocked(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case gencommAttrBreadcrumb:
 		return g.breadcrumb, true
@@ -427,14 +438,13 @@ func (g *GeneralCommissioning) writeChanged(ctx context.Context, attrID datatype
 	if !ok {
 		return false, fmt.Errorf("%w: Breadcrumb expected, got %T", errGencommInvalidValue, value)
 	}
-	g.mu.Lock()
+	st := g.changes.Lock(&g.mu)
+	defer st.Unlock()
+	was := g.breadcrumb
 	changed := g.setBreadcrumbLocked(v)
 	if changed {
 		g.dataVersion.Bump()
-	}
-	g.mu.Unlock()
-	if changed {
-		g.changes.NotifyFrom(ctx, contract.OriginFrom(ctx), gencommAttrBreadcrumb)
+		st.NotifyValues(ctx, contract.OriginFrom(ctx), []contract.AttributeValue{{ID: gencommAttrBreadcrumb, New: v, Old: was, HasOld: true}})
 	}
 	return changed, nil
 }
@@ -466,6 +476,9 @@ func (g *GeneralCommissioning) MatterWrite(ctx context.Context, attrID datatype.
 func (g *GeneralCommissioning) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return g.changes.OnAttributeChange(cb)
 }
+
+// SettleChanges implements [contract.ChangeSettler].
+func (g *GeneralCommissioning) SettleChanges(ctx context.Context) { g.changes.SettleChanges(ctx) }
 
 // MatterInvoke implements [contract.ClusterServer].
 func (g *GeneralCommissioning) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
@@ -815,7 +828,7 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 			return nil, nil, fmt.Errorf("core: GeneralCommissioning: commit the commissioning: %w", err)
 		}
 	}
-	after := g.endFailSafeLocked(failSafeEnd{kind: failSafeCommitted, cause: pairsignal.FailSafeCommissioned, silentBreadcrumb: true})
+	after := g.endFailSafeLocked(ctx, failSafeEnd{kind: failSafeCommitted, cause: pairsignal.FailSafeCommissioned, silentBreadcrumb: true})
 	sessions := g.sessions
 	// The hooks run without the lock — they may take arbitrary locks
 	// (commissioning window mutex, mDNS unpublish, …) — and after the
@@ -953,13 +966,18 @@ func (g *GeneralCommissioning) setCurrentFabric(idx datatype.FabricIndex) {
 	}
 }
 
-// FailSafeArmed reports whether a fail-safe window is currently
-// active. Used by the OperationalCredentials cluster (Stufe 4) to
-// gate AddNOC / AddTrustedRootCertificate.
+// FailSafeArmed reports whether a fail-safe is armed or has yet to be undone: it
+// stays true for one whose deadline passed and whose end has not begun, and until
+// the rollback of one that ended without a CommissioningComplete is through. The
+// commissioning window and the commands that open one ask it, and so does the node
+// before it opens one again: a window over a half undone commissioning would let a
+// commissioner in while that one's credentials still stand. What a command does
+// under an armed fail-safe asks [GeneralCommissioning.FailSafeFabric], which
+// answers disarmed from the deadline on.
 func (g *GeneralCommissioning) FailSafeArmed() bool {
 	g.mu.RLock()
 	defer g.mu.RUnlock()
-	return g.failSafe.open()
+	return g.failSafe.window != nil || g.failSafe.rollbacks.ended > 0
 }
 
 // FailSafeFabric reports whether a fail-safe window is active and, when

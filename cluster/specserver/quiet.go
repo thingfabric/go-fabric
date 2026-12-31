@@ -65,7 +65,7 @@ func (s *Server) quietReport(ctx context.Context, attrID datatype.AttributeID, q
 	qa.computed = false
 	s.mu.Unlock()
 	if computed {
-		s.tracker().Bump()
+		s.bump()
 	}
 	s.changes.ReportFrom(ctx, origin, attrID)
 }
@@ -82,7 +82,9 @@ func (s *Server) quietReport(ctx context.Context, attrID datatype.AttributeID, q
 // ([ErrNotReportable]: [Server.MarkChanged] reports it).
 //
 // ctx is the host's, entered as [Server.Set] enters it: the Source is read
-// under it, and the change's listeners and its deferred report see it.
+// under it, and the change's listeners and its deferred report see it. The
+// change states no value ([contract.Change].Values), as with
+// [Server.MarkChanged].
 func (s *Server) MarkQuietChanged(ctx context.Context, attrID datatype.AttributeID) error {
 	return s.markQuietChanged(hostcall.Enter(ctx), nil, attrID)
 }
@@ -104,25 +106,18 @@ func (s *Server) markQuietChanged(ctx context.Context, tx *changetx.Tx, attrID d
 	s.mu.Lock()
 	wasNull := qa.null
 	qa.null, qa.origin, qa.computed = v == nil, contract.OriginHostSet, true
-	notify := func() {
-		s.changes.ChangedFrom(ctx, contract.OriginHostSet, attrID)
-		qa.q.Changed(ctx, wasNull, v == nil)
-	}
 	// Inside an open commit the change listeners learn of it once the
 	// write left its window, as of a Set there ([Server.MarkChanged]); its
-	// version still advances when the throttle emits.
-	if open := s.commit; open != nil {
-		open.notifies = append(open.notifies, notify)
-		s.mu.Unlock()
-		return nil
-	}
+	// version still advances when the throttle emits, so the change names no
+	// attribute to advance it for.
+	st := s.tellLocked(belongs{tx: tx}, nil, func(st *cluster.Storing) {
+		st.ChangedValues(ctx, contract.OriginHostSet, nil, attrID)
+		st.Then(func() { qa.q.Changed(ctx, wasNull, v == nil) })
+	})
 	s.mu.Unlock()
-	if tx.Collects(&s.changes) {
-		tx.ChangedFrom(ctx, contract.OriginHostSet, attrID)
-		tx.After(func() { qa.q.Changed(ctx, wasNull, v == nil) })
-		return nil
+	if st != nil {
+		st.Unlock()
 	}
-	notify()
 	return nil
 }
 

@@ -18,6 +18,7 @@ import (
 	gddef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/onoffseam"
 	"thingfabric.dev/go-fabric/internal/versiondef"
@@ -146,10 +147,17 @@ func (s *Server) RestoreAttributes(ctx context.Context, patch specserver.Patch) 
 	if err := s.SetAttributes(ctx, patch); err != nil {
 		return err
 	}
+	s.observe.Lock()
+	defer s.observe.Unlock()
 	if s.startUpRule {
 		s.applyStartUpLevel()
 	}
 	s.limitCurrentLevelToRange()
+	// The next change starts from the level the start-up left.
+	level, known := s.held.CurrentLevel(ctx)
+	s.mu.Lock()
+	s.level, s.levelKnown = level, known
+	s.mu.Unlock()
 	return nil
 }
 
@@ -198,10 +206,12 @@ var ErrFeatures = errors.New("levelcontrol: feature selection not served")
 var ErrConfig = errors.New("levelcontrol: Config is neither a HeldConfig nor a PortConfig")
 
 // heldLevel is the [lvldef.LevelSource] a held server keeps its state in: the
-// level the engine applies and the two writable attributes; the server
-// reports their changes.
+// level the engine applies and the two writable attributes. The server stores
+// both kinds itself and reports the changes: the level in [Server.noteLevel], the
+// attributes in [Server.setHeldValue].
 type heldLevel struct {
-	// mu guards level, levelKnown, onLevel and options.
+	// mu guards level, levelKnown, onLevel, options and moved. A store of the
+	// level once the server is served holds Server.observe too.
 	mu         sync.Mutex
 	level      uint8
 	levelKnown bool
@@ -236,24 +246,32 @@ func (h *heldLevel) setLevel(p *uint8) {
 	h.mu.Unlock()
 }
 
+// valueLocked is Options, its bits limited to mask, or OnLevel as a read answers
+// it. The caller holds h.mu.
+func (h *heldLevel) valueLocked(attrID datatype.AttributeID, mask uint8) any {
+	if attrID == lvldef.AttrOptions {
+		return h.options & mask
+	}
+	v, _ := nullableLevel(levelOf(h.onLevel))
+	return v
+}
+
 // followOn is what an On that happens now makes of the level: move, run when
-// the On is told, sets it to the OnLevel of now, unless anything set it since,
-// and reports whether it did. nil for a null OnLevel.
-func (h *heldLevel) followOn() (move func() bool) {
+// the On is told, sets it to the OnLevel of now, unless anything set it since.
+// nil for a null OnLevel.
+func (h *heldLevel) followOn() (move func()) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.onLevel == nil {
 		return nil
 	}
 	at, onLevel := h.moved, *h.onLevel
-	return func() bool {
+	return func() {
 		h.mu.Lock()
 		defer h.mu.Unlock()
-		if h.moved != at {
-			return false
+		if h.moved == at {
+			h.level, h.levelKnown = onLevel, true
 		}
-		h.level, h.levelKnown = onLevel, true
-		return true
 	}
 }
 
@@ -405,10 +423,19 @@ func (s *Server) onOffChanged(on bool) (react func(ctx context.Context, origin c
 		at := s.engine.Mark()
 		return func(ctx context.Context, _ contract.Origin) {
 			offCtx := hostcall.Enter(ctx)
-			report := func() { s.stepCtx.Store(&armedContext{ctx: offCtx}) }
-			if !s.engine.TryCancelAllAt(at, report) {
-				go s.engine.CancelAllAt(at, report) // after the running operation
+			tell := func(bool) {}
+			prepare := func() { // only when it cancels: nothing else changed the colour
+				s.stepCtx.Store(&armedContext{ctx: offCtx})
+				tell = s.operation()
 			}
+			if !s.engine.TryCancelAllAt(at, prepare) {
+				go func() { // after the running operation
+					s.engine.CancelAllAt(at, prepare)
+					tell(false)
+				}()
+				return
+			}
+			tell(false)
 		}
 	case s.held == nil:
 		return nil
@@ -418,8 +445,9 @@ func (s *Server) onOffChanged(on bool) (react func(ctx context.Context, origin c
 		return nil
 	}
 	return func(ctx context.Context, origin contract.Origin) {
-		if s.engine.Mark() == at && move() {
-			s.observeLevel(ctx, nil, origin)
+		if s.engine.Mark() == at {
+			s.noteLevel(ctx, nil, origin, move)
+			s.tellQueued()
 		}
 	}
 }

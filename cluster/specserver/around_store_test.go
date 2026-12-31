@@ -76,8 +76,8 @@ var aroundStoreNotStoring = []string{
 	"Server.MatterDataVersion", "Server.MatterDescribe", "Server.MatterInvoke", "Server.MatterRead",
 	"Server.MatterStart", "Server.OnAttributeChange", "Server.OnAttributeReport", "Server.PatchDefaults",
 	"Server.ReadGlobal", "Server.Revision", "Server.Serves", "Server.SetBeforeWrite", "Server.SetEndpoint",
-	"Server.SetMatterEventEmitter", "Server.UnimplementedMandatoryCommands", "Server.ValidateWrite", "Server.Value",
-	"Tx.Commit", "Tx.MarkChanged", "Tx.MarkQuietChanged",
+	"Server.SetMatterEventEmitter", "Server.SettleChanges", "Server.UnimplementedMandatoryCommands", "Server.ValidateWrite", "Server.Value",
+	"Tx.Commit", "Tx.EmitEvent", "Tx.MarkChanged", "Tx.MarkQuietChanged",
 }
 
 // TestAroundStoreRunsOnEveryStorePath: every exported method of *Server

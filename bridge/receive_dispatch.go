@@ -532,7 +532,7 @@ func (b *Bridge) applyWrite(ctx context.Context, rx inbound, dispatcher im.Dispa
 			b.endWriteInteraction(txKey)
 		}
 	}()
-	writeCtx = im.WithWriteTransaction(writeCtx, tx)
+	writeCtx = writeChunkContext(writeCtx, tx, req.MoreChunkedMessages)
 	// The device side's command report: the origin of each status and
 	// the value before each written scalar ([Bridge.signalWrite]).
 	writeCtx, trace := b.commandTrace(writeCtx)

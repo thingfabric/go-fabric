@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/sessionturn"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
 )
@@ -215,6 +216,8 @@ func (b *Bridge) dispatchGroupMessage(ctx context.Context, buf []byte, src peerR
 	if dispatcher == nil {
 		return nil
 	}
+	// The group messages are handled one at a time ([Bridge.dispatch]).
+	ctx = sessionturn.Keep(ctx)
 	// The message's Group subject: its fabric and group. A path naming
 	// another node writes nothing: this node's id on the group's fabric, as
 	// the unicast write states it.
@@ -378,13 +381,14 @@ func (b *Bridge) handleGroupInvoke(ctx context.Context, d im.GroupDispatcher, su
 	return im.HandleGroupInvoke(ctx, d, subject, req)
 }
 
-// groupDispatcher is the dispatcher a group message runs against, typed as
-// one that can run it ([im.GroupDispatcher]), or nil before Start.
+// groupDispatcher is the dispatcher of one group message, typed as one that can
+// run it ([im.GroupDispatcher]), as [Bridge.requestDispatcher] is a unicast
+// request's; nil before Start.
 func (b *Bridge) groupDispatcher() im.GroupDispatcher {
 	b.mu.RLock()
 	defer b.mu.RUnlock()
 	if b.dispatcher == nil {
 		return nil
 	}
-	return b.dispatcher
+	return b.dispatcher.ForRequest()
 }

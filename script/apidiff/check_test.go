@@ -327,3 +327,15 @@ func TestWithoutPreview(t *testing.T) {
 		t.Errorf("of %d changes these are left: %s", len(changes), got)
 	}
 }
+
+// TestPromotedMethod: the loss of a promoted method, which apidiff reports for
+// each type that embeds its receiver, is announced with the method.
+func TestPromotedMethod(t *testing.T) {
+	changes := parse("- ./cluster.(*AttributeChanges).Notify, method set of *Server: removed\n", root)
+	if got := unannounced(changes, "- `cluster.AttributeChanges.Notify` is gone.\n"); len(changes) != 1 || len(got) != 0 {
+		t.Errorf("%+v of %+v not announced by the method's own line", got, changes)
+	}
+	if got := unannounced(changes, "- `cluster.AttributeChanges.Lock` is new.\n"); len(got) != 1 {
+		t.Errorf("another method's line announced it: %+v", got)
+	}
+}

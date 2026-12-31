@@ -65,9 +65,9 @@ type CommodityMeteringServer struct {
 	// each stores under mu through a [specserver.Tx] and tells when the Tx
 	// commits, after mu is released (reentry), so an observer may call a
 	// setter back from the change. The store stays in mu's order, so no
-	// setter checks against a value another one is about to replace; only
-	// the telling may be out of order, and a [contract.Change] names
-	// attributes, not values. The server has no field of its own to guard.
+	// setter checks against a value another one is about to replace, and the
+	// changes are told in that order with the values they stored. The server
+	// has no field of its own to guard.
 	mu sync.Mutex
 }
 
@@ -88,6 +88,7 @@ func NewCommodityMetering(cfg CommodityMeteringConfig) (*CommodityMeteringServer
 	if err != nil {
 		return nil, fmt.Errorf("energy: %w", err)
 	}
+	setStoredForm(srv, commodityWireValue)
 	return &CommodityMeteringServer{Server: srv}, nil
 }
 
@@ -128,7 +129,7 @@ func (s *CommodityMeteringServer) SetMeteredQuantity(ctx context.Context, quanti
 		return tx.SetAttributes(contract.OriginHostSet, specbase.Values{commtr.AttrMeteredQuantity: nil})
 	}
 	stored, _ := s.Value(commtr.AttrMeteredQuantity)
-	if old, ok := stored.([]commtr.MeteredQuantityStruct); ok && slices.EqualFunc(old, quantities, equalMeteredQuantity) {
+	if old, ok := listOf[commtr.MeteredQuantityStruct](stored); ok && old != nil && slices.EqualFunc(old, quantities, equalMeteredQuantity) {
 		return nil
 	}
 	v, _ := s.Value(commtr.AttrMaximumMeteredQuantities)
@@ -147,7 +148,7 @@ func (s *CommodityMeteringServer) SetMeteredQuantity(ctx context.Context, quanti
 		}
 		out[i] = commtr.MeteredQuantityStruct{TariffComponentIds: append([]uint32{}, ids...), Quantity: q.Quantity}
 	}
-	return tx.SetAttributes(contract.OriginHostSet, specbase.Values{commtr.AttrMeteredQuantity: out})
+	return tx.SetAttributes(contract.OriginHostSet, specbase.Values{commtr.AttrMeteredQuantity: wireList(out)})
 }
 
 func equalMeteredQuantity(a, b commtr.MeteredQuantityStruct) bool {
@@ -191,12 +192,6 @@ func (s *CommodityMeteringServer) MaximumMeteredQuantities() *uint16 {
 		return &n
 	}
 	return nil
-}
-
-// MatterRead resolves an attribute; MeteredQuantity as its generated
-// list (commodityWireValue).
-func (s *CommodityMeteringServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	return commodityRead(s.Server.MatterRead(ctx, attrID))
 }
 
 // MeteredQuantity returns MeteredQuantity; nil while null. It is a deep

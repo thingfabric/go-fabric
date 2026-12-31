@@ -64,24 +64,21 @@ func (s *ColorControlServer) SetAttributes(ctx context.Context, patch specserver
 		return err
 	}
 	s.commit.Lock()
-	defer s.commit.Unlock()
+	resume := s.changes.PauseChanges()
+	defer func() { s.commit.Unlock(); resume() }() // a listener's command takes commit
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	prev := s.st
 	next := prev
 	next.apply(checked)
-	var plain []datatype.AttributeID
-	if v, ok := checked[ccdef.AttrOptions].(uint8); ok && v != s.options {
+	before := changetx.Snapshot([]datatype.AttributeID{ccdef.AttrOptions, ccdef.AttrStartUpColorTemperatureMireds}, s.presentLocked)
+	if v, ok := checked[ccdef.AttrOptions].(uint8); ok {
 		s.options = v
-		plain = append(plain, ccdef.AttrOptions)
 	}
 	if v, ok := checked[ccdef.AttrStartUpColorTemperatureMireds]; ok {
-		var m *uint16
+		s.startUpMireds = nil
 		if n, isNum := v.(uint16); isNum {
-			m = &n
-		}
-		if !equalMireds(s.startUpMireds, m) {
-			s.startUpMireds = m
-			plain = append(plain, ccdef.AttrStartUpColorTemperatureMireds)
+			s.startUpMireds = &n
 		}
 	}
 	if next != prev {
@@ -90,17 +87,8 @@ func (s *ColorControlServer) SetAttributes(ctx context.Context, patch specserver
 		// the host's ([ColorControlServer.update]).
 		s.setGen++
 	}
-	s.mu.Unlock()
-	// One set, one commit: the colour and the plain attributes collect in
-	// tx, told once when the set closes it.
-	tx := changetx.Begin(ctx, &s.changes)
-	defer tx.Close()
-	if next != prev {
-		s.report(ctx, tx, contract.OriginHostSet, prev, next)
-	}
-	if len(plain) > 0 {
-		tx.NotifyFrom(ctx, contract.OriginHostSet, plain...)
-	}
+	// One set, one change.
+	s.report(ctx, s.changes.Locked(&s.mu), contract.OriginHostSet, s.served, &prev, &next, changetx.Changed(before, s.presentLocked)...)
 	return nil
 }
 

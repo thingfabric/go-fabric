@@ -38,7 +38,10 @@ var (
 func (s *DimensionServer) SetAttributes(ctx context.Context, patch specserver.Patch) error {
 	ctx, origin := changetx.EnterHost(ctx, s)
 	values := patch.AttributeValues()
-	var apply []func(*changetx.Tx) error
+	var (
+		apply []func() error
+		quiet bool
+	)
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.CheckSet(id, values[id], nil)
 		if err != nil {
@@ -56,9 +59,9 @@ func (s *DimensionServer) SetAttributes(ctx context.Context, patch specserver.Pa
 				}
 			}
 			if id == cd.AttrCurrentState {
-				apply = append(apply, func(tx *changetx.Tx) error { return s.setCurrentState(ctx, origin, tx, st) })
+				apply = append(apply, func() (err error) { quiet, err = s.setCurrentStateLocked(st); return err })
 			} else {
-				apply = append(apply, func(tx *changetx.Tx) error { return s.setTargetState(ctx, origin, tx, st) })
+				apply = append(apply, func() error { return s.setTargetStateLocked(st) })
 			}
 		case cd.AttrUnitRange:
 			r, ok := optionalStruct[cd.UnitRangeStruct](v)
@@ -68,7 +71,7 @@ func (s *DimensionServer) SetAttributes(ctx context.Context, patch specserver.Pa
 			if err := s.checkUnitRange(r); err != nil {
 				return err
 			}
-			apply = append(apply, func(tx *changetx.Tx) error { return s.setUnitRange(ctx, origin, tx, r) })
+			apply = append(apply, func() error { return s.setUnitRangeLocked(r) })
 		case cd.AttrLimitRange:
 			r, ok := structValue[cd.RangePercent100thsStruct](v)
 			if !ok {
@@ -77,21 +80,19 @@ func (s *DimensionServer) SetAttributes(ctx context.Context, patch specserver.Pa
 			if err := s.checkLimitRange(r); err != nil {
 				return err
 			}
-			apply = append(apply, func(tx *changetx.Tx) error { return s.setLimitRange(ctx, origin, tx, r) })
+			apply = append(apply, func() error { return s.setLimitRangeLocked(r) })
 		default:
 			return fmt.Errorf("%w: closure: attribute 0x%04X is the configuration's", specserver.ErrNotHeld, id)
 		}
 	}
-	// One set, one commit: the setters collect in tx, told — and the
-	// DataVersion advanced — once when the set closes it.
-	tx := changetx.Begin(ctx, &s.AttributeChanges)
-	defer tx.Close()
-	for _, fn := range apply {
-		if err := fn(tx); err != nil {
-			return err
+	return s.store(ctx, origin, func() (bool, error) {
+		for _, fn := range apply {
+			if err := fn(); err != nil { // checked above
+				return quiet, err
+			}
 		}
-	}
-	return nil
+		return quiet, nil
+	})
 }
 
 // optionalStruct is a checked nullable struct value: nil for null.

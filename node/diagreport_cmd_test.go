@@ -17,11 +17,14 @@ import (
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/transport/mrp"
 
+	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	admincommdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
 	doorlockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
@@ -29,6 +32,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 )
@@ -349,6 +353,86 @@ func TestNodeCommandSecretsAndTwoFabrics(t *testing.T) {
 		if e.Request != nil && e.Request.Value != "" {
 			t.Errorf("public payload value %q", e.Request.Value)
 		}
+	}
+}
+
+// countedLabels is a UserLabel server whose LabelList reads as a flag, which
+// the command recorder watches as it does any scalar, and whose changes state
+// the list.
+type countedLabels struct{ *specserver.Server }
+
+func (s countedLabels) MatterRead(ctx context.Context, id datatype.AttributeID) (any, bool) {
+	if id == userlabeldef.AttrLabelList {
+		return false, true
+	}
+	return s.Server.MatterRead(ctx, id)
+}
+
+// TestNodeCommandReportHasNoValueOfAChange: the recorder listens to the
+// changes of a watched attribute and reads the attribute itself; what a
+// change states is in neither variant of the report. UserLabel is wired by its
+// report view, which carries no values, so the node's observer hears the names
+// alone here whatever the bridge does; that the bridge takes the values off a
+// change view's change is bridge's TestTheHookHearsNoValues.
+func TestNodeCommandReportHasNoValueOfAChange(t *testing.T) {
+	labels, err := core.NewUserLabel(core.UserLabelConfig{Version: versiontest.Profile()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	site := quietSite(t)
+	p := site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{
+		Bridged: []node.Endpoint{fabrictest.Endpoint("lamp", device.OnOffLightID, countedLabels{labels})},
+	}})
+	ep, ok := p.Device.EndpointOf("lamp")
+	if !ok {
+		t.Fatal("the lamp has no endpoint")
+	}
+	var (
+		mu    sync.Mutex
+		heard []contract.Change
+	)
+	defer p.Device.Node().Observe(node.Observers{OnAttributeChanged: func(_ context.Context, c node.AttributeChange) {
+		if c.Cluster == userlabeldef.ClusterID {
+			mu.Lock()
+			heard = append(heard, c.Change)
+			mu.Unlock()
+		}
+	}})()
+	const secret = "s3cret-room"
+	stated := false
+	defer labels.OnAttributeChange(func(_ context.Context, c contract.Change) { _, stated = c.Value(userlabeldef.AttrLabelList) })()
+	node.CommandSignal(p.Device.Node(), pairsignal.Event{
+		Kind: pairsignal.Interaction, Op: pairsignal.OpWrite, Endpoint: uint16(ep), Cluster: uint32(userlabeldef.ClusterID), Element: uint32(userlabeldef.AttrLabelList),
+		FabricIndex: uint8(fabricIndexOf(t, p)), PeerNodeID: uint64(p.Controller.Fabric().RootNodeID),
+		Target: &pairsignal.Target{Cluster: uint32(userlabeldef.ClusterID), Attribute: uint32(userlabeldef.AttrLabelList), Before: "false", Expect: "true"},
+	})
+	if _, e := lastEntry(t, p, ep); e.Target == nil {
+		t.Fatal("the attribute is not watched")
+	}
+	list := []userlabeldef.LabelStruct{{Label: "room", Value: secret}}
+	if err := labels.SetAttributes(t.Context(), userlabeldef.Patch{LabelList: &list}); err != nil {
+		t.Fatal(err)
+	}
+	r, e := lastEntry(t, p, ep)
+	if e.Target.Applied != diagreport.AppliedReverted {
+		t.Fatalf("the recorder heard no change: %+v", e.Target)
+	}
+	if !stated {
+		t.Fatal("the change states no value: the test proves nothing")
+	}
+	for _, v := range []*diagreport.Report{r, r.Public()} {
+		raw, err := json.Marshal(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(raw)+v.Markdown(v.Variant), secret) {
+			t.Errorf("the %s variant holds a value of the change", v.Variant)
+		}
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(heard) != 1 || len(heard[0].Attributes) != 1 || heard[0].Values != nil {
+		t.Errorf("the observer heard %s, want one change of one attribute without values", paritytest.Show(heard...))
 	}
 }
 

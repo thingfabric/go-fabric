@@ -115,8 +115,9 @@ The module calls host code from its handler goroutines.
 
 **The rule, for every facade callback** — `OnChanged` (typed and
 `device.Device.OnChanged`), `OnWrite`, `Handle<Command>` and a
-declaration's host ports: it runs inline, on the goroutine of the event
-and before the response leaves; the `…Async` variant (`OnChangedAsync`)
+declaration's host ports: it runs inline and before a controller's response
+leaves, on the goroutine of the event — a change callback on the one that is
+telling the server's changes already, when there is one; the `…Async` variant (`OnChangedAsync`)
 queues it on the device's own goroutine instead, in order, drained when
 the node removes the device or stops. A veto, a handler and a port answer
 the request, so they have no queued form: one that may block hands its
@@ -184,7 +185,70 @@ the change returned.
 
 **`device.Device.OnChanged` callbacks** run on the server's own change
 notification, with the change's origin (`contract.Change.Origin`: the
-host's `Set`, a controller's write, a command). Keep them short — the
+host's `Set`, a controller's write, a command) and the values it states.
+A server that states its values tells its changes in the order it stored
+them, one after the other: the value a change replaced is the one the change
+before it stored, and the last one delivered is the state the server is in. For
+that, one goroutine tells at a time:
+
+- A `Set` while another goroutine is telling leaves its change to that one. It
+  may return before the callbacks ran for it.
+- A controller's write or command waits for its own changes to be told before it
+  is answered, for at most 2 seconds in all (the processing time a peer grants a
+  request, `DefaultExpectedProcessingTime`). A callback that blocks therefore
+  delays the requests to that server, whoever made the change it was told. For
+  the first 250 milliseconds the request keeps its session's turn (the time a
+  message waits for a group message, `maxBarrierWait`); then the session's next
+  message is handled beside the rest of the request. A group message, and a part
+  of a chunked write that another follows, keeps the turn and waits those 250
+  milliseconds only. A command that is answered before its change was told advances
+  the cluster's `DataVersion` for itself and once more when the change is told, so a
+  subscriber may see two advances for one command; it misses no change.
+- The events of AccessControl, which say who changed the Acl or the Extension, leave
+  through the same order, and the wait of a request covers them. Behind an event hook
+  that blocks, the response to a write leaves before its event once that time is
+  over; the event follows. An `OnAttributeChange` callback of AccessControl that
+  blocks withholds the later events in the same way, and none is lost.
+- When a fabric is removed, the `OnAttributeChange` callbacks of AccessControl,
+  GroupKeyManagement and the other servers built on `cluster.AttributeChanges` hear
+  of what was dropped once the fabric's sessions are closed; those of the TLS, camera
+  and joint fabric servers hear of it before. The session the removal came over closes after
+  its response. At the end of a fail-safe a callback that blocks there still holds
+  up the rest of the rollback: the close of the PASE sessions and the networks.
+- The events of BooleanState and of the energy servers have their place in the same
+  order, each behind the change it goes with, and the wait of a request covers them.
+  Behind a hook that blocks, the response leaves before its event once that time is
+  over. A hook that panics is logged and is not the caller's.
+- A change a callback makes to the server that tells it is told after every
+  callback heard the running one, not inside it.
+- A callback may send a command to the server that tells it: what a command
+  changed, and what its host port set with the context it was given, is told once
+  the server takes the next command. A port that waits for such a change to be told
+  waits for good.
+- What the device reports or another controller writes while a host port runs does
+  not wait for the port: it is told on a goroutine of its own, and with it what the
+  command changed before the port was called. A port that sets the server with a
+  context of its own is such another caller, and its change is told while it runs;
+  pass the context you were given on to `Set` to have it told with the command. A
+  controller's request that waits for its changes to be told does not wait for the
+  port either: what is queued is then told beside it. A
+  callback told meanwhile that sends the server a command waits for the port, and the
+  later changes wait for that callback.
+- The alarm clusters, DoorLock and Groupcast,
+  and a valve whose device reports from inside `Open` or `Close`, still tell
+  inside their command: a callback of theirs sends them a command from a goroutine
+  of its own. So does one of DeviceEnergyManagement, WaterHeaterManagement,
+  MicrowaveOvenControl, the media and the camera clusters when their host port
+  calls `Set`.
+- A host set of several attributes is one change, unless another goroutine
+  stores into the same server between two of them; then the changes around that
+  one are told apart. The set holds back every change of the server until it is
+  done, so one that calls a host port between its setters delays the callbacks,
+  and the answers to requests, for as long as the port takes.
+
+A callback that waits for an answer from the network belongs on a goroutine of
+its own, above all for one from the controller whose command may be waiting for
+that callback. Keep the callbacks short — the
 quickstart only logs — or use `OnChangedAsync`.
 
 **Controller `SubscribeRequest.Updated`** runs on the goroutine that reads
@@ -207,7 +271,7 @@ network belongs in a goroutine of its own: its query leaves only after the
 callback returned. A `log/slog` handler is no callback: it may run with
 the lock held and must not call the cache.
 
-*Source: `endpoint/dispatcher.go` (`TopologyDispatcher.Read`, `Write`, `Invoke`), `internal/sessionturn/sessionturn.go` (`Leave`), `bridge/receive.go`, `bridge/ackpump.go` (`owedInboundAck`, `refreshAckCounter`), `transport/mrp/ack.go` (`DefaultStandaloneAckDelay`), `im/subscription/engine.go` (`Manager.tick`), `cluster/onoff/server.go` (`Sink`, `Server.Set`), `internal/opqueue/opqueue.go` (`Queue`, the order of an endpoint's queues), `node/observers.go` (`Observers`), `cluster/core/operational_credentials.go` (`OnFabricRemoved`), `cluster/core/general_commissioning.go` (`OnCommissioningComplete`), `bridge/commissioning_window.go` (`OnTransition`), `node/surface_stability.go` (`deliverSurfaceChanges`), `device/lifecycle.go` (`OnChanged`, `OnChangedAsync`), `device/queue.go`, `client/interaction/handler.go` (`Subscriptions.handleReport`), `client/interaction/subscribe.go` (`SubscribeRequest.Updated`), `examples/reference-controller/cli/interact.go` (`cmdSubscribe`), `client/discovery/names.go` (`Names`, `receive`, `Close`), `client/discovery/turn.go` (`turn`), `internal/outbox/outbox.go` (`Queue`).*
+*Source: `endpoint/dispatcher.go` (`TopologyDispatcher.Read`, `Write`, `Invoke`), `endpoint/settle_changes.go` (`settleGrace`, `settleBound`), `internal/sessionturn/sessionturn.go` (`Leave`, `Keep`), `bridge/receive.go`, `bridge/ackpump.go` (`owedInboundAck`, `refreshAckCounter`), `transport/mrp/ack.go` (`DefaultStandaloneAckDelay`), `im/subscription/engine.go` (`Manager.tick`), `cluster/onoff/server.go` (`Sink`, `Server.Set`), `internal/opqueue/opqueue.go` (`Queue`, the order of an endpoint's queues), `node/observers.go` (`Observers`), `cluster/core/operational_credentials.go` (`OnFabricRemoved`), `cluster/core/general_commissioning.go` (`OnCommissioningComplete`), `bridge/commissioning_window.go` (`OnTransition`), `node/surface_stability.go` (`deliverSurfaceChanges`), `device/lifecycle.go` (`OnChanged`, `OnChangedAsync`), `device/queue.go`, `client/interaction/handler.go` (`Subscriptions.handleReport`), `client/interaction/subscribe.go` (`SubscribeRequest.Updated`), `examples/reference-controller/cli/interact.go` (`cmdSubscribe`), `client/discovery/names.go` (`Names`, `receive`, `Close`), `client/discovery/turn.go` (`turn`), `internal/outbox/outbox.go` (`Queue`).*
 
 ## Changing the topology
 

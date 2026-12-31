@@ -48,7 +48,7 @@ type fakeHost struct {
 
 	// notify holds the callback the server registered, so a test can
 	// simulate a device-side change.
-	notify func()
+	notify func(ctx context.Context)
 }
 
 func (h *fakeHost) CurrentLevel(context.Context) (uint8, bool) { return h.level, h.levelKnown }
@@ -118,8 +118,7 @@ func (h *fakeHost) StopWithOnOff(_ context.Context, req lvldef.StopWithOnOffRequ
 
 // OnMatterValueChanged makes the fake a [contract.ChangeNotifier], which
 // is the hop a device-side level change travels.
-func (h *fakeHost) OnMatterValueChanged(ctxCB func(context.Context)) func() {
-	cb := func() { ctxCB(context.Background()) }
+func (h *fakeHost) OnMatterValueChanged(cb func(context.Context)) func() {
 	h.notify = cb
 	return func() { h.notify = nil }
 }
@@ -574,7 +573,7 @@ func TestDeviceSideChangeIsReported(t *testing.T) {
 	}
 
 	host.level = 200
-	host.notify()
+	host.notify(context.Background())
 
 	if fired != 1 {
 		t.Errorf("the bridge callback fired %d times, want 1", fired)
@@ -603,7 +602,7 @@ func (h movingHost) MoveToLevel(ctx context.Context, req lvldef.MoveToLevelReque
 	}
 	h.level, h.levelKnown = req.Level, true
 	if h.notifies && h.notify != nil {
-		h.notify()
+		h.notify(ctx)
 	}
 	return nil
 }
@@ -658,7 +657,7 @@ func (h earlyNotifyHost) MoveToLevel(ctx context.Context, req lvldef.MoveToLevel
 		return err
 	}
 	if h.notify != nil {
-		h.notify()
+		h.notify(ctx)
 	}
 	h.level, h.levelKnown = req.Level, true
 	return nil
@@ -672,11 +671,11 @@ type readNotifyHost struct {
 	pending *bool // the device's own change is still to come
 }
 
-func (h readNotifyHost) CurrentLevel(context.Context) (uint8, bool) {
+func (h readNotifyHost) CurrentLevel(ctx context.Context) (uint8, bool) {
 	if *h.pending && h.notify != nil {
 		*h.pending = false
 		h.level, h.levelKnown = 100, true
-		h.notify()
+		h.notify(ctx)
 	}
 	return h.fakeHost.CurrentLevel(context.Background())
 }

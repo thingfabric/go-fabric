@@ -30,6 +30,12 @@ import (
 // shared a package variable, which is no field and was not counted. What a
 // cluster is follows from the Matter version of the server's configuration, so
 // those servers hold it as the others do.
+//
+// The methods OnAttributeChange and OnAttributeReport were 45 and 3 as long as
+// nine servers embedded cluster.AttributeChanges, whose methods to tell a change
+// they handed to a host with it (TestNoServerEmbedsItsChanges). OnAttributeReport
+// was 6 as long as the bridge counted what a host sets on the Thermostat and its
+// own notifier announces as two changes; the report view is what it settles them by.
 var heldByHand = map[string]int{
 	"field *specserver.Elements":       70,
 	"field *specserver.Server":         34,
@@ -44,8 +50,8 @@ var heldByHand = map[string]int{
 	"method Handle":                    17,
 	"method MatterDataVersion":         55,
 	"method MatterDescribe":            50,
-	"method OnAttributeChange":         45,
-	"method OnAttributeReport":         3,
+	"method OnAttributeChange":         54,
+	"method OnAttributeReport":         7,
 	"method SetAttributes":             47,
 	"method SetBeforeWrite":            17,
 	"method SetEndpoint":               34,

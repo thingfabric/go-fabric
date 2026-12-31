@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -150,6 +151,9 @@ func (n *NetworkCommissioning) OnAttributeChange(cb func(ctx context.Context, ch
 	return n.changes.OnAttributeChange(cb)
 }
 
+// SettleChanges implements [contract.ChangeSettler].
+func (n *NetworkCommissioning) SettleChanges(ctx context.Context) { n.changes.SettleChanges(ctx) }
+
 // MatterDataVersion implements [contract.ClusterDataVersion].
 // Returns the per-cluster monotonic counter seeded at construction, which
 // a write that changes InterfaceEnabled advances.
@@ -161,6 +165,17 @@ func (n *NetworkCommissioning) MatterDataVersion() datatype.DataVersion {
 func (n *NetworkCommissioning) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
+	return n.readLocked(attrID)
+}
+
+// valueLocked is what a read answers for attrID; mu is held.
+func (n *NetworkCommissioning) valueLocked(attrID datatype.AttributeID) any {
+	v, _ := n.readLocked(attrID)
+	return v
+}
+
+// readLocked is MatterRead with mu held.
+func (n *NetworkCommissioning) readLocked(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case netcommAttrMaxNetworks:
 		return uint8(1), true
@@ -201,17 +216,16 @@ func (n *NetworkCommissioning) writeChanged(ctx context.Context, attrID datatype
 	if !ok {
 		return false, wrongWrittenType("InterfaceEnabled", "bool", value)
 	}
-	n.mu.Lock()
-	changed := n.interfaceEnabled != v
+	st := n.changes.Lock(&n.mu)
+	defer st.Unlock()
+	if n.interfaceEnabled == v {
+		return false, nil
+	}
+	before := changetx.Snapshot([]datatype.AttributeID{netcommAttrNetworks}, n.valueLocked)
 	n.interfaceEnabled = v
-	if changed {
-		n.dataVersion.Bump()
-	}
-	n.mu.Unlock()
-	if changed {
-		n.changes.NotifyFrom(ctx, contract.OriginFrom(ctx), netcommAttrNetworks)
-	}
-	return changed, nil
+	n.dataVersion.Bump()
+	st.NotifyValues(ctx, contract.OriginFrom(ctx), changetx.Changed(before, n.valueLocked))
+	return true, nil
 }
 
 // MatterWrite handles InterfaceEnabled writes (Matter §11.9.6.5).

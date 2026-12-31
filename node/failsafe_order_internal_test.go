@@ -149,10 +149,10 @@ func failSafeOrderNode(t *testing.T) (n *Node, admin datatype.FabricIndex, take 
 }
 
 // TestFailSafeExpiryOrder holds the order in which the node undoes a
-// commissioning when its fail-safe expires: the end is signalled and the
-// Breadcrumb reported, the credentials go, the topology's participants
-// revert in their order, the root's Wi-Fi network list after them, and the
-// PASE session closes last.
+// commissioning when its fail-safe expires: the end is signalled, the
+// credentials go, the PASE session closes, the topology's participants revert in
+// their order, the root's Wi-Fi network list after them, and the listeners hear of
+// the reset Breadcrumb last.
 func TestFailSafeExpiryOrder(t *testing.T) {
 	t.Parallel()
 	n, _, take := failSafeOrderNode(t)
@@ -160,11 +160,11 @@ func TestFailSafeExpiryOrder(t *testing.T) {
 	n.root.failSafe.ExpireFailSafe(context.Background())
 	want := []string{
 		"signal shutdown row-pending network pase-open",
-		"breadcrumb row-pending network pase-open",
-		"first reverted network pase-open",
-		"second reverted network pase-open",
-		"wifi pase-open",
-		"session closed",
+		"session closed network",
+		"first reverted network",
+		"second reverted network",
+		"wifi",
+		"breadcrumb",
 	}
 	if got := take(); !slices.Equal(got, want) {
 		t.Errorf("the expiry ran\n%q, want\n%q", got, want)
@@ -210,9 +210,9 @@ func TestWiFiRevertsOnceAfterAReassembly(t *testing.T) {
 	n.root.failSafe.ExpireFailSafe(context.Background())
 	want := []string{
 		"signal shutdown row-pending network pase-open",
-		"breadcrumb row-pending network pase-open",
-		"wifi pase-open",
-		"session closed",
+		"session closed network",
+		"wifi",
+		"breadcrumb",
 	}
 	if got := take(); !slices.Equal(got, want) {
 		t.Errorf("the expiry ran\n%q, want\n%q", got, want)

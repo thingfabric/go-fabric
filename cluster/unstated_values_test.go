@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 The go-fabric Authors.
+
+package cluster_test
+
+import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"go/types"
+	"io/fs"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// valuesUnstated are the attributes a call of NotifyValues or ChangedValues
+// names as unstated, and those a call of NotifyUnstated or ChangedUnstated
+// tells, as "file: the arguments", each with the reason why the
+// server cannot capture their values where it stores them. An attribute it
+// could capture does not belong here: a listener that finds no value reads
+// it, and may read another change's.
+var valuesUnstated = map[string]string{
+	"core/access_control.go: moved":        "the lists are the store's rows, which a read asks it for, fabric by fabric",
+	"core/access_control_local.go: attrID": "the lists are the store's rows, which a read asks it for, fabric by fabric",
+	"core/ecosystem_information.go: ecodef.AttrDeviceDirectory, ecodef.AttrLocationDirectory": "the host's directory answers each read",
+	"core/general_diagnostics.go: gendiagAttrNetworkInterfaces":                               "the operating system answers each read; nothing is stored",
+	"core/group_key_management.go: groupKeyMgmtAttrGroupKeyMap":                               "the map is the store's rows, which a read asks it for, fabric by fabric",
+	"core/group_key_management.go: moved":                                                     "the map and the table are the store's rows, which a read asks it for, fabric by fabric",
+	"core/scenes_management.go: scenesAttrFabricSceneInfo":                                    "a read lists an entry for every fabric of the node, which the node's fabric list answers",
+	"core/time_synchronization_features.go: computed":                                         "UTCTime runs on with the clock; a read computes it",
+	"specserver/markchanged.go: ids":                                                          "the host computes the attribute on read; nothing is stored",
+	"specserver/quiet.go: attrID":                                                             "the host computes the attribute on read; nothing is stored",
+}
+
+// TestChangesStateTheirValues holds valuesUnstated to the sources of cluster/,
+// and refuses a method of the names that told a change by its ids alone, without
+// saying that the values are left out.
+func TestChangesStateTheirValues(t *testing.T) {
+	t.Parallel()
+	unstated := map[string]bool{}
+	fset := token.NewFileSet()
+	err := filepath.WalkDir(".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return err
+		}
+		f, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
+		if err != nil {
+			return err
+		}
+		file := filepath.ToSlash(path)
+		ast.Inspect(f, func(n ast.Node) bool {
+			call, ok := n.(*ast.CallExpr)
+			if !ok {
+				return true
+			}
+			sel, ok := call.Fun.(*ast.SelectorExpr)
+			if !ok {
+				return true
+			}
+			switch sel.Sel.Name {
+			case "Notify", "NotifyFrom", "ChangedFrom":
+				t.Errorf("%s: %s tells a change without its values: capture them where they are stored (Storing.NotifyValues), or say that they are not known (NotifyUnstated)", file, types.ExprString(call))
+			case "NotifyValues", "ChangedValues", "NotifyUnstated", "ChangedUnstated":
+				at := 3
+				if strings.HasSuffix(sel.Sel.Name, "Unstated") {
+					at = 2
+				}
+				if file != "attribute_changes.go" && len(call.Args) > at {
+					ids := make([]string, 0, len(call.Args)-at)
+					for _, a := range call.Args[at:] {
+						ids = append(ids, types.ExprString(a))
+					}
+					unstated[file+": "+strings.Join(ids, ", ")] = true
+				}
+			}
+			return true
+		})
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for call := range unstated {
+		if valuesUnstated[call] == "" {
+			t.Errorf("%s: told as unstated: capture the value where it is stored, or give the reason in valuesUnstated", call)
+		}
+	}
+	for call := range valuesUnstated {
+		if !unstated[call] {
+			t.Errorf("%s is listed in valuesUnstated and told nowhere: remove the entry", call)
+		}
+	}
+}

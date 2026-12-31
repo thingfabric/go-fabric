@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/moved"
 )
 
@@ -110,9 +112,9 @@ type netcommBackend interface {
 	// revertLocked puts the committed networks back in place at the
 	// fail-safe's expiry; connecting says that a ConnectNetwork was
 	// abandoned and still holds the driver. settle, when not nil, tells the
-	// driver, without mu; what it returns then runs under mu again and names
-	// the further attributes that moved.
-	revertLocked(connecting bool) (settle func(ctx context.Context) (moved func() []datatype.AttributeID))
+	// driver, without mu; what it returns then runs under mu again and sets
+	// what the driver answered.
+	revertLocked(connecting bool) (settle func(ctx context.Context) (applyLocked func()))
 }
 
 // netcommJoin joins one network: bounded ends with the time a connect may
@@ -189,6 +191,9 @@ func (c *netcommCore) OnAttributeChange(cb func(ctx context.Context, change cont
 	return c.changes.OnAttributeChange(cb)
 }
 
+// SettleChanges implements [contract.ChangeSettler].
+func (c *netcommCore) SettleChanges(ctx context.Context) { c.changes.SettleChanges(ctx) }
+
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (c *netcommCore) MatterDataVersion() datatype.DataVersion {
 	return c.dataVersion.Current()
@@ -220,6 +225,17 @@ func (c *netcommCore) AttachFailSafe(failSafe func() (datatype.FabricIndex, bool
 func (c *netcommCore) MatterRead(_ context.Context, attrID datatype.AttributeID) (any, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	return c.readLocked(attrID)
+}
+
+// valueLocked is what a read answers for attrID; mu is held.
+func (c *netcommCore) valueLocked(attrID datatype.AttributeID) any {
+	v, _ := c.readLocked(attrID)
+	return v
+}
+
+// readLocked is MatterRead with mu held.
+func (c *netcommCore) readLocked(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case netcommAttrMaxNetworks:
 		return c.maxNetworks, true
@@ -516,19 +532,21 @@ func (c *netcommCore) breadcrumb(crumb *uint64) {
 }
 
 // observedLocked is what a networking operation moves, as it reads.
-func (c *netcommCore) observedLocked() moved.State {
-	return moved.State{
-		{ID: netcommAttrNetworks, V: c.backend.networksLocked()},
-		{ID: netcommAttrLastNetworkingStatus, V: c.lastStatus},
-		{ID: netcommAttrLastNetworkID, V: c.lastNetworkID},
-		{ID: netcommAttrLastConnectErrorValue, V: c.lastConnectErr},
-	}
+func (c *netcommCore) observedLocked() []contract.AttributeValue {
+	return changetx.Snapshot(netcommObserved, c.valueLocked)
+}
+
+// netcommObserved are the attributes a networking operation moves, all of
+// them held under mu.
+var netcommObserved = []datatype.AttributeID{
+	netcommAttrNetworks, netcommAttrInterfaceEnabled, netcommAttrLastNetworkingStatus,
+	netcommAttrLastNetworkID, netcommAttrLastConnectErrorValue,
 }
 
 // countLocked advances the DataVersion when an attribute moved since before,
-// and answers those that did.
-func (c *netcommCore) countLocked(before moved.State) []datatype.AttributeID {
-	changed := c.observedLocked().Since(before)
+// and answers those that did, with their values.
+func (c *netcommCore) countLocked(before []contract.AttributeValue) []contract.AttributeValue {
+	changed := changetx.Changed(before, c.valueLocked)
 	if len(changed) > 0 {
 		c.dataVersion.Bump()
 	}
@@ -552,7 +570,7 @@ func (c *netcommCore) setLastLocked(status netcommdef.NetworkCommissioningStatus
 }
 
 // clearLastLocked drops the last networking result once no network is left,
-// and answers the attributes that moved with it.
+// and answers its attributes when there was one.
 func (c *netcommCore) clearLastLocked() []datatype.AttributeID {
 	if len(c.backend.networksLocked()) > 0 {
 		return nil
@@ -567,8 +585,15 @@ func (c *netcommCore) clearLastLocked() []datatype.AttributeID {
 
 // OnFailSafeExpired reverts what the commissioning did to the networks. A
 // ConnectNetwork that runs is abandoned: its driver call ends, and it keeps
-// the driver's turn until it has returned. Networks is reported after every
-// revert, any other attribute when it moved. connectedhomeip:
+// the driver's turn until it has returned. Networks is told after every
+// revert, and the last networking result as a whole when it is dropped,
+// whether each value moved or not; any other attribute when it moved. What the
+// driver's own revert moves is a change of its own, behind it, with an advance
+// of the DataVersion of its own: the server is free while the driver works, and
+// another change may come between. This call tells its changes once the
+// driver is through (another goroutine that is telling may tell the first one
+// earlier), so that no listener keeps the node on the networks of the failed
+// commissioning. connectedhomeip:
 // src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp:997-1019
 // at 043d5633. The node calls it after it rolled the credentials back.
 //
@@ -576,20 +601,34 @@ func (c *netcommCore) clearLastLocked() []datatype.AttributeID {
 // —, and the listeners see it.
 func (c *netcommCore) OnFailSafeExpired(ctx context.Context, _ datatype.FabricIndex) {
 	c.mu.Lock()
+	st := c.changes.Locked(&c.mu)
+	before := c.observedLocked()
 	c.expiries++
 	connecting := c.connectCancel != nil
 	if connecting {
 		c.connectCancel()
 	}
 	settle := c.backend.revertLocked(connecting)
-	names := append([]datatype.AttributeID{netcommAttrNetworks}, c.clearLastLocked()...)
-	if settle != nil {
-		c.mu.Unlock()
-		further := settle(ctx)
-		c.mu.Lock()
-		names = append(names, further()...)
+	told := append([]datatype.AttributeID{netcommAttrNetworks}, c.clearLastLocked()...)
+	var changed []contract.AttributeValue
+	for _, b := range before {
+		v := c.valueLocked(b.ID)
+		if slices.Contains(told, b.ID) || !moved.Equal(v, b.New) {
+			changed = append(changed, contract.AttributeValue{ID: b.ID, New: v, Old: b.New, HasOld: true})
+		}
 	}
 	c.dataVersion.Bump()
+	st.NotifyValues(ctx, contract.OriginUnknown, changed)
 	c.mu.Unlock()
-	c.changes.Notify(ctx, names...)
+	if settle == nil {
+		st.Unlock()
+		return
+	}
+	apply := settle(ctx)
+	st.Unlock()
+	st = c.changes.Lock(&c.mu)
+	defer st.Unlock()
+	before = c.observedLocked()
+	apply()
+	st.NotifyValues(ctx, contract.OriginUnknown, c.countLocked(before))
 }

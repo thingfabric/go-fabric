@@ -106,7 +106,8 @@ func (s *ThermostatServer) SetAttributes(ctx context.Context, patch specserver.P
 		return err
 	}
 	// One set, one commit: every setter the set runs collects in tx, and
-	// the set is told once when it closes tx, after s.mu is released.
+	// the set is told once when it closes tx, with none of the server's locks held.
+	defer s.changes.PauseChanges()() // a store that saves the presets may report
 	tx := changetx.Begin(ctx, &s.changes)
 	defer tx.Close()
 	if err := s.setPresetAttributes(ctx, tx, presets); err != nil {
@@ -116,17 +117,12 @@ func (s *ThermostatServer) SetAttributes(ctx context.Context, patch specserver.P
 		s.setSuggestionsAlone(ctx, tx, presets)
 		return nil
 	}
-	a, err := s.applyHeld(checked, presets)
+	a, err := s.applyHeld(ctx, tx, checked, presets)
 	if err != nil {
 		return err
 	}
-	s.emitChanges(ctx, a.before, a.after)
 	if a.reevaluate {
 		s.scheduleSuggestionReevaluation(ctx)
-	}
-	if len(a.changed) > 0 {
-		slices.Sort(a.changed)
-		tx.NotifyFrom(ctx, contract.OriginHostSet, a.changed...)
 	}
 	if a.setpoints {
 		s.clearActivePresetAfterSet(ctx, tx, a.direct)
@@ -134,73 +130,69 @@ func (s *ThermostatServer) SetAttributes(ctx context.Context, patch specserver.P
 	return nil
 }
 
-// heldSet is what [ThermostatServer.applyHeld] stored of a SetAttributes:
-// the event state before and after, the attributes that changed, the
-// setpoints written directly, and whether the setpoints moved and the
-// suggestions are to be re-evaluated.
+// heldSet is what [ThermostatServer.applyHeld] stored of a SetAttributes that
+// has work left: the setpoints written directly, and whether the setpoints moved
+// and the suggestions are to be re-evaluated.
 type heldSet struct {
-	before, after         eventState
-	changed, direct       []datatype.AttributeID
+	direct                []datatype.AttributeID
 	setpoints, reevaluate bool
 }
 
-// applyHeld stores the held attributes of a SetAttributes under s.mu —
-// released by a deferred unlock, so a panic cannot leave it held — and
-// returns what changed; it tells no listener.
-func (s *ThermostatServer) applyHeld(checked map[datatype.AttributeID]any, presets presetValues) (a heldSet, err error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	a.before = s.eventStateLocked()
+// heldAttrs are the attributes applyHeld stores as given, apart from the
+// setpoints and limits.
+var heldAttrs = []datatype.AttributeID{
+	tdef.AttrLocalTemperature, tdef.AttrOccupancy, tdef.AttrLocalTemperatureCalibration, tdef.AttrSystemMode, tdef.AttrThermostatRunningMode,
+	tdef.AttrTemperatureSetpointHold, tdef.AttrTemperatureSetpointHoldDuration, tdef.AttrThermostatRunningState,
+	tdef.AttrCriticalFreezeProtection, tdef.AttrCriticalOverheatProtection, tdef.AttrThermostatSuggestions,
+}
+
+// applyHeld stores the held attributes of a SetAttributes in one hold of s.mu
+// and queues their change there, as a part of the set tx collects.
+func (s *ThermostatServer) applyHeld(ctx context.Context, tx *changetx.Tx, checked map[datatype.AttributeID]any, presets presetValues) (a heldSet, err error) {
+	hold := tx.Lock(&s.mu)
+	defer hold.Unlock()
 	st := s.setpoints
 	a.direct = directSetpointWrites(st, checked)
-	setpoints, err := st.applySet(checked)
+	a.setpoints, err = st.applySet(checked)
 	if err != nil {
 		return a, err
 	}
-	a.setpoints = setpoints
-
-	note := func(id datatype.AttributeID, moved bool) {
-		if moved {
-			a.changed = append(a.changed, id)
-		}
-	}
-	a.changed = append(a.changed, s.commitSetpoints(st)...)
-	if v, ok := checked[tdef.AttrLocalTemperature]; ok {
-		var t *int16
-		if n, isInt := v.(int16); isInt {
-			t = &n
-		}
-		note(tdef.AttrLocalTemperature, s.features&tdef.FeatureLocalTemperatureNotExposed == 0 && !equalTemperature(s.localTemp, t))
-		s.localTemp = t
-	}
-	if n, ok := checked[tdef.AttrLocalTemperatureCalibration].(int8); ok {
-		note(tdef.AttrLocalTemperatureCalibration, s.localTempCalib != int16(n))
-		s.localTempCalib = int16(n)
-	}
-	if n, ok := checked[tdef.AttrSystemMode].(uint8); ok {
-		mode := tdef.SystemModeEnum(n)
-		moved := s.systemMode != mode
-		note(tdef.AttrSystemMode, moved)
-		s.systemMode = mode
-		if moved {
-			note(tdef.AttrThermostatRunningMode, s.followSystemModeLocked(mode))
-		}
-	}
-	if n, ok := checked[tdef.AttrOccupancy].(uint8); ok {
-		occupied := n&1 != 0
-		note(tdef.AttrOccupancy, s.occupied != occupied)
-		s.occupied = occupied
-	}
-	s.setOptionalLocked(checked, note)
-	listChanged := presets.hasSuggestions && s.setSuggestionsLocked(presets.suggestions, note)
-	a.reevaluate = s.setSuggestionReasonLocked(checked) || slices.Contains(a.changed, tdef.AttrTemperatureSetpointHold) || listChanged
+	setpointHold := s.hold
+	ids := slices.DeleteFunc(slices.Clone(heldAttrs), func(id datatype.AttributeID) bool { return !s.inst.Serves(id) })
+	listChanged := false
+	s.noteStore(ctx, hold, contract.OriginHostSet, ids, func() {
+		s.setPlainLocked(checked)
+		s.setOptionalLocked(checked)
+		listChanged = presets.hasSuggestions && s.setSuggestionsLocked(presets.suggestions)
+	})
+	s.noteSetpoints(ctx, hold, contract.OriginHostSet, s.commitSetpoints(st))
+	a.reevaluate = s.setSuggestionReasonLocked(checked) || s.hold != setpointHold || listChanged
 	if a.reevaluate && s.features&tdef.FeatureThermostatSuggestions != 0 && s.currentOccupancyWrittenLocked(a.direct) {
 		// The re-evaluation this change schedules belongs to the same
 		// change as the setpoint written here (suggest.setpointWritten).
 		s.suggest.setpointWritten = true
 	}
-	a.after = s.eventStateLocked()
 	return a, nil
+}
+
+// setPlainLocked stores LocalTemperature, LocalTemperatureCalibration,
+// SystemMode and Occupancy checked holds; the caller holds s.mu.
+func (s *ThermostatServer) setPlainLocked(checked map[datatype.AttributeID]any) {
+	if v, ok := checked[tdef.AttrLocalTemperature]; ok {
+		s.localTemp = nil
+		if n, isInt := v.(int16); isInt {
+			s.localTemp = &n
+		}
+	}
+	if n, ok := checked[tdef.AttrLocalTemperatureCalibration].(int8); ok {
+		s.localTempCalib = int16(n)
+	}
+	if n, ok := checked[tdef.AttrSystemMode].(uint8); ok {
+		s.storeSystemModeLocked(tdef.SystemModeEnum(n))
+	}
+	if n, ok := checked[tdef.AttrOccupancy].(uint8); ok {
+		s.occupied = n&1 != 0
+	}
 }
 
 // directSetpointWrites are the occupied and unoccupied setpoints a
@@ -259,25 +251,20 @@ func (s *ThermostatServer) checkCandidate(checked map[datatype.AttributeID]any) 
 }
 
 // setOptionalLocked stores the hold, its duration and the running state
-// checked holds, noting each change; the caller holds s.mu.
-func (s *ThermostatServer) setOptionalLocked(checked map[datatype.AttributeID]any, note func(id datatype.AttributeID, moved bool)) {
+// checked holds; the caller holds s.mu.
+func (s *ThermostatServer) setOptionalLocked(checked map[datatype.AttributeID]any) {
 	if n, ok := checked[tdef.AttrTemperatureSetpointHold].(uint8); ok {
-		hold := tdef.TemperatureSetpointHoldEnum(n)
-		note(tdef.AttrTemperatureSetpointHold, s.hold != hold)
-		s.hold = hold
+		s.hold = tdef.TemperatureSetpointHoldEnum(n)
 	}
 	if v, ok := checked[tdef.AttrTemperatureSetpointHoldDuration]; ok {
 		var d *uint16
 		if n, isUint := v.(uint16); isUint {
 			d = &n
 		}
-		note(tdef.AttrTemperatureSetpointHoldDuration, !equalDuration(s.holdDuration, d))
 		s.holdDuration = d
 	}
 	if n, ok := checked[tdef.AttrThermostatRunningState].(uint16); ok {
-		state := tdef.RelayStateBitmap(n)
-		note(tdef.AttrThermostatRunningState, s.runningState != state)
-		s.runningState = state
+		s.runningState = tdef.RelayStateBitmap(n)
 	}
 	for _, p := range []struct {
 		id   datatype.AttributeID
@@ -288,7 +275,6 @@ func (s *ThermostatServer) setOptionalLocked(checked map[datatype.AttributeID]an
 	} {
 		// checkSet has refused one that is not served.
 		if on, ok := checked[p.id].(bool); ok {
-			note(p.id, *p.held != on)
 			*p.held = on
 		}
 	}
@@ -350,18 +336,17 @@ func suggestionsValue(v any) ([]tdef.ThermostatSuggestionStruct, error) {
 }
 
 // setSuggestionsLocked replaces ThermostatSuggestions with a copy of list
-// and reports whether it changed, noting the change. CurrentThermostatSuggestion
+// and reports whether it changed. CurrentThermostatSuggestion
 // is left to the re-evaluation, which announces it once with its final
 // value, as matter.js evaluates in the writing transaction and its
 // observers see only that value (ThermostatServer.ts:2280-2291 at
 // 2fc8945be); until it runs a read of an entry that left the list is null.
 // The caller holds s.mu and re-evaluates when it changed.
-func (s *ThermostatServer) setSuggestionsLocked(list []tdef.ThermostatSuggestionStruct, note func(id datatype.AttributeID, moved bool)) bool {
+func (s *ThermostatServer) setSuggestionsLocked(list []tdef.ThermostatSuggestionStruct) bool {
 	if bytes.Equal(encodeSuggestions(list), encodeSuggestions(s.suggest.list)) {
 		return false
 	}
 	s.suggest.list = cloneSuggestions(list)
-	note(tdef.AttrThermostatSuggestions, true)
 	return true
 }
 
@@ -373,20 +358,9 @@ func (s *ThermostatServer) setSuggestionsAlone(ctx context.Context, tx *changetx
 	if !p.hasSuggestions {
 		return
 	}
-	var changed []datatype.AttributeID
-	s.mu.Lock()
-	moved := s.setSuggestionsLocked(p.suggestions, func(id datatype.AttributeID, moved bool) {
-		if moved {
-			changed = append(changed, id)
-		}
-	})
-	s.mu.Unlock()
-	if !moved {
-		return
+	if s.store(ctx, tx, contract.OriginHostSet, tdef.AttrThermostatSuggestions, func() { s.setSuggestionsLocked(p.suggestions) }) {
+		s.scheduleSuggestionReevaluation(ctx)
 	}
-	slices.Sort(changed)
-	tx.NotifyFrom(ctx, contract.OriginHostSet, changed...)
-	s.scheduleSuggestionReevaluation(ctx)
 }
 
 // setPresetAttributes applies p through the preset setters, Presets first,

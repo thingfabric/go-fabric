@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"runtime"
 	"slices"
 	"strings"
@@ -30,6 +31,7 @@ type fakeSetter struct {
 	names   []datatype.AttributeID
 	fail    error
 	still   bool
+	state   func(*contract.Change) // changes what the Change states
 	mu      sync.Mutex
 	listens []func(context.Context, contract.Change)
 }
@@ -44,10 +46,14 @@ func (f *fakeSetter) SetAttributes(ctx context.Context, patch specserver.Patch) 
 	if f.fail != nil {
 		return f.fail
 	}
-	var ids []datatype.AttributeID
-	for id, v := range values {
+	var (
+		ids    []datatype.AttributeID
+		stated []contract.AttributeValue
+	)
+	for _, id := range slices.Sorted(maps.Keys(values)) {
+		stated = append(stated, contract.AttributeValue{ID: id, New: values[id], Old: f.values[id], HasOld: true})
 		if !f.still {
-			f.values[id] = v
+			f.values[id] = values[id]
 		}
 		ids = append(ids, id)
 	}
@@ -59,7 +65,11 @@ func (f *fakeSetter) SetAttributes(ctx context.Context, patch specserver.Patch) 
 		ls := append([]func(context.Context, contract.Change){}, f.listens...)
 		f.mu.Unlock()
 		for _, l := range ls {
-			l(ctx, contract.Change{Attributes: ids})
+			c := contract.Change{Attributes: ids, Values: slices.Clone(stated)}
+			if f.state != nil {
+				f.state(&c)
+			}
+			l(ctx, c)
 		}
 	}
 	return nil
@@ -143,6 +153,11 @@ func TestSetIsOneCommit(t *testing.T) {
 		{"no change", "*paritytest_test.fakeSetter", fresh(func(f *fakeSetter) { f.still = true }), two, "does not change it"},
 		{"two changes", "*paritytest_test.fakeSetter", fresh(func(f *fakeSetter) { f.fires = 2 }), two, "fired OnAttributeChange 2 times"},
 		{"a change short of an attribute", "*paritytest_test.fakeSetter", fresh(func(f *fakeSetter) { f.names = []datatype.AttributeID{1} }), two, "does not name attribute 0x0002"},
+		{"no values", "*paritytest_test.fakeSetter", fresh(func(f *fakeSetter) { f.state = func(c *contract.Change) { c.Values = c.Values[:1] } }), two, "0x0002 states no value"},
+		{"no old value", "*paritytest_test.fakeSetter", fresh(func(f *fakeSetter) { f.state = func(c *contract.Change) { c.Values[0].HasOld = false } }), two, "0x0001 without the value it replaced"},
+		{"a value that is not the store's", "*paritytest_test.fakeSetter", fresh(func(f *fakeSetter) { f.state = func(c *contract.Change) { c.Values[1].New = 21 } }), two, "from 2 to 21"},
+		{"an old value that was not the attribute's", "*paritytest_test.fakeSetter", fresh(func(f *fakeSetter) { f.state = func(c *contract.Change) { c.Values[1].Old = 3 } }), two, "from 3 to 20"},
+		{"values out of order", "*paritytest_test.fakeSetter", fresh(func(f *fakeSetter) { f.state = func(c *contract.Change) { slices.Reverse(c.Values) } }), two, "ascending"},
 	} {
 		msgs := run(c.typ, c.srv, c.values)
 		switch {

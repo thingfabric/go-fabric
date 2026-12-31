@@ -5,13 +5,10 @@ package opstate
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
-	"thingfabric.dev/go-fabric/cluster/specserver"
-	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
 )
@@ -34,73 +31,55 @@ func (s *Server) held() opState {
 	return s.st
 }
 
-// move enters ctx, the host's, applies change to the state and reports what
+// move enters ctx, the host's, applies change to the state and tells what
 // it changed: as a command's when that command handed the host ctx, as the
-// host's otherwise (internal/changetx.EnterHost). change runs with mu held; its error refuses all of it.
+// host's otherwise (internal/changetx.EnterHost). change runs with mu held; its
+// error refuses all of it.
+//
+// What differs is one commit: the DataVersion advances once and the listeners
+// hear one change. CountdownTime goes to the change listeners at once and on the
+// wire through its throttle. The OperationalError event follows when the error
+// changed to one, as matter.js reacts to operationalError$Changed. A server
+// outside the topology has no event log to record in: the state stands and the
+// event is dropped, as alarmbase's SetState drops its Notify.
 func (s *Server) move(ctx context.Context, change func(next *opState) error) error {
 	ctx, origin := changetx.EnterHost(ctx, s)
-	s.mu.Lock()
+	st := s.changes.Lock(&s.mu)
+	defer st.Unlock()
 	prev := s.st
 	next := prev
 	if err := change(&next); err != nil {
-		s.mu.Unlock()
 		return err
 	}
+	value := func(attrID datatype.AttributeID) any { return s.v.value(s.st, attrID) }
+	before := changetx.Snapshot(stateAttributes, value)
 	s.st = next
-	if !equalPtr(prev.countdown, next.countdown) {
+	changed := changetx.Changed(before, value)
+	if len(changed) == 0 {
+		return nil
+	}
+	s.tracker().Bump()
+	st.ChangedValues(ctx, origin, changed)
+	var reported []datatype.AttributeID
+	for _, c := range changed {
+		if c.ID != opdef.AttrCountdownTime {
+			reported = append(reported, c.ID)
+		}
+	}
+	st.ReportFrom(ctx, origin, reported...)
+	if len(reported) != len(changed) {
 		s.countOrigin = origin
+		st.Then(func() { s.quiet.Changed(ctx, prev.countdown == nil, next.countdown == nil) })
 	}
-	s.mu.Unlock()
-	return s.report(ctx, origin, prev, next)
-}
-
-// report tells what differs between prev and next as one commit: the
-// DataVersion advances once and the listeners hear one change of origin.
-// CountdownTime goes to the change listeners at once and on the wire through
-// its throttle. The OperationalError event follows when the error changed to
-// one, as matter.js reacts to operationalError$Changed. A server outside the
-// topology has no event log to record in: the state stands and the event is
-// dropped, as alarmbase's SetState drops its Notify.
-func (s *Server) report(ctx context.Context, origin contract.Origin, prev, next opState) error {
-	var changed []datatype.AttributeID
-	if (prev.phases == nil) != (next.phases == nil) || !slices.Equal(prev.phases, next.phases) {
-		changed = append(changed, opdef.AttrPhaseList)
-	}
-	if !equalPtr(prev.currentPhase, next.currentPhase) {
-		changed = append(changed, opdef.AttrCurrentPhase)
-	}
-	if prev.state != next.state {
-		changed = append(changed, opdef.AttrOperationalState)
-	}
-	if prev.opError != next.opError {
-		changed = append(changed, opdef.AttrOperationalError)
-	}
-	tx := changetx.Begin(ctx, &s.AttributeChanges)
-	if len(changed) > 0 {
-		tx.Before(s, s.bump)
-		tx.NotifyFrom(ctx, origin, changed...)
-	}
-	if !equalPtr(prev.countdown, next.countdown) {
-		tx.Before(s, s.bump)
-		tx.ChangedFrom(ctx, origin, opdef.AttrCountdownTime)
-		tx.After(func() { s.quiet.Changed(ctx, prev.countdown == nil, next.countdown == nil) })
-	}
-	tx.Close()
 	if prev.opError == next.opError || next.opError.ID == ErrorNoError {
 		return nil
 	}
-	if err := s.EmitEvent(ctx, opdef.EventOperationalError, s.v.gen.errorEvent(next.opError)); !errors.Is(err, specserver.ErrNotMounted) {
+	event := s.v.gen.errorEvent(next.opError)
+	if err := s.inst.CheckEvent(opdef.EventOperationalError, event); err != nil {
 		return err
 	}
+	st.Then(func() { _ = s.EmitEvent(ctx, opdef.EventOperationalError, event) }) // checked above; dropped while not mounted
 	return nil
-}
-
-// bump advances the DataVersion once.
-func (s *Server) bump() { s.tracker().Bump() }
-
-// equalPtr compares two nullable values.
-func equalPtr[T comparable](a, b *T) bool {
-	return (a == nil) == (b == nil) && (a == nil || *a == *b)
 }
 
 // clonePtr is a pointer of its own to what p points to; nil for nil.

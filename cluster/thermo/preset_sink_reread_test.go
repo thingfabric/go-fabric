@@ -52,9 +52,9 @@ func TestPresetSinkStoresOnTheReReadState(t *testing.T) {
 			cfg.Sink = sink
 			srv := mustNew(t, cfg)
 			var told []tdef.SetpointChange
-			sink.setpoint = func(attrID datatype.AttributeID, value int16, companions []tdef.SetpointChange) {
+			sink.setpoint = func(ctx context.Context, attrID datatype.AttributeID, value int16, companions []tdef.SetpointChange) {
 				told = append([]tdef.SetpointChange{{AttrID: attrID, Value: value}}, companions...)
-				srv.SetOccupiedCoolingSetpoint(context.Background(), tc.hostCool)
+				srv.SetOccupiedCoolingSetpoint(ctx, tc.hostCool)
 			}
 			within(t, "SetActivePresetRequest", func() {
 				if err := activate(t, srv, []byte{1}); err != nil {

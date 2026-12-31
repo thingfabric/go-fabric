@@ -104,7 +104,7 @@ func (s *ControlServer) SetAttributes(ctx context.Context, patch specserver.Patc
 	}
 	// One set, one commit: the setters collect in tx, told once when the
 	// set closes it.
-	tx := changetx.Begin(ctx, &s.AttributeChanges)
+	tx := changetx.Begin(ctx, &s.changes)
 	defer tx.Close()
 	if setPos {
 		cur.position, cur.setPosition = pos, true

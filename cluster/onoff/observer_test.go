@@ -218,8 +218,9 @@ func TestChangesAreToldInTheOrderStored(t *testing.T) {
 	})
 }
 
-// TestAPeersCommandIsToldBeforeItsAnswer: a peer's command that another
-// goroutine's telling holds up answers once its own change is told.
+// TestAPeersCommandIsToldBeforeItsAnswer: a peer's command whose change another
+// goroutine's telling holds up is settled, as the dispatcher settles it before
+// the answer, once the change is told.
 func TestAPeersCommandIsToldBeforeItsAnswer(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -240,6 +241,7 @@ func TestAPeersCommandIsToldBeforeItsAnswer(t *testing.T) {
 			if _, err := s.MatterInvoke(peer, onoffdef.CmdOff, nil); err != nil {
 				t.Error(err)
 			}
+			s.SettleChanges(peer)
 			answered = true
 		}()
 		synctest.Wait()

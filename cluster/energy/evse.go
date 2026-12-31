@@ -162,12 +162,10 @@ type EvseServer struct {
 	// the server back from it (specserver.AroundStore's rule, server.go).
 	// tx is the operation's [specserver.Tx], opened by lock: every store
 	// the state machine makes under mu goes through it, so the stores keep
-	// mu's order and are told once unlock released mu; events holds the
-	// events the operations raise, emitted after the Tx committed, in the
-	// order they were raised ([eventQueue]).
+	// mu's order and are told once unlock released mu; the events the
+	// operations raise go through it too ([emitIn]).
 	mu       sync.Mutex
 	tx       *specserver.Tx
-	events   eventQueue
 	pending  []EvseChange
 	endpoint datatype.EndpointNumber
 
@@ -298,9 +296,6 @@ func (s *EvseServer) unlock(ctx context.Context) {
 	host := s.host
 	s.mu.Unlock()
 	tx.Commit()
-	// An emit error is logged (eventQueue.emit): the state machine's
-	// events never were an operation's error (every emitLocked is `_ =`).
-	_ = s.events.emit(ctx, s.srv)
 	if host == nil {
 		return
 	}
@@ -793,7 +788,7 @@ func (s *EvseServer) SetFault(ctx context.Context, fault evse.FaultStateEnum) er
 	if !slices.ContainsFunc(evse.FaultStateEnumDef(s.profile).Values, func(v spec.EnumValue) bool { return v.Value == uint64(fault) }) {
 		return demConstraint("FaultState %d", fault)
 	}
-	s.emitFaultLocked(ctx, fault)
+	s.emitFaultLocked(fault)
 	_ = s.setLocked(ctx, evse.AttrFaultState, fault)
 	if fault == evse.FaultStateNoError {
 		return s.faultClearedLocked(ctx)
@@ -812,7 +807,7 @@ func (s *EvseServer) ReportRFID(ctx context.Context, uid []byte) error {
 	ctx = hostcall.Enter(ctx)
 	s.lock(ctx)
 	defer s.unlock(ctx)
-	return s.emitLocked(ctx, evse.EventRfid, evse.RfidEvent{Uid: uid})
+	return s.emitLocked(evse.EventRfid, evse.RfidEvent{Uid: uid})
 }
 
 // SetVehicleID is HwSetVehicleID (EnergyEvseDelegateImpl.cpp:944-978): an
@@ -897,7 +892,7 @@ func (s *EvseServer) evPluggedInLocked(ctx context.Context) {
 		return
 	}
 	s.startSessionLocked(ctx)
-	_ = s.emitLocked(ctx, evse.EventEvConnected, evse.EvConnectedEvent{SessionId: s.sessionIDLocked()})
+	_ = s.emitLocked(evse.EventEvConnected, evse.EvConnectedEvent{SessionId: s.sessionIDLocked()})
 	s.stateBeforeFault = nil // the session before's
 	s.followHardwareLocked(ctx, s.hwState)
 }
@@ -922,7 +917,7 @@ func (s *EvseServer) evNotDetectedLocked(ctx context.Context) {
 	// whether V2X is served or not.
 	discharged := -s.session.dischargedAtStart
 	ev.SessionEnergyDischarged = &discharged
-	_ = s.emitLocked(ctx, evse.EventEvNotDetected, ev)
+	_ = s.emitLocked(evse.EventEvNotDetected, ev)
 	s.followHardwareLocked(ctx, evse.StateNotPluggedIn)
 }
 
@@ -1107,7 +1102,7 @@ func (s *EvseServer) energyTransferStartedLocked(ctx context.Context) {
 	} else {
 		s.exportedAtTransfer = 0
 	}
-	_ = s.emitLocked(ctx, evse.EventEnergyTransferStarted, ev)
+	_ = s.emitLocked(evse.EventEnergyTransferStarted, ev)
 }
 
 // energyTransferStoppedLocked is SendEnergyTransferStoppedEvent
@@ -1123,24 +1118,24 @@ func (s *EvseServer) energyTransferStoppedLocked(ctx context.Context, reason evs
 		discharged := s.exportedAtTransfer - s.meterLocked(ctx, true)
 		ev.EnergyDischarged = &discharged
 	}
-	_ = s.emitLocked(ctx, evse.EventEnergyTransferStopped, ev)
+	_ = s.emitLocked(evse.EventEnergyTransferStopped, ev)
 }
 
 // emitFaultLocked is SendFaultEvent (EnergyEvseDelegateImpl.cpp:1746-1758):
 // SessionID may be null, State is the one before the fault.
-func (s *EvseServer) emitFaultLocked(ctx context.Context, fault evse.FaultStateEnum) {
+func (s *EvseServer) emitFaultLocked(fault evse.FaultStateEnum) {
 	ev := evse.FaultEvent{SessionId: spec.NullOf[uint32](), State: s.State(), FaultStatePreviousState: s.FaultState(), FaultStateCurrentState: fault}
 	if id := s.SessionID(); id != nil {
 		ev.SessionId = spec.ValueOf(*id)
 	}
-	_ = s.emitLocked(ctx, evse.EventFault, ev)
+	_ = s.emitLocked(evse.EventFault, ev)
 }
 
 // emitLocked raises eventID: an event outside EventList is refused now
-// ([specserver.ErrNotEmitted]); any other is emitted once the state lock is
-// released (see mu), under ctx.
-func (s *EvseServer) emitLocked(ctx context.Context, eventID datatype.EventID, data any) error {
-	return s.events.raise(ctx, s.srv, eventID, data)
+// ([specserver.ErrNotEmitted]); any other goes through the operation's Tx and is
+// emitted once the state lock is released (see mu).
+func (s *EvseServer) emitLocked(eventID datatype.EventID, data any) error {
+	return emitIn(s.tx, eventID, data)
 }
 
 // startSessionLocked is EvseSession::StartSession
@@ -1641,6 +1636,9 @@ func (s *EvseServer) MatterDataVersion() datatype.DataVersion { return s.srv.Mat
 func (s *EvseServer) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return s.srv.OnAttributeChange(cb)
 }
+
+// SettleChanges implements [contract.ChangeSettler].
+func (s *EvseServer) SettleChanges(ctx context.Context) { s.srv.SettleChanges(ctx) }
 
 // OnAttributeReport implements [contract.AttributeReportNotifier]: the
 // changes that go on the wire, a quieter attribute's (SessionDuration,

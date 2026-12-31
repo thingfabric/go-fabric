@@ -232,6 +232,9 @@ func TestLevelWithOnOffRunsTheOnOffLogic(t *testing.T) {
 		if st := l.OnOff().Get(t.Context()); st.OnOff || st.OnTime != 0 {
 			t.Errorf("switched off: %+v, want OnTime 0", st)
 		}
+		if want := []string{"OnOff", "Level", "Level", "OnOff"}; !slices.Equal(l.told, want) {
+			t.Errorf("the listeners heard %q, want %q: the level that switches off is told first", l.told, want)
+		}
 		time.Sleep(time.Minute)
 		synctest.Wait()
 		if got := dev.take(); !slices.Equal(got, []string{"Ramp 1 0s true"}) {

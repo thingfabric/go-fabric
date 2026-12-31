@@ -524,7 +524,7 @@ func (v variant) validError(e ErrorID) bool {
 // Server implements [contract.ClusterServer] for OperationalState or
 // RvcOperationalState.
 type Server struct {
-	cluster.AttributeChanges
+	changes cluster.AttributeChanges
 
 	v        variant
 	inst     *specserver.Elements
@@ -545,6 +545,20 @@ type Server struct {
 	endpoint    datatype.EndpointNumber
 	mounted     bool // the endpoint is known ([Server.SetEndpoint])
 }
+
+// OnAttributeChange implements [contract.AttributeChangeNotifier]
+// (cluster.AttributeChanges.OnAttributeChange).
+func (s *Server) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
+	return s.changes.OnAttributeChange(cb)
+}
+
+// OnAttributeReport implements [contract.AttributeReportNotifier].
+func (s *Server) OnAttributeReport(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
+	return s.changes.OnAttributeReport(cb)
+}
+
+// SettleChanges implements [contract.ChangeSettler].
+func (s *Server) SettleChanges(ctx context.Context) { s.changes.SettleChanges(ctx) }
 
 // opState is the state the host moves (state.go). It is a value: a change
 // replaces the slice and the pointers, never what they point to.
@@ -793,7 +807,7 @@ func (s *Server) reportCountdown(ctx context.Context) {
 	s.mu.Lock()
 	origin := s.countOrigin
 	s.mu.Unlock()
-	s.ReportFrom(ctx, origin, opdef.AttrCountdownTime)
+	s.changes.ReportFrom(ctx, origin, opdef.AttrCountdownTime)
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
@@ -826,32 +840,41 @@ func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (a
 	if attrID == opdef.AttrOperationalStateList {
 		return s.v.gen.stateList(s.states), true
 	}
-	st := s.held()
+	if attrID == opdef.AttrCountdownTime && !s.countOn {
+		return nil, false
+	}
+	if !slices.Contains(stateAttributes, attrID) {
+		return nil, false
+	}
+	return s.v.value(s.held(), attrID), true
+}
+
+// stateAttributes are the attributes of [opState].
+var stateAttributes = []datatype.AttributeID{
+	opdef.AttrPhaseList, opdef.AttrCurrentPhase, opdef.AttrCountdownTime, opdef.AttrOperationalState, opdef.AttrOperationalError,
+}
+
+// value is what a read answers for attrID, one of [stateAttributes], in state st.
+func (v variant) value(st opState, attrID datatype.AttributeID) any {
 	switch attrID {
 	case opdef.AttrPhaseList:
-		if st.phases == nil {
-			return nil, true
+		if st.phases != nil {
+			return slices.Clone(st.phases)
 		}
-		return slices.Clone(st.phases), true
 	case opdef.AttrCurrentPhase:
-		if st.currentPhase == nil {
-			return nil, true
+		if st.currentPhase != nil {
+			return *st.currentPhase
 		}
-		return *st.currentPhase, true
 	case opdef.AttrCountdownTime:
-		if !s.countOn {
-			return nil, false
+		if st.countdown != nil {
+			return *st.countdown
 		}
-		if st.countdown == nil {
-			return nil, true
-		}
-		return *st.countdown, true
 	case opdef.AttrOperationalState:
-		return uint8(st.state), true
+		return uint8(st.state)
 	case opdef.AttrOperationalError:
-		return s.v.gen.errorState(st.opError), true
+		return v.gen.errorState(st.opError)
 	}
-	return nil, false
+	return nil
 }
 
 // MatterWrite refuses every write: each attribute is "R V"

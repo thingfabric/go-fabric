@@ -54,7 +54,4 @@ func TestCommodityWireValue(t *testing.T) {
 	if v := commodityWireValue(uint32(7)); v != uint32(7) {
 		t.Errorf("a scalar reads as %#v", v)
 	}
-	if v, ok := commodityRead(nil, false); v != nil || ok {
-		t.Errorf("an absent attribute reads as %v %v", v, ok)
-	}
 }

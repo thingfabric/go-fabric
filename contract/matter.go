@@ -876,8 +876,9 @@ type ChangeNotifier interface {
 // from ([Change], [Origin]) — the session matter.js hands every change
 // observer with the new and the old value
 // (packages/node/src/behavior/state/managed/Datasource.ts:1702-1708);
-// a server that cannot tell reports [OriginUnknown]. The ids are the
-// listener's own.
+// a server that cannot tell reports [OriginUnknown]. It states the values it
+// captured where it stored them, and an attribute without one is unknown to
+// the listener ([Change].Values). The ids are the listener's own.
 //
 // cb takes the context of the change, first — matter.js hands every
 // `ChangedObservable` observer (an attribute's $Changed event) the
@@ -916,16 +917,35 @@ type ChangeNotifier interface {
 // listeners, before any listener runs. Unlike matter.js's, the context
 // is never nil.
 //
-// From inside cb, do not send a command to the server that tells it: Thermostat,
-// the alarm and mode clusters, DoorLock, ClosureControl, ServiceArea,
-// IcdManagement, Groupcast, LevelControl with transitions and ColorControl tell
-// while they hold the queue the command would wait for, and it never returns;
-// send it from a goroutine of its own. OnOff takes one.
+// From inside cb, do not send a command to an alarm cluster, DoorLock, Groupcast
+// or a valve whose device reports from inside its port when that server tells the
+// change: it holds the queue the command would wait for, which never returns.
+// The same holds for DeviceEnergyManagement, WaterHeaterManagement,
+// MicrowaveOvenControl and the media and camera clusters when the host calls a
+// setter from inside the port of their command. Send it from a goroutine of its
+// own. The other servers of the module take one.
 //
 // Returns a closure that ends the subscription; further calls of it do
 // nothing.
 type AttributeChangeNotifier interface {
 	OnAttributeChange(cb func(ctx context.Context, change Change)) (unsubscribe func())
+}
+
+// ChangeSettler is the optional capability of an [AttributeChangeNotifier] that
+// tells its changes in the order it stored them, on the goroutine that made one
+// or on another that is telling already. SettleChanges returns when every change
+// made before the call was told, and what telling it added, such as the report
+// of a value that is not reported at every step; or when ctx ended.
+//
+// The dispatcher calls it for a peer's write and invoke, once the server
+// returned and before the response leaves, holding no lock: what the request
+// changed is then in the report and in the data version before the peer knows
+// that the request is done. It passes a ctx that ends soon and may call again,
+// so that a listener that blocks holds a peer up for a bounded time. A server
+// that wraps another one forwards it. Nothing a listener runs in calls it,
+// because it would wait for itself.
+type ChangeSettler interface {
+	SettleChanges(ctx context.Context)
 }
 
 // AttributeReportNotifier is the optional capability of an

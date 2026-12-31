@@ -24,8 +24,8 @@ func (commitKey) ModuleRequestKey() {}
 
 // writeCommit is one controller write's commit window on a server and
 // its change list: the attributes a Set changed while the write's veto and
-// Sink ran, and the notifications of every store inside the window, told
-// once the window is released. Its stores advance no version on their own;
+// Sink ran, and the change of every store inside the window, queued where it
+// was stored and withheld until the window is released. Its stores advance no version on their own;
 // the write's own store advances it once, as matter.js advances a
 // datasource's version once per transaction for every field it noted
 // (Datasource.ts:1672-1673, :1692-1700 at 2fc8945be) and hands the whole
@@ -66,36 +66,11 @@ type writeCommit struct {
 	parent, child *writeCommit
 	waiting       *Server
 	closed        bool
-	// changed and notifies are guarded by the server's mu while the
-	// commit is open (Server.commit), the owner's alone after.
-	changed  []datatype.AttributeID
-	notifies []func()
-	// to takes the notifications, nil tells them ([Server.write]).
-	to *changetx.Telling
-}
-
-// handOver gives c's notifications to its Telling, whose lock the caller holds.
-func (c *writeCommit) handOver() {
-	for _, notify := range c.notifies {
-		c.to.Add(notify)
-	}
-	c.notifies = nil
-}
-
-// settleWindow is leaveWindow for the write that opened c. With a
-// [changetx.Telling] what c still collected — a refused write's Sets, or a
-// panicking one's — advances the version once and is handed over in the hold
-// of its lock that ends the collection.
-func (s *Server) settleWindow(c *writeCommit) {
-	if c.to != nil {
-		c.to.Lock.Lock()
-		defer c.to.Lock.Unlock()
-	}
-	s.leaveWindow(c)
-	if c.to != nil && len(c.notifies) > 0 {
-		s.bump()
-		c.handOver()
-	}
+	// changed is guarded by the server's mu while the commit is open
+	// (Server.commit), the owner's alone after.
+	changed []datatype.AttributeID
+	// entries withholds the changes until the owner releases them.
+	entries *changetx.Tx
 }
 
 // windowGraph guards every server's holder and free and every commit's
@@ -111,7 +86,8 @@ var errWriteCycle = errors.New("specserver: write conflict: the write waits for 
 // ctx: joined is true, with the open commit, when ctx's chain carries it;
 // otherwise the write waits until the window is free and opens its own
 // commit c. The wait ends with ctx's error, and is refused with
-// [errWriteCycle] when it would close a cycle.
+// [errWriteCycle] when it would close a cycle. c takes
+// what other goroutines store from the moment s has it.
 func (s *Server) enterWindow(ctx context.Context) (c *writeCommit, joined bool, err error) {
 	inner, _ := ctx.Value(commitKey{}).(*writeCommit)
 	windowGraph.Lock()
@@ -152,7 +128,7 @@ func (s *Server) enterWindow(ctx context.Context) (c *writeCommit, joined bool, 
 			parent.waiting = nil
 		}
 	}
-	c = &writeCommit{server: s, parent: parent}
+	c = &writeCommit{server: s, parent: parent, entries: changetx.Withhold(&s.changes)}
 	s.holder, s.free = c, make(chan struct{})
 	if parent != nil {
 		parent.child = c

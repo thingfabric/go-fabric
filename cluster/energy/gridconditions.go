@@ -47,10 +47,9 @@ type GridConditionsServer struct {
 	// mu guards endpoint and orders CurrentConditions' stores and their
 	// events. Nothing is told under it, so an observer or an event hook may
 	// call the server back: the store goes through a [specserver.Tx]
-	// committed after mu is released, and CurrentConditionsChanged is
-	// raised into events, emitted after mu is released in the order raised.
+	// committed after mu is released, and CurrentConditionsChanged
+	// goes through it too ([emitIn]).
 	mu       sync.Mutex
-	events   eventQueue
 	endpoint datatype.EndpointNumber
 }
 
@@ -77,7 +76,7 @@ func NewElectricalGridConditions(cfg GridConditionsConfig) (*GridConditionsServe
 		egc.AttrCurrentConditions:        nil,
 	}
 	if cfg.Features&egc.FeatureForecasting != 0 {
-		initial[egc.AttrForecastConditions] = []egc.ElectricalGridConditionsStruct{}
+		initial[egc.AttrForecastConditions] = spec.List[egc.ElectricalGridConditionsStruct]{}
 	}
 	srv, err := specserver.New(egc.Definition(cfg.Version),
 		specserver.Selection{Features: uint32(cfg.Features), Events: []datatype.EventID{egc.EventCurrentConditionsChanged}},
@@ -135,7 +134,7 @@ func (s *GridConditionsServer) SetCurrentConditions(ctx context.Context, c *egc.
 
 // setCurrentConditions is [GridConditionsServer.SetCurrentConditions] as a
 // part of the host set tx collects; nil outside one.
-func (s *GridConditionsServer) setCurrentConditions(ctx context.Context, tx *specserver.Tx, c *egc.ElectricalGridConditionsStruct) (err error) {
+func (s *GridConditionsServer) setCurrentConditions(ctx context.Context, tx *specserver.Tx, c *egc.ElectricalGridConditionsStruct) error {
 	event := egc.CurrentConditionsChangedEvent{CurrentConditions: spec.NullOf[egc.ElectricalGridConditionsStruct]()}
 	var stored any
 	if c != nil {
@@ -146,23 +145,19 @@ func (s *GridConditionsServer) setCurrentConditions(ctx context.Context, tx *spe
 		event.CurrentConditions = spec.ValueOf(*c)
 	}
 	// Nothing is told under mu (reentry): the stores go through tx, and
-	// the event is raised into events ([eventQueue]). The call's own tx is
-	// committed after mu is released and the event emitted after it, an
-	// emit error the call's; a caller's tx — the host set SetAttributes
-	// collects — is committed by that caller, which emits after it.
+	// so does the event ([emitIn]). The call's own tx is committed after mu
+	// is released; a caller's — the host set SetAttributes collects — by that
+	// caller.
 	if tx == nil {
 		tx = s.srv.Begin(ctx)
-		defer func() {
-			tx.Commit()
-			err = errors.Join(err, s.events.emit(ctx, s.srv))
-		}()
+		defer tx.Commit()
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.set(ctx, tx, egc.AttrCurrentConditions, stored); err != nil {
 		return err
 	}
-	return s.events.raise(ctx, s.srv, egc.EventCurrentConditionsChanged, event)
+	return emitIn(tx, egc.EventCurrentConditionsChanged, event)
 }
 
 // SetForecastConditions records ForecastConditions, FORE only
@@ -216,10 +211,12 @@ func (s *GridConditionsServer) OnAttributeChange(cb func(ctx context.Context, ch
 	return s.srv.OnAttributeChange(cb)
 }
 
-// MatterRead resolves an attribute; a list as its generated list
-// (commodityWireValue).
+// SettleChanges implements [contract.ChangeSettler].
+func (s *GridConditionsServer) SettleChanges(ctx context.Context) { s.srv.SettleChanges(ctx) }
+
+// MatterRead resolves an attribute.
 func (s *GridConditionsServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	return commodityRead(s.srv.MatterRead(ctx, attrID))
+	return s.srv.MatterRead(ctx, attrID)
 }
 
 // MatterWrite stores a LocalGenerationAvailable write the definition
@@ -238,7 +235,7 @@ func (s *GridConditionsServer) MatterInvoke(ctx context.Context, cmdID datatype.
 // set stores v for attrID as the host's, as a part of the host set tx
 // collects; nil outside one.
 func (s *GridConditionsServer) set(ctx context.Context, tx *specserver.Tx, attrID datatype.AttributeID, v any) error {
-	return setIn(ctx, s.srv, tx, contract.OriginHostSet, attrs(map[datatype.AttributeID]any{attrID: v}))
+	return setIn(ctx, s.srv, tx, contract.OriginHostSet, wireValues(map[datatype.AttributeID]any{attrID: v}))
 }
 
 // MatterStart implements [contract.Lifecycle]: it starts the

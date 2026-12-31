@@ -42,10 +42,11 @@ import (
 // logs it and still answers Success, as matter.js does. matter.js has no
 // such rollback (BD-Matter-ColorControl-SceneRecallRollback).
 func (s *ColorControlServer) MatterApplySceneValues(ctx context.Context, values map[datatype.AttributeID]uint64, transitionMs uint32) error {
-	if err := s.lockCommands(ctx); err != nil {
+	done, err := s.command(ctx)
+	if err != nil {
 		return err
 	}
-	defer s.cmd.Unlock()
+	defer done()
 	s.mu.Lock()
 	prev, gen := s.st, s.setGen
 	s.mu.Unlock()

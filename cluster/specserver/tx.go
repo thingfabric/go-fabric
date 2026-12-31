@@ -15,16 +15,20 @@ import (
 // Tx is one host set on a [Server]: the changes its [Tx.SetAttributes],
 // [Tx.MarkChanged] and [Tx.MarkQuietChanged] make are stored at once and
 // told when [Tx.Commit] closes it — the data version advanced once,
-// before any listener is told, then one [contract.Change] per origin to
-// the change listeners, ascending, then one to the report listeners. A
+// before any listener is told, then, in the order of the stores, one
+// [contract.Change] for what one origin stored in a row, to the change
+// listeners and then to the report listeners. A
 // server built on a Server applies a host set that touches several
 // attributes, or several setters, through one Tx, so the set is one
 // change and one data-version advance, whichever package the server
 // lives in.
 //
-// The Tx collects only what is made through it: a change the server makes
+// The Tx collects only what is made through it. A change the server makes
 // meanwhile from anywhere else — a command, a timer, a controller's write,
-// another goroutine's Set — is told at once, as without a Tx. A change
+// another goroutine's Set — is stored at once, is its own change, and is told in
+// the place of its store: behind what the Tx stored before it, so not before the
+// Tx is committed. What the Tx stores after such a change is then a further
+// change of the Tx. A change
 // made through the Tx while a controller write's commit is open on the
 // server joins that commit instead, as a [Server.SetAttributesFrom] there
 // does: the write advances the version and tells it once it left its
@@ -34,7 +38,7 @@ import (
 // listener, the write's included.
 //
 // A Tx is used by the call that began it, and committed once; after
-// [Tx.Commit] every change made through it is told at once.
+// [Tx.Commit] every change made through it is told as one made without it.
 type Tx struct {
 	s   *Server
 	ctx context.Context

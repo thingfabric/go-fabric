@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2021-2025 Project CHIP Authors, Apache-2.0.
 
 package core_test
 
@@ -607,5 +607,45 @@ func TestGencommTerms_FailedImmediateCommitLeavesNoAcceptance(t *testing.T) {
 	st.mu.Unlock()
 	if stored != "1:1" {
 		t.Fatalf("the retry stored %q, want \"1:1\"", stored)
+	}
+}
+
+// TestGencommTerms_ToldWhenMoved: a change of the terms names the attributes that
+// moved and no other, as connectedhomeip marks each on its own
+// (GeneralCommissioningCluster.cpp:95-118 at 043d5633,
+// NotifyTermsAndConditionsAttributeChangeIfRequired), and an expiry that finds
+// the committed terms, because the window went back to them, tells nothing and
+// keeps the DataVersion.
+func TestGencommTerms_ToldWhenMoved(t *testing.T) {
+	t.Parallel()
+	gc := newTermsGencomm(t, newSettingsFake(), nil)
+	ctx := caseCtx()
+	if code := setTerms(ctx, t, gc, 1, 1); code != gencommdef.CommissioningErrorOk {
+		t.Fatalf("acceptance: %d", code)
+	}
+	armFailSafe(ctx, t, gc, 60)
+	var told [][]datatype.AttributeID
+	gc.OnAttributeChange(func(_ context.Context, c contract.Change) { told = append(told, c.Attributes) })
+	for _, step := range []struct {
+		version, acks uint16
+		want          []datatype.AttributeID
+	}{
+		{1, 3, []datatype.AttributeID{gencommdef.AttrTcAcknowledgements}},
+		{2, 3, []datatype.AttributeID{gencommdef.AttrTcAcceptedVersion}},
+		{1, 1, []datatype.AttributeID{gencommdef.AttrTcAcceptedVersion, gencommdef.AttrTcAcknowledgements}},
+	} {
+		told = nil
+		if code := setTerms(ctx, t, gc, step.version, step.acks); code != gencommdef.CommissioningErrorOk {
+			t.Fatalf("terms %d, %d: %d", step.version, step.acks, code)
+		}
+		if len(told) != 1 || !slices.Equal(told[0], step.want) {
+			t.Errorf("terms %d, %d: told %v, want one change of %v", step.version, step.acks, told, step.want)
+		}
+	}
+	told = nil
+	version := gc.MatterDataVersion()
+	gc.Ctl().ExpireFailSafe(ctx)
+	if got := gc.MatterDataVersion(); got != version || len(told) != 0 {
+		t.Errorf("the expiry with the committed terms advanced the DataVersion by %d and told %v, want neither", got-version, told)
 	}
 }

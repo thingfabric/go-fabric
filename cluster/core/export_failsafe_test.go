@@ -304,7 +304,7 @@ func (o *OperationalCredentials) CommitFailSafe(ctx context.Context, complete fu
 }
 
 func (o *OperationalCredentials) OnFailSafeExpiry(ctx context.Context, fabricIndex datatype.FabricIndex) {
-	o.onFailSafeExpiry(ctx, fabricIndex)
+	o.onFailSafeExpiry(ctx, fabricIndex)()
 }
 
 func (o *OperationalCredentials) ClearPendingState() {

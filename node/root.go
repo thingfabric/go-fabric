@@ -976,7 +976,8 @@ func (r *failSafeRole) FailSafeCommit(ctx context.Context, complete func(commit 
 }
 
 // FailSafeExpired implements [mattercore.FailSafeContext]:
-// OperationalCredentials' rollback, then the participants.
+// OperationalCredentials' rollback, with which the PASE sessions close, then the
+// participants.
 func (r *failSafeRole) FailSafeExpired(ctx context.Context, e mattercore.FailSafeExpiry) {
 	fi := expiredFabric(e)
 	if !r.without.has(failSafeHookExpiry) {

@@ -129,6 +129,9 @@ func TestHostCannotReplaceTheFacadesFailSafe(t *testing.T) {
 			if m.Name == "AttachCommissioningSessions" || m.Name == "AttachWindowController" {
 				continue // attached once (contract.ErrCommissioningSessionsAttached, mattercore.ErrWindowControllerAttached)
 			}
+			if m.Name == "SettleChanges" {
+				continue // waits for the listeners, sets nothing: its context is no hook
+			}
 			for i := 1; i < m.Type.NumIn(); i++ {
 				if k := m.Type.In(i).Kind(); k == reflect.Func || k == reflect.Interface {
 					t.Errorf("%s.%s takes a %s: a setter that replaces a hook", typ.Elem().Name(), m.Name, m.Type.In(i))

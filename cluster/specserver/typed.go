@@ -173,16 +173,17 @@ func StateOf[S any, P interface {
 	return st
 }
 
-// stateWith reads S from srv with value in place of attrID's.
+// stateWith reads S from srv with the values stated has in place of the
+// server's.
 func stateWith[S any, P interface {
 	*S
 	spec.StateReader
-}](ctx context.Context, srv contract.ClusterServer, attrID datatype.AttributeID, value any) S {
+}](ctx context.Context, srv contract.ClusterServer, stated func(datatype.AttributeID) (any, bool)) S {
 	var st S
 	read := localRead(ctx, srv)
 	P(&st).FromAttributeValues(func(id datatype.AttributeID) (any, bool) {
-		if id == attrID {
-			return value, true
+		if v, ok := stated(id); ok {
+			return v, true
 		}
 		return read(id)
 	})
@@ -202,12 +203,21 @@ func localRead(ctx context.Context, srv contract.ClusterServer) func(datatype.At
 }
 
 // OnChanged calls fn with the State S of srv and the change after every
-// change srv reports, on the goroutine that made it and before the
-// operation that made it returns: through its
+// change srv reports, one at a time and in the order srv stored them, on the
+// goroutine that made the change or on the one that is telling an earlier
+// change of srv already. So a change is told before the operation that made it
+// returns, unless another goroutine is telling then, or fn itself made it: that
+// one is told when fn and the listeners after it returned. A peer's write or
+// command is answered only when its changes were told. The changes come through its
 // [contract.AttributeChangeNotifier] as it reports it, or through its
 // [contract.ChangeNotifier] with every attribute it reports and
 // [contract.OriginUnknown] — the switch of device.Device.OnChanged. It returns the unsubscribe function; a server
 // that notifies nothing never calls fn.
+//
+// A field of the state whose attribute has an entry in change.Values is the
+// change's own; every other field is read when fn is called, and may be of a
+// later change. Attributes one act stored together therefore arrive together,
+// whatever is stored while fn waits to run.
 //
 // fn takes the context of the change, first, as [Changes] hands it on —
 // matter.js hands every `ChangedObservable` observer (an attribute's $Changed
@@ -224,7 +234,7 @@ func OnChanged[S any, P interface {
 	if fn == nil {
 		return func() {}
 	}
-	return Changes(srv, func(ctx context.Context, c contract.Change) { fn(ctx, StateOf[S, P](ctx, srv), c) })
+	return Changes(srv, func(ctx context.Context, c contract.Change) { fn(ctx, stateWith[S, P](ctx, srv, c.Value), c) })
 }
 
 // Changes calls fn with every change srv reports, inline: through its
@@ -256,7 +266,7 @@ func Changes(srv contract.ClusterServer, fn func(ctx context.Context, change con
 }
 
 // OnChangedAsync is [OnChanged] with fn queued on w's queue: the state
-// is read and the change taken when the server reports it, and fn runs
+// is built and the change taken when the server reports it, and fn runs
 // later, one call after the other, on the queue's goroutine. A wrapper
 // without a queue ([NewWrapper]) delivers nothing — as a device that is
 // not added delivers nothing (by_design
@@ -305,7 +315,8 @@ func OnWrite[S any, P interface {
 		return nil
 	}
 	setter.SetBeforeWrite(func(ctx context.Context, attrID datatype.AttributeID, value any) error {
-		return fn(ctx, stateWith[S, P](ctx, srv, attrID, value), attrID)
+		next := stateWith[S, P](ctx, srv, func(id datatype.AttributeID) (any, bool) { return value, id == attrID })
+		return fn(ctx, next, attrID)
 	})
 	return nil
 }

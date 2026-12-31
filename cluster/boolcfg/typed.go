@@ -57,7 +57,7 @@ func (s *Server) SetAttributes(ctx context.Context, patch specserver.Patch) erro
 		}
 		checked[id] = v
 	}
-	return s.change(ctx, func() error {
+	return s.change(func() error {
 		held := s.stateLocked()
 		next := held
 		next.FromAttributeValues(func(id datatype.AttributeID) (any, bool) {

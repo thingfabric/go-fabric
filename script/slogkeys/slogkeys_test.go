@@ -142,7 +142,7 @@ var areaKeys = []string{
 	// controller/commissioner: the reconnect probe's report of the device's
 	// network state.
 	"connect_error", "connected", "network", "network_name", "networking_status", "partition_id",
-	"valid_mapping", "value", "value_type", "vendor_id", "version",
+	"valid_mapping", "value", "value_type", "values", "vendor_id", "version",
 	"violation", "what", "with_paths",
 	// cluster/core: the id of a message of the Messages cluster.
 	"cluster_message_id",
