@@ -5,6 +5,7 @@ package changetx
 
 import (
 	"cmp"
+	"reflect"
 	"slices"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -93,6 +94,33 @@ func Change(origin contract.Origin, values []contract.AttributeValue, unstated [
 		slices.Sort(ids)
 	}
 	return contract.Change{Attributes: ids, Origin: origin, Values: values}
+}
+
+// Snapshot are the values value answers for ids, in their order: what a server
+// takes before a store, in the hold of it, for [Changed] to compare with. ids
+// are attributes stored under the lock of that hold, and value is the function
+// a read answers them with.
+func Snapshot(ids []datatype.AttributeID, value func(datatype.AttributeID) any) []contract.AttributeValue {
+	values := make([]contract.AttributeValue, len(ids))
+	for i, id := range ids {
+		values[i] = contract.AttributeValue{ID: id, New: value(id)}
+	}
+	return values
+}
+
+// Changed are the attributes of before, a [Snapshot], whose value is another
+// one now, from the value before to the present one. The caller has held the
+// lock since it took before. Values are compared by what they hold, so a list,
+// an octet string or a pointer made anew on each read is no change by itself;
+// one the server edits in place is, only if value answers a copy.
+func Changed(before []contract.AttributeValue, value func(datatype.AttributeID) any) []contract.AttributeValue {
+	var changed []contract.AttributeValue
+	for _, b := range before {
+		if v := value(b.ID); !reflect.DeepEqual(v, b.New) {
+			changed = append(changed, contract.AttributeValue{ID: b.ID, New: v, Old: b.New, HasOld: true})
+		}
+	}
+	return changed
 }
 
 // ascending reports whether values are in the order of their ids, each once.

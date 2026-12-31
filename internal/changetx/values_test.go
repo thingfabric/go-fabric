@@ -6,6 +6,7 @@ package changetx_test
 import (
 	"context"
 	"reflect"
+	"slices"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster"
@@ -94,5 +95,26 @@ func TestCloseStatesEachOrigin(t *testing.T) {
 		{Attributes: []datatype.AttributeID{2}, Origin: contract.OriginCommand},
 	}; !reflect.DeepEqual(reports, want) {
 		t.Errorf("reported %s, want %s", paritytest.Show(reports...), paritytest.Show(want...))
+	}
+}
+
+func TestChangedComparesWhatValuesHold(t *testing.T) {
+	state := map[datatype.AttributeID]any{1: []uint8{1}, 2: uint16(5), 3: nil, 4: []uint8{7}}
+	value := func(id datatype.AttributeID) any {
+		if list, ok := state[id].([]uint8); ok {
+			return slices.Clone(list)
+		}
+		return state[id]
+	}
+	before := changetx.Snapshot([]datatype.AttributeID{1, 2, 3, 4}, value)
+	state[2], state[3] = uint16(6), uint16(1)
+	state[4].([]uint8)[0] = 8
+	want := []contract.AttributeValue{
+		{ID: 2, New: uint16(6), Old: uint16(5), HasOld: true},
+		{ID: 3, New: uint16(1), Old: nil, HasOld: true},
+		{ID: 4, New: []uint8{8}, Old: []uint8{7}, HasOld: true},
+	}
+	if got := changetx.Changed(before, value); !reflect.DeepEqual(got, want) {
+		t.Errorf("Changed = %#v, want %#v", got, want)
 	}
 }

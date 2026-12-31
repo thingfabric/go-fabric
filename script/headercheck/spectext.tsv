@@ -1673,7 +1673,7 @@ cluster/cover/windowcovering_mover_parity_matterjs_test.go	3945f02f2acf	0
 cluster/cover/windowcovering_parity_matterjs_test.go	7ebd19c0df89	0
 cluster/cover/windowcovering_parity_test.go	6763ba6efa35	0
 cluster/cover/windowcovering_payload_shapes_test.go	7a1fd8edb4fb	0
-cluster/cover/windowcovering_server.go	460390527f52	0
+cluster/cover/windowcovering_server.go	69014417fa14	0
 cluster/cover/windowcovering_spec_parity_matterjs_test.go	d49da8c0f195	0
 cluster/cover/windowcovering_tilt_parity_matterjs_test.go	16d9886d7804	0
 cluster/cover/windowcovering_travel_test.go	35e5a69f6c8f	0
@@ -4838,8 +4838,8 @@ internal/changetx/origin_test.go	5509378081e4	0
 internal/changetx/seam.go	da167e87af5d	0
 internal/changetx/tx.go	b7277fd94b69	0
 internal/changetx/tx_test.go	a37a92bdc079	0
-internal/changetx/values.go	2b643891c1ca	0
-internal/changetx/values_test.go	3dfedb508ac3	0
+internal/changetx/values.go	35447753a6d9	0
+internal/changetx/values_test.go	0d830f3a0698	0
 internal/chipdm/acknowledged.go	3deead995f55	0
 internal/chipdm/chipxml.go	98b794c5c7b7	0
 internal/chipdm/chipxml_test.go	913ed0192974	0

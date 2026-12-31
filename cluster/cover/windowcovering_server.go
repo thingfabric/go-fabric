@@ -48,6 +48,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
@@ -741,25 +742,20 @@ func (s *WindowCoveringServer) MatterInvoke(ctx context.Context, cmdID datatype.
 // answers for them, ascending: what [WindowCoveringServer.changedLocked]
 // compares the state with after a store. Caller holds s.mu.
 func (s *WindowCoveringServer) valuesLocked() []contract.AttributeValue {
-	values := make([]contract.AttributeValue, len(s.changeable))
-	for i, id := range s.changeable {
-		values[i].ID = id
-		values[i].New, _ = s.valueLocked(id)
-	}
-	return values
+	return changetx.Snapshot(s.changeable, s.presentLocked)
 }
 
 // changedLocked are the attributes whose value is another one than in before,
 // from that value to the present one: the stored ones and the derived ones that
 // followed them. Caller holds s.mu since it took before.
 func (s *WindowCoveringServer) changedLocked(before []contract.AttributeValue) []contract.AttributeValue {
-	var changed []contract.AttributeValue
-	for _, b := range before {
-		if v, _ := s.valueLocked(b.ID); v != b.New {
-			changed = append(changed, contract.AttributeValue{ID: b.ID, New: v, Old: b.New, HasOld: true})
-		}
-	}
-	return changed
+	return changetx.Changed(before, s.presentLocked)
+}
+
+// presentLocked is the value MatterRead answers for id. Caller holds s.mu.
+func (s *WindowCoveringServer) presentLocked(id datatype.AttributeID) any {
+	v, _ := s.valueLocked(id)
+	return v
 }
 
 // simulateLocked is a command without a [Mover]: the server moves the
