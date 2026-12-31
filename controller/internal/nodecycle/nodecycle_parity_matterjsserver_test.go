@@ -4,11 +4,13 @@
 package nodecycle
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"log/slog"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -280,5 +282,56 @@ func TestCycleClose(t *testing.T) {
 			t.Error("a closed cycle took a node")
 		}
 		p.after(time.Hour, 1)
+	})
+}
+
+// TestCycleGoesOnWithoutAnOverdueNode: work on a node that does not end by itself
+// is ended after NodeLimit, and the others are processed, in this cycle and in the
+// next; the cycle's end is not taken for it.
+func TestCycleGoesOnWithoutAnOverdueNode(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		var log bytes.Buffer
+		var p *processor
+		p = newProcessor(t, func(c *Config) {
+			c.Logger = slog.New(slog.NewTextHandler(&log, nil))
+			c.Process = func(ctx context.Context, id string) {
+				p.process(ctx, id)
+				if id == "1" {
+					<-ctx.Done()
+				}
+			}
+		})
+		p.Register(1)
+		p.Register(2)
+		p.after(pastCycleDelay, 1)
+		p.after(NodeLimit-2*time.Second, 1)
+		p.after(pastNodeDelay+time.Second, 1, 2)
+		p.after(pastCycleDelay, 1, 2, 1)
+		p.closes()
+		if n := strings.Count(log.String(), "node_overdue"); n != 1 {
+			t.Errorf("%d overdue nodes logged, want the first cycle's:\n%s", n, log.String())
+		}
+	})
+}
+
+// TestDeferredNodeHoldsOnlyItself: a deferred node whose work goes on is not
+// processed a second time, and keeps no other deferred node from its next turn.
+func TestDeferredNodeHoldsOnlyItself(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		var p *processor
+		p = newProcessor(t, func(c *Config) {
+			c.Process = func(ctx context.Context, id string) {
+				p.process(ctx, id)
+				if id == "11" {
+					<-ctx.Done()
+				}
+			}
+		})
+		p.Register(11)
+		p.Register(12)
+		p.after(pastCycleDelay, 11, 12)
+		p.after(pastCycleDelay+2*NodeLimit, append([]int{11}, slices.Repeat([]int{12}, 12)...)...)
 	})
 }
