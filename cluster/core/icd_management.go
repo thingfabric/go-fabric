@@ -758,7 +758,7 @@ func (s *ICDManagement) updateOperatingModeLocked() []contract.AttributeValue {
 // tellLocked brings the operating mode along and queues it with clients, the
 // change of RegisteredClients, as one change in the hold st of mu, with one
 // advance of the DataVersion; a mode that moved is advertised behind it
-// (IcdManagementServer.ts:276, :518-523).
+// ([ICDManagement.operatingModeMoved]).
 func (s *ICDManagement) tellLocked(ctx context.Context, st *cluster.Storing, clients []contract.AttributeValue) {
 	mode := s.updateOperatingModeLocked()
 	if changed := slices.Concat(clients, mode); len(changed) > 0 {
@@ -770,8 +770,8 @@ func (s *ICDManagement) tellLocked(ctx context.Context, st *cluster.Storing, cli
 	}
 }
 
-// operatingModeMoved tells the node to advertise the new mode. Called
-// without the lock.
+// operatingModeMoved tells the node to advertise the changed OperatingMode
+// (IcdManagementServer.ts:276, :518-523). Called without the lock.
 func (s *ICDManagement) operatingModeMoved(ctx context.Context) {
 	s.mu.Lock()
 	fn := s.onModeChanged
