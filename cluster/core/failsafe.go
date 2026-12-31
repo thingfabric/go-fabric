@@ -447,16 +447,16 @@ func (g *GeneralCommissioning) endFailSafeLocked(ctx context.Context, e failSafe
 	st := g.changes.Locked(&g.mu)
 	terms, breadcrumb := changetx.Snapshot(gencommTCAttrs, g.valueLocked), g.breadcrumb
 	breadcrumbReset := g.setBreadcrumbLocked(0)
-	termsReverted := false
 	if e.kind == failSafeCommitted {
 		g.keepTermsLocked()
 	} else {
-		termsReverted = g.revertTermsLocked()
+		g.revertTermsLocked()
 	}
-	if breadcrumbReset || termsReverted {
+	reverted := changetx.Changed(terms, g.valueLocked)
+	if breadcrumbReset || len(reverted) > 0 {
 		g.dataVersion.Bump()
 	}
-	st.NotifyValues(ctx, contract.OriginUnknown, changetx.Changed(terms, g.valueLocked))
+	st.NotifyValues(ctx, contract.OriginUnknown, reverted)
 	if breadcrumbReset && !e.silentBreadcrumb {
 		st.NotifyValues(ctx, contract.OriginUnknown, []contract.AttributeValue{{ID: gencommAttrBreadcrumb, New: uint64(0), Old: breadcrumb, HasOld: true}})
 	}

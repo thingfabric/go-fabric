@@ -250,16 +250,11 @@ func (g *GeneralCommissioning) persistTermsLocked(ctx context.Context, acc *term
 
 // revertTermsLocked drops a tentative acceptance the expired fail-safe
 // window set (RevertAcceptance DefaultTermsAndConditionsProvider.cpp:243-246; only after a
-// SetTCAcknowledgements of that window, GeneralCommissioningCluster.cpp:149-157). It reports whether the
-// attributes moved.
-func (g *GeneralCommissioning) revertTermsLocked() bool {
-	touched := g.tcTouched
-	g.tcTouched = false
-	if !touched || g.tcTemporal == nil {
-		return false
+// SetTCAcknowledgements of that window, GeneralCommissioningCluster.cpp:149-157).
+func (g *GeneralCommissioning) revertTermsLocked() {
+	if g.tcTouched {
+		g.tcTemporal, g.tcTouched = nil, false
 	}
-	g.tcTemporal = nil
-	return true
 }
 
 // keepTermsLocked puts a tentative acceptance the window's
