@@ -33,13 +33,18 @@ type ClusterMatch struct {
 // 2fc8945be). A cluster the schema does not classify, such as a
 // manufacturer's own, is matched and not proposed: this module's choice.
 func MatchClusters(version *schema.VersionProfile, clients, servers []datatype.ClusterID) []ClusterMatch {
+	served := make(map[datatype.ClusterID]struct{}, len(servers))
+	for _, c := range servers {
+		served[c] = struct{}{}
+	}
 	var ids []datatype.ClusterID
 	for _, c := range clients {
-		if slices.Contains(servers, c) && !slices.Contains(ids, c) {
+		if has(served, c) {
 			ids = append(ids, c)
 		}
 	}
 	slices.Sort(ids)
+	ids = slices.Compact(ids)
 	out := make([]ClusterMatch, 0, len(ids))
 	for _, c := range ids {
 		class, _ := version.ClusterClassification(c)
