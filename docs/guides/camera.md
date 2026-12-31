@@ -631,7 +631,7 @@ sess, err := svc.StartStream(ctx, camera.StartRequest{
 })
 for sig := range sess.Signals() { /* Answer, ICECandidates, End */ }
 _, _ = sess.Stop()
-_ = svc.Release(ctx, owner) // when the owner goes: ends what it still holds
+_ = svc.Release(ctx, owner) // when the owner goes: ends what it still holds; what the camera refuses is tried again
 ```
 
 Two values of a new video stream are the module's where the request states

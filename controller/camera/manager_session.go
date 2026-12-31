@@ -417,19 +417,34 @@ func (m *manager) shutdown(ctx context.Context, untracked func(ctx context.Conte
 // releaseUntracked ends the sessions the registry does not hold, as
 // release does.
 func (m *manager) releaseUntracked(ctx context.Context, sessions []sessionKey) error {
-	return m.release(ctx, sessions, nil)
+	ends := make([]releasedSession, len(sessions))
+	for i, k := range sessions {
+		ends[i].sessionKey = k
+	}
+	return m.release(ctx, ends, nil)
+}
+
+// releasedSession is a session a release ends; life is nil for one the registry
+// does not hold.
+type releasedSession struct {
+	sessionKey
+	life *lifecycle
 }
 
 // releaseSessions ends what a gone owner, or the whole service, leaves behind,
-// and returns once it is ended or the cleanup budget is spent.
+// and returns once it is ended or the cleanup budget is spent. A session whose
+// end failed stays in the registry, so a second release or a stop by its id
+// reaches it, and the leftover sweep ends it after one of the camera's next
+// reports: no owner is left who would. The source leaves such a session to a
+// later pass alone. BD-matterjs-server-Camera-SessionWatch.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:2380-2404
 // at 9df552b.
 func (m *manager) releaseSessions(ctx context.Context, matches func(sessionScope) bool) error {
 	claimed := m.sessions.claim(matches)
-	sessions := make([]sessionKey, len(claimed.tracked))
+	sessions := make([]releasedSession, len(claimed.tracked))
 	for i, s := range claimed.tracked {
-		sessions[i] = s.key()
+		sessions[i] = releasedSession{s.key(), s}
 	}
 	return m.release(ctx, sessions, claimed.starting)
 }
@@ -438,17 +453,21 @@ func (m *manager) releaseSessions(ctx context.Context, matches func(sessionScope
 // through the registry's stop, so the end is announced as a release, and
 // then waits for the starts, which end their own. The ends that failed,
 // and the budget's end when it cut the wait short, are returned.
-func (m *manager) release(ctx context.Context, sessions []sessionKey, starting []<-chan struct{}) error {
+func (m *manager) release(ctx context.Context, sessions []releasedSession, starting []<-chan struct{}) error {
 	if len(sessions) == 0 && len(starting) == 0 {
 		return nil
 	}
 	cctx, cancel := cleanupContext(ctx, m.clk)
 	defer cancel()
 	ends := make(chan error, len(sessions))
-	for _, k := range sessions {
+	for _, s := range sessions {
 		go func() {
+			k := s.sessionKey
 			_, err := m.stop(cctx, k, sessionEnd{cause: endReleased})
 			if err != nil {
+				if m.sessions.releaseFailed(s.life) {
+					m.provider.sweepAgain(k.target)
+				}
 				m.log.WarnContext(cctx, "camera.session.release_failed", slog.Int("webrtc_session_id", int(k.id)), slog.Uint64("node_id", uint64(k.nodeID)), slog.Any("err", err))
 				err = fmt.Errorf("camera: ending session %d of node %d: %w", k.id, k.nodeID, err)
 			}

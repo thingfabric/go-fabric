@@ -751,8 +751,13 @@ func (p *providerSessions) removeTrackedOf(k sessionKey, life *lifecycle) {
 // at 9df552b.
 func (p *providerSessions) abandon(k sessionKey) {
 	p.removeTracked(k)
+	p.sweepAgain(k.target)
+}
+
+// sweepAgain has the next batch end sweep the endpoint.
+func (p *providerSessions) sweepAgain(t target) {
 	if p.watch != nil {
-		p.watch.sweepAgain(k.target)
+		p.watch.sweepAgain(t)
 	}
 }
 

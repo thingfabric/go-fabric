@@ -11598,7 +11598,9 @@ matterjs-server starts the EndSession of every leftover session at once and wait
 
 matterjs-server forwards a peer's updates once the peer is reporting (`packages/ws-controller/src/controller/PeerChangeBus.ts:84-90`, `:132-141`, `:191-193` at `9df552b`), and from there an endpoint's first update of CurrentSessions too (`packages/ws-controller/src/controller/WebRtcProviderSessions.ts:138-147` at `9df552b`). `Service.reportCompleted` (`controller/camera/service.go`) takes the first value it sees of an endpoint as the baseline and tells the watch of changes after it only. The effect is whether that first update can mark a restart of the camera, as it can in matterjs-server (`packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:95-102` at `9df552b`).
 
-By design: a camera gets one command at a time, and a value without one before it is no change.
+A session whose EndSession failed when its owner was released keeps its entry in matterjs-server, and a later pass over the same scope joins it (`#releaseSessions`, `packages/ws-controller/src/camera/CameraStreamManager.ts:2380-2404` at `9df552b`); the owner is gone, so such a pass comes with the server's stop. `manager.releaseSessions` (`controller/camera/manager_session.go`) keeps the entry as well and lets the leftover sweep end the session after the camera's next reports, within the sweep's own bounds, announced as the release it is.
+
+By design: a camera gets one command at a time, a value without one before it is no change, and a session nobody owns holds the camera's streams until it is ended.
 
 ### BD-Matter-Client-CullGoesOn — a node whose delete fails does not end the pass over the expired nodes
 

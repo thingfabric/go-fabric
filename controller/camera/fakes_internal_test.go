@@ -151,6 +151,8 @@ func (f *fakeIO) abandon(k sessionKey) {
 	f.abandoned = append(f.abandoned, k.id)
 }
 
+func (*fakeIO) sweepAgain(target) {}
+
 // scriptedLink is a node reached by script: send answers a command with
 // its generated response, nil for a status, and reread stands for the read
 // of a stream list. The answer passes through the encoder, so clientIO

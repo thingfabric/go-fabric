@@ -76,4 +76,7 @@ type sessionLayer interface {
 	// is routed any more, and the sweep after the node's next report ends
 	// what the camera still lists.
 	abandon(k sessionKey)
+	// sweepAgain has the sweep look at the endpoint again after the node's
+	// next report.
+	sweepAgain(t target)
 }

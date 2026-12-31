@@ -542,7 +542,9 @@ func (s *Service) StopByKey(ctx context.Context, node *client.Node, endpoint dat
 // is this module's, and a session started without an owner is no one's
 // to release — it ends by its id or Close. The EndSessions that
 // failed, and the cleanup budget's end when sessions were still ending,
-// are returned joined.
+// are returned joined; the service tries those sessions again after the
+// camera's next reports, three times at most and 30 s apart, and a second
+// Release or StopSession may end them before.
 func (s *Service) Release(ctx context.Context, owner Owner) error {
 	if owner.IsZero() {
 		return nil
@@ -645,7 +647,7 @@ func (s *Service) signalsOverflowed(sess *Session, t target, id uint16) {
 		end := sessionEnd{cause: endSignalOverflow}
 		ctx, cancel := cleanupContext(s.life, s.m.clk)
 		defer cancel()
-		named, _, err := s.m.sessions.stopOf(ctx, life, end, s.m.sendEndSession(sessionKey{t, id}))
+		named, err := s.m.sessions.stopOf(ctx, life, end, s.m.sendEndSession(sessionKey{t, id}))
 		if !named || err == nil {
 			return
 		}
@@ -700,16 +702,27 @@ func (w serviceWatch) currentSessions(t target) ([]sessionPeer, bool) {
 
 // requestorSessionIDs are the ids the requestor holds for the endpoint on
 // this fabric: a session it holds for another endpoint or fabric is a
-// leftover here.
+// leftover here, and so is one whose release failed.
 func (w serviceWatch) requestorSessionIDs(t target) map[uint16]bool {
-	return w.s.ps.requestorSessionIDs(t)
+	held := w.s.ps.requestorSessionIDs(t)
+	for id := range held {
+		if w.s.m.sessions.unreleased(sessionKey{t, id}) != nil {
+			delete(held, id)
+		}
+	}
+	return held
 }
 
 // endSession ends a leftover with UnknownReason: no reason states "this
-// controller lost its record". Mirrors matterjs-server
+// controller lost its record". One whose release failed has its record, and
+// ends as that release would have ended it. Mirrors matterjs-server
 // packages/ws-controller/src/controller/WebRtcProviderSessions.ts:119-125
 // at 9df552b.
 func (w serviceWatch) endSession(ctx context.Context, k sessionKey) error {
+	if life := w.s.m.sessions.unreleased(k); life != nil {
+		_, err := w.s.m.sessions.stopOf(ctx, life, sessionEnd{cause: endReleased}, w.s.m.sendEndSession(k))
+		return err
+	}
 	return w.s.ps.nodes.sendEndSession(ctx, k, endReasonUnknown)
 }
 

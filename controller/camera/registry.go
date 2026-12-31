@@ -167,6 +167,9 @@ type lifecycle struct {
 	// stopping is the EndSession a stop or a release sent; whoever comes
 	// second waits for it as well.
 	stopping *outcome[bool]
+	// unreleased: the EndSession of its owner's release failed, so nobody
+	// holds it any more and the leftover sweep may end it.
+	unreleased bool
 }
 
 // key is the session's name on the wire, once the camera gave the id.
@@ -496,6 +499,28 @@ func (r *sessionRegistry) find(scope sessionScope) (s *lifecycle, tracked bool) 
 	return nil, false
 }
 
+// releaseFailed leaves s to the leftover sweep, unless it ended meanwhile; it
+// reports which. s is nil for a session the registry never had.
+func (r *sessionRegistry) releaseFailed(s *lifecycle) bool {
+	r.mu.Lock()
+	defer r.unlock()
+	if s == nil || r.named(s.key()) != s {
+		return false
+	}
+	s.unreleased = true
+	return true
+}
+
+// unreleased is the session k names when its release failed, else nil.
+func (r *sessionRegistry) unreleased(k sessionKey) *lifecycle {
+	r.mu.Lock()
+	defer r.unlock()
+	if s := r.named(k); s != nil && s.unreleased {
+		return s
+	}
+	return nil
+}
+
 // knows reports whether the id names a session of the registry (named).
 func (r *sessionRegistry) knows(k sessionKey) bool {
 	r.mu.Lock()
@@ -578,9 +603,9 @@ func (r *sessionRegistry) stop(ctx context.Context, k sessionKey, end sessionEnd
 // camera ended it and handed the id to a newer session — it sends nothing
 // and reports named false, so the newer session is not ended in its
 // place.
-func (r *sessionRegistry) stopOf(ctx context.Context, s *lifecycle, end sessionEnd, send func(context.Context) error) (named, ended bool, err error) {
+func (r *sessionRegistry) stopOf(ctx context.Context, s *lifecycle, end sessionEnd, send func(context.Context) error) (named bool, err error) {
 	if s == nil {
-		return false, false, nil
+		return false, nil
 	}
 	join := r.joinStop(func() *lifecycle {
 		if r.named(s.key()) != s {
@@ -589,10 +614,10 @@ func (r *sessionRegistry) stopOf(ctx context.Context, s *lifecycle, end sessionE
 		return s
 	})
 	if join == nil {
-		return false, false, nil
+		return false, nil
 	}
-	ended, err = join(ctx, end, send)
-	return true, ended, err
+	_, err = join(ctx, end, send)
+	return true, err
 }
 
 // stopFunc stops a session with its first caller's EndSession, or waits for
