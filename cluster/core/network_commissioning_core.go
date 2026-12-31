@@ -590,14 +590,17 @@ func (c *netcommCore) clearLastLocked() []datatype.AttributeID {
 // whether each value moved or not; any other attribute when it moved. What the
 // driver's own revert moves is a change of its own, behind it, with an advance
 // of the DataVersion of its own: the server is free while the driver works, and
-// another change may come between. connectedhomeip:
+// another change may come between. The listeners run once the driver is through,
+// so that none of them keeps the node on the networks of the failed
+// commissioning. connectedhomeip:
 // src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp:997-1019
 // at 043d5633. The node calls it after it rolled the credentials back.
 //
 // ctx is the expiry's — the fail-safe's timer or the command that ended it
 // —, and the listeners see it.
 func (c *netcommCore) OnFailSafeExpired(ctx context.Context, _ datatype.FabricIndex) {
-	st := c.changes.Lock(&c.mu)
+	c.mu.Lock()
+	st := c.changes.Locked(&c.mu)
 	before := c.observedLocked()
 	c.expiries++
 	connecting := c.connectCancel != nil
@@ -615,11 +618,13 @@ func (c *netcommCore) OnFailSafeExpired(ctx context.Context, _ datatype.FabricIn
 	}
 	c.dataVersion.Bump()
 	st.NotifyValues(ctx, contract.OriginUnknown, changed)
-	st.Unlock()
+	c.mu.Unlock()
 	if settle == nil {
+		st.Unlock()
 		return
 	}
 	apply := settle(ctx)
+	st.Unlock()
 	st = c.changes.Lock(&c.mu)
 	defer st.Unlock()
 	before = c.observedLocked()

@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	"thingfabric.dev/go-fabric/contract"
@@ -178,5 +179,80 @@ func TestFailSafeParticipantsReportTheirChanges(t *testing.T) {
 	}
 	if participants == 0 {
 		t.Fatal("no OnFailSafeExpired found: the guard reads nothing")
+	}
+}
+
+// TestThreadExpiryRevertsThoughAListenerBlocks: the border router is back on the
+// dataset of before when a listener of the expiry's change runs, however long
+// that takes.
+func TestThreadExpiryRevertsThoughAListenerBlocks(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		ctx := contract.WithSubject(t.Context(), contract.Subject{AuthMode: datatype.AuthModePASE})
+		br := &simBorderRouter{}
+		armed, crumbs := true, []uint64{}
+		n := newThreadNC(t, br, &armed, &crumbs)
+		if _, err := n.MatterInvoke(ctx, netcommdef.CmdAddOrUpdateThreadNetwork, netcommdef.AddOrUpdateThreadNetworkRequest{OperationalDataset: threadDataset}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := n.MatterInvoke(ctx, netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: threadExtPANID}); err != nil {
+			t.Fatal(err)
+		}
+		active := func() []byte {
+			br.mu.Lock()
+			defer br.mu.Unlock()
+			return slices.Clone(br.active)
+		}
+		if !slices.Equal(active(), threadDataset) {
+			t.Fatal("the border router did not take the dataset of the commissioning")
+		}
+		release := make(chan struct{})
+		n.OnAttributeChange(func(context.Context, contract.Change) { <-release })
+		go n.OnFailSafeExpired(ctx, 0)
+		synctest.Wait()
+		if len(active()) != 0 {
+			t.Error("the border router keeps the dataset of the failed commissioning while a listener runs")
+		}
+		close(release)
+		synctest.Wait()
+	})
+}
+
+// TestThreadConnectCountsTheInterface: a ConnectNetwork that moves nothing but
+// InterfaceEnabled advances the DataVersion, or a read filtered by the old
+// version kept the old value.
+func TestThreadConnectCountsTheInterface(t *testing.T) {
+	t.Parallel()
+	ctx := contract.WithSubject(t.Context(), contract.Subject{AuthMode: datatype.AuthModePASE})
+	br := &simBorderRouter{active: threadDataset, attached: true, enabled: true}
+	armed, crumbs := true, []uint64{}
+	n := newThreadNC(t, br, &armed, &crumbs)
+	connect := func() {
+		t.Helper()
+		if _, err := n.MatterInvoke(ctx, netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: threadExtPANID}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	interfaceEnabled := func() any {
+		v, _ := n.MatterRead(ctx, netcommAttrInterfaceEnabled)
+		return v
+	}
+	connect()
+	version := n.MatterDataVersion()
+	connect()
+	if got := n.MatterDataVersion(); got != version {
+		t.Errorf("a connect that moved nothing advanced the DataVersion by %d", got-version)
+	}
+	br.mu.Lock()
+	br.enabled = false
+	br.mu.Unlock()
+	n.Refresh(ctx)
+	if v := interfaceEnabled(); v != false {
+		t.Fatalf("InterfaceEnabled %v after the interface went down", v)
+	}
+	version = n.MatterDataVersion()
+	connect()
+	if v, got := interfaceEnabled(), n.MatterDataVersion(); v != true || got != version+1 {
+		t.Errorf("InterfaceEnabled %v and the DataVersion moved by %d, want true and 1", v, got-version)
 	}
 }
