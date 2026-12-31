@@ -27,7 +27,7 @@
 AGENTS.md	fbbad5ba53ab	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	0f9bf4257908	0
+CHANGELOG.md	6415fa4f05e4	0
 CLA.md	1b9d6c99dcb0	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	c4ad7baa1675	0
@@ -1799,7 +1799,8 @@ cluster/jointfabric/datastore_endpoint_sync_test.go	7913cc995e64	0
 cluster/jointfabric/datastore_entries.go	f5830711449b	0
 cluster/jointfabric/datastore_hostcall_test.go	9889b949eff0	0
 cluster/jointfabric/datastore_ops.go	4cbe20f671da	0
-cluster/jointfabric/datastore_queue.go	394a64124b7c	0
+cluster/jointfabric/datastore_panic_test.go	736914f9a063	0
+cluster/jointfabric/datastore_queue.go	6b436b7e5cb9	0
 cluster/jointfabric/datastore_refresh.go	0178574628f7	0
 cluster/jointfabric/datastore_refresh_push_test.go	fae42363b9c4	0
 cluster/jointfabric/datastore_rules_test.go	b808a156a4ab	0
@@ -4180,7 +4181,7 @@ docs/reference/custom-clusters.md	bce0114655f8	0
 docs/reference/device-types.md	4ae9a1751978	0
 docs/reference/glossary.md	500a73edd42a	0
 docs/reference/provenance.md	85f2f44a792e	0
-docs/reference/software-map.md	b24b2e97df6e	0
+docs/reference/software-map.md	3346d92f54cc	0
 docs/reference/spec-levels.md	1e1a81e8fba4	0
 docs/requirements.in	6217f02d828d	0
 docs/roadmap.md	8a5762705264	0

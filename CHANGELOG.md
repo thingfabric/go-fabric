@@ -312,7 +312,7 @@ Matter 1.7. A node at 1.6 is not affected by any of it.
 - JointFabricDatastore: `RemoveNode` removes every entry of the node, its key set entries included, so a group key set changed later is not sent to it.
 - PushAVStreamTransport: a transport allocated with an `ExpiryTime` is deallocated after a restart too, that many seconds after it.
 - The ports `ProviderPort` and `PushTransportPort` say what a camera's host ends when a privacy mode goes on, and `ContentControlScreenTime` that the port judges the PIN of `AddBonusTime`, and how it learns whether the caller has Manage.
-- A panic of host code in a timer of a cluster server (OnOff, LevelControl, WindowCovering, transitions, energy, thermostat, sensing, switch, time synchronisation, group keys, Groupcast, Wi-Fi, Thread border router, push transport) or in the network watch is recovered and logged with its stack; it ended the process. An OnOff Sink that panics at the end of a countdown is taken as one that refuses.
+- A panic of host code in a timer of a cluster server (OnOff, LevelControl, WindowCovering, transitions, energy, thermostat, sensing, switch, time synchronisation, group keys, Groupcast, Wi-Fi, Thread border router, push transport), in a sync of the joint-fabric datastore or in the network watch is recovered and logged with its stack; it ended the process. An OnOff Sink that panics at the end of a countdown is taken as one that refuses.
 
 ### Documentation
 

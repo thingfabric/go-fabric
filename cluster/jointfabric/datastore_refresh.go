@@ -111,7 +111,7 @@ func (d *Datastore) endRefresh(rf *refresh) {
 
 // runRefresh runs a refresh that began, then the syncs it left behind.
 func (d *Datastore) runRefresh(ctx context.Context, rf *refresh) error {
-	err := d.refreshNode(ctx, rf)
+	err := contained("refresh", func() error { return d.refreshNode(ctx, rf) })
 	d.endRefresh(rf)
 	return errors.Join(err, errors.Join(rf.failed...), d.runTurns(ctx, rf.retries))
 }

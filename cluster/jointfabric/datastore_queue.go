@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/observe"
 )
 
 // A node takes one sync at a time, in the order the changes were made. An
@@ -180,11 +181,26 @@ func (d *Datastore) runTurn(ctx context.Context, t *turn) error {
 			t.waiting--
 			d.mu.Unlock()
 		}
-		if err := s(ctx); err != nil {
+		if err := contained("sync", func() error { return s(ctx) }); err != nil {
 			errs = append(errs, err)
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// errPortPanicked is the error of a sync or a refresh in which the host's
+// port panicked.
+var errPortPanicked = errors.New("jointfabric: the host's DatastoreSync panicked")
+
+// contained is fn, a panic of the host's port in it logged and returned as
+// [errPortPanicked]: a command's syncs run on goroutines of the server's own,
+// with nothing above that recovers. The entry stays Pending, and the node's
+// next refresh sends it again.
+func contained(what string, fn func() error) (err error) {
+	if observe.Contain(nil, "matter.joint_fabric.panic", what, func() { err = fn() }) {
+		return errPortPanicked
+	}
+	return err
 }
 
 // runTurns runs the turns of one operation, the nodes side by side; the

@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 13917,
+  "entry_points": 13918,
   "initializers": 463,
   "entry_packages": [
     ".",
@@ -373,9 +373,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 31235,
+    "total_exported": 31236,
     "reachable": 23475,
-    "whitelisted": 7744,
+    "whitelisted": 7745,
     "unreachable": 16
   },
   "by_package": [
@@ -17739,6 +17739,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/administrator_rules_test.go",
       "line": 29
+    },
+    {
+      "package": "cluster/jointfabric",
+      "identifier": "TestAPanicOfThePortStaysInItsSync",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/jointfabric/datastore_panic_test.go",
+      "line": 38
     },
     {
       "package": "cluster/jointfabric",
