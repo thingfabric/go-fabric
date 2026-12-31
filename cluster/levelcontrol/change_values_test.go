@@ -202,9 +202,18 @@ func TestAListenerOfOnOffMayCommandTheLevel(t *testing.T) {
 			Version: versiontest.Profile(), Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, CurrentLevel: &level, ManageTransitions: true,
 			OnOff: onOffBeside{oo},
 		}))
+		var mu sync.Mutex
 		var told []string
+		note := func(what string, v any) {
+			mu.Lock()
+			defer mu.Unlock()
+			told = append(told, fmt.Sprint(what, " ", v))
+		}
 		expect := func(what string, want ...string) {
 			t.Helper()
+			synctest.Wait()
+			mu.Lock()
+			defer mu.Unlock()
 			if !slices.Equal(told, want) {
 				t.Errorf("%s: told %v, want %v", what, told, want)
 			}
@@ -212,7 +221,7 @@ func TestAListenerOfOnOffMayCommandTheLevel(t *testing.T) {
 		}
 		srv.OnAttributeChange(func(_ context.Context, c contract.Change) {
 			if v, ok := c.Value(lvldef.AttrCurrentLevel); ok {
-				told = append(told, fmt.Sprint("level ", v))
+				note("level", v)
 			}
 		})
 		oo.OnAttributeChange(func(ctx context.Context, c contract.Change) {
@@ -220,7 +229,7 @@ func TestAListenerOfOnOffMayCommandTheLevel(t *testing.T) {
 			if !ok {
 				return
 			}
-			told = append(told, fmt.Sprint("on ", v))
+			note("on", v)
 			if _, err := srv.MatterInvoke(ctx, lvldef.CmdStop, lvldef.StopRequest{}); err != nil {
 				t.Error(err)
 			}
@@ -237,7 +246,7 @@ func TestAListenerOfOnOffMayCommandTheLevel(t *testing.T) {
 			t.Fatal(err)
 		}
 		oo.Set(context.Background(), true)
-		told = nil
+		expect("the host's own sets", "level 3", "on true")
 		if err := invoke(t, srv, lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 1, TransitionTime: nullable(u16(2))}); err != nil {
 			t.Fatal(err)
 		}

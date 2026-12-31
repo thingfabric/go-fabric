@@ -372,3 +372,41 @@ func TestMessagesResponseOptionRules(t *testing.T) {
 		t.Errorf("presented %d messages, want the first only", len(d.shown))
 	}
 }
+
+// TestMessagesTellWhatMoved: a change names the attributes that moved and no
+// other, and a CancelMessages of several messages is a change for each: the
+// presenter takes each down, called without the server's lock.
+func TestMessagesTellWhatMoved(t *testing.T) {
+	t.Parallel()
+	m, _, _ := newMessages(t, 0)
+	var told [][]datatype.AttributeID
+	m.OnAttributeChange(func(_ context.Context, c contract.Change) { told = append(told, c.Attributes) })
+	step := func(what string, act func() error, want ...[]datatype.AttributeID) {
+		t.Helper()
+		told = nil
+		version := m.MatterDataVersion()
+		if err := act(); err != nil {
+			t.Fatalf("%s: %v", what, err)
+		}
+		if moved := int(m.MatterDataVersion() - version); !slices.EqualFunc(told, want, slices.Equal) || moved != len(want) {
+			t.Errorf("%s: told %v and advanced by %d, want %v", what, told, moved, want)
+		}
+	}
+	messages, active := messagesdef.AttrMessages, messagesdef.AttrActiveMessageIds
+	present := func(id byte) func() error {
+		return func() error {
+			return decodeAndInvoke(t, m, msgCtx(1, false), messagesdef.CmdPresentMessagesRequest, presentRequest(messageID(id), "text"))
+		}
+	}
+	cancel := func(ids ...[]byte) func() error {
+		return func() error {
+			return decodeAndInvoke(t, m, msgCtx(1, false), messagesdef.CmdCancelMessagesRequest, messagesdef.CancelMessagesRequestRequest{MessageIds: ids})
+		}
+	}
+	step("queued", present(1), []datatype.AttributeID{messages})
+	step("queued, a second", present(2), []datatype.AttributeID{messages})
+	step("shown", func() error { m.Presented(t.Context(), messageID(1)); return nil }, []datatype.AttributeID{active})
+	step("shown again", func() error { m.Presented(t.Context(), messageID(1)); return nil })
+	step("cancelled", cancel(messageID(1), messageID(2)), []datatype.AttributeID{messages, active}, []datatype.AttributeID{messages})
+	step("cancelled again", cancel(messageID(1)))
+}

@@ -102,3 +102,39 @@ func TestICDCounterAdvancesTheDataVersion(t *testing.T) {
 		t.Errorf("DataVersion moved by %d, want 1", got-version)
 	}
 }
+
+// TestICDRegistrationAndModeAreOneChange: a registration that moves the operating
+// mode moves both attributes in one change with one advance of the DataVersion, as
+// matter.js writes them in the command's transaction
+// (packages/node/src/behaviors/icd-management/IcdManagementServer.ts:579-583, :599,
+// :502-509 at 2fc8945be).
+func TestICDRegistrationAndModeAreOneChange(t *testing.T) {
+	t.Parallel()
+	s := newICDServer(t, core.ICDManagementConfig{
+		Version: versiontest.Profile(), Store: icdStore(t), Clock: clocktest.New(icdEpoch), ActiveModeThreshold: 5000,
+		Features:                  icddef.FeatureDynamicSitLitSupport | icddef.FeatureLongIdleTimeSupport | icddef.FeatureUserActiveModeTrigger | icddef.FeatureCheckInProtocolSupport,
+		UserActiveModeTriggerHint: icddef.UserActiveModeTriggerPowerCycle, OperatingMode: new(icddef.OperatingModeSit),
+	})
+	if err := s.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	var told [][]datatype.AttributeID
+	s.OnAttributeChange(func(_ context.Context, c contract.Change) { told = append(told, c.Attributes) })
+	want := []datatype.AttributeID{icddef.AttrRegisteredClients, icddef.AttrOperatingMode}
+	for _, step := range []struct {
+		cmd    datatype.CommandID
+		fields any
+	}{
+		{icddef.CmdRegisterClient, icddef.RegisterClientRequest{CheckInNodeId: 0x10, MonitoredSubject: 0x10, Key: icdKey(1)}},
+		{icddef.CmdUnregisterClient, icddef.UnregisterClientRequest{CheckInNodeId: 0x10}},
+	} {
+		told = nil
+		version := s.MatterDataVersion()
+		if _, err := s.MatterInvoke(icdInvokeCtx(1, privAdminister), step.cmd, step.fields); err != nil {
+			t.Fatal(err)
+		}
+		if len(told) != 1 || !slices.Equal(told[0], want) || s.MatterDataVersion() != version+1 {
+			t.Errorf("command 0x%02X told %v and advanced by %d, want one change of %v and 1", step.cmd, told, s.MatterDataVersion()-version, want)
+		}
+	}
+}

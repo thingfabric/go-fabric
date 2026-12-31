@@ -239,7 +239,8 @@ func TestASetFromInsideAPortIsToldAfterTheCommand(t *testing.T) {
 			s := build(t, port)
 			inPort, atEcho, told, calls := false, 0, 0, 0
 			port.echo = func() {
-				if calls++; calls > 1 {
+				calls++
+				if calls > 1 {
 					return
 				}
 				inPort = true
@@ -253,7 +254,8 @@ func TestASetFromInsideAPortIsToldAfterTheCommand(t *testing.T) {
 				if inPort {
 					atEcho++
 				}
-				if told++; told == 1 {
+				told++
+				if told == 1 {
 					if err := s.command(peer, 1); err != nil {
 						t.Errorf("the listener's command: %v", err)
 					}
