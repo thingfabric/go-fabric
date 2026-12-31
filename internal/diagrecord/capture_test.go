@@ -10,6 +10,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"thingfabric.dev/go-fabric/internal/redact"
 )
 
 type testCapturer struct {
@@ -44,8 +46,8 @@ func TestHandlerCapture(t *testing.T) {
 	if log.Enabled(context.Background(), slog.LevelDebug) {
 		t.Fatal("Debug enabled with no recorder running")
 	}
-	a := &testCapturer{id: "a", secrets: Secrets([]string{"alpha-secret", "x"})}
-	b := &testCapturer{id: "b", secrets: Secrets([]string{"bravo-secret"})}
+	a := &testCapturer{id: "a", secrets: redact.Values([]string{"alpha-secret", "x"})}
+	b := &testCapturer{id: "b", secrets: redact.Values([]string{"bravo-secret"})}
 	hub.Add(a)
 	hub.Add(b)
 	if hub.Running() != 2 {
@@ -105,7 +107,7 @@ func TestSecretAttrAndIdentity(t *testing.T) {
 func TestHubLevels(t *testing.T) {
 	hub := &Hub{}
 	log := slog.New(NewHandler(slog.DiscardHandler, hub))
-	c := &testCapturer{id: "c", secrets: Secrets(nil)}
+	c := &testCapturer{id: "c", secrets: redact.Values(nil)}
 	hub.AddAt(c, slog.LevelInfo)
 	if log.Enabled(context.Background(), slog.LevelDebug) {
 		t.Fatal("Debug enabled for an Info recorder")

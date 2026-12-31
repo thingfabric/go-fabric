@@ -35,6 +35,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/redact"
 	"thingfabric.dev/go-fabric/internal/tracing"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -591,16 +592,46 @@ func (f *flow) invoke(ctx context.Context, req spec.RequestPayload, extended boo
 
 // invokeWith is #invokeCommand with the request options (ControllerCommissioningFlow.ts:541-559).
 // Once CommissioningComplete is started no cancel reaches the request, and
-// uncancelable bounds it.
+// uncancelable bounds it. Every answer of the device enters the flow here, and
+// without what the commissioning gave the device ([flow.withoutSecrets]).
 func (f *flow) invokeWith(ctx context.Context, req spec.RequestPayload, opts interaction.InvokeOptions) (interaction.Result, error) {
 	ia := f.interaction()
 	send := func(ctx context.Context) (interaction.Result, error) { return ia.Invoke(ctx, rootEndpoint, req, opts) }
 	if f.committed {
 		res, err := uncancelable(ctx, f.c.cfg.Clock, send)
-		return res, f.channelLoss(ia, err)
+		return f.withoutSecrets(res), f.channelLoss(ia, err)
 	}
 	res, err := send(ctx)
-	return res, f.channelLoss(ia, err)
+	return f.withoutSecrets(res), f.channelLoss(ia, err)
+}
+
+// withoutSecrets is res with the passcode and the network credentials of this
+// commissioning replaced in the texts the response carries beside its lists,
+// the DebugTexts. A device may repeat there what it was sent, and that text goes
+// into the error the host gets, the log, the trace and the step's data. It is
+// cleaned whole, before a message cuts or quotes it. The names in a scan's
+// results are compared with the configured one and stay as they are.
+func (f *flow) withoutSecrets(res interaction.Result) interaction.Result {
+	text := func(n spec.Node) bool { return n.El.String != "" }
+	if !slices.ContainsFunc(res.Fields.Children, text) {
+		return res
+	}
+	var wifi string
+	var dataset []byte
+	if n := f.opts.WiFiNetwork; n != nil {
+		wifi = n.Credentials
+	}
+	if n := f.opts.ThreadNetwork; n != nil {
+		dataset = n.OperationalDataset
+	}
+	secrets := redact.Values(redact.Commissioning(f.opts.Passcode, wifi, dataset))
+	res.Fields.Children = slices.Clone(res.Fields.Children)
+	for i, n := range res.Fields.Children {
+		if text(n) {
+			res.Fields.Children[i].El.String = secrets.Replace(n.El.String)
+		}
+	}
+	return res
 }
 
 // channelLoss is err of an interaction over the commissioning channel's

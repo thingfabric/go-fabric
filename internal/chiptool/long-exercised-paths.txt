@@ -131,6 +131,9 @@ diagevent/
 # The node's logger is wrapped in diagrecord.NewHandler and a start
 # recorder records each start (node/node.go:353-358) — six starts in 2.1.
 internal/diagrecord/
+# What the node's recorder takes secrets out of its records with
+# (node/diagreport.go newPairRecorder).
+internal/redact/
 diagreport/
 # The diagnostics ring is sized from diag at every start (node/node.go:495).
 diag/

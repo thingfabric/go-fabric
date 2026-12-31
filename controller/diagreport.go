@@ -33,6 +33,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/attestids"
 	"thingfabric.dev/go-fabric/internal/diagrecord"
 	"thingfabric.dev/go-fabric/internal/exchangeseam"
+	"thingfabric.dev/go-fabric/internal/redact"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/thread"
@@ -97,7 +98,7 @@ func (c *Controller) newPairRecorder(entry string) *pairRecorder {
 // readers.
 func (rec *pairRecorder) begin(st stack, secrets []string, ble bool) {
 	rec.mu.Lock()
-	rec.secrets = diagrecord.Secrets(secrets)
+	rec.secrets = redact.Values(secrets)
 	mdns := ""
 	if st.names != nil {
 		mdns = "go-fabric client/discovery"
@@ -177,30 +178,19 @@ func (rec *pairRecorder) input(opts PairOptions, edit func(*diagreport.Input)) {
 	}
 }
 
-// attemptSecrets are the values no text of the report may hold: the
-// passcode (as written and zero-padded), the onboarding code (as given
-// and without its dashes and spaces), the Wi-Fi credentials, and the
-// Thread dataset with its network key and PSKc in hex.
+// attemptSecrets are the values no text of the report may hold: what the
+// commissioning gives the device ([redact.Commissioning]) and the onboarding
+// code, as given and without its dashes and spaces.
 func attemptSecrets(passcode uint32, code string, opts PairOptions) []string {
-	out := []string{strconv.FormatUint(uint64(passcode), 10), fmt.Sprintf("%08d", passcode)}
-	if code != "" {
-		out = append(out, code, strings.NewReplacer("-", "", " ", "").Replace(code))
-	}
+	var wifi string
+	var dataset []byte
 	if opts.WiFi != nil {
-		out = append(out, opts.WiFi.Credentials)
+		wifi = opts.WiFi.Credentials
 	}
 	if opts.Thread != nil {
-		ds := opts.Thread.OperationalDataset
-		out = append(out, hex.EncodeToString(ds), strings.ToUpper(hex.EncodeToString(ds)), string(ds))
-		if v, err := thread.NewDatasetView(ds); err == nil {
-			for _, get := range []func() ([]byte, error){v.NetworkKey, v.PSKc} {
-				if k, err := get(); err == nil {
-					out = append(out, hex.EncodeToString(k), strings.ToUpper(hex.EncodeToString(k)))
-				}
-			}
-		}
+		dataset = opts.Thread.OperationalDataset
 	}
-	return out
+	return append(redact.Commissioning(passcode, wifi, dataset), code, strings.NewReplacer("-", "", " ", "").Replace(code))
 }
 
 // codeInput is the input of a pairing by the code pc: its kind, its

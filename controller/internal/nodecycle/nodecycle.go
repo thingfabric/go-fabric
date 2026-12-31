@@ -25,6 +25,22 @@ import (
 // INTER_NODE_DELAY).
 const Spacing = 2 * time.Second
 
+// NodeLimit is how long a cycle waits for the work on one node before it ends
+// that work and goes on to the next; the node's turn comes again with the next
+// cycle. Without it a node that keeps an interaction going, by ever more report
+// chunks for example, would hold the others for as long as it likes: each wait for
+// a message is bounded, their number is not. The source has no such limit
+// (#processAll awaits processNode, matterjs-server
+// packages/ws-controller/src/controller/NodeProcessor.ts:216 at 9df552b). A read of
+// matter.js has none either (packages/protocol/src/action/client/ClientInteraction.ts:350
+// at 2fc8945be, over readDataReports). The value is this module's judgement: above the
+// 255 s matter.js gives the CASE connection of a commissioning
+// (DEFAULT_CASE_CONNECTION_TIMEOUT,
+// packages/protocol/src/peer/ControllerCommissioner.ts:130 at 2fc8945be) and the 90 s it
+// gives a connection by default (defaultConnectionTimeout,
+// packages/protocol/src/peer/PeerTimingParameters.ts:190), so that work which begins with a new session is not cut.
+const NodeLimit = 5 * time.Minute
+
 // Config configures a [Cycle] over nodes named by their ids. Clock, Logger,
 // First, Interval, Eligible, Deferred and Process are required.
 type Config struct {
@@ -44,7 +60,8 @@ type Config struct {
 	// Deferred is whether the node is a long-idle-time one.
 	Deferred func(id string) bool
 	// Process does the work on one node. It handles its own errors and
-	// returns when ctx ends, which is when the cycle is closed.
+	// returns when ctx ends, which is when the cycle is closed and, for a
+	// node that is not a deferred one, after [NodeLimit].
 	Process func(ctx context.Context, id string)
 	// OnStart, when set, is called as a cycle starts, before it takes the
 	// list of nodes: one that registers later sees its effect.
@@ -69,13 +86,13 @@ type Cycle struct {
 	next     time.Duration
 	arming   bool
 	running  bool
-	deferred bool // a batch of deferred nodes runs
+	deferred map[string]struct{} // the deferred nodes being processed
 	closed   bool
 }
 
 // New returns a Cycle without nodes. It starts with the first one.
 func New(cfg Config) *Cycle {
-	c := &Cycle{cfg: cfg}
+	c := &Cycle{cfg: cfg, deferred: map[string]struct{}{}}
 	c.life, c.end = context.WithCancel(context.Background()) //nolint:gosec // G118: Close calls c.end
 	return c
 }
@@ -238,7 +255,7 @@ func (c *Cycle) run() {
 			continue
 		}
 		processed++
-		c.cfg.Process(c.life, id)
+		c.process(id)
 	}
 	c.mu.Lock()
 	c.running = false
@@ -251,27 +268,41 @@ func (c *Cycle) run() {
 
 func (c *Cycle) takesPart(id string) bool { return c.Has(id) && c.cfg.Eligible(id) }
 
-// startDeferred processes the held nodes at once and beside each other. While
-// an earlier batch runs it starts none: its nodes sleep, and a second
-// interaction each would wait behind the first. Mirrors matterjs-server
+// process is a node's turn in the cycle, at most [NodeLimit] long.
+func (c *Cycle) process(id string) {
+	ctx, cancel := clock.WithTimeout(c.life, c.cfg.Clock, NodeLimit)
+	defer cancel()
+	c.cfg.Process(ctx, id)
+	if ctx.Err() != nil && c.life.Err() == nil {
+		c.cfg.Logger.Warn("matter.controller.node_cycle.node_overdue", slog.String("node", id), slog.Duration("timeout", NodeLimit))
+	}
+}
+
+// startDeferred processes the held nodes at once and beside each other, without
+// [NodeLimit]: such a node answers when it wakes. One that an earlier cycle still
+// processes is left out, as a second interaction would wait behind the first.
+// Mirrors matterjs-server
 // packages/ws-controller/src/controller/NodeProcessor.ts:240-268 at 9df552b
-// (#startLongIdleTimeBatch).
+// (#startLongIdleTimeBatch), which leaves out every held node while one of the
+// earlier batch is unfinished: there a node that never ends keeps the others from
+// being processed again.
 func (c *Cycle) startDeferred(held []string) {
 	held = slices.DeleteFunc(held, func(id string) bool { return !c.takesPart(id) })
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.closed || c.deferred || len(held) == 0 {
+	if c.closed {
 		return
 	}
-	c.deferred = true
-	c.work.Go(func() {
-		var batch sync.WaitGroup
-		for _, id := range held {
-			batch.Go(func() { c.cfg.Process(c.life, id) })
+	for _, id := range held {
+		if _, busy := c.deferred[id]; busy {
+			continue
 		}
-		batch.Wait()
-		c.mu.Lock()
-		c.deferred = false
-		c.mu.Unlock()
-	})
+		c.deferred[id] = struct{}{}
+		c.work.Go(func() {
+			c.cfg.Process(c.life, id)
+			c.mu.Lock()
+			delete(c.deferred, id)
+			c.mu.Unlock()
+		})
+	}
 }

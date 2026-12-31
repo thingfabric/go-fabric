@@ -99,20 +99,42 @@ The version is the one in `go.mod` of the module that requires it.
 
 ## Expected by consumers
 
-From the profile of openccu-loom. The audit of 2026-12-30 read each part in the
-slice named and confirms it for the code as this page describes it.
+From the profiles of openccu-loom (loom), go-fabric-server (server),
+go-fabric-ui (ui) and go-ha2fabric (ha2fabric), with the slice that covers each.
+The audit of 2026-12-30 read the parts of loom's rows in the slice named and
+confirms them for the code as this page describes it. The other rows came on
+2026-12-31, from the first profiles of the three.
 
-| Expectation | Slice |
-| --- | --- |
-| Commissioning follows the specification | 2 |
-| Sessions follow the specification | 1, 3 |
-| Access control follows the specification | 4, 5 |
-| Keys reach the store only through the sealing port. The port is `store.Sealer`, and it acts only when the host opens the store with `store.NewSealed` or sets `Sealer`; what is then sealed and what stays readable is listed in [Sealing at rest](../../docs/security.md#sealing-at-rest) | 6 |
+| Expectation | Slice | Consumer |
+| --- | --- | --- |
+| Commissioning follows the specification | 2 | loom |
+| Sessions follow the specification | 1, 3 | loom |
+| Access control follows the specification | 4, 5 | loom |
+| Keys reach the store only through the sealing port. The port is `store.Sealer`, and it acts only when the host opens the store with `store.NewSealed` or sets `Sealer`; what is then sealed and what stays readable is listed in [Sealing at rest](../../docs/security.md#sealing-at-rest) | 6 | loom |
+| No message without a valid session or an open commissioning window changes the state of a node or a controller | 1, 2 | server |
+| A node without an open window accepts no PASE; with the window on demand a node without a fabric takes no commissioning until the host opens one | 2 | server, ha2fabric |
+| `node.NewWindowCredentials` draws fresh credentials valid for Matter; a window the node opens never replaces an administrator's (`bridge.ErrAdministratorWindowOpen`) | 2 | server, ui |
+| Access control, privilege and constraints are checked before a cluster handler, a hook or a port runs | 4 | server, ha2fabric |
+| Removing a fabric and a factory reset end its sessions and remove its keys | 5, 6 | ha2fabric |
+| No listed secret stays in clear in a sealed store (`store.NewAESGCMSealer`, `Reseal` of `node` and `controller`); a wrong key is an error, never an empty store | 6 | server |
+| Errors, log records of every level, health samples and diagnostic events carry no key, passcode, dataset or credential | 6 | server, ui |
+| The public variant of a diagnostic report hashes every identifier it is told of and has no secret, the host's sections included; the full variant has no secret | 6 | server, ui, ha2fabric |
+| A store snapshot is consistent and readable by its owner only | 6 | ha2fabric |
+| The attestation policy the host sets applies to every commissioning; a device it refuses does not become a node; an installed revocation set is applied | 8 | server, ui |
+| In production a root counts only when it is one of production | 8 | server |
+| The module's own HTTP client for the ledger and for images refuses a private or loopback address and stops at its size limits | 8, 10 | server |
+| Malformed input to `controller.ParsePairingCode`, `client.DecodeJSON` and `thread.DecodeDataset` ends in an error, without a panic | 8, 9, 13 | ui |
+| Onboarding codes of the inventory are redacted when printed and readable through `Reveal` only | 9 | ui |
+| What a device answers is bounded before it reaches the host | 9 | ui |
+| An observer whose unsubscribe has returned is not called by a delivery that starts afterwards | 9 | ui |
+| `spec.ContainsSecret` names every element the model marks as secret | 4 | ui |
+| An image reaches a device only after consent for that node, and its header and digest are checked | 10 | server |
+| The camera provider holds its session bounds before it calls the port | 11 | ha2fabric |
+| `ble/esphome` with a key authenticates the connection before the first command, and the key is in no error or log | 13 | server |
+| `thread/otbr` bounds the answers, follows no redirect and asks only addresses on the host's networks by default | 13 | server |
 
 "Follows the specification" is read here as the order of authority above: a
-recorded deviation in `by_design.md` meets the expectation. go-ha2fabric,
-go-fabric-server and go-fabric-ui have no profile yet; their expectations are
-added when they have one.
+recorded deviation in `by_design.md` meets the expectation.
 
 ## Checks that already run
 

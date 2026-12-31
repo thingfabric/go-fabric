@@ -114,7 +114,7 @@ flowchart TD
   L3["model-and-protocol (176)"]
   L2["security-and-storage (23)"]
   L1["transport (9)"]
-  L0["foundation (40)"]
+  L0["foundation (41)"]
   L8 -->|7| L7
   L8 -->|36| L6
   L8 -->|10| L5
@@ -129,13 +129,13 @@ flowchart TD
   L7 -->|61| L3
   L7 -->|13| L2
   L7 -->|6| L1
-  L7 -->|15| L0
+  L7 -->|16| L0
   L6 -->|6| L5
   L6 -->|12| L4
   L6 -->|290| L3
   L6 -->|40| L2
   L6 -->|22| L1
-  L6 -->|97| L0
+  L6 -->|99| L0
   L5 -->|33| L4
   L5 -->|158| L3
   L5 -->|1| L1
@@ -565,7 +565,7 @@ flowchart TD
 
 ### foundation
 
-40 packages.
+41 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -594,6 +594,7 @@ flowchart TD
 | `internal/outbox` | Package outbox tells what an owner decided under its lock once the lock is released, in the order it was decided. |
 | `internal/pairsignal` | Package pairsignal carries the device side's diagnostic signals from where they happen — the bridge's PASE responder and invoke path, the root's GeneralCommissioning fail-safe, the Wi-Fi NetworkCommissioning server, the CASE responder, the subscription reporter, the fabric teardown and the operational advertisement — to the node's diagnostic recorders: the pairing recorder (node/diagreport.go) and the reachability recorder (node/diagreport\_reach.go), which share one sink — and the OTA signals of both roles (cluster/core's provider and requestor, the controller's update manager) to the ota recorders (internal/diagrecord/ota.go). |
 | `internal/portbind` | Package portbind classifies a listen error for the UDP/TCP port pair the bridge and the controller bind: \[Taken\] reports whether the TCP listener failed because its port cannot be bound while another port might be, the condition on which an auto-assigned pair is bound again (bridge openTransports, controller bindTransports). |
+| `internal/redact` | Package redact takes secret values out of texts: those the diagnostic recorders keep and those a device answers a commissioning with. |
 | `internal/restticker` | Package restticker is the ticker of a loop that polls while it has work and rests while it knows when the next work is due: the subscription engine's and the bridge's acknowledgement pump's. |
 | `internal/serialqueue` | Package serialqueue is the serial callback goroutine of the facade's \`…Async\` callbacks: a device's (device) and the node's own (node's OnDiagnosticEventAsync). |
 | `internal/serverlife` | Package serverlife is the background work one cluster server owns: a context of the server's own, which the work a command starts after its answer runs under, and the goroutines that run it. |

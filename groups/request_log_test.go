@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"fmt"
 	"log/slog"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -38,7 +39,9 @@ func TestSenderWriteIsLogged(t *testing.T) {
 			t.Errorf("no %q in %q", want, line)
 		}
 	}
-	if strings.Count(line, "\n") != 1 || strings.Contains(line, "222") {
+	// The time and the drawn exchange id may hold the value's digits.
+	fixed := regexp.MustCompile(`\b(time|exchange_id)=\S+`).ReplaceAllString(line, "")
+	if strings.Count(line, "\n") != 1 || strings.Contains(fixed, "222") {
 		t.Errorf("want one line without the value, got %q", line)
 	}
 }

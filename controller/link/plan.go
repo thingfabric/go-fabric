@@ -11,10 +11,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
-	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/internal/aclrule"
 )
 
 // pair is one (endpoint, cluster) a link needs on its target node; all is
@@ -349,14 +347,15 @@ func targetNodes(links []Link) []datatype.NodeID {
 // over every endpoint's list.
 func neededBy(bindings map[datatype.EndpointNumber][]bindingdef.TargetStruct, source, node datatype.NodeID) []need {
 	var out []need
+	seen := newNeeds()
 	for _, ep := range slices.Sorted(maps.Keys(bindings)) {
 		for _, b := range bindings[ep] {
 			l, ok := linkOf(Endpoint{Node: source, Endpoint: ep}, b)
 			if !ok || l.Target.Node != node {
 				continue
 			}
-			if n := (need{source, pairOf(l)}); !slices.Contains(out, n) {
-				out = append(out, n)
+			if p := pairOf(l); seen.add(p) {
+				out = append(out, need{source, p})
 			}
 		}
 	}
@@ -452,71 +451,6 @@ func subjectOf(e acldef.AccessControlEntryStruct) (datatype.NodeID, bool) {
 	return id, id.IsOperational()
 }
 
-// contractEntry is e as the covering rule reads it: a null or empty
-// subjects or targets list is the wildcard either way.
-func contractEntry(e acldef.AccessControlEntryStruct) contract.ACLEntry {
-	out := contract.ACLEntry{
-		FabricIndex: e.FabricIndex,
-		Privilege:   datatype.Privilege(e.Privilege),
-		AuthMode:    datatype.AuthMode(e.AuthMode),
-	}
-	if !e.Subjects.Null {
-		out.Subjects = e.Subjects.Value
-	}
-	if !e.Targets.Null {
-		for _, t := range e.Targets.Value {
-			var ct contract.ACLTarget
-			if !t.Cluster.Null {
-				c := t.Cluster.Value
-				ct.Cluster = &c
-			}
-			if !t.Endpoint.Null {
-				ep := t.Endpoint.Value
-				ct.Endpoint = &ep
-			}
-			if !t.DeviceType.Null {
-				dt := t.DeviceType.Value
-				ct.DeviceType = &dt
-			}
-			out.Targets = append(out.Targets, ct)
-		}
-	}
-	return out
-}
-
-// noDeviceTypes is the device-type lookup of a [State], which carries no
-// endpoint's device types: a device-type target never covers.
-func noDeviceTypes(datatype.DeviceTypeID) bool { return false }
-
-// covered reports whether an entry of entries grants source Operate on p:
-// for a cluster, the device's rule (aclrule.CASEGrant); for the whole
-// endpoint, an entry whose subjects and privilege pass the same rule and
-// whose targets cover every cluster of the endpoint — none, or one without
-// a cluster and a device type naming the endpoint or none.
-func covered(entries []acldef.AccessControlEntryStruct, source datatype.NodeID, p pair) bool {
-	for _, e := range entries {
-		ce := contractEntry(e)
-		if !p.all {
-			if aclrule.CASEGrant(ce, source, nil, p.endpoint, p.cluster, noDeviceTypes).Grants(datatype.PrivilegeOperate) {
-				return true
-			}
-			continue
-		}
-		if ce.AuthMode != datatype.AuthModeCASE || !aclrule.SubjectMatches(ce.Subjects, source, nil) || !aclrule.GrantedBy(ce.Privilege).Grants(datatype.PrivilegeOperate) {
-			continue
-		}
-		if len(ce.Targets) == 0 {
-			return true
-		}
-		for _, t := range ce.Targets {
-			if t.Cluster == nil && t.DeviceType == nil && (t.Endpoint == nil || *t.Endpoint == p.endpoint) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 // planNode applies in to one node's entries: the new list and its diff,
 // or the refusal.
 func planNode(entries []acldef.AccessControlEntryStruct, node datatype.NodeID, in intent) (NodePlan, error) {
@@ -610,38 +544,24 @@ const (
 )
 
 // dropOne is entries without the target of n in the entries of the
-// operation's shape for its subject, unless one of keep needs it.
+// operation's shape for its subject, unless one of keep rests on it
+// ([needs.restOn]). The needs of other subjects never do: such an entry has
+// one subject.
 func dropOne(entries []acldef.AccessControlEntryStruct, n need, keep []need) ([]acldef.AccessControlEntryStruct, dropResult) {
 	rest, changed := withoutTarget(entries, n.subject, n.pair)
-	switch {
-	case !changed:
+	if !changed {
 		return entries, dropAbsent
-	case slices.Contains(keep, n) || worksThrough(entries, n, keep) || !keepsCovered(entries, rest, keep):
+	}
+	of := newNeeds()
+	for _, k := range keep {
+		if k.subject == n.subject {
+			of.add(k.pair)
+		}
+	}
+	if of.restOn(n.pair, coverOf(entries, n.subject)) {
 		return entries, dropNeeded
 	}
 	return rest, dropDone
-}
-
-// worksThrough reports a binding without a cluster in keep that no
-// endpoint-wide grant covers: it reaches the clusters granted one by one, n
-// among them.
-func worksThrough(entries []acldef.AccessControlEntryStruct, n need, keep []need) bool {
-	if n.all {
-		return false
-	}
-	wide := need{n.subject, pair{endpoint: n.endpoint, all: true}}
-	return slices.Contains(keep, wide) && !covered(entries, wide.subject, wide.pair)
-}
-
-// keepsCovered reports whether every need of keep covered on before is
-// still covered on after, the check a drop of a grant must pass. One
-// already uncovered on before blocks nothing: no drop can take from it a
-// grant it does not have, and refusing for it would keep every grant the
-// drop was meant to withdraw.
-func keepsCovered(before, after []acldef.AccessControlEntryStruct, keep []need) bool {
-	return !slices.ContainsFunc(keep, func(k need) bool {
-		return covered(before, k.subject, k.pair) && !covered(after, k.subject, k.pair)
-	})
 }
 
 // withoutTarget is entries with p's target taken out of every entry of

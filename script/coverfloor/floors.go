@@ -291,6 +291,7 @@ var floors = []packageFloor{
 		unmeasurable: true,
 		why:          "declaration-only seam: a function variable node installs from its init, so the package holds no statement a test could execute",
 	},
+	{pkg: "thingfabric.dev/go-fabric/internal/redact", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/hostcall", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/logattrs", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/onoffseam", min: 100},

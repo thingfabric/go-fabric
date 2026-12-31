@@ -41,9 +41,11 @@ func LocalInstantOf(t time.Time) LocalInstant {
 const lastMinuteOfDay = 23*60 + 59
 
 // matchesWeekDay reports whether w is open at now: from its start minute on,
-// before its end minute; an end of 23:59 includes that minute.
+// before its end minute; an end of 23:59 includes that minute. A stored row with
+// an hour or a minute no clock shows is never open: its end would otherwise
+// stand for the end of the day. The request gate refuses such a value (§ 5.2.10.4).
 func matchesWeekDay(w store.DoorLockWeekDaySchedule, now LocalInstant) bool {
-	if w.DaysMask&(1<<uint(now.DayOfWeek)) == 0 {
+	if max(w.StartHour, w.EndHour) > 23 || max(w.StartMinute, w.EndMinute) > 59 || w.DaysMask&(1<<uint(now.DayOfWeek)) == 0 {
 		return false
 	}
 	start := int(w.StartHour)*60 + int(w.StartMinute)

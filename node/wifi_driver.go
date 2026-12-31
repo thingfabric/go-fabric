@@ -5,9 +5,54 @@ package node
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"time"
 
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
+
+// ErrWiFiNotLeft is wrapped by a [Node.FactoryReset] whose Wi-Fi driver did not
+// leave its network ([contract.WiFiDisconnector]): the radio may still be on it
+// and hold its credentials. The driver's error, or the limit, is wrapped beside it.
+// Everything else of the reset is as the rest of its error says; a further
+// FactoryReset asks the driver again.
+var ErrWiFiNotLeft = errors.New("node: the Wi-Fi driver did not leave its network")
+
+// wifiLeaveTimeout is how long a factory reset waits for the driver to leave
+// its network. The value is this module's own: above the four calls of 2 s each
+// that wifi/wpasupplicant may need, two to end a join the stop cancelled and two of
+// its own.
+const wifiLeaveTimeout = 10 * time.Second
+
+// leaveWiFi has the driver leave the network it joined, when it can
+// ([contract.WiFiDisconnector]). An ended ctx does not keep it from that, since
+// the credentials are to go with the store that held them. A driver that does not
+// return in time is not waited for.
+func (n *Node) leaveWiFi(ctx context.Context) error {
+	d, ok := n.wifiDriver().(contract.WiFiDisconnector)
+	if !ok {
+		return nil
+	}
+	ctx, cancel := clock.WithTimeout(hostcall.Enter(ctx), clock.Or(n.cfg.Clock), wifiLeaveTimeout)
+	defer cancel()
+	left := make(chan error, 1)
+	go func() { left <- d.DisconnectNetwork(ctx) }()
+	var err error
+	select {
+	case err = <-left:
+	case <-ctx.Done():
+		err = ctx.Err()
+	}
+	if err == nil {
+		return nil
+	}
+	n.logger.WarnContext(ctx, "node.factory_reset.wifi_not_left", slog.Any("err", err))
+	return fmt.Errorf("node: factory reset: %w: %w", ErrWiFiNotLeft, err)
+}
 
 // wifiConnected re-announces the node's DNS-SD records after a successful
 // join of the Wi-Fi NetworkCommissioning server's driver

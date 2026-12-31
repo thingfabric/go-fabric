@@ -168,7 +168,8 @@ mesh. 5 s after a border router was chosen the caller gets what there is, with
 `Batch.Partial` as `ReasonInProgress` or `ReasonNoResponsesYet`, and the rest
 goes to `OnBatch`. Callers of the same network share one collection. With `force`
 the running one is waited for and a new one follows. `RefreshAll` collects every
-network, `Cached` lists what is there. A batch that a failure ended says why; it
+network and waits for none; with `force` one new collection follows a running
+one, however often it is called meanwhile. `Cached` lists what is there. A batch that a failure ended says why; it
 has the nodes that arrived before, if any, and the next `Fetch` collects anew:
 
 | `Partial` | Meaning |

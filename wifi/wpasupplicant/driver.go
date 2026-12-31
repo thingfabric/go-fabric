@@ -182,6 +182,7 @@ type Driver struct {
 	scanning   bool          // a scan runs
 	scan       chan struct{} // non-nil from the running scan's arming, before its Scan call: it waits for ScanDone
 	connecting bool          // a join runs
+	radio      chan struct{} // non-nil while a join or a disconnect has the radio, closed at its end
 	connect    *attempt      // non-nil while a join follows State
 
 	// register hands the run loop a join's attempt once the join has
@@ -198,9 +199,11 @@ type Driver struct {
 	// next join and at Close while wpa_supplicant still lists them; joined
 	// (mu) is the network of the last join that ended in Success, the one
 	// a later Success leaves behind even when its CurrentNetwork read
-	// fails.
-	owed   map[dbus.ObjectPath]struct{}
-	joined dbus.ObjectPath
+	// fails, and the one DisconnectNetwork removes. joinedSSID (mu) is its
+	// SSID as wpa_supplicant writes it, "" when it could not be read.
+	owed       map[dbus.ObjectPath]struct{}
+	joined     dbus.ObjectPath
+	joinedSSID string
 	// unsettled (mu), when not nil, is the Networks listed before an
 	// AddNetwork that ended without wpa_supplicant's answer and whose
 	// settling read failed: sweep diffs Networks against it before the next
@@ -625,20 +628,151 @@ func (d *Driver) CurrentNetwork(ctx context.Context) (ssid []byte, known bool) {
 	if cur == "" || cur == "/" {
 		return nil, true
 	}
-	body, err := d.bus.Call(ctx, cur, methodGet, ifaceNetwork, "Properties")
+	quoted, err := d.networkSSID(ctx, cur)
 	if err != nil {
 		return nil, false
 	}
-	var pv dbus.Variant
-	if err := dbus.Store(body, &pv); err != nil {
-		return nil, false
-	}
-	props, _ := pv.Value().(map[string]dbus.Variant)
-	quoted, _ := props["ssid"].Value().(string)
 	if len(quoted) < 2 || quoted[0] != '"' || quoted[len(quoted)-1] != '"' {
 		return nil, false
 	}
 	return []byte(quoted[1 : len(quoted)-1]), true
+}
+
+// networkSSID is the ssid of a network's Properties as wpa_supplicant writes
+// it, "" when they have none.
+func (d *Driver) networkSSID(ctx context.Context, network dbus.ObjectPath) (string, error) {
+	body, err := d.bus.Call(ctx, network, methodGet, ifaceNetwork, "Properties")
+	if err != nil {
+		return "", err
+	}
+	var pv dbus.Variant
+	if err := dbus.Store(body, &pv); err != nil {
+		return "", err
+	}
+	props, _ := pv.Value().(map[string]dbus.Variant)
+	ssid, _ := props["ssid"].Value().(string)
+	return ssid, nil
+}
+
+// takeRadio waits until no join and no disconnect has the radio and takes it for
+// the caller, who gives it back with releaseRadio. A join does not wait for
+// another one. A non-empty debug text is why the caller does not have it.
+func (d *Driver) takeRadio(ctx context.Context, join bool) (debugText string) {
+	for {
+		d.mu.Lock()
+		switch {
+		case d.isClosed():
+			d.mu.Unlock()
+			return "the driver is closed"
+		case d.loopGone():
+			d.mu.Unlock()
+			return debugBusGone
+		case join && d.connecting:
+			d.mu.Unlock()
+			return "a connect is in progress"
+		case d.radio == nil:
+			d.radio, d.connecting = make(chan struct{}), join
+			d.calls.Add(1)
+			d.mu.Unlock()
+			return ""
+		}
+		held := d.radio
+		d.mu.Unlock()
+		select {
+		case <-held:
+		case <-ctx.Done():
+			return "the radio was not free in time"
+		}
+	}
+}
+
+func (d *Driver) releaseRadio() {
+	d.mu.Lock()
+	close(d.radio)
+	d.radio, d.connecting, d.connect = nil, false, nil
+	d.mu.Unlock()
+	d.calls.Done()
+}
+
+var _ contract.WiFiDisconnector = (*Driver)(nil)
+
+// DisconnectNetwork implements contract.WiFiDisconnector: it removes the network
+// the driver joined from wpa_supplicant, which leaves it, and every network a
+// failed join left behind, so none of the credentials the driver handed over
+// stays. A network the driver did not join stays as it is, also when the radio
+// is on it, and none is selected in place of the one removed. The path of the
+// joined network counts as the driver's only while wpa_supplicant lists it with
+// the SSID it had: a wpa_supplicant that started anew numbers its networks from
+// the beginning.
+//
+// At a fail-safe revert without a saved network connectedhomeip's Linux platform
+// removes every network of the interface, the host's included (RevertConfiguration,
+// src/platform/Linux/NetworkCommissioningWiFiDriver.cpp:170-184; ClearNetworks,
+// src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1036-1040
+// at 043d5633). Its factory reset on Linux has no Wi-Fi step.
+// BD-chip-WpaSupplicantDriver.
+//
+// It waits for a join that runs, at most until ctx ends; its own calls are bounded
+// by removeTimeout. What could not be removed is the error, by its D-Bus error
+// name, and is tried again by the next call, before the next join and at Close.
+func (d *Driver) DisconnectNetwork(ctx context.Context) error {
+	if debugText := d.takeRadio(ctx, false); debugText != "" {
+		if err := ctx.Err(); err != nil {
+			return fmt.Errorf("wpasupplicant: disconnect: %s: %w", debugText, err)
+		}
+		return errors.New("wpasupplicant: disconnect: " + debugText)
+	}
+	defer d.releaseRadio()
+	d.sweep(ctx)
+	if err := d.removeJoined(ctx); err != nil {
+		return err
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if len(d.owed) > 0 || d.unsettled != nil {
+		return errors.New("wpasupplicant: disconnect: a network of a failed join could not be removed")
+	}
+	return nil
+}
+
+// removeJoined removes the network of the last join that ended in Success, if
+// wpa_supplicant still has it. A wpa_supplicant without a Networks property is
+// asked for the removal unseen.
+func (d *Driver) removeJoined(ctx context.Context) error {
+	d.mu.Lock()
+	network, ssid := d.joined, d.joinedSSID
+	d.mu.Unlock()
+	if network == "" {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, removeTimeout)
+	defer cancel()
+	v, err := d.property(ctx, "Networks")
+	if err != nil && !unknownProperty(err) {
+		return errors.New("wpasupplicant: disconnect: the networks are unreadable: " + errName(err))
+	}
+	ours := true
+	if err == nil {
+		listed, _ := v.Value().([]dbus.ObjectPath)
+		ours = slices.Contains(listed, network)
+	}
+	if ours && ssid != "" {
+		now, err := d.networkSSID(ctx, network)
+		if err != nil {
+			return errors.New("wpasupplicant: disconnect: the network is unreadable: " + errName(err))
+		}
+		ours = now == ssid
+	}
+	if ours {
+		if _, err := d.bus.Call(ctx, d.iface, ifaceInterface+".RemoveNetwork", network); err != nil {
+			return errors.New("wpasupplicant: disconnect: remove network: " + errName(err))
+		}
+		d.log.Info("wpasupplicant: removed the joined network", slog.String("path", string(network)))
+	}
+	d.mu.Lock()
+	d.joined, d.joinedSSID = "", ""
+	d.mu.Unlock()
+	return nil
 }
 
 // ConnectNetwork implements contract.WiFiDriver. Mirrors connectedhomeip
@@ -707,30 +841,12 @@ func (d *Driver) CurrentNetwork(ctx context.Context) (ssid []byte, known bool) {
 // wpa_supplicant's configuration (no SaveConfig): the node's store keeps it and
 // the cluster rejoins it.
 func (d *Driver) ConnectNetwork(ctx context.Context, ssid, credentials []byte) (status uint8, debugText string, errorValue int32) {
-	d.mu.Lock()
-	switch {
-	case d.isClosed():
-		d.mu.Unlock()
-		return statusUnknown, "the driver is closed", 0
-	case d.loopGone():
-		d.mu.Unlock()
-		return statusUnknown, debugBusGone, 0
-	case d.connecting:
-		d.mu.Unlock()
-		return statusUnknown, "a connect is in progress", 0
-	}
-	d.connecting = true
-	d.calls.Add(1)
-	d.mu.Unlock()
-	defer func() {
-		d.mu.Lock()
-		d.connecting = false
-		d.connect = nil
-		d.mu.Unlock()
-		d.calls.Done()
-	}()
 	ctx, cancel := context.WithTimeout(ctx, d.connectTimeout)
 	defer cancel()
+	if debugText := d.takeRadio(ctx, true); debugText != "" {
+		return statusUnknown, debugText, 0
+	}
+	defer d.releaseRadio()
 
 	d.sweep(ctx)
 	ssidAttr := slog.String("ssid", fmt.Sprintf("%q", ssid))
@@ -757,9 +873,15 @@ func (d *Driver) ConnectNetwork(ctx context.Context, ssid, credentials []byte) (
 		return status, debugText, errorValue
 	}
 	d.removePrevious(ctx, prev)
+	nameCtx, cancelName := context.WithTimeout(context.WithoutCancel(ctx), removeTimeout)
+	defer cancelName()
+	joinedSSID, err := d.networkSSID(nameCtx, network)
+	if err != nil {
+		d.log.Debug("wpasupplicant: the joined network's SSID is unreadable", slog.String("path", string(network)), slog.String("reason", errName(err)))
+	}
 	d.mu.Lock()
 	joined := d.joined
-	d.joined = network
+	d.joined, d.joinedSSID = network, joinedSSID
 	d.mu.Unlock()
 	if joined != "" && joined != prev && joined != network {
 		// The CurrentNetwork read failed, or another client selected a

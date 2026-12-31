@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/diagrecord"
 	obs "thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
+	"thingfabric.dev/go-fabric/internal/redact"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -117,7 +118,7 @@ type attemptRec struct {
 
 // newPairRecorder is the node's recorder over its keeper.
 func newPairRecorder(n *Node, hub *diagrecord.Hub, keep *diagrecord.Keeper) *pairRecorder {
-	return &pairRecorder{n: n, clk: n.Clock(), hub: hub, keep: keep, log: n.logger, queue: newRecorderQueue(), scrub: diagrecord.Secrets(nil)}
+	return &pairRecorder{n: n, clk: n.Clock(), hub: hub, keep: keep, log: n.logger, queue: newRecorderQueue(), scrub: redact.Values(nil)}
 }
 
 // ReportID implements diagrecord.Capturer.
@@ -144,7 +145,7 @@ func (rec *pairRecorder) Capture(at time.Time, level slog.Level, msg string, att
 // addSecretsLocked adds an attempt's secret values to the scrubber.
 func (rec *pairRecorder) addSecretsLocked(values ...string) {
 	rec.extra = append(rec.extra, values...)
-	rec.scrub = diagrecord.Secrets(append(append([]string(nil), rec.base...), rec.extra...))
+	rec.scrub = redact.Values(append(append([]string(nil), rec.base...), rec.extra...))
 }
 
 // windowSecrets are the node's own onboarding data — the configured
@@ -245,7 +246,7 @@ func (rec *pairRecorder) window(win *bridge.CommissioningWindow, st bridge.Windo
 			}
 		}
 		rec.base = secrets
-		rec.scrub = diagrecord.Secrets(append(append([]string(nil), rec.base...), rec.extra...))
+		rec.scrub = redact.Values(append(append([]string(nil), rec.base...), rec.extra...))
 		w := rec.win
 		w.Kind, w.TimeoutS, w.Transports = "basic", uint32(st.Timeout/time.Second), []string{"ip"} //nolint:gosec // the bridge bounds a window to 48 h (MaxCommissioningTimeout)
 		w.OpenerFabric, w.OpenerVendorID, w.Discriminator = 0, 0, nil
@@ -747,7 +748,7 @@ func (rec *pairRecorder) finishLocked() {
 		}
 	}
 	rec.extra = nil
-	rec.scrub = diagrecord.Secrets(rec.base)
+	rec.scrub = redact.Values(rec.base)
 	armed := a.armed
 	rec.queue.run(func() { rec.keepReport(r, armed) })
 	if rec.win != nil {

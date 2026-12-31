@@ -30,6 +30,7 @@ import (
 // reported; nor is one onto the subject's own node, where a link needs none.
 func Evaluate(s State) []Finding {
 	var out []Finding
+	ev := evaluation{s: s, covers: map[route]*cover{}, needs: map[route]*needs{}}
 	nodes := slices.Sorted(maps.Keys(s.Nodes))
 	for _, id := range nodes {
 		lists := s.Nodes[id].Bindings
@@ -40,44 +41,75 @@ func Evaluate(s State) []Finding {
 					out = append(out, Finding{Kind: Skipped, Link: Link{Source: Endpoint{Node: id, Endpoint: ep}}, Binding: b})
 					continue
 				}
-				out = append(out, Finding{Kind: judge(s, l), Link: l, Binding: b})
+				ev.needsOf(route{id, l.Target.Node}).add(pairOf(l))
+				out = append(out, Finding{Kind: ev.judge(l), Link: l, Binding: b})
 			}
 		}
 	}
 	for _, id := range nodes {
 		if acl := s.Nodes[id].ACL; acl != nil {
-			out = appendUnneeded(out, s, id, *acl)
+			out = ev.appendUnneeded(out, id, *acl)
 		}
 	}
 	return out
 }
 
+// route is a source node and the node its bindings point at.
+type route struct{ source, target datatype.NodeID }
+
+// evaluation is one [Evaluate]: what the state's lists say per route, each list
+// read once for it.
+type evaluation struct {
+	s      State
+	covers map[route]*cover
+	needs  map[route]*needs
+}
+
+// coverOf is what the ACL of r's target, which s has, grants r's source.
+func (ev *evaluation) coverOf(r route) *cover {
+	c := ev.covers[r]
+	if c == nil {
+		c = coverOf(ev.s.Nodes[r.target].ACL.Entries, r.source)
+		ev.covers[r] = c
+	}
+	return c
+}
+
+// needsOf are the needs of r's bindings met so far.
+func (ev *evaluation) needsOf(r route) *needs {
+	n := ev.needs[r]
+	if n == nil {
+		n = newNeeds()
+		ev.needs[r] = n
+	}
+	return n
+}
+
 // judge is the kind of a unicast binding's finding.
-func judge(s State, l Link) FindingKind {
-	switch t := s.Nodes[l.Target.Node]; {
+func (ev *evaluation) judge(l Link) FindingKind {
+	switch t := ev.s.Nodes[l.Target.Node]; {
 	case l.Target.Node == l.Source.Node:
 		return Local
 	case t.Unknown:
 		return TargetUnknown
 	case t.ACL == nil:
 		return Unread
-	case covered(t.ACL.Entries, l.Source.Node, pairOf(l)):
+	case ev.coverOf(route{l.Source.Node, l.Target.Node}).covers(pairOf(l)):
 		return Covered
 	}
 	return Missing
 }
 
-// appendUnneeded appends the findings of the grants on node that nothing s
-// knows of needs.
-func appendUnneeded(out []Finding, s State, node datatype.NodeID, acl NodeACL) []Finding {
-	var seen []need
+// appendUnneeded appends the findings of the grants on node that nothing the
+// state knows of needs. It runs once every binding's need is known.
+func (ev *evaluation) appendUnneeded(out []Finding, node datatype.NodeID, acl NodeACL) []Finding {
+	seen := map[need]struct{}{}
 	for _, e := range acl.Entries {
 		subject, ok := subjectOf(e)
 		if !ok || subject == node {
 			continue
 		}
-		st, known := s.Nodes[subject]
-		keep := neededBy(st.Bindings, subject, node)
+		st, known := ev.s.Nodes[subject]
 		kind := Orphan
 		switch {
 		case st.Unknown:
@@ -85,16 +117,18 @@ func appendUnneeded(out []Finding, s State, node datatype.NodeID, acl NodeACL) [
 		case !known || st.Bindings == nil || len(st.UnreadBindings) > 0:
 			kind = SubjectUnread
 		}
+		r := route{subject, node}
+		bound := ev.needs[r] // nil: no binding of the subject points here
 		for _, t := range e.Targets.Value {
 			n := need{subject, pair{endpoint: t.Endpoint.Value, all: t.Cluster.Null}}
 			if !t.Cluster.Null {
 				n.cluster = t.Cluster.Value
 			}
-			if slices.Contains(seen, n) {
+			if has(seen, n) {
 				continue
 			}
-			seen = append(seen, n)
-			if _, d := dropOne(acl.Entries, n, keep); d != dropDone {
+			seen[n] = struct{}{}
+			if bound != nil && bound.restOn(n.pair, ev.coverOf(r)) {
 				continue // a binding works through it
 			}
 			out = append(out, Finding{Kind: kind, Grant: n.on(node)})

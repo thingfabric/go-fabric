@@ -37,6 +37,11 @@
 // mock does) is joined all the same, and there an AddNetwork that goes
 // unanswered cannot be settled: the network it may have added stays.
 //
+// DisconnectNetwork removes the network the driver joined, and no other, so its
+// credential does not outlive the node's store: the node calls it at a factory
+// reset, the cluster when a fail-safe expires on a network that was not
+// committed. A host reached over that link alone is offline then.
+//
 // What it does not do, on purpose: it saves nothing into wpa_supplicant's
 // configuration (the node's store holds the committed network and the
 // cluster rejoins it, so the credential lives in one place); it runs no DHCP

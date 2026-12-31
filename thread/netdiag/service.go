@@ -112,6 +112,9 @@ type collection struct {
 	// before, under the service's lock, and nil when the service closed.
 	first, done chan struct{}
 	latest      *Batch
+	// again is set when a forced RefreshAll came meanwhile: one forced
+	// collection follows.
+	again bool
 }
 
 // New returns the service, nil without a registry or a transport. It asks
@@ -186,7 +189,7 @@ func (s *Service) Fetch(ctx context.Context, extPanID string, force bool) (b Bat
 	if s == nil {
 		return Batch{}, false, nil
 	}
-	if id, err := hex.DecodeString(extPanID); err != nil || len(id) != 8 {
+	if !validExtPANID(extPanID) {
 		return Batch{}, false, fmt.Errorf("%w: %q", ErrExtPANID, extPanID)
 	}
 	network := strings.ToUpper(extPanID)
@@ -210,15 +213,13 @@ func (s *Service) Fetch(ctx context.Context, extPanID string, force bool) (b Bat
 		s.mu.Unlock()
 		return Batch{}, false, nil
 	}
-	if b, ok := s.batches.Get(network); ok && !force && b.Partial == "" && s.fresh(b) {
+	if b, ok := s.completeLocked(network); ok && !force {
 		s.mu.Unlock()
 		return b, true, nil
 	}
 	c := s.running[network]
 	if c == nil {
-		c = &collection{forced: force, first: make(chan struct{}), done: make(chan struct{})}
-		s.running[network] = c
-		s.work.Go(func() { s.collect(network, force, c) }) //nolint:contextcheck // the collection outlives the caller, it ends with Close
+		c = s.startLocked(network, force) //nolint:contextcheck // the collection outlives the caller, it ends with Close
 	}
 	s.mu.Unlock()
 	select {
@@ -234,9 +235,31 @@ func (s *Service) Fetch(ctx context.Context, extPanID string, force bool) (b Bat
 	return *c.latest, true, nil
 }
 
-// RefreshAll fetches every network the registry lists, without waiting for
-// the result (refreshAllKnown, ThreadDiagnosticsService.ts:257-270,
-// matterjs-server at 9df552b).
+// validExtPANID reports whether id is an extended PAN id, 16 hex digits.
+func validExtPANID(id string) bool {
+	raw, err := hex.DecodeString(id)
+	return err == nil && len(raw) == 8
+}
+
+// completeLocked is the network's batch that a Fetch answers from.
+func (s *Service) completeLocked(network string) (Batch, bool) {
+	b, ok := s.batches.Get(network)
+	return b, ok && b.Partial == "" && s.fresh(b)
+}
+
+// startLocked starts a collection of network, which has none running.
+func (s *Service) startLocked(network string, forced bool) *collection {
+	c := &collection{forced: forced, first: make(chan struct{}), done: make(chan struct{})}
+	s.running[network] = c
+	s.work.Go(func() { s.collect(network, forced, c) })
+	return c
+}
+
+// RefreshAll has every network the registry lists collected as a [Service.Fetch]
+// would, and waits for none of them. With force one collection follows a
+// running one, however many calls came meanwhile. Mirrors matterjs-server
+// packages/ws-controller/src/controller/ThreadDiagnosticsService.ts:257-270 at
+// 9df552b (refreshAllKnown), where each call waits on its own.
 func (s *Service) RefreshAll(force bool) {
 	if s == nil {
 		return
@@ -253,11 +276,17 @@ func (s *Service) RefreshAll(force bool) {
 		return
 	}
 	for network := range networks {
-		s.work.Go(func() {
-			if _, _, err := s.Fetch(s.ctx, network, force); err != nil {
-				s.log.Debug("thread.netdiag.refresh_failed", slog.String("network", network), slog.Any("err", err))
-			}
-		})
+		if !validExtPANID(network) {
+			s.log.Debug("thread.netdiag.refresh_failed", slog.String("network", network), slog.Any("err", ErrExtPANID))
+			continue
+		}
+		_, complete := s.completeLocked(network)
+		switch c := s.running[network]; {
+		case c != nil:
+			c.again = c.again || force
+		case force || !complete:
+			s.startLocked(network, force)
+		}
 	}
 }
 
@@ -588,7 +617,8 @@ func reasonOf(err error) Reason {
 }
 
 // publish keeps b, answers the callers waiting for the first batch and tells
-// the observers; last ends the collection.
+// the observers; last ends the collection, and starts the one that is to follow
+// in the same step, so that a forced Fetch waiting for the end finds it.
 func (s *Service) publish(c *collection, b Batch, last bool) {
 	b.CollectedAt = s.clock.Now()
 	s.mu.Lock()
@@ -610,6 +640,9 @@ func (s *Service) publish(c *collection, b Batch, last bool) {
 	if last {
 		delete(s.running, b.ExtPANID)
 		close(c.done)
+		if c.again && !s.closed {
+			s.startLocked(b.ExtPANID, true)
+		}
 	}
 	s.mu.Unlock()
 	s.outbox.Deliver(false)

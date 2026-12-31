@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"net"
 	"net/netip"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -664,6 +665,56 @@ func TestRefreshAll(t *testing.T) {
 			if _, q := tr.counts(); q != step.queried || len(b.Cached()) != 2 {
 				t.Errorf("force %v: %d queried, %d cached", step.force, q, len(b.Cached()))
 			}
+		}
+	})
+}
+
+// Calls beside a running collection wait for nothing: those with force are
+// followed by one collection, which a forced fetch shares, and those without by
+// none.
+func TestRefreshAllBesideARunningCollection(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		tr := &transport{query: func(ctx context.Context, node func(thread.DiagnosticResponse)) error {
+			node(nodeAt(0x4800))
+			return pause(ctx, time.Minute)
+		}}
+		b := newBench(t, tr)
+		b.announce("AAAAAAAAAAAAAAAA", home, day, "fd00::1")
+		b.RefreshAll(false)
+		synctest.Wait()
+		before := runtime.NumGoroutine()
+		for range 1000 {
+			b.RefreshAll(true)
+			b.RefreshAll(false)
+		}
+		synctest.Wait()
+		// Other tests run beside this one: far below one per call.
+		if more := runtime.NumGoroutine() - before; more > 500 {
+			t.Errorf("%d goroutines more after 2000 calls beside a collection", more)
+		}
+		if _, q := tr.counts(); q != 1 {
+			t.Errorf("%d collections beside each other", q)
+		}
+		b.fetch(home, true) // 5 s into the one that follows
+		if _, q := tr.counts(); q != 2 {
+			t.Errorf("%d collections once the first ended, want the one that follows", q)
+		}
+		time.Sleep(5 * time.Minute)
+		synctest.Wait()
+		if _, q := tr.counts(); q != 2 {
+			t.Errorf("%d collections in the end, want 2", q)
+		}
+
+		// One that is to follow does not begin once the service closed.
+		b.RefreshAll(true)
+		synctest.Wait()
+		b.RefreshAll(true)
+		if err := b.Close(t.Context()); err != nil {
+			t.Error(err)
+		}
+		if _, q := tr.counts(); q != 3 {
+			t.Errorf("%d collections after Close, want 3", q)
 		}
 	})
 }
