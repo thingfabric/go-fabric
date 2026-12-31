@@ -105,6 +105,11 @@ func SetIsOneCommit(tb testing.TB, name string, srv OneCommitSetter, values map[
 	err := srv.SetAttributes(context.Background(), specbase.Values(values))
 	unsubscribe()
 	unreport()
+	defer func() {
+		if len(changes) == 1 { // measured
+			setsFormAChain(tb, name, srv, values, before)
+		}
+	}()
 	mu.Lock()
 	defer mu.Unlock()
 	if err != nil {

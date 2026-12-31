@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
@@ -27,11 +28,16 @@ import (
 func TestSetAttributesIsOneCommit(t *testing.T) {
 	t.Parallel()
 	srv := hepaServer(t, specserver.Config{})
-	v0 := srv.MatterDataVersion()
-	paritytest.SetIsOneCommit(t, "*specserver.Server", srv, map[datatype.AttributeID]any{
+	set := map[datatype.AttributeID]any{
 		hepa.AttrCondition:        uint8(10),
 		hepa.AttrChangeIndication: hepa.ChangeIndicationOk,
-	})
+	}
+	paritytest.SetIsOneCommit(t, "*specserver.Server", srv, set)
+	srv = hepaServer(t, specserver.Config{})
+	v0 := srv.MatterDataVersion()
+	if err := srv.SetAttributes(t.Context(), specbase.Values(set)); err != nil {
+		t.Fatal(err)
+	}
 	if got := srv.MatterDataVersion() - v0; got != 1 {
 		t.Errorf("the set advanced the data version %d times, want 1", got)
 	}

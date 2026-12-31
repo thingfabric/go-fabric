@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // ChainServer is the server [ChangesFormAChain] measures.
@@ -92,4 +93,41 @@ func ChangesFormAChain(tb testing.TB, name string, srv ChainServer, rounds int, 
 	if broken+stale > 0 {
 		tb.Errorf("%s: %d of %d changes told were not from the value of the one before, and after %d of %d rounds the last value told was not the one held; the first:%s", name, broken, told, stale, rounds, first)
 	}
+}
+
+// noSetChain are the servers [SetIsOneCommit] measures whose set and its way back
+// make no chain, as "*pkg.Type" with the reason.
+var noSetChain = map[string]string{
+	"*measurement.HeldBooleanState": "StateValue reads null until it is observed and is never set to it; its package's TestChangesFormAChain has it",
+	"*switchserver.Server":          "CurrentPosition is the Source's, reported with MarkChanged",
+}
+
+// setRounds are the rounds [setsFormAChain] runs: few, for every server with a host
+// set has them. The servers with an order of their own have the tables of
+// TestChangesFormAChain besides.
+const setRounds = 50
+
+// setsFormAChain is [ChangesFormAChain] of a server [SetIsOneCommit] measured: the
+// host sets it to values and back to what it read before.
+func setsFormAChain(tb testing.TB, name string, srv OneCommitSetter, values, before map[datatype.AttributeID]any) {
+	tb.Helper()
+	chained, ok := srv.(ChainServer)
+	if !ok || noSetChain[name] != "" {
+		return
+	}
+	set := func(to map[datatype.AttributeID]any) error {
+		return srv.SetAttributes(context.Background(), specbase.Values(to))
+	}
+	if err := set(before); err != nil {
+		tb.Fatalf("%s: the way back, SetAttributes(%v): %v; give the server a row in TestChangesFormAChain and list it in noSetChain", name, before, err)
+	}
+	ChangesFormAChain(tb, name, chained, setRounds, func(i int) {
+		to := values
+		if i/2%2 == 1 {
+			to = before
+		}
+		if err := set(to); err != nil {
+			tb.Errorf("%s: SetAttributes(%v): %v", name, to, err)
+		}
+	})
 }

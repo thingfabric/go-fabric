@@ -16,6 +16,7 @@ import (
 	zmdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // TestSetAttributesIsOneCommit: one host set of two attributes of a
@@ -41,7 +42,12 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 	})
 	t.Run("Chime", func(t *testing.T) {
 		t.Parallel()
-		paritytest.SetIsOneCommit(t, "*camera.Chime", newChime(t, newMockChime()), map[datatype.AttributeID]any{
+		chime := newChime(t, newMockChime())
+		// The chime it starts with is not installed, so no set goes back to it.
+		if err := chime.SetAttributes(t.Context(), specbase.Values{chimedef.AttrSelectedChime: uint8(1)}); err != nil {
+			t.Fatal(err)
+		}
+		paritytest.SetIsOneCommit(t, "*camera.Chime", chime, map[datatype.AttributeID]any{
 			chimedef.AttrSelectedChime: uint8(2), chimedef.AttrEnabled: false,
 		})
 	})
