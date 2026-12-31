@@ -36,7 +36,7 @@ import (
 )
 
 // What a server built around a specserver.Server needs of it beyond its methods
-// (cluster/onoff). cluster/specserver installs them from its init; this package
+// (cluster/onoff, cluster/energy). cluster/specserver installs them from its init; this package
 // cannot import it, so the types are in these comments.
 var (
 	// Set is func(*specserver.Server, context.Context, contract.Origin,
@@ -55,6 +55,11 @@ var (
 	// server is served; the function runs in the hold that stores the change
 	// and calls nothing of the server.
 	Quiet any
+	// StoredForm is func(*specserver.Server, func(any) any): the function gives a
+	// value set on the server the form a read answers it in, before the value is
+	// checked and stored, so that a change states that form. It is called before
+	// the server is served.
+	StoredForm any
 )
 
 // Tx is the collector of one host set, bound to the [Notifier] of the

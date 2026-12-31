@@ -5,7 +5,9 @@ package energy
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/changetx"
 
 	commtr "thingfabric.dev/go-fabric/cluster/spec/commoditymetering"
 	cp "thingfabric.dev/go-fabric/cluster/spec/commodityprice"
@@ -51,6 +53,11 @@ func wireList[T spec.Encodable](l []T) any {
 	}
 	return spec.List[T](l)
 }
+
+// setStoredForm gives a server the form its values are stored in
+// ([changetx.StoredForm]), also for a host that sets a plain slice on the embedded
+// Server.
+var setStoredForm = changetx.StoredForm.(func(*specserver.Server, func(value any) any)) //nolint:forcetypeassert // its documented type
 
 // wireValues are values in the form the servers store them in
 // ([commodityWireValue]), so that a change states what a read answers.

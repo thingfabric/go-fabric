@@ -292,6 +292,9 @@ type Server struct {
 	// reportsQuiet, when set, decides in the throttles' place whether a
 	// stored change of a quieter attribute is reported ([changetx.Quiet]).
 	reportsQuiet func(origin contract.Origin, attrID datatype.AttributeID, old, now any) bool
+	// storedForm, when set, is the form a value set here is stored in
+	// ([changetx.StoredForm]).
+	storedForm func(value any) any
 
 	// commit, guarded by mu, collects while a controller's write runs its
 	// host veto and Sink the attributes a Set made meanwhile changed: they
@@ -898,6 +901,7 @@ func init() {
 	changetx.Quiet = func(s *Server, reports func(origin contract.Origin, attrID datatype.AttributeID, old, now any) bool) {
 		s.reportsQuiet = reports
 	}
+	changetx.StoredForm = func(s *Server, form func(value any) any) { s.storedForm = form }
 }
 
 // keepBoth is a Set's keep step and then its reaction's, either nil.
@@ -1022,6 +1026,9 @@ func (s *Server) stateGen() uint64 {
 // makes storage hold ([Elements.PatchDefaults]), as matter.js patches a
 // behavior's state over its defaults before it validates it.
 func (s *Server) check(attrID datatype.AttributeID, value any) (any, error) {
+	if s.storedForm != nil {
+		value = s.storedForm(value)
+	}
 	if s.Serves(attrID) {
 		patched, err := s.PatchDefaults(attrID, value)
 		if err != nil {
