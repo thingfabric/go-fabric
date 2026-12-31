@@ -7312,7 +7312,9 @@ border router when it appears. Differences:
   over (`:833`), its addresses having none.
 - A forced fetch lets the running collection end where matterjs-server cancels
   it, which over REST waits for its end as well; the callers that force
-  meanwhile share the one that follows.
+  meanwhile share the one that follows. A forced `RefreshAll` only leaves word
+  that one is to follow, where each `refreshAllKnown` waits on its own
+  (`:257-270`): a host may call it as often as it likes at no cost.
 - A source that fails after it delivered nodes ends the batch with its reason,
   the nodes kept; the next fetch collects anew, and the batch expires like a
   complete one. matterjs-server publishes it as complete and serves it for the
