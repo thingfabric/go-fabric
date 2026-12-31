@@ -21,7 +21,7 @@ import (
 // consents.
 type echoSink struct {
 	mode     func(ctx context.Context, mode tdef.SystemModeEnum) error
-	setpoint func(attrID datatype.AttributeID, value int16, companions []tdef.SetpointChange)
+	setpoint func(ctx context.Context, attrID datatype.AttributeID, value int16, companions []tdef.SetpointChange)
 }
 
 func (e *echoSink) SetSystemMode(ctx context.Context, mode tdef.SystemModeEnum) error {
@@ -31,9 +31,9 @@ func (e *echoSink) SetSystemMode(ctx context.Context, mode tdef.SystemModeEnum) 
 	return nil
 }
 
-func (e *echoSink) SetSetpoint(_ context.Context, attrID datatype.AttributeID, value int16, companions []tdef.SetpointChange) error {
+func (e *echoSink) SetSetpoint(ctx context.Context, attrID datatype.AttributeID, value int16, companions []tdef.SetpointChange) error {
 	if e.setpoint != nil {
-		e.setpoint(attrID, value, companions)
+		e.setpoint(ctx, attrID, value, companions)
 	}
 	return nil
 }
@@ -43,11 +43,11 @@ func (*echoSink) SetTemperatureSetpointHold(context.Context, tdef.TemperatureSet
 }
 
 // echoSetpoint stores value through the inbound setter for attrID.
-func echoSetpoint(srv *thermo.ThermostatServer, attrID datatype.AttributeID, value int16) {
+func echoSetpoint(ctx context.Context, srv *thermo.ThermostatServer, attrID datatype.AttributeID, value int16) {
 	if attrID == tdef.AttrOccupiedHeatingSetpoint {
-		srv.SetOccupiedHeatingSetpoint(context.Background(), value)
+		srv.SetOccupiedHeatingSetpoint(ctx, value)
 	} else {
-		srv.SetOccupiedCoolingSetpoint(context.Background(), value)
+		srv.SetOccupiedCoolingSetpoint(ctx, value)
 	}
 }
 
@@ -79,10 +79,10 @@ func TestSinkSynchronousSetpointEcho(t *testing.T) {
 	t.Parallel()
 	sink := &echoSink{}
 	srv := newSinkHeatCool(sink)
-	sink.setpoint = func(attrID datatype.AttributeID, value int16, companions []tdef.SetpointChange) {
-		echoSetpoint(srv, attrID, value)
+	sink.setpoint = func(ctx context.Context, attrID datatype.AttributeID, value int16, companions []tdef.SetpointChange) {
+		echoSetpoint(ctx, srv, attrID, value)
 		for _, c := range companions {
-			echoSetpoint(srv, c.AttrID, c.Value)
+			echoSetpoint(ctx, srv, c.AttrID, c.Value)
 		}
 	}
 	within(t, "the setpoint write", func() {
@@ -123,10 +123,10 @@ func TestSinkSynchronousRaiseLowerEcho(t *testing.T) {
 	t.Parallel()
 	sink := &echoSink{}
 	srv := newSinkHeatCool(sink)
-	sink.setpoint = func(attrID datatype.AttributeID, value int16, companions []tdef.SetpointChange) {
-		echoSetpoint(srv, attrID, value)
+	sink.setpoint = func(ctx context.Context, attrID datatype.AttributeID, value int16, companions []tdef.SetpointChange) {
+		echoSetpoint(ctx, srv, attrID, value)
 		for _, c := range companions {
-			echoSetpoint(srv, c.AttrID, c.Value)
+			echoSetpoint(ctx, srv, c.AttrID, c.Value)
 		}
 	}
 	within(t, "SetpointRaiseLower", func() {
@@ -176,9 +176,9 @@ func TestSinkCompanionsRecomputedOnTheReReadState(t *testing.T) {
 			sink := &echoSink{}
 			srv := newSinkHeatCool(sink)
 			var saw []tdef.SetpointChange
-			sink.setpoint = func(_ datatype.AttributeID, _ int16, companions []tdef.SetpointChange) {
+			sink.setpoint = func(ctx context.Context, _ datatype.AttributeID, _ int16, companions []tdef.SetpointChange) {
 				saw = companions
-				srv.SetOccupiedCoolingSetpoint(context.Background(), tc.hostCool)
+				srv.SetOccupiedCoolingSetpoint(ctx, tc.hostCool)
 			}
 			var changed []datatype.AttributeID
 			srv.OnAttributeChange(func(_ context.Context, change contract.Change) {

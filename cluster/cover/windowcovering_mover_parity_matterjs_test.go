@@ -40,7 +40,7 @@ type recordingMover struct {
 	srv *cover.WindowCoveringServer
 }
 
-func (m *recordingMover) GoTo(_ context.Context, lift, tilt *uint16) error {
+func (m *recordingMover) GoTo(ctx context.Context, lift, tilt *uint16) error {
 	m.mu.Lock()
 	c := moverCall{op: "goto"}
 	if lift != nil {
@@ -53,7 +53,7 @@ func (m *recordingMover) GoTo(_ context.Context, lift, tilt *uint16) error {
 	srv, err := m.srv, m.err
 	m.mu.Unlock()
 	if srv != nil && err == nil && lift != nil {
-		srv.SetCurrentPosition(context.Background(), lift, nil)
+		srv.SetCurrentPosition(ctx, lift, nil)
 	}
 	return err
 }

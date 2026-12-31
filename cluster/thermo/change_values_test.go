@@ -211,20 +211,23 @@ func commandingListener(t *testing.T, srv *thermo.ThermostatServer) (told func()
 	return func() int { return calls }
 }
 
-// TestAnEchoIsToldAfterTheCommand: what a Sink reports through a host setter,
-// from inside the command, is told once the command let go of its place in the
-// queue, so a listener commands the server from where it hears it.
+// TestAnEchoIsToldAfterTheCommand: what a Sink reports through a host setter with
+// the context it was given, from inside the command, is told once the command let go
+// of its place in the queue, so a listener commands the server from where it hears it.
 func TestAnEchoIsToldAfterTheCommand(t *testing.T) {
 	t.Parallel()
-	bg := context.Background()
-	ctx := contract.WithSubject(bg, contract.InternalSubject())
-	for name, echo := range map[string]func(srv *thermo.ThermostatServer) error{
-		"SetSystemMode": func(srv *thermo.ThermostatServer) error { return srv.SetSystemMode(bg, tdef.SystemModeHeat) },
-		"SetOccupied":   func(srv *thermo.ThermostatServer) error { return srv.SetOccupied(bg, false) },
-		"SetThermostatRunningMode": func(srv *thermo.ThermostatServer) error {
-			return srv.SetThermostatRunningMode(bg, tdef.ThermostatRunningModeCool)
+	peer := contract.WithSubject(context.Background(), contract.InternalSubject())
+	for name, echo := range map[string]func(ctx context.Context, srv *thermo.ThermostatServer) error{
+		"SetSystemMode": func(ctx context.Context, srv *thermo.ThermostatServer) error {
+			return srv.SetSystemMode(ctx, tdef.SystemModeHeat)
 		},
-		"SetOccupiedHeatingSetpoint": func(srv *thermo.ThermostatServer) error { return srv.SetOccupiedHeatingSetpoint(bg, 1950) },
+		"SetOccupied": func(ctx context.Context, srv *thermo.ThermostatServer) error { return srv.SetOccupied(ctx, false) },
+		"SetThermostatRunningMode": func(ctx context.Context, srv *thermo.ThermostatServer) error {
+			return srv.SetThermostatRunningMode(ctx, tdef.ThermostatRunningModeCool)
+		},
+		"SetOccupiedHeatingSetpoint": func(ctx context.Context, srv *thermo.ThermostatServer) error {
+			return srv.SetOccupiedHeatingSetpoint(ctx, 1950)
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -232,13 +235,13 @@ func TestAnEchoIsToldAfterTheCommand(t *testing.T) {
 			srv := newEchoThermostat(t, sink)
 			told := commandingListener(t, srv)
 			atEcho := -1
-			sink.mode = func(context.Context, tdef.SystemModeEnum) error {
-				err := echo(srv)
+			sink.mode = func(ctx context.Context, _ tdef.SystemModeEnum) error {
+				err := echo(ctx, srv)
 				atEcho = told()
 				return err
 			}
 			within(t, "the SystemMode write", func() {
-				if _, err := srv.MatterWrite(ctx, tdef.AttrSystemMode, uint8(tdef.SystemModeHeat)); err != nil {
+				if _, err := srv.MatterWrite(peer, tdef.AttrSystemMode, uint8(tdef.SystemModeHeat)); err != nil {
 					t.Errorf("write: %v", err)
 				}
 			})
@@ -254,16 +257,15 @@ func TestAnEchoIsToldAfterTheCommand(t *testing.T) {
 // changes none, so it leaves the running mode the Sink reported behind it.
 func TestAWriteKeepsTheRunningModeItsSinkReported(t *testing.T) {
 	t.Parallel()
-	bg := context.Background()
 	sink := &echoSink{}
 	srv := newEchoThermostat(t, sink)
-	sink.mode = func(_ context.Context, m tdef.SystemModeEnum) error {
-		if err := srv.SetSystemMode(bg, m); err != nil {
+	sink.mode = func(ctx context.Context, m tdef.SystemModeEnum) error {
+		if err := srv.SetSystemMode(ctx, m); err != nil {
 			return err
 		}
-		return srv.SetThermostatRunningMode(bg, tdef.ThermostatRunningModeOff)
+		return srv.SetThermostatRunningMode(ctx, tdef.ThermostatRunningModeOff)
 	}
-	ctx := contract.WithSubject(bg, contract.InternalSubject())
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	if _, err := srv.MatterWrite(ctx, tdef.AttrSystemMode, uint8(tdef.SystemModeHeat)); err != nil {
 		t.Fatal(err)
 	}
@@ -277,8 +279,8 @@ type echoSetter struct {
 	srv *thermo.TemperatureControlServer
 }
 
-func (e *echoSetter) SetTemperature(_ context.Context, target *int16, _ *uint8) error {
-	return e.srv.SetTemperatureSetpoint(context.Background(), *target)
+func (e *echoSetter) SetTemperature(ctx context.Context, target *int16, _ *uint8) error {
+	return e.srv.SetTemperatureSetpoint(ctx, *target)
 }
 
 // TestATemperatureEchoIsToldAfterTheCommand is

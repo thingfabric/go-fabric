@@ -190,9 +190,17 @@ that, one goroutine tells at a time:
 - A change a callback makes to the server that tells it is told after every
   callback heard the running one, not inside it.
 - A callback may send a command to the server that tells it: what a command
-  changed, and what a host port stored with a `Set` of its own while the command
-  ran, is told once the server takes the next command. A port that waits for its
-  own change to be told waits for good. The alarm clusters, DoorLock and Groupcast,
+  changed, and what its host port set with the context it was given, is told once
+  the server takes the next command. A port that waits for such a change to be told
+  waits for good.
+- What the device reports or another controller writes while a host port runs does
+  not wait for the port: it is told on a goroutine of its own, and with it what the
+  command changed before the port was called. A port that sets the server with a
+  context of its own is such another caller, and its change is told while it runs;
+  pass the context you were given on to `Set` to have it told with the command. A
+  callback told meanwhile that sends the server a command waits for the port, and the
+  later changes wait for that callback.
+- The alarm clusters, DoorLock and Groupcast,
   and a valve whose device reports from inside `Open` or `Close`, still tell
   inside their command: a callback of theirs sends them a command from a goroutine
   of its own. So does one of DeviceEnergyManagement, WaterHeaterManagement,

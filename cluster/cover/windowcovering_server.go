@@ -112,7 +112,9 @@ var ErrEnumValue = errors.New("cover: Type or EndProductType not allowed under t
 // WindowCoveringServer.ts:378-392). The device's position and movement come
 // back through [WindowCoveringServer.SetCurrentPosition] and
 // [WindowCoveringServer.SetOperationalStatus], which may be called from
-// inside the Mover. Debouncing is the host's.
+// inside the Mover: with the context the Mover was given what they set is told
+// with the command, with any other one while the Mover runs. Debouncing is the
+// host's.
 type Mover interface {
 	// GoTo moves to the targets, in percent100ths (0 open, 10000 closed).
 	// lift is the lift target and tilt the tilt target; nil leaves that
@@ -801,9 +803,10 @@ func (s *WindowCoveringServer) simulateLocked(ctx context.Context, c command) {
 // meanwhile, which then stands (the host's report wins the overlap, by_design
 // BD-Matter-HostPort-OutsideTheSetterLock).
 //
-// Both stores are told in their place, with what the device reports meanwhile,
-// from inside the Mover's call too: once this call let go of op, which a
-// listener's own command takes.
+// Both stores are told in their place once this call let go of op, which a
+// listener's own command takes, and what the Mover sets with the context it was
+// given with them. What the device reports otherwise while the Mover runs does not
+// wait for it ([cluster.AttributeChanges.CallPort]).
 func (s *WindowCoveringServer) invokeMover(ctx context.Context, cmdID datatype.CommandID, c command) error {
 	s.op.Lock()
 	resume := s.changes.PauseChanges()
@@ -839,12 +842,12 @@ func (s *WindowCoveringServer) invokeMover(ctx context.Context, cmdID datatype.C
 	st.NotifyValues(ctx, contract.OriginCommand, s.changedLocked(before))
 	st.Unlock()
 
-	var err error
-	if c.stop {
-		err = s.mover.Stop(ctx)
-	} else {
-		err = s.mover.GoTo(ctx, c.lift, c.tilt)
-	}
+	err := s.changes.CallPort(ctx, func(ctx context.Context) error {
+		if c.stop {
+			return s.mover.Stop(ctx)
+		}
+		return s.mover.GoTo(ctx, c.lift, c.tilt)
+	})
 	if err == nil {
 		return nil
 	}
@@ -891,8 +894,8 @@ func (s *WindowCoveringServer) SetCurrentPosition(ctx context.Context, lift, til
 // above 10000 is clamped and logged. It is stored without the [Mover] and
 // reported through the change notifier; OperationalStatus stays the
 // host's ([WindowCoveringServer.SetOperationalStatus]). A target that
-// lands while a command's Mover runs is stored and reported at once; if
-// that Mover then fails, the command does not restore its own target
+// lands while a command's Mover runs is stored and told at once, one set with the
+// context the Mover was given with the command; if that Mover then fails, the command does not restore its own target
 // over it.
 //
 // ctx is the host's, entered as [WindowCoveringServer.SetCurrentPosition]

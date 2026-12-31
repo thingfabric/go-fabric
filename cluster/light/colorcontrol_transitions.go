@@ -187,12 +187,12 @@ func (s *ColorControlServer) updateOf(ctx context.Context, ids []datatype.Attrib
 // write pushes what changed between prev and next to the writers.
 func (s *ColorControlServer) write(ctx context.Context, ct ccdef.ColorTemperatureWriter, cw ccdef.ColorWriter, prev, next colorState) error {
 	if ct != nil && next.mireds != prev.mireds {
-		if err := ct.SetColorTemperatureMireds(ctx, next.mireds); err != nil {
+		if err := s.changes.CallPort(ctx, func(ctx context.Context) error { return ct.SetColorTemperatureMireds(ctx, next.mireds) }); err != nil {
 			return fmt.Errorf("light: ColorTemperatureMireds write-through: %w", err)
 		}
 	}
 	if cw != nil && next.color() != prev.color() {
-		if err := cw.SetColor(ctx, next.color()); err != nil {
+		if err := s.changes.CallPort(ctx, func(ctx context.Context) error { return cw.SetColor(ctx, next.color()) }); err != nil {
 			return fmt.Errorf("light: colour write-through: %w", err)
 		}
 	}
@@ -533,6 +533,12 @@ func (s *ColorControlServer) ReportColorTemperatureNow() {
 // called, once the operation holds no lock a command of LevelControl takes. Each
 // done is called once. The two tell by themselves outside such an operation.
 func (s *ColorControlServer) FollowLevel() (done func()) { return s.changes.PauseChanges() }
+
+// CallLevelPort calls a host's port of the operation [ColorControlServer.FollowLevel]
+// began: what changes here meanwhile, and not by the operation, does not wait for it.
+func (s *ColorControlServer) CallLevelPort(ctx context.Context, call func(ctx context.Context) error) error {
+	return s.changes.CallPort(ctx, call)
+}
 
 // SyncColorTemperatureWithLevel moves the colour temperature to the value
 // level maps to while LevelControl's CoupleColorTempToLevel option is in

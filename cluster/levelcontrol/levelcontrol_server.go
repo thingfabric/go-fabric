@@ -924,7 +924,7 @@ func (s *Server) invokeMoveToLevel(ctx context.Context, cmdID datatype.CommandID
 		call = s.src.MoveToLevelWithOnOff
 	}
 	executes := s.handOffExecutes(cmdID == lvldef.CmdMoveToLevelWithOnOff, uint8(req.OptionsMask), uint8(req.OptionsOverride))
-	return s.forward(ctx, name, executes, func() error { return call(ctx, req) })
+	return s.forward(ctx, name, executes, func(ctx context.Context) error { return call(ctx, req) })
 }
 
 // invokeMove handles Move (0x1) and MoveWithOnOff (0x5), which share a
@@ -959,7 +959,7 @@ func (s *Server) invokeMove(ctx context.Context, cmdID datatype.CommandID, field
 		call = s.src.MoveWithOnOff
 	}
 	executes := s.handOffExecutes(cmdID == lvldef.CmdMoveWithOnOff, uint8(req.OptionsMask), uint8(req.OptionsOverride))
-	return s.forward(ctx, name, executes, func() error { return call(ctx, req) })
+	return s.forward(ctx, name, executes, func(ctx context.Context) error { return call(ctx, req) })
 }
 
 // invokeStep handles Step (0x2) and StepWithOnOff (0x6), which share a
@@ -995,7 +995,7 @@ func (s *Server) invokeStep(ctx context.Context, cmdID datatype.CommandID, field
 		call = s.src.StepWithOnOff
 	}
 	executes := s.handOffExecutes(cmdID == lvldef.CmdStepWithOnOff, uint8(req.OptionsMask), uint8(req.OptionsOverride))
-	return s.forward(ctx, name, executes, func() error { return call(ctx, req) })
+	return s.forward(ctx, name, executes, func(ctx context.Context) error { return call(ctx, req) })
 }
 
 // invokeStop handles Stop (0x3) and StopWithOnOff (0x7), which share a
@@ -1018,7 +1018,7 @@ func (s *Server) invokeStop(ctx context.Context, cmdID datatype.CommandID, field
 		call = s.src.StopWithOnOff
 	}
 	executes := s.handOffExecutes(cmdID == lvldef.CmdStopWithOnOff, uint8(req.OptionsMask), uint8(req.OptionsOverride))
-	return s.forward(ctx, name, executes, func() error { return call(ctx, req) })
+	return s.forward(ctx, name, executes, func(ctx context.Context) error { return call(ctx, req) })
 }
 
 // forward runs a command on the hand-off path — call hands it to the
@@ -1027,7 +1027,7 @@ func (s *Server) invokeStop(ctx context.Context, cmdID datatype.CommandID, field
 // call runs is the command's too. A command that executes
 // ([Server.handOffExecutes]) and that the port accepted ends the current
 // scene ([Server.MatterInvalidatesScenes]). ctx is the command's.
-func (s *Server) forward(ctx context.Context, name string, executes bool, call func() error) (any, error) {
+func (s *Server) forward(ctx context.Context, name string, executes bool, call func(ctx context.Context) error) (any, error) {
 	err := s.handOff(ctx, call)
 	if err == nil && executes {
 		s.invalidateScenes()

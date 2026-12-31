@@ -65,8 +65,11 @@ const hold = 0xFFFF
 // server. Commands, writes and the countdown ticks stay serialised behind
 // it — the next one waits until it returned, so one the Sink itself sends
 // is refused ([ErrInCommand]). A Set that lands while the
-// Sink runs is stored and reported at once; when the Sink consents, the
-// command stores its own OnOff over it (see [Server.Set]).
+// Sink runs is stored at once; when the Sink consents, the
+// command stores its own OnOff over it (see [Server.Set]). A Sink that
+// confirms from inside the call passes on the context it was given: the change
+// is then a part of the command and told with it. One under any other context
+// is told while the Sink runs.
 type Sink interface {
 	SetOnOff(ctx context.Context, on bool) error
 }
@@ -429,6 +432,12 @@ func (s *Server) lockState() (unlock func()) { return paused(s.srv, &s.mu) }
 // once. A switch outside such an operation tells by itself.
 func (s *Server) FollowLevel() (done func()) { return pauseOf(s.srv) }
 
+// CallLevelPort calls a host's port of the operation [Server.FollowLevel] began:
+// what changes here meanwhile, and not by the operation, does not wait for it.
+func (s *Server) CallLevelPort(ctx context.Context, call func(ctx context.Context) error) error {
+	return callPortOf(s.srv, ctx, call)
+}
+
 // paused takes l and pauses srv's changes until done released it.
 func paused(srv *specserver.Server, l sync.Locker) (done func()) {
 	l.Lock()
@@ -477,7 +486,8 @@ func init() {
 func (s *Server) module() *Server { return s }
 
 // storeIn is a Set that says what is told ahead of its change ([changetx.Set]);
-// pauseOf pauses the changes ([changetx.PauseOf]); decideQuiet hands the
+// pauseOf pauses the changes ([changetx.PauseOf]); callPortOf calls a host's port in
+// the pause ([changetx.CallPortOf]); decideQuiet hands the
 // reports of the quieter attributes to the server ([changetx.Quiet]).
 //
 //nolint:errcheck,forcetypeassert // a seam of the wrong type is a build defect: it panics at initialisation, by design
@@ -485,6 +495,7 @@ var (
 	storeIn     = changetx.Set.(func(*specserver.Server, context.Context, contract.Origin, map[datatype.AttributeID]any, func(st *cluster.Storing, values []contract.AttributeValue)) error)
 	decideQuiet = changetx.Quiet.(func(*specserver.Server, func(contract.Origin, datatype.AttributeID, any, any) bool))
 	pauseOf     = changetx.PauseOf.(func(*specserver.Server) (resume func()))
+	callPortOf  = changetx.CallPortOf.(func(*specserver.Server, context.Context, func(context.Context) error) error)
 )
 
 // commit stores st and starts or stops the timers to match it; a
@@ -600,13 +611,13 @@ func (s *Server) setOnOff(ctx context.Context, st *state, on bool) error {
 	defer end()
 	switch {
 	case st.device != nil:
-		if err := st.device.Call(ctx); err != nil {
+		if err := callPortOf(s.srv, ctx, st.device.Call); err != nil {
 			return err
 		}
 	case s.sink == nil:
 		return nil
 	default:
-		if err := s.tellSink(ctx, on); err != nil {
+		if err := callPortOf(s.srv, ctx, func(ctx context.Context) error { return s.tellSink(ctx, on) }); err != nil {
 			return err
 		}
 	}
@@ -1210,9 +1221,9 @@ func (*Server) MatterStart(context.Context) error { return nil }
 // called from inside the [Sink] — before SetOnOff returns, on the same
 // goroutine — and from any other goroutine while a Sink call is in
 // flight, without waiting for the command (issue #63). Its value is
-// stored at once, and reported once no command is running: a listener may command
-// the server, and would wait for the one whose Sink called Set. A command whose Sink is in flight then
-// compares with it (a scene is invalidated only if the command changes
+// stored at once and told at once, on another goroutine while a Sink call is in
+// flight. With the context the Sink was given it is told once the command let go of the queue, which a listener's own command takes. A
+// command whose Sink is in flight then compares with it (a scene is invalidated only if the command changes
 // what Set stored) and, once the Sink consents, stores its own OnOff over
 // it: the command wins its own attribute, and the host's echo of the very
 // change carries the same value.

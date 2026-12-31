@@ -331,12 +331,14 @@ func (s *TemperatureControlServer) invoke(ctx context.Context, _ datatype.Comman
 	case <-ctx.Done():
 		return nil, fmt.Errorf("thermo: SetTemperature: %w", ctx.Err())
 	}
-	// Told after op is released, what the Setter reports from inside the call as
-	// well: a change listener that invokes SetTemperature on this goroutine does
-	// not wait for this command.
+	// Told after op is released, and what the Setter sets with the context it is
+	// given as well: a change listener that invokes SetTemperature on this goroutine
+	// does not wait for this command.
 	resume := s.changes.PauseChanges()
 	defer func() { <-s.op; resume() }()
-	if err := s.cfg.Setter.SetTemperature(ctx, req.TargetTemperature, req.TargetTemperatureLevel); err != nil {
+	if err := s.changes.CallPort(ctx, func(ctx context.Context) error {
+		return s.cfg.Setter.SetTemperature(ctx, req.TargetTemperature, req.TargetTemperatureLevel)
+	}); err != nil {
 		if errors.Is(err, ErrTemperatureRefused) {
 			// INVALID_IN_STATE, as chip answers a change the device
 			// cannot accept (TemperatureControlCluster.cpp:191, :215 at 043d5633).

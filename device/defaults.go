@@ -704,6 +704,14 @@ func (p onOffPort) FollowLevel() (done func()) {
 	return func() {}
 }
 
+// CallLevelPort implements [levelcontrol.LevelFollower] as FollowLevel does.
+func (p onOffPort) CallLevelPort(ctx context.Context, call func(ctx context.Context) error) error {
+	if f, ok := p.srv.(levelcontrol.LevelFollower); ok {
+		return f.CallLevelPort(ctx, call)
+	}
+	return call(ctx)
+}
+
 // switcher is an On/Off server that runs the On or Off command's logic
 // whatever its features ([onoff.Server.Switch]).
 type switcher interface {

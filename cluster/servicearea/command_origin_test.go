@@ -79,6 +79,7 @@ func TestOriginOfEachChangeWhileACommandRuns(t *testing.T) {
 		if _, err := srv.MatterInvoke(contract.WithSubject(t.Context(), contract.InternalSubject()), sa.CmdSelectAreas, sa.SelectAreasRequest{NewAreas: []uint32{7}}); err != nil {
 			t.Fatal(err)
 		}
+		srv.SettleChanges(t.Context()) // the device's own report has them told on a goroutine of its own
 	}
 	current, selected := fmt.Sprintf("%X:", uint32(sa.AttrCurrentArea)), fmt.Sprintf("%X:", uint32(sa.AttrSelectedAreas))
 	invoke()

@@ -662,7 +662,12 @@ func (s *Server) selectAreas(ctx context.Context, newAreas []uint32) (any, error
 		}
 	}
 	s.mu.Unlock()
-	status, text, err := s.selector.SelectAreas(ctx, slices.Clone(validated))
+	var status sa.SelectAreasStatus
+	var text string
+	err := s.changes.CallPort(ctx, func(ctx context.Context) (err error) {
+		status, text, err = s.selector.SelectAreas(ctx, slices.Clone(validated))
+		return err
+	})
 	if err != nil {
 		return nil, fmt.Errorf("servicearea: SelectAreas: %w", err)
 	}
@@ -717,7 +722,12 @@ func (s *Server) skipArea(ctx context.Context, area uint32) (any, error) {
 			StatusText: fmt.Sprintf("SelectedAreas has no AreaID %d", area),
 		}, nil
 	}
-	status, text, err := s.skipper.SkipArea(ctx, area)
+	var status sa.SkipAreaStatus
+	var text string
+	err := s.changes.CallPort(ctx, func(ctx context.Context) (err error) {
+		status, text, err = s.skipper.SkipArea(ctx, area)
+		return err
+	})
 	if err != nil {
 		return nil, fmt.Errorf("servicearea: SkipArea: %w", err)
 	}

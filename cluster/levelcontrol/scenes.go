@@ -127,7 +127,7 @@ func (s *Server) MatterApplySceneValues(ctx context.Context, values map[datatype
 		Level: level, TransitionTime: spec.Nullable[uint16]{Value: tenths},
 		OptionsMask: lvldef.OptionsExecuteIfOff, OptionsOverride: lvldef.OptionsExecuteIfOff,
 	}
-	if err := s.handOff(ctx, func() error { return s.src.MoveToLevel(ctx, req) }); err != nil {
+	if err := s.handOff(ctx, func(ctx context.Context) error { return s.src.MoveToLevel(ctx, req) }); err != nil {
 		return err
 	}
 	s.invalidateScenes()
@@ -153,7 +153,9 @@ func recallOn(ctx context.Context, srv contract.ClusterServer, level uint8) (joi
 	if _, joins := n.onOff.(onoffseam.Joiner); !joins || switches || n.onOff.OnOff() {
 		return false, nil
 	}
-	if err := s.handOff(ctx, func() error { return n.ramp(ctx, level, func(uint8) time.Duration { return 0 }, true) }); err != nil {
+	if err := s.handOff(ctx, func(ctx context.Context) error {
+		return n.ramp(ctx, level, func(uint8) time.Duration { return 0 }, true)
+	}); err != nil {
 		return true, err
 	}
 	s.invalidateScenes()

@@ -593,22 +593,22 @@ func (s *ControlServer) recordMove(ctx context.Context, target *closuredef.Targe
 func (s *ControlServer) drive(ctx context.Context, target *closuredef.TargetPositionEnum, latch *bool, speed *closuredef.ThreeLevelAutoEnum) error {
 	latcher, _ := s.mover.(closuredef.Latcher)
 	if latch != nil && !*latch {
-		if err := latcher.Latch(ctx, false); err != nil {
+		if err := s.changes.CallPort(ctx, func(ctx context.Context) error { return latcher.Latch(ctx, false) }); err != nil {
 			return err
 		}
 	}
 	if speeder, ok := s.mover.(closuredef.SpeedMover); ok && speed != nil {
-		if err := speeder.SetSpeed(ctx, *speed); err != nil {
+		if err := s.changes.CallPort(ctx, func(ctx context.Context) error { return speeder.SetSpeed(ctx, *speed) }); err != nil {
 			return err
 		}
 	}
 	if target != nil {
-		if err := s.mover.MoveTo(ctx, *target); err != nil {
+		if err := s.changes.CallPort(ctx, func(ctx context.Context) error { return s.mover.MoveTo(ctx, *target) }); err != nil {
 			return err
 		}
 	}
 	if latch != nil && *latch {
-		return latcher.Latch(ctx, true)
+		return s.changes.CallPort(ctx, func(ctx context.Context) error { return latcher.Latch(ctx, true) })
 	}
 	return nil
 }
@@ -642,7 +642,7 @@ func (s *ControlServer) invokeCalibrate(ctx context.Context) error {
 	if !ok {
 		return errors.New("closure: Calibrate has no calibrator")
 	}
-	if err := calibrator.Calibrate(ctx); err != nil {
+	if err := s.changes.CallPort(ctx, calibrator.Calibrate); err != nil {
 		return fmt.Errorf("closure: Calibrate: %w", err)
 	}
 	// chip sets Calibrating after the delegate (HandleCalibrate,
@@ -684,7 +684,7 @@ func (s *ControlServer) invokeStop(ctx context.Context) error {
 	case closuredef.MainStateMoving, closuredef.MainStateWaitingForMotion, closuredef.MainStateCalibrating:
 	default:
 		if o, ok := s.mover.(closuredef.StopObserver); ok {
-			if err := o.StopIgnored(ctx); err != nil {
+			if err := s.changes.CallPort(ctx, o.StopIgnored); err != nil {
 				return fmt.Errorf("closure: Stop: %w", err)
 			}
 		}
@@ -693,7 +693,7 @@ func (s *ControlServer) invokeStop(ctx context.Context) error {
 	if s.mover == nil {
 		return errors.New("closure: Stop has no mover")
 	}
-	if err := s.mover.Stop(ctx); err != nil {
+	if err := s.changes.CallPort(ctx, s.mover.Stop); err != nil {
 		return fmt.Errorf("closure: Stop: %w", err)
 	}
 	s.record(ctx, func() {

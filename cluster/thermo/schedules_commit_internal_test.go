@@ -57,13 +57,13 @@ type activatingSchedulePort struct {
 
 func (*activatingSchedulePort) SetActiveSchedule(context.Context, []byte) error { return nil }
 
-func (p *activatingSchedulePort) CommitSchedules(context.Context, []tdef.ScheduleStruct) error {
+func (p *activatingSchedulePort) CommitSchedules(ctx context.Context, _ []tdef.ScheduleStruct) error {
 	if p.handle == nil {
 		return nil
 	}
 	h := p.handle
 	p.handle = nil
-	return p.s.SetActiveScheduleHandle(context.Background(), h)
+	return p.s.SetActiveScheduleHandle(ctx, h)
 }
 
 // scheduleEventsA4 records the ActiveScheduleChange events of a server.

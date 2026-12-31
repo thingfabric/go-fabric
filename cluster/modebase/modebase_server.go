@@ -214,7 +214,9 @@ type ModeOption struct {
 // other status is the response's — GenericFailure, InvalidInMode, a status
 // the derivation defines, or a product-specific one (0x80 and above) —
 // with text for the user. A Go error answers the invoke with FAILURE. A
-// ChangeToModeByCoreTag asks it with the mode the server found for the tag.
+// ChangeToModeByCoreTag asks it with the mode the server found for the tag. What it
+// sets on the server with the context it was given is told with the command, with
+// any other one while it runs.
 type ModeChanger interface {
 	ChangeToMode(ctx context.Context, newMode uint8) (status Status, text string, err error)
 }
@@ -1069,7 +1071,12 @@ func (s *Server) moveTo(ctx context.Context, newMode uint8) (any, error) {
 	if s.runModeLocked(current, newMode) {
 		return s.k.response(Status(rvcrunmode.ModeChangeStatusInvalidInMode), "the running mode ends in an Idle mode before another one starts"), nil
 	}
-	status, text, err := s.changer.ChangeToMode(ctx, newMode)
+	var status Status
+	var text string
+	err := s.changes.CallPort(ctx, func(ctx context.Context) (err error) {
+		status, text, err = s.changer.ChangeToMode(ctx, newMode)
+		return err
+	})
 	if err != nil {
 		return nil, fmt.Errorf("modebase: ChangeToMode %d: %w", newMode, err)
 	}

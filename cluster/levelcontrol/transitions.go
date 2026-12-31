@@ -84,8 +84,15 @@ type OnOff interface {
 // A cluster without it, such as a host's own [OnOff], that tells its listeners from
 // inside the operation leaves them no such command, and tells a switch-off at the
 // minimum before the level that caused it.
+//
+// CallLevelPort runs a host's port the operation calls, a [lvldef.LevelSource], an
+// [OnOff] or a [ColorTemperatureCoupling], with the context the port is to have. The
+// operation may stand in it for as long as the host likes, and what changes in the
+// cluster meanwhile by another act, a report of the device or a peer's write, is
+// told without waiting for done.
 type LevelFollower interface {
 	FollowLevel() (done func())
+	CallLevelPort(ctx context.Context, call func(ctx context.Context) error) error
 }
 
 // ColorTemperatureCoupling is the ColorControl cluster a LevelControl
@@ -225,6 +232,24 @@ func followLevel(coupled any) (done func()) {
 	return func() {}
 }
 
+// callPort calls a host's port of the operation ([Server.operation]) with none of
+// the clusters it pauses waiting for it ([cluster.AttributeChanges.CallPort]).
+func (s *Server) callPort(ctx context.Context, call func(ctx context.Context) error) error {
+	return s.changes.CallPort(ctx, func(ctx context.Context) error {
+		return callLevelPort(ctx, s.coupledOnOff(), func(ctx context.Context) error {
+			return callLevelPort(ctx, s.ct, call)
+		})
+	})
+}
+
+// callLevelPort is call through coupled, when it is a [LevelFollower].
+func callLevelPort(ctx context.Context, coupled any, call func(ctx context.Context) error) error {
+	if f, ok := coupled.(LevelFollower); ok {
+		return f.CallLevelPort(ctx, call)
+	}
+	return call(ctx)
+}
+
 // coupledOnOff is the On/Off cluster a level command switches: the engine's, or a
 // [NativeSource]'s on the hand-off path; nil for none.
 func (s *Server) coupledOnOff() OnOff {
@@ -259,11 +284,11 @@ func (s *Server) switchesOn() func() bool {
 // handOff runs a command of the hand-off path: call hands it to the port, and the
 // change of the level it made is the command's, as is one the host's notifier
 // reports while it runs.
-func (s *Server) handOff(ctx context.Context, call func() error) error {
+func (s *Server) handOff(ctx context.Context, call func(ctx context.Context) error) error {
 	tell, on := s.operation(), s.switchesOn()
 	defer func() { tell(on()) }()
 	s.forwarding.Add(1)
-	err := call()
+	err := s.callPort(ctx, call)
 	s.forwarding.Add(-1)
 	if err != nil {
 		return err
@@ -323,9 +348,11 @@ func (s *Server) applyLevel(changes []transition.Change) error {
 	// is the command's.
 	s.forwarding.Add(1)
 	for _, c := range changes {
-		if err := s.src.MoveToLevel(ctx, lvldef.MoveToLevelRequest{
-			Level: uint8(c.Value), TransitionTime: spec.Nullable[uint16]{}, //nolint:gosec // the engine keeps the value between MinLevel and MaxLevel
-			OptionsMask: lvldef.OptionsExecuteIfOff, OptionsOverride: lvldef.OptionsExecuteIfOff,
+		if err := s.callPort(ctx, func(ctx context.Context) error {
+			return s.src.MoveToLevel(ctx, lvldef.MoveToLevelRequest{
+				Level: uint8(c.Value), TransitionTime: spec.Nullable[uint16]{}, //nolint:gosec // the engine keeps the value between MinLevel and MaxLevel
+				OptionsMask: lvldef.OptionsExecuteIfOff, OptionsOverride: lvldef.OptionsExecuteIfOff,
+			})
 		}); err != nil {
 			s.forwarding.Add(-1)
 			return fmt.Errorf("levelcontrol: apply level %v: %w", c.Value, err)
@@ -403,8 +430,8 @@ func (s *Server) noteLevel(ctx context.Context, tx *changetx.Tx, origin contract
 }
 
 // observeLevel is [Server.noteLevel] of a level the port has, told at once unless
-// an operation runs: the host may report from inside its call, and the operation
-// tells it at its end.
+// an operation runs: the operation then tells it at its end, or while a port of it
+// runs somebody else does ([Server.callPort]).
 func (s *Server) observeLevel(ctx context.Context, origin contract.Origin) {
 	s.noteLevel(ctx, nil, origin, nil)
 	s.tellQueued()
@@ -766,7 +793,7 @@ func (s *Server) switchOnOff(ctx context.Context, on bool) error {
 	i := switchIndex(on)
 	s.levelSwitch[i].Add(1)
 	defer s.levelSwitch[i].Add(-1)
-	return s.onOff.SetOnOff(onoffseam.WithAuthor(ctx, s), on)
+	return s.callPort(onoffseam.WithAuthor(ctx, s), func(ctx context.Context) error { return s.onOff.SetOnOff(ctx, on) })
 }
 
 // switchIndex is the index of a switch towards on in [Server.levelSwitch].
@@ -806,7 +833,7 @@ func (s *Server) commit(ctx context.Context) error {
 		}
 	}
 	if c.colorTemperature {
-		if err := s.ct.SyncColorTemperatureWithLevel(ctx, level); err != nil {
+		if err := s.callPort(ctx, func(ctx context.Context) error { return s.ct.SyncColorTemperatureWithLevel(ctx, level) }); err != nil {
 			return fmt.Errorf("levelcontrol: couple colour temperature: %w", err)
 		}
 	}

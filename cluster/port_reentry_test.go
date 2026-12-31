@@ -5,7 +5,9 @@ package cluster_test
 
 import (
 	"context"
+	"sync"
 	"testing"
+	"testing/synctest"
 
 	"thingfabric.dev/go-fabric/cluster/closure"
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
@@ -35,39 +37,45 @@ import (
 type echoing struct {
 	agreeing
 	levelPort
-	echo func()
+	echo func(ctx context.Context)
 }
 
-func (e *echoing) SetOnOff(context.Context, bool) error { e.echo(); return nil }
+func (e *echoing) SetOnOff(ctx context.Context, _ bool) error { e.echo(ctx); return nil }
 
-func (e *echoing) SetSystemMode(context.Context, tstat.SystemModeEnum) error { e.echo(); return nil }
+func (e *echoing) SetSystemMode(ctx context.Context, _ tstat.SystemModeEnum) error {
+	e.echo(ctx)
+	return nil
+}
 
-func (e *echoing) SetTemperature(context.Context, *int16, *uint8) error { e.echo(); return nil }
+func (e *echoing) SetTemperature(ctx context.Context, _ *int16, _ *uint8) error {
+	e.echo(ctx)
+	return nil
+}
 
-func (e *echoing) SetColor(context.Context, ccdef.Color) error { e.echo(); return nil }
+func (e *echoing) SetColor(ctx context.Context, _ ccdef.Color) error { e.echo(ctx); return nil }
 
 func (e *echoing) MoveToLevel(ctx context.Context, req lvldef.MoveToLevelRequest) error {
-	defer e.echo()
+	defer e.echo(ctx)
 	return e.levelPort.MoveToLevel(ctx, req)
 }
 
-func (e *echoing) ChangeToMode(context.Context, uint8) (status modebase.Status, text string, err error) {
-	e.echo()
+func (e *echoing) ChangeToMode(ctx context.Context, _ uint8) (status modebase.Status, text string, err error) {
+	e.echo(ctx)
 	return 0, "", nil
 }
 
-func (e *echoing) SelectAreas(context.Context, []uint32) (status sa.SelectAreasStatus, text string, err error) {
-	e.echo()
+func (e *echoing) SelectAreas(ctx context.Context, _ []uint32) (status sa.SelectAreasStatus, text string, err error) {
+	e.echo(ctx)
 	return 0, "", nil
 }
 
 // echoingMover is echoing as a covering's and a closure's.
 type echoingMover struct{ *echoing }
 
-func (e echoingMover) GoTo(context.Context, *uint16, *uint16) error { e.echo(); return nil }
+func (e echoingMover) GoTo(ctx context.Context, _, _ *uint16) error { e.echo(ctx); return nil }
 
-func (e echoingMover) MoveTo(context.Context, closuredef.TargetPositionEnum) error {
-	e.echo()
+func (e echoingMover) MoveTo(ctx context.Context, _ closuredef.TargetPositionEnum) error {
+	e.echo(ctx)
 	return nil
 }
 
@@ -84,11 +92,12 @@ type portServer struct {
 	set     func(ctx context.Context) error
 }
 
-// TestASetFromInsideAPortIsToldAfterTheCommand: what a host port sets on its
-// server, on the goroutine of the command that called it, is told once the
-// command let go of its queue. So a listener may command the server from where it
-// hears it.
-func TestASetFromInsideAPortIsToldAfterTheCommand(t *testing.T) {
+// TestASetFromInsideAPort: what a host port sets on its server from inside the
+// command that called it never makes the command wait for itself, though a listener
+// of it commands the server. With the context the port was handed it is a part of
+// the command, told once the command let go of its queue and on its goroutine; with
+// one of the host's own it is another act's, which does not wait for the port.
+func TestASetFromInsideAPort(t *testing.T) {
 	t.Parallel()
 	must := func(t *testing.T, err error) {
 		t.Helper()
@@ -232,40 +241,77 @@ func TestASetFromInsideAPortIsToldAfterTheCommand(t *testing.T) {
 			}}
 		},
 	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			port := &echoing{}
-			s := build(t, port)
-			inPort, atEcho, told, calls := false, 0, 0, 0
-			port.echo = func() {
-				calls++
-				if calls > 1 {
-					return
-				}
-				inPort = true
-				if err := s.set(context.Background()); err != nil {
-					t.Errorf("the set: %v", err)
-				}
-				inPort = false
-			}
-			peer := contract.WithSubject(context.Background(), contract.InternalSubject())
-			s.srv.OnAttributeChange(func(context.Context, contract.Change) {
-				if inPort {
-					atEcho++
-				}
-				told++
-				if told == 1 {
-					if err := s.command(peer, 1); err != nil {
-						t.Errorf("the listener's command: %v", err)
-					}
-				}
+		for own, during := range map[string]func(ctx context.Context) context.Context{
+			"the context it was handed": func(ctx context.Context) context.Context { return ctx },
+			"a context of the host":     func(context.Context) context.Context { return context.Background() }, //nolint:contextcheck // the case
+		} {
+			t.Run(name+", "+own, func(t *testing.T) {
+				t.Parallel()
+				synctest.Test(t, func(t *testing.T) { testSetFromInsideAPort(t, build, during) })
 			})
-			// A server that tells inside its command hangs here: the listener's
-			// command waits for the one whose port made the change.
-			must(t, s.command(peer, 0))
-			if atEcho != 0 || told < 2 || calls < 2 {
-				t.Errorf("%d changes told inside the port, %d in all, %d calls of the port; want none, both commands' and the set's", atEcho, told, calls)
+		}
+	}
+}
+
+func testSetFromInsideAPort(t *testing.T, build func(t *testing.T, port *echoing) portServer, with func(ctx context.Context) context.Context) {
+	t.Helper()
+	port := &echoing{}
+	s := build(t, port)
+	var mu sync.Mutex
+	inPort, atEcho, told, calls := false, 0, 0, 0
+	handed := false
+	port.echo = func(ctx context.Context) {
+		mu.Lock()
+		calls++
+		first := calls == 1
+		inPort = first
+		mu.Unlock()
+		if !first {
+			return
+		}
+		own := with(ctx)
+		handed = own == ctx
+		if err := s.set(own); err != nil {
+			t.Errorf("the set: %v", err)
+		}
+		if handed {
+			synctest.Wait() // whoever would tell it now has done so
+		}
+		mu.Lock()
+		inPort = false
+		mu.Unlock()
+	}
+	peer := contract.WithSubject(context.Background(), contract.InternalSubject())
+	s.srv.OnAttributeChange(func(context.Context, contract.Change) {
+		mu.Lock()
+		if inPort {
+			atEcho++
+		}
+		told++
+		first := told == 1
+		mu.Unlock()
+		if first {
+			if err := s.command(peer, 1); err != nil {
+				t.Errorf("the listener's command: %v", err)
 			}
-		})
+		}
+	})
+	// A command that waits for a listener hangs here: the listener's command
+	// waits for the one whose port made the change.
+	if err := s.command(peer, 0); err != nil {
+		t.Fatal(err)
+	}
+	if handed {
+		mu.Lock()
+		if atEcho != 0 || told < 2 || calls < 2 {
+			t.Errorf("%d changes told inside the port, %d in all when the command returned, %d calls of the port; want none, both commands' and the set's", atEcho, told, calls)
+		}
+		mu.Unlock()
+	}
+	synctest.Wait()
+	mu.Lock()
+	defer mu.Unlock()
+	if told < 2 || calls < 2 {
+		t.Errorf("%d changes told in the end, %d calls of the port; want both commands' and the set's", told, calls)
 	}
 }

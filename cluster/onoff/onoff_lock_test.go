@@ -58,8 +58,8 @@ func countOnOff(ids []datatype.AttributeID) int {
 func TestSinkSynchronousEcho(t *testing.T) {
 	t.Parallel()
 	var srv *onoff.Server
-	srv, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Sink: funcSink(func(_ context.Context, on bool) error {
-		srv.Set(context.Background(), on)
+	srv, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Sink: funcSink(func(ctx context.Context, on bool) error {
+		srv.Set(ctx, on)
 		return nil
 	})})
 	if err != nil {

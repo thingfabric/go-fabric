@@ -989,7 +989,8 @@ func (s *ThermostatServer) store(ctx context.Context, tx *changetx.Tx, origin co
 
 // command takes the queue of the controller's changes ([ThermostatServer.op])
 // and returns its end, which lets go of the queue and then tells what was stored
-// meanwhile, so that a listener may command the server. The host's inbound
+// meanwhile, so that a listener may command the server; a host's port in between
+// holds back nobody else's change ([cluster.AttributeChanges.CallPort]). The host's inbound
 // setters pause the changes too: one of its ports may be what calls them, from
 // inside a command, and they save the presets under persist.
 func (s *ThermostatServer) command() (end func()) {
@@ -1314,7 +1315,9 @@ func (s *ThermostatServer) writeSystemMode(ctx context.Context, v tdef.SystemMod
 		return false, nil
 	}
 	if s.sink != nil {
-		if err := s.sink.SetSystemMode(ctx, v); err != nil {
+		if err := s.changes.CallPort(ctx, func(ctx context.Context) error {
+			return s.sink.SetSystemMode(ctx, v)
+		}); err != nil {
 			return false, sinkError(fmt.Sprintf("SystemMode %d", v), err)
 		}
 	}
@@ -1345,7 +1348,9 @@ func (s *ThermostatServer) writeHold(ctx context.Context, v tdef.TemperatureSetp
 		return false, nil
 	}
 	if s.sink != nil {
-		if err := s.sink.SetTemperatureSetpointHold(ctx, v); err != nil {
+		if err := s.changes.CallPort(ctx, func(ctx context.Context) error {
+			return s.sink.SetTemperatureSetpointHold(ctx, v)
+		}); err != nil {
 			return false, sinkError(fmt.Sprintf("TemperatureSetpointHold %d", v), err)
 		}
 	}
@@ -1425,7 +1430,9 @@ func (s *ThermostatServer) writeSetpoint(ctx context.Context, attrID datatype.At
 	saw := withoutChange(setpointDiff(cur, st), attrID)
 	s.mu.Unlock()
 
-	if err := s.sink.SetSetpoint(ctx, attrID, wireSetpoint(primary), saw); err != nil {
+	if err := s.changes.CallPort(ctx, func(ctx context.Context) error {
+		return s.sink.SetSetpoint(ctx, attrID, wireSetpoint(primary), saw)
+	}); err != nil {
 		return false, sinkError(fmt.Sprintf("setpoint 0x%04X = %d", attrID, primary), err)
 	}
 
@@ -1609,7 +1616,9 @@ func (s *ThermostatServer) askSink(ctx context.Context, what string, moves []tde
 	if len(companions) == 0 {
 		companions = nil
 	}
-	if err := s.sink.SetSetpoint(ctx, primary.AttrID, primary.Value, companions); err != nil {
+	if err := s.changes.CallPort(ctx, func(ctx context.Context) error {
+		return s.sink.SetSetpoint(ctx, primary.AttrID, primary.Value, companions)
+	}); err != nil {
 		return sinkError(fmt.Sprintf("%s setpoint 0x%04X = %d", what, primary.AttrID, primary.Value), err)
 	}
 	return nil

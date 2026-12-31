@@ -318,7 +318,9 @@ func (s *ThermostatServer) savePresets(ctx context.Context, presets []tdef.Prese
 	if s.presetStore == nil {
 		return nil
 	}
-	if err := s.presetStore.SavePresets(ctx, EncodePresets(presets), bytes.Clone(active)); err != nil {
+	if err := s.changes.CallPort(ctx, func(ctx context.Context) error {
+		return s.presetStore.SavePresets(ctx, EncodePresets(presets), bytes.Clone(active))
+	}); err != nil {
 		return fmt.Errorf("thermo: save presets: %w", err)
 	}
 	// Every caller stores the pair it saved before it releases persist:
