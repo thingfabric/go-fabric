@@ -19,7 +19,7 @@
 .github/workflows/matterjs-pin.yml	54dd68f1a955	0
 .github/workflows/mutate.yml	9acc5e08b611	0
 .github/workflows/nightly.yml	36a15d43dd59	0
-.github/workflows/otbr-virtual.yml	52c8d89387dd	0
+.github/workflows/otbr-virtual.yml	45e9d581fb6b	0
 .github/workflows/pages.yml	dca4af1b1273	0
 .github/workflows/release.yml	e59320ca613f	0
 .gitignore	07371a371b51	0
@@ -27,7 +27,7 @@
 AGENTS.md	fbbad5ba53ab	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	ddc6ac241859	0
+CHANGELOG.md	d0a6d473decd	0
 CLA.md	1b9d6c99dcb0	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	c4ad7baa1675	0
@@ -4223,7 +4223,7 @@ docs/reference/glossary.md	500a73edd42a	0
 docs/reference/provenance.md	85f2f44a792e	0
 docs/reference/software-map.md	1111925fb77a	0
 docs/reference/spec-levels.md	1e1a81e8fba4	0
-docs/requirements.in	6217f02d828d	0
+docs/requirements.in	823d3abbe65a	0
 docs/roadmap.md	8a5762705264	0
 docs/security.md	141e7d204256	0
 docs/why-go-fabric.md	71ac07cf398e	0
@@ -5859,7 +5859,7 @@ script/assertcheck/assertcheck_test.go	bfdc109c16e8	0
 script/assertcheck/testdata/fixture/fixture.go	bac78a12fccc	0
 script/ble-virtual-test.sh	4f03d62867d9	0
 script/ble-virtual/controller.mjs	74df97abc161	0
-script/ble-virtual/package-lock.json	722e8c0b0989	0
+script/ble-virtual/package-lock.json	df7c11c38232	0
 script/ble-virtual/package.json	4bfdc8fb8b55	0
 script/ble-virtual/peripheral.mjs	fbc2161cbc74	0
 script/chiptool-setup.sh	e0d200bb6065	0
