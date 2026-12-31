@@ -216,9 +216,7 @@ func (q *Queue) deliverLocked() {
 		}
 		q.entries[q.first] = entry{}
 		q.first++
-		if q.first == len(q.entries) {
-			q.entries, q.first = q.entries[:0], 0
-		}
+		q.reclaimLocked()
 		if p := q.run(next.call); p != nil && panicked == nil {
 			panicked = p
 		}
@@ -226,6 +224,19 @@ func (q *Queue) deliverLocked() {
 	if panicked != nil {
 		panic(panicked)
 	}
+}
+
+// reclaimLocked gives the places of the calls that have begun back once they are
+// more than half of the entries, so that a queue that is never empty does not grow
+// with every call it ever had. Each move is paid for by as many calls run. The
+// caller holds q.mu.
+func (q *Queue) reclaimLocked() {
+	if 2*q.first <= len(q.entries) {
+		return
+	}
+	left := copy(q.entries, q.entries[q.first:])
+	clear(q.entries[left:])
+	q.entries, q.first = q.entries[:left], 0
 }
 
 // wakeLocked ends the waits for the first done calls; the caller holds q.mu.
