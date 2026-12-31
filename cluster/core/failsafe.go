@@ -424,11 +424,19 @@ const (
 )
 
 // endFailSafeLocked ends the armed window as e says and answers what runs
-// once mu is free, in this order: the recorder's signal, the telling of the
-// reverted terms and then of the Breadcrumb, the role's rollback with the close
-// of the PASE sessions. The two changes are queued here, under ctx, so what is
-// stored next is told after them. The rollback counts as in flight from here on
-// ([GeneralCommissioning.trackRollbackLocked]). Caller holds mu.
+// once mu is free, in this order: the recorder's signal, the role's rollback with
+// the close of the PASE sessions, the telling of the reverted terms and then of
+// the Breadcrumb. The two changes are queued here, under ctx, so what is stored
+// next is told after them. The rollback counts as in flight from here on
+// ([GeneralCommissioning.trackRollbackLocked]). Caller holds mu and runs the
+// answer in any case: the server tells nothing until then.
+//
+// The telling is last because a listener is the host's code and may take its
+// time: the access of a commissioning that failed ends without waiting for it, and
+// a listener that arms a fail-safe finds no rollback in flight that waits for it.
+// matter.js resets the Breadcrumb as the last step of its rollback, in a
+// transaction of its own, so that its observers run then as well
+// (packages/protocol/src/common/FailsafeContext.ts:275-318 rollback at 2fc8945be).
 //
 // Every end resets the Breadcrumb, as both references do on every expiry
 // (connectedhomeip
@@ -444,6 +452,9 @@ func (g *GeneralCommissioning) endFailSafeLocked(ctx context.Context, e failSafe
 		rollback = g.trackRollbackLocked(g.failSafe.window)
 	}
 	g.failSafe.drop()
+	// The rollback may store here as well: the removal of the last fabric resets
+	// the terms. Its hold tells nothing either.
+	resume := g.changes.PauseChanges()
 	st := g.changes.Locked(&g.mu)
 	terms, breadcrumb := changetx.Snapshot(gencommTCAttrs, g.valueLocked), g.breadcrumb
 	breadcrumbReset := g.setBreadcrumbLocked(0)
@@ -452,17 +463,17 @@ func (g *GeneralCommissioning) endFailSafeLocked(ctx context.Context, e failSafe
 	} else {
 		g.revertTermsLocked()
 	}
-	reverted := changetx.Changed(terms, g.valueLocked)
-	if breadcrumbReset || len(reverted) > 0 {
+	moved := changetx.Changed(terms, g.valueLocked)
+	if breadcrumbReset || len(moved) > 0 {
 		g.dataVersion.Bump()
 	}
-	st.NotifyValues(ctx, contract.OriginUnknown, reverted)
+	st.NotifyValues(ctx, contract.OriginUnknown, moved)
 	if breadcrumbReset && !e.silentBreadcrumb {
 		st.NotifyValues(ctx, contract.OriginUnknown, []contract.AttributeValue{{ID: gencommAttrBreadcrumb, New: uint64(0), Old: breadcrumb, HasOld: true}})
 	}
 	return func(ctx context.Context) {
 		signal()
-		st.Unlock()
+		defer func() { st.Unlock(); resume() }() // told also when the role panics
 		rollback(ctx)
 	}
 }
