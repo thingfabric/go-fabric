@@ -423,15 +423,19 @@ func (s *Server) onOffChanged(on bool) (react func(ctx context.Context, origin c
 		at := s.engine.Mark()
 		return func(ctx context.Context, _ contract.Origin) {
 			offCtx := hostcall.Enter(ctx)
-			report := func() { s.stepCtx.Store(&armedContext{ctx: offCtx}) }
-			if !s.engine.TryCancelAllAt(at, report) {
+			tell := s.tellQueued
+			prepare := func() { // only when it cancels: nothing else changed the colour
+				s.stepCtx.Store(&armedContext{ctx: offCtx})
+				tell = s.operation()
+			}
+			if !s.engine.TryCancelAllAt(at, prepare) {
 				go func() { // after the running operation
-					s.engine.CancelAllAt(at, report)
-					s.tellQueued()
+					s.engine.CancelAllAt(at, prepare)
+					tell()
 				}()
 				return
 			}
-			s.tellQueued()
+			tell()
 		}
 	case s.held == nil:
 		return nil

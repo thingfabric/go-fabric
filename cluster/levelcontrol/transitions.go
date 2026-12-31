@@ -71,12 +71,24 @@ type OnOff interface {
 	// towards a level above the minimum, off once one ends at the minimum.
 	// The change it causes is the level command's: the server applies no
 	// OnLevel to it and does not stop the transition for it.
+	//
+	// The level command holds its turn during the call. The On/Off cluster tells
+	// its change listeners from inside it, so such a listener must not send this
+	// LevelControl server a command and wait for the answer.
 	SetOnOff(ctx context.Context, on bool) error
 }
 
 // ColorTemperatureCoupling is the ColorControl cluster a LevelControl
 // server under the engine moves along with the level
 // (light.ColorControlServer implements it).
+//
+// Both methods are called while the level command, or the step, holds its turn.
+// A coupling with a method FollowLevel() (done func()) is asked for it before the
+// operation, and done is called once the operation let go of its turn and told the
+// level: the coupling tells its listeners from there what the two methods changed,
+// so that such a listener may command the LevelControl server. A coupling without
+// it that tells its listeners from inside the two methods leaves them no such
+// command.
 type ColorTemperatureCoupling interface {
 	// SyncColorTemperatureWithLevel moves the colour temperature to the
 	// value level maps to (matter.js
@@ -117,16 +129,15 @@ func (s *Server) initEngine(cfg Transitions, manage, follows bool) {
 			s.followOnOff(n)
 		}
 	}()
-	cfg.Clock = tellingClock{clock.Or(cfg.Clock), s.tellQueued}
+	// The host's clock, not the engine's: a report the quieter defers runs with
+	// no operation of the engine and tells itself.
 	s.quiet = &cluster.Quieter{Report: func(ctx context.Context) {
-		if !s.quiescing.Load() {
-			s.changes.ReportFrom(ctx, contract.Origin(s.levelOrigin.Load()), lvldef.AttrCurrentLevel) //nolint:gosec // only an Origin is stored
-		}
+		s.changes.ReportFrom(ctx, contract.Origin(s.levelOrigin.Load()), lvldef.AttrCurrentLevel) //nolint:gosec // only an Origin is stored
 	}, Clock: cfg.Clock}
 	s.engine = transition.New(transition.Config{
 		Manage:       manage,
 		StepInterval: cfg.StepInterval,
-		Clock:        cfg.Clock,
+		Clock:        tellingClock{clock.Or(cfg.Clock), s.operation},
 		Properties: []transition.Property{
 			{Attribute: lvldef.AttrCurrentLevel, Min: float64(s.minLevel()), Max: float64(lvldef.LevelMax)},
 		},
@@ -173,28 +184,43 @@ func (s *Server) queue(add func(st *cluster.Storing)) {
 // caller holds neither the engine nor [Server.cmd].
 func (s *Server) tellQueued() { s.changes.Lock(&s.mu).Unlock() }
 
-// command takes the turn of a command the engine runs. The returned function
-// gives it back and then tells what the command changed.
-func (s *Server) command() (done func()) {
-	s.cmd.Lock()
+// operation begins an operation of the engine. The returned function, called once
+// the engine and [Server.cmd] are free, tells what the operation changed: the
+// level, then the colour temperature that moved with it.
+func (s *Server) operation() (tell func()) {
+	followed := func() {}
+	if f, ok := s.ct.(interface{ FollowLevel() (done func()) }); ok {
+		followed = f.FollowLevel()
+	}
 	return func() {
-		s.cmd.Unlock()
 		s.tellQueued()
+		followed()
 	}
 }
 
-// tellingClock is the engine's clock: once a step has let go of the engine, what
-// it changed is told.
+// command takes the turn of a command the engine runs. The returned function
+// gives it back and then tells what the command changed.
+func (s *Server) command() (done func()) {
+	tell := s.operation()
+	s.cmd.Lock()
+	return func() {
+		s.cmd.Unlock()
+		tell()
+	}
+}
+
+// tellingClock is the engine's clock: a step is an operation, which tells what it
+// changed once it has let go of the engine.
 type tellingClock struct {
 	clock.Clock
-	tell func()
+	operation func() (tell func())
 }
 
 // AfterFunc implements [clock.Clock].
 func (c tellingClock) AfterFunc(d time.Duration, f func()) clock.Timer {
 	return c.Clock.AfterFunc(d, func() {
+		defer c.operation()()
 		f()
-		c.tell()
 	})
 }
 
@@ -413,15 +439,10 @@ func (s *Server) MatterClose(ctx context.Context) error {
 		return nil
 	}
 	s.engine.Close()
-	// EmitNow clears the pending report and stops its timer; the report
-	// itself is suppressed.
-	s.queue(func(st *cluster.Storing) {
-		st.Then(func() {
-			s.quiescing.Store(true)
-			s.quiet.EmitNow()
-			s.quiescing.Store(false)
-		})
-	})
+	// At once, whatever listener keeps the queue, and behind the changes that are
+	// not told yet, which would arm it again.
+	s.quiet.Stop()
+	s.queue(func(st *cluster.Storing) { st.Then(s.quiet.Stop) })
 	s.tellQueued()
 	return nil
 }

@@ -302,9 +302,6 @@ type Server struct {
 	// engine.
 	changes cluster.AttributeChanges
 	quiet   *cluster.Quieter
-	// quiescing suppresses the quieter's report while MatterClose drops
-	// the one it holds back.
-	quiescing atomic.Bool
 	// levelOrigin is the contract.Origin of the last level change, for the
 	// quieter's report of it.
 	levelOrigin atomic.Uint32
