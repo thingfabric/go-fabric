@@ -27,7 +27,7 @@ func TestDeviceTextHoldsNoCredential(t *testing.T) {
 	key := bytes.Repeat([]byte{0xAB, 0xCD}, 8)
 	dataset := append([]byte{0x05, 16}, key...)
 	wifi := func(o *Options) { o.WiFiNetwork = &WiFiNetwork{SSID: "lab", Credentials: passphrase} }
-	thread := func(o *Options) { o.ThreadNetwork = &ThreadNetwork{OperationalDataset: dataset, NetworkName: "mesh"} }
+	thread := func(o *Options) { o.ThreadNetwork = &ThreadNetwork{OperationalDataset: dataset} }
 	configureWiFi, configureThread := (*flow).configureNetworkWifi, (*flow).configureNetworkThread
 	refused := netcomm.NetworkCommissioningStatusAuthFailure
 	for _, c := range []struct {
