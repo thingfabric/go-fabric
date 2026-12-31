@@ -44,8 +44,10 @@ func TestKeep(t *testing.T) {
 	if Leave(Keep(ctx)) || calls != 0 {
 		t.Fatalf("a kept turn was released (%d)", calls)
 	}
-	if !Leave(ctx) || !Leave(ctx) || calls != 1 {
-		t.Fatalf("release ran %d times, want 1, and Leave reporting it each time", calls)
+	for range 2 {
+		if !Leave(ctx) || calls != 1 {
+			t.Fatalf("release ran %d times, want 1, and Leave reporting it each time", calls)
+		}
 	}
 	if !Leave(context.Background()) {
 		t.Fatal("a context without a turn holds somebody up")
