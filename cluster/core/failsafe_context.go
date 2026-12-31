@@ -254,10 +254,16 @@ func (c *FailSafeControl) CommitCredentials(ctx context.Context, complete func(c
 // the listeners of the fabric lists hear of the change. A role calls it before it
 // reverts anything that may take its time.
 func (c *FailSafeControl) RollBackCredentials(ctx context.Context, fabricIndex datatype.FabricIndex) {
-	tell := func() {}
-	defer func() { tell() }()    // last: a listener is the host's
-	defer closePASESessions(ctx) // also when a hook of the credentials panics
+	tell := c.endCredentials(ctx, fabricIndex)
+	tell() // last: a listener is the host's
+}
+
+// endCredentials rolls the credentials back and closes the PASE sessions, also when
+// a hook of the credentials panics; tell tells the listeners of the fabric lists.
+func (c *FailSafeControl) endCredentials(ctx context.Context, fabricIndex datatype.FabricIndex) (tell func()) {
+	defer closePASESessions(ctx)
 	if o := c.creds.Load(); o != nil {
-		tell = o.onFailSafeExpiry(ctx, fabricIndex)
+		return o.onFailSafeExpiry(ctx, fabricIndex)
 	}
+	return func() {}
 }
