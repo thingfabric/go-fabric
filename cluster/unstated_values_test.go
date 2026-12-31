@@ -47,15 +47,6 @@ var tellsNoValues = map[string]int{
 	"modebase/modebase_server.go":              1,
 	"opstate/state.go":                         2,
 	"servicearea/servicearea.go":               2,
-	"thermo/atomic.go":                         2,
-	"thermo/events.go":                         1,
-	"thermo/presets.go":                        3,
-	"thermo/schedules.go":                      3,
-	"thermo/schedules_write.go":                1,
-	"thermo/suggestions.go":                    3,
-	"thermo/temperaturecontrol.go":             1,
-	"thermo/thermostat_server.go":              14,
-	"thermo/thermostat_typed.go":               2,
 }
 
 // valuesUnstated are the attributes a call of NotifyValues or ChangedValues

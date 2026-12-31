@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 
+	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -187,32 +188,42 @@ func (s *ThermostatServer) setSchedules(ctx context.Context, tx *changetx.Tx, sc
 	if schedules == nil {
 		schedules = []tdef.ScheduleStruct{}
 	}
-	s.mu.Lock()
+	st := changetx.Or(tx, &s.changes).Lock(&s.mu)
+	defer st.Unlock()
 	list, err := s.validateHostSchedules(s.schedules, schedules)
 	if err == nil {
 		err = issueScheduleHandles(list)
 	}
 	if err != nil {
-		s.mu.Unlock()
 		return err
 	}
-	var changed []datatype.AttributeID
-	if !schedulesTLVEqual(s.schedules, list) {
-		changed = append(changed, tdef.AttrSchedules)
-	}
-	s.schedules = list
-	var dropped []byte
-	if s.activeScheduleHandle != nil && !scheduleHandleIn(list, s.activeScheduleHandle) {
-		dropped = s.activeScheduleHandle
-		s.activeScheduleHandle = nil
-		changed = append(changed, tdef.AttrActiveScheduleHandle)
-	}
-	s.mu.Unlock()
-	if len(changed) > 0 {
-		changetx.Or(tx, &s.changes).NotifyFrom(ctx, contract.OriginHostSet, changed...)
-	}
-	s.emitActiveScheduleChange(ctx, dropped, nil)
+	s.noteSchedules(ctx, st, contract.OriginHostSet, list)
 	return nil
+}
+
+// noteSchedules stores list in hold, the caller's hold of s.mu, clears an active
+// schedule list no longer has, and queues the change from origin with the
+// ActiveScheduleChange of the clear behind it. A list of the same encoding is no
+// change of Schedules.
+func (s *ThermostatServer) noteSchedules(ctx context.Context, hold *cluster.Storing, origin contract.Origin, list []tdef.ScheduleStruct) {
+	previous := s.activeScheduleHandle
+	s.noteStore(ctx, hold, origin, []datatype.AttributeID{tdef.AttrSchedules, tdef.AttrActiveScheduleHandle}, func() {
+		if !schedulesTLVEqual(s.schedules, list) {
+			s.schedules = list
+		}
+		if s.activeScheduleHandle != nil && !scheduleHandleIn(s.schedules, s.activeScheduleHandle) {
+			s.activeScheduleHandle = nil
+		}
+	})
+	s.thenEmit(ctx, hold, s.activeScheduleEvents(previous, s.activeScheduleHandle))
+}
+
+// noteActiveSchedule stores handle in hold, the caller's hold of s.mu, and
+// queues the change from origin with its ActiveScheduleChange behind it.
+func (s *ThermostatServer) noteActiveSchedule(ctx context.Context, hold *cluster.Storing, origin contract.Origin, handle []byte) {
+	previous := s.activeScheduleHandle
+	s.noteStore(ctx, hold, origin, []datatype.AttributeID{tdef.AttrActiveScheduleHandle}, func() { s.activeScheduleHandle = handle })
+	s.thenEmit(ctx, hold, s.activeScheduleEvents(previous, handle))
 }
 
 // SetActiveScheduleHandle records the schedule the device follows now
@@ -232,21 +243,14 @@ func (s *ThermostatServer) setActiveScheduleHandle(ctx context.Context, tx *chan
 	if s.features&tdef.FeatureMatterScheduleConfiguration == 0 {
 		return spec.Errorf(contract.StatusUnsupportedAttribute, "thermo: ActiveScheduleHandle needs the MatterScheduleConfiguration feature")
 	}
-	s.mu.Lock()
+	st := changetx.Or(tx, &s.changes).Lock(&s.mu)
+	defer st.Unlock()
 	if handle != nil {
 		if _, ok := scheduleWithHandle(s.schedules, handle); !ok {
-			s.mu.Unlock()
 			return fmt.Errorf("%w: schedule handle %s names no schedule", specserver.ErrInvalidValue, handleKey(handle))
 		}
 	}
-	previous := s.activeScheduleHandle
-	changed := !sameHandle(previous, handle)
-	s.activeScheduleHandle = bytes.Clone(handle)
-	s.mu.Unlock()
-	if changed {
-		changetx.Or(tx, &s.changes).NotifyFrom(ctx, contract.OriginHostSet, tdef.AttrActiveScheduleHandle)
-		s.emitActiveScheduleChange(ctx, previous, handle)
-	}
+	s.noteActiveSchedule(ctx, st, contract.OriginHostSet, bytes.Clone(handle))
 	return nil
 }
 
@@ -290,8 +294,7 @@ func (s *ThermostatServer) handleSetActiveScheduleRequest(ctx context.Context, f
 	if err != nil {
 		return err
 	}
-	s.op.Lock()
-	defer s.op.Unlock()
+	defer s.command()()
 	s.mu.RLock()
 	_, known := scheduleWithHandle(s.schedules, req.ScheduleHandle)
 	s.mu.RUnlock()
@@ -311,13 +314,8 @@ func (s *ThermostatServer) handleSetActiveScheduleRequest(ctx context.Context, f
 		s.mu.Unlock()
 		return spec.Errorf(contract.StatusInvalidCommand, "thermo: schedule handle %s was removed while the device switched to it", handleKey(handle))
 	}
-	previous := s.activeScheduleHandle
-	s.activeScheduleHandle = handle
+	s.noteActiveSchedule(ctx, s.changes.Locked(&s.mu), contract.OriginFrom(ctx), handle)
 	s.mu.Unlock()
 	s.logger().InfoContext(ctx, "matter.thermostat.active_schedule", slog.String("schedule_handle", handleKey(handle)))
-	if !sameHandle(previous, handle) {
-		s.changes.NotifyFrom(ctx, contract.OriginFrom(ctx), tdef.AttrActiveScheduleHandle)
-	}
-	s.emitActiveScheduleChange(ctx, previous, handle)
 	return nil
 }

@@ -299,7 +299,7 @@ func TestInboundSettersDoNotCallTheSink(t *testing.T) {
 	mu.Unlock()
 	want := []datatype.AttributeID{
 		tdef.AttrSystemMode,
-		tdef.AttrOccupiedHeatingSetpoint, tdef.AttrOccupiedCoolingSetpoint,
+		tdef.AttrOccupiedCoolingSetpoint, tdef.AttrOccupiedHeatingSetpoint, // one change, ascending
 		tdef.AttrOccupiedCoolingSetpoint,
 	}
 	if !reflect.DeepEqual(got, want) {
