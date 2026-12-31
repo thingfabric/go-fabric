@@ -245,6 +245,9 @@ A host names the Matter version of its nodes and controllers (ADR 0039). The mod
 - Of several DataVersionFilters for one cluster the last counts, as in matter.js; it was the first.
 - A command of DoorLock or ClosureControl that waits behind a running one gives up when its request ends, and moves nothing afterwards.
 - **A controller's own OTA provider and WebRTC requestor answer the nodes its registry holds.** They answered every node of the fabric, one that was decommissioned or forgotten included. A node another controller commissioned gets no update from this one until it is in the registry (`BD-Matter-Controller-ServedToKnownNodes`).
+- **A factory reset leaves the Wi-Fi network the node was commissioned on.** `Node.FactoryReset` has a driver that can (`contract.WiFiDisconnector`) leave it once the store is erased, for 10 s at most; a driver that fails undoes nothing, and the error wraps `node.ErrWiFiNotLeft`. `wifi/wpasupplicant` is such a driver now: it removes the network it joined from wpa_supplicant, and no other, also when a fail-safe expires on a network that was not committed. **Action:** a host reached over that link alone is offline afterwards, until it is commissioned again or selects a network itself; see [Wi-Fi provisioning](docs/guides/operations.md#wi-fi-provisioning).
+- **`camera.Service.Release` is followed up.** A session whose EndSession failed is tried again after the camera's next reports, three times at most and 30 s apart. The error of `Release` is returned as before.
+- **`netdiag.Service.RefreshAll` with `force` is shared.** Calls beside a running collection are followed by one new collection, and none of them waits.
 
 ### Preview
 
@@ -291,6 +294,7 @@ Matter 1.7. A node at 1.6 is not affected by any of it.
 - `contract.ClusterDescription.EventAccess` (`contract.EventAccess`): a server states the read privilege of an event and whether it is fabric-sensitive; a server built on a definition (`cluster/specserver`) states its definition's. It can only raise the model's access. `im.EventRecord` and `im.EventReport` carry it (`Access`), and `im.EventAccessProvider` is the optional interface of an event path checker that answers it.
 - `node.ICDConfig.MaximumStayActiveDuration` and `core.ICDManagementConfig.MaximumStayActiveDuration` bound how long a StayActiveRequest keeps an ICD active. Zero is no maximum, as matter.js; a maximum is at least 30 s.
 - `energy.ErrInCommand`: the refusal of `SetOptOutState`, a `Set` with `OptOutState` and a DeviceEnergyManagement command that a host sends from inside a `DemManager` hook. They wait for the operation that waits for the hook; before, neither returned.
+- `node.ErrWiFiNotLeft`: the error of a factory reset whose Wi-Fi driver did not leave its network.
 
 ### Fixed
 
@@ -341,6 +345,9 @@ Matter 1.7. A node at 1.6 is not affected by any of it.
 - PushAVStreamTransport: a transport allocated with an `ExpiryTime` is deallocated after a restart too, that many seconds after it.
 - The ports `ProviderPort` and `PushTransportPort` say what a camera's host ends when a privacy mode goes on, and `ContentControlScreenTime` that the port judges the PIN of `AddBonusTime`, and how it learns whether the caller has Manage.
 - A panic of host code in a timer of a cluster server (OnOff, LevelControl, WindowCovering, transitions, energy, thermostat, sensing, switch, time synchronisation, group keys, Groupcast, Wi-Fi, Thread border router, push transport), in a sync of the joint-fabric datastore or in the network watch is recovered and logged with its stack; it ended the process. An OnOff Sink that panics at the end of a countdown is taken as one that refuses.
+- **A device's text holds none of the credentials the commissioning sent.** The passcode, the Wi-Fi credentials and the Thread dataset with its keys are replaced by `[redacted]` in every text a device answers a commissioning with, so in the returned error, the log, the trace and the diagnostic report.
+- **`link.MatchClusters` and `link.Evaluate` read each list once.** Their time grows with the length of the lists a device reports, no longer with its square; the results and their order are the same.
+- **A node that does not come to an end holds up no other.** The rounds of `controller/refresh` and of the time service end their work on one node after five minutes (`matter.controller.node_cycle.node_overdue`), and among the nodes with a long idle time only the one still being processed is left out.
 
 ### Documentation
 
