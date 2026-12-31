@@ -27,6 +27,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/netwatch"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
@@ -1292,7 +1293,7 @@ func (g *GeneralDiagnostics) runFaults(w *faultsWorker, gen uint64) {
 		case <-w.done:
 			return
 		case <-w.signal:
-			g.faultsChanged(*w.ctx.Load(), gen)
+			observe.Contain(g.log.Load(), "matter.gendiag.panic", "faults", func() { g.faultsChanged(*w.ctx.Load(), gen) })
 			w.pending.Add(-1)
 		}
 	}

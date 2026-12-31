@@ -120,6 +120,10 @@ var (
 	// nil manager. client/handshake and client/interaction begin their
 	// spans on it, so the stack has one wiring point.
 	ManagerTracer any
+	// ManagerClock is func(*exchange.Manager) clock.Clock: the manager's
+	// clock, on which client/handshake ends the steps of a handshake that the
+	// caller's cancel does not reach.
+	ManagerClock any
 	// ExchangeTracer is func(*exchange.Exchange) tracing.Port: the tracer
 	// port of the exchange's manager, for a handler that holds only the
 	// exchange a peer opened.

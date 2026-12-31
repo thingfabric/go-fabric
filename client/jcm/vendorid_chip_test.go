@@ -186,6 +186,17 @@ func TestVerificationFailsDueToBadFabricId(t *testing.T) {
 	}
 }
 
+// TestVerificationFailsForAFabricTheNOCDoesNotName: a peer that states another
+// fabric id and signs over it does not verify, for the administrator's NOC
+// names its fabric.
+func TestVerificationFailsForAFabricTheNOCDoesNotName(t *testing.T) {
+	f := newJFFabric(t, adminCAT)
+	f.fabricID = 0x0C0C // what the peer states and signs; the NOC was issued for 0x0B0B
+	if err := verify(t, f, f.info(), anchor(f.rcac, nil)); !errors.Is(err, jcm.ErrSignature) {
+		t.Fatalf("VerifyVendorID = %v, want ErrSignature", err)
+	}
+}
+
 // TestVerificationFailsDueToBadVendorId is TestVendorIdVerificationClient.cpp:341-355.
 func TestVerificationFailsDueToBadVendorId(t *testing.T) {
 	f := newJFFabric(t)

@@ -492,7 +492,8 @@ func (c *revocationCache) processRevocationPoint(ctx context.Context, p dcl.Revo
 	}
 	var previous *acceptedCRL
 	if stored != nil {
-		crl, err := authenticateCRL(p, stored, auth, partitioned)
+		// The stored CRL answers a lookup whose time is up as well.
+		crl, err := authenticateCRL(context.WithoutCancel(ctx), p, stored, auth, partitioned)
 		if err == nil {
 			previous = &crl
 		} else {
@@ -603,9 +604,10 @@ func (c *revocationCache) acceptDownload(ctx context.Context, p dcl.RevocationPo
 				slog.String("message", fmt.Sprintf("The CRL's digest is of the unknown type %d and is not checked", p.DataDigestType)))
 		}
 	}
-	crl, err := authenticateCRL(p, der, auth, partitioned)
+	crl, err := authenticateCRL(ctx, p, der, auth, partitioned)
 	if err != nil {
-		if isRejected(err) {
+		// A lookup that ended says nothing about the CRL.
+		if isRejected(err) || ctx.Err() != nil {
 			return acceptedCRL{}, err
 		}
 		return acceptedCRL{}, rejectedBy(err, "CRL from "+p.DataURL+" is malformed")
@@ -681,9 +683,13 @@ type crlAuthority struct {
 
 // authenticateCRL is #authenticateCrl (DclCertificateService.ts:1991-2058 at
 // 2fc8945be),
-// Matter Core §6.2.4.1 steps 7-10.
-func authenticateCRL(p dcl.RevocationPoint, crlDER []byte, auth crlAuthority, partitioned bool) (acceptedCRL, error) {
-	crl, err := parseCRL(crlDER, auth.name)
+// Matter Core §6.2.4.1 steps 7-10. The entries are read last, once the
+// signature vouches for them.
+func authenticateCRL(ctx context.Context, p dcl.RevocationPoint, crlDER []byte, auth crlAuthority, partitioned bool) (acceptedCRL, error) {
+	if err := ctx.Err(); err != nil {
+		return acceptedCRL{}, err
+	}
+	crl, err := parseCRL(crlDER)
 	if err != nil {
 		return acceptedCRL{}, err
 	}
@@ -693,8 +699,8 @@ func authenticateCRL(p dcl.RevocationPoint, crlDER []byte, auth crlAuthority, pa
 		return acceptedCRL{}, rejected("CRL from %s has no thisUpdate", p.DataURL)
 	}
 	// RFC 5280 §6.3.3; a delta CRL falls under it too.
-	if crl.unsupportedCriticalExtension != "" {
-		return acceptedCRL{}, rejected("CRL carries unsupported critical extension %s", crl.unsupportedCriticalExtension)
+	if err := crl.supported(); err != nil {
+		return acceptedCRL{}, err
 	}
 	// Step 7.1.
 	signerSKID := hexUpper(auth.signer.X509.SubjectKeyId)
@@ -727,6 +733,12 @@ func authenticateCRL(p dcl.RevocationPoint, crlDER []byte, auth crlAuthority, pa
 	}
 	// Steps 9-10, by the authority's name. In an indirect CRL the issuer's
 	// differs.
+	if err := crl.readEntries(ctx, auth.name, revocation.SameName); err != nil {
+		return acceptedCRL{}, err
+	}
+	if err := crl.supported(); err != nil {
+		return acceptedCRL{}, err
+	}
 	return acceptedCRL{
 		entry: revocation.Entry{Serials: crl.serials, Issuer: auth.name},
 		der:   crlDER, thisUpdate: *crl.thisUpdate, nextUpdate: crl.nextUpdate,

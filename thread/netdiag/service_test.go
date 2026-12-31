@@ -184,3 +184,44 @@ func TestFailureAfterNodes(t *testing.T) {
 		}
 	})
 }
+
+// TestNodesOfACollectionAreBounded: a source that delivers without end fills
+// a batch up to a bound; a node the batch has is still updated, and the ones
+// left out hold off no batch.
+func TestNodesOfACollectionAreBounded(t *testing.T) {
+	t.Parallel()
+	const bound = 1024
+	bubble(t, "many", func(b *bench) {
+		version := uint16(5)
+		b.start(&transport{query: func(ctx context.Context, node func(thread.DiagnosticResponse)) error {
+			for i := range uint16(3 * bound) {
+				node(nodeAt(i))
+			}
+			if err := pause(ctx, 6*time.Second); err != nil {
+				return err
+			}
+			first := nodeAt(0)
+			first.Version = &version
+			node(first)
+			for range 100 {
+				node(thread.DiagnosticResponse{})
+				if err := pause(ctx, time.Second); err != nil {
+					return err
+				}
+			}
+			return nil
+		}})
+		b.announce("AAAAAAAAAAAAAAAA", home, day, "fd00::1")
+		b.fetch(home, false)
+		time.Sleep(2 * time.Minute)
+		told := b.told()
+		if len(told) != 3 {
+			b.t.Fatalf("%d batches, want the first, one after the update and the last", len(told))
+		}
+		for i, batch := range told {
+			if len(batch.Nodes) != bound || (batch.Nodes[0].Version != nil) != (i > 0) {
+				b.t.Errorf("batch %d: %d nodes, the first %+v", i, len(batch.Nodes), batch.Nodes[0])
+			}
+		}
+	})
+}

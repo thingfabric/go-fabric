@@ -295,6 +295,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/loglimit"
 	"thingfabric.dev/go-fabric/internal/restticker"
 	"thingfabric.dev/go-fabric/internal/sessionturn"
 	"thingfabric.dev/go-fabric/mdns"
@@ -798,9 +799,9 @@ type Bridge struct {
 	// log makes the failure mode self-diagnosing.
 	sessionMissTracker sessionMissBurst
 
-	// rxWarns bounds the per-datagram Warn lines of unauthenticated
-	// senders ([Bridge.warnPerDatagram]).
-	rxWarns rxWarnLimiter
+	// rxLogs bounds the per-datagram lines of unauthenticated senders
+	// ([Bridge.logPerDatagram]).
+	rxLogs loglimit.Limiter
 
 	// sessionRegistry is the seam to the operational session
 	// manager, wired via [Bridge.AttachSessionRegistry]. The
@@ -957,6 +958,12 @@ func isNilPort(port any) bool {
 // refused flush report terminates the subscription
 // ([Bridge.closeRefusedFlush]). Needs the subscription manager attached;
 // without it there is nothing to flush.
+//
+// The whole step ends after [fabricLeavingBudget], whatever the leaving
+// fabric's peers do: a report under way that its peer leaves unanswered, or
+// a connection that takes nothing, ends the flush of that subscription, not
+// the removal. The fabric's sessions and subscriptions close right after
+// ([Bridge.EmitFabricRemoved]), which ends what is still under way.
 func (b *Bridge) EmitFabricLeavingContext(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	b.signalFabricClosing(fabricIndex, "removed")
 	m := b.subscriptionManagerLocked()
@@ -966,8 +973,33 @@ func (b *Bridge) EmitFabricLeavingContext(ctx context.Context, fabricIndex datat
 	if invoking := mattercore.InvokeSessionIDFromContext(ctx); invoking != 0 && m.CountBySession()[invoking] > 0 {
 		sessionturn.Leave(ctx)
 	}
-	m.FlushFabric(ctx, fabricIndex, 0)
+	ctx, cancel := clock.WithTimeout(ctx, b.clk(), fabricLeavingBudget)
+	defer cancel()
+	flushed := make(chan struct{})
+	go func() {
+		defer close(flushed)
+		b.contain("fabric_leaving", func() { m.FlushFabric(ctx, fabricIndex, 0) })
+	}()
+	select {
+	case <-flushed:
+	case <-ctx.Done():
+		// A report in the middle of a blocking send does not see ctx end.
+		b.logger.InfoContext(ctx, "matter.fabric.leaving_flush_cut",
+			slog.Int("fabric_index", int(fabricIndex)),
+			slog.Duration("budget", fabricLeavingBudget))
+	}
 }
+
+// fabricLeavingBudget is the longest a fabric's removal waits for the last
+// reports to the leaving fabric's subscribers: this module's judgement, the
+// time [Bridge.Stop] gives the same flush ([stopSessionCloseBudget]). A peer
+// that answers needs a fraction of it, one that does not is waited for
+// 500 ms per report ([flushStatusResponseTimeout]). matter.js's leave has no
+// bound of its own: it awaits the update under way
+// (packages/node/src/node/server/ServerSubscription.ts:796-808, #close at 2fc8945be),
+// which its response time ends — its own retransmission schedule plus 7 s
+// (packages/protocol/src/protocol/MRP.ts:94-109, maxPeerResponseTimeOf).
+const fabricLeavingBudget = 2500 * time.Millisecond
 
 // EmitFabricRemoved runs the bridge's consequences of a fabric's removal:
 // the host calls it inside its [core.OperationalCredentials.OnFabricRemoved]
@@ -999,7 +1031,9 @@ func (b *Bridge) EmitFabricLeavingContext(ctx context.Context, fabricIndex datat
 // without a CloseSession.
 func (b *Bridge) EmitFabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	b.signalFabricClosing(fabricIndex, "removed")
-	b.emitFabricRemoved(ctx, fabricIndex)
+	// The sessions close whatever a step before them runs into: the host's
+	// servers, store and hook are asked there.
+	b.contain("fabric_removed", func() { b.emitFabricRemoved(ctx, fabricIndex) })
 	b.mu.RLock()
 	reg := b.sessionRegistry
 	b.mu.RUnlock()
@@ -1105,7 +1139,8 @@ func (b *Bridge) closeFabricSessionsGracefully(reg SessionRegistry, fabricIndex 
 // session of fabricIndex the bridge has a route for, except
 // exceptSessionID, while its keys are still live. A session the bridge
 // never routed a message of has no address to tell; it closes silently.
-// The fabric of a session is the one its descriptor names.
+// The fabric of a session is the one its descriptor names. No farewell
+// starts later than [fabricLeavingBudget] after the first.
 func (b *Bridge) notifyFabricSessionsClosing(fabricIndex datatype.FabricIndex, exceptSessionID datatype.SessionID) {
 	b.mu.RLock()
 	lookup := b.sessions
@@ -1121,7 +1156,13 @@ func (b *Bridge) notifyFabricSessionsClosing(fabricIndex datatype.FabricIndex, e
 		return true
 	})
 	slices.Sort(sids)
+	until := b.clk().Now().Add(fabricLeavingBudget)
 	for _, sid := range sids {
+		if !b.clk().Now().Before(until) {
+			// The farewells' share is used up: the sessions left close
+			// without one, as the shutdown's do past its deadline.
+			return
+		}
 		if d, known := describeSessionWith(lookup, sid); !known || d.Fabric != fabricIndex {
 			continue
 		}
@@ -1171,7 +1212,7 @@ func (b *Bridge) emitFabricRemoved(ctx context.Context, fabricIndex datatype.Fab
 	hook := b.onFabricRemoved
 	b.mu.RUnlock()
 	if hook != nil {
-		hook(fabricIndex)
+		b.contain("fabric_removed_hook", func() { hook(fabricIndex) })
 	}
 }
 
@@ -1181,7 +1222,9 @@ func (b *Bridge) emitFabricRemoved(ctx context.Context, fabricIndex datatype.Fab
 func (b *Bridge) dropFabricState(ctx context.Context, ep *endpoint.Endpoint, fabricIndex datatype.FabricIndex) {
 	for _, srv := range endpoint.ClusterServers(ep) {
 		if s, ok := srv.(contract.FabricScopedState); ok {
-			if err := s.MatterDropFabric(ctx, fabricIndex); err != nil {
+			err := errors.New("bridge: MatterDropFabric panicked")
+			b.contain("drop_fabric_state", func() { err = s.MatterDropFabric(ctx, fabricIndex) })
+			if err != nil {
 				b.logger.WarnContext(ctx, "matter.fabric.drop_state",
 					slog.Int("endpoint", int(ep.ID)), slog.Uint64("cluster", uint64(srv.MatterDescribe().ID)),
 					slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))

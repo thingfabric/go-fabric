@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"runtime"
 	"slices"
 	"sync"
 
@@ -36,7 +37,8 @@ import (
 // The fields are written as TLV, as they are encoded on the wire, in hex. An
 // AddNOC carries the fabric's identity protection key and a Thread dataset the
 // network key, so the file is the
-// owner's alone (0600) and nothing of it goes to the log.
+// owner's alone (0600; one that others may read is refused) and nothing of it
+// goes to the log.
 
 // observedClusters are the clusters --th-observe writes.
 var observedClusters = []datatype.ClusterID{gcdef.ClusterID, opdef.ClusterID, tbrdef.ClusterID, tnddef.ClusterID}
@@ -70,6 +72,10 @@ func observeInvokes(path string, logger *slog.Logger) (func(context.Context) con
 	if err != nil {
 		return nil, fmt.Errorf("--th-observe: %w", err)
 	}
+	if err := ownersAlone(f); err != nil {
+		_ = f.Close()
+		return nil, fmt.Errorf("--th-observe: %w", err)
+	}
 	var mu sync.Mutex
 	enc := json.NewEncoder(f)
 	sink := func(in thobserve.Invoke) {
@@ -95,6 +101,20 @@ func observeInvokes(path string, logger *slog.Logger) (func(context.Context) con
 		}
 	}
 	return func(ctx context.Context) context.Context { return thobserve.With(ctx, sink) }, nil
+}
+
+// ownersAlone refuses a file others may read or write. The mode an open
+// creates a file with says nothing about one that is there already. A Windows
+// file mode does not state who may read, so nothing is checked there.
+func ownersAlone(f *os.File) error {
+	st, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	if mode := st.Mode().Perm(); runtime.GOOS != "windows" && mode&0o077 != 0 {
+		return fmt.Errorf("%s has mode %04o and is to take keys: make it its owner's alone (chmod 600) or name a new file", f.Name(), mode)
+	}
+	return nil
 }
 
 // fieldsHex is a command's fields as TLV, "" for none.

@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
@@ -280,6 +281,49 @@ func TestContentLauncher(t *testing.T) {
 
 // --- ContentControl ------------------------------------------------------
 
+// TestAddBonusTimeCallerPrivilege: the port can tell a caller with Manage,
+// whose PIN does not count, from one that has to give it.
+func TestAddBonusTimeCallerPrivilege(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name  string
+		holds datatype.Privilege
+		pin   *string
+		ok    bool
+	}{
+		{"Operate without a PIN", datatype.PrivilegeOperate, nil, false},
+		{"Operate with a wrong PIN", datatype.PrivilegeOperate, new("000000"), false},
+		{"Operate with the PIN", datatype.PrivilegeOperate, new("123456"), true},
+		{"Manage without a PIN", datatype.PrivilegeManage, nil, true},
+		{"Manage with a wrong PIN", datatype.PrivilegeManage, new("000000"), true},
+	} {
+		srv, err := media.NewContentControl(media.ContentControlConfig{
+			Version: versiontest.Profile(), Port: &parental{pin: "123456"}, Features: ccdef.FeatureScreenTime,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		path := im.ConcreteCommandPath{Endpoint: 1, Cluster: srv.MatterDescribe().ID, Command: ccdef.CmdAddBonusTime}
+		ctx := im.WithAuthority(im.WithCommandPath(t.Context(), path), func(ep datatype.EndpointNumber, cl datatype.ClusterID, p datatype.Privilege) contract.Status {
+			if ep != path.Endpoint || cl != path.Cluster || p > c.holds {
+				return contract.StatusUnsupportedAccess
+			}
+			return contract.StatusSuccess
+		})
+		_, err = srv.MatterInvoke(ctx, ccdef.CmdAddBonusTime, ccdef.AddBonusTimeRequest{PinCode: c.pin, BonusTime: 300})
+		if (err == nil) != c.ok {
+			t.Errorf("%s: %v", c.name, err)
+		}
+		want := uint32(0)
+		if c.ok {
+			want = 300
+		}
+		if got, _ := srv.MatterRead(t.Context(), ccdef.AttrRemainingScreenTime); got != any(want) {
+			t.Errorf("%s: RemainingScreenTime %v, want %d", c.name, got, want)
+		}
+	}
+}
+
 // parental implements every ContentControl feature's commands.
 type parental struct{ pin string }
 
@@ -306,7 +350,14 @@ func (p *parental) ResetPin(context.Context, *ccdef.State) (ccdef.ResetPinRespon
 	return ccdef.ResetPinResponse{PinCode: p.pin}, nil
 }
 
-func (p *parental) AddBonusTime(_ context.Context, st *ccdef.State, req ccdef.AddBonusTimeRequest) error {
+// AddBonusTime judges the PIN as contentcontroldef.ContentControlScreenTime
+// asks of a port.
+func (p *parental) AddBonusTime(ctx context.Context, st *ccdef.State, req ccdef.AddBonusTimeRequest) error {
+	path, _ := im.CommandPathFromContext(ctx)
+	manage := im.AuthorityAt(ctx, path.Endpoint, path.Cluster, datatype.PrivilegeManage).IsSuccess()
+	if !manage && (req.PinCode == nil || *req.PinCode != p.pin) {
+		return contract.StatusError{Status: contract.StatusFailure, ClusterStatus: new(uint8(ccdef.StatusCodeInvalidPinCode))}
+	}
 	st.RemainingScreenTime += req.BonusTime
 	return nil
 }
@@ -403,7 +454,7 @@ func TestContentControl(t *testing.T) {
 	}{
 		{ccdef.CmdEnable, ccdef.EnableRequest{}},
 		{ccdef.CmdUpdatePin, ccdef.UpdatePinRequest{OldPin: "123456", NewPin: "654321"}},
-		{ccdef.CmdAddBonusTime, ccdef.AddBonusTimeRequest{BonusTime: 300}},
+		{ccdef.CmdAddBonusTime, ccdef.AddBonusTimeRequest{PinCode: new("654321"), BonusTime: 300}},
 		{ccdef.CmdSetScreenDailyTime, ccdef.SetScreenDailyTimeRequest{ScreenTime: 3600}},
 		{ccdef.CmdBlockUnratedContent, ccdef.BlockUnratedContentRequest{}},
 		{ccdef.CmdSetOnDemandRatingThreshold, ccdef.SetOnDemandRatingThresholdRequest{Rating: "G"}},

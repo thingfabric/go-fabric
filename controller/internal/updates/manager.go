@@ -32,6 +32,15 @@ import (
 // Minutes(5)).
 const queueCheckInterval = 5 * time.Minute
 
+// maxActiveTime is how long a node's update keeps the queue from starting the
+// next one, from its announcement on. A node that moves a byte between two
+// checks never stalls, so without it one node holds up the updates of all
+// others. Past it the update goes on beside the next one, and is reset when it
+// stalls, as any other. The number is this module's judgement: a full image of
+// the default size cap in that time is some 14 kB a second. matter.js has no
+// such bound (BD-Matter-OTAManager-ActiveTimeBounded).
+const maxActiveTime = 2 * time.Hour
+
 // maxApplyDelay is the longest delay an apply is allowed with, a day
 // (OtaSoftwareUpdateProviderServer.ts:40 at 2fc8945be, MAX_DELAYED_ACTION_TIME
 // = 86_400 seconds, clamped at OtaSoftwareUpdateProviderServer.ts:353-358 at
@@ -337,6 +346,10 @@ type queueEntry struct {
 	// announcement cancels the send in progress, whichever phase the entry is
 	// in by then.
 	announcement *announcement
+	// activeSince is when the entry's turn began: its last announcement, or the
+	// first queue check that saw it underway without one. A reset leaves it, so
+	// a node cannot have its turn over again by querying anew (maxActiveTime).
+	activeSince time.Time
 	// transferStarted is whether [UpdateTransferStarted] was emitted for
 	// the entry's update; a reset leaves it, so a retry of the same update
 	// does not emit it again. A new update clears it with the other marks

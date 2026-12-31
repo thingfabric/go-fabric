@@ -108,9 +108,10 @@ func (d *Datastore) UpdateNode(ctx context.Context, nodeID datatype.NodeID, name
 	})
 }
 
-// RemoveNode removes a node; a node not present is a ConstraintError. Its
-// endpoints, groups, bindings and ACLs stay, as connectedhomeip keeps them
-// (JointFabricDatastore.cpp:415-449).
+// RemoveNode removes a node with its endpoints, memberships, bindings, key
+// set entries and ACL entries: a key set changed later does not reach it.
+// connectedhomeip removes the NodeList entry alone
+// (JointFabricDatastore.cpp:415-449). A node not present is a ConstraintError.
 func (d *Datastore) RemoveNode(ctx context.Context, nodeID datatype.NodeID) error {
 	return d.update(ctx, func() error {
 		i := d.nodeIndexLocked(nodeID)
@@ -119,6 +120,7 @@ func (d *Datastore) RemoveNode(ctx context.Context, nodeID datatype.NodeID) erro
 		}
 		d.t.Nodes = slices.Delete(d.t.Nodes, i, i+1)
 		d.markLocked(dsdef.AttrNodeList)
+		d.dropNodeLocked(nodeID)
 		return nil
 	})
 }
@@ -382,7 +384,7 @@ func (d *Datastore) addGroupLocked(req dsdef.AddGroupRequest, checkCAT bool) err
 //
 // A group not held, one of the administrator or anchor CAT, and a change
 // that would leave the group with a CAT or version it cannot have are
-// ConstraintErrors. An ACL list without room for the entries the change
+// ConstraintErrors. A node's ACL without room for the entries the change
 // splits is RESOURCE_EXHAUSTED, a full sync queue BUSY. A refused update
 // changes nothing (JointFabricDatastore.cpp:1991-2293).
 func (d *Datastore) UpdateGroup(ctx context.Context, req dsdef.UpdateGroupRequest) error {
@@ -413,6 +415,11 @@ func (d *Datastore) updateGroupLocked(req dsdef.UpdateGroupRequest, p *syncPlan)
 		}
 	}
 
+	ids := d.listIDsLocked()
+	if ids.free() < acls.splits {
+		return errNoListID
+	}
+
 	d.markLocked(dsdef.AttrGroupList)
 	if renamed {
 		g.FriendlyName = req.FriendlyName.Value
@@ -434,7 +441,9 @@ func (d *Datastore) updateGroupLocked(req dsdef.UpdateGroupRequest, p *syncPlan)
 	}
 	g.GroupCat, g.GroupCatVersion, g.GroupPermission = acls.cat, acls.version, acls.permission
 	for _, c := range acls.changes {
-		d.applyGroupACLLocked(c, p)
+		if err := d.applyGroupACLLocked(c, ids, p); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -471,6 +480,7 @@ type groupACLs struct {
 	cat, version spec.Nullable[uint16]
 	permission   dsdef.DatastoreAccessControlEntryPrivilegeEnum
 	changes      []groupACLChange
+	splits       int // the changes that add an entry
 }
 
 // groupACLChange is one ACL entry's new value; split is the entry the
@@ -497,17 +507,21 @@ func (d *Datastore) planGroupACLs(g dsdef.DatastoreGroupInformationEntryStruct, 
 	if !catChanged && plan.permission == g.GroupPermission {
 		return plan, nil
 	}
-	splits := 0
+	after := map[datatype.NodeID]int{}
 	for i := range acls {
+		after[acls[i].NodeID]++
 		if c, ok := plan.changeOf(&acls[i], req.GroupId, g, catChanged); ok {
 			plan.changes = append(plan.changes, c)
 			if c.split != nil {
-				splits++
+				after[c.node]++
+				plan.splits++
 			}
 		}
 	}
-	if splits > 0 && len(acls)+splits > MaxACLs {
-		return plan, spec.Errorf(contract.StatusResourceExhausted, "JointFabricDatastore: NodeACLList has no room for %d entries", splits)
+	for _, c := range plan.changes {
+		if c.split != nil && after[c.node] > MaxACLs {
+			return plan, spec.Errorf(contract.StatusResourceExhausted, "JointFabricDatastore: NodeACLList would hold %d entries of node 0x%016X", after[c.node], c.node)
+		}
 	}
 	return plan, nil
 }
@@ -592,7 +606,7 @@ func withoutRepeats(subjects []uint64) []uint64 {
 // applyGroupACLLocked gives an ACL entry its new value and queues its sync;
 // a split-off entry follows it: between the two writes the node grants less,
 // not more.
-func (d *Datastore) applyGroupACLLocked(c groupACLChange, p *syncPlan) {
+func (d *Datastore) applyGroupACLLocked(c groupACLChange, ids *listIDs, p *syncPlan) error {
 	a := find(d.t.ACLs, aclAt(c.node, c.listID))
 	if a.Superseded == nil {
 		// The node has the committed value until an update reaches it,
@@ -604,10 +618,14 @@ func (d *Datastore) applyGroupACLLocked(c groupACLChange, p *syncPlan) {
 	d.markLocked(dsdef.AttrNodeAclList)
 	p.add(c.node, d.aclSync(c.node, c.listID))
 	if c.split != nil {
-		id := d.nextListIDLocked()
+		id, err := ids.take()
+		if err != nil {
+			return err
+		}
 		d.t.ACLs = append(d.t.ACLs, aclEntry{NodeID: c.node, ListID: id, aclValue: *c.split, StatusEntry: dsdef.DatastoreStatusEntryStruct{State: statePending}})
 		p.add(c.node, d.aclSync(c.node, id))
 	}
+	return nil
 }
 
 // catSubjects is the subject range of the CASE Authenticated Tags: the
@@ -669,7 +687,8 @@ func (d *Datastore) UpdateEndpointForNode(ctx context.Context, nodeID datatype.N
 
 // AddGroupIDToEndpointForNode makes a node's endpoint a member of a group,
 // Pending until the node has it: an endpoint or group not held is a
-// ConstraintError, a full list is refused, a full sync queue BUSY. A
+// ConstraintError, a node with maxMembershipsPerNode is refused, a full sync
+// queue BUSY. A
 // membership held succeeds unchanged; one being removed is added again.
 // The group's key set goes to the node first when it lacks it or is losing
 // it (JointFabricDatastore.cpp:2370-2452).
@@ -693,7 +712,7 @@ func (d *Datastore) addGroupIDToEndpointLocked(nodeID datatype.NodeID, endpointI
 	if held != nil && !removing(held) {
 		return nil
 	}
-	if held == nil && len(d.t.EndpointGroupIDs) >= MaxGroups {
+	if held == nil && entriesOf(d.t.EndpointGroupIDs, nodeID) >= maxMembershipsPerNode {
 		return ErrNoMemory
 	}
 	var needs *uint16 // the key set the node gets with the membership
@@ -804,43 +823,59 @@ func (d *Datastore) keySetUsedLocked(node datatype.NodeID, ks uint16, other func
 	}) != nil
 }
 
-// nextListIDLocked is one above the highest list id of the bindings and
-// the ACL entries (JointFabricDatastore.cpp:2504-2525). When the
-// highest is 0xFFFF, the lowest id no entry holds — one always exists,
-// the two lists together hold at most MaxGroups + MaxACLs entries. The
-// fallback is the module's: max+1 would wrap to 0, which an entry may
-// hold.
-func (d *Datastore) nextListIDLocked() uint16 {
-	held := make(map[uint16]bool, len(d.t.Bindings)+len(d.t.ACLs))
-	highest, seen := uint16(0), false
-	note := func(id uint16) {
-		held[id] = true
-		if !seen || id > highest {
-			highest, seen = id, true
-		}
+// listIDs gives out list ids: one above the highest a binding or an ACL
+// entry holds (JointFabricDatastore.cpp:2504-2525). Behind 0xFFFF it is the
+// lowest id nothing holds, where connectedhomeip's wraps to 0, which an entry
+// may hold.
+type listIDs struct {
+	held map[uint16]struct{}
+	next int
+}
+
+// errNoListID is a new entry while every list id is held. The bounds of a
+// node leave an id for each entry of MaxNodes nodes.
+var errNoListID = fmt.Errorf("%w: every list id is held", ErrNoMemory)
+
+func (d *Datastore) listIDsLocked() *listIDs {
+	ids := &listIDs{held: make(map[uint16]struct{}, len(d.t.Bindings)+len(d.t.ACLs))}
+	for i := range d.t.Bindings {
+		ids.hold(d.t.Bindings[i].ListId)
 	}
-	for _, e := range d.t.Bindings {
-		note(e.ListId)
+	for i := range d.t.ACLs {
+		ids.hold(d.t.ACLs[i].ListID)
 	}
-	for _, e := range d.t.ACLs {
-		note(e.ListID)
+	return ids
+}
+
+func (l *listIDs) hold(id uint16) {
+	l.held[id] = struct{}{}
+	l.next = max(l.next, int(id)+1)
+}
+
+func (l *listIDs) free() int { return listIDCount - len(l.held) }
+
+func (l *listIDs) take() (uint16, error) {
+	if l.free() == 0 {
+		return 0, errNoListID
 	}
-	switch {
-	case !seen:
-		return 0
-	case highest < 0xFFFF:
-		return highest + 1
+	if l.next < listIDCount {
+		id := uint16(l.next) //nolint:gosec // below listIDCount
+		l.hold(id)
+		return id, nil
 	}
 	var id uint16
-	for held[id] {
+	for {
+		if _, held := l.held[id]; !held {
+			l.hold(id)
+			return id, nil
+		}
 		id++
 	}
-	return id
 }
 
 // AddBindingToEndpointForNode adds a binding to a node's endpoint, Pending
 // with a new list id until the node has it: an endpoint not held is a
-// ConstraintError, a full list (MaxGroups, as connectedhomeip bounds it) is
+// ConstraintError, a node with maxBindingsPerNode is
 // refused, a full sync queue BUSY. A binding of the same target succeeds
 // unchanged; one being removed is added again (JointFabricDatastore.cpp:2619-2670).
 func (d *Datastore) AddBindingToEndpointForNode(ctx context.Context, nodeID datatype.NodeID, endpointID datatype.EndpointNumber, binding dsdef.DatastoreBindingTargetStruct) error {
@@ -867,10 +902,13 @@ func (d *Datastore) addBindingLocked(nodeID datatype.NodeID, endpointID datatype
 		listID = held.ListId
 		requestSync(held, d.nextRevLocked())
 	} else {
-		if len(d.t.Bindings) >= MaxGroups {
+		if entriesOf(d.t.Bindings, nodeID) >= maxBindingsPerNode {
 			return ErrNoMemory
 		}
-		listID = d.nextListIDLocked()
+		var err error
+		if listID, err = d.listIDsLocked().take(); err != nil {
+			return err
+		}
 		var e bindingEntry
 		e.NodeId, e.EndpointId, e.ListId, e.Binding, e.StatusEntry.State = nodeID, endpointID, listID, binding.Clone(), statePending
 		d.t.Bindings = append(d.t.Bindings, e)
@@ -910,8 +948,8 @@ func (d *Datastore) removeBindingLocked(listID uint16, nodeID datatype.NodeID, e
 }
 
 // AddACLToNode adds an ACL entry to a node, Pending with a new list id
-// until the node has it: a node not held is a ConstraintError, a full list
-// is refused, a full sync queue BUSY. An entry of the same value — subjects
+// until the node has it: a node not held is a ConstraintError, one with
+// MaxACLs is refused, a full sync queue BUSY. An entry of the same value — subjects
 // and targets in any order, as the node matches it — succeeds unchanged;
 // one being removed is added again (JointFabricDatastore.cpp:3107-3187).
 func (d *Datastore) AddACLToNode(ctx context.Context, nodeID datatype.NodeID, entry dsdef.DatastoreAccessControlEntryStruct) error {
@@ -938,10 +976,13 @@ func (d *Datastore) addACLLocked(nodeID datatype.NodeID, entry dsdef.DatastoreAc
 		listID = held.ListID
 		requestSync(held, d.nextRevLocked())
 	} else {
-		if len(d.t.ACLs) >= MaxACLs {
+		if entriesOf(d.t.ACLs, nodeID) >= MaxACLs {
 			return ErrNoMemory
 		}
-		listID = d.nextListIDLocked()
+		var err error
+		if listID, err = d.listIDsLocked().take(); err != nil {
+			return err
+		}
 		d.t.ACLs = append(d.t.ACLs, aclEntry{NodeID: nodeID, ListID: listID, aclValue: value, StatusEntry: dsdef.DatastoreStatusEntryStruct{State: statePending}})
 	}
 	drop(&d.t.ACLTombstones, func(t *aclEntry) bool { return t.NodeID == nodeID && t.stands(value) })

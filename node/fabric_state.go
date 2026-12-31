@@ -5,6 +5,7 @@ package node
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -75,9 +76,18 @@ func (n *Node) dropFabricState(ctx context.Context, fabricIndex datatype.FabricI
 		served = n.br.Topology()
 	}
 	for _, s := range n.fabricStateServers(nodeTopology{n}.topology(), served) {
-		if err := s.MatterDropFabric(ctx, fabricIndex); err != nil {
-			n.logger.WarnContext(ctx, "fabric.state.drop_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
-		}
+		n.dropServerState(ctx, s, fabricIndex)
+	}
+}
+
+// dropServerState has s drop what it holds for fabricIndex. What fails is
+// logged — a panic of s, which may be the host's server, included — and the
+// other servers' state goes all the same.
+func (n *Node) dropServerState(ctx context.Context, s contract.FabricScopedState, fabricIndex datatype.FabricIndex) {
+	err := errors.New("node: MatterDropFabric panicked")
+	n.contain("drop_fabric_state", func() { err = s.MatterDropFabric(ctx, fabricIndex) })
+	if err != nil {
+		n.logger.WarnContext(ctx, "fabric.state.drop_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
 	}
 }
 
@@ -103,7 +113,7 @@ func (n *Node) reconcileFabricState(ctx context.Context, t *endpoint.Topology) {
 	held := make([][]datatype.FabricIndex, len(servers))
 	holds := false
 	for i, s := range servers {
-		held[i] = s.MatterHeldFabrics()
+		n.contain("held_fabrics", func() { held[i] = s.MatterHeldFabrics() })
 		holds = holds || len(held[i]) > 0
 	}
 	if !holds {
@@ -123,9 +133,7 @@ func (n *Node) reconcileFabricState(ctx context.Context, t *endpoint.Topology) {
 			if live[f] {
 				continue
 			}
-			if err := s.MatterDropFabric(ctx, f); err != nil {
-				n.logger.WarnContext(ctx, "fabric.state.drop_failed", slog.Int("fabric_index", int(f)), slog.Any("err", err))
-			}
+			n.dropServerState(ctx, s, f)
 		}
 	}
 }

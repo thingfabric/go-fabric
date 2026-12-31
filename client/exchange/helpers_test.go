@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package exchange
 
@@ -289,6 +289,12 @@ func waitErr(t *testing.T, ch <-chan error) error {
 		t.Fatal("send did not return")
 		return errors.New("unreachable")
 	}
+}
+
+// lastActivityOf is when x last sent or received (matter.js lastActive).
+func lastActivityOf(x *Exchange) time.Time {
+	at, _ := x.holdsPlace()
+	return at
 }
 
 func counterPtr(v datatype.MessageCounter) *datatype.MessageCounter { return &v }

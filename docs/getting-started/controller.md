@@ -70,7 +70,9 @@ the first. `Config` takes:
 - `CAKey`: the certificate authority's root key held outside the
   database, a P-256 `crypto.Signer` (a key file through
   `controller/ca/keyfile`, an HSM, a KMS). nil keeps the root key in the
-  database; with it, a stored root private key leaves the database.
+  database; with it, a stored root private key leaves the database and its
+  files, but not the copies made of them before
+  ([security](../security.md#sealing-at-rest)).
 
 `Controller.Registry`, `Controller.Commissioner`, `Controller.Fabric` and
 `Controller.Peers` are the role's seams
@@ -588,6 +590,31 @@ The commissioner checks the device's attestation against a trust store:
   a `CRLStore` is refused with `controller/dcl.ErrCRLStoreRequired`; a host that keeps
   nothing between runs passes a `dcl.MemoryCRLStore` and has this for the life
   of the process only.
+  An update also compares the roots with the ledger's list. A root the ledger
+  lists no more is withdrawn: it stays in the store
+  (`CertificateMetadata.WithdrawnAt`, the warning `dcl.certificates.withdrawn`),
+  and a device under it is refused with `attestation.PaaNotTrusted` until the
+  ledger lists the root again. Hand the snapshot to
+  `CertificateOptions.Snapshot` as well as to `attestation.Trust`, so that a root
+  withdrawn since the snapshot was taken is refused from the first update on:
+
+```go
+snap, err := snapshot.Embedded()
+// …
+online, err := dcl.OpenCertificateStore(ctx, dcl.CertificateOptions{
+	Client: client, Snapshot: snap, Store: certificates, CRLStore: lists,
+})
+// …
+trust, err := attestation.Trust(attestation.Production, snap, online, attestation.TrustOptions{})
+```
+
+  A failed, empty or cut list withdraws nothing. Nor does one that lacks more
+  than a quarter of 16 or more known roots: it is taken for incomplete and logged
+  as `dcl.certificates.withdrawals_refused`. The snapshot is compared with a
+  client of the ledger it was taken from only (`snapshot.Source().Ledger`), so
+  behind a mirror under another URL the store withdraws the roots it fetched
+  itself and no others. A `Store` belongs to one production ledger. A root the host
+  added with `AddCertificate` as one of production is not withdrawn.
 
 ### A host's own revocations and roots
 
@@ -630,6 +657,9 @@ c, err := controller.New(ctx, controller.Config{Version: controller.Matter16, DB
 | `attestation.PAAAdded` | the store did not know the root |
 | `attestation.PAAUpgraded` | a test root, the host's or one of the CSA test PAAs, is one of production now |
 | `attestation.PAAKnown` | nothing changed: the store, its snapshot or the online ledger has the root, which keeps its certificate and its mark |
+
+A root the ledger has withdrawn is not known in this sense: added by the host,
+it is trusted on the host's word.
 
 Neither changes whether the store accepts test certificates; the mode decides
 that. Both live in memory, so the host adds them again at each start and
@@ -1275,6 +1305,14 @@ bound (the cut at the announcement names the announced size too) and
 matches `dcl.ErrOTAImageTooLarge` (and `softwareupdate.ErrOTA` from the
 store). matter.js has no such bound; it streams the answer to storage.
 
+The stored images may hold `ImagesConfig.MaxTotalSize` bytes together, 0 is
+`softwareupdate.DefaultMaxTotalSize`, 1 GiB. Beyond it the update manager has
+the store remove ledger images of products no known node reports
+(`Images.Trim`), after every download and every check; an image removed so is
+downloaded again once a node needs it. The images of the nodes' products and
+those the host stored itself stay, also beyond the size. matter.js keeps the
+image of a product no node has.
+
 ```go
 images := softwareupdate.NewImages(softwareupdate.ImagesConfig{
 	Ledger: &dcl.OTAVersions{
@@ -1313,7 +1351,7 @@ admits these images and logs each admission
 `UpdateInfoFromImage`, a local image, or `Images.Store` without a ledger
 record — may come over `http:` from any address and needs no checksum.
 
-*Source: `dcl/ota.go` (`OTAVersions.Download`, `OTAVersions.DownloadHostURL`), `dcl/client.go` (`Client.AllowPrivateDestinations`, `newGuardedClient`), `controller/softwareupdate/images.go` (`Images.DownloadUpdate`, `Images.UpdateInfoFromURL`, `ImagesConfig.AllowUnverifiedLedgerImages`).*
+*Source: `dcl/ota.go` (`OTAVersions.Download`, `OTAVersions.DownloadHostURL`), `dcl/client.go` (`Client.AllowPrivateDestinations`, `ledgerURLClient`), `internal/destguard/destguard.go` (`New`), `controller/softwareupdate/images.go` (`Images.DownloadUpdate`, `Images.UpdateInfoFromURL`, `ImagesConfig.AllowUnverifiedLedgerImages`).*
 
 ### Time
 

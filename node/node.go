@@ -554,6 +554,8 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 	// reads the fabric's KeySets, which GroupKeyManagementServer.keySetWrite
 	// replaced in place).
 	n.groups.OnGroupcastChanged(n.caseIDs.refreshIPK)
+	n.callbacks.OnPanic(n.panicRecovered)
+	n.failSafe.contain = n.contain
 	if err := n.buildRestoredRoot(ctx, rootDeps{
 		version: n.version, cfg: &n.cfg, logger: n.logger, bootReason: n.bootReason, st: n.st, groups: n.groups, connector: peerPath{n},
 		wifiDriver:              n.wifiDriver(),
@@ -615,7 +617,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 		deviceType:      &commissionableDeviceType{topology: n.br.Topology},
 		responderParams: n.sec.responderParams, life: n.life,
 		ble: cfg.Network.hasBLE(), clk: clock.Or(n.cfg.Clock),
-		onDemand: cm.WindowOnDemand,
+		onDemand: cm.WindowOnDemand, unlessStopping: n.unlessStopping,
 	}
 	if rec := n.pairRec; rec != nil {
 		h := n.window
@@ -1007,7 +1009,7 @@ func (n *Node) withdrawFabric(ctx context.Context, fabricIndex datatype.FabricIn
 // closeSubscriptions(true), then the delete. A fail-safe's revert
 // deletes without leaving (FailsafeContext.ts:275-278) and emits none.
 func (n *Node) fabricLeaving(ctx context.Context, fabricIndex datatype.FabricIndex) {
-	n.root.BasicInformation.EmitLeave(ctx, fabricIndex)
+	n.contain("leave_event", func() { n.root.BasicInformation.EmitLeave(ctx, fabricIndex) })
 	n.br.EmitFabricLeavingContext(ctx, fabricIndex)
 }
 
@@ -1020,7 +1022,8 @@ func (n *Node) fabricLeaving(ctx context.Context, fabricIndex datatype.FabricInd
 // CASE identity and record, the bridge's subscriptions, window, groups,
 // scenes, sessions and the host's hook, the event log, the
 // terms-and-conditions acceptance and the node's own window once the
-// last fabric is gone. The Leave event went out in [Node.fabricLeaving].
+// last fabric is gone. A step that panics is logged and the next still runs
+// ([Node.contain]). The Leave event went out in [Node.fabricLeaving].
 func (n *Node) fabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	if n.reachRec != nil {
 		n.reachRec.fabricGone(fabricIndex)
@@ -1034,16 +1037,16 @@ func (n *Node) fabricRemoved(ctx context.Context, fabricIndex datatype.FabricInd
 	// The client stacks' peers of the fabric, after its identity went: no
 	// handshake starts for the fabric from here on, and the sweep ends one
 	// that started before.
-	n.forgetClientPeers(ctx, fabricIndex)
+	n.contain("forget_client_peers", func() { n.forgetClientPeers(ctx, fabricIndex) })
 	if hadIdentity {
-		n.withdrawFabric(ctx, fabricIndex, compressedID, nodeID)
+		n.contain("withdraw_fabric", func() { n.withdrawFabric(ctx, fabricIndex, compressedID, nodeID) })
 	}
 	n.br.EmitFabricRemoved(ctx, fabricIndex)
 	// The removed fabric's fabric-sensitive events leave the log
 	// (FabricScopedDataHandler.ts:111-159 at 2fc8945be), and one that a
 	// server still emits is not taken (BD-Matter-Event-GoneFabric).
 	if log := n.br.EventLog(); log != nil {
-		log.DropFabric(fabricIndex)
+		n.contain("drop_fabric_events", func() { log.DropFabric(fabricIndex) })
 	}
 	// The last fabric's removal resets the terms-and-conditions acceptance
 	// (GeneralCommissioningCluster.cpp:357-374 at 043d5633).
@@ -1051,15 +1054,17 @@ func (n *Node) fabricRemoved(ctx context.Context, fabricIndex datatype.FabricInd
 		// A fail-safe armed for the removed fabric expires with its
 		// rollback; one the rollback itself removed the fabric of is disarmed
 		// already.
-		n.root.failSafe.FabricRemoved(ctx, fabricIndex)
-		switch fabrics, err := n.st.ListFabrics(ctx); {
-		case err != nil:
-			n.logger.WarnContext(ctx, "node.terms.reset", slog.Any("err", err))
-		case len(fabrics) == 0:
-			if err := n.root.failSafe.LastFabricRemoved(ctx); err != nil {
+		n.contain("fail_safe_fabric_removed", func() { n.root.failSafe.FabricRemoved(ctx, fabricIndex) })
+		n.contain("terms_reset", func() {
+			switch fabrics, err := n.st.ListFabrics(ctx); {
+			case err != nil:
 				n.logger.WarnContext(ctx, "node.terms.reset", slog.Any("err", err))
+			case len(fabrics) == 0:
+				if err := n.root.failSafe.LastFabricRemoved(ctx); err != nil {
+					n.logger.WarnContext(ctx, "node.terms.reset", slog.Any("err", err))
+				}
 			}
-		}
+		})
 	}
 	n.reopenIfDecommissionedWhenIdle(ctx)
 }
@@ -1180,12 +1185,17 @@ func (n *Node) settleLocation(ctx context.Context, fabrics int) {
 // (TestReopenPendingAtStopArmsNoWindow). It runs on windowLife, which Stop
 // cancels before it waits for keeperMu (TestStopEndsAReopenWaitingOnTheLifetime).
 func (n *Node) reopenUnlessStopping() {
+	n.unlessStopping(func() { n.window.reopenIfDecommissioned(n.windowLife, n.st, false) })
+}
+
+// unlessStopping runs fn under keeperMu unless a Stop began, so Stop's
+// teardown begins after fn returned or fn does not run.
+func (n *Node) unlessStopping(fn func()) {
 	n.keeperMu.Lock()
 	defer n.keeperMu.Unlock()
-	if n.stopping {
-		return
+	if !n.stopping {
+		fn()
 	}
-	n.window.reopenIfDecommissioned(n.windowLife, n.st, false)
 }
 
 // stopBegan reports whether a Stop began: the keepers' gate (stopping),
@@ -1207,7 +1217,7 @@ func (n *Node) goKeeper(fn func()) bool {
 	n.keeperWG.Add(1)
 	go func() {
 		defer n.keeperWG.Done()
-		fn()
+		n.contain("keeper", fn)
 	}()
 	return true
 }
@@ -1563,8 +1573,10 @@ func (n *Node) commissioningCompleted(ctx context.Context, fabricIndex datatype.
 	// response, is the bridge's: it reads the command's response on its
 	// invoke path (bridge/pase_close.go), for a host without this facade
 	// too.
-	n.ensureOTAProviderACL(ctx)
-	n.ensureRequestorACL(ctx)
+	// The host's GrantFabric decides there; what it does not decide is not
+	// granted.
+	n.contain("ota_provider_acl", func() { n.ensureOTAProviderACL(ctx) })
+	n.contain("webrtc_requestor_acl", func() { n.ensureRequestorACL(ctx) })
 	octx := context.WithoutCancel(ctx)
 	for _, o := range n.observerList() {
 		if fn := o.OnCommissioningComplete; fn != nil {
@@ -1761,7 +1773,9 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 	st := n.st
 	go func() {
 		defer n.keeperWG.Done()
-		keepOperationalTime(n.life, n.cfg.Clock, st, n.root.GeneralDiagnostics, operationalTimeInterval, n.logger)
+		n.contain("operational_time", func() {
+			keepOperationalTime(n.life, n.cfg.Clock, st, n.root.GeneralDiagnostics, operationalTimeInterval, n.logger)
+		})
 	}()
 
 	n.ensureOTAProviderACL(ctx)
@@ -1801,7 +1815,7 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 	incomplete = append(incomplete, failed...)
 	// The operational resolver is attached before anything that reaches a
 	// peer: the former subscriptions, an ICD check-in, a CASE initiator.
-	n.attachOperationalResolver()
+	n.attachOperationalResolver() //nolint:contextcheck // the resolver runs for the node's lifetime, not the call's
 	n.reestablishFormerSubscriptions(ctx, work)
 	if n.root.OTARequestor != nil {
 		if err := n.root.OTARequestor.Start(ctx); err != nil {
@@ -1991,6 +2005,7 @@ func (n *Node) stopParts(ctx context.Context, work *countedWork) error {
 	n.stopping = true
 	n.stopFlag.Store(true)
 	n.keeperMu.Unlock()
+	n.window.cancelReopen()
 	// An armed fail-safe expires now, with the rollback its timeout runs:
 	// a fabric an unfinished commissioning added goes, and the host hears
 	// OnFabricRemoved before Stop returns, instead of at the next start

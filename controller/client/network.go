@@ -803,20 +803,21 @@ func connectionStateFor(active, hasSession, offline, waiting bool) ConnectionSta
 	return Reconnecting
 }
 
-// deliverEvent hands an event to the Event hook and stores its number as the
-// cursor; a closing node drops it. A known event is decoded, any other
+// deliverEvent hands an event to the Event hook and raises the cursor to its
+// number, which it reports for [Node.deliver] to store; a closing node drops
+// it. A known event is decoded, any other
 // delivered raw and logged once ([Node.noteUnknown]). Mirrors matter.js
 // packages/node/src/node/client/ClientEventEmitter.ts:40-75 at 2fc8945be,
 // which ignores an event it does not know (:46-54, :143-159).
 // BD-Matter-ClientNode-UnknownEventsDelivered.
-func (n *Node) deliverEvent(ctx context.Context, e *EventData, live bool) {
+func (n *Node) deliverEvent(ctx context.Context, e *EventData, live bool) (raised bool) {
 	n.mu.RLock()
 	closing, version := n.closing, n.s.version
 	n.mu.RUnlock()
 	path := e.Path
 	if closing {
 		n.log.Debug("matter.controller.client.event_ignored", slog.Uint64("cluster", uint64(path.Cluster)), slog.Uint64("event", uint64(path.Event)))
-		return
+		return false
 	}
 	var value any
 	if e.HasValue {
@@ -847,11 +848,21 @@ func (n *Node) deliverEvent(ctx context.Context, e *EventData, live bool) {
 	}
 	fire(ctx, n, "event", &n.on.event, &n.all.event, rec)
 	n.mu.Lock()
-	var w *storeWrite
-	if e.Number > n.settings.maxEventNumber {
-		n.settings.maxEventNumber = e.Number
-		w = n.saveSettingsLocked()
+	defer n.mu.Unlock()
+	if e.Number <= n.settings.maxEventNumber {
+		return false
 	}
+	n.settings.maxEventNumber = e.Number
+	return true
+}
+
+// saveEventCursor stores the cursor the events of a report raised, once for
+// all of them, after the observers had them. Mirrors matter.js
+// packages/protocol/src/action/client/subscription/SustainedSubscription.ts:339-364
+// at 2fc8945be (#deliver, #raiseMaxEventNumber).
+func (n *Node) saveEventCursor() {
+	n.mu.Lock()
+	w := n.saveSettingsLocked()
 	n.mu.Unlock()
 	n.persist.writes.then(w, n.warnUnsaved)
 }

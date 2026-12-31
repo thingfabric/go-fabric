@@ -20,6 +20,7 @@ import (
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/controller/internal/updates"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/sealseam"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -274,18 +275,21 @@ func (c *Controller) retireOwnNode(ctx context.Context, st *store.Store, log *sl
 			}
 		}
 	}
-	if err := st.DeleteSettings(ctx, store.Setting(ownNodeKey)); err != nil {
-		return err
-	}
 	// The record held the own node's passcode, discriminator and salt in
 	// clear — it is no sealed setting — and on a sealed database the
 	// opening scrub ran before this delete: scrub again, so its bytes do
-	// not stay in free pages until a later one. A scrub a reader blocks is
-	// logged; the passcode opens nothing once the node is gone.
+	// not stay in free pages. The scrub is owed before the delete, so one
+	// that does not run or finish is the next start's.
 	if c.sealed {
-		if err := store.Scrub(ctx, c.db); err != nil {
-			log.WarnContext(ctx, "controller.ota.own_node.scrub", slog.Any("err", err))
+		if err := sealseam.StoreOweScrub(ctx, c.db); err != nil {
+			return err
 		}
+	}
+	if err := st.DeleteSettings(ctx, store.Setting(ownNodeKey)); err != nil {
+		return err
+	}
+	if c.sealed {
+		c.settleScrub(ctx)
 	}
 	log.InfoContext(ctx, "controller.ota.own_node.retired", slog.String("node", fmt.Sprintf("%016X", rec.NodeID)))
 	return nil

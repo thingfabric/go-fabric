@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/bdx/otaimage"
 	"thingfabric.dev/go-fabric/dcl"
 )
 
@@ -76,6 +77,24 @@ func TestLocalImageMaxApplicable(t *testing.T) {
 		u, err := UpdateInfoFromImage(bytes.NewReader(img), LocalImageOptions{MaxApplicable: c.bound})
 		if err != nil || u.MaxApplicable != c.want {
 			t.Errorf("%+v: MaxApplicable %d, %v; want %d", c.bound, u.MaxApplicable, err, c.want)
+		}
+	}
+}
+
+// TestReleaseNotesOfAnImageHeaderAreAWebURL: the release notes an image's
+// header names are an http or https URL, or cleared.
+func TestReleaseNotesOfAnImageHeaderAreAWebURL(t *testing.T) {
+	t.Parallel()
+	for url, want := range map[string]string{"https://example.com/notes": "https://example.com/notes", "javascript:alert(1)": ""} {
+		img, err := otaimage.Create(otaimage.CreateOptions{
+			VendorID: 0xfff1, ProductID: 0x8000, SoftwareVersion: 3, SoftwareVersionString: "v3", ReleaseNotesURL: &url, Payload: []byte{1},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		u, err := UpdateInfoFromImage(bytes.NewReader(img), LocalImageOptions{})
+		if err != nil || u.ReleaseNotesURL != want {
+			t.Errorf("release notes %q read as %q (%v), want %q", url, u.ReleaseNotesURL, err, want)
 		}
 	}
 }

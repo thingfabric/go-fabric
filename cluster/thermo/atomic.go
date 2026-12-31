@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/observe"
 )
 
 // The atomic writes of the Thermostat server: the port of matter.js
@@ -90,7 +91,7 @@ func (a *atomicWriteState) start(clk clock.Clock) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.deadline = clk.Now().Add(a.timeout)
-	a.timer = clk.AfterFunc(a.timeout, a.close)
+	a.timer = clk.AfterFunc(a.timeout, observe.Contained(nil, "matter.thermostat.panic", "atomic_write", a.close))
 }
 
 // close ends the state; a second close does nothing, so onClosed runs
@@ -664,9 +665,7 @@ func (c *atomicSchedules) commit(ctx context.Context) error {
 func (c *atomicSchedules) revert(ctx context.Context) (err error) {
 	s := c.u.s
 	if s.schedulePort != nil {
-		err = s.changes.CallPort(ctx, func(ctx context.Context) error {
-			return s.schedulePort.CommitSchedules(ctx, deepcopy.Each(c.before))
-		})
+		err = s.inCall(ctx, func(ctx context.Context) error { return s.schedulePort.CommitSchedules(ctx, deepcopy.Each(c.before)) })
 	}
 	if schedulesTLVEqual(s.Schedules(), c.before) {
 		return err

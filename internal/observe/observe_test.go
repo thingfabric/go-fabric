@@ -108,6 +108,20 @@ func TestContainWithNilLoggerUsesDefault(t *testing.T) {
 	}
 }
 
+// TestContainedIsContainForAClock: the function made is the one a clock calls;
+// nothing runs before.
+func TestContainedIsContainForAClock(t *testing.T) {
+	var buf bytes.Buffer
+	fn := observe.Contained(slog.New(slog.NewTextHandler(&buf, nil)), "x.panic", "timer", func() { panic("p") })
+	if buf.Len() != 0 {
+		t.Fatalf("ran before it was called: %q", buf.String())
+	}
+	fn()
+	if !strings.Contains(buf.String(), "msg=x.panic event=timer") {
+		t.Errorf("log %q", buf.String())
+	}
+}
+
 func TestContainWithoutPanicLogsNothing(t *testing.T) {
 	var buf bytes.Buffer
 	ran := false

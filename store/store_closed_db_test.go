@@ -219,6 +219,7 @@ func TestSettingsAndTables_ClosedDB(t *testing.T) {
 		"ListGroupTable":                    func() error { _, err := s.ListGroupTable(ctx, 1); return err },
 		"LoadThermostatPresets":             func() error { _, _, _, err := s.LoadThermostatPresets(ctx, "ep"); return err },
 		"SaveThermostatPresets":             func() error { return s.SaveThermostatPresets(ctx, "ep", []byte{1}, nil) },
+		"DeleteEndpointRecords":             func() error { return s.DeleteEndpointRecords(ctx, "ep") },
 		"RemoveResumptionsByFabric":         func() error { return s.RemoveResumptionsByFabric(ctx, 1) },
 		"ListGroupcastGroups":               func() error { _, err := s.ListGroupcastGroups(ctx, 1); return err },
 		"ListICDRegistrations":              func() error { _, err := s.ListICDRegistrations(ctx); return err },

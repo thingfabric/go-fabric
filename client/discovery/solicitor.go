@@ -258,9 +258,10 @@ func (s *Solicitor) query(entries []*pendingSolicitation) {
 	// MdnsSocket.send splits it (mdns.PackDNSQueries; MdnsSocket.ts:149-173
 	// at 2fc8945be), and every message is sent, also after one failed
 	// (MessageReach.add, :381-394): the first failure is the Warn, a later one
-	// is logged at Debug (MessageReach.result, :400-414).
+	// is logged at Debug (MessageReach.result, :400-414). A question that does
+	// not encode is a failure too, and the messages ask the others.
 	msgs, err := mdns.PackDNSQueries(questions, answers)
-	if err == nil && s.names.conn != nil {
+	if s.names.conn != nil {
 		for _, msg := range msgs {
 			sendErr := s.names.conn.Send(msg)
 			switch {
@@ -273,7 +274,7 @@ func (s *Solicitor) query(entries []*pendingSolicitation) {
 		}
 	}
 	if err != nil {
-		s.names.logger.Warn("matter.discovery.solicit", slog.Any("err", err))
+		s.names.logPerPacket(s.names.logger.Warn, "matter.discovery.solicit", slog.Any("err", err))
 	}
 }
 

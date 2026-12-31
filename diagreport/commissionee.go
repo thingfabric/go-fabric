@@ -44,36 +44,36 @@ type Commissionee struct {
 	// AdminVendorID is AddNOC's AdminVendorID, the one identification of
 	// the commissioner the node has; Ecosystem is [EcosystemOf] it, and
 	// "unknown" before AddNOC or for a vendor the module does not know.
-	AdminVendorID *uint16 `json:"admin_vendor_id,omitempty"`
-	Ecosystem     string  `json:"ecosystem"`
+	AdminVendorID *uint16 `json:"admin_vendor_id,omitempty" public:"keep"`
+	Ecosystem     string  `json:"ecosystem" public:"keep"`
 	// End is how the attempt ended: a fail-safe end cause ([FailSafeEvent]
 	// Cause), a window close reason ([Window] CloseReason), or a PASE end
 	// ("pase-failed").
-	End string `json:"end,omitempty"`
+	End string `json:"end,omitempty" public:"keep"`
 }
 
 // Window is a commissioning window.
 type Window struct {
 	// Kind is "basic" or "enhanced".
-	Kind   string    `json:"kind"`
+	Kind   string    `json:"kind" public:"keep"`
 	Opened time.Time `json:"opened"`
 	Closed time.Time `json:"closed,omitzero"`
 	// CloseReason is why it closed: "timeout", "commissioned",
 	// "failed-attempts", "revoked", "replaced", "host-closed", "blocked",
 	// "shutdown".
-	CloseReason string `json:"close_reason,omitempty"`
-	TimeoutS    uint32 `json:"timeout_s,omitempty"`
+	CloseReason string `json:"close_reason,omitempty" public:"keep"`
+	TimeoutS    uint32 `json:"timeout_s,omitempty" public:"keep"`
 	// Transports are "ip" and, when the window advertised on BLE, "ble".
-	Transports []string `json:"transports,omitempty"`
+	Transports []string `json:"transports,omitempty" public:"keep"`
 	// OpenerFabric and OpenerVendorID name the administrator that opened
 	// an administrator window; 0 for the node's own window.
-	OpenerFabric   uint8  `json:"opener_fabric,omitempty"`
-	OpenerVendorID uint16 `json:"opener_vendor_id,omitempty"`
+	OpenerFabric   uint8  `json:"opener_fabric,omitempty" public:"keep"`
+	OpenerVendorID uint16 `json:"opener_vendor_id,omitempty" public:"keep"`
 	// Discriminator is an enhanced window's discriminator (the public
 	// variant drops it); the verifier, salt and iterations are never kept.
-	Discriminator *uint16 `json:"discriminator,omitempty"`
+	Discriminator *uint16 `json:"discriminator,omitempty" public:"drop"`
 	// Failures is the number of failed attempts the window counted.
-	Failures int `json:"failures,omitempty"`
+	Failures int `json:"failures,omitempty" public:"keep"`
 }
 
 // Advertisement is what the node announced for the window.
@@ -81,13 +81,13 @@ type Advertisement struct {
 	// DNSSD reports the commissionable DNS-SD record; Instance is its
 	// instance name and CommissioningMode its CM (1 basic, 2 enhanced).
 	DNSSD             bool   `json:"dns_sd"`
-	Instance          string `json:"instance,omitempty"`
-	CommissioningMode uint8  `json:"commissioning_mode,omitempty"`
+	Instance          string `json:"instance,omitempty" public:"instance"`
+	CommissioningMode uint8  `json:"commissioning_mode,omitempty" public:"keep"`
 	// Discriminator is the advertised long discriminator; nil in the
 	// Public variant (a 12-bit value a hash would not hide).
-	Discriminator *uint16 `json:"discriminator,omitempty"`
-	VendorID      uint16  `json:"vendor_id,omitempty"`
-	ProductID     uint16  `json:"product_id,omitempty"`
+	Discriminator *uint16 `json:"discriminator,omitempty" public:"drop"`
+	VendorID      uint16  `json:"vendor_id,omitempty" public:"keep"`
+	ProductID     uint16  `json:"product_id,omitempty" public:"keep"`
 	// BLE reports the BLE advertisement.
 	BLE bool `json:"ble,omitempty"`
 	// Queries is what the node's responder saw of queries for the
@@ -100,11 +100,11 @@ type Advertisement struct {
 // QueryHint counts the DNS-SD queries for the commissionable service the
 // node's responder answered while the window was open.
 type QueryHint struct {
-	Count int       `json:"count"`
+	Count int       `json:"count" public:"keep"`
 	First time.Time `json:"first,omitzero"`
 	Last  time.Time `json:"last,omitzero"`
 	// Classes are the address classes the queries came from.
-	Classes []AddressClass `json:"classes,omitempty"`
+	Classes []AddressClass `json:"classes,omitempty" public:"keep"`
 }
 
 // The PASE attempt results.
@@ -121,26 +121,26 @@ const (
 type PASEAttempt struct {
 	Start     time.Time `json:"start"`
 	End       time.Time `json:"end,omitzero"`
-	Peer      string    `json:"peer,omitempty"`
-	Transport string    `json:"transport"`
+	Peer      string    `json:"peer,omitempty" public:"peer"`
+	Transport string    `json:"transport" public:"keep"`
 	// LastSent and LastReceived name the last PASE messages each way.
-	LastSent     string `json:"last_sent,omitempty"`
-	LastReceived string `json:"last_received,omitempty"`
+	LastSent     string `json:"last_sent,omitempty" public:"keep"`
+	LastReceived string `json:"last_received,omitempty" public:"keep"`
 	// Result is AttemptRunning, AttemptEstablished, AttemptFailed,
 	// AttemptRefused or AttemptAbandoned.
-	Result string `json:"result"`
+	Result string `json:"result" public:"keep"`
 	// Reason is the sub-signal: "peer-rejected-confirmation" (the peer's
 	// InvalidParam after our Pake2), "confirmation-mismatch" (a Pake3
 	// that did not verify), "peer-cancelled", "timer", "malformed",
 	// "invalid", "no-request"; for a refusal "window-closed", "busy",
 	// "session-exists", "locked-out".
-	Reason string `json:"reason,omitempty"`
+	Reason string `json:"reason,omitempty" public:"keep"`
 	// PeerStatus is the StatusReport the peer sent into the handshake.
 	PeerStatus *StatusReport `json:"peer_status,omitempty"`
 	// FailSafeEnd is the cause of the fail-safe the established session
 	// armed, when it ended without commissioning (the window counts it as
 	// a failed attempt).
-	FailSafeEnd string `json:"fail_safe_end,omitempty"`
+	FailSafeEnd string `json:"fail_safe_end,omitempty" public:"keep"`
 }
 
 // The fail-safe events.
@@ -153,23 +153,23 @@ const (
 // FailSafeEvent is one arm, extension or end of the fail-safe.
 type FailSafeEvent struct {
 	At    time.Time `json:"at"`
-	Event string    `json:"event"`
+	Event string    `json:"event" public:"keep"`
 	// Via is "pase" for the arm on the PASE session, "command" for
 	// ArmFailSafe.
-	Via     string `json:"via,omitempty"`
-	Seconds uint32 `json:"seconds,omitempty"`
+	Via     string `json:"via,omitempty" public:"keep"`
+	Seconds uint32 `json:"seconds,omitempty" public:"keep"`
 	// Cause is an end's: "timer-expired", "max-cumulative", "disarmed"
 	// (ArmFailSafe(0)), "revoked", "shutdown", "restart",
 	// "fabric-removed", "commissioned".
-	Cause       string `json:"cause,omitempty"`
-	FabricIndex uint8  `json:"fabric_index,omitempty"`
+	Cause       string `json:"cause,omitempty" public:"keep"`
+	FabricIndex uint8  `json:"fabric_index,omitempty" public:"keep"`
 	// FabricAdded reports that AddNOC had added the fabric the end rolls
 	// back.
 	FabricAdded bool `json:"fabric_added,omitempty"`
 	// RemainingMS and CumulativeRemainingMS are the two timers' rest at
 	// an end that was not a timer's.
-	RemainingMS           int64 `json:"remaining_ms,omitempty"`
-	CumulativeRemainingMS int64 `json:"cumulative_remaining_ms,omitempty"`
+	RemainingMS           int64 `json:"remaining_ms,omitempty" public:"keep"`
+	CumulativeRemainingMS int64 `json:"cumulative_remaining_ms,omitempty" public:"keep"`
 }
 
 // Command is one commissioning command the node answered: its name, the
@@ -177,31 +177,31 @@ type FailSafeEvent struct {
 // are no secret are kept.
 type Command struct {
 	At   time.Time `json:"at"`
-	Name string    `json:"name"`
+	Name string    `json:"name" public:"keep"`
 	PASE bool      `json:"pase,omitempty"`
 	// IMStatus is the Interaction Model status of a status answer (0 for
 	// a command answered with its response).
-	IMStatus uint8 `json:"im_status"`
+	IMStatus uint8 `json:"im_status" public:"keep"`
 	// Code is the answer's cluster code: a status answer's cluster status,
 	// or the response's ErrorCode, StatusCode or NetworkingStatus.
-	Code *uint8 `json:"code,omitempty"`
+	Code *uint8 `json:"code,omitempty" public:"keep"`
 	// ErrorValue and DebugText are a NetworkCommissioning response's.
-	ErrorValue *int32 `json:"error_value,omitempty"`
-	DebugText  string `json:"debug_text,omitempty"`
+	ErrorValue *int32 `json:"error_value,omitempty" public:"keep"`
+	DebugText  string `json:"debug_text,omitempty" public:"text"`
 	// ExpirySeconds is ArmFailSafe's ExpiryLengthSeconds.
-	ExpirySeconds *uint16 `json:"expiry_seconds,omitempty"`
+	ExpirySeconds *uint16 `json:"expiry_seconds,omitempty" public:"keep"`
 	// AdminVendorID, ICAC and NOCBytes are AddNOC's: the vendor, whether
 	// an ICAC came with it, and the NOC's length.
-	AdminVendorID *uint16 `json:"admin_vendor_id,omitempty"`
+	AdminVendorID *uint16 `json:"admin_vendor_id,omitempty" public:"keep"`
 	ICAC          *bool   `json:"icac,omitempty"`
-	NOCBytes      int     `json:"noc_bytes,omitempty"`
+	NOCBytes      int     `json:"noc_bytes,omitempty" public:"keep"`
 	// SSID and CredentialBytes are AddOrUpdateWiFiNetwork's: the network
 	// name (hashed in the public variant) and the credential's length (0
 	// open, 64 a raw PSK) — never the credential.
-	SSID            string `json:"ssid,omitempty"`
-	CredentialBytes *int   `json:"credential_bytes,omitempty"`
+	SSID            string `json:"ssid,omitempty" public:"ssid"`
+	CredentialBytes *int   `json:"credential_bytes,omitempty" public:"keep"`
 	// FabricIndex is the accessing fabric (0 over PASE before AddNOC).
-	FabricIndex uint8 `json:"fabric_index,omitempty"`
+	FabricIndex uint8 `json:"fabric_index,omitempty" public:"keep"`
 }
 
 // OK reports a command answered with success: no IM status and a zero
@@ -216,10 +216,10 @@ type NetworkConnect struct {
 	// Status is the NetworkingStatus; ErrorValue the driver's error value
 	// (wpa_supplicant's IEEE 802.11 disconnect reason, negative when
 	// locally generated).
-	Status     uint8  `json:"status"`
-	ErrorValue *int32 `json:"error_value,omitempty"`
-	DebugText  string `json:"debug_text,omitempty"`
-	DurationMS int64  `json:"duration_ms"`
+	Status     uint8  `json:"status" public:"keep"`
+	ErrorValue *int32 `json:"error_value,omitempty" public:"keep"`
+	DebugText  string `json:"debug_text,omitempty" public:"text"`
+	DurationMS int64  `json:"duration_ms" public:"keep"`
 }
 
 // BLEEvent is one BLE connection event at header level: never a
@@ -227,16 +227,16 @@ type NetworkConnect struct {
 type BLEEvent struct {
 	At time.Time `json:"at"`
 	// Kind is "connected", "handshake-request", "session" or "closed".
-	Kind string `json:"kind"`
+	Kind string `json:"kind" public:"keep"`
 	// Peer is the central's address (hashed in the public variant).
-	Peer        string `json:"peer,omitempty"`
-	Versions    []int  `json:"versions,omitempty"`
-	RequestMTU  int    `json:"request_mtu,omitempty"`
-	LinkMTU     int    `json:"link_mtu,omitempty"`
-	Window      int    `json:"window,omitempty"`
-	SegmentSize int    `json:"segment_size,omitempty"`
+	Peer        string `json:"peer,omitempty" public:"peer"`
+	Versions    []int  `json:"versions,omitempty" public:"keep"`
+	RequestMTU  int    `json:"request_mtu,omitempty" public:"keep"`
+	LinkMTU     int    `json:"link_mtu,omitempty" public:"keep"`
+	Window      int    `json:"window,omitempty" public:"keep"`
+	SegmentSize int    `json:"segment_size,omitempty" public:"keep"`
 	// Reason is a close's, as connectedhomeip types it.
-	Reason string `json:"reason,omitempty"`
+	Reason string `json:"reason,omitempty" public:"keep"`
 }
 
 // BTP close reasons that are no transport failure: the central ended the
@@ -250,13 +250,13 @@ const (
 type Handover struct {
 	// Shape is "concurrent" (BLE stays up while the node joins) or
 	// "non-concurrent".
-	Shape            string    `json:"shape"`
+	Shape            string    `json:"shape" public:"keep"`
 	ConnectNetworkAt time.Time `json:"connect_network_at,omitzero"`
 	// AddressAt is when the host first had an IPv6 address after the join, on
 	// an interface that is up and can do multicast.
 	AddressAt      time.Time `json:"address_at,omitzero"`
 	BLEClosedAt    time.Time `json:"ble_closed_at,omitzero"`
-	BLECloseReason string    `json:"ble_close_reason,omitempty"`
+	BLECloseReason string    `json:"ble_close_reason,omitempty" public:"keep"`
 	Sigma1At       time.Time `json:"sigma1_at,omitzero"`
 }
 

@@ -44,12 +44,14 @@ import (
 
 // Keys shared with SQLite's [store.Store], so the two hold the same settings
 // and counters for the same state (store/metadata.go, store/ota.go,
-// store/doorlock.go, store/icd.go).
+// store/doorlock.go, store/thermostat_suggestions.go, store/icd.go).
 const (
-	metadataKeyNextFabricIndex               = "next_fabric_index"
-	otaRequestorStateKey       store.Setting = "ota_requestor.state"
-	settingDoorLockSaved                     = "door_lock.saved:"
-	metadataKeyICDCounter                    = "icd_management.counter"
+	metadataKeyNextFabricIndex                 = "next_fabric_index"
+	otaRequestorStateKey         store.Setting = "ota_requestor.state"
+	settingDoorLockSaved                       = "door_lock.saved:"
+	thermostatSuggestionsKeyRoot               = "thermostat.suggestions."
+	thermostatOverrideKeyRoot                  = "thermostat.overridden_suggestion."
+	metadataKeyICDCounter                      = "icd_management.counter"
 )
 
 // maxMetadataCounter is SQLite's bound: the counter rides in an INTEGER.
@@ -1117,6 +1119,22 @@ func (s *Store) LoadICDCounter(ctx context.Context) (counter uint32, ok bool, er
 // SaveICDCounter implements [store.ICD].
 func (s *Store) SaveICDCounter(ctx context.Context, counter uint32) error {
 	return s.SetMetadataCounter(ctx, metadataKeyICDCounter, uint64(counter))
+}
+
+// --- EndpointRecords ---
+
+// DeleteEndpointRecords implements [store.EndpointRecords].
+func (s *Store) DeleteEndpointRecords(_ context.Context, endpointKeys ...string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, key := range endpointKeys {
+		delete(s.locks, key)
+		delete(s.presets, key)
+		for _, root := range []string{settingDoorLockSaved, thermostatSuggestionsKeyRoot, thermostatOverrideKeyRoot} {
+			delete(s.settings, root+key)
+		}
+	}
+	return nil
 }
 
 // --- ThermostatPresets ---

@@ -367,7 +367,7 @@ func (rec *pairRecorder) candidate(transport string, dev client.Device) int {
 	}
 	rec.mu.Lock()
 	defer rec.mu.Unlock()
-	c := diagreport.Candidate{At: rec.clk.Now(), Transport: transport, Instance: dev.InstanceID, Hostname: dev.Hostname, Discriminator: dev.D}
+	c := diagreport.Candidate{At: rec.clk.Now(), Transport: transport, Instance: dev.InstanceID, Hostname: dev.Hostname, Discriminator: &dev.D}
 	if dev.InstanceID != "" || dev.CM != 0 || dev.VP != nil {
 		cm := dev.CM
 		c.CommissioningMode = &cm

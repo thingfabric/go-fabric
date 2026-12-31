@@ -214,6 +214,8 @@ func newAnswerState() answerState {
 type linkRecords struct {
 	byService map[string][]dns.RR
 	owned     map[string]bool
+	// typed has the name, in lower case, and the type of every record.
+	typed map[nameAndType]bool
 	// byKey holds every record by its identity (recordIdentity), setKeys
 	// the set (setKeyOf) of every record — matter.js's View.byKey and
 	// View.setKeys (InterfaceResponder.ts:880-892 at 2fc8945be); complete
@@ -230,6 +232,47 @@ type linkRecords struct {
 	// answered with.
 	link     link
 	linkRead bool
+}
+
+// nameAndType is a record's name, in lower case, and its type.
+type nameAndType struct {
+	name  string
+	qtype uint16
+}
+
+// relevant are the questions that decide how a query is answered, each once:
+// those a record of the interface matches ([queryRecords]), and of the others
+// one of each kind the answer depends on — with or without the
+// unicast-response bit ([Responder.answerNextLocked]), for an address or for
+// something else ([answerSections]). A packet of 9000 bytes has room for some
+// 1500 questions, and each of those left is held against every record of every
+// service. None that has an answer is left out, however many a query asks.
+//
+// matter.js goes through all of them (InterfaceResponder.ts:343-354, #sendAnswer at
+// 2fc8945be); the answer is the same.
+func (lr *linkRecords) relevant(questions []dns.Question) []dns.Question {
+	type kind struct {
+		nameAndType
+		unicast bool
+	}
+	seen := map[kind]bool{}
+	var out []dns.Question
+	for _, q := range questions {
+		k := kind{nameAndType{strings.ToLower(q.Name), q.Qtype}, q.Qclass&classCacheFlush != 0}
+		if !lr.typed[k.nameAndType] && (q.Qtype != dns.TypeANY || !lr.owned[k.name]) {
+			k.name = ""
+			if q.Qtype != dns.TypeA && q.Qtype != dns.TypeAAAA {
+				k.qtype = dns.TypeNone
+			} else {
+				k.qtype = dns.TypeA
+			}
+		}
+		if !seen[k] {
+			seen[k] = true
+			out = append(out, q)
+		}
+	}
+	return out
 }
 
 // linkLocked is the interface ifIndex as the record sets on it read it
@@ -256,7 +299,7 @@ func (r *Responder) recordsForLocked(ifIndex int, addrs func() []net.IP) *linkRe
 		return lr
 	}
 	lr := &linkRecords{
-		byService: map[string][]dns.RR{}, owned: map[string]bool{},
+		byService: map[string][]dns.RR{}, owned: map[string]bool{}, typed: map[nameAndType]bool{},
 		byKey: map[string]dns.RR{}, setKeys: map[string]bool{}, at: now,
 	}
 	// An interface without advertised addresses carries no service records,
@@ -286,7 +329,9 @@ func (r *Responder) recordsForLocked(ifIndex int, addrs func() []net.IP) *linkRe
 			}
 			lr.byService[key] = rrs
 			for _, rr := range rrs {
-				lr.owned[strings.ToLower(rr.Header().Name)] = true
+				name := strings.ToLower(rr.Header().Name)
+				lr.owned[name] = true
+				lr.typed[nameAndType{name, rr.Header().Rrtype}] = true
 				if key := recordIdentity(rr); lr.byKey[key] == nil {
 					lr.byKey[key] = rr
 					lr.complete = append(lr.complete, rr)
@@ -475,7 +520,9 @@ func (r *Responder) answerLocked(query *dns.Msg, ifIndex int, src *net.UDPAddr) 
 	if r.observing() {
 		r.observeQueryLocked(query, ifIndex, src, link.owned)
 	}
-	r.answerNextLocked(query, ifIndex, src, map[string]bool{}, now)
+	reduced := *query
+	reduced.Question = link.relevant(query.Question)
+	r.answerNextLocked(&reduced, ifIndex, src, map[string]bool{}, now)
 }
 
 // answerNextLocked sends one packet, for the next service with something to

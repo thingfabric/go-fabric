@@ -10,9 +10,9 @@ import (
 	"time"
 )
 
-// TestMonitorTakesOnlyUnicastDestinations: the address monitor applies
-// the connection's filter (unicastDestination) to the discovered
-// addresses: an awaited LIT ICD adopts a unicast address and never a
+// TestMonitorTakesOnlyUnicastDestinations: the address monitor sees the
+// unicast addresses alone of what a node's records name
+// (netiface.Unicast): an awaited LIT ICD adopts a unicast address and never a
 // multicast or unspecified one, a set of only such addresses leaves its
 // session where it is, and the probe walk never probes one.
 func TestMonitorTakesOnlyUnicastDestinations(t *testing.T) {
@@ -25,7 +25,7 @@ func TestMonitorTakesOnlyUnicastDestinations(t *testing.T) {
 			p.SetICDAwait(lit)
 			h.clock.Advance(3 * time.Minute)
 			h.announceAddrs(t, "ff02::1", "fd00::2")
-			eventually(t, "the addresses", func() bool { return len(p.Service().Addresses()) == 2 })
+			eventually(t, "the addresses", func() bool { return onlyAddress(p, addr2) })
 			h.udp.drain()
 			if r := waitVerify(t, verifyAsync(context.Background(), p, ReasonAddressChange)); !r.ok {
 				t.Fatal("verification failed")
@@ -42,7 +42,7 @@ func TestMonitorTakesOnlyUnicastDestinations(t *testing.T) {
 			p.SetICDAwait(lit)
 			h.clock.Advance(3 * time.Minute)
 			h.announceAddrs(t, "ff02::1", "::")
-			eventually(t, "the addresses", func() bool { return len(p.Service().Addresses()) == 2 })
+			eventually(t, "the addresses", func() bool { return onlyAddress(p, "") })
 			h.udp.drain()
 			if r := waitVerify(t, verifyAsync(context.Background(), p, ReasonAddressChange)); !r.ok {
 				t.Fatal("verification failed")
@@ -58,7 +58,7 @@ func TestMonitorTakesOnlyUnicastDestinations(t *testing.T) {
 			h, p, n := monitored(t)
 			h.clock.Advance(time.Hour)
 			h.announceAddrs(t, "ff02::1", "fd00::2")
-			eventually(t, "the addresses", func() bool { return len(p.Service().Addresses()) == 2 })
+			eventually(t, "the addresses", func() bool { return onlyAddress(p, addr2) })
 			h.udp.drain()
 			r, to := failProbes(t, h, verifyAsync(context.Background(), p, ReasonAddressChange))
 			if r.ok || !n.s.IsPeerLost() {
@@ -73,4 +73,13 @@ func TestMonitorTakesOnlyUnicastDestinations(t *testing.T) {
 			}
 		})
 	})
+}
+
+// onlyAddress reports whether discovery names the one address for p, none for "".
+func onlyAddress(p *Peer, address string) bool {
+	addrs := p.Service().Addresses()
+	if address == "" {
+		return len(addrs) == 0
+	}
+	return len(addrs) == 1 && addrs[0].String() == address
 }

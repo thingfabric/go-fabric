@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/clockvar"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -308,7 +309,7 @@ func (i *Identify) Close() {
 		if !i.awaitsStop.Swap(false) {
 			return
 		}
-		_ = h.MatterIdentify(context.Background(), 0) //nolint:errcheck // nothing to refuse: the server is closed
+		stopIdentifying(context.Background(), h) // nothing to refuse: the server is closed
 	}()
 }
 
@@ -383,7 +384,7 @@ func (i *Identify) MatterClose(ctx context.Context) error {
 		if i.identifyTime.Load() != 0 || !i.awaitsStop.Swap(false) {
 			return
 		}
-		_ = h.MatterIdentify(hctx, 0) //nolint:errcheck // nothing to refuse: the countdown has ended
+		stopIdentifying(hctx, h) // nothing to refuse: the countdown has ended
 	}()
 	return nil
 }
@@ -712,7 +713,7 @@ func (i *Identify) tick(r *identifyRun) (over bool, zero *cluster.Storing) {
 	// goroutine ends when the host's handler returns.
 	go func() {
 		defer func() { <-op }()
-		_ = h.MatterIdentify(r.ctx, 0) //nolint:errcheck // nothing to refuse: the countdown ended
+		stopIdentifying(r.ctx, h) // nothing to refuse: the countdown ended
 	}()
 	return false, zero
 }
@@ -894,4 +895,11 @@ func boundUint16(x uint64) (uint16, error) {
 		return 0, spec.Errorf(contract.StatusConstraintError, "core: IdentifyTime %d exceeds 65535", x)
 	}
 	return uint16(x), nil
+}
+
+// stopIdentifying tells the host's handler that no identification runs, on a
+// goroutine of the server's own: its answer refuses nothing, and a panic of
+// it is logged there.
+func stopIdentifying(ctx context.Context, h contract.IdentifyHandler) {
+	observe.Contain(nil, "matter.identify.panic", "stop", func() { _ = h.MatterIdentify(ctx, 0) }) //nolint:errcheck // nothing to refuse
 }

@@ -18,7 +18,9 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/internal/loglimit"
 	"thingfabric.dev/go-fabric/internal/netiface"
+	"thingfabric.dev/go-fabric/internal/udperr"
 	"thingfabric.dev/go-fabric/transport/route"
 )
 
@@ -250,9 +252,11 @@ func (l *Listener) LocalAddr() *net.UDPAddr {
 // Every datagram is read into a buffer of [MaxDatagramSize]+64 bytes. One
 // up to that size is delivered whole, one larger than [MaxDatagramSize]
 // included — the protocol layer is responsible for rejecting it per the
-// Matter framing rules. One larger than the buffer is truncated by the
-// read and delivered cut, its first [MaxDatagramSize]+64 bytes only; the
-// listener cannot tell it from a datagram of exactly that size.
+// Matter framing rules. One larger than the buffer is no message either.
+// Where the system cuts it to the buffer it is delivered cut, its first
+// [MaxDatagramSize]+64 bytes only, and the listener cannot tell it from a
+// datagram of exactly that size; where the system reports it as a read error
+// (Windows) it is dropped, and the loop reads on.
 func (l *Listener) Serve(ctx context.Context, handler Handler) error {
 	if handler == nil {
 		return errors.New("udp: nil handler")
@@ -278,11 +282,20 @@ func (l *Listener) Serve(ctx context.Context, handler Handler) error {
 
 	buf := make([]byte, MaxDatagramSize+64) // small headroom for diagnostics
 	readErrors := 0
+	var lines loglimit.Limiter // the loop's lines about single reads
 	for {
 		n, src, err := l.conn.ReadFromUDP(buf)
 		if err != nil {
 			if l.isClosed() || errors.Is(err, net.ErrClosed) {
 				return nil
+			}
+			if udperr.Oversized(err) {
+				// A property of the datagram, not of the socket: a sender on
+				// the link chooses its length, so it neither counts towards
+				// the errors that end the loop nor pauses it.
+				lines.Log(ctx, l.logger(), slog.LevelWarn, clock.MonotonicOf(clock.System{}), "matter.udp.oversized",
+					slog.Int("max", len(buf)))
+				continue
 			}
 			// A receive error is logged and the endpoint keeps listening,
 			// as chip's UDP transport does (src/transport/raw/UDP.cpp:134-137
@@ -294,7 +307,7 @@ func (l *Listener) Serve(ctx context.Context, handler Handler) error {
 			if socketGone(err) || readErrors >= maxConsecutiveReadErrors {
 				return fmt.Errorf("udp: read: %w", err)
 			}
-			l.logger().Warn("matter.udp.read_error",
+			lines.Log(ctx, l.logger(), slog.LevelWarn, clock.MonotonicOf(clock.System{}), "matter.udp.read_error",
 				slog.Any("err", err),
 				slog.Int("count", readErrors))
 			pause := clock.System{}.NewTimer(readErrorPause)

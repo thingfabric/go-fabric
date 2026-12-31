@@ -157,7 +157,7 @@ type DeviceEnergyManagementServer struct {
 	// op is the command queue: the commands, the two timers' expiries,
 	// SetOptOutState and Close take it first, so they run one at a time as
 	// on chip's single-threaded stack, and it is held across the manager
-	// hooks. The host never takes it.
+	// hooks; from inside one the host is refused what takes it ([ErrInCommand]).
 	op sync.Mutex
 	// mu guards the delegate state below; it is released across every
 	// manager hook (hook), so the hook may call the state setters.
@@ -224,6 +224,14 @@ func NewDeviceEnergyManagement(cfg DeviceEnergyConfig) (*DeviceEnergyManagementS
 	if cfg.Features&dem.FeaturePowerRangeAdjustment != 0 {
 		handlers[dem.CmdPowerRangeAdjustRequest] = s.powerRangeAdjustRequest
 		handlers[dem.CmdCancelPowerRangeAdjustRequest] = s.cancelPowerRangeAdjustRequest
+	}
+	for id, handle := range handlers {
+		handlers[id] = func(ctx context.Context, fields any) (any, error) {
+			if hostcall.InCommand(ctx, s) {
+				return nil, ErrInCommand
+			}
+			return handle(ctx, fields)
+		}
 	}
 	srv, err := specserver.New(dem.Definition(cfg.Version), specserver.Selection{Features: uint32(cfg.Features)}, specserver.Config{Handlers: handlers})
 	if err != nil {
@@ -407,8 +415,13 @@ func (s *DeviceEnergyManagementServer) SetForecast(ctx context.Context, f *dem.F
 // returns to InternalOptimization.
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
-// observers and events see it, and the call is not abortable.
+// observers and events see it, and the call is not abortable. It waits for a
+// running command; from inside a [dem.DemManager] hook of one it is refused
+// ([ErrInCommand]).
 func (s *DeviceEnergyManagementServer) SetOptOutState(ctx context.Context, state dem.OptOutStateEnum) error {
+	if hostcall.InCommand(ctx, s) {
+		return ErrInCommand
+	}
 	ctx = hostcall.Enter(ctx)
 	return s.setOptOutState(ctx, nil, state)
 }
@@ -680,7 +693,7 @@ func (s *DeviceEnergyManagementServer) delegatePowerAdjustLocked(ctx context.Con
 		}
 		s.powerAdjustStartUtc = start
 	}
-	if err := s.hook(func() error { return s.manager.PowerAdjust(ctx, r.Power, r.Duration, r.Cause) }); err != nil {
+	if err := s.hook(ctx, func(ctx context.Context) error { return s.manager.PowerAdjust(ctx, r.Power, r.Duration, r.Cause) }); err != nil {
 		return demRefusal("PowerAdjustRequest", err)
 	}
 	if err := s.setLocked(ctx, tx, contract.OriginCommand, dem.AttrEsaState, dem.ESAStatePowerAdjustActive); err != nil {
@@ -724,14 +737,14 @@ func (s *DeviceEnergyManagementServer) powerAdjustExpired(ctx context.Context, g
 	_ = s.setLocked(ctx, tx, contract.OriginHostSet, dem.AttrEsaState, dem.ESAStateOnline)
 	_ = s.setCapabilityCauseLocked(ctx, tx, contract.OriginHostSet, dem.PowerAdjustReasonNoAdjustment)
 	_ = s.powerAdjustEndLocked(ctx, dem.CauseNormalCompletion)
-	_ = s.hook(func() error { return s.manager.PowerAdjustCompleted(ctx) })
+	_ = s.hook(ctx, func(ctx context.Context) error { return s.manager.PowerAdjustCompleted(ctx) })
 }
 
 // powerAdjustEndLocked is GeneratePowerAdjustEndEvent
 // (DeviceEnergyManagementDelegateImpl.cpp:304-339).
 func (s *DeviceEnergyManagementServer) powerAdjustEndLocked(ctx context.Context, cause dem.CauseEnum) error {
 	var energy int64
-	_ = s.hook(func() error { energy = s.manager.ApproxEnergyDuringSession(ctx); return nil })
+	_ = s.hook(ctx, func(ctx context.Context) error { energy = s.manager.ApproxEnergyDuringSession(ctx); return nil })
 	var duration uint32
 	if now, ok := s.nowEpoch(); ok { // without a time the duration stays 0
 		duration = now - s.powerAdjustStartUtc
@@ -751,7 +764,7 @@ func (s *DeviceEnergyManagementServer) cancelPowerAdjustLocked(ctx context.Conte
 	s.powerAdjustInProgress = false
 	_ = s.setCapabilityCauseLocked(ctx, tx, origin, dem.PowerAdjustReasonNoAdjustment)
 	_ = s.powerAdjustEndLocked(ctx, cause) // its error is overwritten by the hook's
-	return s.hook(func() error { return s.manager.CancelPowerAdjust(ctx, cause) })
+	return s.hook(ctx, func(ctx context.Context) error { return s.manager.CancelPowerAdjust(ctx, cause) })
 }
 
 // cancelPowerAdjustRequest is HandleCancelPowerAdjustRequest
@@ -833,7 +846,7 @@ func (s *DeviceEnergyManagementServer) startRangeLocked(ctx context.Context, tx 
 	if !ok { // EndTime needs one
 		return demFailure("PowerRangeAdjustRequest: unable to get the time")
 	}
-	if err := s.hook(func() error {
+	if err := s.hook(ctx, func(ctx context.Context) error {
 		return s.ranges.PowerRangeAdjust(ctx, r.MinPower, r.MaxPower, r.Duration, r.Cause)
 	}); err != nil {
 		return demRefusal("PowerRangeAdjustRequest", err)
@@ -866,7 +879,7 @@ func (s *DeviceEnergyManagementServer) rangeExpired(ctx context.Context, gen uin
 		return
 	}
 	_ = s.endRangeLocked(ctx, tx, contract.OriginHostSet, dem.CauseNormalCompletion)
-	_ = s.hook(func() error { return s.ranges.PowerRangeAdjustCompleted(ctx) })
+	_ = s.hook(ctx, func(ctx context.Context) error { return s.ranges.PowerRangeAdjustCompleted(ctx) })
 }
 
 // endRangeLocked clears the running adjustment, returns to Online and tells
@@ -879,7 +892,7 @@ func (s *DeviceEnergyManagementServer) endRangeLocked(ctx context.Context, tx *s
 		s.setLocked(ctx, tx, origin, dem.AttrPowerRangeAdjustment, nil),
 	)
 	var energy int64
-	_ = s.hook(func() error { energy = s.manager.ApproxEnergyDuringSession(ctx); return nil })
+	_ = s.hook(ctx, func(ctx context.Context) error { energy = s.manager.ApproxEnergyDuringSession(ctx); return nil })
 	var duration uint32
 	if now, ok := s.nowEpoch(); ok { // without a time the duration stays 0
 		duration = now - s.rangeStartUtc
@@ -892,7 +905,7 @@ func (s *DeviceEnergyManagementServer) endRangeLocked(ctx context.Context, tx *s
 // ends it all the same (notes/parity/by_design.md
 // BD-Matter-Preview17-PowerRangeEnd).
 func (s *DeviceEnergyManagementServer) cancelRangeLocked(ctx context.Context, tx *specserver.Tx, origin contract.Origin, cause dem.CauseEnum) error {
-	refused := s.hook(func() error { return s.ranges.CancelPowerRangeAdjust(ctx, cause) })
+	refused := s.hook(ctx, func(ctx context.Context) error { return s.ranges.CancelPowerRangeAdjust(ctx, cause) })
 	if refused != nil && cause == dem.CauseCancelled {
 		return demRefusal("CancelPowerRangeAdjustRequest", refused)
 	}
@@ -974,7 +987,7 @@ func (s *DeviceEnergyManagementServer) startTimeAdjustRequest(ctx context.Contex
 	f.ForecastId++
 	savedStart, savedEnd := f.StartTime, f.EndTime
 	f.StartTime, f.EndTime = r.RequestedStartTime, r.RequestedStartTime+duration
-	if herr := s.hook(func() error { return s.manager.StartTimeAdjust(ctx, r.RequestedStartTime, r.Cause) }); herr != nil {
+	if herr := s.hook(ctx, func(ctx context.Context) error { return s.manager.StartTimeAdjust(ctx, r.RequestedStartTime, r.Cause) }); herr != nil {
 		// chip restores the times and resets the reason to
 		// InternalOptimization; the incremented ForecastID stays.
 		f.ForecastUpdateReason = dem.ForecastUpdateReasonInternalOptimization
@@ -1049,7 +1062,7 @@ func (s *DeviceEnergyManagementServer) pauseRequest(ctx context.Context, fields 
 		s.pauseInProgress = true
 	}
 	s.pauseTimer.arm(ctx, time.Duration(r.Duration)*time.Second, s.quiesced)
-	if herr := s.hook(func() error { return s.manager.Pause(ctx, r.Duration, r.Cause) }); herr != nil {
+	if herr := s.hook(ctx, func(ctx context.Context) error { return s.manager.Pause(ctx, r.Duration, r.Cause) }); herr != nil {
 		s.pauseFailureLocked(ctx, tx)
 		return nil, demRefusal("PauseRequest", herr)
 	}
@@ -1098,7 +1111,7 @@ func (s *DeviceEnergyManagementServer) pauseExpired(ctx context.Context, gen uin
 	s.pauseInProgress = false
 	_ = s.setLocked(ctx, tx, contract.OriginHostSet, dem.AttrEsaState, dem.ESAStateOnline)
 	_ = s.emitLocked(ctx, dem.EventResumed, dem.ResumedEvent{Cause: dem.CauseNormalCompletion})
-	_ = s.hook(func() error { return s.manager.PauseCompleted(ctx) })
+	_ = s.hook(ctx, func(ctx context.Context) error { return s.manager.PauseCompleted(ctx) })
 }
 
 // cancelPauseLocked is CancelPauseRequestAndGenerateEvent
@@ -1109,7 +1122,7 @@ func (s *DeviceEnergyManagementServer) cancelPauseLocked(ctx context.Context, tx
 	_ = s.setLocked(ctx, tx, origin, dem.AttrEsaState, dem.ESAStateOnline)
 	s.pauseTimer.stop()
 	err := s.emitLocked(ctx, dem.EventResumed, dem.ResumedEvent{Cause: cause})
-	if herr := s.hook(func() error { return s.manager.CancelPause(ctx, cause) }); herr != nil {
+	if herr := s.hook(ctx, func(ctx context.Context) error { return s.manager.CancelPause(ctx, cause) }); herr != nil {
 		return herr
 	}
 	return err
@@ -1199,7 +1212,9 @@ func (s *DeviceEnergyManagementServer) modifyForecastRequest(ctx context.Context
 	if f.ForecastId != r.ForecastId {
 		return nil, demFailure("ForecastID %d, current %d", r.ForecastId, f.ForecastId)
 	}
-	if herr := s.hook(func() error { return s.manager.ModifyForecast(ctx, r.ForecastId, r.SlotAdjustments, r.Cause) }); herr != nil {
+	if herr := s.hook(ctx, func(ctx context.Context) error {
+		return s.manager.ModifyForecast(ctx, r.ForecastId, r.SlotAdjustments, r.Cause)
+	}); herr != nil {
 		return nil, demRefusal("ModifyForecastRequest", herr)
 	}
 	return nil, s.adjustForecastLocked(ctx, tx, f, r.Cause)
@@ -1280,7 +1295,9 @@ func (s *DeviceEnergyManagementServer) requestConstraintBasedForecast(ctx contex
 	if f == nil {
 		return nil, demFailure("Forecast is null")
 	}
-	if herr := s.hook(func() error { return s.manager.RequestConstraintBasedForecast(ctx, r.Constraints, r.Cause) }); herr != nil {
+	if herr := s.hook(ctx, func(ctx context.Context) error {
+		return s.manager.RequestConstraintBasedForecast(ctx, r.Constraints, r.Cause)
+	}); herr != nil {
 		return nil, demRefusal("RequestConstraintBasedForecast", herr)
 	}
 	return nil, s.adjustForecastLocked(ctx, tx, f, r.Cause)
@@ -1307,7 +1324,7 @@ func (s *DeviceEnergyManagementServer) cancelRequest(ctx context.Context, _ any)
 	if err := s.setForecastLocked(ctx, tx, contract.OriginCommand, f); err != nil {
 		return nil, err
 	}
-	if herr := s.hook(func() error { return s.manager.CancelRequest(ctx) }); herr != nil {
+	if herr := s.hook(ctx, func(ctx context.Context) error { return s.manager.CancelRequest(ctx) }); herr != nil {
 		return nil, demRefusal("CancelRequest", herr)
 	}
 	return nil, nil
@@ -1346,11 +1363,14 @@ func (s *DeviceEnergyManagementServer) Close() {
 }
 
 // hook calls a manager hook with mu released: the caller holds op and mu,
-// and holds both again when hook returns.
-func (s *DeviceEnergyManagementServer) hook(fn func() error) error {
+// and holds both again when hook returns. fn's ctx is marked as inside the
+// call (internal/hostcall.ForCommand), by which [ErrInCommand] is told.
+func (s *DeviceEnergyManagementServer) hook(ctx context.Context, fn func(ctx context.Context) error) error {
 	s.mu.Unlock()
 	defer s.mu.Lock()
-	return fn()
+	ctx, end := hostcall.ForCommand(ctx, s)
+	defer end()
+	return fn(ctx)
 }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].
@@ -1429,11 +1449,14 @@ func (s *DeviceEnergyManagementServer) MatterInvoke(ctx context.Context, cmdID d
 // (nil for null), and OptOutState
 // ([DeviceEnergyManagementServer.SetOptOutState], which cancels what it
 // opts out of). EsaType and EsaCanGenerate are the configuration's,
-// PowerRangeAdjustment the commands' ([specserver.ErrNotHeld]).
+// PowerRangeAdjustment the commands' ([specserver.ErrNotHeld]). From inside
+// a manager's hook a set with OptOutState is refused as a whole
+// ([ErrInCommand]).
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers and events see it, and the call is not abortable.
 func (s *DeviceEnergyManagementServer) SetAttributes(ctx context.Context, patch specserver.Patch) (err error) {
+	inHook := hostcall.InCommand(ctx, s)
 	ctx = hostcall.Enter(ctx)
 	values := patch.AttributeValues()
 	var apply []func(*specserver.Tx) error
@@ -1449,6 +1472,9 @@ func (s *DeviceEnergyManagementServer) SetAttributes(ctx context.Context, patch 
 		case dem.AttrAbsMinPower, dem.AttrAbsMaxPower, dem.AttrPowerAdjustmentCapability, dem.AttrForecast:
 			apply = append(apply, func(tx *specserver.Tx) error { return s.set(ctx, tx, id, v) })
 		case dem.AttrOptOutState:
+			if inHook {
+				return ErrInCommand // before any value is applied
+			}
 			n, _ := v.(uint8)
 			apply = append(apply, func(tx *specserver.Tx) error { return s.setOptOutState(ctx, tx, dem.OptOutStateEnum(n)) })
 		default:

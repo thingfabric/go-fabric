@@ -1343,7 +1343,7 @@ func TestDclCertificateServiceRevocationSupport(t *testing.T) {
 	})
 	t.Run("parseCrlRevokedSerials extracts serial numbers from CRL", func(t *testing.T) {
 		t.Parallel()
-		r, err := parseCRL(dclCertSvcTestCRL(t, "01AB", "02CD", "FF00FF"), nil)
+		r, err := readCRL(dclCertSvcTestCRL(t, "01AB", "02CD", "FF00FF"), nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1358,14 +1358,14 @@ func TestDclCertificateServiceRevocationSupport(t *testing.T) {
 	})
 	t.Run("parseCrlRevokedSerials returns empty set for CRL with no revoked entries", func(t *testing.T) {
 		t.Parallel()
-		r, err := parseCRL(dclCertSvcTestCRL(t), nil)
+		r, err := readCRL(dclCertSvcTestCRL(t), nil)
 		if err != nil || len(r.serials) != 0 {
 			t.Fatalf("serials %v %v", r.serials, err)
 		}
 	})
 	t.Run("parseCrl returns serials and issuerDnDerHex", func(t *testing.T) {
 		t.Parallel()
-		r, err := parseCRL(dclCertSvcTestCRL(t, "01AB", "02CD"), nil)
+		r, err := readCRL(dclCertSvcTestCRL(t, "01AB", "02CD"), nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1377,7 +1377,7 @@ func TestDclCertificateServiceRevocationSupport(t *testing.T) {
 	})
 	t.Run("parseCrl returns tbsDer and signatureValue for signature verification", func(t *testing.T) {
 		t.Parallel()
-		r, err := parseCRL(dclCertSvcTestCRL(t, "AABB"), nil)
+		r, err := readCRL(dclCertSvcTestCRL(t, "AABB"), nil)
 		if err != nil {
 			t.Fatal(err)
 		}

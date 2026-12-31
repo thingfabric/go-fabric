@@ -10,8 +10,15 @@ name: Dependabot auto-merge
 # relicensing dependency arrives as a version number like any other; a major
 # bump is a decision a person makes.
 #
+# Updates of GitHub Actions are left to a person too, whatever their size:
+# an action runs in the job that uses it with that job's token, and
+# release.yml has a job that may write. The required checks run a new version
+# of an action, they do not judge it. The ecosystem is the name in
+# Dependabot's branch (dependabot/github_actions/...).
+#
 # The rule fails closed: only an update type fetch-metadata names as minor
-# or patch is queued — an empty or unknown one is not — and only for a pull
+# or patch, of an ecosystem in the list below, is queued — an empty or
+# unknown one is not — and only for a pull
 # request Dependabot opened, read from the pull request's author rather
 # than from whoever triggered the event. The workflow checks out nothing
 # and runs no code of the pull request.
@@ -49,7 +56,9 @@ jobs:
         id: meta
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
       - name: Enable auto-merge for minor and patch updates
-        if: steps.meta.outputs.update-type == 'version-update:semver-minor' || steps.meta.outputs.update-type == 'version-update:semver-patch'
+        if: >-
+          contains(fromJSON('["go_modules", "npm_and_yarn", "pip", "docker"]'), steps.meta.outputs.package-ecosystem) &&
+          contains(fromJSON('["version-update:semver-minor", "version-update:semver-patch"]'), steps.meta.outputs.update-type)
         run: gh pr merge --auto --squash "$PR_URL"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}

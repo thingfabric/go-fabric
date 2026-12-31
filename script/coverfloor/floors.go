@@ -147,7 +147,7 @@ var floors = []packageFloor{
 	// fake clock cannot pin them. The floor is the whole percent below the
 	// lowest measurement.
 	{pkg: "thingfabric.dev/go-fabric/client/discovery", min: 96},
-	{pkg: "thingfabric.dev/go-fabric/client/jcm", min: 83},
+	{pkg: "thingfabric.dev/go-fabric/client/jcm", min: 86},
 	{pkg: "thingfabric.dev/go-fabric/groups", min: 93},
 	// contract is the host-facing interface vocabulary, and much of what is uncovered
 	// are the default implementations and kind-registry helpers a host
@@ -178,7 +178,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/thread/otbr/otbrtest", min: 97},
 	{pkg: "thingfabric.dev/go-fabric/diag", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/diagevent", min: 100},
-	{pkg: "thingfabric.dev/go-fabric/diagreport", min: 89},
+	{pkg: "thingfabric.dev/go-fabric/diagreport", min: 92},
 	{pkg: "thingfabric.dev/go-fabric/eligibility", min: 98},
 	{pkg: "thingfabric.dev/go-fabric/examples", min: 0, unmeasurable: true, why: "test only, no statements to cover: the small examples' import guard"},
 	{pkg: "thingfabric.dev/go-fabric/device", min: 96, why: "the generated root accessors of the clusters the second compositions add (ThreadNetworkDiagnostics, TlsCertificateManagement, TlsClientManagement) are reached by the reference daemon, not by this package's tests"},
@@ -251,7 +251,7 @@ var floors = []packageFloor{
 		unmeasurable: true,
 		why:          "declaration-only seam: a function variable cluster/core installs from its init, so the package holds no statement a test could execute",
 	},
-	{pkg: "thingfabric.dev/go-fabric/internal/dclseam", min: 0, unmeasurable: true, why: "function variables only: dcl installs them from its init, controller/dcl calls them"},
+	{pkg: "thingfabric.dev/go-fabric/internal/dclseam", min: 98},
 	{
 		pkg:          "thingfabric.dev/go-fabric/internal/exchangeseam",
 		min:          0,
@@ -271,6 +271,10 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/internal/reportchunk", min: 91},
 	{pkg: "thingfabric.dev/go-fabric/internal/serialqueue", min: 97},
 	{pkg: "thingfabric.dev/go-fabric/internal/observe", min: 100},
+	{pkg: "thingfabric.dev/go-fabric/internal/loglimit", min: 100},
+	{pkg: "thingfabric.dev/go-fabric/internal/opqueue", min: 94},
+	{pkg: "thingfabric.dev/go-fabric/internal/readpass", min: 100},
+	{pkg: "thingfabric.dev/go-fabric/internal/udperr", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/ordered", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/outbox", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/changetx", min: 100},
@@ -298,7 +302,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/internal/serverlife", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/sessionturn", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/specbase", min: 100},
-	{pkg: "thingfabric.dev/go-fabric/internal/dclguard", min: 0, unmeasurable: true, why: "a constant, a sentinel error and a config type: no statement a test could execute (dcl and controller/dcl import them)"},
+	{pkg: "thingfabric.dev/go-fabric/internal/destguard", min: 92},
 	{pkg: "thingfabric.dev/go-fabric/internal/dclcert", min: 94},
 	{pkg: "thingfabric.dev/go-fabric/internal/revocation", min: 96},
 	{pkg: "thingfabric.dev/go-fabric/internal/dclfetch", min: 73, why: "Fetch and FetchVendors against a fake ledger, read back through snapshot.LoadAt; the ledger-error and file-write failure paths are not driven"},

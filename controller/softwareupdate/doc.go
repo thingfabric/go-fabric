@@ -12,7 +12,7 @@
 // controller.SoftwareUpdates): it keeps the update queue of the
 // controller's commissioned nodes, checks the ledgers and the stored
 // images ([Images]) for updates, queues an update it holds a consent for,
-// announces the provider to one node at a time (AnnounceOTAProvider,
+// announces the provider to one node at a time, two hours at most per node (AnnounceOTAProvider,
 // reason UpdateAvailable), follows the update's status through the
 // provider, and detects the outcome — the new version, a reboot into the
 // old one, a resubscription after a restart that did not apply — arming

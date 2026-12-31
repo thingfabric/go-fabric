@@ -1214,14 +1214,14 @@ func TestUpdateGroupLeavesEntryBeingRemoved(t *testing.T) {
 	}
 }
 
-// TestUpdateGroupWithoutRoomToSplit: the split would take NodeACLList past
-// its capacity (JointFabricDatastore.cpp:2093-2102).
+// TestUpdateGroupWithoutRoomToSplit: the split would take the node past
+// MaxACLs entries (JointFabricDatastore.cpp:2093-2102, for the whole list).
 func TestUpdateGroupWithoutRoomToSplit(t *testing.T) {
 	d, m := newMembers(t)
 	v := aclValue{Privilege: privOperate, AuthMode: authCASE, Subjects: []uint64{catSubject(0x2345, 1), 0xDEADBEEF}}
 	m.seedACL(123, 5, v)
 	for id := uint16(100); len(d.NodeACLList()) < MaxACLs; id++ {
-		m.seedACL(124, id, aclValue{Privilege: privView, AuthMode: authCASE, Subjects: []uint64{uint64(id)}})
+		m.seedACL(123, id, aclValue{Privilege: privView, AuthMode: authCASE, Subjects: []uint64{uint64(id)}})
 	}
 	if err := d.UpdateGroup(t.Context(), catUpdate(nullU16(), nullU16(), new(privManage))); statusOf(err) != contract.StatusResourceExhausted {
 		t.Errorf("UpdateGroup = %v, want RESOURCE_EXHAUSTED", err)

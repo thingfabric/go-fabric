@@ -189,6 +189,19 @@ FAILURE otherwise. Nothing is stored. A value equal to the stored one is
 no change: the server answers SUCCESS without calling the Sink. Without a
 Sink the server stores every change itself.
 
+A Sink may confirm the change through the inbound setters before it
+returns. `SetPresets`, `SetActivePresetHandle`, `ActivatePreset` and
+`SetAbsoluteSetpointLimit` are the exception, and so are a write and a
+command: they take their turn behind the running one, which waits for the
+Sink. With the call's context they are refused with `thermo.ErrInCommand`,
+under another context they never return: report such a change after the
+call returned. The same holds inside the `SchedulePort`, the `PresetStore`
+and the `SuggestionStore`.
+
+An `OnChanged` observer and an event hook of the thermostat may run before
+the write or command is over, and are not told apart: one that calls one of
+the four setters waits for itself. Use `OnChangedAsync` for it.
+
 ## Inbound setters
 
 The device's own changes come back through `SetLocalTemperature`,

@@ -4,12 +4,15 @@ name: release
 # constant to bump, no binary and no image. Everything downstream — the
 # module proxy, the checksum database, pkg.go.dev — reads the tagged source
 # tree on its own. So this workflow is only two things: guards that run
-# before the release exists, and the release note the tag carries.
+# before the GitHub release exists, and the release note the tag carries.
 #
-# The guards matter more here than in an application repository, because a
-# published module version is immutable. Once proxy.golang.org has served
-# v1.2.3, that tree is what every consumer gets forever; retracting it is a
-# follow-up release, never an edit.
+# The guards do not run before the version exists: the module proxy can serve
+# a tag from the moment it is pushed, and a red run here withholds the GitHub
+# release alone. A published module version is immutable. Once
+# proxy.golang.org has served v1.2.3, that tree is what every consumer gets
+# forever; retracting it is a follow-up release, never an edit. So where the
+# tag points is checked before the push, with the script `verify` runs
+# (CONTRIBUTING.md, Versioning).
 #
 # Three jobs:
 #

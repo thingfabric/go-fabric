@@ -16,6 +16,7 @@ const (
 	MaxRaceAttempts           = maxRaceAttempts
 	MaxRaceWaiting            = maxRaceWaiting
 	MaxRaceUnwinding          = maxRaceUnwinding
+	MaxRaceErrors             = maxRaceErrors
 	MaxConcurrentPreparations = maxConcurrentPreparations
 )
 

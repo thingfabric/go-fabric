@@ -96,6 +96,31 @@ func TestProbe(t *testing.T) {
 			}
 		})
 	})
+	t.Run("is false at the fourth report with more to come and closes its exchange", func(t *testing.T) {
+		t.Parallel()
+		synctest.Test(t, func(t *testing.T) {
+			s := newScripted(t)
+			c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
+			done := probeAsync(context.Background(), c, interaction.ProbeOptions{})
+			last := s.next(t)
+			for range 3 {
+				s.reply(t, last, im.InteractionModelProtocolID, im.OpcodeReportData, reportChunk(t, true, false))
+				if last = s.next(t); last.proto.Opcode != im.OpcodeStatusResponse {
+					t.Fatalf("chunk answer opcode 0x%02X", last.proto.Opcode)
+				}
+			}
+			s.reply(t, last, im.InteractionModelProtocolID, im.OpcodeReportData, reportChunk(t, true, false))
+			synctest.Wait()
+			select {
+			case ok := <-done:
+				if ok {
+					t.Fatal("probe true on a peer that keeps chunking")
+				}
+			default:
+				t.Fatal("the probe goes on after the fourth report with more to come")
+			}
+		})
+	})
 	t.Run("is false on a closed interaction and an ended ctx without sending", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {

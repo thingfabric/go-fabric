@@ -131,7 +131,7 @@ func TestSigma1OverARecordIsJudgedOnce(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		key := HandshakeKey{InitiatorNodeID: 0xC0DE, ExchangeID: 7}
-		first, other := [32]byte{1}, [32]byte{2}
+		first, other := markOfHash([32]byte{1}), markOfHash([32]byte{2})
 		if replay, over := b.markSigma1Replied(key, first); replay || over {
 			t.Fatalf("first Sigma1: replay %v over a record %v, want neither", replay, over)
 		}
@@ -145,7 +145,7 @@ func TestSigma1OverARecordIsJudgedOnce(t *testing.T) {
 		b.mu.RLock()
 		rec, _ := b.sc.recordOf(key)
 		b.mu.RUnlock()
-		if rec.hash != first || rec.judged != nil {
+		if rec.mark != first || rec.judged != nil {
 			t.Fatalf("after a Sigma1 that began nothing the record is %+v, want the first Sigma1's, unmarked", rec)
 		}
 		if replay, over := b.markSigma1Replied(key, other); replay || !over {

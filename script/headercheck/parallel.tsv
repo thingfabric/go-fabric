@@ -233,7 +233,7 @@ controller/client/interact.go	matter.js	packages/node/src/node/client/ClientNode
 controller/client/remote_descriptor_parity_matterjs_internal_test.go	matter.js	packages/node/test/behavior/system/commissioning/RemoteDescriptorTest.ts	bodies
 controller/client/scope.go	matter.js	packages/protocol/src/action/client/ReadScope.ts	order
 controller/client/structure.go	matter.js	packages/node/src/node/client/ClientStructure.ts	names, bodies, order
-controller/commissioner/commissioner.go	matter.js	packages/protocol/src/peer/ControllerCommissioner.ts	names, order
+controller/commissioner/commissioner.go	matter.js	packages/protocol/src/peer/ControllerCommissioner.ts	order
 controller/commissioner/connection.go	matter.js	packages/protocol/src/peer/CommissioningConnection.ts	order
 controller/commissioner/connection_parity_matterjs_test.go	matter.js	packages/protocol/test/peer/CommissioningConnectionTest.ts	bodies
 controller/commissioner/fabricauthority.go	matter.js	packages/protocol/src/fabric/FabricAuthority.ts	order

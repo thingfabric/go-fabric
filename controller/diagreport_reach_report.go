@@ -177,6 +177,7 @@ func (c *Controller) reachProbes(ctx context.Context, r *diagreport.Report, name
 		if err != nil {
 			f.Diagnosis = diagreport.Describe(diagreport.CodePeerNotAdvertising)
 			f.Diagnosis.Evidence = []string{fmt.Sprintf("The operational record of node %s did not resolve: %v.", nodeHex(a.NodeID), err)}
+			f.Identifiers = []diagreport.Identifier{{Kind: diagreport.IdentifierNode, Value: nodeHex(a.NodeID)}}
 		}
 		out = append(out, f)
 	}
@@ -217,7 +218,11 @@ func (c *Controller) livenessFinding(ctx context.Context, n *client.Node, addrs 
 	}
 	d := diagreport.Describe(diagreport.CodePeerNoResponse)
 	d.Evidence = failures
-	return diagreport.Finding{Probe: diagreport.ProbeLiveness, Diagnosis: d}
+	f := diagreport.Finding{Probe: diagreport.ProbeLiveness, Diagnosis: d}
+	for _, ap := range addrs {
+		f.Identifiers = append(f.Identifiers, diagreport.Identifier{Kind: diagreport.IdentifierAddress, Value: ap.String()})
+	}
+	return f
 }
 
 // nodeIDOf is a raw node id as the datatype.

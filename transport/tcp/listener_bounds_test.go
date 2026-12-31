@@ -7,12 +7,15 @@ package tcp
 // failed accept.
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"os"
 	"strconv"
+	"strings"
 	"sync"
 	"syscall"
 	"testing"
@@ -20,6 +23,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/internal/loglimit"
 )
 
 // pipeFrom is one end of an in-memory connection whose remote address is
@@ -292,4 +296,54 @@ func TestListenRefusesANegativeInboundBound(t *testing.T) {
 		_ = l.Close()
 		t.Fatal("Listen with MaxInboundConnections -1 succeeded")
 	}
+}
+
+// TestListenerLinesPerConnectionOncePerInterval: the lines a sender causes
+// with every connection — one refused at the per-address bound, one whose
+// first bytes are no frame — reach Warn once per interval of the listener's
+// clock and are counted on the next.
+func TestListenerLinesPerConnectionOncePerInterval(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		var buf bytes.Buffer
+		fake := clocktest.New(time.Unix(1_700_000_000, 0))
+		l := newListener(nil, Config{
+			MaxPayloadSize: 64, Clock: fake, MaxInboundConnections: 64,
+			Logger: slog.New(slog.NewTextHandler(&buf, nil)),
+		})
+		handler := func(_ *Conn, _ []byte, release func()) { release() }
+		round := func() {
+			for i := range 10 {
+				_, cli := acceptFrom(t, l, 0x100+i, handler)
+				if _, err := cli.Write([]byte{0xff, 0xff, 0xff, 0xff}); err != nil {
+					t.Fatal(err)
+				}
+				synctest.Wait()
+			}
+			for range MaxConnectionsPerPeerIP + 10 {
+				acceptFrom(t, l, 1, handler)
+			}
+			synctest.Wait()
+		}
+		want := func(event string, n int) {
+			t.Helper()
+			if got := strings.Count(buf.String(), "msg="+event+" "); got != n {
+				t.Errorf("%d Warn lines of %s, want %d:\n%s", got, event, n, buf.String())
+			}
+		}
+		round()
+		want("matter.tcp.frame", 1)
+		want("matter.tcp.reject", 1)
+		fake.Advance(loglimit.Interval)
+		round()
+		want("matter.tcp.frame", 2)
+		want("matter.tcp.reject", 2)
+		if !strings.Contains(buf.String(), "suppressed_since_last=9") {
+			t.Errorf("the lines held back are not counted:\n%s", buf.String())
+		}
+		for c := range l.connSet() {
+			c.close(nil)
+		}
+		synctest.Wait()
+	})
 }

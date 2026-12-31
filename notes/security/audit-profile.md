@@ -63,13 +63,14 @@ result is written down, `notes/parity/by_design.md` is searched for it.
 | mDNS packets: responder and browser | on | message size, bounded waiting queries and sources | `ParseDNSMessage` in `mdns/`, `client/discovery/` |
 | BLE peripheral | off, `node.Network.GATT`; only without a fabric | BTP bounds, disconnect without PASE | `transport/btp/`, `bridge/ble.go` |
 | BLE advertisements and links of a commissioner | off, `controller.PairOptions.BLE` | the same BTP bounds | `controller/ble/`, `ble/bluez/`, `ble/esphome/` |
-| Reports and answers of commissioned nodes | on in a controller | report bytes per session, a quota per node image | `client/interaction/`, `controller/client/` |
+| Reports and answers of commissioned nodes | on in a controller | report bytes per session, a quota per node image, waiting reports and the event history weighed in bytes | `client/interaction/`, `controller/client/` |
 | Attestation answers and certificates during commissioning | on in a controller | trust store, revocations when configured; the zero policy rejects | `controller/commissioner/`, `controller/attestation/` |
 | WebRTC offers, answers and candidates | off | session and signal bounds | `cluster/camera/`, `controller/camera/` |
 | BDX transfers and OTA images | off | transfer and header size; the payload digest is checked by the controller's image store and, on a node, by the host's applier | `bdx/`, `bdx/otaimage/`, `cluster/core/ota_*.go`, `controller/softwareupdate/` |
 | TestEventTrigger | off without `EnableKey` | 16-byte key | `cluster/core/test_event_triggers.go`, `cluster/core/general_diagnostics.go` |
 | Onboarding codes typed or scanned | on call | format and check digit | `DecodeQRCodes`, `DecodeManualCode` in `secure/setup/` |
 | Database file | on | with a sealer: each secret bound to its row | `store/seal.go`, `controller/client/sqlstore/`, `endpoint/sqlitestore/` |
+| Key and certificate files the host names | off | the file system's permissions; the form is checked when read | `controller/ca/keyfile/`, `secure/attestation/files.go` |
 | `/debug/vars` of the reference bridge | off | loopback only unless asked otherwise | `serveMetrics` in `examples/reference-bridge/metrics.go` |
 
 ## Outbound connections
@@ -77,8 +78,8 @@ result is written down, `notes/parity/by_design.md` is searched for it.
 | To | Trust | Code |
 | --- | --- | --- |
 | Nodes named by DNS-SD, a Binding or a stored address | the address is not believed; CASE decides who answers | `client/peer/`, `binding/` |
-| Compliance Ledger, its GitHub mirror, CRLs | HTTPS; a URL a ledger names is fetched from public addresses only, by the module's own client | `dcl/client.go`, `internal/dclguard/`, `controller/dcl/` |
-| OTA image over HTTPS, requestor | opt-in; the provider names the URL | `cluster/core/ota_requestor_query.go` |
+| Compliance Ledger, its GitHub mirror, CRLs | HTTPS, no redirect to HTTP; a URL a ledger names is fetched by the module's own client, which refuses loopback, private, link-local, unspecified and multicast addresses (shared address space, 6to4 and NAT64 are not judged) | `dcl/client.go`, `internal/destguard/`, `controller/dcl/` |
+| OTA image over HTTPS, requestor | opt-in; the provider names the URL, and the module's own client has the same guard | `cluster/core/ota_requestor_query.go`, `internal/destguard/` |
 | Border router REST API | plain HTTP; for the diagnostics only addresses on the host's own networks | `thread/otbr/client.go`, `OnLink` in `thread/otbr/transport.go` |
 | ESPHome proxies | Noise with a key per proxy; plaintext on request | `ble/esphome/` |
 | BlueZ, wpa_supplicant | the system D-Bus | `ble/bluez/`, `wifi/wpasupplicant/` |
@@ -98,8 +99,8 @@ The version is the one in `go.mod` of the module that requires it.
 
 ## Expected by consumers
 
-From the profile of openccu-loom. The audit confirms or rejects each part, in
-the slice named.
+From the profile of openccu-loom. The audit of 2026-12-30 read each part in the
+slice named and confirms it for the code as this page describes it.
 
 | Expectation | Slice |
 | --- | --- |
@@ -117,14 +118,14 @@ added when they have one.
 
 | Check | Covers | Does not cover |
 | --- | --- | --- |
-| Fuzzing, nightly (`make fuzz`) | the decoders of TLV, message headers, BTP, MRP status, PASE and Sigma requests, certificates, Interaction Model requests, reports, BDX, mDNS, TXT records, onboarding codes, attestation, CRLs, SDP offers | pull requests; TCP framing, Thread datasets, border router JSON, most command fields of the application clusters; memory per input byte |
+| Fuzzing, nightly (`make fuzz`) | the decoders of TLV, message headers, BTP, MRP status, PASE and Sigma requests, certificates, Interaction Model requests with the fields of every command and the value of every attribute, reports, BDX, mDNS and the responder behind it, TXT records, onboarding codes, attestation, CRLs, SDP offers | pull requests; TCP framing, Thread datasets, border router JSON; what a cluster server does with fields that decoded; memory per input byte |
 | `make race`, stress runs at night | data races the tests reach | races between a check and its effect |
 | gosec (`make lint`), nested modules included | known patterns | tests; G104 |
 | CodeQL, Go | data flow in Go | protocol logic |
 | govulncheck at night, Dependabot | known vulnerabilities in dependencies | our own code |
 | zizmor and actionlint (`make workflow-lint`) | workflow permissions, unpinned actions, injection | scripts the workflows call |
 | Secret scanning with push protection | known token formats | test keys, which are public on purpose |
-| `script/fabricscopecheck` | every fabric-scoped list is withheld from other fabrics; state goes with its fabric | what a command returns |
+| `script/fabricscopecheck` | every fabric-scoped list is withheld from other fabrics; every server that keeps a fabric index has a removal path | what a command returns; whether a removal drops everything the server holds |
 | Matter parity guards, chip-tool and certification runs | conformance with matter.js and connectedhomeip | hostile input beyond the certification cases |
 | `TestSealedStoreLeavesNoClearSecret` and the tests beside it | each sealed column and the scrubbed file | a secret stored under a setting nobody declared as one |
 
@@ -144,11 +145,20 @@ count as well; these are the ones an audit meets first.
 | A chunked list write is authorized once, against the ACL it began with | BD-Matter-ChunkedWriteAuthorizedOnce |
 | A trust store without a revocation check revokes nothing | BD-Matter-Attestation-RevocationsOptional |
 | Access control can be switched off, but only by naming it | `endpoint.UnenforcedACL` |
-| A host's own `HTTPClient` replaces the destination guard of ledger downloads | `Client.HTTPClient` in `dcl/client.go` |
+| A host's own `HTTPClient` replaces the destination guard of ledger downloads and of OTA images | `Client.HTTPClient` in `dcl/client.go`, `OTAConfig.HTTPClient` in `node/config.go` |
 | The border router link is plain HTTP and carries the Thread dataset | `docs/security.md`, "Not provided"; ADR 0027 |
 | Whether an OTA image is installed is the host's decision (`OTAConfig.Applier`) | BD-Matter-OTARequestor-OnSpecInstance |
 | Kept onboarding codes are off by default and stored in clear without a sealer | `controller.Config.KeepOnboardingCodes` |
 | The full diagnostic report contains identifiers; only the public variant is meant to be shared | `docs/guides/diagnostic-reports.md` |
+| The own window of a node without a fabric opens again when a lockout ends; the lockout keeps doubling | BD-Matter-PASE-TimedLockout |
+| Of two Sigma1s with one initiator random only the first to arrive is judged | BD-Matter-CASE-HandshakeStateBounded |
+| The intervals of an authenticated session are taken as stated; what waits on them has an end of its own | BD-Matter-UnauthenticatedIntervalsClamped |
+| A database restored from a copy may repeat group counters; the host rotates the group key sets | `docs/guides/persistence.md`, "Backup" |
+| No operational certificate is revoked; a device that is not trusted any more is shut out by the access control lists or a new fabric | `docs/security.md`, "A device that is no longer trusted" |
+| A root the ledger's complete list lacks is withdrawn, unless the list lacks more than a quarter of 16 or more known ones | BD-Matter-Controller-DclWithdrawnRoots |
+| The controller's own endpoints answer the nodes of its registry; a node's own provider and requestor answer every node of the fabric | BD-Matter-Controller-ServedToKnownNodes |
+| Guesses at another fabric's lock codes are counted per fabric, not with the door's counter | BD-Matter-DoorLock-SetCredentialAttemptsLimited |
+| Go module updates merge by themselves after the required checks; updates of GitHub Actions wait for the owner | `.github/workflows/dependabot-auto-merge.yml` |
 | Not certified; no Thread radio | ADR 0011, `docs/security.md` |
 
 ## Slices
@@ -159,20 +169,20 @@ files, H outbound, I secrets, J concurrency, K supply chain, M Matter.
 
 | # | Slice | Files | Topics | Last audit |
 | --- | --- | --- | --- | --- |
-| 1 | Message layer before authentication | `transport/` without `btp/`, `tlv/`, `secure/channel/`, `secure/aesccm/`, `bridge/receive*.go`, `bridge/securechannel*.go`, `bridge/outbound_reliable.go`, `bridge/tcp_listen.go`, `bridge/conn.go`, `bridge/privacy.go` | D, E, J, M | |
-| 2 | Commissioning of a node | `secure/spake2/`, `secure/setup/`, `secure/attestation/`, `bridge/pase_*.go`, `bridge/commissioning_*.go`, `bridge/window_*.go`, commissioning and credential servers in `cluster/core/`, `node/commissioning.go`, `node/window_*.go`, `node/failsafe.go` | A, I, J, M | |
-| 3 | CASE, certificates, sessions | `secure/sigma/`, `secure/mattercert/`, `internal/der/`, `internal/caseauth/`, `secure/operational/`, `secure/sessionparams/`, `bridge/case_*.go`, `bridge/session_*.go`, `client/handshake/`, `client/exchange/` | A, E, J, M | |
-| 4 | Interaction Model and access control | `im/`, `endpoint/`, the files of `bridge/` no other slice names, `cluster/core/access_*.go`, `internal/aclrule/`, `internal/aclsubject/`, `node/local_acl.go` | B, E, J, M | |
-| 5 | Fabric removal, groups, ICD | `groups/`, `icd/`, `bridge/group_*.go`, `cluster/core/group*.go`, `cluster/core/fabric_*.go`, `cluster/core/icd_management.go`, `node/fabric_state.go`, every `fabric_state.go` | B, I, J, M | |
-| 6 | Secrets at rest, in logs and in reports | `store/`, `endpoint/sqlitestore/`, `controller/client/sqlstore/`, `controller/ca/`, `node/factory_reset.go`, `node/snapshot.go`, `controller/erase.go`, `controller/reseal.go`, `diagreport/`, `internal/diagrecord/`, `logring/`, `diagevent/`, `internal/tracing/`, `node/diagreport*.go`, `controller/diagreport*.go`, `bridge/log_redact.go`, `bridge/diagsecret.go` | F, G, I | |
-| 7 | DNS-SD | `mdns/`, `client/discovery/`, `thread/brdiscovery/` | D, E, J | |
-| 8 | Commissioner and trust | `controller/commissioner/`, `controller/attestation/`, `controller/dcl/`, `dcl/`, `internal/dcl*/`, `internal/revocation/`, `client/jcm/`, `controller/pair_*.go` | A, E, H, I, M | |
-| 9 | Controller towards its nodes | `client/interaction/`, `client/peer/`, `controller/client/`, `controller/camera/`, `binding/`, the files and packages of `controller/` no other slice names | B, D, E, J | |
-| 10 | OTA and bulk transfer | `bdx/`, `cluster/core/ota_*.go`, `cluster/core/diagnostic_logs.go`, `controller/softwareupdate/`, `controller/internal/updates/`, `node/ota*.go` | E, G, H, J | |
-| 11 | Clusters with credentials or foreign URLs | `cluster/lock/`, `cluster/tls/`, `cluster/camera/`, `cluster/jointfabric/`, `cluster/threadbr/`, network commissioning and test triggers in `cluster/core/` | B, E, H, I | |
-| 12 | Remaining cluster servers and the facade | `cluster/` without `cluster/spec/`, `device/`, `surface/`, `node/`, each without what another slice names | B, E, J | |
-| 13 | Radios and platforms | `transport/btp/`, `bridge/ble.go`, `controller/ble/`, `ble/`, `wifi/`, `thread/` without `brdiscovery/` | D, E, F, H, I | |
-| 14 | Delivery | `.github/`, `script/*.sh`, `Makefile`, `internal/dclfetch/`, the reference programs under `examples/` | D, K | |
+| 1 | Message layer before authentication | `transport/` without `btp/`, `tlv/`, `secure/channel/`, `secure/aesccm/`, `bridge/receive*.go`, `bridge/securechannel*.go`, `bridge/outbound_reliable.go`, `bridge/tcp_listen.go`, `bridge/conn.go`, `bridge/privacy.go` | D, E, J, M | 2026-12-30, `b26869db41` |
+| 2 | Commissioning of a node | `secure/spake2/`, `secure/setup/`, `secure/attestation/`, `bridge/pase_*.go`, `bridge/commissioning_*.go`, `bridge/window_*.go`, commissioning and credential servers in `cluster/core/`, `node/commissioning.go`, `node/window_*.go`, `node/failsafe.go` | A, I, J, M | 2026-12-30, `b26869db41` |
+| 3 | CASE, certificates, sessions | `secure/sigma/`, `secure/mattercert/`, `internal/der/`, `internal/caseauth/`, `secure/operational/`, `secure/sessionparams/`, `bridge/case_*.go`, `bridge/session_*.go`, `client/handshake/`, `client/exchange/` | A, E, J, M | 2026-12-30, `b26869db41` |
+| 4 | Interaction Model and access control | `im/`, `endpoint/`, the files of `bridge/` no other slice names, `cluster/core/access_*.go`, `internal/aclrule/`, `internal/aclsubject/`, `node/local_acl.go` | B, E, J, M | 2026-12-30, `b26869db41` |
+| 5 | Fabric removal, groups, ICD | `groups/`, `icd/`, `bridge/group_*.go`, `cluster/core/group*.go`, `cluster/core/fabric_*.go`, `cluster/core/icd_management.go`, `node/fabric_state.go`, every `fabric_state.go` | B, I, J, M | 2026-12-30, `b26869db41` |
+| 6 | Secrets at rest, in logs and in reports | `store/`, `endpoint/sqlitestore/`, `controller/client/sqlstore/`, `controller/ca/`, `node/factory_reset.go`, `node/snapshot.go`, `controller/erase.go`, `controller/reseal.go`, `diagreport/`, `internal/diagrecord/`, `logring/`, `diagevent/`, `internal/tracing/`, `node/diagreport*.go`, `controller/diagreport*.go`, `bridge/log_redact.go`, `bridge/diagsecret.go` | F, G, I | 2026-12-30, `b26869db41` |
+| 7 | DNS-SD | `mdns/`, `client/discovery/`, `thread/brdiscovery/` | D, E, J | 2026-12-30, `b26869db41` |
+| 8 | Commissioner and trust | `controller/commissioner/`, `controller/attestation/`, `controller/dcl/`, `dcl/`, `internal/dcl*/`, `internal/revocation/`, `client/jcm/`, `controller/pair_*.go` | A, E, H, I, M | 2026-12-30, `b26869db41` |
+| 9 | Controller towards its nodes | `client/interaction/`, `client/peer/`, `controller/client/`, `controller/camera/`, `binding/`, the files and packages of `controller/` no other slice names | B, D, E, J | 2026-12-30, `b26869db41` |
+| 10 | OTA and bulk transfer | `bdx/`, `cluster/core/ota_*.go`, `cluster/core/diagnostic_logs.go`, `controller/softwareupdate/`, `controller/internal/updates/`, `node/ota*.go` | E, G, H, J | 2026-12-30, `b26869db41` |
+| 11 | Clusters with credentials or foreign URLs | `cluster/lock/`, `cluster/tls/`, `cluster/camera/`, `cluster/jointfabric/`, `cluster/threadbr/`, network commissioning and test triggers in `cluster/core/` | B, E, H, I | 2026-12-30, `b26869db41` |
+| 12 | Remaining cluster servers and the facade | `cluster/` without `cluster/spec/`, `device/`, `surface/`, `node/`, each without what another slice names | B, E, J | 2026-12-30, `b26869db41` |
+| 13 | Radios and platforms | `transport/btp/`, `bridge/ble.go`, `controller/ble/`, `ble/`, `wifi/`, `thread/` without `brdiscovery/` | D, E, F, H, I | 2026-12-30, `b26869db41` |
+| 14 | Delivery | `.github/`, `script/*.sh`, `Makefile`, `internal/dclfetch/`, the reference programs under `examples/` | D, K | 2026-12-30, `b26869db41` |
 
 A package under `internal/` that no slice names is read with the package that
 imports it. `cluster/spec/` and `schema/` are generated; whether they say what

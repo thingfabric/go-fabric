@@ -4,6 +4,8 @@
 package reportchunk_test
 
 import (
+	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -11,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/readpass"
 	"thingfabric.dev/go-fabric/internal/reportchunk"
 	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
@@ -133,6 +136,32 @@ func TestReadsPullsLazily(t *testing.T) {
 	src := reportchunk.Reads(im.NewReadReports(t.Context(), nil, contract.InternalSubject(), im.ReadRequest{}))
 	if _, ok := src(); ok {
 		t.Fatal("a report from a read of no path")
+	}
+}
+
+// TestForRead: the pass is renewed before each chunk is generated, and a read
+// that ended gives its cause instead of a chunk.
+func TestForRead(t *testing.T) {
+	ctx, cancel := context.WithCancelCause(t.Context())
+	readCtx, pass := readpass.Begin(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 1})
+	views := map[*readpass.View]bool{}
+	left := 4
+	attributes := func() (im.AttributeReport, bool) {
+		views[pass.View()] = true
+		left--
+		return attr(uint32(left), strings.Repeat("x", 100)), left >= 0
+	}
+	c := reportchunk.New(im.ReportData{}, 200, 200, write, attributes, nil, nil).ForRead(readCtx, pass)
+	if _, ok, err := c.Next(); !ok || err != nil {
+		t.Fatalf("the first chunk: %v, %v", ok, err)
+	}
+	if _, ok, err := c.Next(); !ok || err != nil || len(views) != 2 {
+		t.Fatalf("the second chunk: %v, %v; %d views of the pass, want one per chunk", ok, err, len(views))
+	}
+	gone := errors.New("the reader left")
+	cancel(gone)
+	if _, ok, err := c.Next(); ok || !errors.Is(err, gone) {
+		t.Errorf("after the end of the read: %v, %v", ok, err)
 	}
 }
 

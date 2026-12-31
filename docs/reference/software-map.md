@@ -111,10 +111,10 @@ flowchart TD
   L6["roles (30)"]
   L5["endpoints (6)"]
   L4["servers (36)"]
-  L3["model-and-protocol (175)"]
+  L3["model-and-protocol (176)"]
   L2["security-and-storage (23)"]
   L1["transport (9)"]
-  L0["foundation (37)"]
+  L0["foundation (40)"]
   L8 -->|7| L7
   L8 -->|36| L6
   L8 -->|10| L5
@@ -132,23 +132,23 @@ flowchart TD
   L7 -->|15| L0
   L6 -->|6| L5
   L6 -->|12| L4
-  L6 -->|287| L3
+  L6 -->|290| L3
   L6 -->|40| L2
   L6 -->|22| L1
-  L6 -->|96| L0
+  L6 -->|97| L0
   L5 -->|33| L4
-  L5 -->|157| L3
+  L5 -->|158| L3
   L5 -->|1| L1
   L5 -->|20| L0
   L4 -->|296| L3
   L4 -->|14| L2
-  L4 -->|190| L0
-  L3 -->|26| L2
+  L4 -->|209| L0
+  L3 -->|27| L2
   L3 -->|13| L1
-  L3 -->|635| L0
+  L3 -->|638| L0
   L2 -->|5| L1
   L2 -->|40| L0
-  L1 -->|15| L0
+  L1 -->|19| L0
 ```
 
 ### support
@@ -336,7 +336,7 @@ flowchart TD
 
 ### model-and-protocol
 
-175 packages.
+176 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -498,12 +498,13 @@ flowchart TD
 | `internal/caseauth` | Package caseauth tells a request that arrived over a CASE session apart, for the cluster servers that answer a command over CASE only (the connectedhomeip servers' \`authMode == Access::AuthMode::kCase\`). |
 | `internal/changetx` | Package changetx is the call-scoped collector of one host set: the notifications a cluster server's SetAttributes makes while it applies one host set are collected in a \[Tx\] the call created on its own stack and passed to the setters it calls, and told once when the call closes it — one \[contract.Change\] to the change listeners, then one to the report listeners — so the bridge, which advances a cluster's DataVersion once per Change, advances it once for the set. |
 | `internal/commissionbound` | Package commissionbound is the bound on a commissioning that controller.PairOptions.CommissionTimeout and client.CommissionOptions.CommissionTimeout set (go-fabric#554, #675): one implementation for both. |
-| `internal/dclseam` | Package dclseam carries the one-way seam through which the commissioner's ledger machinery in controller/dcl reaches the internals of the ledger client in package dcl: the guarded client of a ledger-named download, the client of a host-configured request and, for the tests of the CRL and GitHub downloads, the test seam of the destination guard. |
+| `internal/dclseam` | Package dclseam carries the one-way seam through which the commissioner's ledger machinery in controller/dcl reaches the internals of the ledger client in package dcl: the guarded client of a ledger-named download, the client of a host-configured request and, for the tests of the CRL and GitHub downloads, the test seam of the destination guard, which is internal/destguard's. |
 | `internal/exchangeseam` | Package exchangeseam carries the one-way seams into client/exchange that are not public API. |
 | `internal/interactionseam` | Package interactionseam carries the one-way seams into client/interaction that are not public API. |
 | `internal/keysetrule` | Package keysetrule is the one rule of which epochs a group key set has: what a member takes of a KeySetWrite (cluster/core) is what a controller keeps to send with (controller.Groups). |
 | `internal/metriclabel` | Package metriclabel holds the module's side of the metric attributes (contract.MetricAttributeKeys): the precomputed attribute sets the record sites pass to a contract.Metrics, the bookkeeping of a gauge kept per attribute set, the canonical key of a set and the check that a call carries exactly its name's keys. |
 | `internal/moved` | Package moved tells which attributes of a cluster server a change moved: the server takes its \[State\] before and after, and reports and counts in its DataVersion what \[State.Since\] answers — nothing for a value that was set to what it was. |
+| `internal/readpass` | Package readpass is what one read — a ReadRequest, a subscription's priming report, one of its later reports — remembers while it walks the node: the accessing fabric's access-control entries and the privileges they grant its subject at each location. |
 | `internal/reportchunk` | Package reportchunk splits a ReportData interaction into messages, generated one report at a time: the chunker the device side (bridge) and the client stack's served reads (client/interaction) share ("generated chunk by chunk, as matter.js"). |
 | `internal/subscriptionseam` | Package subscriptionseam carries the one-way seam through which the module's tests reach a subscription manager's engine tick, which is not public API: a test drives one tick at a time and waits for the reports it started, where production runs the manager's own ticker. |
 | `internal/surfaceseam` | Package surfaceseam carries the one-way seam through which the surface/surfacetest support package gives a surface.Policies value a controller profile the register (notes/parity/controller\_profiles.md) does not list. |
@@ -564,7 +565,7 @@ flowchart TD
 
 ### foundation
 
-37 packages.
+40 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -576,17 +577,19 @@ flowchart TD
 | `internal/attestcert` | Package attestcert parses an attestation certificate by its role: a DAC, a PAI, a PAA or a CD signer, each with the extensions and the profile matter.js asks of it (Certificate.parseAsn1Certificate and Paa/Pai/Dac.fromAsn1, packages/protocol/src/certificate/kinds/Certificate.ts and AttestationCertificates.ts at effbe2151), on top of crypto/x509's parser. |
 | `internal/attestids` | Package attestids reads the Matter vendor and product id of an attestation certificate's distinguished name — the one implementation of that rule. |
 | `internal/clockvar` | Package clockvar holds a \[clock.Clock\] that a component's SetClock may replace while its goroutines read it: an atomic pointer, so a reader never needs the component's own lock (some read it while holding that lock, which a mutex-guarded clock would deadlock on). |
-| `internal/dclguard` | Package dclguard holds what the ledger client in package dcl and the commissioner's downloads in controller/dcl share about the destination guard of a ledger-named download and the bound on an answer: plain values both import, so neither reads them through a seam (the CRL download and the GitHub fallback stayed with the commissioner, the guard with dcl). |
 | `internal/deepcopy` | Package deepcopy holds the one list copy the cluster servers share: a list of generated values copied entry by entry through each entry's generated Clone (clustergen), so a list a server hands out or takes in shares no list, octet string or pointer with the state it serves. |
 | `internal/der` | Package der is the module's one decoder of DER as a tree of nodes, for input nobody vouches for: a device's attestation certificates and Certification Declaration (controller/attestation) and a CRL from the network (controller/dcl). |
+| `internal/destguard` | Package destguard is the HTTP client of a download whose URL somebody else named: a record of the ledger, an answer of the GitHub API, an OTA provider. |
 | `internal/forward` | Package forward has the switches of behaviour that is written before the specification revision it belongs to is out. |
 | `internal/hostcall` | Package hostcall is the entry of a host call: the context a host hands a method that changes module state — a generated typed server's Set, MarkChanged and Record&lt;Event&gt;, a kit server's host mutator, specserver's SetAttributes and EmitEvent — passes \[Enter\] before any of the call's work sees it (issue #811). |
 | `internal/idvalue` | Package idvalue turns the Matter identifier types of package datatype back into the plain integers they are on the wire, for the code that dispatches on a value's dynamic Go type: the attribute value writers, the numeric coercions of a written value and the store's sealing. |
 | `internal/inflight` | Package inflight counts the work a host's stack has in hand, so a test site that paces the stack on a fake clock moves the clock only while the stack has none: a datagram read and not yet handled, a message an exchange took and its reader has not finished with, a report queued and not yet sent, a host callback queued, a node's start in progress. |
 | `internal/logattrs` | Package logattrs states the peer, the session, the exchange and the request a log line is about, under the keys of docs/guides/observability.md: the client stack, the BDX responder and the cluster servers name one exchange with the same attributes, so a reader can correlate their lines. |
+| `internal/loglimit` | Package loglimit bounds the log lines a role writes once per datagram or per connection before it knows the sender, so a sender on the link cannot turn its rate into the host's log rate. |
 | `internal/netiface` | Package netiface holds a role to network interfaces the host names: which names are valid, which interfaces they are now, and which addresses may be dialled. |
 | `internal/netwatch` | Package netwatch notices changes of the host's network interfaces by comparing a snapshot of them at an interval — matter.js Network.interfacesChanged (packages/general/src/net/Network.ts:142-215 at 2fc8945be). |
 | `internal/observe` | Package observe is the one observer form of the module: the host callbacks of one event, registered with an \`On…(fn) (stop func())\` method and run in registration order, each guarded so that a panicking callback is logged and the others still run (ADR 0025 principles 8 and 10). |
+| `internal/opqueue` | Package opqueue is the queue a cluster server runs its operations in: a command, a write, a timer's run, one at a time, in the order they came. |
 | `internal/ordered` | Package ordered is the module's map that iterates in the order its keys were added, for the tables whose order is seen: on the wire, in a list a host reads, or in the order callbacks run. |
 | `internal/outbox` | Package outbox tells what an owner decided under its lock once the lock is released, in the order it was decided. |
 | `internal/pairsignal` | Package pairsignal carries the device side's diagnostic signals from where they happen — the bridge's PASE responder and invoke path, the root's GeneralCommissioning fail-safe, the Wi-Fi NetworkCommissioning server, the CASE responder, the subscription reporter, the fabric teardown and the operational advertisement — to the node's diagnostic recorders: the pairing recorder (node/diagreport.go) and the reachability recorder (node/diagreport\_reach.go), which share one sink — and the OTA signals of both roles (cluster/core's provider and requestor, the controller's update manager) to the ota recorders (internal/diagrecord/ota.go). |
@@ -596,6 +599,7 @@ flowchart TD
 | `internal/serverlife` | Package serverlife is the background work one cluster server owns: a context of the server's own, which the work a command starts after its answer runs under, and the goroutines that run it. |
 | `internal/sessionturn` | Package sessionturn carries the turn of a session's message through the context its handler runs under: of a session's messages the bridge handles one after the other (bridge/session\_order.go), and a handler that waits for something other than the session's next message — the peer's answer on the same session, a held WebRTC signal — hands the turn on first, so the message it waits for is not queued behind it. |
 | `internal/specbase` | Package specbase holds the helpers the cluster vocabulary (cluster/spec) and the server runtime (cluster/specserver) share that name no cluster/spec type: plain functions and a constant both packages import, so the runtime reads them without the vocabulary's seam (internal/vocabseam), which keeps only the helpers whose signature or body needs a cluster/spec type (ADR 0033 decision 6). |
+| `internal/udperr` | Package udperr classifies the error of a read on a UDP socket: \[Oversized\] reports that one datagram was longer than the receive buffer, which says nothing about the socket, so a receive loop drops that datagram and reads on. |
 | `internal/valueenc` | Package valueenc runs one value encoder in isolation: on an encoder of its own, under a recover, and judged by what it wrote. |
 | `internal/versiondef` | Package versiondef resolves what the module keeps by Matter version (ADR 0039): the generated packages choose their definition with \[Line\], and a server takes what it is built from at the profile its configuration names (\[Check\], \[Derive\]), never from a package variable. |
 | `internal/versionseam` | Package versionseam carries the one-way seam through which the module's tests add a Matter version the module does not serve (ADR 0039): a preview whose revisions differ from every served version's, so a test sees a value that did not come from the version's profile. |

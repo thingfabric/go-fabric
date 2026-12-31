@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 
@@ -76,7 +77,10 @@ type TimeSynchronizationConfig struct {
 	// no DSTOffset is required and the offsets are stored. chip's
 	// Delegate::HandleUpdateDSTOffset (TimeSynchronizationCluster.cpp:
 	// 1194-1202 at 043d5633); nil knows none. ctx is the SetTimeZone command's, with
-	// its cancellation.
+	// its cancellation. It runs before the command changes anything and
+	// with no lock of the server held, so it may call the server; the
+	// offsets are used when the zone named is the one the command makes
+	// active.
 	DSTOffsetsFor func(ctx context.Context, name string) ([]timesyncdef.DSTOffsetStruct, bool)
 	// SupportsDNSResolve is the SupportsDNSResolve attribute (NTPC): the
 	// node resolves a DefaultNTP domain name; without it SetDefaultNTP
@@ -207,9 +211,10 @@ func (t *TimeSynchronization) loadLocked(ctx context.Context) {
 		t.state.trusted = tts
 		t.state.storedTrusted = tts.FabricIndex
 	}
-	var ntp string
+	// So is a cleared DefaultNTP.
+	var ntp *string
 	if ok := t.load(ctx, timeSyncKeyDefaultNTP, &ntp); ok {
-		t.state.defaultNTP = &ntp
+		t.state.defaultNTP = ntp
 	}
 	var tz []timesyncdef.TimeZoneStruct
 	if ok := t.load(ctx, timeSyncKeyTimeZone, &tz); ok && len(tz) > 0 {
@@ -673,7 +678,7 @@ func (t *TimeSynchronization) armTransitionLocked() {
 			wait = time.Duration(d) * time.Microsecond //nolint:gosec // below transitionMaxWait
 		}
 	}
-	t.transition = clock.Or(t.clock.Load()).AfterFunc(wait, t.onTransition)
+	t.transition = clock.Or(t.clock.Load()).AfterFunc(wait, observe.Contained(nil, "matter.timesync.panic", "transition", t.onTransition))
 }
 
 // onTransition is the transition timer's work: it settles the state at
@@ -936,34 +941,41 @@ func timeSyncStatusOf(what string, err error) error {
 	return spec.Errorf(contract.StatusConstraintError, "core: %s: %w", what, err)
 }
 
-// setTimeZoneLocked is chip's SetTimeZone (TimeSynchronizationCluster.cpp:621-732): at most two
-// entries, the first valid at 0 and every later one at a set time, each
-// offset within -43200 to 50400 and each name at most 64 bytes; none is
-// the default entry. It reports whether the active time zone's offset or
-// name changed (the TimeZoneStatus flag). A refused list changes nothing.
-func (t *TimeSynchronization) setTimeZoneLocked(ctx context.Context, list []timesyncdef.TimeZoneStruct, p *pending) (statusChanged bool, err error) {
+// requestedTimeZone is the list a SetTimeZone of list asks for, by the
+// rules of chip's SetTimeZone (TimeSynchronizationCluster.cpp:621-732): at
+// most two entries, the first valid at 0 and every later one at a set time,
+// each offset within -43200 to 50400 and each name at most 64 bytes; none
+// is the default entry. A list that breaks one is an error.
+func requestedTimeZone(list []timesyncdef.TimeZoneStruct) ([]timesyncdef.TimeZoneStruct, error) {
 	if len(list) > timeZoneListMaxSize {
-		return false, errTimeSyncTooMany
+		return nil, errTimeSyncTooMany
 	}
 	for i, tz := range list {
 		if err := checkTimeZoneEntry(i, tz); err != nil {
-			return false, err
+			return nil, err
 		}
 	}
-	next := defaultTimeZone()
-	if len(list) > 0 {
-		next = deepcopy.Each(list)
-		for i := range next {
-			if name := next[i].Name; name != nil && *name == "" { // an empty name is no name (TimeSynchronizationCluster.cpp:681-698)
-				next[i].Name = nil
-			}
+	if len(list) == 0 {
+		return defaultTimeZone(), nil
+	}
+	next := deepcopy.Each(list)
+	for i := range next {
+		if name := next[i].Name; name != nil && *name == "" { // an empty name is no name (TimeSynchronizationCluster.cpp:681-698, SetTimeZone)
+			next[i].Name = nil
 		}
-		if now, ok := t.chipEpochMicros(); ok && len(t.state.timeZone) > 0 {
-			was := timeZoneAt(t.state.timeZone, now)[0]
-			next = timeZoneAt(next, now)
-			statusChanged = next[0].Offset != was.Offset ||
-				(next[0].Name != nil && was.Name != nil && *next[0].Name != *was.Name)
-		}
+	}
+	return next, nil
+}
+
+// setTimeZoneLocked stores and serves next, a list of requestedTimeZone, as
+// it is now. It reports whether the active time zone's offset or name
+// changed (the TimeZoneStatus flag). A refused store changes nothing.
+func (t *TimeSynchronization) setTimeZoneLocked(ctx context.Context, next []timesyncdef.TimeZoneStruct, p *pending) (statusChanged bool, err error) {
+	if now, ok := t.chipEpochMicros(); ok && len(t.state.timeZone) > 0 {
+		was := timeZoneAt(t.state.timeZone, now)[0]
+		next = timeZoneAt(next, now)
+		statusChanged = next[0].Offset != was.Offset ||
+			(next[0].Name != nil && was.Name != nil && *next[0].Name != *was.Name)
 	}
 	if err := t.save(ctx, timeSyncKeyTimeZone, next); err != nil {
 		return false, err
@@ -991,11 +1003,51 @@ func checkTimeZoneEntry(i int, tz timesyncdef.TimeZoneStruct) error {
 	return nil
 }
 
+// knownDSTOffsets are the DST offsets the node's database has for one time
+// zone.
+type knownDSTOffsets struct {
+	zone    string
+	offsets []timesyncdef.DSTOffsetStruct
+}
+
+// askDSTOffsets asks the host's database ([TimeSynchronizationConfig].
+// DSTOffsetsFor) for the offsets of the zone of list that is active now;
+// nil when the node has no database, the zone no name, or the answer is
+// none or no valid DSTOffset list. t.mu is not held: the host may call the
+// server, and one that takes its time holds up no reader.
+func (t *TimeSynchronization) askDSTOffsets(ctx context.Context, list []timesyncdef.TimeZoneStruct) *knownDSTOffsets {
+	if t.timeZoneDatabase() == timesyncdef.TimeZoneDatabaseNone || t.cfg.DSTOffsetsFor == nil {
+		return nil
+	}
+	if now, ok := t.chipEpochMicros(); ok {
+		list = timeZoneAt(list, now)
+	}
+	if len(list) == 0 || list[0].Name == nil {
+		return nil
+	}
+	zone := *list[0].Name
+	offsets, ok := t.cfg.DSTOffsetsFor(ctx, zone)
+	if !ok || len(offsets) > dstOffsetListMaxSize || validDSTOffsets(offsets) != nil {
+		return nil
+	}
+	return &knownDSTOffsets{zone: zone, offsets: slices.Clone(offsets)}
+}
+
 // handleSetTimeZone is chip's HandleSetTimeZone (TimeSynchronizationCluster.cpp:1164-1216).
+// The database is asked first and the command applied in one hold of t.mu
+// after it: no reader sees the new zone with the old one's DST offsets.
+// Offsets of a zone that is not the active one any more — its successor
+// started meanwhile — are not used, and the answer is that they are
+// required.
 func (t *TimeSynchronization) handleSetTimeZone(ctx context.Context, fields any) (any, error) {
 	req, ok := requestFields[timesyncdef.SetTimeZoneRequest](fields)
 	if !ok {
 		return nil, spec.Errorf(contract.StatusInvalidCommand, "core: SetTimeZone carried %T", fields)
+	}
+	requested, refused := requestedTimeZone(req.TimeZone)
+	var known *knownDSTOffsets
+	if refused == nil {
+		known = t.askDSTOffsets(ctx, requested)
 	}
 	var p pending
 	st := t.changes.Lock(&t.mu)
@@ -1005,7 +1057,10 @@ func (t *TimeSynchronization) handleSetTimeZone(ctx context.Context, fields any)
 		t.armTransitionLocked()
 		t.flush(ctx, st, contract.OriginFrom(ctx), &p)
 	}()
-	statusChanged, err := t.setTimeZoneLocked(ctx, req.TimeZone, &p)
+	if refused != nil {
+		return nil, timeSyncStatusOf("SetTimeZone", refused)
+	}
+	statusChanged, err := t.setTimeZoneLocked(ctx, requested, &p)
 	if err != nil {
 		return nil, timeSyncStatusOf("SetTimeZone", err)
 	}
@@ -1013,19 +1068,15 @@ func (t *TimeSynchronization) handleSetTimeZone(ctx context.Context, fields any)
 		t.timeZoneStatusEventLocked(&p)
 	}
 	resp := timesyncdef.SetTimeZoneResponse{DstOffsetRequired: true}
-	if t.timeZoneDatabase() != timesyncdef.TimeZoneDatabaseNone && len(t.state.timeZone) > 0 && t.cfg.DSTOffsetsFor != nil {
-		if name := t.state.timeZone[0].Name; name != nil {
-			if offsets, ok := t.cfg.DSTOffsetsFor(ctx, *name); ok && validDSTOffsets(offsets) == nil && len(offsets) <= dstOffsetListMaxSize {
-				was := t.featureLocked(timesyncdef.AttrDstOffset)
-				t.state.dstOffset = slices.Clone(offsets)
-				if err := t.save(ctx, timeSyncKeyDSTOffset, t.state.dstOffset); err != nil {
-					t.logger().WarnContext(ctx, "matter.timesync.store_failed", slog.String("what", "DSTOffset"), slog.String("reason", err.Error()))
-				}
-				t.movedLocked(&p, timesyncdef.AttrDstOffset, was)
-				resp.DstOffsetRequired = false
-				t.dstStatusEvent(&p, true)
-			}
+	if name := t.state.timeZone[0].Name; known != nil && name != nil && *name == known.zone {
+		was := t.featureLocked(timesyncdef.AttrDstOffset)
+		t.state.dstOffset = known.offsets
+		if err := t.save(ctx, timeSyncKeyDSTOffset, t.state.dstOffset); err != nil {
+			t.logger().WarnContext(ctx, "matter.timesync.store_failed", slog.String("what", "DSTOffset"), slog.String("reason", err.Error()))
 		}
+		t.movedLocked(&p, timesyncdef.AttrDstOffset, was)
+		resp.DstOffsetRequired = false
+		t.dstStatusEvent(&p, true)
 	}
 	if resp.DstOffsetRequired {
 		state, _ := t.settleDSTOffsetLocked(ctx, &p) // a list the store refuses is cleared next

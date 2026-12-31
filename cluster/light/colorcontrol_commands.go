@@ -33,12 +33,16 @@ func (s *ColorControlServer) MatterInvoke(ctx context.Context, cmdID datatype.Co
 	if resp, handled, err := s.host.Invoke(ctx, cmdID, fields); handled {
 		return resp, err
 	}
-	defer s.command()()
+	done, err := s.command(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
 	s.mu.Lock()
 	prev, gen := s.st, s.setGen
 	s.mu.Unlock()
 	s.endsScene = false
-	err := s.invoke(ctx, cmdID, fields)
+	err = s.invoke(ctx, cmdID, fields)
 	if err != nil {
 		s.rollback(ctx, prev, gen)
 		return nil, err

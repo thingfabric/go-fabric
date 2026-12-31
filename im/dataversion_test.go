@@ -5,7 +5,7 @@ package im
 
 // White-box tests for DataVersion stamping + DataVersionFilter evaluation
 // in HandleReadRequest. Lives in package im (not im_test) to access the
-// unexported matchDataVersionFilter helper and the tag constants used for
+// [MatchDataVersionFilter] and the tag constants used for
 // TLV verification.
 
 import (
@@ -164,7 +164,7 @@ func TestRead_DataVersionFilterMismatch_EmitsAttributes(t *testing.T) {
 	}
 }
 
-// TestMatchDataVersionFilter covers [matchDataVersionFilter] directly.
+// TestMatchDataVersionFilter covers [MatchDataVersionFilter] directly.
 func TestMatchDataVersionFilter(t *testing.T) {
 	t.Parallel()
 
@@ -193,6 +193,23 @@ func TestMatchDataVersionFilter(t *testing.T) {
 		if v != datatype.DataVersion(c.wantV) {
 			t.Errorf("MatchDataVersionFilter(ep=%d cl=0x%04X): v=%d, want %d", c.ep, c.cluster, v, c.wantV)
 		}
+	}
+}
+
+// TestMatchDataVersionFilter_LastOfOneClusterCounts — of two filters that
+// name one cluster the later one holds, as matter.js indexes them by
+// endpoint and cluster and the later assignment replaces the earlier
+// (packages/protocol/src/action/server/AttributeReadResponse.ts:70-84 at
+// 2fc8945be).
+func TestMatchDataVersionFilter_LastOfOneClusterCounts(t *testing.T) {
+	t.Parallel()
+	filters := []DataVersionFilter{
+		{Endpoint: 1, Cluster: 0x0006, DataVersion: 12},
+		{Endpoint: 1, Cluster: 0x0008, DataVersion: 5},
+		{Endpoint: 1, Cluster: 0x0006, DataVersion: 13},
+	}
+	if v, ok := MatchDataVersionFilter(filters, 1, 0x0006); !ok || v != 13 {
+		t.Fatalf("MatchDataVersionFilter = %d, %v; want 13, true", v, ok)
 	}
 }
 

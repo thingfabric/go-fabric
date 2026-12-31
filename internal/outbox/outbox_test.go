@@ -135,6 +135,26 @@ func TestAPortHoldsBackNoOtherAct(t *testing.T) {
 	})
 }
 
+// TestAPanicBehindAPortIsContained: a call the port is not waited for runs on a
+// goroutine nobody recovers above; its panic ends neither the process nor the queue.
+func TestAPanicBehindAPortIsContained(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var q outbox.Queue
+		var j journal
+		q.Hold()
+		q.OpenPort()
+		q.Owe()
+		q.Add(func() { panic("a listener's") })
+		q.Add(j.add("next"))
+		q.Deliver(false)
+		synctest.Wait()
+		j.is(t, "next")
+		q.ClosePort()
+		q.Release()
+		q.Deliver(false)
+	})
+}
+
 // TestAPortInNoHoldChangesNothing: without a hold the goroutine that adds tells.
 func TestAPortInNoHoldChangesNothing(t *testing.T) {
 	t.Parallel()

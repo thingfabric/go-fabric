@@ -153,8 +153,8 @@ var commands map[string]command
 
 func init() {
 	commands = map[string]command{
-		"pair":      {"pair --code <MT:… | 11 or 21 digits> | --passcode N --discriminator N [--node-id N] [--label L] [--wifi-ssid S --wifi-credentials C | --thread-dataset HEX] [--ble [--ble-adapter hci0 | --bluetooth-proxy host[:port][,key] … | --bluetooth-proxy-discover [--bluetooth-proxy-key name=key …] [--bluetooth-proxy-allow-plaintext]]]", cmdPair},
-		"discover":  {"discover [--code <MT:… | 11 or 21 digits> | --discriminator N] [--first]", cmdDiscover},
+		"pair":      {"pair --code <MT:… | 11 or 21 digits | @file> | --passcode <N | @file> --discriminator N [--node-id N] [--label L] [--wifi-ssid S --wifi-credentials C | --thread-dataset HEX] [--ble [--ble-adapter hci0 | --bluetooth-proxy host[:port][,key] … | --bluetooth-proxy-discover [--bluetooth-proxy-key name=key …] [--bluetooth-proxy-allow-plaintext]]]", cmdPair},
+		"discover":  {"discover [--code <MT:… | 11 or 21 digits | @file> | --discriminator N] [--first]", cmdDiscover},
 		"unpair":    {"unpair <node>", cmdUnpair},
 		"nodes":     {"nodes", cmdNodes},
 		"node":      {"node <node>", cmdNode},
@@ -163,7 +163,7 @@ func init() {
 		"invoke":    {"invoke <node> <ep>/<Cluster>/<Command> [<json>] [--timed ms]", cmdInvoke},
 		"subscribe": {"subscribe <node> <path>… [--min s] [--max s] [--count n]", cmdSubscribe},
 		"events":    {"events <node> <ep>/<Cluster>/<Event>…", cmdEvents},
-		"group":     {"group create <id> --key <hex|random> --nodes <n,n…> --endpoints <e,e…> [--address group|iana] | group send <id> <Cluster>/<Command> [<json>]", cmdGroup},
+		"group":     {"group create <id> [--key <hex|@file|random>] --nodes <n,n…> --endpoints <e,e…> [--address group|iana] | group send <id> <Cluster>/<Command> [<json>]", cmdGroup},
 		"bind":      {"bind <node> <ep> --to <node>/<ep>[/<Cluster>] | --group <id>", cmdBind},
 		"unbind":    {"unbind <node> <ep> --to <node>/<ep>[/<Cluster>]", cmdUnbind},
 		"links":     {"links [--cached]", cmdLinks},

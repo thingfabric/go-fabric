@@ -387,8 +387,17 @@ func isMessageMissing(err error) bool {
 // IncomingInteractionClientMessenger.#sendReportStatus
 // (packages/protocol/src/interaction/InteractionMessenger.ts:1088-1100 at
 // 2fc8945be).
+//
+// The status of the final report goes out although ctx ended, and ctx ends the
+// wait for its acknowledgement: the reading has its result, and the peer's
+// intervals pace the retransmissions. matter.js does not wait for it at all
+// (trackEndMessage, InteractionMessenger.ts:1061-1064).
 func (m *messenger) sendReportStatus(ctx context.Context, rd *im.ReportData) error {
-	err := m.sendStatus(ctx, contract.StatusSuccess)
+	var opts exchange.SendOptions
+	if !rd.MoreChunkedMessages {
+		ctx, opts.AckWaitAbort = context.WithoutCancel(ctx), ctx.Done()
+	}
+	err := m.sendStatusWith(ctx, contract.StatusSuccess, opts)
 	if err != nil && isAckMissing(err) {
 		m.reportInterruption = reportFinalUnacknowledged
 		if rd.MoreChunkedMessages {
@@ -471,13 +480,18 @@ func (m *messenger) send(ctx context.Context, opcode uint8, payload []byte, ept 
 
 // sendStatus sends a StatusResponse — InteractionMessenger.ts:220-233.
 func (m *messenger) sendStatus(ctx context.Context, status contract.Status) error {
+	return m.sendStatusWith(ctx, status, exchange.SendOptions{})
+}
+
+// sendStatusWith is sendStatus with the send's options.
+func (m *messenger) sendStatusWith(ctx context.Context, status contract.Status, opts exchange.SendOptions) error {
 	enc := tlv.NewEncoder()
 	im.StatusResponse{Status: status}.MarshalTLV(enc, m.x.InteractionModelRevision())
 	b, err := enc.Bytes()
 	if err != nil {
 		return err
 	}
-	return m.x.Send(ctx, im.OpcodeStatusResponse, b, exchange.SendOptions{})
+	return m.x.Send(ctx, im.OpcodeStatusResponse, b, opts)
 }
 
 // sendInvalidSubscription sends a StatusResponse INVALID_SUBSCRIPTION

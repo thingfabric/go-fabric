@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
@@ -640,7 +641,7 @@ func (c *AmbientContext) rearmLocked(ctx context.Context) {
 		return
 	}
 	gen, armed := c.gen, hostcall.Enter(ctx)
-	c.timer = c.clock.AfterFunc(max(earliest.Sub(c.clock.Now()), 0), func() { c.timerFired(armed, gen) })
+	c.timer = c.clock.AfterFunc(max(earliest.Sub(c.clock.Now()), 0), observe.Contained(nil, "matter.sensing.panic", "ambient_context", func() { c.timerFired(armed, gen) }))
 }
 
 // timerFired removes the expired detections and the expired object count and

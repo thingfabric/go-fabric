@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/bdx/otaimage"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/dcl"
+	"thingfabric.dev/go-fabric/internal/dclseam"
 )
 
 // The image store: the storage half of matter.js's DclOtaUpdateService
@@ -84,9 +85,11 @@ type UpdateInfo struct {
 	SoftwareVersion              uint32
 	SoftwareVersionString        string
 	MinApplicable, MaxApplicable uint32
-	ReleaseNotesURL              string
-	SpecificationVersion         uint32
-	Source                       dcl.Source
+	// ReleaseNotesURL is an http:// or https:// URL or "": any other the
+	// record or the image's header states is cleared.
+	ReleaseNotesURL      string
+	SpecificationVersion uint32
+	Source               dcl.Source
 	// origin is where the image comes from. The rules it is under follow
 	// from it alone; Source, which a host may change, names the ledger or
 	// the mode.
@@ -250,6 +253,8 @@ type Images struct {
 	log    *slog.Logger
 	// allowUnverified is ImagesConfig.AllowUnverifiedLedgerImages.
 	allowUnverified bool
+	// maxTotal is ImagesConfig.MaxTotalSize, its default applied.
+	maxTotal int64
 	// fetch downloads the image of an update with a record into w
 	// (fetchFrom).
 	fetch func(ctx context.Context, info UpdateInfo, w io.Writer) error
@@ -349,7 +354,19 @@ type ImagesConfig struct {
 	// image, [Images.Store] without a ledger record) needs no checksum
 	// either way.
 	AllowUnverifiedLedgerImages bool
+	// MaxTotalSize is how many bytes the stored images may hold together
+	// before [Images.Trim] removes ledger images of products no known node
+	// needs; the controller's update manager calls it after every download
+	// and every check. 0 is [DefaultMaxTotalSize]; a negative value sets no
+	// bound. It never costs a node its update: the images of known nodes'
+	// products and those the host stored itself stay, also beyond it.
+	MaxTotalSize int64
 }
+
+// DefaultMaxTotalSize is the default of [ImagesConfig].MaxTotalSize, 1 GiB:
+// this module's judgement, four images of the largest size a download may have
+// ([dcl.DefaultMaxImageSize]).
+const DefaultMaxTotalSize = 1 << 30
 
 // NewImages returns the image store.
 func NewImages(cfg ImagesConfig) *Images {
@@ -361,8 +378,12 @@ func NewImages(cfg ImagesConfig) *Images {
 	if log == nil {
 		log = slog.Default()
 	}
+	maxTotal := cfg.MaxTotalSize
+	if maxTotal == 0 {
+		maxTotal = DefaultMaxTotalSize
+	}
 	return &Images{
-		blobs: b, ledger: cfg.Ledger, log: log, allowUnverified: cfg.AllowUnverifiedLedgerImages,
+		blobs: b, ledger: cfg.Ledger, log: log, allowUnverified: cfg.AllowUnverifiedLedgerImages, maxTotal: maxTotal,
 		fetch: fetchFrom(cfg.Ledger), hidden: map[string]int{},
 	}
 }
@@ -439,12 +460,21 @@ func fetchFrom(ledger *dcl.OTAVersions) func(ctx context.Context, info UpdateInf
 	}
 }
 
+// hostProvenance is the provenance record of an image the host supplied.
+const hostProvenance = "host"
+
+// hostStored reports whether the stored image name is one the host supplied.
+func (i *Images) hostStored(ctx context.Context, name string) bool {
+	rec, err := i.blobs.Get(ctx, name+originSuffix)
+	return err == nil && string(rec) == hostProvenance
+}
+
 // provenance is the provenance record of an image stored for info
 // (originSuffix).
 func provenance(info *UpdateInfo) string {
 	switch {
 	case info == nil || !info.origin.byLedger():
-		return "host"
+		return hostProvenance
 	case info.record.OTAChecksum == "":
 		return "ledger"
 	}
@@ -487,7 +517,7 @@ func (i *Images) vouched(ctx context.Context, name string) bool {
 	if err != nil {
 		return false
 	}
-	if string(rec) == "host" {
+	if string(rec) == hostProvenance {
 		return true
 	}
 	f := strings.Fields(string(rec))
@@ -880,6 +910,60 @@ func (i *Images) Delete(ctx context.Context, opts DeleteOptions) (int, error) {
 		i.log.InfoContext(ctx, "ota.images.deleted", slog.Int("count", deleted))
 	}
 	return deleted, nil
+}
+
+// Trim removes ledger images until the stored ones hold at most
+// [ImagesConfig].MaxTotalSize together, and returns how many it removed. It
+// takes only those of products needed answers false for, the largest first; an
+// image the host stored itself, in any mode, stays. A ledger image it removed is
+// downloaded again once a node needs it. needed runs on the caller's goroutine.
+//
+// matter.js keeps an image of a product no node has (#cleanupObsoleteUpdates,
+// packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:783-785
+// at 2fc8945be): BD-Matter-OtaImages-TotalSizeBounded.
+func (i *Images) Trim(ctx context.Context, needed func(vid datatype.VendorID, pid uint16) bool) (int, error) {
+	if i.maxTotal < 0 {
+		return 0, nil
+	}
+	stored := i.Find(ctx, FindOptions{})
+	total := int64(0)
+	for _, st := range stored {
+		total += int64(st.Size)
+	}
+	if total <= i.maxTotal {
+		return 0, nil
+	}
+	slices.SortStableFunc(stored, func(a, b StoredImage) int { return cmp.Compare(b.Size, a.Size) })
+	removed := 0
+	for _, st := range stored {
+		if total <= i.maxTotal {
+			break
+		}
+		if st.Mode == ModeLocal || needed(st.VendorID, st.ProductID) || i.hostStored(ctx, st.Filename) {
+			continue
+		}
+		if err := i.evict(ctx, st.Filename); err != nil {
+			return removed, err
+		}
+		total -= int64(st.Size)
+		removed++
+		i.log.InfoContext(ctx, "ota.images.evicted", slog.String("file", st.Filename), slog.Int("bytes", st.Size))
+	}
+	if total > i.maxTotal {
+		i.log.WarnContext(ctx, "ota.images.over_total_size", slog.Int64("bytes", total), slog.Int64("max", i.maxTotal))
+	}
+	return removed, nil
+}
+
+// evict removes the stored image name while no writer of the name runs.
+func (i *Images) evict(ctx context.Context, name string) error {
+	unlock, err := i.names.lock(ctx, name)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	_, err = i.Delete(ctx, DeleteOptions{Filename: name})
+	return err
 }
 
 // Open opens the stored image named filename for a BDX transfer
@@ -1396,7 +1480,7 @@ func UpdateInfoFromImage(r io.Reader, opts LocalImageOptions) (UpdateInfo, error
 		u.MaxApplicable = opts.MaxApplicable.version
 	}
 	if h.ReleaseNotesURL != nil {
-		u.ReleaseNotesURL = *h.ReleaseNotesURL
+		u.ReleaseNotesURL = dclseam.WebURL(*h.ReleaseNotesURL)
 	}
 	return u, nil
 }

@@ -109,7 +109,11 @@ func (s *Server) MatterApplySceneValues(ctx context.Context, values map[datatype
 	}
 	level := uint8(v) //nolint:gosec // within MinLevel..MaxLevel, checked above
 	if s.engine != nil {
-		defer s.command()()
+		done, err := s.command(ctx)
+		if err != nil {
+			return err
+		}
+		defer done()
 		var rateFrom func(current float64) float64
 		if transitionMs != 0 {
 			tenths := float64(transitionMs) / 100

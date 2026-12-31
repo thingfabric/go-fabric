@@ -50,7 +50,7 @@ func TestTickHoldsAt0xFFFF(t *testing.T) {
 	}
 	var running bool
 	var st state
-	_ = s.queued(func() error {
+	_ = s.queued(context.Background(), func() error {
 		s.timedOn.running, s.delayedOff.running = true, true
 		s.timedOnTick(context.Background(), 1)
 		s.delayedOffTick(context.Background(), 1)

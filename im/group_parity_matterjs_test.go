@@ -28,6 +28,7 @@ import (
 // and 4, records what runs where and the privileges asked for, and denies
 // access on the endpoints of a table.
 type groupFakeDispatcher struct {
+	timed bool // every command needs a timed interaction
 	testCapabilities
 
 	mu       sync.Mutex
@@ -108,6 +109,10 @@ func (d *groupFakeDispatcher) CheckACL(ctx context.Context, subject contract.Sub
 	return contract.StatusSuccess
 }
 
+func (d *groupFakeDispatcher) IsTimedCommand(datatype.EndpointNumber, datatype.ClusterID, datatype.CommandID) bool {
+	return d.timed
+}
+
 func (d *groupFakeDispatcher) MinInvokePrivilege(_ datatype.EndpointNumber, _ datatype.ClusterID, cmd datatype.CommandID) datatype.Privilege {
 	if cmd == 1 {
 		return 4
@@ -146,23 +151,23 @@ func TestGroupInvokeParityMatterJS(t *testing.T) {
 		name    string
 		req     InvokeRequest
 		members []datatype.EndpointNumber
-		timed   func(datatype.ClusterID, datatype.CommandID) bool
+		timed   bool
 		deny    map[uint16]bool
 		want    contract.Status
 		ran     []uint16
 	}{
-		{"handleInvokeRequest: a TimedRequest flag mismatches the absent timed interaction", InvokeRequest{TimedRequest: true, Invokes: []CommandInvocation{toggle}}, []datatype.EndpointNumber{2}, nil, nil, contract.StatusTimedRequestMismatch, nil},
-		{"process: group commands cannot be concrete paths", InvokeRequest{Invokes: []CommandInvocation{concrete}}, []datatype.EndpointNumber{2}, nil, nil, contract.StatusInvalidAction, nil},
-		{"process: a wildcard path must not share the message", InvokeRequest{Invokes: []CommandInvocation{toggle, toggle}}, []datatype.EndpointNumber{2}, nil, nil, contract.StatusInvalidAction, nil},
-		{"#processWildcard: no member endpoints, nothing runs", InvokeRequest{Invokes: []CommandInvocation{toggle}}, nil, nil, nil, contract.StatusSuccess, nil},
-		{"#wildcardEndpoints: only member endpoints", InvokeRequest{Invokes: []CommandInvocation{toggle}}, []datatype.EndpointNumber{2, 4}, nil, nil, contract.StatusSuccess, []uint16{2, 4}},
-		{"#wildcardTargetOf: a denied endpoint is skipped", InvokeRequest{Invokes: []CommandInvocation{toggle}}, []datatype.EndpointNumber{2, 3, 4}, nil, map[uint16]bool{3: true}, contract.StatusSuccess, []uint16{2, 4}},
-		{"#wildcardTargetOf: a timed-required command is skipped", InvokeRequest{Invokes: []CommandInvocation{toggle}}, []datatype.EndpointNumber{2, 3}, func(datatype.ClusterID, datatype.CommandID) bool { return true }, nil, contract.StatusSuccess, nil},
-		{"#invokeCommand: fields that failed decoding run nowhere", InvokeRequest{Invokes: []CommandInvocation{{Path: toggle.Path, DecodeStatus: contract.StatusConstraintError}}}, []datatype.EndpointNumber{2}, nil, nil, contract.StatusConstraintError, nil},
+		{"handleInvokeRequest: a TimedRequest flag mismatches the absent timed interaction", InvokeRequest{TimedRequest: true, Invokes: []CommandInvocation{toggle}}, []datatype.EndpointNumber{2}, false, nil, contract.StatusTimedRequestMismatch, nil},
+		{"process: group commands cannot be concrete paths", InvokeRequest{Invokes: []CommandInvocation{concrete}}, []datatype.EndpointNumber{2}, false, nil, contract.StatusInvalidAction, nil},
+		{"process: a wildcard path must not share the message", InvokeRequest{Invokes: []CommandInvocation{toggle, toggle}}, []datatype.EndpointNumber{2}, false, nil, contract.StatusInvalidAction, nil},
+		{"#processWildcard: no member endpoints, nothing runs", InvokeRequest{Invokes: []CommandInvocation{toggle}}, nil, false, nil, contract.StatusSuccess, nil},
+		{"#wildcardEndpoints: only member endpoints", InvokeRequest{Invokes: []CommandInvocation{toggle}}, []datatype.EndpointNumber{2, 4}, false, nil, contract.StatusSuccess, []uint16{2, 4}},
+		{"#wildcardTargetOf: a denied endpoint is skipped", InvokeRequest{Invokes: []CommandInvocation{toggle}}, []datatype.EndpointNumber{2, 3, 4}, false, map[uint16]bool{3: true}, contract.StatusSuccess, []uint16{2, 4}},
+		{"#wildcardTargetOf: a timed-required command is skipped", InvokeRequest{Invokes: []CommandInvocation{toggle}}, []datatype.EndpointNumber{2, 3}, true, nil, contract.StatusSuccess, nil},
+		{"#invokeCommand: fields that failed decoding run nowhere", InvokeRequest{Invokes: []CommandInvocation{{Path: toggle.Path, DecodeStatus: contract.StatusConstraintError}}}, []datatype.EndpointNumber{2}, false, nil, contract.StatusConstraintError, nil},
 	}
 	for _, tc := range cases {
-		d := &groupFakeDispatcher{deny: tc.deny}
-		if got := HandleGroupInvoke(groupCtx(tc.members...), d, contract.SubjectOf(groupCtx(tc.members...)), tc.req, tc.timed).Status; got != tc.want {
+		d := &groupFakeDispatcher{deny: tc.deny, timed: tc.timed}
+		if got := HandleGroupInvoke(groupCtx(tc.members...), d, contract.SubjectOf(groupCtx(tc.members...)), tc.req).Status; got != tc.want {
 			t.Errorf("%s: status %v, want %v", tc.name, got, tc.want)
 		}
 		if !slices.Equal(d.invoked, tc.ran) {
@@ -173,14 +178,14 @@ func TestGroupInvokeParityMatterJS(t *testing.T) {
 	// The command's own privilege is what the Group subject is checked
 	// for (#wildcardTargetOf: limits.writeLevel).
 	d := &groupFakeDispatcher{}
-	HandleGroupInvoke(groupCtx(2), d, contract.SubjectOf(groupCtx(2)), InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(6, 1)}}, nil)
+	HandleGroupInvoke(groupCtx(2), d, contract.SubjectOf(groupCtx(2)), InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(6, 1)}})
 	if !slices.Equal(d.acl, []datatype.Privilege{datatype.PrivilegeManage}) {
 		t.Errorf("privileges checked = %v, want the command's Manage (4)", d.acl)
 	}
 
 	// No Group subject: nothing runs.
 	d = &groupFakeDispatcher{}
-	HandleGroupInvoke(context.Background(), d, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 7}, InvokeRequest{Invokes: []CommandInvocation{toggle}}, nil)
+	HandleGroupInvoke(context.Background(), d, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 7}, InvokeRequest{Invokes: []CommandInvocation{toggle}})
 	if len(d.invoked) != 0 {
 		t.Error("a group invoke without a Group subject ran")
 	}
@@ -218,7 +223,7 @@ func TestGroupInteractionsFailClosed(t *testing.T) {
 	}
 	inner := &groupFakeDispatcher{}
 	d := noACL{AuthorizingInvoker: inner, AuthorizingWriter: inner, Dispatcher: plainDispatcher{}}
-	HandleGroupInvoke(groupCtx(2, 3), d, contract.SubjectOf(groupCtx(2, 3)), toggle, nil)
+	HandleGroupInvoke(groupCtx(2, 3), d, contract.SubjectOf(groupCtx(2, 3)), toggle)
 	if len(inner.invoked) != 0 {
 		t.Errorf("ran on %v though the access check grants nothing", inner.invoked)
 	}
@@ -228,7 +233,7 @@ func TestGroupInteractionsFailClosed(t *testing.T) {
 	}
 	// A Group subject without a fabric is denied as well.
 	d2 := &groupFakeDispatcher{}
-	HandleGroupInvoke(context.Background(), d2, contract.Subject{AuthMode: datatype.AuthModeGroup, Group: contract.GroupSubject{GroupID: 1, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{2}}}, toggle, nil)
+	HandleGroupInvoke(context.Background(), d2, contract.Subject{AuthMode: datatype.AuthModeGroup, Group: contract.GroupSubject{GroupID: 1, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{2}}}, toggle)
 	if len(d2.invoked) != 0 {
 		t.Errorf("ran on %v without a fabric", d2.invoked)
 	}

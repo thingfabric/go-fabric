@@ -5,6 +5,7 @@ package node
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"errors"
 	"log/slog"
@@ -13,12 +14,15 @@ import (
 	"os"
 	"os/exec"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/diagreport"
 	"thingfabric.dev/go-fabric/mdns"
+	"thingfabric.dev/go-fabric/secure/attestation"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -438,5 +442,86 @@ func TestStartupObservesTheOwnResponder(t *testing.T) {
 	host.Network.MDNS = MDNSAdvertiser{Advertiser: mdns.NewNoop()}
 	if newMDNSTestNode(t, host).joinsUnobserved() == "" {
 		t.Fatal("a host's advertiser's joins read as observed")
+	}
+}
+
+// TestStartupReportStatesTheMaterialServed: the report says test-chain when
+// the chain or the Certification Declaration is the CSA test material,
+// however the host passed it, and provider while the host's provider was not
+// asked. What the host gave and left incomplete is logged once.
+func TestStartupReportStatesTheMaterialServed(t *testing.T) {
+	t.Parallel()
+	chain, err := attestation.BuildTestChain(0xFFF1, 0x8001)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name        string
+		attestation Attestation
+		want        string
+		finding     diagreport.Code
+		logged      int
+	}{
+		{"none", nil, diagreport.AttestationTestChain, diagreport.CodeAttestationTestChain, 0},
+		{"empty material", AttestationMaterial{}, diagreport.AttestationTestChain, diagreport.CodeAttestationTestChain, 1},
+		{"no declaration", AttestationMaterial{Chain: chain}, diagreport.AttestationTestChain, diagreport.CodeAttestationTestChain, 1},
+		{"no chain", AttestationMaterial{CertificationDeclaration: []byte{1}}, diagreport.AttestationTestChain, diagreport.CodeAttestationTestChain, 1},
+		{"complete", AttestationMaterial{Chain: chain, CertificationDeclaration: []byte{1}}, diagreport.AttestationConfigured, "", 0},
+		{
+			"provider", AttestationProvider(func(context.Context) (*attestation.Chain, []byte, error) { return nil, nil, nil }),
+			diagreport.AttestationFromProvider, diagreport.CodeProbeNotRun, 0,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			var logs bytes.Buffer
+			cfg := startupTestConfig(t)
+			cfg.ProductDescription.VendorID, cfg.ProductDescription.ProductID = 0xFFF1, 0x8001
+			cfg.Attestation = tc.attestation
+			cfg.Logger = slog.New(slog.NewTextHandler(&logs, nil))
+			n := newMDNSTestNode(t, cfg)
+			if got := strings.Count(logs.String(), "matter.attestation.test_material"); got != tc.logged {
+				t.Errorf("%d log lines about test material, want %d", got, tc.logged)
+			}
+			r, err := n.DiagnoseStartup(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if r.Startup.Attestation != tc.want {
+				t.Errorf("attestation %q, want %q", r.Startup.Attestation, tc.want)
+			}
+			var got diagreport.Code
+			for _, f := range r.Findings {
+				if f.Probe == diagreport.ProbeAttestation && !f.OK {
+					got = f.Diagnosis.Code
+				}
+			}
+			if got != tc.finding {
+				t.Errorf("finding %q, want %q", got, tc.finding)
+			}
+		})
+	}
+}
+
+// TestProviderTestMaterialIsLogged: a provider that leaves a part to the CSA
+// test material is logged when it was asked.
+func TestProviderTestMaterialIsLogged(t *testing.T) {
+	t.Parallel()
+	var logs bytes.Buffer
+	cfg := mdnsTestConfig(t)
+	cfg.Logger = slog.New(slog.NewTextHandler(&logs, nil))
+	cfg.Attestation = AttestationProvider(func(context.Context) (*attestation.Chain, []byte, error) { return nil, []byte{1}, nil })
+	var opcreds mattercore.OpcredsConfig
+	if err := withAttestation(t.Context(), &cfg, &opcreds); err != nil {
+		t.Fatal(err)
+	}
+	if logs.Len() != 0 {
+		t.Errorf("logged before the provider was asked: %s", logs.String())
+	}
+	if _, err := opcreds.AttestationProvider(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got := logs.String(); !strings.Contains(got, "matter.attestation.test_material") || !strings.Contains(got, "chain") {
+		t.Errorf("log %q, want the missing chain", got)
 	}
 }

@@ -40,6 +40,16 @@ const (
 	// candidates of one signal.
 	camSignals    = 64
 	camCandidates = 16
+	// camMedia, camCodecs and camDirections are how many media lines, codec
+	// names and direction lines of one SDP a record keeps, camTerm how many
+	// bytes of a term of an SDP or a candidate, and camAddress how many of a
+	// candidate's address (a DNS name has at most 255, RFC 1035 §2.3.4). The
+	// others are this module's judgement: a session has a few of each.
+	camMedia      = 16
+	camCodecs     = 32
+	camDirections = 16
+	camTerm       = 32
+	camAddress    = 255
 	// camSignalTimeout is how long the module waits for the camera's
 	// first signal of a session — its Offer for a solicited offer, its
 	// Answer for a provided one — before the record names the silence:
@@ -88,6 +98,8 @@ type camRecord struct {
 	body    diagreport.CameraSession
 	start   time.Time
 	signals diagrecord.Bounded[diagreport.CameraSignal]
+	// sdpDropped is how many entries of the SDPs their bounds left out.
+	sdpDropped int
 	// expect is the first signal the session waits for, "" once it came;
 	// stopTimer disarms its timeout.
 	expect    string
@@ -128,7 +140,7 @@ func (r *camRecorder) begin(req StartRequest) *camRecord {
 		Talkback: req.Talkback,
 	}
 	if req.Offer != nil {
-		b.Request.Offer = sdpSummary(*req.Offer)
+		b.Request.Offer, rec.sdpDropped = sdpSummary(*req.Offer)
 		b.Mode = string(ModeProvideOffer)
 	} else {
 		b.Mode = string(ModeSolicitOffer)
@@ -253,11 +265,14 @@ func (r *camRecorder) signal(k sessionKey, sig controller.CameraSignal) {
 		return
 	}
 	s := diagreport.CameraSignal{At: r.now()}
+	dropped := 0
 	switch sig.Kind {
 	case controller.CameraSignalOffer:
-		s.Kind, s.SDP = "offer", sdpSummary(sig.SDP)
+		s.Kind = "offer"
+		s.SDP, dropped = sdpSummary(sig.SDP)
 	case controller.CameraSignalAnswer:
-		s.Kind, s.SDP = "answer", sdpSummary(sig.SDP)
+		s.Kind = "answer"
+		s.SDP, dropped = sdpSummary(sig.SDP)
 	case controller.CameraSignalICECandidates:
 		s.Kind = "ice-candidates"
 		for i, c := range sig.Candidates {
@@ -285,6 +300,7 @@ func (r *camRecorder) signal(k sessionKey, sig controller.CameraSignal) {
 		}
 	}
 	rec.signals.Add(s)
+	rec.sdpDropped += dropped
 }
 
 // refused records a signal the requestor refused for a session it knew
@@ -332,7 +348,7 @@ func (r *camRecorder) cut(rec *camRecord, outcome diagreport.Outcome) {
 	}
 	body := rec.body
 	body.Signals = rec.signals.Items()
-	dropped := rec.signals.Dropped
+	dropped, sdpDropped := rec.signals.Dropped, rec.sdpDropped
 	r.wg.Add(1)
 	r.mu.Unlock()
 	rep := &diagreport.Report{
@@ -341,6 +357,7 @@ func (r *camRecorder) cut(rec *camRecord, outcome diagreport.Outcome) {
 		Module: diagrecord.ModuleInfo(), Salt: diagrecord.NewSalt(), Steps: []diagreport.Step{}, Camera: &body,
 	}
 	rep.NoteTruncated("camera.signals", dropped)
+	rep.NoteTruncated("camera.sdp", sdpDropped)
 	go func() {
 		defer r.wg.Done()
 		ctx, cancel := clock.WithTimeout(r.cutContext(), r.clk, camCutLimit)
@@ -435,25 +452,33 @@ func cameraFailure(err error) *diagreport.CameraFailure {
 // sdpSummary is what a report keeps of an SDP: its length, the media
 // lines' kinds, the codecs of the rtpmap lines, the directions, and
 // whether ICE credentials and a fingerprint are present — never their
-// values nor the body.
-func sdpSummary(sdp string) *diagreport.SDPSummary {
-	s := &diagreport.SDPSummary{Length: len(sdp)}
+// values nor the body. The lists are bounded; dropped is what the bounds
+// left out.
+func sdpSummary(sdp string) (s *diagreport.SDPSummary, dropped int) {
+	s = &diagreport.SDPSummary{Length: len(sdp)}
+	keep := func(list []string, limit int, term string) []string {
+		if len(list) >= limit {
+			dropped++
+			return list
+		}
+		return append(list, bounded(term, camTerm))
+	}
 	for line := range strings.SplitSeq(sdp, "\n") {
 		line = strings.TrimSpace(line)
 		switch {
 		case strings.HasPrefix(line, "m="):
 			if kind, _, ok := strings.Cut(line[2:], " "); ok {
-				s.Media = append(s.Media, kind)
+				s.Media = keep(s.Media, camMedia, kind)
 			}
 		case strings.HasPrefix(line, "a=rtpmap:"):
 			if _, enc, ok := strings.Cut(line, " "); ok {
 				name, _, _ := strings.Cut(enc, "/")
-				if name != "" && !slices.Contains(s.Codecs, name) {
-					s.Codecs = append(s.Codecs, name)
+				if name != "" && !slices.Contains(s.Codecs, bounded(name, camTerm)) {
+					s.Codecs = keep(s.Codecs, camCodecs, name)
 				}
 			}
 		case line == "a=sendrecv" || line == "a=sendonly" || line == "a=recvonly" || line == "a=inactive":
-			s.Directions = append(s.Directions, line[2:])
+			s.Directions = keep(s.Directions, camDirections, line[2:])
 		case strings.HasPrefix(line, "a=ice-ufrag:"):
 			s.ICEUfrag = true
 		case strings.HasPrefix(line, "a=ice-pwd:"):
@@ -462,7 +487,13 @@ func sdpSummary(sdp string) *diagreport.SDPSummary {
 			s.Fingerprint = true
 		}
 	}
-	return s
+	return s, dropped
+}
+
+// bounded is a copy of the first limit bytes of s: a peer's text is kept
+// neither at any length nor as a part of the message it came in.
+func bounded(s string, limit int) string {
+	return strings.Clone(s[:min(len(s), limit)])
 }
 
 // iceServers are the URLs of one ICE server as a report keeps them: the
@@ -520,7 +551,7 @@ func iceCandidate(line string) diagreport.ICECandidate {
 	f := strings.Fields(strings.TrimPrefix(strings.TrimPrefix(line, "a="), "candidate:"))
 	var c diagreport.ICECandidate
 	if len(f) >= 6 {
-		c.Transport, c.Address = strings.ToLower(f[2]), f[4]
+		c.Transport, c.Address = strings.ToLower(bounded(f[2], camTerm)), bounded(f[4], camAddress)
 		if a, err := netip.ParseAddr(c.Address); err == nil {
 			c.Class = diagreport.ClassOf(a)
 		} else if strings.HasSuffix(strings.ToLower(c.Address), ".local") {
@@ -529,7 +560,7 @@ func iceCandidate(line string) diagreport.ICECandidate {
 	}
 	for i := 0; i+1 < len(f); i++ {
 		if f[i] == "typ" {
-			c.Type = f[i+1]
+			c.Type = bounded(f[i+1], camTerm)
 			break
 		}
 	}

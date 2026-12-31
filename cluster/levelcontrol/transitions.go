@@ -259,16 +259,18 @@ func (s *Server) coupledOnOff() OnOff {
 	return s.onOff
 }
 
-// command takes the turn of a command the engine runs. The returned function
-// gives it back and then tells what the command changed.
-func (s *Server) command() (done func()) {
-	s.cmd.Lock()
+// command takes the turn of a command the engine runs, waiting until ctx ends at
+// most. done gives it back and then tells what the command changed.
+func (s *Server) command(ctx context.Context) (done func(), err error) {
+	if err := s.cmd.LockContext(ctx); err != nil {
+		return nil, fmt.Errorf("levelcontrol: waiting for the running command: %w", err)
+	}
 	tell, on := s.operation(), s.switchesOn()
 	return func() {
 		onFirst := on()
 		s.cmd.Unlock()
 		tell(onFirst)
-	}
+	}, nil
 }
 
 // switchesOn returns a function that reports whether the coupled On/Off cluster
@@ -517,6 +519,10 @@ func (s *Server) describeSelfReported() []datatype.AttributeID {
 // the behavior's events disposes each QuietObservable, which stops its
 // "delayed emit" timer, #stop :1309-1314). The quieter stays usable: a
 // later command reports by its rules again.
+//
+// It waits for a running step or command, which may wait for the host, until
+// ctx ends at most. It then returns ctx's error, and the transition stops with
+// that operation's end.
 func (s *Server) MatterClose(ctx context.Context) error {
 	// On the hand-off path the module's own NativeSource owes a switch-off
 	// with a deadline of its own; it is dropped as well.
@@ -526,13 +532,16 @@ func (s *Server) MatterClose(ctx context.Context) error {
 	if s.engine == nil {
 		return nil
 	}
-	s.engine.Close()
+	err := s.engine.Close(ctx)
 	// At once, whatever listener keeps the queue, and behind the changes that are
 	// not told yet, which would arm it again.
 	s.quiet.Stop()
 	st := s.changes.Lock(&s.mu)
 	st.Then(s.quiet.Stop)
 	st.Unlock()
+	if err != nil {
+		return fmt.Errorf("levelcontrol: close behind a running operation: %w", err)
+	}
 	return nil
 }
 
@@ -578,7 +587,11 @@ func (s *Server) currentLevel(ctx context.Context) (uint8, error) {
 // TransitionTime (none for a null or zero one; [Server.transitionTimeOr] has
 // filled in OnOffTransitionTime), and the plain command gated by ExecuteIfOff.
 func (s *Server) runMoveToLevel(ctx context.Context, req lvldef.MoveToLevelRequest, withOnOff bool) error {
-	defer s.command()()
+	done, err := s.command(ctx)
+	if err != nil {
+		return err
+	}
+	defer done()
 	options := s.effectiveOptions(ctx, uint8(req.OptionsMask), uint8(req.OptionsOverride))
 	if !withOnOff && !s.executes(options) {
 		return nil
@@ -597,7 +610,11 @@ func (s *Server) runMoveToLevel(ctx context.Context, req lvldef.MoveToLevelReque
 // null Rate ([Server.moveRateOr] has filled in DefaultMoveRate). The zero Rate
 // was refused before.
 func (s *Server) runMove(ctx context.Context, req lvldef.MoveRequest, withOnOff bool) error {
-	defer s.command()()
+	done, err := s.command(ctx)
+	if err != nil {
+		return err
+	}
+	defer done()
 	options := s.effectiveOptions(ctx, uint8(req.OptionsMask), uint8(req.OptionsOverride))
 	if !withOnOff && !s.executes(options) {
 		return nil
@@ -618,7 +635,11 @@ func (s *Server) runMove(ctx context.Context, req lvldef.MoveRequest, withOnOff 
 // the current level, over TransitionTime (at once for a null one, or a
 // zero one, whose rate is infinite).
 func (s *Server) runStep(ctx context.Context, req lvldef.StepRequest, withOnOff bool) error {
-	defer s.command()()
+	done, err := s.command(ctx)
+	if err != nil {
+		return err
+	}
+	defer done()
 	options := s.effectiveOptions(ctx, uint8(req.OptionsMask), uint8(req.OptionsOverride))
 	if !withOnOff && !s.executes(options) {
 		return nil
@@ -643,7 +664,11 @@ func (s *Server) runStep(ctx context.Context, req lvldef.StepRequest, withOnOff 
 // gated by ExecuteIfOff. The RemainingTime the cancel reports is told
 // under ctx, the command's.
 func (s *Server) runStop(ctx context.Context, req lvldef.StopRequest, withOnOff bool) error {
-	defer s.command()()
+	done, err := s.command(ctx)
+	if err != nil {
+		return err
+	}
+	defer done()
 	if !withOnOff && !s.executes(s.effectiveOptions(ctx, uint8(req.OptionsMask), uint8(req.OptionsOverride))) {
 		return nil
 	}

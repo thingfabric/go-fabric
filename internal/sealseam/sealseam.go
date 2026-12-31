@@ -6,7 +6,10 @@
 // and its node registry's (controller/client/sqlstore) — where one
 // operation must span both: the factory reset drops the registry's seal
 // mark once the registry is empty, and controller.Reseal moves both
-// stores to a new sealer in one transaction.
+// stores to a new sealer in one transaction. It also carries the owed scrub
+// of a secret the controller itself takes out of the file: the write is the
+// controller's (through controller/ca, which knows a settings port and no
+// file), the mark and the scrub are store's.
 //
 // Direction of the edge: packages store and controller/client/sqlstore
 // install the hooks from their init; package controller calls them. The
@@ -51,6 +54,17 @@ var StoreResealTx func(ctx context.Context, tx *sql.Tx, old, next Sealer) error
 // StoreDropScrubOwed deletes store's mark of an owed scrub once a
 // store.Scrub of the file finished.
 var StoreDropScrubOwed func(ctx context.Context, db *sql.DB) error
+
+// StoreOweScrub records in db that the file owes a store.Scrub, under the
+// mark store.Store.ScrubOwed reads. The controller calls it before a write
+// that takes a secret out of a record, so a process that ends after the write
+// still owes the scrub.
+var StoreOweScrub func(ctx context.Context, db *sql.DB) error
+
+// StoreSettleScrub runs the store.Scrub db owes, if it owes one, and deletes
+// the mark. owed is true when it stays owed, and err says why; an error with
+// owed false is a mark that could not be read.
+var StoreSettleScrub func(ctx context.Context, db *sql.DB) (owed bool, err error)
 
 // RegistryResealTx is sqlstore.Reseal's transaction on tx without the
 // commit and the scrub, as [StoreResealTx] is store's: on the node

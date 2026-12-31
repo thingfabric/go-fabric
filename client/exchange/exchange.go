@@ -295,6 +295,7 @@ type Exchange struct {
 	busyWait      uint16
 	closing       bool
 	closed        bool
+	evicted       bool // [Exchange.takePlace]
 	closeCause    error
 	closeTimer    clock.Timer
 	receivedCount int
@@ -470,6 +471,11 @@ func (x *Exchange) RetransmissionRestartSaving() time.Duration {
 func (x *Exchange) considerClosed() bool {
 	x.mu.Lock()
 	defer x.mu.Unlock()
+	return x.considerClosedLocked()
+}
+
+// considerClosedLocked is [Exchange.considerClosed] with x.mu held.
+func (x *Exchange) considerClosedLocked() bool {
 	return x.closed || (x.initiator && x.closing)
 }
 
@@ -501,10 +507,39 @@ func (x *Exchange) takeFirst(msg *Message) {
 	}
 }
 
-func (x *Exchange) lastActivity() time.Time {
+// holdsPlace reports whether the exchange counts against
+// [MaxConcurrentExchangesPerSession] — neither considered closed nor
+// evicted — and when it was last active.
+func (x *Exchange) holdsPlace() (lastActive time.Time, counts bool) {
 	x.mu.Lock()
 	defer x.mu.Unlock()
-	return x.lastActive
+	return x.lastActive, !x.evicted && !x.considerClosedLocked()
+}
+
+// takePlace marks the exchange evicted; it reports false when it holds no
+// place any longer.
+func (x *Exchange) takePlace() bool {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	if x.evicted || x.considerClosedLocked() {
+		return false
+	}
+	x.evicted = true
+	return true
+}
+
+// evict ends an exchange whose place another one takes. One this node
+// initiated closes as matter.js closes it ([Exchange.Close]). One the peer
+// opened ends at once: a graceful close keeps an unacknowledged message, the
+// send that waits for it and the handler's goroutine for the peer's whole
+// retransmission schedule, whose intervals the peer states. Its message
+// loses the retransmissions left; an acknowledgement still owed goes out.
+func (x *Exchange) evict() {
+	if x.initiator {
+		x.Close()
+		return
+	}
+	x.abort(nil)
 }
 
 // notifySentLocked records a transmission (MessageExchange.ts:428-431).

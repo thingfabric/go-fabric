@@ -52,6 +52,8 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
+	"thingfabric.dev/go-fabric/internal/opqueue"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
@@ -254,13 +256,13 @@ type DoorLockServer struct {
 
 	*specserver.Server
 
-	src      lockdef.StateSource
-	hardware LockOperationHandler
-	clock    clock.Clock
-	loc      *time.Location
-	auth     lockdef.AuthStore
-	authKey  string
-	cipher   Cipher
+	src        lockdef.StateSource
+	hardware   LockOperationHandler
+	clock      clock.Clock
+	loc        *time.Location
+	auth       lockdef.AuthStore
+	recordsKey string
+	cipher     Cipher
 
 	usr, pin, rid, fgp, cota, wdsch, ydsch, hdsch, dps bool
 
@@ -268,8 +270,9 @@ type DoorLockServer struct {
 
 	// op serialises lock operations end to end — the hardware move
 	// included, as matter.js runs them under `{ lock: true }` — and is
-	// taken before mu.
-	op sync.Mutex
+	// taken before mu. A command that waits gives up when its request ends
+	// ([DoorLockServer.enter]), so none moves the lock after that.
+	op opqueue.Queue
 
 	// mu guards the fields below.
 	mu       sync.Mutex
@@ -277,6 +280,12 @@ type DoorLockServer struct {
 	data     store.DoorLockAuth
 	dirty    bool
 	queue    []queuedEvent
+	// initial are Config.Initial's records with their credentials
+	// encrypted. stored says that the AuthStore held data when it was last
+	// loaded or saved, served that the topology serves the server
+	// (MatterStart to MatterClose): [DoorLockServer.renewRecords].
+	initial        store.DoorLockAuth
+	stored, served bool
 
 	// Internal (DoorLockServer.ts:1581-1588).
 	wrongCodeCount int
@@ -284,8 +293,12 @@ type DoorLockServer struct {
 	// meant while lockoutSet.
 	lockoutEndsAt time.Duration
 	lockoutSet    bool
-	autoRelock    *serverTimer
-	expiryTimers  map[uint16]*serverTimer
+	// guesses are the fabrics' SetCredential attempts at data another
+	// fabric's credential may have, guard their limit ([credentialGuesses]).
+	guesses      map[datatype.FabricIndex]*credentialGuesses
+	guard        guessGuard
+	autoRelock   *serverTimer
+	expiryTimers map[uint16]*serverTimer
 	// actions counts the timer actions running on goroutines of their own
 	// (goTimerAction); idle, on mu, signals it reached zero, which
 	// MatterClose waits for.
@@ -369,7 +382,8 @@ func (s *DoorLockServer) goTimerAction(t *serverTimer, fn func(ctx context.Conte
 			}
 			s.mu.Unlock()
 		}()
-		fn(ctx)
+		// The host's lock is asked there, and no request is above it.
+		observe.Contain(nil, "matter.doorlock.panic", "timer_action", func() { fn(ctx) })
 	}()
 }
 
@@ -408,7 +422,7 @@ func New(ctx context.Context, cfg Config) (*DoorLockServer, error) {
 		clock:        clock.Or(cfg.Clock),
 		loc:          cfg.Location,
 		auth:         cfg.Auth,
-		authKey:      cfg.AuthKey,
+		recordsKey:   cfg.AuthKey,
 		cipher:       cfg.Cipher,
 		usr:          features&lockdef.FeatureUser != 0,
 		pin:          features&lockdef.FeaturePinCredential != 0,
@@ -461,8 +475,13 @@ func New(ctx context.Context, cfg Config) (*DoorLockServer, error) {
 	if err := s.loadRecords(ctx, cfg.Initial); err != nil {
 		return nil, err
 	}
-	// Re-arm the deadline of every ExpiringUser that is still running
-	// (DoorLockServer.ts:166-176).
+	s.armExpiryTimers(ctx)
+	return s, nil
+}
+
+// armExpiryTimers arms the deadline of every ExpiringUser that is still
+// running (DoorLockServer.ts:166-176). The caller holds mu (or is New).
+func (s *DoorLockServer) armExpiryTimers(ctx context.Context) {
 	for _, u := range s.data.Users {
 		if lockdef.UserTypeEnum(u.UserType) == lockdef.UserTypeExpiringUser &&
 			lockdef.UserStatusEnum(u.UserStatus) != lockdef.UserStatusOccupiedDisabled &&
@@ -470,7 +489,6 @@ func New(ctx context.Context, cfg Config) (*DoorLockServer, error) {
 			s.armExpiryTimer(ctx, u.UserIndex, *u.ExpiringUserExpiresAt)
 		}
 	}
-	return s, nil
 }
 
 // initialAttributes are the values the server starts with, and the
@@ -513,6 +531,7 @@ func (s *DoorLockServer) initialAttributes(cfg Config, mode lockdef.OperatingMod
 	if s.pin || s.rid {
 		initial[lockdef.AttrWrongCodeEntryLimit] = cfg.WrongCodeEntryLimit
 		initial[lockdef.AttrUserCodeTemporaryDisableTime] = cfg.UserCodeTemporaryDisableTime
+		s.guard = guessGuard{limit: cfg.WrongCodeEntryLimit, disable: cfg.UserCodeTemporaryDisableTime}
 	}
 	if s.cota && s.pin {
 		initial[lockdef.AttrRequirePinForRemoteOperation] = cfg.RequirePinForRemoteOperation
@@ -585,10 +604,20 @@ func (s *DoorLockServer) takeRecordsUnder(ctx context.Context, key []byte, initi
 
 // takeRecords takes the records under s.cipher: the AuthStore's when it
 // saved some, each of whose credentials must decrypt, else initial's with
-// their credentials encrypted.
+// their credentials encrypted, which it keeps ([DoorLockServer.renewRecords]).
+// It runs in New alone.
 func (s *DoorLockServer) takeRecords(ctx context.Context, initial store.DoorLockAuth) error {
+	data := cloneAuth(initial)
+	for i := range data.Credentials {
+		enc, err := s.cipher.Encrypt(data.Credentials[i].Data)
+		if err != nil {
+			return fmt.Errorf("lock: encrypt an initial credential: %w", err)
+		}
+		data.Credentials[i].Data = enc
+	}
+	s.initial, s.stored = data, false
 	if s.auth != nil {
-		saved, ok, err := s.auth.LoadDoorLockAuth(ctx, s.authKey)
+		saved, ok, err := s.auth.LoadDoorLockAuth(ctx, s.recordsKey)
 		if err != nil {
 			return fmt.Errorf("lock: load records: %w", err)
 		}
@@ -602,19 +631,39 @@ func (s *DoorLockServer) takeRecords(ctx context.Context, initial store.DoorLock
 					return fmt.Errorf("%w: stored credential %d (type %d) does not decrypt under the loaded credential key: %w", ErrConfig, c.Index, c.Type, err)
 				}
 			}
-			s.data = saved
+			s.data, s.stored = saved, true
 			return nil
 		}
 	}
-	data := cloneAuth(initial)
-	for i := range data.Credentials {
-		enc, err := s.cipher.Encrypt(data.Credentials[i].Data)
-		if err != nil {
-			return fmt.Errorf("lock: encrypt an initial credential: %w", err)
-		}
-		data.Credentials[i].Data = enc
+	s.data = cloneAuth(data)
+	return nil
+}
+
+// renewRecords starts the lock over from its initial records when the
+// AuthStore had its records and holds none any more: the host forgot the
+// endpoint key they were kept under (node.Aggregator.Forget) after New took
+// them, or after this server saved them, and whoever is mounted under the
+// key next is a new lock, with none of the former users. It runs before a
+// topology serves the server; while one does, its records are its own.
+func (s *DoorLockServer) renewRecords(ctx context.Context) error {
+	s.mu.Lock()
+	check := s.auth != nil && s.stored && !s.served
+	s.mu.Unlock()
+	if !check {
+		return nil
 	}
-	s.data = data
+	if _, saved, err := s.auth.LoadDoorLockAuth(ctx, s.recordsKey); err != nil {
+		return fmt.Errorf("lock: load records: %w", err)
+	} else if saved {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, u := range s.data.Users {
+		s.stopExpiryTimerLocked(u.UserIndex)
+	}
+	s.data, s.dirty, s.stored = cloneAuth(s.initial), false, false
+	s.armExpiryTimers(ctx)
 	return nil
 }
 
@@ -759,9 +808,7 @@ func (s *DoorLockServer) SetEndpoint(endpoint datatype.EndpointNumber) {
 // again; an ExpiringUser's deadline stays stored and is checked on its
 // next use. A timer action already running (an auto-relock moving the
 // hardware) finishes first: MatterClose returns once the cancelled timer
-// action has returned. The wait has no bound of its own — the interface
-// carries no context — and is bounded by the action, whose hardware call
-// the host keeps short.
+// action has returned, or with ctx's error when ctx ends before it.
 func (s *DoorLockServer) MatterClose(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -770,15 +817,32 @@ func (s *DoorLockServer) MatterClose(ctx context.Context) error {
 		t.stop()
 		delete(s.expiryTimers, idx)
 	}
+	defer context.AfterFunc(ctx, func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.idle.Broadcast()
+	})()
 	for s.actions > 0 {
+		if err := ctx.Err(); err != nil {
+			return fmt.Errorf("lock: a timer action still runs: %w", err)
+		}
 		s.idle.Wait() // releases mu: the action takes op, then mu
 	}
+	s.served = false
 	return nil
 }
 
-// MatterStart implements [contract.Lifecycle]: DoorLockServer arms nothing ahead;
-// the work MatterClose ends starts with the command or report that needs it.
-func (*DoorLockServer) MatterStart(context.Context) error { return nil }
+// MatterStart implements [contract.Lifecycle]: a lock whose records the
+// AuthStore no longer holds starts over from its initial ones
+// ([DoorLockServer.renewRecords]). It arms nothing ahead; the work MatterClose
+// ends starts with the command or report that needs it.
+func (s *DoorLockServer) MatterStart(ctx context.Context) error {
+	err := s.renewRecords(ctx)
+	s.mu.Lock()
+	s.served = true
+	s.mu.Unlock()
+	return err
+}
 
 // Users returns a copy of the user database, matter.js state.users.
 func (s *DoorLockServer) Users() []store.DoorLockUser {
@@ -848,6 +912,15 @@ func (s *DoorLockServer) ReportAlarm(ctx context.Context, code lockdef.AlarmCode
 	s.emit(hostcall.Enter(ctx), []queuedEvent{{lockdef.EventDoorLockAlarm, lockdef.DoorLockAlarmEvent{AlarmCode: code}}})
 }
 
+// enter takes op for a command, waiting until ctx, the request's, ends at
+// most.
+func (s *DoorLockServer) enter(ctx context.Context) error {
+	if err := s.op.LockContext(ctx); err != nil {
+		return fmt.Errorf("lock: waiting for the running operation: %w", err)
+	}
+	return nil
+}
+
 // ── Core lock operations ────────────────────────────────────────────────
 
 // lockCommand is LockDoor, UnlockDoor, UnlockWithTimeout or UnboltDoor:
@@ -864,7 +937,9 @@ func (s *DoorLockServer) lockCommand(actuation Actuation) specserver.CommandHand
 		// conformance is "[COTA & PIN]": matter.js passes request.pinCode
 		// to #actuate and #authorize identifies it without a feature test
 		// (DoorLockServer.ts:198-201, :1049-1080 at 2fc8945be).
-		s.op.Lock()
+		if err := s.enter(ctx); err != nil {
+			return nil, err
+		}
 		defer s.op.Unlock()
 		err = s.actuate(ctx, actuation, pinCode)
 		// The lock moved but its records were not saved: the physical
@@ -1433,7 +1508,7 @@ func (s *DoorLockServer) commit(ctx context.Context, fn func() error) error {
 	events := s.takeQueueLocked()
 	s.mu.Unlock()
 	if save && s.auth != nil {
-		if perr := s.auth.SaveDoorLockAuth(ctx, s.authKey, snapshot); perr != nil {
+		if perr := s.auth.SaveDoorLockAuth(ctx, s.recordsKey, snapshot); perr != nil {
 			s.mu.Lock()
 			if own {
 				s.data = before
@@ -1449,6 +1524,9 @@ func (s *DoorLockServer) commit(ctx context.Context, fn func() error) error {
 			}
 			return spec.Errorf(contract.StatusFailure, "lock: save records: %w", perr)
 		}
+		s.mu.Lock()
+		s.stored = true
+		s.mu.Unlock()
 	}
 	s.emit(ctx, events)
 	return err
@@ -1481,13 +1559,17 @@ func (s *DoorLockServer) commitMoved(ctx context.Context, fn func()) error {
 	s.mu.Unlock()
 	var err error
 	if dirty && s.auth != nil {
-		if perr := s.auth.SaveDoorLockAuth(ctx, s.authKey, snapshot); perr != nil {
+		if perr := s.auth.SaveDoorLockAuth(ctx, s.recordsKey, snapshot); perr != nil {
 			s.logger().WarnContext(ctx, "matter.doorlock.records_not_saved", slog.String("reason", perr.Error()))
 			err = spec.Errorf(contract.StatusFailure, "%w: %w", errRecordsNotSaved, perr)
 			// The records stay dirty, so the next commit saves them: a
 			// restart before it would bring back what the store refused.
 			s.mu.Lock()
 			s.dirty = true
+			s.mu.Unlock()
+		} else {
+			s.mu.Lock()
+			s.stored = true
 			s.mu.Unlock()
 		}
 	}

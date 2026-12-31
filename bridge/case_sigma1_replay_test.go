@@ -20,10 +20,28 @@ import (
 // clear and binds nothing to the header's source node id or exchange id, so
 // a node on the link can send a captured one again under any number of
 // other keys. The bytes of a Sigma1 the bridge holds a record of are
-// acknowledged and not judged under another key: the copies begin no
-// handshake, take no record's or adapter's place, and the handshake the
-// Sigma1 came from completes.
+// acknowledged and not judged under another key, and neither is a copy that
+// carries its initiator random beside another initiator session id: the
+// copies begin no handshake, take no record's or adapter's place, and the
+// handshake the Sigma1 came from completes.
 func TestReplayedSigma1UnderOtherKeysEndsNoHandshake(t *testing.T) {
+	t.Run("the same bytes", func(t *testing.T) {
+		testReplayedSigma1UnderOtherKeys(t, func(s1 []byte, _ int) []byte { return s1 })
+	})
+	t.Run("another initiator session id in each", func(t *testing.T) {
+		testReplayedSigma1UnderOtherKeys(t, func(s1 []byte, i int) []byte {
+			m, err := sigma.UnmarshalSigma1(s1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			m.InitiatorSessionID = datatype.SessionID(0x5000 + i)
+			return m.Marshal()
+		})
+	})
+}
+
+func testReplayedSigma1UnderOtherKeys(t *testing.T, replayed func(s1 []byte, i int) []byte) {
+	t.Helper()
 	inBubble(t, func(t *testing.T) {
 		r := newUnsecuredRig(t)
 		root, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -61,6 +79,20 @@ func TestReplayedSigma1UnderOtherKeysEndsNoHandshake(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		// A Sigma1 that began nothing leaves its initiator random free: one
+		// with the random of s1 addressing no fabric here is refused, and s1
+		// is judged after it.
+		refused, err := sigma.UnmarshalSigma1(s1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		refused.DestinationID[0] ^= 1
+		stranger := newPipelinePeer(t, r.b, r.net, 0x2222)
+		if err := stranger.send(mrp.SCOpcodeSigma1, 0x0301, refused.Marshal(), nil); err != nil {
+			t.Fatal(err)
+		}
+		stranger.recv(mrp.SCOpcodeStatusReport, "the refusal of a Sigma1 addressing no fabric here")
+
 		if err := victim.send(mrp.SCOpcodeSigma1, 0x0300, s1, nil); err != nil {
 			t.Fatal(err)
 		}
@@ -73,7 +105,7 @@ func TestReplayedSigma1UnderOtherKeysEndsNoHandshake(t *testing.T) {
 		attacker := newPipelinePeer(t, r.b, r.net, 0)
 		for i := range maxCaseHandshakes {
 			attacker.nodeID = datatype.NodeID(0x66600000 + i)
-			if err := attacker.send(mrp.SCOpcodeSigma1, datatype.ExchangeID(0x4000+i), s1, nil); err != nil {
+			if err := attacker.send(mrp.SCOpcodeSigma1, datatype.ExchangeID(0x4000+i), replayed(s1, i), nil); err != nil {
 				t.Fatalf("replay %d: %v", i, err)
 			}
 		}
@@ -175,3 +207,7 @@ func TestCaseProviderForgetReportsTheEviction(t *testing.T) {
 		t.Fatalf("evictions reported by Forget: %v, want %v once", evicted, k)
 	}
 }
+
+// markOfHash is the mark of a payload that does not decode as a Sigma1, for
+// a test that drives the router's table with a hash alone.
+func markOfHash(hash [32]byte) sigma1Mark { return sigma1Mark{hash: hash, once: hash} }

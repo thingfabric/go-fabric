@@ -185,3 +185,30 @@ func TestQueueExemptCallbacksAreNeverDropped(t *testing.T) {
 	}
 	q.EnqueueExempt(func() { t.Error("an exempt callback ran on a stopped queue") })
 }
+
+// TestQueueGoesOnAfterAPanic: a callback that panics is logged and
+// reported to the owner; the callbacks behind it run, and the in-flight
+// group is left.
+func TestQueueGoesOnAfterAPanic(t *testing.T) {
+	var logged bytes.Buffer
+	g := inflight.New("device 1")
+	q := serialqueue.New()
+	q.SetLogger(slog.New(slog.NewTextHandler(&logged, nil)))
+	q.CountIn(func() *inflight.Group { return g })
+	panics := 0
+	q.OnPanic(func() { panics++ })
+	q.Start()
+	ran := false
+	q.Enqueue(func() { panic("host callback") })
+	q.Enqueue(func() { ran = true })
+	q.Stop()
+	if !ran || panics != 1 {
+		t.Errorf("the callback behind the panic ran: %t, panics reported: %d; want true and 1", ran, panics)
+	}
+	if got := g.Snapshot()[inflight.DeviceCallbacks]; got != 0 {
+		t.Errorf("%d callbacks still counted", got)
+	}
+	if out := logged.String(); !strings.Contains(out, "matter.callbacks.panic") || !strings.Contains(out, "host callback") || !strings.Contains(out, "queue_test.go") {
+		t.Errorf("logged %q, want the panic with its stack", out)
+	}
+}

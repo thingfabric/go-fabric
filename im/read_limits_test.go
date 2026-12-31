@@ -5,6 +5,7 @@ package im
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -86,7 +87,8 @@ func TestHandleReadRequest_IdenticalPathsAreReadOnce(t *testing.T) {
 
 // TestDedupAttributePaths_KeepsOrderAndDistinctPaths pins the helper's
 // contract: first occurrence wins, order is preserved, and paths that
-// differ in any field (including which fields are wildcards) stay.
+// differ in a field the expansion uses (including which fields are
+// wildcards) stay.
 func TestDedupAttributePaths_KeepsOrderAndDistinctPaths(t *testing.T) {
 	t.Parallel()
 	a := ConcreteAttributePath{HasEndpoint: true, Endpoint: 1, HasCluster: true, Cluster: 6}
@@ -101,5 +103,24 @@ func TestDedupAttributePaths_KeepsOrderAndDistinctPaths(t *testing.T) {
 		if got[i] != want[i] {
 			t.Errorf("path %d = %+v, want %+v", i, got[i], want[i])
 		}
+	}
+}
+
+// TestDedupAttributePaths_ComparesTheFieldsTheExpansionUses: a path that
+// differs from an earlier one only in a field its expansion does not look
+// at is the same path; one whose flags apply is another.
+func TestDedupAttributePaths_ComparesTheFieldsTheExpansionUses(t *testing.T) {
+	t.Parallel()
+	concrete := ConcreteAttributePath{HasEndpoint: true, Endpoint: 1, HasCluster: true, Cluster: 6, HasAttribute: true}
+	indexed, flagged := concrete, concrete
+	indexed.HasListIndex, indexed.ListIndex = true, 3
+	flagged.WildcardPathFlags = WildcardSkipRootNode
+	wildcard := ConcreteAttributePath{HasCluster: true, Cluster: 6}
+	versioned, skipping := wildcard, wildcard
+	versioned.HasWildcardFilterConfigurationVersion, versioned.WildcardFilterConfigurationVersion = true, 9
+	skipping.WildcardPathFlags = WildcardSkipRootNode
+	got := DedupAttributePaths([]ConcreteAttributePath{concrete, indexed, flagged, wildcard, versioned, skipping})
+	if want := []ConcreteAttributePath{concrete, wildcard, skipping}; !slices.Equal(got, want) {
+		t.Errorf("got %+v, want %+v", got, want)
 	}
 }

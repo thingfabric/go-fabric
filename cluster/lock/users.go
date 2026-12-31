@@ -65,7 +65,9 @@ func (s *DoorLockServer) handleSetUser(ctx context.Context, fields any) (any, er
 	if err != nil {
 		return nil, err
 	}
-	s.op.Lock()
+	if err := s.enter(ctx); err != nil {
+		return nil, err
+	}
 	defer s.op.Unlock()
 	if err := s.commit(ctx, func() error { return s.setUserLocked(ctx, req) }); err != nil {
 		return nil, err
@@ -206,12 +208,14 @@ func (s *DoorLockServer) modifyUserLocked(ctx context.Context, req lockdef.SetUs
 	return nil
 }
 
-func (s *DoorLockServer) handleGetUser(_ context.Context, fields any) (any, error) {
+func (s *DoorLockServer) handleGetUser(ctx context.Context, fields any) (any, error) {
 	req, err := requestAs[lockdef.GetUserRequest](fields)
 	if err != nil {
 		return nil, err
 	}
-	s.op.Lock()
+	if err := s.enter(ctx); err != nil {
+		return nil, err
+	}
 	defer s.op.Unlock()
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -275,7 +279,9 @@ func (s *DoorLockServer) handleClearUser(ctx context.Context, fields any) (any, 
 	if err != nil {
 		return nil, err
 	}
-	s.op.Lock()
+	if err := s.enter(ctx); err != nil {
+		return nil, err
+	}
 	defer s.op.Unlock()
 	return nil, s.commit(ctx, func() error { return s.clearUserLocked(ctx, req.UserIndex) })
 }

@@ -74,6 +74,7 @@
 package transition
 
 import (
+	"context"
 	"math"
 	"slices"
 	"sync"
@@ -81,6 +82,8 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/observe"
+	"thingfabric.dev/go-fabric/internal/opqueue"
 	"thingfabric.dev/go-fabric/internal/ordered"
 )
 
@@ -136,7 +139,8 @@ type Config struct {
 	Read func(attr datatype.AttributeID) (value float64, ok bool)
 	// Apply writes the values of one step, or of an immediate transition.
 	// A step's error ends every transition of the engine, each settled and
-	// RemainingTime 0 reported where something was (see the package doc).
+	// RemainingTime 0 reported where something was (see the package doc);
+	// so does a panic of any callback during a step.
 	// It runs with the engine's operation lock held (one step at a time):
 	// it must not start or stop a transition of the same engine.
 	Apply func(changes []Change) error
@@ -206,7 +210,7 @@ type Engine struct {
 	cfg Config
 
 	// op serialises the operations, callbacks included.
-	op sync.Mutex
+	op opqueue.Queue
 
 	// mu guards everything below for a reader that does not hold op, a
 	// callback's among them. A write holds op and mu, so the holder of op
@@ -446,14 +450,18 @@ func (e *Engine) Stop(attr datatype.AttributeID) {
 // Close ends every transition without a report and without running a
 // hook (matter.js Transitions.close, #remove()); a server runs it when it
 // leaves the topology, so no timer outlives it. The engine stays usable.
-func (e *Engine) Close() {
-	e.op.Lock()
-	defer e.op.Unlock()
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	e.mark++ // a cancel at an earlier mark ends nothing ([Engine.CancelAllAt])
-	e.running.Clear()
-	e.disarmLocked()
+//
+// A running operation may wait for the host, in a callback. Close waits for it
+// until ctx ends at most and then returns ctx's error; the transitions end
+// when that operation returns, before any later one begins.
+func (e *Engine) Close(ctx context.Context) error {
+	return e.op.Close(ctx, func() {
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		e.mark++ // a cancel at an earlier mark ends nothing ([Engine.CancelAllAt])
+		e.running.Clear()
+		e.disarmLocked()
+	})
 }
 
 // ReportNow settles attr now unless it has a transition of its own, which
@@ -747,7 +755,11 @@ func (e *Engine) tick(gen uint64) {
 	e.timer = nil
 	e.mu.Unlock()
 
-	e.step(now)
+	// Nothing above a timer's goroutine recovers a panic of the server's
+	// host. What the step had not told yet is told by the abort.
+	if observe.Contain(nil, "matter.transition.panic", "step", func() { e.step(now) }) {
+		observe.Contain(nil, "matter.transition.panic", "abort", e.abort)
+	}
 
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -802,7 +814,7 @@ func (e *Engine) step(now time.Time) {
 	}
 }
 
-// abort ends every transition after a refused step. The caller holds op.
+// abort ends every transition after a step that was refused or panicked. The caller holds op.
 func (e *Engine) abort() {
 	ended := slices.Collect(e.running.Keys())
 	e.mu.Lock()

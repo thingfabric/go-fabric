@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/onoffseam"
 )
 
@@ -563,7 +564,7 @@ func (n *NativeSource) offAfter(ctx context.Context, d time.Duration) error {
 		// not: matter.js's transition steps to targetValue and couples off
 		// on that commit (Transitions.ts, LevelControlServer.ts:744-757 at
 		// 2fc8945be).
-		p.deadline = n.clock.AfterFunc(d, func() { _ = n.pay(p) })
+		p.deadline = n.clock.AfterFunc(d, observe.Contained(nil, "matter.levelcontrol.panic", "switch_off", func() { _ = n.pay(p) }))
 	}
 	n.mu.Unlock()
 	return n.settle(ctx, p)

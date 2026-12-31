@@ -22,6 +22,9 @@ type deps interface {
 	// updatable are the nodes that take an update now, in the registry's
 	// order; only narrows them to one node, nil is every node.
 	updatable(only *client.Node) []prepared
+	// products are the products the registry's nodes report, whether they take
+	// an update now or not.
+	products() []product
 	// nodesPresent answers, from one read of the registry, whether a node has
 	// a peer's address.
 	nodesPresent() func(exchange.PeerAddress) bool
@@ -49,6 +52,8 @@ type deps interface {
 type liveDeps struct{ m *Manager }
 
 func (d liveDeps) updatable(only *client.Node) []prepared { return d.m.registryUpdatable(only) }
+
+func (d liveDeps) products() []product { return d.m.registryProducts() }
 
 func (d liveDeps) nodesPresent() func(exchange.PeerAddress) bool { return d.m.registryPresence() }
 

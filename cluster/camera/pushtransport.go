@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 
@@ -107,7 +108,9 @@ type PushTransportConfig struct {
 	// other server counts under. Required with TLSEndpoints.
 	TLSHolder string
 	// Connections are the transports the host persisted (chip's
-	// LoadCurrentConnections, PushAVStreamTransportLogic.cpp:2302-2364).
+	// LoadCurrentConnections, PushAVStreamTransportLogic.cpp:2302-2364). One
+	// with an ExpiryTime is deallocated that many seconds after the server was
+	// built: the time it ran before is not in it.
 	Connections []padef.TransportConfigurationStruct
 	// MaxPerFabric bounds a fabric's transports; 0 is chip's 4.
 	MaxPerFabric int
@@ -148,6 +151,9 @@ type PushTransport struct {
 	// quiesced is set by MatterClose, which stopped the expiries;
 	// SetEndpoint arms them again for the time left.
 	quiesced bool
+	// mounted says an endpoint has the server: only then a restored
+	// connection's expiry runs.
+	mounted  bool
 	lastID   uint16
 	tlsEP    padef.TLSEndpoints
 	holder   string // whom tlsEP counts the transports for
@@ -191,6 +197,7 @@ func NewPushTransport(cfg PushTransportConfig) (*PushTransport, error) {
 		tlsEP: cfg.TLSEndpoints, tlsCerts: cfg.TLSCertificates, holder: cfg.TLSHolder, ownTLS: cfg.TLSEndpoints != nil,
 	}
 	p.conns = deepcopy.Each(cfg.Connections)
+	p.restoreExpiriesLocked(context.Background()) // no request: the constructor
 	handlers := map[datatype.CommandID]specserver.CommandHandler{
 		padef.CmdAllocatePushTransport:    serial(&p.op, p.allocate),
 		padef.CmdDeallocatePushTransport:  serial(&p.op, p.deallocate),
@@ -249,6 +256,7 @@ func (p *PushTransport) RestoreAttributes(ctx context.Context, patch specserver.
 	}
 	p.mu.Lock()
 	p.conns = conns
+	p.restoreExpiriesLocked(ctx)
 	p.mu.Unlock()
 	p.holdEndpoints(ctx)
 	return nil
@@ -920,7 +928,36 @@ func (p *PushTransport) scheduleLocked(ctx context.Context, id uint16, after tim
 		// and SetEndpoint arms it for the time left.
 		return
 	}
-	e.timer = p.clock.AfterFunc(after, func() { p.expire(e.ctx, id, e) })
+	e.timer = p.clock.AfterFunc(after, observe.Contained(nil, "matter.camera.panic", "expiry", func() { p.expire(e.ctx, id, e) }))
+}
+
+// restoreExpiriesLocked gives each restored connection with an ExpiryTime its
+// expiry, the whole time from now, and ends those of connections that are no
+// longer held. chip's LoadCurrentConnections arms none
+// (PushAVStreamTransportLogic.cpp:2302-2364 at 043d5633): there a transport
+// allocated for a time stays for good once the camera restarted. An expiry
+// that already runs keeps its deadline.
+func (p *PushTransport) restoreExpiriesLocked(ctx context.Context) {
+	for id, e := range p.timers {
+		if p.indexLocked(id, 0, true) < 0 {
+			if e.timer != nil {
+				e.timer.Stop()
+			}
+			delete(p.timers, id)
+		}
+	}
+	for i := range p.conns {
+		c := &p.conns[i]
+		if c.TransportOptions == nil || c.TransportOptions.ExpiryTime == nil || p.timers[c.ConnectionId] != nil {
+			continue
+		}
+		after := time.Duration(*c.TransportOptions.ExpiryTime) * time.Second
+		if p.mounted {
+			p.scheduleLocked(ctx, c.ConnectionId, after)
+			continue
+		}
+		p.timers[c.ConnectionId] = &expiry{at: p.clock.Now().Add(after), ctx: hostcall.Enter(ctx)}
+	}
 }
 
 // expire is chip's PushAVStreamTransportDeallocateCallback
@@ -1376,17 +1413,17 @@ func (p *PushTransport) SetMatterEventEmitter(emitter contract.EventEmitter) {
 // SetEndpoint stamps the endpoint the events are addressed to; the bridge
 // calls it at reassembly, for every server of the new topology. A server
 // [PushTransport.MatterClose] stopped comes back here, and each kept
-// expiry is armed again for the time left.
+// expiry, a restored connection's too, is armed for the time left.
 func (p *PushTransport) SetEndpoint(endpoint datatype.EndpointNumber) {
 	// The store is stamped first: an expiry re-armed below that fires at
 	// once publishes on the new endpoint.
 	p.srv.SetEndpoint(endpoint) // the store emits on it (EmitEvent, the typed Record<Event>)
 	p.mu.Lock()
 	p.endpoint = endpoint
-	if p.quiesced {
-		p.quiesced = false
-		now := p.clock.Now()
-		for id, e := range p.timers {
+	p.quiesced, p.mounted = false, true
+	now := p.clock.Now()
+	for id, e := range p.timers {
+		if e.timer == nil {
 			p.scheduleLocked(e.ctx, id, max(e.at.Sub(now), 0))
 		}
 	}

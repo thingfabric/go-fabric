@@ -6,24 +6,22 @@ package im
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// matchDataVersionFilter searches filters for a matching (endpoint, cluster)
-// pair and returns (cachedVersion, true) on hit.
-// Returns (0, false) when no filter covers the (endpoint, cluster).
-func matchDataVersionFilter(filters []DataVersionFilter, endpoint datatype.EndpointNumber, cluster datatype.ClusterID) (datatype.DataVersion, bool) {
-	return MatchDataVersionFilter(filters, endpoint, cluster)
-}
-
-// MatchDataVersionFilter is the exported form of [matchDataVersionFilter]
-// used by the bridge's Subscribe path (bridge/subscribe.go) to apply
-// the same filter evaluation logic as HandleReadRequest.
+// MatchDataVersionFilter searches filters for a matching (endpoint, cluster)
+// pair and returns (cachedVersion, true) on hit, (0, false) when no filter
+// covers it: the one evaluation of a Read's filters and a Subscribe's.
+// Of several filters for one cluster the last counts, as in matter.js, which
+// indexes them by endpoint and cluster
+// (packages/protocol/src/action/server/AttributeReadResponse.ts:70-84, process at
+// 2fc8945be).
 func MatchDataVersionFilter(filters []DataVersionFilter, endpoint datatype.EndpointNumber, cluster datatype.ClusterID) (datatype.DataVersion, bool) {
-	for _, f := range filters {
+	for _, f := range slices.Backward(filters) {
 		if f.Endpoint == endpoint && f.Cluster == cluster {
 			return f.DataVersion, true
 		}

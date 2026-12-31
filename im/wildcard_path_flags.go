@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/readpass"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -121,9 +122,11 @@ func wildcardFilterOf(ctx context.Context, d Dispatcher, subject contract.Subjec
 }
 
 // configurationVersion is the root endpoint's BasicInformation
-// ConfigurationVersion, a uint32, as subject reads it, 0 when it does not.
+// ConfigurationVersion, a uint32, as subject reads it, 0 when it does not. It
+// is the node's own question: a reader that holds BasicInformation at its
+// version ([readpass.WithHeld]) does not leave it unanswered.
 func configurationVersion(ctx context.Context, d Dispatcher, subject contract.Subject) uint32 {
-	results := d.Read(ctx, subject, ConcreteAttributePath{
+	results := d.Read(readpass.WithHeld(ctx, nil), subject, ConcreteAttributePath{
 		Cluster: basicInformationCluster, Attribute: basicInfoConfigurationVersionAttr,
 		HasEndpoint: true, HasCluster: true, HasAttribute: true,
 	})

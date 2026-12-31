@@ -630,7 +630,8 @@ type Commissioning struct {
 	// WindowOnDemand leaves the node's own commissioning window to the
 	// host: the node opens none by itself — not at [Node.Start] while it
 	// has no fabric, not after its last fabric is removed, not when a
-	// [Node.OpenBasicWindow] window closes and not when
+	// [Node.OpenBasicWindow] window closes, not when the lockout after too
+	// many failed attempts ends and not when
 	// [Node.SetCommissioningBlocked] lifts. Until the host calls
 	// [Node.OpenOwnWindow] (or [Node.OpenBasicWindow]) the node accepts
 	// no PASE and publishes no commissionable record, over DNS-SD or BLE;
@@ -1079,7 +1080,14 @@ type OTAConfig struct {
 	// either — its applyUpdate and requestUserConsent throw until a product
 	// overrides them (OtaSoftwareUpdateRequestorServer.ts:1337-1339,
 	// :1341-1348 at 2fc8945be). The reference daemon's (examples/reference-bridge/ota.go)
-	// validates the image and keeps it under Dir/applied.
+	// checks the image's digest, vendor and product and keeps it under
+	// Dir/applied.
+	//
+	// The image comes from a provider any administrator can name. The node has
+	// checked its header, its payload's size and digest and its version when it
+	// hands it over; the vendor and product ids and the vendor's signature are
+	// the Applier's to verify before it installs
+	// ([mattercore.OTAApplier].ApplyUpdate).
 	Applier OTAApplier
 	// CanConsent declares that the node can ask its user for consent
 	// (Applier.RequestUserConsent): the requestor then sends
@@ -1100,13 +1108,16 @@ type OTAConfig struct {
 	// hosts; a list without [OTADownloadBDXSynchronous] fails the build.
 	TransferProtocols []OTADownloadProtocol
 	// HTTPClient sends an HTTPS download's GET; nil is the module's client,
-	// which follows a redirect only to an https:// target. A host's client
-	// keeps its own redirect policy (mattercore.OTARequestorConfig).
+	// which connects to public addresses only and follows a redirect only to
+	// an https:// target. Where the images are on the local network the host
+	// passes its own, such as an *http.Client; which addresses and redirects
+	// that one takes is the host's policy (mattercore.OTARequestorConfig).
 	HTTPClient OTAHTTPClient
 	// MaxDownloadSize is the largest OTA image in bytes a BDX or an HTTPS
 	// download accepts; 0 is 102,400,000 bytes, matter.js's default
 	// (mattercore.OTARequestorConfig). HTTPSIdleTimeout is the time an
-	// HTTPS download may receive nothing; 0 is 60 seconds.
+	// HTTPS download may receive nothing; 0 is 60 seconds. A download may take
+	// 24 hours in all, over BDX as over HTTPS.
 	MaxDownloadSize  int64
 	HTTPSIdleTimeout time.Duration
 }

@@ -306,9 +306,7 @@ func (s *ThermostatServer) handleSetActiveScheduleRequest(ctx context.Context, f
 	}
 	handle := bytes.Clone(req.ScheduleHandle)
 	if s.schedulePort != nil {
-		if err := s.changes.CallPort(ctx, func(ctx context.Context) error {
-			return s.schedulePort.SetActiveSchedule(ctx, bytes.Clone(handle))
-		}); err != nil {
+		if err := s.inCall(ctx, func(ctx context.Context) error { return s.schedulePort.SetActiveSchedule(ctx, bytes.Clone(handle)) }); err != nil {
 			return sinkError("SetActiveScheduleRequest", err)
 		}
 	}

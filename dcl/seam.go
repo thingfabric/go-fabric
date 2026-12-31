@@ -6,8 +6,8 @@ package dcl
 import (
 	"net/http"
 
-	"thingfabric.dev/go-fabric/internal/dclguard"
 	"thingfabric.dev/go-fabric/internal/dclseam"
+	"thingfabric.dev/go-fabric/internal/destguard"
 )
 
 // init installs the resolver of internal/dclseam, through which the
@@ -24,4 +24,4 @@ type seamClient struct{ c *Client }
 func (s seamClient) LedgerURLClient() *http.Client { return s.c.ledgerURLClient() }
 func (s seamClient) HTTPClient() *http.Client      { return s.c.httpClient() }
 
-func (s seamClient) SetTestGuard(cfg dclguard.GuardConfig) { s.c.guard = newGuardedClient(cfg) }
+func (s seamClient) SetTestGuard(cfg destguard.Config) { s.c.guard = destguard.New(cfg) }

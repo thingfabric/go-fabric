@@ -143,7 +143,7 @@
     {
       "file": "bridge/ackpump.go",
       "tree": "connectedhomeip",
-      "line": 256,
+      "line": 257,
       "citation": "src/messaging/ExchangeContext.cpp:384",
       "resolved": "src/messaging/ExchangeContext.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -242,7 +242,7 @@
     {
       "file": "cluster/camera/pushtransport.go",
       "tree": "connectedhomeip",
-      "line": 341,
+      "line": 349,
       "citation": "PushAVStreamTransportLogic.cpp:112-120",
       "resolved": "src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -253,7 +253,7 @@
     {
       "file": "cluster/camera/pushtransport.go",
       "tree": "connectedhomeip",
-      "line": 457,
+      "line": 465,
       "citation": "PushAVStreamTransportLogic.cpp:647-780",
       "resolved": "src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -264,7 +264,7 @@
     {
       "file": "cluster/camera/pushtransport.go",
       "tree": "connectedhomeip",
-      "line": 517,
+      "line": 525,
       "citation": "PushAVStreamTransportLogic.cpp:788-844",
       "resolved": "src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -275,7 +275,7 @@
     {
       "file": "cluster/camera/pushtransport.go",
       "tree": "connectedhomeip",
-      "line": 589,
+      "line": 597,
       "citation": "PushAVStreamTransportLogic.cpp:871-966",
       "resolved": "src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -341,7 +341,7 @@
     {
       "file": "cluster/core/commissioner_control.go",
       "tree": "connectedhomeip",
-      "line": 41,
+      "line": 42,
       "citation": "examples/fabric-sync/bridge/CommissionerControlDelegate.cpp:33-35",
       "resolved": "examples/fabric-sync/bridge/CommissionerControlDelegate.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -396,7 +396,7 @@
     {
       "file": "cluster/core/network_commissioning_wifi.go",
       "tree": "connectedhomeip",
-      "line": 908,
+      "line": 910,
       "citation": "WifiScanResponse.cpp:65-69",
       "resolved": "src/app/clusters/network-commissioning/WifiScanResponse.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -517,7 +517,7 @@
     {
       "file": "cluster/core/time_synchronization_features.go",
       "tree": "connectedhomeip",
-      "line": 48,
+      "line": 49,
       "citation": "TimeSynchronizationCluster.cpp:74-86",
       "resolved": "src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -572,7 +572,7 @@
     {
       "file": "cluster/energy/evse.go",
       "tree": "connectedhomeip",
-      "line": 84,
+      "line": 85,
       "citation": "EnergyEvseDelegateImpl.cpp:1614-1626",
       "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -583,7 +583,7 @@
     {
       "file": "cluster/energy/evse.go",
       "tree": "connectedhomeip",
-      "line": 97,
+      "line": 98,
       "citation": "EVSEManufacturerImpl.cpp:495-535",
       "resolved": "examples/evse-app/evse-common/src/EVSEManufacturerImpl.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -627,7 +627,7 @@
     {
       "file": "cluster/lock/fabric_state.go",
       "tree": "connectedhomeip",
-      "line": 93,
+      "line": 101,
       "citation": "CodegenIntegration.cpp:2206-2210",
       "resolved": "src/app/clusters/door-lock-server/CodegenIntegration.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -671,7 +671,7 @@
     {
       "file": "cluster/netinfra/threaddir.go",
       "tree": "connectedhomeip",
-      "line": 707,
+      "line": 704,
       "citation": "ThreadNetworkDirectoryCluster.cpp:139-151",
       "resolved": "src/app/clusters/thread-network-directory-server/ThreadNetworkDirectoryCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -737,7 +737,7 @@
     {
       "file": "cluster/threadbr/management.go",
       "tree": "connectedhomeip",
-      "line": 206,
+      "line": 207,
       "citation": "ThreadBorderRouterManagementCluster.cpp:242",
       "resolved": "src/app/clusters/thread-border-router-management-server/ThreadBorderRouterManagementCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -748,7 +748,7 @@
     {
       "file": "cluster/threadbr/management.go",
       "tree": "connectedhomeip",
-      "line": 354,
+      "line": 355,
       "citation": "ThreadBorderRouterManagementCluster.cpp:215-236",
       "resolved": "src/app/clusters/thread-border-router-management-server/ThreadBorderRouterManagementCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -792,7 +792,7 @@
     {
       "file": "controller/commissioner/commissioner.go",
       "tree": "connectedhomeip",
-      "line": 243,
+      "line": 244,
       "citation": "examples/jf-control-app/commands/pairing/PairingCommand.cpp:120-121",
       "resolved": "examples/jf-control-app/commands/pairing/PairingCommand.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -814,7 +814,7 @@
     {
       "file": "controller/commissioner/flow_test.go",
       "tree": "connectedhomeip",
-      "line": 508,
+      "line": 516,
       "citation": "src/controller/CHIPDeviceController.cpp:2302-2330",
       "resolved": "src/controller/CHIPDeviceController.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -836,7 +836,7 @@
     {
       "file": "examples/reference-bridge/control.go",
       "tree": "connectedhomeip",
-      "line": 485,
+      "line": 486,
       "citation": "opstate_common.py:102",
       "resolved": "src/python_testing/support_modules/opstate_common.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -902,7 +902,7 @@
     {
       "file": "im/eventlog.go",
       "tree": "connectedhomeip",
-      "line": 488,
+      "line": 494,
       "citation": "src/app/EventManagement.cpp:433-439",
       "resolved": "src/app/EventManagement.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",

@@ -179,6 +179,65 @@ func TestSolicitOfferSession(t *testing.T) {
 	wantCode(t, "port status", statusOf(err), contract.StatusBusy)
 }
 
+// TestReOfferIsCheckedAsAnOffer: a re-offer of a running session passes the
+// checks of a first one — the privacy modes for the usage it names or the
+// session has, StreamUsagePriorities, the deprecated stream ids, a turns
+// server without UTCTime — and a refused one reaches neither the port nor the
+// session (BD-chip-WebRtcTransportProvider-RulesInServer).
+func TestReOfferIsCheckedAsAnOffer(t *testing.T) {
+	ctx := peer(1, 0x55)
+	streams, utc := cameraStreams(), true
+	p, m := newProvider(t, streams, func(c *camera.ProviderConfig) { c.UTCTimeKnown = func() bool { return utc } })
+	offer := func(session spec.Nullable[uint16], usage *wpdef.StreamUsageEnum, edit func(*wpdef.ProvideOfferRequest)) (any, error) {
+		ep := datatype.EndpointNumber(1)
+		r := wpdef.ProvideOfferRequest{WebRtcSessionId: session, Sdp: "v=0", StreamUsage: usage, OriginatingEndpointId: &ep, VideoStreamId: nv(2)}
+		if edit != nil {
+			edit(&r)
+		}
+		return p.MatterInvoke(ctx, wpdef.CmdProvideOffer, r)
+	}
+	resp, err := offer(spec.NullOf[uint16](), new(wpdef.StreamUsageRecording), nil)
+	wantCode(t, "offer", statusOf(err), contract.StatusSuccess)
+	id := spec.ValueOf(resp.(wpdef.ProvideOfferResponse).WebRtcSessionId)
+	before := p.Sessions()[0].Clone()
+
+	for _, c := range []struct {
+		name  string
+		usage *wpdef.StreamUsageEnum
+		setup func()
+		edit  func(*wpdef.ProvideOfferRequest)
+		want  contract.Status
+	}{
+		{"LiveView under soft livestream privacy", new(wpdef.StreamUsageLiveView), func() { streams.softLive = true }, nil, contract.StatusInvalidInState},
+		{"the session's usage under soft recording privacy", nil, func() { streams.softRec = true }, nil, contract.StatusInvalidInState},
+		{"any usage under hard privacy", nil, func() { streams.hard = true }, nil, contract.StatusInvalidInState},
+		{"a usage not prioritised", new(wpdef.StreamUsageAnalysis), nil, nil, contract.StatusDynamicConstraintError},
+		{"a usage the camera cannot provide", nil, func() { streams.supported = nil }, nil, contract.StatusResourceExhausted},
+		{"an unallocated video stream id", nil, nil, func(r *wpdef.ProvideOfferRequest) { r.VideoStreamId = nv(99) }, contract.StatusDynamicConstraintError},
+		{"an unallocated audio stream id", nil, nil, func(r *wpdef.ProvideOfferRequest) { r.AudioStreamId = nv(99) }, contract.StatusDynamicConstraintError},
+		{"a list beside an id", nil, nil, func(r *wpdef.ProvideOfferRequest) { r.VideoStreams = &[]uint16{2} }, contract.StatusInvalidCommand},
+		{"a turns server without UTCTime", nil, func() { utc = false }, func(r *wpdef.ProvideOfferRequest) {
+			r.IceServers = &[]wpdef.ICEServerStruct{{Urls: []string{"turns:relay.example"}}}
+		}, contract.StatusInvalidInState},
+	} {
+		*streams, utc = *cameraStreams(), true
+		if c.setup != nil {
+			c.setup()
+		}
+		_, err := offer(id, c.usage, c.edit)
+		wantCode(t, c.name, statusOf(err), c.want)
+	}
+	if len(m.offers) != 1 {
+		t.Errorf("the port got %d offers, want the first alone", len(m.offers))
+	}
+	if now := p.Sessions(); len(now) != 1 || now[0].StreamUsage != before.StreamUsage || !slices.Equal(*now[0].VideoStreams, *before.VideoStreams) {
+		t.Errorf("the session is %+v, was %+v", now, before)
+	}
+	*streams, utc = *cameraStreams(), true
+	_, err = offer(id, nil, nil)
+	wantCode(t, "re-offer", statusOf(err), contract.StatusSuccess)
+}
+
 // TestProvideOfferRules holds chip's HandleProvideOffer
 // (WebRTCTransportProviderCluster.cpp:908-1226 at 043d5633).
 func TestProvideOfferRules(t *testing.T) {
@@ -223,8 +282,7 @@ func TestProvideOfferRules(t *testing.T) {
 		t.Fatalf("offer %+v", a)
 	}
 	// A re-offer keeps the id and takes the deprecated id as named
-	// (existingSession, WebRTCTransportProviderCluster.cpp:990-1015); it
-	// skips the privacy check, and for that id the stream check.
+	// (existingSession, WebRTCTransportProviderCluster.cpp:990-1015).
 	_, err = p.MatterInvoke(ctx, wpdef.CmdProvideOffer, newOffer(func(r *wpdef.ProvideOfferRequest) {
 		r.WebRtcSessionId, r.StreamUsage, r.OriginatingEndpointId, r.VideoStreamId = spec.ValueOf(id), nil, nil, nv(2)
 	}))

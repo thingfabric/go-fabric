@@ -172,7 +172,7 @@ var areaKeys = []string{
 	// and the rule it runs for.
 	"deferred", "processed", "rule",
 	// bridge: how many lines of a per-datagram warning went to Debug since
-	// its last Warn (bridge/rx_warn_limit.go).
+	// its last Warn (internal/loglimit).
 	"suppressed_since_last",
 }
 

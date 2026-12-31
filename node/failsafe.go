@@ -16,7 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
-	obs "thingfabric.dev/go-fabric/internal/observe"
 )
 
 // FailSafeParticipant is a cluster server whose commands run under the
@@ -73,6 +72,9 @@ var (
 // is built, and the topology's, replaced with it. What a commissioning did
 // is kept root first and undone root last.
 type failSafeParticipants struct {
+	// contain is the node's ([Node.contain]).
+	contain func(event string, fn func())
+
 	mu           sync.Mutex
 	root         []FailSafeParticipant
 	participants []FailSafeParticipant
@@ -140,7 +142,7 @@ func (s *failSafeParticipants) prepareCommit(ctx context.Context) (undo func(ctx
 	var undos []func(ctx context.Context)
 	undo = func(ctx context.Context) {
 		for _, u := range slices.Backward(undos) {
-			obs.Contain(nil, "node.failsafe.undo_panic", "prepare_commit_undo", func() { u(ctx) })
+			s.contain("prepare_commit_undo", func() { u(ctx) })
 		}
 	}
 	for _, p := range s.all() {
@@ -170,20 +172,22 @@ func prepareOne(ctx context.Context, c FailSafeCommitPreparer) (undo func(ctx co
 	return c.PrepareCommit(ctx)
 }
 
-// completed commits every participant, the root's first.
+// completed commits every participant, the root's first. A panic of one — a
+// host's code — is logged and the next still commits.
 func (s *failSafeParticipants) completed(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	for _, p := range s.all() {
-		p.OnCommissioningComplete(ctx, fabricIndex)
+		s.contain("commissioning_complete", func() { p.OnCommissioningComplete(ctx, fabricIndex) })
 	}
 }
 
 // expired reverts every participant, the topology's in its order and the
-// root's after them.
+// root's after them. A panic of one is logged and the next is still
+// reverted.
 func (s *failSafeParticipants) expired(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	s.mu.Lock()
 	ps := slices.Concat(s.participants, s.root)
 	s.mu.Unlock()
 	for _, p := range ps {
-		p.OnFailSafeExpired(ctx, fabricIndex)
+		s.contain("fail_safe_expired", func() { p.OnFailSafeExpired(ctx, fabricIndex) })
 	}
 }

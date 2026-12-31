@@ -14,6 +14,8 @@ import (
 	"context"
 	"slices"
 	"sync"
+
+	"thingfabric.dev/go-fabric/internal/observe"
 )
 
 // Queue is an ordered outbox; the zero value is ready.
@@ -245,11 +247,12 @@ func (q *Queue) deliverLocked() {
 		q.runLocked(func() bool { return true })
 	case q.ports > 0 && q.owed && q.readyLocked():
 		q.delivering = true
-		go func() {
+		// Nothing above the goroutine recovers a call's panic.
+		go observe.Contain(nil, "matter.outbox.panic", "port", func() {
 			q.mu.Lock()
 			defer q.mu.Unlock()
 			q.runLocked(func() bool { return q.holds == 0 || q.ports > 0 })
-		}()
+		})
 	}
 }
 

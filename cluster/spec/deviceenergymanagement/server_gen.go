@@ -447,7 +447,9 @@ type DemPowerRangeManager interface {
 // DemManager is the device's energy management behind the kit's
 // server: the hooks run after the server's checks; an error
 // answers its status, FAILURE without one, and changes nothing
-// (cluster/energy). Its methods are those of connectedhomeip's
+// (cluster/energy). A command and SetOptOutState sent with a hook's
+// context are refused (energy.ErrInCommand): they would wait for
+// the hook. The methods are those of connectedhomeip's
 // DEMManufacturerDelegate.h.
 //
 // Every method takes the context of the server's work that calls it,

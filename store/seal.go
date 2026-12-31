@@ -148,7 +148,8 @@ func (a *AESGCMSealer) Open(sealed, aad []byte) ([]byte, error) {
 // database a Store without a sealer wrote — and writes the canary, in one
 // transaction, so a failure (a value that does not open, a Seal error)
 // leaves the database as it was; then it rewrites the file and empties the
-// -wal ([Scrub]), so the clear values do not stay behind in free pages —
+// -wal ([Scrub]), so the clear values, those of rows deleted before
+// included, do not stay behind in free pages —
 // measured in WAL mode, in the rollback journal's DELETE (SQLite's default),
 // TRUNCATE and PERSIST modes and under locking_mode EXCLUSIVE, whose kept
 // -journal Scrub truncates; copies taken before the upgrade keep the clear
@@ -460,9 +461,11 @@ var secretTables = []secretColumns{
 	{"matter_settings", []string{"key"}, []string{"value"}, sealSettingText},
 }
 
-// metadataKeySealScrubOwed marks a sealing whose [Scrub] has not finished:
-// set in the sealing's (or [Reseal]'s) transaction, deleted once the scrub
-// ran ([Store.ScrubOwed]).
+// metadataKeySealScrubOwed marks a [Scrub] the file owes: set by oweScrub in
+// the transaction of a sealing, a [Reseal] or an adoption
+// ([Store.AdoptSecret]) and before the controller drops a private key from
+// a record ([sealseam.StoreOweScrub]), deleted once the scrub ran
+// ([Store.ScrubOwed]).
 const metadataKeySealScrubOwed = "store.seal_scrub_owed"
 
 // settingSealCanary is the reserved matter_settings row that marks a
@@ -585,7 +588,8 @@ func clearSecretTable(ctx context.Context, q interface {
 // the canary opened (the key check), a clear secret row refused, nothing
 // written. On one without: the key check of openOneSealed, then every clear
 // row sealed and the canary written in one transaction, which records the
-// scrub owed when it sealed a row. Then, while a scrub is owed, the scrub;
+// scrub owed — also when no row was in clear, because the free pages may
+// hold the clear rows deleted before. Then, while a scrub is owed, the scrub;
 // one that does not finish leaves the owed mark for the next open
 // ([Store.ScrubOwed]) and is no error.
 func (s *Store) sealClearRows(ctx context.Context) error {
@@ -608,15 +612,11 @@ func (s *Store) sealClearRows(ctx context.Context) error {
 			return err
 		}
 	}
-	if owed, err := s.ScrubOwed(ctx); err != nil || !owed {
+	if owed, err := settleScrub(ctx, s.db); err != nil && !owed {
 		return err
 	}
-	if err := Scrub(ctx, s.db); err != nil {
-		// Owed, and visible through ScrubOwed: the rows are sealed, and a
-		// full disk or a reader must not keep the node down.
-		return nil //nolint:nilerr // the owed scrub is a state, not a failure
-	}
-	_, _ = s.db.ExecContext(ctx, `DELETE FROM matter_metadata WHERE key = ?`, metadataKeySealScrubOwed)
+	// A scrub still owed is a state, visible through ScrubOwed: the rows
+	// are sealed, and a full disk or a reader must not keep the node down.
 	return nil
 }
 
@@ -642,7 +642,8 @@ func (s *Store) openMarked(ctx context.Context) error {
 // sealUnmarked seals a database without the canary in one transaction that
 // holds the write lock first: the canary read again (marked reports one a
 // concurrent NewSealed wrote meanwhile, and nothing is written), the key
-// check, every clear row sealed and the canary written.
+// check, every clear row sealed, the canary written and the scrub of the
+// file recorded as owed.
 func (s *Store) sealUnmarked(ctx context.Context) (marked bool, err error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -664,34 +665,30 @@ func (s *Store) sealUnmarked(ctx context.Context) (marked bool, err error) {
 	if err := s.openOneSealed(ctx, tx); err != nil {
 		return false, err
 	}
-	sealed := 0
 	for _, t := range secretTables {
-		var (
-			n   int
-			err error
-		)
+		var err error
 		switch t.form {
 		case sealBlob:
-			n, err = s.sealTable(ctx, tx, t)
+			err = s.sealTable(ctx, tx, t)
 		case sealICD:
 			// sealClearICDRows reads SettingICDKey as a store without a
 			// sealer: the settings come after it in secretTables.
-			n, err = s.sealClearICDRows(ctx, tx)
+			err = s.sealClearICDRows(ctx, tx)
 		case sealSettingText:
-			n, err = s.sealClearSettings(ctx, tx)
+			err = s.sealClearSettings(ctx, tx)
 		}
 		if err != nil {
 			return false, fmt.Errorf("store: NewSealed: %s: %w", t.table, err)
 		}
-		sealed += n
 	}
 	if err := s.writeCanary(ctx, tx); err != nil {
 		return false, fmt.Errorf("store: NewSealed: %w", err)
 	}
-	if sealed > 0 {
-		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO matter_metadata (key, value) VALUES (?, 1)`, metadataKeySealScrubOwed); err != nil {
-			return false, fmt.Errorf("store: NewSealed: %w", err)
-		}
+	// Owed whether or not a row was in clear: a fabric removed, a key
+	// rotated or a setting deleted before the first sealing left its clear
+	// bytes in the free pages, and no row tells of them.
+	if err := oweScrub(ctx, tx); err != nil {
+		return false, fmt.Errorf("store: NewSealed: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
 		return false, fmt.Errorf("store: NewSealed: commit: %w", err)
@@ -699,12 +696,14 @@ func (s *Store) sealUnmarked(ctx context.Context) (marked bool, err error) {
 	return false, nil
 }
 
-// ScrubOwed reports whether the database owes the scrub of a sealing or a
-// [Reseal]: the values are sealed, but the clear (or old-key) bytes they
-// replaced may remain in the file's free pages, its -wal or a kept
+// ScrubOwed reports whether the database owes a scrub — of a sealing, a
+// [Reseal], an adoption ([AdoptSecretSetting]) or a private key the
+// controller handed to a signer: the rows are as they should be, but the
+// bytes they replaced may remain in the file's free pages, its -wal or a kept
 // -journal until a [Scrub] of the file finishes — a full disk or a reader
 // holding the -wal stops one. [NewSealed] retries the scrub on every open
-// while it is owed and opens the Store either way; a host that wants to
+// while it is owed and opens the Store either way (a controller without a
+// sealer retries it at its start); a host that wants to
 // fail closed checks ScrubOwed after NewSealed and stops, and one that
 // does not logs it (the node logs one warning).
 func (s *Store) ScrubOwed(ctx context.Context) (bool, error) {
@@ -772,6 +771,8 @@ func init() {
 		return resealTx(ctx, tx, old, next)
 	}
 	sealseam.StoreDropScrubOwed = dropScrubOwed
+	sealseam.StoreOweScrub = func(ctx context.Context, db *sql.DB) error { return oweScrub(ctx, db) }
+	sealseam.StoreSettleScrub = settleScrub
 }
 
 // resealTx is [Reseal]'s transaction on tx, without the commit and the
@@ -812,10 +813,37 @@ func resealTx(ctx context.Context, tx *sql.Tx, old, next Sealer) error {
 	if err := to.writeCanary(ctx, tx); err != nil {
 		return fmt.Errorf("store: Reseal: %w", err)
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO matter_metadata (key, value) VALUES (?, 1)`, metadataKeySealScrubOwed); err != nil {
+	if err := oweScrub(ctx, tx); err != nil {
 		return fmt.Errorf("store: Reseal: %w", err)
 	}
 	return nil
+}
+
+// oweScrub records on q that the file owes a [Scrub]: in the transaction
+// that replaces or deletes a secret, or before the write that does, so a
+// process that ends between the write and the scrub leaves the mark.
+func oweScrub(ctx context.Context, q sqlExecQuerier) error {
+	if _, err := q.ExecContext(ctx, `INSERT OR REPLACE INTO matter_metadata (key, value) VALUES (?, 1)`, metadataKeySealScrubOwed); err != nil {
+		return fmt.Errorf("store: record the owed scrub: %w", err)
+	}
+	return nil
+}
+
+// settleScrub runs the [Scrub] the database owes, if it owes one, and
+// deletes the mark. owed is true when the scrub, or the deletion of its
+// mark, did not finish: err says why, and the scrub stays owed. An error with
+// owed false is a mark that could not be read.
+func settleScrub(ctx context.Context, db *sql.DB) (owed bool, err error) {
+	if owed, err := New(db).ScrubOwed(ctx); err != nil || !owed {
+		return false, err
+	}
+	if err := Scrub(ctx, db); err != nil {
+		return true, err
+	}
+	if err := dropScrubOwed(ctx, db); err != nil {
+		return true, err
+	}
+	return false, nil
 }
 
 // dropScrubOwed deletes the mark of an owed scrub once a [Scrub] finished.
@@ -973,14 +1001,13 @@ func (s *Store) openOneSealed(ctx context.Context, q sqlExecQuerier) error {
 }
 
 // sealTable seals the clear rows of one table: each non-NULL secret column
-// sealed under its row's key columns, and the row marked. It returns how
-// many rows it sealed. The table and the columns are secretTables'.
-func (s *Store) sealTable(ctx context.Context, tx *sql.Tx, t secretColumns) (int, error) {
+// sealed under its row's key columns, and the row marked. The table and the columns are secretTables'.
+func (s *Store) sealTable(ctx context.Context, tx *sql.Tx, t secretColumns) error {
 	table, keys, secrets := t.table, t.keys, t.secrets
 	rows, err := tx.QueryContext(ctx, `SELECT `+strings.Join(keys, ", ")+`, `+strings.Join(secrets, ", ")+ //nolint:gosec // the package's constants
 		` FROM `+table+` WHERE sealed = 0`)
 	if err != nil {
-		return 0, err
+		return err
 	}
 	type row struct {
 		key  []any
@@ -998,12 +1025,12 @@ func (s *Store) sealTable(ctx context.Context, tx *sql.Tx, t secretColumns) (int
 		}
 		if err := rows.Scan(dest...); err != nil {
 			_ = rows.Close()
-			return 0, err
+			return err
 		}
 		plain = append(plain, r)
 	}
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
-		return 0, err
+		return err
 	}
 	set := make([]string, 0, len(secrets)+1)
 	for _, c := range secrets {
@@ -1020,27 +1047,27 @@ func (s *Store) sealTable(ctx context.Context, tx *sql.Tx, t secretColumns) (int
 		for i, c := range secrets {
 			v, err := s.sealColumn(r.vals[i], table, c, r.key...)
 			if err != nil {
-				return 0, err
+				return err
 			}
 			args = append(args, v)
 		}
 		args = append(args, r.key...)
 		if _, err := tx.ExecContext(ctx, update, args...); err != nil {
-			return 0, err
+			return err
 		}
 	}
-	return len(plain), nil
+	return nil
 }
 
 // sealClearICDRows seals the clear ICD registrations: each key opened from
 // the form the store keeps without a sealer (under [SettingICDKey], or 16
 // clear bytes from before v0.12.1) and sealed by the sealer.
-func (s *Store) sealClearICDRows(ctx context.Context, tx *sql.Tx) (int, error) {
+func (s *Store) sealClearICDRows(ctx context.Context, tx *sql.Tx) error {
 	rows, err := tx.QueryContext(ctx, `
 SELECT fabric_index, position, check_in_node_id, monitored_subject, icd_key FROM matter_icd_registrations
 WHERE sealed = 0`)
 	if err != nil {
-		return 0, err
+		return err
 	}
 	type row struct {
 		fabric        datatype.FabricIndex
@@ -1053,17 +1080,17 @@ WHERE sealed = 0`)
 		var r row
 		if err := rows.Scan(&r.fabric, &r.position, &r.node, &r.subject, &r.key); err != nil {
 			_ = rows.Close()
-			return 0, err
+			return err
 		}
 		plain = append(plain, r)
 	}
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
-		return 0, err
+		return err
 	}
 	var aead cipher.AEAD
 	for _, r := range plain {
 		if len(r.node) != 8 || len(r.subject) != 8 {
-			return 0, fmt.Errorf("store: icd registration: node id of %d, subject of %d bytes", len(r.node), len(r.subject))
+			return fmt.Errorf("store: icd registration: node id of %d, subject of %d bytes", len(r.node), len(r.subject))
 		}
 		key := r.key
 		if len(key) != icdKeySize {
@@ -1074,25 +1101,25 @@ WHERE sealed = 0`)
 					if errors.Is(err, ErrNoSealer) {
 						// The key is sealed but this row is not: an edited
 						// file, not a missing sealer.
-						return 0, fmt.Errorf("%w: a clear ICD row under a sealed %s (%v)", ErrUnseal, SettingICDKey, err) //nolint:errorlint // one sentinel, ErrUnseal
+						return fmt.Errorf("%w: a clear ICD row under a sealed %s (%v)", ErrUnseal, SettingICDKey, err) //nolint:errorlint // one sentinel, ErrUnseal
 					}
-					return 0, err
+					return err
 				}
 			}
 			if key, err = openICDKey(aead, key, icdAAD(r.fabric, datatype.NodeID(binary.BigEndian.Uint64(r.node)), binary.BigEndian.Uint64(r.subject))); err != nil {
-				return 0, fmt.Errorf("store: icd registration of fabric %d at %d: %w", r.fabric, r.position, err)
+				return fmt.Errorf("store: icd registration of fabric %d at %d: %w", r.fabric, r.position, err)
 			}
 		}
 		sealed, err := s.sealColumn(key, "matter_icd_registrations", "icd_key", r.fabric, r.node, r.subject)
 		if err != nil {
-			return 0, err
+			return err
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE matter_icd_registrations SET icd_key = ?, sealed = 1 WHERE fabric_index = ? AND position = ?`,
 			sealed, r.fabric, r.position); err != nil {
-			return 0, err
+			return err
 		}
 	}
-	return len(plain), nil
+	return nil
 }
 
 // sealClearSettings seals the clear values of the settings the upgrade
@@ -1100,35 +1127,33 @@ WHERE sealed = 0`)
 // that a store without a sealer wrote stays in clear, and a sealed store
 // refuses to read it ([ErrUnseal]): its owner's upgrade step reads it as a
 // [Setting] and writes it back as the SecretSetting it is.
-func (s *Store) sealClearSettings(ctx context.Context, tx *sql.Tx) (int, error) {
+func (s *Store) sealClearSettings(ctx context.Context, tx *sql.Tx) error {
 	rows, err := tx.QueryContext(ctx, `SELECT key, value FROM matter_settings WHERE sealed = 0`)
 	if err != nil {
-		return 0, err
+		return err
 	}
 	due := map[string]string{}
 	for rows.Next() {
 		var k, v string
 		if err := rows.Scan(&k, &v); err != nil {
 			_ = rows.Close()
-			return 0, err
+			return err
 		}
 		if isLegacySecretSetting(k) {
 			due[k] = v
 		}
 	}
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
-		return 0, err
+		return err
 	}
-	n := 0
 	for key, v := range due {
 		stored, _, err := s.sealSettingValue(key, v)
 		if err != nil {
-			return 0, err
+			return err
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE matter_settings SET value = ?, sealed = 1 WHERE key = ?`, stored, key); err != nil {
-			return 0, err
+			return err
 		}
-		n++
 	}
-	return n, nil
+	return nil
 }

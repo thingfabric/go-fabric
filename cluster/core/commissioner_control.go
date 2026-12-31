@@ -19,6 +19,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 
@@ -410,8 +411,13 @@ func (c *CommissionerControl) approve(ctx context.Context, release context.Cance
 	}
 	done := make(chan decision, 1)
 	go func() {
-		approved, err := c.cfg.Approver.Approve(ctx, request)
-		done <- decision{approved, err}
+		// A panic of the host's Approver approves nothing.
+		d := decision{err: errors.New("core: CommissionerControl: the Approver panicked")}
+		observe.Contain(c.log, "matter.commissioner_control.panic", "approve", func() {
+			approved, err := c.cfg.Approver.Approve(ctx, request)
+			d = decision{approved, err}
+		})
+		done <- d
 	}()
 	status := contract.StatusFailure
 	var d decision
@@ -632,7 +638,9 @@ func (c *CommissionerControl) commission(ctx context.Context, release context.Ca
 	defer c.reset(gen)
 	ctx, cancel := clock.WithTimeout(ctx, c.cfg.Clock, rc.CommissioningTimeout)
 	defer cancel()
-	if err := c.cfg.Commissioner.CommissionNode(ctx, rc); err != nil {
+	err := errors.New("core: CommissionerControl: the Commissioner panicked")
+	observe.Contain(c.log, "matter.commissioner_control.panic", "commission", func() { err = c.cfg.Commissioner.CommissionNode(ctx, rc) })
+	if err != nil {
 		c.log.WarnContext(ctx, "matter.commissioner_control.commission_failed", slog.Uint64("request_id", rc.Request.RequestID), slog.Any("err", err),
 			slog.String("message", "the client's node was not commissioned"))
 		return

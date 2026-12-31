@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/metriclabel"
+	obs "thingfabric.dev/go-fabric/internal/observe"
 )
 
 // Metrics is the port [Config].Metrics takes ([contract.Metrics]): the
@@ -65,7 +66,19 @@ func (n *Node) count(ctx context.Context, name string, attrs ...slog.Attr) {
 // panicRecovered is the hook of the node's own sockets (the client and the
 // group sender): one recovered panic. The hook carries no request: the
 // node's run values.
+//
+//nolint:contextcheck // the run's values by design: the path counted may have no request context to pass
 func (n *Node) panicRecovered() { n.count(n.runValues(), MetricPanicsRecovered) }
+
+// contain runs fn, a step that host code or a peer's message can fail,
+// where the steps after it — a removed fabric's sessions, a rollback's next
+// participant — must run all the same: a panic is logged with its stack
+// under event and counted ([obs.Contain]).
+func (n *Node) contain(event string, fn func()) {
+	if obs.Contain(n.logger, "node.panic", event, fn) {
+		n.panicRecovered()
+	}
+}
 
 // retransmitted is the client exchanges' hook: one retransmission on s,
 // of its session type, under the node's run values (the hook carries no

@@ -11,6 +11,7 @@ import (
 	"slices"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/readpass"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -78,6 +79,15 @@ type primingSource struct {
 // against dispatcher for the subject subCtx carries (fabric, subject,
 // auth mode, fabric filter).
 func (b *Bridge) newPrimingSource(subCtx context.Context, dispatcher im.Dispatcher, req im.SubscribeRequest) *primingSource {
+	if filters := primingDataVersionFilters(subCtx, req.DataVersionFilters); len(filters) > 0 {
+		// A cluster the filters leave out ([primingSource.next]) is not
+		// read either; [Bridge.primingMatches] asks without, as a cluster
+		// the subscriber holds establishes its subscription.
+		subCtx = readpass.WithHeld(subCtx, func(ep datatype.EndpointNumber, cluster datatype.ClusterID, version datatype.DataVersion) bool {
+			cached, ok := im.MatchDataVersionFilter(filters, ep, cluster)
+			return ok && cached == version
+		})
+	}
 	p := b.primingSourceInPathOrder(subCtx, dispatcher, req)
 	// Every status of a concrete path precedes the first value, as in a
 	// read: matter.js ServerSubscription.ts:663-691 at 2fc8945be emits
@@ -757,6 +767,9 @@ func (b *Bridge) sendSubscribeResponse(
 func (b *Bridge) allowedEventPaths(ctx context.Context, dispatcher im.Dispatcher, auth im.EventReadAuthorizer, paths []im.ConcreteEventPath) int {
 	n := 0
 	for _, p := range paths {
+		if ctx.Err() != nil {
+			return n
+		}
 		if eventPathAllowed(ctx, dispatcher, auth, p) {
 			n++
 		}

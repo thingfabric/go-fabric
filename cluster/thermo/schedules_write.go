@@ -534,9 +534,7 @@ func (s *ThermostatServer) commitSchedules(ctx context.Context, staged []tdef.Sc
 	resolveScheduleBuiltIns(s.schedules, list)
 	s.mu.RUnlock()
 	if s.schedulePort != nil {
-		if err := s.changes.CallPort(ctx, func(ctx context.Context) error {
-			return s.schedulePort.CommitSchedules(ctx, deepcopy.Each(list))
-		}); err != nil {
+		if err := s.inCall(ctx, func(ctx context.Context) error { return s.schedulePort.CommitSchedules(ctx, deepcopy.Each(list)) }); err != nil {
 			return err
 		}
 	}

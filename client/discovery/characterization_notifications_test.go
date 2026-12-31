@@ -234,15 +234,20 @@ func TestCharacterization_ConcurrentUse(t *testing.T) {
 			running.Add(-1)
 		})
 		defer stop()
-		name := l.names.Get(chInstA)
-		var wg sync.WaitGroup
+		// Each sender announces an instance of its own, whose records stay
+		// within what one name holds.
+		names := make([]*discovery.Name, senders)
 		for s := range senders {
+			names[s] = l.names.Get(fmt.Sprintf("%016X.%s", s+1, chType))
+		}
+		var wg sync.WaitGroup
+		for s, name := range names {
 			wg.Go(func() {
 				for i := range perSender {
 					k := s*perSender + i + 1
 					l.out <- response(t,
-						fmt.Sprintf("%s 120 SRV 0 0 %d %s", chInstA, k, chHostA),
-						fmt.Sprintf(`%s 120 TXT "D=%d"`, chInstA, k))
+						fmt.Sprintf("%s 120 SRV 0 0 %d %s", name.QName(), k, chHostA),
+						fmt.Sprintf(`%s 120 TXT "D=%d"`, name.QName(), k))
 				}
 			})
 			wg.Go(func() {
@@ -266,8 +271,10 @@ func TestCharacterization_ConcurrentUse(t *testing.T) {
 		if got := calls.Load(); got != senders*perSender {
 			t.Fatalf("%d callbacks for %d packets", got, senders*perSender)
 		}
-		if got := len(name.Records()); got != 2*senders*perSender {
-			t.Fatalf("%d records, want %d", got, 2*senders*perSender)
+		for _, name := range names {
+			if got := len(name.Records()); got != 2*perSender {
+				t.Fatalf("%s has %d records, want %d", name.QName(), got, 2*perSender)
+			}
 		}
 	})
 }

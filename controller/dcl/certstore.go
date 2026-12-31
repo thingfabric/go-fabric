@@ -84,10 +84,18 @@ type CertificateOptions struct {
 	// APIURL, Owner (with Repo and Branch), CertPath or CDSignerCertPath
 	// takes its default.
 	GitHub GitHubConfig
+	// Snapshot are the roots that stand beside the store in
+	// [attestation.Trust], the DCL snapshot's. The store does not answer with
+	// them; it needs to know them to refuse one the production ledger has
+	// withdrawn since the snapshot was taken, which it never fetched itself.
+	// They are compared only with a Client of the ledger they were taken from.
+	Snapshot LedgerSnapshot
 	// UpdateInterval is the refresh period; 0 is [DefaultUpdateInterval],
 	// a negative one refreshes never (updateInterval null).
 	UpdateInterval time.Duration
 	// Store keeps the trust store between runs; nil is a [dcl.MemoryStore].
+	// It belongs to one production ledger: a Client of another one takes a
+	// Store of its own, or it withdraws the roots of the first.
 	Store dcl.Store
 	// CRLStore keeps the revocation lists in use between runs, so that an
 	// older list served after a restart does not undo a revocation the store
@@ -122,6 +130,12 @@ type CertificateMetadata struct {
 	IsProduction  bool              `json:"isProduction"`
 	Kind          Kind              `json:"kind,omitempty"`
 	FetchedAt     time.Time         `json:"fetchedAt"`
+	// WithdrawnAt is when an update found that the production ledger lists the
+	// root no more; the zero time is a certificate that counts. A withdrawn
+	// root is kept and listed by [CertificateStore.Certificates]; no other
+	// method answers with it as a trusted one. It counts again once the ledger
+	// lists it again.
+	WithdrawnAt time.Time `json:"withdrawnAt,omitzero"`
 }
 
 func (m CertificateMetadata) kind() Kind {
@@ -142,6 +156,10 @@ type storedCertificate struct {
 	// sees it listed; until then (an offline store) it keeps its stored
 	// bytes.
 	ProductionLedger bool `json:"productionLedger,omitempty"`
+	// HostAdded marks a production root the host added itself
+	// (AddCertificate), which no ledger withdraws, also after the ledger
+	// listed it. An entry an earlier store wrote does not have it.
+	HostAdded bool `json:"hostAdded,omitempty"`
 }
 
 // storedIndex is the persisted trust store.
@@ -173,6 +191,9 @@ type CertificateStore struct {
 	// DclCertificateService.ts:387): a slot of one, taken by lockFetch, which
 	// a waiter leaves when its context ends.
 	fetching chan struct{}
+	// saving is the slot of one of saveIndex: the state is read and written
+	// within it, so the store ends with the latest one.
+	saving chan struct{}
 
 	revocations *revocationCache
 
@@ -217,7 +238,7 @@ func openCertificateStore(ctx context.Context, opts CertificateOptions, verify c
 	}
 	s := &CertificateStore{
 		opts: opts, clock: opts.Clock, log: opts.Logger, store: opts.Store, index: map[string]storedCertificate{},
-		verifyCDSigner: verify, fetching: make(chan struct{}, 1),
+		verifyCDSigner: verify, fetching: make(chan struct{}, 1), saving: make(chan struct{}, 1),
 	}
 	s.life, s.end = context.WithCancel(context.WithoutCancel(ctx))
 	if s.clock == nil {
@@ -344,8 +365,12 @@ func (s *CertificateStore) AcceptsTestCertificates() bool {
 }
 
 // isRelevant is #isRelevant (DclCertificateService.ts:472-479). The only
-// certificate it can leave out is a test PAA.
+// certificates it can leave out are a test PAA and, unlike there, a withdrawn
+// one.
 func (s *CertificateStore) isRelevant(m CertificateMetadata, considerTest bool) bool {
+	if !m.WithdrawnAt.IsZero() {
+		return false
+	}
 	return m.kind() != KindPAA || m.IsProduction || considerTest
 }
 
@@ -373,9 +398,14 @@ func (s *CertificateStore) lookup(skid string) (storedCertificate, bool) {
 // identifier is skid, test certificates considered — the validator's
 // getCertificate and getCertificateAsDer with considerTestCertificates
 // (DeviceAttestationValidator.ts:370, :404), the self-heal of
-// [CertificateStore.CertificateDER] included.
+// [CertificateStore.CertificateDER] included. A root the production ledger has
+// withdrawn is the answer with the time of it, so that it is refused in another
+// layer too ([attestation.PAA].WithdrawnAt).
 func (s *CertificateStore) PAA(ctx context.Context, skid []byte) (attestation.PAA, bool) {
 	id := hexUpper(skid)
+	if e, ok := s.lookup(id); ok && !e.WithdrawnAt.IsZero() {
+		return attestation.PAA{DER: e.DER, Production: e.IsProduction, FetchedAt: e.FetchedAt, WithdrawnAt: e.WithdrawnAt}, true
+	}
 	ctx, cancel := context.WithTimeout(ctx, attestationLookupTimeout)
 	defer cancel()
 	e, err := s.healed(ctx, id, GetCertificateOptions{TestCertificates: TestCertificatesAccepted})
@@ -602,6 +632,9 @@ func (s *CertificateStore) fetchAndStoreRootCertificateBySkid(ctx context.Contex
 	if i < 0 {
 		return false, nil
 	}
+	if l.production {
+		s.listedAgain(id)
+	}
 	stored := s.fetchAndStoreCertificate(ctx, l, refs[i], scope)
 	s.saveIndex(ctx)
 	return stored, nil
@@ -730,6 +763,10 @@ func (s *CertificateStore) putCDSigner(ctx context.Context, id string, der []byt
 // means the key identifier was known. A CD signer must pass
 // attestation.VerifyCDSignerCertificate or be the Matter test one, as every
 // signature it makes is believed.
+//
+// A production root added here is the host's: the production ledger does not
+// withdraw it. One the ledger has withdrawn is not known in this sense and
+// takes the place of the withdrawn one.
 func (s *CertificateStore) AddCertificate(ctx context.Context, der []byte, kind Kind, production bool) (bool, error) {
 	c, err := parseTrustStoreCertificate(der, kind)
 	if err != nil {
@@ -745,8 +782,18 @@ func (s *CertificateStore) AddCertificate(ctx context.Context, der []byte, kind 
 	// writer stores in between makes this add report false, not true over
 	// a store that kept the other.
 	s.mu.Lock()
-	_, exists := s.index[id]
+	existing, exists := s.index[id]
+	hostRoot := production && kind == KindPAA
+	if hostRoot && exists && !existing.WithdrawnAt.IsZero() {
+		delete(s.index, id)
+		exists = false
+	}
 	added := !exists && s.storeCertificateLocked(id, der, metadataOf(c, kind, production), false)
+	if added && hostRoot {
+		e := s.index[id]
+		e.HostAdded = true
+		s.index[id] = e
+	}
 	s.mu.Unlock()
 	if !added {
 		return false, nil
@@ -814,11 +861,23 @@ func (s *CertificateStore) loadIndex(ctx context.Context) error {
 }
 
 // saveIndex is #saveIndex (DclCertificateService.ts:1270-1279); a failure is
-// logged.
+// logged. One save runs at a time, each of the state at its start; one that
+// waits for another ends with ctx, as a save that failed.
 func (s *CertificateStore) saveIndex(ctx context.Context) {
 	if s.isClosed() {
 		return
 	}
+	select {
+	case s.saving <- struct{}{}: // free, whatever ctx says
+	default:
+		select {
+		case s.saving <- struct{}{}:
+		case <-ctx.Done():
+			s.log.WarnContext(ctx, "dcl.certificates.save_failed", slog.Any("err", ctx.Err()))
+			return
+		}
+	}
+	defer func() { <-s.saving }()
 	s.mu.Lock()
 	idx := storedIndex{Certificates: make([]storedCertificate, 0, len(s.index))}
 	for _, k := range slices.Sorted(maps.Keys(s.index)) {
@@ -846,7 +905,8 @@ func (s *CertificateStore) saveIndex(ctx context.Context) {
 // (DclCertificateService.ts:1563-1566, :1574 at 2fc8945be); the promotion
 // and this rule are a row of the Ahead of matter.js register. fromLedger
 // says the bytes are the production ledger's answer
-// (storedCertificate.ProductionLedger).
+// (storedCertificate.ProductionLedger). Whether the entry is withdrawn, and
+// whether the host added it, stays: judgeRoots and AddCertificate decide that.
 func (s *CertificateStore) storeCertificate(id string, der []byte, m CertificateMetadata, fromLedger bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -867,13 +927,17 @@ func (s *CertificateStore) storeCertificateLocked(id string, der []byte, m Certi
 			m.FetchedAt = s.clock.Now().UTC().Truncate(time.Millisecond)
 		}
 	}
-	s.index[id] = storedCertificate{CertificateMetadata: m, DER: bytes.Clone(der), ProductionLedger: fromLedger && m.IsProduction}
+	m.WithdrawnAt = existing.WithdrawnAt
+	s.index[id] = storedCertificate{
+		CertificateMetadata: m, DER: bytes.Clone(der), ProductionLedger: fromLedger && m.IsProduction, HostAdded: existing.HostAdded,
+	}
 	return true
 }
 
 // Update fetches the ledger's roots (and, with the options, the test ledger's
 // and GitHub's) — update (DclCertificateService.ts:1175-1195); force fetches
-// those the store holds as well. One update runs at a time: a call while one
+// those the store holds as well. A root the production ledger lists no more is
+// withdrawn ([CertificateMetadata].WithdrawnAt). One update runs at a time: a call while one
 // runs waits for it and returns its result, whatever either's force; an offline
 // or closed store does nothing. A failed update is logged and returned. One the
 // end of ctx cuts short saves what it fetched and returns ctx's error; one
@@ -1045,6 +1109,9 @@ func (u *certificateUpdate) fetchLedger(ctx context.Context, l ledger) error {
 		return err
 	}
 	u.s.log.DebugContext(ctx, "dcl.certificates.roots", slog.Bool("production", l.production), slog.Int("count", len(refs)))
+	if l.production {
+		u.s.judgeRoots(ctx, refs)
+	}
 	if len(refs) > maxRootsPerUpdate {
 		u.s.log.WarnContext(ctx, "dcl.certificates.too_many_roots", slog.Bool("production", l.production), slog.Int("count", len(refs)),
 			slog.Int("max", maxRootsPerUpdate))

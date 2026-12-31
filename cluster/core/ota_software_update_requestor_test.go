@@ -186,6 +186,8 @@ type fakeProvider struct {
 	// transfer n before its exchange fails with a transport error (0: no cut).
 	cutAfter func(n int) int
 	image    []byte
+	// beforeSend, when set, runs before the provider sends each BDX message.
+	beforeSend func()
 	// bdxFail, when set, answers each ReceiveInit with this BDX status.
 	bdxFail     bdx.StatusCode
 	transfers   int
@@ -257,9 +259,14 @@ func (p *fakeProvider) Invoke(_ context.Context, endpoint datatype.EndpointNumbe
 // pipe is an in-memory exchange.
 type pipe struct {
 	in, out chan bdx.Message
+	// beforeSend, when set, runs before each message is sent.
+	beforeSend func()
 }
 
 func (p *pipe) Send(_ context.Context, proto uint16, op uint8, payload []byte) error {
+	if p.beforeSend != nil {
+		p.beforeSend()
+	}
 	p.out <- bdx.Message{ProtocolID: proto, Opcode: op, Payload: slices.Clone(payload)}
 	return nil
 }
@@ -278,8 +285,8 @@ func (p *pipe) Close() error        { return nil }
 func (p *fakeProvider) OpenExchange(context.Context) (bdx.Exchange, error) {
 	a2b, b2a := make(chan bdx.Message, 64), make(chan bdx.Message, 64)
 	req := &pipe{in: b2a, out: a2b}
-	prov := &pipe{in: a2b, out: b2a}
 	p.mu.Lock()
+	prov := &pipe{in: a2b, out: b2a, beforeSend: p.beforeSend}
 	p.transfers++
 	image, fail := p.image, p.bdxFail
 	var openErr error
@@ -1012,6 +1019,52 @@ func TestOTARequestor_ApplyActions(t *testing.T) {
 		h2.r.performUpdateQuery(context.Background())
 		if _, err := os.Stat(h2.r.downloadPath()); !os.IsNotExist(err) || len(h2.applier.applied) != 0 || h2.r.inProgress != nil {
 			t.Fatal("Discontinue")
+		}
+	})
+}
+
+// TestOTARequestor_AwaitNextActionEnds: a provider that answers every
+// ApplyUpdateRequest with AwaitNextAction holds the update for 24 h in all. The
+// image is dropped then, the state is Idle with reason Failure, and the next
+// query goes to the other provider.
+func TestOTARequestor_AwaitNextActionEnds(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		h := newOtaHarness(t, nil)
+		h.addActive(t)
+		asked := 0
+		h.provider.apply = func(int) provdef.ApplyUpdateResponse {
+			asked++
+			return provdef.ApplyUpdateResponse{Action: provdef.ApplyUpdateActionAwaitNextAction, DelayedActionTime: 12 * 3600}
+		}
+		first := *h.r.chooseUpdateProvider()
+		other := first
+		other.FabricIndex++
+		h.r.active = append(h.r.active, activeProvider{Location: other})
+		done := make(chan struct{})
+		go func() {
+			h.r.performUpdateQuery(context.Background())
+			close(done)
+		}()
+		for range 2 {
+			synctest.Wait()
+			h.clock.advance(12 * time.Hour)
+		}
+		synctest.Wait()
+		select {
+		case <-done:
+		default:
+			t.Fatal("the requestor still waits for the provider after 24 h")
+		}
+		tr := h.events.transitions()
+		if l := tr[len(tr)-1]; asked != 3 || l.NewState != otadef.UpdateStateIdle || l.Reason != otadef.ChangeReasonFailure || len(h.applier.applied) != 0 {
+			t.Errorf("asked %d times, last transition %+v, applied %v; want 3, Idle with Failure and none", asked, l, h.applier.applied)
+		}
+		if _, err := os.Stat(h.r.downloadPath()); !os.IsNotExist(err) {
+			t.Errorf("the image is still there: %v", err)
+		}
+		if next := h.r.chooseUpdateProvider(); next == nil || *next != other {
+			t.Errorf("the next query asks %+v, want the other provider %+v", next, other)
 		}
 	})
 }

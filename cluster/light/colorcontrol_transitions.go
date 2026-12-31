@@ -249,15 +249,17 @@ func (s *ColorControlServer) queue(call func()) {
 	s.changes.Locked(&s.mu).Then(call)
 }
 
-// command takes the turn of a command. The returned function gives it back and
-// then tells what the command changed, and what the host reported meanwhile.
-func (s *ColorControlServer) command() (done func()) {
-	s.cmd.Lock()
+// command takes the turn of a command, waiting until ctx ends at most. done gives it
+// back and then tells what the command changed, and what the host reported meanwhile.
+func (s *ColorControlServer) command(ctx context.Context) (done func(), err error) {
+	if err := s.cmd.LockContext(ctx); err != nil {
+		return nil, fmt.Errorf("light: waiting for the running command: %w", err)
+	}
 	resume := s.changes.PauseChanges()
 	return func() {
 		s.cmd.Unlock()
 		resume()
-	}
+	}, nil
 }
 
 // tellingClock is the engine's clock: once a step has let go of the engine, what
@@ -330,8 +332,12 @@ func (s *ColorControlServer) describeSelfReported() []datatype.AttributeID {
 // [Symbol.asyncDispose]), and a report a quieter holds back is dropped
 // with its timer, so no timer of the server outlives it, as LevelControl's
 // MatterClose drops its own. The quieters stay usable.
+//
+// It waits for a running step or command, which may wait for the host, until
+// ctx ends at most. It then returns ctx's error, and the transition stops with
+// that operation's end.
 func (s *ColorControlServer) MatterClose(ctx context.Context) error {
-	s.engine.Close()
+	err := s.engine.Close(ctx)
 	stop := func() {
 		for _, q := range s.quiet {
 			q.Stop()
@@ -343,6 +349,9 @@ func (s *ColorControlServer) MatterClose(ctx context.Context) error {
 	st := s.changes.Lock(&s.mu)
 	st.Then(stop)
 	st.Unlock()
+	if err != nil {
+		return fmt.Errorf("light: close behind a running operation: %w", err)
+	}
 	return nil
 }
 
@@ -549,7 +558,11 @@ func (s *ColorControlServer) CallLevelPort(ctx context.Context, call func(ctx co
 // a level in between linearly; the value applies at once. It implements
 // levelcontrol.ColorTemperatureCoupling.
 func (s *ColorControlServer) SyncColorTemperatureWithLevel(ctx context.Context, level uint8) error {
-	defer s.command()()
+	done, err := s.command(ctx)
+	if err != nil {
+		return err
+	}
+	defer done()
 	if st := s.state(); st.mode != ColorModeColorTemperature && st.enhancedMode != ColorModeColorTemperature {
 		return nil
 	}

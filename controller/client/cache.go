@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/ordered"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -218,7 +219,7 @@ type persister struct {
 
 	// mu guards dirty, stopped and timer.
 	mu      sync.Mutex
-	dirty   []*cache
+	dirty   ordered.Map[*cache, struct{}]
 	timer   clock.Timer
 	stopped bool
 	// flushing: a flush waits for its writes. What gets dirty meanwhile is
@@ -332,9 +333,7 @@ func (c *cache) encode(keys []datatype.AttributeID) (map[datatype.AttributeID][]
 func (p *persister) markDirty(c *cache) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if !slices.Contains(p.dirty, c) {
-		p.dirty = append(p.dirty, c)
-	}
+	p.dirty.Set(c, struct{}{})
 	if p.timer == nil && !p.stopped && !p.flushing {
 		p.armLocked()
 	}
@@ -374,7 +373,7 @@ func (p *persister) flush() {
 		more, p.again = p.again, false
 		if !more {
 			p.flushing = false
-			if len(p.dirty) > 0 && p.timer == nil && !p.stopped && p.interval > 0 {
+			if p.dirty.Len() > 0 && p.timer == nil && !p.stopped && p.interval > 0 {
 				p.armLocked()
 			}
 		}
@@ -391,8 +390,8 @@ func (p *persister) addFlush() {
 	p.image.Lock()
 	defer p.image.Unlock()
 	p.mu.Lock()
-	snapshot := p.dirty
-	p.dirty = nil
+	snapshot := slices.Collect(p.dirty.Keys())
+	p.dirty.Clear()
 	// A direct flush takes the armed timer's work: the timer stops, so no
 	// second timer is armed next to it.
 	if p.timer != nil {
@@ -442,7 +441,7 @@ func (p *persister) writeFlush(io context.Context, j flushJob) error {
 func (p *persister) remove(c *cache) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.dirty = slices.DeleteFunc(p.dirty, func(x *cache) bool { return x == c })
+	p.dirty.Delete(c)
 }
 
 // stop halts the timer, flushes what is dirty and waits within ctx for the
@@ -474,7 +473,7 @@ func (p *persister) restart() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.stopped = false
-	if len(p.dirty) > 0 && p.timer == nil && p.interval > 0 {
+	if p.dirty.Len() > 0 && p.timer == nil && p.interval > 0 {
 		p.armLocked()
 	}
 }

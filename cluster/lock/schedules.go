@@ -248,18 +248,22 @@ func changeSchedules[Q any](ctx context.Context, s *DoorLockServer, fields any, 
 	if err != nil {
 		return nil, err
 	}
-	s.op.Lock()
+	if err := s.enter(ctx); err != nil {
+		return nil, err
+	}
 	defer s.op.Unlock()
 	return nil, s.commit(ctx, func() error { return change(req) })
 }
 
 // readSchedules runs a Get command: read, under op and mu.
-func readSchedules[Q, A any](s *DoorLockServer, fields any, read func(req Q) A) (any, error) {
+func readSchedules[Q, A any](ctx context.Context, s *DoorLockServer, fields any, read func(req Q) A) (any, error) {
 	req, err := requestAs[Q](fields)
 	if err != nil {
 		return nil, err
 	}
-	s.op.Lock()
+	if err := s.enter(ctx); err != nil {
+		return nil, err
+	}
 	defer s.op.Unlock()
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -278,8 +282,8 @@ func (s *DoorLockServer) handleSetWeekDaySchedule(ctx context.Context, fields an
 	})
 }
 
-func (s *DoorLockServer) handleGetWeekDaySchedule(_ context.Context, fields any) (any, error) {
-	return readSchedules(s, fields, func(req lockdef.GetWeekDayScheduleRequest) lockdef.GetWeekDayScheduleResponse {
+func (s *DoorLockServer) handleGetWeekDaySchedule(ctx context.Context, fields any) (any, error) {
+	return readSchedules(ctx, s, fields, func(req lockdef.GetWeekDayScheduleRequest) lockdef.GetWeekDayScheduleResponse {
 		w, status := weekDays.findLocked(s, scheduleSlot{req.UserIndex, req.WeekDayIndex})
 		resp := lockdef.GetWeekDayScheduleResponse{Status: status, WeekDayIndex: req.WeekDayIndex, UserIndex: req.UserIndex}
 		if status == contract.StatusSuccess {
@@ -306,8 +310,8 @@ func (s *DoorLockServer) handleSetYearDaySchedule(ctx context.Context, fields an
 	})
 }
 
-func (s *DoorLockServer) handleGetYearDaySchedule(_ context.Context, fields any) (any, error) {
-	return readSchedules(s, fields, func(req lockdef.GetYearDayScheduleRequest) lockdef.GetYearDayScheduleResponse {
+func (s *DoorLockServer) handleGetYearDaySchedule(ctx context.Context, fields any) (any, error) {
+	return readSchedules(ctx, s, fields, func(req lockdef.GetYearDayScheduleRequest) lockdef.GetYearDayScheduleResponse {
 		y, status := yearDays.findLocked(s, scheduleSlot{req.UserIndex, req.YearDayIndex})
 		resp := lockdef.GetYearDayScheduleResponse{Status: status, YearDayIndex: req.YearDayIndex, UserIndex: req.UserIndex}
 		if status == contract.StatusSuccess {
@@ -333,8 +337,8 @@ func (s *DoorLockServer) handleSetHolidaySchedule(ctx context.Context, fields an
 	})
 }
 
-func (s *DoorLockServer) handleGetHolidaySchedule(_ context.Context, fields any) (any, error) {
-	return readSchedules(s, fields, func(req lockdef.GetHolidayScheduleRequest) lockdef.GetHolidayScheduleResponse {
+func (s *DoorLockServer) handleGetHolidaySchedule(ctx context.Context, fields any) (any, error) {
+	return readSchedules(ctx, s, fields, func(req lockdef.GetHolidayScheduleRequest) lockdef.GetHolidayScheduleResponse {
 		h, status := holidays.findLocked(s, scheduleSlot{index: req.HolidayIndex})
 		resp := lockdef.GetHolidayScheduleResponse{Status: status, HolidayIndex: req.HolidayIndex}
 		if status == contract.StatusSuccess {

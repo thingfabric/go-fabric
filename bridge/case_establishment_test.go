@@ -326,7 +326,7 @@ func TestCASEResumeGiveUpClosesByEntryOnly(t *testing.T) {
 			rec := &completions{}
 			setResumeCompletion(t, rr, rec)
 			key := HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: 0x0400}
-			rr.r.b.markSigma1Replied(key, [32]byte{1})
+			rr.r.b.markSigma1Replied(key, markOfHash([32]byte{1}))
 			if err := rr.p.send(mrp.SCOpcodeSigma1, 0x0400, sigma1, nil); err != nil {
 				t.Fatal(err)
 			}
@@ -350,7 +350,7 @@ func TestCASEResumeGiveUpClosesByEntryOnly(t *testing.T) {
 				setResumeCompletion(t, rr, rec)
 				key := HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: 0x0400}
 				if over {
-					rr.r.b.markSigma1Replied(key, [32]byte{1})
+					rr.r.b.markSigma1Replied(key, markOfHash([32]byte{1}))
 				}
 				a, _ := rr.r.b.resolveCaseHandler(key).(*CaseAdapter)
 				a.setOnEstablished(func(sigma.Established) error {

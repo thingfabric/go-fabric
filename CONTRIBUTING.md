@@ -146,8 +146,19 @@ release workflow refuses a tag without its CHANGELOG section, and a tag
 whose commit is not on `main` or has no run of the `ci` workflow in which
 every required check `ci.yml` defines passed (`script/release-provenance.sh`;
 the required checks are `script/requiredchecks/required.txt`); a tag
-pushed while that run is still going waits for it, up to an hour. A
-release pull request that changes documentation only (or is in release
+pushed while that run is still going waits for it, up to an hour. The module
+proxy can serve a version as soon as its tag is pushed, before the workflow
+has judged it, so make the tag locally and check it before the push:
+
+```sh
+git fetch origin main
+git tag -a vx.y.z <commit>
+GITHUB_REPOSITORY=thingfabric/go-fabric script/release-provenance.sh vx.y.z
+script/release-notes.sh vx.y.z "$(mktemp)"
+git push origin vx.y.z
+```
+
+A release pull request that changes documentation only (or is in release
 shape) takes the `long`
 family group (TC-DGGEN-2.1, 3 h 10 min of literal waits) from a nightly or
 dispatched `chip-tool` run on its base commit, or on an older commit on

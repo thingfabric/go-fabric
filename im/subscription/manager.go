@@ -785,7 +785,8 @@ func (m *Manager) CloseFabric(fabricIndex datatype.FabricIndex) {
 // the report's last message or the wait for that answer gave up — or the
 // subscription closed or ctx ended, and then reports what arrived after
 // that report drained the queues. The flush so lasts as long as that
-// wait, within ctx. A priming subscription owes nothing yet. Without a
+// wait, within ctx: a caller that must go on whatever the peer does bounds
+// ctx, as the bridge does for a fabric's removal. A priming subscription owes nothing yet. Without a
 // [ReportSender] nothing is drained or sent.
 //
 // Unlike matter.js, whose subscription is marked closed before its flush
@@ -854,39 +855,41 @@ func (m *Manager) flush(ctx context.Context, covers func(fabric datatype.FabricI
 		if !covers(sub.FabricIndex, sub.CurrentSessionID()) || sub.IsClosed() || sub.isPriming() {
 			continue
 		}
-		failed := sub.failedRequeueCount()
-		claimed, waited := m.claimReport(ctx, sub)
-		if !claimed {
-			continue
-		}
-		if waited && sub.failedRequeueCount() != failed {
-			// The report the flush waited for failed: nothing more is
-			// sent, as matter.js returns from a closed subscription's
-			// failed update without a further report
-			// (packages/node/src/node/server/ServerSubscription.ts:564-567
-			// at 2fc8945be; its #flush, :773-783, from #cancel only, :863,
-			// only notes the next update while one is in flight,
-			// :525-528).
-			sub.endReport()
-			continue
-		}
-		work, due := sub.drainDue(now, m.eventSourceOf(), true)
-		if !due {
-			sub.endReport()
-			continue
-		}
-		events, dirty, links := work.events, work.paths, work.links
-		wg.Add(1)
-		m.inflight.Enter(inflight.SubscriptionPending)
-		go func() {
-			defer wg.Done()
-			defer m.inflight.Leave(inflight.SubscriptionPending)
-			defer sub.endReport()
-			defer m.recoverReport(sub)
-			send(ctx, sub, Report{Events: events, Paths: dirty, Flush: true, Links: links})
-		}()
+		// Each subscription on a goroutine of its own, its wait for a
+		// report in flight included: a peer that leaves its report
+		// unanswered delays no other's flush.
+		wg.Go(func() { m.flushOne(ctx, sub, now, send) })
 	}
 	wg.Wait()
+}
+
+// flushOne is [Manager.flush] for sub: it takes the reporting flag, once a
+// report in flight ended, and sends what sub owes then.
+func (m *Manager) flushOne(ctx context.Context, sub *Subscription, now time.Time, send ReportSender) {
+	failed := sub.failedRequeueCount()
+	claimed, waited := m.claimReport(ctx, sub)
+	if !claimed {
+		return
+	}
+	defer sub.endReport()
+	defer m.recoverReport(sub)
+	if waited && sub.failedRequeueCount() != failed {
+		// The report the flush waited for failed: nothing more is
+		// sent, as matter.js returns from a closed subscription's
+		// failed update without a further report
+		// (packages/node/src/node/server/ServerSubscription.ts:564-567, #isTerminated
+		// at 2fc8945be; its #flush, :773-783, from #cancel only, :863, #cancel,
+		// only notes the next update while one is in flight,
+		// :525-528, #triggerSendUpdate).
+		return
+	}
+	work, due := sub.drainDue(now, m.eventSourceOf(), true)
+	if !due {
+		return
+	}
+	m.inflight.Enter(inflight.SubscriptionPending)
+	defer m.inflight.Leave(inflight.SubscriptionPending)
+	send(ctx, sub, Report{Events: work.events, Paths: work.paths, Flush: true, Links: work.links})
 }
 
 // claimReport takes sub's reporting flag for a flush. A report the

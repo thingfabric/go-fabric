@@ -56,6 +56,23 @@ func TestVendors(t *testing.T) {
 	}
 }
 
+// TestVendorLandingPageIsAWebURL: a landing page that is no http or https URL
+// is cleared, in the vendor list and in the seed.
+func TestVendorLandingPageIsAWebURL(t *testing.T) {
+	t.Parallel()
+	s, err := snapshot.Load(fstest.MapFS{snapshot.VendorsFile: {Data: []byte(`{"expectedCount":1,"entries":[
+		{"vendorId":7,"vendorName":"Seven","vendorLandingPageURL":"javascript:alert(1)","kind":"production"}]}`)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v, ok := s.Vendor(7); !ok || v.VendorLandingPageURL != "" {
+		t.Errorf("vendor 7: %+v (%v), want no landing page", v, ok)
+	}
+	if v := s.VendorSeed().Vendors[0]; v.VendorLandingPageURL != "" {
+		t.Errorf("the seed: %+v, want no landing page", v)
+	}
+}
+
 // TestVendorSeed: the embedded vendor list is a seed of
 // dcl.VendorInfoService — its own records only, the static vendors left
 // to the service, its expected count the file's; a service seeded with it

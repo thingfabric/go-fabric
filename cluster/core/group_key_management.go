@@ -24,6 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/keysetrule"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
@@ -578,7 +579,7 @@ func (g *GroupKeyManagement) armRetryLocked() {
 	}
 	g.retrySeq++
 	seq := g.retrySeq
-	g.retryTimer = g.clk.AfterFunc(g.retryDelay, func() { g.retryStale(seq) })
+	g.retryTimer = g.clk.AfterFunc(g.retryDelay, observe.Contained(nil, "matter.groupkeys.panic", "reload", func() { g.retryStale(seq) }))
 }
 
 // stopRetryLocked disarms the retry and resets its backoff; a callback of

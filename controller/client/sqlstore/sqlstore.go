@@ -102,7 +102,8 @@ func sealAAD(nodeID string, ep datatype.EndpointNumber, cluster datatype.Cluster
 // that were secret at v3 ([legacySecretEntries]) it finds in clear — a
 // registry a store without a sealer wrote — and writes
 // the canary, in one transaction that also records that a scrub of the
-// file is owed when it sealed a value; a failure leaves the registry as it
+// file is owed — also when no value was in clear, because the free pages may
+// hold those of a node forgotten before; a failure leaves the registry as it
 // was. While a scrub is owed NewSealed rewrites the file and empties the
 // -wal ([store.Scrub]), so the clear values do not stay behind in free
 // pages, and then deletes the record. A scrub that does not finish (a full
@@ -250,7 +251,7 @@ func (s *Store) moveSealedV3(ctx context.Context) error {
 // holds the write lock first: the canary read again (marked reports one a
 // concurrent NewSealed wrote meanwhile, and nothing is written), the key
 // check on one sealed value, every clear secret value sealed and the
-// canary written, with the scrub owed recorded when it sealed a value. It
+// canary written, with the scrub owed recorded. It
 // returns how many values it sealed.
 func (s *Store) sealUnmarked(ctx context.Context) (marked bool, sealed int, err error) {
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -309,10 +310,11 @@ func (s *Store) sealUnmarked(ctx context.Context) (marked bool, sealed int, err 
 	if err := writeCanary(ctx, tx, s.sealer); err != nil {
 		return false, 0, fmt.Errorf("sqlstore: seal: %w", err)
 	}
-	if len(plain) > 0 {
-		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO matter_client_metadata (key, value) VALUES (?, 1)`, metadataKeySealScrubOwed); err != nil {
-			return false, 0, fmt.Errorf("sqlstore: seal: %w", err)
-		}
+	// Owed whether or not a value was in clear: a node forgotten before the
+	// first sealing left its clear bytes in the free pages, and no row tells
+	// of them (as store's sealUnmarked).
+	if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO matter_client_metadata (key, value) VALUES (?, 1)`, metadataKeySealScrubOwed); err != nil {
+		return false, 0, fmt.Errorf("sqlstore: seal: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
 		return false, 0, fmt.Errorf("sqlstore: seal: %w", err)

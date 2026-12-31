@@ -223,7 +223,7 @@ func TestDclCrlAuthenticationCRLTimes(t *testing.T) {
 			t.Parallel()
 			d := newDclCrlDates(t)
 			malformed := tc.options(dclCrlTime{raw: tc.text + "+"})
-			if _, err := parseCRL(d.crl(t, malformed), nil); err == nil || !strings.Contains(err.Error(), "is no time") {
+			if _, err := readCRL(d.crl(t, malformed), nil); err == nil || !strings.Contains(err.Error(), "is no time") {
 				t.Fatalf("err = %v, want the time refused", err)
 			}
 			// The point is ignored, not asked again: another download ends the

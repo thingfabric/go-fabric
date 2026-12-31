@@ -16,7 +16,7 @@ import "time"
 // or not — is kept like every report.
 type Startup struct {
 	// Trigger is [TriggerStart] or [TriggerSelfTest].
-	Trigger string `json:"trigger"`
+	Trigger string `json:"trigger" public:"keep"`
 	// Store is the database the role opened, nil before it was reached.
 	Store *StartStore `json:"store,omitempty"`
 	// Listen is the operational socket, nil before it was bound.
@@ -27,9 +27,10 @@ type Startup struct {
 	// Fabrics is the device side's load of its stored fabrics.
 	Fabrics *StartFabrics `json:"fabrics,omitempty"`
 	// Attestation is the device side's attestation material:
-	// [AttestationConfigured], [AttestationTestChain] or
-	// [AttestationInvalid]; "" on the controller.
-	Attestation string `json:"attestation,omitempty"`
+	// [AttestationConfigured], [AttestationTestChain],
+	// [AttestationFromProvider] or [AttestationInvalid]; "" on the
+	// controller.
+	Attestation string `json:"attestation,omitempty" public:"keep"`
 	// Clock is the clock check against the floor.
 	Clock *StartClock `json:"clock,omitempty"`
 }
@@ -45,11 +46,18 @@ const (
 
 // The attestation material a node started with.
 const (
-	// AttestationConfigured: the configured files loaded.
+	// AttestationConfigured: the chain and the Certification Declaration
+	// are the host's, loaded from files or given in memory.
 	AttestationConfigured = "configured"
-	// AttestationTestChain: no files were configured; the node attests
-	// with the CSA test chain.
+	// AttestationTestChain: the host gave no chain or no Certification
+	// Declaration; the node attests with the CSA test material in its
+	// place.
 	AttestationTestChain = "test-chain"
+	// AttestationFromProvider: a provider of the host's supplies the
+	// material when a commissioner first asks, so the report cannot say
+	// what it is. A provider that leaves the chain or the Certification
+	// Declaration to the CSA test material is logged then.
+	AttestationFromProvider = "provider"
 	// AttestationInvalid: the configured files did not load, and
 	// commissioning is blocked.
 	AttestationInvalid = "invalid"
@@ -61,25 +69,25 @@ type StartStore struct {
 	// controller's OpenDB is the host's and not known); "" for a handle
 	// the host supplied. The public variant replaces it with a token that
 	// keeps whether it is absolute and its extension.
-	Path string `json:"path,omitempty"`
+	Path string `json:"path,omitempty" public:"path"`
 	// SchemaVersion is the schema version this release writes
 	// (store.SchemaVersion).
-	SchemaVersion int `json:"schema_version,omitempty"`
+	SchemaVersion int `json:"schema_version,omitempty" public:"keep"`
 	// LockedBy is the process id of the instance lock's holder when the
 	// open was refused for it; the public variant drops it.
-	LockedBy int `json:"locked_by,omitempty"`
+	LockedBy int `json:"locked_by,omitempty" public:"pid"`
 }
 
 // StartListen is the operational UDP socket.
 type StartListen struct {
 	// Configured is the listen address the host configured, "" for the
 	// default.
-	Configured string `json:"configured,omitempty"`
+	Configured string `json:"configured,omitempty" public:"listen"`
 	// Bound is the address the socket was bound to.
-	Bound string `json:"bound,omitempty"`
+	Bound string `json:"bound,omitempty" public:"listen"`
 	// Network is "udp" (an IPv6 socket that takes IPv4 when the host
 	// allows dual stack) or "udp4".
-	Network string `json:"network,omitempty"`
+	Network string `json:"network,omitempty" public:"keep"`
 	// V6Only is the host's default for an IPv6 socket
 	// (net.ipv6.bindv6only on Linux), nil where it is not read: true means
 	// IPv4 does not reach the one socket.
@@ -92,7 +100,7 @@ type StartMDNS struct {
 	IPv4 bool `json:"ipv4"`
 	IPv6 bool `json:"ipv6"`
 	// BindError is why neither family's socket opened.
-	BindError string `json:"bind_error,omitempty"`
+	BindError string `json:"bind_error,omitempty" public:"text"`
 	// NoInterface reports that no multicast interface was up at start.
 	NoInterface bool `json:"no_interface,omitempty"`
 	// Joins are the per-interface group joins, read from the responder's
@@ -103,7 +111,7 @@ type StartMDNS struct {
 	Joins []StartJoin `json:"joins,omitempty"`
 	// PublishError is why the start's publication failed, "" when it
 	// went out.
-	PublishError string `json:"publish_error,omitempty"`
+	PublishError string `json:"publish_error,omitempty" public:"text"`
 	// Sends are the announcements while the start is recorded, the last
 	// per interface, with their reach ("all", "some", "failed", "none"),
 	// from an mdns.Responder's observer.
@@ -112,36 +120,36 @@ type StartMDNS struct {
 
 // StartJoin is one interface's multicast group join.
 type StartJoin struct {
-	Interface string `json:"interface"`
+	Interface string `json:"interface" public:"iface"`
 	// Family is "ipv4" or "ipv6".
-	Family string `json:"family"`
+	Family string `json:"family" public:"keep"`
 	// Group is the multicast group, "" for the mDNS groups.
-	Group string `json:"group,omitempty"`
+	Group string `json:"group,omitempty" public:"group"`
 	OK    bool   `json:"ok"`
 	// Error is the refusal, with its errno.
-	Error string `json:"error,omitempty"`
+	Error string `json:"error,omitempty" public:"text"`
 }
 
 // StartSend is one announcement's reach on an interface.
 type StartSend struct {
-	Interface string    `json:"interface"`
-	Reach     SendReach `json:"reach"`
+	Interface string    `json:"interface" public:"iface"`
+	Reach     SendReach `json:"reach" public:"keep"`
 }
 
 // StartFabrics is the device side's load of the stored fabrics.
 type StartFabrics struct {
-	Stored int `json:"stored"`
-	Loaded int `json:"loaded"`
+	Stored int `json:"stored" public:"keep"`
+	Loaded int `json:"loaded" public:"keep"`
 	// ListError is why the stored fabrics could not be listed.
-	ListError string `json:"list_error,omitempty"`
+	ListError string `json:"list_error,omitempty" public:"text"`
 	// Failed are the fabrics whose CASE identity did not load.
 	Failed []StartFabricFailure `json:"failed,omitempty"`
 }
 
 // StartFabricFailure is one fabric that did not load.
 type StartFabricFailure struct {
-	Index uint8  `json:"index"`
-	Error string `json:"error"`
+	Index uint8  `json:"index" public:"keep"`
+	Error string `json:"error" public:"text"`
 }
 
 // StartClock is the clock check: the host's time against a floor no
@@ -153,7 +161,7 @@ type StartClock struct {
 	Floor time.Time `json:"floor"`
 	// Source names the floor's origin: [FloorRelease], [FloorBuild] or
 	// [FloorLastKnownGood].
-	Source string `json:"source"`
+	Source string `json:"source" public:"keep"`
 }
 
 // The origins of a clock floor.

@@ -241,7 +241,9 @@ type Name struct {
 	qname string
 	names *Names
 
-	records       *omap[string, *Record]
+	records *omap[string, *Record]
+	// held is how many records of each type there are.
+	held          map[mdns.DNSType]int
 	changes       *omap[string, pendingChange]
 	notified      bool
 	maybeDeleting bool
@@ -261,6 +263,7 @@ func newName(qname string, names *Names) *Name {
 		qname:   qname,
 		names:   names,
 		records: newOmap[string, *Record](),
+		held:    make(map[mdns.DNSType]int),
 		changes: newOmap[string, pendingChange](),
 	}
 }
@@ -414,7 +417,7 @@ func (n *Name) installRecord(rec *Record, sourceIntf string, at time.Time) bool 
 	if rec.Type == mdns.DNSTypeSRV && !isAvailableService(rec.SRV) {
 		if !n.unavailableServiceReported {
 			n.unavailableServiceReported = true
-			n.names.logger.Info("matter.discovery.srv_unavailable",
+			n.names.logPerPacket(n.names.logger.Info, "matter.discovery.srv_unavailable",
 				slog.String("name", n.qname),
 				slog.String("target", rec.SRV.Target),
 				slog.Int("port", int(rec.SRV.Port)))
@@ -425,8 +428,10 @@ func (n *Name) installRecord(rec *Record, sourceIntf string, at time.Time) bool 
 
 	if old, ok := n.records.get(key); ok {
 		n.names.ages.remove(old)
-	} else if (rec.Type == mdns.DNSTypeA || rec.Type == mdns.DNSTypeAAAA) && !n.boundAddresses(rec, at) {
+	} else if !n.makeRoom(rec, at) {
 		return false
+	} else {
+		n.held[rec.Type]++
 	}
 
 	// Now, and not sooner: a record that was not installed must not take the
@@ -462,6 +467,72 @@ func (n *Name) installRecord(rec *Record, sourceIntf string, at time.Time) bool 
 
 	n.notify(false, key, &installed)
 	return true
+}
+
+// makeRoom has the name hold no more records of rec's type than it may with
+// rec, one it does not have yet, received at at; false when rec has to stay
+// out. One name's records are gone through for every change of it, so their
+// number is what a sender makes each further packet cost.
+func (n *Name) makeRoom(rec *Record, at time.Time) bool {
+	switch rec.Type {
+	case mdns.DNSTypeA, mdns.DNSTypeAAAA:
+		return n.held[mdns.DNSTypeA]+n.held[mdns.DNSTypeAAAA] < maxCachedAddressesPerHost || n.boundAddresses(rec, at)
+	case mdns.DNSTypeTXT:
+		return n.held[rec.Type] < maxCachedTXTPerName || n.replaceOldest(rec.Type, at)
+	case mdns.DNSTypeSRV:
+		return n.held[rec.Type] < maxCachedSRVPerName || n.replaceOldest(rec.Type, at)
+	case mdns.DNSTypePTR:
+		if n.held[rec.Type] >= maxCachedPTRPerName {
+			n.boundPointers()
+		}
+	}
+	return true
+}
+
+// replaceOldest deletes the record of type t installed or refreshed longest ago
+// for one received at at; false when they all came with it, so that one packet
+// with many of them keeps the first.
+func (n *Name) replaceOldest(t mdns.DNSType, at time.Time) bool {
+	var oldest *Record
+	for _, r := range n.records.values() {
+		if r.Type == t && r.InstalledAt.Before(at) && (oldest == nil || r.InstalledAt.Before(oldest.InstalledAt)) {
+			oldest = r
+		}
+	}
+	if oldest == nil {
+		return false
+	}
+	n.deleteRecord(oldest)
+	return true
+}
+
+// boundPointers deletes an eighth of the name's PTR records, so that a flood
+// pays for one pass over them with many records: first those whose target has no
+// record in the cache, then those installed or refreshed longest ago.
+func (n *Name) boundPointers() {
+	type pointer struct {
+		rec    *Record
+		served bool
+	}
+	var pointers []pointer
+	for _, r := range n.records.values() {
+		if r.Type == mdns.DNSTypePTR {
+			target := n.names.maybeGet(r.PTR)
+			pointers = append(pointers, pointer{rec: r, served: target != nil && target.isDiscovered()})
+		}
+	}
+	slices.SortStableFunc(pointers, func(a, b pointer) int {
+		if a.served != b.served {
+			if b.served {
+				return -1
+			}
+			return 1
+		}
+		return a.rec.InstalledAt.Compare(b.rec.InstalledAt)
+	})
+	for _, p := range pointers[:maxCachedPTRPerName/8] {
+		n.deleteRecord(p.rec)
+	}
 }
 
 // boundAddresses makes room for rec, one more address of the name's A/AAAA
@@ -525,10 +596,15 @@ func (n *Name) expireRecord(rec *Record) {
 // before the eviction-delay window rec's set arrived in. Mirrors matter.js
 // 2fc8945be DnssdName.ts:212-219.
 func (n *Name) expireOthersSupersededBy(rec *Record, at time.Time, exceptKey string) {
+	if n.held[rec.Type] == 0 {
+		return
+	}
 	before := at.Add(-n.names.evictionDelay)
-	for _, key := range n.records.snapshotKeys() {
-		installed, _ := n.records.get(key)
-		if key != exceptKey && installed.Type == rec.Type && installed.InstalledAt.Before(before) {
+	for _, installed := range n.records.values() {
+		if installed.Type != rec.Type || !installed.InstalledAt.Before(before) {
+			continue
+		}
+		if key := recordKey(installed); key != exceptKey {
 			n.retire(key, installed)
 		}
 	}
@@ -556,6 +632,7 @@ func (n *Name) deleteRecord(rec *Record) {
 		return
 	}
 	n.records.del(key)
+	n.held[installed.Type]--
 	if rec.Type == mdns.DNSTypeTXT {
 		n.params = nil
 	}

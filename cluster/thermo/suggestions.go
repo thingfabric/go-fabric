@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -282,9 +283,7 @@ func (s *ThermostatServer) saveSuggestions(ctx context.Context) {
 	if same {
 		return
 	}
-	if err := s.changes.CallPort(ctx, func(ctx context.Context) error {
-		return st.SaveSuggestions(ctx, enc, cloneOverride(overridden))
-	}); err != nil {
+	if err := s.inCall(ctx, func(ctx context.Context) error { return st.SaveSuggestions(ctx, enc, cloneOverride(overridden)) }); err != nil {
 		s.logger().WarnContext(ctx, "matter.thermostat.suggestions_not_saved", slog.String("reason", err.Error()))
 		return
 	}
@@ -800,7 +799,7 @@ func (s *ThermostatServer) armSuggestionTimerLocked(ctx context.Context, now, wa
 		return
 	}
 	s.suggest.timerCtx = hostcall.Enter(ctx)
-	s.suggest.timer = s.clk.AfterFunc(time.Duration(wake-now)*time.Second, s.suggestionTimerFired)
+	s.suggest.timer = s.clk.AfterFunc(time.Duration(wake-now)*time.Second, observe.Contained(s.logger(), "matter.thermostat.panic", "suggestions", s.suggestionTimerFired))
 }
 
 // suggestionTimerFired re-evaluates the suggestions when an entry's
@@ -840,5 +839,5 @@ func (s *ThermostatServer) scheduleSuggestionReevaluation(ctx context.Context) {
 	}
 	s.suggest.pending = true
 	s.suggest.timerCtx = hostcall.Enter(ctx)
-	s.suggest.timer = s.clk.AfterFunc(0, s.suggestionTimerFired)
+	s.suggest.timer = s.clk.AfterFunc(0, observe.Contained(s.logger(), "matter.thermostat.panic", "suggestions", s.suggestionTimerFired))
 }

@@ -104,6 +104,7 @@ var cases = []testCase{
 	{"thermostat-presets", presetsCase},
 	{"door-locks", doorLocksCase},
 	{"door-locks/concurrent", doorLocksConcurrent},
+	{"endpoint-records/delete", endpointRecordsCase},
 	{"icd", icdCase},
 	{"unknown-fabric-refused", unknownFabricRefused},
 	{"constraints", constraintsCase},
@@ -1060,6 +1061,49 @@ func doorLocksCase(ctx context.Context, t *testing.T, p store.Port) {
 	got, saved, err = p.LoadDoorLockAuth(ctx, "lock")
 	if err != nil || !saved || !reflect.DeepEqual(got, store.DoorLockAuth{}) {
 		t.Fatalf("LoadDoorLockAuth after an empty save = %+v, %v, %v; want saved and empty", got, saved, err)
+	}
+}
+
+// endpointRecordsCase: DeleteEndpointRecords leaves nothing kept under the
+// keys it names — each load answers as before the first save — and every
+// other key's records as they are, a key that begins with a deleted one
+// included.
+func endpointRecordsCase(ctx context.Context, t *testing.T, p store.Port) {
+	t.Helper()
+	auth := store.DoorLockAuth{
+		Users:            []store.DoorLockUser{{UserIndex: 1, UserName: "a", Credentials: []store.DoorLockCredentialRef{{Type: 1, Index: 1}}}},
+		Credentials:      []store.DoorLockCredential{{Type: 1, Index: 1, Data: []byte{7}}},
+		WeekDaySchedules: []store.DoorLockWeekDaySchedule{{WeekDayIndex: 1, UserIndex: 1, DaysMask: 1}},
+		YearDaySchedules: []store.DoorLockYearDaySchedule{{YearDayIndex: 1, UserIndex: 1, LocalEndTime: 2}},
+		HolidaySchedules: []store.DoorLockHolidaySchedule{{HolidayIndex: 1, LocalEndTime: 4}},
+	}
+	keys := []string{"a", "b", "a.c", "ab"}
+	for _, k := range keys {
+		must(t, p.SaveDoorLockAuth(ctx, k, auth))
+		must(t, p.SaveThermostatPresets(ctx, k, []byte{0x15, 0x18}, []byte{1}))
+		must(t, store.NewThermostatSuggestionStore(p, k).SaveSuggestions(ctx, []byte{0x16, 0x18}, ptr(uint8(3))))
+	}
+	var records store.EndpointRecords = p
+	must(t, records.DeleteEndpointRecords(ctx))
+	must(t, records.DeleteEndpointRecords(ctx, "a", "b", "never saved"))
+	for i, k := range keys {
+		kept := i >= 2
+		got, saved, err := p.LoadDoorLockAuth(ctx, k)
+		if err != nil || saved != kept || kept != (len(got.Users) == 1 && len(got.Credentials) == 1 && len(got.WeekDaySchedules) == 1 && len(got.YearDaySchedules) == 1 && len(got.HolidaySchedules) == 1) {
+			t.Errorf("LoadDoorLockAuth(%q) = %+v, %v, %v; want kept %v", k, got, saved, err, kept)
+		}
+		if _, _, ok, err := p.LoadThermostatPresets(ctx, k); err != nil || ok != kept {
+			t.Errorf("LoadThermostatPresets(%q): %v, %v; want kept %v", k, ok, err, kept)
+		}
+		if _, overridden, ok, err := store.NewThermostatSuggestionStore(p, k).LoadSuggestions(ctx); err != nil || ok != kept || kept != (overridden != nil) {
+			t.Errorf("LoadSuggestions(%q): %v, %v, %v; want kept %v", k, overridden, ok, err, kept)
+		}
+	}
+	// The mark that records were saved is gone too: a save of the other
+	// tables does not bring the deleted ones back.
+	must(t, p.SaveDoorLockAuth(ctx, "a", store.DoorLockAuth{}))
+	if got, saved, err := p.LoadDoorLockAuth(ctx, "a"); err != nil || !saved || !reflect.DeepEqual(got, store.DoorLockAuth{}) {
+		t.Errorf("LoadDoorLockAuth after a delete and an empty save = %+v, %v, %v; want saved and empty", got, saved, err)
 	}
 }
 

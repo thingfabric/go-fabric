@@ -6,6 +6,8 @@ package bridge
 import (
 	"sync"
 
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 )
@@ -31,6 +33,10 @@ import (
 // serialises the wirings, quietMu (a leaf) guards quietParked, and the
 // two tables lock themselves.
 type changeWiring struct {
+	// eventAccess is what the servers stated of their events when they were
+	// wired to the bridge's emitter; it has a lock of its own.
+	eventAccess eventAccess
+
 	mu sync.Mutex
 	// measurementUnsubscribers holds the unsubscribe closures returned
 	// by [contract.ChangeNotifier.OnMatterValueChanged] for
@@ -203,3 +209,15 @@ func (w *changeWiring) endInvoke(key invokedCluster) invokeEnd {
 // holds returns the table that holds a controller's write's changes
 // ([writeHoldTable]), which locks itself.
 func (w *changeWiring) holds() *writeHoldTable { return &w.writeHolds }
+
+// noteEventAccess takes what servers on endpoint state of their events, in
+// place of what a server of the same cluster stated there before.
+func (w *changeWiring) noteEventAccess(endpoint datatype.EndpointNumber, servers ...contract.ClusterServer) {
+	w.eventAccess.note(endpoint, servers...)
+}
+
+// eventAccessOf is what the server of cluster on endpoint stated of event,
+// zero for nothing.
+func (w *changeWiring) eventAccessOf(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID) contract.EventAccess {
+	return w.eventAccess.of(endpoint, cluster, event)
+}

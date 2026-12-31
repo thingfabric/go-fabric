@@ -98,7 +98,8 @@ func (r *scRouter) resumeWaits() int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	n := 0
-	for _, rec := range r.sigma1Replied {
+	for key := range r.sigma1Replied {
+		rec := r.sigma1Replied[key]
 		if rec.resume != nil {
 			n++
 		}

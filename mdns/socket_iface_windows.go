@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"net"
 	"sync"
-	"time"
 
 	"golang.org/x/net/ipv4"
 	"golang.org/x/net/ipv6"
@@ -40,22 +39,7 @@ import (
 // and IPv6 sends do not wait for each other.
 type ifaceIO struct {
 	mu4, mu6 sync.Mutex
-
-	// tableMu guards the interface table the receive side judges sources
-	// against, read at most once per [ifaceTableTTL]: listing the
-	// interfaces and their addresses costs one GetAdaptersAddresses call
-	// per interface and one more for the list, too much for every
-	// datagram on a busy link. matter.js caches its per-source answer
-	// for five minutes (NodeJsNetwork.ts:131-136 at 2fc8945be).
-	tableMu sync.Mutex
-	table   []ifaceNets
-	taken   time.Time
-	read    bool
 }
-
-// ifaceTableTTL bounds how long an interface's new address or a new
-// interface goes unseen by the receive side.
-const ifaceTableTTL = 5 * time.Second
 
 // reportInterface4 / reportInterface6 do nothing on Windows: no control
 // message reports the receiving interface there, and asking for one
@@ -66,41 +50,12 @@ func reportInterface6(*ipv6.PacketConn) error { return nil }
 
 // receivedOn is the interface a datagram from src arrived on, judged from
 // src against the host's interface table; 0 when src names none.
-func (io *ifaceIO) receivedOn(_ int, src net.Addr, clk clock.Clock) int {
+func (*ifaceIO) receivedOn(_ int, src net.Addr, table *ifaceTable, clk clock.Clock) int {
 	ua, ok := src.(*net.UDPAddr)
 	if !ok {
 		return 0
 	}
-	return interfaceOfSource(ua, io.interfaces(clk))
-}
-
-// interfaces is the host's interface table, read again once it is older
-// than [ifaceTableTTL]. A failed read keeps the last table and is tried
-// again on the next datagram.
-func (io *ifaceIO) interfaces(clk clock.Clock) []ifaceNets {
-	io.tableMu.Lock()
-	defer io.tableMu.Unlock()
-	if io.read && clock.Since(clk, io.taken) < ifaceTableTTL {
-		return io.table
-	}
-	ifaces, err := net.Interfaces()
-	if err != nil {
-		return io.table
-	}
-	table := make([]ifaceNets, 0, len(ifaces))
-	for _, ifi := range ifaces {
-		e := ifaceNets{index: ifi.Index, name: ifi.Name}
-		if addrs, err := ifi.Addrs(); err == nil {
-			for _, a := range addrs {
-				if ipn, ok := a.(*net.IPNet); ok {
-					e.nets = append(e.nets, ipn)
-				}
-			}
-		}
-		table = append(table, e)
-	}
-	io.table, io.taken, io.read = table, clk.Now(), true
-	return table
+	return interfaceOfSource(ua, table.interfaces(clk))
 }
 
 // multicast4 / multicast6 send pkt to the mDNS group on the interface

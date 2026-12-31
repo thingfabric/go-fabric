@@ -268,9 +268,12 @@ func (a *Aggregator) clearForget(ctx context.Context, f pendingForget) error {
 }
 
 // forgetKeys is erase's writes for keys, recorded as a forget in progress:
-// the reservations released, the values erased, the endpoint records
-// removed but those of keep — and then the record of the forget. A refused
-// release leaves the records, as before, for the forget's next run.
+// the reservations released, the values erased, with them what the store
+// keeps under the keys in areas of its own (store.EndpointRecords: a door
+// lock's users, credentials and schedules, a thermostat's presets and
+// suggestions), the endpoint records removed but those of keep — and then
+// the record of the forget. A refused release leaves the records, as
+// before, for the forget's next run.
 func (a *Aggregator) forgetKeys(ctx context.Context, keys, keep []string) error {
 	var errs []error
 	for _, k := range keys {
@@ -280,7 +283,7 @@ func (a *Aggregator) forgetKeys(ctx context.Context, keys, keep []string) error 
 	}
 	released := len(errs) == 0
 	gone := slices.DeleteFunc(slices.Clone(keys), func(k string) bool { return slices.Contains(keep, k) })
-	errs = append(errs, a.n.nonVolatile.forget(ctx, keys), a.n.dropTLSShares(ctx, gone))
+	errs = append(errs, a.n.nonVolatile.forget(ctx, keys), a.n.st.DeleteEndpointRecords(context.WithoutCancel(ctx), keys...), a.n.dropTLSShares(ctx, gone))
 	if released {
 		errs = append(errs, a.removeRecords(ctx, "", gone))
 	}

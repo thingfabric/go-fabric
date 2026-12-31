@@ -7,6 +7,7 @@ package interaction
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 
 	"thingfabric.dev/go-fabric/client/exchange"
@@ -37,6 +38,16 @@ type ProbeOptions struct {
 	MaxRetransmissions int
 }
 
+// probeMaxReportChunks is how many reports a probe takes before it fails, as
+// the probe of client/peer has it: a read without paths has nothing to report,
+// and a peer that keeps answering with more to come would hold the probe and
+// its network slot for as long as it streams (BD-Matter-PeerProbe-ChunkBound).
+const probeMaxReportChunks = 4
+
+// errProbeChunks is a probe read that reached probeMaxReportChunks reports
+// with more still to come.
+var errProbeChunks = errors.New("interaction: probe read sent too many report chunks")
+
 // Probe checks that the peer answers on an existing session with an empty
 // read and reports whether it did. Mirrors matter.js ClientInteraction.probe
 // (packages/protocol/src/action/client/ClientInteraction.ts:378-430 at
@@ -46,8 +57,9 @@ type ProbeOptions struct {
 // failing the probe (:393-396); the read has no paths and no fabric filter
 // (Read({fabricFilter: false}), :401), sent with opts.SuppressPeerLoss and
 // opts.MaxRetransmissions (:402-405); its reports are drained as
-// readDataReports reads them (:406); any error, and the end of ctx, is
-// false (:415-425); the exchange is closed either way (:426-429).
+// readDataReports reads them (:406), here at most probeMaxReportChunks of
+// them; any error, and the end of ctx, is false (:415-425, probe); the exchange is
+// closed either way (:426-429, probe).
 //
 // The reports are read by this package's readDataReports, the reader of
 // every other read: client/peer's own probe (the address monitor's) sits
@@ -88,7 +100,14 @@ func (c *Interaction) Probe(ctx context.Context, opts ProbeOptions) bool {
 		failure = err
 		return false
 	}
-	if err := readDataReports(ictx, c.log, m, nil, nil, func(*im.ReportData) error { return nil }); err != nil {
+	chunks := 0
+	if err := readDataReports(ictx, c.log, m, nil, nil, func(rd *im.ReportData) error {
+		chunks++
+		if rd.MoreChunkedMessages && chunks >= probeMaxReportChunks {
+			return errProbeChunks
+		}
+		return nil
+	}); err != nil {
 		c.probeFailed(ictx, err)
 		failure = err
 		return false

@@ -17,10 +17,10 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
+	"thingfabric.dev/go-fabric/internal/readpass"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -100,6 +100,7 @@ func (b *Bridge) reportSubscription(ctx context.Context, sub *subscription.Subsc
 	if !ok {
 		return
 	}
+	ctx, _ = readpass.Begin(ctx, target.subject)
 	if b.endIfSubjectReadsNothing(ctx, dispatcher, target, sub) {
 		return
 	}
@@ -206,7 +207,10 @@ func (b *Bridge) subjectReadsNothing(ctx context.Context, dispatcher im.Dispatch
 	if lister == nil || b.aclWriteInProgress(target.subject.Fabric) {
 		return false
 	}
-	entries, err := lister.ListACL(ctx, target.subject.Fabric)
+	// The report's own pass, so the walk and the report after it are judged
+	// by these entries, listed once.
+	ctx, pass := readpass.Begin(ctx, target.subject)
+	entries, err := pass.View().Entries(func() ([]contract.ACLEntry, error) { return lister.ListACL(ctx, target.subject.Fabric) })
 	if err != nil {
 		return false
 	}
@@ -220,7 +224,7 @@ func (b *Bridge) subjectReadsNothing(ctx context.Context, dispatcher im.Dispatch
 	if st.passed && st.passedGen == gen && reflect.DeepEqual(st.passedACL, entries) {
 		return false
 	}
-	refused, served := b.subjectRefusedEveryPath(withPinnedACL(ctx, target.subject.Fabric, entries), checker, dispatcher, target, sub)
+	refused, served := b.subjectRefusedEveryPath(ctx, checker, dispatcher, target, sub)
 	if ctx.Err() != nil {
 		return false
 	}
@@ -364,46 +368,6 @@ func notServed(st contract.Status) bool {
 		st == contract.StatusUnsupportedCluster || st == contract.StatusUnsupportedAttribute
 }
 
-// pinnedACL is a fabric's ACL as one listing returned it, attached to a
-// context by [withPinnedACL].
-type pinnedACL struct {
-	fabricIndex datatype.FabricIndex
-	entries     []contract.ACLEntry
-}
-
-type pinnedACLKey struct{}
-
-// ModuleRequestKey marks pinnedACLKey as a module-owned context key
-// (internal/hostcall.RequestKey): a host call's entry masks it.
-func (pinnedACLKey) ModuleRequestKey() {}
-
-// withPinnedACL has every access check made under ctx judge fabricIndex
-// against entries instead of reading the ACL source again.
-func withPinnedACL(ctx context.Context, fabricIndex datatype.FabricIndex, entries []contract.ACLEntry) context.Context {
-	return context.WithValue(ctx, pinnedACLKey{}, pinnedACL{fabricIndex: fabricIndex, entries: entries})
-}
-
-// pinnedACLSource is the ACL source the bridge hands its dispatcher: the
-// attached one, except for a context that carries a pinned ACL of the
-// fabric asked for ([withPinnedACL]).
-type pinnedACLSource struct{ inner endpointpkg.ACLLister }
-
-func (s pinnedACLSource) ListACL(ctx context.Context, fabricIndex datatype.FabricIndex) ([]contract.ACLEntry, error) {
-	if pin, ok := ctx.Value(pinnedACLKey{}).(pinnedACL); ok && pin.fabricIndex == fabricIndex {
-		return pin.entries, nil
-	}
-	return s.inner.ListACL(ctx, fabricIndex)
-}
-
-// pinnableACL wraps l for the dispatcher; nil stays nil, so a bridge
-// without an ACL source keeps denying every operational request.
-func pinnableACL(l endpointpkg.ACLLister) endpointpkg.ACLLister {
-	if l == nil {
-		return nil
-	}
-	return pinnedACLSource{inner: l}
-}
-
 // subscriptionAttributeReports reads paths for sub — the changed ones its
 // wildcard flags do not skip — and returns the attribute reports the
 // subscribing subject may read, under the identity captured on target.
@@ -466,6 +430,7 @@ func (b *Bridge) reportSubscriptionFlush(ctx context.Context, sub *subscription.
 		SubscriptionID:  sub.ID,
 	}
 	// One flush report is one request.
+	ctx, _ = readpass.Begin(ctx, target.subject)
 	generated := b.clk().Now()
 	dispatcher := b.requestDispatcher()
 	if dispatcher != nil && len(paths) > 0 {

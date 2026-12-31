@@ -123,7 +123,7 @@ func TestCancelAllAt(t *testing.T) {
 				t.Fatal(err)
 			}
 			at := m.e.Mark()
-			m.e.Close()
+			_ = m.e.Close(t.Context())
 			n := m.reported()
 			m.e.CancelAllAt(at, nil)
 			if m.reported() != n {

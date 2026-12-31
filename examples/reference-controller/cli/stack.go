@@ -149,7 +149,7 @@ func openStack(e *env) (_ *stack, err error) {
 	if err != nil {
 		return nil, err
 	}
-	if s.certs, err = openTrust(e, s.settings); err != nil {
+	if s.certs, err = openTrust(e, s.settings, snap); err != nil {
 		return nil, err
 	}
 	var online attestation.PAAStore
@@ -245,9 +245,9 @@ func openSnapshot(e *env) (*snapshot.Snapshot, error) {
 
 // openTrust is the online DCL trust store --dcl names, nil for off (the
 // snapshot and, with --trust development, the test PAAs are used then). What it asks the ledger is in README.md.
-func openTrust(e *env, settings *store.Store) (*ctldcl.CertificateStore, error) {
+func openTrust(e *env, settings *store.Store, snap *snapshot.Snapshot) (*ctldcl.CertificateStore, error) {
 	var c *dcl.Client
-	testnet := false
+	testnet, key := false, dclTrustKey
 	switch e.opts.dcl {
 	case "", "off":
 		return nil, nil
@@ -260,13 +260,14 @@ func openTrust(e *env, settings *store.Store) (*ctldcl.CertificateStore, error) 
 	case "prod":
 		c = dcl.NewClient(dcl.ProductionURL)
 	case "testnet":
-		c, testnet = dcl.NewClient(dcl.TestNetURL), true
+		// The test net's roots are not the production ledger's to withdraw.
+		c, testnet, key = dcl.NewClient(dcl.TestNetURL), true, dclTrustKey+".testnet"
 	default:
 		return nil, fmt.Errorf("--dcl %q, want prod, testnet or off", e.opts.dcl)
 	}
 	return ctldcl.OpenCertificateStore(e.ctx, ctldcl.CertificateOptions{
-		Client: c, FetchTestCertificates: testnet,
-		Store:    dcl.SettingStore{Settings: settings, Key: dclTrustKey},
+		Client: c, FetchTestCertificates: testnet, Snapshot: snap,
+		Store:    dcl.SettingStore{Settings: settings, Key: key},
 		CRLStore: dcl.DirectoryCRLStore{Path: e.opts.db + ".crls"}, Logger: e.log,
 	})
 }

@@ -48,9 +48,11 @@ const (
 // endpoint's state under by its stable key, one key per endpoint: the root
 // and the key's String(). [Aggregator.Forget] erases each of them for a
 // forgotten key (nonVolatile.forget); the nonvolatile attribute values,
-// one key per attribute, are erased beside them (nonVolatileCandidates).
-// A root added here is erased with the rest; one kept elsewhere fails
-// TestKeyedSettingRootsAreForgotten.
+// one key per attribute, are erased beside them (nonVolatileCandidates),
+// and what the store itself keeps by an endpoint's key by the store
+// (store.EndpointRecords, held to the schema by its own test).
+// A root added here is erased with the rest; one this package keeps
+// without adding it fails TestKeyedSettingRootsAreForgotten.
 var keyedSettingRoots = []string{
 	endpointLabelKeyRoot,
 	endpointConfigVersionKey,

@@ -170,15 +170,18 @@ internal/inflight/
 internal/interactionseam/
 internal/keysetrule/
 internal/logattrs/
+internal/loglimit/
 internal/metriclabel/
 internal/moved/
 internal/nodeseam/
 internal/observe/
 internal/onoffseam/
+internal/opqueue/
 internal/ordered/
 internal/outbox/
 internal/pairsignal/
 internal/portbind/
+internal/readpass/
 internal/reportchunk/
 internal/restticker/
 internal/sealseam/
@@ -192,6 +195,7 @@ internal/subscriptionseam/
 internal/surfaceseam/
 internal/thobserve/
 internal/tracing/
+internal/udperr/
 internal/valueenc/
 internal/valuejson/
 internal/vocabseam/

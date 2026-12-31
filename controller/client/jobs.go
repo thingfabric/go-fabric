@@ -6,6 +6,8 @@ package client
 import (
 	"context"
 	"sync"
+
+	"thingfabric.dev/go-fabric/client/interaction"
 )
 
 // maxPendingJobs is the bound past which the report consumer waits for
@@ -13,6 +15,15 @@ import (
 // (packages/node/src/node/client/ClientStructure.ts:57 at 2fc8945be,
 // applied at :483-485).
 const maxPendingJobs = 100
+
+// maxPendingJobBytes is the bound of what the pending jobs hold — the events
+// and encoded values of their reports ([jobCharge]) — past which the report
+// consumer waits as well. A report counts against its session's bound only
+// until it is consumed (client/interaction.DefaultMaxReportBytesPerSession);
+// this keeps what waits behind the consumer within the same number of bytes,
+// and one report more for each that waits. The module's own: matter.js counts
+// the jobs alone.
+const maxPendingJobBytes = interaction.DefaultMaxReportBytesPerSession
 
 // jobQueue is a node's serial FIFO of the store writes and hook deliveries
 // of subscription reports, so a report's final StatusResponse is not gated
@@ -22,11 +33,19 @@ const maxPendingJobs = 100
 // none runs while the queue is empty.
 type jobQueue struct {
 	mu      sync.Mutex
-	jobs    []func()
+	jobs    []queuedJob
 	running bool
+	// held is what the jobs pending hold, the running one included.
+	held int
 	// drained is closed when the run that is under way ends with the
 	// queue empty; nil while none runs.
 	drained chan struct{}
+}
+
+// queuedJob is a job and the bytes it holds until it ran.
+type queuedJob struct {
+	run  func()
+	held int
 }
 
 func newJobQueue() *jobQueue { return &jobQueue{} }
@@ -45,44 +64,51 @@ func (q *jobQueue) enqueue(job func()) {
 }
 
 // throttle is enqueue's back-pressure for a job [jobQueue.add] queued
-// with pending jobs: past maxPendingJobs it waits until the queue has
-// drained.
+// in a full queue, one with more than maxPendingJobs jobs or
+// maxPendingJobBytes held by them: it waits until the queue has drained.
 //
 //nolint:contextcheck // as enqueue: the callers are subscription callbacks without a live context
-func (q *jobQueue) throttle(pending int) {
-	if pending > maxPendingJobs {
+func (q *jobQueue) throttle(full bool) {
+	if full {
 		q.wait()
 	}
 }
 
 // add appends job as the queue's last, starts the run when none is under
-// way and returns the number of jobs pending, the running one included.
+// way and reports whether the queue is full ([jobQueue.throttle]).
 // It never waits: [Node.Stop] hands the queue the store's final flush
 // with it once its context has ended.
-func (q *jobQueue) add(job func()) int {
+func (q *jobQueue) add(job func()) (full bool) { return q.addHolding(job, 0) }
+
+// addHolding is add for a job that holds held bytes until it ran.
+func (q *jobQueue) addHolding(job func(), held int) (full bool) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	q.jobs = append(q.jobs, job)
+	q.jobs = append(q.jobs, queuedJob{run: job, held: held})
+	q.held += held
 	pending := len(q.jobs)
 	if q.running {
-		return pending + 1
+		pending++
+	} else {
+		q.running = true
+		q.drained = make(chan struct{})
+		go q.run()
 	}
-	q.running = true
-	q.drained = make(chan struct{})
-	go q.run()
-	return pending
+	return pending > maxPendingJobs || q.held > maxPendingJobBytes
 }
 
 // claim is add for a job its caller runs itself when it can: with the
 // queue idle it marks the queue running and returns true, and the caller
 // runs job with [jobQueue.runClaimed] — so a job added meanwhile waits
 // for it; with a job pending it adds job as the last and returns false.
-// It never waits, so a job may reach it.
-func (q *jobQueue) claim(job func()) bool {
+// held is what the job holds, for a job added. It never waits, so a job may
+// reach it.
+func (q *jobQueue) claim(job func(), held int) bool {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	if q.running {
-		q.jobs = append(q.jobs, job)
+		q.jobs = append(q.jobs, queuedJob{run: job, held: held})
+		q.held += held
 		return false
 	}
 	q.running = true
@@ -120,10 +146,13 @@ func (q *jobQueue) run() {
 			return
 		}
 		job := q.jobs[0]
-		q.jobs[0] = nil
+		q.jobs[0] = queuedJob{}
 		q.jobs = q.jobs[1:]
 		q.mu.Unlock()
-		job()
+		job.run()
+		q.mu.Lock()
+		q.held -= job.held
+		q.mu.Unlock()
 	}
 }
 

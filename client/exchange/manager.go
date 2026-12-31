@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/inflight"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/tracing"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -39,7 +40,8 @@ import (
 // one. Mirrors matter.js packages/protocol/src/protocol/ExchangeManager.ts:62
 // (MAXIMUM_CONCURRENT_OUTGOING_EXCHANGES_PER_SESSION = 30) and the
 // eviction of :560-575, :587-605 at 2fc8945be; the unsecured session is
-// exempt (:588-591).
+// exempt (:588-591, #cleanupSessionExchanges). It holds for the exchanges the peer opens too
+// ([Exchange.evict]).
 const MaxConcurrentExchangesPerSession = 30
 
 // initiatedExchangeFlag sets an initiated exchange's table index apart
@@ -849,6 +851,11 @@ func (m *Manager) forgetUnsecuredLocked(s *Session) {
 // refuses a closed or lost session but not a closing one, so the
 // CloseSession's own exchange still opens; a lost session gets no
 // CloseSession at all.
+//
+// A connection whose peer stopped reading holds a send for as long as the
+// transport allows (30 s over TCP). The close waits [farewellSendTimeout]
+// for it, not past the end of ctx, and goes on without it; a ctx already
+// done sends none.
 func (m *Manager) CloseSession(ctx context.Context, s *Session) {
 	s.mu.Lock()
 	if s.closed {
@@ -858,21 +865,42 @@ func (m *Manager) CloseSession(ctx context.Context, s *Session) {
 	s.markClosing()
 	s.mu.Unlock()
 	m.sessionClosing(ctx, s, false)
-	if s.secure != nil && !s.IsPeerLost() {
-		if x, err := m.Initiate(s, mrp.SecureChannelProtocolID, Options{}); err == nil {
-			report := mrp.StatusReport{
-				General:    mrp.GeneralStatusSuccess,
-				ProtocolID: mrp.SecureChannelProtocolID,
-				Protocol:   uint16(mrp.SecureChannelStatusCloseSession),
-			}
-			if err := x.Send(ctx, uint8(mrp.SCOpcodeStatusReport), report.Encode(), SendOptions{SuppressAck: true}); err != nil {
-				m.log.DebugContext(ctx, "matter.controller.close_session_failed", slog.Int("session_id", int(s.id)), slog.Any("err", err))
-			}
-			x.Close()
+	taken := true
+	if s.secure != nil && !s.IsPeerLost() && ctx.Err() == nil {
+		taken = s.bounded(ctx.Done(), func() { m.sendCloseSession(ctx, s) })
+		if !taken {
+			m.log.DebugContext(ctx, "matter.controller.close_session_failed", slog.Int("session_id", int(s.id)), slog.Any("err", errFarewellNotTaken))
 		}
 	}
-	s.Close()
+	s.closeAfterFarewell(ErrSessionClosed, taken)
 }
+
+// sendCloseSession tells the peer of s that the session ends.
+func (m *Manager) sendCloseSession(ctx context.Context, s *Session) {
+	x, err := m.Initiate(s, mrp.SecureChannelProtocolID, Options{})
+	if err != nil {
+		return
+	}
+	report := mrp.StatusReport{
+		General:    mrp.GeneralStatusSuccess,
+		ProtocolID: mrp.SecureChannelProtocolID,
+		Protocol:   uint16(mrp.SecureChannelStatusCloseSession),
+	}
+	if err := x.Send(ctx, uint8(mrp.SCOpcodeStatusReport), report.Encode(), SendOptions{SuppressAck: true}); err != nil {
+		m.log.DebugContext(ctx, "matter.controller.close_session_failed", slog.Int("session_id", int(s.id)), slog.Any("err", err))
+	}
+	x.Close()
+}
+
+// farewellSendTimeout bounds the hand-over of a CloseSession to a
+// connection, and the wait for a send under way on it: this module's
+// judgement, the value the device side's farewells have (package bridge). A
+// connection whose peer reads takes the few bytes at once.
+const farewellSendTimeout = 500 * time.Millisecond
+
+// errFarewellNotTaken reports a connection that did not take a CloseSession
+// within [farewellSendTimeout].
+var errFarewellNotTaken = errors.New("exchange: the connection does not take the CloseSession")
 
 // Close closes every exchange, session and attached channel without
 // telling the peers, then waits, bounded by ctx, for the protocol
@@ -1022,30 +1050,39 @@ func (m *Manager) removeExchange(x *Exchange) {
 
 // cleanupSessionExchanges closes the least recently active exchange of s
 // once it has more than [MaxConcurrentExchangesPerSession] open ones —
-// matter.js ExchangeManager.ts:587-605 at 2fc8945be.
+// matter.js ExchangeManager.ts:587-605 at 2fc8945be. An exchange evicted
+// already counts no more and is not picked again, and one the peer opened
+// ends at once ([Exchange.evict]), so the bound holds whoever opened them:
+// notes/parity/by_design.md BD-Matter-Controller-PeerOpenedExchangesBounded.
 func (m *Manager) cleanupSessionExchanges(s *Session) {
 	if s.secure == nil {
 		return
 	}
-	var open []*Exchange
-	for _, x := range s.liveExchanges() {
-		if !x.considerClosed() {
-			open = append(open, x)
+	var lru *Exchange
+	for lru == nil {
+		open := 0
+		var last time.Time
+		for _, x := range s.liveExchanges() {
+			active, counts := x.holdsPlace()
+			if !counts {
+				continue
+			}
+			open++
+			if lru == nil || active.Before(last) {
+				lru, last = x, active
+			}
 		}
-	}
-	if len(open) <= MaxConcurrentExchangesPerSession {
-		return
-	}
-	lru := open[0]
-	for _, x := range open[1:] {
-		if x.lastActivity().Before(lru.lastActivity()) {
-			lru = x
+		if open <= MaxConcurrentExchangesPerSession {
+			return
+		}
+		if !lru.takePlace() {
+			lru = nil // another message evicted it meanwhile
 		}
 	}
 	m.log.Debug("matter.controller.exchange_evicted", slog.Int("session_id", int(s.id)), slog.Int("exchange_id", int(lru.id)))
 	// On a goroutine of the manager: the caller is the receive path or an
 	// Initiate. A closed manager closed the session's exchanges already.
-	m.goWork(lru.Close)
+	m.goWork(lru.evict)
 }
 
 // HandleMessage processes one message received on the route src — the
@@ -1548,7 +1585,9 @@ func (m *Manager) dispatch(s *Session, msg *Message, h ProtocolHandler) (release
 	x.onMessageReceived(msg, false)
 	x.takeFirst(msg)
 	if !m.goWork(func() {
-		h(x, msg)
+		// The listener's recover does not reach this goroutine: a panic of the
+		// handler ends its exchange as a return does.
+		observe.Contain(m.log, "matter.controller.exchange.handler_panic", "handle_message", func() { h(x, msg) })
 		x.Close()
 		if s.inbound {
 			<-x.Done()

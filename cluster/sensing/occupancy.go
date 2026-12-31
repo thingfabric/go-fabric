@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
@@ -416,7 +417,7 @@ func (o *Occupancy) armLocked(ctx context.Context, d time.Duration) {
 		ctx = context.Background()
 	}
 	gen, armed := o.gen, hostcall.Enter(ctx)
-	o.timer = o.clock.AfterFunc(d, func() { o.timerFired(armed, gen) })
+	o.timer = o.clock.AfterFunc(d, observe.Contained(nil, "matter.sensing.panic", "occupancy_hold", func() { o.timerFired(armed, gen) }))
 }
 
 func (o *Occupancy) stopLocked() {

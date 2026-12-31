@@ -247,6 +247,19 @@ func (i *Elements) describe() contract.ClusterDescription {
 			d.FabricScopes[id] = scope
 		}
 	}
+	for _, id := range i.events {
+		e := i.def.Event(id)
+		access := contract.EventAccess{FabricSensitive: e.Access.Fabric == spec.FabricSensitive}
+		if p := e.Access.ReadPrivilege(); p > datatype.PrivilegeView {
+			access.ReadPrivilege = p
+		}
+		if access != (contract.EventAccess{}) {
+			if d.EventAccess == nil {
+				d.EventAccess = map[datatype.EventID]contract.EventAccess{}
+			}
+			d.EventAccess[id] = access
+		}
+	}
 	for _, id := range i.accepted {
 		c := i.def.Command(id, spec.Request)
 		if p := c.Access.WritePrivilege(); p > datatype.PrivilegeOperate {

@@ -4,6 +4,7 @@
 package exchange
 
 import (
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/internal/exchangeseam"
 	"thingfabric.dev/go-fabric/internal/tracing"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -24,6 +25,7 @@ func init() {
 	exchangeseam.ReleaseManager = (*Manager).closeAll
 	exchangeseam.ObserveMessages = (*Manager).observeMessages
 	exchangeseam.ManagerTracer = managerTracer
+	exchangeseam.ManagerClock = func(m *Manager) clock.Clock { return m.clock }
 	exchangeseam.ExchangeTracer = exchangeTracer
 }
 

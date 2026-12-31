@@ -660,7 +660,15 @@ func (s *Session) Close() { s.closeWith(ErrSessionClosed) }
 // closeWith closes the session, its exchanges aborted with cause; the
 // last session of a TCP connection closes the connection
 // (ExchangeManager.ts:748-755).
-func (s *Session) closeWith(cause error) {
+//
+// An exchange held in a send on the connection is waited for
+// [farewellSendTimeout] at most: it ends with the send, the session does
+// not wait for it.
+func (s *Session) closeWith(cause error) { s.closeAfterFarewell(cause, true) }
+
+// closeAfterFarewell is closeWith; taken false says that the connection did
+// not take the CloseSession, so its exchanges are not waited for at all.
+func (s *Session) closeAfterFarewell(cause error, taken bool) {
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
@@ -671,8 +679,15 @@ func (s *Session) closeWith(cause error) {
 	s.mu.Unlock()
 	s.markClosing()
 	s.m.sessionClosing(s.m.lifetime, s, false)
-	for _, x := range s.liveExchanges() {
-		x.abort(cause)
+	abort := func() {
+		for _, x := range s.liveExchanges() {
+			x.abort(cause)
+		}
+	}
+	if taken {
+		s.bounded(nil, abort)
+	} else {
+		go abort()
 	}
 	s.m.forget(s)
 	if s.secure != nil {
@@ -681,6 +696,32 @@ func (s *Session) closeWith(cause error) {
 	if s.channel != nil {
 		s.m.closeChannelIfLast(s.channel)
 	}
+}
+
+// bounded runs fn, which may wait for the session's connection to take a
+// message, and reports whether it returned in time: before
+// [farewellSendTimeout] and stop, which may be nil. fn goes on by itself otherwise
+// and ends with the send, at the latest when the connection closes. Without
+// a connection nothing holds fn, and it runs in the call.
+func (s *Session) bounded(stop <-chan struct{}, fn func()) bool {
+	if s.channel == nil {
+		fn()
+		return true
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		fn()
+	}()
+	timer := s.m.clock.NewTimer(farewellSendTimeout)
+	defer timer.Stop()
+	select {
+	case <-done:
+		return true
+	case <-stop:
+	case <-timer.C():
+	}
+	return false
 }
 
 // holdFull reports that the session holds its messages and holds

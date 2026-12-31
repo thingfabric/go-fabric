@@ -88,13 +88,19 @@ var (
 //
 // ctx is the host's, entered as [ThermostatServer.SetLocalTemperature]
 // enters it: the setters the set runs, its listeners and its events see
-// the entered context.
+// the entered context. From inside the host's call of a running write or
+// command, a set with Presets or ActivePresetHandle is refused as a whole
+// ([ErrInCommand]).
 func (s *ThermostatServer) SetAttributes(ctx context.Context, patch specserver.Patch) error {
+	inCall := hostcall.InCommand(ctx, s)
 	ctx = hostcall.Enter(ctx)
 	values := patch.AttributeValues()
 	checked, presets, err := s.checkSet(values)
 	if err != nil {
 		return err
+	}
+	if inCall && (presets.hasPresets || presets.hasHandle) {
+		return ErrInCommand
 	}
 	if err := s.checkCandidate(checked); err != nil {
 		return err

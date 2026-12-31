@@ -4,7 +4,6 @@
 package im
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -12,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/readpass"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -588,6 +588,7 @@ func HandleReadRequest(ctx context.Context, d Dispatcher, subject contract.Subje
 	// form. A responder that sends the reports chunk by chunk pulls them
 	// from [NewReadReports] instead.
 	var rd ReportData
+	ctx, _ = readpass.Begin(ctx, subject)
 	reports := NewReadReports(ctx, d, subject, req)
 	for rep, ok := reports.Next(); ok; rep, ok = reports.Next() {
 		rd.Reports = append(rd.Reports, rep)
@@ -653,9 +654,9 @@ func eventFloor(filters []EventMinimumNumber, localNodeID datatype.NodeID) datat
 // at 2fc8945be (get). Wildcard-expand-then-filter semantics and sort-by-Number ascending output order
 // match the matter.js reference implementation.
 //
-// Each [ConcreteEventPath] is evaluated independently; results are
-// de-duplicated by [EventRecord].Number before returning so a wildcard
-// path that overlaps with a concrete path does not produce duplicates.
+// The log is walked once, whatever the number of paths, so a record several
+// paths select is reported once and the order is the log's, ascending by
+// number.
 //
 // floor is the lowest event number returned (Matter §10.6.6; [eventFloor]), 0
 // for all buffered events.
@@ -668,31 +669,10 @@ func buildEventReports(paths []ConcreteEventPath, log *EventLog, floor datatype.
 	if log == nil || len(paths) == 0 {
 		return nil
 	}
-	seen := make(map[datatype.EventNumber]struct{})
 	var out []EventReport
-	for _, path := range paths {
-		// The path's wildcards are its absent fields: a concrete
-		// 0xFFFF / 0xFFFFFFFF names that id and selects no other, where
-		// [EventLog.Query]'s sentinels would read it as "any".
-		records := log.queryPath(path, floor)
-		for _, rec := range records {
-			if _, dup := seen[rec.Number]; dup {
-				continue
-			}
-			seen[rec.Number] = struct{}{}
-			out = append(out, rec.Report())
-		}
+	for _, rec := range log.selected(paths, floor) {
+		out = append(out, rec.Report())
 	}
-	// Each path is queried on its own, so out is a sequence of
-	// independently ascending runs. The wire order must be globally
-	// ascending: matter.js registers the allowed paths first and then
-	// walks the occurrence store exactly once
-	// (packages/protocol/src/action/server/EventReadResponse.ts:335
-	// #readAllowedEvents), so a controller that tracks the last
-	// EventNumber it saw never observes a descending step.
-	slices.SortFunc(out, func(a, b EventReport) int {
-		return cmp.Compare(a.Number, b.Number)
-	})
 	return out
 }
 
@@ -736,7 +716,7 @@ func EventPathsForNode(paths []ConcreteEventPath, localNodeID datatype.NodeID) [
 //  2. the filter: the one EventFilterIB that applies to this node
 //     ([eventFloor]);
 //  3. the build: the log's records the paths select from that floor on,
-//     de-duplicated and in ascending event-number order
+//     each once and in ascending event-number order
 //     (buildEventReports);
 //  4. the ACL verdict: each event at its read privilege, and the
 //     fabric-sensitive drop ([AuthorizeEventReports]);
@@ -755,13 +735,12 @@ func EventPathsForNode(paths []ConcreteEventPath, localNodeID datatype.NodeID) [
 // 2fc8945be (process): the first EventFilterIB for this node sets the
 // floor (:68-77), each path is registered or answered with its status
 // (:84-95), then the allowed events are read (:97-101), statuses before
-// values. Two differences in form: matter.js checks
-// access while it registers a path (#addConcrete :204-207 and :220-225,
-// #addEventForWildcard :305-311) and walks the log once
-// (#readAllowedEvents :335-367 over
-// packages/protocol/src/events/OccurrenceManager.ts:250-285, get),
-// where this function queries the log per path, sorts, and judges each
-// record.
+// values. Both walk the log once (#readAllowedEvents :335-367 over
+// packages/protocol/src/events/OccurrenceManager.ts:250-285, get). One
+// difference in form: matter.js checks access while it registers a path
+// (EventReadResponse.ts:204-207 and :220-225, #addConcrete, and :305-311,
+// #addEventForWildcard),
+// where this function judges each record the paths select.
 func NewEventReports(ctx context.Context, auth EventReadAuthorizer, log *EventLog, paths []ConcreteEventPath, filters []EventMinimumNumber) (statuses, events []EventReport) {
 	localNodeID := auth.Subject.LocalNodeID
 	selected := EventPathsForNode(paths, localNodeID)
@@ -808,14 +787,25 @@ type EventPathChecker interface {
 	EventPathStatus(path ConcreteEventPath) contract.Status
 }
 
+// EventAccessProvider is an optional interface an [EventPathChecker]
+// implements to answer what the server at a path states of the access to its
+// events beyond the model ([contract.ClusterDescription].EventAccess): the
+// named event's, and for a path without an event the lowest privilege among
+// the events the server serves and whether any is fabric-sensitive. Zero
+// where it states nothing.
+type EventAccessProvider interface {
+	EventAccess(path ConcreteEventPath) contract.EventAccess
+}
+
 // Allows reports whether the accessing subject may read the events of
 // (endpoint, cluster): the lowest read privilege among the cluster's events
 // in the model ([schema.VersionProfile.ClusterEventScope]; View for a cluster it does not
-// hold) checked against the ACL. A PASE session allows, as
+// hold), or among those its server serves where that is higher, checked against the ACL. A PASE session allows, as
 // AuthorizeEventReports does; without a Checker, or without an accessing
 // fabric, a session that is not PASE is denied.
 func (a EventReadAuthorizer) Allows(ctx context.Context, endpoint datatype.EndpointNumber, cluster datatype.ClusterID) bool {
-	return a.allowsAt(ctx, endpoint, cluster, a.Version.ClusterEventScope(cluster).ReadPrivilege)
+	stated := a.statedAccess(ConcreteEventPath{HasEndpoint: true, HasCluster: true, Endpoint: endpoint, Cluster: cluster})
+	return a.allowsAt(ctx, endpoint, cluster, raisedScope(a.Version.ClusterEventScope(cluster), stated).ReadPrivilege)
 }
 
 // allowsAt is Allows at privilege.
@@ -893,13 +883,14 @@ func AuthorizeEventReports(ctx context.Context, auth EventReadAuthorizer, events
 		if f := auth.Version.Foreign(ev.Path.Cluster); f != nil && (f.Cluster || slices.Contains(f.Events, ev.Path.Event)) {
 			continue // the version does not have the event — omit
 		}
+		scope := eventScope(auth.Version, ev.Path.Cluster, ev.Path.Event, ev.Access)
 		if !aclBypass {
-			priv := eventScope(auth.Version, ev.Path.Cluster, ev.Path.Event).ReadPrivilege
+			priv := scope.ReadPrivilege
 			if status := checkSubjectACL(ctx, auth.Checker, auth.Subject, ev.Path.Endpoint, ev.Path.Cluster, priv); !status.IsSuccess() {
 				continue // subject not permitted to read this event — omit
 			}
 		}
-		if eventScope(auth.Version, ev.Path.Cluster, ev.Path.Event).Sensitive {
+		if scope.Sensitive {
 			if !ownedBy(ev.Fabric, ev.HasFabric, auth.Subject.Fabric) {
 				continue // of another fabric, or of none — omit
 			}
@@ -916,12 +907,31 @@ func AuthorizeEventReports(ctx context.Context, auth EventReadAuthorizer, events
 // parity/schema.json ([schema.VersionProfile.EventReadScope]). An event the model does
 // not hold takes its cluster's scope ([schema.VersionProfile.ClusterEventScope]): a
 // cluster with a fabric-sensitive event treats an unknown one as
-// fabric-sensitive too, and a cluster outside the model is View.
-func eventScope(version *schema.VersionProfile, cluster datatype.ClusterID, event datatype.EventID) schema.EventScope {
-	if s, ok := version.EventReadScope(cluster, event); ok {
-		return s
+// fabric-sensitive too, and a cluster outside the model is View. stated is
+// what the event's server states beyond that, which can only raise it
+// ([contract.ClusterDescription].EventAccess).
+func eventScope(version *schema.VersionProfile, cluster datatype.ClusterID, event datatype.EventID, stated contract.EventAccess) schema.EventScope {
+	s, ok := version.EventReadScope(cluster, event)
+	if !ok {
+		s = version.ClusterEventScope(cluster)
 	}
-	return version.ClusterEventScope(cluster)
+	return raisedScope(s, stated)
+}
+
+// raisedScope is s raised to what a server states.
+func raisedScope(s schema.EventScope, stated contract.EventAccess) schema.EventScope {
+	s.ReadPrivilege = max(s.ReadPrivilege, stated.ReadPrivilege)
+	s.Sensitive = s.Sensitive || stated.FabricSensitive
+	return s
+}
+
+// statedAccess is what the server of p states of its access, zero where
+// Paths does not say.
+func (a EventReadAuthorizer) statedAccess(p ConcreteEventPath) contract.EventAccess {
+	if by, ok := a.Paths.(EventAccessProvider); ok {
+		return by.EventAccess(p)
+	}
+	return contract.EventAccess{}
 }
 
 // MaxReadPaths bounds the work one Read or Subscribe can ask for, attribute
@@ -976,11 +986,13 @@ func ValidateReadPaths(attrs []ConcreteAttributePath, events []ConcreteEventPath
 // DedupAttributePaths returns paths with every repeat of an earlier
 // AttributePathIB removed, first occurrence first. A repeated path
 // expands to exactly the results the first one did, so reading it again
-// only duplicates the report. It drops byte-identical repeats only: paths
-// that differ in a field the expansion ignores, and overlapping
-// wildcards, are each expanded — what bounds the memory of a response is
-// that it is generated chunk by chunk ([AttributeExpansion]), not this.
-// Returns the input slice when nothing repeats.
+// only duplicates the report. Paths are compared by the fields the
+// expansion uses: a ListIndex, and on a concrete path the
+// WildcardPathFlags and the configuration version they were chosen for,
+// make no other path. Overlapping wildcards are each expanded — what bounds
+// the memory of a response is that it is generated chunk by chunk
+// ([AttributeExpansion]), not this. Returns the input slice when nothing
+// repeats.
 func DedupAttributePaths(paths []ConcreteAttributePath) []ConcreteAttributePath {
 	if len(paths) < 2 {
 		return paths
@@ -988,16 +1000,28 @@ func DedupAttributePaths(paths []ConcreteAttributePath) []ConcreteAttributePath 
 	seen := make(map[ConcreteAttributePath]struct{}, len(paths))
 	out := make([]ConcreteAttributePath, 0, len(paths))
 	for _, p := range paths {
-		if _, dup := seen[p]; dup {
+		key := expansionKey(p)
+		if _, dup := seen[key]; dup {
 			continue
 		}
-		seen[p] = struct{}{}
+		seen[key] = struct{}{}
 		out = append(out, p)
 	}
 	if len(out) == len(paths) {
 		return paths
 	}
 	return out
+}
+
+// expansionKey is p without the fields its expansion does not look at
+// ([AttributeExpansion], wildcardFilterOf).
+func expansionKey(p ConcreteAttributePath) ConcreteAttributePath {
+	p.ListIndex, p.HasListIndex, p.ListAppend = 0, false, false
+	if isConcreteAttributePath(p) || p.WildcardPathFlags == 0 {
+		p.WildcardPathFlags = 0
+		p.WildcardFilterConfigurationVersion, p.HasWildcardFilterConfigurationVersion = 0, false
+	}
+	return p
 }
 
 // deniedEventPathStatuses returns an UNSUPPORTED_ACCESS EventStatusIB for
@@ -1034,7 +1058,7 @@ func deniedEventPathStatuses(ctx context.Context, auth EventReadAuthorizer, path
 		if !p.HasEndpoint || !p.HasCluster || !p.HasEvent {
 			continue
 		}
-		if status := eventPathVerdict(ctx, auth, p, eventScope(auth.Version, p.Cluster, p.Event).ReadPrivilege); !status.IsSuccess() {
+		if status := eventPathVerdict(ctx, auth, p, eventScope(auth.Version, p.Cluster, p.Event, auth.statedAccess(p)).ReadPrivilege); !status.IsSuccess() {
 			out = append(out, EventReport{Path: p, IsStatus: true, Status: StatusIB{Status: status}})
 		}
 	}

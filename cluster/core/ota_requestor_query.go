@@ -200,7 +200,7 @@ func (r *OTASoftwareUpdateRequestor) queryForUpdate(ctx context.Context) {
 	// image without the provider's Proceed (BD-Matter-OTARequestor-
 	// NoApplyWithoutProceed): a file left over is dropped and the update
 	// asked for again.
-	r.dropDownloadedImage(ctx, "matter.ota.file_dropped")
+	r.dropDownloadedImage(ctx)
 
 	r.setProgress(ctx, nil)
 
@@ -405,7 +405,13 @@ func (r *OTASoftwareUpdateRequestor) sleep(ctx context.Context, d time.Duration)
 // ApplyUpdateRequest, then Proceed (after the delay the provider names,
 // capped at 24 h), AwaitNextAction (ask again after the delay floored to
 // the minimum apply delay, capped at 24 h) or Discontinue.
-func (r *OTASoftwareUpdateRequestor) validateApplyUpdate(ctx context.Context, req provdef.ApplyUpdateRequestRequest, sess OTAProviderSession, loc otadef.ProviderLocation) bool {
+//
+// waited is how long AwaitNextAction held this update already. At 24 h in all
+// a further one ends it as a failed request does, and the provider counts as
+// asked: the node has one requestor, and matter.js, which asks without an end
+// (OtaSoftwareUpdateRequestorServer.ts:810-823, #validateApplyUpdate at 2fc8945be), would let one provider keep every other fabric's
+// from being asked (BD-Matter-OTARequestor-NoApplyWithoutProceed).
+func (r *OTASoftwareUpdateRequestor) validateApplyUpdate(ctx context.Context, req provdef.ApplyUpdateRequestRequest, sess OTAProviderSession, loc otadef.ProviderLocation, waited time.Duration) bool {
 	r.setProgress(ctx, nil)
 	v := req.NewVersion
 	r.updateState(ctx, otadef.UpdateStateApplying, otadef.ChangeReasonSuccess, &v)
@@ -431,7 +437,7 @@ func (r *OTASoftwareUpdateRequestor) validateApplyUpdate(ctx context.Context, re
 		// the next query; this requestor drops it, so the next query asks
 		// and downloads again (BD-Matter-OTARequestor-NoApplyWithoutProceed).
 		r.logger.InfoContext(ctx, "matter.ota.apply_request_failed", slog.Any("err", err))
-		r.dropDownloadedImage(ctx, "matter.ota.file_dropped")
+		r.dropDownloadedImage(ctx)
 		r.resetStateToIdle(ctx, otadef.ChangeReasonFailure)
 		return false
 	}
@@ -444,16 +450,23 @@ func (r *OTASoftwareUpdateRequestor) validateApplyUpdate(ctx context.Context, re
 		r.resetStateToIdle(ctx, otadef.ChangeReasonSuccess)
 		return false
 	case provdef.ApplyUpdateActionAwaitNextAction:
+		if waited >= otaMaxDelay {
+			r.logger.InfoContext(ctx, "matter.ota.apply_never_released", slog.Duration("after", waited))
+			r.dropDownloadedImage(ctx)
+			r.markActiveOtaProviderNoUpdate(ctx, loc)
+			r.resetStateToIdle(ctx, otadef.ChangeReasonFailure)
+			return false
+		}
 		r.updateState(ctx, otadef.UpdateStateDelayedOnApply, otadef.ChangeReasonDelayByProvider, nil)
 		d := min(max(time.Duration(resp.DelayedActionTime)*time.Second, r.cfg.MinimumApplyDelay), otaMaxDelay)
 		if r.sleep(ctx, d) != nil {
 			return false
 		}
-		return r.validateApplyUpdate(ctx, req, sess, loc)
+		return r.validateApplyUpdate(ctx, req, sess, loc, waited+d)
 	case provdef.ApplyUpdateActionProceed:
 	default:
 		r.logger.InfoContext(ctx, "matter.ota.apply_action_unknown", slog.Int("action", int(resp.Action)))
-		r.dropDownloadedImage(ctx, "matter.ota.file_dropped")
+		r.dropDownloadedImage(ctx)
 		r.resetStateToIdle(ctx, otadef.ChangeReasonFailure)
 		return false
 	}
@@ -534,8 +547,13 @@ func (r *OTASoftwareUpdateRequestor) queryOtaProvider(ctx context.Context, sess 
 		reason := otadef.ChangeReasonFailure
 		if de != nil && de.timedOut {
 			// BD-Spec-OTARequestor-BDXIdleTimeOut: a transfer the
-			// provider stopped answering ends in TimeOut, not Failure.
+			// provider stopped answering ends in TimeOut, not Failure; so
+			// does one that took otaMaxDownloadTime.
 			reason = otadef.ChangeReasonTimeOut
+		}
+		if errors.Is(err, errOtaDownloadOverdue) {
+			// The provider had its day: the next query asks another one.
+			r.markActiveOtaProviderNoUpdate(ctx, loc)
 		}
 		r.resetStateToIdle(ctx, reason)
 		if err := os.Remove(r.downloadPath()); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -545,7 +563,7 @@ func (r *OTASoftwareUpdateRequestor) queryOtaProvider(ctx context.Context, sess 
 	}
 
 	// OtaSoftwareUpdateRequestorServer.ts:949-962.
-	if !r.validateApplyUpdate(ctx, provdef.ApplyUpdateRequestRequest{UpdateToken: details.updateToken, NewVersion: details.softwareVersion}, sess, loc) {
+	if !r.validateApplyUpdate(ctx, provdef.ApplyUpdateRequestRequest{UpdateToken: details.updateToken, NewVersion: details.softwareVersion}, sess, loc, 0) {
 		return outcomeFinished, nil
 	}
 	l := loc
@@ -578,7 +596,8 @@ type otaDownloadError struct {
 	bytesTransferred uint64
 	cause            error
 	// timedOut: the provider stopped answering and the BDX idle window
-	// ran out before the attempts did (BD-Spec-OTARequestor-BDXIdleTimeOut).
+	// ran out before the attempts did (BD-Spec-OTARequestor-BDXIdleTimeOut),
+	// or the download took otaMaxDownloadTime.
 	timedOut bool
 }
 
@@ -597,7 +616,7 @@ func otaCode(v int64) *int64 { return &v }
 // handleDownload mirrors matter.js #handleDownload
 // (OtaSoftwareUpdateRequestorServer.ts:1116-1159 at 2fc8945be): a bdx:// or
 // https:// URI whose protocol the requestor announces moves to
-// Downloading and is fetched, any other URI — http:// among them — is
+// Downloading and is fetched, within [otaMaxDownloadTime]; any other URI — http:// among them — is
 // refused (:1150); the file is then validated against the offered version
 // (:1153) and progress set to 100. The URI is the provider's as sent, of any
 // length: nothing holds it to the model's 256.
@@ -613,7 +632,7 @@ func (r *OTASoftwareUpdateRequestor) handleDownload(ctx context.Context, sess OT
 		if err != nil {
 			return "", err
 		}
-		if err := r.handleBdxDownload(ctx, sess, fd); err != nil {
+		if err := r.withinDownloadTime(ctx, func(ctx context.Context) error { return r.handleBdxDownload(ctx, sess, fd) }); err != nil {
 			return "", err
 		}
 	case strings.HasPrefix(uri, "https://"):
@@ -621,7 +640,7 @@ func (r *OTASoftwareUpdateRequestor) handleDownload(ctx context.Context, sess OT
 			return "", errors.New("core: HTTPS not supported") // OtaSoftwareUpdateRequestorServer.ts:1139-1140
 		}
 		r.updateState(ctx, otadef.UpdateStateDownloading, otadef.ChangeReasonSuccess, &v)
-		if err := r.handleHTTPSDownload(ctx, uri); err != nil {
+		if err := r.withinDownloadTime(ctx, func(ctx context.Context) error { return r.handleHTTPSDownload(ctx, uri) }); err != nil {
 			return "", err
 		}
 	default:
@@ -635,6 +654,27 @@ func (r *OTASoftwareUpdateRequestor) handleDownload(ctx context.Context, sess OT
 	return r.downloadPath(), nil
 }
 
+// errOtaDownloadOverdue is a download that took [otaMaxDownloadTime].
+var errOtaDownloadOverdue = errors.New("core: the OTA download did not end in time")
+
+// withinDownloadTime runs download, all its attempts, for at most
+// [otaMaxDownloadTime] on the requestor's clock. A download the time ended is an
+// otaDownloadError that timed out, with what the download received.
+func (r *OTASoftwareUpdateRequestor) withinDownloadTime(ctx context.Context, download func(context.Context) error) error {
+	bounded, cancel := clock.WithTimeoutCause(ctx, r.clock, otaMaxDownloadTime, errOtaDownloadOverdue)
+	defer cancel()
+	err := download(bounded)
+	if err == nil || !errors.Is(context.Cause(bounded), errOtaDownloadOverdue) {
+		return err
+	}
+	overdue := &otaDownloadError{msg: errOtaDownloadOverdue.Error(), cause: errOtaDownloadOverdue, timedOut: true}
+	var de *otaDownloadError
+	if errors.As(err, &de) {
+		overdue.code, overdue.bytesTransferred = de.code, de.bytesTransferred
+	}
+	return overdue
+}
+
 // The bounds of an HTTPS download that matter.js's fetch does not set
 // (BD-Matter-OTARequestor-HTTPS); each fails the download.
 var (
@@ -644,23 +684,18 @@ var (
 )
 
 // otaDefaultHTTPClient is the client of a requestor without
-// [OTARequestorConfig].HTTPClient: rt (nil is http.DefaultTransport), and
-// [otaCheckRedirect].
-func otaDefaultHTTPClient(rt http.RoundTripper) *http.Client {
-	return &http.Client{Transport: rt, CheckRedirect: otaCheckRedirect}
-}
-
-// otaCheckRedirect follows a redirect to an https:// target only — fetch
-// follows any (BD-Matter-OTARequestor-HTTPS) — and stops after ten, as
-// net/http's default policy does.
-func otaCheckRedirect(req *http.Request, via []*http.Request) error {
-	if req.URL.Scheme != "https" {
-		return errOtaHTTPSRedirectScheme
+// [OTARequestorConfig].HTTPClient: guarded ([destguard.Default]), which connects
+// to public addresses only, and a redirect followed to an https:// target only —
+// fetch follows any (BD-Matter-OTARequestor-HTTPS), to any address.
+func otaDefaultHTTPClient(guarded *http.Client) *http.Client {
+	c := *guarded
+	c.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if req.URL.Scheme != "https" {
+			return errOtaHTTPSRedirectScheme
+		}
+		return guarded.CheckRedirect(req, via)
 	}
-	if len(via) >= 10 {
-		return errors.New("core: OTA HTTPS download stopped after 10 redirects")
-	}
-	return nil
+	return &c
 }
 
 // otaFetchRejected is a GET that got no response: matter.js's fetch
@@ -970,8 +1005,10 @@ func (r *OTASoftwareUpdateRequestor) setProgress(ctx context.Context, p *uint8) 
 }
 
 // validateUpdateFile mirrors validateUpdateFile (OtaSoftwareUpdateRequestorServer.ts:1168-1202): the file's
-// header parses, its payload has the stated size, and its version is the
-// offered one — or, without one, newer than the running version.
+// header parses, its payload has the size and the digest the header states, and
+// its version is the offered one — or, without one, newer than the running
+// version. matter.js computes the whole file's checksum in this pass and leaves
+// the payload digest (BD-Matter-OTARequestor-OnSpecInstance).
 func (r *OTASoftwareUpdateRequestor) validateUpdateFile(newSoftwareVersion *uint32) (otaimage.Header, error) {
 	f, err := os.Open(r.downloadPath())
 	if err != nil {
@@ -982,7 +1019,7 @@ func (r *OTASoftwareUpdateRequestor) validateUpdateFile(newSoftwareVersion *uint
 	if fi, err := f.Stat(); err == nil {
 		size = uint64(fi.Size()) //nolint:gosec // a file size is not negative
 	}
-	header, err := otaimage.ValidateFile(f, otaimage.FileOptions{})
+	header, err := otaimage.ValidateFile(f, otaimage.FileOptions{SkipFullChecksum: true})
 	if err == nil {
 		switch {
 		case newSoftwareVersion == nil:
@@ -1127,13 +1164,12 @@ func changeReasonName(r otadef.ChangeReasonEnum) string {
 
 // dropDownloadedImage deletes the downloaded image, if there is one: an
 // image the provider has not released with Proceed is never applied
-// (BD-Matter-OTARequestor-NoApplyWithoutProceed). msg is logged when a
-// file was there.
-func (r *OTASoftwareUpdateRequestor) dropDownloadedImage(ctx context.Context, msg string) {
+// (BD-Matter-OTARequestor-NoApplyWithoutProceed).
+func (r *OTASoftwareUpdateRequestor) dropDownloadedImage(ctx context.Context) {
 	err := os.Remove(r.downloadPath())
 	switch {
 	case err == nil:
-		r.logger.InfoContext(ctx, msg)
+		r.logger.InfoContext(ctx, "matter.ota.file_dropped")
 	case !errors.Is(err, os.ErrNotExist):
 		r.logger.WarnContext(ctx, "matter.ota.file_delete_failed", slog.Any("err", err))
 	}

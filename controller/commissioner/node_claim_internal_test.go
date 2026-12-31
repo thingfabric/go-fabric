@@ -57,11 +57,41 @@ func TestNodeIDIsClaimedForTheCommissioning(t *testing.T) {
 	if won != 1 {
 		t.Fatalf("%d commissionings hold node id %#x, want 1", won, id)
 	}
-	if err := c.assertPeerAddress(f.AddressOf(id)); !errors.Is(err, ErrNodeIDConflict) {
+	if err := c.assertNodeID(f, id); !errors.Is(err, ErrNodeIDConflict) {
 		t.Fatalf("the early check while the id is held: %v, want ErrNodeIDConflict", err)
 	}
 	c.releaseAddress(f.AddressOf(id))
 	if _, err := c.determineAddress(f, id); err != nil {
 		t.Fatalf("after the release: %v", err)
+	}
+}
+
+// TestNodeIDOfTheControllerIsNoDevices: neither the id the fabric's
+// controller has itself nor one outside the operational range goes to a
+// device, whether it is requested before PASE or claimed after it.
+func TestNodeIDOfTheControllerIsNoDevices(t *testing.T) {
+	t.Parallel()
+	mgr, err := exchange.NewManager(refusingConn{}, exchange.Config{Version: versiontest.Profile()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := NewFabric(context.Background(), faCA(t), FabricConfig{FabricID: 1, RootNodeID: 0x77})
+	if err != nil {
+		t.Fatal(err)
+	}
+	set, err := peer.NewSet(peer.Context{Exchanges: mgr, Names: discovery.NewNames(newFakeMDNS(), discard()), Fabrics: f.Lookup})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &Commissioner{cfg: Context{Peers: set, Rand: rand.Reader}}
+	if _, err := c.Commission(context.Background(), Options{Fabric: f, NodeID: 0x77}); !errors.Is(err, ErrNodeIDConflict) {
+		t.Errorf("Commission with the controller's node id: %v, want ErrNodeIDConflict before PASE", err)
+	}
+	if _, err := c.determineAddress(f, 0x77); !errors.Is(err, ErrNodeIDConflict) {
+		t.Errorf("the controller's node id claimed after PASE: %v, want ErrNodeIDConflict", err)
+	}
+	const group = 0xFFFF_FFFF_FFFF_0001
+	if _, err := c.determineAddress(f, group); !errors.Is(err, ErrCommissioning) {
+		t.Errorf("a group's node id claimed after PASE: %v, want ErrCommissioning", err)
 	}
 }

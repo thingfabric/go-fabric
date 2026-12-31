@@ -13,7 +13,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"thingfabric.dev/go-fabric/internal/dclguard"
+	"thingfabric.dev/go-fabric/internal/destguard"
 )
 
 // TestHeld5bDclF6: that a request went out through the proxy opens no direct
@@ -32,7 +32,7 @@ func TestHeld5bDclF6(t *testing.T) {
 		t.Fatal(err)
 	}
 	proxyURL := &url.URL{Scheme: "http", Host: net.JoinHostPort("proxy.example", port)}
-	s := &CertificateStore{opts: CertificateOptions{Client: guardedClient(t, dclguard.GuardConfig{
+	s := &CertificateStore{opts: CertificateOptions{Client: guardedClient(t, destguard.Config{
 		Resolver: stubResolver(map[string][]netip.Addr{"proxy.example": {netip.MustParseAddr("127.0.0.1")}}),
 		Proxy: func(r *http.Request) (*url.URL, error) {
 			if r.URL.Hostname() == "proxy.example" {
@@ -45,7 +45,7 @@ func TestHeld5bDclF6(t *testing.T) {
 		t.Fatalf("through the proxy: %q, %v", body, err)
 	}
 	direct := "http://" + net.JoinHostPort("proxy.example", port) + "/x.crl"
-	if _, err := newRevocationCache(s).downloadCRL(t.Context(), direct, 0); !errors.Is(err, dclguard.ErrDestinationRefused) {
+	if _, err := newRevocationCache(s).downloadCRL(t.Context(), direct, 0); !errors.Is(err, destguard.ErrRefused) {
 		t.Fatalf("second request: %v, want the guard's refusal", err)
 	}
 	if n := hits.Load(); n != 1 {
@@ -70,7 +70,7 @@ func TestHeld5bDclR8(t *testing.T) {
 	for _, scheme := range []string{"http", "socks5"} {
 		p := *proxyURL
 		p.Scheme = scheme
-		s := &CertificateStore{opts: CertificateOptions{Client: guardedClient(t, dclguard.GuardConfig{
+		s := &CertificateStore{opts: CertificateOptions{Client: guardedClient(t, destguard.Config{
 			Resolver: stubResolver(nil),
 			Proxy:    func(*http.Request) (*url.URL, error) { return &p, nil },
 		})}}
@@ -78,7 +78,7 @@ func TestHeld5bDclR8(t *testing.T) {
 			"http://１２７.０.０.１/x", "http://ｌｏｃａｌｈｏｓｔ。/x", "http://bücher.example/x",
 			"https://bücher.example/x", "http://127.0.0.1\u200b/x",
 		} {
-			if _, err := newRevocationCache(s).downloadCRL(t.Context(), u, 0); !errors.Is(err, dclguard.ErrDestinationRefused) {
+			if _, err := newRevocationCache(s).downloadCRL(t.Context(), u, 0); !errors.Is(err, destguard.ErrRefused) {
 				t.Errorf("%s through a %s proxy: %v, want the guard's refusal", u, scheme, err)
 			}
 		}

@@ -29,7 +29,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/dcl"
-	"thingfabric.dev/go-fabric/internal/dclguard"
+	"thingfabric.dev/go-fabric/internal/dclseam"
+	"thingfabric.dev/go-fabric/internal/destguard"
 )
 
 // TestRevocationLookupBoundsItsConcurrentDownloads: however many CRL
@@ -148,6 +149,35 @@ func TestCRLDownloadRefusesARedirectFromHTTPSToHTTP(t *testing.T) {
 	s := &CertificateStore{opts: CertificateOptions{Client: &dcl.Client{HTTPClient: secure.Client()}}}
 	if body, err := newRevocationCache(s).downloadCRL(t.Context(), secure.URL+"/x.crl", 0); err == nil || plainHits.Load() != 0 {
 		t.Fatalf("the CRL download followed a redirect to plain http: %q, err %v, %d plain request(s)", body, err, plainHits.Load())
+	}
+}
+
+// TestGitHubTreeIsBoundedAndKeepsHTTPS: a tree of more entries than an answer
+// may hold is refused, and so is a redirect of the API to plain http.
+func TestGitHubTreeIsBoundedAndKeepsHTTPS(t *testing.T) {
+	t.Parallel()
+	var plainHits atomic.Int32
+	plain := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		plainHits.Add(1)
+		_, _ = w.Write([]byte(`{"tree":[]}`))
+	}))
+	t.Cleanup(plain.Close)
+	api := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/moved") {
+			http.Redirect(w, r, plain.URL, http.StatusFound)
+			return
+		}
+		_, _ = w.Write([]byte(`{"tree":[{}` + strings.Repeat(",{}", dclseam.MaxAnswerItems) + `]}`))
+	}))
+	t.Cleanup(api.Close)
+	client := func(branch string) *githubClient {
+		return newGitHubClient(GitHubConfig{APIURL: api.URL, Owner: "o", Repo: "r", Branch: branch}, &dcl.Client{HTTPClient: api.Client()})
+	}
+	if _, err := client("large").list(t.Context(), "a"); err == nil || !strings.Contains(err.Error(), "items") {
+		t.Errorf("a tree of %d entries: %v, want it refused", dclseam.MaxAnswerItems+1, err)
+	}
+	if _, err := client("moved").list(t.Context(), "a"); err == nil || plainHits.Load() != 0 {
+		t.Errorf("a redirect to plain http: %v after %d requests there, want it refused", err, plainHits.Load())
 	}
 }
 
@@ -286,13 +316,13 @@ func TestCRLDownloadConnectsToPublicDestinationsOnly(t *testing.T) {
 	}))
 	t.Cleanup(plain.Close)
 	s := &CertificateStore{opts: CertificateOptions{Client: &dcl.Client{}}}
-	if body, err := newRevocationCache(s).downloadCRL(t.Context(), plain.URL+"/x.crl", 0); !errors.Is(err, dclguard.ErrDestinationRefused) || hits.Load() != 0 {
+	if body, err := newRevocationCache(s).downloadCRL(t.Context(), plain.URL+"/x.crl", 0); !errors.Is(err, destguard.ErrRefused) || hits.Load() != 0 {
 		t.Fatalf("the CRL download from loopback: %q, err %v, %d request(s); want the destination refused", body, err, hits.Load())
 	}
-	named := &CertificateStore{opts: CertificateOptions{Client: guardedClient(t, dclguard.GuardConfig{
+	named := &CertificateStore{opts: CertificateOptions{Client: guardedClient(t, destguard.Config{
 		Resolver: stubResolver(map[string][]netip.Addr{"crl.example": {netip.MustParseAddr("192.168.10.10")}}),
 	})}}
-	if _, err := newRevocationCache(named).downloadCRL(t.Context(), "http://crl.example/x.crl", 0); !errors.Is(err, dclguard.ErrDestinationRefused) {
+	if _, err := newRevocationCache(named).downloadCRL(t.Context(), "http://crl.example/x.crl", 0); !errors.Is(err, destguard.ErrRefused) {
 		t.Fatalf("the CRL download from a name resolving to a private address: err %v; want the destination refused", err)
 	}
 	open := &CertificateStore{opts: CertificateOptions{Client: &dcl.Client{AllowPrivateDestinations: true}}}
@@ -330,7 +360,7 @@ func TestGuardBehindAProxy(t *testing.T) {
 		defer mu.Unlock()
 		return slices.Clone(asked)
 	}
-	s := &CertificateStore{opts: CertificateOptions{Client: guardedClient(t, dclguard.GuardConfig{
+	s := &CertificateStore{opts: CertificateOptions{Client: guardedClient(t, destguard.Config{
 		Resolver: stubResolver(nil),
 		Proxy:    func(*http.Request) (*url.URL, error) { return proxyURL, nil },
 	})}}
@@ -344,14 +374,14 @@ func TestGuardBehindAProxy(t *testing.T) {
 		"http://224.0.0.1/x.crl", "http://0.0.0.0/x.crl", "http://[::]/x.crl", "http://localhost/x.crl", "http://LOCALHOST./x.crl",
 		"https://localhost:8443/x.crl",
 	} {
-		if _, err := newRevocationCache(s).downloadCRL(t.Context(), u, 0); !errors.Is(err, dclguard.ErrDestinationRefused) {
+		if _, err := newRevocationCache(s).downloadCRL(t.Context(), u, 0); !errors.Is(err, destguard.ErrRefused) {
 			t.Fatalf("%s through the proxy: err %v; want it refused before the hand-over", u, err)
 		}
 	}
 	if got := seen(); len(got) != 1 {
 		t.Fatalf("the proxy was asked for %v; want no refused URL handed over", got)
 	}
-	if _, err := newRevocationCache(s).downloadCRL(t.Context(), "http://crl.example/hop", 0); !errors.Is(err, dclguard.ErrDestinationRefused) {
+	if _, err := newRevocationCache(s).downloadCRL(t.Context(), "http://crl.example/hop", 0); !errors.Is(err, destguard.ErrRefused) {
 		t.Fatalf("a redirect to a private literal through the proxy: err %v; want the hop refused", err)
 	}
 	if got := seen(); len(got) != 2 || got[1] != "http://crl.example/hop" {
@@ -393,7 +423,7 @@ func TestGitHubNamedURLsConnectToPublicDestinationsOnly(t *testing.T) {
 	api.Start()
 	t.Cleanup(api.Close)
 	first := api.Listener.Addr().(*net.TCPAddr).AddrPort()
-	c := guardedClient(t, dclguard.GuardConfig{
+	c := guardedClient(t, destguard.Config{
 		Resolver: stubResolver(map[string][]netip.Addr{"private.example": {netip.MustParseAddr("10.1.2.3")}}),
 		Admit: func(ap netip.AddrPort) bool {
 			return ap.Port() == first.Port() && ap.Addr().Unmap() == first.Addr().Unmap()
@@ -412,12 +442,12 @@ func TestGitHubNamedURLsConnectToPublicDestinationsOnly(t *testing.T) {
 				t.Fatalf("a named URL the guard admits: %q, err %v; want the file", b, err)
 			}
 		case "loopback", "literal":
-			if !errors.Is(err, dclguard.ErrDestinationRefused) {
+			if !errors.Is(err, destguard.ErrRefused) {
 				t.Fatalf("the named URL of %s: err %v; want the destination refused", e.Path, err)
 			}
 		}
 	}
-	if _, err := g.list(ctx, "named"); !errors.Is(err, dclguard.ErrDestinationRefused) {
+	if _, err := g.list(ctx, "named"); !errors.Is(err, destguard.ErrRefused) {
 		t.Fatalf("a named subtree resolving to a private address: err %v; want the destination refused", err)
 	}
 	if n := otherHits.Load(); n != 0 {
@@ -462,7 +492,7 @@ func TestGuardJudgesTheHostAsSent(t *testing.T) {
 		defer mu.Unlock()
 		return slices.Clone(asked)
 	}
-	s := &CertificateStore{opts: CertificateOptions{Client: guardedClient(t, dclguard.GuardConfig{
+	s := &CertificateStore{opts: CertificateOptions{Client: guardedClient(t, destguard.Config{
 		Resolver: stubResolver(nil),
 		Proxy:    func(*http.Request) (*url.URL, error) { return proxyURL, nil },
 	})}}
@@ -473,7 +503,7 @@ func TestGuardJudgesTheHostAsSent(t *testing.T) {
 	}
 	for _, u := range refused {
 		before := len(seen())
-		if _, err := newRevocationCache(s).downloadCRL(t.Context(), u, 0); !errors.Is(err, dclguard.ErrDestinationRefused) {
+		if _, err := newRevocationCache(s).downloadCRL(t.Context(), u, 0); !errors.Is(err, destguard.ErrRefused) {
 			t.Errorf("%s: err %v; want it refused", u, err)
 		}
 		if got := seen()[before:]; len(got) != 0 {
@@ -482,7 +512,7 @@ func TestGuardJudgesTheHostAsSent(t *testing.T) {
 	}
 	for _, to := range []string{"https://１０.０.０.１/x", "http://0x0a000001/x", "http://169.254.169.254./x", "https://ｌｏｃａｌｈｏｓｔ/x"} {
 		before := len(seen())
-		if _, err := newRevocationCache(s).downloadCRL(t.Context(), "http://crl.example/hop?to="+url.QueryEscape(to), 0); !errors.Is(err, dclguard.ErrDestinationRefused) {
+		if _, err := newRevocationCache(s).downloadCRL(t.Context(), "http://crl.example/hop?to="+url.QueryEscape(to), 0); !errors.Is(err, destguard.ErrRefused) {
 			t.Errorf("a redirect to %s: err %v; want the hop refused", to, err)
 		}
 		if got := seen()[before:]; len(got) != 1 {
@@ -497,18 +527,18 @@ func TestGuardJudgesTheHostAsSent(t *testing.T) {
 		}
 	}
 	before := len(seen())
-	if _, err := newRevocationCache(s).downloadCRL(t.Context(), "http://１２７.０.０.１/x", 0); !errors.Is(err, dclguard.ErrDestinationRefused) {
+	if _, err := newRevocationCache(s).downloadCRL(t.Context(), "http://１２７.０.０.１/x", 0); !errors.Is(err, destguard.ErrRefused) {
 		t.Errorf("a host outside ASCII over plain http through the proxy: err %v; want it refused", err)
 	}
 	if got := seen()[before:]; len(got) != 0 {
 		t.Errorf("the proxy was asked %v; want nothing handed over", got)
 	}
 
-	socks := &CertificateStore{opts: CertificateOptions{Client: guardedClient(t, dclguard.GuardConfig{
+	socks := &CertificateStore{opts: CertificateOptions{Client: guardedClient(t, destguard.Config{
 		Resolver: stubResolver(nil),
 		Proxy:    func(*http.Request) (*url.URL, error) { return url.Parse("socks5://" + proxyURL.Host) },
 	})}}
-	if _, err := newRevocationCache(socks).downloadCRL(t.Context(), "http://ｃｒｌ.example/x", 0); !errors.Is(err, dclguard.ErrDestinationRefused) {
+	if _, err := newRevocationCache(socks).downloadCRL(t.Context(), "http://ｃｒｌ.example/x", 0); !errors.Is(err, destguard.ErrRefused) {
 		t.Errorf("a host outside ASCII through a SOCKS proxy: err %v; want it refused", err)
 	}
 }

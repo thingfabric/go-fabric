@@ -225,10 +225,17 @@ type Config struct {
 	// CA issues its RCAC for the signer's public key; a stored CA must
 	// have been made under it. The stored record then holds the
 	// certificates and RootKeyRef, no root private key; a record that
-	// still holds one is rewritten without it. matter.js has no such seam
-	// (its CertificateAuthority keeps the key pair in its storage).
+	// still holds one is rewritten without it. The rewrite replaces the
+	// record in the Store; what the medium under it keeps of the former
+	// value is the caller's to clear, as only it knows the medium: a
+	// database file with store.Scrub, as controller.New does for its own.
+	// A copy made before still holds the key. matter.js has no such seam:
+	// its CertificateAuthority stores the root key pair, which it may lack
+	// only when an ICAC signs (CertificateAuthority.ts:213, config, :359-361, #loadFromStorage at
+	// 2fc8945be).
 	RootSigner crypto.Signer
-	// ICACSigner is RootSigner for the ICAC key, with IntermediateCA.
+	// ICACSigner is RootSigner for the ICAC key, with IntermediateCA; what
+	// RootSigner says of a key the record held holds for it.
 	ICACSigner crypto.Signer
 }
 

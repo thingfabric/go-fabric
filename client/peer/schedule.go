@@ -453,15 +453,9 @@ func (c *connection) fallbackSupersededLocked() bool {
 // replaces them, and a retained address it no longer carries is deleted as
 // discovery's deletion would have deleted it (provenHostReturnedLocked).
 //
-// An address that cannot be the destination of a datagram to one host is
-// not queued, silently as a hinted one: the filter a hinted address meets
-// (unicastDestination, HintAddresses), since any host on the link can send the
-// record that names it. matter.js takes a discovered address as it stands
-// (unicastDestination's doc).
+// Discovery delivers no address that cannot be the destination of a datagram to
+// one host ([netiface.Unicast]).
 func (c *connection) addAddressLocked(a discovery.Address) {
-	if !unicastDestination(a.IP) {
-		return
-	}
 	ap := a.AddrPort()
 	if a.Host != "" {
 		c.candidates.note(ap, func(k *candidate) { k.host = a.Host })

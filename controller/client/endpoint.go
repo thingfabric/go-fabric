@@ -172,3 +172,9 @@ func (e *Endpoint) partsLocked() []*Endpoint {
 	slices.SortFunc(out, func(a, b *Endpoint) int { return int(a.number) - int(b.number) })
 	return out
 }
+
+// dropErasedParts takes the erased endpoints out of the ones below e. The
+// caller holds the lock.
+func (e *Endpoint) dropErasedParts() {
+	e.children = slices.DeleteFunc(e.children, func(part *Endpoint) bool { return part.destroyed })
+}

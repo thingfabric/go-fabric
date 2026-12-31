@@ -156,6 +156,14 @@ const maxRaceWaiting = maxRaceAttempts
 // run. This module's own bound, at the number of places.
 const maxRaceUnwinding = maxRaceAttempts
 
+// maxRaceErrors is how many attempts' errors a race keeps for its
+// [AggregateError]. Past it the oldest error of an attempt whose device had not
+// answered goes first, then the oldest of all, so candidates that never answer
+// do not push out what a device said. matter.js keeps every error
+// (`#attemptErrors`, ParallelPaseDiscovery.ts:55 at 2fc8945be). This module's own judgement: the
+// attempts that can run at once.
+const maxRaceErrors = maxRaceAttempts + maxRaceUnwinding
+
 // raceStaggerCeiling is the longest a candidate's start waits after it
 // was found, however many candidates stand before it: the time the
 // stagger takes to fill every place.
@@ -283,7 +291,8 @@ type raceKind[W any] struct {
 	winnerErr    error
 	attemptCount int
 	startedCount int
-	attemptErrs  []error
+	attemptErrs  []raceError // at most maxRaceErrors
+	failedCount  int         // the attempts that failed, kept or not
 	pending      sync.WaitGroup
 
 	// The stagger and the places: waiting holds the attempts found and not
@@ -600,8 +609,26 @@ func (k *raceKind[W]) run(s *Session[W], c Candidate, a *raceAttempt) {
 		s.log.Debug("matter.controller.discovery.attempt_canceled", slog.String("discovery", s.description), slog.Any("err", err))
 		return
 	}
-	k.attemptErrs = append(k.attemptErrs, err)
+	k.keepErrorLocked(raceError{err: err, answered: a.answered})
 	s.log.Debug("matter.controller.discovery.attempt_failed", slog.String("discovery", s.description), slog.Any("err", err))
+}
+
+// raceError is the error of a failed attempt, and whether its device had
+// answered ([AttemptAnswered]).
+type raceError struct {
+	err      error
+	answered bool
+}
+
+// keepErrorLocked keeps e for the race's outcome, at most maxRaceErrors of
+// them. The caller holds k.mu.
+func (k *raceKind[W]) keepErrorLocked(e raceError) {
+	k.failedCount++
+	k.attemptErrs = append(k.attemptErrs, e)
+	if len(k.attemptErrs) > maxRaceErrors {
+		i := max(slices.IndexFunc(k.attemptErrs, func(e raceError) bool { return !e.answered }), 0)
+		k.attemptErrs = slices.Delete(k.attemptErrs, i, i+1)
+	}
 }
 
 func (k *raceKind[W]) onStop(*Session[W]) {
@@ -672,9 +699,13 @@ func (k *raceKind[W]) onComplete(s *Session[W]) (W, error) {
 		return zero, fmt.Errorf("%w: %s found no device to commission", ErrDeviceNotDiscovered, s)
 	}
 	if len(k.attemptErrs) > 0 {
+		errs := make([]error, len(k.attemptErrs))
+		for i, e := range k.attemptErrs {
+			errs[i] = e.err
+		}
 		return zero, &AggregateError{
-			Message: fmt.Sprintf("%s ended without a result: %s (errors from %d of %d attempts, devices found: %d)", s, k.failure, len(k.attemptErrs), k.startedCount, k.attemptCount),
-			Errs:    append([]error(nil), k.attemptErrs...),
+			Message: fmt.Sprintf("%s ended without a result: %s (errors from %d of %d attempts, devices found: %d)", s, k.failure, k.failedCount, k.startedCount, k.attemptCount),
+			Errs:    errs,
 		}
 	}
 	return zero, fmt.Errorf("%w: %s ended without a result: %s (none of %d attempts was finished, devices found: %d)", ErrDiscoveryIncomplete, s, k.failure, k.startedCount, k.attemptCount)

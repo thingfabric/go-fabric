@@ -28,16 +28,16 @@ func markdownStartup(w writer, b *Startup) {
 			w(", no multicast interface at start")
 		}
 		if m.BindError != "" {
-			w(", bind: %s", oneLine(m.BindError))
+			w(", bind: %s", m.BindError)
 		}
 		if m.PublishError != "" {
-			w(", publish: %s", oneLine(m.PublishError))
+			w(", publish: %s", m.PublishError)
 		}
 		w("\n")
 		for _, j := range m.Joins {
 			res := "joined"
 			if !j.OK {
-				res = "refused: " + oneLine(j.Error)
+				res = "refused: " + j.Error
 			}
 			w("  - join %s %s %s: %s\n", j.Interface, j.Family, j.Group, res)
 		}
@@ -52,11 +52,11 @@ func markdownStartup(w writer, b *Startup) {
 	if f := b.Fabrics; f != nil {
 		w("- Fabrics: %d of %d loaded", f.Loaded, f.Stored)
 		if f.ListError != "" {
-			w(", list: %s", oneLine(f.ListError))
+			w(", list: %s", f.ListError)
 		}
 		w("\n")
 		for _, ff := range f.Failed {
-			w("  - fabric %d: %s\n", ff.Index, oneLine(ff.Error))
+			w("  - fabric %d: %s\n", ff.Index, ff.Error)
 		}
 	}
 	if b.Attestation != "" {

@@ -122,6 +122,38 @@ func awaitClosed(t *testing.T, ch <-chan struct{}, what string) {
 	}
 }
 
+// panickingDriver is a heldDriver whose joins panic once released.
+type panickingDriver struct{ *heldDriver }
+
+func (d panickingDriver) ConnectNetwork(ctx context.Context, ssid, credentials []byte) (status uint8, debugText string, errorValue int32) {
+	d.heldDriver.ConnectNetwork(ctx, ssid, credentials)
+	panic("the radio's driver")
+}
+
+// TestARejoinWhoseDriverPanicsIsAFailedOne: the attempt ends, the next one
+// is armed, and a command is not answered Busy.
+func TestARejoinWhoseDriverPanicsIsAFailedOne(t *testing.T) {
+	t.Parallel()
+	clk := clocktest.New(time.Unix(1_700_000_000, 0))
+	var armed atomic.Bool
+	d := panickingDriver{newHeldDriver()}
+	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Version: versiontest.Profile(), Driver: d, Clock: clk}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	advanced := rejoinRunning(t, w, d.heldDriver, clk, &armed)
+	close(d.release)
+	awaitClosed(t, advanced, "the end of the rejoin attempt")
+	if got := clk.Armed(); len(got) != 1 || got[0] != wifiRejoinFirstDelay {
+		t.Errorf("armed %v after the attempt, want the next one in %v", got, wifiRejoinFirstDelay)
+	}
+	armed.Store(true)
+	r, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.Subject{AuthMode: datatype.AuthModePASE}), netcommdef.CmdScanNetworks, netcommdef.ScanNetworksRequest{})
+	if err != nil || r.(netcommdef.ScanNetworksResponse).NetworkingStatus != netcommdef.NetworkCommissioningStatusSuccess {
+		t.Fatalf("ScanNetworks after the attempt = %v, %v", r, err)
+	}
+}
+
 // TestAFailSafeExpiryLeavesARunningRejoinTheDriver: a fail-safe that
 // expires while a rejoin attempt runs does not hand the driver to a
 // command — no two joins run at once.

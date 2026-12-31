@@ -78,7 +78,7 @@ func TestZeroSubjectIsRefusedAtTheGroupGates(t *testing.T) {
 	for _, s := range notPeers {
 		d := &grantingDispatcher{}
 		toggle := InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(6, 2)}}
-		if report := HandleGroupInvoke(context.Background(), d, s, toggle, nil); report.Processed || len(report.Dispatched) != 0 {
+		if report := HandleGroupInvoke(context.Background(), d, s, toggle); report.Processed || len(report.Dispatched) != 0 {
 			t.Errorf("%v: group invoke: %+v, want nothing processed", s.AuthMode, report)
 		}
 		write := WriteRequest{SuppressResponse: true, Writes: []AttributeWrite{{Path: ConcreteAttributePath{Cluster: 6, Attribute: 0x4001, HasCluster: true, HasAttribute: true}, Value: AttributeValue{Value: uint16(1)}}}}
@@ -137,7 +137,7 @@ func TestGroupSubjectReachesTheAccessCheck(t *testing.T) {
 	t.Parallel()
 	d := &recordingACL{grant: true}
 	subject := contract.Subject{AuthMode: datatype.AuthModeGroup, Fabric: 7, Group: contract.GroupSubject{GroupID: 0x0101, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{2}}}
-	HandleGroupInvoke(contract.WithSubject(context.Background(), subject), d, subject, InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(6, 2)}}, nil)
+	HandleGroupInvoke(contract.WithSubject(context.Background(), subject), d, subject, InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(6, 2)}})
 	if len(d.subjects) == 0 {
 		t.Fatal("the access check was not asked")
 	}

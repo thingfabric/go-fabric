@@ -5,7 +5,10 @@ package mdns_test
 
 import (
 	"net/netip"
+	"slices"
 	"testing"
+
+	"github.com/miekg/dns"
 
 	"thingfabric.dev/go-fabric/mdns"
 )
@@ -14,7 +17,9 @@ import (
 // link can multicast. The browser parses every one of them. Invariant: it
 // parses or returns an error and never panics. A parsed message holds no
 // more records and questions than the input has bytes, so a short packet
-// cannot claim a large allocation.
+// cannot claim a large allocation. And every question and record it returns
+// goes into a query again: the browser asks for the names it read and lists
+// the records it holds as known answers.
 func FuzzParseDNSMessage(f *testing.F) {
 	known := []mdns.DNSRecord{
 		{Name: "h.local", Type: mdns.DNSTypeA, TTL: 120, IP: netip.MustParseAddr("192.0.2.1")},
@@ -31,6 +36,8 @@ func FuzzParseDNSMessage(f *testing.F) {
 	f.Add([]byte{})
 	f.Add([]byte{1})
 	f.Add(make([]byte, 12))
+	f.Add(responseOf(f, &dns.PTR{Hdr: header("_matterc._udp.local.", dns.TypePTR), Ptr: `a\.\.b._matterc._udp.local.`}))
+	f.Add(responseOf(f, &dns.SRV{Hdr: header(`\.x\000\\.local.`, dns.TypeSRV), Target: `h\..local.`, Port: 1}))
 	f.Fuzz(func(t *testing.T, msg []byte) {
 		if len(msg) > 1<<16 {
 			return
@@ -43,5 +50,30 @@ func FuzzParseDNSMessage(f *testing.F) {
 		if n > len(msg) {
 			t.Fatalf("parsed %d questions and records from %d bytes", n, len(msg))
 		}
+		for _, q := range m.Questions {
+			if _, err := mdns.PackDNSQuery([]mdns.DNSQuestion{q}, nil); err != nil {
+				t.Fatalf("the question %+v does not go into a query: %v", q, err)
+			}
+		}
+		for _, r := range slices.Concat(m.Answers, m.Authorities, m.Additional) {
+			asked := []mdns.DNSQuestion{{Name: r.Name, Type: r.Type}, {Name: r.PTR, Type: mdns.DNSTypeSRV}, {Name: r.SRV.Target, Type: mdns.DNSTypeAAAA}}
+			if _, err := mdns.PackDNSQuery(asked, []mdns.DNSRecord{r}); err != nil {
+				t.Fatalf("the record %+v does not go into a query: %v", r, err)
+			}
+		}
 	})
+}
+
+func header(name string, rrtype uint16) dns.RR_Header {
+	return dns.RR_Header{Name: name, Rrtype: rrtype, Class: dns.ClassINET, Ttl: 120}
+}
+
+// responseOf is an mDNS response with rrs as its answers.
+func responseOf(tb testing.TB, rrs ...dns.RR) []byte {
+	tb.Helper()
+	b, err := (&dns.Msg{MsgHdr: dns.MsgHdr{Response: true}, Answer: rrs}).Pack()
+	if err != nil {
+		tb.Fatal(err)
+	}
+	return b
 }

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/internal/observe"
 )
 
 // HealthComponentName is the tracker component the Matter bridge
@@ -115,7 +116,13 @@ func StartHealthProbeWithClock(
 	}
 }
 
+// probeOnce records one sample. status and tracker are the host's: a panic of
+// theirs costs the sample, and the next tick probes again.
 func probeOnce(ctx context.Context, status Status, tracker HealthRecorder) {
+	observe.Contain(nil, "matter.bridge.panic", "health_probe", func() { probe(ctx, status, tracker) })
+}
+
+func probe(ctx context.Context, status Status, tracker HealthRecorder) {
 	addr := status.LocalAddr()
 	if addr != "" {
 		tracker.Record(ctx, HealthComponentName, HealthSample{

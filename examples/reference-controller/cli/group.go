@@ -73,6 +73,11 @@ func loadGroup(ctx context.Context, s *stack, id datatype.GroupID) (groupRecord,
 		if err := saveGroup(ctx, s, g); err != nil {
 			return g, fmt.Errorf("group %d: drop the record's key copy: %w", id, err)
 		}
+		// The record no longer holds the key; the file does until it is
+		// scrubbed.
+		if err := store.Scrub(ctx, s.db); err != nil {
+			return g, fmt.Errorf("group %d: the record's key copy is gone, its bytes may remain in the database file (store.Scrub clears them): %w", id, err)
+		}
 	}
 	return g, nil
 }
@@ -233,6 +238,24 @@ func parseList[T ~uint16 | ~uint64](s string, bits int) ([]T, error) {
 	return out, nil
 }
 
+// epochKey is --key over its sources ([secret]): 16 bytes in hex, or new
+// random ones for "random" and without any. The value is not in an error.
+func epochKey(arg string) ([]byte, error) {
+	arg, err := secret("--key", arg, groupKeyEnv)
+	if err != nil {
+		return nil, err
+	}
+	key := make([]byte, 16)
+	if arg = strings.TrimSpace(arg); arg == "" || arg == "random" {
+		_, _ = rand.Read(key)
+		return key, nil
+	}
+	if key, err = hex.DecodeString(strings.TrimPrefix(arg, "hex:")); err != nil || len(key) != 16 {
+		return nil, errors.New("--key: want 16 bytes in hex or random")
+	}
+	return key, nil
+}
+
 // cmdGroupCreate provisions a group: the key set and the group's
 // membership on every node (GroupKeyManagement KeySetWrite, Groupcast
 // JoinGroup with the auxiliary ACL entry on the endpoints — or, on a node
@@ -243,7 +266,7 @@ func parseList[T ~uint16 | ~uint64](s string, bits int) ([]T, error) {
 func cmdGroupCreate(e *env, args []string) error {
 	var keyArg, nodesArg, epsArg, keySetArg, addressArg string
 	pos, err := parseArgs(e, "group create", args, func(fs *flag.FlagSet) {
-		fs.StringVar(&keyArg, "key", "random", "the 16-byte epoch key in hex, or random")
+		fs.StringVar(&keyArg, "key", "", "the 16-byte epoch key in hex, or @file, or random; default $"+groupKeyEnv+", else random"+argumentsAreVisible)
 		fs.StringVar(&nodesArg, "nodes", "", "the member nodes, comma-separated")
 		fs.StringVar(&epsArg, "endpoints", "", "the endpoints of each member, comma-separated")
 		fs.StringVar(&keySetArg, "keyset", "", "the key set id (default the group id)")
@@ -270,11 +293,9 @@ func cmdGroupCreate(e *env, args []string) error {
 	if !slices.Contains([]string{addressAuto, addressGroup, addressIANA}, addressArg) {
 		return fmt.Errorf("--address %q: want auto, group or iana", addressArg)
 	}
-	key := make([]byte, 16)
-	if keyArg == "random" {
-		_, _ = rand.Read(key)
-	} else if key, err = hex.DecodeString(strings.TrimPrefix(keyArg, "hex:")); err != nil || len(key) != 16 {
-		return errors.New("--key: want 16 bytes in hex or random")
+	key, err := epochKey(keyArg)
+	if err != nil {
+		return err
 	}
 	if g.Nodes, err = parseList[uint64](nodesArg, 64); err != nil {
 		return err

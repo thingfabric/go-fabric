@@ -111,8 +111,11 @@ func (b *Bridge) endSessionAtRollover(localSessionID datatype.SessionID, sess *c
 	}
 	go func() {
 		defer b.rolloverCloses.Done()
-		b.flushSessionAtRollover(localSessionID)
-		b.sendCloseSessionReport(localSessionID, sess)
+		// The session closes whatever its last report ran into.
+		b.contain("session_rollover", func() {
+			b.flushSessionAtRollover(localSessionID)
+			b.sendCloseSessionReport(localSessionID, sess)
+		})
 		if reg == nil {
 			sess.Close()
 			return

@@ -88,21 +88,21 @@ const (
 // returns is a copy: the caller may keep and change it.
 type Report struct {
 	// Schema is [SchemaID].
-	Schema string `json:"schema"`
+	Schema string `json:"schema" public:"keep"`
 	// Kind is the operation; the body of that kind is set, the others
 	// are nil.
-	Kind Kind `json:"kind"`
+	Kind Kind `json:"kind" public:"keep"`
 	// Variant is the rendering this value is: [Full] as recorded,
 	// [Public] after [Report.Public].
-	Variant Variant `json:"variant"`
+	Variant Variant `json:"variant" public:"keep"`
 	// ID identifies the report; [Error].ReportID names it.
-	ID      string    `json:"id"`
-	Role    Role      `json:"role"`
+	ID      string    `json:"id" public:"keep"`
+	Role    Role      `json:"role" public:"keep"`
 	Start   time.Time `json:"start"`
 	End     time.Time `json:"end"`
-	Outcome Outcome   `json:"outcome"`
+	Outcome Outcome   `json:"outcome" public:"keep"`
 	// Error is the text of the error the operation returned, "" on success.
-	Error string `json:"error,omitempty"`
+	Error string `json:"error,omitempty" public:"text"`
 	// Failure is the typed data of that error, nil on success.
 	Failure *StepError `json:"failure,omitempty"`
 	// Module is the software that recorded the report.
@@ -164,17 +164,17 @@ type Report struct {
 	// public variant's hashes back to its values — which the full report
 	// shows anyway. The full variant is for the host, its operator and an
 	// assistant they trust; what is shared further is the public one.
-	Salt []byte `json:"salt,omitempty"`
+	Salt []byte `json:"salt,omitempty" public:"drop"`
 }
 
 // Module is the software that recorded a report.
 type Module struct {
 	// Version is the go-fabric module version, "(devel)" in a build that
 	// does not know it.
-	Version   string `json:"version"`
-	GoVersion string `json:"go_version"`
-	OS        string `json:"os"`
-	Arch      string `json:"arch"`
+	Version   string `json:"version" public:"keep"`
+	GoVersion string `json:"go_version" public:"keep"`
+	OS        string `json:"os" public:"keep"`
+	Arch      string `json:"arch" public:"keep"`
 }
 
 // Pairing is the body of a pairing report: what the attempt was asked to
@@ -192,54 +192,55 @@ type Input struct {
 	// an onboarding code (controller.ByCode), "pair-passcode" for an
 	// identifier and a passcode (controller.ByPasscode), "pair-discovered"
 	// for a device a discovery had found (controller.Discovered).
-	Entry string `json:"entry"`
+	Entry string `json:"entry" public:"keep"`
 	// CodeKind is "qr" or "manual" for an onboarding code, "" without.
-	CodeKind string `json:"code_kind,omitempty"`
+	CodeKind string `json:"code_kind,omitempty" public:"keep"`
 	// Identifier is what an attempt by identifier and passcode selected the
 	// device by: "instance", "long-discriminator", "short-discriminator",
 	// "vendor" (with a ProductID, vendor and product), "product",
 	// "device-type" or "any"; "" for another entry. Its values are in the
 	// fields below.
-	Identifier string `json:"identifier,omitempty"`
+	Identifier string `json:"identifier,omitempty" public:"keep"`
 	// Instance is the DNS-SD instance name an identifier selected by; the
 	// public variant hashes it, as a candidate's.
-	Instance string `json:"instance,omitempty"`
+	Instance string `json:"instance,omitempty" public:"instance"`
 	// DeviceType is the device type an identifier selected by.
-	DeviceType *uint32 `json:"device_type,omitempty"`
+	DeviceType *uint32 `json:"device_type,omitempty" public:"keep"`
 	// Discriminator is the discriminator of the code or the identifier (4
 	// bits for a manual code or a short discriminator, ShortDiscriminator
-	// then true) or the discovered device's.
-	Discriminator      *uint16 `json:"discriminator,omitempty"`
+	// then true) or the discovered device's; nil in the public variant (a
+	// 12-bit value a hash would not hide).
+	Discriminator      *uint16 `json:"discriminator,omitempty" public:"drop"`
 	ShortDiscriminator bool    `json:"short_discriminator,omitempty"`
 	// VendorID and ProductID are the code's or the identifier's, nil when it
 	// names none.
-	VendorID  *uint16 `json:"vendor_id,omitempty"`
-	ProductID *uint16 `json:"product_id,omitempty"`
+	VendorID  *uint16 `json:"vendor_id,omitempty" public:"keep"`
+	ProductID *uint16 `json:"product_id,omitempty" public:"keep"`
 	// Capabilities is a QR code's discovery capabilities bit map.
-	Capabilities *uint8 `json:"capabilities,omitempty"`
+	Capabilities *uint8 `json:"capabilities,omitempty" public:"keep"`
 	// Transport is how the device was to be reached: "search" (DNS-SD,
 	// and BLE when BLE is true), "address" or "discovered".
-	Transport string `json:"transport"`
+	Transport string `json:"transport" public:"keep"`
 	// BLE reports that the search included BLE.
 	BLE bool `json:"ble,omitempty"`
 	// Network is the network the commissioning provisions: "wifi",
 	// "thread" or "none".
-	Network string `json:"network"`
+	Network string `json:"network" public:"keep"`
 	// WiFiSSID is the Wi-Fi network's name (never its credentials).
-	WiFiSSID string `json:"wifi_ssid,omitempty"`
+	WiFiSSID string `json:"wifi_ssid,omitempty" public:"ssid"`
 	// ThreadChannel, ThreadActiveTimestamp, ThreadNetworkName and
 	// ThreadExtPANID (hex) are the only fields of the Thread dataset a
 	// report keeps: an allow-list, so the network key and the PSKc stay
 	// out. The public variant hashes the name and the Extended PAN ID,
 	// as it does the Wi-Fi SSID, and with them every text that names them.
-	ThreadChannel         *uint16 `json:"thread_channel,omitempty"`
-	ThreadActiveTimestamp *uint64 `json:"thread_active_timestamp,omitempty"`
-	ThreadNetworkName     string  `json:"thread_network_name,omitempty"`
-	ThreadExtPANID        string  `json:"thread_ext_pan_id,omitempty"`
+	ThreadChannel         *uint16 `json:"thread_channel,omitempty" public:"keep"`
+	ThreadActiveTimestamp *uint64 `json:"thread_active_timestamp,omitempty" public:"keep"`
+	ThreadNetworkName     string  `json:"thread_network_name,omitempty" public:"net"`
+	ThreadExtPANID        string  `json:"thread_ext_pan_id,omitempty" public:"net"`
 	// SearchTimeoutMS and CommissionTimeoutMS are the attempt's bounds in
 	// milliseconds, 0 for none.
-	SearchTimeoutMS     int64 `json:"search_timeout_ms,omitempty"`
-	CommissionTimeoutMS int64 `json:"commission_timeout_ms,omitempty"`
+	SearchTimeoutMS     int64 `json:"search_timeout_ms,omitempty" public:"keep"`
+	CommissionTimeoutMS int64 `json:"commission_timeout_ms,omitempty" public:"keep"`
 }
 
 // Environment is the host an attempt ran on.
@@ -253,21 +254,21 @@ type Environment struct {
 	// multicast capable.
 	Multicast bool `json:"multicast"`
 	// MDNS names the DNS-SD stack the attempt used, "" for none.
-	MDNS string `json:"mdns,omitempty"`
+	MDNS string `json:"mdns,omitempty" public:"keep"`
 	// BLE reports that a BLE central was configured for the attempt.
 	BLE bool `json:"ble"`
 	// Clock is the time source: "system" or "injected".
-	Clock string `json:"clock,omitempty"`
+	Clock string `json:"clock,omitempty" public:"keep"`
 	// Hostname is the host's name; the public rendering drops it.
-	Hostname string `json:"hostname,omitempty"`
+	Hostname string `json:"hostname,omitempty" public:"hostname"`
 	// Error is why the interfaces could not be listed, "" when they were.
-	Error string `json:"error,omitempty"`
+	Error string `json:"error,omitempty" public:"text"`
 }
 
 // Interface is one network interface of the host.
 type Interface struct {
-	Name      string    `json:"name"`
-	MAC       string    `json:"mac,omitempty"`
+	Name      string    `json:"name" public:"iface"`
+	MAC       string    `json:"mac,omitempty" public:"mac"`
 	Up        bool      `json:"up"`
 	Loopback  bool      `json:"loopback,omitempty"`
 	Multicast bool      `json:"multicast"`
@@ -293,9 +294,9 @@ const (
 
 // Address is an IP address with its class, and the port when it has one.
 type Address struct {
-	IP    string       `json:"ip"`
-	Port  uint16       `json:"port,omitempty"`
-	Class AddressClass `json:"class"`
+	IP    string       `json:"ip" public:"ip"`
+	Port  uint16       `json:"port,omitempty" public:"keep"`
+	Class AddressClass `json:"class" public:"keep"`
 }
 
 // Discovery is the search for the device.
@@ -304,10 +305,10 @@ type Discovery struct {
 	// the device's addresses.
 	Searched bool `json:"searched"`
 	// DurationMS is the search's duration in milliseconds.
-	DurationMS int64 `json:"duration_ms,omitempty"`
+	DurationMS int64 `json:"duration_ms,omitempty" public:"keep"`
 	// Winner is the transport of the candidate that won PASE, "" when none
 	// did.
-	Winner string `json:"winner,omitempty"`
+	Winner string `json:"winner,omitempty" public:"keep"`
 	// Candidates are the devices the attempt tried, in the order found.
 	Candidates []Candidate `json:"candidates,omitempty"`
 }
@@ -316,22 +317,25 @@ type Discovery struct {
 type Candidate struct {
 	At time.Time `json:"at"`
 	// Transport is "ip" or "ble".
-	Transport string `json:"transport"`
+	Transport string `json:"transport" public:"keep"`
 	// Instance is the DNS-SD instance name (or the BLE peripheral's id).
-	Instance string `json:"instance,omitempty"`
+	Instance string `json:"instance,omitempty" public:"instance"`
 	// Hostname is the SRV target.
-	Hostname      string    `json:"hostname,omitempty"`
-	Addresses     []Address `json:"addresses,omitempty"`
-	Discriminator uint16    `json:"discriminator"`
+	Hostname  string    `json:"hostname,omitempty" public:"host"`
+	Addresses []Address `json:"addresses,omitempty"`
+	// Discriminator is the advertised long discriminator; nil in the public
+	// variant, as [Advertisement].Discriminator.
+	Discriminator *uint16 `json:"discriminator,omitempty" public:"drop"`
 	// CommissioningMode is the TXT record's CM: 0 not in commissioning
 	// mode, 1 after a power cycle, 2 a window an administrator opened.
-	CommissioningMode *uint8 `json:"commissioning_mode,omitempty"`
+	CommissioningMode *uint8 `json:"commissioning_mode,omitempty" public:"keep"`
 	// TXT are the TXT record's further keys; the public rendering removes
-	// DN (a user-chosen name) and RI (a rotating tracking identifier).
-	TXT map[string]string `json:"txt,omitempty"`
+	// DN (a user-chosen name), RI (a rotating tracking identifier) and PI (a
+	// pairing instruction).
+	TXT map[string]string `json:"txt,omitempty" public:"txt"`
 	// Result is "won", "failed" or "abandoned" (another candidate won),
 	// "" while it ran.
-	Result string `json:"result,omitempty"`
+	Result string `json:"result,omitempty" public:"keep"`
 	// Error is the typed error of a failed candidate.
 	Error *StepError `json:"error,omitempty"`
 }
@@ -351,12 +355,12 @@ const (
 // controller has matter.js's commissioning steps by name and number plus
 // the module's Discovery 2.1, PASE 2.2 and Subscribe 21.1.
 type Step struct {
-	Number     uint8      `json:"number"`
-	Sub        uint8      `json:"sub"`
-	Name       string     `json:"name"`
+	Number     uint8      `json:"number" public:"keep"`
+	Sub        uint8      `json:"sub" public:"keep"`
+	Name       string     `json:"name" public:"keep"`
 	Start      time.Time  `json:"start"`
-	DurationMS int64      `json:"duration_ms"`
-	Result     StepResult `json:"result"`
+	DurationMS int64      `json:"duration_ms" public:"keep"`
+	Result     StepResult `json:"result" public:"keep"`
 	// Error is the typed error of a failed step.
 	Error *StepError `json:"error,omitempty"`
 	// Data is what the step's responses said beside an error.
@@ -404,19 +408,19 @@ const (
 // error, network status and error value, NOC status, debug texts).
 type StepError struct {
 	// Text is the error's text, secrets removed.
-	Text string `json:"text"`
+	Text string `json:"text" public:"text"`
 	// Kinds are the classes the error matched.
-	Kinds []ErrorKind `json:"kinds,omitempty"`
+	Kinds []ErrorKind `json:"kinds,omitempty" public:"keep"`
 	// SecureChannel is a StatusReport the peer answered with.
 	SecureChannel *StatusReport `json:"secure_channel,omitempty"`
 	// IMStatus and ClusterStatus are an Interaction Model status.
-	IMStatus      *uint8 `json:"im_status,omitempty"`
-	ClusterStatus *uint8 `json:"cluster_status,omitempty"`
+	IMStatus      *uint8 `json:"im_status,omitempty" public:"keep"`
+	ClusterStatus *uint8 `json:"cluster_status,omitempty" public:"keep"`
 	// GeneralCommissioning is a GeneralCommissioning command's ErrorCode.
 	GeneralCommissioning *GeneralCommissioningResult `json:"general_commissioning,omitempty"`
 	// TermsVersion is the device's TCMinRequiredVersion when it requires
 	// terms the attempt did not acknowledge.
-	TermsVersion *uint16 `json:"terms_version,omitempty"`
+	TermsVersion *uint16 `json:"terms_version,omitempty" public:"keep"`
 	// Attestation is the attestation check that failed hard.
 	Attestation *AttestationFinding `json:"attestation,omitempty"`
 }
@@ -438,18 +442,18 @@ func (e *StepError) Has(k ErrorKind) bool {
 // protocol id (vendor in the upper half) and the protocol code. Its body
 // beyond these is never recorded.
 type StatusReport struct {
-	General    uint16 `json:"general"`
-	ProtocolID uint32 `json:"protocol_id"`
-	Code       uint16 `json:"code"`
+	General    uint16 `json:"general" public:"keep"`
+	ProtocolID uint32 `json:"protocol_id" public:"keep"`
+	Code       uint16 `json:"code" public:"keep"`
 }
 
 // GeneralCommissioningResult is a GeneralCommissioning command's answer.
 type GeneralCommissioningResult struct {
 	// Command is "armFailSafe", "setRegulatoryConfig",
 	// "setTCAcknowledgements" or "commissioningComplete".
-	Command   string `json:"command"`
-	Code      uint8  `json:"code"`
-	DebugText string `json:"debug_text,omitempty"`
+	Command   string `json:"command" public:"keep"`
+	Code      uint8  `json:"code" public:"keep"`
+	DebugText string `json:"debug_text,omitempty" public:"text"`
 }
 
 // StepData is what a step's responses said.
@@ -457,17 +461,17 @@ type StepData struct {
 	// NetworkingStatus, NetworkErrorValue and NetworkDebugText are a
 	// NetworkCommissioning response's (NetworkConfigResponse,
 	// ConnectNetworkResponse).
-	NetworkingStatus  *uint8 `json:"networking_status,omitempty"`
-	NetworkErrorValue *int32 `json:"network_error_value,omitempty"`
-	NetworkDebugText  string `json:"network_debug_text,omitempty"`
+	NetworkingStatus  *uint8 `json:"networking_status,omitempty" public:"keep"`
+	NetworkErrorValue *int32 `json:"network_error_value,omitempty" public:"keep"`
+	NetworkDebugText  string `json:"network_debug_text,omitempty" public:"text"`
 	// NetworkCommand names the response: "addOrUpdateWiFiNetwork",
 	// "addOrUpdateThreadNetwork", "connectNetwork".
-	NetworkCommand string `json:"network_command,omitempty"`
+	NetworkCommand string `json:"network_command,omitempty" public:"keep"`
 	// ScanResults is the number of networks a ScanNetworks found and
 	// ScanMatched whether the wanted one was among them; ScanStatus the
 	// scan's NetworkingStatus. A missing network is a hint, not a verdict.
-	ScanStatus  *uint8 `json:"scan_status,omitempty"`
-	ScanResults *int   `json:"scan_results,omitempty"`
+	ScanStatus  *uint8 `json:"scan_status,omitempty" public:"keep"`
+	ScanResults *int   `json:"scan_results,omitempty" public:"keep"`
 	ScanMatched *bool  `json:"scan_matched,omitempty"`
 	// DatasetChannel, ScanExtPANIDMatched and ScanChannels compare a
 	// Thread scan with the dataset to be provisioned: the dataset's
@@ -475,22 +479,22 @@ type StepData struct {
 	// ID, and the channels those results are on. ScanMatched compares the
 	// network name only. The dataset's network found on another channel
 	// is a stale dataset (a hint, not a verdict).
-	DatasetChannel      *uint16  `json:"dataset_channel,omitempty"`
+	DatasetChannel      *uint16  `json:"dataset_channel,omitempty" public:"keep"`
 	ScanExtPANIDMatched *bool    `json:"scan_ext_pan_id_matched,omitempty"`
-	ScanChannels        []uint16 `json:"scan_channels,omitempty"`
+	ScanChannels        []uint16 `json:"scan_channels,omitempty" public:"keep"`
 	// NOCCommand and NOCStatus are an OperationalCredentials response's
 	// command and StatusCode.
-	NOCCommand string `json:"noc_command,omitempty"`
-	NOCStatus  *uint8 `json:"noc_status,omitempty"`
+	NOCCommand string `json:"noc_command,omitempty" public:"keep"`
+	NOCStatus  *uint8 `json:"noc_status,omitempty" public:"keep"`
 	// CommissionedFabrics and SupportedFabrics are the device's counts the
 	// fabric check read.
-	CommissionedFabrics *uint8 `json:"commissioned_fabrics,omitempty"`
-	SupportedFabrics    *uint8 `json:"supported_fabrics,omitempty"`
+	CommissionedFabrics *uint8 `json:"commissioned_fabrics,omitempty" public:"keep"`
+	SupportedFabrics    *uint8 `json:"supported_fabrics,omitempty" public:"keep"`
 	// Attestation is the attestation step's verdict.
 	Attestation *Attestation `json:"attestation,omitempty"`
 	// ReconnectProbe is the device's network state the operational
 	// reconnect read over the commissioning session.
-	ReconnectProbe string `json:"reconnect_probe,omitempty"`
+	ReconnectProbe string `json:"reconnect_probe,omitempty" public:"text"`
 	// Reconnect is the same state as data.
 	Reconnect *ReconnectState `json:"reconnect,omitempty"`
 }
@@ -500,8 +504,8 @@ type StepData struct {
 type ReconnectState struct {
 	// ThreadRole is ThreadNetworkDiagnostics RoutingRole by its enum name
 	// ("Leader", "Router", …).
-	ThreadRole    string  `json:"thread_role,omitempty"`
-	ThreadChannel *uint16 `json:"thread_channel,omitempty"`
+	ThreadRole    string  `json:"thread_role,omitempty" public:"keep"`
+	ThreadChannel *uint16 `json:"thread_channel,omitempty" public:"keep"`
 	// Connected is whether a network of the root's NetworkCommissioning
 	// is connected.
 	Connected *bool `json:"connected,omitempty"`
@@ -509,8 +513,8 @@ type ReconnectState struct {
 	// connection can use (on Thread: off-mesh-routable), nil when the
 	// interfaces were not read; MeshLocalAddresses the Thread mesh-local
 	// ones left out.
-	RoutableAddresses  *int `json:"routable_addresses,omitempty"`
-	MeshLocalAddresses int  `json:"mesh_local_addresses,omitempty"`
+	RoutableAddresses  *int `json:"routable_addresses,omitempty" public:"keep"`
+	MeshLocalAddresses int  `json:"mesh_local_addresses,omitempty" public:"keep"`
 }
 
 // Attestation is the attestation step's verdict.
@@ -531,19 +535,19 @@ type Attestation struct {
 // AttestationFinding is one attestation finding: its level ("error", "warning",
 // "info"), its check (matter.js DeviceAttestationCheck names) and message.
 type AttestationFinding struct {
-	Level   string `json:"level"`
-	Check   string `json:"check"`
-	Message string `json:"message,omitempty"`
+	Level   string `json:"level" public:"keep"`
+	Check   string `json:"check" public:"keep"`
+	Message string `json:"message,omitempty" public:"text"`
 }
 
 // Certificate identifies an attestation certificate. The public rendering
 // replaces Subject, Serial and KeyID and keeps VendorID and ProductID.
 type Certificate struct {
-	Subject   string  `json:"subject,omitempty"`
-	Serial    string  `json:"serial,omitempty"`
-	KeyID     string  `json:"key_id,omitempty"`
-	VendorID  *uint16 `json:"vendor_id,omitempty"`
-	ProductID *uint16 `json:"product_id,omitempty"`
+	Subject   string  `json:"subject,omitempty" public:"subject"`
+	Serial    string  `json:"serial,omitempty" public:"serial"`
+	KeyID     string  `json:"key_id,omitempty" public:"key-id"`
+	VendorID  *uint16 `json:"vendor_id,omitempty" public:"keep"`
+	ProductID *uint16 `json:"product_id,omitempty" public:"keep"`
 }
 
 // Direction is a message's direction.
@@ -570,51 +574,51 @@ const (
 // Channel StatusReport or an Interaction Model StatusResponse.
 type Message struct {
 	At        time.Time   `json:"at"`
-	Direction Direction   `json:"direction"`
-	Session   SessionKind `json:"session"`
-	SessionID uint16      `json:"session_id"`
+	Direction Direction   `json:"direction" public:"keep"`
+	Session   SessionKind `json:"session" public:"keep"`
+	SessionID uint16      `json:"session_id" public:"keep"`
 	// Peer is the peer's address ("[ip]:port", or a BLE peripheral).
-	Peer       string `json:"peer,omitempty"`
-	Exchange   uint16 `json:"exchange"`
+	Peer       string `json:"peer,omitempty" public:"peer"`
+	Exchange   uint16 `json:"exchange" public:"keep"`
 	Initiator  bool   `json:"initiator"`
-	ProtocolID uint16 `json:"protocol_id"`
-	Opcode     uint8  `json:"opcode"`
+	ProtocolID uint16 `json:"protocol_id" public:"keep"`
+	Opcode     uint8  `json:"opcode" public:"keep"`
 	// Name is the message's name ("PBKDFParamRequest", "InvokeRequest").
-	Name      string `json:"name,omitempty"`
-	Counter   uint32 `json:"counter"`
+	Name      string `json:"name,omitempty" public:"keep"`
+	Counter   uint32 `json:"counter" public:"keep"`
 	NeedsAck  bool   `json:"needs_ack,omitempty"`
 	HasAck    bool   `json:"has_ack,omitempty"`
-	AckFor    uint32 `json:"ack_for,omitempty"`
+	AckFor    uint32 `json:"ack_for,omitempty" public:"keep"`
 	Duplicate bool   `json:"duplicate,omitempty"`
 	// Retransmission is 0 for a first transmission, n for the n-th
 	// retransmission.
-	Retransmission int `json:"retransmission,omitempty"`
-	Size           int `json:"size"`
+	Retransmission int `json:"retransmission,omitempty" public:"keep"`
+	Size           int `json:"size" public:"keep"`
 	// Status is a Secure Channel StatusReport's status.
 	Status *StatusReport `json:"status,omitempty"`
 	// IMStatus is an Interaction Model StatusResponse's status.
-	IMStatus *uint8 `json:"im_status,omitempty"`
+	IMStatus *uint8 `json:"im_status,omitempty" public:"keep"`
 }
 
 // LogRecord is one log record of an attempt's capture.
 type LogRecord struct {
 	At      time.Time `json:"at"`
-	Level   string    `json:"level"`
-	Message string    `json:"message"`
+	Level   string    `json:"level" public:"keep"`
+	Message string    `json:"message" public:"event"`
 	Attrs   []Attr    `json:"attrs,omitempty"`
 }
 
 // Attr is one log attribute, its value as text.
 type Attr struct {
-	Key   string `json:"key"`
-	Value string `json:"value"`
+	Key   string `json:"key" public:"keep"`
+	Value string `json:"value" public:"attr"`
 }
 
 // Truncation names a section the size cap shortened and how many entries
 // it dropped from its middle: the first and the last entries stay.
 type Truncation struct {
-	Section string `json:"section"`
-	Dropped int    `json:"dropped"`
+	Section string `json:"section" public:"keep"`
+	Dropped int    `json:"dropped" public:"keep"`
 }
 
 // Summary is a report's head: what a list of reports shows. VendorID and
@@ -768,26 +772,52 @@ func (e *SchemaError) Error() string {
 // [Diagnosis] (code, responsibility, steps, evidence).
 type Finding struct {
 	// Probe names the check ("multicast-loopback", "own-dns-sd-record").
-	Probe string `json:"probe"`
+	Probe string `json:"probe" public:"keep"`
 	OK    bool   `json:"ok"`
 	// Diagnosis is the failed probe's diagnosis; zero when OK.
 	Diagnosis Diagnosis `json:"diagnosis,omitempty"`
+	// Identifiers are the identifiers the diagnosis's evidence names. The
+	// public variant hashes them, and with them every text that names them.
+	Identifiers []Identifier `json:"identifiers,omitempty"`
 }
+
+// Identifier is an identifier a text names, with its kind.
+type Identifier struct {
+	Kind  IdentifierKind `json:"kind" public:"keep"`
+	Value string         `json:"value" public:"identifier"`
+}
+
+// IdentifierKind is what an [Identifier] identifies.
+type IdentifierKind string
+
+// The kinds of identifiers.
+const (
+	// IdentifierInstance is a DNS-SD instance name.
+	IdentifierInstance IdentifierKind = "instance"
+	// IdentifierHost is a host name.
+	IdentifierHost IdentifierKind = "host"
+	// IdentifierInterface is a network interface's name.
+	IdentifierInterface IdentifierKind = "interface"
+	// IdentifierAddress is an IP address, with or without a port.
+	IdentifierAddress IdentifierKind = "address"
+	// IdentifierNode is an operational node id (16 hex digits).
+	IdentifierNode IdentifierKind = "node"
+)
 
 // Fabric is a fabric a report concerns, mapped to its ecosystem. The
 // public rendering hashes FabricID and keeps the vendor ids and the
 // ecosystem.
 type Fabric struct {
-	Index    uint8  `json:"index,omitempty"`
-	FabricID string `json:"fabric_id,omitempty"`
+	Index    uint8  `json:"index,omitempty" public:"keep"`
+	FabricID string `json:"fabric_id,omitempty" public:"fabric"`
 	// AdminVendorID is the vendor that administers the fabric (its
 	// AdminVendorId), RootVendorID its root certificate's vendor; 0 when
 	// unknown.
-	AdminVendorID uint16 `json:"admin_vendor_id,omitempty"`
-	RootVendorID  uint16 `json:"root_vendor_id,omitempty"`
+	AdminVendorID uint16 `json:"admin_vendor_id,omitempty" public:"keep"`
+	RootVendorID  uint16 `json:"root_vendor_id,omitempty" public:"keep"`
 	// Ecosystem is [EcosystemOf] the vendor, "" when the module does not
 	// know it.
-	Ecosystem string `json:"ecosystem,omitempty"`
+	Ecosystem string `json:"ecosystem,omitempty" public:"keep"`
 	// Own marks the fabric of the module that recorded the report.
 	Own bool `json:"own,omitempty"`
 }
@@ -819,10 +849,10 @@ func EcosystemOf(v uint16) string { return ecosystems[datatype.VendorID(v)] }
 // free text. The host redacts its secrets; the public rendering hashes
 // the values by key as it does log attributes and scrubs the text.
 type Section struct {
-	Source string `json:"source"`
-	Title  string `json:"title"`
+	Source string `json:"source" public:"text"`
+	Title  string `json:"title" public:"text"`
 	Attrs  []Attr `json:"attrs,omitempty"`
-	Text   string `json:"text,omitempty"`
+	Text   string `json:"text,omitempty" public:"text"`
 	// Ref names the host's own report about the same operation, nil
 	// when the host keeps none.
 	Ref *SectionRef `json:"ref,omitempty"`
@@ -842,8 +872,8 @@ type Section struct {
 // its API version and the report id survive and an identifier in the
 // path does not.
 type SectionRef struct {
-	ID   string `json:"id"`
-	Path string `json:"path,omitempty"`
+	ID   string `json:"id" public:"ref"`
+	Path string `json:"path,omitempty" public:"ref"`
 }
 
 // maxRefPath bounds [SectionRef].Path.

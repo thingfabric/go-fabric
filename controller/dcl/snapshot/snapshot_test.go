@@ -4,6 +4,7 @@
 package snapshot
 
 import (
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/sha256"
@@ -18,6 +19,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/controller/attestation"
+	"thingfabric.dev/go-fabric/dcl"
 	secattestation "thingfabric.dev/go-fabric/secure/attestation"
 )
 
@@ -169,5 +171,28 @@ func TestSnapshotIsNoRevocationSource(t *testing.T) {
 	var store attestation.PAAStore = &Snapshot{}
 	if revoked, err := store.IsRevoked(context.Background(), []byte{1}, []byte{1}, nil); revoked || err != nil {
 		t.Fatalf("the snapshot answered a revocation question: %v %v", revoked, err)
+	}
+}
+
+// TestEmbeddedRootsAreTheProductionLedgers: the embedded snapshot hands an
+// online store every root it loaded, under the ledger that store asks by
+// default, so that a withdrawal there reaches them.
+func TestEmbeddedRootsAreTheProductionLedgers(t *testing.T) {
+	t.Parallel()
+	s, err := Embedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ledger, roots := s.Roots()
+	if paas, _ := s.Len(); len(roots) != paas || paas == 0 {
+		t.Errorf("%d roots of %d loaded PAAs", len(roots), paas)
+	}
+	if ledger != dcl.ProductionURL {
+		t.Errorf("the roots are from %s, want %s", ledger, dcl.ProductionURL)
+	}
+	for id, root := range roots {
+		if have, ok := s.PAA(t.Context(), []byte(id)); !ok || !bytes.Equal(have.DER, root.DER) {
+			t.Errorf("root %s is not the one PAA answers with", id)
+		}
 	}
 }

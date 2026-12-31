@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/observe"
 )
 
 // Parts of this file are ported from connectedhomeip:
@@ -248,7 +249,7 @@ func (t *TimeSynchronization) runAttempts(ctx context.Context) {
 	defer t.client.wg.Done()
 	for {
 		if t.quality().granularity == timesyncdef.GranularityNoTimeGranularity {
-			t.attemptToGetTime(ctx)
+			observe.Contain(nil, "matter.timesync.panic", "attempt", func() { t.attemptToGetTime(ctx) })
 		}
 		t.client.mu.Lock()
 		if !t.client.again || ctx.Err() != nil {
@@ -347,7 +348,8 @@ func timeSyncRootPath(attrID datatype.AttributeID) im.ConcreteAttributePath {
 }
 
 // fallbackNTP is connectedhomeip's AttemptToGetFallbackNTPTimeFromDelegate
-// and its completion (TimeSynchronizationCluster.cpp:379-398, OnFallbackNTPCompletionFn TimeSynchronizationCluster.cpp:512-525): no DefaultNTP, no NTPClient
+// and its completion (TimeSynchronizationCluster.cpp:379-398, OnFallbackNTPCompletionFn TimeSynchronizationCluster.cpp:512-525): no DefaultNTP or an
+// empty one, which names no server, no NTPClient
 // (the delegate's default answers not implemented,
 // time-synchronization-delegate.h:95-99) or a failed query emits
 // TimeFailure; a time sets the node's UTC with milliseconds and
@@ -355,7 +357,7 @@ func timeSyncRootPath(attrID datatype.AttributeID) im.ConcreteAttributePath {
 // epoch-s counts as a failed query.
 func (t *TimeSynchronization) fallbackNTP(ctx context.Context) {
 	server, ok := t.DefaultNTP()
-	if !ok || t.cfg.NTPClient == nil {
+	if !ok || server == "" || t.cfg.NTPClient == nil {
 		t.emitTimeFailure(ctx)
 		return
 	}

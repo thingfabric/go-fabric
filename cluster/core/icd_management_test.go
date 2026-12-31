@@ -9,6 +9,7 @@ import (
 	"errors"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -412,6 +413,51 @@ func TestICDManagementStayActiveAndEvents(t *testing.T) {
 	}
 	if s.Mode() != icd.ModeActive {
 		t.Fatal(s.Mode())
+	}
+}
+
+// TestICDManagementStayActiveMaximum — without a maximum a StayActiveRequest
+// is granted as matter.js grants it (IcdManagementServer.ts:617-624 at
+// 2fc8945be), with one it holds the device active for that long at most and
+// the response says so; a maximum under the 30 s the command guarantees is
+// refused.
+func TestICDManagementStayActiveMaximum(t *testing.T) {
+	t.Parallel()
+	const request = 3_600_000
+	for _, tc := range []struct {
+		name          string
+		limit, promis uint32
+	}{
+		{name: "none", promis: request},
+		{name: "30 s", limit: 30_000, promis: 30_000},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			fake := clocktest.New(icdEpoch)
+			s := newICDServer(t, core.ICDManagementConfig{Version: versiontest.Profile(), IdleModeDuration: 4, MaximumCheckInBackoff: 4, ActiveModeDuration: 2000, MaximumStayActiveDuration: tc.limit, Clock: fake})
+			if err := s.Start(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			var quiet atomic.Bool
+			defer s.OnModeEvent(func(_ context.Context, e core.ICDModeEvent) {
+				quiet.Store(quiet.Load() || e == core.ICDMayEnterIdleMode)
+			})()
+			resp, err := s.MatterInvoke(icdInvokeCtx(1, privManage), icddef.CmdStayActiveRequest, icddef.StayActiveRequestRequest{StayActiveDuration: request})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := resp.(icddef.StayActiveResponse).PromisedActiveDuration; got != tc.promis {
+				t.Fatalf("promised %d ms, want %d", got, tc.promis)
+			}
+			fake.Advance(31 * time.Second)
+			if quiet.Load() != (tc.limit != 0) {
+				t.Fatalf("the active window ended within 31 s: %v", quiet.Load())
+			}
+		})
+	}
+	cfg := core.ICDManagementConfig{Version: versiontest.Profile(), MaximumStayActiveDuration: 29_999}
+	if err := cfg.Validate(); !errors.Is(err, core.ErrICDManagementConfig) {
+		t.Fatalf("a maximum under 30 s: %v", err)
 	}
 }
 

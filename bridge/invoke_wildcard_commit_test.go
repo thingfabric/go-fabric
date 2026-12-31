@@ -131,7 +131,7 @@ func TestInvokeCommitAdvancesWithoutAManager(t *testing.T) {
 		v0 := topoEP.ClusterDataVersion(0x0030)
 		d := &invokeChangeDispatcher{}
 		req := im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: im.ConcreteCommandPath{Endpoint: 7, Cluster: 0x0030}}}}
-		before := b.snapshotInvokedClusters(context.Background(), d, req)
+		before := b.snapshotInvokedClusters(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), d, req)
 		_ = im.HandleInvokeRequest(context.Background(), d, contract.Subject{AuthMode: datatype.AuthModePASE}, req)
 		attachSpied(b, nil)
 		b.reportInvokeChanges(context.Background(), d, before)

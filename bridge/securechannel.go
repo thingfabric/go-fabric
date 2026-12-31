@@ -4,7 +4,6 @@
 package bridge
 
 import (
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -455,7 +454,7 @@ func (b *Bridge) dispatchSecureChannel(rx inbound, payload []byte) error {
 			// refusal has to live on the receive path — and has to expire,
 			// or the refusal itself becomes the denial of service
 			// (BD-Matter-PASE-TimedLockout).
-			b.warnPerDatagram(b.handlerContext(), "matter.rx.sc.pase_locked_out",
+			b.logPerDatagram(b.handlerContext(), slog.LevelWarn, "matter.rx.sc.pase_locked_out",
 				slog.String("src", srcString(rx.src)),
 				slog.Int("opcode", int(rx.proto.Opcode)),
 				slog.String("hint", "too many failed pairing attempts; PASE re-enables after the lockout period, or immediately when a new pairing window is opened"))
@@ -484,8 +483,8 @@ func (b *Bridge) dispatchSecureChannel(rx inbound, payload []byte) error {
 		// :593-596), and a message whose id the pending reply acknowledges gets
 		// that reply again (:525-533).
 		key := handshakeKeyOf(rx.hdr, rx.proto.ExchangeID)
-		h := sha256.Sum256(payload)
-		replay, overRecord := b.markSigma1Replied(key, h)
+		mark := sigma1MarkOf(payload)
+		replay, overRecord := b.markSigma1Replied(key, mark)
 		if replay {
 			b.logger.Debug("matter.rx.sc.sigma1.replay_dropped",
 				slog.String("src", srcString(rx.src)),
@@ -509,7 +508,7 @@ func (b *Bridge) dispatchSecureChannel(rx inbound, payload []byte) error {
 		if !overRecord {
 			b.holdHandshake(rx.src, key, false)
 		}
-		return b.handleSigma1(rx, payload, h, overRecord)
+		return b.handleSigma1(rx, payload, mark, overRecord)
 	case mrp.SCOpcodeSigma3:
 		return b.dispatchSigma3(rx, payload)
 	case mrp.SCOpcodeSigma2Resume:
@@ -704,7 +703,7 @@ func (b *Bridge) dispatchPase(rx inbound, payload []byte) error {
 			// (onNewExchange) logs it and ignores the exchange. The MRP layer
 			// has already acked the datagram; the rejected commissioner times
 			// out and retries after the active handshake finished or expired.
-			b.logger.Info("matter.rx.sc.pase_busy",
+			b.logPerDatagram(b.handlerContext(), slog.LevelInfo, "matter.rx.sc.pase_busy",
 				slog.String("src", srcString(rx.src)),
 				slog.Int("exchange_id", int(rx.proto.ExchangeID)))
 			if !b.firstBusyOfClaim() {
@@ -1039,17 +1038,16 @@ func (b *Bridge) caseFailed(m handshakeRequest, stage caseStage, res stepResult,
 	// [errSigma1OverCompleted], a state refusal too) are logged at DEBUG and
 	// not answered.
 	quiet := errors.Is(err, sigma.ErrSessionState) || errors.Is(err, ErrCaseHandlerMissing)
-	level := slog.LevelWarn
-	if quiet {
-		level = slog.LevelDebug
-	}
-	b.logger.Log(b.handlerContext(), level, "matter.rx.sc.case_err",
+	attrs := []slog.Attr{
 		slog.String("stage", stage.String()),
 		slog.String("src", srcString(m.src)),
-		slog.Any("err", err))
+		slog.Any("err", err),
+	}
 	if quiet {
+		b.logger.LogAttrs(b.handlerContext(), slog.LevelDebug, "matter.rx.sc.case_err", attrs...)
 		return
 	}
+	b.logPerDatagram(b.handlerContext(), slog.LevelWarn, "matter.rx.sc.case_err", attrs...)
 	// The peer learns that the exchange is rejected rather than waiting
 	// through MRP retransmission timeouts, as chip's CASESession.cpp
 	// reports on its error paths. A Sigma1 addressing no fabric this node
@@ -1221,11 +1219,11 @@ func handshakePeerTimingOf(stated *sessionparams.Parameters, rxAt time.Time) *ha
 // another handshake the span joins the record the Sigma1 makes once it began
 // a handshake ([Bridge.sigma1BeganHandshake]). A Sigma1 that began nothing
 // fails the span.
-func (b *Bridge) handleSigma1(rx inbound, payload []byte, hash [32]byte, overRecord bool) error {
+func (b *Bridge) handleSigma1(rx inbound, payload []byte, mark sigma1Mark, overRecord bool) error {
 	m := b.handshakeRequestOf(rx)
 	src, key := m.src, m.key
 	tr := b.beginHandshakeTrace(contract.SpanCASE, "case", contract.SpanEventSigma1)
-	stored := tr != nil && !overRecord && b.sc.setCaseTrace(key, hash, tr)
+	stored := tr != nil && !overRecord && b.sc.setCaseTrace(key, mark, tr)
 	ch := b.resolveCaseHandler(key)
 	tr.beginStep()
 	res, err := caseStepperOf(ch).step(caseAwaitSigma1, payload)
@@ -1258,7 +1256,7 @@ func (b *Bridge) handleSigma1(rx inbound, payload []byte, hash [32]byte, overRec
 	switch {
 	case !begun && overRecord:
 		tr.end(stepErr)
-		b.sigma1BeganNothingOverRecord(key, hash)
+		b.sigma1BeganNothingOverRecord(key, mark)
 		return b.dropHandshakeNotBegun(m.inbound)
 	case !begun:
 		tr.end(stepErr)
@@ -1272,7 +1270,7 @@ func (b *Bridge) handleSigma1(rx inbound, payload []byte, hash [32]byte, overRec
 	if overRecord {
 		b.holdHandshake(src, key, false)
 	}
-	if !b.sigma1BeganHandshake(key, hash, overRecord, res.adapter, connectionOf(src) != nil, tr) {
+	if !b.sigma1BeganHandshake(key, mark, overRecord, res.adapter, connectionOf(src) != nil, tr) {
 		b.endUnrecordedHandshake(key, res.adapter, established)
 		if established {
 			b.endCaseTraceEstablished(tr, res.session)

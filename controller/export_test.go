@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagreport"
@@ -108,4 +109,9 @@ func addrPort(ip string) netip.AddrPort { return netip.AddrPortFrom(netip.MustPa
 func WithoutIPSearch(opts PairOptions) PairOptions {
 	opts.withoutIP = true
 	return opts
+}
+
+// ServedACL is the access control list c's own endpoints are served under.
+func ServedACL(ctx context.Context, c *Controller, fabric datatype.FabricIndex) ([]contract.ACLEntry, error) {
+	return servedACL{c: c, s: c.served, ota: c.otaProvider != nil}.ListACL(ctx, fabric)
 }

@@ -12,6 +12,7 @@ import (
 	"sync"
 
 	"thingfabric.dev/go-fabric/internal/inflight"
+	"thingfabric.dev/go-fabric/internal/observe"
 )
 
 // Queue is a serial goroutine: the `…Async` callbacks run on it, one
@@ -47,7 +48,9 @@ type Queue struct {
 	// episodeBase is dropped when the current overflow episode began.
 	episodeBase uint64
 	// log is the queue's logger; nil logs through slog.Default().
-	log     *slog.Logger
+	log *slog.Logger
+	// onPanic is [Queue.OnPanic]'s fn.
+	onPanic func()
 	running bool
 	stopped chan struct{} // closed when the goroutine of this run exits
 	// group, when set, is the in-flight group a callback counts in from
@@ -156,6 +159,14 @@ func (q *Queue) SetLogger(l *slog.Logger) {
 	q.log = l
 }
 
+// OnPanic sets fn to run once per callback that panicked: the owner counts
+// it. nil runs none.
+func (q *Queue) OnPanic(fn func()) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.onPanic = fn
+}
+
 func (q *Queue) logger() *slog.Logger {
 	if q.log != nil {
 		return q.log
@@ -233,7 +244,7 @@ func (q *Queue) run(done chan struct{}) {
 		if it.exempt {
 			q.exempt--
 		}
-		log := q.logger()
+		log, onPanic := q.logger(), q.onPanic
 		q.mu.Unlock()
 		if ended {
 			// What the episode cost, once it is over: the warning at its
@@ -244,7 +255,10 @@ func (q *Queue) run(done chan struct{}) {
 		}
 		func() {
 			defer it.g.Leave(inflight.DeviceCallbacks)
-			it.fn()
+			// The host's code: the next callback runs whatever it does.
+			if observe.Contain(log, "matter.callbacks.panic", "callback", it.fn) && onPanic != nil {
+				onPanic()
+			}
 		}()
 	}
 }

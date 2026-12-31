@@ -135,7 +135,17 @@ other sessions. A server must therefore be safe for concurrent use. The
 
 **OnOff's `Sink`** runs with no lock held that `Server.Set` or a read
 takes. It may confirm through `Set`, from its own goroutine or another.
-Commands, writes and countdown ticks of that server wait behind it.
+Commands, writes and countdown ticks of that server wait behind it, and so
+does a LevelControl command or transition step that switches it. A `Sink`, a
+level source and a colour writer therefore send no command to the servers of
+their endpoint.
+
+**A wait behind a host port ends with the context.** A command or a write of
+OnOff, LevelControl and ColorControl, and a command of DoorLock and
+ClosureControl, that waits for a running one gives up
+when its request ends, and the `MatterClose` of the lights' servers and of
+DoorLock waits for a port until its own `ctx` ends. A port that never returns holds up its server, not
+`Node.Stop` or a reassembly.
 
 **The other host ports** — DeviceEnergyManagement's `DemManager` hooks,
 the media servers' ports, Messages' `MessagePresenter`, SoilMeasurement's
@@ -143,8 +153,12 @@ source — run the same way: with the server's state lock released, so they
 may call that server's setters and reads. Commands of the server wait
 behind a port that runs, so a port must not issue one; what the command
 records after the port returns stands over what the port set meanwhile.
+DeviceEnergyManagement's `SetOptOutState` waits with the commands: from
+inside a `DemManager` hook both are refused with `energy.ErrInCommand`.
 WindowCovering's `Mover` and MicrowaveOvenControl's `Oven` run behind the
 command queue alike.
+TimeSynchronization's `DSTOffsetsFor` is asked before SetTimeZone changes
+anything, with no lock held.
 
 **`node.Config.Observers`**, and the hooks `Node.Observe` registers after
 them, run synchronously on the event's goroutine. For
@@ -152,6 +166,9 @@ fabric events, that is inside the command that caused the event, before
 its response is sent, so a blocking observer delays the response.
 `Node.ObserveAsync` queues the same hooks on the node's callback
 goroutine instead. An observer returns nothing; its panic is logged and the next observer still runs.
+The same holds for a callback queued with `…Async`, and for the steps of a
+fabric's removal and of a fail-safe's end that call a host's server or
+participant: the next one runs.
 The `On…(fn) (stop func())` registrations of the root's servers
 (`OperationalCredentials.OnFabricRemoved`, `OnFabricUpdated`,
 `OnFabricLeaving`, `GeneralCommissioning.OnCommissioningComplete`, the
@@ -237,7 +254,7 @@ network belongs in a goroutine of its own: its query leaves only after the
 callback returned. A `log/slog` handler is no callback: it may run with
 the lock held and must not call the cache.
 
-*Source: `endpoint/dispatcher.go` (`TopologyDispatcher.Read`, `Write`, `Invoke`), `endpoint/settle_changes.go` (`settleGrace`, `settleBound`), `internal/sessionturn/sessionturn.go` (`Leave`, `Keep`), `bridge/receive.go`, `bridge/ackpump.go` (`owedInboundAck`, `refreshAckCounter`), `transport/mrp/ack.go` (`DefaultStandaloneAckDelay`), `im/subscription/engine.go` (`Manager.tick`), `cluster/onoff/server.go` (`Sink`, `Server.Set`), `node/observers.go` (`Observers`), `cluster/core/operational_credentials.go` (`OnFabricRemoved`), `cluster/core/general_commissioning.go` (`OnCommissioningComplete`), `bridge/commissioning_window.go` (`OnTransition`), `node/surface_stability.go` (`deliverSurfaceChanges`), `device/lifecycle.go` (`OnChanged`, `OnChangedAsync`), `device/queue.go`, `client/interaction/handler.go` (`Subscriptions.handleReport`), `client/interaction/subscribe.go` (`SubscribeRequest.Updated`), `examples/reference-controller/cli/interact.go` (`cmdSubscribe`), `client/discovery/names.go` (`Names`, `receive`, `Close`), `client/discovery/turn.go` (`turn`), `internal/outbox/outbox.go` (`Queue`).*
+*Source: `endpoint/dispatcher.go` (`TopologyDispatcher.Read`, `Write`, `Invoke`), `endpoint/settle_changes.go` (`settleGrace`, `settleBound`), `internal/sessionturn/sessionturn.go` (`Leave`, `Keep`), `bridge/receive.go`, `bridge/ackpump.go` (`owedInboundAck`, `refreshAckCounter`), `transport/mrp/ack.go` (`DefaultStandaloneAckDelay`), `im/subscription/engine.go` (`Manager.tick`), `cluster/onoff/server.go` (`Sink`, `Server.Set`), `internal/opqueue/opqueue.go` (`Queue`, the order of an endpoint's queues), `node/observers.go` (`Observers`), `cluster/core/operational_credentials.go` (`OnFabricRemoved`), `cluster/core/general_commissioning.go` (`OnCommissioningComplete`), `bridge/commissioning_window.go` (`OnTransition`), `node/surface_stability.go` (`deliverSurfaceChanges`), `device/lifecycle.go` (`OnChanged`, `OnChangedAsync`), `device/queue.go`, `client/interaction/handler.go` (`Subscriptions.handleReport`), `client/interaction/subscribe.go` (`SubscribeRequest.Updated`), `examples/reference-controller/cli/interact.go` (`cmdSubscribe`), `client/discovery/names.go` (`Names`, `receive`, `Close`), `client/discovery/turn.go` (`turn`), `internal/outbox/outbox.go` (`Queue`).*
 
 ## Changing the topology
 

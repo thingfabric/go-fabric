@@ -166,7 +166,7 @@ func TestOnEndRunsAtEveryEnd(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			j := newJournal(twoLevels, map[datatype.AttributeID]float64{attrA: 0, attrB: 0})
 			_ = j.engine.Start(transition.Transition{Attribute: attrA, Rate: 10, Target: 200, OnEnd: j.hook("a")})
-			j.engine.Close()
+			_ = j.engine.Close(t.Context())
 			_ = j.engine.Start(transition.Transition{Attribute: attrB, Rate: 10, Target: 200, OnEnd: j.hook("b")})
 			j.mu.Lock()
 			j.fail = true
@@ -288,7 +288,7 @@ func TestCyclicWithoutTargetStartsAtItsBound(t *testing.T) {
 		if got != 0 {
 			t.Errorf("hue after one step from 254 up = %v, want 0", got)
 		}
-		j.engine.Close()
+		_ = j.engine.Close(t.Context())
 	})
 }
 

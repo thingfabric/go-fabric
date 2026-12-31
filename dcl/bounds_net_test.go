@@ -20,7 +20,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"thingfabric.dev/go-fabric/internal/dclguard"
+	"thingfabric.dev/go-fabric/internal/destguard"
 )
 
 // TestOTADownloadRefusesARedirectFromHTTPSToHTTP: an image named by an
@@ -64,52 +64,6 @@ func TestOTADownloadRefusesARedirectFromHTTPSToHTTP(t *testing.T) {
 	}
 }
 
-// TestPublicDestination: the guard's address classes — loopback, private,
-// link-local, unspecified and multicast refused, in IPv4, IPv6 and
-// IPv4-mapped IPv6 form; a public address admitted.
-func TestPublicDestination(t *testing.T) {
-	t.Parallel()
-	for _, c := range []struct {
-		addr   string
-		public bool
-	}{
-		{"127.0.0.1", false},
-		{"127.1.2.3", false},
-		{"::1", false},
-		{"10.1.2.3", false},
-		{"172.16.0.1", false},
-		{"192.168.1.1", false},
-		{"fc00::1", false},
-		{"fd12:3456::1", false},
-		{"169.254.169.254", false},
-		{"fe80::1", false},
-		{"fe80::1%lo0", false},
-		{"0.0.0.0", false},
-		{"::", false},
-		{"224.0.0.251", false},
-		{"239.1.2.3", false},
-		{"ff02::fb", false},
-		{"ff01::1", false},
-		{"ff0e::1", false},
-		{"::ffff:127.0.0.1", false},
-		{"::ffff:10.0.0.1", false},
-		{"::ffff:169.254.0.1", false},
-		{"::ffff:0.0.0.0", false},
-		{"8.8.8.8", true},
-		{"1.1.1.1", true},
-		{"2001:4860:4860::8888", true},
-		{"::ffff:8.8.8.8", true},
-		{"172.32.0.1", true},
-	} {
-		if got := publicDestination(netip.MustParseAddr(c.addr)); got != c.public {
-			t.Errorf("publicDestination(%s) = %v, want %v", c.addr, got, c.public)
-		}
-	}
-	if publicDestination(netip.Addr{}) {
-		t.Error("the zero Addr is public")
-	}
-}
-
 // TestOTADownloadConnectsToPublicDestinationsOnly: without a host client
 // the download of a ledger record's image refuses, when it dials, a
 // loopback URL, a name that resolves to a private or loopback address,
@@ -127,7 +81,7 @@ func TestOTADownloadConnectsToPublicDestinationsOnly(t *testing.T) {
 	// without an HTTPClient.
 	for _, o := range []*OTAVersions{{}, {Client: &Client{}}} {
 		var buf bytes.Buffer
-		if err := o.Download(ctx, record, &buf); !errors.Is(err, dclguard.ErrDestinationRefused) || buf.Len() != 0 {
+		if err := o.Download(ctx, record, &buf); !errors.Is(err, destguard.ErrRefused) || buf.Len() != 0 {
 			t.Fatalf("download of %s: %d bytes, err %v; want the destination refused", record.OTAURL, buf.Len(), err)
 		}
 	}
@@ -143,9 +97,9 @@ func TestOTADownloadConnectsToPublicDestinationsOnly(t *testing.T) {
 		"loopback.example":  {netip.MustParseAddr("127.0.0.1"), netip.MustParseAddr("::1")},
 		"mapped.example":    {netip.MustParseAddr("::ffff:192.168.0.1")},
 	})
-	named := &OTAVersions{Client: &Client{guard: newGuardedClient(dclguard.GuardConfig{Resolver: resolver})}}
+	named := &OTAVersions{Client: &Client{guard: destguard.New(destguard.Config{Resolver: resolver})}}
 	for _, name := range []string{"private.example", "linklocal.example", "loopback.example", "mapped.example"} {
-		if err := named.Download(ctx, SoftwareVersion{OTAURL: "https://" + name + "/image.ota"}, io.Discard); !errors.Is(err, dclguard.ErrDestinationRefused) {
+		if err := named.Download(ctx, SoftwareVersion{OTAURL: "https://" + name + "/image.ota"}, io.Discard); !errors.Is(err, destguard.ErrRefused) {
 			t.Fatalf("download from %s: err %v; want the destination refused", name, err)
 		}
 	}
@@ -174,9 +128,9 @@ func TestOTADownloadConnectsToPublicDestinationsOnly(t *testing.T) {
 	admitFirst := func(ap netip.AddrPort) bool {
 		return ap.Port() == first.Port() && ap.Addr().Unmap() == first.Addr().Unmap()
 	}
-	redirected := &OTAVersions{Client: &Client{guard: newGuardedClient(dclguard.GuardConfig{Resolver: resolver, Admit: admitFirst, TLS: trusting(redirecting)})}}
+	redirected := &OTAVersions{Client: &Client{guard: destguard.New(destguard.Config{Resolver: resolver, Admit: admitFirst, TLS: trusting(redirecting)})}}
 	for _, path := range []string{"/private", "/linklocal", "/loopback"} {
-		if err := redirected.Download(ctx, SoftwareVersion{OTAURL: self + path}, io.Discard); !errors.Is(err, dclguard.ErrDestinationRefused) {
+		if err := redirected.Download(ctx, SoftwareVersion{OTAURL: self + path}, io.Discard); !errors.Is(err, destguard.ErrRefused) {
 			t.Fatalf("download redirected by %s to %s: err %v; want the hop refused", path, hop[path], err)
 		}
 	}
@@ -194,7 +148,7 @@ func TestOTADownloadConnectsToPublicDestinationsOnly(t *testing.T) {
 	// server is dialled (its certificate is not trusted by
 	// http.DefaultClient, so the TLS handshake fails after the connection).
 	open := &OTAVersions{Client: &Client{AllowPrivateDestinations: true}}
-	if err := open.Download(ctx, record, io.Discard); errors.Is(err, dclguard.ErrDestinationRefused) || conns.Load() == 0 {
+	if err := open.Download(ctx, record, io.Discard); errors.Is(err, destguard.ErrRefused) || conns.Load() == 0 {
 		t.Fatalf("with AllowPrivateDestinations: err %v, %d connection(s); want the server dialled", err, conns.Load())
 	}
 
@@ -232,30 +186,6 @@ func TestOTADownloadByURLSchemesAndDestinations(t *testing.T) {
 	if err := o.DownloadHostURL(ctx, SoftwareVersion{OTAURL: "ftp://example.com/image.ota"}, io.Discard); err == nil ||
 		!strings.Contains(err.Error(), `the OTA URL has the scheme "ftp"`) {
 		t.Fatalf("a host's ftp URL: err %v; want the scheme refused", err)
-	}
-}
-
-// TestIPv4Legacy: the inet_aton-style spellings and what they are (a
-// leading 0 read as octal; read as decimal where octal is off); names
-// and malformed forms are no address.
-func TestIPv4Legacy(t *testing.T) {
-	t.Parallel()
-	for host, want := range map[string]string{
-		"2130706433": "127.0.0.1", "0x7f000001": "127.0.0.1", "0x7f.0.0.1": "127.0.0.1", "0177.0.0.1": "127.0.0.1",
-		"127.1": "127.0.0.1", "10.1": "10.0.0.1", "010.0.0.1": "8.0.0.1", "192.168.257": "192.168.1.1", "0x": "0.0.0.0",
-		"1.2.3.4": "1.2.3.4", "0": "0.0.0.0",
-	} {
-		if a, ok := ipv4Legacy(host, true); !ok || a.String() != want {
-			t.Errorf("ipv4Legacy(%q) = %v, %v; want %s", host, a, ok, want)
-		}
-	}
-	if a, ok := ipv4Legacy("010.0.0.1", false); !ok || a.String() != "10.0.0.1" {
-		t.Errorf("ipv4Legacy(010.0.0.1) read as decimal = %v, %v; want 10.0.0.1", a, ok)
-	}
-	for _, host := range []string{"crl.example", "999.0.0.1", "1.2.3.4.5", "08.0.0.1", "0x1g", "4294967296", "1.16777216", "", "127..1", "+1", "0x-1", "1_0"} {
-		if a, ok := ipv4Legacy(host, true); ok {
-			t.Errorf("ipv4Legacy(%q) = %v; want no address", host, a)
-		}
 	}
 }
 

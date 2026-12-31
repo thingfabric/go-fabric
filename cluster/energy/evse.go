@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
@@ -1208,15 +1209,22 @@ func (s *EvseServer) scheduleEnabledCheckLocked(ctx context.Context) {
 	if until == nil {
 		return
 	}
+	arm := func(d time.Duration) {
+		s.stopEnabledTimerLocked()
+		s.enabledTimer = s.clock.AfterFunc(d, observe.Contained(logger(), "matter.evse.panic", "enabled_timer", func() { s.enabledTimerExpired(armed) }))
+	}
+	// No time, or a host's clock that panics: check again in 30 s, so an
+	// enabled supply still ends.
+	arm(evseNoTimeRecheck)
 	now, ok := s.nowEpoch()
-	if !ok { // no time, check again in 30 s
-		s.enabledTimer = s.clock.AfterFunc(evseNoTimeRecheck, func() { s.enabledTimerExpired(armed) })
+	if !ok {
 		return
 	}
 	if *until > now {
-		s.enabledTimer = s.clock.AfterFunc(time.Duration(*until-now)*time.Second, func() { s.enabledTimerExpired(armed) })
+		arm(time.Duration(*until-now) * time.Second)
 		return
 	}
+	s.stopEnabledTimerLocked()
 	if s.SupplyState() != evse.SupplyStateEnabled {
 		_ = s.disableLocked(ctx)
 		return

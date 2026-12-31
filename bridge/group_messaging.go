@@ -378,7 +378,7 @@ func invokeOutcomeEvents(msg *groups.Message, srcIP net.IP, report im.GroupInvok
 func (b *Bridge) handleGroupInvoke(ctx context.Context, d im.GroupDispatcher, subject contract.Subject, req im.InvokeRequest) im.GroupInvokeReport {
 	before := b.snapshotInvokedClusters(ctx, d, req)
 	defer b.reportInvokeChanges(ctx, d, before)
-	return im.HandleGroupInvoke(ctx, d, subject, req, d.Version().IsTimedInvoke)
+	return im.HandleGroupInvoke(ctx, d, subject, req)
 }
 
 // groupDispatcher is the dispatcher of one group message, typed as one that can

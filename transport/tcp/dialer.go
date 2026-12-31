@@ -55,6 +55,6 @@ func (d *Dialer) Dial(ctx context.Context, addr string, handler Handler) (*Conn,
 		return nil, fmt.Errorf("tcp: dial %s: %w", addr, err)
 	}
 	c := newConn(nc, d.MaxPayloadSize, false, d.Logger, &d.recoveredPanics)
-	go c.serve(handler)
+	go c.serve(handler) //nolint:contextcheck // the reader outlives the dial, and its log lines carry no request
 	return c, nil
 }

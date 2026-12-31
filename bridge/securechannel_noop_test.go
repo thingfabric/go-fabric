@@ -147,7 +147,7 @@ func TestNoAcceptorRefusesEveryHandshakeOpcode(t *testing.T) {
 					case mrp.SCOpcodePake3:
 						beginPaseAt(t, b, scKey(datatype.ExchangeID(exchange)), paseAwaitPake3)
 					case mrp.SCOpcodeSigma3:
-						b.markSigma1Replied(scKey(datatype.ExchangeID(exchange)), sha256.Sum256([]byte("Sigma1")))
+						b.markSigma1Replied(scKey(datatype.ExchangeID(exchange)), markOfHash(sha256.Sum256([]byte("Sigma1"))))
 					default:
 					}
 					err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: scProto(tc.opcode, datatype.ExchangeID(exchange), false, 0)}, []byte{0x15, 0x18})
