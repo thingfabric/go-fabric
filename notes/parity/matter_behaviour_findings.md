@@ -176,16 +176,16 @@ Found by the port of `packages/node/test` (2026-11-03). Line numbers at `862ad75
   has to be queued behind the change in the same hold (`cluster.Storing.Then`)
   first.
 
-- **A listener of the fabric list runs inside the rollback of the credentials
-  (2026-12-31, by reading only, no test).** `reportRolledBack`
+- **A listener of the fabric list runs inside the removal of a fabric
+  (2026-12-31, by reading only, no test).** `RemoveFabric`
   (`cluster/core/operational_credentials.go`) tells the listeners of
-  OperationalCredentials (`notifyChanged`, `OnMatterValueChanged`) after the pending
-  fabric's row went and before the removal is handed on (`fabricRemoved`), which
-  among the rest ends the fabric's sessions. A listener of the host that blocks there
-  holds up that, the participants and the close of the PASE sessions. The change of
-  GeneralCommissioning is told after the rollback for this reason. Fix: hand the
-  removal on first and tell the list last, the same for RemoveFabric; to be judged
-  against both references.
+  OperationalCredentials (`OnMatterValueChanged`) after the fabric's row went and
+  before the removal is handed on (`fabricRemoved`), which among the rest ends the
+  fabric's sessions. A listener of the host that blocks there holds that up. The
+  rollback of a failed commissioning hands on first and tells last
+  (`handOnRolledBack`); there a listener that blocks still holds up the
+  participants of the fail-safe, which revert the networks. Fix: hand the removal on first
+  here as well; to be judged against both references.
 
 - **Three servers wait for another goroutine's event without a bound
   (2026-12-31).** A peer's request that raised an event waits until it was

@@ -250,11 +250,14 @@ func (c *FailSafeControl) CommitCredentials(ctx context.Context, complete func(c
 // ([FailSafeContext].FailSafeExpired): the fail-safe context goes and
 // every fabric row the store lists as pending is rolled back
 // ([OperationalCredentials] onFailSafeExpiry), nothing without such a server.
-// Then, inside the expiry whose context ctx is, the PASE sessions close: a role
-// calls it before it reverts anything that may take its time.
+// Then, inside the expiry whose context ctx is, the PASE sessions close, and last
+// the listeners of the fabric lists hear of the change. A role calls it before it
+// reverts anything that may take its time.
 func (c *FailSafeControl) RollBackCredentials(ctx context.Context, fabricIndex datatype.FabricIndex) {
+	tell := func() {}
+	defer func() { tell() }()    // last: a listener is the host's
 	defer closePASESessions(ctx) // also when a hook of the credentials panics
 	if o := c.creds.Load(); o != nil {
-		o.onFailSafeExpiry(ctx, fabricIndex)
+		tell = o.onFailSafeExpiry(ctx, fabricIndex)
 	}
 }

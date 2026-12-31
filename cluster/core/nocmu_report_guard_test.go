@@ -13,8 +13,8 @@ import (
 )
 
 // A standing guard: no function of the package that releases nocMu by a
-// plain `defer o.nocMu.Unlock()` reports a rollback (reportRolledBack runs
-// the host's fabric hooks, which the rule at nocMu keeps out of the lock).
+// plain `defer o.nocMu.Unlock()` reports a rollback (reportRolledBack and
+// handOnRolledBack run the host's fabric hooks, which the rule at nocMu keeps out of the lock).
 // A function that must report releases nocMu first, in one deferred func
 // (AddNOC, UpdateNOC).
 func TestNOCLockNeverHeldAcrossRollbackReport(t *testing.T) {
@@ -47,7 +47,7 @@ func TestNOCLockNeverHeldAcrossRollbackReport(t *testing.T) {
 						}
 					}
 				case *ast.SelectorExpr:
-					if n.Sel.Name == "reportRolledBack" {
+					if n.Sel.Name == "reportRolledBack" || n.Sel.Name == "handOnRolledBack" {
 						reports = true
 					}
 				}
