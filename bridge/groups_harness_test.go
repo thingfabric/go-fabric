@@ -41,7 +41,7 @@ type recordingOnOff struct {
 	invoked chan uint32
 	// work, when set before the first command, runs in each command before it
 	// changes anything.
-	work func()
+	work func(ctx context.Context)
 }
 
 func (s *recordingOnOff) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
@@ -57,9 +57,9 @@ func (s *recordingOnOff) MatterWrite(_ context.Context, attrID datatype.Attribut
 	return nil, errors.New("read-only")
 }
 
-func (s *recordingOnOff) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) (any, error) {
+func (s *recordingOnOff) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, _ any) (any, error) {
 	if s.work != nil {
-		s.work()
+		s.work(ctx)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

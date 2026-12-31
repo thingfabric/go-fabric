@@ -177,13 +177,21 @@ that, one goroutine tells at a time:
 - A `Set` while another goroutine is telling leaves its change to that one. It
   may return before the callbacks ran for it.
 - A controller's write or command waits for its own changes to be told before it
-  is answered, or until its context ends. A callback that blocks therefore delays
-  the requests to that server, whoever made the change it was told.
+  is answered, for at most 2 seconds in all (the processing time a peer grants a
+  request, `DefaultExpectedProcessingTime`). A callback that blocks therefore
+  delays the requests to that server, whoever made the change it was told. For
+  the first 250 milliseconds the request keeps its session's turn (the time a
+  message waits for a group message, `maxBarrierWait`); then the session's next
+  message is handled beside the rest of the request. A group message, and a part
+  of a chunked write that another follows, keeps the turn and waits those 250
+  milliseconds only.
 - A change a callback makes to the server that tells it is told after every
   callback heard the running one, not inside it.
 - A host set of several attributes is one change, unless another goroutine
   stores into the same server between two of them; then the changes around that
-  one are told apart.
+  one are told apart. The set holds back every change of the server until it is
+  done, so one that calls a host port between its setters delays the callbacks,
+  and the answers to requests, for as long as the port takes.
 
 A callback that waits for an answer from the network belongs on a goroutine of
 its own, above all for one from the controller whose command may be waiting for
@@ -210,7 +218,7 @@ network belongs in a goroutine of its own: its query leaves only after the
 callback returned. A `log/slog` handler is no callback: it may run with
 the lock held and must not call the cache.
 
-*Source: `endpoint/dispatcher.go` (`TopologyDispatcher.Read`, `Write`, `Invoke`), `internal/sessionturn/sessionturn.go` (`Leave`), `bridge/receive.go`, `bridge/ackpump.go` (`owedInboundAck`, `refreshAckCounter`), `transport/mrp/ack.go` (`DefaultStandaloneAckDelay`), `im/subscription/engine.go` (`Manager.tick`), `cluster/onoff/server.go` (`Sink`, `Server.Set`), `node/observers.go` (`Observers`), `cluster/core/operational_credentials.go` (`OnFabricRemoved`), `cluster/core/general_commissioning.go` (`OnCommissioningComplete`), `bridge/commissioning_window.go` (`OnTransition`), `node/surface_stability.go` (`deliverSurfaceChanges`), `device/lifecycle.go` (`OnChanged`, `OnChangedAsync`), `device/queue.go`, `client/interaction/handler.go` (`Subscriptions.handleReport`), `client/interaction/subscribe.go` (`SubscribeRequest.Updated`), `examples/reference-controller/cli/interact.go` (`cmdSubscribe`), `client/discovery/names.go` (`Names`, `receive`, `Close`), `client/discovery/turn.go` (`turn`), `internal/outbox/outbox.go` (`Queue`).*
+*Source: `endpoint/dispatcher.go` (`TopologyDispatcher.Read`, `Write`, `Invoke`), `endpoint/settle_changes.go` (`settleGrace`, `settleBound`), `internal/sessionturn/sessionturn.go` (`Leave`, `Keep`), `bridge/receive.go`, `bridge/ackpump.go` (`owedInboundAck`, `refreshAckCounter`), `transport/mrp/ack.go` (`DefaultStandaloneAckDelay`), `im/subscription/engine.go` (`Manager.tick`), `cluster/onoff/server.go` (`Sink`, `Server.Set`), `node/observers.go` (`Observers`), `cluster/core/operational_credentials.go` (`OnFabricRemoved`), `cluster/core/general_commissioning.go` (`OnCommissioningComplete`), `bridge/commissioning_window.go` (`OnTransition`), `node/surface_stability.go` (`deliverSurfaceChanges`), `device/lifecycle.go` (`OnChanged`, `OnChangedAsync`), `device/queue.go`, `client/interaction/handler.go` (`Subscriptions.handleReport`), `client/interaction/subscribe.go` (`SubscribeRequest.Updated`), `examples/reference-controller/cli/interact.go` (`cmdSubscribe`), `client/discovery/names.go` (`Names`, `receive`, `Close`), `client/discovery/turn.go` (`turn`), `internal/outbox/outbox.go` (`Queue`).*
 
 ## Changing the topology
 

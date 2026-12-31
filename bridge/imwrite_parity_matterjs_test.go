@@ -110,6 +110,8 @@ type storeServer struct {
 	mu    sync.Mutex
 	vals  map[datatype.AttributeID]any
 	write int
+	// onWrite, when set before the first write, runs in each with its context.
+	onWrite func(ctx context.Context)
 }
 
 func (s *storeServer) MatterRead(ctx context.Context, a datatype.AttributeID) (any, bool) {
@@ -119,7 +121,10 @@ func (s *storeServer) MatterRead(ctx context.Context, a datatype.AttributeID) (a
 	return v, ok
 }
 
-func (s *storeServer) MatterWrite(_ context.Context, a datatype.AttributeID, v any) ([]datatype.AttributeID, error) {
+func (s *storeServer) MatterWrite(ctx context.Context, a datatype.AttributeID, v any) ([]datatype.AttributeID, error) {
+	if s.onWrite != nil {
+		s.onWrite(ctx)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.write++

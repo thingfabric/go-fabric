@@ -416,10 +416,11 @@ func (s *Server) uint16Value(attrID datatype.AttributeID) uint16 {
 
 // queued runs fn in the queue (s.op) and, once the queue is released, tells
 // what is stored and not told yet, in the order of the stores: an observer may
-// call the server back from the change, also with a command. With await it
-// returns when what fn stored is told, also by another goroutine.
-func (s *Server) queued(await bool, fn func() error) error {
-	defer func() { s.told.Deliver(await) }() // after op's release
+// call the server back from the change, also with a command. Another goroutine
+// that tells already tells what fn stored too; who needs to know that it did
+// calls [Server.SettleChanges].
+func (s *Server) queued(fn func() error) error {
+	defer s.told.Deliver(false) // after op's release
 	s.op.Lock()
 	defer s.op.Unlock()
 	return fn()
@@ -558,7 +559,7 @@ func (s *Server) command(fn func(ctx context.Context, st *state, fields any) err
 		// switch does not wait: it may hold what the telling goroutine's
 		// listener waits for.
 		by := onoffseam.AuthorOf(ctx)
-		return nil, s.queued(by == nil && contract.SubjectOf(ctx).IsPeer(), func() error {
+		return nil, s.queued(func() error {
 			st := s.load()
 			st.by = by
 			if err := fn(ctx, &st, fields); err != nil {
@@ -852,7 +853,7 @@ func (s *Server) MatterApplySceneValues(ctx context.Context, values map[datatype
 		_, err := s.applySceneValues(ctx, in.st, values, transitionMs)
 		return err
 	}
-	return s.queued(false, func() error {
+	return s.queued(func() error {
 		st := s.load()
 		changed, err := s.applySceneValues(ctx, &st, values, transitionMs)
 		if changed {
@@ -917,7 +918,7 @@ func (s *Server) clearSceneApply() {
 // turns the server on or off, under the values of the call that armed it
 // (ctx, [timerContext]).
 func (s *Server) applyDelayedSceneOnOffValue(ctx context.Context, gen uint64) {
-	_ = s.queued(false, func() error { // a refusal has no caller to reach
+	_ = s.queued(func() error { // a refusal has no caller to reach
 		s.mu.Lock()
 		if !s.sceneApply.pending || s.sceneApply.gen != gen {
 			s.mu.Unlock()
@@ -1039,7 +1040,10 @@ func (s *Server) OnAttributeChange(cb func(ctx context.Context, change contract.
 }
 
 // SettleChanges implements [contract.ChangeSettler].
-func (s *Server) SettleChanges(ctx context.Context) { s.srv.SettleChanges(ctx) }
+func (s *Server) SettleChanges(ctx context.Context) {
+	s.told.Await(ctx)
+	s.srv.SettleChanges(ctx)
+}
 
 // MatterRead resolves an attribute.
 func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
@@ -1057,7 +1061,7 @@ func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, v
 		return nil, ErrInCommand
 	}
 	var changed []datatype.AttributeID
-	err := s.queued(contract.SubjectOf(ctx).IsPeer(), func() (err error) {
+	err := s.queued(func() (err error) {
 		if changed, err = writeIn(s.srv, ctx, attrID, value, changetx.Telling{Lock: &s.mu, Add: s.told.Add}); err != nil {
 			return err
 		}
@@ -1305,7 +1309,7 @@ func (s *Server) setTimer(ctx context.Context, t *ticker, run bool, tick func(ct
 // the timer. tick is told how many periods have passed since the one before.
 func (s *Server) arm(ctx context.Context, t *ticker, gen uint64, tick func(ctx context.Context, passed int)) {
 	t.stop = s.clock.AfterFunc(max(t.due-s.clock.Monotonic(), 0), func() {
-		_ = s.queued(false, func() error { // fn returns no error
+		_ = s.queued(func() error { // fn returns no error
 			if !t.running || t.gen != gen {
 				return nil
 			}

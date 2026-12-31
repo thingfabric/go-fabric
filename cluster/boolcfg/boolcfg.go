@@ -227,12 +227,12 @@ func (s *Server) served(patch def.Patch) specserver.Patch {
 }
 
 // change runs f, which judges and stores a change, under mu and then tells
-// what is told. ctx is the caller's.
-func (s *Server) change(ctx context.Context, f func() error) error {
+// what is told.
+func (s *Server) change(f func() error) error {
 	s.mu.Lock()
 	err := f()
 	s.mu.Unlock()
-	s.told.Deliver(contract.SubjectOf(ctx).IsPeer())
+	s.told.Deliver(false)
 	return err
 }
 
@@ -269,7 +269,10 @@ func (s *Server) OnAttributeChange(cb func(ctx context.Context, change contract.
 }
 
 // SettleChanges implements [contract.ChangeSettler].
-func (s *Server) SettleChanges(ctx context.Context) { s.srv.SettleChanges(ctx) }
+func (s *Server) SettleChanges(ctx context.Context) {
+	s.told.Await(ctx)
+	s.srv.SettleChanges(ctx)
+}
 
 // MatterRead resolves an attribute.
 func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
@@ -379,7 +382,7 @@ func (s *Server) SetCurrentSensitivityLevel(ctx context.Context, level uint8) er
 	if level >= s.supported {
 		return fmt.Errorf("%w: CurrentSensitivityLevel %d ≥ %d", ErrInvalidConfig, level, s.supported)
 	}
-	return s.change(ctx, func() error {
+	return s.change(func() error {
 		s.told.Add(s.storeLocked(ctx, contract.OriginHostSet, def.Patch{CurrentSensitivityLevel: &level}))
 		return nil
 	})
@@ -405,7 +408,7 @@ func (s *Server) enableDisableAlarm(ctx context.Context, fields any) (any, error
 	// What the command stored is told also when a later Delegate call
 	// refuses; AlarmsStateChanged follows only a command that ran to its end
 	// (.cpp:213-216).
-	defer s.unlockCommand(ctx)
+	defer s.unlockCommand()
 
 	s.mu.Lock()
 	before := s.stateLocked()
@@ -477,7 +480,7 @@ func (s *Server) suppressAlarm(ctx context.Context, fields any) (any, error) {
 	if err := s.lockCommand(ctx, "SuppressAlarm"); err != nil {
 		return nil, err
 	}
-	defer s.unlockCommand(ctx)
+	defer s.unlockCommand()
 
 	s.mu.Lock()
 	st := s.stateLocked()
@@ -520,10 +523,10 @@ func (s *Server) lockCommand(ctx context.Context, what string) error {
 
 // unlockCommand releases cmd and tells what the command and the
 // device-side setters that ran meanwhile stored.
-func (s *Server) unlockCommand(ctx context.Context) {
+func (s *Server) unlockCommand() {
 	s.told.Release()
 	<-s.cmd
-	s.told.Deliver(contract.SubjectOf(ctx).IsPeer())
+	s.told.Deliver(false)
 }
 
 // Device-side errors of the setters.
@@ -543,7 +546,7 @@ func (s *Server) SetAlarmsActive(ctx context.Context, alarms def.AlarmModeBitmap
 	if !s.hasAlarms() { // .cpp:341
 		return ErrNoAlarms
 	}
-	return s.change(ctx, func() error {
+	return s.change(func() error {
 		if alarms&^s.enabled != 0 { // .cpp:342
 			return fmt.Errorf("%w: 0x%02X (enabled 0x%02X)", ErrNotEnabled, alarms, s.enabled)
 		}
@@ -572,7 +575,7 @@ func (s *Server) SetAllEnabledAlarmsActive(ctx context.Context) error {
 // [Server.SetCurrentSensitivityLevel] enters it.
 func (s *Server) ClearAllAlarms(ctx context.Context) {
 	ctx = hostcall.Enter(ctx)
-	_ = s.change(ctx, func() error {
+	_ = s.change(func() error {
 		if st := s.stateLocked(); st.AlarmsActive == 0 && st.AlarmsSuppressed == 0 { // .cpp:379
 			return nil
 		}
@@ -592,7 +595,7 @@ func (s *Server) ClearAllAlarms(ctx context.Context) {
 // [Server.SetCurrentSensitivityLevel] enters it.
 func (s *Server) SetSensorFault(ctx context.Context, fault def.SensorFaultBitmap) {
 	ctx = hostcall.Enter(ctx)
-	_ = s.change(ctx, func() error {
+	_ = s.change(func() error {
 		tell := s.storeLocked(ctx, contract.OriginHostSet, def.Patch{SensorFault: &fault})
 		s.told.Add(s.sensorFaultEvent(ctx, fault))
 		s.told.Add(tell)

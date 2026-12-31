@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/sessionturn"
 	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -23,14 +24,20 @@ import (
 // TestReadBehindAGroupCommandSeesIt: a controller sends a group command and
 // right behind it a Read on its session. The command takes its time; the
 // Read is answered after it, with the state it left. Both datagrams enter
-// through the socket, whose listener keeps the order.
+// through the socket, whose listener keeps the order, and the command cannot
+// give its turn up.
 func TestReadBehindAGroupCommandSeesIt(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		const takes = 100 * time.Millisecond // within the listener's bound
 		gh := newGroupcastHarness(t, 1)
 		lamp := gh.lampIDs()[0]
-		gh.lamps[uint16(lamp)].work = func() { time.Sleep(takes) }
+		gh.lamps[uint16(lamp)].work = func(ctx context.Context) {
+			if sessionturn.Leave(ctx) {
+				t.Error("the group command could give its turn up")
+			}
+			time.Sleep(takes)
+		}
 		key := bytes.Repeat([]byte{0x3C}, 16)
 		if st := gh.gcStatus(t, 0x00, joinGroupFields(0x0303, []datatype.EndpointNumber{lamp}, 0x0044, key, bptr(true), nil, nil)); !st.IsSuccess() {
 			t.Fatalf("JoinGroup: %v", st)

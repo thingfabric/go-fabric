@@ -937,8 +937,10 @@ type AttributeChangeNotifier interface {
 // The dispatcher calls it for a peer's write and invoke, once the server
 // returned and before the response leaves, holding no lock: what the request
 // changed is then in the report and in the data version before the peer knows
-// that the request is done. A server that wraps another one forwards it. Nothing
-// a listener runs in calls it, because it would wait for itself.
+// that the request is done. It passes a ctx that ends soon and may call again,
+// so that a listener that blocks holds a peer up for a bounded time. A server
+// that wraps another one forwards it. Nothing a listener runs in calls it,
+// because it would wait for itself.
 type ChangeSettler interface {
 	SettleChanges(ctx context.Context)
 }

@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/sessionturn"
 	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
@@ -86,8 +87,9 @@ func (r *settleRig) ways() map[string]func(ctx context.Context, subject contract
 
 // TestAPeerIsAnsweredAfterItsChangeWasTold: while another goroutine's change is
 // held up by a listener, a peer's command or write that changed the server is not
-// answered: its change is told first. A request whose context ends is answered
-// without it, and the node's own call, which a listener may make, does not wait.
+// answered: its change is told first. A request that waited for [settleBound] is
+// answered without it, and the node's own call, which a listener may make, does
+// not wait.
 func TestAPeerIsAnsweredAfterItsChangeWasTold(t *testing.T) {
 	t.Parallel()
 	for name := range (&settleRig{}).ways() {
@@ -101,14 +103,12 @@ func TestAPeerIsAnsweredAfterItsChangeWasTold(t *testing.T) {
 				if got := r.ways()[name](t.Context(), contract.InternalSubject()); got != contract.StatusSuccess {
 					t.Fatalf("the node's own call: %v", got)
 				}
-				ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
-				defer cancel()
 				start := time.Now()
-				if got := r.ways()[name](ctx, settlePeer); got != contract.StatusSuccess {
-					t.Fatalf("a peer's call whose context ends: %v", got)
+				if got := r.ways()[name](t.Context(), settlePeer); got != contract.StatusSuccess {
+					t.Fatalf("a peer's call: %v", got)
 				}
-				if waited := time.Since(start); waited != time.Minute {
-					t.Errorf("a peer's call waited %v for the blocked change, want its context's minute", waited)
+				if waited := time.Since(start); waited != settleBound {
+					t.Errorf("a peer's call waited %v for the blocked change, want %v", waited, settleBound)
 				}
 
 				answered := false
@@ -130,4 +130,60 @@ func TestAPeerIsAnsweredAfterItsChangeWasTold(t *testing.T) {
 			})
 		})
 	}
+}
+
+// TestAWaitingRequestGivesItsTurnUp: a request whose change is held up keeps its
+// session's turn for [settleGrace] and then gives it up; one that must keep the
+// turn stops waiting instead.
+func TestAWaitingRequestGivesItsTurnUp(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		keep         bool
+		waits, holds time.Duration
+	}{
+		"left": {false, settleBound, settleGrace},
+		"kept": {true, settleGrace, -1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				r := newSettleRig(t)
+				defer close(r.release)
+				go r.srv.SetOperationalStatus(t.Context(), 5)
+				synctest.Wait()
+				start, held := time.Now(), time.Duration(-1)
+				ctx := sessionturn.With(t.Context(), func() { held = time.Since(start) })
+				if tc.keep {
+					ctx = sessionturn.Keep(ctx)
+				}
+				if got := r.ways()["Invoke"](ctx, settlePeer); got != contract.StatusSuccess {
+					t.Fatalf("the command: %v", got)
+				}
+				if waited := time.Since(start); waited != tc.waits || held != tc.holds {
+					t.Errorf("waited %v and gave the turn up after %v, want %v and %v", waited, held, tc.waits, tc.holds)
+				}
+			})
+		})
+	}
+}
+
+// TestARequestWaitsOnce: the commands and writes of one request share one bound.
+func TestARequestWaitsOnce(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		r := newSettleRig(t)
+		defer close(r.release)
+		go r.srv.SetOperationalStatus(t.Context(), 5)
+		synctest.Wait()
+		r.d = r.d.ForRequest()
+		start := time.Now()
+		for name, way := range r.ways() {
+			if got := way(t.Context(), settlePeer); got != contract.StatusSuccess {
+				t.Fatalf("%s: %v", name, got)
+			}
+		}
+		if waited := time.Since(start); waited != settleBound {
+			t.Errorf("three operations of one request waited %v, want %v", waited, settleBound)
+		}
+	})
 }

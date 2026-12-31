@@ -108,6 +108,10 @@ type TopologyDispatcher struct {
 	// surfaces holds the request's materialisations, one per endpoint;
 	// nil on a dispatcher that is no view, which materialises per call.
 	surfaces *surfaceCache
+	// settling is what the request has waited for changes to be told
+	// ([TopologyDispatcher.settleChanges]); nil on a dispatcher that is no
+	// view, whose every call is a request of its own.
+	settling *settling
 }
 
 // surfaceCache is one request's cluster-server sets, by endpoint.
@@ -132,7 +136,7 @@ func (d *TopologyDispatcher) ForRequest() *TopologyDispatcher {
 	if d.base != nil {
 		base = d.base
 	}
-	return &TopologyDispatcher{topology: d.topology, timedWrite: d.timedWrite, base: base, surfaces: &surfaceCache{}}
+	return &TopologyDispatcher{topology: d.topology, timedWrite: d.timedWrite, base: base, surfaces: &surfaceCache{}, settling: &settling{}}
 }
 
 // describe is what srv describes of itself, as far as the topology's Matter
@@ -903,7 +907,7 @@ func (w *attributeWrite) apply(ctx context.Context, ep *Endpoint, srv contract.C
 		return refusedWrite(ctx, aPath, status, pairsignal.OriginValidation)
 	}
 	res := w.d.writeStored(writeCtx, ep, srv, aPath, v)
-	settleChanges(ctx, srv)
+	w.d.settleChanges(ctx, ep, srv)
 	// A successful write that changed the cluster advances the
 	// endpoint-hosted DataVersion once, so DataVersionFilters
 	// miss and subscribers see the change; one that changed
@@ -950,7 +954,7 @@ func (d *TopologyDispatcher) Invoke(ctx context.Context, subject contract.Subjec
 		}
 		invokeCtx := contract.WithOrigin(im.WithCommandPath(ctx, path), contract.OriginCommand)
 		resp, err := invokeHeld(invokeCtx, d.definitions(), d.trace(), srv, path, fields, d.responseWriter())
-		settleChanges(ctx, srv)
+		d.settleChanges(ctx, ep, srv)
 		if err != nil {
 			status, cs, hasCS := classifyError(err)
 			return im.InvokeResult{Path: path, Response: resp, Status: status, ClusterStatus: cs, HasClusterStatus: hasCS}
@@ -1097,7 +1101,7 @@ func (d *TopologyDispatcher) InvokeAuthorized(ctx context.Context, subject contr
 		ePath := path.At(t.ep.ID)
 		invokeCtx := contract.WithOrigin(im.WithCommandPath(ctx, ePath), contract.OriginCommand)
 		resp, err := invokeHeld(invokeCtx, d.definitions(), d.trace(), t.srv, ePath, fields, d.responseWriter())
-		settleChanges(ctx, t.srv)
+		d.settleChanges(ctx, t.ep, t.srv)
 		res := im.InvokeResult{Path: ePath, Response: resp, Status: contract.StatusSuccess}
 		if err != nil {
 			res.Status, res.ClusterStatus, res.HasClusterStatus = classifyError(err)
@@ -1522,24 +1526,6 @@ func persistedWrite(ctx context.Context, tr tracing.Port, srv contract.ClusterSe
 	res := writeOne(ctx, tr, srv, path, value)
 	applied = res.Status == contract.StatusSuccess
 	return res
-}
-
-// settleChanges waits, for a peer's request, until the changes srv made were
-// told ([contract.ChangeSettler]), or until ctx ended: srv's own goroutine told
-// them already unless another one was telling an earlier change. Afterwards the
-// command's commit in the bridge counts them as the command's, and the response
-// does not leave before them. A call of the node itself does not wait: it may
-// come from a listener, which would wait for itself.
-//
-// The caller holds no lock: a listener that is running may reassemble the node or
-// write the same attribute, so the [WritePersister]'s settlement comes first.
-func settleChanges(ctx context.Context, srv contract.ClusterServer) {
-	if !contract.SubjectOf(ctx).IsPeer() {
-		return
-	}
-	if s, ok := srv.(contract.ChangeSettler); ok {
-		s.SettleChanges(ctx)
-	}
 }
 
 // invokeHeld runs the wire command cmdID on srv between the definition's
