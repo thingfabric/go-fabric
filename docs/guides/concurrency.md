@@ -215,6 +215,8 @@ that, one goroutine tells at a time:
   command changed before the port was called. A port that sets the server with a
   context of its own is such another caller, and its change is told while it runs;
   pass the context you were given on to `Set` to have it told with the command. A
+  controller's request that waits for its changes to be told does not wait for the
+  port either: what is queued is then told beside it. A
   callback told meanwhile that sends the server a command waits for the port, and the
   later changes wait for that callback.
 - The alarm clusters, DoorLock and Groupcast,

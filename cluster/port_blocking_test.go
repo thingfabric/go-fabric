@@ -92,6 +92,54 @@ func TestABlockedPortHoldsBackNobodyElse(t *testing.T) {
 	})
 }
 
+// TestAWriteOfWhatStandsDoesNotWaitForAPort: a peer's write that changes nothing has
+// nothing to be told; what the command stored ahead of its port does not make its
+// answer wait for the port. The command's own answer still follows its changes.
+func TestAWriteOfWhatStandsDoesNotWaitForAPort(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		port := blockingMover{make(chan struct{})}
+		s := chainCover(t, port)
+		var mu sync.Mutex
+		told := 0
+		s.OnAttributeChange(func(context.Context, contract.Change) { mu.Lock(); told++; mu.Unlock() })
+		peer := contract.WithSubject(t.Context(), contract.InternalSubject())
+		mode, ok := s.MatterRead(peer, wcdef.AttrMode)
+		if !ok {
+			t.Fatal("no Mode")
+		}
+		answered := false
+		go func() {
+			if _, err := s.MatterInvoke(peer, wcdef.CmdGoToLiftPercentage, wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 100}); err != nil {
+				t.Errorf("GoTo: %v", err)
+			}
+			s.SettleChanges(t.Context())
+			mu.Lock()
+			defer mu.Unlock()
+			if told == 0 {
+				t.Error("the command is answered before any of its changes was told")
+			}
+			answered = true
+		}()
+		synctest.Wait()
+		start := time.Now()
+		if _, err := s.MatterWrite(peer, wcdef.AttrMode, mode); err != nil {
+			t.Fatal(err)
+		}
+		bounded, cancel := context.WithTimeout(t.Context(), time.Minute)
+		defer cancel()
+		s.SettleChanges(bounded)
+		if answered || time.Since(start) != 0 {
+			t.Errorf("the command was answered: %t; %v went by, want none", answered, time.Since(start))
+		}
+		close(port.release)
+		synctest.Wait()
+		if !answered {
+			t.Error("the command is not answered though its port returned")
+		}
+	})
+}
+
 // blockingLevel is a level port whose MoveToLevel runs until release is closed.
 type blockingLevel struct {
 	levelPort

@@ -95,19 +95,18 @@ func TestAPortHoldsBackNoOtherAct(t *testing.T) {
 		var q outbox.Queue
 		var j journal
 		q.Hold()
-		q.Owe()
-		q.Add(j.add("before the port"))
+		q.AddCall(outbox.Func(j.add("before the port")), nil, true)
 		q.OpenPort()
 		q.Add(j.add("own"))
 		q.Deliver(false)
 		synctest.Wait()
 		j.is(t)
 
-		q.Owe()
-		q.Add(j.add("other"))
+		q.AddCall(outbox.Func(j.add("other")), nil, true)
 		synctest.Wait()
 		j.is(t) // whoever adds holds a lock still
-		q.Await(t.Context())
+		q.Deliver(false)
+		synctest.Wait()
 		j.is(t, "before the port", "own", "other")
 
 		q.Add(j.add("own again"))
@@ -116,8 +115,7 @@ func TestAPortHoldsBackNoOtherAct(t *testing.T) {
 		j.is(t, "before the port", "own", "other")
 
 		blocked := make(chan struct{})
-		q.Owe()
-		q.Add(func() { <-blocked })
+		q.AddCall(outbox.Func(func() { <-blocked }), nil, true)
 		q.Add(j.add("behind the port"))
 		q.Deliver(false)
 		synctest.Wait()
@@ -135,6 +133,121 @@ func TestAPortHoldsBackNoOtherAct(t *testing.T) {
 	})
 }
 
+// TestADebtIsItsCalls: what one act is owed does not go with the end of the delivery
+// that told another's call, however the two meet; nor is anything owed where nothing
+// is queued.
+func TestADebtIsItsCalls(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		var q outbox.Queue
+		var j journal
+		var b outbox.Batch
+		q.Hold()
+		q.OpenPort()
+		q.Owe()
+		q.Add(j.add("own"))
+		q.Deliver(false)
+		synctest.Wait()
+		j.is(t)
+
+		blocked := make(chan struct{})
+		q.AddCall(outbox.Func(func() { <-blocked }), nil, true)
+		q.Deliver(false)
+		synctest.Wait()
+		q.Owe() // with the last call running: nothing is queued
+		close(blocked)
+		synctest.Wait()
+		q.AddCall(outbox.Func(j.add("after the end")), nil, true)
+		q.Deliver(false)
+		synctest.Wait()
+		j.is(t, "own", "after the end")
+
+		grows := &call{j.add("grown by another act")}
+		q.AddCall(grows, &b, false)
+		if !q.Extends(grows, &b) {
+			t.Fatal("the withheld call is not queued")
+		}
+		q.Owe()
+		q.ReleaseBatch(&b)
+		q.Deliver(false)
+		synctest.Wait()
+		j.is(t, "own", "after the end", "grown by another act")
+		q.ClosePort()
+		q.Release()
+	})
+}
+
+// TestAWaitIsNoPortsToHoldUp: who awaits the queue while a port runs in a hold gets
+// what is queued told, also what the owner stored ahead of its port, and does not wait
+// for the port. So does one that awaited already when the port was called.
+func TestAWaitIsNoPortsToHoldUp(t *testing.T) {
+	t.Parallel()
+	for _, before := range []bool{false, true} {
+		synctest.Test(t, func(t *testing.T) {
+			var q outbox.Queue
+			var j journal
+			awaited := false
+			await := func() {
+				q.Await(t.Context())
+				j.is(t, "stored ahead of the port")
+				awaited = true
+			}
+			q.Hold()
+			q.Add(j.add("stored ahead of the port"))
+			q.Deliver(false)
+			if before {
+				go await()
+				synctest.Wait()
+			}
+			q.OpenPort()
+			synctest.Wait()
+			if !before {
+				j.is(t)
+				go await()
+				synctest.Wait()
+			}
+			if !awaited {
+				t.Errorf("awaiting before the port %t: it waits for the port", before)
+			}
+			// Nobody waits any more: the owner's next call is its own again.
+			q.Add(j.add("own"))
+			q.Deliver(false)
+			synctest.Wait()
+			j.is(t, "stored ahead of the port")
+			q.ClosePort()
+			q.Release()
+			q.Deliver(false)
+			synctest.Wait()
+			j.is(t, "stored ahead of the port", "own")
+		})
+	}
+}
+
+// TestACommandBehindAnothersPort: a command whose hold ended while the next one's
+// runs leaves its calls queued; its request, which settles then, has them told and
+// does not wait for the next command's port.
+func TestACommandBehindAnothersPort(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		var q outbox.Queue
+		var j journal
+		q.Hold()
+		q.OpenPort()
+		q.Add(j.add("first"))
+		q.ClosePort()
+		q.Hold() // the next command's
+		q.Release()
+		q.Deliver(false)
+		q.OpenPort()
+		synctest.Wait()
+		j.is(t)
+		q.Await(t.Context())
+		j.is(t, "first")
+		q.ClosePort()
+		q.Release()
+	})
+}
+
 // TestAPanicBehindAPortIsContained: a call the port is not waited for runs on a
 // goroutine nobody recovers above; its panic ends neither the process nor the queue.
 func TestAPanicBehindAPortIsContained(t *testing.T) {
@@ -143,8 +256,7 @@ func TestAPanicBehindAPortIsContained(t *testing.T) {
 		var j journal
 		q.Hold()
 		q.OpenPort()
-		q.Owe()
-		q.Add(func() { panic("a listener's") })
+		q.AddCall(outbox.Func(func() { panic("a listener's") }), nil, true)
 		q.Add(j.add("next"))
 		q.Deliver(false)
 		synctest.Wait()
@@ -161,8 +273,7 @@ func TestAPortInNoHoldChangesNothing(t *testing.T) {
 	var q outbox.Queue
 	var j journal
 	q.OpenPort()
-	q.Owe()
-	q.Add(j.add("a"))
+	q.AddCall(outbox.Func(j.add("a")), nil, true)
 	j.is(t)
 	q.OpenPort()
 	j.is(t)
@@ -297,11 +408,11 @@ func TestAWithheldBatchKeepsItsPlace(t *testing.T) {
 	var b outbox.Batch
 	first := &call{j.add("b1")}
 	q.Add(j.add("a"))
-	q.AddCall(first, &b)
+	q.AddCall(first, &b, false)
 	if !q.Extends(first, &b) {
 		t.Error("the last call of a withheld batch cannot be extended")
 	}
-	q.AddCall(&call{j.add("b2")}, &b)
+	q.AddCall(&call{j.add("b2")}, &b, false)
 	if !q.Extends(first, &b) {
 		t.Error("a call with only its own batch behind it cannot be extended")
 	}
@@ -318,7 +429,7 @@ func TestAWithheldBatchKeepsItsPlace(t *testing.T) {
 	}
 	q.Deliver(false)
 	j.is(t, "a", "b1", "b2", "c")
-	q.AddCall(&call{j.add("late")}, &b)
+	q.AddCall(&call{j.add("late")}, &b, false)
 	q.Deliver(false)
 	j.is(t, "a", "b1", "b2", "c", "late")
 }
@@ -331,7 +442,7 @@ func TestAwaitGivesUpWithItsContext(t *testing.T) {
 		var q outbox.Queue
 		var j journal
 		var b outbox.Batch
-		q.AddCall(&call{j.add("withheld")}, &b)
+		q.AddCall(&call{j.add("withheld")}, &b, false)
 		q.Add(j.add("behind"))
 		ctx, cancel := context.WithCancel(t.Context())
 		gaveUp, ran := false, false
@@ -409,7 +520,7 @@ func TestAwaitCoversWhatItRanItself(t *testing.T) {
 		var j journal
 		var b outbox.Batch
 		q.Add(func() {
-			q.AddCall(outbox.Func(j.add("withheld")), &b)
+			q.AddCall(outbox.Func(j.add("withheld")), &b, false)
 			q.Add(j.add("report"))
 		})
 		answered := false

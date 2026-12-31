@@ -130,13 +130,11 @@ func (c *Changes) enter(ctx context.Context, tx *Tx, origin contract.Origin, vie
 	if len(values)+len(ids) == 0 {
 		return
 	}
-	if !hostcall.CameFrom(ctx, c) {
-		c.queue.Owe()
-	}
-	if tx.collect(ctx, origin, view, values, ids) {
+	foreign := !hostcall.CameFrom(ctx, c)
+	if tx.collect(ctx, origin, view, values, ids, foreign) {
 		return
 	}
-	c.queue.AddCall(&single{c, ctx, notice{Change(origin, values, ids), view}}, nil)
+	c.queue.AddCall(&single{c, ctx, notice{Change(origin, values, ids), view}}, nil, foreign)
 }
 
 // then queues call: at once, or withheld by tx.

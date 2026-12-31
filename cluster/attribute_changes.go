@@ -151,7 +151,9 @@ func (c *AttributeChanges) PauseChanges() (resume func()) { return changetx.Paus
 // server's locks. A change the port makes with the context it was handed is a part of the
 // command and told by resume, and without a change of another act the whole command
 // is: a command whose answer must not precede its changes needs no other goroutine
-// then.
+// then. A change another act stored in the pause before call began cannot be told
+// from the command's own: it waits for the next change of another act, for a request
+// that settles ([AttributeChanges.SettleChanges]), or for the port's end.
 //
 // A port that sets the server from inside the call with a context of its own
 // cannot be told from another act, so its change is told while the port runs, at
@@ -180,10 +182,11 @@ func (c *AttributeChanges) OnAttributeReport(cb func(ctx context.Context, change
 }
 
 // SettleChanges returns when every change made before the call was told, with
-// what telling it added, or when ctx ended. It is for the dispatcher, which holds
-// back the response of a peer's request until what the request changed was told: a
-// caller inside a listener would wait for itself, and one that holds a lock a
-// listener takes for good.
+// what telling it added, or when ctx ended. It does not wait for a port that runs
+// ([AttributeChanges.CallPort]): what is queued is then told beside it. It is for the
+// dispatcher, which holds back the response of a peer's request until what the
+// request changed was told: a caller inside a listener would wait for itself, and one
+// that holds a lock a listener takes for good.
 func (c *AttributeChanges) SettleChanges(ctx context.Context) { changetx.Settle(ctx, &c.seam) }
 
 // NotifyUnstated tells every listener that attrIDs changed, whose values the

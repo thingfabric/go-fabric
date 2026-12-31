@@ -179,8 +179,8 @@ func (t *Tx) tell(ctx context.Context, origin contract.Origin, view View, attrID
 // collect queues the change withheld and reports true while t is open; false,
 // queueing nothing, otherwise and for a nil t. It is part of the change queued
 // last when that one is of the same origin and nothing another act queued is
-// behind it.
-func (t *Tx) collect(ctx context.Context, origin contract.Origin, view View, values []contract.AttributeValue, ids []datatype.AttributeID) bool {
+// behind it. foreign is [outbox.Queue.AddCall]'s.
+func (t *Tx) collect(ctx context.Context, origin contract.Origin, view View, values []contract.AttributeValue, ids []datatype.AttributeID, foreign bool) bool {
 	if t == nil {
 		return false
 	}
@@ -190,7 +190,7 @@ func (t *Tx) collect(ctx context.Context, origin contract.Origin, view View, val
 	case !t.open:
 		return false
 	case t.apart:
-		t.c.queue.AddCall(&single{t.c, ctx, notice{Change(origin, values, ids), view}}, &t.batch)
+		t.c.queue.AddCall(&single{t.c, ctx, notice{Change(origin, values, ids), view}}, &t.batch, foreign)
 		return true
 	}
 	g := t.last
@@ -208,8 +208,11 @@ func (t *Tx) collect(ctx context.Context, origin contract.Origin, view View, val
 		}
 		g.reported = append(g.reported, ids...)
 	}
-	if fresh {
-		t.c.queue.AddCall(g, &t.batch)
+	switch {
+	case fresh:
+		t.c.queue.AddCall(g, &t.batch, foreign)
+	case foreign:
+		t.c.queue.Owe()
 	}
 	return true
 }
@@ -222,7 +225,7 @@ func (t *Tx) withhold(call func()) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if t.open {
-		t.c.queue.AddCall(outbox.Func(call), &t.batch)
+		t.c.queue.AddCall(outbox.Func(call), &t.batch, false)
 	}
 	return t.open
 }
@@ -283,7 +286,7 @@ func (t *Tx) Close() {
 	t.open = false
 	before := t.before
 	for _, fn := range t.after {
-		t.c.queue.AddCall(outbox.Func(contained(fn)), &t.batch)
+		t.c.queue.AddCall(outbox.Func(contained(fn)), &t.batch, false)
 	}
 	t.last, t.before, t.after, t.keys = nil, nil, nil, nil
 	t.mu.Unlock()

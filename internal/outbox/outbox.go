@@ -34,7 +34,7 @@ type Queue struct {
 	// holds counts the holds that run ([Queue.Hold]).
 	holds int
 	// ports counts the ports that run inside a hold ([Queue.OpenPort]). owed: a call
-	// queued during one is not to wait for the hold ([Queue.Owe]).
+	// queued during one is not to wait for the hold ([Queue.AddCall]).
 	ports int
 	owed  bool
 	// delivering: a goroutine delivers. idle is closed when it stops, made by
@@ -78,16 +78,39 @@ type Batch struct {
 
 // Add queues call; a closed queue drops it. The caller holds the lock that
 // orders the owner's decisions.
-func (q *Queue) Add(call func()) { q.AddCall(Func(call), nil) }
+func (q *Queue) Add(call func()) { q.AddCall(Func(call), nil, false) }
 
 // AddCall is [Queue.Add] for a call that b withholds; a nil batch, or one that
-// is released, withholds nothing.
-func (q *Queue) AddCall(call Call, b *Batch) {
+// is released, withholds nothing. foreign says that the call is not the hold's
+// owner's, but another act's: it is not to wait for the port that runs, if one does
+// ([Queue.OpenPort]).
+func (q *Queue) AddCall(call Call, b *Batch, foreign bool) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	if !q.closed {
-		q.entries = append(q.entries, entry{call, b})
-		q.added++
+	if q.closed {
+		return
+	}
+	q.entries = append(q.entries, entry{call, b})
+	q.added++
+	if foreign {
+		q.oweLocked()
+	}
+}
+
+// Owe is [Queue.AddCall]'s foreign for a call that is queued already and does more
+// from now on. With an empty queue it says nothing.
+func (q *Queue) Owe() {
+	q.mu.Lock()
+	q.oweLocked()
+	q.mu.Unlock()
+}
+
+// oweLocked notes the debt in the hold of q.mu its call is queued in: the end of a
+// delivery that emptied the queue clears the debts, and one noted ahead of its call
+// would go with them.
+func (q *Queue) oweLocked() {
+	if q.ports > 0 && q.first < len(q.entries) {
+		q.owed = true
 	}
 }
 
@@ -139,11 +162,12 @@ func (q *Queue) Release() {
 
 // OpenPort says that the owner of a [Queue.Hold] is inside a host's port, which may
 // take its time, until [Queue.ClosePort]. A call that is not the owner's own
-// ([Queue.Owe]) does not wait for it: the next Deliver starts a goroutine that
-// delivers what is queued, in order and with none of the owner's locks, while a
-// port runs. Nothing else starts it, so what the owner queues itself still runs on
-// the goroutine that ends the hold. A call of a queue with ports contains its
-// panics: on that goroutine nobody recovers one.
+// ([Queue.AddCall]) does not wait for it, and neither does who awaits the queue
+// ([Queue.Await]): the next Deliver starts a goroutine that delivers what is
+// queued, in order and with none of the owner's locks, while a port runs. Nothing
+// else starts it, so what the owner queues itself still runs on the goroutine that
+// ends the hold. A call of a queue with ports contains its panics: on that goroutine
+// nobody recovers one.
 func (q *Queue) OpenPort() {
 	q.mu.Lock()
 	q.ports++
@@ -162,14 +186,6 @@ func (q *Queue) ClosePort() {
 		panic("outbox: the end of a port that does not run")
 	}
 	q.ports--
-}
-
-// Owe says that the call added next is not the hold's owner's, but another act's:
-// it is not to wait for the port that runs, if one does.
-func (q *Queue) Owe() {
-	q.mu.Lock()
-	q.owed = q.owed || q.ports > 0
-	q.mu.Unlock()
 }
 
 // Deliver runs the queued calls in order, with no lock held, until none is
@@ -196,9 +212,10 @@ func (q *Queue) Deliver(await bool) {
 }
 
 // Await is [Queue.Deliver] with await, and gives up when ctx ends. It waits for
-// a withheld call ahead of it and for a [Queue.Hold] too, unless a port runs in it
-// that the calls do not wait for, and for what the calls it waits for add while
-// they run: a server queues the report of a change by a call behind the change.
+// a withheld call ahead of it and for a [Queue.Hold] too, but not for a port that
+// runs in one: what is queued is then delivered beside the port, the calls of the
+// hold's owner included, whichever of them the caller waits for. It waits as well
+// for what the calls it waits for add while they run: a server queues the report of a change by a call behind the change.
 // The queue cannot tell who added a call, so what another goroutine adds during
 // such a call is waited for as well, and under steady changes only ctx bounds the
 // wait. A caller that delivers itself delivers until
@@ -245,7 +262,7 @@ func (q *Queue) deliverLocked() {
 	case q.holds == 0:
 		q.delivering = true
 		q.runLocked(func() bool { return true })
-	case q.ports > 0 && q.owed && q.readyLocked():
+	case q.ports > 0 && (q.owed || len(q.waiters) > 0) && q.readyLocked():
 		q.delivering = true
 		// Nothing above the goroutine recovers a call's panic.
 		go observe.Contain(nil, "matter.outbox.panic", "port", func() {
