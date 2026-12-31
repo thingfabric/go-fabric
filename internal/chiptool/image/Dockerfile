@@ -68,7 +68,7 @@
 ARG CHIP_TEST_IMAGE=ghcr.io/matter-js/chip@sha256:85ca8edc32a3e0659b31059f38b67b2554a7f66f1a5ec99632a4a2cfbfd57d57
 ARG MATTERJS_COMMIT=effbe215178f50e654c72b67f8f1df3b32d4b258
 
-FROM ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 AS base
+FROM ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09 AS base
 SHELL [ "/bin/bash", "-c" ]
 ENV TZ=Etc/UTC
 RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
