@@ -966,13 +966,18 @@ func (g *GeneralCommissioning) setCurrentFabric(idx datatype.FabricIndex) {
 	}
 }
 
-// FailSafeArmed reports whether a fail-safe window is open now. The commissioning
-// window and the commands that open one ask it, and so does the node before it opens
-// one again.
+// FailSafeArmed reports whether a fail-safe is armed or has yet to be undone: it
+// stays true for one whose deadline passed and whose end has not begun, and until
+// the rollback of one that ended without a CommissioningComplete is through. The
+// commissioning window and the commands that open one ask it, and so does the node
+// before it opens one again: a window over a half undone commissioning would let a
+// commissioner in while that one's credentials still stand. What a command does
+// under an armed fail-safe asks [GeneralCommissioning.FailSafeFabric], which
+// answers disarmed from the deadline on.
 func (g *GeneralCommissioning) FailSafeArmed() bool {
 	g.mu.RLock()
 	defer g.mu.RUnlock()
-	return g.failSafe.open()
+	return g.failSafe.window != nil || g.failSafe.rollbacks.ended > 0
 }
 
 // FailSafeFabric reports whether a fail-safe window is active and, when

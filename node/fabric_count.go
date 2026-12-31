@@ -24,7 +24,8 @@ import (
 // fail-safe; the rollback at the fail-safe's end runs the removed hook.
 type fabricCountCache struct {
 	list func(context.Context) (int, error)
-	// armed reports an armed fail-safe (GeneralCommissioning.FailSafeArmed);
+	// armed reports an armed fail-safe or one whose rollback still runs
+	// (GeneralCommissioning.FailSafeArmed);
 	// nil: never armed.
 	armed func() bool
 

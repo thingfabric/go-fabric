@@ -316,7 +316,8 @@ func TestGencomm_ArmFailSafe_AboveMax_ArmsToTheCumulativeLimit(t *testing.T) {
 		t.Fatal("the window ended before the cumulative limit")
 	}
 	clk.Advance(2 * time.Second)
-	if gc.FailSafeArmed() {
+	// Whether its rollback is through as well is the watcher's timing.
+	if _, armed := gc.FailSafeFabric(); armed {
 		t.Fatal("the window outlived the cumulative limit")
 	}
 }
@@ -592,16 +593,21 @@ func TestGencomm_FailSafeArmed_ReturnsFalseAfterWindowExpired(t *testing.T) {
 		if !gc.FailSafeArmed() {
 			t.Fatal("FailSafeArmed = false immediately after arm")
 		}
-		// FailSafeArmed compares the clock itself, so no watcher is needed.
+		// FailSafeFabric compares the clock itself, so no watcher is needed.
 		// It reports armed while expiresAt.After(now) holds, so the deadline
-		// itself is already expired.
+		// itself is already expired. FailSafeArmed follows once the watcher's
+		// rollback is through.
 		time.Sleep(time.Second - time.Nanosecond)
 		if !gc.FailSafeArmed() {
 			t.Fatal("FailSafeArmed = false one nanosecond before the deadline")
 		}
 		time.Sleep(time.Nanosecond)
+		if _, armed := gc.FailSafeFabric(); armed {
+			t.Fatal("FailSafeFabric = armed at the deadline")
+		}
+		synctest.Wait()
 		if gc.FailSafeArmed() {
-			t.Fatal("FailSafeArmed = true at the deadline")
+			t.Fatal("FailSafeArmed = true after the rollback")
 		}
 	})
 }

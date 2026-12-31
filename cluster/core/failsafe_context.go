@@ -84,6 +84,7 @@ type FailSafeControl struct {
 // failSafeServer is the fail-safe of a [GeneralCommissioning] server.
 type failSafeServer interface {
 	FailSafeFabric() (fabricIndex datatype.FabricIndex, armed bool)
+	FailSafeArmed() bool
 	setCurrentFabric(idx datatype.FabricIndex)
 	armFailSafeFor(ctx context.Context, seconds uint32, fabricIndex datatype.FabricIndex) error
 	armOnPaseSession(ctx context.Context, sessionID datatype.SessionID) error
@@ -112,11 +113,10 @@ func (c *FailSafeControl) FailSafeFabric() (fabricIndex datatype.FabricIndex, ar
 	return c.g.FailSafeFabric()
 }
 
-// FailSafeArmed reports whether the fail-safe is armed
-// ([GeneralCommissioning.FailSafeArmed]).
+// FailSafeArmed reports whether the fail-safe is armed or its rollback still
+// runs ([GeneralCommissioning.FailSafeArmed]).
 func (c *FailSafeControl) FailSafeArmed() bool {
-	_, armed := c.FailSafeFabric()
-	return armed
+	return c.g.FailSafeArmed()
 }
 
 // SetCurrentFabric re-stamps the armed fail-safe with the fabric AddNOC

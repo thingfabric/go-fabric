@@ -176,32 +176,6 @@ Found by the port of `packages/node/test` (2026-11-03). Line numbers at `862ad75
   has to be queued behind the change in the same hold (`cluster.Storing.Then`)
   first.
 
-- **The open-window commands are not Busy while a rollback runs (2026-12-31).**
-  OpenCommissioningWindow and OpenBasicCommissioningWindow ask
-  `GeneralCommissioning.FailSafeArmed` (`cluster/core/general_commissioning.go`,
-  wired in `node/root.go`), which is false from the end of the fail-safe on, and
-  already for a window that is due and not ended yet. The rollback then still
-  runs: store, participants, a border router's driver; until the credentials went
-  the fabric of the failed commissioning has its CASE sessions. connectedhomeip
-  answers Busy until the cleanup is over: neither armed nor busy is
-  `IsFailSafeFullyDisarmed` (`src/app/FailSafeContext.h:93` at 043d5633), which
-  both open commands ask, `OpenCommissioningWindow`
-  (`src/app/clusters/administrator-commissioning-server/AdministratorCommissioningLogic.cpp:53` at 043d5633)
-  the first. matter.js holds while the context exists, `isFailsafeArmed`
-  (`packages/protocol/src/protocol/DeviceCommissioner.ts:201-203` at 2fc8945be), and
-  the context outlives its rollback: `beginDestruction`
-  (`packages/general/src/util/Construction.ts:444-448` at 2fc8945be) runs
-  `invokeDestructor` (`packages/general/src/util/Construction.ts:429-440` at 2fc8945be),
-  here the callback of `close`
-  (`packages/protocol/src/common/FailsafeContext.ts:198-207` at 2fc8945be) with the
-  rollback, before `destroyed`
-  (`packages/general/src/util/Construction.ts:406-407` at 2fc8945be), on which
-  `beginTimed` (`packages/protocol/src/protocol/DeviceCommissioner.ts:167-169` at 2fc8945be)
-  lets the context go.
-  Fix: the probe of AdministratorCommissioning answers armed while a rollback is in
-  flight or a window is due; `FailSafeFabric`, which the credential commands ask,
-  stays as it is. Test: an open command from inside a role's expiry answers Busy.
-
 - **The PASE sessions close after the participants of the rollback
   (2026-12-31).** `trackRollbackLocked`
   (`cluster/core/general_commissioning_rollback.go`) closes them behind the role's

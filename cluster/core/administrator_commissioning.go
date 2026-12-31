@@ -235,10 +235,13 @@ type AdministratorCommissioningConfig struct {
 	// DeviceCommissioner.isFailsafeArmed). Required:
 	// [NewAdministratorCommissioning] fails without it
 	// ([ErrFailSafeProbeMissing]), so no server opens a window over a
-	// commissioning in progress. GeneralCommissioning.FailSafeArmed is
-	// already false while the rollback of an ended fail-safe runs, where
-	// chip is still Busy: notes/parity/matter_behaviour_findings.md, "The
-	// open-window commands are not Busy while a rollback runs".
+	// commissioning in progress or over one whose rollback still runs:
+	// chip's fail-safe is busy until its cleanup is over
+	// (`IsFailSafeFullyDisarmed`, src/app/FailSafeContext.h:93 at 043d5633),
+	// and matter.js's context exists until its rollback is through
+	// (`isFailsafeArmed`,
+	// packages/protocol/src/protocol/DeviceCommissioner.ts:201-203 at
+	// 2fc8945be).
 	FailSafeArmed func() bool
 	// VendorIDResolver answers the calling administrator's VendorID for
 	// AdminVendorId (matter.js AdministratorCommissioningServer.ts:204,

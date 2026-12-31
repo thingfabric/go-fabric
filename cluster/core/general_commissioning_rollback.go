@@ -70,6 +70,10 @@ type failSafeRollbacks struct {
 	// none runs.
 	running int
 	done    chan struct{}
+	// ended counts those of a fail-safe that ended, which the start of a new
+	// one ([GeneralCommissioning.runFailSafeStart]) is not
+	// ([GeneralCommissioning.FailSafeArmed]).
+	ended int
 	// waiting are the arms under way, each with what the rollbacks did that
 	// ended since it came.
 	waiting map[*rollbackOutcome]struct{}
@@ -124,6 +128,7 @@ func (expiryRollbackKey) ModuleRequestKey() {}
 // flight from now until it returns. Caller holds g.mu.
 func (g *GeneralCommissioning) trackRollbackLocked(w *failSafeWindow) func(ctx context.Context) {
 	g.failSafe.rollbacks.begin()
+	g.failSafe.rollbacks.ended++
 	expiry, role, sessions := w.expiry(), g.failSafeCtx, g.sessions
 	return func(ctx context.Context) {
 		did := rollbackOutcome{closedPASE: sessions != nil}
@@ -133,6 +138,7 @@ func (g *GeneralCommissioning) trackRollbackLocked(w *failSafeWindow) func(ctx c
 		defer func() {
 			g.mu.Lock()
 			defer g.mu.Unlock()
+			g.failSafe.rollbacks.ended--
 			g.failSafe.rollbacks.end(did)
 		}()
 		ctx = context.WithValue(ctx, expiryRollbackKey{}, true)
