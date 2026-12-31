@@ -49,8 +49,11 @@ type settling struct {
 // message of that session. So the request gives the turn up after [settleGrace]
 // and waits no longer than [settleBound] in all; one that must keep its turn
 // ([sessionturn.Keep]) ends its wait with the grace. A wait that ended leaves the
-// change to the goroutine that tells it: the response, and the version's advance
-// for the command, may then come before it.
+// change to the goroutine that tells it: the response, and the advance of the
+// cluster's DataVersion for the command, may then come before it. The commit in the
+// bridge has ended by then and cannot count the change, so the version advances once
+// more when the change is told: a peer whose filter names the version of the command
+// reads the cluster again, and misses nothing.
 //
 // It waits as well for a request that changed nothing. What a command changed is
 // not only what its server told under the command's context — a host port may have

@@ -184,7 +184,9 @@ that, one goroutine tells at a time:
   message waits for a group message, `maxBarrierWait`); then the session's next
   message is handled beside the rest of the request. A group message, and a part
   of a chunked write that another follows, keeps the turn and waits those 250
-  milliseconds only.
+  milliseconds only. A command that is answered before its change was told advances
+  the cluster's `DataVersion` for itself and once more when the change is told, so a
+  subscriber may see two advances for one command; it misses no change.
 - A change a callback makes to the server that tells it is told after every
   callback heard the running one, not inside it.
 - A callback may send a command to the server that tells it: what a command
