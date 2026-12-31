@@ -31,13 +31,14 @@ const Spacing = 2 * time.Second
 // chunks for example, would hold the others for as long as it likes: each wait for
 // a message is bounded, their number is not. The source has no such limit
 // (#processAll awaits processNode, matterjs-server
-// packages/ws-controller/src/controller/NodeProcessor.ts:216 at 9df552b), nor has a
-// read of matter.js (packages/protocol/src/action/client/ClientInteraction.ts:350
+// packages/ws-controller/src/controller/NodeProcessor.ts:216 at 9df552b). A read of
+// matter.js has none either (packages/protocol/src/action/client/ClientInteraction.ts:350
 // at 2fc8945be, over readDataReports). The value is this module's judgement: above the
 // 255 s matter.js gives the CASE connection of a commissioning
-// (packages/protocol/src/peer/ControllerCommissioner.ts:130 at 2fc8945be) and the 90 s it
-// gives any other connection (packages/protocol/src/peer/PeerTimingParameters.ts:190),
-// so that work which begins with a new session is not cut.
+// (DEFAULT_CASE_CONNECTION_TIMEOUT,
+// packages/protocol/src/peer/ControllerCommissioner.ts:130 at 2fc8945be) and the 90 s it
+// gives any other connection (defaultConnectionTimeout,
+// packages/protocol/src/peer/PeerTimingParameters.ts:190), so that work which begins with a new session is not cut.
 const NodeLimit = 5 * time.Minute
 
 // Config configures a [Cycle] over nodes named by their ids. Clock, Logger,

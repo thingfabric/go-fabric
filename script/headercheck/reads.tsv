@@ -1119,7 +1119,7 @@ controller/camera/registry_after_close_internal_test.go	8f7e25e9488d	own	-	-	who
 controller/camera/registry_next_internal_test.go	5f1d10e12f6a	own	-	-	whole	-
 controller/camera/sdp_reader.go	2b1afe8d6cf6	own	-	-	whole	-
 controller/camera/sdp_reader_internal_test.go	a1939d373a83	own	-	-	whole	-
-controller/camera/service.go	8690965225e5	mirrors behaviour	matterjs-server	packages/ws-controller/src/controller/WebRtcProviderSessions.ts	whole	CameraStreamManager.ts: an entry that checks and calls the manager
+controller/camera/service.go	650e0ba100d8	mirrors behaviour	matterjs-server	packages/ws-controller/src/controller/WebRtcProviderSessions.ts	whole	CameraStreamManager.ts: an entry that checks and calls the manager
 controller/camera/service_parity_matterjsserver_test.go	183799343ec6	ported test	matterjs-server	packages/ws-controller/test/MatterControllerCameraStreamsTest.ts	passages	-
 controller/camera/session.go	d30d399b68b3	mirrors behaviour	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	whole	-
 controller/camera/session_streams_parity_matterjsserver_test.go	5f5432d9b1f4	ported test	matterjs-server	packages/ws-controller/test/WebRtcSessionStreamsTest.ts	passages	-

@@ -438,8 +438,8 @@ type releasedSession struct {
 // reports: no owner is left who would. The source's release
 // leaves such a session to a later pass. BD-matterjs-server-Camera-SessionWatch.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:2380-2400
-// at 9df552b.
+// Mirrors #releaseSessions of matterjs-server
+// packages/ws-controller/src/camera/CameraStreamManager.ts:2380-2400 at 9df552b.
 func (m *manager) releaseSessions(ctx context.Context, matches func(sessionScope) bool) error {
 	claimed := m.sessions.claim(matches)
 	sessions := make([]releasedSession, len(claimed.tracked))

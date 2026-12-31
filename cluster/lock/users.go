@@ -549,9 +549,9 @@ func (s *DoorLockServer) userEnums(u *store.DoorLockUser) []recordEnum {
 // to repair. A defined value the features rule out is taken: its rule is known.
 //
 // Mirrors matter.js
-// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:67 at 2fc8945be
-// (the state is validated after initialization, and an error leaves the
-// behavior unstarted), which refuses the value the features rule out too.
+// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:50-68 at 2fc8945be
+// (finalizeState: the state is validated after initialization, and an error
+// leaves the behavior unstarted), which refuses the value the features rule out too.
 func (s *DoorLockServer) checkRecords(d *store.DoorLockAuth) error {
 	check := func(record string, index uint16, values ...recordEnum) error {
 		for _, v := range values {
