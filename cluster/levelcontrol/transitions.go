@@ -250,7 +250,7 @@ func callLevelPort(ctx context.Context, coupled any, call func(ctx context.Conte
 	return call(ctx)
 }
 
-// coupledOnOff is the On/Off cluster a level command switches: the engine's, or a
+// coupledOnOff is what a level command switches on and off: the engine's cluster, or a
 // [NativeSource]'s on the hand-off path; nil for none.
 func (s *Server) coupledOnOff() OnOff {
 	if n, ok := s.src.(nativeDriven); ok {

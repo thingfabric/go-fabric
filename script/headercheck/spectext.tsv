@@ -1387,7 +1387,7 @@ cluster/core/fabric_state_test.go	a19360c68202	0
 cluster/core/fabricless_session_read_test.go	42238e360f2d	0
 cluster/core/facade_seam.go	55cb7e725156	0
 cluster/core/facade_seam_internal_test.go	625481fd212f	0
-cluster/core/failsafe.go	995775980d3b	0
+cluster/core/failsafe.go	1c0b72917851	0
 cluster/core/failsafe_context.go	14054b5c19d3	0
 cluster/core/failsafe_context_parity_matterjs_test.go	b1a2410d70b2	0
 cluster/core/failsafe_context_role_test.go	851cc7c4947d	0
@@ -1868,7 +1868,7 @@ cluster/levelcontrol/scenes.go	a368be2840bc	0
 cluster/levelcontrol/scenes_parity_matterjs_test.go	a91e81eaf409	0
 cluster/levelcontrol/set_one_commit_test.go	883ec0b14018	0
 cluster/levelcontrol/startup_level_parity_matterjs_test.go	038f004ccbb3	0
-cluster/levelcontrol/transitions.go	bcd97a8aeea0	0
+cluster/levelcontrol/transitions.go	eccc4bd13e1a	0
 cluster/levelcontrol/typed.go	56d725bac808	0
 cluster/levelcontrol/typed_test.go	dc9dca21e3af	0
 cluster/levelcontrol/write_verdict_test.go	05538d0e13ba	0
@@ -6008,7 +6008,7 @@ script/headercheck/ledger.go	097f72cac0f9	0
 script/headercheck/ledger_test.go	6a74c1b958e7	0
 script/headercheck/licences.tsv	17e5099abc3e	0
 script/headercheck/lists.go	17de0f5eea9e	0
-script/headercheck/lists.tsv	f9f0d8640cb0	0
+script/headercheck/lists.tsv	ab3fcd692bff	0
 script/headercheck/lists_test.go	5a4ec745daa3	0
 script/headercheck/main.go	8fdff53798bf	0
 script/headercheck/overlap.go	9586efa124ff	0
