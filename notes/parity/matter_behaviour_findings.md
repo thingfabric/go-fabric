@@ -188,8 +188,16 @@ Found by the port of `packages/node/test` (2026-11-03). Line numbers at `862ad75
   both open commands ask, `OpenCommissioningWindow`
   (`src/app/clusters/administrator-commissioning-server/AdministratorCommissioningLogic.cpp:53` at 043d5633)
   the first. matter.js holds while the context exists, `isFailsafeArmed`
-  (`packages/protocol/src/protocol/DeviceCommissioner.ts:201-203` at 2fc8945be); that
-  the context outlives its rollback is inferred, `Construction.close` was not read.
+  (`packages/protocol/src/protocol/DeviceCommissioner.ts:201-203` at 2fc8945be), and
+  the context outlives its rollback: `beginDestruction`
+  (`packages/general/src/util/Construction.ts:444-448` at 2fc8945be) runs
+  `invokeDestructor` (`packages/general/src/util/Construction.ts:429-440` at 2fc8945be),
+  here the callback of `close`
+  (`packages/protocol/src/common/FailsafeContext.ts:198-207` at 2fc8945be) with the
+  rollback, before `destroyed`
+  (`packages/general/src/util/Construction.ts:406-407` at 2fc8945be), on which
+  `beginTimed` (`packages/protocol/src/protocol/DeviceCommissioner.ts:167-169` at 2fc8945be)
+  lets the context go.
   Fix: the probe of AdministratorCommissioning answers armed while a rollback is in
   flight or a window is due; `FailSafeFabric`, which the credential commands ask,
   stays as it is. Test: an open command from inside a role's expiry answers Busy.

@@ -966,9 +966,9 @@ func (g *GeneralCommissioning) setCurrentFabric(idx datatype.FabricIndex) {
 	}
 }
 
-// FailSafeArmed reports whether a fail-safe window is currently
-// active. Used by the OperationalCredentials cluster (Stufe 4) to
-// gate AddNOC / AddTrustedRootCertificate.
+// FailSafeArmed reports whether a fail-safe window is open now. The commissioning
+// window and the commands that open one ask it, and so does the node before it opens
+// one again.
 func (g *GeneralCommissioning) FailSafeArmed() bool {
 	g.mu.RLock()
 	defer g.mu.RUnlock()

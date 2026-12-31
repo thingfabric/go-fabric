@@ -433,7 +433,10 @@ const (
 // the Breadcrumb. The two changes are queued here, under ctx, so what is stored
 // next is told after them. The rollback counts as in flight from here on
 // ([GeneralCommissioning.trackRollbackLocked]). Caller holds mu and runs the
-// answer in any case: the server tells nothing until then.
+// answer in any case: this call tells nothing until then, and a goroutine that is
+// telling already goes on. A Breadcrumb a peer writes while the rollback runs is told
+// at its end as well: the write is stored at once, and its answer may precede the
+// telling.
 //
 // The telling is last because a listener is the host's code and may take its
 // time: the access of a commissioning that failed ends without waiting for it, and

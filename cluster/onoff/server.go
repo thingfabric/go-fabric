@@ -429,7 +429,9 @@ func (s *Server) uint16Value(attrID datatype.AttributeID) uint16 {
 
 // queued runs fn in the queue (s.op) and, once the queue is released, tells
 // what is stored and not told yet, in the order of the stores: an observer may
-// calls [Server.SettleChanges]. A wait for the queue ends with ctx, whose error is
+// call the server back from the change, also with a command. Another goroutine that
+// tells already tells what fn stored too; who needs to know that it did calls
+// [Server.SettleChanges]. A wait for the queue ends with ctx, whose error is
 // then the answer; fn has not run.
 func (s *Server) queued(ctx context.Context, fn func() error) error {
 	if err := s.op.LockContext(ctx); err != nil {
