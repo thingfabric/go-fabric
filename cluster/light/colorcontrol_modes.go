@@ -47,16 +47,12 @@ func (s *ColorControlServer) convert(ctx context.Context, origin contract.Origin
 	s.commit.Lock()
 	defer s.commit.Unlock()
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	prev := s.st
 	next := prev
 	change(&next)
-	if next == prev {
-		s.mu.Unlock()
-		return
-	}
 	s.st = next
-	s.mu.Unlock()
-	s.report(ctx, nil, origin, prev, next)
+	s.report(ctx, s.changes.Locked(&s.mu), origin, s.served, &prev, &next)
 }
 
 // setHueColorMode is setEnhancedColorMode for the hue commands, plain or

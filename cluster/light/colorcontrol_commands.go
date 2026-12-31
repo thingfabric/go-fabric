@@ -33,8 +33,7 @@ func (s *ColorControlServer) MatterInvoke(ctx context.Context, cmdID datatype.Co
 	if resp, handled, err := s.host.Invoke(ctx, cmdID, fields); handled {
 		return resp, err
 	}
-	s.cmd.Lock()
-	defer s.cmd.Unlock()
+	defer s.command()()
 	s.mu.Lock()
 	prev, gen := s.st, s.setGen
 	s.mu.Unlock()
@@ -69,14 +68,13 @@ func (s *ColorControlServer) rollback(ctx context.Context, prev colorState, gen 
 	s.commit.Lock()
 	defer s.commit.Unlock()
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	cur := s.st
 	if s.setGen != gen || cur == prev {
-		s.mu.Unlock()
 		return
 	}
 	s.st = prev
-	s.mu.Unlock()
-	s.report(ctx, nil, contract.OriginCommand, cur, prev)
+	s.report(ctx, s.changes.Locked(&s.mu), contract.OriginCommand, s.served, &cur, &prev)
 }
 
 func (s *ColorControlServer) invoke(ctx context.Context, cmdID datatype.CommandID, fields any) error { //nolint:gocyclo // a dispatch table: one case per command
