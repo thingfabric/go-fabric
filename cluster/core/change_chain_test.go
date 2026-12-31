@@ -120,9 +120,9 @@ var chains = map[string]func(t *testing.T) (srv paritytest.ChainServer, act func
 	"ICDManagement": func(t *testing.T) (paritytest.ChainServer, func(i int)) {
 		t.Helper()
 		s := mustNew(NewICDManagement(ICDManagementConfig{
-			Version:       versiontest.Profile(),
-			Features:      icddef.FeatureCheckInProtocolSupport | icddef.FeatureUserActiveModeTrigger | icddef.FeatureLongIdleTimeSupport | icddef.FeatureDynamicSitLitSupport,
-			OperatingMode: new(icddef.OperatingModeSit), UserActiveModeTriggerHint: icddef.UserActiveModeTriggerPowerCycle, ActiveModeThreshold: 5000,
+			Version:             versiontest.Profile(),
+			Features:            icddef.FeatureDynamicSitLitSupport | icddef.FeatureLongIdleTimeSupport | icddef.FeatureUserActiveModeTrigger | icddef.FeatureCheckInProtocolSupport,
+			ActiveModeThreshold: 5000, UserActiveModeTriggerHint: icddef.UserActiveModeTriggerPowerCycle, OperatingMode: new(icddef.OperatingModeSit),
 		}))
 		t.Cleanup(s.Stop)
 		return s, func(i int) {

@@ -520,12 +520,12 @@ func (r *OTASoftwareUpdateRequestor) valueLocked(attrID datatype.AttributeID) an
 	return v
 }
 
-// storeLocked runs store, which changes attrID in the hold st of mu, and
+// storeLocked runs change, which changes attrID in the hold st of mu, and
 // queues the change with an advance of the data version; one that leaves the
 // value as it was is none.
-func (r *OTASoftwareUpdateRequestor) storeLocked(ctx context.Context, st *cluster.Storing, origin contract.Origin, attrID datatype.AttributeID, store func()) {
+func (r *OTASoftwareUpdateRequestor) storeLocked(ctx context.Context, st *cluster.Storing, origin contract.Origin, attrID datatype.AttributeID, change func()) {
 	before := changetx.Snapshot([]datatype.AttributeID{attrID}, r.valueLocked)
-	store()
+	change()
 	if changed := changetx.Changed(before, r.valueLocked); len(changed) > 0 {
 		r.dv.Bump()
 		st.NotifyValues(ctx, origin, changed)
@@ -685,8 +685,8 @@ func (r *OTASoftwareUpdateRequestor) MatterWrite(ctx context.Context, attrID dat
 	r.mu.Lock()
 	st := r.Locked(&r.mu)
 	r.storeLocked(ctx, st, contract.OriginControllerWrite, otadef.AttrDefaultOtaProviders, func() {
-		next = slices.DeleteFunc(slices.Clone(r.defaults), func(p otadef.ProviderLocation) bool { return p.FabricIndex == fabric })
-		r.defaults = append(next, entries...)
+		others := slices.DeleteFunc(slices.Clone(r.defaults), func(p otadef.ProviderLocation) bool { return p.FabricIndex == fabric })
+		r.defaults = slices.Concat(others, entries)
 	})
 	r.mu.Unlock()
 	r.writeMu.Unlock()

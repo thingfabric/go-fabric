@@ -531,13 +531,7 @@ func (b *Bridge) applyWrite(ctx context.Context, rx inbound, dispatcher im.Dispa
 			b.endWriteInteraction(txKey)
 		}
 	}()
-	writeCtx = im.WithWriteTransaction(writeCtx, tx)
-	if req.MoreChunkedMessages {
-		// The next chunk goes on from the transaction this one leaves, so it
-		// is not handled beside it, whatever a cluster server waits for. The
-		// last chunk has the transaction to itself.
-		writeCtx = sessionturn.Keep(writeCtx)
-	}
+	writeCtx = writeChunkContext(writeCtx, tx, req.MoreChunkedMessages)
 	// The device side's command report: the origin of each status and
 	// the value before each written scalar ([Bridge.signalWrite]).
 	writeCtx, trace := b.commandTrace(writeCtx)

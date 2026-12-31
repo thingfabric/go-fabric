@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/inflight"
+	"thingfabric.dev/go-fabric/internal/sessionturn"
 )
 
 // writeRecord is the verdict of one write message, read from the
@@ -670,4 +671,15 @@ func (l *listenerSet) rememberWritten(written []im.ConcreteAttributePath) {
 			qp.values.refresh(p)
 		}
 	}
+}
+
+// writeChunkContext is ctx for one message of the write that tx is of. The
+// message that follows one with more to come goes on from the transaction this
+// one leaves, so it is not handled beside it, whatever a cluster server waits
+// for; the last one has the transaction to itself.
+func writeChunkContext(ctx context.Context, tx *im.WriteTransaction, more bool) context.Context {
+	if more {
+		ctx = sessionturn.Keep(ctx)
+	}
+	return im.WithWriteTransaction(ctx, tx)
 }

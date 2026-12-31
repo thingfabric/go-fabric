@@ -29,7 +29,7 @@ func chainOperationalState(t *testing.T) (_ paritytest.ChainServer, act func(i i
 	t.Helper()
 	srv, err := opstate.NewOperationalState(opstate.Config{
 		Version: versiontest.Profile(), Attributes: []datatype.AttributeID{opdef.AttrCountdownTime},
-		States: []opstate.StateEntry{{ID: opstate.StateStopped}, {ID: opstate.StateRunning}, {ID: opstate.StatePaused}, {ID: opstate.StateError}},
+		States: []opstate.StateEntry{{ID: opstate.StateError}, {ID: opstate.StateStopped}, {ID: opstate.StatePaused}, {ID: opstate.StateRunning}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -76,8 +76,8 @@ func (willing) Step(context.Context, cd.StepDirectionEnum, uint16, *cd.ThreeLeve
 func chainMode(t *testing.T) (_ paritytest.ChainServer, act func(i int) error) {
 	t.Helper()
 	modes := []modebase.ModeOption{
-		{Label: "Idle", Mode: 0, Tags: []modebase.ModeTag{{Value: modebase.RvcRunTagIdle}}},
 		{Label: "Clean", Mode: 1, Tags: []modebase.ModeTag{{Value: modebase.RvcRunTagCleaning}}},
+		{Label: "Idle", Mode: 0, Tags: []modebase.ModeTag{{Value: modebase.RvcRunTagIdle}}},
 	}
 	srv, err := modebase.NewRvcRunMode(modebase.Config{Version: versiontest.Profile(), Changer: willing{}, SupportedModes: modes})
 	if err != nil {

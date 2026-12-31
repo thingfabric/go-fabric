@@ -51,7 +51,7 @@ func Keep(ctx context.Context) context.Context {
 // to that session's next message. A context without a turn releases
 // nothing, and leaving a turn already left is a no-op. It reports whether the
 // handler holds up no message of the session any more: false when the turn is
-// kept ([Keep]), so the handler does not wait for long.
+// kept ([Keep]), and a wait that others hold up has to be short.
 func Leave(ctx context.Context) (left bool) {
 	leave, ok := ctx.Value(key{}).(func() bool)
 	return !ok || leave()
