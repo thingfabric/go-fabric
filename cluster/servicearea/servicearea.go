@@ -675,7 +675,7 @@ func (s *Server) selectAreas(ctx context.Context, newAreas []uint32) (any, error
 		return sa.SelectAreasResponse{Status: status, StatusText: text}, nil
 	}
 	var left *sa.SelectAreasResponse
-	err = s.store(ctx, contract.OriginCommand, func() error {
+	_ = s.store(ctx, contract.OriginCommand, func() error { // answers with left, never with an error
 		// The host's setters take no command lock: re-check the selection on
 		// the areas as they are after the port, so a selection never names an
 		// area the host removed meanwhile.
@@ -698,9 +698,6 @@ func (s *Server) selectAreas(ctx context.Context, newAreas []uint32) (any, error
 		}
 		return nil
 	})
-	if err != nil {
-		return nil, err
-	}
 	if left != nil {
 		return *left, nil
 	}
