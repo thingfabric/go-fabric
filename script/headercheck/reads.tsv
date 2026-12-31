@@ -521,7 +521,7 @@ cluster/core/administrator_commissioning_pase_reject_test.go	b35b1abeb409	mirror
 cluster/core/administrator_commissioning_spec_parity_matterjs_test.go	d6322a743cbc	mirrors behaviour	matter.js	packages/model/src/standard/elements/administrator-commissioning.element.ts	whole	-
 cluster/core/administrator_commissioning_test.go	b79f83e0e899	ported test	matter.js	packages/node/test/behaviors/administrator-commissioning/AdministratorCommissioningServerTest.ts	passages	-
 cluster/core/ahead.go	853596f74b55	own	-	-	whole	-
-cluster/core/basic_information.go	88b309d8c2ba	mirrors behaviour	matter.js	packages/node/src/behaviors/basic-information/BasicInformationServer.ts	whole	Datasource.ts: a stored label shortened and a version set, from two places of a general class
+cluster/core/basic_information.go	e207898e7173	mirrors behaviour	matter.js	packages/node/src/behaviors/basic-information/BasicInformationServer.ts	whole	Datasource.ts: a stored label shortened and a version set, from two places of a general class; read again 2026-12-31
 cluster/core/basic_information_doc_test.go	5bdcd5bfcfd5	own	-	-	whole	-
 cluster/core/basic_information_ota_test.go	d37d35cf5594	mirrors behaviour	matter.js	packages/node/src/behavior/internal/ServerBehaviorBacking.ts	passages	-
 cluster/core/basic_information_parity_test.go	ede13bcb66bc	mirrors behaviour	matter.js	packages/model/src/standard/elements/basic-information.element.ts	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
@@ -565,7 +565,7 @@ cluster/core/general_commissioning_rolled_back_test.go	4845beea4834	mirrors beha
 cluster/core/general_commissioning_tc.go	770bd02c970a	mirrors behaviour	connectedhomeip	src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp	whole	-
 cluster/core/general_commissioning_tc_chip_test.go	bb8283852cd2	ported test	connectedhomeip	src/app/clusters/general-commissioning-server/tests/TestGeneralCommissioningCluster.cpp	whole	-
 cluster/core/general_commissioning_waited_rollback_test.go	8c1c8123dc4a	own	-	-	whole	-
-cluster/core/general_diagnostics.go	0720614eb119	mirrors behaviour	matter.js	packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts	whole	GeneralDiagnosticsServer.ts: a check, a dispatch and a size rule, each in its own form
+cluster/core/general_diagnostics.go	5235a93d1e1f	mirrors behaviour	matter.js	packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts	whole	GeneralDiagnosticsServer.ts: a check, a dispatch and a size rule, each in its own form; read again 2026-12-31
 cluster/core/general_diagnostics_operational_hours_parity_matterjs_test.go	7a521222f4fe	ported test	matter.js	packages/node/test/behaviors/general-diagnostics/GeneralDiagnosticsOperationalHoursTest.ts	passages	-
 cluster/core/general_diagnostics_test.go	a1893ab37523	mirrors behaviour	matter.js	packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
 cluster/core/gkm_mapping_rules_internal_test.go	e4ee33015102	own	-	-	whole	-
@@ -663,7 +663,7 @@ cluster/cover/windowcovering_appclim_test.go	f120c8601084	own	-	-	whole	-
 cluster/cover/windowcovering_parity_matterjs_test.go	4239166b3155	mirrors behaviour	matter.js	packages/model/src/standard/elements/window-covering-cluster.element.ts	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
 cluster/cover/windowcovering_parity_test.go	28462930a000	mirrors behaviour	matter.js	packages/node/src/behaviors/window-covering/WindowCoveringServer.ts	passages	-
 cluster/cover/windowcovering_payload_shapes_test.go	79d9bd96de4d	mirrors behaviour	matter.js	packages/model/src/standard/elements/window-covering-cluster.element.ts	passages	-
-cluster/cover/windowcovering_server.go	2d3933192175	mirrors behaviour	matter.js	packages/node/src/behaviors/window-covering/WindowCoveringServer.ts	whole	WindowCoveringServer.ts: a status byte, a write and a parser of its own; read again 2026-12-31
+cluster/cover/windowcovering_server.go	b911b28cc6b4	mirrors behaviour	matter.js	packages/node/src/behaviors/window-covering/WindowCoveringServer.ts	whole	WindowCoveringServer.ts: a status byte, a write and a parser of its own; read again 2026-12-31
 cluster/cover/windowcovering_typed.go	6d4c099eae6e	mirrors behaviour	matter.js	packages/node/src/behavior/Transitions.ts	whole	-
 cluster/cover/windowcovering_unknown_position_parity_matterjs_test.go	df4788f332da	mirrors behaviour	matter.js	packages/node/src/behaviors/window-covering/WindowCoveringServer.ts	passages	-
 cluster/cover/write_commit_test.go	5e7efbdf4bd9	mirrors behaviour	matter.js	packages/node/src/behavior/state/managed/Datasource.ts	passages	-
@@ -704,7 +704,7 @@ cluster/filter/lifecycle_test.go	f33fadd9713e	own	-	-	whole	-
 cluster/filter/typed.go	aeba5ff3469c	own	-	-	whole	-
 cluster/jointfabric/administrator.go	1557983bc124	mirrors behaviour	connectedhomeip	src/app/clusters/joint-fabric-administrator-server/joint-fabric-administrator-server.cpp	whole	-
 cluster/jointfabric/commissionee.go	f9edb4f6cbb1	parallel structure	connectedhomeip	src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.cpp	whole	-
-cluster/jointfabric/datastore.go	4f9e41452849	mirrors behaviour	connectedhomeip	src/app/server/JointFabricDatastore.cpp	whole	JointFabricDatastore.h: two setters; the third acts at the removal of a fabric
+cluster/jointfabric/datastore.go	59f62275f1c2	mirrors behaviour	connectedhomeip	src/app/server/JointFabricDatastore.cpp	whole	JointFabricDatastore.h: two setters; the third acts at the removal of a fabric; read again 2026-12-31
 cluster/jointfabric/datastore_commands.go	0106e20717af	mirrors behaviour	connectedhomeip	src/app/clusters/joint-fabric-datastore-server/joint-fabric-datastore-server.cpp	whole	-
 cluster/jointfabric/datastore_ops.go	c47cce5291d8	parallel structure	connectedhomeip	src/app/server/JointFabricDatastore.cpp	whole	-
 cluster/jointfabric/datastore_refresh.go	c4b74a78f207	mirrors behaviour	connectedhomeip	src/app/server/JointFabricDatastore.cpp	whole	-
@@ -714,12 +714,12 @@ cluster/jointfabric/icac.go	73c8113a6ce2	mirrors behaviour	connectedhomeip	src/a
 cluster/jointfabric/read_access_test.go	46fad80bfce8	own	-	-	whole	-
 cluster/jointfabric/set_one_commit_test.go	04ab80e48476	own	-	-	whole	-
 cluster/levelcontrol/follows_onoff_test.go	9f43b26f143e	own	-	-	whole	-
-cluster/levelcontrol/held.go	9dec113ad000	own	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	whole	an implementation of the level port; two short rules have the behaviour; the empty command methods stand in the order of the command ids; read again 2026-12-31
+cluster/levelcontrol/held.go	c6fb24a6ed8f	own	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	whole	an implementation of the level port; two short rules have the behaviour; the empty command methods stand in the order of the command ids; read again 2026-12-31
 cluster/levelcontrol/host_notify_ctx_test.go	09202a134ade	own	-	-	whole	-
 cluster/levelcontrol/joined_ramp_test.go	931839879aba	own	-	-	whole	-
 cluster/levelcontrol/levelcontrol_server.go	30df38a57676	mirrors behaviour	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	passages	read again 2026-12-31
-cluster/levelcontrol/levelcontrol_server_test.go	1d002dca1478	mirrors behaviour	-	-	whole	LevelControlServer.ts: a fake: the methods of the interface
-cluster/levelcontrol/levelcontrol_transitions_parity_matterjs_test.go	ad0f9aedccf1	ported test	matter.js	packages/node/test/behaviors/level-control/OnOffCouplingTest.ts	passages	LevelControlCluster.cpp: a fake: the methods of the interface; LevelControlServer.ts: a fake: the methods of the interface
+cluster/levelcontrol/levelcontrol_server_test.go	070fb310f3aa	mirrors behaviour	-	-	whole	LevelControlServer.ts: a fake: the methods of the interface; read again 2026-12-31
+cluster/levelcontrol/levelcontrol_transitions_parity_matterjs_test.go	4f763d7423f1	ported test	matter.js	packages/node/test/behaviors/level-control/OnOffCouplingTest.ts	passages	LevelControlCluster.cpp: a fake: the methods of the interface; LevelControlServer.ts: a fake: the methods of the interface; read again 2026-12-31
 cluster/levelcontrol/must_server_internal_test.go	e7495cc434eb	own	-	-	whole	-
 cluster/levelcontrol/native.go	3ef5a5476b04	mirrors behaviour	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	whole	-
 cluster/levelcontrol/newserver_onoff_feature_parity_matterjs_test.go	00a9f1e643ea	mirrors behaviour	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
@@ -734,7 +734,7 @@ cluster/levelcontrol/typed.go	77f649dd5793	mirrors behaviour	matter.js	packages/
 cluster/levelcontrol/write_verdict_test.go	b2cb62b0f5f6	mirrors behaviour	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	passages	-
 cluster/light/attribute_scalers.go	e41528b5e255	mirrors behaviour	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts	whole	-
 cluster/light/colorcontrol_bounds_internal_test.go	1c296b6b6459	own	-	-	whole	-
-cluster/light/colorcontrol_commands.go	836182c98f4a	mirrors behaviour	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts	whole	the domain divides it so: one handler per command of the cluster, in the order of the command ids; read again 2026-12-31
+cluster/light/colorcontrol_commands.go	637d5da15cde	mirrors behaviour	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts	whole	the domain divides it so: one handler per command of the cluster, in the order of the command ids; read again 2026-12-31
 cluster/light/colorcontrol_features_parity_matterjs_test.go	b634042383c2	mirrors behaviour	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts	whole	-
 cluster/light/colorcontrol_fields.go	cdcb0f536764	mirrors behaviour	matter.js	packages/model/src/standard/elements/color-control.element.ts	whole	-
 cluster/light/colorcontrol_modes.go	008bf9814629	mirrors behaviour	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts	whole	the cluster divides it so: ColorMode, EnhancedColorMode and the hue between them; the conversion, one reader and one writer per mode, is own; read again 2026-12-31
@@ -971,7 +971,7 @@ cluster/thermo/preset_helpers_parity_matterjs_test.go	a4e243b29200	ported test	m
 cluster/thermo/presets.go	104fea00b742	parallel structure	matter.js	packages/node/src/behaviors/thermostat/ThermostatServer.ts	whole	read again 2026-12-31
 cluster/thermo/presets_persist_test.go	22c08d08222b	own	-	-	whole	-
 cluster/thermo/schedule_helpers_parity_matterjs_test.go	ffc64a816873	ported test	matter.js	packages/node/test/behaviors/thermostat/schedule-helpers.ts	passages	-
-cluster/thermo/schedules.go	b833cb090d12	mirrors behaviour	matter.js	packages/node/src/behaviors/thermostat/ThermostatServer.ts	whole	ThermostatServer.ts: one check of the source between a start and a setter of its own; read again 2026-12-31
+cluster/thermo/schedules.go	085142bd1d2c	mirrors behaviour	matter.js	packages/node/src/behaviors/thermostat/ThermostatServer.ts	whole	ThermostatServer.ts: one check of the source between a start and a setter of its own; read again 2026-12-31
 cluster/thermo/schedules_rules_test.go	1bf2419e0e3d	mirrors behaviour	matter.js	packages/node/src/behaviors/thermostat/ThermostatServer.ts	passages	-
 cluster/thermo/schedules_write.go	fd4e4ba7a361	parallel structure	matter.js	packages/node/src/behaviors/thermostat/ThermostatServer.ts	whole	read again 2026-12-31
 cluster/thermo/setpoints.go	b21ab3558d61	parallel structure	matter.js	packages/node/src/behaviors/thermostat/ThermostatServer.ts	whole	read again 2026-12-31
