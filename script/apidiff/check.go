@@ -49,6 +49,10 @@ func parse(out string, t target) []change {
 		}
 		line = strings.TrimPrefix(line, "- ")
 		subject, _, _ := strings.Cut(line, ": ")
+		// A promoted method is reported once more for each type that embeds its
+		// receiver ("./cluster.(*AttributeChanges).Notify, method set of *Server");
+		// the line that announces the method announces these.
+		subject, _, _ = strings.Cut(subject, ", method set of ")
 		c := split(subject, t.Path)
 		c.Line = line
 		if isExcluded(c.Package) || (c.Symbol != c.Package && unexported(c.Symbol)) {
