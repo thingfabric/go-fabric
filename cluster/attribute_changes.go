@@ -136,12 +136,34 @@ func (c *AttributeChanges) Locked(l sync.Locker) *Storing { return changetx.Lock
 //	resume := s.changes.PauseChanges()
 //	defer func() { s.cmd.Unlock(); resume() }()
 //
-// What a host port called in between stores through the server's setters, on the
-// same goroutine or on another one, is then told by resume, in the order of the
-// stores, to listeners that may command the server. A telling that runs already
-// goes on. Pauses may nest and overlap; the last one to end tells. A port that
-// waits for its own change to be told waits for good.
+// What is stored in between is then told by resume, in the order of the stores, to
+// listeners that may command the server. A telling that runs already goes on.
+// Pauses may nest and overlap; the last one to end tells. A host port called in
+// between goes through [AttributeChanges.CallPort].
 func (c *AttributeChanges) PauseChanges() (resume func()) { return changetx.Pause(&c.seam) }
+
+// CallPort calls a host's port while the server's changes are paused
+// ([AttributeChanges.PauseChanges]). A port may take its time, and what the device
+// reports or a peer writes meanwhile does not wait for it: a change stored while
+// call runs, under any context but the one call was handed, is told at once, and
+// what is queued ahead of it before it, on a goroutine that holds none of the
+// server's locks. A change the port makes with the context it was handed is a part of the
+// command and told by resume, and without a change of another act the whole command
+// is: a command whose answer must not precede its changes needs no other goroutine
+// then.
+//
+// A port that sets the server from inside the call with a context of its own
+// cannot be told from another act, so its change is told while the port runs, at
+// the same time as the command goes on. A port that waits for the change it made
+// with the context it was handed waits for good. A listener told meanwhile that
+// commands the server waits for the port, and the changes behind it wait for that
+// listener. Outside a pause CallPort only calls.
+//
+// The result is call's. What holds a pause of a second server around the same port
+// calls through the CallPort of both.
+func (c *AttributeChanges) CallPort(ctx context.Context, call func(ctx context.Context) error) error {
+	return changetx.CallPort(ctx, &c.seam, call)
+}
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier]: cb
 // sees every change at once.

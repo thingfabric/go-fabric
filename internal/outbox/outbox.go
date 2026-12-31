@@ -31,6 +31,10 @@ type Queue struct {
 	closed  bool
 	// holds counts the holds that run ([Queue.Hold]).
 	holds int
+	// ports counts the ports that run inside a hold ([Queue.OpenPort]). owed: a call
+	// queued during one is not to wait for the hold ([Queue.Owe]).
+	ports int
+	owed  bool
 	// delivering: a goroutine delivers. idle is closed when it stops, made by
 	// a [Queue.Close] that found one.
 	delivering bool
@@ -131,6 +135,41 @@ func (q *Queue) Release() {
 	q.holds--
 }
 
+// OpenPort says that the owner of a [Queue.Hold] is inside a host's port, which may
+// take its time, until [Queue.ClosePort]. A call that is not the owner's own
+// ([Queue.Owe]) does not wait for it: the next Deliver starts a goroutine that
+// delivers what is queued, in order and with none of the owner's locks, while a
+// port runs. Nothing else starts it, so what the owner queues itself still runs on
+// the goroutine that ends the hold. A call of a queue with ports contains its
+// panics: on that goroutine nobody recovers one.
+func (q *Queue) OpenPort() {
+	q.mu.Lock()
+	q.ports++
+	if q.holds > 0 {
+		q.deliverLocked()
+	}
+	q.mu.Unlock()
+}
+
+// ClosePort ends a [Queue.OpenPort]. The call that runs returns by itself; those
+// behind it wait for the hold again.
+func (q *Queue) ClosePort() {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if q.ports == 0 {
+		panic("outbox: the end of a port that does not run")
+	}
+	q.ports--
+}
+
+// Owe says that the call added next is not the hold's owner's, but another act's:
+// it is not to wait for the port that runs, if one does.
+func (q *Queue) Owe() {
+	q.mu.Lock()
+	q.owed = q.owed || q.ports > 0
+	q.mu.Unlock()
+}
+
 // Deliver runs the queued calls in order, with no lock held, until none is
 // left or the next one is withheld by its [Batch]. While another goroutine
 // delivers, it leaves the calls to that one and returns; with await it waits
@@ -155,7 +194,8 @@ func (q *Queue) Deliver(await bool) {
 }
 
 // Await is [Queue.Deliver] with await, and gives up when ctx ends. It waits for
-// a withheld call ahead of it and for a [Queue.Hold] too, and for what the calls it waits for add while
+// a withheld call ahead of it and for a [Queue.Hold] too, unless a port runs in it
+// that the calls do not wait for, and for what the calls it waits for add while
 // they run: a server queues the report of a change by a call behind the change.
 // The queue cannot tell who added a call, so what another goroutine adds during
 // such a call is waited for as well, and under steady changes only ctx bounds the
@@ -195,13 +235,40 @@ func (q *Queue) await(end <-chan struct{}) {
 }
 
 // deliverLocked runs what may run unless another goroutine does; the caller
-// holds q.mu, which is released for each call.
+// holds q.mu, which is released for each call. Inside a hold it runs nothing
+// itself, and starts the goroutine a port in it is owed ([Queue.OpenPort]).
 func (q *Queue) deliverLocked() {
-	if q.delivering || q.holds > 0 {
-		return
+	switch {
+	case q.delivering:
+	case q.holds == 0:
+		q.delivering = true
+		q.runLocked(func() bool { return true })
+	case q.ports > 0 && q.owed && q.readyLocked():
+		q.delivering = true
+		go func() {
+			q.mu.Lock()
+			defer q.mu.Unlock()
+			q.runLocked(func() bool { return q.holds == 0 || q.ports > 0 })
+		}()
 	}
-	q.delivering = true
+}
+
+// readyLocked reports whether the next call may run; the caller holds q.mu.
+func (q *Queue) readyLocked() bool {
+	if q.first == len(q.entries) {
+		return false
+	}
+	b := q.entries[q.first].batch
+	return b == nil || b.released
+}
+
+// runLocked runs what may run while more says so; the caller holds q.mu and has set
+// q.delivering.
+func (q *Queue) runLocked(more func() bool) {
 	defer func() {
+		if q.first == len(q.entries) {
+			q.owed = false
+		}
 		q.delivering = false
 		if q.idle != nil {
 			close(q.idle)
@@ -209,11 +276,8 @@ func (q *Queue) deliverLocked() {
 		}
 	}()
 	var panicked any
-	for q.first < len(q.entries) {
+	for q.readyLocked() && more() {
 		next := q.entries[q.first]
-		if next.batch != nil && !next.batch.released {
-			break
-		}
 		q.entries[q.first] = entry{}
 		q.first++
 		q.reclaimLocked()

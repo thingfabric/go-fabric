@@ -80,8 +80,12 @@ func Enter(ctx context.Context) context.Context {
 type entered struct{ context.Context }
 
 // Value answers nil for a module-owned request key and the parent's value
-// for every other key.
+// for every other key. The one that asks for the masked command answers
+// [CameFrom] alone, and names no authority.
 func (e entered) Value(key any) any {
+	if _, ok := key.(maskedCommandKey); ok {
+		return e.Context.Value(commandKey{})
+	}
 	if _, ok := key.(RequestKey); ok {
 		return nil
 	}

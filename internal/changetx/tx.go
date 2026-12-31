@@ -48,6 +48,9 @@ var (
 	// PauseOf is func(*specserver.Server) (resume func()): [Pause] of the
 	// server's changes.
 	PauseOf any
+	// CallPortOf is func(*specserver.Server, context.Context,
+	// func(context.Context) error) error: [CallPort] of the server's changes.
+	CallPortOf any
 	// Quiet is func(*specserver.Server, func(contract.Origin,
 	// datatype.AttributeID, any, any) bool): the server's quieter attributes
 	// go on the wire when the function says so of a change, from the old value

@@ -57,6 +57,7 @@ var exceptions = map[string]string{
 	"controller/topology.Service":          "cancels the reads (life) and waits for every refresh, timer rebuild and read worker on work (controller/topology/service.go), the workers counted when they start",
 	"fabrictest.Site":                      "test harness: runs every host's close in turn (fabrictest/site.go), each bounded by closeTimeout; Run's goroutine is Run's, which cancels fn's context when it gives up",
 	"im/subscription.Manager":              "Close(id) ends one subscription, not the manager (im/subscription/manager.go); the lifecycle is Start/Stop, and Stop waits for the run and the ticks on wg",
+	"internal/outbox.Queue":                "Close runs under its owner's lock, where it may not wait: it returns a channel that closes when the call in progress has returned, also one on the goroutine a port is owed (internal/outbox/outbox.go), and the owner bounds that wait",
 	"transport/tcp.Listener":               "Close only signals because it runs on Serve's cancel and from handlers (transport/tcp/listener.go); the bounded wait is WaitIdle(ctx)",
 	"transport/udp.Listener":               "Close only shuts the socket (transport/udp/listener.go) and runs on Serve's cancel; the bounded wait for the dispatch goroutines is WaitIdle(ctx)",
 }

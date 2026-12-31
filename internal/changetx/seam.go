@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/outbox"
 )
@@ -91,6 +92,16 @@ func Pause(c *Changes) (resume func()) {
 	}
 }
 
+// CallPort runs call, a host's port, inside a [Pause]
+// (cluster.AttributeChanges.CallPort).
+func CallPort(ctx context.Context, c *Changes, call func(ctx context.Context) error) error {
+	ctx, end := hostcall.ForCommand(ctx, c)
+	defer end()
+	c.queue.OpenPort()
+	defer c.queue.ClosePort()
+	return call(ctx)
+}
+
 // Lock is [Lock] for a store of the host set of t: what the hold queues waits
 // for [Tx.Close].
 func (t *Tx) Lock(l sync.Locker) *Storing {
@@ -113,9 +124,16 @@ func Tell(ctx context.Context, c *Changes, origin contract.Origin, view View, at
 	c.queue.Deliver(false)
 }
 
-// enter queues one change: at once, or withheld by tx.
+// enter queues one change: at once, or withheld by tx. One that does not come from
+// the port that runs ([CallPort]) does not wait for it.
 func (c *Changes) enter(ctx context.Context, tx *Tx, origin contract.Origin, view View, values []contract.AttributeValue, ids []datatype.AttributeID) {
-	if len(values)+len(ids) == 0 || tx.collect(ctx, origin, view, values, ids) {
+	if len(values)+len(ids) == 0 {
+		return
+	}
+	if !hostcall.CameFrom(ctx, c) {
+		c.queue.Owe()
+	}
+	if tx.collect(ctx, origin, view, values, ids) {
 		return
 	}
 	c.queue.AddCall(&single{c, ctx, notice{Change(origin, values, ids), view}}, nil)

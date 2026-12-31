@@ -20,6 +20,7 @@ type runningCommand struct {
 	server any
 	ended  atomic.Bool
 	outer  *runningCommand // the command it was invoked from
+	below  *runningCommand // without outer: the one under the host call it was invoked in
 }
 
 // ForCommand returns ctx for the host's part of a command server runs — its
@@ -30,6 +31,9 @@ type runningCommand struct {
 func ForCommand(ctx context.Context, server any) (handed context.Context, end func()) {
 	outer := runningIn(ctx)
 	c := &runningCommand{server: server, outer: outer}
+	if outer == nil {
+		c.below = leadingTo(ctx)
+	}
 	return context.WithValue(ctx, commandKey{}, c), func() { c.ended.Store(true) }
 }
 
@@ -40,6 +44,24 @@ func InCommand(ctx context.Context, server any) bool {
 	for c := runningIn(ctx); c != nil; c = c.outer {
 		if c.server == server && !c.ended.Load() {
 			return true
+		}
+	}
+	return false
+}
+
+// CameFrom reports whether ctx was handed out for a command of server that still
+// runs, or is a context a host call entered with such a one: what is done under it
+// happens because the command handed it out. [InCommand] says whether it is a part
+// of the command, which a host call is not once it was entered.
+func CameFrom(ctx context.Context, server any) bool {
+	for c := leadingTo(ctx); c != nil; {
+		if c.server == server && !c.ended.Load() {
+			return true
+		}
+		if c.outer != nil {
+			c = c.outer
+		} else {
+			c = c.below
 		}
 	}
 	return false
@@ -64,6 +86,24 @@ func runningIn(ctx context.Context) *runningCommand {
 		return nil
 	}
 	c, _ := ctx.Value(commandKey{}).(*runningCommand)
+	return c
+}
+
+// maskedCommandKey asks an entered context for the command below the entry.
+type maskedCommandKey struct{}
+
+// ModuleRequestKey marks maskedCommandKey ([RequestKey]).
+func (maskedCommandKey) ModuleRequestKey() {}
+
+// leadingTo is [runningIn], or the command below the entry of a host call.
+func leadingTo(ctx context.Context) *runningCommand {
+	if ctx == nil {
+		return nil
+	}
+	if c, ok := ctx.Value(commandKey{}).(*runningCommand); ok {
+		return c // nil past a command ([PastCommand])
+	}
+	c, _ := ctx.Value(maskedCommandKey{}).(*runningCommand)
 	return c
 }
 

@@ -898,6 +898,9 @@ func init() {
 		})
 	}
 	changetx.PauseOf = func(s *Server) (resume func()) { return s.changes.PauseChanges() }
+	changetx.CallPortOf = func(s *Server, ctx context.Context, call func(ctx context.Context) error) error {
+		return s.changes.CallPort(ctx, call)
+	}
 	changetx.Quiet = func(s *Server, reports func(origin contract.Origin, attrID datatype.AttributeID, old, now any) bool) {
 		s.reportsQuiet = reports
 	}

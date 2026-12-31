@@ -86,6 +86,72 @@ func TestHoldKeepsTheCalls(t *testing.T) {
 	})
 }
 
+// TestAPortHoldsBackNoOtherAct: while a port runs in a hold, the owner's own calls
+// wait for the hold, and another act's take what is queued along, on a goroutine
+// that ends with it. Once the port returned, the hold holds again.
+func TestAPortHoldsBackNoOtherAct(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		var q outbox.Queue
+		var j journal
+		q.Hold()
+		q.Owe()
+		q.Add(j.add("before the port"))
+		q.OpenPort()
+		q.Add(j.add("own"))
+		q.Deliver(false)
+		synctest.Wait()
+		j.is(t)
+
+		q.Owe()
+		q.Add(j.add("other"))
+		synctest.Wait()
+		j.is(t) // whoever adds holds a lock still
+		q.Await(t.Context())
+		j.is(t, "before the port", "own", "other")
+
+		q.Add(j.add("own again"))
+		q.Deliver(false)
+		synctest.Wait()
+		j.is(t, "before the port", "own", "other")
+
+		blocked := make(chan struct{})
+		q.Owe()
+		q.Add(func() { <-blocked })
+		q.Add(j.add("behind the port"))
+		q.Deliver(false)
+		synctest.Wait()
+		q.ClosePort()
+		close(blocked)
+		synctest.Wait()
+		j.is(t, "before the port", "own", "other", "own again")
+		// The next port of the hold is not waited for either.
+		q.OpenPort()
+		synctest.Wait()
+		q.ClosePort()
+		j.is(t, "before the port", "own", "other", "own again", "behind the port")
+		q.Release()
+		q.Deliver(false)
+	})
+}
+
+// TestAPortInNoHoldChangesNothing: without a hold the goroutine that adds tells.
+func TestAPortInNoHoldChangesNothing(t *testing.T) {
+	t.Parallel()
+	var q outbox.Queue
+	var j journal
+	q.OpenPort()
+	q.Owe()
+	q.Add(j.add("a"))
+	j.is(t)
+	q.OpenPort()
+	j.is(t)
+	q.Deliver(false)
+	j.is(t, "a")
+	q.ClosePort()
+	q.ClosePort()
+}
+
 // TestAHoldLeavesARunningDeliveryAlone: a hold taken while a call runs, by it or
 // by another goroutine, does not end the delivery.
 func TestAHoldLeavesARunningDeliveryAlone(t *testing.T) {
