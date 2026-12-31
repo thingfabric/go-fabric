@@ -337,7 +337,7 @@ func everyThermostatWay(t *testing.T) (_ paritytest.ChainServer, act func(i int)
 		n := int16(i % 900)  //nolint:gosec // bounded
 		handle := byte(i%2 + 1)
 		var err error
-		switch i % 27 {
+		switch i % 29 {
 		case 0:
 			err = srv.SetOccupiedHeatingSetpoint(t.Context(), 1500+n)
 		case 1:
@@ -353,19 +353,19 @@ func everyThermostatWay(t *testing.T) (_ paritytest.ChainServer, act func(i int)
 		case 6:
 			_, err = srv.MatterInvoke(peer, tstat.CmdSetpointRaiseLower, tstat.SetpointRaiseLowerRequest{Mode: tstat.SetpointRaiseLowerModeBoth, Amount: int8(i%20 - 10)}) //nolint:gosec // bounded
 		case 7:
-			err = srv.SetSystemMode(t.Context(), []tstat.SystemModeEnum{tstat.SystemModeOff, tstat.SystemModeHeat, tstat.SystemModeCool}[i/27%3])
+			err = srv.SetSystemMode(t.Context(), []tstat.SystemModeEnum{tstat.SystemModeOff, tstat.SystemModeHeat, tstat.SystemModeCool}[i/29%3])
 		case 8:
-			_, err = srv.MatterWrite(peer, tstat.AttrSystemMode, []uint64{0, 4, 3}[i/27%3])
+			_, err = srv.MatterWrite(peer, tstat.AttrSystemMode, []uint64{0, 4, 3}[i/29%3])
 		case 9:
-			err = srv.SetThermostatRunningMode(t.Context(), []tstat.ThermostatRunningModeEnum{tstat.ThermostatRunningModeOff, tstat.ThermostatRunningModeHeat}[i/27%2])
+			err = srv.SetThermostatRunningMode(t.Context(), []tstat.ThermostatRunningModeEnum{tstat.ThermostatRunningModeOff, tstat.ThermostatRunningModeHeat}[i/29%2])
 		case 10:
-			err = srv.SetThermostatRunningState(t.Context(), tstat.RelayStateBitmap(i/27%4)) //nolint:gosec // bounded
+			err = srv.SetThermostatRunningState(t.Context(), tstat.RelayStateBitmap(i/29%4)) //nolint:gosec // bounded
 		case 11:
-			err = srv.SetOccupied(t.Context(), i/27%4 != 0)
+			err = srv.SetOccupied(t.Context(), i/29%4 != 0)
 		case 12:
-			err = srv.SetTemperatureSetpointHold(t.Context(), tstat.TemperatureSetpointHoldEnum(i/27%2)) //nolint:gosec // bounded
+			err = srv.SetTemperatureSetpointHold(t.Context(), tstat.TemperatureSetpointHoldEnum(i/29%2)) //nolint:gosec // bounded
 		case 13:
-			_, err = srv.MatterWrite(peer, tstat.AttrTemperatureSetpointHold, uint64(i/27%2)) //nolint:gosec // bounded
+			_, err = srv.MatterWrite(peer, tstat.AttrTemperatureSetpointHold, uint64(i/29%2)) //nolint:gosec // bounded
 		case 14:
 			_, err = srv.MatterWrite(peer, tstat.AttrTemperatureSetpointHoldDuration, uint64(n))
 		case 15:
@@ -384,19 +384,19 @@ func everyThermostatWay(t *testing.T) (_ paritytest.ChainServer, act func(i int)
 		case 21:
 			// Every second one drops the schedule the act before made active.
 			list := []tstat.ScheduleStruct{schedule(1, 1500+n), schedule(2, 2200)}
-			if i/27%2 == 1 {
-				list = []tstat.ScheduleStruct{schedule(2-byte(i/54%2), 1500+n)}
+			if i/29%2 == 1 {
+				list = []tstat.ScheduleStruct{schedule(2-byte(i/58%2), 1500+n)}
 			}
 			err = srv.SetSchedules(t.Context(), list)
 		case 22:
-			_ = srv.SetActiveScheduleHandle(t.Context(), []byte{byte(i/54%2 + 1)}) // refused when the set before dropped it
+			_ = srv.SetActiveScheduleHandle(t.Context(), []byte{byte(i/58%2 + 1)}) // refused when the set before dropped it
 		case 23:
 			atomicWrite(i, tstat.AttrSchedules, spec.List[tstat.ScheduleStruct]{schedule(1, 1500+n), schedule(2, 2200)})
 		case 24:
 			// Refused when the list is full.
 			_, _ = srv.MatterInvoke(peer, tstat.CmdAddThermostatSuggestion, tstat.AddThermostatSuggestionRequest{PresetHandle: []byte{handle}, ExpirationInMinutes: 30, EffectiveTime: spec.NullOf[uint32]()})
 		case 25:
-			_, _ = srv.MatterInvoke(peer, tstat.CmdRemoveThermostatSuggestion, tstat.RemoveThermostatSuggestionRequest{UniqueId: uint8(i / 27)}) //nolint:gosec // any
+			_, _ = srv.MatterInvoke(peer, tstat.CmdRemoveThermostatSuggestion, tstat.RemoveThermostatSuggestionRequest{UniqueId: uint8(i / 29)}) //nolint:gosec // any
 			clk.Advance(5 * time.Minute)
 		case 26:
 			now, _ := clock.MatterTimeOf(clk)()
@@ -406,6 +406,10 @@ func everyThermostatWay(t *testing.T) (_ paritytest.ChainServer, act func(i int)
 				tstat.AttrLocalTemperature: 2000 + n, tstat.AttrThermostatRunningState: uint16(1),
 				tstat.AttrThermostatSuggestions: []tstat.ThermostatSuggestionStruct{{UniqueId: uint8(i), PresetHandle: []byte{handle}, EffectiveTime: now, ExpirationTime: now + 1800}}, //nolint:gosec // any
 			})
+		case 27:
+			err = srv.SetLocalTemperature(t.Context(), new(2000+n))
+		case 28:
+			err = srv.SetMeasuredTemperature(t.Context(), new(1900+n))
 		}
 		return err
 	}

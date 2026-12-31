@@ -218,8 +218,11 @@ INVALID_COMMAND, nil clears the handle and moves no setpoint, and the moved
 setpoints reach the Sink before they are stored. `Host` also carries
 `SetMeasuredTemperature` and `SetOccupied`. The setters do not call the
 Sink. A change they store is reported as the host's change
-(`contract.OriginHostSet`); LocalTemperature is reported by the
-subscription's own reporting instead. `SetSystemMode`, the setpoint setters
+(`contract.OriginHostSet`), LocalTemperature included: a changed value is told
+to the listeners and reported to the subscribers, an unchanged one is not, nor
+one that LTNE hides. A host whose model also fires a notifier of its own
+(`device.WithChangeNotifier`) for the same change makes one report and one
+advance of the DataVersion of it. `SetSystemMode`, the setpoint setters
 and the hold and running-state setters log and ignore a value the
 selection cannot serve (a setpoint outside its limits is clamped);
 `SetAbsoluteSetpointLimit`, `SetPresets`, `SetActivePresetHandle` and `Set`

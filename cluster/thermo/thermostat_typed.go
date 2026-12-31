@@ -138,10 +138,10 @@ type heldSet struct {
 	setpoints, reevaluate bool
 }
 
-// heldAttrs are the attributes applyHeld stores as given, apart from
-// LocalTemperature and the setpoints and limits.
+// heldAttrs are the attributes applyHeld stores as given, apart from the
+// setpoints and limits.
 var heldAttrs = []datatype.AttributeID{
-	tdef.AttrOccupancy, tdef.AttrLocalTemperatureCalibration, tdef.AttrSystemMode, tdef.AttrThermostatRunningMode,
+	tdef.AttrLocalTemperature, tdef.AttrOccupancy, tdef.AttrLocalTemperatureCalibration, tdef.AttrSystemMode, tdef.AttrThermostatRunningMode,
 	tdef.AttrTemperatureSetpointHold, tdef.AttrTemperatureSetpointHoldDuration, tdef.AttrThermostatRunningState,
 	tdef.AttrCriticalFreezeProtection, tdef.AttrCriticalOverheatProtection, tdef.AttrThermostatSuggestions,
 }
@@ -157,7 +157,7 @@ func (s *ThermostatServer) applyHeld(ctx context.Context, tx *changetx.Tx, check
 	if err != nil {
 		return a, err
 	}
-	setpointHold, temperature := s.hold, changetx.Snapshot([]datatype.AttributeID{tdef.AttrLocalTemperature}, s.valueLocked)
+	setpointHold := s.hold
 	ids := slices.DeleteFunc(slices.Clone(heldAttrs), func(id datatype.AttributeID) bool { return !s.inst.Serves(id) })
 	listChanged := false
 	s.noteStore(ctx, hold, contract.OriginHostSet, ids, func() {
@@ -165,13 +165,6 @@ func (s *ThermostatServer) applyHeld(ctx context.Context, tx *changetx.Tx, check
 		s.setOptionalLocked(checked)
 		listChanged = presets.hasSuggestions && s.setSuggestionsLocked(presets.suggestions)
 	})
-	temperature = changetx.Changed(temperature, s.valueLocked)
-	for i := range temperature {
-		// Without the value before: [ThermostatServer.SetLocalTemperature]
-		// changes it and tells nobody, so it may be one no listener heard.
-		temperature[i].Old, temperature[i].HasOld = nil, false
-	}
-	hold.NotifyValues(ctx, contract.OriginHostSet, temperature)
 	s.noteSetpoints(ctx, hold, contract.OriginHostSet, s.commitSetpoints(st))
 	a.reevaluate = s.setSuggestionReasonLocked(checked) || s.hold != setpointHold || listChanged
 	if a.reevaluate && s.features&tdef.FeatureThermostatSuggestions != 0 && s.currentOccupancyWrittenLocked(a.direct) {
