@@ -9,6 +9,7 @@ import (
 	"slices"
 	"testing"
 
+	tc "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
@@ -179,5 +180,136 @@ func TestAWriteTheSinkConfirmedIsOneChange(t *testing.T) {
 	}}
 	if !reflect.DeepEqual(changes, want) {
 		t.Errorf("told %+v, want %+v", changes, want)
+	}
+}
+
+// newEchoThermostat is a Thermostat with an occupancy and a running mode that
+// asks sink.
+func newEchoThermostat(t *testing.T, sink thermo.Sink) *thermo.ThermostatServer {
+	t.Helper()
+	cfg := thermostatConfig(0, nil)
+	cfg.Features = tdef.FeatureHeating | tdef.FeatureCooling | tdef.FeatureAutoMode | tdef.FeatureEvents | tdef.FeatureOccupancy
+	cfg.Sink = sink
+	return mustNew(t, cfg)
+}
+
+// commandingListener makes srv's change listener write the server, once per
+// change that is not its own write's; the write waits for the command queue.
+func commandingListener(t *testing.T, srv *thermo.ThermostatServer) (told func() int) {
+	t.Helper()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	calls := 0
+	srv.OnAttributeChange(func(_ context.Context, c contract.Change) {
+		if slices.Contains(c.Attributes, tdef.AttrLocalTemperatureCalibration) {
+			return
+		}
+		calls++
+		if _, err := srv.MatterWrite(ctx, tdef.AttrLocalTemperatureCalibration, int64(calls)); err != nil {
+			t.Error(err)
+		}
+	})
+	return func() int { return calls }
+}
+
+// TestAnEchoIsToldAfterTheCommand: what a Sink reports through a host setter,
+// from inside the command, is told once the command let go of its place in the
+// queue, so a listener commands the server from where it hears it.
+func TestAnEchoIsToldAfterTheCommand(t *testing.T) {
+	t.Parallel()
+	bg := context.Background()
+	ctx := contract.WithSubject(bg, contract.InternalSubject())
+	for name, echo := range map[string]func(srv *thermo.ThermostatServer) error{
+		"SetSystemMode": func(srv *thermo.ThermostatServer) error { return srv.SetSystemMode(bg, tdef.SystemModeHeat) },
+		"SetOccupied":   func(srv *thermo.ThermostatServer) error { return srv.SetOccupied(bg, false) },
+		"SetThermostatRunningMode": func(srv *thermo.ThermostatServer) error {
+			return srv.SetThermostatRunningMode(bg, tdef.ThermostatRunningModeCool)
+		},
+		"SetOccupiedHeatingSetpoint": func(srv *thermo.ThermostatServer) error { return srv.SetOccupiedHeatingSetpoint(bg, 1950) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			sink := &echoSink{}
+			srv := newEchoThermostat(t, sink)
+			told := commandingListener(t, srv)
+			atEcho := -1
+			sink.mode = func(context.Context, tdef.SystemModeEnum) error {
+				err := echo(srv)
+				atEcho = told()
+				return err
+			}
+			within(t, "the SystemMode write", func() {
+				if _, err := srv.MatterWrite(ctx, tdef.AttrSystemMode, uint8(tdef.SystemModeHeat)); err != nil {
+					t.Errorf("write: %v", err)
+				}
+			})
+			if atEcho != 0 || told() == 0 {
+				t.Errorf("%d changes told inside the Sink and %d after the write, want none and at least one", atEcho, told())
+			}
+		})
+	}
+}
+
+// TestAWriteKeepsTheRunningModeItsSinkReported: ThermostatRunningMode follows a
+// change of SystemMode; the write whose mode the Sink has reported already
+// changes none, so it leaves the running mode the Sink reported behind it.
+func TestAWriteKeepsTheRunningModeItsSinkReported(t *testing.T) {
+	t.Parallel()
+	bg := context.Background()
+	sink := &echoSink{}
+	srv := newEchoThermostat(t, sink)
+	sink.mode = func(_ context.Context, m tdef.SystemModeEnum) error {
+		if err := srv.SetSystemMode(bg, m); err != nil {
+			return err
+		}
+		return srv.SetThermostatRunningMode(bg, tdef.ThermostatRunningModeOff)
+	}
+	ctx := contract.WithSubject(bg, contract.InternalSubject())
+	if _, err := srv.MatterWrite(ctx, tdef.AttrSystemMode, uint8(tdef.SystemModeHeat)); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := srv.MatterRead(ctx, tdef.AttrThermostatRunningMode); v != uint8(tdef.ThermostatRunningModeOff) {
+		t.Errorf("ThermostatRunningMode = %v, want Off, which the device reported", v)
+	}
+}
+
+// echoSetter is a TemperatureSetter that reports the setpoint it takes on.
+type echoSetter struct {
+	srv *thermo.TemperatureControlServer
+}
+
+func (e *echoSetter) SetTemperature(_ context.Context, target *int16, _ *uint8) error {
+	return e.srv.SetTemperatureSetpoint(context.Background(), *target)
+}
+
+// TestATemperatureEchoIsToldAfterTheCommand is
+// TestAnEchoIsToldAfterTheCommand for TemperatureControl.
+func TestATemperatureEchoIsToldAfterTheCommand(t *testing.T) {
+	t.Parallel()
+	set := &echoSetter{}
+	cfg := numberConfig(&setter{})
+	cfg.Setter = set
+	srv := newTC(t, cfg)
+	set.srv = srv
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	command := func(target int16) error {
+		_, err := srv.MatterInvoke(ctx, tc.CmdSetTemperature, tc.SetTemperatureRequest{TargetTemperature: &target})
+		return err
+	}
+	var told []any
+	srv.OnAttributeChange(func(_ context.Context, c contract.Change) {
+		told = append(told, c.Values[0].New)
+		if len(told) == 1 {
+			if err := command(-1600); err != nil {
+				t.Error(err)
+			}
+		}
+	})
+	within(t, "SetTemperature", func() {
+		if err := command(-1700); err != nil {
+			t.Error(err)
+		}
+	})
+	if want := []any{int16(-1700), int16(-1600)}; !reflect.DeepEqual(told, want) {
+		t.Errorf("told %v, want %v", told, want)
 	}
 }

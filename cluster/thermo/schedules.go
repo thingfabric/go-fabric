@@ -176,11 +176,13 @@ func (s *ThermostatServer) validateHostSchedules(stored, list []tdef.ScheduleStr
 // MSCH); schedules is not modified. ctx is the host's, entered as
 // [ThermostatServer.SetLocalTemperature] enters it.
 func (s *ThermostatServer) SetSchedules(ctx context.Context, schedules []tdef.ScheduleStruct) error {
+	defer s.tellInbound()
 	return s.setSchedules(hostcall.Enter(ctx), nil, schedules)
 }
 
 // setSchedules is [ThermostatServer.SetSchedules] as a part of the host
-// set ctx carries (internal/changetx); none outside one.
+// set tx collects (internal/changetx), nil outside one. It tells nothing: the
+// caller does.
 func (s *ThermostatServer) setSchedules(ctx context.Context, tx *changetx.Tx, schedules []tdef.ScheduleStruct) error {
 	if s.features&tdef.FeatureMatterScheduleConfiguration == 0 {
 		return spec.Errorf(contract.StatusUnsupportedAttribute, "thermo: Schedules needs the MatterScheduleConfiguration feature")
@@ -188,8 +190,8 @@ func (s *ThermostatServer) setSchedules(ctx context.Context, tx *changetx.Tx, sc
 	if schedules == nil {
 		schedules = []tdef.ScheduleStruct{}
 	}
-	st := changetx.Or(tx, &s.changes).Lock(&s.mu)
-	defer st.Unlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	list, err := s.validateHostSchedules(s.schedules, schedules)
 	if err == nil {
 		err = issueScheduleHandles(list)
@@ -197,7 +199,7 @@ func (s *ThermostatServer) setSchedules(ctx context.Context, tx *changetx.Tx, sc
 	if err != nil {
 		return err
 	}
-	s.noteSchedules(ctx, st, contract.OriginHostSet, list)
+	s.noteSchedules(ctx, changetx.Or(tx, &s.changes).Locked(&s.mu), contract.OriginHostSet, list)
 	return nil
 }
 
@@ -233,24 +235,25 @@ func (s *ThermostatServer) noteActiveSchedule(ctx context.Context, hold *cluster
 // ctx is the host's, entered as [ThermostatServer.SetLocalTemperature]
 // enters it.
 func (s *ThermostatServer) SetActiveScheduleHandle(ctx context.Context, handle []byte) error {
+	defer s.tellInbound()
 	return s.setActiveScheduleHandle(hostcall.Enter(ctx), nil, handle)
 }
 
 // setActiveScheduleHandle is [ThermostatServer.SetActiveScheduleHandle] as
-// a part of the host set ctx carries (internal/changetx); none outside
-// one.
+// a part of the host set tx collects (internal/changetx), nil outside one. It
+// tells nothing: the caller does.
 func (s *ThermostatServer) setActiveScheduleHandle(ctx context.Context, tx *changetx.Tx, handle []byte) error {
 	if s.features&tdef.FeatureMatterScheduleConfiguration == 0 {
 		return spec.Errorf(contract.StatusUnsupportedAttribute, "thermo: ActiveScheduleHandle needs the MatterScheduleConfiguration feature")
 	}
-	st := changetx.Or(tx, &s.changes).Lock(&s.mu)
-	defer st.Unlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if handle != nil {
 		if _, ok := scheduleWithHandle(s.schedules, handle); !ok {
 			return fmt.Errorf("%w: schedule handle %s names no schedule", specserver.ErrInvalidValue, handleKey(handle))
 		}
 	}
-	s.noteActiveSchedule(ctx, st, contract.OriginHostSet, bytes.Clone(handle))
+	s.noteActiveSchedule(ctx, changetx.Or(tx, &s.changes).Locked(&s.mu), contract.OriginHostSet, bytes.Clone(handle))
 	return nil
 }
 
@@ -303,7 +306,7 @@ func (s *ThermostatServer) handleSetActiveScheduleRequest(ctx context.Context, f
 	}
 	handle := bytes.Clone(req.ScheduleHandle)
 	if s.schedulePort != nil {
-		if err := s.schedulePort.SetActiveSchedule(ctx, bytes.Clone(handle)); err != nil {
+		if err := s.ask(func() error { return s.schedulePort.SetActiveSchedule(ctx, bytes.Clone(handle)) }); err != nil {
 			return sinkError("SetActiveScheduleRequest", err)
 		}
 	}

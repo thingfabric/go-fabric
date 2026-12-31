@@ -664,7 +664,7 @@ func (c *atomicSchedules) commit(ctx context.Context) error {
 func (c *atomicSchedules) revert(ctx context.Context) (err error) {
 	s := c.u.s
 	if s.schedulePort != nil {
-		err = s.schedulePort.CommitSchedules(ctx, deepcopy.Each(c.before))
+		err = s.ask(func() error { return s.schedulePort.CommitSchedules(ctx, deepcopy.Each(c.before)) })
 	}
 	if schedulesTLVEqual(s.Schedules(), c.before) {
 		return err

@@ -340,7 +340,7 @@ func (s *ThermostatServer) SetThermostatRunningMode(ctx context.Context, m tdef.
 	default:
 		return spec.Errorf(contract.StatusConstraintError, "thermo: running mode %d is not a ThermostatRunningModeEnum value", mode)
 	}
-	defer s.tellQueued()
+	defer s.tellInbound()
 	s.store(ctx, nil, contract.OriginHostSet, tdef.AttrThermostatRunningMode, func() { s.runningMode = m })
 	return nil
 }
