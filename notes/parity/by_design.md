@@ -5675,7 +5675,7 @@ driver synchronously and marks the networks once behind it
 called without the server's lock, so another change may come between: the reverted
 networks are one change, stored before the call, and what the driver moved
 (InterfaceEnabled, the Connected of Networks) is a second one with an advance of the
-DataVersion of its own. Both are told once the driver returned
+DataVersion of its own. This call tells both once the driver returned
 (`cluster/core/network_commissioning_core.go`, `OnFailSafeExpired`). matter.js has no
 logic for the cluster (`NetworkCommissioningServer extends NetworkCommissioningBehavior {}`,
 `NetworkCommissioningServer.ts:18` at 2fc8945be).

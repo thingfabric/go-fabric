@@ -176,6 +176,45 @@ Found by the port of `packages/node/test` (2026-11-03). Line numbers at `862ad75
   has to be queued behind the change in the same hold (`cluster.Storing.Then`)
   first.
 
+- **The open-window commands are not Busy while a rollback runs (2026-12-31).**
+  OpenCommissioningWindow and OpenBasicCommissioningWindow ask
+  `GeneralCommissioning.FailSafeArmed` (`cluster/core/general_commissioning.go`,
+  wired in `node/root.go`), which is false from the end of the fail-safe on, and
+  already for a window that is due and not ended yet. The rollback then still
+  runs: store, participants, a border router's driver; until the credentials went
+  the fabric of the failed commissioning has its CASE sessions. connectedhomeip
+  answers Busy until the cleanup is over: `IsFailSafeFullyDisarmed` is neither
+  armed nor busy (`src/app/FailSafeContext.h:93` at 043d5633, asked in
+  `src/app/clusters/administrator-commissioning-server/AdministratorCommissioningLogic.cpp:53`
+  and `:94`). matter.js's `isFailsafeArmed` holds while the context exists
+  (`packages/protocol/src/protocol/DeviceCommissioner.ts:201-203` at 2fc8945be); that
+  the context outlives its rollback is inferred, `Construction.close` was not read.
+  Fix: the probe of AdministratorCommissioning answers armed while a rollback is in
+  flight or a window is due; `FailSafeFabric`, which the credential commands ask,
+  stays as it is. Test: an open command from inside a role's expiry answers Busy.
+
+- **The PASE sessions close after the participants of the rollback
+  (2026-12-31).** `trackRollbackLocked`
+  (`cluster/core/general_commissioning_rollback.go`) closes them behind the role's
+  expiry, which reverts the credentials and then the participants, the network
+  driver among them (`node/root.go`, `FailSafeExpired`). matter.js's `rollback`
+  closes the PASE session before the networks
+  (`packages/protocol/src/common/FailsafeContext.ts:283` and `:301` at 2fc8945be). A
+  slow border router keeps the PASE session and its implicit Administer for as long.
+  Candidate: close the sessions right after the credentials and keep the deferred
+  close for a role that panics.
+
+- **A listener of the fabric list runs inside the rollback of the credentials
+  (2026-12-31, by reading only, no test).** `reportRolledBack`
+  (`cluster/core/operational_credentials.go`) tells the listeners of
+  OperationalCredentials (`notifyChanged`, `OnMatterValueChanged`) after the pending
+  fabric's row went and before the removal is handed on (`fabricRemoved`), which
+  among the rest ends the fabric's sessions. A listener of the host that blocks there
+  holds up that, the participants and the close of the PASE sessions. The change of
+  GeneralCommissioning is told after the rollback for this reason. Fix: hand the
+  removal on first and tell the list last, the same for RemoveFabric; to be judged
+  against both references.
+
 - **Three servers wait for another goroutine's event without a bound
   (2026-12-31).** A peer's request that raised an event waits until it was
   emitted, also when another goroutine is emitting and a hook of the host blocks
