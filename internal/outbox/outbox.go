@@ -36,7 +36,7 @@ type Queue struct {
 	idle       chan struct{}
 	// added and done count the calls added and the calls that returned.
 	added, done uint64
-	waiters     []waiter
+	waiters     []*waiter
 }
 
 // entry is one call, withheld while its batch is.
@@ -45,8 +45,9 @@ type entry struct {
 	batch *Batch
 }
 
-// waiter is an [Queue.Await] of the first mark calls; ready is closed when
-// they returned, or when there is no use in waiting.
+// waiter is an [Queue.Await] of the first mark calls; ready, made for each wait,
+// is closed when they returned, or when there is no use in waiting. A call among
+// them that queued further ones while it ran raises the mark to cover those.
 type waiter struct {
 	mark  uint64
 	ready chan struct{}
@@ -126,7 +127,8 @@ func (q *Queue) set(held bool) {
 // Deliver runs the queued calls in order, with no lock held, until none is
 // left or the next one is withheld by its [Batch]. While another goroutine
 // delivers, it leaves the calls to that one and returns; with await it waits
-// until the calls added before it have returned. Only a caller that is certain
+// until the calls added before it, and what these added while they ran, have
+// returned. Only a caller that is certain
 // not to run inside a call of the queue awaits — a peer's request, whose
 // response must not precede its event, or a reader that takes no more in than
 // it hands out; another one may be a listener's call back into the owner, which
@@ -146,7 +148,11 @@ func (q *Queue) Deliver(await bool) {
 }
 
 // Await is [Queue.Deliver] with await, and gives up when ctx ends. It waits for
-// a withheld call ahead of it too. A caller that delivers itself delivers until
+// a withheld call ahead of it too, and for what the calls it waits for add while
+// they run: a server queues the report of a change by a call behind the change.
+// The queue cannot tell who added a call, so what another goroutine adds during
+// such a call is waited for as well, and under steady changes only ctx bounds the
+// wait. A caller that delivers itself delivers until
 // nothing is left that may run, the calls added after its own included, and
 // looks at ctx only while it waits for another goroutine.
 func (q *Queue) Await(ctx context.Context) { q.await(ctx.Done()) }
@@ -155,20 +161,27 @@ func (q *Queue) Await(ctx context.Context) { q.await(ctx.Done()) }
 func (q *Queue) await(end <-chan struct{}) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	for mark := q.added; ; {
+	if q.done >= q.added {
+		return
+	}
+	// Known before it delivers: what it runs itself may add calls too, and
+	// leave them behind a withheld one.
+	w := &waiter{mark: q.added}
+	q.waiters = append(q.waiters, w)
+	defer func() { q.waiters = slices.DeleteFunc(q.waiters, func(o *waiter) bool { return o == w }) }()
+	for {
 		q.deliverLocked()
-		if q.done >= mark || q.held || q.closed {
+		if q.done >= w.mark || q.held || q.closed {
 			return
 		}
-		w := waiter{mark, make(chan struct{})}
-		q.waiters = append(q.waiters, w)
+		ready := make(chan struct{})
+		w.ready = ready
 		q.mu.Unlock()
 		select {
-		case <-w.ready:
+		case <-ready:
 			q.mu.Lock()
 		case <-end:
 			q.mu.Lock()
-			q.waiters = slices.DeleteFunc(q.waiters, func(o waiter) bool { return o == w })
 			return
 		}
 	}
@@ -210,16 +223,12 @@ func (q *Queue) deliverLocked() {
 
 // wakeLocked ends the waits for the first done calls; the caller holds q.mu.
 func (q *Queue) wakeLocked(done uint64) {
-	if len(q.waiters) == 0 {
-		return
-	}
-	q.waiters = slices.DeleteFunc(q.waiters, func(w waiter) bool {
-		if w.mark <= done {
+	for _, w := range q.waiters {
+		if w.mark <= done && w.ready != nil {
 			close(w.ready)
-			return true
+			w.ready = nil
 		}
-		return false
-	})
+	}
 }
 
 // Close drops the calls that have not begun and every later one: once it
@@ -245,11 +254,19 @@ func (q *Queue) Close() (idle <-chan struct{}) {
 // run calls next without the queue's lock, which it holds again when it
 // returns, and returns what next panicked with, nil for nothing.
 func (q *Queue) run(next Call) (panicked any) {
+	added := q.added
 	q.mu.Unlock()
 	defer func() {
 		panicked = recover()
 		q.mu.Lock()
 		q.done++
+		if q.added > added {
+			for _, w := range q.waiters {
+				if w.mark >= q.done { // next is among its calls
+					w.mark = q.added
+				}
+			}
+		}
 		q.wakeLocked(q.done)
 	}()
 	next.Run()

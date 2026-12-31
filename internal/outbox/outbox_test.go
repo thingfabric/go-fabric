@@ -232,3 +232,75 @@ func TestAwaitGivesUpWithItsContext(t *testing.T) {
 		j.is(t, "withheld", "behind")
 	})
 }
+
+// TestAwaitWaitsForWhatItsCallsAdd: a caller that waits for a call another
+// goroutine runs waits as well for what that call adds, and for what those add in
+// turn.
+func TestAwaitWaitsForWhatItsCallsAdd(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		var q outbox.Queue
+		var j journal
+		first, second, last := make(chan struct{}), make(chan struct{}), make(chan struct{})
+		q.Add(func() { <-first })
+		go q.Deliver(false)
+		synctest.Wait()
+
+		answered := false
+		q.Add(func() {
+			j.add("change")()
+			q.Add(func() {
+				<-second
+				j.add("report")()
+				q.Add(func() { <-last; j.add("follower")() })
+			})
+		})
+		go func() { q.Await(t.Context()); answered = true }()
+		synctest.Wait()
+
+		close(first)
+		synctest.Wait()
+		if answered {
+			t.Fatal("returned before the report ran")
+		}
+		close(second)
+		synctest.Wait()
+		if answered {
+			t.Fatal("returned before what the report added ran")
+		}
+		close(last)
+		synctest.Wait()
+		if !answered {
+			t.Error("still waits")
+		}
+		j.is(t, "change", "report", "follower")
+	})
+}
+
+// TestAwaitCoversWhatItRanItself: a caller that delivers, and whose call adds
+// one behind a withheld call, waits for that one.
+func TestAwaitCoversWhatItRanItself(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		var q outbox.Queue
+		var j journal
+		var b outbox.Batch
+		q.Add(func() {
+			q.AddCall(outbox.Func(j.add("withheld")), &b)
+			q.Add(j.add("report"))
+		})
+		answered := false
+		go func() { q.Await(t.Context()); answered = true }()
+		synctest.Wait()
+		if answered {
+			t.Fatal("returned before what its call added ran")
+		}
+		q.ReleaseBatch(&b)
+		q.Deliver(false)
+		synctest.Wait()
+		if !answered {
+			t.Error("still waits")
+		}
+		j.is(t, "withheld", "report")
+	})
+}
