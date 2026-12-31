@@ -917,11 +917,13 @@ type ChangeNotifier interface {
 // listeners, before any listener runs. Unlike matter.js's, the context
 // is never nil.
 //
-// From inside cb, do not send a command to the server that tells it: Thermostat,
-// the alarm and mode clusters, DoorLock, ClosureControl, ServiceArea,
-// IcdManagement, Groupcast, LevelControl with transitions and ColorControl tell
-// while they hold the queue the command would wait for, and it never returns;
-// send it from a goroutine of its own. OnOff takes one.
+// From inside cb, do not send a command to an alarm cluster, DoorLock, Groupcast
+// or a valve whose device reports from inside its port when that server tells the
+// change: it holds the queue the command would wait for, which never returns.
+// The same holds for DeviceEnergyManagement, WaterHeaterManagement,
+// MicrowaveOvenControl and the media and camera clusters when the host calls a
+// setter from inside the port of their command. Send it from a goroutine of its
+// own. The other servers of the module take one.
 //
 // Returns a closure that ends the subscription; further calls of it do
 // nothing.

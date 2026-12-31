@@ -99,8 +99,10 @@ type Change struct {
 	// must not be modified; the server replaces it and never changes it in
 	// place. A list a host gave a server built on cluster/specserver is that
 	// server's copy; what its entries point to stays shared with the host, who
-	// leaves it as it was given. The values are whole: a fabric-scoped list has
-	// the entries of every fabric.
+	// leaves it as it was given. The values are whole: a fabric-scoped list, such as
+	// Binding or the RegisteredClients of IcdManagement, has the rows of every
+	// fabric. A host that hands a change on to a client of one fabric takes the
+	// rows of that fabric out of it (FabricIndex) first.
 	Values []AttributeValue
 }
 

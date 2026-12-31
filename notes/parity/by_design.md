@@ -5666,6 +5666,40 @@ later change first would hold the older value last. Only a host's listeners can
 tell the difference; the wire has the state either way. Pinned by
 `TestAListenerMayChangeTheServer` (`cluster/storing_test.go`).
 
+### BD-Matter-NetworkCommissioning-ThreadRevertIsItsOwnChange — what the border router's revert moves is told behind the expiry's change
+
+At the expiry of the fail-safe connectedhomeip reverts the driver synchronously and
+marks the networks once behind it
+(`src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp:1006-1010`
+`OnFailSafeTimerExpired` at 043d5633). Here the border router is a port of the host,
+called without the server's lock, so another change may come between: the reverted
+networks are one change, stored before the call, and what the driver moved
+(InterfaceEnabled, the Connected of Networks) is a second one with an advance of the
+DataVersion of its own. Both are told once the driver returned
+(`cluster/core/network_commissioning_core.go`, `OnFailSafeExpired`). matter.js has no
+logic for the cluster (`NetworkCommissioningServer.ts:18`, the empty subclass, at
+2fc8945be).
+
+By design. A lock held over a host's call to a border router would stop every read of
+the cluster for as long as it takes. A subscriber gets the state either way, in one
+report or in two. Pinned by `TestThreadExpiryRevertsThoughAListenerBlocks`
+(`cluster/core/network_commissioning_thread_changes_test.go`).
+
+### BD-Matter-ClosureControl-EventAfterChange — an event of ClosureControl follows the change that raised it
+
+connectedhomeip has no one order: EngageStateChanged is generated before the state is
+stored, OperationalError after the attributes were marked
+(`src/app/clusters/closure-control-server/ClosureControlCluster.cpp:288-299` and
+`:491-492` at 043d5633). matter.js has no logic for the cluster
+(`ClosureControlServer.ts:17`, the empty subclass, at 2fc8945be). Here each event is
+queued behind its change (`cluster/closure/closurecontrol_server.go`), as every server
+of the module does.
+
+By design. A listener of the event finds the state the event speaks of, both when it
+reads it and when it keeps what the changes stated. A controller gets both in the
+same report. Pinned by `TestClosureControlEventsFollowTheChange`
+(`cluster/closure/closurecontrol_events_test.go`).
+
 ### BD-Matter-Thermostat-AtomicWritesPerServer — each Thermostat server holds its own atomic writes
 
 matter.js keeps one `AtomicWriteHandler` per node environment

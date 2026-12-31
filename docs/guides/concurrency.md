@@ -187,6 +187,15 @@ that, one goroutine tells at a time:
   milliseconds only.
 - A change a callback makes to the server that tells it is told after every
   callback heard the running one, not inside it.
+- A callback may send a command to the server that tells it: what a command
+  changed, and what a host port stored with a `Set` of its own while the command
+  ran, is told once the server takes the next command. A port that waits for its
+  own change to be told waits for good. The alarm clusters, DoorLock and Groupcast,
+  and a valve whose device reports from inside `Open` or `Close`, still tell
+  inside their command: a callback of theirs sends them a command from a goroutine
+  of its own. So does one of DeviceEnergyManagement, WaterHeaterManagement,
+  MicrowaveOvenControl, the media and the camera clusters when their host port
+  calls `Set`.
 - A host set of several attributes is one change, unless another goroutine
   stores into the same server between two of them; then the changes around that
   one are told apart. The set holds back every change of the server until it is

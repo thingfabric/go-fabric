@@ -151,31 +151,47 @@ Found by the port of `packages/node/test` (2026-11-03). Line numbers at `862ad75
 
 ---.
 
-- **A change listener that commands the server that tells it waits for ever
-  (2026-12-23, by reading only, no test).** These servers tell their listeners
-  while they hold the queue their commands take: Thermostat
-  (`cluster/thermo`, `op`), the alarm servers (`cluster/alarmbase`, `cmd` and
-  `op`; there the host's setters as well), the mode servers (`cluster/modebase`,
-  `cmd`), DoorLock (`cluster/lock`, `op`), ClosureControl (`cluster/closure`,
-  `op`), ServiceArea (`cluster/servicearea`, `op`), IcdManagement
-  (`cluster/core/icd_management.go`, `cmdMu`), Groupcast
-  (`cluster/core/groupcast.go`, `cmdMu`, through its AccessControl's telling),
-  LevelControl with `Transitions` and ColorControl (`cmd`, and the lock of
-  `cluster/transition` `Engine`, whose callbacks tell). ValveConfiguration and
-  WindowCovering do so only when the device reports from inside `Open`,
-  `Close` or the Mover's call. What a host sees: a function registered with
+- **A change listener that commands the server that tells it waits for ever, in
+  four clusters (2026-12-23; read again 2026-12-31, no test).** These servers tell
+  their listeners while they hold the queue their commands take: the alarm
+  servers (`cluster/alarmbase`, `op`, whose host setters take it too), DoorLock
+  (`cluster/lock`, `op`), Groupcast (`cluster/core/groupcast.go`, `cmdMu`,
+  through its AccessControl's telling) and, only when the device reports from
+  inside `Open` or `Close`, ValveConfiguration (`cluster/valve`, `cmd`, through
+  the notifier of its source). What a host sees: a function registered with
   `OnAttributeChange` that sends the same server a command, on the goroutine it
   is told on, never returns, and no later command of the server does either. A
   command sent from a goroutine of its own, or to another cluster's server that
-  does not wait for this one, is not affected. The shape that cures it is
-  OnOff's (`cluster/onoff`, `told`): each change goes into an
-  `internal/outbox` `Queue` in the hold that stores it and is delivered once
-  the queue is released, so the order told is the order stored; a reaction of
-  another server that needs a change's value takes it at the store and does
-  not read it when it is told. A write veto (`SetBeforeWrite`) that sends OnOff
-  a command still waits for ever: it runs in the queue and its context does not
-  name the write. LevelControl and ColorControl need the same of
-  the engine, whose callbacks run under its lock.
+  does not wait for this one, is not affected. DeviceEnergyManagement,
+  WaterHeaterManagement, MicrowaveOvenControl and the media and camera servers
+  tell what a command changed after it; there the same happens for a setter the
+  host calls from inside the port the command runs. A write veto
+  (`SetBeforeWrite`) that sends OnOff a command waits for ever as well: it runs in
+  the queue and its context does not name the write. The other servers with a
+  command queue are free of it, which
+  `cluster/port_reentry_test.go` holds. The shape that cures the rest is theirs: the holder of the queue
+  pauses the server's telling (`cluster.AttributeChanges.PauseChanges`) and
+  resumes it once the queue is released. It moves an event the operation emits by
+  itself, such as Notify of the alarm servers, ahead of the change, so the event
+  has to be queued behind the change in the same hold (`cluster.Storing.Then`)
+  first.
+
+- **Three servers wait for another goroutine's event without a bound
+  (2026-12-31).** A peer's request that raised an event waits until it was
+  emitted, also when another goroutine is emitting and a hook of the host blocks
+  it: AccessControl (`cluster/core/access_control.go`, `stored`, which holds the
+  session's turn, the write hold of endpoint 0 and the write transaction), the
+  energy servers' event queue (`cluster/energy/eventqueue.go`, `emit`, a
+  `sync.Cond` that not even the node's stop ends) and BooleanState
+  (`cluster/measurement/booleanstate_held.go`, `aroundStore`). A blocked hook then
+  holds the requests of every peer to that server, where the wait for a change is
+  bounded (`endpoint/settle_changes.go`). Way out: queue the event in the storing
+  hold with `cluster.Storing.Then` and drop the server's own queue and wait; the
+  dispatcher's `SettleChanges` then covers it, with its grace and its bound. Two
+  things change with it and are to be decided: the response may precede the event
+  once the bound is over, which for AccessControl is the record of who changed the
+  list, and the energy servers return the emitter's error to the call, which a
+  queued call can only log.
 
 - **On a bridged endpoint OnOff's DataVersion advances with the telling, not
   with the store (2026-12-23).** The endpoint keeps the version of a bridged
