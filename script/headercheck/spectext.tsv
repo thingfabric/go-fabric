@@ -4122,7 +4122,7 @@ diagreport/fit.go	248626ed0292	0
 diagreport/ota.go	2bd03e189bce	0
 diagreport/reachability.go	72f54ecba187	0
 diagreport/redact.go	e35fff0e909c	0
-diagreport/redact_attr.go	461a11bae621	0
+diagreport/redact_attr.go	b797d4b0eef3	0
 diagreport/redact_class_internal_test.go	f20f1d13dbca	0
 diagreport/redact_public_test.go	c852ce43ec8a	0
 diagreport/redact_text.go	f438b34f13dc	0
