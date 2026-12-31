@@ -136,29 +136,52 @@ func TestTheCurrentSuggestionChangesFromTheOneTold(t *testing.T) {
 	}
 }
 
-// TestLocalTemperatureIsToldWithoutOld: SetLocalTemperature tells no listener,
-// so a set of it states the new value alone.
-func TestLocalTemperatureIsToldWithoutOld(t *testing.T) {
+// TestLocalTemperatureIsTold: a set of LocalTemperature is one change with the
+// value before and the one after, whichever setter it comes through; an
+// unchanged value is none, and neither is one the server keeps for itself with
+// LTNE.
+func TestLocalTemperatureIsTold(t *testing.T) {
 	t.Parallel()
-	srv := mustServer(thermo.NewThermostat(mschConfig()))
-	var changes []contract.Change
-	srv.OnAttributeChange(func(_ context.Context, c contract.Change) { changes = append(changes, c) })
-	unheard := int16(2000)
-	if err := srv.SetLocalTemperature(context.Background(), &unheard); err != nil {
-		t.Fatal(err)
+	ctx := context.Background()
+	value := func(n int16) *int16 { return &n }
+	sets := func(srv *thermo.ThermostatServer) []func() error {
+		return []func() error{
+			func() error { return srv.SetLocalTemperature(ctx, value(2000)) },
+			func() error { return srv.SetLocalTemperature(ctx, value(2000)) },
+			func() error {
+				return srv.SetAttributes(ctx, specbase.Values{tdef.AttrLocalTemperature: int16(2100)})
+			},
+			func() error { return srv.SetMeasuredTemperature(ctx, value(2200)) },
+			func() error { return srv.SetMeasuredTemperature(ctx, value(2200)) },
+			func() error { return srv.SetMeasuredTemperature(ctx, nil) },
+			func() error { return srv.SetLocalTemperature(ctx, nil) },
+		}
 	}
-	if err := srv.SetAttributes(context.Background(), specbase.Values{tdef.AttrLocalTemperature: int16(2100)}); err != nil {
-		t.Fatal(err)
+	told := func(t *testing.T, srv *thermo.ThermostatServer) (changes []contract.Change) {
+		t.Helper()
+		defer srv.OnAttributeChange(func(_ context.Context, c contract.Change) { changes = append(changes, c) })()
+		for i, set := range sets(srv) {
+			if err := set(); err != nil {
+				t.Fatalf("set %d: %v", i, err)
+			}
+		}
+		return changes
 	}
-	if err := srv.SetAttributes(context.Background(), specbase.Values{tdef.AttrLocalTemperature: nil}); err != nil {
-		t.Fatal(err)
+	change := func(now, old any) contract.Change {
+		return contract.Change{
+			Attributes: []datatype.AttributeID{tdef.AttrLocalTemperature}, Origin: contract.OriginHostSet,
+			Values: []contract.AttributeValue{{ID: tdef.AttrLocalTemperature, New: now, Old: old, HasOld: true}},
+		}
 	}
-	want := []contract.Change{
-		{Attributes: []datatype.AttributeID{tdef.AttrLocalTemperature}, Origin: contract.OriginHostSet, Values: []contract.AttributeValue{{ID: tdef.AttrLocalTemperature, New: int16(2100)}}},
-		{Attributes: []datatype.AttributeID{tdef.AttrLocalTemperature}, Origin: contract.OriginHostSet, Values: []contract.AttributeValue{{ID: tdef.AttrLocalTemperature}}},
+	want := []contract.Change{change(int16(2000), nil), change(int16(2100), int16(2000)), change(int16(2200), int16(2100)), change(nil, int16(2200))}
+	if got := told(t, mustServer(thermo.NewThermostat(mschConfig()))); !reflect.DeepEqual(got, want) {
+		t.Errorf("told %+v, want %+v", got, want)
 	}
-	if !reflect.DeepEqual(changes, want) {
-		t.Errorf("told %+v, want %+v", changes, want)
+
+	hidden := thermostatConfig(0, nil)
+	hidden.Features = tdef.FeatureHeating | tdef.FeatureLocalTemperatureNotExposed
+	if got := told(t, mustServer(thermo.NewThermostat(hidden))); len(got) != 0 {
+		t.Errorf("told %+v with LTNE, want nothing", got)
 	}
 }
 

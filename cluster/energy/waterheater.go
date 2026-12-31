@@ -78,14 +78,12 @@ type WaterHeaterManagementServer struct {
 	//
 	// reentry: neither op nor mu is held while a transition is told. A
 	// transition stores BoostState under mu through the operation's
-	// [specserver.Tx] and raises its event into events; both are told
-	// ([WaterHeaterManagementServer.tell]) after op and mu are released,
+	// [specserver.Tx], and its event goes through it too ([emitIn]); both
+	// are told once op and mu are released, where the operation commits,
 	// so an observer or an event hook may call the server back — a host
-	// setter, or a command that takes op. The store keeps mu's order, and
-	// events emits in the order raised, so BoostStarted and BoostEnded
-	// follow the BoostState they belong to.
+	// setter, or a command that takes op. The order is that of the stores,
+	// so BoostStarted and BoostEnded follow the BoostState they belong to.
 	mu       sync.Mutex
-	events   eventQueue
 	endpoint datatype.EndpointNumber
 }
 
@@ -232,42 +230,32 @@ func (s *WaterHeaterManagementServer) BoostState() whm.BoostStateEnum {
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers and the event see it, and the call is not abortable.
-func (s *WaterHeaterManagementServer) EndBoost(ctx context.Context) (err error) {
+func (s *WaterHeaterManagementServer) EndBoost(ctx context.Context) error {
 	ctx = hostcall.Enter(ctx)
 	tx := s.srv.Begin(ctx)
-	defer func() { err = errors.Join(err, s.tell(ctx, tx)) }() // after mu: see mu
-	return s.endBoost(ctx, tx, contract.OriginHostSet)
+	defer tx.Commit() // after mu: see mu
+	return s.endBoost(tx, contract.OriginHostSet)
 }
 
 // endBoost is [WaterHeaterManagementServer.EndBoost] with the change's
-// origin: the host's own, or a CancelBoost's; stored in tx, told under
-// ctx when the caller tells tx.
-func (s *WaterHeaterManagementServer) endBoost(ctx context.Context, tx *specserver.Tx, origin contract.Origin) error {
+// origin: the host's own, or a CancelBoost's; stored in tx, told
+// when the caller commits it.
+func (s *WaterHeaterManagementServer) endBoost(tx *specserver.Tx, origin contract.Origin) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.BoostState() != whm.BoostStateActive {
 		return nil
 	}
-	return s.transitionLocked(ctx, tx, origin, whm.BoostStateInactive, whm.EventBoostEnded, whm.BoostEndedEvent{})
+	return s.transitionLocked(tx, origin, whm.BoostStateInactive, whm.EventBoostEnded, whm.BoostEndedEvent{})
 }
 
 // transitionLocked stores state in tx and raises the event that goes with
-// it, under ctx; both are told when the caller tells tx (see mu).
-func (s *WaterHeaterManagementServer) transitionLocked(ctx context.Context, tx *specserver.Tx, origin contract.Origin, state whm.BoostStateEnum, eventID datatype.EventID, data any) error {
+// it; both are told when the caller commits tx (see mu).
+func (s *WaterHeaterManagementServer) transitionLocked(tx *specserver.Tx, origin contract.Origin, state whm.BoostStateEnum, eventID datatype.EventID, data any) error {
 	if err := tx.SetAttributes(origin, specbase.Values{whm.AttrBoostState: state}); err != nil {
 		return fmt.Errorf("energy: BoostState: %w", err)
 	}
-	return s.events.raise(ctx, s.srv, eventID, data)
-}
-
-// tell commits tx and emits the raised events, with no lock of the
-// server's held (see mu), and returns an emit error, the operation's
-// (eventQueue.emit). Every operation that opens a Tx defers it before it
-// takes op or mu, so it runs after both are released; ctx is the
-// operation's.
-func (s *WaterHeaterManagementServer) tell(ctx context.Context, tx *specserver.Tx) error {
-	tx.Commit()
-	return s.events.emit(ctx, s.srv)
+	return emitIn(tx, eventID, data)
 }
 
 // boost carries out Boost. The field rules are chip's
@@ -278,7 +266,7 @@ func (s *WaterHeaterManagementServer) tell(ctx context.Context, tx *specserver.T
 // success BoostState is Active and BoostStarted carries the request's
 // BoostInfo — also when a boost was already running, which the new one
 // replaces (WaterHeaterDelegateImpl.cpp:175-193, :212-213).
-func (s *WaterHeaterManagementServer) boost(ctx context.Context, fields any) (_ any, err error) {
+func (s *WaterHeaterManagementServer) boost(ctx context.Context, fields any) (any, error) {
 	var info whm.WaterHeaterBoostInfoStruct
 	switch r := fields.(type) {
 	case whm.BoostRequest:
@@ -295,7 +283,7 @@ func (s *WaterHeaterManagementServer) boost(ctx context.Context, fields any) (_ 
 		return nil, err
 	}
 	tx := s.srv.Begin(ctx)
-	defer func() { err = errors.Join(err, s.tell(ctx, tx)) }() // after op and mu: see mu
+	defer tx.Commit() // after op and mu: see mu
 	s.op <- struct{}{}
 	defer func() { <-s.op }()
 	if err := s.booster.Boost(ctx, info); err != nil {
@@ -303,7 +291,7 @@ func (s *WaterHeaterManagementServer) boost(ctx context.Context, fields any) (_ 
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return nil, s.transitionLocked(ctx, tx, contract.OriginCommand, whm.BoostStateActive, whm.EventBoostStarted, whm.BoostStartedEvent{BoostInfo: info})
+	return nil, s.transitionLocked(tx, contract.OriginCommand, whm.BoostStateActive, whm.EventBoostStarted, whm.BoostStartedEvent{BoostInfo: info})
 }
 
 // checkBoost applies chip's HandleBoost field rules
@@ -339,9 +327,9 @@ func (s *WaterHeaterManagementServer) checkBoost(info whm.WaterHeaterBoostInfoSt
 // "status SUCCESS(0x00) and no event sent"). With one, the host cancels
 // it; on success BoostState is Inactive and BoostEnded is emitted
 // (WaterHeaterDelegateImpl.cpp:272, :287).
-func (s *WaterHeaterManagementServer) cancelBoost(ctx context.Context, _ any) (_ any, err error) {
+func (s *WaterHeaterManagementServer) cancelBoost(ctx context.Context, _ any) (any, error) {
 	tx := s.srv.Begin(ctx)
-	defer func() { err = errors.Join(err, s.tell(ctx, tx)) }() // after op and mu: see mu
+	defer tx.Commit() // after op and mu: see mu
 	s.op <- struct{}{}
 	defer func() { <-s.op }()
 	if s.BoostState() != whm.BoostStateActive {
@@ -350,7 +338,7 @@ func (s *WaterHeaterManagementServer) cancelBoost(ctx context.Context, _ any) (_
 	if err := s.booster.CancelBoost(ctx); err != nil {
 		return nil, fmt.Errorf("energy: CancelBoost: %w", err)
 	}
-	return nil, s.endBoost(ctx, tx, contract.OriginCommand)
+	return nil, s.endBoost(tx, contract.OriginCommand)
 }
 
 // SetEndpoint stamps the endpoint the events are addressed to; the bridge

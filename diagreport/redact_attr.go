@@ -102,7 +102,7 @@ var attrKeys = func() map[string]attrClass {
 		status_name statuses stored stored_fabrics stream_id supported suppress_response suppressed_since_last
 		sw_version sw_version_string tcp test timed timeout timeout_ms to to_frame_rate token_bytes token_id took
 		total total_endpoints track trimmed_bytes type undecodable under_pending_key up user_consent_needed valid
-		valid_mapping value value_type vendor_id vendors version violation webrtc_session_id what with_paths within`)
+		valid_mapping value value_type values vendor_id vendors version violation webrtc_session_id what with_paths within`)
 	return out
 }()
 

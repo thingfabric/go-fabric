@@ -171,7 +171,8 @@ type Config struct {
 // server's lock, in the hold that stores the values and queues their
 // notification, after the keep step of a [Server.SetAttributesKept]
 // call, and reads through stored the values the server holds now —
-// valid only while keep runs. keep must not call the server nor block; a
+// valid only while keep runs. keep must not call the server nor block; an
+// event that belongs to the change it queues with [StoreCall.EmitEvent]. A
 // store that stores nothing (a refused call, a controller's write of the
 // value the server holds) runs it not at all.
 //
@@ -188,7 +189,7 @@ type Config struct {
 // holds across store is held while the change listeners are told — store
 // tells them on the caller's goroutine — so it must be one no listener
 // and no Sink path takes; what must follow the store in order belongs in
-// keep and in a queue the reaction empties after store returned.
+// keep.
 type AroundStore func(ctx context.Context, call StoreCall, store func(keep func(stored Siblings)) error) error
 
 // StoreCall is the store an [AroundStore] reaction runs around.
@@ -203,6 +204,8 @@ type StoreCall struct {
 	// attribute and value as [Server.MatterWrite] received them. The
 	// map is the reaction's to read, not to change.
 	Values map[datatype.AttributeID]any
+	// emit is [StoreCall.EmitEvent]'s.
+	emit func(eventID datatype.EventID, data any) error
 }
 
 // StorePath is the path a store runs on ([StoreCall]).
@@ -259,6 +262,9 @@ type Server struct {
 	// aroundStore is the server's reaction to its stores
 	// ([Config.AroundStore]); set once at construction, never replaced.
 	aroundStore AroundStore
+	// raising holds the events of the keep step that runs ([StoreCall.EmitEvent]);
+	// guarded by mu.
+	raising []func()
 
 	// mu guards beforeWrite, emitter, endpoint, mounted, handlers and
 	// values.
@@ -943,14 +949,15 @@ func (s *Server) around(ctx context.Context, path StorePath, origin contract.Ori
 		called   bool
 		storeErr error
 	)
-	err := s.aroundStore(ctx, StoreCall{Path: path, Origin: origin, Values: maps.Clone(values)}, func(keep func(stored Siblings)) error {
+	emit, during := s.emitting(ctx)
+	err := s.aroundStore(ctx, StoreCall{Path: path, Origin: origin, Values: maps.Clone(values), emit: emit}, func(keep func(stored Siblings)) error {
 		if called {
 			return errStoredTwice
 		}
 		called = true
 		var held func()
 		if keep != nil {
-			held = func() { keep(s.heldLocked) }
+			held = func() { during(func() { keep(s.heldLocked) }) }
 		}
 		storeErr = fn(held)
 		return storeErr
@@ -1196,6 +1203,10 @@ func (s *Server) storeWith(ctx context.Context, origin contract.Origin, stores m
 	}
 	if keep != nil {
 		keep()
+		if events := s.raising; len(events) > 0 {
+			s.raising = nil
+			st = s.raiseLocked(to, st, events...)
+		}
 	}
 	s.mu.Unlock()
 	if to.own == nil && s.storedForTests != nil {

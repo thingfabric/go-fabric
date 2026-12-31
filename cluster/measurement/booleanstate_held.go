@@ -11,7 +11,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/internal/outbox"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -43,8 +42,8 @@ type HeldBooleanStateConfig struct {
 // ([specserver.Config.AroundStore]) — Set, SetAttributes,
 // SetAttributesFrom, SetAttributesKept, a [specserver.Tx]'s Set — and a
 // change of StateValue queues its StateChange in the hold that stores it,
-// so the events go out in the order of the stores and each carries the
-// value its own store stored, also when two host goroutines set
+// so each event is told behind its change, in the order of the stores, and carries
+// the value its own store stored, also when two host goroutines set
 // StateValue at once. No lock is held across the store: a change listener
 // that sets StateValue again runs its own store.
 //
@@ -62,9 +61,6 @@ type HeldBooleanState struct {
 	*specserver.Server
 	emits bool
 	feed  sourceFeed
-	// events are the StateChange events of the stores, told in the stores'
-	// order.
-	events outbox.Queue
 	// kept is the StateValue stored last. Only the store's keep step reads
 	// and writes it, under the server's lock.
 	kept bool
@@ -105,31 +101,26 @@ func NewHeldBooleanState(cfg HeldBooleanStateConfig) (*HeldBooleanState, error) 
 
 // aroundStore is the server's reaction to every store
 // ([specserver.Config.AroundStore]): with ChangeEvent a change of
-// StateValue queues StateChange in the store's hold (keep), and the call
-// emits what is queued once its store returned, under the store's ctx.
-func (s *HeldBooleanState) aroundStore(ctx context.Context, _ specserver.StoreCall, store func(keep func(stored specserver.Siblings)) error) error {
+// StateValue queues StateChange in the store's hold (keep), behind the change.
+func (s *HeldBooleanState) aroundStore(_ context.Context, call specserver.StoreCall, store func(keep func(stored specserver.Siblings)) error) error {
 	if !s.emits {
 		return store(nil)
 	}
-	err := store(func(stored specserver.Siblings) { s.keep(ctx, stored) })
-	s.events.Deliver(contract.SubjectOf(ctx).IsPeer())
-	return err
+	return store(func(stored specserver.Siblings) { s.keep(call, stored) })
 }
 
 // keep queues StateChange when the stored StateValue differs from the one
 // kept last. It runs under the server's lock, in the hold that stores the
-// value, so the queue is in the order of the stores; the event is emitted
-// under ctx, the store's.
-func (s *HeldBooleanState) keep(ctx context.Context, stored specserver.Siblings) {
+// value, so the event is told behind its change, in the order of the stores
+// ([specserver.StoreCall.EmitEvent]).
+func (s *HeldBooleanState) keep(call specserver.StoreCall, stored specserver.Siblings) {
 	v, _ := stored(bsdef.AttrStateValue)
 	on, _ := v.(bool)
 	if on == s.kept {
 		return
 	}
 	s.kept = on
-	s.events.Add(func() {
-		_ = s.EmitEvent(ctx, bsdef.EventStateChange, bsdef.StateChangeEvent{StateValue: on})
-	})
+	_ = call.EmitEvent(bsdef.EventStateChange, bsdef.StateChangeEvent{StateValue: on}) // the feature has the event
 }
 
 // stateValueOf is the StateValue of src's reading: false while it observes

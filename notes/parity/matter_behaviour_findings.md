@@ -187,20 +187,6 @@ Found by the port of `packages/node/test` (2026-11-03). Line numbers at `862ad75
   participants of the fail-safe, which revert the networks. Fix: hand the removal on first
   here as well; to be judged against both references.
 
-- **Two servers wait for another goroutine's event without a bound
-  (2026-12-31).** A peer's request that raised an event waits until it was
-  emitted, also when another goroutine is emitting and a hook of the host blocks
-  it: the energy servers' event queue (`cluster/energy/eventqueue.go`, `emit`, a
-  `sync.Cond` that not even the node's stop ends) and BooleanState
-  (`cluster/measurement/booleanstate_held.go`, `aroundStore`). A blocked hook then
-  holds the requests of every peer to that server, where the wait for a change is
-  bounded (`endpoint/settle_changes.go`). Way out: queue the event in the storing
-  hold with `cluster.Storing.Then` and drop the server's own queue and wait; the
-  dispatcher's `SettleChanges` then covers it, with its grace and its bound, as
-  AccessControl's (`stored`, `cluster/core/access_control.go`). To be decided with it:
-  the energy servers return the emitter's error to the call, which a queued call can
-  only log.
-
 - **On a bridged endpoint OnOff's DataVersion advances with the telling, not
   with the store (2026-12-23).** The endpoint keeps the version of a bridged
   server's clusters, and the bridge advances it from the change listener
@@ -311,9 +297,6 @@ at 2fc8945be, Go lines at c69d2dfad. Closed entries move to
 - **F-2fc8945be-8: a DNS-SD question leaves on one interface.** Without `controller.Config.Interfaces` the querier joins the groups on every interface but sends each question once per address family, on the socket's multicast interface: the first joined one that qualifies (`multicastQueryConn.Send`, `mdns/query_conn_multicast.go`; `bindMcast4`, `bindMcast6`, `mdns/socket.go`). matter.js sends it on every interface of the host (`send`, `packages/general/src/net/udp/UdpMulticastServer.ts:196-225` at `2fc8945be`). Who would see it: a controller on a host with two networks and a device on the second, which is found by its own announcements only, or not at all while it is silent. No run was made (unverified). Way out today: name both interfaces, which sends on each. Fix: the default querier sends on every joined interface as the named one does; decide with it whether container bridges are left out.
 
 - **F-2fc8945be-9: candidate, not judged: a bound of power-mW and energy-mWh at Matter 1.7 is one above its text.** The definition of DeviceEnergyManagement has `Text: "max 4611686018427387903"` beside `Max: Int 4611686018427387904` (ten places in `cluster/spec/deviceenergymanagement/definition_gen.go`: MinPower and MaxPower of PowerRangeAdjustStruct and of the request, EnergyUse of PowerRangeAdjustEnd, the constraint and its decoder each); `parity/preview/1.7.json` has the number of the text, and the generator reads the number of a bound as a float64 (`boundExprOf`, `script/clustergen/gen.go`), which has no value between the two. The XML's lower bound, `min="0xC000000000000000"`, is not carried (`PowerRangeAdjustRequest`, `device-energy-management-cluster.xml:208-209` of connectedhomeip at `043d5633`). At 1.6 no power-mW has the bound. Open: whether a value at the edge matters to anyone; the server holds a request to AbsMinPower and AbsMaxPower besides.
-
-- **F-2fc8945be-10: a measured local temperature reaches no change listener, and no subscription unless the host fires its own notifier.** matter.js assigns `state.localTemperature` (`#handleMeasuredTemperatureChange`, `packages/node/src/behaviors/thermostat/ThermostatServer.ts:990-993` at `2fc8945be`), an attribute of the quality X only (`LocalTemperature`, `packages/model/src/standard/elements/thermostat-cluster.element.ts:37`), so the commit advances the version (`advanceVersion`, `packages/node/src/behavior/state/managed/Datasource.ts:1672-1673`), broadcasts the change (`onChange`, `:1527`) and emits `localTemperature$Changed`, which its own reactor needs (`#handleLocalTemperatureChange`, `ThermostatServer.ts:2183`). Here `ThermostatServer.SetLocalTemperature`, and `SetMeasuredTemperature` through it, stores the value and queues its event alone (`cluster/thermo/thermostat_server.go`): no change is told, the version does not advance and no path is marked. A subscriber hears the value only where the endpoint's source is a `contract.ChangeNotifier` the host fires (`bridge/subscribe_wiring.go:81-110`, for the description's `Reportable` list; with the facade `device.WithChangeNotifier`); without one nothing is reported until the next read (read from the wiring, no run was made). `SetAttributes` with LocalTemperature does tell (`applyHeld`, `cluster/thermo/thermostat_typed.go`), so the two ways in differ. The behaviour is documented as intended (the comment of `SetLocalTemperature`, `docs/guides/thermostat.md`). Fix: the setter queues a change of LocalTemperature in its hold as every inbound setter does, and none with LTNE. Open: whether LocalTemperature then leaves `Reportable`, so that a host with a notifier does not report twice; the bridge's settling of such a change (`settlerFor`, `bridge/subscribe_wiring.go`) has to be read for it. The change is visible on the wire — more reports, a further advance of the version —, so it is one of its own; the change of `SetAttributes`, which states LocalTemperature without the value before, states it with the fix.
-
 
 ## matterjs-server pin 9df552b — open items (2026-12)
 

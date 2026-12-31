@@ -9,6 +9,8 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"thingfabric.dev/go-fabric/cluster/measurement"
 	bsdef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
@@ -130,7 +132,7 @@ var stateNotStoring = []string{
 	"HeldBooleanState.Serves", "HeldBooleanState.SetBeforeWrite", "HeldBooleanState.SetEndpoint",
 	"HeldBooleanState.SetMatterEventEmitter", "HeldBooleanState.UnimplementedMandatoryCommands",
 	"HeldBooleanState.ValidateWrite", "HeldBooleanState.Value",
-	"Tx.Commit", "Tx.MarkChanged", "Tx.MarkQuietChanged",
+	"Tx.Commit", "Tx.EmitEvent", "Tx.MarkChanged", "Tx.MarkQuietChanged",
 }
 
 // TestHeldBooleanStateEveryStorePathEmits: every exported method of
@@ -291,4 +293,71 @@ func TestHeldBooleanStateListenerSetsAgain(t *testing.T) {
 	if v, _ := srv.Value(bsdef.AttrStateValue); v != false {
 		t.Fatalf("StateValue %v, want false", v)
 	}
+}
+
+// TestHeldBooleanStateSettlesItsEvent: StateChange is told in the place of its
+// change — behind it, for a host set of several stores too —, and the wait for the
+// server's changes ([contract.ChangeSettler]) covers it: behind a hook of the host
+// that blocks on another goroutine it lasts until its ctx ends.
+func TestHeldBooleanStateSettlesItsEvent(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		srv, err := measurement.NewHeldBooleanState(measurement.HeldBooleanStateConfig{Version: versiontest.Profile(), Features: bsdef.FeatureChangeEvent})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var mu sync.Mutex
+		var told []string
+		var block chan struct{}
+		note := func(what string) {
+			mu.Lock()
+			defer mu.Unlock()
+			told = append(told, what)
+		}
+		srv.OnAttributeChange(func(context.Context, contract.Change) { note("change") })
+		srv.SetMatterEventEmitter(eventFunc(func() {
+			if block != nil {
+				<-block
+			}
+			note("event")
+		}))
+		srv.SetEndpoint(1)
+		ctx := context.Background()
+		set := srv.Begin(ctx)
+		if err := set.SetAttributes(contract.OriginHostSet, bsdef.Patch{StateValue: new(true)}); err != nil {
+			t.Fatal(err)
+		}
+		if len(told) != 0 {
+			t.Errorf("told %v before the commit", told)
+		}
+		set.Commit()
+		if want := []string{"change", "event"}; !slices.Equal(told, want) {
+			t.Errorf("told %v, want %v", told, want)
+		}
+
+		block = make(chan struct{})
+		go func() { _ = srv.Set(ctx, bsdef.AttrStateValue, false) }()
+		synctest.Wait()
+		settle, cancel := context.WithTimeout(ctx, 2*time.Second)
+		defer cancel()
+		began := time.Now()
+		srv.SettleChanges(settle)
+		if waited := time.Since(began); waited != 2*time.Second {
+			t.Errorf("SettleChanges waited %v with the event untold, want its ctx's 2s", waited)
+		}
+		close(block)
+		srv.SettleChanges(ctx)
+		mu.Lock()
+		defer mu.Unlock()
+		if want := []string{"change", "event", "change", "event"}; !slices.Equal(told, want) {
+			t.Errorf("told %v, want %v", told, want)
+		}
+	})
+}
+
+// eventFunc is an event emitter that hears that there is an event.
+type eventFunc func()
+
+func (f eventFunc) MatterEmitEvent(context.Context, datatype.EndpointNumber, datatype.ClusterID, datatype.EventID, any, contract.EventPriority) {
+	f()
 }

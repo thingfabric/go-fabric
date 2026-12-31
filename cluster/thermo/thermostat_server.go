@@ -766,10 +766,10 @@ func servedOptional(features tdef.Feature) []datatype.AttributeID {
 // nullable). Pass nil to set null (sensor unavailable). With LTNE the
 // value is kept for the server's own use and the attribute reads null
 // (ThermostatServer.ts:990-993 at 2fc8945be). The value is
-// stored as given — no calibration, no range check, no log — and not
-// announced through the change notifier: LocalTemperature is in
-// [ThermostatServer.MatterDescribe]. With TEVT a changed value emits
-// LocalTemperatureChange (events.go). A host that reports what its sensor
+// stored as given — no calibration, no range check, no log. A changed value is
+// told to the change listeners and reported to the subscribers, as the host's
+// change ([contract.OriginHostSet]); one that LTNE hides is neither. With TEVT a
+// changed value emits LocalTemperatureChange (events.go). A host that reports what its sensor
 // measured calls [ThermostatServer.SetMeasuredTemperature], which applies
 // LocalTemperatureCalibration. It refuses nothing; the error is the
 // host setters' one shape.
@@ -786,7 +786,7 @@ func (s *ThermostatServer) SetLocalTemperature(ctx context.Context, t *int16) er
 	defer s.changes.PauseChanges()()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.noteStore(ctx, s.changes.Locked(&s.mu), contract.OriginHostSet, nil, func() { s.localTemp = t })
+	s.noteStore(ctx, s.changes.Locked(&s.mu), contract.OriginHostSet, localTemperatureAttrs, func() { s.localTemp = t })
 	return nil
 }
 
@@ -1009,6 +1009,9 @@ func (s *ThermostatServer) command() (end func()) {
 		resume()
 	}
 }
+
+// localTemperatureAttrs is LocalTemperature, as the host's setters store it.
+var localTemperatureAttrs = []datatype.AttributeID{tdef.AttrLocalTemperature}
 
 // systemModeAttrs are SystemMode and the attribute that follows it.
 var systemModeAttrs = []datatype.AttributeID{tdef.AttrSystemMode, tdef.AttrThermostatRunningMode}
@@ -1523,6 +1526,14 @@ func (s *ThermostatServer) OnAttributeChange(cb func(ctx context.Context, change
 	return s.changes.OnAttributeChange(cb)
 }
 
+// OnAttributeReport implements [contract.AttributeReportNotifier]: every change
+// goes on the wire as it happens. With it the bridge compares what the server
+// tells with what it last read when the host's own [contract.ChangeNotifier]
+// fired, so a change that both announce advances the DataVersion once.
+func (s *ThermostatServer) OnAttributeReport(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
+	return s.changes.OnAttributeReport(cb)
+}
+
 // SettleChanges implements [contract.ChangeSettler].
 func (s *ThermostatServer) SettleChanges(ctx context.Context) { s.changes.SettleChanges(ctx) }
 
@@ -1794,7 +1805,9 @@ func controlSequenceOfOperation(features tdef.Feature) uint8 {
 // The description's ID returns 0x0201.
 //
 // The description's Reportable returns attributes that emit reports on change outside
-// a write: the room temperature and SystemMode.
+// a write: the room temperature and SystemMode. The server tells both itself; a
+// host whose model also fires a notifier of its own makes no second change of it
+// ([ThermostatServer.OnAttributeReport]).
 func (s *ThermostatServer) MatterDescribe() contract.ClusterDescription {
 	d := s.inst.MatterDescribe()
 	d.ID = tdef.ClusterID

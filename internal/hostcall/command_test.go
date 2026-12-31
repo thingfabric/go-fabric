@@ -61,6 +61,8 @@ func TestCameFrom(t *testing.T) {
 	entered := hostcall.Enter(ctx)
 	within, endB := hostcall.ForCommand(entered, b)
 	defer endB()
+	nested, endNested := hostcall.ForCommand(ctx, b)
+	defer endNested()
 	type spanKey struct{}
 	for name, c := range map[string]struct {
 		ctx  context.Context
@@ -72,6 +74,7 @@ func TestCameFrom(t *testing.T) {
 		"entered":                  {entered, true, false},
 		"entered under a span":     {hostcall.WithHostValues(entered, context.WithValue(context.Background(), spanKey{}, 1)), true, false},
 		"by a command within":      {within, true, true},
+		"by a command of the port": {nested, true, true},
 		"entered from that":        {hostcall.Enter(within), true, true},
 		"a set handed on, entered": {hostcall.Enter(hostcall.EnterSet(within)), true, true},
 		"told of a change":         {hostcall.PastCommand(ctx), false, false},

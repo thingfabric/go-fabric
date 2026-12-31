@@ -42,15 +42,12 @@ func sources(t *testing.T) map[string]*ast.File {
 // closedElsewhere are the functions that open a collector of a host set and hand
 // its close on, as "file: function", with who closes it.
 var closedElsewhere = map[string]string{
-	"energy/devicemanagement.go: begin":  "the returned function commits it; each caller defers it",
-	"specserver/tx.go: Begin":            "the public form; its callers are held to the same rule",
-	"energy/evse.go: lock":               "unlock commits it, once per lock",
-	"energy/waterheater.go: EndBoost":    "tell, deferred, commits it",
-	"energy/waterheater.go: boost":       "tell, deferred, commits it",
-	"energy/waterheater.go: cancelBoost": "tell, deferred, commits it",
-	"boolcfg/boolcfg.go: storeLocked":    "the returned function commits it; each caller queues it with the store",
-	"camera/state.go: begin":             "the returned function commits it; each caller defers it",
-	"tls/client.go: publishFor":          "hostcall.Tell, deferred, commits it, or hands it to the caller that holds a lock",
+	"energy/devicemanagement.go: begin": "the returned function commits it; each caller defers it",
+	"specserver/tx.go: Begin":           "the public form; its callers are held to the same rule",
+	"energy/evse.go: lock":              "unlock commits it, once per lock",
+	"boolcfg/boolcfg.go: storeLocked":   "the returned function commits it; each caller queues it with the store",
+	"camera/state.go: begin":            "the returned function commits it; each caller defers it",
+	"tls/client.go: publishFor":         "hostcall.Tell, deferred, commits it, or hands it to the caller that holds a lock",
 }
 
 // TestEveryCollectorIsClosed: a function under cluster/ that opens a host set's

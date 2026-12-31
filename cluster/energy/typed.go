@@ -5,7 +5,6 @@ package energy
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -86,7 +85,7 @@ func listOf[T spec.Encodable](v any) ([]T, bool) {
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers see it, and the call is not abortable.
-func (s *CommodityPriceServer) SetAttributes(ctx context.Context, patch specserver.Patch) (err error) {
+func (s *CommodityPriceServer) SetAttributes(ctx context.Context, patch specserver.Patch) error {
 	ctx = hostcall.Enter(ctx)
 	values := patch.AttributeValues()
 	ids, checked, err := checkedSet(s.Elements, values)
@@ -140,13 +139,9 @@ func (s *CommodityPriceServer) SetAttributes(ctx context.Context, patch specserv
 		}
 	}
 	// One set, one commit: the setters collect in tx, told once when the
-	// set closes it; the events they raised are emitted after it, an emit
-	// error the set's ([eventQueue]).
+	// set closes it, each event behind the change it goes with ([emitIn]).
 	tx := s.srv.Begin(ctx)
-	defer func() {
-		tx.Commit()
-		err = errors.Join(err, s.events.emit(ctx, s.srv))
-	}()
+	defer tx.Commit()
 	for _, fn := range apply {
 		if err := fn(tx); err != nil {
 			return err
@@ -165,7 +160,7 @@ func (s *CommodityPriceServer) SetAttributes(ctx context.Context, patch specserv
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers see it, and the call is not abortable.
-func (s *GridConditionsServer) SetAttributes(ctx context.Context, patch specserver.Patch) (err error) {
+func (s *GridConditionsServer) SetAttributes(ctx context.Context, patch specserver.Patch) error {
 	ctx = hostcall.Enter(ctx)
 	values := patch.AttributeValues()
 	ids, checked, err := checkedSet(s.Elements, values)
@@ -202,13 +197,9 @@ func (s *GridConditionsServer) SetAttributes(ctx context.Context, patch specserv
 		}
 	}
 	// One set, one commit: the setters collect in tx, told once when the
-	// set closes it; the events they raised are emitted after it, an emit
-	// error the set's ([eventQueue]).
+	// set closes it, each event behind the change it goes with ([emitIn]).
 	tx := s.srv.Begin(ctx)
-	defer func() {
-		tx.Commit()
-		err = errors.Join(err, s.events.emit(ctx, s.srv))
-	}()
+	defer tx.Commit()
 	for _, fn := range apply {
 		if err := fn(tx); err != nil {
 			return err
