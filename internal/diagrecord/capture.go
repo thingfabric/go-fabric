@@ -315,18 +315,6 @@ func SecretAttr(key string) bool {
 	return strings.Contains(k, "passcode") || strings.Contains(k, "password") || strings.Contains(k, "secret") || strings.Contains(k, "private")
 }
 
-// Secrets is a scrubber of values: each of at least four characters is
-// replaced by "[redacted]" in every text it is applied to.
-func Secrets(values []string) *strings.Replacer {
-	var pairs []string
-	for _, s := range values {
-		if len(s) >= 4 {
-			pairs = append(pairs, s, "[redacted]")
-		}
-	}
-	return strings.NewReplacer(pairs...)
-}
-
 // LogRecord is one captured record: secret attributes' values replaced,
 // secrets scrubbed from every text, the binding attribute dropped.
 func LogRecord(scrub *strings.Replacer, at time.Time, level slog.Level, msg string, attrs []slog.Attr) diagreport.LogRecord {

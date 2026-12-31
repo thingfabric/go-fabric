@@ -11,6 +11,7 @@ package commissioner
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -90,6 +91,9 @@ type netDevice struct {
 	creds     []byte
 	dataset   []byte
 	arms      []uint16
+	// debug is the DebugText of a refused add and connect, after the
+	// credential arrived; empty is the device's own words.
+	debug string
 }
 
 func (d *netDevice) record(call string, bc *uint64) {
@@ -149,6 +153,9 @@ func (d *netDevice) handle(req imRequest) (opcode uint8, payload []byte, ok bool
 				d.dataset, id = r.OperationalDataset, []byte{1, 2, 3, 4, 5, 6, 7, 8}
 			}
 			resp := netcomm.NetworkConfigResponse{NetworkingStatus: d.addStatus}
+			if d.debug != "" {
+				resp.DebugText = &d.debug
+			}
 			if d.addStatus == netcomm.NetworkCommissioningStatusSuccess {
 				d.networks = networksValue{{NetworkId: id, Connected: d.connected}}
 				if !d.noIndex {
@@ -163,7 +170,7 @@ func (d *netDevice) handle(req imRequest) (opcode uint8, payload []byte, ok bool
 			_ = r.DecodeTLV(fields)
 			d.record("connect", r.Breadcrumb)
 			path.Command = netcomm.CmdConnectNetworkResponse
-			dbg := "no such network"
+			dbg := cmp.Or(d.debug, "no such network")
 			resp := netcomm.ConnectNetworkResponse{NetworkingStatus: d.connect, ErrorValue: spec.Nullable[int32]{Null: true}}
 			if d.connect != netcomm.NetworkCommissioningStatusSuccess {
 				resp.DebugText = &dbg
