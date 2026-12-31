@@ -1608,3 +1608,88 @@ Moved here from the open register; text verbatim, the closing note appended.
 ## Closed with the addresses learned during a pairing (#888)
 
 - **F-2fc8945be-1: an interrupted round of address changes loses what it had not delivered.** `client/discovery.Service.AddressChanges` (`client/discovery/service.go`) reads the addresses, counts all of them as known and delivers the differences one at a time; when the set changes meanwhile it reads again. What was not delivered by then is a difference no more: an addition is never told while the address stays advertised, and a deletion never at all. As matter.js (`knownAddresses` replaced, `packages/general/src/net/dns-sd/IpService.ts:160-162`, and the restart, `continue loop`, `:189-191`, at `2fc8945be`). A record that flaps makes rounds overlap. In `client/peer` a queued address whose deletion was lost is not attempted, as discovery does not carry it (`heldLocked`); one whose addition was lost is not tried until it is announced anew. Fix: compare with what was delivered, not with the set read. By code reading, not run; upstream candidate `notes/upstream/uc-20-address-changes-interrupted-round.md`. Closed: an address counts as known once its change was delivered (`BD-Matter-Discovery-InterruptedRound` in `by_design.md`); the loss was then seen in `controller:TestPairTakesUpAnAddressLearnedDuringTheAttempt`, which failed in 10 of 20 runs with the race detector before.
+
+## Closed with the values of a change (#902)
+
+- **The open-window commands are not Busy while a rollback runs (2026-12-31).**
+  OpenCommissioningWindow and OpenBasicCommissioningWindow ask
+  `GeneralCommissioning.FailSafeArmed` (`cluster/core/general_commissioning.go`,
+  wired in `node/root.go`), which is false from the end of the fail-safe on, and
+  already for a window that is due and not ended yet. The rollback then still
+  runs: store, participants, a border router's driver; until the credentials went
+  the fabric of the failed commissioning has its CASE sessions. connectedhomeip
+  answers Busy until the cleanup is over: neither armed nor busy is
+  `IsFailSafeFullyDisarmed` (`src/app/FailSafeContext.h:93` at 043d5633), which
+  both open commands ask, `OpenCommissioningWindow`
+  (`src/app/clusters/administrator-commissioning-server/AdministratorCommissioningLogic.cpp:53` at 043d5633)
+  the first. matter.js holds while the context exists, `isFailsafeArmed`
+  (`packages/protocol/src/protocol/DeviceCommissioner.ts:201-203` at 2fc8945be), and
+  the context outlives its rollback: `beginDestruction`
+  (`packages/general/src/util/Construction.ts:444-448` at 2fc8945be) runs
+  `invokeDestructor` (`packages/general/src/util/Construction.ts:429-440` at 2fc8945be),
+  here the callback of `close`
+  (`packages/protocol/src/common/FailsafeContext.ts:198-207` at 2fc8945be) with the
+  rollback, before `destroyed`
+  (`packages/general/src/util/Construction.ts:406-407` at 2fc8945be), on which
+  `beginTimed` (`packages/protocol/src/protocol/DeviceCommissioner.ts:167-169` at 2fc8945be)
+  lets the context go.
+  Fix: the probe of AdministratorCommissioning answers armed while a rollback is in
+  flight or a window is due; `FailSafeFabric`, which the credential commands ask,
+  stays as it is. Test: an open command from inside a role's expiry answers Busy.
+  **Closed:** `GeneralCommissioning.FailSafeArmed` stays true for a window that is due and
+  until the rollback of an ended fail-safe is through (`failSafeRollbacks.ended`,
+  `cluster/core/general_commissioning_rollback.go`); `FailSafeFabric` is unchanged.
+  `TestOpenWindowIsBusyWhileAFailSafeRollsBack`,
+  `TestOpenWindowIsBusyWhileADueFailSafeWaitsForItsEnd`.
+
+- **The PASE sessions close after the participants of the rollback
+  (2026-12-31).** `trackRollbackLocked`
+  (`cluster/core/general_commissioning_rollback.go`) closes them behind the role's
+  expiry, which reverts the credentials and then the participants, the network
+  driver among them (`node/root.go`, `FailSafeExpired`). matter.js
+  closes the PASE session before it restores the networks, both in `rollback`
+  (`packages/protocol/src/common/FailsafeContext.ts:275-318` at 2fc8945be). A
+  slow border router keeps the PASE session and its implicit Administer for as long.
+  Candidate: close the sessions right after the credentials and keep the deferred
+  close for a role that panics.
+  **Closed:** they close with `FailSafeControl.RollBackCredentials`, once, and behind
+  the role when it panics or does not call that (`closePASESessions`).
+  `TestPASESessionsCloseBeforeTheParticipants`, `TestFailSafeExpiryOrder` (`node`).
+
+- **A listener of the fabric list runs inside the rollback of the credentials
+  (2026-12-31, by reading only, no test).** `reportRolledBack`
+  (`cluster/core/operational_credentials.go`) tells the listeners of
+  OperationalCredentials (`notifyChanged`, `OnMatterValueChanged`) after the pending
+  fabric's row went and before the removal is handed on (`fabricRemoved`), which
+  among the rest ends the fabric's sessions. A listener of the host that blocks there
+  holds up that, the participants and the close of the PASE sessions. The change of
+  GeneralCommissioning is told after the rollback for this reason. Fix: hand the
+  removal on first and tell the list last, the same for RemoveFabric; to be judged
+  against both references.
+  **Closed for the rollback:** the removal and the restored fabric are handed on and the
+  PASE sessions closed first, the listeners told once after them
+  (`handOnRolledBack`, `TestABlockedFabricListListenerDoesNotHoldUpTheRemoval`).
+  RemoveFabric stays open.
+
+- **Three servers wait for another goroutine's event without a bound
+  (2026-12-31).** A peer's request that raised an event waits until it was
+  emitted, also when another goroutine is emitting and a hook of the host blocks
+  it: AccessControl (`cluster/core/access_control.go`, `stored`, which holds the
+  session's turn, the write hold of endpoint 0 and the write transaction), the
+  energy servers' event queue (`cluster/energy/eventqueue.go`, `emit`, a
+  `sync.Cond` that not even the node's stop ends) and BooleanState
+  (`cluster/measurement/booleanstate_held.go`, `aroundStore`). A blocked hook then
+  holds the requests of every peer to that server, where the wait for a change is
+  bounded (`endpoint/settle_changes.go`). Way out: queue the event in the storing
+  hold with `cluster.Storing.Then` and drop the server's own queue and wait; the
+  dispatcher's `SettleChanges` then covers it, with its grace and its bound. Two
+  things change with it and are to be decided: the response may precede the event
+  once the bound is over, which for AccessControl is the record of who changed the
+  list, and the energy servers return the emitter's error to the call, which a
+  queued call can only log.
+  **Closed for AccessControl:** the events are queued in the hold of the write that
+  stored them (`AccessControl.stored`), its own queue and wait are gone, and
+  `SettleChanges` covers them. Decided with it: behind a hook that blocks, the response
+  leaves before AccessControlEntryChanged once the bound of the wait is over.
+  `TestAnACLWriteDoesNotWaitForAnotherWritesHook`, `TestAnACLWriteIsAnsweredAfterItsEvent`
+  (`endpoint`).

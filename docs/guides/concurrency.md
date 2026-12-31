@@ -204,6 +204,10 @@ that, one goroutine tells at a time:
   milliseconds only. A command that is answered before its change was told advances
   the cluster's `DataVersion` for itself and once more when the change is told, so a
   subscriber may see two advances for one command; it misses no change.
+- The events of AccessControl, which say who changed the Acl or the Extension, leave
+  through the same order, and the wait of a request covers them. Behind an event hook
+  that blocks, the response to a write leaves before its event once that time is
+  over; the event follows.
 - A change a callback makes to the server that tells it is told after every
   callback heard the running one, not inside it.
 - A callback may send a command to the server that tells it: what a command

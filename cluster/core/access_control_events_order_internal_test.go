@@ -87,7 +87,8 @@ func TestAccessControlHookMayChangeTheACL(t *testing.T) {
 
 // TestAccessControlEventsLeaveInTheOrderOfTheWrites: while the hook holds up
 // the event of one write, a second write is stored; its events follow the
-// first's, and neither write returns before its events have left.
+// first's, and neither write is settled, as the dispatcher has a peer's request
+// wait for it, before its events have left.
 func TestAccessControlEventsLeaveInTheOrderOfTheWrites(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -106,6 +107,7 @@ func TestAccessControlEventsLeaveInTheOrderOfTheWrites(t *testing.T) {
 			if _, err := a.MatterWrite(ctx, acldef.AttrAcl, aclOf(subject)); err != nil {
 				t.Error(err)
 			}
+			a.SettleChanges(ctx)
 			returned[i] = true
 		}
 		go write(0, 0x4003)
@@ -124,6 +126,53 @@ func TestAccessControlEventsLeaveInTheOrderOfTheWrites(t *testing.T) {
 			t.Errorf("returned %v, events of %#x, want both writes' in their order", returned, got)
 		}
 	})
+}
+
+// TestAnACLWriteDoesNotWaitForAnotherWritesHook: while the hook holds up the event
+// of one write, the write of another peer is stored and returns; what waits for its
+// event is SettleChanges, which the dispatcher bounds.
+func TestAnACLWriteDoesNotWaitForAnotherWritesHook(t *testing.T) {
+	t.Parallel()
+	for _, w := range []struct {
+		name  string
+		attr  datatype.AttributeID
+		value any
+	}{
+		{"Acl", acldef.AttrAcl, aclOf(0x2003)},
+		{"Extension", acldef.AttrExtension, []acldef.AccessControlExtensionStruct{{Data: []byte{0x17, 0x18}, FabricIndex: 3}}},
+	} {
+		t.Run(w.name, func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				a, ctx := orderedACL(t)
+				gate, told := make(chan struct{}), 0
+				a.SetMatterEventEmitter(emitterFunc(func(any) {
+					<-gate
+					told++
+				}))
+				go func() { _, _ = a.MatterWrite(ctx, acldef.AttrAcl, aclOf(0x4003)) }()
+				synctest.Wait()
+				returned, settled := false, false
+				go func() {
+					if moved, err := a.MatterWrite(ctx, w.attr, w.value); err != nil || len(moved) != 1 {
+						t.Errorf("the write moved %v, %v", moved, err)
+					}
+					returned = true
+					a.SettleChanges(ctx)
+					settled = true
+				}()
+				synctest.Wait()
+				if !returned || settled {
+					t.Errorf("while the hook blocks: returned %t, settled %t, want true, false", returned, settled)
+				}
+				close(gate)
+				synctest.Wait()
+				if !settled || told != 2 {
+					t.Errorf("after it: settled %t, %d events; want true, 2", settled, told)
+				}
+			})
+		})
+	}
 }
 
 // TestDropOfAFabricWaitsForNoHook: a hook that holds up the event of a write
@@ -197,7 +246,7 @@ func (s *storeOrder) ReplaceACL(ctx context.Context, f datatype.FabricIndex, e [
 
 // TestAccessControlConcurrentWritesTellInStoreOrder: of writes made at once,
 // the events are told in the order the store took the entries, and each
-// write's own before it returns.
+// write's own before it is settled.
 func TestAccessControlConcurrentWritesTellInStoreOrder(t *testing.T) {
 	t.Parallel()
 	a, ctx := orderedACL(t)
@@ -221,10 +270,11 @@ func TestAccessControlConcurrentWritesTellInStoreOrder(t *testing.T) {
 			if _, err := a.MatterWrite(ctx, acldef.AttrAcl, aclOf(subject)); err != nil {
 				t.Error(err)
 			}
+			a.SettleChanges(ctx)
 			mu.Lock()
 			defer mu.Unlock()
 			if !slices.Contains(told, subject) {
-				t.Errorf("the write of %#x returned before its event", subject)
+				t.Errorf("the write of %#x was settled before its event", subject)
 			}
 		})
 	}
