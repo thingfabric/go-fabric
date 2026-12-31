@@ -877,10 +877,10 @@ func (m *Manager) flushOne(ctx context.Context, sub *Subscription, now time.Time
 		// The report the flush waited for failed: nothing more is
 		// sent, as matter.js returns from a closed subscription's
 		// failed update without a further report
-		// (packages/node/src/node/server/ServerSubscription.ts:564-567
-		// at 2fc8945be; its #flush, :773-783, from #cancel only, :863,
+		// (packages/node/src/node/server/ServerSubscription.ts:564-567, #isTerminated
+		// at 2fc8945be; its #flush, :773-783, from #cancel only, :863, #cancel,
 		// only notes the next update while one is in flight,
-		// :525-528).
+		// :525-528, #triggerSendUpdate).
 		return
 	}
 	work, due := sub.drainDue(now, m.eventSourceOf(), true)

@@ -104,7 +104,7 @@ const (
 	// takes, on the wire and in entries. RFC 6763 §6.2 does not recommend
 	// one past 1300 bytes. The entries are this module's judgement: four
 	// times the 16 a commissionable node may need, connectedhomeip knowing
-	// 15 keys (src/lib/dnssd/TxtFields.h:98-113 at 043d5633). An entry costs
+	// 15 keys (src/lib/dnssd/TxtFields.h:98-113, txtFieldInfo at 043d5633). An entry costs
 	// a slice of its own here, however short it is on the wire.
 	maxTXTBytes   = 1300
 	maxTXTEntries = 64

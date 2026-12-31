@@ -248,7 +248,7 @@ type nameAndType struct {
 // 1500 questions, and each of those left is held against every record of every
 // service. None that has an answer is left out, however many a query asks.
 //
-// matter.js goes through all of them (InterfaceResponder.ts:343-354 at
+// matter.js goes through all of them (InterfaceResponder.ts:343-354, #sendAnswer at
 // 2fc8945be); the answer is the same.
 func (lr *linkRecords) relevant(questions []dns.Question) []dns.Question {
 	type kind struct {

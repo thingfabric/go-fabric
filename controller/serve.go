@@ -223,7 +223,7 @@ func rootDescriptor(root *endpoint.Endpoint) *mattercore.Descriptor {
 // servedACL is the ACL the tree is served under: on our fabric, the
 // administrator is RootNodeID — ourselves — and the nodes the registry holds
 // may operate the requestor over CASE. The entry is the one matter.js's
-// requestor adds for itself (WebRtcTransportRequestorServer.ts:167-176:
+// requestor adds for itself (WebRtcTransportRequestorServer.ts:167-176, acl:
 // Operate, CASE, no subject, the requestor's endpoint and cluster) and node/
 // adds on the device side (node/webrtc_requestor_acl.go), with the known nodes
 // as its subjects: a node the host forgot or decommissioned has its

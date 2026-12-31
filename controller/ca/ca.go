@@ -231,7 +231,7 @@ type Config struct {
 	// database file with store.Scrub, as controller.New does for its own.
 	// A copy made before still holds the key. matter.js has no such seam:
 	// its CertificateAuthority stores the root key pair, which it may lack
-	// only when an ICAC signs (CertificateAuthority.ts:213, :359-361 at
+	// only when an ICAC signs (CertificateAuthority.ts:213, config, :359-361, #loadFromStorage at
 	// 2fc8945be).
 	RootSigner crypto.Signer
 	// ICACSigner is RootSigner for the ICAC key, with IntermediateCA; what

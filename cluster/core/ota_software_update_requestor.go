@@ -309,7 +309,7 @@ type OTAApplier interface {
 	// administrator can name, so before it installs anything the host verifies
 	// its vendor's signature over the payload, and the vendor and product ids;
 	// matter.js leaves the signature to the product too (validateUpdateFile,
-	// :1161-1168 at 2fc8945be).
+	// OtaSoftwareUpdateRequestorServer.ts:1161-1168 at 2fc8945be).
 	//
 	// The file is the host's from here: move it away or delete it. The next
 	// query deletes one it still finds, never applies it, and asks again.

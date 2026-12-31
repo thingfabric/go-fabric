@@ -40,7 +40,7 @@ import (
 // one. Mirrors matter.js packages/protocol/src/protocol/ExchangeManager.ts:62
 // (MAXIMUM_CONCURRENT_OUTGOING_EXCHANGES_PER_SESSION = 30) and the
 // eviction of :560-575, :587-605 at 2fc8945be; the unsecured session is
-// exempt (:588-591). It holds for the exchanges the peer opens too
+// exempt (:588-591, #cleanupSessionExchanges). It holds for the exchanges the peer opens too
 // ([Exchange.evict]).
 const MaxConcurrentExchangesPerSession = 30
 

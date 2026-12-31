@@ -942,7 +942,7 @@ func requestedTimeZone(list []timesyncdef.TimeZoneStruct) ([]timesyncdef.TimeZon
 	}
 	next := deepcopy.Each(list)
 	for i := range next {
-		if name := next[i].Name; name != nil && *name == "" { // an empty name is no name (TimeSynchronizationCluster.cpp:681-698)
+		if name := next[i].Name; name != nil && *name == "" { // an empty name is no name (TimeSynchronizationCluster.cpp:681-698, SetTimeZone)
 			next[i].Name = nil
 		}
 	}

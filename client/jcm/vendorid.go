@@ -171,15 +171,15 @@ func Verify(ctx context.Context, info *Info, clientChallenge, attestationChallen
 	if !verifyRaw(nocKey, tbs, resp.Signature) { // VendorIdVerificationClient.cpp:89-96
 		return ErrSignature
 	}
-	admin, err := verifyChain(info.AdminNOC, info.AdminICAC, rcac.PublicKey) // VendorIdVerificationClient.cpp:98-101
+	admin, err := verifyChain(info.AdminNOC, info.AdminICAC, rcac.PublicKey) // VendorIdVerificationClient.cpp:98-101, Verify
 	if err != nil {
 		return err
 	}
 	// The signature covers the fabric id info states, and the signer is who
 	// states it; the certificate says which fabric the administrator is of. As
-	// with matter.js, whose verifyData builds the message it verifies from the
-	// NOC subject's fabric id (VendorIdVerification.ts:200-220 at 2fc8945be), a
-	// difference is a signature that does not verify.
+	// with matter.js, which builds the message it verifies from the NOC
+	// subject's fabric id (verifyData, VendorIdVerification.ts:177-220 at
+	// 2fc8945be), a difference is a signature that does not verify.
 	if admin.FabricID != info.AdminFabricID {
 		return fmt.Errorf("%w: the NOC is of fabric %016X, the peer stated %016X", ErrSignature, uint64(admin.FabricID), uint64(info.AdminFabricID))
 	}
@@ -197,7 +197,7 @@ func Verify(ctx context.Context, info *Info, clientChallenge, attestationChallen
 	if err != nil {
 		return fmt.Errorf("jcm: globally trusted root: %w", err)
 	}
-	_, err = verifyChain(info.AdminNOC, info.AdminICAC, trusted.PublicKey) // VendorIdVerificationClient.cpp:116-120
+	_, err = verifyChain(info.AdminNOC, info.AdminICAC, trusted.PublicKey) // VendorIdVerificationClient.cpp:116-120, Verify
 	return err
 }
 

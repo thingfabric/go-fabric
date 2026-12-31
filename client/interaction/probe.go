@@ -58,8 +58,8 @@ var errProbeChunks = errors.New("interaction: probe read sent too many report ch
 // (Read({fabricFilter: false}), :401), sent with opts.SuppressPeerLoss and
 // opts.MaxRetransmissions (:402-405); its reports are drained as
 // readDataReports reads them (:406), here at most probeMaxReportChunks of
-// them; any error, and the end of ctx, is false (:415-425); the exchange is
-// closed either way (:426-429).
+// them; any error, and the end of ctx, is false (:415-425, probe); the exchange is
+// closed either way (:426-429, probe).
 //
 // The reports are read by this package's readDataReports, the reader of
 // every other read: client/peer's own probe (the address monitor's) sits

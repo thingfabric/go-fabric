@@ -776,7 +776,7 @@ func (s *structure) noteReportedLists(ep *Endpoint, c *Cluster, carries func(id 
 // synchronizeDescriptor reads the Descriptor's lists, all of them with the
 // first batch an interaction has for it and then the ones a batch brings: to
 // read an unchanged list a second time in one interaction changes nothing.
-// ClientStructure.ts:1005-1120 at 2fc8945be.
+// ClientStructure.ts:1005-1120, #synchronizeDescriptor at 2fc8945be.
 func (s *structure) synchronizeDescriptor(ep *Endpoint, values map[datatype.AttributeID]spec.Node, brings func(datatype.AttributeID) bool, q *mutateContext) {
 	exposed, again := q.exposed[ep]
 	if !again {
@@ -879,7 +879,7 @@ func (s *structure) noteComposition(ep *Endpoint, entries []descriptor.DeviceTyp
 
 // synchronizeServerList adds the clusters the ServerList names and marks for
 // deletion the exposed ones it omits — not one with a shape waiting or with
-// data in this interaction. ClientStructure.ts:1065-1097 at 2fc8945be. Within
+// data in this interaction. ClientStructure.ts:1065-1097, anyPendingDelete at 2fc8945be. Within
 // one interaction a cluster it omits is judged for good: it is marked, or has
 // a shape or data already. So only the ones it names are left to a later
 // ServerList of the same interaction.
@@ -1044,7 +1044,7 @@ func (s *structure) ownerOf(ep *Endpoint) *Endpoint {
 // eraseBelow removes an endpoint that left the peer, and what it holds
 // (ClientStructure.ts:1241-1266 at 2fc8945be, Endpoint.delete closing its
 // parts): its PartsList, composition, reported lists and kept mark go with
-// it (:1250-1253). Each endpoint is erased once: the walk does not rely on the
+// it (:1250-1253, #erase). Each endpoint is erased once: the walk does not rely on the
 // tree being acyclic. ep's owner still names it until
 // [Endpoint.dropErasedParts].
 func (s *structure) eraseBelow(ep *Endpoint) {
@@ -1165,7 +1165,7 @@ func (s *structure) applyPendingChanges() {
 }
 
 // settle looks up the endpoints on the node, queues the erase of the ones that
-// are gone and places the parts last (ClientStructure.ts:1375-1383 at
+// are gone and places the parts last (ClientStructure.ts:1375-1383, #applyPendingChanges at
 // 2fc8945be). All of it follows from the PartsLists, the compositions and the
 // endpoints there are: when none of them changed since the last time there is
 // nothing to do.
@@ -1265,7 +1265,7 @@ func (s *structure) rootPartsList() *partsList {
 // node at the last apply and are not now. One with a listed endpoint below it
 // has to wait, since the erase would take that one along: it is logged, the
 // first time as a warning, and asked again with each apply.
-// ClientStructure.ts:1533-1566 at 2fc8945be; what is below the endpoints is
+// ClientStructure.ts:1533-1566, #eraseEndpointsOffTheNode at 2fc8945be; what is below the endpoints is
 // looked up in one walk for all of them.
 func (s *structure) eraseEndpointsOffTheNode(previous, current map[datatype.EndpointNumber]bool) {
 	candidates := maps.Clone(previous)

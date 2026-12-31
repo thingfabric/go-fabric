@@ -16,7 +16,7 @@ import (
 // partPlacement is one run of [structure.placeParts]: it gives every part whose
 // owner can be told that owner, with the outcome of matter.js's #placeParts,
 // #ownerFor, #closestClaimant and #partsAccountedFor (ClientStructure.ts:1412-1460,
-// :1591-1680 at 2fc8945be), the order of the installs included.
+// :1591-1680, #ownerFor at 2fc8945be), the order of the installs included.
 //
 // The work is the module's own. matter.js asks for the owner of every open
 // part again in each pass over the parts, until a pass places none, and ranks
@@ -172,7 +172,7 @@ func (p *partPlacement) split(claimants []*Endpoint) (ordinary, fullFamily []*En
 
 // contenders are the numbers of the claimants that contradict owner: beside an
 // owner that lists its children every other such one, else every full-family
-// claimant whose list leaves the owner out (ClientStructure.ts:1620-1628 at
+// claimant whose list leaves the owner out (ClientStructure.ts:1620-1628, contenders at
 // 2fc8945be).
 func (p *partPlacement) contenders(claimants []*Endpoint, owner *Endpoint) []int {
 	ordinary, fullFamily, _ := p.split(claimants)
@@ -259,7 +259,7 @@ func (p *partPlacement) markedIn(c claimedEndpoints) (n int) {
 }
 
 // partsAccountedFor: the PartsLists of ep's parts are all in. Parts off the
-// node are passed over. ClientStructure.ts:1668-1680 at 2fc8945be.
+// node are passed over. ClientStructure.ts:1668-1680, #partsAccountedFor at 2fc8945be.
 func (p *partPlacement) partsAccountedFor(ep *Endpoint) bool {
 	known, ok := p.accounted[ep]
 	if ok {

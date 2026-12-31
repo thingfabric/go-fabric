@@ -136,7 +136,7 @@ type Requestor struct {
 // and the candidates it has until then; each signal that waits keeps its
 // payload and the goroutine that handles it. The module's own judgement:
 // matter.js holds any number
-// (WebRtcTransportRequestorServer.ts:361-388 at 2fc8945be).
+// (WebRtcTransportRequestorServer.ts:361-388, #awaitRegistration at 2fc8945be).
 const maxHeldSignals = 32
 
 // signalWaiter is one held signal: the key it waits for, and whether a

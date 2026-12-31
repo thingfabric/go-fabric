@@ -85,8 +85,8 @@ func (s *DoorLockServer) setCredentialLocked(ctx context.Context, req lockdef.Se
 	return resp, err
 }
 
-// storeCredentialLocked is the rest of setCredential, behind the duplicate
-// check (DoorLockServer.ts:444-572).
+// storeCredentialLocked is what setCredential does behind the duplicate check
+// (setCredential, DoorLockServer.ts:419-572, from :444).
 func (s *DoorLockServer) storeCredentialLocked(ctx context.Context, req lockdef.SetCredentialRequest, fabricIndex datatype.FabricIndex,
 	ref store.DoorLockCredentialRef, respond func(contract.Status, *uint16) (lockdef.SetCredentialResponse, error),
 ) (lockdef.SetCredentialResponse, error) {

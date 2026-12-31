@@ -30,7 +30,7 @@ import (
 )
 
 // The datastore's capacities, connectedhomeip's
-// (JointFabricDatastore.h:683-688 at 043d5633). MaxACLs is one node's here,
+// (JointFabricDatastore.h:683-688, kMaxNodes to kMaxACLs at 043d5633). MaxACLs is one node's here,
 // where connectedhomeip bounds the whole list with it: what one node lists
 // leaves the others' places alone.
 const (

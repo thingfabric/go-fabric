@@ -182,8 +182,8 @@ func TestAReadEndsWithItsSession(t *testing.T) {
 // established by it all the same, and a filter of another version changes
 // nothing.
 //
-// Mirrors matter.js packages/protocol/src/action/server/AttributeReadResponse.ts:276-281,
-// :367-386 at 2fc8945be: the version is compared before the state is read.
+// Mirrors matter.js packages/protocol/src/action/server/AttributeReadResponse.ts:276-281, skipVersion,
+// :367-386, readClusterForWildcard at 2fc8945be: the version is compared before the state is read.
 func TestAHeldClusterIsNotRead(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

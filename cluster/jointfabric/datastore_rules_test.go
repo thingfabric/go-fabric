@@ -177,8 +177,8 @@ func TestAdminAndNodeCommandStatuses(t *testing.T) {
 }
 
 // TestDatastoreCapacities: a full table refuses with FAILURE
-// (CHIP_ERROR_NO_MEMORY; JointFabricDatastore.cpp:380, :1826). Bindings are
-// bounded per node, not in all as connectedhomeip's are (:2648).
+// (CHIP_ERROR_NO_MEMORY; JointFabricDatastore.cpp:380, :1826, AddAdmin). Bindings are
+// bounded per node, not in all as connectedhomeip's are (:2648, AddBindingToEndpointForNode).
 func TestDatastoreCapacities(t *testing.T) {
 	ctx := t.Context()
 	d := newStore(t, newTrackingSync())

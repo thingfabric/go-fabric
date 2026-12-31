@@ -253,9 +253,9 @@ func f() {
 // each Matter version whose definition is written out.
 const (
 	citecheckConstructRatchet    = 0
-	citecheckNamesNothingInCode  = 5685
-	citecheckNamesNothingInTests = 3228
-	citecheckNamesNothingInDocs  = 770
+	citecheckNamesNothingInCode  = 5673
+	citecheckNamesNothingInTests = 3224
+	citecheckNamesNothingInDocs  = 765
 )
 
 func readConstructs(t *testing.T, name string) constructArtefact {

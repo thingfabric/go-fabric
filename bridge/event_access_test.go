@@ -41,7 +41,7 @@ func vendorEventsDefinition() *spec.Cluster {
 // its own fabric alone, and a concrete path is answered at the same access.
 // The access is the server's when it was installed: an emit asks it nothing,
 // and a record keeps it once the server is gone. matter.js takes a served
-// event's own limits (EventReadResponse.ts:168-187, :220-225, :344-352 at
+// event's own limits (EventReadResponse.ts:168-187, #addConcrete, :220-225, #addConcrete, :344-352, #readAllowedEvents at
 // 2fc8945be).
 func TestEventAccessOfAVendorCluster(t *testing.T) {
 	t.Parallel()

@@ -66,9 +66,9 @@ func (t *ifaceTable) interfaces(clk clock.Clock) []ifaceNets {
 //
 // It is matter.js's rule: a message whose source is on no interface's network
 // is dropped before its cache sees it (packages/general/src/net/udp/
-// UdpMulticastServer.ts:142-156 at 2fc8945be), except one from an address with
+// UdpMulticastServer.ts:142-156, onMessage at 2fc8945be), except one from an address with
 // fd, which counts as one of the default interface
-// (packages/nodejs/src/net/NodeJsNetwork.ts:158-163 at 2fc8945be): a device may
+// (packages/nodejs/src/net/NodeJsNetwork.ts:158-163, getNetInterfaceForRemoteAddress at 2fc8945be): a device may
 // have such an address of a prefix this host has none of. As there, the source
 // is judged by every interface of the host, not by the one it arrived on, so
 // an answer is taken where two interfaces share a link.

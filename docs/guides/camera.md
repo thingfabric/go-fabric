@@ -437,7 +437,7 @@ manual triggers, and ends nothing that runs: the media is the host's. In
   `PushTransportPort` while a mode is on.
 
 connectedhomeip's camera app does the same outside its cluster servers
-(`webrtc-provider-manager.cpp:1176-1206`, `push-av-stream-manager.cpp:432-450`
+(`PrivacyModesChanged` `webrtc-provider-manager.cpp:1176-1206`, `SetTransportStatus` `push-av-stream-manager.cpp:432-450`
 and `:1033-1046` at `043d5633`); the reference daemon shows it
 (`examples/reference-bridge/camera.go`, `privacyChanged`).
 

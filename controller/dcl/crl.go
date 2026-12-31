@@ -361,7 +361,7 @@ func (r *crlParseResult) supported() error {
 // The work is linear in the size of the CRL: sameName, which reads both names
 // anew, compares an issuer once, where it is named, and its verdict holds for
 // the entries that follow. matter.js compares at every entry
-// (DclCertificateService.ts:2394-2400). It ends with ctx, whose error it
+// (DclCertificateService.ts:2394-2400, sameName). It ends with ctx, whose error it
 // returns.
 func (r *crlParseResult) readEntries(ctx context.Context, authorityName []byte, sameName func(a, b []byte) bool) error {
 	foreign := false

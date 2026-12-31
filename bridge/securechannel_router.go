@@ -209,8 +209,8 @@ func (b *Bridge) paseHandshakeOfAnother(key HandshakeKey) bool {
 // differs still addresses this node; without this one Sigma1 could begin
 // [maxCaseHandshakes] handshakes and take the place of every one in
 // progress. An initiator draws a new random for each handshake (matter.js
-// packages/protocol/src/session/case/CaseClient.ts:120 at 2fc8945be,
-// connectedhomeip CASESession.cpp:798-800 at 043d5633), so no handshake of
+// packages/protocol/src/session/case/CaseClient.ts:120, initiatorRandom at 2fc8945be,
+// connectedhomeip CASESession.cpp:775-800, SendSigma1 at 043d5633), so no handshake of
 // its own meets this. The controller's responder holds it the same way
 // (client/handshake/server.go, claim). Under one key the bytes decide, as
 // above. Copies of one initiator's Sigma1 arrive

@@ -738,7 +738,8 @@ func EventPathsForNode(paths []ConcreteEventPath, localNodeID datatype.NodeID) [
 // values. Both walk the log once (#readAllowedEvents :335-367 over
 // packages/protocol/src/events/OccurrenceManager.ts:250-285, get). One
 // difference in form: matter.js checks access while it registers a path
-// (#addConcrete :204-207 and :220-225, #addEventForWildcard :305-311),
+// (EventReadResponse.ts:204-207 and :220-225, #addConcrete, and :305-311,
+// #addEventForWildcard),
 // where this function judges each record the paths select.
 func NewEventReports(ctx context.Context, auth EventReadAuthorizer, log *EventLog, paths []ConcreteEventPath, filters []EventMinimumNumber) (statuses, events []EventReport) {
 	localNodeID := auth.Subject.LocalNodeID

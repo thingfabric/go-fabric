@@ -1321,8 +1321,9 @@ func (d *TopologyDispatcher) attributesFor(srv contract.ClusterServer, path im.C
 // this in HandleReadRequest for DataVersionFilter evaluation.
 // A cluster the reader holds at that version is not read
 // ([readpass.Held]): the result has no value, and the filter drops it, as
-// matter.js compares the version before it reads the state (:276-281,
-// :367-386).
+// matter.js compares the version before it reads the state
+// (AttributeReadResponse.ts:276-281, skipVersion, :367-386,
+// readClusterForWildcard at 2fc8945be).
 // Mirrors matter.js, whose attribute value carries the cluster's version
 // (packages/protocol/src/action/server/AttributeReadResponse.ts:302-308,
 // :508-515 at 2fc8945be).

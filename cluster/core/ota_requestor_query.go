@@ -408,7 +408,7 @@ func (r *OTASoftwareUpdateRequestor) sleep(ctx context.Context, d time.Duration)
 // waited is how long AwaitNextAction held this update already. At 24 h in all
 // a further one ends it as a failed request does, and the provider counts as
 // asked: the node has one requestor, and matter.js, which asks without an end
-// (:810-823 at 2fc8945be), would let one provider keep every other fabric's
+// (OtaSoftwareUpdateRequestorServer.ts:810-823, #validateApplyUpdate at 2fc8945be), would let one provider keep every other fabric's
 // from being asked (BD-Matter-OTARequestor-NoApplyWithoutProceed).
 func (r *OTASoftwareUpdateRequestor) validateApplyUpdate(ctx context.Context, req provdef.ApplyUpdateRequestRequest, sess OTAProviderSession, loc otadef.ProviderLocation, waited time.Duration) bool {
 	r.setProgress(ctx, nil)

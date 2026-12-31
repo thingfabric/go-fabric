@@ -19,7 +19,7 @@ import (
 
 // passPlacement is #placeParts with #ownerFor, #closestClaimant and
 // #partsAccountedFor as matter.js writes them (ClientStructure.ts:1412-1460,
-// :1591-1680 at 2fc8945be): the owner of every open part asked for again in
+// :1591-1680, #ownerFor at 2fc8945be): the owner of every open part asked for again in
 // each pass, until a pass places none. It changes nothing and returns the
 // parts in the order they are placed, each with its owner and the contenders.
 func passPlacement(s *structure) []string {

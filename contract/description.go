@@ -124,7 +124,7 @@ type ClusterDescription struct {
 	// is emitted; it does not ask the server then. A privilege that is stated
 	// and no requirement level refuses the assembly, as in the maps above.
 	// Mirrors matter.js, which reads a served event at the limits its own
-	// cluster states (packages/protocol/src/action/server/EventReadResponse.ts:168-187
+	// cluster states (packages/protocol/src/action/server/EventReadResponse.ts:168-187, #addConcrete
 	// at 2fc8945be).
 	EventAccess map[datatype.EventID]EventAccess
 

@@ -103,7 +103,7 @@ func HandleGroupInvoke(ctx context.Context, d GroupDispatcher, subject contract.
 	// processed as nothing: no path is judged, nothing runs, and the status
 	// is Success, which no wire carries (a group message is not answered).
 	// connectedhomeip ends a group invoke whose paths all fail with
-	// Success (src/app/CommandHandlerImpl.cpp:699-743 at 043d5633).
+	// Success (src/app/CommandHandlerImpl.cpp:653-743, ProcessGroupCommandDataIB at 043d5633).
 	if !subject.IsGroup() || len(req.Invokes) == 0 {
 		return GroupInvokeReport{Status: contract.StatusSuccess}
 	}
@@ -126,7 +126,7 @@ func HandleGroupInvoke(ctx context.Context, d GroupDispatcher, subject contract.
 		if d.Version().CommandLargeMessage(clusterID, commandID) {
 			return contract.StatusInvalidTransportType
 		}
-		// A group session is never timed (:398-400).
+		// A group session is never timed (limits.timed, CommandInvokeResponse.ts:398-400).
 		if d.IsTimedCommand(endpoint, clusterID, commandID) {
 			return contract.StatusNeedsTimedInteraction
 		}

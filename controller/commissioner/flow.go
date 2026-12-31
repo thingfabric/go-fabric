@@ -393,7 +393,7 @@ func (f *flow) execute(ctx context.Context) error {
 // #requestAbort (ControllerCommissioningFlow.ts:557-559 at 2fc8945be): the
 // caller's ctx until CommissioningComplete is started, then one the
 // caller cannot end, so that the device's answer decides from there
-// (:2176). It keeps ctx's values. It drops ctx's deadline as well: each
+// (:2176, #completeCommissioning). It keeps ctx's values. It drops ctx's deadline as well: each
 // request from there is bounded by the exchange's own response timeout, as
 // matter.js's requests, which carry no signal then, and by uncancelableWait
 // (invokeWith).

@@ -1083,8 +1083,9 @@ func endpointRecordsCase(ctx context.Context, t *testing.T, p store.Port) {
 		must(t, p.SaveThermostatPresets(ctx, k, []byte{0x15, 0x18}, []byte{1}))
 		must(t, store.NewThermostatSuggestionStore(p, k).SaveSuggestions(ctx, []byte{0x16, 0x18}, ptr(uint8(3))))
 	}
-	must(t, p.DeleteEndpointRecords(ctx))
-	must(t, p.DeleteEndpointRecords(ctx, "a", "b", "never saved"))
+	var records store.EndpointRecords = p
+	must(t, records.DeleteEndpointRecords(ctx))
+	must(t, records.DeleteEndpointRecords(ctx, "a", "b", "never saved"))
 	for i, k := range keys {
 		kept := i >= 2
 		got, saved, err := p.LoadDoorLockAuth(ctx, k)

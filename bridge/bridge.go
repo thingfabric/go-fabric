@@ -996,9 +996,9 @@ func (b *Bridge) EmitFabricLeavingContext(ctx context.Context, fabricIndex datat
 // that answers needs a fraction of it, one that does not is waited for
 // 500 ms per report ([flushStatusResponseTimeout]). matter.js's leave has no
 // bound of its own: it awaits the update under way
-// (packages/node/src/node/server/ServerSubscription.ts:796-808 at 2fc8945be),
+// (packages/node/src/node/server/ServerSubscription.ts:796-808, #close at 2fc8945be),
 // which its response time ends — its own retransmission schedule plus 7 s
-// (packages/protocol/src/protocol/MRP.ts:94-109).
+// (packages/protocol/src/protocol/MRP.ts:94-109, maxPeerResponseTimeOf).
 const fabricLeavingBudget = 2500 * time.Millisecond
 
 // EmitFabricRemoved runs the bridge's consequences of a fabric's removal:

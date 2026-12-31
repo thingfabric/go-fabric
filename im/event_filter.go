@@ -18,7 +18,7 @@ import (
 // covers it: the one evaluation of a Read's filters and a Subscribe's.
 // Of several filters for one cluster the last counts, as in matter.js, which
 // indexes them by endpoint and cluster
-// (packages/protocol/src/action/server/AttributeReadResponse.ts:70-84 at
+// (packages/protocol/src/action/server/AttributeReadResponse.ts:70-84, process at
 // 2fc8945be).
 func MatchDataVersionFilter(filters []DataVersionFilter, endpoint datatype.EndpointNumber, cluster datatype.ClusterID) (datatype.DataVersion, bool) {
 	for _, f := range slices.Backward(filters) {

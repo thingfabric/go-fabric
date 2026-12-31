@@ -114,11 +114,11 @@ type ICDManagementConfig struct {
 	// StayActiveRequest keeps the device active: a longer request is
 	// granted this much, and the response promises no more on its account.
 	// Zero, the default, grants what is requested, as matter.js does
-	// (IcdManagementServer.ts:617-624, a method it leaves to a device's own
+	// (IcdManagementServer.ts:617-624, stayActive, a method it leaves to a device's own
 	// policy). At least 30000, the promise the command guarantees (Core
 	// §9.16.7.5.1.1); connectedhomeip grants at most those 30 s
-	// (src/app/icd/server/ICDManager.cpp:148-164,
-	// ICDConfigurationData.h:234 at 043d5633).
+	// (src/app/icd/server/ICDManager.cpp:148-164, StayActiveRequest,
+	// ICDConfigurationData.h:234, kGuaranteedStayActiveDuration at 043d5633).
 	MaximumStayActiveDuration uint32
 	// UserActiveModeTriggerHint and UserActiveModeTriggerInstruction are
 	// served with the UserActiveModeTrigger feature, the instruction only
