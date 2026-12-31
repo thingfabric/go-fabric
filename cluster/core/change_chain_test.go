@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 	icddef "thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
 	messagesdef "thingfabric.dev/go-fabric/cluster/spec/messages"
@@ -163,6 +164,38 @@ var chains = map[string]func(t *testing.T) (srv paritytest.ChainServer, act func
 			}
 		}
 	},
+	"NetworkCommissioning": func(t *testing.T) (paritytest.ChainServer, func(i int)) {
+		t.Helper()
+		n := mustNew(NewNetworkCommissioning(NetworkCommissioningConfig{Version: versiontest.Profile()}))
+		return n, func(i int) { _, _ = n.MatterWrite(t.Context(), netcommAttrInterfaceEnabled, i%2 == 0) }
+	},
+	"ThreadNetworkCommissioning": func(t *testing.T) (paritytest.ChainServer, func(i int)) {
+		t.Helper()
+		br := &simBorderRouter{}
+		n := mustNew(NewThreadNetworkCommissioning(t.Context(), ThreadNetworkCommissioningConfig{Version: versiontest.Profile(), BorderRouter: br}))
+		return n, func(i int) {
+			if i%5 == 0 {
+				n.OnFailSafeExpired(t.Context(), 1)
+				return
+			}
+			br.mu.Lock()
+			br.enabled = i%2 == 0
+			br.mu.Unlock()
+			n.Refresh(t.Context())
+		}
+	},
+	"WiFiNetworkCommissioning": func(t *testing.T) (paritytest.ChainServer, func(i int)) {
+		t.Helper()
+		w := mustNew(NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Version: versiontest.Profile(), Driver: &simDriver{}}))
+		return w, func(i int) {
+			if i%5 == 0 {
+				w.OnFailSafeExpired(t.Context(), 1)
+				return
+			}
+			reason := int32(i % 7) //nolint:gosec // small
+			w.linkChanged(contract.WiFiLinkChange{SSID: []byte{byte('a' + i%3)}, Connected: i%2 == 0, ErrorValue: &reason})
+		}
+	},
 	"OTASoftwareUpdateRequestor": func(t *testing.T) (paritytest.ChainServer, func(i int)) {
 		t.Helper()
 		r := mustNew(NewOTASoftwareUpdateRequestor(OTARequestorConfig{
@@ -214,6 +247,23 @@ var chains = map[string]func(t *testing.T) (srv paritytest.ChainServer, act func
 				})
 			case 5:
 				_, _ = s.MatterInvoke(peer, timesyncdef.CmdSetTrustedTimeSource, timesyncdef.SetTrustedTimeSourceRequest{TrustedTimeSource: spec.NullOf[timesyncdef.FabricScopedTrustedTimeSourceStruct]()})
+			}
+		}
+	},
+	"GeneralCommissioning": func(t *testing.T) (paritytest.ChainServer, func(i int)) {
+		t.Helper()
+		g := mustNew(NewGeneralCommissioning(GeneralCommissioningConfig{
+			Version: versiontest.Profile(), BasicInformation: NewTestBasicInformation(), FailSafeContext: NewTestFailSafe(),
+			TermsAndConditions: &TermsAndConditionsConfig{RequiredVersion: 1},
+		}))
+		return g, func(i int) {
+			switch i % 3 {
+			case 0:
+				_, _ = g.MatterWrite(t.Context(), gencommAttrBreadcrumb, uint64(i)) //nolint:gosec // small
+			case 1:
+				_, _ = g.handleSetTCAcknowledgements(t.Context(), gencommdef.SetTcAcknowledgementsRequest{TcVersion: uint16(1 + i%5), TcUserResponse: uint16(i % 3)}) //nolint:gosec // small
+			case 2:
+				_ = g.lastFabricRemoved(t.Context())
 			}
 		}
 	},

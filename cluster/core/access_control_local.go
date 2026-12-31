@@ -109,8 +109,8 @@ func (a *AccessControl) writeLocalExtension(ctx context.Context, value any) ([]d
 }
 
 // writeLocal runs commit under writeMu. commit answers whether it stored a
-// list, which moves the version and is reported ([storeLocalChanges]), once the
-// lock is released, as no bridge reports a write that no request made. The
+// list, which moves the version and is told ([storeLocalChanges]), without its
+// value, as a read asks the store for the rows, once the lock is released, as no bridge reports a write that no request made. The
 // answer names the attribute when the written lists stand.
 func (a *AccessControl) writeLocal(ctx context.Context, attrID datatype.AttributeID, commit func() (stored bool, err error)) ([]datatype.AttributeID, error) {
 	stored, err := func() (bool, error) {
@@ -123,7 +123,7 @@ func (a *AccessControl) writeLocal(ctx context.Context, attrID datatype.Attribut
 		return stored, err
 	}()
 	if stored {
-		a.changes.NotifyFrom(ctx, contract.OriginFrom(ctx), attrID)
+		a.changes.NotifyUnstated(ctx, contract.OriginFrom(ctx), attrID)
 	}
 	if err != nil || !stored {
 		return nil, err

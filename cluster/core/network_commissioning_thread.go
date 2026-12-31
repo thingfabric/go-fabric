@@ -156,29 +156,19 @@ func (n *ThreadNetworkCommissioning) Refresh(ctx context.Context) {
 	staging := slices.Clone(n.staging)
 	n.mu.Unlock()
 	enabled, connected := n.probe(ctx, staging)
-	n.mu.Lock()
-	moved := n.setLinkLocked(enabled, connected)
-	n.mu.Unlock()
-	n.changes.Notify(ctx, moved...)
+	st := n.changes.Lock(&n.mu)
+	defer st.Unlock()
+	st.NotifyValues(ctx, contract.OriginUnknown, n.setLinkLocked(enabled, connected))
 }
 
 // setLinkLocked takes what a read of the border router found and answers
 // the attributes it moved: Networks when Connected changed,
 // InterfaceEnabled when the interface did; the DataVersion advances when
 // either did. Caller holds mu.
-func (n *ThreadNetworkCommissioning) setLinkLocked(enabled, connected bool) []datatype.AttributeID {
-	var moved []datatype.AttributeID
-	if connected != n.connected {
-		moved = append(moved, netcommAttrNetworks)
-	}
-	if enabled != n.enabled {
-		moved = append(moved, netcommAttrInterfaceEnabled)
-	}
+func (n *ThreadNetworkCommissioning) setLinkLocked(enabled, connected bool) []contract.AttributeValue {
+	before := n.observedLocked()
 	n.enabled, n.connected = enabled, connected
-	if len(moved) > 0 {
-		n.dataVersion.Bump()
-	}
-	return moved
+	return n.countLocked(before)
 }
 
 // probe reads the border router's interface and, as
@@ -417,13 +407,11 @@ func (n *ThreadNetworkCommissioning) reattachReverted(ctx context.Context, windo
 	n.mu.Unlock()
 	_ = n.br.SetActiveDataset(ctx, staging) // as the expiry's own revert: attempted once
 	enabled, connected := n.probe(ctx, staging)
-	n.mu.Lock()
-	var moved []datatype.AttributeID
+	st := n.changes.Lock(&n.mu)
+	defer st.Unlock()
 	if n.backup == nil && n.expiries == window+1 {
-		moved = n.setLinkLocked(enabled, connected)
+		st.NotifyValues(ctx, contract.OriginUnknown, n.setLinkLocked(enabled, connected))
 	}
-	n.mu.Unlock()
-	n.changes.Notify(ctx, moved...)
 }
 
 // OnCommissioningComplete drops the fail-safe's backup
@@ -447,30 +435,24 @@ func (n *ThreadNetworkCommissioning) OnCommissioningComplete(_ context.Context, 
 // the revert and drops the backup too
 // (src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp:1006
 // at 043d5633, GenericNetworkCommissioningThreadDriver.cpp:150-153).
-func (n *ThreadNetworkCommissioning) revertLocked(bool) (settle func(ctx context.Context) (moved func() []datatype.AttributeID)) {
+func (n *ThreadNetworkCommissioning) revertLocked(bool) (settle func(ctx context.Context) (applyLocked func())) {
 	backup := n.backup
 	n.backup = nil
 	if backup != nil {
 		n.staging = backup
 	}
 	staging, expiry := slices.Clone(n.staging), n.expiries
-	return func(ctx context.Context) func() []datatype.AttributeID {
+	return func(ctx context.Context) func() {
 		if backup != nil {
 			_ = n.br.SetActiveDataset(ctx, backup)
 		}
 		enabled, connected := n.probe(ctx, staging)
-		return func() []datatype.AttributeID {
+		return func() {
 			// A later expiry, or a command of the next fail-safe, knows the
 			// link better than this reading.
-			if n.expiries != expiry || n.backup != nil {
-				return nil
+			if n.expiries == expiry && n.backup == nil {
+				n.enabled, n.connected = enabled, connected
 			}
-			changed := enabled != n.enabled
-			n.enabled, n.connected = enabled, connected
-			if !changed {
-				return nil
-			}
-			return []datatype.AttributeID{netcommAttrInterfaceEnabled}
 		}
 	}
 }

@@ -430,7 +430,7 @@ func (a *AccessControl) MatterDataVersion() datatype.DataVersion { return a.data
 func (a *AccessControl) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	moved, err := a.dropFabric(ctx, fabricIndex)
 	if len(moved) > 0 {
-		a.changes.Notify(ctx, moved...)
+		a.changes.NotifyUnstated(ctx, contract.OriginUnknown, moved...)
 	}
 	return err
 }

@@ -209,7 +209,7 @@ func (g *GeneralCommissioning) actOrSettle(ctx context.Context, act func() error
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if g.failSafe.due() {
-		after := g.endFailSafeLocked(g.failSafe.window.deadlineEnd())
+		after := g.endFailSafeLocked(ctx, g.failSafe.window.deadlineEnd())
 		return func(ctx context.Context) error {
 			after(ctx)
 			return nil

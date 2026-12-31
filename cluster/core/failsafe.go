@@ -10,7 +10,9 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 )
 
@@ -300,7 +302,7 @@ func (g *GeneralCommissioning) disarmFailSafe(ctx context.Context, a failSafeArm
 		g.mu.Unlock()
 		return refused
 	}
-	after := g.endFailSafeLocked(failSafeEnd{kind: failSafeRolledBack, cause: pairsignal.FailSafeDisarmed, silentBreadcrumb: true})
+	after := g.endFailSafeLocked(ctx, failSafeEnd{kind: failSafeRolledBack, cause: pairsignal.FailSafeDisarmed, silentBreadcrumb: true})
 	g.mu.Unlock()
 	after(ctx)
 	return nil
@@ -363,7 +365,7 @@ func (g *GeneralCommissioning) watchFailSafeExpiry(ctx context.Context, w *failS
 		g.mu.Unlock()
 		return
 	}
-	after := g.endFailSafeLocked(g.failSafe.window.deadlineEnd())
+	after := g.endFailSafeLocked(ctx, g.failSafe.window.deadlineEnd())
 	g.mu.Unlock()
 	after(ctx)
 }
@@ -422,10 +424,11 @@ const (
 )
 
 // endFailSafeLocked ends the armed window as e says and answers what runs
-// once mu is free, in this order: the recorder's signal, the report of the
-// reverted terms, the report of the Breadcrumb, the role's rollback with
-// the close of the PASE sessions. That rollback counts as in flight from
-// here on ([GeneralCommissioning.trackRollbackLocked]). Caller holds mu.
+// once mu is free, in this order: the recorder's signal, the telling of the
+// reverted terms and then of the Breadcrumb, the role's rollback with the close
+// of the PASE sessions. The two changes are queued here, under ctx, so what is
+// stored next is told after them. The rollback counts as in flight from here on
+// ([GeneralCommissioning.trackRollbackLocked]). Caller holds mu.
 //
 // Every end resets the Breadcrumb, as both references do on every expiry
 // (connectedhomeip
@@ -435,14 +438,15 @@ const (
 // matter.js's does; connectedhomeip advances it when the Breadcrumb moved
 // (GeneralCommissioningCluster.cpp:377-382, the test
 // GeneralCommissioningCluster.cpp:379).
-func (g *GeneralCommissioning) endFailSafeLocked(e failSafeEnd) (after func(ctx context.Context)) {
+func (g *GeneralCommissioning) endFailSafeLocked(ctx context.Context, e failSafeEnd) (after func(ctx context.Context)) {
 	signal, rollback := g.failSafeEndSignalLocked(e.cause), func(context.Context) {}
 	if e.kind == failSafeRolledBack {
 		rollback = g.trackRollbackLocked(g.failSafe.window)
 	}
 	g.failSafe.drop()
+	st := g.changes.Locked(&g.mu)
+	terms, breadcrumb := changetx.Snapshot(gencommTCAttrs, g.valueLocked), g.breadcrumb
 	breadcrumbReset := g.setBreadcrumbLocked(0)
-	reportBreadcrumb := breadcrumbReset && !e.silentBreadcrumb
 	termsReverted := false
 	if e.kind == failSafeCommitted {
 		g.keepTermsLocked()
@@ -452,14 +456,13 @@ func (g *GeneralCommissioning) endFailSafeLocked(e failSafeEnd) (after func(ctx 
 	if breadcrumbReset || termsReverted {
 		g.dataVersion.Bump()
 	}
+	st.NotifyValues(ctx, contract.OriginUnknown, changetx.Changed(terms, g.valueLocked))
+	if breadcrumbReset && !e.silentBreadcrumb {
+		st.NotifyValues(ctx, contract.OriginUnknown, []contract.AttributeValue{{ID: gencommAttrBreadcrumb, New: uint64(0), Old: breadcrumb, HasOld: true}})
+	}
 	return func(ctx context.Context) {
 		signal()
-		if termsReverted {
-			g.changes.Notify(ctx, gencommTCAttrs...)
-		}
-		if reportBreadcrumb {
-			g.changes.Notify(ctx, gencommAttrBreadcrumb)
-		}
+		st.Unlock()
 		rollback(ctx)
 	}
 }
@@ -485,7 +488,7 @@ func (g *GeneralCommissioning) expireFailSafeIf(ctx context.Context, cause strin
 		g.mu.Unlock()
 		return
 	}
-	after := g.endFailSafeLocked(failSafeEnd{kind: failSafeRolledBack, cause: cause})
+	after := g.endFailSafeLocked(ctx, failSafeEnd{kind: failSafeRolledBack, cause: cause})
 	g.mu.Unlock()
 	after(ctx)
 }
