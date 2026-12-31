@@ -472,8 +472,8 @@ func (g *GeneralCommissioning) endFailSafeLocked(ctx context.Context, e failSafe
 		st.NotifyValues(ctx, contract.OriginUnknown, []contract.AttributeValue{{ID: gencommAttrBreadcrumb, New: uint64(0), Old: breadcrumb, HasOld: true}})
 	}
 	return func(ctx context.Context) {
-		signal()
 		defer func() { st.Unlock(); resume() }() // told also when the role panics
+		signal()
 		rollback(ctx)
 	}
 }
