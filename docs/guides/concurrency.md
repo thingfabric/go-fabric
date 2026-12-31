@@ -204,6 +204,10 @@ that, one goroutine tells at a time:
   milliseconds only. A command that is answered before its change was told advances
   the cluster's `DataVersion` for itself and once more when the change is told, so a
   subscriber may see two advances for one command; it misses no change.
+- The events of BooleanState and of the energy servers have their place in the same
+  order, each behind the change it goes with, and the wait of a request covers them.
+  Behind a hook that blocks, the response leaves before its event once that time is
+  over. A hook that panics is logged and is not the caller's.
 - A change a callback makes to the server that tells it is told after every
   callback heard the running one, not inside it.
 - A callback may send a command to the server that tells it: what a command

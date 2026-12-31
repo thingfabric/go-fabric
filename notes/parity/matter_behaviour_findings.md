@@ -224,22 +224,18 @@ Found by the port of `packages/node/test` (2026-11-03). Line numbers at `862ad75
   removal on first and tell the list last, the same for RemoveFabric; to be judged
   against both references.
 
-- **Three servers wait for another goroutine's event without a bound
+- **AccessControl waits for another goroutine's event without a bound
   (2026-12-31).** A peer's request that raised an event waits until it was
   emitted, also when another goroutine is emitting and a hook of the host blocks
-  it: AccessControl (`cluster/core/access_control.go`, `stored`, which holds the
-  session's turn, the write hold of endpoint 0 and the write transaction), the
-  energy servers' event queue (`cluster/energy/eventqueue.go`, `emit`, a
-  `sync.Cond` that not even the node's stop ends) and BooleanState
-  (`cluster/measurement/booleanstate_held.go`, `aroundStore`). A blocked hook then
+  it (`cluster/core/access_control.go`, `stored`, which holds the session's turn,
+  the write hold of endpoint 0 and the write transaction). A blocked hook then
   holds the requests of every peer to that server, where the wait for a change is
   bounded (`endpoint/settle_changes.go`). Way out: queue the event in the storing
   hold with `cluster.Storing.Then` and drop the server's own queue and wait; the
-  dispatcher's `SettleChanges` then covers it, with its grace and its bound. Two
-  things change with it and are to be decided: the response may precede the event
-  once the bound is over, which for AccessControl is the record of who changed the
-  list, and the energy servers return the emitter's error to the call, which a
-  queued call can only log.
+  dispatcher's `SettleChanges` then covers it, with its grace and its bound. To be
+  decided with it: the response may precede the event once the bound is over, and
+  that event is the record of who changed the list. The energy servers and
+  BooleanState waited the same way and are cured (the closed register).
 
 - **On a bridged endpoint OnOff's DataVersion advances with the telling, not
   with the store (2026-12-23).** The endpoint keeps the version of a bridged
