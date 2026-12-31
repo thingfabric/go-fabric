@@ -35,7 +35,7 @@ func TestAPeerIsAnsweredAfterTheReportOfItsLevel(t *testing.T) {
 		})
 		reported := 0
 		srv.OnAttributeReport(func(_ context.Context, c contract.Change) {
-			if c.Origin != contract.OriginHostSet && len(c.Attributes) == 1 && c.Attributes[0] == lvldef.AttrCurrentLevel {
+			if len(c.Attributes) == 1 && c.Attributes[0] == lvldef.AttrCurrentLevel {
 				<-report
 				reported++
 			}
@@ -46,7 +46,7 @@ func TestAPeerIsAnsweredAfterTheReportOfItsLevel(t *testing.T) {
 		}})
 		d.SetACLLister(UnenforcedACL{})
 
-		go func() { _ = srv.SetAttributes(t.Context(), specbase.Values{lvldef.AttrCurrentLevel: uint8(20)}) }()
+		go func() { _ = srv.SetAttributes(t.Context(), specbase.Values{lvldef.AttrOnLevel: uint8(20)}) }()
 		synctest.Wait()
 		answered := false
 		go func() {
