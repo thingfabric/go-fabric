@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 14050,
+  "entry_points": 14056,
   "initializers": 465,
   "entry_packages": [
     ".",
@@ -374,9 +374,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 31388,
-    "reachable": 23614,
-    "whitelisted": 7758,
+    "total_exported": 31391,
+    "reachable": 23615,
+    "whitelisted": 7760,
     "unreachable": 16
   },
   "by_package": [
@@ -47269,6 +47269,13 @@
     },
     {
       "package": "node",
+      "identifier": "TestRemovedFabricsInvokingSessionOutlivesTheTelling",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/fabric_removed_telling_internal_test.go",
+      "line": 97
+    },
+    {
+      "package": "node",
       "identifier": "TestReopenPendingAtStopArmsNoWindow",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/stop_keepers_internal_test.go",
@@ -47343,6 +47350,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/persist_internal_test.go",
       "line": 216
+    },
+    {
+      "package": "node",
+      "identifier": "TestRolledBackFabricsSessionsCloseBeforeTheServersTell",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/fabric_removed_telling_internal_test.go",
+      "line": 71
     },
     {
       "package": "node",
