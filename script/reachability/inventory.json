@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 14027,
+  "entry_points": 14050,
   "initializers": 465,
   "entry_packages": [
     ".",
@@ -374,8 +374,8 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 31384,
-    "reachable": 23610,
+    "total_exported": 31388,
+    "reachable": 23614,
     "whitelisted": 7758,
     "unreachable": 16
   },
@@ -15387,7 +15387,7 @@
       "identifier": "TestAccessControlConcurrentWritesTellInStoreOrder",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/access_control_events_order_internal_test.go",
-      "line": 201
+      "line": 250
     },
     {
       "package": "cluster/core",
@@ -15450,7 +15450,7 @@
       "identifier": "TestAccessControlEventsLeaveInTheOrderOfTheWrites",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/access_control_events_order_internal_test.go",
-      "line": 91
+      "line": 92
     },
     {
       "package": "cluster/core",
@@ -15499,7 +15499,7 @@
       "identifier": "TestAccessControlHookMayUseTheContextItWasHanded",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/access_control_events_order_internal_test.go",
-      "line": 149
+      "line": 198
     },
     {
       "package": "cluster/core",
@@ -15570,6 +15570,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/administrator_commissioning_busy_status_test.go",
       "line": 18
+    },
+    {
+      "package": "cluster/core",
+      "identifier": "TestAnACLWriteDoesNotWaitForAnotherWritesHook",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/core/access_control_events_order_internal_test.go",
+      "line": 134
     },
     {
       "package": "cluster/core",
@@ -15765,14 +15772,14 @@
       "identifier": "TestDropOfAFabricWaitsForNoHook",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/access_control_events_order_internal_test.go",
-      "line": 131
+      "line": 180
     },
     {
       "package": "cluster/core",
       "identifier": "TestDropOfAFabricWhoseExtensionWasEmptied",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/access_control_events_order_internal_test.go",
-      "line": 277
+      "line": 327
     },
     {
       "package": "cluster/core",
@@ -17270,7 +17277,7 @@
       "identifier": "TestSameACLGrant",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/access_control_events_order_internal_test.go",
-      "line": 240
+      "line": 290
     },
     {
       "package": "cluster/core",
@@ -17747,27 +17754,6 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/energy/mattertime_internal_test.go",
       "line": 63
-    },
-    {
-      "package": "cluster/energy",
-      "identifier": "TestEventQueueRequestWaitsForItsEvent",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/energy/eventqueue_internal_test.go",
-      "line": 66
-    },
-    {
-      "package": "cluster/energy",
-      "identifier": "TestEventQueueReturnsEmitErrors",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/energy/eventqueue_internal_test.go",
-      "line": 39
-    },
-    {
-      "package": "cluster/energy",
-      "identifier": "TestHostSetEmitsAfterItsCommit",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/energy/eventqueue_internal_test.go",
-      "line": 119
     },
     {
       "package": "cluster/energy",
@@ -18796,14 +18782,21 @@
       "identifier": "TestRawPayloadKeepsTheDecoderStatus",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/levelcontrol/lifecycle_internal_test.go",
-      "line": 226
+      "line": 228
     },
     {
       "package": "cluster/levelcontrol",
       "identifier": "TestSetAttributesAllOrNothingOverAPort",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/levelcontrol/lifecycle_internal_test.go",
-      "line": 204
+      "line": 206
+    },
+    {
+      "package": "cluster/levelcontrol",
+      "identifier": "TestSetOverAPortTellsWhatThePortKept",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/levelcontrol/set_on_port_internal_test.go",
+      "line": 55
     },
     {
       "package": "cluster/levelcontrol",
@@ -36031,6 +36024,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/aggregator_role_parity_matterjs_test.go",
       "line": 20
+    },
+    {
+      "package": "endpoint",
+      "identifier": "TestAnACLWriteIsAnsweredAfterItsEvent",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "endpoint/settle_acl_event_test.go",
+      "line": 40
     },
     {
       "package": "endpoint",
