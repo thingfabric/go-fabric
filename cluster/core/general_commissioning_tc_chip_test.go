@@ -612,7 +612,8 @@ func TestGencommTerms_FailedImmediateCommitLeavesNoAcceptance(t *testing.T) {
 
 // TestGencommTerms_ToldWhenMoved: a change of the terms names the attributes that
 // moved and no other, as connectedhomeip marks each on its own
-// (GeneralCommissioningCluster.cpp:98-117 at 043d5633), and an expiry that finds
+// (GeneralCommissioningCluster.cpp:95-118 at 043d5633,
+// NotifyTermsAndConditionsAttributeChangeIfRequired), and an expiry that finds
 // the committed terms, because the window went back to them, tells nothing and
 // keeps the DataVersion.
 func TestGencommTerms_ToldWhenMoved(t *testing.T) {

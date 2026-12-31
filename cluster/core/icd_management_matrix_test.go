@@ -105,9 +105,11 @@ func TestICDCounterAdvancesTheDataVersion(t *testing.T) {
 
 // TestICDRegistrationAndModeAreOneChange: a registration that moves the operating
 // mode moves both attributes in one change with one advance of the DataVersion, as
-// matter.js writes them in the command's transaction
-// (packages/node/src/behaviors/icd-management/IcdManagementServer.ts:579-583, :599,
-// :502-509 at 2fc8945be).
+// matter.js writes them in the command's transaction: `clients.push(entry)`
+// (packages/node/src/behaviors/icd-management/IcdManagementServer.ts:579-583 at
+// 2fc8945be), then `#updateOperatingMode`
+// (packages/node/src/behaviors/icd-management/IcdManagementServer.ts:502-509 at
+// 2fc8945be).
 func TestICDRegistrationAndModeAreOneChange(t *testing.T) {
 	t.Parallel()
 	s := newICDServer(t, core.ICDManagementConfig{

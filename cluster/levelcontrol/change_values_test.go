@@ -186,10 +186,11 @@ func (o onOffBeside) SetOnOff(ctx context.Context, on bool) error { return o.Swi
 // TestAListenerOfOnOffMayCommandTheLevel: the switch a level command or a step
 // makes is told once the operation let go of its turn. One that switches on is
 // told ahead of the level, one that switches off at the minimum behind it, as
-// matter.js orders the clusters of one transaction
-// (packages/node/src/behavior/state/managed/Datasource.ts:1554-1558 #startWrite,
-// packages/node/src/behaviors/level-control/LevelControlServer.ts:617-619
-// transition and :722-765 #coupleOnCommit at 2fc8945be).
+// matter.js orders the clusters of one transaction by their first write, `#startWrite`
+// (packages/node/src/behavior/state/managed/Datasource.ts:1554-1558 at 2fc8945be).
+// The switch-off is written by `#coupleOnCommit`
+// (packages/node/src/behaviors/level-control/LevelControlServer.ts:722-765 at
+// 2fc8945be).
 func TestAListenerOfOnOffMayCommandTheLevel(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
