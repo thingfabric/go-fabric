@@ -434,9 +434,9 @@ const (
 // The telling is last because a listener is the host's code and may take its
 // time: the access of a commissioning that failed ends without waiting for it, and
 // a listener that arms a fail-safe finds no rollback in flight that waits for it.
-// matter.js resets the Breadcrumb as the last step of its rollback, in a
-// transaction of its own, so that its observers run then as well
-// (packages/protocol/src/common/FailsafeContext.ts:275-318 rollback at 2fc8945be).
+// matter.js resets the Breadcrumb as the last step, in a transaction of its own,
+// so that its observers run then as well: FailsafeContext.rollback,
+// packages/protocol/src/common/FailsafeContext.ts:275-318 at 2fc8945be.
 //
 // Every end resets the Breadcrumb, as both references do on every expiry
 // (connectedhomeip

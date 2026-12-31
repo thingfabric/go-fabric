@@ -183,10 +183,11 @@ Found by the port of `packages/node/test` (2026-11-03). Line numbers at `862ad75
   already for a window that is due and not ended yet. The rollback then still
   runs: store, participants, a border router's driver; until the credentials went
   the fabric of the failed commissioning has its CASE sessions. connectedhomeip
-  answers Busy until the cleanup is over: `IsFailSafeFullyDisarmed` is neither
-  armed nor busy (`src/app/FailSafeContext.h:93` at 043d5633, asked in
-  `src/app/clusters/administrator-commissioning-server/AdministratorCommissioningLogic.cpp:53`
-  and `:94`). matter.js's `isFailsafeArmed` holds while the context exists
+  answers Busy until the cleanup is over: neither armed nor busy is
+  `IsFailSafeFullyDisarmed` (`src/app/FailSafeContext.h:93` at 043d5633), which
+  both open commands ask, `OpenCommissioningWindow`
+  (`src/app/clusters/administrator-commissioning-server/AdministratorCommissioningLogic.cpp:53` at 043d5633)
+  the first. matter.js holds while the context exists, `isFailsafeArmed`
   (`packages/protocol/src/protocol/DeviceCommissioner.ts:201-203` at 2fc8945be); that
   the context outlives its rollback is inferred, `Construction.close` was not read.
   Fix: the probe of AdministratorCommissioning answers armed while a rollback is in
@@ -197,9 +198,9 @@ Found by the port of `packages/node/test` (2026-11-03). Line numbers at `862ad75
   (2026-12-31).** `trackRollbackLocked`
   (`cluster/core/general_commissioning_rollback.go`) closes them behind the role's
   expiry, which reverts the credentials and then the participants, the network
-  driver among them (`node/root.go`, `FailSafeExpired`). matter.js's `rollback`
-  closes the PASE session before the networks
-  (`packages/protocol/src/common/FailsafeContext.ts:283` and `:301` at 2fc8945be). A
+  driver among them (`node/root.go`, `FailSafeExpired`). matter.js
+  closes the PASE session before it restores the networks, both in `rollback`
+  (`packages/protocol/src/common/FailsafeContext.ts:275-318` at 2fc8945be). A
   slow border router keeps the PASE session and its implicit Administer for as long.
   Candidate: close the sessions right after the credentials and keep the deferred
   close for a role that panics.
