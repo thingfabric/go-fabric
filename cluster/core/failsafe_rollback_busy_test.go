@@ -33,8 +33,8 @@ func openCommands(t *testing.T, gc *core.GeneralCommissioning) (errs []error, op
 }
 
 // TestOpenWindowIsBusyWhileAFailSafeRollsBack: both open-window commands answer
-// Busy until the rollback of an ended fail-safe is through, while the commands
-// that need an armed fail-safe find none; afterwards both open.
+// Busy until the rollback of an ended fail-safe is through, although the
+// credential commands are refused from its end on; afterwards both open.
 func TestOpenWindowIsBusyWhileAFailSafeRollsBack(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

@@ -680,7 +680,6 @@ cluster/energy/commoditytariff_time_test.go	8588b2c43996	own	-	-	whole	-
 cluster/energy/commoditytariff_typed.go	4f458492b316	own	-	-	whole	-
 cluster/energy/devicemanagement.go	4d3fc96ec542	parallel structure	connectedhomeip	src/app/clusters/device-energy-management-server/DeviceEnergyManagementCluster.cpp	whole	-
 cluster/energy/doc.go	b6e5e2677f3c	mirrors behaviour	matter.js	packages/node/src/behaviors/water-heater-management/WaterHeaterManagementServer.ts	whole	-
-cluster/energy/eventqueue.go	ffc90ce72dd4	own	-	-	whole	-
 cluster/energy/evse.go	44e76d002f4f	parallel structure	connectedhomeip	examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp	whole	-
 cluster/energy/evse_typed.go	e02847197eaa	own	-	-	whole	-
 cluster/energy/gridconditions.go	f78819c8e172	mirrors behaviour	connectedhomeip	src/app/clusters/electrical-grid-conditions-server/electrical-grid-conditions-server.cpp	whole	-
