@@ -1080,7 +1080,10 @@ func (o *OperationalCredentials) reportRolledBack(ctx context.Context, added, up
 // for a removed fabric the end of its sessions, access control and group keys, for
 // a restored one its CASE identity and its operational record. tell then tells the
 // listeners of the fabric lists, once for all of them: a listener is the host's code
-// and may take its time, and a fabric that is gone keeps no access for as long.
+// and may take its time, and one of these lists keeps no access of a fabric that is
+// gone. That holds for them alone: the listeners of what other servers dropped with
+// the fabric are told inside the hand-on, by the node once the fabric's sessions are
+// closed, and hold up what follows it, the close of the PASE sessions among it.
 //
 // Each rollback is reported when it landed, and only then: one that did not land
 // leaves its row pending, still listed and still served, and the next

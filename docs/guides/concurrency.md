@@ -207,7 +207,14 @@ that, one goroutine tells at a time:
 - The events of AccessControl, which say who changed the Acl or the Extension, leave
   through the same order, and the wait of a request covers them. Behind an event hook
   that blocks, the response to a write leaves before its event once that time is
-  over; the event follows.
+  over; the event follows. An `OnAttributeChange` callback of AccessControl that
+  blocks withholds the later events in the same way, and none is lost.
+- When a fabric is removed, the `OnAttributeChange` callbacks of AccessControl,
+  GroupKeyManagement and the other servers built on `cluster.AttributeChanges` hear
+  of what was dropped once the fabric's sessions are closed; those of the TLS, camera
+  and joint fabric servers hear of it before. The session the removal came over closes after
+  its response. At the end of a fail-safe a callback that blocks there still holds
+  up the rest of the rollback: the close of the PASE sessions and the networks.
 - The events of BooleanState and of the energy servers have their place in the same
   order, each behind the change it goes with, and the wait of a request covers them.
   Behind a hook that blocks, the response leaves before its event once that time is

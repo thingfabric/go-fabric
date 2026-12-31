@@ -1611,6 +1611,30 @@ Moved here from the open register; text verbatim but for the path of a file that
 
 ## Closed with the values of a change (#902)
 
+- **A listener of the fabric list runs inside the removal of a fabric
+  (2026-12-31, by reading only, no test).** `RemoveFabric`
+  (`cluster/core/operational_credentials.go`) tells the listeners of
+  OperationalCredentials (`OnMatterValueChanged`) after the fabric's row went and
+  before the removal is handed on (`fabricRemoved`), which among the rest ends the
+  fabric's sessions. A listener of the host that blocks there holds that up. The
+  rollback of a failed commissioning hands on first and tells last
+  (`handOnRolledBack`); there a listener that blocks still holds up the
+  participants of the fail-safe, which revert the networks. Fix: hand the removal on first
+  here as well; to be judged against both references.
+  **Closed, no change:** telling before the sessions close is the order of matter.js, and
+  the fabric has no access left by then. matter.js updates the fabric lists
+  (`#updateFabrics`,
+  `packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:526-553`
+  at 2fc8945be) from an observer of `deleting`, which `#delete`
+  (`packages/protocol/src/fabric/Fabric.ts:487-491` at 2fc8945be) runs ahead of the
+  close of the sessions. connectedhomeip marks the lists changed in `OnFabricRemoved`
+  (`src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp:1374-1386`
+  at 043d5633), a delegate of the table's delete, and expires the sessions behind the
+  response, in `HandleRemoveFabric`
+  (`src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp:884-896`
+  at 043d5633). When the listeners run here, the fabric's row and with it its Acl rows
+  and group keys are gone from the store.
+
 - **The open-window commands are not Busy while a rollback runs (2026-12-31).**
   OpenCommissioningWindow and OpenBasicCommissioningWindow ask
   `GeneralCommissioning.FailSafeArmed` (`cluster/core/general_commissioning.go`,
@@ -1669,7 +1693,7 @@ Moved here from the open register; text verbatim but for the path of a file that
   **Closed for the rollback:** the removal and the restored fabric are handed on and the
   PASE sessions closed first, the listeners told once after them
   (`handOnRolledBack`, `TestABlockedFabricListListenerDoesNotHoldUpTheRemoval`).
-  RemoveFabric stays open.
+  RemoveFabric is judged in the entry of its own above.
 
 - **F-2fc8945be-10: a measured local temperature reaches no change listener, and no subscription unless the host fires its own notifier.** matter.js assigns `state.localTemperature` (`#handleMeasuredTemperatureChange`, `packages/node/src/behaviors/thermostat/ThermostatServer.ts:990-993` at `2fc8945be`), an attribute of the quality X only (`LocalTemperature`, `packages/model/src/standard/elements/thermostat-cluster.element.ts:37`), so the commit advances the version (`advanceVersion`, `packages/node/src/behavior/state/managed/Datasource.ts:1672-1673`), broadcasts the change (`onChange`, `:1527`) and emits `localTemperature$Changed`, which its own reactor needs (`#handleLocalTemperatureChange`, `ThermostatServer.ts:2183`). Here `ThermostatServer.SetLocalTemperature`, and `SetMeasuredTemperature` through it, stores the value and queues its event alone (`cluster/thermo/thermostat_server.go`): no change is told, the version does not advance and no path is marked. A subscriber hears the value only where the endpoint's source is a `contract.ChangeNotifier` the host fires (`bridge/subscribe_wiring.go:81-110`, for the description's `Reportable` list; with the facade `device.WithChangeNotifier`); without one nothing is reported until the next read (read from the wiring, no run was made). `SetAttributes` with LocalTemperature does tell (`applyHeld`, `cluster/thermo/thermostat_typed.go`), so the two ways in differ. The behaviour is documented as intended (the comment of `SetLocalTemperature`, `docs/guides/thermostat.md`). Fix: the setter queues a change of LocalTemperature in its hold as every inbound setter does, and none with LTNE. Open: whether LocalTemperature then leaves `Reportable`, so that a host with a notifier does not report twice; the bridge's settling of such a change (`settlerFor`, `bridge/subscribe_wiring.go`) has to be read for it. The change is visible on the wire — more reports, a further advance of the version —, so it is one of its own; the change of `SetAttributes`, which states LocalTemperature without the value before, states it with the fix.
   **Closed:** the setter queues the change in its hold, with the value before and the one after, and none for an unchanged value or with LTNE (`localTemperatureAttrs`, `cluster/thermo/thermostat_server.go`; `TestLocalTemperatureIsTold`). LocalTemperature stays in `Reportable`: the server has a report view (`ThermostatServer.OnAttributeReport`), so the bridge settles its changes against what a host's own notifier made it read, and one change advances the version once and is one report, whichever of the two comes first (`TestHostChangeOfTheThermostatIsOneReport`). The same holds for SystemMode, for which the version advanced twice there.

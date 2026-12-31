@@ -1153,7 +1153,8 @@ func (a *AccessControl) queueACLEvents(ctx context.Context, st *cluster.Storing,
 // wait for that one: for a peer's request the dispatcher does, for a bounded time
 // ([AccessControl.SettleChanges]), so a hook that blocks delays the answer to a write
 // and withholds none. After that time the answer may leave before the event of who
-// changed the list.
+// changed the list. The events share their queue with the server's changes, so a
+// listener of [AccessControl.OnAttributeChange] that blocks withholds them as well.
 func (a *AccessControl) stored(commit func(st *cluster.Storing) (changed bool, err error)) (changed bool, err error) {
 	st := a.changes.Lock(&a.writeMu)
 	defer st.Unlock()
