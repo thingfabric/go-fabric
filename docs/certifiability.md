@@ -1039,9 +1039,10 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:69da7e65a1ca93a6ca6d8a
 | CHIME | 6 | 6 | 6 |
 | JFADMIN | 5 | 1 | 1 |
 | JFDS | 5 | 0 | 0 |
-| **all** | **910** | **604** | **595** |
-
-Not run at 1.7: TBRM, DGTHREAD, THNETDIR.
+| TBRM | 5 | 3 | 3 |
+| DGTHREAD | 6 | 4 | 4 |
+| THNETDIR | 3 | 3 | 3 |
+| **all** | **924** | **614** | **605** |
 
 #### Cases whose result is not that of 1.6
 

@@ -975,6 +975,22 @@
       "steps": 7,
       "stepsSkipped": 2
     },
+    "DGTHREAD/2.1": {
+      "steps": 22,
+      "stepsSkipped": 12
+    },
+    "DGTHREAD/2.2": {
+      "steps": 3,
+      "stepsSkipped": 15
+    },
+    "DGTHREAD/2.3": {
+      "steps": 3,
+      "stepsSkipped": 15
+    },
+    "DGTHREAD/2.4": {
+      "steps": 3,
+      "stepsSkipped": 0
+    },
     "DGWIFI/2.1": {
       "steps": 7,
       "stepsSkipped": 7
@@ -2553,6 +2569,18 @@
       "steps": 15,
       "stepsSkipped": 0
     },
+    "TBRM/2.1": {
+      "steps": 7,
+      "stepsSkipped": 0
+    },
+    "TBRM/2.3": {
+      "steps": 16,
+      "stepsSkipped": 0
+    },
+    "TBRM/2.4": {
+      "steps": 8,
+      "stepsSkipped": 0
+    },
     "TCCM/1.2": {
       "tests": 1,
       "steps": 3,
@@ -2580,6 +2608,18 @@
       "stepsSkipped": 5
     },
     "TGTNAV/8.1": {
+      "steps": 5,
+      "stepsSkipped": 0
+    },
+    "THNETDIR/2.1": {
+      "steps": 3,
+      "stepsSkipped": 0
+    },
+    "THNETDIR/2.2": {
+      "steps": 25,
+      "stepsSkipped": 0
+    },
+    "THNETDIR/2.3": {
       "steps": 5,
       "stepsSkipped": 0
     },
@@ -3570,6 +3610,14 @@
       "2.3",
       "3.2.Simulated"
     ],
+    "DGTHREAD": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "2.5",
+      "3.4.Simulated"
+    ],
     "DGWIFI": [
       "2.1",
       "2.2",
@@ -4123,6 +4171,13 @@
       "2.6",
       "3.2"
     ],
+    "TBRM": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "3.1.Simulated"
+    ],
     "TCCM": [
       "1.2",
       "2.1"
@@ -4137,6 +4192,11 @@
     "TGTNAV": [
       "8.1",
       "8.2"
+    ],
+    "THNETDIR": [
+      "2.1",
+      "2.2",
+      "2.3"
     ],
     "TIMESYNC": [
       "2.1",
@@ -4388,6 +4448,7 @@
     "DGETH/3.2.Simulated": "DGETH.C",
     "DGSW/2.2": "DGSW.S.E00",
     "DGSW/3.2.Simulated": "DGSW.C",
+    "DGTHREAD/3.4.Simulated": "DGTHREAD.C",
     "DGWIFI/3.2.Simulated": "DGWIFI.C",
     "DRLK/2.13": "DRLK.S.F0d",
     "EEM/2.3": "EEM.S & EEM.S.F02 & EEM.S.F01",
@@ -4414,6 +4475,7 @@
     "SC/4.6": "MCORE.ROLE.COMMISSIONER & MCORE.DD.COMM_DISCOVERY",
     "SC/4.7": "MCORE.ROLE.COMMISSIONEE & MCORE.DD.COMM_DISCOVERY",
     "SEPR/2.3": "SEPR.S & SEPR.F00",
+    "TBRM/3.1.Simulated": "TBRM.C",
     "TIMESYNC/2.10": "TIMESYNC.S.F00",
     "TIMESYNC/2.11": "TIMESYNC.S.F00",
     "TIMESYNC/2.12": "TIMESYNC.S.F00",
@@ -4477,6 +4539,7 @@
     "DD/3.9": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "DESC/2.1": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "DGGEN/2.2": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "DGTHREAD/2.5": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "DISHALM/3.1": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "DISHALM/3.2": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "DISHALM/3.3": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",

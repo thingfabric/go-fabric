@@ -16,7 +16,9 @@
 # repository variable OTBR_THREAD_FAMILIES=armed, to be set
 # after the first green otbr-virtual run; an agent that does not come
 # up is the ENVIRONMENT (the script's exit 2), reported as a warning
-# and no defect.
+# and no defect. A dispatch with matter_version 1.7 runs them at that version
+# (GOFABRIC_MATTER_VERSION: the daemon, the controllers and the fixtures of
+# internal/chiptool/testdata/1.7); the weekly run stays at 1.6.
 name: otbr-virtual
 
 on:
@@ -32,6 +34,11 @@ on:
         description: "Rewrite the thread variant's PICS slices and golden entries and upload them as an artifact"
         type: boolean
         default: false
+      matter_version:
+        description: "Matter version of the thread families' run"
+        type: choice
+        options: ["1.6", "1.7"]
+        default: "1.6"
 
 permissions:
   contents: read
@@ -107,6 +114,7 @@ jobs:
         env:
           GOFABRIC_CHIP_FAMILIES: TBRM,DGTHREAD,THNETDIR
           GOFABRIC_CHIP_HARNESS: image
+          GOFABRIC_MATTER_VERSION: ${{ inputs.matter_version || '1.6' }}
           UPDATE_FIXTURES: ${{ github.event.inputs.update_fixtures }}
         run: |
           set -o pipefail
@@ -121,11 +129,23 @@ jobs:
       # `make chiptool-fixtures-apply`; without the agent nothing was rewritten.
       - name: name the commit the fixtures were made at
         if: always() && steps.otbr.outcome == 'success' && github.event.inputs.update_fixtures == 'true'
+        env:
+          FIXTURE_DIR: internal/chiptool/testdata${{ inputs.matter_version == '1.7' && '/1.7' || '' }}
         run: |
+          mkdir -p "$FIXTURE_DIR"
           jq -n --arg commit "$(git rev-parse HEAD)" --arg run "$GITHUB_RUN_ID" \
-            '{commit: $commit, run: $run}' > internal/chiptool/testdata/fixture-run.json
+            '{commit: $commit, run: $run}' > "$FIXTURE_DIR/fixture-run.json"
+      - name: upload rewritten fixtures (1.7)
+        if: always() && steps.otbr.outcome == 'success' && github.event.inputs.update_fixtures == 'true' && inputs.matter_version == '1.7'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: chip-1.7-fixtures-thread
+          path: |
+            internal/chiptool/testdata/1.7
+            docs/certifiability.md
+          if-no-files-found: error
       - name: upload rewritten fixtures
-        if: always() && steps.otbr.outcome == 'success' && github.event.inputs.update_fixtures == 'true'
+        if: always() && steps.otbr.outcome == 'success' && github.event.inputs.update_fixtures == 'true' && inputs.matter_version != '1.7'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: chip-fixtures-thread

@@ -203,6 +203,7 @@ func (f *fakeStore) RemoveGroupcastGroup(_ context.Context, fabricIndex datatype
 	return nil
 }
 
+// ListFabrics lists the fabrics by ascending index, as the SQLite store does.
 func (f *fakeStore) ListFabrics(_ context.Context) ([]mstore.FabricRecord, error) {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
@@ -210,6 +211,7 @@ func (f *fakeStore) ListFabrics(_ context.Context) ([]mstore.FabricRecord, error
 	for idx := range f.fabrics {
 		out = append(out, f.fabrics[idx])
 	}
+	slices.SortFunc(out, func(a, b mstore.FabricRecord) int { return cmp.Compare(a.FabricIndex, b.FabricIndex) })
 	return out, nil
 }
 

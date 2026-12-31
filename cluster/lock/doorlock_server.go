@@ -866,7 +866,7 @@ func (s *DoorLockServer) MatterStart(ctx context.Context) error {
 	if beyond > 0 {
 		supported, _ := s.uint16Attr(lockdef.AttrNumberOfTotalUsersSupported)
 		s.logger().WarnContext(ctx, "matter.doorlock.users_beyond_capacity",
-			slog.Uint64("endpoint", uint64(endpoint)), slog.Int("users", beyond), slog.Uint64("supported", uint64(supported)))
+			slog.Int("endpoint", int(endpoint)), slog.Int("users", beyond), slog.Int("supported", int(supported)))
 	}
 	return err
 }
