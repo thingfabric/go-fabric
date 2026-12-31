@@ -570,8 +570,9 @@ func (b *Binding) store(ctx context.Context, origin contract.Origin, build func(
 
 // setLocked makes l the list and queues the change from origin: the
 // [Binding.OnChange] observers' differences, by key and fabric, then the
-// attribute's; the entries held already, in their order, are none. The hold it returns, whose lock is free,
-// tells it when it ends; the caller holds writeMu and ends it after.
+// attribute's; the entries held already, in their order, are none. The hold it
+// returns, whose lock is free, tells it when it ends; the caller holds writeMu
+// and ends it after.
 func (b *Binding) setLocked(ctx context.Context, origin contract.Origin, l []bindingdef.TargetStruct) *cluster.Storing {
 	b.mu.Lock()
 	defer b.mu.Unlock()

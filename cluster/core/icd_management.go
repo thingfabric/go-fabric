@@ -968,9 +968,9 @@ func (s *ICDManagement) MatterDropFabric(ctx context.Context, fabricIndex dataty
 // setClientsLocked makes next the registrations, of which only fabric's may
 // differ from the held ones, and brings along what follows from them: the
 // back-off of a client that is gone and the operating mode. What moved is
-// queued in st, the hold of s.mu: an entry is
-// a change of RegisteredClients; a key alone advances the DataVersion, for it
-// is state of the server and no part of the attribute (matter.js
+// queued in st, the hold of s.mu: an entry is a change of RegisteredClients; a
+// key alone advances the DataVersion, for it is state of the server and no part
+// of the attribute (matter.js
 // packages/node/src/behaviors/icd-management/IcdManagementServer.ts:579-590,
 // :770-772 at 2fc8945be). Caller holds s.cmdMu and s.mu and has stored next.
 func (s *ICDManagement) setClientsLocked(ctx context.Context, st *cluster.Storing, fabric datatype.FabricIndex, next []icdClient) {
