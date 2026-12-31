@@ -18,10 +18,12 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 
+	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	timesyncdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -219,27 +221,39 @@ func (t *TimeSynchronization) loadLocked(ctx context.Context) {
 	if ok := t.load(ctx, timeSyncKeyDSTOffset, &dst); ok {
 		t.state.dstOffset = t.loadedDSTOffset(dst)
 	}
-	t.state.told = map[datatype.AttributeID]any{
-		timesyncdef.AttrTrustedTimeSource: t.state.trusted,
-		timesyncdef.AttrDefaultNtp:        t.state.defaultNTP,
-		timesyncdef.AttrTimeZone:          t.state.timeZone,
-		timesyncdef.AttrDstOffset:         t.state.dstOffset,
+	t.state.told = map[datatype.AttributeID]any{}
+	for _, id := range []datatype.AttributeID{
+		timesyncdef.AttrTrustedTimeSource, timesyncdef.AttrDefaultNtp, timesyncdef.AttrTimeZone, timesyncdef.AttrDstOffset,
+	} {
+		t.state.told[id] = t.featureLocked(id)
 	}
 }
 
-// movedLocked reports attribute id, which was was and is v now, unless v is
-// what was served and what the listeners know. The two differ after a
-// refused store and after a list was settled, neither of which is reported.
-// t.mu is held.
-func (t *TimeSynchronization) movedLocked(p *pending, id datatype.AttributeID, was, v any) {
-	if moved.Equal(was, v) && moved.Equal(t.state.told[id], v) {
+// featureLocked is what a read answers for id, a feature's attribute. t.mu is
+// held.
+func (t *TimeSynchronization) featureLocked(id datatype.AttributeID) any {
+	v, _ := t.readFeatureLocked(id)
+	return v
+}
+
+// movedLocked tells attribute id, which read was before, unless what it reads
+// now is what was served and what the listeners know. The two differ after a
+// refused store and after a list was settled, neither of which is told; the
+// change states the value the listeners know as the one replaced. t.mu is held.
+func (t *TimeSynchronization) movedLocked(p *pending, id datatype.AttributeID, was any) {
+	v := t.featureLocked(id)
+	known, ok := t.state.told[id]
+	if !ok { // nothing loaded yet
+		known = was
+	}
+	if moved.Equal(was, v) && moved.Equal(known, v) {
 		return
 	}
-	if t.state.told == nil { // nothing loaded yet
+	if t.state.told == nil {
 		t.state.told = map[datatype.AttributeID]any{}
 	}
 	t.state.told[id] = v
-	p.changed(id)
+	p.changed(contract.AttributeValue{ID: id, New: v, Old: known, HasOld: true})
 }
 
 // loadedTimeZone holds a stored TimeZone list to SetTimeZone's rules: cut
@@ -340,24 +354,34 @@ func (t *TimeSynchronization) emit(ctx context.Context, eventID datatype.EventID
 	}
 }
 
-// pending is what a call emits once it let go of the lock.
+// pending is what a call tells behind its hold of the lock: its changes as
+// one, then its events.
 type pending struct {
-	events []func(context.Context)
-	attrs  []datatype.AttributeID
+	events  []func(context.Context)
+	changes changetx.Values
 }
 
 func (p *pending) event(fn func(context.Context)) { p.events = append(p.events, fn) }
 func (p *pending) eventFirst(fn func(context.Context)) {
 	p.events = append([]func(context.Context){fn}, p.events...)
 }
-func (p *pending) changed(id datatype.AttributeID) { p.attrs = append(p.attrs, id) }
-func (t *TimeSynchronization) flush(ctx context.Context, origin contract.Origin, p *pending) {
-	if len(p.attrs) > 0 {
-		t.changes.NotifyFrom(ctx, origin, p.attrs...)
+
+func (p *pending) changed(v contract.AttributeValue) {
+	p.changes.Add([]contract.AttributeValue{v}, nil)
+}
+
+// flush queues p in st, the hold of t.mu, and ends it.
+func (t *TimeSynchronization) flush(ctx context.Context, st *cluster.Storing, origin contract.Origin, p *pending) {
+	values, computed := p.changes.Lists()
+	st.NotifyValues(ctx, origin, values, computed...)
+	if len(p.events) > 0 {
+		st.Then(func() {
+			for _, fn := range p.events {
+				fn(ctx)
+			}
+		})
 	}
-	for _, fn := range p.events {
-		fn(ctx)
-	}
+	st.Unlock()
 }
 
 // chipEpochMicros is the node's UTC in Matter epoch microseconds; false
@@ -422,13 +446,13 @@ func (t *TimeSynchronization) settleDSTOffsetLocked(ctx context.Context, p *pend
 // empty in memory, reports nothing and answers the store's error, which
 // SetDSTOffset([]) returns and the other callers only log.
 func (t *TimeSynchronization) clearDSTOffsetLocked(ctx context.Context, p *pending) error {
-	was := t.state.dstOffset
+	was := t.featureLocked(timesyncdef.AttrDstOffset)
 	t.state.dstOffset = nil
 	if err := t.save(ctx, timeSyncKeyDSTOffset, []timesyncdef.DSTOffsetStruct{}); err != nil {
 		t.logger().WarnContext(ctx, "matter.timesync.store_failed", slog.String("what", "DSTOffset"), slog.String("reason", err.Error()))
 		return err
 	}
-	t.movedLocked(p, timesyncdef.AttrDstOffset, was, t.state.dstOffset)
+	t.movedLocked(p, timesyncdef.AttrDstOffset, was)
 	p.event(func(ctx context.Context) {
 		t.emit(ctx, timesyncdef.EventDstTableEmpty, timesyncdef.DstTableEmptyEvent{})
 	})
@@ -657,16 +681,15 @@ func (t *TimeSynchronization) armTransitionLocked() {
 // the server's own context, and sets the timer to the next transition.
 func (t *TimeSynchronization) onTransition() {
 	var p pending
-	t.mu.Lock()
+	st := t.changes.Lock(&t.mu)
 	if !t.started {
-		t.mu.Unlock()
+		st.Unlock()
 		return
 	}
 	ctx := t.lifeCtx
 	t.settleLocked(ctx, &p)
 	t.armTransitionLocked()
-	t.mu.Unlock()
-	t.flush(ctx, contract.OriginHostSet, &p)
+	t.flush(ctx, st, contract.OriginHostSet, &p)
 }
 
 // MatterStart implements [contract.Lifecycle]: the first start loads the
@@ -676,16 +699,15 @@ func (t *TimeSynchronization) onTransition() {
 // Idempotent while started.
 func (t *TimeSynchronization) MatterStart(ctx context.Context) error {
 	var p pending
-	t.mu.Lock()
+	st := t.changes.Lock(&t.mu)
 	if t.started {
-		t.mu.Unlock()
+		st.Unlock()
 		return nil
 	}
 	t.runLocked(ctx, &p)
 	t.settleLocked(ctx, &p)
 	t.armTransitionLocked()
-	t.mu.Unlock()
-	t.flush(ctx, contract.OriginHostSet, &p)
+	t.flush(ctx, st, contract.OriginHostSet, &p)
 	return nil
 }
 
@@ -794,7 +816,7 @@ func (t *TimeSynchronization) readFeatureLocked(attrID datatype.AttributeID) (an
 // reported only once the store took it: a refused store leaves the new
 // source served and unreported.
 func (t *TimeSynchronization) setTrustedTimeSourceLocked(ctx context.Context, tts *timesyncdef.TrustedTimeSourceStruct, p *pending) error {
-	was := t.state.trusted
+	was := t.featureLocked(timesyncdef.AttrTrustedTimeSource)
 	t.state.trusted = tts
 	if err := t.save(ctx, timeSyncKeyTrustedTimeSource, tts); err != nil {
 		return err
@@ -803,7 +825,7 @@ func (t *TimeSynchronization) setTrustedTimeSourceLocked(ctx context.Context, tt
 	if tts != nil {
 		t.state.storedTrusted = tts.FabricIndex
 	}
-	t.movedLocked(p, timesyncdef.AttrTrustedTimeSource, was, tts)
+	t.movedLocked(p, timesyncdef.AttrTrustedTimeSource, was)
 	return nil
 }
 
@@ -825,14 +847,12 @@ func (t *TimeSynchronization) handleSetTrustedTimeSource(ctx context.Context, fi
 		fabricIndex, _ := contract.SubjectOf(ctx).AccessingFabric()
 		tts = &timesyncdef.TrustedTimeSourceStruct{FabricIndex: fabricIndex, NodeId: req.TrustedTimeSource.Value.NodeId, Endpoint: req.TrustedTimeSource.Value.Endpoint}
 	}
-	t.mu.Lock()
+	st := t.changes.Lock(&t.mu)
 	t.runLocked(ctx, &p)
-	err := t.setTrustedTimeSourceLocked(ctx, tts, &p)
-	t.mu.Unlock()
-	if err != nil {
+	if err := t.setTrustedTimeSourceLocked(ctx, tts, &p); err != nil {
 		t.logger().WarnContext(ctx, "matter.timesync.store_failed", slog.String("what", "TrustedTimeSource"), slog.String("reason", err.Error()))
 	}
-	t.flush(ctx, contract.OriginFrom(ctx), &p)
+	t.flush(ctx, st, contract.OriginFrom(ctx), &p)
 	t.requestTime() // TimeSynchronizationCluster.cpp:586-589
 	return nil
 }
@@ -850,17 +870,16 @@ func (t *TimeSynchronization) MatterDropFabric(ctx context.Context, fabricIndex 
 		return nil
 	}
 	var p pending
-	t.mu.Lock()
+	st := t.changes.Lock(&t.mu)
 	t.ensureLoadedLocked(ctx)
 	served := t.state.trusted != nil && t.state.trusted.FabricIndex == fabricIndex
 	if !served && t.state.storedTrusted != fabricIndex {
-		t.mu.Unlock()
+		st.Unlock()
 		return nil
 	}
 	if !served {
 		err := t.setTrustedTimeSourceLocked(ctx, t.state.trusted, &p)
-		t.mu.Unlock()
-		t.flush(ctx, contract.OriginHostSet, &p)
+		t.flush(ctx, st, contract.OriginHostSet, &p)
 		if err != nil {
 			return fmt.Errorf("core: TimeSynchronization: store the TrustedTimeSource without fabric %d: %w", fabricIndex, err)
 		}
@@ -871,11 +890,10 @@ func (t *TimeSynchronization) MatterDropFabric(ctx context.Context, fabricIndex 
 		t.logger().WarnContext(ctx, "matter.timesync.store_failed", slog.String("what", "TrustedTimeSource"), slog.String("reason", err.Error()))
 		err = fmt.Errorf("core: TimeSynchronization: store the TrustedTimeSource without fabric %d: %w", fabricIndex, err)
 	}
-	t.mu.Unlock()
 	p.event(func(ctx context.Context) {
 		t.emit(ctx, timesyncdef.EventMissingTrustedTimeSource, timesyncdef.MissingTrustedTimeSourceEvent{})
 	})
-	t.flush(ctx, contract.OriginHostSet, &p)
+	t.flush(ctx, st, contract.OriginHostSet, &p)
 	t.requestTime() // SetTrustedTimeSource, TimeSynchronizationCluster.cpp:586-589
 	return err
 }
@@ -950,9 +968,9 @@ func (t *TimeSynchronization) setTimeZoneLocked(ctx context.Context, list []time
 	if err := t.save(ctx, timeSyncKeyTimeZone, next); err != nil {
 		return false, err
 	}
-	was := t.state.timeZone
+	was := t.featureLocked(timesyncdef.AttrTimeZone)
 	t.state.timeZone = next
-	t.movedLocked(p, timesyncdef.AttrTimeZone, was, next)
+	t.movedLocked(p, timesyncdef.AttrTimeZone, was)
 	return statusChanged, nil
 }
 
@@ -980,13 +998,12 @@ func (t *TimeSynchronization) handleSetTimeZone(ctx context.Context, fields any)
 		return nil, spec.Errorf(contract.StatusInvalidCommand, "core: SetTimeZone carried %T", fields)
 	}
 	var p pending
-	t.mu.Lock()
+	st := t.changes.Lock(&t.mu)
 	t.runLocked(ctx, &p)
 	defer func() {
 		t.settledAt = 0
 		t.armTransitionLocked()
-		t.mu.Unlock()
-		t.flush(ctx, contract.OriginFrom(ctx), &p)
+		t.flush(ctx, st, contract.OriginFrom(ctx), &p)
 	}()
 	statusChanged, err := t.setTimeZoneLocked(ctx, req.TimeZone, &p)
 	if err != nil {
@@ -999,12 +1016,12 @@ func (t *TimeSynchronization) handleSetTimeZone(ctx context.Context, fields any)
 	if t.timeZoneDatabase() != timesyncdef.TimeZoneDatabaseNone && len(t.state.timeZone) > 0 && t.cfg.DSTOffsetsFor != nil {
 		if name := t.state.timeZone[0].Name; name != nil {
 			if offsets, ok := t.cfg.DSTOffsetsFor(ctx, *name); ok && validDSTOffsets(offsets) == nil && len(offsets) <= dstOffsetListMaxSize {
-				was := t.state.dstOffset
+				was := t.featureLocked(timesyncdef.AttrDstOffset)
 				t.state.dstOffset = slices.Clone(offsets)
 				if err := t.save(ctx, timeSyncKeyDSTOffset, t.state.dstOffset); err != nil {
 					t.logger().WarnContext(ctx, "matter.timesync.store_failed", slog.String("what", "DSTOffset"), slog.String("reason", err.Error()))
 				}
-				t.movedLocked(&p, timesyncdef.AttrDstOffset, was, t.state.dstOffset)
+				t.movedLocked(&p, timesyncdef.AttrDstOffset, was)
 				resp.DstOffsetRequired = false
 				t.dstStatusEvent(&p, true)
 			}
@@ -1065,9 +1082,9 @@ func (t *TimeSynchronization) setDSTOffsetLocked(ctx context.Context, list []tim
 	if err := t.save(ctx, timeSyncKeyDSTOffset, next); err != nil {
 		return err
 	}
-	was := t.state.dstOffset
+	was := t.featureLocked(timesyncdef.AttrDstOffset)
 	t.state.dstOffset = next
-	t.movedLocked(p, timesyncdef.AttrDstOffset, was, next)
+	t.movedLocked(p, timesyncdef.AttrDstOffset, was)
 	return nil
 }
 
@@ -1079,13 +1096,12 @@ func (t *TimeSynchronization) handleSetDSTOffset(ctx context.Context, fields any
 		return spec.Errorf(contract.StatusInvalidCommand, "core: SetDSTOffset carried %T", fields)
 	}
 	var p pending
-	t.mu.Lock()
+	st := t.changes.Lock(&t.mu)
 	t.runLocked(ctx, &p)
 	defer func() {
 		t.settledAt = 0
 		t.armTransitionLocked()
-		t.mu.Unlock()
-		t.flush(ctx, contract.OriginFrom(ctx), &p)
+		t.flush(ctx, st, contract.OriginFrom(ctx), &p)
 	}()
 	before, _ := t.settleDSTOffsetLocked(ctx, &p) // the list is replaced next
 	if err := t.setDSTOffsetLocked(ctx, req.DstOffset, &p); err != nil {
@@ -1128,16 +1144,15 @@ func (t *TimeSynchronization) handleSetDefaultNTP(ctx context.Context, fields an
 	// no copy (TimeSynchronizationCluster.cpp:597-608 at 043d5633), so a
 	// refused store leaves the previous address served.
 	var p pending
-	t.mu.Lock()
+	st := t.changes.Lock(&t.mu)
 	t.runLocked(ctx, &p)
 	err := t.save(ctx, timeSyncKeyDefaultNTP, ntp)
 	if err == nil {
-		was := t.state.defaultNTP
+		was := t.featureLocked(timesyncdef.AttrDefaultNtp)
 		t.state.defaultNTP = ntp
-		t.movedLocked(&p, timesyncdef.AttrDefaultNtp, was, ntp)
+		t.movedLocked(&p, timesyncdef.AttrDefaultNtp, was)
 	}
-	t.mu.Unlock()
-	t.flush(ctx, contract.OriginFrom(ctx), &p)
+	t.flush(ctx, st, contract.OriginFrom(ctx), &p)
 	if err != nil {
 		return spec.Errorf(contract.StatusFailure, "core: SetDefaultNTP: %w", err)
 	}
@@ -1165,12 +1180,11 @@ func (t *TimeSynchronization) SetNTPServerAvailable(ctx context.Context, availab
 	if !t.has(timesyncdef.FeatureNtpServer) {
 		return
 	}
-	t.mu.Lock()
-	changed := t.state.ntpServer != available
-	t.state.ntpServer = available
-	t.mu.Unlock()
-	if changed {
-		t.changes.NotifyFrom(hostcall.Enter(ctx), contract.OriginHostSet, timesyncdef.AttrNtpServerAvailable)
+	st := t.changes.Lock(&t.mu)
+	defer st.Unlock()
+	if t.state.ntpServer != available {
+		t.state.ntpServer = available
+		st.NotifyValues(hostcall.Enter(ctx), contract.OriginHostSet, []contract.AttributeValue{{ID: timesyncdef.AttrNtpServerAvailable, New: available, Old: !available, HasOld: true}})
 	}
 }
 
@@ -1217,7 +1231,7 @@ func (t *TimeSynchronization) handleSetUTCTime(ctx context.Context, fields any) 
 		return spec.Errorf(contract.StatusInvalidCommand, "core: SetUTCTime time source %d", *ts)
 	}
 	var p pending
-	t.mu.Lock()
+	st := t.changes.Lock(&t.mu)
 	current := t.quality().granularity
 	// SetUTCTime's cluster-specific failure TimeNotAccepted is FAILURE with
 	// the cluster status (chip's ClusterSpecificFailure(StatusCode::kTimeNotAccepted)).
@@ -1230,7 +1244,6 @@ func (t *TimeSynchronization) handleSetUTCTime(ctx context.Context, fields any) 
 			err = spec.ClusterErrorf(contract.StatusFailure, uint8(timesyncdef.StatusCodeTimeNotAccepted), "core: SetUTCTime %d: %w", req.UtcTime, serr)
 		}
 	}
-	t.mu.Unlock()
-	t.flush(ctx, contract.OriginFrom(ctx), &p)
+	t.flush(ctx, st, contract.OriginFrom(ctx), &p)
 	return err
 }

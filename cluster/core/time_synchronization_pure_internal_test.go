@@ -60,8 +60,8 @@ func TestLocalTimeReadAnswersWhatSettlingLeaves(t *testing.T) {
 				if before != after || beforeOK != afterOK {
 					t.Errorf("%s: the read answers %d (%v) before settling, %d (%v) after", name, before, beforeOK, after, afterOK)
 				}
-				if len(again.events) != 0 || len(again.attrs) != 0 {
-					t.Errorf("%s: a second settling emitted %d events, %d changes", name, len(again.events), len(again.attrs))
+				if values, computed := again.changes.Lists(); len(again.events) != 0 || len(values)+len(computed) != 0 {
+					t.Errorf("%s: a second settling emitted %d events, %d changes", name, len(again.events), len(values)+len(computed))
 				}
 			}
 		}

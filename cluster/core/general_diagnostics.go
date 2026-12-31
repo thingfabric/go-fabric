@@ -24,6 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/netwatch"
 	"thingfabric.dev/go-fabric/internal/versiondef"
@@ -564,7 +565,7 @@ func (g *GeneralDiagnostics) readPlain(attrID datatype.AttributeID) (any, bool) 
 		if g.faults == nil {
 			return nil, false
 		}
-		return faultList(slices.Clone(g.activeFaults[attrID-gendiagAttrActiveHardwareFaults])), true
+		return g.faultsLocked(attrID), true
 	case gendiagAttrTestEventTriggersEnabled:
 		// True exactly when a non-zero enable key is configured:
 		// matter.js GeneralDiagnosticsServer.ts initialize derives the
@@ -576,6 +577,12 @@ func (g *GeneralDiagnostics) readPlain(attrID datatype.AttributeID) (any, bool) 
 		return g.defLocked().ReadGlobal(attrID)
 	}
 	return nil, false
+}
+
+// faultsLocked is the fault list of attrID as a read answers it; mu is
+// held.
+func (g *GeneralDiagnostics) faultsLocked(attrID datatype.AttributeID) any {
+	return faultList(slices.Clone(g.activeFaults[attrID-gendiagAttrActiveHardwareFaults]))
 }
 
 // defLocked is def with mu held.
@@ -1355,29 +1362,34 @@ func (g *GeneralDiagnostics) faultsChanged(ctx context.Context, gen uint64) {
 		return
 	}
 	next := g.faultListsOf(src.MatterActiveFaults(ctx))
-	g.mu.Lock()
+	st := g.changes.Lock(&g.mu)
+	defer st.Unlock()
 	if g.faultsGen != gen {
-		g.mu.Unlock()
 		return
 	}
+	before := changetx.Snapshot(gendiagFaultAttrs, g.faultsLocked)
 	prev := g.activeFaults
 	g.activeFaults = next
+	changed := changetx.Changed(before, g.faultsLocked)
+	if len(changed) == 0 {
+		return
+	}
+	// The lists that moved are one change; the event of each follows it.
+	g.dataVersion.Bump()
+	st.NotifyValues(ctx, contract.OriginUnknown, changed)
 	emitter, endpoint, inst := g.emitter, g.endpoint, g.defLocked()
-	g.mu.Unlock()
-	for i := range next {
-		if slices.Equal(prev[i], next[i]) {
-			continue
-		}
-		attr, event := gendiagFaultAttrs[i], gendiagFaultEvents[i]
-		g.dataVersion.Bump()
-		g.changes.Notify(ctx, attr)
+	for _, c := range changed {
+		i := int(c.ID - gendiagAttrActiveHardwareFaults)
+		event := gendiagFaultEvents[i]
 		if emitter == nil {
 			g.logger().Warn("matter.general_diagnostics.fault_event_skipped", slog.Uint64("event", uint64(event)),
 				slog.String("reason", "no event emitter wired"))
 			continue
 		}
-		emitter.MatterEmitEvent(ctx, endpoint, gendiagClusterID, event, faultChangeEvent(i, next[i], prev[i]),
-			inst.EventPriority(event))
+		st.Then(func() {
+			emitter.MatterEmitEvent(ctx, endpoint, gendiagClusterID, event, faultChangeEvent(i, next[i], prev[i]),
+				inst.EventPriority(event))
+		})
 	}
 }
 
@@ -1426,7 +1438,7 @@ func (g *GeneralDiagnostics) interfacesChanged([]string) {
 	g.dataVersion.Bump()
 	// No request: the interface watcher's own poll; the bridge's hook
 	// gives the host the run's values for it (hostcall.NoRequest).
-	g.changes.Notify(hostcall.NoRequest(), gendiagAttrNetworkInterfaces)
+	g.changes.NotifyUnstated(hostcall.NoRequest(), contract.OriginUnknown, gendiagAttrNetworkInterfaces)
 }
 
 // logger is the GeneralDiagnostics's logger, slog.Default() until SetLogger gives it one.

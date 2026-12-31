@@ -44,7 +44,6 @@ var notStated = map[string]map[datatype.AttributeID]struct {
 	reason string
 }{
 	"*camera.Chime":                    {0x0001: {noOld, withSource}, 0x0002: {noOld, withSource}},
-	"*core.Binding":                    {0x0000: {noValue, notYet}},
 	"*levelcontrol.Server":             {0x0000: {noValue, notYet}, 0x0011: {noValue, notYet}, 0x4000: {noValue, notYet}},
 	"*light.ColorControlServer":        {0x0003: {noValue, notYet}, 0x000F: {noValue, notYet}},
 	"*sensing.AmbientContext":          {0x0008: {noValue, "SimultaneousDetectionLimit is the Source's, reported with MarkChanged"}, 0x0009: {noOld, withSource}},

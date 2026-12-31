@@ -148,7 +148,7 @@ func NewEcosystemInformation(cfg EcosystemInformationConfig) (*EcosystemInformat
 // listeners see it.
 func (e *EcosystemInformation) DirectoryChanged(ctx context.Context) {
 	e.dv.Bump()
-	e.Notify(hostcall.Enter(ctx), ecodef.AttrDeviceDirectory, ecodef.AttrLocationDirectory)
+	e.NotifyUnstated(hostcall.Enter(ctx), contract.OriginUnknown, ecodef.AttrDeviceDirectory, ecodef.AttrLocationDirectory)
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].

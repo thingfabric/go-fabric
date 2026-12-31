@@ -627,11 +627,7 @@ func (i *Identify) maybeStartCountdown(ctx context.Context) {
 				return
 			case <-ticker.C():
 				over, zero := i.tick(r)
-				if zero {
-					// Reported outside op, so a listener may call
-					// back into this server.
-					i.attributeChanges().Notify(r.ctx, identifyAttrTime)
-				}
+				endHold(zero) // outside op: a listener may call the server
 				if over {
 					return
 				}
@@ -652,7 +648,8 @@ func (i *Identify) opQueue() chan struct{} {
 }
 
 // tick is one second of the countdown; over reports that the countdown
-// ended, zero that this tick took IdentifyTime to zero. The decrement and
+// ended, zero is the hold, its lock free, that tells this tick took
+// IdentifyTime to zero, nil when it did not. The decrement and
 // — at zero — the host's stop are one step for a request (op), so a new
 // IdentifyTime arrives before the tick, which then counts it down, or
 // after the stop.
@@ -664,12 +661,12 @@ func (i *Identify) opQueue() chan struct{} {
 // having counted. And the stop at zero is called from a goroutine of its
 // own, which keeps the slot until the host's handler returns — the order
 // a request sees is the same — while the tick returns at once.
-func (i *Identify) tick(r *identifyRun) (over, zero bool) {
+func (i *Identify) tick(r *identifyRun) (over bool, zero *cluster.Storing) {
 	op := i.opQueue()
 	select {
 	case op <- struct{}{}:
 	case <-r.stop:
-		return true, false
+		return true, nil
 	}
 	v := i.identifyTime.Load()
 	if v == 0 {
@@ -679,7 +676,7 @@ func (i *Identify) tick(r *identifyRun) (over, zero bool) {
 		}
 		i.timerMu.Unlock()
 		<-op
-		return true, false
+		return true, nil
 	}
 	// The decrement belongs to the run: one ended by Close or
 	// MatterClose while this tick waited for the slot counts no more —
@@ -688,25 +685,28 @@ func (i *Identify) tick(r *identifyRun) (over, zero bool) {
 	if i.run != r {
 		i.timerMu.Unlock()
 		<-op
-		return true, false
+		return true, nil
 	}
 	i.identifyTime.Store(v - 1)
-	i.timerMu.Unlock()
 	if v != 1 {
+		i.timerMu.Unlock()
 		<-op
-		return false, false
+		return false, nil
 	}
 	// The countdown reached zero: the edge advances the DataVersion and
-	// is reported by the caller, and the host is told to stop, as
+	// is told by the caller, from the last second to 0, and the host is told to stop, as
 	// matter.js's tick drives the reactor to #stopIdentifying
 	// (IdentifyServer.ts:111-116, :125-132, :140-143 at 2fc8945be); 0 is the
 	// contract's "stops".
 	i.dataVersion.Bump()
+	zero = i.attributeChanges().Locked(&i.timerMu)
+	zero.NotifyValues(r.ctx, contract.OriginUnknown, []contract.AttributeValue{{ID: identifyAttrTime, New: uint16(0), Old: uint16(1), HasOld: true}})
+	i.timerMu.Unlock()
 	i.awaitsStop.Store(false)
 	h := i.hostHandler()
 	if h == nil {
 		<-op
-		return false, true
+		return false, zero
 	}
 	// Not part of the run: Close does not wait for the host. The
 	// goroutine ends when the host's handler returns.
@@ -714,7 +714,7 @@ func (i *Identify) tick(r *identifyRun) (over, zero bool) {
 		defer func() { <-op }()
 		_ = h.MatterIdentify(r.ctx, 0) //nolint:errcheck // nothing to refuse: the countdown ended
 	}()
-	return false, true
+	return false, zero
 }
 
 // triggerEffect is the TriggerEffect command. While the server identifies

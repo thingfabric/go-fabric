@@ -27,6 +27,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/inflight"
 	"thingfabric.dev/go-fabric/internal/observe"
@@ -467,10 +468,11 @@ func (s *ICDManagement) Start(ctx context.Context) error {
 	s.clients = clients
 	s.life, s.cancel = context.WithCancel(context.WithoutCancel(ctx))
 	s.started = true
-	changed := s.updateOperatingModeLocked()
+	st := s.changes.Locked(&s.mu)
+	s.tellLocked(ctx, st, nil)
 	s.mu.Unlock()
 	s.cmdMu.Unlock()
-	s.operatingModeChanged(ctx, changed)
+	st.Unlock()
 
 	s.mode.Start()
 	return nil
@@ -677,18 +679,16 @@ func (s *ICDManagement) SetOperatingMode(ctx context.Context, mode icddef.Operat
 	if !s.cfg.has(icddef.FeatureLongIdleTimeSupport) {
 		return fmt.Errorf("%w: setOperatingMode requires the LongIdleTimeSupport feature", ErrICDOperatingMode)
 	}
-	s.mu.Lock()
+	st := s.changes.Lock(&s.mu)
+	defer st.Unlock()
 	if !s.cfg.has(icddef.FeatureDynamicSitLitSupport) {
 		if mode != s.registrationModeLocked() {
-			s.mu.Unlock()
 			return fmt.Errorf("%w: the operating mode follows the registrations, only DynamicSitLitSupport lets a host set it", ErrICDOperatingMode)
 		}
 	} else {
 		s.forced = &mode
 	}
-	changed := s.updateOperatingModeLocked()
-	s.mu.Unlock()
-	s.operatingModeChanged(ctx, changed)
+	s.tellLocked(ctx, st, nil)
 	return nil
 }
 
@@ -701,11 +701,10 @@ func (s *ICDManagement) WithdrawForcedOperatingMode(ctx context.Context) error {
 	if !s.cfg.has(icddef.FeatureDynamicSitLitSupport) {
 		return fmt.Errorf("%w: withdrawForcedOperatingMode requires the DynamicSitLitSupport feature", ErrICDOperatingMode)
 	}
-	s.mu.Lock()
+	st := s.changes.Lock(&s.mu)
+	defer st.Unlock()
 	s.forced = nil
-	changed := s.updateOperatingModeLocked()
-	s.mu.Unlock()
-	s.operatingModeChanged(ctx, changed)
+	s.tellLocked(ctx, st, nil)
 	return nil
 }
 
@@ -742,26 +741,38 @@ func (s *ICDManagement) effectiveModeLocked() icddef.OperatingModeEnum {
 }
 
 // updateOperatingModeLocked writes the effective mode into OperatingMode
-// and reports whether it changed (IcdManagementServer.ts:502-511).
-func (s *ICDManagement) updateOperatingModeLocked() bool {
+// and answers the change, nil when there is none
+// (IcdManagementServer.ts:502-511).
+func (s *ICDManagement) updateOperatingModeLocked() []contract.AttributeValue {
 	if !s.cfg.has(icddef.FeatureLongIdleTimeSupport) {
-		return false
+		return nil
 	}
-	effective := s.effectiveModeLocked()
-	if s.operatingMode == effective {
-		return false
+	old, effective := s.operatingMode, s.effectiveModeLocked()
+	if old == effective {
+		return nil
 	}
 	s.operatingMode = effective
-	return true
+	return []contract.AttributeValue{{ID: icddef.AttrOperatingMode, New: uint8(effective), Old: uint8(old), HasOld: true}}
 }
 
-// operatingModeChanged reports a changed OperatingMode and re-advertises
-// (IcdManagementServer.ts:276, :518-523). Called without the lock.
-func (s *ICDManagement) operatingModeChanged(ctx context.Context, changed bool) {
-	if !changed {
-		return
+// tellLocked brings the operating mode along and queues it with clients, the
+// change of RegisteredClients, as one change in the hold st of mu, with one
+// advance of the DataVersion; a mode that moved is advertised behind it
+// (IcdManagementServer.ts:276, :518-523).
+func (s *ICDManagement) tellLocked(ctx context.Context, st *cluster.Storing, clients []contract.AttributeValue) {
+	mode := s.updateOperatingModeLocked()
+	if changed := slices.Concat(clients, mode); len(changed) > 0 {
+		s.dataVersion.Bump()
+		st.NotifyValues(ctx, contract.OriginUnknown, changed)
 	}
-	s.notify(ctx, icddef.AttrOperatingMode)
+	if len(mode) > 0 {
+		st.Then(func() { s.operatingModeMoved(ctx) })
+	}
+}
+
+// operatingModeMoved tells the node to advertise the new mode. Called
+// without the lock.
+func (s *ICDManagement) operatingModeMoved(ctx context.Context) {
 	s.mu.Lock()
 	fn := s.onModeChanged
 	s.mu.Unlock()
@@ -939,9 +950,11 @@ func (s *ICDManagement) sendCheckIns(ctx context.Context, send func(context.Cont
 // left that the store refused, and nothing in this run tries it again.
 func (s *ICDManagement) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	s.cmdMu.Lock()
-	defer s.cmdMu.Unlock()
 	s.mu.Lock()
-	report := s.setClientsLocked(fabricIndex, slices.DeleteFunc(slices.Clone(s.clients), func(c icdClient) bool { return c.fabricIndex == fabricIndex }))
+	hold := s.changes.Locked(&s.mu)
+	defer hold.Unlock() // once cmdMu is free
+	defer s.cmdMu.Unlock()
+	s.setClientsLocked(ctx, hold, fabricIndex, slices.DeleteFunc(slices.Clone(s.clients), func(c icdClient) bool { return c.fabricIndex == fabricIndex }))
 	s.mu.Unlock()
 	var err error
 	if st := s.cfg.Store; st != nil {
@@ -949,37 +962,48 @@ func (s *ICDManagement) MatterDropFabric(ctx context.Context, fabricIndex dataty
 			err = fmt.Errorf("core: ICDManagement: clear the registrations of fabric %d: %w", fabricIndex, e)
 		}
 	}
-	report(ctx)
 	return err
 }
 
 // setClientsLocked makes next the registrations, of which only fabric's may
 // differ from the held ones, and brings along what follows from them: the
-// back-off of a client that is gone and the operating mode. report, called without s.mu, tells what moved: an entry is
+// back-off of a client that is gone and the operating mode. What moved is
+// queued in st, the hold of s.mu: an entry is
 // a change of RegisteredClients; a key alone advances the DataVersion, for it
 // is state of the server and no part of the attribute (matter.js
 // packages/node/src/behaviors/icd-management/IcdManagementServer.ts:579-590,
 // :770-772 at 2fc8945be). Caller holds s.cmdMu and s.mu and has stored next.
-func (s *ICDManagement) setClientsLocked(fabric datatype.FabricIndex, next []icdClient) (report func(ctx context.Context)) {
+func (s *ICDManagement) setClientsLocked(ctx context.Context, st *cluster.Storing, fabric datatype.FabricIndex, next []icdClient) {
 	held := s.clients
+	before := changetx.Snapshot([]datatype.AttributeID{icddef.AttrRegisteredClients}, s.clientsLocked)
 	s.clients = next
 	for _, c := range held {
 		if c.fabricIndex == fabric && !slices.ContainsFunc(next, c.sameClient) {
 			s.backOff.Forget(c.backOffKey())
 		}
 	}
-	entries := !slices.EqualFunc(held, next, func(a, b icdClient) bool { return a.wire() == b.wire() })
-	keys := !slices.EqualFunc(held, next, func(a, b icdClient) bool { return bytes.Equal(a.key, b.key) })
-	mode := s.updateOperatingModeLocked()
-	return func(ctx context.Context) {
-		switch {
-		case entries:
-			s.notify(ctx, icddef.AttrRegisteredClients)
-		case keys:
-			s.dataVersion.Bump()
-		}
-		s.operatingModeChanged(ctx, mode)
+	entries := changetx.Changed(before, s.clientsLocked)
+	if len(entries) == 0 && !slices.EqualFunc(held, next, func(a, b icdClient) bool { return bytes.Equal(a.key, b.key) }) {
+		s.dataVersion.Bump()
 	}
+	s.tellLocked(ctx, st, entries)
+}
+
+// clientsLocked is RegisteredClients with every fabric's entries, as a read
+// without a request answers it; it holds no key. s.mu is held.
+func (s *ICDManagement) clientsLocked(datatype.AttributeID) any {
+	return clientsOf(s.clients, func(icdClient) bool { return true })
+}
+
+// clientsOf is RegisteredClients with the clients keep takes.
+func clientsOf(clients []icdClient, keep func(icdClient) bool) spec.List[icddef.MonitoringRegistrationStruct] {
+	out := spec.List[icddef.MonitoringRegistrationStruct]{}
+	for _, cl := range clients {
+		if keep(cl) {
+			out = append(out, cl.wire())
+		}
+	}
+	return out
 }
 
 // sameClient reports a registration of the same client on the same fabric.
@@ -1062,13 +1086,7 @@ func (s *ICDManagement) read(attrID datatype.AttributeID, keep func(icdClient) b
 	case icddef.AttrRegisteredClients:
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		out := spec.List[icddef.MonitoringRegistrationStruct]{}
-		for _, cl := range s.clients {
-			if keep(cl) {
-				out = append(out, cl.wire())
-			}
-		}
-		return out, true
+		return clientsOf(s.clients, keep), true
 	case icddef.AttrIcdCounter:
 		if counter := s.Counter(); counter != nil {
 			return counter.Value(), true
@@ -1148,6 +1166,8 @@ func (s *ICDManagement) registerClient(ctx context.Context, req icddef.RegisterC
 	if err != nil {
 		return none, err
 	}
+	var told *cluster.Storing
+	defer func() { endHold(told) }() // once cmdMu is free
 	s.cmdMu.Lock()
 	defer s.cmdMu.Unlock()
 	next := s.heldClients()
@@ -1181,7 +1201,7 @@ func (s *ICDManagement) registerClient(ctx context.Context, req icddef.RegisterC
 	if err := s.fabricStillThere(ctx, fabric); err != nil {
 		return none, err
 	}
-	if err := s.adoptClients(ctx, fabric, next); err != nil {
+	if told, err = s.adoptClients(ctx, fabric, next); err != nil {
 		return none, err
 	}
 	var resp icddef.RegisterClientResponse
@@ -1201,15 +1221,17 @@ func (s *ICDManagement) heldClients() []icdClient {
 
 // adoptClients stores next, in which only fabric's registrations differ, and
 // serves it once the store took it.
-func (s *ICDManagement) adoptClients(ctx context.Context, fabric datatype.FabricIndex, next []icdClient) error {
+// The hold it returns, whose lock is free, tells the change: the caller ends
+// it once s.cmdMu is free too ([endHold]).
+func (s *ICDManagement) adoptClients(ctx context.Context, fabric datatype.FabricIndex, next []icdClient) (*cluster.Storing, error) {
 	if err := s.persistFabric(ctx, fabric, next); err != nil {
-		return err
+		return nil, err
 	}
 	s.mu.Lock()
-	report := s.setClientsLocked(fabric, next)
-	s.mu.Unlock()
-	report(ctx)
-	return nil
+	defer s.mu.Unlock()
+	st := s.changes.Locked(&s.mu)
+	s.setClientsLocked(ctx, st, fabric, next)
+	return st, nil
 }
 
 // fabricStillThere refuses a registration whose fabric the node's list does
@@ -1238,6 +1260,8 @@ func (s *ICDManagement) unregisterClient(ctx context.Context, req icddef.Unregis
 	if err != nil {
 		return err
 	}
+	var told *cluster.Storing
+	defer func() { endHold(told) }() // once cmdMu is free
 	s.cmdMu.Lock()
 	defer s.cmdMu.Unlock()
 	next := s.heldClients()
@@ -1248,7 +1272,8 @@ func (s *ICDManagement) unregisterClient(ctx context.Context, req icddef.Unregis
 	if err := assertMayModify(ctx, next[at].key, req.VerificationKey); err != nil {
 		return err
 	}
-	return s.adoptClients(ctx, fabric, slices.Delete(next, at, at+1))
+	told, err = s.adoptClients(ctx, fabric, slices.Delete(next, at, at+1))
+	return err
 }
 
 // persistFabric stores fabric's entries of clients.
@@ -1306,12 +1331,6 @@ func (s *ICDManagement) MatterDescribe() contract.ClusterDescription {
 	d.ID = icddef.ClusterID
 	d.FilteredRead = true
 	return d
-}
-
-// notify advances the DataVersion and reports the attributes changed.
-func (s *ICDManagement) notify(ctx context.Context, attrIDs ...datatype.AttributeID) {
-	s.dataVersion.Bump()
-	s.changes.Notify(ctx, attrIDs...)
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].

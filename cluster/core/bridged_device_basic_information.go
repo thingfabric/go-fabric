@@ -66,12 +66,6 @@ type BridgedDeviceBasicInformation struct {
 	def *specserver.Elements
 	// configVersion is the ConfigurationVersion; 0 is not enabled.
 	configVersion uint32
-	// flips are the changes of Reachable whose ReachableChanged is not
-	// emitted yet, in the order they were made; emitMu emits them in it, so
-	// the last event carries the value Reachable holds. Taken before mu, by
-	// [BridgedDeviceBasicInformation.emitFlips] only.
-	emitMu sync.Mutex
-	flips  []reachableFlip
 
 	// dataVersion tracks a per-cluster counter for callers that read the
 	// server alone; on a bridged endpoint the endpoint keeps the version
@@ -108,14 +102,9 @@ type BridgedDeviceBasicInformation struct {
 	endpoint datatype.EndpointNumber
 	emitter  contract.EventEmitter
 
-	// changes tells the listeners; always called with no lock held.
+	// changes tells the listeners, in the order of the stores under mu and
+	// with no lock held.
 	changes cluster.AttributeChanges
-}
-
-// reachableFlip is one change of Reachable, its event still to be emitted.
-type reachableFlip struct {
-	ctx       context.Context
-	reachable bool
 }
 
 // Cluster ID + revision per Matter §9.13.
@@ -545,41 +534,61 @@ func (b *BridgedDeviceBasicInformation) SetNodeLabel(ctx context.Context, label 
 // writes it even when it equals the label served (the host's rename), else
 // only a label that differs (a controller's write).
 func (b *BridgedDeviceBasicInformation) writeLabel(ctx context.Context, label string, always bool) (changed bool, err error) {
-	changed, err = b.storeLabel(ctx, label, always)
-	if changed {
-		b.changed(ctx, contract.OriginFrom(ctx), bridgedBasicInfoAttrNodeLabel)
+	st, err := b.storeLabel(ctx, label, always)
+	if st == nil {
+		return false, err
 	}
-	return changed, err
+	st.Unlock()
+	return true, nil
 }
 
 // storeLabel is writeLabel up to the report: writeMu is held from the
 // comparison through the store and the set, and released before a listener
-// is told.
-func (b *BridgedDeviceBasicInformation) storeLabel(ctx context.Context, label string, always bool) (changed bool, err error) {
+// is told, by the end of the hold it returns; nil when the label served is
+// the same.
+func (b *BridgedDeviceBasicInformation) storeLabel(ctx context.Context, label string, always bool) (*cluster.Storing, error) {
 	b.writeMu.Lock()
 	defer b.writeMu.Unlock()
 	b.mu.RLock()
 	held, save := b.labelLocked(), b.saveNodeLabel
 	b.mu.RUnlock()
-	changed = held != label
-	if !changed && !always {
-		return false, nil
+	if held == label && !always {
+		return nil, nil
 	}
 	// Stored before it is held: a refused store answers FAILURE and the
 	// label held stays served (SaveNodeLabel).
 	if save != nil {
 		if err := save(ctx, label); err != nil {
-			return false, fmt.Errorf("core: BridgedDeviceBasicInformation: store NodeLabel: %w", err)
+			return nil, fmt.Errorf("core: BridgedDeviceBasicInformation: store NodeLabel: %w", err)
 		}
 	}
 	b.mu.Lock()
-	wasServed := b.nodeLabelServedLocked()
-	b.written = &label
+	defer b.mu.Unlock()
+	return b.setLabelLocked(ctx, contract.OriginFrom(ctx), func() { b.written = &label }), nil
+}
+
+// setLabelLocked runs set, which moves what the NodeLabel is made of, and
+// queues the change of it from origin: the hold it returns tells it when it
+// ends, once b.mu, which is held, and writeMu are free. nil when the label is
+// the same. A label served for the first time replaces no value.
+func (b *BridgedDeviceBasicInformation) setLabelLocked(ctx context.Context, origin contract.Origin, set func()) *cluster.Storing {
+	before, wasServed := b.labelLocked(), b.nodeLabelServedLocked()
+	set()
 	if b.nodeLabelServedLocked() != wasServed {
 		b.rebindLocked()
 	}
-	b.mu.Unlock()
-	return changed, nil
+	label := b.labelLocked()
+	if label == before {
+		return nil
+	}
+	change := contract.AttributeValue{ID: bridgedBasicInfoAttrNodeLabel, New: label}
+	if wasServed {
+		change.Old, change.HasOld = before, true
+	}
+	b.dataVersion.Bump()
+	st := b.changes.Locked(&b.mu)
+	st.NotifyValues(ctx, origin, []contract.AttributeValue{change})
+	return st
 }
 
 // NodeLabel returns the NodeLabel served: the written label, else the
@@ -598,25 +607,19 @@ func (b *BridgedDeviceBasicInformation) NodeLabel() string {
 // enters it; the listeners see it.
 func (b *BridgedDeviceBasicInformation) SetHostName(ctx context.Context, name string) (served bool) {
 	ctx = hostcall.Enter(ctx)
-	served, moved := b.holdHostName(name)
-	if moved {
-		b.changed(ctx, contract.OriginHostSet, bridgedBasicInfoAttrNodeLabel)
-	}
+	served, st := b.holdHostName(ctx, name)
+	endHold(st)
 	return served
 }
 
 // holdHostName is SetHostName up to the report.
-func (b *BridgedDeviceBasicInformation) holdHostName(name string) (served, moved bool) {
+func (b *BridgedDeviceBasicInformation) holdHostName(ctx context.Context, name string) (served bool, st *cluster.Storing) {
 	b.writeMu.Lock()
 	defer b.writeMu.Unlock()
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	before, wasServed := b.labelLocked(), b.nodeLabelServedLocked()
-	b.hostName = &name
-	if b.nodeLabelServedLocked() != wasServed {
-		b.rebindLocked()
-	}
-	return b.written == nil, b.labelLocked() != before
+	st = b.setLabelLocked(ctx, contract.OriginHostSet, func() { b.hostName = &name })
+	return b.written == nil, st
 }
 
 // ClearHostName drops the host's name, so the description's label is
@@ -677,18 +680,19 @@ func (b *BridgedDeviceBasicInformation) RestoreConfigurationVersion(v uint32) {
 // [BridgedDeviceBasicInformation.SetNodeLabel] enters it; the listeners see it.
 func (b *BridgedDeviceBasicInformation) IncreaseConfigurationVersion(ctx context.Context) (uint32, error) {
 	ctx = hostcall.Enter(ctx)
-	b.mu.Lock()
+	st := b.changes.Lock(&b.mu)
+	defer st.Unlock()
 	if b.configVersion == 0 {
-		b.mu.Unlock()
 		return 0, ErrConfigurationVersionNotEnabled
 	}
-	next := b.configVersion + 1
+	prev := b.configVersion
+	next := prev + 1
 	if b.configVersion == math.MaxUint32 {
 		next = 1
 	}
 	b.configVersion = next
-	b.mu.Unlock()
-	b.changed(ctx, contract.OriginHostSet, bridgedBasicInfoAttrConfigurationVersion)
+	b.dataVersion.Bump()
+	st.NotifyValues(ctx, contract.OriginHostSet, []contract.AttributeValue{{ID: bridgedBasicInfoAttrConfigurationVersion, New: next, Old: prev, HasOld: true}})
 	return next, nil
 }
 
@@ -716,13 +720,6 @@ func (b *BridgedDeviceBasicInformation) OnAttributeChange(cb func(ctx context.Co
 // SettleChanges implements [contract.ChangeSettler].
 func (b *BridgedDeviceBasicInformation) SettleChanges(ctx context.Context) {
 	b.changes.SettleChanges(ctx)
-}
-
-// changed advances the version and tells every listener that attr moved;
-// no lock is held.
-func (b *BridgedDeviceBasicInformation) changed(ctx context.Context, origin contract.Origin, attr datatype.AttributeID) {
-	b.dataVersion.Bump()
-	b.changes.NotifyFrom(ctx, origin, attr)
 }
 
 // MatterInvoke always rejects — BridgedDeviceBasicInformation has no
@@ -765,49 +762,39 @@ func (b *BridgedDeviceBasicInformation) MatterDescribe() contract.ClusterDescrip
 // definition's (bridged-device-basic-information.element.ts:55, info), its
 // conformance M.
 //
-// The events follow the order of the changes, so the last one carries the
-// value the attribute holds, also when a listener calls SetReachable; the
-// emitter must not call it.
+// Each event follows its change, in the order of the changes, so the last
+// one carries the value the attribute holds, also when a listener calls
+// SetReachable.
 //
 // ctx is the host's, entered as [BridgedDeviceBasicInformation.SetNodeLabel]
 // enters it; the listeners and the event emitter see it.
 func (b *BridgedDeviceBasicInformation) SetReachable(ctx context.Context, reachable bool) (changed bool) {
 	ctx = hostcall.Enter(ctx)
-	b.mu.Lock()
-	changed = b.reachable != reachable
-	if changed {
-		b.reachable = reachable
-		b.flips = append(b.flips, reachableFlip{ctx, reachable})
+	st := b.changes.Lock(&b.mu)
+	defer st.Unlock()
+	if b.reachable == reachable {
+		return false
 	}
-	b.mu.Unlock()
-	if changed {
-		b.changed(ctx, contract.OriginHostSet, bridgedBasicInfoAttrReachable)
-		b.emitFlips()
-	}
-	return changed
+	b.reachable = reachable
+	b.dataVersion.Bump()
+	st.NotifyValues(ctx, contract.OriginHostSet, []contract.AttributeValue{{ID: bridgedBasicInfoAttrReachable, New: reachable, Old: !reachable, HasOld: true}})
+	st.Then(func() { b.emitReachable(ctx, reachable) })
+	return true
 }
 
-// emitFlips emits ReachableChanged for every change of Reachable that has
-// none yet, oldest first. When it returns, the event of every change made
-// before the call is emitted, by it or by the call it waited for. The
-// priority is the definition's, INFO: an interface that goes down flips
-// every bridged device at once, and critical events would push the boot
-// events out of the log.
-func (b *BridgedDeviceBasicInformation) emitFlips() {
-	b.emitMu.Lock()
-	defer b.emitMu.Unlock()
-	b.mu.Lock()
-	flips, emitter, endpoint := b.flips, b.emitter, b.endpoint
-	b.flips = nil
-	b.mu.Unlock()
+// emitReachable emits ReachableChanged for a change of Reachable to
+// reachable. The priority is the definition's, INFO: an interface that goes
+// down flips every bridged device at once, and critical events would push the
+// boot events out of the log.
+func (b *BridgedDeviceBasicInformation) emitReachable(ctx context.Context, reachable bool) {
+	b.mu.RLock()
+	emitter, endpoint := b.emitter, b.endpoint
+	b.mu.RUnlock()
 	if emitter == nil {
 		return
 	}
-	priority := b.inst().EventPriority(bridgedBasicInfoEventReachableChanged)
-	for _, f := range flips {
-		emitter.MatterEmitEvent(f.ctx, endpoint, bridgedBasicInfoClusterID, bridgedBasicInfoEventReachableChanged,
-			bdbidef.ReachableChangedEvent{ReachableNewValue: f.reachable}, priority)
-	}
+	emitter.MatterEmitEvent(ctx, endpoint, bridgedBasicInfoClusterID, bridgedBasicInfoEventReachableChanged,
+		bdbidef.ReachableChangedEvent{ReachableNewValue: reachable}, b.inst().EventPriority(bridgedBasicInfoEventReachableChanged))
 }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].

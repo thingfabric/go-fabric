@@ -166,7 +166,7 @@ func (st *ScenesState) update(ctx context.Context, f func()) {
 		return len(st.table) != entries || !maps.Equal(st.infos(), before)
 	}()
 	if changed {
-		st.changes.Notify(ctx, scenesAttrFabricSceneInfo)
+		st.changes.NotifyUnstated(ctx, contract.OriginUnknown, scenesAttrFabricSceneInfo)
 	}
 }
 

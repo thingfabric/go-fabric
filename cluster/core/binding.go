@@ -249,12 +249,14 @@ type BindingConfig struct {
 // value; cfg.Load, the observers and the listeners see it.
 func (b *Binding) Persist(ctx context.Context, cfg BindingConfig) error {
 	ctx = hostcall.Enter(ctx)
+	var told *cluster.Storing
+	defer func() { endHold(told) }() // once writeMu is free
 	b.writeMu.Lock()
+	defer b.writeMu.Unlock()
 	var stored []bindingdef.TargetStruct
 	if cfg.Load != nil {
 		var err error
 		if stored, err = cfg.Load(ctx); err != nil {
-			b.writeMu.Unlock()
 			return fmt.Errorf("core: Binding restore: %w", err)
 		}
 	}
@@ -262,14 +264,10 @@ func (b *Binding) Persist(ctx context.Context, cfg BindingConfig) error {
 	if cfg.Fabrics != nil {
 		b.fabrics.Store(&fabricSourceBox{cfg.Fabrics})
 	}
-	before := b.bindings
 	if stored != nil {
-		b.setLocked(cloneTargets(stored))
+		told = b.setLocked(ctx, contract.OriginHostSet, cloneTargets(stored))
 		b.saveOwed = false // memory is the store's list again
 	}
-	after := b.bindings
-	b.writeMu.Unlock()
-	b.notify(ctx, contract.OriginHostSet, before, after)
 	return nil
 }
 
@@ -533,21 +531,23 @@ func (b *Binding) MatterWrite(ctx context.Context, attrID datatype.AttributeID, 
 // current one, entry for entry, which is neither saved nor stored.
 // changed reports whether the list was replaced.
 func (b *Binding) replace(ctx context.Context, origin contract.Origin, build func(before []bindingdef.TargetStruct) ([]bindingdef.TargetStruct, error)) (changed bool, err error) {
-	before, after, err := b.store(ctx, build)
-	if err != nil || after == nil {
+	st, err := b.store(ctx, origin, build)
+	if st == nil {
 		return false, err
 	}
-	b.notify(ctx, origin, before, after)
+	st.Unlock()
 	return true, nil
 }
 
-// store is replace's save and store; after is nil when nothing changed.
-func (b *Binding) store(ctx context.Context, build func(before []bindingdef.TargetStruct) ([]bindingdef.TargetStruct, error)) (before, after []bindingdef.TargetStruct, err error) {
+// store is replace's save and store; the hold it returns, whose locks are
+// free, tells the change when it ends. nil when nothing changed.
+func (b *Binding) store(ctx context.Context, origin contract.Origin, build func(before []bindingdef.TargetStruct) ([]bindingdef.TargetStruct, error)) (*cluster.Storing, error) {
 	b.writeMu.Lock()
 	defer b.writeMu.Unlock()
-	before = b.bindings
-	if after, err = build(before); err != nil {
-		return nil, nil, err
+	before := b.bindings
+	after, err := build(before)
+	if err != nil {
+		return nil, err
 	}
 	if after == nil {
 		after = []bindingdef.TargetStruct{}
@@ -557,23 +557,39 @@ func (b *Binding) store(ctx context.Context, build func(before []bindingdef.Targ
 		// keeps it owed and is not this write's: the write changed
 		// nothing.
 		_ = b.settleOwedLocked(ctx)
-		return nil, nil, nil
+		return nil, nil
 	}
 	// The change is stored before it commits: a write the store refuses
 	// changes nothing, as a matter.js transaction whose persistence fails
 	// rolls back.
 	if err := b.saveLocked(ctx, after); err != nil {
-		return nil, nil, fmt.Errorf("core: Binding persist: %w", err)
+		return nil, fmt.Errorf("core: Binding persist: %w", err)
 	}
-	b.setLocked(after)
-	return before, after, nil
+	return b.setLocked(ctx, origin, after), nil
 }
 
-// setLocked makes l the list. The caller holds writeMu.
-func (b *Binding) setLocked(l []bindingdef.TargetStruct) {
+// setLocked makes l the list and queues the change from origin: the
+// [Binding.OnChange] observers' differences, by key and fabric, then the
+// attribute's; the entries held already, in their order, are none. The hold it returns, whose lock is free,
+// tells it when it ends; the caller holds writeMu and ends it after.
+func (b *Binding) setLocked(ctx context.Context, origin contract.Origin, l []bindingdef.TargetStruct) *cluster.Storing {
 	b.mu.Lock()
+	defer b.mu.Unlock()
+	before := b.bindings
 	b.bindings = l
-	b.mu.Unlock()
+	st := b.changes.Locked(&b.mu)
+	if sameTargets(before, l) {
+		return st
+	}
+	if diffs := diffBindings(before, l); len(diffs) > 0 {
+		st.Then(func() {
+			for _, d := range diffs {
+				b.observers.Emit(ctx, nil, observerPanic, "binding_changed", d)
+			}
+		})
+	}
+	st.NotifyValues(ctx, origin, []contract.AttributeValue{{ID: bindingAttrBinding, New: cloneTargets(l), Old: cloneTargets(before), HasOld: true}})
+	return st
 }
 
 // saveLocked saves l, when the server saves at all; then no save is owed.
@@ -674,32 +690,34 @@ func (b *Binding) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.At
 // list. The error is that save's. It is the one way a fabric's entries
 // leave the server.
 func (b *Binding) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
-	before, after, err := b.drop(ctx, fabricIndex)
-	b.notify(ctx, contract.OriginUnknown, before, after)
+	st, err := b.drop(ctx, fabricIndex)
+	endHold(st)
 	return err
 }
 
-// drop is MatterDropFabric's change of the list and its save.
-func (b *Binding) drop(ctx context.Context, fabricIndex datatype.FabricIndex) (before, after []bindingdef.TargetStruct, err error) {
+// drop is MatterDropFabric's change of the list and its save; the hold it
+// returns, whose locks are free, tells the change, saved or not, when it
+// ends. nil when the list held none of the fabric's.
+func (b *Binding) drop(ctx context.Context, fabricIndex datatype.FabricIndex) (*cluster.Storing, error) {
 	b.writeMu.Lock()
 	defer b.writeMu.Unlock()
-	before = b.bindings
-	after = slices.DeleteFunc(slices.Clone(before), bindingWriter{fabric: fabricIndex, request: true}.owns)
+	before := b.bindings
+	after := slices.DeleteFunc(slices.Clone(before), bindingWriter{fabric: fabricIndex, request: true}.owns)
 	if len(after) == len(before) {
 		// Nothing of the index in memory; a save an earlier drop owes is
 		// made now — the node drops an index again when a fabric is
 		// installed at it.
 		if err := b.settleOwedLocked(ctx); err != nil {
-			return nil, nil, fmt.Errorf("core: Binding: owed save at dropping fabric %d: %w", fabricIndex, err)
+			return nil, fmt.Errorf("core: Binding: owed save at dropping fabric %d: %w", fabricIndex, err)
 		}
-		return nil, nil, nil
+		return nil, nil
 	}
-	b.setLocked(after)
+	st := b.setLocked(ctx, contract.OriginUnknown, after)
 	b.saveOwed = b.save != nil
 	if err := b.saveLocked(ctx, after); err != nil {
-		return before, after, fmt.Errorf("core: Binding: save after dropping fabric %d: %w", fabricIndex, err)
+		return st, fmt.Errorf("core: Binding: save after dropping fabric %d: %w", fabricIndex, err)
 	}
-	return before, after, nil
+	return st, nil
 }
 
 // MatterHeldFabrics implements [contract.FabricScopedState]: the fabrics
@@ -754,19 +772,6 @@ func (b *Binding) OnChange(fn func(ctx context.Context, fabricIndex datatype.Fab
 	return b.observers.Add(func(ctx context.Context, d bindingDiff) {
 		fn(ctx, d.fabric, cloneTargets(d.added), cloneTargets(d.removed))
 	})
-}
-
-// notify diffs before and after by key per fabric and tells the
-// observers, then the attribute listeners of a list that changed, from
-// origin.
-func (b *Binding) notify(ctx context.Context, origin contract.Origin, before, after []bindingdef.TargetStruct) {
-	diffs := diffBindings(before, after)
-	for _, d := range diffs {
-		b.observers.Emit(ctx, nil, observerPanic, "binding_changed", d)
-	}
-	if len(diffs) > 0 {
-		b.changes.NotifyFrom(committed(ctx), origin, bindingAttrBinding)
-	}
 }
 
 // bindingDiff is one fabric's change.
