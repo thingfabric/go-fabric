@@ -5,6 +5,7 @@ package levelcontrol_test
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"sync"
 	"testing"
@@ -14,8 +15,10 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/light"
+	"thingfabric.dev/go-fabric/cluster/onoff"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/internal/versiontest"
@@ -172,5 +175,74 @@ func TestAListenerOfTheColourMayCommandTheLevel(t *testing.T) {
 		if len(told) != 5 {
 			t.Errorf("told %v: a colour temperature moved on its own is told by its server", told)
 		}
+	})
+}
+
+// onOffBeside is an On/Off cluster as the LevelControl of its endpoint has it.
+type onOffBeside struct{ *onoff.Server }
+
+func (o onOffBeside) SetOnOff(ctx context.Context, on bool) error { return o.Switch(ctx, on) }
+
+// TestAListenerOfOnOffMayCommandTheLevel: the switch a level command or a step
+// makes is told once the operation let go of its turn. One that switches on is
+// told ahead of the level, one that switches off at the minimum behind it, as
+// matter.js orders the clusters of one transaction
+// (packages/node/src/behavior/state/managed/Datasource.ts:1554-1558 #startWrite,
+// packages/node/src/behaviors/level-control/LevelControlServer.ts:617-619
+// transition and :722-765 #coupleOnCommit at 2fc8945be).
+func TestAListenerOfOnOffMayCommandTheLevel(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		level := uint8(1)
+		oo, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting})
+		if err != nil {
+			t.Fatal(err)
+		}
+		srv := mustServer(levelcontrol.New(levelcontrol.HeldConfig{
+			Version: versiontest.Profile(), Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, CurrentLevel: &level, ManageTransitions: true,
+			OnOff: onOffBeside{oo},
+		}))
+		var told []string
+		expect := func(what string, want ...string) {
+			t.Helper()
+			if !slices.Equal(told, want) {
+				t.Errorf("%s: told %v, want %v", what, told, want)
+			}
+			told = nil
+		}
+		srv.OnAttributeChange(func(_ context.Context, c contract.Change) {
+			if v, ok := c.Value(lvldef.AttrCurrentLevel); ok {
+				told = append(told, fmt.Sprint("level ", v))
+			}
+		})
+		oo.OnAttributeChange(func(ctx context.Context, c contract.Change) {
+			v, ok := c.Value(onoffdef.AttrOnOff)
+			if !ok {
+				return
+			}
+			told = append(told, fmt.Sprint("on ", v))
+			if _, err := srv.MatterInvoke(ctx, lvldef.CmdStop, lvldef.StopRequest{}); err != nil {
+				t.Error(err)
+			}
+		})
+		if err := invoke(t, srv, lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 100}); err != nil {
+			t.Fatal(err)
+		}
+		expect("on at once", "on true", "level 100")
+		if err := invoke(t, srv, lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 1}); err != nil {
+			t.Fatal(err)
+		}
+		expect("off at once", "level 1", "on false")
+		if err := srv.SetAttributes(context.Background(), specbase.Values{lvldef.AttrCurrentLevel: uint8(3)}); err != nil {
+			t.Fatal(err)
+		}
+		oo.Set(context.Background(), true)
+		told = nil
+		if err := invoke(t, srv, lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 1, TransitionTime: nullable(u16(2))}); err != nil {
+			t.Fatal(err)
+		}
+		expect("before the first step")
+		sleep(time.Second)
+		expect("off at the last step", "level 2", "level 1", "on false")
 	})
 }

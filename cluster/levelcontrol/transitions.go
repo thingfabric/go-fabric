@@ -72,9 +72,12 @@ type OnOff interface {
 	// The change it causes is the level command's: the server applies no
 	// OnLevel to it and does not stop the transition for it.
 	//
-	// The level command holds its turn during the call. The On/Off cluster tells
-	// its change listeners from inside it, so such a listener must not send this
-	// LevelControl server a command and wait for the answer.
+	// The level command holds its turn during the call. An On/Off cluster with a
+	// method FollowLevel() (done func()) is asked for it before the operation, and
+	// done is called once the operation let go of its turn: the cluster tells its
+	// listeners from there what changed meanwhile, so that such a listener may
+	// command the LevelControl server. A cluster without it that tells its
+	// listeners from inside the call leaves them no such command.
 	SetOnOff(ctx context.Context, on bool) error
 }
 
@@ -83,12 +86,9 @@ type OnOff interface {
 // (light.ColorControlServer implements it).
 //
 // Both methods are called while the level command, or the step, holds its turn.
-// A coupling with a method FollowLevel() (done func()) is asked for it before the
-// operation, and done is called once the operation let go of its turn and told the
-// level: the coupling tells its listeners from there what the two methods changed,
-// so that such a listener may command the LevelControl server. A coupling without
-// it that tells its listeners from inside the two methods leaves them no such
-// command.
+// A coupling with a method FollowLevel() (done func()) is asked for it as
+// [OnOff] is, and done is called once the level was told: the coupling tells its
+// listeners from there what the two methods changed.
 type ColorTemperatureCoupling interface {
 	// SyncColorTemperatureWithLevel moves the colour temperature to the
 	// value level maps to (matter.js
@@ -173,53 +173,110 @@ func (s *Server) initEngine(cfg Transitions, manage, follows bool) {
 
 // queue lets add queue what an operation of the engine tells. It delivers
 // nothing: the listeners run once the operation let go of the engine and the
-// command of [Server.cmd] ([Server.tellQueued]), which a command of theirs takes.
+// command of [Server.cmd] ([Server.operation]), which a command of theirs takes.
 func (s *Server) queue(add func(st *cluster.Storing)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	add(s.changes.Locked(&s.mu))
 }
 
-// tellQueued tells what is queued, unless another goroutine is telling. The
-// caller holds neither the engine nor [Server.cmd].
+// tellQueued tells what is queued, unless an operation runs or another goroutine
+// is telling.
 func (s *Server) tellQueued() { s.changes.Lock(&s.mu).Unlock() }
 
-// operation begins an operation of the engine. The returned function, called once
-// the engine and [Server.cmd] are free, tells what the operation changed: the
-// level, then the colour temperature that moved with it.
-func (s *Server) operation() (tell func()) {
-	followed := func() {}
-	if f, ok := s.ct.(interface{ FollowLevel() (done func()) }); ok {
-		followed = f.FollowLevel()
+// operation begins an operation of the engine, or one handed to the port. The
+// returned function, called once the engine and [Server.cmd] are free, tells what
+// changed since here and in the clusters that move with the level: the level, the
+// On/Off cluster, the colour temperature. onFirst puts the On/Off cluster ahead
+// of the level.
+//
+// A command that switches the device on writes OnOff before the level, one that
+// ends at the minimum and the colour temperature follow it in the commit of the
+// level, and matter.js tells the clusters of a transaction in the order of their
+// first writes (packages/node/src/behaviors/level-control/LevelControlServer.ts:617-619,
+// :722-765 #coupleOnCommit, packages/node/src/behavior/state/managed/Datasource.ts:1554-1558
+// #startWrite at 2fc8945be).
+func (s *Server) operation() (tell func(onFirst bool)) {
+	level, onOff, colour := s.changes.PauseChanges(), followLevel(s.coupledOnOff()), followLevel(s.ct)
+	return func(onFirst bool) {
+		if onFirst {
+			onOff()
+			level()
+		} else {
+			level()
+			onOff()
+		}
+		colour()
 	}
-	return func() {
-		s.tellQueued()
-		followed()
+}
+
+// followLevel asks coupled, when it can, to tell nothing until done is called
+// ([OnOff], [ColorTemperatureCoupling]).
+func followLevel(coupled any) (done func()) {
+	if f, ok := coupled.(interface{ FollowLevel() (done func()) }); ok {
+		return f.FollowLevel()
 	}
+	return func() {}
+}
+
+// coupledOnOff is the On/Off cluster a level command switches: the engine's, or a
+// [NativeSource]'s on the hand-off path; nil for none.
+func (s *Server) coupledOnOff() OnOff {
+	if n, ok := s.src.(nativeDriven); ok {
+		return n.onOff
+	}
+	return s.onOff
 }
 
 // command takes the turn of a command the engine runs. The returned function
 // gives it back and then tells what the command changed.
 func (s *Server) command() (done func()) {
-	tell := s.operation()
 	s.cmd.Lock()
+	tell, on := s.operation(), s.switchesOn()
 	return func() {
+		onFirst := on()
 		s.cmd.Unlock()
-		tell()
+		tell(onFirst)
 	}
+}
+
+// switchesOn returns a function that reports whether the coupled On/Off cluster
+// went on since here.
+func (s *Server) switchesOn() func() bool {
+	onOff := s.coupledOnOff()
+	if onOff == nil || onOff.OnOff() {
+		return func() bool { return false }
+	}
+	return onOff.OnOff
+}
+
+// handOff runs a command of the hand-off path: call hands it to the port, and the
+// change of the level it made is the command's, as is one the host's notifier
+// reports while it runs.
+func (s *Server) handOff(ctx context.Context, call func() error) error {
+	tell, on := s.operation(), s.switchesOn()
+	defer func() { tell(on()) }()
+	s.forwarding.Add(1)
+	err := call()
+	s.forwarding.Add(-1)
+	if err != nil {
+		return err
+	}
+	s.noteLevel(ctx, nil, contract.OriginCommand, nil)
+	return nil
 }
 
 // tellingClock is the engine's clock: a step is an operation, which tells what it
 // changed once it has let go of the engine.
 type tellingClock struct {
 	clock.Clock
-	operation func() (tell func())
+	operation func() (tell func(onFirst bool))
 }
 
 // AfterFunc implements [clock.Clock].
 func (c tellingClock) AfterFunc(d time.Duration, f func()) clock.Timer {
 	return c.Clock.AfterFunc(d, func() {
-		defer c.operation()()
+		defer c.operation()(false)
 		f()
 	})
 }
@@ -299,7 +356,7 @@ func (s *Server) applyLevel(changes []transition.Change) error {
 // tx is the host set the change is a part of (internal/changetx), nil
 // outside one: inside one the change is told when the set closes tx, and
 // the throttle runs after it. Outside one the caller tells it
-// ([Server.tellQueued]) once it holds no lock a listener's call takes.
+// ([Server.tellQueued]) or ends the operation that does.
 //
 // ctx is the change's context: the source is read and the change told
 // under it.
@@ -340,13 +397,11 @@ func (s *Server) noteLevel(ctx context.Context, tx *changetx.Tx, origin contract
 }
 
 // observeLevel is [Server.noteLevel] of a level the port has, told at once unless
-// the engine is handing the port a level: the host may report from inside that
-// call, and the operation tells it at its end.
+// an operation runs: the host may report from inside its call, and the operation
+// tells it at its end.
 func (s *Server) observeLevel(ctx context.Context, origin contract.Origin) {
 	s.noteLevel(ctx, nil, origin, nil)
-	if s.engine == nil || s.forwarding.Load() == 0 {
-		s.tellQueued()
-	}
+	s.tellQueued()
 }
 
 // sourceOrigin is the origin of a change the host's notifier reports: a
@@ -442,8 +497,9 @@ func (s *Server) MatterClose(ctx context.Context) error {
 	// At once, whatever listener keeps the queue, and behind the changes that are
 	// not told yet, which would arm it again.
 	s.quiet.Stop()
-	s.queue(func(st *cluster.Storing) { st.Then(s.quiet.Stop) })
-	s.tellQueued()
+	st := s.changes.Lock(&s.mu)
+	st.Then(s.quiet.Stop)
+	st.Unlock()
 	return nil
 }
 

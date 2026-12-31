@@ -1023,19 +1023,14 @@ func (s *Server) invokeStop(ctx context.Context, cmdID datatype.CommandID, field
 
 // forward runs a command on the hand-off path — call hands it to the
 // port — and reports the level the port moved, from the command
-// ([Server.observeLevel]); a change the host's notifier reports while
+// ([Server.handOff]); a change the host's notifier reports while
 // call runs is the command's too. A command that executes
 // ([Server.handOffExecutes]) and that the port accepted ends the current
 // scene ([Server.MatterInvalidatesScenes]). ctx is the command's.
 func (s *Server) forward(ctx context.Context, name string, executes bool, call func() error) (any, error) {
-	s.forwarding.Add(1)
-	err := call()
-	s.forwarding.Add(-1)
-	if err == nil {
-		s.observeLevel(ctx, contract.OriginCommand)
-		if executes {
-			s.invalidateScenes()
-		}
+	err := s.handOff(ctx, call)
+	if err == nil && executes {
+		s.invalidateScenes()
 	}
 	return s.finish(name, err)
 }

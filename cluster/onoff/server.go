@@ -423,6 +423,12 @@ func (s *Server) queued(fn func() error) error {
 // may be the host inside its [Sink].
 func (s *Server) lockState() (unlock func()) { return paused(s.srv, &s.mu) }
 
+// FollowLevel begins an operation of the LevelControl server that may switch the
+// device: what changes here meanwhile is told when done is called, once the
+// operation holds no lock a command of LevelControl takes. Each done is called
+// once. A switch outside such an operation tells by itself.
+func (s *Server) FollowLevel() (done func()) { return pauseOf(s.srv) }
+
 // paused takes l and pauses srv's changes until done released it.
 func paused(srv *specserver.Server, l sync.Locker) (done func()) {
 	l.Lock()
