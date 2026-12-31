@@ -110,8 +110,8 @@ func (c *AttributeChanges) OnAttributeReport(cb func(ctx context.Context, change
 	return changetx.Listen(&c.seam, changetx.ReportView, cb)
 }
 
-// SettleChanges returns when every change made before the call was told, or when
-// ctx ended. It is for the dispatcher, which holds back the response of a peer's
+// SettleChanges returns when every change made before the call was told, with
+// what telling it added, or when ctx ended. It is for the dispatcher, which holds back the response of a peer's
 // request until what the request changed was told: a caller inside a listener
 // would wait for itself, and one that holds a lock a listener takes for good.
 func (c *AttributeChanges) SettleChanges(ctx context.Context) { changetx.Settle(ctx, &c.seam) }

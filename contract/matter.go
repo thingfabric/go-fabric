@@ -932,7 +932,8 @@ type AttributeChangeNotifier interface {
 // ChangeSettler is the optional capability of an [AttributeChangeNotifier] that
 // tells its changes in the order it stored them, on the goroutine that made one
 // or on another that is telling already. SettleChanges returns when every change
-// made before the call was told, or when ctx ended.
+// made before the call was told, and what telling it added, such as the report
+// of a value that is not reported at every step; or when ctx ended.
 //
 // The dispatcher calls it for a peer's write and invoke, once the server
 // returned and before the response leaves, holding no lock: what the request
