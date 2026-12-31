@@ -106,6 +106,12 @@ type structure struct {
 	// ClientStructure.ts:146-153 at 2fc8945be.
 	onTheNode      map[datatype.EndpointNumber]bool
 	keptOffTheNode map[uint16]bool
+	// unsettled: a PartsList, a composition or the set of endpoints changed
+	// since the last [structure.settle]. settleSteps is the work that one
+	// did, in list entries, claimants and set words; the package's tests
+	// bound it.
+	unsettled   bool
+	settleSteps int
 	// warnedIncompleteRootPartsList and warnedRootWithoutDeviceType let each
 	// of the two warnings out once per node and start.
 	warnedIncompleteRootPartsList bool
@@ -121,6 +127,12 @@ type structure struct {
 	epoch *epoch
 	// stamps keep a read's answer behind the reports that overtook it.
 	stamps reportStamps
+
+	// shaped are the clusters the report being applied has shaped, nil
+	// outside one; shapeLast the ones among them to shape again when it is in
+	// ([structure.shapeAgain]).
+	shaped    map[*Cluster]bool
+	shapeLast map[*Cluster]*Endpoint
 
 	events  []emission
 	delayed []EventData
@@ -209,6 +221,7 @@ func (s *structure) loadCache(stored []StoredEndpoint) error {
 			}
 		}
 	}
+	q := newMutateContext(false, origin{})
 	for _, se := range stored {
 		ep := s.endpointFor(se.Number)
 		clusters := slices.Clone(se.Clusters)
@@ -233,12 +246,10 @@ func (s *structure) loadCache(stored []StoredEndpoint) error {
 			s.attachCache(ep, c)
 			s.checkUnlistedSeedValues(c)
 			s.noteReportedLists(ep, c, func(id datatype.AttributeID) bool { _, ok := c.cache.values[id]; return ok })
-			s.synchronizeCluster(ep, c, nil)
+			s.synchronizeCluster(ep, c, func(datatype.AttributeID) bool { return true }, q)
 		}
 	}
-	s.onTheNode = s.findEndpointsOnTheNode()
-	s.checkRootPartsList()
-	s.placeParts()
+	s.settle()
 	changes := s.pending.Clone()
 	s.pending.Clear()
 	for ep, ch := range changes.All() {
@@ -254,13 +265,15 @@ func (s *structure) loadCache(stored []StoredEndpoint) error {
 // describePeer takes the SpecificationVersion the peer's root states: from
 // here on its data is described in the peer's version with it
 // ([structure.describe]). It runs ahead of the values of the same report, so a
-// peer's first report is read whole in its own version.
-func (s *structure) describePeer(specificationVersion spec.Node) {
+// peer's first report is read whole in its own version. It reports false for a
+// value that states no version.
+func (s *structure) describePeer(specificationVersion spec.Node) (stated bool) {
 	if !isUint(specificationVersion) || specificationVersion.El.Uint > math.MaxUint32 {
-		return
+		return false
 	}
 	s.stated.take(uint32(specificationVersion.El.Uint))
 	s.describe()
+	return true
 }
 
 // describe describes the image in the version of the peer
@@ -397,11 +410,26 @@ type batch struct {
 type mutateContext struct {
 	endpointsWithData map[datatype.EndpointNumber]bool
 	clustersWithData  map[*Cluster]bool
+	// exposed are, per endpoint whose Descriptor the interaction brought,
+	// the clusters a ServerList may still mark for deletion
+	// ([structure.synchronizeServerList]).
+	exposed map[*Endpoint][]*Cluster
 	// emitsEvents: the interaction's events reach the node's observers and
 	// its cursor.
 	emitsEvents bool
 	// in is the interaction, its epoch set.
 	in origin
+}
+
+// newMutateContext is the state of an interaction with nothing applied yet.
+func newMutateContext(emitsEvents bool, in origin) *mutateContext {
+	return &mutateContext{
+		endpointsWithData: map[datatype.EndpointNumber]bool{},
+		clustersWithData:  map[*Cluster]bool{},
+		exposed:           map[*Endpoint][]*Cluster{},
+		emitsEvents:       emitsEvents,
+		in:                in,
+	}
 }
 
 // mutate applies a merged report: the attribute values in order, one batch
@@ -430,12 +458,16 @@ func (s *structure) mutate(sc scope, r *Report, emitEvents bool, in *origin) {
 		s.stamps.current = s.stamps.applied
 		defer func() { s.stamps.current = 0 }()
 	}
-	q := &mutateContext{endpointsWithData: map[datatype.EndpointNumber]bool{}, clustersWithData: map[*Cluster]bool{}, emitsEvents: emitEvents, in: from}
+	q := newMutateContext(emitEvents, from)
+	s.shaped, s.shapeLast = map[*Cluster]bool{}, map[*Cluster]*Endpoint{}
 	var cur *batch
 	attrs := s.admit(sc, r)
-	for i := range attrs {
-		if p := attrs[i].Path; p.Endpoint == 0 && p.Cluster == basicinformation.ClusterID && p.Attribute == basicinformation.AttrSpecificationVersion {
-			s.describePeer(attrs[i].Value)
+	for i := len(attrs) - 1; i >= 0; i-- {
+		// The last one stated is the peer's: one description a report,
+		// however often it states a version.
+		if p := attrs[i].Path; p.Endpoint == 0 && p.Cluster == basicinformation.ClusterID && p.Attribute == basicinformation.AttrSpecificationVersion &&
+			s.describePeer(attrs[i].Value) {
+			break
 		}
 	}
 	for i := range attrs {
@@ -567,10 +599,10 @@ func (s *structure) updateCluster(b *batch, q *mutateContext) {
 	// (#updateCluster): the Descriptor lists the batch carries count as
 	// reported before the cluster is synchronized.
 	s.noteReportedLists(ep, c, func(id datatype.AttributeID) bool { v, ok := b.values[id]; return ok && v != nil })
-	s.synchronizeCluster(ep, c, q.clustersWithData)
+	s.synchronizeCluster(ep, c, func(id datatype.AttributeID) bool { _, ok := b.values[id]; return ok }, q)
 }
 
-// authoritativeAttributeList is the AttributeList a value states, nil for an
+// authoritativeAttributeList is the AttributeList a value states, sorted, nil for an
 // empty list or another value (ClientStructure.ts:109-116 at 2fc8945be).
 func authoritativeAttributeList(v *spec.Node) []datatype.AttributeID {
 	if v == nil {
@@ -629,7 +661,7 @@ func (s *structure) pruneUnlistedAttributes(c *Cluster, values map[datatype.Attr
 		if _, ok := values[id]; ok {
 			continue
 		}
-		if slices.Contains(list, id) || isGlobal(id) {
+		if _, listed := slices.BinarySearch(list, id); listed || isGlobal(id) {
 			continue
 		}
 		if newer(id) {
@@ -656,7 +688,7 @@ func (s *structure) checkUnlistedSeedValues(c *Cluster) {
 		return
 	}
 	for id := range c.cache.values {
-		if !slices.Contains(list, id) && !isGlobal(id) {
+		if _, listed := slices.BinarySearch(list, id); !listed && !isGlobal(id) {
 			c.cache.invalidateVersion()
 			return
 		}
@@ -664,23 +696,33 @@ func (s *structure) checkUnlistedSeedValues(c *Cluster) {
 }
 
 // synchronizeCluster gives the cluster its shape ([structure.shapeCluster]); a
-// Descriptor's lists are read next (synchronizeDescriptor).
+// Descriptor's lists are read next (synchronizeDescriptor). brings tells which
+// attributes the batch at hand has.
 // #synchronizeCluster, ClientStructure.ts:890-985 at 2fc8945be.
-func (s *structure) synchronizeCluster(ep *Endpoint, c *Cluster, clustersWithData map[*Cluster]bool) {
+func (s *structure) synchronizeCluster(ep *Endpoint, c *Cluster, brings func(datatype.AttributeID) bool, q *mutateContext) {
 	s.shapeCluster(ep, c)
 	if c.id == descriptor.ClusterID {
-		s.synchronizeDescriptor(ep, c.cache.values, clustersWithData)
+		s.synchronizeDescriptor(ep, c.cache.values, brings, q)
 	}
 }
 
 // shapeCluster gives the cluster a shape once it lists an attribute or a
 // command. On an installed endpoint the shape waits for the structural apply,
 // as a rebuild where the endpoint exposes the cluster already and as an
-// install where it does not; on any other it takes effect here.
+// install where it does not; on any other it takes effect here. A cluster a
+// report comes back to after its first shape is shaped once more, when the
+// report is in ([structure.shapeAgain]), not with every batch of it.
 func (s *structure) shapeCluster(ep *Endpoint, c *Cluster) {
 	if c.current == nil {
+		if s.shaped[c] {
+			s.shapeLast[c] = ep
+			return
+		}
 		c.readInput()
 		if c.buildable() {
+			if s.shaped != nil {
+				s.shaped[c] = true
+			}
 			sh := c.analyse()
 			if ep.installed {
 				c.pending = sh
@@ -694,6 +736,16 @@ func (s *structure) shapeCluster(ep *Endpoint, c *Cluster) {
 				c.current, c.injected = sh, sh
 			}
 		}
+	}
+}
+
+// shapeAgain shapes the clusters whose definition changed after the report
+// applied last had shaped them, and ends that report.
+func (s *structure) shapeAgain() {
+	last := s.shapeLast
+	s.shaped, s.shapeLast = nil, nil
+	for c, ep := range last {
+		s.shapeCluster(ep, c)
 	}
 }
 
@@ -714,20 +766,38 @@ func (s *structure) noteReportedLists(ep *Endpoint, c *Cluster, carries func(id 
 		if s.reportedLists[ep] == nil {
 			s.reportedLists[ep] = map[uint32]bool{}
 		}
-		s.reportedLists[ep][uint32(id)] = true
+		if !s.reportedLists[ep][uint32(id)] {
+			s.reportedLists[ep][uint32(id)] = true
+			s.unsettled = true
+		}
 	}
 }
 
-// synchronizeDescriptor reads the Descriptor's lists
-// (ClientStructure.ts:1005-1120 at 2fc8945be).
-func (s *structure) synchronizeDescriptor(ep *Endpoint, values map[datatype.AttributeID]spec.Node, clustersWithData map[*Cluster]bool) {
-	if v, ok := values[descriptor.AttrDeviceTypeList]; ok && isList(v) {
+// synchronizeDescriptor reads the Descriptor's lists, all of them with the
+// first batch an interaction has for it and then the ones a batch brings: to
+// read an unchanged list a second time in one interaction changes nothing.
+// ClientStructure.ts:1005-1120, #synchronizeDescriptor at 2fc8945be.
+func (s *structure) synchronizeDescriptor(ep *Endpoint, values map[datatype.AttributeID]spec.Node, brings func(datatype.AttributeID) bool, q *mutateContext) {
+	exposed, again := q.exposed[ep]
+	if !again {
+		for _, c := range ep.clusters {
+			if c.injected != nil {
+				exposed = append(exposed, c)
+			}
+		}
+		q.exposed[ep] = exposed
+	}
+	list := func(id datatype.AttributeID) (spec.Node, bool) {
+		v, ok := values[id]
+		return v, ok && isList(v) && (!again || brings(id))
+	}
+	if v, ok := list(descriptor.AttrDeviceTypeList); ok {
 		s.synchronizeDeviceTypes(ep, deviceTypeEntries(v))
 	}
-	if v, ok := values[descriptor.AttrServerList]; ok && isList(v) {
-		s.synchronizeServerList(ep, v, clustersWithData)
+	if v, ok := list(descriptor.AttrServerList); ok {
+		s.synchronizeServerList(ep, v, q)
 	}
-	if v, ok := values[descriptor.AttrPartsList]; ok && isList(v) {
+	if v, ok := list(descriptor.AttrPartsList); ok {
 		s.synchronizePartsList(ep, v)
 	}
 }
@@ -801,35 +871,38 @@ func (s *structure) noteComposition(ep *Endpoint, entries []descriptor.DeviceTyp
 			comp = schema.CompositionFullFamily
 		}
 	}
-	s.composition[ep] = comp
+	if before, ok := s.composition[ep]; !ok || before != comp {
+		s.composition[ep] = comp
+		s.unsettled = true
+	}
 }
 
 // synchronizeServerList adds the clusters the ServerList names and marks for
 // deletion the exposed ones it omits — not one with a shape waiting or with
-// data in this interaction. ClientStructure.ts:1065-1097 at 2fc8945be.
-func (s *structure) synchronizeServerList(ep *Endpoint, v spec.Node, clustersWithData map[*Cluster]bool) {
-	var supported []datatype.ClusterID
-	for _, id := range slices.Sorted(maps.Keys(ep.clusters)) {
-		if ep.clusters[id].injected != nil {
-			supported = append(supported, id)
-		}
-	}
+// data in this interaction. ClientStructure.ts:1065-1097, anyPendingDelete at 2fc8945be. Within
+// one interaction a cluster it omits is judged for good: it is marked, or has
+// a shape or data already. So only the ones it names are left to a later
+// ServerList of the same interaction.
+func (s *structure) synchronizeServerList(ep *Endpoint, v spec.Node, q *mutateContext) {
+	listed := make(map[*Cluster]bool, len(v.Children))
 	for _, e := range v.Children {
 		if !isUint(e) || e.El.Uint > 0xFFFF_FFFF {
 			continue
 		}
-		id := datatype.ClusterID(e.El.Uint)
-		s.clusterFor(ep, id)
-		supported = slices.DeleteFunc(supported, func(x datatype.ClusterID) bool { return x == id })
+		listed[s.clusterFor(ep, datatype.ClusterID(e.El.Uint))] = true
 	}
 	anyDelete := false
-	for _, id := range supported {
-		c := s.clusterFor(ep, id)
-		if c.pending == nil && !clustersWithData[c] {
+	var left []*Cluster
+	for _, c := range q.exposed[ep] {
+		switch {
+		case listed[c]:
+			left = append(left, c)
+		case c.pending == nil && !q.clustersWithData[c]:
 			c.pendingDelete = true
 			anyDelete = true
 		}
 	}
+	q.exposed[ep] = left
 	if anyDelete {
 		s.schedule(ep, "rebuild")
 	}
@@ -853,7 +926,11 @@ func (s *structure) synchronizePartsList(ep *Endpoint, v spec.Node) {
 		named.order = append(named.order, partNo)
 		s.endpointFor(partNo)
 	}
+	if before := s.partsListOf(ep); before != nil && slices.Equal(before.order, named.order) {
+		return
+	}
 	s.partsLists.Set(ep, named)
+	s.unsettled = true
 }
 
 // partsListOf is ep's current PartsList, nil while it has reported none.
@@ -862,21 +939,41 @@ func (s *structure) partsListOf(ep *Endpoint) *partsList {
 	return named
 }
 
-// visitBelow calls f for every installed endpoint below ep, each once:
-// the walk does not rely on the tree being acyclic.
-func (s *structure) visitBelow(ep *Endpoint, f func(*Endpoint)) {
-	s.visitBelowOnce(ep, f, map[*Endpoint]bool{ep: true})
+// heldEndpoints are the endpoints on the node below another one: how many, and
+// the first of them for a log line.
+type heldEndpoints struct {
+	count int
+	first []datatype.EndpointNumber
 }
 
-func (s *structure) visitBelowOnce(ep *Endpoint, f func(*Endpoint), seen map[*Endpoint]bool) {
-	for _, c := range ep.partsLocked() {
-		if seen[c] {
-			continue
-		}
-		seen[c] = true
-		f(c)
-		s.visitBelowOnce(c, f, seen)
+// maxHeldLogged is how many endpoints below one that is kept its log line
+// names. The module's own.
+const maxHeldLogged = 16
+
+func (h *heldEndpoints) add(count int, numbers ...datatype.EndpointNumber) {
+	h.count += count
+	h.first = append(h.first, numbers[:min(len(numbers), maxHeldLogged-len(h.first))]...)
+}
+
+// heldBelow is what of current is installed below ep. known keeps the answers
+// of one walk, so each endpoint is visited once however many are asked for,
+// and the walk does not rely on the tree being acyclic.
+func (s *structure) heldBelow(ep *Endpoint, current map[datatype.EndpointNumber]bool, known map[*Endpoint]*heldEndpoints) *heldEndpoints {
+	if h := known[ep]; h != nil {
+		return h
 	}
+	known[ep] = &heldEndpoints{} // while the walk is below it
+	h := &heldEndpoints{}
+	for _, part := range ep.partsLocked() {
+		s.settleSteps++
+		if current[part.number] {
+			h.add(1, part.number)
+		}
+		below := s.heldBelow(part, current, known)
+		h.add(below.count, below.first...)
+	}
+	known[ep] = h
+	return h
 }
 
 // endpointFor is the endpoint of that number, made when there is none.
@@ -888,6 +985,7 @@ func (s *structure) endpointFor(number datatype.EndpointNumber) *Endpoint {
 	ep := newEndpoint(s.mu, s.version, number)
 	s.endpoints[number] = ep
 	s.bytes += imageEndpointBytes
+	s.unsettled = true
 	return ep
 }
 
@@ -943,23 +1041,22 @@ func (s *structure) ownerOf(ep *Endpoint) *Endpoint {
 	return ep.owner
 }
 
-// erase removes an endpoint that left the peer, and what it holds
+// eraseBelow removes an endpoint that left the peer, and what it holds
 // (ClientStructure.ts:1241-1266 at 2fc8945be, Endpoint.delete closing its
 // parts): its PartsList, composition, reported lists and kept mark go with
-// it (:1250-1253). Each endpoint is erased once: the walk does not rely on the tree
-// being acyclic.
-func (s *structure) erase(ep *Endpoint) {
-	s.eraseOnce(ep, map[*Endpoint]bool{})
-}
-
-func (s *structure) eraseOnce(ep *Endpoint, seen map[*Endpoint]bool) {
-	if seen[ep] {
+// it (:1250-1253, #erase). Each endpoint is erased once: the walk does not rely on the
+// tree being acyclic. ep's owner still names it until
+// [Endpoint.dropErasedParts].
+func (s *structure) eraseBelow(ep *Endpoint) {
+	if ep.destroyed {
 		return
 	}
-	seen[ep] = true
+	ep.destroyed = true
 	for _, part := range ep.partsLocked() {
-		s.eraseOnce(part, seen)
+		s.eraseBelow(part)
 	}
+	ep.children = nil
+	s.unsettled = true
 	if s.endpoints[ep.number] == ep {
 		delete(s.endpoints, ep.number)
 		s.bytes -= imageEndpointBytes + len(ep.clusters)*imageClusterBytes
@@ -972,14 +1069,8 @@ func (s *structure) eraseOnce(ep *Endpoint, seen map[*Endpoint]bool) {
 	delete(s.composition, ep)
 	delete(s.reportedLists, ep)
 	delete(s.keptOffTheNode, uint16(ep.number))
-	if ep.destroyed {
-		return
-	}
 	s.log.Debug("matter.controller.client.endpoint_removed", slog.Int("endpoint", int(ep.number)))
-	ep.destroyed, ep.installed = true, false
-	if ep.owner != nil {
-		ep.owner.children = slices.DeleteFunc(ep.owner.children, func(x *Endpoint) bool { return x == ep })
-	}
+	ep.installed = false
 	for _, c := range ep.clusters {
 		c.cache.discard()
 	}
@@ -1042,26 +1133,23 @@ func (s *structure) install(ep *Endpoint) {
 
 // applyPendingChanges settles the tree and then carries out the queued
 // changes, one endpoint after the other: erased, or rebuilt and installed.
-// The order before that matters: the endpoints on the node are looked up, the
-// ones that are gone queued for their erase, and the parts placed last.
 // #applyPendingChanges, ClientStructure.ts:1374-1400 at 2fc8945be.
 func (s *structure) applyPendingChanges() {
-	previous := s.onTheNode
-	current := s.findEndpointsOnTheNode()
-	s.onTheNode = current
-	s.checkRootPartsList()
-	if previous != nil && current != nil {
-		s.eraseEndpointsOffTheNode(previous, current)
-	}
-	s.placeParts()
+	s.shapeAgain()
+	s.settle()
+	// The owners an erase took a part from, their children to be told anew.
+	bereft := map[*Endpoint]bool{}
 	for {
 		ep, ch, ok := s.pending.First()
 		if !ok {
-			return
+			break
 		}
 		s.pending.Delete(ep)
 		if ch.erase {
-			s.erase(ep)
+			s.eraseBelow(ep)
+			if ep.owner != nil {
+				bereft[ep.owner] = true
+			}
 			continue
 		}
 		if ch.rebuild {
@@ -1071,55 +1159,41 @@ func (s *structure) applyPendingChanges() {
 			s.install(ep)
 		}
 	}
+	for owner := range bereft {
+		owner.dropErasedParts()
+	}
+}
+
+// settle looks up the endpoints on the node, queues the erase of the ones that
+// are gone and places the parts last (ClientStructure.ts:1375-1383, #applyPendingChanges at
+// 2fc8945be). All of it follows from the PartsLists, the compositions and the
+// endpoints there are: when none of them changed since the last time there is
+// nothing to do.
+func (s *structure) settle() {
+	s.settleSteps = 0
+	if !s.unsettled {
+		return
+	}
+	s.unsettled = false
+	previous := s.onTheNode
+	current := s.findEndpointsOnTheNode()
+	s.onTheNode = current
+	s.checkRootPartsList()
+	if previous != nil && current != nil {
+		s.eraseEndpointsOffTheNode(previous, current)
+	}
+	s.placeParts()
 }
 
 // placeParts queues the install of every part whose owner can be told
-// ([structure.ownerFor]). It works on the lists alone, so what stays open is
-// asked anew when the next report comes. An owner has to be placed itself,
-// and a part that has a place never moves. A second claimant is logged.
-// #placeParts, ClientStructure.ts:1412-1460 at 2fc8945be.
-//
-// An endpoint naming itself claims nothing there. matter.js counts it among
-// the claimants of its own number, where it can become the owner its placing
-// waits for.
+// ([partPlacement]). It works on the lists alone, so what stays open is asked anew
+// when they change. An owner has to be placed itself, and a part that has a
+// place never moves. A second claimant is logged. #placeParts,
+// ClientStructure.ts:1412-1460 at 2fc8945be.
 func (s *structure) placeParts() {
-	var parts []*Endpoint
-	claimantsOf := map[*Endpoint][]*Endpoint{}
-	for claimant, named := range s.partsLists.All() {
-		for _, partNo := range named.order {
-			part := s.endpoints[partNo]
-			if part == nil || part == claimant {
-				continue
-			}
-			if _, ok := claimantsOf[part]; !ok {
-				parts = append(parts, part)
-			}
-			claimantsOf[part] = append(claimantsOf[part], claimant)
-		}
-	}
-	for placed := true; placed; {
-		placed = false
-		for _, part := range parts {
-			if s.isPlaced(part) || !s.isOnTheNode(part) {
-				continue
-			}
-			owner, contenders := s.ownerFor(claimantsOf[part])
-			if owner == nil || !s.isPlaced(owner) {
-				continue
-			}
-			if len(contenders) > 0 {
-				others := make([]int, 0, len(contenders))
-				for _, o := range contenders {
-					others = append(others, int(o.number))
-				}
-				s.log.Warn("matter.controller.client.several_parents", slog.Int("parent", int(owner.number)), slog.Int("part", int(part.number)),
-					slog.Any("also_named_by", others), slog.String("reason", "one endpoint only can be the parent"))
-			}
-			part.pendingOwner = owner
-			s.schedule(part, "install")
-			placed = true
-		}
-	}
+	p := newPartPlacement(s)
+	p.place()
+	s.settleSteps += p.steps
 }
 
 // isPlaced: ep has its place in the tree, or one waiting for it; the root
@@ -1157,6 +1231,7 @@ func (s *structure) findEndpointsOnTheNode() map[datatype.EndpointNumber]bool {
 		if ep == nil || !s.partsLists.Has(ep) {
 			continue
 		}
+		s.settleSteps += len(s.partsListOf(ep).order)
 		for _, part := range s.partsListOf(ep).order {
 			if found[part] || !s.hasReportedDescriptorList(part) {
 				continue
@@ -1190,31 +1265,28 @@ func (s *structure) rootPartsList() *partsList {
 // node at the last apply and are not now. One with a listed endpoint below it
 // has to wait, since the erase would take that one along: it is logged, the
 // first time as a warning, and asked again with each apply.
-// ClientStructure.ts:1533-1566 at 2fc8945be.
+// ClientStructure.ts:1533-1566, #eraseEndpointsOffTheNode at 2fc8945be; what is below the endpoints is
+// looked up in one walk for all of them.
 func (s *structure) eraseEndpointsOffTheNode(previous, current map[datatype.EndpointNumber]bool) {
 	candidates := maps.Clone(previous)
 	for no := range s.keptOffTheNode {
 		candidates[datatype.EndpointNumber(no)] = true
 	}
+	below := map[*Endpoint]*heldEndpoints{}
 	for _, no := range slices.Sorted(maps.Keys(candidates)) {
 		ep := s.endpoints[no]
 		if current[no] || ep == nil || !s.isPlaced(ep) {
 			delete(s.keptOffTheNode, uint16(no))
 			continue
 		}
-		var held []datatype.EndpointNumber
-		s.visitBelow(ep, func(below *Endpoint) {
-			if current[below.number] {
-				held = append(held, below.number)
-			}
-		})
-		if len(held) == 0 {
+		held := s.heldBelow(ep, current, below)
+		if held.count == 0 {
 			delete(s.keptOffTheNode, uint16(no))
 			s.schedule(ep, "erase")
 			continue
 		}
 		attrs := []any{
-			slog.Int("endpoint", int(no)), slog.Any("holds", held),
+			slog.Int("endpoint", int(no)), slog.Any("holds", held.first), slog.Int("count", held.count),
 			slog.String("reason", "no PartsList names it now, but endpoints below it are named"),
 		}
 		if s.keptOffTheNode[uint16(no)] {
@@ -1247,98 +1319,6 @@ func (s *structure) checkRootPartsList() {
 	s.warnedIncompleteRootPartsList = true
 	s.log.Warn("matter.controller.client.root_parts_list_incomplete", slog.Any("endpoints", unnamed),
 		slog.String("reason", "the root's PartsList has to be complete; these are taken from the lists of other endpoints"))
-}
-
-// ownerFor picks the owner of a part among those that list it; contenders are
-// the claims that contradict the choice. Off-node claimants do not count, and
-// one that has not told its composition leaves the part open. An endpoint
-// that lists its children beats one that lists all its descendants; within a
-// kind [structure.closestClaimant] decides, and a full-family owner is taken
-// only when the parts below it are known ([structure.partsAccountedFor]).
-// #ownerFor, ClientStructure.ts:1591-1631 at 2fc8945be.
-func (s *structure) ownerFor(claimants []*Endpoint) (owner *Endpoint, contenders []*Endpoint) {
-	var ordinary, fullFamily []*Endpoint
-	for _, c := range claimants {
-		if !s.isOnTheNode(c) {
-			continue
-		}
-		comp, ok := s.compositionOf(c)
-		if !ok {
-			return nil, nil
-		}
-		if comp == schema.CompositionFullFamily {
-			fullFamily = append(fullFamily, c)
-		} else {
-			ordinary = append(ordinary, c)
-		}
-	}
-	candidates := ordinary
-	if len(candidates) == 0 {
-		candidates = fullFamily
-	}
-	if len(candidates) == 0 {
-		return nil, nil
-	}
-	owner = s.closestClaimant(candidates, append(slices.Clone(ordinary), fullFamily...))
-	if len(ordinary) == 0 && !s.partsAccountedFor(owner) {
-		return nil, nil
-	}
-	if len(ordinary) > 0 {
-		for _, c := range ordinary {
-			if c != owner {
-				contenders = append(contenders, c)
-			}
-		}
-		return owner, contenders
-	}
-	for _, c := range fullFamily {
-		if c != owner && !s.partsListOf(c).has[owner.number] {
-			contenders = append(contenders, c)
-		}
-	}
-	return owner, contenders
-}
-
-// closestClaimant ranks the candidates by how many claimants their list
-// includes, then by its length, then by their number, the lowest first. The
-// rank comes from the lists' content, so two orders of the same reports end
-// in one tree. ClientStructure.ts:1640-1661 at 2fc8945be.
-func (s *structure) closestClaimant(candidates, claimants []*Endpoint) *Endpoint {
-	rank := func(c *Endpoint) [3]int {
-		parts := s.partsListOf(c)
-		named := 0
-		for _, other := range claimants {
-			if other != c && parts.has[other.number] {
-				named++
-			}
-		}
-		return [3]int{named, len(parts.order), int(c.number)}
-	}
-	closest, closestRank := candidates[0], rank(candidates[0])
-	for _, c := range candidates[1:] {
-		if r := rank(c); slices.Compare(r[:], closestRank[:]) < 0 {
-			closest, closestRank = c, r
-		}
-	}
-	return closest
-}
-
-// partsAccountedFor: the PartsLists of ep's parts are all in. Parts off the
-// node are passed over. ClientStructure.ts:1668-1680 at 2fc8945be.
-func (s *structure) partsAccountedFor(ep *Endpoint) bool {
-	for _, partNo := range s.partsListOf(ep).order {
-		if !s.isNumberOnTheNode(partNo) {
-			continue
-		}
-		part := s.endpoints[partNo]
-		if part == nil {
-			return false
-		}
-		if !s.partsLists.Has(part) {
-			return false
-		}
-	}
-	return true
 }
 
 // compositionOf tells whether ep lists its children or all its descendants;

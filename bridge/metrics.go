@@ -13,6 +13,7 @@ import (
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/metriclabel"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/secure/operational"
 )
 
@@ -75,6 +76,16 @@ func (b *Bridge) countRun(name string, attrs ...slog.Attr) { b.count(b.runValues
 // counted under the run's values — the handler that panicked has no
 // context the hook could reach.
 func (b *Bridge) panicRecovered() { b.countRun(contract.MetricPanicsRecovered) }
+
+// contain runs fn, host code or the handling of a peer's message on a
+// goroutine of the bridge's own, and keeps a panic of it from ending the
+// process: logged with its stack under event and counted as the
+// listeners' ([observe.Contain]).
+func (b *Bridge) contain(event string, fn func()) {
+	if observe.Contain(b.logger, "matter.bridge.panic", event, fn) {
+		b.panicRecovered()
+	}
+}
 
 // sessionMetricAttrs is the attribute set (fabric index, session type)
 // of a message on sessionID with the header's session type: the

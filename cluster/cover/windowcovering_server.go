@@ -49,6 +49,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -1034,7 +1035,7 @@ func (s *WindowCoveringServer) moveToLocked(ctx context.Context, a *axis, target
 	}
 	m := &movement{increment: inc, target: target}
 	armed := hostcall.Enter(ctx) // the ticks: the command's host values, none of its request's
-	m.timer = s.clock.AfterFunc(s.moveStep, func() { s.tick(armed, a, m) })
+	m.timer = s.clock.AfterFunc(s.moveStep, observe.Contained(s.log, "matter.windowcovering.panic", "tick", func() { s.tick(armed, a, m) }))
 	a.move = m
 }
 

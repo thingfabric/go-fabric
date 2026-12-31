@@ -91,8 +91,8 @@ const (
 	// per session type ("unsecured" for a handshake message).
 	MetricMRPRetransmits = "mrp.retransmits"
 	// MetricPanicsRecovered is a counter: one panic recovered on the
-	// datagram or connection path; the message that caused it was
-	// dropped.
+	// datagram or connection path, or on a goroutine of the bridge that
+	// runs host code; the message or the step that caused it was dropped.
 	MetricPanicsRecovered = "panics.recovered"
 	// MetricPairFailures is a counter: one failed pairing of a controller
 	// — a Pair that returned an error; a step that failed inside a pairing

@@ -60,6 +60,12 @@ func (s seamBridge) ReopenOwnWindow(ctx context.Context) error {
 	return s.br.CommissioningWindow().openOwnWindow(ctx, 0, nil, true)
 }
 
+func (s seamBridge) ReopenAfterLockout(closed uint64) error {
+	return s.br.CommissioningWindow().reopenAfterLockout(closed)
+}
+
+func (s seamBridge) PaseLockoutEnd() time.Time { return s.br.gate.lockoutUntil() }
+
 func (s seamBridge) CommissionableInstance() string {
 	s.br.mu.RLock()
 	defer s.br.mu.RUnlock()

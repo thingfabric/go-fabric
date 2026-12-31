@@ -6,6 +6,7 @@ package im
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -364,5 +365,50 @@ func TestFilterArraysRefuseAWrongTypeElement(t *testing.T) {
 		if err := c.decode(c.wire); !errors.Is(err, errFilterElement) {
 			t.Errorf("%s with a scalar element: err %v, want errFilterElement", c.name, err)
 		}
+	}
+}
+
+// TestNewEventReports_WalksTheLogOnce: a record several paths select — the
+// same wildcard repeated, a wildcard and a concrete path — is reported once,
+// in the log's order, and the paths beyond the first cost no copy of the
+// log. Mirrors matter.js
+// packages/protocol/src/action/server/EventReadResponse.ts:335-367 at
+// 2fc8945be (#readAllowedEvents: one walk for the registered paths).
+func TestNewEventReports_WalksTheLogOnce(t *testing.T) { //nolint:paralleltest // testing.AllocsPerRun counts the process's allocations
+	log := NewEventLog(versiontest.Profile())
+	for i := range 64 {
+		log.AppendRecord(EventRecord{Priority: EventPriorityInfo, Endpoint: datatype.EndpointNumber(i % 4), Cluster: 0x0045, EventID: 0x00})
+	}
+	pase := EventReadAuthorizer{Version: versiontest.Profile(), Subject: contract.Subject{AuthMode: datatype.AuthModePASE}}
+	read := func(paths []ConcreteEventPath) []EventReport {
+		_, events := NewEventReports(context.Background(), pase, log, paths, nil)
+		return events
+	}
+	numbers := func(events []EventReport) (out []datatype.EventNumber) {
+		for _, ev := range events {
+			out = append(out, ev.Number)
+		}
+		return out
+	}
+
+	one := []ConcreteEventPath{{}}
+	repeated := slices.Repeat(one, 200)
+	mixed := []ConcreteEventPath{
+		{HasEndpoint: true, Endpoint: 3},
+		{HasEndpoint: true, Endpoint: 1, HasCluster: true, Cluster: 0x0045, HasEvent: true},
+		{HasEndpoint: true, Endpoint: 3, HasCluster: true, Cluster: 0x0045},
+		{HasEndpoint: true, Endpoint: 0xFFFF},
+	}
+	if got, want := numbers(read(repeated)), numbers(read(one)); len(want) != 64 || !slices.Equal(got, want) {
+		t.Errorf("repeated wildcard read %v, want %v", got, want)
+	}
+	got := numbers(read(mixed))
+	if len(got) != 32 || !slices.IsSorted(got) {
+		t.Errorf("overlapping paths read %d events %v, want endpoint 1's and 3's 32 in order", len(got), got)
+	}
+	single := testing.AllocsPerRun(20, func() { read(one) })
+	many := testing.AllocsPerRun(20, func() { read(repeated) })
+	if many > single+2 {
+		t.Errorf("200 equal paths allocate %.0f times, one path %.0f; want the same", many, single)
 	}
 }

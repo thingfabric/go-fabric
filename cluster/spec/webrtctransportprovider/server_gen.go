@@ -275,7 +275,8 @@ type OfferArgs struct {
 // validates each command — its constraints, the privacy
 // modes, the stream usage and the streams against the camera's
 // CameraAvStreamManagement, the requestor's session — before it
-// calls the port, and keeps CurrentSessions. SolicitOffer and
+// calls the port, a re-offer like a first offer, and keeps
+// CurrentSessions. SolicitOffer and
 // ProvideOffer return the session to store; deferredOffer reports a
 // camera in standby that sends its offer later. The session is
 // stored as the port returns it — its Id, PeerNodeId and FabricIndex
@@ -294,7 +295,10 @@ type OfferArgs struct {
 // lost (Provider.EndLostPeer) — not when a CASE session closes; the
 // media plane's evidence stays the port's. The host counts the
 // streams a session uses (the
-// AvStream's reference counts). An error answers its status, FAILURE
+// AvStream's reference counts). A privacy mode that goes on ends no
+// running session by itself: the host stops the media of the ones
+// whose usage it covers and ends them with Provider.End and reason
+// PrivacyMode. An error answers its status, FAILURE
 // without one; EndSession's ends the session too.
 //
 // Every method takes the context of the server's work that calls it,

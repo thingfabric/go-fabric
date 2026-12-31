@@ -242,7 +242,7 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 		// §11.18.6.8 (wiring.go:169-175 at b4ea1f96^).
 		FailSafe: role.ctl,
 	}
-	if err := withAttestation(cfg, &opcredsCfg); err != nil {
+	if err := withAttestation(ctx, cfg, &opcredsCfg); err != nil {
 		return nil, err
 	}
 	opcredsCfg.Store = d.st
@@ -432,7 +432,7 @@ func (r *RootClusters) configured() []contract.ClusterServer {
 // first ask, never here (OperationalCredentialsServer.ts:561-573), else the
 // configured or test material; a host's chain is checked against the
 // product description either way (checkProduct).
-func withAttestation(cfg *Config, opcredsCfg *mattercore.OpcredsConfig) error {
+func withAttestation(ctx context.Context, cfg *Config, opcredsCfg *mattercore.OpcredsConfig) error {
 	if provider, ok := cfg.Attestation.(AttestationProvider); ok {
 		opcredsCfg.AttestationProvider = func(ctx context.Context) (mattercore.OpcredsAttestation, error) {
 			chain, cd, err := provider(ctx)
@@ -442,11 +442,15 @@ func withAttestation(cfg *Config, opcredsCfg *mattercore.OpcredsConfig) error {
 			if err := checkProduct(cfg, chain); err != nil {
 				return mattercore.OpcredsAttestation{}, fmt.Errorf("node: attestation provider: %w", err)
 			}
+			warnTestMaterial(ctx, cfg, "AttestationProvider", chain, cd)
 			return attestationMaterialOf(cfg, chain, cd)
 		}
 		return nil
 	}
-	material, _ := cfg.Attestation.(AttestationMaterial) // nil after resolveAttestation is the test material
+	material, given := cfg.Attestation.(AttestationMaterial) // nil after resolveAttestation is the test material
+	if given {
+		warnTestMaterial(ctx, cfg, "AttestationMaterial", material.Chain, material.CertificationDeclaration)
+	}
 	if err := checkProduct(cfg, material.Chain); err != nil {
 		return fmt.Errorf("node: attestation chain: %w", err)
 	}
@@ -472,6 +476,30 @@ func checkProduct(cfg *Config, chain *attestation.Chain) error {
 		return nil
 	}
 	return validateProduct(chain, pd)
+}
+
+// testMaterialFor names what attestationMaterialOf replaces with the CSA
+// test material for chain and cd: the parts that are nil.
+func testMaterialFor(chain *attestation.Chain, cd []byte) []string {
+	var parts []string
+	if chain == nil {
+		parts = append(parts, "chain")
+	}
+	if cd == nil {
+		parts = append(parts, "certification declaration")
+	}
+	return parts
+}
+
+// warnTestMaterial logs that material a host gave as source leaves a part to
+// the CSA test material. A host that gives none chose the test material: the
+// start report states it (attestationMaterial) and nothing is logged.
+func warnTestMaterial(ctx context.Context, cfg *Config, source string, chain *attestation.Chain, cd []byte) {
+	if parts := testMaterialFor(chain, cd); len(parts) > 0 {
+		cmp.Or(cfg.Logger, slog.Default()).WarnContext(ctx, "matter.attestation.test_material",
+			slog.String("source", source), slog.Any("missing", parts),
+			slog.String("detail", "the CSA test material is served in place of what is missing: ecosystems show the node as a test device"))
+	}
 }
 
 // attestationMaterialOf returns chain and cd, the CSA test material for
@@ -952,7 +980,9 @@ func (r *failSafeRole) FailSafeCommit(ctx context.Context, complete func(commit 
 func (r *failSafeRole) FailSafeExpired(ctx context.Context, e mattercore.FailSafeExpiry) {
 	fi := expiredFabric(e)
 	if !r.without.has(failSafeHookExpiry) {
-		r.ctl.RollBackCredentials(ctx, fi)
+		// The participants are reverted also when the credentials' rollback,
+		// which reaches the store and the fabric's removal, panics.
+		r.participants.contain("credentials_rollback", func() { r.ctl.RollBackCredentials(ctx, fi) })
 	}
 	r.participants.expired(ctx, fi)
 }

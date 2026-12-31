@@ -94,6 +94,22 @@ func TestManagementAnswersTheActivationsStatus(t *testing.T) {
 	}
 }
 
+// A driver that panics fails its request, and the next one is not BUSY.
+func TestManagementAnswersADriverThatPanics(t *testing.T) {
+	t.Parallel()
+	br := newFake()
+	br.notFound = true
+	br.panics.Store(true)
+	s := newManagement(t, br, 0, true, &breadcrumbs{})
+	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset}); st != contract.StatusFailure {
+		t.Errorf("the panic is answered %v, want FAILURE", st)
+	}
+	br.panics.Store(false)
+	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset}); st != contract.StatusSuccess {
+		t.Errorf("the next request is answered %v, want SUCCESS", st)
+	}
+}
+
 // A request whose exchange ended is not answered; its activation runs on
 // and holds the next one up (IsBusy,
 // ThreadBorderRouterManagementCluster.h:191) until it completes, with its

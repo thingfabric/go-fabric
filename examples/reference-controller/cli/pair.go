@@ -97,15 +97,23 @@ func networkOptions(ssid, credentials, dataset string) (*commissioner.WiFiNetwor
 	return wifi, thread, nil
 }
 
-// The environment variables the network secrets come from when their flag
-// is not given, so the passphrase and the dataset need not be on the
-// command line, where ps and the shell history show them.
+// The environment variables the secrets come from when their flag is not
+// given, so they need not be on the command line, where ps shows them to every
+// user of the machine and the shell history keeps them. The passcode's is the
+// reference bridge's too.
 const (
 	wifiCredentialsEnv = "GOFABRIC_WIFI_CREDENTIALS" //nolint:gosec // G101: the variable's name, not a credential
 	threadDatasetEnv   = "GOFABRIC_THREAD_DATASET"
+	pairingCodeEnv     = "GOFABRIC_PAIRING_CODE"
+	passcodeEnv        = "GOFABRIC_PASSCODE" //nolint:gosec // G101: the variable's name, not a credential
+	proxyKeysEnv       = "GOFABRIC_BLUETOOTH_PROXY_KEYS"
+	groupKeyEnv        = "GOFABRIC_GROUP_KEY"
 )
 
-// secret is a network secret's value: the flag's, read from the file it
+// argumentsAreVisible ends the help text of a flag that takes a secret.
+const argumentsAreVisible = " (a value on the command line is visible to the machine's other users)"
+
+// secret is a secret flag's value: the flag's, read from the file it
 // names when it starts with "@" (a trailing newline dropped), or the
 // environment variable env when the flag is empty.
 func secret(flagName, value, env string) (string, error) {
@@ -121,6 +129,59 @@ func secret(flagName, value, env string) (string, error) {
 		return "", fmt.Errorf("%s: %w", flagName, err)
 	}
 	return strings.TrimRight(string(b), "\r\n"), nil
+}
+
+// setupSecrets are pair's --code and --passcode over their sources
+// ([secret]). A flag that is given counts before a variable, the code before
+// the passcode.
+func setupSecrets(codeArg, passcodeArg string) (code string, passcode uint, err error) {
+	if codeArg != "" || passcodeArg == "" {
+		if code, err = secret("--code", codeArg, pairingCodeEnv); err != nil {
+			return "", 0, err
+		}
+		if code = strings.TrimSpace(code); code != "" {
+			return code, 0, nil
+		}
+	}
+	if passcodeArg, err = secret("--passcode", passcodeArg, passcodeEnv); err != nil {
+		return "", 0, err
+	}
+	passcode, err = parsePasscode(strings.TrimSpace(passcodeArg))
+	return "", passcode, err
+}
+
+// keysFromFiles are the specs of a proxy flag, <name><sep><key>, a key that is
+// @file read from it.
+func keysFromFiles(flagName, sep string, specs []string) ([]string, error) {
+	out := make([]string, 0, len(specs))
+	for _, spec := range specs {
+		if name, key, ok := strings.Cut(spec, sep); ok && strings.HasPrefix(key, "@") {
+			key, err := secret(flagName, key, "")
+			if err != nil {
+				return nil, err
+			}
+			spec = name + sep + key
+		}
+		out = append(out, spec)
+	}
+	return out, nil
+}
+
+// withKeys is f with its API keys from their sources: a flag's key may be
+// @file, and the keys of discovered proxies come from the environment when
+// none is given, name=key separated by white space.
+func (f ProxyFlags) withKeys() (ProxyFlags, error) {
+	if f.Discover && len(f.Keys) == 0 {
+		f.Keys = strings.Fields(os.Getenv(proxyKeysEnv))
+	}
+	var err error
+	if f.Proxies, err = keysFromFiles("--bluetooth-proxy", ",", f.Proxies); err != nil {
+		return ProxyFlags{}, err
+	}
+	if f.Keys, err = keysFromFiles("--bluetooth-proxy-key", "=", f.Keys); err != nil {
+		return ProxyFlags{}, err
+	}
+	return f, nil
 }
 
 // networkSecrets is networkOptions over the secrets' sources ([secret]).
@@ -172,18 +233,18 @@ func cmdPair(e *env, args []string) error { //nolint:funlen // one flag per line
 	pos, err := parseArgs(e, "pair", args, func(fs *flag.FlagSet) {
 		fs.BoolVar(&useBLE, "ble", false, "find the device over BLE and commission it over BTP (needs the BLE build, and --wifi-ssid or --thread-dataset)")
 		fs.StringVar(&bleAdapter, "ble-adapter", "hci0", "the Bluetooth adapter for --ble")
-		fs.Var(&proxies, "bluetooth-proxy", "an ESPHome Bluetooth proxy for --ble instead of an adapter: host[:port][,key]; repeatable (needs the ESPHome build)")
+		fs.Var(&proxies, "bluetooth-proxy", "an ESPHome Bluetooth proxy for --ble instead of an adapter: host[:port][,key], the key or @file; repeatable (needs the ESPHome build)"+argumentsAreVisible)
 		fs.BoolVar(&discoverProxies, "bluetooth-proxy-discover", false, "find ESPHome Bluetooth proxies over DNS-SD for --ble, beside any --bluetooth-proxy (needs the ESPHome build)")
-		fs.Var(&proxyKeys, "bluetooth-proxy-key", "the API key of a discovered proxy: name=key, the name its device name or MAC; repeatable (with --bluetooth-proxy-discover)")
+		fs.Var(&proxyKeys, "bluetooth-proxy-key", "the API key of a discovered proxy: name=key, the name its device name or MAC, the key or @file; repeatable (with --bluetooth-proxy-discover); default $"+proxyKeysEnv+", separated by spaces"+argumentsAreVisible)
 		fs.BoolVar(&allowPlaintext, "bluetooth-proxy-allow-plaintext", false, "dial a discovered proxy that has no --bluetooth-proxy-key over the plaintext API, which authenticates neither side; off, such a proxy is skipped (with --bluetooth-proxy-discover)")
 		fs.StringVar(&wifiSSID, "wifi-ssid", "", "the SSID of the Wi-Fi network the device is to join")
-		fs.StringVar(&wifiCredentials, "wifi-credentials", "", "the Wi-Fi network's passphrase (with --wifi-ssid), or @file; default $"+wifiCredentialsEnv)
-		fs.StringVar(&threadDataset, "thread-dataset", "", "the Thread operational dataset the device is to join, as hex, or @file; default $"+threadDatasetEnv)
-		fs.StringVar(&code, "code", "", "the QR code (MT:…) or the manual code (11 or 21 digits)")
+		fs.StringVar(&wifiCredentials, "wifi-credentials", "", "the Wi-Fi network's passphrase (with --wifi-ssid), or @file; default $"+wifiCredentialsEnv+argumentsAreVisible)
+		fs.StringVar(&threadDataset, "thread-dataset", "", "the Thread operational dataset the device is to join, as hex, or @file; default $"+threadDatasetEnv+argumentsAreVisible)
+		fs.StringVar(&code, "code", "", "the QR code (MT:…) or the manual code (11 or 21 digits), or @file; default $"+pairingCodeEnv+argumentsAreVisible)
 		// The passcode is parsed as text and converted below: package
 		// flag reports a value its own parser refuses as `invalid value
 		// "<value>"`, the passcode in the text that reaches a log.
-		fs.StringVar(&passcodeArg, "passcode", "", "the setup passcode (with --discriminator, instead of --code)")
+		fs.StringVar(&passcodeArg, "passcode", "", "the setup passcode (with --discriminator, instead of --code), or @file; default $"+passcodeEnv+argumentsAreVisible)
 		fs.UintVar(&discriminator, "discriminator", 0, "the 12-bit long discriminator")
 		fs.StringVar(&nodeIDArg, "node-id", "", "the node id to assign (default random)")
 		fs.StringVar(&label, "label", "", "writes the node's BasicInformation.NodeLabel after pairing")
@@ -194,7 +255,7 @@ func cmdPair(e *env, args []string) error { //nolint:funlen // one flag per line
 	if err := wantArgs("pair", pos, 0, 0); err != nil {
 		return err
 	}
-	if passcode, err = parsePasscode(passcodeArg); err != nil {
+	if code, passcode, err = setupSecrets(code, passcodeArg); err != nil {
 		return err
 	}
 	var pr pairing
@@ -225,6 +286,9 @@ func cmdPair(e *env, args []string) error { //nolint:funlen // one flag per line
 	pf := ProxyFlags{Proxies: proxies, Discover: discoverProxies, Keys: proxyKeys, AllowPlaintext: allowPlaintext}
 	viaProxies, err := pf.check(e)
 	if err != nil {
+		return err
+	}
+	if pf, err = pf.withKeys(); err != nil {
 		return err
 	}
 	useBLE = useBLE || viaProxies

@@ -477,10 +477,10 @@ func TestMessageExchangeActivityTracking(t *testing.T) {
 		t.Parallel()
 		e := mxNew(t, false, nil)
 		x := e.exchange(t, mrp.SecureChannelProtocolID)
-		before := x.lastActivity()
+		before := lastActivityOf(x)
 		e.clock.Advance(time.Second)
 		x.onMessageReceived(inbound(x, 1, mrp.SecureChannelProtocolID, 1), false)
-		if got := x.lastActivity(); !got.Equal(before.Add(time.Second)) {
+		if got := lastActivityOf(x); !got.Equal(before.Add(time.Second)) {
 			t.Errorf("lastActive = %v, want %v", got, before.Add(time.Second))
 		}
 	})
@@ -488,12 +488,12 @@ func TestMessageExchangeActivityTracking(t *testing.T) {
 		t.Parallel()
 		e := mxNew(t, false, nil)
 		x := e.exchange(t, mrp.SecureChannelProtocolID)
-		before := x.lastActivity()
+		before := lastActivityOf(x)
 		e.clock.Advance(2 * time.Second)
 		if err := x.Send(context.Background(), 0, nil, SendOptions{SuppressAck: true, DisableMRP: true}); err != nil {
 			t.Fatal(err)
 		}
-		if got := x.lastActivity(); !got.Equal(before.Add(2 * time.Second)) {
+		if got := lastActivityOf(x); !got.Equal(before.Add(2 * time.Second)) {
 			t.Errorf("lastActive = %v, want %v", got, before.Add(2*time.Second))
 		}
 	})

@@ -6,12 +6,17 @@ package bridge
 import (
 	"bytes"
 	"context"
+	"errors"
 	"log/slog"
 	"net"
 	"strings"
 	"testing"
+	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/mdns"
+	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // TestUnparsableHeadersWarnOncePerInterval: datagrams of an
@@ -32,24 +37,36 @@ func TestUnparsableHeadersWarnOncePerInterval(t *testing.T) {
 	}
 }
 
-// TestRxWarnLimiterCountsWhatItHolds: inside an interval one line per
-// event is let through, each event on its own; the next interval's line
-// carries the count of the lines held back.
-func TestRxWarnLimiterCountsWhatItHolds(t *testing.T) {
+// TestUnauthenticatedHandshakeLinesOncePerInterval: the lines a message
+// writes that no handshake or window takes — a Sigma1 the
+// handler fails, the failure report that lost its place to a newer one, a
+// PBKDFParamRequest with no window open — reach their level once per
+// interval, and at Debug in between.
+func TestUnauthenticatedHandshakeLinesOncePerInterval(t *testing.T) {
 	t.Parallel()
-	var l rxWarnLimiter
-	if w, _ := l.allow("a", 0); !w {
-		t.Fatal("the first line was held")
-	}
-	if w, _ := l.allow("b", 0); !w {
-		t.Fatal("another event's first line was held")
-	}
-	for range 5 {
-		if w, _ := l.allow("a", rxWarnInterval-1); w {
-			t.Fatal("a line inside the interval passed")
+	inBubble(t, func(t *testing.T) {
+		var buf syncBuffer
+		n := newTestNet()
+		b := startOnLogged(t, n, wbEmptySnapshotter, mdns.NewNoop(), Config{
+			Version: versiontest.Profile(), Listen: "127.0.0.1:0", Clock: newFakeClock(),
+		}, slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelInfo})), nil)
+		b.AttachAckTracker(mrp.NewAckTracker(50 * time.Millisecond))
+		b.AttachCaseHandlerProvider(caseHandlerFunc(func(HandshakeKey) CaseHandler {
+			return erroringCaseHandler{err: errors.New("the handler's refusal")}
+		}))
+		peer := newPipelinePeer(t, b, n, 0)
+		const sent = 100
+		for i := range sent {
+			// What the bridge makes of each is its own matter: the lines count.
+			peer.nodeID = datatype.NodeID(0x66600000 + i)
+			_ = peer.send(mrp.SCOpcodeSigma1, datatype.ExchangeID(0x4000+i), []byte{0x15, byte(i), 0x18}, nil)
+			_ = peer.send(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(0x6000+i), []byte{0x15, 0x18}, nil)
 		}
-	}
-	if w, n := l.allow("a", rxWarnInterval); !w || n != 5 {
-		t.Fatalf("the next interval's line: warn=%v suppressed=%d, want true, 5", w, n)
-	}
+		out := buf.String()
+		for _, event := range []string{"matter.rx.sc.case_err", "matter.tx.reliable.unsecured_evicted", "matter.rx.sc.pase_window_closed"} {
+			if got := strings.Count(out, "msg="+event+" "); got != 1 {
+				t.Errorf("%d lines of %s for %d messages, want 1", got, event, sent)
+			}
+		}
+	})
 }

@@ -39,9 +39,20 @@
 // for a fabric-scoped cluster nobody registers, and for a package that
 // builds a server the registry does not name.
 //
-// What the rule does not see: a second server type for a cluster in a
-// package that has one registered, and a server built without its
-// definition (AccessControl, whose entry is kept by hand).
+// A server may keep state by fabric without a fabric-scoped attribute — a
+// door lock's users, a test period, an approval under way.
+// [TestEveryServerWithFabricStateHasARemovalPath] reads the source of
+// cluster/: every type with a MatterDescribe that holds a
+// datatype.FabricIndex in a field — a map's key or value, a list's entry,
+// a member of a struct of the module, at any depth — has a
+// MatterDropFabric, its own or an embedded type's, or stands in
+// [stateless] with the reason. A stale entry fails.
+// [TestStateScanFindsAServerWithoutARemovalPath] is its negative case.
+//
+// What the rules do not see: that a server's removal drops everything it
+// holds; a fabric index kept as another type (a bare integer, a key made
+// of text), behind an interface or in a closure; and a server whose
+// MatterDescribe or state lies outside cluster/.
 //
 // # The scoping
 //

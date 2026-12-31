@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
@@ -439,7 +440,7 @@ func (w *WiFiNetworkCommissioning) Start(ctx context.Context) {
 	if w.caps.watcher != nil {
 		// The radio's own link changes, for the node's lifetime; a loss starts
 		// no rejoin here — the driver's radio rejoins by itself.
-		go w.caps.watcher.WatchLink(ctx, w.linkChanged)
+		go observe.Contain(nil, "matter.wifi.panic", "watch_link", func() { w.caps.watcher.WatchLink(ctx, w.linkChanged) })
 	}
 	if len(w.committed) == 0 || !w.enabled {
 		w.mu.Unlock()
@@ -462,7 +463,8 @@ func (w *WiFiNetworkCommissioning) beginAttemptLocked() (run func()) {
 	w.busyGen++
 	w.rejoin.attempt = attempt
 	return func() {
-		joined := w.joinCommitted(ctx, target)
+		joined := false // a driver that panics did not join
+		observe.Contain(nil, "matter.wifi.panic", "join", func() { joined = w.joinCommitted(ctx, target) })
 		w.mu.Lock()
 		defer w.mu.Unlock()
 		cancelled := ctx.Err() != nil
@@ -538,7 +540,7 @@ func (w *WiFiNetworkCommissioning) armDisconnectLocked() {
 	if w.caps.disconnector == nil || w.life.Err() != nil {
 		return
 	}
-	w.clk.AfterFunc(0, w.disconnect)
+	w.clk.AfterFunc(0, observe.Contained(nil, "matter.wifi.panic", "disconnect", w.disconnect))
 }
 
 // disconnect calls the driver's DisconnectNetwork, bounded by
@@ -667,7 +669,7 @@ func (w *WiFiNetworkCommissioning) armRejoinLocked(d time.Duration) {
 		return
 	}
 	w.rejoin.disarm()
-	w.rejoin.retry = w.clk.AfterFunc(d, w.retryRejoin)
+	w.rejoin.retry = w.clk.AfterFunc(d, observe.Contained(nil, "matter.wifi.panic", "rejoin", w.retryRejoin))
 }
 
 // stopRejoin disarms the retry once the lifetime ended.

@@ -104,13 +104,14 @@ func (d *wideCountingDispatcher) Invoke(context.Context, contract.Subject, im.Co
 	return im.InvokeResult{}
 }
 
-// repeatedWildcardPaths are n full-wildcard paths that differ only in a
-// field the expansion ignores (WildcardFilterConfigurationVersion without
-// WildcardPathFlags), so no repeat of an identical path is dropped.
+// repeatedWildcardPaths are n full-wildcard paths that differ only in the
+// configuration version their flag was chosen for, so none repeats another;
+// the flag skips custom elements, of which the tests' nodes have none.
 func repeatedWildcardPaths(n int) []im.ConcreteAttributePath {
 	out := make([]im.ConcreteAttributePath, n)
 	for k := range out {
 		out[k] = im.ConcreteAttributePath{
+			WildcardPathFlags:                     im.WildcardSkipCustomElements,
 			WildcardFilterConfigurationVersion:    uint32(k),
 			HasWildcardFilterConfigurationVersion: true,
 		}
@@ -185,7 +186,7 @@ func assertChunksStreamed(t *testing.T, b *Bridge, d *wideCountingDispatcher, pe
 }
 
 // TestReadResponseIsGeneratedChunkByChunk: a Read of 200 wildcard paths
-// that differ only in an ignored field, against a node of 500 attributes,
+// that differ only in their filter version, against a node of 500 attributes,
 // holds no more than one chunk plus one endpoint's results across a chunk
 // wait.
 func TestReadResponseIsGeneratedChunkByChunk(t *testing.T) {

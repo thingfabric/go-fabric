@@ -49,6 +49,16 @@ const (
 	chunkStatusResponseReliable           = 30 * time.Second
 )
 
+// maxPeerWaitInterval is the largest idle and active interval of a peer the
+// wait for its StatusResponse counts with ([Bridge.chunkStatusResponseTimeout]):
+// 15 s, the longest an intermittently connected device may sleep between two
+// polls while it is not a LIT one (connectedhomeip kSitIcdSlowPollMaximum,
+// src/app/icd/server/ICDConfigurationData.h:266-267 at 043d5633). A LIT one
+// that subscribes is in its active mode. That it bounds this wait is this
+// module's judgement; matter.js's wait has no term of the peer's at all. The
+// retransmissions to the peer keep the intervals it stated.
+const maxPeerWaitInterval = 15 * time.Second
+
 // chunkStatusResponseTimeout bounds how long a chunk loop (Subscribe-
 // Initial and Read-response) waits for the peer's IM StatusResponse on
 // one ReportData chunk before abandoning the interaction — the ongoing
@@ -71,7 +81,8 @@ const (
 // (MRP.ts:101-102, :198-224 at 2fc8945be): on the peer's idle interval,
 // active interval and active threshold, starting active or idle as the
 // peer is at the send, where the session lookup states them
-// ([SessionLookup].PeerMRPSchedule); else on the spec idle default. Not in
+// ([SessionLookup].PeerMRPSchedule), each interval counted with at most
+// [maxPeerWaitInterval]; else on the spec idle default. Not in
 // either term: the per-transmission margin a tracked send may carry
 // (outboundMessage.margin, the OTA provider link's), which the backoff
 // amplifies.
@@ -89,7 +100,9 @@ func (b *Bridge) chunkStatusResponseTimeout(route peerRoute, sessionID datatype.
 	if !ok {
 		s.Idle = mrp.SessionIdleIntervalDefault
 	}
-	peer := maxScheduleTime(s.Idle, s.Active, s.Threshold, s.PeerActive, 0)
+	// Bounded: the intervals are the peer's own statement, any uint32 of
+	// milliseconds, and must not decide how long the node waits for it.
+	peer := maxScheduleTime(min(s.Idle, maxPeerWaitInterval), min(s.Active, maxPeerWaitInterval), s.Threshold, s.PeerActive, 0)
 	local := b.cfg.SessionIntervals
 	if local.Idle <= 0 {
 		local.Idle = mrp.SessionIdleIntervalDefault
@@ -357,7 +370,9 @@ func (b *Bridge) subscribeWith(
 	b.imTraceOf(ctx).noteSubject(subSubject)
 	b.signalEndpointsNamed(pairsignal.OpSubscribe, rx.hdr.SessionID, func() []uint16 { return attributeEndpoints(req.AttributeRequests) })
 	subFabricIndex, subSubjectNodeID := subSubject.Fabric, subSubject.NodeID
-	subCtx := withReadAuthority(contract.WithSubject(ctx, subSubject), dispatcher)
+	subCtx, run := b.beginRead(ctx, subSubject, rx.hdr.SessionID)
+	defer run.end()
+	subCtx = withReadAuthority(subCtx, dispatcher)
 
 	// A normal subscribe from this peer has begun: a re-establishment of
 	// its former subscriptions still in flight must leave it alone.
@@ -392,6 +407,10 @@ func (b *Bridge) subscribeWith(
 	var subID uint32 // 0 without a manager
 	if sub != nil {
 		subID = sub.ID
+	}
+	if st := reportStateOf(sub); st != nil {
+		// The priming ends with the subscription too.
+		run.endsWith(st.life) //nolint:contextcheck // an end of the read beside its ctx
 	}
 	stamp := im.ReportData{HasSubscription: sub != nil, SubscriptionID: subID}
 	// No path leaves the subscription priming: unless its
@@ -430,7 +449,7 @@ func (b *Bridge) subscribeWith(
 		}
 	}
 	limits := b.chunkLimitsFor(rx.src, rx.hdr.SessionID)
-	chunker := newReportChunker(b.logger, stamp, limits.budget, limits.hardCap, attributes.next, events)
+	chunker := newReportChunker(b.logger, stamp, limits.budget, limits.hardCap, attributes.next, events).ForRead(subCtx, run.pass)
 	// The priming report waits for the peer's StatusResponse per chunk,
 	// which arrives on this session: hand its turn on. The wait ends with
 	// the subscription too — a KeepSubscriptions=false request that

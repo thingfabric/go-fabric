@@ -308,6 +308,19 @@ type OTA interface {
 	SaveOTARequestorState(ctx context.Context, state []byte) error
 }
 
+// EndpointRecords is what the store keeps under an endpoint's key — the
+// host's stable name of the endpoint — in areas of its own: [DoorLocks],
+// [ThermostatPresets] and the suggestions of a [ThermostatSuggestionStore].
+type EndpointRecords interface {
+	// DeleteEndpointRecords removes, in one atomic write, everything kept
+	// under each of endpointKeys: a load then answers as for a key nothing
+	// was ever saved under. A key the store keeps nothing for is no error;
+	// no key is a no-op that returns nil. The node calls it for an endpoint
+	// the host forgets (node.Aggregator.Forget). What a host or the node
+	// keeps under a [Settings] key it formed itself is its own to delete.
+	DeleteEndpointRecords(ctx context.Context, endpointKeys ...string) error
+}
+
 // ThermostatPresets is the Thermostat server's persisted presets and active
 // preset handle, per endpoint (the host's key for it).
 type ThermostatPresets interface {
@@ -372,6 +385,7 @@ type Port interface {
 	ServerSubscriptions
 	Settings
 	OTA
+	EndpointRecords
 	ThermostatPresets
 	DoorLocks
 	ICD

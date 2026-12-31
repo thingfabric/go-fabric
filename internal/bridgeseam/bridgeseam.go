@@ -67,6 +67,15 @@ type Bridge interface {
 	// force: the node brings its window back after too many failed
 	// attempts closed another one.
 	ReopenOwnWindow(ctx context.Context) error
+	// ReopenAfterLockout opens the node's own window again that failed
+	// attempts closed, the window of generation closed, for the time that one
+	// was opened for, and leaves the growth of the PASE lockout as it is. It
+	// opens nothing, and is no error, once another window opened or the host
+	// closed or revoked the window since.
+	ReopenAfterLockout(closed uint64) error
+	// PaseLockoutEnd is when the PASE lockout the failed attempts engaged
+	// ends, on the bridge's clock; zero for none.
+	PaseLockoutEnd() time.Time
 	// CommissionableInstance is the instance name of the commissionable
 	// record the bridge published, "" for none.
 	CommissionableInstance() string

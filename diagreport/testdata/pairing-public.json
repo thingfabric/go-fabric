@@ -48,7 +48,6 @@
     "input": {
       "entry": "pair",
       "code_kind": "qr",
-      "discriminator": 3840,
       "vendor_id": 65521,
       "product_id": 32768,
       "capabilities": 4,
@@ -72,7 +71,6 @@
               "class": "link-local"
             }
           ],
-          "discriminator": 3840,
           "commissioning_mode": 1,
           "txt": {
             "VP": "65521+32768"

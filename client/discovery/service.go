@@ -509,7 +509,7 @@ func (s *Service) onServiceChanged(c Changes) {
 	// each with cache-flush, make the target flip with the last answer
 	// (issue 478); the flip is logged so it is readable without a capture.
 	if after := s.targets(); after != before {
-		s.names.logger.Info("matter.discovery.srv_target_changed",
+		s.names.logPerPacket(s.names.logger.Info, "matter.discovery.srv_target_changed",
 			slog.String("service", s.name.qname), slog.String("from", before), slog.String("to", after))
 	}
 	// When the newest TXT expires, the last known parameters stay the best

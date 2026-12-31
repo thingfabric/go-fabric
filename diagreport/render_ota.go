@@ -11,7 +11,7 @@ import (
 // markdownOTA is an ota body: the side, the versions, then the lookups,
 // queries, transfers, applies, states and events.
 func markdownOTA(w writer, b *OTARecord) {
-	w("### Update (%s side)\n\nTrigger %s, peer `%s` on fabric %d", b.Side, b.Trigger, nonEmpty(b.Peer, "-"), b.FabricIndex)
+	w("### Update (%s side)\n\nTrigger %s, peer `%s` on fabric %d", b.Side, b.Trigger, code(nonEmpty(b.Peer, "-")), b.FabricIndex)
 	if b.RunningVersion != nil {
 		w(", running %d", *b.RunningVersion)
 	}
@@ -25,16 +25,16 @@ func markdownOTA(w writer, b *OTARecord) {
 		w(", UpdateState %s", b.PeerState)
 	}
 	if b.Token != nil {
-		w(", token %d bytes `%s`", b.Token.Bytes, b.Token.ID)
+		w(", token %d bytes `%s`", b.Token.Bytes, code(b.Token.ID))
 	}
 	if b.ImageURI != "" {
-		w(", image `%s`", b.ImageURI)
+		w(", image `%s`", code(b.ImageURI))
 	}
 	w(".\n\n")
 	if len(b.Lookups) > 0 {
 		w("| Time | Product | Current | Outcome | Duration | Detail |\n| --- | --- | --- | --- | --- | --- |\n")
 		for _, l := range b.Lookups {
-			w("| %s | %04X-%04X | %d | %s | %d ms | %s |\n", clockOf(l.At), l.VendorID, l.ProductID, l.Current, l.Outcome, l.DurationMS, cell(l.Error))
+			w("| %s | %04X-%04X | %d | %s | %d ms | %s |\n", clockOf(l.At), l.VendorID, l.ProductID, l.Current, l.Outcome, l.DurationMS, l.Error)
 		}
 		w("\n")
 	}
@@ -48,7 +48,7 @@ func markdownOTA(w writer, b *OTARecord) {
 			if q.DelayS != nil {
 				delay = fmt.Sprintf("%d s", *q.DelayS)
 			}
-			w("| %s | %d | %s | %s | %s | %s |\n", clockOf(q.At), q.Version, cell(answer), delay, q.Reason, cell(q.Error))
+			w("| %s | %d | %s | %s | %s | %s |\n", clockOf(q.At), q.Version, answer, delay, q.Reason, q.Error)
 		}
 		w("\n")
 	}
@@ -61,7 +61,7 @@ func markdownOTA(w writer, b *OTARecord) {
 				status = fmt.Sprintf("0x%02X by %s", *t.Status, t.StatusBy)
 			}
 			w("| %s | %d | %d %s | %d | %d | %s | %s | %s |\n", clockOf(t.Start), t.Attempt, t.BlockSize, t.Drive, t.Bytes, t.Blocks,
-				clockOf(t.LastBlock), t.Result, cell(strings.TrimSpace(status+" "+t.Error)))
+				clockOf(t.LastBlock), t.Result, strings.TrimSpace(status+" "+t.Error))
 		}
 		w("\n")
 	}
@@ -74,7 +74,7 @@ func markdownOTA(w writer, b *OTARecord) {
 	if len(b.Events) > 0 {
 		w("\n| Time | Event | Version | Detail |\n| --- | --- | --- | --- |\n")
 		for _, e := range b.Events {
-			w("| %s | %s | %d | %s |\n", clockOf(e.At), e.Kind, e.Version, cell(e.Text))
+			w("| %s | %s | %d | %s |\n", clockOf(e.At), e.Kind, e.Version, e.Text)
 		}
 	}
 	w("\n")
@@ -83,7 +83,7 @@ func markdownOTA(w writer, b *OTARecord) {
 // markdownCamera is a camera body: the request, the failure or the
 // streams, the signals and the end.
 func markdownCamera(w writer, b *CameraSession) {
-	w("### Camera session\n\nTrigger %s, camera `%s` endpoint %d, mode %s, usage %d", b.Trigger, nonEmpty(b.Node, "-"), b.Endpoint, nonEmpty(b.Mode, "-"), b.Request.Usage)
+	w("### Camera session\n\nTrigger %s, camera `%s` endpoint %d, mode %s, usage %d", b.Trigger, code(nonEmpty(b.Node, "-")), b.Endpoint, nonEmpty(b.Mode, "-"), b.Request.Usage)
 	if b.SessionID != nil {
 		w(", session %d", *b.SessionID)
 	}
@@ -95,7 +95,7 @@ func markdownCamera(w writer, b *CameraSession) {
 		w("- offer: %s\n", sdpText(o))
 	}
 	if f := b.Failure; f != nil {
-		w("- failure: %s %s %s %s\n", f.Class, f.Reason, f.Track, cell(f.Text))
+		w("- failure: %s %s %s %s\n", f.Class, f.Reason, f.Track, f.Text)
 	}
 	for _, s := range b.Streams {
 		w("- stream %s %d %s\n", s.Kind, s.ID, s.Codec)
@@ -117,7 +117,7 @@ func markdownCamera(w writer, b *CameraSession) {
 			if s.Reason != nil {
 				detail = fmt.Sprintf("reason %d", *s.Reason)
 			}
-			w("| %s | %s | %s |\n", clockOf(s.At), s.Kind, cell(detail))
+			w("| %s | %s | %s |\n", clockOf(s.At), s.Kind, detail)
 		}
 	}
 	if t := b.SignalTimeout; t != nil {

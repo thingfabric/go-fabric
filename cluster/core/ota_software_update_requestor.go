@@ -31,7 +31,9 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/destguard"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
@@ -187,10 +189,15 @@ type OTARequestorConfig struct {
 	// refused, as is another protocol.
 	TransferProtocols []provdef.DownloadProtocolEnum
 	// HTTPClient sends the GET of an HTTPS download; *http.Client
-	// implements it. nil is the module's client: http.DefaultTransport,
-	// and a redirect followed only to an https:// target, ten at most. A
-	// host's client — proxy, TLS roots — keeps its own redirect policy,
-	// so the https-only rule is the host's to set there.
+	// implements it. The provider names the URL, so nil is a client of the
+	// module that connects to public addresses only: a loopback, private,
+	// link-local, unspecified or multicast address is refused when it is
+	// dialled, for the URL and every redirect, and a redirect is followed
+	// only to an https:// target, ten at most. The environment's proxy is
+	// used, which resolves the names it is handed. A host whose provider
+	// names images on the local network passes a client of its own; that one
+	// — proxy, TLS roots, addresses — is the host's policy, redirects
+	// included.
 	HTTPClient OTAHTTPClient
 	// MaxDownloadSize is the size in bytes up to which an image is
 	// downloaded, over BDX as over HTTPS: the room the device has for one.
@@ -207,8 +214,8 @@ type OTARequestorConfig struct {
 	// HTTPSIdleTimeout is how long an HTTPS download may receive nothing —
 	// from the request to the response, and between two reads of its body
 	// — on TimeSource; 0 is 60 seconds. A download stalled that long
-	// fails. It bounds no total time: a slow link that keeps delivering
-	// finishes.
+	// fails; a slow link that keeps delivering has 24 hours in all, as a
+	// download over BDX has.
 	HTTPSIdleTimeout time.Duration
 	// UpdateQueryInterval is how often a provider is queried (OtaSoftwareUpdateRequestorServer.ts:1409,
 	// default 24 h).
@@ -255,7 +262,8 @@ type OTAProviderConnector interface {
 // context, which ends when the download stalls for
 // [OTARequestorConfig].HTTPSIdleTimeout. Its redirect policy is its own:
 // only the module's client, used when [OTARequestorConfig].HTTPClient is
-// nil, refuses a redirect to a target other than https://.
+// nil, refuses a redirect to a target other than https:// and an address
+// that is not public.
 type OTAHTTPClient interface {
 	Do(req *http.Request) (*http.Response, error)
 }
@@ -288,12 +296,23 @@ type OTAApplier interface {
 	// newSoftwareVersionString is the provider's text as sent, of any length
 	// and possibly empty: nothing holds it to the model's 1 to 64.
 	RequestUserConsent(ctx context.Context, newSoftwareVersion uint32, newSoftwareVersionString string) (bool, error)
-	// ApplyUpdate applies the downloaded, validated image at file
+	// ApplyUpdate applies the downloaded image at file
 	// (applyUpdate, OtaSoftwareUpdateRequestorServer.ts:1337-1339). A product restarts into the new version,
-	// after which [OTASoftwareUpdateRequestor.Start] reports it applied. An
-	// update that fails, or a node that keeps running the old version,
-	// deletes the file: the next query applies a file it still finds, and
-	// asks no provider (OtaSoftwareUpdateRequestorServer.ts:155-161).
+	// after which [OTASoftwareUpdateRequestor.Start] reports it applied.
+	//
+	// The requestor has checked that the image's header parses, that the
+	// payload has the size and the digest the header states, and that the
+	// header's version is the one offered. The digest shows a damaged image,
+	// not who made it: whoever makes an image writes its header too. The
+	// requestor has not checked the header's vendor and product against the
+	// node's, nor a signature. The image comes from a provider any
+	// administrator can name, so before it installs anything the host verifies
+	// its vendor's signature over the payload, and the vendor and product ids;
+	// matter.js leaves the signature to the product too (validateUpdateFile,
+	// OtaSoftwareUpdateRequestorServer.ts:1161-1168 at 2fc8945be).
+	//
+	// The file is the host's from here: move it away or delete it. The next
+	// query deletes one it still finds, never applies it, and asks again.
 	ApplyUpdate(ctx context.Context, newSoftwareVersion uint32, file string) error
 }
 
@@ -344,6 +363,14 @@ const (
 	otaBdxDownloadAttempts = 3
 	// otaMaxDelay caps every delay a provider requests (OtaSoftwareUpdateRequestorServer.ts:818, OtaSoftwareUpdateRequestorServer.ts:839, OtaSoftwareUpdateRequestorServer.ts:922).
 	otaMaxDelay = 24 * time.Hour
+	// otaMaxDownloadTime is how long one image's download may take, all its
+	// attempts together, over BDX as over HTTPS. A provider that keeps moving a
+	// byte in time restarts the idle windows, so without it one download holds
+	// the requestor, which updates from no other provider meanwhile. The number
+	// is this module's judgement, the delay a provider may ask for: at the
+	// default size cap it needs some 1.2 kB a second. matter.js has no such
+	// bound (BD-Matter-OTARequestor-HTTPS).
+	otaMaxDownloadTime = 24 * time.Hour
 	// otaCommissionedQueryDelay: #scheduleInitialQuery (OtaSoftwareUpdateRequestorServer.ts:260-262).
 	otaCommissionedQueryDelay = 30 * time.Second
 )
@@ -442,8 +469,8 @@ func NewOTASoftwareUpdateRequestor(cfg OTARequestorConfig) (*OTASoftwareUpdateRe
 	} else {
 		cfg.TransferProtocols = slices.Clone(cfg.TransferProtocols)
 	}
-	if cfg.HTTPClient == nil {
-		cfg.HTTPClient = otaDefaultHTTPClient(nil)
+	if cfg.HTTPClient == nil && slices.Contains(cfg.TransferProtocols, provdef.DownloadProtocolHttps) {
+		cfg.HTTPClient = otaDefaultHTTPClient(destguard.Default())
 	}
 	switch {
 	case cfg.MaxDownloadSize < 0:
@@ -1185,7 +1212,7 @@ func (r *OTASoftwareUpdateRequestor) goRun(fn func(ctx context.Context)) {
 	r.mu.Unlock()
 	go func() {
 		defer r.wg.Done()
-		fn(ctx)
+		observe.Contain(r.logger, "matter.ota.panic", "run", func() { fn(ctx) })
 	}()
 }
 

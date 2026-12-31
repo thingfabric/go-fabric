@@ -100,7 +100,8 @@ updates:
     commit-message:
       prefix: "ci"
     # Minor and patch bumps in one group; a major bump comes as a pull
-    # request of its own, which the auto-merge workflow does not queue.
+    # request of its own. The auto-merge workflow queues neither: a person
+    # reads what the new versions change before they run with a job's token.
     groups:
       github-actions:
         patterns: ["*"]

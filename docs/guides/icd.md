@@ -35,6 +35,7 @@ configured timings:
 | `ActiveModeDuration` | the shortest active window after a wake, at most `IdleModeDuration` |
 | `ActiveModeThreshold` | how long network activity keeps the device active; at least 5 s for LIT |
 | `MaximumCheckInBackoff` | the longest gap between Check-Ins to a client that does not answer; zero means `IdleModeDuration` |
+| `MaximumStayActiveDuration` | the longest one StayActiveRequest of a client keeps the device active, at least 30 s; zero grants what is requested |
 | `ClientsSupportedPerFabric` | the Check-In clients a fabric may register; zero means 1 |
 | `UserActiveModeTrigger` | the hint, and its instruction, for how a user wakes the device; required for LIT. An empty instruction leaves UserActiveModeTriggerInstruction out of the cluster |
 | `DynamicSITLIT` | lets the host switch a LIT device between SIT and LIT at run time |

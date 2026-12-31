@@ -110,6 +110,16 @@ type ICDManagementConfig struct {
 	ClientsSupportedPerFabric uint16
 	// MaximumCheckInBackoff is in seconds, at least IdleModeDuration.
 	MaximumCheckInBackoff uint32
+	// MaximumStayActiveDuration bounds, in milliseconds, how long one
+	// StayActiveRequest keeps the device active: a longer request is
+	// granted this much, and the response promises no more on its account.
+	// Zero, the default, grants what is requested, as matter.js does
+	// (IcdManagementServer.ts:617-624, stayActive, a method it leaves to a device's own
+	// policy). At least 30000, the promise the command guarantees (Core
+	// §9.16.7.5.1.1); connectedhomeip grants at most those 30 s
+	// (src/app/icd/server/ICDManager.cpp:148-164, StayActiveRequest,
+	// ICDConfigurationData.h:234, kGuaranteedStayActiveDuration at 043d5633).
+	MaximumStayActiveDuration uint32
 	// UserActiveModeTriggerHint and UserActiveModeTriggerInstruction are
 	// served with the UserActiveModeTrigger feature, the instruction only
 	// when it is not empty.
@@ -148,7 +158,8 @@ func (c ICDManagementConfig) has(f icddef.Feature) bool { return c.Features&f !=
 // than the idle duration (§9.16.6.10), LongIdleTimeSupport without
 // CheckInProtocolSupport, a LIT threshold under 5 s (§9.15.1.6.2), a LIT
 // configuration without its OperatingMode, and a trigger hint that needs
-// an instruction without one (§9.16.6.7-8). Every error wraps
+// an instruction without one (§9.16.6.7-8). It also refuses a
+// MaximumStayActiveDuration under 30 s. Every error wraps
 // [ErrICDManagementConfig] and names the field.
 func (c ICDManagementConfig) Validate() error {
 	c = c.withDefaults()
@@ -164,6 +175,9 @@ func (c ICDManagementConfig) Validate() error {
 	}
 	if c.MaximumCheckInBackoff < c.IdleModeDuration {
 		fail("MaximumCheckInBackoff (%d s) must be >= IdleModeDuration (%d s)", c.MaximumCheckInBackoff, c.IdleModeDuration)
+	}
+	if d := time.Duration(c.MaximumStayActiveDuration) * time.Millisecond; d != 0 && d < stayActivePromiseFloor {
+		fail("MaximumStayActiveDuration (%v) must be >= %v", d, stayActivePromiseFloor)
 	}
 	lits := c.has(icddef.FeatureLongIdleTimeSupport)
 	if lits && !c.has(icddef.FeatureCheckInProtocolSupport) {
@@ -650,8 +664,12 @@ func (s *ICDManagement) EnterIdleMode() { s.mode.EnterIdle() }
 
 // stayActive extends the active window by requested and returns the
 // duration promised: the real remaining window, never less than
-// min(30 s, requested). Mirrors IcdManagementServer.ts:617-624.
+// min(30 s, requested). Mirrors IcdManagementServer.ts:617-624; the bound
+// on requested is the host's ([ICDManagementConfig].MaximumStayActiveDuration).
 func (s *ICDManagement) stayActive(requested time.Duration) time.Duration {
+	if limit := s.cfg.MaximumStayActiveDuration; limit != 0 {
+		requested = min(requested, time.Duration(limit)*time.Millisecond)
+	}
 	floor := min(stayActivePromiseFloor, requested)
 	return max(s.mode.RequestActive(requested), floor)
 }
@@ -841,7 +859,7 @@ func (s *ICDManagement) takeCheckIns() (sendAll func()) {
 			defer s.passes.Done()
 			defer g.Leave(inflight.ICDCheckIns)
 			defer s.sending.Store(false)
-			s.sendCheckIns(ctx, send, counter, due, stepped)
+			observe.Contain(nil, "matter.icd.panic", "check_in", func() { s.sendCheckIns(ctx, send, counter, due, stepped) })
 		}()
 	}
 }

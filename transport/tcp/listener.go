@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/internal/loglimit"
 )
 
 // MatterPort is the IANA-registered Matter port (5540). The TCP
@@ -148,6 +149,9 @@ type Listener struct {
 	maxConns int
 
 	recoveredPanics panicCounter
+	// lines holds the lines a sender causes with every connection to one
+	// per event and interval ([Listener.logPerConn]).
+	lines loglimit.Limiter
 
 	// work is the goroutines of the accepted connections — each one's
 	// reader and its close watcher — added under mu while the listener
@@ -304,7 +308,7 @@ func (l *Listener) Serve(ctx context.Context, handler Handler, onClose func(*Con
 			continue
 		}
 		delay = 0
-		l.accept(nc, handler, onClose)
+		l.accept(nc, handler, onClose) //nolint:contextcheck // its log lines carry no request
 	}
 }
 
@@ -321,11 +325,17 @@ func (l *Listener) waitRetry(ctx context.Context, d time.Duration) bool {
 	}
 }
 
+// logPerConn writes event at Warn once per [loglimit.Interval] and at Debug
+// in between: any sender on the link opens as many connections as it likes.
+func (l *Listener) logPerConn(event string, attrs ...slog.Attr) {
+	l.lines.Log(context.Background(), l.logger, slog.LevelWarn, l.monotonic(), event, attrs...)
+}
+
 // accept registers one inbound connection, applying the per-peer cap
 // and the idle timer. Mirrors TcpTransport.ts:78-112.
 func (l *Listener) accept(nc net.Conn, handler Handler, onClose func(*Conn)) {
 	c := newConn(nc, l.maxPayloadSize, true, l.logger, &l.recoveredPanics)
-	c.now = l.monotonic
+	c.now, c.limited = l.monotonic, l.logPerConn
 	ip := peerIP(c.remote)
 
 	l.mu.Lock()
@@ -342,7 +352,7 @@ func (l *Listener) accept(nc net.Conn, handler Handler, onClose func(*Conn)) {
 	}
 	if n >= MaxConnectionsPerPeerIP {
 		l.mu.Unlock()
-		l.logger.Warn("matter.tcp.reject",
+		l.logPerConn("matter.tcp.reject",
 			slog.String("conn", c.String()),
 			slog.String("reason", "the peer's address has its share of connections"))
 		c.close(nil)
@@ -354,7 +364,7 @@ func (l *Listener) accept(nc net.Conn, handler Handler, onClose func(*Conn)) {
 		reclaim = l.idleLongestLocked(now)
 		if reclaim == nil {
 			l.mu.Unlock()
-			l.logger.Warn("matter.tcp.reject",
+			l.logPerConn("matter.tcp.reject",
 				slog.String("conn", c.String()),
 				slog.String("reason", "too many connections"))
 			c.close(nil)
@@ -369,7 +379,7 @@ func (l *Listener) accept(nc net.Conn, handler Handler, onClose func(*Conn)) {
 	l.work.Add(2) // the close watcher and the reader below
 	l.mu.Unlock()
 	if reclaim != nil {
-		l.logger.Warn("matter.tcp.reclaim",
+		l.logPerConn("matter.tcp.reclaim",
 			slog.String("conn", reclaim.String()),
 			slog.String("reason", "idle longest and the connection table is full"))
 		reclaim.close(errReclaimed)

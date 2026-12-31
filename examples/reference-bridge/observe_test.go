@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -133,5 +134,29 @@ func TestObservedFields(t *testing.T) {
 	}
 	if _, err := observeInvokes(filepath.Join(t.TempDir(), "missing", "f"), slog.New(slog.DiscardHandler)); err == nil {
 		t.Error("a file that cannot be opened is no error")
+	}
+}
+
+// TestObserveNeedsAFileOfItsOwner: a file that is there already is appended to
+// only when its mode keeps others out.
+func TestObserveNeedsAFileOfItsOwner(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a Windows file mode does not state who may read")
+	}
+	for mode, refused := range map[os.FileMode]bool{0o600: false, 0o640: true, 0o604: true, 0o622: true} {
+		path := filepath.Join(t.TempDir(), "observed")
+		if err := os.WriteFile(path, []byte("before\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(path, mode); err != nil {
+			t.Fatal(err)
+		}
+		_, err := observeInvokes(path, slog.New(slog.DiscardHandler))
+		if (err != nil) != refused || err != nil && !strings.Contains(err.Error(), "--th-observe") {
+			t.Errorf("mode %04o: %v, want a refusal %t", mode, err, refused)
+		}
+		if b, err := os.ReadFile(path); err != nil || string(b) != "before\n" {
+			t.Errorf("mode %04o: the file holds %q, %v", mode, b, err)
+		}
 	}
 }

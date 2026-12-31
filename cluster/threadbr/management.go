@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/caseauth"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/serverlife"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/internal/versiondef"
@@ -418,7 +419,9 @@ func (s *ManagementServer) claim(ctx context.Context, op *operation, refuse func
 func (s *ManagementServer) run(ctx, run context.Context, op *operation, call func(ctx context.Context) error) (contract.Status, error) {
 	if err := s.life.Go(func() {
 		defer op.cancel()
-		s.complete(run, op, call(run))
+		err := errDriverPanicked
+		observe.Contain(s.logger, "threadbr.management.panic", "driver", func() { err = call(run) })
+		s.complete(run, op, err)
 	}); err != nil {
 		// A server closed meanwhile (MatterClose) starts nothing: the
 		// request is answered as one Close cancelled.
@@ -432,6 +435,10 @@ func (s *ManagementServer) run(ctx, run context.Context, op *operation, call fun
 		return 0, ctx.Err()
 	}
 }
+
+// errDriverPanicked is the answer of a port that panicked instead of
+// returning: the request fails and the next one is not BUSY.
+var errDriverPanicked = errors.New("threadbr: the border router's driver panicked")
 
 // setActiveDataset is SetActiveDatasetRequest (HandleSetActiveDataset,
 // ThreadBorderRouterManagementCluster.cpp:239-266), its answers in chip's

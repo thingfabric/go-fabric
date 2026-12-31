@@ -467,6 +467,43 @@ func (w *CommissioningWindow) openOwnWindow(ctx context.Context, timeout time.Du
 	return w.open(windowState{kind: windowOwn, timeout: timeout, acceptor: acceptor}, keepLockout)
 }
 
+// reopenAfterLockout opens the node's own window again that failed attempts
+// closed, generation closed, for the time that one was opened for. It opens
+// nothing when another window opened since or the host closed or revoked the
+// window meanwhile; whether it did is asked where the window opens, so a
+// host's call beside it wins. The lockout stays the last one of its streak:
+// the attempts in this window engage the next, longer one.
+func (w *CommissioningWindow) reopenAfterLockout(closed uint64) error {
+	due := func() time.Duration {
+		if w.state.open() || w.state.generation != closed {
+			return 0
+		}
+		return w.state.reopenFor
+	}
+	w.mu.RLock()
+	timeout := due()
+	w.mu.RUnlock()
+	if timeout == 0 {
+		return nil
+	}
+	acceptor, err := w.makeAcceptor(WindowOpening{Own: true})
+	if err != nil {
+		return err
+	}
+	w.mu.Lock()
+	if due() == 0 {
+		w.mu.Unlock()
+		return nil
+	}
+	rest, err := w.openLocked(windowState{kind: windowOwn, timeout: timeout, acceptor: acceptor}, true)
+	w.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	rest()
+	return nil
+}
+
 // ownWindowTimeout is how long the node's own window stays open by default.
 func (w *CommissioningWindow) ownWindowTimeout(ctx context.Context) time.Duration {
 	w.mu.RLock()
@@ -588,7 +625,9 @@ func (w *CommissioningWindow) openRefusedLocked(kind windowKind) error {
 // A window of the node goes: an administrator's closes it first, the node's
 // own takes its place without a close.
 func (w *CommissioningWindow) open(next windowState, keepLockout bool) error {
+	w.mu.Lock()
 	rest, err := w.openLocked(next, keepLockout)
+	w.mu.Unlock()
 	if err != nil {
 		return err
 	}
@@ -597,10 +636,8 @@ func (w *CommissioningWindow) open(next windowState, keepLockout bool) error {
 }
 
 // openLocked is [CommissioningWindow.open] under the window's lock; rest is
-// what is left to do without it.
+// what is left to do without it. Caller holds w.mu.
 func (w *CommissioningWindow) openLocked(next windowState, keepLockout bool) (rest func(), err error) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
 	if err := w.openRefusedLocked(next.kind); err != nil {
 		return nil, err
 	}
@@ -687,7 +724,11 @@ func (w *CommissioningWindow) replaceLocked(next windowState) (after func()) {
 // the transition is told. Caller holds w.mu.
 func (w *CommissioningWindow) closeLocked(reason WindowCloseReason) (rest func()) {
 	before := w.state.administrator()
-	after := w.replaceLocked(windowState{generation: w.state.generation, closeReason: reason})
+	next := windowState{generation: w.state.generation, closeReason: reason}
+	if reason == WindowClosedFailedAttempts && w.state.own() {
+		next.reopenFor = w.state.timeout
+	}
+	after := w.replaceLocked(next)
 	told := w.transitionLocked(before)
 	return func() {
 		defer told()
@@ -846,6 +887,7 @@ func (w *CommissioningWindow) revokeWindow(ctx context.Context, reason WindowClo
 	w.mu.Lock()
 	defer w.endSessionsOf(ctx, w.state.generation)
 	if !w.state.open() {
+		w.state.reopenFor = 0
 		w.mu.Unlock()
 		// The wire-layer WindowNotOpenError check (Matter §11.19.8.3 Step 2)
 		// is cluster/core/administrator_commissioning.go's, so a revoke
@@ -875,9 +917,13 @@ func (w *CommissioningWindow) EndCommissioning() {
 
 // CloseFor closes the open window as [CommissioningWindow.EndCommissioning]
 // does — neither PASE sessions nor the fail-safe are touched — and records
-// reason as why it closed ([WindowState].CloseReason). No-op when no window
-// is open.
+// reason as why it closed ([WindowState].CloseReason). With no window open it
+// changes nothing but this: a window of the node that failed attempts closed
+// does not come back by itself any more.
 func (w *CommissioningWindow) CloseFor(reason WindowCloseReason) {
+	w.mu.Lock()
+	w.state.reopenFor = 0 // an open window has none
+	w.mu.Unlock()
 	w.closeIf(reason, func(windowState) bool { return true })
 }
 

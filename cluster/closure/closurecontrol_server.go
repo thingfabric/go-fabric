@@ -45,6 +45,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/moved"
+	"thingfabric.dev/go-fabric/internal/opqueue"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -163,9 +164,9 @@ type ControlServer struct {
 	// op serialises the commands — MoveTo, Stop, Calibrate — from their
 	// gate to their record, as WindowCovering's queue does, so two cannot
 	// pass the MainState gate together and drive the mover at once. The
-	// host's setters never take it. A one-slot channel, so that a waiter is
-	// durably blocked for a testing/synctest bubble.
-	op chan struct{}
+	// host's setters never take it. A command that waits gives up when its
+	// request ends, so none moves the closure after that.
+	op opqueue.Queue
 
 	// mu guards currentPosition, currentLatch, currentSpeed, errorList,
 	// mainState, secureState, targetPosition, targetLatch and targetSpeed.
@@ -249,7 +250,6 @@ func NewControl(cfg ControlConfig) (*ControlServer, error) {
 	// conformance a served selection can break, and specserver.New refuses it.
 	s := &ControlServer{
 		profile: cfg.Version,
-		op:      make(chan struct{}, 1),
 		mover:   cfg.Mover,
 		// SetupRequired, not Stopped: the drive has reported nothing yet,
 		// and Stopped is a claim about a device we have not heard from.
@@ -386,8 +386,10 @@ func (s *ControlServer) invoke(ctx context.Context, cmdID datatype.CommandID, fi
 		}
 		return specserver.InvokeHeld(ctx, &s.held, closuredef.CmdMoveTo, closuredef.MoveToRequest(req))
 	}
-	s.op <- struct{}{}
-	defer func() { <-s.op }()
+	if err := s.op.LockContext(ctx); err != nil {
+		return nil, fmt.Errorf("closure: the command waits for another one: %w", err)
+	}
+	defer s.op.Unlock()
 	// [specserver.InvokeHeld] hands over an accepted command only: MoveTo,
 	// Calibrate with CL, and Stop, whose "!IS" conformance withdraws it
 	// with the Instantaneous feature (the instance answers that

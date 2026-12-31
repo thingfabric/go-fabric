@@ -123,7 +123,7 @@ jobs:
           go-version-file: go.mod
           cache: true
       - name: go test (windows)
-        run: go test -count=1 ./transport/... ./internal/portbind/ ./mdns/... ./bridge/ ./fabrictest/...
+        run: go test -count=1 ./transport/... ./internal/portbind/ ./internal/udperr/ ./mdns/... ./bridge/ ./fabrictest/...
 
   apidiff:
     name: apidiff

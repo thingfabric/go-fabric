@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -538,7 +539,8 @@ func (d *DiagnosticLogs) initializeTransfer(ctx, tctx context.Context, end func(
 	// The transfer's goroutine ends in end, which MatterClose waits for.
 	run := func() {
 		go func() {
-			_, err := transfer.Run(tctx)
+			err := errors.New("core: DiagnosticLogs: the transfer panicked")
+			observe.Contain(d.logger, "diaglogs.bdx.panic", "transfer", func() { _, err = transfer.Run(tctx) })
 			_ = ex.Close() // BDXDiagnosticLogsProvider.cpp:271-278, Reset
 			session.EndLogCollection(context.WithoutCancel(tctx), err)
 			if err != nil {

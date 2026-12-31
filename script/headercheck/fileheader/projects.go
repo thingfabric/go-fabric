@@ -135,8 +135,9 @@ func (p *ports) find(sentence string) string {
 }
 
 var (
-	// repository is a link to one.
-	repository = regexp.MustCompile(`(?i)\b(?:github\.com|gitlab\.com|raw\.githubusercontent\.com|codeberg\.org|bitbucket\.org)/([\w-][\w.-]*/[\w-][\w.-]*)`)
+	// repository is a link to one, anywhere in a text. The host is the whole
+	// one: docs.github.com has pages, not repositories.
+	repository = regexp.MustCompile(`(?i)(?:^|[^\w.-])(?:www\.)?(?:github\.com|gitlab\.com|raw\.githubusercontent\.com|codeberg\.org|bitbucket\.org)/([\w-][\w.-]*/[\w-][\w.-]*)`)
 	// foreignFile is a statement of a port of a file of a language no source
 	// but a listed one has.
 	foreignFile = regexp.MustCompile(`(?i)\b` + takenOver + manner + ` (?:of|from|after) (?:the )?[\w./-]*\w\.(?:c|cc|py|rs|java|kt|cs|swift|lua)\b`)

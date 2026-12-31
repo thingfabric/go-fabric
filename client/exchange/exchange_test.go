@@ -689,6 +689,66 @@ func TestExchangeCapEvictsLeastRecentlyActive(t *testing.T) {
 	})
 }
 
+// TestExchangeCapHoldsForPeerOpenedExchanges: the exchanges a peer opens and
+// whose answers it never acknowledges are bounded as the ones this node
+// opens. The one over the bound loses its pending send, so its handler ends
+// and it leaves the table; the most recent ones stay.
+func TestExchangeCapHoldsForPeerOpenedExchanges(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		const opened = 5 * MaxConcurrentExchangesPerSession
+		m, _, clk := newTestManager(t, Config{Version: versiontest.Profile()})
+		s, p := newSecurePair(t, m, 12, false)
+		var running atomic.Int64
+		m.SetProtocolHandler(im.InteractionModelProtocolID, func(x *Exchange, _ *Message) {
+			running.Add(1)
+			defer running.Add(-1)
+			_ = x.Send(context.Background(), im.OpcodeStatusResponse, nil, SendOptions{})
+		})
+		for i := range opened {
+			p.send(t, s.ID(), peerOpens(datatype.ExchangeID(0x100+i), im.InteractionModelProtocolID, im.OpcodeReportData, true), nil)
+			synctest.Wait()
+			clk.Advance(time.Millisecond)
+		}
+		live := s.liveExchanges()
+		if len(live) != MaxConcurrentExchangesPerSession {
+			t.Errorf("%d live exchanges, want %d", len(live), MaxConcurrentExchangesPerSession)
+		}
+		if n := running.Load(); n != MaxConcurrentExchangesPerSession {
+			t.Errorf("%d handlers run, want %d", n, MaxConcurrentExchangesPerSession)
+		}
+		for _, x := range live {
+			if x.ID() < 0x100+opened-MaxConcurrentExchangesPerSession {
+				t.Errorf("exchange %#x is open, want the most recent ones only", x.ID())
+			}
+		}
+	})
+}
+
+// TestExchangeCapCountsAClosingResponder: an exchange the peer opened whose
+// handler is done, and that still waits for the acknowledgement of its last
+// message, holds its place until the bound needs it.
+func TestExchangeCapCountsAClosingResponder(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		m, _, clk := newTestManager(t, Config{Version: versiontest.Profile()})
+		s, p := newSecurePair(t, m, 13, false)
+		m.SetProtocolHandler(im.InteractionModelProtocolID, func(x *Exchange, _ *Message) {
+			ended := make(chan struct{})
+			close(ended)
+			_ = x.Send(context.Background(), im.OpcodeStatusResponse, nil, SendOptions{AckWaitAbort: ended})
+		})
+		for i := range 2 * MaxConcurrentExchangesPerSession {
+			p.send(t, s.ID(), peerOpens(datatype.ExchangeID(0x100+i), im.InteractionModelProtocolID, im.OpcodeReportData, true), nil)
+			synctest.Wait()
+			clk.Advance(time.Millisecond)
+		}
+		if n := len(s.liveExchanges()); n != MaxConcurrentExchangesPerSession {
+			t.Errorf("%d live exchanges, want %d", n, MaxConcurrentExchangesPerSession)
+		}
+	})
+}
+
 // TestSecureSessionRoundTrip: a secure exchange encrypts under the peer's
 // session id, decrypts the reply, and a duplicate is acked once.
 func TestSecureSessionRoundTrip(t *testing.T) {

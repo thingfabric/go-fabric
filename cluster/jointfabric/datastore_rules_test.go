@@ -177,8 +177,8 @@ func TestAdminAndNodeCommandStatuses(t *testing.T) {
 }
 
 // TestDatastoreCapacities: a full table refuses with FAILURE
-// (CHIP_ERROR_NO_MEMORY; JointFabricDatastore.cpp:380, :1826, :2388,
-// :2648, :3165).
+// (CHIP_ERROR_NO_MEMORY; JointFabricDatastore.cpp:380, :1826, AddAdmin). Bindings are
+// bounded per node, not in all as connectedhomeip's are (:2648, AddBindingToEndpointForNode).
 func TestDatastoreCapacities(t *testing.T) {
 	ctx := t.Context()
 	d := newStore(t, newTrackingSync())
@@ -195,11 +195,11 @@ func TestDatastoreCapacities(t *testing.T) {
 		t.Errorf("admin %d: %v", MaxAdminNodes+1, err)
 	}
 	d.addEndpointEntry(ctx, 1, 1, "e")
-	for i := range MaxGroups {
+	for i := range maxBindingsPerNode {
 		mustOK(t, d.AddBindingToEndpointForNode(ctx, 1, 1, dsdef.DatastoreBindingTargetStruct{Group: new(datatype.GroupID(i + 1))}))
 	}
-	if err := d.AddBindingToEndpointForNode(ctx, 1, 1, dsdef.DatastoreBindingTargetStruct{Group: ptr[datatype.GroupID](0xFF)}); !errors.Is(err, ErrNoMemory) {
-		t.Errorf("binding %d: %v", MaxGroups+1, err)
+	if err := d.AddBindingToEndpointForNode(ctx, 1, 1, dsdef.DatastoreBindingTargetStruct{Group: ptr[datatype.GroupID](0xFFF)}); !errors.Is(err, ErrNoMemory) {
+		t.Errorf("binding %d: %v", maxBindingsPerNode+1, err)
 	}
 	if err := d.SetFriendlyName(ctx, string(make([]byte, MaxFriendlyNameSize))); !errors.Is(err, ErrInvalidArgument) { // JointFabricDatastore.h:507-510
 		t.Errorf("a 32-byte friendly name: %v", err)

@@ -118,7 +118,7 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 	aclLister := b.aclLister
 	auxACL := b.auxACL
 	b.mu.RUnlock()
-	dispatcher.SetACLLister(pinnableACL(aclLister))
+	dispatcher.SetACLLister(aclLister)
 	dispatcher.SetAuxiliaryACL(auxACL)
 	// The response check after each server judges a cluster/core server's
 	// hand-written response as the InvokeResponse carries it: through the
@@ -157,7 +157,9 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 		//
 		// ClusterServers resolves all three cases: the published set on
 		// the root / aggregator, the materialised set everywhere else.
-		for _, srv := range endpoint.ClusterServers(ep) {
+		servers := endpoint.ClusterServers(ep)
+		b.wiring.noteEventAccess(ep.ID, servers...)
+		for _, srv := range servers {
 			recv, ok := srv.(contract.EventReceiver)
 			if !ok {
 				continue
@@ -207,7 +209,7 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 	// The sources once more, under the lock of the swap: an Attach… that
 	// ran since they were read above applied to the dispatcher this one
 	// replaces.
-	dispatcher.SetACLLister(pinnableACL(b.aclLister))
+	dispatcher.SetACLLister(b.aclLister)
 	dispatcher.SetAuxiliaryACL(b.auxACL)
 	// The cluster spans go to the bridge's tracer; an AttachTracer after
 	// this swap reaches the dispatcher through [Bridge.propagateTracer].
@@ -513,6 +515,7 @@ func (b *Bridge) AttachRootClusters(servers []contract.ClusterServer) error {
 		previousAdminEntry()
 	}
 	b.wireDeviceLoad(cp)
+	b.wiring.noteEventAccess(0, cp...)
 	b.mu.Lock()
 	b.rootClusters = cp
 	setPartsListProvider(cp, b.rootPartsList)
@@ -623,6 +626,11 @@ func (b *Bridge) AttachAggregatorClusters(servers []contract.ClusterServer) erro
 	cp := append([]contract.ClusterServer(nil), servers...)
 	if err := endpoint.CheckRequirementPrivileges(cp); err != nil {
 		return fmt.Errorf("bridge: AttachAggregatorClusters: %w", err)
+	}
+	if topology := b.Topology(); topology != nil { // else the assembly notes them
+		if agg := topology.Aggregator(); agg != nil {
+			b.wiring.noteEventAccess(agg.ID, cp...)
+		}
 	}
 	b.mu.Lock()
 	b.aggregatorClusters = cp
@@ -748,6 +756,7 @@ func (b *Bridge) reconcileServer(ctx context.Context, r reconciledServer, id uin
 	// The emitter and the endpoint first: a server that stores a value
 	// when it starts — a sourced BooleanState or OccupancySensing taking
 	// its source's reading — emits that change's event.
+	b.wiring.noteEventAccess(datatype.EndpointNumber(id), srv)
 	if receives {
 		recv.SetMatterEventEmitter(b)
 		if e, ok := srv.(matterEndpointReceiver); ok && lives {

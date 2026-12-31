@@ -16,6 +16,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/dclseam"
 	"thingfabric.dev/go-fabric/internal/observe"
 )
 
@@ -23,6 +24,10 @@ import (
 // (packages/protocol/src/dcl/DclVendorInfoService.ts:41-48 at 2fc8945be):
 // the ledger's vendor record normalised, an unset preferred name or
 // landing page "" (#normalizeDclVendor, :391-403).
+//
+// Every text is the vendor's own, as it wrote it into the ledger, and
+// VendorLandingPageURL is an http:// or https:// URL or "": the service clears
+// any other, one without a scheme included.
 type VendorInfo struct {
 	VendorID             datatype.VendorID `json:"vendorId"`
 	VendorName           string            `json:"vendorName"`
@@ -37,6 +42,11 @@ type VendorInfo struct {
 // ledger with its bitmaps kept as the ledger states them (matter.js decodes
 // them into flag objects) and the maintenance URL under its ProductInfo
 // name. An unset URL is "", an unset revision 0.
+//
+// Every text is the vendor's own, as it wrote it into the ledger: a host shows
+// it as text. Every URL is an http:// or https:// URL or "": the service clears
+// any other, one without a scheme included. Where such a URL leads is the
+// vendor's choice.
 type ProductInfo struct {
 	DeviceTypeID                               datatype.DeviceTypeID
 	ProductName                                string
@@ -308,7 +318,7 @@ func (s *VendorInfoService) fetchVendors(ctx context.Context) (int, error) {
 	for _, v := range vendors {
 		info := VendorInfo{
 			VendorID: v.VendorID, VendorName: v.VendorName, CompanyLegalName: v.CompanyLegalName,
-			CompanyPreferredName: v.CompanyPreferredName, VendorLandingPageURL: v.VendorLandingPageURL, Creator: v.Creator,
+			CompanyPreferredName: v.CompanyPreferredName, VendorLandingPageURL: dclseam.WebURL(v.VendorLandingPageURL), Creator: v.Creator,
 		}
 		s.index[info.VendorID] = info
 		stored = append(stored, info)
@@ -340,15 +350,15 @@ func (s *VendorInfoService) ProductInfoFor(ctx context.Context, vid datatype.Ven
 	return ProductInfo{
 		DeviceTypeID: m.DeviceTypeID, ProductName: m.ProductName, ProductLabel: m.ProductLabel, PartNumber: m.PartNumber,
 		DiscoveryCapabilities: m.DiscoveryCapabilitiesBitmask, CommissioningFlow: m.CommissioningCustomFlow,
-		CommissioningCustomFlowURL:                 m.CommissioningCustomFlowURL,
+		CommissioningCustomFlowURL:                 dclseam.WebURL(m.CommissioningCustomFlowURL),
 		CommissioningModeInitialStepsHint:          m.CommissioningModeInitialStepsHint,
 		CommissioningModeInitialStepsInstruction:   m.CommissioningModeInitialStepsInstruction,
 		CommissioningModeSecondaryStepsHint:        m.CommissioningModeSecondaryStepsHint,
 		CommissioningModeSecondaryStepsInstruction: m.CommissioningModeSecondaryStepsInstruction,
-		CommissioningFallbackURL:                   m.CommissioningFallbackURL, UserManualURL: m.UserManualURL, SupportURL: m.SupportURL,
-		ProductURL: m.ProductURL, LSFURL: m.LSFURL, LSFRevision: m.LSFRevision,
-		EnhancedSetupFlowOptions: m.EnhancedSetupFlowOptions, EnhancedSetupFlowTCURL: m.EnhancedSetupFlowTCURL,
-		EnhancedSetupFlowTCRevision: m.EnhancedSetupFlowTCRevision, EnhancedSetupFlowMaintenanceURL: m.MaintenanceURL,
+		CommissioningFallbackURL:                   dclseam.WebURL(m.CommissioningFallbackURL), UserManualURL: dclseam.WebURL(m.UserManualURL), SupportURL: dclseam.WebURL(m.SupportURL),
+		ProductURL: dclseam.WebURL(m.ProductURL), LSFURL: dclseam.WebURL(m.LSFURL), LSFRevision: m.LSFRevision,
+		EnhancedSetupFlowOptions: m.EnhancedSetupFlowOptions, EnhancedSetupFlowTCURL: dclseam.WebURL(m.EnhancedSetupFlowTCURL),
+		EnhancedSetupFlowTCRevision: m.EnhancedSetupFlowTCRevision, EnhancedSetupFlowMaintenanceURL: dclseam.WebURL(m.MaintenanceURL),
 	}, true, nil
 }
 
@@ -368,6 +378,7 @@ func (s *VendorInfoService) loadVendors(ctx context.Context) error {
 		return nil
 	}
 	for _, v := range stored {
+		v.VendorLandingPageURL = dclseam.WebURL(v.VendorLandingPageURL)
 		s.index[v.VendorID] = v
 	}
 	s.log.Info("matter.controller.dcl.vendor_info.loaded", slog.Int("vendors", len(s.index)))
@@ -386,10 +397,12 @@ func (s *VendorInfoService) consumeSeed(ctx context.Context, seed VendorSeed) er
 		return nil
 	}
 	s.index = map[datatype.VendorID]VendorInfo{}
-	for _, v := range seed.Vendors {
-		s.index[v.VendorID] = v
+	vendors := slices.Clone(seed.Vendors)
+	for i := range vendors {
+		vendors[i].VendorLandingPageURL = dclseam.WebURL(vendors[i].VendorLandingPageURL)
+		s.index[vendors[i].VendorID] = vendors[i]
 	}
-	if err := s.save(ctx, seed.Vendors); err != nil {
+	if err := s.save(ctx, vendors); err != nil {
 		return err
 	}
 	s.log.Info("matter.controller.dcl.vendor_info.seeded", slog.Int("vendors", len(seed.Vendors)), slog.String("built_at", seed.BuiltAt))

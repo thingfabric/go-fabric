@@ -142,7 +142,8 @@ func (b *Bridge) ReestablishFormerSubscriptions(ctx context.Context) Reestablish
 	)
 	for _, k := range order {
 		wg.Go(func() {
-			ids := b.reestablishPeer(ctx, k, byPeer[k], block)
+			var ids []uint32
+			b.contain("subscription_reestablish", func() { ids = b.reestablishPeer(ctx, k, byPeer[k], block) })
 			mu.Lock()
 			done = append(done, ids...)
 			mu.Unlock()
@@ -295,7 +296,15 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 		_ = m.Release(sub.ID)
 		return fmt.Errorf("bridge: the session of former subscription %d ended while it was re-established", sub.ID)
 	}
-	readCtx := withReadAuthority(contract.WithSubject(ctx, subject), dispatcher)
+	// The read lives as long as the bridge, the session and the
+	// subscription, not as long as ctx ([Bridge.sendPrimingReport]).
+	readCtx, run := b.beginRead(context.WithoutCancel(ctx), subject, target.sessionID)
+	defer run.end()
+	run.endsWith(b.handlerContext()) //nolint:contextcheck // an end of the read beside its ctx
+	if st := reportStateOf(sub); st != nil {
+		run.endsWith(st.life) //nolint:contextcheck // an end of the read beside its ctx
+	}
+	readCtx = withReadAuthority(readCtx, dispatcher)
 	primingReq := im.SubscribeRequest{
 		MinIntervalFloor:   rec.MinIntervalFloor,
 		MaxIntervalCeiling: rec.MaxIntervalCeiling,
@@ -324,7 +333,7 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 		}
 	}
 	limits := b.chunkLimitsFor(target.src, target.sessionID)
-	chunker := newReportChunker(b.logger, im.ReportData{HasSubscription: true, SubscriptionID: sub.ID}, limits.budget, limits.hardCap, attributes.next, events)
+	chunker := newReportChunker(b.logger, im.ReportData{HasSubscription: true, SubscriptionID: sub.ID}, limits.budget, limits.hardCap, attributes.next, events).ForRead(readCtx, run.pass)
 	if err := b.sendPrimingReport(reportSend{subTarget: target, exchangeID: b.nextOutboundExchangeID()}, chunker); err != nil {
 		_ = m.Release(sub.ID)
 		return err
@@ -372,10 +381,10 @@ func (b *Bridge) sendPrimingReport(target reportSend, chunker *reportChunker) er
 		done: b.handlerContext().Done(),
 	}
 	first, have, err := chunker.Next()
-	if err != nil || !have {
-		return err
+	n := 0
+	if err == nil && have {
+		n, err = b.streamChunks(leg, first, chunker)
 	}
-	n, err := b.streamChunks(leg, first, chunker)
 	var rejected *chunkRejectedError
 	switch {
 	case errors.As(err, &rejected):

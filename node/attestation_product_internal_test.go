@@ -66,7 +66,7 @@ func TestAttestationProviderChainMustMatchTheProduct(t *testing.T) {
 			chain := productChain(t, tc.pid)
 			cfg.Attestation = AttestationProvider(func(context.Context) (*attestation.Chain, []byte, error) { return chain, nil, nil })
 			var opcreds mattercore.OpcredsConfig
-			if err := withAttestation(&cfg, &opcreds); err != nil {
+			if err := withAttestation(t.Context(), &cfg, &opcreds); err != nil {
 				t.Fatal(err)
 			}
 			m, err := opcreds.AttestationProvider(t.Context())

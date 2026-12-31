@@ -48,16 +48,19 @@ func attestationKinds(err error) []diagreport.ErrorKind {
 }
 
 // attestationMaterial is the startup body's statement of the material a
-// config attests with.
+// config attests with, after resolveAttestation: what
+// attestationMaterialOf serves of it.
 func attestationMaterial(cfg *Config, blocked error) string {
-	switch {
-	case blocked != nil:
+	if blocked != nil {
 		return diagreport.AttestationInvalid
-	case cfg.Attestation == nil:
-		return diagreport.AttestationTestChain
-	default:
-		return diagreport.AttestationConfigured
 	}
+	if _, ok := cfg.Attestation.(AttestationProvider); ok {
+		return diagreport.AttestationFromProvider
+	}
+	if m, _ := cfg.Attestation.(AttestationMaterial); len(testMaterialFor(m.Chain, m.CertificationDeclaration)) > 0 {
+		return diagreport.AttestationTestChain
+	}
+	return diagreport.AttestationConfigured
 }
 
 // newStartRecorder starts the record of a start on the node's clock.

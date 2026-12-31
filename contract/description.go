@@ -115,6 +115,19 @@ type ClusterDescription struct {
 	// states. The scope applies whatever [ClusterServer.MatterRead] returns.
 	FabricScopes map[datatype.AttributeID]FabricScope
 
+	// EventAccess raises the access an event of the server needs above the
+	// data model's: a privilege above View, and whether the event is
+	// fabric-sensitive. An entry can only raise: an event the model holds
+	// keeps its access as the floor, one it does not hold takes its cluster's
+	// (View for a cluster outside the model). The bridge takes the map when it
+	// installs the server and puts an event's entry on its record as the event
+	// is emitted; it does not ask the server then. A privilege that is stated
+	// and no requirement level refuses the assembly, as in the maps above.
+	// Mirrors matter.js, which reads a served event at the limits its own
+	// cluster states (packages/protocol/src/action/server/EventReadResponse.ts:168-187, #addConcrete
+	// at 2fc8945be).
+	EventAccess map[datatype.EventID]EventAccess
+
 	// ReadAccess, when set, admits a request's read of an attribute only
 	// under a condition of the server's own, beyond the access control list
 	// — a datastore whose content is one fabric's, say. The dispatcher asks

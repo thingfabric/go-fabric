@@ -190,7 +190,8 @@ func applyPipeLine(ctx context.Context, f *fleet, line string, logger *slog.Logg
 	}
 	var cmd pipeCommand
 	if err := json.Unmarshal([]byte(line), &cmd); err != nil {
-		logger.Warn("apppipe.error", slog.String("line", line), slog.Any("err", err))
+		// The line is not logged: it may hold a setup code.
+		logger.Warn("apppipe.error", slog.Int("bytes", len(line)), slog.Any("err", err))
 		return
 	}
 	if err := f.applyPipeCommand(ctx, cmd); err != nil {

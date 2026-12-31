@@ -28,7 +28,7 @@ func TestAttachCaseHandlerProviderWiresTheEvictionObserver(t *testing.T) {
 	}
 	evict := func(b *Bridge, p *PerExchangeCaseProvider) (recordKept bool) {
 		b.mu.Lock()
-		b.sc.putRecord(key, sigma1Record{hash: [32]byte{0x51}})
+		b.sc.putRecord(key, sigma1Record{mark: markOfHash([32]byte{0x51})})
 		b.mu.Unlock()
 		_ = p.Resolve(key)
 		p.Forget(key)

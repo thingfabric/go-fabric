@@ -11,6 +11,7 @@ import (
 	"strconv"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/dclseam"
 )
 
 // The ledger's records, in the wire form of DclRestApiTypes.ts at 2fc8945be:
@@ -124,9 +125,11 @@ type SoftwareVersion struct {
 	// MaxApplicableSoftwareVersion is math.MaxUint32 when the record
 	// states no maximum (unbounded).
 	MaxApplicableSoftwareVersion uint32
-	ReleaseNotesURL              string
-	SpecificationVersion         uint32
-	SchemaVersion                int
+	// ReleaseNotesURL is an http:// or https:// URL or "": any other the
+	// record states is cleared.
+	ReleaseNotesURL      string
+	SpecificationVersion uint32
+	SchemaVersion        int
 }
 
 // rawSoftwareVersion is DclDeviceSoftwareVersionModelRaw
@@ -175,7 +178,7 @@ func (r rawSoftwareVersion) mapped() SoftwareVersion {
 		SoftwareVersionValid: r.SoftwareVersionValid, OTAURL: r.OTAURL, OTAFileSize: size,
 		OTAChecksum: r.OTAChecksum, OTAChecksumType: r.OTAChecksumType,
 		MinApplicableSoftwareVersion: r.MinApplicableSoftwareVersion, MaxApplicableSoftwareVersion: maxApplicable,
-		ReleaseNotesURL: r.ReleaseNotesURL, SpecificationVersion: r.SpecificationVersion, SchemaVersion: r.SchemaVersion,
+		ReleaseNotesURL: dclseam.WebURL(r.ReleaseNotesURL), SpecificationVersion: r.SpecificationVersion, SchemaVersion: r.SchemaVersion,
 	}
 }
 

@@ -64,6 +64,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/diagrecord"
 	"thingfabric.dev/go-fabric/internal/metriclabel"
 	"thingfabric.dev/go-fabric/internal/netiface"
+	"thingfabric.dev/go-fabric/internal/sealseam"
 	"thingfabric.dev/go-fabric/internal/tracing"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
@@ -256,7 +257,12 @@ type Config struct {
 	// (controller/ca/keyfile), an HSM or a KMS (ca.Config.RootSigner). A
 	// new CA issues its root certificate for it; a stored CA must have
 	// been made under it, and a stored root private key is then dropped
-	// from the database. nil keeps the root key in the database.
+	// from the database: New rewrites the record without it and scrubs the
+	// file of its former bytes (store.Scrub), with or without a Sealer. A
+	// scrub that does not finish (a reader holding the -wal, a full disk)
+	// does not fail New: it stays owed (store.Store.ScrubOwed), is logged,
+	// and the next New runs it. A copy of the database made before still
+	// holds the key. nil keeps the root key in the database.
 	// matter.js has no such seam: its CertificateAuthority keeps the key
 	// pair in its storage (packages/protocol/src/certificate/
 	// CertificateAuthority.ts:53, :169 at 2fc8945be).
@@ -656,7 +662,7 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 		return nil, err
 	}
 	keep := ca.SettingStore{Settings: c.st} // "controller.ca" and "controller.ca.fabric"
-	if c.authority, err = ca.New(ctx, ca.Config{Store: keep, Clock: clk, RootSigner: cfg.CAKey, IntermediateCA: cfg.IntermediateCA}); err != nil {
+	if err := c.openAuthority(ctx, cfg, keep); err != nil {
 		return nil, err
 	}
 	fcfg := commissioner.FabricConfig{
@@ -870,6 +876,59 @@ func (c *Controller) closeOTA(ctx context.Context) {
 	}
 	c.otaHandoffs.close(ctx)
 	m.Close()
+}
+
+// openAuthority loads or creates the certificate authority, and leaves
+// the former bytes of a root private key that cfg.CAKey keeps now in none of
+// the database's files. A sealed store ran the scrub it owed when it
+// opened (openStores); one without a sealer runs it here.
+func (c *Controller) openAuthority(ctx context.Context, cfg Config, keep ca.SettingStore) error {
+	leaves, err := c.oweRootKeyScrub(ctx, cfg, keep)
+	if err != nil {
+		return err
+	}
+	c.authority, err = ca.New(ctx, ca.Config{Store: keep, Clock: c.clock, RootSigner: cfg.CAKey, IntermediateCA: cfg.IntermediateCA})
+	if err != nil {
+		return err
+	}
+	if leaves || cfg.Sealer == nil {
+		c.settleScrub(ctx)
+	}
+	return nil
+}
+
+// oweRootKeyScrub records that the database owes a scrub when ca.New is about
+// to take the stored root private key out of the CA's record, because
+// cfg.CAKey keeps it now: the record is rewritten without the key, and its
+// former bytes stay in the file's free pages, its -wal or a kept -journal
+// until settleScrub. Recorded before the write, so a process that ends
+// between the two still owes it; one recorded for a ca.New that then fails
+// costs the next start a scrub. ca itself knows a settings port and no
+// file, so the scrub is the controller's.
+func (c *Controller) oweRootKeyScrub(ctx context.Context, cfg Config, keep ca.SettingStore) (leaves bool, err error) {
+	if cfg.CAKey == nil {
+		return false, nil
+	}
+	stored, found, err := keep.Load(ctx)
+	if err != nil {
+		return false, err
+	}
+	if !found || stored.RootKeyPair == nil || len(stored.RootKeyPair.PrivateKey) == 0 {
+		return false, nil
+	}
+	return true, sealseam.StoreOweScrub(ctx, c.db)
+}
+
+// settleScrub runs the scrub the database owes, if any. One that does not
+// finish — a reader holding the -wal, a full disk — does not keep the
+// controller down: it stays owed, is logged, and the next New runs it, with
+// or without a sealer.
+func (c *Controller) settleScrub(ctx context.Context) {
+	if owed, err := sealseam.StoreSettleScrub(ctx, c.db); owed || err != nil {
+		c.log.WarnContext(ctx, "matter.store.seal_scrub_owed",
+			slog.String("detail", "the former bytes of a secret that left the database may remain in its file until a later start scrubs it"),
+			slog.Any("err", err))
+	}
 }
 
 // openStores builds the controller's store and node registry on cfg.DB,
@@ -1449,7 +1508,8 @@ type PairOptions struct {
 	Progress func(ctx context.Context, step PairingStep)
 	// NodeID is the operational node id the commissioning assigns the
 	// device (commissioner.Options.NodeID); 0 draws a random one no peer
-	// of the fabric has. Any other id outside the operational range
+	// of the fabric has. A peer's id, and the controller's own, is
+	// [commissioner.ErrNodeIDConflict]. Any other id outside the operational range
 	// ([datatype.NodeID.IsOperational]) is [ErrConfiguration] before
 	// anything is sent.
 	NodeID datatype.NodeID

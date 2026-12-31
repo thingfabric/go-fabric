@@ -25,7 +25,7 @@
 | Started | 2026-12-14T10:00:00Z |
 | Duration | 30.5s |
 | Kind | pairing |
-| Input | pair, qr code, discriminator 3840, VID/PID 0xFFF1/0x8000, transport search, network wifi ssid-7b880e74 |
+| Input | pair, qr code, VID/PID 0xFFF1/0x8000, transport search, network wifi ssid-7b880e74 |
 | Error | commissioner: none of the device's addresses completed PASE |
 
 ### Steps
@@ -39,7 +39,7 @@
 
 Searched: true, 800 ms, 1 candidate(s).
 
-- ip `instance-5dd45905` D=3840 CM=1 link-local-267803e1 (link-local) → failed
+- ip `instance-5dd45905` D=- CM=1 link-local-267803e1 (link-local) → failed
 
 ### Fabrics
 

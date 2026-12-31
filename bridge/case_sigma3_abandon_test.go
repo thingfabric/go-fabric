@@ -29,7 +29,7 @@ func TestSigma3TheHandlerDidNotTakeKeepsTheTrackedReport(t *testing.T) {
 		b.AttachCaseHandlerProvider(caseHandlerFunc(func(HandshakeKey) CaseHandler { return a }))
 		const exchange = uint16(9)
 		key := scKey(datatype.ExchangeID(exchange))
-		hash := sha256.Sum256([]byte("Sigma1"))
+		hash := markOfHash(sha256.Sum256([]byte("Sigma1")))
 		b.markSigma1Replied(key, hash)
 		b.outboundReliable.trackUnsecured(77, key, []byte{0x01}, loopbackSrc(), time.Now(), nil)
 

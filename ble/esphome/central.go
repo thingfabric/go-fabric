@@ -110,10 +110,8 @@ type Central struct {
 	// setMu before a proxy's mu, never after.
 	setMu   sync.Mutex
 	proxies []*proxy
-	// skipped are the discovered devices refused for good, by instance
-	// name, with the config_hash they were refused at: they are dialled
-	// again only when their configuration changes.
-	skipped map[string]string
+	// skipped are the discovered devices refused, by instance name.
+	skipped map[string]refusal
 	// aliases are the discovered names whose connection stated the MAC of
 	// a device the set holds, by instance name: not dialled again, and
 	// taking no room, while that device stays in the set at an unchanged
@@ -171,7 +169,7 @@ func NewCentral(ctx context.Context, proxies []Proxy, opts Options) (*Central, e
 		return nil, err
 	}
 	opts.normalize()
-	c := &Central{opts: opts, log: opts.Logger, clk: opts.Clock, sightings: map[uint64]map[*proxy]sighting{}, holds: map[uint64]*addrHold{}, skipped: map[string]string{}, aliases: map[string]alias{}, capped: map[string]bool{}}
+	c := &Central{opts: opts, log: opts.Logger, clk: opts.Clock, sightings: map[uint64]map[*proxy]sighting{}, holds: map[uint64]*addrHold{}, skipped: map[string]refusal{}, aliases: map[string]alias{}, capped: map[string]bool{}}
 	c.ctx, c.cancel = context.WithCancel(context.Background())
 	if opts.Discover != nil {
 		d, err := opts.Discover.normalized()

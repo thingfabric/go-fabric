@@ -16,21 +16,21 @@ import "time"
 type Reachability struct {
 	// Trigger is why the report was cut: [TriggerOnDemand],
 	// [TriggerOffline] or [TriggerFabricRemoved].
-	Trigger string `json:"trigger"`
+	Trigger string `json:"trigger" public:"keep"`
 	// FabricIndex is the fabric the report concerns: on the device side
 	// the fabric itself, on the controller the controller's fabric the
 	// node was commissioned into.
-	FabricIndex uint8 `json:"fabric_index,omitempty"`
+	FabricIndex uint8 `json:"fabric_index,omitempty" public:"keep"`
 	// NodeID is, on the device side, this node's operational node id on
 	// the fabric; on the controller the peer's (16 hex digits). The public
 	// variant hashes it.
-	NodeID string `json:"node_id,omitempty"`
+	NodeID string `json:"node_id,omitempty" public:"node"`
 	// Node is the controller's local id of the peer, "" on the device side.
-	Node string `json:"node,omitempty"`
+	Node string `json:"node,omitempty" public:"keep"`
 	// Instance is the operational DNS-SD instance name
 	// (<compressed fabric id>-<node id>); the public variant hashes it as
 	// a whole.
-	Instance string `json:"instance,omitempty"`
+	Instance string `json:"instance,omitempty" public:"instance"`
 	// FabricPresent reports, on the device side, that the fabric is in
 	// this node's fabric table when the report is cut.
 	FabricPresent bool `json:"fabric_present,omitempty"`
@@ -42,7 +42,7 @@ type Reachability struct {
 	// State is the controller's connection state of the node at the cut
 	// ("connected", "reconnecting", "waiting-for-discovery",
 	// "disconnected"), "" on the device side.
-	State string `json:"state,omitempty"`
+	State string `json:"state,omitempty" public:"keep"`
 	// ICD is the controller's view of an intermittently connected peer:
 	// nil for a peer that is none.
 	ICD *ReachICD `json:"icd,omitempty"`
@@ -95,19 +95,19 @@ type ReachICD struct {
 // negotiated intervals, when its last report was acknowledged, and its
 // end with the reason.
 type ReachSubscription struct {
-	ID uint32 `json:"id"`
+	ID uint32 `json:"id" public:"keep"`
 	// Peer is the subscriber's (device side) or the publisher's
 	// (controller) node id; the public variant hashes it.
-	Peer string `json:"peer,omitempty"`
+	Peer string `json:"peer,omitempty" public:"node"`
 	// Session is the secure session it reported on last.
-	Session uint16 `json:"session,omitempty"`
+	Session uint16 `json:"session,omitempty" public:"keep"`
 	// MinIntervalS is the floor, MaxIntervalS the granted maximum
 	// interval and RequestedMaxS the subscriber's ceiling, in seconds.
-	MinIntervalS  uint16 `json:"min_interval_s"`
-	MaxIntervalS  uint16 `json:"max_interval_s"`
-	RequestedMaxS uint16 `json:"requested_max_s,omitempty"`
+	MinIntervalS  uint16 `json:"min_interval_s" public:"keep"`
+	MaxIntervalS  uint16 `json:"max_interval_s" public:"keep"`
+	RequestedMaxS uint16 `json:"requested_max_s,omitempty" public:"keep"`
 	// SendIntervalMS is how often the publisher reports without a change.
-	SendIntervalMS int64     `json:"send_interval_ms,omitempty"`
+	SendIntervalMS int64     `json:"send_interval_ms,omitempty" public:"keep"`
 	Established    time.Time `json:"established"`
 	// LastReport is when a report of it was last acknowledged (device
 	// side) or received (controller); zero for none yet. With a 60-minute
@@ -117,10 +117,10 @@ type ReachSubscription struct {
 	Ended      time.Time `json:"ended,omitzero"`
 	// EndReason is why it ended: one of the [EndReportUnacknowledged] …
 	// constants; "" while it lives.
-	EndReason string `json:"end_reason,omitempty"`
+	EndReason string `json:"end_reason,omitempty" public:"keep"`
 	// Failures is the number of consecutive reports that were not
 	// acknowledged when it ended unacknowledged.
-	Failures int `json:"failures,omitempty"`
+	Failures int `json:"failures,omitempty" public:"keep"`
 }
 
 // AddressChange is the direction of a [ReachAddressChange] event, its Reason.
@@ -189,43 +189,43 @@ const (
 type ReachEvent struct {
 	At time.Time `json:"at"`
 	// Kind is one of the Reach… event kinds.
-	Kind string `json:"kind"`
+	Kind string `json:"kind" public:"keep"`
 	// FabricIndex is the fabric the event concerns, 0 for one no fabric
 	// can be named for (a Sigma1 before its destination is matched).
-	FabricIndex uint8 `json:"fabric_index,omitempty"`
+	FabricIndex uint8 `json:"fabric_index,omitempty" public:"keep"`
 	// AccessingFabric is the fabric a command came over: for a
 	// RemoveFabric the remover.
-	AccessingFabric uint8  `json:"accessing_fabric,omitempty"`
-	Session         uint16 `json:"session,omitempty"`
-	Subscription    uint32 `json:"subscription,omitempty"`
+	AccessingFabric uint8  `json:"accessing_fabric,omitempty" public:"keep"`
+	Session         uint16 `json:"session,omitempty" public:"keep"`
+	Subscription    uint32 `json:"subscription,omitempty" public:"keep"`
 	// Reason is the kind's sub-signal: a close reason, an end reason, a
 	// probe's reason, a connection state.
-	Reason string `json:"reason,omitempty"`
+	Reason string `json:"reason,omitempty" public:"keep"`
 	// Peer is an address ("[ip]:port"); the public variant keeps its
 	// class and port and hashes the rest.
-	Peer string `json:"peer,omitempty"`
+	Peer string `json:"peer,omitempty" public:"peer"`
 	// NodeID is a node id the event names (the remover's subject, a
 	// subscriber); the public variant hashes it.
-	NodeID string `json:"node_id,omitempty"`
+	NodeID string `json:"node_id,omitempty" public:"node"`
 	// VendorID is a vendor the event names (AddNOC's AdminVendorID, the
 	// remover's fabric's vendor).
-	VendorID *uint16 `json:"vendor_id,omitempty"`
+	VendorID *uint16 `json:"vendor_id,omitempty" public:"keep"`
 	// Status is a Secure Channel StatusReport sent or received.
 	Status *StatusReport `json:"status,omitempty"`
 	// Interface is a network interface's name; Reach a DNS-SD send's
 	// reach on it.
-	Interface string    `json:"interface,omitempty"`
-	Reach     SendReach `json:"reach,omitempty"`
+	Interface string    `json:"interface,omitempty" public:"iface"`
+	Reach     SendReach `json:"reach,omitempty" public:"keep"`
 	// Instance is a DNS-SD instance or query name; the public variant
 	// hashes it as a whole.
-	Instance string `json:"instance,omitempty"`
+	Instance string `json:"instance,omitempty" public:"instance"`
 	// Count is a count the kind names (failed reports, records sent).
-	Count int `json:"count,omitempty"`
+	Count int `json:"count,omitempty" public:"keep"`
 	// OK is a probe's or an attempt's result.
 	OK bool `json:"ok,omitempty"`
 	// Text is the recording side's own error text (why our CASE responder
 	// rejected a Sigma), secrets removed.
-	Text string `json:"text,omitempty"`
+	Text string `json:"text,omitempty" public:"text"`
 }
 
 // The event kinds of a reachability record. The device side records the

@@ -146,7 +146,8 @@ type Options struct {
 	// Passcode is the device's setup passcode. Required.
 	Passcode uint32
 	// NodeID is the node id to assign; 0 draws a random operational node
-	// id no peer of the fabric has (ControllerCommissioner.ts:645-658).
+	// id no peer of the fabric has (ControllerCommissioner.ts:645-658). A
+	// peer's id, and the fabric's RootNodeID, is [ErrNodeIDConflict].
 	NodeID datatype.NodeID
 	// Addresses are the device's addresses. Required unless Channel is set.
 	Addresses []*net.UDPAddr
@@ -392,10 +393,13 @@ func (c *Commissioner) Interaction(p *peer.Peer) *interaction.Interaction {
 // own bounds are the ones the device states: each step's timeout, and the
 // total by the device's MaxCumulativeFailsafeSeconds (up to about 18
 // hours), so a device that answers every step just inside its timeout
-// keeps Commission running that long unless ctx ends first; a caller that
-// wants a shorter bound gives ctx a deadline. Once CommissioningComplete is
-// started ctx no longer ends the call: the device's answer and each
-// exchange's response timeout bound steps 20.1 and 98.1.
+// keeps Commission running that long unless ctx ends first. A step's timeout
+// starts once the device acknowledged the request, and the retransmissions
+// before it follow the intervals the device states, however long; ctx ends
+// those too. A caller that wants a bound of its own gives ctx a deadline. Once
+// CommissioningComplete is started ctx no longer ends the call: the device's
+// answer and each exchange's response timeout bound steps 20.1 and 98.1, and
+// five minutes per request whatever the device states.
 //
 // A node id the call determines is held until it returns: a concurrent
 // Commission with the same NodeID is [ErrNodeIDConflict].
@@ -434,7 +438,7 @@ func (c *Commissioner) commission(ctx context.Context, opts *Options) (Result, e
 		return Result{}, errors.New("commissioner: Options.Fabric is required")
 	}
 	if opts.NodeID != 0 {
-		if err := c.assertPeerAddress(opts.Fabric.AddressOf(opts.NodeID)); err != nil {
+		if err := c.assertNodeID(opts.Fabric, opts.NodeID); err != nil {
 			return Result{}, err
 		}
 	}
@@ -776,12 +780,31 @@ func txtParameters(t discovery.TXTData) *sessionparams.Parameters {
 	return &p
 }
 
-// assertPeerAddress is #assertPeerAddress (ControllerCommissioner.ts:571-575); an address another
-// commissioning holds is a conflict as well.
-func (c *Commissioner) assertPeerAddress(a exchange.PeerAddress) error {
+// assertNodeID refuses a node id no device of f can get: a peer's
+// (#assertPeerAddress, ControllerCommissioner.ts:571-575 at 2fc8945be), and by
+// the module's own rule one another commissioning holds, the controller's own
+// and one that is no node's
+// (BD-Matter-Controller-OwnNodeIDRefused).
+func (c *Commissioner) assertNodeID(f *Fabric, id datatype.NodeID) error {
+	if err := assertDeviceNodeID(f, id); err != nil {
+		return err
+	}
 	c.claimMu.Lock()
 	defer c.claimMu.Unlock()
-	return c.assertPeerAddressLocked(a)
+	return c.assertPeerAddressLocked(f.AddressOf(id))
+}
+
+// assertDeviceNodeID refuses an id outside the operational range, which no
+// operational certificate names, and the fabric's root node id: every device
+// lists it as its administrator, so a device with that id would be one.
+func assertDeviceNodeID(f *Fabric, id datatype.NodeID) error {
+	if !isOperationalNodeID(id) {
+		return newError(ErrCommissioning, fmt.Sprintf("node ID %d lies outside the operational node ids", id), nil)
+	}
+	if id == f.RootNodeID {
+		return newError(ErrNodeIDConflict, fmt.Sprintf("node ID %d is the controller's own", id), nil)
+	}
+	return nil
 }
 
 func (c *Commissioner) assertPeerAddressLocked(a exchange.PeerAddress) error {
@@ -858,7 +881,8 @@ func addressesToCandidates(addrs []*net.UDPAddr, dd *discovery.Device) []*candid
 // determineAddress is #determineAddress (ControllerCommissioner.ts:645-658): the requested node id,
 // or a random operational node id no peer of the fabric has — claimed for
 // the caller, who releases it ([Commissioner.releaseAddress]) when its
-// commissioning returns; a second claim is ErrNodeIDConflict.
+// commissioning returns; a second claim is ErrNodeIDConflict, and so is the
+// controller's own id ([assertDeviceNodeID]).
 func (c *Commissioner) determineAddress(f *Fabric, nodeID datatype.NodeID) (exchange.PeerAddress, error) {
 	for {
 		id := nodeID
@@ -867,9 +891,11 @@ func (c *Commissioner) determineAddress(f *Fabric, nodeID datatype.NodeID) (exch
 			if _, err := io.ReadFull(c.cfg.Rand, b[:]); err != nil {
 				return exchange.PeerAddress{}, err
 			}
-			if id = datatype.NodeID(binary.BigEndian.Uint64(b[:])); !isOperationalNodeID(id) {
+			if id = datatype.NodeID(binary.BigEndian.Uint64(b[:])); assertDeviceNodeID(f, id) != nil {
 				continue
 			}
+		} else if err := assertDeviceNodeID(f, id); err != nil {
+			return exchange.PeerAddress{}, err
 		}
 		addr := f.AddressOf(id)
 		if err := c.claimAddress(addr); err != nil {

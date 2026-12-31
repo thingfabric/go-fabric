@@ -322,8 +322,8 @@ func (c *Commissioner) nocSeam() nocUpdateSeam {
 // ctx is matter.js's abort: it ends the waits for a CASE session and
 // decides whether a recovery pass runs (an abort after UpdateNOC skips
 // it and reports [CertificateUpdateUnknown]). The commands, the reads and
-// every disarm run under context.WithoutCancel(ctx) to their own response
-// timeouts, so a cancel never leaves the peer's fail-safe armed by
+// every disarm run without ctx's cancel to their own response timeouts, each
+// at most uncancelableWait, so a cancel never leaves the peer's fail-safe armed by
 // cutting a disarm or UpdateNOC short.
 //
 // The call is not serialized per peer: two concurrent updates of one peer
@@ -618,9 +618,11 @@ type installed struct {
 }
 
 // invoke sends one command on the root endpoint over ia, under a context
-// no cancel ends.
+// no cancel ends (uncancelable).
 func (u *nocUpdate) invoke(ctx context.Context, ia *interaction.Interaction, req spec.RequestPayload, extended bool) (interaction.Result, error) {
-	return u.seam.invoke(context.WithoutCancel(ctx), ia, rootEndpoint, req, interaction.InvokeOptions{ExtendedFailSafeTimeout: extended})
+	return uncancelable(ctx, u.c.cfg.Clock, func(ctx context.Context) (interaction.Result, error) {
+		return u.seam.invoke(ctx, ia, rootEndpoint, req, interaction.InvokeOptions{ExtendedFailSafeTimeout: extended})
+	})
 }
 
 // responseOf decodes a command's response fields; a bare success status
@@ -1019,10 +1021,14 @@ type operationalCertificate struct {
 // Mirrors matter.js OperationalCertificateUpdate.ts:736-775 at 2fc8945be
 // (certificateState).
 func (u *nocUpdate) certificateState(ctx context.Context, ia *interaction.Interaction) (certificateState, error) {
-	values, ok, err := u.seam.read(context.WithoutCancel(ctx), ia, []im.ConcreteAttributePath{
-		rootAttr(gencomm.ClusterID, gencomm.AttrBreadcrumb),
-		rootAttr(opCredsCluster, opcredsdef.AttrNocs),
-		rootAttr(opCredsCluster, opcredsdef.AttrCurrentFabricIndex),
+	var ok []bool
+	values, err := uncancelable(ctx, u.c.cfg.Clock, func(ctx context.Context) (values []spec.Node, err error) {
+		values, ok, err = u.seam.read(ctx, ia, []im.ConcreteAttributePath{
+			rootAttr(gencomm.ClusterID, gencomm.AttrBreadcrumb),
+			rootAttr(opCredsCluster, opcredsdef.AttrNocs),
+			rootAttr(opCredsCluster, opcredsdef.AttrCurrentFabricIndex),
+		})
+		return values, err
 	})
 	if err != nil {
 		return certificateState{}, err

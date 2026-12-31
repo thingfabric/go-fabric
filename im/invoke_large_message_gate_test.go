@@ -190,11 +190,11 @@ func TestInvokeLargeMessageGateOrder(t *testing.T) {
 func TestGroupInvokeLeavesALargeMessageCommandOut(t *testing.T) {
 	t.Parallel()
 	d := &lmGateDispatcher{}
-	HandleGroupInvoke(groupCtx(2, 3), d, contract.SubjectOf(groupCtx(2, 3)), InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(lmProviderCluster, datatype.CommandID(lmProvideOffer))}}, nil)
+	HandleGroupInvoke(groupCtx(2, 3), d, contract.SubjectOf(groupCtx(2, 3)), InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(lmProviderCluster, datatype.CommandID(lmProvideOffer))}})
 	if len(d.invoked) != 0 {
 		t.Fatalf("a Large Message command ran on %v over a group session", d.invoked)
 	}
-	HandleGroupInvoke(groupCtx(2, 3), d, contract.SubjectOf(groupCtx(2, 3)), InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(lmOnOffCluster, datatype.CommandID(lmToggle))}}, nil)
+	HandleGroupInvoke(groupCtx(2, 3), d, contract.SubjectOf(groupCtx(2, 3)), InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(lmOnOffCluster, datatype.CommandID(lmToggle))}})
 	if len(d.invoked) != 2 {
 		t.Fatalf("a plain command ran on %v, want both members", d.invoked)
 	}

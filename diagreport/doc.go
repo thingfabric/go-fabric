@@ -30,7 +30,8 @@
 // keys. [Report.Public] additionally replaces the identifiers that point
 // at a home or a person (addresses, network names, instance names, serial
 // numbers, node and fabric ids) by hashes stable within one report, so
-// references stay readable.
+// references stay readable. A field states what the public variant makes
+// of it in its `public` tag; one that states nothing is emptied.
 //
 // The package has no Matter dependency: the controller's recorder
 // (controller.Controller.DiagnosticReport) and, for the device side, the

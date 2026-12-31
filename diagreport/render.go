@@ -6,9 +6,11 @@ package diagreport
 import (
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // MaxBytes is the size a recorder keeps a report's JSON under: the middle
@@ -48,7 +50,12 @@ func (r *Report) JSON(v Variant) ([]byte, error) {
 func (r *Report) Markdown(v Variant) string {
 	r = r.variant(v)
 	var b strings.Builder
-	w := func(format string, args ...any) { fmt.Fprintf(&b, format, args...) }
+	w := func(format string, args ...any) {
+		for i := range args {
+			args[i] = markdownArg(args[i])
+		}
+		fmt.Fprintf(&b, format, args...)
+	}
 	r.markdownHead(w)
 	r.markdownTimeline(w)
 	r.markdownContext(w)
@@ -56,24 +63,27 @@ func (r *Report) Markdown(v Variant) string {
 	return b.String()
 }
 
-// writer is Markdown's formatted append.
+// writer is Markdown's formatted append. The format is markup and an
+// argument is text: a string shows as it is, whatever it holds
+// ([escaped]); one between backticks is a [code], the log's lines are
+// [fenced].
 type writer func(format string, args ...any)
 
 // markdownHead is the diagnosis, its steps and evidence, and the attempt.
 func (r *Report) markdownHead(w writer) {
-	w("## Diagnostic report `%s` (%s)\n\n", r.ID, r.Kind)
+	w("## Diagnostic report `%s` (%s)\n\n", code(r.ID), r.Kind)
 	d := r.Diagnosis
 	if r.Outcome == OutcomeSucceeded && d.Code == "" {
 		w("**Outcome:** succeeded\n\n")
 	} else {
-		w("**Outcome:** %s — **Diagnosis:** `%s` (%s", r.Outcome, d.Code, d.Responsibility)
+		w("**Outcome:** %s — **Diagnosis:** `%s` (%s", r.Outcome, code(d.Code), d.Responsibility)
 		if d.Shared != "" {
 			w(", %s", d.Shared)
 		}
 		if d.Likely {
 			w("; likely, not certain")
 		}
-		w(")\n\n> %s\n\n", cell(d.Summary))
+		w(")\n\n> %s\n\n", d.Summary)
 	}
 	if len(d.Steps) > 0 {
 		w("### What to try\n\n")
@@ -91,16 +101,16 @@ func (r *Report) markdownHead(w writer) {
 	}
 	w("### Attempt\n\n| | |\n| --- | --- |\n")
 	w("| Role | %s |\n", r.Role)
-	w("| Report | `%s`, %s variant |\n", SchemaID, nonEmpty(string(r.Variant), string(Full)))
-	w("| Module | %s, %s, %s/%s |\n", cell(r.Module.Version), r.Module.GoVersion, r.Module.OS, r.Module.Arch)
+	w("| Report | `%s`, %s variant |\n", code(SchemaID), nonEmpty(string(r.Variant), string(Full)))
+	w("| Module | %s, %s, %s/%s |\n", r.Module.Version, r.Module.GoVersion, r.Module.OS, r.Module.Arch)
 	w("| Started | %s |\n", r.Start.UTC().Format(time.RFC3339))
 	w("| Duration | %s |\n", r.End.Sub(r.Start).Round(time.Millisecond))
 	w("| Kind | %s |\n", r.Kind)
 	if r.Pairing != nil {
-		w("| Input | %s |\n", cell(inputLine(r.Pairing.Input)))
+		w("| Input | %s |\n", inputLine(r.Pairing.Input))
 	}
 	if r.Error != "" {
-		w("| Error | %s |\n", cell(r.Error))
+		w("| Error | %s |\n", r.Error)
 	}
 	w("\n")
 }
@@ -114,7 +124,7 @@ func (r *Report) markdownTimeline(w writer) {
 			if s.Error != nil {
 				errText = s.Error.Text
 			}
-			w("| %d.%d | %s | %s | %d ms | %s |\n", s.Number, s.Sub, cell(s.Name), s.Result, s.DurationMS, cell(errText))
+			w("| %d.%d | %s | %s | %d ms | %s |\n", s.Number, s.Sub, s.Name, s.Result, s.DurationMS, errText)
 		}
 		w("\n")
 	}
@@ -157,7 +167,11 @@ func (r *Report) markdownTimeline(w writer) {
 			for _, a := range c.Addresses {
 				addrs = append(addrs, a.IP+" ("+string(a.Class)+")")
 			}
-			w("- %s `%s` D=%d CM=%s %s → %s\n", c.Transport, c.Instance, c.Discriminator, cm, strings.Join(addrs, ", "), nonEmpty(c.Result, "running"))
+			d := "-"
+			if c.Discriminator != nil {
+				d = strconv.FormatUint(uint64(*c.Discriminator), 10)
+			}
+			w("- %s `%s` D=%s CM=%s %s → %s\n", c.Transport, code(c.Instance), d, cm, strings.Join(addrs, ", "), nonEmpty(c.Result, "running"))
 		}
 		w("\n")
 	}
@@ -186,15 +200,18 @@ func (r *Report) markdownContext(w writer) {
 		w("- Probe %s: %s\n", f.Probe, res)
 	}
 	for _, sec := range r.Sections {
-		w("### %s (%s)\n\n", cell(sec.Title), cell(sec.Source))
+		w("### %s (%s)\n\n", sec.Title, sec.Source)
 		for _, a := range sec.Attrs {
-			w("- %s: %s\n", a.Key, oneLine(a.Value))
+			w("- %s: %s\n", a.Key, a.Value)
 		}
 		if ref := sec.Ref; ref != nil {
-			w("- report: %s\n", cell(strings.TrimSpace(ref.ID+" "+ref.Path)))
+			w("- report: %s\n", strings.TrimSpace(ref.ID+" "+ref.Path))
 		}
 		if sec.Text != "" {
-			w("\n%s\n", sec.Text)
+			w("\n")
+			for line := range strings.Lines(sec.Text) {
+				w("%s\n", strings.TrimRight(line, "\r\n"))
+			}
 		}
 		w("\n")
 	}
@@ -242,7 +259,7 @@ func (r *Report) markdownDetails(w writer) {
 			if m.IMStatus != nil {
 				name += fmt.Sprintf(" (status 0x%02X)", *m.IMStatus)
 			}
-			w("| %s | %s | %s %d | %d | %s | %d | %s | %d | %d |\n", m.At.UTC().Format("15:04:05.000"), m.Direction, m.Session, m.SessionID, m.Exchange, cell(name), m.Counter, ack, m.Retransmission, m.Size)
+			w("| %s | %s | %s %d | %d | %s | %d | %s | %d | %d |\n", m.At.UTC().Format("15:04:05.000"), m.Direction, m.Session, m.SessionID, m.Exchange, name, m.Counter, ack, m.Retransmission, m.Size)
 		}
 		w("\n</details>\n\n")
 	}
@@ -250,9 +267,9 @@ func (r *Report) markdownDetails(w writer) {
 		recs := r.Log[max(0, len(r.Log)-markdownLog):]
 		w("<details><summary>Log (last %d of %d)</summary>\n\n```text\n", len(recs), len(r.Log))
 		for _, l := range recs {
-			w("%s %-5s %s", l.At.UTC().Format("15:04:05.000"), l.Level, oneLine(l.Message))
+			w("%s %-5s %s", l.At.UTC().Format("15:04:05.000"), fenced(l.Level), fenced(l.Message))
 			for _, a := range l.Attrs {
-				w(" %s=%s", a.Key, oneLine(a.Value))
+				w(" %s=%s", fenced(a.Key), fenced(a.Value))
 			}
 			w("\n")
 		}
@@ -304,14 +321,69 @@ func inputLine(in Input) string {
 	return strings.Join(append(parts, net), ", ")
 }
 
-// cell is s fit for a Markdown table cell.
-func cell(s string) string {
-	return strings.ReplaceAll(oneLine(s), "|", `\|`)
+// code is text that stands between backticks, fenced text that stands in a
+// fenced block: neither knows an escape.
+type (
+	code   string
+	fenced string
+)
+
+// markdownArg is an argument of a [writer], its text escaped.
+func markdownArg(a any) any {
+	switch v := a.(type) {
+	case code:
+		return strings.ReplaceAll(oneLine(string(v)), "`", "'")
+	case fenced:
+		return oneLine(string(v))
+	}
+	if v := reflect.ValueOf(a); v.Kind() == reflect.String {
+		return escaped(v.String())
+	}
+	return a
 }
 
-// oneLine is s with its line breaks as spaces.
+// markdownEscapes are the characters that open a code span, an emphasis, a
+// link, an image or an HTML tag, or end a table's cell.
+var markdownEscapes = strings.NewReplacer(`\`, `\\`, "`", "\\`", "*", `\*`, "[", `\[`, "<", `\<`, "|", `\|`)
+
+// escaped is s in one line that Markdown renders as the text it is, also
+// at the start of a line.
+func escaped(s string) string {
+	s = markdownEscapes.Replace(oneLine(s))
+	text := strings.TrimLeft(s, " ")
+	if text != "" && strings.ContainsRune("#>=~", rune(text[0])) || strings.HasPrefix(text, "---") {
+		return s[:len(s)-len(text)] + `\` + text
+	}
+	return s
+}
+
+// oneLine is s without a character that ends a line or moves the cursor:
+// line breaks and tabs are spaces, any other control character and the
+// ones that change the reading direction show as their code.
 func oneLine(s string) string {
-	return strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ").Replace(s)
+	s = strings.ReplaceAll(s, "\r\n", " ")
+	if !strings.ContainsFunc(s, unprintable) {
+		return s
+	}
+	var b strings.Builder
+	for _, c := range s {
+		switch {
+		case c == '\n' || c == '\r' || c == '\t' || c == '\u2028' || c == '\u2029':
+			b.WriteByte(' ')
+		case unprintable(c):
+			b.WriteString(strings.Trim(strconv.QuoteRuneToASCII(c), "'"))
+		default:
+			b.WriteRune(c)
+		}
+	}
+	return b.String()
+}
+
+// unprintable reports a control or format character, or a line separator,
+// but not the joiners emoji and some scripts are written with. A byte of a
+// broken encoding arrives as the replacement character, which prints.
+func unprintable(c rune) bool {
+	return c != '\u200c' && c != '\u200d' && unicode.In(c, unicode.Cc, unicode.Cf, unicode.Zl, unicode.Zp)
 }
 
 // markdownCommissionee is a device-side body: the window, the
@@ -341,29 +413,29 @@ func markdownCommissionee(w writer, c *Commissionee) {
 		w("| Attempt | Transport | Last sent | Last received | Result | Reason |\n| --- | --- | --- | --- | --- | --- |\n")
 		for i := range c.Attempts {
 			a := &c.Attempts[i]
-			w("| %s | %s | %s | %s | %s | %s |\n", a.Start.UTC().Format("15:04:05.000"), a.Transport, a.LastSent, a.LastReceived, a.Result, cell(nonEmpty(a.Reason, a.FailSafeEnd)))
+			w("| %s | %s | %s | %s | %s | %s |\n", a.Start.UTC().Format("15:04:05.000"), a.Transport, a.LastSent, a.LastReceived, a.Result, nonEmpty(a.Reason, a.FailSafeEnd))
 		}
 		w("\n")
 	}
 	if len(c.FailSafe)+len(c.Commands)+len(c.Network)+len(c.BLE)+len(c.WindowBLE) > 0 {
 		w("| Time | Event | Detail |\n| --- | --- | --- |\n")
 		for _, e := range c.FailSafe {
-			w("| %s | fail-safe %s | %s |\n", e.At.UTC().Format("15:04:05.000"), e.Event, cell(strings.TrimSpace(fmt.Sprintf("%s %s %ds", e.Via, e.Cause, e.Seconds))))
+			w("| %s | fail-safe %s | %s |\n", e.At.UTC().Format("15:04:05.000"), e.Event, strings.TrimSpace(fmt.Sprintf("%s %s %ds", e.Via, e.Cause, e.Seconds)))
 		}
 		for i := range c.Commands {
 			cmd := &c.Commands[i]
-			w("| %s | %s | %s |\n", cmd.At.UTC().Format("15:04:05.000"), cmd.Name, cell(commandStatus(cmd)+" "+cmd.DebugText))
+			w("| %s | %s | %s |\n", cmd.At.UTC().Format("15:04:05.000"), cmd.Name, commandStatus(cmd)+" "+cmd.DebugText)
 		}
 		for _, n := range c.Network {
-			w("| %s | Wi-Fi connect | status %d, error value %s, %d ms %s |\n", n.At.UTC().Format("15:04:05.000"), n.Status, optInt(n.ErrorValue), n.DurationMS, cell(n.DebugText))
+			w("| %s | Wi-Fi connect | status %d, error value %s, %d ms %s |\n", n.At.UTC().Format("15:04:05.000"), n.Status, optInt(n.ErrorValue), n.DurationMS, n.DebugText)
 		}
 		for i := range c.BLE {
 			b := &c.BLE[i]
-			w("| %s | BLE %s | %s |\n", b.At.UTC().Format("15:04:05.000"), b.Kind, cell(strings.TrimSpace(fmt.Sprintf("MTU %d/%d window %d %s", b.RequestMTU, b.LinkMTU, b.Window, b.Reason))))
+			w("| %s | BLE %s | %s |\n", b.At.UTC().Format("15:04:05.000"), b.Kind, strings.TrimSpace(fmt.Sprintf("MTU %d/%d window %d %s", b.RequestMTU, b.LinkMTU, b.Window, b.Reason)))
 		}
 		for i := range c.WindowBLE {
 			b := &c.WindowBLE[i]
-			w("| %s | BLE %s (no BLE attempt) | %s |\n", b.At.UTC().Format("15:04:05.000"), b.Kind, cell(b.Reason))
+			w("| %s | BLE %s (no BLE attempt) | %s |\n", b.At.UTC().Format("15:04:05.000"), b.Kind, b.Reason)
 		}
 		w("\n")
 	}

@@ -559,3 +559,36 @@ func TestTrustStoreConcurrentUse(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+// TestWithdrawnRoot: a root the online store holds as withdrawn is no trust
+// anchor in any layer — the snapshot's copy neither — and the refusal says so.
+// The host's word stands above it, for the key the root has.
+func TestWithdrawnRoot(t *testing.T) {
+	t.Parallel()
+	for _, mode := range checkingModes {
+		t.Run(mode.String(), func(t *testing.T) {
+			t.Parallel()
+			der, id, key := hostRoot(t, nil)
+			withdrawnAt := time.Date(2026, 5, 1, 0, 0, 0, 0, time.UTC)
+			snapshot := vouched(false, attestation.PAA{DER: der, Production: true})
+			online := vouched(false, attestation.PAA{DER: der, Production: true, WithdrawnAt: withdrawnAt})
+			trust := mustTrust(t, mode, snapshot, online)
+
+			_, err := validateWith(hostFixture(t, id, key), trust)
+			wantCheck(t, err, attestation.PaaNotTrusted)
+			if !strings.Contains(err.Error(), "withdrawn") || !strings.Contains(err.Error(), "2026-05-01") {
+				t.Errorf("the refusal %q does not tell of the withdrawal", err)
+			}
+			other, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantKeyMismatch(t, trust, selfSignedPAA(t, nil, id, 7, other), true)
+
+			add(t, trust, der, true, attestation.PAAAdded)
+			if _, err := validateWith(hostFixture(t, id, key), trust); err != nil {
+				t.Errorf("the root the host vouches for: %v", err)
+			}
+		})
+	}
+}

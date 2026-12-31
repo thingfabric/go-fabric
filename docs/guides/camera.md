@@ -74,7 +74,8 @@ the provider. While a hold for the peer exists, a signal for a session
 the requestor does not track waits for the registration — at most
 `camera.EarlySignalHoldTime` (5 s) from its arrival, timed on
 `RequestorConfig.Clock` — and is refused as in step 4 when the hold is
-released, the time runs out or the bridge quiesces the server. A
+released, the time runs out or the bridge quiesces the server. At most 32
+signals of one peer wait at once; one more is refused without a wait. A
 waiting signal does not hold up the peer's other messages on the same
 CASE session. Signals held for one session reach the port in no
 particular order once it is registered, as in matter.js: candidates may
@@ -401,26 +402,46 @@ Recording and Analysis). The host counts the streams a transport uses
 with the AvStream's `Update…StreamRefCount`.
 
 **WebRTC offer and answer.** A controller either asks the camera for an
-offer (`SolicitOffer`) or sends its own (`ProvideOffer`). For a new
-session the server checks the constraints (at most 10 ICE servers of at
-most 10 URLs, the lengths of the username, credential and transport
-policy), the privacy modes, a usage in StreamUsagePriorities
-(`DYNAMIC_CONSTRAINT_ERROR`), the stream lists or the deprecated stream
-ids (not both, `INVALID_COMMAND`), each stream, and a `turns:` or
-`stuns:` server against a known UTCTime (`ProviderConfig.UTCTimeKnown`).
-It then allocates a session id from 0 and calls the `ProviderPort` with
-the validated `OfferArgs`. The port returns the session to store in
-CurrentSessions, and for a solicited offer whether the offer is
-deferred. An error the port returns is the command's answer: its status
-when the error carries one (a `contract.StatusError` — `INVALID_IN_STATE`
-for a relay that cannot produce an offer of its own — or an error carrying
-an IM status), `FAILURE` otherwise. A `ProvideOffer` naming a session is a re-offer of the
-invoker's session (`NOT_FOUND` for another peer's); the port gets the streams the
-session uses from then on, its own where the re-offer names none of a kind. `ProvideAnswer`,
-`ProvideICECandidates` and `EndSession` name a session of the invoker's
-node and fabric; `EndSession` removes the session whatever the port
-answers. The host changes a session itself with `Provider.UpsertSession`
-and `RemoveSession`. A removed fabric's sessions end through the port's
+offer (`SolicitOffer`) or sends its own (`ProvideOffer`). The server
+checks the constraints (at most 10 ICE servers of at most 10 URLs, the
+lengths of the username, credential and transport policy), the privacy
+modes, a usage in StreamUsagePriorities (`DYNAMIC_CONSTRAINT_ERROR`),
+the stream lists or the deprecated stream ids (not both,
+`INVALID_COMMAND`), each stream, and a `turns:` or `stuns:` server
+against a known UTCTime (`ProviderConfig.UTCTimeKnown`). For a new
+session it then allocates a session id from 0, and calls the
+`ProviderPort` with the validated `OfferArgs`. The port returns the
+session to store in CurrentSessions, and for a solicited offer whether
+the offer is deferred. An error the port returns is the command's
+answer: its status when the error carries one (a `contract.StatusError`
+— `INVALID_IN_STATE` for a relay that cannot produce an offer of its own
+— or an error carrying an IM status), `FAILURE` otherwise. A
+`ProvideOffer` naming a session is a re-offer of the invoker's session
+(`NOT_FOUND` for another peer's); it passes the same checks, for the
+session's usage when it names none, and the port gets the streams the
+session uses from then on, its own where the re-offer names none of a
+kind. `ProvideAnswer`, `ProvideICECandidates` and `EndSession` name a
+session of the invoker's node and fabric; `EndSession` removes the
+session whatever the port answers. The host changes a session itself
+with `Provider.UpsertSession` and `RemoveSession`.
+
+**A privacy mode that goes on** refuses new offers, re-offers, snapshots and
+manual triggers, and ends nothing that runs: the media is the host's. In
+`CameraAvStreamManagement().OnChanged` the host
+
+- stops the media of the WebRTC sessions whose usage the mode covers and ends
+  each with `Provider.End` and the reason PrivacyMode,
+- stops the uploads of the push transports it covers and resumes them, without
+  what was recorded meanwhile, when the mode goes off, and
+- refuses `SetTransportStatus` to Active with `INVALID_IN_STATE` in its
+  `PushTransportPort` while a mode is on.
+
+connectedhomeip's camera app does the same outside its cluster servers
+(`PrivacyModesChanged` `webrtc-provider-manager.cpp:1176-1206`, `SetTransportStatus` `push-av-stream-manager.cpp:432-450`
+and `:1033-1046` at `043d5633`); the reference daemon shows it
+(`examples/reference-bridge/camera.go`, `privacyChanged`).
+
+A removed fabric's sessions end through the port's
 `EndSession` with UnknownReason and leave CurrentSessions.
 
 `ProviderConfig.MaxSessions` bounds the sessions, the host's included,
@@ -535,7 +556,7 @@ certificates; without the node's TLS servers or the declaration's
 lookups every allocation is InvalidTLSEndpoint. The transport starts inactive; `SetTransportStatus`
 activates it, `ManuallyTriggerTransport` triggers an active, not
 continuous one. An ExpiryTime deallocates the transport after that many
-seconds, as chip counts it. The host reports an upload's start and end
+seconds, as chip counts it; after a restart the time starts anew. The host reports an upload's start and end
 with `PushTransport.TransportStarted` and `TransportStopped`, the
 PushTransportBegin and PushTransportEnd events; with the CMAF session
 number it can report the end of a transport that was deallocated or

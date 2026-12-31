@@ -56,6 +56,9 @@ type Conn struct {
 	maxPayloadSize int
 	incoming       bool
 	logger         *slog.Logger
+	// limited is the accepting listener's limited Warn line
+	// ([Listener.logPerConn]); nil for a dialed connection ([Conn.warn]).
+	limited func(event string, attrs ...slog.Attr)
 
 	// writeMu serialises frame writes on nc.
 	writeMu sync.Mutex
@@ -423,7 +426,7 @@ func (c *Conn) serve(handler Handler) {
 				prev = done
 			}
 			if ferr != nil {
-				c.logger.Warn("matter.tcp.frame",
+				c.warn("matter.tcp.frame",
 					slog.String("conn", c.String()),
 					slog.Any("err", ferr))
 				c.awaitDelivery(prev)
@@ -442,6 +445,16 @@ func (c *Conn) serve(handler Handler) {
 			return
 		}
 	}
+}
+
+// warn writes a Warn line the peer's bytes caused, limited on an accepted
+// connection, whose peer this side did not choose.
+func (c *Conn) warn(event string, attrs ...slog.Attr) {
+	if c.limited != nil {
+		c.limited(event, attrs...)
+		return
+	}
+	c.logger.LogAttrs(context.Background(), slog.LevelWarn, event, attrs...)
 }
 
 // awaitDelivery holds a close the peer caused (end of stream, read

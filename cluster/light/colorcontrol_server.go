@@ -71,6 +71,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/transition"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/opqueue"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -323,8 +324,9 @@ type ColorControlServer struct {
 	host   specserver.HostHandlers
 	events specserver.Events
 	veto   specserver.WriteVeto
-	// cmd serialises the commands.
-	cmd sync.Mutex
+	// cmd serialises the commands. Its place among the endpoint's queues is in
+	// internal/opqueue.
+	cmd opqueue.Queue
 	// endsScene is set by a command, under cmd, that ends the current
 	// scene when it succeeds ([ColorControlServer.endScene]).
 	endsScene bool

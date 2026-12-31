@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -938,7 +939,7 @@ func (g *Groupcast) groupcastTesting(ctx context.Context, fabric datatype.Fabric
 	// The period's end reports under the host values of the command that
 	// armed it, none of its request's (hostcall.Enter).
 	armed := hostcall.Enter(ctx)
-	timer := g.timer(time.Duration(seconds)*time.Second, func() { g.setFabricUnderTest(armed, 0, gen) })
+	timer := g.timer(time.Duration(seconds)*time.Second, observe.Contained(nil, "matter.groupcast.panic", "testing_period", func() { g.setFabricUnderTest(armed, 0, gen) }))
 	g.mu.Lock()
 	if gen == g.testingGen {
 		g.stopTesting, timer = timer, nil

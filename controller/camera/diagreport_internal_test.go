@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/netip"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -64,7 +65,7 @@ func TestCameraFailureByType(t *testing.T) {
 // summaries keep the shape — media, codecs, directions, scheme, host,
 // port, candidate type and address class — and never a credential.
 func TestCameraSummariesKeepNoSecret(t *testing.T) {
-	sdp := sdpSummary("v=0\r\na=ice-ufrag:abc\r\na=ice-pwd:secretpwd\r\na=fingerprint:sha-256 AA:BB\r\nm=video 9 UDP/TLS/RTP/SAVPF 96 97\r\na=rtpmap:96 H264/90000\r\na=rtpmap:97 H264/90000\r\na=sendonly\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=rtpmap:111 opus/48000/2\r\na=recvonly\r\n")
+	sdp, _ := sdpSummary("v=0\r\na=ice-ufrag:abc\r\na=ice-pwd:secretpwd\r\na=fingerprint:sha-256 AA:BB\r\nm=video 9 UDP/TLS/RTP/SAVPF 96 97\r\na=rtpmap:96 H264/90000\r\na=rtpmap:97 H264/90000\r\na=sendonly\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=rtpmap:111 opus/48000/2\r\na=recvonly\r\n")
 	if !slices.Equal(sdp.Media, []string{"video", "audio"}) || !slices.Equal(sdp.Codecs, []string{"H264", "opus"}) ||
 		!slices.Equal(sdp.Directions, []string{"sendonly", "recvonly"}) || !sdp.ICEUfrag || !sdp.ICEPwd || !sdp.Fingerprint {
 		t.Errorf("sdp summary %+v", sdp)
@@ -254,5 +255,50 @@ func TestCameraCutBoundOnTheControllersClock(t *testing.T) {
 	r.wg.Wait()
 	if err := ctx.Err(); !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("at the bound: %v", err)
+	}
+}
+
+// TestCameraReportBoundsPeerText: what a report keeps of a camera's SDPs
+// and candidates is bounded in entries and length whatever the camera
+// sends, the cut is named, and the report keeps to its size.
+func TestCameraReportBoundsPeerText(t *testing.T) {
+	var kept *diagreport.Report
+	r := &camRecorder{
+		keep:  func(_ context.Context, rep *diagreport.Report) { kept = rep },
+		now:   func() time.Time { return time.Date(2026, time.December, 15, 9, 0, 0, 0, time.UTC) },
+		after: func(time.Duration, func()) func() bool { return func() bool { return true } },
+		live:  map[sessionKey]*camRecord{},
+	}
+	k, life := sessionKey{target{7, 1}, 11}, &lifecycle{}
+	r.bind(k, r.begin(StartRequest{}), life)
+	long := strings.Repeat("x", 4000)
+	var sdp strings.Builder
+	sdp.WriteString("v=0\r\nm=" + long + " 9 X 96\r\na=rtpmap:96 " + long + "/90000\r\n")
+	for i := range 2000 {
+		fmt.Fprintf(&sdp, "m=video 9 X 96\r\na=rtpmap:96 C%d/90000\r\na=inactive\r\n", i)
+	}
+	for range camSignals {
+		r.signal(k, controller.CameraSignal{Kind: controller.CameraSignalAnswer, SDP: sdp.String()})
+	}
+	r.signal(k, controller.CameraSignal{Kind: controller.CameraSignalICECandidates, Candidates: []wrdef.ICECandidateStruct{{Candidate: "candidate:1 1 " + long + " 1 " + long + " 9 typ " + long}}})
+	r.ended(cameraSessionEnded{sessionEnd: sessionEnd{cause: "released"}, life: life, sessionKey: k})
+	r.wg.Wait()
+	kept.Fit(diagreport.MaxBytes)
+	b, err := kept.JSON(diagreport.Full)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(b) > diagreport.MaxBytes {
+		t.Errorf("a report of %d bytes, the limit is %d", len(b), diagreport.MaxBytes)
+	}
+	if strings.Contains(string(b), strings.Repeat("x", 256)) {
+		t.Error("a peer's text is kept at any length")
+	}
+	s := kept.Camera.Signals[0].SDP
+	if s.Length != sdp.Len() || len(s.Media) == 0 || len(s.Codecs) == 0 || len(s.Media)+len(s.Codecs)+len(s.Directions) > 100 {
+		t.Errorf("summary of %d bytes: %d media, %d codecs, %d directions", s.Length, len(s.Media), len(s.Codecs), len(s.Directions))
+	}
+	if !slices.ContainsFunc(kept.Truncated, func(c diagreport.Truncation) bool { return c.Section == "camera.sdp" && c.Dropped > 0 }) {
+		t.Errorf("the cut is not named: %+v", kept.Truncated)
 	}
 }

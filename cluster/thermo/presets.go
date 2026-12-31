@@ -318,7 +318,9 @@ func (s *ThermostatServer) savePresets(ctx context.Context, presets []tdef.Prese
 	if s.presetStore == nil {
 		return nil
 	}
-	if err := s.presetStore.SavePresets(ctx, EncodePresets(presets), bytes.Clone(active)); err != nil {
+	if err := s.inCall(ctx, func(ctx context.Context) error {
+		return s.presetStore.SavePresets(ctx, EncodePresets(presets), bytes.Clone(active))
+	}); err != nil {
 		return fmt.Errorf("thermo: save presets: %w", err)
 	}
 	// Every caller stores the pair it saved before it releases persist:
@@ -392,10 +394,15 @@ func (s *ThermostatServer) commitPresets(ctx context.Context, staged []tdef.Pres
 // SupportsNames, the setpoints within the limits), new presets get a
 // handle, a built-in preset and the active preset cannot be removed, and
 // the result is saved to the [tdef.PresetStore] and announced. The error is the
-// refusal, with its IM status. presets is not modified.
+// refusal, with its IM status. presets is not modified. It waits for a
+// running write or command; from inside the host's call of one it is
+// refused ([ErrInCommand]).
 // ctx is the host's, entered as [ThermostatServer.SetLocalTemperature]
 // enters it.
 func (s *ThermostatServer) SetPresets(ctx context.Context, presets []tdef.PresetStruct) error {
+	if hostcall.InCommand(ctx, s) {
+		return ErrInCommand
+	}
 	return s.setPresets(hostcall.Enter(ctx), nil, presets)
 }
 
@@ -431,10 +438,15 @@ func (s *ThermostatServer) ActivePresetHandle() []byte {
 
 // SetActivePresetHandle sets ActivePresetHandle locally (nil for null) — a
 // local state change in matter.js, held to the attribute's "max 16" and
-// nothing else; it is saved and announced.
+// nothing else; it is saved and announced. It waits for a running write or
+// command; from inside the host's call of one it is refused
+// ([ErrInCommand]).
 // ctx is the host's, entered as [ThermostatServer.SetLocalTemperature]
 // enters it.
 func (s *ThermostatServer) SetActivePresetHandle(ctx context.Context, handle []byte) error {
+	if hostcall.InCommand(ctx, s) {
+		return ErrInCommand
+	}
 	return s.setActivePresetHandle(hostcall.Enter(ctx), nil, handle)
 }
 
@@ -467,8 +479,8 @@ func (s *ThermostatServer) setActivePresetHandle(ctx context.Context, tx *change
 // each clamped to its limits, and the preset stays active (the moved
 // setpoints are the activation's, not a direct write). It is the path a
 // followed thermostat suggestion takes too: the moved setpoints reach the
-// [Sink] before they are stored, so the Sink must not call back into the
-// server. A handle that leaves the current thermostat suggestion's preset
+// [Sink] before they are stored. It waits for a running write or command;
+// from inside the host's call of one it is refused ([ErrInCommand]). A handle that leaves the current thermostat suggestion's preset
 // overrides it. [ThermostatServer.SetActivePresetHandle] sets the handle
 // alone. Mirrors matter.js ThermostatServer.ts:540-542 at 2fc8945be
 // (setActivePresetRequest: handleSetActivePresetRequest, :512-527, then
@@ -478,6 +490,9 @@ func (s *ThermostatServer) setActivePresetHandle(ctx context.Context, tx *change
 // ctx is the host's, entered as [ThermostatServer.SetLocalTemperature]
 // enters it; the [Sink] and the [tdef.PresetStore] get the entered context.
 func (s *ThermostatServer) ActivatePreset(ctx context.Context, handle []byte) error {
+	if hostcall.InCommand(ctx, s) {
+		return ErrInCommand
+	}
 	ctx = hostcall.Enter(ctx)
 	if s.features&tdef.FeaturePresets == 0 {
 		return spec.Errorf(contract.StatusUnsupportedCommand, "thermo: SetActivePresetRequest needs the Presets feature")

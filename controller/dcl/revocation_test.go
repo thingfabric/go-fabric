@@ -425,7 +425,7 @@ func TestRevocationExpiredCRL(t *testing.T) {
 	if !x.dacRevoked(t) {
 		t.Fatal("an expired CRL was ignored")
 	}
-	r, err := parseCRL(crl, nil)
+	r, err := readCRL(crl, nil)
 	if err != nil || r.nextUpdate == nil || !r.nextUpdate.Equal(time.Date(2025, 2, 1, 0, 0, 0, 0, time.UTC)) {
 		t.Fatalf("nextUpdate %v (%v)", r.nextUpdate, err)
 	}
@@ -457,21 +457,21 @@ func TestParseCRLIndirect(t *testing.T) {
 		}
 		return der
 	}
-	r, err := parseCRL(mk(true), pki.pai.cert.RawSubject)
+	r, err := readCRL(mk(true), pki.pai.cert.RawSubject)
 	if err != nil || r.unsupportedCriticalExtension != "" {
 		t.Fatalf("parse %v %q", err, r.unsupportedCriticalExtension)
 	}
 	if !r.serials.Has([]byte{1}) || len(r.serials) != 1 {
 		t.Fatalf("serials %v, want 01 alone", r.serials)
 	}
-	r, _ = parseCRL(mk(false), pki.pai.cert.RawSubject)
+	r, _ = readCRL(mk(false), pki.pai.cert.RawSubject)
 	if r.unsupportedCriticalExtension != "551d1d" {
 		t.Fatalf("a non-critical certificateIssuer: %q", r.unsupportedCriticalExtension)
 	}
-	if _, err := parseCRL([]byte{0x30, 0x81}, nil); err == nil {
+	if _, err := readCRL([]byte{0x30, 0x81}, nil); err == nil {
 		t.Fatal("a truncated CRL parsed")
 	}
-	if r, err := parseCRL([]byte{0x30, 0x00}, nil); err != nil || r.tbs != nil {
+	if r, err := readCRL([]byte{0x30, 0x00}, nil); err != nil || r.tbs != nil {
 		t.Fatal("an empty CRL")
 	}
 }

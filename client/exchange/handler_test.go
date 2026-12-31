@@ -402,3 +402,28 @@ func TestVendorProtocolIsNoCommonOne(t *testing.T) {
 		}
 	})
 }
+
+// TestHandlerPanicEndsItsExchangeOnly: a handler that panics ends its
+// exchange as one that returns does, and the session serves the next.
+func TestHandlerPanicEndsItsExchangeOnly(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		m, _, _ := newTestManager(t, Config{Version: versiontest.Profile()})
+		s, p := newSecurePair(t, m, 0x0401, false)
+		calls := make(chan *Exchange, 2)
+		m.SetProtocolHandler(im.InteractionModelProtocolID, func(x *Exchange, _ *Message) {
+			calls <- x
+			if x.ID() == 0x6001 {
+				panic("handler")
+			}
+		})
+		for _, id := range []datatype.ExchangeID{0x6001, 0x6002} {
+			p.send(t, s.ID(), peerOpens(id, im.InteractionModelProtocolID, im.OpcodeReportData, true), []byte{0x15, 0x18})
+			x := <-calls
+			if x.ID() != id {
+				t.Fatalf("handler on exchange %#x, want %#x", x.ID(), id)
+			}
+			<-x.Done()
+		}
+	})
+}

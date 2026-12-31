@@ -131,7 +131,7 @@ func (b *Bridge) AttachACLLister(l endpoint.ACLLister) error {
 	// The live dispatcher too (nil before the first assembly): before, a
 	// lister replaced on a running bridge waited for a Reassemble that a
 	// node with a fixed set of devices never runs.
-	b.dispatcher.SetACLLister(pinnableACL(l))
+	b.dispatcher.SetACLLister(l)
 	b.mu.Unlock()
 	return nil
 }

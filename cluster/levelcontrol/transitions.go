@@ -318,6 +318,10 @@ func (s *Server) describeSelfReported() []datatype.AttributeID {
 // the behavior's events disposes each QuietObservable, which stops its
 // "delayed emit" timer, #stop :1309-1314). The quieter stays usable: a
 // later command reports by its rules again.
+//
+// It waits for a running step or command, which may wait for the host, until
+// ctx ends at most. It then returns ctx's error, and the transition stops with
+// that operation's end.
 func (s *Server) MatterClose(ctx context.Context) error {
 	// On the hand-off path the module's own NativeSource owes a switch-off
 	// with a deadline of its own; it is dropped as well.
@@ -327,12 +331,15 @@ func (s *Server) MatterClose(ctx context.Context) error {
 	if s.engine == nil {
 		return nil
 	}
-	s.engine.Close()
+	err := s.engine.Close(ctx)
 	// EmitNow clears the pending report and stops its timer; the report
 	// itself is suppressed.
 	s.quiescing.Store(true)
 	s.quiet.EmitNow()
 	s.quiescing.Store(false)
+	if err != nil {
+		return fmt.Errorf("levelcontrol: close behind a running operation: %w", err)
+	}
 	return nil
 }
 
@@ -373,12 +380,22 @@ func (s *Server) currentLevel(ctx context.Context) (uint8, error) {
 	return level, nil
 }
 
+// lockCommands takes the command queue, waiting until ctx ends at most.
+func (s *Server) lockCommands(ctx context.Context) error {
+	if err := s.cmd.LockContext(ctx); err != nil {
+		return fmt.Errorf("levelcontrol: waiting for the running command: %w", err)
+	}
+	return nil
+}
+
 // runMoveToLevel is matter.js moveToLevel / moveToLevelWithOnOff and
 // moveToLevelLogic: the level cropped to MinLevel..MaxLevel, a rate from
 // TransitionTime (none for a null or zero one; [Server.transitionTimeOr] has
 // filled in OnOffTransitionTime), and the plain command gated by ExecuteIfOff.
 func (s *Server) runMoveToLevel(ctx context.Context, req lvldef.MoveToLevelRequest, withOnOff bool) error {
-	s.cmd.Lock()
+	if err := s.lockCommands(ctx); err != nil {
+		return err
+	}
 	defer s.cmd.Unlock()
 	options := s.effectiveOptions(ctx, uint8(req.OptionsMask), uint8(req.OptionsOverride))
 	if !withOnOff && !s.executes(options) {
@@ -398,7 +415,9 @@ func (s *Server) runMoveToLevel(ctx context.Context, req lvldef.MoveToLevelReque
 // null Rate ([Server.moveRateOr] has filled in DefaultMoveRate). The zero Rate
 // was refused before.
 func (s *Server) runMove(ctx context.Context, req lvldef.MoveRequest, withOnOff bool) error {
-	s.cmd.Lock()
+	if err := s.lockCommands(ctx); err != nil {
+		return err
+	}
 	defer s.cmd.Unlock()
 	options := s.effectiveOptions(ctx, uint8(req.OptionsMask), uint8(req.OptionsOverride))
 	if !withOnOff && !s.executes(options) {
@@ -420,7 +439,9 @@ func (s *Server) runMove(ctx context.Context, req lvldef.MoveRequest, withOnOff 
 // the current level, over TransitionTime (at once for a null one, or a
 // zero one, whose rate is infinite).
 func (s *Server) runStep(ctx context.Context, req lvldef.StepRequest, withOnOff bool) error {
-	s.cmd.Lock()
+	if err := s.lockCommands(ctx); err != nil {
+		return err
+	}
 	defer s.cmd.Unlock()
 	options := s.effectiveOptions(ctx, uint8(req.OptionsMask), uint8(req.OptionsOverride))
 	if !withOnOff && !s.executes(options) {
@@ -446,7 +467,9 @@ func (s *Server) runStep(ctx context.Context, req lvldef.StepRequest, withOnOff 
 // gated by ExecuteIfOff. The RemainingTime the cancel reports is told
 // under ctx, the command's.
 func (s *Server) runStop(ctx context.Context, req lvldef.StopRequest, withOnOff bool) error {
-	s.cmd.Lock()
+	if err := s.lockCommands(ctx); err != nil {
+		return err
+	}
 	defer s.cmd.Unlock()
 	if !withOnOff && !s.executes(s.effectiveOptions(ctx, uint8(req.OptionsMask), uint8(req.OptionsOverride))) {
 		return nil

@@ -29,6 +29,7 @@ module's consumers call:
 | `store.Settings` | string settings and counters; `SetSettings` writes several keys at once and `DeleteSettings` deletes several, all or none; `DeleteSettingsWithPrefix` deletes every key under a root ending in `.` | the facade, AccessControl's Extension, the terms acceptance, the group counter, the event-number ceiling |
 | `store.OTA` | the OTA requestor's DefaultOTAProviders and state | the OTA requestor |
 | `store.ThermostatPresets` | a Thermostat endpoint's presets | the Thermostat server (`store.NewThermostatPresetStore`) |
+| `store.EndpointRecords` | the deletion of everything `ThermostatPresets`, `DoorLocks` and a `ThermostatSuggestionStore` keep under an endpoint's key, in one write | `Aggregator.Forget` |
 | `store.DoorLocks` | a lock endpoint's users, credentials and schedules | the DoorLock server |
 | `store.ICD` | the ICD Management server's registered Check-In clients with their keys, and the ICDCounter | ICD Management (`node.Config.ICD`) |
 | `store.Eraser` | `Erase`: every row of every area, the next fabric index back at 1; the SQLite store then rewrites the file and empties its `-wal`, so the erased bytes remain in none of the store's files (flash wear-levelling, file-system snapshots and backups are beyond the module's reach) | the factory reset (`node.Node.FactoryReset`, `controller.Controller.Erase`) |
@@ -271,7 +272,7 @@ with its value, in the same transaction, when the value is deleted.
 | `ota_requestor.state` | `store` | the OTA requestor's state |
 | `door_lock.credential_key` | `cluster/lock` | the key the DoorLock server encrypts credential data with; sealed under `store.NewSealed` |
 | `icd_management.key` (`store.SettingICDKey`) | `store` | the key a store without a sealer seals the ICD registrations' keys with; created with the first registration. A store from `store.NewSealed` creates none (its sealer seals the ICD keys) and seals one an earlier store left |
-| `door_lock.saved:<key>` | `store` | a lock endpoint's records were saved at least once |
+| `door_lock.saved:<key>` | `store` | a lock endpoint's records were saved at least once; `Aggregator.Forget` erases it with them |
 | `access_control.extension.<fabric>` | `cluster/core` | AccessControl's Extension list per fabric |
 | `matter.fabric.<fabric>.vid.statement`, `matter.fabric.<fabric>.vid.vvsc` | `cluster/core` (releases before v8) | the VID verification statement and VVSC per fabric, hex, as releases before v8 kept them; the data now lives in `matter_fabrics` (`UpdateFabricVendorVerification`), `store.Upgrade` moves every such key into its fabric's columns and deletes it, and nothing writes the keys any more |
 | `operational_credentials.pending_noc`, `operational_credentials.pending_noc_update` | `cluster/core` (releases before v8) | what an AddNOC (the first key) or an UpdateNOC (the second) of a release before v8 wrote that CommissioningComplete had not committed, as JSON. Since v8 the fabric row carries that state itself (`matter_fabrics.pending`): an AddNOC inserts its row pending, an UpdateNOC marks it pending with the values it replaced, CommissioningComplete commits it with one write, and a fail-safe's end, a fresh arm and every start roll back each row still pending. A start that finds one of the two keys — a database such a release left in the middle of a commissioning — rolls back exactly what that release's start rolled back (an AddNOC's fabric by its index, or, when the index was never written, the fabric with that id and root key only if it has no identity yet; an UpdateNOC's replaced credentials when the fabric still carries the marker's id and root key) and clears the key; nothing else reads or writes them |
@@ -282,7 +283,7 @@ with its value, in the same transaction, when the value is deleted.
 | `general_commissioning.tc_acceptance` (`store.SettingTermsAcceptance`) | `cluster/core` | the committed terms-and-conditions acceptance (`<version>:<bits>`) of GeneralCommissioning's TC feature (`node.Commissioning.TermsAndConditions`); written at CommissioningComplete or by a SetTCAcknowledgements outside a fail-safe window, deleted with the last fabric, erased by the factory reset |
 | `netcomm.wifi.networks` | `cluster/core` | NetworkCommissioning's committed Wi-Fi networks, each with its SSID and its credentials, as JSON; written at CommissioningComplete on a Wi-Fi node (`node.Network.WiFi`), before the fabric is committed: a store that refuses it fails CommissioningComplete with nothing committed, and a fabric commit that fails after it writes the previous list back. The credentials are stored in clear, like the fabric's keys, unless the store seals them: whoever reads the database reads the Wi-Fi passphrase ([security model](../security.md#what-the-store-holds-in-clear)) |
 | `thermostat_user_interface_configuration.keypad_lockout` (`thermo.DefaultKeypadLockoutSetting`) | `cluster/thermo` | ThermostatUserInterfaceConfiguration's KeypadLockout, when the server is given `Settings`; `ThermostatUIConfig.SettingKey` names another key, which a second endpoint with the cluster needs |
-| `thermostat.suggestions.<key>`, `thermostat.overridden_suggestion.<key>` | `cluster/thermo` (`store.ThermostatSuggestionStore`) | a Thermostat endpoint's ThermostatSuggestions (the TLV of the list, hex) and the UniqueID of the entry a manual override holds (decimal, empty for none), written together, when the server is given `ThermostatConfig.SuggestionStore`; `<key>` is the endpoint key the host names, as for its `ThermostatPresetStore`. A start drops the stored entries that name no preset. Erased with the store |
+| `thermostat.suggestions.<key>`, `thermostat.overridden_suggestion.<key>` | `cluster/thermo` (`store.ThermostatSuggestionStore`) | a Thermostat endpoint's ThermostatSuggestions (the TLV of the list, hex) and the UniqueID of the entry a manual override holds (decimal, empty for none), written together, when the server is given `ThermostatConfig.SuggestionStore`; `<key>` is the endpoint key the host names, as for its `ThermostatPresetStore`. A start drops the stored entries that name no preset. `Aggregator.Forget` erases them |
 | `tls.certificates:<key>`, `tls.endpoints:<key>` | `cluster/tls` | the certificate tables of TlsCertificateManagement and the provisioned endpoints of TlsClientManagement, when the servers are given a `Store`; `<key>` is the server's `Key` |
 | `jointfabric.datastore:<key>` | `cluster/jointfabric` | the JointFabricDatastore server's record, when it is given a `Store`; `<key>` is the server's `Key`. It carries the joint fabric's group key sets; sealed under `store.NewSealed` |
 | `node.diagreport.index` | the facade | the heads of the node's kept diagnostic reports, newest first, the newest 20 per kind ([Diagnostic reports](diagnostic-reports.md); JSON) |
@@ -296,7 +297,15 @@ endpoint numbers are kept under. `Aggregator.Forget` deletes, in one
 `DeleteSettings` write, every key above kept under a forgotten key — the
 NodeLabel, the ConfigurationVersion, the scene table, the Binding list,
 the UserLabel list, the surface digest and the nonvolatile values — so a
-device added under the key afterwards starts from its declaration. A
+device added under the key afterwards starts from its declaration. With
+them go, in one `store.EndpointRecords` write, the records the store keeps
+under the key in areas of its own: a lock's users, credentials and
+schedules, and a Thermostat's presets and suggestions. That is the node's
+store: records a host keeps in another store, or under another key than the
+endpoint's stable key, are the host's to delete. A lock whose records went
+starts from its declaration's when it is mounted, also when it was built
+before the `Forget`; a Thermostat server reads its presets and suggestions
+when it is built, so build one for a forgotten key after the `Forget`. A
 served endpoint, in any partition, whose key or a part key lies in a
 forgotten tree is taken off the wire for the erasure and served again
 after it, at the endpoint number it had; only a key the batch forgot and
@@ -377,7 +386,7 @@ and `sqlstore.Apply`:
 | --- | --- |
 | `matter_settings` `controller.ca` | the CA: root certificate, root key, certificate counter (JSON, matter.js field names) |
 | `matter_settings` `controller.ca.fabric` | our fabric: fabric id, root node id, IPK, index, label, our key and NOC |
-| `matter_settings` `controller.dcl.trust` | the DCL trust store (reference controller, with `--dcl`) |
+| `matter_settings` `controller.dcl.trust` | the DCL trust store (reference controller, with `--dcl prod`; `controller.dcl.trust.testnet` with `--dcl testnet`) |
 | not in the database: `controller/dcl.CertificateOptions.CRLStore` | the revocation lists in use per issuer, and the day each issuer was last asked about; the reference controller keeps them in the directory `<db>.crls/` (`dcl.DirectoryCRLStore`) |
 | `matter_settings` `controller.ota.consents` | the OTA update manager's consents, with `Config.OTA`: peer, target, transfer options, the time a failed update failed (JSON; no key while there is none) |
 | `matter_settings` `controller.ota.available` | the updates the OTA update manager's checks found, with `Config.OTA`: peer, the update's details, the node's version it was found against, when, whether the finding check asked the ledgers only, the last failed check of its product (JSON; no key while there is none) |
@@ -389,6 +398,7 @@ and `sqlstore.Apply`:
 | `matter_client_entries` | each node's own entries, apart from its attribute values so no reported attribute can reach one: `settings` (disabled, auto-subscribe, default subscription), `record` (the commissioning record) |
 | `matter_client_entries`, `icd.keys` and `icd` | each node's ICD Check-In registration: the key and the pending key in `icd.keys` (a secret), counter state, monitored subject and client type in `icd` |
 | `matter_client_entries`, `onboarding.code` and `onboarding` | a node's onboarding code, when kept (`Config.KeepOnboardingCodes`) or attached: the code in `onboarding.code` — a secret, like the keys above — its source, the time and the checks it passed in `onboarding` |
+| `matter_metadata`, `store.seal_scrub_owed` | set while the file owes a scrub: of a sealing, of a secret adopted with `store.AdoptSecretSetting`, or of a root key `controller.Config.CAKey` took out of the database (`store.Store.ScrubOwed`) |
 | `matter_client_metadata` | the registry's marks: `sqlstore.seal_scrub_owed` while a sealing's scrub of the file has not finished (`sqlstore.NewSealed`, `Store.ScrubOwed`), and the seal canary `sqlstore.seal_canary`, its sealed value in `data` (v3) |
 
 The two `controller.ca` keys are `ca.SettingStore`'s default; another
@@ -464,8 +474,21 @@ backup tool around it. What a backup has to respect:
 - **Run one copy at a time.** A restored database is the same node: the
   same fabrics, the same operational identity. Two running copies answer
   as one node under one identity.
+- **Rotate the group key sets after a restore.** The store holds the counter
+  the node or controller numbers its group messages with, and a restored
+  store continues from the copy's mark. Once more messages were sent after the
+  copy than the 1000 counters a mark reserves ahead, counters come again
+  under the same group keys: a receiver that remembers them drops the new messages as duplicates, and two
+  messages encrypted under one key with one counter lose their
+  confidentiality towards each other. A new epoch key ends both. For a
+  controller that sends to groups, write new key sets to its groups' nodes
+  before it sends to a group again; for a node that sends group messages,
+  have the administrator that wrote its key sets write new ones. The restored
+  store cannot tell how far the counter had gone, so the module does not do
+  this by itself. Unicast sessions are not concerned: each starts with keys
+  of its own.
 
-*Source: `store/doc.go` (package doc, Secrets at rest), `store/schema.sql` (`matter_node_identities`), `store/seal.go` (`NewSealed`), `examples/reference-controller/README.md` (The database).*
+*Source: `groups/counter.go` (`GroupDataCounterKey`, `dataCounter`), `store/doc.go` (package doc, Secrets at rest), `store/schema.sql` (`matter_node_identities`), `store/seal.go` (`NewSealed`), `examples/reference-controller/README.md` (The database).*
 
 ### Hot backup of a running node
 

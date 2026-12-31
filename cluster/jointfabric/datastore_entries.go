@@ -148,6 +148,17 @@ func find[E any](list []E, pred func(*E) bool) *E {
 	return nil
 }
 
+// entriesOf counts the node's entries.
+func entriesOf[E any, P synced[E]](list []E, node datatype.NodeID) int {
+	n := 0
+	for i := range list {
+		if P(&list[i]).node() == node {
+			n++
+		}
+	}
+	return n
+}
+
 // drop removes the entries pred matches and reports whether there were any.
 func drop[E any](list *[]E, pred func(*E) bool) bool {
 	n := len(*list)

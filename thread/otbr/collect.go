@@ -55,7 +55,8 @@ var diagnosticTypes = []string{
 // without a flavour it is an [*Error] of [CodeUnsupported]. The three requests
 // of the collection flavour are the only ones the client changes something at
 // the border router with, a [BorderRouter]'s aside. Of the records with one
-// RLOC16 the first is kept.
+// RLOC16 the first is kept, and one that names no device, with neither an
+// extended address nor an RLOC16, is left out.
 //
 // The results are one state per border router, so concurrent calls share one
 // collection, which runs until it is done or no caller is left.
@@ -263,8 +264,10 @@ func (c *Client) runAction(ctx context.Context, timeout time.Duration, kind acti
 	}
 }
 
-// dedupeByRloc16 keeps the first record of an RLOC16 and every one without
-// (OtbrRestDiagnosticSource.ts:339-351).
+// dedupeByRloc16 keeps the first record of an RLOC16 and every one that has an
+// extended address alone (OtbrRestDiagnosticSource.ts:339-351). A record with
+// neither, which matter.js keeps, is left out: nothing tells it from another
+// or places it in the network.
 func dedupeByRloc16(nodes []thread.DiagnosticResponse) []thread.DiagnosticResponse {
 	seen := map[uint16]bool{}
 	var out []thread.DiagnosticResponse
@@ -274,6 +277,8 @@ func dedupeByRloc16(nodes []thread.DiagnosticResponse) []thread.DiagnosticRespon
 				continue
 			}
 			seen[*r] = true
+		} else if len(nodes[i].ExtMACAddress) == 0 {
+			continue
 		}
 		out = append(out, nodes[i])
 	}

@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/dcl"
+	"thingfabric.dev/go-fabric/internal/dclseam"
 )
 
 // VendorsFile is the snapshot's vendor list: the vendor records of the
@@ -65,7 +66,7 @@ func (s *Snapshot) loadVendors(fsys fs.FS) error {
 		}
 		v := dcl.VendorInfo{
 			VendorID: datatype.VendorID(*e.VendorID), VendorName: e.VendorName, CompanyLegalName: e.CompanyLegalName,
-			CompanyPreferredName: e.CompanyPreferredName, VendorLandingPageURL: e.VendorLandingPageURL, Creator: e.Creator,
+			CompanyPreferredName: e.CompanyPreferredName, VendorLandingPageURL: dclseam.WebURL(e.VendorLandingPageURL), Creator: e.Creator,
 		}
 		s.vendors[v.VendorID] = v
 		s.seed.Vendors = append(s.seed.Vendors, v)

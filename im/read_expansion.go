@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/readpass"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -116,7 +117,10 @@ type expandedResult struct {
 }
 
 // NewAttributeExpansion returns the expansion of paths against d for
-// subject. A repeat of an identical path is read once ([DedupAttributePaths]).
+// subject. A path that repeats an earlier one is read once
+// ([DedupAttributePaths]). The expansion ends early once ctx has ended,
+// between two paths or two endpoints of a path: a caller whose ctx can end
+// checks it before it takes the results for all.
 func NewAttributeExpansion(ctx context.Context, d Dispatcher, subject contract.Subject, paths []ConcreteAttributePath) *AttributeExpansion {
 	e := &AttributeExpansion{
 		ctx:     ctx,
@@ -168,6 +172,9 @@ func (e *AttributeExpansion) StatusesFirst(isStatus func(requested ConcreteAttri
 func (e *AttributeExpansion) prepare() {
 	e.prepared = true
 	for i, p := range e.paths {
+		if e.ctx.Err() != nil {
+			return
+		}
 		if !isConcreteAttributePath(p) {
 			continue
 		}
@@ -259,9 +266,16 @@ func (e *AttributeExpansion) Next() (requested ConcreteAttributePath, result Rea
 }
 
 // fill loads the next batch: the current path's next endpoint, else the
-// next path. It returns false once the paths are exhausted.
+// next path. It returns false once the paths are exhausted or the
+// request's context has ended.
 func (e *AttributeExpansion) fill() bool {
 	for {
+		if e.ctx.Err() != nil {
+			// A wildcard whose every result is left out — denied, or held
+			// by the reader — hands nothing out between its endpoints, so
+			// nobody but the walk itself can end it.
+			return false
+		}
 		if e.nextEndpoint < len(e.endpoints) {
 			ep := e.endpoints[e.nextEndpoint]
 			e.nextEndpoint++
@@ -397,7 +411,8 @@ type ReadReports struct {
 }
 
 // NewReadReports returns the reports of req's attribute paths against d
-// for subject, as for [HandleReadRequest].
+// for subject, as for [HandleReadRequest]. They end early once ctx has ended
+// ([NewAttributeExpansion]).
 func NewReadReports(ctx context.Context, d Dispatcher, subject contract.Subject, req ReadRequest) *ReadReports {
 	r := &ReadReports{
 		filters: DataVersionFiltersFor(req.DataVersionFilters, subject.LocalNodeID),
@@ -409,6 +424,10 @@ func NewReadReports(ctx context.Context, d Dispatcher, subject contract.Subject,
 		pase: subject.IsPASE(),
 	}
 	r.aclChecker, r.privProvider = d, d
+	if len(r.filters) > 0 {
+		// A cluster the filters leave out is not read either.
+		ctx = readpass.WithHeld(ctx, r.held)
+	}
 	// The subject's access check rides with the request, so a dispatcher
 	// authorises each location before it reads the server there
 	// ([LookupAuthority]); the per-result check below stays the gate of
@@ -428,6 +447,13 @@ func NewReadReports(ctx context.Context, d Dispatcher, subject contract.Subject,
 		return keep && rep.IsStatus
 	})
 	return r
+}
+
+// held reports whether the request's filters name (endpoint, clusterID) at
+// version.
+func (r *ReadReports) held(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, version datatype.DataVersion) bool {
+	cached, ok := MatchDataVersionFilter(r.filters, endpoint, clusterID)
+	return ok && cached == version
 }
 
 // readPrivilege returns the minimum privilege needed to read the given
@@ -500,11 +526,9 @@ func (r *ReadReports) report(path ConcreteAttributePath, res ReadResult) (rep At
 	// has a version is compared (ReadResult.HasDataVersion); every value,
 	// 0 and 1 included, is an ordinary version.
 	if len(r.filters) > 0 && res.Status == contract.StatusSuccess && res.HasDataVersion {
-		if cached, ok := matchDataVersionFilter(r.filters, res.Path.Endpoint, res.Path.Cluster); ok {
-			if cached == res.DataVersion {
-				// Controller cache is fresh — omit this cluster.
-				return AttributeReport{}, false
-			}
+		if r.held(res.Path.Endpoint, res.Path.Cluster, res.DataVersion) {
+			// Controller cache is fresh — omit this cluster.
+			return AttributeReport{}, false
 		}
 	}
 	rep = AttributeReport{Path: res.Path, DataVersion: res.DataVersion, HasDataVersion: res.HasDataVersion}

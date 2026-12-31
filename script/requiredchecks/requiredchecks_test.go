@@ -161,7 +161,7 @@ var notRequired = []decision{
 	{
 		"dependabot-auto-merge.yml", "auto-merge", unrecorded,
 		"no recorded reason. The workflow starts on pull_request_target; its header records what the job does (it " +
-			"queues Dependabot's minor and patch pull requests for auto-merge), not a decision about the required list.",
+			"queues Dependabot's minor and patch pull requests, those of GitHub Actions aside, for auto-merge), not a decision about the required list.",
 	},
 }
 

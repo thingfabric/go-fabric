@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net"
 	"net/netip"
+	"strings"
 	"sync"
 	"syscall"
 	"testing"
@@ -189,6 +190,9 @@ func TestStartProbes(t *testing.T) {
 	if f := AttestationFinding(diagreport.AttestationTestChain); f.Diagnosis.Code != diagreport.CodeAttestationTestChain {
 		t.Errorf("test chain: %+v", f)
 	}
+	if f := AttestationFinding(diagreport.AttestationFromProvider); f.OK || f.Diagnosis.Code != diagreport.CodeProbeNotRun {
+		t.Errorf("provider: %+v", f)
+	}
 	if f := AttestationFinding(diagreport.AttestationConfigured); !f.OK {
 		t.Errorf("configured: %+v", f)
 	}
@@ -351,6 +355,49 @@ func TestReportsSpeakTheRespondersWords(t *testing.T) {
 	} {
 		if diagreport.AddressChange(of) != in {
 			t.Errorf("the responder's direction %q is %q in a report", of, in)
+		}
+	}
+}
+
+// TestNameFindingsPublic: a finding about the node's own names states them
+// in the full variant and neither the instance nor the host name, nor a
+// name another device answered with, in the public one.
+func TestNameFindingsPublic(t *testing.T) {
+	t.Parallel()
+	const (
+		inst  = "0A1B2C3D4E5F6071-00000000DEADBEEF"
+		label = "annas-bridge"
+		other = "Bobs-Speaker"
+	)
+	svcs := []mdns.Service{{InstanceName: inst, ServiceType: "_matter._tcp", Port: 5540, HostName: label}}
+	host, fqdn := label+".local", inst+"._matter._tcp.local"
+	conflict := NameConflictFinding(t.Context(), newFakeQueryConn([]mdns.DNSRecord{
+		{Name: strings.ToUpper(host), Type: mdns.DNSTypeAAAA, TTL: 120, IP: netip.MustParseAddr("fd00::99")},
+		{Name: fqdn, Type: mdns.DNSTypeSRV, TTL: 120, SRV: mdns.DNSSRV{Target: other + ".lan", Port: 5540}},
+	}), svcs, nil, time.Hour)
+	own := OwnRecordFinding(inst, errors.New("no answer from "+inst))
+	for name, f := range map[string]diagreport.Finding{"conflict": conflict, "own record": own} {
+		r := &diagreport.Report{
+			Schema: diagreport.SchemaID, Kind: diagreport.KindStartup, Startup: &diagreport.Startup{Trigger: diagreport.TriggerSelfTest},
+			Findings: []diagreport.Finding{f}, Salt: []byte("a salt"),
+		}
+		r.Diagnosis = diagreport.Classify(r)
+		full, err := r.JSON(diagreport.Full)
+		if err != nil || !strings.Contains(string(full), inst) {
+			t.Fatalf("%s: the full variant does not name the instance (%v)", name, err)
+		}
+		pub, err := r.JSON(diagreport.Public)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := strings.ToLower(string(pub) + r.Markdown(diagreport.Public))
+		for _, v := range []string{inst, "deadbeef", label, other} {
+			if strings.Contains(out, strings.ToLower(v)) {
+				t.Errorf("%s: the public variant holds %q", name, v)
+			}
+		}
+		if !strings.Contains(out, "port 5540") && name == "conflict" {
+			t.Errorf("the public variant lost the port")
 		}
 	}
 }

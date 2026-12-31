@@ -97,6 +97,7 @@ const routeProbeTimeout = time.Second
 // other error says nothing about routing and passes.
 func RouteFinding(ctx context.Context, addrs []netip.AddrPort) diagreport.Finding {
 	var missing []string
+	var ids []diagreport.Identifier
 	for _, a := range addrs {
 		if !a.IsValid() {
 			continue
@@ -110,10 +111,13 @@ func RouteFinding(ctx context.Context, addrs []netip.AddrPort) diagreport.Findin
 		}
 		if errors.Is(err, syscall.ENETUNREACH) || errors.Is(err, syscall.EHOSTUNREACH) {
 			missing = append(missing, fmt.Sprintf("No route to %s: %v.", a, err))
+			ids = append(ids, diagreport.Identifier{Kind: diagreport.IdentifierAddress, Value: a.String()})
 		}
 	}
 	if len(missing) > 0 {
-		return finding(diagreport.ProbeRoute, diagreport.CodeIPv6RouteMissing, missing...)
+		f := finding(diagreport.ProbeRoute, diagreport.CodeIPv6RouteMissing, missing...)
+		f.Identifiers = ids
+		return f
 	}
 	return diagreport.Finding{Probe: diagreport.ProbeRoute, OK: true}
 }
@@ -124,6 +128,8 @@ func OwnRecordFinding(instance string, err error) diagreport.Finding {
 	if err == nil {
 		return diagreport.Finding{Probe: diagreport.ProbeOwnRecord, OK: true}
 	}
-	return finding(diagreport.ProbeOwnRecord, diagreport.CodeMDNSSelfUnresolvable,
+	f := finding(diagreport.ProbeOwnRecord, diagreport.CodeMDNSSelfUnresolvable,
 		fmt.Sprintf("The query for %s from this host got no answer: %v. Which layer blocks it (container network, firewall, IGMP/MLD snooping) is not visible.", instance, err))
+	f.Identifiers = []diagreport.Identifier{{Kind: diagreport.IdentifierInstance, Value: instance}}
+	return f
 }

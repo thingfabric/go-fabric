@@ -100,3 +100,70 @@ func TestListingItemBound(t *testing.T) {
 		}
 	})
 }
+
+// TestAnswerItemBound: an answer that is not paginated is refused by the count
+// of its items, over all its arrays together, before one is decoded.
+func TestAnswerItemBound(t *testing.T) {
+	t.Parallel()
+	items := strings.TrimSuffix(strings.Repeat("{},", maxListingItems+1), ",")
+	half := strings.TrimSuffix(strings.Repeat("{},", maxListingItems/2), ",")
+	for name, tc := range map[string]struct {
+		body string
+		ask  func(ctx context.Context, c *Client) error
+	}{
+		"the points of an issuer": {
+			`{"pkiRevocationDistributionPointsByIssuerSubjectKeyID":{"schemaVersion":0,"points":[` + items + `]}}`,
+			func(ctx context.Context, c *Client) error {
+				_, err := c.RevocationPointsByIssuer(ctx, "AB")
+				return err
+			},
+		},
+		"the certificates of a key": {
+			`{"certificates":[{"schemaVersion":0,"certs":[` + half + `]},{"schemaVersion":0,"certs":[` + half + `]}]}`,
+			func(ctx context.Context, c *Client) error {
+				_, err := c.CertificatesBySubjectKeyID(ctx, "AB")
+				return err
+			},
+		},
+		"the certificates of a root": {
+			`{"approvedCertificates":{"subject":"s","subjectKeyId":"k","schemaVersion":0,"certs":[` + items + `]}}`,
+			func(ctx context.Context, c *Client) error {
+				_, err := c.RootCertificateBySubject(ctx, SubjectReference{Subject: "s", SubjectKeyID: "k"})
+				return err
+			},
+		},
+		"the roots": {
+			`{"approvedRootCertificates":{"schemaVersion":0,"certs":[` + items + `]}}`,
+			func(ctx context.Context, c *Client) error { _, err := c.RootCertificates(ctx); return err },
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(tc.body)) }))
+			t.Cleanup(srv.Close)
+			if err := tc.ask(t.Context(), &Client{BaseURL: srv.URL, HTTPClient: srv.Client()}); err == nil || !strings.Contains(err.Error(), "items") {
+				t.Fatalf("%v, want the answer refused by its items", err)
+			}
+		})
+	}
+}
+
+// TestLedgerRequestKeepsHTTPS: a ledger asked over https that redirects to
+// http is not followed there, with a host's client as with the module's.
+func TestLedgerRequestKeepsHTTPS(t *testing.T) {
+	t.Parallel()
+	var plain atomic.Int32
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		plain.Add(1)
+		_, _ = w.Write([]byte(`{"approvedRootCertificates":{"schemaVersion":0,"certs":[{"subject":"s","subjectKeyId":"k"}]}}`))
+	}))
+	t.Cleanup(target.Close)
+	ledger := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, target.URL+r.URL.Path, http.StatusFound)
+	}))
+	t.Cleanup(ledger.Close)
+	roots, err := (&Client{BaseURL: ledger.URL, HTTPClient: ledger.Client()}).RootCertificates(t.Context())
+	if err == nil || plain.Load() != 0 {
+		t.Fatalf("%d roots, %v, %d requests over http; want the redirect refused", len(roots), err, plain.Load())
+	}
+}

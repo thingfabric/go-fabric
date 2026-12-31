@@ -170,7 +170,36 @@ func (m *Manager) CheckForUpdates(ctx context.Context) error {
 func (m *Manager) checkForUpdates(ctx context.Context) error {
 	_, failed := m.queryUpdatesAndReport(ctx, nil, true)
 	m.cleanupObsoleteUpdates(ctx)
+	m.trimImages(ctx)
 	return failed
+}
+
+// trimImages has the store give up ledger images beyond its total size
+// ([softwareupdate.Images.Trim]). It keeps those of a product a node reports, or
+// that an update consented to or queued is of. With no node known it does
+// nothing: the store may be read before the nodes are.
+func (m *Manager) trimImages(ctx context.Context) {
+	needed := map[product]struct{}{}
+	for _, p := range m.deps.products() {
+		needed[p] = struct{}{}
+	}
+	if len(needed) == 0 {
+		return
+	}
+	m.mu.Lock()
+	for _, c := range m.consents {
+		needed[product{c.VendorID, c.ProductID}] = struct{}{}
+	}
+	for _, e := range m.queue {
+		needed[product{e.VendorID, e.ProductID}] = struct{}{}
+	}
+	m.mu.Unlock()
+	if _, err := m.cfg.Images.Trim(ctx, func(vid datatype.VendorID, pid uint16) bool {
+		_, ok := needed[product{vid, pid}]
+		return ok
+	}); err != nil {
+		m.log.WarnContext(ctx, "ota.manager.trim_failed", slog.Any("err", err))
+	}
 }
 
 // cleanupObsoleteUpdates is #cleanupObsoleteUpdates
@@ -383,6 +412,7 @@ func (m *Manager) checkProductForUpdates(ctx context.Context, vid datatype.Vendo
 	if _, err := m.cfg.Images.DownloadUpdate(ctx, info, false); err != nil {
 		return nil, err
 	}
+	m.trimImages(ctx)
 	details := softwareupdate.SoftwareUpdateInfo{
 		VendorID: info.VendorID, ProductID: info.ProductID, SoftwareVersion: info.SoftwareVersion,
 		SoftwareVersionString: info.SoftwareVersionString, ReleaseNotesURL: info.ReleaseNotesURL,

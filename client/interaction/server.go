@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/aclrule"
 	"thingfabric.dev/go-fabric/internal/logattrs"
+	"thingfabric.dev/go-fabric/internal/readpass"
 	"thingfabric.dev/go-fabric/internal/reportchunk"
 	"thingfabric.dev/go-fabric/internal/tracing"
 	"thingfabric.dev/go-fabric/internal/valueenc"
@@ -411,9 +412,10 @@ func (s *Server) read(ctx context.Context, x *exchange.Exchange, req im.ReadRequ
 	rctx := s.requestContext(ctx, x)
 	subject := requestSubject(x)
 	subject.FabricFiltered = req.FabricFiltered
+	rctx, pass := readpass.Begin(rctx, subject)
 	budget := x.Session().MaxPayloadSize()
 	write := reportchunk.Writer(s.cfg.ValueWriter)
-	chunker := reportchunk.New(im.ReportData{SuppressResponse: true}, budget, budget, write, reportchunk.Reads(im.NewReadReports(rctx, d, subject, req)), nil, s.encodeFailed)
+	chunker := reportchunk.New(im.ReportData{SuppressResponse: true}, budget, budget, write, reportchunk.Reads(im.NewReadReports(rctx, d, subject, req)), nil, s.encodeFailed).ForRead(rctx, pass)
 	for {
 		chunk, ok, err := chunker.Next()
 		if err == nil && !ok {

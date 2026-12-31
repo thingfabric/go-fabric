@@ -33,7 +33,9 @@ func (s *ColorControlServer) MatterInvoke(ctx context.Context, cmdID datatype.Co
 	if resp, handled, err := s.host.Invoke(ctx, cmdID, fields); handled {
 		return resp, err
 	}
-	s.cmd.Lock()
+	if err := s.lockCommands(ctx); err != nil {
+		return nil, err
+	}
 	defer s.cmd.Unlock()
 	s.mu.Lock()
 	prev, gen := s.st, s.setGen

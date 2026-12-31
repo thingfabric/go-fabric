@@ -311,6 +311,10 @@ func checkChain(ctx context.Context, store PAAStore, dac, pai *attestcert.Cert, 
 		}
 		return nil, false, fail(PaaNotTrusted, "The trust store has no PAA with the PAI's authority key identifier "+hex.EncodeToString(paiAkid))
 	}
+	if meta.withdrawn() {
+		return nil, false, fail(PaaNotTrusted, "The PAA with the PAI's authority key identifier "+hex.EncodeToString(paiAkid)+
+			" is withdrawn: the ledger was found to list it no more at "+meta.WithdrawnAt.UTC().Format(time.RFC3339))
+	}
 	paa, err := parsePAA(meta, paiAkid)
 	if err != nil {
 		return nil, false, err

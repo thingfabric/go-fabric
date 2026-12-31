@@ -175,7 +175,7 @@ implementation must not retain or modify them.
 | `pase.lockouts` (`MetricPASELockouts`) | counter | — | a PASE lockout engaged at the failure cap (20); the commissioning window closes with it | the same function, where the lockout engages |
 | `aggregator.reassemblies` (`MetricAggregatorReassemblies`) | counter | — | a completed reassembly of the bridged-device topology | `node/aggregator.go` (`reassemble`) |
 | `mrp.retransmits` (`MetricMRPRetransmits`) | counter | session type | a reliable message sent again | the device side's MRP pump (`bridge/ackpump.go`) and the node's client exchanges (`client/exchange.Config.Retransmitted`, which names the session) |
-| `panics.recovered` (`MetricPanicsRecovered`) | counter | — | a panic recovered on a datagram or connection path; the message was dropped (a panic in a TCP connection's reader closes that connection) | the UDP and TCP listeners' `OnPanicRecovered` hook (`transport/udp`, `transport/tcp`), on the bridge's and the client's sockets |
+| `panics.recovered` (`MetricPanicsRecovered`) | counter | — | a panic recovered on a datagram or connection path, or on a goroutine of the node that runs host code; the message or the step was dropped (a panic in a TCP connection's reader closes that connection), and the log has the stack | the UDP and TCP listeners' `OnPanicRecovered` hook (`transport/udp`, `transport/tcp`), on the bridge's and the client's sockets; `matter.bridge.panic`, `node.panic` and `matter.callbacks.panic` in the log |
 
 Every counter the module kept before keeps its reader:
 `Bridge.DeviceLoad` serves GeneralDiagnostics, the listeners'
@@ -533,7 +533,8 @@ subscription's, its bootstrap read's and the newly-commissioned read's:
 `Node.EventHistory(since, limit)` returns them oldest first (`since`
 inclusive, a positive `limit` keeps the newest) as `client.RecordedEvent`,
 the event with its decoded payload. `Config.EventHistory` sizes it (0 keeps
-`client.DefaultEventHistory`, 100; negative keeps none); it is memory only
+`client.DefaultEventHistory`, 100; negative keeps none), and large events
+take the place of several ([Limits](limits.md)); it is memory only
 and `Node.Erase` clears it. An event is in the history when `Hooks.Event`
 runs, so that hook is its change notification. matter.js's `ClientNode`
 keeps no history; this is the module's own (`BD-Matter-ClientNodeEventHistory`).

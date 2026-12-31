@@ -324,11 +324,12 @@ func TestRefreshEndsOnARefusedSave(t *testing.T) {
 
 // TestAddGroupAndMergesAreBounded: AddGroup holds GroupList to MaxGroups; a
 // refresh whose node lists more ACL entries than MaxACLs ends with
-// ErrNoMemory before it writes a list to the node; with NodeACLList full of
-// other nodes' entries a further node's refresh ends with
-// RESOURCE_EXHAUSTED before it writes the node a list without its own entry
+// ErrNoMemory before it writes a list to the node; with MaxACLs entries still
+// to be sent to a node, its refresh ends with RESOURCE_EXHAUSTED before it
+// writes the node a list without the entry it has
 // (RefreshWithFullAclListDoesNotWriteNodeAcls,
-// TestJointFabricDatastore.cpp:2367 at 043d5633).
+// TestJointFabricDatastore.cpp:2367 at 043d5633, where other nodes' entries
+// fill the list).
 func TestAddGroupAndMergesAreBounded(t *testing.T) {
 	ctx := t.Context()
 	d := newStore(t, nil)
@@ -354,17 +355,17 @@ func TestAddGroupAndMergesAreBounded(t *testing.T) {
 	r3.acls = []dsdef.DatastoreACLEntryStruct{{ListId: 1000, AclEntry: viewCASE}}
 	d3 := newStore(t, r3)
 	for i := range MaxACLs {
-		d3.t.ACLs = append(d3.t.ACLs, aclEntry{NodeID: datatype.NodeID(100 + uint64(i)), ListID: uint16(i), StatusEntry: dsdef.DatastoreStatusEntryStruct{State: stateCommitted}})
+		d3.t.ACLs = append(d3.t.ACLs, aclEntry{NodeID: 5, ListID: uint16(i), aclValue: aclValue{Subjects: []uint64{uint64(i) + 1}}, StatusEntry: dsdef.DatastoreStatusEntryStruct{State: statePending}})
 	}
 	mustOK(t, d3.AddPendingNode(ctx, 5, "n"))
 	if err := d3.RefreshNode(ctx, 5); statusOf(err) != contract.StatusResourceExhausted {
-		t.Fatalf("refresh of a further node: %v", err)
+		t.Fatalf("refresh of a full node: %v", err)
 	}
 	if n := len(d3.NodeACLList()); n != MaxACLs || r3.syncedACLs != nil {
 		t.Fatalf("%d ACL entries, wrote %+v", n, r3.syncedACLs)
 	}
 	if nodes := d3.NodeList(); len(nodes) != 1 || nodes[0].CommissioningStatusEntry.State != statePending {
-		t.Fatalf("the further node: %+v", nodes)
+		t.Fatalf("the full node: %+v", nodes)
 	}
 }
 
@@ -374,15 +375,15 @@ func TestNextListIDAtTheTop(t *testing.T) {
 	d := newStore(t, nil)
 	d.t.Bindings = make([]bindingEntry, 2)
 	d.t.Bindings[1].ListId = 0xFFFF
-	if got := d.nextListIDLocked(); got != 1 {
+	if got, err := d.listIDsLocked().take(); got != 1 || err != nil {
 		t.Fatalf("next list id %d", got)
 	}
 	d.t.ACLs = []aclEntry{{ListID: 1}}
-	if got := d.nextListIDLocked(); got != 2 {
+	if got, err := d.listIDsLocked().take(); got != 2 || err != nil {
 		t.Fatalf("next list id %d", got)
 	}
 	d.t.Bindings, d.t.ACLs = nil, nil
-	if got := d.nextListIDLocked(); got != 0 {
+	if got, err := d.listIDsLocked().take(); got != 0 || err != nil {
 		t.Fatalf("next list id of empty lists %d", got)
 	}
 }

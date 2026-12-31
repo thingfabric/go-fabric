@@ -117,7 +117,10 @@ type Snapshot struct {
 	seed *dcl.VendorSeed
 }
 
-var _ attestation.PAAStore = (*Snapshot)(nil)
+var (
+	_ attestation.PAAStore  = (*Snapshot)(nil)
+	_ ctldcl.LedgerSnapshot = (*Snapshot)(nil)
+)
 
 // Embedded loads the snapshot embedded from data/.
 func Embedded() (*Snapshot, error) {
@@ -227,6 +230,18 @@ func (s *Snapshot) Skipped() int { return s.skipped }
 func (s *Snapshot) PAA(_ context.Context, skid []byte) (attestation.PAA, bool) {
 	p, ok := s.paas[strings.ToUpper(hex.EncodeToString(skid))]
 	return p, ok
+}
+
+// Roots implements [ctldcl.LedgerSnapshot]: the loaded PAAs, and the ledger the
+// manifest names.
+func (s *Snapshot) Roots() (ledger string, roots map[attestation.KeyID]attestation.PAA) {
+	roots = make(map[attestation.KeyID]attestation.PAA, len(s.paas))
+	for skid, root := range s.paas {
+		if id, err := attestation.ParseKeyID(skid); err == nil {
+			roots[id] = root
+		}
+	}
+	return s.src.Ledger, roots
 }
 
 // AcceptsTestCertificates implements [attestation.PAAStore]: a snapshot

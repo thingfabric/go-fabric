@@ -12,8 +12,10 @@ import (
 	"net"
 	"slices"
 	"sync"
+	"time"
 
 	"thingfabric.dev/go-fabric/bdx"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
@@ -425,8 +427,16 @@ func (n *Node) clientFabric(addr exchange.PeerAddress) (handshake.Fabric, bool) 
 // gets its response first: that peer is deleted once the response is out
 // ([im.DeferAfterResponse]), as the bridge closes its invoking session
 // after the response.
+//
+// The peers go beside each other, and their farewells within
+// [clientFarewellBudget]: a peer whose connection takes nothing holds the
+// removal for that long, and none for the others.
 func (n *Node) forgetClientPeers(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	invoking := invokingClientSession(ctx)
+	bounded, cancel := clock.WithTimeout(ctx, clock.Or(n.cfg.Clock), clientFarewellBudget)
+	defer cancel()
+	var gone sync.WaitGroup
+	defer gone.Wait() // before cancel
 	for _, cs := range n.clientStacks() {
 		for _, p := range cs.peers.Peers() {
 			if p.Address().FabricIndex != fabricIndex {
@@ -438,10 +448,15 @@ func (n *Node) forgetClientPeers(ctx context.Context, fabricIndex datatype.Fabri
 					continue
 				}
 			}
-			p.Delete(ctx)
+			gone.Go(func() { n.contain("forget_client_peer", func() { p.Delete(bounded) }) })
 		}
 	}
 }
+
+// clientFarewellBudget bounds the CloseSessions a removed fabric's
+// client-stack peers are sent: this module's judgement, what the bridge gives
+// the fabric's own (package bridge, fabricLeavingBudget).
+const clientFarewellBudget = 2500 * time.Millisecond
 
 // invokingClientSession is the client-stack session the request of ctx
 // arrived on ([mattercore.WithInvokeSession]), nil when it arrived on

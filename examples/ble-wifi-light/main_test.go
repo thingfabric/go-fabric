@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -128,5 +129,32 @@ func TestMalformedPasscodeIsNotEchoed(t *testing.T) {
 	const secret = "2468135x"
 	if _, err := parseFlags([]string{"--passcode", secret}); err == nil || strings.Contains(err.Error(), secret) || !strings.Contains(err.Error(), "--passcode") {
 		t.Fatalf("parseFlags(--passcode %s) = %v, want a refusal that names the flag and not the value", secret, err)
+	}
+}
+
+// TestPasscodeSources: the passcode comes from the flag, from the file an "@"
+// flag names, from the environment without a flag, else it is the test one.
+func TestPasscodeSources(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "passcode")
+	if err := os.WriteFile(path, []byte("20202024\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		env  string
+		args []string
+		want uint
+	}{
+		{want: 20202021},
+		{env: "20202025", want: 20202025},
+		{env: "20202025", args: []string{"--passcode", "20202026"}, want: 20202026},
+		{env: "20202025", args: []string{"--passcode", "@" + path}, want: 20202024},
+	} {
+		t.Setenv(passcodeEnv, c.env)
+		if o, err := parseFlags(c.args); err != nil || o.passcode != c.want {
+			t.Errorf("%q with $%s=%q: %d, %v, want %d", c.args, passcodeEnv, c.env, o.passcode, err, c.want)
+		}
+	}
+	if _, err := parseFlags([]string{"--passcode", "@" + path + ".missing"}); err == nil || !strings.Contains(err.Error(), "--passcode") {
+		t.Errorf("a missing file: %v", err)
 	}
 }

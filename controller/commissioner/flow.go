@@ -393,9 +393,10 @@ func (f *flow) execute(ctx context.Context) error {
 // #requestAbort (ControllerCommissioningFlow.ts:557-559 at 2fc8945be): the
 // caller's ctx until CommissioningComplete is started, then one the
 // caller cannot end, so that the device's answer decides from there
-// (:2176). It keeps ctx's values. It drops ctx's deadline as well: the
-// bound of each request from there is the exchange's own response
-// timeout, as matter.js's requests carry no signal then.
+// (:2176, #completeCommissioning). It keeps ctx's values. It drops ctx's deadline as well: each
+// request from there is bounded by the exchange's own response timeout, as
+// matter.js's requests, which carry no signal then, and by uncancelableWait
+// (invokeWith).
 func (f *flow) requestContext(ctx context.Context) context.Context {
 	if f.committed {
 		return context.WithoutCancel(ctx)
@@ -589,9 +590,16 @@ func (f *flow) invoke(ctx context.Context, req spec.RequestPayload, extended boo
 }
 
 // invokeWith is #invokeCommand with the request options (ControllerCommissioningFlow.ts:541-559).
+// Once CommissioningComplete is started no cancel reaches the request, and
+// uncancelable bounds it.
 func (f *flow) invokeWith(ctx context.Context, req spec.RequestPayload, opts interaction.InvokeOptions) (interaction.Result, error) {
 	ia := f.interaction()
-	res, err := ia.Invoke(ctx, rootEndpoint, req, opts)
+	send := func(ctx context.Context) (interaction.Result, error) { return ia.Invoke(ctx, rootEndpoint, req, opts) }
+	if f.committed {
+		res, err := uncancelable(ctx, f.c.cfg.Clock, send)
+		return res, f.channelLoss(ia, err)
+	}
+	res, err := send(ctx)
 	return res, f.channelLoss(ia, err)
 }
 
@@ -1064,7 +1072,7 @@ func (f *flow) sendFailsafeExpiry(ctx context.Context) {
 // the send (`new Abort({ abort: this.#requestAbort, handler })`,
 // :1166-1173; Abort runs the handler at once for a signal already
 // aborted, packages/general/src/util/Abort.ts:133-138). Without a cancel
-// the exchange's response timeout is the bound.
+// the exchange's response timeout is the bound, and uncancelableWait.
 //
 // Not covered: the aborted ArmFailSafe is not retransmitted
 // (exchange.Exchange.Send ends the retransmissions with its context), but
@@ -1077,7 +1085,7 @@ func (f *flow) expireFailsafe(ctx context.Context, failure error) {
 		return
 	}
 	awaitArmInterval(f.requestContext(ctx), ai)
-	expiry, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	expiry, cancel := clock.WithTimeout(context.WithoutCancel(ctx), f.c.cfg.Clock, uncancelableWait)
 	defer cancel()
 	if !f.committed {
 		defer f.boundAfterCancel(ctx, cancel)()

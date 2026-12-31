@@ -108,6 +108,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/opqueue"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -295,8 +296,9 @@ type Server struct {
 	engine *transition.Engine
 	onOff  OnOff
 	ct     ColorTemperatureCoupling
-	// cmd serialises the commands the engine runs.
-	cmd sync.Mutex
+	// cmd serialises the commands the engine runs. Its place among the
+	// endpoint's queues is in internal/opqueue.
+	cmd opqueue.Queue
 	// changes and quiet report CurrentLevel and RemainingTime under the
 	// engine.
 	changes cluster.AttributeChanges

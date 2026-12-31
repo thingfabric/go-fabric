@@ -86,14 +86,19 @@ var _ Browser = (*discovery.Names)(nil)
 type Keys map[string]string
 
 // ParseKey parses name=key — the reference controller's
-// --bluetooth-proxy-key — and checks that key is base64 of 32 bytes.
+// --bluetooth-proxy-key — and checks that key is base64 of 32 bytes. No
+// error repeats spec: a setting written the wrong way round, or without its
+// name, holds the key where the name belongs.
 func ParseKey(spec string) (name, key string, err error) {
 	name, key, ok := strings.Cut(spec, "=")
 	name, key = strings.TrimSpace(name), strings.TrimSpace(key)
 	if !ok || name == "" || key == "" {
-		return "", "", fmt.Errorf("esphome: %q is not name=key", spec)
+		return "", "", errors.New("esphome: a proxy key setting is not name=key")
 	}
 	if _, err := wire.DecodeKey(key); err != nil {
+		if _, kerr := wire.DecodeKey(name + "="); kerr == nil {
+			return "", "", errors.New("esphome: a proxy key setting is not name=key: the key stands before the name")
+		}
 		return "", "", fmt.Errorf("esphome: key of %s: %w", name, err)
 	}
 	return name, key, nil
@@ -385,7 +390,7 @@ func (c *Central) rescan(ctx context.Context) {
 		return
 	}
 	advertised := map[string]bool{}
-	var fresh []candidate
+	var fresh, again []candidate
 	for _, cd := range cs {
 		advertised[cd.key] = true
 		if p := c.discoveredProxy(cd.key); p != nil {
@@ -398,21 +403,25 @@ func (c *Central) rescan(ctx context.Context) {
 			continue
 		}
 		c.setMu.Lock()
-		hash, refused := c.skipped[cd.key]
+		r, refused := c.skipped[cd.key]
 		al, aliased := c.aliases[cd.key]
 		aliased = aliased && al.hash == cd.hash && c.holdsDeviceLocked(al.mac, al.keyed)
 		c.setMu.Unlock()
-		if refused && hash == cd.hash || aliased {
+		if refused && r.holds(cd) || aliased {
 			continue
 		}
 		if err := admit(cd, c.disc.AllowPlaintext); err != nil {
-			// Refused at this configuration: logged once, not at
-			// every browse.
-			c.refuse(cd, err)
+			c.refuse(cd, err, false)
+			continue
+		}
+		if refused {
+			again = append(again, cd)
 			continue
 		}
 		fresh = append(fresh, cd)
 	}
+	// A name that was refused takes no room from one that was not.
+	fresh = append(fresh, again...)
 	if room := maxDiscoveredProxies - c.discoveredCount(); len(fresh) > room {
 		room = max(room, 0)
 		c.setMu.Lock()
@@ -508,7 +517,7 @@ func (c *Central) join(ctx context.Context, cs []candidate) {
 	eachBounded(cs, func(_ int, cd candidate) {
 		p, err := newProxy(c, Proxy{Addr: cd.addrs[0], Key: cd.psk, Name: cd.name}, cd.addrs[1:]...)
 		if err != nil {
-			c.refuse(cd, err)
+			c.refuse(cd, err, false)
 			return
 		}
 		p.key = cd.key
@@ -518,7 +527,7 @@ func (c *Central) join(ctx context.Context, cs []candidate) {
 		if err != nil {
 			p.stop()
 			if permanent(err) {
-				c.refuse(cd, err)
+				c.refuse(cd, err, !unproven(err))
 			} else if ctx.Err() == nil {
 				skip(c.log, cd, err)
 			}
@@ -558,12 +567,33 @@ func (c *Central) join(ctx context.Context, cs []candidate) {
 	})
 }
 
-// refuse remembers a device refused for good at its configuration.
-func (c *Central) refuse(cd candidate, err error) {
+// refusal is a discovered name refused at a config_hash: logged once, not at
+// every browse.
+type refusal struct {
+	hash, reason string
+	// lasting is a refusal for what the device stated, keyed that it did so
+	// on a connection with its API key. Any other is decided anew at every
+	// browse: any host of the link can announce the name, and what
+	// answered may not have been the device.
+	lasting, keyed bool
+}
+
+// holds reports whether cd is not to be dialled: the device's configuration is
+// the one refused, and the statement was not a peer's without the key.
+func (r refusal) holds(cd candidate) bool {
+	return r.lasting && r.hash == cd.hash && (r.keyed || cd.psk == "")
+}
+
+// refuse remembers a refused device.
+func (c *Central) refuse(cd candidate, err error, lasting bool) {
+	r := refusal{hash: cd.hash, reason: err.Error(), lasting: lasting, keyed: cd.psk != ""}
 	c.setMu.Lock()
-	c.skipped[cd.key] = cd.hash
+	known := c.skipped[cd.key] == r
+	c.skipped[cd.key] = r
 	c.setMu.Unlock()
-	skip(c.log, cd, err)
+	if !known {
+		skip(c.log, cd, err)
+	}
 }
 
 // leave drops the discovered proxies no longer advertised that carry no

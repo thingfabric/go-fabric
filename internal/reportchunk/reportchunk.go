@@ -38,11 +38,13 @@
 package reportchunk
 
 import (
+	"context"
 	"fmt"
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/readpass"
 	"thingfabric.dev/go-fabric/internal/valueenc"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -193,6 +195,8 @@ type Chunker struct {
 	current         im.ReportData
 	pending         []im.ReportData
 	emitted, done   bool
+	read            context.Context //nolint:containedctx // the read's whose reports it chunks, not a call's
+	pass            *readpass.Pass
 	// The greedy fill keeps the chunk's encoded size as it grows instead
 	// of re-encoding the chunk for every report it adds, which costs the
 	// square of the reports per chunk. A report array is a flat TLV
@@ -228,6 +232,17 @@ func New(template im.ReportData, budget, hardCap int, write im.AttributeValueWri
 	return c
 }
 
+// ForRead has the chunker generate for the read ctx and pass belong to:
+// the pass is renewed before each chunk is generated, so an access-control
+// change takes effect at the chunk after it — an entry read for the chunk
+// before that did not fit it goes out as it was read — and once ctx has
+// ended [Chunker.Next] returns its cause instead of a chunk, as reports are
+// missing from it that the source left out for that.
+func (c *Chunker) ForRead(ctx context.Context, pass *readpass.Pass) *Chunker {
+	c.read, c.pass = ctx, pass
+	return c
+}
+
 // fresh is an empty intermediate chunk of the template's subscription.
 func (c *Chunker) fresh() im.ReportData {
 	return im.ReportData{HasSubscription: c.template.HasSubscription, SubscriptionID: c.template.SubscriptionID}
@@ -240,6 +255,14 @@ func (c *Chunker) encode(rd im.ReportData) ([]byte, error) {
 
 // Next returns the next chunk; ok is false once the last went out.
 func (c *Chunker) Next() (chunk im.ReportData, ok bool, err error) {
+	if len(c.pending) == 0 && !c.done {
+		c.pass.Renew()
+		defer func() {
+			if c.read != nil && c.read.Err() != nil {
+				chunk, ok, err = im.ReportData{}, false, context.Cause(c.read)
+			}
+		}()
+	}
 	for len(c.pending) == 0 && !c.done {
 		if rep, more := c.nextAttribute(); more {
 			if err := c.addAttributeReport(rep); err != nil {

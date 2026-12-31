@@ -38,16 +38,16 @@ func TestSCRouterDeadlineCallsTheHost(t *testing.T) {
 	var r scRouter
 	r.init()
 	key := scKey(1)
-	if replay, over := r.markSigma1(key, [32]byte{1}); replay || over {
+	if replay, over := r.markSigma1(key, markOfHash([32]byte{1})); replay || over {
 		t.Fatalf("markSigma1 = %v, %v; want a fresh record", replay, over)
 	}
-	if held, _ := r.beganHandshake(h, key, [32]byte{1}, false, nil, false, time.Second, nil); !held {
+	if held, _ := r.beganHandshake(h, key, markOfHash([32]byte{1}), false, nil, false, time.Second, nil); !held {
 		t.Fatal("beganHandshake found no record")
 	}
-	if _, over := r.markSigma1(key, [32]byte{2}); !over {
+	if _, over := r.markSigma1(key, markOfHash([32]byte{2})); !over {
 		t.Fatal("a Sigma1 of other bytes was not judged over the record")
 	}
-	if held, _ := r.beganHandshake(h, key, [32]byte{2}, true, nil, false, 2*time.Second, nil); !held {
+	if held, _ := r.beganHandshake(h, key, markOfHash([32]byte{2}), true, nil, false, 2*time.Second, nil); !held {
 		t.Fatal("beganHandshake over the record found no record")
 	}
 	h.clock.Advance(3 * time.Second)
@@ -82,7 +82,7 @@ func TestSCRouterHostCallbacksOutsideTheLocks(t *testing.T) {
 			}
 			_ = b.firstBusyOfClaim()
 			b.releasePaseInFlight(key)
-			hash := [32]byte{byte(i), 1}
+			hash := markOfHash([32]byte{byte(i), 1})
 			if replay, _ := b.markSigma1Replied(key, hash); replay {
 				t.Fatal("a fresh Sigma1 read as a replay")
 			}

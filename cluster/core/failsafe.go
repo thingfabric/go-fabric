@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 )
 
@@ -365,7 +366,10 @@ func (g *GeneralCommissioning) watchFailSafeExpiry(ctx context.Context, w *failS
 	}
 	after := g.endFailSafeLocked(g.failSafe.window.deadlineEnd())
 	g.mu.Unlock()
-	after(ctx)
+	// No caller is above this goroutine: a panic of the role, which calls the
+	// host's participants, has closed the PASE sessions on its way
+	// ([GeneralCommissioning.trackRollbackLocked]) and ends here.
+	observe.Contain(g.logger(), "matter.failsafe.panic", "expiry", func() { after(ctx) })
 }
 
 // close stops the watcher and waits for every rollback in flight until it

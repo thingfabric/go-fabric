@@ -338,3 +338,20 @@ func TestDiscoveredPlaintextNeedsOptIn(t *testing.T) {
 		})
 	}
 }
+
+// TestParseErrorsQuoteNoKey: the error of a proxy or a key setting that
+// does not parse names what is wrong and never repeats the setting, which
+// holds the key.
+func TestParseErrorsQuoteNoKey(t *testing.T) {
+	for _, bad := range []string{testKey, "=" + testKey, " = " + testKey, strings.TrimRight(testKey, "="), "kitchen-proxy=" + testKey + "x", testKey + "=kitchen-proxy"} {
+		_, _, err := esphome.ParseKey(bad)
+		if err == nil {
+			t.Errorf("ParseKey(%q) succeeded", bad)
+		} else if strings.Contains(err.Error(), testKey[:12]) {
+			t.Errorf("ParseKey(%q): the error holds the key: %v", bad, err)
+		}
+	}
+	if _, err := esphome.ParseProxy(" ," + testKey); err == nil || strings.Contains(err.Error(), testKey[:12]) {
+		t.Errorf("ParseProxy without an address: %v", err)
+	}
+}

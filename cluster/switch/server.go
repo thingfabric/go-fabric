@@ -52,6 +52,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 
@@ -603,7 +604,7 @@ func (*Server) MatterStart(context.Context) error { return nil }
 func (s *Server) startTimer(ctx context.Context, slot *timerSlot, d time.Duration, fn func(ctx context.Context)) {
 	slot.stop()
 	gen, armed := slot.gen, hostcall.Enter(ctx)
-	slot.t = s.clock.AfterFunc(d, func() {
+	slot.t = s.clock.AfterFunc(d, observe.Contained(nil, "matter.switch.panic", "timer", func() {
 		s.mu.Lock()
 		if slot.gen != gen {
 			s.mu.Unlock()
@@ -613,7 +614,7 @@ func (s *Server) startTimer(ctx context.Context, slot *timerSlot, d time.Duratio
 		fn(armed)
 		s.mu.Unlock()
 		s.outbox.Deliver(false)
-	})
+	}))
 }
 
 // push appends one delivery to the outbox; the caller holds s.mu.
@@ -634,10 +635,10 @@ func (s *Server) deliver(d delivery) {
 	case changeRawPosition:
 	}
 	s.mu.Lock()
-	observe := s.observe
+	told := s.observe
 	s.mu.Unlock()
-	if observe != nil {
-		observe(d.kind, d.oldValue, d.newValue)
+	if told != nil {
+		told(d.kind, d.oldValue, d.newValue)
 	}
 }
 

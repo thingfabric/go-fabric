@@ -7,6 +7,7 @@ package dcl
 
 import (
 	"bytes"
+	"context"
 	"slices"
 	"strings"
 	"time"
@@ -180,8 +181,11 @@ func certificateIssuerOf(ext derNode) []byte {
 // crlParseResult is DclCertificateService.CrlParseResult
 // (DclCertificateService.ts:2549-2588 at 2fc8945be).
 type crlParseResult struct {
-	// serials are the revoked serial numbers, the DER INTEGER content.
+	// serials are the revoked serial numbers, the DER INTEGER content; empty
+	// until readEntries.
 	serials revocation.Serials
+	// entries are the revokedCertificates as decoded, which readEntries reads.
+	entries []derNode
 	// issuer is the DER of the issuer Name, nil when absent.
 	issuer []byte
 	// authorityKeyID is uppercase hex, "" when absent.
@@ -209,9 +213,9 @@ type crlParseResult struct {
 // parseCRL is DclCertificateService.parseCrl
 // (DclCertificateService.ts:2224-2418 at 2fc8945be). A thisUpdate or nextUpdate
 // that is in no form of RFC 5280 is an error; one that is not there is nil.
-// authorityName, when set, drops the entries an indirect CRL names for another
-// issuer (§6.2.4.1 step 10.a).
-func parseCRL(crlDER, authorityName []byte) (crlParseResult, error) {
+// The entries are left to readEntries: matter.js reads them here
+// (DclCertificateService.ts:2371-2404), before the signature is verified.
+func parseCRL(crlDER []byte) (crlParseResult, error) {
 	r := crlParseResult{serials: revocation.Serials{}}
 	decoded, err := derDecode(crlDER)
 	if err != nil {
@@ -265,19 +269,15 @@ func parseCRL(crlDER, authorityName []byte) (crlParseResult, error) {
 	}
 	// revokedCertificates: the first SEQUENCE whose first element is a
 	// SEQUENCE starting with an INTEGER (DclCertificateService.ts:2339-2354).
-	var revoked *derNode
 	for i := range tbs {
 		el := &tbs[i]
 		if el.Tag == derSequence && len(el.Elements) > 0 {
 			first := el.Elements[0]
 			if first.Tag == derSequence && len(first.Elements) > 0 && first.Elements[0].Tag == derInteger {
-				revoked = el
+				r.entries = el.Elements
 				break
 			}
 		}
-	}
-	if revoked != nil {
-		r.readEntries(revoked.Elements, authorityName)
 	}
 	return r, nil
 }
@@ -343,27 +343,45 @@ func (r *crlParseResult) unsupported(oid string) {
 	}
 }
 
+// supported rejects a CRL with a critical extension the parser does not
+// support: of the list after parseCRL, of its entries too after readEntries.
+func (r *crlParseResult) supported() error {
+	if r.unsupportedCriticalExtension == "" {
+		return nil
+	}
+	return rejected("CRL carries unsupported critical extension %s", r.unsupportedCriticalExtension)
+}
+
 // readEntries reads the revoked serials (DclCertificateService.ts:2371-2404).
 // In an indirect CRL an entry with a certificateIssuer sets the issuer of the
 // following ones too, up to the next such entry (RFC 5280 §5.3.3); an entry of
-// another issuer than authorityName is not the authority's (§6.2.4.1 step
-// 10.a).
-func (r *crlParseResult) readEntries(entries []derNode, authorityName []byte) {
-	var certificateIssuer []byte
-	for _, entry := range entries {
+// another issuer than authorityName, when that is set, is not the authority's
+// (§6.2.4.1 step 10.a).
+//
+// The work is linear in the size of the CRL: sameName, which reads both names
+// anew, compares an issuer once, where it is named, and its verdict holds for
+// the entries that follow. matter.js compares at every entry
+// (DclCertificateService.ts:2394-2400, sameName). It ends with ctx, whose error it
+// returns.
+func (r *crlParseResult) readEntries(ctx context.Context, authorityName []byte, sameName func(a, b []byte) bool) error {
+	foreign := false
+	for _, entry := range r.entries {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if entry.Tag != derSequence || len(entry.Elements) < 1 || entry.Elements[0].Tag != derInteger {
 			continue
 		}
 		if len(entry.Elements) > 2 && entry.Elements[2].Tag == derSequence {
-			if named := r.readEntryExtensions(entry.Elements[2].Elements); named != nil {
-				certificateIssuer = named
+			if named := r.readEntryExtensions(entry.Elements[2].Elements); named != nil && authorityName != nil {
+				foreign = !sameName(named, authorityName)
 			}
 		}
-		if certificateIssuer != nil && authorityName != nil && !revocation.SameName(certificateIssuer, authorityName) {
-			continue
+		if !foreign {
+			r.serials.Add(entry.Elements[0].Bytes)
 		}
-		r.serials.Add(entry.Elements[0].Bytes)
 	}
+	return nil
 }
 
 // readEntryExtensions reads one entry's extensions: the certificateIssuer

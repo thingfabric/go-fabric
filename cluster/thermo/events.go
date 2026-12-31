@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
 )
 
 // The Events feature (TEVT) and its events, as matter.js's ThermostatServer
@@ -529,7 +530,7 @@ func (s *ThermostatServer) decideLocalTemperatureLocked(ctx context.Context, v *
 	}
 	gen := lt.gen
 	lt.ctx = hostcall.Enter(ctx)
-	lt.timer = s.clk.AfterFunc(localTemperatureChangeInterval-elapsed, func() { s.localTemperatureTimerFired(gen) })
+	lt.timer = s.clk.AfterFunc(localTemperatureChangeInterval-elapsed, observe.Contained(s.logger(), "matter.thermostat.panic", "local_temperature", func() { s.localTemperatureTimerFired(gen) }))
 	return false
 }
 

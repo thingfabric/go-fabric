@@ -27,7 +27,16 @@ type PAA struct {
 	// unknown and skips the PaaTrustStoreTimeMismatch check
 	// (DeviceAttestationValidator.ts:388-401 at 2fc8945be).
 	FetchedAt time.Time
+	// WithdrawnAt is when the store learned that the ledger lists the root no
+	// more; the zero time is a root that counts. A withdrawn root is no trust
+	// anchor: [Validate] refuses a chain that ends in it, and a store that is
+	// a composition ([Layered], [TrustStore]) does not answer with the same
+	// root of another layer. matter.js keeps trusting it
+	// (BD-Matter-Controller-DclWithdrawnRoots).
+	WithdrawnAt time.Time
 }
+
+func (p *PAA) withdrawn() bool { return !p.WithdrawnAt.IsZero() }
 
 // PAAStore is the trust store [Validate] consults — the part of matter.js
 // DclCertificateService the validator uses (DeviceAttestationValidator.ts:367-530

@@ -30,7 +30,9 @@ import (
 )
 
 // The datastore's capacities, connectedhomeip's
-// (JointFabricDatastore.h:683-688 at 043d5633).
+// (JointFabricDatastore.h:683-688, kMaxNodes to kMaxACLs at 043d5633). MaxACLs is one node's here,
+// where connectedhomeip bounds the whole list with it: what one node lists
+// leaves the others' places alone.
 const (
 	MaxNodes            = 256
 	MaxAdminNodes       = 32
@@ -44,6 +46,17 @@ const (
 	// maxEndpointsPerNode bounds the endpoint list a refresh takes from a
 	// node, the module's own bound.
 	maxEndpointsPerNode = 256
+	// maxMembershipsPerNode bounds a node's EndpointGroupIDList entries, the
+	// module's own bound: as many as a node has endpoints.
+	maxMembershipsPerNode = maxEndpointsPerNode
+	// listIDCount is how many list ids there are: the bindings and the ACL
+	// entries of all nodes share the values of one uint16
+	// (JointFabricDatastore.cpp:2504-2525 at 043d5633).
+	listIDCount = 1 << 16
+	// maxBindingsPerNode bounds a node's EndpointBindingList entries, the
+	// module's own bound: a node's equal share of the list ids, less those of
+	// its ACL entries, so MaxNodes full nodes have an id for every entry.
+	maxBindingsPerNode = listIDCount/MaxNodes - MaxACLs
 	// maxDERCertLength bounds AnchorRootCA (Credentials::kMaxDERCertLength,
 	// CHIPCert.h:57).
 	maxDERCertLength = 600
@@ -276,7 +289,11 @@ func NewDatastore(ctx context.Context, cfg DatastoreConfig) (*Datastore, error) 
 		if d.saved, err = json.Marshal(d.t); err != nil {
 			return nil, fmt.Errorf("%w: encode %s: %w", ErrStore, d.key, err)
 		}
-		d.restore = d.saved
+		// The next change saves what the bounds left.
+		d.shrink()
+		if d.restore, err = json.Marshal(d.t); err != nil {
+			return nil, fmt.Errorf("%w: encode %s: %w", ErrStore, d.key, err)
+		}
 	}
 	handlers := map[datatype.CommandID]specserver.CommandHandler{}
 	for id, h := range d.commands() {

@@ -17,7 +17,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/dcl"
-	"thingfabric.dev/go-fabric/internal/dclguard"
+	"thingfabric.dev/go-fabric/internal/dclseam"
 )
 
 // GitHubConfig names the development-certificate repository — matter.js
@@ -131,6 +131,9 @@ func (g *githubClient) tree(ctx context.Context, url string, named bool) ([]gith
 	var resp struct {
 		Tree []githubEntry `json:"tree"`
 	}
+	if !dclseam.ItemsWithin(body, dclseam.MaxAnswerItems) {
+		return nil, fmt.Errorf("dcl: the tree at %s passes %d items", url, dclseam.MaxAnswerItems)
+	}
 	if err := json.Unmarshal(body, &resp); err != nil {
 		return nil, err
 	}
@@ -177,6 +180,6 @@ func (g *githubClient) fetch(ctx context.Context, url string, named bool) ([]byt
 	if resp.StatusCode != http.StatusOK {
 		return nil, &gitHubHTTPError{msg: fmt.Sprintf("HTTP error %s (%d) from %s", http.StatusText(resp.StatusCode), resp.StatusCode, url), status: resp.StatusCode}
 	}
-	// Bounded as the ledger's answers are (dclguard.MaxResponseBody).
-	return io.ReadAll(http.MaxBytesReader(nil, resp.Body, dclguard.MaxResponseBody))
+	// Bounded as the ledger's answers are (dclseam.MaxResponseBody).
+	return io.ReadAll(http.MaxBytesReader(nil, resp.Body, dclseam.MaxResponseBody))
 }

@@ -168,3 +168,29 @@ func TestFailsafeTimerVerifyExpiryHandling(t *testing.T) {
 		f.wantNotExpired(t)
 	})
 }
+
+// TestFailsafeTimerContainsAPanicOfTheRole: the expiry runs on a goroutine
+// of the server's own; a role whose rollback panics there ends that
+// rollback, not the process, and the fail-safe arms again.
+func TestFailsafeTimerContainsAPanicOfTheRole(t *testing.T) {
+	t.Parallel()
+	f := &failsafeTimerFixture{clk: clocktest.New(time.Date(2026, 10, 18, 12, 0, 0, 0, time.UTC)), expired: make(chan uint8, 4)}
+	first := true
+	f.gc = newGencomm(t, core.GeneralCommissioningConfig{
+		Version: versiontest.Profile(), LocationCapability: gencommdef.RegulatoryLocationTypeIndoor,
+		FailSafeExpiryLengthSeconds: 60, MaxCumulativeFailsafeSeconds: 900, Clock: f.clk,
+		FailSafeContext: core.ExpiringFailSafe(func(_ context.Context, idx datatype.FabricIndex) {
+			defer func() { f.expired <- uint8(idx) }()
+			if first {
+				first = false
+				panic("role")
+			}
+		}),
+	})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
+	for range 2 {
+		f.arm(ctx, t, 10, 1)
+		f.clk.Advance(11 * time.Second)
+		f.wantExpired(t)
+	}
+}

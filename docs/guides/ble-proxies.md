@@ -120,7 +120,11 @@ used as given, with or without a key.
 Every device left out — no key, a wrong key, no `bluetooth_proxy: active:
 true`, unreachable — is logged on `Options.Logger` as
 `ble.esphome.proxy_skipped` with the reason; `Options.Clock` paces the
-browse and the connections.
+browse and the connections. A central tries a device whose key was refused, or
+that answered in plaintext although it has a key, again at every browse (every
+five minutes, `DiscoverOptions.Rescan`), and logs it once: any host on the LAN
+can announce its name. A device that states on the keyed connection that it is
+no proxy for commissioning is tried again when its configuration changes.
 
 A central keeps the discovered set current when `Options.Discover` is set:
 
@@ -151,14 +155,17 @@ Assistant exactly as a listed one is.
 proxies. `pair` takes `--bluetooth-proxy host[:port][,key]`, repeatable,
 which implies `--ble`; `--bluetooth-proxy-discover` finds the proxies over
 DNS-SD as well, with `--bluetooth-proxy-key name=key` (repeatable, the name
-a device name or a MAC) for their keys:
+a device name or a MAC) for their keys. `@file` reads a key from a file, so it
+is not on the command line, which the machine's other users see; without the
+flag the keys come from `GOFABRIC_BLUETOOTH_PROXY_KEYS` (`name=key`, separated
+by spaces):
 
 ```sh
 cd ble/esphome && go build -o reference-controller ./cmd/reference-controller
-./reference-controller pair --bluetooth-proxy proxy-office.local,$KEY \
+./reference-controller pair --bluetooth-proxy proxy-office.local,@office.key \
   --code MT:-24J0AFN00KA0648G00 --wifi-ssid lab --wifi-credentials secret12
 ./reference-controller pair --bluetooth-proxy-discover \
-  --bluetooth-proxy-key kitchen-proxy=$KEY \
+  --bluetooth-proxy-key kitchen-proxy=@kitchen.key \
   --code MT:-24J0AFN00KA0648G00 --wifi-ssid lab --wifi-credentials secret12
 ```
 

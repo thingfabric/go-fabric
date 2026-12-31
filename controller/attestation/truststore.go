@@ -25,8 +25,8 @@ import (
 //
 // A root is the first one found in the snapshot, the online store, the host's
 // additions and, in [Development], the CSA test PAAs. An addition therefore
-// never takes the place of a root of the snapshot or the ledger, nor does it
-// change whether the store accepts test certificates, which the mode and the
+// never takes the place of a root of the snapshot or the ledger, unless the
+// ledger has withdrawn that ([PAA].WithdrawnAt), nor does it change whether the store accepts test certificates, which the mode and the
 // online store decide.
 //
 // It is safe for concurrent use. The zero value trusts no root.
@@ -135,7 +135,9 @@ func (o PAAOutcome) String() string {
 // key of those is public.
 //
 // A root of the snapshot or the online store is [PAAKnown] and left to them,
-// whatever production says; the online store may ask the ledger for it. A test
+// whatever production says; the online store may ask the ledger for it, and the
+// ledger may withdraw it. One that is withdrawn is added as a root the store
+// does not have, and trusted on the host's word. A test
 // root added again as one of production is [PAAUpgraded], also by another
 // certificate of its key. Nothing makes a production root a test root. A
 // certificate with the key identifier of a root the store has and another key
@@ -172,6 +174,9 @@ func (t *TrustStore) AddPAA(ctx context.Context, der []byte, production bool) (P
 		return 0, fmt.Errorf("attestation: PAA lookup: %w", err)
 	}
 	outcome := PAAKnown
+	if known && have.withdrawn() && hasKeyOf(have, cert.X509) {
+		known = false
+	}
 	if !known {
 		outcome, have = t.addHostRoot(ctx, skid, PAA{DER: bytes.Clone(der), Production: production}, cert.X509)
 	}
@@ -254,8 +259,9 @@ func isCSATestRoot(cert *x509.Certificate) bool {
 
 // PAA implements [PAAStore].
 func (t *TrustStore) PAA(ctx context.Context, skid []byte) (PAA, bool) {
-	if p, ok := t.base.PAA(ctx, skid); ok {
-		return p, true
+	base, known := t.base.PAA(ctx, skid)
+	if known && !base.withdrawn() {
+		return base, true
 	}
 	t.mu.RLock()
 	p, ok := t.host[KeyIDOf(skid)]
@@ -263,7 +269,10 @@ func (t *TrustStore) PAA(ctx context.Context, skid []byte) (PAA, bool) {
 	if ok {
 		return p, true
 	}
-	return t.tests.PAA(ctx, skid)
+	if p, ok := t.tests.PAA(ctx, skid); ok {
+		return p, true
+	}
+	return base, known
 }
 
 // AcceptsTestCertificates implements [PAAStore]: the CSA test PAAs of

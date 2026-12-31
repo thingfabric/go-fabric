@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/secure/sigma"
@@ -38,8 +39,11 @@ type reply struct {
 // scripted is a Conn whose far side answers each non-ack unsecured
 // message with what script returns (nothing for ok false).
 type scripted struct {
-	m       *exchange.Manager
-	script  func(opcode mrp.SCOpcode, payload []byte) (reply, bool)
+	m      *exchange.Manager
+	script func(opcode mrp.SCOpcode, payload []byte) (reply, bool)
+	// deaf, when set, names the messages the far side leaves without any
+	// answer, an acknowledgement included.
+	deaf    func(opcode mrp.SCOpcode) bool
 	mu      sync.Mutex
 	counter datatype.MessageCounter
 	sent    []mrp.SCOpcode
@@ -69,6 +73,9 @@ func (c *scripted) Send(_ *net.UDPAddr, d []byte) error {
 	c.counter++
 	counter := c.counter
 	c.mu.Unlock()
+	if c.deaf != nil && c.deaf(op) {
+		return nil
+	}
 	r, ok := c.script(op, d[hl+pl:])
 	if !ok {
 		// Acknowledge only.
@@ -86,8 +93,14 @@ func (c *scripted) Send(_ *net.UDPAddr, d []byte) error {
 
 func newScripted(t *testing.T, script func(opcode mrp.SCOpcode, payload []byte) (reply, bool)) (*exchange.Manager, *scripted) {
 	t.Helper()
+	return newScriptedOn(t, nil, script)
+}
+
+// newScriptedOn is newScripted with the manager on clk.
+func newScriptedOn(t *testing.T, clk clock.Clock, script func(opcode mrp.SCOpcode, payload []byte) (reply, bool)) (*exchange.Manager, *scripted) {
+	t.Helper()
 	c := &scripted{script: script}
-	m, err := exchange.NewManager(c, exchange.Config{Version: versiontest.Profile()})
+	m, err := exchange.NewManager(c, exchange.Config{Version: versiontest.Profile(), Clock: clk})
 	if err != nil {
 		t.Fatal(err)
 	}
