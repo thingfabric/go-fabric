@@ -401,8 +401,10 @@ var (
 // The records come from the AuthStore when it saved some for AuthKey,
 // from Initial otherwise; an ExpiringUser's pending deadline is armed
 // again. A saved credential that does not decrypt under the loaded
-// credential key refuses the start with ErrConfig. Mirrors matter.js
-// DoorLockServer.ts:114-180 (initialize), but for that refusal, which is
+// credential key refuses the start with ErrConfig, and so does a user or a
+// credential with a value its enum does not define, saved or in Initial, which
+// is logged as matter.doorlock.records_refused. Mirrors matter.js
+// DoorLockServer.ts:114-180 (initialize), but for the first refusal, which is
 // this module's (by_design.md). ctx bounds the reads and the write of the
 // records and the credential key in the AuthStore; the server keeps it
 // beyond New in no form.
@@ -473,6 +475,9 @@ func New(ctx context.Context, cfg Config) (*DoorLockServer, error) {
 	s.Server = srv
 
 	if err := s.loadRecords(ctx, cfg.Initial); err != nil {
+		if errors.Is(err, specserver.ErrUnknownEnumValue) {
+			s.logger().ErrorContext(ctx, "matter.doorlock.records_refused", slog.String("key", s.recordsKey), slog.String("reason", err.Error()))
+		}
 		return nil, err
 	}
 	s.armExpiryTimers(ctx)
@@ -605,8 +610,11 @@ func (s *DoorLockServer) takeRecordsUnder(ctx context.Context, key []byte, initi
 // takeRecords takes the records under s.cipher: the AuthStore's when it
 // saved some, each of whose credentials must decrypt, else initial's with
 // their credentials encrypted, which it keeps ([DoorLockServer.renewRecords]).
-// It runs in New alone.
+// Both pass [DoorLockServer.checkRecords]. It runs in New alone.
 func (s *DoorLockServer) takeRecords(ctx context.Context, initial store.DoorLockAuth) error {
+	if err := s.checkRecords(&initial); err != nil {
+		return err
+	}
 	data := cloneAuth(initial)
 	for i := range data.Credentials {
 		enc, err := s.cipher.Encrypt(data.Credentials[i].Data)
@@ -622,6 +630,9 @@ func (s *DoorLockServer) takeRecords(ctx context.Context, initial store.DoorLock
 			return fmt.Errorf("lock: load records: %w", err)
 		}
 		if ok {
+			if err := s.checkRecords(&saved); err != nil {
+				return err
+			}
 			// The key and the records live in two areas of the store that
 			// can drift apart; a record the loaded key does not open would
 			// refuse its PIN on every use, so the start is refused instead

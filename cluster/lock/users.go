@@ -9,6 +9,7 @@ package lock
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -474,9 +475,10 @@ func (s *DoorLockServer) findUserIndexForCredential(credType uint8, index uint16
 // A defined value whose own conformance the lock's features do not meet
 // is refused as well (checkEnumValue), as matter.js's store validation
 // does by the lines cited there (derived, not run against a DoorLock).
-// Only the record being stored is checked: one a host loaded through the
-// configuration or the store is not checked at load, so a later Modify
-// of such a user — a peer's too — is refused until the value is changed.
+// A record loaded from the configuration or the store with such a value is
+// taken ([DoorLockServer.checkRecords] refuses an undefined value alone), so a
+// later Modify of that user — a peer's too — is refused until the value is
+// changed.
 //
 // Mirrors matter.js
 // packages/node/src/behavior/state/managed/values/StructManager.ts:278-297
@@ -512,17 +514,60 @@ func (s *DoorLockServer) findUserIndexForCredential(credType uint8, index uint16
 // always takes the credential added before it with it — this module's
 // transaction boundary, not a matter.js line.
 func (s *DoorLockServer) checkUserRecord(u *store.DoorLockUser) error {
-	if err := s.checkEnumValue("UserStatus", lockdef.UserStatusEnumDef(s.profile), u.UserStatus); err != nil {
-		return err
+	for _, v := range s.userEnums(u) {
+		if err := s.checkEnumValue(v.field, v.enum, v.value); err != nil {
+			return err
+		}
 	}
-	if err := s.checkEnumValue("UserType", lockdef.UserTypeEnumDef(s.profile), u.UserType); err != nil {
-		return err
-	}
-	if err := s.checkEnumValue("CredentialRule", lockdef.CredentialRuleEnumDef(s.profile), u.CredentialRule); err != nil {
-		return err
-	}
+	return nil
+}
+
+// recordEnum is one enum field of a record with its value.
+type recordEnum struct {
+	field string
+	enum  *spec.Enum
+	value uint8
+}
+
+// userEnums are the enum fields of a user record.
+func (s *DoorLockServer) userEnums(u *store.DoorLockUser) []recordEnum {
+	out := make([]recordEnum, 0, 3+len(u.Credentials))
+	out = append(out,
+		recordEnum{"UserStatus", lockdef.UserStatusEnumDef(s.profile), u.UserStatus},
+		recordEnum{"UserType", lockdef.UserTypeEnumDef(s.profile), u.UserType},
+		recordEnum{"CredentialRule", lockdef.CredentialRuleEnumDef(s.profile), u.CredentialRule})
 	for _, c := range u.Credentials {
-		if err := s.checkEnumValue("Credentials.CredentialType", lockdef.CredentialTypeEnumDef(s.profile), c.Type); err != nil {
+		out = append(out, recordEnum{"Credentials.CredentialType", lockdef.CredentialTypeEnumDef(s.profile), c.Type})
+	}
+	return out
+}
+
+// checkRecords refuses loaded records with a user or a credential whose value
+// its enum does not define: the server knows no rule for it, and the user would
+// pass as an unrestricted, enabled one. The start is refused rather than the
+// user left out, so that the next save does not delete what the host may want
+// to repair. A defined value the features rule out is taken: its rule is known.
+//
+// Mirrors matter.js
+// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:67 at 2fc8945be
+// (the state is validated after initialization, and an error leaves the
+// behavior unstarted), which refuses the value the features rule out too.
+func (s *DoorLockServer) checkRecords(d *store.DoorLockAuth) error {
+	check := func(record string, index uint16, values ...recordEnum) error {
+		for _, v := range values {
+			if err := s.checkEnumValue(v.field, v.enum, v.value); errors.Is(err, specserver.ErrUnknownEnumValue) {
+				return fmt.Errorf("%w: %s %d: %w", ErrConfig, record, index, err)
+			}
+		}
+		return nil
+	}
+	for i := range d.Users {
+		if err := check("user", d.Users[i].UserIndex, s.userEnums(&d.Users[i])...); err != nil {
+			return err
+		}
+	}
+	for _, c := range d.Credentials {
+		if err := check("credential", c.Index, recordEnum{"CredentialType", lockdef.CredentialTypeEnumDef(s.profile), c.Type}); err != nil {
 			return err
 		}
 	}

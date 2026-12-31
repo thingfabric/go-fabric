@@ -348,6 +348,7 @@ Matter 1.7. A node at 1.6 is not affected by any of it.
 - **A device's text holds none of the credentials the commissioning sent.** The passcode, the Wi-Fi credentials and the Thread dataset with its keys are replaced by `[redacted]` in every text a device answers a commissioning with, so in the returned error, the log, the trace and the diagnostic report.
 - **`link.MatchClusters` and `link.Evaluate` read each list once.** Their time grows with the length of the lists a device reports, no longer with its square; the results and their order are the same.
 - **A node that does not come to an end holds up no other.** The rounds of `controller/refresh` and of the time service end their work on one node after five minutes (`matter.controller.node_cycle.node_overdue`), and among the nodes with a long idle time only the one still being processed is left out.
+- **A lock does not start on records the model does not know.** `lock.New` refuses with `lock.ErrConfig` a user or a credential whose status, type or rule no enum value stands for, from the `AuthStore` or from `Config.Initial`, and logs `matter.doorlock.records_refused`; such a user passed as an enabled, unrestricted one. The stored records stay as they are. A week day schedule with an hour above 23 or a minute above 59 is never open. **Action:** correct the record the error names, or forget the lock's records (`node.Aggregator.Forget`).
 
 ### Documentation
 
