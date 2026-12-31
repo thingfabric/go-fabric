@@ -72,13 +72,19 @@ type OnOff interface {
 	// The change it causes is the level command's: the server applies no
 	// OnLevel to it and does not stop the transition for it.
 	//
-	// The level command holds its turn during the call. An On/Off cluster with a
-	// method FollowLevel() (done func()) is asked for it before the operation, and
-	// done is called once the operation let go of its turn: the cluster tells its
-	// listeners from there what changed meanwhile, so that such a listener may
-	// command the LevelControl server. A cluster without it that tells its
-	// listeners from inside the call leaves them no such command.
+	// The level command holds its turn during the call ([LevelFollower]).
 	SetOnOff(ctx context.Context, on bool) error
+}
+
+// LevelFollower is the optional capability of an [OnOff] or a
+// [ColorTemperatureCoupling] that tells what a level operation changed in it after
+// the level. FollowLevel is called before the operation, and done, once, when the
+// operation let go of its turn: the cluster tells its listeners from there what
+// changed meanwhile, so that such a listener may command the LevelControl server.
+// A cluster without it that tells its listeners from inside the operation leaves
+// them no such command.
+type LevelFollower interface {
+	FollowLevel() (done func())
 }
 
 // ColorTemperatureCoupling is the ColorControl cluster a LevelControl
@@ -86,9 +92,8 @@ type OnOff interface {
 // (light.ColorControlServer implements it).
 //
 // Both methods are called while the level command, or the step, holds its turn.
-// A coupling with a method FollowLevel() (done func()) is asked for it as
-// [OnOff] is, and done is called once the level was told: the coupling tells its
-// listeners from there what the two methods changed.
+// A [LevelFollower] tells its listeners what the two methods changed after the
+// level.
 type ColorTemperatureCoupling interface {
 	// SyncColorTemperatureWithLevel moves the colour temperature to the
 	// value level maps to (matter.js
@@ -210,10 +215,10 @@ func (s *Server) operation() (tell func(onFirst bool)) {
 	}
 }
 
-// followLevel asks coupled, when it can, to tell nothing until done is called
-// ([OnOff], [ColorTemperatureCoupling]).
+// followLevel asks coupled, when it is a [LevelFollower], to tell nothing until
+// done is called.
 func followLevel(coupled any) (done func()) {
-	if f, ok := coupled.(interface{ FollowLevel() (done func()) }); ok {
+	if f, ok := coupled.(LevelFollower); ok {
 		return f.FollowLevel()
 	}
 	return func() {}

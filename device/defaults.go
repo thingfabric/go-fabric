@@ -694,10 +694,11 @@ func (p onOffPort) FollowOnOff(stored func(onoffseam.Switched) (tell func(ctx co
 	return onoffseam.Follow(p.srv, stored)
 }
 
-// FollowLevel is the module's OnOff server's ([onoff.Server.FollowLevel]); a
+// FollowLevel implements [levelcontrol.LevelFollower] with the module's OnOff
+// server ([onoff.Server.FollowLevel]); a
 // host's own server tells its changes by itself.
 func (p onOffPort) FollowLevel() (done func()) {
-	if f, ok := p.srv.(interface{ FollowLevel() (done func()) }); ok {
+	if f, ok := p.srv.(levelcontrol.LevelFollower); ok {
 		return f.FollowLevel()
 	}
 	return func() {}

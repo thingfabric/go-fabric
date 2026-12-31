@@ -6,7 +6,6 @@ package cluster_test
 import (
 	"context"
 	"testing"
-	"time"
 
 	"thingfabric.dev/go-fabric/cluster/closure"
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
@@ -261,16 +260,9 @@ func TestASetFromInsideAPortIsToldAfterTheCommand(t *testing.T) {
 					}
 				}
 			})
-			done := make(chan error, 1)
-			go func() { done <- s.command(peer, 0) }()
-			select {
-			case err := <-done:
-				if err != nil {
-					t.Fatal(err)
-				}
-			case <-time.After(10 * time.Second):
-				t.Fatal("the listener's command waits for the command whose port made the change")
-			}
+			// A server that tells inside its command hangs here: the listener's
+			// command waits for the one whose port made the change.
+			must(t, s.command(peer, 0))
 			if atEcho != 0 || told < 2 || calls < 2 {
 				t.Errorf("%d changes told inside the port, %d in all, %d calls of the port; want none, both commands' and the set's", atEcho, told, calls)
 			}
