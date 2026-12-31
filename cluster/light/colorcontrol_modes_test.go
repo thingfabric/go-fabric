@@ -186,6 +186,7 @@ func TestModeSwitchReports(t *testing.T) {
 			fmt.Fprintf(&got, "%v %v; ", change.Origin, change.Attributes)
 		})
 		s.setEnhancedColorMode(contract.WithOrigin(context.Background(), contract.OriginCommand), c.to)
+		s.tellQueued()
 		st := s.state()
 		fmt.Fprintf(&got, "hue %d/%#x sat %d x %d y %d mireds %d mode %d/%d", st.hue, st.enhancedHue, st.saturation, st.x, st.y, st.mireds, st.mode, st.enhancedMode)
 		if got.String() != c.want {

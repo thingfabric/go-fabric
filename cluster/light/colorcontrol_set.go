@@ -62,12 +62,20 @@ func (s *ColorControlServer) Set(ctx context.Context, c ccdef.Color) {
 			slog.String("reason", "the server has no feature for this colour mode"))
 		return
 	}
+	// While a writer runs, which may be the caller, the command or the step that
+	// called it tells the change once it let go of its locks.
+	writing := false
+	defer func() {
+		if !writing {
+			s.tellQueued()
+		}
+	}()
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	prev := s.st
 	next := s.deviceColor(prev, c)
-	if s.inflight != nil {
+	if writing = s.inflight != nil; writing {
 		if s.confirms(*s.inflight, c) {
-			s.mu.Unlock()
 			return
 		}
 		// The device contradicts the colour being written: its colour
@@ -78,13 +86,11 @@ func (s *ColorControlServer) Set(ctx context.Context, c ccdef.Color) {
 	// packages/node/src/behavior/state/managed/Datasource.ts:1692-1697
 	// at 2fc8945be, #noteIfChanged, skips a deep-equal value on commit).
 	if next == prev {
-		s.mu.Unlock()
 		return
 	}
 	s.st = next
 	s.setGen++
-	s.mu.Unlock()
-	s.report(ctx, nil, contract.OriginHostSet, prev, next)
+	s.report(ctx, s.changes.Locked(&s.mu), contract.OriginHostSet, s.served, &prev, &next)
 }
 
 // deviceColor is st with the device's colour c: the mode switch's

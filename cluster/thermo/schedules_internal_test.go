@@ -90,8 +90,4 @@ func TestScheduleHelpersInternal(t *testing.T) {
 	if got := srv.atomicAttributeName(0xFFF0); got != "0xFFF0" {
 		t.Fatalf("atomicAttributeName(unknown) = %q", got)
 	}
-	// equalDuration over null and values.
-	if !equalDuration(nil, nil) || equalDuration(nil, ptr[uint16](1)) || !equalDuration(ptr[uint16](1), ptr[uint16](1)) || equalDuration(ptr[uint16](1), ptr[uint16](2)) {
-		t.Fatal("equalDuration")
-	}
 }

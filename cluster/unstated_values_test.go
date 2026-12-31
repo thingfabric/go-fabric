@@ -19,23 +19,7 @@ import (
 // did before a change had values. A file states its values with NotifyValues
 // and ChangedValues instead; its entry falls with each call it converts, in
 // the same commit, and none is added.
-var tellsNoValues = map[string]int{
-	"levelcontrol/levelcontrol_server.go": 3,
-	"levelcontrol/transitions.go":         2,
-	"levelcontrol/typed.go":               2,
-	"light/colorcontrol_server.go":        2,
-	"light/colorcontrol_transitions.go":   1,
-	"light/colorcontrol_typed.go":         1,
-	"thermo/atomic.go":                    2,
-	"thermo/events.go":                    1,
-	"thermo/presets.go":                   3,
-	"thermo/schedules.go":                 3,
-	"thermo/schedules_write.go":           1,
-	"thermo/suggestions.go":               3,
-	"thermo/temperaturecontrol.go":        1,
-	"thermo/thermostat_server.go":         14,
-	"thermo/thermostat_typed.go":          2,
-}
+var tellsNoValues = map[string]int{}
 
 // valuesUnstated are the attributes a call of NotifyValues or ChangedValues
 // names as unstated, and those a call of NotifyUnstated or ChangedUnstated

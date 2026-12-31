@@ -83,7 +83,8 @@ func TestSchedulesFromTheDevice(t *testing.T) {
 	if got := srv.Schedules(); len(got) != 1 || !bytes.Equal(got[0].ScheduleHandle.Value, []byte{0x03}) || !got[0].BuiltIn.Value {
 		t.Errorf("schedules %+v, want the host's built-in schedule 03", got)
 	}
-	want := []datatype.AttributeID{tdef.AttrActiveScheduleHandle, tdef.AttrSchedules, tdef.AttrActiveScheduleHandle}
+	// The second change is one of both, its attributes ascending (contract.Change).
+	want := []datatype.AttributeID{tdef.AttrActiveScheduleHandle, tdef.AttrActiveScheduleHandle, tdef.AttrSchedules}
 	if got := rec.attrs(contract.OriginHostSet); !slices.Equal(got, want) {
 		t.Errorf("reported %v, want %v", got, want)
 	}

@@ -86,34 +86,27 @@ func (s *Server) SetAttributes(ctx context.Context, patch specserver.Patch) erro
 	// ([Server.MatterWrite]). Mirrors matter.js
 	// packages/node/src/behavior/state/managed/Datasource.ts:1692-1697 at
 	// 2fc8945be (#noteIfChanged notes nothing for an equal value).
-	changed, err := s.setOnPort(ctx, checked)
-	if err != nil {
-		return err
-	}
-	level := false
-	for _, c := range checked {
-		switch c.id {
-		case lvldef.AttrCurrentLevel:
-			s.held.setLevel(setUint8(c.v))
-			level = true
-		case lvldef.AttrStartUpCurrentLevel, lvldef.AttrOnOffTransitionTime, lvldef.AttrDefaultMoveRate:
-			if s.setHeldValue(c.id, c.v) {
-				changed = append(changed, c.id)
-			}
+	var onPort []datatype.AttributeID
+	if s.held == nil {
+		var err error
+		if onPort, err = s.setOnPort(ctx, checked); err != nil {
+			return err
 		}
 	}
-	// One set, one commit: the plain attributes and CurrentLevel collect in
-	// tx and reach the listeners as one change when the set closes it, so
-	// the bridge advances the DataVersion once. CurrentLevel's report still
-	// waits for its throttle.
+	// One set, one commit: the changes collect in tx and reach the listeners as
+	// one change when the set closes it, so the bridge advances the DataVersion
+	// once. CurrentLevel's report still waits for its throttle. The port was
+	// called before, so that nothing waits for it.
 	tx := changetx.Begin(ctx, &s.changes)
 	defer tx.Close()
-	if len(changed) > 0 {
-		tx.NotifyFrom(ctx, contract.OriginHostSet, changed...)
-	}
-	if level {
-		// the one place CurrentLevel is reported
-		s.observeLevel(ctx, tx, contract.OriginHostSet)
+	tx.NotifyUnstated(ctx, contract.OriginHostSet, onPort...)
+	for _, c := range checked {
+		switch {
+		case c.id == lvldef.AttrCurrentLevel:
+			s.noteLevel(ctx, tx, contract.OriginHostSet, func() { s.held.setLevel(setUint8(c.v)) })
+		case s.held != nil || c.id != lvldef.AttrOptions && c.id != lvldef.AttrOnLevel:
+			s.setHeldValue(ctx, tx, contract.OriginHostSet, c.id, c.v)
+		}
 	}
 	return nil
 }
@@ -141,8 +134,7 @@ func (s *Server) setOnPort(ctx context.Context, checked []attrSet) ([]datatype.A
 			}
 		}
 		if len(kept) > 0 {
-			slices.Sort(kept)
-			s.changes.NotifyFrom(ctx, contract.OriginHostSet, kept...)
+			s.changes.NotifyUnstated(ctx, contract.OriginHostSet, kept...)
 		}
 		return err
 	}

@@ -5666,6 +5666,31 @@ later change first would hold the older value last. Only a host's listeners can
 tell the difference; the wire has the state either way. Pinned by
 `TestAListenerMayChangeTheServer` (`cluster/storing_test.go`).
 
+### BD-Matter-Server-OrderAcrossCoupledClusters — a level command that switches the light off tells OnOff before the level
+
+matter.js tells the changes of one command cluster by cluster, in the order in
+which the clusters joined the transaction: one joins at its first write
+(`packages/node/src/behavior/state/managed/Datasource.ts:1554-1558` `#startWrite`)
+and is told in that order after the commit
+(`packages/general/src/transaction/Tx.ts:723` `#executeCommit`, `:1064-1091`
+`#createPostCommitExecutor`). A "with On/Off" command that switches on writes OnOff
+and then the level
+(`packages/node/src/behaviors/level-control/LevelControlServer.ts:617-619`
+`transition`), and OnOff is told first, here too. A command that ends at the minimum
+switches off in a step of the same transaction before its commit (`:722-765`
+`#coupleOnCommit`, `:820` `preCommit`), so matter.js tells the level first; all at
+2fc8945be. Here OnOff is a server of its own that tells its change when its
+`SetOnOff` returns, inside the level command, and the level follows when the command
+has let go of its turn (`cluster/levelcontrol/transitions.go`, `commit`): OnOff
+first. The colour temperature that moves with the level is told behind it, as in
+matter.js.
+
+By design. Each change states its own values, and no order between two clusters is
+promised to a host. Only a host's change listeners can tell the difference: on the
+wire both changes fall into the same command or within one step. The consequence
+beside the order: a listener of OnOff that is told such a switch must not command the
+LevelControl server and wait for it, which `levelcontrol.OnOff` says.
+
 ### BD-Matter-Thermostat-AtomicWritesPerServer — each Thermostat server holds its own atomic writes
 
 matter.js keeps one `AtomicWriteHandler` per node environment

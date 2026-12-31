@@ -10,6 +10,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"reflect"
 	"slices"
 	"time"
 
@@ -107,6 +108,11 @@ type suggestions struct {
 	// none; reason the attribute as served, nil for null.
 	hostReason uint16
 	reason     *uint16
+	// told is CurrentThermostatSuggestion as the listeners heard it last: the
+	// value before the change of it that is told next. A SetAttributes that takes
+	// the current entry off the list leaves the telling to its re-evaluation
+	// ([ThermostatServer.setSuggestionsLocked]).
+	told any
 	// timer re-evaluates the suggestions when the current one expires or
 	// a later one takes effect; nil when nothing is due.
 	timer clock.Timer
@@ -276,7 +282,7 @@ func (s *ThermostatServer) saveSuggestions(ctx context.Context) {
 	if same {
 		return
 	}
-	if err := st.SaveSuggestions(ctx, enc, cloneOverride(overridden)); err != nil {
+	if err := s.ask(func() error { return st.SaveSuggestions(ctx, enc, cloneOverride(overridden)) }); err != nil {
 		s.logger().WarnContext(ctx, "matter.thermostat.suggestions_not_saved", slog.String("reason", err.Error()))
 		return
 	}
@@ -465,8 +471,7 @@ func (s *ThermostatServer) handleAddThermostatSuggestion(ctx context.Context, fi
 	if !synced {
 		return nil, spec.Errorf(contract.StatusInvalidInState, "thermo: the time is not synchronised")
 	}
-	s.op.Lock()
-	defer s.op.Unlock()
+	defer s.command()()
 	s.mu.Lock()
 	known := s.presetFor(req.PresetHandle)
 	full := len(s.suggest.list) >= int(s.suggest.max)
@@ -484,8 +489,8 @@ func (s *ThermostatServer) handleAddThermostatSuggestion(ctx context.Context, fi
 	// The id is taken against the list as stored, expired entries
 	// included; they go after (matter.js ThermostatServer.ts:613, :626 at
 	// 2fc8945be, pruning only in the re-evaluation, :2402-2405).
-	id := s.nextSuggestionIDLocked()
-	_, currentGone := s.removeExpiredLocked(now)
+	id, before := s.nextSuggestionIDLocked(), changetx.Snapshot(suggestionAttrs, s.valueLocked)
+	s.removeExpiredLocked(now)
 	effective := now
 	if !req.EffectiveTime.Null {
 		effective = req.EffectiveTime.Value
@@ -496,12 +501,8 @@ func (s *ThermostatServer) handleAddThermostatSuggestion(ctx context.Context, fi
 		EffectiveTime:  effective,
 		ExpirationTime: effective + uint32(req.ExpirationInMinutes)*60,
 	})
+	s.noteSuggestionsLocked(ctx, nil, before)
 	s.mu.Unlock()
-	ids := []datatype.AttributeID{tdef.AttrThermostatSuggestions}
-	if currentGone {
-		ids = append(ids, tdef.AttrCurrentThermostatSuggestion)
-	}
-	s.changes.NotifyFrom(ctx, contract.OriginFrom(ctx), ids...)
 	s.reevaluateSuggestions(ctx, nil)
 	return tdef.AddThermostatSuggestionResponse{UniqueId: id}, nil
 }
@@ -520,50 +521,40 @@ func (s *ThermostatServer) handleRemoveThermostatSuggestion(ctx context.Context,
 	// The Matter time is a host's callback chain: read before s.mu, as Add
 	// and reevaluateSuggestions read it.
 	now, synced := s.matterNow()
-	s.op.Lock()
-	defer s.op.Unlock()
+	defer s.command()()
 	s.mu.Lock()
 	i := slices.IndexFunc(s.suggest.list, func(sg tdef.ThermostatSuggestionStruct) bool { return sg.UniqueId == req.UniqueId })
 	if i < 0 {
 		s.mu.Unlock()
 		return spec.Errorf(contract.StatusNotFound, "thermo: no thermostat suggestion has UniqueID %d", req.UniqueId)
 	}
+	before := changetx.Snapshot(suggestionAttrs, s.valueLocked)
 	s.suggest.list = slices.Delete(s.suggest.list, i, i+1)
-	currentGone := s.suggest.has && s.suggest.current == req.UniqueId
-	if currentGone {
+	if s.suggest.current == req.UniqueId {
 		s.suggest.has = false
 	}
 	if synced {
-		if _, gone := s.removeExpiredLocked(now); gone {
-			currentGone = true
-		}
+		s.removeExpiredLocked(now)
 	}
+	s.noteSuggestionsLocked(ctx, nil, before)
 	s.mu.Unlock()
-	ids := []datatype.AttributeID{tdef.AttrThermostatSuggestions}
-	if currentGone {
-		ids = append(ids, tdef.AttrCurrentThermostatSuggestion)
-	}
-	s.changes.NotifyFrom(ctx, contract.OriginFrom(ctx), ids...)
 	s.reevaluateSuggestions(ctx, nil)
 	return nil
 }
 
 // removeExpiredLocked drops every suggestion whose ExpirationTime is at
 // or before now (matter.js ThermostatServer.ts:2402 at 2fc8945be) and
-// reports whether one went and whether the current one did — it is no
-// longer current. The caller holds s.mu.
-func (s *ThermostatServer) removeExpiredLocked(now uint32) (removed, currentGone bool) {
-	n := len(s.suggest.list)
+// ends the current one with its entry. The caller holds s.mu.
+func (s *ThermostatServer) removeExpiredLocked(now uint32) {
 	s.suggest.list = slices.DeleteFunc(s.suggest.list, func(sg tdef.ThermostatSuggestionStruct) bool {
 		if sg.ExpirationTime > now {
 			return false
 		}
 		if s.suggest.has && sg.UniqueId == s.suggest.current {
-			s.suggest.has, currentGone = false, true
+			s.suggest.has = false
 		}
 		return true
 	})
-	return len(s.suggest.list) != n, currentGone
 }
 
 // nextSuggestionIDLocked counts UniqueID up from the last one given out,
@@ -617,28 +608,25 @@ func (s *ThermostatServer) reevaluateSuggestions(ctx context.Context, tx *change
 	s.mu.Unlock()
 	now, synced := s.matterNow()
 	s.mu.Lock()
-	before, hadBefore := s.suggest.current, s.suggest.has
+	before := changetx.Snapshot(suggestionAttrs, s.valueLocked)
 	if !synced {
 		// No current entry and no timer; overridden is kept.
 		s.suggest.has = false
-		reasonChanged := s.suggest.reason != nil
 		s.suggest.reason = nil
 		s.armSuggestionTimerLocked(ctx, 0, 0)
+		s.noteSuggestionsLocked(ctx, tx, before)
 		s.mu.Unlock()
-		s.notifySuggestionChanges(ctx, tx, false, hadBefore, reasonChanged)
 		return
 	}
-	removed, _ := s.removeExpiredLocked(now)
+	s.removeExpiredLocked(now)
 	follow, reason, wake := s.determineCurrentLocked(now, written)
-	currentChanged := hadBefore != s.suggest.has || (s.suggest.has && before != s.suggest.current)
-	reasonChanged := !equalReason(s.suggest.reason, reason)
 	s.suggest.reason = reason
 	s.armSuggestionTimerLocked(ctx, now, wake)
+	s.noteSuggestionsLocked(ctx, tx, before)
 	s.mu.Unlock()
 
-	s.notifySuggestionChanges(ctx, tx, removed, currentChanged, reasonChanged)
 	if follow != nil {
-		if err := s.activatePreset(ctx, follow); err != nil {
+		if err := s.activatePreset(ctx, tx, follow); err != nil {
 			s.logger().WarnContext(ctx, "matter.thermostat.suggestion_not_followed",
 				slog.String("preset_handle", handleKey(follow)), slog.String("reason", err.Error()))
 		}
@@ -699,22 +687,20 @@ func (s *ThermostatServer) determineCurrentLocked(now uint32, written bool) (fol
 	return follow, reason, wake
 }
 
-// notifySuggestionChanges reports the suggestion attributes a
-// re-evaluation changed.
-func (s *ThermostatServer) notifySuggestionChanges(ctx context.Context, tx *changetx.Tx, list, current, reason bool) {
-	var ids []datatype.AttributeID
-	if list {
-		ids = append(ids, tdef.AttrThermostatSuggestions)
+// suggestionAttrs are the attributes of the suggestions a change compares with a
+// snapshot; CurrentThermostatSuggestion goes by suggest.told.
+var suggestionAttrs = []datatype.AttributeID{tdef.AttrThermostatSuggestions, tdef.AttrThermostatSuggestionNotFollowingReason}
+
+// noteSuggestionsLocked queues the change of the suggestion attributes since
+// before, their snapshot of this hold, as a part of the host set tx collects,
+// nil outside one. The caller holds s.mu.
+func (s *ThermostatServer) noteSuggestionsLocked(ctx context.Context, tx *changetx.Tx, before []contract.AttributeValue) {
+	changed := changetx.Changed(before, s.valueLocked)
+	if now := s.valueLocked(tdef.AttrCurrentThermostatSuggestion); !reflect.DeepEqual(now, s.suggest.told) {
+		changed = append(changed, contract.AttributeValue{ID: tdef.AttrCurrentThermostatSuggestion, New: now, Old: s.suggest.told, HasOld: true})
+		s.suggest.told = now
 	}
-	if current {
-		ids = append(ids, tdef.AttrCurrentThermostatSuggestion)
-	}
-	if reason {
-		ids = append(ids, tdef.AttrThermostatSuggestionNotFollowingReason)
-	}
-	if len(ids) > 0 {
-		changetx.Or(tx, &s.changes).NotifyFrom(ctx, contract.OriginFrom(ctx), ids...)
-	}
+	changetx.Or(tx, &s.changes).Locked(&s.mu).NotifyValues(ctx, contract.OriginFrom(ctx), changed)
 }
 
 // trackOverrideLocked is matter.js's #trackOverrideOnPresetChange
@@ -770,20 +756,18 @@ func (s *ThermostatServer) reevaluateOnPresetsChange(ctx context.Context, tx *ch
 		return
 	}
 	s.mu.Lock()
-	n := len(s.suggest.list)
-	currentGone := false
+	before := changetx.Snapshot(suggestionAttrs, s.valueLocked)
 	s.suggest.list = slices.DeleteFunc(s.suggest.list, func(sg tdef.ThermostatSuggestionStruct) bool {
 		if s.presetFor(sg.PresetHandle) {
 			return false
 		}
 		if s.suggest.has && sg.UniqueId == s.suggest.current {
-			s.suggest.has, currentGone = false, true
+			s.suggest.has = false
 		}
 		return true
 	})
-	removed := len(s.suggest.list) != n
+	s.noteSuggestionsLocked(ctx, tx, before)
 	s.mu.Unlock()
-	s.notifySuggestionChanges(ctx, tx, removed, currentGone, false)
 	s.reevaluateSuggestions(ctx, tx)
 }
 
@@ -794,14 +778,6 @@ func (s *ThermostatServer) presetFor(handle []byte) bool {
 	return slices.ContainsFunc(s.presets, func(p tdef.PresetStruct) bool {
 		return !p.PresetHandle.Null && bytes.Equal(p.PresetHandle.Value, handle)
 	})
-}
-
-// equalReason compares two nullable ThermostatSuggestionNotFollowingReason values.
-func equalReason(a, b *uint16) bool {
-	if a == nil || b == nil {
-		return a == b
-	}
-	return *a == *b
 }
 
 // armSuggestionTimerLocked replaces the suggestion timer with one that
@@ -830,8 +806,7 @@ func (s *ThermostatServer) armSuggestionTimerLocked(ctx context.Context, now, wa
 // #reevaluateSuggestionsOnTimer, ThermostatServer.ts:2365-2379 at
 // 2fc8945be). It takes the command queue, as a command does.
 func (s *ThermostatServer) suggestionTimerFired() {
-	s.op.Lock()
-	defer s.op.Unlock()
+	defer s.command()()
 	s.mu.Lock()
 	stopped := s.suggest.timer == nil && !s.suggest.pending
 	ctx := s.suggest.timerCtx
