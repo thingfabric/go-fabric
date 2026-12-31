@@ -22,7 +22,8 @@ import (
 
 // Role is a [core.FailSafeContext] for tests outside cluster/core: its
 // start removes nothing, its commit commits the terms only, and its expiry
-// runs the hook a test sets ([Role.OnExpiry]) and nothing else.
+// runs the hook a test sets ([Role.OnExpiry]) and then rolls the credentials back,
+// as a role does.
 type Role struct {
 	mu     sync.Mutex
 	expiry func(ctx context.Context, e core.FailSafeExpiry)
@@ -63,11 +64,12 @@ func (*Role) FailSafeCommit(_ context.Context, complete func(commit func(ctx con
 // FailSafeExpired implements [core.FailSafeContext].
 func (r *Role) FailSafeExpired(ctx context.Context, e core.FailSafeExpiry) {
 	r.mu.Lock()
-	fn := r.expiry
+	fn, ctl := r.expiry, r.ctl
 	r.mu.Unlock()
 	if fn != nil {
 		fn(ctx, e)
 	}
+	ctl.RollBackCredentials(ctx, e.ArmedFabric)
 }
 
 // BasicInformation builds the BasicInformation server a GeneralCommissioning

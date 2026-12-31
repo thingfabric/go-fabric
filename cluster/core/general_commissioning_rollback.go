@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sync"
 
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -122,9 +123,31 @@ type expiryRollbackKey struct{}
 // (internal/hostcall.RequestKey): a host call's entry masks it.
 func (expiryRollbackKey) ModuleRequestKey() {}
 
+// expiryRollback is the value of [expiryRollbackKey]: the rollback of one ended
+// fail-safe, or the start of a new one, which closes no session.
+type expiryRollback struct {
+	once  sync.Once
+	close func(ctx context.Context)
+}
+
+// closePASESessions closes the PASE sessions of the fail-safe whose rollback
+// ctx is of, unless it has: at its first call, so that a session opened while the
+// rollback goes on stays. A context of no rollback closes none.
+func closePASESessions(ctx context.Context) {
+	r, ok := ctx.Value(expiryRollbackKey{}).(*expiryRollback)
+	if ok && r.close != nil {
+		r.once.Do(func() { r.close(ctx) })
+	}
+}
+
 // trackRollbackLocked is the rollback of the window w, which ends with this
-// hold of g.mu: the role's ([FailSafeContext].FailSafeExpired), then the
-// session owner's close of the PASE sessions, to run without g.mu. It is in
+// hold of g.mu, to run without g.mu: the role's
+// ([FailSafeContext].FailSafeExpired), with the session owner's close of the PASE
+// sessions right behind the credentials' ([FailSafeControl.RollBackCredentials]),
+// so that no participant after them, a network driver among them, keeps the
+// sessions' implicit Administer waiting. matter.js closes the PASE session before
+// it restores the networks as well: `rollback`,
+// packages/protocol/src/common/FailsafeContext.ts:275-318 at 2fc8945be. It is in
 // flight from now until it returns. Caller holds g.mu.
 func (g *GeneralCommissioning) trackRollbackLocked(w *failSafeWindow) func(ctx context.Context) {
 	g.failSafe.rollbacks.begin()
@@ -141,13 +164,15 @@ func (g *GeneralCommissioning) trackRollbackLocked(w *failSafeWindow) func(ctx c
 			g.failSafe.rollbacks.ended--
 			g.failSafe.rollbacks.end(did)
 		}()
-		ctx = context.WithValue(ctx, expiryRollbackKey{}, true)
-		// The sessions close even when the role panics — its participants
-		// are host code — so no PASE session keeps its implicit Administer
-		// past the fail-safe's end. The panic goes on after.
+		run := &expiryRollback{}
 		if sessions != nil {
-			defer func() { did.sessions = sessions.CloseFailSafeSessions(ctx) }()
+			run.close = func(ctx context.Context) { did.sessions = sessions.CloseFailSafeSessions(ctx) }
 		}
+		ctx = context.WithValue(ctx, expiryRollbackKey{}, run)
+		// The sessions close also behind a role that panics — it calls host code —
+		// or that rolled no credentials back, so no PASE session keeps its implicit
+		// Administer past the fail-safe's end. The panic goes on after.
+		defer closePASESessions(ctx)
 		role.FailSafeExpired(ctx, expiry)
 	}
 }
@@ -165,7 +190,7 @@ func (g *GeneralCommissioning) runFailSafeStart(ctx context.Context, role FailSa
 			g.failSafe.rollbacks.end(rollbackOutcome{})
 		}
 	}()
-	did.fabrics = role.FailSafeStarting(context.WithValue(ctx, expiryRollbackKey{}, true))
+	did.fabrics = role.FailSafeStarting(context.WithValue(ctx, expiryRollbackKey{}, &expiryRollback{}))
 	returned = true
 	return did
 }

@@ -82,8 +82,8 @@ type CommissioningSessions interface {
 	// CloseFailSafeSessions is the fail-safe's session closer: when the
 	// fail-safe ends without a CommissioningComplete — its timer,
 	// ArmFailSafe with expiry 0, an expiry by RevokeCommissioning, the
-	// removal of its fabric — the server calls it after the fail-safe's
-	// rollback, and it clears the PASE sessions and returns their ids;
+	// removal of its fabric — the server calls it once in the fail-safe's
+	// rollback, when the credentials are rolled back, and it clears the PASE sessions and returns their ids;
 	// without it the commissioning channel's implicit Administer grant
 	// would outlive the fail-safe.
 	CloseFailSafeSessions(ctx context.Context) (closed []datatype.SessionID)

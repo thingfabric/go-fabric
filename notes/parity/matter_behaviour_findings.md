@@ -176,17 +176,6 @@ Found by the port of `packages/node/test` (2026-11-03). Line numbers at `862ad75
   has to be queued behind the change in the same hold (`cluster.Storing.Then`)
   first.
 
-- **The PASE sessions close after the participants of the rollback
-  (2026-12-31).** `trackRollbackLocked`
-  (`cluster/core/general_commissioning_rollback.go`) closes them behind the role's
-  expiry, which reverts the credentials and then the participants, the network
-  driver among them (`node/root.go`, `FailSafeExpired`). matter.js
-  closes the PASE session before it restores the networks, both in `rollback`
-  (`packages/protocol/src/common/FailsafeContext.ts:275-318` at 2fc8945be). A
-  slow border router keeps the PASE session and its implicit Administer for as long.
-  Candidate: close the sessions right after the credentials and keep the deferred
-  close for a role that panics.
-
 - **A listener of the fabric list runs inside the rollback of the credentials
   (2026-12-31, by reading only, no test).** `reportRolledBack`
   (`cluster/core/operational_credentials.go`) tells the listeners of
