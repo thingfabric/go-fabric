@@ -46,7 +46,7 @@ func (o *typedOnOff) SetOnOff(_ context.Context, on bool) error {
 	o.on = on
 	o.mu.Unlock()
 	if changed {
-		o.changes.NotifyFrom(context.Background(), o.origin, 0x0000)
+		o.changes.NotifyUnstated(context.Background(), o.origin, 0x0000)
 	}
 	return nil
 }

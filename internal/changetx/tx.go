@@ -160,45 +160,21 @@ func (t *Tx) Collects(n Notifier) bool {
 // server does not know: withheld while t is open, at once otherwise. It needs no
 // hold, because the listener reads them.
 func (t *Tx) NotifyUnstated(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID) {
-	t.tell(ctx, origin, BothViews, nil, sorted(attrIDs))
+	t.tell(ctx, origin, BothViews, attrIDs)
 }
 
 // ChangedUnstated is [Tx.NotifyUnstated] for the change listeners alone.
 func (t *Tx) ChangedUnstated(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID) {
-	t.tell(ctx, origin, ChangeView, nil, sorted(attrIDs))
-}
-
-// NotifyValues tells of the changes in values and of the attributes unstated
-// names, in no hold: for a server that does not queue its changes where it stores
-// them ([Tx.Lock]), so their order is not the stores'.
-func (t *Tx) NotifyValues(ctx context.Context, origin contract.Origin, values []contract.AttributeValue, unstated ...datatype.AttributeID) {
-	t.tell(ctx, origin, BothViews, values, unstated)
-}
-
-// ChangedValues is [Tx.NotifyValues] for the change listeners alone.
-func (t *Tx) ChangedValues(ctx context.Context, origin contract.Origin, values []contract.AttributeValue, unstated ...datatype.AttributeID) {
-	t.tell(ctx, origin, ChangeView, values, unstated)
-}
-
-// NotifyFrom is [Tx.NotifyValues] without a value, for a server that does not
-// state its values yet.
-func (t *Tx) NotifyFrom(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID) {
-	t.tell(ctx, origin, BothViews, nil, attrIDs)
-}
-
-// ChangedFrom is [Tx.ChangedValues] without a value, for a server that does
-// not state its values yet.
-func (t *Tx) ChangedFrom(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID) {
-	t.tell(ctx, origin, ChangeView, nil, attrIDs)
+	t.tell(ctx, origin, ChangeView, attrIDs)
 }
 
 // ReportFrom tells the report listeners alone that attrIDs changed.
 func (t *Tx) ReportFrom(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID) {
-	t.tell(ctx, origin, ReportView, nil, attrIDs)
+	t.tell(ctx, origin, ReportView, attrIDs)
 }
 
-func (t *Tx) tell(ctx context.Context, origin contract.Origin, view View, values []contract.AttributeValue, ids []datatype.AttributeID) {
-	t.c.enter(ctx, t, origin, view, values, ids)
+func (t *Tx) tell(ctx context.Context, origin contract.Origin, view View, attrIDs []datatype.AttributeID) {
+	t.c.enter(ctx, t, origin, view, nil, sorted(attrIDs))
 	t.c.queue.Deliver(false)
 }
 
@@ -216,7 +192,7 @@ func (t *Tx) collect(ctx context.Context, origin contract.Origin, view View, val
 	case !t.open:
 		return false
 	case t.apart:
-		t.c.queue.AddCall(&single{t.c, ctx, notice{changeOf(origin, values, ids), view}}, &t.batch)
+		t.c.queue.AddCall(&single{t.c, ctx, notice{Change(origin, values, ids), view}}, &t.batch)
 		return true
 	}
 	g := t.last

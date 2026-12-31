@@ -111,60 +111,30 @@ func (c *AttributeChanges) OnAttributeReport(cb func(ctx context.Context, change
 }
 
 // SettleChanges returns when every change made before the call was told, with
-// what telling it added, or when ctx ended. It is for the dispatcher, which holds back the response of a peer's
-// request until what the request changed was told: a caller inside a listener
-// would wait for itself, and one that holds a lock a listener takes for good.
+// what telling it added, or when ctx ended. It is for the dispatcher, which holds
+// back the response of a peer's request until what the request changed was told: a
+// caller inside a listener would wait for itself, and one that holds a lock a
+// listener takes for good.
 func (c *AttributeChanges) SettleChanges(ctx context.Context) { changetx.Settle(ctx, &c.seam) }
 
 // NotifyUnstated tells every listener that attrIDs changed, whose values the
-// server does not know, in the order of the calls and of the holds.
+// server does not know, in the order of the calls and of the holds. It needs no
+// hold, because the listener that wants a value reads it.
 func (c *AttributeChanges) NotifyUnstated(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID) {
-	changetx.Now(c).NotifyUnstated(ctx, origin, attrIDs...)
+	changetx.Tell(ctx, &c.seam, origin, changetx.BothViews, attrIDs)
 }
 
 // ChangedUnstated is [AttributeChanges.NotifyUnstated] for the change listeners
 // alone.
 func (c *AttributeChanges) ChangedUnstated(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID) {
-	changetx.Now(c).ChangedUnstated(ctx, origin, attrIDs...)
-}
-
-// NotifyValues is [Storing.NotifyValues] in no hold: the changes are told in the
-// order of the calls, which is that of the stores only for a server that keeps it
-// itself.
-func (c *AttributeChanges) NotifyValues(ctx context.Context, origin contract.Origin, values []contract.AttributeValue, unstated ...datatype.AttributeID) {
-	changetx.Tell(ctx, &c.seam, origin, changetx.BothViews, values, unstated)
-}
-
-// ChangedValues is [AttributeChanges.NotifyValues] for the change listeners
-// alone.
-func (c *AttributeChanges) ChangedValues(ctx context.Context, origin contract.Origin, values []contract.AttributeValue, unstated ...datatype.AttributeID) {
-	changetx.Tell(ctx, &c.seam, origin, changetx.ChangeView, values, unstated)
-}
-
-// Notify tells every listener that attrIDs changed, without saying where
-// the change came from ([contract.OriginUnknown]); [AttributeChanges.NotifyFrom]
-// says it. ctx is the change's.
-func (c *AttributeChanges) Notify(ctx context.Context, attrIDs ...datatype.AttributeID) {
-	c.NotifyFrom(ctx, contract.OriginUnknown, attrIDs...)
-}
-
-// NotifyFrom is [AttributeChanges.NotifyUnstated] for a server that does not
-// state its values yet.
-func (c *AttributeChanges) NotifyFrom(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID) {
-	changetx.Tell(ctx, &c.seam, origin, changetx.BothViews, nil, attrIDs)
-}
-
-// ChangedFrom is [AttributeChanges.ChangedUnstated] for a server that does not
-// state its values yet.
-func (c *AttributeChanges) ChangedFrom(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID) {
-	changetx.Tell(ctx, &c.seam, origin, changetx.ChangeView, nil, attrIDs)
+	changetx.Tell(ctx, &c.seam, origin, changetx.ChangeView, attrIDs)
 }
 
 // ReportFrom tells the report listeners alone that attrIDs changed: the
 // emit of a quieter attribute's throttle, whose changes the change
 // listeners saw already ([Storing.ChangedValues]).
 func (c *AttributeChanges) ReportFrom(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID) {
-	changetx.Tell(ctx, &c.seam, origin, changetx.ReportView, nil, attrIDs)
+	changetx.Tell(ctx, &c.seam, origin, changetx.ReportView, attrIDs)
 }
 
 // QuietMinimumInterval is the minimum time between two reports of a
@@ -198,7 +168,7 @@ const QuietMinimumInterval = time.Second
 // dynamic property alone (advanceVersionFor, Datasource.ts:845-854) — so
 // the version is advanced at the change, by the throttle's user, and not
 // by Report. The throttle stands in front of the wire only: the host's
-// listeners see every change at once ([AttributeChanges.ChangedValues]), as
+// listeners see every change at once ([Storing.ChangedValues]), as
 // every observer of a QuietEvent itself does (Events.ts:269-296 at
 // 2fc8945be, the QuietObservable is only its `online` view); Report is the
 // wire's ([AttributeChanges.ReportFrom]).

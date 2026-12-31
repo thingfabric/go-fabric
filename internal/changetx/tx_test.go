@@ -37,7 +37,7 @@ func (r *recorder) take() []string { out := r.calls; r.calls = nil; return out }
 // TestCloseTellsOneChange: what a Tx collects reaches the change listeners
 // as one change — the union, ascending, each id once — and then the report
 // listeners as one of theirs; the Before functions run first, once per
-// key, the After functions last. A quieter's ChangedFrom without its
+// key, the After functions last. A quieter's change without its
 // report goes to the change listeners alone.
 func TestCloseTellsOneChange(t *testing.T) {
 	t.Parallel()
@@ -48,10 +48,10 @@ func TestCloseTellsOneChange(t *testing.T) {
 	if !tx.Collects(&c) || tx.Collects(&cluster.AttributeChanges{}) {
 		t.Error("Collects: want true for its own listener set alone")
 	}
-	tx.NotifyFrom(context.Background(), h, 17, 3)
-	tx.ChangedFrom(context.Background(), h, 0)
-	tx.NotifyFrom(context.Background(), h, 3)
-	tx.NotifyFrom(context.Background(), h)
+	tx.NotifyUnstated(context.Background(), h, 17, 3)
+	tx.ChangedUnstated(context.Background(), h, 0)
+	tx.NotifyUnstated(context.Background(), h, 3)
+	tx.NotifyUnstated(context.Background(), h)
 	tx.Before("srv", r.note("advance"))
 	tx.Before("srv", r.note("advance again"))
 	tx.After(r.note("throttle"))
@@ -68,7 +68,7 @@ func TestCloseTellsOneChange(t *testing.T) {
 		t.Error("a closed Tx still collects")
 	}
 	// A closed Tx — one a setter wrongly kept — tells at once.
-	tx.NotifyFrom(context.Background(), h, 5)
+	tx.NotifyUnstated(context.Background(), h, 5)
 	tx.Before("srv", r.note("late advance"))
 	tx.After(r.note("late throttle"))
 	want = []string{fmt.Sprintf("change %v [5]", h), fmt.Sprintf("report %v [5]", h), "late advance", "late throttle"}
@@ -86,8 +86,8 @@ func TestGroupsByOrigin(t *testing.T) {
 	r := listen(&c)
 	h, cmd := contract.OriginHostSet, contract.OriginCommand
 	tx := changetx.Begin(context.Background(), &c)
-	tx.NotifyFrom(context.Background(), h, 2)
-	tx.NotifyFrom(context.Background(), cmd, 9)
+	tx.NotifyUnstated(context.Background(), h, 2)
+	tx.NotifyUnstated(context.Background(), cmd, 9)
 	tx.ReportFrom(context.Background(), h, 1)
 	tx.Close()
 	want := []string{
@@ -121,7 +121,7 @@ func TestNowAndOr(t *testing.T) {
 	if now.Collects(&c) {
 		t.Error("a Now Tx collects")
 	}
-	now.ChangedFrom(context.Background(), h, 1)
+	now.ChangedUnstated(context.Background(), h, 1)
 	now.ReportFrom(context.Background(), h, 2)
 	now.Before("k", r.note("advance"))
 	now.After(r.note("throttle"))
@@ -158,8 +158,8 @@ func TestClosePanicTellsTheRest(t *testing.T) {
 	})
 	r := listen(&c)
 	tx := changetx.Begin(context.Background(), &c)
-	tx.NotifyFrom(context.Background(), h, 1)
-	tx.NotifyFrom(context.Background(), cmd, 2)
+	tx.NotifyUnstated(context.Background(), h, 1)
+	tx.NotifyUnstated(context.Background(), cmd, 2)
 	tx.Before("k", func() { panic("hook") })
 	tx.After(r.note("throttle"))
 	func() {

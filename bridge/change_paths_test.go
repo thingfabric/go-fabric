@@ -129,7 +129,7 @@ func TestEveryChangePathHoldsAdvancesAndMarks(t *testing.T) {
 			mount: func(_, ep *endpointpkg.Endpoint) func(context.Context) {
 				srv := &namedServer{valueServer: valueServer{cluster: onoffdef.ClusterID}}
 				ep.Source = appDevice{deviceType: 0x010A, servers: []contract.ClusterServer{srv}}
-				return func(ctx context.Context) { srv.changes.NotifyFrom(ctx, contract.OriginHostSet, 0, 0x4001) }
+				return func(ctx context.Context) { srv.changes.NotifyUnstated(ctx, contract.OriginHostSet, 0, 0x4001) }
 			},
 			outside: changeSeen{1, 2, 1, "change"}, invoke: changeSeen{1, 2, 1, "commit"}, write: changeSeen{1, 2, 1, "commit"},
 		},
@@ -147,7 +147,7 @@ func TestEveryChangePathHoldsAdvancesAndMarks(t *testing.T) {
 			mount: func(_, ep *endpointpkg.Endpoint) func(context.Context) {
 				srv := &colourServer{}
 				ep.Source = appDevice{deviceType: 0x010A, servers: []contract.ClusterServer{srv}}
-				return func(ctx context.Context) { srv.ChangedFrom(ctx, contract.OriginHostSet, ccdef.AttrCurrentHue) }
+				return func(ctx context.Context) { srv.ChangedUnstated(ctx, contract.OriginHostSet, ccdef.AttrCurrentHue) }
 			},
 			outside: changeSeen{1, 0, 0, ""}, invoke: changeSeen{1, 0, 0, ""}, write: changeSeen{1, 0, 0, ""},
 		},

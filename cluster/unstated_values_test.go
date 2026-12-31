@@ -14,13 +14,6 @@ import (
 	"testing"
 )
 
-// tellsNoValues counts, for each file under cluster/, the calls that tell a
-// change by the ids alone (Notify, NotifyFrom, ChangedFrom), as every server
-// did before a change had values. A file states its values with NotifyValues
-// and ChangedValues instead; its entry falls with each call it converts, in
-// the same commit, and none is added.
-var tellsNoValues = map[string]int{}
-
 // valuesUnstated are the attributes a call of NotifyValues or ChangedValues
 // names as unstated, and those a call of NotifyUnstated or ChangedUnstated
 // tells, as "file: the arguments", each with the reason why the
@@ -40,11 +33,12 @@ var valuesUnstated = map[string]string{
 	"specserver/quiet.go: attrID":                                                             "the host computes the attribute on read; nothing is stored",
 }
 
-// TestChangesStateTheirValues holds tellsNoValues and valuesUnstated to the
-// sources of cluster/.
+// TestChangesStateTheirValues holds valuesUnstated to the sources of cluster/,
+// and refuses a method of the names that told a change by its ids alone, without
+// saying that the values are left out.
 func TestChangesStateTheirValues(t *testing.T) {
 	t.Parallel()
-	idsOnly, unstated := map[string]int{}, map[string]bool{}
+	unstated := map[string]bool{}
 	fset := token.NewFileSet()
 	err := filepath.WalkDir(".", func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
@@ -66,9 +60,7 @@ func TestChangesStateTheirValues(t *testing.T) {
 			}
 			switch sel.Sel.Name {
 			case "Notify", "NotifyFrom", "ChangedFrom":
-				if file != "attribute_changes.go" { // the forms themselves
-					idsOnly[file]++
-				}
+				t.Errorf("%s: %s tells a change without its values: capture them where they are stored (Storing.NotifyValues), or say that they are not known (NotifyUnstated)", file, types.ExprString(call))
 			case "NotifyValues", "ChangedValues", "NotifyUnstated", "ChangedUnstated":
 				at := 3
 				if strings.HasSuffix(sel.Sel.Name, "Unstated") {
@@ -88,16 +80,6 @@ func TestChangesStateTheirValues(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
-	}
-	for file, n := range idsOnly {
-		if n > tellsNoValues[file] {
-			t.Errorf("%s: %d calls tell a change without its values, %d listed: capture the values where they are stored and call NotifyValues or ChangedValues", file, n, tellsNoValues[file])
-		}
-	}
-	for file, n := range tellsNoValues {
-		if idsOnly[file] < n {
-			t.Errorf("%s: %d calls tell a change without its values, %d listed: lower the entry", file, idsOnly[file], n)
-		}
 	}
 	for call := range unstated {
 		if valuesUnstated[call] == "" {

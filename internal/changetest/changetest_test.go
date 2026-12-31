@@ -40,7 +40,7 @@ func (s *server) set(v int) {
 	}
 	s.v = v
 	s.version.Bump()
-	s.Notify(context.Background(), 1)
+	s.NotifyUnstated(context.Background(), contract.OriginUnknown, 1)
 }
 
 func TestRepeat(t *testing.T) {

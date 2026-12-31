@@ -7,6 +7,7 @@ import (
 	"context"
 	"reflect"
 	"slices"
+	"sync"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster"
@@ -48,6 +49,7 @@ func TestCloseCoalescesValues(t *testing.T) {
 	} {
 		var (
 			l    cluster.AttributeChanges
+			mu   sync.Mutex
 			told []contract.Change
 		)
 		l.OnAttributeChange(func(_ context.Context, ch contract.Change) { told = append(told, ch) })
@@ -58,7 +60,9 @@ func TestCloseCoalescesValues(t *testing.T) {
 		})
 		tx := changetx.Begin(t.Context(), &l)
 		for _, s := range c.steps {
-			tx.NotifyValues(t.Context(), contract.OriginHostSet, s.values, s.unstated...)
+			st := tx.Lock(&mu)
+			st.NotifyValues(t.Context(), contract.OriginHostSet, s.values, s.unstated...)
+			st.Unlock()
 		}
 		tx.Close()
 		want := []contract.Change{{Attributes: []datatype.AttributeID{1}, Origin: contract.OriginHostSet, Values: c.want}}
@@ -75,14 +79,17 @@ func TestCloseStatesEachOrigin(t *testing.T) {
 	t.Parallel()
 	var (
 		l             cluster.AttributeChanges
+		mu            sync.Mutex
 		told, reports []contract.Change
 	)
 	l.OnAttributeChange(func(_ context.Context, ch contract.Change) { told = append(told, ch) })
 	l.OnAttributeReport(func(_ context.Context, ch contract.Change) { reports = append(reports, ch) })
 	tx := changetx.Begin(t.Context(), &l)
-	tx.NotifyValues(t.Context(), contract.OriginHostSet, stated(2, "A", "B").values, 9)
-	tx.ChangedValues(t.Context(), contract.OriginHostSet, stated(1, 5, 6).values)
-	tx.NotifyValues(t.Context(), contract.OriginCommand, stated(2, "B", "C").values)
+	st := tx.Lock(&mu)
+	st.NotifyValues(t.Context(), contract.OriginHostSet, stated(2, "A", "B").values, 9)
+	st.ChangedValues(t.Context(), contract.OriginHostSet, stated(1, 5, 6).values)
+	st.NotifyValues(t.Context(), contract.OriginCommand, stated(2, "B", "C").values)
+	st.Unlock()
 	tx.Close()
 	if want := []contract.Change{
 		{Attributes: []datatype.AttributeID{1, 2, 9}, Origin: contract.OriginHostSet, Values: []contract.AttributeValue{{ID: 1, New: 6, Old: 5, HasOld: true}, {ID: 2, New: "B", Old: "A", HasOld: true}}},

@@ -28,10 +28,6 @@ const (
 	otherForm
 )
 
-// notYet is the reason of a server that tells its changes by the id-only
-// forms of cluster.AttributeChanges.
-const notYet = "the server does not state its values yet"
-
 // withSource is the reason of a server whose generated runtime has a Source.
 const withSource = "the server has a specserver.Source, which may have answered the attribute until now, so the runtime states no old value"
 

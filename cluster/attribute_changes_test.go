@@ -29,11 +29,11 @@ func TestAttributeChangesNotifiesInOrderAndUnsubscribes(t *testing.T) {
 		ids[0] = 9 // a listener's slice is its own
 		got = append(got, "b")
 	})
-	c.Notify(t.Context())
-	c.Notify(t.Context(), 1)
+	c.NotifyUnstated(t.Context(), contract.OriginUnknown)
+	c.NotifyUnstated(t.Context(), contract.OriginUnknown, 1)
 	unA()
 	unA()
-	c.Notify(t.Context(), 2)
+	c.NotifyUnstated(t.Context(), contract.OriginUnknown, 2)
 	if want := []string{"a1", "b", "b"}; !slices.Equal(got, want) {
 		t.Errorf("calls %v, want %v", got, want)
 	}
@@ -60,8 +60,8 @@ func TestAttributeChangesTellsBothSetsInOneOrder(t *testing.T) {
 	c.OnAttributeReport(func(context.Context, contract.Change) { got = append(got, "report3") })
 	stopLast = c.OnAttributeChange(func(context.Context, contract.Change) { got = append(got, "change4") })
 	c.ReportFrom(t.Context(), contract.OriginCommand, 1)
-	c.NotifyFrom(t.Context(), contract.OriginCommand, 1)
-	c.ChangedFrom(t.Context(), contract.OriginCommand, 1)
+	c.NotifyUnstated(t.Context(), contract.OriginCommand, 1)
+	c.ChangedUnstated(t.Context(), contract.OriginCommand, 1)
 	want := []string{
 		"report1:" + contract.OriginCommand.String(), "report3",
 		"report1:" + contract.OriginCommand.String(), "change2", "report3", "change4",
@@ -87,7 +87,7 @@ func TestAttributeChangesContainsAPanic(t *testing.T) {
 				t.Errorf("the panic reached the notifier: %v", r)
 			}
 		}()
-		c.Notify(t.Context(), 1)
+		c.NotifyUnstated(t.Context(), contract.OriginUnknown, 1)
 	}()
 	if !slices.Equal(got, []string{"report"}) {
 		t.Errorf("after a panicking listener: %v, want the report", got)
@@ -110,7 +110,7 @@ func TestAttributeChangesStripsCancellationOnce(t *testing.T) {
 	c.OnAttributeReport(func(ctx context.Context, _ contract.Change) { got = append(got, ctx) })
 	ctx, cancel := context.WithTimeout(context.WithValue(t.Context(), ctxKey{}, "surface"), time.Hour)
 	cancel()
-	c.NotifyFrom(ctx, contract.OriginCommand, 1)
+	c.NotifyUnstated(ctx, contract.OriginCommand, 1)
 	//nolint:staticcheck // a nil context is what the guard is for
 	c.ReportFrom(nil, contract.OriginCommand, 1)
 	if len(got) != 3 {

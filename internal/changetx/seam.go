@@ -99,10 +99,10 @@ func (t *Tx) Locked(l sync.Locker) *Storing {
 	return st
 }
 
-// Tell queues a change in no hold and tells it: of ids alone, which the listener
-// reads, or of values whose order the caller keeps.
-func Tell(ctx context.Context, c *Changes, origin contract.Origin, view View, values []contract.AttributeValue, ids []datatype.AttributeID) {
-	c.enter(ctx, nil, origin, view, values, ids)
+// Tell queues a change of attrIDs in no hold and tells it: the listener that
+// wants a value reads it.
+func Tell(ctx context.Context, c *Changes, origin contract.Origin, view View, attrIDs []datatype.AttributeID) {
+	c.enter(ctx, nil, origin, view, nil, sorted(attrIDs))
 	c.queue.Deliver(false)
 }
 
@@ -111,16 +111,7 @@ func (c *Changes) enter(ctx context.Context, tx *Tx, origin contract.Origin, vie
 	if len(values)+len(ids) == 0 || tx.collect(ctx, origin, view, values, ids) {
 		return
 	}
-	c.queue.AddCall(&single{c, ctx, notice{changeOf(origin, values, ids), view}}, nil)
-}
-
-// changeOf is [Change], of ids alone in the order they were given, which a server
-// that does not state its values yet decides.
-func changeOf(origin contract.Origin, values []contract.AttributeValue, ids []datatype.AttributeID) contract.Change {
-	if len(values) == 0 {
-		return contract.Change{Attributes: slices.Clone(ids), Origin: origin}
-	}
-	return Change(origin, values, ids)
+	c.queue.AddCall(&single{c, ctx, notice{Change(origin, values, ids), view}}, nil)
 }
 
 // then queues call: at once, or withheld by tx.

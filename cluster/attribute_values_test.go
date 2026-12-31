@@ -6,6 +6,7 @@ package cluster_test
 import (
 	"context"
 	"reflect"
+	"sync"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster"
@@ -21,6 +22,7 @@ func TestNotifyValues(t *testing.T) {
 	t.Parallel()
 	var (
 		c             cluster.AttributeChanges
+		mu            sync.Mutex
 		told, reports []contract.Change
 	)
 	c.OnAttributeChange(func(_ context.Context, ch contract.Change) {
@@ -30,11 +32,13 @@ func TestNotifyValues(t *testing.T) {
 	c.OnAttributeReport(func(_ context.Context, ch contract.Change) { reports = append(reports, ch) })
 
 	h := contract.OriginHostSet
-	c.NotifyValues(t.Context(), h, []contract.AttributeValue{{ID: 5, New: nil, Old: "x", HasOld: true}, {ID: 2, New: "y"}}, 3)
-	c.NotifyValues(t.Context(), h, []contract.AttributeValue{{ID: 2, New: "z", Old: "y", HasOld: true}, {ID: 4, New: 1}, {ID: 2, New: "w", Old: "z", HasOld: true}, {ID: 4, New: 2}}, 4)
-	c.NotifyValues(t.Context(), h, nil)
-	c.ChangedValues(t.Context(), h, nil)
-	c.ChangedValues(t.Context(), h, []contract.AttributeValue{{ID: 1, New: true, Old: false, HasOld: true}})
+	st := c.Lock(&mu)
+	st.NotifyValues(t.Context(), h, []contract.AttributeValue{{ID: 5, New: nil, Old: "x", HasOld: true}, {ID: 2, New: "y"}}, 3)
+	st.NotifyValues(t.Context(), h, []contract.AttributeValue{{ID: 2, New: "z", Old: "y", HasOld: true}, {ID: 4, New: 1}, {ID: 2, New: "w", Old: "z", HasOld: true}, {ID: 4, New: 2}}, 4)
+	st.NotifyValues(t.Context(), h, nil)
+	st.ChangedValues(t.Context(), h, nil)
+	st.ChangedValues(t.Context(), h, []contract.AttributeValue{{ID: 1, New: true, Old: false, HasOld: true}})
+	st.Unlock()
 
 	want := []contract.Change{
 		{Attributes: []datatype.AttributeID{2, 3, 5}, Origin: h, Values: []contract.AttributeValue{{ID: 2, New: "y"}, {ID: 5, Old: "x", HasOld: true}}},
