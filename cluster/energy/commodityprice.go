@@ -81,10 +81,8 @@ type CommodityPriceServer struct {
 	// (CommodityPriceCluster.cpp:296, :301, :344, :367). Nothing is told
 	// under it, so an observer or an event hook may call the server back:
 	// a price is stored under mu through a [specserver.Tx] committed after
-	// mu is released, and its PriceChange raised into events, emitted
-	// after mu is released in the order raised.
+	// mu is released, and its PriceChange goes through it too ([emitIn]).
 	mu       sync.Mutex
-	events   eventQueue
 	endpoint datatype.EndpointNumber
 	current  *cp.CommodityPriceStruct
 	forecast []cp.CommodityPriceStruct
@@ -237,23 +235,19 @@ func (s *CommodityPriceServer) SetCurrentPrice(ctx context.Context, p *cp.Commod
 
 // setCurrentPrice is [CommodityPriceServer.SetCurrentPrice] as a part of
 // the host set tx collects; nil outside one.
-func (s *CommodityPriceServer) setCurrentPrice(ctx context.Context, tx *specserver.Tx, p *cp.CommodityPriceStruct) (err error) {
+func (s *CommodityPriceServer) setCurrentPrice(ctx context.Context, tx *specserver.Tx, p *cp.CommodityPriceStruct) error {
 	if p != nil {
 		if err := validatePrice(*p); err != nil {
 			return err
 		}
 	}
 	// Nothing is told under mu (reentry): the stores go through tx, and
-	// the event is raised into events ([eventQueue]). The call's own tx is
-	// committed after mu is released and the event emitted after it, an
-	// emit error the call's; a caller's tx — the host set SetAttributes
-	// collects — is committed by that caller, which emits after it.
+	// so does the event ([emitIn]). The call's own tx is committed after mu
+	// is released; a caller's — the host set SetAttributes collects — by that
+	// caller.
 	if tx == nil {
 		tx = s.srv.Begin(ctx)
-		defer func() {
-			tx.Commit()
-			err = errors.Join(err, s.events.emit(ctx, s.srv))
-		}()
+		defer tx.Commit()
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -273,7 +267,7 @@ func (s *CommodityPriceServer) setCurrentPrice(ctx context.Context, tx *specserv
 		return err
 	}
 	s.current = current
-	return s.events.raise(ctx, s.srv, cp.EventPriceChange, event)
+	return emitIn(tx, cp.EventPriceChange, event)
 }
 
 // SetForecast records the PriceForecast: FORE only, at most 56 entries,

@@ -166,10 +166,8 @@ type DeviceEnergyManagementServer struct {
 	// is told under op or mu, so an observer or an event hook may call the
 	// server back (specserver.AroundStore's rule, server.go). Every store
 	// goes through the operation's [specserver.Tx] (begin), committed once
-	// op and mu are released, and every event is raised into events,
-	// emitted after the commit in the order raised ([eventQueue]).
+	// op and mu are released, and so does every event ([emitIn]).
 	mu                    sync.Mutex
-	events                eventQueue
 	powerAdjustInProgress bool
 	powerAdjustStartUtc   uint32
 	powerAdjustTimer      heldTimer
@@ -350,9 +348,9 @@ func (s *DeviceEnergyManagementServer) SetEsaState(ctx context.Context, state de
 
 // setEsaState is [DeviceEnergyManagementServer.SetEsaState] as a part of
 // the host set tx collects; nil outside one.
-func (s *DeviceEnergyManagementServer) setEsaState(ctx context.Context, tx *specserver.Tx, state dem.ESAStateEnum) (err error) {
+func (s *DeviceEnergyManagementServer) setEsaState(ctx context.Context, tx *specserver.Tx, state dem.ESAStateEnum) error {
 	tx, end := s.begin(ctx, tx)
-	defer end(&err)
+	defer end()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.setLocked(ctx, tx, contract.OriginHostSet, dem.AttrEsaState, state)
@@ -396,10 +394,10 @@ func (s *DeviceEnergyManagementServer) SetPowerAdjustmentCapability(ctx context.
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers and events see it, and the call is not abortable.
-func (s *DeviceEnergyManagementServer) SetForecast(ctx context.Context, f *dem.ForecastStruct) (err error) {
+func (s *DeviceEnergyManagementServer) SetForecast(ctx context.Context, f *dem.ForecastStruct) error {
 	ctx = hostcall.Enter(ctx)
 	tx, end := s.begin(ctx, nil)
-	defer end(&err)
+	defer end()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.setForecastLocked(ctx, tx, contract.OriginHostSet, f)
@@ -428,9 +426,9 @@ func (s *DeviceEnergyManagementServer) SetOptOutState(ctx context.Context, state
 
 // setOptOutState is [DeviceEnergyManagementServer.SetOptOutState] as a
 // part of the host set tx collects; nil outside one.
-func (s *DeviceEnergyManagementServer) setOptOutState(ctx context.Context, tx *specserver.Tx, state dem.OptOutStateEnum) (err error) {
+func (s *DeviceEnergyManagementServer) setOptOutState(ctx context.Context, tx *specserver.Tx, state dem.OptOutStateEnum) error {
 	tx, end := s.begin(ctx, tx)
-	defer end(&err)
+	defer end()
 	s.op.Lock()
 	defer s.op.Unlock()
 	s.mu.Lock()
@@ -479,24 +477,20 @@ func (s *DeviceEnergyManagementServer) setOptOutState(ctx context.Context, tx *s
 // begin returns the [specserver.Tx] an operation stores through and end,
 // which the operation defers before it takes op or mu, so that it runs
 // once both are released (see mu). tx is a caller's host set
-// ([DeviceEnergyManagementServer.SetAttributes]), which commits it and
-// emits after it: end does nothing. A nil tx opens one of the operation's
-// own under ctx; end commits it, then emits the raised events and joins an
-// emit error into *err.
-func (s *DeviceEnergyManagementServer) begin(ctx context.Context, tx *specserver.Tx) (_ *specserver.Tx, end func(err *error)) {
+// ([DeviceEnergyManagementServer.SetAttributes]), which commits it: end does
+// nothing. A nil tx opens one of the operation's own under ctx, which end
+// commits.
+func (s *DeviceEnergyManagementServer) begin(ctx context.Context, tx *specserver.Tx) (_ *specserver.Tx, end func()) {
 	if tx != nil {
-		return tx, func(*error) {}
+		return tx, func() {}
 	}
 	tx = s.srv.Begin(ctx)
-	return tx, func(err *error) {
-		tx.Commit()
-		*err = errors.Join(*err, s.events.emit(ctx, s.srv))
-	}
+	return tx, tx.Commit
 }
 
-func (s *DeviceEnergyManagementServer) set(ctx context.Context, tx *specserver.Tx, attrID datatype.AttributeID, v any) (err error) {
+func (s *DeviceEnergyManagementServer) set(ctx context.Context, tx *specserver.Tx, attrID datatype.AttributeID, v any) error {
 	tx, end := s.begin(ctx, tx)
-	defer end(&err)
+	defer end()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.setLocked(ctx, tx, contract.OriginHostSet, attrID, v)
@@ -533,13 +527,6 @@ func (s *DeviceEnergyManagementServer) setCapabilityCauseLocked(ctx context.Cont
 	}
 	c.Cause = reason
 	return s.setLocked(ctx, tx, origin, dem.AttrPowerAdjustmentCapability, *c)
-}
-
-// emitLocked raises eventID: an event outside EventList is refused now
-// ([specserver.ErrNotEmitted]); any other is emitted under ctx once the
-// operation's Tx committed (see mu). The caller holds mu.
-func (s *DeviceEnergyManagementServer) emitLocked(ctx context.Context, eventID datatype.EventID, data any) error {
-	return s.events.raise(ctx, s.srv, eventID, data)
 }
 
 // --- commands -----------------------------------------------------------
@@ -645,13 +632,13 @@ func forecastReason(cause dem.AdjustmentCauseEnum) (dem.ForecastUpdateReasonEnum
 // powerAdjustRequest is HandlePowerAdjustRequest
 // (DeviceEnergyManagementCluster.cpp:336-391) over the delegate's
 // PowerAdjustRequest (DeviceEnergyManagementDelegateImpl.cpp:100-181).
-func (s *DeviceEnergyManagementServer) powerAdjustRequest(ctx context.Context, fields any) (_ any, err error) {
+func (s *DeviceEnergyManagementServer) powerAdjustRequest(ctx context.Context, fields any) (any, error) {
 	r, err := energyRequest[dem.PowerAdjustRequestRequest]("PowerAdjustRequest", fields)
 	if err != nil {
 		return nil, err
 	}
 	tx, end := s.begin(ctx, nil)
-	defer end(&err) // after op and mu: see mu
+	defer end() // after op and mu: see mu
 	s.op.Lock()
 	defer s.op.Unlock()
 	s.mu.Lock()
@@ -714,7 +701,7 @@ func (s *DeviceEnergyManagementServer) delegatePowerAdjustLocked(ctx context.Con
 	// HandlePowerAdjustRequestFailure :188-200); PowerAdjustStart is in the
 	// EventList whenever the command is (both "PA"), so it cannot.
 	if generateEvent {
-		_ = s.emitLocked(ctx, dem.EventPowerAdjustStart, dem.PowerAdjustStartEvent{})
+		_ = emitIn(tx, dem.EventPowerAdjustStart, dem.PowerAdjustStartEvent{})
 	}
 	return nil
 }
@@ -725,7 +712,7 @@ func (s *DeviceEnergyManagementServer) delegatePowerAdjustLocked(ctx context.Con
 // call's host values, none of its request's.
 func (s *DeviceEnergyManagementServer) powerAdjustExpired(ctx context.Context, gen uint64) {
 	tx, end := s.begin(ctx, nil)
-	defer end(new(error)) // after op and mu: see mu; an emit error is logged
+	defer end() // after op and mu: see mu
 	s.op.Lock()
 	defer s.op.Unlock()
 	s.mu.Lock()
@@ -736,20 +723,20 @@ func (s *DeviceEnergyManagementServer) powerAdjustExpired(ctx context.Context, g
 	s.powerAdjustInProgress = false
 	_ = s.setLocked(ctx, tx, contract.OriginHostSet, dem.AttrEsaState, dem.ESAStateOnline)
 	_ = s.setCapabilityCauseLocked(ctx, tx, contract.OriginHostSet, dem.PowerAdjustReasonNoAdjustment)
-	_ = s.powerAdjustEndLocked(ctx, dem.CauseNormalCompletion)
+	_ = s.powerAdjustEndLocked(ctx, tx, dem.CauseNormalCompletion)
 	_ = s.hook(ctx, func(ctx context.Context) error { return s.manager.PowerAdjustCompleted(ctx) })
 }
 
 // powerAdjustEndLocked is GeneratePowerAdjustEndEvent
 // (DeviceEnergyManagementDelegateImpl.cpp:304-339).
-func (s *DeviceEnergyManagementServer) powerAdjustEndLocked(ctx context.Context, cause dem.CauseEnum) error {
+func (s *DeviceEnergyManagementServer) powerAdjustEndLocked(ctx context.Context, tx *specserver.Tx, cause dem.CauseEnum) error {
 	var energy int64
 	_ = s.hook(ctx, func(ctx context.Context) error { energy = s.manager.ApproxEnergyDuringSession(ctx); return nil })
 	var duration uint32
 	if now, ok := s.nowEpoch(); ok { // without a time the duration stays 0
 		duration = now - s.powerAdjustStartUtc
 	}
-	return s.emitLocked(ctx, dem.EventPowerAdjustEnd, dem.PowerAdjustEndEvent{
+	return emitIn(tx, dem.EventPowerAdjustEnd, dem.PowerAdjustEndEvent{
 		Cause:     cause,
 		Duration:  duration,
 		EnergyUse: energy,
@@ -763,16 +750,16 @@ func (s *DeviceEnergyManagementServer) cancelPowerAdjustLocked(ctx context.Conte
 	_ = s.setLocked(ctx, tx, origin, dem.AttrEsaState, dem.ESAStateOnline)
 	s.powerAdjustInProgress = false
 	_ = s.setCapabilityCauseLocked(ctx, tx, origin, dem.PowerAdjustReasonNoAdjustment)
-	_ = s.powerAdjustEndLocked(ctx, cause) // its error is overwritten by the hook's
+	_ = s.powerAdjustEndLocked(ctx, tx, cause) // its error is overwritten by the hook's
 	return s.hook(ctx, func(ctx context.Context) error { return s.manager.CancelPowerAdjust(ctx, cause) })
 }
 
 // cancelPowerAdjustRequest is HandleCancelPowerAdjustRequest
 // (DeviceEnergyManagementCluster.cpp:394-426) over CancelPowerAdjustRequest
 // (DeviceEnergyManagementDelegateImpl.cpp:255-266).
-func (s *DeviceEnergyManagementServer) cancelPowerAdjustRequest(ctx context.Context, _ any) (_ any, err error) {
+func (s *DeviceEnergyManagementServer) cancelPowerAdjustRequest(ctx context.Context, _ any) (any, error) {
 	tx, end := s.begin(ctx, nil)
-	defer end(&err) // after op and mu: see mu
+	defer end() // after op and mu: see mu
 	s.op.Lock()
 	defer s.op.Unlock()
 	s.mu.Lock()
@@ -793,13 +780,13 @@ func (s *DeviceEnergyManagementServer) cancelPowerAdjustRequest(ctx context.Cont
 // (DeviceEnergyManagementCluster.cpp:840-910): the opt-out, the ESAState, the
 // duration and the bounds, each held to the absolute range and to the other;
 // what the host does with a bound the device cannot keep is its own answer.
-func (s *DeviceEnergyManagementServer) powerRangeAdjustRequest(ctx context.Context, fields any) (_ any, err error) {
+func (s *DeviceEnergyManagementServer) powerRangeAdjustRequest(ctx context.Context, fields any) (any, error) {
 	r, err := energyRequest[dem.PowerRangeAdjustRequestRequest]("PowerRangeAdjustRequest", fields)
 	if err != nil {
 		return nil, err
 	}
 	tx, end := s.begin(ctx, nil)
-	defer end(&err) // after op and mu: see mu
+	defer end() // after op and mu: see mu
 	s.op.Lock()
 	defer s.op.Unlock()
 	s.mu.Lock()
@@ -863,14 +850,14 @@ func (s *DeviceEnergyManagementServer) startRangeLocked(ctx context.Context, tx 
 	}
 	s.rangeInProgress, s.rangeStartUtc = true, start
 	s.rangeTimer.arm(ctx, time.Duration(r.Duration)*time.Second, s.quiesced)
-	return s.emitLocked(ctx, dem.EventPowerRangeAdjustStart, dem.PowerRangeAdjustStartEvent{Adjustment: adjustment, Duration: r.Duration})
+	return emitIn(tx, dem.EventPowerRangeAdjustStart, dem.PowerRangeAdjustStartEvent{Adjustment: adjustment, Duration: r.Duration})
 }
 
 // rangeExpired ends the adjustment whose duration is over; ctx is as
 // [DeviceEnergyManagementServer.powerAdjustExpired]'s.
 func (s *DeviceEnergyManagementServer) rangeExpired(ctx context.Context, gen uint64) {
 	tx, end := s.begin(ctx, nil)
-	defer end(new(error)) // after op and mu: see mu; an emit error is logged
+	defer end() // after op and mu: see mu
 	s.op.Lock()
 	defer s.op.Unlock()
 	s.mu.Lock()
@@ -897,7 +884,7 @@ func (s *DeviceEnergyManagementServer) endRangeLocked(ctx context.Context, tx *s
 	if now, ok := s.nowEpoch(); ok { // without a time the duration stays 0
 		duration = now - s.rangeStartUtc
 	}
-	return errors.Join(err, s.emitLocked(ctx, dem.EventPowerRangeAdjustEnd, dem.PowerRangeAdjustEndEvent{Cause: cause, Duration: duration, EnergyUse: energy}))
+	return errors.Join(err, emitIn(tx, dem.EventPowerRangeAdjustEnd, dem.PowerRangeAdjustEndEvent{Cause: cause, Duration: duration, EnergyUse: energy}))
 }
 
 // cancelRangeLocked asks the host to end the adjustment and ends it. A
@@ -917,9 +904,9 @@ func (s *DeviceEnergyManagementServer) cancelRangeLocked(ctx context.Context, tx
 // (DeviceEnergyManagementDelegateImpl.cpp:1082-1100): without a running
 // adjustment, an ESAState the host set itself, it fails before the host is
 // asked.
-func (s *DeviceEnergyManagementServer) cancelPowerRangeAdjustRequest(ctx context.Context, _ any) (_ any, err error) {
+func (s *DeviceEnergyManagementServer) cancelPowerRangeAdjustRequest(ctx context.Context, _ any) (any, error) {
 	tx, end := s.begin(ctx, nil)
-	defer end(&err) // after op and mu: see mu
+	defer end() // after op and mu: see mu
 	s.op.Lock()
 	defer s.op.Unlock()
 	s.mu.Lock()
@@ -936,13 +923,13 @@ func (s *DeviceEnergyManagementServer) cancelPowerRangeAdjustRequest(ctx context
 // startTimeAdjustRequest is HandleStartTimeAdjustRequest
 // (DeviceEnergyManagementCluster.cpp:428-532) over StartTimeAdjustRequest
 // (DeviceEnergyManagementDelegateImpl.cpp:352-406).
-func (s *DeviceEnergyManagementServer) startTimeAdjustRequest(ctx context.Context, fields any) (_ any, err error) {
+func (s *DeviceEnergyManagementServer) startTimeAdjustRequest(ctx context.Context, fields any) (any, error) {
 	r, err := energyRequest[dem.StartTimeAdjustRequestRequest]("StartTimeAdjustRequest", fields)
 	if err != nil {
 		return nil, err
 	}
 	tx, end := s.begin(ctx, nil)
-	defer end(&err) // after op and mu: see mu
+	defer end() // after op and mu: see mu
 	s.op.Lock()
 	defer s.op.Unlock()
 	s.mu.Lock()
@@ -1012,13 +999,13 @@ func (s *DeviceEnergyManagementServer) startTimeAdjustRequest(ctx context.Contex
 // pauseRequest is HandlePauseRequest
 // (DeviceEnergyManagementCluster.cpp:534-606) over PauseRequest
 // (DeviceEnergyManagementDelegateImpl.cpp:425-492).
-func (s *DeviceEnergyManagementServer) pauseRequest(ctx context.Context, fields any) (_ any, err error) {
+func (s *DeviceEnergyManagementServer) pauseRequest(ctx context.Context, fields any) (any, error) {
 	r, err := energyRequest[dem.PauseRequestRequest]("PauseRequest", fields)
 	if err != nil {
 		return nil, err
 	}
 	tx, end := s.begin(ctx, nil)
-	defer end(&err) // after op and mu: see mu
+	defer end() // after op and mu: see mu
 	s.op.Lock()
 	defer s.op.Unlock()
 	s.mu.Lock()
@@ -1067,7 +1054,7 @@ func (s *DeviceEnergyManagementServer) pauseRequest(ctx context.Context, fields 
 		return nil, demRefusal("PauseRequest", herr)
 	}
 	if generateEvent { // Paused is listed whenever PauseRequest is (both "PAU")
-		_ = s.emitLocked(ctx, dem.EventPaused, dem.PausedEvent{})
+		_ = emitIn(tx, dem.EventPaused, dem.PausedEvent{})
 	}
 	if err := s.setLocked(ctx, tx, contract.OriginCommand, dem.AttrEsaState, dem.ESAStatePaused); err != nil {
 		return nil, err
@@ -1100,7 +1087,7 @@ func (s *DeviceEnergyManagementServer) pauseFailureLocked(ctx context.Context, t
 // context the timer was armed under, without its cancellation.
 func (s *DeviceEnergyManagementServer) pauseExpired(ctx context.Context, gen uint64) {
 	tx, end := s.begin(ctx, nil)
-	defer end(new(error)) // after op and mu: see mu; an emit error is logged
+	defer end() // after op and mu: see mu
 	s.op.Lock()
 	defer s.op.Unlock()
 	s.mu.Lock()
@@ -1110,7 +1097,7 @@ func (s *DeviceEnergyManagementServer) pauseExpired(ctx context.Context, gen uin
 	}
 	s.pauseInProgress = false
 	_ = s.setLocked(ctx, tx, contract.OriginHostSet, dem.AttrEsaState, dem.ESAStateOnline)
-	_ = s.emitLocked(ctx, dem.EventResumed, dem.ResumedEvent{Cause: dem.CauseNormalCompletion})
+	_ = emitIn(tx, dem.EventResumed, dem.ResumedEvent{Cause: dem.CauseNormalCompletion})
 	_ = s.hook(ctx, func(ctx context.Context) error { return s.manager.PauseCompleted(ctx) })
 }
 
@@ -1121,7 +1108,7 @@ func (s *DeviceEnergyManagementServer) cancelPauseLocked(ctx context.Context, tx
 	s.pauseInProgress = false
 	_ = s.setLocked(ctx, tx, origin, dem.AttrEsaState, dem.ESAStateOnline)
 	s.pauseTimer.stop()
-	err := s.emitLocked(ctx, dem.EventResumed, dem.ResumedEvent{Cause: cause})
+	err := emitIn(tx, dem.EventResumed, dem.ResumedEvent{Cause: cause})
 	if herr := s.hook(ctx, func(ctx context.Context) error { return s.manager.CancelPause(ctx, cause) }); herr != nil {
 		return herr
 	}
@@ -1131,9 +1118,9 @@ func (s *DeviceEnergyManagementServer) cancelPauseLocked(ctx context.Context, tx
 // resumeRequest is HandleResumeRequest
 // (DeviceEnergyManagementCluster.cpp:608-628) over ResumeRequest
 // (DeviceEnergyManagementDelegateImpl.cpp:622-646).
-func (s *DeviceEnergyManagementServer) resumeRequest(ctx context.Context, _ any) (_ any, err error) {
+func (s *DeviceEnergyManagementServer) resumeRequest(ctx context.Context, _ any) (any, error) {
 	tx, end := s.begin(ctx, nil)
-	defer end(&err) // after op and mu: see mu
+	defer end() // after op and mu: see mu
 	s.op.Lock()
 	defer s.op.Unlock()
 	s.mu.Lock()
@@ -1171,13 +1158,13 @@ func (s *DeviceEnergyManagementServer) resumeRequest(ctx context.Context, _ any)
 // modifyForecastRequest is HandleModifyForecastRequest
 // (DeviceEnergyManagementCluster.cpp:630-696) over ModifyForecastRequest
 // (DeviceEnergyManagementDelegateImpl.cpp:662-707).
-func (s *DeviceEnergyManagementServer) modifyForecastRequest(ctx context.Context, fields any) (_ any, err error) {
+func (s *DeviceEnergyManagementServer) modifyForecastRequest(ctx context.Context, fields any) (any, error) {
 	r, err := energyRequest[dem.ModifyForecastRequestRequest]("ModifyForecastRequest", fields)
 	if err != nil {
 		return nil, err
 	}
 	tx, end := s.begin(ctx, nil)
-	defer end(&err) // after op and mu: see mu
+	defer end() // after op and mu: see mu
 	s.op.Lock()
 	defer s.op.Unlock()
 	s.mu.Lock()
@@ -1237,13 +1224,13 @@ func (s *DeviceEnergyManagementServer) adjustForecastLocked(ctx context.Context,
 // (DeviceEnergyManagementDelegateImpl.cpp:721-763). As chip, only the first
 // constraint's fields are checked (:717-776), then the order and overlap of
 // all of them (:778-805).
-func (s *DeviceEnergyManagementServer) requestConstraintBasedForecast(ctx context.Context, fields any) (_ any, err error) {
+func (s *DeviceEnergyManagementServer) requestConstraintBasedForecast(ctx context.Context, fields any) (any, error) {
 	r, err := energyRequest[dem.RequestConstraintBasedForecastRequest]("RequestConstraintBasedForecast", fields)
 	if err != nil {
 		return nil, err
 	}
 	tx, end := s.begin(ctx, nil)
-	defer end(&err) // after op and mu: see mu
+	defer end() // after op and mu: see mu
 	s.op.Lock()
 	defer s.op.Unlock()
 	s.mu.Lock()
@@ -1306,9 +1293,9 @@ func (s *DeviceEnergyManagementServer) requestConstraintBasedForecast(ctx contex
 // cancelRequest is HandleCancelRequest
 // (DeviceEnergyManagementCluster.cpp:810-838) over CancelRequest
 // (DeviceEnergyManagementDelegateImpl.cpp:776-798).
-func (s *DeviceEnergyManagementServer) cancelRequest(ctx context.Context, _ any) (_ any, err error) {
+func (s *DeviceEnergyManagementServer) cancelRequest(ctx context.Context, _ any) (any, error) {
 	tx, end := s.begin(ctx, nil)
-	defer end(&err) // after op and mu: see mu
+	defer end() // after op and mu: see mu
 	s.op.Lock()
 	defer s.op.Unlock()
 	s.mu.Lock()
@@ -1455,7 +1442,7 @@ func (s *DeviceEnergyManagementServer) MatterInvoke(ctx context.Context, cmdID d
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers and events see it, and the call is not abortable.
-func (s *DeviceEnergyManagementServer) SetAttributes(ctx context.Context, patch specserver.Patch) (err error) {
+func (s *DeviceEnergyManagementServer) SetAttributes(ctx context.Context, patch specserver.Patch) error {
 	inHook := hostcall.InCommand(ctx, s)
 	ctx = hostcall.Enter(ctx)
 	values := patch.AttributeValues()
@@ -1482,13 +1469,9 @@ func (s *DeviceEnergyManagementServer) SetAttributes(ctx context.Context, patch 
 		}
 	}
 	// One set, one commit: the setters collect in tx, told once when the
-	// set closes it. The events they raised are emitted after it, an emit
-	// error the set's ([eventQueue]).
+	// set closes it, each event behind the change it goes with ([emitIn]).
 	tx := s.srv.Begin(ctx)
-	defer func() {
-		tx.Commit()
-		err = errors.Join(err, s.events.emit(ctx, s.srv))
-	}()
+	defer tx.Commit()
 	for _, fn := range apply {
 		if err := fn(tx); err != nil {
 			return err
