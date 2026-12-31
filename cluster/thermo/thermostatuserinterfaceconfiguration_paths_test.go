@@ -81,7 +81,7 @@ var notStoring = []string{
 	"ThermostatUIServer.Serves", "ThermostatUIServer.SetBeforeWrite", "ThermostatUIServer.SetEndpoint",
 	"ThermostatUIServer.SetMatterEventEmitter", "ThermostatUIServer.UnimplementedMandatoryCommands",
 	"ThermostatUIServer.ValidateWrite", "ThermostatUIServer.Value",
-	"Tx.Commit", "Tx.MarkChanged", "Tx.MarkQuietChanged",
+	"Tx.Commit", "Tx.EmitEvent", "Tx.MarkChanged", "Tx.MarkQuietChanged",
 }
 
 // TestThermostatUIEveryStorePathSavesKeypadLockout is the standing guard
