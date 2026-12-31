@@ -47,7 +47,6 @@ var notStated = map[string]map[datatype.AttributeID]struct {
 	"*closure.ControlServer":           {0x0001: {noValue, notYet}, 0x0002: {noValue, notYet}},
 	"*closure.DimensionServer":         {0x0005: {noValue, notYet}, 0x0006: {noValue, notYet}},
 	"*core.Binding":                    {0x0000: {noValue, notYet}},
-	"*levelcontrol.Server":             {0x0000: {noValue, notYet}, 0x0011: {noValue, notYet}, 0x4000: {noValue, notYet}},
 	"*light.ColorControlServer":        {0x0003: {noValue, notYet}, 0x000F: {noValue, notYet}},
 	"*modebase.Server":                 {0x0001: {noValue, notYet}},
 	"*opstate.Server":                  {0x0000: {noValue, notYet}, 0x0001: {noValue, notYet}, 0x0002: {noValue, notYet}, 0x0004: {noValue, notYet}, 0x0005: {noValue, notYet}},

@@ -127,14 +127,14 @@ func TestObserveLevelKeepsTheNewestReading(t *testing.T) {
 	s := mustServer(newServer(versiontest.Profile(), sourceOf(src), lvldef.FeatureOnOff, nil, nil))
 	var wg sync.WaitGroup
 	wg.Add(2)
-	go func() { defer wg.Done(); s.observeLevel(context.Background(), nil, contract.OriginHostSet) }()
+	go func() { defer wg.Done(); s.observeLevel(context.Background(), contract.OriginHostSet) }()
 	<-src.entered
 	src.level.Store(20)
 	second := make(chan struct{})
 	go func() {
 		defer wg.Done()
 		close(second)
-		s.observeLevel(context.Background(), nil, contract.OriginHostSet)
+		s.observeLevel(context.Background(), contract.OriginHostSet)
 	}()
 	<-second
 	// Give the second observer the chance to read and store while the

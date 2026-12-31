@@ -117,6 +117,7 @@ func (s *Server) initEngine(cfg Transitions, manage, follows bool) {
 			s.followOnOff(n)
 		}
 	}()
+	cfg.Clock = tellingClock{clock.Or(cfg.Clock), s.tellQueued}
 	s.quiet = &cluster.Quieter{Report: func(ctx context.Context) {
 		if !s.quiescing.Load() {
 			s.changes.ReportFrom(ctx, contract.Origin(s.levelOrigin.Load()), lvldef.AttrCurrentLevel) //nolint:gosec // only an Origin is stored
@@ -143,14 +144,58 @@ func (s *Server) initEngine(cfg Transitions, manage, follows bool) {
 		// when the attribute is supported).
 		RemainingTimeChanged: func() {
 			if s.lighting {
-				s.changes.NotifyFrom(s.stepContext(), contract.OriginCommand, lvldef.AttrRemainingTime)
+				ctx := s.stepContext()
+				// A call, so that the report of the level queued before it, a call
+				// as well, goes out first.
+				s.queue(func(st *cluster.Storing) {
+					st.Then(func() { s.changes.NotifyUnstated(ctx, contract.OriginCommand, lvldef.AttrRemainingTime) })
+				})
 			}
 		},
-		Settled: func(datatype.AttributeID) { s.quiet.EmitNow() },
+		// Behind the change it reports, which waits in the queue.
+		Settled: func(datatype.AttributeID) { s.queue(func(st *cluster.Storing) { st.Then(s.quiet.EmitNow) }) },
 	})
 	if s.src != nil {
 		s.level, s.levelKnown = s.src.CurrentLevel(context.Background()) // no request: construction
 	}
+}
+
+// queue lets add queue what an operation of the engine tells. It delivers
+// nothing: the listeners run once the operation let go of the engine and the
+// command of [Server.cmd] ([Server.tellQueued]), which a command of theirs takes.
+func (s *Server) queue(add func(st *cluster.Storing)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	add(s.changes.Locked(&s.mu))
+}
+
+// tellQueued tells what is queued, unless another goroutine is telling. The
+// caller holds neither the engine nor [Server.cmd].
+func (s *Server) tellQueued() { s.changes.Lock(&s.mu).Unlock() }
+
+// command takes the turn of a command the engine runs. The returned function
+// gives it back and then tells what the command changed.
+func (s *Server) command() (done func()) {
+	s.cmd.Lock()
+	return func() {
+		s.cmd.Unlock()
+		s.tellQueued()
+	}
+}
+
+// tellingClock is the engine's clock: once a step has let go of the engine, what
+// it changed is told.
+type tellingClock struct {
+	clock.Clock
+	tell func()
+}
+
+// AfterFunc implements [clock.Clock].
+func (c tellingClock) AfterFunc(d time.Duration, f func()) clock.Timer {
+	return c.Clock.AfterFunc(d, func() {
+		f()
+		c.tell()
+	})
 }
 
 // remainingTime is RemainingTime: the engine's, 0 on the hand-off path.
@@ -176,6 +221,15 @@ func (s *Server) readLevel(datatype.AttributeID) (float64, bool) {
 // values of the call that started the transition ([Server.stepContext]).
 func (s *Server) applyLevel(changes []transition.Change) error {
 	ctx := s.stepContext()
+	if s.held != nil {
+		for _, c := range changes {
+			s.noteLevel(ctx, nil, contract.OriginCommand, func() {
+				level := uint8(c.Value) //nolint:gosec // the engine keeps the value between MinLevel and MaxLevel
+				s.held.setLevel(&level)
+			})
+		}
+		return s.commit(ctx)
+	}
 	// A change the host's notifier reports while the level is handed over
 	// is the command's.
 	s.forwarding.Add(1)
@@ -189,11 +243,11 @@ func (s *Server) applyLevel(changes []transition.Change) error {
 		}
 	}
 	s.forwarding.Add(-1)
-	s.observeLevel(ctx, nil, contract.OriginCommand)
+	s.noteLevel(ctx, nil, contract.OriginCommand, nil)
 	return s.commit(ctx)
 }
 
-// observeLevel is the one place a change of CurrentLevel is reported,
+// noteLevel is the one place a change of CurrentLevel is reported,
 // whoever made it: a command — at once or a transition's step —, the
 // host's Set, the OnOff coupling, the device's own change through the
 // host's notifier, and on the hand-off path what the host's port moved.
@@ -212,32 +266,60 @@ func (s *Server) applyLevel(changes []transition.Change) error {
 // The server keeps no DataVersion: the dispatcher reports the endpoint's,
 // which the bridge advances for the changes reported here.
 //
+// store, when it is not nil, stores the level of a held server; the change then
+// states the level it replaced and the new one. Over a host's port it states the
+// level the port answered and no old one: the port may have moved unseen.
+//
 // tx is the host set the change is a part of (internal/changetx), nil
 // outside one: inside one the change is told when the set closes tx, and
-// the throttle runs after it.
+// the throttle runs after it. Outside one the caller tells it
+// ([Server.tellQueued]) once it holds no lock a listener's call takes.
 //
 // ctx is the change's context: the source is read and the change told
 // under it.
-func (s *Server) observeLevel(ctx context.Context, tx *changetx.Tx, origin contract.Origin) {
-	// The read and the compare-and-store are one step, so an older reading
-	// is never stored after a newer one: the host's notifier, the engine's
+func (s *Server) noteLevel(ctx context.Context, tx *changetx.Tx, origin contract.Origin, store func()) {
+	// The store, the read and the compare are one step, so an older reading
+	// is never kept after a newer one: the host's notifier, the engine's
 	// step and a command observe concurrently.
 	s.observe.Lock()
+	defer s.observe.Unlock()
+	if store != nil {
+		store()
+	}
 	level, known := s.src.CurrentLevel(ctx)
 	s.mu.Lock()
-	wasNull := !s.levelKnown
-	changed := known != s.levelKnown || (known && level != s.level)
+	old, wasKnown := s.level, s.levelKnown
 	s.level, s.levelKnown = level, known
 	s.mu.Unlock()
-	s.observe.Unlock()
-	if !changed {
+	if known == wasKnown && (!known || level == old) {
 		return
 	}
-	tx = changetx.Or(tx, &s.changes)
-	tx.ChangedFrom(ctx, origin, lvldef.AttrCurrentLevel)
+	change := contract.AttributeValue{ID: lvldef.AttrCurrentLevel, HasOld: s.held != nil}
+	change.New, _ = nullableLevel(level, known)
+	if change.HasOld {
+		change.Old, _ = nullableLevel(old, wasKnown)
+	}
+	hold := s.changes.Locked
+	if tx != nil {
+		hold = tx.Locked
+	}
+	st := hold(&s.observe)
+	st.ChangedValues(ctx, origin, []contract.AttributeValue{change})
 	if s.quiet != nil {
-		s.levelOrigin.Store(uint32(origin))
-		tx.After(func() { s.quiet.Changed(ctx, wasNull, !known) })
+		st.Then(func() {
+			s.levelOrigin.Store(uint32(origin))
+			s.quiet.Changed(ctx, !wasKnown, !known)
+		})
+	}
+}
+
+// observeLevel is [Server.noteLevel] of a level the port has, told at once unless
+// the engine is handing the port a level: the host may report from inside that
+// call, and the operation tells it at its end.
+func (s *Server) observeLevel(ctx context.Context, origin contract.Origin) {
+	s.noteLevel(ctx, nil, origin, nil)
+	if s.engine == nil || s.forwarding.Load() == 0 {
+		s.tellQueued()
 	}
 }
 
@@ -333,9 +415,14 @@ func (s *Server) MatterClose(ctx context.Context) error {
 	s.engine.Close()
 	// EmitNow clears the pending report and stops its timer; the report
 	// itself is suppressed.
-	s.quiescing.Store(true)
-	s.quiet.EmitNow()
-	s.quiescing.Store(false)
+	s.queue(func(st *cluster.Storing) {
+		st.Then(func() {
+			s.quiescing.Store(true)
+			s.quiet.EmitNow()
+			s.quiescing.Store(false)
+		})
+	})
+	s.tellQueued()
 	return nil
 }
 
@@ -381,8 +468,7 @@ func (s *Server) currentLevel(ctx context.Context) (uint8, error) {
 // TransitionTime (none for a null or zero one; [Server.transitionTimeOr] has
 // filled in OnOffTransitionTime), and the plain command gated by ExecuteIfOff.
 func (s *Server) runMoveToLevel(ctx context.Context, req lvldef.MoveToLevelRequest, withOnOff bool) error {
-	s.cmd.Lock()
-	defer s.cmd.Unlock()
+	defer s.command()()
 	options := s.effectiveOptions(ctx, uint8(req.OptionsMask), uint8(req.OptionsOverride))
 	if !withOnOff && !s.executes(options) {
 		return nil
@@ -401,8 +487,7 @@ func (s *Server) runMoveToLevel(ctx context.Context, req lvldef.MoveToLevelReque
 // null Rate ([Server.moveRateOr] has filled in DefaultMoveRate). The zero Rate
 // was refused before.
 func (s *Server) runMove(ctx context.Context, req lvldef.MoveRequest, withOnOff bool) error {
-	s.cmd.Lock()
-	defer s.cmd.Unlock()
+	defer s.command()()
 	options := s.effectiveOptions(ctx, uint8(req.OptionsMask), uint8(req.OptionsOverride))
 	if !withOnOff && !s.executes(options) {
 		return nil
@@ -423,8 +508,7 @@ func (s *Server) runMove(ctx context.Context, req lvldef.MoveRequest, withOnOff 
 // the current level, over TransitionTime (at once for a null one, or a
 // zero one, whose rate is infinite).
 func (s *Server) runStep(ctx context.Context, req lvldef.StepRequest, withOnOff bool) error {
-	s.cmd.Lock()
-	defer s.cmd.Unlock()
+	defer s.command()()
 	options := s.effectiveOptions(ctx, uint8(req.OptionsMask), uint8(req.OptionsOverride))
 	if !withOnOff && !s.executes(options) {
 		return nil
@@ -449,8 +533,7 @@ func (s *Server) runStep(ctx context.Context, req lvldef.StepRequest, withOnOff 
 // gated by ExecuteIfOff. The RemainingTime the cancel reports is told
 // under ctx, the command's.
 func (s *Server) runStop(ctx context.Context, req lvldef.StopRequest, withOnOff bool) error {
-	s.cmd.Lock()
-	defer s.cmd.Unlock()
+	defer s.command()()
 	if !withOnOff && !s.executes(s.effectiveOptions(ctx, uint8(req.OptionsMask), uint8(req.OptionsOverride))) {
 		return nil
 	}
@@ -583,7 +666,7 @@ func (s *Server) couple(ctx context.Context, gen uint64, withOnOff bool, options
 		if err := s.switchOnOff(ctx, true); err != nil {
 			return fmt.Errorf("levelcontrol: switch on: %w", err)
 		}
-		s.observeLevel(ctx, nil, contract.OriginCommand)
+		s.noteLevel(ctx, nil, contract.OriginCommand, nil)
 	}
 	return nil
 }

@@ -109,16 +109,13 @@ func (s *Server) MatterApplySceneValues(ctx context.Context, values map[datatype
 	}
 	level := uint8(v) //nolint:gosec // within MinLevel..MaxLevel, checked above
 	if s.engine != nil {
-		s.cmd.Lock()
-		defer s.cmd.Unlock()
-	}
-	if s.engine != nil {
+		defer s.command()()
 		var rateFrom func(current float64) float64
 		if transitionMs != 0 {
 			tenths := float64(transitionMs) / 100
 			rateFrom = func(current float64) float64 { return (float64(level) - current) / tenths * 10 }
 		}
-		// Each change of CurrentLevel is reported ([Server.observeLevel]).
+		// Each change of CurrentLevel is reported ([Server.noteLevel]).
 		if err := s.transition(ctx, float64(level), 0, rateFrom, false, OptionExecuteIfOff); err != nil {
 			return err
 		}
@@ -136,7 +133,7 @@ func (s *Server) MatterApplySceneValues(ctx context.Context, values map[datatype
 	if err != nil {
 		return err
 	}
-	s.observeLevel(ctx, nil, contract.OriginCommand)
+	s.observeLevel(ctx, contract.OriginCommand)
 	s.invalidateScenes()
 	return nil
 }
@@ -166,7 +163,7 @@ func recallOn(ctx context.Context, srv contract.ClusterServer, level uint8) (joi
 	if err != nil {
 		return true, err
 	}
-	s.observeLevel(ctx, nil, contract.OriginCommand)
+	s.observeLevel(ctx, contract.OriginCommand)
 	s.invalidateScenes()
 	return true, nil
 }
