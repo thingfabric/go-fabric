@@ -63,9 +63,9 @@ func (s *ColorControlServer) SetAttributes(ctx context.Context, patch specserver
 	if err != nil || len(checked) == 0 {
 		return err
 	}
-	defer s.tellQueued() // once commit is free, which a listener's command takes
 	s.commit.Lock()
-	defer s.commit.Unlock()
+	resume := s.changes.PauseChanges()
+	defer func() { s.commit.Unlock(); resume() }() // a listener's command takes commit
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	prev := s.st

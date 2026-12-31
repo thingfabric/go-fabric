@@ -74,7 +74,7 @@ func (s *Server) SetAttributes(ctx context.Context, patch specserver.Patch) erro
 		}
 		set[id] = true
 	}
-	return s.set(ctx, origin, func() error {
+	return s.store(ctx, origin, func() error {
 		if err := s.setLocked(set, areas, mapList, selected, current, progress); err != nil {
 			return err
 		}

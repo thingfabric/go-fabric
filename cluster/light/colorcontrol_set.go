@@ -62,19 +62,14 @@ func (s *ColorControlServer) Set(ctx context.Context, c ccdef.Color) {
 			slog.String("reason", "the server has no feature for this colour mode"))
 		return
 	}
-	// While a writer runs, which may be the caller, the command or the step that
-	// called it tells the change once it let go of its locks.
-	writing := false
-	defer func() {
-		if !writing {
-			s.tellQueued()
-		}
-	}()
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	// While a writer runs, which may be the caller, the changes are paused: the
+	// command or the step that called it tells the change once it let go of its
+	// locks.
+	st := s.changes.Lock(&s.mu)
+	defer st.Unlock()
 	prev := s.st
 	next := s.deviceColor(prev, c)
-	if writing = s.inflight != nil; writing {
+	if s.inflight != nil {
 		if s.confirms(*s.inflight, c) {
 			return
 		}
@@ -90,7 +85,7 @@ func (s *ColorControlServer) Set(ctx context.Context, c ccdef.Color) {
 	}
 	s.st = next
 	s.setGen++
-	s.report(ctx, s.changes.Locked(&s.mu), contract.OriginHostSet, s.served, &prev, &next)
+	s.report(ctx, st, contract.OriginHostSet, s.served, &prev, &next)
 }
 
 // deviceColor is st with the device's colour c: the mode switch's

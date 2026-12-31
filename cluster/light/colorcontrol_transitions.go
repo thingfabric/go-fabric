@@ -242,25 +242,21 @@ func (s *ColorControlServer) report(ctx context.Context, hold *cluster.Storing, 
 // queue queues call behind the changes stored so far. It runs nothing: what an
 // operation of the engine tells reaches the listeners once the operation let go
 // of the engine and the command of [ColorControlServer.cmd]
-// ([ColorControlServer.tellQueued]), which a command of theirs takes.
+// ([ColorControlServer.command]), which a command of theirs takes.
 func (s *ColorControlServer) queue(call func()) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.changes.Locked(&s.mu).Then(call)
 }
 
-// tellQueued tells what is queued, unless another goroutine is telling. The
-// caller holds neither the engine nor [ColorControlServer.cmd] nor
-// [ColorControlServer.commit].
-func (s *ColorControlServer) tellQueued() { s.changes.Lock(&s.mu).Unlock() }
-
 // command takes the turn of a command. The returned function gives it back and
-// then tells what the command changed.
+// then tells what the command changed, and what the host reported meanwhile.
 func (s *ColorControlServer) command() (done func()) {
 	s.cmd.Lock()
+	resume := s.changes.PauseChanges()
 	return func() {
 		s.cmd.Unlock()
-		s.tellQueued()
+		resume()
 	}
 }
 
@@ -268,14 +264,14 @@ func (s *ColorControlServer) command() (done func()) {
 // it changed is told.
 type tellingClock struct {
 	clock.Clock
-	tell func()
+	pause func() (resume func())
 }
 
 // AfterFunc implements [clock.Clock].
 func (c tellingClock) AfterFunc(d time.Duration, f func()) clock.Timer {
 	return c.Clock.AfterFunc(d, func() {
+		defer c.pause()()
 		f()
-		c.tell()
 	})
 }
 
@@ -344,8 +340,9 @@ func (s *ColorControlServer) MatterClose(ctx context.Context) error {
 	// At once, whatever listener keeps the queue, and behind the changes that are
 	// not told yet, which would arm them again.
 	stop()
-	s.queue(stop)
-	s.tellQueued()
+	st := s.changes.Lock(&s.mu)
+	st.Then(stop)
+	st.Unlock()
 	return nil
 }
 
@@ -525,35 +522,17 @@ func (s *ColorControlServer) cropToRange(attr datatype.AttributeID, v float64) f
 // :232-236 at 2fc8945be). It implements
 // levelcontrol.ColorTemperatureCoupling.
 func (s *ColorControlServer) ReportColorTemperatureNow() {
+	defer s.changes.PauseChanges()()
 	s.engine.ReportNow(ccdef.AttrColorTemperatureMireds)
-	s.tellFollowed()
 }
 
 // FollowLevel begins an operation of the LevelControl server that may move the
-// colour temperature: what [ColorControlServer.SyncColorTemperatureWithLevel] and
-// [ColorControlServer.ReportColorTemperatureNow] change waits until done is
+// colour temperature: what changes here meanwhile, by
+// [ColorControlServer.SyncColorTemperatureWithLevel] and
+// [ColorControlServer.ReportColorTemperatureNow] above all, is told when done is
 // called, once the operation holds no lock a command of LevelControl takes. Each
 // done is called once. The two tell by themselves outside such an operation.
-func (s *ColorControlServer) FollowLevel() (done func()) {
-	s.following.Add(1)
-	return func() {
-		s.following.Add(-1)
-		s.mu.Lock()
-		writing := s.inflight != nil // as in Set
-		s.mu.Unlock()
-		if !writing {
-			s.tellQueued()
-		}
-	}
-}
-
-// tellFollowed tells what a call of the LevelControl server queued, unless its
-// operation tells it ([ColorControlServer.FollowLevel]).
-func (s *ColorControlServer) tellFollowed() {
-	if s.following.Load() == 0 {
-		s.tellQueued()
-	}
-}
+func (s *ColorControlServer) FollowLevel() (done func()) { return s.changes.PauseChanges() }
 
 // SyncColorTemperatureWithLevel moves the colour temperature to the value
 // level maps to while LevelControl's CoupleColorTempToLevel option is in
@@ -564,9 +543,7 @@ func (s *ColorControlServer) tellFollowed() {
 // a level in between linearly; the value applies at once. It implements
 // levelcontrol.ColorTemperatureCoupling.
 func (s *ColorControlServer) SyncColorTemperatureWithLevel(ctx context.Context, level uint8) error {
-	defer s.tellFollowed() // once cmd is free
-	s.cmd.Lock()
-	defer s.cmd.Unlock()
+	defer s.command()()
 	if st := s.state(); st.mode != ColorModeColorTemperature && st.enhancedMode != ColorModeColorTemperature {
 		return nil
 	}

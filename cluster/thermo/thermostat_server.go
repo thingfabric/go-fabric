@@ -58,7 +58,6 @@ import (
 	"reflect"
 	"slices"
 	"sync"
-	"sync/atomic"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
@@ -459,12 +458,8 @@ type ThermostatServer struct {
 
 	// changes are the listeners and the queue every change is told from: what is
 	// stored under mu is queued in the hold that stored it, with its events, and
-	// told once op, persist and mu are free ([ThermostatServer.command],
-	// [ThermostatServer.tellQueued]).
+	// told once op, persist and mu are free ([ThermostatServer.command]).
 	changes cluster.AttributeChanges
-	// asking counts the calls to the host's ports that run
-	// ([ThermostatServer.ask]).
-	asking atomic.Int32
 
 	// host, events and veto are the typed server's command handlers,
 	// event path and write veto (thermostat_typed.go).
@@ -780,7 +775,7 @@ func (s *ThermostatServer) SetLocalTemperature(ctx context.Context, t *int16) er
 	if t != nil {
 		t = new(*t) // the host keeps its variable
 	}
-	defer s.tellInbound()
+	defer s.changes.PauseChanges()()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.noteStore(ctx, s.changes.Locked(&s.mu), contract.OriginHostSet, nil, func() { s.localTemp = t })
@@ -837,7 +832,7 @@ func (s *ThermostatServer) SetSystemMode(ctx context.Context, m tdef.SystemModeE
 	if _, err := s.inst.ValidateWrite(tdef.AttrSystemMode, uint8(m), nil); err != nil {
 		return fmt.Errorf("%w: thermo: SystemMode %d: %w", specserver.ErrInvalidValue, m, err)
 	}
-	defer s.tellInbound()
+	defer s.changes.PauseChanges()()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.noteStore(ctx, s.changes.Locked(&s.mu), contract.OriginHostSet, systemModeAttrs, func() { s.storeSystemModeLocked(m) })
@@ -858,7 +853,7 @@ func (s *ThermostatServer) SetTemperatureSetpointHold(ctx context.Context, h tde
 	if _, err := s.inst.CheckSet(tdef.AttrTemperatureSetpointHold, uint8(h), specserver.LocalRead(s)); err != nil {
 		return fmt.Errorf("thermo: TemperatureSetpointHold %d: %w", h, err)
 	}
-	defer s.tellInbound()
+	defer s.changes.PauseChanges()()
 	if s.store(ctx, nil, contract.OriginHostSet, tdef.AttrTemperatureSetpointHold, func() { s.hold = h }) {
 		s.scheduleSuggestionReevaluation(ctx)
 	}
@@ -879,7 +874,7 @@ func (s *ThermostatServer) SetThermostatRunningState(ctx context.Context, r tdef
 	if _, err := s.inst.CheckSet(tdef.AttrThermostatRunningState, uint16(r), specserver.LocalRead(s)); err != nil {
 		return fmt.Errorf("thermo: ThermostatRunningState 0x%X: %w", uint16(r), err)
 	}
-	defer s.tellInbound()
+	defer s.changes.PauseChanges()()
 	s.store(ctx, nil, contract.OriginHostSet, tdef.AttrThermostatRunningState, func() { s.runningState = r })
 	return nil
 }
@@ -918,7 +913,7 @@ func (s *ThermostatServer) setInboundSetpoint(ctx context.Context, heat bool, v 
 	}
 	// Told at the end: the cleared preset does not wait for a listener of the
 	// setpoint.
-	defer s.tellInbound()
+	defer s.changes.PauseChanges()()
 	s.mu.Lock()
 	st := s.setpoints
 	lo, hi := st.mode(heat).effectiveLimits()
@@ -985,7 +980,7 @@ func (s *ThermostatServer) noteStore(ctx context.Context, hold *cluster.Storing,
 
 // store is [ThermostatServer.noteStore] of attrID alone in a hold of its own, as
 // a part of the host set tx collects, nil outside one. It tells nothing: the
-// caller does, once it holds no queue ([ThermostatServer.tellQueued]).
+// caller does, whose pause ends once it holds no queue.
 func (s *ThermostatServer) store(ctx context.Context, tx *changetx.Tx, origin contract.Origin, attrID datatype.AttributeID, set func()) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -994,35 +989,15 @@ func (s *ThermostatServer) store(ctx context.Context, tx *changetx.Tx, origin co
 
 // command takes the queue of the controller's changes ([ThermostatServer.op])
 // and returns its end, which lets go of the queue and then tells what was stored
-// under it, so that a listener may command the server.
+// meanwhile, so that a listener may command the server. The host's inbound
+// setters pause the changes too: one of its ports may be what calls them, from
+// inside a command, and they save the presets under persist.
 func (s *ThermostatServer) command() (end func()) {
 	s.op.Lock()
+	resume := s.changes.PauseChanges()
 	return func() {
 		s.op.Unlock()
-		s.tellQueued()
-	}
-}
-
-// tellQueued tells what is queued, unless another goroutine is telling. The
-// caller holds none of op, persist and mu.
-func (s *ThermostatServer) tellQueued() { s.changes.Lock(&s.mu).Unlock() }
-
-// ask runs call, a call to one of the host's ports: the [Sink], the
-// [tdef.SchedulePort] or a store. The host may report from inside it through an
-// inbound setter, whose change waits ([ThermostatServer.tellInbound]) for the end
-// of the operation that asks, which tells it.
-func (s *ThermostatServer) ask(call func() error) error {
-	s.asking.Add(1)
-	defer s.asking.Add(-1)
-	return call()
-}
-
-// tellInbound tells what an inbound setter queued, unless a port of the host is
-// being asked: the setter may run inside that call, under the op and persist of
-// the operation, which a listener's command would wait for.
-func (s *ThermostatServer) tellInbound() {
-	if s.asking.Load() == 0 {
-		s.tellQueued()
+		resume()
 	}
 }
 
@@ -1339,7 +1314,7 @@ func (s *ThermostatServer) writeSystemMode(ctx context.Context, v tdef.SystemMod
 		return false, nil
 	}
 	if s.sink != nil {
-		if err := s.ask(func() error { return s.sink.SetSystemMode(ctx, v) }); err != nil {
+		if err := s.sink.SetSystemMode(ctx, v); err != nil {
 			return false, sinkError(fmt.Sprintf("SystemMode %d", v), err)
 		}
 	}
@@ -1370,7 +1345,7 @@ func (s *ThermostatServer) writeHold(ctx context.Context, v tdef.TemperatureSetp
 		return false, nil
 	}
 	if s.sink != nil {
-		if err := s.ask(func() error { return s.sink.SetTemperatureSetpointHold(ctx, v) }); err != nil {
+		if err := s.sink.SetTemperatureSetpointHold(ctx, v); err != nil {
 			return false, sinkError(fmt.Sprintf("TemperatureSetpointHold %d", v), err)
 		}
 	}
@@ -1450,7 +1425,7 @@ func (s *ThermostatServer) writeSetpoint(ctx context.Context, attrID datatype.At
 	saw := withoutChange(setpointDiff(cur, st), attrID)
 	s.mu.Unlock()
 
-	if err := s.ask(func() error { return s.sink.SetSetpoint(ctx, attrID, wireSetpoint(primary), saw) }); err != nil {
+	if err := s.sink.SetSetpoint(ctx, attrID, wireSetpoint(primary), saw); err != nil {
 		return false, sinkError(fmt.Sprintf("setpoint 0x%04X = %d", attrID, primary), err)
 	}
 
@@ -1634,7 +1609,7 @@ func (s *ThermostatServer) askSink(ctx context.Context, what string, moves []tde
 	if len(companions) == 0 {
 		companions = nil
 	}
-	if err := s.ask(func() error { return s.sink.SetSetpoint(ctx, primary.AttrID, primary.Value, companions) }); err != nil {
+	if err := s.sink.SetSetpoint(ctx, primary.AttrID, primary.Value, companions); err != nil {
 		return sinkError(fmt.Sprintf("%s setpoint 0x%04X = %d", what, primary.AttrID, primary.Value), err)
 	}
 	return nil
@@ -1725,7 +1700,7 @@ func (s *ThermostatServer) SetOccupied(ctx context.Context, occupied bool) error
 	if s.features&tdef.FeatureOccupancy == 0 {
 		return fmt.Errorf("%w: thermo: Occupancy without the OCC feature", specserver.ErrNotServed)
 	}
-	defer s.tellInbound()
+	defer s.changes.PauseChanges()()
 	s.store(ctx, nil, contract.OriginHostSet, tdef.AttrOccupancy, func() { s.occupied = occupied })
 	return nil
 }

@@ -176,7 +176,7 @@ func (s *ThermostatServer) validateHostSchedules(stored, list []tdef.ScheduleStr
 // MSCH); schedules is not modified. ctx is the host's, entered as
 // [ThermostatServer.SetLocalTemperature] enters it.
 func (s *ThermostatServer) SetSchedules(ctx context.Context, schedules []tdef.ScheduleStruct) error {
-	defer s.tellInbound()
+	defer s.changes.PauseChanges()()
 	return s.setSchedules(hostcall.Enter(ctx), nil, schedules)
 }
 
@@ -235,7 +235,7 @@ func (s *ThermostatServer) noteActiveSchedule(ctx context.Context, hold *cluster
 // ctx is the host's, entered as [ThermostatServer.SetLocalTemperature]
 // enters it.
 func (s *ThermostatServer) SetActiveScheduleHandle(ctx context.Context, handle []byte) error {
-	defer s.tellInbound()
+	defer s.changes.PauseChanges()()
 	return s.setActiveScheduleHandle(hostcall.Enter(ctx), nil, handle)
 }
 
@@ -306,7 +306,7 @@ func (s *ThermostatServer) handleSetActiveScheduleRequest(ctx context.Context, f
 	}
 	handle := bytes.Clone(req.ScheduleHandle)
 	if s.schedulePort != nil {
-		if err := s.ask(func() error { return s.schedulePort.SetActiveSchedule(ctx, bytes.Clone(handle)) }); err != nil {
+		if err := s.schedulePort.SetActiveSchedule(ctx, bytes.Clone(handle)); err != nil {
 			return sinkError("SetActiveScheduleRequest", err)
 		}
 	}

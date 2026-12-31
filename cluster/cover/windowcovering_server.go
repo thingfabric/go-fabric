@@ -801,22 +801,14 @@ func (s *WindowCoveringServer) simulateLocked(ctx context.Context, c command) {
 // meanwhile, which then stands (the host's report wins the overlap, by_design
 // BD-Matter-HostPort-OutsideTheSetterLock).
 //
-// Both stores are told in their place. This call tells them once it let go of
-// op, which a listener's own command takes; a report the device makes meanwhile
-// tells the first one ahead of itself. A report the host makes from inside the
-// Mover's call, on this goroutine, is told there, while op is held.
+// Both stores are told in their place, with what the device reports meanwhile,
+// from inside the Mover's call too: once this call let go of op, which a
+// listener's own command takes.
 func (s *WindowCoveringServer) invokeMover(ctx context.Context, cmdID datatype.CommandID, c command) error {
-	var holds []*cluster.Storing
-	defer func() {
-		for _, st := range holds {
-			st.Unlock()
-		}
-	}()
 	s.op.Lock()
-	defer s.op.Unlock()
-	s.mu.Lock()
-	st := s.changes.Locked(&s.mu)
-	holds = append(holds, st)
+	resume := s.changes.PauseChanges()
+	defer func() { s.op.Unlock(); resume() }()
+	st := s.changes.Lock(&s.mu)
 	before := s.valuesLocked()
 	if c.stop {
 		if s.lift != nil && s.lift.aware {
@@ -845,7 +837,7 @@ func (s *WindowCoveringServer) invokeMover(ctx context.Context, cmdID datatype.C
 		s.tilt.target, s.tilt.targetNull = *c.tilt, tiltNull
 	}
 	st.NotifyValues(ctx, contract.OriginCommand, s.changedLocked(before))
-	s.mu.Unlock()
+	st.Unlock()
 
 	var err error
 	if c.stop {
@@ -856,9 +848,7 @@ func (s *WindowCoveringServer) invokeMover(ctx context.Context, cmdID datatype.C
 	if err == nil {
 		return nil
 	}
-	s.mu.Lock()
-	st = s.changes.Locked(&s.mu)
-	holds = append(holds, st)
+	st = s.changes.Lock(&s.mu)
 	before = s.valuesLocked()
 	if liftTarget && s.lift.target == *c.lift && s.lift.targetNull == liftNull {
 		s.lift.target, s.lift.targetNull = prevLift, prevLiftNull
@@ -867,7 +857,7 @@ func (s *WindowCoveringServer) invokeMover(ctx context.Context, cmdID datatype.C
 		s.tilt.target, s.tilt.targetNull = prevTilt, prevTiltNull
 	}
 	st.NotifyValues(ctx, contract.OriginCommand, s.changedLocked(before))
-	s.mu.Unlock()
+	st.Unlock()
 	if specserver.CarriesStatus(err) { // a host's contract.StatusError or an im.StatusCodeError
 		return err
 	}

@@ -449,31 +449,23 @@ var stateAttributes = []datatype.AttributeID{
 	sa.AttrSupportedAreas, sa.AttrSupportedMaps, sa.AttrSelectedAreas, sa.AttrCurrentArea, sa.AttrEstimatedEndTime, sa.AttrProgress,
 }
 
-// set is [Server.store] for a call of the host.
-func (s *Server) set(ctx context.Context, origin contract.Origin, change func() error) error {
-	st, err := s.store(ctx, origin, change)
-	st.Unlock()
-	return err
-}
-
 // store runs change, which stores under s.mu, and states what it moved as one
 // change of origin: the data version advances once, the listeners see ctx, without
 // the command it may have been handed out for. A change that fails has stored
-// nothing. The lock of the returned hold is free; the caller ends the hold.
+// nothing.
 //
 // EstimatedEndTime goes to the change listeners with the rest and on the wire
 // through its throttle: at once to or from null or 0 and when it decreases.
-func (s *Server) store(ctx context.Context, origin contract.Origin, change func() error) (*cluster.Storing, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	st := s.Locked(&s.mu)
+func (s *Server) store(ctx context.Context, origin contract.Origin, change func() error) error {
+	st := s.Lock(&s.mu)
+	defer st.Unlock()
 	before, old := changetx.Snapshot(stateAttributes, s.valueLocked), s.endTime
 	if err := change(); err != nil {
-		return st, err
+		return err
 	}
 	changed := changetx.Changed(before, s.valueLocked)
 	if len(changed) == 0 {
-		return st, nil
+		return nil
 	}
 	s.tracker().Bump()
 	ctx = hostcall.PastCommand(ctx)
@@ -493,7 +485,7 @@ func (s *Server) store(ctx context.Context, origin contract.Origin, change func(
 		now := old == nil || *old == 0 || t == nil || *t == 0 || *t < *old
 		st.Then(func() { s.quiet.Changed(ctx, now, t == nil) })
 	}
-	return st, nil
+	return nil
 }
 
 // reportEndTime is the wire report of EstimatedEndTime when its throttle
@@ -606,20 +598,15 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 // invoke is the server's own SelectAreas and SkipArea, which
 // [specserver.InvokeHeld] runs when the host registered no handler.
 func (s *Server) invoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
-	var stored *cluster.Storing
-	defer func() { // after op's release: a listener may send a command
-		if stored != nil {
-			stored.Unlock()
-		}
-	}()
 	s.op <- struct{}{}
-	defer func() { <-s.op }()
+	resume := s.PauseChanges()
+	defer func() { <-s.op; resume() }() // a listener may send a command
 	if cmdID == sa.CmdSelectAreas {
 		req, ok := request[sa.SelectAreasRequest](fields)
 		if !ok {
 			return nil, spec.Errorf(contract.StatusInvalidCommand, "servicearea: SelectAreas fields %T", fields)
 		}
-		return s.selectAreas(ctx, req.NewAreas, &stored)
+		return s.selectAreas(ctx, req.NewAreas)
 	}
 	// SkipArea, the other command Accepts admits.
 	req, ok := request[sa.SkipAreaRequest](fields)
@@ -644,9 +631,8 @@ func request[T any](fields any) (T, bool) {
 }
 
 // selectAreas is matter.js's selectAreas (ServiceAreaServer.ts:196-213) with
-// assertSelectServiceArea (:215-236) and the host's decision. stored gets the
-// hold of the selection, which the caller ends once it let go of s.op.
-func (s *Server) selectAreas(ctx context.Context, newAreas []uint32, stored **cluster.Storing) (any, error) {
+// assertSelectServiceArea (:215-236) and the host's decision.
+func (s *Server) selectAreas(ctx context.Context, newAreas []uint32) (any, error) {
 	s.mu.Lock()
 	var validated []uint32
 	for _, id := range newAreas {
@@ -670,7 +656,7 @@ func (s *Server) selectAreas(ctx context.Context, newAreas []uint32, stored **cl
 		return sa.SelectAreasResponse{Status: status, StatusText: text}, nil
 	}
 	var left *sa.SelectAreasResponse
-	*stored, err = s.store(ctx, contract.OriginCommand, func() error {
+	err = s.store(ctx, contract.OriginCommand, func() error {
 		// The host's setters take no command lock: re-check the selection on
 		// the areas as they are after the port, so a selection never names an
 		// area the host removed meanwhile.
@@ -733,7 +719,7 @@ func (s *Server) skipArea(ctx context.Context, area uint32) (any, error) {
 // abortable.
 func (s *Server) SetSupportedAreas(ctx context.Context, areas []sa.AreaStruct) error {
 	ctx, origin := changetx.EnterHost(ctx, s)
-	return s.set(ctx, origin, func() error {
+	return s.store(ctx, origin, func() error {
 		if err := s.checkAreas(areas); err != nil {
 			return err
 		}
@@ -764,7 +750,7 @@ func (s *Server) SetSupportedMaps(ctx context.Context, maps []sa.MapStruct) erro
 	if !s.Serves(sa.AttrSupportedMaps) {
 		return fmt.Errorf("%w: SupportedMaps needs MAPS", ErrConfig)
 	}
-	return s.set(ctx, origin, func() error {
+	return s.store(ctx, origin, func() error {
 		if err := s.checkMaps(maps); err != nil {
 			return err
 		}
@@ -785,7 +771,7 @@ func (s *Server) SetSupportedMaps(ctx context.Context, maps []sa.MapStruct) erro
 // abortable.
 func (s *Server) SetSelectedAreas(ctx context.Context, ids []uint32) error {
 	ctx, origin := changetx.EnterHost(ctx, s)
-	return s.set(ctx, origin, func() error {
+	return s.store(ctx, origin, func() error {
 		if err := s.checkSelected(ids); err != nil {
 			return err
 		}
@@ -806,7 +792,7 @@ func (s *Server) SetCurrentArea(ctx context.Context, id *uint32) error {
 	if !s.Serves(sa.AttrCurrentArea) {
 		return fmt.Errorf("%w: CurrentArea is not served", ErrConfig)
 	}
-	return s.set(ctx, origin, func() error {
+	return s.store(ctx, origin, func() error {
 		if err := s.checkCurrent(id); err != nil {
 			return err
 		}
@@ -835,7 +821,7 @@ func (s *Server) SetEstimatedEndTime(ctx context.Context, t *uint32) error {
 	if !s.Serves(sa.AttrEstimatedEndTime) {
 		return fmt.Errorf("%w: EstimatedEndTime is not served", ErrConfig)
 	}
-	return s.set(ctx, origin, func() error {
+	return s.store(ctx, origin, func() error {
 		s.endTime = clonePtr(t)
 		return nil
 	})
@@ -853,7 +839,7 @@ func (s *Server) SetProgress(ctx context.Context, progress []sa.ProgressStruct) 
 	if !s.Serves(sa.AttrProgress) {
 		return fmt.Errorf("%w: Progress needs PROG", ErrConfig)
 	}
-	return s.set(ctx, origin, func() error {
+	return s.store(ctx, origin, func() error {
 		if err := s.checkProgress(progress); err != nil {
 			return err
 		}
@@ -873,7 +859,7 @@ func (s *Server) SetProgress(ctx context.Context, progress []sa.ProgressStruct) 
 // abortable.
 func (s *Server) RemoveSupportedAreasEntry(ctx context.Context, areaID uint32) {
 	ctx, origin := changetx.EnterHost(ctx, s)
-	_ = s.set(ctx, origin, func() error { // removes without a check
+	_ = s.store(ctx, origin, func() error { // removes without a check
 		if len(s.areas) > 0 {
 			s.removeAreaLocked(areaID)
 		}
@@ -915,7 +901,7 @@ func (s *Server) removeAreaLocked(areaID uint32) {
 // abortable.
 func (s *Server) RemoveSupportedMapsEntry(ctx context.Context, mapID uint32) {
 	ctx, origin := changetx.EnterHost(ctx, s)
-	_ = s.set(ctx, origin, func() error { // removes without a check
+	_ = s.store(ctx, origin, func() error { // removes without a check
 		kept := slices.DeleteFunc(slices.Clone(s.maps), func(m sa.MapStruct) bool { return m.MapId == mapID })
 		if len(kept) == len(s.maps) {
 			return nil

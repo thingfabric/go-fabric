@@ -101,6 +101,7 @@ func (s *ThermostatServer) SetAttributes(ctx context.Context, patch specserver.P
 	}
 	// One set, one commit: every setter the set runs collects in tx, and
 	// the set is told once when it closes tx, with none of the server's locks held.
+	defer s.changes.PauseChanges()() // a store that saves the presets may report
 	tx := changetx.Begin(ctx, &s.changes)
 	defer tx.Close()
 	if err := s.setPresetAttributes(ctx, tx, presets); err != nil {

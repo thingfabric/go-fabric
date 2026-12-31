@@ -282,7 +282,7 @@ func (s *ThermostatServer) saveSuggestions(ctx context.Context) {
 	if same {
 		return
 	}
-	if err := s.ask(func() error { return st.SaveSuggestions(ctx, enc, cloneOverride(overridden)) }); err != nil {
+	if err := st.SaveSuggestions(ctx, enc, cloneOverride(overridden)); err != nil {
 		s.logger().WarnContext(ctx, "matter.thermostat.suggestions_not_saved", slog.String("reason", err.Error()))
 		return
 	}

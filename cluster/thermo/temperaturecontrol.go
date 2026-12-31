@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"slices"
 	"sync"
-	"sync/atomic"
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -123,8 +122,6 @@ type TemperatureControlServer struct {
 	// channel, so a waiter can leave with its request context. The change
 	// is reported after op is released.
 	op chan struct{}
-	// asking counts the calls of the Setter that run.
-	asking atomic.Int32
 
 	// mu guards level and setpoint.
 	mu       sync.Mutex
@@ -318,9 +315,6 @@ func (s *TemperatureControlServer) invoke(ctx context.Context, _ datatype.Comman
 	if err != nil {
 		return nil, err
 	}
-	// Told after op is released: a change listener that invokes
-	// SetTemperature on this goroutine does not wait for this command.
-	defer s.tellQueued()
 	// One command at a time from the Setter's call to the store: two
 	// controllers' SetTemperature store in the order the Setter heard them.
 	select {
@@ -328,8 +322,12 @@ func (s *TemperatureControlServer) invoke(ctx context.Context, _ datatype.Comman
 	case <-ctx.Done():
 		return nil, fmt.Errorf("thermo: SetTemperature: %w", ctx.Err())
 	}
-	defer func() { <-s.op }()
-	if err := s.ask(ctx, req); err != nil {
+	// Told after op is released, what the Setter reports from inside the call as
+	// well: a change listener that invokes SetTemperature on this goroutine does
+	// not wait for this command.
+	resume := s.PauseChanges()
+	defer func() { <-s.op; resume() }()
+	if err := s.cfg.Setter.SetTemperature(ctx, req.TargetTemperature, req.TargetTemperatureLevel); err != nil {
 		if errors.Is(err, ErrTemperatureRefused) {
 			// INVALID_IN_STATE, as chip answers a change the device
 			// cannot accept (TemperatureControlCluster.cpp:191, :215 at 043d5633).
@@ -363,7 +361,6 @@ func (s *TemperatureControlServer) SetTemperatureSetpoint(ctx context.Context, t
 		return fmt.Errorf("%w: %w", ErrTemperatureControlValue, err)
 	}
 	s.store(ctx, contract.OriginHostSet, tc.AttrTemperatureSetpoint, func() { s.setpoint = t })
-	s.tellInbound()
 	return nil
 }
 
@@ -380,41 +377,19 @@ func (s *TemperatureControlServer) SetSelectedTemperatureLevel(ctx context.Conte
 		return fmt.Errorf("%w: %w", ErrTemperatureControlValue, err)
 	}
 	s.store(ctx, contract.OriginHostSet, tc.AttrSelectedTemperatureLevel, func() { s.level = l })
-	s.tellInbound()
 	return nil
 }
 
-// store runs set under the lock and queues the change of attr there, when it is
-// one, after the data version advanced. It tells nothing: the caller does, once
-// it does not hold op.
+// store runs set under the lock and tells the change of attr, when it is one,
+// after the data version advanced.
 func (s *TemperatureControlServer) store(ctx context.Context, origin contract.Origin, attr datatype.AttributeID, set func()) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	st := s.Lock(&s.mu)
+	defer st.Unlock()
 	before := changetx.Snapshot([]datatype.AttributeID{attr}, s.valueLocked)
 	set()
 	if changed := changetx.Changed(before, s.valueLocked); len(changed) > 0 {
 		s.tracker().Bump()
-		s.Locked(&s.mu).NotifyValues(ctx, origin, changed)
-	}
-}
-
-// tellQueued tells what is queued, unless another goroutine is telling.
-func (s *TemperatureControlServer) tellQueued() { s.Lock(&s.mu).Unlock() }
-
-// ask hands the Setter a temperature. The host may report from inside the call
-// ([TemperatureControlServer.tellInbound]).
-func (s *TemperatureControlServer) ask(ctx context.Context, req tc.SetTemperatureRequest) error {
-	s.asking.Add(1)
-	defer s.asking.Add(-1)
-	return s.cfg.Setter.SetTemperature(ctx, req.TargetTemperature, req.TargetTemperatureLevel)
-}
-
-// tellInbound tells what an inbound setter queued, unless the Setter is being
-// asked: the inbound one may run inside that call, under op, which a listener's
-// command would wait for. The command tells it once op is free.
-func (s *TemperatureControlServer) tellInbound() {
-	if s.asking.Load() == 0 {
-		s.tellQueued()
+		st.NotifyValues(ctx, origin, changed)
 	}
 }
 
