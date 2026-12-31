@@ -40273,7 +40273,7 @@
       "identifier": "TestSenderInvokeIsLogged",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "groups/request_log_test.go",
-      "line": 49
+      "line": 52
     },
     {
       "package": "groups",
@@ -40329,7 +40329,7 @@
       "identifier": "TestSenderWriteIsLogged",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "groups/request_log_test.go",
-      "line": 19
+      "line": 20
     },
     {
       "package": "groups",
