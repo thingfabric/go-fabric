@@ -443,7 +443,10 @@ const (
 // a listener that arms a fail-safe finds no rollback in flight that waits for it.
 // In matter.js too the Breadcrumb is what a rollback resets last. That reset has its
 // own transaction, whose observers run then as well: FailsafeContext.rollback,
-// packages/protocol/src/common/FailsafeContext.ts:275-318 at 2fc8945be.
+// packages/protocol/src/common/FailsafeContext.ts:275-318 at 2fc8945be, and
+// ServerNodeFailsafeContext.restoreBreadcrumb,
+// packages/node/src/behaviors/general-commissioning/ServerNodeFailsafeContext.ts:84-91
+// at 2fc8945be.
 //
 // Every end resets the Breadcrumb, as both references do on every expiry
 // (connectedhomeip

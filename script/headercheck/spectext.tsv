@@ -1146,7 +1146,7 @@ cluster/appliance/set_one_commit_test.go	e49b0c36c4b6	0
 cluster/appliance/typed_coverage_internal_test.go	34afc7d9a4e6	0
 cluster/appliance/typed_coverage_test.go	7c30986198c5	0
 cluster/appliance/version_required_test.go	c78e0b7afa57	0
-cluster/attribute_changes.go	487c642e7ca9	0
+cluster/attribute_changes.go	04ba1e492ba9	0
 cluster/attribute_changes_bench_test.go	0768d8af5334	0
 cluster/attribute_changes_internal_test.go	d9a7a6e7399d	0
 cluster/attribute_changes_test.go	d96bce85bcdd	0
@@ -1387,7 +1387,7 @@ cluster/core/fabric_state_test.go	a19360c68202	0
 cluster/core/fabricless_session_read_test.go	42238e360f2d	0
 cluster/core/facade_seam.go	55cb7e725156	0
 cluster/core/facade_seam_internal_test.go	625481fd212f	0
-cluster/core/failsafe.go	1c0b72917851	0
+cluster/core/failsafe.go	8a74d304d761	0
 cluster/core/failsafe_context.go	14054b5c19d3	0
 cluster/core/failsafe_context_parity_matterjs_test.go	b1a2410d70b2	0
 cluster/core/failsafe_context_role_test.go	851cc7c4947d	0

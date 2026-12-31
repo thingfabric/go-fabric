@@ -153,7 +153,9 @@ func (c *AttributeChanges) PauseChanges() (resume func()) { return changetx.Paus
 // is: a command whose answer must not precede its changes needs no other goroutine
 // then. A change another act stored in the pause before call began cannot be told
 // from the command's own: it waits for the next change of another act, for a request
-// that settles ([AttributeChanges.SettleChanges]), or for the port's end.
+// that settles ([AttributeChanges.SettleChanges]), or for the port's end. So do the
+// changes of a command that has ended when the next one calls its port before they
+// were told; a peer's command settles and does not meet this.
 //
 // A port that sets the server from inside the call with a context of its own
 // cannot be told from another act, so its change is told while the port runs, at
