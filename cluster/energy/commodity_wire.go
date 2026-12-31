@@ -57,7 +57,7 @@ func wireList[T spec.Encodable](l []T) any {
 // setStoredForm gives a server the form its values are stored in
 // ([changetx.StoredForm]), also for a host that sets a plain slice on the embedded
 // Server.
-var setStoredForm = changetx.StoredForm.(func(*specserver.Server, func(value any) any)) //nolint:forcetypeassert // its documented type
+var setStoredForm = changetx.StoredForm.(func(*specserver.Server, func(value any) any)) //nolint:errcheck,forcetypeassert // a seam of the wrong type is a build defect: it panics at initialisation, by design
 
 // wireValues are values in the form the servers store them in
 // ([commodityWireValue]), so that a change states what a read answers.
