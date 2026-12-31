@@ -435,10 +435,10 @@ type releasedSession struct {
 // and returns once it is ended or the cleanup budget is spent. A session whose
 // end failed stays in the registry, so a second release or a stop by its id
 // reaches it, and the leftover sweep ends it after one of the camera's next
-// reports: no owner is left who would. The source leaves such a session to a
-// later pass alone. BD-matterjs-server-Camera-SessionWatch.
+// reports: no owner is left who would. The source's release
+// leaves such a session to a later pass. BD-matterjs-server-Camera-SessionWatch.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:2380-2404
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:2380-2400
 // at 9df552b.
 func (m *manager) releaseSessions(ctx context.Context, matches func(sessionScope) bool) error {
 	claimed := m.sessions.claim(matches)

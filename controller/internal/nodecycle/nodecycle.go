@@ -34,9 +34,10 @@ const Spacing = 2 * time.Second
 // packages/ws-controller/src/controller/NodeProcessor.ts:216 at 9df552b), nor has a
 // read of matter.js (packages/protocol/src/action/client/ClientInteraction.ts:350
 // at 2fc8945be, over readDataReports). The value is this module's judgement: above the
-// 255 s matter.js gives one connection to a peer
-// (packages/protocol/src/peer/ControllerCommissioner.ts:130 at 2fc8945be), so that work
-// which begins with a new session is not cut.
+// 255 s matter.js gives the CASE connection of a commissioning
+// (packages/protocol/src/peer/ControllerCommissioner.ts:130 at 2fc8945be) and the 90 s it
+// gives any other connection (packages/protocol/src/peer/PeerTimingParameters.ts:190),
+// so that work which begins with a new session is not cut.
 const NodeLimit = 5 * time.Minute
 
 // Config configures a [Cycle] over nodes named by their ids. Clock, Logger,
