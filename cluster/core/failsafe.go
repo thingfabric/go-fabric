@@ -483,8 +483,10 @@ func (g *GeneralCommissioning) endFailSafeLocked(ctx context.Context, e failSafe
 	}
 	return func(ctx context.Context) {
 		defer func() { st.Unlock(); resume() }() // told also when the role panics
+		// The rollback counts as running since the end was decided, and only its
+		// own return takes that back: it runs whatever becomes of the signal.
+		defer rollback(ctx)
 		signal()
-		rollback(ctx)
 	}
 }
 
