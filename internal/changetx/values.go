@@ -5,11 +5,11 @@ package changetx
 
 import (
 	"cmp"
-	"reflect"
 	"slices"
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/moved"
 )
 
 // Values are what one act changed, an entry for each attribute: the values
@@ -110,13 +110,14 @@ func Snapshot(ids []datatype.AttributeID, value func(datatype.AttributeID) any) 
 
 // Changed are the attributes of before, a [Snapshot], whose value is another
 // one now, from the value before to the present one. The caller has held the
-// lock since it took before. Values are compared by what they hold, so a list,
-// an octet string or a pointer made anew on each read is no change by itself;
-// one the server edits in place is, only if value answers a copy.
+// lock since it took before. Values are compared by what they hold
+// ([moved.Equal]), so a list, an octet string or a pointer made anew on each read
+// is no change by itself, nor is an empty list for a nil one of its type; one the
+// server edits in place is, only if value answers a copy.
 func Changed(before []contract.AttributeValue, value func(datatype.AttributeID) any) []contract.AttributeValue {
 	var changed []contract.AttributeValue
 	for _, b := range before {
-		if v := value(b.ID); !reflect.DeepEqual(v, b.New) {
+		if v := value(b.ID); !moved.Equal(v, b.New) {
 			changed = append(changed, contract.AttributeValue{ID: b.ID, New: v, Old: b.New, HasOld: true})
 		}
 	}
