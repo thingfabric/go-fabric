@@ -19,9 +19,9 @@ import (
 // The retries of a peer's former subscriptions follow chip's
 // (src/app/InteractionModelEngine.cpp:2238-2254, CHIPConfig.h:1832-1859 and
 // src/app/SubscriptionResumptionSessionEstablisher.cpp:128-165 at 043d5633): the
-// pause before the next attempt is formerRetryFirst and as much again for every step
-// of the Fibonacci numbers, formerRetryMost after the tenth of them, and the
-// attempt that fails as the formerRetryLimit-th is the last.
+// pause is formerRetryFirst × (1 + Fibonacci(n)), n the retries so far and
+// Fibonacci(0) = 0, and formerRetryMost once n is above 10. The retry that fails as
+// the formerRetryLimit-th is the last; an attempt at a start is none.
 const (
 	formerRetryFirst = 5 * time.Minute
 	formerRetryMost  = 6 * time.Hour

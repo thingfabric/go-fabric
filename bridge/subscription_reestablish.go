@@ -50,6 +50,11 @@ type ReestablishResult struct {
 // be reached; the remaining subscriptions of the peer are not attempted.
 var errPeerGone = errors.New("bridge: peer unreachable while re-establishing")
 
+// errNotNow marks a re-establishment failure of this node's own that passes and
+// says nothing about the subscription: it stays a former one, and so do the
+// peer's others, which would fail alike.
+var errNotNow = errors.New("bridge: no subscription is re-established now")
+
 // ReestablishFormerSubscriptions re-establishes the former subscriptions —
 // those of the previous run, loaded at [Bridge.Start], and those this run gave
 // up because the peer did not answer — towards the controllers that
@@ -199,10 +204,11 @@ func (b *Bridge) reestablishPeer(ctx context.Context, p *formerPeer) ([]uint32, 
 			slog.Any("err", err))
 		var rejected *chunkStatusError
 		switch {
-		case errors.Is(err, errPeerGone), errors.Is(err, errChunkWaitAborted):
-			// The peer did not answer, or the bridge stopped while an answer
-			// was awaited. Each further record would wait its retransmissions
-			// out; this one and they stay former.
+		case errors.Is(err, errPeerGone), errors.Is(err, errChunkWaitAborted), errors.Is(err, errNotNow):
+			// The peer did not answer, the bridge stopped while an answer was
+			// awaited, or nothing can be established now. Each further record
+			// would fail alike, or wait its retransmissions out; this one and
+			// they stay former.
 			return ok, err
 		case errors.As(err, &rejected) && rejected.status == contract.StatusInvalidSubscription:
 			// The peer refused this one as unknown: its older ones are not
@@ -235,14 +241,15 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 	// The re-established subscription's priming report is one request.
 	dispatcher := b.requestDispatcher()
 	if m == nil || dispatcher == nil {
-		return errors.New("bridge: no subscription manager or dispatcher")
+		return fmt.Errorf("%w: no subscription manager or dispatcher", errNotNow)
 	}
 	d, ok := b.describeSession(link.sessionID)
 	if !ok {
 		// The lookup does not describe the session the subscription would
 		// move onto: it has no subject, so nothing is established on it
-		// (as [Bridge.supersedingSubjectMatches] refuses it).
-		return errors.New("bridge: re-establishment session not described")
+		// (as [Bridge.supersedingSubjectMatches] refuses it). It ended since
+		// the connect.
+		return fmt.Errorf("%w: the session to it is not described", errPeerGone)
 	}
 	if d.AuthMode != datatype.AuthModeCASE || d.Fabric != rec.FabricIndex || d.PeerNodeID != rec.PeerNodeID {
 		// A session of another subject than the record's.
@@ -271,6 +278,9 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 		},
 	}
 	sub, err := m.Restore(rec, link.sessionID, b.newReportState(m, target))
+	if errors.Is(err, subscription.ErrFabricQuotaExceeded) || errors.Is(err, subscription.ErrNoReportSender) {
+		return fmt.Errorf("%w: %w", errNotNow, err)
+	}
 	if err != nil {
 		return err
 	}

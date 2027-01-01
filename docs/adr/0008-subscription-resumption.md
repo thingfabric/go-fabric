@@ -93,10 +93,12 @@ subscription.
   re-establishment loses nothing.
 - The pauses are those of connectedhomeip
   (`src/app/InteractionModelEngine.cpp:2238-2254`, `CHIPConfig.h:1832-1859` at
-  `043d5633`): five minutes and five more for each step of the Fibonacci
-  numbers, six hours after the tenth. The twelfth failed attempt is the last
-  (`src/app/SubscriptionResumptionSessionEstablisher.cpp:128-165`), after about
-  19 hours. They count per peer and begin anew with each start of the node.
+  `043d5633`): five minutes × (1 + Fibonacci(n)) after n retries, with
+  Fibonacci(0) = 0, and six hours once n is above 10. The twelfth failed retry is
+  the last (`src/app/SubscriptionResumptionSessionEstablisher.cpp:128-165`), about
+  19 hours after the first pause began; the attempt at a start is not counted. They
+  count per peer and begin anew with each start of the node; connectedhomeip
+  stores the count with the record and has one pause counter for all.
 - An attempt is the same as the one at the start. It takes a session the
   controller used since the reports went unanswered, or opens one.
 - `Bridge.Stop` ends the attempts and leaves the rows to the next run.
@@ -145,6 +147,8 @@ ADR (its liveness timeout, then a fresh subscribe). Nothing fails `Start`.
   knows the subscription; the remaining subscriptions of that peer are skipped.
 - Transport failure while priming: the peer's subscriptions that do not run yet
   are tried again (in matter.js too, a failed report does not make the peer lost).
+- The node itself cannot establish one now (the fabric is at its subscription
+  quota, no subscription manager is attached yet): tried again as well.
 - Any other error: that subscription is dropped, the next one is tried.
 
 ### How a host controls it

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -17,6 +18,8 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/secure/operational"
+	"thingfabric.dev/go-fabric/secure/sessionparams"
+	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -188,8 +191,8 @@ func TestAStoredSubscriptionOutlivesAnUnreachedPeer(t *testing.T) {
 	})
 }
 
-// TestFormerRetryPause: the pauses are five minutes and as much again for each step
-// of the Fibonacci numbers, and six hours after the tenth.
+// TestFormerRetryPause: the pauses are five minutes times one more than the Fibonacci
+// number of the retries so far, and six hours after more than ten.
 func TestFormerRetryPause(t *testing.T) {
 	t.Parallel()
 	want := []time.Duration{5, 10, 10, 15, 20, 30, 45, 70, 110, 175, 280, 360, 360}
@@ -286,5 +289,87 @@ func TestALapseKeepsAFabricsBound(t *testing.T) {
 	}
 	if got := f.takeGone(); !slices.Equal(got, []uint32{10}) {
 		t.Errorf("rows to delete = %v, want 10", got)
+	}
+}
+
+// TestAPassingFailureKeepsTheFormerSubscription: an attempt that reaches the peer
+// but fails for something that passes — the session ends before the subscription
+// is put on it, the fabric has no room for another one — is no answer about the
+// subscription: it stays former, with its row, and the next attempt has it back.
+func TestAPassingFailureKeepsTheFormerSubscription(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		// fail makes the first attempt fail, and returns what ends the cause.
+		fail func(t *testing.T, dev *resumeDevice, endSession *atomic.Bool) (pass func())
+	}{
+		"the session ended": {func(_ *testing.T, _ *resumeDevice, endSession *atomic.Bool) func() {
+			endSession.Store(true)
+			return func() { endSession.Store(false) }
+		}},
+		"the fabric is at its quota": {func(t *testing.T, dev *resumeDevice, _ *atomic.Bool) func() {
+			t.Helper()
+			var ids []uint32
+			for i := range dev.subs.MaxSubscriptionsPerFabric() {
+				sub, err := dev.subs.Restore(subscription.PeerSubscription{
+					SubscriptionID: uint32(0x1000 + i), FabricIndex: resumeFabricIndex, PeerNodeID: 0x77, //nolint:gosec // small
+					AttributeRequests: []im.ConcreteAttributePath{accessControlACLPath()}, MaxIntervalCeiling: 60, MaxInterval: 60,
+				}, 0x7777, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				ids = append(ids, sub.ID)
+			}
+			return func() {
+				for _, id := range ids {
+					_ = dev.subs.Release(id)
+				}
+			}
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			inBubble(t, func(t *testing.T) {
+				fab := newResumeFabric(t)
+				st := newMemSubscriptionStore()
+				formerRow(t, st, 0x55)
+				nw := newTestNet()
+				ctrl := newFakeController(t, nw, fab)
+				var endSession atomic.Bool
+				dev := startResumeDevice(t, nw, st, func(br *Bridge, sessions *operational.Manager) {
+					provide := resumeInitiatorProvider(fab, sessions)
+					br.AttachCaseInitiatorProvider(func(ctx context.Context, f datatype.FabricIndex, n datatype.NodeID) (*CaseInitiation, error) {
+						init, err := provide(ctx, f, n)
+						if err != nil {
+							return nil, err
+						}
+						opened := init.OnEstablished
+						init.OnEstablished = func(ctx context.Context, res sigma.InitiatorResult, p *sessionparams.Parameters) error {
+							err := opened(ctx, res, p)
+							if endSession.Load() {
+								sessions.CloseFabric(f)
+							}
+							return err
+						}
+						return init, nil
+					})
+					br.AttachOperationalResolver(staticResolver{addr: ctrl.addr})
+				})
+				ctrl.setBridge(dev.addr(t))
+				pass := c.fail(t, dev, &endSession)
+				if res := dev.br.ReestablishFormerSubscriptions(t.Context()); res.Former != 1 || len(res.Reestablished) != 0 {
+					t.Fatalf("result = %+v, want the one subscription not re-established", res)
+				}
+				<-ctrl.sigma1s
+				if got := st.ids(); !slices.Equal(got, []uint32{0x55}) {
+					t.Fatalf("rows after the attempt = %#x, want the subscription's", got)
+				}
+				pass()
+				time.Sleep(formerRetryPause(0))
+				synctest.Wait()
+				if _, err := dev.subs.Get(0x55); err != nil {
+					t.Errorf("the subscription does not run after the next attempt: %v", err)
+				}
+			})
+		})
 	}
 }
