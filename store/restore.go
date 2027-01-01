@@ -33,7 +33,9 @@ const SettingFactoryResetPending Setting = "node.factory_reset_pending"
 // the file it restored. Whoever keeps a counter Restore cannot read, in a sealed
 // record, goes on that far past the number the snapshot holds, once for each
 // restore: the CA of a controller does so with its certificates' serial numbers. That
-// the number is drawn keeps two restores of one snapshot apart.
+// the number is drawn keeps two restores of one snapshot apart. A number repeats after
+// more than 2^20 of them were used since the snapshot, or if two restores draw too
+// close together.
 const SettingRestored Setting = "store.restored"
 
 // ErrSnapshotResetPending is [Restore]'s refusal of a snapshot made while a factory

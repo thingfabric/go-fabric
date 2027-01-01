@@ -179,6 +179,7 @@ entries count as well.
 | A store on a file system that refuses the lock is not opened | diagnostic reports, "the instance lock" |
 | A stored fabric whose fault no later read changes, a key that does not match its certificate for one, stays offline until the next start | `node/fabric_load.go` |
 | The undoing of a failed `controller.New` is limited to 5 s on the controller's clock; no test holds it up | `controller/controller.go`, `undoTimeout` |
+| The resumption record of a handshake that ended just as an `UpdateNOC` was stored is not resumed from; it stays for the next run only if the store refuses its removal until the node has stopped | `node/security.go`, `sweepRecords` |
 | A node that was stopped does not start again; the host builds a new one | getting started, "Stopping" |
 
 ## Slices

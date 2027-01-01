@@ -93,7 +93,8 @@ cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
   is `FabricCommitted`, `FabricPendingAdd` (an AddNOC that
   CommissioningComplete has not committed; `AddFabric` takes it) or
   `FabricPendingUpdate`. `UpdateFabricCredentials` writes an UpdateNOC's
-  NOC, ICAC, private key and node id in one write — the vendor id and VID
+  NOC, ICAC, private key and node id in one write, which takes the fabric's
+  resumption records with it — the vendor id and VID
   data stay as the row holds them when it lands — and, on a committed row,
   first keeps those values and the vendor id and VID data as the prior and
   marks the row; a second update before the commit keeps the first prior.
