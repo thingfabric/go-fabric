@@ -72,7 +72,14 @@ func TestKeptValue(t *testing.T) {
 	if kept.Kind() != contract.KeptTimed || kept.Value() != "" {
 		t.Errorf("kind %q, value %q of no state", kept.Kind(), kept.Value())
 	}
+	told := 0
+	stop := kept.OnChange(func(context.Context) { told++ })
 	kept.State.Command(whole)
+	kept.State.Tell(t.Context())
+	stop()
+	if told != 1 {
+		t.Errorf("told %d times of one change", told)
+	}
 	if err := kept.Restore(t.Context(), kept.Value()); err != nil || !slices.Equal(got, []timedstate.Taken{{Duration: whole}}) {
 		t.Errorf("restored %+v, %v", got, err)
 	}

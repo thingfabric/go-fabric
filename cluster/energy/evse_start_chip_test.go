@@ -454,3 +454,37 @@ func TestEvseLeaves(t *testing.T) {
 		})
 	}
 }
+
+// foreignSession is the kept state of a host's own server.
+type foreignSession struct {
+	contract.KeptState
+	restored []string
+}
+
+func (f *foreignSession) Restore(_ context.Context, value string) error {
+	f.restored = append(f.restored, value)
+	return nil
+}
+
+// TestEvseHandsOverToAnotherServer: a server of the host's own in the charger's place
+// is given what a start would find, and nothing of a charger no command spoke to.
+func TestEvseHandsOverToAnotherServer(t *testing.T) {
+	t.Parallel()
+	next := &foreignSession{}
+	successor := func() (contract.KeptState, bool) { return next, true }
+	k := newKeptEvse(t, evseClock(), true)
+	k.serve()
+	_ = k.MatterClose(t.Context())
+	keptOf(k).HandOver(t.Context(), successor)
+	if len(next.restored) != 0 {
+		t.Errorf("given %q of a charger never enabled", next.restored)
+	}
+	k.serve()
+	k.enable(new(forever), nil)
+	value := keptOf(k).Value()
+	_ = k.MatterClose(t.Context())
+	keptOf(k).HandOver(t.Context(), successor)
+	if value == "" || !slices.Equal(next.restored, []string{value}) {
+		t.Errorf("given %q, want %q", next.restored, value)
+	}
+}
