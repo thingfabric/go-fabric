@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/dcl"
 )
 
@@ -38,11 +39,59 @@ var errCRLRecordsClosed = errors.New("dcl: the CRL records are closed")
 
 // storedCRLs are the CRLs in use for one issuer, by the URL of their
 // distribution point.
-type storedCRLs map[string][]byte
+type storedCRLs map[string]storedCRL
+
+// storedCRL is an accepted CRL with what its signature is checked with, so that
+// it can be authenticated while the ledger does not answer.
+type storedCRL struct {
+	DER []byte `json:"crl"`
+	// Signer is nil for a CRL a version of this module stored that kept the DER
+	// alone; such a CRL is used only beside the ledger's record of its point.
+	Signer *storedCRLSigner `json:"signer,omitempty"`
+}
+
+// storedCRLSigner is the part of a distribution point's ledger record that the
+// authentication of its CRL reads. It is trusted no more than the record is:
+// the signer has to chain to a PAA of the trust store each time.
+type storedCRLSigner struct {
+	VID         datatype.VendorID `json:"vid"`
+	PID         uint16            `json:"pid,omitempty"`
+	IsPAA       bool              `json:"isPAA,omitempty"`
+	Certificate string            `json:"certificate"`
+	Delegator   string            `json:"delegator,omitempty"`
+	// Partitioned says that the ledger listed other points of the same vendor
+	// beside this one.
+	Partitioned bool `json:"partitioned,omitempty"`
+}
+
+// storeCRL is the record of der, accepted from the point p.
+func storeCRL(der []byte, p *dcl.RevocationPoint, partitioned bool) storedCRL {
+	return storedCRL{DER: der, Signer: &storedCRLSigner{
+		VID: p.VID, PID: p.PID, IsPAA: p.IsPAA, Certificate: p.CRLSignerCertificate, Delegator: p.CRLSignerDelegator, Partitioned: partitioned,
+	}}
+}
+
+// point is the distribution point of akid at url the CRL was accepted from.
+func (s *storedCRLSigner) point(akid, url string) dcl.RevocationPoint {
+	return dcl.RevocationPoint{
+		VID: s.VID, PID: s.PID, IsPAA: s.IsPAA, CRLSignerCertificate: s.Certificate, CRLSignerDelegator: s.Delegator,
+		IssuerSubjectKeyID: akid, DataURL: url, RevocationType: dcl.RevocationTypeCRL,
+	}
+}
+
+// UnmarshalJSON reads the former record too, which is the DER alone.
+func (s *storedCRL) UnmarshalJSON(b []byte) error {
+	if len(b) > 0 && b[0] == '"' {
+		*s = storedCRL{}
+		return json.Unmarshal(b, &s.DER)
+	}
+	type record storedCRL
+	return json.Unmarshal(b, (*record)(s))
+}
 
 // crlRecords is what a revocation cache keeps in its [dcl.CRLStore]: under an
 // issuer's authority key identifier its CRLs, as a JSON object of URL and
-// base64 DER, and the time it was last asked about, as Unix milliseconds in
+// [storedCRL], and the time it was last asked about, as Unix milliseconds in
 // decimal. A store that fails is logged and costs what it would have given; one
 // that does not return within revocationTimeout is given up, and what waits for
 // it goes on without it.

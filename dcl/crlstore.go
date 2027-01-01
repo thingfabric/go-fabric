@@ -31,8 +31,8 @@ const (
 
 // CRLStore keeps the revocation lists the CertificateStore of controller/dcl
 // accepted, between runs: the list in use at each distribution point of an
-// issuer, so that an older one served later, or a point that cannot be
-// reached, does not undo a revocation the controller knows of. It stands
+// issuer, so that an older one served later, or a point or a ledger that cannot
+// be reached, does not undo a revocation the controller knows of. It stands
 // beside [Store] and not in its blob, which is written whole at every change
 // of a certificate: the lists of one issuer can hold megabytes.
 //

@@ -27,6 +27,7 @@ pseudo-version of `main`.
 - `store.Upgrade` refuses a database that lacks tables of the schema with `store.ErrSchemaIncomplete`, which names them, and writes nothing. It used to add columns and stamp the current schema version on such a database. That concerns a host that runs `store.Migrations` itself and runs too few; `store.Apply` creates the tables.
 - A database from v0.1.0 that holds rows of a fabric it no longer has opens again. The rebuild of the group key mappings failed on them at every start with "FOREIGN KEY constraint failed"; the upgrade now deletes such rows from every table a fabric owns and logs how many (`matter.store.orphans.deleted`).
 - `controller.New` leaves a database it refuses as it is. When `store.Apply` refused the database, for foreign keys that are off for one, the schema of the node registry was brought up to date all the same, and the earlier release then showed every paired node as not commissioned.
+- `controller/dcl`: a check of a device's certificates uses the stored revocation lists of an issuer, their signatures verified again, when the ledger gives no answer for it, after a restart too (`dcl.revocation.stored_lists`). A list stored by an earlier release takes part once a lookup the ledger answered has stored it again. Without a stored list, and after the ledger's answer that an issuer has none, the result is as before. The records in a `dcl.CRLStore` have a new form, which an earlier release reads as nothing stored.
 
 ### Changed
 

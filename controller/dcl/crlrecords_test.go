@@ -151,7 +151,7 @@ func TestStoredCRLIsNotTrusted(t *testing.T) {
 
 func crlJSON(t *testing.T, url string, crl []byte) []byte {
 	t.Helper()
-	b, err := json.Marshal(storedCRLs{url: crl})
+	b, err := json.Marshal(storedCRLs{url: {DER: crl}})
 	if err != nil {
 		t.Fatal(err)
 	}
