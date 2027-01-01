@@ -25,11 +25,11 @@ const (
 	// DefaultExpectedProcessingTime, 2 s).
 	callTurn = 5 * time.Second
 
-	// callLimit is the deadline of its context. It is above the longest time a server
-	// may state for a command, the 255 s of NetworkCommissioning's
-	// ScanMaxTimeSeconds and ConnectMaxTimeSeconds, so no command that is under way
-	// is cut off. The context ends then also for what a returned handler
-	// left running under it.
+	// callLimit is the deadline of its context, which may end up to callTurn earlier
+	// ([callDeadlines]). It is above the longest time a server may state for a command,
+	// the 255 s of NetworkCommissioning's ScanMaxTimeSeconds and ConnectMaxTimeSeconds,
+	// so no command that is under way is cut off. The context does not end with the handler: what a returned one left
+	// running under it goes on to the same deadline.
 	callLimit = 5 * time.Minute
 
 	// maxOverdueCalls is how many calls of one server may be overdue at a time. Another
@@ -62,13 +62,14 @@ func (o *overdueCalls) full(cluster datatype.ClusterID) bool {
 }
 
 // beginCall begins a peer's call of cluster's server at ep: of its command or its
-// attribute, which what names in the log, with id. The server is called with callCtx, and end is
-// called when it returned. ok is false when too many calls of the server are overdue
-// ([maxOverdueCalls]): it is not called then.
+// attribute, which what names in the log, with id. The server is called with callCtx, and
+// end is called when it returned; the context lasts on ([callLimit]). ok is false when too
+// many calls of the server are overdue ([maxOverdueCalls]): it is not called then.
 //
 // A call past [callTurn] is not cut off, as what it does at the host cannot be taken
 // back: its turn is taken ([sessionturn.Overdue]), and its answer and its change
 // follow when it returns. A call of the node itself has neither turn nor bound.
+// matter.js awaits a handler without a bound: BD-Matter-Call-OverdueBounded.
 func beginCall(ctx context.Context, ep *Endpoint, cluster datatype.ClusterID, what string, id uint32) (callCtx context.Context, end func(), ok bool) {
 	if !contract.SubjectOf(ctx).IsPeer() {
 		return ctx, func() {}, true
@@ -84,9 +85,6 @@ func beginCall(ctx context.Context, ep *Endpoint, cluster datatype.ClusterID, wh
 			slog.Int("endpoint", int(ep.ID)), slog.Uint64("cluster", uint64(cluster)), slog.Uint64(what, uint64(id)),
 			slog.Duration("running", clock.MonotonicOf(clk)-began))
 	}
-	// The context is not cancelled at the return: a handler may have handed it to work
-	// that goes on. It ends by itself at the limit, or with the bridge.
-	callCtx, _ = clock.WithTimeout(ctx, clk, callLimit)
 	var (
 		mu             sync.Mutex
 		overdue, ended bool
@@ -103,7 +101,7 @@ func beginCall(ctx context.Context, ep *Endpoint, cluster datatype.ClusterID, wh
 		log(slog.LevelWarn, "matter.endpoint.call.overdue")
 		sessionturn.Overdue(ctx)
 	})
-	return callCtx, func() {
+	return st.deadlines.context(ctx, clk), func() {
 		timer.Stop()
 		mu.Lock()
 		defer mu.Unlock()

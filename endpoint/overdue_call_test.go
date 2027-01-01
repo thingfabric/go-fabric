@@ -8,13 +8,16 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -172,5 +175,101 @@ func TestACallsContextEnds(t *testing.T) {
 				}
 			})
 		})
+	}
+}
+
+type heldKey struct{}
+
+// TestAReturnedCallHoldsNothing: a peer's calls that returned leave one deadline
+// behind, however many they were and although their handler waited on the context,
+// and what their messages carried is let go.
+func TestAReturnedCallHoldsNothing(t *testing.T) {
+	t.Parallel()
+	const calls = 1000
+	for what, call := range absentCalls {
+		t.Run(what, func(t *testing.T) {
+			t.Parallel()
+			srv := &absentServer{release: make(chan struct{}), heeds: true}
+			close(srv.release)
+			d := absentRig(srv, &bytes.Buffer{})
+			clk := clocktest.New(time.Unix(0, 0))
+			d.topology.FindByID(1).endpointState().clock = clk
+			var released atomic.Int64
+			for range calls {
+				carried := new([64]byte)
+				runtime.AddCleanup(carried, func(struct{}) { released.Add(1) }, struct{}{})
+				ctx := sessionturn.OnOverdue(context.WithValue(t.Context(), heldKey{}, carried), func() { _ = carried[0] })
+				if got := call(ctx, d, settlePeer); got != contract.StatusSuccess {
+					t.Fatalf("a call = %v", got)
+				}
+			}
+			if n := clk.Pending(); n > 1 {
+				t.Errorf("%d timers after %d calls that returned, want at most 1", n, calls)
+			}
+			for range 100 {
+				runtime.GC()
+				if released.Load() >= calls-1 {
+					break
+				}
+			}
+			if n := released.Load(); n < calls-1 {
+				t.Errorf("%d of %d messages let go, want all but the one the deadline was made for", n, calls)
+			}
+			clk.Advance(callLimit)
+			if n := clk.Pending(); n != 0 {
+				t.Errorf("%d timers after the limit, want none", n)
+			}
+		})
+	}
+}
+
+// TestACallsContextLastsOn: what a handler left running under the call's context when
+// it returned goes on: it has the message's values, and ends at the limit, or
+// with what the call was made under. Calls with different ends
+// do not share one.
+func TestACallsContextLastsOn(t *testing.T) {
+	t.Parallel()
+	clk := clocktest.New(time.Unix(0, 0))
+	var c callDeadlines
+	life, stop := context.WithCancel(t.Context())
+	defer stop()
+	message := func(life context.Context, n int) context.Context { return context.WithValue(life, heldKey{}, n) }
+	first := c.context(message(life, 1), clk)
+	clk.Advance(callTurn - time.Second)
+	second := c.context(message(life, 2), clk)
+	other := c.context(message(t.Context(), 3), clk)
+	derived, cancel := context.WithCancel(second)
+	defer cancel()
+	for n, ctx := range map[int]context.Context{1: first, 2: second, 3: other} {
+		if got := ctx.Value(heldKey{}); got != n || ctx.Err() != nil {
+			t.Errorf("call %d has the value %v, err %v", n, got, ctx.Err())
+		}
+	}
+	if clk.Pending() != 2 {
+		t.Errorf("%d deadlines, want one for each end", clk.Pending())
+	}
+	stop()
+	for name, ctx := range map[string]context.Context{"first": first, "second": second, "derived": derived} {
+		<-ctx.Done()
+		if !errors.Is(ctx.Err(), context.Canceled) {
+			t.Errorf("%s: err %v, want the end of the life it was made under", name, ctx.Err())
+		}
+	}
+	if other.Err() != nil {
+		t.Error("a call made under another context ended")
+	}
+	clk.Advance(callTurn)
+	later := c.context(message(t.Context(), 4), clk)
+	late, cancelLate := context.WithCancel(other)
+	defer cancelLate()
+	clk.Advance(callLimit - callTurn)
+	for name, ctx := range map[string]context.Context{"other": other, "derived from it": late} {
+		<-ctx.Done()
+		if !errors.Is(context.Cause(ctx), context.DeadlineExceeded) {
+			t.Errorf("%s: cause %v, want its deadline", name, context.Cause(ctx))
+		}
+	}
+	if later.Err() != nil {
+		t.Error("a call that began later ended")
 	}
 }

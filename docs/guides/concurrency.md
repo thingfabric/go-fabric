@@ -145,7 +145,8 @@ standalone acknowledgement for the request once the standalone-ACK delay
 subscription engine's report goroutines, at the same time as commands on
 other sessions. A server must therefore be safe for concurrent use. The
 `ctx` passed to the server ends when the bridge stops, and the one of a
-controller's command or write 5 minutes after it began, returned or not. Pass it
+controller's command or write about 5 minutes after it began, at most 5 seconds
+earlier, whether the server has returned or not. Pass it
 on to what may block, so that a host port that hears nothing gives up; work
 that may take longer than that runs under a context of its own, or under
 `context.WithoutCancel(ctx)`. A read has no bound of its own: answer it from
