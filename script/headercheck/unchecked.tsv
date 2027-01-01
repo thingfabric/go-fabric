@@ -1,6 +1,8 @@
 # pattern	checks	class	reason
+*.db.gz	header,overlap	data	binary: a database a released version wrote, for the upgrade tests
 *.der	header,overlap	data	binary: a certificate or a signature
 *.json	header,overlap	data	JSON has no comments; NOTICE and THIRD-PARTY-NOTICES.md name what is derived
+*.keys.json.gz	header,overlap	data	binary: the made-up keys of such a database
 *.md	header	own	a page has no file header; its text is measured
 .github/dependabot.yml	header	own	configuration of a service; its comments are measured
 .github/workflows/	header	own	workflow configuration; its comments are measured

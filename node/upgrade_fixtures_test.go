@@ -358,22 +358,17 @@ func upgradedDevice(t *testing.T, key string) node.Endpoint {
 // node counted them itself.
 func TestUpgradeKeepsTheBootCounters(t *testing.T) {
 	t.Parallel()
-	for _, fx := range upgradeFixtures(t) {
-		if _, counted := fx.exp.Settings["gendiag.reboot_count"]; counted || fx.exp.Diagnostics == nil {
-			continue
+	t.Skip("LOST: RebootCount and TotalOperationalHours that a host of v0.1.0 or v0.2.0 had stored start at zero after the update. " +
+		"They are in matter_diagnostics, which nothing reads any more.")
+	for _, name := range []string{"v0.1.0-clear", "v0.2.0-clear"} {
+		fx := upgradeFixtureNamed(t, name)
+		path := fx.copyTo(t)
+		if got, was := fx.readUint(t, path, 0x33, 1), uint64(fx.exp.Diagnostics.RebootCount); got <= was {
+			t.Errorf("%s: the RebootCount is %d, was %d", name, got, was)
 		}
-		t.Run(fx.name, func(t *testing.T) {
-			t.Parallel()
-			t.Skip("LOST: RebootCount and TotalOperationalHours start at zero after the update. " +
-				"The release kept them in matter_diagnostics, which nothing reads any more.")
-			path := fx.copyTo(t)
-			if got, was := fx.readUint(t, path, 0x33, 1), uint64(fx.exp.Diagnostics.RebootCount); got <= was {
-				t.Errorf("the RebootCount is %d, was %d", got, was)
-			}
-			if got, was := fx.readUint(t, path, 0x33, 3), uint64(fx.exp.Diagnostics.OperationalHours); got < was {
-				t.Errorf("the TotalOperationalHours are %d, were %d", got, was)
-			}
-		})
+		if got, was := fx.readUint(t, path, 0x33, 3), uint64(fx.exp.Diagnostics.OperationalHours); got < was {
+			t.Errorf("%s: the TotalOperationalHours are %d, were %d", name, got, was)
+		}
 	}
 }
 
@@ -382,17 +377,13 @@ func TestUpgradeKeepsTheBootCounters(t *testing.T) {
 func TestUpgradeAnnouncesTheNewSurface(t *testing.T) {
 	t.Parallel()
 	for _, fx := range upgradeFixtures(t) {
-		if fx.exp.ConfigurationVersion == 0 {
-			continue // the release had no ConfigurationVersion
+		if len(storedSurfaceDigests(t, fx.copyTo(t))) == 0 {
+			continue // TestUpgradeAnnouncesTheNewSurfaceWithoutADigest
 		}
 		t.Run(fx.name, func(t *testing.T) {
 			t.Parallel()
 			path := fx.copyTo(t)
 			stored := storedSurfaceDigests(t, path)
-			if len(stored) == 0 {
-				t.Skip("LOST: a surface that changes with the update is not announced, the ConfigurationVersion stays as it was. " +
-					"The release kept no digest of its surface, and without one the node takes the surface for unchanged.")
-			}
 			first := fx.readUint(t, path, 0x28, 0x18)
 			if again := fx.readUint(t, path, 0x28, 0x18); again != first {
 				t.Errorf("the second start raises the ConfigurationVersion again, from %d to %d", first, again)
@@ -401,6 +392,23 @@ func TestUpgradeAnnouncesTheNewSurface(t *testing.T) {
 				t.Errorf("the surface changed: %v, and the ConfigurationVersion is %d, was %d", changed, first, fx.exp.ConfigurationVersion)
 			}
 		})
+	}
+}
+
+// TestUpgradeAnnouncesTheNewSurfaceWithoutADigest: a release that had a
+// ConfigurationVersion and kept no digest of its surface. Whether the surface
+// is the same cannot be told, so the version rises.
+func TestUpgradeAnnouncesTheNewSurfaceWithoutADigest(t *testing.T) {
+	t.Parallel()
+	t.Skip("LOST: a surface that changes with the update from a release before the digest (v0.3.1, v0.8.4, v0.12.0) is not announced: " +
+		"without a stored digest the node takes the surface for unchanged, and the ConfigurationVersion stays as it was.")
+	for _, fx := range upgradeFixtures(t) {
+		if fx.exp.ConfigurationVersion == 0 || len(storedSurfaceDigests(t, fx.copyTo(t))) != 0 {
+			continue
+		}
+		if got := fx.readUint(t, fx.copyTo(t), 0x28, 0x18); got <= uint64(fx.exp.ConfigurationVersion) {
+			t.Errorf("%s: the ConfigurationVersion is %d, was %d", fx.name, got, fx.exp.ConfigurationVersion)
+		}
 	}
 }
 
@@ -431,29 +439,41 @@ func storedSurfaceDigests(t *testing.T, path string) map[string]string {
 }
 
 // TestUpgradeKeepsTheTLSReferenceCount: an endpoint a host's own server
-// uses is still in use.
+// uses is still in use. The release stored who uses it.
 func TestUpgradeKeepsTheTLSReferenceCount(t *testing.T) {
 	t.Parallel()
-	for _, fx := range upgradeFixtures(t) {
-		if fx.exp.TLS == nil || fx.keys.SealerKey != nil {
-			continue
-		}
-		t.Run(fx.name, func(t *testing.T) {
-			t.Parallel()
-			if strings.Contains(fx.exp.Settings["tls.endpoints:root"], `"referenceCount"`) {
-				t.Skip("LOST: the ReferenceCount is 0 after the update, and RemoveEndpoint takes an endpoint that is in use. " +
-					"The release stored a number without its holder, which is not read any more; " +
-					"the node's own push transports count themselves again, a host's own server does not.")
-			}
-			db := openSQLite(t, fx.copyTo(t))
-			if err := store.Apply(t.Context(), db); err != nil {
-				t.Fatal(err)
-			}
-			if got := fx.holdsTLS(t, store.New(db)); got != fx.exp.TLS.Count {
-				t.Errorf("the ReferenceCount is %d, was %d", got, fx.exp.TLS.Count)
-			}
-		})
+	upgradeFixtureNamed(t, "v0.51.0-clear").holdsTLSReferenceCount(t)
+}
+
+// TestUpgradeKeepsTheTLSReferenceCountWithoutAHolder: as above, where the
+// release stored the number alone.
+func TestUpgradeKeepsTheTLSReferenceCountWithoutAHolder(t *testing.T) {
+	t.Parallel()
+	t.Skip("LOST: the ReferenceCount of a TLS endpoint stored by v0.39.0 or v0.45.0 is 0 after the update, and RemoveEndpoint takes an endpoint that is in use. " +
+		"The number without its holder is not read any more; the node's own push transports count themselves again, a host's own server does not.")
+	upgradeFixtureNamed(t, "v0.39.0-clear").holdsTLSReferenceCount(t)
+	upgradeFixtureNamed(t, "v0.45.0-clear").holdsTLSReferenceCount(t)
+}
+
+func (fx upgradeFixture) holdsTLSReferenceCount(t *testing.T) {
+	t.Helper()
+	db := openSQLite(t, fx.copyTo(t))
+	if err := store.Apply(t.Context(), db); err != nil {
+		t.Fatal(err)
 	}
+	if got := fx.holdsTLS(t, store.New(db)); got != fx.exp.TLS.Count {
+		t.Errorf("%s: the ReferenceCount is %d, was %d", fx.name, got, fx.exp.TLS.Count)
+	}
+}
+
+func upgradeFixtureNamed(t *testing.T, name string) upgradeFixture {
+	t.Helper()
+	all := upgradeFixtures(t)
+	i := slices.IndexFunc(all, func(fx upgradeFixture) bool { return fx.name == name })
+	if i < 0 {
+		t.Fatalf("no fixture %s", name)
+	}
+	return all[i]
 }
 
 // peer is the node as the controller of fabric names it.
