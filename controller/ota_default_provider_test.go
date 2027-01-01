@@ -117,7 +117,23 @@ func TestDefaultProviderIsWrittenDaily(t *testing.T) {
 	// begin starts with both nodes subscribed.
 	const earliest = 23*time.Hour + 50*time.Minute
 	first := site.Fake().Monotonic()
-	advance(22 * time.Hour)
+	// Five times 4 h 24 min, each with its own limit of real time; a step is as long as
+	// in one Advance over all of it, a sixtieth or up to the next deadline.
+	const long = 22 * time.Hour
+	for part := range 5 {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		for end := first + long*time.Duration(part+1)/5; site.Fake().Monotonic() < end; {
+			step := long / 60
+			if at, ok := site.Fake().Next(); ok {
+				step = max(step, at.Sub(site.Fake().Now()))
+			}
+			if err := site.Step(ctx, min(step, end-site.Fake().Monotonic())); err != nil {
+				cancel()
+				t.Fatal(err)
+			}
+		}
+		cancel()
+	}
 	subscribed()
 	var after time.Duration
 	for strings.Count(log.String(), written) == 2 && after < 25*time.Hour {
