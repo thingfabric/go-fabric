@@ -221,11 +221,11 @@ func TestDEMStartEndsWhatTheProcessLeft(t *testing.T) {
 					if srv.EsaState() != dem.ESAStateOnline {
 						t.Errorf("ESAState %v", srv.EsaState())
 					}
-					var events []any
+					events := make([]any, 0, 4)
 					for _, e := range ev.take() {
 						events = append(events, e.data)
 					}
-					var want []any
+					want := []any{}
 					if known || name == "pause" {
 						want = []any{c.ended}
 					}

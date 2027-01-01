@@ -110,10 +110,10 @@ func nvName(p nvPlace) (string, *spec.Attribute) {
 
 // otherValues are values of a's type beside now.
 func otherValues(a *spec.Attribute, now any) []any {
-	var out []any
+	out := make([]any, 0, 16)
 	switch a.Type.Kind {
 	case spec.KindBool:
-		out = []any{true, false}
+		out = append(out, true, false)
 	case spec.KindUint, spec.KindBitmap:
 		for _, v := range []uint64{1, 2, 3, 5, 20, 100, 200, 250, 1000, 5000, 7000} {
 			out = append(out, v)
@@ -123,13 +123,14 @@ func otherValues(a *spec.Attribute, now any) []any {
 			out = append(out, v)
 		}
 	case spec.KindEnum:
-		for _, v := range a.Type.Enum.Values {
-			out = append(out, uint64(v.Value))
+		for i := range a.Type.Enum.Values {
+			out = append(out, a.Type.Enum.Values[i].Value)
 		}
 	case spec.KindString:
-		out = []any{"kept", "en-US", "XX"}
+		out = append(out, "kept", "en-US", "XX")
 	case spec.KindBytes:
-		out = []any{[]byte{1, 2, 3, 4, 5, 6, 7, 8}}
+		out = append(out, []byte{1, 2, 3, 4, 5, 6, 7, 8})
+	default: // a list or a struct: nvTakesNoValue
 	}
 	if a.Quality.Nullable {
 		out = append(out, nil)
@@ -279,7 +280,7 @@ var nvServedByNone = map[string][]string{
 // node was started again with the device declared anew, for every device type and, for
 // an attribute no fixture serves, a device built to serve it. An attribute this does
 // not hold for, or is not shown for, is listed; a listed one that survives is an error.
-func TestNonVolatileSurvives(t *testing.T) {
+func TestNonVolatileSurvives(t *testing.T) { //nolint:tparallel // what follows needs the results of the types
 	t.Parallel()
 	o := &nvOutcomes{survived: map[string]bool{}, lost: map[string]string{}, unchanged: map[string]string{}}
 	types := device.Types(versiontest.Profile())

@@ -46,8 +46,8 @@ func BuildServing(t *testing.T, name string, cluster *spec.Cluster, id datatype.
 		own, _ = v.(uint32)
 	}
 	bits := []uint32{0}
-	for _, f := range cluster.Features {
-		bits = append(bits, uint32(1)<<f.Bit)
+	for i := range cluster.Features {
+		bits = append(bits, uint32(1)<<cluster.Features[i].Bit)
 	}
 	starts := []map[datatype.AttributeID]any{nil}
 	for _, v := range initial {
