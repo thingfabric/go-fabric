@@ -33297,7 +33297,7 @@
       "identifier": "TestManagerForgetsNodesThatLeft",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/manager_lifecycle_test.go",
-      "line": 128
+      "line": 129
     },
     {
       "package": "controller/internal/updates",
@@ -33360,14 +33360,14 @@
       "identifier": "TestManagerNodeDeleted",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/manager_lifecycle_test.go",
-      "line": 260
+      "line": 261
     },
     {
       "package": "controller/internal/updates",
       "identifier": "TestManagerNodeDeletedDisarmsWithoutAQueuedUpdate",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/manager_lifecycle_test.go",
-      "line": 300
+      "line": 301
     },
     {
       "package": "controller/internal/updates",
@@ -33500,7 +33500,7 @@
       "identifier": "TestManagerSettersReadUnderTheLock",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/manager_lifecycle_test.go",
-      "line": 166
+      "line": 167
     },
     {
       "package": "controller/internal/updates",
@@ -33647,7 +33647,7 @@
       "identifier": "TestQueryUpdatesReturnsTheProductFailures",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/manager_lifecycle_test.go",
-      "line": 229
+      "line": 230
     },
     {
       "package": "controller/internal/updates",
@@ -34795,7 +34795,7 @@
       "identifier": "TestEmptyVendorAnswerKeepsTheStoredList",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "dcl/vendorinfo_retry_test.go",
-      "line": 32
+      "line": 33
     },
     {
       "package": "dcl",

@@ -22,7 +22,8 @@ func TestFailedVendorRefreshIsTriedAgainSoon(t *testing.T) {
 	r.clock.Advance(75 * time.Second)
 	waitFor(t, func() bool { _, ok := s.InfoFor(4447); return ok })
 	s.running.Wait()
-	if got := r.clock.Armed(); len(got) != 1 || got[0] != DefaultVendorUpdateInterval {
+	// The refresh fell due within the 75 s, so the day began up to that much earlier.
+	if got := r.clock.Armed(); len(got) != 1 || got[0] > DefaultVendorUpdateInterval || got[0] <= DefaultVendorUpdateInterval-75*time.Second {
 		t.Fatalf("the next refresh after a good one is due in %v, want a day", got)
 	}
 }

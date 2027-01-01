@@ -139,9 +139,10 @@ func applyAll(ctx context.Context, db *sql.DB) error {
 // TestUpgradeEndsBetweenItsSteps ends the process after every statement of
 // the upgrade of each fixture in clear, of the nodes' and of the controllers'.
 // The next start finishes the upgrade: the database holds, row for row, what
-// one upgrade in a single run leaves.
-func TestUpgradeEndsBetweenItsSteps(t *testing.T) {
-	t.Parallel()
+// one upgrade in a single run leaves. It is not parallel to the package's other
+// tests: it works without a pause, and a site on a fake clock waits before each
+// step for the process to be idle.
+func TestUpgradeEndsBetweenItsSteps(t *testing.T) { //nolint:tparallel // its subtests run beside each other, not beside the sites
 	nodes, err := filepath.Glob("../node/testdata/upgrade/*-clear.db.gz")
 	if err != nil || len(nodes) == 0 {
 		t.Fatalf("no fixtures of a node: %v", err)

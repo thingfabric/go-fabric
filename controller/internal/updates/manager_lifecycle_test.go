@@ -109,8 +109,9 @@ func TestManagerInitialCheckReportsItsFailures(t *testing.T) {
 	t.Parallel()
 	rec := &lineRecorder{}
 	done := make(chan struct{})
+	asked := sync.OnceFunc(func() { close(done) }) // the failed check may be made again
 	m, clk := startedManager(t, slog.New(rec), func(*http.Request) (*http.Response, error) {
-		defer close(done)
+		defer asked()
 		return nil, errLedger
 	})
 	clk.Advance(11 * time.Minute)
