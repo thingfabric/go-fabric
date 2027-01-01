@@ -380,7 +380,8 @@ func (r *sustainRun) refreshing(req SubscribeRequest, retries *clock.RetryInterv
 // then the subscribe. The connection both run on is waited for without a limit,
 // the read's as well: a peer that was away when the run started is connected to
 // when it returns, however long that took (matter.js gives the read the options
-// of the subscribe, packages/protocol/src/action/client/ClientInteraction.ts:1148-1163
+// of the subscribe, readSession in
+// packages/protocol/src/action/client/ClientInteraction.ts:1148-1163
 // at 2fc8945be).
 func (r *sustainRun) attempting(req SubscribeRequest, retries *clock.RetryIntervals) sustainPhase {
 	return func(ctx context.Context) sustainPhase {

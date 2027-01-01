@@ -293,7 +293,7 @@ func (s *VendorInfoService) Vendors() []VendorInfo {
 // instead of a second, and its outcome is this call's; a failure is logged
 // and returned, the vendors known stay. An answer without a vendor is a failure
 // while the store holds some: it replaces nothing, where matter.js stores it
-// (DclVendorInfoService.ts:373-386 at 2fc8945be; BD-Matter-DCL-EmptyVendorList).
+// (vendorsToStore, DclVendorInfoService.ts:373-386 at 2fc8945be; BD-Matter-DCL-EmptyVendorList).
 // Each refresh is reported to the observers ([Observe]), and sets when the next
 // periodic one is due: after UpdateInterval, or after a transient failure
 // ([IsTransient]) in a minute, and then after twice as long each time up to an

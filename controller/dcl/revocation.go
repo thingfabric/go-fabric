@@ -546,8 +546,8 @@ func (c *revocationCache) supersededUnlisted(ctx context.Context, akid string, l
 // point that cannot be reached. The lookup is not complete, so the next check
 // asks the ledger again. ok is false with a lookup of this process, which is the
 // newer answer, and without a usable CRL: nothing is known then. matter.js
-// reads its stored CRLs only once it has the points (DclCertificateService.ts:781-783,
-// :1702 at 2fc8945be). BD-Matter-DCL-StoredCRLsWithoutLedger.
+// reads its stored CRLs only once it has the points (isRevoked,
+// DclCertificateService.ts:781-783; #loadStoredCrls, :1702 at 2fc8945be). BD-Matter-DCL-StoredCRLsWithoutLedger.
 func (c *revocationCache) storedLookup(ctx context.Context, akid string) (_ revocationLookup, ok bool) {
 	c.mu.Lock()
 	_, known := c.last[akid]

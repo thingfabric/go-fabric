@@ -51,7 +51,7 @@ import (
 // write, and a [New] on a marked store finishes the reset before it builds
 // anything, or fails. So a node never comes back with part of what it held. A store
 // that refuses the mark leaves the node as it was. matter.js erases without one
-// (packages/node/src/node/ServerNode.ts:243-258 at 2fc8945be).
+// (resetStorage, packages/node/src/node/ServerNode.ts:243-258 at 2fc8945be).
 //
 // A Go node is single-use — [Node.Stop] ends it, as [ErrStopped] says —
 // so the reset does not bring the node back: the host comes back by

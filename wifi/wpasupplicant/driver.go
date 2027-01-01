@@ -820,7 +820,8 @@ func (s *session) removeJoined(ctx context.Context) error {
 // The attempt follows the State changes from SelectNetwork on only
 // ([session.listen]). connectedhomeip removes every network before it adds
 // the new one and disables that one after a failed join
-// (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:965-985,
+// (DisableNetworkAfterConnectFailure,
+// ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:965-985,
 // ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1036-1067 at 043d5633); here the current network is kept
 // until the join has ended: a join that ends in Success removes it then,
 // and a join that does not removes the network it added

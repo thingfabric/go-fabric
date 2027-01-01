@@ -962,7 +962,7 @@ func (c *ICDClient) unregisterOnPeer(op *icdOperation) error {
 // Check-Ins nobody here reads, until a Register replaces its entry. It ends
 // whatever other operation runs, an Unregister only up to its clear. Mirrors
 // matter.js IcdClient.ts:651-677. Without a registration matter.js returns at
-// once (:657-660); here a clear the store refused earlier is saved then. A store
+// once (state.key, :657-660); here a clear the store refused earlier is saved then. A store
 // that refuses the clear is [ErrNotPersisted]. Both are the module's own.
 func (c *ICDClient) Forget(ctx context.Context) error {
 	c.mu.Lock()

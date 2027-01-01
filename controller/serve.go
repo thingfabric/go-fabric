@@ -374,9 +374,10 @@ func (c *Controller) OnCameraSignal(fn func(ctx context.Context, sig CameraSigna
 // resolves the record to send its Check-In, and without it the device never
 // says that it is there again; a device re-establishes a subscription it kept
 // the same way; and chip's camera-app falls back to it
-// (OperationalSessionSetup.cpp:119,:138-142 at 043d5633). matter.js's
+// (AttachToExistingSecureSession, OperationalSessionSetup.cpp:119,:138-142 at 043d5633). matter.js's
 // controller is online with its fabric and advertises it for that reason alone
-// (packages/node/src/behavior/system/commissioning/CommissioningServer.ts:244-263,
+// (enterOperationalMode,
+// packages/node/src/behavior/system/commissioning/CommissioningServer.ts:244-263,
 // :325-330 at 2fc8945be). The record is the bridge's (bridge.AnnounceFabric)
 // with the controller's port, TCP roles and session intervals.
 func (c *Controller) advertiseOperational(ctx context.Context, cfg Config) error {

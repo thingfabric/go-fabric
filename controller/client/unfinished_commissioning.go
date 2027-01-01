@@ -225,7 +225,7 @@ func completeOn(ctx context.Context, n *Node) (code gencomm.CommissioningErrorEn
 // answers on one. One that is taking the fabric back at this moment may still
 // answer so; its node is listed and cannot be reached until the host removes it.
 // matter.js takes every code but Ok for a failure
-// (packages/node/src/node/client/Peers.ts:343-347 at 2fc8945be).
+// (response.errorCode, packages/node/src/node/client/Peers.ts:343-347 at 2fc8945be).
 // BD-Matter-CommissioningNote.
 func keepsFabric(code gencomm.CommissioningErrorEnum) bool {
 	return code == gencomm.CommissioningErrorOk || code == gencomm.CommissioningErrorNoFailSafe

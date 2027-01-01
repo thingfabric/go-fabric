@@ -50,7 +50,7 @@ type CompleteOptions struct {
 // (:322-346). NoFailSafe is no failure here: a device that answers it over CASE
 // was told before and holds the fabric. A failure before that command goes out,
 // and a response with another error code, delete the node, so none is left
-// behind (:353-365). Without a
+// behind (node.delete, :353-365). Without a
 // response, for a status too, the device may be on the fabric: the node is
 // kept as [Node.CommissioningUnfinished], not started, and returned with a
 // [*commissioner.UnconfirmedError]; [Registry.ResumeCommissioning] finishes

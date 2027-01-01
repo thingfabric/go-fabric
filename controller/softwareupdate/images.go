@@ -1259,7 +1259,8 @@ func (i *Images) downloadUpdate(ctx context.Context, name string, info UpdateInf
 	}
 	// An image that force replaces may be good: it stays until another is there
 	// (BD-Matter-OTAImage-HiddenUntilVerified). Offline one that cannot be read
-	// stays too: see DclOtaUpdateService.ts:667-672 at 2fc8945be.
+	// stays too: see keepStored,
+	// DclOtaUpdateService.ts:667-672 at 2fc8945be.
 	if check == storedInvalid || check == storedUnreadable && !i.offline() {
 		i.discard(ctx, name)
 	}

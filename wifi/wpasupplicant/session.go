@@ -153,7 +153,8 @@ func (d *Driver) dialBus(ctx context.Context) (*connection, error) {
 // at 043d5633 (_OnWpaInterfaceReady): GetInterface(ifname), on failure
 // CreateInterface({"Ifname": ifname}); then auto scan, which would block
 // the driver's own scan, is switched off
-// (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:473-481, StopAutoScan
+// (the call of StopAutoScan,
+// ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:473-481; StopAutoScan,
 // ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1379-1399), a failure of that logged, not fatal.
 func (d *Driver) open(ctx context.Context, c *connection) (*session, error) {
 	before, _ := c.Process(ctx) // none when it does not run yet

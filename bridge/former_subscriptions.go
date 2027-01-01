@@ -17,7 +17,10 @@ import (
 )
 
 // The retries of a peer's former subscriptions follow chip's
-// (src/app/InteractionModelEngine.cpp:2238-2254, CHIPConfig.h:1832-1859 and
+// (ComputeTimeSecondsTillNextSubscriptionResumption,
+// src/app/InteractionModelEngine.cpp:2238-2254;
+// CHIP_CONFIG_SUBSCRIPTION_TIMEOUT_RESUMPTION_MAX_RETRY_INTERVAL_SECS,
+// CHIPConfig.h:1832-1859; HandleDeviceConnectionFailure,
 // src/app/SubscriptionResumptionSessionEstablisher.cpp:128-165 at 043d5633): the
 // pause is formerRetryFirst × (1 + Fibonacci(n)), n the retries so far and
 // Fibonacci(0) = 0, and formerRetryMost once n is above 10. The retry that fails as

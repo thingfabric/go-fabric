@@ -92,10 +92,13 @@ subscription.
   fabric is removed, or the last attempt failed. A crash during the
   re-establishment loses nothing.
 - The pauses are those of connectedhomeip
-  (`src/app/InteractionModelEngine.cpp:2238-2254`, `CHIPConfig.h:1832-1859` at
-  `043d5633`): five minutes × (1 + Fibonacci(n)) after n retries, with
+  (`ComputeTimeSecondsTillNextSubscriptionResumption`,
+  `src/app/InteractionModelEngine.cpp:2238-2254`, and
+  `CHIP_CONFIG_SUBSCRIPTION_TIMEOUT_RESUMPTION_MAX_RETRY_INTERVAL_SECS`,
+  `CHIPConfig.h:1832-1859` at `043d5633`): five minutes × (1 + Fibonacci(n)) after n retries, with
   Fibonacci(0) = 0, and six hours once n is above 10. The twelfth failed retry is
-  the last (`src/app/SubscriptionResumptionSessionEstablisher.cpp:128-165`), about
+  the last (`HandleDeviceConnectionFailure`,
+  `src/app/SubscriptionResumptionSessionEstablisher.cpp:128-165`), about
   19 hours after the first pause began; the attempt at a start is not counted. They
   count per peer and begin anew with each start of the node; connectedhomeip
   stores the count with the record and has one pause counter for all.
