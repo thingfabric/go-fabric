@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 14382,
+  "entry_points": 14383,
   "initializers": 470,
   "entry_packages": [
     ".",
@@ -380,19 +380,13 @@
   ],
   "summary": {
     "total_exported": 31675,
-    "reachable": 23762,
+    "reachable": 23764,
     "whitelisted": 7896,
-    "unreachable": 17
+    "unreachable": 15
   },
   "by_package": [
     {
       "package": "cluster/jointfabric",
-      "unreachable_funcs": 3,
-      "unreachable_types": 0,
-      "unreachable_other": 0
-    },
-    {
-      "package": "icd",
       "unreachable_funcs": 3,
       "unreachable_types": 0,
       "unreachable_other": 0
@@ -429,6 +423,12 @@
     },
     {
       "package": "controller/client",
+      "unreachable_funcs": 1,
+      "unreachable_types": 0,
+      "unreachable_other": 0
+    },
+    {
+      "package": "icd",
       "unreachable_funcs": 1,
       "unreachable_types": 0,
       "unreachable_other": 0
@@ -508,20 +508,6 @@
       "identifier": "ICDClient.OnAvailableChanged",
       "file": "controller/client/icd.go",
       "line": 443,
-      "kind": "method"
-    },
-    {
-      "package": "icd",
-      "identifier": "ModeState.Close",
-      "file": "icd/mode.go",
-      "line": 125,
-      "kind": "method"
-    },
-    {
-      "package": "icd",
-      "identifier": "ModeState.IsActive",
-      "file": "icd/mode.go",
-      "line": 96,
       "kind": "method"
     },
     {

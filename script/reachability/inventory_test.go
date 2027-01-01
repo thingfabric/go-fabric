@@ -30,7 +30,7 @@ import (
 // be justified in the commit that raises it; a DROP has to be locked in by
 // lowering it, so ground gained cannot be handed back later under a ceiling
 // that was never tightened.
-const reachabilityUnreachedRatchet = 16
+const reachabilityUnreachedRatchet = 15
 
 // reachabilityWhitelistRatchet holds, per class, the exemptions that take an
 // exported identifier out of the measure by a decision rather than by what its

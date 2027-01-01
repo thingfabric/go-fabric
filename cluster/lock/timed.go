@@ -67,6 +67,9 @@ func (s *DoorLockServer) passTimed(ctx context.Context) {
 // host that closes the server from inside its port is not waited for.
 type operationKey struct{}
 
+// ModuleRequestKey marks the key for hostcall.Enter.
+func (operationKey) ModuleRequestKey() {}
+
 func (s *DoorLockServer) operation(ctx context.Context) context.Context {
 	return context.WithValue(ctx, operationKey{}, s)
 }
