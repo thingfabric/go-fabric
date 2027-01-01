@@ -27,7 +27,7 @@
 AGENTS.md	fbbad5ba53ab	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	510c6d99e7e8	0
+CHANGELOG.md	a70d066910a4	0
 CLA.md	1b9d6c99dcb0	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	c4ad7baa1675	0
@@ -437,8 +437,8 @@ bridge/invoke_snapshot_declarer_test.go	0226ac2aaeb7	0
 bridge/invoke_wildcard_commit_test.go	31d255957bde	0
 bridge/is1_write_bound_parity_matterjs_test.go	5f9162c100cc	0
 bridge/kept_source_replaced_test.go	24038240c3d1	0
-bridge/kept_state.go	726494ac9738	0
-bridge/kept_state_internal_test.go	8444e71869f7	0
+bridge/kept_state.go	3dc2e691405c	0
+bridge/kept_state_internal_test.go	bf65c5a4ef58	0
 bridge/kernel_socket_test.go	2ae36335e41f	0
 bridge/keyset_write_null_start_test.go	846cfe3810bc	0
 bridge/levelcontrol_set_attributes_version_test.go	2abd69ac846c	0
@@ -607,7 +607,7 @@ bridge/securechannel_pase_failure_counting_test.go	097ac226da5c	0
 bridge/securechannel_pase_wrongpasscode_test.go	5072dc656c82	0
 bridge/securechannel_router.go	5882eb996047	0
 bridge/securechannel_test.go	1fcb056d2b58	0
-bridge/served_devices.go	344b8a7d7375	0
+bridge/served_devices.go	9f96332cde97	0
 bridge/server_notifier_test.go	2875e6d34888	0
 bridge/session_activity_test.go	086aa32d96fe	0
 bridge/session_close.go	5883828cee49	0
@@ -1750,9 +1750,9 @@ cluster/energy/commoditytariff.go	0b9d5a2677f1	0
 cluster/energy/commoditytariff_parity_matterjs_test.go	3b16ab1b233d	0
 cluster/energy/commoditytariff_time_test.go	f3a8b11ee489	0
 cluster/energy/commoditytariff_typed.go	78c803e5c315	0
-cluster/energy/devicemanagement.go	0c714926a6a2	0
-cluster/energy/devicemanagement_kept.go	1b5f574dfd1d	0
-cluster/energy/devicemanagement_kept_test.go	c96afe53385c	0
+cluster/energy/devicemanagement.go	64e09fc8b816	0
+cluster/energy/devicemanagement_kept.go	32b9607d71f9	0
+cluster/energy/devicemanagement_kept_test.go	a6614fff22ae	0
 cluster/energy/devicemanagement_lock_test.go	5612638e2266	0
 cluster/energy/devicemanagement_range_test.go	d0200c45e778	0
 cluster/energy/devicemanagement_test.go	74fbf95aa879	0
@@ -1765,10 +1765,10 @@ cluster/energy/evse.go	837000b802c7	0
 cluster/energy/evse_dem_parity_matterjs_test.go	1dc2183601ab	0
 cluster/energy/evse_dem_paths_test.go	5fd1924de9eb	0
 cluster/energy/evse_fault_chip_test.go	466a84a5f24c	0
-cluster/energy/evse_kept.go	a2a59ba83c7e	0
+cluster/energy/evse_kept.go	bdb7cda91400	0
 cluster/energy/evse_panic_test.go	1037d5d63825	0
 cluster/energy/evse_quiesce_test.go	2e6bcc6cd123	0
-cluster/energy/evse_start_chip_test.go	e0028cdd5ee7	0
+cluster/energy/evse_start_chip_test.go	ff1be030763c	0
 cluster/energy/evse_test.go	e7ad7a3291e2	0
 cluster/energy/evse_typed.go	09e945ff78db	0
 cluster/energy/evse_typed_test.go	7f78e5129361	0
@@ -1779,7 +1779,7 @@ cluster/energy/hostset.go	6230e113d918	0
 cluster/energy/incommand.go	5a001dca987e	0
 cluster/energy/incommand_test.go	a40456140af5	0
 cluster/energy/kept.go	c9ed717aa5ea	0
-cluster/energy/kept_test.go	59d2c476ec19	0
+cluster/energy/kept_test.go	985b268aa68b	0
 cluster/energy/mattertime.go	b9d1981384e7	0
 cluster/energy/mattertime_internal_test.go	b7f2655027e7	0
 cluster/energy/meter.go	3d01afdfdee2	0
@@ -1942,7 +1942,7 @@ cluster/light/origin_test.go	8c3d3c85c4f6	0
 cluster/light/replace_settle_test.go	febaab965246	0
 cluster/light/set_one_commit_test.go	9fa0d0c2e72f	0
 cluster/light/version_required_test.go	8de2c5a69740	0
-cluster/lock/attempts.go	a22fe6e038c7	0
+cluster/lock/attempts.go	d649b15812e2	0
 cluster/lock/attempts_test.go	c974f31d391e	0
 cluster/lock/auth.go	f8e81cd867e4	0
 cluster/lock/credentials.go	603648059e28	0
@@ -1961,7 +1961,7 @@ cluster/lock/doorlock_pending_save_test.go	e9152128556d	0
 cluster/lock/doorlock_record_source_parity_test.go	7dd5bd40e9a1	0
 cluster/lock/doorlock_renew_records_test.go	c50c9bccd58d	0
 cluster/lock/doorlock_save_failure_test.go	3e701743d222	0
-cluster/lock/doorlock_server.go	5aa5f4d219a9	0
+cluster/lock/doorlock_server.go	610d42ef123b	0
 cluster/lock/doorlock_server_events_test.go	0c2fb6f14529	0
 cluster/lock/doorlock_source_operations_test.go	a63bc3322077	0
 cluster/lock/doorlock_spec_parity_matterjs_test.go	0d3347663387	0
@@ -1992,7 +1992,7 @@ cluster/lock/request_gate_test.go	1d5fd4343d71	0
 cluster/lock/schedules.go	279aaab17b0c	0
 cluster/lock/schedules_table_test.go	aac5a9d8c66f	0
 cluster/lock/store_check_test.go	774b5e8e74c1	0
-cluster/lock/timed.go	9555f8be4943	0
+cluster/lock/timed.go	849ed6fed47b	0
 cluster/lock/timed_test.go	48a9a3176d0e	0
 cluster/lock/users.go	dc761b0a3cd0	0
 cluster/lock/version_required_test.go	89f9b68cf50f	0
@@ -2341,7 +2341,7 @@ cluster/spec/descriptor/definition_gen_test.go	89ca6eb68628	0
 cluster/spec/descriptor/server_gen.go	984f3c170bb9	0
 cluster/spec/deviceenergymanagement/definition_gen.go	c77c9731484c	0
 cluster/spec/deviceenergymanagement/definition_gen_test.go	3f0fb5a7daac	0
-cluster/spec/deviceenergymanagement/server_gen.go	bf49d0d0b1e9	0
+cluster/spec/deviceenergymanagement/server_gen.go	e41c4b5c9b54	0
 cluster/spec/deviceenergymanagementmode/definition_gen.go	a32d421cba79	0
 cluster/spec/deviceenergymanagementmode/definition_gen_test.go	a06111e8cc4e	0
 cluster/spec/deviceenergymanagementmode/server_gen.go	b56cd70cfe15	0
@@ -3018,7 +3018,7 @@ contract/fabric.go	5ad433ccda21	0
 contract/fabric_scope.go	4f220d6dca44	0
 contract/faults.go	b50ade92512a	0
 contract/identify.go	b85579e0e5f2	0
-contract/kept_state.go	37a402a34657	0
+contract/kept_state.go	6ec067e08a14	0
 contract/keystore.go	a8b58a491c7f	0
 contract/matter.go	e0eefd1d8191	0
 contract/measurement_kind_test.go	a59dfd62bb2d	0
@@ -4273,14 +4273,14 @@ docs/guides/first-boot-without-network.md	bbbe600ad7f7	0
 docs/guides/host-view.md	5e0fb871f8aa	0
 docs/guides/icd.md	d08795d5e1e1	0
 docs/guides/joint-fabric.md	89e7c89af813	0
-docs/guides/limits.md	c236e3eb1064	0
+docs/guides/limits.md	8d68f89da8f3	0
 docs/guides/linking.md	766d29c6808d	0
-docs/guides/migrating-to-the-facade.md	54b38f01e9f9	0
+docs/guides/migrating-to-the-facade.md	ecca847a8b26	0
 docs/guides/network-infrastructure.md	7ac110cf16ba	0
 docs/guides/observability.md	c27662d8a362	0
 docs/guides/operations.md	58c99f0c5f4f	0
-docs/guides/persistence.md	ecf072a177ef	0
-docs/guides/ports.md	a7a5d441d6d2	0
+docs/guides/persistence.md	39a2ed45785d	0
+docs/guides/ports.md	8a2c700a61d0	0
 docs/guides/sensing.md	11d191694154	0
 docs/guides/testing-in-process.md	8c55e90e8e8b	0
 docs/guides/thermostat.md	d7d277c40981	0
@@ -4294,7 +4294,7 @@ docs/reference/custom-clusters.md	bce0114655f8	0
 docs/reference/device-types.md	4ae9a1751978	0
 docs/reference/glossary.md	500a73edd42a	0
 docs/reference/provenance.md	85f2f44a792e	0
-docs/reference/software-map.md	88141e3fe7ef	0
+docs/reference/software-map.md	70c7c2c240c1	0
 docs/reference/spec-levels.md	1e1a81e8fba4	0
 docs/requirements.in	823d3abbe65a	0
 docs/roadmap.md	e75b9059a1b2	0
@@ -5845,7 +5845,7 @@ node/window_generation_test.go	fc363a5640da	0
 node/window_on_demand_test.go	b2e1b8448d49	0
 node/window_salt_internal_test.go	7316aaea00fd	0
 node/wiring_internal_test.go	c2e3c72ecfff	0
-notes/parity/by_design.md	92ac14e5d066	0
+notes/parity/by_design.md	0fd81b16f4c4	0
 notes/parity/controller_profiles.md	d3e730b6952b	0
 notes/parity/matter/README.md	81a9e082d2d0	0
 notes/parity/matter/dnssd-query-packets.ts	85a62a76c5d9	0
@@ -6034,7 +6034,7 @@ script/clustergen/base_types_test.go	0b5ab2703ebb	0
 script/clustergen/bound_runtime_test.go	6534c2853c19	0
 script/clustergen/clusters.go	d3aa619adf63	0
 script/clustergen/compile_test.go	741d49d6b280	0
-script/clustergen/ctx_rule_test.go	4b333dce48de	0
+script/clustergen/ctx_rule_test.go	09a7ec02954e	0
 script/clustergen/custom.go	90b69b25ec40	0
 script/clustergen/custom_test.go	504ffb0169cf	0
 script/clustergen/declare.go	2639613d73ba	0
@@ -6043,7 +6043,7 @@ script/clustergen/format.go	4cd7716064df	0
 script/clustergen/gen.go	1d0867f0770e	0
 script/clustergen/gen_errors_test.go	3d4803160f77	0
 script/clustergen/gen_test.go	0169ecedc5dd	0
-script/clustergen/hosts.go	e9df466cf831	0
+script/clustergen/hosts.go	ffa0cfdd8297	0
 script/clustergen/hosts_jointfabric.go	8b641fe0ed02	0
 script/clustergen/hull.go	679e0e3e372e	0
 script/clustergen/identifier_types_test.go	a08190fe6854	0
@@ -6130,7 +6130,7 @@ script/fixtures/merge.go	0034c56e8e93	0
 script/generate-level.sh	f9a9b85a5f5d	0
 script/generate_matter_schema.go	9324a2b3b7fe	0
 script/headercheck/carried.tsv	b6d9b8512037	0
-script/headercheck/chip.tsv	85e307e7a33e	0
+script/headercheck/chip.tsv	c07b0a8c04b7	0
 script/headercheck/compared.go	0cb8811d6193	0
 script/headercheck/compared_sources_test.go	0f2f1836080f	0
 script/headercheck/compared_test.go	320171efe0ba	0
@@ -6164,7 +6164,7 @@ script/headercheck/ledger.go	097f72cac0f9	0
 script/headercheck/ledger_test.go	6a74c1b958e7	0
 script/headercheck/licences.tsv	17e5099abc3e	0
 script/headercheck/lists.go	17de0f5eea9e	0
-script/headercheck/lists.tsv	0d8041257d05	0
+script/headercheck/lists.tsv	d72c97410658	0
 script/headercheck/lists_test.go	5a4ec745daa3	0
 script/headercheck/main.go	8fdff53798bf	0
 script/headercheck/overlap.go	9586efa124ff	0
@@ -6652,8 +6652,8 @@ store/ota.go	c08c43974506	0
 store/ota_test.go	4dc5bd0f8f0b	0
 store/port.go	4005f1733169	0
 store/restore.go	b62cdda794af	0
-store/restore_counters.go	a1398a7c6cf5	0
-store/restore_counters_test.go	517515b5c3c5	0
+store/restore_counters.go	4512930b9b41	0
+store/restore_counters_test.go	e044e8b22a54	0
 store/restore_internal_test.go	8aa9456ee847	0
 store/resumption.go	95f77c58f80b	0
 store/resumption_test.go	283f833d7cc5	0

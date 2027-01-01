@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 14380,
+  "entry_points": 14382,
   "initializers": 470,
   "entry_packages": [
     ".",
@@ -379,14 +379,20 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 31673,
+    "total_exported": 31675,
     "reachable": 23762,
-    "whitelisted": 7895,
-    "unreachable": 16
+    "whitelisted": 7896,
+    "unreachable": 17
   },
   "by_package": [
     {
       "package": "cluster/jointfabric",
+      "unreachable_funcs": 3,
+      "unreachable_types": 0,
+      "unreachable_other": 0
+    },
+    {
+      "package": "icd",
       "unreachable_funcs": 3,
       "unreachable_types": 0,
       "unreachable_other": 0
@@ -399,12 +405,6 @@
     },
     {
       "package": "bdx",
-      "unreachable_funcs": 2,
-      "unreachable_types": 0,
-      "unreachable_other": 0
-    },
-    {
-      "package": "icd",
       "unreachable_funcs": 2,
       "unreachable_types": 0,
       "unreachable_other": 0
@@ -508,6 +508,13 @@
       "identifier": "ICDClient.OnAvailableChanged",
       "file": "controller/client/icd.go",
       "line": 443,
+      "kind": "method"
+    },
+    {
+      "package": "icd",
+      "identifier": "ModeState.Close",
+      "file": "icd/mode.go",
+      "line": 125,
       "kind": "method"
     },
     {
@@ -9828,6 +9835,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/stop_shutdown_flush_test.go",
       "line": 30
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestStopForgetsWhatANumberFinds",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/kept_state_internal_test.go",
+      "line": 194
     },
     {
       "package": "bridge",
