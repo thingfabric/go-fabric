@@ -225,7 +225,9 @@
 //     records) — silent. Together they re-establish the former
 //     subscriptions under their old ids: the bridge resolves each
 //     controller's operational instance, opens CASE to it as the
-//     initiator, and re-sends the priming report. A skipped piece drops
+//     initiator, and re-sends the priming report. A controller that is not
+//     reached is tried again after growing pauses, and so is one that left
+//     a running subscription's reports unanswered. A skipped piece drops
 //     every former subscription; the controllers then recover through
 //     their liveness timeout, as without a store. The bridge's own
 //     initiator serves this re-establishment (docs/adr/0008) alone; a

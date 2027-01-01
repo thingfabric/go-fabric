@@ -27,39 +27,13 @@ type peerKey struct {
 	nodeID      datatype.NodeID
 }
 
-// peerBlockList is matter.js reestablishFormerSubscriptions' `peerStopList`:
-// peers whose former subscriptions must not be (further) re-established —
-// because the peer already began a normal subscribe, or because reaching
-// it failed.
-type peerBlockList struct {
-	// mu guards peers.
-	mu    sync.Mutex
-	peers map[peerKey]struct{}
-}
-
-func (l *peerBlockList) add(k peerKey) {
-	l.mu.Lock()
-	l.peers[k] = struct{}{}
-	l.mu.Unlock()
-}
-
-func (l *peerBlockList) has(k peerKey) bool {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	_, ok := l.peers[k]
-	return ok
-}
-
 // noteSubscriptionEstablishmentStarted is the Go form of matter.js
 // InteractionServer.subscriptionEstablishmentStarted: a normal subscribe
-// from the peer has begun, so a re-establishment still running leaves the
-// peer alone.
+// from the peer has begun, so its former subscriptions are left alone — the
+// attempt that runs for them and every later one.
 func (b *Bridge) noteSubscriptionEstablishmentStarted(fabricIndex datatype.FabricIndex, nodeID datatype.NodeID) {
-	b.resumption.mu.Lock()
-	block := b.resumption.block
-	b.resumption.mu.Unlock()
-	if block != nil && nodeID != 0 {
-		block.add(peerKey{fabricIndex: fabricIndex, nodeID: nodeID})
+	if nodeID != 0 {
+		b.resumption.former.peerSubscribes(peerKey{fabricIndex: fabricIndex, nodeID: nodeID})
 	}
 }
 
@@ -76,8 +50,9 @@ type ReestablishResult struct {
 // be reached; the remaining subscriptions of the peer are not attempted.
 var errPeerGone = errors.New("bridge: peer unreachable while re-establishing")
 
-// ReestablishFormerSubscriptions re-establishes the subscriptions of the
-// previous run, loaded at [Bridge.Start], towards the controllers that
+// ReestablishFormerSubscriptions re-establishes the former subscriptions —
+// those of the previous run, loaded at [Bridge.Start], and those this run gave
+// up because the peer did not answer — towards the controllers that
 // held them. For each peer it obtains a CASE session — opening one as the
 // initiator, within [subscription.ReestablishTimeout] — then re-creates
 // each subscription under its old id and sends its priming report on a
@@ -87,52 +62,36 @@ var errPeerGone = errors.New("bridge: peer unreachable while re-establishing")
 // Mirrors matter.js SubscriptionsServer.reestablishFormerSubscriptions
 // (packages/node/src/behavior/system/subscriptions/SubscriptionsServer.ts):
 // peers are handled in parallel, a peer that begins a normal subscribe
-// meanwhile is skipped, a peer that cannot be reached is skipped
-// entirely, a peer's subscriptions are tried newest first and its loop
-// stops at a transport failure or an InvalidSubscription answer; the
-// store is put back into creation order afterwards. A subscription that does not come back is
-// not recorded again — it is dropped. The former set is consumed: a
-// second call does nothing.
+// meanwhile is skipped, a peer's subscriptions are tried newest first and its
+// loop stops at a transport failure or an InvalidSubscription answer; the
+// store is put back into creation order afterwards.
+//
+// Unlike there, a peer that is not reached keeps its former subscriptions, in
+// this run and in the store, and the bridge tries again by itself after growing
+// pauses ([formerRetryPause]), as chip does. It stops when the peer
+// subscribes anew, when its fabric is removed, when the peer does not know the
+// subscription, after the last attempt and with [Bridge.Stop], which leaves them
+// to the next run. Without an initiator or a resolver there is no way to a peer
+// and nothing is kept.
 //
 // A host calls it once its CASE identities are loaded and before it
 // announces its operational records; matter.js runs it in
-// CommissioningServer before enterOperationalMode. Nothing here fails the
-// bridge; every failure costs only that peer's re-establishment.
+// CommissioningServer before enterOperationalMode. A later call makes the next
+// attempt at once. Nothing here fails the bridge.
 func (b *Bridge) ReestablishFormerSubscriptions(ctx context.Context) ReestablishResult {
-	b.resumption.mu.Lock()
-	if b.resumption.disabled {
-		b.resumption.mu.Unlock()
+	if _, enabled := b.resumption.persistence(); !enabled {
 		return ReestablishResult{}
 	}
-	former := b.resumption.former
-	b.resumption.former = nil
-	if len(former) == 0 {
-		b.resumption.mu.Unlock()
-		b.logger.DebugContext(ctx, "matter.subscription.reestablish.none")
-		return ReestablishResult{}
-	}
-	block := &peerBlockList{peers: make(map[peerKey]struct{})}
-	b.resumption.block = block
-	b.resumption.mu.Unlock()
-	defer func() {
-		b.resumption.mu.Lock()
-		if b.resumption.block == block {
-			b.resumption.block = nil
-		}
-		b.resumption.mu.Unlock()
-	}()
+	return b.reestablishPeers(ctx, b.resumption.former.claimAll())
+}
 
-	// Group by peer, keeping each peer's persisted order.
-	var order []peerKey
-	byPeer := make(map[peerKey][]subscription.PeerSubscription)
-	for _, rec := range former {
-		k := peerKey{fabricIndex: rec.FabricIndex, nodeID: rec.PeerNodeID}
-		if _, seen := byPeer[k]; !seen {
-			order = append(order, k)
-		}
-		byPeer[k] = append(byPeer[k], rec)
+// reestablishPeers makes one attempt for each of peers, which the caller claimed.
+func (b *Bridge) reestablishPeers(ctx context.Context, peers []*formerPeer) ReestablishResult {
+	former := 0
+	for _, p := range peers {
+		former += len(b.resumption.former.records(p))
 	}
-
+	order := b.creationOrder(peers)
 	var (
 		// mu guards done, which the per-peer goroutines append their
 		// re-established ids to.
@@ -140,17 +99,24 @@ func (b *Bridge) ReestablishFormerSubscriptions(ctx context.Context) Reestablish
 		done []uint32
 		wg   sync.WaitGroup
 	)
-	for _, k := range order {
+	for _, p := range peers {
 		wg.Go(func() {
 			var ids []uint32
-			b.contain("subscription_reestablish", func() { ids = b.reestablishPeer(ctx, k, byPeer[k], block) })
+			var failure error
+			b.contain("subscription_reestablish", func() { ids, failure = b.reestablishPeer(ctx, p) })
+			b.endAttempt(ctx, p, failure)
 			mu.Lock()
 			done = append(done, ids...)
 			mu.Unlock()
 		})
 	}
 	wg.Wait()
-	b.restoreCreationOrder(ctx, former)
+	if former == 0 {
+		b.logger.DebugContext(ctx, "matter.subscription.reestablish.none")
+		return ReestablishResult{}
+	}
+	b.restoreCreationOrder(ctx, order)
+	b.forgetGoneRows(ctx)
 
 	idStrs := make([]string, 0, len(done))
 	for _, id := range done {
@@ -158,27 +124,54 @@ func (b *Bridge) ReestablishFormerSubscriptions(ctx context.Context) Reestablish
 	}
 	b.logger.InfoContext(ctx, "matter.subscription.reestablished",
 		slog.Int("reestablished", len(done)),
-		slog.Int("former", len(former)),
+		slog.Int("former", former),
 		slog.String("ids", strings.Join(idStrs, ",")))
-	return ReestablishResult{Former: len(former), Reestablished: done}
+	return ReestablishResult{Former: former, Reestablished: done}
 }
 
-// reestablishPeer runs one peer's share of ReestablishFormerSubscriptions.
-func (b *Bridge) reestablishPeer(ctx context.Context, k peerKey, recs []subscription.PeerSubscription, block *peerBlockList) []uint32 {
-	if block.has(k) {
+// endAttempt ends an attempt for p that failed with failure, nil when the peer was
+// reached, and begins the pause before the next one.
+func (b *Bridge) endAttempt(ctx context.Context, p *formerPeer, failure error) {
+	attrs := []any{
+		slog.Int("fabric_index", int(p.key.fabricIndex)), slog.Uint64("node_id", uint64(p.key.nodeID)),
+		slog.Any("err", failure),
+	}
+	if gaveUp := b.resumption.former.finish(p); len(gaveUp) > 0 {
+		b.logger.InfoContext(ctx, "matter.subscription.reestablish.gave_up",
+			append(attrs, slog.Int("count", len(gaveUp)), slog.Int("max_attempts", formerRetryLimit))...)
+		return
+	}
+	pause, retries, ok := b.armFormer(p)
+	if !ok {
+		return
+	}
+	// The first failure is the news; its repeats are not.
+	level := slog.LevelDebug
+	if retries == 0 {
+		level = slog.LevelInfo
+	}
+	b.logger.Log(ctx, level, "matter.subscription.reestablish.retry",
+		append(attrs, slog.Int("attempt", retries), slog.Duration("retry_in", pause))...)
+}
+
+// reestablishPeer runs one attempt for p and returns what runs again, and why the
+// peer was not reached when it was not.
+func (b *Bridge) reestablishPeer(ctx context.Context, p *formerPeer) ([]uint32, error) {
+	f := &b.resumption.former
+	recs := f.records(p)
+	if len(recs) == 0 {
 		b.logger.DebugContext(ctx, "matter.subscription.reestablish.skip_peer",
-			slog.Int("fabric_index", int(k.fabricIndex)), slog.Uint64("node_id", uint64(k.nodeID)))
-		return nil
+			slog.Int("fabric_index", int(p.key.fabricIndex)), slog.Uint64("node_id", uint64(p.key.nodeID)))
+		return nil, nil
 	}
 	connCtx, cancel := clock.WithTimeout(ctx, b.clk(), subscription.ReestablishTimeout)
-	link, err := b.connectPeer(connCtx, k.fabricIndex, k.nodeID)
+	link, err := b.formerPeerLink(connCtx, p)
 	cancel()
+	if errors.Is(err, ErrCaseInitiatorMissing) || errors.Is(err, ErrOperationalResolverMissing) {
+		f.drop(p, func(uint32) bool { return true })
+	}
 	if err != nil {
-		block.add(k)
-		b.logger.DebugContext(ctx, "matter.subscription.reestablish.connect_failed",
-			slog.Int("fabric_index", int(k.fabricIndex)), slog.Uint64("node_id", uint64(k.nodeID)),
-			slog.Any("err", err))
-		return nil
+		return nil, err
 	}
 
 	var ok []uint32
@@ -188,16 +181,12 @@ func (b *Bridge) reestablishPeer(ctx context.Context, k peerKey, recs []subscrip
 	// SubscriptionsServer.ts:323-325 at 2fc8945be
 	// (`peerSubscriptions.reverse()`);
 	for _, rec := range slices.Backward(recs) {
-		if block.has(k) {
-			b.logger.DebugContext(ctx, "matter.subscription.reestablish.skip",
-				slog.Int("subscription_id", int(rec.SubscriptionID)))
-			continue
-		}
 		// A stopped bridge sends no first chunk of another record: the
 		// re-establishment lives as long as the bridge (its handler
-		// context, which Stop cancels), not as long as ctx.
-		if b.handlerContext().Err() != nil {
-			return ok
+		// context, which Stop cancels), not as long as ctx. A peer that
+		// subscribed meanwhile, or whose fabric went, has none left.
+		if b.handlerContext().Err() != nil || len(f.records(p)) == 0 {
+			return ok, nil
 		}
 		err := b.establishFormerSubscription(ctx, rec, link)
 		if err == nil {
@@ -206,25 +195,24 @@ func (b *Bridge) reestablishPeer(ctx context.Context, k peerKey, recs []subscrip
 		}
 		b.logger.DebugContext(ctx, "matter.subscription.reestablish.failed",
 			slog.Int("subscription_id", int(rec.SubscriptionID)),
-			slog.Uint64("node_id", uint64(k.nodeID)),
+			slog.Uint64("node_id", uint64(p.key.nodeID)),
 			slog.Any("err", err))
 		var rejected *chunkStatusError
 		switch {
-		case errors.Is(err, errPeerGone):
-			// Nobody else ends the peer here (a report given up closes no
-			// session), and each further record would wait its
-			// retransmissions out.
-			return ok
-		case errors.Is(err, errChunkWaitAborted):
-			// The bridge stopped while a chunk's answer was awaited.
-			return ok
+		case errors.Is(err, errPeerGone), errors.Is(err, errChunkWaitAborted):
+			// The peer did not answer, or the bridge stopped while an answer
+			// was awaited. Each further record would wait its retransmissions
+			// out; this one and they stay former.
+			return ok, err
 		case errors.As(err, &rejected) && rejected.status == contract.StatusInvalidSubscription:
 			// The peer refused this one as unknown: its older ones are not
 			// tried.
-			return ok
+			f.drop(p, func(uint32) bool { return true })
+			return ok, nil
 		}
+		f.drop(p, func(id uint32) bool { return id == rec.SubscriptionID })
 	}
-	return ok
+	return ok, nil
 }
 
 // chunkStatusError is a priming-report chunk the peer answered with an
@@ -288,13 +276,13 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 	}
 	b.recordSubscriptionsActive(ctx, m)
 	if sub.IsClosed() {
-		return fmt.Errorf("bridge: former subscription %d closed while it was re-established", sub.ID)
+		return fmt.Errorf("%w: former subscription %d closed meanwhile", errPeerGone, sub.ID)
 	}
 
 	subject, ok := b.reportSubject(target)
 	if !ok {
 		_ = m.Release(sub.ID)
-		return fmt.Errorf("bridge: the session of former subscription %d ended while it was re-established", sub.ID)
+		return fmt.Errorf("%w: the session of former subscription %d ended meanwhile", errPeerGone, sub.ID)
 	}
 	// The read lives as long as the bridge, the session and the
 	// subscription, not as long as ctx ([Bridge.sendPrimingReport]).
@@ -344,6 +332,8 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 	if latest, ok := latestEventNumber(report.EventReports); ok {
 		sub.PrimedEvents(latest)
 	}
+	// Before its reports begin: they may make it a former one again.
+	b.resumption.former.forget(sub.ID)
 	b.activateSubscription(sub, b.clk().Now())
 	b.signalSubscriptionEstablished(sub.ID, rec.MaxIntervalCeiling, "reestablished")
 	b.logger.InfoContext(ctx, "matter.subscription.reestablished_one",

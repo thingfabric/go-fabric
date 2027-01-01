@@ -69,14 +69,6 @@ func (s *savedOrderStore) LoadServerSubscriptions(context.Context) ([][]byte, er
 	return out, nil
 }
 
-func (s *savedOrderStore) ClearServerSubscriptions(context.Context) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.order = nil
-	clear(s.rows)
-	return nil
-}
-
 func (s *savedOrderStore) saved() []uint32 {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -71,6 +71,8 @@ pseudo-version of `main`.
 - **Breaking:** `bridge`: `Status` has the method `NetworkErr`. A host that hands `StartHealthProbe` a status of its own returns nil there, or what keeps controllers from reaching it.
 - `bridge`: `Config.OpenListener` and `node`: `Network.OpenListener` are called again when the socket they opened failed for good. An opener that cannot open a second one returns an error; the node stays unhealthy then, as it is.
 - `transport/udp`: `Listener.JoinGroup` of a group the socket is a member of joins it on the interfaces that came up since, and `Listener.RejoinGroups` does so for every group.
+- `bridge`: `SubscriptionStore` no longer has the method `ClearServerSubscriptions`, which the bridge does not call any more. An implementation needs no change.
+- `bridge`: `Bridge.ReestablishFormerSubscriptions` may be called again: it makes the next attempt for the controllers not reached so far at once.
 - `cluster/core`: `ScenesManagement.State` returns the scene table a server was built over.
 
 ### Fixed
@@ -79,6 +81,8 @@ pseudo-version of `main`.
 - A button pressed while the device set changed could be reported twice. One press is one sequence of events.
 - A node whose operational UDP socket failed for good stayed deaf until a restart while `Node.Health` said that it was healthy. The socket is opened again on its port, after one second and then after pauses that double up to a minute, and the node is unhealthy meanwhile (`bridge.Bridge.NetworkErr`, `bridge.ErrUDPReceiveStopped`). A DNS-SD advertiser that gave up makes the node unhealthy too.
 - A node received group messages only on the network interfaces that were up when the group was joined: one that came up later, or went and came back, stayed deaf to every group until a restart. The interfaces are compared every 60 seconds while a group has members, and the groups are joined on the new ones.
+- A subscription a node gave up after three unanswered reports was gone for good: after an outage of about a minute the controller could show old values for up to an hour. The node tries to re-establish it now, after five minutes, then after growing pauses up to six hours, twelve times at most, until the controller subscribes by itself, its fabric is removed or the node stops.
+- A restarted node deleted its stored subscriptions before it re-established them, and dropped those of a controller it did not reach within two seconds, with a debug line alone: after a power cut, or a crash at the start, each controller waited for its own timeout. They stay stored until they run again or are given up, an unreached controller is tried again as above, and the first failure and the giving up are logged at info level.
 
 ## [0.52.0] — 2026-12-31
 

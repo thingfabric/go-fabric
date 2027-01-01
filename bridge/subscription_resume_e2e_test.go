@@ -97,13 +97,6 @@ func (s *memSubscriptionStore) LoadServerSubscriptions(context.Context) ([][]byt
 	return out, nil
 }
 
-func (s *memSubscriptionStore) ClearServerSubscriptions(context.Context) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	clear(s.rows)
-	return nil
-}
-
 func (s *memSubscriptionStore) ids() []uint32 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -791,8 +784,8 @@ func runRestartEndToEnd(t *testing.T, withMRP bool) {
 	if n := formerSubscriptionCount(run2.br); n != 1 {
 		t.Fatalf("former subscriptions after Start = %d, want 1", n)
 	}
-	if got := st.ids(); len(got) != 0 {
-		t.Fatalf("Start must begin the run's record from empty, store holds %v", got)
+	if got := st.ids(); !slices.Equal(got, []uint32{subID}) {
+		t.Fatalf("the store holds %v before the re-establishment, want the former subscription still", got)
 	}
 
 	res := run2.br.ReestablishFormerSubscriptions(context.Background())
@@ -869,10 +862,10 @@ func TestSubscriptionResumption_InvalidSubscriptionDropsTheRecord(t *testing.T) 
 	})
 }
 
-// TestSubscriptionResumption_UnreachablePeerIsDropped: no initiator and no
+// TestSubscriptionResumption_WithoutAWayToThePeerIsDropped: no initiator and no
 // resolver costs the peer its former subscriptions, within the 2 s budget,
 // and nothing else.
-func TestSubscriptionResumption_UnreachablePeerIsDropped(t *testing.T) {
+func TestSubscriptionResumption_WithoutAWayToThePeerIsDropped(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		st := newMemSubscriptionStore()
 		rec := subscription.PeerSubscription{
@@ -900,16 +893,14 @@ func TestSubscriptionResumption_UnreachablePeerIsDropped(t *testing.T) {
 			t.Fatal("the former set must be consumed by the first call")
 		}
 		if got := st.ids(); len(got) != 0 {
-			t.Fatalf("an unreachable peer's subscription must not be recorded again: %v", got)
+			t.Fatalf("a subscription without a way to its peer is still recorded: %v", got)
 		}
 	})
 }
 
 // TestSubscriptionResumption_PeerThatSubscribesIsSkipped: a peer that
 // begins a normal subscribe while re-establishment runs is left alone
-// (matter.js subscriptionEstablishmentStarted block-list). Two halves: a
-// real SubscribeRequest lands the peer on the block list, and a blocked
-// peer is never dialled.
+// (matter.js subscriptionEstablishmentStarted block-list): it is never dialled.
 func TestSubscriptionResumption_PeerThatSubscribesIsSkipped(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		fab := newResumeFabric(t)
@@ -926,29 +917,18 @@ func TestSubscriptionResumption_PeerThatSubscribesIsSkipped(t *testing.T) {
 		})
 		ctrl.setBridge(dev.addr(t))
 
-		// Half 1: while a re-establishment is in flight, a normal subscribe
-		// from the peer blocks it.
-		block := &peerBlockList{peers: make(map[peerKey]struct{})}
-		dev.br.resumption.mu.Lock()
-		dev.br.resumption.block = block
-		dev.br.resumption.mu.Unlock()
-		_ = subscribeOverCASE(t, dev, ctrl)
-		peer := peerKey{fabricIndex: resumeFabricIndex, nodeID: datatype.NodeID(resumeCtrlNode)}
-		if !block.has(peer) {
-			t.Fatal("a SubscribeRequest from the peer did not block its re-establishment")
-		}
-
-		// Half 2: a blocked peer is skipped without being dialled.
-		recs := []subscription.PeerSubscription{{
+		// A normal subscribe from the peer ends what is former of it.
+		dev.br.resumption.former.load([]subscription.PeerSubscription{{
 			SubscriptionID: 0x77, FabricIndex: resumeFabricIndex, PeerNodeID: datatype.NodeID(resumeCtrlNode),
 			AttributeRequests: []im.ConcreteAttributePath{accessControlACLPath()}, MinIntervalFloor: 1, MaxIntervalCeiling: 60, MaxInterval: 60,
-		}}
-		if ids := dev.br.reestablishPeer(context.Background(), peer, recs, block); len(ids) != 0 {
-			t.Fatalf("blocked peer re-established %v", ids)
+		}})
+		_ = subscribeOverCASE(t, dev, ctrl)
+		if res := dev.br.ReestablishFormerSubscriptions(context.Background()); res.Former != 0 {
+			t.Fatalf("re-establishment after a SubscribeRequest from the peer = %+v, want none", res)
 		}
 		select {
 		case <-dialled:
-			t.Fatal("a blocked peer was dialled")
+			t.Fatal("a peer that subscribed by itself was dialled")
 		default:
 		}
 	})
@@ -1065,8 +1045,8 @@ func TestSubscriptionResumption_SilentPeerStopsThatPeersLoop(t *testing.T) {
 		}
 		_ = ctrl.nextReport(t, time.Second)
 		quietFor(t, ctrl.reports, 300*time.Millisecond, "second priming report sent after the peer went silent")
-		if dev.subs.Active() != 0 || len(st.ids()) != 0 {
-			t.Fatalf("active=%d stored=%v, want nothing", dev.subs.Active(), st.ids())
+		if dev.subs.Active() != 0 || !slices.Equal(st.ids(), []uint32{0x101, 0x102}) {
+			t.Fatalf("active=%d stored=%v, want none active and both stored for the next attempt", dev.subs.Active(), st.ids())
 		}
 	})
 }
@@ -1079,10 +1059,6 @@ func subscriptionPersistenceEnabled(b *Bridge) bool {
 	return !b.resumption.disabled
 }
 
-// formerSubscriptionCount reports how many subscriptions of the previous
-// run wait for [Bridge.ReestablishFormerSubscriptions].
-func formerSubscriptionCount(b *Bridge) int {
-	b.resumption.mu.Lock()
-	defer b.resumption.mu.Unlock()
-	return len(b.resumption.former)
-}
+// formerSubscriptionCount reports how many subscriptions wait to be
+// re-established.
+func formerSubscriptionCount(b *Bridge) int { return b.resumption.former.count() }

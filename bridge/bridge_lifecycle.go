@@ -581,6 +581,7 @@ func (b *Bridge) Stop(ctx context.Context) error {
 	// operational.Manager.CloseAllGraceful). What the subscriptions owe goes out before the
 	// sessions close.
 	b.beginSubscriptionShutdown()
+	b.resumption.former.stop()
 	b.flushSubscriptionsForShutdown(ctx)
 	// A revoked PASE session's deferred close ends here: the shutdown
 	// closes every session next, and no deferral timer outlives Stop.
@@ -672,6 +673,9 @@ func (b *Bridge) Stop(ctx context.Context) error {
 	// the serve context's cancel above ends it, and it is gone before the
 	// advertiser closes.
 	b.reannounces.Wait()
+	// An attempt for former subscriptions, which the cancel above ended, writes
+	// to the host's store.
+	b.resumption.former.tries.Wait()
 	b.rolloverCloses.Wait()
 	// A BDX responder (an OTA image transfer) runs under the handler
 	// context the cancel above ended; it is gone before Stop returns.

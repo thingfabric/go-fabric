@@ -277,12 +277,10 @@ func (b *Bridge) endSubscription(sub *subscription.Subscription, cause string, q
 }
 
 // close names the cause of an end the reports have taken already and closes the
-// subscription.
-func (s *reportState) close(sub *subscription.Subscription, cause string, failures int) {
+// subscription; false when the peer or the manager closed it at the same moment.
+func (s *reportState) close(sub *subscription.Subscription, cause string, failures int) (closed bool) {
 	s.b.signalSubscription(pairsignal.SubscriptionEnding, sub.ID, cause, failures)
-	if s.m != nil {
-		_ = s.m.Close(sub.ID) // ErrNotFound is fine: closed by the peer or the manager at the same moment
-	}
+	return s.m != nil && s.m.Close(sub.ID) == nil
 }
 
 // reportExchanges finds the subscription whose last report rides an exchange

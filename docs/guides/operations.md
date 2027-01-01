@@ -392,7 +392,7 @@ attribute key. The events that matter in operation:
 | `matter.opcreds.cmd_ok` | an OperationalCredentials command succeeded — AddNOC is the pairing landing, RemoveFabric a controller leaving |
 | `commissioning.no_fabric_loaded` (error) | the store holds fabrics none of which loaded: the node does not open itself for commissioning rather than invite a stranger onto a bridge its owners still administer |
 | `pase.*` | a pairing attempt's PASE handshake; repeated failures end in a lockout (below) |
-| `matter.subscription.reestablished`, `matter.subscription.reestablish.*` | after a restart, the node re-establishing the subscriptions it persisted |
+| `matter.subscription.reestablished`, `matter.subscription.reestablish.*` | after a restart, or after a controller left its reports unanswered, the node re-establishing the subscriptions it persisted; `reestablish.retry` has the pause until the next attempt, `reestablish.gave_up` says that there is none |
 
 A host that wants the pairing events as calls rather than lines sets
 `node.Config.Observers` (`OnFabricAdded`, `OnFabricRemoved`,

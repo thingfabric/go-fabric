@@ -84,11 +84,12 @@ func TestReestablishSkipsABlockedPeerW2B2b(t *testing.T) {
 	b := unstartedBridgeW2B2b(t)
 	p := &countingProviderW2B2b{}
 	withInitiatorW2B2b(b, p)
-	k := peerKey{fabricIndex: 1, nodeID: 0x10}
-	block := &peerBlockList{peers: map[peerKey]struct{}{k: {}}}
 	rec := subscription.PeerSubscription{SubscriptionID: 1, FabricIndex: 1, PeerNodeID: 0x10, MaxIntervalCeiling: 60}
-	if done := b.reestablishPeer(context.Background(), k, []subscription.PeerSubscription{rec}, block); len(done) != 0 {
-		t.Fatalf("re-established %v for a blocked peer", done)
+	b.resumption.former.load([]subscription.PeerSubscription{rec})
+	peers := b.resumption.former.claimAll()
+	b.noteSubscriptionEstablishmentStarted(1, 0x10)
+	if res := b.reestablishPeers(context.Background(), peers); len(res.Reestablished) != 0 {
+		t.Fatalf("re-established %v for a blocked peer", res.Reestablished)
 	}
 	if n := p.count(); n != 0 {
 		t.Fatalf("a blocked peer was contacted %d times", n)
@@ -100,13 +101,12 @@ func TestReestablishSkipsABlockedPeerW2B2b(t *testing.T) {
 // while its re-establishment connects.
 type blockingRegistryW2B2b struct {
 	fakeSessionRegistry
-	block *peerBlockList
-	k     peerKey
+	block func()
 	sid   datatype.SessionID
 }
 
 func (r *blockingRegistryW2B2b) SessionIDsForPeer(datatype.FabricIndex, datatype.NodeID) []datatype.SessionID {
-	r.block.add(r.k)
+	r.block()
 	return []datatype.SessionID{r.sid}
 }
 
@@ -140,9 +140,11 @@ func TestReestablishStopsAtABlockMidwayW2B2b(t *testing.T) {
 			}
 		})
 		attachPASETestPeer(t, b)
-		k := peerKey{fabricIndex: 1, nodeID: 0x10}
-		block := &peerBlockList{peers: map[peerKey]struct{}{}}
-		b.AttachSessionRegistry(&blockingRegistryW2B2b{block: block, k: k, sid: paseTestSessionID})
+		blocked := false
+		b.AttachSessionRegistry(&blockingRegistryW2B2b{block: func() {
+			blocked = true
+			b.noteSubscriptionEstablishmentStarted(1, 0x10)
+		}, sid: paseTestSessionID})
 		c := &refusingConnW2B2b{}
 		b.routes.storePeer(paseTestSessionID, &connRoute{conn: c})
 
@@ -150,10 +152,11 @@ func TestReestablishStopsAtABlockMidwayW2B2b(t *testing.T) {
 			SubscriptionID: 1, FabricIndex: 1, PeerNodeID: 0x10, MaxIntervalCeiling: 60, MaxInterval: 60,
 			AttributeRequests: []im.ConcreteAttributePath{{HasEndpoint: true, Endpoint: 0}},
 		}
-		if done := b.reestablishPeer(context.Background(), k, []subscription.PeerSubscription{rec}, block); len(done) != 0 {
-			t.Fatalf("re-established %v for a peer blocked midway", done)
+		b.resumption.former.load([]subscription.PeerSubscription{rec})
+		if res := b.ReestablishFormerSubscriptions(context.Background()); len(res.Reestablished) != 0 {
+			t.Fatalf("re-established %v for a peer blocked midway", res.Reestablished)
 		}
-		if !block.has(k) {
+		if !blocked {
 			t.Fatal("the registry fake did not block the peer: the test exercises nothing")
 		}
 		mu.Lock()

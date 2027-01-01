@@ -13,7 +13,6 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im/subscription"
 )
 
@@ -39,8 +38,6 @@ type SubscriptionStore interface {
 	DeleteServerSubscriptionsByFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error
 	// LoadServerSubscriptions returns every row's payload.
 	LoadServerSubscriptions(ctx context.Context) ([][]byte, error)
-	// ClearServerSubscriptions removes every row.
-	ClearServerSubscriptions(ctx context.Context) error
 }
 
 // noopSubscriptionStore is the default: nothing is persisted, nothing is
@@ -58,7 +55,6 @@ func (noopSubscriptionStore) DeleteServerSubscriptionsByFabric(context.Context, 
 func (noopSubscriptionStore) LoadServerSubscriptions(context.Context) ([][]byte, error) {
 	return nil, nil
 }
-func (noopSubscriptionStore) ClearServerSubscriptions(context.Context) error { return nil }
 
 // subscriptionStoreTimeout bounds each store call. The calls run on
 // subscribe / close paths that must not stall behind a wedged database.
@@ -73,16 +69,15 @@ type resumptionState struct {
 	// cross. It is taken before mu, which is never held across one: a
 	// Subscribe takes mu, and does not wait for a slow store.
 	storeMu sync.Mutex
-	// mu guards the other fields below but those of orderMu.
+	// former are the subscriptions to re-establish, with a lock of their own.
+	former formerSubscriptions
+	// mu guards store and disabled.
 	mu       sync.Mutex
 	store    SubscriptionStore
 	disabled bool
-	// former holds the subscriptions of the previous run, loaded at
-	// Start, until ReestablishFormerSubscriptions takes them.
-	former []subscription.PeerSubscription
 	// rows are the keys of the store's rows in the store's order, the
-	// least recently saved first, while rowsKnown: from a run that began
-	// on an emptied store every row is one this bridge saved, so the
+	// least recently saved first, while rowsKnown: from the load at Start on
+	// every change of the rows is this bridge's, so the
 	// per-save bound and the re-establishment's order check read these
 	// keys instead of loading and decoding every row. A store write that
 	// fails, or another store, makes them unknown until the next run; the
@@ -102,9 +97,6 @@ type resumptionState struct {
 	// holds. It is cleared in the hold of orderMu that finds the queue
 	// empty, so whoever sees it set may leave its subscription there.
 	writing bool
-
-	// block is non-nil while ReestablishFormerSubscriptions runs.
-	block *peerBlockList
 }
 
 // persistedRow is the key of one persisted subscription row.
@@ -175,16 +167,16 @@ func (b *Bridge) SetSubscriptionPersistence(enabled bool) {
 	defer b.resumption.mu.Unlock()
 	b.resumption.disabled = !enabled
 	if !enabled {
-		b.resumption.former = nil
+		b.resumption.former.load(nil)
 	}
 }
 
-// beginSubscriptionRun makes the stored subscriptions the former ones and
-// starts this run's record from empty. Mirrors matter.js
-// SubscriptionsServer.beginRun, which ServerNetworkRuntime calls each time
-// the network starts, before any subscription can be established. A former
-// subscription is therefore written back only once it is active again —
-// one that fails to re-establish is dropped, exactly as in matter.js.
+// beginSubscriptionRun makes the stored subscriptions the former ones. Mirrors
+// matter.js SubscriptionsServer.beginRun, which ServerNetworkRuntime calls each
+// time the network starts, before any subscription can be established. Unlike
+// there the rows stay until each one's fate is known: a crash before that, or a
+// peer that is not there yet, costs no subscription. A row that cannot be read
+// stays too, as it may be a later version's.
 //
 // base is the run's handler base ([Bridge.handlerBase]): the host's
 // values, no cancellation; the store calls are bounded by
@@ -192,7 +184,7 @@ func (b *Bridge) SetSubscriptionPersistence(enabled bool) {
 func (b *Bridge) beginSubscriptionRun(base context.Context) {
 	b.resumption.storeMu.Lock()
 	defer b.resumption.storeMu.Unlock()
-	b.resumption.setFormer(nil)
+	b.resumption.former.load(nil)
 	b.resumption.forgetRowsLocked()
 	st, enabled := b.resumption.persistence()
 	if !enabled {
@@ -200,38 +192,28 @@ func (b *Bridge) beginSubscriptionRun(base context.Context) {
 	}
 	ctx, cancel := clock.WithTimeout(base, b.clk(), subscriptionStoreTimeout)
 	defer cancel()
-	rows, err := st.LoadServerSubscriptions(ctx)
+	payloads, err := st.LoadServerSubscriptions(ctx)
 	if err != nil {
 		b.logger.WarnContext(ctx, "matter.subscription.persist.load", slog.Any("err", err))
 		return
 	}
 	var former []subscription.PeerSubscription
-	for _, row := range rows {
-		rec, err := subscription.UnmarshalPeerSubscription(row)
+	rows := make([]persistedRow, 0, len(payloads))
+	for _, payload := range payloads {
+		rec, err := subscription.UnmarshalPeerSubscription(payload)
 		if err != nil {
 			b.logger.WarnContext(ctx, "matter.subscription.persist.decode", slog.Any("err", err))
 			continue
 		}
 		former = append(former, rec)
+		rows = append(rows, persistedRow{subscriptionID: rec.SubscriptionID, fabricIndex: rec.FabricIndex, peerNodeID: rec.PeerNodeID})
 	}
-	b.resumption.setFormer(former)
-	if len(rows) > 0 {
-		if err := st.ClearServerSubscriptions(ctx); err != nil {
-			b.logger.WarnContext(ctx, "matter.subscription.persist.clear", slog.Any("err", err))
-			return
-		}
-	}
+	b.resumption.former.load(former)
 	// The noop store keeps nothing, so there is nothing to keep keys of.
-	_, noop := st.(noopSubscriptionStore)
-	b.resumption.rowsKnown = !noop
+	if _, noop := st.(noopSubscriptionStore); !noop {
+		b.resumption.rows, b.resumption.rowsKnown = rows, true
+	}
 	b.logger.DebugContext(ctx, "matter.subscription.persist.loaded", slog.Int("former", len(former)))
-}
-
-// setFormer sets the subscriptions of the previous run.
-func (r *resumptionState) setFormer(former []subscription.PeerSubscription) {
-	r.mu.Lock()
-	r.former = former
-	r.mu.Unlock()
 }
 
 // activateSubscription ends sub's priming — the engine reports from now
@@ -291,6 +273,7 @@ func (r *resumptionState) nextActivated() (uint32, bool) {
 // is done) but is bounded by subscriptionStoreTimeout.
 func (b *Bridge) persistSubscription(ctx context.Context) {
 	if m := b.subscriptionManagerLocked(); m != nil && b.resumption.startWriting() {
+		b.forgetGoneRows(ctx)
 		for b.persistNext(ctx, m) {
 		}
 	}
@@ -309,9 +292,7 @@ func (b *Bridge) persistNext(ctx context.Context, m *subscription.Manager) bool 
 }
 
 // persistOneLocked records the active subscription subID;
-// b.resumption.storeMu is held. The identity is the session's — fabric and peer node — not the
-// request header's, which carries no source node id on a secure session.
-// A subscription of a PASE session, or one whose fabric or subject is
+// b.resumption.storeMu is held. A subscription of a PASE session, or one whose fabric or subject is
 // unknown, is not recorded.
 func (b *Bridge) persistOneLocked(ctx context.Context, m *subscription.Manager, subID uint32) {
 	sub, err := m.Get(subID)
@@ -319,7 +300,7 @@ func (b *Bridge) persistOneLocked(ctx context.Context, m *subscription.Manager, 
 		return
 	}
 	target, live := reportStateOf(sub).live()
-	if !live || target.subject.IsPASE() || target.subject.Fabric == 0 || target.subject.Fabric == endpoint.FabricIndexUnresolvable || target.subject.NodeID == 0 {
+	if !live || !recordable(target) {
 		return
 	}
 	st, enabled := b.resumption.persistence()
@@ -332,9 +313,7 @@ func (b *Bridge) persistOneLocked(ctx context.Context, m *subscription.Manager, 
 	if _, err := m.Get(subID); err != nil {
 		return
 	}
-	rec := sub.PeerSubscription(target.subject.FabricFiltered)
-	rec.FabricIndex = target.subject.Fabric
-	rec.PeerNodeID = target.subject.NodeID
+	rec := peerRecordOf(sub, target)
 	payload, err := subscription.MarshalPeerSubscription(rec)
 	if err != nil {
 		b.logger.WarnContext(ctx, "matter.subscription.persist.encode", slog.Any("err", err))
@@ -381,15 +360,8 @@ func (b *Bridge) boundPersistedSubscriptionsLocked(ctx context.Context, m *subsc
 		return err == nil
 	}
 	drop := func(id uint32) bool {
-		if err := st.DeleteServerSubscription(ctx, id); err != nil {
-			b.logger.WarnContext(ctx, "matter.subscription.persist.delete",
-				slog.Int("subscription_id", int(id)),
-				slog.Any("err", err))
-			b.resumption.forgetRowsLocked()
-			return false
-		}
-		b.resumption.noteDeletedLocked(func(x persistedRow) bool { return x.subscriptionID == id })
-		return true
+		b.resumption.former.forget(id)
+		return b.deleteRowLocked(ctx, id)
 	}
 	var fabricRows []persistedRow
 	for _, other := range rows {
@@ -439,9 +411,30 @@ func (b *Bridge) persistedRowsLocked(ctx context.Context, st SubscriptionStore) 
 	return rows, true
 }
 
-// restoreCreationOrder puts the store's rows back into the order of
-// former — the creation order the previous run's store held — with the
-// subscriptions saved since this run began after them, in the order they
+// creationOrder are the ids of the recorded subscriptions in the order they were
+// created, for [Bridge.restoreCreationOrder]: the store's rows, or those of peers
+// while the rows are not known.
+func (b *Bridge) creationOrder(peers []*formerPeer) []uint32 {
+	b.resumption.storeMu.Lock()
+	defer b.resumption.storeMu.Unlock()
+	var ids []uint32
+	if b.resumption.rowsKnown {
+		for _, row := range b.resumption.rows {
+			ids = append(ids, row.subscriptionID)
+		}
+		return ids
+	}
+	for _, p := range peers {
+		for _, rec := range b.resumption.former.records(p) {
+			ids = append(ids, rec.SubscriptionID)
+		}
+	}
+	return ids
+}
+
+// restoreCreationOrder puts the store's rows back into order — the order they
+// had before subscriptions were re-established ([Bridge.creationOrder]) — with the
+// subscriptions saved since after them, in the order they
 // were saved. Re-establishment re-saves a peer's subscriptions newest
 // first, and the store orders by save time, so without it every restart
 // would reverse a peer's subscriptions and the next one's newest-first
@@ -455,16 +448,16 @@ func (b *Bridge) persistedRowsLocked(ctx context.Context, st SubscriptionStore) 
 // terminated hook take too: no row is saved or deleted between the load
 // and the re-saves, so a subscription terminated meanwhile is deleted
 // after them, not written back.
-func (b *Bridge) restoreCreationOrder(ctx context.Context, former []subscription.PeerSubscription) {
-	formerIndex := make(map[uint32]int, len(former))
-	for i, rec := range former {
-		formerIndex[rec.SubscriptionID] = i
+func (b *Bridge) restoreCreationOrder(ctx context.Context, order []uint32) {
+	index := make(map[uint32]int, len(order))
+	for i, id := range order {
+		index[id] = i
 	}
 	orderOf := func(subscriptionID uint32) int {
-		if i, ok := formerIndex[subscriptionID]; ok {
+		if i, ok := index[subscriptionID]; ok {
 			return i
 		}
-		return len(former)
+		return len(order)
 	}
 
 	// What another call is still recording belongs into the order too.
@@ -529,7 +522,8 @@ func (b *Bridge) restoreCreationOrder(ctx context.Context, former []subscription
 }
 
 // forgetPersistedSubscription drops the record of a terminated
-// subscription. Installed as the manager's terminated hook; mirrors
+// subscription, unless it is a former one from now on. Installed as the manager's
+// terminated hook; mirrors
 // matter.js SubscriptionsServer.#subscriptionCancelled, which removes the
 // entry only when `subscription.isTerminated`. The delete runs under the
 // run's values without its cancellation ([Bridge.runValues]): a
@@ -539,20 +533,9 @@ func (b *Bridge) forgetPersistedSubscription(subID uint32) {
 	life := b.runValues()
 	b.resumption.storeMu.Lock()
 	defer b.resumption.storeMu.Unlock()
-	st, enabled := b.resumption.persistence()
-	if !enabled {
-		return
+	if !b.resumption.former.holds(subID) {
+		b.deleteRowLocked(life, subID)
 	}
-	ctx, cancel := clock.WithTimeout(life, b.clk(), subscriptionStoreTimeout)
-	defer cancel()
-	if err := st.DeleteServerSubscription(ctx, subID); err != nil {
-		b.logger.WarnContext(ctx, "matter.subscription.persist.delete",
-			slog.Int("subscription_id", int(subID)),
-			slog.Any("err", err))
-		b.resumption.forgetRowsLocked()
-		return
-	}
-	b.resumption.noteDeletedLocked(func(x persistedRow) bool { return x.subscriptionID == subID })
 }
 
 // forgetFabricSubscriptions drops every record of a removed fabric, and
@@ -560,9 +543,7 @@ func (b *Bridge) forgetPersistedSubscription(subID uint32) {
 func (b *Bridge) forgetFabricSubscriptions(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	b.resumption.storeMu.Lock()
 	defer b.resumption.storeMu.Unlock()
-	b.resumption.mu.Lock()
-	b.resumption.former = slices.DeleteFunc(b.resumption.former, func(rec subscription.PeerSubscription) bool { return rec.FabricIndex == fabricIndex })
-	b.resumption.mu.Unlock()
+	b.resumption.former.forgetFabric(fabricIndex)
 	st, _ := b.resumption.persistence()
 	ctx, cancel := clock.WithTimeout(context.WithoutCancel(ctx), b.clk(), subscriptionStoreTimeout)
 	defer cancel()
