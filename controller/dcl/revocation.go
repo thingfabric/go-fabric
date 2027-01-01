@@ -523,7 +523,8 @@ func (c *revocationCache) supersededUnlisted(ctx context.Context, akid string, l
 	slices.SortFunc(candidates, func(a, b issued) int {
 		return cmp.Or(a.thisUpdate.Compare(b.thisUpdate), strings.Compare(a.url, b.url))
 	})
-	for _, old := range candidates {
+	for i := range candidates {
+		old := &candidates[i]
 		if len(gone) == excess {
 			break
 		}
@@ -536,20 +537,6 @@ func (c *revocationCache) supersededUnlisted(ctx context.Context, akid string, l
 			slog.String("message", fmt.Sprintf("%d stored CRLs of AKID %s are of points the ledger's answer does not show; no newer CRL holds what they revoke, so all stay", left, akid)))
 	}
 	return gone
-}
-
-// supersedes reports whether crl, of the same signer and the same scope as old, was
-// issued later and revokes all that old revokes.
-func (crl acceptedCRL) supersedes(old acceptedCRL) bool {
-	if !crl.thisUpdate.After(old.thisUpdate) {
-		return false
-	}
-	for serial := range old.entry.Serials {
-		if _, ok := crl.entry.Serials[serial]; !ok {
-			return false
-		}
-	}
-	return true
 }
 
 // storedLookup is the lookup of akid from the stored CRLs alone, for a ledger
@@ -627,6 +614,20 @@ type acceptedCRL struct {
 	nextUpdate *time.Time // nil when the CRL does not say
 	// distributionPoint is the one its IDP names, "" for none.
 	distributionPoint string
+}
+
+// supersedes reports whether crl, of the same signer and the same scope as old, was
+// issued later and revokes all that old revokes.
+func (crl acceptedCRL) supersedes(old acceptedCRL) bool {
+	if !crl.thisUpdate.After(old.thisUpdate) {
+		return false
+	}
+	for serial := range old.entry.Serials {
+		if _, ok := crl.entry.Serials[serial]; !ok {
+			return false
+		}
+	}
+	return true
 }
 
 // pointResult is what one distribution point gave.
