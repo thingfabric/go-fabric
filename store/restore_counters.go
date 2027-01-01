@@ -129,13 +129,13 @@ func readRising(ctx context.Context, db *sql.DB) ([]map[string]uint64, error) {
 // raiseNumbers raises the numbers of the snapshot's copy name above its own and,
 // where it can be read, those of the store at path that it is to replace.
 func raiseNumbers(ctx context.Context, name, path string) error {
-	former, err := formerNumbers(ctx, path)
+	former, sessions, err := formerStore(ctx, path)
 	if err != nil {
 		// Damaged, which is why a store is restored: the step has to do.
 		if ctx.Err() != nil {
 			return err
 		}
-		former = make([]map[string]uint64, len(risingNumbers))
+		former, sessions = make([]map[string]uint64, len(risingNumbers)), nil
 	}
 	db, err := openPlain(name)
 	if err != nil {
@@ -162,6 +162,9 @@ func raiseNumbers(ctx context.Context, name, path string) error {
 	if err := dropTimedStates(ctx, tx); err != nil {
 		return fmt.Errorf("drop the timed states: %w", err)
 	}
+	if err := keepSessions(ctx, tx, sessions); err != nil {
+		return fmt.Errorf("keep the sessions: %w", err)
+	}
 	if err := markRestored(ctx, tx); err != nil {
 		return fmt.Errorf("mark the restore: %w", err)
 	}
@@ -183,6 +186,52 @@ func dropTimedStates(ctx context.Context, tx *sql.Tx) error {
 	return err
 }
 
+// keepSessions puts what commands began or allowed in the store that is replaced (the
+// node's nonvolatile.<key>.<cluster>.session) in the place of the snapshot's: the
+// devices are where the commands since the snapshot left them, and an allowance the
+// snapshot has may have been taken back. nil, of a store that could not be read or had
+// no settings, leaves the snapshot's, the last that is known.
+func keepSessions(ctx context.Context, tx *sql.Tx, sessions map[string]string) error {
+	if sessions == nil {
+		return nil
+	}
+	var there int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table' AND name = 'matter_settings'`).Scan(&there); err != nil || there == 0 {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM matter_settings WHERE key LIKE 'nonvolatile.%.session'`); err != nil {
+		return err
+	}
+	for key, value := range sessions {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO matter_settings (key, value) VALUES (?, ?)`, key, value); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// readSessions returns the rows [keepSessions] writes, nil for a store without settings.
+func readSessions(ctx context.Context, db *sql.DB) (map[string]string, error) {
+	var there int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table' AND name = 'matter_settings'`).Scan(&there); err != nil || there == 0 {
+		return nil, err
+	}
+	rows, err := db.QueryContext(ctx, `SELECT key, value FROM matter_settings WHERE key LIKE 'nonvolatile.%.session'`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	sessions := map[string]string{}
+	for rows.Next() {
+		var key, value string
+		if err := rows.Scan(&key, &value); err != nil {
+			return nil, err
+		}
+		sessions[key] = value
+	}
+	return sessions, rows.Err()
+}
+
 // markRestored writes [SettingRestored] for the counters kept in sealed records.
 func markRestored(ctx context.Context, tx *sql.Tx) error {
 	var there int
@@ -198,13 +247,13 @@ func markRestored(ctx context.Context, tx *sql.Tx) error {
 	return err
 }
 
-// formerNumbers returns the numbers of the store at path, read from a copy of it and
+// formerStore returns the numbers of the store at path, read from a copy of it and
 // its companions: SQLite plays a log or a journal into the file it opens, and the
 // store stays as it is until the restore is decided.
-func formerNumbers(ctx context.Context, path string) (numbers []map[string]uint64, err error) {
+func formerStore(ctx context.Context, path string) (numbers []map[string]uint64, sessions map[string]string, err error) {
 	tmp, err := createTemp(path)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	name := tmp.Name()
 	defer func() {
@@ -213,27 +262,31 @@ func formerNumbers(ctx context.Context, path string) (numbers []map[string]uint6
 		}
 	}()
 	if err := errors.Join(copyInto(ctx, tmp, path), tmp.Close()); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for _, suffix := range []string{"-wal", "-journal"} {
 		c, err := os.OpenFile(name+suffix, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) //nolint:gosec // the temporary file's own companion
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		err = copyInto(ctx, c, path+suffix)
 		if err = errors.Join(err, c.Close()); errors.Is(err, os.ErrNotExist) {
 			err = os.Remove(name + suffix)
 		}
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
 	db, err := openPlain(name)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer func() { err = errors.Join(err, db.Close()) }()
-	return readRising(ctx, db)
+	if numbers, err = readRising(ctx, db); err != nil {
+		return nil, nil, err
+	}
+	sessions, err = readSessions(ctx, db)
+	return numbers, sessions, err
 }
 
 // openPlain opens a file of a restore's own, which nobody else has: without the
