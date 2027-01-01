@@ -56,7 +56,7 @@ func TestKeep(t *testing.T) {
 }
 
 // TestOverdue takes a turn its handler may not leave, unless it is never taken, and
-// first lets go of what the handler withholds.
+// then lets go of what the handler withholds.
 func TestOverdue(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
@@ -73,16 +73,15 @@ func TestOverdue(t *testing.T) {
 		ctx = OnOverdue(OnOverdue(ctx, func() { calls = append(calls, "outer") }), func() { calls = append(calls, "inner") })
 		want := []string{"inner", "outer"}
 		if c.taken {
-			want = append(want, "turn")
+			want = append([]string{"turn"}, want...)
 		}
-		if got := Overdue(ctx); got != c.taken || !slices.Equal(calls, want) {
-			t.Errorf("%s: Overdue = %v after %v, want %v after %v", name, got, calls, c.taken, want)
+		Overdue(ctx)
+		if !slices.Equal(calls, want) {
+			t.Errorf("%s: Overdue did %v, want %v", name, calls, want)
 		}
 		if got := Leave(ctx); got != c.leave {
 			t.Errorf("%s: Leave = %v, want %v", name, got, c.leave)
 		}
 	}
-	if !Overdue(context.Background()) {
-		t.Error("a context without a turn holds somebody up")
-	}
+	Overdue(context.Background()) // no turn, nothing to take
 }

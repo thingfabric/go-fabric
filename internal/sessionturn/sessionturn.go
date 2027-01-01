@@ -72,7 +72,7 @@ func KeepWhileDue(ctx context.Context) context.Context {
 	return context.WithValue(ctx, key{}, t)
 }
 
-// OnOverdue returns a copy of ctx whose [Overdue] calls f as well, before it takes
+// OnOverdue returns a copy of ctx whose [Overdue] calls f as well, after it took
 // the turn: for what the message's handling withholds from others until it returns.
 func OnOverdue(ctx context.Context, f func()) context.Context {
 	t := of(ctx)
@@ -95,20 +95,18 @@ func Leave(ctx context.Context) (left bool) {
 }
 
 // Overdue says that the handler of the message behind ctx has not come back for
-// longer than the others wait for it: what it withholds is let go ([OnOverdue]), and
-// its turn goes to the session's next message, while it runs on beside that one.
-// Called for each call the handler does not come back from. It reports whether the
-// handler holds up no message any more: false for a turn that is never taken ([Keep]).
-func Overdue(ctx context.Context) (left bool) {
+// longer than the others wait for it: its turn goes to the session's next message,
+// unless it is never taken ([Keep]), and what it withholds is let go ([OnOverdue]),
+// while it runs on beside them. The turn goes first, since letting go may wait for
+// the same server. Called for each call the handler does not come back from.
+func Overdue(ctx context.Context) {
 	t := of(ctx)
+	if !t.always {
+		t.end()
+	}
 	for _, f := range t.overdue {
 		f()
 	}
-	if t.always {
-		return false
-	}
-	t.end()
-	return true
 }
 
 func (t turn) end() {

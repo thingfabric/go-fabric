@@ -79,15 +79,14 @@ func beginCall(ctx context.Context, ep *Endpoint, cluster datatype.ClusterID, wh
 	}
 	clk := clock.Or(st.clock)
 	began := clock.MonotonicOf(clk)
-	log := func(level slog.Level, msg string, more ...slog.Attr) {
-		ep.logger().LogAttrs(ctx, level, msg, append([]slog.Attr{
+	log := func(level slog.Level, msg string) {
+		ep.logger().LogAttrs(ctx, level, msg,
 			slog.Int("endpoint", int(ep.ID)), slog.Uint64("cluster", uint64(cluster)), slog.Uint64(what, uint64(id)),
-			slog.Duration("running", clock.MonotonicOf(clk)-began),
-		}, more...)...)
+			slog.Duration("running", clock.MonotonicOf(clk)-began))
 	}
 	// The context is not cancelled at the return: a handler may have handed it to work
 	// that goes on. It ends by itself at the limit, or with the bridge.
-	callCtx, _ = clock.WithTimeout(ctx, clk, callLimit) //nolint:govet // the limit ends it
+	callCtx, _ = clock.WithTimeout(ctx, clk, callLimit)
 	var (
 		mu             sync.Mutex
 		overdue, ended bool
@@ -101,9 +100,8 @@ func beginCall(ctx context.Context, ep *Endpoint, cluster datatype.ClusterID, wh
 		overdue = true
 		st.overdue.add(cluster, 1)
 		mu.Unlock()
-		left := sessionturn.Overdue(ctx)
-		log(slog.LevelWarn, "matter.endpoint.call.overdue", slog.Bool("session_goes_on", left),
-			slog.String("detail", "the handler or a host port behind it has not returned"))
+		log(slog.LevelWarn, "matter.endpoint.call.overdue")
+		sessionturn.Overdue(ctx)
 	})
 	return callCtx, func() {
 		timer.Stop()

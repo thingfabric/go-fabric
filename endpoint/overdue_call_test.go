@@ -166,7 +166,8 @@ func TestACallsContextEnds(t *testing.T) {
 				ctx, cancel := context.WithTimeoutCause(t.Context(), 2*callLimit, errors.New("the test's end"))
 				defer cancel()
 				start = time.Now()
-				if call(ctx, d, contract.InternalSubject()); time.Since(start) != 2*callLimit {
+				call(ctx, d, contract.InternalSubject())
+				if time.Since(start) != 2*callLimit {
 					t.Errorf("the node's own call ended after %v, want its own context's %v", time.Since(start), 2*callLimit)
 				}
 			})
