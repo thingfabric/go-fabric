@@ -82,26 +82,24 @@ type span struct {
 // one is never dropped at the bound. One with drained marks the place a Stop
 // took in the order.
 type item struct {
-	ctx     context.Context //nolint:containedctx // the callback's own, handed to it
+	ctx     context.Context //nolint:containedctx // the one it was queued with, for its values
+	span    *span
 	fn      func(ctx context.Context)
 	g       *inflight.Group
 	exempt  bool
 	drained func()
 }
 
-// callbackContext is the context of one callback: the values of the context it
-// was queued with, the lifetime of its span.
-type callbackContext struct {
-	context.Context
-	values context.Context //nolint:containedctx // for its values alone
-}
-
-// Value is the queued context's value.
-func (c callbackContext) Value(key any) any {
-	if v := c.values.Value(key); v != nil {
-		return v
+// call runs the callback under the values of the context it was queued with and the
+// lifetime of its span.
+func (it *item) call() {
+	ctx, cancel := context.WithCancel(context.WithoutCancel(it.ctx))
+	defer cancel()
+	if it.span.ctx.Err() != nil {
+		cancel() // not on another goroutine, after the callback looked
 	}
-	return c.Context.Value(key)
+	defer context.AfterFunc(it.span.ctx, cancel)()
+	it.fn(ctx)
 }
 
 // CountIn makes every callback enqueued from now on count as work of the
@@ -154,7 +152,7 @@ func (q *Queue) enqueue(ctx context.Context, fn func(ctx context.Context), exemp
 	if !q.running {
 		return
 	}
-	it := item{ctx: callbackContext{Context: q.span.ctx, values: ctx}, fn: fn, exempt: exempt}
+	it := item{ctx: ctx, span: q.span, fn: fn, exempt: exempt}
 	if q.group != nil {
 		it.g = q.group()
 		it.g.Enter(inflight.DeviceCallbacks)
@@ -336,7 +334,7 @@ func (q *Queue) run() {
 				it.g.Leave(inflight.DeviceCallbacks)
 			}()
 			// The host's code: the next callback runs whatever it does.
-			if observe.Contain(log, "matter.callbacks.panic", "callback", func() { it.fn(it.ctx) }) && onPanic != nil {
+			if observe.Contain(log, "matter.callbacks.panic", "callback", it.call) && onPanic != nil {
 				onPanic()
 			}
 		}()
