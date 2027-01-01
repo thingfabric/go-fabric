@@ -294,7 +294,9 @@ type Node struct {
 	// rollback of that fabric decommissions nothing.
 	commissioned atomic.Bool
 	// reads is what the store did not return of the fabrics (fabric_load.go).
-	reads  fabricReads
+	reads fabricReads
+	// later is what the store refused or did not return, tried again (later.go).
+	later  laterWork
 	cancel context.CancelFunc
 	// keepers are the goroutines Stop waits for ([Node.goKeeper]).
 	keepers serverlife.Life
@@ -458,7 +460,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 	if err := n.loadDiagnosticReports(ctx); err != nil {
 		return nil, err
 	}
-	n.persisted = persisted{st: n.st, logger: n.logger, salt: uniqueIDRotationSalt(cfg.RotateUniqueIDs)}
+	n.persisted = persisted{st: n.st, logger: n.logger, salt: uniqueIDRotationSalt(cfg.RotateUniqueIDs), saveLater: n.saveLater}
 	n.nonVolatile = &nonVolatile{n: n}
 	n.endpoints = cfg.endpointState(n.persisted)
 	// The host's group manager when it supplies one (its assembler mounts
@@ -585,6 +587,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 		testEnableKey:           n.testEventTriggerConfig().EnableKey,
 		testEventTriggers:       n.testEventTriggers(),
 		logs:                    ringLogs{n.diagRing},
+		saveLater:               n.saveLater,
 	}); err != nil {
 		return nil, err
 	}
@@ -836,7 +839,11 @@ func (n *Node) restoreStored(ctx context.Context) error {
 		return err
 	}
 	if n.agg != nil {
-		return n.agg.finishForgets(ctx)
+		// One that the store refuses again stays recorded for the next New, and
+		// its keys are freed by an Add of them as in the run it was made in.
+		if err := n.agg.finishForgets(ctx); err != nil {
+			n.logger.WarnContext(ctx, "aggregator.forget_unfinished", slog.Any("err", err))
+		}
 	}
 	return nil
 }
@@ -1820,7 +1827,7 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 	// records: matter.js re-establishes before entering operational mode
 	// (main.go:447-473 at b4ea1f96^). They are read ahead of the join, which may
 	// outlast ctx. What the store does not return is read again while the node
-	// runs (readFabricsAgain).
+	// runs (tryLater).
 	begun = rec.Now()
 	fabrics, err := n.st.ListFabrics(ctx)
 	stored := len(fabrics)
@@ -1903,7 +1910,7 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 			slog.String("hint", "every stored fabric failed to load its CASE identity; the node is not opened for commissioning"))
 		incomplete = append(incomplete, fmt.Errorf("node: none of the %d stored fabrics loaded its CASE identity; the node is not opened for commissioning", stored))
 	}
-	n.readFabricsAgain(true)
+	n.beginLater()
 	return incomplete, nil
 }
 
@@ -2155,6 +2162,7 @@ func (n *Node) stopParts(ctx context.Context, work *countedWork) {
 	// A nonvolatile change the store refused is written now: a host that gives
 	// up on the waits, or is killed in them, does not lose it.
 	n.nonVolatile.writeOwed(ctx)
+	n.saveDue(ctx)
 	if n.started.Load() {
 		if err := storeOperationalTime(ctx, n.st, n.root.GeneralDiagnostics); err != nil {
 			n.logger.WarnContext(ctx, "gendiag.operational_hours.persist", slog.Any("err", err))

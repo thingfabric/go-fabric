@@ -89,6 +89,9 @@ type persisted struct {
 	// ([Config].RotateUniqueIDs, drawn by [uniqueIDRotationSalt]); all
 	// zero, the default, is no rotation.
 	salt [16]byte
+	// saveLater is [Node.saveLater]; nil in the state of a host's own, which
+	// saves nothing through it ([NewEndpointState]).
+	saveLater func(ctx context.Context, what string, err error, save func(ctx context.Context) error)
 }
 
 // EndpointState is the endpoint-level stack state the facade keeps for its
@@ -343,7 +346,8 @@ func (p persisted) SaveScenes(ctx context.Context, key device.SourceKey, table [
 // ([Config].RotateUniqueIDs) serves the derived value under its salt
 // ([rotatedUniqueID]) and neither reads nor writes the store, so the value
 // a boot without rotation pinned before is served again once rotation is
-// off.
+// off. A value the store refuses to pin is served and pinned later: the next
+// start derives the same one from the same configuration.
 func (p persisted) uniqueID(ctx context.Context, derive func() string) (string, error) {
 	if p.salt != ([16]byte{}) {
 		return rotatedUniqueID(p.salt, derive()), nil
@@ -356,8 +360,12 @@ func (p persisted) uniqueID(ctx context.Context, derive func() string) (string, 
 		return stored, nil
 	}
 	id := derive()
-	if err := p.st.SetSetting(ctx, store.SettingUniqueID, id); err != nil {
-		return "", err
+	pin := func(ctx context.Context) error { return p.st.SetSetting(ctx, store.SettingUniqueID, id) }
+	if err := pin(ctx); err != nil {
+		if p.saveLater == nil {
+			return "", err
+		}
+		p.saveLater(ctx, "unique_id", err, pin)
 	}
 	return id, nil
 }
@@ -386,24 +394,27 @@ func rotatedUniqueID(salt [16]byte, derived string) string {
 // countBoot returns this boot's RebootCount and persists it: 0 on the
 // first boot of a database, one more on every boot after — matter.js
 // GeneralDiagnosticsServer.ts initialize(), as the daemon's countBoot
-// (wiring.go:954-976 at b4ea1f96^).
-func countBoot(ctx context.Context, st Settings) (uint16, error) {
+// (wiring.go:954-976 at b4ea1f96^). unsaved is the store's refusal to keep the
+// count, which is no reason to stay down: the boot counts all the same, and the
+// caller has it saved later.
+func countBoot(ctx context.Context, st Settings) (count uint16, unsaved, err error) {
 	raw, ok, err := st.GetSetting(ctx, store.Setting(rebootCountSetting))
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
-	var count uint16
 	if ok {
 		prev, perr := strconv.ParseUint(raw, 10, 16)
 		if perr != nil {
-			return 0, fmt.Errorf("%s %q: %w", rebootCountSetting, raw, perr)
+			return 0, nil, fmt.Errorf("%s %q: %w", rebootCountSetting, raw, perr)
 		}
 		count = uint16(min(prev+1, math.MaxUint16))
 	}
-	if err := st.SetSetting(ctx, store.Setting(rebootCountSetting), strconv.FormatUint(uint64(count), 10)); err != nil {
-		return 0, err
-	}
-	return count, nil
+	return count, saveBoot(ctx, st, count), nil
+}
+
+// saveBoot stores this boot's RebootCount.
+func saveBoot(ctx context.Context, st Settings, count uint16) error {
+	return st.SetSetting(ctx, store.Setting(rebootCountSetting), strconv.FormatUint(uint64(count), 10))
 }
 
 // loadOperationalTime is the operational time earlier boots accumulated,

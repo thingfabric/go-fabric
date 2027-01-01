@@ -169,6 +169,8 @@ type rootDeps struct {
 	// logs is DiagnosticLogs' log source (the node's diagnostic ring); nil
 	// answers NoLogs.
 	logs mattercore.LogProvider
+	// saveLater is [Node.saveLater].
+	saveLater func(ctx context.Context, what string, err error, save func(ctx context.Context) error)
 }
 
 // buildRoot constructs endpoint 0's cluster surface and cross-wires the
@@ -821,9 +823,12 @@ func (d rootDeps) networkCommissioning(cfg *Config, r *RootClusters) (contract.C
 // operational ones (:496-503). TimeSnapshot's PosixTimeMs reads ts's UTC
 // when the root mounts one.
 func (d rootDeps) generalDiagnostics(ctx context.Context, cfg *Config, bootReason gendiagdef.BootReasonEnum, ts *TimeSynchronizationServer) (*GeneralDiagnosticsServer, error) {
-	reboots, err := countBoot(ctx, d.st)
+	reboots, unsaved, err := countBoot(ctx, d.st)
 	if err != nil {
 		return nil, err
+	}
+	if unsaved != nil {
+		d.saveLater(ctx, rebootCountSetting, unsaved, func(ctx context.Context) error { return saveBoot(ctx, d.st, reboots) })
 	}
 	opTime, err := loadOperationalTime(ctx, d.st)
 	if err != nil {

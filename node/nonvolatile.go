@@ -536,12 +536,18 @@ func (v *nonVolatile) storeHeld(ctx context.Context, k *nvKey) bool {
 }
 
 // set stores value under k. A store that refuses it is logged and the key owed:
-// the held value is written again at the next change and when the node stops.
+// the held value is written again at the next change, while the node runs
+// ([Node.tryLater]) and when it stops.
 // The caller holds k.store.
 func (v *nonVolatile) set(ctx context.Context, k *nvKey, value string) bool {
 	if err := v.n.persisted.st.SetSetting(ctx, store.Setting(k.setting), value); err != nil {
-		v.n.logger.WarnContext(ctx, "nonvolatile.persist", slog.String("key", k.setting), slog.Any("err", err))
+		level := slog.LevelWarn
+		if k.owed { // said when it was first refused
+			level = slog.LevelDebug
+		}
+		v.n.logger.Log(ctx, level, "nonvolatile.persist", slog.String("key", k.setting), slog.Any("err", err))
 		k.owed = true
+		v.n.tryLater("nonvolatile", v.writeOwed)
 		return false
 	}
 	k.stored, k.known, k.owed = value, true, false
@@ -839,20 +845,23 @@ func (v *nonVolatile) stop(ctx context.Context) {
 	v.writeOwed(ctx)
 }
 
-// writeOwed writes every value the store refused once more. ctx's end cuts no
-// write.
-func (v *nonVolatile) writeOwed(ctx context.Context) {
+// writeOwed writes every value the store refused once more and reports whether none
+// is owed any longer. ctx's end cuts no write.
+func (v *nonVolatile) writeOwed(ctx context.Context) (done bool) {
 	ctx = context.WithoutCancel(ctx)
 	v.mu.Lock()
 	keys := slices.Collect(maps.Values(v.keys))
 	v.mu.Unlock()
+	done = true
 	for _, k := range keys {
 		k.store.Lock()
 		if k.owed {
 			v.storeHeld(ctx, k)
 		}
+		done = done && !k.owed
 		k.store.Unlock()
 	}
+	return done
 }
 
 // persistNonVolatile makes t store a controller's write of a nonvolatile

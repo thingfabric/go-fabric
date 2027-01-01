@@ -49,15 +49,15 @@ func TestCountBootAndOperationalTime(t *testing.T) {
 		ctx := context.Background()
 		st := testStore(t)
 		for want := range uint16(3) {
-			got, err := countBoot(ctx, st)
-			if err != nil || got != want {
+			got, unsaved, err := countBoot(ctx, st)
+			if err != nil || unsaved != nil || got != want {
 				t.Fatalf("boot %d: %d %v", want, got, err)
 			}
 		}
 		if err := st.SetSetting(ctx, store.Setting(rebootCountSetting), "x"); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := countBoot(ctx, st); err == nil {
+		if _, _, err := countBoot(ctx, st); err == nil {
 			t.Error("a corrupt RebootCount was accepted")
 		}
 

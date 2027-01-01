@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bridge"
+	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	fancontroldef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
@@ -351,6 +352,27 @@ func TestAStopCutShortWritesTheOwedChange(t *testing.T) {
 	}
 	if _, ok, err := st.GetSetting(t.Context(), store.Setting("nonvolatile.thermo.0201.0012")); err != nil || !ok {
 		t.Errorf("the change is not stored when the stop gave up (%v)", err)
+	}
+}
+
+// TestARefusedChangeIsStoredWhileTheNodeRuns: a change the store refused is stored
+// once the store takes it, without another change and without a stop.
+func TestARefusedChangeIsStoredWhileTheNodeRuns(t *testing.T) {
+	t.Parallel()
+	st := &refusingKeys{Port: memstore.New(), keys: []string{"nonvolatile."}}
+	clk := clocktest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
+	cfg := minimalConfig(nil)
+	cfg.Clock = clk
+	cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
+	n, ep := nvRun(t, cfg, nvHeat)
+	st.refuse.Store(true)
+	nvRaise(t, n, ep)
+	st.refuse.Store(false)
+	if !advanceUntil(clk, 10*time.Minute, func() bool {
+		_, ok, err := st.GetSetting(t.Context(), store.Setting("nonvolatile.thermo.0201.0012"))
+		return err == nil && ok
+	}) {
+		t.Error("the refused change is still not stored")
 	}
 }
 

@@ -11,21 +11,10 @@ import (
 	"maps"
 	"slices"
 	"sync"
-	"time"
 
-	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
-
-// fabricReadSchedule is how long the node waits between two reads of a fabric its
-// store did not return: a passing cause (a busy database, one I/O error) is over
-// in seconds, and one that lasts costs a read every five minutes.
-var fabricReadSchedule = clock.RetrySchedule{
-	InitialInterval: time.Second,
-	BackoffFactor:   2,
-	MaximumInterval: 5 * time.Minute,
-}
 
 // fabricReadError is a failed read of what the store holds of a fabric: a later
 // read may succeed. Every other cause of an identity that does not load lies in
@@ -49,16 +38,13 @@ func readOfFabric(err error) error {
 }
 
 // fabricReads is what the store did not return of the node's fabrics and the
-// node asks it for again while it runs ([Node.readFabricsAgain]).
+// node asks it for again while it runs ([Node.readOwedFabrics]).
 type fabricReads struct {
 	mu sync.Mutex
 	// list is owed while nobody knows which fabrics the store holds, identity
 	// for each fabric whose identity was not read.
 	list     bool
 	identity map[datatype.FabricIndex]bool
-	// ready is set at the end of Start: what fails before is asked for again
-	// from there on. running is the goroutine that asks.
-	ready, running bool
 }
 
 // oweFabricList notes that the stored fabrics could not be listed.
@@ -66,7 +52,7 @@ func (n *Node) oweFabricList() {
 	n.reads.mu.Lock()
 	n.reads.list = true
 	n.reads.mu.Unlock()
-	n.readFabricsAgain(false)
+	n.tryLater("fabrics", n.readOwedFabrics)
 }
 
 // oweIdentity notes that fabricIndex's identity did not load with err, when a
@@ -81,41 +67,10 @@ func (n *Node) oweIdentity(fabricIndex datatype.FabricIndex, err error) {
 	}
 	n.reads.identity[fabricIndex] = true
 	n.reads.mu.Unlock()
-	n.readFabricsAgain(false)
+	n.tryLater("fabrics", n.readOwedFabrics)
 }
 
-// readFabricsAgain starts the goroutine that reads what is owed, unless it runs;
-// started is the end of Start, before which nothing is read again. It ends with
-// the last debt or with the node's Stop.
-func (n *Node) readFabricsAgain(started bool) {
-	r := &n.reads
-	r.mu.Lock()
-	r.ready = r.ready || started
-	begin := r.ready && !r.running && (r.list || len(r.identity) > 0)
-	r.running = r.running || begin
-	r.mu.Unlock()
-	if begin && !n.goKeeper(n.keepReadingFabrics) {
-		r.mu.Lock()
-		r.running = false
-		r.mu.Unlock()
-	}
-}
-
-func (n *Node) keepReadingFabrics() {
-	waits := fabricReadSchedule.Intervals(func() float64 { return 0 })
-	for {
-		wait, _ := waits.Next()
-		if !clock.Sleep(n.cfg.Clock, wait, n.windowLife.Done()) {
-			return
-		}
-		if n.readOwedFabrics(n.windowLife) {
-			return
-		}
-	}
-}
-
-// readOwedFabrics tries each owed read once, and reports whether none is left; the
-// goroutine ends then.
+// readOwedFabrics tries each owed read once, and reports whether none is left.
 func (n *Node) readOwedFabrics(ctx context.Context) (done bool) {
 	r := &n.reads
 	r.mu.Lock()
@@ -143,9 +98,7 @@ func (n *Node) readOwedFabrics(ctx context.Context) (done bool) {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	done = !r.list && len(r.identity) == 0
-	r.running = !done
-	return done
+	return !r.list && len(r.identity) == 0
 }
 
 // listFabricsAgain does what Start leaves undone when the store does not list its
