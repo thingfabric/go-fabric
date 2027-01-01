@@ -127,7 +127,7 @@ func (n *Node) FactoryReset(ctx context.Context) error {
 
 // factoryResetPendingSetting marks a store whose factory reset began and has not
 // erased it yet ([Node.FactoryReset]).
-const factoryResetPendingSetting = store.Setting("node.factory_reset_pending")
+const factoryResetPendingSetting store.Setting = "node.factory_reset_pending"
 
 // finishFactoryReset finishes, at New, the reset a former run began on the store.
 func (n *Node) finishFactoryReset(ctx context.Context) error {
