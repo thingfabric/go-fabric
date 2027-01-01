@@ -1,7 +1,7 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 14289,
-  "initializers": 469,
+  "entry_points": 14380,
+  "initializers": 470,
   "entry_packages": [
     ".",
     "bdx",
@@ -293,6 +293,7 @@
     "internal/specbase",
     "internal/storeimage",
     "internal/thobserve",
+    "internal/timedstate",
     "internal/tracing",
     "internal/tracing/tracetest",
     "internal/udperr",
@@ -378,9 +379,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 31622,
-    "reachable": 23717,
-    "whitelisted": 7889,
+    "total_exported": 31673,
+    "reachable": 23762,
+    "whitelisted": 7895,
     "unreachable": 16
   },
   "by_package": [
@@ -464,7 +465,7 @@
       "package": "bridge",
       "identifier": "Bridge.ControllerRTT",
       "file": "bridge/bridge.go",
-      "line": 1355,
+      "line": 1352,
       "kind": "method"
     },
     {
@@ -2154,28 +2155,28 @@
       "identifier": "TestBridgeComponentStateGuardReportsForeignAccess",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/bridge_components_guard_test.go",
-      "line": 68
+      "line": 69
     },
     {
       "package": "bridge",
       "identifier": "TestBridgeComponentStateIsPrivate",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/bridge_components_guard_test.go",
-      "line": 55
+      "line": 56
     },
     {
       "package": "bridge",
       "identifier": "TestBridgeFieldCount",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/bridge_components_guard_test.go",
-      "line": 112
+      "line": 113
     },
     {
       "package": "bridge",
       "identifier": "TestBridgeFileLines",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/bridge_components_guard_test.go",
-      "line": 133
+      "line": 134
     },
     {
       "package": "bridge",
@@ -6250,6 +6251,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/kept_source_replaced_test.go",
       "line": 82
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestKeptStateGoesToTheSuccessor",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/kept_state_internal_test.go",
+      "line": 119
     },
     {
       "package": "bridge",
@@ -35002,10 +35010,24 @@
     },
     {
       "package": "device",
+      "identifier": "BuildFixture",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "device/export_test.go",
+      "line": 25
+    },
+    {
+      "package": "device",
+      "identifier": "BuildServing",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "device/export_test.go",
+      "line": 37
+    },
+    {
+      "package": "device",
       "identifier": "InitialFor",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/export_test.go",
-      "line": 8
+      "line": 21
     },
     {
       "package": "device",
@@ -35034,6 +35056,13 @@
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "device/options.go",
       "line": 104
+    },
+    {
+      "package": "device",
+      "identifier": "SurfaceOf",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "device/export_test.go",
+      "line": 91
     },
     {
       "package": "device",
@@ -35502,7 +35531,7 @@
       "identifier": "TestEveryKitServerHasItsHostDecided",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/host_methods_test.go",
-      "line": 381
+      "line": 382
     },
     {
       "package": "device",
@@ -35600,7 +35629,7 @@
       "identifier": "TestHostIsTheKitServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/host_methods_test.go",
-      "line": 419
+      "line": 420
     },
     {
       "package": "device",
@@ -47227,7 +47256,7 @@
       "identifier": "TestAForgottenDeviceLeavesNoKeyState",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/nonvolatile_forget_internal_test.go",
-      "line": 38
+      "line": 46
     },
     {
       "package": "node",
@@ -47326,6 +47355,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/case_stake_after_accept_test.go",
       "line": 21
+    },
+    {
+      "package": "node",
+      "identifier": "TestAnUnknownKindIsNamed",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/nonvolatile_forget_internal_test.go",
+      "line": 121
     },
     {
       "package": "node",
@@ -47868,6 +47904,13 @@
     },
     {
       "package": "node",
+      "identifier": "TestKeptStateNeedsAStableKey",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/nonvolatile_forget_internal_test.go",
+      "line": 83
+    },
+    {
+      "package": "node",
       "identifier": "TestKeyedSettingRootsAreForgotten",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/keyed_roots_internal_test.go",
@@ -47934,7 +47977,7 @@
       "identifier": "TestNonVolatileSettingKeys",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/nonvolatile_forget_internal_test.go",
-      "line": 20
+      "line": 25
     },
     {
       "package": "node",
