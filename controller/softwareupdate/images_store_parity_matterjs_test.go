@@ -478,8 +478,10 @@ func TestImagesSpecificationVersionParity(t *testing.T) {
 		}
 	})
 
-	// DclOtaUpdateServiceTest.ts:1451-1463 at 2fc8945be
-	t.Run("removes the specification version when a forced download replaces the image and fails", func(t *testing.T) {
+	// The case of DclOtaUpdateServiceTest.ts:1451-1463 at 2fc8945be, with this
+	// store's outcome: the image a failed download was to replace stays, and its
+	// record with it (BD-Matter-OTAImage-HiddenUntilVerified).
+	t.Run("keeps the specification version with the image when a forced download fails", func(t *testing.T) {
 		t.Parallel()
 		info, f := storedUpdate(t, 0x01040200)
 		b := &MemoryBlobs{}
@@ -492,8 +494,8 @@ func TestImagesSpecificationVersionParity(t *testing.T) {
 		if _, err := imgs.DownloadUpdate(ctx, broken, true); !errors.Is(err, ErrOTA) {
 			t.Fatalf("DownloadUpdate of a missing image = %v", err)
 		}
-		if hasBlob(t, b, meta) {
-			t.Fatal("the specification version outlived the replaced image")
+		if got := entry(t, imgs).SpecificationVersion; got != 0x01040200 {
+			t.Fatalf("specification version %#x beside the stored image", got)
 		}
 	})
 

@@ -124,7 +124,6 @@ func (s *streamAndPutBlobs) Get(ctx context.Context, name string) ([]byte, error
 // fails.
 type failOriginDelete struct {
 	streamOnlyBlobs
-	created atomic.Int32
 }
 
 func (f *failOriginDelete) Delete(ctx context.Context, name string) error {
@@ -136,11 +135,6 @@ func (f *failOriginDelete) Delete(ctx context.Context, name string) error {
 
 func (f *failOriginDelete) Put(ctx context.Context, name string, data []byte) error {
 	return f.MemoryBlobs.Put(ctx, name, data)
-}
-
-func (f *failOriginDelete) CreateBlob(ctx context.Context, name string) (BlobWriter, error) {
-	f.created.Add(1)
-	return f.streamOnlyBlobs.CreateBlob(ctx, name)
 }
 
 // TestImagesWriteNeedsTheRecordRemoved: a writer that cannot remove the
@@ -179,8 +173,8 @@ func TestImagesWriteNeedsTheRecordRemoved(t *testing.T) {
 		if _, err := imgs.DownloadUpdate(ctx, info, false); !errors.Is(err, ErrOTA) {
 			t.Fatalf("DownloadUpdate = %v, want ErrOTA", err)
 		}
-		if n := b.created.Load(); n != 0 {
-			t.Fatalf("CreateBlob called %d times; nothing may be written", n)
+		if c, a := b.counts(); c != 0 || a != 1 {
+			t.Fatalf("%d commits, %d aborts; want 0 and 1", c, a)
 		}
 	})
 }

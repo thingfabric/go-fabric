@@ -256,9 +256,8 @@ func TestImagesDownloadVolumeAboveTheBound(t *testing.T) {
 // TestImagesDownloadVolumeRefusedByItsChecks: an image within the bound
 // whose whole-file checksum does not match, and one whose answer ends
 // before the announced length, are read in full before the refusal. The
-// streamed backend writes and commits the bytes received, reads them back
-// for the checks and then deletes the file; the buffered backend holds
-// them in memory. Nothing stays stored.
+// streamed backend writes the bytes received, checks them on the way and aborts
+// the file; the buffered backend holds them in memory. Nothing stays stored.
 func TestImagesDownloadVolumeRefusedByItsChecks(t *testing.T) {
 	const (
 		vid, pid        = 0xfff1, 0x8000
@@ -302,8 +301,8 @@ func TestImagesDownloadVolumeRefusedByItsChecks(t *testing.T) {
 				if backend == "streamed" {
 					written, commits, aborts, readback := vb.totals()
 					t.Logf("streamed: %d bytes written to the file, %d commits, %d aborts, %d read-backs", written, commits, aborts, readback)
-					if written != int64(len(tc.served)) || commits != 1 || aborts != 0 {
-						t.Fatalf("streamed: %d bytes written, %d commits, %d aborts; want %d, 1, 0", written, commits, aborts, len(tc.served))
+					if written != int64(len(tc.served)) || commits != 0 || aborts != 1 {
+						t.Fatalf("streamed: %d bytes written, %d commits, %d aborts; want %d, 0, 1", written, commits, aborts, len(tc.served))
 					}
 				}
 			}

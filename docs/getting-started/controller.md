@@ -1319,9 +1319,11 @@ names after `UpdateInfoFromURL` has read its header (only the header: that
 download ends once the header is in), into memory, verified before it
 is stored — unless the store's `Blobs` type itself implements
 `softwareupdate.BlobStreamer` (`MemoryBlobs` does not): `DownloadUpdate` then
-writes the image into the backend as it arrives, verifies it by reading it
-back, removes it when a check fails, and serves BDX transfers from the
-backend in place; the image is offered to no node before its checks pass. No download passes `dcl.OTAVersions.MaxImageSize` — 0 is
+writes the image into a new file of the backend as it arrives, verifies it on
+the way, commits it only when it passed, and serves BDX transfers from the
+backend in place. An image that is downloaded anew by force replaces the stored
+one only then; when the download fails or a check refuses it, the stored one
+stays. No download passes `dcl.OTAVersions.MaxImageSize` — 0 is
 `dcl.DefaultMaxImageSize`, 256 MiB. The size a ledger record announces is
 the vendor's statement and does not raise the bound: a record that
 announces more is refused before the request, an answer longer than its

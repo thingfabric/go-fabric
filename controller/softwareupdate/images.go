@@ -142,7 +142,7 @@ type Blobs interface {
 
 // BlobStreamer is the optional streaming side of a [Blobs]. When the
 // store's Blobs implements it, [Images.DownloadUpdate] writes a ledger
-// image into it as the image arrives and verifies it by reading it back,
+// image into it as the image arrives, verifies it on the way and commits it,
 // and every other read of an image ([Images.Find], [Images.Open], the
 // check of a stored image) reads the file in place; without it each image
 // passes through memory whole (Put, Get). An image's small records — its
@@ -258,11 +258,6 @@ type Images struct {
 	// fetch downloads the image of an update with a record into w
 	// (fetchFrom).
 	fetch func(ctx context.Context, info UpdateInfo, w io.Writer) error
-
-	// hiddenMu guards hidden: the names a streamed download has committed
-	// and not yet verified, which Find and Open do not offer meanwhile.
-	hiddenMu sync.Mutex
-	hidden   map[string]int
 
 	// names serialises the writers of one file name: DownloadUpdate and
 	// Store hold a name's lock from their first look at the stored file to
@@ -384,7 +379,7 @@ func NewImages(cfg ImagesConfig) *Images {
 	}
 	return &Images{
 		blobs: b, ledger: cfg.Ledger, log: log, allowUnverified: cfg.AllowUnverifiedLedgerImages, maxTotal: maxTotal,
-		fetch: fetchFrom(cfg.Ledger), hidden: map[string]int{},
+		fetch: fetchFrom(cfg.Ledger),
 	}
 }
 
@@ -414,28 +409,6 @@ func closeBlob(b bdx.Blob) {
 
 // blobReader reads b from its start.
 func blobReader(b bdx.Blob) io.Reader { return io.NewSectionReader(b, 0, b.Size()) }
-
-// hide keeps name out of Find and Open until the returned func runs.
-func (i *Images) hide(name string) func() {
-	i.hiddenMu.Lock()
-	i.hidden[name]++
-	i.hiddenMu.Unlock()
-	return func() {
-		i.hiddenMu.Lock()
-		i.hidden[name]--
-		if i.hidden[name] <= 0 {
-			delete(i.hidden, name)
-		}
-		i.hiddenMu.Unlock()
-	}
-}
-
-// isHidden reports whether a streamed download is verifying name.
-func (i *Images) isHidden(name string) bool {
-	i.hiddenMu.Lock()
-	defer i.hiddenMu.Unlock()
-	return i.hidden[name] > 0
-}
 
 // fetchFrom downloads the image of an update by its record: one the host
 // named by URL ([Images.UpdateInfoFromURL]) through
@@ -599,31 +572,38 @@ func (i *Images) StoreFrom(ctx context.Context, r io.Reader, mode Mode, info *Up
 	if err != nil {
 		return StoredImage{}, fmt.Errorf("%w: store %s: %w", ErrOTA, name, err)
 	}
-	committed := false
-	defer func() {
-		if committed {
-			return
-		}
-		if err := w.Abort(context.WithoutCancel(ctx)); err != nil {
-			i.log.WarnContext(ctx, "ota.images.abort_failed", slog.String("file", name), slog.Any("err", err))
-		}
-	}()
 	if err := checkFile(io.TeeReader(io.MultiReader(bytes.NewReader(raw), r), w), info); err != nil {
+		i.abort(ctx, name, w)
 		return StoredImage{}, err
 	}
-	if err := ctx.Err(); err != nil {
+	return i.commit(ctx, name, w, info)
+}
+
+// commit makes the checked bytes of w the image name, stored for info, and
+// records what belongs to it. The provenance record of a former image goes before
+// the new bytes are visible, as store removes it before Put. A failure discards w
+// and leaves the former image.
+func (i *Images) commit(ctx context.Context, name string, w BlobWriter, info *UpdateInfo) (StoredImage, error) {
+	err := ctx.Err()
+	if err == nil {
+		if err := i.forgetOrigin(ctx, name); err != nil {
+			i.abort(ctx, name, w)
+			return StoredImage{}, err
+		}
+		err = w.Commit(ctx)
+	}
+	if err != nil {
+		i.abort(ctx, name, w)
 		return StoredImage{}, fmt.Errorf("%w: store %s: %w", ErrOTA, name, err)
 	}
-	// The provenance record of a former image of the name goes before the
-	// new bytes are visible, as store removes it before Put.
-	if err := i.forgetOrigin(ctx, name); err != nil {
-		return StoredImage{}, err
-	}
-	if err := w.Commit(ctx); err != nil {
-		return StoredImage{}, fmt.Errorf("%w: store %s: %w", ErrOTA, name, err)
-	}
-	committed = true
 	return i.written(ctx, name, info), nil
+}
+
+// abort discards what was written to w for the image name.
+func (i *Images) abort(ctx context.Context, name string, w BlobWriter) {
+	if err := w.Abort(context.WithoutCancel(ctx)); err != nil {
+		i.log.WarnContext(ctx, "ota.images.abort_failed", slog.String("file", name), slog.Any("err", err))
+	}
 }
 
 // written records what belongs to an image just written under name, stored
@@ -839,9 +819,6 @@ func (i *Images) Find(ctx context.Context, opts FindOptions) []StoredImage {
 	}
 	var out []StoredImage
 	for _, file := range files {
-		if i.isHidden(file) {
-			continue
-		}
 		st, ok := i.entry(ctx, file)
 		if !ok || (opts.Modes != 0 && !opts.Modes.Has(st.Mode)) || !opts.Products.has(imageName{vendor: uint64(st.VendorID), product: uint64(st.ProductID)}) {
 			continue
@@ -973,9 +950,6 @@ func (i *Images) evict(ctx context.Context, name string) error {
 func (i *Images) Open(ctx context.Context, filename string) (bdx.Blob, error) {
 	if !filenamePattern.MatchString(filename) {
 		return nil, fmt.Errorf("%w: invalid OTA filename format: %s: %w", ErrOTA, filename, fs.ErrNotExist)
-	}
-	if i.isHidden(filename) {
-		return nil, fmt.Errorf("%w: OTA file not found: %s: %w", ErrOTA, filename, fs.ErrNotExist)
 	}
 	if !i.servable(ctx, filename) {
 		i.log.WarnContext(ctx, "dcl.ota.no_checksum", slog.String("file", filename),
@@ -1209,9 +1183,11 @@ func (i *Images) checkStored(ctx context.Context, name string, info UpdateInfo, 
 // DownloadUpdate returns the store's filename of a checked image for info, so
 // the caller can serve it: the image already stored if it validates, else, and
 // always with force, one fetched from info's URL (downloadUpdate,
-// DclOtaUpdateService.ts:636-731 at 2fc8945be). The stored image it cannot use
-// gives way to the fetched one. The specification version in info is recorded
-// beside the image.
+// DclOtaUpdateService.ts:636-731 at 2fc8945be). A stored image that failed
+// validation or cannot be read is removed first. One that force replaces gives way
+// to the fetched image once that is checked, and stays when the download fails or
+// its image is refused. The specification version in info is recorded beside the
+// image.
 //
 // Offline (no ledger) nothing is downloaded and the call fails with
 // [ErrOTA] unless a stored image validates: after removing one that failed
@@ -1281,19 +1257,21 @@ func (i *Images) downloadUpdate(ctx context.Context, name string, info UpdateInf
 		}
 		return name, nil
 	}
-	// Offline: see DclOtaUpdateService.ts:667-672 at 2fc8945be.
-	keep := i.offline() && (check == storedUnchecked || check == storedUnreadable)
-	if check != storedMissing && !keep {
+	// An image that force replaces may be good: it stays until another is there
+	// (BD-Matter-OTAImage-HiddenUntilVerified). Offline one that cannot be read
+	// stays too: see DclOtaUpdateService.ts:667-672 at 2fc8945be.
+	if check == storedInvalid || check == storedUnreadable && !i.offline() {
 		i.discard(ctx, name)
 	}
 	if i.offline() {
-		switch {
-		case check == storedUnreadable:
+		switch check {
+		case storedUnreadable:
 			return "", fmt.Errorf("%w: offline, and stored image %s (%s) is unreadable, it stays stored: %w",
 				ErrOTA, name, info.SoftwareVersionString, readErr)
-		case keep:
+		case storedUnchecked:
 			return "", fmt.Errorf("%w: offline, so image %s (%s) cannot be downloaded anew, the stored one stays",
 				ErrOTA, name, info.SoftwareVersionString)
+		case storedMissing, storedValid, storedInvalid:
 		}
 		return "", fmt.Errorf("%w: offline, and the store has no valid image %s (%s)",
 			ErrOTA, name, info.SoftwareVersionString)
@@ -1345,54 +1323,70 @@ func (i *Images) sizeDownloadBuffer(buf *bytes.Buffer, v dcl.SoftwareVersion) {
 }
 
 // downloadInto is DownloadUpdate's download through a [BlobStreamer]: the
-// ledger image is written into the file name as it arrives, committed,
-// and read back for the checks the buffered path runs on its bytes before
-// it stores them — the ledger's checksum and size (dcl.VerifyImage), then
-// [Images.Store]'s file and header checks — with the same errors. A
-// refused check removes the file and its record; until the checks pass
-// Find and Open do not offer it. The specification version info carries
-// is recorded as Store records it.
+// image is written into a new file of name as it arrives and checked on the way,
+// and committed only when it passed, so a failure leaves the stored image and its
+// records as they were.
 func (i *Images) downloadInto(ctx context.Context, s BlobStreamer, name string, info UpdateInfo) error {
-	defer i.hide(name)()
-	if err := i.forgetOrigin(ctx, name); err != nil {
-		return err
-	}
 	w, err := s.CreateBlob(ctx, name)
 	if err != nil {
 		return fmt.Errorf("%w: store %s: %w", ErrOTA, name, err)
 	}
-	if err := i.fetch(ctx, info, w); err != nil {
-		_ = w.Abort(context.WithoutCancel(ctx))
-		return fmt.Errorf("%w: %w", ErrOTA, err)
-	}
-	if err := w.Commit(ctx); err != nil {
-		_ = w.Abort(context.WithoutCancel(ctx))
-		return fmt.Errorf("%w: store %s: %w", ErrOTA, name, err)
-	}
-	if err := i.verifyStored(ctx, s, name, info); err != nil {
-		i.discard(ctx, name)
+	if err := i.fetchChecked(ctx, info, w); err != nil {
+		i.abort(ctx, name, w)
 		return err
 	}
-	i.written(ctx, name, &info)
-	return nil
+	_, err = i.commit(ctx, name, w, &info)
+	return err
 }
 
-// verifyStored reads the committed file name back and checks it against
-// info's ledger record and header as the buffered path checks its bytes.
-func (i *Images) verifyStored(ctx context.Context, s BlobStreamer, name string, info UpdateInfo) error {
-	b, err := s.OpenBlob(ctx, name)
-	if err != nil {
-		return fmt.Errorf("%w: store %s: %w", ErrOTA, name, err)
+// fetchChecked downloads info's image into w and runs the checks of the buffered
+// path on the bytes as they pass: the ledger's checksum and size
+// (dcl.VerifyImage), then [Images.Store]'s file and header checks, with the same
+// errors. An image that fails one is read to its end all the same.
+func (i *Images) fetchChecked(ctx context.Context, info UpdateInfo, w io.Writer) error {
+	checks := [...]func(io.Reader) error{
+		func(r io.Reader) error {
+			if _, err := dcl.VerifyImage(r, info.record, i.log); err != nil {
+				return fmt.Errorf("%w: %w", ErrOTA, err)
+			}
+			return nil
+		},
+		func(r io.Reader) error {
+			h, err := otaimage.ValidateFile(r, storeValidation(&info))
+			if err != nil {
+				return fmt.Errorf("%w: %w", ErrOTA, err)
+			}
+			return verifyHeader(h, info)
+		},
 	}
-	defer closeBlob(b)
-	if _, err := dcl.VerifyImage(blobReader(b), info.record, i.log); err != nil {
+	var (
+		running sync.WaitGroup
+		refused [len(checks)]error
+		to      [len(checks) + 1]io.Writer
+		pipes   [len(checks)]*io.PipeWriter
+	)
+	end := func(err error) {
+		for _, pw := range pipes {
+			_ = pw.CloseWithError(err) // the end of the file without one; only the first counts
+		}
+	}
+	defer end(io.ErrUnexpectedEOF) // should fetch not return
+	to[len(checks)] = w
+	for n, check := range checks {
+		r, pw := io.Pipe()
+		pipes[n], to[n] = pw, pw
+		running.Go(func() {
+			refused[n] = check(r)
+			_, _ = io.Copy(io.Discard, r) // the other check and w still take the bytes
+		})
+	}
+	err := i.fetch(ctx, info, io.MultiWriter(to[:]...))
+	end(err)
+	running.Wait()
+	if err != nil {
 		return fmt.Errorf("%w: %w", ErrOTA, err)
 	}
-	h, err := otaimage.ValidateFile(blobReader(b), storeValidation(&info))
-	if err != nil {
-		return fmt.Errorf("%w: %w", ErrOTA, err)
-	}
-	return verifyHeader(h, info)
+	return cmp.Or(refused[:]...)
 }
 
 // headerPrefix is the OTA file's fixed prefix: file identifier, total
