@@ -1454,6 +1454,33 @@ unlimited, icdLit), and
 unknown medium gets the conservative limits; an await-mode LIT ICD goes on
 the unthrottled `icdLit` profile.
 
+### How a device finds the controller
+
+From `New` until `Close` the controller announces its operational record
+(`_matter._tcp`), with or without endpoints of its own. A device uses it when
+it has something to say and no session to say it on: a sleeping device that
+changed its battery sends its Check-In there, and a device that restarted opens
+a session for the subscription it kept. Without the record such a device is
+heard of only when the controller asks it.
+
+- **The network sees** the compressed fabric id, the controller's node id, its
+  addresses and its UDP port, as it does of every node of the fabric.
+- **A firewall** has to let UDP in on that port. `Listen` with port 0, the
+  default, takes another port on every start; a fixed one, such as
+  `"[::]:5541"`, can be opened.
+- **A node on the same host**, or in the same process, has a UDP port and a
+  responder of its own, and the two announce side by side. Both name the host's
+  addresses. The one that closes first takes these back as well, and the other
+  answers the next query for them. Leave both their own responder: a node that
+  stops withdraws every record of the advertiser it was given and closes it,
+  the controller's among them.
+- **An `Advertiser` of the host's** is given the record too, and has to publish
+  it. `mdns.NewNoop()` announces nothing, for a host that must not be found.
+- `New` fails when the mDNS port cannot be opened, as it does for its own
+  queries.
+
+*Source: `controller/serve.go` (`advertiseOperational`), `controller/advertise.go` (`openAdvertiser`).*
+
 ### The commissioner advertisement
 
 `controller.Config.Advertise` (`controller.Advertise{Name, DeviceType,

@@ -353,14 +353,6 @@ func (c *Controller) Registry() *client.Registry {
 	return c.reg
 }
 
-// answers reports whether the controller is node nodeID of the fabric
-// with compressedFabricID.
-func (c *Controller) answers(compressedFabricID [8]byte, nodeID datatype.NodeID) bool {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	return c.fabric != nil && c.fabric.Identity.CompressedFabricID == compressedFabricID && c.opts.NodeID == nodeID
-}
-
 // CommissionOptions configures [Controller.Commission].
 type CommissionOptions struct {
 	// NodeID is the node id the device is assigned; 0 lets the

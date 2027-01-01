@@ -49,6 +49,7 @@ type Reachability struct {
 type peerEvents struct {
 	sessionAdded, sessionDeleted       observe.Listeners[*exchange.Session]
 	updated, establishmentUnresponsive observe.Listeners[struct{}]
+	heard                              observe.Listeners[struct{}]
 	reachabilityVerified               observe.Listeners[Reachability]
 }
 
@@ -83,6 +84,13 @@ func (p *Peer) OnSessionAdded(fn func(s *exchange.Session)) (stop func()) {
 // the set's [Set.OnDisconnected] observers run first.
 func (p *Peer) OnSessionDeleted(fn func(s *exchange.Session)) (stop func()) {
 	return p.events.sessionDeleted.Add(fn)
+}
+
+// OnHeard registers fn for every message the peer sent on one of its sessions
+// ([exchange.Session.OnReceived]): the peer is awake at that moment. fn runs on
+// the receive path and must not wait for anything.
+func (p *Peer) OnHeard(fn func()) (stop func()) {
+	return p.events.heard.Add(signal(fn))
 }
 
 // OnUpdated registers fn for every save of the peer's descriptor —

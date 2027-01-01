@@ -31,6 +31,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
+	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/secure/setup"
@@ -156,6 +157,9 @@ func openFabricSyncController(ctx context.Context, v surface.Version, logger *sl
 	c, err := controller.New(ctx, controller.Config{
 		Version: v,
 		DB:      db, Attestation: attestation.TestStore(), Listen: "[::]:0", Label: "fabric-sync-sim", Logger: logger,
+		// The simulation's nodes are in this process, which has one responder
+		// of its own: nothing outside needs to find this fabric.
+		Advertiser: mdns.NewNoop(),
 	})
 	if err != nil {
 		_ = db.Close()

@@ -15,6 +15,7 @@ import (
 	"math"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -233,6 +234,8 @@ type ICDClient struct {
 	autoPending     bool
 	fed             *PeerAddress
 	unwatch         []func()
+	// hearing is set while heard has work that has not begun.
+	hearing atomic.Bool
 	// on are the client's observers (OnCheckIn …).
 	on icdObservers
 	// announce carries the registration events of the commits, added under
@@ -1135,6 +1138,11 @@ func (c *ICDClient) takeCheckIn(t *icdCommit, in icd.ReceivedCheckIn) {
 	if table == nil {
 		return
 	}
+	// A connection process that has been trying since before the peer slept
+	// may not send again for minutes, and the peer listens for seconds.
+	if p := c.n.peer(); p != nil {
+		p.KickAwake()
+	}
 	if entry, ok := table.PeerFor(fed.NodeID); ok {
 		t.follow(entry, reg)
 	}
@@ -1255,6 +1263,23 @@ func (c *ICDClient) noteActive() {
 	if w := c.Wakefulness(); w != nil {
 		w.NoteActive()
 	}
+}
+
+// heard is noteActive for a message of the peer or a session it took part in
+// making, whatever it was about: it wakes whoever waits for the peer. The
+// callers are on the receive path, where no observer of the wakefulness may
+// run, so it is work of the registry's; a message that comes before that work
+// began is the same news.
+func (c *ICDClient) heard() {
+	w := c.Wakefulness()
+	r := c.n.owner
+	if w == nil || r == nil || !w.RequiresAwait() || !c.hearing.CompareAndSwap(false, true) {
+		return
+	}
+	r.goWork(func() {
+		c.hearing.Store(false)
+		w.NoteActive()
+	})
 }
 
 // onSubscriptionActive is #onSubscriptionStatusChanged (IcdClient.ts:160-164).

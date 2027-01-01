@@ -48,9 +48,9 @@ import (
 // controller with controller.New and closes it before the site closes —
 // under [Site.Run] with a fake clock, as every call that waits on the
 // network. With a fake clock New itself and the pairing run under
-// Site.Run too. The site's devices do not resolve such a controller as an
-// operational peer (a device's subscription re-establishment and an ICD
-// Check-In reach the controllers of [Site.AddController] only).
+// Site.Run too. The site's devices resolve the controller by the operational
+// record it publishes through the configuration's Advertiser; with another one
+// a device's subscription re-establishment and an ICD Check-In do not find it.
 //
 // It is the composition of [Site.AddController] for the role's own
 // composition root — matter.js's MockSite builds its controller as a

@@ -1166,6 +1166,7 @@ func (m *Manager) deliver(s *Session, counter datatype.MessageCounter, body []by
 	// Every decoded message proves the peer active, a duplicate too
 	// (ExchangeManager.ts:361-363).
 	s.notifyActivity(true)
+	s.received.Emit(m.log, "matter.controller.exchange.observer_panic", "received", struct{}{})
 	msg := &Message{
 		Counter:     counter,
 		ProtocolID:  proto.ProtocolID,

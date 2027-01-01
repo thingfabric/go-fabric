@@ -267,6 +267,21 @@ func (p *Peer) Kick() {
 	}
 }
 
+// KickAwake has a running connection process send its Sigma1 anew at once, to
+// every address it attempts and that has not answered. It is for a peer that
+// said it listens at this moment, as a sleeping device does with its Check-In:
+// the pauses between two Sigma1 grow to minutes, and the device is asleep again
+// after seconds. Unlike [Peer.Kick] no cooldown but KickThrottleInterval holds it
+// back.
+func (p *Peer) KickAwake() {
+	p.mu.Lock()
+	c := p.connecting
+	p.mu.Unlock()
+	if c != nil {
+		c.kick(kickAwake)
+	}
+}
+
 // TimeOffline is how long the connection process has been trying, 0 when none
 // runs.
 func (p *Peer) TimeOffline() time.Duration {

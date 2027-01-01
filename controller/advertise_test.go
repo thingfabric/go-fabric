@@ -16,7 +16,7 @@ import (
 )
 
 // TestControllerAdvertisesItsCommissionerRecord: Config.Advertise
-// publishes the `_matterd._udp` record (matter.js
+// publishes the `_matterd._udp` record beside the operational one (matter.js
 // CommissionerMdnsAdvertisement.ts:21-76 at 2fc8945be) on the controller's
 // port, the vendor defaulting to the fabric's, and Close withdraws it.
 func TestControllerAdvertisesItsCommissionerRecord(t *testing.T) {
@@ -26,9 +26,9 @@ func TestControllerAdvertisesItsCommissionerRecord(t *testing.T) {
 		cfg.Advertise = &controller.Advertise{Name: "go-fabric controller", DeviceType: 0x0016, ProductID: 0x8000}
 		cfg.Advertiser = adv
 	})
-	active := adv.Active()
+	active := slices.DeleteFunc(adv.Active(), func(s mdns.Service) bool { return s.ServiceType == mdns.ServiceTypeOperational })
 	if len(active) != 1 {
-		t.Fatalf("%d records, want 1", len(active))
+		t.Fatalf("%d records beside the operational one, want 1", len(active))
 	}
 	svc := active[0]
 	if svc.ServiceType != mdns.ServiceTypeCommissioner || svc.Port == 0 || len(svc.InstanceName) != 16 {
@@ -49,5 +49,29 @@ func TestControllerAdvertisesItsCommissionerRecord(t *testing.T) {
 	}
 	if n := len(adv.Active()); n != 0 {
 		t.Errorf("%d records after Close, want 0", n)
+	}
+}
+
+// TestControllerAdvertisesItsOperationalRecord: a controller that serves no
+// endpoint of its own announces its node on the fabric as well, on its UDP
+// port, from New until Close: a device without a session finds it there.
+func TestControllerAdvertisesItsOperationalRecord(t *testing.T) {
+	t.Parallel()
+	adv := mdns.NewNoop()
+	cfg := config(openDB(t))
+	cfg.Advertiser = adv
+	c, err := controller.New(context.Background(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	active := adv.Active()
+	if len(active) != 1 || active[0].ServiceType != mdns.ServiceTypeOperational || int(active[0].Port) != c.Addr().Port {
+		t.Fatalf("records %+v, want the operational one on port %d", active, c.Addr().Port)
+	}
+	if err := c.Close(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if active := adv.Active(); len(active) != 0 {
+		t.Errorf("%d records after Close", len(active))
 	}
 }

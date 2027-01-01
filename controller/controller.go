@@ -343,12 +343,27 @@ type Config struct {
 	ThreadDiagnostics ThreadDiagnosticsConfig
 	// Camera, when set, turns on the controller side of Matter cameras
 	// ([CameraConfig]): the controller serves a Camera Controller endpoint
-	// with a WebRtcTransportRequestor under its own identity and
-	// publishes its operational record; nil serves none.
+	// with a WebRtcTransportRequestor under its own identity; nil serves
+	// none.
 	Camera *CameraConfig
-	// Advertiser publishes the Advertise record; nil is
-	// mdns.NewResponder(), which Close closes. A test passes
-	// mdns.NewNoop().
+	// Advertiser publishes what the controller announces over DNS-SD: its
+	// operational record (`_matter._tcp`) from New until Close, by which a
+	// node of the fabric finds the controller without a session — a
+	// long-idle-time device that restarted sends its Check-In there, a
+	// device re-establishes a subscription it kept — and the Advertise
+	// record. The operational record names the compressed fabric id, the
+	// controller's node id and its UDP port; a host firewall has to let that
+	// port in, for which Listen can fix it.
+	//
+	// nil is a responder of the controller's own (mdns.NewResponder), which
+	// Close closes; New fails when it cannot open the mDNS port. One of a
+	// node on the same host runs beside it. A node closes the advertiser it
+	// was given when it stops, so one shared with a node serves the
+	// controller only while that node runs.
+	//
+	// mdns.NewNoop() announces nothing, for a test, or for a host that must
+	// not be found: its sleeping devices are then heard of again only when
+	// the controller asks them.
 	Advertiser Advertiser
 	// DCL configures the controller's ledger services ([DCLConfig]); the
 	// zero value is the production ledger, online.
@@ -486,9 +501,10 @@ type Controller struct {
 	tcp     TCPConfig
 	// unadvertise withdraws the commissioner record (advertise.go).
 	unadvertise func(context.Context) error
+	// unadvertiseOperational withdraws the operational record (serve.go).
+	unadvertiseOperational func(context.Context) error
 	// adv is the advertiser of the controller's records (the commissioner
-	// record, the operational record of a served tree); advOwn says Close
-	// closes it.
+	// record, the operational record); advOwn says Close closes it.
 	adv    Advertiser
 	advOwn bool
 	// served is the controller's own endpoint tree (serve.go), nil
@@ -870,7 +886,11 @@ func (c *Controller) serveAndStart(ctx context.Context, cfg Config, log *slog.Lo
 			return err
 		}
 	}
-	if err := c.serveEndpoints(ctx, cfg, log); err != nil {
+	//nolint:contextcheck // assembly: the tree's constructors read no request; their own Background is the no-request base
+	if err := c.serveEndpoints(cfg, log); err != nil {
+		return err
+	}
+	if err := c.advertiseOperational(ctx, cfg); err != nil {
 		return err
 	}
 	if cfg.OTA != nil {
@@ -1243,9 +1263,9 @@ func (c *Controller) Close(ctx context.Context) error {
 // closes the advertiser when it is the controller's own.
 func (c *Controller) closeAdvertisements(ctx context.Context) error {
 	var errs []error
-	if c.served != nil && c.served.withdraw != nil {
-		errs = append(errs, c.served.withdraw(ctx))
-		c.served.withdraw = nil
+	if c.unadvertiseOperational != nil {
+		errs = append(errs, c.unadvertiseOperational(ctx))
+		c.unadvertiseOperational = nil
 	}
 	if c.unadvertise != nil {
 		errs = append(errs, c.unadvertise(ctx))

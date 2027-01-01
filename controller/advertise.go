@@ -70,6 +70,7 @@ func (c *Controller) openAdvertiser(adv Advertiser) Advertiser {
 	}
 	if adv == nil {
 		r := mdns.NewResponder()
+		r.SetLogger(c.log)
 		if len(c.interfaces) > 0 {
 			r.InterfaceFilter = func(name string) bool { return !slices.Contains(c.interfaces, name) }
 		}

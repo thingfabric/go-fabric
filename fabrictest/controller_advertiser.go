@@ -15,8 +15,8 @@ import (
 )
 
 // controllerAdvertiser records what a controller built on
-// [Site.ControllerConfig] publishes — its commissioner record and, with a
-// served tree, the operational record of its root node — so that the site
+// [Site.ControllerConfig] publishes — the operational record of its root node
+// and its commissioner record when it has one — so that the site
 // answers for it: a device resolves the controller's operational address
 // ([siteResolver]) the way it resolves a device's, and a DNS-SD query of a
 // controller's browser sees the records. The real network's responder is
@@ -57,6 +57,9 @@ func (a *controllerAdvertiser) ServiceRetransmission(string, string) {}
 func (a *controllerAdvertiser) Err() error { return nil }
 
 func (a *controllerAdvertiser) Publish(_ context.Context, svc mdns.Service, event mdns.BroadcastEvent) error {
+	// Active reports the addresses the records are answered with, as a
+	// responder's does.
+	svc.Addresses = []net.IP{a.ip()}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	for i := range a.services {

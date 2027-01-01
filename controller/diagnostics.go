@@ -644,7 +644,10 @@ func (c *Controller) diagnoseAdvertised() (out []MDNSFinding, names *DiscoveryNa
 	if c.closed {
 		return nil, nil, false
 	}
-	if c.adv != nil {
+	// An advertiser that publishes nothing (mdns.NewNoop) has no records to
+	// judge, as on a node.
+	if c.adv != nil && c.adv.Enabled() {
+		out = mdns.DiagnoseFailure(c.adv.Err())
 		for _, f := range mdns.Diagnose(c.adv.Active()) {
 			if f.Code == "no_commissionable_service" { // the node's: a controller advertises no _matterc record
 				continue

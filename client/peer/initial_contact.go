@@ -201,6 +201,14 @@ func (a *contactAttempt) kickBlocker(saving time.Duration, restartIsDelayedFallb
 	return kickAllowed
 }
 
+// waiting reports whether Sigma1 was sent and nobody has answered it: a kick of a
+// peer that is awake restarts such an attempt at once.
+func (a *contactAttempt) waiting() bool {
+	a.s.mu.Lock()
+	defer a.s.mu.Unlock()
+	return a.s.open == a && !a.answered
+}
+
 // restart ends the attempt for a kick.
 func (a *contactAttempt) restart() {
 	a.s.mu.Lock()

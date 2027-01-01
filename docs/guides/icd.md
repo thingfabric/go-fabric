@@ -117,9 +117,16 @@ The controller also acts on its own:
   peer that sleeps waits for its next Check-In.
   `client.WithICDAwaitTimeout(ctx, d)` bounds that wait. A peer that does
   not wake in time returns `*client.ICDPeerAsleepError`.
+- **Being found.** The controller announces its operational record, where a
+  peer without a session sends its Check-In
+  ([how a device finds the controller](../getting-started/controller.md#how-a-device-finds-the-controller)).
 - **Parking the subscription.** The sustained subscription to a
   registered LIT peer parks while the peer sleeps, and re-subscribes on
-  its wake signal. When the operating mode flips, it is recreated on the
+  its wake signal: a Check-In, any other message of the peer, or a session it
+  opened. The wait is bounded. When a Check-In was missed — none within the idle
+  period and its margin, and five minutes at least — the controller tries to
+  reach the peer by itself, since one that lost its registration or finds no
+  address for the controller never sends a Check-In. When the operating mode flips, it is recreated on the
   priority connection.
 - **Timings.** A LIT peer's session parameters take a 5 s idle-interval
   floor when no source gives one. The address monitor adopts a new mDNS

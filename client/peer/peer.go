@@ -542,7 +542,8 @@ func (p *Peer) addSession(s *exchange.Session) {
 	// ExchangeManager.ts:478-480 at 2fc8945be emits.
 	stopRoute := s.OnRouteChanged(func(route.Route) { p.followAddress(s) })
 	stopRetrans := s.OnRetransmission(func() { p.goWork(p.checkUnanswered) })
-	stopFollow := func() { stopRoute(); stopRetrans() }
+	stopHeard := s.OnReceived(func() { p.events.heard.Emit(p.log, observerPanic, "heard", struct{}{}) })
+	stopFollow := func() { stopRoute(); stopRetrans(); stopHeard() }
 	// Only a known medium pads the session's exchanges: the unknown
 	// fallback would inflate every exchange of a peer never characterised
 	// (Peer.ts:183-186).
