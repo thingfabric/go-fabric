@@ -40,6 +40,10 @@ type Keeper struct {
 	saveMu sync.Mutex
 	mu     sync.Mutex
 	byKind map[diagreport.Kind][]*diagreport.Report
+	// unread are the keys of the stored reports that did not parse; the next save,
+	// whose index no longer names them, deletes them. Load sets it, persist
+	// clears it under saveMu.
+	unread []store.SettingKey
 
 	listeners observe.Listeners[reportKept]
 
@@ -156,7 +160,10 @@ func (k *Keeper) OnReport(fn func(ctx context.Context, s diagreport.Summary)) (u
 
 // Load reads the kept reports from the store; one that does not read — a
 // store error on its key, or JSON that does not parse — is dropped with a
-// log line, so one damaged report never stops the role.
+// log line, so one damaged report never stops the role. Nothing names the
+// rows of what was dropped any more, and a report names devices, so they do
+// not stay: with an unreadable index every report's goes here, that of a
+// report that does not parse with the next save.
 func (k *Keeper) Load(ctx context.Context) error {
 	if k.st == nil {
 		return nil
@@ -168,6 +175,9 @@ func (k *Keeper) Load(ctx context.Context) error {
 	var ids []string
 	if err := json.Unmarshal([]byte(v), &ids); err != nil {
 		k.log.Warn(k.msg+".index_unreadable", slog.Any("err", err))
+		if err := k.st.DeleteSettingsWithPrefix(ctx, k.prefix+"report."); err != nil {
+			k.log.Warn(k.msg+".not_deleted", slog.Any("err", err))
+		}
 		return nil
 	}
 	k.mu.Lock()
@@ -184,6 +194,7 @@ func (k *Keeper) Load(ctx context.Context) error {
 		r, err := diagreport.Parse([]byte(raw))
 		if err != nil {
 			k.log.Warn(k.msg+".unreadable", slog.String("report", id), slog.Any("err", err))
+			k.unread = append(k.unread, k.ReportKey(id))
 			continue
 		}
 		k.byKind[r.Kind] = append(k.byKind[r.Kind], r)
@@ -247,14 +258,18 @@ func (k *Keeper) persist(ctx context.Context, r *diagreport.Report, dropped []*d
 	}); err != nil {
 		return err
 	}
-	if len(dropped) == 0 {
+	if len(dropped)+len(k.unread) == 0 {
 		return nil
 	}
-	keys := make([]store.SettingKey, 0, len(dropped))
+	keys := slices.Clone(k.unread)
 	for _, d := range dropped {
 		keys = append(keys, k.ReportKey(d.ID))
 	}
-	return k.st.DeleteSettings(ctx, keys...)
+	if err := k.st.DeleteSettings(ctx, keys...); err != nil {
+		return err
+	}
+	k.unread = nil
+	return nil
 }
 
 // Summaries are the kept reports' heads, newest first: of kind, or of

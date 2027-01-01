@@ -101,6 +101,42 @@ func TestReportKeeperSkipsAnUnreadableReport(t *testing.T) {
 	if s := k.Summaries(""); len(s) != 1 || s[0].ID != "r01" {
 		t.Fatalf("loaded %+v", s)
 	}
+	k.Add(ctx, keptReport(2))
+	if _, ok, err := st.GetSetting(ctx, store.Setting("role.diagreport.report.bad")); ok || err != nil {
+		t.Errorf("the unreadable report stays beside an index that does not name it: %v, %v", ok, err)
+	}
+	if s := k.Summaries(""); len(s) != 2 {
+		t.Errorf("kept %+v, want two", s)
+	}
+}
+
+// With an index that does not read no report is found again, and none stays
+// in the store; the next one is kept as ever.
+func TestReportKeeperDropsTheReportsOfAnUnreadableIndex(t *testing.T) {
+	t.Parallel()
+	st := keeperStore(t)
+	ctx := t.Context()
+	old, neighbour := store.Setting("role.diagreport.report.r01"), store.Setting("role.diagreport.other")
+	if err := st.SetSettings(ctx, map[store.SettingKey]string{
+		store.Setting("role.diagreport.index"): `["r01"`, old: "{}", neighbour: "x",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	k := NewKeeper(st, slog.New(slog.DiscardHandler), "role.diagreport.", "matter.role.diagreport")
+	if err := k.Load(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, err := st.GetSetting(ctx, old); ok || err != nil {
+		t.Errorf("a report nothing names stays in the store: %v, %v", ok, err)
+	}
+	if _, ok, err := st.GetSetting(ctx, neighbour); !ok || err != nil {
+		t.Errorf("another key went with it: %v, %v", ok, err)
+	}
+	k.Add(ctx, keptReport(2))
+	again := NewKeeper(st, slog.New(slog.DiscardHandler), "role.diagreport.", "matter.role.diagreport")
+	if err := again.Load(ctx); err != nil || len(again.Summaries("")) != 1 {
+		t.Errorf("after the next report: %v, %+v", err, again.Summaries(""))
+	}
 }
 
 // TestReportKeeperSectionSources: a source that ignores its context is
