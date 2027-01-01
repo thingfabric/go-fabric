@@ -159,6 +159,9 @@ func raiseNumbers(ctx context.Context, name, path string) error {
 			}
 		}
 	}
+	if err := dropTimedStates(ctx, tx); err != nil {
+		return fmt.Errorf("drop the timed states: %w", err)
+	}
 	if err := markRestored(ctx, tx); err != nil {
 		return fmt.Errorf("mark the restore: %w", err)
 	}
@@ -166,6 +169,18 @@ func raiseNumbers(ctx context.Context, name, path string) error {
 		return err
 	}
 	return db.Close()
+}
+
+// dropTimedStates empties the durations of the states that commands limited in time
+// at the moment of the snapshot (the node's nonvolatile.<key>.<cluster>.timed): the
+// device's state after the restore is not the one of that command.
+func dropTimedStates(ctx context.Context, tx *sql.Tx) error {
+	var there int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table' AND name = 'matter_settings'`).Scan(&there); err != nil || there == 0 {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `DELETE FROM matter_settings WHERE key LIKE 'nonvolatile.%.timed'`)
+	return err
 }
 
 // markRestored writes [SettingRestored] for the counters kept in sealed records.

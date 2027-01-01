@@ -55,6 +55,8 @@ func setRising(t *testing.T, db *sql.DB, n rising) {
 		store.Setting("basic_information.configuration_version"): strconv.FormatUint(n.root, 10),
 		store.Setting("bridged_configuration_version.door"):      strconv.FormatUint(n.bridged, 10),
 		store.Setting("bridged.probe"):                           "kept",
+		store.Setting("nonvolatile.door.0101.timed"):             "30s",
+		store.Setting("nonvolatile.door.0006.4003"):              "1",
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -101,6 +103,9 @@ func risingOf(t *testing.T, path string) (n rising) {
 	}
 	if v, _, err := st.GetSetting(ctx, store.Setting("bridged.probe")); err != nil || v != "kept" {
 		t.Errorf("another setting: %q, %v", v, err)
+	}
+	if v, _, err := st.GetSetting(ctx, store.Setting("nonvolatile.door.0006.4003")); err != nil || v != "1" {
+		t.Errorf("a nonvolatile attribute: %q, %v", v, err)
 	}
 	return n
 }
@@ -260,5 +265,26 @@ func TestRestoreRefusesASnapshotOfABegunReset(t *testing.T) {
 	}
 	if got := risingOf(t, path); got != n {
 		t.Errorf("the store moved to %+v", got)
+	}
+}
+
+// TestRestoreDropsTheTimedStates: the snapshot's commands no longer say what the
+// devices do.
+func TestRestoreDropsTheTimedStates(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	snapshot, path := filepath.Join(dir, "snapshot.db"), filepath.Join(dir, "node.db")
+	db := openNumbers(t, snapshot)
+	setRising(t, db, rising{event: 1, checkIn: 1, group: 1, rotating: 1, endpoint: 5, root: 1, bridged: 1})
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Restore(t.Context(), snapshot, path); err != nil {
+		t.Fatal(err)
+	}
+	db = openNumbers(t, path)
+	defer func() { _ = db.Close() }()
+	if v, found, err := store.New(db).GetSetting(t.Context(), store.Setting("nonvolatile.door.0101.timed")); err != nil || found {
+		t.Errorf("the relock of the snapshot's moment: %q, %v", v, err)
 	}
 }
