@@ -160,7 +160,7 @@ func newHealablePlug(t *testing.T, key string) *healablePlug {
 
 // TestWebRTCRequestorGrantFabricReentersAfterRefusedReassembly: the ensure
 // after a reassembly redone by an empty Batch (reassembleIfBehind) asks
-// GrantFabric with reassembleMu released. A Batch that adds the requestor
+// GrantFabric with the Aggregator's reassembly released. A Batch that adds the requestor
 // with an endpoint the bridge refuses serves neither; once the endpoint's
 // source is healed, an empty Batch reassembles, GrantFabric's call back
 // into the Aggregator returns and every granted fabric holds the

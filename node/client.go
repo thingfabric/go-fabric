@@ -619,6 +619,7 @@ func (n *Node) observeTopology(inner func(context.Context) (*endpoint.Topology, 
 		// fans out over t.
 		n.reconcileFabricState(ctx, t)
 		n.syncNewestBindings()
+		topologyAssembled(ctx)
 		return t, nil
 	}
 }

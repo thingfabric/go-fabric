@@ -165,6 +165,11 @@ ClosureControl, that waits for a running one gives up
 when its request ends, and the `MatterClose` of the lights' servers and of
 DoorLock waits for a port until its own `ctx` ends. A port that never returns holds up its server, not
 `Node.Stop` or a reassembly.
+When a device is removed while a port of it does not return, the new device set
+is served at once and the change of the set waits at most 5 s for the server to
+close; the log line `matter.bridge.server_lifecycle_failed` names it. Another
+change of the set that waits meanwhile ends with its own `ctx`, and what it
+changed is served by the next one.
 
 **The other host ports** — DeviceEnergyManagement's `DemManager` hooks,
 the media servers' ports, Messages' `MessagePresenter`, SoilMeasurement's

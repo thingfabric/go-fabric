@@ -13,6 +13,7 @@ import (
 	"slices"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/device"
@@ -132,20 +133,24 @@ type Aggregator struct {
 	detach map[string]deviceseam.Detach
 	closed bool
 
-	// reassembleMu serialises reassembly: each snapshot is taken after the
+	// reassembling is held through a reassembly ([Aggregator.enterReassembly]): each snapshot is taken after the
 	// previous topology was installed, so of two concurrent Add/Remove
 	// calls the later install always reflects both — without it an older
 	// snapshot could install last, dropping a just-added device.
-	reassembleMu sync.Mutex
+	reassembling chan struct{}
 	// reassemblies counts the successful reassemblies (tests; the
 	// aggregator.reassemblies metric counts beside it).
 	reassemblies atomic.Int64
 	// behind records that the last reassembly failed: the node serves a
-	// topology older than the set (issue #633). Written under reassembleMu
-	// — set by a failure, cleared by a success, whose snapshot is taken
-	// after every change before it — and read by the next Batch, which
-	// reassembles while it is set (reassembleIfBehind).
-	behind atomic.Bool
+	// topology older than the set (issue #633). A failed reassembly, and one
+	// that was not waited for, counts behind up; one that succeeds notes in
+	// caughtUp the count it found before its snapshot, which is taken after
+	// every change before. The next Batch reassembles while the two differ
+	// (reassembleIfBehind).
+	behind, caughtUp atomic.Uint64
+	// closeBudget is how long a reassembly waits for the servers it takes off
+	// the wire (serverCloseBudget; tests shorten it).
+	closeBudget time.Duration
 	// leftDetach and leftErase are the unbinding and the erasures of the
 	// batches whose reassembly failed: their devices are still served,
 	// so they wait for a reassembly that succeeds, the next Batch's. a.mu
@@ -859,10 +864,20 @@ func (a *Aggregator) park(erase []reservationOp) {
 
 // markBehind records the topology served as behind the set, as a failed
 // reassembly does.
-func (a *Aggregator) markBehind() {
-	a.reassembleMu.Lock()
-	a.behind.Store(true)
-	a.reassembleMu.Unlock()
+func (a *Aggregator) markBehind() { a.behind.Add(1) }
+
+func (a *Aggregator) isBehind() bool { return a.behind.Load() != a.caughtUp.Load() }
+
+// enterReassembly waits for the reassembly in progress until ctx ends. A caller that
+// gives up leaves a set the topology is behind.
+func (a *Aggregator) enterReassembly(ctx context.Context) (leave func(), err error) {
+	select {
+	case a.reassembling <- struct{}{}:
+	case <-ctx.Done():
+		a.markBehind()
+		return nil, fmt.Errorf("node: waiting for a reassembly in progress: %w", ctx.Err())
+	}
+	return func() { <-a.reassembling }, nil
 }
 
 // finishLeft runs the erasures parked when the node stops: nothing is
@@ -1725,8 +1740,11 @@ func (a *Aggregator) setStarted() {
 
 func (a *Aggregator) reassemble(ctx context.Context) error {
 	err := func() error {
-		a.reassembleMu.Lock()
-		defer a.reassembleMu.Unlock()
+		leave, err := a.enterReassembly(ctx)
+		if err != nil {
+			return err
+		}
+		defer leave()
 		return a.reassembleLocked(ctx)
 	}()
 	a.n.deliverSurfaceChanges() //nolint:contextcheck // the observers get the node's run values: the delivering goroutine may not be the one whose assembly made the change
@@ -1737,17 +1755,20 @@ func (a *Aggregator) reassemble(ctx context.Context) error {
 }
 
 // reassembleIfBehind reassembles if the last reassembly failed
-// ([Aggregator.behind]): judged again under reassembleMu, so of two
+// ([Aggregator.behind]): judged again while it is held, so of two
 // batches that saw it set only the first reassembles — the second finds
 // the topology the first installed, which serves the whole set.
 func (a *Aggregator) reassembleIfBehind(ctx context.Context) error {
-	if !a.behind.Load() {
+	if !a.isBehind() {
 		return nil
 	}
 	ran, err := func() (bool, error) {
-		a.reassembleMu.Lock()
-		defer a.reassembleMu.Unlock()
-		if !a.behind.Load() {
+		leave, err := a.enterReassembly(ctx)
+		if err != nil {
+			return false, err
+		}
+		defer leave()
+		if !a.isBehind() {
 			return false, nil
 		}
 		return true, a.reassembleLocked(ctx)
@@ -1759,13 +1780,54 @@ func (a *Aggregator) reassembleIfBehind(ctx context.Context) error {
 	return err
 }
 
-// reassembleLocked installs a new topology; reassembleMu is held.
+// serverCloseBudget is how long a reassembly waits for the servers it takes off the
+// wire, one that runs a command in a host port that does not return among them. The
+// new topology is served by then; what is left is the bridge's to log
+// (matter.bridge.server_lifecycle_failed names the server), and a server ends its
+// work when the port returns. Every other change of the set waits as long.
+const serverCloseBudget = 5 * time.Second
+
+// closeBudgetKey is the context key of a reassembly's [closeBudget].
+type closeBudgetKey struct{}
+
+// closeBudget ends a reassembly's context some time after its topology was
+// assembled: from there on the bridge only closes and starts servers under it.
+type closeBudget struct {
+	end   context.CancelFunc
+	limit time.Duration
+	timer atomic.Pointer[time.Timer]
+}
+
+// topologyAssembled starts the closeBudget of ctx, if it has one.
+func topologyAssembled(ctx context.Context) {
+	if b, ok := ctx.Value(closeBudgetKey{}).(*closeBudget); ok {
+		b.timer.Store(time.AfterFunc(b.limit, b.end))
+	}
+}
+
+// withCloseBudget is ctx for one reassembly, and its release.
+func (a *Aggregator) withCloseBudget(ctx context.Context) (context.Context, func()) {
+	ctx, cancel := context.WithCancel(ctx)
+	b := &closeBudget{end: cancel, limit: a.closeBudget}
+	return context.WithValue(ctx, closeBudgetKey{}, b), func() {
+		if t := b.timer.Load(); t != nil {
+			t.Stop()
+		}
+		cancel()
+	}
+}
+
+// reassembleLocked installs a new topology; a.reassembling is held.
 func (a *Aggregator) reassembleLocked(ctx context.Context) error {
-	if err := a.n.br.Reassemble(ctx); err != nil {
-		a.behind.Store(true)
+	behind := a.behind.Load()
+	budgeted, release := a.withCloseBudget(ctx)
+	err := a.n.br.Reassemble(budgeted)
+	release()
+	if err != nil {
+		a.markBehind()
 		return fmt.Errorf("node: reassemble: %w", err)
 	}
-	a.behind.Store(false)
+	a.caughtUp.Store(behind)
 	served := a.n.br.Topology()
 	a.mu.Lock()
 	a.applyStagedLocked(served, false)
@@ -1779,7 +1841,7 @@ func (a *Aggregator) reassembleLocked(ctx context.Context) error {
 	return nil
 }
 
-// ensureRequestorACL runs after a successful reassembly, with reassembleMu
+// ensureRequestorACL runs after a successful reassembly, with a.reassembling
 // released: GrantFabric is the host's and may call the Aggregator, whose
 // reassembly takes that lock. The entry is written after the surface is
 // announced, and the ensures of two reassemblies may interleave; the

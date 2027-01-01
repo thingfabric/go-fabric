@@ -503,7 +503,7 @@ func (n *Node) logDrift(ctx context.Context, d *surfaceDrift) {
 // their changes are taken by it once the observer it is in returned — so a
 // change an observer causes is delivered after that observer, not inside
 // it. Called after announceSurface with announceMu and the Aggregator's
-// reassembleMu released.
+// Aggregator.reassembling released.
 //
 // Mirrors matter.js packages/node/src/endpoint/properties/
 // EndpointLifecycle.ts:272-296 at 2fc8945be: a change raised while one is

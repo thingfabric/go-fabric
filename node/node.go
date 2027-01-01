@@ -505,7 +505,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 		if err != nil {
 			return nil, fmt.Errorf("node: endpoint assembler: %w", err)
 		}
-		n.agg = &Aggregator{n: n}
+		n.agg = &Aggregator{n: n, reassembling: make(chan struct{}, 1), closeBudget: serverCloseBudget}
 		snapshotter = n.agg.snapshot
 	}
 	// The binding manager reads the topology the bridge serves.

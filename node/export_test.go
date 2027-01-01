@@ -232,3 +232,7 @@ func CommandWatches(ctx context.Context, n *Node) int {
 	defer n.cmdRec.mu.Unlock()
 	return len(n.cmdRec.watches)
 }
+
+// SetServerCloseBudget has a's reassemblies wait d for the servers they take off the
+// wire.
+func SetServerCloseBudget(a *Aggregator, d time.Duration) { a.closeBudget = d }
