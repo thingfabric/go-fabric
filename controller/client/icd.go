@@ -680,7 +680,7 @@ func (n *Node) saveICD(reg *ICDRegistration) *storeWrite {
 	if n.erased {
 		return nil
 	}
-	return n.persist.writes.add(func(io context.Context) error {
+	return n.entries.save(icdEntry, func(io context.Context) error {
 		err := n.store.SaveEntries(io, n.cfg.ID, splitEntry(values, entryICD, entryICDKeys, icdFieldKey, icdFieldPendingKey))
 		if err != nil {
 			n.log.Warn("matter.controller.client.store_write_failed", slog.String("what", "icd registration"), slog.Any("err", err))
@@ -914,8 +914,10 @@ func (c *ICDClient) readPeerFabrics(ctx context.Context) ([]fabricDescriptor, er
 // [*ICDPeerAsleepError] and the registration stays. Once the peer is awake
 // our side is cleared, and UnregisterClient goes out with the key that was in
 // use; an error of it is returned, with our side clear all the same. A
-// registration or key refresh that runs is ended. Without a registration it
-// does nothing, and two calls share one run. It is [ErrICDOperation] beside a
+// registration or key refresh that runs is ended. A store that refuses the clear
+// is [ErrNotPersisted], once the peer was told: a restart before the clear is
+// saved brings the registration back here. Without a registration it does
+// nothing but save a clear that is not saved yet, and two calls share one run. It is [ErrICDOperation] beside a
 // Forget, and [ErrICDAbandoned] when a Forget, a decommission or Close came
 // before the clear. Mirrors matter.js IcdClient.ts:611-636 (Core §9.16.7.3).
 func (c *ICDClient) Unregister(ctx context.Context) error {
@@ -926,7 +928,7 @@ func (c *ICDClient) Unregister(ctx context.Context) error {
 	}
 	if c.op == nil && c.reg == nil {
 		c.mu.Unlock()
-		return nil
+		return c.clearSaved(ctx, c.n.entries.unsaved(icdEntry))
 	}
 	op, err := c.startLocked(icdUnregistering, nil, c.unregisterOnPeer)
 	c.mu.Unlock()
@@ -948,18 +950,19 @@ func (c *ICDClient) unregisterOnPeer(op *icdOperation) error {
 		}
 		return c.abandoned(op, err)
 	}
-	key, ok := c.clearLocal(op)
+	key, perr, ok := c.clearLocal(op)
 	if !ok {
 		return fmt.Errorf("%w: ICD unregistration was abandoned", ErrICDAbandoned)
 	}
 	_, err = c.n.Invoke(withoutICDHold(op.ctx), 0, icddef.UnregisterClientRequest{CheckInNodeId: own, VerificationKey: &key}, InvokeOptions{})
-	return err
+	return errors.Join(err, perr)
 }
 
 // Forget ends the registration on our side alone; the peer goes on sending
 // Check-Ins nobody here reads, until a Register replaces its entry. It ends
-// whatever other operation runs, an Unregister only up to its clear, and
-// without a registration it does nothing. Mirrors matter.js
+// whatever other operation runs, an Unregister only up to its clear. A store
+// that refuses the clear is [ErrNotPersisted]. Without a registration it does
+// nothing but save a clear that is not saved yet. Mirrors matter.js
 // IcdClient.ts:651-677.
 func (c *ICDClient) Forget(ctx context.Context) error {
 	c.mu.Lock()
@@ -969,14 +972,15 @@ func (c *ICDClient) Forget(ctx context.Context) error {
 	}
 	if c.reg == nil && (c.op == nil || c.op.kind != icdRegistering) {
 		c.mu.Unlock()
-		return nil
+		return c.clearSaved(ctx, c.n.entries.unsaved(icdEntry))
 	}
 	op, err := c.startLocked(icdForgetting, nil, func(op *icdOperation) error { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
-		if _, ok := c.clearLocal(op); !ok {
+		_, perr, ok := c.clearLocal(op)
+		if !ok {
 			return fmt.Errorf("%w: ICD forget was abandoned", ErrICDAbandoned)
 		}
 		c.log.Info("matter.controller.client.icd_forgotten", slog.String("reason", "no peer UnregisterClient; the peer retains a stale registration"))
-		return nil
+		return perr
 	})
 	c.mu.Unlock()
 	if err != nil {
@@ -986,20 +990,33 @@ func (c *ICDClient) Forget(ctx context.Context) error {
 }
 
 // clearLocal is the commit of Unregister and Forget: no stored registration,
-// no receive path. key is the key that was registered; ok is false when op
-// was replaced before (IcdClient.ts:683-691).
-func (c *ICDClient) clearLocal(op *icdOperation) (key []byte, ok bool) {
+// no receive path. key is the key that was registered, err the store's
+// ([ICDClient.clearSaved]); ok is false when op was replaced before
+// (IcdClient.ts:683-691).
+func (c *ICDClient) clearLocal(op *icdOperation) (key []byte, err error, ok bool) { //nolint:revive,staticcheck // ok says whether the other two are
 	t := c.commit(op)
 	if t == nil {
-		return nil, false
+		return nil, nil, false
 	}
 	if reg := t.registration(); reg != nil {
 		key = bytes.Clone(reg.Key)
 	}
 	t.persist(nil)
 	c.dropReceivePath()
-	_ = t.end(op.ctx) // logged
-	return key, true
+	return key, notCleared(c.n, t.end(op.ctx)), true
+}
+
+// clearSaved waits within ctx for w, the save of a cleared registration.
+func (c *ICDClient) clearSaved(ctx context.Context, w *storeWrite) error {
+	return notCleared(c.n, w.wait(ctx))
+}
+
+// notCleared is err, of the save of a cleared registration, as [ErrNotPersisted].
+func notCleared(n *Node, err error) error {
+	if err == nil {
+		return nil
+	}
+	return fmt.Errorf("%w: cleared ICD registration of node %q: %w", ErrNotPersisted, n.cfg.ID, err)
 }
 
 // StayActive asks the peer to stay active for at least d and returns what

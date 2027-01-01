@@ -6,11 +6,13 @@ package client
 import (
 	"context"
 	"errors"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // reportTo applies values at version to c and adds their write, as a report of the
@@ -172,5 +174,40 @@ func TestRefusedEraseIsMadeAgain(t *testing.T) {
 	}
 	if clk.armed() != 0 {
 		t.Error("a timer is armed with nothing to erase")
+	}
+}
+
+// refusingEntries refuses the entries while fail is set.
+type refusingEntries struct {
+	MemoryStore
+	fail atomic.Bool
+}
+
+func (s *refusingEntries) SaveEntries(ctx context.Context, nodeID string, entries map[store.SettingKey]map[uint32][]byte) error {
+	if s.fail.Load() {
+		return errors.New("store full")
+	}
+	return s.MemoryStore.SaveEntries(ctx, nodeID, entries)
+}
+
+// TestRefusedSaveOfAnErasedNodeIsNotMadeAgain: it would bring back rows of a node
+// that is gone.
+func TestRefusedSaveOfAnErasedNodeIsNotMadeAgain(t *testing.T) {
+	t.Parallel()
+	st, clk := &refusingEntries{}, newManualClock()
+	p, _ := newTestPersister(st, 0, clk)
+	e := entryWrites{writes: &p.writes, clock: clk, log: p.log}
+	st.fail.Store(true)
+	w := e.save(recordEntry, func(io context.Context) error {
+		return st.SaveEntries(io, "n", map[store.SettingKey]map[uint32][]byte{entryRecord: {recHostname: {1}}})
+	})
+	if err := w.wait(t.Context()); err == nil || clk.armed() != 1 {
+		t.Fatalf("the save: %v, %d timers, want it refused and one", err, clk.armed())
+	}
+	e.end()
+	st.fail.Store(false)
+	clk.Advance(time.Hour)
+	if ids, _ := st.NodeIDs(t.Context()); len(ids) != 0 || clk.armed() != 0 {
+		t.Errorf("rows of %v, %d timers, want none", ids, clk.armed())
 	}
 }

@@ -127,6 +127,9 @@ var (
 	ErrLoadFailed = errors.New("client: the node could not be loaded from the store")
 	// ErrNotPersisted: a change of the node's record or settings took
 	// effect, but saving it failed; the error wraps the store's. The node
-	// works on with the change, and a restart loads what was saved before.
+	// works on with the change and saves it again by itself: with its next
+	// change, after a minute and then after twice as long each time, an hour
+	// at most, and when it stops. A restart before one of these succeeds
+	// loads what was saved before.
 	ErrNotPersisted = errors.New("client: node state was changed but not saved")
 )

@@ -218,6 +218,9 @@ type persister struct {
 	log      *slog.Logger
 	// writes are the node's store writes, the image's and its entries'.
 	writes storeWrites
+	// entries are the saves of the node's own entries, which a flush makes
+	// again where the store refused them; nil for a persister without any.
+	entries *entryWrites
 	// image is the node's lock, which guards the caches.
 	image sync.Locker
 
@@ -522,6 +525,9 @@ func (p *persister) addFlush() {
 	p.timer = nil
 	erases := p.erases.Len() > 0
 	p.mu.Unlock()
+	if p.entries != nil {
+		p.entries.again()
+	}
 	if erases {
 		p.writes.add(p.eraseRefused)
 	}

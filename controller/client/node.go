@@ -44,6 +44,9 @@ type Node struct {
 	rand    func() float64
 	store   Store
 	persist *persister
+	// entries are the saves of the settings, the record and the ICD
+	// registration.
+	entries entryWrites
 	// jobs runs subscription reports' store writes and hooks off their
 	// exchanges, in order (applyDeferred).
 	jobs *jobQueue
@@ -190,6 +193,8 @@ func unloadedNode(ctx context.Context, cfg nodeSpec) *Node {
 		io = cfg.owner.storeIO()
 	}
 	n.persist = &persister{store: n.store, nodeID: cfg.ID, interval: cfg.FlushInterval, clock: n.clock, log: n.log, writes: storeWrites{io: io, inflight: inflight.Of(n.clock)}, image: &n.mu}
+	n.entries = entryWrites{writes: &n.persist.writes, clock: n.clock, log: n.log}
+	n.persist.entries = &n.entries
 	return n
 }
 
@@ -497,7 +502,7 @@ func (n *Node) loadEntries(ctx context.Context) error {
 }
 
 // saveSettingsLocked adds the write of the settings; settingsSaved is its
-// outcome. The caller holds n.mu (or owns n exclusively).
+// outcome, and one the store refuses is made again ([entryWrites]). The caller holds n.mu (or owns n exclusively).
 func (n *Node) saveSettingsLocked() *storeWrite {
 	if n.erased {
 		return nil
@@ -506,7 +511,7 @@ func (n *Node) saveSettingsLocked() *storeWrite {
 	if err != nil {
 		return notStored(err)
 	}
-	return n.persist.writes.add(func(io context.Context) error {
+	return n.entries.save(settingsEntry, func(io context.Context) error {
 		return n.store.SaveEntries(io, n.cfg.ID, map[store.SettingKey]entryFields{entrySettings: values})
 	})
 }
@@ -617,8 +622,10 @@ func (n *Node) start(ctx context.Context) (started bool, err error) {
 // hook must not call it.
 //
 // Whatever ctx does, the node is offline when Stop returns and the store's
-// flush timer is stopped: a stopped node arms none, so nothing of it
-// writes to the store on a timer until [Node.Start].
+// flush timer is stopped: a stopped node arms none, so nothing of its image is
+// written to the store on a timer until [Node.Start]. A change of its record or
+// settings that the store refused is saved again on a timer until [Node.Close]
+// ([ErrNotPersisted]).
 //
 // When ctx ends while jobs are still queued — a hook that blocks, on the
 // host's own I/O or on a lock the caller of Stop holds — Stop returns
@@ -717,6 +724,7 @@ func (n *Node) Close(ctx context.Context) error {
 	if n.icd != nil {
 		n.icd.close()
 	}
+	n.entries.end()
 	return err
 }
 
@@ -750,13 +758,14 @@ func (n *Node) icdModeLocked() int64 {
 // when newly commissioned) or closes it; a stopped one follows the choice
 // at its next start — matter.js NetworkClient's autoSubscribe state, whose
 // change runs #syncAutoSubscribe (NetworkClient.ts:46, :114-116, :131-238
-// at 2fc8945be). An unchanged choice is nothing. A choice that could not be
-// saved takes effect all the same and returns [ErrNotPersisted].
+// at 2fc8945be). An unchanged choice is nothing, unless it is not saved yet. A
+// choice that could not be saved takes effect all the same and returns
+// [ErrNotPersisted].
 func (n *Node) SetAutoSubscribe(ctx context.Context, on bool) error {
 	n.mu.Lock()
 	if n.settings.autoSubscribe == on {
 		n.mu.Unlock()
-		return nil
+		return n.settingsSaved(ctx, n.entries.unsaved(settingsEntry))
 	}
 	n.settings.autoSubscribe = on
 	w := n.saveSettingsLocked()
@@ -790,12 +799,13 @@ func (n *Node) AutoSubscribe() bool {
 // disabled and returns without starting it, so the node ends disabled. A Stop
 // that fails returns its error and leaves the node enabled as before. A mark
 // that could not be saved leaves the node disabled and returns
-// [ErrNotPersisted].
+// [ErrNotPersisted]; a Disable of a disabled node saves a mark that is not
+// saved yet.
 func (n *Node) Disable(ctx context.Context) error {
 	n.mu.Lock()
 	if n.settings.disabled {
 		n.mu.Unlock()
-		return nil
+		return n.settingsSaved(ctx, n.entries.unsaved(settingsEntry))
 	}
 	n.disabling++
 	n.mu.Unlock()
@@ -826,12 +836,13 @@ func (n *Node) Disable(ctx context.Context) error {
 // Enable lifts Disable and starts the node — ClientNode.enable
 // (ClientNode.ts:295-302 at 2fc8945be). A lift that could not be saved
 // starts the node all the same and returns [ErrNotPersisted] with the
-// start's error.
+// start's error; an Enable of an enabled node saves a lift that is not saved
+// yet.
 func (n *Node) Enable(ctx context.Context) error {
 	n.mu.Lock()
 	if !n.settings.disabled {
 		n.mu.Unlock()
-		return nil
+		return n.settingsSaved(ctx, n.entries.unsaved(settingsEntry))
 	}
 	n.settings.disabled = false
 	w := n.saveSettingsLocked()
@@ -888,6 +899,7 @@ func (n *Node) Erase(ctx context.Context) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
+		n.entries.end() // a save made again would bring rows back
 		return n.store.EraseNode(ctx, n.cfg.ID)
 	})
 	n.mu.Unlock()
