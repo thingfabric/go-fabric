@@ -34,6 +34,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/opqueue"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
@@ -160,7 +161,7 @@ type DeviceEnergyManagementServer struct {
 	// SetOptOutState and Close take it first, so they run one at a time as
 	// on chip's single-threaded stack, and it is held across the manager
 	// hooks; from inside one the host is refused what takes it ([ErrInCommand]).
-	op sync.Mutex
+	op opqueue.Queue
 	// mu guards the delegate state below; it is released across every
 	// manager hook (hook), so the hook may call the state setters.
 	//
@@ -191,12 +192,13 @@ type DeviceEnergyManagementServer struct {
 	// those of an earlier process that still have to be ended; keptMoved: since
 	// they were last told. optOutSet: the host stated the opt-out here. started:
 	// between MatterStart and MatterClose. ending: the host is asked to end what
-	// is left. successor: who has the place of a server that was closed, nil
+	// is left, which closes ended. successor: who has the place of a server that was closed, nil
 	// while it is served.
 	kept, left       demSessions
 	keptMoved        bool
 	optOutSet        bool
 	started, ending  bool
+	ended            chan struct{}
 	successor        contract.KeptStateSuccessor
 	observers        keptObservers
 	interruptedMeter dem.DemInterruptedEnergy // nil when the manager is none
@@ -1380,15 +1382,33 @@ func (s *DeviceEnergyManagementServer) SetEndpoint(endpoint datatype.EndpointNum
 }
 
 // Close stops the adjustment, power-range and pause timers (chip's destructor,
-// DeviceEnergyManagementDelegateImpl.cpp:45-53).
-func (s *DeviceEnergyManagementServer) Close() {
-	s.op.Lock()
-	defer s.op.Unlock()
+// DeviceEnergyManagementDelegateImpl.cpp:45-53). It waits for the manager hook that
+// runs, the cancel of a session an earlier process left among them, until ctx ends at
+// most; then the command with that hook stops the timers when it ends. No cancel begins
+// after it.
+func (s *DeviceEnergyManagementServer) Close(ctx context.Context) error {
+	if err := s.op.Close(ctx, func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.started = false
+		s.powerAdjustTimer.stop()
+		s.pauseTimer.stop()
+		s.rangeTimer.stop()
+	}); err != nil {
+		return err
+	}
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.powerAdjustTimer.stop()
-	s.pauseTimer.stop()
-	s.rangeTimer.stop()
+	ended := s.ended
+	s.mu.Unlock()
+	if ended == nil {
+		return nil
+	}
+	select {
+	case <-ended:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 // hook calls a manager hook with mu released: the caller holds op and mu,

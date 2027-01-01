@@ -77,7 +77,11 @@ func (h *keptHost) Pause(context.Context, uint32, dem.AdjustmentCauseEnum) error
 func (h *keptHost) PauseCompleted(context.Context) error { return h.did("paused", nil) }
 
 func (h *keptHost) CancelPause(_ context.Context, c dem.CauseEnum) error {
-	return h.did(fmt.Sprint("cancel pause ", c), h.refusal())
+	err := h.did(fmt.Sprint("cancel pause ", c), h.refusal())
+	if h.hold != nil {
+		<-h.hold
+	}
+	return err
 }
 
 func (h *keptHost) PowerRangeAdjust(context.Context, *int64, *int64, uint32, dem.AdjustmentCauseEnum) error {
@@ -111,7 +115,7 @@ func keptDEM(t *testing.T, features dem.Feature, host dem.DemManager) (*energy.D
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(srv.Close)
+	t.Cleanup(closing(srv))
 	return srv, &energyEvents{}
 }
 
@@ -532,4 +536,48 @@ func TestDEMRefusedCancelIsAskedAgain(t *testing.T) {
 			})
 		})
 	}
+}
+
+// TestDEMCloseWaitsForTheCancel: Close returns once the host has answered for the
+// session an earlier process left, or when its context ends, and begins no cancel after.
+func TestDEMCloseWaitsForTheCancel(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		host := &keptHost{}
+		left, ev := keptDEM(t, keptPA, host)
+		serveDEM(t, left, ev)
+		demSessionCases()["pause"].begin(t, left)
+		kept := keptOf(left).Value()
+		start := func() *energy.DeviceEnergyManagementServer {
+			srv, ev := keptDEM(t, keptPA, host)
+			if err := keptOf(srv).Restore(t.Context(), kept); err != nil {
+				t.Fatal(err)
+			}
+			host.take()
+			serveDEM(t, srv, ev)
+			return srv
+		}
+		srv := start()
+		if err := srv.Close(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		asked := host.take()
+		synctest.Wait()
+		if late := host.take(); len(late) != 0 {
+			t.Errorf("asked %q after the close, %q before", late, asked)
+		}
+
+		host.hold = make(chan struct{})
+		srv = start()
+		synctest.Wait()
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+		defer cancel()
+		if err := srv.Close(ctx); !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("Close during a cancel that takes its time: %v", err)
+		}
+		close(host.hold)
+		if err := srv.Close(t.Context()); err != nil {
+			t.Error(err)
+		}
+	})
 }

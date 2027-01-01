@@ -114,7 +114,7 @@ func newDEM(t *testing.T, features dem.Feature, host *demHost) (*energy.DeviceEn
 	ev := &energyEvents{}
 	srv.SetMatterEventEmitter(ev)
 	srv.SetEndpoint(3)
-	t.Cleanup(srv.Close)
+	t.Cleanup(closing(srv))
 	return srv, ev
 }
 

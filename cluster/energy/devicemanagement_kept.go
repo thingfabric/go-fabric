@@ -166,9 +166,13 @@ func (s *DeviceEnergyManagementServer) endLeftSoonLocked(ctx context.Context) {
 	if s.left == (demSessions{}) || !s.started || s.ending {
 		return
 	}
-	s.ending = true
+	ended := make(chan struct{})
+	s.ending, s.ended = true, ended
 	ctx = hostcall.Enter(ctx)
-	go observe.Contain(logger(), "matter.energy.panic", "interrupted", func() { s.endLeft(ctx) })
+	go func() {
+		defer close(ended)
+		observe.Contain(logger(), "matter.energy.panic", "interrupted", func() { s.endLeft(ctx) })
+	}()
 }
 
 // endLeft has the host end the sessions an earlier process left. One it refuses stays
@@ -217,7 +221,7 @@ func (s *DeviceEnergyManagementServer) endLeftLocked(ctx context.Context, tx *sp
 		}
 		was := **k.left
 		if err := s.hook(ctx, k.cancel); err != nil {
-			logger().WarnContext(ctx, "matter.energy.interrupted_session_not_ended", slog.String("session", k.kind), slog.Any("err", err))
+			logger().WarnContext(ctx, "matter.energy.interrupted_session_not_ended", slog.String("kind", k.kind), slog.Any("err", err))
 			continue
 		}
 		s.dropLocked(k.left)
@@ -247,8 +251,14 @@ func (s *DeviceEnergyManagementServer) interruptedLocked(ctx context.Context, ev
 		})
 	}
 	if !timed || now < was.Start || !known {
-		logger().InfoContext(ctx, "matter.energy.interrupted_session_untold", slog.String("event", event),
-			slog.Bool("duration_known", timed && now >= was.Start), slog.Bool("energy_known", known))
+		var missing []string
+		if !timed || now < was.Start {
+			missing = append(missing, "duration")
+		}
+		if !known {
+			missing = append(missing, "energy")
+		}
+		logger().InfoContext(ctx, "matter.energy.interrupted_session_untold", slog.String("event", event), slog.Any("missing", missing))
 		return 0, 0, false
 	}
 	return now - was.Start, energy, true
@@ -371,7 +381,7 @@ func (s *DeviceEnergyManagementServer) settleEstate(ctx context.Context, heir *D
 		session := *kept
 		if err := cancel(ctx, tx, contract.OriginHostSet, dem.CauseOffline); err != nil {
 			*left, s.keptMoved = session, true
-			logger().WarnContext(ctx, "matter.energy.session_not_ended", slog.String("session", kind), slog.Any("err", err))
+			logger().WarnContext(ctx, "matter.energy.session_not_ended", slog.String("kind", kind), slog.Any("err", err))
 		}
 	}
 	if s.powerAdjustInProgress && !takes(dem.FeaturePowerAdjustment) {

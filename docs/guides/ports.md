@@ -279,7 +279,7 @@ the kit server implements for host inputs: the switch's.
 | CameraAvStreamManagement | `UpdateVideoStreamRefCount`, `UpdateAudioStreamRefCount`, `UpdateSnapshotStreamRefCount`, `ReusableVideoStreamID`, `ReusableSnapshotStreamID`, `ResourceAvailable` |
 | Chime | `SoundsChanged` |
 | CommodityTariff | `SyncTime` (the poll the server runs itself with a `SyncInterval`) |
-| DeviceEnergyManagement | `Close` (stops its timers) |
+| DeviceEnergyManagement | `Close` (stops its timers and waits for the hook that runs) |
 | JointFabricAdministrator | `PeerAdministratorEndpoint`, `VIDVerifiedFabric` — [Joint Fabric](joint-fabric.md) |
 | JointFabricDatastore | the anchor and status setters, `AnchorFabricIndex`, the node, key set, admin, group, endpoint, binding and ACL operations (each pushing through the `DatastoreSync` before it returns), `RefreshNode`, `ForceAddGroup`, `ForceAddNodeKeySetEntry`, `Wait` — [Joint Fabric](joint-fabric.md) |
 | DishwasherAlarm, RefrigeratorAlarm, TemperatureAlarm | `ResetLatchedAlarms` |

@@ -232,7 +232,7 @@ func TestDEMObserverCallsBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(srv.Close)
+	t.Cleanup(closing(srv))
 	hook := hooked(srv)
 	r := observe(srv)
 	ctx := context.Background()

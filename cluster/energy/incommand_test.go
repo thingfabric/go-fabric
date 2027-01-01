@@ -56,7 +56,7 @@ func TestOptOutInsideAManagersHook(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			t.Cleanup(srv.Close)
+			t.Cleanup(closing(srv))
 			before := srv.AbsMaxPower()
 			var kept context.Context
 			host.ask = func(ctx context.Context) {

@@ -240,7 +240,7 @@ func (k keptLockout) Precede(ctx context.Context, next contract.KeptState) {
 		return
 	}
 	d := k.Value()
-	slog.DebugContext(ctx, "matter.doorlock.lockout_record_not_shared", slog.String("successor", fmt.Sprintf("%T", next)), slog.String("lockout", d))
+	slog.DebugContext(ctx, "matter.doorlock.lockout_record_not_shared", slog.String("type", fmt.Sprintf("%T", next)), slog.String("lockout", d))
 	if d != "" {
 		_ = next.Restore(ctx, d) // one that reads none has no use for it
 	}

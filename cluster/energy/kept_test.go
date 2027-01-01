@@ -36,3 +36,8 @@ func (p *place) hand(ctx context.Context, from, to contract.KeptStateKeeper) {
 	p.serves = to
 	keptOf(from).HandOver(ctx, p.successor)
 }
+
+// closing closes srv at a test's end, when the test's own context is over.
+func closing(srv *energy.DeviceEnergyManagementServer) func() {
+	return func() { _ = srv.Close(context.Background()) }
+}

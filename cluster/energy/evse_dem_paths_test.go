@@ -146,7 +146,7 @@ func TestDEMRefusals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer srv3.Close()
+	defer func() { _ = srv3.Close(context.Background()) }()
 	_ = srv3.SetForecast(context.Background(), triggerForecast(now))
 	_ = srv3.SetPowerAdjustmentCapability(context.Background(), triggerCapability())
 	if err := demInvoke(srv3, dem.CmdRequestConstraintBasedForecast, dem.RequestConstraintBasedForecastRequest{Cause: dem.AdjustmentCauseLocalOptimization}); err != nil {

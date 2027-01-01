@@ -413,8 +413,9 @@ func (s *Server) RecordPowerRangeAdjustEnd(ctx context.Context, data PowerRangeA
 // events see the entered context; it is not abortable. An accessor, a
 // configuration setter and Close take none.
 type Host interface {
-	// Close stops the adjustment and pause timers.
-	Close()
+	// Close stops the adjustment and pause timers and waits for the host's hook that
+	// runs, the cancel of an interrupted session among them, until ctx ends at most.
+	Close(ctx context.Context) error
 }
 
 // Host returns the mounted server's host methods when it implements

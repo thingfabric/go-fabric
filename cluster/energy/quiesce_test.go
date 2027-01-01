@@ -39,7 +39,7 @@ func TestDEMQuiesceStopsItsTimers(t *testing.T) {
 	ev := &energyEvents{}
 	srv.SetMatterEventEmitter(ev)
 	srv.SetEndpoint(3)
-	t.Cleanup(srv.Close)
+	t.Cleanup(closing(srv))
 	if err := srv.SetPowerAdjustmentCapability(context.Background(), triggerCapability()); err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +136,7 @@ func TestDEMCommandAfterQuiesceArmsNoTimer(t *testing.T) {
 	ev := &energyEvents{}
 	srv.SetMatterEventEmitter(ev)
 	srv.SetEndpoint(3)
-	t.Cleanup(srv.Close)
+	t.Cleanup(closing(srv))
 	if err := srv.SetPowerAdjustmentCapability(context.Background(), triggerCapability()); err != nil {
 		t.Fatal(err)
 	}
@@ -178,7 +178,7 @@ func TestDEMAFinishedAdjustmentIsNotResumed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(srv.Close)
+	t.Cleanup(closing(srv))
 	if err := srv.SetPowerAdjustmentCapability(context.Background(), triggerCapability()); err != nil {
 		t.Fatal(err)
 	}
