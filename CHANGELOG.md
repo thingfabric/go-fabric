@@ -39,6 +39,8 @@ pseudo-version of `main`.
 ### Fixed
 
 - A node on Wi-Fi stayed off its network after wpa_supplicant had restarted, until somebody restarted the node, and read as connected. `wifi/wpasupplicant` now follows the service, takes its interface again and has the node join its committed network; the same after wpa_supplicant let go of the interface and after a lost connection to the system bus.
+- A node that is commissioned over BLE and whose Bluetooth service was away for a moment, at boot above all, stayed invisible over BLE until its commissioning window opened again. A refused GATT service and a refused advertisement are now tried again with a pause that grows from a second to a minute, until the window is off the radio; `bridge.Bridge.StartBLE` still answers the first refusal.
+- `bridge`: a window withdrawn while the radio registered the GATT service is no longer advertised once the registration is done.
 
 ## [0.52.0] — 2026-12-31
 

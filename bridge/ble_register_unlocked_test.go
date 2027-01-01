@@ -123,11 +123,15 @@ func TestStartBLERegistersWithoutTheLock(t *testing.T) {
 					t.Errorf("WithdrawBLE from inside RegisterService: %v", err)
 				}
 			}
-			if err := h.bridge.StartBLE(context.Background(), bleWindow); err != nil {
-				t.Fatalf("StartBLE: %v", err)
+			// The window was withdrawn before it was on the radio: the service
+			// stays, and nothing is advertised.
+			if err := h.bridge.StartBLE(context.Background(), bleWindow); !errors.Is(err, errBLEWithdrawn) {
+				t.Fatalf("StartBLE = %v, want errBLEWithdrawn", err)
 			}
 			settle(t, "the GATT service served", func() bool { s, _ := p.Radio().Serving(); return s })
-			settle(t, "advertised", func() bool { _, a := p.Radio().Advertising(); return a })
+			if _, advertising := p.Radio().Advertising(); advertising {
+				t.Error("the radio advertises a window that was withdrawn")
+			}
 		})
 	})
 }
