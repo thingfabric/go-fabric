@@ -115,12 +115,12 @@ func acquireLock(path string) (release func(), err error) {
 			return nil, err
 		}
 		if err := finishRestore(key, nil); err != nil {
-			releaseLocked(key, path)
+			releaseLocked(key)
 			return nil, fmt.Errorf("store: finish the restore of %q: %w", path, err)
 		}
 	}
 	h.count++
-	return releaser(key, path), nil
+	return releaser(key), nil
 }
 
 // acquireLockExclusive takes the instance lock of the database file at path
@@ -140,7 +140,7 @@ func acquireLockExclusive(path string) (key string, release func(), err error) {
 		return "", nil, err
 	}
 	h.count, h.exclusive = 1, true
-	return key, releaser(key, path), nil
+	return key, releaser(key), nil
 }
 
 // lockKey is the key of the database file at path in held.locks: absolute,
@@ -163,7 +163,7 @@ func lockKey(path string) (string, error) {
 // lockAs takes the operating system's lock for key, held by no handle yet.
 // The caller holds held.
 func lockAs(key, path string) (*heldLock, error) {
-	f, err := lockFile(path)
+	f, err := lockFile(key, path)
 	if err != nil {
 		return nil, err
 	}
@@ -173,11 +173,11 @@ func lockAs(key, path string) (*heldLock, error) {
 }
 
 // releaser is the release of one handle's share, which counts once.
-func releaser(key, path string) func() {
+func releaser(key string) func() {
 	return sync.OnceFunc(func() {
 		held.Lock()
 		defer held.Unlock()
-		releaseLocked(key, path)
+		releaseLocked(key)
 	})
 }
 
@@ -185,7 +185,7 @@ func releaser(key, path string) func() {
 // with the last; the caller holds held. The pid file goes first, while the lock is still held;
 // the lock file stays: removing a file another process may be opening to
 // lock would let two processes lock two different files.
-func releaseLocked(key, path string) {
+func releaseLocked(key string) {
 	h := held.locks[key]
 	if h == nil {
 		return
@@ -195,23 +195,25 @@ func releaseLocked(key, path string) {
 		return
 	}
 	delete(held.locks, key)
-	_ = os.Remove(path + pidSuffix)
+	_ = os.Remove(key + pidSuffix)
 	if h.file != nil {
 		_ = h.file.Close() // closing the descriptor releases the lock
 	}
 }
 
-// lockFile opens <path>.lock and takes the operating system's lock on it,
-// then writes the information file. Another holder is a [*LockError].
-func lockFile(path string) (*os.File, error) {
+// lockFile opens <key>.lock and takes the operating system's lock on it,
+// then writes the information file. Another holder is a [*LockError] that names
+// path. key has the symbolic links resolved: a process that opens the file under
+// another name finds the same lock.
+func lockFile(key, path string) (*os.File, error) {
 	if !osLocks {
 		return nil, nil
 	}
-	f, err := os.OpenFile(path+lockSuffix, os.O_RDWR|os.O_CREATE, 0o600) //nolint:gosec // the caller's own store path
+	f, err := os.OpenFile(key+lockSuffix, os.O_RDWR|os.O_CREATE, 0o600) //nolint:gosec // the caller's own store path
 	if errors.Is(err, fs.ErrPermission) || errors.Is(err, syscall.EROFS) {
 		// A medium that takes no write: the lock file an earlier run left is
 		// locked as well when it is only read.
-		if r, rerr := os.Open(path + lockSuffix); rerr == nil { //nolint:gosec // as above
+		if r, rerr := os.Open(key + lockSuffix); rerr == nil { //nolint:gosec // as above
 			f, err = r, nil
 		}
 	}
@@ -225,13 +227,13 @@ func lockFile(path string) (*os.File, error) {
 	}
 	if held {
 		_ = f.Close()
-		return nil, &LockError{Path: path, PID: readLockPID(path + pidSuffix)}
+		return nil, &LockError{Path: path, PID: readLockPID(key + pidSuffix)}
 	}
 	// Information only: on a full or read-only medium the lock stands without
 	// it, and a refusal then names no pid. A former holder's goes, so it names
 	// no wrong one.
-	if err := os.WriteFile(path+pidSuffix, []byte(strconv.Itoa(os.Getpid())+" "+processToken()), 0o600); err != nil {
-		_ = os.Remove(path + pidSuffix)
+	if err := os.WriteFile(key+pidSuffix, []byte(strconv.Itoa(os.Getpid())+" "+processToken()), 0o600); err != nil {
+		_ = os.Remove(key + pidSuffix)
 	}
 	return f, nil
 }
