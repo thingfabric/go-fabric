@@ -60,7 +60,8 @@ var ErrStopped = errors.New("node: stopped")
 // bridge's start failed closed: the stored fabrics could not be listed or
 // a fabric's CASE identity did not load (the node is then not opened for
 // commissioning, and a fabric whose identity did not load is not
-// reachable over CASE), the ICD did not enter active mode, or — with a
+// reachable over CASE; what the store only failed to return is read again
+// with a growing pause while the node runs, and served then), the ICD did not enter active mode, or — with a
 // Groups server assembled — the group send socket did not open
 // ([groups.Manager.Sender] answers groups.ErrNoInterface; without one the
 // failure is only logged). The node runs and counts as started — Stop
@@ -290,8 +291,10 @@ type Node struct {
 	// that only a fail-safe added leaves it false, so the fail-safe's
 	// rollback of that fabric decommissions nothing.
 	commissioned atomic.Bool
-	cancel       context.CancelFunc
-	keeperWG     sync.WaitGroup
+	// reads is what the store did not return of the fabrics (fabric_load.go).
+	reads    fabricReads
+	cancel   context.CancelFunc
+	keeperWG sync.WaitGroup
 	// keeperMu orders the keepers a handler starts (goKeeper:
 	// reopenWhenIdle's, leaveRadioWhenCommissioned's) against Stop:
 	// stopLocked sets stopping under it before the teardown, and a keeper
@@ -971,6 +974,7 @@ func (n *Node) fabricInstalled(ctx context.Context, fabricIndex datatype.FabricI
 	n.invalidateFabricCount()
 	if err := n.caseIDs.load(ctx, n.st, fabricIndex); err != nil {
 		n.logger.WarnContext(ctx, "case.identity.reload_failed", slog.Any("err", err))
+		n.oweIdentity(fabricIndex, err)
 		return
 	}
 	if !n.announceInstalled(ctx, fabricIndex) {
@@ -1283,7 +1287,7 @@ func (n *Node) fabricUpdated(ctx context.Context, fabricIndex datatype.FabricInd
 		// memory is not the committed one any more (the replaced NOC, or
 		// after a rolled-back update the new one), so it answers no
 		// Sigma1 and is no longer advertised until a later load succeeds
-		// — the next update, a rollback or the next start.
+		// (oweIdentity below).
 		// connectedhomeip deletes the fabric when the commit of its
 		// pending data fails in storage, on an update as well
 		// (FabricTable.cpp:2064-2070 at 043d5633); the stored fabric is
@@ -1322,6 +1326,7 @@ func (n *Node) fabricUpdated(ctx context.Context, fabricIndex datatype.FabricInd
 		// announced under an identity the node does not hold.
 		n.logger.WarnContext(ctx, "case.identity.reload_failed", slog.Any("err", loadErr))
 		n.br.CloseFabricSessionsAfterUpdate(ctx, fabricIndex)
+		n.oweIdentity(fabricIndex, loadErr)
 		return
 	}
 	if newCompressed, newNode, ok := n.caseIDs.announceIdentity(fabricIndex); ok && (!hadOld || newCompressed != oldCompressed || newNode != oldNode) {
@@ -1385,25 +1390,6 @@ func (n *Node) observedFabricRemoved(ctx context.Context, fabricIndex datatype.F
 		info.RootPublicKey = append([]byte(nil), f.rootPublicKey...)
 	}
 	n.fabricRemovedWith(ctx, info)
-}
-
-// loadStoredFabrics loads the CASE identity of every fabric stored when
-// the node starts and returns those it loaded, and one error per fabric
-// whose identity did not load; every stored fabric counts as one the host
-// may know of.
-func (n *Node) loadStoredFabrics(ctx context.Context, fabrics []store.FabricRecord) ([]store.FabricRecord, []error) {
-	loaded := make([]store.FabricRecord, 0, len(fabrics))
-	var failed []error
-	for i := range fabrics {
-		n.setAnnounced(fabrics[i].FabricIndex, true)
-		if err := n.caseIDs.load(ctx, n.st, fabrics[i].FabricIndex); err != nil {
-			n.logger.WarnContext(ctx, "case.identity.boot_load_failed", slog.Any("err", err))
-			failed = append(failed, fmt.Errorf("node: the CASE identity of fabric %d did not load: %w", fabrics[i].FabricIndex, err))
-			continue
-		}
-		loaded = append(loaded, fabrics[i])
-	}
-	return loaded, failed
 }
 
 // setAnnounced records whether the host may know of fabricIndex and
@@ -1819,6 +1805,26 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 
 	n.ensureOTAProviderACL(ctx)
 	n.camerasOnline(ctx)
+	// Fabrics of a previous run: their CASE identities, then — behind the Wi-Fi
+	// join — the subscriptions their controllers held, then their operational
+	// records: matter.js re-establishes before entering operational mode
+	// (main.go:447-473 at b4ea1f96^). They are read ahead of the join, which may
+	// outlast ctx. What the store does not return is read again while the node
+	// runs (readFabricsAgain).
+	begun = rec.Now()
+	fabrics, err := n.st.ListFabrics(ctx)
+	stored := len(fabrics)
+	var loaded []store.FabricRecord
+	var failed []error
+	if err != nil {
+		n.logger.WarnContext(ctx, "fabrics.list_failed", slog.Any("err", err))
+		incomplete = append(incomplete, fmt.Errorf("node: list the stored fabrics: %w; the node is not opened for commissioning", err))
+		n.oweFabricList()
+	} else {
+		loaded, failed = n.adoptStoredFabrics(ctx, fabrics)
+	}
+	n.fabricsStep(rec, begun, fabrics, loaded, failed, err)
+	incomplete = append(incomplete, failed...)
 	// The committed Wi-Fi network is rejoined before the fabrics'
 	// subscriptions and records go out ([Network].WiFi's Driver): chip's
 	// link comes back with the device (WiFiNetworkCommissioning.Start). A
@@ -1830,33 +1836,14 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 		work.resume()
 	}
 
-	// Fabrics of a previous run: their CASE identities, the subscriptions
-	// their controllers held, then their operational records — matter.js
-	// re-establishes before entering operational mode (main.go:447-473 at b4ea1f96^).
-	begun = rec.Now()
-	fabrics, err := n.st.ListFabrics(ctx)
-	if err != nil {
-		n.logger.WarnContext(ctx, "fabrics.list_failed", slog.Any("err", err))
-		incomplete = append(incomplete, fmt.Errorf("node: list the stored fabrics: %w; the node is not opened for commissioning", err))
-	}
-	stored := len(fabrics)
-	// A node with stored fabrics starts commissioned — marked from this
-	// read, before the CASE identities load: from then on an
-	// administrator can remove the last fabric while Start still runs,
-	// and that removal reopens the window (reopenIfDecommissionedWhenIdle)
-	// only on a node already marked commissioned; marking it at the end
-	// would mark it again from this stale count.
-	n.commissioned.Store(err == nil && stored > 0)
-	if err == nil {
-		n.settleLocation(ctx, stored)
-	}
-	loaded, failed := n.loadStoredFabrics(ctx, fabrics)
-	n.fabricsStep(rec, begun, fabrics, loaded, failed, err)
-	incomplete = append(incomplete, failed...)
 	// The operational resolver is attached before anything that reaches a
 	// peer: the former subscriptions, an ICD check-in, a CASE initiator.
 	n.attachOperationalResolver() //nolint:contextcheck // the resolver runs for the node's lifetime, not the call's
-	n.reestablishFormerSubscriptions(ctx, work)
+	// Without the list nobody knows whose subscriptions they are: they wait for
+	// it (listFabricsAgain).
+	if err == nil {
+		n.reestablishFormerSubscriptions(ctx, work)
+	}
 	if n.root.OTARequestor != nil {
 		if err := n.root.OTARequestor.Start(ctx); err != nil {
 			n.logger.WarnContext(ctx, "ota.requestor_start", slog.Any("err", err))
@@ -1906,6 +1893,7 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 			slog.String("hint", "every stored fabric failed to load its CASE identity; the node is not opened for commissioning"))
 		incomplete = append(incomplete, fmt.Errorf("node: none of the %d stored fabrics loaded its CASE identity; the node is not opened for commissioning", stored))
 	}
+	n.readFabricsAgain(true)
 	return incomplete, nil
 }
 

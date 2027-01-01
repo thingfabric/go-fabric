@@ -1,0 +1,289 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 The go-fabric Authors.
+
+package node_test
+
+import (
+	"context"
+	"errors"
+	"sync"
+	"testing"
+	"time"
+
+	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
+	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
+	"thingfabric.dev/go-fabric/mdns"
+	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/store"
+	"thingfabric.dev/go-fabric/store/memstore"
+)
+
+var errStoreBusy = errors.New("database is locked")
+
+// busyFabrics is a store whose fabric reads fail while it is busy.
+type busyFabrics struct {
+	store.Port
+	mu sync.Mutex
+	// list and identity are the reads that fail.
+	list     bool
+	identity map[datatype.FabricIndex]bool
+	reads    int
+}
+
+func (s *busyFabrics) set(list bool, identity ...datatype.FabricIndex) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.list, s.identity = list, map[datatype.FabricIndex]bool{}
+	for _, i := range identity {
+		s.identity[i] = true
+	}
+}
+
+func (s *busyFabrics) identityReads() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.reads
+}
+
+func (s *busyFabrics) ListFabrics(ctx context.Context) ([]store.FabricRecord, error) {
+	s.mu.Lock()
+	busy := s.list
+	s.mu.Unlock()
+	if busy || ctx.Err() != nil {
+		return nil, errors.Join(errStoreBusy, ctx.Err())
+	}
+	return s.Port.ListFabrics(ctx)
+}
+
+func (s *busyFabrics) GetIdentity(ctx context.Context, idx datatype.FabricIndex) (store.IdentityRecord, error) {
+	s.mu.Lock()
+	s.reads++
+	busy := s.identity[idx]
+	s.mu.Unlock()
+	if busy {
+		return store.IdentityRecord{}, errStoreBusy
+	}
+	return s.Port.GetIdentity(ctx, idx)
+}
+
+// commissionedStores are the stores of a node two controllers commissioned
+// and that stopped.
+func commissionedStores(t *testing.T, fabrics int) node.StorePorts {
+	t.Helper()
+	ports := node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
+	n := liveNode(t, "stored fabrics", func(cfg *node.Config) { cfg.Store = ports })
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	for i := range fabrics {
+		ctl := newCCFabric(t, datatype.FabricID(0xFAB0+i), datatype.NodeID(0x10+i), "controller")
+		if i > 0 {
+			if err := n.OpenOwnWindow(ctx, time.Minute); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := ctl.commission(ctx, udpAddrOf(t, n), datatype.NodeID(0x20+i), "stored", otaLivePasscode, 0); err != nil {
+			t.Fatalf("commission %d: %v", i, err)
+		}
+	}
+	if err := n.Stop(ctx); err != nil {
+		t.Fatal(err)
+	}
+	return ports
+}
+
+// operationalRecords counts the fabrics adv announces the node on.
+func operationalRecords(adv *mdns.Noop) int {
+	n := 0
+	active := adv.Active()
+	for i := range active {
+		if active[i].ServiceType == mdns.ServiceTypeOperational {
+			n++
+		}
+	}
+	return n
+}
+
+// startOnBusyStore starts a node on ports whose fabric reads st fails; the
+// start is incomplete.
+func startOnBusyStore(t *testing.T, st *busyFabrics, ports node.StorePorts, edit func(*node.Config)) (*node.Node, *mdns.Noop, *clocktest.Fake) {
+	t.Helper()
+	adv, clk := mdns.NewNoop(), clocktest.New(time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC))
+	cfg := minimalConfig(nil)
+	cfg.Store = node.StorePorts{Credentials: st, Endpoints: ports.Endpoints}
+	cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
+	cfg.Clock = clk
+	if edit != nil {
+		edit(&cfg)
+	}
+	n := newNode(t, cfg)
+	return n, adv, clk
+}
+
+// advanceUntil moves clk a second at a time until cond holds, limit at most.
+func advanceUntil(clk *clocktest.Fake, limit time.Duration, cond func() bool) bool {
+	for range int(limit / time.Second) {
+		if cond() {
+			return true
+		}
+		clk.Advance(time.Second)
+		clk.Yield()
+	}
+	return cond()
+}
+
+// TestFabricsOfABusyStoreComeBack: a store that could not be read while the node
+// started is read again while it runs, and the fabrics are served and announced
+// without a restart.
+func TestFabricsOfABusyStoreComeBack(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		busy  func(*busyFabrics)
+		first int
+	}{
+		"the list":     {func(s *busyFabrics) { s.set(true) }, 0},
+		"one identity": {func(s *busyFabrics) { s.set(false, 2) }, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ports := commissionedStores(t, 2)
+			st := &busyFabrics{Port: ports.Credentials}
+			n, adv, clk := startOnBusyStore(t, st, ports, nil)
+			tc.busy(st)
+			if err := n.Start(t.Context()); !errors.Is(err, node.ErrStartIncomplete) || !errors.Is(err, errStoreBusy) {
+				t.Fatalf("Start = %v, want ErrStartIncomplete with the store's error", err)
+			}
+			if got := operationalRecords(adv); got != tc.first {
+				t.Fatalf("%d fabrics announced while the store was busy, want %d", got, tc.first)
+			}
+			// The node goes on asking, also after many refusals.
+			if advanceUntil(clk, 5*time.Minute, func() bool { return operationalRecords(adv) != tc.first }) {
+				t.Fatal("a fabric was announced while the store was busy")
+			}
+			st.set(false)
+			if !advanceUntil(clk, 10*time.Minute, func() bool { return operationalRecords(adv) == 2 }) {
+				t.Fatalf("%d fabrics announced after the store was back, want 2", operationalRecords(adv))
+			}
+			// Its queries wait on the node's clock.
+			report := make(chan *node.DiagnosticReport, 1)
+			go func() {
+				r, err := n.DiagnoseStartup(t.Context())
+				if err != nil {
+					t.Error(err)
+				}
+				report <- r
+			}()
+			if !advanceUntil(clk, time.Minute, func() bool { return len(report) == 1 }) {
+				t.Fatal("the self-test does not end")
+			}
+			if f := (<-report).Startup.Fabrics; f.Stored != 2 || f.Loaded != 2 {
+				t.Errorf("the self-test sees %d of %d fabrics loaded, want 2 of 2", f.Loaded, f.Stored)
+			}
+			if n.Window().Open {
+				t.Error("a node with fabrics opened its own window")
+			}
+			if err := n.Stop(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+// TestAnEmptyFabricListReadLateOpensTheWindow: a node that could not tell
+// whether it has a fabric opens its own window once the store says that it has
+// none.
+func TestAnEmptyFabricListReadLateOpensTheWindow(t *testing.T) {
+	t.Parallel()
+	ports := node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
+	st := &busyFabrics{Port: ports.Credentials}
+	n, _, clk := startOnBusyStore(t, st, ports, nil)
+	st.set(true)
+	if err := n.Start(t.Context()); !errors.Is(err, node.ErrStartIncomplete) {
+		t.Fatalf("Start = %v, want ErrStartIncomplete", err)
+	}
+	if n.Window().Open {
+		t.Fatal("the window opened on an unread fabric list")
+	}
+	st.set(false)
+	if !advanceUntil(clk, time.Minute, func() bool { return n.Window().Open }) {
+		t.Fatal("the window stays closed on a node without a fabric")
+	}
+}
+
+// TestAFabricWithoutAnIdentityIsNotReadAgain: a cause that no later read changes
+// keeps its error and costs no timer.
+func TestAFabricWithoutAnIdentityIsNotReadAgain(t *testing.T) {
+	t.Parallel()
+	ports := node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
+	if _, err := ports.Credentials.AddFabric(t.Context(), store.FabricRecord{FabricID: 1, NodeID: 2, VendorID: 0xFFF1, RootPublicKey: make([]byte, 65)}); err != nil {
+		t.Fatal(err)
+	}
+	st := &busyFabrics{Port: ports.Credentials}
+	n, _, clk := startOnBusyStore(t, st, ports, nil)
+	if err := n.Start(t.Context()); !errors.Is(err, store.ErrIdentityNotFound) {
+		t.Fatalf("Start = %v, want ErrIdentityNotFound", err)
+	}
+	before := st.identityReads()
+	advanceUntil(clk, 2*time.Minute, func() bool { return false })
+	if got := st.identityReads(); got != before {
+		t.Errorf("the identity was read %d times more", got-before)
+	}
+}
+
+// heldJoin is a radio whose join ends with its context alone: the access point is
+// not up yet.
+type heldJoin struct{ contract.WiFiDriver }
+
+func (heldJoin) ConnectNetwork(ctx context.Context, _, _ []byte) (status uint8, debugText string, errorValue int32) {
+	<-ctx.Done()
+	return 1, "no access point", 0
+}
+
+// TestAJoinThatOutlastsStartKeepsTheFabrics: a start whose context ends while the
+// node waits for its access point has its fabrics all the same.
+func TestAJoinThatOutlastsStartKeepsTheFabrics(t *testing.T) {
+	t.Parallel()
+	ports := commissionedStores(t, 1)
+	if err := ports.Credentials.SetSetting(t.Context(), store.SecretSetting("netcomm.wifi.networks"), `[{"ssid":"aG9tZQ==","credentials":"c2VjcmV0MTIz"}]`); err != nil {
+		t.Fatal(err)
+	}
+	st := &busyFabrics{Port: ports.Credentials}
+	n, adv, _ := startOnBusyStore(t, st, ports, func(cfg *node.Config) {
+		cfg.Network.WiFi = &node.WiFi{Driver: heldJoin{}}
+	})
+	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+	defer cancel()
+	if err := n.Start(ctx); err != nil {
+		t.Fatalf("Start = %v, want the fabrics loaded ahead of the join", err)
+	}
+	if ctx.Err() == nil {
+		t.Fatal("the start did not wait for the join")
+	}
+	if got := operationalRecords(adv); got != 1 {
+		t.Errorf("%d fabrics announced, want 1", got)
+	}
+}
+
+// TestAnIdentityUnreadAtAddNOCIsReadAgain: a fabric a commissioner just added is
+// reachable once the store answers again, without a restart.
+func TestAnIdentityUnreadAtAddNOCIsReadAgain(t *testing.T) {
+	t.Parallel()
+	st := &busyFabrics{Port: memstore.New()}
+	st.set(false, 1)
+	n := liveNode(t, "busy at AddNOC", func(cfg *node.Config) {
+		cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
+	})
+	go func() {
+		for st.identityReads() == 0 && t.Context().Err() == nil {
+			time.Sleep(time.Millisecond)
+		}
+		st.set(false)
+	}()
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	ctl := newCCFabric(t, 0xFAB0, 0x10, "controller")
+	if _, err := ctl.commission(ctx, udpAddrOf(t, n), 0x20, "busy", otaLivePasscode, 0); err != nil {
+		t.Fatalf("commission: %v", err)
+	}
+}

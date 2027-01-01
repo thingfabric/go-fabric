@@ -129,6 +129,9 @@ type caseIdentities struct {
 	groups *groups.Manager
 	// loads counts the loads: the last one's [caseFabric.gen].
 	loads uint64
+	// moves counts the loads and the forgets, so a read that one of them
+	// overtook is not installed ([caseIdentities.loadMissing]).
+	moves uint64
 	// resumptions is the store the handshakes' resumption records go to;
 	// [caseIdentities.persistAdmitted] removes one again that an update
 	// overtook. Nil keeps every record (tests that build no node).
@@ -328,6 +331,7 @@ func (r handshakeResolver) ResolveFabricIndex(fabricIndex datatype.FabricIndex) 
 func (c *caseIdentities) forget(fabricIndex datatype.FabricIndex) (compressedID [8]byte, nodeID datatype.NodeID, ok bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.moves++
 	entry, ok := c.byIdx[fabricIndex]
 	if !ok || entry.identity == nil {
 		return compressedID, 0, false
@@ -594,18 +598,68 @@ type fabricIdentities interface {
 // else the committed one — so a key the fail-safe's end discarded signs
 // no handshake, whether or not this load ran again since.
 func (c *caseIdentities) load(ctx context.Context, st fabricIdentities, fabricIndex datatype.FabricIndex) error {
+	entry, err := c.read(ctx, st, fabricIndex)
+	if err != nil {
+		return err
+	}
+	c.mu.Lock()
+	c.installLocked(ctx, fabricIndex, entry)
+	c.mu.Unlock()
+	return nil
+}
+
+// loadMissing is load for a fabric the node holds no identity of: one that is
+// loaded already stays, and what an AddNOC, an UpdateNOC or a removal overtook
+// while it was read is not installed over what they left.
+func (c *caseIdentities) loadMissing(ctx context.Context, st fabricIdentities, fabricIndex datatype.FabricIndex) error {
+	c.mu.RLock()
+	_, loaded := c.byIdx[fabricIndex]
+	moves := c.moves
+	c.mu.RUnlock()
+	if loaded {
+		return nil
+	}
+	entry, err := c.read(ctx, st, fabricIndex)
+	if err != nil {
+		return err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.moves != moves {
+		return &fabricReadError{err: fmt.Errorf("%w: fabric %d", errIdentityMoved, fabricIndex)}
+	}
+	c.installLocked(ctx, fabricIndex, entry)
+	return nil
+}
+
+// installLocked puts entry, just read, in force. c.mu is held.
+func (c *caseIdentities) installLocked(ctx context.Context, fabricIndex datatype.FabricIndex, entry *caseFabric) {
+	c.moves++
+	c.loads++
+	entry.gen = c.loads
+	c.byIdx[fabricIndex] = entry
+	c.latest = entry
+	c.logger.InfoContext(ctx, "case.identity.loaded",
+		slog.Int("fabric_index", int(fabricIndex)),
+		slog.Uint64("fabric_id", uint64(entry.identity.FabricID)),
+		slog.Uint64("node_id", uint64(entry.identity.NodeID)))
+}
+
+// read builds the identity load installs. A store that did not return a row is a
+// [fabricReadError].
+func (c *caseIdentities) read(ctx context.Context, st fabricIdentities, fabricIndex datatype.FabricIndex) (*caseFabric, error) {
 	fabric, err := st.GetFabric(ctx, fabricIndex)
 	if err != nil {
-		return fmt.Errorf("get fabric %d: %w", fabricIndex, err)
+		return nil, readOfFabric(fmt.Errorf("get fabric %d: %w", fabricIndex, err))
 	}
 	identity, err := st.GetIdentity(ctx, fabricIndex)
 	if err != nil {
-		return fmt.Errorf("get identity %d: %w", fabricIndex, err)
+		return nil, readOfFabric(fmt.Errorf("get identity %d: %w", fabricIndex, err))
 	}
 	var signer crypto.Signer
 	if c.keys != nil {
 		if !c.keys.Has(ctx, fabricIndex) {
-			return fmt.Errorf("operational key %d: %w", fabricIndex, contract.ErrKeystoreFabric)
+			return nil, fmt.Errorf("operational key %d: %w", fabricIndex, contract.ErrKeystoreFabric)
 		}
 		signer = c.keys.Signer(fabricIndex)
 		// The key that signs must be the one the NOC certifies: a keystore
@@ -613,23 +667,23 @@ func (c *caseIdentities) load(ctx context.Context, st fabricIdentities, fabricIn
 		// and the keystore's, or a host keystore out of step — loads no
 		// identity, rather than one whose every Sigma2 the peer refuses.
 		if err := signerMatchesNOC(signer, identity.NOC); err != nil {
-			return fmt.Errorf("operational key %d: %w", fabricIndex, err)
+			return nil, fmt.Errorf("operational key %d: %w", fabricIndex, err)
 		}
 	}
 	verifier, err := peerVerifier(fabric.RootCert, fabric.RootPublicKey)
 	if err != nil {
-		return fmt.Errorf("peer verifier %d: %w", fabricIndex, err)
+		return nil, fmt.Errorf("peer verifier %d: %w", fabricIndex, err)
 	}
 	// The stored IPK is the raw AddNOC.IPKValue; the handshake keys on the
 	// derived operational one — the current key of key set 0 once it is
 	// rotated (ipkCandidates).
 	addNOCIPK, err := sigma.DeriveOperationalIPK(identity.IPK, fabric.CompressedID)
 	if err != nil {
-		return fmt.Errorf("operational ipk %d: %w", fabricIndex, err)
+		return nil, fmt.Errorf("operational ipk %d: %w", fabricIndex, err)
 	}
 	opIPK, ipks := c.ipkCandidates(ctx, fabricIndex, addNOCIPK)
 
-	entry := &caseFabric{
+	return &caseFabric{
 		identity: &sigma.Identity{
 			NOC:                identity.NOC,
 			ICAC:               identity.ICAC,
@@ -645,18 +699,7 @@ func (c *caseIdentities) load(ctx context.Context, st fabricIdentities, fabricIn
 		rootCert:      append([]byte(nil), fabric.RootCert...),
 		addNOCIPK:     addNOCIPK,
 		ipks:          ipks,
-	}
-	c.mu.Lock()
-	c.loads++
-	entry.gen = c.loads
-	c.byIdx[fabricIndex] = entry
-	c.latest = entry
-	c.mu.Unlock()
-	c.logger.InfoContext(ctx, "case.identity.loaded",
-		slog.Int("fabric_index", int(fabricIndex)),
-		slog.Uint64("fabric_id", uint64(fabric.FabricID)),
-		slog.Uint64("node_id", uint64(fabric.NodeID)))
-	return nil
+	}, nil
 }
 
 // errSignerNotNOCKey is a keystore whose active key for a fabric is not
