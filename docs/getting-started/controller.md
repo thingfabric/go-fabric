@@ -894,6 +894,24 @@ can be made again.
 
 *Source: `controller/client/observers.go`, `controller/client/node.go` (`Node.Stop`), `controller/client/jobs.go`.*
 
+### How often values are written
+
+By default each change of a cluster that a report brings is one commit of the
+client store. Fifty sensors that each report one changed cluster a minute make
+72,000 commits a day, and a meter that reports every second 86,400. On an SD
+card or another flash medium set `FlushInterval` in the controller's
+`Config.Node`, for example to 30 seconds: the changed clusters of a node are
+then written together once an interval, and when the node stops. A crash loses
+the values of the last interval only, and the node reports those again, because
+the stored DataVersion is the older one too. A node's commissioning record, its
+settings and its ICD registration are written at once in any case.
+
+A write the store refuses is not lost: it is made again with the next write, and
+by itself after a minute and then after twice as long each time, an hour at
+most.
+
+*Source: `controller/client/config.go` (`Config.FlushInterval`), `controller/client/cache.go` (`persister`), `controller/client/entry_writes.go`.*
+
 ### JSON values
 
 A host that speaks JSON to its own clients reads and builds values
