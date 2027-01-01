@@ -632,10 +632,12 @@ packages import none. `node.New` applies both schemas (fabrics,
 credentials, ACL, groups, subscriptions, settings, and endpoint numbers) to
 the database on every boot; both scripts are idempotent.
 
-Opening a handle yourself, put `_pragma=foreign_keys(1)` in the DSN. The fabric
-tables cascade-delete through foreign keys, and SQLite ignores those
-silently with the pragma off. The pragma must be in the DSN, not in a
-statement, so that every pooled connection gets it.
+Opening a handle yourself, put `_pragma=foreign_keys(1)` and
+`_pragma=synchronous(EXTRA)` in the DSN. The fabric tables cascade-delete
+through foreign keys, and SQLite ignores those silently with the pragma
+off; without the second a power cut can undo the last confirmed write. The
+pragmas must be in the DSN, not in a statement, so that every pooled
+connection gets them.
 
 The [persistence guide](../guides/persistence.md) lists every table and
 settings key.

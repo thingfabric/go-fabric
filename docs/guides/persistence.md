@@ -167,7 +167,7 @@ opaque values.
 ## Opening the database
 
 ```go
-db, err := sql.Open("sqlite", "file:node.db?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_txlock=immediate")
+db, err := sql.Open("sqlite", "file:node.db?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=synchronous(EXTRA)&_txlock=immediate")
 ```
 
 - `foreign_keys(1)` is required: the schema refuses a row that names a
@@ -176,13 +176,19 @@ db, err := sql.Open("sqlite", "file:node.db?_pragma=foreign_keys(1)&_pragma=busy
   (`store.ErrForeignKeysOff`), and with them `node.New`. Removing a fabric does not rest on it: the store
   deletes every row the fabric owns itself.
 - `busy_timeout` makes a contended write wait instead of failing.
+- `synchronous(EXTRA)` keeps the last confirmed write through a power cut.
+  With a rollback journal (SQLite's default journal mode) a commit is the
+  deletion of the journal, and only EXTRA syncs the directory after it: with
+  SQLite's default, FULL, the journal can be back after the cut, and the next
+  open undoes the transaction, a pairing for one. In WAL mode EXTRA and FULL
+  are the same; NORMAL loses confirmed writes in both modes.
 - `_txlock=immediate` begins every transaction that is not read-only
   with BEGIN IMMEDIATE. The store's transactions read before they write;
   begun with a plain BEGIN, such a transaction starts as a read
   transaction, and SQLite refuses its upgrade beside another writer with
   `SQLITE_BUSY` at once, without waiting out `busy_timeout`. A
   `sql.TxOptions{ReadOnly: true}` transaction keeps a plain BEGIN.
-- All three go in the DSN. A pragma set with a statement applies to
+- All four go in the DSN. A pragma set with a statement applies to
   one pooled connection only.
 
 `node.StorePath` has the node open a file with exactly this DSN
