@@ -818,8 +818,8 @@ func (d *Device) MatterClusterServers() []contract.ClusterServer { return d.Serv
 // after the move can fail, so p is never half-owned. A device a node holds
 // as a bridged device is the Aggregator's, which AddPart does not change:
 // it is refused with [ErrAddedElsewhere] (node.Aggregator.Remove it
-// first). A part already d's is left as it is. A callback on p's queue
-// must not move p: the move waits for p's queue to run what it holds.
+// first). A part already d's is left as it is. What p's queue holds runs on,
+// also after the move.
 //
 // On a device a node holds, a part whose key — or a key of one of its
 // parts — another endpoint of that node serves is refused with the node's
@@ -839,6 +839,8 @@ var errRebound = errors.New("device: rebound during AddPart")
 // generated composite constructor adds its components with it
 // (one AddPart per component moved the earlier components into a device
 // the constructor then discarded).
+//
+//nolint:contextcheck // no caller's context ends the queued callbacks of a part that moved
 func (d *Device) addParts(parts ...*Device) error {
 	if err := d.partTypeRefusal(parts); err != nil {
 		return err
@@ -874,7 +876,9 @@ func (d *Device) addParts(parts ...*Device) error {
 	for _, m := range moves {
 		if m.bound {
 			for _, x := range m.tree {
-				x.stop()
+				// What its queue holds runs on, ahead of what the new owner's
+				// node brings.
+				x.stop(context.Background())
 			}
 		}
 		if h != nil {

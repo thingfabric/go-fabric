@@ -31,6 +31,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/inflight"
 	"thingfabric.dev/go-fabric/internal/observe"
+	"thingfabric.dev/go-fabric/internal/serverlife"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
@@ -320,7 +321,7 @@ type ICDManagement struct {
 	// (IcdManagementServer.ts:408-413, sendingCheckIns); passes waits
 	// for the pass in flight on Stop.
 	sending atomic.Bool
-	passes  sync.WaitGroup
+	passes  serverlife.Life
 
 	changes cluster.AttributeChanges
 	// dataVersion is the cluster's DataVersion: a root server keeps its
@@ -605,8 +606,9 @@ func (s *ICDManagement) loadClients(ctx context.Context) ([]icdClient, error) {
 
 // Stop is matter.js's goingOffline reaction (IcdManagementServer.ts:291, :345-347):
 // the mode machine stops without a transition. It waits for the Check-In
-// pass in flight; none starts after it (takeCheckIns). Idempotent.
-func (s *ICDManagement) Stop() {
+// pass in flight until ctx ends, which is the error; none starts after it
+// (takeCheckIns). Idempotent: a later Stop waits again.
+func (s *ICDManagement) Stop(ctx context.Context) error {
 	s.mode.Stop()
 	s.mu.Lock()
 	cancel := s.cancel
@@ -615,7 +617,10 @@ func (s *ICDManagement) Stop() {
 	if cancel != nil {
 		cancel()
 	}
-	s.passes.Wait()
+	if err := s.passes.Wait(ctx); err != nil {
+		return fmt.Errorf("core: icd management: stop: a check-in pass still runs: %w", err)
+	}
+	return nil
 }
 
 // Mode is the idle/active mode.
@@ -861,17 +866,15 @@ func (s *ICDManagement) takeCheckIns() (sendAll func()) {
 			s.sending.Store(false)
 			return
 		}
+		defer s.mu.Unlock()
 		ctx := s.life
-		s.passes.Add(1)
-		s.mu.Unlock()
 		g := inflight.Of(s.clock)
 		g.Enter(inflight.ICDCheckIns)
-		go func() {
-			defer s.passes.Done()
+		_ = s.passes.Go(func() { // never closed: Go refuses nothing
 			defer g.Leave(inflight.ICDCheckIns)
 			defer s.sending.Store(false)
 			observe.Contain(nil, "matter.icd.panic", "check_in", func() { s.sendCheckIns(ctx, send, counter, due, stepped) })
-		}()
+		})
 	}
 }
 

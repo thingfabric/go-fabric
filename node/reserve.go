@@ -13,6 +13,8 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
+	"thingfabric.dev/go-fabric/internal/deviceseam"
+	"thingfabric.dev/go-fabric/internal/serialqueue"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -868,8 +870,12 @@ type heldEndpoint struct {
 	key    string
 	at     int
 	ep     Endpoint
-	detach func()
+	detach deviceseam.Detach
 }
+
+// restoreHeld is the end of an [Aggregator.holdBack]; drain takes what the devices
+// it unbinds still have to run.
+type restoreHeld func(ctx context.Context, drain *serialqueue.Drain) (put bool)
 
 // holdBack takes the endpoints keys names out of their partitions until
 // the returned restore puts them back where they were; restore reports
@@ -878,7 +884,7 @@ type heldEndpoint struct {
 // was retired meanwhile — the retirement is not undone — and on a stopped
 // node nothing is put back (its Stop unbound every device it held, the
 // held ones among them). nil restore for no key held.
-func (a *Aggregator) holdBack(keys []heldKey) (restore func() bool) {
+func (a *Aggregator) holdBack(keys []heldKey) (restore restoreHeld) {
 	if len(keys) == 0 {
 		return nil
 	}
@@ -903,8 +909,8 @@ func (a *Aggregator) holdBack(keys []heldKey) (restore func() bool) {
 	if len(held) == 0 {
 		return nil
 	}
-	return func() bool {
-		var unbind []func()
+	return func(ctx context.Context, drain *serialqueue.Drain) bool {
+		var gone []deviceseam.Detach
 		put := false
 		a.mu.Lock()
 		for j := len(held) - 1; j >= 0; j-- {
@@ -914,7 +920,7 @@ func (a *Aggregator) holdBack(keys []heldKey) (restore func() bool) {
 			}
 			part := a.findPartLocked(h.scope)
 			if p, _ := a.findLocked(h.key); p != nil || part == nil {
-				unbind = append(unbind, h.detach)
+				gone = append(gone, h.detach)
 				if p == nil && a.detach[h.key] != nil {
 					a.detachSetLocked(h.key, nil)
 				}
@@ -924,11 +930,7 @@ func (a *Aggregator) holdBack(keys []heldKey) (restore func() bool) {
 			put = true
 		}
 		a.mu.Unlock()
-		for _, d := range unbind {
-			if d != nil {
-				d()
-			}
-		}
+		*drain = append(*drain, unbind(ctx, gone)...)
 		return put
 	}
 }

@@ -45,8 +45,8 @@ func (n *Node) OnDiagnosticEvent(fn func(ctx context.Context, e DiagnosticEvent)
 // OnDiagnosticEventAsync is [Node.OnDiagnosticEvent] with fn queued on
 // the node's callback goroutine: the event is taken when it is recorded,
 // and fn runs later, one call after the other, while the node runs
-// (between [Node.Start] and [Node.Stop]; Stop returns once every queued
-// call ran). An event recorded while the node does not run is not
+// (between [Node.Start] and [Node.Stop]; Stop waits for every queued
+// call, and ends their contexts, when its own ends). An event recorded while the node does not run is not
 // delivered. fn must not stop the node. fn takes the context captured
 // when the event was recorded, entered (internal/hostcall.Enter).
 func (n *Node) OnDiagnosticEventAsync(fn func(ctx context.Context, e DiagnosticEvent)) (unsubscribe func()) {
@@ -57,6 +57,6 @@ func (n *Node) OnDiagnosticEventAsync(fn func(ctx context.Context, e DiagnosticE
 	// callback's.
 	return n.diagRing.Observe(func(ctx context.Context, e DiagnosticEvent) {
 		ctx = hostcall.Enter(ctx)
-		n.queued("diagnostic_event", func() { fn(ctx, e) })
+		n.queued(ctx, "diagnostic_event", func(ctx context.Context) { fn(ctx, e) })
 	})
 }

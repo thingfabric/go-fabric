@@ -65,7 +65,7 @@ func TestICDCheckInCounterCoveredByTheStore(t *testing.T) {
 		s.EnterIdleMode()
 		s.RequestActiveMode()
 		icdWaitFor(t, "the pass to finish", func() bool { return !work.Busy() })
-		s.Stop()
+		_ = s.Stop(t.Context())
 		var last uint32
 		for _, req := range rec.sent {
 			last = max(last, req.Counter)

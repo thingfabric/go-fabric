@@ -57,7 +57,7 @@ func TestSetReachableNotifiesInSwapOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer detach()
+	defer func() { _ = detach(context.Background()).Wait(context.Background()) }()
 	aDone := make(chan struct{})
 	go func() { lamp.SetReachable(ctx, false); close(aDone) }()
 	<-host.entered
@@ -108,7 +108,7 @@ func TestSetReachableFromTheNotificationReturns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer detach()
+	defer func() { _ = detach(context.Background()).Wait(context.Background()) }()
 	done := make(chan struct{})
 	go func() { lamp.SetReachable(ctx, false); close(done) }()
 	// Ten seconds: no loaded machine takes that long for a call that

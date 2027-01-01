@@ -372,7 +372,7 @@ func TestAPartIsNotBoundOnItsOwn(t *testing.T) {
 	if err != nil {
 		t.Fatalf("binding the owner: %v", err)
 	}
-	defer detach()
+	defer func() { _ = detach(context.Background()).Wait(context.Background()) }()
 	if part.hostOf() == nil {
 		t.Error("the part is not bound with its owner")
 	}

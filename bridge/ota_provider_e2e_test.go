@@ -225,7 +225,7 @@ func TestOtaRequestor_EndToEnd_QueryBDXApply(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(r.Stop)
+		t.Cleanup(func() { _ = r.Stop(context.Background()) })
 		if err := r.Start(context.Background()); err != nil {
 			t.Fatal(err)
 		}
@@ -341,7 +341,7 @@ func TestOtaRequestor_EndToEnd_TCPBlockSize(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(r.Stop)
+	t.Cleanup(func() { _ = r.Stop(context.Background()) })
 	if err := r.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}

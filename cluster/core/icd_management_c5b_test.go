@@ -44,7 +44,7 @@ func TestICDStartDoesNotUndoARegistration(t *testing.T) {
 	if err := s.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	s.Stop()
+	_ = s.Stop(t.Context())
 
 	hs.hold.Store(true)
 	started := make(chan error, 1)

@@ -36,6 +36,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
+	"thingfabric.dev/go-fabric/internal/serverlife"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
@@ -90,7 +91,7 @@ type OTASoftwareUpdateRequestor struct {
 	writeMu sync.Mutex
 	// mu guards the emitter, the endpoint, the attribute state, the
 	// persisted state and the query state: every field below it up to
-	// stopped, wg aside (a WaitGroup).
+	// stopped, work aside (it has its own).
 	mu sync.Mutex
 	// persistSem serialises persist: snapshot and save are one step. Taken
 	// before mu, never under it. A one-slot channel rather than a
@@ -139,7 +140,7 @@ type OTASoftwareUpdateRequestor struct {
 	// it; Start replaces both, Stop calls cancelRun. Guarded by mu.
 	runCtx           context.Context //nolint:containedctx // the background work's lifetime, from construction (then Start) to Stop
 	cancelRun        context.CancelFunc
-	wg               sync.WaitGroup
+	work             serverlife.Life
 	started, stopped bool
 	// diagSink is the node's ota recorder (internal/coreseam
 	// ObserveOTARequestor); nil records nothing.
@@ -1209,15 +1210,20 @@ func (r *OTASoftwareUpdateRequestor) Commissioned() {
 
 // Stop takes the requestor offline: the query timer stops (#goingOffline,
 // OtaSoftwareUpdateRequestorServer.ts:256-258) and a running query's delays are cancelled (asyncDispose,
-// OtaSoftwareUpdateRequestorServer.ts:1350-1353).
-func (r *OTASoftwareUpdateRequestor) Stop() {
+// OtaSoftwareUpdateRequestorServer.ts:1350-1353). It waits for that work
+// until ctx ends, which is the error: an [OTAApplier] that does not end with
+// its context then still runs. Idempotent: a later Stop waits again.
+func (r *OTASoftwareUpdateRequestor) Stop(ctx context.Context) error {
 	r.mu.Lock()
 	r.stopped = true
 	r.stopTimerLocked()
 	cancelRun := r.cancelRun
 	r.mu.Unlock()
 	cancelRun()
-	r.wg.Wait()
+	if err := r.work.Wait(ctx); err != nil {
+		return fmt.Errorf("core: OTA requestor: stop: an update still runs: %w", err)
+	}
+	return nil
 }
 
 // goRun runs fn in the background under runCtx — the requestor's own
@@ -1230,13 +1236,12 @@ func (r *OTASoftwareUpdateRequestor) goRun(fn func(ctx context.Context)) {
 		r.mu.Unlock()
 		return
 	}
-	r.wg.Add(1)
+	defer r.mu.Unlock()
 	ctx := r.runCtx
-	r.mu.Unlock()
-	go func() {
-		defer r.wg.Done()
+	// Under mu, so a Stop that has set stopped waits for it.
+	_ = r.work.Go(func() { // never closed: Go refuses nothing
 		observe.Contain(r.logger, "matter.ota.panic", "run", func() { fn(ctx) })
-	}()
+	})
 }
 
 // OTAUpdateApplied reports whether the requestor state in st records an

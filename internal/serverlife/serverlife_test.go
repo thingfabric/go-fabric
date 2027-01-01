@@ -151,3 +151,25 @@ func busy() {
 		runtime.Gosched()
 	}
 }
+
+// TestCloseAgainWaitsForWhatACloseLeft: work a cut Close left running is waited for
+// by the next one.
+func TestCloseAgainWaitsForWhatACloseLeft(t *testing.T) {
+	t.Parallel()
+	var l serverlife.Life
+	release := make(chan struct{})
+	if err := l.Go(func() { <-release }); err != nil {
+		t.Fatal(err)
+	}
+	ended, cancel := context.WithCancel(t.Context())
+	cancel()
+	for range 2 {
+		if err := l.Close(ended); !errors.Is(err, context.Canceled) {
+			t.Errorf("Close = %v, want the context's error while the work runs", err)
+		}
+	}
+	close(release)
+	if err := l.Close(t.Context()); err != nil {
+		t.Errorf("the Close after the work returned = %v", err)
+	}
+}

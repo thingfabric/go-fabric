@@ -79,7 +79,7 @@ func newICDServer(t *testing.T, cfg core.ICDManagementConfig) *core.ICDManagemen
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(s.Stop)
+	t.Cleanup(func() { _ = s.Stop(context.Background()) })
 	return s
 }
 
@@ -277,7 +277,7 @@ func TestICDManagementRegistrationLifecycle(t *testing.T) {
 		s.RequestActiveMode()
 		icdWaitFor(t, "two Check-Ins", func() bool { return rec.count() == sent+2 })
 		icdWaitFor(t, "the pass to finish", func() bool { return !work.Busy() })
-		s.Stop()
+		_ = s.Stop(t.Context())
 		if got := s.Counter().Value(); got != before+2 {
 			t.Fatalf("counter %d, want %d", got, before+2)
 		}

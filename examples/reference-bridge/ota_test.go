@@ -222,7 +222,7 @@ func TestOtaHarness_UpdateReportedInPlace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(r.Stop)
+	t.Cleanup(func() { _ = r.Stop(context.Background()) })
 	events := &otaEvents{}
 	r.SetMatterEventEmitter(events)
 	if err := r.Start(context.Background()); err != nil {
@@ -367,7 +367,7 @@ func TestOtaHarnessRestartEndsWithTheDaemon(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(r.Stop)
+	t.Cleanup(func() { _ = r.Stop(context.Background()) })
 	ended, cancel := context.WithCancel(context.Background())
 	cancel()
 	a := &otaApplier{

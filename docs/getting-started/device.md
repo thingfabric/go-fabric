@@ -666,9 +666,14 @@ and keeps running; a host that calls `Start` itself decides with
 7. the advertiser closes, and the store the node opened for
    `StorePath`.
 
+The host's own code — a queued callback, an OTA applier, a rollback hook — is
+waited for last, and only until `Stop`'s context ends.
+
 `Stop` is idempotent and safe without `Start`. A `Stop` whose bounded wait
 was cut short returns `node.ErrStopIncomplete`: the node is stopped, but the
-store it opened for `StorePath` stays open, and the next `Stop` closes it.
+store it opened for `StorePath` stays open, and the next `Stop` waits again and
+closes it. Give the supervisor of the process a longer limit than your stop
+([Embed in a daemon](../guides/embed-in-a-daemon.md#6-lifecycle-and-reachability)).
 A stopped node does not
 restart: `Start` after `Stop` returns `node.ErrStopped`, and so do
 `OpenOwnWindow`, `OpenBasicWindow` and `CloseWindow` from the moment `Stop`

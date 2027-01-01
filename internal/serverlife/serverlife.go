@@ -34,7 +34,8 @@ type Life struct {
 	mu     sync.Mutex
 	ctx    context.Context
 	cancel context.CancelFunc
-	// work counts the goroutines started under the armed context.
+	// work counts the goroutines started under the armed context, or after a
+	// Close those it left running.
 	work *generation
 	// closed is set by Close and cleared by Start.
 	closed bool
@@ -137,7 +138,8 @@ func (l *Life) Wait(ctx context.Context) error {
 // with it — and waits for the goroutines started under it until ctx is
 // done. It returns an error wrapping ctx's when the wait did not finish.
 // The Life stays closed until [Life.Start]; one that is not armed closes
-// at once.
+// at once, and a Close after one that did not finish waits for the same work
+// again.
 func (l *Life) Close(ctx context.Context) error {
 	l.mu.Lock()
 	cancel := l.cancel
@@ -145,12 +147,11 @@ func (l *Life) Close(ctx context.Context) error {
 	if l.work != nil {
 		idle = l.work.idle
 	}
-	l.ctx, l.cancel, l.work, l.closed = nil, nil, nil, true
+	l.ctx, l.cancel, l.closed = nil, nil, true
 	l.mu.Unlock()
-	if cancel == nil {
-		return nil
+	if cancel != nil {
+		cancel()
 	}
-	cancel()
 	if err := wait(ctx, idle); err != nil {
 		return fmt.Errorf("serverlife: background work still running: %w", err)
 	}

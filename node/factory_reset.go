@@ -53,10 +53,10 @@ import (
 // [Config].EndpointState is the host's to erase.
 //
 // A reset whose stop does not complete — its context ends while a bridge
-// Start or Stop the host runs holds the bridge's lifecycle — erases and
+// Start or Stop the host runs holds the bridge's lifecycle, or while a call into
+// the host's code does not return ([ErrStopIncomplete]) — erases and
 // closes nothing and returns the stop's error: the fabrics are removed,
-// the node is not stopped and keeps its store, and a later FactoryReset
-// finishes the reset.
+// the node keeps its store, and a later FactoryReset finishes the reset.
 //
 // FactoryReset is serialised with Start and Stop: it waits for one in
 // progress until ctx ends, and then returns an error wrapping ctx.Err()
@@ -72,6 +72,8 @@ func (n *Node) FactoryReset(ctx context.Context) error {
 	}
 	defer n.leaveLifecycle()
 	var errs []error
+	// A node whose stop was cut short serves nothing and has no fabric to take
+	// leave of; the rest of its stop is waited for again.
 	if !n.stopped {
 		recs, err := n.st.ListFabrics(ctx)
 		if err != nil {
@@ -85,13 +87,16 @@ func (n *Node) FactoryReset(ctx context.Context) error {
 				errs = append(errs, fmt.Errorf("node: factory reset: remove fabric %d: %w", idx, err))
 			}
 		}
+	}
+	if !n.stopDone {
 		n.keepOwnedDB = true
-		err = n.stopLocked(ctx)
+		err := n.stopLocked(ctx)
 		n.keepOwnedDB = false
 		if err != nil {
-			// The bridge did not stop: it still serves on the store, so
-			// nothing is erased or closed under it. The node stays
-			// stoppable; a later FactoryReset or Stop finishes the work.
+			// The bridge still serves on the store, or the host's code may
+			// still write to it, so nothing is erased or closed under it.
+			// The node stays stoppable; a later FactoryReset or Stop
+			// finishes the work.
 			return errors.Join(append(errs, err)...)
 		}
 	}

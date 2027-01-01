@@ -391,7 +391,7 @@ trace answers GeneralDiagnostics' DiagnosticLogs RetrieveLogs.
 | `Config.Diagnostics{Capacity}` | the number of events kept; 0 is 256 (`node.DefaultDiagnosticsCapacity`) |
 | `Node.DiagnosticEvents()` | the trace, newest first, as a copy |
 | `Node.OnDiagnosticEvent(fn)` | `fn` runs inline for each event recorded from now on, on the recording goroutine (the receive path) and outside the ring's lock. It must not block, and it may read the trace. Returns the unsubscribe function. |
-| `Node.OnDiagnosticEventAsync(fn)` | `fn` is queued on the node's callback goroutine and runs one call after the other while the node runs. `Stop` returns once every queued call ran. An event recorded while the node does not run is not delivered. |
+| `Node.OnDiagnosticEventAsync(fn)` | `fn` is queued on the node's callback goroutine and runs one call after the other while the node runs. `Stop` waits for every queued call until its context ends, and the calls' contexts end then. An event recorded while the node does not run is not delivered. |
 
 The two observers follow the callback rule the device kit's
 `OnChanged`/`OnChangedAsync` follow.

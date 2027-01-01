@@ -5,6 +5,7 @@ package serialqueue_test
 
 import (
 	"bytes"
+	"context"
 	"log/slog"
 	"runtime"
 	"slices"
@@ -19,23 +20,23 @@ import (
 // waits for the queued callbacks, and Start and Stop are idempotent.
 func TestQueue(t *testing.T) {
 	q := serialqueue.New()
-	q.Enqueue(func() { t.Error("ran on a stopped queue") })
-	q.Enqueue(nil)
-	q.Stop() // not running: a no-op
+	q.Enqueue(context.Background(), func(context.Context) { t.Error("ran on a stopped queue") })
+	q.Enqueue(context.Background(), nil)
+	_ = q.Stop(context.Background()).Wait(context.Background()) // not running: a no-op
 	q.Start()
 	q.Start() // running: a no-op
 	var got []int
 	for i := range 5 {
-		q.Enqueue(func() { got = append(got, i) })
+		q.Enqueue(context.Background(), func(context.Context) { got = append(got, i) })
 	}
-	q.Stop()
+	_ = q.Stop(context.Background()).Wait(context.Background())
 	if !slices.Equal(got, []int{0, 1, 2, 3, 4}) {
 		t.Errorf("ran %v", got)
 	}
 	q.Start()
 	done := make(chan struct{})
-	q.Enqueue(func() { close(done) })
-	q.Stop()
+	q.Enqueue(context.Background(), func(context.Context) { close(done) })
+	_ = q.Stop(context.Background()).Wait(context.Background())
 	<-done
 }
 
@@ -47,17 +48,17 @@ func TestQueueCountsIn(t *testing.T) {
 	q.CountIn(func() *inflight.Group { return g })
 	q.Start()
 	release, running := make(chan struct{}), make(chan struct{})
-	q.Enqueue(func() {
+	q.Enqueue(context.Background(), func(context.Context) {
 		close(running)
 		<-release
 	})
-	q.Enqueue(func() {})
+	q.Enqueue(context.Background(), func(context.Context) {})
 	<-running
 	if got := g.Snapshot()[inflight.DeviceCallbacks]; got != 2 {
 		t.Fatalf("counted %d callbacks, want the running and the queued one", got)
 	}
 	close(release)
-	q.Stop()
+	_ = q.Stop(context.Background()).Wait(context.Background())
 	if g.Busy() {
 		t.Fatalf("counted %v after the queue drained", g.Snapshot())
 	}
@@ -75,7 +76,7 @@ func TestQueueIsBounded(t *testing.T) {
 	q.SetLogger(slog.New(slog.NewTextHandler(&logged, nil)))
 	q.Start()
 	release, running := make(chan struct{}), make(chan struct{})
-	q.Enqueue(func() {
+	q.Enqueue(context.Background(), func(context.Context) {
 		close(running)
 		<-release
 	})
@@ -83,7 +84,7 @@ func TestQueueIsBounded(t *testing.T) {
 	const extra = 100
 	var ran []int
 	for i := range serialqueue.Bound + extra {
-		q.Enqueue(func() { ran = append(ran, i) })
+		q.Enqueue(context.Background(), func(context.Context) { ran = append(ran, i) })
 	}
 	if got := q.Len(); got != serialqueue.Bound {
 		t.Fatalf("queued %d callbacks, want the bound %d", got, serialqueue.Bound)
@@ -98,7 +99,7 @@ func TestQueueIsBounded(t *testing.T) {
 		t.Fatalf("counted %d callbacks, want the running one and the %d queued", got, serialqueue.Bound)
 	}
 	close(release)
-	q.Stop()
+	_ = q.Stop(context.Background()).Wait(context.Background())
 	if len(ran) != serialqueue.Bound || ran[0] != extra || ran[len(ran)-1] != serialqueue.Bound+extra-1 {
 		t.Fatalf("ran %d callbacks from %v to %v, want the newest %d in order", len(ran), ran[0], ran[len(ran)-1], serialqueue.Bound)
 	}
@@ -118,24 +119,24 @@ func TestQueueReportsWhatAnOverflowCost(t *testing.T) {
 	q.Start()
 	for _, extra := range []int{7, 3} {
 		release, running := make(chan struct{}), make(chan struct{})
-		q.Enqueue(func() {
+		q.Enqueue(context.Background(), func(context.Context) {
 			close(running)
 			<-release
 		})
 		<-running
 		for range serialqueue.Bound + extra {
-			q.Enqueue(func() {})
+			q.Enqueue(context.Background(), func(context.Context) {})
 		}
 		close(release)
 		for q.Len() > 0 {
 			runtime.Gosched()
 		}
-		q.Enqueue(func() {}) // runs after the episode's last callback
+		q.Enqueue(context.Background(), func(context.Context) {}) // runs after the episode's last callback
 		for q.Len() > 0 {
 			runtime.Gosched()
 		}
 	}
-	q.Stop()
+	_ = q.Stop(context.Background()).Wait(context.Background())
 	out := logged.String()
 	for _, want := range []string{"dropped=7 total=7", "dropped=3 total=10"} {
 		if !strings.Contains(out, "matter.callbacks.overflow_ended") || !strings.Contains(out, want) {
@@ -154,20 +155,20 @@ func TestQueueExemptCallbacksAreNeverDropped(t *testing.T) {
 	q.CountIn(func() *inflight.Group { return g })
 	q.Start()
 	release, running := make(chan struct{}), make(chan struct{})
-	q.Enqueue(func() {
+	q.Enqueue(context.Background(), func(context.Context) {
 		close(running)
 		<-release
 	})
 	<-running
 	var ran []int
-	q.Enqueue(func() { ran = append(ran, -1) }) // the oldest droppable: dropped
-	q.EnqueueExempt(func() { ran = append(ran, -2) })
-	q.EnqueueExempt(nil) // a no-op
+	q.Enqueue(context.Background(), func(context.Context) { ran = append(ran, -1) }) // the oldest droppable: dropped
+	q.EnqueueExempt(context.Background(), func(context.Context) { ran = append(ran, -2) })
+	q.EnqueueExempt(context.Background(), nil) // a no-op
 	const extra = 10
 	for i := range serialqueue.Bound + extra {
-		q.Enqueue(func() { ran = append(ran, i) })
+		q.Enqueue(context.Background(), func(context.Context) { ran = append(ran, i) })
 	}
-	q.EnqueueExempt(func() { ran = append(ran, -3) })
+	q.EnqueueExempt(context.Background(), func(context.Context) { ran = append(ran, -3) })
 	if got := q.Len(); got != serialqueue.Bound+2 {
 		t.Fatalf("queued %d callbacks, want the bound %d and the 2 exempt", got, serialqueue.Bound)
 	}
@@ -175,7 +176,7 @@ func TestQueueExemptCallbacksAreNeverDropped(t *testing.T) {
 		t.Fatalf("dropped %d, want %d", got, extra+1)
 	}
 	close(release)
-	q.Stop()
+	_ = q.Stop(context.Background()).Wait(context.Background())
 	if len(ran) != serialqueue.Bound+2 || ran[0] != -2 || ran[1] != extra || ran[len(ran)-1] != -3 {
 		t.Fatalf("ran %d callbacks, first %v, %v, last %v; want the exempt -2 first, the newest %d droppable from %d, the exempt -3 last",
 			len(ran), ran[0], ran[1], ran[len(ran)-1], serialqueue.Bound, extra)
@@ -183,7 +184,7 @@ func TestQueueExemptCallbacksAreNeverDropped(t *testing.T) {
 	if g.Busy() {
 		t.Fatalf("counted %v after the queue drained", g.Snapshot())
 	}
-	q.EnqueueExempt(func() { t.Error("an exempt callback ran on a stopped queue") })
+	q.EnqueueExempt(context.Background(), func(context.Context) { t.Error("an exempt callback ran on a stopped queue") })
 }
 
 // TestQueueGoesOnAfterAPanic: a callback that panics is logged and
@@ -199,9 +200,9 @@ func TestQueueGoesOnAfterAPanic(t *testing.T) {
 	q.OnPanic(func() { panics++ })
 	q.Start()
 	ran := false
-	q.Enqueue(func() { panic("host callback") })
-	q.Enqueue(func() { ran = true })
-	q.Stop()
+	q.Enqueue(context.Background(), func(context.Context) { panic("host callback") })
+	q.Enqueue(context.Background(), func(context.Context) { ran = true })
+	_ = q.Stop(context.Background()).Wait(context.Background())
 	if !ran || panics != 1 {
 		t.Errorf("the callback behind the panic ran: %t, panics reported: %d; want true and 1", ran, panics)
 	}
@@ -210,5 +211,79 @@ func TestQueueGoesOnAfterAPanic(t *testing.T) {
 	}
 	if out := logged.String(); !strings.Contains(out, "matter.callbacks.panic") || !strings.Contains(out, "host callback") || !strings.Contains(out, "queue_test.go") {
 		t.Errorf("logged %q, want the panic with its stack", out)
+	}
+}
+
+// TestAStartDuringADrain: neither Stop nor a Start behind it waits for a callback
+// that does not return; what was queued before the stop is done once it ran, and
+// what was queued after the start runs behind it, one at a time.
+func TestAStartDuringADrain(t *testing.T) {
+	t.Parallel()
+	type key struct{}
+	q := serialqueue.New()
+	q.Start()
+	release, entered := make(chan struct{}), make(chan struct{})
+	q.Enqueue(context.Background(), func(context.Context) {
+		close(entered)
+		<-release
+	})
+	<-entered
+	first := q.Stop(context.Background())
+	if again := q.Stop(context.Background()); !slices.Equal(again, first) {
+		t.Error("a second stop of a draining queue waits for something else")
+	}
+	q.Enqueue(context.Background(), func(context.Context) { t.Error("a callback queued between the stop and the start ran") })
+	q.Start()
+	var got any
+	q.Enqueue(context.WithValue(context.Background(), key{}, "later"), func(ctx context.Context) {
+		got = ctx.Value(key{})
+		if ctx.Err() != nil {
+			t.Error("the callback of the second run has the first one's ended context")
+		}
+	})
+	second := q.Stop(context.Background())
+	select {
+	case <-first[0]:
+		t.Error("drained while the callback runs")
+	case <-second[0]:
+		t.Error("the second run drained ahead of the first")
+	default:
+	}
+	close(release)
+	<-first[0]
+	<-second[0]
+	if got != "later" {
+		t.Errorf("the callback saw the value %v of the context it was queued with", got)
+	}
+	ended, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := q.Stop(ended).Wait(ended); err != nil {
+		t.Errorf("the stop of an idle queue = %v, want nothing to wait for", err)
+	}
+}
+
+// TestAStopThatGivesUpEndsTheCallbacks: the callbacks' contexts end with the context
+// of the stop, not with the stop itself.
+func TestAStopThatGivesUpEndsTheCallbacks(t *testing.T) {
+	t.Parallel()
+	q := serialqueue.New()
+	q.Start()
+	entered := make(chan context.Context, 2)
+	for range 2 {
+		q.Enqueue(context.Background(), func(ctx context.Context) {
+			entered <- ctx
+			<-ctx.Done()
+		})
+	}
+	running := <-entered
+	ctx, cancel := context.WithCancel(context.Background())
+	drained := q.Stop(ctx)
+	if running.Err() != nil {
+		t.Error("the stop ended the callback's context while it waits")
+	}
+	cancel()
+	<-drained[0]
+	if len(entered) != 1 {
+		t.Error("the callback still queued did not run")
 	}
 }

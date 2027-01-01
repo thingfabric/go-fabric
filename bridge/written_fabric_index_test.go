@@ -237,7 +237,7 @@ func scopedServers(t *testing.T) map[scopedAttr]contract.ClusterServer {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(ota.Stop)
+	t.Cleanup(func() { _ = ota.Stop(context.Background()) })
 	return map[scopedAttr]contract.ClusterServer{
 		{acldef.ClusterID, acldef.AttrAcl}:                 acl,
 		{acldef.ClusterID, acldef.AttrExtension}:           acl,

@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/internal/deviceseam"
+	"thingfabric.dev/go-fabric/internal/serialqueue"
 )
 
 // Scope is the [endpoint.Snapshot] scope of the Aggregator's default
@@ -128,7 +129,7 @@ type Aggregator struct {
 	started bool
 	// detach unbinds the device under each key from the node; closed is
 	// set once the node stopped, after which no device is bound.
-	detach map[string]func()
+	detach map[string]deviceseam.Detach
 	closed bool
 
 	// reassembleMu serialises reassembly: each snapshot is taken after the
@@ -149,7 +150,7 @@ type Aggregator struct {
 	// batches whose reassembly failed: their devices are still served,
 	// so they wait for a reassembly that succeeds, the next Batch's. a.mu
 	// guards both.
-	leftDetach []func()
+	leftDetach []deviceseam.Detach
 	leftErase  []reservationOp
 	// afterFailedReassembly, when set, runs in a batch whose reassembly
 	// failed before its work is parked (tests: a concurrent reassembly
@@ -401,7 +402,7 @@ func (a *Aggregator) RetirePartition(ctx context.Context, name string) error {
 	// The retirement stands: what failed is the work left, its parts
 	// returned plain — a [*BatchError] is a batch's result alone.
 	if be, ok := errors.AsType[*BatchError](err); ok {
-		err = errors.Join(be.Store, be.Reassembly)
+		err = errors.Join(be.Store, be.Reassembly, be.Callbacks)
 	}
 	if err != nil {
 		return fmt.Errorf("node: partition retired; the work a failed reassembly left: %w", err)
@@ -575,7 +576,7 @@ type Batch struct {
 	changed bool
 	// detach are the devices removed or replaced, unbound after the
 	// reassembly.
-	detach []func()
+	detach []deviceseam.Detach
 	// ops are the reservation changes of the batch's Add, Remove and
 	// Forget calls, applied in order after fn (reserve.go).
 	ops []reservationOp
@@ -636,7 +637,7 @@ type takenCall struct {
 	key       string
 	ep        Endpoint
 	old       Endpoint
-	oldDetach func()
+	oldDetach deviceseam.Detach
 	oldAt     int
 }
 
@@ -738,6 +739,7 @@ func (p *Partition) Batch(ctx context.Context, fn func(b *Batch) error) error {
 	}
 	erase = append(left, erase...)
 	storeErr = errors.Join(storeErr, a.applyReservations(ctx, pre, nil, &b.calls))
+	var drain serialqueue.Drain
 	plan, findErr := a.servedInErasure(ctx, erase, &b.calls)
 	erase, served, cancel, keep := plan.run, plan.held, plan.cancel, plan.keep
 	storeErr = errors.Join(storeErr, findErr)
@@ -745,7 +747,7 @@ func (p *Partition) Batch(ctx context.Context, fn func(b *Batch) error) error {
 	// parked, its forget in progress still recorded.
 	defer a.park(plan.again)
 	var reErr error
-	var restore func() bool
+	var restore restoreHeld
 	switch {
 	case !started:
 	case b.changed || len(served) > 0:
@@ -769,16 +771,18 @@ func (p *Partition) Batch(ctx context.Context, fn func(b *Batch) error) error {
 			// erasures wait for a reassembly that succeeds. The held endpoints go
 			// back into the set unserved, so the topology is behind it whatever a
 			// concurrent reassembly installed meanwhile.
-			if restore != nil && restore() {
+			if restore != nil && restore(ctx, &drain) {
 				a.markBehind()
 			}
+			b.calls.callbacks = drain.Wait(ctx)
 			return batchResult(fnErr, &b.calls, storeErr, reErr)
 		}
 	}
 	// Unbound after the reassembly: no controller reaches them any more.
-	for _, d := range detach {
-		d()
-	}
+	// Their callbacks run to the end before anything under their keys is
+	// erased, unless ctx ends first.
+	drain = unbind(ctx, detach)
+	b.calls.callbacks = drain.Wait(ctx)
 	storeErr = errors.Join(storeErr, a.applyReservations(ctx, erase, keep, &b.calls))
 	// A key forgotten and added again in this batch is the new device's
 	// once served: an erasure that did not finish must not take it at the
@@ -786,9 +790,11 @@ func (p *Partition) Batch(ctx context.Context, fn func(b *Batch) error) error {
 	for _, k := range cancel {
 		storeErr = errors.Join(storeErr, a.cancelForget(ctx, k))
 	}
-	if restore != nil && restore() {
+	drain = nil
+	if restore != nil && restore(ctx, &drain) {
 		reErr = errors.Join(reErr, a.reassemble(ctx))
 	}
+	b.calls.callbacks = errors.Join(b.calls.callbacks, drain.Wait(ctx))
 	return batchResult(fnErr, &b.calls, storeErr, reErr)
 }
 
@@ -801,7 +807,7 @@ func (p *Partition) Batch(ctx context.Context, fn func(b *Batch) error) error {
 // written is its Forget's error in calls (applied: it still runs with
 // the next batch; make the Forget again only if the node may stop
 // first), or returned when it is no call's.
-func (a *Aggregator) leave(ctx context.Context, detach []func(), erase []reservationOp, keep []string, calls *callErrors) (bool, error) {
+func (a *Aggregator) leave(ctx context.Context, detach []deviceseam.Detach, erase []reservationOp, keep []string, calls *callErrors) (bool, error) {
 	a.mu.Lock()
 	closed := a.closed
 	a.mu.Unlock()
@@ -879,10 +885,10 @@ func (a *Aggregator) finishLeft(ctx context.Context, erase []reservationOp) {
 // is, or a [*BatchError].
 func batchResult(fnErr error, calls *callErrors, storeErr, reErr error) error {
 	list := calls.list()
-	if list == nil && storeErr == nil && reErr == nil {
+	if list == nil && storeErr == nil && reErr == nil && calls.callbacks == nil {
 		return fnErr
 	}
-	return &BatchError{Fn: fnErr, Calls: list, Store: storeErr, Reassembly: reErr}
+	return &BatchError{Fn: fnErr, Calls: list, Store: storeErr, Reassembly: reErr, Callbacks: calls.callbacks}
 }
 
 // Add adds ep to the batch's partition; see [Aggregator.Add]. An Add of
@@ -1422,7 +1428,7 @@ func (b *Batch) refuseLateCollisionsLocked() []error {
 		a.detachSetLocked(t.key, t.oldDetach)
 		if t.oldAt >= 0 {
 			// The replaced device stays bound: it is served again.
-			b.detach[t.oldAt] = func() {}
+			b.detach[t.oldAt] = nil
 		}
 		// A reassembly that ran during fn may have served the replacement
 		// and stored numbers for its parts: the parts no endpoint serves
@@ -1597,7 +1603,7 @@ func instanceOf(prev *servedInstance, ep Endpoint, touched bool) *servedInstance
 
 // attach binds ep to the node when it is a device; the returned detach is
 // nil for any other endpoint and on a stopped node. a.mu is held.
-func (a *Aggregator) attach(ep Endpoint) (func(), error) {
+func (a *Aggregator) attach(ep Endpoint) (deviceseam.Detach, error) {
 	if a.closed {
 		return nil, nil
 	}
@@ -1609,9 +1615,9 @@ func (a *Aggregator) attach(ep Endpoint) (func(), error) {
 }
 
 // detachSetLocked records detach for key; a.mu is held.
-func (a *Aggregator) detachSetLocked(key string, detach func()) {
+func (a *Aggregator) detachSetLocked(key string, detach deviceseam.Detach) {
 	if a.detach == nil {
-		a.detach = map[string]func(){}
+		a.detach = map[string]deviceseam.Detach{}
 	}
 	if detach == nil {
 		delete(a.detach, key)
@@ -1621,9 +1627,9 @@ func (a *Aggregator) detachSetLocked(key string, detach func()) {
 }
 
 // detachAll unbinds every device the Aggregator holds — at [Node.Stop],
-// after the bridge stopped — waiting for their queued callbacks. The set
-// stays: a device is bound again only by a new Add.
-func (a *Aggregator) detachAll(ctx context.Context) {
+// after the bridge stopped — and returns their queued callbacks to wait for. The
+// set stays: a device is bound again only by a new Add.
+func (a *Aggregator) detachAll(ctx context.Context) (drain serialqueue.Drain) {
 	a.mu.Lock()
 	detach := a.detach
 	a.detach = nil
@@ -1634,15 +1640,25 @@ func (a *Aggregator) detachAll(ctx context.Context) {
 	a.mu.Unlock()
 	// The devices a batch whose reassembly failed removed first, then its
 	// erasures: nothing is served any more.
-	for _, d := range left {
-		d()
-	}
+	drain = unbind(ctx, left)
 	if len(leftErase) > 0 {
 		a.finishLeft(ctx, leftErase)
 	}
 	for _, key := range slices.Sorted(maps.Keys(detach)) {
-		detach[key]()
+		drain = append(drain, detach[key](ctx)...)
 	}
+	return drain
+}
+
+// unbind runs each of detach, nil for none, and returns what the devices' queues
+// still have to run; ctx is [deviceseam.Detach]'s.
+func unbind(ctx context.Context, detach []deviceseam.Detach) (drain serialqueue.Drain) {
+	for _, d := range detach {
+		if d != nil {
+			drain = append(drain, d(ctx)...)
+		}
+	}
+	return drain
 }
 
 // IncreaseConfigurationVersions raises, as one change of the node, the

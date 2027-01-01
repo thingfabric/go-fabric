@@ -125,7 +125,7 @@ declaration's host ports: it runs inline and before a controller's response
 leaves, on the goroutine of the event — a change callback on the one that is
 telling the server's changes already, when there is one; the `…Async` variant (`OnChangedAsync`)
 queues it on the device's own goroutine instead, in order, drained when
-the node removes the device or stops. A veto, a handler and a port answer
+the node removes the device or stops, for as long as the caller's context lasts. A veto, a handler and a port answer
 the request, so they have no queued form: one that may block hands its
 work to the host's own goroutine and answers.
 
@@ -320,16 +320,24 @@ on every `Reassemble`, and its result is never cached.
 | `node.New(ctx, cfg)` | bounds the store open and migration, the group load and the store reads. The node's lifetime is its own: a `ctx` that ends after `New` returned ends nothing, `Stop` does |
 | `Node.Start(ctx)` | used for the start-up work (assembly, loading the stored fabrics). A cancelled `ctx` fails `Start`, and a failed `Start` leaves the node startable. A step after the bridge's start that fails closed (the stored fabrics, a fabric's CASE identity, the ICD's active mode, the group send socket with a Groups server assembled) does not fail it: the node runs, counts as started, and `Start` returns `node.ErrStartIncomplete` joined with each step's error. What the store only failed to return of the fabrics is read again while the node runs (after 1 s, then doubling to 5 min) and served then, without a restart |
 | `Node.Run(ctx)` | starts, waits for `ctx` to end, then stops with a fresh 5-second budget |
-| `Node.Stop(ctx)` | bounds the bridge's wait for its read loop and for the answers to the subscriptions' final reports. It stops the engine and reapers, reports what each subscription owes, closes the sessions with a CloseSession each, withdraws the mDNS records and closes the advertiser. A wait cut short returns `node.ErrStopIncomplete` (the bridge's `ErrStopIncomplete`, joined with a server's `MatterClose` error): the node is stopped, the store file it opened for a `StorePath` stays open, and the next `Stop` closes it |
+| `Node.Stop(ctx)` | bounds the bridge's wait for its read loop and for the answers to the subscriptions' final reports. It stops the engine and reapers, reports what each subscription owes, closes the sessions with a CloseSession each, withdraws the mDNS records and closes the advertiser. A wait cut short returns `node.ErrStopIncomplete` (the bridge's `ErrStopIncomplete`, joined with a server's `MatterClose` error): the node is stopped, the store file it opened for a `StorePath` stays open, and the next `Stop` closes it. So does one whose context ended while the host's own code still ran (below) |
 
 `Stop` waits for the read loop and the datagram handlers it dispatched,
 the TCP loop with its connection readers and their handler calls, the
 handler calls of messages delivered over BLE, the ACK pump, the session re-announce, the BDX responders, the reapers and the
-operational-time keeper. The waits for handlers and responders are bounded
-by `ctx`: their context is cancelled first, and one that does not return
-— host code that ignores its context — is waited for only until `ctx`
-ends, so a server call can still return after `Stop` has. Close the
-database only after your own servers have returned, or make them tolerate
+node's own background work. It also waits for the host's code that runs outside a
+request: the queued `…Async` callbacks of the devices and the node, an OTA
+applier, a time source, a `ReverseCommissioner`, and the participants of the
+rollback of an armed fail-safe.
+
+Every one of these waits is bounded by `ctx`, and the controllers' sessions are closed
+before the waits for the host's code. Work in progress has its context cancelled first; a
+queued callback keeps its context until `ctx` ends, so that it can finish, and
+loses it then. What does not return is left running: `Stop` returns
+`node.ErrStopIncomplete`, the node is down, a value the store had refused is written once
+more, and the next `Stop` waits again. A `ctx` that has ended already
+still leaves half a second for what the stop itself ends. Close the
+database only after your own code has returned, or make it tolerate
 a closed handle.
 
 A deadline the stack sets for its own work — a store write, an mDNS

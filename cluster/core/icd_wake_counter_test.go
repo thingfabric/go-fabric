@@ -162,7 +162,7 @@ func TestICDStopFromTheWakesObserver(t *testing.T) {
 		s.EnterIdleMode()
 		s.OnModeEvent(func(_ context.Context, e core.ICDModeEvent) {
 			if e == core.ICDActiveModeEntered {
-				s.Stop()
+				_ = s.Stop(t.Context())
 			}
 		})
 		s.NoteActivity()
@@ -209,14 +209,14 @@ func TestICDCounterStaysWhereARestartResumes(t *testing.T) {
 			synctest.Wait()
 		}
 		served := s.Counter().Value()
-		s.Stop()
+		_ = s.Stop(t.Context())
 		st.gate, st.refusal = nil, nil
 		again := newICDServer(t, cfg)
 		if err := again.Start(t.Context()); err != nil {
 			t.Fatal(err)
 		}
 		synctest.Wait()
-		defer again.Stop()
+		defer func() { _ = again.Stop(context.Background()) }()
 		if from := again.Counter().Value(); from < served {
 			t.Errorf("a restart begins at %d, behind the served %d", from, served)
 		}

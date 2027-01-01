@@ -21,10 +21,10 @@ func TestOTARequestor_BackgroundWorkCarriesStartValues(t *testing.T) {
 		t.Fatalf("Start: %v", err)
 	}
 	cancel()
-	h.r.wg.Wait()
+	_ = h.r.work.Wait(context.Background())
 	got := make(chan context.Context, 1)
 	h.r.goRun(func(ctx context.Context) { got <- ctx })
-	h.r.wg.Wait()
+	_ = h.r.work.Wait(context.Background())
 	ctx := <-got
 	if v := ctx.Value(otaRunCtxKey{}); v != "start" {
 		t.Fatalf("background ctx value = %v, want Start's", v)
@@ -32,7 +32,7 @@ func TestOTARequestor_BackgroundWorkCarriesStartValues(t *testing.T) {
 	if ctx.Err() != nil {
 		t.Fatal("background ctx ended with Start's context")
 	}
-	h.r.Stop()
+	_ = h.r.Stop(t.Context())
 	if ctx.Err() == nil {
 		t.Fatal("Stop did not end the background ctx")
 	}

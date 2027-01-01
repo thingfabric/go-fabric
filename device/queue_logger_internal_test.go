@@ -5,6 +5,7 @@ package device
 
 import (
 	"bytes"
+	"context"
 	"log/slog"
 	"strings"
 	"testing"
@@ -30,14 +31,14 @@ func TestQueueWarnsThroughTheDevicesLogger(t *testing.T) {
 func overflowOnce(q *serialqueue.Queue) {
 	q.Start()
 	release, running := make(chan struct{}), make(chan struct{})
-	q.Enqueue(func() {
+	q.Enqueue(context.Background(), func(context.Context) {
 		close(running)
 		<-release
 	})
 	<-running
 	for range serialqueue.Bound + 1 {
-		q.Enqueue(func() {})
+		q.Enqueue(context.Background(), func(context.Context) {})
 	}
 	close(release)
-	q.Stop()
+	_ = q.Stop(context.Background()).Wait(context.Background())
 }

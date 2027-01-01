@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/internal/serialqueue"
 )
 
 // Host is what a node gives a device it adds: its clock, and the bridge
@@ -67,11 +68,16 @@ type Host interface {
 
 // Attach binds ep — a device.Device, or a type that embeds one — to h:
 // the device and its parts take h's clock (unless the host set one), start
-// their queues and answer their lifecycle calls through h. It returns the
-// detach function, which stops the queues — waiting for each to drain —
-// and unbinds; ok false when ep is no device (any other node.Endpoint),
+// their queues and answer their lifecycle calls through h. It returns their
+// [Detach]; ok false when ep is no device (any other node.Endpoint),
 // and an error when the device is bound to a node already.
-var Attach func(ep any, h Host) (detach func(), ok bool, err error)
+var Attach func(ep any, h Host) (detach Detach, ok bool, err error)
+
+// Detach unbinds a device and its parts from the node and stops their queues,
+// without waiting for a callback: what it returns is what the queues still have
+// to run, and the callbacks' contexts end when ctx does before they ran. It is safe
+// to call under the node's locks, and the same device may be attached again at once.
+type Detach func(ctx context.Context) serialqueue.Drain
 
 // Composing runs fn while no device tree's structure changes: under the
 // lock device.Device.AddPart holds from its checks to its last change.

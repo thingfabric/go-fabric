@@ -114,7 +114,7 @@ func (n *Node) OnHealthSample(fn func(ctx context.Context, s HealthSample)) (uns
 
 // OnHealthSampleAsync is [Node.OnHealthSample] with fn queued on the
 // node's callback goroutine, one call after the other, while the node
-// runs; Stop returns once every queued call ran. fn takes the probe's
+// runs; Stop waits for every queued call until its context ends. fn takes the probe's
 // context, entered (internal/hostcall.Enter).
 func (n *Node) OnHealthSampleAsync(fn func(ctx context.Context, s HealthSample)) (unsubscribe func()) {
 	if fn == nil {
@@ -122,7 +122,7 @@ func (n *Node) OnHealthSampleAsync(fn func(ctx context.Context, s HealthSample))
 	}
 	return n.healthListeners.Add(func(e healthEvent) {
 		ctx := hostcall.Enter(e.ctx)
-		n.queued("health_sample", func() { fn(ctx, e.s) })
+		n.queued(ctx, "health_sample", func(ctx context.Context) { fn(ctx, e.s) })
 	})
 }
 

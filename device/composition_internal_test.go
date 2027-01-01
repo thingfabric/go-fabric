@@ -37,7 +37,7 @@ func TestAddPartMovesThePart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer detachA()
+	defer func() { _ = detachA(context.Background()).Wait(context.Background()) }()
 	if n, ok := p.EndpointNumber(); !ok || n != 3 {
 		t.Fatalf("the part on the first node: %d, %v", n, ok)
 	}
@@ -74,7 +74,7 @@ func TestAddPartMovesThePart(t *testing.T) {
 	if m1, m2 := h1.moved.Load(), h2.moved.Load(); m1 != 2 || m2 != 1 {
 		t.Errorf("StructureMoved after the move back: first node %d, second %d, want 2, 1", m1, m2)
 	}
-	detachB()
+	_ = detachB(context.Background()).Wait(context.Background())
 	if n, ok := p.EndpointNumber(); !ok || n != 3 {
 		t.Errorf("the former owner's detach touched the moved part: %d, %v", n, ok)
 	}
@@ -115,7 +115,7 @@ func TestAddPartRefusesALivePart(t *testing.T) {
 	if !running {
 		t.Error("the refused part was stopped")
 	}
-	detachA()
+	_ = detachA(context.Background()).Wait(context.Background())
 	if err := b.AddPart(p); err != nil {
 		t.Errorf("AddPart once the node let the part go: %v", err)
 	}
@@ -136,7 +136,7 @@ func TestFailedAttachLeavesForeignDevicesBound(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer detach()
+	defer func() { _ = detach(context.Background()).Wait(context.Background()) }()
 	if _, _, err := deviceseam.Attach(d, h2); !errors.Is(err, ErrAddedElsewhere) {
 		t.Fatalf("a second node: %v, want ErrAddedElsewhere", err)
 	}
@@ -159,7 +159,7 @@ func TestAddPartRefusesADeviceANodeHolds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer detach()
+	defer func() { _ = detach(context.Background()).Wait(context.Background()) }()
 	if err := owner.AddPart(p); !errors.Is(err, ErrAddedElsewhere) {
 		t.Fatalf("AddPart of a device a node holds: %v, want ErrAddedElsewhere", err)
 	}
@@ -277,7 +277,7 @@ func TestLifecycleMethodsOnAPartAreRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer detach()
+	defer func() { _ = detach(context.Background()).Wait(context.Background()) }()
 	check("on the node")
 	host.mu.Lock()
 	defer host.mu.Unlock()
@@ -297,7 +297,7 @@ func TestRenameReturnsTheHostsRefusal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer detach()
+	defer func() { _ = detach(context.Background()).Wait(context.Background()) }()
 	if err := d.Rename(context.Background(), "Desk"); !errors.Is(err, refused) {
 		t.Fatalf("Rename: %v, want the store's refusal", err)
 	}
@@ -347,7 +347,7 @@ func TestAddPartWaitingOnTheFlipSeesIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer detach()
+	defer func() { _ = detach(context.Background()).Wait(context.Background()) }()
 	done := make(chan error, 1)
 	deviceseam.Composing(func() {
 		go func() { done <- b.AddPart(p) }() // blocks on the lock held here

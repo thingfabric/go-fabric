@@ -826,18 +826,26 @@ func nonVolatileCandidates(endpointKeys []string) []string {
 // stop ends the persister: no change is stored from here on, and every
 // key the store refused a change of is written once more.
 func (v *nonVolatile) stop(ctx context.Context) {
-	ctx = context.WithoutCancel(ctx)
 	v.mu.Lock()
 	v.stopped = true
 	unsubscribes := make([]func(), 0, len(v.servers))
 	for _, rec := range v.servers {
 		unsubscribes = append(unsubscribes, rec.unsubscribe)
 	}
-	keys := slices.Collect(maps.Values(v.keys))
 	v.mu.Unlock()
 	for _, unsubscribe := range unsubscribes {
 		unsubscribe()
 	}
+	v.writeOwed(ctx)
+}
+
+// writeOwed writes every value the store refused once more. ctx's end cuts no
+// write.
+func (v *nonVolatile) writeOwed(ctx context.Context) {
+	ctx = context.WithoutCancel(ctx)
+	v.mu.Lock()
+	keys := slices.Collect(maps.Values(v.keys))
+	v.mu.Unlock()
 	for _, k := range keys {
 		k.store.Lock()
 		if k.owed {

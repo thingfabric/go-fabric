@@ -323,6 +323,37 @@ func TestNonVolatileChangeOwedWhileTheStoreRefuses(t *testing.T) {
 	}
 }
 
+// TestAStopCutShortWritesTheOwedChange: a change the store refused is stored by the
+// stop although the host's code does not return and no further Stop comes.
+func TestAStopCutShortWritesTheOwedChange(t *testing.T) {
+	t.Parallel()
+	st := &refusingKeys{Port: memstore.New(), keys: []string{"nonvolatile."}}
+	cfg := minimalConfig(nil)
+	cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
+	n, ep := nvRun(t, cfg, nvHeat)
+	entered, release := make(chan struct{}, 1), make(chan struct{})
+	t.Cleanup(func() { close(release) })
+	n.ObserveAsync(node.Observers{OnAttributeChanged: func(context.Context, node.AttributeChange) {
+		select {
+		case entered <- struct{}{}:
+		default:
+		}
+		<-release
+	}})
+	st.refuse.Store(true)
+	nvRaise(t, n, ep)
+	<-entered
+	st.refuse.Store(false)
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer cancel()
+	if err := n.Stop(ctx); !errors.Is(err, node.ErrStopIncomplete) {
+		t.Errorf("Stop = %v, want ErrStopIncomplete", err)
+	}
+	if _, ok, err := st.GetSetting(t.Context(), store.Setting("nonvolatile.thermo.0201.0012")); err != nil || !ok {
+		t.Errorf("the change is not stored when the stop gave up (%v)", err)
+	}
+}
+
 // TestNonVolatileHostRootServerIsTheHosts: a server the host mounts on the
 // root (Config.RootServers) keeps its own state: a controller's write of
 // its writable nonvolatile attribute is not stored, and the restart serves

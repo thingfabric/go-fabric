@@ -124,7 +124,7 @@ var chains = map[string]func(t *testing.T) (srv paritytest.ChainServer, act func
 			Features:            icddef.FeatureDynamicSitLitSupport | icddef.FeatureLongIdleTimeSupport | icddef.FeatureUserActiveModeTrigger | icddef.FeatureCheckInProtocolSupport,
 			ActiveModeThreshold: 5000, UserActiveModeTriggerHint: icddef.UserActiveModeTriggerPowerCycle, OperatingMode: new(icddef.OperatingModeSit),
 		}))
-		t.Cleanup(s.Stop)
+		t.Cleanup(func() { _ = s.Stop(context.Background()) })
 		return s, func(i int) {
 			switch i % 4 {
 			case 0:
@@ -201,7 +201,7 @@ var chains = map[string]func(t *testing.T) (srv paritytest.ChainServer, act func
 		r := mustNew(NewOTASoftwareUpdateRequestor(OTARequestorConfig{
 			Version: versiontest.Profile(), DownloadDir: t.TempDir(), NodeInformation: func() OTANodeInformation { return OTANodeInformation{} },
 		}))
-		t.Cleanup(r.Stop)
+		t.Cleanup(func() { _ = r.Stop(context.Background()) })
 		return r, func(i int) {
 			fabric := datatype.FabricIndex(1 + i%2)
 			location := otadef.ProviderLocation{ProviderNodeId: datatype.NodeID(1 + i%4), FabricIndex: fabric} //nolint:gosec // small

@@ -426,9 +426,9 @@ func observe(logger *slog.Logger, event string, fn func()) {
 // ObserveAsync is [Node.Observe] with every hook of o queued on the node's
 // callback goroutine: the event's value is taken when it happens, and the
 // hook runs later, one call after the other and in event order, while the
-// node runs (between [Node.Start] and [Node.Stop]; Stop returns once every
-// queued call ran). An event while the node does not run is not
-// delivered. A hook must not stop the node. The one callback rule of the
+// node runs (between [Node.Start] and [Node.Stop]; Stop waits for every
+// queued call until its context ends, and the calls' contexts end then). An
+// event while the node does not run is not delivered. A hook must not stop the node. The one callback rule of the
 // facade (ADR 0025 principle 8), as [Node.OnDiagnosticEventAsync].
 func (n *Node) ObserveAsync(o Observers) (unsubscribe func()) {
 	return n.Observe(o.queuedOn(n))
@@ -466,7 +466,7 @@ func queuedHook[T any](n *Node, event string, fn func(context.Context, T)) func(
 	}
 	return func(ctx context.Context, v T) {
 		ctx = hostcall.Enter(ctx)
-		n.queued(event, func() { fn(ctx, v) })
+		n.queued(ctx, event, func(ctx context.Context) { fn(ctx, v) })
 	}
 }
 

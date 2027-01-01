@@ -129,7 +129,7 @@ func AttachedBindings(n *Node) []datatype.EndpointNumber { return n.bindings.Att
 // ObserveAsync deliveries would.
 func FloodCallbacks(n *Node, k int) {
 	for range k {
-		n.callbacks.Enqueue(func() {})
+		n.callbacks.Enqueue(context.Background(), func(context.Context) {})
 	}
 }
 

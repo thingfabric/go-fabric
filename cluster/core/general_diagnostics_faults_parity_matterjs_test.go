@@ -306,7 +306,7 @@ func TestGeneralDiagnosticsFaultsAbsentWithoutPort(t *testing.T) {
 		}
 	}
 	g = mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{Version: versiontest.Profile(), BootReason: gendiagdef.BootReasonPowerOnReboot, Faults: &faultHost{}}))
-	t.Cleanup(g.Stop)
+	t.Cleanup(func() { _ = g.Stop(context.Background()) })
 	for _, a := range gendiagFaultAttrs {
 		if _, ok := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), a); !ok || !slices.Contains(g.MatterDescribe().Attributes, a) {
 			t.Fatalf("attribute 0x%04X not served with a fault port", a)
@@ -335,7 +335,7 @@ func TestGeneralDiagnosticsFaultsHostCallbacks(t *testing.T) {
 		g.SetMatterEventEmitter(events)
 		changeAndSettle(t, g, host, func(f *contract.Faults) { f.Hardware = []uint8{sensor} })
 		wantEmitted(t, events.take(), []faultEmitted{{"hardware", []uint8{sensor}, []uint8{}}})
-		g.Stop()
+		_ = g.Stop(t.Context())
 	})
 	t.Run("fires synchronously on subscribe", func(t *testing.T) {
 		t.Parallel()
@@ -345,12 +345,12 @@ func TestGeneralDiagnosticsFaultsHostCallbacks(t *testing.T) {
 		if got := readFaults(t, g, gendiagAttrActiveHardwareFaults); !slices.Equal(got, []uint8{sensor}) {
 			t.Fatalf("ActiveHardwareFaults %v", got)
 		}
-		g.Stop()
+		_ = g.Stop(t.Context())
 	})
 	t.Run("emits nothing after Stop", func(t *testing.T) {
 		t.Parallel()
 		g, host, events := newFaultDevice(t)
-		g.Stop()
+		_ = g.Stop(t.Context())
 		host.mu.Lock()
 		detached := !slices.ContainsFunc(host.cbs, func(cb func(context.Context)) bool { return cb != nil })
 		host.mu.Unlock()
@@ -377,6 +377,6 @@ func TestGeneralDiagnosticsFaultsHostCallbacks(t *testing.T) {
 		if got := readFaults(t, g, gendiagAttrActiveNetworkFaults); !slices.Equal(got, []uint8{0, 1, 2, 3}) {
 			t.Errorf("ActiveNetworkFaults %v", got)
 		}
-		g.Stop()
+		_ = g.Stop(t.Context())
 	})
 }

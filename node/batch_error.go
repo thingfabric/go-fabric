@@ -80,6 +80,11 @@ type BatchError struct {
 	// [device.ErrAddedElsewhere] in the next batch, which heals when
 	// its reassembly succeeds.
 	Reassembly error
+	// Callbacks, when set, says that ctx ended while a callback of a removed or
+	// replaced device still ran ([device.Device.OnChangedAsync]). The change is
+	// done: no controller reaches the device, and the callback's context has
+	// ended. The same device can be added again.
+	Callbacks error
 }
 
 // Error joins the parts' texts, one per line, in the order of Unwrap.
@@ -92,9 +97,10 @@ func (e *BatchError) Error() string {
 	return strings.Join(s, "\n")
 }
 
-// Unwrap is the non-nil parts: Fn, each of Calls, Store, Reassembly.
+// Unwrap is the non-nil parts: Fn, each of Calls, Store, Reassembly,
+// Callbacks.
 func (e *BatchError) Unwrap() []error {
-	out := make([]error, 0, len(e.Calls)+3)
+	out := make([]error, 0, len(e.Calls)+4)
 	if e.Fn != nil {
 		out = append(out, e.Fn)
 	}
@@ -106,6 +112,9 @@ func (e *BatchError) Unwrap() []error {
 	}
 	if e.Reassembly != nil {
 		out = append(out, e.Reassembly)
+	}
+	if e.Callbacks != nil {
+		out = append(out, e.Callbacks)
 	}
 	return out
 }
@@ -153,6 +162,8 @@ type callOrigin struct {
 // callErrors collects the [BatchCallError]s of one batch by call.
 type callErrors struct {
 	byOrder map[int]*BatchCallError
+	// callbacks is [BatchError.Callbacks].
+	callbacks error
 }
 
 // add records err for every call of origins: joined into the call's

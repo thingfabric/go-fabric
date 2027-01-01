@@ -319,9 +319,11 @@ func TestObserversContext(t *testing.T) {
 	}
 	n := newNode(t, cfg)
 	queued := make(chan context.Context, 1)
+	var endedEarly atomic.Bool
 	n.ObserveAsync(node.Observers{OnFabricAdded: func(ctx context.Context, _ node.FabricInfo) {
 		select {
 		case queued <- ctx:
+			endedEarly.Store(ctx.Err() != nil)
 		default:
 		}
 	}})
@@ -358,8 +360,10 @@ func TestObserversContext(t *testing.T) {
 	}
 	select {
 	case ctx := <-queued:
-		if surfaceOf(ctx) != "matter" || ctx.Done() != nil {
-			t.Errorf("queued fabric_added: surface %q, cancellable %t; want %q, not cancellable", surfaceOf(ctx), ctx.Done() != nil, "matter")
+		// A queued call's context ends with a stop that gives up on it, not
+		// before.
+		if surfaceOf(ctx) != "matter" || endedEarly.Load() {
+			t.Errorf("queued fabric_added: surface %q, ended %t; want %q, not ended", surfaceOf(ctx), endedEarly.Load(), "matter")
 		}
 	default:
 		t.Error("queued fabric_added: no call")

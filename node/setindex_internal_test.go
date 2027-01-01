@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
+	"thingfabric.dev/go-fabric/internal/serialqueue"
 	"thingfabric.dev/go-fabric/store/memstore"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -155,7 +156,8 @@ func TestSetIndexKeepsStepWithTheSet(t *testing.T) {
 	// Held back and restored, as a batch's erasure does.
 	restore := a.holdBack([]heldKey{{scope: Scope, key: "l2"}, {scope: Scope, key: "plug"}})
 	requireIndexInStep(t, a)
-	if !restore() {
+	var drain serialqueue.Drain
+	if !restore(ctx, &drain) {
 		t.Fatal("nothing restored")
 	}
 	requireIndexInStep(t, a)

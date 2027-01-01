@@ -293,7 +293,7 @@ func OnChangedAsync[S any, P interface {
 	q := w.queue
 	return OnChanged[S, P](w.srv, func(ctx context.Context, state S, change contract.Change) {
 		ctx = hostcall.Enter(ctx)
-		q.Enqueue(func() { fn(ctx, state, change) })
+		q.Enqueue(ctx, func(ctx context.Context) { fn(ctx, state, change) })
 	})
 }
 
