@@ -36,6 +36,7 @@ pseudo-version of `main`.
 - **Breaking:** `ble/bluez`: `NewCentral` and `NewPeripheral` both take `bluez.Options` (`Adapter`, `AwaitRadio`, `Logger`); `PeripheralOptions` is gone. Migration: `bluez.NewCentral(ctx, bluez.Options{Adapter: name})` for `bluez.NewCentral(ctx, name)`, and `bluez.Options` for `bluez.PeripheralOptions`. Give the central a logger: without one it writes to `slog.Default()`.
 - `ble/bluez`, `ble/esphome`: with `Options.AwaitRadio` a radio opens although BlueZ, the adapter or the proxies are not there yet, as when they start together with the host after a power cut, and is taken up when they appear. Without it the constructors fail as before.
 - `ble/esphome`: a proxy that stays away is a warning at the first failed attempt and at each change of the reason, no longer at every attempt (then at Debug). The pause between the attempts grows to one minute (was 32 seconds).
+- `thread/otbr`: `BorderRouter` has the method `Close`, which ends the attempts to enable a Thread interface again. A host calls it when it is done with the border router.
 - `contract.WiFiLinkChange` has the field `NeedsJoin`: the radio lost its network and does not come back to it by itself. The Wi-Fi NetworkCommissioning server then joins its committed network again. A loss without it starts no rejoin, as before.
 - `wifi/wpasupplicant`: `Driver` implements `contract.WiFiLinkWatcher`, so `Networks`, `LastNetworkingStatus`, `LastNetworkID` and `LastConnectErrorValue` follow the radio between the joins. A host that built a new driver after a restart of wpa_supplicant no longer has to.
 
@@ -45,6 +46,7 @@ pseudo-version of `main`.
 - A node that is commissioned over BLE and whose Bluetooth service was away for a moment, at boot above all, stayed invisible over BLE until its commissioning window opened again. A refused GATT service and a refused advertisement are now tried again with a pause that grows from a second to a minute, until the window is off the radio; `bridge.Bridge.StartBLE` still answers the first refusal.
 - `ble/bluez`: a restart of the system bus ended Bluetooth of a node and of a controller until the process was restarted, without a word in the log. Both connect again and bring back the service, the advertisement and a running scan.
 - `ble/bluez`: a pairing heard no device any more when bluetoothd was restarted, or the adapter was plugged in again, while it scanned. The scan is started again when the adapter is back.
+- `thread/otbr`: a border router that stopped answering between the disable and the enable of a dataset's activation stayed off its Thread network until somebody enabled it. The enable is now sent again with a pause that grows from a second to a minute until it is answered, and at the fail-safe's revert. An interface disabled by a request whose answer was lost is enabled again as well.
 - `bridge`: a window withdrawn while the radio registered the GATT service is no longer advertised once the registration is done.
 
 ## [0.52.0] — 2026-12-31

@@ -88,6 +88,16 @@ Over REST, the activation is `PUT /node/dataset/active`, then
 `PUT /node/state "enable"`. The adapter then polls `/node/state` until the
 role is `child`, `router` or `leader`. The REST surface has no attach
 callback, so polling stands in for chip's `ActivateDatasetCallback`.
+
+A border router that already has a dataset refuses another one while its
+Thread interface is up, so the adapter disables the interface first. When the
+activation then fails, the adapter enables the interface again. A border router
+that does not answer that gets the enable again after 1 s, doubling to 1 min,
+until it answers; the fail-safe's revert sends it at once. Until then the log
+has `thread.otbr.enable_owed`, afterwards `thread.otbr.enabled`.
+`BorderRouter.Close` ends the attempts; call it when you are done with the
+border router.
+
 `factoryReset`, the commissioner state and the joiners are not wrapped.
 
 ## ThreadNetworkDiagnostics
