@@ -1242,20 +1242,19 @@ func (s *DoorLockServer) stopAutoRelockLocked() {
 
 // scheduleAutoRelockLocked mirrors matter.js DoorLockServer.ts:956-967:
 // the timeout of UnlockWithTimeout, else AutoRelockTime; none or zero
-// arms nothing. The relock runs under ctx's values ([timerContext]).
+// arms nothing. A timeout of 0 is none, and has AutoRelockTime as every unlock has;
+// in matter.js it has no relock (:959-961). The relock runs under ctx's values
+// ([timerContext]).
 func (s *DoorLockServer) scheduleAutoRelockLocked(ctx context.Context, timeoutSeconds *uint16) {
 	s.stopAutoRelockLocked()
 	d := s.autoRelockTime()
-	if timeoutSeconds != nil {
+	if timeoutSeconds != nil && *timeoutSeconds != 0 {
 		d = time.Duration(*timeoutSeconds) * time.Second
 	}
 	s.timed.Command(d)
-	if d == 0 {
-		// The report of this unlock starts nothing either.
-		s.seen = new(lockdef.LockStateUnlocked)
-		return
+	if d > 0 {
+		s.armAutoRelockLocked(ctx, d)
 	}
-	s.armAutoRelockLocked(ctx, d)
 }
 
 // autoRelockTime is AutoRelockTime, zero also where it is not served.
@@ -1307,7 +1306,11 @@ func (s *DoorLockServer) runAutoRelock(ctx context.Context, t *serverTimer) {
 		s.emitAuto(ctx, lockdef.EventLockOperationError, hardwareFailureReason(err))
 		return
 	}
-	s.timed.Drop()
+	s.mu.Lock()
+	if s.autoRelock == nil { // no unlock started one meanwhile
+		s.timed.Drop()
+	}
+	s.mu.Unlock()
 	s.timed.Tell(ctx)
 	if s.setActuated(ctx, true) != nil {
 		return

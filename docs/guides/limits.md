@@ -92,10 +92,18 @@ refuses the operation: LockOperationError is emitted and LockState stays.
 A host that reports the lock locked ends the relock, and the next unlock, by a
 command, by hand or by key, starts AutoRelockTime. A cached "locked" from
 before the unlock counts like a real one once the lock was reported unlocked:
-with AutoRelockTime the "unlocked" after it starts the time anew, but without
+with AutoRelockTime the "unlocked" after it starts AutoRelockTime, but without
 it (0, or not served) the time of an UnlockWithTimeout is gone and the lock
 stays unlocked. After a command a host therefore reports only a state it has
 read from the lock since, never a cached one.
+
+With AutoRelockTime set a lock can still stay unlocked. A relock the host
+refused is not tried again until the lock is unlocked anew or the node
+starts. A host that answers a lock operation with success while its lock goes on
+reading unlocked gets no second one either. And a `StateSource` without
+`contract.ChangeNotifier` is asked at the start and after a command only, so an
+unlock by hand starts no relock there. A lock that reports locked and then
+opens again by itself is driven again each time, AutoRelockTime later.
 
 The time a relock or a timed on has left is not kept over a restart; the
 whole time runs anew ([Timed states](persistence.md#timed-states)). A device

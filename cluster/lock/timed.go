@@ -146,22 +146,28 @@ func (s *DoorLockServer) followsState() bool {
 	return serves || s.timed.Duration() != 0
 }
 
-// judgeLocked follows a known state of the lock by connectedhomeip's rule: locked,
-// by whatever path, ends the relock and the kept duration, and every unlock starts
-// AutoRelockTime (SetLockState, src/app/clusters/door-lock-server/DoorLockCluster.cpp:666-672
-// and :688-694 at 043d5633). In matter.js only a command starts a relock, and a
-// Locked does not end it (#scheduleAutoRelock, #autoRelock, DoorLockServer.ts:956-972
-// at 2fc8945be). See notes/parity/by_design.md BD-chip-DoorLock-EveryUnlockRelocks.
+// judgeLocked follows a known state of the lock. Two rules are connectedhomeip's:
+// Locked, by whatever path, ends the relock and the kept duration, and every unlock
+// starts AutoRelockTime (SetLockState, src/app/clusters/door-lock-server/DoorLockCluster.cpp:666-672
+// and :688-694 at 043d5633). NotFullyLocked starts nothing and ends nothing, as there
+// (:649-654). In matter.js only a command starts a relock, and a Locked the
+// application sets does not end it (#scheduleAutoRelock, #autoRelock,
+// DoorLockServer.ts:956-972 at 2fc8945be).
 //
-// What counts is the change from the state seen last, so a repeated report starts and
-// ends nothing. Not locked is everything but Locked, jammed included. A command's own
-// time comes first: while a relock runs no report starts another, and a Locked from
-// before the unlock does not end it, as the lock was not seen open since it was
-// scheduled. After a start a kept duration comes first too; without one a lock that
-// is found open has AutoRelockTime. The caller holds mu.
+// The rest is this module's own. What counts is the change from the state seen last:
+// a repeated Unlocked does not start the time anew, as a host may report its state at
+// every poll and the door would never lock. While a relock runs no report starts
+// another, so a command keeps its own time. Unlatched starts one too, since an
+// unlatched door is open. And a Locked from before the unlock does not end the relock,
+// as the lock was not seen open since it was scheduled. After a start a kept duration
+// comes first, in NotFullyLocked as well. See notes/parity/by_design.md
+// BD-chip-DoorLock-EveryUnlockRelocks. The caller holds mu.
 func (s *DoorLockServer) judgeLocked(ctx context.Context, state lockdef.LockStateEnum) {
 	waiting, seen := s.timed.Waiting(), s.seen
 	if !s.served && waiting > 0 { // a placeholder, perhaps
+		return
+	}
+	if state == lockdef.LockStateNotFullyLocked && waiting == 0 {
 		return
 	}
 	s.seen = &state
@@ -186,8 +192,9 @@ func (s *DoorLockServer) judgeLocked(ctx context.Context, state lockdef.LockStat
 }
 
 // followSource hears the Source's changes while the server is served. A Source that
-// tells none is asked at the start only. The lock is asked on another goroutine:
-// the host may tell the change under the lock its answer takes.
+// tells none is asked at the start and after a command only. The lock is asked on
+// another goroutine: the host may tell the change under the lock its answer takes. It
+// tells one only once the new state can be read: nobody asks again.
 func (s *DoorLockServer) followSource() {
 	n, ok := s.src.(contract.ChangeNotifier)
 	if !ok || n == nil {
