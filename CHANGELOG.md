@@ -74,6 +74,7 @@ pseudo-version of `main`.
 - `node.BatchError` has the field `Callbacks`: the context of a removal or replacement ended while a queued callback of the device still ran. The device is gone all the same.
 - `store`: **Breaking.** `Eraser.Erase` takes the settings the store starts its next life with, and stores them in the erase's own atomic write. A caller passes `nil` for none; a store of a host's own writes them with its deletes (`store/storetest` has the case). `node.Node.FactoryReset` stores the fresh UniqueID this way, which a process that ended between the two writes lost.
 - `node`: `FactoryReset` has the Wi-Fi driver leave its network before the store is erased, not after.
+- `store`: `Restore` raises the numbers a peer remembers above those of the snapshot and of the store it replaces: the event numbers, the counters of Check-In and group messages, the count of Rotating Device Identifiers, the next endpoint number and the ConfigurationVersions. Before, a restored node used them again, and devices added since the snapshot could exchange their endpoint numbers. A copy put in place by hand still does; the persistence guide says what follows, what a restored copy brings back and loses, and what belongs to a backup besides the database.
 
 ### Fixed
 

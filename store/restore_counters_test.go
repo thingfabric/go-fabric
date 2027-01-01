@@ -1,0 +1,217 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 The go-fabric Authors.
+
+package store_test
+
+import (
+	"database/sql"
+	"maps"
+	"os"
+	"path/filepath"
+	"strconv"
+	"testing"
+
+	"thingfabric.dev/go-fabric/endpoint/sqlitestore"
+	"thingfabric.dev/go-fabric/groups"
+	"thingfabric.dev/go-fabric/store"
+)
+
+// rising are the numbers of a store that must not go back.
+type rising struct {
+	event, checkIn, group, rotating, endpoint, root, bridged uint64
+}
+
+func openNumbers(t *testing.T, path string) *sql.DB {
+	t.Helper()
+	db, err := store.OpenSQLite(path, "journal_mode(WAL)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return db
+}
+
+func setRising(t *testing.T, db *sql.DB, n rising) {
+	t.Helper()
+	ctx := t.Context()
+	if err := store.Apply(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	if err := sqlitestore.Apply(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	st := store.New(db)
+	for key, v := range map[string]uint64{
+		store.MetadataKeyEventNumber: n.event, groups.GroupDataCounterKey: n.group, "rotating_device_id_lifetime_counter": n.rotating,
+	} {
+		if err := st.SetMetadataCounter(ctx, key, v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := st.SaveICDCounter(ctx, uint32(n.checkIn)); err != nil { //nolint:gosec // the test's own number
+		t.Fatal(err)
+	}
+	if err := st.SetSettings(ctx, map[store.SettingKey]string{
+		store.Setting("basic_information.configuration_version"): strconv.FormatUint(n.root, 10),
+		store.Setting("bridged_configuration_version.door"):      strconv.FormatUint(n.bridged, 10),
+		store.Setting("bridged.probe"):                           "kept",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, "UPDATE matter_endpoint_allocation SET next_endpoint_id = ?", n.endpoint); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func risingOf(t *testing.T, path string) (n rising) {
+	t.Helper()
+	ctx := t.Context()
+	db := openNumbers(t, path)
+	defer func() { _ = db.Close() }()
+	st := store.New(db)
+	metadata := func(key string) uint64 {
+		v, _, err := st.GetMetadataCounter(ctx, key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	setting := func(key store.Setting) uint64 {
+		v, _, err := st.GetSetting(ctx, key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		u, err := strconv.ParseUint(v, 10, 64)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return u
+	}
+	checkIn, _, err := st.LoadICDCounter(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n = rising{
+		event: metadata(store.MetadataKeyEventNumber), checkIn: uint64(checkIn), group: metadata(groups.GroupDataCounterKey),
+		rotating: metadata("rotating_device_id_lifetime_counter"),
+		root:     setting("basic_information.configuration_version"), bridged: setting("bridged_configuration_version.door"),
+	}
+	if err := db.QueryRowContext(ctx, "SELECT next_endpoint_id FROM matter_endpoint_allocation").Scan(&n.endpoint); err != nil {
+		t.Fatal(err)
+	}
+	if v, _, err := st.GetSetting(ctx, store.Setting("bridged.probe")); err != nil || v != "kept" {
+		t.Errorf("another setting: %q, %v", v, err)
+	}
+	return n
+}
+
+// TestRestoreRaisesWhatMustNotGoBack: a restored store uses no number again that
+// the store it replaces has used, whether that one can still be read, was killed
+// with its last writes in the log, is damaged, or is gone.
+func TestRestoreRaisesWhatMustNotGoBack(t *testing.T) {
+	t.Parallel()
+	snapshot := rising{event: 65536, checkIn: 5000, group: 7000, rotating: 3, endpoint: 5, root: 2, bridged: 4}
+	later := rising{event: 1 << 40, checkIn: 1 << 30, group: 1 << 29, rotating: 9, endpoint: 1200, root: 70, bridged: 8}
+	step := rising{event: 1 << 32, checkIn: 1 << 20, group: 1 << 20, rotating: 1000, endpoint: 1000, root: 1000, bridged: 1000}
+	plus := func(a, b rising) rising {
+		return rising{a.event + b.event, a.checkIn + b.checkIn, a.group + b.group, a.rotating + b.rotating, a.endpoint + b.endpoint, a.root + b.root, a.bridged + b.bridged}
+	}
+	for name, tc := range map[string]struct {
+		former func(t *testing.T, path string, db *sql.DB)
+		want   rising
+	}{
+		"closed": {want: plus(later, step), former: func(t *testing.T, _ string, db *sql.DB) {
+			t.Helper()
+			if err := db.Close(); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		"killed": {want: plus(later, step), former: func(t *testing.T, path string, db *sql.DB) {
+			t.Helper()
+			files := map[string][]byte{}
+			for _, suffix := range []string{"", "-wal"} {
+				b, err := os.ReadFile(path + suffix)
+				if err != nil {
+					t.Fatal(err)
+				}
+				files[suffix] = b
+			}
+			if err := db.Close(); err != nil {
+				t.Fatal(err)
+			}
+			for suffix, b := range maps.All(files) {
+				if err := os.WriteFile(path+suffix, b, 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}},
+		"damaged": {want: plus(snapshot, step), former: func(t *testing.T, path string, db *sql.DB) {
+			t.Helper()
+			if err := db.Close(); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte("no database"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		"gone": {want: plus(snapshot, step), former: func(t *testing.T, path string, db *sql.DB) {
+			t.Helper()
+			if err := db.Close(); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Remove(path); err != nil {
+				t.Fatal(err)
+			}
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			path, copied := filepath.Join(dir, "node.db"), filepath.Join(dir, "node.snapshot")
+			db := openNumbers(t, path)
+			setRising(t, db, snapshot)
+			if err := store.Snapshot(t.Context(), db, copied); err != nil {
+				t.Fatal(err)
+			}
+			setRising(t, db, later)
+			tc.former(t, path, db)
+			if err := store.Restore(t.Context(), copied, path); err != nil {
+				t.Fatal(err)
+			}
+			if got := risingOf(t, path); got != tc.want {
+				t.Errorf("restored\n %+v, want\n %+v", got, tc.want)
+			}
+			left, err := filepath.Glob(path + ".*-*")
+			if err != nil || len(left) != 0 {
+				t.Errorf("files left behind: %v (%v)", left, err)
+			}
+		})
+	}
+}
+
+// TestRestoreNearTheEndOfARange: the 32-bit counters start over past their end, as
+// they do in use, never at 0, and the later of two is the one ahead on the ring;
+// the next endpoint number stops at the end of its range.
+func TestRestoreNearTheEndOfARange(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	path, copied := filepath.Join(dir, "node.db"), filepath.Join(dir, "node.snapshot")
+	db := openNumbers(t, path)
+	n := rising{event: 1 << 62, checkIn: 1<<32 - 10, group: 1<<32 - 1<<20, rotating: 1, endpoint: 65000, root: 1, bridged: 1}
+	setRising(t, db, n)
+	if err := store.Snapshot(t.Context(), db, copied); err != nil {
+		t.Fatal(err)
+	}
+	later := n
+	later.checkIn = 7
+	setRising(t, db, later)
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Restore(t.Context(), copied, path); err != nil {
+		t.Fatal(err)
+	}
+	want := rising{event: 1 << 62, checkIn: 7 + 1<<20, group: 1, rotating: 1001, endpoint: 65535, root: 1001, bridged: 1001}
+	if got := risingOf(t, path); got != want {
+		t.Errorf("restored\n %+v, want\n %+v", got, want)
+	}
+}

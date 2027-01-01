@@ -59,7 +59,13 @@ So the operator's rules are the persistence guide's
   [hot backup](persistence.md#hot-backup-of-a-running-node)), never a plain
   copy of the file under a running node;
 - run one copy at a time: a restored file is the same node, and two running
-  copies answer as one node under one identity.
+  copies answer as one node under one identity;
+- restore with `store.Restore`, not by hand, and read
+  [what a restored copy means](persistence.md#what-a-restored-copy-means):
+  an administrator removed since has access again;
+- back up with it what lies outside the file: the sealing key, a controller's
+  CA key, a host's operational keystore
+  ([what belongs to a backup](persistence.md#backup)).
 
 *Source: [`node/config.go`](https://github.com/thingfabric/go-fabric/blob/main/node/config.go) (`Store`),
 [`store/sqlite.go`](https://github.com/thingfabric/go-fabric/blob/main/store/sqlite.go) (`sqlitePragmas`, `OpenSQLite`), [`node/store_path.go`](https://github.com/thingfabric/go-fabric/blob/main/node/store_path.go) (`openStorePath`),

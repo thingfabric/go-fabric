@@ -8,7 +8,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"net/url"
 	"os"
@@ -49,6 +48,14 @@ var sqliteCompanions = []string{"-wal", "-shm", "-journal"}
 // The copy is checked before the former database is touched (SQLite's
 // integrity check): one that fails is [ErrSnapshotUnsound], one a newer
 // release wrote [ErrSchemaNewer].
+//
+// The restored file is the snapshot but for the numbers that must not go back,
+// because a peer remembers what the former store did with them: the event numbers,
+// the counters of Check-In and group messages, the next endpoint number and the
+// ConfigurationVersions. They go on above those of the snapshot and of the former
+// store, if it can still be read, by a step of each that is more than a store uses
+// between two backups. So a device added since the snapshot does not hand its
+// endpoint number to another one.
 //
 // Restore holds the instance lock ([OpenSQLite]) against every other handle
 // while it works, those of this process included, and refuses with
@@ -134,18 +141,13 @@ func refuseSnapshotOf(snapshot, path string) error {
 	return nil
 }
 
-// copyChecked copies snapshot into a temporary file of path's, syncs it and
-// checks it. The name is that of the file as long as it exists.
+// copyChecked copies snapshot into a temporary file of path's, checks it, raises the
+// numbers that must not go back ([raiseNumbers]) and syncs it. The name is that of the file as long as it exists.
 func copyChecked(ctx context.Context, snapshot, path string, steps restoreSteps) (name string, err error) {
 	if err := steps.before("create the copy"); err != nil {
 		return "", err
 	}
-	src, err := os.Open(snapshot) //nolint:gosec // the caller's own snapshot
-	if err != nil {
-		return "", err
-	}
-	defer func() { _ = src.Close() }()
-	tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+tmpInfix+"*")
+	tmp, err := createTemp(path)
 	if err != nil {
 		return "", err
 	}
@@ -154,19 +156,25 @@ func copyChecked(ctx context.Context, snapshot, path string, steps restoreSteps)
 		_ = tmp.Close()
 		return name, err
 	}
-	_, err = io.Copy(tmp, readerFunc(func(p []byte) (int, error) {
-		if err := ctx.Err(); err != nil {
-			return 0, err
-		}
-		return src.Read(p)
-	}))
-	if err := errors.Join(err, tmp.Sync(), tmp.Close()); err != nil {
+	if err := errors.Join(copyInto(ctx, tmp, snapshot), tmp.Close()); err != nil {
 		return name, err
 	}
 	if err := steps.before("check the copy"); err != nil {
 		return name, err
 	}
-	return name, checkSound(ctx, name)
+	if err := checkSound(ctx, name); err != nil {
+		return name, err
+	}
+	if err := steps.before("raise the numbers"); err != nil {
+		return name, err
+	}
+	if err := raiseNumbers(ctx, name, path); err != nil {
+		return name, err
+	}
+	if err := steps.before("sync the copy"); err != nil {
+		return name, err
+	}
+	return name, syncPath(name, os.O_RDWR)
 }
 
 type readerFunc func(p []byte) (int, error)
@@ -176,8 +184,7 @@ func (f readerFunc) Read(p []byte) (int, error) { return f(p) }
 // checkSound checks the database file name, which nothing writes: it is
 // opened immutable, so SQLite creates no companion beside it.
 func checkSound(ctx context.Context, name string) error {
-	dsn := url.URL{Scheme: "file", OmitHost: true, Path: name, RawQuery: "mode=ro&immutable=1"}
-	conn, err := sqlite.NewConnector(dsn.String())
+	conn, err := sqlite.NewConnector(fileDSN(name, "mode=ro&immutable=1"))
 	if err != nil {
 		return err
 	}
@@ -198,6 +205,11 @@ func checkSound(ctx context.Context, name string) error {
 		return fmt.Errorf("%w: %s", ErrSnapshotUnsound, strings.TrimSpace(verdict))
 	}
 	return checkSchemaStamp(ctx, db)
+}
+
+// fileDSN is the SQLite address of the file name.
+func fileDSN(name, query string) string {
+	return (&url.URL{Scheme: "file", OmitHost: true, Path: name, RawQuery: query}).String()
 }
 
 // unsound is a failed read of a snapshot; the end of ctx is not the

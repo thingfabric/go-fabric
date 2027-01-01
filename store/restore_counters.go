@@ -1,0 +1,236 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 The go-fabric Authors.
+
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"io"
+	"maps"
+	"math"
+	"os"
+	"strconv"
+	"strings"
+
+	"modernc.org/sqlite"
+)
+
+// risingNumber is a number of a store that must not go back: a peer remembers the
+// highest it has seen, or what one of them stood for. A snapshot holds the numbers
+// of its moment, and the store it replaces went on from them. So a restored copy
+// goes on above both, by step, because the store it replaces may be gone, or may
+// itself not be the last that used the numbers.
+type risingNumber struct {
+	// query reads the numbers by key, from table; update writes one (value, key).
+	table, query, update string
+	step, limit          uint64
+	// wraps: past limit the number starts over, at 1, and the higher of two is the
+	// one less than half the range ahead. One that does not wrap stays at limit.
+	wraps bool
+}
+
+// metadataNumber is the risingNumber of a counter in matter_metadata.
+func metadataNumber(key string, step, limit uint64, wraps bool) risingNumber {
+	return risingNumber{
+		table: "matter_metadata", query: `SELECT key, value FROM matter_metadata WHERE key = '` + key + `'`,
+		update: `UPDATE matter_metadata SET value = ? WHERE key = ?`, step: step, limit: limit, wraps: wraps,
+	}
+}
+
+// risingNumbers are the numbers [Restore] raises. The steps are what a store may
+// have used since the snapshot when nothing is left that tells.
+var risingNumbers = []risingNumber{
+	// An event number a controller has seen makes it skip the event. 2^32 events
+	// are more than a year of a hundred a second, and nothing of a 62-bit range.
+	metadataNumber(MetadataKeyEventNumber, 1<<32, 1<<62, false),
+	// A Check-In counter a client has seen is a replay to it, and one counter under
+	// one key must not number two messages. A start takes 1000 of them; 2^20 is a
+	// thousand starts. A client renews its key before 2^31 are used, which leaves
+	// two thousand restores under one key.
+	metadataNumber(metadataKeyICDCounter, 1<<20, math.MaxUint32, true),
+	// The same of the group messages sent (groups.GroupDataCounterKey).
+	metadataNumber("groupDataCounter", 1<<20, math.MaxUint32, true),
+	// A Rotating Device Identifier that comes again tells who saw it before which
+	// device it is (the node's count of them); each window advertised takes one.
+	metadataNumber("rotating_device_id_lifetime_counter", 1000, 1<<62, false),
+	// An endpoint number a controller knows one device by must not become another's
+	// (endpoint/sqlitestore's counter). A thousand devices are more than a bridge
+	// gains between two backups, and the range takes sixty such steps before the
+	// numbering starts over at the free ones.
+	{
+		table: "matter_endpoint_allocation", query: `SELECT CAST(id AS TEXT), next_endpoint_id FROM matter_endpoint_allocation`,
+		update: `UPDATE matter_endpoint_allocation SET next_endpoint_id = ? WHERE id = ?`, step: 1000, limit: math.MaxUint16,
+	},
+	// A ConfigurationVersion never decreases (the node's settings): the root's, and
+	// each bridged endpoint's. One rises with a change of what its endpoint declares.
+	{
+		table: "matter_settings", query: `SELECT key, CAST(value AS INTEGER) FROM matter_settings
+			WHERE key = 'basic_information.configuration_version' OR key LIKE 'bridged\_configuration\_version.%' ESCAPE '\'`,
+		update: `UPDATE matter_settings SET value = CAST(? AS TEXT) WHERE key = ?`, step: 1000, limit: math.MaxUint32,
+	},
+}
+
+// above is the number the restored store goes on with.
+func (n risingNumber) above(snapshot, former uint64) uint64 {
+	base := snapshot
+	if n.wraps {
+		if int32(uint32(former)-uint32(snapshot)) > 0 { //nolint:gosec // the distance on the 32-bit ring
+			base = former
+		}
+		return max((base+n.step)&n.limit, 1)
+	}
+	return min(max(snapshot, former)+n.step, n.limit)
+}
+
+// read returns n's numbers in db, none when it lacks the table.
+func (n risingNumber) read(ctx context.Context, db *sql.DB) (map[string]uint64, error) {
+	var there int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table' AND name = ?`, n.table).Scan(&there); err != nil || there == 0 {
+		return nil, err
+	}
+	rows, err := db.QueryContext(ctx, n.query)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	numbers := map[string]uint64{}
+	for rows.Next() {
+		var key string
+		var v int64
+		if err := rows.Scan(&key, &v); err != nil {
+			return nil, err
+		}
+		if v > 0 {
+			numbers[key] = uint64(v)
+		}
+	}
+	return numbers, rows.Err()
+}
+
+// readRising returns the numbers of every one of [risingNumbers] in db.
+func readRising(ctx context.Context, db *sql.DB) ([]map[string]uint64, error) {
+	all := make([]map[string]uint64, len(risingNumbers))
+	for i, n := range risingNumbers {
+		numbers, err := n.read(ctx, db)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", n.table, err)
+		}
+		all[i] = numbers
+	}
+	return all, nil
+}
+
+// raiseNumbers raises the numbers of the snapshot's copy name above its own and,
+// where it can be read, those of the store at path that it is to replace.
+func raiseNumbers(ctx context.Context, name, path string) error {
+	former, err := formerNumbers(ctx, path)
+	if err != nil {
+		// Damaged, which is why a store is restored: the step has to do.
+		if ctx.Err() != nil {
+			return err
+		}
+		former = make([]map[string]uint64, len(risingNumbers))
+	}
+	db, err := openPlain(name)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = db.Close() }()
+	own, err := readRising(ctx, db)
+	if err != nil {
+		return err
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	for i, n := range risingNumbers {
+		for key := range maps.Keys(own[i]) {
+			if _, err := tx.ExecContext(ctx, n.update, strconv.FormatUint(n.above(own[i][key], former[i][key]), 10), key); err != nil {
+				return fmt.Errorf("raise %s: %w", n.table, err)
+			}
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	return db.Close()
+}
+
+// formerNumbers returns the numbers of the store at path, read from a copy of it and
+// its companions: SQLite plays a log or a journal into the file it opens, and the
+// store stays as it is until the restore is decided.
+func formerNumbers(ctx context.Context, path string) (numbers []map[string]uint64, err error) {
+	tmp, err := createTemp(path)
+	if err != nil {
+		return nil, err
+	}
+	name := tmp.Name()
+	defer func() {
+		for _, suffix := range append([]string{""}, sqliteCompanions...) {
+			_ = os.Remove(name + suffix)
+		}
+	}()
+	if err := errors.Join(copyInto(ctx, tmp, path), tmp.Close()); err != nil {
+		return nil, err
+	}
+	for _, suffix := range []string{"-wal", "-journal"} {
+		c, err := os.OpenFile(name+suffix, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) //nolint:gosec // the temporary file's own companion
+		if err != nil {
+			return nil, err
+		}
+		err = copyInto(ctx, c, path+suffix)
+		if err = errors.Join(err, c.Close()); errors.Is(err, os.ErrNotExist) {
+			err = os.Remove(name + suffix)
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	db, err := openPlain(name)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { err = errors.Join(err, db.Close()) }()
+	return readRising(ctx, db)
+}
+
+// openPlain opens a file of a restore's own, which nobody else has: without the
+// instance lock and the pragmas of a store in use.
+func openPlain(name string) (*sql.DB, error) {
+	conn, err := sqlite.NewConnector(fileDSN(name, ""))
+	if err != nil {
+		return nil, err
+	}
+	return sql.OpenDB(conn), nil
+}
+
+// copyInto writes the content of the file at path into dst.
+func copyInto(ctx context.Context, dst io.Writer, path string) error {
+	src, err := os.Open(path) //nolint:gosec // the caller's own file
+	if err != nil {
+		return err
+	}
+	defer func() { _ = src.Close() }()
+	_, err = io.Copy(dst, readerFunc(func(p []byte) (int, error) {
+		if err := ctx.Err(); err != nil {
+			return 0, err
+		}
+		return src.Read(p)
+	}))
+	return err
+}
+
+// temporaryOf reports whether entry is a temporary file of the database named base,
+// or a companion SQLite made beside one.
+func temporaryOf(entry, base string) bool {
+	suffix, ok := strings.CutPrefix(entry, base+tmpInfix)
+	for _, c := range sqliteCompanions {
+		suffix = strings.TrimSuffix(suffix, c)
+	}
+	return ok && suffix != "" && strings.Trim(suffix, "0123456789") == ""
+}

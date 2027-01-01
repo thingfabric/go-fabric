@@ -526,19 +526,25 @@ around the two. What a backup has to respect:
 - **Run one copy at a time.** A restored database is the same node: the
   same fabrics, the same operational identity. Two running copies answer
   as one node under one identity.
-- **Rotate the group key sets after a restore.** The store holds the counter
-  the node or controller numbers its group messages with, and a restored
-  store continues from the copy's mark. Once more messages were sent after the
-  copy than the 1000 counters a mark reserves ahead, counters come again
-  under the same group keys: a receiver that remembers them drops the new messages as duplicates, and two
-  messages encrypted under one key with one counter lose their
-  confidentiality towards each other. A new epoch key ends both. For a
-  controller that sends to groups, write new key sets to its groups' nodes
-  before it sends to a group again; for a node that sends group messages,
-  have the administrator that wrote its key sets write new ones. The restored
-  store cannot tell how far the counter had gone, so the module does not do
-  this by itself. Unicast sessions are not concerned: each starts with keys
-  of its own.
+- **Restore with `store.Restore`.** It raises the numbers that must not go
+  back. A copy put in place by hand goes on with the numbers of its moment,
+  which the store has used since; [below](#what-a-restored-copy-means) is what
+  that does.
+
+**What belongs to a backup.** The database is not everything a restore on a new
+machine needs:
+
+| What | Where it is | Without it |
+| --- | --- | --- |
+| the database | a snapshot of it | every pairing is lost |
+| the sealing key | where the host's `Sealer` reads it | a sealed copy does not open (`store.ErrUnseal`). Keep a copy of the key, but not in the same place as the backup |
+| a controller's CA key (`controller.Config.CAKey`; the file of `controller/ca/keyfile`, or the HSM or KMS) | outside the database | the controller cannot issue a certificate for its fabric: every device has to be paired again |
+| a controller's operational key, when a signer holds it (`commissioner.FabricConfig.OperationalSigner`) | with the signer | the controller's identity does not load |
+| a node's operational keystore (`node.Config.OperationalKeystore`) | with the host | the fabrics do not load. Back it up at the same moment as the database: a keystore that took an UpdateNOC since holds another key than the copy's certificate names, and that fabric does not load |
+| the host's own configuration and device list | with the host | the bridged devices keep their numbers only under the same stable keys |
+
+What may be missing: the revocation lists (`CRLStore`) and OTA images, which are
+fetched again.
 
 *Source: `groups/counter.go` (`GroupDataCounterKey`, `dataCounter`), `store/doc.go` (package doc, Secrets at rest), `store/schema.sql` (`matter_node_identities`), `store/seal.go` (`NewSealed`), `examples/reference-controller/README.md` (The database).*
 
@@ -675,8 +681,46 @@ What `Restore` guarantees:
   `controller.OpenDB`) finishes the restore before it opens it. A host that
   opens its file with a driver of its own calls `Restore` again after a crash.
 
-Afterwards the rules of a [backup](#backup) hold: one running copy, and new
-group key sets.
+- **No number goes back.** The restored file is the snapshot but for the
+  numbers a peer remembers. They go on above those of the snapshot and of the
+  former store, when that one can still be read, by a step that is more than a
+  store uses between two backups: event numbers by 2^32, the counters of
+  Check-In and group messages by 2^20, the next endpoint number and the
+  ConfigurationVersions by 1000. So no controller skips an event because it has
+  seen its number, no client takes a Check-In for a replay, and a device added
+  after the snapshot does not leave its endpoint number to another one. The
+  endpoint numbers end at 65534; past that, new devices get the lowest free
+  ones.
 
-*Source: `store/restore.go` (`Restore`, `ErrSnapshotUnsound`), `store/lock.go` (`acquireLock`), `store/restore_internal_test.go`.*
+#### What a restored copy means
+
+The store is the one of the moment of the copy, whatever happened since:
+
+- **What was removed is back.** An administrator (a controller's fabric) that
+  was removed after the copy has access again, with its access list and a valid
+  certificate. Remove it again. A controller holds the nodes it has
+  decommissioned since.
+- **What was added is gone.** A fabric paired after the copy does not know the
+  node any more; its ecosystem shows a device that does not answer, to be
+  removed there and paired again. A node a controller paired after the copy is still on
+  the controller's fabric and has to be reset before it can be paired again. A
+  bridged device added after the copy comes back under a new endpoint number,
+  and the controllers see a new device.
+- **One running copy**, as for every [backup](#backup).
+- **Group keys.** When the former store was gone at the restore, and the same copy
+  may have been restored before, counters can come again under the same group
+  keys: a receiver that remembers them drops the messages as duplicates, and two
+  messages under one key and one counter lose their confidentiality towards each
+  other. New epoch keys end both. A controller that sends to groups writes new
+  key sets to its groups' nodes before it sends again; for a node that sends
+  group messages, the administrator that wrote its key sets writes new ones.
+
+A copy **put in place by hand** has none of the raised numbers. One start of the
+former store since the copy is enough for a group counter to come again, so
+always write new group key sets; a client of an ICD node may refuse its
+Check-Ins until it registers again; controllers may skip events; and devices
+added since can exchange their endpoint numbers, which is mended only by
+removing and adding them in each ecosystem.
+
+*Source: `store/restore.go` (`Restore`, `ErrSnapshotUnsound`), `store/restore_counters.go` (`risingNumbers`; `TestRestoreRaisesWhatMustNotGoBack`), `fabrictest/restore_test.go` (`TestRestoredStoresServe`), `store/lock.go` (`acquireLock`), `store/restore_internal_test.go`.*
 

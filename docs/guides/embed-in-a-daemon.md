@@ -357,8 +357,8 @@ node needs from that packaging:
 - a backup that does not stop the daemon copies the snapshot the running
   node writes (`node.Node.SnapshotStore` from the packaging's pre-backup
   hook), excludes the live store files, deletes the snapshot after the
-  copy and renames a restored snapshot into place at start when the live
-  file is missing — the persistence guide's
+  copy and, at start, puts a restored snapshot in place with `store.Restore`
+  when the live file is missing — the persistence guide's
   [hot backup](persistence.md#hot-backup-of-a-running-node) recipe;
 - UDP 5540 and mDNS on the controllers' LAN, which in a container means
   host networking;
