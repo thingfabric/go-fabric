@@ -31,7 +31,6 @@ ble/bluez/cmd/reference-controller/main.go	d45545eea86c	own	-	-	whole	-
 ble/bluez/doc.go	3eae1f75f6e8	mirrors behaviour	matter.js	packages/nodejs-ble/src/NobleBleChannel.ts	whole	-
 ble/bluez/peripheral_linux.go	5f2649785289	mirrors behaviour	matter.js	packages/nodejs-ble/src/BlenoBleServer.ts	whole	BlenoBleServer.ts: three setters of callbacks, where the source has the handlers
 ble/bluez/peripheral_linux_w2b1_test.go	d3de645a09d0	own	-	-	whole	-
-ble/bluez/peripheral_options.go	8f91773d35c6	own	-	-	whole	-
 ble/bluez/peripheral_other.go	d1187da13a15	own	-	-	whole	-
 ble/bluez/platform_test.go	b5b96a687113	own	-	-	whole	-
 ble/bluez/radios.go	771b138efa30	own	-	-	whole	-
