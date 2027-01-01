@@ -210,6 +210,9 @@ type Groups interface {
 	ListGroupTable(ctx context.Context, fabricIndex datatype.FabricIndex) ([]GroupTableEntry, error)
 	UpsertGroupcastGroup(ctx context.Context, g GroupcastGroup) error
 	RemoveGroupcastGroup(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) error
+	// RemoveGroup removes the group from both: its table entry and its
+	// Groupcast group, in one write. All of it goes or none does.
+	RemoveGroup(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) error
 	// ListGroupcastGroups returns the fabric's groups by GroupID ascending.
 	ListGroupcastGroups(ctx context.Context, fabricIndex datatype.FabricIndex) ([]GroupcastGroup, error)
 }

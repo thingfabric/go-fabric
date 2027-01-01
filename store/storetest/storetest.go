@@ -667,6 +667,17 @@ func groupsCase(ctx context.Context, t *testing.T, p store.Port) {
 	if gc, err = p.ListGroupcastGroups(ctx, f); err != nil || len(gc) != 1 || gc[0].GroupID != 7 {
 		t.Fatalf("ListGroupcastGroups after the remove = %+v, %v", gc, err)
 	}
+
+	// RemoveGroup takes the group out of both and leaves the others.
+	must(t, p.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: f, GroupID: 7, Endpoints: []datatype.EndpointNumber{1}}))
+	must(t, p.RemoveGroup(ctx, f, 7))
+	must(t, p.RemoveGroup(ctx, f, 7))
+	if gc, err = p.ListGroupcastGroups(ctx, f); err != nil || len(gc) != 0 {
+		t.Fatalf("ListGroupcastGroups after RemoveGroup = %+v, %v", gc, err)
+	}
+	if table, err = p.ListGroupTable(ctx, f); err != nil || len(table) != 1 || table[0].GroupID != 4 {
+		t.Fatalf("ListGroupTable after RemoveGroup = %+v, %v", table, err)
+	}
 }
 
 func resumptionRec(fabric datatype.FabricIndex, peer datatype.NodeID, id byte) store.ResumptionRecord {

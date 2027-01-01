@@ -9,7 +9,8 @@
 // stores to a new sealer in one transaction. It also carries the owed scrub
 // of a secret the controller itself takes out of the file: the write is the
 // controller's (through controller/ca, which knows a settings port and no
-// file), the mark and the scrub are store's.
+// file), the mark and the scrub are store's. The owed scrub is settled through
+// it at a node's start as at a controller's.
 //
 // Direction of the edge: packages store and controller/client/sqlstore
 // install the hooks from their init; package controller calls them. The

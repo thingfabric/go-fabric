@@ -723,6 +723,15 @@ func (s *Store) RemoveGroupcastGroup(_ context.Context, fabricIndex datatype.Fab
 	return nil
 }
 
+// RemoveGroup implements [store.Groups].
+func (s *Store) RemoveGroup(_ context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.groupTable[fabricIndex], groupID)
+	delete(s.groupcast[fabricIndex], groupID)
+	return nil
+}
+
 // ListGroupcastGroups implements [store.Groups].
 func (s *Store) ListGroupcastGroups(_ context.Context, fabricIndex datatype.FabricIndex) ([]store.GroupcastGroup, error) {
 	s.mu.Lock()

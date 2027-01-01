@@ -12,6 +12,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/x509"
+	"errors"
 	"fmt"
 	"slices"
 	"sync"
@@ -201,6 +202,10 @@ func (f *fakeStore) RemoveGroupcastGroup(_ context.Context, fabricIndex datatype
 	defer f.mu.Unlock()
 	delete(f.gcast, [2]uint64{uint64(fabricIndex), uint64(groupID)})
 	return nil
+}
+
+func (f *fakeStore) RemoveGroup(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) error {
+	return errors.Join(f.RemoveGroupTableEntry(ctx, fabricIndex, groupID), f.RemoveGroupcastGroup(ctx, fabricIndex, groupID))
 }
 
 // ListFabrics lists the fabrics by ascending index, as the SQLite store does.

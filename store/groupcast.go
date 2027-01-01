@@ -54,6 +54,27 @@ DELETE FROM matter_groupcast_groups WHERE fabric_index = ? AND group_id = ?`,
 	return nil
 }
 
+// RemoveGroup deletes the group table row and the Groupcast row of
+// (fabricIndex, groupID) in one transaction: a Groupcast row that outlived
+// its table row would make the group a sender-only member, which the Groups
+// cluster's commands no longer reach. Missing rows are no error.
+func (s *Store) RemoveGroup(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("store: remove group: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	for _, table := range []string{"matter_group_table", "matter_groupcast_groups"} {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE fabric_index = ? AND group_id = ?`, fabricIndex, groupID); err != nil { //nolint:gosec // the line above
+			return fmt.Errorf("store: remove group: %s: %w", table, err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("store: remove group: %w", err)
+	}
+	return nil
+}
+
 // ListGroupcastGroups returns every row of fabricIndex ordered by group id.
 func (s *Store) ListGroupcastGroups(ctx context.Context, fabricIndex datatype.FabricIndex) ([]GroupcastGroup, error) {
 	rows, err := s.db.QueryContext(ctx, `

@@ -165,6 +165,17 @@ func (s *memStore) RemoveGroupcastGroup(_ context.Context, idx datatype.FabricIn
 	return nil
 }
 
+func (s *memStore) RemoveGroup(_ context.Context, idx datatype.FabricIndex, gid datatype.GroupID) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.failPut != nil {
+		return s.failPut
+	}
+	delete(s.table[idx], gid)
+	delete(s.gcast[idx], gid)
+	return nil
+}
+
 func (s *memStore) addFabric(idx datatype.FabricIndex, fabricID datatype.FabricID, compressed [8]byte) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

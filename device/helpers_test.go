@@ -79,6 +79,10 @@ func (nopGroupStore) RemoveGroupcastGroup(context.Context, datatype.FabricIndex,
 	return nil
 }
 
+func (nopGroupStore) RemoveGroup(context.Context, datatype.FabricIndex, datatype.GroupID) error {
+	return nil
+}
+
 // assemble runs devices through the endpoint assembler, as a host's
 // snapshot does, with the node's group state configured.
 func assemble(t *testing.T, devices ...*Device) *endpoint.Topology {
