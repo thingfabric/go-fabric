@@ -6156,9 +6156,9 @@ script/headercheck/specsense_test.go	2fcb08818ee1	0
 script/headercheck/spectext.go	0b65f333d145	0
 script/headercheck/spectext_test.go	7a7a00aafb7c	0
 script/headercheck/structure/functions.go	41e15a0dec8f	0
-script/headercheck/structure/lists_test.go	a46135fd8391	0
+script/headercheck/structure/lists_test.go	68e8c76e8baf	0
 script/headercheck/structure/members.go	74079e982d58	0
-script/headercheck/structure/orders.go	1e21fbfb9d75	0
+script/headercheck/structure/orders.go	0bb621ecfcb9	0
 script/headercheck/structure/render.go	f280aef689ec	0
 script/headercheck/structure/sequence.go	593f1c3c0b4f	0
 script/headercheck/structure/structure.go	7e0dd9e8fcd3	0

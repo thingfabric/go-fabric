@@ -216,15 +216,19 @@ func independent(other, project int) bool {
 }
 
 // Sorted reports whether the members of a list stand in the order of the
-// alphabet, which is nobody's.
+// alphabet, which is nobody's, whatever separates the words of a name.
 func Sorted(pairs []Pair) bool {
 	for i := 1; i < len(pairs); i++ {
-		if strings.ToLower(pairs[i-1].Mine.Text) > strings.ToLower(pairs[i].Mine.Text) {
+		if sortKey(pairs[i-1].Mine.Text) > sortKey(pairs[i].Mine.Text) {
 			return false
 		}
 	}
 	return true
 }
+
+var separators = strings.NewReplacer("_", "", "-", "")
+
+func sortKey(name string) string { return separators.Replace(strings.ToLower(name)) }
 
 // Distinct is the number of members of pairs that differ.
 func Distinct(pairs []Pair) int { return distinct(pairs) }

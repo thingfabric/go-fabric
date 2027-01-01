@@ -178,3 +178,27 @@ func TestFind(t *testing.T) {
 		}
 	}
 }
+
+// TestSortedDoesNotReadTheSeparators: a list that takes its members from names
+// of two spellings is in the order of the alphabet all the same.
+func TestSortedDoesNotReadTheSeparators(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		names string
+		want  bool
+	}{
+		{"endpoint-no epoch_s epoch-us fabric-id fabric-idx group_id", true},
+		{"Endpoint_no epochS epoch-us fabricId", true},
+		{"epoch-us epoch_s fabric-id", false},
+		{"uint16 uint24 uint32 uint64 int8", false},
+	} {
+		names := strings.Fields(c.names)
+		pairs := make([]Pair, len(names))
+		for i, n := range names {
+			pairs[i].Mine.Text = n
+		}
+		if got := Sorted(pairs); got != c.want {
+			t.Errorf("Sorted(%s) = %v, want %v", c.names, got, c.want)
+		}
+	}
+}
