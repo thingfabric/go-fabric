@@ -22,6 +22,7 @@ type timedServer struct {
 	name  string
 	log   *callLog
 	state contract.TimedState
+	late  func(context.Context, contract.TimedState)
 }
 
 type callLog struct {
@@ -54,7 +55,8 @@ func (s *timedServer) MatterKeptDuration() time.Duration { return s.state.Durati
 
 func (*timedServer) OnMatterKeptDuration(func(context.Context)) func() { return func() {} }
 
-func (s *timedServer) MatterTakeTimedState(context.Context) contract.TimedState {
+func (s *timedServer) MatterTakeTimedState(_ context.Context, late func(context.Context, contract.TimedState)) contract.TimedState {
+	s.late = late
 	s.log.add(s.name + " take")
 	out := s.state
 	s.state = contract.TimedState{}
@@ -100,6 +102,14 @@ func TestTimedStateGoesToTheSuccessor(t *testing.T) {
 			t.Errorf("the successor has %+v, want %+v", second.state, running)
 		}
 
+		// A command that outlasted the close.
+		late := contract.TimedState{Duration: time.Minute, Running: true, Remaining: time.Minute}
+		first.late(t.Context(), late)
+		late.Late = true
+		if got, want := log.take(), []string{"second continue"}; !slices.Equal(got, want) || second.state != late {
+			t.Errorf("a late state calls %q and leaves %+v, want %q and %+v", got, second.state, want, late)
+		}
+
 		serve(8, third)
 		if err := b.Reassemble(t.Context()); err != nil {
 			t.Fatal(err)
@@ -114,6 +124,10 @@ func TestTimedStateGoesToTheSuccessor(t *testing.T) {
 		}
 		if got, want := log.take(), []string{"third close"}; !slices.Equal(got, want) || third.state != running {
 			t.Errorf("Stop calls %q and leaves %+v, want %q and %+v", got, third.state, want, running)
+		}
+		second.late(t.Context(), late) // its endpoint is gone
+		if got := log.take(); len(got) != 0 {
+			t.Errorf("a late state without a successor calls %q", got)
 		}
 	})
 }

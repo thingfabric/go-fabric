@@ -92,7 +92,9 @@ refuses the operation: LockOperationError is emitted and LockState stays.
 The time a relock or a timed on has left is not kept over a restart; the
 whole time runs anew ([Timed states](persistence.md#timed-states)). A device
 on a node that restarts more often than that time is long stays in its
-state.
+state. A command that the device still carries out when the context of
+`Node.Stop` ends has its time stored only if it returns before the process
+ends.
 
 ## Transport and reliability
 

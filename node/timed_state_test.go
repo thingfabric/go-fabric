@@ -59,15 +59,23 @@ type timedHardware struct {
 	clk   *clocktest.Fake
 	ended chan time.Duration
 
-	mu           sync.Mutex
-	known, open  bool // open: unlocked, or on
-	failure      error
+	mu          sync.Mutex
+	known, open bool // open: unlocked, or on
+	failure     error
+	// inside runs in the next call that opens, before the device moves.
+	inside       func(ctx context.Context)
 	subs         map[int]func(context.Context)
 	nextListener int
 }
 
-func (h *timedHardware) move(open bool) error {
+func (h *timedHardware) move(ctx context.Context, open bool) error {
 	h.mu.Lock()
+	if inside := h.inside; open && inside != nil {
+		h.inside = nil
+		h.mu.Unlock()
+		inside(ctx)
+		h.mu.Lock()
+	}
 	err := h.failure
 	if err == nil {
 		h.known, h.open = true, open
@@ -115,10 +123,10 @@ func (h *timedHardware) IsLocked(context.Context) (locked, observed bool) {
 	defer h.mu.Unlock()
 	return !h.open, h.known
 }
-func (h *timedHardware) LockDoor(context.Context) error            { return h.move(false) }
-func (h *timedHardware) UnlockDoor(context.Context) error          { return h.move(true) }
-func (h *timedHardware) UnboltDoor(context.Context) error          { return h.move(true) }
-func (h *timedHardware) SetOnOff(_ context.Context, on bool) error { return h.move(on) }
+func (h *timedHardware) LockDoor(ctx context.Context) error          { return h.move(ctx, false) }
+func (h *timedHardware) UnlockDoor(ctx context.Context) error        { return h.move(ctx, true) }
+func (h *timedHardware) UnboltDoor(ctx context.Context) error        { return h.move(ctx, true) }
+func (h *timedHardware) SetOnOff(ctx context.Context, on bool) error { return h.move(ctx, on) }
 
 // timedKind is one of the devices with a state a command limits.
 type timedKind struct {
@@ -461,5 +469,116 @@ func TestTimedStateOfARefusingStore(t *testing.T) {
 		r.st.refuse(false)
 		r.restart(0, true, true)
 		r.endsAfter(30 * time.Second)
+	})
+}
+
+// beginHeld sends the command of [timedRig.begin] on a goroutine, which the device
+// holds until release is called; done is closed when the command was answered.
+func (r *timedRig) beginHeld() (release func(), done <-chan struct{}) {
+	r.t.Helper()
+	reached, held, answered := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	r.hw.mu.Lock()
+	r.hw.inside = func(context.Context) { close(reached); <-held }
+	r.hw.mu.Unlock()
+	srv := r.server()
+	ctx := contract.WithSubject(context.WithoutCancel(r.t.Context()), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 7})
+	go func() {
+		defer close(answered)
+		if _, err := srv.MatterInvoke(ctx, r.kind.cmd, r.kind.fields); err != nil {
+			r.t.Errorf("the held command: %v", err)
+		}
+	}()
+	<-reached
+	release = sync.OnceFunc(func() { close(held) })
+	r.t.Cleanup(release)
+	return release, answered
+}
+
+// TestTimedStateOfARunningCommand: the device carries out the command only after
+// its server was replaced. The state ends all the same, by the server in place.
+func TestTimedStateOfARunningCommand(t *testing.T) {
+	t.Parallel()
+	replace := func(ctx context.Context, r *timedRig) error {
+		return r.n.Aggregator().Replace(ctx, endpoint.StringKey(timedKey), r.kind.build(r.t, r.hw))
+	}
+	// beside replaces while the device holds the command, and calls swapped once
+	// the new server is the one served.
+	beside := func(t *testing.T, r *timedRig, swapped func(release, cancel func())) {
+		t.Helper()
+		before := r.server()
+		release, done := r.beginHeld()
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		replaced := make(chan error, 1)
+		go func() { replaced <- replace(ctx, r) }()
+		r.until("the new server", func() bool { return r.server() != before })
+		swapped(release, cancel)
+		if err := <-replaced; err != nil {
+			t.Logf("Replace: %v", err)
+		}
+		release()
+		<-done
+	}
+	for name, run := range map[string]func(t *testing.T, r *timedRig){
+		"while the replacement waits": func(t *testing.T, r *timedRig) {
+			t.Helper()
+			beside(t, r, func(release, _ func()) { release() })
+		},
+		"after the replacement gave up waiting": func(t *testing.T, r *timedRig) {
+			t.Helper()
+			beside(t, r, func(_, cancel func()) { cancel() })
+		},
+		"replaced by the host inside the command": func(t *testing.T, r *timedRig) {
+			t.Helper()
+			r.hw.inside = func(ctx context.Context) {
+				if err := replace(ctx, r); err != nil {
+					t.Error(err)
+				}
+			}
+			r.begin()
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			eachTimed(t, func(t *testing.T, r *timedRig) {
+				t.Helper()
+				run(t, r)
+				if got := r.kept(); got != "30s" {
+					t.Errorf("kept %q, want the duration", got)
+				}
+				r.staysFor(20 * time.Second)
+				r.endsAfter(10 * time.Second)
+			})
+		})
+	}
+}
+
+// TestStopKeepsTheTimedStateOfARunningCommand: the duration of a command the
+// device carries out while the node stops is stored before Stop returns.
+func TestStopKeepsTheTimedStateOfARunningCommand(t *testing.T) {
+	t.Parallel()
+	eachTimed(t, func(t *testing.T, r *timedRig) {
+		t.Helper()
+		release, done := r.beginHeld()
+		stopped := make(chan struct{})
+		go func() { defer close(stopped); r.stop() }()
+		// The bridge is off the air before it closes the servers.
+		r.until("the stop", func() bool {
+			// The lock's host is let go of before the servers close; OnOff's has
+			// nothing to let go of.
+			r.hw.mu.Lock()
+			defer r.hw.mu.Unlock()
+			return len(r.hw.subs) == 0
+		})
+		release()
+		<-stopped
+		if got := r.kept(); got != "30s" {
+			t.Errorf("kept %q when Stop returned, want the duration", got)
+		}
+		<-done
+		r.dev = r.kind.build(t, r.hw)
+		r.start()
+		r.staysFor(25 * time.Second)
+		r.endsAfter(5 * time.Second)
 	})
 }

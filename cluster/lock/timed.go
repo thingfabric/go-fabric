@@ -5,6 +5,7 @@ package lock
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -32,9 +33,52 @@ func (s *DoorLockServer) OnMatterKeptDuration(cb func(ctx context.Context)) (uns
 }
 
 // MatterTakeTimedState implements [contract.TimedStateKeeper].
-func (s *DoorLockServer) MatterTakeTimedState(ctx context.Context) contract.TimedState {
+func (s *DoorLockServer) MatterTakeTimedState(ctx context.Context, late func(ctx context.Context, state contract.TimedState)) contract.TimedState {
+	s.timed.PassTo(late)
+	return s.takeTimed(ctx)
+}
+
+// takeTimed stops a relock and takes what it had left.
+func (s *DoorLockServer) takeTimed(ctx context.Context) contract.TimedState {
 	defer s.timed.Tell(ctx)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.closeTimedLocked()
 	return s.timed.Take(clock.MonotonicOf(s.clock))
+}
+
+// passTimed gives a relock scheduled after the server's state was taken to the one
+// in its place. The caller holds no lock.
+func (s *DoorLockServer) passTimed(ctx context.Context) {
+	late := s.timed.PassesTo()
+	if late == nil {
+		return
+	}
+	if state := s.takeTimed(ctx); state != (contract.TimedState{}) {
+		late(ctx, state)
+	}
+}
+
+// operationKey marks the context of a running operation of the server it holds: a
+// host that closes the server from inside its port is not waited for.
+type operationKey struct{}
+
+func (s *DoorLockServer) operation(ctx context.Context) context.Context {
+	return context.WithValue(ctx, operationKey{}, s)
+}
+
+// awaitOperation waits for the running operation until ctx ends at most, and records
+// the relock it scheduled. One that runs on gives its relock away by itself
+// ([DoorLockServer.passTimed]).
+func (s *DoorLockServer) awaitOperation(ctx context.Context) error {
+	if err := s.op.LockContext(ctx); err != nil {
+		return fmt.Errorf("lock: close behind a running operation: %w", err)
+	}
+	defer s.op.Unlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.closeTimedLocked()
+	return nil
 }
 
 // MatterContinueTimedState implements [contract.TimedStateKeeper]. A running relock
@@ -48,6 +92,7 @@ func (s *DoorLockServer) MatterContinueTimedState(ctx context.Context, state con
 	s.mu.Unlock()
 	s.timed.Tell(ctx)
 	s.lockStateReported(ctx)
+	s.passTimed(ctx) // replaced as well meanwhile
 }
 
 // closeTimedLocked stops the auto-relock for the server's close. The caller holds mu.

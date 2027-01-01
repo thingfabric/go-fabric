@@ -36,6 +36,9 @@ type State struct {
 	cut  bool
 	ends time.Duration
 
+	// late takes what a server limits after its state was taken.
+	late func(ctx context.Context, state contract.TimedState)
+
 	changed   bool
 	observers map[uint64]func(ctx context.Context)
 	next      uint64
@@ -120,6 +123,21 @@ func (s *State) Close(ends *time.Duration) {
 	s.waiting, s.resumed, s.commanded = s.duration != 0, false, false
 }
 
+// PassTo has what the server limits from now on given to late, nil for nobody: the
+// server was closed and its state taken, or, with nil, it is served again.
+func (s *State) PassTo(late func(ctx context.Context, state contract.TimedState)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.late = late
+}
+
+// PassesTo is the function of [State.PassTo].
+func (s *State) PassesTo() (late func(ctx context.Context, state contract.TimedState)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.late
+}
+
 // Take returns what a closed server had, now read on its clock, and keeps
 // nothing of it.
 func (s *State) Take(now time.Duration) contract.TimedState {
@@ -130,17 +148,17 @@ func (s *State) Take(now time.Duration) contract.TimedState {
 		out.Remaining = s.ends - now
 	}
 	s.keepLocked(0)
-	s.waiting, s.cut = false, false
+	s.waiting, s.cut, s.commanded = false, false, false
 	return out
 }
 
 // Continue takes over state and reports whether the server is to act on it: not
-// when a command has decided already, nor for a state with nothing in it. A
+// when a command has decided already, but for a late state beside none, nor for a state with nothing in it. A
 // state that was not running waits.
 func (s *State) Continue(state contract.TimedState) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.commanded || (!state.Running && state.Duration <= 0) {
+	if (s.commanded && (!state.Late || s.duration != 0)) || (!state.Running && state.Duration <= 0) {
 		return false
 	}
 	s.keepLocked(max(state.Duration, 0))

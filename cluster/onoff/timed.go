@@ -27,10 +27,35 @@ func (s *Server) OnMatterKeptDuration(cb func(ctx context.Context)) (unsubscribe
 	return s.timed.Observe(cb)
 }
 
-// MatterTakeTimedState implements [contract.TimedStateKeeper].
-func (s *Server) MatterTakeTimedState(ctx context.Context) contract.TimedState {
+// MatterTakeTimedState implements [contract.TimedStateKeeper]. While an operation
+// still runs there is nothing to take yet: its end passes on what it left.
+func (s *Server) MatterTakeTimedState(ctx context.Context, late func(ctx context.Context, state contract.TimedState)) contract.TimedState {
+	s.timed.PassTo(late)
+	return s.takeTimed(ctx)
+}
+
+// takeTimed stops a countdown and takes what it had left, unless an operation has
+// the queue.
+func (s *Server) takeTimed(ctx context.Context) contract.TimedState {
+	if !s.op.TryLock() {
+		return contract.TimedState{}
+	}
 	defer s.timed.Tell(ctx)
+	defer s.op.Unlock()
+	s.quiesceLocked(ctx)
 	return s.timed.Take(s.clock.Monotonic())
+}
+
+// passTimed gives what an operation left, after the server's state was taken, to
+// the server in its place. The caller has let go of the queue.
+func (s *Server) passTimed(ctx context.Context) {
+	late := s.timed.PassesTo()
+	if late == nil {
+		return
+	}
+	if state := s.takeTimed(ctx); state != (contract.TimedState{}) {
+		late(ctx, state)
+	}
 }
 
 // MatterContinueTimedState implements [contract.TimedStateKeeper]. A running time

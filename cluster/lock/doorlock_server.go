@@ -839,9 +839,20 @@ func (s *DoorLockServer) SetEndpoint(endpoint datatype.EndpointNumber) {
 // finds the lock still unlocked gives it its whole time again
 // ([contract.TimedStateKeeper]). An ExpiringUser's deadline stays stored and is
 // checked on its next use. A timer action already running (an auto-relock moving the
-// hardware) finishes first: MatterClose returns once the cancelled timer
-// action has returned, or with ctx's error when ctx ends before it.
+// hardware) finishes first, and so does a running command, whose relock is then
+// kept as well: MatterClose returns once they have returned, or with ctx's error
+// when ctx ends before. It waits for neither from inside the host's call of one,
+// under the call's context.
 func (s *DoorLockServer) MatterClose(ctx context.Context) error {
+	inside := ctx.Value(operationKey{}) == s
+	if err := s.quiesce(ctx, inside); err != nil || inside {
+		return err
+	}
+	return s.awaitOperation(ctx)
+}
+
+// quiesce stops the timers and, unless inside one, waits for their actions.
+func (s *DoorLockServer) quiesce(ctx context.Context, inside bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.closeTimedLocked()
@@ -858,7 +869,7 @@ func (s *DoorLockServer) MatterClose(ctx context.Context) error {
 		defer s.mu.Unlock()
 		s.idle.Broadcast()
 	})()
-	for s.actions > 0 {
+	for s.actions > 0 && !inside {
 		if err := ctx.Err(); err != nil {
 			return fmt.Errorf("lock: a timer action still runs: %w", err)
 		}
@@ -880,6 +891,7 @@ func (s *DoorLockServer) MatterStart(ctx context.Context) error {
 	err := s.renewRecords(ctx)
 	s.mu.Lock()
 	s.served = true
+	s.timed.PassTo(nil)
 	beyond := 0
 	for i := range s.data.Users {
 		if s.beyondCapacity(s.data.Users[i].UserIndex) {
@@ -994,8 +1006,9 @@ func (s *DoorLockServer) lockCommand(actuation Actuation) specserver.CommandHand
 		if err := s.enter(ctx); err != nil {
 			return nil, err
 		}
+		defer s.passTimed(ctx)
 		defer s.op.Unlock()
-		err = s.actuate(ctx, actuation, pinCode)
+		err = s.actuate(s.operation(ctx), actuation, pinCode)
 		// The lock moved but its records were not saved: the physical
 		// outcome stands, so the relock follows the lock as after a
 		// success, and the command answers FAILURE.
@@ -1253,6 +1266,7 @@ func (s *DoorLockServer) armAutoRelockLocked(ctx context.Context, d time.Duratio
 
 // runAutoRelock mirrors matter.js DoorLockServer.ts:969-1011 (#autoRelock).
 func (s *DoorLockServer) runAutoRelock(ctx context.Context, t *serverTimer) {
+	defer s.passTimed(ctx)
 	s.op.Lock()
 	defer s.op.Unlock()
 	s.mu.Lock()
@@ -1271,7 +1285,7 @@ func (s *DoorLockServer) runAutoRelock(ctx context.Context, t *serverTimer) {
 	s.mu.Unlock()
 
 	op := LockOperation{Actuation: ActuationLock, Source: lockdef.OperationSourceAuto}
-	if err := s.moveHardware(ctx, op); err != nil {
+	if err := s.moveHardware(s.operation(ctx), op); err != nil {
 		// The lock is not tried again while the server runs, as in matter.js
 		// (lockOperationError, DoorLockServer.ts:981-997 at 2fc8945be); the duration
 		// stays kept, so the next start does.

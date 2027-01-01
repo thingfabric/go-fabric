@@ -450,7 +450,7 @@ func (s *Server) queued(ctx context.Context, fn func() error) error {
 		return fmt.Errorf("onoff: waiting for the running command: %w", err)
 	}
 	resume := pauseOf(s.srv)
-	defer func() { s.op.Unlock(); resume(); s.timed.Tell(ctx) }()
+	defer func() { s.op.Unlock(); resume(); s.timed.Tell(ctx); s.passTimed(ctx) }()
 	return fn()
 }
 
@@ -1378,6 +1378,7 @@ func (s *Server) MatterStart(ctx context.Context) error {
 	s.mu.Lock()
 	s.started = true
 	s.mu.Unlock()
+	s.timed.PassTo(nil)
 	return s.resumeTimed(ctx)
 }
 

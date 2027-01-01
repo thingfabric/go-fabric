@@ -709,7 +709,7 @@ func (b *Bridge) reconcileWith(ctx context.Context, extra []reconciledServer, to
 			done[r.server] = true
 			errs = append(errs, b.reconcileServer(ctx, r, 0, false)...)
 			if served != nil {
-				timed.take(ctx, r)
+				timed.take(ctx, r, b.continueTimed(timedPlaceOf(r)))
 			}
 		}
 		timed.hand(ctx, now)
@@ -743,13 +743,13 @@ func timedPlaceOf(r reconciledServer) timedPlace {
 	return timedPlace{r.endpoint, r.server.MatterDescribe().ID}
 }
 
-// take takes what the closed server r had.
-func (t timedStates) take(ctx context.Context, r reconciledServer) {
+// take takes what the closed server r had; late gets what it limits afterwards.
+func (t timedStates) take(ctx context.Context, r reconciledServer, late func(ctx context.Context, state contract.TimedState)) {
 	k, ok := r.server.(contract.TimedStateKeeper)
 	if !ok {
 		return
 	}
-	if state := k.MatterTakeTimedState(ctx); state.Running || state.Duration > 0 {
+	if state := k.MatterTakeTimedState(ctx, late); state.Running || state.Duration > 0 {
 		t[timedPlaceOf(r)] = state
 	}
 }
@@ -768,6 +768,28 @@ func (t timedStates) hand(ctx context.Context, served []reconciledServer) {
 		if state, ok := t[timedPlaceOf(r)]; ok {
 			delete(t, timedPlaceOf(r))
 			k.MatterContinueTimedState(ctx, state)
+		}
+	}
+}
+
+// continueTimed gives a state to the server of place at that time: a command that
+// outlasted the close of its server left it. None there, the endpoint is gone and
+// the state is dropped. Once the bridge stopped it waits with the server, and in
+// the node's store, for the next start.
+func (b *Bridge) continueTimed(place timedPlace) func(ctx context.Context, state contract.TimedState) {
+	return func(ctx context.Context, state contract.TimedState) {
+		state.Late = true
+		b.mu.RLock()
+		served := b.servedTopology
+		b.mu.RUnlock()
+		if served == nil {
+			served, state.Running = b.Topology(), false
+		}
+		for _, r := range reconciled(served) {
+			if k, ok := r.server.(contract.TimedStateKeeper); ok && timedPlaceOf(r) == place {
+				k.MatterContinueTimedState(context.WithoutCancel(ctx), state)
+				return
+			}
 		}
 	}
 }

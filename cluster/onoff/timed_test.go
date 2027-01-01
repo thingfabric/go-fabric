@@ -138,7 +138,7 @@ func TestTakenTimedOnGoesOn(t *testing.T) {
 			old.close()
 			clock.Advance(gap)
 			next := newTimedLight(t, clock, func(c *onoff.Config) { c.Initial = onoffdef.Patch{OnOff: new(true)} })
-			next.MatterContinueTimedState(t.Context(), old.MatterTakeTimedState(t.Context()))
+			next.MatterContinueTimedState(t.Context(), old.MatterTakeTimedState(t.Context(), nil))
 			next.start()
 			left := uint16(1)
 			if gap == 5*time.Second {

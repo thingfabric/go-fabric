@@ -417,7 +417,11 @@ their cluster server. What happens when the server ends first:
 - **The endpoint is replaced in the running process**, by
   `Aggregator.Replace` or a reassembly that builds its servers anew under
   the same endpoint number. The time goes on where it was. One that ran out
-  in between ends at once.
+  in between ends at once. The replacement waits for a command the device
+  still carries out, until its context ends; one that takes longer, or that
+  replaces the device itself from inside the host's call, hands its time to
+  the new server when it returns. A stop of the node waits in the same way,
+  within its own context, and stores the duration before it returns.
 
 StartUpOnOff goes first. Where the server applies it, on an endpoint that is
 not bridged, and it is not null, the device stays as StartUpOnOff leaves it

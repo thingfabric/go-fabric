@@ -6,6 +6,7 @@ package lock_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -140,8 +141,8 @@ func TestTakenRelockGoesOn(t *testing.T) {
 			old.relocks(10*time.Second, 0)
 			old.close()
 			clk.Advance(c.gap)
-			state := old.srv.MatterTakeTimedState(t.Context())
-			if again := old.srv.MatterTakeTimedState(t.Context()); again != (contract.TimedState{}) {
+			state := old.srv.MatterTakeTimedState(t.Context(), nil)
+			if again := old.srv.MatterTakeTimedState(t.Context(), nil); again != (contract.TimedState{}) {
 				t.Errorf("taken twice: %+v", again)
 			}
 			next := newTimedLock(t, clk, nil).start()
@@ -248,3 +249,66 @@ func (r *reportingLock) IsLocked(context.Context) (locked, observed bool) {
 func (*reportingLock) LockDoor(context.Context) error   { return nil }
 func (*reportingLock) UnlockDoor(context.Context) error { return nil }
 func (*reportingLock) UnboltDoor(context.Context) error { return nil }
+
+// TestCloseBehindARunningCommand: the close waits for the command and keeps its
+// relock; a close that gives up, and one from inside the host's call, leave it to
+// the command, which gives the relock to the server in place.
+func TestCloseBehindARunningCommand(t *testing.T) {
+	t.Parallel()
+	want := contract.TimedState{Duration: 30 * time.Second, Running: true, Remaining: 30 * time.Second}
+	for name, inside := range map[string]bool{"given up": false, "inside the host's call": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			hw := &closingHardware{}
+			srv := mustServer(lock.New(t.Context(), lock.Config{Version: versiontest.Profile(), Hardware: hw, Clock: timedClock()}))
+			if err := srv.MatterStart(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			var late []contract.TimedState
+			hw.do = func(ctx context.Context) {
+				if !inside {
+					ended, cancel := context.WithCancel(t.Context())
+					cancel()
+					ctx = ended
+				}
+				if err := srv.MatterClose(ctx); (err == nil) != inside {
+					t.Errorf("MatterClose: %v", err)
+				}
+				taken := srv.MatterTakeTimedState(ctx, func(_ context.Context, s contract.TimedState) { late = append(late, s) })
+				if taken != (contract.TimedState{}) {
+					t.Errorf("taken %+v before the command ended", taken)
+				}
+			}
+			ctx := contract.WithSubject(t.Context(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
+			unlock := func() {
+				t.Helper()
+				if _, err := srv.MatterInvoke(ctx, lockdef.CmdUnlockWithTimeout, lockdef.UnlockWithTimeoutRequest{Timeout: 30}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			unlock()
+			hw.do = nil
+			unlock() // one that reaches the closed server
+			if !slices.Equal(late, []contract.TimedState{want, want}) || srv.MatterKeptDuration() != 0 {
+				t.Errorf("passed on %+v, %v kept; want %+v twice and none", late, srv.MatterKeptDuration(), want)
+			}
+			if err := srv.MatterStart(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			unlock()
+			if len(late) != 2 || srv.MatterKeptDuration() != 30*time.Second {
+				t.Errorf("a server served again passed on %d states, %v kept", len(late), srv.MatterKeptDuration())
+			}
+		})
+	}
+}
+
+// closingHardware runs do in a call.
+type closingHardware struct{ do func(ctx context.Context) }
+
+func (h *closingHardware) HandleLockOperation(ctx context.Context, _ lock.LockOperation) error {
+	if h.do != nil {
+		h.do(ctx)
+	}
+	return nil
+}

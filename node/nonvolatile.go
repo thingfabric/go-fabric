@@ -703,7 +703,7 @@ func (v *nonVolatile) dropTimed(ctx context.Context) {
 	v.mu.Unlock()
 	for _, srv := range servers {
 		if s, ok := srv.(contract.TimedStateKeeper); ok {
-			s.MatterTakeTimedState(ctx)
+			s.MatterTakeTimedState(ctx, func(context.Context, contract.TimedState) {})
 		}
 	}
 }

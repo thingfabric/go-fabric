@@ -52,7 +52,17 @@ func TestStateContinue(t *testing.T) {
 		"nothing":         {nil, contract.TimedState{}, false, 0, 0},
 		"negative":        {nil, contract.TimedState{Duration: -1}, false, 0, 0},
 		"after a command": {func(s *timedstate.State) { s.Command(0) }, waits, false, 0, 0},
-		"after a close":   {func(s *timedstate.State) { s.Command(0); s.Close(nil) }, waits, true, whole, whole},
+		"late after a command": {
+			func(s *timedstate.State) { s.Command(0) },
+			contract.TimedState{Duration: whole, Running: true, Remaining: whole, Late: true},
+			true, whole, 0,
+		},
+		"late beside a command's own": {
+			func(s *timedstate.State) { s.Command(time.Minute) },
+			contract.TimedState{Duration: whole, Running: true, Remaining: whole, Late: true},
+			false, time.Minute, 0,
+		},
+		"after a close": {func(s *timedstate.State) { s.Command(0); s.Close(nil) }, waits, true, whole, whole},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

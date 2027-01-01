@@ -1041,6 +1041,9 @@ type TimedState struct {
 	// Remaining what is left of it: zero or less when it has run out since.
 	Running   bool
 	Remaining time.Duration
+	// Late says that the command which limited the state ended after its server was
+	// closed, and so after what the next server had carried out by then.
+	Late bool
 }
 
 // TimedStateKeeper is the optional capability of a [ClusterServer] that undoes
@@ -1066,12 +1069,14 @@ type TimedStateKeeper interface {
 	// server's close. It returns a closure that ends the subscription.
 	OnMatterKeptDuration(cb func(ctx context.Context)) (unsubscribe func())
 	// MatterTakeTimedState returns the state of a server that was closed, which
-	// keeps nothing of it.
-	MatterTakeTimedState(ctx context.Context) TimedState
+	// keeps nothing of it. A command the device still carries out then, or one that
+	// reaches the closed server, limits a state later: until its next MatterStart
+	// the server runs no time for it but calls late with it, holding no lock.
+	MatterTakeTimedState(ctx context.Context, late func(ctx context.Context, state TimedState)) TimedState
 	// MatterContinueTimedState goes on with a state another server was closed
 	// in, or, when it was not Running, waits to start its Duration. A server that
 	// has carried out a command since it was made or closed knows better and
-	// ignores it.
+	// ignores it, but for a Late one while it limits no state itself.
 	MatterContinueTimedState(ctx context.Context, state TimedState)
 }
 
