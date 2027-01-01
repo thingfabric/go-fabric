@@ -163,7 +163,7 @@ func otaProviderACLFabrics(t *testing.T, adjust func(*node.OTAProviderConfig)) (
 	t.Helper()
 	ctx := context.Background()
 	db := openDB(t, filepath.Join(t.TempDir(), "node.db"))
-	if err := store.Apply(ctx, db); err != nil {
+	if err := store.Apply(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	st := store.New(db)
@@ -239,7 +239,7 @@ func TestOTAProviderACLWithdrawnGrantKeepsTheEntry(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "node.db")
 	db := openDB(t, path)
-	if err := store.Apply(ctx, db); err != nil {
+	if err := store.Apply(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	st := store.New(db)

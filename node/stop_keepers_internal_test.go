@@ -51,7 +51,7 @@ func commissionedKeeperNode(t *testing.T, adv Advertiser) (*Node, *clocktest.Fak
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Apply(ctx, db); err != nil {
+	if err := store.Apply(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	idx, err := store.New(db).AddFabric(ctx, store.FabricRecord{FabricID: 1, NodeID: 2, VendorID: 0xFFF1, RootPublicKey: make([]byte, 65)})

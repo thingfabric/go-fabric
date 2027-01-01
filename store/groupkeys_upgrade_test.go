@@ -4,9 +4,12 @@
 package store_test
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
+	"log/slog"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -142,7 +145,7 @@ func TestUpgrade_RebuildsLegacyGroupKeyMap(t *testing.T) {
 	}
 
 	for range 2 { // the second pass must be a no-op
-		if err := store.Apply(ctx, db); err != nil {
+		if err := store.Apply(ctx, db, nil); err != nil {
 			t.Fatalf("Apply: %v", err)
 		}
 	}
@@ -176,7 +179,7 @@ func TestUpgrade_Errors(t *testing.T) {
 
 	closed := openTestDB(t)
 	_ = closed.Close()
-	if err := store.Upgrade(ctx, closed); err == nil {
+	if err := store.Upgrade(ctx, closed, nil); err == nil {
 		t.Error("Upgrade on a closed database: want error")
 	}
 
@@ -185,7 +188,7 @@ func TestUpgrade_Errors(t *testing.T) {
 CREATE TABLE matter_group_key_map_rebuild (x INTEGER);`); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Upgrade(ctx, db); err == nil {
+	if err := store.Upgrade(ctx, db, nil); err == nil {
 		t.Fatal("Upgrade with an occupied scratch table name: want error")
 	}
 	var fks int
@@ -288,10 +291,14 @@ func TestUpgradeDropsRowsWithoutAFabric(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	var logged bytes.Buffer
 	for range 2 {
-		if err := store.Apply(ctx, db); err != nil {
+		if err := store.Apply(ctx, db, slog.New(slog.NewTextHandler(&logged, nil))); err != nil {
 			t.Fatalf("Apply: %v", err)
 		}
+	}
+	if n := strings.Count(logged.String(), "matter.store.orphans.deleted"); n != 2 { // the mappings go with their key sets
+		t.Errorf("%d of 2 tables named in the log given: %s", n, &logged)
 	}
 	for _, table := range []string{"matter_group_key_map", "matter_group_keys", "matter_server_subscriptions"} {
 		for fabric, want := range map[int]int{1: 1, 2: 0} {

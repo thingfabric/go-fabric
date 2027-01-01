@@ -50,7 +50,7 @@ func TestRegistrySchemaStamp(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if err := sqlstore.Apply(ctx, db); err != nil {
+		if err := sqlstore.Apply(ctx, db, nil); err != nil {
 			t.Fatalf("after %d steps: %v", steps, err)
 		}
 		if v := stamp(t, db); v != sqlstore.SchemaVersion {
@@ -61,7 +61,7 @@ func TestRegistrySchemaStamp(t *testing.T) {
 	if err := sqlstore.CheckSchema(ctx, db); err != nil {
 		t.Errorf("CheckSchema of an empty database: %v", err)
 	}
-	if err := sqlstore.Apply(ctx, db); err != nil {
+	if err := sqlstore.Apply(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Exec(`UPDATE matter_client_metadata SET value = value + 1 WHERE key = 'sqlstore.schema_version'`); err != nil {
@@ -71,7 +71,7 @@ func TestRegistrySchemaStamp(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, err := range map[string]error{
-		"Apply": sqlstore.Apply(ctx, db), "Upgrade": sqlstore.Upgrade(ctx, db), "CheckSchema": sqlstore.CheckSchema(ctx, db),
+		"Apply": sqlstore.Apply(ctx, db, nil), "Upgrade": sqlstore.Upgrade(ctx, db, nil), "CheckSchema": sqlstore.CheckSchema(ctx, db),
 	} {
 		if !errors.Is(err, store.ErrSchemaNewer) {
 			t.Errorf("%s = %v, want ErrSchemaNewer", name, err)

@@ -21,11 +21,11 @@ func TestDueStepsOfAnUpgradedRegistry(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	if err := Apply(t.Context(), db); err != nil {
+	if err := Apply(t.Context(), db, nil); err != nil {
 		t.Fatal(err)
 	}
 	exec(t, db, `INSERT INTO matter_client_values(node_id, endpoint, cluster, attribute, value, sealed) VALUES('n', 0, ?, 1, x'09', 0)`, v3SettingsCluster)
-	if err := runDueSteps(t.Context(), db); err != nil {
+	if err := runDueSteps(t.Context(), db, nil); err != nil {
 		t.Fatal(err)
 	}
 	var n int
@@ -65,7 +65,7 @@ func TestUpgradeOfOneDatabaseTwiceAtOnce(t *testing.T) {
 		for i, db := range handles {
 			wg.Go(func() {
 				<-start
-				errs[i] = Apply(t.Context(), db)
+				errs[i] = Apply(t.Context(), db, nil)
 			})
 		}
 		close(start)

@@ -34,7 +34,7 @@ func openNumbers(t *testing.T, path string) *sql.DB {
 func setRising(t *testing.T, db *sql.DB, n rising) {
 	t.Helper()
 	ctx := t.Context()
-	if err := store.Apply(ctx, db); err != nil {
+	if err := store.Apply(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := sqlitestore.Apply(ctx, db); err != nil {

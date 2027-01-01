@@ -9,6 +9,8 @@ import (
 	"crypto/ecdh"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
+	"log/slog"
 	"math/big"
 	"os"
 	"path/filepath"
@@ -151,6 +153,23 @@ func TestUpgradeFromReleases(t *testing.T) {
 func TestUpgradeAfterAnOlderRelease(t *testing.T) {
 	t.Parallel()
 	fx := loadUpgradeFixture(t, afterOlderRelease)
+	path := filepath.Join(t.TempDir(), "logged.db")
+	if err := os.WriteFile(path, gunzip(t, filepath.Join(upgradeFixtureDir, fx.name+".db.gz")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	db, err := controller.OpenDB(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	var logged bytes.Buffer
+	log := slog.New(slog.NewTextHandler(&logged, nil))
+	if err := errors.Join(store.Apply(t.Context(), db, log), sqlstore.Apply(t.Context(), db, log)); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(logged.String(), "matter.controller.client.store.older_node_moved") {
+		t.Errorf("the log given does not name the node: %s", &logged)
+	}
 	fx.holdsAfterUpgrade(t, nil)
 }
 

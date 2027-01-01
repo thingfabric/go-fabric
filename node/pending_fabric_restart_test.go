@@ -222,7 +222,7 @@ func seedPendingAdd(t *testing.T, path string) store.FabricRecord {
 	t.Helper()
 	ctx := context.Background()
 	db := openDB(t, path)
-	if err := store.Apply(ctx, db); err != nil {
+	if err := store.Apply(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	key := append([]byte{0x04}, bytes.Repeat([]byte{0x11}, 64)...)

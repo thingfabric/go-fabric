@@ -49,13 +49,13 @@ func readOnlyStore(t *testing.T) (path string, writable func()) {
 
 func applyAll(t *testing.T, db *sql.DB) {
 	t.Helper()
-	if err := store.Apply(t.Context(), db); err != nil {
+	if err := store.Apply(t.Context(), db, nil); err != nil {
 		t.Errorf("store.Apply: %v", err)
 	}
 	if err := sqlitestore.Apply(t.Context(), db); err != nil {
 		t.Errorf("sqlitestore.Apply: %v", err)
 	}
-	if err := sqlstore.Apply(t.Context(), db); err != nil {
+	if err := sqlstore.Apply(t.Context(), db, nil); err != nil {
 		t.Errorf("sqlstore.Apply: %v", err)
 	}
 }

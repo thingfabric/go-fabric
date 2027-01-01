@@ -776,10 +776,10 @@ func (c *Controller) openState(ctx context.Context, cfg Config, log *slog.Logger
 			return fmt.Errorf("controller: %w: %q", store.ErrNoStore, found.Path)
 		}
 	}
-	if err := store.Apply(ctx, cfg.DB); err != nil {
+	if err := store.Apply(ctx, cfg.DB, log); err != nil {
 		return err
 	}
-	if err := sqlstore.Apply(ctx, cfg.DB); err != nil {
+	if err := sqlstore.Apply(ctx, cfg.DB, log); err != nil {
 		return err
 	}
 	if c.st, c.nodeStore, err = openStores(ctx, cfg, log); err != nil {

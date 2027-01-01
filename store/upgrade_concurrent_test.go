@@ -18,7 +18,7 @@ import (
 func TestRebuildOfARebuiltGroupKeyMapKeepsItsColumns(t *testing.T) {
 	t.Parallel()
 	db := openEmptyDB(t)
-	if err := store.Apply(t.Context(), db); err != nil {
+	if err := store.Apply(t.Context(), db, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.ExecContext(t.Context(), `
@@ -26,7 +26,7 @@ INSERT INTO matter_fabrics (fabric_index, fabric_id, node_id, root_public_key, v
 INSERT INTO matter_group_key_map (fabric_index, group_id, group_key_set_id, position) VALUES (1, 2, 7, 5);`); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.RebuildGroupKeyMap(t.Context(), db); err != nil {
+	if err := store.RebuildGroupKeyMap(t.Context(), db, nil); err != nil {
 		t.Fatal(err)
 	}
 	var position int
@@ -73,7 +73,7 @@ INSERT INTO matter_group_key_map (fabric_index, group_id, group_key_set_id) VALU
 		for i, db := range handles {
 			wg.Go(func() {
 				<-start
-				errs[i] = store.Apply(t.Context(), db)
+				errs[i] = store.Apply(t.Context(), db, nil)
 			})
 		}
 		close(start)

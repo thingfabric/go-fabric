@@ -38,7 +38,7 @@ func openEmptyDB(t *testing.T) *sql.DB {
 func openTestDB(t *testing.T) *sql.DB {
 	t.Helper()
 	db := openEmptyDB(t)
-	if err := sqlstore.Apply(context.Background(), db); err != nil {
+	if err := sqlstore.Apply(context.Background(), db, nil); err != nil {
 		t.Fatal(err)
 	}
 	return db
@@ -198,7 +198,7 @@ func TestStoreErrors(t *testing.T) {
 	if _, err := sqlstore.SchemaFingerprint(context.Background(), closed); err == nil {
 		t.Error("SchemaFingerprint on a closed database")
 	}
-	if err := sqlstore.Apply(context.Background(), closed); err == nil {
+	if err := sqlstore.Apply(context.Background(), closed, nil); err == nil {
 		t.Error("Apply on a closed database")
 	}
 }
@@ -224,7 +224,7 @@ func TestMigrationsMatchApply(t *testing.T) {
 	if a != b {
 		t.Fatalf("SchemaFingerprint: migrations %s, Apply %s", a, b)
 	}
-	if err := sqlstore.Apply(ctx, byList); err != nil {
+	if err := sqlstore.Apply(ctx, byList, nil); err != nil {
 		t.Fatal(err)
 	}
 	if after, _ := sqlstore.SchemaFingerprint(ctx, byList); after != a {

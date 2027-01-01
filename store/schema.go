@@ -71,8 +71,9 @@ func Schema() string { return schemaDDL }
 // rather than one per statement (issue #749: on a loaded Windows runner
 // the per-statement commits outlasted a ten-second start). After the DDL
 // it runs [Upgrade], which brings a database created by an earlier release
-// of this package in line with the current schema.
-func Apply(ctx context.Context, db *sql.DB) error {
+// of this package in line with the current schema. What that takes out of the
+// database is logged on log, nil for [slog.Default].
+func Apply(ctx context.Context, db *sql.DB, log *slog.Logger) error {
 	if err := requireForeignKeys(ctx, db); err != nil {
 		return fmt.Errorf("store: apply schema: %w", err)
 	}
@@ -86,7 +87,7 @@ func Apply(ctx context.Context, db *sql.DB) error {
 	if err != nil {
 		return fmt.Errorf("store: apply schema: %w", err)
 	}
-	return Upgrade(ctx, db)
+	return Upgrade(ctx, db, log)
 }
 
 // applyScript runs script, a script of one or more statements, in one
@@ -193,7 +194,7 @@ var ErrForeignKeysOff = errors.New("store: the database handle has PRAGMA foreig
 // table of [Schema] is [ErrSchemaIncomplete], before any step. A host that
 // runs [Migrations] with a tool of its own runs Upgrade after all of them, as a
 // migration that adds a column Upgrade added before fails on it.
-func Upgrade(ctx context.Context, db *sql.DB) error {
+func Upgrade(ctx context.Context, db *sql.DB, log *slog.Logger) error {
 	if err := requireForeignKeys(ctx, db); err != nil {
 		return fmt.Errorf("store: upgrade: %w", err)
 	}
@@ -207,7 +208,7 @@ func Upgrade(ctx context.Context, db *sql.DB) error {
 	if err := requireTables(tables); err != nil {
 		return fmt.Errorf("store: upgrade: %w", err)
 	}
-	if err := dropGroupKeyMapKeySetForeignKey(ctx, db); err != nil {
+	if err := dropGroupKeyMapKeySetForeignKey(ctx, db, log); err != nil {
 		return fmt.Errorf("store: upgrade: %w", err)
 	}
 	if err := addMigrationColumns(ctx, db, tables, "v8"); err != nil {
@@ -428,12 +429,14 @@ func tableColumns(ctx context.Context, q rowsQuerier) (map[string]map[string]boo
 // [fabricOwnedTables] and [fabricKeyedTables] conn's database has: a handle
 // without foreign keys removed the fabric and left them. A new fabric that gets
 // the index would find another's keys and access control entries under it.
-func deleteOrphans(ctx context.Context, conn *sql.Conn) error {
+func deleteOrphans(ctx context.Context, conn *sql.Conn, log *slog.Logger) error {
 	tables, err := tableColumns(ctx, conn)
 	if err != nil {
 		return err
 	}
-	logger := slog.Default() // Apply has no other
+	if log == nil {
+		log = slog.Default()
+	}
 	for _, table := range slices.Concat(fabricOwnedTables, fabricKeyedTables) {
 		if tables[table] == nil {
 			continue
@@ -445,7 +448,7 @@ func deleteOrphans(ctx context.Context, conn *sql.Conn) error {
 		if n, err := res.RowsAffected(); err != nil {
 			return err
 		} else if n > 0 {
-			logger.WarnContext(ctx, "matter.store.orphans.deleted", slog.String("table", table), slog.Int64("count", n),
+			log.WarnContext(ctx, "matter.store.orphans.deleted", slog.String("table", table), slog.Int64("count", n),
 				slog.String("detail", "rows of a fabric the database no longer holds"))
 		}
 	}
@@ -560,12 +563,12 @@ func readVIDSettings(ctx context.Context, q rowsQuerier) ([]vidSetting, error) {
 // transaction; the statements are migration v3's ([Migrations]). Nothing
 // references matter_group_key_map, so the rebuild needs no foreign_keys
 // pragma change.
-func dropGroupKeyMapKeySetForeignKey(ctx context.Context, db *sql.DB) error {
+func dropGroupKeyMapKeySetForeignKey(ctx context.Context, db *sql.DB, log *slog.Logger) error {
 	due, err := groupKeyMapHasKeySetForeignKey(ctx, db)
 	if err != nil || !due {
 		return err
 	}
-	return rebuildGroupKeyMap(ctx, db)
+	return rebuildGroupKeyMap(ctx, db, log)
 }
 
 // rebuildGroupKeyMap runs v3's rebuild unless the table lost its foreign key
@@ -573,13 +576,13 @@ func dropGroupKeyMapKeySetForeignKey(ctx context.Context, db *sql.DB) error {
 // what later versions added to the table. Before it, in the same transaction,
 // the rows without a fabric go ([deleteOrphans]): the rebuilt table's foreign
 // key would refuse them, and with them every later open.
-func rebuildGroupKeyMap(ctx context.Context, db *sql.DB) error {
+func rebuildGroupKeyMap(ctx context.Context, db *sql.DB, log *slog.Logger) error {
 	if err := writetx.Run(ctx, db, func(conn *sql.Conn) error {
 		due, err := groupKeyMapHasKeySetForeignKey(ctx, conn)
 		if err != nil || !due {
 			return err
 		}
-		if err := deleteOrphans(ctx, conn); err != nil {
+		if err := deleteOrphans(ctx, conn, log); err != nil {
 			return err
 		}
 		_, err = conn.ExecContext(ctx, mustMigrationFile("v3.up.sql"))

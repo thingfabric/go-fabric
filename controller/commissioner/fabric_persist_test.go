@@ -100,7 +100,7 @@ func TestFabricPersistsAcrossRestart(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := store.Apply(context.Background(), db); err != nil {
+		if err := store.Apply(context.Background(), db, nil); err != nil {
 			t.Fatal(err)
 		}
 		cs := ca.SettingStore{Settings: store.New(db)}

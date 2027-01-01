@@ -45,7 +45,7 @@ func TestUpgradeMovesTheDiagnosticsCounters(t *testing.T) {
 				}
 			}
 			for range 2 {
-				if err := store.Apply(ctx, db); err != nil {
+				if err := store.Apply(ctx, db, nil); err != nil {
 					t.Fatal(err)
 				}
 				for _, k := range []string{boots, hours, millis} {
@@ -71,7 +71,7 @@ func TestUpgradeRefusesMissingTables(t *testing.T) {
 	db := openEmptyDB(t)
 	applyUp(t, db, "v8")
 	before := fingerprint(t, db)
-	err := store.Upgrade(ctx, db)
+	err := store.Upgrade(ctx, db, nil)
 	if !errors.Is(err, store.ErrSchemaIncomplete) || !strings.Contains(err.Error(), "matter_owed_fabric_events") {
 		t.Errorf("Upgrade = %v, want ErrSchemaIncomplete naming matter_owed_fabric_events", err)
 	}
@@ -81,7 +81,7 @@ func TestUpgradeRefusesMissingTables(t *testing.T) {
 	if found, err := store.Inspect(ctx, db); err != nil || found.Initialized {
 		t.Errorf("the refused Upgrade stamped the database: %+v, %v", found, err)
 	}
-	if err := store.Apply(ctx, db); err != nil {
+	if err := store.Apply(ctx, db, nil); err != nil {
 		t.Errorf("Apply on it: %v", err)
 	}
 }

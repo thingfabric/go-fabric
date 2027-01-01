@@ -83,7 +83,7 @@ func TestNewSealedMovesTheValuesV3Sealed(t *testing.T) {
 	ctx := t.Context()
 	code, key, pending := []byte("MT:V3SEALEDCODE00"), bytes.Repeat([]byte{0xA1}, 16), bytes.Repeat([]byte{0xB2}, 16)
 	db := v3Registry(t, internalSealer(t, 1), code, key, pending)
-	if err := Upgrade(ctx, db); err != nil {
+	if err := Upgrade(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	var moved, sealed int
@@ -192,7 +192,7 @@ func TestUpgradeMovesOnce(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if err := Apply(ctx, db); err != nil {
+		if err := Apply(ctx, db, nil); err != nil {
 			t.Fatal(err)
 		}
 		if code, err := s.LoadEntry(ctx, "n", codeEntry); err != nil || len(code) != 0 {
@@ -246,7 +246,7 @@ func TestUpgradeMovesAnOlderReleasesNodes(t *testing.T) {
 	}
 	older("reported", v3RecordCluster, 4, "no address")
 	for range 2 {
-		if err := Apply(ctx, db); err != nil {
+		if err := Apply(ctx, db, nil); err != nil {
 			t.Fatal(err)
 		}
 		for _, node := range []string{"created", "paired"} {
@@ -265,7 +265,7 @@ func TestUpgradeMovesAnOlderReleasesNodes(t *testing.T) {
 		}
 		older("later", v3RecordCluster, 0, "old address")
 	}
-	if err := Apply(ctx, db); err != nil || entry("later", record, 0) != "old address" {
+	if err := Apply(ctx, db, nil); err != nil || entry("later", record, 0) != "old address" {
 		t.Errorf("a node the older release paired later is not moved (%v)", err)
 	}
 }
@@ -346,7 +346,7 @@ func TestNewRefusesToDeleteUnmovedSealedValues(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	db := v3Registry(t, internalSealer(t, 1), []byte("MT:V3SEALEDCODE00"), bytes.Repeat([]byte{0xA1}, 16), bytes.Repeat([]byte{0xB2}, 16))
-	if err := Upgrade(ctx, db); err != nil {
+	if err := Upgrade(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	s := New(db)

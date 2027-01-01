@@ -30,7 +30,7 @@ func TestReseal(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	if err := sqlstore.Apply(ctx, db); err != nil {
+	if err := sqlstore.Apply(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	old, next := sealerOf(t, 1), sealerOf(t, 2)
@@ -122,7 +122,7 @@ func TestResealRefusals(t *testing.T) {
 
 	// A registry the release before v3 sealed, then Apply.
 	unmarked := v2SealedRegistry(t, 1, []byte("MT:X"))
-	if err := sqlstore.Apply(ctx, unmarked); err != nil {
+	if err := sqlstore.Apply(ctx, unmarked, nil); err != nil {
 		t.Fatal(err)
 	}
 	var sealedBefore []byte

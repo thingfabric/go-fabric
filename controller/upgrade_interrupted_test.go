@@ -133,12 +133,7 @@ func upgradeEnding(ctx context.Context, t *testing.T, path string, statements in
 }
 
 func applyAll(ctx context.Context, db *sql.DB) error {
-	for _, apply := range []func(context.Context, *sql.DB) error{store.Apply, sqlitestore.Apply, sqlstore.Apply} {
-		if err := apply(ctx, db); err != nil {
-			return err
-		}
-	}
-	return nil
+	return errors.Join(store.Apply(ctx, db, nil), sqlitestore.Apply(ctx, db), sqlstore.Apply(ctx, db, nil))
 }
 
 // TestUpgradeEndsBetweenItsSteps ends the process after every statement of

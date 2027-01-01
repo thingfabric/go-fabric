@@ -198,6 +198,9 @@ controller's database the same way, in WAL mode.
 `node.New` applies the device schemas (`store.Apply` and
 `sqlitestore.Apply`) to the database on every boot. Both scripts are
 idempotent, and a database that has the whole schema is only read.
+`store.Apply` and `store.Upgrade`, and the same two of `sqlstore` for a
+controller's registry, take the logger on which an upgrade says what it
+deleted or moved; nil is `slog.Default()`.
 
 *Source: `node/store_path.go`, `store/sqlite.go` (`OpenSQLite`), `controller/open.go` (`OpenDB`), `store/doc.go` (package doc), `node/node.go` (`openStores`).*
 

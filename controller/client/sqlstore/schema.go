@@ -42,7 +42,7 @@ func Schema() string { return schemaDDL }
 // whole schema is read, not written. It neither opens the database nor sets
 // pragmas. Like Upgrade it refuses a registry a newer release wrote
 // ([CheckSchema]) before it writes anything.
-func Apply(ctx context.Context, db *sql.DB) error {
+func Apply(ctx context.Context, db *sql.DB, log *slog.Logger) error {
 	if err := CheckSchema(ctx, db); err != nil {
 		return err
 	}
@@ -53,7 +53,7 @@ func Apply(ctx context.Context, db *sql.DB) error {
 	if err != nil {
 		return fmt.Errorf("sqlstore: apply schema: %w", err)
 	}
-	return Upgrade(ctx, db)
+	return Upgrade(ctx, db, log)
 }
 
 // Upgrade rewrites what an idempotent CREATE TABLE cannot reach in a
@@ -73,12 +73,12 @@ func Apply(ctx context.Context, db *sql.DB) error {
 //     [NewSealed] moves them) and write the mark.
 //   - a node a release before v4 commissioned after that, in a registry it
 //     opened although it does not know its tables, is moved as v4 moved the
-//     others, and logged on [slog.Default]: at every open, while there is one
+//     others, and logged on log, nil for [slog.Default]: at every open, while there is one
 //     ([olderNodesSQL]).
 //   - [SchemaVersion] is stamped into matter_client_metadata, in the
 //     transaction of the steps; a registry stamped higher is refused before
 //     any of them ([CheckSchema]).
-func Upgrade(ctx context.Context, db *sql.DB) error {
+func Upgrade(ctx context.Context, db *sql.DB, log *slog.Logger) error {
 	if err := CheckSchema(ctx, db); err != nil {
 		return err
 	}
@@ -89,7 +89,7 @@ func Upgrade(ctx context.Context, db *sql.DB) error {
 	if due == "" {
 		return nil
 	}
-	if err := runDueSteps(ctx, db); err != nil {
+	if err := runDueSteps(ctx, db, log); err != nil {
 		return fmt.Errorf("sqlstore: upgrade: %w", err)
 	}
 	return nil
@@ -138,7 +138,7 @@ func schemaStamp(ctx context.Context, q rowQuerier) (int64, error) {
 
 // runDueSteps runs the steps due, all of them or none, each asked for under the
 // write lock: another process that upgrades the same file may have run it.
-func runDueSteps(ctx context.Context, db *sql.DB) error {
+func runDueSteps(ctx context.Context, db *sql.DB, log *slog.Logger) error {
 	return writetx.Run(ctx, db, func(conn *sql.Conn) error {
 		for range len(migrationVersions) + 1 { // the steps after v1, an older release's nodes, then the stamp
 			due, err := nextStep(ctx, conn)
@@ -149,7 +149,7 @@ func runDueSteps(ctx context.Context, db *sql.DB) error {
 				return nil
 			}
 			if due == olderNodesStep {
-				if err := moveOlderNodes(ctx, conn); err != nil {
+				if err := moveOlderNodes(ctx, conn, log); err != nil {
 					return fmt.Errorf("move the nodes of an older release: %w", err)
 				}
 				continue
@@ -189,17 +189,19 @@ var olderNodesSQL = fmt.Sprintf(`SELECT node_id FROM matter_client_values AS v
 // moveOlderNodes moves the own entries of the nodes [olderNodesSQL] selects out
 // of the image, over what the entries hold of them, and names the nodes. A
 // sealed value stays for [NewSealed], as in v4's move.
-func moveOlderNodes(ctx context.Context, conn *sql.Conn) error {
+func moveOlderNodes(ctx context.Context, conn *sql.Conn, log *slog.Logger) error {
 	nodes, err := olderNodes(ctx, conn)
 	if err != nil {
 		return err
 	}
-	logger := slog.Default() // Apply has no other
+	if log == nil {
+		log = slog.Default()
+	}
 	for _, node := range nodes {
 		if err := moveOlderNode(ctx, conn, node); err != nil {
 			return err
 		}
-		logger.WarnContext(ctx, "matter.controller.client.store.older_node_moved", slog.String("node", node),
+		log.WarnContext(ctx, "matter.controller.client.store.older_node_moved", slog.String("node", node),
 			slog.String("detail", "a release before v0.37.0 commissioned the node in this database, which a later one had opened"))
 	}
 	return nil

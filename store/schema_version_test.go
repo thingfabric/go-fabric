@@ -31,7 +31,7 @@ func TestApplyStampsAndRefusesANewerSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	if err := store.Apply(ctx, db); err != nil {
+	if err := store.Apply(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	stamp := func() int {
@@ -48,8 +48,8 @@ func TestApplyStampsAndRefusesANewerSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, run := range map[string]func() error{
-		"Apply":   func() error { return store.Apply(ctx, db) },
-		"Upgrade": func() error { return store.Upgrade(ctx, db) },
+		"Apply":   func() error { return store.Apply(ctx, db, nil) },
+		"Upgrade": func() error { return store.Upgrade(ctx, db, nil) },
 	} {
 		err := run()
 		if !errors.Is(err, store.ErrSchemaNewer) {
@@ -62,7 +62,7 @@ func TestApplyStampsAndRefusesANewerSchema(t *testing.T) {
 	if _, err := db.ExecContext(ctx, `UPDATE matter_metadata SET value = 3 WHERE key = 'store.schema_version'`); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Upgrade(ctx, db); err != nil {
+	if err := store.Upgrade(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := stamp(); got != store.SchemaVersion {
@@ -79,13 +79,13 @@ func TestSchemaStampUnreadable(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	if err := store.Apply(ctx, db); err != nil {
+	if err := store.Apply(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.ExecContext(ctx, `UPDATE matter_metadata SET value = 'not a number' WHERE key = 'store.schema_version'`); err != nil {
 		t.Fatal(err)
 	}
-	err = store.Apply(ctx, db)
+	err = store.Apply(ctx, db, nil)
 	if err == nil || errors.Is(err, store.ErrSchemaNewer) || !strings.Contains(err.Error(), "read the schema version") {
 		t.Fatalf("Apply: %v", err)
 	}
@@ -100,7 +100,7 @@ func TestSchemaStampUnwritable(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	if err := store.Apply(ctx, db); err != nil {
+	if err := store.Apply(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.ExecContext(ctx, `UPDATE matter_metadata SET value = value - 1 WHERE key = 'store.schema_version'`); err != nil {
@@ -113,7 +113,7 @@ func TestSchemaStampUnwritable(t *testing.T) {
 	if _, err := db.ExecContext(ctx, `CREATE TRIGGER no_stamp_insert BEFORE INSERT ON matter_metadata WHEN new.key = 'store.schema_version' BEGIN SELECT RAISE(ABORT, 'stamp frozen'); END`); err != nil {
 		t.Fatal(err)
 	}
-	err = store.Upgrade(ctx, db)
+	err = store.Upgrade(ctx, db, nil)
 	if err == nil || !strings.Contains(err.Error(), "stamp the schema version") || !strings.Contains(err.Error(), "stamp frozen") {
 		t.Fatalf("Upgrade: %v", err)
 	}

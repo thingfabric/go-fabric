@@ -172,7 +172,7 @@ func TestNewSealedWithAnOwedScrub(t *testing.T) {
 	if _, err := db.ExecContext(ctx, `PRAGMA busy_timeout = 0`); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Apply(ctx, db); err != nil {
+	if err := store.Apply(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	w := writeSecrets(t, store.New(db))

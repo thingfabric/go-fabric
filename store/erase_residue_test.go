@@ -42,7 +42,7 @@ func TestStoreEraseLeavesNoResidue(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer func() { _ = db.Close() }()
-			if err := store.Apply(ctx, db); err != nil {
+			if err := store.Apply(ctx, db, nil); err != nil {
 				t.Fatal(err)
 			}
 			s := store.New(db)
@@ -90,7 +90,7 @@ func TestScrubLeavesNoResidue(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = db.Close() }()
-	if err := store.Apply(ctx, db); err != nil {
+	if err := store.Apply(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	s := store.New(db)
@@ -155,7 +155,7 @@ func TestStoreEraseWhoseCheckpointAReaderBlocks(t *testing.T) {
 	if _, err := db.ExecContext(ctx, `PRAGMA busy_timeout = 0`); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Apply(ctx, db); err != nil {
+	if err := store.Apply(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	s := store.New(db)

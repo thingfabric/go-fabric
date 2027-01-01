@@ -29,7 +29,7 @@ func TestNoSerialRepeatsAfterARestore(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer func() { _ = db.Close() }()
-		if err := store.Apply(ctx, db); err != nil {
+		if err := store.Apply(ctx, db, nil); err != nil {
 			t.Fatal(err)
 		}
 		c, err := ca.New(ctx, ca.Config{Store: ca.SettingStore{Settings: store.New(db)}})

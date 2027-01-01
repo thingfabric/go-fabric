@@ -29,7 +29,7 @@ func openTestStore(t *testing.T) *store.Store {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	if err := store.Apply(context.Background(), db); err != nil {
+	if err := store.Apply(context.Background(), db, nil); err != nil {
 		t.Fatal(err)
 	}
 	return store.New(db)

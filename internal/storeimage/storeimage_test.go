@@ -20,7 +20,7 @@ import (
 func TestTemplate(t *testing.T) {
 	t.Parallel()
 	runs := 0
-	tpl := storeimage.NewTemplate(func(ctx context.Context, db *sql.DB) error { runs++; return store.Apply(ctx, db) })
+	tpl := storeimage.NewTemplate(func(ctx context.Context, db *sql.DB) error { runs++; return store.Apply(ctx, db, nil) })
 	ctx, dir := t.Context(), t.TempDir()
 	open := func(name string) *sql.DB {
 		t.Helper()

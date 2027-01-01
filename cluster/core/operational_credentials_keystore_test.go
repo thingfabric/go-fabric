@@ -632,7 +632,7 @@ func sealedSQLite(t *testing.T) restartStore {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	if err := mstore.Apply(context.Background(), db); err != nil {
+	if err := mstore.Apply(context.Background(), db, nil); err != nil {
 		t.Fatal(err)
 	}
 	sealer, err := mstore.NewAESGCMSealer(bytes.Repeat([]byte{0x42}, 32))

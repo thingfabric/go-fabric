@@ -33,7 +33,7 @@ func newRequestorACLSite(t *testing.T) *requestorACLSite {
 	t.Helper()
 	ctx := context.Background()
 	db := openDB(t, filepath.Join(t.TempDir(), "node.db"))
-	if err := store.Apply(ctx, db); err != nil {
+	if err := store.Apply(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	s := &requestorACLSite{t: t, st: store.New(db), cfg: func() node.Config { return minimalConfig(db) }}

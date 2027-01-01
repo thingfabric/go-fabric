@@ -33,7 +33,7 @@ func openClientStore(t *testing.T) *sqlstore.Store {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	if err := sqlstore.Apply(context.Background(), db); err != nil {
+	if err := sqlstore.Apply(context.Background(), db, nil); err != nil {
 		t.Fatal(err)
 	}
 	return sqlstore.New(db)

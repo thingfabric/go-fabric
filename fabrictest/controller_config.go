@@ -79,7 +79,7 @@ func (s *Site) ControllerConfig(opts ControllerOptions) controller.Config {
 }
 
 // controllerDB is a controller's database with its schemas (controller.New).
-var controllerDB = storeimage.NewTemplate(store.Apply, sqlstore.Apply)
+var controllerDB = storeimage.NewTemplate(storeimage.New(store.Apply), storeimage.New(sqlstore.Apply))
 
 // openControllerDB opens the SQLite database of controller index in the
 // site's directory as controller.OpenDB does, its calls counted in g and its

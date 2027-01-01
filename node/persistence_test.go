@@ -41,7 +41,7 @@ func putLabel(s string) func(e *tlv.Encoder, tag tlv.Tag) {
 func hostNode(t *testing.T, db *sql.DB) (*node.Node, node.EndpointState) {
 	t.Helper()
 	ctx := context.Background()
-	if err := store.Apply(ctx, db); err != nil {
+	if err := store.Apply(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := sqlitestore.Apply(ctx, db); err != nil {

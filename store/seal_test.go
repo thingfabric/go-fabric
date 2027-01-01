@@ -46,7 +46,7 @@ func openFileDB(t *testing.T, dir string) *sql.DB {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	if err := store.Apply(t.Context(), db); err != nil {
+	if err := store.Apply(t.Context(), db, nil); err != nil {
 		t.Fatal(err)
 	}
 	return db
@@ -823,7 +823,7 @@ func TestNewSealedLeavesNoClearSecretPerJournalMode(t *testing.T) {
 			if slices.Contains(mode, "locking_mode(EXCLUSIVE)") {
 				db.SetMaxOpenConns(1)
 			}
-			if err := store.Apply(ctx, db); err != nil {
+			if err := store.Apply(ctx, db, nil); err != nil {
 				t.Fatal(err)
 			}
 			w := writeSecrets(t, store.New(db))

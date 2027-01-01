@@ -41,7 +41,7 @@ func openTestDB(t *testing.T) *sql.DB {
 		t.Fatalf("open test db: %v", err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	if err := store.Apply(context.Background(), db); err != nil {
+	if err := store.Apply(context.Background(), db, nil); err != nil {
 		t.Fatalf("apply schema: %v", err)
 	}
 	return db

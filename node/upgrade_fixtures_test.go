@@ -454,7 +454,7 @@ func TestUpgradeNamesTheTLSEndpointsWithoutAHolder(t *testing.T) {
 	for _, name := range []string{"v0.39.0-clear", "v0.45.0-clear"} {
 		fx := upgradeFixtureNamed(t, name)
 		db := openSQLite(t, fx.copyTo(t))
-		if err := store.Apply(t.Context(), db); err != nil {
+		if err := store.Apply(t.Context(), db, nil); err != nil {
 			t.Fatal(err)
 		}
 		var log bytes.Buffer
@@ -470,7 +470,7 @@ func TestUpgradeNamesTheTLSEndpointsWithoutAHolder(t *testing.T) {
 func (fx upgradeFixture) holdsTLSReferenceCount(t *testing.T) {
 	t.Helper()
 	db := openSQLite(t, fx.copyTo(t))
-	if err := store.Apply(t.Context(), db); err != nil {
+	if err := store.Apply(t.Context(), db, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := fx.holdsTLS(t, store.New(db), nil); got != fx.exp.TLS.Count {
@@ -506,7 +506,7 @@ func (fx upgradeFixture) holdsInStore(t *testing.T, path string, sealer store.Se
 	ctx, exp := t.Context(), fx.exp
 	db := openSQLite(t, path)
 	defer func() { _ = db.Close() }()
-	if err := store.Apply(ctx, db); err != nil {
+	if err := store.Apply(ctx, db, nil); err != nil {
 		t.Fatalf("store.Apply: %v", err)
 	}
 	if err := sqlitestore.Apply(ctx, db); err != nil {
@@ -551,7 +551,7 @@ func holdsFreshSchema(t *testing.T, db *sql.DB) {
 	t.Helper()
 	ctx := t.Context()
 	fresh := openSQLite(t, filepath.Join(t.TempDir(), "fresh.db"))
-	if err := store.Apply(ctx, fresh); err != nil {
+	if err := store.Apply(ctx, fresh, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := sqlitestore.Apply(ctx, fresh); err != nil {

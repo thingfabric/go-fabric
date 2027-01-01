@@ -776,7 +776,7 @@ func (n *Node) openStores(ctx context.Context) error {
 		if n.storeNew && sc.MustExist {
 			return fmt.Errorf("node: %w: %q", store.ErrNoStore, found.Path)
 		}
-		if err := store.Apply(ctx, sc.DB); err != nil {
+		if err := store.Apply(ctx, sc.DB, n.logger); err != nil {
 			return fmt.Errorf("node: apply store schema: %w", err)
 		}
 		if n.storeNew {

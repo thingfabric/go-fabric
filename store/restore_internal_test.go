@@ -92,7 +92,7 @@ func killedStore(t *testing.T, mode string) (lay func(t *testing.T) (path, snaps
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	if err := Apply(t.Context(), db); err != nil {
+	if err := Apply(t.Context(), db, nil); err != nil {
 		t.Fatal(err)
 	}
 	setRows(t, db, "old", 0, 300)

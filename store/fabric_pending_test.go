@@ -86,7 +86,7 @@ func TestUpgradeMovesVIDSettingsIntoFabrics(t *testing.T) {
 		}
 	}
 
-	if err := store.Apply(ctx, db); err != nil {
+	if err := store.Apply(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	s := store.New(db)
@@ -113,7 +113,7 @@ func TestUpgradeMovesVIDSettingsIntoFabrics(t *testing.T) {
 	}
 
 	fp, settingsBefore := fingerprint(t, db), settingsOf(t, db)
-	if err := store.Upgrade(ctx, db); err != nil {
+	if err := store.Upgrade(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	if fingerprint(t, db) != fp || !slices.Equal(settingsOf(t, db), settingsBefore) {
@@ -126,7 +126,7 @@ func TestUpgradeMovesVIDSettingsIntoFabrics(t *testing.T) {
 	if err := s.SetSetting(ctx, store.Setting("matter.fabric.1.vid.vvsc"), ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Upgrade(ctx, db); err != nil {
+	if err := store.Upgrade(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	if again, _ := s.GetFabric(ctx, 1); again.VVSC != nil || !bytes.Equal(again.VIDVerificationStatement, statement) {
@@ -149,7 +149,7 @@ func TestPendingFabricsSurviveReopen(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := store.Apply(ctx, db); err != nil {
+		if err := store.Apply(ctx, db, nil); err != nil {
 			t.Fatal(err)
 		}
 		return db, store.New(db)
@@ -226,7 +226,7 @@ func TestCommitAndRollbackErasePriorColumns(t *testing.T) {
 				t.Fatal(err)
 			}
 			t.Cleanup(func() { _ = db.Close() })
-			if err := store.Apply(ctx, db); err != nil {
+			if err := store.Apply(ctx, db, nil); err != nil {
 				t.Fatal(err)
 			}
 			s := store.New(db)

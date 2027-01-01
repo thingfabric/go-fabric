@@ -42,13 +42,13 @@ func TestInspect(t *testing.T) {
 		}, true},
 		{"applied", func(t *testing.T, db *sql.DB) {
 			t.Helper()
-			if err := store.Apply(ctx, db); err != nil {
+			if err := store.Apply(ctx, db, nil); err != nil {
 				t.Fatal(err)
 			}
 		}, true},
 		{"erased", func(t *testing.T, db *sql.DB) {
 			t.Helper()
-			if err := store.Apply(ctx, db); err != nil {
+			if err := store.Apply(ctx, db, nil); err != nil {
 				t.Fatal(err)
 			}
 			if err := store.New(db).Erase(ctx, nil); err != nil {
