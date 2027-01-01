@@ -8,7 +8,9 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"path"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -157,6 +159,53 @@ func TestStoredCRLsBounded(t *testing.T) {
 	lookup, err := d.s.revocations.fetch(t.Context(), hexUpper(d.paa.skid))
 	if err != nil || len(lookup.entries) != maxCRLPointsPerIssuer || lookup.complete {
 		t.Fatalf("%d lists used, complete %v, %v; want %d", len(lookup.entries), lookup.complete, err, maxCRLPointsPerIssuer)
+	}
+}
+
+// TestPartlyReadAnswersBoundTheStoredCRLs: answers that are never read in full
+// collect no endless number of lists. Those that are past their date go, the one
+// out of date for longest first; one that is in date stays, whatever the number.
+func TestPartlyReadAnswersBoundTheStoredCRLs(t *testing.T) {
+	t.Parallel()
+	other := uint16(0xFFF2)
+	for name, inDate := range map[string]int{"most are out of date": 3, "too many are in date": maxCRLPointsPerIssuer + 5} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			d := newDclCrlDates(t)
+			points := []dclCrlPoint{d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(2), nextUpdate: d.daysAgo(-2)}, dclCrlRevokedSerial), d.point(t, dclCrlOptions{})}
+			points[1].vid = &other
+			d.serve(t, points...)
+			d.want(t, true)
+			akid := hexUpper(d.paa.skid)
+			crls, ok := d.s.revocations.records.load(t.Context(), akid)
+			if !ok || len(crls) != 2 {
+				t.Fatalf("%d lists stored", len(crls))
+			}
+			crls = maps.Clone(crls)
+			signer := slices.Collect(maps.Values(crls))[0].Signer
+			add := func(name string, n int, o dclCrlOptions) {
+				for i := range n {
+					crls[fmt.Sprintf("https://crl.test/%s/%03d", name, i)] = storedCRL{DER: d.crl(t, o), Signer: signer}
+				}
+			}
+			add("current", inDate, dclCrlOptions{thisUpdate: d.daysAgo(9), nextUpdate: d.daysAgo(-9)})
+			add("older", 20, dclCrlOptions{thisUpdate: d.daysAgo(90), nextUpdate: d.daysAgo(80)})
+			add("old", maxCRLPointsPerIssuer, dclCrlOptions{thisUpdate: d.daysAgo(90), nextUpdate: d.daysAgo(70)})
+			if err := d.opts.CRLStore.Set(t.Context(), dcl.CRLRecords, akid, marshalCRLs(t, crls)); err != nil {
+				t.Fatal(err)
+			}
+			d.serve(t, points...)
+			d.unknownVersions(t, 0)
+			d.want(t, true)
+			left, _ := d.s.revocations.records.load(t.Context(), akid)
+			count := map[string]int{}
+			for url := range left {
+				count[strings.TrimPrefix(path.Dir(url), "https:/crl.test/")]++
+			}
+			if count["current"] != inDate || count["older"] != 0 || len(left) > max(maxCRLPointsPerIssuer, inDate+1)+1 {
+				t.Errorf("%d lists left: %v", len(left), count)
+			}
+		})
 	}
 }
 

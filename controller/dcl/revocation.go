@@ -7,6 +7,7 @@ package dcl
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/ecdsa"
 	"crypto/sha256"
@@ -424,7 +425,10 @@ func (c *revocationCache) fetch(ctx context.Context, akid string) (revocationLoo
 		}
 	}
 	if partial {
-		n := c.addUnlisted(ctx, akid, &lookup, listed, stored)
+		gone := c.outdatedUnlisted(listed, stored)
+		stored = maps.Clone(stored) // it may be what is still to be saved
+		maps.DeleteFunc(stored, func(url string, _ storedCRL) bool { return gone[url] })
+		n := c.addUnlisted(ctx, akid, &lookup, listed, stored, gone)
 		for url, crl := range stored {
 			if _, ok := inUse[url]; !ok {
 				inUse[url] = crl
@@ -446,10 +450,11 @@ func (c *revocationCache) fetch(ctx context.Context, akid string) (revocationLoo
 
 // addUnlisted adds to lookup what is known of points listed does not have: the
 // entries of this process's last lookup, and the stored CRLs of the others, each
-// checked as in [revocationCache.storedLookup]. It returns how many it added.
-func (c *revocationCache) addUnlisted(ctx context.Context, akid string, lookup *revocationLookup, listed []dcl.RevocationPoint, stored storedCRLs) int {
+// checked as in [revocationCache.storedLookup], but none of gone. It returns how many
+// it added.
+func (c *revocationCache) addUnlisted(ctx context.Context, akid string, lookup *revocationLookup, listed []dcl.RevocationPoint, stored storedCRLs, gone map[string]bool) int {
 	before := len(lookup.entries)
-	seen := map[string]bool{}
+	seen := maps.Clone(gone)
 	for i := range listed {
 		seen[listed[i].DataURL] = true
 	}
@@ -468,6 +473,39 @@ func (c *revocationCache) addUnlisted(ctx context.Context, akid string, lookup *
 	maps.DeleteFunc(unlisted, func(url string, _ storedCRL) bool { return seen[url] })
 	c.addStored(ctx, akid, lookup, unlisted)
 	return len(lookup.entries) - before
+}
+
+// outdatedUnlisted are the CRLs of stored to let go of beside an answer that was read
+// in part: of the points listed does not have, those past [maxCRLPointsPerIssuer],
+// the ones whose successor has been due for longest. A CRL that is in date, or gives
+// no date, is never among them, however many there are. An issuer that renames its
+// points while one of them stays unreadable would otherwise add a CRL with each name.
+func (c *revocationCache) outdatedUnlisted(listed []dcl.RevocationPoint, stored storedCRLs) map[string]bool {
+	gone := map[string]bool{}
+	unlisted := maps.Clone(stored)
+	for i := range listed {
+		delete(unlisted, listed[i].DataURL)
+	}
+	excess := len(unlisted) - maxCRLPointsPerIssuer
+	if excess <= 0 {
+		return gone
+	}
+	type outdated struct {
+		url string
+		due time.Time
+	}
+	var past []outdated
+	now := c.clock.Now()
+	for url, crl := range unlisted {
+		if r, err := parseCRL(crl.DER); err == nil && r.nextUpdate != nil && r.nextUpdate.Before(now) {
+			past = append(past, outdated{url: url, due: *r.nextUpdate})
+		}
+	}
+	slices.SortFunc(past, func(a, b outdated) int { return cmp.Or(a.due.Compare(b.due), strings.Compare(a.url, b.url)) })
+	for _, p := range past[:min(excess, len(past))] {
+		gone[p.url] = true
+	}
+	return gone
 }
 
 // storedLookup is the lookup of akid from the stored CRLs alone, for a ledger
