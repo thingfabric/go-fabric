@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021 Project CHIP Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/on-off/OnOffServerTest.ts
 // at 2fc8945be: an async observer of OnOff, the OnWithTimedOff countdowns
@@ -36,6 +36,7 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
+	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/surface"
@@ -370,4 +371,47 @@ func testOnWithTimedOff(t *testing.T) {
 		m.advance(3, 100*time.Millisecond)
 		m.want(t, true, 0, skip)
 	})
+}
+
+// TestStartUpOnOffDecidesBeforeATimedOn: whatever StartUpOnOff makes of the device
+// stays as it is; null, and a start it does not apply to, leave the earlier state.
+// connectedhomeip reads OnOff after such a start
+// (src/app/tests/suites/certification/Test_TC_OO_2_4.yaml:50-203 at 043d5633).
+func TestStartUpOnOffDecidesBeforeATimedOn(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		mode      *onoffdef.StartUpOnOffEnum
+		bridged   bool
+		on, timed bool
+	}{
+		"On":          {new(onoffdef.StartUpOnOffOn), false, true, false},
+		"Off":         {new(onoffdef.StartUpOnOffOff), false, false, false},
+		"Toggle":      {new(onoffdef.StartUpOnOffToggle), false, false, false},
+		"null":        {nil, false, true, true},
+		"On, bridged": {new(onoffdef.StartUpOnOffOn), true, true, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			l := newTimedLight(t, newFakeClock(), func(cfg *onoff.Config) { cfg.Bridged = c.bridged })
+			restored := specbase.Values{onoffdef.AttrOnOff: true}
+			if c.mode != nil {
+				restored[onoffdef.AttrStartUpOnOff] = uint8(*c.mode)
+			}
+			if err := l.RestoreAttributes(t.Context(), restored); err != nil {
+				t.Fatal(err)
+			}
+			l.MatterContinueTimedState(t.Context(), waitsFor(30*time.Second))
+			l.start()
+			var onTime uint16
+			var kept time.Duration
+			if c.timed {
+				onTime, kept = 300, 30*time.Second
+			}
+			l.wants("at the start", c.on, onTime, 0, kept)
+			l.clock.Advance(time.Hour)
+			if want := c.on && !c.timed; l.OnOff() != want {
+				t.Errorf("OnOff %t an hour later, want %t", l.OnOff(), want)
+			}
+		})
+	}
 }
