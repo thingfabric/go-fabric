@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/internal/loglimit"
 	"thingfabric.dev/go-fabric/internal/netiface"
+	"thingfabric.dev/go-fabric/internal/serverlife"
 	"thingfabric.dev/go-fabric/internal/udperr"
 	"thingfabric.dev/go-fabric/transport/route"
 )
@@ -128,7 +129,7 @@ type Listener struct {
 	sem chan struct{}
 	// inflight counts the dispatch goroutines still running a handler,
 	// ordered and unordered, for [Listener.WaitIdle].
-	inflight sync.WaitGroup
+	inflight serverlife.Count
 
 	// recoveredPanics counts handler panics [Listener.safeDispatch]
 	// recovered. Exposed via [Listener.RecoveredPanics] so a diagnostic
@@ -354,7 +355,7 @@ func (l *Listener) Serve(ctx context.Context, handler Handler) error {
 		// burst) drop the datagram — UDP is unreliable and peers retransmit.
 		select {
 		case l.sem <- struct{}{}:
-			l.inflight.Add(1)
+			l.inflight.Add()
 			go func() {
 				defer l.inflight.Done()
 				defer l.done()
@@ -404,20 +405,9 @@ func (l *Listener) safeDispatch(handler Handler, buf []byte, src *net.UDPAddr) {
 // WaitIdle blocks until every handler a dispatch goroutine is running
 // has returned, or ctx ends (its error is returned then). A host calls it
 // after the serve loop stopped, so that no handler — and no host code a
-// handler calls — still runs once shutdown reports done.
-func (l *Listener) WaitIdle(ctx context.Context) error {
-	done := make(chan struct{})
-	go func() {
-		l.inflight.Wait()
-		close(done)
-	}()
-	select {
-	case <-done:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
-	}
-}
+// handler calls — still runs once shutdown reports done. With nothing to wait
+// for it returns nil also when ctx has ended.
+func (l *Listener) WaitIdle(ctx context.Context) error { return l.inflight.Wait(ctx) }
 
 // RecoveredPanics reports how many handler panics this listener has
 // recovered since it was created. Non-zero means a wire-triggered bug

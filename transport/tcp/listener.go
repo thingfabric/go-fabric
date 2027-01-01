@@ -14,6 +14,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/internal/loglimit"
+	"thingfabric.dev/go-fabric/internal/serverlife"
 )
 
 // MatterPort is the IANA-registered Matter port (5540). The TCP
@@ -156,7 +157,7 @@ type Listener struct {
 	// work is the goroutines of the accepted connections — each one's
 	// reader and its close watcher — added under mu while the listener
 	// is open and waited for by [Listener.WaitIdle].
-	work sync.WaitGroup
+	work serverlife.Count
 
 	// mu guards conns, seq and closed.
 	mu sync.Mutex
@@ -376,7 +377,9 @@ func (l *Listener) accept(nc net.Conn, handler Handler, onClose func(*Conn)) {
 	}
 	l.seq++
 	l.conns[c] = admission{seq: l.seq, at: now}
-	l.work.Add(2) // the close watcher and the reader below
+	// The close watcher and the reader below.
+	l.work.Add()
+	l.work.Add()
 	l.mu.Unlock()
 	if reclaim != nil {
 		l.logPerConn("matter.tcp.reclaim",
@@ -416,19 +419,13 @@ func (l *Listener) accept(nc net.Conn, handler Handler, onClose func(*Conn)) {
 // is returned then). A host calls it after [Listener.Close], as for the
 // UDP listener's WaitIdle, so no handler — and no host code a handler
 // calls — still runs once shutdown reports done. Close does not wait
-// itself: it runs on Serve's cancel and may be called from a handler.
+// itself: it runs on Serve's cancel and may be called from a handler. With
+// nothing to wait for it returns nil also when ctx has ended.
 func (l *Listener) WaitIdle(ctx context.Context) error {
-	idle := make(chan struct{})
-	go func() {
-		l.work.Wait()
-		close(idle)
-	}()
-	select {
-	case <-idle:
-		return nil
-	case <-ctx.Done():
-		return fmt.Errorf("tcp: wait idle: %w", ctx.Err())
+	if err := l.work.Wait(ctx); err != nil {
+		return fmt.Errorf("tcp: wait idle: %w", err)
 	}
+	return nil
 }
 
 // Close stops accepting and closes every open connection. Idempotent.

@@ -36,17 +36,9 @@ type Life struct {
 	cancel context.CancelFunc
 	// work counts the goroutines started under the armed context, or after a
 	// Close those it left running.
-	work *generation
+	work *Count
 	// closed is set by Close and cleared by Start.
 	closed bool
-}
-
-// generation is the work of one armed context: the goroutines running
-// and, while any runs, a channel closed when the last one returned. Both
-// are guarded by the Life's mu.
-type generation struct {
-	running int
-	idle    chan struct{}
 }
 
 // armLocked arms a context when none is armed. l.mu is held, and the Life
@@ -54,7 +46,7 @@ type generation struct {
 func (l *Life) armLocked() {
 	if l.ctx == nil {
 		l.ctx, l.cancel = context.WithCancel(context.Background())
-		l.work = &generation{}
+		l.work = &Count{}
 	}
 }
 
@@ -100,22 +92,11 @@ func (l *Life) Go(fn func()) error {
 		return ErrClosed
 	}
 	l.armLocked()
-	g := l.work
-	g.running++
-	if g.idle == nil {
-		g.idle = make(chan struct{})
-	}
+	work := l.work
+	work.Add()
 	l.mu.Unlock()
 	go func() {
-		defer func() {
-			l.mu.Lock()
-			g.running--
-			if g.running == 0 {
-				close(g.idle)
-				g.idle = nil
-			}
-			l.mu.Unlock()
-		}()
+		defer work.Done()
 		fn()
 	}()
 	return nil
@@ -126,12 +107,12 @@ func (l *Life) Go(fn func()) error {
 // or until ctx is done; it returns ctx's error then.
 func (l *Life) Wait(ctx context.Context) error {
 	l.mu.Lock()
-	var idle chan struct{}
-	if l.work != nil {
-		idle = l.work.idle
-	}
+	work := l.work
 	l.mu.Unlock()
-	return wait(ctx, idle)
+	if work == nil {
+		return nil
+	}
+	return work.Wait(ctx)
 }
 
 // Close ends the server's context — every context [Life.Detach] returned
@@ -142,32 +123,17 @@ func (l *Life) Wait(ctx context.Context) error {
 // again.
 func (l *Life) Close(ctx context.Context) error {
 	l.mu.Lock()
-	cancel := l.cancel
-	var idle chan struct{}
-	if l.work != nil {
-		idle = l.work.idle
-	}
+	cancel, work := l.cancel, l.work
 	l.ctx, l.cancel, l.closed = nil, nil, true
 	l.mu.Unlock()
 	if cancel != nil {
 		cancel()
 	}
-	if err := wait(ctx, idle); err != nil {
+	if work == nil {
+		return nil
+	}
+	if err := work.Wait(ctx); err != nil {
 		return fmt.Errorf("serverlife: background work still running: %w", err)
 	}
 	return nil
-}
-
-// wait waits for idle to close, nil for no work running, until ctx is
-// done.
-func wait(ctx context.Context, idle <-chan struct{}) error {
-	if idle == nil {
-		return nil
-	}
-	select {
-	case <-idle:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
-	}
 }

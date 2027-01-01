@@ -300,3 +300,16 @@ func TestAHandlerPastItsTurnHoldsNoPlace(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// TestWaitIdleWithNothingRunning: a listener that runs no handler is idle, whatever
+// the state of the context that bounds the wait.
+func TestWaitIdleWithNothingRunning(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	for range 200 {
+		if err := (&Listener{}).WaitIdle(ctx); err != nil {
+			t.Fatalf("WaitIdle = %v, want nil", err)
+		}
+	}
+}

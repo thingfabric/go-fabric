@@ -257,7 +257,7 @@ func (o *orderedDispatch) enqueue(l *Listener, key uint32, barrier bool, buf []b
 	o.pending++
 	// Counted from the queue on, so WaitIdle also covers a datagram
 	// queued behind a running one.
-	l.inflight.Add(1)
+	l.inflight.Add()
 	it := orderedItem{buf: buf, src: src, turn: &orderedTurn{over: make(chan struct{})}}
 	if o.last != nil && o.last.ended() {
 		o.last = nil
