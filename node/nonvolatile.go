@@ -663,7 +663,7 @@ func (v *nonVolatile) restore(ctx context.Context, ep *endpoint.Endpoint, srv co
 	// is never stored over that value.
 	unsubscribe := specserver.Changes(srv, func(_ context.Context, c contract.Change) { v.attributesChanged(ctx, keys, c) })
 	for _, state := range kept {
-		before, ends := unsubscribe, v.keepState(ctx, slot, srv, state)
+		before, ends := unsubscribe, v.keepState(ctx, slot, srv, old, state)
 		unsubscribe = func() { before(); ends() }
 	}
 	v.mu.Lock()
@@ -777,7 +777,8 @@ func (v *nonVolatile) restored(ctx context.Context, keys map[datatype.AttributeI
 // from its declaration's Initial, label and lists. matter.js erases the
 // persisted data of an endpoint it deletes
 // (packages/node/src/endpoint/Endpoint.ts:958-966 at 2fc8945be). A write
-// that reaches a released server is not stored. A removed endpoint
+// that reaches a released server is not stored, and the server keeps nothing for a
+// later Add of the same device ([contract.KeptState.Drop]). A removed endpoint
 // ([Aggregator.Remove]) is not forgotten: its servers keep their state,
 // subscription and stored values for the Add that brings it back. The
 // error is the store's; a refused erasure leaves every value stored.
@@ -788,6 +789,7 @@ func (v *nonVolatile) forget(ctx context.Context, endpointKeys []string) error {
 	v.n.userLabels.release(endpointKeys)
 	v.mu.Lock()
 	var unsubscribes []func()
+	var gone []contract.ClusterServer
 	for slot, srv := range v.slots {
 		if !slices.Contains(endpointKeys, slot.at) {
 			continue
@@ -795,6 +797,7 @@ func (v *nonVolatile) forget(ctx context.Context, endpointKeys []string) error {
 		if rec := v.servers[srv]; rec != nil {
 			unsubscribes = append(unsubscribes, rec.unsubscribe)
 		}
+		gone = append(gone, srv)
 		delete(v.servers, srv)
 		delete(v.slots, slot)
 	}
@@ -809,6 +812,9 @@ func (v *nonVolatile) forget(ctx context.Context, endpointKeys []string) error {
 	v.mu.Unlock()
 	for _, unsubscribe := range unsubscribes {
 		unsubscribe()
+	}
+	for _, srv := range gone {
+		dropKeptOf(ctx, srv)
 	}
 	if err := v.erase(ctx, slices.Concat(nonVolatileCandidates(endpointKeys), keyedSettingKeys(endpointKeys)), known); err != nil {
 		return err

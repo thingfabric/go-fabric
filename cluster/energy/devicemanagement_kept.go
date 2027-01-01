@@ -286,15 +286,25 @@ type demEstate struct {
 
 // HandOver implements [contract.KeptState]: the successor goes on with the sessions for
 // the time they have left, under the cause and the state they have, and with the user's
-// opt-out. A session it does not take, nobody's or of a feature it does not have, ends
-// here through the manager's cancel hook with the cause Offline, before HandOver
-// returns. A command still in a hook passes its session on when it ends.
+// opt-out. A session it does not take, of a feature it does not have, ends here through
+// the manager's cancel hook with the cause Offline, before HandOver returns. A command
+// still in a hook passes its session on when it ends.
 func (k keptDemSession) HandOver(ctx context.Context, successor contract.KeptStateSuccessor) {
 	k.s.mu.Lock()
 	k.s.successor = successor
 	k.s.mu.Unlock()
 	k.s.passOn(hostcall.Enter(ctx))
 }
+
+// Leave implements [contract.KeptState]: the host ends every session, with the cause
+// Offline, or after the command that is still in a hook. The opt-out is the user's on the
+// appliance and stays with it, as the values of its attributes do.
+func (k keptDemSession) Leave(ctx context.Context) {
+	k.HandOver(ctx, nobody)
+}
+
+// Drop implements [contract.KeptState].
+func (k keptDemSession) Drop(ctx context.Context) { k.Leave(ctx) }
 
 // passOn hands over what a closed server has, unless an operation runs, whose
 // [DeviceEnergyManagementServer.release] does it then. The caller holds no lock.

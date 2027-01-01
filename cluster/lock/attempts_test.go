@@ -231,8 +231,8 @@ func (o *otherLockout) Restore(_ context.Context, value string) error {
 }
 
 // TestSharedRecordsRefused: a record beside a lockout of the server's own changes
-// nothing, a lock of another implementation is locked out for the whole time, and with
-// nobody in its place the record is emptied.
+// nothing, a lock of another implementation is locked out for the whole time, and a
+// dropped record is empty.
 func TestSharedRecordsRefused(t *testing.T) {
 	t.Parallel()
 	clk := timedClock()
@@ -243,7 +243,7 @@ func TestSharedRecordsRefused(t *testing.T) {
 		t.Errorf("another lock was given %q", other.restored)
 	}
 	l.share(l).share(newCodeLock(t, clk)).opens("1234", false)
-	l.lockout().HandOver(t.Context(), contract.NoKeptStateSuccessor)
+	l.lockout().Drop(t.Context())
 	l.wantKept(0)
 	l.opens("1234", true)
 }

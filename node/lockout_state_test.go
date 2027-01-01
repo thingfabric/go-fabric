@@ -306,12 +306,67 @@ func TestLockoutOfARefusingStore(t *testing.T) {
 	r.lockedOutFor(30 * time.Second)
 }
 
-// TestLockoutGoesWithTheDevice: a removed or forgotten endpoint and a factory reset
-// leave no lockout, in the store or in a device that comes back.
+// TestLockoutWaitsForTheDevice: a lock that was taken out of the topology comes back
+// with its lockout, or with the count of wrong codes, whether as the same device or
+// declared anew. The time goes on by the clock meanwhile; after a restart the lockout
+// lasts its whole time.
+func TestLockoutWaitsForTheDevice(t *testing.T) {
+	t.Parallel()
+	remove := func(r codeRig) {
+		r.t.Helper()
+		if err := r.n.Aggregator().Remove(r.t.Context(), endpoint.StringKey(timedKey)); err != nil {
+			r.t.Fatal(err)
+		}
+	}
+	back := func(r codeRig) {
+		r.t.Helper()
+		if err := r.n.Aggregator().Add(r.t.Context(), r.kind.build(r.t, r.hw)); err != nil {
+			r.t.Fatal(err)
+		}
+	}
+	for name, run := range map[string]func(r codeRig){
+		"declared anew": func(r codeRig) {
+			r.wrong(3)
+			remove(r)
+			r.clk.Advance(10 * time.Second)
+			back(r)
+			r.lockedOutFor(20 * time.Second)
+			r.wantKept("")
+		},
+		"after its end": func(r codeRig) {
+			r.wrong(3)
+			remove(r)
+			r.clk.Advance(30 * time.Second)
+			back(r)
+			r.opens("1234", true)
+			r.wantKept("")
+		},
+		"the count": func(r codeRig) {
+			r.wrong(2)
+			remove(r)
+			back(r)
+			r.wrong(1)
+			r.wantKept("30s")
+		},
+		"a restart meanwhile": func(r codeRig) {
+			r.wrong(3)
+			remove(r)
+			r.restart(time.Hour, true, false)
+			r.lockedOutFor(30 * time.Second)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			run(newCodeRig(t))
+		})
+	}
+}
+
+// TestLockoutGoesWithTheDevice: a forgotten endpoint and a factory reset leave no
+// lockout, in the store or in a device that comes back.
 func TestLockoutGoesWithTheDevice(t *testing.T) {
 	t.Parallel()
 	for name, drop := range map[string]func(r codeRig) error{
-		"removed":   func(r codeRig) error { return r.n.Aggregator().Remove(r.t.Context(), endpoint.StringKey(timedKey)) },
 		"forgotten": func(r codeRig) error { return r.n.Aggregator().Forget(r.t.Context(), endpoint.StringKey(timedKey)) },
 		"reset":     func(r codeRig) error { return r.n.FactoryReset(r.t.Context()) },
 	} {

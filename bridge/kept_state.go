@@ -11,12 +11,12 @@ import (
 )
 
 // keptPlace is where a kept state belongs ([contract.KeptState]): a cluster of an
-// endpoint, known by its stable key as well: a host that numbers its endpoints itself
-// may give one's number to another device, which takes over nothing. Nor does an
-// endpoint without a key, since nothing says that it is the same.
+// endpoint. The endpoint is its stable key's, whatever number it has: a host that
+// numbers its endpoints itself may give one's number to another device. Only one
+// without a key is its number's.
 type keptPlace struct {
-	endpoint datatype.EndpointNumber
 	key      string
+	endpoint datatype.EndpointNumber // 0 with a key
 	cluster  datatype.ClusterID
 	kind     contract.KeptStateKind
 }
@@ -37,20 +37,18 @@ func keptStatesOf(r reconciledServer) []placedState {
 	states := k.MatterKeptStates()
 	out := make([]placedState, 0, len(states))
 	for _, s := range states {
-		out = append(out, placedState{s, r.server, keptPlace{r.endpoint, r.key, r.server.MatterDescribe().ID, s.Kind()}})
+		place := keptPlace{key: r.key, cluster: r.server.MatterDescribe().ID, kind: s.Kind()}
+		if r.key == "" {
+			place.endpoint = r.endpoint
+		}
+		out = append(out, placedState{s, r.server, place})
 	}
 	return out
 }
 
 // keptStateAt is the state of place among the servers served, nil for none.
 func keptStateAt(place keptPlace, served []reconciledServer) contract.KeptState {
-	if place.key == "" {
-		return nil
-	}
 	for _, r := range served {
-		if r.endpoint != place.endpoint || r.key != place.key {
-			continue
-		}
 		for _, s := range keptStatesOf(r) {
 			if s.place == place {
 				return s.KeptState
@@ -117,10 +115,10 @@ func (h *keptHandOver) hand(ctx context.Context, served []reconciledServer) {
 	h.closed = rest
 }
 
-// end tells the states left that nobody has their place.
+// end tells the states left that their device is gone.
 func (h *keptHandOver) end(ctx context.Context) {
 	for _, c := range h.closed {
-		c.HandOver(ctx, h.b.keptStateSuccessor(c.place))
+		c.Leave(ctx)
 	}
 	h.closed = nil
 }

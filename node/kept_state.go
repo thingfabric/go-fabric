@@ -70,13 +70,20 @@ func keptStates(ep *endpoint.Endpoint, srv contract.ClusterServer) []contract.Ke
 // keepState gives srv the value stored of its state and stores each change of it from
 // now on, until the returned function is called. A server whose place another one
 // serves gets that one's state from the bridge at the swap, and not the stored one:
-// what runs there is no state a start finds.
-func (v *nonVolatile) keepState(ctx context.Context, slot nvSlot, srv contract.ClusterServer, state contract.KeptState) (unsubscribe func()) {
+// what runs there is no state a start finds. Of old, a server that had the slot before
+// and was taken out of the topology, it gets what that one still keeps.
+func (v *nonVolatile) keepState(ctx context.Context, slot nvSlot, srv, old contract.ClusterServer, state contract.KeptState) (unsubscribe func()) {
 	k := v.keyState(nvID{slot: slot, kept: state.Kind()})
 	raw, _, err := v.takeStored(ctx, k, srv, false)
 	unsubscribe = state.OnChange(func(context.Context) { v.keptChanged(ctx, k) })
-	if err == nil && raw != "" && !v.servesKept(slot, state.Kind()) {
-		err = state.Restore(ctx, raw)
+	if !v.servesKept(slot, state.Kind()) {
+		if former := keptStateOf(old, state.Kind()); former != nil {
+			raw, err = former.Value(), nil
+			former.Precede(ctx, state)
+		}
+		if err == nil && raw != "" {
+			err = state.Restore(ctx, raw)
+		}
 	}
 	if err != nil {
 		v.n.logger.WarnContext(ctx, "nonvolatile.restore", slog.String("key", k.setting), slog.Any("err", err))
@@ -127,6 +134,15 @@ func (v *nonVolatile) settleKept(ctx context.Context) {
 	}
 }
 
+// dropKeptOf has srv keep nothing.
+func dropKeptOf(ctx context.Context, srv contract.ClusterServer) {
+	if k, ok := srv.(contract.KeptStateKeeper); ok {
+		for _, s := range k.MatterKeptStates() {
+			s.Drop(ctx)
+		}
+	}
+}
+
 // dropKept has every server met let go of what it keeps, or end it, after a factory
 // reset stopped the node: a device the host adds to the next one would bring it along,
 // and the erased store says nothing of an appliance that is still paused.
@@ -135,11 +151,7 @@ func (v *nonVolatile) dropKept(ctx context.Context) {
 	servers := slices.Collect(maps.Keys(v.servers))
 	v.mu.Unlock()
 	for _, srv := range servers {
-		if k, ok := srv.(contract.KeptStateKeeper); ok {
-			for _, s := range k.MatterKeptStates() {
-				s.HandOver(ctx, contract.NoKeptStateSuccessor)
-			}
-		}
+		dropKeptOf(ctx, srv)
 	}
 }
 

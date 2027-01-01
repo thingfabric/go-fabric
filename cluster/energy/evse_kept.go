@@ -131,21 +131,30 @@ func (k keptEvseSession) Restore(ctx context.Context, state string) error {
 	return nil
 }
 
-// HandOver implements [contract.KeptState]. With nobody there nothing is changed: what
-// the charger does then is the host's, and a server put back goes on from its instants.
+// Leave implements [contract.KeptState]: what the commands allowed ends, since nobody is
+// there to end it at its instant, and the host is told.
+func (k keptEvseSession) Leave(ctx context.Context) {
+	s := k.s
+	ctx = hostcall.Enter(ctx)
+	s.lock(ctx)
+	defer s.unlock(ctx)
+	moved := s.kept != (evseKept{})
+	_ = s.disableLocked(ctx) // refused in diagnostics, whose supply is disabled
+	s.kept, s.keptMoved = evseKept{}, moved
+	s.dischargeWaits, s.decided, s.successor = false, false, nobody
+}
+
+// nobody is the successor of a server whose device was taken out of the topology.
+func nobody() (next contract.KeptState, running bool) { return nil, false }
+
+// Drop implements [contract.KeptState].
+func (k keptEvseSession) Drop(ctx context.Context) { k.Leave(ctx) }
+
+// HandOver implements [contract.KeptState].
 func (k keptEvseSession) HandOver(ctx context.Context, successor contract.KeptStateSuccessor) {
 	s := k.s
-	gone := false
-	if next, _ := successor(); next == nil {
-		gone = true
-	}
 	s.mu.Lock()
 	s.decided = false
-	if gone {
-		s.successor = nil
-		s.mu.Unlock()
-		return
-	}
 	s.successor = successor
 	s.stopEnabledTimerLocked()
 	kept, waits := s.kept, s.dischargeWaits
@@ -158,6 +167,9 @@ func (k keptEvseSession) HandOver(ctx context.Context, successor contract.KeptSt
 func (s *EvseServer) giveTo(ctx context.Context, successor contract.KeptStateSuccessor, kept evseKept, waits, late bool) {
 	switch next, _ := successor(); n := next.(type) {
 	case nil:
+		if kept != (evseKept{}) {
+			keptEvseSession{s}.Leave(ctx)
+		}
 	case keptEvseSession:
 		if n.s != s { // else it is about to be served again
 			n.s.takeOver(ctx, kept, waits, late)

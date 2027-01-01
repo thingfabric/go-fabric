@@ -350,9 +350,8 @@ func TestEvseHandOver(t *testing.T) {
 	third.enable(new(forever), nil)
 	swap(first, third)
 	third.want("decided already", evse.SupplyStateChargingEnabled, 16000, 0)
-	at.hand(t.Context(), third, nil)
 	at.hand(t.Context(), third, third)
-	third.want("without a successor", evse.SupplyStateChargingEnabled, 16000, 0)
+	third.want("its own successor", evse.SupplyStateChargingEnabled, 16000, 0)
 
 	// One in diagnostics stays in them.
 	third.invoke(evse.CmdDisable, nil)
@@ -417,5 +416,41 @@ func TestEvseRestoresItsSession(t *testing.T) {
 		if err := k.RestoreAttributes(t.Context(), bad); err == nil {
 			t.Errorf("%v was taken", bad)
 		}
+	}
+}
+
+// TestEvseLeaves: what the commands allowed ends with the device's endpoint, in a fault
+// and for a command that reaches the closed server too: nobody would end it at its
+// instant. Back in the topology the charger is disabled until a command enables it.
+func TestEvseLeaves(t *testing.T) {
+	t.Parallel()
+	for name, before := range map[string]func(k *keptEvse){
+		"enabled": func(*keptEvse) {},
+		"faulted": func(k *keptEvse) { _ = k.SetFault(k.t.Context(), evse.FaultStateGroundFault) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			k := newKeptEvse(t, evseClock(), true)
+			k.serve()
+			k.enable(new(forever), new(forever))
+			before(k)
+			k.told, k.host.changes = nil, nil
+			_ = k.MatterClose(t.Context())
+			keptOf(k).Drop(t.Context())
+			_ = k.SetFault(t.Context(), evse.FaultStateNoError)
+			k.want("gone", evse.SupplyStateDisabled, 0, 0)
+			if !slices.Equal(k.told, []string{""}) || !slices.Contains(k.host.changes, energy.EvseStateChanged) {
+				t.Errorf("told the store %q and the host %v", k.told, k.host.changes)
+			}
+			k.enable(new(forever), nil)
+			k.want("after a late command", evse.SupplyStateDisabled, 0, 0)
+			if got := keptOf(k).Value(); got != "" {
+				t.Errorf("keeps %q", got)
+			}
+			k.serve()
+			k.want("back", evse.SupplyStateDisabled, 0, 0)
+			k.enable(new(forever), nil)
+			k.want("enabled anew", evse.SupplyStateChargingEnabled, 16000, 0)
+		})
 	}
 }

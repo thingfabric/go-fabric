@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 )
 
@@ -90,6 +91,9 @@ func (l loggedState) Precede(_ context.Context, n contract.KeptState) {
 	l.s.log.add(l.s.name + " " + string(l.kind) + " precedes " + n.(loggedState).s.name) //nolint:forcetypeassert // the only state here
 }
 
+func (l loggedState) Leave(context.Context) { l.s.log.add(l.s.name + " " + string(l.kind) + " leaves") }
+func (loggedState) Drop(context.Context)    {}
+
 func (l loggedState) HandOver(_ context.Context, successor contract.KeptStateSuccessor) {
 	l.s.mu.Lock()
 	if l.s.successors == nil {
@@ -102,9 +106,10 @@ func (l loggedState) HandOver(_ context.Context, successor contract.KeptStateSuc
 
 // TestKeptStateGoesToTheSuccessor: a replaced server tells the one of its place of
 // itself before the swap, and hands it each state after its close and before that one's
-// start; one of a kind the successor does not keep, and every one without a successor,
-// with another device there or with no stable key, goes to nobody. Who has the place is
-// told later as well, and Stop hands over nothing.
+// start. The place is the stable key's, whatever the number, and the number's where
+// neither has a key. A state of a kind the successor does not keep leaves with its
+// device, and so does every one without a successor. Who has the place is told later as
+// well, and Stop hands over nothing.
 func TestKeptStateGoesToTheSuccessor(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -117,10 +122,10 @@ func TestKeptStateGoesToTheSuccessor(t *testing.T) {
 		snap := newSwitchedSnapshotter(first)
 		b := newStartedBridgeWithSnapshotter(t, snap.snapshot)
 		log.take()
-		serve := func(key string, srv *keepingServer, want ...string) {
+		serve := func(number uint16, key string, srv *keepingServer, want ...string) {
 			t.Helper()
 			ep := &endpointpkg.Endpoint{
-				Version: snap.ep.Version, ID: 7, DeviceType: snap.ep.DeviceType,
+				Version: snap.ep.Version, ID: datatype.EndpointNumber(number), DeviceType: snap.ep.DeviceType,
 				Scope: snap.ep.Scope, Source: &serverSource{servers: []contract.ClusterServer{srv}},
 			}
 			if key != "" {
@@ -131,7 +136,7 @@ func TestKeptStateGoesToTheSuccessor(t *testing.T) {
 				t.Fatal(err)
 			}
 			if got := log.take(); !slices.Equal(got, want) {
-				t.Errorf("serving %s under %q calls %q, want %q", srv.name, key, got, want)
+				t.Errorf("serving %s as %d %q calls %q, want %q", srv.name, number, key, got, want)
 			}
 		}
 		later := func(s *keepingServer, want string) {
@@ -140,18 +145,24 @@ func TestKeptStateGoesToTheSuccessor(t *testing.T) {
 				t.Errorf("the place of %s is later said to have %s, want %s", s.name, got, want)
 			}
 		}
-		serve("evse", second, "first timed precedes second", "first lockout precedes second",
+		serve(7, "evse", second, "first timed precedes second", "first lockout precedes second",
 			"first close", "first timed to second", "first lockout to second", "second start")
-		serve("evse", second, "second start") // the same one: nothing changes hands
+		serve(7, "evse", second, "second start") // the same one: nothing changes hands
 		third := server("third", timed)
-		serve("evse", third, "second timed precedes third", "second close", "second timed to third", "third start", "second lockout to nobody")
+		serve(7, "evse", third, "second timed precedes third", "second close", "second timed to third", "third start", "second lockout leaves")
 		later(first, "third")
-		serve("another", server("fourth", timed), "third close", "fourth start", "third timed to nobody")
+		fourth := server("fourth", timed)
+		serve(8, "evse", fourth, "third timed precedes fourth", "third close", "third timed to fourth", "fourth start")
+		later(first, "fourth")
+		serve(8, "another", server("fifth", timed), "fourth close", "fifth start", "fourth timed leaves")
 		later(first, "nobody")
-		serve("", server("fifth", timed), "fourth close", "fifth start", "fourth timed to nobody")
-		serve("", server("sixth", timed), "fifth close", "sixth start", "fifth timed to nobody")
+		sixth := server("sixth", timed)
+		serve(8, "", sixth, "fifth close", "sixth start", "fifth timed leaves")
+		serve(8, "", server("seventh", timed), "sixth timed precedes seventh", "sixth close", "sixth timed to seventh", "seventh start")
+		serve(9, "", server("eighth", timed), "seventh close", "eighth start", "seventh timed leaves")
+		later(sixth, "nobody")
 		last := server("last", timed)
-		serve("evse", last, "sixth close", "last start", "sixth timed to nobody")
+		serve(9, "evse", last, "eighth close", "last start", "eighth timed leaves")
 		if err := b.Stop(t.Context()); err != nil {
 			t.Fatal(err)
 		}

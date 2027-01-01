@@ -389,7 +389,7 @@ func TestDEMHandOverToNobody(t *testing.T) {
 						host.set(nil)
 						host.take()
 						_ = left.MatterClose(t.Context())
-						(&place{}).hand(t.Context(), left, nil)
+						leave(t.Context(), left)
 						wantCalls(t, what, host, c.cancel)
 						continue
 					}
@@ -400,7 +400,7 @@ func TestDEMHandOverToNobody(t *testing.T) {
 							t.Errorf("%s: ESAState %v, keeps %q", what, n.EsaState(), keptOf(n).Value())
 						}
 					} else {
-						(&place{}).hand(t.Context(), srv, nil)
+						leave(t.Context(), srv)
 					}
 					wantCalls(t, what, host, c.cancel)
 					if got := keptOf(srv).Value(); got != "" {

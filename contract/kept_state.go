@@ -16,8 +16,9 @@ import "context"
 // states to the one that serves the same cluster of the same endpoint from then on
 // ([KeptState.HandOver]). The node stores the value of each while there is one
 // (docs/guides/persistence.md) and gives it to the server of a later start
-// ([KeptState.Restore]). Both know an endpoint by its stable key only: a number may be
-// another device's the next time.
+// ([KeptState.Restore]). Both know an endpoint by its stable key, whatever its number.
+// One without a key is known by its number while the bridge runs, and nothing of it is
+// stored: the number may be another device's the next time.
 //
 // A server that wraps another one forwards MatterKeptStates, or the states end with the
 // one it wraps.
@@ -66,25 +67,28 @@ type KeptState interface {
 	// started. A server that knows better, by a command it carried out, ignores it.
 	// What the error says is logged, and the state is none.
 	Restore(ctx context.Context, value string) error
-	// Precede tells the state of a server that is still served of the one about to
-	// take its place, for what must not wait until the swap. Most have nothing to do
-	// until HandOver.
+	// Precede tells the state of the one about to take its place, for what must not wait
+	// until the swap; the server may be served still, or have been taken out of the
+	// topology before. Most have nothing to do until HandOver.
 	Precede(ctx context.Context, next KeptState)
 	// HandOver gives the state of a closed server to the one in its place, and keeps
 	// nothing of it. successor answers at once and again later, for a command that
 	// outlasted the close: what such a command leaves goes the same way until the
-	// server is started again. With nobody there, because the device was removed or
-	// the node reset, the server ends what it can end, and drops the rest. A
-	// successor whose state is of another implementation gets the value as a start
-	// would ([KeptState.Restore]).
+	// server is started again. A successor whose state is of another implementation
+	// gets the value as a start would ([KeptState.Restore]).
 	HandOver(ctx context.Context, successor KeptStateSuccessor)
+	// Leave tells the state of a closed server that its device was taken out of the
+	// topology. A state that needs the server goes: it ends what it can end. One the
+	// device is to come back with stays.
+	Leave(ctx context.Context)
+	// Drop has a closed server keep nothing: the device was forgotten or the node reset.
+	// It is called after Leave, or without it.
+	Drop(ctx context.Context)
 }
 
 // KeptStateSuccessor is the state of the same kind of the server that has the place of
-// a closed one now, which may be that server again; nil for none. running is false once
+// a closed one now, which may be that server again; nil for none, once the device was
+// taken out of the topology meanwhile. running is false once
 // the bridge stopped: the one named will only go on at the next start. It is called
 // with no lock held.
 type KeptStateSuccessor func() (next KeptState, running bool)
-
-// NoKeptStateSuccessor is the [KeptStateSuccessor] of a place that is gone.
-func NoKeptStateSuccessor() (next KeptState, running bool) { return nil, false }

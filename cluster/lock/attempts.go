@@ -5,6 +5,8 @@ package lock
 
 import (
 	"context"
+	"fmt"
+	"log/slog"
 	"maps"
 	"slices"
 	"sync"
@@ -235,19 +237,32 @@ func (k keptLockout) Restore(ctx context.Context, value string) error {
 func (k keptLockout) Precede(ctx context.Context, next contract.KeptState) {
 	if n, ok := next.(keptLockout); ok {
 		n.s.shareAttempts(ctx, k.s.record())
-	} else if d := k.Value(); d != "" {
+		return
+	}
+	d := k.Value()
+	slog.DebugContext(ctx, "matter.doorlock.lockout_record_not_shared", slog.String("successor", fmt.Sprintf("%T", next)), slog.String("lockout", d))
+	if d != "" {
 		_ = next.Restore(ctx, d) // one that reads none has no use for it
 	}
 }
 
 // HandOver implements [contract.KeptState]. A server that shares the record already goes
-// on as it is. With nobody there the record is emptied.
+// on as it is.
 func (k keptLockout) HandOver(ctx context.Context, successor contract.KeptStateSuccessor) {
 	if next, _ := successor(); next != nil {
 		k.Precede(ctx, next)
-		return
 	}
-	k.s.shareAttempts(ctx, nil)
+}
+
+// Leave implements [contract.KeptState]: a lock that comes back is still locked out,
+// and has its count.
+func (keptLockout) Leave(context.Context) {}
+
+// Drop implements [contract.KeptState]: the server counts from zero in a record of its
+// own.
+func (k keptLockout) Drop(ctx context.Context) {
+	k.s.mu.Lock()
+	k.s.countInLocked(ctx, &attempts{clock: k.s.clock, changed: true})
 }
 
 // OnChange implements [contract.KeptState].
@@ -285,20 +300,24 @@ func (s *DoorLockServer) resumeLockout(ctx context.Context, duration time.Durati
 }
 
 // shareAttempts has the server count in the record of another one from now on, but for
-// a server with a running lockout of its own. Nil is an empty record: the device was
-// removed or the node reset.
-func (s *DoorLockServer) shareAttempts(ctx context.Context, record *attempts) {
-	other := record
-	if record == nil {
-		other = &attempts{clock: s.clock, changed: true}
-	}
+// a server with a running lockout of its own.
+func (s *DoorLockServer) shareAttempts(ctx context.Context, other *attempts) {
 	s.mu.Lock()
-	own := s.attempts
-	if other == own || record != nil && own.lockedOut() {
+	switch own := s.attempts; {
+	case other == own:
 		s.mu.Unlock()
-		return
+	case own.lockedOut():
+		s.mu.Unlock()
+		slog.DebugContext(ctx, "matter.doorlock.lockout_record_not_shared", slog.String("reason", "the server has a lockout of its own"))
+	default:
+		s.countInLocked(ctx, other)
 	}
-	own.stop(s)
+}
+
+// countInLocked has the server count in the record other from now on. The caller holds
+// mu, which is released.
+func (s *DoorLockServer) countInLocked(ctx context.Context, other *attempts) {
+	s.attempts.stop(s)
 	s.attempts = other
 	if s.follows {
 		other.start(s)

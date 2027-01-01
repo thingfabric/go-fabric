@@ -70,7 +70,7 @@ func (k Kept) Restore(ctx context.Context, value string) error {
 func (Kept) Precede(context.Context, contract.KeptState) {}
 
 // HandOver implements [contract.KeptState]: the successor ends the state when this
-// server would have. With nobody there the time is dropped.
+// server would have.
 func (k Kept) HandOver(ctx context.Context, successor contract.KeptStateSuccessor) {
 	give := func(ctx context.Context, state Taken) {
 		next, running := successor()
@@ -92,6 +92,13 @@ func (k Kept) HandOver(ctx context.Context, successor contract.KeptStateSuccesso
 		give(ctx, state)
 	}
 }
+
+// Leave implements [contract.KeptState]: the time is dropped, and so is one a command
+// that outlasted the close still sets.
+func (k Kept) Leave(ctx context.Context) { k.Take(ctx, func(context.Context, Taken) {}) }
+
+// Drop implements [contract.KeptState].
+func (k Kept) Drop(ctx context.Context) { k.Leave(ctx) }
 
 // FormatDuration is a kept duration as it is stored, empty for none.
 func FormatDuration(d time.Duration) string {
