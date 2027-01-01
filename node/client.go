@@ -183,7 +183,7 @@ func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 	// One resumption record per peer for both roles: the store's, which
 	// the CASE responder reads and writes (matter.js SessionManager.ts:271,
 	// :996-1008 at 2fc8945be). A node restarted resumes with a bound peer.
-	cs.resumption = handshake.NewStoreResumption(n.st)
+	cs.resumption = handshake.NewStoreResumption(n.caseIDs.currentRecords(n.st))
 	pctx := peer.Context{
 		Exchanges: cs.exchanges, Names: cs.names, Fabrics: n.clientFabric,
 		Resumption: cs.resumption, Logger: n.logger, Clock: n.cfg.Clock,
@@ -486,7 +486,8 @@ func invokingClientSession(ctx context.Context) *exchange.Session {
 // UpdateNOC replaced, and forgets their resumption records, so no session
 // or resumption made under the old NOC outlives it — it runs after the
 // identity moved (Node.fabricUpdated); the peers stay and connect again under the new
-// one. Mirrors matter.js FailsafeContext.ts:171-174 (replaceFabric →
+// one. A record the store does not remove here goes with the fabric's sweep, which
+// follows, and is not resumed from before. Mirrors matter.js FailsafeContext.ts:171-174 (replaceFabric →
 // SessionManager.deleteResumptionRecordsForFabric) with the fabric's
 // sessions, which every role registers with it (NodeSession.ts:170-173);
 // the sessions are closed by the command itself, all but the one its

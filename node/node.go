@@ -576,6 +576,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 	n.caseIDs.clock = n.cfg.Clock
 	n.caseIDs.resumptions = n.st
 	n.caseIDs.oweKeys = n.oweIdentityKeys
+	n.caseIDs.oweSweep = n.oweRecordSweep
 	// A KeySetWrite or KeySetRemove reloads the fabric's group state; the
 	// CASE identity follows key set 0 (matter.js Fabric.destinationIdsFor
 	// reads the fabric's KeySets, which GroupKeyManagementServer.keySetWrite
@@ -1293,6 +1294,14 @@ func (n *Node) goKeeper(fn func()) bool {
 	return n.keepers.Go(func() { n.contain("keeper", fn) }) == nil
 }
 
+// oweRecordSweep has the resumption records of fabricIndex removed once the store
+// takes it, which refused with err.
+func (n *Node) oweRecordSweep(fabricIndex datatype.FabricIndex, err error) {
+	n.saveLater(n.life, fmt.Sprintf("the removal of the resumption records of fabric %d", fabricIndex), err, func(ctx context.Context) error {
+		return n.caseIDs.sweepRecords(ctx, n.st, fabricIndex)
+	})
+}
+
 // fabricUpdated is OperationalCredentials' OnFabricUpdated
 // (main.go:365-385 at b4ea1f96^): UpdateNOC moves the CASE identity and the
 // operational record, and ends the fabric's other sessions, each told
@@ -1308,6 +1317,9 @@ func (n *Node) goKeeper(fn func()) bool {
 // (packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:373-374
 // at 2fc8945be).
 func (n *Node) fabricUpdated(ctx context.Context, fabricIndex datatype.FabricIndex) {
+	// Before the identity moves: no handshake under the new one resumes from a
+	// record of the old one, however long the store takes to remove it.
+	n.caseIDs.markRecords(fabricIndex)
 	oldCompressed, oldNode, hadOld := n.caseIDs.announceIdentity(fabricIndex)
 	loadErr := n.caseIDs.load(ctx, n.st, fabricIndex)
 	if loadErr != nil {
@@ -1331,11 +1343,12 @@ func (n *Node) fabricUpdated(ctx context.Context, fabricIndex datatype.FabricInd
 	// the sweep below takes every record and session made under the old
 	// one; the bridge's CloseFabricSessionsAfterUpdate is where a pending
 	// handshake of the fabric is aborted.
-	sweep := func(ctx context.Context) error { return n.caseIDs.sweepRecords(ctx, n.st, fabricIndex) }
-	if err := sweep(ctx); err != nil {
-		n.saveLater(ctx, fmt.Sprintf("the removal of the resumption records of fabric %d", fabricIndex), err, sweep)
-	}
 	n.closeClientFabricSessions(ctx, fabricIndex)
+	// After the client stack's handshakes ended, so that none of their records is
+	// left behind it, and also for a command whose context has ended.
+	if err := n.caseIDs.sweepRecords(context.WithoutCancel(ctx), n.st, fabricIndex); err != nil {
+		n.oweRecordSweep(fabricIndex, err)
+	}
 	// The groups manager holds the fabric's node id for the source node
 	// id of the group messages it sends and the local node id of those it
 	// receives; an UpdateNOC with another node id rewrote the fabric row

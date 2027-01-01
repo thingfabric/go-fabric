@@ -39,6 +39,8 @@ type busyFabrics struct {
 	// sweep and keys are the two other calls that fail: the removal of a fabric's
 	// resumption records and the read of its group key sets.
 	sweep, keys bool
+	// sweeping runs while the store removes a fabric's resumption records.
+	sweeping func()
 	// once has the store answer again after the first identity it refused.
 	once bool
 }
@@ -90,8 +92,11 @@ func (s *busyFabrics) setOther(sweep, keys bool) {
 
 func (s *busyFabrics) RemoveResumptionsByFabric(ctx context.Context, idx datatype.FabricIndex) error {
 	s.mu.Lock()
-	busy := s.sweep
+	busy, sweeping := s.sweep, s.sweeping
 	s.mu.Unlock()
+	if sweeping != nil {
+		sweeping()
+	}
 	if busy {
 		return errStoreBusy
 	}
@@ -323,15 +328,16 @@ func TestAnIdentityUnreadAtAddNOCIsReadAgain(t *testing.T) {
 	}
 }
 
-// TestRecordsOfAReplacedIdentityAreNotResumedFrom: a store that does not remove a
-// fabric's resumption records at an UpdateNOC keeps them from no session: they are
-// not resumed from, and go once the store answers again.
+// TestRecordsOfAReplacedIdentityAreNotResumedFrom: a resumption record a handshake
+// left beside an UpdateNOC is not resumed from, by a peer nor by the client stack,
+// neither while the store removes it nor when it refuses to, and goes once the store
+// answers again.
 func TestRecordsOfAReplacedIdentityAreNotResumedFrom(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	ports := commissionedStores(t, 1)
 	st := &busyFabrics{Port: ports.Credentials}
-	n, _, clk := startOnBusyStore(t, st, ports, nil)
+	n, _, clk := startOnBusyStore(t, st, ports, func(cfg *node.Config) { cfg.Client = &node.ClientConfig{Listen: "127.0.0.1:0"} })
 	if err := n.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -344,14 +350,24 @@ func TestRecordsOfAReplacedIdentityAreNotResumedFrom(t *testing.T) {
 		return rec.ResumptionID
 	}
 	former := record(1)
-	if !node.ResumesFrom(n, former) {
+	unused := func(when string) {
+		t.Helper()
+		if node.ResumesFrom(n, former) {
+			t.Errorf("%s: a peer resumes from the record of the replaced identity", when)
+		}
+		if node.ClientResumesFrom(n, 1, 7) {
+			t.Errorf("%s: the client stack resumes from the record of the replaced identity", when)
+		}
+	}
+	if !node.ResumesFrom(n, former) || !node.ClientResumesFrom(n, 1, 7) {
 		t.Fatal("the record is not resumed from before the update")
 	}
 	st.setOther(true, false)
+	st.mu.Lock()
+	st.sweeping = func() { unused("while the store removes it") }
+	st.mu.Unlock()
 	node.FabricUpdated(ctx, n, 1)
-	if node.ResumesFrom(n, former) {
-		t.Error("the record of the replaced identity is still resumed from")
-	}
+	unused("after the store refused")
 	st.setOther(false, false)
 	if !advanceUntil(clk, 10*time.Minute, func() bool {
 		_, err := ports.Credentials.GetResumptionByPeer(ctx, 1, 7)

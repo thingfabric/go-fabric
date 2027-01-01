@@ -134,14 +134,18 @@ type caseIdentities struct {
 	// moves counts the loads and the forgets, so a read that one of them
 	// overtook is not installed ([caseIdentities.loadMissing]).
 	moves uint64
-	// unswept are the fabrics whose resumption records an update could not remove
-	// ([caseIdentities.sweepRecords]), with the number of the last sweep that
-	// failed: none of their records is resumed from. sweeps counts them.
+	// unswept are the fabrics whose resumption records are to be removed, because an
+	// update replaced the identity they were made under, with the last mark
+	// ([caseIdentities.markRecords]): none of their records is resumed from. sweeps
+	// counts the marks.
 	unswept map[datatype.FabricIndex]uint64
 	sweeps  uint64
 	// oweKeys is told of a fabric whose identity is in force without its key set 0,
 	// because the store did not return it. Nil in tests that build no node.
 	oweKeys func(fabricIndex datatype.FabricIndex)
+	// oweSweep is told of a fabric whose record of a replaced identity the store did
+	// not remove. Nil in tests that build no node.
+	oweSweep func(fabricIndex datatype.FabricIndex, err error)
 	// resumptions is the store the handshakes' resumption records go to;
 	// [caseIdentities.persistAdmitted] removes one again that an update
 	// overtook. Nil keeps every record (tests that build no node).
@@ -549,29 +553,39 @@ func (t *recordTurn) end() {
 	}
 }
 
-// sweepRecords removes the resumption records of a fabric whose identity an update
-// replaced. Until the store takes that, none of them is resumed from.
-func (c *caseIdentities) sweepRecords(ctx context.Context, st store.Resumption, fabricIndex datatype.FabricIndex) error {
-	c.mu.RLock()
-	seen := c.unswept[fabricIndex]
-	c.mu.RUnlock()
-	err := st.RemoveResumptionsByFabric(ctx, fabricIndex)
+// markRecords has none of fabricIndex's stored resumption records resumed from, by
+// any of the node's handshakes, until a [caseIdentities.sweepRecords] that began
+// later has removed them. It returns the mark.
+func (c *caseIdentities) markRecords(fabricIndex datatype.FabricIndex) uint64 {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if err != nil {
-		if c.unswept == nil {
-			c.unswept = map[datatype.FabricIndex]uint64{}
-		}
-		c.sweeps++
-		c.unswept[fabricIndex] = c.sweeps
-	} else if c.unswept[fabricIndex] == seen { // else a later update's failed meanwhile
+	if c.unswept == nil {
+		c.unswept = map[datatype.FabricIndex]uint64{}
+	}
+	c.sweeps++
+	c.unswept[fabricIndex] = c.sweeps
+	return c.sweeps
+}
+
+// sweepRecords removes the resumption records of a fabric whose identity an update
+// replaced: the store's write of the update took those it found, and a handshake
+// that ended since may have left one. Until the store has removed them, none is
+// resumed from.
+func (c *caseIdentities) sweepRecords(ctx context.Context, st store.Resumption, fabricIndex datatype.FabricIndex) error {
+	mark := c.markRecords(fabricIndex)
+	if err := st.RemoveResumptionsByFabric(ctx, fabricIndex); err != nil {
+		return err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.unswept[fabricIndex] == mark { // else a later sweep has to see to it
 		delete(c.unswept, fabricIndex)
 	}
-	return err
+	return nil
 }
 
 // recordsStale reports whether fabricIndex's resumption records may be those of an
-// identity an update replaced ([caseIdentities.sweepRecords]).
+// identity an update replaced ([caseIdentities.markRecords]).
 func (c *caseIdentities) recordsStale(fabricIndex datatype.FabricIndex) bool {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
@@ -579,19 +593,56 @@ func (c *caseIdentities) recordsStale(fabricIndex datatype.FabricIndex) bool {
 	return stale
 }
 
+// currentRecords is st without the records that are not resumed from
+// ([caseIdentities.recordsStale]): what each of the node's handshakes looks its
+// record up in, the CASE responder's, the initiator's and the client stack's.
+func (c *caseIdentities) currentRecords(st store.Resumption) store.Resumption {
+	return currentRecords{Resumption: st, stale: c.recordsStale}
+}
+
+type currentRecords struct {
+	store.Resumption
+	stale func(fabricIndex datatype.FabricIndex) bool
+}
+
+func (r currentRecords) GetResumptionByID(ctx context.Context, resumptionID []byte) (store.ResumptionRecord, error) {
+	return r.current(r.Resumption.GetResumptionByID(ctx, resumptionID))
+}
+
+func (r currentRecords) GetResumptionByPeer(ctx context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (store.ResumptionRecord, error) {
+	return r.current(r.Resumption.GetResumptionByPeer(ctx, fabricIndex, peerNodeID))
+}
+
+// current is the store's answer, asked for the mark after the read: a record read
+// before an update is none once the update has begun.
+func (r currentRecords) current(rec store.ResumptionRecord, err error) (store.ResumptionRecord, error) {
+	if err == nil && r.stale(rec.FabricIndex) {
+		return store.ResumptionRecord{}, store.ErrResumptionNotFound
+	}
+	return rec, err
+}
+
 // dropIfReplaced removes rec from the store when its handshake's identity
 // (load gen of rec's fabric) is no longer admissible — only while the
-// peer's record is still rec: a later handshake's record stays.
+// peer's record is still rec: a later handshake's record stays. Where the store
+// does not do it, the fabric's records are marked and the sweep is owed again.
 func (c *caseIdentities) dropIfReplaced(ctx context.Context, gen uint64, rec store.ResumptionRecord) {
 	if c.resumptions == nil || c.admissible(rec.FabricIndex, gen) == nil {
 		return
 	}
 	cur, err := c.resumptions.GetResumptionByPeer(ctx, rec.FabricIndex, rec.PeerNodeID)
-	if err != nil || !bytes.Equal(cur.ResumptionID, rec.ResumptionID) {
+	if errors.Is(err, store.ErrResumptionNotFound) || err == nil && !bytes.Equal(cur.ResumptionID, rec.ResumptionID) {
 		return
 	}
-	if _, err := c.resumptions.RemoveResumption(ctx, rec.FabricIndex, rec.PeerNodeID); err != nil {
+	if err == nil {
+		_, err = c.resumptions.RemoveResumption(ctx, rec.FabricIndex, rec.PeerNodeID)
+	}
+	if err != nil {
+		c.markRecords(rec.FabricIndex)
 		c.logger.WarnContext(ctx, "case.resumption.remove_failed", slog.Int("fabric_index", int(rec.FabricIndex)), slog.Any("err", err))
+		if c.oweSweep != nil {
+			c.oweSweep(rec.FabricIndex, err)
+		}
 	}
 }
 
@@ -918,7 +969,7 @@ func wireSecurity(
 	// is attached at Start (Node.attachOperationalResolver): its DNS-SD
 	// cache is a socket, and New opens none of its own.
 	br.AttachSubscriptionStore(st)
-	br.AttachCaseInitiatorProvider(caseInitiatorProvider(st, sessions, ids, logger, events.opened))
+	br.AttachCaseInitiatorProvider(caseInitiatorProvider(ids.currentRecords(st), sessions, ids, logger, events.opened))
 
 	if err := errors.Join(attachErrs...); err != nil {
 		return nil, fmt.Errorf("node: security ports: %w", err)
@@ -983,7 +1034,7 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 			// as without a record (BD-Matter-ResumptionLookupError).
 			logger.WarnContext(ctx, "case.resumption.lookup_failed", slog.String("role", "initiator"), slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", rerr))
 		}
-		if rerr == nil && !ids.recordsStale(fabricIndex) {
+		if rerr == nil {
 			resumption = sigmaResumption(rec)
 			recordParams = &rec.SessionParameters
 		}
@@ -1621,15 +1672,13 @@ type resumptionLookup struct {
 	ctx     context.Context //nolint:containedctx // the node's lifetime values, held by the per-exchange responder
 	records store.Resumption
 	claims  *resumeClaims
-	// stale reports a fabric whose records are not resumed from.
-	stale func(fabricIndex datatype.FabricIndex) bool
 	// logger receives a lookup the store could not answer.
 	logger *slog.Logger
 }
 
 // lookup is the responder's view of the stored resumption records.
 func (c *caseIdentities) lookup(ctx context.Context) resumptionLookup {
-	return resumptionLookup{ctx: ctx, records: c.resumptions, claims: &c.claims, stale: c.recordsStale, logger: c.logger}
+	return resumptionLookup{ctx: ctx, records: c.currentRecords(c.resumptions), claims: &c.claims, logger: c.logger}
 }
 
 // ClaimResumptionID implements [sigma.ResumptionStore]: the
@@ -1689,9 +1738,6 @@ func (l resumptionLookup) GetByID(resumptionID []byte) (*sigma.ResumptionRecord,
 			l.logger.Warn("case.resumption.lookup_failed", slog.String("role", "responder"), slog.Any("err", err))
 		}
 		return nil, err
-	}
-	if l.stale(rec.FabricIndex) {
-		return nil, store.ErrResumptionNotFound
 	}
 	return sigmaResumption(rec), nil
 }

@@ -247,3 +247,53 @@ func (s *refusingResumptions) UpsertResumption(ctx context.Context, rec store.Re
 	}
 	return s.Resumption.UpsertResumption(ctx, rec)
 }
+
+// keepingStore is a store that does not remove a peer's resumption record.
+type keepingStore struct {
+	store.Resumption
+	refused error
+}
+
+func (s keepingStore) RemoveResumption(context.Context, datatype.FabricIndex, datatype.NodeID) (bool, error) {
+	return false, s.refused
+}
+
+// TestARecordTheStoreKeepsIsNotResumedFrom: a record stored after the update's
+// removal, under the identity it replaced, is taken back; where the store refuses
+// that, none of the fabric's records is resumed from and their removal is owed.
+func TestARecordTheStoreKeepsIsNotResumedFrom(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	fx := newCaseFabricFixture(t)
+	st := fabricStore(t, fx)
+	kept := keepingStore{st, errors.New("database is locked")}
+	fx.ids.resumptions = kept
+	var owed error
+	fx.ids.oweSweep = func(_ datatype.FabricIndex, err error) { owed = err }
+	f, _ := fx.ids.forFabric(1)
+	replaced := f.gen
+	fx.updateWithRecords(t, st, operational.NewManager())
+	rec := store.ResumptionRecord{FabricIndex: 1, PeerNodeID: fx.peer.NodeID, ResumptionID: bytes.Repeat([]byte{1}, 16), SharedSecret: bytes.Repeat([]byte{3}, 32)}
+	if err := fx.ids.persistAdmitted(ctx, replaced, nil, rec); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.GetResumptionByPeer(ctx, 1, fx.peer.NodeID); err != nil {
+		t.Fatalf("the store does not hold the record: %v", err)
+	}
+	if !errors.Is(owed, kept.refused) {
+		t.Errorf("owed for %v, want the store's refusal", owed)
+	}
+	current := fx.ids.currentRecords(st)
+	if _, err := current.GetResumptionByPeer(ctx, 1, fx.peer.NodeID); !errors.Is(err, store.ErrResumptionNotFound) {
+		t.Errorf("the record by its peer: %v, want none", err)
+	}
+	if _, err := current.GetResumptionByID(ctx, rec.ResumptionID); !errors.Is(err, store.ErrResumptionNotFound) {
+		t.Errorf("the record by its id: %v, want none", err)
+	}
+	if err := fx.ids.sweepRecords(ctx, st, 1); err != nil {
+		t.Fatal(err)
+	}
+	if fx.ids.recordsStale(1) {
+		t.Error("the fabric's records stay unused after their removal")
+	}
+}

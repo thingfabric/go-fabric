@@ -10,6 +10,7 @@ import (
 
 	jointfabricadministrator "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
 
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
@@ -242,6 +243,13 @@ func ResumesFrom(n *Node, id []byte) bool {
 	l := n.caseIDs.lookup(context.Background())
 	rec, err := l.GetByID(id)
 	return err == nil && rec != nil
+}
+
+// ClientResumesFrom reports whether n's client stack resumes its session with the
+// peer.
+func ClientResumesFrom(n *Node, fabricIndex datatype.FabricIndex, peer datatype.NodeID) bool {
+	_, ok, err := n.client.resumption.FindResumptionRecord(context.Background(), exchange.PeerAddress{FabricIndex: fabricIndex, NodeID: peer})
+	return ok && err == nil
 }
 
 // DestinationKeys counts the keys a Sigma1 may address fabricIndex under.
