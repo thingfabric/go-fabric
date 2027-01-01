@@ -86,7 +86,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/cluster/switch", min: 97},
 	{pkg: "thingfabric.dev/go-fabric/cluster/thermo", min: 95},
 	{pkg: "thingfabric.dev/go-fabric/cluster/camera", min: 90},
-	{pkg: "thingfabric.dev/go-fabric/cluster/tls", min: 88},
+	{pkg: "thingfabric.dev/go-fabric/cluster/tls", min: 90},
 	{pkg: "thingfabric.dev/go-fabric/cluster/sensing", min: 93},
 	{pkg: "thingfabric.dev/go-fabric/cluster/jointfabric", min: 93},
 	{
@@ -165,7 +165,7 @@ var floors = []packageFloor{
 		min: 93,
 		why: "measures 93.9-94.0 from run to run: timing-dependent branches of the invoke batcher and the abandon path's status send, so the floor sits one point under the measurement",
 	},
-	{pkg: "thingfabric.dev/go-fabric/client/handshake", min: 89},
+	{pkg: "thingfabric.dev/go-fabric/client/handshake", min: 91},
 	{
 		pkg: "thingfabric.dev/go-fabric/client/peer",
 		min: 91,
@@ -350,7 +350,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/mdns", min: 95},
 	{
 		pkg: "thingfabric.dev/go-fabric/node",
-		min: 88,
+		min: 90,
 		why: "the end-to-end tests commission the node over UDP with bridgetest.Commissioner (PASE, AddNOC, CASE, re-establishment after a restart, RemoveFabric); the enhanced commissioning window, UpdateNOC's fabric hook, CASE resumption and the OTA applier have no test in the package. The floor leaves the timing-dependent paths a point",
 	},
 	{pkg: "thingfabric.dev/go-fabric/node/metrics/expvar", min: 100},
@@ -376,7 +376,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/script/errprefix", min: 0, unmeasurable: true, why: "test only, no statements to cover: the guard is the test"},
 	{pkg: "thingfabric.dev/go-fabric/script/fabricscopecheck", min: 0, unmeasurable: true, why: "doc and test only, no statements to cover: the guard is the test"},
 	{pkg: "thingfabric.dev/go-fabric/script/fixtures", min: 84, why: "the merge row by row, and run against a repository and artefacts built in the test; main (flags, the exit) and the errors of the file system are exercised by make chiptool-fixtures-apply"},
-	{pkg: "thingfabric.dev/go-fabric/script/headercheck", min: 85, why: "the measurement, the record, the lists and the rewriting run against a fixture module and clones built in the test; main (flags, the exit) and the errors of git are exercised by make header-check"},
+	{pkg: "thingfabric.dev/go-fabric/script/headercheck", min: 87, why: "the measurement, the record, the lists and the rewriting run against a fixture module and clones built in the test; main (flags, the exit) and the errors of git are exercised by make header-check"},
 	{pkg: "thingfabric.dev/go-fabric/script/headercheck/fileheader", min: 82, why: "the rules are tested case by case; the check of the whole tree runs in the root package's TestLicenseHeaderOnEveryGoFile, which this package's coverage does not see"},
 	{pkg: "thingfabric.dev/go-fabric/script/headercheck/structure", min: 87, why: "the readers and both measures are tested on small sources; Render, which writes the plants, runs from the tests of the command"},
 	{pkg: "thingfabric.dev/go-fabric/script/slogkeys", min: 0, unmeasurable: true, why: "test only, no statements to cover: the guard is the test"},
