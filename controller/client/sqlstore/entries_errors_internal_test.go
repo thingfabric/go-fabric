@@ -6,6 +6,7 @@ package sqlstore
 import (
 	"bytes"
 	"errors"
+	"strings"
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -247,5 +248,65 @@ func TestSealedEntryRefusals(t *testing.T) {
 	exec(t, corrupt, `UPDATE matter_client_entries SET value = x'00' WHERE entry = 'onboarding.code'`)
 	if err := Reseal(ctx, corrupt, k1, k2); !errors.Is(err, store.ErrUnseal) {
 		t.Errorf("Reseal over an entry that does not open = %v, want store.ErrUnseal", err)
+	}
+}
+
+// TestAWriteTheDatabaseRefusesChangesNothing: a write of several rows of which the
+// database refuses a later one leaves the node as it was, a clear entry, a secret and
+// the image alike.
+func TestAWriteTheDatabaseRefusesChangesNothing(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	record := store.Setting("record")
+	type fields = map[store.SettingKey]map[uint32][]byte
+	for name, tc := range map[string]struct {
+		refuse string
+		write  func(s *Store) error
+	}{
+		"a field": {
+			`INSERT ON matter_client_entries WHEN NEW.entry = 'record' AND NEW.field = 2`,
+			func(s *Store) error { return s.SaveEntries(ctx, "n", fields{record: {1: {8}, 2: {9}}}) },
+		},
+		"the removal of a field": {
+			`DELETE ON matter_client_entries`,
+			func(s *Store) error { return s.SaveEntries(ctx, "n", fields{record: {0: {8}, 1: nil}}) },
+		},
+		"a sealed field": {
+			`INSERT ON matter_client_entries WHEN NEW.sealed = 1 AND NEW.field = 2`,
+			func(s *Store) error { return s.SaveEntries(ctx, "n", fields{codeEntry: {0: {8}, 2: {9}}}) },
+		},
+		"the version of the image": {
+			`INSERT ON matter_client_versions`,
+			func(s *Store) error {
+				return s.Save(ctx, "n", 1, 6, map[datatype.AttributeID][]byte{0: {8}}, nil)
+			},
+		},
+		"the node's removal": {
+			`DELETE ON matter_client_entries`,
+			func(s *Store) error { return s.EraseNode(ctx, "n") },
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			db, _ := internalDB(t)
+			s, err := NewSealed(ctx, db, internalSealer(t, 1))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := s.SaveEntries(ctx, "n", fields{record: {0: {1}, 1: {2}}, codeEntry: {0: {3}}}); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.Save(ctx, "n", 1, 6, map[datatype.AttributeID][]byte{0: {4}}, nil); err != nil {
+				t.Fatal(err)
+			}
+			before := dumpTables(t, db)
+			exec(t, db, `CREATE TRIGGER refuse BEFORE `+tc.refuse+` BEGIN SELECT RAISE(ABORT, 'refused'); END`)
+			if err := tc.write(s); err == nil || !strings.Contains(err.Error(), "refused") {
+				t.Errorf("the write = %v, want the database's refusal", err)
+			}
+			if after := dumpTables(t, db); after != before {
+				t.Errorf("the registry after the refusal:\n%s\nwant\n%s", after, before)
+			}
+		})
 	}
 }

@@ -137,3 +137,42 @@ func TestCommitSyncsTheDirectoryLast(t *testing.T) {
 		}
 	}
 }
+
+// TestAWriteWithoutItsDirectoryFails: the directory is the caller's to make.
+func TestAWriteWithoutItsDirectoryFails(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join(t.TempDir(), "missing")
+	if err := WriteFile(filepath.Join(dir, "image"), []byte("new")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("WriteFile = %v, want that there is no such directory", err)
+	}
+	if _, err := os.Stat(dir); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the directory was made: %v", err)
+	}
+}
+
+// TestAFailedWriteKeepsTheContent: a file that does not take the content, or cannot
+// be synced, leaves the former one in its place and nothing beside it.
+func TestAFailedWriteKeepsTheContent(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "image")
+	put(t, path, "old")
+	f, err := Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.f.Close(); err != nil { // neither a write nor a sync succeeds now
+		t.Fatal(err)
+	}
+	if _, err := f.Write([]byte("new")); err == nil {
+		t.Error("a write to a closed file succeeded")
+	}
+	if err := f.Commit(); err == nil {
+		t.Error("Commit succeeded without the sync")
+	}
+	if got, err := os.ReadFile(path); err != nil || string(got) != "old" {
+		t.Errorf("%q, %v; want the former content", got, err)
+	}
+	if got := names(t, filepath.Dir(path)); !slices.Equal(got, []string{"image"}) {
+		t.Errorf("%v, want the file alone", got)
+	}
+}

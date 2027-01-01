@@ -374,3 +374,42 @@ func TestNewRefusesToDeleteUnmovedSealedValues(t *testing.T) {
 		t.Errorf("values left after EraseNode = %d, %v; want 0", left, err)
 	}
 }
+
+// TestAnUpgradeTheDatabaseRefusesChangesNothing: the steps due are written together,
+// so that one the database does not take leaves the registry as the release before
+// wrote it, and the next open that is let does all of them.
+func TestAnUpgradeTheDatabaseRefusesChangesNothing(t *testing.T) {
+	t.Parallel()
+	for name, on := range map[string]string{
+		"an entry of the older node":  "INSERT ON matter_client_entries",
+		"its row in the image":        "DELETE ON matter_client_values",
+		"the version beside that row": "DELETE ON matter_client_versions",
+		"the stamp":                   "INSERT ON matter_client_metadata",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ctx := t.Context()
+			db, _ := internalDB(t)
+			version := datatype.DataVersion(1)
+			if err := New(db).Save(ctx, "paired", 0, v3RecordCluster, map[datatype.AttributeID][]byte{0: []byte("address")}, &version); err != nil {
+				t.Fatal(err)
+			}
+			exec(t, db, `DELETE FROM matter_client_metadata WHERE key = '`+metadataKeySchemaVersion+`'`)
+			before := dumpTables(t, db)
+			exec(t, db, `CREATE TRIGGER refuse BEFORE `+on+` BEGIN SELECT RAISE(ABORT, 'refused'); END`)
+			if err := Upgrade(ctx, db, nil); err == nil || !strings.Contains(err.Error(), "refused") {
+				t.Errorf("Upgrade = %v, want the database's refusal", err)
+			}
+			if after := dumpTables(t, db); after != before {
+				t.Errorf("the registry after the refusal:\n%s\nwant\n%s", after, before)
+			}
+			exec(t, db, `DROP TRIGGER refuse`)
+			if err := Upgrade(ctx, db, nil); err != nil {
+				t.Fatal(err)
+			}
+			if e, err := New(db).LoadEntry(ctx, "paired", store.Setting("record")); err != nil || string(e[0]) != "address" {
+				t.Errorf("the node's entry after the upgrade: %q, %v", e[0], err)
+			}
+		})
+	}
+}

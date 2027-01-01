@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
+	"thingfabric.dev/go-fabric/internal/outbox"
 )
 
 const (
@@ -275,4 +276,51 @@ func TestWhatAWriteWithholdsStaysApart(t *testing.T) {
 	j.is(t, "in the write")
 	tx.Close()
 	j.is(t, "after it", change(byHost, 1), change(byHost, 1), change(byCommand, 1))
+}
+
+// TestALateListenerLosesNoValue: changes beyond what waits for a listener that does
+// not return become one, from the first value to the last, of no origin when theirs
+// differ, and with the attributes that were told without a value. The listener beside
+// it hears each.
+func TestALateListenerLosesNoValue(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		var c changetx.Changes
+		var l sync.Mutex
+		letGo := make(chan struct{})
+		var late []contract.Change
+		changetx.Listen(&c, changetx.ChangeView, func(_ context.Context, ch contract.Change) {
+			<-letGo
+			late = append(late, ch)
+		})
+		heard := 0
+		changetx.Listen(&c, changetx.ChangeView, func(context.Context, contract.Change) { heard++ })
+		store := func(o contract.Origin, before, now int) {
+			st := changetx.Lock(&c, &l)
+			st.ChangedValues(t.Context(), o, []contract.AttributeValue{from(1, before, now)})
+			st.Unlock()
+		}
+		const all = 1 + outbox.LaneBound + 1
+		for i := range all {
+			store(byHost, i, i+1)
+		}
+		store(byCommand, all, all+1)
+		changetx.Tell(t.Context(), &c, byCommand, changetx.ChangeView, []datatype.AttributeID{2})
+		if heard != all+2 {
+			t.Errorf("the other listener heard %d changes, want %d", heard, all+2)
+		}
+		close(letGo)
+		synctest.Wait()
+		if len(late) != 1+outbox.LaneBound {
+			t.Fatalf("the late listener heard %d changes, want %d", len(late), 1+outbox.LaneBound)
+		}
+		last := late[outbox.LaneBound]
+		want := contract.Change{
+			Attributes: []datatype.AttributeID{1, 2}, Origin: contract.OriginUnknown,
+			Values: []contract.AttributeValue{from(1, outbox.LaneBound, all+1)},
+		}
+		if !reflect.DeepEqual(last, want) {
+			t.Errorf("the last is %+v, want %+v", last, want)
+		}
+	})
 }

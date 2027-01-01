@@ -173,3 +173,30 @@ func TestCloseAgainWaitsForWhatACloseLeft(t *testing.T) {
 		t.Errorf("the Close after the work returned = %v", err)
 	}
 }
+
+// endingWith is a context that is over, whose end is seen only once the counted work
+// has ended too.
+type endingWith struct {
+	context.Context //nolint:containedctx // the context under test
+	work            *serverlife.Count
+}
+
+func (c endingWith) Done() <-chan struct{} {
+	c.work.Done()
+	return c.Context.Done()
+}
+
+// TestWorkThatEndsWithTheContextIsNoFailure: when both are over at once, Wait says
+// that the work is, in every round and not in every second one.
+func TestWorkThatEndsWithTheContextIsNoFailure(t *testing.T) {
+	t.Parallel()
+	over, cancel := context.WithCancel(t.Context())
+	cancel()
+	for range 100 {
+		var c serverlife.Count
+		c.Add()
+		if err := c.Wait(endingWith{over, &c}); err != nil {
+			t.Fatalf("Wait = %v, want nil: nothing runs any more", err)
+		}
+	}
+}

@@ -60,3 +60,22 @@ func TestTemplateReportsARefusedSchema(t *testing.T) {
 		t.Errorf("Create: %v", err)
 	}
 }
+
+// TestNewAppliesAStoresSchema: a schema whose upgrade takes a logger makes a template
+// as one without does.
+func TestNewAppliesAStoresSchema(t *testing.T) {
+	t.Parallel()
+	tpl := storeimage.NewTemplate(storeimage.New(store.Apply))
+	path := filepath.Join(t.TempDir(), "x.db")
+	if err := tpl.Create(path); err != nil {
+		t.Fatal(err)
+	}
+	db, err := store.OpenSQLite(path, "journal_mode(WAL)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	if _, ok, err := store.New(db).GetSetting(t.Context(), store.Setting("k")); ok || err != nil {
+		t.Errorf("a setting of the new store: %v, %v; want none", ok, err)
+	}
+}

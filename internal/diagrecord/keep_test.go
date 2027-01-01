@@ -240,6 +240,21 @@ func TestReportKeeperOnReport(t *testing.T) {
 type refusingSettings struct {
 	store.Settings
 	writes, deletes bool
+	unread          store.SettingKey
+}
+
+func (s *refusingSettings) GetSetting(ctx context.Context, key store.SettingKey) (value string, ok bool, err error) {
+	if key == s.unread {
+		return "", false, errRefused
+	}
+	return s.Settings.GetSetting(ctx, key)
+}
+
+func (s *refusingSettings) DeleteSettingsWithPrefix(ctx context.Context, prefix string) error {
+	if s.deletes {
+		return errRefused
+	}
+	return s.Settings.DeleteSettingsWithPrefix(ctx, prefix)
 }
 
 var errRefused = errors.New("store full")
@@ -301,5 +316,42 @@ func TestReportKeeperAfterARefusedSave(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestReportKeeperLoadsPastAStoreThatFails: a row that cannot be read costs its report
+// alone, an index that cannot be read is the caller's to know, and reports nothing
+// names that cannot be deleted do not stop the role.
+func TestReportKeeperLoadsPastAStoreThatFails(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	inner := keeperStore(t)
+	st := &refusingSettings{Settings: inner}
+	keeper := func() *Keeper {
+		return NewKeeper(st, nil, "role.diagreport.", "matter.role.diagreport")
+	}
+	k := keeper()
+	for i := range 2 {
+		k.Add(ctx, keptReport(i))
+	}
+	st.unread = k.ReportKey(keptReport(0).ID)
+	again := keeper()
+	if err := again.Load(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if s := again.Summaries(""); len(s) != 1 || s[0].ID != keptReport(1).ID {
+		t.Errorf("loaded %+v, want the report that reads", s)
+	}
+	st.unread = k.IndexKey()
+	if err := keeper().Load(ctx); !errors.Is(err, errRefused) {
+		t.Errorf("Load without the index = %v, want the store's error", err)
+	}
+	st.unread, st.deletes = nil, true
+	if err := inner.SetSetting(ctx, k.IndexKey(), "["); err != nil {
+		t.Fatal(err)
+	}
+	damaged := keeper()
+	if err := damaged.Load(ctx); err != nil || len(damaged.Summaries("")) != 0 {
+		t.Errorf("Load of a damaged index = %v, %+v; want no report", err, damaged.Summaries(""))
 	}
 }

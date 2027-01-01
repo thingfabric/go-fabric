@@ -358,3 +358,55 @@ func TestSendMulticastOnNamedInterfaces(t *testing.T) {
 		t.Errorf("received on %v, want once each on %d and %d", got, usable[0].Index, usable[2].Index)
 	}
 }
+
+// TestMulticastNeedsAKernelSocket: a socket that is neither the system's nor has a
+// multicast model of its own refuses the membership and the send, and has nothing to
+// rejoin.
+func TestMulticastNeedsAKernelSocket(t *testing.T) {
+	t.Parallel()
+	l := NewFromConn(newScriptedConn())
+	defer func() { _ = l.Close() }()
+	group := net.ParseIP("ff35:40:fd00::f:ab00:101")
+	l.RejoinGroups()
+	for name, err := range map[string]error{
+		"JoinGroup": l.JoinGroup(group), "LeaveGroup": l.LeaveGroup(group), "SendMulticast": l.SendMulticast(group, MatterPort, []byte{1}),
+	} {
+		if !errors.Is(err, ErrNoMulticastInterface) {
+			t.Errorf("%s = %v, want ErrNoMulticastInterface", name, err)
+		}
+	}
+}
+
+// TestRejoinGroupsFollowsTheListenersInterfaces: interfaces that cannot be listed
+// change nothing; of the listed ones only those the listener is held to count, and the
+// group stays on record for the next call where none of them is there.
+func TestRejoinGroupsFollowsTheListenersInterfaces(t *testing.T) { //nolint:paralleltest // replaces multicastInterfaces
+	l, err := New(Config{LocalAddr: "[::]:0"})
+	if err != nil {
+		t.Skipf("no IPv6 socket here: %v", err)
+	}
+	defer func() { _ = l.Close() }()
+	group := net.ParseIP("ff35:40:fd00::f:ab00:101")
+	if err := l.JoinGroup(group); err != nil {
+		t.Skipf("host has no interface that joins IPv6 multicast: %v", err)
+	}
+	saved := multicastInterfaces
+	defer func() { multicastInterfaces = saved }()
+	multicastInterfaces = func() []net.Interface { return nil }
+	l.RejoinGroups()
+	if err := l.LeaveGroup(group); err != nil {
+		t.Fatalf("the membership went with a list that failed: %v", err)
+	}
+	if err := l.JoinGroup(group); !errors.Is(err, ErrNoMulticastInterface) {
+		t.Fatalf("JoinGroup = %v, want ErrNoMulticastInterface", err)
+	}
+	multicastInterfaces = saved
+	if err := l.JoinGroup(group); err != nil {
+		t.Fatal(err)
+	}
+	l.interfaces = &[]string{"none of this host"}
+	l.RejoinGroups()
+	if on, kept := l.joins.on[groupKey(group)]; !kept || len(on) != 0 {
+		t.Errorf("the group is joined on %v (on record: %v); want it on record and joined nowhere", on, kept)
+	}
+}
