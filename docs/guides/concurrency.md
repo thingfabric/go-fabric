@@ -73,6 +73,12 @@ overtake the message that finished an earlier one: the BlockAckEof that
 completes an OTA download is handled before the ApplyUpdateRequest sent
 after it.
 
+The order ends where a handler does not come back. A command or a write that
+has run for 5 seconds loses its turn: the session's next message, or the next
+group message, is handled beside it, the reports of what its cluster changes
+go out again, and it no longer counts against the datagrams the node handles
+at once. A part of a chunked write that another part follows keeps its turn.
+
 **Unsecured messages of one initiator are handled in arrival order too.**
 The PASE and CASE handshakes run on session id 0; the listener keys them by
 the node id of the handshake's initiator (the destination node id of a
@@ -126,12 +132,24 @@ work to the host's own goroutine and answers.
 **Cluster servers** (`MatterRead`, `MatterWrite`, `MatterInvoke`). No
 dispatcher lock is held while a server is called. A call runs on its
 session's turn, so a slow `MatterInvoke` delays that session's next
-message, and other sessions go on. While it runs, the ACK pump sends a
+message, for 5 seconds at most, and other sessions go on. Past that the
+call is overdue: the node logs `matter.endpoint.call.overdue` at Warn with the
+`endpoint`, the `cluster` and the `command` or `attribute`, and lets it run on,
+since what it does at the host cannot be taken back. When it returns,
+its answer is sent, its change is reported, and
+`matter.endpoint.call.returned` says how long it took. With 8 overdue calls of
+one server a further command or write of that server is answered BUSY and does
+not reach it. While a call runs, the ACK pump sends a
 standalone acknowledgement for the request once the standalone-ACK delay
 (200 ms) has passed, so the controller does not retransmit. Reads also run on the
 subscription engine's report goroutines, at the same time as commands on
 other sessions. A server must therefore be safe for concurrent use. The
-`ctx` passed to the server ends when the bridge stops.
+`ctx` passed to the server ends when the bridge stops, and the one of a
+controller's command or write 5 minutes after it began, returned or not. Pass it
+on to what may block, so that a host port that hears nothing gives up; work
+that may take longer than that runs under a context of its own, or under
+`context.WithoutCancel(ctx)`. A read has no bound of its own: answer it from
+what the server holds.
 
 **OnOff's `Sink`** runs with no lock held that `Server.Set` or a read
 takes. It may confirm through `Set`, from its own goroutine or another.
@@ -271,7 +289,7 @@ network belongs in a goroutine of its own: its query leaves only after the
 callback returned. A `log/slog` handler is no callback: it may run with
 the lock held and must not call the cache.
 
-*Source: `endpoint/dispatcher.go` (`TopologyDispatcher.Read`, `Write`, `Invoke`), `endpoint/settle_changes.go` (`settleGrace`, `settleBound`), `internal/sessionturn/sessionturn.go` (`Leave`, `Keep`), `bridge/receive.go`, `bridge/ackpump.go` (`owedInboundAck`, `refreshAckCounter`), `transport/mrp/ack.go` (`DefaultStandaloneAckDelay`), `im/subscription/engine.go` (`Manager.tick`), `cluster/onoff/server.go` (`Sink`, `Server.Set`), `internal/opqueue/opqueue.go` (`Queue`, the order of an endpoint's queues), `node/observers.go` (`Observers`), `cluster/core/operational_credentials.go` (`OnFabricRemoved`), `cluster/core/general_commissioning.go` (`OnCommissioningComplete`), `bridge/commissioning_window.go` (`OnTransition`), `node/surface_stability.go` (`deliverSurfaceChanges`), `device/lifecycle.go` (`OnChanged`, `OnChangedAsync`), `device/queue.go`, `client/interaction/handler.go` (`Subscriptions.handleReport`), `client/interaction/subscribe.go` (`SubscribeRequest.Updated`), `examples/reference-controller/cli/interact.go` (`cmdSubscribe`), `client/discovery/names.go` (`Names`, `receive`, `Close`), `client/discovery/turn.go` (`turn`), `internal/outbox/outbox.go` (`Queue`).*
+*Source: `endpoint/dispatcher.go` (`TopologyDispatcher.Read`, `Write`, `Invoke`), `endpoint/settle_changes.go` (`settleGrace`, `settleBound`), `endpoint/overdue_call.go` (`callTurn`, `callLimit`, `maxOverdueCalls`), `internal/sessionturn/sessionturn.go` (`Leave`, `Keep`, `Overdue`), `bridge/receive.go`, `bridge/ackpump.go` (`owedInboundAck`, `refreshAckCounter`), `transport/mrp/ack.go` (`DefaultStandaloneAckDelay`), `im/subscription/engine.go` (`Manager.tick`), `cluster/onoff/server.go` (`Sink`, `Server.Set`), `internal/opqueue/opqueue.go` (`Queue`, the order of an endpoint's queues), `node/observers.go` (`Observers`), `cluster/core/operational_credentials.go` (`OnFabricRemoved`), `cluster/core/general_commissioning.go` (`OnCommissioningComplete`), `bridge/commissioning_window.go` (`OnTransition`), `node/surface_stability.go` (`deliverSurfaceChanges`), `device/lifecycle.go` (`OnChanged`, `OnChangedAsync`), `device/queue.go`, `client/interaction/handler.go` (`Subscriptions.handleReport`), `client/interaction/subscribe.go` (`SubscribeRequest.Updated`), `examples/reference-controller/cli/interact.go` (`cmdSubscribe`), `client/discovery/names.go` (`Names`, `receive`, `Close`), `client/discovery/turn.go` (`turn`), `internal/outbox/outbox.go` (`Queue`).*
 
 ## Changing the topology
 

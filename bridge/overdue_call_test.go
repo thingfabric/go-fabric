@@ -34,6 +34,16 @@ type stuckServer struct {
 }
 
 func (s *stuckServer) MatterInvoke(ctx context.Context, _ datatype.CommandID, _ any) (any, error) {
+	s.stay(ctx)
+	return nil, nil
+}
+
+func (s *stuckServer) MatterWrite(ctx context.Context, id datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	s.stay(ctx)
+	return []datatype.AttributeID{id}, nil
+}
+
+func (s *stuckServer) stay(ctx context.Context) {
 	s.calls.Lock()
 	s.calls.n++
 	s.calls.Unlock()
@@ -42,13 +52,6 @@ func (s *stuckServer) MatterInvoke(ctx context.Context, _ datatype.CommandID, _ 
 	s.calls.Lock()
 	s.calls.errs = append(s.calls.errs, ctx.Err())
 	s.calls.Unlock()
-	return nil, nil
-}
-
-func (s *stuckServer) began() int {
-	s.calls.Lock()
-	defer s.calls.Unlock()
-	return s.calls.n
 }
 
 // answers records what the controller got, by exchange.
@@ -98,12 +101,33 @@ func commandPayload(t *testing.T, cluster datatype.ClusterID) []byte {
 	return body
 }
 
-// TestACommandThatDoesNotReturn: a command handler that does not come back costs its
+func oneWritePayload(t *testing.T, cluster datatype.ClusterID) []byte {
+	t.Helper()
+	return writeRequestBytes(t, im.WriteRequest{Writes: []im.AttributeWrite{{Path: attributeOf(0, cluster, 0), Value: im.AttributeValue{Value: uint64(1)}}}})
+}
+
+// TestACallThatDoesNotReturn: a command or a write that does not come back costs its
 // session an order, not its life. The session's next message waits for a bounded time,
 // then it is answered; what the cluster reports meanwhile reaches its subscriber; and
-// when the handler returns after all, its command is answered and its change reported.
-func TestACommandThatDoesNotReturn(t *testing.T) {
+// when it returns after all, it is answered and its change reported.
+func TestACallThatDoesNotReturn(t *testing.T) {
 	t.Parallel()
+	for name, c := range map[string]struct {
+		opcode, answer uint8
+		payload        func(t *testing.T, cluster datatype.ClusterID) []byte
+	}{
+		"command": {im.OpcodeInvokeRequest, im.OpcodeInvokeResponse, commandPayload},
+		"write":   {im.OpcodeWriteRequest, im.OpcodeWriteResponse, oneWritePayload},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			testACallThatDoesNotReturn(t, c.opcode, c.answer, c.payload)
+		})
+	}
+}
+
+func testACallThatDoesNotReturn(t *testing.T, opcode, answer uint8, payload func(t *testing.T, cluster datatype.ClusterID) []byte) {
+	t.Helper()
 	inBubble(t, func(t *testing.T) {
 		fab := newResumeFabric(t)
 		nw := newTestNet()
@@ -120,7 +144,7 @@ func TestACommandThatDoesNotReturn(t *testing.T) {
 		})
 		got := ctrl.answersOn()
 
-		ctrl.request(0x801, im.OpcodeInvokeRequest, commandPayload(t, cluster))
+		ctrl.request(0x801, opcode, payload(t, cluster))
 		ctrl.request(0x802, im.OpcodeReadRequest, readPayload(t, im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{accessControlACLPath()}}))
 		synctest.Wait()
 		if got := got.opcodes(0x802); len(got) != 0 {
@@ -129,7 +153,7 @@ func TestACommandThatDoesNotReturn(t *testing.T) {
 		time.Sleep(10 * time.Second)
 		synctest.Wait()
 		if got := got.opcodes(0x802); !slices.Equal(got, []uint8{im.OpcodeReportData}) {
-			t.Errorf("the read behind a command that does not return was answered %#x, want its report", got)
+			t.Errorf("the read behind a call that does not return was answered %#x, want its report", got)
 		}
 		ctrl.drainReports()
 		srv.n.Add(1)
@@ -145,13 +169,13 @@ func TestACommandThatDoesNotReturn(t *testing.T) {
 		release()
 		time.Sleep(time.Second)
 		synctest.Wait()
-		if got := got.opcodes(0x801); !slices.Equal(got, []uint8{im.OpcodeInvokeResponse}) {
-			t.Errorf("the command that returned late was answered %#x, want its response", got)
+		if got := got.opcodes(0x801); !slices.Equal(got, []uint8{answer}) {
+			t.Errorf("the call that returned late was answered %#x, want its response", got)
 		}
 		select {
 		case <-ctrl.reports:
 		default:
-			t.Error("what the command changed in the end was not reported")
+			t.Error("what the call changed in the end was not reported")
 		}
 	})
 }

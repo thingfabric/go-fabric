@@ -29,7 +29,8 @@ import (
 // same session —
 // a chunked report waiting for its StatusResponse, the subscription priming
 // loop — releases its turn first (internal/sessionturn.Leave), so the answer it
-// waits for is not queued behind it. Unsecured messages (the PASE / CASE
+// waits for is not queued behind it. A command or write that does not come back
+// has its turn taken (endpoint/overdue_call.go). Unsecured messages (the PASE / CASE
 // handshakes, session id 0) are queued by the node id of their initiator,
 // so one initiator's counters reach its unsecured window in arrival order
 // (message.SessionOrderKey).
