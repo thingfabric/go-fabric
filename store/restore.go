@@ -24,6 +24,16 @@ import (
 // the file alone is not the whole database. The store is as it was.
 var ErrSnapshotUnsound = errors.New("store: the snapshot is not a sound database")
 
+// SettingFactoryResetPending marks a store whose factory reset began and has not
+// erased it yet. The next node on the store finishes the reset before it does
+// anything else, so [Restore] takes no snapshot that carries it.
+const SettingFactoryResetPending Setting = "node.factory_reset_pending"
+
+// ErrSnapshotResetPending is [Restore]'s refusal of a snapshot made while a factory
+// reset was under way ([SettingFactoryResetPending]): the next node on the copy
+// would erase it. The store is as it was.
+var ErrSnapshotResetPending = errors.New("store: the snapshot was made during a factory reset, which the next start would finish on it")
+
 // restorePendingSuffix names, after the database file, the checked copy a
 // [Restore] has decided for and not yet put in the file's place. The name
 // says so itself: whoever finds it finishes the restore ([finishRestore]).
@@ -47,7 +57,8 @@ var sqliteCompanions = []string{"-wal", "-shm", "-journal"}
 // and damage it. The snapshot is copied, never moved, and stays where it is.
 // The copy is checked before the former database is touched (SQLite's
 // integrity check): one that fails is [ErrSnapshotUnsound], one a newer
-// release wrote [ErrSchemaNewer].
+// release wrote [ErrSchemaNewer], one made while a factory reset was under way
+// [ErrSnapshotResetPending].
 //
 // The restored file is the snapshot but for the numbers that must not go back,
 // because a peer remembers what the former store did with them: the event numbers,
@@ -204,7 +215,26 @@ func checkSound(ctx context.Context, name string) error {
 	if verdict != "ok" {
 		return fmt.Errorf("%w: %s", ErrSnapshotUnsound, strings.TrimSpace(verdict))
 	}
-	return checkSchemaStamp(ctx, db)
+	if err := checkSchemaStamp(ctx, db); err != nil {
+		return err
+	}
+	return refuseBegunReset(ctx, db)
+}
+
+// refuseBegunReset refuses a snapshot marked with [SettingFactoryResetPending].
+func refuseBegunReset(ctx context.Context, db *sql.DB) error {
+	var marked int
+	err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table' AND name = 'matter_settings'`).Scan(&marked)
+	if err == nil && marked != 0 {
+		err = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM matter_settings WHERE key = ?`, SettingFactoryResetPending.Name()).Scan(&marked)
+	}
+	if err != nil {
+		return unsound(ctx, err)
+	}
+	if marked != 0 {
+		return ErrSnapshotResetPending
+	}
+	return nil
 }
 
 // fileDSN is the SQLite address of the file name.

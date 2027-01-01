@@ -21,7 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-const resetPending = store.Setting("node.factory_reset_pending")
+const resetPending = store.SettingFactoryResetPending
 
 // pairedFile is the store file of a stopped node with a paired controller, three
 // bridged devices and a label.

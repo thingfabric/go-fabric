@@ -73,11 +73,12 @@ var risingNumbers = []risingNumber{
 	},
 }
 
-// above is the number the restored store goes on with.
-func (n risingNumber) above(snapshot, former uint64) uint64 {
+// above is the number the restored store goes on with; former counts where the store
+// it replaces is known to have held one.
+func (n risingNumber) above(snapshot, former uint64, known bool) uint64 {
 	base := snapshot
 	if n.wraps {
-		if int32(uint32(former)-uint32(snapshot)) > 0 { //nolint:gosec // the distance on the 32-bit ring
+		if known && int32(uint32(former)-uint32(snapshot)) > 0 { //nolint:gosec // the distance on the 32-bit ring
 			base = former
 		}
 		return max((base+n.step)&n.limit, 1)
@@ -150,7 +151,8 @@ func raiseNumbers(ctx context.Context, name, path string) error {
 	defer func() { _ = tx.Rollback() }()
 	for i, n := range risingNumbers {
 		for key := range maps.Keys(own[i]) {
-			if _, err := tx.ExecContext(ctx, n.update, strconv.FormatUint(n.above(own[i][key], former[i][key]), 10), key); err != nil {
+			before, known := former[i][key]
+			if _, err := tx.ExecContext(ctx, n.update, strconv.FormatUint(n.above(own[i][key], before, known), 10), key); err != nil {
 				return fmt.Errorf("raise %s: %w", n.table, err)
 			}
 		}

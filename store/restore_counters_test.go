@@ -5,6 +5,7 @@ package store_test
 
 import (
 	"database/sql"
+	"errors"
 	"maps"
 	"os"
 	"path/filepath"
@@ -213,5 +214,51 @@ func TestRestoreNearTheEndOfARange(t *testing.T) {
 	want := rising{event: 1 << 62, checkIn: 7 + 1<<20, group: 1, rotating: 1001, endpoint: 65535, root: 1001, bridged: 1001}
 	if got := risingOf(t, path); got != want {
 		t.Errorf("restored\n %+v, want\n %+v", got, want)
+	}
+}
+
+// TestRestoreOfALongRunWithoutAFormerStore: with nothing left to compare with, the
+// step is taken from the snapshot's own number, in the upper half of a 32-bit
+// counter too: a number ahead by more than half the range is behind for its readers.
+func TestRestoreOfALongRunWithoutAFormerStore(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	path, copied := filepath.Join(dir, "node.db"), filepath.Join(dir, "node.snapshot")
+	db := openNumbers(t, path)
+	setRising(t, db, rising{event: 1, checkIn: 1<<31 + 5, group: 3 << 30, rotating: 1, endpoint: 5, root: 1, bridged: 1})
+	if err := errors.Join(store.Snapshot(t.Context(), db, copied), db.Close()); err != nil {
+		t.Fatal(err)
+	}
+	restored := filepath.Join(dir, "other.db")
+	if err := store.Restore(t.Context(), copied, restored); err != nil {
+		t.Fatal(err)
+	}
+	if got := risingOf(t, restored); got.checkIn != 1<<31+5+1<<20 || got.group != 3<<30+1<<20 {
+		t.Errorf("Check-In counter %d, group counter %d, want the snapshot's and the step", got.checkIn, got.group)
+	}
+}
+
+// TestRestoreRefusesASnapshotOfABegunReset: a copy made while a factory reset was
+// under way would be erased by the next node on it, so it takes no store's place.
+func TestRestoreRefusesASnapshotOfABegunReset(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	path, copied := filepath.Join(dir, "node.db"), filepath.Join(dir, "node.snapshot")
+	n := rising{event: 1, checkIn: 2, group: 3, rotating: 4, endpoint: 5, root: 6, bridged: 7}
+	db := openNumbers(t, path)
+	setRising(t, db, n)
+	st := store.New(db)
+	if err := errors.Join(
+		st.SetSetting(t.Context(), store.SettingFactoryResetPending, "1"),
+		store.Snapshot(t.Context(), db, copied),
+		st.DeleteSettings(t.Context(), store.SettingFactoryResetPending), db.Close(),
+	); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Restore(t.Context(), copied, path); !errors.Is(err, store.ErrSnapshotResetPending) {
+		t.Errorf("Restore = %v, want ErrSnapshotResetPending", err)
+	}
+	if got := risingOf(t, path); got != n {
+		t.Errorf("the store moved to %+v", got)
 	}
 }

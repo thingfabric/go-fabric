@@ -669,7 +669,10 @@ What `Restore` guarantees:
   on the copy before it touches the former store. A file that is damaged,
   empty, no database, or has a `-wal` or `-journal` of its own beside it is
   `store.ErrSnapshotUnsound`; one a newer release wrote is
-  `store.ErrSchemaNewer`. The former store is then as it was.
+  `store.ErrSchemaNewer`. One made while a [factory reset](operations.md#factory-reset)
+  was under way is `store.ErrSnapshotResetPending`: the next node on it would
+  finish the reset. The former store is then as it was. A file put in place by
+  hand is not checked, and such a copy is erased at the next start.
 - **Never into a running store.** It takes the store's instance lock: a
   store that is open, in this process or another, is `store.ErrLocked`.
 - **The snapshot stays.** It is copied, not moved; delete it afterwards when
@@ -707,9 +710,10 @@ The store is the one of the moment of the copy, whatever happened since:
   bridged device added after the copy comes back under a new endpoint number,
   and the controllers see a new device.
 - **One running copy**, as for every [backup](#backup).
-- **Group keys.** When the former store was gone at the restore, and the same copy
-  may have been restored before, counters can come again under the same group
-  keys: a receiver that remembers them drops the messages as duplicates, and two
+- **Counters under a key.** When the former store was gone at the restore, and the
+  same copy may have been restored before, a counter can come again. An ICD's
+  client then takes its Check-Ins for replays until it registers again. Under
+  group keys a receiver that remembers it drops the messages as duplicates, and two
   messages under one key and one counter lose their confidentiality towards each
   other. New epoch keys end both. A controller that sends to groups writes new
   key sets to its groups' nodes before it sends again; for a node that sends

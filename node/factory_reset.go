@@ -87,7 +87,7 @@ func (n *Node) FactoryReset(ctx context.Context) error {
 		return err
 	}
 	defer stores.close()
-	if err := stores.credentials.SetSetting(ctx, factoryResetPendingSetting, "1"); err != nil {
+	if err := stores.credentials.SetSetting(ctx, store.SettingFactoryResetPending, "1"); err != nil {
 		return fmt.Errorf("node: factory reset: nothing is reset: %w", err)
 	}
 	var errs []error
@@ -125,15 +125,11 @@ func (n *Node) FactoryReset(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
-// factoryResetPendingSetting marks a store whose factory reset began and has not
-// erased it yet ([Node.FactoryReset]).
-const factoryResetPendingSetting store.Setting = "node.factory_reset_pending"
-
 // finishFactoryReset finishes, at New, the reset a former run began on the store.
 func (n *Node) finishFactoryReset(ctx context.Context) error {
-	_, pending, err := n.st.GetSetting(ctx, factoryResetPendingSetting)
+	_, pending, err := n.st.GetSetting(ctx, store.SettingFactoryResetPending)
 	if err != nil {
-		return fmt.Errorf("node: load %s: %w", factoryResetPendingSetting, err)
+		return fmt.Errorf("node: load %s: %w", store.SettingFactoryResetPending, err)
 	}
 	if !pending {
 		return nil
