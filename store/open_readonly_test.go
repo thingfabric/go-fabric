@@ -42,7 +42,7 @@ func readOnlyStore(t *testing.T) (path string, writable func()) {
 	t.Cleanup(func() { mode(0o600, 0o700) })
 	if f, err := os.OpenFile(path, os.O_RDWR, 0); err == nil {
 		_ = f.Close()
-		t.Skip("this user writes what the mode forbids")
+		t.Fatal("the medium takes writes: the file mode does not bind this user, run the test as another than root")
 	}
 	return path, func() { mode(0o600, 0o700) }
 }

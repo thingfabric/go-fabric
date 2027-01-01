@@ -275,7 +275,7 @@ func TestRestoreRefusesAnUnsoundSnapshot(t *testing.T) {
 		path, _ := lay(t)
 		link := filepath.Join(filepath.Dir(path), "link")
 		if err := os.Symlink(path, link); err != nil {
-			t.Skip(err)
+			t.Fatal(err)
 		}
 		for _, s := range []string{path, path + "-wal", link} {
 			if err := Restore(t.Context(), s, path); !errors.Is(err, ErrSnapshotTarget) {
