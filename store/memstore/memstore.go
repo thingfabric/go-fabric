@@ -160,16 +160,37 @@ func newTables() tables {
 	}
 }
 
-// Erase empties the store, as [New] returns it ([store.Eraser]) — except
+// Erase empties the store, as [New] returns it, and stores settings ([store.Eraser]) — except
 // the last owed fabric event ID, which is never given again
 // ([store.OwedFabricEvent.ID]), as SQLite's AUTOINCREMENT sequence
 // outlives the rows.
-func (s *Store) Erase(context.Context) error {
+func (s *Store) Erase(_ context.Context, settings map[store.SettingKey]string) error {
+	if err := checkSettings(settings); err != nil {
+		return fmt.Errorf("memstore: erase: %w", err)
+	}
 	fresh := newTables()
+	for k, v := range settings {
+		fresh.settings[k.Name()] = v
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	fresh.owedLastID = s.owedLastID
 	s.tables = fresh
+	return nil
+}
+
+// checkSettings refuses a nil key and two keys of one name.
+func checkSettings(values map[store.SettingKey]string) error {
+	seen := make(map[string]bool, len(values))
+	for k := range values {
+		if k == nil {
+			return errNilSettingKey
+		}
+		if seen[k.Name()] {
+			return fmt.Errorf("%w: %q is given as a Setting and as a SecretSetting", store.ErrSettingKind, k.Name())
+		}
+		seen[k.Name()] = true
+	}
 	return nil
 }
 
@@ -945,15 +966,8 @@ func (s *Store) SetSetting(_ context.Context, key store.SettingKey, value string
 // SetSettings implements [store.Settings]: every key is written under the
 // one mutex, so a reader sees all of them or none.
 func (s *Store) SetSettings(_ context.Context, values map[store.SettingKey]string) error {
-	seen := make(map[string]bool, len(values))
-	for k := range values {
-		if k == nil {
-			return errNilSettingKey
-		}
-		if seen[k.Name()] {
-			return fmt.Errorf("memstore: set settings: %w: %q is given as a Setting and as a SecretSetting", store.ErrSettingKind, k.Name())
-		}
-		seen[k.Name()] = true
+	if err := checkSettings(values); err != nil {
+		return fmt.Errorf("memstore: set settings: %w", err)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

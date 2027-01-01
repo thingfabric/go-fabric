@@ -66,16 +66,16 @@ func erased(t *testing.T, creds *memstore.Store) bool {
 }
 
 // TestFactoryResetLeavesTheWiFiNetwork: the reset has the radio leave the network
-// once the store is erased, whether the node runs or was stopped, and a stop
-// alone does not.
+// before the store is erased, with which the mark of an unfinished reset goes,
+// whether the node runs or was stopped, and a stop alone does not.
 func TestFactoryResetLeavesTheWiFiNetwork(t *testing.T) {
 	t.Parallel()
 	for name, stopped := range map[string]bool{"running": false, "stopped": true} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			var creds *memstore.Store
-			after := false
-			r := &radio{leave: func(context.Context) error { after = erased(t, creds); return nil }}
+			early := false
+			r := &radio{leave: func(context.Context) error { early = erased(t, creds); return nil }}
 			n, st := resetNode(t, r, stopped, nil)
 			creds = st
 			if r.calls != 0 {
@@ -84,8 +84,8 @@ func TestFactoryResetLeavesTheWiFiNetwork(t *testing.T) {
 			if err := n.FactoryReset(t.Context()); err != nil {
 				t.Fatal(err)
 			}
-			if r.calls != 1 || !after {
-				t.Errorf("%d calls, the store erased before: %v; want one, after the erase", r.calls, after)
+			if r.calls != 1 || early {
+				t.Errorf("%d calls, the store erased before: %v; want one, before the erase", r.calls, early)
 			}
 		})
 	}

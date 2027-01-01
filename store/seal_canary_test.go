@@ -141,7 +141,7 @@ func TestEraseDropsTheSealMark(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Erase(ctx); err != nil {
+	if err := s.Erase(ctx, nil); err != nil {
 		t.Fatal(err)
 	}
 	if present, _, _ := canaryRow(t, db); present {
@@ -347,7 +347,7 @@ func TestSealCanaryAndResealRefusals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s3.Erase(ctx); err != nil {
+	if err := s3.Erase(ctx, nil); err != nil {
 		t.Fatal(err)
 	}
 	w := writeSecrets(t, s3)

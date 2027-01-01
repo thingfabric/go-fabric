@@ -6,7 +6,6 @@ package node_test
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -100,24 +99,12 @@ func TestANodeStartsOnAStoreThatRefusesEveryWrite(t *testing.T) {
 func refuseWrites(t *testing.T, db *sql.DB) (accept func()) {
 	t.Helper()
 	ctx := t.Context()
-	rows, err := db.QueryContext(ctx, "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = rows.Close() }()
 	var on, off strings.Builder
-	for rows.Next() {
-		var table string
-		if err := rows.Scan(&table); err != nil {
-			t.Fatal(err)
-		}
+	for _, table := range userTables(t, db) {
 		for _, op := range []string{"INSERT", "UPDATE", "DELETE"} {
 			fmt.Fprintf(&on, "CREATE TRIGGER refuse_%[1]s_%[2]s BEFORE %[2]s ON %[1]s BEGIN SELECT RAISE(ABORT, 'the disk is full'); END;", table, op)
 			fmt.Fprintf(&off, "DROP TRIGGER refuse_%s_%s;", table, op)
 		}
-	}
-	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
-		t.Fatal(err)
 	}
 	if _, err := db.ExecContext(ctx, on.String()); err != nil {
 		t.Fatal(err)

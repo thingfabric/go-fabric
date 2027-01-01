@@ -464,13 +464,24 @@ failed.
 fabric as RemoveFabric does, with each controller's Leave event,
 stops the node and erases its store and endpoint records, scrubbing the
 erased bytes from the file ([Files](#files),
-[Security model](../security.md#what-the-store-holds-in-clear)). A Wi-Fi
+[Security model](../security.md#what-the-store-holds-in-clear)). Before the
+store is erased, a Wi-Fi
 driver that can (`contract.WiFiDisconnector`, `wifi/wpasupplicant` among
-them) then leaves the network the commissioning joined, so a node reached over
+them) leaves the network the commissioning joined, so a node reached over
 Wi-Fi alone is offline afterwards. The reset waits 10 s for the driver at most;
 one that fails or takes longer undoes nothing, and the error wraps
-`node.ErrWiFiNotLeft`. The host
+`node.ErrWiFiNotLeft`. The keys a host's `OperationalKeystore` holds for the
+fabrics are removed, also when the node was stopped before. The host
 then builds a new node on the same store, which starts uncommissioned.
+
+A reset that began is finished. It marks the store before the first fabric
+goes, and the mark goes with the erase, so when the process ends in between,
+or the stop does not complete (`node.ErrStopIncomplete`), the next `node.New`
+on the store finishes the reset before it builds the node, and logs
+`node.factory_reset.finished`. A `New` that cannot finish it fails. When the
+store refuses the mark, `FactoryReset` returns the error and the node stays as it
+was.
+
 Two lesser steps reach part of it:
 
 - **Removing the fabrics** — `Node.RemoveFabric(ctx, index)` for each

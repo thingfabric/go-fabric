@@ -32,7 +32,7 @@ module's consumers call:
 | `store.EndpointRecords` | the deletion of everything `ThermostatPresets`, `DoorLocks` and a `ThermostatSuggestionStore` keep under an endpoint's key, in one write | `Aggregator.Forget` |
 | `store.DoorLocks` | a lock endpoint's users, credentials and schedules | the DoorLock server |
 | `store.ICD` | the ICD Management server's registered Check-In clients with their keys, and the ICDCounter | ICD Management (`node.Config.ICD`) |
-| `store.Eraser` | `Erase`: every row of every area, the next fabric index back at 1; the SQLite store then rewrites the file and empties its `-wal`, so the erased bytes remain in none of the store's files (flash wear-levelling, file-system snapshots and backups are beyond the module's reach) | the factory reset (`node.Node.FactoryReset`, `controller.Controller.Erase`) |
+| `store.Eraser` | `Erase`: every row of every area, the next fabric index back at 1, and the settings given stored in the same write; the SQLite store then rewrites the file and empties its `-wal`, so the erased bytes remain in none of the store's files (flash wear-levelling, file-system snapshots and backups are beyond the module's reach) | the factory reset (`node.Node.FactoryReset`, `controller.Controller.Erase`) |
 
 A consumer names the areas it uses, never the whole port; the node, which
 wires every consumer, holds a `store.Port`.
@@ -268,6 +268,7 @@ with its value, in the same transaction, when the value is deleted.
 | `bridged_configuration_version.<key>` | the facade | a bridged endpoint's ConfigurationVersion |
 | `scenes.<key>` | the facade | a bridged endpoint's scene table |
 | `binding.<key>`, `binding.@<endpoint>` | the facade | an endpoint's Binding list; `@` and the number for an endpoint without a stable key |
+| `node.factory_reset_pending` | the facade | the mark of a factory reset that began and has not erased the store yet; the next `New` finishes it ([Factory reset](operations.md#factory-reset)) |
 | `aggregator.forget_pending` | the facade | the `Aggregator.Forget` batches whose erase is still owed, a JSON list with one element per forget: its key list, or `{"keys": […], "keep": […]}` when the forget leaves the endpoint records of a served endpoint it held back, which a forget the next `New` finishes spares too (a release before this one cannot read the second form); the next `New` finishes them, and a key added again leaves the record |
 | `user_label.root`, `user_label.aggregator` | the facade | the UserLabel lists of the root and the Aggregator |
 | `bridged_user_label.<key>` | the facade | a bridged endpoint's UserLabel list, when its device declares the cluster; a controller's write is stored before it answers, and a refused store write answers FAILURE; a write the server refuses puts the stored list back, and when the store refuses that too, the list the server holds is written when the node stops. `Aggregator.Forget` erases it |
@@ -339,9 +340,10 @@ disk): it serves what is stored. Each thing it could not write is a warning
 (`node.store.write_refused`), and the node writes it once the store takes
 writes again, without a restart: after one second, then at growing intervals
 of at most five minutes, and once more at `Stop`. Until then a change a
-controller makes answers FAILURE, as above. Two starts still need a write
-and fail without it: one on a database whose schema is not current, and one
-that has to undo a commissioning that a restart cut short.
+controller makes answers FAILURE, as above. Three starts still need a write
+and fail without it: one on a database whose schema is not current, one
+that has to undo a commissioning that a restart cut short, and one that has
+to finish a factory reset.
 SQLite itself cannot open a database in WAL mode in a directory it may not
 write to, unless its `-shm` file is there.
 

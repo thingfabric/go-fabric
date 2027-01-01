@@ -51,7 +51,7 @@ func TestInspect(t *testing.T) {
 			if err := store.Apply(ctx, db); err != nil {
 				t.Fatal(err)
 			}
-			if err := store.New(db).Erase(ctx); err != nil {
+			if err := store.New(db).Erase(ctx, nil); err != nil {
 				t.Fatal(err)
 			}
 		}, true},

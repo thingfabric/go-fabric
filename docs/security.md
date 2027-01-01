@@ -205,8 +205,9 @@ a factory reset, which drops the canary with every other row, or a restore.
 A node whose sealed store does not open — `New` failed with
 `store.ErrUnseal`, the key lost or a value tampered with — has no
 `FactoryReset` to call: the host erases the database itself with
-`store.New(db).Erase(ctx)` on the node's `*sql.DB`, which needs no sealer,
-empties every `matter_*` table (the endpoint records among them) and
+`sqlitestore.New(db).EraseEndpoints(ctx)`, for the endpoint records, and then
+`store.New(db).Erase(ctx, nil)` on the node's `*sql.DB`, which needs no sealer,
+empties every table of `store` and
 scrubs the file, or it removes the file; the next `New` starts
 uncommissioned.
 `Reseal` moves the device store's rows only, not the controller's node

@@ -149,8 +149,13 @@ func eraseCase(ctx context.Context, t *testing.T, p store.Port) {
 	must(t, p.SetSetting(ctx, store.Setting("erase.key"), "v"))
 	must(t, p.SetMetadataCounter(ctx, "erase.counter", 7))
 
-	must(t, p.Erase(ctx))
+	must(t, p.Erase(ctx, map[store.SettingKey]string{store.Setting("erase.first"): "new"}))
 	wantNodeTablesErased(ctx, t, p, rec.ResumptionID)
+	first, ok, err := p.GetSetting(ctx, store.Setting("erase.first"))
+	must(t, err)
+	if !ok || first != "new" {
+		t.Errorf("the setting stored with the erase: %q, %v; want %q", first, ok, "new")
+	}
 
 	again := addFabric(ctx, t, p, 3)
 	wantEqual(t, "first fabric index after erase", again, datatype.FabricIndex(1))

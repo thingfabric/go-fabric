@@ -455,6 +455,9 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 		return nil, err
 	}
 	n.store.Credentials = n.st
+	if err := n.finishFactoryReset(ctx); err != nil {
+		return nil, err
+	}
 	// The kept diagnostic reports, and the report of an attempt a restart
 	// interrupted under an armed fail-safe.
 	if err := n.loadDiagnosticReports(ctx); err != nil {

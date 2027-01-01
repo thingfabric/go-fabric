@@ -362,7 +362,9 @@ type ICD interface {
 // Eraser erases the whole store: the factory reset (node.Node.FactoryReset,
 // controller.Controller.Erase). Every row of every area goes; the store is
 // then what a freshly applied schema holds, the next fabric index back at
-// 1. Mirrors matter.js ServerNode.resetStorage
+// 1, and settings, which the same atomic write stores: what the store's next life
+// starts with is there as soon as the former one is gone. nil stores none.
+// Mirrors matter.js ServerNode.resetStorage
 // (packages/node/src/node/ServerNode.ts:243-258), which clears the fabrics,
 // the sessions, the occurrences and the credentials and erases the node's
 // store; the specification asks no less of a factory reset (Core §13.4). The
@@ -370,7 +372,7 @@ type ICD interface {
 // free pages or its write-ahead log ([Store.Erase]).
 // fabric:reachable:reason="the method set store.Port embeds; node and controller call Erase through Port, so no call edge names the interface itself"
 type Eraser interface {
-	Erase(ctx context.Context) error
+	Erase(ctx context.Context, settings map[SettingKey]string) error
 }
 
 // Port is the whole persistence port: every area. [Store] and

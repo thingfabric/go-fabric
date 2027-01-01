@@ -32,6 +32,8 @@ pseudo-version of `main`.
 - `node.Aggregator`: an `Add` of a `device.Device` whose removal still ran its queued callbacks held the Aggregator up until they returned, and a callback that asked the Aggregator something ended in a deadlock. The device is taken at once; the callbacks left run on, ahead of the new ones.
 - `examples/reference-bridge` stops its node within five seconds on its error paths too. The daemon guide says what limit a supervisor needs.
 - `node`: a node starts on a store that refuses every write (a full or read-only disk) and serves what is stored. Before, `New` failed at the RebootCount, on a first start at the UniqueID, and at a `Forget` a former run left half done. What the store refused is a warning (`node.store.write_refused`; `aggregator.forget_unfinished` for the `Forget`, which the next `New` finishes) and is written while the node runs, at growing intervals of at most five minutes, as is a nonvolatile value the store refused, which waited for the attribute's next change or the stop.
+- `node`: a factory reset that is cut short, by a power cut, a kill or a stop that does not complete, is finished by the next `New` on the store, before it builds anything (`node.factory_reset.finished`). Before, the node came back with part of what it held: not paired and with the lock users, labels and Wi-Fi networks of its former owner, or, after the reset of a stopped node, paired and with its devices under new endpoint numbers. The reset marks the store before its first delete, and a store that refuses the mark leaves the node as it was.
+- `node`: `FactoryReset` of a node that is stopped already removes the fabrics' keys from a host's `OperationalKeystore` too. Before, they stayed there.
 
 ### Changed
 
@@ -70,6 +72,8 @@ pseudo-version of `main`.
 - **Breaking:** `core.OTASoftwareUpdateRequestor.Stop`, `core.TimeSynchronization.Stop`, `core.ICDManagement.Stop` and `core.GeneralDiagnostics.Stop` take a context and return an error: each waits for its work in the host's code until the context ends, says so then, and waits again at the next call. `node` calls them; a host that builds such a server itself passes the context of its own stop.
 - **Breaking:** `specserver.Queue.Enqueue` takes a context and a function of one, `Enqueue(ctx, fn func(ctx context.Context))`. The context a queued callback (`OnChangedAsync`, `Node.ObserveAsync` and the node's other `…Async` callbacks) receives ends when the removal of its device, or the node's stop, no longer waits for it; until now it never ended. Only a host with a queue of its own changes code.
 - `node.BatchError` has the field `Callbacks`: the context of a removal or replacement ended while a queued callback of the device still ran. The device is gone all the same.
+- `store`: **Breaking.** `Eraser.Erase` takes the settings the store starts its next life with, and stores them in the erase's own atomic write. A caller passes `nil` for none; a store of a host's own writes them with its deletes (`store/storetest` has the case). `node.Node.FactoryReset` stores the fresh UniqueID this way, which a process that ended between the two writes lost.
+- `node`: `FactoryReset` has the Wi-Fi driver leave its network before the store is erased, not after.
 
 ### Fixed
 

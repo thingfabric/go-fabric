@@ -79,7 +79,7 @@ func TestEraseLeavesWhatAFreshSchemaHolds(t *testing.T) {
 	if _, err := db.ExecContext(ctx, `UPDATE matter_diagnostics SET reboot_count = 7`); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Erase(ctx); err != nil {
+	if err := s.Erase(ctx, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := tableRows(t, db); !reflect.DeepEqual(got, fresh) {

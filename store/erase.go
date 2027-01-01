@@ -60,7 +60,7 @@ var ErrScrubIncomplete = errors.New("store: erased, but the scrub did not finish
 // Erase empties every matter_* table in one transaction and seeds the rows
 // the schema seeds — every INSERT OR IGNORE of [Schema]: the next fabric
 // index and the diagnostics row ([Eraser]) — and the schema version stamp
-// ([SchemaVersion]), then scrubs the file:
+// ([SchemaVersion]), writes settings in the same transaction, then scrubs the file:
 // a DELETE only unlinks rows, and their bytes — and those of every row a
 // plain delete removed earlier, RemoveFabric's among them — stay in the
 // database's free pages and in the write-ahead log. VACUUM rebuilds the
@@ -78,7 +78,11 @@ var ErrScrubIncomplete = errors.New("store: erased, but the scrub did not finish
 // whose SQLite driver erases with plain DELETE
 // (packages/nodejs/src/storage/sqlite/SqliteStorageDriver.ts:201, :207,
 // :305 at 2fc8945be; by_design BD-Matter-StoreEraseScrub).
-func (s *Store) Erase(ctx context.Context) error {
+func (s *Store) Erase(ctx context.Context, settings map[SettingKey]string) error {
+	keys, err := sortedSettingKeys(settings)
+	if err != nil {
+		return fmt.Errorf("store: erase: %w", err)
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("store: erase: %w", err)
@@ -86,6 +90,11 @@ func (s *Store) Erase(ctx context.Context) error {
 	defer func() { _ = tx.Rollback() }()
 	if err := eraseTx(ctx, tx); err != nil {
 		return err
+	}
+	for _, k := range keys {
+		if err := s.writeSetting(ctx, tx, k, settings[k]); err != nil {
+			return fmt.Errorf("store: erase: %q: %w", k.Name(), err)
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("store: erase: %w", err)

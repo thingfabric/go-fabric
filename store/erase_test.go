@@ -21,7 +21,7 @@ func TestStoreEraseErrors(t *testing.T) {
 		if _, err := db.ExecContext(context.Background(), `DROP TABLE matter_icd_registrations`); err != nil {
 			t.Fatal(err)
 		}
-		if err := store.New(db).Erase(context.Background()); err == nil {
+		if err := store.New(db).Erase(context.Background(), nil); err == nil {
 			t.Fatal("erase succeeded without the table")
 		}
 	})
@@ -30,7 +30,7 @@ func TestStoreEraseErrors(t *testing.T) {
 		db := openTestDB(t)
 		s := store.New(db)
 		_ = db.Close()
-		if err := s.Erase(context.Background()); err == nil {
+		if err := s.Erase(context.Background(), nil); err == nil {
 			t.Fatal("erase succeeded on a closed database")
 		}
 	})

@@ -310,7 +310,7 @@ func eraseOwedEventIDsCase(ctx context.Context, t *testing.T, p store.Port) {
 	if len(before) != 1 {
 		t.Fatalf("OwedFabricEvents before the Erase = %+v; want the rollback's", before)
 	}
-	must(t, p.Erase(ctx))
+	must(t, p.Erase(ctx, nil))
 	idx = installedFabric(ctx, t, p, 1, store.FabricPendingAdd)
 	was, err = p.RollbackFabric(ctx, idx)
 	wantState(t, "RollbackFabric of the pending add after the Erase", was, store.FabricPendingAdd, err)
