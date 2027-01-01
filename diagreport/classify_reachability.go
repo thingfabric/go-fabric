@@ -146,6 +146,9 @@ const (
 	// ProbeCommissionings asks the controller's nodes for an unfinished
 	// commissioning.
 	ProbeCommissionings = "unfinished-commissionings"
+	// ProbeCertificates compares the validity of the fabric's root and
+	// intermediate certificate with the clock.
+	ProbeCertificates = "certificates"
 )
 
 // classifyNodeReach is the device side's verdict on one fabric.

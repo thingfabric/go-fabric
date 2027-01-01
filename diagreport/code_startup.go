@@ -55,6 +55,10 @@ const (
 	// silent, before the end of a commissioning was known; the finding names
 	// the nodes.
 	CodeCommissioningUnfinished Code = "commissioning-unfinished"
+	// CodeCertificateExpiring: the validity of the fabric's root or
+	// intermediate certificate ends within a year, or has ended. Nothing
+	// renews them.
+	CodeCertificateExpiring Code = "certificate-expiring"
 )
 
 // The startup report's guided steps.
@@ -73,6 +77,7 @@ var (
 	hintHostWiring      = StepHint{"host-wiring", "The application embedding this software leaves a required part unwired: report it to its developer with this report."}
 	hintAttestationFile = StepHint{"attestation-files", "Check the configured attestation files (DAC, its key, PAI, Certification Declaration): that they exist, load, and belong to this product's vendor and product id."}
 	hintResumePairing   = StepHint{"resume-pairing", "Resume the pairing of the named device while it is on. If that fails for good, the device is not on the fabric: remove it here and pair it again."}
+	hintNewFabric       = StepHint{"new-fabric", "Plan a new fabric: reset this controller and pair the devices again. A device that checks the dates may refuse the controller once the certificate has ended."}
 	hintStartReport     = StepHint{"start-report", "Report the failed start with this report."}
 	hintNetworkUp       = StepHint{"network-up", "Check that a network interface other than loopback is up; a container needs host networking."}
 	hintJoinErrno       = StepHint{"join-errno", "Act on the error the join returned: the interface went away (ENODEV), a membership is stale (EADDRINUSE: restart), the membership limit is reached (ENOBUFS), or a policy refuses it (EPERM)."}
@@ -219,6 +224,10 @@ var startupCatalogue = map[Code]entry{
 		responsibility: ResponsibilityUser, shared: ResponsibilityHost,
 		summary: "A device may be on this controller's fabric whose pairing did not come to its end.", steps: []StepHint{hintResumePairing},
 	},
+	CodeCertificateExpiring: {
+		responsibility: ResponsibilityUser, shared: ResponsibilityHost,
+		summary: "The validity of a certificate this controller's fabric rests on ends within a year, or has ended.", steps: []StepHint{hintNewFabric},
+	},
 }
 
 // StartupCodes are the diagnoses the startup classifier returns, in
@@ -239,5 +248,5 @@ func StartupCodes() []Code {
 // StartupFindingCodes are the startup report's finding codes: its own and
 // the shared clock and IPv6 findings.
 func StartupFindingCodes() []Code {
-	return []Code{CodeMulticastJoinPartial, CodeContainerNetwork, CodeAttestationTestChain, CodeStoreUnlocked, CodeProbeNotRun, CodeCommissioningUnfinished, CodeClockImplausible, CodeIPv6LinkLocalOnly}
+	return []Code{CodeMulticastJoinPartial, CodeContainerNetwork, CodeAttestationTestChain, CodeStoreUnlocked, CodeProbeNotRun, CodeCommissioningUnfinished, CodeCertificateExpiring, CodeClockImplausible, CodeIPv6LinkLocalOnly}
 }

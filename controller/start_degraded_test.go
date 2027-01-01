@@ -8,6 +8,7 @@ import (
 	"context"
 	"log/slog"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/diagreport"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/internal/inflight"
 	"thingfabric.dev/go-fabric/internal/storeseam"
@@ -78,6 +80,46 @@ func TestControllerStartsWithoutAWrite(t *testing.T) {
 	}
 	p.must(reach(c))
 	p.must(c.Close)
+}
+
+// TestControllerReportsTheEndOfItsRoot: a start within a year of the end of the
+// root certificate's validity, or after it, says so in its report.
+func TestControllerReportsTheEndOfItsRoot(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "c.db")
+	issued := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
+	for _, s := range []struct {
+		days int
+		want bool
+	}{{0, false}, {9*365 - 1, false}, {9*365 + 1, true}, {11 * 365, true}} {
+		site := fabrictest.NewSite(t, fabrictest.Options{Clock: clocktest.New(issued.AddDate(0, 0, s.days))})
+		cfg := site.ControllerConfig(fabrictest.ControllerOptions{})
+		db, err := controller.OpenDB(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cfg.DB = db
+		if err := site.Run(t.Context(), func(ctx context.Context) error {
+			c, err := controller.New(ctx, cfg)
+			if err != nil {
+				return err
+			}
+			rep, err := c.DiagnoseStartup(ctx)
+			if err != nil {
+				return err
+			}
+			i := slices.IndexFunc(rep.Findings, func(f diagreport.Finding) bool { return f.Probe == diagreport.ProbeCertificates })
+			if i < 0 || rep.Findings[i].OK == s.want || s.want && !strings.Contains(strings.Join(rep.Findings[i].Diagnosis.Evidence, ""), "2036-12-29") {
+				t.Errorf("after %d days: findings %+v, want the end named: %v", s.days, rep.Findings, s.want)
+			}
+			return c.Close(ctx)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 // TestControllerStartsBeforeTheClockIsSet: the certificates of a controller

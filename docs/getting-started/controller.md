@@ -32,7 +32,9 @@ closed: `Pair`, `Discover` and `VendorInfo` return an error wrapping
 `ErrClosed`, the accessors (`Registry`, `Nodes`,
 `Peers`, `Commissioner`, …) their zero result; `Fabric`, `Clock`, `TCP`,
 `Addr` and `TCPAddr` keep their values, and a second `Close` waits for
-the first. `Config` takes:
+the first. Give `Close` a context with a limit, and the supervisor that
+kills the process a longer one. A `New` that fails closes what it opened
+within 5 s. `Config` takes:
 
 - `DB` (required): `controller.OpenDB(path)` opens a SQLite file with the
   module's own pure-Go driver (foreign keys on, a 5 s busy timeout, the
@@ -287,6 +289,14 @@ A host without a battery-backed clock may start the controller before it
 knows the time. Certificates are dated by the host's clock, or by the
 release's time and the newest one the database has seen when the clock is
 behind it. The start report then carries `clock-implausible`.
+
+Every certificate the CA issues is valid for ten years from its issue. The
+controller's own is renewed at every start. A node gets a new one with
+`Registry.UpdateOperationalCertificate`, which the host calls. Nothing renews
+the root and the intermediate certificate: a new root is a new fabric, and
+the devices are paired again. From a year before the end on the start
+report carries `certificate-expiring`. This module does not refuse a
+certificate for its dates.
 
 A stored record wins over the configuration. A non-zero `FabricID` or
 `RootNodeID` that differs from the stored record is `ErrFabricMismatch`.

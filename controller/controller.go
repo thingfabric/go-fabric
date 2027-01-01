@@ -683,7 +683,10 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	rec := diagrecord.NewStartRecorder(diagreport.RoleController, diagreport.TriggerStart, clk.Now, captures)
 	defer func() {
 		if err = c.finishStart(ctx, rec, err); err != nil {
-			_ = c.Close(context.WithoutCancel(ctx))
+			// Bounded, as Close waits for host code: the caller gets err.
+			undo, cancel := clock.WithTimeout(context.WithoutCancel(ctx), clk, undoTimeout)
+			defer cancel()
+			_ = c.Close(undo)
 		}
 	}()
 	if err := c.openStateRecorded(ctx, cfg, log, rec); err != nil {
@@ -753,6 +756,9 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	}
 	return c, nil
 }
+
+// undoTimeout bounds the Close of a failed [New].
+const undoTimeout = 5 * time.Second
 
 // openState migrates cfg.DB, opens the controller's stores and loads the
 // kept diagnostic reports.
