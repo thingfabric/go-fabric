@@ -145,8 +145,8 @@ func run(ctx context.Context) error {
 		return err
 	}
 	fmt.Printf("QR code: %s\nManual code: %s\n", payload.QR, payload.Manual)
-	<-ctx.Done()
-	return n.Stop(context.WithoutCancel(ctx))
+	// Run finds the node started: it waits for ctx and stops it within 5 s.
+	return n.Run(ctx)
 }
 
 func main() {
