@@ -100,6 +100,26 @@ func TestTheOwedEnableIsRepeated(t *testing.T) {
 	}
 }
 
+// TestTheOwedEnableWaitsForAnActivation: an enable that comes due while an
+// activation runs is not sent, which would have the border router refuse the
+// activation's dataset; it comes due again after it.
+func TestTheOwedEnableWaitsForAnActivation(t *testing.T) {
+	t.Parallel()
+	br, srv, clk := lostAfterDisable(t)
+	srv.SetDown(false)
+	before := enables(srv)
+	end := br.enable.begin()
+	attempt(t, br, clk)
+	if got := enables(srv) - before; got != 0 {
+		t.Errorf("%d enables sent while an activation ran", got)
+	}
+	end()
+	attempt(t, br, clk)
+	if got := enables(srv) - before; got != 1 || srv.State() == "disabled" {
+		t.Errorf("%d enables after the activation, the interface %q; want one and an interface that is on", got, srv.State())
+	}
+}
+
 // TestTheRevertEnablesTheInterface: the fail-safe's revert sends the owed
 // enable at once, and tells when it is not answered.
 func TestTheRevertEnablesTheInterface(t *testing.T) {

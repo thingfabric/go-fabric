@@ -68,6 +68,30 @@ func TestJoinAndLeaveGroupOnLiveInterfaces(t *testing.T) {
 	if err := l.LeaveGroup(group); err != nil {
 		t.Fatalf("LeaveGroup after a successful JoinGroup: %v", err)
 	}
+	rejoinFollowsTheInterfaces(t, l, group)
+}
+
+// rejoinFollowsTheInterfaces: interfaces that cannot be listed change nothing; of the
+// listed ones only those the listener is held to count, and the group stays on record
+// for the next call where none of them is there.
+func rejoinFollowsTheInterfaces(t *testing.T, l *Listener, group net.IP) {
+	t.Helper()
+	if err := l.JoinGroup(group); err != nil {
+		t.Fatal(err)
+	}
+	saved := multicastInterfaces
+	defer func() { multicastInterfaces = saved }()
+	multicastInterfaces = func() []net.Interface { return nil }
+	l.RejoinGroups()
+	if on := l.joins.on[groupKey(group)]; len(on) == 0 {
+		t.Error("the membership went with a list that failed")
+	}
+	multicastInterfaces = saved
+	l.interfaces = &[]string{"none of this host"}
+	l.RejoinGroups()
+	if on, kept := l.joins.on[groupKey(group)]; !kept || len(on) != 0 {
+		t.Errorf("the group is joined on %v (on record: %v); want it on record and joined nowhere", on, kept)
+	}
 }
 
 func TestSendMulticastRefusals(t *testing.T) {
@@ -374,39 +398,5 @@ func TestMulticastNeedsAKernelSocket(t *testing.T) {
 		if !errors.Is(err, ErrNoMulticastInterface) {
 			t.Errorf("%s = %v, want ErrNoMulticastInterface", name, err)
 		}
-	}
-}
-
-// TestRejoinGroupsFollowsTheListenersInterfaces: interfaces that cannot be listed
-// change nothing; of the listed ones only those the listener is held to count, and the
-// group stays on record for the next call where none of them is there.
-func TestRejoinGroupsFollowsTheListenersInterfaces(t *testing.T) { //nolint:paralleltest // replaces multicastInterfaces
-	l, err := New(Config{LocalAddr: "[::]:0"})
-	if err != nil {
-		t.Skipf("no IPv6 socket here: %v", err)
-	}
-	defer func() { _ = l.Close() }()
-	group := net.ParseIP("ff35:40:fd00::f:ab00:101")
-	if err := l.JoinGroup(group); err != nil {
-		t.Skipf("host has no interface that joins IPv6 multicast: %v", err)
-	}
-	saved := multicastInterfaces
-	defer func() { multicastInterfaces = saved }()
-	multicastInterfaces = func() []net.Interface { return nil }
-	l.RejoinGroups()
-	if err := l.LeaveGroup(group); err != nil {
-		t.Fatalf("the membership went with a list that failed: %v", err)
-	}
-	if err := l.JoinGroup(group); !errors.Is(err, ErrNoMulticastInterface) {
-		t.Fatalf("JoinGroup = %v, want ErrNoMulticastInterface", err)
-	}
-	multicastInterfaces = saved
-	if err := l.JoinGroup(group); err != nil {
-		t.Fatal(err)
-	}
-	l.interfaces = &[]string{"none of this host"}
-	l.RejoinGroups()
-	if on, kept := l.joins.on[groupKey(group)]; !kept || len(on) != 0 {
-		t.Errorf("the group is joined on %v (on record: %v); want it on record and joined nowhere", on, kept)
 	}
 }
