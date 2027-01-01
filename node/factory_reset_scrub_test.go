@@ -4,9 +4,12 @@
 package node_test
 
 import (
+	"bytes"
 	"database/sql"
 	"errors"
+	"log/slog"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"thingfabric.dev/go-fabric/node"
@@ -68,11 +71,32 @@ func TestFactoryResetWhoseScrubAReaderBlocksStillPins(t *testing.T) {
 	if err != nil || !ok || after == before {
 		t.Fatalf("UniqueID pin after the reset: %q %v %v (before %q); want a fresh one — the reset error was %v", after, ok, err, before, resetErr)
 	}
-	// Once the reader is gone, a later scrub of the file finishes.
+	// A start with the reader still there says so and goes on; the one after
+	// it has gone finishes the scrub, without a sealer too.
+	start := func() string {
+		t.Helper()
+		var log bytes.Buffer
+		cfg := minimalConfig(db)
+		cfg.Logger = slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelWarn}))
+		n, err := node.New(ctx, cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := n.Stop(ctx); err != nil {
+			t.Fatal(err)
+		}
+		return log.String()
+	}
+	if log := start(); !strings.Contains(log, "matter.store.seal_scrub_owed") {
+		t.Errorf("the start with the reader there logged %q, want the owed scrub", log)
+	}
 	if err := tx.Rollback(); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Scrub(ctx, db); err != nil {
-		t.Fatalf("Scrub after the reader left: %v", err)
+	if log := start(); strings.Contains(log, "matter.store.seal_scrub_owed") {
+		t.Errorf("the start after the reader left logged %q", log)
+	}
+	if owed, err := store.New(db).ScrubOwed(ctx); err != nil || owed {
+		t.Errorf("ScrubOwed after that start = %v, %v; want settled", owed, err)
 	}
 }

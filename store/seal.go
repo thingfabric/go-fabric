@@ -696,14 +696,14 @@ func (s *Store) sealUnmarked(ctx context.Context) (marked bool, err error) {
 	return false, nil
 }
 
-// ScrubOwed reports whether the database owes a scrub — of a sealing, a
-// [Reseal], an adoption ([AdoptSecretSetting]) or a private key the
+// ScrubOwed reports whether the database owes a scrub — of an
+// [Store.Erase], a sealing, a [Reseal], an adoption ([AdoptSecretSetting]) or a private key the
 // controller handed to a signer: the rows are as they should be, but the
 // bytes they replaced may remain in the file's free pages, its -wal or a kept
 // -journal until a [Scrub] of the file finishes — a full disk or a reader
 // holding the -wal stops one. [NewSealed] retries the scrub on every open
-// while it is owed and opens the Store either way (a controller without a
-// sealer retries it at its start); a host that wants to
+// while it is owed and opens the Store either way (a node or controller
+// without a sealer retries it at its start); a host that wants to
 // fail closed checks ScrubOwed after NewSealed and stops, and one that
 // does not logs it (the node logs one warning).
 func (s *Store) ScrubOwed(ctx context.Context) (bool, error) {

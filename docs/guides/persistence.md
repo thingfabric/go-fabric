@@ -404,7 +404,7 @@ and `sqlstore.Apply`:
 | `matter_client_entries` | each node's own entries, apart from its attribute values so no reported attribute can reach one: `settings` (disabled, auto-subscribe, default subscription), `record` (the commissioning record) |
 | `matter_client_entries`, `icd.keys` and `icd` | each node's ICD Check-In registration: the key and the pending key in `icd.keys` (a secret), counter state, monitored subject and client type in `icd` |
 | `matter_client_entries`, `onboarding.code` and `onboarding` | a node's onboarding code, when kept (`Config.KeepOnboardingCodes`) or attached: the code in `onboarding.code` — a secret, like the keys above — its source, the time and the checks it passed in `onboarding` |
-| `matter_metadata`, `store.seal_scrub_owed` | set while the file owes a scrub: of a sealing, of a secret adopted with `store.AdoptSecretSetting`, or of a root key `controller.Config.CAKey` took out of the database (`store.Store.ScrubOwed`) |
+| `matter_metadata`, `store.seal_scrub_owed` | set while the file owes a scrub: of an erase, of a sealing, of a secret adopted with `store.AdoptSecretSetting`, or of a root key `controller.Config.CAKey` took out of the database (`store.Store.ScrubOwed`) |
 | `matter_client_metadata` | the registry's marks: `sqlstore.seal_scrub_owed` while a sealing's scrub of the file has not finished (`sqlstore.NewSealed`, `Store.ScrubOwed`), the seal canary `sqlstore.seal_canary`, its sealed value in `data` (v3), and the registry's schema version `sqlstore.schema_version` |
 
 The two `controller.ca` keys are `ca.SettingStore`'s default; another

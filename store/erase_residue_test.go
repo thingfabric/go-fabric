@@ -183,6 +183,10 @@ func TestStoreEraseWhoseCheckpointAReaderBlocks(t *testing.T) {
 	if v, ok, err := s.GetSetting(ctx, store.Setting("erased.secret")); err != nil || ok {
 		t.Fatalf("setting after Erase: %q %v %v; want erased — the deletes committed", v, ok, err)
 	}
+	// The debt is in the file, for whoever opens it next.
+	if owed, err := s.ScrubOwed(ctx); err != nil || !owed {
+		t.Fatalf("ScrubOwed after the Erase = %v, %v; want it owed", owed, err)
+	}
 	if err := store.Scrub(ctx, db); !errors.Is(err, store.ErrScrubIncomplete) {
 		t.Fatalf("Scrub with the reader still there = %v; want ErrScrubIncomplete", err)
 	}

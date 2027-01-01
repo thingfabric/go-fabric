@@ -53,7 +53,7 @@ var erasedTables = []string{
 // follows did not finish: a VACUUM that failed (a full disk) or a
 // checkpoint another connection's reader blocked. The erased rows' bytes
 // may then remain in the database's free pages or its -wal until a later
-// [Scrub] of the same file succeeds. A caller tells it apart from a failed
+// [Scrub] of the same file succeeds; after an Erase the next start runs one. A caller tells it apart from a failed
 // erase with errors.Is.
 var ErrScrubIncomplete = errors.New("store: erased, but the scrub did not finish: the erased bytes may remain in the file")
 
@@ -72,7 +72,9 @@ var ErrScrubIncomplete = errors.New("store: erased, but the scrub did not finish
 // its own connection deletes, so it misses the earlier deletes, and in WAL
 // mode the log keeps them until a checkpoint anyway. A scrub that does not
 // finish after the deletes committed is [ErrScrubIncomplete]: the store is
-// erased, and a later [Scrub] can remove the bytes. Going beyond matter.js,
+// erased, and the scrub is recorded as owed with the deletes
+// ([Store.ScrubOwed]), so the next start of a node or controller on the file
+// runs it, also when the process ended in between. Going beyond matter.js,
 // whose SQLite driver erases with plain DELETE
 // (packages/nodejs/src/storage/sqlite/SqliteStorageDriver.ts:201, :207,
 // :305 at 2fc8945be; by_design BD-Matter-StoreEraseScrub).
@@ -96,10 +98,20 @@ func (s *Store) Erase(ctx context.Context) error {
 	if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO matter_metadata (key, value) VALUES (?, ?)`, metadataKeySchemaVersion, SchemaVersion); err != nil {
 		return fmt.Errorf("store: erase: seed: %w", err)
 	}
+	if err := oweScrub(ctx, tx); err != nil {
+		return fmt.Errorf("store: erase: %w", err)
+	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("store: erase: %w", err)
 	}
-	return Scrub(ctx, s.db)
+	if err := Scrub(ctx, s.db); err != nil {
+		return err
+	}
+	if err := dropScrubOwed(ctx, s.db); err != nil {
+		// The next start scrubs again: the same state as an unfinished scrub.
+		return fmt.Errorf("%w: %w", ErrScrubIncomplete, err)
+	}
+	return nil
 }
 
 // Scrub is Erase's last step on its own, for a database whose rows another

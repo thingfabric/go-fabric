@@ -100,8 +100,9 @@ the rollback-journal and the WAL mode. When that scrub cannot finish —
 another connection's reader holds the `-wal`, a full disk fails the
 `VACUUM` — the reset still completes (the rows are gone; a node pins its
 fresh UniqueID) and its error wraps `store.ErrScrubIncomplete`: the erased
-bytes may remain in the file until `store.Scrub` of it succeeds, which the
-host can run again once the reader is gone. The Wi-Fi driver's copy of the
+bytes may remain in the file until a scrub of it succeeds. The next start on
+the file runs one, also after a power cut in the middle of a reset; a host
+that does not start again runs `store.Scrub`. The Wi-Fi driver's copy of the
 commissioned network goes with a node's reset when the driver can remove it
 (`contract.WiFiDisconnector`); a driver that did not is `node.ErrWiFiNotLeft`.
 Copies the module does not see — the

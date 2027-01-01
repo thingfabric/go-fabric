@@ -20,6 +20,7 @@ pseudo-version of `main`.
 
 ### Fixed
 
+- A factory reset whose scrub of the database file did not finish is completed at the next start, with or without a `Sealer`: `store.Store.Erase` records the scrub it owes together with its deletes (`Store.ScrubOwed`).
 - A diagnostic report the store holds and cannot read again is deleted: one that does not parse with the next report, all of them when their index does not read. They stayed in the database for good.
 - `cluster/tls`: `NewClientManagement` logs at Warn the endpoints a release before v0.46.0 saved as in use. That release kept a number without who held the endpoint, which cannot be split among today's holders, so their ReferenceCount starts at 0 and RemoveEndpoint removes them. `ClientManagementConfig.Logger` takes the message.
 - RebootCount and TotalOperationalHours go on in a database a release before v0.5.0 counted in, instead of starting at 0: `store.Upgrade` copies the counters of `matter_diagnostics` into the settings the node reads. A database updated since keeps what it counted.

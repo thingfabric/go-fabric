@@ -42,6 +42,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/inflight"
 	obs "thingfabric.dev/go-fabric/internal/observe"
+	"thingfabric.dev/go-fabric/internal/sealseam"
 	"thingfabric.dev/go-fabric/internal/serialqueue"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/store"
@@ -760,16 +761,7 @@ func (n *Node) openStores(ctx context.Context) error {
 			if err != nil {
 				return err
 			}
-			// A sealing whose scrub did not finish opens the store: the rows are
-			// sealed, the old bytes may remain in the file until a later open
-			// scrubs it — said once here.
-			if sc.Sealer != nil {
-				if owed, err := st.ScrubOwed(ctx); err != nil || owed {
-					n.logger.WarnContext(ctx, "matter.store.seal_scrub_owed",
-						slog.String("detail", "the sealed values' former bytes may remain in the database file until a later start scrubs it"),
-						slog.Any("err", err))
-				}
-			}
+			n.settleScrub(ctx, sc)
 			n.st = st
 			n.builtCredentials = true
 		}
@@ -779,6 +771,24 @@ func (n *Node) openStores(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// settleScrub runs the scrub the file owes, of a factory reset or a sealing
+// that did not finish it. One that does not finish now either (a full disk, a
+// reader on the -wal) does not keep the node down: the rows are as they
+// should be, the former bytes may remain in the file, which is said once
+// here, and the next start tries again. Under a sealer openCredentials has
+// run it (store.NewSealed).
+func (n *Node) settleScrub(ctx context.Context, sc storeSpec) {
+	settle := sealseam.StoreSettleScrub
+	if sc.Sealer != nil {
+		settle = func(ctx context.Context, db *sql.DB) (bool, error) { return store.New(db).ScrubOwed(ctx) }
+	}
+	if owed, err := settle(ctx, sc.DB); owed || err != nil {
+		n.logger.WarnContext(ctx, "matter.store.seal_scrub_owed",
+			slog.String("detail", "the former bytes of a secret that left the database may remain in its file until a later start scrubs it"),
+			slog.Any("err", err))
+	}
 }
 
 // openCredentials builds the credential store on sc.DB, sealed with
