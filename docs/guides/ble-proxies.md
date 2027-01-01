@@ -70,13 +70,17 @@ node, err := ctl.Pair(ctx, controller.ByCode(code), controller.PairOptions{
 
 `NewCentral` makes each proxy's first connection: a proxy that refuses fails
 it, and so does every proxy being unreachable; one that is only unreachable
-while another answers is retried in the background. Its `ctx` bounds those
+while another answers is retried in the background. A host that starts together
+with its proxies, after a power cut for instance, sets `Options.AwaitRadio`: then
+no proxy has to answer, and each is taken up when it does. Its `ctx` bounds those
 first connections and the first browse, not the central: a `ctx` that ends
 first fails `NewCentral` with the context's error, and the central lives
 until `Close`. Scanning runs on every
 proxy. A device two proxies see is reported by both, and the connect goes
 through the proxy that last saw it with the strongest signal. A proxy that
-drops is reconnected with backoff (one second, doubling to a minute); a BTP
+drops is reconnected with backoff (two seconds, doubling to a minute, cut
+short by a scan that starts), and logged as `ble.esphome.proxy_unreachable`
+when it does not answer and when the reason changes, not at every attempt; a BTP
 session through it ends with `btp.ErrDisconnected`. The central implements
 `ble.Reachability`: a device is a candidate while a connected, non-busy proxy
 reports it and has a connection slot for it.
@@ -144,7 +148,8 @@ and a device advertised at its address is that proxy, not a second one. A
 device refused for good (a wrong key, no key while `AllowPlaintext` is off,
 no active connections) is dialled again only when its `config_hash`
 changes. `NewCentral` fails when no proxy,
-given or discovered, answers.
+given or discovered, answers; with `Options.AwaitRadio` it opens then too, and
+the next browse or scan finds what has come up.
 
 The one-subscriber rule is unchanged: a discovered proxy is taken from Home
 Assistant exactly as a listed one is.

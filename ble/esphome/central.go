@@ -55,6 +55,12 @@ type Options struct {
 	// SilenceTimeout is how long a subscribed proxy may stay silent
 	// before the central presumes its subscription taken.
 	SilenceTimeout time.Duration
+	// AwaitRadio opens the central although no proxy answers yet, as when a
+	// host and its proxies start together; each proxy is taken up when it
+	// answers or is discovered. Until then a scan hears nothing. Without
+	// AwaitRadio, NewCentral fails then. A proxy that refuses fails it either
+	// way: waiting does not change a key.
+	AwaitRadio bool
 	// Discover, when set, finds the proxies over DNS-SD as well: the
 	// central starts with the proxies NewCentral is given and the ones
 	// discovered, and keeps the discovered set current ([DiscoverOptions]).
@@ -150,12 +156,15 @@ var (
 // Each proxy's first connection is made here: a proxy that refuses — a
 // wrong or missing key, no active connections — fails NewCentral naming
 // it, and so does every proxy being unreachable; a proxy that is only
-// unreachable while another answers is retried in the background.
+// unreachable while another answers is retried in the background. With
+// Options.AwaitRadio no proxy has to answer: the unreachable ones are retried
+// in the background.
 //
 // With Options.Discover the proxies are found over DNS-SD as well
 // ([Discover]); proxies may then be empty. A discovered device that is no
 // usable proxy is skipped with a log line; NewCentral fails only when no
-// proxy, given or discovered, answers.
+// proxy, given or discovered, answers, and not then with Options.AwaitRadio:
+// the discovery goes on.
 //
 // ctx bounds the construction — the first dials, each bounded by
 // Options.ConnectTimeout as well, and the first browse — not the central,
@@ -214,8 +223,10 @@ func NewCentral(ctx context.Context, proxies []Proxy, opts Options) (*Central, e
 	if refused {
 		return abort(errors.Join(failed...))
 	}
-	for _, err := range failed {
-		c.log.Warn("ble.esphome.proxy_unreachable", slog.Any("err", err))
+	for i, err := range errs {
+		if err != nil {
+			static[i].unreachable(err)
+		}
 	}
 	c.proxies = static
 	for i, p := range static {
@@ -229,7 +240,7 @@ func NewCentral(ctx context.Context, proxies []Proxy, opts Options) (*Central, e
 	if err := ctx.Err(); err != nil {
 		return abort(err)
 	}
-	if c.answering() == 0 {
+	if c.answering() == 0 && !opts.AwaitRadio {
 		if len(failed) > 0 {
 			return abort(errors.Join(failed...))
 		}
