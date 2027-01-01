@@ -1791,6 +1791,9 @@ const serverCloseBudget = 5 * time.Second
 // closeBudgetKey is the context key of a reassembly's [closeBudget].
 type closeBudgetKey struct{}
 
+// ModuleRequestKey marks closeBudgetKey as the module's (internal/hostcall).
+func (closeBudgetKey) ModuleRequestKey() {}
+
 // closeBudget ends a reassembly's context some time after its topology was
 // assembled: from there on the bridge only closes and starts servers under it.
 type closeBudget struct {

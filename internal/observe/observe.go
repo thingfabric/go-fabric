@@ -160,14 +160,14 @@ func LogTo(ctx context.Context, logger *slog.Logger) {
 }
 
 // Log has f log to the logger of the emission whose callback runs under ctx
-// ([LogTo]), when every callback had its turn to name it; under another context to
-// [slog.Default], at once.
+// ([LogTo]), when every callback had its turn to name it; under another context at
+// once, as for an emission no logger was named for.
 func Log(ctx context.Context, f func(*slog.Logger)) {
-	if e, ok := ctx.Value(emissionKey{}).(*emission); ok {
-		e.log(f)
-		return
+	e, ok := ctx.Value(emissionKey{}).(*emission)
+	if !ok {
+		e = &emission{over: true}
 	}
-	f(slog.Default())
+	e.log(f)
 }
 
 // Add is [Listeners.Add].

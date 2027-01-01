@@ -300,8 +300,8 @@ func (w *WiFiNetworkCommissioning) reread(ctx context.Context) (done bool) {
 	w.loadErr = nil
 	w.committed, w.networks = list, slices.Clone(list)
 	w.markConnectedLocked()
-	st.NotifyValues(w.life, contract.OriginUnknown, w.countLocked(before))
-	w.log().InfoContext(ctx, "netcomm.wifi.loaded_late", slog.Int("networks", len(list)))
+	st.NotifyValues(ctx, contract.OriginUnknown, w.countLocked(before))
+	w.log().InfoContext(ctx, "netcomm.wifi.loaded_late", slog.Int("count", len(list)))
 	return true
 }
 
