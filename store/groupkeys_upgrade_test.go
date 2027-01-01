@@ -85,20 +85,8 @@ CREATE TABLE matter_group_key_map (
         REFERENCES matter_group_keys(fabric_index, group_key_set_id) ON DELETE CASCADE
 );`
 
-// TestUpgrade_RebuildsLegacyGroupKeyMap: a database created with the old
-// foreign key keeps its rows, loses the constraint, still cascades on
-// fabric removal, and a second Apply changes nothing.
-func TestUpgrade_RebuildsLegacyGroupKeyMap(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	db, err := store.OpenSQLite(filepath.Join(t.TempDir(), "legacy.db"), walMode)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
-	// The legacy table first: the schema's IF NOT EXISTS then leaves it
-	// alone, as it does on a real database from an earlier release.
-	if _, err := db.ExecContext(ctx, `
+// legacyFabricsDDL are the tables the legacy mapping refers to.
+const legacyFabricsDDL = `
 CREATE TABLE matter_fabrics (
     fabric_index    INTEGER PRIMARY KEY CHECK(fabric_index BETWEEN 1 AND 254),
     fabric_id       BLOB    NOT NULL,
@@ -123,7 +111,22 @@ CREATE TABLE matter_group_keys (
     epoch_start_2       INTEGER,
     PRIMARY KEY(fabric_index, group_key_set_id),
     FOREIGN KEY(fabric_index) REFERENCES matter_fabrics(fabric_index) ON DELETE CASCADE
-);`+legacyGroupKeyMapDDL); err != nil {
+);`
+
+// TestUpgrade_RebuildsLegacyGroupKeyMap: a database created with the old
+// foreign key keeps its rows, loses the constraint, still cascades on
+// fabric removal, and a second Apply changes nothing.
+func TestUpgrade_RebuildsLegacyGroupKeyMap(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	db, err := store.OpenSQLite(filepath.Join(t.TempDir(), "legacy.db"), walMode)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	// The legacy table first: the schema's IF NOT EXISTS then leaves it
+	// alone, as it does on a real database from an earlier release.
+	if _, err := db.ExecContext(ctx, legacyFabricsDDL+legacyGroupKeyMapDDL); err != nil {
 		t.Fatalf("legacy DDL: %v", err)
 	}
 	s := store.New(db)
@@ -251,4 +254,47 @@ func legacyMappings(t *testing.T, db *sql.DB, fabricIndex datatype.FabricIndex) 
 		t.Fatal(err)
 	}
 	return n, firstSet
+}
+
+// Rows a fabric left behind, because a handle without foreign keys removed
+// it, do not stop the rebuild at every start: they go, in every table a
+// fabric owns, as they would have with the fabric, and a fabric added at that
+// index later does not inherit them. The other fabrics' rows stay.
+func TestUpgradeDropsRowsWithoutAFabric(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db, err := store.OpenSQLite(filepath.Join(t.TempDir(), "legacy.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	db.SetMaxOpenConns(1)
+	if _, err := db.ExecContext(ctx, legacyFabricsDDL+legacyGroupKeyMapDDL); err != nil {
+		t.Fatal(err)
+	}
+	for _, fabric := range []datatype.FabricIndex{1, 2} {
+		insertLegacyFabric(t, db, fabric, byte(fabric))
+		insertLegacyKeySet(t, db, fabric, 5)
+		if err := insertLegacyMapping(t, db, fabric, 0x0101, 5); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, q := range []string{"PRAGMA foreign_keys = 0", "DELETE FROM matter_fabrics WHERE fabric_index = 2", "PRAGMA foreign_keys = 1"} {
+		if _, err := db.ExecContext(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 2 {
+		if err := store.Apply(ctx, db); err != nil {
+			t.Fatalf("Apply: %v", err)
+		}
+	}
+	for _, table := range []string{"matter_group_key_map", "matter_group_keys"} {
+		for fabric, want := range map[int]int{1: 1, 2: 0} {
+			var n int
+			if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM `+table+` WHERE fabric_index = ?`, fabric).Scan(&n); err != nil || n != want {
+				t.Errorf("%s holds %d rows of fabric %d, %v; want %d", table, n, fabric, err, want)
+			}
+		}
+	}
 }

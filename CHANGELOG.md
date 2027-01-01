@@ -20,6 +20,7 @@ pseudo-version of `main`.
 
 ### Fixed
 
+- A database from v0.1.0 that holds rows of a fabric it no longer has opens again. The rebuild of the group key mappings failed on them at every start with "FOREIGN KEY constraint failed"; the upgrade now deletes such rows from every table a fabric owns and logs how many (`matter.store.orphans.deleted`).
 - `controller.New` leaves a database it refuses as it is. When `store.Apply` refused the database, for foreign keys that are off for one, the schema of the node registry was brought up to date all the same, and the earlier release then showed every paired node as not commissioned.
 
 ### Changed

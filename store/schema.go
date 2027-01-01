@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
 	"regexp"
 	"strconv"
 
@@ -352,6 +353,35 @@ func tableColumns(ctx context.Context, q rowsQuerier) (map[string]map[string]boo
 	return tables, rows.Err()
 }
 
+// deleteOrphans deletes the rows whose fabric is gone from each of the
+// [fabricOwnedTables] conn's database has: a handle without foreign keys
+// removed the fabric and left them. Nothing reads them, until a new fabric
+// gets the index and would find another's keys and access control entries
+// under it.
+func deleteOrphans(ctx context.Context, conn *sql.Conn) error {
+	tables, err := tableColumns(ctx, conn)
+	if err != nil {
+		return err
+	}
+	logger := slog.Default() // Apply has no other
+	for _, table := range fabricOwnedTables {
+		if tables[table] == nil {
+			continue
+		}
+		res, err := conn.ExecContext(ctx, `DELETE FROM `+table+` WHERE fabric_index NOT IN (SELECT fabric_index FROM matter_fabrics)`) //nolint:gosec // the package's constants
+		if err != nil {
+			return fmt.Errorf("delete the rows without a fabric: %s: %w", table, err)
+		}
+		if n, err := res.RowsAffected(); err != nil {
+			return err
+		} else if n > 0 {
+			logger.WarnContext(ctx, "matter.store.orphans.deleted", slog.String("table", table), slog.Int64("rows", n),
+				slog.String("detail", "rows of a fabric the database no longer holds"))
+		}
+	}
+	return nil
+}
+
 // addColumnRE matches one ALTER TABLE … ADD COLUMN statement of a
 // migration: the statement, its table and its column.
 var addColumnRE = regexp.MustCompile(`(?m)^(ALTER TABLE (\w+) ADD COLUMN (\w+) [^;]*);`)
@@ -470,11 +500,16 @@ func dropGroupKeyMapKeySetForeignKey(ctx context.Context, db *sql.DB) error {
 
 // rebuildGroupKeyMap runs v3's rebuild unless the table lost its foreign key
 // meanwhile: the rebuild copies v3's columns only, so a second one would drop
-// what later versions added to the table.
+// what later versions added to the table. Before it, in the same transaction,
+// the rows without a fabric go ([deleteOrphans]): the rebuilt table's foreign
+// key would refuse them, and with them every later open.
 func rebuildGroupKeyMap(ctx context.Context, db *sql.DB) error {
 	if err := writetx.Run(ctx, db, func(conn *sql.Conn) error {
 		due, err := groupKeyMapHasKeySetForeignKey(ctx, conn)
 		if err != nil || !due {
+			return err
+		}
+		if err := deleteOrphans(ctx, conn); err != nil {
 			return err
 		}
 		_, err = conn.ExecContext(ctx, mustMigrationFile("v3.up.sql"))
