@@ -196,10 +196,7 @@ func (s *Site) AddController(opts ControllerOptions) *Controller {
 // it: a host whose start failed holds no address, so the next start (a
 // Restart, a test's retry) can listen.
 func (c *Controller) start() error {
-	cfg, err := c.site.controllerConfig(c.index, c.group, c.opts, c.db, c.adv)
-	if err != nil {
-		return err
-	}
+	cfg := c.site.controllerConfig(c.index, c.group, c.opts, c.db, c.adv)
 	// The nodes stay stopped, as before the harness built through New: a
 	// test starts them (client.Registry.Start, with AutoStart set by
 	// Registry) or starts one.

@@ -71,11 +71,7 @@ func (s *Site) ControllerConfig(opts ControllerOptions) controller.Config {
 	if opts.Label == "" {
 		opts.Label = "fabrictest"
 	}
-	cfg, err := s.controllerConfig(index, g, opts, db, s.controllerAdvertiser(index, s.controllerAddr(index)))
-	if err != nil {
-		s.tb.Fatalf("fabrictest: controller %d: %v", index, err)
-	}
-	return cfg
+	return s.controllerConfig(index, g, opts, db, s.controllerAdvertiser(index, s.controllerAddr(index)))
 }
 
 // controllerDB is a controller's database with its schemas (controller.New).
@@ -123,7 +119,7 @@ func (s *Site) controllerAddr(index int) *net.UDPAddr {
 // socket bound here left the TCP twin of its ephemeral port to chance — a
 // TCP socket elsewhere on the machine holding the number failed New with
 // EADDRINUSE.
-func (s *Site) controllerConfig(index int, g *inflight.Group, opts ControllerOptions, db *sql.DB, adv *controllerAdvertiser) (controller.Config, error) {
+func (s *Site) controllerConfig(index int, g *inflight.Group, opts ControllerOptions, db *sql.DB, adv *controllerAdvertiser) controller.Config {
 	log := opts.Logger
 	if log == nil {
 		log = s.log
@@ -145,8 +141,8 @@ func (s *Site) controllerConfig(index int, g *inflight.Group, opts ControllerOpt
 	}
 	if s.net == nil {
 		cfg.Listen = loopbackListen
-		return cfg, nil
+		return cfg
 	}
 	cfg.OpenListener = func() (*udp.Listener, error) { return s.listen(index, g) }
-	return cfg, nil
+	return cfg
 }

@@ -69,26 +69,35 @@ func answeredPort(t *testing.T, q mdns.QueryConn, svc mdns.Service) uint16 {
 		if err := q.Send(out); err != nil {
 			t.Skipf("the host sends no multicast: %v", err)
 		}
-		again, cancel := context.WithTimeout(t.Context(), time.Second)
-		defer cancel()
-		for waiting := true; waiting; {
-			select {
-			case r := <-q.Responses():
-				m := new(dns.Msg)
-				if m.Unpack(r.Msg) != nil {
-					continue
-				}
-				for _, rr := range m.Answer {
-					if srv, ok := rr.(*dns.SRV); ok && strings.EqualFold(srv.Hdr.Name, name) && srv.Hdr.Ttl > 0 {
-						return srv.Port
-					}
-				}
-			case <-again.Done():
-				waiting = false
-			}
+		if port := awaitPort(t, q, name); port != 0 {
+			return port
 		}
 	}
 	return 0
+}
+
+// awaitPort is the port the next answer for name gives, 0 when none comes within a
+// second.
+func awaitPort(t *testing.T, q mdns.QueryConn, name string) uint16 {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	for {
+		select {
+		case r := <-q.Responses():
+			m := new(dns.Msg)
+			if m.Unpack(r.Msg) != nil {
+				continue
+			}
+			for _, rr := range m.Answer {
+				if srv, ok := rr.(*dns.SRV); ok && strings.EqualFold(srv.Hdr.Name, name) && srv.Hdr.Ttl > 0 {
+					return srv.Port
+				}
+			}
+		case <-ctx.Done():
+			return 0
+		}
+	}
 }
 
 // TestNodeAndControllerAnswerSideBySide: a node and a controller in one process,

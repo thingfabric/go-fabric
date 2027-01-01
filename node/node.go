@@ -648,7 +648,9 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 		onDemand: cm.WindowOnDemand, unlessStopping: n.unlessStopping,
 	}
 	n.window.retryBLE = func() {
-		n.tryLater("ble", func(context.Context) bool { return n.window.settleBLE(n.windowLife, n.br.CommissioningWindow()) })
+		n.tryLater("ble", func(context.Context) bool {
+			return n.window.settleBLE(n.windowLife, n.br.CommissioningWindow()) //nolint:contextcheck // the window's advertising outlives the attempt
+		})
 	}
 	if rec := n.pairRec; rec != nil {
 		h := n.window
