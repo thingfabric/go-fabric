@@ -602,12 +602,27 @@ func (c *Client) RevocationPoints(ctx context.Context) ([]RevocationPoint, error
 	return c.supportedPoints(raw), nil
 }
 
+// IssuerRevocationPoints is the ledger's answer on the revocation distribution
+// points of one issuer.
+type IssuerRevocationPoints struct {
+	// Points are the points this client can read.
+	Points []RevocationPoint
+	// Unsupported is the number of points the answer has beside them, in a
+	// schema version this client does not know. With any the answer is
+	// incomplete: a revocation behind such a point is not known from it, and
+	// that a point is missing from Points does not say that the ledger has it no
+	// more.
+	Unsupported int
+}
+
 // RevocationPointsByIssuer lists the revocation distribution points of the
 // issuer with key identifier issuerSKID — DclClient.
 // fetchRevocationDistributionPointsByIssuer (DclClient.ts:285-298): GET
-// /dcl/pki/revocation-points/{issuerSubjectKeyId}; an answer without the
-// record is no point, one of another schema version an error.
-func (c *Client) RevocationPointsByIssuer(ctx context.Context, issuerSKID string) ([]RevocationPoint, error) {
+// /dcl/pki/revocation-points/{issuerSubjectKeyId}. An issuer without points is
+// the ledger's NOT_FOUND ([IsNotFound]) or an empty list; an answer without the
+// list, or whose record has another schema version, is an error
+// (BD-Matter-DCL-StoredCRLsWithoutLedger).
+func (c *Client) RevocationPointsByIssuer(ctx context.Context, issuerSKID string) (IssuerRevocationPoints, error) {
 	var resp struct {
 		ByIssuer *struct {
 			Points        []versioned[rawRevocationPoint] `json:"points"`
@@ -615,15 +630,20 @@ func (c *Client) RevocationPointsByIssuer(ctx context.Context, issuerSKID string
 		} `json:"pkiRevocationDistributionPointsByIssuerSubjectKeyID"`
 	}
 	if err := c.fetchJSON(ctx, "/dcl/pki/revocation-points/"+encodeURIComponent(issuerSKID), &resp); err != nil {
-		return nil, err
+		return IssuerRevocationPoints{}, err
 	}
-	if resp.ByIssuer == nil {
-		return nil, nil
+	answer := resp.ByIssuer
+	if answer == nil {
+		return IssuerRevocationPoints{}, dclErrorf("the answer on the revocation points of %s does not have their record", issuerSKID)
 	}
-	if v := resp.ByIssuer.SchemaVersion; v == nil || *v != 0 {
-		return nil, dclErrorf("unknown schema version %s of the revocation points of %s", versionText(v), issuerSKID)
+	if v := answer.SchemaVersion; v == nil || *v != 0 {
+		return IssuerRevocationPoints{}, dclErrorf("unknown schema version %s of the revocation points of %s", versionText(v), issuerSKID)
 	}
-	return c.supportedPoints(resp.ByIssuer.Points), nil
+	if answer.Points == nil {
+		return IssuerRevocationPoints{}, dclErrorf("the answer on the revocation points of %s does not have their list", issuerSKID)
+	}
+	points := c.supportedPoints(answer.Points)
+	return IssuerRevocationPoints{Points: points, Unsupported: len(answer.Points) - len(points)}, nil
 }
 
 // warnDropped is supportedRecords' warning (DclClient.ts:305-313).

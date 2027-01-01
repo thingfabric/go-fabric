@@ -631,8 +631,8 @@ The commissioner checks the device's attestation against a trust store:
   `CertificateOptions.CRLStore` the revocation lists it accepted (in a
   directory with `dcl.DirectoryCRLStore`, or a store of your own behind
   `dcl.CRLStore`). With the lists kept, a revocation survives a restart while
-  the ledger does not answer, its list cannot be downloaded or an older one is
-  served. A `Client` without
+  the ledger does not answer or its answer cannot be read in full, its list
+  cannot be downloaded or an older one is served. A `Client` without
   a `CRLStore` is refused with `controller/dcl.ErrCRLStoreRequired`; a host that keeps
   nothing between runs passes a `dcl.MemoryCRLStore` and has this for the life
   of the process only.

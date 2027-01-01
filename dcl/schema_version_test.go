@@ -82,7 +82,7 @@ func TestRecordsWithoutASchemaVersion(t *testing.T) {
 			return map[string]any{"pkiRevocationDistributionPointsByIssuerSubjectKeyID": stated(map[string]any{"points": []any{stated(point, 0)}}, v)}
 		}, func(ctx context.Context, c *Client) (bool, error) {
 			got, err := c.RevocationPointsByIssuer(ctx, "AABB")
-			return listed(len(got), err)
+			return listed(len(got.Points), err)
 		}, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {

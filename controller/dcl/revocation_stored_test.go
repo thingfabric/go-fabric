@@ -168,3 +168,127 @@ func marshalCRLs(t *testing.T, crls any) []byte {
 	}
 	return b
 }
+
+const pointsObject = "pkiRevocationDistributionPointsByIssuerSubjectKeyID"
+
+// unknownVersions publishes the ledger's answer for the issuer again, its i-th
+// points with a schema version this module does not know.
+func (d *dclCrlDates) unknownVersions(t *testing.T, i ...int) {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, d.f.url(d.pointsPath()), http.NoBody)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := d.f.client().HTTPClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var answer map[string]struct {
+		Points        []map[string]any `json:"points"`
+		SchemaVersion int              `json:"schemaVersion"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&answer); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range i {
+		answer[pointsObject].Points[n]["schemaVersion"] = 1
+	}
+	d.f.json(d.pointsPath(), http.StatusOK, answer)
+}
+
+// TestUnreadableAnswerKeepsStoredCRLs: an answer of the ledger this module
+// cannot read, or reads in part, takes no known revocation back, neither in the
+// process that knew it nor after a restart. The points it can read count, the
+// ledger is asked again at each check, and an answer that is read in full
+// decides alone.
+func TestUnreadableAnswerKeepsStoredCRLs(t *testing.T) {
+	t.Parallel()
+	other := uint16(0xFFF2)
+	for name, tc := range map[string]struct {
+		change func(t *testing.T, d *dclCrlDates)
+		// otherRead says that the second point is read, and its new list with it.
+		otherRead bool
+	}{
+		"no point of a known version": {change: func(t *testing.T, d *dclCrlDates) {
+			t.Helper()
+			d.unknownVersions(t, 0, 1)
+		}},
+		"one point of an unknown version": {change: func(t *testing.T, d *dclCrlDates) {
+			t.Helper()
+			d.unknownVersions(t, 0)
+		}, otherRead: true},
+		"no object": {change: func(_ *testing.T, d *dclCrlDates) {
+			d.f.json(d.pointsPath(), http.StatusOK, map[string]any{})
+		}},
+		"no list": {change: func(_ *testing.T, d *dclCrlDates) {
+			d.f.json(d.pointsPath(), http.StatusOK, map[string]any{pointsObject: map[string]any{"schemaVersion": 0}})
+		}},
+	} {
+		for _, restart := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s, restart %t", name, restart), func(t *testing.T) {
+				t.Parallel()
+				d := newDclCrlDates(t)
+				points := []dclCrlPoint{
+					d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(2)}, dclCrlRevokedSerial),
+					d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(2)}),
+				}
+				points[1].vid = &other
+				d.serve(t, points...)
+				d.want(t, true)
+				if restart {
+					d.serve(t, points...)
+				} else {
+					d.clock.advance(revocationLifetime)
+				}
+				d.f.bytes("/1.crl", d.crl(t, dclCrlOptions{thisUpdate: d.daysAgo(1)}, dclCrlOtherRevoked))
+				tc.change(t, d)
+				for range 3 {
+					before := d.f.hit(d.pointsPath())
+					d.want(t, true)
+					if got := dclCrlIsRevoked(t, d.s, d.paa.skid, dclCrlOtherRevoked, nil); got != tc.otherRead {
+						t.Fatalf("revoked by the second list %t, want %t", got, tc.otherRead)
+					}
+					if d.f.hit(d.pointsPath()) != before+2 {
+						t.Fatal("the ledger was not asked again")
+					}
+				}
+				d.s.revocations.records.awaitSaved(t.Context())
+				if stored, ok := d.s.revocations.records.load(t.Context(), hexUpper(d.paa.skid)); !ok || len(stored) != 2 {
+					t.Fatalf("%d lists stored, want both", len(stored))
+				}
+				// An answer without points, read in full.
+				d.f.json(d.pointsPath(), http.StatusOK, map[string]any{pointsObject: map[string]any{"schemaVersion": 0, "points": []any{}}})
+				d.want(t, false)
+				if stored, ok := d.s.revocations.records.load(t.Context(), hexUpper(d.paa.skid)); !ok || len(stored) != 0 {
+					t.Fatalf("%d lists stored after an answer without points", len(stored))
+				}
+			})
+		}
+	}
+}
+
+// TestPartlyReadAnswerWithoutTheStore: what the process knew of a point it
+// cannot read any more holds although the store gives nothing, and is not
+// collected anew with each lookup.
+func TestPartlyReadAnswerWithoutTheStore(t *testing.T) {
+	t.Parallel()
+	other := uint16(0xFFF2)
+	d := newDclCrlDates(t)
+	points := []dclCrlPoint{d.point(t, dclCrlOptions{}, dclCrlRevokedSerial), d.point(t, dclCrlOptions{})}
+	points[1].vid = &other
+	d.serve(t, points...)
+	d.want(t, true)
+	akid := hexUpper(d.paa.skid)
+	if err := d.opts.CRLStore.Delete(t.Context(), dcl.CRLRecords, akid); err != nil {
+		t.Fatal(err)
+	}
+	d.clock.advance(revocationLifetime)
+	d.unknownVersions(t, 0)
+	for range 3 {
+		d.want(t, true)
+	}
+	if n := len(d.s.revocations.last[akid].entries); n != 2 {
+		t.Fatalf("%d lists in the lookup, want 2", n)
+	}
+}
