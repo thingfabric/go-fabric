@@ -907,7 +907,14 @@ func (w *attributeWrite) apply(ctx context.Context, ep *Endpoint, srv contract.C
 	if status := writtenHeld(w.d.definitions(), srv, attrID, v); !status.IsSuccess() {
 		return refusedWrite(ctx, aPath, status, pairsignal.OriginValidation)
 	}
-	res := w.d.writeStored(writeCtx, ep, srv, aPath, v)
+	writeCtx, end, ok := beginCall(writeCtx, ep, aPath.Cluster, "attribute", uint32(attrID))
+	if !ok {
+		return refusedWrite(ctx, aPath, contract.StatusBusy, pairsignal.OriginServer)
+	}
+	res := func() im.WriteResult {
+		defer end()
+		return w.d.writeStored(writeCtx, ep, srv, aPath, v)
+	}()
 	w.d.settleChanges(ctx, ep, srv)
 	// A successful write that changed the cluster advances the
 	// endpoint-hosted DataVersion once, so DataVersionFilters
@@ -954,7 +961,7 @@ func (d *TopologyDispatcher) Invoke(ctx context.Context, subject contract.Subjec
 			return refusedInvoke(ctx, path, contract.StatusUnsupportedCommand, pairsignal.OriginPath)
 		}
 		invokeCtx := contract.WithOrigin(im.WithCommandPath(ctx, path), contract.OriginCommand)
-		resp, err := invokeHeld(invokeCtx, d.definitions(), d.trace(), srv, path, fields, d.responseWriter())
+		resp, err := d.invokeBounded(invokeCtx, ep, srv, path, fields)
 		d.settleChanges(ctx, ep, srv)
 		if err != nil {
 			status, cs, hasCS := classifyError(err)
@@ -1125,7 +1132,7 @@ func (d *TopologyDispatcher) InvokeAuthorized(ctx context.Context, subject contr
 	for _, t := range d.commandTargets(path, authorize) {
 		ePath := path.At(t.ep.ID)
 		invokeCtx := contract.WithOrigin(im.WithCommandPath(ctx, ePath), contract.OriginCommand)
-		resp, err := invokeHeld(invokeCtx, d.definitions(), d.trace(), t.srv, ePath, fields, d.responseWriter())
+		resp, err := d.invokeBounded(invokeCtx, t.ep, t.srv, ePath, fields)
 		d.settleChanges(ctx, t.ep, t.srv)
 		res := im.InvokeResult{Path: ePath, Response: resp, Status: contract.StatusSuccess}
 		if err != nil {
@@ -1561,6 +1568,17 @@ func persistedWrite(ctx context.Context, tr tracing.Port, srv contract.ClusterSe
 	res := writeOne(ctx, tr, srv, path, value)
 	applied = res.Status == contract.StatusSuccess
 	return res
+}
+
+// invokeBounded is [invokeHeld] within the bounds of a peer's call ([beginCall]).
+func (d *TopologyDispatcher) invokeBounded(ctx context.Context, ep *Endpoint, srv contract.ClusterServer, at im.ConcreteCommandPath, fields any) (any, error) {
+	callCtx, end, ok := beginCall(ctx, ep, at.Cluster, "command", uint32(at.Command))
+	if !ok {
+		pairsignal.MarkOrigin(ctx, uint16(at.Endpoint), uint32(at.Cluster), uint32(at.Command), pairsignal.OriginServer)
+		return nil, spec.Errorf(contract.StatusBusy, "endpoint: %d commands or writes of the server have not returned", maxOverdueCalls)
+	}
+	defer end()
+	return invokeHeld(callCtx, d.definitions(), d.trace(), srv, at, fields, d.responseWriter())
 }
 
 // invokeHeld runs the wire command cmdID on srv between the definition's

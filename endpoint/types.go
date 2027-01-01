@@ -455,6 +455,9 @@ type endpointState struct {
 	instance  any
 	uniqueID  string
 	assembled bool
+	// overdue are the calls of the instance's servers that have not come back
+	// ([beginCall]).
+	overdue overdueCalls
 	// instMu guards trackers and kept.
 	instMu   sync.Mutex
 	trackers map[datatype.ClusterID]*contract.DataVersionTracker

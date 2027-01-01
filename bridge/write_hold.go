@@ -524,7 +524,7 @@ func (b *Bridge) applyWriteHeld(ctx context.Context, d im.Dispatcher, req im.Wri
 	if td, ok := d.(*endpointpkg.TopologyDispatcher); ok {
 		d = phasedWriter{TopologyDispatcher: td, holds: b.wiring.holds(), work: inflight.Of(b.clk())}
 	}
-	b.holdWrite(ctx, writeScopeOf(req), func() []im.WriteResult {
+	b.holdWrite(ctx, writeScopeOf(req), func(ctx context.Context) []im.WriteResult {
 		out = im.HandleWrite(ctx, d, contract.SubjectOf(ctx), req)
 		return out.Results
 	})
@@ -538,11 +538,32 @@ func (b *Bridge) applyWriteHeld(ctx context.Context, d im.Dispatcher, req im.Wri
 // no hold outlives its write. ctx is the write's: the quieter paths it
 // settles hand it to their throttles ([quietPath.check]); nothing of the
 // hold or the settle is decided by it.
-func (b *Bridge) holdWrite(ctx context.Context, scope writeScope, run func() []im.WriteResult) {
+//
+// A write that does not come back holds nothing for longer than the others wait for
+// it ([sessionturn.Overdue]): what is held then is settled without a record, and a
+// notification after that is reported at once, so a cluster's version may advance
+// twice for one change.
+func (b *Bridge) holdWrite(ctx context.Context, scope writeScope, run func(ctx context.Context) []im.WriteResult) {
 	b.wiring.holds().begin(scope)
-	var results []im.WriteResult
-	defer func() { b.settleWrite(ctx, scope, recordOf(results)) }()
-	results = run()
+	var (
+		results []im.WriteResult
+		settled sync.Once
+	)
+	defer func() {
+		rec, overdue := recordOf(results), true
+		settled.Do(func() {
+			overdue = false
+			b.settleWrite(ctx, scope, rec)
+		})
+		if overdue {
+			b.wiring.currentSet().rememberWritten(rec.changed)
+		}
+	}()
+	results = run(sessionturn.OnOverdue(ctx, func() {
+		b.contain("write_overdue", func() {
+			settled.Do(func() { b.settleWrite(ctx, scope, writeRecord{}) })
+		})
+	}))
 }
 
 // settleWrite ends the hold of a write and settles what it held, judged by

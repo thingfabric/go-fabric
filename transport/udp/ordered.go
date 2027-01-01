@@ -19,7 +19,9 @@ import (
 // the stream's turn to the next datagram before the handler returns; a
 // handler calls it before it waits for something only a later datagram of
 // the same stream can bring (the peer's answer to what it just sent).
-// Returning releases the turn too; release is idempotent.
+// Returning releases the turn too; release is idempotent. A handler that
+// released its turn no longer counts against the listener's bound of
+// concurrent datagrams, so a caller releases only in handlers it bounds itself.
 type OrderedHandler func(buf []byte, src *net.UDPAddr, release func())
 
 // OrderKey says how [Listener.ServeOrdered] orders a datagram, read from the
@@ -205,10 +207,14 @@ type orderedDispatch struct {
 	barrier *orderedQueue
 	last    *orderedTurn
 	// pending counts the datagrams of every stream that are queued or
-	// being handled — one that waits for the barrier is still queued —
+	// have their turn — one that waits for the barrier is still queued —
 	// bounded by [orderedQueue.budget], a second budget beside the
 	// unordered pool's semaphore, so at most 2 × [maxConcurrentDispatch] +
-	// [maxBarrierBacklog] datagrams are in flight in all. A stream
+	// [maxBarrierBacklog] datagrams are in flight in all. A datagram whose
+	// handler released its turn and runs on counts no more: a handler that
+	// waits for a peer, or does not come back, would otherwise keep every
+	// other stream's datagrams out. Whoever releases a turn bounds those
+	// handlers. A stream
 	// key is read from the datagram before any session lookup, so a flood
 	// of forged session ids would otherwise open one queue, one drain
 	// goroutine and up to [maxOrderedBacklog] buffers per id without any
@@ -382,15 +388,17 @@ func (o *orderedDispatch) drain(l *Listener, key uint32, q *orderedQueue) {
 
 		o.awaitBarrier(it)
 		var once sync.Once
-		release := func() { once.Do(func() { close(it.turn.over) }) }
-		go func() {
-			defer l.inflight.Done()
-			defer l.done()
-			defer func() {
+		release := func() {
+			once.Do(func() {
 				o.mu.Lock()
 				o.pending--
 				o.mu.Unlock()
-			}()
+				close(it.turn.over)
+			})
+		}
+		go func() {
+			defer l.inflight.Done()
+			defer l.done()
 			defer release()
 			l.safeDispatch(func(buf []byte, src *net.UDPAddr) { o.handler(buf, src, release) }, it.buf, it.src)
 		}()

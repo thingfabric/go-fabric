@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -61,6 +62,47 @@ func TestReadBehindAGroupCommandSeesIt(t *testing.T) {
 		}
 		if waited := time.Since(sent); waited != takes {
 			t.Errorf("the Read was answered after %v, want %v, when the command ended", waited, takes)
+		}
+	})
+}
+
+// TestAGroupCommandThatDoesNotReturn: the next group message waits for a bounded
+// time behind one whose handler does not come back, and runs then.
+func TestAGroupCommandThatDoesNotReturn(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		gh := newGroupcastHarness(t, 1)
+		lamp := gh.lampIDs()[0]
+		release := make(chan struct{})
+		t.Cleanup(func() { close(release) })
+		start := time.Now()
+		ran := make(chan time.Duration, 2)
+		var calls atomic.Int32
+		gh.lamps[uint16(lamp)].work = func(context.Context) {
+			ran <- time.Since(start)
+			if calls.Add(1) == 1 {
+				<-release
+			}
+		}
+		key := bytes.Repeat([]byte{0x3C}, 16)
+		if st := gh.gcStatus(t, 0x00, joinGroupFields(0x0303, []datatype.EndpointNumber{lamp}, 0x0044, key, bptr(true), nil, nil)); !st.IsSuccess() {
+			t.Fatalf("JoinGroup: %v", st)
+		}
+		sender := newGroupSender(t, key)
+		start = time.Now()
+		for range 2 {
+			gh.send(t, sender.seal(0x0303, im.OpcodeInvokeRequest, groupInvoke(t, 0x0006, 0x01, nil)))
+		}
+		if at := <-ran; at != 0 {
+			t.Errorf("the first group command ran after %v", at)
+		}
+		select {
+		case at := <-ran:
+			if at == 0 || at > 10*time.Second {
+				t.Errorf("the second group command ran after %v, want behind the first one's bound", at)
+			}
+		case <-time.After(time.Minute):
+			t.Error("the group stream stands still behind a command that does not return")
 		}
 	})
 }

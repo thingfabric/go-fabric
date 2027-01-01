@@ -248,8 +248,9 @@ func (b *Bridge) dispatchGroupMessage(ctx context.Context, buf []byte, src peerR
 	if dispatcher == nil {
 		return nil
 	}
-	// The group messages are handled one at a time ([Bridge.dispatch]).
-	ctx = sessionturn.Keep(ctx)
+	// The group messages are handled one at a time ([Bridge.dispatch]), as long as
+	// each comes back.
+	ctx = sessionturn.KeepWhileDue(ctx)
 	// The message's Group subject: its fabric and group. A path naming
 	// another node writes nothing: this node's id on the group's fabric, as
 	// the unicast write states it.
@@ -314,7 +315,7 @@ func (b *Bridge) serveGroupRequest(ctx context.Context, msg *groups.Message, pro
 		// 2fc8945be; Datasource.ts:1672-1673, :1527 →
 		// BehaviorBacking.ts:454-457 → ProtocolService.ts:134-144).
 		var outcome im.GroupWriteOutcome
-		b.holdWrite(gctx, writeScopeOf(req), func() []im.WriteResult {
+		b.holdWrite(gctx, writeScopeOf(req), func(gctx context.Context) []im.WriteResult {
 			outcome = im.HandleGroupWrite(gctx, dispatcher, subject, req)
 			return outcome.Results
 		})
@@ -408,9 +409,9 @@ func invokeOutcomeEvents(msg *groups.Message, srcIP net.IP, report im.GroupInvok
 // same command and commit as a concrete one
 // (CommandInvokeResponse.ts:336-364, :499 at 2fc8945be).
 func (b *Bridge) handleGroupInvoke(ctx context.Context, d im.GroupDispatcher, subject contract.Subject, req im.InvokeRequest) im.GroupInvokeReport {
-	before := b.snapshotInvokedClusters(ctx, d, req)
-	defer b.reportInvokeChanges(ctx, d, before)
-	return im.HandleGroupInvoke(ctx, d, subject, req)
+	commits := b.snapshotInvokedClusters(ctx, d, req)
+	defer b.reportInvokeChanges(ctx, d, commits)
+	return im.HandleGroupInvoke(b.whileDue(ctx, commits), d, subject, req)
 }
 
 // groupDispatcher is the dispatcher of one group message, typed as one that can
