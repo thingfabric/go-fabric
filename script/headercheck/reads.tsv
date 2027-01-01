@@ -564,7 +564,7 @@ cluster/core/general_commissioning_rolled_back_test.go	4845beea4834	mirrors beha
 cluster/core/general_commissioning_tc.go	770bd02c970a	mirrors behaviour	connectedhomeip	src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp	whole	-
 cluster/core/general_commissioning_tc_chip_test.go	bb8283852cd2	ported test	connectedhomeip	src/app/clusters/general-commissioning-server/tests/TestGeneralCommissioningCluster.cpp	whole	-
 cluster/core/general_commissioning_waited_rollback_test.go	8c1c8123dc4a	own	-	-	whole	-
-cluster/core/general_diagnostics.go	432c823ebffa	mirrors behaviour	matter.js	packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts	whole	GeneralDiagnosticsServer.ts: a check, a dispatch and a size rule, each in its own form; read again 2027-01-01
+cluster/core/general_diagnostics.go	432c823ebffa	mirrors behaviour	matter.js	packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts	whole	GeneralDiagnosticsServer.ts: the enable-key gate before its two commands, which stand in the order of their ids; their statements are on record as portions; read again 2027-01-01
 cluster/core/general_diagnostics_operational_hours_parity_matterjs_test.go	7a521222f4fe	ported test	matter.js	packages/node/test/behaviors/general-diagnostics/GeneralDiagnosticsOperationalHoursTest.ts	passages	-
 cluster/core/general_diagnostics_test.go	a1893ab37523	mirrors behaviour	matter.js	packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
 cluster/core/gkm_mapping_rules_internal_test.go	e4ee33015102	own	-	-	whole	-
@@ -712,7 +712,7 @@ cluster/jointfabric/icac.go	73c8113a6ce2	mirrors behaviour	connectedhomeip	src/a
 cluster/jointfabric/read_access_test.go	46fad80bfce8	own	-	-	whole	-
 cluster/jointfabric/set_one_commit_test.go	04ab80e48476	own	-	-	whole	-
 cluster/levelcontrol/follows_onoff_test.go	9f43b26f143e	own	-	-	whole	-
-cluster/levelcontrol/held.go	73199f8f908c	own	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	whole	an implementation of the level port; two short rules have the behaviour; the empty command methods stand in the order of the command ids; read again 2027-01-01
+cluster/levelcontrol/held.go	73199f8f908c	mirrors behaviour	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	whole	an implementation of the level port around a level of its own; the start-up sequence, two short rules and the On/Off reaction have the behaviour, with the module's own functions between; the empty command methods stand in the order of the command ids; read again 2027-01-01
 cluster/levelcontrol/host_notify_ctx_test.go	09202a134ade	own	-	-	whole	-
 cluster/levelcontrol/joined_ramp_test.go	931839879aba	own	-	-	whole	-
 cluster/levelcontrol/levelcontrol_server.go	30df38a57676	mirrors behaviour	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	passages	read again 2026-12-31
