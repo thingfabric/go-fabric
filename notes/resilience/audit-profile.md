@@ -189,6 +189,8 @@ B backup and restore, C interrupted and refused writes, D start and stop, E lost
 dependencies, F long runs, G locks and callbacks, H load, I notice and repair, J
 delivery, K Matter. J has no slice: a library is not delivered as a program.
 
+The last audit read the code at `2a45cf77aa` (v0.52.0, with the nested modules).
+
 | # | Slice (event, process) | Files | Catalogue topics | Last audit |
 | --- | --- | --- | --- | --- |
 | 1 | Upgrade of a node | `store/` (schema, migrations, seal steps), `endpoint/sqlitestore/`, `node/persist.go`, `node/surface_stability.go`, `openStores` in `node/` | A, I, K | 2027-01-01 |
