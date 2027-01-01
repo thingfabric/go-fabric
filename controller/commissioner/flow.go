@@ -220,7 +220,11 @@ type flow struct {
 	// request or a step (requestContext). Read and written on the flow's
 	// goroutine only.
 	committed bool
-	dacKey    *ecdsa.PublicKey
+	// unconfirmed is set while CommissioningComplete is under way and stays so
+	// without a CommissioningCompleteResponse: the device may have kept the fabric
+	// ([UnconfirmedError]). Used on the flow's goroutine only.
+	unconfirmed bool
+	dacKey      *ecdsa.PublicKey
 	// attested is the product the attestation validated, nil while it has not
 	// ([Result.AttestedVendorID]).
 	attested       *attestedProduct
@@ -1659,23 +1663,45 @@ func (f *flow) reconnectWithDevice(ctx context.Context) (stepResult, error) {
 // on the "unlimited" network profile, which no exchange slot throttles
 // (`{ network: "unlimited" }`, :2188-2189), with the extended response
 // timeout (:2185-2187).
+//
+// Options.BeforeComplete runs ahead of the cut-off, so its error and the
+// caller's cancel meanwhile end the commissioning as in any step before.
 func (f *flow) completeCommissioning(ctx context.Context) (stepResult, error) {
-	f.committed = true
+	if f.opts.BeforeComplete != nil {
+		if err := f.opts.BeforeComplete(ctx, f.result()); err != nil {
+			return 0, err
+		}
+		if err := ctx.Err(); err != nil {
+			return 0, err
+		}
+	}
+	f.committed, f.unconfirmed = true, true
 	ctx = f.requestContext(ctx)
 	res, err := f.invokeWith(ctx, gencomm.CommissioningCompleteRequest{},
 		interaction.InvokeOptions{ExtendedFailSafeTimeout: true, ClientRequest: interaction.ClientRequest{Network: peer.NetworkUnlimited}})
 	if err != nil {
-		return 0, err
+		return 0, err // a status too: it may follow the device's commit
 	}
 	var resp gencomm.CommissioningCompleteResponse
 	if err := response(res, "CommissioningCompleteResponse", resp.DecodeTLV); err != nil {
 		return 0, err
 	}
+	f.unconfirmed = false
 	if err := f.ensureGeneralCommissioningSuccess("commissioningComplete", resp.ErrorCode, resp.DebugText); err != nil {
 		return 0, err
 	}
 	f.failsafeEnded()
 	return stepSuccess, nil
+}
+
+// result is the result of the flow once CommissioningComplete succeeds.
+func (f *flow) result() Result {
+	res := Result{Address: f.address, FabricIndexOnPeer: f.data.fabricIndex}
+	if a := f.attested; a != nil {
+		vendor, product := a.vendorID, a.productID
+		res.AttestedVendorID, res.AttestedProductID = &vendor, &product
+	}
+	return res
 }
 
 // updateFabricLabel is step 98.1 (ControllerCommissioningFlow.ts:1591-1620): UpdateFabricLabel when the

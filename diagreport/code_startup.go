@@ -51,6 +51,10 @@ const (
 	// CodeProbeNotRun: a check did not run or could not observe what it
 	// checks; its evidence says why. It is never a pass.
 	CodeProbeNotRun Code = "probe-not-run"
+	// CodeCommissioningUnfinished: the controller ended, or the device fell
+	// silent, before the end of a commissioning was known; the finding names
+	// the nodes.
+	CodeCommissioningUnfinished Code = "commissioning-unfinished"
 )
 
 // The startup report's guided steps.
@@ -68,6 +72,7 @@ var (
 	hintBindPolicy      = StepHint{"bind-policy", "The system refused the port: check the container or sandbox policy, and that a port below 1024 is allowed to this process."}
 	hintHostWiring      = StepHint{"host-wiring", "The application embedding this software leaves a required part unwired: report it to its developer with this report."}
 	hintAttestationFile = StepHint{"attestation-files", "Check the configured attestation files (DAC, its key, PAI, Certification Declaration): that they exist, load, and belong to this product's vendor and product id."}
+	hintResumePairing   = StepHint{"resume-pairing", "Resume the pairing of the named device while it is on. If that fails for good, the device is not on the fabric: remove it here and pair it again."}
 	hintStartReport     = StepHint{"start-report", "Report the failed start with this report."}
 	hintNetworkUp       = StepHint{"network-up", "Check that a network interface other than loopback is up; a container needs host networking."}
 	hintJoinErrno       = StepHint{"join-errno", "Act on the error the join returned: the interface went away (ENODEV), a membership is stale (EADDRINUSE: restart), the membership limit is reached (ENOBUFS), or a policy refuses it (EPERM)."}
@@ -210,6 +215,10 @@ var startupCatalogue = map[Code]entry{
 		responsibility: ResponsibilityNone,
 		summary:        "A check did not run or could not observe what it checks.",
 	},
+	CodeCommissioningUnfinished: {
+		responsibility: ResponsibilityUser, shared: ResponsibilityHost,
+		summary: "A device may be on this controller's fabric whose pairing did not come to its end.", steps: []StepHint{hintResumePairing},
+	},
 }
 
 // StartupCodes are the diagnoses the startup classifier returns, in
@@ -230,5 +239,5 @@ func StartupCodes() []Code {
 // StartupFindingCodes are the startup report's finding codes: its own and
 // the shared clock and IPv6 findings.
 func StartupFindingCodes() []Code {
-	return []Code{CodeMulticastJoinPartial, CodeContainerNetwork, CodeAttestationTestChain, CodeStoreUnlocked, CodeProbeNotRun, CodeClockImplausible, CodeIPv6LinkLocalOnly}
+	return []Code{CodeMulticastJoinPartial, CodeContainerNetwork, CodeAttestationTestChain, CodeStoreUnlocked, CodeProbeNotRun, CodeCommissioningUnfinished, CodeClockImplausible, CodeIPv6LinkLocalOnly}
 }

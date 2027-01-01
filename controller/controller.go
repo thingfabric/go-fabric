@@ -1450,6 +1450,19 @@ func (c *Controller) UnfinishedDecommissions() []*client.Node {
 	return st.reg.UnfinishedDecommissions()
 }
 
+// UnfinishedCommissionings is [client.Registry.UnfinishedCommissionings]: the
+// nodes whose device may be on the fabric, as the controller stopped, or the
+// device fell silent, before the end of their commissioning was known. They
+// are among [Controller.Nodes] and not started; resume, decommission or forget
+// each through the [Controller.Registry]. None once Close has begun.
+func (c *Controller) UnfinishedCommissionings() []*client.Node {
+	st, ok := c.open()
+	if !ok {
+		return nil
+	}
+	return st.reg.UnfinishedCommissionings()
+}
+
 // stack is what Close tears down, as a method read it under closeMu
 // while the controller was open.
 type stack struct {

@@ -490,6 +490,30 @@ them too) and decide, with the methods of `Controller.Registry()`:
 - `Registry.Forget` drops a node you know to be off the fabric,
 - `Registry.KeepCommissioned` takes the removal back; then start the node.
 
+The end of a commissioning is noted the same way. From its answer to
+CommissioningComplete on a device keeps the fabric, also when this process
+ends before it stored the node. So the node id and the address are stored
+before the command goes out. A store that refuses them ends the
+commissioning with `client.ErrNotPersisted`, and the device drops the
+fabric: make room and pair it again. A host that stops in that moment, or
+whose device answers no more, or with a status in place of its response
+(`*commissioner.UnconfirmedError`),
+has the node with `Node.CommissioningUnfinished()`: commissioned, not
+started. The next start logs it
+(`matter.controller.client.registry.commissioning_unfinished`), its report
+carries the finding `commissioning-unfinished`, and
+`Controller.UnfinishedCommissionings()` lists such nodes (`Inventory` marks
+them). The device may be on the fabric or may have gone back on its
+fail-safe's end. Decide with the methods of `Controller.Registry()`:
+
+- `Registry.ResumeCommissioning` finishes it with the device and starts the
+  node. It fails while the device is off, and for good when the device
+  dropped the fabric,
+- `Registry.Decommission` takes the fabric off the device and deletes the
+  node,
+- `Registry.Forget` drops a node whose device is not on the fabric. Until
+  then its node id is not given to another device.
+
 `Registry.UpdateOperationalCertificate` gives a commissioned node a new
 operational key pair and the certificate (NOC) for it, as matter.js's
 `ClientNode.updateOperationalCertificate`: under a fail-safe
@@ -1531,8 +1555,11 @@ VendorID, ProductID, PrivacyMasked}`) publishes the controller's
 `Registry.CompleteCommissioning(ctx, nodeID, client.CompleteOptions{…})`
 finishes a commissioning another commissioner ran up to its operational
 hand-off (`commissioner.Options.FinalizeCommissioning`): the node is
-created on the shared fabric, started, and sent CommissioningComplete; any
-failure before an Ok deletes it.
+created on the shared fabric, started, and sent CommissioningComplete. A
+failure before that command, or a response with an error code, deletes it.
+Without a response the device may be on the fabric: the node is returned with a
+`*commissioner.UnconfirmedError` and stays unfinished, as after a `Commission`
+that ends this way, for `Registry.ResumeCommissioning`.
 
 ### The fabric label
 

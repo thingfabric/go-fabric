@@ -47,12 +47,19 @@ type CompleteOptions struct {
 // commission sets it up and started (:295-306); CommissioningComplete goes
 // out with the extended fail-safe response timeout (:308-320), and a
 // status or error code other than Ok is a commissioner.CommissioningError
-// (:322-346). Any failure up to an Ok deletes the node, so none is left
-// behind (:353-365). On the address of a node that failed to load the
+// (:322-346). A failure before that command goes out, and a response with an
+// error code, delete the node, so none is left behind (:353-365). Without a
+// response, for a status too, the device may be on the fabric: the node is
+// kept as [Node.CommissioningUnfinished], not started, and returned with a
+// [*commissioner.UnconfirmedError]; [Registry.ResumeCommissioning] finishes
+// it. On the address of a node that failed to load the
 // fabric operation is refused with its load error and nothing is erased
 // (Peers.ts:278, :282, :641 at 2fc8945be; [Registry.Forget] drops it). A
-// save that fails is no failure of the commissioning: the node is
-// completed, kept and returned with [ErrNotPersisted].
+// save that fails after CommissioningComplete went out is no failure of the
+// commissioning: the node is completed, kept and returned with
+// [ErrNotPersisted]. One before it is: like a commission ([Registry.Commission])
+// it does not begin unless the store took the note of it, and a host that stops
+// under it has the node as [Node.CommissioningUnfinished].
 func (r *Registry) CompleteCommissioning(ctx context.Context, nodeID datatype.NodeID, o CompleteOptions) (*Node, error) {
 	fabric := o.Fabric
 	if fabric == nil {
@@ -72,19 +79,22 @@ func (r *Registry) CompleteCommissioning(ctx context.Context, nodeID datatype.No
 	if err != nil {
 		return nil, err
 	}
-	if err := r.completeOperation(ctx, n, addr, o); err != nil {
-		if !errors.Is(err, ErrNotPersisted) {
-			return nil, err
-		}
-		perr = errors.Join(perr, err)
+	unsaved, err := r.completeOperation(ctx, n, addr, o)
+	var open *commissioner.UnconfirmedError
+	if errors.As(err, &open) {
+		return n, errors.Join(err, perr, unsaved)
 	}
-	return n, perr
+	if err != nil {
+		return nil, err
+	}
+	return n, errors.Join(perr, unsaved)
 }
 
-// completeOperation is CompleteCommissioning's fabric operation on n.
-func (r *Registry) completeOperation(ctx context.Context, n *Node, addr PeerAddress, o CompleteOptions) error {
+// completeOperation is CompleteCommissioning's fabric operation on n; perr is
+// what the store refused of a completed one.
+func (r *Registry) completeOperation(ctx context.Context, n *Node, addr PeerAddress, o CompleteOptions) (perr, err error) {
 	dropped := false
-	err := r.runFabricOperation(ctx, n, opCommission, func(ctx context.Context, h *held) error {
+	err = r.runFabricOperation(ctx, n, opCommission, func(ctx context.Context, h *held) error {
 		// A second call for the node that passed the check above before
 		// the first's ForAddress runs here after the first succeeded: it is
 		// refused, and the node the first commissioned stays. CommissionedAt,
@@ -96,7 +106,15 @@ func (r *Registry) completeOperation(ctx context.Context, n *Node, addr PeerAddr
 		if !n.Record().CommissionedAt.IsZero() {
 			return fmt.Errorf("%w: %s", ErrAlreadyCommissioned, n.ID())
 		}
-		perr, err := r.complete(ctx, h, addr, o)
+		unsaved, err := r.complete(ctx, h, addr, o)
+		var open *commissioner.UnconfirmedError
+		if errors.As(err, &open) {
+			// The device may be on the fabric: the node stays, with its note,
+			// and like any unfinished one it is not started.
+			r.log.WarnContext(ctx, "matter.controller.client.registry.commissioning_unfinished", slog.String("node", n.ID()), slog.String("peer", peerAddressString(addr)), slog.Any("err", err))
+			perr = unsaved
+			return errors.Join(err, n.Stop(context.WithoutCancel(ctx)))
+		}
 		if err != nil {
 			var derr error
 			if dropped, derr = r.deleteNode(context.WithoutCancel(ctx), n, nil); derr != nil {
@@ -104,19 +122,27 @@ func (r *Registry) completeOperation(ctx context.Context, n *Node, addr PeerAddr
 			}
 			return err
 		}
-		return perr
+		perr = unsaved
+		return nil
 	})
 	if dropped {
 		tellDeleted(ctx, n)
 	}
-	return err
+	return perr, err
 }
 
 // complete runs the completion on n. A save that fails does not stop it:
 // the failed saves come back as perr ([ErrNotPersisted]) beside err, the
-// completion's own failure, which alone deletes the node.
+// completion's own failure. That one deletes the node, unless it is a
+// [*commissioner.UnconfirmedError].
 func (r *Registry) complete(ctx context.Context, h *held, addr PeerAddress, o CompleteOptions) (perr, err error) {
 	n := h.node
+	// As in a commission: the store says first that the device's end of it is
+	// open, and one that cannot ends the completion.
+	if err := n.updateRecord(ctx, func(rec *Record) { rec.commissioning = true }); err != nil {
+		n.entries.drop(recordEntry) // not made again for a completion that ended
+		return nil, err
+	}
 	if o.DiscoveryData != nil || o.SessionParameters != nil {
 		d := peer.Descriptor{Address: addr, ReportedSessionParameters: o.SessionParameters}
 		if o.DiscoveryData != nil {
@@ -135,29 +161,47 @@ func (r *Registry) complete(ctx context.Context, h *held, addr PeerAddress, o Co
 	if err := n.Start(ctx); err != nil {
 		return nil, err
 	}
-	res, err := n.Invoke(ctx, 0, gencomm.CommissioningCompleteRequest{},
-		InvokeOptions{ExtendedFailSafeTimeout: true})
-	if err != nil {
-		if se, ok := asStatusError(err); ok {
-			return nil, &commissioner.CommissioningError{Kind: commissioner.ErrCommissioning, Message: fmt.Sprintf("CommissioningComplete failed for %d: status %v", addr.NodeID, se.Status), Cause: err}
-		}
+	// A device that is not reached was not told: the session comes first, so
+	// that an error behind it leaves the device's end of it open.
+	p := n.peer()
+	if p == nil {
+		return nil, ErrNotCommissioned
+	}
+	if _, err := p.Connect(ctx, peer.ConnectOptions{Network: peer.NetworkUnlimited}); err != nil {
 		return nil, err
 	}
-	var resp gencomm.CommissioningCompleteResponse
-	if !res.HasFields || resp.DecodeTLV(res.Fields) != nil {
-		return nil, &commissioner.CommissioningError{Kind: commissioner.ErrCommissioning, Message: fmt.Sprintf("CommissioningComplete for %d returned no response", addr.NodeID)}
-	}
-	if resp.ErrorCode != gencomm.CommissioningErrorOk {
-		return nil, &commissioner.CommissioningError{Kind: commissioner.ErrCommissioning, Message: fmt.Sprintf("CommissioningComplete failed for %d: %d %q", addr.NodeID, resp.ErrorCode, resp.DebugText)}
+	code, text, err := completeOn(ctx, n)
+	if err := completionError(addr, code, text, err); err != nil {
+		return perr, err
 	}
 	if r.leavingRegistry(h) {
 		return nil, &NodeGoneError{Node: n.ID(), Address: addr}
 	}
 	now := r.clock.Now()
-	perr = errors.Join(perr, n.updateRecord(ctx, func(rec *Record) { rec.CommissionedAt = now }))
+	perr = errors.Join(perr, n.updateRecord(ctx, func(rec *Record) {
+		rec.CommissionedAt = now
+		rec.commissioning = false
+	}))
 	r.log.InfoContext(ctx, "matter.controller.client.registry.commissioning_completed", slog.String("node", n.ID()), slog.String("peer", peerAddressString(addr)))
 	fire(ctx, n, "commissioned", &n.on.commissioned, &n.all.commissioned, struct{}{})
 	return perr, nil
+}
+
+// completionError is the error of a completion whose device, at addr, answered
+// CommissioningComplete with code and text, or for which err came in place of
+// a response. Only an error code says that the device did not keep the fabric;
+// a status may follow its commit, so err is a [*commissioner.UnconfirmedError].
+func completionError(addr PeerAddress, code gencomm.CommissioningErrorEnum, text string, err error) error {
+	if err != nil {
+		if se, ok := asStatusError(err); ok {
+			err = &commissioner.CommissioningError{Kind: commissioner.ErrCommissioning, Message: fmt.Sprintf("CommissioningComplete failed for %d: status %v", addr.NodeID, se.Status), Cause: err}
+		}
+		return &commissioner.UnconfirmedError{Address: addr, Cause: err}
+	}
+	if code != gencomm.CommissioningErrorOk {
+		return &commissioner.CommissioningError{Kind: commissioner.ErrCommissioning, Message: fmt.Sprintf("CommissioningComplete failed for %d: %d %q", addr.NodeID, code, text)}
+	}
+	return nil
 }
 
 // asStatusError is err's interaction status, when it carries one.

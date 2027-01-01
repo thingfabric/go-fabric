@@ -155,6 +155,13 @@ var defaultCASEConnectionTiming = Timing{
 // node started (:375) — an error of its initial read is returned and the
 // node stays commissioned. A commissioner error leaves the node as it was.
 //
+// The store learns whom it is about to hold before the device is told that its
+// commissioning is complete: when it cannot take that note the commission ends
+// with [ErrNotPersisted] and the device drops our fabric. A host that stops
+// from then on, or whose device does not answer any more
+// ([*commissioner.UnconfirmedError]), has the node as
+// [Node.CommissioningUnfinished] (by_design BD-Matter-CommissioningNote).
+//
 // The node's start is reported through o.Progress as the step
 // commissioner.StepSubscribe 21.1 — started, then succeeded or failed with
 // the start's error. It is never skipped: every commission that succeeds
@@ -167,7 +174,8 @@ func (r *Registry) Commission(ctx context.Context, n *Node, o CommissionOptions)
 
 func (r *Registry) commission(ctx context.Context, h *held, o CommissionOptions) error {
 	n := h.node
-	if n.IsCommissioned() {
+	unfinished := n.CommissioningUnfinished() && !n.isStarted()
+	if n.IsCommissioned() && !unfinished {
 		return fmt.Errorf("%w: %s", ErrAlreadyCommissioned, n.ID())
 	}
 	opts := o.Options
@@ -177,6 +185,10 @@ func (r *Registry) commission(ctx context.Context, h *held, o CommissionOptions)
 		return fmt.Errorf("%w: cannot commission %s into fabric %d, which is not ours", ErrForeignFabric, n.ID(), opts.Fabric.FabricIndex)
 	}
 	rec := n.Record()
+	note := r.newCommissionNote(h, &o)
+	opts.BeforeComplete = note.store(opts.BeforeComplete)
+	former := rec.PeerAddress
+	rec.PeerAddress = nil // the device is a commissionable one
 	if opts.Addresses == nil {
 		opts.Addresses = udpAddrs(rec.Addresses)
 	}
@@ -200,11 +212,16 @@ func (r *Registry) commission(ctx context.Context, h *held, o CommissionOptions)
 	// below runs under ctx, as matter.js starts the node without the
 	// commissioning's abort signal (CommissioningClient.ts:308, :375 at
 	// 2fc8945be).
+	if unfinished {
+		// Its address may be asked for again.
+		r.unbindPeer(h)
+		r.deletePeer(ctx, n, *former)
+	}
 	bctx, cancel, ended := commissionbound.Context(ctx, r.clock, o.CommissionTimeout, "CommissionOptions.CommissionTimeout")
 	res, err := r.cfg.Commissioner.Commission(bctx, opts)
 	cancel()
 	if err != nil {
-		return ended(err)
+		return note.failed(ctx, ended(err))
 	}
 	if r.leavingRegistry(h) {
 		return r.commissionedGone(ctx, h, res.Address)
@@ -220,11 +237,9 @@ func (r *Registry) commission(ctx context.Context, h *held, o CommissionOptions)
 	// the end so the caller knows a restart would lose the node.
 	now := r.clock.Now()
 	perr := n.updateRecord(ctx, func(rec *Record) {
-		a := res.Address
-		rec.PeerAddress = &a
+		rec.commissionedAs(res)
 		rec.CommissionedAt = now
-		rec.FabricIndexOnPeer = res.FabricIndexOnPeer
-		rec.AttestedVendorID, rec.AttestedProductID = res.AttestedVendorID, res.AttestedProductID
+		rec.commissioning = false
 	})
 	p := r.cfg.Peers.Get(res.Address)
 	if p == nil {

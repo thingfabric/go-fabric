@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/diagreport"
 	"thingfabric.dev/go-fabric/internal/diagrecord"
 	"thingfabric.dev/go-fabric/store"
@@ -46,8 +47,8 @@ func (c *Controller) listenStep(rec *diagrecord.StartRecorder, begun time.Time, 
 }
 
 // startFindings are the controller's start probes: the host's IPv6
-// addresses, the clock against its floor and the publication of the DNS-SD
-// records.
+// addresses, the clock against its floor, the publication of the DNS-SD
+// records and the unfinished commissionings.
 func (c *Controller) startFindings(ctx context.Context, rec *diagrecord.StartRecorder, env diagreport.Environment) []diagreport.Finding {
 	build, source := diagrecord.BuildFloor()
 	var lkg time.Time
@@ -70,7 +71,27 @@ func (c *Controller) startFindings(ctx context.Context, rec *diagrecord.StartRec
 		}
 		out = append(out, diagrecord.PublicationFinding(rec, err))
 	}
+	if st, _ := c.open(); st.reg != nil { // a start that failed before has no nodes to ask
+		out = append(out, commissioningsFinding(st.reg.UnfinishedCommissionings()))
+	}
 	return out
+}
+
+// commissioningsFinding names the nodes whose commissioning is unfinished
+// ([client.Node.CommissioningUnfinished]).
+func commissioningsFinding(nodes []*client.Node) diagreport.Finding {
+	f := diagreport.Finding{Probe: diagreport.ProbeCommissionings, OK: len(nodes) == 0}
+	if f.OK {
+		return f
+	}
+	f.Diagnosis = diagreport.Describe(diagreport.CodeCommissioningUnfinished)
+	for _, n := range nodes {
+		a, _ := n.PeerAddress()
+		id := nodeHex(a.NodeID)
+		f.Identifiers = append(f.Identifiers, diagreport.Identifier{Kind: diagreport.IdentifierNode, Value: id})
+		f.Diagnosis.Evidence = append(f.Diagnosis.Evidence, "The commissioning of node "+id+" did not come to its end.")
+	}
+	return f
 }
 
 // finishStart ends New's record: kept when the keeper exists, and on a
@@ -102,8 +123,8 @@ func (c *Controller) keepStartReport(ctx context.Context, r *diagreport.Report) 
 
 // DiagnoseStartup runs the startup self-test now and keeps its
 // [diagreport.KindStartup] report: the schema version, the socket the
-// controller listens on, the clock against its floor and the host's IPv6
-// addresses. A closed controller is [ErrClosed].
+// controller listens on, the clock against its floor, the host's IPv6
+// addresses and the unfinished commissionings. A closed controller is [ErrClosed].
 func (c *Controller) DiagnoseStartup(ctx context.Context) (*DiagnosticReport, error) {
 	if _, ok := c.open(); !ok {
 		return nil, ErrClosed

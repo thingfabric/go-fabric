@@ -143,6 +143,9 @@ const (
 	ProbeIPv6           = "ipv6-addresses"
 	ProbeClock          = "clock"
 	ProbeQueries        = "dns-sd-queries"
+	// ProbeCommissionings asks the controller's nodes for an unfinished
+	// commissioning.
+	ProbeCommissionings = "unfinished-commissionings"
 )
 
 // classifyNodeReach is the device side's verdict on one fabric.

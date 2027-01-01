@@ -73,6 +73,15 @@ func (e *entryWrites) unsaved(name string) *storeWrite {
 	return w.last
 }
 
+// drop makes the newest save of the entry name once at most: it is not made
+// again when the store refuses, or refused, it. The caller saves the entry
+// anew, or erases the node.
+func (e *entryWrites) drop(name string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.entries.Delete(name)
+}
+
 // addLocked adds w, the newest save of name. The caller holds mu.
 func (e *entryWrites) addLocked(name string, w *entryWrite) *storeWrite {
 	w.refused = false

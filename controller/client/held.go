@@ -41,17 +41,18 @@ const (
 	opDecommission
 	opCertificateUpdate
 	opKeepCommissioned
+	opResumeCommissioning
 )
 
 // String names the operation in the refusal of a second one.
 func (k operationKind) String() string {
-	return [...]string{"commission", "decommission", "certificate update", "take-back"}[k]
+	return [...]string{"commission", "decommission", "certificate update", "take-back", "resumed commission"}[k]
 }
 
 // verb is what the refused operation was to do to the node — matter.js
 // FABRIC_OPERATION_VERBS (Peers.ts:82-86 at 2fc8945be).
 func (k operationKind) verb() string {
-	return [...]string{"commission", "decommission", "update the operational certificate of", "keep the commissioning of"}[k]
+	return [...]string{"commission", "decommission", "update the operational certificate of", "keep the commissioning of", "resume the commissioning of"}[k]
 }
 
 // operation is a fabric operation in flight — an entry of

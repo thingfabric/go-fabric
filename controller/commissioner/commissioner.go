@@ -147,7 +147,11 @@ type Options struct {
 	Passcode uint32
 	// NodeID is the node id to assign; 0 draws a random operational node
 	// id no peer of the fabric has (ControllerCommissioner.ts:645-658). A
-	// peer's id, and the fabric's RootNodeID, is [ErrNodeIDConflict].
+	// peer's id, and the fabric's RootNodeID, is [ErrNodeIDConflict]. Do not
+	// reuse the id of a device that was forgotten and may still be on the
+	// fabric: when the new device's commissioning stays unfinished
+	// ([UnconfirmedError]), client.Registry.ResumeCommissioning may reach the
+	// former device at that id and adopt it as the new one.
 	NodeID datatype.NodeID
 	// Addresses are the device's addresses. Required unless Channel is set.
 	Addresses []*net.UDPAddr
@@ -224,6 +228,15 @@ type Options struct {
 	// ControllerCommissioningFlow.ts:2149-2155). It sends no
 	// CommissioningComplete then.
 	FinalizeCommissioning func(ctx context.Context, addr exchange.PeerAddress, dd *discovery.Device, params *sessionparams.Parameters) error
+	// BeforeComplete, when set, is called once the device answers on its
+	// operational address, right before CommissioningComplete goes out, with
+	// the result the commissioning has if the device confirms it: from that
+	// answer on the device keeps the fabric, also when this process ends
+	// before it could store whom it commissioned. An error ends the
+	// commissioning with the command unsent and the fail-safe ended, so the
+	// device drops the fabric. ctx still ends with the caller's. It is not
+	// called with FinalizeCommissioning.
+	BeforeComplete func(ctx context.Context, res Result) error
 	// CASEConnectionTimeout bounds the operational CASE connection; 0 is
 	// [DefaultCASEConnectionTimeout]; it must be finite (ControllerCommissioner.ts:583-591).
 	CASEConnectionTimeout time.Duration
@@ -951,16 +964,15 @@ func (c *Commissioner) commissionConnectedNode(ctx context.Context, pase *exchan
 		if p := c.cfg.Peers.Get(address); p != nil {
 			p.Delete(context.WithoutCancel(ctx))
 		}
+		if f.unconfirmed {
+			err = &UnconfirmedError{Address: address, Cause: err}
+		}
 		return Result{}, err
 	}
 	// Nobody can commission it again by what the scanners saw of it
 	// (ControllerCommissioner.ts:784-786).
 	c.forgetCommissioned(opts)
-	res := Result{Address: address, FabricIndexOnPeer: f.data.fabricIndex}
-	if a := f.attested; a != nil {
-		res.AttestedVendorID, res.AttestedProductID = &a.vendorID, &a.productID
-	}
-	return res, nil
+	return f.result(), nil
 }
 
 // forgetCommissioned is #forgetCommissionedDevice (ControllerCommissioner.ts:344-364): every

@@ -11,12 +11,13 @@ import (
 
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/fabrictest"
 )
 
 // A save that fails after a successful commissioning is returned, not only
 // logged: the node is commissioned and started, and the caller learns that
-// a restart would lose it.
+// a restart finds the commissioning unfinished.
 func TestCommissionReturnsTheFailedSave(t *testing.T) {
 	t.Parallel()
 	site := quietSite(t)
@@ -34,16 +35,28 @@ func TestCommissionReturnsTheFailedSave(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	st.failing.Store(true)
+	// The store takes the note, without which the device is not told, and no
+	// save behind it.
+	full := func(context.Context, commissioner.Result) error { st.failing.Store(true); return nil }
 	err = site.Run(ctx, func(ctx context.Context) error {
-		return reg.Commission(ctx, n, client.CommissionOptions{Passcode: pair.Device.Passcode(), OnAttestationFailure: unjudged})
+		return reg.Commission(ctx, n, client.CommissionOptions{Passcode: pair.Device.Passcode(), OnAttestationFailure: unjudged, BeforeComplete: full})
 	})
-	st.failing.Store(false)
 	if !errors.Is(err, client.ErrNotPersisted) {
 		t.Fatalf("Commission = %v, want ErrNotPersisted", err)
 	}
 	if !n.IsCommissioned() {
 		t.Fatal("the node is not commissioned in memory")
+	}
+	if n.CommissioningUnfinished() {
+		t.Fatal("the node is unfinished in memory")
+	}
+	err = pair.Controller.Restart(ctx)
+	st.failing.Store(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again := pair.Controller.Registry().Get(n.ID()); again == nil || !again.CommissioningUnfinished() {
+		t.Fatal("the restart does not name the node")
 	}
 }
 
@@ -171,9 +184,10 @@ func TestACommissionedNodesRecordIsSavedLater(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	st.failing.Store(true)
+	// The store takes the note of the commissioning and refuses what follows it.
+	full := func(context.Context, commissioner.Result) error { st.failing.Store(true); return nil }
 	err = site.Run(ctx, func(ctx context.Context) error {
-		return pair.Controller.Registry().Commission(ctx, n, client.CommissionOptions{Passcode: pair.Device.Passcode(), OnAttestationFailure: unjudged})
+		return pair.Controller.Registry().Commission(ctx, n, client.CommissionOptions{Passcode: pair.Device.Passcode(), OnAttestationFailure: unjudged, BeforeComplete: full})
 	})
 	st.failing.Store(false)
 	if !errors.Is(err, client.ErrNotPersisted) {
@@ -184,8 +198,63 @@ func TestACommissionedNodesRecordIsSavedLater(t *testing.T) {
 	st.failing.Store(true)
 	again := cp.restartedNode(t)
 	st.failing.Store(false)
-	if !again.IsCommissioned() {
-		t.Error("the controller does not know the node after a restart")
+	if !again.IsCommissioned() || again.CommissioningUnfinished() {
+		t.Error("the controller does not know the node as commissioned after a restart")
+	}
+}
+
+// TestAnEndedCommissioningIsNotSavedLater: what the store refused of a
+// commissioning that ended — its note, or the record behind a refused hook —
+// is not written once the store works again, so a restart does not take the
+// device for one of ours.
+func TestAnEndedCommissioningIsNotSavedLater(t *testing.T) {
+	t.Parallel()
+	refused := errors.New("the host refused")
+	for _, tc := range []struct {
+		name string
+		// full: the store refuses from before the note on, otherwise from the
+		// host's hook on, which then refuses.
+		full bool
+		want error
+	}{
+		{"the note is refused", true, client.ErrNotPersisted},
+		{"the host refuses after the note", false, refused},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			site := quietSite(t)
+			st := &failingStore{Store: &client.MemoryStore{}}
+			pair := site.UncommissionedPair(fabrictest.PairOptions{Controller: fabrictest.ControllerOptions{
+				Registry: func(c *client.RegistryConfig) { c.Store = st },
+			}})
+			ctx := parityCtx(t)
+			found, err := pair.Controller.Discover(ctx, discovery.ByLongDiscriminator(pair.Device.Discriminator()), time.Minute)
+			if err != nil || len(found) == 0 {
+				t.Fatalf("discover: %v, %d found", err, len(found))
+			}
+			n, err := pair.Controller.Registry().ForDevice(ctx, found[0], "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			st.failing.Store(tc.full)
+			hook := func(context.Context, commissioner.Result) error { st.failing.Store(true); return refused }
+			err = site.Run(ctx, func(ctx context.Context) error {
+				return pair.Controller.Registry().Commission(ctx, n, client.CommissionOptions{Passcode: pair.Device.Passcode(), OnAttestationFailure: unjudged, BeforeComplete: hook})
+			})
+			st.failing.Store(false)
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("Commission = %v, want %v", err, tc.want)
+			}
+			cp := &clientPair{site: site, pair: pair, node: n}
+			cp.advance(t, 90*time.Second)
+			// What the restart itself would still save does not count.
+			st.failing.Store(true)
+			again := cp.restartedNode(t)
+			st.failing.Store(false)
+			if again.IsCommissioned() || again.CommissioningUnfinished() {
+				t.Errorf("after a restart the node is commissioned: %v, unfinished: %v", again.IsCommissioned(), again.CommissioningUnfinished())
+			}
+		})
 	}
 }
 

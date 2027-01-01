@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/controller/attestation"
@@ -141,6 +142,25 @@ func (e *GeneralCommissioningError) Error() string { return "commissioner: " + e
 func (e *GeneralCommissioningError) Unwrap() error {
 	return newError(ErrCommissioning, e.message(), nil)
 }
+
+// UnconfirmedError ends a commissioning whose device was sent
+// CommissioningComplete and did not answer with its response: none came, or a
+// status, which may follow its commit. It is on the fabric at Address, or
+// its fail-safe took the fabric back. Cause is the step's error, which
+// errors.Is and errors.As reach through it. client.Registry keeps such a node
+// as client.Node.CommissioningUnfinished.
+type UnconfirmedError struct {
+	// Address is the address the device has when it kept the fabric.
+	Address exchange.PeerAddress
+	Cause   error
+}
+
+func (e *UnconfirmedError) Error() string {
+	return fmt.Sprintf("commissioner: the device did not confirm the end of its commissioning and may be on the fabric as node %016X: %v", uint64(e.Address.NodeID), e.Cause)
+}
+
+// Unwrap is the step's error.
+func (e *UnconfirmedError) Unwrap() error { return e.Cause }
 
 // TermsRequiredError is a device that requires an acknowledgement of its
 // terms and conditions the commissioning does not carry: its root

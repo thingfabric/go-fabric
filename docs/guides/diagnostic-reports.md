@@ -671,7 +671,9 @@ behind the floor is the finding `clock-implausible`.
 Findings without a diagnosis: `multicast-join-partial`,
 `container-network`, `attestation-test-chain`, `store-unlocked` (the
 operating system offers no instance lock), `probe-not-run` (a check did
-not run; its evidence says why), `clock-implausible`,
+not run; its evidence says why), `commissioning-unfinished` (a device may be
+on the controller's fabric whose pairing did not come to its end; the finding
+names the node), `clock-implausible`,
 `ipv6-link-local-only`.
 
 The public variant replaces the store's path by a token (it keeps whether
