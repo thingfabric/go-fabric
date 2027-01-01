@@ -37,6 +37,9 @@ pseudo-version of `main`.
 - **A removed device whose host port does not return no longer blocks the device set.** `Aggregator.Remove`, `Add`, `Replace` and `Batch` waited without end behind it when their context had no deadline, and every later change of the set with them. The new set is served as before; the change now waits at most 5 s for the servers it takes away, and a change that waits for another one ends with its own context.
 - **A host callback that does not return no longer keeps a server's values from the controllers.** Behind an inline `OnChanged`, `OnAttributeChange` or `Observers.OnAttributeChanged` that blocked, every later change of that server stayed in a queue without a bound: subscribers kept the old value, and nothing was logged. A callback that takes longer than a second now holds up its own later calls alone; the log says so (`matter.callbacks.late`), and it is told what it missed when it returns, with the newest changes made one once 1024 wait. An inline callback runs on a goroutine of the module for that, no longer on the one that called `Set`; `Set` still returns after it unless the callback is late.
 - **A flood of attribute changes no longer drops a fabric, commissioning or window event** that waits for a slow `Node.ObserveAsync` hook: the queue drops the oldest of the frequent calls instead.
+- **The ceiling of the event numbers is stored as soon as the store takes writes again**, no longer only with the next event, and a store that refuses it is logged once (`node.store.write_refused`) instead of once per event. `im.EventLog.PersistCeiling` is new for that.
+- **A fabric whose rollback the store refused goes once the store takes writes again.** It stayed listed until the next commissioning or start.
+- **A Wi-Fi node whose stored networks could not be read once reads them again** and joins. It stayed without a network, and refused every CommissioningComplete, until a restart.
 
 ### Changed
 
@@ -78,6 +81,7 @@ pseudo-version of `main`.
 - `store`: **Breaking.** `Eraser.Erase` takes the settings the store starts its next life with, and stores them in the erase's own atomic write. A caller passes `nil` for none; a store of a host's own writes them with its deletes (`store/storetest` has the case). `node.Node.FactoryReset` stores the fresh UniqueID this way, which a process that ended between the two writes lost.
 - `node`: `FactoryReset` has the Wi-Fi driver leave its network before the store is erased, not after.
 - `store`: `Restore` raises the numbers a peer remembers above those of the snapshot and of the store it replaces: the event numbers, the counters of Check-In and group messages, the count of Rotating Device Identifiers, the next endpoint number and the ConfigurationVersions. Before, a restored node used them again, and devices added since the snapshot could exchange their endpoint numbers. A copy put in place by hand still does; the persistence guide says what follows, what a restored copy brings back and loses, and what belongs to a backup besides the database.
+- **An idle node writes its operational time hourly, no longer every minute**: after a minute, then twice as long each time, up to an hour, and at the stop. A process that is killed loses at most an hour of `TotalOperationalHours`.
 
 ### Fixed
 

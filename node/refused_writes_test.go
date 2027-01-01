@@ -87,6 +87,17 @@ func TestANodeStartsOnAStoreThatRefusesEveryWrite(t *testing.T) {
 			}) {
 				t.Errorf("not every refused write was made up for, want %v", want)
 			}
+			// The start's own events have numbers a controller may have seen.
+			startUps := n.Bridge().EventLog().Query(0, 0x28, 0, 0)
+			if len(startUps) == 0 {
+				t.Fatal("no StartUp event")
+			}
+			if !advanceUntil(clk, 10*time.Minute, func() bool {
+				ceiling, _, err := st.GetMetadataCounter(ctx, store.MetadataKeyEventNumber)
+				return err == nil && ceiling > uint64(startUps[len(startUps)-1].Number)
+			}) {
+				t.Error("the numbers of the events so far are not covered by the stored ceiling")
+			}
 			if err := basic.SetNodeLabel(ctx, "kept"); err != nil {
 				t.Errorf("a label once the store takes writes again: %v", err)
 			}

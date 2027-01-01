@@ -693,14 +693,16 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 		n.br.EventLog().SeedNumber(datatype.EventNumber(ceiling))
 	}
 	// A refused ceiling stays unwritten in the log too, which writes it
-	// again at the next event (im.EventLog.SetCeilingPersistence).
+	// again at the next event (im.EventLog.SetCeilingPersistence); without one the
+	// node does. One warning stands for all that are refused in a row.
+	var ceilingRefused atomic.Bool
 	n.br.EventLog().SetCeilingPersistence(func(ceiling datatype.EventNumber) error { //nolint:contextcheck // runs per event-number ceiling, for the node's lifetime: under n.life's values, not New's call
 		// The node's values, not its cancellation: a ceiling an event
 		// during Stop raises is still written.
 		life := context.WithoutCancel(n.life)
 		err := n.st.SetMetadataCounter(life, store.MetadataKeyEventNumber, uint64(ceiling))
-		if err != nil {
-			n.logger.WarnContext(life, "eventlog.persist_ceiling", slog.Any("err", err))
+		if refused := err != nil; ceilingRefused.Swap(refused) != refused && refused {
+			n.saveLater(life, "event number ceiling", err, func(context.Context) error { return n.br.EventLog().PersistCeiling() })
 		}
 		return err
 	}, 0)
