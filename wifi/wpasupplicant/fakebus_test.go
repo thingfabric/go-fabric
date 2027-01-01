@@ -5,6 +5,8 @@ package wpasupplicant
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"runtime"
 	"slices"
 	"sync"
@@ -67,6 +69,14 @@ type fakeBus struct {
 	// selected is signalled on every SelectNetwork.
 	selected chan struct{}
 	closed   bool
+	// owner is the unique name of the process that holds wpa_supplicant's
+	// name, "" while none does; starts counts the restarts.
+	owner  string
+	starts int
+	// dials counts the connections asked for; busBack answers one after the
+	// first.
+	dials   int
+	busBack bool
 	// watched is every path Watch subscribed to, in order; watchedAt the
 	// number of calls made before each.
 	watched   []dbus.ObjectPath
@@ -100,6 +110,45 @@ func (b *fakeBus) Watch(_ context.Context, iface dbus.ObjectPath) error {
 	return nil
 }
 
+// WatchService implements bus.
+func (b *fakeBus) WatchService(context.Context) error { return nil }
+
+// Process implements bus.
+func (b *fakeBus) Process(context.Context) (process, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.closed {
+		return process{}, dbus.ErrClosed
+	}
+	if b.owner == "" {
+		return process{}, dbus.Error{Name: "org.freedesktop.DBus.Error.NameHasNoOwner"}
+	}
+	return process{busID: "bus", name: b.owner}, nil
+}
+
+// dial is how the driver gets to b. A connection that was lost ([fakeBus.drop])
+// comes back once busBack is set.
+func (b *fakeBus) dial() (bus, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.dials++
+	if b.dials > 1 && !b.busBack {
+		return nil, errors.New("no bus")
+	}
+	if b.dials > 1 {
+		b.sigs, b.closed = make(chan *dbus.Signal, 256), false
+	}
+	return b, nil
+}
+
+// drop plays a lost connection to the bus; wpa_supplicant goes on.
+func (b *fakeBus) drop() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.closed = true
+	close(b.sigs)
+}
+
 func newFakeBus() *fakeBus {
 	return &fakeBus{
 		sigs:     make(chan *dbus.Signal, 256),
@@ -108,6 +157,7 @@ func newFakeBus() *fakeBus {
 		networks: map[dbus.ObjectPath]map[string]dbus.Variant{},
 		fail:     map[string]error{},
 		selected: make(chan struct{}, 64),
+		owner:    ":1.10",
 	}
 }
 
@@ -130,6 +180,28 @@ func (b *fakeBus) setState(s string) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.setStateLocked(s)
+}
+
+// stop plays a wpa_supplicant that ends: what it was given goes with it, and the
+// bus tells that its name has no owner.
+func (b *fakeBus) stop() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	old := b.owner
+	b.owner = ""
+	b.props["Networks"] = dbus.MakeVariant([]dbus.ObjectPath{})
+	b.props["CurrentNetwork"] = dbus.MakeVariant(dbus.ObjectPath("/"))
+	b.props["State"] = dbus.MakeVariant(stateDisconnected)
+	b.sigs <- ownerChanged(old, "")
+}
+
+// start plays the next wpa_supplicant, which knows no network.
+func (b *fakeBus) start() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.starts++
+	b.owner = fmt.Sprintf(":1.%d", 10+b.starts)
+	b.sigs <- ownerChanged("", b.owner)
 }
 
 // removed is the RemoveNetwork calls of the added network, and whether
@@ -165,7 +237,7 @@ func (b *fakeBus) callsCopy() []fakeCall {
 	return slices.Clone(b.calls)
 }
 
-func (b *fakeBus) Call(ctx context.Context, path dbus.ObjectPath, method string, args ...any) ([]any, error) {
+func (b *fakeBus) Call(ctx context.Context, dest string, path dbus.ObjectPath, method string, args ...any) ([]any, error) {
 	if method == methodGet || method == methodGetAll {
 		b.mu.Lock()
 		hook := b.beforeRead
@@ -199,6 +271,9 @@ func (b *fakeBus) Call(ctx context.Context, path dbus.ObjectPath, method string,
 	b.calls = append(b.calls, fakeCall{path: path, method: method, args: args, afterClose: b.closed})
 	if b.closed {
 		return nil, dbus.ErrClosed
+	}
+	if b.owner == "" || dest != service && dest != b.owner {
+		return nil, dbus.Error{Name: "org.freedesktop.DBus.Error.ServiceUnknown"}
 	}
 	if method == ifaceInterface+".AddNetwork" && b.onAdd != nil {
 		b.onAdd(b)
@@ -298,4 +373,9 @@ func (b *fakeBus) addLocked() dbus.ObjectPath {
 		b.props["Networks"] = dbus.MakeVariant(append(slices.Clone(listed), n))
 	}
 	return n
+}
+
+// The bus daemon's signal for a name that changed hands.
+func ownerChanged(old, now string) *dbus.Signal {
+	return &dbus.Signal{Path: "/org/freedesktop/DBus", Name: "org.freedesktop.DBus.NameOwnerChanged", Body: []any{service, old, now}}
 }

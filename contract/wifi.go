@@ -77,9 +77,11 @@ type WiFiInterfaceSwitcher interface {
 // same push: a NetworkStatusChangeCallback handed to the driver at Init,
 // whose OnNetworkingStatusChange reports "autonomous connection after
 // loss of connectivity" (src/include/platform/NetworkCommissioning.h:
-// 188-202, NetworkCommissioning.h:207 at 043d5633). The cluster starts no rejoin of its own on a
-// reported loss: the driver's radio rejoins by itself. Without it the
-// cluster learns of the link only from the joins it asks for.
+// 188-202, NetworkCommissioning.h:207 at 043d5633). A radio that lost its access point rejoins by
+// itself, so the cluster starts no rejoin of its own on a reported loss; a
+// radio that no longer knows the network it was on does not, and the driver
+// says so with [WiFiLinkChange].NeedsJoin. Without it the cluster learns of
+// the link only from the joins it asks for.
 type WiFiLinkWatcher interface {
 	// WatchLink calls report for every change of the link until ctx ends,
 	// then returns. report is called one change at a time, never
@@ -100,6 +102,14 @@ type WiFiLinkChange struct {
 	// ErrorValue is the interface's own error of a link that went down,
 	// served as LastConnectErrorValue; nil for none.
 	ErrorValue *int32
+	// NeedsJoin, with Connected false, says that the radio does not come back
+	// to a network by itself, because what ran it started anew and knows none,
+	// and that it takes a join again: the cluster joins its committed network
+	// at once, or after a fail-safe or a command that is under way. A driver
+	// whose radio is away and takes no join yet reports the loss first, without
+	// NeedsJoin, and this once the radio is there. It stays false for a loss
+	// the radio ends by itself, an access point that went away above all.
+	NeedsJoin bool
 }
 
 // WiFiDisconnector is an optional extension of a [WiFiDriver]: it takes the

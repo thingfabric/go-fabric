@@ -439,8 +439,7 @@ func (w *WiFiNetworkCommissioning) Start(ctx context.Context) {
 	w.life = ctx
 	context.AfterFunc(ctx, w.stopRejoin)
 	if w.caps.watcher != nil {
-		// The radio's own link changes, for the node's lifetime; a loss starts
-		// no rejoin here — the driver's radio rejoins by itself.
+		// The radio's own link changes, for the node's lifetime.
 		go observe.Contain(nil, "matter.wifi.panic", "watch_link", func() { w.caps.watcher.WatchLink(ctx, w.linkChanged) })
 	}
 	if len(w.committed) == 0 || !w.enabled {
@@ -506,8 +505,12 @@ func (w *WiFiNetworkCommissioning) onCommittedLocked() bool {
 
 // linkChanged is a [contract.WiFiLinkWatcher] report: the link, the
 // connected flags and the last networking status, network id and connect
-// error follow the radio, and the change is reported. It starts no
-// rejoin.
+// error follow the radio, and the change is reported. A loss starts no
+// rejoin, since the radio comes back by itself, unless the driver says that it
+// does not ([contract.WiFiLinkChange].NeedsJoin): then the committed network is
+// joined as after a fail-safe's expiry, at once and with the backoff from its
+// beginning, and a fail-safe or a command under way goes first
+// ([WiFiNetworkCommissioning.retryRejoin]).
 func (w *WiFiNetworkCommissioning) linkChanged(c contract.WiFiLinkChange) {
 	st := w.changes.Lock(&w.mu)
 	defer st.Unlock()
@@ -531,6 +534,9 @@ func (w *WiFiNetworkCommissioning) linkChanged(c contract.WiFiLinkChange) {
 	w.setStatusLocked(netcommdef.NetworkCommissioningStatusEnum(c.Status))
 	// The radio's report runs under the lifetime's values (Start).
 	st.NotifyValues(w.life, contract.OriginUnknown, w.countLocked(before))
+	if c.NeedsJoin && !c.Connected {
+		w.rejoinNowLocked()
+	}
 }
 
 // armDisconnectLocked takes the radio off its network on the clock, with a

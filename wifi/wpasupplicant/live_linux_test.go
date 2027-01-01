@@ -125,7 +125,7 @@ func TestLiveWPASupplicant(t *testing.T) {
 		if status := join(t, ssid, []byte("not-"+pass)); status == statusSuccess {
 			t.Fatal("a wrong passphrase joined")
 		}
-		v, err := d.property(ctx, "Networks")
+		v, err := d.cur.property(ctx, "Networks")
 		if err != nil {
 			t.Fatalf("Networks: %v", err)
 		}
@@ -149,7 +149,7 @@ func TestLiveWPASupplicant(t *testing.T) {
 		var known bool
 		deadline := time.Now().Add(currentNetworkWait)
 		for {
-			if cv, err := d.property(ctx, "CurrentNetwork"); err == nil {
+			if cv, err := d.cur.property(ctx, "CurrentNetwork"); err == nil {
 				cur, _ = cv.Value().(dbus.ObjectPath)
 			}
 			got, known = d.CurrentNetwork(ctx)

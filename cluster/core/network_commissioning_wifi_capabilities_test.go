@@ -112,6 +112,59 @@ func TestWiFiLinkWatcherMovesTheNetworkState(t *testing.T) {
 	}
 }
 
+// TestWiFiLossThatNeedsAJoinIsRejoined: a loss the driver says its radio does not
+// end by itself has the cluster join the committed network, at once and, while
+// that fails, with the backoff from its beginning. While a fail-safe is armed the
+// administrator's network change goes first.
+func TestWiFiLossThatNeedsAJoinIsRejoined(t *testing.T) {
+	t.Parallel()
+	clk := clocktest.New(time.Unix(1_700_000_000, 0))
+	var armed atomic.Bool
+	d := newCapableDriver("home")
+	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Version: versiontest.Profile(), Driver: d, Clock: clk}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	commissionHome(t, w, d.linkDriver, &armed)
+	w.Start(t.Context())
+	report := <-d.report
+	restarted := contract.WiFiLinkChange{Status: uint8(netcommdef.NetworkCommissioningStatusOtherConnectionFailure), NeedsJoin: true}
+
+	joins := d.joinCount()
+	d.linkDriver.mu.Lock()
+	d.link, d.failFirst = nil, 1
+	d.linkDriver.mu.Unlock()
+	report(restarted)
+	if list := wifiNetworksOf(t, w); len(list) != 1 || list[0].Connected {
+		t.Fatalf("Networks after the loss %+v, want home disconnected", list)
+	}
+	clk.Advance(0)
+	if n := d.joinCount() - joins; n != 1 {
+		t.Fatalf("%d joins at the loss, want 1", n)
+	}
+	clk.Advance(wifiRejoinFirstDelay)
+	if n := d.joinCount() - joins; n != 2 {
+		t.Fatalf("%d joins after the first wait, want 2", n)
+	}
+	if list := wifiNetworksOf(t, w); len(list) != 1 || !list[0].Connected {
+		t.Fatalf("Networks after the rejoin %+v, want home connected", list)
+	}
+
+	joins = d.joinCount()
+	armed.Store(true)
+	report(restarted)
+	clk.Advance(0)
+	clk.Advance(wifiRejoinFirstDelay)
+	if n := d.joinCount() - joins; n != 0 {
+		t.Fatalf("%d joins under an armed fail-safe, want none", n)
+	}
+	armed.Store(false)
+	clk.Advance(wifiRejoinFirstDelay)
+	if n := d.joinCount() - joins; n != 1 {
+		t.Fatalf("%d joins once the fail-safe was over, want 1", n)
+	}
+}
+
 // TestFailSafeExpiryDisconnectsWithoutACommittedNetwork: a first
 // commissioning whose fail-safe expires after ConnectNetwork joined leaves
 // no committed network; the radio leaves the network the commissioning

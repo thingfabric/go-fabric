@@ -33,6 +33,12 @@ pseudo-version of `main`.
 - `store.Apply`, `sqlitestore.Apply` and `sqlstore.Apply` read a database whose schema is current and no longer write it, and `store.OpenSQLite` opens it when the lock's `.pid` file cannot be written, so a full or read-only disk does not keep a readable store from opening. A connection SQLite opened read-only is given up at the first refused write; the next one writes once the disk takes writes again, without a restart.
 - `store.OpenSQLite`, and with it `node.StorePath` and `controller.OpenDB`, opens the database with `synchronous(EXTRA)`: a write a peer was told had succeeded survives a power cut right after it. With SQLite's default the last transaction of a node's database, a pairing for one, could be undone by the next start. A commit now syncs the directory too. A host that opens its own handle puts `_pragma=synchronous(EXTRA)` into its DSN (`docs/guides/persistence.md`, "Opening the database").
 - `ble/bluez`, `ble/esphome`, `wifi/wpasupplicant`: the nested modules require go-fabric `v0.52.0` (was `v0.51.0`) and are tagged `ble/bluez/v0.52.0`, `ble/esphome/v0.52.0` and `wifi/wpasupplicant/v0.52.0` at this commit; `examples/ble-wifi-light` requires `ble/bluez` and `wifi/wpasupplicant` at `v0.52.0`. What changed in `ble/esphome` and `wifi/wpasupplicant` stands under 0.52.0.
+- `contract.WiFiLinkChange` has the field `NeedsJoin`: the radio lost its network and does not come back to it by itself. The Wi-Fi NetworkCommissioning server then joins its committed network again. A loss without it starts no rejoin, as before.
+- `wifi/wpasupplicant`: `Driver` implements `contract.WiFiLinkWatcher`, so `Networks`, `LastNetworkingStatus`, `LastNetworkID` and `LastConnectErrorValue` follow the radio between the joins. A host that built a new driver after a restart of wpa_supplicant no longer has to.
+
+### Fixed
+
+- A node on Wi-Fi stayed off its network after wpa_supplicant had restarted, until somebody restarted the node, and read as connected. `wifi/wpasupplicant` now follows the service, takes its interface again and has the node join its committed network; the same after wpa_supplicant let go of the interface and after a lost connection to the system bus.
 
 ## [0.52.0] — 2026-12-31
 

@@ -42,6 +42,11 @@
 // reset, the cluster when a fail-safe expires on a network that was not
 // committed. A host reached over that link alone is offline then.
 //
+// A wpa_supplicant that restarts, an interface it lets go of and a lost bus
+// connection do not end the driver: it has the interface back on its own
+// ([Driver]), and since what it gave the process before is gone, it tells the
+// cluster that the radio needs a join ([Driver.WatchLink]).
+//
 // What it does not do, on purpose: it saves nothing into wpa_supplicant's
 // configuration (the node's store holds the committed network and the
 // cluster rejoins it, so the credential lives in one place); it runs no DHCP

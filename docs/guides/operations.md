@@ -226,11 +226,24 @@ driver implements) where the radio is: `Networks` reads that network
 connected — the one the failed join went back to — and a fail-safe expiry
 or `CommissioningComplete` that finds it among the committed networks
 joins nothing. A driver that does not report its link leaves no network
-read as connected after a failed join. The driver resolves the
-interface once, at `New`: after a wpa_supplicant restart the host builds a
-new driver. When the system-bus connection itself is lost, every later scan
-and join fails at once with UnknownError and the debug text "the driver's
-bus connection is gone" — the same signal to build a new driver. A scan or
+read as connected after a failed join.
+
+The driver outlives a restart of wpa_supplicant, an interface wpa_supplicant
+lets go of and a lost system-bus connection; the host builds no new one. Until
+the interface is back a scan or join fails at once with UnknownError, and its
+debug text says what is missing ("wpa_supplicant is not running",
+"wpa_supplicant no longer manages the interface", "the driver's bus connection
+is gone"). The driver takes the interface again as soon as the bus names a new
+wpa_supplicant, and otherwise tries after 1 s, the pause doubling up to a
+minute; like `New`, an attempt has the bus start the service where it is
+activatable. The log has one warning at the loss and one line when the
+interface is ready. The driver reports the link through
+`contract.WiFiLinkWatcher`, so `Networks` reads the network as not connected
+meanwhile. The new process knows none of the networks it had been given; the
+driver says so (`contract.WiFiLinkChange.NeedsJoin`) and the node joins its
+committed network again, at once or after the fail-safe or command under way.
+An access point that goes away is reported as well and starts no rejoin:
+wpa_supplicant comes back to it by itself. A scan or
 join also ends with its caller's context while it waits for the driver.
 The node hands the host's driver to the server unwrapped, so the server
 finds every optional port it implements — `contract.WiFiLinkWatcher` and

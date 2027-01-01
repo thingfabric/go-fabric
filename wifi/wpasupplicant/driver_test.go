@@ -47,7 +47,7 @@ func startDriver(t *testing.T, b *fakeBus, opts Options) (*Driver, *syncBuffer) 
 	t.Helper()
 	logs := &syncBuffer{}
 	opts.Logger = slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	d, err := newDriver(t.Context(), b, opts)
+	d, err := newDriver(t.Context(), b.dial, opts)
 	if err != nil {
 		t.Fatalf("newDriver: %v", err)
 	}
@@ -69,8 +69,8 @@ func TestBringUp(t *testing.T) {
 	t.Parallel()
 	b := newFakeBus()
 	d, _ := startDriver(t, b, Options{Interface: "wlp2s0"})
-	if d.iface != fakeIface {
-		t.Errorf("interface %q", d.iface)
+	if d.cur.iface != fakeIface {
+		t.Errorf("interface %q", d.cur.iface)
 	}
 	calls := b.callsCopy()
 	if len(calls) != 2 || calls[0].method != ifaceRoot+".GetInterface" || calls[0].path != rootPath || calls[0].args[0] != "wlp2s0" ||
@@ -94,7 +94,7 @@ func TestBringUp(t *testing.T) {
 	b = newFakeBus()
 	b.fail[ifaceRoot+".GetInterface"] = dbus.NewError("fi.w1.wpa_supplicant1.InterfaceUnknown", nil)
 	b.fail[ifaceRoot+".CreateInterface"] = dbus.NewError("fi.w1.wpa_supplicant1.UnknownError", nil)
-	if _, err := newDriver(t.Context(), b, Options{Logger: slog.New(slog.DiscardHandler)}); err == nil || !strings.Contains(err.Error(), "wlan0") {
+	if _, err := newDriver(t.Context(), b.dial, Options{Logger: slog.New(slog.DiscardHandler)}); err == nil || !strings.Contains(err.Error(), "wlan0") {
 		t.Errorf("newDriver = %v, want the create error", err)
 	}
 }
@@ -982,9 +982,9 @@ func TestScanFailureLeavesNoWaiter(t *testing.T) {
 }
 
 // TestCallsEndWhenTheBusConnectionDrops: the system-bus connection lost
-// (godbus closes the signal channel) ends the run loop; a scan and a join
-// started afterwards fail at once with UnknownError instead of blocking
-// on the loop that is gone, and a second scan is not refused as "in
+// (godbus closes the signal channel) ends the session; a scan and a join
+// started while there is none fail at once with UnknownError instead of blocking
+// on it, and a second scan is not refused as "in
 // progress".
 func TestCallsEndWhenTheBusConnectionDrops(t *testing.T) {
 	t.Parallel()
@@ -994,7 +994,7 @@ func TestCallsEndWhenTheBusConnectionDrops(t *testing.T) {
 	deadline, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	select {
-	case <-d.loopDone:
+	case <-d.cur.ended:
 	case <-deadline.Done():
 		t.Fatal("the run loop did not end when its signal channel closed")
 	}
@@ -1052,7 +1052,7 @@ func TestScanEndsWithItsContextWhileTheLoopIsBusy(t *testing.T) {
 			}
 		},
 	})
-	d, err := newDriver(t.Context(), b, Options{ScanTimeout: 50 * time.Millisecond, ConnectTimeout: 50 * time.Millisecond, Logger: logger})
+	d, err := newDriver(t.Context(), b.dial, Options{ScanTimeout: 50 * time.Millisecond, ConnectTimeout: 50 * time.Millisecond, Logger: logger})
 	if err != nil {
 		t.Fatalf("newDriver: %v", err)
 	}
@@ -1166,11 +1166,10 @@ func (h *holdingHandler) Handle(ctx context.Context, r slog.Record) error {
 func TestAHandedOverWaitIsNotInstalledAfterItsCallerGaveUp(t *testing.T) {
 	t.Parallel()
 	b := newFakeBus()
-	d := &Driver{
-		bus: b, iface: fakeIface, scanTimeout: time.Hour, connectTimeout: time.Hour, log: slog.New(slog.DiscardHandler),
-		register: make(chan *attempt), armScan: make(chan *scanWaiter),
-		closed: make(chan struct{}), loopDone: make(chan struct{}),
-	}
+	log := slog.New(slog.DiscardHandler)
+	d := &Driver{scanTimeout: time.Hour, connectTimeout: time.Hour, log: log, closed: make(chan struct{})}
+	s := newSession(b, fakeIface, process{busID: "bus", name: b.owner}, log, d.closed)
+	d.cur = s
 	deadline, stop := context.WithTimeout(t.Context(), 10*time.Second)
 	defer stop()
 
@@ -1182,7 +1181,7 @@ func TestAHandedOverWaitIsNotInstalledAfterItsCallerGaveUp(t *testing.T) {
 	}()
 	var w *scanWaiter
 	select {
-	case w = <-d.armScan:
+	case w = <-s.armScan:
 	case <-deadline.Done():
 		t.Fatal("the scan handed nothing over")
 	}
@@ -1206,12 +1205,12 @@ func TestAHandedOverWaitIsNotInstalledAfterItsCallerGaveUp(t *testing.T) {
 	ctx, cancel = context.WithCancel(deadline)
 	listened := make(chan string, 1)
 	go func() {
-		_, debug := d.listen(ctx)
+		_, debug := s.listen(ctx)
 		listened <- debug
 	}()
 	var a *attempt
 	select {
-	case a = <-d.register:
+	case a = <-s.register:
 	case <-deadline.Done():
 		t.Fatal("the join handed nothing over")
 	}
@@ -1575,9 +1574,9 @@ func TestAnAddNetworkNobodyAnsweredIsRemoved(t *testing.T) {
 		return slices.Clone(l)
 	}
 	owed := func(d *Driver) int {
-		d.mu.Lock()
-		defer d.mu.Unlock()
-		return len(d.owed)
+		d.cur.held.mu.Lock()
+		defer d.cur.held.mu.Unlock()
+		return len(d.cur.held.owed)
 	}
 	// joinCancelledInAdd runs a join whose context ends while AddNetwork is
 	// in flight; that AddNetwork is carried out all the same.
@@ -1840,9 +1839,9 @@ func TestAJoinWithoutANetworksPropertyAddsTheNetwork(t *testing.T) {
 		if status, _, _ := d.ConnectNetwork(t.Context(), []byte("lab"), []byte(testCredential)); status != statusUnknown {
 			t.Fatalf("ConnectNetwork = %d, want UnknownError", status)
 		}
-		d.mu.Lock()
-		owed, unsettled := len(d.owed), d.unsettled
-		d.mu.Unlock()
+		d.cur.held.mu.Lock()
+		owed, unsettled := len(d.cur.held.owed), d.cur.held.unsettled
+		d.cur.held.mu.Unlock()
 		if owed != 0 {
 			t.Errorf("%d networks owed without a Networks property", owed)
 		}
