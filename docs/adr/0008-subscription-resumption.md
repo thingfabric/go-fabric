@@ -98,7 +98,7 @@ subscription.
   `CHIPConfig.h:1832-1859` at `043d5633`): five minutes × (1 + Fibonacci(n)) after n retries, with
   Fibonacci(0) = 0, and six hours once n is above 10. The twelfth failed retry is
   the last (`HandleDeviceConnectionFailure`,
-  `src/app/SubscriptionResumptionSessionEstablisher.cpp:128-165`), about
+  `src/app/SubscriptionResumptionSessionEstablisher.cpp:126-165`), about
   19 hours after the first pause began; the attempt at a start is not counted. They
   count per peer and begin anew with each start of the node; connectedhomeip
   stores the count with the record and has one pause counter for all.
