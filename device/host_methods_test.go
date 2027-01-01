@@ -301,6 +301,7 @@ var (
 var typedLayer = []reflect.Type{
 	reflect.TypeFor[contract.TimedStateKeeper](),
 	reflect.TypeFor[contract.LockoutKeeper](),
+	reflect.TypeFor[contract.StateKeeper](),
 	reflect.TypeFor[contract.ClusterServer](),
 	reflect.TypeFor[contract.ClusterDataVersion](),
 	reflect.TypeFor[contract.ElectricalReadings](),

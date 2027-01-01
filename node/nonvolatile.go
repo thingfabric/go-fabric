@@ -24,6 +24,7 @@ import (
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	contentlauncherdef "thingfabric.dev/go-fabric/cluster/spec/contentlauncher"
+	evsedef "thingfabric.dev/go-fabric/cluster/spec/energyevse"
 	fixedlabeldef "thingfabric.dev/go-fabric/cluster/spec/fixedlabel"
 	gcdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
@@ -77,12 +78,14 @@ func nvSlotOf(ep *endpoint.Endpoint, clusterID datatype.ClusterID) nvSlot {
 
 // nvID names one value the persister keeps: an attribute of the server in a
 // slot, or, with timed, a duration: its timed state's ([contract.TimedStateKeeper])
-// or, with lockout as well, its lockout's ([contract.LockoutKeeper]).
+// or, with lockout as well, its lockout's ([contract.LockoutKeeper]); or, with state,
+// its kept state ([contract.StateKeeper]).
 type nvID struct {
 	slot      nvSlot
 	attribute datatype.AttributeID
 	timed     bool
 	lockout   bool
+	state     bool
 }
 
 // bridgedLabelID names the UserLabel list of the bridged endpoint with the
@@ -107,6 +110,9 @@ func (id nvID) setting() string {
 	}
 	if id.timed {
 		return fmt.Sprintf("%s%s.%04x.timed", nonVolatileKeyRoot, id.slot.at, id.slot.cluster)
+	}
+	if id.state {
+		return fmt.Sprintf("%s%s.%04x.state", nonVolatileKeyRoot, id.slot.at, id.slot.cluster)
 	}
 	return fmt.Sprintf("%s%s.%04x.%04x", nonVolatileKeyRoot, id.slot.at, id.slot.cluster, id.attribute)
 }
@@ -133,6 +139,8 @@ type clusterAttribute struct {
 //     node's counters), the ICD counter, ZoneManagement's Zones and
 //     Triggers (the ZonePort, the zone and trigger store), and every
 //     attribute of the clusters in keptElsewhereClusters;
+//   - the kept state of their server ([contract.StateKeeper]): what the
+//     commands of EnergyEvse allowed, the instants and currents of keptBefore;
 //   - the node's configuration or topology, which a stored value of an
 //     earlier start would contradict: FixedLabel's LabelList, a
 //     PowerSource's Order, PowerSourceConfiguration's Sources,
@@ -165,6 +173,21 @@ var keptElsewhere = map[clusterAttribute]bool{
 	{contentlauncherdef.ClusterID, contentlauncherdef.AttrAcceptHeader}:                true,
 	{contentlauncherdef.ClusterID, contentlauncherdef.AttrSupportedStreamingProtocols}: true,
 	{applauncherdef.ClusterID, applauncherdef.AttrCatalogList}:                         true,
+	{evsedef.ClusterID, evsedef.AttrChargingEnabledUntil}:                              true,
+	{evsedef.ClusterID, evsedef.AttrDischargingEnabledUntil}:                           true,
+	{evsedef.ClusterID, evsedef.AttrMinimumChargeCurrent}:                              true,
+	{evsedef.ClusterID, evsedef.AttrMaximumChargeCurrent}:                              true,
+	{evsedef.ClusterID, evsedef.AttrMaximumDischargeCurrent}:                           true,
+}
+
+// keptBefore are attributes an earlier release stored as values of their own, and never
+// gave back: an erasure still deletes them.
+var keptBefore = map[clusterAttribute]bool{
+	{evsedef.ClusterID, evsedef.AttrChargingEnabledUntil}:    true,
+	{evsedef.ClusterID, evsedef.AttrDischargingEnabledUntil}: true,
+	{evsedef.ClusterID, evsedef.AttrMinimumChargeCurrent}:    true,
+	{evsedef.ClusterID, evsedef.AttrMaximumChargeCurrent}:    true,
+	{evsedef.ClusterID, evsedef.AttrMaximumDischargeCurrent}: true,
 }
 
 // keptElsewhereClusters are the clusters every nonvolatile attribute of
@@ -215,7 +238,8 @@ type attributeHolder interface {
 // the host's own among them: the timer is the server's, whoever holds the
 // attributes. It is given to a server whose slot no other had in this run; one
 // that replaces another gets the running time from the bridge. The duration of a
-// running lockout ([contract.LockoutKeeper]) is kept in the same way.
+// running lockout ([contract.LockoutKeeper]) is kept in the same way, and so is the
+// kept state of a [contract.StateKeeper] (kept_state.go).
 type nonVolatile struct {
 	n *Node
 	// mu guards the maps and stopped; it is never held across a store
@@ -392,6 +416,8 @@ func (v *nonVolatile) keyState(id nvID) *nvKey {
 			k.form = labelForm{&v.n.userLabels}
 		case id.timed:
 			k.form = timedForm{id.lockout}
+		case id.state:
+			k.form = stateForm{}
 		}
 		v.keys[id] = k
 	}
@@ -694,7 +720,7 @@ func (v *nonVolatile) keepTimed(ctx context.Context, k *nvKey, srv contract.Clus
 		k.stored, k.known = raw, true
 	}
 	k.store.Unlock()
-	unsubscribe = keeper.onChange(func(context.Context) { v.timedChanged(ctx, k) })
+	unsubscribe = keeper.onChange(func(context.Context) { v.heldChanged(ctx, k) })
 	if err != nil {
 		v.n.logger.WarnContext(ctx, "nonvolatile.restore", slog.String("key", k.setting), slog.Any("err", err))
 		return unsubscribe
@@ -711,33 +737,35 @@ func (v *nonVolatile) keepTimed(ctx context.Context, k *nvKey, srv contract.Clus
 	return unsubscribe
 }
 
-// timedChanged stores the duration k's server keeps now.
-func (v *nonVolatile) timedChanged(ctx context.Context, k *nvKey) {
+// heldChanged stores the duration, or the state, k's server keeps now.
+func (v *nonVolatile) heldChanged(ctx context.Context, k *nvKey) {
 	k.store.Lock()
 	defer k.store.Unlock()
 	k.changed = true
 	v.settle(ctx, k)
 }
 
-// settleTimed stores what the servers in place after a reassembly keep: a duration
-// that a server dropped while the one to replace it was met already is still
+// settleTimed stores what the servers in place after a reassembly keep: a duration, or
+// a state, that a server dropped while the one to replace it was met already is still
 // stored.
 func (v *nonVolatile) settleTimed(ctx context.Context) {
 	v.mu.Lock()
 	var keys []*nvKey
 	for id, k := range v.keys {
-		if id.timed && !v.stopped {
+		if (id.timed || id.state) && !v.stopped {
 			keys = append(keys, k)
 		}
 	}
 	v.mu.Unlock()
 	for _, k := range keys {
-		v.timedChanged(ctx, k)
+		v.heldChanged(ctx, k)
 	}
 }
 
-// dropTimed has every server met let go of its timed state and its lockout, after a factory reset
-// stopped the node: a device the host adds to the next one would bring it along.
+// dropTimed has every server met let go of its timed state and its lockout, and end
+// what it keeps for another ([contract.StateKeeper]), after a factory reset stopped the
+// node: a device the host adds to the next one would bring it along, and the erased
+// store says nothing of an appliance that is still paused.
 func (v *nonVolatile) dropTimed(ctx context.Context) {
 	v.mu.Lock()
 	servers := slices.Collect(maps.Keys(v.servers))
@@ -748,6 +776,9 @@ func (v *nonVolatile) dropTimed(ctx context.Context) {
 		}
 		if s, ok := srv.(contract.LockoutKeeper); ok {
 			s.MatterShareLockoutRecord(ctx, nil)
+		}
+		if s, ok := srv.(contract.StateKeeper); ok {
+			s.MatterHandOver(ctx, nil)
 		}
 	}
 }
@@ -770,7 +801,8 @@ func (v *nonVolatile) restore(ctx context.Context, ep *endpoint.Endpoint, srv co
 		}
 	}
 	timed := v.timedKeys(ep, slot, srv)
-	if len(keys) == 0 && len(timed) == 0 {
+	state := v.stateKey(ep, slot, srv)
+	if len(keys) == 0 && len(timed) == 0 && state == nil {
 		return
 	}
 	v.mu.Lock()
@@ -804,6 +836,11 @@ func (v *nonVolatile) restore(ctx context.Context, ep *endpoint.Endpoint, srv co
 		kept := v.keepTimed(ctx, k, srv, !replaces)
 		unsubscribe = func() { changes(); kept() }
 	}
+	if state != nil {
+		before := unsubscribe
+		kept := v.keepState(ctx, state, srv, v.servesState(slot))
+		unsubscribe = func() { before(); kept() }
+	}
 	v.mu.Lock()
 	stopped := v.stopped
 	if !stopped {
@@ -819,19 +856,13 @@ func (v *nonVolatile) restore(ctx context.Context, ep *endpoint.Endpoint, srv co
 }
 
 // storedValues takes keys over for srv and returns what the store has for them, one
-// it cannot read or decode left out and logged.
+// it cannot read or decode left out and logged. A change the store still owes is the
+// one of the server before.
 func (v *nonVolatile) storedValues(ctx context.Context, def *spec.Cluster, srv contract.ClusterServer, keys map[datatype.AttributeID]*nvKey) map[datatype.AttributeID]any {
 	restored := map[datatype.AttributeID]any{}
 	for _, attrID := range slices.Sorted(maps.Keys(keys)) {
 		k := keys[attrID]
-		raw, found, err := v.n.persisted.st.GetSetting(ctx, store.Setting(k.setting))
-		k.store.Lock()
-		k.srv = srv
-		k.unsettled++
-		if err == nil {
-			k.stored, k.known = raw, true
-		}
-		k.store.Unlock()
+		raw, found, err := v.takeStored(ctx, k, srv, true)
 		if err != nil {
 			v.n.logger.WarnContext(ctx, "nonvolatile.restore", slog.String("key", k.setting), slog.Any("err", err))
 			continue
@@ -1018,8 +1049,9 @@ func (v *nonVolatile) erase(ctx context.Context, candidates []string, known map[
 }
 
 // nonVolatileCandidates are the settings keys the persister keeps a value
-// under at endpointKeys: every attribute it keeps, and the durations of a timed
-// state and of a lockout, of every cluster this build defines, in every Matter version it serves — the node may have run at
+// under at endpointKeys: every attribute it keeps or kept in an earlier release
+// (keptBefore), the durations of a timed state and of a lockout and the kept state, of
+// every cluster this build defines, in every Matter version it serves — the node may have run at
 // another one before: the keys an erasure deletes. A prefix delete would take the keys of a stable
 // key that extends a forgotten one by a dot and a hex segment, so the
 // erasure names its keys.
@@ -1036,9 +1068,10 @@ func nonVolatileCandidates(endpointKeys []string) []string {
 				for _, lockout := range []bool{false, true} {
 					keys = append(keys, nvID{slot: nvSlot{at, clusterID}, timed: true, lockout: lockout}.setting())
 				}
+				keys = append(keys, nvID{slot: nvSlot{at, clusterID}, state: true}.setting())
 			}
 			for i := range def.Attributes {
-				if !nonVolatileKept(defs, clusterID, def.Attributes[i].ID) {
+				if !nonVolatileKept(defs, clusterID, def.Attributes[i].ID) && !keptBefore[clusterAttribute{clusterID, def.Attributes[i].ID}] {
 					continue
 				}
 				for _, at := range endpointKeys {

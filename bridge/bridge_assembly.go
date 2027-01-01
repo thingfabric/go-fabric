@@ -676,8 +676,10 @@ func (b *Bridge) AttachAggregatorClusters(servers []contract.ClusterServer) erro
 // The servers that left are closed before any is started, and the time a
 // command's state had left in one of them goes to the server that serves the same
 // cluster of the same endpoint now ([contract.TimedStateKeeper]); without one it
-// is dropped. Stop leaves it with the server, which a later Start starts again. A
-// lockout is shared and dropped likewise ([contract.LockoutKeeper]).
+// is dropped. A lockout is shared and dropped likewise ([contract.LockoutKeeper]), and
+// so goes any other state; without such a server the closed one ends what it has
+// ([contract.StateKeeper]). Stop leaves all with the server, which a later Start
+// starts again.
 func (b *Bridge) reconcileQuiescers(ctx context.Context, touched ...*endpoint.Topology) error {
 	return b.reconcileWith(ctx, nil, touched...)
 }
@@ -689,6 +691,7 @@ func (b *Bridge) reconcileWith(ctx context.Context, extra []reconciledServer, to
 	var errs []error
 	timed := timedStates{}
 	var closed []reconciledServer
+	var states handOvers
 	for {
 		b.mu.RLock()
 		served, gen := b.servedTopology, b.servedGen
@@ -720,10 +723,12 @@ func (b *Bridge) reconcileWith(ctx context.Context, extra []reconciledServer, to
 			if served != nil {
 				closed = append(closed, r)
 				timed.take(ctx, r, b.continueTimed(timedPlaceOf(r)))
+				states.add(r)
 			}
 		}
 		timed.hand(ctx, now)
 		left := shareLockouts(ctx, closed, now)
+		states.hand(ctx, now)
 		for _, r := range all {
 			if done[r.server] {
 				continue
@@ -738,6 +743,7 @@ func (b *Bridge) reconcileWith(ctx context.Context, extra []reconciledServer, to
 			for _, k := range left {
 				k.MatterShareLockoutRecord(ctx, nil)
 			}
+			states.end(ctx)
 			return errors.Join(errs...)
 		}
 	}
