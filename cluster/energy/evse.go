@@ -200,9 +200,9 @@ type EvseServer struct {
 	//
 	// kept is what each direction was given last; keptMoved: since the last
 	// unlock. decided: a command did since the server was made, or kept was
-	// taken over; not one that reached the server after its close. dischargeWaits: a discharge from before the start waits for the
-	// node's time. successor says who has this server's place, nil while it is
-	// served.
+	// taken over; not one that reached the server after its close.
+	// dischargeWaits: a discharge from before the start waits for the node's
+	// time. successor says who has this server's place, nil while it is served.
 	kept           evseKept
 	keptMoved      bool
 	decided        bool

@@ -13,7 +13,7 @@ import (
 )
 
 // keptObservers are those a server tells of a change of its kept state
-// ([contract.StateKeeper]).
+// ([contract.KeptState]).
 type keptObservers struct {
 	mu   sync.Mutex
 	next uint64

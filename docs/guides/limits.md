@@ -104,6 +104,12 @@ state. A command that the device still carries out when the context of
 `Node.Stop` ends has its time stored only if it returns before the process
 ends.
 
+A charger that was told to feed back until an instant does not do so after a
+start until the node has a time, and a node without any time source keeps it
+waiting until a controller sends the command again. A charge goes on without
+a time, and past its instant for as long as the node has none
+([Sessions of the energy servers](persistence.md#sessions-of-the-energy-servers)).
+
 ## Transport and reliability
 
 | Limit | Value | Reference | At the limit | Host sets |

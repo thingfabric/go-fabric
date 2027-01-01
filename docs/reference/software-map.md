@@ -334,7 +334,7 @@ flowchart TD
 | `internal/coreseam` | Package coreseam carries the one-way seams through which the module's tests reach what a cluster/core server does without a public knob: the SpecificationVersion a BasicInformation server reports — a test stands in for a node of an older release with it, as matter.js's IcdClientTest sets basicInformation.specificationVersion (IcdClientTest.ts:567-582 at 2fc8945be); a release node always reports the release the module implements. |
 | `internal/facadeseam` | Package facadeseam carries the one-way seam through which the node facade reaches into the root servers and the bridge where no public method serves it: it lets the node deliver the owed fabric events OperationalCredentials' run-time rollback lands (\[SetOwedFabricEvent\]), tells the node of a fabric that stays after it was told to be leaving (\[SetFabricStays\]) and tells the bridge that the node drops a removed fabric's state (\[OwnFabricState\]). |
 | `internal/onoffseam` | Package onoffseam joins a level command that also switches the device to one call of the host. |
-| `internal/timedstate` | Package timedstate is what a cluster server keeps of a state a command limited in time, beside the timer that ends it: the part of a \[contract.TimedStateKeeper\] the servers share. |
+| `internal/timedstate` | Package timedstate is what a cluster server keeps of a state a command limited in time, beside the timer that ends it: the part of a \[contract.KeptState\] of the kind \[contract.KeptTimed\] the servers share. |
 
 ### model-and-protocol
 
