@@ -45,7 +45,7 @@ func (s *timedStore) refuse(on bool) {
 
 func (s *timedStore) SetSetting(ctx context.Context, key store.SettingKey, value string) error {
 	s.mu.Lock()
-	refuses := s.refuses && strings.HasSuffix(key.Name(), ".timed")
+	refuses := s.refuses && (strings.HasSuffix(key.Name(), ".timed") || strings.HasSuffix(key.Name(), ".lockout"))
 	s.mu.Unlock()
 	if refuses {
 		return errors.New("the store takes no write")

@@ -131,3 +131,42 @@ func TestTimedStateGoesToTheSuccessor(t *testing.T) {
 		}
 	})
 }
+
+// countingServer is a server with a lockout record.
+type countingServer struct {
+	rearmingServer
+	record any
+}
+
+func (*countingServer) MatterKeptLockout() time.Duration { return 0 }
+func (*countingServer) OnMatterKeptLockout(func(context.Context)) (unsubscribe func()) {
+	return func() {}
+}
+func (*countingServer) MatterResumeLockout(context.Context, time.Duration) {}
+func (s *countingServer) MatterLockoutRecord() any                         { return s.record }
+
+func (s *countingServer) MatterShareLockoutRecord(_ context.Context, record any) { s.record = record }
+
+// TestLockoutRecordGoesToTheSuccessor: the server of the same place shares the
+// record, a server without one is left, and one that stays is not touched.
+func TestLockoutRecordGoesToTheSuccessor(t *testing.T) {
+	t.Parallel()
+	first, next, stays := &countingServer{record: "first"}, &countingServer{record: "next"}, &countingServer{record: "stays"}
+	plain := &timedServer{}
+	for name, c := range map[string]struct {
+		from, served []reconciledServer
+		record       any
+		left         int
+	}{
+		"the same place":   {[]reconciledServer{{first, 3, "door"}, {stays, 4, "gate"}, {plain, 5, "lamp"}}, []reconciledServer{{next, 3, "door"}, {stays, 4, "gate"}, {plain, 5, "lamp"}}, "first", 0},
+		"another device":   {[]reconciledServer{{first, 3, "door"}}, []reconciledServer{{next, 3, "gate"}}, "next", 1},
+		"another endpoint": {[]reconciledServer{{first, 3, "door"}}, []reconciledServer{{next, 4, "door"}}, "next", 1},
+		"no stable key":    {[]reconciledServer{{first, 3, ""}}, []reconciledServer{{next, 3, ""}}, "next", 1},
+	} {
+		next.record = "next"
+		left := shareLockouts(t.Context(), c.from, c.served)
+		if next.record != c.record || stays.record != "stays" || len(left) != c.left {
+			t.Errorf("%s: the successor has %v, the one that stays %v, %d left; want %v, %d left", name, next.record, stays.record, len(left), c.record, c.left)
+		}
+	}
+}

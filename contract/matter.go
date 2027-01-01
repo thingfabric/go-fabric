@@ -1083,6 +1083,42 @@ type TimedStateKeeper interface {
 	MatterContinueTimedState(ctx context.Context, state TimedState)
 }
 
+// LockoutKeeper is the optional capability of a [ClusterServer] that refuses
+// commands for a time after too many wrong attempts — DoorLock's wrong codes. What
+// it counted is the device's, not the object's that counted it, so it outlives the
+// server.
+//
+// The bridge has the server that takes another one's place, the same cluster of the
+// same endpoint, share the other's record before it is served: one count, one
+// lockout, whichever of the two carries out a command. The node stores the duration
+// of a lockout while it runs (docs/guides/persistence.md), nothing of an attempt,
+// and gives it to the server of a later start, where the whole time runs anew.
+//
+// It is an interface beside [TimedStateKeeper] because a lock has both at once, and
+// because a lockout is the server's own state: it waits for no word of the device.
+// A server that wraps another one forwards the five methods, or the record ends
+// with the one it wraps.
+type LockoutKeeper interface {
+	// MatterKeptLockout is the whole duration of the running lockout, which the
+	// node stores; zero for none.
+	MatterKeptLockout() time.Duration
+	// OnMatterKeptLockout calls cb after a lockout began or ended, but not at the
+	// server's close. It returns a closure that ends the subscription.
+	OnMatterKeptLockout(cb func(ctx context.Context)) (unsubscribe func())
+	// MatterResumeLockout has the lockout of an earlier run go on: refused from now
+	// on, and for the whole duration from the server's start. A server that knows of
+	// a lockout itself ignores it.
+	MatterResumeLockout(ctx context.Context, duration time.Duration)
+	// MatterLockoutRecord is what the server counted. It means something to a server
+	// of the same kind only.
+	MatterLockoutRecord() any
+	// MatterShareLockoutRecord has the server count in the record of another one
+	// from now on. One it does not know it ignores, as it does any while a lockout
+	// of its own runs. Nil is an empty record: the device was removed or the node
+	// reset.
+	MatterShareLockoutRecord(ctx context.Context, record any)
+}
+
 // EventPriority mirrors the Matter §7.14.1.3 priority enum.
 type EventPriority uint8
 

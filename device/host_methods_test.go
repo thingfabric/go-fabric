@@ -300,6 +300,7 @@ var (
 // the contract's, never a Host's.
 var typedLayer = []reflect.Type{
 	reflect.TypeFor[contract.TimedStateKeeper](),
+	reflect.TypeFor[contract.LockoutKeeper](),
 	reflect.TypeFor[contract.ClusterServer](),
 	reflect.TypeFor[contract.ClusterDataVersion](),
 	reflect.TypeFor[contract.ElectricalReadings](),

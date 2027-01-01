@@ -23,11 +23,12 @@ func TestNonVolatileSettingKeys(t *testing.T) {
 	keyed := nvSlotOf(&endpoint.Endpoint{Version: versiontest.Profile(), ID: 7, SourceKey: endpoint.StringKey("lamp.ab")}, onoffdef.ClusterID)
 	numbered := nvSlotOf(&endpoint.Endpoint{Version: versiontest.Profile(), ID: 7}, onoffdef.ClusterID)
 	for want, id := range map[string]nvID{
-		"nonvolatile.lamp.ab.0006.4003":   {slot: keyed, attribute: onoffdef.AttrStartUpOnOff},
-		"nonvolatile.@7.0006.4003":        {slot: numbered, attribute: onoffdef.AttrStartUpOnOff},
-		"nonvolatile.lamp.ab.0006.timed":  {slot: keyed, timed: true},
-		"nonvolatile.x.fff1fc00.fff10001": {slot: nvSlot{"x", 0xFFF1FC00}, attribute: datatype.AttributeID(0xFFF10001)},
-		"bridged_user_label.x":            bridgedLabelID("x"),
+		"nonvolatile.lamp.ab.0006.4003":    {slot: keyed, attribute: onoffdef.AttrStartUpOnOff},
+		"nonvolatile.@7.0006.4003":         {slot: numbered, attribute: onoffdef.AttrStartUpOnOff},
+		"nonvolatile.lamp.ab.0006.timed":   {slot: keyed, timed: true},
+		"nonvolatile.lamp.ab.0006.lockout": {slot: keyed, timed: true, lockout: true},
+		"nonvolatile.x.fff1fc00.fff10001":  {slot: nvSlot{"x", 0xFFF1FC00}, attribute: datatype.AttributeID(0xFFF10001)},
+		"bridged_user_label.x":             bridgedLabelID("x"),
 	} {
 		if got := id.setting(); got != want {
 			t.Errorf("%+v is kept under %q, want %q", id, got, want)
@@ -85,8 +86,8 @@ func TestTimedKeyNeedsAStableKey(t *testing.T) {
 		"keyed":    {Version: versiontest.Profile(), ID: 7, SourceKey: endpoint.StringKey("lamp")},
 		"numbered": {Version: versiontest.Profile(), ID: 7},
 	} {
-		if got := v.timedKey(ep, nvSlotOf(ep, onoffdef.ClusterID), srv); (got != nil) != (name == "keyed") {
-			t.Errorf("%s: kept %t", name, got != nil)
+		if got := v.timedKeys(ep, nvSlotOf(ep, onoffdef.ClusterID), srv); (len(got) != 0) != (name == "keyed") {
+			t.Errorf("%s: kept %t", name, len(got) != 0)
 		}
 	}
 }

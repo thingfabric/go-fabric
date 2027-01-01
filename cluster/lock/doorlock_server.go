@@ -292,17 +292,17 @@ type DoorLockServer struct {
 	initial        store.DoorLockAuth
 	stored, served bool
 
-	// Internal (DoorLockServer.ts:1581-1588).
-	wrongCodeCount int
-	// lockoutEndsAt is the clock.MonotonicOf reading the lockout ends at,
-	// meant while lockoutSet.
-	lockoutEndsAt time.Duration
-	lockoutSet    bool
-	// guesses are the fabrics' SetCredential attempts at data another
-	// fabric's credential may have, guard their limit ([credentialGuesses]).
-	guesses    map[datatype.FabricIndex]*credentialGuesses
-	guard      guessGuard
-	autoRelock *serverTimer
+	// attempts is the count of wrong codes and the lockout, Internal of
+	// DoorLockServer.ts:1581-1583, and the fabrics' SetCredential attempts at data
+	// another fabric's credential may have; guard is the limit of the latter
+	// ([credentialGuesses]). lockoutTimer ends a lockout for the lockoutObservers
+	// while follows: from MatterStart until MatterClose begins.
+	attempts         *attempts
+	guard            guessGuard
+	lockoutTimer     *serverTimer
+	lockoutObservers map[*func(context.Context)]struct{}
+	follows          bool
+	autoRelock       *serverTimer
 	// timed is the relock's duration, which outlives the server
 	// ([contract.TimedStateKeeper]). opened: since the relock was scheduled the lock
 	// was seen not locked, so a Locked is the state's end and not the one before it.
@@ -408,6 +408,7 @@ var (
 	_ contract.EventReceiver      = (*DoorLockServer)(nil)
 	_ contract.Lifecycle          = (*DoorLockServer)(nil)
 	_ contract.TimedStateKeeper   = (*DoorLockServer)(nil)
+	_ contract.LockoutKeeper      = (*DoorLockServer)(nil)
 )
 
 // New builds a DoorLock server. The feature selection is held to the
@@ -452,6 +453,7 @@ func New(ctx context.Context, cfg Config) (*DoorLockServer, error) {
 		dps:          features&lockdef.FeatureDoorPositionSensor != 0,
 		expiryTimers: map[uint16]*serverTimer{},
 	}
+	s.attempts = &attempts{clock: s.clock}
 	s.idle.L = &s.mu
 	if s.loc == nil {
 		s.loc = time.Local
@@ -864,6 +866,7 @@ func (s *DoorLockServer) quiesce(ctx context.Context, inside bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.closeTimedLocked()
+	s.closeLockoutLocked()
 	for idx, t := range s.expiryTimers {
 		t.stop()
 		delete(s.expiryTimers, idx)
@@ -904,6 +907,7 @@ func (s *DoorLockServer) MatterStart(ctx context.Context) error {
 	}
 	endpoint := s.endpoint
 	s.mu.Unlock()
+	s.startLockout(ctx)
 	s.followSource()
 	s.lockStateReported(ctx)
 	if beyond > 0 {
@@ -1106,6 +1110,7 @@ func (s *DoorLockServer) actuate(ctx context.Context, actuation Actuation, pinCo
 	req, err := s.authorizeLocked(ctx, opType, pinCode)
 	events := s.takeQueueLocked()
 	s.mu.Unlock()
+	s.tellLockout(ctx)
 	s.emit(ctx, events)
 	if err != nil {
 		return err
@@ -1394,7 +1399,7 @@ func (s *DoorLockServer) authorizeUserLocked(ctx context.Context, opType lockdef
 // (#completeOperation).
 func (s *DoorLockServer) completeOperationLocked(ctx context.Context, opType lockdef.LockOperationTypeEnum, req requester) {
 	if req.credentials != nil {
-		s.wrongCodeCount = 0
+		s.attempts.right()
 	}
 	user := req.user
 	if user != nil && lockdef.UserTypeEnum(user.UserType) == lockdef.UserTypeForcedUser {
@@ -1444,11 +1449,7 @@ func (s *DoorLockServer) refuseWrongCodeLocked(ctx context.Context, opType lockd
 	limit, okLimit := s.uint8Attr(lockdef.AttrWrongCodeEntryLimit)
 	disable, okDisable := s.uint8Attr(lockdef.AttrUserCodeTemporaryDisableTime)
 	if okLimit && okDisable {
-		s.wrongCodeCount++
-		if s.wrongCodeCount >= int(limit) {
-			s.wrongCodeCount = 0
-			s.lockoutEndsAt = clock.MonotonicOf(s.clock) + time.Duration(disable)*time.Second
-			s.lockoutSet = true
+		if s.attempts.wrong(int(limit), time.Duration(disable)*time.Second) {
 			s.queue = append(s.queue, queuedEvent{lockdef.EventDoorLockAlarm, lockdef.DoorLockAlarmEvent{AlarmCode: lockdef.AlarmCodeWrongCodeEntryLimit}})
 		}
 	}
@@ -1459,9 +1460,7 @@ func (s *DoorLockServer) refuseWrongCodeLocked(ctx context.Context, opType lockd
 // isLockedOutLocked mirrors matter.js DoorLockServer.ts:1192-1195:
 // the lockout is measured on the monotonic clock (there Time.nowUs), so a
 // step of the wall clock neither ends nor extends it.
-func (s *DoorLockServer) isLockedOutLocked() bool {
-	return s.lockoutSet && clock.MonotonicOf(s.clock) < s.lockoutEndsAt
-}
+func (s *DoorLockServer) isLockedOutLocked() bool { return s.attempts.lockedOut() }
 
 // operatingMode returns OperatingMode.
 func (s *DoorLockServer) operatingMode() lockdef.OperatingModeEnum {

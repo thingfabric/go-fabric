@@ -191,6 +191,13 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 		}
 	}
 
+	// Before the swap: no command reaches a server that does not know of the
+	// attempts at the one it replaces.
+	b.mu.RLock()
+	replaced := b.servedTopology
+	b.mu.RUnlock()
+	shareLockouts(ctx, reconciled(replaced), reconciled(topology))
+
 	b.mu.Lock()
 	if b.runEndedLocked(run) {
 		// Stop ran while this was assembled: nothing is swapped into the
@@ -669,7 +676,8 @@ func (b *Bridge) AttachAggregatorClusters(servers []contract.ClusterServer) erro
 // The servers that left are closed before any is started, and the time a
 // command's state had left in one of them goes to the server that serves the same
 // cluster of the same endpoint now ([contract.TimedStateKeeper]); without one it
-// is dropped. Stop leaves it with the server, which a later Start starts again.
+// is dropped. Stop leaves it with the server, which a later Start starts again. A
+// lockout is shared and dropped likewise ([contract.LockoutKeeper]).
 func (b *Bridge) reconcileQuiescers(ctx context.Context, touched ...*endpoint.Topology) error {
 	return b.reconcileWith(ctx, nil, touched...)
 }
@@ -680,6 +688,7 @@ func (b *Bridge) reconcileQuiescers(ctx context.Context, touched ...*endpoint.To
 func (b *Bridge) reconcileWith(ctx context.Context, extra []reconciledServer, touched ...*endpoint.Topology) error {
 	var errs []error
 	timed := timedStates{}
+	var closed []reconciledServer
 	for {
 		b.mu.RLock()
 		served, gen := b.servedTopology, b.servedGen
@@ -709,10 +718,12 @@ func (b *Bridge) reconcileWith(ctx context.Context, extra []reconciledServer, to
 			done[r.server] = true
 			errs = append(errs, b.reconcileServer(ctx, r, 0, false)...)
 			if served != nil {
+				closed = append(closed, r)
 				timed.take(ctx, r, b.continueTimed(timedPlaceOf(r)))
 			}
 		}
 		timed.hand(ctx, now)
+		left := shareLockouts(ctx, closed, now)
 		for _, r := range all {
 			if done[r.server] {
 				continue
@@ -724,6 +735,9 @@ func (b *Bridge) reconcileWith(ctx context.Context, extra []reconciledServer, to
 		moved := b.servedGen != gen
 		b.mu.RUnlock()
 		if !moved {
+			for _, k := range left {
+				k.MatterShareLockoutRecord(ctx, nil)
+			}
 			return errors.Join(errs...)
 		}
 	}
@@ -774,6 +788,35 @@ func (t timedStates) hand(ctx context.Context, served []reconciledServer) {
 			k.MatterContinueTimedState(ctx, state)
 		}
 	}
+}
+
+// shareLockouts has each server of a place in served count in the record of the one
+// in from ([contract.LockoutKeeper]); a server that did already goes on as it is. It
+// returns the keepers of from that served has no server for and does not serve
+// itself.
+func shareLockouts(ctx context.Context, from, served []reconciledServer) (left []contract.LockoutKeeper) {
+	places := map[timedPlace]contract.LockoutKeeper{}
+	serves := map[contract.ClusterServer]bool{}
+	for _, r := range served {
+		if k, ok := r.server.(contract.LockoutKeeper); ok {
+			serves[r.server] = true
+			if r.key != "" {
+				places[timedPlaceOf(r)] = k
+			}
+		}
+	}
+	for _, r := range from {
+		k, ok := r.server.(contract.LockoutKeeper)
+		if !ok || serves[r.server] {
+			continue
+		}
+		if next, ok := places[timedPlaceOf(r)]; ok {
+			next.MatterShareLockoutRecord(ctx, k.MatterLockoutRecord())
+		} else {
+			left = append(left, k)
+		}
+	}
+	return left
 }
 
 // continueTimed gives a state to the server of place at that time: a command that
