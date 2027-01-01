@@ -64,8 +64,8 @@ type WiFiNetworkCommissioning struct {
 	// onConnected is WiFiNetworkCommissioningConfig.OnConnected.
 	onConnected func(ctx context.Context)
 	store       store.Settings
-	// loadErr is the store's error reading the stored networks at
-	// construction; while set, no list is stored (save).
+	// loadErr is the store's error reading the stored networks; while set, no list
+	// is stored (save), and Start reads them again (reread). storeMu guards it.
 	loadErr error
 	logger  *slog.Logger
 	// storeMu is held from choosing the list to store until the store has
@@ -264,9 +264,63 @@ func NewWiFiNetworkCommissioning(cfg WiFiNetworkCommissioningConfig) (*WiFiNetwo
 	w.maxNetworks = cmp.Or(cfg.MaxNetworks, 1)
 	w.scanMax, w.connectMax = cmp.Or(cfg.ScanMaxTimeSeconds, 10), cmp.Or(cfg.ConnectMaxTimeSeconds, 30)
 	w.committed, w.loadErr = w.loadCommitted(context.Background()) //nolint:contextcheck // the constructor takes no context; it reads the store once
+	if w.loadErr != nil {
+		w.log().Error("netcomm.wifi.load_failed", slog.Any("err", w.loadErr))
+	}
 	w.networks = slices.Clone(w.committed)
 	w.dataVersion.Bump()
 	return w, nil
+}
+
+// wifiRereadSchedule is how long the server waits between two reads of the stored
+// networks the store did not return.
+var wifiRereadSchedule = clock.RetrySchedule{InitialInterval: time.Second, BackoffFactor: 2, MaximumInterval: wifiRejoinMaxDelay}
+
+// reread reads the stored networks again when the store did not return them, and
+// takes them as the committed ones, unless networks were staged without them: then
+// it waits for the fail-safe to revert those. done: there is nothing to try again,
+// also when the cause is no passing one.
+func (w *WiFiNetworkCommissioning) reread(ctx context.Context) (done bool) {
+	w.storeMu.Lock()
+	defer w.storeMu.Unlock()
+	if w.loadErr == nil || errors.Is(w.loadErr, store.ErrUnseal) || errors.Is(w.loadErr, store.ErrNoSealer) {
+		return true
+	}
+	list, err := w.loadCommitted(ctx)
+	if err != nil {
+		w.loadErr = err
+		return false
+	}
+	st := w.changes.Lock(&w.mu)
+	defer st.Unlock()
+	if len(w.networks) > 0 {
+		return false
+	}
+	before := w.observedLocked()
+	w.loadErr = nil
+	w.committed, w.networks = list, slices.Clone(list)
+	w.markConnectedLocked()
+	st.NotifyValues(w.life, contract.OriginUnknown, w.countLocked(before))
+	w.log().InfoContext(ctx, "netcomm.wifi.loaded_late", slog.Int("networks", len(list)))
+	return true
+}
+
+// keepRereading is [WiFiNetworkCommissioning.reread] until it is done or life ends;
+// the networks it got are joined then.
+func (w *WiFiNetworkCommissioning) keepRereading(life context.Context) {
+	waits := wifiRereadSchedule.Intervals(func() float64 { return 0 })
+	for {
+		wait, _ := waits.Next()
+		if !clock.Sleep(w.clk, wait, life.Done()) {
+			return
+		}
+		if w.reread(life) {
+			w.mu.Lock()
+			w.rejoinNowLocked()
+			w.mu.Unlock()
+			return
+		}
+	}
 }
 
 // loadCommitted reads the stored committed networks (Init, NetworkCommissioningWiFiDriver.cpp:77-128): none
@@ -274,7 +328,8 @@ func NewWiFiNetworkCommissioning(cfg WiFiNetworkCommissioningConfig) (*WiFiNetwo
 // MaxNetworks of them. A store that cannot read the setting — a sealed
 // value that does not open (store.ErrUnseal), a store without the sealer
 // (store.ErrNoSealer), an I/O error — is its error: the server then
-// starts with no network in force and refuses to store a list
+// starts with no network in force, reads again while it runs
+// ([WiFiNetworkCommissioning.Start]) and refuses to store a list until then
 // ([WiFiNetworkCommissioning.PrepareCommit]), so the stored value is
 // never overwritten with one built over a list it could not read. That refusal fails a commissioning closed
 // only where PrepareCommit runs inside the fail-safe's durable commit ([FailSafeContext].FailSafeCommit, as
@@ -286,7 +341,6 @@ func (w *WiFiNetworkCommissioning) loadCommitted(ctx context.Context) ([]wifiNet
 	}
 	raw, ok, err := w.store.GetSetting(ctx, wifiNetworksKey)
 	if err != nil {
-		w.log().ErrorContext(ctx, "netcomm.wifi.load_failed", slog.Any("err", err))
 		return nil, fmt.Errorf("core: WiFiNetworkCommissioning: read the stored networks: %w", err)
 	}
 	if !ok {
@@ -438,7 +492,13 @@ const (
 // ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1265-1282); this
 // module saves none there (BD-chip-WpaSupplicantDriver), so the retry is
 // the cluster's.
+//
+// Stored networks the constructor could not read are read again, here and then with
+// a growing pause until life ends, and joined once they are there.
 func (w *WiFiNetworkCommissioning) Start(ctx, life context.Context) {
+	if !w.reread(ctx) {
+		go observe.Contain(nil, "matter.wifi.panic", "reread", func() { w.keepRereading(life) })
+	}
 	w.mu.Lock()
 	w.life = life
 	context.AfterFunc(life, w.stopRejoin)
