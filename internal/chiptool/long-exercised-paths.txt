@@ -199,6 +199,7 @@ internal/storeseam/
 internal/subscriptionseam/
 internal/surfaceseam/
 internal/thobserve/
+internal/timedstate/
 internal/tracing/
 internal/udperr/
 internal/udpserve/

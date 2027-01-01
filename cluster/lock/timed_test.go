@@ -417,11 +417,9 @@ func TestHostCallsHoldNoLock(t *testing.T) {
 	src.ask = func() {
 		answered := make(chan struct{})
 		go func() { defer close(answered); srv.Users() }() // takes the server's lock
-		select {
-		case <-answered:
-		case <-time.After(10 * time.Second):
-			t.Error("the host was called under the server's lock")
-		}
+		// No wall-clock guard (clock.TestSleepRatchet): a host called under the
+		// server's lock leaves this receive blocked until go test's -timeout.
+		<-answered
 	}
 	l := &timedLock{t: t, srv: srv}
 	l.start().unlockFor(30).close()

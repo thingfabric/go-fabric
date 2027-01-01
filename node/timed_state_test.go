@@ -291,13 +291,10 @@ func (r *timedRig) endsAfter(d time.Duration) {
 	r.t.Helper()
 	from := r.clk.Monotonic()
 	r.clk.Advance(d + time.Second)
-	select {
-	case at := <-r.hw.ended:
-		if got := at - from; got < d || got > d+time.Second {
-			r.t.Fatalf("the state ended after %v, want %v", got, d)
-		}
-	case <-time.After(10 * time.Second):
-		r.t.Fatalf("the state did not end within %v", d)
+	// No wall-clock guard (clock.TestSleepRatchet): a state that does not end
+	// leaves this receive blocked until go test's -timeout.
+	if got := <-r.hw.ended - from; got < d || got > d+time.Second {
+		r.t.Fatalf("the state ended after %v, want %v", got, d)
 	}
 }
 
