@@ -143,21 +143,35 @@ func acquireLockExclusive(path string) (key string, release func(), err error) {
 	return key, releaser(key), nil
 }
 
-// lockKey is the key of the database file at path in held.locks: absolute,
-// its symbolic links resolved — its directory's alone when the file does not
-// exist yet.
+// maxLinks bounds the links [lockKey] follows to a file that does not exist.
+const maxLinks = 40
+
+// lockKey is the key of the database file at path in held.locks: absolute, its
+// symbolic links resolved, also those that lead to a file the open is yet to
+// create: every later open finds that file under its own name.
 func lockKey(path string) (string, error) {
 	key, err := filepath.Abs(path)
 	if err != nil {
 		return "", fmt.Errorf("store: lock %q: %w", path, err)
 	}
-	if resolved, err := filepath.EvalSymlinks(key); err == nil {
-		return resolved, nil
+	for range maxLinks {
+		if resolved, err := filepath.EvalSymlinks(key); err == nil {
+			return resolved, nil
+		}
+		resolved, ok := canonical(key)
+		if !ok {
+			return key, nil // the open says what is wrong with the directory
+		}
+		target, err := os.Readlink(resolved)
+		if err != nil {
+			return resolved, nil //nolint:nilerr // no link: the file to create
+		}
+		if !filepath.IsAbs(target) {
+			target = filepath.Join(filepath.Dir(resolved), target)
+		}
+		key = target
 	}
-	if resolved, ok := canonical(key); ok {
-		return resolved, nil
-	}
-	return key, nil
+	return "", fmt.Errorf("store: lock %q: more than %d symbolic links", path, maxLinks)
 }
 
 // lockAs takes the operating system's lock for key, held by no handle yet.

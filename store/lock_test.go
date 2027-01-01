@@ -209,6 +209,59 @@ func TestOpenSQLiteRefusesAnotherProcessUnderAnotherName(t *testing.T) {
 	}
 }
 
+// TestTheFirstOpenThroughALinkLocksItsTarget: a store made through links whose file
+// does not exist yet has the lock of that file, as every later open has, so that a
+// restore is refused under either name and the lock's files lie beside the store.
+func TestTheFirstOpenThroughALinkLocksItsTarget(t *testing.T) {
+	t.Parallel()
+	data, dir := t.TempDir(), t.TempDir()
+	path, link, relative := filepath.Join(data, "matter.db"), filepath.Join(data, "link.db"), filepath.Join(dir, "first.db")
+	if err := os.Symlink("matter.db", link); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(link, relative); err != nil {
+		t.Fatal(err)
+	}
+	db, err := store.OpenSQLite(relative)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	if err := store.Apply(t.Context(), db, nil); err != nil {
+		t.Fatal(err)
+	}
+	snapshot := filepath.Join(dir, "snapshot.db")
+	if err := store.Snapshot(t.Context(), db, snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if !store.LocksInstances {
+		return
+	}
+	if _, err := os.Stat(path + ".lock"); err != nil {
+		t.Errorf("no lock beside the store: %v", err)
+	}
+	for _, name := range []string{path, link, relative} {
+		if err := store.Restore(t.Context(), snapshot, name); !errors.Is(err, store.ErrLocked) {
+			t.Errorf("Restore to %s = %v, want ErrLocked", name, err)
+		}
+	}
+}
+
+// TestALinkThatLeadsNowhereIsNoStore: links that lead to each other end in an error,
+// not in a loop.
+func TestALinkThatLeadsNowhereIsNoStore(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	a, b := filepath.Join(dir, "a.db"), filepath.Join(dir, "b.db")
+	if err := errors.Join(os.Symlink(a, b), os.Symlink(b, a)); err != nil {
+		t.Fatal(err)
+	}
+	if db, err := store.OpenSQLite(a); err == nil {
+		_ = db.Close()
+		t.Fatal("a link to itself was opened")
+	}
+}
+
 // TestOpenSQLiteIgnoresAStalePIDFile: lock files no process holds — any
 // pid, this process's own included — are no refusal.
 func TestOpenSQLiteIgnoresAStalePIDFile(t *testing.T) {

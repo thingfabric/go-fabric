@@ -678,7 +678,10 @@ What `Restore` guarantees:
   finish the reset. The former store is then as it was. A file put in place by
   hand is not checked, and such a copy is erased at the next start.
 - **Never into a running store.** It takes the store's instance lock: a
-  store that is open, in this process or another, is `store.ErrLocked`.
+  store that is open, in this process or another, is `store.ErrLocked`. A
+  symbolic link counts as the file it leads to; two hard links to one file, and
+  a process of v0.52.0 or earlier that opened the store through a symbolic link,
+  have a lock of their own and are not noticed.
 - **The snapshot stays.** It is copied, not moved; delete it afterwards when
   it is no backup, as it holds the keys.
 - **All or nothing.** Until the checked copy is on the disk the former store
