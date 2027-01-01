@@ -144,8 +144,9 @@ func (e *GeneralCommissioningError) Unwrap() error {
 }
 
 // UnconfirmedError ends a commissioning whose device was sent
-// CommissioningComplete and did not answer with its response: none came, or a
-// status, which may follow its commit. It is on the fabric at Address, or
+// CommissioningComplete and did not say what became of the fabric: no response
+// came, or a status, which may follow its commit, or that no fail-safe is armed
+// (NoFailSafe), as one that ended before the command leaves it. It is on the fabric at Address, or
 // its fail-safe took the fabric back. Cause is the step's error, which
 // errors.Is and errors.As reach through it. client.Registry keeps such a node
 // as client.Node.CommissioningUnfinished.

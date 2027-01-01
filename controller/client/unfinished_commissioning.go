@@ -154,7 +154,8 @@ func (r *Registry) UnfinishedCommissionings() []*Node {
 
 // ResumeCommissioning finishes an unfinished commissioning of n with its
 // device, as the node's fabric operation: it sends CommissioningComplete at
-// the noted address. A device that confirms it, or has no fail-safe armed any
+// the noted address, on a new session. One from before would not tell a device that
+// holds our fabric from one that is taking it back. A device that confirms it, or has no fail-safe armed any
 // more, holds our fabric for good. The fabric's label is set again, and the node is an ordinary
 // commissioned one, started as [Registry.Commission] starts it, with the
 // subscription that commission chose. Its onboarding code was not stored before
@@ -168,6 +169,9 @@ func (r *Registry) ResumeCommissioning(ctx context.Context, n *Node) error {
 	return r.runFabricOperation(ctx, n, opResumeCommissioning, func(ctx context.Context, h *held) error {
 		if !n.CommissioningUnfinished() {
 			return nil
+		}
+		if p := n.peer(); p != nil {
+			p.Disconnect(ctx, errAskedAnew)
 		}
 		code, text, err := completeOn(ctx, n)
 		if err != nil {
@@ -193,6 +197,9 @@ func (r *Registry) ResumeCommissioning(ctx context.Context, n *Node) error {
 		return errors.Join(n.Start(ctx), perr)
 	})
 }
+
+// errAskedAnew ends the sessions a resumed commissioning does not ask on.
+var errAskedAnew = errors.New("client: the end of the commissioning is asked for on a new session")
 
 // completeOn sends CommissioningComplete to n and returns what it answers.
 func completeOn(ctx context.Context, n *Node) (code gencomm.CommissioningErrorEnum, text string, err error) {

@@ -221,7 +221,8 @@ type flow struct {
 	// goroutine only.
 	committed bool
 	// unconfirmed is set while CommissioningComplete is under way and stays so
-	// without a CommissioningCompleteResponse: the device may have kept the fabric
+	// without a CommissioningCompleteResponse and for one that says that no fail-safe
+	// is armed: the device may have kept the fabric
 	// ([UnconfirmedError]). Used on the flow's goroutine only.
 	unconfirmed bool
 	dacKey      *ecdsa.PublicKey
@@ -1686,7 +1687,11 @@ func (f *flow) completeCommissioning(ctx context.Context) (stepResult, error) {
 	if err := response(res, "CommissioningCompleteResponse", resp.DecodeTLV); err != nil {
 		return 0, err
 	}
-	f.unconfirmed = false
+	// No fail-safe armed is no answer to what became of the fabric: the device's
+	// ended before the command, and it is taking the fabric back, or was told of
+	// the end by somebody else and holds it. matter.js deletes the node
+	// (BD-Matter-CommissioningNote).
+	f.unconfirmed = resp.ErrorCode == gencomm.CommissioningErrorNoFailSafe
 	if err := f.ensureGeneralCommissioningSuccess("commissioningComplete", resp.ErrorCode, resp.DebugText); err != nil {
 		return 0, err
 	}

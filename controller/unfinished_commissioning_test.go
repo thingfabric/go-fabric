@@ -14,6 +14,9 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/client/peer"
+	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/client"
@@ -259,6 +262,43 @@ func TestCommissioningWhoseConfirmationIsLost(t *testing.T) {
 		t.Fatalf("the node is at %v, the error names %v", a, ue.Address)
 	}
 	p.must(func(ctx context.Context) error { return c.Registry().ResumeCommissioning(ctx, n) })
+	p.ordinary(n)
+}
+
+// TestCommissioningTheDeviceHasNoFailSafeFor: the device answers that no fail-safe
+// is armed, here because it was told of the end before. Pair does not know which
+// end it was, and the node stays. The resume asks on a session of its own: one from
+// before says nothing of a device that is taking the fabric back.
+func TestCommissioningTheDeviceHasNoFailSafeFor(t *testing.T) {
+	t.Parallel()
+	p := newCutPairing(t)
+	c := p.open()
+	t.Cleanup(func() { _ = p.run(c.Close) })
+	err := p.pair(c, controller.WithCommissioningEdit(controller.PairOptions{}, func(o *controller.CommissioningOptions) {
+		o.BeforeComplete = func(ctx context.Context, res commissioner.Result) error {
+			told := contract.WithSubject(ctx, contract.Subject{
+				AuthMode: datatype.AuthModeCASE, Fabric: res.FabricIndexOnPeer, NodeID: c.Fabric().RootNodeID,
+			})
+			_, err := p.dev.Node().Root().GeneralCommissioning.MatterInvoke(told, gencomm.CmdCommissioningComplete, gencomm.CommissioningCompleteRequest{})
+			return err
+		}
+	}))
+	var ue *commissioner.UnconfirmedError
+	var gc *commissioner.GeneralCommissioningError
+	if !errors.As(err, &ue) || !errors.As(err, &gc) || gc.Code != gencomm.CommissioningErrorNoFailSafe || p.fabrics() != 1 {
+		t.Fatalf("Pair = %v, %d fabrics on the device; want an UnconfirmedError around NoFailSafe, and ours", err, p.fabrics())
+	}
+	n := p.unfinished(c)
+	dev := c.Peers().Get(ue.Address)
+	if dev == nil || dev.HasSession() {
+		t.Fatalf("the peer %v holds a session of the commissioning", ue.Address)
+	}
+	p.must(func(ctx context.Context) error { _, err := dev.Connect(ctx, peer.ConnectOptions{}); return err })
+	former := dev.NewestSession()
+	p.must(func(ctx context.Context) error { return c.Registry().ResumeCommissioning(ctx, n) })
+	if slices.Contains(dev.Sessions(), former) {
+		t.Error("the resume asked on a session from before it")
+	}
 	p.ordinary(n)
 }
 

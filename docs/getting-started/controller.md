@@ -517,9 +517,8 @@ ends before it stored the node. So the node id and the address are stored
 before the command goes out. A store that refuses them ends the
 commissioning with `client.ErrNotPersisted`, and the device drops the
 fabric: make room and pair it again. A host that stops in that moment, or
-whose device answers no more, or with a status in place of its response
-(`*commissioner.UnconfirmedError`),
-has the node with `Node.CommissioningUnfinished()`: commissioned, not
+whose device answers no more, with a status in place of its response, or that
+no fail-safe is armed any more (`*commissioner.UnconfirmedError`), has the node with `Node.CommissioningUnfinished()`: commissioned, not
 started. The next start logs it
 (`matter.controller.client.registry.commissioning_unfinished`), its report
 carries the finding `commissioning-unfinished`, and
@@ -527,8 +526,8 @@ carries the finding `commissioning-unfinished`, and
 them). The device may be on the fabric or may have gone back on its
 fail-safe's end. Decide with the methods of `Controller.Registry()`:
 
-- `Registry.ResumeCommissioning` finishes it with the device and starts the
-  node. It fails while the device is off, and for good when the device
+- `Registry.ResumeCommissioning` finishes it with the device, which it asks on a
+  new session, and starts the node. It fails while the device is off, and for good when the device
   dropped the fabric,
 - `Registry.Decommission` takes the fabric off the device and deletes the
   node,

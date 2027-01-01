@@ -26,6 +26,10 @@ func TestCompletionIsUnconfirmedWithoutAResponse(t *testing.T) {
 			path.Command = gencomm.CmdCommissioningCompleteResponse
 			return invokeResponseOf(path, gencomm.CommissioningCompleteResponse{ErrorCode: gencomm.CommissioningErrorInvalidAuthentication})
 		}, false},
+		{"no fail-safe", func(path im.ConcreteCommandPath) []byte {
+			path.Command = gencomm.CmdCommissioningCompleteResponse
+			return invokeResponseOf(path, gencomm.CommissioningCompleteResponse{ErrorCode: gencomm.CommissioningErrorNoFailSafe})
+		}, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
