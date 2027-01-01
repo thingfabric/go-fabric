@@ -7,14 +7,19 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/controller/ble/bletest"
 	"thingfabric.dev/go-fabric/datatype"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
+	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
@@ -419,3 +424,83 @@ func TestALateFabricListCountsCommittedFabrics(t *testing.T) {
 		t.Error("a fabric that is not committed made the node a commissioned one")
 	}
 }
+
+// TestBLEComesOnOnceTheFabricsAreKnown: a store that does not say whether the node
+// has a fabric keeps its window off the radio, and the window goes on it as soon as
+// the store answers.
+func TestBLEComesOnOnceTheFabricsAreKnown(t *testing.T) {
+	t.Parallel()
+	ports := node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
+	st := &busyFabrics{Port: ports.Credentials}
+	radio := (&bletest.Peripheral{}).Radio()
+	n, _, clk := startOnBusyStore(t, st, ports, func(cfg *node.Config) {
+		cfg.Network.GATT = radio
+		cfg.Commissioning.WindowOnDemand = true
+	})
+	if err := n.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	st.set(true)
+	if err := n.OpenOwnWindow(t.Context(), 10*time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	if _, on := radio.Advertising(); on {
+		t.Fatal("the window is on the radio of a node that may have a fabric")
+	}
+	st.set(false)
+	if !advanceUntil(clk, 5*time.Minute, func() bool { _, on := radio.Advertising(); return on }) {
+		t.Fatal("the window stays off the radio")
+	}
+}
+
+// TestALateIdentityTakesUpItsSubscriptions: the subscriptions a fabric's controller
+// held are tried as soon as the fabric's identity is read, as at a start, and not
+// after the pause a failed attempt leaves.
+func TestALateIdentityTakesUpItsSubscriptions(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	ports := commissionedStores(t, 1)
+	row, err := subscription.MarshalPeerSubscription(subscription.PeerSubscription{
+		SubscriptionID: 7, FabricIndex: 1, PeerNodeID: 0x10, AttributeRequests: []im.ConcreteAttributePath{{}},
+		MaxIntervalCeiling: 60, MaxInterval: 60, SendInterval: 30 * time.Second,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ports.Credentials.SaveServerSubscription(ctx, 7, 1, 0x10, row); err != nil {
+		t.Fatal(err)
+	}
+	st := &busyFabrics{Port: ports.Credentials}
+	var attempts atomic.Int32
+	n, _, clk := startOnBusyStore(t, st, ports, func(cfg *node.Config) {
+		cfg.Logger = slog.New(countLog{message: "matter.subscription.reestablish.retry", n: &attempts})
+	})
+	st.set(false, 1)
+	if err := n.Start(ctx); !errors.Is(err, node.ErrStartIncomplete) {
+		t.Fatalf("Start = %v, want ErrStartIncomplete", err)
+	}
+	if got := attempts.Load(); got != 1 {
+		t.Fatalf("%d attempts at the start, want 1", got)
+	}
+	st.set(false)
+	if !advanceUntil(clk, 3*time.Minute, func() bool { return attempts.Load() == 2 }) {
+		t.Errorf("%d attempts after the identity was read, want 2", attempts.Load())
+	}
+}
+
+// countLog counts the records with message.
+type countLog struct {
+	slog.Handler
+	message string
+	n       *atomic.Int32
+}
+
+func (countLog) Enabled(context.Context, slog.Level) bool { return true }
+func (h countLog) Handle(_ context.Context, r slog.Record) error {
+	if r.Message == h.message {
+		h.n.Add(1)
+	}
+	return nil
+}
+func (h countLog) WithAttrs([]slog.Attr) slog.Handler { return h }
+func (h countLog) WithGroup(string) slog.Handler      { return h }

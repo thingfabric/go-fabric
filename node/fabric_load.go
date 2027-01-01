@@ -94,6 +94,7 @@ func (n *Node) readOwedFabrics(ctx context.Context) (done bool) {
 	if list {
 		n.listFabricsAgain(ctx)
 	}
+	var late []datatype.FabricIndex
 	for _, idx := range owed {
 		err := n.caseIDs.loadMissing(ctx, n.st, idx)
 		if _, passing := errors.AsType[*fabricReadError](err); passing {
@@ -106,10 +107,17 @@ func (n *Node) readOwedFabrics(ctx context.Context) (done bool) {
 		switch {
 		case err == nil:
 			n.logger.InfoContext(ctx, "case.identity.loaded_late", slog.Int("fabric_index", int(idx)))
-			n.announceInstalled(ctx, idx)
+			late = append(late, idx)
 		case !errors.Is(err, store.ErrFabricNotFound): // a removed fabric owes nothing
 			n.logger.WarnContext(ctx, "case.identity.reload_failed", slog.Any("err", err))
 		}
+	}
+	if len(late) > 0 {
+		// As at Start: the subscriptions their controllers held, then the records.
+		n.br.ReestablishFormerSubscriptions(ctx)
+	}
+	for _, idx := range late {
+		n.announceInstalled(ctx, idx)
 	}
 	for _, idx := range keys {
 		n.caseIDs.refreshIPK(ctx, idx) // owes them again when they are still unread

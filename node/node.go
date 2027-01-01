@@ -647,6 +647,9 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 		ble: cfg.Network.hasBLE(), clk: clock.Or(n.cfg.Clock),
 		onDemand: cm.WindowOnDemand, unlessStopping: n.unlessStopping,
 	}
+	n.window.retryBLE = func() {
+		n.tryLater("ble", func(context.Context) bool { return n.window.settleBLE(n.windowLife, n.br.CommissioningWindow()) })
+	}
 	if rec := n.pairRec; rec != nil {
 		h := n.window
 		h.onWindow = func(w *bridge.CommissioningWindow, st bridge.WindowState) { rec.window(w, st, h) } //nolint:contextcheck // a kept report is written under the node's lifetime (keepReport), not a caller's context
