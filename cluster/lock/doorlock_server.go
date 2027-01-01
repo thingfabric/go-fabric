@@ -195,7 +195,8 @@ type Config struct {
 	CredentialRulesSupport              lockdef.CredentialRulesBitmap
 	NumberOfCredentialsSupportedPerUser uint8
 	// AutoRelockTime is the attribute in seconds (optional); nil does not
-	// serve it.
+	// serve it. Unless it is 0, every unlock starts it, one the host reports
+	// too ([DoorLockServer.SetLockState], Source).
 	AutoRelockTime *uint32
 	// OperatingMode is the mode the lock starts in; a mode
 	// SupportedOperatingModes does not support is switched to Normal
@@ -304,10 +305,12 @@ type DoorLockServer struct {
 	follows          bool
 	autoRelock       *serverTimer
 	// timed is the relock's duration, which outlives the server
-	// ([contract.TimedStateKeeper]). opened: since the relock was scheduled the lock
-	// was seen not locked, so a Locked is the state's end and not the one before it.
+	// ([contract.TimedStateKeeper]). seen is the state of the lock judged last, nil
+	// when none was since the start or since a relock was scheduled; asked counts the
+	// questions for it ([DoorLockServer.lockStateReported]).
 	timed        timedstate.State
-	opened       bool
+	seen         *lockdef.LockStateEnum
+	asked        uint64
 	expiryTimers map[uint16]*serverTimer
 	// actions counts the timer actions running on goroutines of their own
 	// (goTimerAction); idle, on mu, signals it reached zero, which
@@ -897,7 +900,9 @@ func (s *DoorLockServer) quiesce(ctx context.Context, inside bool) error {
 func (s *DoorLockServer) MatterStart(ctx context.Context) error {
 	err := s.renewRecords(ctx)
 	s.mu.Lock()
-	s.served = true
+	if !s.served {
+		s.served, s.seen = true, nil
+	}
 	s.timed.Start()
 	beyond := 0
 	for i := range s.data.Users {
@@ -1215,17 +1220,17 @@ func (s *DoorLockServer) setActuated(ctx context.Context, locked bool) error {
 //
 //nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func (s *DoorLockServer) isLocked() bool {
-	locked, _ := s.lockState()
-	return locked
+	state, known := s.lockState()
+	return known && state == lockdef.LockStateLocked
 }
 
 // lockState reads LockState; known is false while it is null.
 //
 //nolint:contextcheck // as isLocked
-func (s *DoorLockServer) lockState() (locked, known bool) {
+func (s *DoorLockServer) lockState() (state lockdef.LockStateEnum, known bool) {
 	v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lockdef.AttrLockState)
-	state, known := v.(uint8)
-	return known && lockdef.LockStateEnum(state) == lockdef.LockStateLocked, known
+	n, known := v.(uint8)
+	return lockdef.LockStateEnum(n), known
 }
 
 // ── Auto-relock (§ 5.2.9.22) ────────────────────────────────────────────
@@ -1241,24 +1246,24 @@ func (s *DoorLockServer) stopAutoRelockLocked() {
 // arms nothing. The relock runs under ctx's values ([timerContext]).
 func (s *DoorLockServer) scheduleAutoRelockLocked(ctx context.Context, timeoutSeconds *uint16) {
 	s.stopAutoRelockLocked()
-	var d time.Duration
-	defer func() { s.timed.Command(d) }()
-	var seconds uint32
-	switch {
-	case timeoutSeconds != nil:
-		seconds = uint32(*timeoutSeconds)
-	default:
-		v, ok := s.Value(lockdef.AttrAutoRelockTime)
-		if !ok {
-			return
-		}
-		seconds, _ = v.(uint32)
+	d := s.autoRelockTime()
+	if timeoutSeconds != nil {
+		d = time.Duration(*timeoutSeconds) * time.Second
 	}
-	if seconds == 0 {
+	s.timed.Command(d)
+	if d == 0 {
+		// The report of this unlock starts nothing either.
+		s.seen = new(lockdef.LockStateUnlocked)
 		return
 	}
-	d = time.Duration(seconds) * time.Second
 	s.armAutoRelockLocked(ctx, d)
+}
+
+// autoRelockTime is AutoRelockTime, zero also where it is not served.
+func (s *DoorLockServer) autoRelockTime() time.Duration {
+	v, _ := s.Value(lockdef.AttrAutoRelockTime)
+	seconds, _ := v.(uint32)
+	return time.Duration(seconds) * time.Second
 }
 
 // armAutoRelockLocked starts the relock timer, d from now. The caller holds mu and,
@@ -1270,7 +1275,7 @@ func (s *DoorLockServer) armAutoRelockLocked(ctx context.Context, d time.Duratio
 	// goroutine of its own, as matter.js's callback waits for the lock
 	// (DoorLockServer.ts:167, `{ lock: true }`).
 	t.t = s.clock.AfterFunc(d, func() { s.goTimerAction(t, func(ctx context.Context) { s.runAutoRelock(ctx, t) }) }) //nolint:contextcheck // the action runs under t.ctx, the arming call's values (timerContext), never cancelled
-	s.autoRelock, s.opened = t, false
+	s.autoRelock, s.seen = t, nil
 }
 
 // runAutoRelock mirrors matter.js DoorLockServer.ts:969-1011 (#autoRelock).
@@ -1289,6 +1294,7 @@ func (s *DoorLockServer) runAutoRelock(ctx context.Context, t *serverTimer) {
 		}
 		s.mu.Unlock()
 		s.timed.Tell(ctx)
+		s.lockStateReported(ctx)
 		return
 	}
 	s.autoRelock = nil
@@ -1307,6 +1313,7 @@ func (s *DoorLockServer) runAutoRelock(ctx context.Context, t *serverTimer) {
 	if s.setActuated(ctx, true) != nil {
 		return
 	}
+	s.lockStateReported(ctx) // locked: the next unlock is a new one
 	s.emitAuto(ctx, lockdef.EventLockOperation, 0)
 }
 

@@ -403,7 +403,7 @@ and endpoint numbers are the same.
 
 ### Timed states
 
-A lock opened with UnlockWithTimeout, or under AutoRelockTime, and a device
+A lock opened with UnlockWithTimeout, or in any way under AutoRelockTime, and a device
 switched on with OnWithTimedOff end that state by themselves, on a timer of
 their cluster server. What happens when the server ends first:
 
@@ -414,7 +414,8 @@ their cluster server. What happens when the server ends first:
   node was away is not known without trusting a clock, so nothing is moved
   at the start itself. The state is the one the host reports: a lock whose
   state is not known yet waits for the report. If the first report says
-  locked, or off, nothing is left to end, and the duration is dropped.
+  locked, or off, nothing is left to end, and the duration is dropped. A lock
+  first reported unlocked with no duration stored has AutoRelockTime, if set.
 - **The endpoint is replaced in the running process**, by
   `Aggregator.Replace` or a reassembly that builds its servers anew under
   the same stable key and number. The time goes on where it was. One that ran out

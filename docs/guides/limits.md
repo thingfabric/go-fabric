@@ -89,6 +89,14 @@ door open, and after a restart too. Neither matter.js (`#autoRelock`,
 `043d5633`) looks at it. A host whose lock must not throw its bolt then
 refuses the operation: LockOperationError is emitted and LockState stays.
 
+A host that reports the lock locked ends the relock, and the next unlock, by a
+command, by hand or by key, starts AutoRelockTime. A cached "locked" from
+before the unlock counts like a real one once the lock was reported unlocked:
+with AutoRelockTime the "unlocked" after it starts the time anew, but without
+it (0, or not served) the time of an UnlockWithTimeout is gone and the lock
+stays unlocked. After a command a host therefore reports only a state it has
+read from the lock since, never a cached one.
+
 The time a relock or a timed on has left is not kept over a restart; the
 whole time runs anew ([Timed states](persistence.md#timed-states)). A device
 on a node that restarts more often than that time is long stays in its

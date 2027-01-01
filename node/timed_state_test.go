@@ -137,6 +137,8 @@ type timedKind struct {
 	fields any
 	// undo is the command that ends the state.
 	undo datatype.CommandID
+	// always: the device limits the state itself, whatever began it.
+	always bool
 }
 
 func timedOptions() device.Options {
@@ -165,7 +167,7 @@ var timedKinds = map[string]timedKind{
 			}
 			return d
 		},
-		cluster: lockdef.ClusterID, cmd: lockdef.CmdUnlockDoor, fields: lockdef.UnlockDoorRequest{}, undo: lockdef.CmdLockDoor,
+		cluster: lockdef.ClusterID, cmd: lockdef.CmdUnlockDoor, fields: lockdef.UnlockDoorRequest{}, undo: lockdef.CmdLockDoor, always: true,
 	},
 	"OnWithTimedOff": {
 		build: func(t *testing.T, h *timedHardware) node.Endpoint {
@@ -443,12 +445,16 @@ func TestTimedStateDropped(t *testing.T) {
 				}
 				drop(t, r)
 				r.until("the duration to be dropped", func() bool { return r.kept() == "" })
-				// The same device on the next node: it remembers nothing either.
+				// The same device on the next node: it remembers nothing either, and an
+				// open lock with AutoRelockTime has a time of its own.
 				r.stop()
 				r.hw.mu.Lock()
 				r.hw.known, r.hw.open = true, true
 				r.hw.mu.Unlock()
 				r.start()
+				if r.kind.always {
+					r.endsAfter(30 * time.Second)
+				}
 				r.staysFor(time.Hour)
 			})
 		})

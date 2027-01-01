@@ -6,7 +6,9 @@ package lock_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -369,8 +371,8 @@ func TestAPlaceholderStateIsNotJudged(t *testing.T) {
 
 // TestLockingEndsTheRelock: a lock that says it is locked has ended the time of the
 // unlock before, a command's as well as one a start gave anew, also in a server it
-// was handed to. An unlock by hand after it has no old deadline, one by a command
-// its own.
+// was handed to. Without AutoRelockTime an unlock by hand after it has none, one by a
+// command its own.
 func TestLockingEndsTheRelock(t *testing.T) {
 	t.Parallel()
 	unlocked := lockdef.LockStateUnlocked
@@ -378,15 +380,6 @@ func TestLockingEndsTheRelock(t *testing.T) {
 		"UnlockWithTimeout": func(t *testing.T) *timedLock {
 			t.Helper()
 			return newTimedLock(t, timedClock(), nil).start().unlockFor(30)
-		},
-		"AutoRelockTime": func(t *testing.T) *timedLock {
-			t.Helper()
-			l := newTimedLock(t, timedClock(), nil).start()
-			if err := l.srv.Set(t.Context(), lockdef.AttrAutoRelockTime, uint32(30)); err != nil {
-				t.Fatal(err)
-			}
-			l.invoke(lockdef.CmdUnlockDoor, lockdef.UnlockDoorRequest{})
-			return l
 		},
 		"resumed and handed on": func(t *testing.T) *timedLock {
 			t.Helper()
@@ -485,4 +478,209 @@ func TestCloseWaitsForTheCommand(t *testing.T) {
 		t.Errorf("%v kept when MatterClose returned", d)
 	}
 	<-answered
+}
+
+// relockAfter serves AutoRelockTime with d.
+func (l *timedLock) relockAfter(d time.Duration) *timedLock {
+	l.t.Helper()
+	if err := l.srv.Set(l.t.Context(), lockdef.AttrAutoRelockTime, uint32(d/time.Second)); err != nil {
+		l.t.Fatal(err)
+	}
+	return l
+}
+
+// TestEveryUnlockStartsTheRelock: with AutoRelockTime the lock locks again after an
+// unlock from any source, counted from the first report of it.
+func TestEveryUnlockStartsTheRelock(t *testing.T) {
+	t.Parallel()
+	const auto = 30 * time.Second
+	locked, unlocked, jammed := lockdef.LockStateLocked, lockdef.LockStateUnlocked, lockdef.LockStateNotFullyLocked
+	t.Run("by hand, and told again", func(t *testing.T) {
+		t.Parallel()
+		l := newTimedLock(t, timedClock(), &locked).relockAfter(auto).start()
+		for n := 1; n <= 2; n++ {
+			l.report(unlocked)
+			if d := l.srv.MatterKeptDuration(); d != auto {
+				t.Fatalf("%v kept, want %v", d, auto)
+			}
+			l.relocks(10*time.Second, n-1)
+			l.report(unlocked)
+			l.relocks(19*time.Second, n-1)
+			l.relocks(time.Second, n)
+		}
+	})
+	t.Run("locked before its end", func(t *testing.T) {
+		t.Parallel()
+		l := newTimedLock(t, timedClock(), &locked).relockAfter(auto).start()
+		l.invoke(lockdef.CmdUnlockDoor, lockdef.UnlockDoorRequest{})
+		l.relocks(10*time.Second, 0)
+		l.report(locked, locked)
+		if d := l.srv.MatterKeptDuration(); d != 0 {
+			t.Errorf("%v kept after the lock was locked", d)
+		}
+		l.relocks(time.Hour, 0)
+	})
+	t.Run("locked for a moment", func(t *testing.T) {
+		t.Parallel()
+		l := newTimedLock(t, timedClock(), &locked).relockAfter(auto).start().unlockFor(60)
+		l.relocks(10*time.Second, 0)
+		l.report(locked, unlocked)
+		l.relocks(29*time.Second, 0)
+		l.relocks(time.Second, 1)
+	})
+	t.Run("without the attribute's time", func(t *testing.T) {
+		t.Parallel()
+		l := newTimedLock(t, timedClock(), &locked).start().unlockFor(60)
+		l.report(locked, unlocked)
+		l.relocks(time.Hour, 0)
+	})
+	t.Run("before the start", func(t *testing.T) {
+		t.Parallel()
+		l := newTimedLock(t, timedClock(), &locked).relockAfter(auto)
+		l.report(unlocked)
+		l.relocks(time.Hour, 0)
+		l.start().relocks(29*time.Second, 0)
+		l.relocks(time.Second, 1)
+	})
+	t.Run("the start has a time of its own", func(t *testing.T) {
+		t.Parallel()
+		l := newTimedLock(t, timedClock(), &unlocked).relockAfter(auto)
+		l.srv.MatterContinueTimedState(t.Context(), contract.TimedState{Duration: time.Minute})
+		l.start().relocks(59*time.Second, 0)
+		l.relocks(time.Second, 1)
+	})
+	t.Run("after a relock that failed", func(t *testing.T) {
+		t.Parallel()
+		l := newTimedLock(t, timedClock(), &locked).relockAfter(auto).start()
+		l.hw.fail(errors.New("jammed"))
+		l.report(jammed)
+		l.relocks(auto, 1)
+		l.report(jammed)
+		l.relocks(time.Hour, 1)
+		l.hw.fail(nil)
+		l.report(unlocked)
+		l.relocks(29*time.Second, 1)
+		l.relocks(time.Second, 2)
+	})
+}
+
+// TestACommandsTimeIsItsOwn: the host's report of the unlock a command made, before
+// or after the command returned, does not put AutoRelockTime in the place of its time.
+func TestACommandsTimeIsItsOwn(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		seconds uint16
+		relocks int
+	}{"longer": {60, 1}, "none": {0, 0}} {
+		for _, inside := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s, told inside the call: %t", name, inside), func(t *testing.T) {
+				t.Parallel()
+				hw := &closingHardware{}
+				l := newTimedLock(t, timedClock(), nil)
+				relocks := 0
+				state, auto := lockdef.LockStateLocked, uint32(30)
+				l.srv = mustServer(lock.New(t.Context(), lock.Config{Version: versiontest.Profile(), Hardware: hw, Clock: l.clk, LockState: &state, AutoRelockTime: &auto}))
+				l.start()
+				hw.do = func(context.Context) {
+					if inside {
+						l.report(lockdef.LockStateUnlocked)
+					}
+				}
+				l.unlockFor(c.seconds)
+				hw.do = func(context.Context) { relocks++ }
+				l.report(lockdef.LockStateUnlocked)
+				if d, want := l.srv.MatterKeptDuration(), time.Duration(c.seconds)*time.Second; d != want {
+					t.Fatalf("%v kept, want %v", d, want)
+				}
+				l.clk.Advance(59 * time.Second)
+				l.clk.Yield()
+				if got := l.srv.MatterKeptDuration(); got != time.Duration(c.seconds)*time.Second {
+					t.Errorf("%v kept after 59 s", got)
+				}
+				if c.relocks == 0 {
+					return
+				}
+				l.clk.Advance(time.Second)
+				for end := time.Now().Add(10 * time.Second); l.srv.MatterKeptDuration() != 0 && time.Now().Before(end); {
+					l.clk.Yield()
+				}
+				if err := l.srv.MatterClose(t.Context()); err != nil || relocks != c.relocks {
+					t.Errorf("%d relocks, want %d (%v)", relocks, c.relocks, err)
+				}
+			})
+		}
+	}
+}
+
+// TestAnOldAnswerIsNotJudged: of two questions to the lock, the one asked last
+// counts, whichever is answered first.
+func TestAnOldAnswerIsNotJudged(t *testing.T) {
+	t.Parallel()
+	src := &slowLock{}
+	auto := uint32(30)
+	srv := mustServer(lock.New(t.Context(), lock.Config{Version: versiontest.Profile(), Source: src, Clock: timedClock(), AutoRelockTime: &auto}))
+	start := func() {
+		t.Helper()
+		if err := srv.MatterStart(t.Context()); err != nil { // asks at once
+			t.Error(err)
+		}
+	}
+	start()
+	asked, answer, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	src.set(func() bool { close(asked); <-answer; return true })
+	go func() { defer close(done); start() }()
+	<-asked
+	src.set(func() bool { return false })
+	start()
+	close(answer)
+	<-done
+	if d := srv.MatterKeptDuration(); d != 30*time.Second {
+		t.Errorf("%v kept, want the relock of the open lock", d)
+	}
+}
+
+// TestACachedLockedLeavesARelock: a source that answers the state from before the
+// unlock once more, after it said unlocked, costs the time but not the relock.
+func TestACachedLockedLeavesARelock(t *testing.T) {
+	t.Parallel()
+	src, auto := &slowLock{}, uint32(30)
+	srv := mustServer(lock.New(t.Context(), lock.Config{Version: versiontest.Profile(), Source: src, Clock: timedClock(), AutoRelockTime: &auto}))
+	for i, locked := range []bool{true, false, true, false} {
+		src.set(func() bool { return locked })
+		if err := srv.MatterStart(t.Context()); err != nil { // asks at once
+			t.Fatal(err)
+		}
+		if i == 0 {
+			ctx := contract.WithSubject(t.Context(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
+			if _, err := srv.MatterInvoke(ctx, lockdef.CmdUnlockWithTimeout, lockdef.UnlockWithTimeoutRequest{Timeout: 60}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if d := srv.MatterKeptDuration(); d != 30*time.Second {
+		t.Errorf("%v kept, want the relock of the open lock", d)
+	}
+}
+
+// slowLock answers IsLocked with the function set last, unknown without one.
+type slowLock struct {
+	reportingLock
+	mu     sync.Mutex
+	answer func() bool
+}
+
+func (s *slowLock) set(answer func() bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.answer = answer
+}
+
+func (s *slowLock) IsLocked(context.Context) (locked, observed bool) {
+	s.mu.Lock()
+	answer := s.answer
+	s.mu.Unlock()
+	if answer == nil {
+		return false, false
+	}
+	return answer(), true
 }

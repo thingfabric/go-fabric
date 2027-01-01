@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/observe"
 )
@@ -107,36 +108,27 @@ func (s *DoorLockServer) closeTimedLocked() {
 }
 
 // lockStateReported brings the relock in line with LockState, which the host, a
-// command or the start has just stated. A waiting one starts once the lock is known
-// not to be locked, jammed included, and goes when it is locked. One that runs ends,
-// with its timer and the kept duration, when the lock is locked by whatever path: the
-// time was for the unlock before, and would throw the bolt on a later one. matter.js
-// only looks at the state when the time is over (#autoRelock, DoorLockServer.ts:969-972
-// at 2fc8945be); connectedhomeip cancels the relock as here (SetLockState,
-// src/app/clusters/door-lock-server/DoorLockCluster.cpp:666-672 at 043d5633). See
-// notes/parity/by_design.md BD-chip-DoorLock-LockingEndsTheRelock.
-//
-// A Locked that is still the state from before the unlock does not count: it ends
-// the relock only after the lock was seen open since the relock was scheduled
-// (opened). A Source is asked anew at every report, so a late or repeated one brings
-// its present state. Without a Source LockState is open once the hardware's call
-// returned, and a Locked told before that changes nothing; one told after it is the
-// lock's new state.
+// command or the start has just stated ([DoorLockServer.judgeLocked]). The lock is
+// asked without mu: a source is the host's. Of several questions at once only the one
+// asked last is judged, so an older answer that comes late changes nothing; one from
+// before a relock was armed or stopped is asked for again.
 func (s *DoorLockServer) lockStateReported(ctx context.Context) {
-	if s.timed.Duration() == 0 {
+	if !s.followsState() {
 		return
 	}
-	// The lock is asked without mu: a source is the host's. An answer from before a
-	// relock was armed or stopped is asked for again.
 	s.mu.Lock()
 	for {
-		armed := s.autoRelock
+		s.asked++
+		asked, armed := s.asked, s.autoRelock
 		s.mu.Unlock()
-		locked, known := s.lockState()
+		state, known := s.lockState()
 		s.mu.Lock()
+		if s.asked != asked {
+			break
+		}
 		if s.autoRelock == armed {
 			if known {
-				s.judgeLocked(ctx, locked)
+				s.judgeLocked(ctx, state)
 			}
 			break
 		}
@@ -145,22 +137,49 @@ func (s *DoorLockServer) lockStateReported(ctx context.Context) {
 	s.timed.Tell(ctx)
 }
 
-// judgeLocked is [DoorLockServer.lockStateReported] with the state known. The
-// caller holds mu.
-func (s *DoorLockServer) judgeLocked(ctx context.Context, locked bool) {
-	waiting := s.timed.Waiting()
+// followsState reports that the state of the lock matters to a relock: one is kept,
+// or the lock has the attribute that starts one at every unlock.
+func (s *DoorLockServer) followsState() bool {
+	_, serves := s.Value(lockdef.AttrAutoRelockTime)
+	return serves || s.timed.Duration() != 0
+}
+
+// judgeLocked follows a known state of the lock by connectedhomeip's rule: locked,
+// by whatever path, ends the relock and the kept duration, and every unlock starts
+// AutoRelockTime (SetLockState, src/app/clusters/door-lock-server/DoorLockCluster.cpp:666-672
+// and :688-694 at 043d5633). In matter.js only a command starts a relock, and a
+// Locked does not end it (#scheduleAutoRelock, #autoRelock, DoorLockServer.ts:956-972
+// at 2fc8945be). See notes/parity/by_design.md BD-chip-DoorLock-EveryUnlockRelocks.
+//
+// What counts is the change from the state seen last, so a repeated report starts and
+// ends nothing. Not locked is everything but Locked, jammed included. A command's own
+// time comes first: while a relock runs no report starts another, and a Locked from
+// before the unlock does not end it, as the lock was not seen open since it was
+// scheduled. After a start a kept duration comes first too; without one a lock that
+// is found open has AutoRelockTime. The caller holds mu.
+func (s *DoorLockServer) judgeLocked(ctx context.Context, state lockdef.LockStateEnum) {
+	waiting, seen := s.timed.Waiting(), s.seen
+	if !s.served && waiting > 0 { // a placeholder, perhaps
+		return
+	}
+	s.seen = &state
 	switch {
-	case waiting > 0 && !s.served: // a placeholder, perhaps
-	case locked && (waiting > 0 || s.opened):
-		s.stopAutoRelockLocked()
-		s.timed.Drop()
-	case locked:
+	case state == lockdef.LockStateLocked:
+		if waiting > 0 || seen != nil && *seen != lockdef.LockStateLocked {
+			s.stopAutoRelockLocked()
+			s.timed.Drop()
+		}
 	case waiting > 0:
 		s.timed.Resume()
 		s.armAutoRelockLocked(ctx, waiting)
-		s.opened = true
-	default:
-		s.opened = true
+		s.seen = &state
+	case s.served && s.autoRelock == nil && (seen == nil || *seen != state):
+		if d := s.autoRelockTime(); d > 0 {
+			s.timed.Drop() // of a relock the hardware refused
+			s.timed.Continue(contract.TimedState{Duration: d, Running: true, Remaining: d, Late: true})
+			s.armAutoRelockLocked(ctx, d)
+			s.seen = &state
+		}
 	}
 }
 
@@ -179,7 +198,7 @@ func (s *DoorLockServer) followSource() {
 		return
 	}
 	stop := n.OnMatterValueChanged(func(ctx context.Context) {
-		if s.timed.Duration() == 0 {
+		if !s.followsState() {
 			return
 		}
 		ctx = timerContext(ctx)
