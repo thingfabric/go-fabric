@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 The go-fabric Authors.
+
+package lock
+
+import (
+	"context"
+	"time"
+
+	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/observe"
+)
+
+// The auto-relock beyond the server that scheduled it ([contract.TimedStateKeeper]).
+// UnlockWithTimeout and AutoRelockTime are one case: the duration kept is the one
+// the running relock was given.
+//
+// After a start the lock is never moved at once. Somebody may have locked and
+// unlocked it by hand while the node was down, and a bolt thrown seconds later
+// meets an open door; the whole time anew is what an unlock at that moment would
+// have got. connectedhomeip reasons the same for AutoRelockTime
+// (Startup, src/app/clusters/door-lock-server/DoorLockCluster.cpp:981-988 at
+// 043d5633). The door's position is not looked at, here or at any other relock.
+
+// MatterKeptDuration implements [contract.TimedStateKeeper].
+func (s *DoorLockServer) MatterKeptDuration() time.Duration { return s.timed.Duration() }
+
+// OnMatterKeptDuration implements [contract.TimedStateKeeper].
+func (s *DoorLockServer) OnMatterKeptDuration(cb func(ctx context.Context)) (unsubscribe func()) {
+	return s.timed.Observe(cb)
+}
+
+// MatterTakeTimedState implements [contract.TimedStateKeeper].
+func (s *DoorLockServer) MatterTakeTimedState(ctx context.Context) contract.TimedState {
+	defer s.timed.Tell(ctx)
+	return s.timed.Take(clock.MonotonicOf(s.clock))
+}
+
+// MatterContinueTimedState implements [contract.TimedStateKeeper]. A running relock
+// goes on whatever LockState says: a lock told to open a moment ago may still read
+// Locked, and the relock asks when it is due.
+func (s *DoorLockServer) MatterContinueTimedState(ctx context.Context, state contract.TimedState) {
+	s.mu.Lock()
+	if s.timed.Continue(state) && state.Running {
+		s.armAutoRelockLocked(ctx, max(state.Remaining, 0))
+	}
+	s.mu.Unlock()
+	s.timed.Tell(ctx)
+	s.lockStateReported(ctx)
+}
+
+// closeTimedLocked stops the auto-relock for the server's close. The caller holds mu.
+func (s *DoorLockServer) closeTimedLocked() {
+	var ends *time.Duration
+	if s.autoRelock != nil {
+		ends = &s.autoRelock.ends
+	}
+	s.timed.Close(ends)
+	s.stopAutoRelockLocked()
+}
+
+// lockStateReported brings the kept duration in line with LockState, which the
+// host, a command or the start has just stated. A waiting one starts once the lock
+// is known not to be locked, jammed included, and goes when it is locked. One that
+// runs goes when a lock that was open is locked; the relock timer stays, as
+// matter.js's does, unless a start had given it its time again.
+func (s *DoorLockServer) lockStateReported(ctx context.Context) {
+	if s.timed.Duration() == 0 {
+		return
+	}
+	s.mu.Lock()
+	locked, known := s.lockState()
+	waiting := s.timed.Waiting()
+	switch {
+	case !known:
+	case locked && (waiting > 0 || s.opened):
+		if s.timed.Resumed() {
+			s.stopAutoRelockLocked()
+		}
+		s.timed.Drop()
+	case locked:
+	case waiting > 0 && s.served:
+		s.timed.Resume()
+		s.armAutoRelockLocked(ctx, waiting)
+	default:
+		s.opened = true
+	}
+	s.mu.Unlock()
+	s.timed.Tell(ctx)
+}
+
+// followSource hears the Source's changes while the server is served. A Source that
+// tells none is asked at the start only. The lock is asked on another goroutine:
+// the host may tell the change under the lock its answer takes.
+func (s *DoorLockServer) followSource() {
+	n, ok := s.src.(contract.ChangeNotifier)
+	if !ok || n == nil {
+		return
+	}
+	s.mu.Lock()
+	follows := s.stopSource != nil
+	s.mu.Unlock()
+	if follows {
+		return
+	}
+	stop := n.OnMatterValueChanged(func(ctx context.Context) {
+		if s.timed.Duration() == 0 {
+			return
+		}
+		ctx = timerContext(ctx)
+		go observe.Contain(nil, "matter.doorlock.panic", "lock_state", func() { s.lockStateReported(ctx) })
+	})
+	s.mu.Lock()
+	if s.stopSource == nil && s.served {
+		s.stopSource, stop = stop, nil
+	}
+	s.mu.Unlock()
+	if stop != nil {
+		stop()
+	}
+}

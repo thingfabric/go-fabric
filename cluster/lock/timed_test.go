@@ -1,0 +1,250 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 The go-fabric Authors.
+
+package lock_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/cluster/lock"
+	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+)
+
+// timedLock is a lock that keeps its own LockState, on a fake clock.
+type timedLock struct {
+	t   *testing.T
+	clk *clocktest.Fake
+	hw  *testHardware
+	srv *lock.DoorLockServer
+}
+
+func newTimedLock(t *testing.T, clk *clocktest.Fake, state *lockdef.LockStateEnum) *timedLock {
+	t.Helper()
+	l := &timedLock{t: t, clk: clk, hw: &testHardware{}}
+	relock := uint32(0)
+	l.srv = mustServer(lock.New(t.Context(), lock.Config{Version: versiontest.Profile(), Hardware: l.hw, Clock: clk, LockState: state, AutoRelockTime: &relock}))
+	l.hw.srv = l.srv
+	return l
+}
+
+func (l *timedLock) start() *timedLock {
+	l.t.Helper()
+	if err := l.srv.MatterStart(l.t.Context()); err != nil {
+		l.t.Fatal(err)
+	}
+	return l
+}
+
+func (l *timedLock) close() *timedLock {
+	l.t.Helper()
+	if err := l.srv.MatterClose(l.t.Context()); err != nil {
+		l.t.Fatal(err)
+	}
+	return l
+}
+
+func (l *timedLock) invoke(cmd datatype.CommandID, fields any) {
+	l.t.Helper()
+	ctx := contract.WithSubject(l.t.Context(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
+	if _, err := l.srv.MatterInvoke(ctx, cmd, fields); err != nil {
+		l.t.Fatal(err)
+	}
+}
+
+func (l *timedLock) unlockFor(seconds uint16) *timedLock {
+	l.t.Helper()
+	l.invoke(lockdef.CmdUnlockWithTimeout, lockdef.UnlockWithTimeoutRequest{Timeout: seconds})
+	return l
+}
+
+// relocks moves the clock by d and wants the relock to have run n times by then.
+func (l *timedLock) relocks(d time.Duration, n int) {
+	l.t.Helper()
+	l.clk.Advance(d)
+	count := func() (relocks int) {
+		for _, c := range l.hw.snapshot() {
+			if c.op.Source == lockdef.OperationSourceAuto {
+				relocks++
+			}
+		}
+		return relocks
+	}
+	l.clk.Yield()
+	for end := time.Now().Add(10 * time.Second); count() < n && time.Now().Before(end); {
+		l.clk.Yield()
+	}
+	if got := count(); got != n {
+		l.t.Fatalf("%d relocks after %v, want %d", got, d, n)
+	}
+}
+
+func timedClock() *clocktest.Fake { return clocktest.New(time.Unix(1_800_000_000, 0)) }
+
+// TestStartLeavesALockedLock: a lock that is locked when it starts, or says so
+// first, drops the kept relock for good.
+func TestStartLeavesALockedLock(t *testing.T) {
+	t.Parallel()
+	locked := lockdef.LockStateLocked
+	for name, state := range map[string]*lockdef.LockStateEnum{"locked": &locked, "unknown": nil} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			l := newTimedLock(t, timedClock(), state)
+			l.srv.MatterContinueTimedState(t.Context(), contract.TimedState{Duration: 30 * time.Second})
+			l.start()
+			for _, s := range []lockdef.LockStateEnum{lockdef.LockStateLocked, lockdef.LockStateUnlocked} {
+				if err := l.srv.SetLockState(t.Context(), s); err != nil {
+					t.Fatal(err)
+				}
+			}
+			l.relocks(time.Hour, 0)
+		})
+	}
+}
+
+// TestALockedReportEndsAResumedRelock: once the lock was locked, a relock a start
+// gave its time again does not meet the next unlock.
+func TestALockedReportEndsAResumedRelock(t *testing.T) {
+	t.Parallel()
+	unlocked := lockdef.LockStateUnlocked
+	l := newTimedLock(t, timedClock(), &unlocked)
+	l.srv.MatterContinueTimedState(t.Context(), contract.TimedState{Duration: 30 * time.Second})
+	l.start()
+	l.relocks(10*time.Second, 0)
+	for _, s := range []lockdef.LockStateEnum{lockdef.LockStateLocked, lockdef.LockStateUnlocked} {
+		if err := l.srv.SetLockState(t.Context(), s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	l.relocks(time.Hour, 0)
+}
+
+// TestTakenRelockGoesOn: what a closed lock had left goes on in the one that takes
+// it over, at once when it has run out, and a command that was quicker stands.
+func TestTakenRelockGoesOn(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		gap  time.Duration
+		left time.Duration
+	}{"time left": {5 * time.Second, 15 * time.Second}, "run out": {time.Minute, 0}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			clk := timedClock()
+			old := newTimedLock(t, clk, nil).start().unlockFor(30)
+			old.relocks(10*time.Second, 0)
+			old.close()
+			clk.Advance(c.gap)
+			state := old.srv.MatterTakeTimedState(t.Context())
+			if again := old.srv.MatterTakeTimedState(t.Context()); again != (contract.TimedState{}) {
+				t.Errorf("taken twice: %+v", again)
+			}
+			next := newTimedLock(t, clk, nil).start()
+			next.srv.MatterContinueTimedState(t.Context(), state)
+			if d := next.srv.MatterKeptDuration(); d != 30*time.Second {
+				t.Errorf("%v kept, want the whole duration", d)
+			}
+			if c.left > 0 {
+				next.relocks(c.left-time.Second, 0)
+				next.relocks(time.Second, 1)
+			} else {
+				next.relocks(0, 1)
+			}
+			old.relocks(time.Hour, 0)
+		})
+	}
+	t.Run("a command was quicker", func(t *testing.T) {
+		t.Parallel()
+		l := newTimedLock(t, timedClock(), nil).start().unlockFor(60)
+		l.srv.MatterContinueTimedState(t.Context(), contract.TimedState{Duration: 30 * time.Second, Running: true, Remaining: time.Second})
+		l.relocks(59*time.Second, 0)
+		l.relocks(time.Second, 1)
+	})
+}
+
+// TestRefusedRelockWaitsForTheNextStart: a relock the hardware refused is not
+// repeated while the server runs; the next start gives it its time again.
+func TestRefusedRelockWaitsForTheNextStart(t *testing.T) {
+	t.Parallel()
+	l := newTimedLock(t, timedClock(), nil).start().unlockFor(30)
+	l.hw.fail(errors.New("jammed"))
+	l.relocks(30*time.Second, 1)
+	l.start()
+	l.relocks(time.Hour, 1)
+	l.hw.fail(nil)
+	l.close().start()
+	l.relocks(29*time.Second, 1)
+	l.relocks(time.Second, 2)
+}
+
+// TestALateLockedKeepsTheRelock: a lock that reports its state keeps the relock
+// while it still reads Locked after the command, and drops it once it was open.
+func TestALateLockedKeepsTheRelock(t *testing.T) {
+	t.Parallel()
+	src := &reportingLock{locked: true}
+	srv := mustServer(lock.New(t.Context(), lock.Config{Version: versiontest.Profile(), Source: src, Clock: timedClock()}))
+	if err := srv.MatterStart(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	told := make(chan struct{}, 8)
+	defer srv.OnMatterKeptDuration(func(context.Context) { told <- struct{}{} })()
+	ctx := contract.WithSubject(t.Context(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
+	if _, err := srv.MatterInvoke(ctx, lockdef.CmdUnlockWithTimeout, lockdef.UnlockWithTimeoutRequest{Timeout: 30}); err != nil {
+		t.Fatal(err)
+	}
+	<-told
+	src.asked = make(chan struct{}, 8)
+	for _, locked := range []bool{true, false} {
+		src.report(locked)
+		<-src.asked
+		if d := srv.MatterKeptDuration(); d != 30*time.Second {
+			t.Fatalf("%v kept with locked %t", d, locked)
+		}
+	}
+	// The report before has to be looked at first; it told nobody.
+	if err := srv.MatterStart(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	src.report(true)
+	<-told
+	if d := srv.MatterKeptDuration(); d != 0 {
+		t.Errorf("%v kept after the lock was locked", d)
+	}
+	if err := srv.MatterClose(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if src.tell != nil {
+		t.Error("a closed server still follows its source")
+	}
+}
+
+// reportingLock is a lock whose commands move nothing at once.
+type reportingLock struct {
+	locked bool
+	asked  chan struct{}
+	tell   func(context.Context)
+}
+
+func (r *reportingLock) report(locked bool) { r.locked = locked; r.tell(context.Background()) }
+
+func (r *reportingLock) OnMatterValueChanged(cb func(context.Context)) func() {
+	r.tell = cb
+	return func() { r.tell = nil }
+}
+func (*reportingLock) IsJammed(context.Context) bool { return false }
+func (r *reportingLock) IsLocked(context.Context) (locked, observed bool) {
+	locked = r.locked
+	select {
+	case r.asked <- struct{}{}:
+	default:
+	}
+	return locked, true
+}
+func (*reportingLock) LockDoor(context.Context) error   { return nil }
+func (*reportingLock) UnlockDoor(context.Context) error { return nil }
+func (*reportingLock) UnboltDoor(context.Context) error { return nil }

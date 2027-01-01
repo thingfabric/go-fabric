@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2026 Project CHIP Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/door-lock/DoorLockServerTest.ts
 // at 2fc8945be: describe("auto relock (spec § 5.2.9.22)") (:1062-1082) and
 // describe("auto relock with the largest AutoRelockTime") (:1084-1097), on
-// setUpScheduledLock (doorlockserver_harness_test.go).
+// setUpScheduledLock (doorlockserver_harness_test.go). matter.js has no case for a
+// start with the lock unlocked; connectedhomeip's is
+// TestStartRelocksAnUnlockedLock.
 
 package lock_test
 
@@ -14,6 +16,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/lock"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
+	"thingfabric.dev/go-fabric/contract"
 )
 
 var (
@@ -69,4 +72,29 @@ func TestDoorLockServerAutoRelockLargestTimeParity(t *testing.T) {
 			t.Fatalf("lockState %v an hour later, want Unlocked", got)
 		}
 	})
+}
+
+// TestStartRelocksAnUnlockedLock: a lock that is unlocked when it starts, with a
+// relock an earlier run left, is locked after the whole time. By
+// connectedhomeip src/app/clusters/door-lock-server/tests/TestDoorLockCluster.cpp:1387-1421
+// at 043d5633, whose time is AutoRelockTime.
+func TestStartRelocksAnUnlockedLock(t *testing.T) {
+	t.Parallel()
+	for name, state := range map[string]lockdef.LockStateEnum{
+		"unlocked": lockdef.LockStateUnlocked, "jammed": lockdef.LockStateNotFullyLocked, "unlatched": lockdef.LockStateUnlatched,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			l := newTimedLock(t, timedClock(), &state)
+			l.srv.MatterContinueTimedState(t.Context(), contract.TimedState{Duration: 30 * time.Second})
+			l.relocks(time.Hour, 0) // not before it is served
+			l.start()
+			l.relocks(29*time.Second, 0)
+			l.start() // as every reassembly calls it
+			l.relocks(time.Second, 1)
+			if d := l.srv.MatterKeptDuration(); d != 0 {
+				t.Errorf("%v kept after the relock", d)
+			}
+		})
+	}
 }

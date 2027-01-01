@@ -42,6 +42,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -54,6 +55,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/opqueue"
+	"thingfabric.dev/go-fabric/internal/timedstate"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
@@ -297,15 +299,22 @@ type DoorLockServer struct {
 	lockoutSet    bool
 	// guesses are the fabrics' SetCredential attempts at data another
 	// fabric's credential may have, guard their limit ([credentialGuesses]).
-	guesses      map[datatype.FabricIndex]*credentialGuesses
-	guard        guessGuard
-	autoRelock   *serverTimer
+	guesses    map[datatype.FabricIndex]*credentialGuesses
+	guard      guessGuard
+	autoRelock *serverTimer
+	// timed is the relock's duration, which outlives the server
+	// ([contract.TimedStateKeeper]). opened: since the relock was scheduled the lock
+	// was seen not locked, so a Locked is the state's end and not the one before it.
+	timed        timedstate.State
+	opened       bool
 	expiryTimers map[uint16]*serverTimer
 	// actions counts the timer actions running on goroutines of their own
 	// (goTimerAction); idle, on mu, signals it reached zero, which
 	// MatterClose waits for.
 	actions int
 	idle    sync.Cond
+	// stopSource ends the subscription on the Source while served.
+	stopSource func()
 	// log is Config.Logger; nil logs to slog.Default() ([DoorLockServer.logger]).
 	log *slog.Logger
 }
@@ -325,6 +334,8 @@ type serverTimer struct {
 	t       clock.Timer
 	stopped bool
 	ctx     context.Context
+	// ends is when the auto-relock is due, a [clock.MonotonicOf] reading.
+	ends time.Duration
 }
 
 // timerContext is the context a timer armed under ctx runs its action
@@ -395,6 +406,7 @@ var (
 	_ contract.ClusterDataVersion = (*DoorLockServer)(nil)
 	_ contract.EventReceiver      = (*DoorLockServer)(nil)
 	_ contract.Lifecycle          = (*DoorLockServer)(nil)
+	_ contract.TimedStateKeeper   = (*DoorLockServer)(nil)
 )
 
 // New builds a DoorLock server. The feature selection is held to the
@@ -475,6 +487,11 @@ func New(ctx context.Context, cfg Config) (*DoorLockServer, error) {
 		return nil, fmt.Errorf("%w: %w", ErrConfig, err)
 	}
 	s.Server = srv
+	srv.OnAttributeChange(func(ctx context.Context, c contract.Change) {
+		if s.src == nil && slices.Contains(c.Attributes, lockdef.AttrLockState) {
+			s.lockStateReported(ctx)
+		}
+	})
 
 	if err := s.loadRecords(ctx, cfg.Initial); err != nil {
 		if errors.Is(err, specserver.ErrUnknownEnumValue) {
@@ -817,15 +834,21 @@ func (s *DoorLockServer) SetEndpoint(endpoint datatype.EndpointNumber) {
 
 // MatterClose implements [contract.Lifecycle]: the auto-relock
 // and expiry timers stop, as matter.js stops them on dispose
-// (DoorLockServer.ts:182-189). A later lock command arms auto-relock
-// again; an ExpiringUser's deadline stays stored and is checked on its
-// next use. A timer action already running (an auto-relock moving the
+// (DoorLockServer.ts:182-189). A relock that was running is not lost with it: the
+// bridge hands it to the server that takes this one's place, and a start that
+// finds the lock still unlocked gives it its whole time again
+// ([contract.TimedStateKeeper]). An ExpiringUser's deadline stays stored and is
+// checked on its next use. A timer action already running (an auto-relock moving the
 // hardware) finishes first: MatterClose returns once the cancelled timer
 // action has returned, or with ctx's error when ctx ends before it.
 func (s *DoorLockServer) MatterClose(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.stopAutoRelockLocked()
+	s.closeTimedLocked()
+	if stop := s.stopSource; stop != nil {
+		s.stopSource = nil
+		defer stop()
+	}
 	for idx, t := range s.expiryTimers {
 		t.stop()
 		delete(s.expiryTimers, idx)
@@ -847,7 +870,9 @@ func (s *DoorLockServer) MatterClose(ctx context.Context) error {
 
 // MatterStart implements [contract.Lifecycle]: a lock whose records the
 // AuthStore no longer holds starts over from its initial ones
-// ([DoorLockServer.renewRecords]). It arms nothing ahead; the work MatterClose
+// ([DoorLockServer.renewRecords]). A relock another start left running gets its whole
+// time again if the lock is known to be unlocked, now or once it is told
+// ([DoorLockServer.lockStateReported]). Otherwise nothing is armed ahead; the work MatterClose
 // ends starts with the command or report that needs it. Stored users the lock
 // has no index for are logged as matter.doorlock.users_beyond_capacity: they
 // have no access until NumberOfTotalUsersSupported includes them.
@@ -863,6 +888,8 @@ func (s *DoorLockServer) MatterStart(ctx context.Context) error {
 	}
 	endpoint := s.endpoint
 	s.mu.Unlock()
+	s.followSource()
+	s.lockStateReported(ctx)
 	if beyond > 0 {
 		supported, _ := s.uint16Attr(lockdef.AttrNumberOfTotalUsersSupported)
 		s.logger().WarnContext(ctx, "matter.doorlock.users_beyond_capacity",
@@ -978,10 +1005,12 @@ func (s *DoorLockServer) lockCommand(actuation Actuation) specserver.CommandHand
 		s.mu.Lock()
 		if actuation == ActuationLock {
 			s.stopAutoRelockLocked()
+			s.timed.Command(0)
 		} else {
 			s.scheduleAutoRelockLocked(ctx, timeout)
 		}
 		s.mu.Unlock()
+		s.timed.Tell(ctx)
 		return nil, err
 	}
 }
@@ -1163,9 +1192,17 @@ func (s *DoorLockServer) setActuated(ctx context.Context, locked bool) error {
 //
 //nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func (s *DoorLockServer) isLocked() bool {
+	locked, _ := s.lockState()
+	return locked
+}
+
+// lockState reads LockState; known is false while it is null.
+//
+//nolint:contextcheck // as isLocked
+func (s *DoorLockServer) lockState() (locked, known bool) {
 	v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lockdef.AttrLockState)
-	state, ok := v.(uint8)
-	return ok && lockdef.LockStateEnum(state) == lockdef.LockStateLocked
+	state, known := v.(uint8)
+	return known && lockdef.LockStateEnum(state) == lockdef.LockStateLocked, known
 }
 
 // ── Auto-relock (§ 5.2.9.22) ────────────────────────────────────────────
@@ -1181,6 +1218,8 @@ func (s *DoorLockServer) stopAutoRelockLocked() {
 // arms nothing. The relock runs under ctx's values ([timerContext]).
 func (s *DoorLockServer) scheduleAutoRelockLocked(ctx context.Context, timeoutSeconds *uint16) {
 	s.stopAutoRelockLocked()
+	var d time.Duration
+	defer func() { s.timed.Command(d) }()
 	var seconds uint32
 	switch {
 	case timeoutSeconds != nil:
@@ -1195,12 +1234,21 @@ func (s *DoorLockServer) scheduleAutoRelockLocked(ctx context.Context, timeoutSe
 	if seconds == 0 {
 		return
 	}
-	t := &serverTimer{ctx: timerContext(ctx)}
+	d = time.Duration(seconds) * time.Second
+	s.armAutoRelockLocked(ctx, d)
+}
+
+// armAutoRelockLocked starts the relock timer, d from now.
+func (s *DoorLockServer) armAutoRelockLocked(ctx context.Context, d time.Duration) {
+	s.stopAutoRelockLocked()
+	t := &serverTimer{ctx: timerContext(ctx), ends: clock.MonotonicOf(s.clock) + d}
 	// The action takes op, which a lock operation may hold: it runs in a
 	// goroutine of its own, as matter.js's callback waits for the lock
 	// (DoorLockServer.ts:167, `{ lock: true }`).
-	t.t = s.clock.AfterFunc(time.Duration(seconds)*time.Second, func() { s.goTimerAction(t, func(ctx context.Context) { s.runAutoRelock(ctx, t) }) }) //nolint:contextcheck // the action runs under t.ctx, the arming call's values (timerContext), never cancelled
+	t.t = s.clock.AfterFunc(d, func() { s.goTimerAction(t, func(ctx context.Context) { s.runAutoRelock(ctx, t) }) }) //nolint:contextcheck // the action runs under t.ctx, the arming call's values (timerContext), never cancelled
 	s.autoRelock = t
+	locked, known := s.lockState()
+	s.opened = known && !locked
 }
 
 // runAutoRelock mirrors matter.js DoorLockServer.ts:969-1011 (#autoRelock).
@@ -1211,7 +1259,12 @@ func (s *DoorLockServer) runAutoRelock(ctx context.Context, t *serverTimer) {
 	// Stale: the relock was armed anew or stopped before op was free, or the
 	// lock is locked already (DoorLockServer.ts:970-972).
 	if t != s.autoRelock || s.isLocked() {
+		if t == s.autoRelock {
+			s.autoRelock = nil
+			s.timed.Drop()
+		}
 		s.mu.Unlock()
+		s.timed.Tell(ctx)
 		return
 	}
 	s.autoRelock = nil
@@ -1219,9 +1272,14 @@ func (s *DoorLockServer) runAutoRelock(ctx context.Context, t *serverTimer) {
 
 	op := LockOperation{Actuation: ActuationLock, Source: lockdef.OperationSourceAuto}
 	if err := s.moveHardware(ctx, op); err != nil {
+		// The lock is not tried again while the server runs, as in matter.js
+		// (lockOperationError, DoorLockServer.ts:981-997 at 2fc8945be); the duration
+		// stays kept, so the next start does.
 		s.emitAuto(ctx, lockdef.EventLockOperationError, hardwareFailureReason(err))
 		return
 	}
+	s.timed.Drop()
+	s.timed.Tell(ctx)
 	if s.setActuated(ctx, true) != nil {
 		return
 	}
