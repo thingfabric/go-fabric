@@ -42,6 +42,7 @@ pseudo-version of `main`.
 - `controller/client`: `ICDClient.Unregister` and `ICDClient.Forget` return `ErrNotPersisted` when the store refused to remove the registration, which a restart would bring back; they answered nil. Called again they save the removal.
 - `node`, `controller`: a diagnostic report the store refused is stored with the next one, and the row of a report beyond the twenty kept of its kind is deleted later when the store refused to delete it; such rows stayed in the store for good.
 - `controller`: a node that was reported offline and then answers that it left the fabric (a Leave event, NoSharedTrustRoots) gets a second reachability report that says so. It had the offline report only, as a node without power has.
+- `client/peer`: a command to a node whose connection process waits for its place in the queue of its network goes ahead of the processes no command waits for. With more than about 36 unreachable nodes on one Thread network, or of unknown medium, a command failed after 90 seconds although its node was there.
 
 ### Changed
 

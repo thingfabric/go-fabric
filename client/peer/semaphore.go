@@ -33,10 +33,12 @@ type Semaphore struct {
 	timeout time.Duration
 
 	mu sync.Mutex
-	// waiting are the requests in the order of arrival. Each receives its
+	// waiting are the requests in the order of arrival, the hurried of them
+	// (obtain) first, in the order they hurried. Each receives its
 	// slot, or is closed with the semaphore. While one waits and a slot is
 	// free, a pause runs.
 	waiting []chan *Slot
+	hurried int
 	running int
 	granted uint64
 	// pause is the delay that runs; nil when the next grant may follow.
@@ -61,7 +63,11 @@ func NewSemaphore(clk clock.Clock, slots int, delay, timeout time.Duration) *Sem
 
 // Obtain waits for a slot. The end of ctx ends the wait with its error, and
 // so does Close with [ErrSemaphoreClosed].
-func (s *Semaphore) Obtain(ctx context.Context) (*Slot, error) {
+func (s *Semaphore) Obtain(ctx context.Context) (*Slot, error) { return s.obtain(ctx, nil) }
+
+// obtain is Obtain of a request that goes ahead of every other once hurry is
+// closed, but for those that hurried before it.
+func (s *Semaphore) obtain(ctx context.Context, hurry <-chan struct{}) (*Slot, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -74,15 +80,30 @@ func (s *Semaphore) Obtain(ctx context.Context) (*Slot, error) {
 	s.waiting = append(s.waiting, granted)
 	s.grantLocked()
 	s.mu.Unlock()
-	select {
-	case slot := <-granted:
-		if slot == nil {
-			return nil, ErrSemaphoreClosed
+	for {
+		select {
+		case slot := <-granted:
+			if slot == nil {
+				return nil, ErrSemaphoreClosed
+			}
+			return slot, nil
+		case <-ctx.Done():
+			s.withdraw(granted)
+			return nil, ctx.Err()
+		case <-hurry:
+			hurry = nil
+			s.hurry(granted)
 		}
-		return slot, nil
-	case <-ctx.Done():
-		s.withdraw(granted)
-		return nil, ctx.Err()
+	}
+}
+
+// hurry moves a request that still waits behind the hurried ones.
+func (s *Semaphore) hurry(request chan *Slot) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if i := slices.Index(s.waiting, request); i >= 0 {
+		s.waiting = slices.Insert(slices.Delete(s.waiting, i, i+1), s.hurried, request)
+		s.hurried++
 	}
 }
 
@@ -92,6 +113,9 @@ func (s *Semaphore) withdraw(request chan *Slot) {
 	i := slices.Index(s.waiting, request)
 	if i >= 0 {
 		s.waiting = slices.Delete(s.waiting, i, i+1)
+		if i < s.hurried {
+			s.hurried--
+		}
 	}
 	s.mu.Unlock()
 	if i < 0 {
@@ -105,6 +129,7 @@ func (s *Semaphore) grantLocked() {
 	for len(s.waiting) > 0 && s.running < s.slots && s.pause == nil {
 		request := s.waiting[0]
 		s.waiting = s.waiting[1:]
+		s.hurried = max(s.hurried-1, 0)
 		s.running++
 		s.granted++
 		s.pauseLocked()
@@ -182,7 +207,7 @@ func (s *Semaphore) Close() {
 	for _, request := range s.waiting {
 		close(request)
 	}
-	s.waiting = nil
+	s.waiting, s.hurried = nil, 0
 	if s.pause != nil {
 		s.pause.Stop()
 		s.pause = nil
