@@ -288,7 +288,7 @@ func TestFailedRejoinAtStartIsRetriedWithABackoff(t *testing.T) {
 	}
 	life, stop := context.WithCancel(t.Context())
 	defer stop()
-	w.Start(life)
+	w.Start(t.Context(), life)
 	awaitJoin(t, d)
 	unknown := netcommdef.NetworkCommissioningStatusUnknownError
 	if got, _, _ := wifiLast(w); got != uint8(unknown) {
@@ -347,7 +347,7 @@ func TestRejoinBackoffIsCappedWaitsForAFailSafeAndEndsWithItsLifetime(t *testing
 		t.Fatal(err)
 	}
 	life, stop := context.WithCancel(t.Context())
-	w.Start(life)
+	w.Start(t.Context(), life)
 	awaitJoin(t, d)
 	for {
 		next := clk.Armed()

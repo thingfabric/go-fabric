@@ -1822,10 +1822,11 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 	// The committed Wi-Fi network is rejoined before the fabrics'
 	// subscriptions and records go out ([Network].WiFi's Driver): chip's
 	// link comes back with the device (WiFiNetworkCommissioning.Start). A
-	// rejoin that fails is retried for the node's lifetime.
+	// rejoin that fails is retried for the node's lifetime. Start waits for
+	// the first one no longer than ctx; that one goes on as well.
 	if wifi := n.root.WiFiNetworkCommissioning; wifi != nil {
 		work.pause()
-		wifi.Start(n.life) //nolint:contextcheck // the rejoin is retried for the node's lifetime, not the call's
+		wifi.Start(ctx, n.life)
 		work.resume()
 	}
 

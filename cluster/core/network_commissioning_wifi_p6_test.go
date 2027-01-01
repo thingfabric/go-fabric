@@ -31,7 +31,7 @@ func TestWiFiExpiryAbandonsTheCommandsJoinBeforeTheRejoin(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		w.Start(t.Context())
+		w.Start(t.Context(), t.Context())
 		armed.Store(true)
 		if _, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.Subject{AuthMode: datatype.AuthModePASE}), netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("home"), Credentials: []byte("secret12")}); err != nil {
 			t.Fatal(err)

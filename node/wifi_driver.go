@@ -58,9 +58,10 @@ func (n *Node) leaveWiFi(ctx context.Context) error {
 // join of the Wi-Fi NetworkCommissioning server's driver
 // (mattercore.WiFiNetworkCommissioningConfig.OnConnected) instead of
 // waiting for the responder's interface check. The rejoin at [Node.Start]
-// runs it too; that rejoin runs before the start sequence publishes the
-// fabrics' operational records (startLocked), so there the trigger finds
-// nothing published yet and the records go out right after it. Mirrors
+// runs it too; that rejoin starts before the start sequence publishes the
+// fabrics' operational records (startLocked), so there the trigger usually
+// finds nothing published yet and the records go out right after it. A rejoin
+// that outlasted Start's context finds them and announces them. Mirrors
 // matter.js
 // examples/device-onoff-advanced/src/cluster/DummyWifiNetworkCommissioningServer.ts:132-133
 // at 2fc8945be ("Announce operational in IP network",

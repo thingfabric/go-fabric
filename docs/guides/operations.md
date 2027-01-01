@@ -208,7 +208,8 @@ network itself. And a network that an earlier process of the host joined stays
 when this one never joined a network itself; it goes when wpa_supplicant
 restarts, as the driver saves nothing there. The rejoin at
 `Node.Start` holds `Start` for up to the connect timeout when the network
-is out of range; when it fails, the node tries again after 5 s, the wait
+is out of range, but no longer than the context given to `Start`, and goes
+on after it; when it fails, the node tries again after 5 s, the wait
 doubling up to 5 minutes, for its lifetime, on its clock
 (`Config.Clock`). A fail-safe expiry that leaves the link on none of the
 committed networks starts the same rejoin at once, and so does a

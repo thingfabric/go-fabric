@@ -82,7 +82,7 @@ func TestWiFiLinkWatcherMovesTheNetworkState(t *testing.T) {
 		t.Fatal(err)
 	}
 	commissionHome(t, w, d.linkDriver, &armed)
-	w.Start(t.Context())
+	w.Start(t.Context(), t.Context())
 	clk.Advance(0)
 	report := <-d.report
 	joins := d.joinCount()
@@ -126,7 +126,7 @@ func TestWiFiLossThatNeedsAJoinIsRejoined(t *testing.T) {
 		t.Fatal(err)
 	}
 	commissionHome(t, w, d.linkDriver, &armed)
-	w.Start(t.Context())
+	w.Start(t.Context(), t.Context())
 	report := <-d.report
 	restarted := contract.WiFiLinkChange{Status: uint8(netcommdef.NetworkCommissioningStatusOtherConnectionFailure), NeedsJoin: true}
 

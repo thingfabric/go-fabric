@@ -420,9 +420,13 @@ const (
 // success. Without a committed network Start does nothing; no breadcrumb
 // is written.
 //
-// ctx is the server's lifetime: a join that fails is tried again on the
+// Start waits for the first attempt, so a caller that goes on afterwards has
+// the network when it is in reach, but no longer than ctx: the attempt goes on
+// then, under life.
+//
+// life is the server's lifetime: a join that fails is tried again on the
 // Clock with a backoff (wifiRejoinFirstDelay doubling to
-// wifiRejoinMaxDelay) until one succeeds or ctx ends, each attempt
+// wifiRejoinMaxDelay) until one succeeds or life ends, each attempt
 // recorded as the first — as is the rejoin a fail-safe expiry or a
 // CommissioningComplete starts when the link is on no committed network.
 // An attempt waits while a fail-safe is armed or a command runs, and holds
@@ -434,21 +438,29 @@ const (
 // ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1265-1282); this
 // module saves none there (BD-chip-WpaSupplicantDriver), so the retry is
 // the cluster's.
-func (w *WiFiNetworkCommissioning) Start(ctx context.Context) {
+func (w *WiFiNetworkCommissioning) Start(ctx, life context.Context) {
 	w.mu.Lock()
-	w.life = ctx
-	context.AfterFunc(ctx, w.stopRejoin)
+	w.life = life
+	context.AfterFunc(life, w.stopRejoin)
 	if w.caps.watcher != nil {
 		// The radio's own link changes, for the node's lifetime.
-		go observe.Contain(nil, "matter.wifi.panic", "watch_link", func() { w.caps.watcher.WatchLink(ctx, w.linkChanged) })
+		go observe.Contain(nil, "matter.wifi.panic", "watch_link", func() { w.caps.watcher.WatchLink(life, w.linkChanged) })
 	}
 	if len(w.committed) == 0 || !w.enabled {
 		w.mu.Unlock()
 		return
 	}
-	run := w.beginAttemptLocked() //nolint:contextcheck // it runs under w.life, which is ctx
+	run := w.beginAttemptLocked() //nolint:contextcheck // it runs under w.life
 	w.mu.Unlock()
-	run()
+	ended := make(chan struct{})
+	go func() {
+		defer close(ended)
+		run()
+	}()
+	select {
+	case <-ended:
+	case <-ctx.Done():
+	}
 }
 
 // beginAttemptLocked claims the driver for an attempt to join the first
