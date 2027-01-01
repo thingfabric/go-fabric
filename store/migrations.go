@@ -10,10 +10,11 @@ import (
 	"embed"
 	"encoding/hex"
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 	"sync"
+
+	"thingfabric.dev/go-fabric/internal/schemaddl"
 )
 
 //go:embed migrations/*.sql
@@ -101,19 +102,7 @@ func mustMigrationFile(name string) string {
 // read from the embedded DDL itself so the fingerprint follows the file
 // with no second list to keep. [SchemaFingerprint] hashes these only: a
 // host's own tables and its own indexes on these tables do not move it.
-var schemaObjects = sync.OnceValues(func() (tables, indexes map[string]bool) {
-	tables, indexes = map[string]bool{}, map[string]bool{}
-	for _, m := range schemaObjectRE.FindAllStringSubmatch(schemaDDL, -1) {
-		if m[1] == "TABLE" {
-			tables[m[2]] = true
-		} else {
-			indexes[m[2]] = true
-		}
-	}
-	return tables, indexes
-})
-
-var schemaObjectRE = regexp.MustCompile(`(?m)^CREATE (TABLE|(?:UNIQUE )?INDEX) IF NOT EXISTS (\w+)`)
+var schemaObjects = sync.OnceValues(func() (tables, indexes map[string]bool) { return schemaddl.Objects(schemaDDL) })
 
 // SchemaFingerprint returns the SHA-256, hex-encoded, of db's matter_*
 // schema: every table [Schema] creates, every index its DDL declares by

@@ -16,6 +16,7 @@ pseudo-version of `main`.
 
 ### Changed
 
+- `store.Apply`, `sqlitestore.Apply` and `sqlstore.Apply` read a database whose schema is current and no longer write it, and `store.OpenSQLite` opens it when the lock's `.pid` file cannot be written, so a full or read-only disk does not keep a readable store from opening. A connection SQLite opened read-only is given up at the first refused write; the next one writes once the disk takes writes again, without a restart.
 - `store.OpenSQLite`, and with it `node.StorePath` and `controller.OpenDB`, opens the database with `synchronous(EXTRA)`: a write a peer was told had succeeded survives a power cut right after it. With SQLite's default the last transaction of a node's database, a pairing for one, could be undone by the next start. A commit now syncs the directory too. A host that opens its own handle puts `_pragma=synchronous(EXTRA)` into its DSN (`docs/guides/persistence.md`, "Opening the database").
 - `ble/bluez`, `ble/esphome`, `wifi/wpasupplicant`: the nested modules require go-fabric `v0.52.0` (was `v0.51.0`) and are tagged `ble/bluez/v0.52.0`, `ble/esphome/v0.52.0` and `wifi/wpasupplicant/v0.52.0` at this commit; `examples/ble-wifi-light` requires `ble/bluez` and `wifi/wpasupplicant` at `v0.52.0`. What changed in `ble/esphome` and `wifi/wpasupplicant` stands under 0.52.0.
 

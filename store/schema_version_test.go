@@ -103,6 +103,9 @@ func TestSchemaStampUnwritable(t *testing.T) {
 	if err := store.Apply(ctx, db); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := db.ExecContext(ctx, `UPDATE matter_metadata SET value = value - 1 WHERE key = 'store.schema_version'`); err != nil {
+		t.Fatal(err)
+	}
 	// INSERT OR REPLACE deletes the old row first; refuse that.
 	if _, err := db.ExecContext(ctx, `CREATE TRIGGER no_stamp BEFORE DELETE ON matter_metadata WHEN old.key = 'store.schema_version' BEGIN SELECT RAISE(ABORT, 'stamp frozen'); END`); err != nil {
 		t.Fatal(err)

@@ -8,11 +8,13 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 )
 
 // The instance lock of a database file [OpenSQLite] opens: a second
@@ -206,6 +208,13 @@ func lockFile(path string) (*os.File, error) {
 		return nil, nil
 	}
 	f, err := os.OpenFile(path+lockSuffix, os.O_RDWR|os.O_CREATE, 0o600) //nolint:gosec // the caller's own store path
+	if errors.Is(err, fs.ErrPermission) || errors.Is(err, syscall.EROFS) {
+		// A medium that takes no write: the lock file an earlier run left is
+		// locked as well when it is only read.
+		if r, rerr := os.Open(path + lockSuffix); rerr == nil { //nolint:gosec // as above
+			f, err = r, nil
+		}
+	}
 	if err != nil {
 		return nil, fmt.Errorf("store: lock %q: %w", path, err)
 	}
@@ -218,9 +227,11 @@ func lockFile(path string) (*os.File, error) {
 		_ = f.Close()
 		return nil, &LockError{Path: path, PID: readLockPID(path + pidSuffix)}
 	}
+	// Information only: on a full or read-only medium the lock stands without
+	// it, and a refusal then names no pid. A former holder's goes, so it names
+	// no wrong one.
 	if err := os.WriteFile(path+pidSuffix, []byte(strconv.Itoa(os.Getpid())+" "+processToken()), 0o600); err != nil {
-		_ = f.Close()
-		return nil, fmt.Errorf("store: lock %q: %w", path, err)
+		_ = os.Remove(path + pidSuffix)
 	}
 	return f, nil
 }

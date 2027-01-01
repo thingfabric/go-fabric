@@ -264,6 +264,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/internal/inflight", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/restticker", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/writetx", min: 100},
+	{pkg: "thingfabric.dev/go-fabric/internal/schemaddl", min: 90},
 	{pkg: "thingfabric.dev/go-fabric/internal/memnet", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/netiface", min: 95},
 	{pkg: "thingfabric.dev/go-fabric/internal/netwatch", min: 92},

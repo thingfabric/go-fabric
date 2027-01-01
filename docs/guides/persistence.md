@@ -198,7 +198,7 @@ controller's database the same way, in WAL mode.
 
 `node.New` applies the device schemas (`store.Apply` and
 `sqlitestore.Apply`) to the database on every boot. Both scripts are
-idempotent.
+idempotent, and a database that has the whole schema is only read.
 
 *Source: `node/store_path.go`, `store/sqlite.go` (`OpenSQLite`), `controller/open.go` (`OpenDB`), `store/doc.go` (package doc), `node/node.go` (`openStores`).*
 
@@ -420,7 +420,9 @@ ICD keys are sealed ([security](../security.md#sealing-at-rest)).
 
 Each schema ships three ways:
 
-- **`Apply`** runs the whole DDL. It is idempotent and safe on every boot.
+- **`Apply`** runs the whole DDL. It is idempotent and safe on every boot,
+  and it writes only what the database lacks: a current one opens on a full
+  or read-only disk too.
   `store.Apply` then runs `store.Upgrade`, which rebuilds what an
   idempotent `CREATE` cannot change (the v3 rebuild of
   `matter_group_key_map`, v8's added columns) and moves data an earlier

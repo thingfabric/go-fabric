@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"strconv"
 
+	"thingfabric.dev/go-fabric/internal/schemaddl"
 	"thingfabric.dev/go-fabric/internal/writetx"
 )
 
@@ -57,6 +58,11 @@ func Schema() string { return schemaDDL }
 // It reads one pooled connection: a DSN sets the pragma for every connection or
 // for none.
 //
+// A database that has the whole schema is not written: the script runs only
+// when a table, an index or a seed row is missing, and each step of [Upgrade]
+// looks before it writes. So a service whose state is readable opens it on a
+// full or read-only disk.
+//
 // The DDL runs in one transaction: a statement that fails, or a ctx that
 // ends, leaves none of the script applied, and the script costs one commit
 // rather than one per statement (issue #749: on a loaded Windows runner
@@ -70,7 +76,11 @@ func Apply(ctx context.Context, db *sql.DB) error {
 	if err := checkSchemaStamp(ctx, db); err != nil {
 		return fmt.Errorf("store: apply schema: %w", err)
 	}
-	if err := applyScript(ctx, db, schemaDDL); err != nil {
+	missing, err := schemaddl.Missing(ctx, db, schemaDDL)
+	if err == nil && len(missing) > 0 {
+		err = applyScript(ctx, db, schemaDDL)
+	}
+	if err != nil {
 		return fmt.Errorf("store: apply schema: %w", err)
 	}
 	return Upgrade(ctx, db)
@@ -256,8 +266,16 @@ func checkSchemaStamp(ctx context.Context, db *sql.DB) error {
 	return nil
 }
 
-// stampSchema writes [SchemaVersion] as the database's stamp.
+// stampSchema writes [SchemaVersion] as the database's stamp, unless it is
+// there.
 func stampSchema(ctx context.Context, db *sql.DB) error {
+	var stamped bool
+	if err := db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM matter_metadata WHERE key = ? AND value = ?)`, metadataKeySchemaVersion, SchemaVersion).Scan(&stamped); err != nil {
+		return fmt.Errorf("read the schema version: %w", err)
+	}
+	if stamped {
+		return nil
+	}
 	if _, err := db.ExecContext(ctx, `INSERT OR REPLACE INTO matter_metadata (key, value) VALUES (?, ?)`, metadataKeySchemaVersion, SchemaVersion); err != nil {
 		return fmt.Errorf("stamp the schema version: %w", err)
 	}
@@ -308,11 +326,13 @@ func missingColumns(tables map[string]map[string]bool, version string) (due []st
 	return due
 }
 
-// tableColumns is the database's tables, each with the names of its columns.
-func tableColumns(ctx context.Context, q interface {
+// rowsQuerier is a database, one of its connections or a transaction.
+type rowsQuerier interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
-},
-) (map[string]map[string]bool, error) {
+}
+
+// tableColumns is the database's tables, each with the names of its columns.
+func tableColumns(ctx context.Context, q rowsQuerier) (map[string]map[string]bool, error) {
 	rows, err := q.QueryContext(ctx, `SELECT m.name, c.name FROM sqlite_master AS m JOIN pragma_table_info(m.name) AS c WHERE m.type = 'table'`)
 	if err != nil {
 		return nil, err
@@ -365,6 +385,9 @@ func moveVIDSettings(ctx context.Context, db *sql.DB) error {
 	if columns == 0 {
 		return nil // no matter_fabrics: nothing to move into
 	}
+	if due, err := readVIDSettings(ctx, db); err != nil || len(due) == 0 {
+		return err
+	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("move the VID settings: %w", err)
@@ -400,7 +423,7 @@ type vidSetting struct {
 // readVIDSettings returns the settings whose key is exactly one
 // [vidSettingKey] builds for a fabric index 0..255 (the uint8 the caller
 // formats).
-func readVIDSettings(ctx context.Context, tx *sql.Tx) ([]vidSetting, error) {
+func readVIDSettings(ctx context.Context, q rowsQuerier) ([]vidSetting, error) {
 	keys := make(map[string]vidSetting, 2*256)
 	for i := range 256 {
 		for field := range vidSettingFields {
@@ -408,7 +431,7 @@ func readVIDSettings(ctx context.Context, tx *sql.Tx) ([]vidSetting, error) {
 			keys[k] = vidSetting{key: k, field: field, fabricIndex: i}
 		}
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT key, value FROM matter_settings WHERE key LIKE 'matter.fabric.%.vid.%'`)
+	rows, err := q.QueryContext(ctx, `SELECT key, value FROM matter_settings WHERE key LIKE 'matter.fabric.%.vid.%'`)
 	if err != nil {
 		return nil, fmt.Errorf("move the VID settings: %w", err)
 	}

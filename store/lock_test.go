@@ -45,6 +45,20 @@ func holdLock(path string) {
 	os.Exit(0)
 }
 
+// refusedOpen is what another process says that opens path: the error of its
+// open, or "ready".
+func refusedOpen(t *testing.T, path string) string {
+	t.Helper()
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(exe, "-test.run=^$") //nolint:gosec // this test binary
+	cmd.Env = append(os.Environ(), lockHolderEnv+"="+path)
+	out, _ := cmd.Output()
+	return string(out)
+}
+
 // startHolder starts a process that holds path's lock and returns it
 // once the lock is taken.
 func startHolder(t *testing.T, path string) *exec.Cmd {
@@ -209,24 +223,27 @@ func TestOpenSQLiteLockThatCannotBeCreated(t *testing.T) {
 	}
 }
 
-// TestOpenSQLiteLockPIDUnwritable: a pid file that cannot be written fails
-// the open and leaves the lock free.
+// TestOpenSQLiteLockPIDUnwritable: a pid file that cannot be written — a full
+// disk — does not keep the store from opening, and the lock holds without it.
 func TestOpenSQLiteLockPIDUnwritable(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "matter.db")
 	if err := os.Mkdir(path+".pid", 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.OpenSQLite(path); err == nil || errors.Is(err, store.ErrLocked) {
-		t.Fatalf("OpenSQLite: %v, want the pid file's error", err)
-	}
-	if err := os.Remove(path + ".pid"); err != nil {
+	// A directory with something in it, which no remove takes away either.
+	if err := os.WriteFile(filepath.Join(path+".pid", "x"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	db, err := store.OpenSQLite(path)
 	if err != nil {
-		t.Fatalf("the lock was not freed: %v", err)
+		t.Fatalf("OpenSQLite: %v", err)
 	}
-	_ = db.Close()
+	t.Cleanup(func() { _ = db.Close() })
+	if store.LocksInstances {
+		if out := refusedOpen(t, path); !strings.Contains(out, "in use by another instance") {
+			t.Errorf("another process: %q, want the refusal", out)
+		}
+	}
 }
 
 // TestOpenSQLiteRefusalWithoutAReadablePID: the refusal does not depend

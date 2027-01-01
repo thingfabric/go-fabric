@@ -112,7 +112,7 @@ flowchart TD
   L5["endpoints (6)"]
   L4["servers (36)"]
   L3["model-and-protocol (176)"]
-  L2["security-and-storage (23)"]
+  L2["security-and-storage (24)"]
   L1["transport (9)"]
   L0["foundation (41)"]
   L8 -->|7| L7
@@ -133,11 +133,12 @@ flowchart TD
   L6 -->|6| L5
   L6 -->|12| L4
   L6 -->|290| L3
-  L6 -->|40| L2
+  L6 -->|41| L2
   L6 -->|22| L1
   L6 -->|99| L0
   L5 -->|33| L4
   L5 -->|158| L3
+  L5 -->|1| L2
   L5 -->|1| L1
   L5 -->|20| L0
   L4 -->|296| L3
@@ -519,7 +520,7 @@ flowchart TD
 
 ### security-and-storage
 
-23 packages.
+24 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -530,6 +531,7 @@ flowchart TD
 | `icd` | Package icd holds the parts of the Intermittently Connected Device protocol both roles share and each role's runtime state: the Check-In counter, the device's active/idle mode machine, the Check-In back-off, the suppression of a Check-In a subscription covers, the device's registration table and its Check-In sender; and, for a client, the peer table that trial-decrypts a received Check-In, the schedule of a peer's active mode and the peer's wakefulness a held interaction or a parked subscription waits on. |
 | `icd/checkin` | Package checkin is the Check-In Protocol message codec and its counter validation (Matter Core §4.22.3), the payload an intermittently connected device sends unsecured as Secure Channel opcode 0x50 and a registered client decrypts with the key it registered. |
 | `internal/attestseam` | Package attestseam carries the one-way seam through which fabrictest makes attestation material under an authority of a test's own: secure/attestation makes it public for the CSA's test authority and test signer alone. |
+| `internal/schemaddl` | Package schemaddl reads an idempotent schema script — CREATE … IF NOT EXISTS and INSERT OR IGNORE — to tell whether a database still needs it. |
 | `internal/sealseam` | Package sealseam carries the one-way seams through which the controller reaches the seal of the two stores it keeps on one database — store's and its node registry's (controller/client/sqlstore) — where one operation must span both: the factory reset drops the registry's seal mark once the registry is empty, and controller.Reseal moves both stores to a new sealer in one transaction. |
 | `internal/sessionseam` | Package sessionseam carries the one-way seam into the session table of secure/operational that is not public API: the install of a session under a chosen id, which only a test fixture may ask for. |
 | `internal/storeseam` | Package storeseam opens a SQLite store that tells of its calls under way. |

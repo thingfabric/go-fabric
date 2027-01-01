@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 
+	"thingfabric.dev/go-fabric/internal/schemaddl"
 	"thingfabric.dev/go-fabric/internal/writetx"
 )
 
@@ -33,10 +34,15 @@ var migrationFiles embed.FS
 func Schema() string { return schemaDDL }
 
 // Apply executes [Schema] against db, then [Upgrade]. Every statement is
-// idempotent, so it is meant to run on every boot. It neither opens the
-// database nor sets pragmas.
+// idempotent, so it is meant to run on every boot; a database that has the
+// whole schema is read, not written. It neither opens the database nor sets
+// pragmas.
 func Apply(ctx context.Context, db *sql.DB) error {
-	if _, err := db.ExecContext(ctx, schemaDDL); err != nil {
+	missing, err := schemaddl.Missing(ctx, db, schemaDDL)
+	if err == nil && len(missing) > 0 {
+		_, err = db.ExecContext(ctx, schemaDDL)
+	}
+	if err != nil {
 		return fmt.Errorf("sqlstore: apply schema: %w", err)
 	}
 	return Upgrade(ctx, db)

@@ -15,12 +15,14 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"thingfabric.dev/go-fabric/internal/storeseam"
 
 	// The pure-Go SQLite driver behind [OpenSQLite]. A host that hands the
 	// node its own handle (node.StoreDB) picks its driver itself.
 	"modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 )
 
 // sqlitePragmas are applied to every connection of the pool
@@ -228,7 +230,27 @@ type countedConn struct {
 	fullConn
 	owner *lockedConnector
 	once  sync.Once
+	// readOnly: SQLite refused a write because it holds the file read-only.
+	readOnly atomic.Bool
 }
+
+// ExecContext runs the statement and notes a connection that cannot write.
+// SQLite opens a file read-only when the medium takes no write at that moment,
+// and the connection stays so for its life; database/sql asks IsValid before
+// it keeps one, so the next write gets a new connection and succeeds once the
+// medium takes writes again, without a restart of the service.
+func (c *countedConn) ExecContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Result, error) {
+	res, err := c.fullConn.ExecContext(ctx, query, args)
+	var se *sqlite.Error
+	if errors.As(err, &se) && se.Code()&0xff == sqlite3.SQLITE_READONLY {
+		c.readOnly.Store(true)
+	}
+	return res, err
+}
+
+// IsValid is the driver's answer, and false once the connection proved
+// read-only.
+func (c *countedConn) IsValid() bool { return !c.readOnly.Load() && c.fullConn.IsValid() }
 
 // Close closes the connection and counts it gone, once.
 func (c *countedConn) Close() error {

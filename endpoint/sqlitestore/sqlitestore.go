@@ -41,6 +41,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/internal/schemaddl"
 )
 
 // schemaDDL is embedded rather than left for the host to transcribe: the
@@ -66,12 +67,17 @@ const endpointIDMin datatype.EndpointNumber = 1
 func Schema() string { return schemaDDL }
 
 // Apply executes [Schema] against db. Every statement is idempotent, so
-// calling it on every boot is the intended use. The script runs in one
+// calling it on every boot is the intended use; a database that has the
+// whole schema is read, not written. The script runs in one
 // transaction: a statement that fails, or a ctx that ends, leaves none of
 // it applied, and it costs one commit rather than one per statement
 // (issue #749).
 func Apply(ctx context.Context, db *sql.DB) error {
-	if err := applyScript(ctx, db, schemaDDL); err != nil {
+	missing, err := schemaddl.Missing(ctx, db, schemaDDL)
+	if err == nil && len(missing) > 0 {
+		err = applyScript(ctx, db, schemaDDL)
+	}
+	if err != nil {
 		return fmt.Errorf("sqlitestore: apply schema: %w", err)
 	}
 	return nil
