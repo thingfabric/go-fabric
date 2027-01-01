@@ -4,6 +4,7 @@
 package node_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"sync"
@@ -30,6 +31,9 @@ type busyFabrics struct {
 	list     bool
 	identity map[datatype.FabricIndex]bool
 	reads    int
+	// sweep and keys are the two other calls that fail: the removal of a fabric's
+	// resumption records and the read of its group key sets.
+	sweep, keys bool
 	// once has the store answer again after the first identity it refused.
 	once bool
 }
@@ -71,6 +75,32 @@ func (s *busyFabrics) GetIdentity(ctx context.Context, idx datatype.FabricIndex)
 		return store.IdentityRecord{}, errStoreBusy
 	}
 	return s.Port.GetIdentity(ctx, idx)
+}
+
+func (s *busyFabrics) setOther(sweep, keys bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.sweep, s.keys = sweep, keys
+}
+
+func (s *busyFabrics) RemoveResumptionsByFabric(ctx context.Context, idx datatype.FabricIndex) error {
+	s.mu.Lock()
+	busy := s.sweep
+	s.mu.Unlock()
+	if busy {
+		return errStoreBusy
+	}
+	return s.Port.RemoveResumptionsByFabric(ctx, idx)
+}
+
+func (s *busyFabrics) ListGroupKeySets(ctx context.Context, idx datatype.FabricIndex) ([]store.GroupKeySet, error) {
+	s.mu.Lock()
+	busy := s.keys
+	s.mu.Unlock()
+	if busy {
+		return nil, errStoreBusy
+	}
+	return s.Port.ListGroupKeySets(ctx, idx)
 }
 
 // commissionedStores are the stores of a node two controllers commissioned
@@ -285,5 +315,107 @@ func TestAnIdentityUnreadAtAddNOCIsReadAgain(t *testing.T) {
 	ctl := newCCFabric(t, 0xFAB0, 0x10, "controller")
 	if _, err := ctl.commission(ctx, udpAddrOf(t, n), 0x20, "busy", otaLivePasscode, 0); err != nil {
 		t.Fatalf("commission: %v", err)
+	}
+}
+
+// TestRecordsOfAReplacedIdentityAreNotResumedFrom: a store that does not remove a
+// fabric's resumption records at an UpdateNOC keeps them from no session: they are
+// not resumed from, and go once the store answers again.
+func TestRecordsOfAReplacedIdentityAreNotResumedFrom(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	ports := commissionedStores(t, 1)
+	st := &busyFabrics{Port: ports.Credentials}
+	n, _, clk := startOnBusyStore(t, st, ports, nil)
+	if err := n.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	record := func(id byte) []byte {
+		t.Helper()
+		rec := store.ResumptionRecord{FabricIndex: 1, PeerNodeID: 7, ResumptionID: bytes.Repeat([]byte{id}, 16), SharedSecret: bytes.Repeat([]byte{3}, 32)}
+		if err := ports.Credentials.UpsertResumption(ctx, rec); err != nil {
+			t.Fatal(err)
+		}
+		return rec.ResumptionID
+	}
+	former := record(1)
+	if !node.ResumesFrom(n, former) {
+		t.Fatal("the record is not resumed from before the update")
+	}
+	st.setOther(true, false)
+	node.FabricUpdated(ctx, n, 1)
+	if node.ResumesFrom(n, former) {
+		t.Error("the record of the replaced identity is still resumed from")
+	}
+	st.setOther(false, false)
+	if !advanceUntil(clk, 10*time.Minute, func() bool {
+		_, err := ports.Credentials.GetResumptionByPeer(ctx, 1, 7)
+		return errors.Is(err, store.ErrResumptionNotFound)
+	}) {
+		t.Fatal("the record of the replaced identity stays stored")
+	}
+	if !advanceUntil(clk, time.Minute, func() bool { return node.ResumesFrom(n, record(2)) }) {
+		t.Error("a record made since the removal is not resumed from")
+	}
+}
+
+// TestRotatedKeysThatWereNotReadAreReadAgain: a fabric whose key sets were not read
+// answers under the key of its AddNOC alone, and under all of them once the store
+// answers again.
+func TestRotatedKeysThatWereNotReadAreReadAgain(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	ports := commissionedStores(t, 1)
+	sets, err := ports.Credentials.ListGroupKeySets(ctx, 1)
+	if err != nil || len(sets) != 1 {
+		t.Fatalf("key sets %v, %v, want key set 0", sets, err)
+	}
+	rotated := sets[0]
+	rotated.EpochKey1, rotated.EpochStart1 = bytes.Repeat([]byte{9}, 16), rotated.EpochStart0+1
+	if err := ports.Credentials.UpsertGroupKeySet(ctx, rotated); err != nil {
+		t.Fatal(err)
+	}
+	st := &busyFabrics{Port: ports.Credentials}
+	n, _, clk := startOnBusyStore(t, st, ports, nil)
+	if err := n.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := node.DestinationKeys(n, 1); got != 2 {
+		t.Fatalf("%d keys, want the AddNOC's and the rotated one", got)
+	}
+	st.setOther(false, true)
+	// What a change of the key sets does when the store does not return them.
+	node.ForgetGroupKeys(n, 1)
+	if got := node.DestinationKeys(n, 1); got != 1 {
+		t.Fatalf("%d keys while the store is busy, want the AddNOC's", got)
+	}
+	st.setOther(false, false)
+	if !advanceUntil(clk, 10*time.Minute, func() bool { return node.DestinationKeys(n, 1) == 2 }) {
+		t.Errorf("%d keys after the store is back, want 2", node.DestinationKeys(n, 1))
+	}
+}
+
+// TestALateFabricListCountsCommittedFabrics: a fabric whose commissioning runs while
+// the list is read late does not make the node a commissioned one.
+func TestALateFabricListCountsCommittedFabrics(t *testing.T) {
+	t.Parallel()
+	ports := node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
+	st := &busyFabrics{Port: ports.Credentials}
+	n, _, clk := startOnBusyStore(t, st, ports, nil)
+	st.set(true)
+	if err := n.Start(t.Context()); !errors.Is(err, node.ErrStartIncomplete) {
+		t.Fatalf("Start = %v, want ErrStartIncomplete", err)
+	}
+	if _, err := ports.Credentials.AddFabric(t.Context(), store.FabricRecord{
+		FabricID: 1, NodeID: 2, VendorID: 0xFFF1, RootPublicKey: make([]byte, 65), Pending: store.FabricPendingAdd,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	st.set(false)
+	if !advanceUntil(clk, 10*time.Minute, func() bool { return !node.FabricListOwed(n) }) {
+		t.Fatal("the list is not read again")
+	}
+	if node.CountsAsCommissioned(n) {
+		t.Error("a fabric that is not committed made the node a commissioned one")
 	}
 }

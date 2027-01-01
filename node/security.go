@@ -59,6 +59,8 @@ type caseFabric struct {
 	// and addNOCIPK. identity.IPK is the current one among them
 	// (ipkCandidates).
 	ipks [][16]byte
+	// keysUnread: key set 0 was not read, and ipks holds addNOCIPK alone.
+	keysUnread bool
 	// gen is the load that installed the identity, one more for every
 	// load ([caseIdentities.load]: AddNOC, UpdateNOC, a start); a key set
 	// rotation keeps it. A handshake admits its session only under the
@@ -132,6 +134,14 @@ type caseIdentities struct {
 	// moves counts the loads and the forgets, so a read that one of them
 	// overtook is not installed ([caseIdentities.loadMissing]).
 	moves uint64
+	// unswept are the fabrics whose resumption records an update could not remove
+	// ([caseIdentities.sweepRecords]), with the number of the last sweep that
+	// failed: none of their records is resumed from. sweeps counts them.
+	unswept map[datatype.FabricIndex]uint64
+	sweeps  uint64
+	// oweKeys is told of a fabric whose identity is in force without its key set 0,
+	// because the store did not return it. Nil in tests that build no node.
+	oweKeys func(fabricIndex datatype.FabricIndex)
 	// resumptions is the store the handshakes' resumption records go to;
 	// [caseIdentities.persistAdmitted] removes one again that an update
 	// overtook. Nil keeps every record (tests that build no node).
@@ -194,17 +204,19 @@ func (c *caseIdentities) resolveSigma1Destination(destinationID [32]byte, initia
 // holds none, as a store that predates AddNOC writing key set 0) and
 // addNOCIPK, which matter.js seeds key set 0 with (FabricGroups.ts:43-58)
 // and which stays a candidate so an initiator on the AddNOC key is
-// answered whatever the group state. The current key is matter.js
+// answered whatever the group state. unread reports that the store did not return key
+// set 0, and addNOCIPK stands alone. The current key is matter.js
 // Fabric.currentDestinationIdFor's (Fabric.ts:395-397: the second-newest
 // of three, else the only one), the AddNOC key without key set 0.
-func (c *caseIdentities) ipkCandidates(ctx context.Context, fabricIndex datatype.FabricIndex, addNOCIPK [16]byte) (current [16]byte, ipks [][16]byte) {
+func (c *caseIdentities) ipkCandidates(ctx context.Context, fabricIndex datatype.FabricIndex, addNOCIPK [16]byte) (current [16]byte, ipks [][16]byte, unread bool) {
 	current = addNOCIPK
 	if c.groups == nil {
-		return current, [][16]byte{addNOCIPK}
+		return current, [][16]byte{addNOCIPK}, false
 	}
 	keys, err := c.groups.IPKKeys(ctx, fabricIndex)
 	if err != nil {
 		c.logger.WarnContext(ctx, "case.identity.ipk_keys_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
+		unread = !errors.Is(err, groups.ErrNoFabric)
 	}
 	for _, k := range keys {
 		if len(k) != sigma.OperationalIPKSize {
@@ -222,7 +234,7 @@ func (c *caseIdentities) ipkCandidates(ctx context.Context, fabricIndex datatype
 	if !slices.Contains(ipks, addNOCIPK) {
 		ipks = append(ipks, addNOCIPK)
 	}
-	return current, ipks
+	return current, ipks, unread
 }
 
 // refreshIPK re-reads an installed fabric's key set 0 after a KeySetWrite
@@ -234,25 +246,40 @@ func (c *caseIdentities) ipkCandidates(ctx context.Context, fabricIndex datatype
 // once, and the one that read the older set must not install over — or
 // in place of — the newer one.
 func (c *caseIdentities) refreshIPK(ctx context.Context, fabricIndex datatype.FabricIndex) {
+	if unread := c.readIPK(ctx, fabricIndex); unread {
+		c.keysOwed(fabricIndex)
+	}
+}
+
+// keysOwed tells the node that fabricIndex's key set 0 is still to be read.
+func (c *caseIdentities) keysOwed(fabricIndex datatype.FabricIndex) {
+	if c.oweKeys != nil {
+		c.oweKeys(fabricIndex)
+	}
+}
+
+// readIPK is [caseIdentities.refreshIPK]; unread reports that the store did not
+// return the key set.
+func (c *caseIdentities) readIPK(ctx context.Context, fabricIndex datatype.FabricIndex) (unread bool) {
 	c.refreshMu.Lock()
 	defer c.refreshMu.Unlock()
 	c.mu.RLock()
 	f, ok := c.byIdx[fabricIndex]
 	c.mu.RUnlock()
 	if !ok || f.identity == nil {
-		return
+		return false
 	}
-	current, ipks := c.ipkCandidates(ctx, fabricIndex, f.addNOCIPK)
+	current, ipks, unread := c.ipkCandidates(ctx, fabricIndex, f.addNOCIPK)
 	if c.testAfterCandidates != nil {
 		c.testAfterCandidates()
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.byIdx[fabricIndex] != f {
-		return
+		return unread
 	}
 	if current == f.identity.IPK && slices.Equal(ipks, f.ipks) {
-		return
+		return unread
 	}
 	identity := *f.identity
 	identity.IPK = current
@@ -264,6 +291,7 @@ func (c *caseIdentities) refreshIPK(ctx context.Context, fabricIndex datatype.Fa
 		c.latest = &entry
 	}
 	c.logger.InfoContext(ctx, "case.identity.ipk_rotated", slog.Int("fabric_index", int(fabricIndex)), slog.Int("keys", len(ipks)))
+	return unread
 }
 
 // ResolveFabricIndex is the identity of a fabric by its index: a resumed
@@ -521,6 +549,36 @@ func (t *recordTurn) end() {
 	}
 }
 
+// sweepRecords removes the resumption records of a fabric whose identity an update
+// replaced. Until the store takes that, none of them is resumed from.
+func (c *caseIdentities) sweepRecords(ctx context.Context, st store.Resumption, fabricIndex datatype.FabricIndex) error {
+	c.mu.RLock()
+	seen := c.unswept[fabricIndex]
+	c.mu.RUnlock()
+	err := st.RemoveResumptionsByFabric(ctx, fabricIndex)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if err != nil {
+		if c.unswept == nil {
+			c.unswept = map[datatype.FabricIndex]uint64{}
+		}
+		c.sweeps++
+		c.unswept[fabricIndex] = c.sweeps
+	} else if c.unswept[fabricIndex] == seen { // else a later update's failed meanwhile
+		delete(c.unswept, fabricIndex)
+	}
+	return err
+}
+
+// recordsStale reports whether fabricIndex's resumption records may be those of an
+// identity an update replaced ([caseIdentities.sweepRecords]).
+func (c *caseIdentities) recordsStale(fabricIndex datatype.FabricIndex) bool {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	_, stale := c.unswept[fabricIndex]
+	return stale
+}
+
 // dropIfReplaced removes rec from the store when its handshake's identity
 // (load gen of rec's fabric) is no longer admissible — only while the
 // peer's record is still rec: a later handshake's record stays.
@@ -605,6 +663,9 @@ func (c *caseIdentities) load(ctx context.Context, st fabricIdentities, fabricIn
 	c.mu.Lock()
 	c.installLocked(ctx, fabricIndex, entry)
 	c.mu.Unlock()
+	if entry.keysUnread {
+		c.keysOwed(fabricIndex)
+	}
 	return nil
 }
 
@@ -624,11 +685,15 @@ func (c *caseIdentities) loadMissing(ctx context.Context, st fabricIdentities, f
 		return err
 	}
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	if c.moves != moves {
+		c.mu.Unlock()
 		return &fabricReadError{err: fmt.Errorf("%w: fabric %d", errIdentityMoved, fabricIndex)}
 	}
 	c.installLocked(ctx, fabricIndex, entry)
+	c.mu.Unlock()
+	if entry.keysUnread {
+		c.keysOwed(fabricIndex)
+	}
 	return nil
 }
 
@@ -681,7 +746,7 @@ func (c *caseIdentities) read(ctx context.Context, st fabricIdentities, fabricIn
 	if err != nil {
 		return nil, fmt.Errorf("operational ipk %d: %w", fabricIndex, err)
 	}
-	opIPK, ipks := c.ipkCandidates(ctx, fabricIndex, addNOCIPK)
+	opIPK, ipks, unread := c.ipkCandidates(ctx, fabricIndex, addNOCIPK)
 
 	return &caseFabric{
 		identity: &sigma.Identity{
@@ -699,6 +764,7 @@ func (c *caseIdentities) read(ctx context.Context, st fabricIdentities, fabricIn
 		rootCert:      append([]byte(nil), fabric.RootCert...),
 		addNOCIPK:     addNOCIPK,
 		ipks:          ipks,
+		keysUnread:    unread,
 	}, nil
 }
 
@@ -917,7 +983,7 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 			// as without a record (BD-Matter-ResumptionLookupError).
 			logger.WarnContext(ctx, "case.resumption.lookup_failed", slog.String("role", "initiator"), slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", rerr))
 		}
-		if rerr == nil {
+		if rerr == nil && !ids.recordsStale(fabricIndex) {
 			resumption = sigmaResumption(rec)
 			recordParams = &rec.SessionParameters
 		}
@@ -1244,7 +1310,7 @@ func buildCaseAdapter(life context.Context, sessions *operational.Manager, ids *
 	storeCtx := context.WithoutCancel(life)
 	var resumption sigma.ResumptionStore
 	if ids.resumptions != nil {
-		resumption = resumptionLookup{ctx: storeCtx, records: ids.resumptions, claims: &ids.claims, logger: ids.logger}
+		resumption = ids.lookup(storeCtx)
 	}
 
 	// The session is installed establishing; the bridge reports its
@@ -1555,8 +1621,15 @@ type resumptionLookup struct {
 	ctx     context.Context //nolint:containedctx // the node's lifetime values, held by the per-exchange responder
 	records store.Resumption
 	claims  *resumeClaims
+	// stale reports a fabric whose records are not resumed from.
+	stale func(fabricIndex datatype.FabricIndex) bool
 	// logger receives a lookup the store could not answer.
 	logger *slog.Logger
+}
+
+// lookup is the responder's view of the stored resumption records.
+func (c *caseIdentities) lookup(ctx context.Context) resumptionLookup {
+	return resumptionLookup{ctx: ctx, records: c.resumptions, claims: &c.claims, stale: c.recordsStale, logger: c.logger}
 }
 
 // ClaimResumptionID implements [sigma.ResumptionStore]: the
@@ -1616,6 +1689,9 @@ func (l resumptionLookup) GetByID(resumptionID []byte) (*sigma.ResumptionRecord,
 			l.logger.Warn("case.resumption.lookup_failed", slog.String("role", "responder"), slog.Any("err", err))
 		}
 		return nil, err
+	}
+	if l.stale(rec.FabricIndex) {
+		return nil, store.ErrResumptionNotFound
 	}
 	return sigmaResumption(rec), nil
 }

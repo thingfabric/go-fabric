@@ -45,6 +45,8 @@ type fabricReads struct {
 	// for each fabric whose identity was not read.
 	list     bool
 	identity map[datatype.FabricIndex]bool
+	// keys is owed for each fabric whose identity is in force without its key set 0.
+	keys map[datatype.FabricIndex]bool
 }
 
 // oweFabricList notes that the stored fabrics could not be listed.
@@ -70,11 +72,24 @@ func (n *Node) oweIdentity(fabricIndex datatype.FabricIndex, err error) {
 	n.tryLater("fabrics", n.readOwedFabrics)
 }
 
+// oweIdentityKeys notes that fabricIndex answers under its AddNOC's key alone,
+// because its key set 0 was not read.
+func (n *Node) oweIdentityKeys(fabricIndex datatype.FabricIndex) {
+	n.reads.mu.Lock()
+	if n.reads.keys == nil {
+		n.reads.keys = map[datatype.FabricIndex]bool{}
+	}
+	n.reads.keys[fabricIndex] = true
+	n.reads.mu.Unlock()
+	n.tryLater("fabrics", n.readOwedFabrics)
+}
+
 // readOwedFabrics tries each owed read once, and reports whether none is left.
 func (n *Node) readOwedFabrics(ctx context.Context) (done bool) {
 	r := &n.reads
 	r.mu.Lock()
-	list, owed := r.list, slices.Sorted(maps.Keys(r.identity))
+	list, owed, keys := r.list, slices.Sorted(maps.Keys(r.identity)), slices.Sorted(maps.Keys(r.keys))
+	clear(r.keys)
 	r.mu.Unlock()
 	if list {
 		n.listFabricsAgain(ctx)
@@ -96,9 +111,12 @@ func (n *Node) readOwedFabrics(ctx context.Context) (done bool) {
 			n.logger.WarnContext(ctx, "case.identity.reload_failed", slog.Any("err", err))
 		}
 	}
+	for _, idx := range keys {
+		n.caseIDs.refreshIPK(ctx, idx) // owes them again when they are still unread
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return !r.list && len(r.identity) == 0
+	return !r.list && len(r.identity) == 0 && len(r.keys) == 0
 }
 
 // listFabricsAgain does what Start leaves undone when the store does not list its
@@ -129,10 +147,22 @@ func (n *Node) listFabricsAgain(ctx context.Context) {
 // administrator can remove the last fabric, and that removal reopens the window
 // (reopenIfDecommissionedWhenIdle) only on a node already marked commissioned;
 // marking it later would mark it again from a stale count.
+//
+// A list read late may hold the fabric of a commissioning that runs: it is that
+// commissioning's to count and to announce, and its rollback is no decommissioning.
 func (n *Node) adoptStoredFabrics(ctx context.Context, fabrics []store.FabricRecord) (loaded []store.FabricRecord, failed []error) {
-	n.commissioned.Store(len(fabrics) > 0)
-	n.settleLocation(ctx, len(fabrics))
-	return n.loadStoredFabrics(ctx, fabrics)
+	kept := make([]store.FabricRecord, 0, len(fabrics))
+	for i := range fabrics {
+		if fabrics[i].Pending != store.FabricPendingAdd {
+			kept = append(kept, fabrics[i])
+		}
+	}
+	if len(kept) == 0 && len(fabrics) > 0 {
+		return nil, nil
+	}
+	n.commissioned.Store(len(kept) > 0)
+	n.settleLocation(ctx, len(kept))
+	return n.loadStoredFabrics(ctx, kept)
 }
 
 // loadStoredFabrics loads the CASE identity of every stored fabric and returns

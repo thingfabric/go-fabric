@@ -575,6 +575,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 	n.caseIDs = newCaseIdentities(n.logger, n.groups)
 	n.caseIDs.clock = n.cfg.Clock
 	n.caseIDs.resumptions = n.st
+	n.caseIDs.oweKeys = n.oweIdentityKeys
 	// A KeySetWrite or KeySetRemove reloads the fabric's group state; the
 	// CASE identity follows key set 0 (matter.js Fabric.destinationIdsFor
 	// reads the fabric's KeySets, which GroupKeyManagementServer.keySetWrite
@@ -1325,8 +1326,9 @@ func (n *Node) fabricUpdated(ctx context.Context, fabricIndex datatype.FabricInd
 	// the sweep below takes every record and session made under the old
 	// one; the bridge's CloseFabricSessionsAfterUpdate is where a pending
 	// handshake of the fabric is aborted.
-	if err := n.st.RemoveResumptionsByFabric(ctx, fabricIndex); err != nil {
-		n.logger.WarnContext(ctx, "case.resumption.remove_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
+	sweep := func(ctx context.Context) error { return n.caseIDs.sweepRecords(ctx, n.st, fabricIndex) }
+	if err := sweep(ctx); err != nil {
+		n.saveLater(ctx, fmt.Sprintf("the removal of the resumption records of fabric %d", fabricIndex), err, sweep)
 	}
 	n.closeClientFabricSessions(ctx, fabricIndex)
 	// The groups manager holds the fabric's node id for the source node

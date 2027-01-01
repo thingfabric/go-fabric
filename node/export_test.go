@@ -236,3 +236,34 @@ func CommandWatches(ctx context.Context, n *Node) int {
 // SetServerCloseBudget has a's reassemblies wait d for the servers they take off the
 // wire.
 func SetServerCloseBudget(a *Aggregator, d time.Duration) { a.closeBudget = d }
+
+// ResumesFrom reports whether a peer that presents id resumes its session.
+func ResumesFrom(n *Node, id []byte) bool {
+	l := n.caseIDs.lookup(context.Background())
+	rec, err := l.GetByID(id)
+	return err == nil && rec != nil
+}
+
+// DestinationKeys counts the keys a Sigma1 may address fabricIndex under.
+func DestinationKeys(n *Node, fabricIndex datatype.FabricIndex) int {
+	f, _ := n.caseIDs.forFabric(fabricIndex)
+	if f == nil {
+		return 0
+	}
+	return len(f.ipks)
+}
+
+// FabricListOwed reports whether the stored fabrics are still to be listed.
+func FabricListOwed(n *Node) bool {
+	n.reads.mu.Lock()
+	defer n.reads.mu.Unlock()
+	return n.reads.list
+}
+
+// CountsAsCommissioned reports whether the removal of the last fabric would reopen
+// the node's own window.
+func CountsAsCommissioned(n *Node) bool { return n.commissioned.Load() }
+
+// ForgetGroupKeys drops what the group manager holds of fabricIndex, as a change of
+// its key sets that the manager could not read back does.
+func ForgetGroupKeys(n *Node, fabricIndex datatype.FabricIndex) { n.groups.ForgetFabric(fabricIndex) }
