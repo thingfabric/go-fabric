@@ -151,19 +151,7 @@ func TestUpgradeFromReleases(t *testing.T) {
 func TestUpgradeAfterAnOlderRelease(t *testing.T) {
 	t.Parallel()
 	fx := loadUpgradeFixture(t, afterOlderRelease)
-	paired := len(fx.exp.Nodes) - 1
-	t.Run("the nodes of the newer release", func(t *testing.T) {
-		t.Parallel()
-		before := fx
-		before.exp.Nodes = fx.exp.Nodes[:paired]
-		before.holdsAfterUpgrade(t, nil)
-	})
-	t.Run("the node paired with the older one", func(t *testing.T) {
-		t.Parallel()
-		t.Skip("LOST: a node that v0.36.1 paired on a database a later release had opened is gone after the update, without a message. " +
-			"Its commissioning record stays under the cluster numbers v0.36.1 used, which the upgrade moves once per database only.")
-		fx.holdsAfterUpgrade(t, nil)
-	})
+	fx.holdsAfterUpgrade(t, nil)
 }
 
 func (fx upgradeFixture) holdsAfterUpgrade(t *testing.T, sealer store.Sealer) {

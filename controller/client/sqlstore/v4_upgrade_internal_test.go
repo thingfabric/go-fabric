@@ -208,6 +208,68 @@ func TestUpgradeMovesOnce(t *testing.T) {
 	}
 }
 
+// TestUpgradeMovesAnOlderReleasesNodes: a node a release before v4 commissioned
+// in a registry v4 had moved already becomes one of this release, at every
+// open there is one. It gives way to nothing but a commissioning the registry
+// holds: that one stays, and so do the rows beside it.
+func TestUpgradeMovesAnOlderReleasesNodes(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db, _ := internalDB(t)
+	s := New(db)
+	record := store.Setting("record")
+	older := func(node string, cluster datatype.ClusterID, field datatype.AttributeID, value string) {
+		t.Helper()
+		if err := s.Save(ctx, node, 0, cluster, map[datatype.AttributeID][]byte{field: []byte(value)}, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	entry := func(node string, key store.SettingKey, field uint32) string {
+		t.Helper()
+		e, err := s.LoadEntry(ctx, node, key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(e[field])
+	}
+	// "created" is known here and has no address, "both" has one.
+	for node, fields := range map[string]map[uint32][]byte{"created": {4: []byte("new")}, "both": {0: []byte("new")}} {
+		if err := s.SaveEntries(ctx, node, map[store.SettingKey]map[uint32][]byte{record: fields}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, node := range []string{"created", "both", "paired"} {
+		older(node, v3RecordCluster, 0, "old address")
+		older(node, v3RecordCluster, 4, "old")
+		older(node, v3OnboardingCluster, 0, "old code")
+		older(node, 0x28, 3, "product")
+	}
+	older("reported", v3RecordCluster, 4, "no address")
+	for range 2 {
+		if err := Apply(ctx, db); err != nil {
+			t.Fatal(err)
+		}
+		for _, node := range []string{"created", "paired"} {
+			if a, c, code := entry(node, record, 0), entry(node, record, 4), entry(node, codeEntry, 0); a != "old address" || c != "old" || code != "old code" {
+				t.Errorf("%s: address %q, field 4 %q, code %q; want the older release's", node, a, c, code)
+			}
+			if eps, err := s.Load(ctx, node); err != nil || len(eps) != 1 || len(eps[0].Clusters) != 1 {
+				t.Errorf("%s: the image is %+v, %v; want what the device reported alone", node, eps, err)
+			}
+		}
+		if a, code := entry("both", record, 0), entry("both", codeEntry, 0); a != "new" || code != "" {
+			t.Errorf("both: address %q, code %q; want the newer release's", a, code)
+		}
+		if a := entry("reported", record, 4); a != "" {
+			t.Errorf("a row without a commissioning became the record entry %q", a)
+		}
+		older("later", v3RecordCluster, 0, "old address")
+	}
+	if err := Apply(ctx, db); err != nil || entry("later", record, 0) != "old address" {
+		t.Errorf("a node the older release paired later is not moved (%v)", err)
+	}
+}
+
 // dumpTables is every row of every table of db's main schema, as text, so
 // two dumps compare a database as a whole.
 func dumpTables(t *testing.T, db *sql.DB) string {

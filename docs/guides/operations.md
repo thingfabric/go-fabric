@@ -509,9 +509,12 @@ A new go-fabric release can move three things a running daemon notices:
   the file up before an upgrade: there is no way back without the copy. A
   release writes its schema version into the store at the first boot, and
   an older release then refuses the file (`store.ErrSchemaNewer`) without
-  writing to it. v0.46.0 moves it from 12 to 13. To go
-  back, stop the daemon, restore the copy with `store.Restore` and start the
-  older release; what was commissioned since the copy was taken is not in
+  writing to it. A release before v0.40.0 knows no such check: it opens the
+  newer file and sees it without what moved since. What a controller pairs
+  there is taken over at the next update, and logged
+  (`matter.controller.client.store.older_node_moved`). v0.46.0 moves the
+  version from 12 to 13. To go back, stop the daemon, restore the copy with
+  `store.Restore` and start the older release; what was commissioned since the copy was taken is not in
   it. Whoever puts the copy there by hand first removes the store's `-wal`,
   `-shm` and `-journal` files: left beside the copy they damage it
   ([restoring a snapshot](persistence.md#restoring-a-snapshot)).
