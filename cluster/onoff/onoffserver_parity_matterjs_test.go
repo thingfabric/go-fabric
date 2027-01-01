@@ -30,6 +30,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	gddef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -384,15 +385,21 @@ func TestStartUpOnOffDecidesBeforeATimedOn(t *testing.T) {
 		bridged   bool
 		on, timed bool
 	}{
-		"On":          {new(onoffdef.StartUpOnOffOn), false, true, false},
-		"Off":         {new(onoffdef.StartUpOnOffOff), false, false, false},
-		"Toggle":      {new(onoffdef.StartUpOnOffToggle), false, false, false},
-		"null":        {nil, false, true, true},
-		"On, bridged": {new(onoffdef.StartUpOnOffOn), true, true, true},
+		"On":                   {new(onoffdef.StartUpOnOffOn), false, true, false},
+		"Off":                  {new(onoffdef.StartUpOnOffOff), false, false, false},
+		"Toggle":               {new(onoffdef.StartUpOnOffToggle), false, false, false},
+		"null":                 {nil, false, true, true},
+		"On, bridged":          {new(onoffdef.StartUpOnOffOn), true, true, true},
+		"Off, after an update": {new(onoffdef.StartUpOnOffOff), false, true, true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			l := newTimedLight(t, newFakeClock(), func(cfg *onoff.Config) { cfg.Bridged = c.bridged })
+			l := newTimedLight(t, newFakeClock(), func(cfg *onoff.Config) {
+				cfg.Bridged = c.bridged
+				if name == "Off, after an update" {
+					cfg.BootReason = func() gddef.BootReasonEnum { return gddef.BootReasonSoftwareUpdateCompleted }
+				}
+			})
 			restored := specbase.Values{onoffdef.AttrOnOff: true}
 			if c.mode != nil {
 				restored[onoffdef.AttrStartUpOnOff] = uint8(*c.mode)

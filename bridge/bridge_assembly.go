@@ -536,7 +536,7 @@ func (b *Bridge) AttachRootClusters(servers []contract.ClusterServer) error {
 	// its cancellation, so the closes wait for their servers' own work as
 	// long as it takes, as the attach did not bound them before either.
 	if running && runCtx != nil {
-		b.logLifecycle(b.reconcileWith(context.WithoutCancel(runCtx), reconcilable(replaced, 0), b.Topology()))
+		b.logLifecycle(b.reconcileWith(context.WithoutCancel(runCtx), reconcilable(replaced, 0, nil), b.Topology()))
 	}
 	return nil
 }
@@ -733,14 +733,18 @@ func (b *Bridge) reconcileWith(ctx context.Context, extra []reconciledServer, to
 // ([contract.TimedStateKeeper]), by the place they served.
 type timedStates map[timedPlace]contract.TimedState
 
-// timedPlace is a cluster of an endpoint.
+// timedPlace is a cluster of an endpoint, known by its stable key as well: a host
+// that numbers its endpoints itself may give one's number to another device, which
+// takes over no time. Nor does an endpoint without a key, since nothing says that it
+// is the same.
 type timedPlace struct {
 	endpoint datatype.EndpointNumber
+	key      string
 	cluster  datatype.ClusterID
 }
 
 func timedPlaceOf(r reconciledServer) timedPlace {
-	return timedPlace{r.endpoint, r.server.MatterDescribe().ID}
+	return timedPlace{r.endpoint, r.key, r.server.MatterDescribe().ID}
 }
 
 // take takes what the closed server r had; late gets what it limits afterwards.
@@ -765,7 +769,7 @@ func (t timedStates) hand(ctx context.Context, served []reconciledServer) {
 		if !ok {
 			continue
 		}
-		if state, ok := t[timedPlaceOf(r)]; ok {
+		if state, ok := t[timedPlaceOf(r)]; ok && r.key != "" {
 			delete(t, timedPlaceOf(r))
 			k.MatterContinueTimedState(ctx, state)
 		}
@@ -786,7 +790,7 @@ func (b *Bridge) continueTimed(place timedPlace) func(ctx context.Context, state
 			served, state.Running = b.Topology(), false
 		}
 		for _, r := range reconciled(served) {
-			if k, ok := r.server.(contract.TimedStateKeeper); ok && timedPlaceOf(r) == place {
+			if k, ok := r.server.(contract.TimedStateKeeper); ok && r.key != "" && timedPlaceOf(r) == place {
 				k.MatterContinueTimedState(context.WithoutCancel(ctx), state)
 				return
 			}
@@ -804,7 +808,7 @@ func retiredServers(served *endpoint.Topology, touched []*endpoint.Topology) []r
 		}
 		for _, ep := range topo.Endpoints {
 			if ep != nil {
-				out = append(out, reconcilable(ep.TakeRetiredServers(), ep.ID)...)
+				out = append(out, reconcilable(ep.TakeRetiredServers(), ep.ID, ep.SourceKey)...)
 			}
 		}
 	}
@@ -854,6 +858,7 @@ func (b *Bridge) reconcileServer(ctx context.Context, r reconciledServer, id uin
 type reconciledServer struct {
 	server   contract.ClusterServer
 	endpoint datatype.EndpointNumber
+	key      string // the endpoint's stable key, "" for none
 }
 
 // reconciled lists the servers of topo that implement
@@ -870,20 +875,24 @@ func reconciled(topo *endpoint.Topology) []reconciledServer {
 		if ep == nil {
 			continue
 		}
-		out = append(out, reconcilable(endpoint.ClusterServers(ep), ep.ID)...)
+		out = append(out, reconcilable(endpoint.ClusterServers(ep), ep.ID, ep.SourceKey)...)
 	}
 	return out
 }
 
-// reconcilable lists the servers among servers, on endpoint id, that
-// [reconciled] lists.
-func reconcilable(servers []contract.ClusterServer, id datatype.EndpointNumber) []reconciledServer {
+// reconcilable lists the servers among servers, on endpoint id with its stable key,
+// that [reconciled] lists.
+func reconcilable(servers []contract.ClusterServer, id datatype.EndpointNumber, stable endpoint.SourceKey) []reconciledServer {
 	var out []reconciledServer
+	var key string
+	if stable != nil {
+		key = stable.String()
+	}
 	for _, srv := range servers {
 		_, lives := srv.(contract.Lifecycle)
 		_, receives := srv.(contract.EventReceiver)
 		if (lives || receives) && comparableValue(srv) {
-			out = append(out, reconciledServer{srv, id})
+			out = append(out, reconciledServer{srv, id, key})
 		}
 	}
 	return out

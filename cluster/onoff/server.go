@@ -1378,7 +1378,7 @@ func (s *Server) MatterStart(ctx context.Context) error {
 	s.mu.Lock()
 	s.started = true
 	s.mu.Unlock()
-	s.timed.PassTo(nil)
+	s.timed.Start()
 	return s.resumeTimed(ctx)
 }
 

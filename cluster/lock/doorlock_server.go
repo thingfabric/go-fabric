@@ -169,7 +169,8 @@ type Config struct {
 	// The fields below are attributes, in the order of their ids.
 
 	// LockState is the LockState a server without Source starts with; nil
-	// is null.
+	// is null, which a host gives whose lock has not answered yet: a relock an
+	// earlier run left goes with a lock that is known to be locked at the start.
 	LockState *lockdef.LockStateEnum
 	// LockType is the attribute; zero is DeadBolt.
 	LockType lockdef.LockTypeEnum
@@ -845,6 +846,13 @@ func (s *DoorLockServer) SetEndpoint(endpoint datatype.EndpointNumber) {
 // under the call's context.
 func (s *DoorLockServer) MatterClose(ctx context.Context) error {
 	inside := ctx.Value(operationKey{}) == s
+	s.mu.Lock()
+	stop := s.stopSource
+	s.stopSource = nil
+	s.mu.Unlock()
+	if stop != nil {
+		stop()
+	}
 	if err := s.quiesce(ctx, inside); err != nil || inside {
 		return err
 	}
@@ -856,10 +864,6 @@ func (s *DoorLockServer) quiesce(ctx context.Context, inside bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.closeTimedLocked()
-	if stop := s.stopSource; stop != nil {
-		s.stopSource = nil
-		defer stop()
-	}
 	for idx, t := range s.expiryTimers {
 		t.stop()
 		delete(s.expiryTimers, idx)
@@ -891,7 +895,7 @@ func (s *DoorLockServer) MatterStart(ctx context.Context) error {
 	err := s.renewRecords(ctx)
 	s.mu.Lock()
 	s.served = true
-	s.timed.PassTo(nil)
+	s.timed.Start()
 	beyond := 0
 	for i := range s.data.Users {
 		if s.beyondCapacity(s.data.Users[i].UserIndex) {
@@ -1024,6 +1028,7 @@ func (s *DoorLockServer) lockCommand(actuation Actuation) specserver.CommandHand
 		}
 		s.mu.Unlock()
 		s.timed.Tell(ctx)
+		s.lockStateReported(ctx) // moved
 		return nil, err
 	}
 }
@@ -1251,7 +1256,8 @@ func (s *DoorLockServer) scheduleAutoRelockLocked(ctx context.Context, timeoutSe
 	s.armAutoRelockLocked(ctx, d)
 }
 
-// armAutoRelockLocked starts the relock timer, d from now.
+// armAutoRelockLocked starts the relock timer, d from now. The caller holds mu and,
+// without it, looks at the lock next ([DoorLockServer.lockStateReported]).
 func (s *DoorLockServer) armAutoRelockLocked(ctx context.Context, d time.Duration) {
 	s.stopAutoRelockLocked()
 	t := &serverTimer{ctx: timerContext(ctx), ends: clock.MonotonicOf(s.clock) + d}
@@ -1259,9 +1265,7 @@ func (s *DoorLockServer) armAutoRelockLocked(ctx context.Context, d time.Duratio
 	// goroutine of its own, as matter.js's callback waits for the lock
 	// (DoorLockServer.ts:167, `{ lock: true }`).
 	t.t = s.clock.AfterFunc(d, func() { s.goTimerAction(t, func(ctx context.Context) { s.runAutoRelock(ctx, t) }) }) //nolint:contextcheck // the action runs under t.ctx, the arming call's values (timerContext), never cancelled
-	s.autoRelock = t
-	locked, known := s.lockState()
-	s.opened = known && !locked
+	s.autoRelock, s.opened = t, false
 }
 
 // runAutoRelock mirrors matter.js DoorLockServer.ts:969-1011 (#autoRelock).
@@ -1269,10 +1273,11 @@ func (s *DoorLockServer) runAutoRelock(ctx context.Context, t *serverTimer) {
 	defer s.passTimed(ctx)
 	s.op.Lock()
 	defer s.op.Unlock()
+	locked := s.isLocked()
 	s.mu.Lock()
 	// Stale: the relock was armed anew or stopped before op was free, or the
 	// lock is locked already (DoorLockServer.ts:970-972).
-	if t != s.autoRelock || s.isLocked() {
+	if t != s.autoRelock || locked {
 		if t == s.autoRelock {
 			s.autoRelock = nil
 			s.timed.Drop()

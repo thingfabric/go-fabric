@@ -252,12 +252,12 @@ var variableKeySites = map[string][]string{
 	// number, the cluster and the attribute, or "timed"; or bridgedUserLabelKeyRoot + key
 	"node/nonvolatile.go:nonVolatile.PersistWrite": {
 		"nonvolatile.<key>.<cluster>.<attribute>", "nonvolatile.@<endpoint>.<cluster>.<attribute>", "bridged_user_label.<key>",
-		"nonvolatile.<key>.<cluster>.timed", "nonvolatile.@<endpoint>.<cluster>.timed",
+		"nonvolatile.<key>.<cluster>.timed",
 	},
 	// PersistWrite's key
 	"node/nonvolatile.go:nonVolatile.set": {
 		"nonvolatile.<key>.<cluster>.<attribute>", "nonvolatile.@<endpoint>.<cluster>.<attribute>", "bridged_user_label.<key>",
-		"nonvolatile.<key>.<cluster>.timed", "nonvolatile.@<endpoint>.<cluster>.timed",
+		"nonvolatile.<key>.<cluster>.timed",
 	},
 	// bindingKeyRoot + key, or + "@" + the endpoint number
 	"node/persist.go:persisted.bindingConfig": {"binding.<key>", "binding.@<endpoint>"},

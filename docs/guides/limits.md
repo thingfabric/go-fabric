@@ -82,7 +82,7 @@ The [security page](../security.md) describes the PASE limits from the attacker'
 
 A relock, by UnlockWithTimeout or AutoRelockTime, does not look at the door's
 position: when the time has run out the lock is told to lock, also with the
-door open, and after a restart too. Neither matter.js (`handleLockOperation`,
+door open, and after a restart too. Neither matter.js (`#autoRelock`,
 `packages/node/src/behaviors/door-lock/DoorLockServer.ts:969-999` at
 `2fc8945be`) nor connectedhomeip (`OnAutoRelockTimerExpired`,
 `src/app/clusters/door-lock-server/DoorLockCluster.cpp:779-798` at

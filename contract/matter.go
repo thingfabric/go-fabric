@@ -1044,6 +1044,9 @@ type TimedState struct {
 	// Late says that the command which limited the state ended after its server was
 	// closed, and so after what the next server had carried out by then.
 	Late bool
+	// Resumed says that the running time is one a start gave anew, and no command's
+	// own: the device's word that the state has ended ends it.
+	Resumed bool
 }
 
 // TimedStateKeeper is the optional capability of a [ClusterServer] that undoes

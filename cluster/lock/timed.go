@@ -17,12 +17,13 @@ import (
 // UnlockWithTimeout and AutoRelockTime are one case: the duration kept is the one
 // the running relock was given.
 //
-// After a start the lock is never moved at once. Somebody may have locked and
-// unlocked it by hand while the node was down, and a bolt thrown seconds later
-// meets an open door; the whole time anew is what an unlock at that moment would
-// have got. connectedhomeip reasons the same for AutoRelockTime
-// (Startup, src/app/clusters/door-lock-server/DoorLockCluster.cpp:981-988 at
-// 043d5633). The door's position is not looked at, here or at any other relock.
+// After a start the lock is never moved at once: the whole time runs anew, as
+// connectedhomeip has it for AutoRelockTime, since what was left cannot be told
+// after a reboot and an unlocked door is not to stay so (Startup,
+// src/app/clusters/door-lock-server/DoorLockCluster.cpp:981-988 at 043d5633). This
+// module has a reason of its own besides: somebody may have locked and unlocked it
+// by hand while the node was down, and a bolt thrown seconds later meets an open
+// door. The door's position is not looked at, here or at any other relock.
 
 // MatterKeptDuration implements [contract.TimedStateKeeper].
 func (s *DoorLockServer) MatterKeptDuration() time.Duration { return s.timed.Duration() }
@@ -114,25 +115,44 @@ func (s *DoorLockServer) lockStateReported(ctx context.Context) {
 	if s.timed.Duration() == 0 {
 		return
 	}
+	// The lock is asked without mu: a source is the host's. An answer from before a
+	// relock was armed or stopped is asked for again.
 	s.mu.Lock()
-	locked, known := s.lockState()
+	for {
+		armed := s.autoRelock
+		s.mu.Unlock()
+		locked, known := s.lockState()
+		s.mu.Lock()
+		if s.autoRelock == armed {
+			if known {
+				s.judgeLocked(ctx, locked)
+			}
+			break
+		}
+	}
+	s.mu.Unlock()
+	s.timed.Tell(ctx)
+}
+
+// judgeLocked is [DoorLockServer.lockStateReported] with the state known. The
+// caller holds mu.
+func (s *DoorLockServer) judgeLocked(ctx context.Context, locked bool) {
 	waiting := s.timed.Waiting()
 	switch {
-	case !known:
+	case waiting > 0 && !s.served: // a placeholder, perhaps
 	case locked && (waiting > 0 || s.opened):
 		if s.timed.Resumed() {
 			s.stopAutoRelockLocked()
 		}
 		s.timed.Drop()
 	case locked:
-	case waiting > 0 && s.served:
+	case waiting > 0:
 		s.timed.Resume()
 		s.armAutoRelockLocked(ctx, waiting)
+		s.opened = true
 	default:
 		s.opened = true
 	}
-	s.mu.Unlock()
-	s.timed.Tell(ctx)
 }
 
 // followSource hears the Source's changes while the server is served. A Source that

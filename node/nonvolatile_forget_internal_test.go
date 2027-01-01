@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/onoff"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
@@ -68,5 +69,24 @@ func TestAForgottenDeviceLeavesNoKeyState(t *testing.T) {
 	}
 	if got := held(); got > after {
 		t.Errorf("%d key states after 21 forgotten devices, %d after the first", got, after)
+	}
+}
+
+// TestTimedKeyNeedsAStableKey: under a number alone a duration would be the next
+// device's.
+func TestTimedKeyNeedsAStableKey(t *testing.T) {
+	t.Parallel()
+	srv, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting, Bridged: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := &nonVolatile{}
+	for name, ep := range map[string]*endpoint.Endpoint{
+		"keyed":    {Version: versiontest.Profile(), ID: 7, SourceKey: endpoint.StringKey("lamp")},
+		"numbered": {Version: versiontest.Profile(), ID: 7},
+	} {
+		if got := v.timedKey(ep, nvSlotOf(ep, onoffdef.ClusterID), srv); (got != nil) != (name == "keyed") {
+			t.Errorf("%s: kept %t", name, got != nil)
+		}
 	}
 }

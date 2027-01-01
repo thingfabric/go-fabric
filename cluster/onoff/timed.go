@@ -181,9 +181,10 @@ func (s *Server) hostSetTimed(ctx context.Context, values map[datatype.Attribute
 	_, timed := values[onoffdef.AttrOnTime]
 	onTime := s.uint16Value(onoffdef.AttrOnTime)
 	switch waits := s.timed.Waiting() > 0; {
+	case waits && !s.started: // the start asks
 	case switched && !s.OnOff():
 		s.timed.Drop()
-	case switched && waits && s.started:
+	case switched && waits:
 		go observe.Contain(nil, "matter.onoff.panic", "resume", func() { _ = s.resumeTimed(ctx) })
 	case timed && !waits && onTime != 0 && onTime != hold:
 		s.timed.Restate(time.Duration(onTime) * tickPeriod)

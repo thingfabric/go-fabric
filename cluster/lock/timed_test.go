@@ -312,3 +312,130 @@ func (h *closingHardware) HandleLockOperation(ctx context.Context, _ lock.LockOp
 	}
 	return nil
 }
+
+// TestAStartEndsTheOldDeadline: what a close cut short is the next server's only
+// until this one starts again. Taken after that, it gives no deadline of the run
+// before.
+func TestAStartEndsTheOldDeadline(t *testing.T) {
+	t.Parallel()
+	t.Run("the duration was dropped", func(t *testing.T) {
+		t.Parallel()
+		l := newTimedLock(t, timedClock(), nil).start().unlockFor(30)
+		l.report(lockdef.LockStateUnlocked, lockdef.LockStateLocked)
+		l.close().start().clk.Advance(time.Hour)
+		if got := l.close().srv.MatterTakeTimedState(t.Context(), nil); got != (contract.TimedState{}) {
+			t.Errorf("taken %+v, want nothing", got)
+		}
+	})
+	t.Run("the state is unknown", func(t *testing.T) {
+		t.Parallel()
+		clk := timedClock()
+		srv := mustServer(lock.New(t.Context(), lock.Config{Version: versiontest.Profile(), Source: &unknownLock{}, Clock: clk}))
+		l := &timedLock{t: t, clk: clk, srv: srv}
+		l.start().unlockFor(30).close().start().clk.Advance(time.Hour)
+		if got, want := l.close().srv.MatterTakeTimedState(t.Context(), nil), (contract.TimedState{Duration: 30 * time.Second}); got != want {
+			t.Errorf("taken %+v, want %+v", got, want)
+		}
+	})
+}
+
+// report has the lock say each of states by itself.
+func (l *timedLock) report(states ...lockdef.LockStateEnum) {
+	l.t.Helper()
+	for _, s := range states {
+		if err := l.srv.SetLockState(l.t.Context(), s); err != nil {
+			l.t.Fatal(err)
+		}
+	}
+}
+
+// unknownLock never knows its state.
+type unknownLock struct{ reportingLock }
+
+func (*unknownLock) IsLocked(context.Context) (locked, observed bool) { return false, false }
+
+// TestAPlaceholderStateIsNotJudged: a waiting relock asks for the state once the
+// server is served, not for the one it was built with.
+func TestAPlaceholderStateIsNotJudged(t *testing.T) {
+	t.Parallel()
+	locked := lockdef.LockStateLocked
+	l := newTimedLock(t, timedClock(), &locked)
+	l.srv.MatterContinueTimedState(t.Context(), contract.TimedState{Duration: 30 * time.Second})
+	l.report(lockdef.LockStateUnlocked)
+	l.start()
+	l.relocks(29*time.Second, 0)
+	l.relocks(time.Second, 1)
+}
+
+// TestHostCallsHoldNoLock: the lock of the host is asked, and its subscription
+// ended, while the server answers others.
+func TestHostCallsHoldNoLock(t *testing.T) {
+	t.Parallel()
+	src := &askingLock{}
+	srv := mustServer(lock.New(t.Context(), lock.Config{Version: versiontest.Profile(), Source: src, Clock: timedClock()}))
+	src.ask = func() {
+		answered := make(chan struct{})
+		go func() { defer close(answered); srv.Users() }() // takes the server's lock
+		select {
+		case <-answered:
+		case <-time.After(10 * time.Second):
+			t.Error("the host was called under the server's lock")
+		}
+	}
+	l := &timedLock{t: t, srv: srv}
+	l.start().unlockFor(30).close()
+}
+
+// askingLock runs ask in each call of the server.
+type askingLock struct {
+	reportingLock
+	ask func()
+}
+
+func (a *askingLock) call() {
+	if a.ask != nil {
+		a.ask()
+	}
+}
+
+func (a *askingLock) IsLocked(context.Context) (locked, observed bool) { a.call(); return false, true }
+
+func (a *askingLock) OnMatterValueChanged(func(context.Context)) func() { return a.call }
+
+// TestCloseWaitsForTheCommand: the relock of a command the lock still carries out
+// is kept when MatterClose returns.
+func TestCloseWaitsForTheCommand(t *testing.T) {
+	t.Parallel()
+	hw := &closingHardware{}
+	clk := timedClock()
+	srv := mustServer(lock.New(t.Context(), lock.Config{Version: versiontest.Profile(), Hardware: hw, Clock: clk}))
+	reached, held, answered := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	hw.do = func(context.Context) { close(reached); <-held }
+	go func() {
+		defer close(answered)
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
+		if _, err := srv.MatterInvoke(ctx, lockdef.CmdUnlockWithTimeout, lockdef.UnlockWithTimeoutRequest{Timeout: 30}); err != nil {
+			t.Error(err)
+		}
+	}()
+	<-reached
+	closed := make(chan error, 2)
+	go func() { closed <- srv.MatterClose(context.Background()) }()
+	for range 100 {
+		clk.Yield()
+	}
+	select {
+	case err := <-closed:
+		t.Errorf("MatterClose returned %v beside the command", err)
+		closed <- nil
+	default:
+	}
+	close(held)
+	if err := <-closed; err != nil {
+		t.Error(err)
+	}
+	if d := srv.MatterKeptDuration(); d != 30*time.Second {
+		t.Errorf("%v kept when MatterClose returned", d)
+	}
+	<-answered
+}

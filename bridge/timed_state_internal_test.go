@@ -70,7 +70,7 @@ func (s *timedServer) MatterContinueTimedState(_ context.Context, state contract
 
 // TestTimedStateGoesToTheSuccessor: what a replaced server had left goes to the
 // one that serves its cluster on its endpoint now, after the one closed and before
-// the other starts; without a successor, or with one on another endpoint, it is
+// the other starts; without a successor, or with another device under the number, it is
 // gone. Stop leaves it where it is.
 func TestTimedStateGoesToTheSuccessor(t *testing.T) {
 	t.Parallel()
@@ -81,17 +81,17 @@ func TestTimedStateGoesToTheSuccessor(t *testing.T) {
 		second := &timedServer{name: "second", log: log}
 		third := &timedServer{name: "third", log: log}
 		snap := newSwitchedSnapshotter(first)
-		serve := func(id uint16, srv contract.ClusterServer) {
+		serve := func(id uint16, key string, srv contract.ClusterServer) {
 			ep := snap.ep
 			snap.ep = &endpointpkg.Endpoint{
-				Version: ep.Version, ID: datatype.EndpointNumber(id), DeviceType: ep.DeviceType, SourceKey: endpointpkg.StringKey("timed"),
+				Version: ep.Version, ID: datatype.EndpointNumber(id), DeviceType: ep.DeviceType, SourceKey: endpointpkg.StringKey(key),
 				Scope: ep.Scope, Source: &serverSource{servers: []contract.ClusterServer{srv}},
 			}
 		}
 		b := newStartedBridgeWithSnapshotter(t, snap.snapshot)
 		log.take()
 
-		serve(7, second)
+		serve(7, "evse", second)
 		if err := b.Reassemble(t.Context()); err != nil {
 			t.Fatal(err)
 		}
@@ -110,12 +110,12 @@ func TestTimedStateGoesToTheSuccessor(t *testing.T) {
 			t.Errorf("a late state calls %q and leaves %+v, want %q and %+v", got, second.state, want, late)
 		}
 
-		serve(8, third)
+		serve(7, "another", third)
 		if err := b.Reassemble(t.Context()); err != nil {
 			t.Fatal(err)
 		}
 		if got, want := log.take(), []string{"second close", "second take", "third start"}; !slices.Equal(got, want) {
-			t.Errorf("another endpoint calls %q, want %q", got, want)
+			t.Errorf("another device under the number calls %q, want %q", got, want)
 		}
 
 		third.state = running

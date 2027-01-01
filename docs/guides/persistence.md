@@ -277,7 +277,7 @@ with its value, in the same transaction, when the value is deleted.
 | `user_label.root`, `user_label.aggregator` | the facade | the UserLabel lists of the root and the Aggregator |
 | `bridged_user_label.<key>` | the facade | a bridged endpoint's UserLabel list, when its device declares the cluster; a controller's write is stored before it answers, and a refused store write answers FAILURE; a write the server refuses puts the stored list back, and when the store refuses that too, the list the server holds is written when the node stops. `Aggregator.Forget` erases it |
 | `nonvolatile.<key>.<cluster>.<attribute>`, `nonvolatile.@<endpoint>.<cluster>.<attribute>` | the facade | the value a nonvolatile attribute the module holds was last changed to, the cluster and attribute id in hex: every attribute whose generated definition carries the N quality, writable or not, not fabric-scoped and neither kept under a key of its own above nor stated at every start by the configuration or the topology (FixedLabel, PowerSource's Order, PowerTopology, …: `keptElsewhere` in `node/nonvolatile.go`), of a server the module holds — the root's own, not one the host mounts there (`Config.RootServers`) (ActiveLocale, HourFormat, ActiveCalendarType, TemperatureUnit, NetworkCommissioning's InterfaceEnabled, …) and, on a bridged endpoint, one its `device.Device` built itself where no declared host port takes the attribute (`Device.HoldsAttribute`: OnOff, CurrentLevel and the colour, their StartUp attributes, WindowCovering's Mode and positions, the Thermostat's limits, the camera's allocated streams, stream priorities and push transports, the Chime's selection, …). The value is the TLV of the value, hex. Every change is stored, whatever made it. A controller's write is stored before the server takes it: a refused store write answers FAILURE and the value is not in effect, a write the server refuses puts the stored value back, and the value the server holds after it applied the write (WindowCovering's Mode without CalibrationMode under MaintenanceMode, a companion setpoint the write moved) replaces it, so a restart serves what was served. Any other change — a command (SetpointRaiseLower), the host's `Set`, a companion the server moves — is stored after the server committed it, from the server's change notification; a store that refuses it is logged and the value is written again at the next change of the attribute, while the node runs, and when it stops. A crash between such a commit and its store write leaves the value stored before the change, which the restart serves. Only writes of the same attribute wait for one another (a host's `OnWrite` veto included). It is restored before the endpoint is served and overrides the declaration's `Initial`, once per server: a `Device` the host removes and adds again keeps what it holds and its stored values; one the host forgets (`Aggregator.Forget`) is let go, its later changes are not stored, and every value stored under its key and its parts' keys is erased, so a device added under the key afterwards starts from its declaration's `Initial`. A controller's write that reaches a server no longer in its key's place — a `Device` the host replaced or forgot, answering on the topology the write was resolved on — is not stored. A server restores through its `specserver.Restorer` where it has one: the camera's allocated streams come back with their reference counts at 0, and a light's StartUp rule is applied to the restored values where its construction applies it. Under the Aggregator a restored StartUp attribute is read back, not applied. A value a host port holds (a state source's) is the port's: its restore is refused and logged at Debug |
-| `nonvolatile.<key>.<cluster>.timed`, `nonvolatile.@<endpoint>.<cluster>.timed` | the facade | how long a command gave the state the device is in: the time of the running relock of a lock (UnlockWithTimeout, or AutoRelockTime at the unlock) and the OnTime of a running OnWithTimedOff, as a Go duration (`30s`); empty when none runs. The whole time, not what is left of it. Any server of a bridged endpoint that is a `contract.TimedStateKeeper`, a host's own too ([Timed states](#timed-states)) |
+| `nonvolatile.<key>.<cluster>.timed` | the facade | how long a command gave the state the device is in: the time of the running relock of a lock (UnlockWithTimeout, or AutoRelockTime at the unlock) and the OnTime of a running OnWithTimedOff, as a Go duration (`30s`); empty when none runs. The whole time, not what is left of it. Any server of a bridged endpoint with a stable key that is a `contract.TimedStateKeeper`, a host's own too ([Timed states](#timed-states)) |
 | `gendiag.reboot_count` | the facade | RebootCount: 0 on a database's first boot, then one more per boot; a count the store refuses is saved later in the run |
 | `gendiag.operational_ms` | the facade | accumulated operational time (`gendiag.operational_hours` is read once as its legacy form) |
 | `ota_requestor.state` | `store` | the OTA requestor's state |
@@ -416,7 +416,7 @@ their cluster server. What happens when the server ends first:
   locked, or off, nothing is left to end, and the duration is dropped.
 - **The endpoint is replaced in the running process**, by
   `Aggregator.Replace` or a reassembly that builds its servers anew under
-  the same endpoint number. The time goes on where it was. One that ran out
+  the same stable key and number. The time goes on where it was. One that ran out
   in between ends at once. The replacement waits for a command the device
   still carries out, until its context ends; one that takes longer, or that
   replaces the device itself from inside the host's call, hands its time to
@@ -434,9 +434,18 @@ The duration is dropped when the state ends, whoever ends it, and a new
 command replaces it. Removing the endpoint and a factory reset drop it too.
 A store that refuses the write does not fail the command; the node writes
 the duration with the next one the store takes, and a process that ends
-before that starts without it. A lock or a switch-off the device refuses
+before that starts with the duration stored last: without the new one, or
+with one whose state has ended. A lock or a switch-off the device refuses
 keeps its duration, and the next start tries once more; a switch-off refused
 after a start already does when the host next reports the device on.
+
+The duration says nothing of when it was stored. An endpoint the host does not
+add for several runs keeps the one of the run it was last in; when it comes
+back unlocked, or on, that time runs, also when somebody left it so on
+purpose. `Aggregator.Forget` drops it. `store.Restore` drops all of them, as
+the devices are no longer in the state of the snapshot's moment. An endpoint
+without a stable key keeps none, and hands none over at a replacement:
+nothing says that the next one under its number is the same device.
 
 A host tells the module the state it finds at a start: `lock.StateSource`
 with a change notifier (`contract.ChangeNotifier`) or `SetLockState` for a
@@ -733,6 +742,8 @@ What `Restore` guarantees:
   symbolic link counts as the file it leads to; two hard links to one file, and
   a process of v0.52.0 or earlier that opened the store through a symbolic link,
   have a lock of their own and are not noticed.
+- **No timed state comes back.** The time a command of the snapshot's moment
+  gave a lock or a light is dropped ([Timed states](#timed-states)).
 - **The snapshot stays.** It is copied, not moved; delete it afterwards when
   it is no backup, as it holds the keys.
 - **All or nothing.** Until the checked copy is on the disk the former store

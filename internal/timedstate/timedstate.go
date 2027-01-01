@@ -35,6 +35,8 @@ type State struct {
 	// out, a reading of the server's monotonic clock.
 	cut  bool
 	ends time.Duration
+	// cutResumed is resumed of the time that was cut.
+	cutResumed bool
 
 	// late takes what a server limits after its state was taken.
 	late func(ctx context.Context, state contract.TimedState)
@@ -118,13 +120,21 @@ func (s *State) Close(ends *time.Duration) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if ends != nil {
-		s.cut, s.ends = true, *ends
+		s.cut, s.ends, s.cutResumed = true, *ends, s.resumed
 	}
 	s.waiting, s.resumed, s.commanded = s.duration != 0, false, false
 }
 
-// PassTo has what the server limits from now on given to late, nil for nobody: the
-// server was closed and its state taken, or, with nil, it is served again.
+// Start records that the server is served: what its last close cut short is no
+// server's any longer, and nothing is passed on.
+func (s *State) Start() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.cut, s.late = false, nil
+}
+
+// PassTo has what the server limits from now on given to late until
+// [State.Start]: the server was closed and its state taken. nil is nobody.
 func (s *State) PassTo(late func(ctx context.Context, state contract.TimedState)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -145,7 +155,7 @@ func (s *State) Take(now time.Duration) contract.TimedState {
 	defer s.mu.Unlock()
 	out := contract.TimedState{Duration: s.duration, Running: s.cut}
 	if s.cut {
-		out.Remaining = s.ends - now
+		out.Remaining, out.Resumed = s.ends-now, s.cutResumed
 	}
 	s.keepLocked(0)
 	s.waiting, s.cut, s.commanded = false, false, false
@@ -162,7 +172,7 @@ func (s *State) Continue(state contract.TimedState) bool {
 		return false
 	}
 	s.keepLocked(max(state.Duration, 0))
-	s.waiting, s.resumed, s.cut = !state.Running, false, false
+	s.waiting, s.resumed, s.cut = !state.Running, state.Running && state.Resumed, false
 	return true
 }
 

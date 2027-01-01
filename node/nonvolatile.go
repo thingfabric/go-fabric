@@ -630,9 +630,13 @@ func (v *nonVolatile) attributesChanged(ctx context.Context, keys map[datatype.A
 }
 
 // timedKey is the state of srv's kept duration on ep, nil for a server without one:
-// of a bridged endpoint, where the servers with timed states are.
+// of a bridged endpoint, where the servers with timed states are, and one with a
+// stable key. Without it the number may be another device's in the next run.
 func (v *nonVolatile) timedKey(ep *endpoint.Endpoint, slot nvSlot, srv contract.ClusterServer) *nvKey {
 	if _, ok := srv.(contract.TimedStateKeeper); !ok || ep.IsRoot() || ep.IsAggregator() || !comparableServer(srv) {
+		return nil
+	}
+	if _, keyed := keyString(ep.SourceKey); !keyed {
 		return nil
 	}
 	return v.keyState(nvID{slot: slot, timed: true})

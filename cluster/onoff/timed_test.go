@@ -243,3 +243,45 @@ func TestRefusedOffOfAResumedTimedOn(t *testing.T) {
 	l.clock.Advance(time.Second)
 	l.wants("30 s after the host's on", false, 0, 0, 0)
 }
+
+// TestAStartEndsTheOldCountdown: what a close cut short is the next server's only
+// until this one starts again.
+func TestAStartEndsTheOldCountdown(t *testing.T) {
+	t.Parallel()
+	l := newTimedLight(t, newFakeClock(), nil).start().onFor(30 * time.Second)
+	l.Set(t.Context(), false) // the duration goes, the countdown runs on
+	l.close().start().clock.Advance(time.Hour)
+	l.Set(t.Context(), true)
+	if got := l.close().MatterTakeTimedState(t.Context(), nil); got != (contract.TimedState{}) {
+		t.Errorf("taken %+v, want nothing", got)
+	}
+}
+
+// TestAResumedTimedOnStaysOneWhenHandedOn: the time a start gave anew ends with the
+// host's off in the server it was handed to as well.
+func TestAResumedTimedOnStaysOneWhenHandedOn(t *testing.T) {
+	t.Parallel()
+	on := func(c *onoff.Config) { c.Initial = onoffdef.Patch{OnOff: new(true)} }
+	clock := newFakeClock()
+	first := newTimedLight(t, clock, on)
+	first.MatterContinueTimedState(t.Context(), waitsFor(30*time.Second))
+	first.start().close()
+	next := newTimedLight(t, clock, on)
+	next.MatterContinueTimedState(t.Context(), first.MatterTakeTimedState(t.Context(), nil))
+	next.start()
+	next.Set(t.Context(), false)
+	next.Set(t.Context(), true)
+	clock.Advance(time.Hour)
+	next.wants("an hour after the host's off and on", true, 0, 0, 0)
+}
+
+// TestAPlaceholderOffIsNotJudged: a waiting duration asks for OnOff once the server
+// is served.
+func TestAPlaceholderOffIsNotJudged(t *testing.T) {
+	t.Parallel()
+	l := newTimedLight(t, newFakeClock(), nil)
+	l.MatterContinueTimedState(t.Context(), waitsFor(30*time.Second))
+	l.Set(t.Context(), false)
+	l.Set(t.Context(), true)
+	l.start().wants("at the start", true, 300, 0, 30*time.Second)
+}
