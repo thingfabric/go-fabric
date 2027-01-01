@@ -802,7 +802,9 @@ func (c *Controller) openFabric(ctx context.Context, cfg Config, vendor datatype
 	// The operational key is rotated on every start, as matter.js's
 	// controller does for the fabric it keeps itself (FabricAuthority
 	// defaultFabric, whose second argument is "rotate the NOC key",
-	// packages/matter.js/src/MatterController.ts:402-415 at 2fc8945be).
+	// packages/matter.js/src/MatterController.ts:402-415 at 2fc8945be). A
+	// rotation the database refuses leaves the stored key and waits for the
+	// next start.
 	if c.fabric, err = commissioner.NewFabricAuthority(c.authority, c.log).DefaultFabric(ctx, fcfg, true); err != nil {
 		return err
 	}
@@ -972,7 +974,7 @@ func (c *Controller) openAuthority(ctx context.Context, cfg Config, keep ca.Sett
 	if err != nil {
 		return err
 	}
-	c.authority, err = ca.New(ctx, ca.Config{Store: keep, Clock: c.clock, RootSigner: cfg.CAKey, IntermediateCA: cfg.IntermediateCA})
+	c.authority, err = ca.New(ctx, ca.Config{Store: keep, Clock: c.clock, Floor: diagrecord.ClockFloor(ctx, c.st, settingLastKnownGood), RootSigner: cfg.CAKey, IntermediateCA: cfg.IntermediateCA})
 	if err != nil {
 		return err
 	}

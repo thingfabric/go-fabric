@@ -393,6 +393,15 @@ func LastKnownGood(ctx context.Context, st store.Settings, key store.SettingKey,
 	return build, nil
 }
 
+// ClockFloor is the floor of [ClockCheck] on its own: the later of the build
+// floor and the last-known-good time st keeps under key. A store that cannot
+// be written does not matter, as for [LastKnownGood].
+func ClockFloor(ctx context.Context, st store.Settings, key store.SettingKey) time.Time {
+	build, _ := BuildFloor()
+	floor, _ := LastKnownGood(ctx, st, key, build)
+	return floor
+}
+
 // ClockCheck is the start's clock check: now against floor, the later of
 // the build floor and the last-known-good time — the persisted floor, the
 // newest build time seen on this store. A clock behind it is

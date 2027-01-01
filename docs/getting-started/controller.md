@@ -274,9 +274,19 @@ matter.js's controller does for a fabric it keeps itself
 (`commissioner.FabricAuthority.DefaultFabric` with rotation): a new key
 pair and a new NOC from the same CA, under the same fabric id, node id and
 CASE Authenticated Tags, saved over the old record. The peers trust the
-new NOC as they trusted the old one. An authority rotates a fabric once;
+new NOC as they trusted the old one. When the new one cannot be made or
+stored, on a full disk for one, the controller says so at Warn
+(`matter.controller.fabric.noc_not_renewed`), goes on with the stored key
+and NOC and tries again at the next start. So a controller whose database is
+current starts on a disk that takes no write; one that has to create a fabric
+or to migrate its database does not. An authority rotates a fabric once;
 `FabricAuthority.CreateFabric` mints a new fabric and `OnFabricAdded`
 reports it.
+
+A host without a battery-backed clock may start the controller before it
+knows the time. Certificates are dated by the host's clock, or by the
+release's time and the newest one the database has seen when the clock is
+behind it. The start report then carries `clock-implausible`.
 
 A stored record wins over the configuration. A non-zero `FabricID` or
 `RootNodeID` that differs from the stored record is `ErrFabricMismatch`.

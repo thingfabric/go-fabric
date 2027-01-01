@@ -128,6 +128,14 @@ func (a *FabricAuthority) created(ctx context.Context, f *Fabric) {
 // the same key instead, so it verifies on CHIP-SDK nodes (issue 693,
 // BD-Matter-CertSerialIsDERIntegerContent); a rotated one gets a
 // canonical NOC by the rotation.
+//
+// The stored key and NOC are valid, so a new NOC that cannot be issued or
+// saved (a full disk, a signer that does not answer) is logged at Warn
+// (matter.controller.fabric.noc_not_renewed) and the stored fabric is
+// returned; the next call tries again. So is a label that cannot be saved
+// (matter.controller.fabric.label_save_failed): the fabric carries it, the
+// record does not. An end of ctx, [ErrNodeIDChanged] and a fabric that is to
+// be created stay errors.
 func (a *FabricAuthority) DefaultFabric(ctx context.Context, cfg FabricConfig, rotateNOC bool) (*Fabric, error) {
 	if cfg.Logger == nil {
 		cfg.Logger = a.log // the load's warnings go through the authority's logger
@@ -150,18 +158,32 @@ func (a *FabricAuthority) open(ctx context.Context, cfg FabricConfig, rotateNOC 
 	if err != nil || minted {
 		return f, minted, err
 	}
+	var renewed *Fabric
 	if rotateNOC && cfg.OperationalSigner == nil {
-		f, err = a.rotate(ctx, f, cfg.Rand)
+		renewed, err = a.rotate(ctx, f, cfg.Rand)
 	} else {
-		f, err = a.reissueNonCanonicalNOC(ctx, f, cfg.OperationalSigner)
+		renewed, err = a.reissueNonCanonicalNOC(ctx, f, cfg.OperationalSigner)
 	}
-	if err != nil {
+	switch {
+	case err == nil:
+		f = renewed
+	case ctx.Err() != nil || errors.Is(err, ErrNodeIDChanged):
 		return nil, false, err
+	default:
+		a.log.WarnContext(ctx, "matter.controller.fabric.noc_not_renewed", slog.Int("fabric_index", int(f.FabricIndex)),
+			slog.String("detail", "the controller goes on with its stored key and certificate, which are valid; the next start tries again"), slog.Any("err", err))
 	}
-	if cfg.Label != "" {
-		if err := f.setLabel(ctx, cfg.Label); err != nil {
-			return nil, false, err
-		}
+	if cfg.Label == "" {
+		return f, false, nil
+	}
+	err = f.setLabel(ctx, cfg.Label)
+	switch {
+	case err == nil:
+	case ctx.Err() != nil || errors.Is(err, ErrFabricMismatch):
+		return nil, false, err
+	default:
+		f.holdLabel(cfg.Label)
+		a.log.WarnContext(ctx, "matter.controller.fabric.label_save_failed", slog.String("label", cfg.Label), slog.Any("err", err))
 	}
 	return f, false, nil
 }

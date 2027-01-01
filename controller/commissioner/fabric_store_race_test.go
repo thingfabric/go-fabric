@@ -268,19 +268,21 @@ func (s *emptiedFabricStore) empty() {
 }
 
 // TestFailedSaveLeavesTheRecord: whatever is minted or renewed, a save that
-// fails returns no fabric and leaves what was stored.
+// fails leaves what was stored. A fabric that holds a key and a certificate is
+// returned with them; one without returns none.
 func TestFailedSaveLeavesTheRecord(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
 		prepare func(t *testing.T, st *countingFabricStore)
 		open    func(a *FabricAuthority, cfg FabricConfig) (*Fabric, error)
+		goesOn  bool
 	}{
 		"rotation": {nil, func(a *FabricAuthority, cfg FabricConfig) (*Fabric, error) {
 			return a.DefaultFabric(context.Background(), cfg, true)
-		}},
+		}, true},
 		"reissue": {func(t *testing.T, st *countingFabricStore) { t.Helper(); storeLegacyNOC(t, &st.MemoryStore) }, func(a *FabricAuthority, cfg FabricConfig) (*Fabric, error) {
 			return a.DefaultFabric(context.Background(), cfg, false)
-		}},
+		}, true},
 		"minted at load": {func(t *testing.T, st *countingFabricStore) {
 			t.Helper()
 			rec, _, _ := st.LoadFabric(context.Background())
@@ -290,7 +292,7 @@ func TestFailedSaveLeavesTheRecord(t *testing.T) {
 			}
 		}, func(a *FabricAuthority, cfg FabricConfig) (*Fabric, error) {
 			return NewFabric(context.Background(), a.CA(), cfg)
-		}},
+		}, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -303,8 +305,15 @@ func TestFailedSaveLeavesTheRecord(t *testing.T) {
 			st.fail = true
 			st.mu.Unlock()
 			f, err := tc.open(NewFabricAuthority(authority, nil), FabricConfig{Store: st})
-			if f != nil || !errors.Is(err, errSaveRefused) {
-				t.Errorf("fabric %v, %v; want none and the store's error", f != nil, err)
+			switch {
+			case !tc.goesOn:
+				if f != nil || !errors.Is(err, errSaveRefused) {
+					t.Errorf("fabric %v, %v; want none and the store's error", f != nil, err)
+				}
+			case err != nil:
+				t.Errorf("%v; want the stored fabric", err)
+			case !bytes.Equal(f.Identity.NOC, before.NOC):
+				t.Error("the fabric's certificate is not the stored one")
 			}
 			if after, _, _ := st.LoadFabric(context.Background()); !reflect.DeepEqual(after, before) {
 				t.Error("the stored record changed")

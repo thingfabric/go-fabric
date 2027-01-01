@@ -61,10 +61,13 @@ func (a authority) name() mattercert.DistinguishedName {
 
 // issueCert issues the certificate number id to the subject with the public
 // key pub, signed by a and valid from [NotBeforeYears] to [NotAfterYears]
-// around now. A CA's key signs certificates and revocation lists; a node's
+// around now, or around [Config.Floor] when the clock is behind it. A CA's key signs certificates and revocation lists; a node's
 // signs, and authenticates it as client and as server.
 func (c *CA) issueCert(a authority, id uint64, subject mattercert.DistinguishedName, pub []byte, isCA bool) ([]byte, error) {
 	now := c.cfg.Clock.Now()
+	if now.Before(c.cfg.Floor) {
+		now = c.cfg.Floor
+	}
 	notBefore, err := matterDate(now, NotBeforeYears)
 	if err != nil {
 		return nil, err

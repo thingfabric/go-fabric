@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"io"
 	"sync"
+	"time"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
@@ -205,6 +206,11 @@ type Config struct {
 	// Clock is the issuing instant of every certificate and the
 	// verifier's time; nil is [clock.System].
 	Clock clock.Clock
+	// Floor is a time that has passed, the release's for one: while Clock
+	// reads an earlier one, as on a host that has not set its clock yet, a
+	// certificate is issued as of Floor. A root dated by such a clock would
+	// stay, and its validity could be over in real time. Zero is none.
+	Floor time.Time
 	// IntermediateCA issues an ICAC that signs the NOCs (3-tier PKI). A
 	// stored CA must match it.
 	IntermediateCA bool
