@@ -1,0 +1,191 @@
+# Resilience audit profile
+
+What a resilience audit of this module starts from. It is the input of the
+owner's `resilience-audit` method, which several repositories share and which is
+kept outside this one. The page describes structure, promises and decisions.
+It never names an open finding.
+
+go-fabric is a library: it has no process and no installation of its own.
+"State" is what it asks the host to keep, "events" are what it promises the
+host to survive. Two roles keep state, each in a SQLite file: a **node**
+(`node.Config.Store`) and a **controller** (`controller.Config.DB`). What is
+stored where is in the [persistence guide](../../docs/guides/persistence.md),
+what a daemon minds in [operations](../../docs/guides/operations.md); neither is
+repeated here. "Not stated" means that neither the documentation nor the code
+answers the question.
+
+## What a user would lose
+
+1. **The controller's CA and fabric.** Without the root key no node accepts the
+   controller any more: every device is reset and paired again.
+2. **The node's fabrics, keys and access control lists.** Every ecosystem has to
+   pair the bridge again.
+3. **Endpoint numbers and UniqueIDs.** The bridge stays paired, but the
+   ecosystems see other devices: rooms, names, automations and history go.
+4. **The registry of paired nodes** (commissioning records, ICD keys, kept
+   onboarding codes). A sleeping device that lost its registration is not heard.
+5. **Door lock users, credentials and schedules; Wi-Fi networks; group keys.**
+6. **Settings a controller wrote:** labels, scenes, bindings, presets,
+   nonvolatile attributes.
+7. **Counters that must not go backwards:** group data counter, event numbers,
+   ICDCounter, the CA's certificate counter. Nobody sees the loss at once;
+   messages or events are dropped as repeated.
+
+## State
+
+| State | Where it is kept | Written when | Can it be recreated | Version mark | Code |
+| --- | --- | --- | --- | --- | --- |
+| Fabrics, identities, ACL, group keys and tables | node file, `matter_*` tables | with the command that changes it; a fabric row carries its commit state (`pending`) | no | `store.schema_version` in `matter_metadata` (`store.SchemaVersion`, 13) | `store/fabric.go`, `store/identity.go`, `store/acl.go`, `store/groupkeys.go` |
+| Rollbacks whose hooks are still owed | `matter_owed_fabric_events` | in the rollback's own write | no | as above | `RollbackFabric`, `AckOwedFabricEvent` in `store/` |
+| Endpoint numbers and their high-water mark | `matter_endpoints`, `matter_endpoint_allocation` | when an endpoint is first assembled | no | none of its own | `endpoint/sqlitestore/`, `endpoint/allocate.go` |
+| Settings: labels, scenes, bindings, nonvolatile attributes, UniqueID, ConfigurationVersions, Wi-Fi networks | `matter_settings` | a controller's write before it is answered, any other change after the server took it | no, UniqueID partly (derived again from the configuration) | as the first row | `store/settings.go`, `node/persist.go`, `node/nonvolatile.go` |
+| Forgets that are not finished | setting `aggregator.forget_pending` | before the erase | no | as above | `node/reserve.go` |
+| Door lock records, presets, suggestions | tables and settings per endpoint key | with the command | no | as above | `store/doorlock.go`, `store/thermostat_presets.go`, `store/thermostat_suggestions.go` |
+| ICD registrations and ICDCounter | `matter_icd_registrations`, `matter_metadata` | with the command; the counter as it advances | by the controllers, later | as above | `store/icd.go` |
+| Group data counter, event numbers | `matter_metadata`, a mark ahead of the value in use | before a number past the mark is used | no | as above | `groups/counter.go`, `im/eventlog.go` |
+| Resumption records, subscriptions | `matter_resumption`, `matter_server_subscriptions` | per handshake, per subscription | yes, by a full CASE and a new subscription | as above | `store/resumption.go`, `store/server_subscriptions.go` |
+| CA and fabric of a controller | settings `controller.ca`, `controller.ca.fabric`; the root key outside the file with `controller.Config.CAKey` | at creation; the certificate counter with every NOC | no | as the first row | `controller/ca/persist.go`, `controller/ca/keyfile/` |
+| Registry of a controller: values, DataVersions, each node's own entries | `matter_client_*` tables | as reports arrive; entries with the change | values by reading the node again; entries not | four migration steps, found by the shape of the tables and, for v4, a mark | `controller/client/sqlstore/` |
+| Update consents and available updates, diagnostic reports | settings `controller.ota.*`, `*.diagreport.*` | with the change | consents by asking again | as the first row | `controller/internal/updates/`, `internal/diagrecord/` |
+| Ledger trust store, revocation lists | a file or setting the host names, `dcl.CRLStore` | after an update | yes, from the ledger | not stated | `dcl/store.go`, `controller/dcl/` |
+| OTA images | the host's `softwareupdate` blobs, `bdx.FileSink` | after the download is checked | yes | not stated | `controller/softwareupdate/`, `bdx/sink.go` |
+
+A host's own backend behind `store.Port` has to give the guarantees of the
+persistence guide; `store/storetest` and `endpoint/endpointtest` check them.
+`store/memstore` loses everything by design.
+
+## Supported upgrades
+
+| From | To | Way back | Where it is promised |
+| --- | --- | --- | --- |
+| Every release since v0.1.0 (a controller's file since v0.4.0, the first with a registry) | this release; versions may be skipped, since `Apply` runs every step that is due | none without a copy made before | decided by the owner on 2027-01-01; the step itself: operations, "Upgrading", and persistence, "Schema changes" |
+| A node or controller file of a newer release | v0.40.0 and later | refused with `store.ErrSchemaNewer`, nothing written | `BD-Matter-StoreSchemaStamp` in [`by_design.md`](../parity/by_design.md) |
+| The same | before v0.40.0 | no check: these releases do not read the mark | not stated |
+| A host with its own migration tool | `Migrations()`, then once `store.Upgrade` | `Down` of each step; v3's is lossy | persistence, "Schema changes" |
+
+The API has no compatibility promise before `v1.0.0` ([README](../../README.md),
+"API stability"); the stored state has no such exception written down. The
+releases that moved a schema:
+
+| Schema | Steps and the first release that has them |
+| --- | --- |
+| `store` | v1 v0.1.0, v2 and v3 v0.2.0, v4 v0.3.0, v5 v0.8.3, v6 v0.8.4, v7 v0.12.0, v8 to v11 v0.23.0, v12 v0.24.0, v13 v0.46.0 |
+| `controller/client/sqlstore` | v1 v0.4.0, v2 and v3 v0.23.0, v4 v0.37.0 |
+| `endpoint/sqlitestore` | v1 v0.1.0 |
+
+The files in the field come from the consumers: openccu-loom since go-fabric
+v0.1.0, go-ha2fabric and go-fabric-server since v0.11.0 (the `go.mod` of their
+release tags).
+
+## Dependencies
+
+| Needs | If it is gone at start | If it goes while running | Code |
+| --- | --- | --- | --- |
+| The database file | `New` fails; the startup report names the cause (locked, newer, damaged, not writable) | a controller's change is answered FAILURE and not applied; other changes are logged and written at the next change or at the stop | `store/sqlite.go`, `node/nonvolatile.go` |
+| The sealing key | `New` fails; a wrong key is never an empty store | not applicable | `store/seal.go` |
+| A network interface | a node starts without one and joins it when it appears; a controller refuses an unknown named interface | followed by the interface check | `mdns/`, `client/discovery/` |
+| The UDP port | `Start` fails and can be called again | the health probe reports it | `bridge/bridge_lifecycle.go`, `node/health.go` |
+| A controller (seen from a node) | its subscriptions are established again under their old ids | the subscription ends after failed reports; the node announces itself again | `bridge/`, ADR 0008 |
+| A node (seen from a controller) | the registry serves the stored image; the subscription is tried again, 15 s doubling to 1 h, with jitter | the same | `client/interaction/sustained.go`, `client/peer/timing.go` |
+| Wi-Fi through `contract.WiFiDriver` | tried again after 5 s, doubling to 5 min | left to wpa_supplicant; after its restart the host builds a new driver | `cluster/core/network_commissioning_wifi.go`, `wifi/wpasupplicant/` |
+| BLE: BlueZ, ESPHome proxies | BlueZ: not stated; a proxy: as while running | a proxy is connected again after 1 s, doubling to 1 min; BlueZ: not stated | `ble/bluez/`, `ble/esphome/`, `controller/ble/` |
+| Compliance Ledger, CRL servers | the stored trust store, then the snapshot in the module | the next update, daily by default | `controller/dcl/` |
+| Border router | no diagnostics | the next request | `thread/otbr/`, `thread/netdiag/` |
+| The host's ports and callbacks | a required port that is missing is refused (`ErrPortMissing`) | a panic is contained; a callback that does not return holds what waits for it | `bridge/`, concurrency guide |
+
+## Promises
+
+| Event | What the documentation promises | Where |
+| --- | --- | --- |
+| Restart | fabrics, keys, ACL, endpoint numbers, UniqueID, nonvolatile values, resumption and subscriptions survive | persistence, "What survives a restart" |
+| Crash during a commissioning | the next start rolls the uncommitted fabric or update back and delivers its hooks at least once | persistence, `FabricRecord.Pending` |
+| Crash during `Aggregator.Forget` | the next `New` finishes it | persistence, `aggregator.forget_pending` |
+| Crash between a server's change and its store write | the value before the change is served | persistence, `nonvolatile.` keys |
+| A store that refuses a write | FAILURE, nothing applied | persistence, "Store errors" |
+| A multi-row write | whole or not at all, per method of the port; none across methods | persistence, "The persistence port" |
+| A second process on the file | refused, with the holder's process id | `store.OpenSQLite` |
+| Update | `Apply` at every boot brings the file to this release | operations, "Upgrading" |
+| Downgrade | only from a copy made before the update | operations, "Upgrading" |
+| Backup of a running node or controller | one consistent copy, written atomically | persistence, "Hot backup" |
+| Restore | the same node; the group key sets are to be rotated | persistence, "Backup" |
+| Factory reset | everything erased and scrubbed; can be called again when it was cut short | operations, "Factory reset" |
+| Stop | ends within its context; `Node.Run` allows 5 s; what was cut short is reported and a second `Stop` finishes | concurrency, "Contexts and shutdown" |
+| Start that fails | can be tried again, or goes on degraded with `ErrStartIncomplete` | the same |
+| Power cut | what a peer was told had succeeded is there afterwards, and the file can be read | decided by the owner on 2027-01-01 |
+| Full disk, and its end | the same; once there is space again the service goes on without a restart | decided by the owner on 2027-01-01 |
+| Months of running | not stated; single bounds are in [limits](../../docs/guides/limits.md) | |
+
+## Growth
+
+| What grows with time or use | Limit | Code |
+| --- | --- | --- |
+| Whatever a peer can fill | the limits page | [`limits.md`](../../docs/guides/limits.md) |
+| Event log of a node, in memory | 2,200 events | `im/eventlog.go` |
+| Diagnostic reports in the store | 20 per kind, 2 MiB each | `internal/diagrecord/`, `diagreport/` |
+| Resumption records | 16 per fabric as responder, 1024 as initiator | `store/resumption.go` |
+| Subscriptions in the store | the subscription quota per fabric | `store/server_subscriptions.go` |
+| Endpoint numbers | 2 to 65534; then the pass starts over at the numbers no record holds | `endpoint/allocate.go` |
+| Settings and reservations of devices that are gone | kept until `Aggregator.Forget`, which is the host's call | `node/reserve.go` |
+| A controller's image of one node | 32 MiB | `controller/client/image_bounds.go` |
+| Nodes in a registry | not stated | `controller/client/registry.go` |
+| Revocation lists of issuers nobody asks about | 180 days | `controller/dcl/crlrecords.go` |
+| OTA images | 1 GiB in all | `controller/softwareupdate/images.go` |
+| The database file itself | not stated; scrubbed by erase and sealing only | `store/erase.go` |
+
+## Checks that already run
+
+| Check | Covers | Does not cover |
+| --- | --- | --- |
+| `TestApplyUpgradesEveryStep`, `TestMigrationsMatchApply`, `TestMigrationV…` in `store/`; their counterparts in the two other stores | every step leads to today's schema; rows of the changed tables stay | files a released version wrote: the old databases are built by today's migration steps and filled by the tests |
+| `TestStoredRecordLoadsUnchanged` in `controller/ca` | the CA record of go-fabric 0.45 | the records of other releases |
+| `TestUpgradeOfOneDatabaseTwiceAtOnce` (`store`, `sqlstore`) | two upgrades at once | an upgrade that is killed |
+| `TestApplyStampsAndRefusesANewerSchema` | the refusal of a newer file | a registry alone, without the tables of `store` |
+| `store/snapshot_test.go`, `node/snapshot_test.go`, `controller/snapshot_test.go` | a copy under write load, its atomicity, sealing | use of a restored copy over the wire |
+| `node/pending_fabric_restart_test.go`, `node/forget_crash_test.go` | a crash at named writes, by a store that stops writing | the end of a real process; a full disk |
+| `store/storetest`, `endpoint/endpointtest` | the guarantees of a backend | faults of the file below it |
+| `fabrictest`: restart, silent restart, factory reset | both roles on an in-memory network under a fake clock | real interfaces; more than one restart in a row |
+| `subscription-restart` of the chip-tool suite, the matter.js controller | subscriptions after a restart, against foreign controllers | upgrades |
+| `make race`, `make stress-flakes` at night | data races, timing defects that came back | leaks in general: only code under a `testing/synctest` bubble is held to end its goroutines, and one test in `thread/netdiag` counts them |
+
+No check runs a node or a controller for hours or counts what stays behind.
+
+## Accepted by decision
+
+The entries (`BD-…`) are in [`by_design.md`](../parity/by_design.md), whose other
+entries count as well.
+
+| Limit | Where it is recorded |
+| --- | --- |
+| No way back from an update without a copy | operations, "Upgrading"; BD-Matter-StoreSchemaStamp |
+| A restored database may repeat group counters; the host rotates the key sets | persistence, "Backup" |
+| A change that is not a controller's write is stored after the server took it | BD-Matter-NonVolatileWrite-StoredBeforeApplied |
+| A node that fails to load is left out of the registry until the next start; its data stays | BD-Matter-ClientRegistry-RestoreSkipsFailedNode |
+| A stored CA that is not valid is refused and never replaced | BD-Matter-Controller-StoredCANeverReplaced |
+| The store's lock is the kernel's and is shared within one process | BD-Matter-StoreInstanceLock |
+| Stored subscriptions are bounded per fabric | BD-Matter-PersistedSubscriptionsBounded |
+| A resumption store that cannot answer leads to a full CASE | BD-Matter-ResumptionLookupError |
+| Camera settings and chimes are the host's to keep | BD-Matter-CameraPersistenceIsTheHosts |
+| A time-zone transition takes effect before it is stored | BD-chip-TimeSync-StateBeforePersist |
+| An uncommissioned node's own window closes after 48 h and stays closed until the host opens it | `Node.Start` |
+| A node that was stopped does not start again; the host builds a new one | getting started, "Stopping" |
+
+## Slices
+
+In this order. The topic letters are those of the method's catalogue: A upgrade,
+B backup and restore, C interrupted and refused writes, D start and stop, E lost
+dependencies, F long runs, G locks and callbacks, H load, I notice and repair, J
+delivery, K Matter. J has no slice: a library is not delivered as a program.
+
+| # | Slice (event, process) | Files | Catalogue topics | Last audit |
+| --- | --- | --- | --- | --- |
+| 1 | Upgrade of a node | `store/` (schema, migrations, seal steps), `endpoint/sqlitestore/`, `node/persist.go`, `node/surface_stability.go`, `openStores` in `node/` | A, I, K | |
+| 2 | Upgrade of a controller | `controller/client/sqlstore/`, `controller/ca/`, `controller/open.go`, `controller/reseal.go`, `dcl/store.go`, `controller/dcl/crlrecords.go`, `controller/internal/updates/` | A, I, K | |
+| 3 | A write of a node is interrupted or refused | `store/`, `endpoint/`, `node/nonvolatile.go`, `node/reserve.go`, `node/fabric_state.go`, the persisting servers in `cluster/` | C, I, K | |
+| 4 | A write of a controller is interrupted or refused, commissioning included | `controller/commissioner/`, `controller/ca/`, `controller/client/`, `controller/groups.go`, `controller/softwareupdate/`, `bdx/sink.go`, `internal/dclfetch/` | C, I, K | |
+| 5 | Backup, restore, factory reset | `store/snapshot.go`, `store/erase.go`, `node/snapshot.go`, `node/factory_reset.go`, `controller/snapshot.go`, `controller/erase.go`, `groups/counter.go` | B, C, K | |
+| 6 | Start and stop, also half of one | `node/node.go`, `bridge/bridge_lifecycle.go`, `controller/controller.go`, `store/lock*.go` | D, I | |
+| 7 | A node restarts or its network goes: sessions, subscriptions, commissioning | `bridge/`, `im/subscription/`, `im/eventlog.go`, `secure/operational/`, `icd/`, `mdns/` | E, F, K | |
+| 8 | A controller restarts or its nodes go | `controller/client/`, `client/`, `controller/internal/nodecycle/` | E, H, K | |
+| 9 | An outside service goes: ledger, border router, BlueZ, wpa_supplicant, ESPHome | `controller/dcl/`, `thread/`, `controller/ble/`, `ble/`, `wifi/`, `cluster/core/network_commissioning_wifi.go` | E, I | |
+| 10 | Months of running: leaks, tables, clock changes, certificates that expire | every goroutine of the concurrency guide, `clock/`, `controller/`, `bridge/`, `store/` (file size) | F, H | |
+| 11 | A host callback that waits, calls back or panics | `node/observers.go`, `bridge/`, `controller/client/observers.go`, `cluster/specserver/`, `internal/changetx/` | G, H | |
