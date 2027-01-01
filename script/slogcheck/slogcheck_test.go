@@ -63,6 +63,8 @@ var exceptions = map[string]exception{
 	"cluster/core/operational_credentials.go: WithInvokeSession":   {1, "an exported context helper without a component; it logs a dropped non-pointer key, a programming error of the caller"},
 	"cluster/energy/heldtimer.go: logger":                          {1, "a panic a timer contained is logged; a server has no configuration to hold a logger (as specserver's request checks)"},
 	"cluster/specserver/request_check.go: logger":                  {1, "the package's request checks run on a generated definition, which carries no configuration to hold a logger"},
+	"controller/client/sqlstore/schema.go: moveOlderNodes":         {1, "Apply takes a context and a database, and no configuration to hold a logger; what an upgrade moved is logged where it is known"},
+	"store/schema.go: deleteOrphans":                               {1, "Apply takes a context and a database, and no configuration to hold a logger; what an upgrade deleted is logged where it is known"},
 	"tlv/encode.go: (package)":                                     {1, "tlv's package-level Logger hook: its initial value, which logger() compares to resolve slog.Default() per call"},
 	"tlv/encode.go: logger":                                        {1, "tlv's package-level Logger hook (no component to inject into): the process default while the hook is unset"},
 }

@@ -445,7 +445,7 @@ func deleteOrphans(ctx context.Context, conn *sql.Conn) error {
 		if n, err := res.RowsAffected(); err != nil {
 			return err
 		} else if n > 0 {
-			logger.WarnContext(ctx, "matter.store.orphans.deleted", slog.String("table", table), slog.Int64("rows", n),
+			logger.WarnContext(ctx, "matter.store.orphans.deleted", slog.String("table", table), slog.Int64("count", n),
 				slog.String("detail", "rows of a fabric the database no longer holds"))
 		}
 	}

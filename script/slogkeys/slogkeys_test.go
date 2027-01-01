@@ -174,6 +174,13 @@ var areaKeys = []string{
 	// bridge: how many lines of a per-datagram warning went to Debug since
 	// its last Warn (internal/loglimit).
 	"suppressed_since_last",
+	// store: the table of the database an upgrade deleted rows from.
+	"table",
+	// controller: the nodes a database without a fabric holds.
+	"stored_nodes",
+	// cluster/tls: the TLSEndpointID of a provisioned endpoint, which is no
+	// endpoint number.
+	"tls_endpoint_id",
 }
 
 // skippedTop are the top-level directories the guard does not judge.

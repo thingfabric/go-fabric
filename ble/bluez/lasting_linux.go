@@ -162,7 +162,7 @@ func (b *lastingBus) reconnect() bus {
 			}
 			_ = cur.Close()
 		}
-		b.log.Debug("bluez: connecting to the system bus failed", slog.Any("err", err), slog.Duration("pause", pause))
+		b.log.Debug("bluez: connecting to the system bus failed", slog.Any("err", err), slog.Duration("retry_in", pause))
 	}
 }
 
@@ -230,7 +230,7 @@ func (b *lastingBus) find(ctx context.Context, cur bus, found chan<- *dbus.Signa
 		if busLost(err) || ctx.Err() != nil {
 			return
 		}
-		b.log.Debug("bluez: BlueZ does not answer yet", slog.Any("err", err), slog.Duration("pause", pause))
+		b.log.Debug("bluez: BlueZ does not answer yet", slog.Any("err", err), slog.Duration("retry_in", pause))
 		t := time.NewTimer(pause)
 		select {
 		case <-t.C:

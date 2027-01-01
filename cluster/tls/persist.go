@@ -122,7 +122,7 @@ func (m *ClientManagement) forgetCounts(ctx context.Context) {
 		e := &m.rec.Endpoints[i]
 		if e.Count > 0 && len(e.Holders) == 0 {
 			logger.WarnContext(ctx, "matter.tls.endpoint.references.unknown", slog.String("key", m.key),
-				slog.Uint64("endpoint_id", uint64(e.EndpointID)), slog.Uint64("fabric_index", uint64(e.Fabric)), slog.Uint64("count", uint64(e.Count)),
+				slog.Uint64("tls_endpoint_id", uint64(e.EndpointID)), slog.Uint64("fabric_index", uint64(e.Fabric)), slog.Uint64("count", uint64(e.Count)),
 				slog.String("detail", "an earlier release saved the endpoint as in use without saying by whom; it counts as unused until it is taken again"))
 		}
 		e.Count = 0

@@ -144,7 +144,7 @@ func (c *multicastQueryConn) reopen() {
 	}
 	fresh, err := c.open(netiface.Select(c.names, listMulticastInterfaces()))
 	if err != nil {
-		c.log.Warn("mdns.querier.reopen_failed", slog.Any("stopped", why), slog.Any("err", err))
+		c.log.Warn("mdns.querier.reopen_failed", slog.Any("cause", why), slog.Any("err", err))
 		return
 	}
 	c.mu.Lock()
@@ -158,7 +158,7 @@ func (c *multicastQueryConn) reopen() {
 		return
 	}
 	_ = old.close()
-	c.log.Info("mdns.querier.reopened", slog.Any("stopped", why))
+	c.log.Info("mdns.querier.reopened", slog.Any("cause", why))
 }
 
 // receive takes a message; one of a connection held to named interfaces only

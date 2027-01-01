@@ -164,7 +164,7 @@ func runDueSteps(ctx context.Context, db *sql.DB) error {
 				return fmt.Errorf("%s: %w", due, err)
 			}
 		}
-		return errors.New("the steps do not end")
+		return errors.New("sqlstore: the steps of the upgrade do not end")
 	})
 }
 

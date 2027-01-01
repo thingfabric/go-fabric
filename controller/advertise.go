@@ -170,7 +170,7 @@ func (a *announced) attempted(ctx context.Context, r *announcement, err error) (
 	if before != nil && before.Error() == err.Error() {
 		level = slog.LevelDebug // said already
 	}
-	a.log.Log(ctx, level, "matter.mdns.publish", append(record, slog.Any("err", err), slog.Duration("again_in", r.wait))...)
+	a.log.Log(ctx, level, "matter.mdns.publish", append(record, slog.Any("err", err), slog.Duration("retry_in", r.wait))...)
 	r.retry = a.clock.AfterFunc(r.wait, func() { a.attempt(a.life, r) })
 	return false
 }

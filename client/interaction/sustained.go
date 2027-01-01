@@ -617,7 +617,7 @@ func (r *sustainRun) awaitWake(ctx context.Context, w *icd.PeerWakefulness, next
 		case <-next:
 			awake, next = w.AwakeSignal()
 		case <-missed.C():
-			r.c.log.InfoContext(ctx, "matter.controller.interaction.sustain_check_in_missed", r.nodeID(), slog.Duration("waited", within))
+			r.c.log.InfoContext(ctx, "matter.controller.interaction.sustain_check_in_missed", r.nodeID(), slog.Duration("within", within))
 			return
 		case <-ctx.Done():
 			return

@@ -45,6 +45,7 @@ var skippedTop = map[string]bool{"examples": true, "script": true, "notes": true
 // names the mechanism.
 var exceptions = map[string]string{
 	"binding.Manager":                      "waits for the worker, the Connect calls and the releases on wg (binding/manager.go); the Connects end on the life Close cancels, the releases run p.Disconnect; a blocking OnEstablished/OnRemoved handler is the host's (documented: not to be called from a handler)",
+	"ble/bluez.lastingBus":                 "ends the life and closes the connection (ble/bluez/lasting_linux.go); run, which follows the connections, ends by the life and then closes the signal channel, and the radios, whose bus this is, wait in their Close for the dispatcher that reads it. A query for the adapter under way on a new connection is cancelled and not waited for",
 	"ble/bluez.peripheral":                 "waits for the dispatcher (<-p.dispatched, ble/bluez/peripheral_linux.go) and every readvertise/followAdapter (p.readvertising.Wait); its bus calls run under peripheralTimeout; Close() error is the io.Closer a host asserts on the returned contract.GATTPeripheral",
 	"ble/esphome.Central":                  "cancels the life and waits for the discovery loop and every proxy run on wg (ble/esphome/central.go)",
 	"ble/esphome/esphometest.Proxy":        "test double: closes the listener and the clients and waits for accept, serve, advertise and the slot watchers on wg (ble/esphome/esphometest/esphometest.go)",
