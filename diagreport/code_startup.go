@@ -12,6 +12,7 @@ package diagreport
 const (
 	CodeStoreLocked                Code = "store-locked"
 	CodeStoreSchemaNewer           Code = "store-schema-newer"
+	CodeStoreMissing               Code = "store-missing"
 	CodeStoreCorrupt               Code = "store-corrupt"
 	CodeStoreForeignKeysOff        Code = "store-foreign-keys-off"
 	CodeStoreSealKeyMissing        Code = "store-seal-key-missing"
@@ -57,6 +58,7 @@ var (
 	hintSecondInstance  = StepHint{"second-instance", "Stop the other process that has the database open (a second instance of this software, a backup, an sqlite3 shell), then start again."}
 	hintNewerRelease    = StepHint{"newer-release", "This database was written by a newer release: run that release again, or restore the snapshot taken before the update. Do not delete the database."}
 	hintRestoreSnapshot = StepHint{"restore-snapshot", "Restore the database from a snapshot (store.Restore); by hand, first delete the database's -wal, -shm and -journal files, which would damage the copy. Without a snapshot the fabrics are lost and every ecosystem must pair the device again."}
+	hintStoreMissing    = StepHint{"store-missing", "Check the database path and that its volume is mounted: the file is missing, empty, or was never used. Only for a first start, allow a new database in the host's settings."}
 	hintForeignKeys     = StepHint{"foreign-keys", "Open the database handle with foreign_keys(1) on every connection (store.OpenSQLite does)."}
 	hintSealKey         = StepHint{"seal-key", "Supply the key the database was sealed with; without it the credentials in it cannot be read."}
 	hintStorePath       = StepHint{"store-path", "Check the database path: that the directory exists, is writable by this process, and that the disk is neither full nor read-only."}
@@ -87,6 +89,10 @@ var startupCatalogue = map[Code]entry{
 	CodeStoreSchemaNewer: {
 		responsibility: ResponsibilityUser, shared: ResponsibilityHost,
 		summary: "The database was written by a newer release than this one.", steps: []StepHint{hintNewerRelease},
+	},
+	CodeStoreMissing: {
+		responsibility: ResponsibilityUser, shared: ResponsibilityHost,
+		summary: "The database is missing or empty, and this software was told that it exists.", steps: []StepHint{hintStoreMissing, hintRestoreSnapshot},
 	},
 	CodeStoreCorrupt: {
 		responsibility: ResponsibilityEnvironment,
@@ -211,7 +217,7 @@ var startupCatalogue = map[Code]entry{
 // multicast, DNS-SD, fabrics) — the shared ones included.
 func StartupCodes() []Code {
 	return []Code{
-		CodeStoreLocked, CodeStoreSchemaNewer, CodeStoreCorrupt, CodeStoreForeignKeysOff, CodeStoreSealKeyMissing,
+		CodeStoreLocked, CodeStoreSchemaNewer, CodeStoreMissing, CodeStoreCorrupt, CodeStoreForeignKeysOff, CodeStoreSealKeyMissing,
 		CodeStoreSealKeyMismatch, CodeStoreOpenFailed, CodeStoreMigrationFailed, CodePortInUse,
 		CodeListenAddressUnavailable, CodePortBindDenied, CodeHostWiringIncomplete, CodeAttestationFilesInvalid,
 		CodeAttestationProductMismatch, CodeStartFailed, CodeHostNoIPv6, CodeHostNoMulticastInterface,

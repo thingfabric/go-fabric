@@ -97,6 +97,8 @@ type Node struct {
 	// store is Config.Store resolved; openStores fills its DB, Credentials
 	// and Endpoints.
 	store storeSpec
+	// storeNew: the database held no store of an earlier start.
+	storeNew bool
 	// ownedDB is the handle opened for a StorePath, closed (and
 	// cleared) by Stop; nil for a host's own. keepOwnedDB keeps it open
 	// across the stop a FactoryReset makes, which erases it afterwards.
@@ -725,7 +727,7 @@ func hostAdvertiser(m MDNS) Advertiser {
 // with their schemas applied (persist.go:95-110).
 func (n *Node) openStores(ctx context.Context) error {
 	if path := n.store.Path; path != "" {
-		db, err := openStorePath(path)
+		db, err := openStorePath(path, n.store.MustExist)
 		if err != nil {
 			return err
 		}
@@ -735,8 +737,20 @@ func (n *Node) openStores(ctx context.Context) error {
 	sc := n.store
 	n.st = sc.Credentials
 	if sc.DB != nil {
+		found, err := store.Inspect(ctx, sc.DB)
+		if err != nil {
+			return fmt.Errorf("node: %w", err)
+		}
+		n.storeNew = !found.Initialized
+		if n.storeNew && sc.MustExist {
+			return fmt.Errorf("node: %w: %q", store.ErrNoStore, found.Path)
+		}
 		if err := store.Apply(ctx, sc.DB); err != nil {
 			return fmt.Errorf("node: apply store schema: %w", err)
+		}
+		if n.storeNew {
+			n.logger.WarnContext(ctx, "matter.node.store.new", slog.String("path", found.Path),
+				slog.String("detail", "the database held no store: the node starts new, paired with no controller. Right for a first start; otherwise the database is missing, empty or at another path: stop, put it back and start again"))
 		}
 		if err := sqlitestore.Apply(ctx, sc.DB); err != nil {
 			return fmt.Errorf("node: apply endpoint schema: %w", err)

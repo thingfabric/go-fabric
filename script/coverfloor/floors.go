@@ -323,7 +323,7 @@ var floors = []packageFloor{
 		why:          "declaration-only seam: an interface and function variables store and controller/client/sqlstore install from their init, so the package holds no statement a test could execute",
 	},
 	{pkg: "thingfabric.dev/go-fabric/internal/sessionseam", min: 0, unmeasurable: true, why: "function variables only: secure/operational installs them, node and the module's test fixtures call them"},
-	{pkg: "thingfabric.dev/go-fabric/internal/storeseam", min: 0, unmeasurable: true, why: "one function variable: store installs it from its init, fabrictest calls it"},
+	{pkg: "thingfabric.dev/go-fabric/internal/storeseam", min: 0, unmeasurable: true, why: "function variables only: store installs them from its inits, fabrictest and node call them"},
 	{pkg: "thingfabric.dev/go-fabric/internal/interactionseam", min: 100, why: "the node's part in a subscription along with the context (WithNode, NodeOf), held by TestNodeOf; the rest are function variables without statements"},
 	{pkg: "thingfabric.dev/go-fabric/internal/subscriptionseam", min: 0, unmeasurable: true, why: "declaration-only seam: im/subscription installs the resolver from its init, the module's tests call it"},
 	{pkg: "thingfabric.dev/go-fabric/internal/controllerseam", min: 0, unmeasurable: true, why: "declaration-only test seam: the OTA script types and the hook package controller installs from its init"},

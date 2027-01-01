@@ -123,6 +123,17 @@ type Config struct {
 	// driver of its choice; New applies the schemas (store.Apply,
 	// sqlstore.Apply). The controller does not close it.
 	DB *sql.DB
+	// DBMustExist makes New refuse a DB that holds no store of an earlier
+	// start, with store.ErrNoStore and before it writes anything into it.
+	// Without it New creates a new certificate authority and fabric there,
+	// which no device paired before belongs to, and logs a warning
+	// (matter.controller.fabric.new), which a first start has too. A host
+	// that knows it ran before sets it, so that a file that was lost, a
+	// volume that is not mounted or a wrong path does not pass for a first
+	// start ([OpenDB] creates a missing file). A database [Controller.Erase]
+	// erased holds one. A host whose own tool creates the tables asks
+	// store.Inspect itself, before that tool runs.
+	DBMustExist bool
 	// Attestation is the trust store of the Product Attestation
 	// Authorities a node's attestation is checked against (required) —
 	// [Trust] of the mode the host names, attestation.TestStore() for
@@ -665,22 +676,7 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	if err := c.openAuthority(ctx, cfg, keep); err != nil {
 		return nil, err
 	}
-	fcfg := commissioner.FabricConfig{
-		VendorID: vendor, Label: cfg.Label, Store: keep, CATs: cfg.CATs, Logger: log,
-		FabricID:   cmp.Or(cfg.FabricID, datatype.FabricID(max(random(), 1))),
-		RootNodeID: cmp.Or(cfg.RootNodeID, datatype.NodeID(random()%0xFFFF_FFEF_FFFF_FFFF+1)),
-	}
-	if _, found, err := keep.LoadFabric(ctx); err != nil {
-		return nil, err
-	} else if found {
-		// The stored record decides; an id the host names must match it.
-		fcfg.FabricID, fcfg.RootNodeID = cfg.FabricID, cfg.RootNodeID
-	}
-	// The operational key is rotated on every start, as matter.js's
-	// controller does for the fabric it keeps itself (FabricAuthority
-	// defaultFabric, whose second argument is "rotate the NOC key",
-	// packages/matter.js/src/MatterController.ts:402-415 at 2fc8945be).
-	if c.fabric, err = commissioner.NewFabricAuthority(c.authority, log).DefaultFabric(ctx, fcfg, true); err != nil {
+	if err := c.openFabric(ctx, cfg, vendor, keep, rec); err != nil {
 		return nil, err
 	}
 	// The own fabric row before the socket opens and the CASE responder is
@@ -750,6 +746,13 @@ func (c *Controller) openState(ctx context.Context, cfg Config, log *slog.Logger
 	if err := sqlstore.CheckSchema(ctx, cfg.DB); err != nil {
 		return err
 	}
+	if cfg.DBMustExist {
+		if found, err := store.Inspect(ctx, cfg.DB); err != nil {
+			return fmt.Errorf("controller: %w", err)
+		} else if !found.Initialized {
+			return fmt.Errorf("controller: %w: %q", store.ErrNoStore, found.Path)
+		}
+	}
 	if err := store.Apply(ctx, cfg.DB); err != nil {
 		return err
 	}
@@ -761,6 +764,58 @@ func (c *Controller) openState(ctx context.Context, cfg Config, log *slog.Logger
 	}
 	c.reports = newReportKeeper(c.st, log)
 	return c.reports.Load(ctx)
+}
+
+// openFabric loads the controller's own fabric, its operational key rotated,
+// or makes it when keep holds none.
+func (c *Controller) openFabric(ctx context.Context, cfg Config, vendor datatype.VendorID, keep ca.SettingStore, rec *diagrecord.StartRecorder) error {
+	fcfg := commissioner.FabricConfig{
+		VendorID: vendor, Label: cfg.Label, Store: keep, CATs: cfg.CATs, Logger: c.log,
+		FabricID:   cmp.Or(cfg.FabricID, datatype.FabricID(max(random(), 1))),
+		RootNodeID: cmp.Or(cfg.RootNodeID, datatype.NodeID(random()%0xFFFF_FFEF_FFFF_FFFF+1)),
+	}
+	_, found, err := keep.LoadFabric(ctx)
+	if err != nil {
+		return err
+	}
+	if found {
+		// The stored record decides; an id the host names must match it.
+		fcfg.FabricID, fcfg.RootNodeID = cfg.FabricID, cfg.RootNodeID
+	}
+	// The operational key is rotated on every start, as matter.js's
+	// controller does for the fabric it keeps itself (FabricAuthority
+	// defaultFabric, whose second argument is "rotate the NOC key",
+	// packages/matter.js/src/MatterController.ts:402-415 at 2fc8945be).
+	if c.fabric, err = commissioner.NewFabricAuthority(c.authority, c.log).DefaultFabric(ctx, fcfg, true); err != nil {
+		return err
+	}
+	if found {
+		return nil
+	}
+	return c.warnNewFabric(ctx, rec)
+}
+
+// warnNewFabric says that New made a fabric because the database held none:
+// with devices paired before, they are not on it. The registry's nodes count
+// beside it tells a database that lost the fabric alone.
+func (c *Controller) warnNewFabric(ctx context.Context, rec *diagrecord.StartRecorder) error {
+	found, err := store.Inspect(ctx, c.db)
+	if err != nil {
+		return fmt.Errorf("controller: %w", err)
+	}
+	nodes, err := c.nodeStore.NodeIDs(ctx)
+	if err != nil {
+		return fmt.Errorf("controller: list the nodes: %w", err)
+	}
+	c.log.WarnContext(ctx, "matter.controller.fabric.new", slog.String("path", found.Path),
+		slog.Uint64("fabric_id", uint64(c.fabric.FabricID)), slog.Uint64("node_id", uint64(c.fabric.RootNodeID)), slog.Int("stored_nodes", len(nodes)),
+		slog.String("detail", "the database held no fabric: the controller made a new one, and no device paired before belongs to it. Right for a first start; otherwise the database is missing, empty or at another path: stop, put it back and start again, before any device is paired"))
+	rec.Body(func(b *diagreport.Startup) {
+		if b.Store != nil {
+			b.Store.New = true
+		}
+	})
+	return nil
 }
 
 // openRegistry builds the node registry over the commissioner and, with

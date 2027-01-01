@@ -301,6 +301,9 @@ func storeKinds(err error, add func(diagreport.ErrorKind)) {
 	case errors.Is(err, store.ErrSchemaNewer):
 		add(diagreport.KindStoreSchemaNewer)
 		return
+	case errors.Is(err, store.ErrNoStore):
+		add(diagreport.KindStoreMissing)
+		return
 	case errors.Is(err, store.ErrForeignKeysOff):
 		add(diagreport.KindStoreForeignKeysOff)
 		return

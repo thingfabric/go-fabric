@@ -416,6 +416,31 @@ ICD keys are sealed ([security](../security.md#sealing-at-rest)).
 
 *Source: `controller/ca/persist.go` (`SettingStore`, `DefaultSettingKey`), `controller/client/sqlstore/sqlstore.go` (`Store`, `New`), `controller/client/sqlstore/schema.sql` (`matter_client_values`, `matter_client_versions`, `matter_client_entries`, `matter_client_metadata`), `controller/client/entries.go` (the entries), `examples/reference-controller/cli/stack.go` (`dclTrustKey`, `selfKey`, `groupKeyPref`), `examples/reference-controller/README.md` (The database), `node/client.go` (`NewStoreResumption`).*
 
+## A missing database
+
+`node.New` and `controller.New` set up whatever database they are given. One
+that is missing or empty therefore starts a new installation: no fabric, new
+endpoint numbers, and on a controller a new certificate authority, which no
+device paired before belongs to. Both log that at Warn
+(`matter.node.store.new`, `matter.controller.fabric.new`), and the start
+report carries it (`store.new`). A first start logs it too; on an
+installation that ran before, stop, and put the database back before
+anything is paired.
+
+A host that knows it ran before asks for the database it had:
+
+```go
+cfg.Store = node.StorePath{Path: path, MustExist: ranBefore} // node.Config
+cfg.DB, cfg.DBMustExist = db, ranBefore                      // controller.Config
+```
+
+`New` then fails with `store.ErrNoStore` (diagnosis
+[`store-missing`](troubleshooting.md#store-missing)) and sets nothing up. A
+store that was reset or erased counts as one that exists. Keep the sign
+that it ran outside the database, or the two are lost together. A host whose
+own migration tool creates the tables asks `store.Inspect` before the tool
+runs, as afterwards the tables are there either way.
+
 ## Schema changes
 
 Each schema ships three ways:

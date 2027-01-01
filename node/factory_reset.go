@@ -113,7 +113,7 @@ func (n *Node) FactoryReset(ctx context.Context) error {
 func (n *Node) eraseStores(ctx context.Context) error {
 	st, endpoints, db := n.st, n.store.Endpoints, n.store.DB
 	if n.ownedDB == nil && n.store.Path != "" && (n.builtCredentials || n.builtEndpoints) {
-		reopened, err := openStorePath(n.store.Path)
+		reopened, err := openStorePath(n.store.Path, false)
 		if err != nil {
 			return fmt.Errorf("node: factory reset: %w", err)
 		}

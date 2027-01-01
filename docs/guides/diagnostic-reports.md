@@ -595,7 +595,10 @@ its steps and its log capture. `Node.DiagnoseStartup(ctx)` and
   degraded it as well.
 - The store: its path (typed, from the configuration), the schema version
   this release writes and, when the open was refused, the process id that
-  holds the instance lock.
+  holds the instance lock. `new` says that the start found no identity of an
+  earlier one (a node's database held no store, a controller's no fabric)
+  and made a new one: right for a first start, the sign of a lost database on
+  an installation that ran before.
 - The socket: the configured and the bound address, the network
   (`udp` or `udp4`) and, on Linux, the host's `bindv6only` default.
 - The node's mDNS responder: each interface's IPv4 and IPv6 multicast
@@ -651,6 +654,7 @@ behind the floor is the finding `clock-implausible`.
 | --- | --- |
 | `store-locked` | another process holds the database's instance lock; likely, when SQLite only reports the database busy |
 | `store-schema-newer` | a newer release wrote the database; this release refuses it rather than downgrade it |
+| `store-missing` | the host said that the database exists (`MustExist`, `DBMustExist`), and it is missing, empty or was never used |
 | `store-corrupt`, `store-open-failed`, `store-migration-failed` | the file is not a database, cannot be opened or written, or did not migrate |
 | `store-foreign-keys-off`, `store-seal-key-missing`, `store-seal-key-mismatch` | a host-supplied handle without foreign keys; sealed rows without a sealer, or with another key |
 | `port-in-use`, `listen-address-unavailable`, `port-bind-denied` | the operational socket could not be bound |

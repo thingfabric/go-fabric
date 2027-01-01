@@ -97,7 +97,7 @@ func startEnvironment(cfg *Config) diagreport.Environment {
 func (n *Node) storeStep(rec *diagrecord.StartRecorder, begun time.Time, err error) {
 	rec.Step(diagreport.StepStore, begun, err)
 	rec.Body(func(b *diagreport.Startup) {
-		b.Store = &diagreport.StartStore{Path: n.store.Path, SchemaVersion: store.SchemaVersion}
+		b.Store = &diagreport.StartStore{Path: n.store.Path, SchemaVersion: store.SchemaVersion, New: n.storeNew && err == nil}
 		var le *store.LockError
 		if errors.As(err, &le) {
 			b.Store.LockedBy = le.PID
