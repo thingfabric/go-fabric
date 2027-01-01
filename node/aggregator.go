@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bridge"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/internal/deviceseam"
@@ -1799,13 +1800,15 @@ func (closeBudgetKey) ModuleRequestKey() {}
 type closeBudget struct {
 	end   context.CancelFunc
 	limit time.Duration
-	timer atomic.Pointer[time.Timer]
+	timer atomic.Pointer[clock.Timer]
 }
 
 // topologyAssembled starts the closeBudget of ctx, if it has one.
 func topologyAssembled(ctx context.Context) {
 	if b, ok := ctx.Value(closeBudgetKey{}).(*closeBudget); ok {
-		b.timer.Store(time.AfterFunc(b.limit, b.end))
+		// Real time: what is waited for is a host's code, whatever its clock says.
+		t := clock.System{}.AfterFunc(b.limit, b.end)
+		b.timer.Store(&t)
 	}
 }
 
@@ -1815,7 +1818,7 @@ func (a *Aggregator) withCloseBudget(ctx context.Context) (budgeted context.Cont
 	b := &closeBudget{end: cancel, limit: a.closeBudget}
 	return context.WithValue(ctx, closeBudgetKey{}, b), func() {
 		if t := b.timer.Load(); t != nil {
-			t.Stop()
+			(*t).Stop()
 		}
 		cancel()
 	}

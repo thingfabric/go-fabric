@@ -30,6 +30,8 @@ type busyFabrics struct {
 	list     bool
 	identity map[datatype.FabricIndex]bool
 	reads    int
+	// once has the store answer again after the first identity it refused.
+	once bool
 }
 
 func (s *busyFabrics) set(list bool, identity ...datatype.FabricIndex) {
@@ -61,6 +63,9 @@ func (s *busyFabrics) GetIdentity(ctx context.Context, idx datatype.FabricIndex)
 	s.mu.Lock()
 	s.reads++
 	busy := s.identity[idx]
+	if busy && s.once {
+		s.identity = nil
+	}
 	s.mu.Unlock()
 	if busy {
 		return store.IdentityRecord{}, errStoreBusy
@@ -274,12 +279,7 @@ func TestAnIdentityUnreadAtAddNOCIsReadAgain(t *testing.T) {
 	n := liveNode(t, "busy at AddNOC", func(cfg *node.Config) {
 		cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 	})
-	go func() {
-		for st.identityReads() == 0 && t.Context().Err() == nil {
-			time.Sleep(time.Millisecond)
-		}
-		st.set(false)
-	}()
+	st.once = true
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
 	ctl := newCCFabric(t, 0xFAB0, 0x10, "controller")

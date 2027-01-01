@@ -323,7 +323,7 @@ and a button it presses while the node reassembles are reported, once.
 The `Snapshotter` of a host with its own topology is called at `Start` and
 on every `Reassemble`, and its result is never cached.
 
-*Source: `node/aggregator.go` (`Aggregator.Add`, `Remove`, `reassembleMu`), `node/reserve.go` (`Aggregator.Forget`), `bridge/bridge.go` (`Snapshotter`), `bridge/bridge_lifecycle.go` (`Bridge.Reassemble`), `bridge/subscribe_wiring.go` (`tellMissedChanges`, `toldListener`), `bridge/switch_hooks.go`.*
+*Source: `node/aggregator.go` (`Aggregator.Add`, `Remove`, `reassembling`), `node/reserve.go` (`Aggregator.Forget`), `bridge/bridge.go` (`Snapshotter`), `bridge/bridge_lifecycle.go` (`Bridge.Reassemble`), `bridge/subscribe_wiring.go` (`tellMissedChanges`, `toldListener`), `bridge/switch_hooks.go`.*
 
 ## Contexts and shutdown
 

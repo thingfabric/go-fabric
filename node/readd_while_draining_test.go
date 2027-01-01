@@ -6,6 +6,7 @@ package node_test
 import (
 	"context"
 	"errors"
+	"runtime"
 	"testing"
 	"time"
 
@@ -52,12 +53,14 @@ func heldCallback(t *testing.T) (n *node.Node, d *dimmable, release chan struct{
 // within runs fn and fails the test when it does not return.
 func within(t *testing.T, what string, fn func() error) error {
 	t.Helper()
+	limit, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
 	done := make(chan error, 1)
 	go func() { done <- fn() }()
 	select {
 	case err := <-done:
 		return err
-	case <-time.After(10 * time.Second):
+	case <-limit.Done():
 		t.Fatalf("%s does not return", what)
 		return nil
 	}
@@ -77,7 +80,7 @@ func TestADeviceIsAddedAgainWhileItsCallbacksDrain(t *testing.T) {
 			if err == nil || t.Context().Err() != nil {
 				return err
 			}
-			time.Sleep(time.Millisecond)
+			runtime.Gosched()
 		}
 	}); err != nil {
 		t.Fatal(err)

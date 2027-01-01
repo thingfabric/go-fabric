@@ -100,7 +100,7 @@ func (e *BatchError) Error() string {
 // Unwrap is the non-nil parts: Fn, each of Calls, Store, Reassembly,
 // Callbacks.
 func (e *BatchError) Unwrap() []error {
-	out := make([]error, 0, len(e.Calls)+4)
+	out := make([]error, 0, len(e.Calls))
 	if e.Fn != nil {
 		out = append(out, e.Fn)
 	}

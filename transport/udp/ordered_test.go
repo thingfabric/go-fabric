@@ -285,9 +285,11 @@ func TestAHandlerPastItsTurnHoldsNoPlace(t *testing.T) {
 	}
 	poll(5*time.Second, func() bool { return waiting() == 0 })
 	o.enqueue(l, other, false, []byte{2}, nil)
+	limit, done := context.WithTimeout(t.Context(), 5*time.Second)
+	defer done()
 	select {
 	case <-served:
-	case <-time.After(5 * time.Second):
+	case <-limit.Done():
 		t.Error("the datagram of another stream was dropped")
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Millisecond)

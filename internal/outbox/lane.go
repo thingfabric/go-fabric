@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/internal/observe"
 )
 
@@ -72,13 +73,14 @@ func (l *Lane[T]) Tell(v T) {
 		}()
 		p = observe.Catch(func() { l.Listener(v) })
 	}()
-	patience := time.NewTimer(l.Patience)
+	// Real time: what is waited for is code that runs, whatever its host's clock says.
+	patience := clock.System{}.NewTimer(l.Patience)
 	defer patience.Stop()
 	select {
 	case p := <-done:
 		p.Raise()
 		return
-	case <-patience.C:
+	case <-patience.C():
 	}
 	l.mu.Lock()
 	if returned {

@@ -277,7 +277,7 @@ func (k *Keeper) persist(ctx context.Context, r *diagreport.Report, dropped []*d
 			k.stale = nil
 		}
 	}
-	values := make(map[store.SettingKey]string, len(k.unsaved)+1)
+	values := make(map[store.SettingKey]string, len(k.unsaved))
 	for id, u := range k.unsaved {
 		body, err := json.Marshal(u)
 		if err != nil {

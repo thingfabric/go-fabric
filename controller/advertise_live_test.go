@@ -69,7 +69,8 @@ func answeredPort(t *testing.T, q mdns.QueryConn, svc mdns.Service) uint16 {
 		if err := q.Send(out); err != nil {
 			t.Skipf("the host sends no multicast: %v", err)
 		}
-		again := time.After(time.Second)
+		again, cancel := context.WithTimeout(t.Context(), time.Second)
+		defer cancel()
 		for waiting := true; waiting; {
 			select {
 			case r := <-q.Responses():
@@ -82,7 +83,7 @@ func answeredPort(t *testing.T, q mdns.QueryConn, svc mdns.Service) uint16 {
 						return srv.Port
 					}
 				}
-			case <-again:
+			case <-again.Done():
 				waiting = false
 			}
 		}

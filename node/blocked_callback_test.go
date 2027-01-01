@@ -94,9 +94,11 @@ func TestAFloodOfChangesDropsNoRareEvent(t *testing.T) {
 		p.srv.Set(t.Context(), i%2 == 0)
 	}
 	close(release)
+	limit, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
 	select {
 	case <-opened:
-	case <-time.After(5 * time.Second):
+	case <-limit.Done():
 		t.Error("the transition that waited was dropped")
 	}
 }

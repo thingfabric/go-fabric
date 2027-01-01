@@ -50,6 +50,7 @@ func TestStopEndsBesideTheHostsCode(t *testing.T) {
 			hold(t, n, release)
 			for range 2 {
 				ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+				limit, done := context.WithTimeout(t.Context(), 10*time.Second)
 				ended := make(chan error, 1)
 				go func() { ended <- n.Stop(ctx) }()
 				select {
@@ -57,10 +58,11 @@ func TestStopEndsBesideTheHostsCode(t *testing.T) {
 					if !errors.Is(err, ErrStopIncomplete) || !errors.Is(err, context.DeadlineExceeded) {
 						t.Errorf("Stop = %v, want ErrStopIncomplete and the end of its context", err)
 					}
-				case <-time.After(10 * time.Second):
+				case <-limit.Done():
 					close(release)
 					t.Fatal("Stop waits past its context")
 				}
+				done()
 				cancel()
 				if n.LocalAddr() != "" {
 					t.Error("the node still listens")

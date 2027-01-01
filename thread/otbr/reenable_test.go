@@ -8,6 +8,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"runtime"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -65,7 +66,8 @@ func attempt(t *testing.T, br *BorderRouter, clk *clocktest.Fake) {
 		t.Fatalf("%d attempts armed, want 1", len(armed))
 	}
 	clk.Advance(armed[0])
-	deadline := time.Now().Add(10 * time.Second)
+	limit, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
 	for {
 		br.enable.mu.Lock()
 		done := !br.enable.owed || br.enable.retry != nil
@@ -73,10 +75,10 @@ func attempt(t *testing.T, br *BorderRouter, clk *clocktest.Fake) {
 		if done {
 			return
 		}
-		if time.Now().After(deadline) {
+		if limit.Err() != nil {
 			t.Fatal("the attempt does not end")
 		}
-		time.Sleep(time.Millisecond)
+		runtime.Gosched()
 	}
 }
 
