@@ -412,6 +412,9 @@ SET node_id = ?, updated_at = CURRENT_TIMESTAMP
 WHERE fabric_index = ?`, uint64ToBE(uint64(c.NodeID)), fabricIndex); err != nil {
 		return fmt.Errorf("store: update fabric credentials: fabric: %w", err)
 	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM matter_resumption WHERE fabric_index = ?`, fabricIndex); err != nil {
+		return fmt.Errorf("store: update fabric credentials: resumption: %w", err)
+	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("store: update fabric credentials: commit: %w", err)
 	}

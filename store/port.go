@@ -107,7 +107,9 @@ type Fabrics interface {
 	RemoveFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error
 	// UpdateFabricCredentials writes what an UpdateNOC changes ([FabricCredentials]):
 	// the identity's NOC, ICAC and private key and the row's node id, in
-	// one atomic write. It writes nothing else: the IPK, the vendor id and
+	// one atomic write, and removes the fabric's resumption records in the same
+	// one: they were made under the identity it replaces, and no stop or refusal
+	// may leave them beside the new one. It changes nothing else: the IPK, the vendor id and
 	// the VID verification data stay as the row holds them when the write
 	// lands. On a [FabricCommitted] row it first keeps the
 	// current value of every field the update's fail-safe can change — the

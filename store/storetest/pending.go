@@ -258,6 +258,38 @@ func fabricsUpdateTwice(ctx context.Context, t *testing.T, p store.Port) {
 	wantEqual(t, "the fabric after the rollback of two updates", stateOf(ctx, t, p, idx), before)
 }
 
+// fabricsUpdateResumption: the resumption records of the identity an update replaces
+// go in its write, those of a pending add's too. Another fabric's stay, and so does
+// every one when the update is refused.
+func fabricsUpdateResumption(ctx context.Context, t *testing.T, p store.Port) {
+	updated, other := installedFabric(ctx, t, p, 1, store.FabricCommitted), installedFabric(ctx, t, p, 2, store.FabricPendingAdd)
+	record := func(f datatype.FabricIndex, peer datatype.NodeID, id byte, initiator bool) {
+		rec := resumptionRec(f, peer, id)
+		rec.Initiator = initiator
+		must(t, p.UpsertResumption(ctx, rec))
+	}
+	want := func(when string, f datatype.FabricIndex, peer datatype.NodeID, held bool) {
+		t.Helper()
+		_, err := p.GetResumptionByPeer(ctx, f, peer)
+		if held && err != nil || !held && !errors.Is(err, store.ErrResumptionNotFound) {
+			t.Errorf("%s: the record of peer %d in fabric %d: %v, want it held: %v", when, peer, f, err, held)
+		}
+	}
+	record(updated, 5, 1, false)
+	record(updated, 6, 3, true)
+	record(other, 5, 5, false)
+	if err := p.UpdateFabricCredentials(ctx, updated, store.FabricCredentials{}); err == nil {
+		t.Error("an update without a NOC succeeded")
+	}
+	want("after a refused update", updated, 5, true)
+	must(t, p.UpdateFabricCredentials(ctx, updated, newCredentials(1)))
+	want("after the update", updated, 5, false)
+	want("after the update", updated, 6, false)
+	want("after the other fabric's update", other, 5, true)
+	must(t, p.UpdateFabricCredentials(ctx, other, newCredentials(2)))
+	want("after the pending add's update", other, 5, false)
+}
+
 // fabricsUpdatePendingAdd: an update of a pending add writes and stays a
 // pending add; its rollback deletes the row.
 func fabricsUpdatePendingAdd(ctx context.Context, t *testing.T, p store.Port) {

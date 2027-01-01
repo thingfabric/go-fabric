@@ -331,8 +331,8 @@ func (s *Store) UpdateFabricVendorVerification(_ context.Context, fabricIndex da
 
 // UpdateFabricCredentials implements [store.Fabrics]: under the one mutex,
 // a committed fabric's current values are kept as its prior and the row
-// marked, then the new identity and node id written; the vendor id and VID
-// verification data stay.
+// marked, then the new identity and node id written and the fabric's resumption
+// records removed; the vendor id and VID verification data stay.
 func (s *Store) UpdateFabricCredentials(_ context.Context, fabricIndex datatype.FabricIndex, c store.FabricCredentials) error {
 	if len(c.NOC) == 0 {
 		return errors.New("memstore: update fabric credentials: a NOC is required")
@@ -358,6 +358,7 @@ func (s *Store) UpdateFabricCredentials(_ context.Context, fabricIndex datatype.
 	f.NodeID = c.NodeID
 	id.NOC, id.ICAC, id.PrivateKey = bytes.Clone(c.NOC), bytes.Clone(c.ICAC), bytes.Clone(c.PrivateKey)
 	s.fabrics[fabricIndex], s.identities[fabricIndex] = f, id
+	s.removeResumptions(fabricIndex)
 	return nil
 }
 
