@@ -8,7 +8,8 @@ All keys and names were made for the fixture.
 Every fixture holds two fabrics with identities and access control lists, group
 key sets and the key map, five bridged devices of which one (`lamp:2`) was
 removed, so that its endpoint number is free, a NodeLabel, a location, the
-UniqueID, the counters, a subscription and two resumption records. Later ones
+UniqueID, the counters, a subscription (in v0.1.0 in a table no later release
+reads) and two resumption records. Later ones
 add what their release brought: a lock with its PIN, thermostat presets, OTA
 state, ICD registrations, Wi-Fi networks, a TLS endpoint, a pending and a
 removed fabric, a nonvolatile attribute, a host's secret. `leftOut` names what a
