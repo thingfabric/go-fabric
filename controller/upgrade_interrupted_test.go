@@ -6,6 +6,7 @@ package controller_test
 import (
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"database/sql/driver"
 	"errors"
@@ -163,11 +164,22 @@ func TestUpgradeEndsBetweenItsSteps(t *testing.T) {
 			t.Parallel()
 			ctx, content := t.Context(), gunzip(t, file)
 			path := filepath.Join(t.TempDir(), "upgrade.db")
+			// left are the files an end left behind, with what the next start
+			// made of them: many statements only read, and leave the same one.
+			left := map[[sha256.Size]byte]string{}
 			upgraded := func(statements int) (dump string, finished bool) {
 				if err := os.WriteFile(path, content, 0o600); err != nil {
 					t.Fatal(err)
 				}
 				finished = upgradeEnding(ctx, t, path, statements)
+				file, err := os.ReadFile(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				sum := sha256.Sum256(file)
+				if dump, ok := left[sum]; ok {
+					return dump, finished
+				}
 				db, err := store.OpenSQLite(path, "synchronous(OFF)")
 				if err != nil {
 					t.Fatal(err)
@@ -176,7 +188,8 @@ func TestUpgradeEndsBetweenItsSteps(t *testing.T) {
 				if err := applyAll(ctx, db); err != nil {
 					t.Fatalf("the start after an end at statement %d: %v", statements, err)
 				}
-				return dumpDatabase(ctx, t, db), finished
+				left[sum] = dumpDatabase(ctx, t, db)
+				return left[sum], finished
 			}
 			want, finished := upgraded(1 << 20)
 			if !finished {
@@ -192,6 +205,7 @@ func TestUpgradeEndsBetweenItsSteps(t *testing.T) {
 					break
 				}
 			}
+			t.Logf("%d statements, %d files", ends, len(left))
 			if ends < 10 {
 				t.Errorf("the upgrade took %d statements: the test ended none of its steps", ends)
 			}
