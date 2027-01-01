@@ -40,6 +40,8 @@ pseudo-version of `main`.
 - **The ceiling of the event numbers is stored as soon as the store takes writes again**, no longer only with the next event, and a store that refuses it is logged once (`node.store.write_refused`) instead of once per event. `im.EventLog.PersistCeiling` is new for that.
 - **A fabric whose rollback the store refused goes once the store takes writes again.** It stayed listed until the next commissioning or start.
 - **A Wi-Fi node whose stored networks could not be read once reads them again** and joins. It stayed without a network, and refused every CommissioningComplete, until a restart.
+- **A LevelControl server lets go of the host's own On/Off port when it is closed.** Its listener stayed on the port for good: a host that built the device of an endpoint anew and kept the port had every closed server react to a switch.
+- **A bridge whose devices come under ever new keys keeps nothing of the ones it forgot.** A small record per nonvolatile attribute stayed in memory after `Aggregator.Forget`.
 
 ### Changed
 

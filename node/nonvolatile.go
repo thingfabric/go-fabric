@@ -204,9 +204,12 @@ type nonVolatile struct {
 	// mu guards the maps and stopped; it is never held across a store
 	// call or a server's code.
 	mu sync.Mutex
-	// keys are the state of each value the persister wrote or restored; an
-	// entry is never removed, so a hook keeps its pointer.
+	// keys are the state of each value the persister wrote or restored. An entry
+	// goes at the assembly after its endpoint was forgotten (dropForgotten): a hook
+	// of a server let go that still has its pointer stores nothing with it.
 	keys map[nvID]*nvKey
+	// forgotten are the entries whose erasure is stored.
+	forgotten []nvID
 	// servers are the servers met, each restored once: one met again
 	// after it left the topology keeps its state and its subscription.
 	servers map[contract.ClusterServer]*nvServer
@@ -761,16 +764,51 @@ func (v *nonVolatile) forget(ctx context.Context, endpointKeys []string) error {
 		delete(v.slots, slot)
 	}
 	known := map[string]*nvKey{}
+	var ids []nvID
 	for id, k := range v.keys {
 		if slices.Contains(endpointKeys, id.slot.at) {
 			known[k.setting] = k
+			ids = append(ids, id)
 		}
 	}
 	v.mu.Unlock()
 	for _, unsubscribe := range unsubscribes {
 		unsubscribe()
 	}
-	return v.erase(ctx, slices.Concat(nonVolatileCandidates(endpointKeys), keyedSettingKeys(endpointKeys)), known)
+	if err := v.erase(ctx, slices.Concat(nonVolatileCandidates(endpointKeys), keyedSettingKeys(endpointKeys)), known); err != nil {
+		return err
+	}
+	v.mu.Lock()
+	v.forgotten = append(v.forgotten, ids...)
+	v.mu.Unlock()
+	return nil
+}
+
+// dropForgotten lets go of the states of forgotten endpoints' keys, except one a
+// server has again or a write still settles. An assembly calls it, the one that
+// gives a key a server, so none is given to a state that has gone.
+func (v *nonVolatile) dropForgotten() {
+	v.mu.Lock()
+	ids := v.forgotten
+	v.forgotten = nil
+	states := make([]*nvKey, len(ids))
+	for i, id := range ids {
+		states[i] = v.keys[id]
+	}
+	v.mu.Unlock()
+	for i, k := range states {
+		if k == nil {
+			continue
+		}
+		k.store.Lock()
+		idle := k.srv == nil && k.unsettled == 0 && !k.owed
+		k.store.Unlock()
+		if idle {
+			v.mu.Lock()
+			delete(v.keys, ids[i])
+			v.mu.Unlock()
+		}
+	}
 }
 
 // erase deletes every key of candidates and of known in one store write
@@ -871,6 +909,7 @@ func (v *nonVolatile) writeOwed(ctx context.Context) (done bool) {
 // this) and those of the bridged endpoints.
 func (n *Node) persistNonVolatile(ctx context.Context, t *endpoint.Topology) {
 	t.Persister = n.nonVolatile
+	n.nonVolatile.dropForgotten()
 	ctx = context.WithoutCancel(ctx)
 	for _, ep := range t.Endpoints {
 		var servers []contract.ClusterServer

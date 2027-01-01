@@ -380,7 +380,8 @@ var _ source = (*heldLevel)(nil)
 // step of a transition that was running. matter.js runs the reaction with the change, so nothing
 // comes between the two there.
 // A host's own On/Off port is followed by its change listener and the OnOff it
-// reads then.
+// reads then, until MatterClose and from MatterStart on again
+// ([Server.followHostOnOff]): the port may outlive the server.
 func (s *Server) followOnOff(n contract.AttributeChangeNotifier) {
 	if f, ok := n.(onoffseam.Follower); ok && f.FollowOnOff(func(sw onoffseam.Switched) func(ctx context.Context) {
 		if sw.By == s {
@@ -395,9 +396,25 @@ func (s *Server) followOnOff(n contract.AttributeChangeNotifier) {
 		return
 	}
 	s.mu.Lock()
-	s.wasOn = s.onOff.OnOff()
+	s.hostOnOff = n
 	s.mu.Unlock()
-	n.OnAttributeChange(func(ctx context.Context, c contract.Change) {
+	s.followHostOnOff()
+}
+
+// followHostOnOff listens to the host's own On/Off port, when the server follows one
+// and does not listen yet.
+func (s *Server) followHostOnOff() {
+	s.mu.Lock()
+	n, listens := s.hostOnOff, s.unfollow != nil
+	s.mu.Unlock()
+	if n == nil || listens {
+		return
+	}
+	on := s.onOff.OnOff()
+	s.mu.Lock()
+	s.wasOn = on
+	s.mu.Unlock()
+	unfollow := n.OnAttributeChange(func(ctx context.Context, c contract.Change) {
 		on := s.onOff.OnOff()
 		s.mu.Lock()
 		changed := on != s.wasOn
@@ -410,6 +427,20 @@ func (s *Server) followOnOff(n contract.AttributeChangeNotifier) {
 			react(ctx, c.Origin)
 		}
 	})
+	s.mu.Lock()
+	s.unfollow = unfollow
+	s.mu.Unlock()
+}
+
+// unfollowHostOnOff takes the listener off again.
+func (s *Server) unfollowHostOnOff() {
+	s.mu.Lock()
+	unfollow := s.unfollow
+	s.unfollow = nil
+	s.mu.Unlock()
+	if unfollow != nil {
+		unfollow()
+	}
 }
 
 // onOffChanged is the reaction to a change of OnOff to on that happens now,

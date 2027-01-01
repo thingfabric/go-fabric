@@ -4,12 +4,15 @@
 package node
 
 import (
+	"fmt"
 	"testing"
 
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestNonVolatileSettingKeys holds the settings key of each kind of value to
@@ -27,5 +30,42 @@ func TestNonVolatileSettingKeys(t *testing.T) {
 		if got := id.setting(); got != want {
 			t.Errorf("%+v is kept under %q, want %q", id, got, want)
 		}
+	}
+}
+
+// TestAForgottenDeviceLeavesNoKeyState: a bridge whose devices come under ever new
+// keys keeps nothing of the ones it forgot.
+func TestAForgottenDeviceLeavesNoKeyState(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	n := newMDNSTestNode(t, mdnsTestConfig(t))
+	if err := n.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	held := func() int {
+		n.nonVolatile.mu.Lock()
+		defer n.nonVolatile.mu.Unlock()
+		return len(n.nonVolatile.keys)
+	}
+	cycle := func(name string) {
+		key := endpoint.StringKey(name)
+		light, err := device.NewOnOffLight(ctx, device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: key, Name: name}, onoffdef.Declare{Initial: onoffdef.Patch{OnOff: new(true)}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := n.Aggregator().Add(ctx, light); err != nil {
+			t.Fatal(err)
+		}
+		if err := n.Aggregator().Forget(ctx, key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cycle("light 0")
+	after := held()
+	for i := range 20 {
+		cycle(fmt.Sprintf("light %d", i+1))
+	}
+	if got := held(); got > after {
+		t.Errorf("%d key states after 21 forgotten devices, %d after the first", got, after)
 	}
 }

@@ -512,7 +512,7 @@ func (s *Server) describeSelfReported() []datatype.AttributeID {
 // MatterClose implements [contract.Lifecycle]: a transition stops
 // where it is, and a CurrentLevel report the quieter holds back is dropped
 // with its timer, both without a report, so no timer of the server
-// outlives it. Mirrors matter.js
+// outlives it. It no longer listens to a host's own On/Off port. Mirrors matter.js
 // packages/node/src/behaviors/level-control/LevelControlServer.ts:888-893
 // at 2fc8945be ([Symbol.asyncDispose] closes the transitions) and
 // packages/general/src/util/Observable.ts:806-815, :1276-1280 (disposing
@@ -524,6 +524,7 @@ func (s *Server) describeSelfReported() []datatype.AttributeID {
 // ctx ends at most. It then returns ctx's error, and the transition stops with
 // that operation's end.
 func (s *Server) MatterClose(ctx context.Context) error {
+	s.unfollowHostOnOff()
 	// On the hand-off path the module's own NativeSource owes a switch-off
 	// with a deadline of its own; it is dropped as well.
 	if q, ok := s.src.(interface{ quiesce() }); ok {
@@ -545,9 +546,13 @@ func (s *Server) MatterClose(ctx context.Context) error {
 	return nil
 }
 
-// MatterStart implements [contract.Lifecycle]: Server arms nothing ahead;
-// the work MatterClose ends starts with the command or report that needs it.
-func (*Server) MatterStart(context.Context) error { return nil }
+// MatterStart implements [contract.Lifecycle]: the server follows a host's own On/Off
+// port again after a MatterClose. It arms nothing else ahead; the work MatterClose
+// ends starts with the command or report that needs it.
+func (s *Server) MatterStart(context.Context) error {
+	s.followHostOnOff()
+	return nil
+}
 
 // effectiveOptions is matter.js #calculateEffectiveOptions: per bit, a set
 // OptionsMask bit takes OptionsOverride's, a clear one the Options

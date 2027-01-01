@@ -462,7 +462,8 @@ func (a *Aggregator) Replace(ctx context.Context, key device.SourceKey, ep Endpo
 // Remove drops the endpoint with key; a running node reassembles. The key
 // keeps its endpoint number, and its parts theirs, across restarts: an Add
 // of the same key gets them back, and
-// no other device is given them. [Aggregator.Forget] frees them. It
+// no other device is given them. The device's servers and what they hold stay in
+// memory for that Add. [Aggregator.Forget] frees all of it. It
 // mirrors matter.js closing an endpoint, which keeps its number
 // reservation (packages/node/src/node/server/ServerEndpointInitializer.ts:
 // 67-69 at 2fc8945be) and hands it back to the endpoint that returns
