@@ -502,8 +502,8 @@ func TestEvseHandsOverToAnotherServer(t *testing.T) {
 }
 
 // targetsOf is a schedule of one target a day on the days.
-func targetsOf(days evse.TargetDayOfWeekBitmap, energy int64) []evse.ChargingTargetScheduleStruct {
-	return []evse.ChargingTargetScheduleStruct{{DayOfWeekForSequence: days, ChargingTargets: []evse.ChargingTargetStruct{{TargetTimeMinutesPastMidnight: 420, AddedEnergy: &energy}}}}
+func targetsOf(days evse.TargetDayOfWeekBitmap, added int64) []evse.ChargingTargetScheduleStruct {
+	return []evse.ChargingTargetScheduleStruct{{DayOfWeekForSequence: days, ChargingTargets: []evse.ChargingTargetStruct{{TargetTimeMinutesPastMidnight: 420, AddedEnergy: &added}}}}
 }
 
 func (k *keptEvse) plan(targets []evse.ChargingTargetScheduleStruct) {
