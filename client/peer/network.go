@@ -200,6 +200,11 @@ func ConservativeLimits() Limits {
 	}
 }
 
+// fastExchanges is how many exchanges, and how many connection processes, run at
+// once on Ethernet and on Wi-Fi. A connection process holds its place until it has
+// a session: no limit of its own releases it.
+const fastExchanges = 200
+
 // DefaultTemplates are the default limits: unlimited and icdLit unthrottled
 // without a margin, fast 200 exchanges without one, wifi 200 with 1 s, and
 // thread, conservative and unknown the conservative limits.
@@ -210,8 +215,8 @@ func DefaultTemplates() Templates {
 	return Templates{
 		Unlimited:    plain(UnlimitedExchanges, 0),
 		ICDLit:       plain(UnlimitedExchanges, 0),
-		Fast:         plain(200, 0),
-		WiFi:         plain(200, time.Second),
+		Fast:         plain(fastExchanges, 0),
+		WiFi:         plain(fastExchanges, time.Second),
 		Thread:       ConservativeLimits(),
 		Conservative: ConservativeLimits(),
 		Unknown:      ConservativeLimits(),
