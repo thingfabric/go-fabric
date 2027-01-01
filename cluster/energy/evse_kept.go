@@ -84,7 +84,7 @@ func (keptEvseSession) Kind() contract.KeptStateKind { return contract.KeptSessi
 func (k keptEvseSession) Value() string {
 	k.s.mu.Lock()
 	defer k.s.mu.Unlock()
-	return encodeKept(k.s.kept)
+	return encodeKept(k.s.kept, k.s.kept == evseKept{})
 }
 
 // OnChange implements [contract.KeptState].

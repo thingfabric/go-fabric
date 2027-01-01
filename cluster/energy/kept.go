@@ -53,10 +53,9 @@ func (o *keptObservers) tell(ctx context.Context) {
 	}
 }
 
-// encodeKept is v as the store keeps it, empty for the zero value.
-func encodeKept[T comparable](v T) string {
-	var none T
-	if v == none {
+// encodeKept is v as the store keeps it, empty for none.
+func encodeKept(v any, none bool) string {
+	if none {
 		return ""
 	}
 	b, err := json.Marshal(v)
@@ -67,7 +66,7 @@ func encodeKept[T comparable](v T) string {
 }
 
 // decodeKept reads what encodeKept wrote.
-func decodeKept[T comparable](state string) (v T, err error) {
+func decodeKept[T any](state string) (v T, err error) {
 	if state == "" {
 		return v, nil
 	}

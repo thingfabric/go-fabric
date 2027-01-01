@@ -471,3 +471,65 @@ func TestDEMOptOutIsKept(t *testing.T) {
 		}
 	}
 }
+
+// TestDEMRefusedCancelIsAskedAgain: a host that refuses to end the session of an
+// appliance that left, or whose next server has no such feature, is asked again at its
+// return and at the next start; the opt-out goes on meanwhile, and a forgotten
+// appliance keeps nothing.
+func TestDEMRefusedCancelIsAskedAgain(t *testing.T) {
+	t.Parallel()
+	for name, c := range demSessionCases() {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				optOut := dem.OptOutStateLocalOptOut
+				if name == "power range" { // whose cause is the local one
+					optOut = dem.OptOutStateGridOptOut
+				}
+				refused := func() (*energy.DeviceEnergyManagementServer, *keptHost) {
+					host := &keptHost{}
+					srv, ev := keptDEM(t, c.features, host)
+					serveDEM(t, srv, ev)
+					if err := srv.SetOptOutState(t.Context(), optOut); err != nil {
+						t.Fatal(err)
+					}
+					c.begin(t, srv)
+					host.take()
+					host.set(errors.New("offline"))
+					_ = srv.MatterClose(t.Context())
+					leave(t.Context(), srv)
+					host.set(nil)
+					wantCalls(t, "left", host, c.cancel)
+					return srv, host
+				}
+				for what, next := range map[string]func(t *testing.T, left, n *energy.DeviceEnergyManagementServer){
+					"return": func(t *testing.T, left, n *energy.DeviceEnergyManagementServer) {
+						t.Helper()
+						(&place{}).hand(t.Context(), left, n)
+					},
+					"start": func(t *testing.T, left, n *energy.DeviceEnergyManagementServer) {
+						t.Helper()
+						if err := keptOf(n).Restore(t.Context(), keptOf(left).Value()); err != nil {
+							t.Fatal(err)
+						}
+					},
+				} {
+					left, host := refused()
+					n, ev := keptDEM(t, c.features, host)
+					next(t, left, n)
+					serveDEM(t, n, ev)
+					synctest.Wait()
+					wantCalls(t, what, host, c.cancel)
+					if got := n.OptOutState(); got != optOut {
+						t.Errorf("%s: OptOutState %v", what, got)
+					}
+				}
+				left, _ := refused()
+				keptOf(left).Drop(t.Context())
+				if got := keptOf(left).Value(); got != "" || left.OptOutState() != dem.OptOutStateNoOptOut {
+					t.Errorf("a forgotten one keeps %q", got)
+				}
+			})
+		})
+	}
+}

@@ -104,7 +104,8 @@ func (k keptDemSession) Value() string {
 	s := k.s
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return encodeKept(demKept{OptOut: s.OptOutState(), demSessions: s.kept.or(s.left)})
+	kept := demKept{OptOut: s.OptOutState(), demSessions: s.kept.or(s.left)}
+	return encodeKept(kept, kept == demKept{})
 }
 
 // OnChange implements [contract.KeptState].
@@ -297,14 +298,32 @@ func (k keptDemSession) HandOver(ctx context.Context, successor contract.KeptSta
 }
 
 // Leave implements [contract.KeptState]: the host ends every session, with the cause
-// Offline, or after the command that is still in a hook. The opt-out is the user's on the
-// appliance and stays with it, as the values of its attributes do.
+// Offline, or after the command that is still in a hook. One it refuses to end is left
+// for the next server or start to end. The opt-out is the user's on the appliance and
+// stays with it, as the values of its attributes do.
 func (k keptDemSession) Leave(ctx context.Context) {
 	k.HandOver(ctx, nobody)
 }
 
 // Drop implements [contract.KeptState].
-func (k keptDemSession) Drop(ctx context.Context) { k.Leave(ctx) }
+func (k keptDemSession) Drop(ctx context.Context) {
+	k.Leave(ctx)
+	s := k.s
+	ctx = hostcall.Enter(ctx)
+	tx, end := s.begin(ctx, nil)
+	s.mu.Lock()
+	if s.left != (demSessions{}) {
+		s.left, s.keptMoved = demSessions{}, true
+	}
+	if s.Serves(dem.AttrOptOutState) && s.OptOutState() != dem.OptOutStateNoOptOut {
+		_ = s.setLocked(ctx, tx, contract.OriginHostSet, dem.AttrOptOutState, dem.OptOutStateNoOptOut)
+		s.keptMoved = true
+	}
+	s.optOutSet = false
+	s.mu.Unlock()
+	end()
+	s.tellKept(ctx)
+}
 
 // passOn hands over what a closed server has, unless an operation runs, whose
 // [DeviceEnergyManagementServer.release] does it then. The caller holds no lock.
@@ -341,25 +360,30 @@ func (s *DeviceEnergyManagementServer) settleEstate(ctx context.Context, heir *D
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	takes := func(f dem.Feature) bool { return heir != nil && heir.HasFeature(f) }
-	untaken := func(kind string, err error) {
-		if err != nil {
-			logger().WarnContext(ctx, "matter.energy.session_not_ended", slog.String("session", kind), slog.Any("err", err))
-		}
-	}
-	if s.powerAdjustInProgress && !takes(dem.FeaturePowerAdjustment) {
-		untaken("power adjustment", s.cancelPowerAdjustLocked(ctx, tx, contract.OriginHostSet, dem.CauseOffline))
-	}
-	if s.pauseInProgress && !takes(dem.FeaturePausable) {
-		untaken("pause", s.cancelPauseLocked(ctx, tx, contract.OriginHostSet, dem.CauseOffline))
-	}
-	if s.rangeInProgress && !takes(dem.FeaturePowerRangeAdjustment) {
-		untaken("power range adjustment", s.cancelRangeLocked(ctx, tx, contract.OriginHostSet, dem.CauseOffline))
-	}
 	if s.kept.Pause != nil && !s.pauseInProgress { // its extension was refused: no timer ends it
 		s.left.Pause, s.kept.Pause = s.kept.Pause, nil
 	}
 	if heir == nil {
 		s.endLeftLocked(ctx, tx)
+	}
+	// untaken ends a session; one the host refuses to end is left, and asked for again.
+	untaken := func(kind string, kept, left **demSession, cancel func(context.Context, *specserver.Tx, contract.Origin, dem.CauseEnum) error) {
+		session := *kept
+		if err := cancel(ctx, tx, contract.OriginHostSet, dem.CauseOffline); err != nil {
+			*left, s.keptMoved = session, true
+			logger().WarnContext(ctx, "matter.energy.session_not_ended", slog.String("session", kind), slog.Any("err", err))
+		}
+	}
+	if s.powerAdjustInProgress && !takes(dem.FeaturePowerAdjustment) {
+		untaken("power adjustment", &s.kept.PowerAdjust, &s.left.PowerAdjust, s.cancelPowerAdjustLocked)
+	}
+	if s.pauseInProgress && !takes(dem.FeaturePausable) {
+		untaken("pause", &s.kept.Pause, &s.left.Pause, s.cancelPauseLocked)
+	}
+	if s.rangeInProgress && !takes(dem.FeaturePowerRangeAdjustment) {
+		untaken("power range adjustment", &s.kept.PowerRange, &s.left.PowerRange, s.cancelRangeLocked)
+	}
+	if heir == nil {
 		return demEstate{}
 	}
 	e := demEstate{
