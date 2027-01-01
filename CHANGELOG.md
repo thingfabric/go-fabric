@@ -17,6 +17,7 @@ pseudo-version of `main`.
 - `node.StorePath.MustExist`, `node.StoreDB.MustExist` and `controller.Config.DBMustExist`: `New` refuses a database that holds no store of an earlier start, with `store.ErrNoStore` and the diagnosis `store-missing`, before it writes into it; `node.StorePath` creates no file then. For a host that knows it ran before. `store.Inspect` answers the same question for a host whose own migration tool creates the tables.
 - `controller/client/sqlstore`: the node registry carries its schema version, `sqlstore.SchemaVersion`, in the database, and `sqlstore.Apply`, `sqlstore.Upgrade` and `sqlstore.CheckSchema` refuse one a newer release wrote with `store.ErrSchemaNewer`. Nothing changes until a later release moves the version.
 - `attestation.PAA.Outdated`: a trust store that does not have a root says why it may only lack it, the error of its last update. The refusal of a device whose root is unknown (`attestation.PaaNotTrusted`) carries it in its message. Until now a device with a recent root was refused as untrusted without a word that the trust store had not reached the ledger.
+- `dcl.IsTransient` says whether a failure of the ledger client may pass: a server that was not reached, or answered that it cannot serve now.
 
 ### Fixed
 
@@ -29,6 +30,9 @@ pseudo-version of `main`.
 - A database from v0.1.0 that holds rows of a fabric it no longer has opens again. The rebuild of the group key mappings failed on them at every start with "FOREIGN KEY constraint failed"; the upgrade now deletes such rows from every table a fabric owns and logs how many (`matter.store.orphans.deleted`).
 - `controller.New` leaves a database it refuses as it is. When `store.Apply` refused the database, for foreign keys that are off for one, the schema of the node registry was brought up to date all the same, and the earlier release then showed every paired node as not commissioned.
 - `controller/dcl`: a check of a device's certificates uses the stored revocation lists of an issuer, their signatures verified again, when the ledger gives no answer for it, after a restart too (`dcl.revocation.stored_lists`). A list stored by an earlier release takes part once a lookup the ledger answered has stored it again. Without a stored list, and after the ledger's answer that an issuer has none, the result is as before. The records in a `dcl.CRLStore` have a new form, which an earlier release reads as nothing stored.
+- The trust store (`controller/dcl`), the vendor list (`dcl.VendorInfoService`) and the controller's check for software updates ask again a minute after a failure that may pass, and then after twice as long each time up to an hour. They waited for the next period, a day by default, so a controller that started before its network knew no root and no update until the next day. An update of the trust store that missed single roots is made again in the same way.
+- `controller/dcl`: an update of the trust store in which a later source fails, the test ledger for one, stores the roots it had fetched. They were lost with the next restart.
+- `controller/dcl.OpenCertificateStore` gives its first update up after three requests in a row without an answer. With a ledger that accepted connections and answered nothing it waited five seconds for every root on the list.
 
 ### Changed
 

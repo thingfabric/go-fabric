@@ -17,7 +17,10 @@ const defaultCheckInterval = 24 * time.Hour
 // zero value checks every 24 hours, as matter.js does
 // (State.updateCheckInterval, SoftwareUpdateManager.ts:2162-2163 at
 // 2fc8945be); [CheckEvery] sets another period and [CheckOnRequestOnly]
-// turns the periodic check off. A CheckPolicy is built by those two
+// turns the periodic check off. A check that failed for a reason that may pass
+// ([dcl.IsTransient]: the ledger or an image's server was not reached) is made
+// again after a minute, and then after twice as long each time up to an hour, or
+// the period when that is shorter. A CheckPolicy is built by those two
 // functions only.
 type CheckPolicy struct {
 	// every is the period; 0 under the zero value is the default, and is

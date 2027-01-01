@@ -591,6 +591,11 @@ The commissioner checks the device's attestation against a trust store:
   a `CRLStore` is refused with `controller/dcl.ErrCRLStoreRequired`; a host that keeps
   nothing between runs passes a `dcl.MemoryCRLStore` and has this for the life
   of the process only.
+  The store updates when it opens and then daily. An update that did not reach
+  the ledger, or missed a root, is made again after a minute, and then after
+  twice as long each time up to an hour. Until one went well, the refusal of a
+  device whose root the store does not have (`attestation.PaaNotTrusted`) says
+  that the last update was not complete, and why.
   An update also compares the roots with the ledger's list. A root the ledger
   lists no more is withdrawn: it stays in the store
   (`CertificateMetadata.WithdrawnAt`, the warning `dcl.certificates.withdrawn`),
@@ -686,7 +691,8 @@ Casa), so a vendor id resolves to a name without the network.
 
 `Controller.VendorInfo(ctx)` is the vendor information service of a
 running controller, matter.js's `DclVendorInfoService`: seeded from the
-snapshot's vendors, refreshed from the ledger at once and daily, the
+snapshot's vendors, refreshed from the ledger at once and daily, and after
+a refresh that did not reach it from a minute up to an hour later, the
 static vendors under every id the ledger does not name.
 `InfoFor(vendorID)`, `Vendors()` and `ProductInfoFor(ctx, vid, pid)` (the
 ledger's device model as a UI shows it; absent for a product the ledger

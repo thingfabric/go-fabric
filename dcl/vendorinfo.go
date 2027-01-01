@@ -116,7 +116,8 @@ type VendorInfoOptions struct {
 	// storage context "info" (DclVendorInfoService.ts:190-191); nil is a [MemoryStore].
 	Store Store
 	// UpdateInterval is the period of the refresh; 0 is
-	// [DefaultVendorUpdateInterval], negative disables it (matter.js's null).
+	// [DefaultVendorUpdateInterval], negative disables it (matter.js's null),
+	// the early one after a failure included.
 	UpdateInterval time.Duration
 	// Offline never asks the ledger: the service serves the stored, seeded
 	// and static vendors and answers every product as absent (DclVendorInfoService.ts:214-216,
@@ -143,23 +144,29 @@ type VendorUpdate struct {
 // (DclVendorInfoService.ts:166-468). Its vendors are, in order of
 // precedence, the ledger's last answer (kept in its Store), a seed for an
 // emptier store, and the static vendors; it refreshes from the ledger at
-// once and every UpdateInterval unless offline. It is safe for concurrent
-// use.
+// once and every UpdateInterval unless offline, and sooner after a failure that
+// may pass ([VendorInfoService.Update]). It is safe for concurrent use.
 type VendorInfoService struct {
 	opts   VendorInfoOptions
 	client *Client
 	store  Store
 	log    *slog.Logger
 
+	// mu guards the fields below.
 	mu    sync.Mutex
 	index map[datatype.VendorID]VendorInfo
+	// refresh says when the next periodic refresh is due, and timer starts it;
+	// both are nil without one.
+	refresh *dclseam.Refresh
+	timer   clock.Timer
 
 	// life ends with Close, by end. The periodic refresh runs under it, so
 	// that a shutdown waits for the request in flight, not for every page a
-	// ledger keeps answering.
-	life context.Context //nolint:containedctx // the service's own lifetime
-	end  context.CancelFunc
-	loop sync.WaitGroup
+	// ledger keeps answering. running counts the periodic refreshes under way; one
+	// is added with mu held and life not ended.
+	life    context.Context //nolint:containedctx // the service's own lifetime
+	end     context.CancelFunc
+	running sync.WaitGroup
 
 	fetchMu  sync.Mutex // one fetch at a time (#fetchPromise, DclVendorInfoService.ts:243-256)
 	fetching *vendorFetch
@@ -217,11 +224,10 @@ func NewVendorInfoService(ctx context.Context, opts VendorInfoOptions) (*VendorI
 		}
 	}
 	s.addStaticVendors()
-	_ = s.Update(ctx)
 	if !opts.Offline && interval > 0 {
-		t := s.opts.Clock.NewTicker(interval)
-		s.loop.Go(func() { s.run(t) }) //nolint:contextcheck // the periodic refresh runs until Close, no caller's context
+		s.refresh = dclseam.NewRefresh(interval, nil)
 	}
+	_ = s.Update(ctx)
 	return s, nil
 }
 
@@ -232,17 +238,24 @@ func intervalString(d time.Duration) string {
 	return d.String()
 }
 
-// run refreshes at every tick of t until the service ends.
-func (s *VendorInfoService) run(t clock.Ticker) {
-	defer t.Stop()
-	for {
-		select {
-		case <-s.life.Done():
-			return
-		case <-t.C():
-			_ = s.Update(s.life)
-		}
+// schedule arms the periodic refresh after one that ended, in place of the one
+// that was due: after the interval, or with again sooner.
+func (s *VendorInfoService) schedule(again bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.refresh == nil || s.isClosed() {
+		return
 	}
+	if s.timer != nil {
+		s.timer.Stop()
+	}
+	s.timer = s.opts.Clock.AfterFunc(s.refresh.Next(again), func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if !s.isClosed() {
+			s.running.Go(func() { _ = s.Update(s.life) }) // logged by Update, which arms the next one
+		}
+	})
 }
 
 func (s *VendorInfoService) isClosed() bool { return s.life.Err() != nil }
@@ -276,7 +289,10 @@ func (s *VendorInfoService) Vendors() []VendorInfo {
 // — update with #fetchVendorsFromDcl (DclVendorInfoService.ts:238-262, :369-388): nothing on a
 // closed or offline service; a refresh already running is waited for
 // instead of a second, and its outcome is this call's; a failure is logged
-// and returned, the vendors known stay. Each refresh is reported to the observers ([Observe]).
+// and returned, the vendors known stay. Each refresh is reported to the observers ([Observe]), and sets when the next
+// periodic one is due: after UpdateInterval, or after a transient failure
+// ([IsTransient]) in a minute, and then after twice as long each time up to an
+// hour (BD-Matter-DCL-RefreshRetry).
 func (s *VendorInfoService) Update(ctx context.Context) error {
 	if s.isClosed() || s.opts.Offline {
 		return nil
@@ -295,6 +311,7 @@ func (s *VendorInfoService) Update(ctx context.Context) error {
 	s.fetching = fetch
 	s.fetchMu.Unlock()
 	n, err := s.fetchVendors(ctx)
+	s.schedule(IsTransient(err) || ctx.Err() != nil)
 	s.fetchMu.Lock()
 	s.fetching = nil
 	fetch.err = err
@@ -457,7 +474,13 @@ func (s *VendorInfoService) notify(ctx context.Context, u VendorUpdate) {
 // first has cleaned up.
 func (s *VendorInfoService) Close() {
 	s.end()
-	s.loop.Wait()
+	s.mu.Lock()
+	if s.timer != nil {
+		s.timer.Stop()
+		s.timer = nil
+	}
+	s.mu.Unlock()
+	s.running.Wait()
 	s.fetchMu.Lock()
 	wait := s.fetching
 	s.fetchMu.Unlock()

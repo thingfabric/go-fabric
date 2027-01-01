@@ -23,7 +23,9 @@ import (
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/dcl"
 	"thingfabric.dev/go-fabric/internal/controllerseam"
+	"thingfabric.dev/go-fabric/internal/dclseam"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 )
 
@@ -426,6 +428,8 @@ type Manager struct {
 	post   []func()
 
 	checkTimer, queueTimer clock.Timer
+	// checks says when the next periodic check is due; nil without one.
+	checks *dclseam.Refresh
 	// queueGen tells the queue timer's tick apart from a stopped one's.
 	queueGen uint64
 	// expiryTimer is internal.expiryTimer (#scheduleExpiry), expiryGen
@@ -523,6 +527,9 @@ func New(cfg Config) (*Manager, error) {
 	if m.log == nil {
 		m.log = slog.Default()
 	}
+	if every, periodic := checkInterval(cfg.UpdateCheck); periodic {
+		m.checks = dclseam.NewRefresh(every, m.rand)
+	}
 	m.obs = &observers{log: m.log}
 	m.progress.follow(cfg.BDX, m.bdxSessionStarted, nil)
 	if m.cfg.AnnouncementInterval == 0 {
@@ -535,7 +542,8 @@ func New(cfg Config) (*Manager, error) {
 // (SoftwareUpdateManager.ts:264-294 at 2fc8945be): the
 // announcements start per [Config].AnnounceAsDefaultProvider and the first
 // update check is scheduled 5 to 10 minutes later, then periodically, as
-// [Config].UpdateCheck says; under [CheckOnRequestOnly] no check is
+// [Config].UpdateCheck says, and sooner after one that failed for a reason that may
+// pass; under [CheckOnRequestOnly] no check is
 // scheduled. With [Config].Consents the stored consents are restored
 // first ([ConsentStore]), with [Config].AvailableUpdates the stored
 // updates found ([AvailableUpdateStore]).
@@ -556,7 +564,7 @@ func (m *Manager) Start() {
 		m.checkTimer.Stop()
 		m.checkTimer = nil
 	}
-	if _, periodic := checkInterval(m.cfg.UpdateCheck); !periodic {
+	if m.checks == nil {
 		m.log.Info("ota.manager.check_on_request_only")
 	} else {
 		delay := 5*time.Minute + time.Duration(math.Floor(m.rand()*300))*time.Second
@@ -572,10 +580,11 @@ func (m *Manager) Start() {
 // (SoftwareUpdateManager.ts:359-372 at 2fc8945be). It runs, as
 // every timer's check, on a goroutine Close cancels and waits for.
 func (m *Manager) initializeUpdateCheck() {
-	if err := m.runCheck(); err != nil {
+	err := m.runCheck()
+	if err != nil {
 		m.log.Info("ota.manager.initial_check_failed", slog.Any("err", err))
 	}
-	m.scheduleCheck()
+	m.scheduleCheck(err)
 }
 
 // runCheck is a timer's update check under the manager's life: the
@@ -584,19 +593,22 @@ func (m *Manager) runCheck() error {
 	return m.checkForUpdates(m.life)
 }
 
-func (m *Manager) scheduleCheck() {
+// scheduleCheck arms the check after one that ended with failed: after the
+// period, or sooner when failed may pass ([dcl.IsTransient]), a server that was
+// not reached for one (BD-Matter-DCL-RefreshRetry).
+func (m *Manager) scheduleCheck(failed error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	every, periodic := checkInterval(m.cfg.UpdateCheck)
-	if m.closed || !periodic {
+	if m.closed || m.checks == nil {
 		return
 	}
-	m.checkTimer = m.clock.AfterFunc(every, func() {
+	m.checkTimer = m.clock.AfterFunc(m.checks.Next(dcl.IsTransient(failed)), func() {
 		m.goWork(func() {
-			if err := m.runCheck(); err != nil {
+			err := m.runCheck()
+			if err != nil {
 				m.log.Info("ota.manager.check_failed_products", slog.Any("err", err))
 			}
-			m.scheduleCheck()
+			m.scheduleCheck(err)
 		})
 	})
 }
