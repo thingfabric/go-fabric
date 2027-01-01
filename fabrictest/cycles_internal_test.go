@@ -5,7 +5,6 @@ package fabrictest
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"path/filepath"
 	"runtime"
@@ -19,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/surface"
 )
 
@@ -164,7 +164,7 @@ func (s *Site) counts(t *testing.T) map[string]int {
 		t.Fatalf("no files: %v", err)
 	}
 	for _, file := range files {
-		db, err := sql.Open("sqlite", "file:"+file+"?mode=ro")
+		db, err := store.OpenSQLite(file)
 		if err != nil {
 			t.Fatal(err)
 		}

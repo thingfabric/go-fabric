@@ -187,18 +187,22 @@ func TestOpenSQLiteRefusesAnotherProcess(t *testing.T) {
 // TestOpenSQLiteRefusesAnotherProcessUnderAnotherName: a database file opened
 // through a symbolic link is the file it leads to, for another process as well.
 func TestOpenSQLiteRefusesAnotherProcessUnderAnotherName(t *testing.T) {
-	if !store.LocksInstances {
-		t.Skip("no instance lock on this operating system")
-	}
 	dir := t.TempDir()
 	path, link := filepath.Join(dir, "matter.db"), filepath.Join(t.TempDir(), "link.db")
 	if err := os.Symlink(path, link); err != nil {
-		t.Skipf("no symbolic links here: %v", err)
+		t.Fatal(err)
 	}
 	holder := startHolder(t, path)
 	db, err := store.OpenSQLite(link)
 	if err == nil {
 		_ = db.Close()
+	}
+	if !store.LocksInstances {
+		// No instance lock here: the second process opens, as documented.
+		if err != nil {
+			t.Fatalf("open without a lock: %v", err)
+		}
+		return
 	}
 	if le := (*store.LockError)(nil); !errors.As(err, &le) || le.PID != holder.Process.Pid || le.Path != link {
 		t.Fatalf("open through the link: %v, want a refusal that names process %d", err, holder.Process.Pid)
