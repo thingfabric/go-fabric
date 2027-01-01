@@ -365,9 +365,9 @@ type ICD interface {
 // 1, and settings, which the same atomic write stores: what the store's next life
 // starts with is there as soon as the former one is gone. nil stores none.
 // Mirrors matter.js ServerNode.resetStorage
-// (packages/node/src/node/ServerNode.ts:243-258), which clears the fabrics,
-// the sessions, the occurrences and the credentials and erases the node's
-// store; the specification asks no less of a factory reset (Core §13.4). The
+// (packages/node/src/node/ServerNode.ts:243-258), which erases the peers, clears
+// the sessions, the fabrics, the occurrences, the stored subscriptions and the
+// credentials and erases the node's store; the specification asks no less of a factory reset (Core §13.4). The
 // SQLite [Store] also scrubs the file, so the erased bytes are not left in its
 // free pages or its write-ahead log ([Store.Erase]).
 // fabric:reachable:reason="the method set store.Port embeds; node and controller call Erase through Port, so no call edge names the interface itself"

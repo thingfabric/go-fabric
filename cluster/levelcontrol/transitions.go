@@ -512,13 +512,15 @@ func (s *Server) describeSelfReported() []datatype.AttributeID {
 // MatterClose implements [contract.Lifecycle]: a transition stops
 // where it is, and a CurrentLevel report the quieter holds back is dropped
 // with its timer, both without a report, so no timer of the server
-// outlives it. It no longer listens to a host's own On/Off port. Mirrors matter.js
+// outlives it. Mirrors matter.js
 // packages/node/src/behaviors/level-control/LevelControlServer.ts:888-893
 // at 2fc8945be ([Symbol.asyncDispose] closes the transitions) and
 // packages/general/src/util/Observable.ts:806-815, :1276-1280 (disposing
 // the behavior's events disposes each QuietObservable, which stops its
 // "delayed emit" timer, #stop :1309-1314). The quieter stays usable: a
 // later command reports by its rules again.
+//
+// The server no longer listens to a host's own On/Off port.
 //
 // It waits for a running step or command, which may wait for the host, until
 // ctx ends at most. It then returns ctx's error, and the transition stops with

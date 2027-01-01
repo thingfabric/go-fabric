@@ -345,6 +345,7 @@ unit removes the line with the row.
 | BD-Matter-BLE-RefusedRadioRetried | `BlenoBleServer.ts:243` at `2fc8945be`: an error of the advertisement's start is logged (`:238`) and its handling is left open (presence; the services are set only without one, `:240-241`, and an error of theirs is logged the same way, `:250-251`) | `packages/nodejs-ble/src/BlenoBleServer.ts` | `"// TODO handle transport error"` | this module's own rule: a refused service or advertisement is tried again until the window ends. connectedhomeip was not read (unverified) | no |
 | BD-Matter-DCL-RefreshRetry | `DclCertificateService.ts:433-435` at `2fc8945be`: an update that failed is made again by the periodic timer alone (presence) | `packages/protocol/src/dcl/DclCertificateService.ts` | `"this.#updateTimer = Time.getPeriodicTimer(\"DCL Certificate Update\", updateInterval, () =>"` | this module's own rule: another try after a minute, and then after twice as long each time up to an hour | no |
 | BD-Matter-CommissioningNote | `CommissioningClient.ts:338-341` at `2fc8945be`: a commissioned node's address and `commissionedAt` are set after the whole flow returned, and committed at `:364` (presence); `Peers.ts:343`: every error code ends a completion, and the node is deleted (`:355`) (presence) | `packages/node/src/behavior/system/commissioning/CommissioningClient.ts`<br>`packages/node/src/node/client/Peers.ts` | `"const { address, fabricIndexOnPeer } = await commissioner.commission(commissioningOptions);\n            this.state.peerAddress = address;"`<br>`"if (response.errorCode !== GeneralCommissioning.CommissioningError.Ok) {"` | this module's own rule; connectedhomeip's controller has no note either (`src/controller/CHIPDeviceController.cpp:4634-4647`, `src/controller/AutoCommissioner.cpp:686-687` at `043d5633`) | no |
+| BD-Matter-FactoryReset-Marked | `ServerNode.ts:243-258` at `2fc8945be`: the reset erases one store after the other and writes nothing before the first (presence) | `packages/node/src/node/ServerNode.ts` | `"protected async resetStorage() {\n        await MatterAggregateError.settleSeries("` | this module's own rule; connectedhomeip marks a reset on one platform (`src/platform/bouffalolab/common/BflbConfig.cpp:207-213`, its start `:27-54` at `043d5633`) | no |
 | BD-Matter-Call-OverdueBounded | `Transaction.ts:29` at `2fc8945be`: a wait for a resource another transaction holds has no limit (presence); `CommandInvokeResponse.ts:494`: the command's handler is awaited without one (presence) | `packages/general/src/transaction/Transaction.ts`<br>`packages/protocol/src/action/server/CommandInvokeResponse.ts` | `"add a timeout for resource locking"`<br>`"const response = await invoker(request, this.session);"` | connectedhomeip `src/app/InteractionModelEngine.cpp:618-622`, `:984-989`, `src/lib/core/CHIPConfig.h:922`, `:992` at `043d5633` for BUSY; the times are this module's own | no |
 
 ## Spec over matter.js — register
@@ -5993,7 +5994,8 @@ inline callbacks mirror that (`BD-Matter-Node-ObserversSynchronous`). The asynch
 0025 principle 8 asks for (`OnChangedAsync`, typed and on `device.Device`) is the module's own:
 one serial goroutine per device, owned by the device, started when the device is added to a node
 and drained — waited for — by `Aggregator.Remove`, `Aggregator.Replace` and `Node.Stop` (ADR 0026
-principle 5), so a change reported while the device is not added is not delivered to the queued
+principle 5), each until its context ends; the callbacks' contexts end then, and the error says so
+(`BatchError.Callbacks`, `ErrStopIncomplete`). So a change reported while the device is not added is not delivered to the queued
 callbacks (`device/lifecycle.go` `OnChangedAsync`). Reasoning: a queue without an owner that
 stops it is a goroutine leak; a change before the device is part of a node has no controller and
 no report, and the inline `OnChanged` still sees it.
@@ -11854,3 +11856,27 @@ By design (ADR 0039 decision 7: the overlay is what the XML states). A controlle
 - **Here** the mode is chosen by the same rule, and from there on the command is a ChangeToMode of the kit's server: the host's `ModeChanger` is asked for a change only and answers whether it takes place.
 
 By design: one port for both commands, so a host states once which changes it carries out. The answers differ only where an application of connectedhomeip would name another mode, or refuse one that is current. Pinned by `cluster/modebase:TestThermostatModeByCoreTag`.
+
+### BD-Matter-FactoryReset-Marked — a factory reset is marked before its first delete and finished by the next start
+
+`Node.FactoryReset` writes a mark (`store.SettingFactoryResetPending`) before it touches anything else. The mark goes with the store's rows in the erase's one write, and a `New` on a store that still carries it finishes the reset before it builds anything, or fails. matter.js erases without one: a series of erases, peers first and the node's store last (`packages/node/src/node/ServerNode.ts:243-258` at `2fc8945be`); an error crashes the construction of the node (`:196-198`). Of connectedhomeip's platforms one marks a reset and repeats it at the start (`src/platform/bouffalolab/common/BflbConfig.cpp:207-213`, `:27-54` at `043d5633`).
+
+Reason: a process that ends between two erases would come back as a node with part of what it held, fabrics without their keys among it. A store that refuses the mark leaves the node as it was. `store.Restore` takes no snapshot that carries the mark. Pinned by `node:TestAFactoryResetCutShortIsFinished` and `store:TestRestoreRefusesASnapshotOfABegunReset`. Register row above; the row closes when matter.js notes a reset before it erases.
+
+### BD-Matter-Restore-RaisesNumbers — a restored store goes on above the numbers it has used
+
+`store.Restore` raises the numbers a peer remembers above those of the snapshot and of the store it replaces: event numbers by 2^32, the Check-In and the group message counter by 2^20, the next endpoint number, the ConfigurationVersions and the rotating identifier's count by 1000 (`store/restore_counters.go`). matter.js and connectedhomeip have no restore. What they have is a reserve for a process that ends: matter.js starts the Check-In counter 1000 on (`packages/protocol/src/icd/IcdCounter.ts:16`, `:51` at `2fc8945be`) and takes event numbers in blocks of 1000 (`packages/protocol/src/events/BaseEventStore.ts:43`), and its group counter goes on at the stored mark (`packages/protocol/src/protocol/MessageCounter.ts:131-152`, `:161-164`); connectedhomeip starts 100 on for Check-Ins (`src/app/icd/server/ICDConfigurationData.h:53` at `043d5633`), 1000 for group messages (`src/transport/GroupPeerMessageCounter.h:36`) and 65536 for events (`src/include/platform/CHIPDeviceConfig.h:1481`).
+
+Reason: a backup is days old, not one reserve. Without the raise a controller skips the events of a restored node, a client takes its Check-Ins for replays, and a new device gets the endpoint number of another one. By design: a divergence no peer sees but by numbers that jump ahead. Pinned by `store:TestRestoreRaisesWhatMustNotGoBack`, `TestRestoreOfALongRunWithoutAFormerStore` and `fabrictest:TestRestoredStoresServe`.
+
+### BD-Matter-InlineCallbacks-LeftBehind — a host callback that does not return is left behind
+
+A host callback that is told a change inline is left behind after one second (`listenerPatience`, `internal/changetx/seam.go`; an `OnAttributeChanged` or `OnEvent` observer after half of that). The other callbacks and the wire's reports go on, and it is told what it missed when it returns. matter.js awaits each observer of an emit before the next (`packages/general/src/util/Observable.ts:369-391` at `2fc8945be`) and each `$Changed` event of a commit before the next (`packages/node/src/behavior/state/managed/Datasource.ts:1511-1523`), with no limit; a reactor's later reactions queue behind the one that runs (`packages/node/src/behavior/internal/Reactors.ts:172-176`, `:359-371`).
+
+Reason: here a callback runs beside the request, on a goroutine of its own, so one that blocks would hold a lock the wire needs; a limit keeps the node answering. Who sees it: a host whose callback takes longer than that, by a warning (`matter.callbacks.late`) and by changes that reach it late. Pinned by `node:TestABlockedHostCallbackKeepsNoValueFromTheWire`.
+
+### BD-Matter-OperationalTime-HourlyWrite — the operational time is stored hourly
+
+The operational time is stored one minute after a start, then at doubling pauses up to one hour, and at the stop (`operationalTimes`, `node/node.go`). matter.js stores it every five minutes while the node is online and when it goes offline (`packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts:430-435`, `:440-442` at `2fc8945be`).
+
+Reason: the attribute counts hours, and an idle node should not write to its medium every few minutes. A process that is killed loses at most an hour. Pinned by `node:TestCountBootAndOperationalTime`.
