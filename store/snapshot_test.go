@@ -493,21 +493,21 @@ func TestSnapshotRelativePath(t *testing.T) {
 }
 
 // TestSnapshotRemovesLeftovers (#763): the temporary files of the path a
-// process that died during a snapshot left behind are removed by the next
-// snapshot of the path; another path's, names that only look like one and
+// process that died during a snapshot left behind, and the journals SQLite
+// kept beside them, are removed by the next snapshot of the path; another path's, names that only look like one and
 // a directory stay.
 func TestSnapshotRemovesLeftovers(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	db := openFileDB(t, t.TempDir())
 	dir := t.TempDir()
-	for _, name := range []string{"backup.snapshot.tmp-123", "backup.snapshot.tmp-4567"} {
+	for _, name := range []string{"backup.snapshot.tmp-123", "backup.snapshot.tmp-4567", "backup.snapshot.tmp-4567-journal"} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte("half"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	kept := make([]string, 0, 4)
-	kept = append(kept, "other.snapshot.tmp-1", "backup.snapshot.tmp-notmine", "backup.snapshot.tmp-")
+	kept := make([]string, 0, 5)
+	kept = append(kept, "other.snapshot.tmp-1", "backup.snapshot.tmp-notmine", "backup.snapshot.tmp-", "backup.snapshot.tmp--journal")
 	for _, name := range kept {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte("x"), 0o600); err != nil {
 			t.Fatal(err)

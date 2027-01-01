@@ -102,9 +102,10 @@ func Snapshot(ctx context.Context, db *sql.DB, path string) error {
 }
 
 // removeLeftovers removes the temporary files of path an earlier
-// [Snapshot] left behind: the names os.CreateTemp gives for path's
-// pattern, its base name, ".tmp-" and a decimal suffix. Anything else in
-// the directory stays.
+// [Snapshot] or [Restore] left behind: the names os.CreateTemp gives for
+// path's pattern, its base name, ".tmp-" and a decimal suffix, and the
+// "-journal" SQLite keeps beside the target of a VACUUM INTO while it
+// writes. Anything else in the directory stays.
 func removeLeftovers(path string) {
 	dir, prefix := filepath.Dir(path), filepath.Base(path)+tmpInfix
 	entries, err := os.ReadDir(dir)
@@ -113,6 +114,7 @@ func removeLeftovers(path string) {
 	}
 	for _, e := range entries {
 		suffix, ok := strings.CutPrefix(e.Name(), prefix)
+		suffix = strings.TrimSuffix(suffix, "-journal")
 		if !ok || suffix == "" || strings.Trim(suffix, "0123456789") != "" || !e.Type().IsRegular() {
 			continue
 		}
