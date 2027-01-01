@@ -60,6 +60,11 @@ var (
 	// ErrPayloadTooLarge surfaces when a Send call exceeds
 	// [MaxDatagramSize].
 	ErrPayloadTooLarge = errors.New("udp: payload exceeds Matter datagram limit")
+	// ErrReceiveStopped says that a role's socket no longer receives: its reads
+	// failed for good, or it was closed under the role, and it is not open again
+	// yet. bridge.Bridge.NetworkErr and controller.Controller.NetworkErr answer
+	// with it, as mdns.ErrReceiveStopped says it of DNS-SD.
+	ErrReceiveStopped = errors.New("udp: the socket stopped receiving")
 )
 
 // Handler is invoked by [Listener.Serve] for every received datagram.
@@ -308,7 +313,7 @@ func (l *Listener) Serve(ctx context.Context, handler Handler) error {
 			// every read for maxConsecutiveReadErrors in a row, ends the
 			// loop — the caller then sees the error.
 			readErrors++
-			if socketGone(err) || readErrors >= maxConsecutiveReadErrors {
+			if udperr.Gone(err) || readErrors >= maxConsecutiveReadErrors {
 				return fmt.Errorf("udp: read: %w", err)
 			}
 			lines.Log(ctx, l.logger(), slog.LevelWarn, clock.MonotonicOf(clock.System{}), "matter.udp.read_error",
@@ -475,12 +480,6 @@ const (
 	maxConsecutiveReadErrors = 100
 	readErrorPause           = 10 * time.Millisecond
 )
-
-// socketGone reports a read error that no later read can recover from:
-// the descriptor is closed or is no socket.
-func socketGone(err error) bool {
-	return errors.Is(err, syscall.EBADF) || errors.Is(err, syscall.ENOTSOCK)
-}
 
 // logger is the Listener's logger; a value built without its constructor
 // logs through slog.Default().

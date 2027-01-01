@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/storeimage"
 	"thingfabric.dev/go-fabric/internal/storeseam"
 	"thingfabric.dev/go-fabric/store"
+	"thingfabric.dev/go-fabric/transport/udp"
 )
 
 // ControllerConfig is a controller.Config wired to the site, for a
@@ -146,10 +147,6 @@ func (s *Site) controllerConfig(index int, g *inflight.Group, opts ControllerOpt
 		cfg.Listen = loopbackListen
 		return cfg, nil
 	}
-	l, err := s.listen(index, g)
-	if err != nil {
-		return cfg, fmt.Errorf("listen: %w", err)
-	}
-	cfg.Listener = l
+	cfg.OpenListener = func() (*udp.Listener, error) { return s.listen(index, g) }
 	return cfg, nil
 }

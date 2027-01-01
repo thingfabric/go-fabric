@@ -4,17 +4,76 @@
 package node
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
+	"net"
+	"sync"
 
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/groups"
+	"thingfabric.dev/go-fabric/internal/udperr"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
-// *udp.Listener is the transport group messages leave through.
-var _ groups.MulticastTransport = (*UDPListener)(nil)
+// groupSocket is the transport group messages leave through: a socket that only
+// sends, so a failure shows at a send. One that is gone is opened again then, and
+// the message goes out on the new one.
+type groupSocket struct {
+	open func() (*udp.Listener, error)
+
+	// mu guards the fields below.
+	mu      sync.Mutex
+	current *udp.Listener
+	closed  bool
+}
+
+var _ groups.MulticastTransport = (*groupSocket)(nil)
+
+// SendMulticast implements [groups.MulticastTransport].
+func (s *groupSocket) SendMulticast(group net.IP, port int, payload []byte) error {
+	s.mu.Lock()
+	l := s.current
+	s.mu.Unlock()
+	err := l.SendMulticast(group, port, payload)
+	if err == nil || !udperr.Gone(err) {
+		return err
+	}
+	next, openErr := s.replace(l)
+	if openErr != nil {
+		return errors.Join(err, openErr)
+	}
+	return next.SendMulticast(group, port, payload)
+}
+
+// replace returns the socket to use in the place of failed, which is gone: a new
+// one, or the one another send has opened meanwhile.
+func (s *groupSocket) replace(failed *udp.Listener) (*udp.Listener, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return nil, udp.ErrListenerClosed
+	}
+	if s.current != failed {
+		return s.current, nil
+	}
+	next, err := s.open()
+	if err != nil {
+		return nil, err
+	}
+	_ = failed.Close()
+	s.current = next
+	return next, nil
+}
+
+// Close closes the socket for good.
+func (s *groupSocket) Close() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.closed = true
+	return s.current.Close()
+}
 
 // groupSendAddr is the bind address of the socket group messages are sent
 // from: any IPv6 address, an ephemeral port. Group messages are IPv6
@@ -37,7 +96,8 @@ func (n *Node) startGroupSender() error {
 	if n.groupSendAddr != "" {
 		addr = n.groupSendAddr
 	}
-	l, err := udp.New(udp.Config{LocalAddr: addr, Logger: n.logger})
+	open := func() (*udp.Listener, error) { return udp.New(udp.Config{LocalAddr: addr, Logger: n.logger}) }
+	l, err := open()
 	if err != nil {
 		n.logger.Warn("matter.groups.send_socket", slog.Any("err", err))
 		if !n.servesGroups() {
@@ -45,8 +105,8 @@ func (n *Node) startGroupSender() error {
 		}
 		return fmt.Errorf("node: the group send socket, with a Groups server assembled: %w", err)
 	}
-	n.groupTx = l
-	n.groups.SetTransport(l)
+	n.groupTx = &groupSocket{open: open, current: l}
+	n.groups.SetTransport(n.groupTx)
 	return nil
 }
 

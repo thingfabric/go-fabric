@@ -237,7 +237,7 @@ type Node struct {
 	// and Aggregator use: Config.EndpointState, else persisted.
 	endpoints EndpointState
 	// groupTx is the socket group messages leave through (groupsend.go).
-	groupTx *UDPListener
+	groupTx *groupSocket
 	// groupSendAddr overrides the group send socket's bind address
 	// (groupSendAddr) in a test; empty binds the default.
 	groupSendAddr string
@@ -1995,12 +1995,12 @@ const rollbackWait = time.Second
 // [stopGrace].
 func graced(ctx context.Context) (context.Context, context.CancelFunc) {
 	waits, cancel := context.WithCancel(context.WithoutCancel(ctx))
-	grace := time.NewTimer(stopGrace)
+	grace := clock.System{}.NewTimer(stopGrace)
 	go func() {
 		defer cancel()
 		defer grace.Stop()
 		select {
-		case <-grace.C:
+		case <-grace.C():
 		case <-waits.Done():
 			return
 		}
@@ -2209,7 +2209,7 @@ func (n *Node) stopParts(ctx context.Context, work *countedWork) {
 // goroutine of its own, the host's hooks being part of that; it waits for it, and
 // for a rollback that ran already, no longer than [rollbackWait].
 func (n *Node) expireForStop(ctx context.Context) {
-	ctx, cancel := context.WithTimeout(ctx, rollbackWait)
+	ctx, cancel := clock.WithTimeout(ctx, clock.System{}, rollbackWait)
 	defer cancel()
 	if err := n.root.failSafe.Close(ctx); err == nil && !n.root.failSafe.FailSafeArmed() {
 		return

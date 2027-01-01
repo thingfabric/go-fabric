@@ -113,7 +113,7 @@ flowchart TD
   L4["servers (36)"]
   L3["model-and-protocol (176)"]
   L2["security-and-storage (24)"]
-  L1["transport (9)"]
+  L1["transport (10)"]
   L0["foundation (42)"]
   L8 -->|7| L7
   L8 -->|36| L6
@@ -129,12 +129,12 @@ flowchart TD
   L7 -->|61| L3
   L7 -->|15| L2
   L7 -->|6| L1
-  L7 -->|18| L0
+  L7 -->|19| L0
   L6 -->|6| L5
   L6 -->|12| L4
   L6 -->|291| L3
   L6 -->|42| L2
-  L6 -->|22| L1
+  L6 -->|24| L1
   L6 -->|100| L0
   L5 -->|33| L4
   L5 -->|158| L3
@@ -149,7 +149,7 @@ flowchart TD
   L3 -->|640| L0
   L2 -->|5| L1
   L2 -->|41| L0
-  L1 -->|19| L0
+  L1 -->|22| L0
 ```
 
 ### support
@@ -551,11 +551,12 @@ flowchart TD
 
 ### transport
 
-9 packages.
+10 packages.
 
 | Package | Synopsis |
 | --- | --- |
 | `internal/memnet` | Package memnet is the module's in-memory datagram network: sockets addressed like UDP whose datagrams travel over channels, so a reader blocks on a channel and nothing else. |
+| `internal/udpserve` | Package udpserve keeps a role's UDP socket receiving: a socket that failed for good is opened again after a pause, until the role ends. |
 | `mdns` | Package mdns advertises the Matter bridge over mDNS / DNS-SD per Matter Core Spec §4.3. |
 | `transport` | Package transport names what the layers above the wire need from a Matter transport, independent of which one carried a message: the connection a request arrived on, so the reply goes back on it. |
 | `transport/btp` | Package btp implements the Bluetooth Transport Protocol (Matter Core Specification §4.19): the codec of the handshake and the data segments, and the session that fragments Matter messages into segments, reassembles them, numbers and acknowledges them inside a receive window and closes the session on a protocol violation or a missed acknowledgement. |
@@ -603,7 +604,7 @@ flowchart TD
 | `internal/serverlife` | Package serverlife is the background work one cluster server owns: a context of the server's own, which the work a command starts after its answer runs under, and the goroutines that run it. |
 | `internal/sessionturn` | Package sessionturn carries the turn of a session's message through the context its handler runs under: of a session's messages the bridge handles one after the other (bridge/session\_order.go), and a handler that waits for something other than the session's next message — the peer's answer on the same session, a held WebRTC signal — hands the turn on first, so the message it waits for is not queued behind it. |
 | `internal/specbase` | Package specbase holds the helpers the cluster vocabulary (cluster/spec) and the server runtime (cluster/specserver) share that name no cluster/spec type: plain functions and a constant both packages import, so the runtime reads them without the vocabulary's seam (internal/vocabseam), which keeps only the helpers whose signature or body needs a cluster/spec type (ADR 0033 decision 6). |
-| `internal/udperr` | Package udperr classifies the error of a read on a UDP socket: \[Oversized\] reports that one datagram was longer than the receive buffer, which says nothing about the socket, so a receive loop drops that datagram and reads on. |
+| `internal/udperr` | Package udperr classifies the error of a call on a UDP socket: \[Oversized\] reports that one datagram was longer than the receive buffer, which says nothing about the socket, so a receive loop drops that datagram and reads on; \[Gone\] reports that there is no socket any more, so no later call can succeed. |
 | `internal/valueenc` | Package valueenc runs one value encoder in isolation: on an encoder of its own, under a recover, and judged by what it wrote. |
 | `internal/versiondef` | Package versiondef resolves what the module keeps by Matter version (ADR 0039): the generated packages choose their definition with \[Line\], and a server takes what it is built from at the profile its configuration names (\[Check\], \[Derive\]), never from a package variable. |
 | `internal/versionseam` | Package versionseam carries the one-way seam through which the module's tests add a Matter version the module does not serve (ADR 0039): a preview whose revisions differ from every served version's, so a test sees a value that did not come from the version's profile. |

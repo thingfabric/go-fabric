@@ -161,21 +161,23 @@ func openStack(e *env) (_ *stack, err error) {
 		return nil, fmt.Errorf("--trust: %w", err)
 	}
 	// The socket is this tool's, for --listen's IPv4 preference, so it is
-	// held to --interface here;
-	// controller.New serves it and closes it.
-	l, err := udp.New(udp.Config{LocalAddr: e.opts.listen, PreferIPv4: isIPv4Listen(e.opts.listen), Interfaces: e.opts.interfaces})
-	if err != nil {
-		return nil, err
+	// held to --interface here. Opened again, it keeps the port it has got.
+	socketAddr := e.opts.listen
+	openSocket := func() (*controller.UDPListener, error) {
+		l, err := udp.New(udp.Config{LocalAddr: socketAddr, PreferIPv4: isIPv4Listen(e.opts.listen), Interfaces: e.opts.interfaces})
+		if err == nil {
+			socketAddr = l.LocalAddr().String()
+		}
+		return l, err
 	}
 	cfg := controller.Config{
 		Version: controller.Matter16,
-		DB:      s.db, Attestation: trust, Listener: l,
+		DB:      s.db, Attestation: trust, OpenListener: openSocket,
 		VendorID: fabricVendorID, Label: fabricLabel, CAKey: rootSigner, Sealer: sealer,
 		Logger: e.log, Node: client.Config{Logger: e.log}, ManualStart: true, Names: hooks.names, Interfaces: e.opts.interfaces,
 	}
 	if e.ownNode {
 		if err := migrateSelfRecord(e.ctx, s.settings); err != nil {
-			_ = l.Close()
 			return nil, err
 		}
 		cfg.OTA = s.otaConfig()
@@ -188,7 +190,7 @@ func openStack(e *env) (_ *stack, err error) {
 	}
 	s.ctl, err = controller.New(e.ctx, cfg)
 	if err != nil {
-		return nil, err // New closed the socket
+		return nil, err
 	}
 	if selfHooks.started != nil {
 		selfHooks.started(s.ctl.Fabric().RootNodeID, s.ctl.Addr())

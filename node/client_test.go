@@ -9,14 +9,17 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"thingfabric.dev/go-fabric/client/discovery"
+	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/surface"
+	"thingfabric.dev/go-fabric/transport/udp"
 )
 
 // silentMDNS is an mDNS socket that sends nowhere and receives nothing.
@@ -111,5 +114,39 @@ func TestNodeClientStack(t *testing.T) {
 	bad.Client = &node.ClientConfig{Listen: "not an address", Names: silentNames(t)}
 	if _, err := node.New(ctx, bad); err == nil {
 		t.Fatal("New accepted an unusable client address")
+	}
+}
+
+// TestTheClientSocketIsOpenedAgain: a client socket that is gone does not leave the
+// node unable to reach its bound peers until a restart.
+func TestTheClientSocketIsOpenedAgain(t *testing.T) {
+	t.Parallel()
+	opened := make(chan *udp.Listener, 4)
+	clk := clocktest.New(time.Unix(2_000_000_000, 0))
+	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
+	cfg.Clock = clk
+	cfg.Client = &node.ClientConfig{Names: silentNames(t), OpenListener: func() (*node.UDPListener, error) {
+		l, err := udp.New(udp.Config{LocalAddr: "127.0.0.1:0"})
+		if err == nil {
+			opened <- l
+		}
+		return l, err
+	}}
+	n := newNode(t, cfg)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	_ = (<-opened).Close()
+	if err := clk.Resolve(ctx, func() error {
+		select {
+		case <-opened:
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}); err != nil {
+		t.Fatalf("the client socket is not opened again: %v", err)
+	}
+	if err := n.Stop(ctx); err != nil {
+		t.Fatal(err)
 	}
 }

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/internal/memnet"
+	"thingfabric.dev/go-fabric/internal/udpserve"
 	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/transport/udp"
@@ -152,12 +153,12 @@ func TestABrokenOperationalSocketIsReopened(t *testing.T) {
 		if s := probed(t, b); s.Healthy || !strings.Contains(s.Note, syscall.EBADF.Error()) {
 			t.Fatalf("the verdict while nothing is received = %+v, want unhealthy with the read error", s)
 		}
-		time.Sleep(udpReopenFirst + 2*udpReopenFirst)
+		time.Sleep(udpserve.ReopenFirst + 2*udpserve.ReopenFirst)
 		synctest.Wait()
 		if tries, _ := o.counts(); tries != 3 || probed(t, b).Healthy {
 			t.Fatalf("after the first two pauses: %d opens, verdict %+v, want 3 and unhealthy", tries, probed(t, b))
 		}
-		time.Sleep(4 * udpReopenFirst)
+		time.Sleep(4 * udpserve.ReopenFirst)
 		synctest.Wait()
 		if _, opened := o.counts(); opened != 2 {
 			t.Fatalf("%d sockets opened, want 2", opened)
@@ -193,7 +194,7 @@ func TestASocketThatKeepsBreakingIsReopenedLessOften(t *testing.T) {
 			}
 		}
 		_, opened := o.counts()
-		if most := int(span/udpReopenMost) + 8; opened < 3 || opened > most {
+		if most := int(span/udpserve.ReopenMost) + 8; opened < 3 || opened > most {
 			t.Errorf("%d sockets opened in %s, want 3 to %d", opened, span, most)
 		}
 	})
@@ -218,28 +219,6 @@ func TestStopEndsTheReopening(t *testing.T) {
 			t.Errorf("the verdict of a stopped bridge = %+v", s)
 		}
 	})
-}
-
-// TestReopenKeepsTheBoundPort: without a host's opener the kernel socket comes back
-// on the port the operating system chose, which the DNS-SD records announce.
-func TestReopenKeepsTheBoundPort(t *testing.T) {
-	t.Parallel()
-	b := newUnstartedBridge(t)
-	first, err := udp.New(udp.Config{LocalAddr: "127.0.0.1:0", PreferIPv4: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := first.LocalAddr().String()
-	_ = first.Close()
-	b.cfg.PreferIPv4 = true
-	again, err := b.openUDPAgain(first)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = again.Close() }()
-	if got := again.LocalAddr().String(); got != want {
-		t.Errorf("opened %s, want %s", got, want)
-	}
 }
 
 // deafAdvertiser is an advertiser whose receive loop gave up.

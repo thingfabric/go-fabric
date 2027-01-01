@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/udpserve"
 
 	"thingfabric.dev/go-fabric/binding"
 	"thingfabric.dev/go-fabric/bridge"
@@ -32,7 +33,6 @@ import (
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/secure/mattercert"
-	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/tcp"
 	"thingfabric.dev/go-fabric/transport/udp"
@@ -57,15 +57,16 @@ type ClientConfig struct {
 	Names *DiscoveryNames
 	// OpenListener, when set, opens the client socket in place of binding
 	// Listen: a socket the host bound itself, a userspace one, or an
-	// in-memory network's (udp.NewFromConn). It is called once, when the
-	// stack is built; the stack closes what it returned when the node
-	// stops.
+	// in-memory network's (udp.NewFromConn). It is called when the stack is
+	// built, and again, after a growing pause, whenever the socket failed for
+	// good; the former one is closed then. The stack closes what it returned
+	// last when the node stops.
 	OpenListener func() (*UDPListener, error)
 }
 
 // clientStack is the running client stack.
 type clientStack struct {
-	listener  *UDPListener
+	socket    *udpserve.Socket
 	exchanges *exchange.Manager
 	names     *discovery.Names
 	ownNames  bool
@@ -102,23 +103,37 @@ func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 			listen = "0.0.0.0:0"
 		}
 	}
-	var l *UDPListener
-	var err error
-	if cfg.OpenListener != nil {
-		l, err = cfg.OpenListener()
-	} else {
-		l, err = udp.New(udp.Config{LocalAddr: listen, PreferIPv4: n.cfg.Network.PreferIPv4, Logger: n.logger})
+	bind := func(addr string) (*UDPListener, error) {
+		return udp.New(udp.Config{LocalAddr: addr, PreferIPv4: n.cfg.Network.PreferIPv4, Logger: n.logger})
 	}
+	open := cfg.OpenListener
+	// The former address first: peers send their reports to it. Another port does
+	// as well, as a peer answers the source it saw last.
+	again := func(failed *UDPListener) (*UDPListener, error) {
+		if l, err := bind(failed.LocalAddr().String()); err == nil {
+			return l, nil
+		}
+		return bind(listen)
+	}
+	if open == nil {
+		open = func() (*UDPListener, error) { return bind(listen) }
+	} else {
+		again = func(*UDPListener) (*UDPListener, error) { return open() }
+	}
+	l, err := open()
 	if err != nil {
 		return nil, fmt.Errorf("node: client socket: %w", err)
 	}
-	l.OnPanicRecovered(n.panicRecovered)
-	cs := &clientStack{listener: l, names: cfg.Names, sessions: newClientSessions(n.sec, n.br, n.cfg.Clock, n.logger)}
+	socket := udpserve.NewSocket(l, udpserve.Config{
+		Clock: n.cfg.Clock, Logger: n.logger, Role: "client", PanicRecovered: n.panicRecovered,
+		Open: again,
+	})
+	cs := &clientStack{socket: socket, names: cfg.Names, sessions: newClientSessions(n.sec, n.br, n.cfg.Clock, n.logger)}
 	fail := func(err error) (*clientStack, error) {
 		cs.close(n.life)
 		return nil, err
 	}
-	cs.exchanges, err = exchange.NewManager(l, exchange.Config{
+	cs.exchanges, err = exchange.NewManager(socket, exchange.Config{
 		Version: n.version, Clock: n.cfg.Clock, Logger: n.logger, Retransmitted: n.retransmitted,
 		LocalParameters: responderSessionParams(n.version, n.cfg.Network.TCP, n.cfg.Limits.MaxPathsPerInvoke, n.cfg.Sessions),
 		// A session given up because an exchange this stack opened went
@@ -187,7 +202,7 @@ func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 		// In arrival order per secure session, as controller.New serves
 		// its socket (controller/controller.go, openNetwork).
 		mgr := cs.exchanges
-		_ = l.ServeOrdered(ctx, message.SessionOrderKey, func(buf []byte, src *net.UDPAddr, _ func()) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
+		socket.Serve(ctx, func(buf []byte, src *net.UDPAddr, _ func()) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
 	return cs, nil
 }
@@ -308,7 +323,7 @@ func (cs *clientStack) close(ctx context.Context) {
 	if cs.stop != nil {
 		cs.stop()
 	}
-	_ = cs.listener.Close()
+	_ = cs.socket.Close()
 	if cs.served != nil {
 		<-cs.served
 	}

@@ -214,7 +214,7 @@ func TestControllerDiagnoseMDNSNoOperationalNames(t *testing.T) {
 	again := config(cfg.DB)
 	clk := clocktest.New(time.Unix(2_000_000_000, 0))
 	again.Clock = clk
-	again.Listener = udp.NewFromConn(newVoidConn())
+	again.OpenListener = func() (*controller.UDPListener, error) { return udp.NewFromConn(newVoidConn()), nil }
 	c, err := controller.New(ctx, again)
 	if err != nil {
 		t.Fatal(err)

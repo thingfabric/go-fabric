@@ -66,10 +66,10 @@ import (
 	"thingfabric.dev/go-fabric/internal/netiface"
 	"thingfabric.dev/go-fabric/internal/sealseam"
 	"thingfabric.dev/go-fabric/internal/tracing"
+	"thingfabric.dev/go-fabric/internal/udpserve"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/thread/brdiscovery"
-	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/tcp"
 	"thingfabric.dev/go-fabric/transport/udp"
@@ -170,7 +170,7 @@ type Config struct {
 	// interface that is down or without an address is accepted and used from
 	// when it is up. A container bridge that is named is used.
 	//
-	// A Names, Listener, Advertiser or GroupTransport of the host's own is not
+	// A Names, OpenListener, Advertiser or GroupTransport of the host's own is not
 	// held to them: it opens them on the interfaces it wants
 	// (discovery.OpenOn, udp.Config.Interfaces).
 	Interfaces []string
@@ -258,11 +258,14 @@ type Config struct {
 	// expiry; nil is the system clock. A test passes its fake clock
 	// (fabrictest.Site.ControllerConfig).
 	Clock Clock
-	// Listener, when set, is the UDP socket the controller serves on in
-	// place of opening Listen: New serves its datagrams and Close closes
-	// it, as a New that fails does. A test passes one on its own network
-	// (fabrictest.Site.ControllerConfig); a program leaves it nil.
-	Listener *UDPListener
+	// OpenListener, when set, opens the UDP socket the controller serves on
+	// in place of binding Listen. New calls it, and the controller again,
+	// after a growing pause, whenever the socket failed for good: it has closed
+	// the former one then and takes only one on the same port. Close closes
+	// what it returned last, as a New that fails does. A test passes one on
+	// its own network (fabrictest.Site.ControllerConfig); a program leaves it
+	// nil.
+	OpenListener func() (*UDPListener, error)
 	// CAKey, when set, is the root key of our certificate authority, held
 	// outside the database: a P-256 crypto.Signer over a key file
 	// (controller/ca/keyfile), an HSM or a KMS (ca.Config.RootSigner). A
@@ -502,7 +505,7 @@ type Controller struct {
 	// concurrent Erases wait and erase one after the other.
 	stopping *client.Registry
 	eraseMu  sync.Mutex
-	udp      *UDPListener
+	udp      *udpserve.Socket
 	stop     func()
 	// stopTCP closes the TCP listener (tcp.go); tcpAddr is its address;
 	// tcp is the configuration they follow.
@@ -650,12 +653,6 @@ func checkRequired(cfg *Config) error {
 // the registry, which loads the nodes paired before. A failure tears down
 // what was built.
 func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
-	defer func() {
-		if err != nil && cfg.Listener != nil {
-			// A failed New closes the socket it was given, as Close would.
-			_ = cfg.Listener.Close()
-		}
-	}()
 	version, err := resolveVersion(ctx, &cfg)
 	if err != nil {
 		return nil, err
@@ -1091,16 +1088,26 @@ func (c *Controller) openTransports(ctx context.Context, cfg Config, listen stri
 	if err := validSessions(cfg.Sessions); err != nil {
 		return nil, err
 	}
-	l := cfg.Listener
+	var l *UDPListener
+	if cfg.OpenListener != nil {
+		if l, err = cfg.OpenListener(); err != nil {
+			return nil, fmt.Errorf("controller: the UDP socket: %w", err)
+		}
+	}
 	var tl *tcp.Listener
 	if cfg.TCP.Incoming {
 		// The pair is bound before the exchanges take the UDP socket, so
 		// a port taken for TCP is retried with a fresh UDP socket.
-		if l, tl, err = c.bindTransports(listen, l); err != nil {
+		bound, twin, err := c.bindTransports(listen, l)
+		if err != nil {
+			if l != nil {
+				_ = l.Close()
+			}
 			return nil, err
 		}
+		l, tl = bound, twin
 	}
-	if err := c.openNetwork(ctx, listen, l, openNames, exchange.Config{
+	if err := c.openNetwork(ctx, listen, l, cfg.OpenListener, openNames, exchange.Config{
 		Version: c.version, Logger: log, Clock: clk, LocalAdditionalMrpDelay: own.Margins.Messaging, LocalParameters: localParameters(c.version, cfg.TCP, cfg.Sessions),
 		Retransmitted: c.retransmitted, Tracer: cfg.Tracer,
 	}); err != nil {
@@ -1125,10 +1132,10 @@ func (c *Controller) openTransports(ctx context.Context, cfg Config, listen stri
 	return networks, nil
 }
 
-// openNetwork opens the socket (or takes the one [Config].Listener
-// gives), the exchanges over it and DNS-SD: the steps of [New] between
+// openNetwork opens the socket (or takes l, which [Config].OpenListener
+// opened), the exchanges over it and DNS-SD: the steps of [New] between
 // the fabric and the peers.
-func (c *Controller) openNetwork(ctx context.Context, listen string, l *UDPListener, openNames func(*slog.Logger) (*DiscoveryNames, error), xcfg exchange.Config) error {
+func (c *Controller) openNetwork(ctx context.Context, listen string, l *UDPListener, openListener func() (*UDPListener, error), openNames func(*slog.Logger) (*DiscoveryNames, error), xcfg exchange.Config) error {
 	log := c.log
 	if l == nil {
 		var err error
@@ -1136,16 +1143,19 @@ func (c *Controller) openNetwork(ctx context.Context, listen string, l *UDPListe
 			return err
 		}
 	}
-	c.udp = l
+	c.udp = udpserve.NewSocket(l, udpserve.Config{
+		Clock: c.clock, Logger: log, Role: "controller",
+		Open: udpserve.SameAddress(openListener, udp.Config{Interfaces: c.interfaces, Logger: log}),
+	})
 	var err error
-	if c.mgr, err = exchange.NewManager(l, xcfg); err != nil {
-		_ = l.Close()
+	if c.mgr, err = exchange.NewManager(c.udp, xcfg); err != nil {
+		_ = c.udp.Close()
 		return err
 	}
 	c.live.mgr.Store(c.mgr)
 	serveCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	served := make(chan struct{})
-	mgr := c.mgr // bound here: Close clears c.mgr while Serve runs
+	mgr, socket := c.mgr, c.udp // bound here: Close clears c.mgr while Serve runs
 	// A secure session's datagrams are handled in arrival order
 	// (message.SessionOrderKey), as the node's are: matter.js runs one
 	// unawaited chain per datagram (ExchangeManager.ts:670 at 2fc8945be) and
@@ -1158,26 +1168,16 @@ func (c *Controller) openNetwork(ctx context.Context, listen string, l *UDPListe
 	// on goroutines of their own — so the turn is released on return.
 	go func() {
 		defer close(served)
-		err := l.ServeOrdered(serveCtx, message.SessionOrderKey, func(buf []byte, src *net.UDPAddr, _ func()) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
-		if serveCtx.Err() == nil {
-			// A serve that ends before Close stopped it — the socket
-			// closed under the controller or failing every read — leaves
-			// the controller deaf, which the operator must see, as the
-			// node's bridge says it (bridge/bridge_lifecycle.go,
-			// matter.udp.serve.exit).
-			log.WarnContext(serveCtx, "matter.udp.serve.exit", slog.Any("err", cmp.Or(err, errServeEnded)))
-		}
+		// A socket that fails, or is closed under the controller, is opened
+		// again until Close ends the run.
+		socket.Serve(serveCtx, func(buf []byte, src *net.UDPAddr, _ func()) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
-	c.stop = func() { cancel(); <-served; _ = l.Close() }
+	c.stop = func() { cancel(); <-served; _ = socket.Close() }
 	if c.names, err = openNames(log); err != nil {
 		return err
 	}
 	return nil
 }
-
-// errServeEnded is the report of a socket's serve that returned no error
-// before Close stopped it.
-var errServeEnded = errors.New("controller: the socket's serve returned before Close")
 
 // keepStopping records reg as the registry a Close left with nodes still
 // stopping, for Erase to wait for.
@@ -1533,6 +1533,24 @@ func (c *Controller) TCP() TCPConfig { return c.tcp }
 // commissioner record and, with a served tree, its operational record
 // point.
 func (c *Controller) Addr() *net.UDPAddr { return c.udp.LocalAddr() }
+
+// NetworkErr is why nodes do not reach the controller now, nil while nothing is
+// known to be wrong: [udp.ErrReceiveStopped] while its UDP socket is down — the
+// controller opens it again, so the error goes away by itself — and the
+// advertiser's [mdns.Advertiser.Err]. Both are joined when both hold. It is nil
+// once Close has begun.
+func (c *Controller) NetworkErr() error {
+	c.closeMu.RLock()
+	defer c.closeMu.RUnlock()
+	if c.closed {
+		return nil
+	}
+	var advertised error
+	if c.announced != nil {
+		advertised = c.announced.adv.Err()
+	}
+	return errors.Join(c.udp.Err(), advertised)
+}
 
 // Commissioner is the commissioner the registry pairs through. A seam of
 // the role. Nil once Close has begun.

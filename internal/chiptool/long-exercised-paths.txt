@@ -155,6 +155,7 @@ thread/*
 # The schema snapshot the harness derives the PICS checks from
 # (datamodel_test.go: parity.SchemaJSON).
 parity/
+internal/atomicfile/
 internal/attestids/
 internal/attestseam/
 internal/bridgeseam/
@@ -187,6 +188,7 @@ internal/portbind/
 internal/readpass/
 internal/reportchunk/
 internal/restticker/
+internal/schemaddl/
 internal/sealseam/
 internal/serialqueue/
 internal/serverlife/
@@ -199,6 +201,7 @@ internal/surfaceseam/
 internal/thobserve/
 internal/tracing/
 internal/udperr/
+internal/udpserve/
 internal/valueenc/
 internal/valuejson/
 internal/vocabseam/

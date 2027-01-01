@@ -159,7 +159,7 @@ func TestControllerRetriesAnAutoAssignedPortTakenForTCP(t *testing.T) {
 			t.Fatal(err)
 		}
 		cfg := config(openDB(t))
-		cfg.Listener = l
+		cfg.OpenListener = func() (*controller.UDPListener, error) { return l, nil }
 		cfg.TCP = controller.TCPConfig{Incoming: true}
 		if c, err := controller.New(t.Context(), cfg); !errors.Is(err, syscall.EADDRINUSE) {
 			if err == nil {
@@ -171,7 +171,7 @@ func TestControllerRetriesAnAutoAssignedPortTakenForTCP(t *testing.T) {
 			t.Fatalf("TCP binds %q on a given socket, want one", got)
 		}
 		// A New that fails closes the socket it was given
-		// (controller.go Config.Listener, New's deferred Close): its address
+		// (controller.go openStack): its address
 		// binds again. A socket still open holds it, and the bind fails with
 		// EADDRINUSE.
 		again, err := net.ListenUDP("udp", l.LocalAddr())

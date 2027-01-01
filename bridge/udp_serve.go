@@ -6,31 +6,11 @@ package bridge
 import (
 	"context"
 	"errors"
-	"fmt"
-	"log/slog"
 	"sync"
-	"time"
 
-	"thingfabric.dev/go-fabric/clock"
-	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/internal/udpserve"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
-
-// An operational socket that failed is opened again after udpReopenFirst, then
-// after twice the pause before, udpReopenMost at the longest. A socket that served
-// for udpReopenMost begins the pauses anew.
-const (
-	udpReopenFirst = time.Second
-	udpReopenMost  = time.Minute
-)
-
-// ErrUDPReceiveStopped says that the operational UDP socket no longer receives: its
-// reads failed for good and it is not open again yet ([Bridge.NetworkErr]).
-var ErrUDPReceiveStopped = errors.New("bridge: the operational UDP socket stopped receiving")
-
-// errReopenedElsewhere is the failure of a reopening whose socket has another port
-// than the one the node announces.
-var errReopenedElsewhere = errors.New("bridge: the new operational UDP socket has another port than the first")
 
 // udpServing is the state of the operational socket's receive loop, a state
 // component of the Bridge (ADR 0005, amendment of 2026-12-11). Its fields are
@@ -74,7 +54,7 @@ func (u *udpServing) err() error {
 }
 
 // NetworkErr is why controllers do not reach the running bridge now, nil while
-// nothing is known to be wrong: [ErrUDPReceiveStopped] while the operational socket
+// nothing is known to be wrong: [udp.ErrReceiveStopped] while the operational socket
 // is down — the bridge opens it again, so the error goes away by itself — and the
 // advertiser's [mdns.Advertiser.Err]. Both are joined when both hold.
 func (b *Bridge) NetworkErr() error {
@@ -89,86 +69,13 @@ func (b *Bridge) NetworkErr() error {
 // is replaced by a new one on the same address; the loop ends only with the run.
 // Start calls it on a goroutine of its own once b.listener is l.
 func (b *Bridge) serveUDP(ctx context.Context, l *udp.Listener, done chan<- struct{}) {
-	// The handlers a failed socket had dispatched belong to the run too.
-	var handlers sync.WaitGroup
-	defer func() {
-		handlers.Wait()
-		close(done)
-	}()
-	var pause time.Duration
-	for {
-		began := b.clk().Now()
-		err := l.ServeOrdered(ctx, message.SessionOrderKey, b.handleOrderedDatagram)
-		// The listener's own close ends Serve with nil: the run is over.
-		if err == nil || ctx.Err() != nil {
-			return
-		}
-		if b.clk().Now().Sub(began) >= udpReopenMost {
-			pause = 0
-		}
-		failed := l
-		b.udpServe.setFailure(fmt.Errorf("%w: %w", ErrUDPReceiveStopped, err))
-		pause = nextUDPPause(pause)
-		b.logger.WarnContext(ctx, "matter.udp.serve.exit", slog.Any("err", err), slog.Duration("retry_in", pause))
-		// Closed before the next is opened: it may still hold the address.
-		_ = failed.Close()
-		handlers.Go(func() { _ = failed.WaitIdle(context.WithoutCancel(ctx)) })
-		if l, pause = b.reopenUDP(ctx, failed, pause); l == nil {
-			return
-		}
-	}
-}
-
-// reopenUDP waits pause and puts a new socket in the place of failed, trying again
-// after growing pauses. It returns the socket and the last pause, nil when the run
-// ended first.
-func (b *Bridge) reopenUDP(ctx context.Context, failed *udp.Listener, pause time.Duration) (*udp.Listener, time.Duration) {
-	level := slog.LevelWarn
-	for {
-		if !clock.Sleep(b.clk(), pause, ctx.Done()) {
-			return nil, 0
-		}
-		next, err := b.openUDPAgain(failed)
-		if err == nil {
-			if !b.replaceListener(failed, next) {
-				_ = next.Close()
-				return nil, 0
-			}
-			b.logger.InfoContext(ctx, "matter.udp.reopened", slog.String("listen", next.LocalAddr().String()))
-			return next, pause
-		}
-		pause = nextUDPPause(pause)
-		// The first failure of a streak is the news, its repeats are not.
-		b.logger.Log(ctx, level, "matter.udp.reopen_failed", slog.Any("err", err), slog.Duration("retry_in", pause))
-		level = slog.LevelDebug
-	}
-}
-
-// nextUDPPause is the pause after one of d, 0 for none yet.
-func nextUDPPause(d time.Duration) time.Duration {
-	return min(max(2*d, udpReopenFirst), udpReopenMost)
-}
-
-// openUDPAgain opens the address of failed, which is closed: through the host's
-// opener when it opened that one. The port stays what the DNS-SD records and the
-// TCP listener have.
-func (b *Bridge) openUDPAgain(failed *udp.Listener) (*udp.Listener, error) {
-	was := failed.LocalAddr()
-	open := b.cfg.OpenListener
-	if open == nil {
-		open = func() (*udp.Listener, error) {
-			return udp.New(udp.Config{LocalAddr: was.String(), PreferIPv4: b.cfg.PreferIPv4, Logger: b.logger})
-		}
-	}
-	next, err := open()
-	if err != nil {
-		return nil, err
-	}
-	if addr := next.LocalAddr(); addr == nil || was == nil || addr.Port != was.Port {
-		_ = next.Close()
-		return nil, fmt.Errorf("%w: %v, not %v", errReopenedElsewhere, addr, was)
-	}
-	return next, nil
+	defer close(done)
+	udpserve.Loop{
+		Clock: b.clk(), Logger: b.logger, Role: "operational", Handle: b.handleOrderedDatagram,
+		Open:    udpserve.SameAddress(b.cfg.OpenListener, udp.Config{PreferIPv4: b.cfg.PreferIPv4, Logger: b.logger}),
+		Down:    b.udpServe.setFailure,
+		Replace: b.replaceListener,
+	}.Run(ctx, l)
 }
 
 // replaceListener makes next the run's operational socket and has it join the

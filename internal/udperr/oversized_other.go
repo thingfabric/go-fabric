@@ -15,3 +15,8 @@ import (
 // returns no error; EMSGSIZE is about the size of a message wherever it
 // comes from, never about the socket.
 func Oversized(err error) bool { return errors.Is(err, syscall.EMSGSIZE) }
+
+// gone reports the system's own errors for a descriptor that is no socket.
+func gone(err error) bool {
+	return errors.Is(err, syscall.EBADF) || errors.Is(err, syscall.ENOTSOCK)
+}
