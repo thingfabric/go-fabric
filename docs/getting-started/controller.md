@@ -693,7 +693,8 @@ Casa), so a vendor id resolves to a name without the network.
 running controller, matter.js's `DclVendorInfoService`: seeded from the
 snapshot's vendors, refreshed from the ledger at once and daily, and after
 a refresh that did not reach it from a minute up to an hour later, the
-static vendors under every id the ledger does not name.
+static vendors under every id the ledger does not name. An answer without
+a vendor replaces no stored list.
 `InfoFor(vendorID)`, `Vendors()` and `ProductInfoFor(ctx, vid, pid)` (the
 ledger's device model as a UI shows it; absent for a product the ledger
 does not have) answer; `Observe` reports every refresh. `Config.DCL`

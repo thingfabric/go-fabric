@@ -33,6 +33,7 @@ pseudo-version of `main`.
 - The trust store (`controller/dcl`), the vendor list (`dcl.VendorInfoService`) and the controller's check for software updates ask again a minute after a failure that may pass, and then after twice as long each time up to an hour. They waited for the next period, a day by default, so a controller that started before its network knew no root and no update until the next day. An update of the trust store that missed single roots is made again in the same way.
 - `controller/dcl`: an update of the trust store in which a later source fails, the test ledger for one, stores the roots it had fetched. They were lost with the next restart.
 - `controller/dcl.OpenCertificateStore` gives its first update up after three requests in a row without an answer. With a ledger that accepted connections and answered nothing it waited five seconds for every root on the list.
+- `dcl.VendorInfoService`: an answer of the ledger without a vendor this client can read is a failed refresh while the service has a stored list, and the list stays. It was replaced by nothing, and after the next restart every vendor outside the built-in list had lost its name.
 
 ### Changed
 

@@ -155,6 +155,8 @@ type VendorInfoService struct {
 	// mu guards the fields below.
 	mu    sync.Mutex
 	index map[datatype.VendorID]VendorInfo
+	// kept is the number of vendors the store holds.
+	kept int
 	// refresh says when the next periodic refresh is due, and timer starts it;
 	// both are nil without one.
 	refresh *dclseam.Refresh
@@ -289,7 +291,10 @@ func (s *VendorInfoService) Vendors() []VendorInfo {
 // — update with #fetchVendorsFromDcl (DclVendorInfoService.ts:238-262, :369-388): nothing on a
 // closed or offline service; a refresh already running is waited for
 // instead of a second, and its outcome is this call's; a failure is logged
-// and returned, the vendors known stay. Each refresh is reported to the observers ([Observe]), and sets when the next
+// and returned, the vendors known stay. An answer without a vendor is a failure
+// while the store holds some: it replaces nothing, where matter.js stores it
+// (DclVendorInfoService.ts:373-386 at 2fc8945be; BD-Matter-DCL-EmptyVendorList).
+// Each refresh is reported to the observers ([Observe]), and sets when the next
 // periodic one is due: after UpdateInterval, or after a transient failure
 // ([IsTransient]) in a minute, and then after twice as long each time up to an
 // hour (BD-Matter-DCL-RefreshRetry).
@@ -332,6 +337,11 @@ func (s *VendorInfoService) fetchVendors(ctx context.Context) (int, error) {
 	}
 	stored := make([]VendorInfo, 0, len(vendors))
 	s.mu.Lock()
+	if len(vendors) == 0 && s.kept > 0 {
+		kept := s.kept
+		s.mu.Unlock()
+		return 0, dclErrorf("the ledger lists no vendor this client can read; the %d stored ones stay", kept)
+	}
 	for _, v := range vendors {
 		info := VendorInfo{
 			VendorID: v.VendorID, VendorName: v.VendorName, CompanyLegalName: v.CompanyLegalName,
@@ -398,6 +408,7 @@ func (s *VendorInfoService) loadVendors(ctx context.Context) error {
 		v.VendorLandingPageURL = dclseam.WebURL(v.VendorLandingPageURL)
 		s.index[v.VendorID] = v
 	}
+	s.kept = len(stored)
 	s.log.Info("matter.controller.dcl.vendor_info.loaded", slog.Int("vendors", len(s.index)))
 	return nil
 }
@@ -446,6 +457,9 @@ func (s *VendorInfoService) save(ctx context.Context, vendors []VendorInfo) erro
 	if err := s.store.Save(ctx, b); err != nil {
 		return fmt.Errorf("dcl: vendor store: %w", err)
 	}
+	s.mu.Lock()
+	s.kept = len(vendors)
+	s.mu.Unlock()
 	return nil
 }
 
