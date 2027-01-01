@@ -67,6 +67,7 @@ func (s *DoorLockServer) setCredentialLocked(ctx context.Context, req lockdef.Se
 		return respond(invalidCommand, nil)
 	}
 	// The answers from here on tell whether the lock holds the data.
+	defer s.attempts.attempt()()
 	guarded := s.holdsForeignCredential(credType, fabricIndex)
 	if guarded && s.guessesSpentLocked(fabricIndex) {
 		return respond(contract.StatusFailure, nil)

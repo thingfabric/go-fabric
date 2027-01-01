@@ -1345,6 +1345,7 @@ func (s *DoorLockServer) authorizeLocked(ctx context.Context, opType lockdef.Loc
 		s.emitLockOperationErrorLocked(ctx, opType, lockdef.OperationErrorUnspecified, anonymous)
 		return anonymous, spec.Errorf(contract.StatusFailure, "lock: operating mode %d allows no remote operation", mode)
 	}
+	defer s.attempts.attempt()()
 	if s.isLockedOutLocked() {
 		return anonymous, spec.Errorf(contract.StatusFailure, "lock: locked out after wrong codes")
 	}

@@ -5,6 +5,7 @@ package lock_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -22,11 +23,14 @@ type codeLock struct {
 	clk *clocktest.Fake
 }
 
-func newCodeLock(t *testing.T, clk *clocktest.Fake) *codeLock {
+func newCodeLock(t *testing.T, clk *clocktest.Fake, edit ...func(*lock.Config)) *codeLock {
 	t.Helper()
 	l := &codeLock{t: t, clk: clk}
 	l.DoorLockServer, _ = newLocal(t, func(c *lock.Config) {
 		c.WrongCodeEntryLimit, c.UserCodeTemporaryDisableTime, c.Clock = guessLimit, uint8(guessDisable/time.Second), clk
+		for _, fn := range edit {
+			fn(c)
+		}
 	})
 	return l
 }
@@ -58,7 +62,7 @@ func (l *codeLock) opens(code string, want bool) *codeLock {
 	p := []byte(code)
 	_, st := invokeStatus(l.t, l.DoorLockServer, asFabric(1), lockdef.CmdUnlockDoor, lockdef.UnlockDoorRequest{PinCode: &p})
 	if (st == contract.StatusSuccess) != want {
-		l.t.Fatalf("unlock with %s: %v, want it taken: %t", code, st, want)
+		l.t.Errorf("unlock with %s: %v, want it taken: %t", code, st, want)
 	}
 	return l
 }
@@ -69,6 +73,18 @@ func (l *codeLock) wrong(n int) *codeLock {
 		l.opens("9999", false)
 	}
 	return l
+}
+
+// guess has fabric 2 set the code of fabric 1 and wants the response's status.
+func (l *codeLock) guess(want contract.Status) {
+	l.t.Helper()
+	res, _ := invokeStatus(l.t, l.DoorLockServer, asFabric(2), lockdef.CmdSetCredential, lockdef.SetCredentialRequest{
+		OperationType: lockdef.DataOperationTypeAdd, Credential: credential(lockdef.CredentialTypePin, 5), CredentialData: pin("1234"),
+		UserIndex: noUser, UserStatus: spec.NullOf[lockdef.UserStatusEnum](), UserType: spec.NullOf[lockdef.UserTypeEnum](),
+	})
+	if got := res.(lockdef.SetCredentialResponse).Status; got != want {
+		l.t.Errorf("SetCredential: %v, want %v", got, want)
+	}
 }
 
 func (l *codeLock) wantKept(want time.Duration) {
@@ -189,25 +205,66 @@ func TestGuessesOutliveAReplacement(t *testing.T) {
 	t.Parallel()
 	clk := timedClock()
 	first := newCodeLock(t, clk).start()
-	set := func(l *codeLock) contract.Status {
-		t.Helper()
-		res, _ := invokeStatus(t, l.DoorLockServer, asFabric(2), lockdef.CmdSetCredential, lockdef.SetCredentialRequest{
-			OperationType: lockdef.DataOperationTypeAdd, Credential: credential(lockdef.CredentialTypePin, 5), CredentialData: pin("1234"),
-			UserIndex: noUser, UserStatus: spec.NullOf[lockdef.UserStatusEnum](), UserType: spec.NullOf[lockdef.UserTypeEnum](),
-		})
-		return res.(lockdef.SetCredentialResponse).Status
-	}
 	for range guessLimit {
-		if got := set(first); got != statusDuplicate {
-			t.Fatalf("SetCredential: %v, want Duplicate", got)
-		}
+		first.guess(statusDuplicate)
 	}
 	next := newCodeLock(t, clk).share(first).start()
-	if got := set(next); got != contract.StatusFailure {
-		t.Errorf("SetCredential on the next server: %v, want FAILURE", got)
-	}
+	next.guess(contract.StatusFailure)
 	clk.Advance(guessDisable)
-	if got := set(next); got != statusDuplicate {
-		t.Errorf("SetCredential after the time: %v, want Duplicate", got)
+	next.guess(statusDuplicate)
+}
+
+// trialCipher runs hook in the next comparison of a code.
+type trialCipher struct{ hook func() }
+
+func (*trialCipher) Encrypt(plain []byte) ([]byte, error) { return slices.Clone(plain), nil }
+
+func (c *trialCipher) Decrypt(data []byte) ([]byte, error) {
+	if hook := c.hook; hook != nil {
+		c.hook = nil
+		hook()
 	}
+	return slices.Clone(data), nil
+}
+
+// TestTwoServersOneAttempt: of two servers that are given a code at the same time,
+// one attempt short of the limit, the second finds the lockout of the first.
+func TestTwoServersOneAttempt(t *testing.T) {
+	t.Parallel()
+	trial := func(t *testing.T) (first, second *codeLock, cipher *trialCipher) {
+		t.Helper()
+		clk := timedClock()
+		cipher = &trialCipher{}
+		first = newCodeLock(t, clk, func(c *lock.Config) { c.Cipher = cipher }).start()
+		return first, newCodeLock(t, clk).share(first).start(), cipher
+	}
+	// beside runs fn of the second server while the first compares a code.
+	beside := func(clk *clocktest.Fake, cipher *trialCipher, fn func()) (done chan struct{}) {
+		done = make(chan struct{})
+		cipher.hook = func() {
+			go func() { defer close(done); fn() }()
+			for range 50 {
+				clk.Yield()
+			}
+		}
+		return done
+	}
+	t.Run("a wrong code beside a right one", func(t *testing.T) {
+		t.Parallel()
+		first, second, cipher := trial(t)
+		second.wrong(guessLimit - 1)
+		done := beside(first.clk, cipher, func() { second.opens("1234", false) })
+		first.wrong(1)
+		<-done
+	})
+	t.Run("SetCredential", func(t *testing.T) {
+		t.Parallel()
+		first, second, cipher := trial(t)
+		for range guessLimit - 1 {
+			second.guess(statusDuplicate)
+		}
+		done := beside(first.clk, cipher, func() { second.guess(contract.StatusFailure) })
+		first.guess(statusDuplicate)
+		<-done
+	})
 }

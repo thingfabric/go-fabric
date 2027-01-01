@@ -468,7 +468,8 @@ for UserCodeTemporaryDisableTime. Neither a restart nor a new server ends that:
   was running, and the whole of it runs anew from the start of the lock's
   server, with the count at zero. It lasts as long as it was given, also when
   the two attributes have other values by then, and ends by itself. No clock
-  has to be right for it.
+  has to be right for it. A node that starts again and again within that time
+  keeps the lockout, until it once runs for the whole of it.
 - **The endpoint is replaced in the running process**, under the same stable
   key and number. The new server goes on with the count, with what is left of
   the lockout and with the limit on SetCredential attempts.

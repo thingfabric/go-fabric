@@ -30,6 +30,10 @@ const maxLockout = 255 * time.Second
 type attempts struct {
 	clock clock.Clock
 
+	// one is held from the question whether an attempt is allowed until it is
+	// counted ([attempts.attempt]). It is taken under a server's mu and before mu.
+	one sync.Mutex
+
 	// mu is taken under a server's mu and covers no call out.
 	mu    sync.Mutex
 	count int
@@ -42,6 +46,14 @@ type attempts struct {
 	// changed says that there is one to tell.
 	servers map[*DoorLockServer]struct{}
 	changed bool
+}
+
+// attempt begins an attempt at a code; done ends it, once it was judged and counted.
+// Two servers of one record judge one after the other, so the second knows what the
+// first counted, and no more codes are tried than the limit allows.
+func (a *attempts) attempt() (done func()) {
+	a.one.Lock()
+	return a.one.Unlock
 }
 
 // lockedOut reports a running lockout.
