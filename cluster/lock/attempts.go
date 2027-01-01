@@ -11,7 +11,9 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/timedstate"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -22,7 +24,7 @@ const maxLockout = 255 * time.Second
 // attempts is the record of a lock's wrong codes: how many since the last right one,
 // the lockout that follows too many, and the fabrics' guesses at codes
 // ([credentialGuesses]). Every server that took the place of another one shares it
-// ([contract.LockoutKeeper]), a closed one that still carries out a command too.
+// ([keptLockout]), a closed one that still carries out a command too.
 //
 // Its times are [clock.MonotonicOf] readings, so a step of the wall clock neither
 // ends nor extends a lockout. They mean nothing in another process, and what was
@@ -206,11 +208,51 @@ func (s *DoorLockServer) record() *attempts {
 	return s.attempts
 }
 
-// MatterKeptLockout implements [contract.LockoutKeeper].
-func (s *DoorLockServer) MatterKeptLockout() time.Duration { return s.record().running() }
+// keptLockout is the lockout as the lock's [contract.KeptState]: the node stores its
+// duration, nothing of an attempt. What was counted is the device's, not the server's
+// that counted it, so the next server of the place counts in the same record: one
+// count, one lockout, whichever of the two carries out a command.
+type keptLockout struct{ s *DoorLockServer }
 
-// OnMatterKeptLockout implements [contract.LockoutKeeper].
-func (s *DoorLockServer) OnMatterKeptLockout(cb func(ctx context.Context)) (unsubscribe func()) {
+// Kind implements [contract.KeptState].
+func (keptLockout) Kind() contract.KeptStateKind { return contract.KeptLockout }
+
+// Value implements [contract.KeptState]: the whole duration of the running lockout.
+func (k keptLockout) Value() string { return timedstate.FormatDuration(k.s.record().running()) }
+
+// Restore implements [contract.KeptState]: refused from now on, and for the whole
+// duration from the server's start.
+func (k keptLockout) Restore(ctx context.Context, value string) error {
+	d, err := timedstate.ParseDuration(value)
+	if err == nil {
+		k.s.resumeLockout(ctx, d)
+	}
+	return err
+}
+
+// Precede implements [contract.KeptState]: the next server shares the record before it
+// is served, so no command reaches one that does not know of the attempts.
+func (k keptLockout) Precede(ctx context.Context, next contract.KeptState) {
+	if n, ok := next.(keptLockout); ok {
+		n.s.shareAttempts(ctx, k.s.record())
+	} else if d := k.Value(); d != "" {
+		_ = next.Restore(ctx, d) // one that reads none has no use for it
+	}
+}
+
+// HandOver implements [contract.KeptState]. A server that shares the record already goes
+// on as it is. With nobody there the record is emptied.
+func (k keptLockout) HandOver(ctx context.Context, successor contract.KeptStateSuccessor) {
+	if next, _ := successor(); next != nil {
+		k.Precede(ctx, next)
+		return
+	}
+	k.s.shareAttempts(ctx, nil)
+}
+
+// OnChange implements [contract.KeptState].
+func (k keptLockout) OnChange(cb func(ctx context.Context)) (unsubscribe func()) {
+	s := k.s
 	if cb == nil {
 		return func() {}
 	}
@@ -227,12 +269,12 @@ func (s *DoorLockServer) OnMatterKeptLockout(cb func(ctx context.Context)) (unsu
 	}
 }
 
-// MatterResumeLockout implements [contract.LockoutKeeper]. The duration is the one
+// resumeLockout takes the lockout of an earlier run. The duration is the one
 // the lockout was given, whatever UserCodeTemporaryDisableTime is by now: a write of
 // it changes no running lockout either. No alarm is sent a second time. Neither
 // matter.js nor connectedhomeip keeps a lockout over a restart, see
 // notes/parity/by_design.md BD-Matter-DoorLock-LockoutAcrossARestart.
-func (s *DoorLockServer) MatterResumeLockout(ctx context.Context, duration time.Duration) {
+func (s *DoorLockServer) resumeLockout(ctx context.Context, duration time.Duration) {
 	s.mu.Lock()
 	s.attempts.resume(duration)
 	if s.follows {
@@ -242,18 +284,17 @@ func (s *DoorLockServer) MatterResumeLockout(ctx context.Context, duration time.
 	s.tellLockout(ctx)
 }
 
-// MatterLockoutRecord implements [contract.LockoutKeeper].
-func (s *DoorLockServer) MatterLockoutRecord() any { return s.record() }
-
-// MatterShareLockoutRecord implements [contract.LockoutKeeper].
-func (s *DoorLockServer) MatterShareLockoutRecord(ctx context.Context, record any) {
-	other, ok := record.(*attempts)
+// shareAttempts has the server count in the record of another one from now on, but for
+// a server with a running lockout of its own. Nil is an empty record: the device was
+// removed or the node reset.
+func (s *DoorLockServer) shareAttempts(ctx context.Context, record *attempts) {
+	other := record
 	if record == nil {
-		other, ok = &attempts{clock: s.clock, changed: true}, true
+		other = &attempts{clock: s.clock, changed: true}
 	}
 	s.mu.Lock()
 	own := s.attempts
-	if !ok || other == nil || other == own || record != nil && own.lockedOut() {
+	if other == own || record != nil && own.lockedOut() {
 		s.mu.Unlock()
 		return
 	}

@@ -201,12 +201,13 @@ type EvseServer struct {
 	// kept is what each direction was given last; keptMoved: since the last
 	// unlock. decided: a command did since the server was made, or kept was
 	// taken over; not one that reached the server after its close. dischargeWaits: a discharge from before the start waits for the
-	// node's time. heir serves this server's place, nil while it is served.
+	// node's time. successor says who has this server's place, nil while it is
+	// served.
 	kept           evseKept
 	keptMoved      bool
 	decided        bool
 	dischargeWaits bool
-	heir           *EvseServer
+	successor      contract.KeptStateSuccessor
 	observers      keptObservers
 }
 
@@ -216,7 +217,7 @@ var (
 	_ contract.ClusterDataVersion      = (*EvseServer)(nil)
 	_ contract.AttributeChangeNotifier = (*EvseServer)(nil)
 	_ contract.EventReceiver           = (*EvseServer)(nil)
-	_ contract.StateKeeper             = (*EvseServer)(nil)
+	_ contract.KeptStateKeeper         = (*EvseServer)(nil)
 	_ specserver.Sink                  = (*EvseServer)(nil)
 )
 
@@ -308,15 +309,15 @@ func (s *EvseServer) unlock(ctx context.Context) {
 	tx, pending := s.tx, s.pending
 	s.tx, s.pending = nil, nil
 	host := s.host
-	moved, kept, waits, heir := s.keptMoved, s.kept, s.dischargeWaits, s.heir
+	moved, kept, waits, successor := s.keptMoved, s.kept, s.dischargeWaits, s.successor
 	s.keptMoved = false
 	s.mu.Unlock()
 	tx.Commit()
 	ctx = context.WithoutCancel(ctx)
 	if moved {
 		s.observers.tell(ctx)
-		if heir != nil { // a command that reached the server after its close
-			heir.takeOver(ctx, kept, waits, true)
+		if successor != nil { // a command that reached the server after its close
+			s.giveTo(ctx, successor, kept, waits, true)
 		}
 	}
 	if host == nil {
@@ -1213,8 +1214,8 @@ func (s *EvseServer) recalculateSessionDurationLocked(ctx context.Context) {
 func (s *EvseServer) scheduleEnabledCheckLocked(ctx context.Context) {
 	armed := hostcall.Enter(ctx)
 	s.stopEnabledTimerLocked()
-	if s.heir != nil {
-		return // the time is the heir's to keep
+	if s.successor != nil {
+		return // the time is the successor's to keep
 	}
 	arm := func(d time.Duration) {
 		s.stopEnabledTimerLocked()
@@ -1360,7 +1361,7 @@ func (s *EvseServer) disable(ctx context.Context, _ any) (any, error) {
 	if err := s.disableLocked(ctx); err != nil {
 		return nil, err
 	}
-	s.decided = s.heir == nil
+	s.decided = s.successor == nil
 	return nil, nil
 }
 
@@ -1415,7 +1416,7 @@ func (s *EvseServer) enableCharging(ctx context.Context, fields any) (any, error
 	if err := s.checkFaultOrDiagnosticLocked(); err != nil {
 		return nil, err
 	}
-	s.decided = s.heir == nil
+	s.decided = s.successor == nil
 	s.grantChargingLocked(ctx, evseGrant{Until: untilOf(r.ChargingEnabledUntil), Min: r.MinimumChargeCurrent, Max: r.MaximumChargeCurrent})
 	s.chargingEnabledLocked(ctx)
 	return nil, nil
@@ -1436,7 +1437,7 @@ func (s *EvseServer) enableDischarging(ctx context.Context, fields any) (any, er
 	if err := s.checkFaultOrDiagnosticLocked(); err != nil {
 		return nil, err
 	}
-	s.decided, s.dischargeWaits = s.heir == nil, false
+	s.decided, s.dischargeWaits = s.successor == nil, false
 	s.grantDischargingLocked(ctx, evseGrant{Until: untilOf(r.DischargingEnabledUntil), Max: r.MaximumDischargeCurrent})
 	s.dischargingEnabledLocked(ctx)
 	return nil, nil
@@ -1451,7 +1452,7 @@ func (s *EvseServer) startDiagnostics(ctx context.Context, _ any) (any, error) {
 	if s.SupplyState() != evse.SupplyStateDisabled {
 		return nil, demFailure("SupplyState %d, not Disabled", s.SupplyState())
 	}
-	s.decided = s.heir == nil
+	s.decided = s.successor == nil
 	s.setSupplyStateLocked(ctx, evse.SupplyStateDisabledDiagnostics)
 	return nil, nil
 }
@@ -1610,13 +1611,13 @@ func (s *EvseServer) MatterWriteAttribute(ctx context.Context, attrID datatype.A
 // [EvseServer.MatterClose] stopped comes back here — a reassembly that
 // puts the same object back — and the enabled-until check runs again from
 // the state: a deadline still ahead re-arms the timer, one that passed
-// while the server was out disables at once. So does one
-// [EvseServer.MatterRestoreState] gave its state.
+// while the server was out disables at once. So it does for a restored state
+// (evse_kept.go).
 func (s *EvseServer) SetEndpoint(endpoint datatype.EndpointNumber) {
 	ctx := context.Background() // no request: the bridge's reassembly carries no context
 	s.lock(ctx)
 	defer s.unlock(ctx)
-	s.endpoint, s.heir = endpoint, nil
+	s.endpoint, s.successor = endpoint, nil
 	// The store is stamped before the check, which may disable at once.
 	s.srv.SetEndpoint(endpoint) // the store emits on it (EmitEvent, the typed Record<Event>)
 	if s.quiesced {

@@ -188,8 +188,8 @@ func TestDEMStartEndsWhatTheProcessLeft(t *testing.T) {
 					before, ev := keptDEM(t, c.features, host)
 					serveDEM(t, before, ev)
 					var stored string
-					defer before.OnMatterKeptState(func(context.Context) {
-						stored = before.MatterKeptState()
+					defer keptOf(before).OnChange(func(context.Context) {
+						stored = keptOf(before).Value()
 						host.did("stored", nil)
 					})()
 					c.begin(t, before)
@@ -199,11 +199,11 @@ func TestDEMStartEndsWhatTheProcessLeft(t *testing.T) {
 
 					srv, ev := keptDEM(t, c.features, host)
 					told := ""
-					defer srv.OnMatterKeptState(func(context.Context) { told = srv.MatterKeptState(); host.did("stored", nil) })()
-					if err := srv.MatterRestoreState(t.Context(), stored); err != nil {
+					defer keptOf(srv).OnChange(func(context.Context) { told = keptOf(srv).Value(); host.did("stored", nil) })()
+					if err := keptOf(srv).Restore(t.Context(), stored); err != nil {
 						t.Fatal(err)
 					}
-					if got := srv.MatterKeptState(); got != stored || stored == "" {
+					if got := keptOf(srv).Value(); got != stored || stored == "" {
 						t.Errorf("keeps %q until it ended, want %q", got, stored)
 					}
 					if c.state != dem.ESAStatePaused {
@@ -215,7 +215,7 @@ func TestDEMStartEndsWhatTheProcessLeft(t *testing.T) {
 					if i := slices.Index(got, "stored"); i >= 0 {
 						got = slices.Delete(got, i, i+1)
 					}
-					if !slices.Equal(got, []string{c.cancel}) || told != "" || srv.MatterKeptState() != "" {
+					if !slices.Equal(got, []string{c.cancel}) || told != "" || keptOf(srv).Value() != "" {
 						t.Errorf("the host was asked %q, stored %q; want %q and nothing kept", got, told, c.cancel)
 					}
 					if srv.EsaState() != dem.ESAStateOnline {
@@ -255,20 +255,20 @@ func TestDEMInterruptedSessionTheHostRefuses(t *testing.T) {
 				before, ev := keptDEM(t, c.features, host)
 				serveDEM(t, before, ev)
 				c.begin(t, before)
-				stored := before.MatterKeptState()
+				stored := keptOf(before).Value()
 				_ = before.MatterClose(t.Context())
 				host.take()
 
 				host.set(errors.New("offline"))
 				srv, ev := keptDEM(t, c.features, host)
-				if err := srv.MatterRestoreState(t.Context(), stored); err != nil {
+				if err := keptOf(srv).Restore(t.Context(), stored); err != nil {
 					t.Fatal(err)
 				}
 				serveDEM(t, srv, ev)
 				synctest.Wait()
 				wantCalls(t, "the start", host, c.cancel)
-				if srv.MatterKeptState() != stored || len(ev.take()) != 0 {
-					t.Errorf("keeps %q after the refusal, want %q and no event", srv.MatterKeptState(), stored)
+				if keptOf(srv).Value() != stored || len(ev.take()) != 0 {
+					t.Errorf("keeps %q after the refusal, want %q and no event", keptOf(srv).Value(), stored)
 				}
 				_ = srv.SetEsaState(t.Context(), dem.ESAStateOffline)
 				synctest.Wait()
@@ -277,13 +277,13 @@ func TestDEMInterruptedSessionTheHostRefuses(t *testing.T) {
 				_ = srv.SetEsaState(t.Context(), dem.ESAStateOnline)
 				synctest.Wait()
 				wantCalls(t, "Online", host, c.cancel)
-				if got := srv.MatterKeptState(); got != "" {
+				if got := keptOf(srv).Value(); got != "" {
 					t.Errorf("keeps %q after its end", got)
 				}
 
 				host.set(errors.New("offline"))
 				again, ev := keptDEM(t, c.features, host)
-				if err := again.MatterRestoreState(t.Context(), stored); err != nil {
+				if err := keptOf(again).Restore(t.Context(), stored); err != nil {
 					t.Fatal(err)
 				}
 				serveDEM(t, again, ev)
@@ -292,7 +292,7 @@ func TestDEMInterruptedSessionTheHostRefuses(t *testing.T) {
 				time.Sleep(21 * time.Second)
 				synctest.Wait()
 				wantCalls(t, "a new session", host, c.cancel, c.began, c.over)
-				if got := again.MatterKeptState(); got != "" {
+				if got := keptOf(again).Value(); got != "" {
 					t.Errorf("keeps %q after the new session", got)
 				}
 			})
@@ -309,19 +309,20 @@ func TestDEMHandOver(t *testing.T) {
 			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
 				host := &keptHost{}
+				at := &place{}
 				first, ev1 := keptDEM(t, c.features, host)
 				second, ev2 := keptDEM(t, c.features, host)
 				serveDEM(t, first, ev1)
 				c.begin(t, first)
 				ev1.take()
-				kept := first.MatterKeptState()
+				kept := keptOf(first).Value()
 				swap := func(from, to *energy.DeviceEnergyManagementServer, ev *energyEvents) {
 					t.Helper()
 					_ = from.MatterClose(t.Context())
-					from.MatterHandOver(t.Context(), to)
+					at.hand(t.Context(), from, to)
 					serveDEM(t, to, ev)
-					if to.EsaState() != c.state || to.MatterKeptState() != kept || from.MatterKeptState() != "" {
-						t.Errorf("ESAState %v, kept %q and %q", to.EsaState(), to.MatterKeptState(), from.MatterKeptState())
+					if to.EsaState() != c.state || keptOf(to).Value() != kept || keptOf(from).Value() != "" {
+						t.Errorf("ESAState %v, kept %q and %q", to.EsaState(), keptOf(to).Value(), keptOf(from).Value())
 					}
 					if !reflect.DeepEqual(to.PowerRangeAdjustment(), first.PowerRangeAdjustment()) {
 						t.Errorf("PowerRangeAdjustment %+v", to.PowerRangeAdjustment())
@@ -382,27 +383,27 @@ func TestDEMHandOverToNobody(t *testing.T) {
 					if next == nil {
 						host.set(errors.New("offline"))
 						left, lev := keptDEM(t, c.features, host)
-						_ = left.MatterRestoreState(t.Context(), srv.MatterKeptState())
+						_ = keptOf(left).Restore(t.Context(), keptOf(srv).Value())
 						serveDEM(t, left, lev)
 						synctest.Wait()
 						host.set(nil)
 						host.take()
 						_ = left.MatterClose(t.Context())
-						left.MatterHandOver(t.Context(), nil)
+						(&place{}).hand(t.Context(), left, nil)
 						wantCalls(t, what, host, c.cancel)
 						continue
 					}
 					_ = srv.MatterClose(t.Context())
 					if n := next(); n != nil {
-						srv.MatterHandOver(t.Context(), n)
-						if n.EsaState() != dem.ESAStateOnline || n.MatterKeptState() != "" {
-							t.Errorf("%s: ESAState %v, keeps %q", what, n.EsaState(), n.MatterKeptState())
+						(&place{}).hand(t.Context(), srv, n)
+						if n.EsaState() != dem.ESAStateOnline || keptOf(n).Value() != "" {
+							t.Errorf("%s: ESAState %v, keeps %q", what, n.EsaState(), keptOf(n).Value())
 						}
 					} else {
-						srv.MatterHandOver(t.Context(), nil)
+						(&place{}).hand(t.Context(), srv, nil)
 					}
 					wantCalls(t, what, host, c.cancel)
-					if got := srv.MatterKeptState(); got != "" {
+					if got := keptOf(srv).Value(); got != "" {
 						t.Errorf("%s: keeps %q", what, got)
 					}
 				}
@@ -424,7 +425,7 @@ func TestDEMHandOverDuringACommand(t *testing.T) {
 		go func() { defer close(done); demSessionCases()["pause"].begin(t, first) }()
 		synctest.Wait()
 		_ = first.MatterClose(t.Context())
-		first.MatterHandOver(t.Context(), second)
+		(&place{}).hand(t.Context(), first, second)
 		serveDEM(t, second, ev2)
 		time.Sleep(5 * time.Second)
 		close(host.hold)
@@ -453,19 +454,19 @@ func TestDEMOptOutIsKept(t *testing.T) {
 		t.Fatal(err)
 	}
 	for srv, want := range map[*energy.DeviceEnergyManagementServer]dem.OptOutStateEnum{fresh: dem.OptOutStateGridOptOut, stated: dem.OptOutStateNoOptOut} {
-		if err := srv.MatterRestoreState(t.Context(), first.MatterKeptState()); err != nil || srv.OptOutState() != want {
+		if err := keptOf(srv).Restore(t.Context(), keptOf(first).Value()); err != nil || srv.OptOutState() != want {
 			t.Errorf("restored: %v, OptOutState %v, want %v", err, srv.OptOutState(), want)
 		}
 	}
 	next, _ := keptDEM(t, keptPA, host)
-	fresh.MatterHandOver(t.Context(), next)
-	stated.MatterHandOver(t.Context(), stated)
-	if next.OptOutState() != dem.OptOutStateGridOptOut || next.MatterKeptState() != first.MatterKeptState() {
-		t.Errorf("handed over: OptOutState %v, keeps %q", next.OptOutState(), next.MatterKeptState())
+	(&place{}).hand(t.Context(), fresh, next)
+	(&place{}).hand(t.Context(), stated, stated)
+	if next.OptOutState() != dem.OptOutStateGridOptOut || keptOf(next).Value() != keptOf(first).Value() {
+		t.Errorf("handed over: OptOutState %v, keeps %q", next.OptOutState(), keptOf(next).Value())
 	}
 	for _, bad := range []string{"{", `{"optOut":9}`} {
 		srv, _ := keptDEM(t, keptPA, host)
-		if err := srv.MatterRestoreState(t.Context(), bad); err == nil || srv.OptOutState() != dem.OptOutStateNoOptOut {
+		if err := keptOf(srv).Restore(t.Context(), bad); err == nil || srv.OptOutState() != dem.OptOutStateNoOptOut {
 			t.Errorf("%s: %v, OptOutState %v", bad, err, srv.OptOutState())
 		}
 	}

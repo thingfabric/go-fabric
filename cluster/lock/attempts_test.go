@@ -52,8 +52,40 @@ func (l *codeLock) close() *codeLock {
 }
 
 func (l *codeLock) share(other *codeLock) *codeLock {
-	l.MatterShareLockoutRecord(l.t.Context(), other.MatterLockoutRecord())
+	other.lockout().Precede(l.t.Context(), l.lockout())
 	return l
+}
+
+// lockout is the lock's kept lockout.
+func (l *codeLock) lockout() contract.KeptState {
+	for _, s := range l.MatterKeptStates() {
+		if s.Kind() == contract.KeptLockout {
+			return s
+		}
+	}
+	l.t.Fatal("the lock keeps no lockout")
+	return nil
+}
+
+// kept is the duration a store would have of the lockout.
+func (l *codeLock) kept() time.Duration {
+	l.t.Helper()
+	v := l.lockout().Value()
+	if v == "" {
+		return 0
+	}
+	d, err := time.ParseDuration(v)
+	if err != nil {
+		l.t.Fatal(err)
+	}
+	return d
+}
+
+func (l *codeLock) resume(d time.Duration) {
+	l.t.Helper()
+	if err := l.lockout().Restore(l.t.Context(), d.String()); (err == nil) != (d > 0) {
+		l.t.Fatalf("restoring %v: %v", d, err)
+	}
 }
 
 // opens unlocks with the code and wants it taken or not.
@@ -89,7 +121,7 @@ func (l *codeLock) guess(want contract.Status) {
 
 func (l *codeLock) wantKept(want time.Duration) {
 	l.t.Helper()
-	if got := l.MatterKeptLockout(); got != want {
+	if got := l.kept(); got != want {
 		l.t.Fatalf("%v kept, want %v", got, want)
 	}
 }
@@ -116,8 +148,8 @@ func TestALockoutIsToldByTheServerInPlace(t *testing.T) {
 	first := newCodeLock(t, clk).start().wrong(2)
 	next := newCodeLock(t, clk).share(first).start()
 	told := make(chan time.Duration, 8)
-	next.OnMatterKeptLockout(nil)()
-	unsubscribe := next.OnMatterKeptLockout(func(context.Context) { told <- next.MatterKeptLockout() })
+	next.lockout().OnChange(nil)()
+	unsubscribe := next.lockout().OnChange(func(context.Context) { told <- next.kept() })
 	first.close().wrong(1)
 	if got := <-told; got != guessDisable {
 		t.Fatalf("%v told, want the lockout", got)
@@ -161,7 +193,7 @@ func TestResumedLockout(t *testing.T) {
 	t.Run("before the start", func(t *testing.T) {
 		t.Parallel()
 		l := newCodeLock(t, timedClock())
-		l.MatterResumeLockout(t.Context(), time.Minute)
+		l.resume(time.Minute)
 		l.clk.Advance(time.Hour)
 		l.opens("1234", false).start()
 		l.clk.Advance(59 * time.Second)
@@ -172,9 +204,9 @@ func TestResumedLockout(t *testing.T) {
 	t.Run("after it", func(t *testing.T) {
 		t.Parallel()
 		l := newCodeLock(t, timedClock()).start()
-		l.MatterResumeLockout(t.Context(), 0)
+		l.resume(0)
 		l.opens("1234", true)
-		l.MatterResumeLockout(t.Context(), time.Minute)
+		l.resume(time.Minute)
 		l.opens("1234", false)
 		l.clk.Advance(time.Minute)
 		l.opens("1234", true)
@@ -182,20 +214,36 @@ func TestResumedLockout(t *testing.T) {
 	t.Run("beside its own", func(t *testing.T) {
 		t.Parallel()
 		l := newCodeLock(t, timedClock()).start().wrong(3)
-		l.MatterResumeLockout(t.Context(), time.Minute)
+		l.resume(time.Minute)
 		l.wantKept(guessDisable)
 	})
 }
 
-// TestSharedRecordsRefused: a record of another kind changes nothing, nor does one
-// beside a lockout of the server's own; nil empties the record.
+// otherLockout is the lockout of a host's own lock.
+type otherLockout struct {
+	contract.KeptState
+	restored []string
+}
+
+func (o *otherLockout) Restore(_ context.Context, value string) error {
+	o.restored = append(o.restored, value)
+	return nil
+}
+
+// TestSharedRecordsRefused: a record beside a lockout of the server's own changes
+// nothing, a lock of another implementation is locked out for the whole time, and with
+// nobody in its place the record is emptied.
 func TestSharedRecordsRefused(t *testing.T) {
 	t.Parallel()
 	clk := timedClock()
 	l := newCodeLock(t, clk).start().wrong(3)
-	l.MatterShareLockoutRecord(t.Context(), "another server's")
+	other := &otherLockout{}
+	l.lockout().HandOver(t.Context(), func() (contract.KeptState, bool) { return other, true })
+	if !slices.Equal(other.restored, []string{guessDisable.String()}) {
+		t.Errorf("another lock was given %q", other.restored)
+	}
 	l.share(l).share(newCodeLock(t, clk)).opens("1234", false)
-	l.MatterShareLockoutRecord(t.Context(), nil)
+	l.lockout().HandOver(t.Context(), contract.NoKeptStateSuccessor)
 	l.wantKept(0)
 	l.opens("1234", true)
 }

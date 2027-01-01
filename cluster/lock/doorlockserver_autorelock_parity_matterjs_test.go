@@ -16,7 +16,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/lock"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
-	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/timedstate"
 )
 
 var (
@@ -86,13 +86,13 @@ func TestStartRelocksAnUnlockedLock(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			l := newTimedLock(t, timedClock(), &state)
-			l.srv.MatterContinueTimedState(t.Context(), contract.TimedState{Duration: 30 * time.Second})
+			timedOf(l.srv).Continue(t.Context(), timedstate.Taken{Duration: 30 * time.Second})
 			l.relocks(time.Hour, 0) // not before it is served
 			l.start()
 			l.relocks(29*time.Second, 0)
 			l.start() // as every reassembly calls it
 			l.relocks(time.Second, 1)
-			if d := l.srv.MatterKeptDuration(); d != 0 {
+			if d := timedOf(l.srv).State.Duration(); d != 0 {
 				t.Errorf("%v kept after the relock", d)
 			}
 		})

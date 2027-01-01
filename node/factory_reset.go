@@ -119,7 +119,7 @@ func (n *Node) FactoryReset(ctx context.Context) error {
 			return errors.Join(append(errs, err)...)
 		}
 	}
-	n.nonVolatile.dropTimed(ctx)
+	n.nonVolatile.dropKept(ctx)
 	left, err := n.eraseStores(ctx, stores)
 	errs = append(errs, left, err)
 	n.closeOwnedDB()

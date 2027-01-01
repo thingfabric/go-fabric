@@ -2,8 +2,8 @@
 // Copyright (C) 2026 The go-fabric Authors.
 
 // Package timedstate is what a cluster server keeps of a state a command limited
-// in time, beside the timer that ends it: the part of a
-// [contract.TimedStateKeeper] the servers share.
+// in time, beside the timer that ends it: the part of a [contract.KeptState] of the
+// kind [contract.KeptTimed] the servers share.
 //
 // The timer is the server's. A [State] says how long the state was given, whether
 // a start still has to find out if it holds, and what a closed server had left.
@@ -15,8 +15,6 @@ import (
 	"slices"
 	"sync"
 	"time"
-
-	"thingfabric.dev/go-fabric/contract"
 )
 
 // State is the kept part of a server's timed state; the zero value keeps
@@ -39,7 +37,7 @@ type State struct {
 	cutResumed bool
 
 	// late takes what a server limits after its state was taken.
-	late func(ctx context.Context, state contract.TimedState)
+	late func(ctx context.Context, state Taken)
 
 	changed   bool
 	observers map[uint64]func(ctx context.Context)
@@ -135,14 +133,14 @@ func (s *State) Start() {
 
 // PassTo has what the server limits from now on given to late until
 // [State.Start]: the server was closed and its state taken. nil is nobody.
-func (s *State) PassTo(late func(ctx context.Context, state contract.TimedState)) {
+func (s *State) PassTo(late func(ctx context.Context, state Taken)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.late = late
 }
 
 // PassesTo is the function of [State.PassTo].
-func (s *State) PassesTo() (late func(ctx context.Context, state contract.TimedState)) {
+func (s *State) PassesTo() (late func(ctx context.Context, state Taken)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.late
@@ -150,10 +148,10 @@ func (s *State) PassesTo() (late func(ctx context.Context, state contract.TimedS
 
 // Take returns what a closed server had, now read on its clock, and keeps
 // nothing of it.
-func (s *State) Take(now time.Duration) contract.TimedState {
+func (s *State) Take(now time.Duration) Taken {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := contract.TimedState{Duration: s.duration, Running: s.cut}
+	out := Taken{Duration: s.duration, Running: s.cut}
 	if s.cut {
 		out.Remaining, out.Resumed = s.ends-now, s.cutResumed
 	}
@@ -165,7 +163,7 @@ func (s *State) Take(now time.Duration) contract.TimedState {
 // Continue takes over state and reports whether the server is to act on it: not
 // when a command has decided already, but for a late state beside none, nor for a state with nothing in it. A
 // state that was not running waits.
-func (s *State) Continue(state contract.TimedState) bool {
+func (s *State) Continue(state Taken) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if (s.commanded && (!state.Late || s.duration != 0)) || (!state.Running && state.Duration <= 0) {
@@ -181,7 +179,7 @@ func (s *State) keepLocked(d time.Duration) {
 	s.duration = d
 }
 
-// Observe implements OnMatterKeptDuration.
+// Observe calls fn after each change of the duration ([State.Tell]).
 func (s *State) Observe(fn func(ctx context.Context)) (unsubscribe func()) {
 	if fn == nil {
 		return func() {}

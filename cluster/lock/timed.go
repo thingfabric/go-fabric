@@ -12,9 +12,10 @@ import (
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/observe"
+	"thingfabric.dev/go-fabric/internal/timedstate"
 )
 
-// The auto-relock beyond the server that scheduled it ([contract.TimedStateKeeper]).
+// The auto-relock beyond the server that scheduled it ([contract.KeptState]).
 // UnlockWithTimeout and AutoRelockTime are one case: the duration kept is the one
 // the running relock was given.
 //
@@ -26,22 +27,23 @@ import (
 // by hand while the node was down, and a bolt thrown seconds later meets an open
 // door. The door's position is not looked at, here or at any other relock.
 
-// MatterKeptDuration implements [contract.TimedStateKeeper].
-func (s *DoorLockServer) MatterKeptDuration() time.Duration { return s.timed.Duration() }
-
-// OnMatterKeptDuration implements [contract.TimedStateKeeper].
-func (s *DoorLockServer) OnMatterKeptDuration(cb func(ctx context.Context)) (unsubscribe func()) {
-	return s.timed.Observe(cb)
+// MatterKeptStates implements [contract.KeptStateKeeper]: the relock, and the lockout
+// after wrong codes.
+func (s *DoorLockServer) MatterKeptStates() []contract.KeptState {
+	return []contract.KeptState{
+		timedstate.Kept{State: &s.timed, Take: s.takeTimedState, Continue: s.continueTimedState},
+		keptLockout{s},
+	}
 }
 
-// MatterTakeTimedState implements [contract.TimedStateKeeper].
-func (s *DoorLockServer) MatterTakeTimedState(ctx context.Context, late func(ctx context.Context, state contract.TimedState)) contract.TimedState {
+// takeTimedState is [timedstate.Kept.Take].
+func (s *DoorLockServer) takeTimedState(ctx context.Context, late func(ctx context.Context, state timedstate.Taken)) timedstate.Taken {
 	s.timed.PassTo(late)
 	return s.takeTimed(ctx)
 }
 
 // takeTimed stops a relock and takes what it had left.
-func (s *DoorLockServer) takeTimed(ctx context.Context) contract.TimedState {
+func (s *DoorLockServer) takeTimed(ctx context.Context) timedstate.Taken {
 	defer s.timed.Tell(ctx)
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -56,7 +58,7 @@ func (s *DoorLockServer) passTimed(ctx context.Context) {
 	if late == nil {
 		return
 	}
-	if state := s.takeTimed(ctx); state != (contract.TimedState{}) {
+	if state := s.takeTimed(ctx); state != (timedstate.Taken{}) {
 		late(ctx, state)
 	}
 }
@@ -83,10 +85,10 @@ func (s *DoorLockServer) awaitOperation(ctx context.Context) error {
 	return nil
 }
 
-// MatterContinueTimedState implements [contract.TimedStateKeeper]. A running relock
+// continueTimedState is [timedstate.Kept.Continue]. A running relock
 // goes on whatever LockState says: a lock told to open a moment ago may still read
 // Locked, and the relock asks when it is due.
-func (s *DoorLockServer) MatterContinueTimedState(ctx context.Context, state contract.TimedState) {
+func (s *DoorLockServer) continueTimedState(ctx context.Context, state timedstate.Taken) {
 	s.mu.Lock()
 	if s.timed.Continue(state) && state.Running {
 		s.armAutoRelockLocked(ctx, max(state.Remaining, 0))
@@ -176,7 +178,7 @@ func (s *DoorLockServer) judgeLocked(ctx context.Context, state lockdef.LockStat
 	case s.served && s.autoRelock == nil && (seen == nil || *seen != state):
 		if d := s.autoRelockTime(); d > 0 {
 			s.timed.Drop() // of a relock the hardware refused
-			s.timed.Continue(contract.TimedState{Duration: d, Running: true, Remaining: d, Late: true})
+			s.timed.Continue(timedstate.Taken{Duration: d, Running: true, Remaining: d, Late: true})
 			s.armAutoRelockLocked(ctx, d)
 			s.seen = &state
 		}

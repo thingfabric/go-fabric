@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/timedstate"
 )
 
@@ -26,10 +25,10 @@ func TestStateAcrossAClose(t *testing.T) {
 	if got := s.Waiting(); got != whole {
 		t.Errorf("%v waits after the close, want %v", got, whole)
 	}
-	if got, want := s.Take(25*time.Second), (contract.TimedState{Duration: whole, Running: true, Remaining: 15 * time.Second}); got != want {
+	if got, want := s.Take(25*time.Second), (timedstate.Taken{Duration: whole, Running: true, Remaining: 15 * time.Second}); got != want {
 		t.Errorf("taken %+v, want %+v", got, want)
 	}
-	if got := s.Take(25 * time.Second); got != (contract.TimedState{}) {
+	if got := s.Take(25 * time.Second); got != (timedstate.Taken{}) {
 		t.Errorf("taken twice: %+v", got)
 	}
 }
@@ -38,28 +37,28 @@ func TestStateAcrossAClose(t *testing.T) {
 // unless it runs.
 func TestStateContinue(t *testing.T) {
 	t.Parallel()
-	waits := contract.TimedState{Duration: whole}
+	waits := timedstate.Taken{Duration: whole}
 	for name, c := range map[string]struct {
 		before   func(*timedstate.State)
-		state    contract.TimedState
+		state    timedstate.Taken
 		taken    bool
 		duration time.Duration
 		waiting  time.Duration
 	}{
 		"waiting":         {nil, waits, true, whole, whole},
-		"running":         {nil, contract.TimedState{Duration: whole, Running: true, Remaining: time.Second}, true, whole, 0},
-		"run out":         {nil, contract.TimedState{Duration: whole, Running: true, Remaining: -time.Second}, true, whole, 0},
-		"nothing":         {nil, contract.TimedState{}, false, 0, 0},
-		"negative":        {nil, contract.TimedState{Duration: -1}, false, 0, 0},
+		"running":         {nil, timedstate.Taken{Duration: whole, Running: true, Remaining: time.Second}, true, whole, 0},
+		"run out":         {nil, timedstate.Taken{Duration: whole, Running: true, Remaining: -time.Second}, true, whole, 0},
+		"nothing":         {nil, timedstate.Taken{}, false, 0, 0},
+		"negative":        {nil, timedstate.Taken{Duration: -1}, false, 0, 0},
 		"after a command": {func(s *timedstate.State) { s.Command(0) }, waits, false, 0, 0},
 		"late after a command": {
 			func(s *timedstate.State) { s.Command(0) },
-			contract.TimedState{Duration: whole, Running: true, Remaining: whole, Late: true},
+			timedstate.Taken{Duration: whole, Running: true, Remaining: whole, Late: true},
 			true, whole, 0,
 		},
 		"late beside a command's own": {
 			func(s *timedstate.State) { s.Command(time.Minute) },
-			contract.TimedState{Duration: whole, Running: true, Remaining: whole, Late: true},
+			timedstate.Taken{Duration: whole, Running: true, Remaining: whole, Late: true},
 			false, time.Minute, 0,
 		},
 		"after a close": {func(s *timedstate.State) { s.Command(0); s.Close(nil) }, waits, true, whole, whole},
@@ -128,9 +127,9 @@ func TestStatePassesOnUntilAStart(t *testing.T) {
 	t.Parallel()
 	var s timedstate.State
 	passed := 0
-	s.PassTo(func(context.Context, contract.TimedState) { passed++ })
+	s.PassTo(func(context.Context, timedstate.Taken) { passed++ })
 	if late := s.PassesTo(); late != nil {
-		late(t.Context(), contract.TimedState{})
+		late(t.Context(), timedstate.Taken{})
 	}
 	if passed != 1 {
 		t.Errorf("passed on %d times, want once", passed)
@@ -141,7 +140,7 @@ func TestStatePassesOnUntilAStart(t *testing.T) {
 	if s.PassesTo() != nil {
 		t.Error("passes on after the start")
 	}
-	if got, want := s.Take(0), (contract.TimedState{Duration: whole}); got != want {
+	if got, want := s.Take(0), (timedstate.Taken{Duration: whole}); got != want {
 		t.Errorf("taken %+v, want %+v", got, want)
 	}
 }

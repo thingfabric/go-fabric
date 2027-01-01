@@ -305,7 +305,7 @@ type DoorLockServer struct {
 	follows          bool
 	autoRelock       *serverTimer
 	// timed is the relock's duration, which outlives the server
-	// ([contract.TimedStateKeeper]). seen is the state of the lock judged last, nil
+	// ([contract.KeptState]). seen is the state of the lock judged last, nil
 	// when none was since the start or since a relock was scheduled; asked counts the
 	// questions for it ([DoorLockServer.lockStateReported]).
 	timed        timedstate.State
@@ -410,8 +410,7 @@ var (
 	_ contract.ClusterDataVersion = (*DoorLockServer)(nil)
 	_ contract.EventReceiver      = (*DoorLockServer)(nil)
 	_ contract.Lifecycle          = (*DoorLockServer)(nil)
-	_ contract.TimedStateKeeper   = (*DoorLockServer)(nil)
-	_ contract.LockoutKeeper      = (*DoorLockServer)(nil)
+	_ contract.KeptStateKeeper    = (*DoorLockServer)(nil)
 )
 
 // New builds a DoorLock server. The feature selection is held to the
@@ -843,7 +842,7 @@ func (s *DoorLockServer) SetEndpoint(endpoint datatype.EndpointNumber) {
 // (DoorLockServer.ts:182-189). A relock that was running is not lost with it: the
 // bridge hands it to the server that takes this one's place, and a start that
 // finds the lock still unlocked gives it its whole time again
-// ([contract.TimedStateKeeper]). An ExpiringUser's deadline stays stored and is
+// ([contract.KeptState]). An ExpiringUser's deadline stays stored and is
 // checked on its next use. A timer action already running (an auto-relock moving the
 // hardware) finishes first, and so does a running command, whose relock is then
 // kept as well: MatterClose returns once they have returned, or with ctx's error

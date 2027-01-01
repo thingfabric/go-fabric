@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/timedstate"
 	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
@@ -82,13 +83,13 @@ func (l *timedLight) wants(when string, on bool, onTime, offWait uint16, kept ti
 	l.t.Helper()
 	gotOn, _ := l.MatterRead(l.t.Context(), onoffdef.AttrOnTime)
 	gotOff, _ := l.MatterRead(l.t.Context(), onoffdef.AttrOffWaitTime)
-	if l.OnOff() != on || gotOn != onTime || gotOff != offWait || l.MatterKeptDuration() != kept {
-		l.t.Fatalf("%s: OnOff %t, OnTime %v, OffWaitTime %v, %v kept; want %t, %d, %d, %v", when, l.OnOff(), gotOn, gotOff, l.MatterKeptDuration(), on, onTime, offWait, kept)
+	if l.OnOff() != on || gotOn != onTime || gotOff != offWait || timedOf(l).State.Duration() != kept {
+		l.t.Fatalf("%s: OnOff %t, OnTime %v, OffWaitTime %v, %v kept; want %t, %d, %d, %v", when, l.OnOff(), gotOn, gotOff, timedOf(l).State.Duration(), on, onTime, offWait, kept)
 	}
 }
 
 // waitsFor is the state a start finds stored.
-func waitsFor(d time.Duration) contract.TimedState { return contract.TimedState{Duration: d} }
+func waitsFor(d time.Duration) timedstate.Taken { return timedstate.Taken{Duration: d} }
 
 // TestStartGivesATimedOnItsWholeTime: a device that is on when the server starts,
 // with a duration an earlier run left, goes off after all of it, and shows it in
@@ -96,7 +97,7 @@ func waitsFor(d time.Duration) contract.TimedState { return contract.TimedState{
 func TestStartGivesATimedOnItsWholeTime(t *testing.T) {
 	t.Parallel()
 	l := newTimedLight(t, newFakeClock(), func(c *onoff.Config) { c.Initial = onoffdef.Patch{OnOff: new(true)} })
-	l.MatterContinueTimedState(t.Context(), waitsFor(30*time.Second))
+	timedOf(l).Continue(t.Context(), waitsFor(30*time.Second))
 	l.wants("before the start", true, 0, 0, 30*time.Second)
 	l.start().wants("at the start", true, 300, 0, 30*time.Second)
 	l.clock.Advance(20 * time.Second)
@@ -113,7 +114,7 @@ func TestStartGivesATimedOnItsWholeTime(t *testing.T) {
 func TestHostOffEndsAResumedTimedOn(t *testing.T) {
 	t.Parallel()
 	l := newTimedLight(t, newFakeClock(), func(c *onoff.Config) { c.Initial = onoffdef.Patch{OnOff: new(true)} })
-	l.MatterContinueTimedState(t.Context(), waitsFor(30*time.Second))
+	timedOf(l).Continue(t.Context(), waitsFor(30*time.Second))
 	l.start().clock.Advance(10 * time.Second)
 	l.Set(t.Context(), false)
 	l.wants("after the host's off", false, 0, 0, 0)
@@ -138,7 +139,7 @@ func TestTakenTimedOnGoesOn(t *testing.T) {
 			old.close()
 			clock.Advance(gap)
 			next := newTimedLight(t, clock, func(c *onoff.Config) { c.Initial = onoffdef.Patch{OnOff: new(true)} })
-			next.MatterContinueTimedState(t.Context(), old.MatterTakeTimedState(t.Context(), nil))
+			timedOf(next).Continue(t.Context(), timedOf(old).Take(t.Context(), nil))
 			next.start()
 			left := uint16(1)
 			if gap == 5*time.Second {
@@ -155,14 +156,14 @@ func TestTakenTimedOnGoesOn(t *testing.T) {
 	t.Run("a command was quicker", func(t *testing.T) {
 		t.Parallel()
 		l := newTimedLight(t, newFakeClock(), nil).start().invoke(onoffdef.CmdOn, nil)
-		l.MatterContinueTimedState(t.Context(), contract.TimedState{Duration: 30 * time.Second, Running: true, Remaining: time.Second})
+		timedOf(l).Continue(t.Context(), timedstate.Taken{Duration: 30 * time.Second, Running: true, Remaining: time.Second})
 		l.wants("after the command", true, 0, 0, 0)
 	})
 	t.Run("without the Lighting feature", func(t *testing.T) {
 		t.Parallel()
 		l := newTimedLight(t, newFakeClock(), func(c *onoff.Config) { c.Features = 0 })
-		l.MatterContinueTimedState(t.Context(), waitsFor(30*time.Second))
-		if d := l.MatterKeptDuration(); d != 0 {
+		timedOf(l).Continue(t.Context(), waitsFor(30*time.Second))
+		if d := timedOf(l).State.Duration(); d != 0 {
 			t.Errorf("%v kept by a server without OnTime", d)
 		}
 	})
@@ -205,13 +206,13 @@ func TestKeptDurationFollowsTheCountdown(t *testing.T) {
 			l := newTimedLight(t, newFakeClock(), nil).start().onFor(30 * time.Second)
 			l.clock.Advance(10 * time.Second)
 			told := 0
-			defer l.OnMatterKeptDuration(func(context.Context) { told++ })()
+			defer timedOf(l).OnChange(func(context.Context) { told++ })()
 			c.do(l)
 			want := 0
 			if c.kept != 30*time.Second {
 				want = 1
 			}
-			if got := l.MatterKeptDuration(); got != c.kept || told != want {
+			if got := timedOf(l).State.Duration(); got != c.kept || told != want {
 				t.Errorf("%v kept, told %d times; want %v and %d", got, told, c.kept, want)
 			}
 		})
@@ -224,10 +225,10 @@ func TestRefusedOffOfAResumedTimedOn(t *testing.T) {
 	t.Parallel()
 	l := newTimedLight(t, newFakeClock(), func(c *onoff.Config) { c.Initial = onoffdef.Patch{OnOff: new(true)} })
 	l.sink.refuse = true
-	l.MatterContinueTimedState(t.Context(), waitsFor(30*time.Second))
+	timedOf(l).Continue(t.Context(), waitsFor(30*time.Second))
 	l.start().clock.Advance(time.Hour)
-	if !l.OnOff() || l.MatterKeptDuration() != 30*time.Second {
-		t.Fatalf("OnOff %t, %v kept after the refusal", l.OnOff(), l.MatterKeptDuration())
+	if !l.OnOff() || timedOf(l).State.Duration() != 30*time.Second {
+		t.Fatalf("OnOff %t, %v kept after the refusal", l.OnOff(), timedOf(l).State.Duration())
 	}
 	l.sink.mu.Lock()
 	l.sink.refuse = false
@@ -252,7 +253,7 @@ func TestAStartEndsTheOldCountdown(t *testing.T) {
 	l.Set(t.Context(), false) // the duration goes, the countdown runs on
 	l.close().start().clock.Advance(time.Hour)
 	l.Set(t.Context(), true)
-	if got := l.close().MatterTakeTimedState(t.Context(), nil); got != (contract.TimedState{}) {
+	if got := timedOf(l.close()).Take(t.Context(), nil); got != (timedstate.Taken{}) {
 		t.Errorf("taken %+v, want nothing", got)
 	}
 }
@@ -264,10 +265,10 @@ func TestAResumedTimedOnStaysOneWhenHandedOn(t *testing.T) {
 	on := func(c *onoff.Config) { c.Initial = onoffdef.Patch{OnOff: new(true)} }
 	clock := newFakeClock()
 	first := newTimedLight(t, clock, on)
-	first.MatterContinueTimedState(t.Context(), waitsFor(30*time.Second))
+	timedOf(first).Continue(t.Context(), waitsFor(30*time.Second))
 	first.start().close()
 	next := newTimedLight(t, clock, on)
-	next.MatterContinueTimedState(t.Context(), first.MatterTakeTimedState(t.Context(), nil))
+	timedOf(next).Continue(t.Context(), timedOf(first).Take(t.Context(), nil))
 	next.start()
 	next.Set(t.Context(), false)
 	next.Set(t.Context(), true)
@@ -280,7 +281,7 @@ func TestAResumedTimedOnStaysOneWhenHandedOn(t *testing.T) {
 func TestAPlaceholderOffIsNotJudged(t *testing.T) {
 	t.Parallel()
 	l := newTimedLight(t, newFakeClock(), nil)
-	l.MatterContinueTimedState(t.Context(), waitsFor(30*time.Second))
+	timedOf(l).Continue(t.Context(), waitsFor(30*time.Second))
 	l.Set(t.Context(), false)
 	l.Set(t.Context(), true)
 	l.start().wants("at the start", true, 300, 0, 30*time.Second)
@@ -291,18 +292,18 @@ func TestAPlaceholderOffIsNotJudged(t *testing.T) {
 // nothing for one that limits nothing.
 func TestACommandPastTheTakePassesItsTimeOn(t *testing.T) {
 	t.Parallel()
-	want := contract.TimedState{Duration: 30 * time.Second, Running: true, Remaining: 30 * time.Second}
+	want := timedstate.Taken{Duration: 30 * time.Second, Running: true, Remaining: 30 * time.Second}
 	t.Run("taken before", func(t *testing.T) {
 		t.Parallel()
 		l := newTimedLight(t, newFakeClock(), nil).start().close()
-		var late []contract.TimedState
-		l.MatterTakeTimedState(t.Context(), func(_ context.Context, s contract.TimedState) { late = append(late, s) })
+		var late []timedstate.Taken
+		timedOf(l).Take(t.Context(), func(_ context.Context, s timedstate.Taken) { late = append(late, s) })
 		l.invoke(onoffdef.CmdOn, nil)
 		if len(late) != 0 {
 			t.Fatalf("passed on %+v for an On", late)
 		}
 		l.onFor(30 * time.Second)
-		if !slices.Equal(late, []contract.TimedState{want}) {
+		if !slices.Equal(late, []timedstate.Taken{want}) {
 			t.Errorf("passed on %+v, want %+v", late, want)
 		}
 	})
@@ -310,14 +311,14 @@ func TestACommandPastTheTakePassesItsTimeOn(t *testing.T) {
 		t.Parallel()
 		sink := &takingSink{}
 		l := newTimedLight(t, newFakeClock(), func(c *onoff.Config) { c.Sink = sink }).start()
-		var late []contract.TimedState
+		var late []timedstate.Taken
 		sink.do = func(ctx context.Context) {
-			if got := l.MatterTakeTimedState(ctx, func(_ context.Context, s contract.TimedState) { late = append(late, s) }); got != (contract.TimedState{}) {
+			if got := timedOf(l).Take(ctx, func(_ context.Context, s timedstate.Taken) { late = append(late, s) }); got != (timedstate.Taken{}) {
 				t.Errorf("taken %+v before the command ended", got)
 			}
 		}
 		l.onFor(30 * time.Second)
-		if !slices.Equal(late, []contract.TimedState{want}) {
+		if !slices.Equal(late, []timedstate.Taken{want}) {
 			t.Errorf("passed on %+v, want %+v", late, want)
 		}
 	})
@@ -329,4 +330,14 @@ type takingSink struct{ do func(ctx context.Context) }
 func (s *takingSink) SetOnOff(ctx context.Context, _ bool) error {
 	s.do(ctx)
 	return nil
+}
+
+// timedOf is srv's timed state as it is stored and handed over.
+func timedOf(srv contract.KeptStateKeeper) timedstate.Kept {
+	for _, s := range srv.MatterKeptStates() {
+		if k, ok := s.(timedstate.Kept); ok {
+			return k
+		}
+	}
+	return timedstate.Kept{}
 }

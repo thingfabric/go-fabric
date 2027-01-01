@@ -7,27 +7,29 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/store"
 )
 
-// stateForm is the kept state of a [contract.StateKeeper] in the server's own form,
-// empty for none.
-type stateForm struct{}
+// keptForm is the [contract.KeptState] of a kind, in the server's own form, empty for
+// none.
+type keptForm struct{ kind contract.KeptStateKind }
 
-func (stateForm) holds(k *nvKey, srv contract.ClusterServer) bool { return k.srv == srv }
+func (keptForm) holds(k *nvKey, srv contract.ClusterServer) bool { return k.srv == srv }
 
-func (stateForm) read(srv contract.ClusterServer) (any, bool) {
-	s, ok := srv.(contract.StateKeeper)
-	if !ok {
+func (f keptForm) read(srv contract.ClusterServer) (any, bool) {
+	s := keptStateOf(srv, f.kind)
+	if s == nil {
 		return nil, false
 	}
-	return s.MatterKeptState(), true
+	return s.Value(), true
 }
 
-func (stateForm) encode(value any) (string, error) {
+func (keptForm) encode(value any) (string, error) {
 	s, ok := value.(string)
 	if !ok {
 		return "", fmt.Errorf("node: a state kept as %T", value)
@@ -35,33 +37,46 @@ func (stateForm) encode(value any) (string, error) {
 	return s, nil
 }
 
-func (stateForm) storesHeld() bool { return false }
+func (keptForm) storesHeld() bool { return false }
 
-// stateKey is the state of srv's kept state on ep, nil for a server without one: of a
-// bridged endpoint with a stable key, as [nonVolatile.timedKey].
-func (v *nonVolatile) stateKey(ep *endpoint.Endpoint, slot nvSlot, srv contract.ClusterServer) *nvKey {
-	if _, ok := srv.(contract.StateKeeper); !ok || ep.IsRoot() || ep.IsAggregator() || !comparableServer(srv) {
+// keptStateOf is srv's state of the kind, nil for none.
+func keptStateOf(srv contract.ClusterServer, kind contract.KeptStateKind) contract.KeptState {
+	if k, ok := srv.(contract.KeptStateKeeper); ok {
+		for _, s := range k.MatterKeptStates() {
+			if s.Kind() == kind {
+				return s
+			}
+		}
+	}
+	return nil
+}
+
+// keptStates are the states of srv on ep the persister keeps, the host's own server's
+// among them: of a bridged endpoint, where the servers with such states are, and one
+// with a stable key. Without it the number may be another device's in the next run.
+func keptStates(ep *endpoint.Endpoint, srv contract.ClusterServer) []contract.KeptState {
+	k, ok := srv.(contract.KeptStateKeeper)
+	if !ok || ep.IsRoot() || ep.IsAggregator() || !comparableServer(srv) {
 		return nil
 	}
 	if _, keyed := keyString(ep.SourceKey); !keyed {
 		return nil
 	}
-	return v.keyState(nvID{slot: slot, state: true})
+	return slices.DeleteFunc(slices.Clone(k.MatterKeptStates()), func(s contract.KeptState) bool {
+		return !slices.Contains(contract.KeptStateKinds(), s.Kind()) // no erasure would find it
+	})
 }
 
-// keepState gives srv the state stored under k and stores each change of it from now
-// on, until the returned function is called. A server whose place another one serves
-// gets that one's state from the bridge at the swap, and not the stored one: what
-// runs there is no state a start finds.
-func (v *nonVolatile) keepState(ctx context.Context, k *nvKey, srv contract.ClusterServer, served bool) (unsubscribe func()) {
-	keeper, ok := srv.(contract.StateKeeper)
-	if k == nil || !ok {
-		return func() {}
-	}
+// keepState gives srv the value stored of its state and stores each change of it from
+// now on, until the returned function is called. A server whose place another one
+// serves gets that one's state from the bridge at the swap, and not the stored one:
+// what runs there is no state a start finds.
+func (v *nonVolatile) keepState(ctx context.Context, slot nvSlot, srv contract.ClusterServer, state contract.KeptState) (unsubscribe func()) {
+	k := v.keyState(nvID{slot: slot, kept: state.Kind()})
 	raw, _, err := v.takeStored(ctx, k, srv, false)
-	unsubscribe = keeper.OnMatterKeptState(func(ctx context.Context) { v.heldChanged(ctx, k) })
-	if err == nil && raw != "" && !served {
-		err = keeper.MatterRestoreState(ctx, raw)
+	unsubscribe = state.OnChange(func(context.Context) { v.keptChanged(ctx, k) })
+	if err == nil && raw != "" && !v.servesKept(slot, state.Kind()) {
+		err = state.Restore(ctx, raw)
 	}
 	if err != nil {
 		v.n.logger.WarnContext(ctx, "nonvolatile.restore", slog.String("key", k.setting), slog.Any("err", err))
@@ -69,8 +84,8 @@ func (v *nonVolatile) keepState(ctx context.Context, k *nvKey, srv contract.Clus
 	return unsubscribe
 }
 
-// servesState reports that the bridge serves a [contract.StateKeeper] in slot now.
-func (v *nonVolatile) servesState(slot nvSlot) bool {
+// servesKept reports that the bridge serves a state of the kind in slot now.
+func (v *nonVolatile) servesKept(slot nvSlot, kind contract.KeptStateKind) bool {
 	topo := v.n.br.Topology()
 	if topo == nil {
 		return false
@@ -80,12 +95,52 @@ func (v *nonVolatile) servesState(slot nvSlot) bool {
 			continue
 		}
 		for _, srv := range endpoint.ClusterServers(ep) {
-			if _, ok := srv.(contract.StateKeeper); ok && srv.MatterDescribe().ID == slot.cluster {
+			if srv.MatterDescribe().ID == slot.cluster && keptStateOf(srv, kind) != nil {
 				return true
 			}
 		}
 	}
 	return false
+}
+
+// keptChanged stores the state k's server keeps now.
+func (v *nonVolatile) keptChanged(ctx context.Context, k *nvKey) {
+	k.store.Lock()
+	defer k.store.Unlock()
+	k.changed = true
+	v.settle(ctx, k)
+}
+
+// settleKept stores what the servers in place after a reassembly keep: a state that a
+// server dropped while the one to replace it was met already is still stored.
+func (v *nonVolatile) settleKept(ctx context.Context) {
+	v.mu.Lock()
+	var keys []*nvKey
+	for id, k := range v.keys {
+		if id.kept != "" && !v.stopped {
+			keys = append(keys, k)
+		}
+	}
+	v.mu.Unlock()
+	for _, k := range keys {
+		v.keptChanged(ctx, k)
+	}
+}
+
+// dropKept has every server met let go of what it keeps, or end it, after a factory
+// reset stopped the node: a device the host adds to the next one would bring it along,
+// and the erased store says nothing of an appliance that is still paused.
+func (v *nonVolatile) dropKept(ctx context.Context) {
+	v.mu.Lock()
+	servers := slices.Collect(maps.Keys(v.servers))
+	v.mu.Unlock()
+	for _, srv := range servers {
+		if k, ok := srv.(contract.KeptStateKeeper); ok {
+			for _, s := range k.MatterKeptStates() {
+				s.HandOver(ctx, contract.NoKeptStateSuccessor)
+			}
+		}
+	}
 }
 
 // takeStored takes k over for srv and returns the value last held for it: the store's,

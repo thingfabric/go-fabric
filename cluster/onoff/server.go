@@ -221,7 +221,7 @@ type Server struct {
 	timedOn    ticker
 	delayedOff ticker
 	// timed is the duration of an OnWithTimedOff, which outlives the server
-	// ([contract.TimedStateKeeper]); started, under mu, that the bridge serves it.
+	// ([contract.KeptState]); started, under mu, that the bridge serves it.
 	timed   timedstate.State
 	started bool
 
@@ -279,7 +279,7 @@ var (
 	_ contract.AttributeChangeNotifier = (*Server)(nil)
 	_ contract.AttributeReportNotifier = (*Server)(nil)
 	_ contract.Lifecycle               = (*Server)(nil)
-	_ contract.TimedStateKeeper        = (*Server)(nil)
+	_ contract.KeptStateKeeper         = (*Server)(nil)
 	_ contract.EventReceiver           = (*Server)(nil)
 	_ specserver.AttributeSetter       = (*Server)(nil)
 	_ specserver.Restorer              = (*Server)(nil)
@@ -1336,7 +1336,7 @@ func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.Att
 // them (:91-96). A timed on that was running is not lost with its timer: the
 // bridge hands it to the server that takes this one's place, and a start that
 // finds the device still on gives it its whole time again
-// ([contract.TimedStateKeeper]). OffWaitTime is not kept. A later command starts
+// ([contract.KeptState]). OffWaitTime is not kept. A later command starts
 // the timers again. A pending
 // transition-delayed scene apply is dropped as well, which matter.js's
 // asyncDispose does not name: a quiesced server changes nothing on its

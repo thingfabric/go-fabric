@@ -12,33 +12,31 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/observe"
+	"thingfabric.dev/go-fabric/internal/timedstate"
 )
 
-// The timed on beyond the server that counts it down ([contract.TimedStateKeeper]):
+// The timed on beyond the server that counts it down ([contract.KeptState]):
 // the duration kept is the OnTime an OnWithTimedOff, or a write during its
 // countdown, set last. OffWaitTime goes with the server: it guards the time after
 // an off against a sensor, and no device stays in a state for want of it.
 
-// MatterKeptDuration implements [contract.TimedStateKeeper].
-func (s *Server) MatterKeptDuration() time.Duration { return s.timed.Duration() }
-
-// OnMatterKeptDuration implements [contract.TimedStateKeeper].
-func (s *Server) OnMatterKeptDuration(cb func(ctx context.Context)) (unsubscribe func()) {
-	return s.timed.Observe(cb)
+// MatterKeptStates implements [contract.KeptStateKeeper].
+func (s *Server) MatterKeptStates() []contract.KeptState {
+	return []contract.KeptState{timedstate.Kept{State: &s.timed, Take: s.takeTimedState, Continue: s.continueTimedState}}
 }
 
-// MatterTakeTimedState implements [contract.TimedStateKeeper]. While an operation
-// still runs there is nothing to take yet: its end passes on what it left.
-func (s *Server) MatterTakeTimedState(ctx context.Context, late func(ctx context.Context, state contract.TimedState)) contract.TimedState {
+// takeTimedState is [timedstate.Kept.Take]. While an operation still runs there is
+// nothing to take yet: its end passes on what it left.
+func (s *Server) takeTimedState(ctx context.Context, late func(ctx context.Context, state timedstate.Taken)) timedstate.Taken {
 	s.timed.PassTo(late)
 	return s.takeTimed(ctx)
 }
 
 // takeTimed stops a countdown and takes what it had left, unless an operation has
 // the queue.
-func (s *Server) takeTimed(ctx context.Context) contract.TimedState {
+func (s *Server) takeTimed(ctx context.Context) timedstate.Taken {
 	if !s.op.TryLock() {
-		return contract.TimedState{}
+		return timedstate.Taken{}
 	}
 	defer s.timed.Tell(ctx)
 	defer s.op.Unlock()
@@ -53,15 +51,15 @@ func (s *Server) passTimed(ctx context.Context) {
 	if late == nil {
 		return
 	}
-	if state := s.takeTimed(ctx); state != (contract.TimedState{}) {
+	if state := s.takeTimed(ctx); state != (timedstate.Taken{}) {
 		late(ctx, state)
 	}
 }
 
-// MatterContinueTimedState implements [contract.TimedStateKeeper]. A running time
+// continueTimedState is [timedstate.Kept.Continue]. A running time
 // shows in OnTime as what is left of it, one that has run out as its last tenth of
 // a second.
-func (s *Server) MatterContinueTimedState(ctx context.Context, state contract.TimedState) {
+func (s *Server) continueTimedState(ctx context.Context, state timedstate.Taken) {
 	_ = s.queued(ctx, func() error { // only ctx's end: the time goes with the caller
 		if !s.timed.Continue(state) {
 			return nil

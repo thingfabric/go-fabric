@@ -407,7 +407,7 @@ func TestStartUpOnOffDecidesBeforeATimedOn(t *testing.T) {
 			if err := l.RestoreAttributes(t.Context(), restored); err != nil {
 				t.Fatal(err)
 			}
-			l.MatterContinueTimedState(t.Context(), waitsFor(30*time.Second))
+			timedOf(l).Continue(t.Context(), waitsFor(30*time.Second))
 			l.start()
 			var onTime uint16
 			var kept time.Duration

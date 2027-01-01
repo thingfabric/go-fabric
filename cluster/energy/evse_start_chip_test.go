@@ -43,7 +43,7 @@ func newKeptEvse(t *testing.T, clk *clocktest.Fake, timed bool) *keptEvse {
 	}
 	k.EvseServer, k.host.srv = srv, srv
 	srv.AttachMatterTime(func() (uint32, bool) { return demEpoch(clk.Now()), k.timed })
-	srv.OnMatterKeptState(func(context.Context) { k.told = append(k.told, srv.MatterKeptState()) })
+	keptOf(srv).OnChange(func(context.Context) { k.told = append(k.told, keptOf(srv).Value()) })
 	t.Cleanup(srv.Close)
 	return k
 }
@@ -154,7 +154,7 @@ func TestEvseStart(t *testing.T) {
 			before := newKeptEvse(t, clk, true)
 			before.serve()
 			before.enable(at(c.charge), at(c.discharge))
-			kept := before.MatterKeptState()
+			kept := keptOf(before).Value()
 			if len(before.told) > 0 && before.told[len(before.told)-1] != kept {
 				t.Errorf("told %q last, kept %q", before.told, kept)
 			}
@@ -162,7 +162,7 @@ func TestEvseStart(t *testing.T) {
 
 			clk.Advance(2 * time.Hour)
 			k := newKeptEvse(t, clk, !c.untimed)
-			if err := k.MatterRestoreState(t.Context(), kept); err != nil {
+			if err := keptOf(k).Restore(t.Context(), kept); err != nil {
 				t.Fatal(err)
 			}
 			if got := k.SupplyState(); got != c.supply {
@@ -232,12 +232,12 @@ func TestEvseDischargeWaitsForTheTime(t *testing.T) {
 			before := newKeptEvse(t, clk, true)
 			before.enable(nil, new(demEpoch(clk.Now())+24*3600))
 			k := newKeptEvse(t, clk, false)
-			if err := k.MatterRestoreState(t.Context(), before.MatterKeptState()); err != nil {
+			if err := keptOf(k).Restore(t.Context(), keptOf(before).Value()); err != nil {
 				t.Fatal(err)
 			}
 			k.serve()
-			if k.MatterKeptState() != before.MatterKeptState() {
-				t.Errorf("keeps %q while it waits, want %q", k.MatterKeptState(), before.MatterKeptState())
+			if keptOf(k).Value() != keptOf(before).Value() {
+				t.Errorf("keeps %q while it waits, want %q", keptOf(k).Value(), keptOf(before).Value())
 			}
 			if c.meanwhile != nil {
 				c.meanwhile(k)
@@ -261,7 +261,7 @@ func TestEvseChargeIsCheckedWithTheTime(t *testing.T) {
 	before := newKeptEvse(t, clk, true)
 	before.enable(new(demEpoch(clk.Now())+3600), nil)
 	k := newKeptEvse(t, clk, false)
-	if err := k.MatterRestoreState(t.Context(), before.MatterKeptState()); err != nil {
+	if err := keptOf(k).Restore(t.Context(), keptOf(before).Value()); err != nil {
 		t.Fatal(err)
 	}
 	k.serve()
@@ -282,7 +282,7 @@ func TestEvseRestoreUnderAFault(t *testing.T) {
 	if err := k.SetFault(t.Context(), evse.FaultStateOverTemperature); err != nil {
 		t.Fatal(err)
 	}
-	if err := k.MatterRestoreState(t.Context(), before.MatterKeptState()); err != nil {
+	if err := keptOf(k).Restore(t.Context(), keptOf(before).Value()); err != nil {
 		t.Fatal(err)
 	}
 	k.serve()
@@ -299,13 +299,13 @@ func TestEvseRestoreRefused(t *testing.T) {
 	t.Parallel()
 	for _, state := range []string{"{", `{"charging":{"until":null,"max":-1}}`, `{"discharging":{"until":null,"min":-1}}`} {
 		k := newKeptEvse(t, evseClock(), true)
-		if err := k.MatterRestoreState(t.Context(), state); err == nil || k.SupplyState() != evse.SupplyStateDisabled || k.MatterKeptState() != "" {
-			t.Errorf("%s: %v, SupplyState %v, keeps %q", state, err, k.SupplyState(), k.MatterKeptState())
+		if err := keptOf(k).Restore(t.Context(), state); err == nil || k.SupplyState() != evse.SupplyStateDisabled || keptOf(k).Value() != "" {
+			t.Errorf("%s: %v, SupplyState %v, keeps %q", state, err, k.SupplyState(), keptOf(k).Value())
 		}
 	}
 	k := newKeptEvse(t, evseClock(), true)
 	k.invoke(evse.CmdDisable, nil)
-	if err := k.MatterRestoreState(t.Context(), `{"charging":{"until":null,"max":16000}}`); err != nil || k.SupplyState() != evse.SupplyStateDisabled {
+	if err := keptOf(k).Restore(t.Context(), `{"charging":{"until":null,"max":16000}}`); err != nil || k.SupplyState() != evse.SupplyStateDisabled {
 		t.Errorf("after a Disable: %v, SupplyState %v", err, k.SupplyState())
 	}
 }
@@ -321,9 +321,10 @@ func TestEvseHandOver(t *testing.T) {
 	first.serve()
 	day := demEpoch(clk.Now()) + 24*3600
 	first.enable(nil, &day)
+	at := &place{}
 	swap := func(from, to *keptEvse) {
 		_ = from.MatterClose(t.Context())
-		from.MatterHandOver(t.Context(), to.EvseServer)
+		at.hand(t.Context(), from, to)
 		to.serve()
 	}
 	swap(first, second)
@@ -349,8 +350,8 @@ func TestEvseHandOver(t *testing.T) {
 	third.enable(new(forever), nil)
 	swap(first, third)
 	third.want("decided already", evse.SupplyStateChargingEnabled, 16000, 0)
-	third.MatterHandOver(t.Context(), nil)
-	third.MatterHandOver(t.Context(), third.EvseServer)
+	at.hand(t.Context(), third, nil)
+	at.hand(t.Context(), third, third)
 	third.want("without a successor", evse.SupplyStateChargingEnabled, 16000, 0)
 
 	// One in diagnostics stays in them.
@@ -358,7 +359,7 @@ func TestEvseHandOver(t *testing.T) {
 	third.invoke(evse.CmdStartDiagnostics, nil)
 	fourth := newKeptEvse(t, clk, true)
 	swap(third, fourth)
-	third.MatterHandOver(t.Context(), fourth.EvseServer)
+	at.hand(t.Context(), third, fourth)
 	fourth.invoke(evse.CmdStartDiagnostics, nil)
 	third.invoke2(evse.CmdDisable)
 	if got := fourth.SupplyState(); got != evse.SupplyStateDisabledDiagnostics {

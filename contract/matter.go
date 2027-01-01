@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"hash/fnv"
 	"sync"
-	"time"
 
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -1027,96 +1026,6 @@ type AttributeReportNotifier interface {
 type Lifecycle interface {
 	MatterStart(ctx context.Context) error
 	MatterClose(ctx context.Context) error
-}
-
-// TimedState is a state of the device that a command limited in time, as one
-// server hands it to the next: a lock unlocked until its relock, a light on
-// until its timed off.
-type TimedState struct {
-	// Duration is the whole time the state was given, which a start that
-	// finds the state still there gives it anew. Zero when it was dropped: the
-	// state was seen to end before its time.
-	Duration time.Duration
-	// Running says that the time was running when the server closed, and
-	// Remaining what is left of it: zero or less when it has run out since.
-	Running   bool
-	Remaining time.Duration
-	// Late says that the command which limited the state ended after its server was
-	// closed, and so after what the next server had carried out by then.
-	Late bool
-	// Resumed says that the running time is one a start gave anew, and no command's
-	// own: the device's word that the state has ended ends it.
-	Resumed bool
-}
-
-// TimedStateKeeper is the optional capability of a [ClusterServer] that undoes
-// what a command did once a time has run out — DoorLock's relock, OnOff's timed
-// off. Its timer ends with the server ([Lifecycle]); without a keeper of the
-// time the device would stay in a state the user meant to end.
-//
-// Two things keep it. The bridge hands the running time of a server that leaves
-// the topology to the one that serves the same cluster of the same endpoint from
-// then on, which ends the state when the first would have; with none there the
-// time is dropped. The node stores the duration while there is one
-// (docs/guides/persistence.md) and gives it to the server of a later start. That
-// one waits for the device's state, as the host or the restored attributes give
-// it: a state that still holds then lasts the whole duration once more, one that
-// has ended drops it.
-//
-// A server that wraps another one forwards the four methods, or the time ends
-// with the one it wraps.
-type TimedStateKeeper interface {
-	// MatterKeptDuration is the duration to store; zero for none.
-	MatterKeptDuration() time.Duration
-	// OnMatterKeptDuration calls cb after each change of it that is not the
-	// server's close. It returns a closure that ends the subscription.
-	OnMatterKeptDuration(cb func(ctx context.Context)) (unsubscribe func())
-	// MatterTakeTimedState returns the state of a server that was closed, which
-	// keeps nothing of it. A command the device still carries out then, or one that
-	// reaches the closed server, limits a state later: until its next MatterStart
-	// the server runs no time for it but calls late with it, holding no lock.
-	MatterTakeTimedState(ctx context.Context, late func(ctx context.Context, state TimedState)) TimedState
-	// MatterContinueTimedState goes on with a state another server was closed
-	// in, or, when it was not Running, waits to start its Duration. A server that
-	// has carried out a command since it was made or closed knows better and
-	// ignores it, but for a Late one while it limits no state itself.
-	MatterContinueTimedState(ctx context.Context, state TimedState)
-}
-
-// LockoutKeeper is the optional capability of a [ClusterServer] that refuses
-// commands for a time after too many wrong attempts — DoorLock's wrong codes. What
-// it counted is the device's, not the object's that counted it, so it outlives the
-// server.
-//
-// The bridge has the server that takes another one's place, the same cluster of the
-// same endpoint, share the other's record before it is served: one count, one
-// lockout, whichever of the two carries out a command. The node stores the duration
-// of a lockout while it runs (docs/guides/persistence.md), nothing of an attempt,
-// and gives it to the server of a later start, where the whole time runs anew.
-//
-// It is an interface beside [TimedStateKeeper] because a lock has both at once, and
-// because a lockout is the server's own state: it waits for no word of the device.
-// A server that wraps another one forwards the five methods, or the record ends
-// with the one it wraps.
-type LockoutKeeper interface {
-	// MatterKeptLockout is the whole duration of the running lockout, which the
-	// node stores; zero for none.
-	MatterKeptLockout() time.Duration
-	// OnMatterKeptLockout calls cb after a lockout began or ended, but not at the
-	// server's close. It returns a closure that ends the subscription.
-	OnMatterKeptLockout(cb func(ctx context.Context)) (unsubscribe func())
-	// MatterResumeLockout has the lockout of an earlier run go on: refused from now
-	// on, and for the whole duration from the server's start. A server that knows of
-	// a lockout itself ignores it.
-	MatterResumeLockout(ctx context.Context, duration time.Duration)
-	// MatterLockoutRecord is what the server counted. It means something to a server
-	// of the same kind only.
-	MatterLockoutRecord() any
-	// MatterShareLockoutRecord has the server count in the record of another one
-	// from now on. One it does not know it ignores, as it does any while a lockout
-	// of its own runs. Nil is an empty record: the device was removed or the node
-	// reset.
-	MatterShareLockoutRecord(ctx context.Context, record any)
 }
 
 // EventPriority mirrors the Matter §7.14.1.3 priority enum.

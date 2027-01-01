@@ -16,7 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/observe"
 )
 
-// The sessions and the user's opt-out beyond the server ([contract.StateKeeper]).
+// The sessions and the user's opt-out beyond the server ([contract.KeptState]).
 //
 // A server that takes the place of another one goes on with the sessions that run,
 // for the time they have left. A start does not: how long a session ran is not known,
@@ -52,7 +52,7 @@ func (s demSessions) or(other demSessions) demSessions {
 	return s
 }
 
-// demKept is the state of [DeviceEnergyManagementServer.MatterKeptState].
+// demKept is the value of [keptDemSession].
 type demKept struct {
 	OptOut dem.OptOutStateEnum `json:"optOut,omitempty"`
 	demSessions
@@ -88,21 +88,37 @@ func (s *DeviceEnergyManagementServer) tellKept(ctx context.Context) {
 	}
 }
 
-// MatterKeptState implements [contract.StateKeeper].
-func (s *DeviceEnergyManagementServer) MatterKeptState() string {
+// MatterKeptStates implements [contract.KeptStateKeeper].
+func (s *DeviceEnergyManagementServer) MatterKeptStates() []contract.KeptState {
+	return []contract.KeptState{keptDemSession{s}}
+}
+
+// keptDemSession is the sessions and the opt-out as the server's [contract.KeptState].
+type keptDemSession struct{ s *DeviceEnergyManagementServer }
+
+// Kind implements [contract.KeptState].
+func (keptDemSession) Kind() contract.KeptStateKind { return contract.KeptSession }
+
+// Value implements [contract.KeptState].
+func (k keptDemSession) Value() string {
+	s := k.s
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return encodeKept(demKept{OptOut: s.OptOutState(), demSessions: s.kept.or(s.left)})
 }
 
-// OnMatterKeptState implements [contract.StateKeeper].
-func (s *DeviceEnergyManagementServer) OnMatterKeptState(cb func(ctx context.Context)) (unsubscribe func()) {
-	return s.observers.observe(cb)
+// OnChange implements [contract.KeptState].
+func (k keptDemSession) OnChange(cb func(ctx context.Context)) (unsubscribe func()) {
+	return k.s.observers.observe(cb)
 }
 
-// MatterRestoreState implements [contract.StateKeeper]: the user's opt-out holds
-// again, and [DeviceEnergyManagementServer.MatterStart] ends the sessions.
-func (s *DeviceEnergyManagementServer) MatterRestoreState(ctx context.Context, state string) error {
+// Precede implements [contract.KeptState]: a session's timer runs here until the close.
+func (keptDemSession) Precede(context.Context, contract.KeptState) {}
+
+// Restore implements [contract.KeptState]: the user's opt-out holds again, and
+// [DeviceEnergyManagementServer.MatterStart] ends the sessions.
+func (k keptDemSession) Restore(ctx context.Context, state string) error {
+	s := k.s
 	ctx = hostcall.Enter(ctx)
 	kept, err := decodeKept[demKept](state)
 	if err != nil {
@@ -133,7 +149,7 @@ func (s *DeviceEnergyManagementServer) MatterRestoreState(ctx context.Context, s
 func (s *DeviceEnergyManagementServer) MatterStart(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.started, s.leaving, s.heir = true, false, nil
+	s.started, s.successor = true, nil
 	s.resumeTimersLocked() // one inherited since SetEndpoint
 	s.endLeftSoonLocked(ctx)
 	return nil
@@ -268,42 +284,41 @@ type demEstate struct {
 	forecast                *dem.ForecastStruct
 }
 
-// MatterHandOver implements [contract.StateKeeper]: successor goes on with the sessions
-// for the time they have left, under the cause and the state they have, and with the
-// user's opt-out. A session it does not take, nobody's or of a feature it does not
-// have, ends here through the manager's cancel hook with the cause Offline, before
-// MatterHandOver returns. A command still in a hook passes its session on when it
-// ends.
-func (s *DeviceEnergyManagementServer) MatterHandOver(ctx context.Context, successor contract.ClusterServer) {
-	next, _ := successor.(*DeviceEnergyManagementServer)
-	if next == s {
-		return
-	}
-	ctx = hostcall.Enter(ctx)
-	if next != nil { // it has the place, perhaps back
-		next.mu.Lock()
-		next.leaving, next.heir = false, nil
-		next.mu.Unlock()
-	}
-	s.mu.Lock()
-	s.leaving, s.heir = true, next
-	s.mu.Unlock()
-	s.passOn(ctx)
+// HandOver implements [contract.KeptState]: the successor goes on with the sessions for
+// the time they have left, under the cause and the state they have, and with the user's
+// opt-out. A session it does not take, nobody's or of a feature it does not have, ends
+// here through the manager's cancel hook with the cause Offline, before HandOver
+// returns. A command still in a hook passes its session on when it ends.
+func (k keptDemSession) HandOver(ctx context.Context, successor contract.KeptStateSuccessor) {
+	k.s.mu.Lock()
+	k.s.successor = successor
+	k.s.mu.Unlock()
+	k.s.passOn(hostcall.Enter(ctx))
 }
 
 // passOn hands over what a closed server has, unless an operation runs, whose
-// [DeviceEnergyManagementServer.release] does it then.
+// [DeviceEnergyManagementServer.release] does it then. The caller holds no lock.
 func (s *DeviceEnergyManagementServer) passOn(ctx context.Context) {
 	s.mu.Lock()
-	leaving, heir := s.leaving, s.heir
+	successor := s.successor
 	s.mu.Unlock()
-	if !leaving || !s.op.TryLock() {
+	if successor == nil {
 		return
 	}
-	estate := s.settleEstate(ctx, heir)
+	next, _ := successor()
+	k, known := next.(keptDemSession)
+	if known && k.s == s { // it is about to be served again
+		return
+	}
+	if !s.op.TryLock() {
+		return
+	}
+	estate := s.settleEstate(ctx, k.s)
 	s.op.Unlock()
-	if heir != nil {
-		heir.inherit(ctx, estate)
+	if known {
+		k.s.inherit(ctx, estate)
+	} else if v := (keptDemSession{s}).Value(); next != nil && v != "" {
+		_ = next.Restore(ctx, v) // the opt-out is left; one that reads none has no use for it
 	}
 	s.tellKept(ctx) // after it: the store never misses a session that runs
 }
@@ -412,7 +427,7 @@ func (s *DeviceEnergyManagementServer) inheritIn(ctx context.Context, tx *specse
 		_ = s.setForecastLocked(ctx, tx, contract.OriginHostSet, f)
 	}
 	if s.ranges == nil {
-		e.left.PowerRange = nil // as in MatterRestoreState
+		e.left.PowerRange = nil // as in Restore
 	}
 	if left := s.left.or(e.left); left != s.left {
 		s.left, s.keptMoved = left, true

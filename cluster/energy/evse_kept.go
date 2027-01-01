@@ -14,7 +14,7 @@ import (
 )
 
 // What EnableCharging and EnableDischarging allowed, beyond the server they were sent
-// to ([contract.StateKeeper]). Each direction is kept as its command gave it: the
+// to ([contract.KeptState]). Each direction is kept as its command gave it: the
 // instant it ends at and the currents, one record, so that no crash leaves the
 // currents of one command beside the instant of another. The attributes do not say
 // it whole: MaximumChargeCurrent and MaximumDischargeCurrent are the least of the
@@ -34,7 +34,7 @@ func (g evseGrant) over(now uint32, timed bool) bool {
 	return g.Until != nil && (*g.Until == 0 || timed && *g.Until <= now)
 }
 
-// evseKept is the state of [EvseServer.MatterKeptState]; a direction no command spoke
+// evseKept is the value of [keptEvseSession]; a direction no command spoke
 // of is nil.
 type evseKept struct {
 	Charging    *evseGrant `json:"charging,omitempty"`
@@ -69,21 +69,35 @@ func (s *EvseServer) grantDischargingLocked(ctx context.Context, g evseGrant) {
 	s.computeDischargeLimitLocked(ctx)
 }
 
-// MatterKeptState implements [contract.StateKeeper].
-func (s *EvseServer) MatterKeptState() string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return encodeKept(s.kept)
+// MatterKeptStates implements [contract.KeptStateKeeper].
+func (s *EvseServer) MatterKeptStates() []contract.KeptState {
+	return []contract.KeptState{keptEvseSession{s}}
 }
 
-// OnMatterKeptState implements [contract.StateKeeper].
-func (s *EvseServer) OnMatterKeptState(cb func(ctx context.Context)) (unsubscribe func()) {
-	return s.observers.observe(cb)
+// keptEvseSession is what the commands allowed as the charger's [contract.KeptState].
+type keptEvseSession struct{ s *EvseServer }
+
+// Kind implements [contract.KeptState].
+func (keptEvseSession) Kind() contract.KeptStateKind { return contract.KeptSession }
+
+// Value implements [contract.KeptState].
+func (k keptEvseSession) Value() string {
+	k.s.mu.Lock()
+	defer k.s.mu.Unlock()
+	return encodeKept(k.s.kept)
 }
+
+// OnChange implements [contract.KeptState].
+func (k keptEvseSession) OnChange(cb func(ctx context.Context)) (unsubscribe func()) {
+	return k.s.observers.observe(cb)
+}
+
+// Precede implements [contract.KeptState]: one server at a time drives the charger.
+func (keptEvseSession) Precede(context.Context, contract.KeptState) {}
 
 var errEvseKept = errors.New("energy: the kept state of an EnergyEvse has a negative current")
 
-// MatterRestoreState implements [contract.StateKeeper]. SupplyState follows from the
+// Restore implements [contract.KeptState]. SupplyState follows from the
 // instants as in connectedhomeip (LoadPersistentValues,
 // examples/evse-app/evse-common/src/EnergyEvseManager.cpp:67-111 at 043d5633): a
 // direction whose instant is ahead, or that has none, is enabled; one whose instant
@@ -92,7 +106,8 @@ var errEvseKept = errors.New("energy: the kept state of an EnergyEvse has a nega
 // time there is. A discharge with an instant is not: it waits for the time and goes
 // on then, if the instant is still ahead. The host is told
 // ([EvseStateChanged]).
-func (s *EvseServer) MatterRestoreState(ctx context.Context, state string) error {
+func (k keptEvseSession) Restore(ctx context.Context, state string) error {
+	s := k.s
 	ctx = hostcall.Enter(ctx)
 	kept, err := decodeKept[evseKept](state)
 	if err != nil {
@@ -116,24 +131,42 @@ func (s *EvseServer) MatterRestoreState(ctx context.Context, state string) error
 	return nil
 }
 
-// MatterHandOver implements [contract.StateKeeper]. Without a successor nothing is
-// changed: what the charger does then is the host's, and a server put back goes on
-// from its instants.
-func (s *EvseServer) MatterHandOver(ctx context.Context, successor contract.ClusterServer) {
-	next, _ := successor.(*EvseServer)
-	if next == s {
-		return
+// HandOver implements [contract.KeptState]. With nobody there nothing is changed: what
+// the charger does then is the host's, and a server put back goes on from its instants.
+func (k keptEvseSession) HandOver(ctx context.Context, successor contract.KeptStateSuccessor) {
+	s := k.s
+	gone := false
+	if next, _ := successor(); next == nil {
+		gone = true
 	}
 	s.mu.Lock()
-	s.heir, s.decided = next, false
-	if next == nil {
+	s.decided = false
+	if gone {
+		s.successor = nil
 		s.mu.Unlock()
 		return
 	}
+	s.successor = successor
 	s.stopEnabledTimerLocked()
 	kept, waits := s.kept, s.dischargeWaits
 	s.mu.Unlock()
-	next.takeOver(ctx, kept, waits, false)
+	s.giveTo(ctx, successor, kept, waits, false)
+}
+
+// giveTo gives what the commands allowed to the server that has this one's place now.
+// The caller holds no lock.
+func (s *EvseServer) giveTo(ctx context.Context, successor contract.KeptStateSuccessor, kept evseKept, waits, late bool) {
+	switch next, _ := successor(); n := next.(type) {
+	case nil:
+	case keptEvseSession:
+		if n.s != s { // else it is about to be served again
+			n.s.takeOver(ctx, kept, waits, late)
+		}
+	default:
+		if v := encodeKept(kept); v != "" {
+			_ = next.Restore(ctx, v) // one that reads none has no use for it
+		}
+	}
 }
 
 // takeOver goes on with what the commands allowed of another server of the place,
@@ -143,7 +176,7 @@ func (s *EvseServer) takeOver(ctx context.Context, kept evseKept, waits, late bo
 	s.lock(ctx)
 	defer s.unlock(ctx)
 	if !late {
-		s.heir = nil // it has the place, perhaps back
+		s.successor = nil // it has the place, perhaps back
 	}
 	if kept == (evseKept{}) || s.decided && !late {
 		return

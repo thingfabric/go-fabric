@@ -191,12 +191,12 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 		}
 	}
 
-	// Before the swap: no command reaches a server that does not know of the
-	// attempts at the one it replaces.
+	// Before the swap: no command reaches a server that does not know what it must of
+	// the one it replaces ([contract.KeptState.Precede]).
 	b.mu.RLock()
 	replaced := b.servedTopology
 	b.mu.RUnlock()
-	shareLockouts(ctx, reconciled(replaced), reconciled(topology))
+	precedeKeptStates(ctx, reconciled(replaced), reconciled(topology))
 
 	b.mu.Lock()
 	if b.runEndedLocked(run) {
@@ -673,13 +673,10 @@ func (b *Bridge) AttachAggregatorClusters(servers []contract.ClusterServer) erro
 // acted: whichever swap or Stop changed it last leaves each server it
 // touched as that topology serves it.
 //
-// The servers that left are closed before any is started, and the time a
-// command's state had left in one of them goes to the server that serves the same
-// cluster of the same endpoint now ([contract.TimedStateKeeper]); without one it
-// is dropped. A lockout is shared and dropped likewise ([contract.LockoutKeeper]), and
-// so goes any other state; without such a server the closed one ends what it has
-// ([contract.StateKeeper]). Stop leaves all with the server, which a later Start
-// starts again.
+// The servers that left are closed before any is started, and each hands what it keeps
+// beyond itself to the server that serves the same cluster of the same endpoint now
+// ([contract.KeptState]), or learns that there is none. Stop leaves it with the server,
+// which a later Start starts again.
 func (b *Bridge) reconcileQuiescers(ctx context.Context, touched ...*endpoint.Topology) error {
 	return b.reconcileWith(ctx, nil, touched...)
 }
@@ -689,9 +686,7 @@ func (b *Bridge) reconcileQuiescers(ctx context.Context, touched ...*endpoint.To
 // [Bridge.AttachRootClusters] replaced on the live topology — judged first.
 func (b *Bridge) reconcileWith(ctx context.Context, extra []reconciledServer, touched ...*endpoint.Topology) error {
 	var errs []error
-	timed := timedStates{}
-	var closed []reconciledServer
-	var states handOvers
+	states := keptHandOver{b: b}
 	for {
 		b.mu.RLock()
 		served, gen := b.servedTopology, b.servedGen
@@ -721,13 +716,9 @@ func (b *Bridge) reconcileWith(ctx context.Context, extra []reconciledServer, to
 			done[r.server] = true
 			errs = append(errs, b.reconcileServer(ctx, r, 0, false)...)
 			if served != nil {
-				closed = append(closed, r)
-				timed.take(ctx, r, b.continueTimed(timedPlaceOf(r)))
 				states.add(r)
 			}
 		}
-		timed.hand(ctx, now)
-		left := shareLockouts(ctx, closed, now)
 		states.hand(ctx, now)
 		for _, r := range all {
 			if done[r.server] {
@@ -740,109 +731,8 @@ func (b *Bridge) reconcileWith(ctx context.Context, extra []reconciledServer, to
 		moved := b.servedGen != gen
 		b.mu.RUnlock()
 		if !moved {
-			for _, k := range left {
-				k.MatterShareLockoutRecord(ctx, nil)
-			}
 			states.end(ctx)
 			return errors.Join(errs...)
-		}
-	}
-}
-
-// timedStates are what closed servers had left of the times their commands gave
-// ([contract.TimedStateKeeper]), by the place they served.
-type timedStates map[timedPlace]contract.TimedState
-
-// timedPlace is a cluster of an endpoint, known by its stable key as well: a host
-// that numbers its endpoints itself may give one's number to another device, which
-// takes over no time. Nor does an endpoint without a key, since nothing says that it
-// is the same.
-type timedPlace struct {
-	endpoint datatype.EndpointNumber
-	key      string
-	cluster  datatype.ClusterID
-}
-
-func timedPlaceOf(r reconciledServer) timedPlace {
-	return timedPlace{r.endpoint, r.key, r.server.MatterDescribe().ID}
-}
-
-// take takes what the closed server r had; late gets what it limits afterwards.
-func (t timedStates) take(ctx context.Context, r reconciledServer, late func(ctx context.Context, state contract.TimedState)) {
-	k, ok := r.server.(contract.TimedStateKeeper)
-	if !ok {
-		return
-	}
-	if state := k.MatterTakeTimedState(ctx, late); state.Running || state.Duration > 0 {
-		t[timedPlaceOf(r)] = state
-	}
-}
-
-// hand gives each state to the server of its place among served. One nobody serves
-// stays for a topology swapped in meanwhile, and goes with the reconcile.
-func (t timedStates) hand(ctx context.Context, served []reconciledServer) {
-	if len(t) == 0 {
-		return
-	}
-	for _, r := range served {
-		k, ok := r.server.(contract.TimedStateKeeper)
-		if !ok {
-			continue
-		}
-		if state, ok := t[timedPlaceOf(r)]; ok && r.key != "" {
-			delete(t, timedPlaceOf(r))
-			k.MatterContinueTimedState(ctx, state)
-		}
-	}
-}
-
-// shareLockouts has each server of a place in served count in the record of the one
-// in from ([contract.LockoutKeeper]); a server that did already goes on as it is. It
-// returns the keepers of from that served has no server for and does not serve
-// itself.
-func shareLockouts(ctx context.Context, from, served []reconciledServer) (left []contract.LockoutKeeper) {
-	places := map[timedPlace]contract.LockoutKeeper{}
-	serves := map[contract.ClusterServer]bool{}
-	for _, r := range served {
-		if k, ok := r.server.(contract.LockoutKeeper); ok {
-			serves[r.server] = true
-			if r.key != "" {
-				places[timedPlaceOf(r)] = k
-			}
-		}
-	}
-	for _, r := range from {
-		k, ok := r.server.(contract.LockoutKeeper)
-		if !ok || serves[r.server] {
-			continue
-		}
-		if next, ok := places[timedPlaceOf(r)]; ok {
-			next.MatterShareLockoutRecord(ctx, k.MatterLockoutRecord())
-		} else {
-			left = append(left, k)
-		}
-	}
-	return left
-}
-
-// continueTimed gives a state to the server of place at that time: a command that
-// outlasted the close of its server left it. None there, the endpoint is gone and
-// the state is dropped. Once the bridge stopped it waits with the server, and in
-// the node's store, for the next start.
-func (b *Bridge) continueTimed(place timedPlace) func(ctx context.Context, state contract.TimedState) {
-	return func(ctx context.Context, state contract.TimedState) {
-		state.Late = true
-		b.mu.RLock()
-		served := b.servedTopology
-		b.mu.RUnlock()
-		if served == nil {
-			served, state.Running = b.Topology(), false
-		}
-		for _, r := range reconciled(served) {
-			if k, ok := r.server.(contract.TimedStateKeeper); ok && r.key != "" && timedPlaceOf(r) == place {
-				k.MatterContinueTimedState(context.WithoutCancel(ctx), state)
-				return
-			}
 		}
 	}
 }

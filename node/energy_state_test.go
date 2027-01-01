@@ -133,7 +133,9 @@ func buildEvse(t *testing.T) node.Endpoint {
 		{Label: "Quick", Mode: 1, ModeTags: []evsemodedef.ModeTagStruct{{Value: evsemodedef.ModeTagTimeOfUse}}},
 	}
 	d, err := device.NewEnergyEvse(t.Context(), timedOptions(),
-		evsedef.Declare{Features: evsedef.FeatureV2X | evsedef.FeatureChargingPreferences},
+		evsedef.Declare{
+			Features: evsedef.FeatureV2X | evsedef.FeatureChargingPreferences, Initial: evsedef.Patch{UserMaximumChargeCurrent: new(int64(32000))},
+		},
 		evsemodedef.Declare{Initial: evsemodedef.Patch{SupportedModes: &modes}})
 	if err != nil {
 		t.Fatal(err)
@@ -215,20 +217,20 @@ func TestEvseValuesOfARefusingStore(t *testing.T) {
 	r := newEnergyRig(t, buildEvse)
 	limit := func(mA int64) {
 		t.Helper()
-		if err := r.evse().SetAttributes(t.Context(), evsedef.Patch{ApproximateEvEfficiency: new(spec.ValueOf(uint16(mA)))}); err != nil { //nolint:gosec // a small constant
+		if err := r.evse().SetAttributes(t.Context(), evsedef.Patch{UserMaximumChargeCurrent: &mA}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	limit(150)
+	limit(15000)
 	r.st.refuses.Store(true)
-	limit(180)
+	limit(18000)
 	r.replace()
-	if got, _ := r.evse().MatterRead(t.Context(), evsedef.AttrApproximateEvEfficiency); got != uint16(180) {
-		t.Errorf("ApproximateEvEfficiency %v after the replacement, want 180", got)
+	if got, _ := r.evse().MatterRead(t.Context(), evsedef.AttrUserMaximumChargeCurrent); got != int64(18000) {
+		t.Errorf("UserMaximumChargeCurrent %v after the replacement, want 18000", got)
 	}
 	r.st.refuses.Store(false)
 	r.restart(0)
-	if got, _ := r.evse().MatterRead(t.Context(), evsedef.AttrApproximateEvEfficiency); got != uint16(180) {
-		t.Errorf("ApproximateEvEfficiency %v after the restart, want 180", got)
+	if got, _ := r.evse().MatterRead(t.Context(), evsedef.AttrUserMaximumChargeCurrent); got != int64(18000) {
+		t.Errorf("UserMaximumChargeCurrent %v after the restart, want 18000", got)
 	}
 }

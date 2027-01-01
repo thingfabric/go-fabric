@@ -17,6 +17,7 @@ import (
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/timedstate"
 	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
@@ -99,7 +100,7 @@ func TestStartLeavesALockedLock(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			l := newTimedLock(t, timedClock(), state)
-			l.srv.MatterContinueTimedState(t.Context(), contract.TimedState{Duration: 30 * time.Second})
+			timedOf(l.srv).Continue(t.Context(), timedstate.Taken{Duration: 30 * time.Second})
 			l.start()
 			for _, s := range []lockdef.LockStateEnum{lockdef.LockStateLocked, lockdef.LockStateUnlocked} {
 				if err := l.srv.SetLockState(t.Context(), s); err != nil {
@@ -117,7 +118,7 @@ func TestALockedReportEndsAResumedRelock(t *testing.T) {
 	t.Parallel()
 	unlocked := lockdef.LockStateUnlocked
 	l := newTimedLock(t, timedClock(), &unlocked)
-	l.srv.MatterContinueTimedState(t.Context(), contract.TimedState{Duration: 30 * time.Second})
+	timedOf(l.srv).Continue(t.Context(), timedstate.Taken{Duration: 30 * time.Second})
 	l.start()
 	l.relocks(10*time.Second, 0)
 	for _, s := range []lockdef.LockStateEnum{lockdef.LockStateLocked, lockdef.LockStateUnlocked} {
@@ -143,13 +144,13 @@ func TestTakenRelockGoesOn(t *testing.T) {
 			old.relocks(10*time.Second, 0)
 			old.close()
 			clk.Advance(c.gap)
-			state := old.srv.MatterTakeTimedState(t.Context(), nil)
-			if again := old.srv.MatterTakeTimedState(t.Context(), nil); again != (contract.TimedState{}) {
+			state := timedOf(old.srv).Take(t.Context(), nil)
+			if again := timedOf(old.srv).Take(t.Context(), nil); again != (timedstate.Taken{}) {
 				t.Errorf("taken twice: %+v", again)
 			}
 			next := newTimedLock(t, clk, nil).start()
-			next.srv.MatterContinueTimedState(t.Context(), state)
-			if d := next.srv.MatterKeptDuration(); d != 30*time.Second {
+			timedOf(next.srv).Continue(t.Context(), state)
+			if d := timedOf(next.srv).State.Duration(); d != 30*time.Second {
 				t.Errorf("%v kept, want the whole duration", d)
 			}
 			if c.left > 0 {
@@ -164,7 +165,7 @@ func TestTakenRelockGoesOn(t *testing.T) {
 	t.Run("a command was quicker", func(t *testing.T) {
 		t.Parallel()
 		l := newTimedLock(t, timedClock(), nil).start().unlockFor(60)
-		l.srv.MatterContinueTimedState(t.Context(), contract.TimedState{Duration: 30 * time.Second, Running: true, Remaining: time.Second})
+		timedOf(l.srv).Continue(t.Context(), timedstate.Taken{Duration: 30 * time.Second, Running: true, Remaining: time.Second})
 		l.relocks(59*time.Second, 0)
 		l.relocks(time.Second, 1)
 	})
@@ -195,7 +196,7 @@ func TestALateLockedKeepsTheRelock(t *testing.T) {
 		t.Fatal(err)
 	}
 	told := make(chan struct{}, 8)
-	defer srv.OnMatterKeptDuration(func(context.Context) { told <- struct{}{} })()
+	defer timedOf(srv).OnChange(func(context.Context) { told <- struct{}{} })()
 	ctx := contract.WithSubject(t.Context(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
 	if _, err := srv.MatterInvoke(ctx, lockdef.CmdUnlockWithTimeout, lockdef.UnlockWithTimeoutRequest{Timeout: 30}); err != nil {
 		t.Fatal(err)
@@ -205,7 +206,7 @@ func TestALateLockedKeepsTheRelock(t *testing.T) {
 	for _, locked := range []bool{true, false} {
 		src.report(locked)
 		<-src.asked
-		if d := srv.MatterKeptDuration(); d != 30*time.Second {
+		if d := timedOf(srv).State.Duration(); d != 30*time.Second {
 			t.Fatalf("%v kept with locked %t", d, locked)
 		}
 	}
@@ -215,7 +216,7 @@ func TestALateLockedKeepsTheRelock(t *testing.T) {
 	}
 	src.report(true)
 	<-told
-	if d := srv.MatterKeptDuration(); d != 0 {
+	if d := timedOf(srv).State.Duration(); d != 0 {
 		t.Errorf("%v kept after the lock was locked", d)
 	}
 	if err := srv.MatterClose(t.Context()); err != nil {
@@ -257,7 +258,7 @@ func (*reportingLock) UnboltDoor(context.Context) error { return nil }
 // the command, which gives the relock to the server in place.
 func TestCloseBehindARunningCommand(t *testing.T) {
 	t.Parallel()
-	want := contract.TimedState{Duration: 30 * time.Second, Running: true, Remaining: 30 * time.Second}
+	want := timedstate.Taken{Duration: 30 * time.Second, Running: true, Remaining: 30 * time.Second}
 	for name, inside := range map[string]bool{"given up": false, "inside the host's call": true} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -266,7 +267,7 @@ func TestCloseBehindARunningCommand(t *testing.T) {
 			if err := srv.MatterStart(t.Context()); err != nil {
 				t.Fatal(err)
 			}
-			var late []contract.TimedState
+			var late []timedstate.Taken
 			hw.do = func(ctx context.Context) {
 				if !inside {
 					ended, cancel := context.WithCancel(t.Context())
@@ -276,8 +277,8 @@ func TestCloseBehindARunningCommand(t *testing.T) {
 				if err := srv.MatterClose(ctx); (err == nil) != inside {
 					t.Errorf("MatterClose: %v", err)
 				}
-				taken := srv.MatterTakeTimedState(ctx, func(_ context.Context, s contract.TimedState) { late = append(late, s) })
-				if taken != (contract.TimedState{}) {
+				taken := timedOf(srv).Take(ctx, func(_ context.Context, s timedstate.Taken) { late = append(late, s) })
+				if taken != (timedstate.Taken{}) {
 					t.Errorf("taken %+v before the command ended", taken)
 				}
 			}
@@ -291,15 +292,15 @@ func TestCloseBehindARunningCommand(t *testing.T) {
 			unlock()
 			hw.do = nil
 			unlock() // one that reaches the closed server
-			if !slices.Equal(late, []contract.TimedState{want, want}) || srv.MatterKeptDuration() != 0 {
-				t.Errorf("passed on %+v, %v kept; want %+v twice and none", late, srv.MatterKeptDuration(), want)
+			if !slices.Equal(late, []timedstate.Taken{want, want}) || timedOf(srv).State.Duration() != 0 {
+				t.Errorf("passed on %+v, %v kept; want %+v twice and none", late, timedOf(srv).State.Duration(), want)
 			}
 			if err := srv.MatterStart(t.Context()); err != nil {
 				t.Fatal(err)
 			}
 			unlock()
-			if len(late) != 2 || srv.MatterKeptDuration() != 30*time.Second {
-				t.Errorf("a server served again passed on %d states, %v kept", len(late), srv.MatterKeptDuration())
+			if len(late) != 2 || timedOf(srv).State.Duration() != 30*time.Second {
+				t.Errorf("a server served again passed on %d states, %v kept", len(late), timedOf(srv).State.Duration())
 			}
 		})
 	}
@@ -325,7 +326,7 @@ func TestAStartEndsTheOldDeadline(t *testing.T) {
 		l := newTimedLock(t, timedClock(), nil).start().unlockFor(30)
 		l.report(lockdef.LockStateUnlocked, lockdef.LockStateLocked)
 		l.close().start().clk.Advance(time.Hour)
-		if got := l.close().srv.MatterTakeTimedState(t.Context(), nil); got != (contract.TimedState{}) {
+		if got := timedOf(l.close().srv).Take(t.Context(), nil); got != (timedstate.Taken{}) {
 			t.Errorf("taken %+v, want nothing", got)
 		}
 	})
@@ -335,7 +336,7 @@ func TestAStartEndsTheOldDeadline(t *testing.T) {
 		srv := mustServer(lock.New(t.Context(), lock.Config{Version: versiontest.Profile(), Source: &unknownLock{}, Clock: clk}))
 		l := &timedLock{t: t, clk: clk, srv: srv}
 		l.start().unlockFor(30).close().start().clk.Advance(time.Hour)
-		if got, want := l.close().srv.MatterTakeTimedState(t.Context(), nil), (contract.TimedState{Duration: 30 * time.Second}); got != want {
+		if got, want := timedOf(l.close().srv).Take(t.Context(), nil), (timedstate.Taken{Duration: 30 * time.Second}); got != want {
 			t.Errorf("taken %+v, want %+v", got, want)
 		}
 	})
@@ -362,7 +363,7 @@ func TestAPlaceholderStateIsNotJudged(t *testing.T) {
 	t.Parallel()
 	locked := lockdef.LockStateLocked
 	l := newTimedLock(t, timedClock(), &locked)
-	l.srv.MatterContinueTimedState(t.Context(), contract.TimedState{Duration: 30 * time.Second})
+	timedOf(l.srv).Continue(t.Context(), timedstate.Taken{Duration: 30 * time.Second})
 	l.report(lockdef.LockStateUnlocked)
 	l.start()
 	l.relocks(29*time.Second, 0)
@@ -384,10 +385,10 @@ func TestLockingEndsTheRelock(t *testing.T) {
 		"resumed and handed on": func(t *testing.T) *timedLock {
 			t.Helper()
 			first := newTimedLock(t, timedClock(), &unlocked)
-			first.srv.MatterContinueTimedState(t.Context(), contract.TimedState{Duration: 30 * time.Second})
+			timedOf(first.srv).Continue(t.Context(), timedstate.Taken{Duration: 30 * time.Second})
 			first.start().close()
 			next := newTimedLock(t, first.clk, &unlocked)
-			next.srv.MatterContinueTimedState(t.Context(), first.srv.MatterTakeTimedState(t.Context(), nil))
+			timedOf(next.srv).Continue(t.Context(), timedOf(first.srv).Take(t.Context(), nil))
 			return next.start()
 		},
 	} {
@@ -396,7 +397,7 @@ func TestLockingEndsTheRelock(t *testing.T) {
 			l := build(t)
 			l.relocks(10*time.Second, 0)
 			l.report(lockdef.LockStateLocked, lockdef.LockStateUnlocked)
-			if d := l.srv.MatterKeptDuration(); d != 0 {
+			if d := timedOf(l.srv).State.Duration(); d != 0 {
 				t.Errorf("%v kept after the lock was locked", d)
 			}
 			l.relocks(time.Hour, 0)
@@ -474,7 +475,7 @@ func TestCloseWaitsForTheCommand(t *testing.T) {
 	if err := <-closed; err != nil {
 		t.Error(err)
 	}
-	if d := srv.MatterKeptDuration(); d != 30*time.Second {
+	if d := timedOf(srv).State.Duration(); d != 30*time.Second {
 		t.Errorf("%v kept when MatterClose returned", d)
 	}
 	<-answered
@@ -500,7 +501,7 @@ func TestEveryUnlockStartsTheRelock(t *testing.T) {
 		l := newTimedLock(t, timedClock(), &locked).relockAfter(auto).start()
 		for n := 1; n <= 2; n++ {
 			l.report(unlocked)
-			if d := l.srv.MatterKeptDuration(); d != auto {
+			if d := timedOf(l.srv).State.Duration(); d != auto {
 				t.Fatalf("%v kept, want %v", d, auto)
 			}
 			l.relocks(10*time.Second, n-1)
@@ -515,7 +516,7 @@ func TestEveryUnlockStartsTheRelock(t *testing.T) {
 		l.invoke(lockdef.CmdUnlockDoor, lockdef.UnlockDoorRequest{})
 		l.relocks(10*time.Second, 0)
 		l.report(locked, locked)
-		if d := l.srv.MatterKeptDuration(); d != 0 {
+		if d := timedOf(l.srv).State.Duration(); d != 0 {
 			t.Errorf("%v kept after the lock was locked", d)
 		}
 		l.relocks(time.Hour, 0)
@@ -545,7 +546,7 @@ func TestEveryUnlockStartsTheRelock(t *testing.T) {
 	t.Run("the start has a time of its own", func(t *testing.T) {
 		t.Parallel()
 		l := newTimedLock(t, timedClock(), &unlocked).relockAfter(auto)
-		l.srv.MatterContinueTimedState(t.Context(), contract.TimedState{Duration: time.Minute})
+		timedOf(l.srv).Continue(t.Context(), timedstate.Taken{Duration: time.Minute})
 		l.start().relocks(59*time.Second, 0)
 		l.relocks(time.Second, 1)
 	})
@@ -589,19 +590,19 @@ func TestACommandsTimeIsItsOwn(t *testing.T) {
 				l.unlockFor(c.seconds)
 				hw.do = func(context.Context) { relocks++ }
 				l.report(lockdef.LockStateUnlocked)
-				if d, want := l.srv.MatterKeptDuration(), time.Duration(c.seconds)*time.Second; d != want {
+				if d, want := timedOf(l.srv).State.Duration(), time.Duration(c.seconds)*time.Second; d != want {
 					t.Fatalf("%v kept, want %v", d, want)
 				}
 				l.clk.Advance(59 * time.Second)
 				l.clk.Yield()
-				if got := l.srv.MatterKeptDuration(); got != time.Duration(c.seconds)*time.Second {
+				if got := timedOf(l.srv).State.Duration(); got != time.Duration(c.seconds)*time.Second {
 					t.Errorf("%v kept after 59 s", got)
 				}
 				if c.relocks == 0 {
 					return
 				}
 				l.clk.Advance(time.Second)
-				for end := time.Now().Add(10 * time.Second); l.srv.MatterKeptDuration() != 0 && time.Now().Before(end); {
+				for end := time.Now().Add(10 * time.Second); timedOf(l.srv).State.Duration() != 0 && time.Now().Before(end); {
 					l.clk.Yield()
 				}
 				if err := l.srv.MatterClose(t.Context()); err != nil || relocks != c.relocks {
@@ -634,7 +635,7 @@ func TestAnOldAnswerIsNotJudged(t *testing.T) {
 	start()
 	close(answer)
 	<-done
-	if d := srv.MatterKeptDuration(); d != 30*time.Second {
+	if d := timedOf(srv).State.Duration(); d != 30*time.Second {
 		t.Errorf("%v kept, want the relock of the open lock", d)
 	}
 }
@@ -657,7 +658,7 @@ func TestACachedLockedLeavesARelock(t *testing.T) {
 			}
 		}
 	}
-	if d := srv.MatterKeptDuration(); d != 30*time.Second {
+	if d := timedOf(srv).State.Duration(); d != 30*time.Second {
 		t.Errorf("%v kept, want the relock of the open lock", d)
 	}
 }
@@ -683,4 +684,14 @@ func (s *slowLock) IsLocked(context.Context) (locked, observed bool) {
 		return false, false
 	}
 	return answer(), true
+}
+
+// timedOf is srv's timed state as it is stored and handed over.
+func timedOf(srv contract.KeptStateKeeper) timedstate.Kept {
+	for _, s := range srv.MatterKeptStates() {
+		if k, ok := s.(timedstate.Kept); ok {
+			return k
+		}
+	}
+	return timedstate.Kept{}
 }

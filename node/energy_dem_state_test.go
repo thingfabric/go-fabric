@@ -102,7 +102,7 @@ func TestDemPauseEnds(t *testing.T) {
 			c.end(t, r)
 			r.until("the appliance to resume", func() bool { return !a.paused.Load() })
 			r.until("the session to be dropped", func() bool {
-				v, _, err := r.st.GetSetting(t.Context(), store.Setting("nonvolatile."+timedKey+".0098.state"))
+				v, _, err := r.st.GetSetting(t.Context(), store.Setting("nonvolatile."+timedKey+".0098.session"))
 				return err == nil && v == ""
 			})
 		})

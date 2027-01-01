@@ -191,13 +191,13 @@ type DeviceEnergyManagementServer struct {
 	// those of an earlier process that still have to be ended; keptMoved: since
 	// they were last told. optOutSet: the host stated the opt-out here. started:
 	// between MatterStart and MatterClose. ending: the host is asked to end what
-	// is left. leaving: the server was closed and heir, or nobody, has its place.
+	// is left. successor: who has the place of a server that was closed, nil
+	// while it is served.
 	kept, left       demSessions
 	keptMoved        bool
 	optOutSet        bool
 	started, ending  bool
-	leaving          bool
-	heir             *DeviceEnergyManagementServer
+	successor        contract.KeptStateSuccessor
 	observers        keptObservers
 	interruptedMeter dem.DemInterruptedEnergy // nil when the manager is none
 }
@@ -210,7 +210,7 @@ var (
 	_ contract.AttributeReportNotifier = (*DeviceEnergyManagementServer)(nil)
 	_ contract.Lifecycle               = (*DeviceEnergyManagementServer)(nil)
 	_ contract.EventReceiver           = (*DeviceEnergyManagementServer)(nil)
-	_ contract.StateKeeper             = (*DeviceEnergyManagementServer)(nil)
+	_ contract.KeptStateKeeper         = (*DeviceEnergyManagementServer)(nil)
 )
 
 // NewDeviceEnergyManagement builds a DeviceEnergyManagement server.
@@ -1374,7 +1374,7 @@ func (s *DeviceEnergyManagementServer) SetEndpoint(endpoint datatype.EndpointNum
 	// once emits on the new endpoint.
 	s.srv.SetEndpoint(endpoint) // the store emits on it (EmitEvent, the typed Record<Event>)
 	s.mu.Lock()
-	s.quiesced, s.leaving, s.heir = false, false, nil
+	s.quiesced, s.successor = false, nil
 	s.resumeTimersLocked()
 	s.mu.Unlock()
 }

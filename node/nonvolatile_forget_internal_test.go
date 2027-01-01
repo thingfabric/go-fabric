@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
@@ -25,8 +26,9 @@ func TestNonVolatileSettingKeys(t *testing.T) {
 	for want, id := range map[string]nvID{
 		"nonvolatile.lamp.ab.0006.4003":    {slot: keyed, attribute: onoffdef.AttrStartUpOnOff},
 		"nonvolatile.@7.0006.4003":         {slot: numbered, attribute: onoffdef.AttrStartUpOnOff},
-		"nonvolatile.lamp.ab.0006.timed":   {slot: keyed, timed: true},
-		"nonvolatile.lamp.ab.0006.lockout": {slot: keyed, timed: true, lockout: true},
+		"nonvolatile.lamp.ab.0006.timed":   {slot: keyed, kept: contract.KeptTimed},
+		"nonvolatile.lamp.ab.0006.lockout": {slot: keyed, kept: contract.KeptLockout},
+		"nonvolatile.lamp.ab.0006.session": {slot: keyed, kept: contract.KeptSession},
 		"nonvolatile.x.fff1fc00.fff10001":  {slot: nvSlot{"x", 0xFFF1FC00}, attribute: datatype.AttributeID(0xFFF10001)},
 		"bridged_user_label.x":             bridgedLabelID("x"),
 	} {
@@ -73,20 +75,19 @@ func TestAForgottenDeviceLeavesNoKeyState(t *testing.T) {
 	}
 }
 
-// TestTimedKeyNeedsAStableKey: under a number alone a duration would be the next
+// TestKeptStateNeedsAStableKey: under a number alone a state would be the next
 // device's.
-func TestTimedKeyNeedsAStableKey(t *testing.T) {
+func TestKeptStateNeedsAStableKey(t *testing.T) {
 	t.Parallel()
 	srv, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting, Bridged: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	v := &nonVolatile{}
 	for name, ep := range map[string]*endpoint.Endpoint{
 		"keyed":    {Version: versiontest.Profile(), ID: 7, SourceKey: endpoint.StringKey("lamp")},
 		"numbered": {Version: versiontest.Profile(), ID: 7},
 	} {
-		if got := v.timedKeys(ep, nvSlotOf(ep, onoffdef.ClusterID), srv); (len(got) != 0) != (name == "keyed") {
+		if got := keptStates(ep, srv); (len(got) != 0) != (name == "keyed") {
 			t.Errorf("%s: kept %t", name, len(got) != 0)
 		}
 	}

@@ -117,7 +117,7 @@ var evseSessionValues = []datatype.AttributeID{
 // as [EvseServer.SetAttributes] sets them, and with them the last session's. The
 // next session then gets the next SessionID; a vehicle the hardware reported before
 // the restore is in that one already. What the commands allowed is no part of it:
-// [EvseServer.MatterRestoreState] takes that back.
+// its kept state has that (evse_kept.go).
 //
 // ctx is the restoring caller's, entered as a host call
 // (internal/hostcall.Enter).
