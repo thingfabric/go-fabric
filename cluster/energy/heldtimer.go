@@ -82,6 +82,15 @@ func (t *heldTimer) resume() {
 	}
 }
 
+// left is what a timer that runs or is held has until its deadline, with the context
+// it was armed under; false for none.
+func (t *heldTimer) left() (d time.Duration, ctx context.Context, ok bool) {
+	if t.timer == nil && !t.held {
+		return 0, nil, false
+	}
+	return max(t.until.Sub(t.clock.Now()), 0), t.ctx, true
+}
+
 // claim ends the timer for the expiry of gen. It is false for one that was
 // stopped, held or armed again after it fired and before it got the
 // server's mutex: that expiry does nothing.
