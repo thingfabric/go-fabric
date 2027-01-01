@@ -24,6 +24,12 @@ func TestQueue(t *testing.T) {
 	q.Enqueue(context.Background(), nil)
 	_ = q.Stop(context.Background()).Wait(context.Background()) // not running: a no-op
 	q.Start()
+	select {
+	case <-q.Stop(context.Background())[0]:
+	default:
+		t.Error("the stop of a running queue with nothing queued has something to wait for")
+	}
+	q.Start()
 	q.Start() // running: a no-op
 	var got []int
 	for i := range 5 {
@@ -36,8 +42,14 @@ func TestQueue(t *testing.T) {
 	q.Start()
 	done := make(chan struct{})
 	q.Enqueue(context.Background(), func(context.Context) { close(done) })
-	_ = q.Stop(context.Background()).Wait(context.Background())
+	drain := q.Stop(context.Background())
+	_ = drain.Wait(context.Background())
 	<-done
+	ended, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := drain.Wait(ended); err != nil {
+		t.Errorf("a queue that ran all it had is waited for: %v", err)
+	}
 }
 
 // TestQueueCountsIn: with CountIn a callback is work of the group from its
@@ -171,6 +183,9 @@ func TestQueueExemptCallbacksAreNeverDropped(t *testing.T) {
 	q.EnqueueExempt(context.Background(), func(context.Context) { ran = append(ran, -3) })
 	if got := q.Len(); got != serialqueue.Bound+2 {
 		t.Fatalf("queued %d callbacks, want the bound %d and the 2 exempt", got, serialqueue.Bound)
+	}
+	if got := q.Exempt(); got != 2 {
+		t.Fatalf("%d exempt callbacks queued, want 2", got)
 	}
 	if got := q.Dropped(); got != extra+1 {
 		t.Fatalf("dropped %d, want %d", got, extra+1)

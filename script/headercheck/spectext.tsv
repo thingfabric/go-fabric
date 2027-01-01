@@ -27,7 +27,7 @@
 AGENTS.md	fbbad5ba53ab	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	a70d066910a4	0
+CHANGELOG.md	1f89de94964b	0
 CLA.md	1b9d6c99dcb0	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	c4ad7baa1675	0
@@ -5262,7 +5262,7 @@ internal/schemaddl/schemaddl.go	c3aee79e1f39	0
 internal/schemaddl/schemaddl_test.go	e70e5bd54ab6	0
 internal/sealseam/sealseam.go	b44ba5d90668	0
 internal/serialqueue/queue.go	737d71389366	0
-internal/serialqueue/queue_test.go	dce1276cd438	0
+internal/serialqueue/queue_test.go	6055724b8c4b	0
 internal/serverlife/count.go	435d1c76a8ca	0
 internal/serverlife/serverlife.go	fa89e0e6d4e5	0
 internal/serverlife/serverlife_test.go	9828d3b46918	0
@@ -6165,7 +6165,7 @@ script/headercheck/ledger.go	097f72cac0f9	0
 script/headercheck/ledger_test.go	6a74c1b958e7	0
 script/headercheck/licences.tsv	17e5099abc3e	0
 script/headercheck/lists.go	17de0f5eea9e	0
-script/headercheck/lists.tsv	d72c97410658	0
+script/headercheck/lists.tsv	062ec1700047	0
 script/headercheck/lists_test.go	5a4ec745daa3	0
 script/headercheck/main.go	8fdff53798bf	0
 script/headercheck/overlap.go	9586efa124ff	0
