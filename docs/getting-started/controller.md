@@ -267,7 +267,7 @@ same flow runs in process with the [`fabrictest` example](https://pkg.go.dev/thi
 
 `ca.New` with a store keeps the root key and the certificate counter. The
 CA saves after every certificate it issues, so serial numbers do not repeat
-after a restart. `commissioner.NewFabric` with a store loads the stored
+after a restart, nor after a `store.Restore`. `commissioner.NewFabric` with a store loads the stored
 fabric record (fabric id, our node id, IPK, index, label, key and NOC). It
 mints and saves a new record only when the store has none.
 

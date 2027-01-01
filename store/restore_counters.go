@@ -5,12 +5,14 @@ package store
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
 	"errors"
 	"fmt"
 	"io"
 	"maps"
 	"math"
+	"math/big"
 	"os"
 	"strconv"
 	"strings"
@@ -157,10 +159,28 @@ func raiseNumbers(ctx context.Context, name, path string) error {
 			}
 		}
 	}
+	if err := markRestored(ctx, tx); err != nil {
+		return fmt.Errorf("mark the restore: %w", err)
+	}
 	if err := tx.Commit(); err != nil {
 		return err
 	}
 	return db.Close()
+}
+
+// markRestored writes [SettingRestored] for the counters kept in sealed records.
+func markRestored(ctx context.Context, tx *sql.Tx) error {
+	var there int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table' AND name = 'matter_settings'`).Scan(&there); err != nil || there == 0 {
+		return err
+	}
+	drawn, err := rand.Int(rand.Reader, big.NewInt(1<<40))
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO matter_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+		SettingRestored.Name(), strconv.FormatInt(drawn.Int64()+1<<20, 10))
+	return err
 }
 
 // formerNumbers returns the numbers of the store at path, read from a copy of it and

@@ -276,6 +276,7 @@ with its value, in the same transaction, when the value is deleted.
 | `gendiag.reboot_count` | the facade | RebootCount: 0 on a database's first boot, then one more per boot; a count the store refuses is saved later in the run |
 | `gendiag.operational_ms` | the facade | accumulated operational time (`gendiag.operational_hours` is read once as its legacy form) |
 | `ota_requestor.state` | `store` | the OTA requestor's state |
+| `store.restored` | `store.Restore` | a number drawn at each restore, by which a counter in a sealed record goes on past the one the snapshot holds: the serial numbers of a controller's CA (`controller/ca`) |
 | `door_lock.credential_key` | `cluster/lock` | the key the DoorLock server encrypts credential data with; sealed under `store.NewSealed` |
 | `icd_management.key` (`store.SettingICDKey`) | `store` | the key a store without a sealer seals the ICD registrations' keys with; created with the first registration. A store from `store.NewSealed` creates none (its sealer seals the ICD keys) and seals one an earlier store left |
 | `door_lock.saved:<key>` | `store` | a lock endpoint's records were saved at least once; `Aggregator.Forget` erases it with them |
@@ -689,7 +690,8 @@ What `Restore` guarantees:
   former store, when that one can still be read, by a step that is more than a
   store uses between two backups: event numbers by 2^32, the counters of
   Check-In and group messages by 2^20, the next endpoint number and the
-  ConfigurationVersions by 1000. So no controller skips an event because it has
+  ConfigurationVersions by 1000, and the serial numbers of a controller's
+  certificates by a number drawn at each restore. So no controller skips an event because it has
   seen its number, no client takes a Check-In for a replay, and a device added
   after the snapshot does not leave its endpoint number to another one. The
   endpoint numbers end at 65534; past that, new devices get the lowest free

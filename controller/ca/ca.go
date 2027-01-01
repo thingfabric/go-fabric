@@ -118,6 +118,10 @@ type Stored struct {
 	// record then has no RootKeyPair, the key stays where the signer
 	// keeps it. "" for a key in RootKeyPair.
 	RootKeyRef string
+	// Restored is the restore NextCertificateID already accounts for
+	// ([store.SettingRestored]), 0 before the first. A [Store] of a host's own
+	// keeps it as it is.
+	Restored uint64
 }
 
 // StoredICAC is the ICAC part of [Stored] (icacCertId, icacKeyPair,
@@ -306,10 +310,12 @@ type CA struct {
 	issue sync.Mutex
 	// mu guards the fields below; it is released for the signing and the
 	// save (ADR 0026 P6).
-	mu       sync.Mutex
-	root     issuer
-	icac     *issuer // nil for a 2-tier PKI
-	nextID   uint64
+	mu     sync.Mutex
+	root   issuer
+	icac   *issuer // nil for a 2-tier PKI
+	nextID uint64
+	// restored is [Stored].Restored.
+	restored uint64
 	verifier *mattercert.Verifier
 }
 
@@ -457,7 +463,7 @@ func tierName(tag mattercert.DNTag) string {
 
 // load is #loadFromStorage (CertificateAuthority.ts:357-389).
 func (c *CA) load(s Stored) error {
-	c.nextID = s.NextCertificateID
+	c.nextID, c.restored = s.NextCertificateID, s.Restored
 	root := storedIssuer{tag: mattercert.DNRCACID, id: s.RootCertID, key: s.RootKeyPair, keyRef: s.RootKeyRef, keyID: s.RootKeyIdentifier, cert: s.RootCertBytes}
 	if err := root.load(c.cfg.RootSigner, &c.root); err != nil {
 		return err
@@ -536,6 +542,7 @@ func (c *CA) stored() Stored {
 		RootKeyIdentifier: bytes.Clone(c.root.keyID),
 		RootCertBytes:     bytes.Clone(c.root.cert),
 		NextCertificateID: c.nextID,
+		Restored:          c.restored,
 		RootKeyRef:        c.root.keyRef,
 	}
 	if p := c.root.keyPair(); p.PrivateKey != nil {

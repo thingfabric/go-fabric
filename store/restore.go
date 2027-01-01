@@ -29,6 +29,13 @@ var ErrSnapshotUnsound = errors.New("store: the snapshot is not a sound database
 // anything else, so [Restore] takes no snapshot that carries it.
 const SettingFactoryResetPending Setting = "node.factory_reset_pending"
 
+// SettingRestored is a number [Restore] draws at random, 2^20 at least, and leaves in
+// the file it restored. Whoever keeps a counter Restore cannot read, in a sealed
+// record, goes on that far past the number the snapshot holds, once for each
+// restore: the CA of a controller does so with its certificates' serial numbers. That
+// the number is drawn keeps two restores of one snapshot apart.
+const SettingRestored Setting = "store.restored"
+
 // ErrSnapshotResetPending is [Restore]'s refusal of a snapshot made while a factory
 // reset was under way ([SettingFactoryResetPending]): the next node on the copy
 // would erase it. The store is as it was.
@@ -65,7 +72,8 @@ var sqliteCompanions = []string{"-wal", "-shm", "-journal"}
 // the counters of Check-In and group messages, the next endpoint number and the
 // ConfigurationVersions. They go on above those of the snapshot and of the former
 // store, if it can still be read, by a step of each that is more than a store uses
-// between two backups. So a device added since the snapshot does not hand its
+// between two backups. A counter in a sealed record is raised by its owner, by
+// [SettingRestored]. So a device added since the snapshot does not hand its
 // endpoint number to another one.
 //
 // Restore holds the instance lock ([OpenSQLite]) against every other handle

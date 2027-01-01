@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
@@ -144,6 +145,8 @@ type storedJSON struct {
 	// Configuration.
 	RootKeyRef string `json:"rootKeyRef,omitempty"`
 	ICACKeyRef string `json:"icacKeyRef,omitempty"`
+	// Restored is [Stored].Restored; not in matter.js's Configuration.
+	Restored uint64 `json:"restored,omitempty"`
 }
 
 // MarshalJSON gives [KeyPair] matter.js BinaryKeyPair's field names; a
@@ -208,6 +211,10 @@ func (s SettingStore) Load(ctx context.Context) (Stored, bool, error) {
 		NextCertificateID: j.NextCertificateID,
 		RootKeyPair:       j.RootKeyPair,
 		RootKeyRef:        j.RootKeyRef,
+		Restored:          j.Restored,
+	}
+	if err := s.passRestore(ctx, &st); err != nil {
+		return Stored{}, false, err
 	}
 	anyICAC := j.ICACCertID != nil || j.ICACKeyPair != nil || len(j.ICACKeyIdentifier) > 0 || len(j.ICACCertBytes) > 0 || j.ICACKeyRef != ""
 	switch {
@@ -222,6 +229,26 @@ func (s SettingStore) Load(ctx context.Context) (Stored, bool, error) {
 	return st, true, nil
 }
 
+// passRestore raises the certificate counter of a record that came back with a
+// snapshot past the certificates issued since it was made, once for each restore: a
+// serial number issued then is not issued again. What it raised is saved with the
+// next certificate, and until then read the same again.
+func (s SettingStore) passRestore(ctx context.Context, st *Stored) error {
+	v, ok, err := s.Settings.GetSetting(ctx, store.SettingRestored)
+	if err != nil || !ok {
+		return err
+	}
+	restored, err := strconv.ParseUint(v, 10, 64)
+	if err != nil {
+		return fmt.Errorf("%w: setting %q: %w", ErrConfig, store.SettingRestored, err)
+	}
+	if restored != st.Restored {
+		st.NextCertificateID += restored
+		st.Restored = restored
+	}
+	return nil
+}
+
 // Save implements [Store].
 func (s SettingStore) Save(ctx context.Context, st Stored) error {
 	j := storedJSON{
@@ -231,6 +258,7 @@ func (s SettingStore) Save(ctx context.Context, st Stored) error {
 		NextCertificateID: st.NextCertificateID,
 		RootKeyPair:       st.RootKeyPair,
 		RootKeyRef:        st.RootKeyRef,
+		Restored:          st.Restored,
 	}
 	if st.ICAC != nil {
 		id := st.ICAC.CertID
