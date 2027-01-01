@@ -366,7 +366,7 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	}
 
 	if cfg.TLS != nil {
-		if r.TLSCertificateManagement, r.TLSClientManagement, err = buildTLS(ctx, d.version, cfg.TLS, d.st); err != nil {
+		if r.TLSCertificateManagement, r.TLSClientManagement, err = buildTLS(ctx, d.version, cfg.TLS, d.st, d.logger); err != nil {
 			return nil, fmt.Errorf("root %w", err)
 		}
 	}

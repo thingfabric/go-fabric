@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strconv"
 
 	tlscertificatemanagement "thingfabric.dev/go-fabric/cluster/spec/tlscertificatemanagement"
@@ -89,7 +90,7 @@ func orFive(v uint8) uint8 {
 }
 
 // buildTLS builds the root's two TLS servers of cfg.TLS.
-func buildTLS(ctx context.Context, version *schema.VersionProfile, cfg *TLSConfig, st StorePort) (cm *TLSCertificateManagementServer, cl *TLSClientManagementServer, err error) {
+func buildTLS(ctx context.Context, version *schema.VersionProfile, cfg *TLSConfig, st StorePort, logger *slog.Logger) (cm *TLSCertificateManagementServer, cl *TLSClientManagementServer, err error) {
 	if cfg.CertificatePort == nil {
 		return nil, nil, errNoCertificatePort
 	}
@@ -111,6 +112,7 @@ func buildTLS(ctx context.Context, version *schema.VersionProfile, cfg *TLSConfi
 	client, err := tls.NewClientManagement(ctx, tls.ClientManagementConfig{
 		Version:        version,
 		MaxProvisioned: orFive(cfg.MaxProvisioned), Certificates: certs, Store: epStore, Key: tlsKey,
+		Logger: logger,
 	})
 	if err != nil {
 		return nil, nil, fmt.Errorf("tls client management: %w", err)
