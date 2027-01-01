@@ -98,7 +98,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/conformance", min: 93},
 	{
 		pkg: "thingfabric.dev/go-fabric/controller",
-		min: 87,
+		min: 90,
 		why: "the composition root: New, Close and the refusals of Pair are tested here; the commissioning Pair hands to Registry.Commission is covered in controller/client",
 	},
 	{pkg: "thingfabric.dev/go-fabric/controller/attestation", min: 92},
@@ -120,7 +120,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/controller/commissioner", min: 91},
 	{pkg: "thingfabric.dev/go-fabric/controller/dcl", min: 94},
 	{pkg: "thingfabric.dev/go-fabric/datatype", min: 100},
-	{pkg: "thingfabric.dev/go-fabric/dcl", min: 90}, // 90.8 when the ledger client moved here from controller/dcl
+	{pkg: "thingfabric.dev/go-fabric/dcl", min: 94},
 	{
 		pkg: "thingfabric.dev/go-fabric/controller/softwareupdate",
 		min: 83,
@@ -264,7 +264,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/internal/inflight", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/restticker", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/writetx", min: 100},
-	{pkg: "thingfabric.dev/go-fabric/internal/schemaddl", min: 90},
+	{pkg: "thingfabric.dev/go-fabric/internal/schemaddl", min: 93},
 	{pkg: "thingfabric.dev/go-fabric/internal/memnet", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/netiface", min: 95},
 	{pkg: "thingfabric.dev/go-fabric/internal/netwatch", min: 92},
@@ -278,6 +278,8 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/internal/udperr", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/ordered", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/outbox", min: 100},
+	{pkg: "thingfabric.dev/go-fabric/internal/atomicfile", min: 92, why: "what is not covered reports a file or a directory that fails after it was opened"},
+	{pkg: "thingfabric.dev/go-fabric/internal/udpserve", min: 90},
 	{pkg: "thingfabric.dev/go-fabric/internal/changetx", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/moved", min: 100},
 	{
@@ -464,7 +466,7 @@ var floors = []packageFloor{
 	// path that depends on timing): 93 holds both under the floor's
 	// three-point rule.
 	{pkg: "thingfabric.dev/go-fabric/transport/tcp", min: 93},
-	{pkg: "thingfabric.dev/go-fabric/transport/udp", min: 93},
+	{pkg: "thingfabric.dev/go-fabric/transport/udp", min: 94},
 	// ADR 0013: the cluster-definition runtime, its test support, the
 	// generator, the first server built on it, and the committed generated
 	// definitions. Generated code is measured like any other (schema/ is
