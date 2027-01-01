@@ -22,9 +22,10 @@ func TestNonVolatileSettingKeys(t *testing.T) {
 	keyed := nvSlotOf(&endpoint.Endpoint{Version: versiontest.Profile(), ID: 7, SourceKey: endpoint.StringKey("lamp.ab")}, onoffdef.ClusterID)
 	numbered := nvSlotOf(&endpoint.Endpoint{Version: versiontest.Profile(), ID: 7}, onoffdef.ClusterID)
 	for want, id := range map[string]nvID{
-		"nonvolatile.lamp.ab.0006.4003":   {keyed, onoffdef.AttrStartUpOnOff},
-		"nonvolatile.@7.0006.4003":        {numbered, onoffdef.AttrStartUpOnOff},
-		"nonvolatile.x.fff1fc00.fff10001": {nvSlot{"x", 0xFFF1FC00}, datatype.AttributeID(0xFFF10001)},
+		"nonvolatile.lamp.ab.0006.4003":   {slot: keyed, attribute: onoffdef.AttrStartUpOnOff},
+		"nonvolatile.@7.0006.4003":        {slot: numbered, attribute: onoffdef.AttrStartUpOnOff},
+		"nonvolatile.lamp.ab.0006.timed":  {slot: keyed, timed: true},
+		"nonvolatile.x.fff1fc00.fff10001": {slot: nvSlot{"x", 0xFFF1FC00}, attribute: datatype.AttributeID(0xFFF10001)},
 		"bridged_user_label.x":            bridgedLabelID("x"),
 	} {
 		if got := id.setting(); got != want {

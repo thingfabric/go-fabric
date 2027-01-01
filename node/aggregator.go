@@ -1839,6 +1839,7 @@ func (a *Aggregator) reassembleLocked(ctx context.Context) error {
 	a.mu.Lock()
 	a.applyStagedLocked(served, false)
 	a.mu.Unlock()
+	a.n.nonVolatile.settleTimed(context.WithoutCancel(ctx))
 	a.n.attachCameraPeers()
 	a.n.announceSurface(ctx)
 	a.n.compRec.assembled(ctx)

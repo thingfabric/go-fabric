@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"sync"
+	"time"
 	"unicode/utf8"
 
 	"thingfabric.dev/go-fabric/bridge"
@@ -75,16 +76,18 @@ func nvSlotOf(ep *endpoint.Endpoint, clusterID datatype.ClusterID) nvSlot {
 }
 
 // nvID names one value the persister keeps: an attribute of the server in a
-// slot.
+// slot, or, with timed, the duration of its timed state
+// ([contract.TimedStateKeeper]).
 type nvID struct {
 	slot      nvSlot
 	attribute datatype.AttributeID
+	timed     bool
 }
 
 // bridgedLabelID names the UserLabel list of the bridged endpoint with the
 // stable key at.
 func bridgedLabelID(at string) nvID {
-	return nvID{nvSlot{at, userlabeldef.ClusterID}, userlabeldef.AttrLabelList}
+	return nvID{slot: nvSlot{at, userlabeldef.ClusterID}, attribute: userlabeldef.AttrLabelList}
 }
 
 // label reports a bridged endpoint's UserLabel list, which is stored in
@@ -97,6 +100,9 @@ func (id nvID) label() bool {
 func (id nvID) setting() string {
 	if id.label() {
 		return bridgedUserLabelKeyRoot + id.slot.at
+	}
+	if id.timed {
+		return fmt.Sprintf("%s%s.%04x.timed", nonVolatileKeyRoot, id.slot.at, id.slot.cluster)
 	}
 	return fmt.Sprintf("%s%s.%04x.%04x", nonVolatileKeyRoot, id.slot.at, id.slot.cluster, id.attribute)
 }
@@ -199,6 +205,12 @@ type attributeHolder interface {
 // and every writable or fabric-scoped attribute (RootSupervisor.ts:166-169
 // at 2fc8945be, persistentKeys), each changed one whoever changed it
 // (Datasource.ts:1662-1667, #computeStoredChanges).
+//
+// Beside the attributes it keeps the duration of a timed state
+// ([contract.TimedStateKeeper]) of any server of a bridged endpoint that has one,
+// the host's own among them: the timer is the server's, whoever holds the
+// attributes. It is given to a server whose slot no other had in this run; one
+// that replaces another gets the running time from the bridge.
 type nonVolatile struct {
 	n *Node
 	// mu guards the maps and stopped; it is never held across a store
@@ -303,6 +315,33 @@ func (labelForm) encode(value any) (string, error) {
 // when the host declared the same one and declares another at the next start.
 func (labelForm) storesHeld() bool { return true }
 
+// timedForm is the duration of a timed state as [time.Duration] prints it, empty
+// for none.
+type timedForm struct{}
+
+func (timedForm) holds(k *nvKey, srv contract.ClusterServer) bool { return k.srv == srv }
+
+func (timedForm) read(srv contract.ClusterServer) (any, bool) {
+	s, ok := srv.(contract.TimedStateKeeper)
+	if !ok {
+		return nil, false
+	}
+	return s.MatterKeptDuration(), true
+}
+
+func (timedForm) encode(value any) (string, error) {
+	d, ok := value.(time.Duration)
+	if !ok {
+		return "", fmt.Errorf("node: a duration kept as %T", value)
+	}
+	if d <= 0 {
+		return "", nil
+	}
+	return d.String(), nil
+}
+
+func (timedForm) storesHeld() bool { return false }
+
 // nvServer is a server met: its change subscription.
 type nvServer struct {
 	unsubscribe func()
@@ -318,8 +357,11 @@ func (v *nonVolatile) keyState(id nvID) *nvKey {
 			v.keys = map[nvID]*nvKey{}
 		}
 		k = &nvKey{setting: id.setting(), form: attributeForm{id.attribute}}
-		if id.label() {
+		switch {
+		case id.label():
 			k.form = labelForm{&v.n.userLabels}
+		case id.timed:
+			k.form = timedForm{}
 		}
 		v.keys[id] = k
 	}
@@ -479,7 +521,7 @@ func (v *nonVolatile) PersistWrite(ctx context.Context, ep *endpoint.Endpoint, s
 // as the root's list is (buildLabels), unless the endpoint has no stable key:
 // the store does not keep its list.
 func (v *nonVolatile) keptID(ep *endpoint.Endpoint, srv contract.ClusterServer, attrID datatype.AttributeID) (nvID, bool) {
-	id := nvID{nvSlotOf(ep, srv.MatterDescribe().ID), attrID}
+	id := nvID{slot: nvSlotOf(ep, srv.MatterDescribe().ID), attribute: attrID}
 	if id.label() && !ep.IsRoot() && !ep.IsAggregator() {
 		_, keyed := keyString(ep.SourceKey)
 		return id, keyed
@@ -587,6 +629,85 @@ func (v *nonVolatile) attributesChanged(ctx context.Context, keys map[datatype.A
 	}
 }
 
+// timedKey is the state of srv's kept duration on ep, nil for a server without one:
+// of a bridged endpoint, where the servers with timed states are.
+func (v *nonVolatile) timedKey(ep *endpoint.Endpoint, slot nvSlot, srv contract.ClusterServer) *nvKey {
+	if _, ok := srv.(contract.TimedStateKeeper); !ok || ep.IsRoot() || ep.IsAggregator() || !comparableServer(srv) {
+		return nil
+	}
+	return v.keyState(nvID{slot: slot, timed: true})
+}
+
+// keepTimed stores each change of srv's kept duration under k from now on, until
+// the returned function is called, and, for the first server of the slot in this
+// run, hands it the stored one.
+func (v *nonVolatile) keepTimed(ctx context.Context, k *nvKey, srv contract.ClusterServer, first bool) (unsubscribe func()) {
+	keeper, ok := srv.(contract.TimedStateKeeper)
+	if k == nil || !ok {
+		return func() {}
+	}
+	raw, _, err := v.n.persisted.st.GetSetting(ctx, store.Setting(k.setting))
+	k.store.Lock()
+	k.srv = srv
+	if err == nil {
+		k.stored, k.known = raw, true
+	}
+	k.store.Unlock()
+	unsubscribe = keeper.OnMatterKeptDuration(func(context.Context) { v.timedChanged(ctx, k) })
+	if err != nil {
+		v.n.logger.WarnContext(ctx, "nonvolatile.restore", slog.String("key", k.setting), slog.Any("err", err))
+		return unsubscribe
+	}
+	if raw == "" || !first {
+		return unsubscribe
+	}
+	d, err := time.ParseDuration(raw)
+	if err != nil || d <= 0 {
+		v.n.logger.WarnContext(ctx, "nonvolatile.restore", slog.String("key", k.setting), slog.String("what", "the stored value is no duration"))
+		return unsubscribe
+	}
+	keeper.MatterContinueTimedState(ctx, contract.TimedState{Duration: d})
+	return unsubscribe
+}
+
+// timedChanged stores the duration k's server keeps now.
+func (v *nonVolatile) timedChanged(ctx context.Context, k *nvKey) {
+	k.store.Lock()
+	defer k.store.Unlock()
+	k.changed = true
+	v.settle(ctx, k)
+}
+
+// settleTimed stores what the servers in place after a reassembly keep: a duration
+// that a server dropped while the one to replace it was met already is still
+// stored.
+func (v *nonVolatile) settleTimed(ctx context.Context) {
+	v.mu.Lock()
+	var keys []*nvKey
+	for id, k := range v.keys {
+		if id.timed && !v.stopped {
+			keys = append(keys, k)
+		}
+	}
+	v.mu.Unlock()
+	for _, k := range keys {
+		v.timedChanged(ctx, k)
+	}
+}
+
+// dropTimed has every server met let go of its timed state, after a factory reset
+// stopped the node: a device the host adds to the next one would bring it along.
+func (v *nonVolatile) dropTimed(ctx context.Context) {
+	v.mu.Lock()
+	servers := slices.Collect(maps.Keys(v.servers))
+	v.mu.Unlock()
+	for _, srv := range servers {
+		if s, ok := srv.(contract.TimedStateKeeper); ok {
+			s.MatterTakeTimedState(ctx)
+		}
+	}
+}
+
 // restore sets every attribute of srv on ep the persister keeps to the
 // value stored for it and stores each later change of them, once per
 // server: a server met before — also one that left the topology and came
@@ -601,10 +722,11 @@ func (v *nonVolatile) restore(ctx context.Context, ep *endpoint.Endpoint, srv co
 	keys := map[datatype.AttributeID]*nvKey{}
 	for i := range def.Attributes {
 		if attrID := def.Attributes[i].ID; v.keeps(ep, srv, attrID) {
-			keys[attrID] = v.keyState(nvID{slot, attrID})
+			keys[attrID] = v.keyState(nvID{slot: slot, attribute: attrID})
 		}
 	}
-	if len(keys) == 0 {
+	timed := v.timedKey(ep, slot, srv)
+	if len(keys) == 0 && timed == nil {
 		return
 	}
 	v.mu.Lock()
@@ -613,7 +735,8 @@ func (v *nonVolatile) restore(ctx context.Context, ep *endpoint.Endpoint, srv co
 		return
 	}
 	var release func()
-	if old, ok := v.slots[slot]; ok {
+	old, replaces := v.slots[slot]
+	if replaces {
 		release = v.servers[old].unsubscribe
 		delete(v.servers, old)
 	}
@@ -626,6 +749,34 @@ func (v *nonVolatile) restore(ctx context.Context, ep *endpoint.Endpoint, srv co
 	if release != nil {
 		release()
 	}
+	restored := v.storedValues(ctx, def, srv, keys)
+	// Subscribed before the values are set, so a companion the restore
+	// moves is stored as well — once every value is set: a value set on
+	// the way, a companion moved before its own stored value is restored,
+	// is never stored over that value.
+	unsubscribe := specserver.Changes(srv, func(_ context.Context, c contract.Change) { v.attributesChanged(ctx, keys, c) })
+	if timed != nil {
+		changes := unsubscribe
+		kept := v.keepTimed(ctx, timed, srv, !replaces)
+		unsubscribe = func() { changes(); kept() }
+	}
+	v.mu.Lock()
+	stopped := v.stopped
+	if !stopped {
+		rec.unsubscribe = unsubscribe
+	}
+	v.mu.Unlock()
+	defer v.restored(ctx, keys, stopped)
+	if stopped {
+		unsubscribe()
+		return
+	}
+	v.setRestored(ctx, srv, keys, restored)
+}
+
+// storedValues takes keys over for srv and returns what the store has for them, one
+// it cannot read or decode left out and logged.
+func (v *nonVolatile) storedValues(ctx context.Context, def *spec.Cluster, srv contract.ClusterServer, keys map[datatype.AttributeID]*nvKey) map[datatype.AttributeID]any {
 	restored := map[datatype.AttributeID]any{}
 	for _, attrID := range slices.Sorted(maps.Keys(keys)) {
 		k := keys[attrID]
@@ -658,23 +809,7 @@ func (v *nonVolatile) restore(ctx context.Context, ep *endpoint.Endpoint, srv co
 		}
 		restored[attrID] = val
 	}
-	// Subscribed before the values are set, so a companion the restore
-	// moves is stored as well — once every value is set: a value set on
-	// the way, a companion moved before its own stored value is restored,
-	// is never stored over that value.
-	unsubscribe := specserver.Changes(srv, func(_ context.Context, c contract.Change) { v.attributesChanged(ctx, keys, c) })
-	v.mu.Lock()
-	stopped := v.stopped
-	if !stopped {
-		rec.unsubscribe = unsubscribe
-	}
-	v.mu.Unlock()
-	defer v.restored(ctx, keys, stopped)
-	if stopped {
-		unsubscribe()
-		return
-	}
-	v.setRestored(ctx, srv, keys, restored)
+	return restored
 }
 
 // setRestored gives restored back to srv. A [specserver.Restorer] takes
@@ -839,8 +974,8 @@ func (v *nonVolatile) erase(ctx context.Context, candidates []string, known map[
 }
 
 // nonVolatileCandidates are the settings keys the persister keeps a value
-// under at endpointKeys: every attribute it keeps of every cluster this
-// build defines, in every Matter version it serves — the node may have run at
+// under at endpointKeys: every attribute it keeps, and the duration of a timed
+// state, of every cluster this build defines, in every Matter version it serves — the node may have run at
 // another one before: the keys an erasure deletes. A prefix delete would take the keys of a stable
 // key that extends a forgotten one by a dot and a hex segment, so the
 // erasure names its keys.
@@ -853,12 +988,15 @@ func nonVolatileCandidates(endpointKeys []string) []string {
 			if def == nil {
 				continue
 			}
+			for _, at := range endpointKeys {
+				keys = append(keys, nvID{slot: nvSlot{at, clusterID}, timed: true}.setting())
+			}
 			for i := range def.Attributes {
 				if !nonVolatileKept(defs, clusterID, def.Attributes[i].ID) {
 					continue
 				}
 				for _, at := range endpointKeys {
-					keys = append(keys, nvID{nvSlot{at, clusterID}, def.Attributes[i].ID}.setting())
+					keys = append(keys, nvID{slot: nvSlot{at, clusterID}, attribute: def.Attributes[i].ID}.setting())
 				}
 			}
 		}

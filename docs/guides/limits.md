@@ -78,6 +78,22 @@ The [security page](../security.md) describes the PASE limits from the attacker'
 | Rejoin of the committed Wi-Fi network | `wifiRejoinFirstDelay = 5 * time.Second`, doubling up to `wifiRejoinMaxDelay = 5 * time.Minute`, in [`cluster/core/network_commissioning_wifi.go`](https://github.com/thingfabric/go-fabric/blob/main/cluster/core/network_commissioning_wifi.go) | The first wait is connectedhomeip's `CHIP_DEVICE_CONFIG_WIFI_STATION_RECONNECT_INTERVAL`, 5000 ms (`src/include/platform/CHIPDeviceConfig.h:406-414` at `043d5633`). The doubling and its cap are the module's own, chosen without a source: connectedhomeip on Linux leaves the return to wpa_supplicant's saved configuration, which this module's driver does not write. matter.js has no Wi-Fi server. | A node whose join of its committed network failed — at start, or after a fail-safe expiry or a CommissioningComplete left the link on no committed network — tries again after the wait, for its lifetime; an attempt is put off while a fail-safe is armed or a command runs, and an attempt that runs — the first at `Start` included — holds the radio until it ends, a fail-safe expiry notwithstanding, except that a NetworkCommissioning command cancels it, waits for it to end and runs; the next attempt follows after the current wait, at least 5 s. No attempt runs while `InterfaceEnabled` is false. | constant |
 | The Wi-Fi driver's leaving of its network at a factory reset | `wifiLeaveTimeout = 10 * time.Second` in [`node/wifi_driver.go`](https://github.com/thingfabric/go-fabric/blob/main/node/wifi_driver.go) | Module's own: above the four calls of 2 s each that `wifi/wpasupplicant` may need. | The reset goes on without the driver, logged as `node.factory_reset.wifi_not_left`, and its error wraps `node.ErrWiFiNotLeft`; store and fabrics are erased. | constant |
 
+## Timed states
+
+A relock, by UnlockWithTimeout or AutoRelockTime, does not look at the door's
+position: when the time has run out the lock is told to lock, also with the
+door open, and after a restart too. Neither matter.js (`handleLockOperation`,
+`packages/node/src/behaviors/door-lock/DoorLockServer.ts:969-999` at
+`2fc8945be`) nor connectedhomeip (`OnAutoRelockTimerExpired`,
+`src/app/clusters/door-lock-server/DoorLockCluster.cpp:779-798` at
+`043d5633`) looks at it. A host whose lock must not throw its bolt then
+refuses the operation: LockOperationError is emitted and LockState stays.
+
+The time a relock or a timed on has left is not kept over a restart; the
+whole time runs anew ([Timed states](persistence.md#timed-states)). A device
+on a node that restarts more often than that time is long stays in its
+state.
+
 ## Transport and reliability
 
 | Limit | Value | Reference | At the limit | Host sets |

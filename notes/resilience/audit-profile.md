@@ -39,6 +39,7 @@ answers the question.
 | Rollbacks whose hooks are still owed | `matter_owed_fabric_events` | in the rollback's own write | no | as above | `RollbackFabric`, `AckOwedFabricEvent` in `store/` |
 | Endpoint numbers and their high-water mark | `matter_endpoints`, `matter_endpoint_allocation` | when an endpoint is first assembled | no | none of its own | `endpoint/sqlitestore/`, `endpoint/allocate.go` |
 | Settings: labels, scenes, bindings, nonvolatile attributes, UniqueID, ConfigurationVersions, Wi-Fi networks | `matter_settings` | a controller's write before it is answered, any other change after the server took it | no, UniqueID partly (derived again from the configuration) | as the first row | `store/settings.go`, `node/persist.go`, `node/nonvolatile.go` |
+| The duration of a running relock or timed on | `matter_settings`, `nonvolatile.….timed` | after the command, and emptied when the state ends; the time left is not kept | no; without it a lock stays unlocked and a device on | as the first row | `node/nonvolatile.go` (`keepTimed`), `cluster/lock/timed.go`, `cluster/onoff/timed.go` |
 | Forgets that are not finished | setting `aggregator.forget_pending` | before the erase | no | as above | `node/reserve.go` |
 | Door lock records, presets, suggestions | tables and settings per endpoint key | with the command | no | as above | `store/doorlock.go`, `store/thermostat_presets.go`, `store/thermostat_suggestions.go` |
 | ICD registrations and ICDCounter | `matter_icd_registrations`, `matter_metadata` | with the command; the counter as it advances | by the controllers, later | as above | `store/icd.go` |
@@ -166,6 +167,9 @@ entries count as well.
 | A change that is not a controller's write is stored after the server took it | BD-Matter-NonVolatileWrite-StoredBeforeApplied |
 | A node that fails to load is kept as unavailable (`client.ErrLoadFailed`) until the next start; its data stays | `controller/client` (`NewRegistry`), as matter.js |
 | A stored CA that is not valid is refused and never replaced | BD-Matter-Controller-StoredCANeverReplaced |
+| After a restart a relock and a timed on have their whole time again, once the host says the lock is still unlocked or the device still on; nothing is moved at the start itself | BD-chip-DoorLock-RelockAfterStart, BD-Matter-OnOff-TimedOnAfterStart; persistence, "Timed states" |
+| A process that ends before the store took the duration of a timed state starts without it | persistence, "Timed states" |
+| A relock does not look at the door's position | limits, "Timed states" |
 | The store's lock is the kernel's and is shared within one process | BD-Matter-StoreInstanceLock |
 | Stored subscriptions are bounded per fabric | BD-Matter-PersistedSubscriptionsBounded |
 | A resumption store that cannot answer leads to a full CASE | BD-Matter-ResumptionLookupError |
