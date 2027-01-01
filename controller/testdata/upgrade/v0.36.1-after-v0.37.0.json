@@ -1,0 +1,67 @@
+{
+  "origin": {
+    "tag": "v0.36.1",
+    "commit": "f73e6b9e58c28a1d11503458c7de364fad6a7a5e",
+    "command": "script/upgradefixtures/generate.sh controller v0.36.1 after-v0.37.0",
+    "date": "2027-01-01",
+    "variant": "after-v0.37.0"
+  },
+  "leftOut": null,
+  "rootCert": "FTABAQAkAgE3AyQUABgmBABCBy8mBYB4tEM3BiQUABgkBwEkCAEwCUEEFyVnTKsYXGkGZx1Er0EYDErUXy7Ahwc93Fq3V1LvTuPMYz29sw4WOKtNdMSRmKSHAhseKH6kjJkOuRlcLRd5GzcKNQEpARgkAmAwBBSG98jxvR+ZMPhQPBYV3tc8U3q43zAFFIb3yPG9H5kw+FA8FhXe1zxTerjfGDALQGhR6IsRmsG+dKl1NKUPAhQOH8HRz+r4qPh1ulRIsZu8IrG2+6ReYJfN/M5F2aZJYOKkmE3ae7oULoFOyXXIAowY",
+  "fabricId": 1471423594535860886,
+  "nodeId": 8516906644772550432,
+  "vendorId": 65521,
+  "label": "Fixture controller",
+  "noc": "FTABAQQkAgE3AyQUABgmBABCBy8mBYB4tEM3BicVljpwmvaLaxQnESD31Ap4ITJ2GCQHASQIATAJQQR8895FUjGdPK05Q8h3/jXUJMQzjl/Wk2ZnsxRp+aoPyImSetSTJE8Mo6cW12iqrrZdaR6Qv1OIsiIKhwJN+LHuNwo1ASgBGCQCATYDBAIEARgwBBQ4CXSl0udqfjxkgXAeOvfShqWbQjAFFIb3yPG9H5kw+FA8FhXe1zxTerjfGDALQMp0Iy8o30SbxLRhCieo2V+7ERTLwNu14OHBu7Asof0mBaHq/mquBoLTJFKUDPJa7Oq8mgIjw1c6i40oEp/3v2MY",
+  "nextCertificate": 6,
+  "nodes": [
+    {
+      "id": "peer1",
+      "nodeId": 17053807926604061282,
+      "nodeLabel": "Fixture hall",
+      "serialNumber": "FIXTURE-1",
+      "light": 2,
+      "values": 258
+    },
+    {
+      "id": "peer2",
+      "nodeId": 12030771010953385399,
+      "disabled": true,
+      "nodeLabel": "Fixture cellar",
+      "serialNumber": "FIXTURE-2",
+      "light": 2,
+      "values": 272,
+      "icd": true
+    },
+    {
+      "id": "peer3",
+      "nodeId": 9415466430711641031,
+      "nodeLabel": "Fixture attic",
+      "serialNumber": "FIXTURE-3",
+      "light": 2,
+      "values": 263
+    }
+  ],
+  "groupKeySets": [
+    {
+      "fabric": 1,
+      "id": 42,
+      "policy": 0,
+      "starts": [
+        1000,
+        0,
+        0
+      ]
+    }
+  ],
+  "keyMap": [
+    {
+      "fabric": 1,
+      "group": 258,
+      "keySet": 42
+    }
+  ],
+  "counters": {
+    "next_fabric_index": 1
+  }
+}

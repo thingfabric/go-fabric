@@ -1,0 +1,239 @@
+{
+  "origin": {
+    "tag": "v0.51.0",
+    "commit": "618dc51bf3948824f2f6e055d0056873b5953b64",
+    "command": "script/upgradefixtures/generate.sh node v0.51.0 sealed",
+    "date": "2027-01-01",
+    "variant": "sealed"
+  },
+  "leftOut": [
+    "time zone: the release answers UnsupportedCommand"
+  ],
+  "fabrics": [
+    {
+      "index": 1,
+      "fabricId": 161,
+      "nodeId": 4097,
+      "vendorId": 65521,
+      "label": "Fixture A",
+      "rootPublicKey": "BOLyVVmkGarv6ouKNfw5kJWumY6u0x80/lcJGtC433K/fjASVbWg8GT/VKQaS3srrIpnwmCxKFRXHqoQurrU3n0=",
+      "rootCert": "FTABAQAkAgE3AyQUABgmBABCBy8mBYB4tEM3BiQUABgkBwEkCAEwCUEE4vJVWaQZqu/qi4o1/DmQla6Zjq7THzT+Vwka0Ljfcr9+MBJVtaDwZP9UpBpLeyusimfCYLEoVFceqhC6utTefTcKNQEpARgkAmAwBBRYC0CbALBxnwSMlEtbe4uWw9kSQjAFFFgLQJsAsHGfBIyUS1t7i5bD2RJCGDALQKXnGuH5I79B6YWP/h6R/OxJcXbECYtEyTIUovtOhX6gl7khJ92FQ1JEVQmp2iJUS1WLIV/PnWooajThFs1gqAwY",
+      "compressedId": "labziSKN93A=",
+      "noc": "FTABAQIkAgE3AyQUABgmBABCBy8mBYB4tEM3BiQVoSURARAYJAcBJAgBMAlBBEhNJLpuBz8zMmD/gxnNm/88axMe/1wnEDu7gy3u/8XvEicGDUHtMhx+wM1yox8+KEkcTeT8S87+wJDaosUyszM3CjUBKAEYJAIBNgMEAgQBGDAEFAxcJMOE2KppNEIgeGHn+wNrSkNVMAUUWAtAmwCwcZ8EjJRLW3uLlsPZEkIYMAtA587bebmOJ0va5ojvxf1TKnHofj7DIUjz+DyxvHTsgYPdcXiTlelk+LPS26nVXuMM5+WAeGvbvnfWnGbu9h8/wBg="
+    },
+    {
+      "index": 2,
+      "fabricId": 178,
+      "nodeId": 8194,
+      "vendorId": 65521,
+      "label": "Fixture B",
+      "rootPublicKey": "BE6wdGL+vcsHnG3EdyYf426bRzDnNA8+lWbyhu2e1wL4L8TzJt65l/4E4TI1bCMI5CI/g5Em1fOkLiyt5DsLBSs=",
+      "rootCert": "FTABAQAkAgE3AyQUABgmBABCBy8mBYB4tEM3BiQUABgkBwEkCAEwCUEETrB0Yv69ywecbcR3Jh/jbptHMOc0Dz6VZvKG7Z7XAvgvxPMm3rmX/gThMjVsIwjkIj+DkSbV86QuLK3kOwsFKzcKNQEpARgkAmAwBBTBG0Lde61GcaBSM8FUzhZuk+0e2jAFFMEbQt17rUZxoFIzwVTOFm6T7R7aGDALQDzsJF0/NFSP2gumq5gdgO+SY+dtpABSmg+gaaLhrLvSvNu/3swoUviVfu446mgVfps1691wbqpjLFa/KUev3GcY",
+      "compressedId": "rqbf+gtrGag=",
+      "noc": "FTABAQIkAgE3AyQUABgmBABCBy8mBYB4tEM3BiQVsiURAiAYJAcBJAgBMAlBBIpAO9oA5yTxVHYP7s/gas50xN43yqghU4cTG13C6E08JovIhOsDaphcAy0fWx5mzDKsafthzZFIp9wq7/RnXfg3CjUBKAEYJAIBNgMEAgQBGDAEFEgUxNpp/2P9H0EMLvfCQ9P8kempMAUUwRtC3XutRnGgUjPBVM4WbpPtHtoYMAtA3M5USjW9DF8v4TQgnWnHMCJlDf9LSRcNS9pIuB1RKKXv5sy7DNELo7sZZaafkShXFL8tL7FGB0XsJa1gIq8Buxg="
+    }
+  ],
+  "acl": [
+    {
+      "fabric": 1,
+      "privilege": 5,
+      "authMode": 2,
+      "subjects": [
+        112233
+      ]
+    },
+    {
+      "fabric": 1,
+      "privilege": 3,
+      "authMode": 2,
+      "subjects": [
+        7833753,
+        18446744060824715265
+      ],
+      "targets": [
+        {
+          "cluster": 6
+        },
+        {
+          "endpoint": 2
+        }
+      ]
+    },
+    {
+      "fabric": 1,
+      "privilege": 3,
+      "authMode": 3,
+      "subjects": [
+        258
+      ]
+    },
+    {
+      "fabric": 2,
+      "privilege": 5,
+      "authMode": 2,
+      "subjects": [
+        4478310
+      ]
+    }
+  ],
+  "keySets": [
+    {
+      "fabric": 1,
+      "id": 0,
+      "policy": 0,
+      "starts": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "fabric": 1,
+      "id": 42,
+      "policy": 0,
+      "starts": [
+        1000,
+        2000,
+        3000
+      ]
+    },
+    {
+      "fabric": 2,
+      "id": 0,
+      "policy": 0,
+      "starts": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "fabric": 2,
+      "id": 7,
+      "policy": 0,
+      "starts": [
+        500,
+        0,
+        0
+      ]
+    }
+  ],
+  "keyMap": [
+    {
+      "fabric": 1,
+      "group": 258,
+      "keySet": 42
+    },
+    {
+      "fabric": 1,
+      "group": 257,
+      "keySet": 42
+    }
+  ],
+  "groups": [
+    {
+      "fabric": 1,
+      "group": 258,
+      "name": "Ground floor",
+      "endpoints": [
+        2,
+        4
+      ]
+    }
+  ],
+  "bridged": {
+    "lamp:1": {
+      "endpoint": 2,
+      "uniqueId": "5362b9fc3b8f6d8195787290430b8816",
+      "label": "Kitchen lamp"
+    },
+    "lamp:3": {
+      "endpoint": 4,
+      "uniqueId": "72e907e959543e0cc456252a5f3cca13"
+    },
+    "lamp:4": {
+      "endpoint": 6,
+      "uniqueId": "dd503268ce737e704ec773e0f1e3ea70"
+    },
+    "switch:1": {
+      "endpoint": 5,
+      "uniqueId": "02a6b3d606ab7df413e0184a33809e83"
+    }
+  },
+  "freedEndpoint": 3,
+  "freedKey": "lamp:2",
+  "uniqueId": "ddf157b858d162b2eefe1a974852f04c",
+  "nodeLabel": "Fixture bridge",
+  "location": "XX",
+  "configurationVersion": 2,
+  "counters": {
+    "event_number_ceiling": 9,
+    "icd_management.counter": 4711,
+    "next_fabric_index": 5,
+    "store.schema_version": 13
+  },
+  "settings": {
+    "access_control.extension.1": "1718",
+    "basic_information.configuration_version": "2",
+    "basic_information.location": "XX",
+    "basic_information.location_commissioned": "1",
+    "basic_information.node_label": "Fixture bridge",
+    "basic_information.unique_id": "ddf157b858d162b2eefe1a974852f04c",
+    "binding.switch:1": "[{\"group\":258,\"fabricIndex\":1}]",
+    "bridged_configuration_version.lamp:1": "2",
+    "bridged_node_label.lamp:1": "Kitchen lamp",
+    "door_lock.saved:lock:1": "1",
+    "endpoint_number_reserved.lamp:2": "[\"lamp:2\"]",
+    "fixture.host_secret": "MBOOVeXfe3xNKHQQDR+FTW7m0p/sfa06GnwmvRJs7l06djWEWXuF",
+    "gendiag.operational_ms": "1057",
+    "gendiag.reboot_count": "2",
+    "nonvolatile.lamp:3.0006.4003": "0401",
+    "ota_requestor.state": "fixture requestor state",
+    "scenes.lamp:1": "[{\"f\":1,\"g\":0,\"s\":5,\"name\":\"evening\",\"t\":1000,\"values\":null}]",
+    "tls.certificates:root": "{\"roots\":[{\"fabric\":1,\"caid\":0,\"certificate\":\"FTABAQAkAgE3AyQUABgmBABCBy8mBYB4tEM3BiQUABgkBwEkCAEwCUEE4vJVWaQZqu/qi4o1/DmQla6Zjq7THzT+Vwka0Ljfcr9+MBJVtaDwZP9UpBpLeyusimfCYLEoVFceqhC6utTefTcKNQEpARgkAmAwBBRYC0CbALBxnwSMlEtbe4uWw9kSQjAFFFgLQJsAsHGfBIyUS1t7i5bD2RJCGDALQKXnGuH5I79B6YWP/h6R/OxJcXbECYtEyTIUovtOhX6gl7khJ92FQ1JEVQmp2iJUS1WLIV/PnWooajThFs1gqAwY\"}],\"clients\":null,\"nextRoot\":1,\"nextClient\":0}",
+    "tls.endpoints:root": "{\"endpoints\":[{\"fabric\":1,\"endpointId\":0,\"hostname\":\"cHVzaC5maXh0dXJlLmV4YW1wbGU=\",\"port\":443,\"caid\":0,\"holders\":{\"fixture\":2}}],\"next\":1}",
+    "user_label.root": "[{\"Label\":\"room\",\"Value\":\"cellar\"}]"
+  },
+  "subscriptions": [
+    {
+      "id": 3333167831,
+      "fabric": 1,
+      "peer": 112233
+    }
+  ],
+  "otaProviders": [
+    {
+      "fabric": 1,
+      "node": 12291,
+      "endpoint": 1
+    }
+  ],
+  "otaState": "Zml4dHVyZSByZXF1ZXN0b3Igc3RhdGU=",
+  "tls": {
+    "fabric": 1,
+    "id": 0,
+    "hostname": "push.fixture.example",
+    "caid": 0,
+    "count": 2
+  },
+  "lockKey": "lock:1",
+  "lockUser": "Fixture guest",
+  "presetsKey": "thermostat:1",
+  "presets": "Fhg=",
+  "activePreset": "Bw==",
+  "icd": [
+    {
+      "fabric": 1,
+      "checkIn": 20485,
+      "subject": 24582,
+      "type": 1
+    }
+  ],
+  "pendingFabric": 4,
+  "owedFabric": 3,
+  "vid": {
+    "fabric": 1,
+    "statement": "ITAxMjM0NTY3ODk6Ozw9Pj8=",
+    "vvsc": "UFFSU1RVVldYWVpbXF1eXw=="
+  }
+}

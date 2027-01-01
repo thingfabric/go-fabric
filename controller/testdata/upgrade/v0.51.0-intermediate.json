@@ -1,0 +1,62 @@
+{
+  "origin": {
+    "tag": "v0.51.0",
+    "commit": "618dc51bf3948824f2f6e055d0056873b5953b64",
+    "command": "script/upgradefixtures/generate.sh controller v0.51.0 intermediate",
+    "date": "2027-01-01",
+    "variant": "intermediate"
+  },
+  "leftOut": null,
+  "rootCert": "FTABAQAkAgE3AyQUABgmBABCBy8mBYB4tEM3BiQUABgkBwEkCAEwCUEESRMRtliv0u33Ljwsw9deBOpdb0SrskjVZakjMWHSlNGdckNf6MBpZ9kA1XCYmi/kumN4v3tYDQySFALYCh6f0jcKNQEpARgkAmAwBBSzSEzLhOQZQ/G/PIWTb4OGwKSPeDAFFLNITMuE5BlD8b88hZNvg4bApI94GDALQAnk/BRkIDBpBYnpShVhnbbkYMCFPjGGnm82OYKzNtmtIrL6FjaOLfB1IIQcQqxmxNf33Mb13onZ8EufN1iXOQ4Y",
+  "icac": "FTABAQEkAgE3AyQUABgmBABCBy8mBYB4tEM3BiQTARgkBwEkCAEwCUEEBf0atDztNfGQPrh3A+vjFDpkkmcTtGNR6rbJtfufcTGhs6yZu6uJ1Qj8YfS52bPfpgJHvldRmeLpy3F0BsDrWDcKNQEpARgkAmAwBBT05orYhY+bOg5y9HDrttMAPNuNUTAFFLNITMuE5BlD8b88hZNvg4bApI94GDALQCNDCERVkYtgK6ypDnrOASCeRjwzVA72ajk9bas6/qWAsORj5augdkw9REF3kU9Ge+5ssv7SmpKFfHyrVeRW7wwY",
+  "fabricId": 6186588752780455104,
+  "nodeId": 16653713906538265583,
+  "vendorId": 65521,
+  "label": "Fixture controller",
+  "noc": "FTABAQIkAgE3AyQTARgmBABCBy8mBYB4tEM3BicVwOznVLEt21UnEe87MhaQ4B3nGCQHASQIATAJQQQwQCelMU5v851vT2pmXUgV4JK/yy7BLiNQtDTQvR9NSkPpuVDKKYEvt+E2tfXaDDMDAw0c5xl1cA61S8IFmEHBNwo1ASgBGCQCATYDBAIEARgwBBTAc6Ukaq3D4iVyG0SoU0mjJAfWBjAFFPTmitiFj5s6DnL0cOu20wA8241RGDALQMc4GeC+Ge8iDO6UArju6ajSqYJdG8ifAbVGmHBXTPccBr45N4DdFo/ItTaPefX9nagBfdd3odN4FsjiAqZC5NQY",
+  "nextCertificate": 5,
+  "nodes": [
+    {
+      "id": "peer1",
+      "nodeId": 6920259079444960181,
+      "nodeLabel": "Fixture hall",
+      "serialNumber": "FIXTURE-1",
+      "light": 2,
+      "values": 258
+    },
+    {
+      "id": "peer2",
+      "nodeId": 6722553554120067630,
+      "disabled": true,
+      "nodeLabel": "Fixture cellar",
+      "serialNumber": "FIXTURE-2",
+      "light": 2,
+      "values": 272,
+      "icd": true
+    }
+  ],
+  "groupKeySets": [
+    {
+      "fabric": 1,
+      "id": 42,
+      "policy": 0,
+      "starts": [
+        1000,
+        0,
+        0
+      ]
+    }
+  ],
+  "keyMap": [
+    {
+      "fabric": 1,
+      "group": 258,
+      "keySet": 42
+    }
+  ],
+  "counters": {
+    "next_fabric_index": 1,
+    "store.schema_version": 13
+  },
+  "consentVersion": 99
+}

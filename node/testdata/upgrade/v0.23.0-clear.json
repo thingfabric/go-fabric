@@ -1,0 +1,230 @@
+{
+  "origin": {
+    "tag": "v0.23.0",
+    "commit": "3fb8649f9b3812f5cfa528c86aadeefa9961db77",
+    "command": "script/upgradefixtures/generate.sh node v0.23.0 clear",
+    "date": "2027-01-01",
+    "variant": "clear"
+  },
+  "leftOut": [
+    "time zone: the release answers UnsupportedCommand"
+  ],
+  "fabrics": [
+    {
+      "index": 1,
+      "fabricId": 161,
+      "nodeId": 4097,
+      "vendorId": 65521,
+      "label": "Fixture A",
+      "rootPublicKey": "BBj0KIJOkdnsXhYUj20h+NQ16m41YfBFifPYzZV105D9uV1/ubR/SGOymtnNyb08wwQzqG9bvhiKKFDzipHucmw=",
+      "rootCert": "FTABAQAkAgE3AyQUABgmBABCBy8mBYB4tEM3BiQUABgkBwEkCAEwCUEEGPQogk6R2exeFhSPbSH41DXqbjVh8EWJ89jNlXXTkP25XX+5tH9IY7Ka2c3JvTzDBDOob1u+GIooUPOKke5ybDcKNQEpARgkAmAwBBSeaNENdWXAmE4cl1qdN78DfPyPFzAFFJ5o0Q11ZcCYThyXWp03vwN8/I8XGDALQCFS+V6+lTaBNJdvQFmX6gpaGz1RiHInb2mIzZscOKIS8O8rRwjQtkineFUuGgIMA+k5eUBMMP7h+DvEmOgbNGEY",
+      "compressedId": "pM4McsvKnwA=",
+      "noc": "FTABAQIkAgE3AyQUABgmBABCBy8mBYB4tEM3BiQVoSURARAYJAcBJAgBMAlBBJ2iRtRhOy9DXAG31liU9oeJbWrE1Zpp/+ZX2KNZVsveHGYnw4Vo7wP2QuNgJ+P0TdvDo7n+YWeDrJUYpogQZDo3CjUBKAEYJAIBNgMEAgQBGDAEFOkYsfRw/UqjZlfJVX6HOmiG12XTMAUUnmjRDXVlwJhOHJdanTe/A3z8jxcYMAtAipX0J5N7lAXhVeB525xN62jOFT0An1iNzSvINqggjmEVCXlixdPBnDi2SxedJIkoXHzORrT59acRuTJuOtKR3Rg="
+    },
+    {
+      "index": 2,
+      "fabricId": 178,
+      "nodeId": 8194,
+      "vendorId": 65521,
+      "label": "Fixture B",
+      "rootPublicKey": "BK50we0b1rdor2QmKocjREMpcWWIqMkwoam+vxaOlZSPKrVeiArTjjhf/LusLvJP3JmdAKaHZREg96ugT5OJWeI=",
+      "rootCert": "FTABAQAkAgE3AyQUABgmBABCBy8mBYB4tEM3BiQUABgkBwEkCAEwCUEErnTB7RvWt2ivZCYqhyNEQylxZYioyTChqb6/Fo6VlI8qtV6ICtOOOF/8u6wu8k/cmZ0ApodlESD3q6BPk4lZ4jcKNQEpARgkAmAwBBTvitNNeD7KsDCfOhRl/j5XDJjkoDAFFO+K0014PsqwMJ86FGX+PlcMmOSgGDALQIcodN6e8YxB0NdNgw6AZXQ6leoXOKsGljM4UZ0tyc2nEE7JySxrN8npEs7Y0MTj4Ey61/QDtPouZEkWaO48QssY",
+      "compressedId": "Iq7WLFs++Zk=",
+      "noc": "FTABAQIkAgE3AyQUABgmBABCBy8mBYB4tEM3BiQVsiURAiAYJAcBJAgBMAlBBHFmn6XmhUx1RJkEdemhiWiw3rHDsvmUd0tvhp+aPnT8bUK/ulqe+CHtaLNXKuFCd6TKoWQSQJcrcX2N8J2nYek3CjUBKAEYJAIBNgMEAgQBGDAEFCJEeu9qqzyUd1+ecuyiTgKUpkj3MAUU74rTTXg+yrAwnzoUZf4+VwyY5KAYMAtA0Dn+JEGlY4YKHe+M18tREv8wg3ODlsM3RMrCnIJ7lPgjfk6hW8rRxrvaTSSoL3KZyjVsMdm1phsT4Wmx/5PsCRg="
+    }
+  ],
+  "acl": [
+    {
+      "fabric": 1,
+      "privilege": 5,
+      "authMode": 2,
+      "subjects": [
+        112233
+      ]
+    },
+    {
+      "fabric": 1,
+      "privilege": 3,
+      "authMode": 2,
+      "subjects": [
+        7833753,
+        18446744060824715265
+      ],
+      "targets": [
+        {
+          "cluster": 6
+        },
+        {
+          "endpoint": 2
+        }
+      ]
+    },
+    {
+      "fabric": 1,
+      "privilege": 3,
+      "authMode": 3,
+      "subjects": [
+        258
+      ]
+    },
+    {
+      "fabric": 2,
+      "privilege": 5,
+      "authMode": 2,
+      "subjects": [
+        4478310
+      ]
+    }
+  ],
+  "keySets": [
+    {
+      "fabric": 1,
+      "id": 0,
+      "policy": 0,
+      "starts": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "fabric": 1,
+      "id": 42,
+      "policy": 0,
+      "starts": [
+        1000,
+        2000,
+        3000
+      ]
+    },
+    {
+      "fabric": 2,
+      "id": 0,
+      "policy": 0,
+      "starts": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "fabric": 2,
+      "id": 7,
+      "policy": 0,
+      "starts": [
+        500,
+        0,
+        0
+      ]
+    }
+  ],
+  "keyMap": [
+    {
+      "fabric": 1,
+      "group": 258,
+      "keySet": 42
+    },
+    {
+      "fabric": 1,
+      "group": 257,
+      "keySet": 42
+    }
+  ],
+  "groups": [
+    {
+      "fabric": 1,
+      "group": 258,
+      "name": "Ground floor",
+      "endpoints": [
+        2,
+        4
+      ]
+    }
+  ],
+  "bridged": {
+    "lamp:1": {
+      "endpoint": 2,
+      "uniqueId": "5362b9fc3b8f6d8195787290430b8816",
+      "label": "Kitchen lamp"
+    },
+    "lamp:3": {
+      "endpoint": 4,
+      "uniqueId": "72e907e959543e0cc456252a5f3cca13"
+    },
+    "lamp:4": {
+      "endpoint": 6,
+      "uniqueId": "dd503268ce737e704ec773e0f1e3ea70"
+    },
+    "switch:1": {
+      "endpoint": 5,
+      "uniqueId": "02a6b3d606ab7df413e0184a33809e83"
+    }
+  },
+  "freedEndpoint": 3,
+  "freedKey": "lamp:2",
+  "uniqueId": "ddf157b858d162b2eefe1a974852f04c",
+  "nodeLabel": "Fixture bridge",
+  "location": "XX",
+  "configurationVersion": 2,
+  "counters": {
+    "event_number_ceiling": 9,
+    "icd_management.counter": 4711,
+    "next_fabric_index": 5
+  },
+  "settings": {
+    "access_control.extension.1": "1718",
+    "basic_information.configuration_version": "2",
+    "basic_information.location": "XX",
+    "basic_information.node_label": "Fixture bridge",
+    "basic_information.unique_id": "ddf157b858d162b2eefe1a974852f04c",
+    "binding.switch:1": "[{\"group\":258,\"fabricIndex\":1}]",
+    "bridged_configuration_version.lamp:1": "2",
+    "bridged_configuration_version.lamp:3": "2",
+    "bridged_configuration_version.lamp:4": "2",
+    "bridged_configuration_version.switch:1": "2",
+    "bridged_node_label.lamp:1": "Kitchen lamp",
+    "door_lock.saved:lock:1": "1",
+    "endpoint_number_reserved.lamp:2": "[\"lamp:2\"]",
+    "gendiag.operational_ms": "1050",
+    "gendiag.reboot_count": "2",
+    "nonvolatile.lamp:3.0006.4003": "0401",
+    "ota_requestor.state": "fixture requestor state",
+    "scenes.lamp:1": "[{\"f\":1,\"g\":0,\"s\":5,\"name\":\"evening\",\"t\":1000,\"values\":null}]",
+    "user_label.root": "[{\"Label\":\"room\",\"Value\":\"cellar\"}]"
+  },
+  "subscriptions": [
+    {
+      "id": 3857891813,
+      "fabric": 1,
+      "peer": 112233
+    }
+  ],
+  "otaProviders": [
+    {
+      "fabric": 1,
+      "node": 12291,
+      "endpoint": 1
+    }
+  ],
+  "otaState": "Zml4dHVyZSByZXF1ZXN0b3Igc3RhdGU=",
+  "lockKey": "lock:1",
+  "lockUser": "Fixture guest",
+  "presetsKey": "thermostat:1",
+  "presets": "Fhg=",
+  "activePreset": "Bw==",
+  "icd": [
+    {
+      "fabric": 1,
+      "checkIn": 20485,
+      "subject": 24582,
+      "type": 1
+    }
+  ],
+  "pendingFabric": 4,
+  "owedFabric": 3,
+  "vid": {
+    "fabric": 1,
+    "statement": "ITAxMjM0NTY3ODk6Ozw9Pj8=",
+    "vvsc": "UFFSU1RVVldYWVpbXF1eXw=="
+  }
+}
