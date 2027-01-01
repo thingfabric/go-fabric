@@ -30,6 +30,7 @@ var bridgeComponentFiles = map[string][]string{
 	"groupMembership":   {"group_membership.go", "group_membership_access_test.go"},
 	"reporter":          {"reporter.go", "reporter_access_test.go", "report_state.go", "subscribe_report.go"},
 	"scRouter":          {"sc_router.go", "sc_router_access_test.go"},
+	"udpServing":        {"udp_serve.go"},
 	"sessionRoutes":     {"session_routes.go", "session_routes_access_test.go"},
 }
 

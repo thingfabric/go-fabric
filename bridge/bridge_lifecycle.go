@@ -17,7 +17,6 @@ import (
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
-	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/tcp"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
@@ -268,17 +267,6 @@ func (b *Bridge) Start(ctx context.Context) error {
 	// a handler runs under the serve context, not under the fallback
 	// that never ends.
 	b.setServeContext(serveCtx)
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		if err := listener.ServeOrdered(serveCtx, message.SessionOrderKey, b.handleOrderedDatagram); err != nil {
-			// The listener's own close ends Serve with nil, so an error
-			// here means the socket is gone or failed every read: the node
-			// no longer receives, which the operator must see.
-			b.logger.WarnContext(serveCtx, "matter.udp.serve.exit", slog.Any("err", err))
-		}
-	}()
-
 	// The TCP accept loop runs under the same context: Stop's cancel
 	// ends both. Every message goes through the transport-neutral
 	// receive entry; a dropped connection evicts its sessions.
@@ -301,7 +289,6 @@ func (b *Bridge) Start(ctx context.Context) error {
 	b.tcpListener = tcpListener
 	b.tcpServeDone = tcpDone
 	b.serveCancel = cancel
-	b.serveDone = done
 	b.started = true
 	committed = true
 	// A manager attached while Start ran found the run not started and
@@ -327,6 +314,10 @@ func (b *Bridge) Start(ctx context.Context) error {
 	// Join the multicast group of every group with a member endpoint, and
 	// follow membership changes from here on (ServerGroupNetworking).
 	b.startGroupNetworking(listener)
+
+	// Last, as the loop replaces a socket that failed, the one b.listener and
+	// the group networking hold.
+	go b.serveUDP(serveCtx, listener, b.udpServe.begin())
 
 	b.logger.InfoContext(ctx,
 		"matter.bridge.started",
@@ -619,14 +610,13 @@ func (b *Bridge) Stop(ctx context.Context) error {
 	tcpListener := b.tcpListener
 	tcpDone := b.tcpServeDone
 	cancel := b.serveCancel
-	done := b.serveDone
+	done := b.udpServe.end()
 	pumpCancel := b.pumpCancel
 	pumpDone := b.pumpDone
 	b.listener = nil
 	b.tcpListener = nil
 	b.tcpServeDone = nil
 	b.serveCancel = nil
-	b.serveDone = nil
 	// The handler context stays: the serve context, cancelled below. A handler
 	// the ordered pool still dispatches after this point runs under a
 	// cancelled context instead of one that never ends.

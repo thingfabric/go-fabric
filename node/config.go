@@ -374,8 +374,10 @@ type Network struct {
 	PreferIPv4 bool
 	// OpenListener, when set, opens the node's UDP listener in place of
 	// binding Listen: a socket the host bound itself, a userspace one, or
-	// an in-memory network's (udp.NewFromConn). [Node.Start] calls it
-	// once; [Node.Stop] closes what it returned. It carries UDP only:
+	// an in-memory network's (udp.NewFromConn). [Node.Start] calls it, and
+	// the node again whenever that socket failed for good: the former one
+	// is closed then, and the new one must have the same port. [Node.Stop]
+	// closes what it returned last. It carries UDP only:
 	// with TCP.Incoming [New] fails (bridge.ErrOpenListenerWithTCP).
 	OpenListener func() (*UDPListener, error)
 	// TCP selects the Matter TCP transport; the zero value is TCP off. A

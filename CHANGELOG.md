@@ -68,13 +68,15 @@ pseudo-version of `main`.
 - `thread/otbr`: a border router that stopped answering between the disable and the enable of a dataset's activation stayed off its Thread network until somebody enabled it. The enable is now sent again with a pause that grows from a second to a minute until it is answered, and at the fail-safe's revert. An interface disabled by a request whose answer was lost is enabled again as well.
 - `bridge`: a window withdrawn while the radio registered the GATT service is no longer advertised once the registration is done.
 - A Switch server built from a host's measurement source is kept across reassemblies, as the other servers with a state of their own are: a press, a long press and a multi-press under way go on when another device is added or removed.
-
+- **Breaking:** `bridge`: `Status` has the method `NetworkErr`. A host that hands `StartHealthProbe` a status of its own returns nil there, or what keeps controllers from reaching it.
+- `bridge`: `Config.OpenListener` and `node`: `Network.OpenListener` are called again when the socket they opened failed for good. An opener that cannot open a second one returns an error; the node stays unhealthy then, as it is.
 - `cluster/core`: `ScenesManagement.State` returns the scene table a server was built over.
 
 ### Fixed
 
 - A value that changed while a device was added, removed or replaced could reach no subscriber: the node listened to none of its devices for a moment, took the new value for the known one afterwards, and left the cluster's DataVersion where it was. Every change of a reportable attribute is reported now, with one advance of the DataVersion, and a cumulative energy read in that moment makes its CumulativeEnergyMeasured event.
 - A button pressed while the device set changed could be reported twice. One press is one sequence of events.
+- A node whose operational UDP socket failed for good stayed deaf until a restart while `Node.Health` said that it was healthy. The socket is opened again on its port, after one second and then after pauses that double up to a minute, and the node is unhealthy meanwhile (`bridge.Bridge.NetworkErr`, `bridge.ErrUDPReceiveStopped`). A DNS-SD advertiser that gave up makes the node unhealthy too.
 
 ## [0.52.0] — 2026-12-31
 

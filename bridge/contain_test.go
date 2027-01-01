@@ -43,6 +43,7 @@ func (h *panickingHealth) sample() {
 type noAddr struct{}
 
 func (noAddr) LocalAddr() string { return "" }
+func (noAddr) NetworkErr() error { return nil }
 
 // panickingResolver panics when it is asked for a peer's address.
 type panickingResolver struct{}

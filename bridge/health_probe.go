@@ -24,13 +24,17 @@ const HealthComponentName = "matter"
 const DefaultProbeInterval = 30 * time.Second
 
 // Status is the minimal contract the probe needs from the
-// running bridge. The concrete [*Bridge] satisfies it via LocalAddr;
-// tests can drop in a fake.
+// running bridge. The concrete [*Bridge] satisfies it; tests can drop in a
+// fake.
 type Status interface {
 	// LocalAddr returns the bound UDP `host:port` of the operational
 	// listener, or the empty string when the bridge has not started
 	// (or has been torn down). Empty string is the unhealthy signal.
 	LocalAddr() string
+	// NetworkErr returns why controllers do not reach the bridge although it
+	// is bound, nil while nothing is known to be wrong
+	// ([Bridge.NetworkErr]). A non-nil error is unhealthy.
+	NetworkErr() error
 }
 
 // HealthSample is everything this probe has to say about the bridge: a
@@ -61,7 +65,9 @@ type HealthRecorder interface {
 }
 
 // StartHealthProbe spawns a goroutine that polls the Matter bridge on
-// a fixed cadence and reports the listener verdict to tracker. The
+// a fixed cadence and reports to tracker whether it can be reached: its
+// operational socket is bound and receives, and its DNS-SD advertiser
+// answers. The
 // returned stop function cancels the goroutine and waits for it to
 // exit.
 //
@@ -124,6 +130,12 @@ func probeOnce(ctx context.Context, status Status, tracker HealthRecorder) {
 
 func probe(ctx context.Context, status Status, tracker HealthRecorder) {
 	addr := status.LocalAddr()
+	if err := status.NetworkErr(); addr != "" && err != nil {
+		tracker.RecordUnhealthy(ctx, HealthComponentName, HealthSample{
+			Note: fmt.Sprintf("bridge not reachable (addr=%s): %v", addr, err),
+		})
+		return
+	}
 	if addr != "" {
 		tracker.Record(ctx, HealthComponentName, HealthSample{
 			Healthy: true,

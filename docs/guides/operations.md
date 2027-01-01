@@ -407,12 +407,19 @@ PASE failures and lockouts for a dashboard.
 ## Health
 
 `node.Config.Health` runs the node's health probe from `Start` to `Stop`:
-every `Interval` (default 30 s) it checks that the operational UDP listener
-is bound and hands the verdict to the callbacks `Node.OnHealthSample`
+every `Interval` (default 30 s) it checks that the operational UDP socket is
+bound and receives and that the DNS-SD advertiser answers, and hands the verdict to the callbacks `Node.OnHealthSample`
 (inline) and `Node.OnHealthSampleAsync` (queued) registered;
 `Node.Health()` returns the last one. A liveness probe of the daemon asks `Node.Health()` and treats
 `Healthy == false`, or no sample at all with the probe configured, as
 failing. The zero value runs no probe.
+
+An operational socket whose reads fail for good is closed and opened again on
+the same port, after one second and then after pauses that double up to a
+minute. Meanwhile the verdict is unhealthy and the log has
+`matter.udp.serve.exit`; `matter.udp.reopened` says that it is back. A host that
+hands in its own socket (`Network.OpenListener`) is asked for a new one in the
+same way.
 
 *Source: [`node/health.go`](https://github.com/thingfabric/go-fabric/blob/main/node/health.go).*
 

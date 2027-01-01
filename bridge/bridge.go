@@ -465,9 +465,11 @@ type Config struct {
 
 	// OpenListener, when set, opens the UDP listener Start serves in
 	// place of binding Listen: a socket the host bound itself, a
-	// userspace one, or an in-memory network's (udp.NewFromConn). It is
-	// called by Start; Stop closes what it returned. nil binds
-	// Listen. It carries UDP only: with TCP.Incoming, whose listener
+	// userspace one, or an in-memory network's (udp.NewFromConn). Start
+	// calls it, and the bridge again whenever the socket failed for good:
+	// it has closed the former one then and takes only one on the same
+	// port; an error is tried again after a growing pause. Stop closes
+	// what it returned last. nil binds Listen. It carries UDP only: with TCP.Incoming, whose listener
 	// shares the bound port, New refuses it ([ErrOpenListenerWithTCP]).
 	OpenListener func() (*udp.Listener, error)
 
@@ -632,7 +634,7 @@ type Bridge struct {
 	wiring      changeWiring
 	serve       serveContexts // the run's handler context and its values
 	serveCancel context.CancelFunc
-	serveDone   chan struct{}
+	udpServe    udpServing         // the operational socket's receive loop, a state component
 	pumpCancel  context.CancelFunc // optional; nil when no AckTracker wired
 	pumpDone    chan struct{}
 	// ackPump is the running ACK pump's ticker state (runAckPump), nil
