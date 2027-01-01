@@ -21,6 +21,7 @@ package interaction
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"sync"
 	"testing"
@@ -34,6 +35,7 @@ import (
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/interactionseam"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -45,6 +47,8 @@ var litTimings = icd.Timings{ActiveModeThreshold: 5 * time.Second, IdleModeDurat
 type icdProvider struct {
 	mu     sync.Mutex
 	probes int
+	// sessions are the observers of a session the peer gains.
+	sessions observe.Listeners[struct{}]
 }
 
 func (p *icdProvider) InitiateExchange(context.Context, clientpeer.ExchangeOptions) (*exchange.Exchange, error) {
@@ -67,6 +71,15 @@ func (p *icdProvider) PeerVersion() *schema.VersionProfile { return versiontest.
 func (p *icdProvider) Limits() PeerLimits                  { return PeerLimits{} }
 
 func (p *icdProvider) Connect(context.Context, clientpeer.ExchangeOptions) error { return nil }
+
+func (p *icdProvider) onSessionAdded(fn func()) (stop func()) {
+	return p.sessions.Add(func(struct{}) { fn() })
+}
+
+// gainSession is the peer opening a session to us.
+func (p *icdProvider) gainSession() {
+	p.sessions.Emit(slog.Default(), "observer_panic", "session", struct{}{})
+}
 
 func (p *icdProvider) probeCount() int {
 	p.mu.Lock()

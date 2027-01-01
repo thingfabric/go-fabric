@@ -243,6 +243,10 @@ func (p peerProvider) Limits() PeerLimits {
 	return l
 }
 
+func (p peerProvider) onSessionAdded(fn func()) (stop func()) {
+	return p.p.OnSessionAdded(func(*exchange.Session) { fn() })
+}
+
 func (p peerProvider) PeerAddress() (exchange.PeerAddress, bool) { return p.p.Address(), true }
 func (p peerProvider) PeerVersion() *schema.VersionProfile       { return p.p.Version() }
 func (p peerProvider) Session() *exchange.Session                { return p.p.NewestSession() }

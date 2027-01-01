@@ -377,12 +377,20 @@ func (r *sustainRun) refreshing(req SubscribeRequest, retries *clock.RetryInterv
 }
 
 // attempting is one attempt: the bootstrap read while it has not succeeded,
-// then the subscribe.
+// then the subscribe. The connection both run on is waited for without a limit,
+// the read's as well: a peer that was away when the run started is connected to
+// when it returns, however long that took (matter.js gives the read the options
+// of the subscribe, packages/protocol/src/action/client/ClientInteraction.ts:1148-1163
+// at 2fc8945be).
 func (r *sustainRun) attempting(req SubscribeRequest, retries *clock.RetryIntervals) sustainPhase {
 	return func(ctx context.Context) sustainPhase {
 		began := r.c.provider.Session()
 		if r.bootstrap != nil {
-			if err := r.bootstrap(ctx); err != nil {
+			err := r.c.provider.Connect(ctx, unlimited(req.exchangeOptions()))
+			if err == nil {
+				err = r.bootstrap(ctx)
+			}
+			if err != nil {
 				return r.failed(req, retries, began, err)
 			}
 			r.bootstrap = nil
@@ -414,7 +422,7 @@ func (r *sustainRun) failed(req SubscribeRequest, retries *clock.RetryIntervals,
 			r.c.log.InfoContext(ctx, "matter.controller.interaction.sustain_park", r.nodeID(), slog.Any("err", err))
 			return r.parked
 		}
-		r.pause(ctx, retries, slog.Any("err", err))
+		r.pauseUntilSession(ctx, retries, slog.Any("err", err))
 		return r.refreshing(req, retries)
 	}
 }
@@ -620,6 +628,39 @@ func (r *sustainRun) awaitWake(ctx context.Context, w *icd.PeerWakefulness, next
 // pause waits the next interval of retries, which the log gets with why.
 func (r *sustainRun) pause(ctx context.Context, retries *clock.RetryIntervals, why slog.Attr) {
 	r.c.sleep(ctx, r.nextRetry(ctx, retries, why))
+}
+
+// pauseUntilSession is pause for an attempt that failed: a session the peer
+// gains meanwhile ends it, since the peer is back then and the pause may have
+// grown to an hour. It lasts the schedule's first interval at least, so a peer
+// that connects and refuses again and again is not asked without a pause. Ahead
+// of matter.js, whose pause ends with its time alone
+// (BD-Matter-SustainedSubscription-SessionEndsPause).
+func (r *sustainRun) pauseUntilSession(ctx context.Context, retries *clock.RetryIntervals, why slog.Attr) {
+	gained := make(chan struct{}, 1)
+	if p, ok := r.c.provider.(sessionObserver); ok {
+		defer p.onSessionAdded(func() { notify(gained) })()
+	}
+	retry := r.nextRetry(ctx, retries, why)
+	began := clock.MonotonicOf(r.c.clock)
+	over := r.c.clock.NewTimer(retry)
+	defer over.Stop()
+	select {
+	case <-gained:
+		r.c.log.InfoContext(ctx, "matter.controller.interaction.sustain_peer_returned", r.nodeID())
+		least := min(retry, sustainRetries(r.st.opts.Retries).InitialInterval)
+		if rest := least - (clock.MonotonicOf(r.c.clock) - began); rest > 0 {
+			r.c.sleep(ctx, rest)
+		}
+	case <-over.C():
+	case <-ctx.Done():
+	}
+}
+
+// sessionObserver is a [Provider] whose peer can gain a session without the
+// interaction asking for one.
+type sessionObserver interface {
+	onSessionAdded(fn func()) (stop func())
 }
 
 func (r *sustainRun) nextRetry(ctx context.Context, retries *clock.RetryIntervals, why slog.Attr) time.Duration {
