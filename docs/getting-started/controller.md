@@ -62,8 +62,10 @@ within 5 s. `Config` takes:
   once sets it.
 - `Interfaces`: the host interfaces the controller is held to, by name; empty
   is every interface ([network interfaces](#network-interfaces)).
-- `Clock` and `Listener`: the stack's time source (nil is the system
-  clock) and a UDP socket to serve on in place of opening `Listen`. A test
+- `Clock` and `OpenListener`: the stack's time source (nil is the system
+  clock) and a function that opens the UDP socket to serve on in place of
+  `Listen`. The controller calls it again when the socket failed for good
+  ([health](../guides/operations.md#health)). A test
   passes both (on a loopback site `Listen` in place of the socket):
   `fabrictest.Site.ControllerConfig(opts)` returns a `Config`
   wired to the site — its network, its DNS-SD answers, its fake clock and
@@ -81,8 +83,8 @@ within 5 s. `Config` takes:
 ([advanced seams](../guides/advanced-seams.md)). The reference controller
 builds on `controller.New`: it composes its trust set
 (`attestation.Trust` over the DCL snapshot and the online ledger) into
-`Attestation`, opens its CA key file into `CAKey` and its socket into
-`Listener`, and pairs through `Controller.Pair`, over BLE with
+`Attestation`, opens its CA key file into `CAKey` and its socket through
+`OpenListener`, and pairs through `Controller.Pair`, over BLE with
 `PairOptions.BLE`. It runs no second node: its `group` commands send as
 the controller's own identity (`Controller.Groups`) and `ota serve` serves
 images from the controller's own tree (`Config.OTA`), both under
@@ -1507,7 +1509,7 @@ several networks to the named ones. What is held:
 What is not: any other address (IPv4, global and unique local IPv6) is reached
 over whichever interface the host's routing table chooses, and a device that
 opens a session itself is answered where it came from. `Listen` takes a host
-address for the socket. A `Names`, `Listener`, `Advertiser` or `GroupTransport`
+address for the socket. A `Names`, `OpenListener`, `Advertiser` or `GroupTransport`
 the host passes in is the host's to hold: `discovery.OpenOn(names, log)` and
 `udp.Config.Interfaces` do it for the first two.
 

@@ -431,7 +431,13 @@ minute. Meanwhile the verdict is unhealthy and the log has
 hands in its own socket (`Network.OpenListener`) is asked for a new one in the
 same way.
 
-*Source: [`node/health.go`](https://github.com/thingfabric/go-fabric/blob/main/node/health.go).*
+A controller, and the client socket of a node (`Config.Client`), open their
+socket again in the same way, and ask `Config.OpenListener` and
+`ClientConfig.OpenListener` for a new one. A controller has no probe of its own:
+`Controller.NetworkErr()` is nil, or says why nodes do not reach it now, and a
+daemon adds it to what it reports as its health.
+
+*Source: [`node/health.go`](https://github.com/thingfabric/go-fabric/blob/main/node/health.go), [`internal/udpserve/udpserve.go`](https://github.com/thingfabric/go-fabric/blob/main/internal/udpserve/udpserve.go).*
 
 ## Limits
 

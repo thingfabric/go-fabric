@@ -695,7 +695,9 @@ held while a handle is open, and `<path>.pid` with the holder's process
 id, for the refusal's text only. A second process on the same file is
 refused with a `store.LockError` (`errors.Is(err, store.ErrLocked)`)
 naming the holder; within one process the lock is shared, so a host that
-opens the file twice is not refused. The lock is released when the last
+opens the file twice is not refused. A path that is a symbolic link stands for
+the file it leads to, and the two files lie beside that one. A store on a
+file system that does not take the lock is not opened. The lock is released when the last
 handle and its last connection have closed. The kernel frees it when the
 holder exits, a crash included: after a crash nothing needs removing by
 hand, and a pid file left behind refuses nothing. `<path>.lock` stays
