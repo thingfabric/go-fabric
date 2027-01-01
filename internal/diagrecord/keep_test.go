@@ -6,6 +6,7 @@ package diagrecord
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"path/filepath"
@@ -232,5 +233,73 @@ func TestReportKeeperOnReport(t *testing.T) {
 	k.Add(context.Background(), keptReport(2))
 	if len(ids) != 1 || ids[0] != "r01" || vals[0] != "host" || done[0] {
 		t.Fatalf("ids %v, values %v, cancellable %v", ids, vals, done)
+	}
+}
+
+// refusingSettings refuses the writes, or the deletions alone.
+type refusingSettings struct {
+	store.Settings
+	writes, deletes bool
+}
+
+var errRefused = errors.New("store full")
+
+func (s *refusingSettings) SetSettings(ctx context.Context, v map[store.SettingKey]string) error {
+	if s.writes {
+		return errRefused
+	}
+	return s.Settings.SetSettings(ctx, v)
+}
+
+func (s *refusingSettings) DeleteSettings(ctx context.Context, keys ...store.SettingKey) error {
+	if s.writes || s.deletes {
+		return errRefused
+	}
+	return s.Settings.DeleteSettings(ctx, keys...)
+}
+
+// TestReportKeeperAfterARefusedSave: the save after one the store refused leaves
+// the rows of exactly the kept reports, also when a restart comes between a
+// refused deletion and that save.
+func TestReportKeeperAfterARefusedSave(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct{ writes, deletes, restart bool }{
+		"every write refused":             {writes: true},
+		"the deletion refused":            {deletes: true},
+		"the deletion refused, a restart": {deletes: true, restart: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ctx := context.Background()
+			inner := keeperStore(t)
+			st := &refusingSettings{Settings: inner}
+			k := NewKeeper(st, slog.New(slog.DiscardHandler), "role.diagreport.", "matter.role.diagreport")
+			const all = Kept + 2
+			for i := range Kept {
+				k.Add(ctx, keptReport(i))
+			}
+			st.writes, st.deletes = c.writes, c.deletes
+			k.Add(ctx, keptReport(Kept))
+			st.writes, st.deletes = false, false
+			if c.restart {
+				k = NewKeeper(st, slog.New(slog.DiscardHandler), "role.diagreport.", "matter.role.diagreport")
+				if err := k.Load(ctx); err != nil {
+					t.Fatal(err)
+				}
+				if got := k.Summaries(""); len(got) != Kept || got[0].ID != keptReport(Kept).ID {
+					t.Fatalf("loaded %d reports, the first %s", len(got), got[0].ID)
+				}
+			}
+			k.Add(ctx, keptReport(Kept+1))
+			for i := range all {
+				_, stored, err := inner.GetSetting(ctx, k.ReportKey(keptReport(i).ID))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if want := i >= all-Kept; stored != want {
+					t.Errorf("report %d stored: %v, want %v", i, stored, want)
+				}
+			}
+		})
 	}
 }

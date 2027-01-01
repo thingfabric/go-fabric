@@ -40,6 +40,7 @@ pseudo-version of `main`.
 - `controller/client`: a value the store refused, on a full disk for instance, was dropped, and the next write of the cluster stored its newer version over the old value. After a restart the controller served the old value, and the node was never asked for it again. A refused write is carried by the next one of its cluster, or made again after a minute, and then after twice as long each time up to an hour. So is the erase of a removed cluster or endpoint.
 - `controller/client`: a node's record or setting whose save failed (`ErrNotPersisted`) is saved again by itself, after a minute and then after twice as long each time up to an hour, also for a stopped node, and with its next change. A repeated `Node.Disable`, `Node.Enable` or `Node.SetAutoSubscribe` saves it at once; it answered nil and saved nothing, so a restart undid the choice. The record and settings of a node that was just commissioned are covered.
 - `controller/client`: `ICDClient.Unregister` and `ICDClient.Forget` return `ErrNotPersisted` when the store refused to remove the registration, which a restart would bring back; they answered nil. Called again they save the removal.
+- `node`, `controller`: a diagnostic report the store refused is stored with the next one, and the row of a report beyond the twenty kept of its kind is deleted later when the store refused to delete it; such rows stayed in the store for good.
 
 ### Changed
 
