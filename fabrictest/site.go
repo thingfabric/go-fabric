@@ -71,12 +71,17 @@ const busyGrace = 50 * time.Millisecond
 
 // busyRate is how much faster than the wall clock the site's clock may run
 // while a goroutine of the process works: a step to a deadline d away waits
-// up to d/busyRate for an idle process, at least busyGrace. The goroutine
+// up to d/busyRate for an idle process, at least busyGrace, at most busyMost. The goroutine
 // may be the site's own, woken by the step before and not scheduled yet; a
 // far deadline reached without it ends what it was about to finish — a
 // search cancelled at 3 min returned at the next deadline, 15 s later. An
 // idle process steps at once, however far.
 const busyRate = 5
+
+// busyMost is the longest such wait. The goroutine it is for has long been
+// scheduled by then; without a bound a step of a quarter of an hour waited for
+// three minutes where a parallel test kept the process at work.
+const busyMost = 5 * time.Second
 
 // DefaultWait is how long [Site.Eventually] and [Site.Settle] wait, on the
 // site's wall clock ([Options].Wall), when their context has no deadline
@@ -612,7 +617,7 @@ func (s *Site) quiet(ctx context.Context, done <-chan struct{}, until time.Time,
 		if step == nil {
 			return busyGrace
 		}
-		return max(step()/busyRate, busyGrace)
+		return min(max(step()/busyRate, busyGrace), busyMost)
 	}
 	pollers.Add(1)
 	defer pollers.Add(-1)
