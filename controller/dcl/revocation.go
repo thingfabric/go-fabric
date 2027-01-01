@@ -425,7 +425,7 @@ func (c *revocationCache) fetch(ctx context.Context, akid string) (revocationLoo
 		}
 	}
 	if partial {
-		gone := c.outdatedUnlisted(listed, stored)
+		gone := c.supersededUnlisted(ctx, akid, listed, inUse, stored)
 		stored = maps.Clone(stored) // it may be what is still to be saved
 		maps.DeleteFunc(stored, func(url string, _ storedCRL) bool { return gone[url] })
 		n := c.addUnlisted(ctx, akid, &lookup, listed, stored, gone)
@@ -475,12 +475,14 @@ func (c *revocationCache) addUnlisted(ctx context.Context, akid string, lookup *
 	return len(lookup.entries) - before
 }
 
-// outdatedUnlisted are the CRLs of stored to let go of beside an answer that was read
-// in part: of the points listed does not have, those past [maxCRLPointsPerIssuer],
-// the ones whose successor has been due for longest. A CRL that is in date, or gives
-// no date, is never among them, however many there are. An issuer that renames its
-// points while one of them stays unreadable would otherwise add a CRL with each name.
-func (c *revocationCache) outdatedUnlisted(listed []dcl.RevocationPoint, stored storedCRLs) map[string]bool {
+// supersededUnlisted are the CRLs of stored to let go of beside an answer that was
+// read in part: of the points listed does not have, those past
+// [maxCRLPointsPerIssuer], the ones issued first. Only a CRL goes that another one,
+// of inUse or of stored, supersedes ([acceptedCRL.supersedes]), so that none goes
+// that alone holds a revocation; where too few do, more stay, with a warning. An
+// issuer that renames its points while one of them stays unreadable would otherwise
+// add a CRL with each name.
+func (c *revocationCache) supersededUnlisted(ctx context.Context, akid string, listed []dcl.RevocationPoint, inUse, stored storedCRLs) map[string]bool {
 	gone := map[string]bool{}
 	unlisted := maps.Clone(stored)
 	for i := range listed {
@@ -490,22 +492,64 @@ func (c *revocationCache) outdatedUnlisted(listed []dcl.RevocationPoint, stored 
 	if excess <= 0 {
 		return gone
 	}
-	type outdated struct {
+	all := maps.Clone(unlisted)
+	maps.Copy(all, inUse)
+	type scope struct{ signer, distributionPoint string }
+	byScope := map[scope][]acceptedCRL{}
+	type issued struct {
 		url string
-		due time.Time
+		scope
+		acceptedCRL
 	}
-	var past []outdated
-	now := c.clock.Now()
-	for url, crl := range unlisted {
-		if r, err := parseCRL(crl.DER); err == nil && r.nextUpdate != nil && r.nextUpdate.Before(now) {
-			past = append(past, outdated{url: url, due: *r.nextUpdate})
+	var candidates []issued
+	for url, crl := range all {
+		if crl.Signer == nil {
+			continue
+		}
+		accepted, err := c.authenticateStored(ctx, crl.Signer.point(akid, url), crl)
+		if err != nil {
+			continue // it says nothing now, and may again
+		}
+		signer := *crl.Signer
+		signer.Partitioned = false // the CRL names its distribution point then
+		of := scope{fmt.Sprintf("%+v", signer), accepted.distributionPoint}
+		if !accepted.thisUpdate.After(c.clock.Now()) {
+			byScope[of] = append(byScope[of], accepted)
+		}
+		if _, ok := unlisted[url]; ok {
+			candidates = append(candidates, issued{url, of, accepted})
 		}
 	}
-	slices.SortFunc(past, func(a, b outdated) int { return cmp.Or(a.due.Compare(b.due), strings.Compare(a.url, b.url)) })
-	for _, p := range past[:min(excess, len(past))] {
-		gone[p.url] = true
+	slices.SortFunc(candidates, func(a, b issued) int {
+		return cmp.Or(a.thisUpdate.Compare(b.thisUpdate), strings.Compare(a.url, b.url))
+	})
+	for _, old := range candidates {
+		if len(gone) == excess {
+			break
+		}
+		if slices.ContainsFunc(byScope[old.scope], func(crl acceptedCRL) bool { return crl.supersedes(old.acceptedCRL) }) {
+			gone[old.url] = true
+		}
+	}
+	if left := len(unlisted) - len(gone); left > maxCRLPointsPerIssuer {
+		c.log.WarnContext(ctx, "dcl.revocation.stored_beyond_bound", slog.String("akid", akid), slog.Int("count", left), slog.Int("max", maxCRLPointsPerIssuer),
+			slog.String("message", fmt.Sprintf("%d stored CRLs of AKID %s are of points the ledger's answer does not show; no newer CRL holds what they revoke, so all stay", left, akid)))
 	}
 	return gone
+}
+
+// supersedes reports whether crl, of the same signer and the same scope as old, was
+// issued later and revokes all that old revokes.
+func (crl acceptedCRL) supersedes(old acceptedCRL) bool {
+	if !crl.thisUpdate.After(old.thisUpdate) {
+		return false
+	}
+	for serial := range old.entry.Serials {
+		if _, ok := crl.entry.Serials[serial]; !ok {
+			return false
+		}
+	}
+	return true
 }
 
 // storedLookup is the lookup of akid from the stored CRLs alone, for a ledger
@@ -536,7 +580,9 @@ func (c *revocationCache) storedLookup(ctx context.Context, akid string) (_ revo
 }
 
 // addStored adds to lookup the CRLs of stored that pass the checks of a
-// download again, each with the signer it was accepted with.
+// download again, each with the signer it was accepted with: all of them, also past
+// [maxCRLPointsPerIssuer], since one left out may be the only one to hold a
+// revocation.
 func (c *revocationCache) addStored(ctx context.Context, akid string, lookup *revocationLookup, stored storedCRLs) {
 	points := make([]dcl.RevocationPoint, 0, len(stored))
 	for _, url := range slices.Sorted(maps.Keys(stored)) {
@@ -544,7 +590,6 @@ func (c *revocationCache) addStored(ctx context.Context, akid string, lookup *re
 			points = append(points, signer.point(akid, url))
 		}
 	}
-	points, _, _ = c.boundPoints(akid, points)
 	for i := range points {
 		p := &points[i]
 		crl, err := c.authenticateStored(ctx, *p, stored[p.DataURL])
@@ -580,6 +625,8 @@ type acceptedCRL struct {
 	der        []byte
 	thisUpdate time.Time
 	nextUpdate *time.Time // nil when the CRL does not say
+	// distributionPoint is the one its IDP names, "" for none.
+	distributionPoint string
 }
 
 // pointResult is what one distribution point gave.
@@ -897,6 +944,7 @@ func authenticateCRL(ctx context.Context, p dcl.RevocationPoint, crlDER []byte, 
 	return acceptedCRL{
 		entry: revocation.Entry{Serials: crl.serials, Issuer: auth.name},
 		der:   crlDER, thisUpdate: *crl.thisUpdate, nextUpdate: crl.nextUpdate,
+		distributionPoint: crl.issuingDistributionPointURI,
 	}, nil
 }
 

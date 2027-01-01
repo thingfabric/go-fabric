@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
-	"path"
 	"slices"
 	"strings"
 	"testing"
@@ -135,76 +134,156 @@ func TestLedgerWithoutPointsClearsStoredCRLs(t *testing.T) {
 	d.want(t, false)
 }
 
-// TestStoredCRLsBounded: the stored lists used without the ledger are bounded
-// as the points of a lookup are.
-func TestStoredCRLsBounded(t *testing.T) {
+// TestEveryStoredCRLAnswersWithoutTheLedger: the stored lists used without the ledger
+// are all there are, past the bound of a lookup's points too: any of them may be the
+// one that revokes.
+func TestEveryStoredCRLAnswersWithoutTheLedger(t *testing.T) {
 	t.Parallel()
 	d := newDclCrlDates(t)
-	point := d.point(t, dclCrlOptions{}, dclCrlRevokedSerial)
+	point := d.point(t, dclCrlOptions{})
 	d.serve(t, point)
+	d.want(t, false)
+	const more = maxCRLPointsPerIssuer + 1
+	d.store(t, func(crls storedCRLs, signer *storedCRLSigner) {
+		for i := range more {
+			crls[fmt.Sprintf("https://crl.test/%03d", i)] = storedCRL{DER: d.crl(t, dclCrlOptions{}), Signer: signer}
+		}
+		crls["https://crl.test/last"] = storedCRL{DER: d.crl(t, dclCrlOptions{}, dclCrlRevokedSerial), Signer: signer}
+	})
+	d.restartWithoutLedger(t, point)
 	d.want(t, true)
-	crls, ok := d.s.revocations.records.load(t.Context(), hexUpper(d.paa.skid))
-	if !ok || len(crls) != 1 {
+	lookup, err := d.s.revocations.fetch(t.Context(), hexUpper(d.paa.skid))
+	if err == nil && lookup.complete {
+		t.Error("the lookup without the ledger counts as complete")
+	}
+}
+
+// store changes what is stored of the issuer; signer is the one of the ledger's first
+// point.
+func (d *dclCrlDates) store(t *testing.T, change func(crls storedCRLs, signer *storedCRLSigner)) {
+	t.Helper()
+	akid := hexUpper(d.paa.skid)
+	crls, ok := d.s.revocations.records.load(t.Context(), akid)
+	if !ok || len(crls) == 0 {
 		t.Fatalf("%d lists stored", len(crls))
 	}
-	for crl := range maps.Values(maps.Clone(crls)) {
-		for i := range maxCRLPointsPerIssuer + 1 {
-			crls[fmt.Sprintf("https://crl.test/%03d", i)] = crl
-		}
-	}
-	if err := d.opts.CRLStore.Set(t.Context(), dcl.CRLRecords, hexUpper(d.paa.skid), marshalCRLs(t, crls)); err != nil {
+	crls = maps.Clone(crls)
+	signer := *slices.Collect(maps.Values(crls))[0].Signer
+	signer.VID = 0xFFF1 // dclCrlServeWith's, unless a point has its own
+	change(crls, &signer)
+	if err := d.opts.CRLStore.Set(t.Context(), dcl.CRLRecords, akid, marshalCRLs(t, crls)); err != nil {
 		t.Fatal(err)
-	}
-	d.restartWithoutLedger(t, point)
-	lookup, err := d.s.revocations.fetch(t.Context(), hexUpper(d.paa.skid))
-	if err != nil || len(lookup.entries) != maxCRLPointsPerIssuer || lookup.complete {
-		t.Fatalf("%d lists used, complete %v, %v; want %d", len(lookup.entries), lookup.complete, err, maxCRLPointsPerIssuer)
 	}
 }
 
 // TestPartlyReadAnswersBoundTheStoredCRLs: answers that are never read in full
-// collect no endless number of lists. Those that are past their date go, the one
-// out of date for longest first; one that is in date stays, whatever the number.
+// collect no endless number of lists. What goes past the bound is a list a newer one
+// of the same signer and scope stands for, the first issued first; one that alone
+// holds a revocation stays, however old it is and however many there are.
 func TestPartlyReadAnswersBoundTheStoredCRLs(t *testing.T) {
 	t.Parallel()
+	const renamed = maxCRLPointsPerIssuer + 20
 	other := uint16(0xFFF2)
-	for name, inDate := range map[string]int{"most are out of date": 3, "too many are in date": maxCRLPointsPerIssuer + 5} {
+	old := func(d *dclCrlDates, days int) dclCrlOptions {
+		return dclCrlOptions{thisUpdate: d.daysAgo(days), nextUpdate: d.daysAgo(days - 10)}
+	}
+	for name, tc := range map[string]struct {
+		// add stores more lists, as the signer of the ledger's first point.
+		add     func(t *testing.T, d *dclCrlDates, put func(name string, signer *storedCRLSigner, der []byte), signer *storedCRLSigner)
+		left    int // of the lists add stored
+		kept    []string
+		revoked bool
+		warned  bool
+	}{
+		"superseded": {
+			add: func(t *testing.T, d *dclCrlDates, put func(string, *storedCRLSigner, []byte), signer *storedCRLSigner) {
+				t.Helper()
+				for i := range renamed {
+					put(fmt.Sprintf("%03d", i), signer, d.crl(t, old(d, 100+i)))
+				}
+			},
+			left: maxCRLPointsPerIssuer - 1, kept: []string{"000"},
+		},
+		"the oldest alone revokes": {
+			add: func(t *testing.T, d *dclCrlDates, put func(string, *storedCRLSigner, []byte), signer *storedCRLSigner) {
+				t.Helper()
+				put("alone", signer, d.crl(t, old(d, 900), dclCrlRevokedSerial))
+				for i := range renamed {
+					put(fmt.Sprintf("%03d", i), signer, d.crl(t, old(d, 100+i)))
+				}
+			},
+			left: maxCRLPointsPerIssuer - 1, kept: []string{"alone"}, revoked: true,
+		},
+		"each alone holds a revocation": {
+			add: func(t *testing.T, d *dclCrlDates, put func(string, *storedCRLSigner, []byte), signer *storedCRLSigner) {
+				t.Helper()
+				put("alone", signer, d.crl(t, old(d, 900), dclCrlRevokedSerial))
+				for i := range renamed {
+					put(fmt.Sprintf("%03d", i), signer, d.crl(t, old(d, 100+i), fmt.Sprintf("01%04X", i)))
+				}
+			},
+			left: renamed + 1, kept: []string{"alone"}, revoked: true, warned: true,
+		},
+		"another vendor's": {
+			add: func(t *testing.T, d *dclCrlDates, put func(string, *storedCRLSigner, []byte), signer *storedCRLSigner) {
+				t.Helper()
+				third := *signer
+				third.VID = 0xFFF3
+				for i := range renamed {
+					put(fmt.Sprintf("%03d", i), &third, d.crl(t, old(d, 100)))
+				}
+			},
+			left: renamed, warned: true,
+		},
+		"issued in the future": {
+			add: func(t *testing.T, d *dclCrlDates, put func(string, *storedCRLSigner, []byte), signer *storedCRLSigner) {
+				t.Helper()
+				third := *signer
+				third.VID = 0xFFF3
+				put("wrong date", &third, d.crl(t, dclCrlOptions{thisUpdate: d.daysAgo(-5)}))
+				for i := range renamed {
+					put(fmt.Sprintf("%03d", i), &third, d.crl(t, old(d, 100)))
+				}
+			},
+			left: renamed + 1, warned: true,
+		},
+	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			d := newDclCrlDates(t)
-			points := []dclCrlPoint{d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(2), nextUpdate: d.daysAgo(-2)}, dclCrlRevokedSerial), d.point(t, dclCrlOptions{})}
+			points := []dclCrlPoint{d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(2), nextUpdate: d.daysAgo(-2)}), d.point(t, dclCrlOptions{})}
 			points[1].vid = &other
 			d.serve(t, points...)
-			d.want(t, true)
-			akid := hexUpper(d.paa.skid)
-			crls, ok := d.s.revocations.records.load(t.Context(), akid)
-			if !ok || len(crls) != 2 {
-				t.Fatalf("%d lists stored", len(crls))
-			}
-			crls = maps.Clone(crls)
-			signer := slices.Collect(maps.Values(crls))[0].Signer
-			add := func(name string, n int, o dclCrlOptions) {
-				for i := range n {
-					crls[fmt.Sprintf("https://crl.test/%s/%03d", name, i)] = storedCRL{DER: d.crl(t, o), Signer: signer}
+			d.want(t, false)
+			d.store(t, func(crls storedCRLs, signer *storedCRLSigner) {
+				tc.add(t, d, func(name string, by *storedCRLSigner, der []byte) {
+					crls["https://crl.test/"+name] = storedCRL{DER: der, Signer: by}
+				}, signer)
+			})
+			d.serve(t, points...)
+			d.unknownVersions(t, 1)
+			d.want(t, tc.revoked)
+			left, _ := d.s.revocations.records.load(t.Context(), hexUpper(d.paa.skid))
+			count := 0
+			for url := range left {
+				if strings.HasPrefix(url, "https://crl.test/") {
+					count++
 				}
 			}
-			add("current", inDate, dclCrlOptions{thisUpdate: d.daysAgo(9), nextUpdate: d.daysAgo(-9)})
-			add("older", 20, dclCrlOptions{thisUpdate: d.daysAgo(90), nextUpdate: d.daysAgo(80)})
-			add("old", maxCRLPointsPerIssuer, dclCrlOptions{thisUpdate: d.daysAgo(90), nextUpdate: d.daysAgo(70)})
-			if err := d.opts.CRLStore.Set(t.Context(), dcl.CRLRecords, akid, marshalCRLs(t, crls)); err != nil {
-				t.Fatal(err)
+			// The list of the point the answer does not show is one of the bound's.
+			if count != tc.left {
+				t.Errorf("%d of the lists left, want %d", count, tc.left)
 			}
-			d.serve(t, points...)
-			d.unknownVersions(t, 0)
-			d.want(t, true)
-			left, _ := d.s.revocations.records.load(t.Context(), akid)
-			count := map[string]int{}
-			for url := range left {
-				count[strings.TrimPrefix(path.Dir(url), "https:/crl.test/")]++
+			for _, name := range tc.kept {
+				if _, ok := left["https://crl.test/"+name]; !ok {
+					t.Errorf("list %q is gone", name)
+				}
 			}
-			if count["current"] != inDate || count["older"] != 0 || len(left) > max(maxCRLPointsPerIssuer, inDate+1)+1 {
-				t.Errorf("%d lists left: %v", len(left), count)
+			if warned := d.log.hasMessage("dcl.revocation.stored_beyond_bound"); warned != tc.warned {
+				t.Errorf("warned %v, want %v", warned, tc.warned)
 			}
+			d.restartWithoutLedger(t, points...)
+			d.want(t, tc.revoked)
 		})
 	}
 }
