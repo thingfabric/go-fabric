@@ -193,10 +193,8 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 
 	// Before the swap: no command reaches a server that does not know what it must of
 	// the one it replaces ([contract.KeptState.Precede]).
-	b.mu.RLock()
-	replaced := b.servedTopology
-	b.mu.RUnlock()
-	precedeKeptStates(ctx, reconciled(replaced), reconciled(topology))
+	replaced, _ := b.served.current()
+	b.precedeKeptStates(ctx, reconciled(replaced), reconciled(topology))
 
 	b.mu.Lock()
 	if b.runEndedLocked(run) {
@@ -211,8 +209,7 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 	}
 	prevTopology := b.topology
 	b.topology = topology
-	b.servedTopology = topology
-	b.servedGen++
+	b.served.install(topology)
 	// The sources once more, under the lock of the swap: an Attach… that
 	// ran since they were read above applied to the dispatcher this one
 	// replaces.
@@ -525,7 +522,8 @@ func (b *Bridge) AttachRootClusters(servers []contract.ClusterServer) error {
 	b.rootClusters = cp
 	setPartsListProvider(cp, b.rootPartsList)
 	var replaced []contract.ClusterServer
-	running := b.servedTopology != nil
+	ran, _ := b.served.current()
+	running := ran != nil
 	runCtx := b.serve.handler
 	if b.topology != nil {
 		if root := b.topology.FindByID(0); root != nil {
@@ -688,9 +686,7 @@ func (b *Bridge) reconcileWith(ctx context.Context, extra []reconciledServer, to
 	var errs []error
 	states := keptHandOver{b: b}
 	for {
-		b.mu.RLock()
-		served, gen := b.servedTopology, b.servedGen
-		b.mu.RUnlock()
+		served, gen := b.served.current()
 		at := map[contract.ClusterServer]uint16{}
 		now := reconciled(served)
 		for _, srv := range now {
@@ -727,10 +723,7 @@ func (b *Bridge) reconcileWith(ctx context.Context, extra []reconciledServer, to
 			done[r.server] = true
 			errs = append(errs, b.reconcileServer(ctx, r, at[r.server], true)...)
 		}
-		b.mu.RLock()
-		moved := b.servedGen != gen
-		b.mu.RUnlock()
-		if !moved {
+		if _, now := b.served.current(); now == gen {
 			states.end(ctx)
 			return errors.Join(errs...)
 		}

@@ -63,51 +63,40 @@ func keptStates(ep *endpoint.Endpoint, srv contract.ClusterServer) []contract.Ke
 		return nil
 	}
 	return slices.DeleteFunc(slices.Clone(k.MatterKeptStates()), func(s contract.KeptState) bool {
-		return !slices.Contains(contract.KeptStateKinds(), s.Kind()) // no erasure would find it
+		return !slices.Contains(contract.KeptStateKinds(), s.Kind())
 	})
 }
 
+// logUnknownKinds names the states of srv that are not stored for their kind, which no
+// erasure would find ([contract.KeptStateKinds]).
+func (v *nonVolatile) logUnknownKinds(ctx context.Context, slot nvSlot, srv contract.ClusterServer) {
+	k, ok := srv.(contract.KeptStateKeeper)
+	if !ok {
+		return
+	}
+	for _, s := range k.MatterKeptStates() {
+		if !slices.Contains(contract.KeptStateKinds(), s.Kind()) {
+			v.n.logger.DebugContext(ctx, "nonvolatile.kept_kind_unknown", slog.String("kind", string(s.Kind())),
+				slog.String("endpoint", slot.at), slog.Uint64("cluster", uint64(slot.cluster)))
+		}
+	}
+}
+
 // keepState gives srv the value stored of its state and stores each change of it from
-// now on, until the returned function is called. A server whose place another one
-// serves gets that one's state from the bridge at the swap, and not the stored one:
-// what runs there is no state a start finds. Of old, a server that had the slot before
-// and was taken out of the topology, it gets what that one still keeps.
-func (v *nonVolatile) keepState(ctx context.Context, slot nvSlot, srv, old contract.ClusterServer, state contract.KeptState) (unsubscribe func()) {
+// now on, until the returned function is called. A server whose place the bridge has a
+// state for, of a server it serves or of a device that was taken out, gets that one at
+// the swap, and not the stored one: it is no state a start finds.
+func (v *nonVolatile) keepState(ctx context.Context, slot nvSlot, srv contract.ClusterServer, state contract.KeptState) (unsubscribe func()) {
 	k := v.keyState(nvID{slot: slot, kept: state.Kind()})
 	raw, _, err := v.takeStored(ctx, k, srv, false)
 	unsubscribe = state.OnChange(func(context.Context) { v.keptChanged(ctx, k) })
-	if !v.servesKept(slot, state.Kind()) {
-		if former := keptStateOf(old, state.Kind()); former != nil {
-			raw, err = former.Value(), nil
-			former.Precede(ctx, state)
-		}
-		if err == nil && raw != "" {
-			err = state.Restore(ctx, raw)
-		}
+	if err == nil && raw != "" && !v.n.br.HoldsKeptState(slot.at, slot.cluster, state.Kind()) {
+		err = state.Restore(ctx, raw)
 	}
 	if err != nil {
 		v.n.logger.WarnContext(ctx, "nonvolatile.restore", slog.String("key", k.setting), slog.Any("err", err))
 	}
 	return unsubscribe
-}
-
-// servesKept reports that the bridge serves a state of the kind in slot now.
-func (v *nonVolatile) servesKept(slot nvSlot, kind contract.KeptStateKind) bool {
-	topo := v.n.br.Topology()
-	if topo == nil {
-		return false
-	}
-	for _, ep := range topo.Endpoints {
-		if ep == nil || nvSlotOf(ep, slot.cluster) != slot {
-			continue
-		}
-		for _, srv := range endpoint.ClusterServers(ep) {
-			if srv.MatterDescribe().ID == slot.cluster && keptStateOf(srv, kind) != nil {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 // keptChanged stores the state k's server keeps now.

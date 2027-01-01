@@ -633,6 +633,7 @@ func (v *nonVolatile) restore(ctx context.Context, ep *endpoint.Endpoint, srv co
 		}
 	}
 	kept := keptStates(ep, srv)
+	v.logUnknownKinds(ctx, slot, srv)
 	if len(keys) == 0 && len(kept) == 0 {
 		return
 	}
@@ -663,7 +664,7 @@ func (v *nonVolatile) restore(ctx context.Context, ep *endpoint.Endpoint, srv co
 	// is never stored over that value.
 	unsubscribe := specserver.Changes(srv, func(_ context.Context, c contract.Change) { v.attributesChanged(ctx, keys, c) })
 	for _, state := range kept {
-		before, ends := unsubscribe, v.keepState(ctx, slot, srv, old, state)
+		before, ends := unsubscribe, v.keepState(ctx, slot, srv, state)
 		unsubscribe = func() { before(); ends() }
 	}
 	v.mu.Lock()
@@ -813,8 +814,11 @@ func (v *nonVolatile) forget(ctx context.Context, endpointKeys []string) error {
 	for _, unsubscribe := range unsubscribes {
 		unsubscribe()
 	}
+	for _, key := range endpointKeys {
+		v.n.br.DropKeptStates(ctx, key)
+	}
 	for _, srv := range gone {
-		dropKeptOf(ctx, srv)
+		dropKeptOf(ctx, srv) // also one the bridge never served
 	}
 	if err := v.erase(ctx, slices.Concat(nonVolatileCandidates(endpointKeys), keyedSettingKeys(endpointKeys)), known); err != nil {
 		return err

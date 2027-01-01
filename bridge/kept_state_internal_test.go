@@ -67,7 +67,11 @@ func (s *keepingServer) MatterKeptStates() []contract.KeptState {
 func (s *keepingServer) successor(kind contract.KeptStateKind) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	next, running := s.successors[kind]()
+	successor, told := s.successors[kind]
+	if !told {
+		return "nobody"
+	}
+	next, running := successor()
 	n, ok := next.(loggedState)
 	switch {
 	case !ok:
@@ -92,7 +96,8 @@ func (l loggedState) Precede(_ context.Context, n contract.KeptState) {
 }
 
 func (l loggedState) Leave(context.Context) { l.s.log.add(l.s.name + " " + string(l.kind) + " leaves") }
-func (loggedState) Drop(context.Context)    {}
+
+func (l loggedState) Drop(context.Context) { l.s.log.add(l.s.name + " " + string(l.kind) + " drops") }
 
 func (l loggedState) HandOver(_ context.Context, successor contract.KeptStateSuccessor) {
 	l.s.mu.Lock()
@@ -106,10 +111,11 @@ func (l loggedState) HandOver(_ context.Context, successor contract.KeptStateSuc
 
 // TestKeptStateGoesToTheSuccessor: a replaced server tells the one of its place of
 // itself before the swap, and hands it each state after its close and before that one's
-// start. The place is the stable key's, whatever the number, and the number's where
-// neither has a key. A state of a kind the successor does not keep leaves with its
-// device, and so does every one without a successor. Who has the place is told later as
-// well, and Stop hands over nothing.
+// start. The place is the stable key's, whatever the number. By the number alone only a
+// lockout goes on: it refuses, and anything else would move another device. A state
+// without a successor leaves with its device, and what is left of it goes to the server
+// that has the place at the device's return. Who has the place is told later as well,
+// and Stop hands over nothing.
 func TestKeptStateGoesToTheSuccessor(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -158,11 +164,20 @@ func TestKeptStateGoesToTheSuccessor(t *testing.T) {
 		later(first, "nobody")
 		sixth := server("sixth", timed)
 		serve(8, "", sixth, "fifth close", "sixth start", "fifth timed leaves")
-		serve(8, "", server("seventh", timed), "sixth timed precedes seventh", "sixth close", "sixth timed to seventh", "seventh start")
-		serve(9, "", server("eighth", timed), "seventh close", "eighth start", "seventh timed leaves")
+		serve(8, "", server("seventh", timed, lockout), "sixth close", "seventh start", "sixth timed leaves")
+		serve(8, "", server("eighth", timed, lockout), "seventh lockout precedes eighth", "seventh close", "seventh lockout to eighth", "eighth start", "seventh timed leaves")
 		later(sixth, "nobody")
-		last := server("last", timed)
-		serve(9, "evse", last, "eighth close", "last start", "eighth timed leaves")
+		if !b.HoldsKeptState("evse", 0x0099, timed) || b.HoldsKeptState("never", 0x0099, timed) || b.HoldsKeptState("", 0x0099, timed) {
+			t.Error("the bridge holds the states of those that left, and no other")
+		}
+		last := server("last", timed, lockout)
+		serve(9, "evse", last, "second lockout precedes last", "fourth timed precedes last", "eighth close",
+			"second lockout to last", "fourth timed to last", "last start", "eighth timed leaves", "eighth lockout leaves")
+		b.DropKeptStates(t.Context(), "")
+		b.DropKeptStates(t.Context(), "another")
+		if got, want := log.take(), []string{"fifth timed drops"}; !slices.Equal(got, want) || b.HoldsKeptState("another", 0x0099, timed) {
+			t.Errorf("a forgotten device calls %q, want %q", got, want)
+		}
 		if err := b.Stop(t.Context()); err != nil {
 			t.Fatal(err)
 		}

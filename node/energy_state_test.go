@@ -234,3 +234,62 @@ func TestEvseValuesOfARefusingStore(t *testing.T) {
 		t.Errorf("UserMaximumChargeCurrent %v after the restart, want 18000", got)
 	}
 }
+
+// remove takes the device out of the topology, and add declares it anew.
+func (r *energyRig) remove() {
+	r.t.Helper()
+	if err := r.n.Aggregator().Remove(r.t.Context(), endpoint.StringKey(timedKey)); err != nil {
+		r.t.Fatal(err)
+	}
+}
+
+func (r *energyRig) add() {
+	r.t.Helper()
+	if err := r.n.Aggregator().Add(r.t.Context(), r.build(r.t)); err != nil {
+		r.t.Fatal(err)
+	}
+}
+
+// TestEvseTargetsOfTheNode: the charging targets outlive a restart, a replacement and a
+// removal, which ends what was enabled; a charger that was forgotten has none. A store
+// that refuses the write fails no command and gets the targets later.
+func TestEvseTargetsOfTheNode(t *testing.T) {
+	t.Parallel()
+	r := newEnergyRig(t, buildEvse)
+	want := func(what string, targets int, supply evsedef.SupplyStateEnum) {
+		t.Helper()
+		if got := len(r.evse().Targets()); got != targets {
+			t.Errorf("%s: %d schedules, want %d", what, got, targets)
+		}
+		if got := r.evse().SupplyState(); got != supply {
+			t.Errorf("%s: SupplyState %v, want %v", what, got, supply)
+		}
+	}
+	r.st.refuses.Store(true)
+	r.invoke(r.evse(), evsedef.CmdSetTargets, evsedef.SetTargetsRequest{ChargingTargetSchedules: []evsedef.ChargingTargetScheduleStruct{{
+		DayOfWeekForSequence: 0x02, ChargingTargets: []evsedef.ChargingTargetStruct{{TargetTimeMinutesPastMidnight: 420, AddedEnergy: new(int64(5000))}},
+	}}})
+	r.invoke(r.evse(), evsedef.CmdEnableCharging, evsedef.EnableChargingRequest{
+		ChargingEnabledUntil: spec.ValueOf(r.in(48 * time.Hour)), MinimumChargeCurrent: 6000, MaximumChargeCurrent: 16000,
+	})
+	r.replace()
+	want("replaced", 1, evsedef.SupplyStateChargingEnabled)
+	r.st.refuses.Store(false)
+	r.restart(time.Hour)
+	want("restarted", 1, evsedef.SupplyStateChargingEnabled)
+
+	r.remove()
+	r.add()
+	want("removed and added", 1, evsedef.SupplyStateDisabled)
+	r.remove()
+	r.restart(time.Hour)
+	want("removed, and added after a restart", 1, evsedef.SupplyStateDisabled)
+
+	if err := r.n.Aggregator().Forget(t.Context(), endpoint.StringKey(timedKey)); err != nil {
+		t.Fatal(err)
+	}
+	r.add()
+	want("forgotten", 0, evsedef.SupplyStateDisabled)
+	r.restart(time.Hour)
+	want("forgotten, after a restart", 0, evsedef.SupplyStateDisabled)
+}

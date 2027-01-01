@@ -394,8 +394,7 @@ func (b *Bridge) clearFailedAssembly(ctx context.Context) {
 	assembled := b.topology
 	b.topology = nil
 	b.dispatcher = nil
-	b.servedTopology = nil
-	b.servedGen++
+	b.served.install(nil)
 	if v := b.deviceTypes; v != nil {
 		b.deviceTypes = endpoint.NewDeviceTypeValidator(v.Mode())
 	}
@@ -625,8 +624,7 @@ func (b *Bridge) Stop(ctx context.Context) error {
 	b.pumpDone = nil
 	b.started = false
 	b.runGen++
-	b.servedTopology = nil
-	b.servedGen++
+	b.served.install(nil)
 	b.mu.Unlock()
 	// The start claim is given back when this Stop has finished, not
 	// here: what follows — the wait for the handlers in flight, the

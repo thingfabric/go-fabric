@@ -787,11 +787,8 @@ type Bridge struct {
 	// started in one run installs nothing once it is over
 	// ([Bridge.Reassemble]).
 	runGen uint64
-	// servedTopology is the topology whose servers run: the one the last
-	// swap installed, nil once Stop ended the run; servedGen counts its
-	// changes. Both guarded by mu ([Bridge.reconcileQuiescers]).
-	servedTopology *endpoint.Topology
-	servedGen      uint64
+	// served are the devices whose servers run, and what those taken out left.
+	served servedDevices
 
 	// sessionMissTracker counts decrypt-side session-id lookup misses per
 	// source-address so the receive path can surface a single

@@ -17,8 +17,10 @@ import "context"
 // ([KeptState.HandOver]). The node stores the value of each while there is one
 // (docs/guides/persistence.md) and gives it to the server of a later start
 // ([KeptState.Restore]). Both know an endpoint by its stable key, whatever its number.
-// One without a key is known by its number while the bridge runs, and nothing of it is
-// stored: the number may be another device's the next time.
+// Of one without a key nothing is stored, and its states leave with their server: the
+// number may be another device's the next time. Only a [KeptLockout] goes on by the
+// number while the bridge runs. It refuses commands, so held against the wrong device it
+// does no harm that lasts.
 //
 // A server that wraps another one forwards MatterKeptStates, or the states end with the
 // one it wraps.
@@ -39,14 +41,17 @@ const (
 	// server ends: a lock open until its relock, a light on until its timed off. A
 	// restored snapshot leaves it out: the device is not in the state it was in then.
 	KeptTimed KeptStateKind = "timed"
-	// KeptLockout is a time in which the server refuses commands.
+	// KeptLockout is a time in which the server refuses commands. One of a restored
+	// snapshot runs once more.
 	KeptLockout KeptStateKind = "lockout"
 	// KeptSession is what commands began or allowed and the server answers for, in the
-	// server's own form.
+	// server's own form. A restore keeps the one of the database it replaces, and takes
+	// the snapshot's only if that cannot be read: the device is where the commands since
+	// left it.
 	KeptSession KeptStateKind = "session"
 )
 
-// KeptStateKinds are the kinds the node stores.
+// KeptStateKinds are the kinds the node stores; of another it says so at level Debug.
 func KeptStateKinds() []KeptStateKind {
 	return []KeptStateKind{KeptTimed, KeptLockout, KeptSession}
 }
@@ -79,7 +84,8 @@ type KeptState interface {
 	HandOver(ctx context.Context, successor KeptStateSuccessor)
 	// Leave tells the state of a closed server that its device was taken out of the
 	// topology. A state that needs the server goes: it ends what it can end. One the
-	// device is to come back with stays.
+	// device is to come back with stays: the bridge holds it, and gives it to the server
+	// in its place once the device returns (Precede, HandOver), until Drop.
 	Leave(ctx context.Context)
 	// Drop has a closed server keep nothing: the device was forgotten or the node reset.
 	// It is called after Leave, or without it.

@@ -4,7 +4,10 @@
 package node
 
 import (
+	"bytes"
 	"fmt"
+	"log/slog"
+	"strings"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/onoff"
@@ -90,5 +93,42 @@ func TestKeptStateNeedsAStableKey(t *testing.T) {
 		if got := keptStates(ep, srv); (len(got) != 0) != (name == "keyed") {
 			t.Errorf("%s: kept %t", name, len(got) != 0)
 		}
+	}
+}
+
+// kindsOf is a server with one state of each kind.
+type kindsOf struct {
+	contract.ClusterServer
+	kinds []contract.KeptStateKind
+}
+
+type bareState struct {
+	contract.KeptState
+	kind contract.KeptStateKind
+}
+
+func (s bareState) Kind() contract.KeptStateKind { return s.kind }
+
+func (k *kindsOf) MatterKeptStates() (states []contract.KeptState) {
+	for _, kind := range k.kinds {
+		states = append(states, bareState{kind: kind})
+	}
+	return states
+}
+
+// TestAnUnknownKindIsNamed: a state of a kind the node does not store is left out, and
+// the log says so.
+func TestAnUnknownKindIsNamed(t *testing.T) {
+	t.Parallel()
+	var log bytes.Buffer
+	v := &nonVolatile{n: &Node{logger: slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug}))}}
+	srv := &kindsOf{kinds: []contract.KeptStateKind{contract.KeptSession, "mood"}}
+	ep := &endpoint.Endpoint{Version: versiontest.Profile(), ID: 7, SourceKey: endpoint.StringKey("lamp")}
+	if got := keptStates(ep, srv); len(got) != 1 || got[0].Kind() != contract.KeptSession {
+		t.Errorf("stores %v", got)
+	}
+	v.logUnknownKinds(t.Context(), nvSlotOf(ep, 6), srv)
+	if got := log.String(); !strings.Contains(got, "kind=mood") || strings.Contains(got, "kind=session") {
+		t.Errorf("logged %q", got)
 	}
 }
