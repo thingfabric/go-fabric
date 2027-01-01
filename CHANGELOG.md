@@ -41,6 +41,7 @@ pseudo-version of `main`.
 - `wifi/wpasupplicant`: `Driver` implements `contract.WiFiLinkWatcher`, so `Networks`, `LastNetworkingStatus`, `LastNetworkID` and `LastConnectErrorValue` follow the radio between the joins. A host that built a new driver after a restart of wpa_supplicant no longer has to.
 - The `ctx` a cluster server gets with a controller's command or write ends about 5 minutes after the call began, whether the server has returned or not; it lasted as long as the bridge. Work that goes on for longer after the call returned runs under `context.WithoutCancel(ctx)` or a context of its own.
 - `cluster/lock`: `DoorLockServer.MatterClose`, and with it a reassembly and `Node.Stop`, waits for a lock command the device still carries out, until its context ends, as the On/Off server does. A host that replaces the device from inside its own lock call passes the call's context on, or the replacement waits for itself.
+- `cluster/lock`: a lock that reports Locked ends the running auto-relock, of UnlockWithTimeout as of AutoRelockTime. Until now the time ran on, and a lock that was locked and unlocked again by hand was locked at the end of the time of the unlock before. An unlock by hand afterwards has no relock, one by a command its own.
 
 ### Added
 

@@ -367,6 +367,53 @@ func TestAPlaceholderStateIsNotJudged(t *testing.T) {
 	l.relocks(time.Second, 1)
 }
 
+// TestLockingEndsTheRelock: a lock that says it is locked has ended the time of the
+// unlock before, a command's as well as one a start gave anew, also in a server it
+// was handed to. An unlock by hand after it has no old deadline, one by a command
+// its own.
+func TestLockingEndsTheRelock(t *testing.T) {
+	t.Parallel()
+	unlocked := lockdef.LockStateUnlocked
+	for name, build := range map[string]func(t *testing.T) *timedLock{
+		"UnlockWithTimeout": func(t *testing.T) *timedLock {
+			t.Helper()
+			return newTimedLock(t, timedClock(), nil).start().unlockFor(30)
+		},
+		"AutoRelockTime": func(t *testing.T) *timedLock {
+			t.Helper()
+			l := newTimedLock(t, timedClock(), nil).start()
+			if err := l.srv.Set(t.Context(), lockdef.AttrAutoRelockTime, uint32(30)); err != nil {
+				t.Fatal(err)
+			}
+			l.invoke(lockdef.CmdUnlockDoor, lockdef.UnlockDoorRequest{})
+			return l
+		},
+		"resumed and handed on": func(t *testing.T) *timedLock {
+			t.Helper()
+			first := newTimedLock(t, timedClock(), &unlocked)
+			first.srv.MatterContinueTimedState(t.Context(), contract.TimedState{Duration: 30 * time.Second})
+			first.start().close()
+			next := newTimedLock(t, first.clk, &unlocked)
+			next.srv.MatterContinueTimedState(t.Context(), first.srv.MatterTakeTimedState(t.Context(), nil))
+			return next.start()
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			l := build(t)
+			l.relocks(10*time.Second, 0)
+			l.report(lockdef.LockStateLocked, lockdef.LockStateUnlocked)
+			if d := l.srv.MatterKeptDuration(); d != 0 {
+				t.Errorf("%v kept after the lock was locked", d)
+			}
+			l.relocks(time.Hour, 0)
+			l.unlockFor(20)
+			l.relocks(19*time.Second, 0)
+			l.relocks(time.Second, 1)
+		})
+	}
+}
+
 // TestHostCallsHoldNoLock: the lock of the host is asked, and its subscription
 // ended, while the server answers others.
 func TestHostCallsHoldNoLock(t *testing.T) {

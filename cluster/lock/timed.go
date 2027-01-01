@@ -106,11 +106,22 @@ func (s *DoorLockServer) closeTimedLocked() {
 	s.stopAutoRelockLocked()
 }
 
-// lockStateReported brings the kept duration in line with LockState, which the
-// host, a command or the start has just stated. A waiting one starts once the lock
-// is known not to be locked, jammed included, and goes when it is locked. One that
-// runs goes when a lock that was open is locked; the relock timer stays, as
-// matter.js's does, unless a start had given it its time again.
+// lockStateReported brings the relock in line with LockState, which the host, a
+// command or the start has just stated. A waiting one starts once the lock is known
+// not to be locked, jammed included, and goes when it is locked. One that runs ends,
+// with its timer and the kept duration, when the lock is locked by whatever path: the
+// time was for the unlock before, and would throw the bolt on a later one. matter.js
+// only looks at the state when the time is over (#autoRelock, DoorLockServer.ts:969-972
+// at 2fc8945be); connectedhomeip cancels the relock as here (SetLockState,
+// src/app/clusters/door-lock-server/DoorLockCluster.cpp:666-672 at 043d5633). See
+// notes/parity/by_design.md BD-chip-DoorLock-LockingEndsTheRelock.
+//
+// A Locked that is still the state from before the unlock does not count: it ends
+// the relock only after the lock was seen open since the relock was scheduled
+// (opened). A Source is asked anew at every report, so a late or repeated one brings
+// its present state. Without a Source LockState is open once the hardware's call
+// returned, and a Locked told before that changes nothing; one told after it is the
+// lock's new state.
 func (s *DoorLockServer) lockStateReported(ctx context.Context) {
 	if s.timed.Duration() == 0 {
 		return
@@ -141,9 +152,7 @@ func (s *DoorLockServer) judgeLocked(ctx context.Context, locked bool) {
 	switch {
 	case waiting > 0 && !s.served: // a placeholder, perhaps
 	case locked && (waiting > 0 || s.opened):
-		if s.timed.Resumed() {
-			s.stopAutoRelockLocked()
-		}
+		s.stopAutoRelockLocked()
 		s.timed.Drop()
 	case locked:
 	case waiting > 0:
