@@ -159,7 +159,7 @@ entries count as well.
 | No way back from an update without a copy | operations, "Upgrading"; BD-Matter-StoreSchemaStamp |
 | A restored database may repeat group counters; the host rotates the key sets | persistence, "Backup" |
 | A change that is not a controller's write is stored after the server took it | BD-Matter-NonVolatileWrite-StoredBeforeApplied |
-| A node that fails to load is left out of the registry until the next start; its data stays | BD-Matter-ClientRegistry-RestoreSkipsFailedNode |
+| A node that fails to load is kept as unavailable (`client.ErrLoadFailed`) until the next start; its data stays | `controller/client` (`NewRegistry`), as matter.js |
 | A stored CA that is not valid is refused and never replaced | BD-Matter-Controller-StoredCANeverReplaced |
 | The store's lock is the kernel's and is shared within one process | BD-Matter-StoreInstanceLock |
 | Stored subscriptions are bounded per fabric | BD-Matter-PersistedSubscriptionsBounded |
