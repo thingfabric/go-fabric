@@ -770,6 +770,7 @@ func init() {
 	sealseam.StoreResealTx = func(ctx context.Context, tx *sql.Tx, old, next sealseam.Sealer) error {
 		return resealTx(ctx, tx, old, next)
 	}
+	sealseam.StoreEraseTx = eraseTx
 	sealseam.StoreDropScrubOwed = dropScrubOwed
 	sealseam.StoreOweScrub = func(ctx context.Context, db *sql.DB) error { return oweScrub(ctx, db) }
 	sealseam.StoreSettleScrub = settleScrub

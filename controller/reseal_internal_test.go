@@ -50,6 +50,56 @@ func TestEraseDropsTheRegistrysSealMark(t *testing.T) {
 	}
 }
 
+// TestEraseIsAllOrNothing: a factory reset the database refuses at any of its
+// tables leaves the controller as it was, its nodes and its certificate
+// authority; one that is accepted leaves neither.
+func TestEraseIsAllOrNothing(t *testing.T) {
+	t.Parallel()
+	for _, table := range []string{"matter_client_entries", "matter_client_metadata", "matter_settings"} {
+		t.Run(table, func(t *testing.T) {
+			t.Parallel()
+			ctx := t.Context()
+			db := openSealerDB(t, filepath.Join(t.TempDir(), "controller.db"))
+			c, err := New(ctx, sealerConfig(db, aesSealer(t, 7)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := c.nodeStore.SaveEntries(context.Background(), "n", keptCodeEntry); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := db.ExecContext(ctx, `CREATE TRIGGER refuse BEFORE DELETE ON `+table+` BEGIN SELECT RAISE(ABORT, 'refused'); END`); err != nil {
+				t.Fatal(err)
+			}
+			if err := c.Erase(ctx); err == nil || errors.Is(err, ErrScrubIncomplete) {
+				t.Fatalf("Erase = %v, want the refusal", err)
+			}
+			held := func() (nodes int, authority bool) {
+				ids, err := sqlstore.New(db).NodeIDs(ctx)
+				if err != nil {
+					t.Fatal(err)
+				}
+				_, authority, err = store.New(db).GetSetting(ctx, store.SecretSetting("controller.ca"))
+				if err != nil && !errors.Is(err, store.ErrNoSealer) {
+					t.Fatal(err)
+				}
+				return len(ids), authority || err != nil
+			}
+			if nodes, authority := held(); nodes != 1 || !authority {
+				t.Errorf("after the refused reset: %d nodes, authority %v; want both", nodes, authority)
+			}
+			if _, err := db.ExecContext(ctx, `DROP TRIGGER refuse`); err != nil {
+				t.Fatal(err)
+			}
+			if err := c.Erase(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if nodes, authority := held(); nodes != 0 || authority {
+				t.Errorf("after the reset: %d nodes, authority %v; want neither", nodes, authority)
+			}
+		})
+	}
+}
+
 // TestNewOpensWithAnOwedRegistryScrub: a registry whose owed scrub cannot
 // be closed out — here its mark will not go — no longer fails New: the
 // controller opens sealed, the registry reports the scrub owed, and the

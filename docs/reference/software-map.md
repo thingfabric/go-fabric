@@ -133,7 +133,7 @@ flowchart TD
   L6 -->|6| L5
   L6 -->|12| L4
   L6 -->|291| L3
-  L6 -->|41| L2
+  L6 -->|42| L2
   L6 -->|22| L1
   L6 -->|100| L0
   L5 -->|33| L4
@@ -532,7 +532,7 @@ flowchart TD
 | `icd/checkin` | Package checkin is the Check-In Protocol message codec and its counter validation (Matter Core §4.22.3), the payload an intermittently connected device sends unsecured as Secure Channel opcode 0x50 and a registered client decrypts with the key it registered. |
 | `internal/attestseam` | Package attestseam carries the one-way seam through which fabrictest makes attestation material under an authority of a test's own: secure/attestation makes it public for the CSA's test authority and test signer alone. |
 | `internal/schemaddl` | Package schemaddl reads an idempotent schema script — CREATE … IF NOT EXISTS and INSERT OR IGNORE — to tell whether a database still needs it. |
-| `internal/sealseam` | Package sealseam carries the one-way seams through which the controller reaches the seal of the two stores it keeps on one database — store's and its node registry's (controller/client/sqlstore) — where one operation must span both: the factory reset drops the registry's seal mark once the registry is empty, and controller.Reseal moves both stores to a new sealer in one transaction. |
+| `internal/sealseam` | Package sealseam carries the one-way seams through which the controller reaches the seal of the two stores it keeps on one database — store's and its node registry's (controller/client/sqlstore) — where one operation must span both: the factory reset empties both, and controller.Reseal moves both to a new sealer, each in one transaction. |
 | `internal/sessionseam` | Package sessionseam carries the one-way seam into the session table of secure/operational that is not public API: the install of a session under a chosen id, which only a test fixture may ask for. |
 | `internal/storeseam` | Package storeseam opens a SQLite store that tells of its calls under way. |
 | `internal/writetx` | Package writetx runs a schema upgrade step under SQLite's write lock: a step that looks before it writes looks again there, so of two upgrades of one database the later one finds the work done. |

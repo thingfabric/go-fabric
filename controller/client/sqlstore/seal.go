@@ -18,21 +18,23 @@ import (
 )
 
 func init() {
-	sealseam.RegistryDropEmptySealMark = dropEmptySealMark
+	sealseam.RegistryEraseTx = eraseTx
 	sealseam.RegistryResealTx = func(ctx context.Context, tx *sql.Tx, old, next sealseam.Sealer) error {
 		return resealTx(ctx, tx, old, next)
 	}
 	sealseam.RegistryDropScrubOwed = dropScrubOwed
 }
 
-// dropEmptySealMark deletes the seal canary when the registry holds no
-// row of matter_client_values, matter_client_versions or
-// matter_client_entries ([sealseam.RegistryDropEmptySealMark]).
-func dropEmptySealMark(ctx context.Context, db *sql.DB) error {
-	if _, err := db.ExecContext(ctx, `DELETE FROM matter_client_metadata WHERE key = ?
-		AND NOT EXISTS (SELECT 1 FROM matter_client_values) AND NOT EXISTS (SELECT 1 FROM matter_client_versions)
-		AND NOT EXISTS (SELECT 1 FROM matter_client_entries)`, metadataKeySealCanary); err != nil {
-		return fmt.Errorf("sqlstore: drop the seal canary: %w", err)
+// eraseTx deletes every node's rows, the seal canary and the mark of an owed
+// scrub on tx ([sealseam.RegistryEraseTx]). The schema's own marks stay.
+func eraseTx(ctx context.Context, tx *sql.Tx) error {
+	for _, table := range nodeTables {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table); err != nil { //nolint:gosec // the package's constants
+			return fmt.Errorf("sqlstore: erase %s: %w", table, err)
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM matter_client_metadata WHERE key IN (?, ?)`, metadataKeySealCanary, metadataKeySealScrubOwed); err != nil {
+		return fmt.Errorf("sqlstore: erase the seal canary: %w", err)
 	}
 	return nil
 }

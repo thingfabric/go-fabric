@@ -84,6 +84,26 @@ func (s *Store) Erase(ctx context.Context) error {
 		return fmt.Errorf("store: erase: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
+	if err := eraseTx(ctx, tx); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("store: erase: %w", err)
+	}
+	if err := Scrub(ctx, s.db); err != nil {
+		return err
+	}
+	if err := dropScrubOwed(ctx, s.db); err != nil {
+		// The next start scrubs again: the same state as an unfinished scrub.
+		return fmt.Errorf("%w: %w", ErrScrubIncomplete, err)
+	}
+	return nil
+}
+
+// eraseTx is [Store.Erase]'s transaction on tx, without the commit and the
+// scrub. controller.Controller.Erase runs it beside the node registry's
+// ([sealseam.StoreEraseTx]).
+func eraseTx(ctx context.Context, tx *sql.Tx) error {
 	for _, table := range erasedTables {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table); err != nil { //nolint:gosec // table names are the package's constants
 			return fmt.Errorf("store: erase %s: %w", table, err)
@@ -100,16 +120,6 @@ func (s *Store) Erase(ctx context.Context) error {
 	}
 	if err := oweScrub(ctx, tx); err != nil {
 		return fmt.Errorf("store: erase: %w", err)
-	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("store: erase: %w", err)
-	}
-	if err := Scrub(ctx, s.db); err != nil {
-		return err
-	}
-	if err := dropScrubOwed(ctx, s.db); err != nil {
-		// The next start scrubs again: the same state as an unfinished scrub.
-		return fmt.Errorf("%w: %w", ErrScrubIncomplete, err)
 	}
 	return nil
 }

@@ -82,39 +82,38 @@ func TestSealCanaryHoldsItsOwnValue(t *testing.T) {
 	}
 }
 
-// TestDropEmptySealMark: the controller's factory reset drops the registry's
-// seal canary only once the registry holds no row; the seam carries the
-// registry's hooks.
-func TestDropEmptySealMark(t *testing.T) {
+// TestRegistrySeam: the seam carries the registry's hooks. The controller's
+// factory reset empties the registry with its seal canary, in a transaction
+// that can still be rolled back.
+func TestRegistrySeam(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	db, _ := sealedRegistry(t)
-	if err := sealseam.RegistryDropEmptySealMark(ctx, db); err != nil {
-		t.Fatal(err)
-	}
-	if _, present, _ := readCanary(ctx, db); !present {
-		t.Error("the mark of a registry that still holds a row was dropped")
-	}
-	exec(t, db, `DELETE FROM matter_client_values`)
-	if err := sealseam.RegistryDropEmptySealMark(ctx, db); err != nil {
-		t.Fatal(err)
-	}
-	if _, present, _ := readCanary(ctx, db); !present {
-		t.Error("the mark was dropped while a version row remained")
-	}
-	exec(t, db, `DELETE FROM matter_client_versions`)
-	if err := sealseam.RegistryDropEmptySealMark(ctx, db); err != nil {
-		t.Fatal(err)
-	}
-	if _, present, _ := readCanary(ctx, db); !present {
-		t.Error("the mark was dropped while an entry remained")
-	}
-	exec(t, db, `DELETE FROM matter_client_entries`)
-	if err := sealseam.RegistryDropEmptySealMark(ctx, db); err != nil {
-		t.Fatal(err)
-	}
-	if _, present, _ := readCanary(ctx, db); present {
-		t.Error("the mark of an empty registry stayed")
+	for _, commit := range []bool{false, true} {
+		tx, err := db.BeginTx(ctx, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := sealseam.RegistryEraseTx(ctx, tx); err != nil {
+			t.Fatal(err)
+		}
+		end := tx.Rollback
+		if commit {
+			end = tx.Commit
+		}
+		if err := end(); err != nil {
+			t.Fatal(err)
+		}
+		ids, err := New(db).NodeIDs(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, sealed, _ := readCanary(ctx, db); sealed == commit || (len(ids) == 0) != commit {
+			t.Errorf("committed %v: nodes %v, sealed %v", commit, ids, sealed)
+		}
+		if owed, err := New(db).ScrubOwed(ctx); err != nil || owed && commit {
+			t.Errorf("committed %v: the registry owes a scrub: %v, %v", commit, owed, err)
+		}
 	}
 
 	// The reseal hooks run sqlstore's transaction.
@@ -140,9 +139,6 @@ func TestDropEmptySealMark(t *testing.T) {
 
 	closed, _ := internalDB(t)
 	_ = closed.Close()
-	if err := dropEmptySealMark(ctx, closed); err == nil {
-		t.Error("dropEmptySealMark on a closed handle: want an error")
-	}
 	if err := dropScrubOwed(ctx, closed); err == nil {
 		t.Error("dropScrubOwed on a closed handle: want an error")
 	}

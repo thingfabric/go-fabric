@@ -234,7 +234,7 @@ registry carries its own seal canary (schema v3, the reserved
 `matter_client_metadata` row `sqlstore.seal_canary`): `sqlstore.NewSealed`
 opens it first, a marked registry refuses a clear secret value, and
 `sqlstore.New` refuses to write a secret into it. The controller's factory
-reset (`Controller.Erase`) drops it with the registry's last row. What a controller's database holds, sealed or
+reset (`Controller.Erase`) drops it with the registry's rows. What a controller's database holds, sealed or
 not:
 
 | Sealed under `Config.Sealer` | Where |
