@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"strconv"
 
 	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 	"thingfabric.dev/go-fabric/contract"
@@ -16,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/netwatch"
 	"thingfabric.dev/go-fabric/internal/sessionturn"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -130,6 +132,36 @@ func (b *Bridge) groupContext() context.Context { return b.handlerContext() }
 
 // groupLogger implements [groupHost].
 func (b *Bridge) groupLogger() *slog.Logger { return b.logger }
+
+// groupInterfaces implements [groupHost]. Nil, which says nothing about the
+// interfaces, when they cannot be listed and for a socket that is not the
+// kernel's: the host's interfaces are not that one's.
+func (b *Bridge) groupInterfaces() map[string]string {
+	b.mu.RLock()
+	l := b.listener
+	b.mu.RUnlock()
+	if l == nil || !l.KernelSocket() {
+		return nil
+	}
+	ifaces, err := net.Interfaces()
+	if err != nil {
+		return nil
+	}
+	out := make(map[string]string, len(ifaces))
+	for _, ifi := range ifaces {
+		if ifi.Flags&net.FlagUp == 0 || ifi.Flags&net.FlagMulticast == 0 {
+			continue
+		}
+		// An interface whose addresses cannot be read counts without them.
+		addrs, _ := ifi.Addrs()
+		texts := make([]string, len(addrs))
+		for i, a := range addrs {
+			texts[i] = a.String()
+		}
+		out[strconv.Itoa(ifi.Index)+" "+ifi.Name] = netwatch.Describe(ifi.HardwareAddr.String(), texts)
+	}
+	return out
+}
 
 // reconcileGroupMemberships runs the membership reconciler
 // ([groupMembership.reconcile]).

@@ -21,6 +21,7 @@ var ErrNoMulticastInterface = errors.New("udp: no interface joined the multicast
 // the host that can take one. Mirrors matter.js
 // NodeJsNetwork.getMembershipMulticastInterfaces for an IPv6 socket that is
 // not bound to one interface.
+// A nil result says that they could not be listed.
 var multicastInterfaces = func() []net.Interface {
 	ifaces, err := net.Interfaces()
 	if err != nil {
@@ -65,60 +66,70 @@ type multicastMember interface {
 // group on every up, multicast-capable interface — with [Config].Interfaces
 // on those of them — so group messages sent
 // to it on the listener's port arrive through [Listener.Serve]. A failure
-// on one interface does not stop the others; the call fails only when no
-// interface joined. Mirrors matter.js NodeJsUdpSocket.addMembership, which
-// adds the membership per interface and logs the ones that fail.
+// on one interface does not stop the others; the call fails only when the
+// socket is a member on no interface. Mirrors matter.js
+// NodeJsUdpSocket.addMembership, which adds the membership per interface and
+// logs the ones that fail. An interface that comes up later is joined by the
+// next JoinGroup of the group or by [Listener.RejoinGroups].
 func (l *Listener) JoinGroup(group net.IP) error {
-	return l.membership(group, true)
+	if err := l.checkGroup(group); err != nil {
+		return err
+	}
+	if mc, ok := l.conn.(multicastMember); ok {
+		return mc.JoinGroup(group)
+	}
+	uc, ok := l.conn.(*net.UDPConn)
+	if !ok {
+		return fmt.Errorf("%w: %v: not a kernel socket", ErrNoMulticastInterface, group)
+	}
+	return l.joins.join(ipv6.NewPacketConn(uc), l.logger(), group, l.groupInterfaces())
 }
 
 // LeaveGroup drops the membership [Listener.JoinGroup] added, on every
-// interface it can. Mirrors matter.js NodeJsUdpSocket.dropMembership.
+// interface it holds; it fails for a group the socket is no member of. Mirrors
+// matter.js NodeJsUdpSocket.dropMembership.
 func (l *Listener) LeaveGroup(group net.IP) error {
-	return l.membership(group, false)
-}
-
-func (l *Listener) membership(group net.IP, join bool) error {
-	if group.To16() == nil || group.To4() != nil || !group.IsMulticast() {
-		return fmt.Errorf("udp: %v is not an IPv6 multicast address", group)
-	}
-	if l.isClosed() {
-		return ErrListenerClosed
+	if err := l.checkGroup(group); err != nil {
+		return err
 	}
 	if mc, ok := l.conn.(multicastMember); ok {
-		if join {
-			return mc.JoinGroup(group)
-		}
 		return mc.LeaveGroup(group)
 	}
 	uc, ok := l.conn.(*net.UDPConn)
 	if !ok {
 		return fmt.Errorf("%w: %v: not a kernel socket", ErrNoMulticastInterface, group)
 	}
-	pc := ipv6.NewPacketConn(uc)
-	addr := &net.UDPAddr{IP: group}
-	var (
-		done    int
-		lastErr error
-	)
-	for _, ifi := range l.groupInterfaces() {
-		var err error
-		if join {
-			err = pc.JoinGroup(&ifi, addr)
-		} else {
-			err = pc.LeaveGroup(&ifi, addr)
-		}
-		if err != nil {
-			lastErr = err
-			continue
-		}
-		done++
+	return l.joins.leave(ipv6.NewPacketConn(uc), group)
+}
+
+// RejoinGroups brings the groups [Listener.JoinGroup] joined up to date with the
+// host's interfaces: they are joined on the ones that came up since, and the ones
+// that went are forgotten, so that one that comes back is joined anew. The owner
+// calls it when the interfaces changed; a membership holds only on the interfaces
+// it was added on. It does nothing on a socket with its own multicast model, on
+// one without any and after Close.
+func (l *Listener) RejoinGroups() {
+	uc, ok := l.conn.(*net.UDPConn)
+	if !ok || l.isClosed() {
+		return
 	}
-	if done == 0 {
-		if lastErr == nil {
-			return ErrNoMulticastInterface
-		}
-		return fmt.Errorf("%w: %v: %w", ErrNoMulticastInterface, group, lastErr)
+	ifaces := multicastInterfaces()
+	if ifaces == nil {
+		return // not listed is not gone
+	}
+	if l.interfaces != nil {
+		ifaces = netiface.Select(*l.interfaces, ifaces)
+	}
+	l.joins.rejoin(ipv6.NewPacketConn(uc), l.logger(), ifaces)
+}
+
+// checkGroup refuses what is no IPv6 multicast address, and a closed listener.
+func (l *Listener) checkGroup(group net.IP) error {
+	if group.To16() == nil || group.To4() != nil || !group.IsMulticast() {
+		return fmt.Errorf("udp: %v is not an IPv6 multicast address", group)
+	}
+	if l.isClosed() {
+		return ErrListenerClosed
 	}
 	return nil
 }

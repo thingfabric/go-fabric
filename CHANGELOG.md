@@ -70,6 +70,7 @@ pseudo-version of `main`.
 - A Switch server built from a host's measurement source is kept across reassemblies, as the other servers with a state of their own are: a press, a long press and a multi-press under way go on when another device is added or removed.
 - **Breaking:** `bridge`: `Status` has the method `NetworkErr`. A host that hands `StartHealthProbe` a status of its own returns nil there, or what keeps controllers from reaching it.
 - `bridge`: `Config.OpenListener` and `node`: `Network.OpenListener` are called again when the socket they opened failed for good. An opener that cannot open a second one returns an error; the node stays unhealthy then, as it is.
+- `transport/udp`: `Listener.JoinGroup` of a group the socket is a member of joins it on the interfaces that came up since, and `Listener.RejoinGroups` does so for every group.
 - `cluster/core`: `ScenesManagement.State` returns the scene table a server was built over.
 
 ### Fixed
@@ -77,6 +78,7 @@ pseudo-version of `main`.
 - A value that changed while a device was added, removed or replaced could reach no subscriber: the node listened to none of its devices for a moment, took the new value for the known one afterwards, and left the cluster's DataVersion where it was. Every change of a reportable attribute is reported now, with one advance of the DataVersion, and a cumulative energy read in that moment makes its CumulativeEnergyMeasured event.
 - A button pressed while the device set changed could be reported twice. One press is one sequence of events.
 - A node whose operational UDP socket failed for good stayed deaf until a restart while `Node.Health` said that it was healthy. The socket is opened again on its port, after one second and then after pauses that double up to a minute, and the node is unhealthy meanwhile (`bridge.Bridge.NetworkErr`, `bridge.ErrUDPReceiveStopped`). A DNS-SD advertiser that gave up makes the node unhealthy too.
+- A node received group messages only on the network interfaces that were up when the group was joined: one that came up later, or went and came back, stayed deaf to every group until a restart. The interfaces are compared every 60 seconds while a group has members, and the groups are joined on the new ones.
 
 ## [0.52.0] — 2026-12-31
 

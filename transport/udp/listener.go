@@ -151,6 +151,9 @@ type Listener struct {
 	// socket: per platform, the state the choice of the egress interface
 	// needs on this socket (multicast_send_*.go).
 	mcast multicastSender
+	// joins are the multicast memberships of the kernel socket. A pointer, so
+	// the Listener stays comparable.
+	joins *groupJoins
 
 	// mu guards closed, set by the first [Listener.Close].
 	mu     sync.Mutex
@@ -212,7 +215,7 @@ func New(cfg Config) (*Listener, error) {
 // closes it. Its diagnostics go to slog.Default(). A conn that
 // implements [Handled] hears of every datagram's end.
 func NewFromConn(conn PacketConn) *Listener {
-	l := &Listener{conn: conn, sem: make(chan struct{}, maxConcurrentDispatch)}
+	l := &Listener{conn: conn, sem: make(chan struct{}, maxConcurrentDispatch), joins: &groupJoins{}}
 	if h, ok := conn.(Handled); ok {
 		l.handled = h
 	}
