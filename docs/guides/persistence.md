@@ -279,7 +279,7 @@ with its value, in the same transaction, when the value is deleted.
 | `nonvolatile.<key>.<cluster>.<attribute>`, `nonvolatile.@<endpoint>.<cluster>.<attribute>` | the facade | the value a nonvolatile attribute the module holds was last changed to, the cluster and attribute id in hex: every attribute whose generated definition carries the N quality, writable or not, not fabric-scoped and neither kept under a key of its own above nor stated at every start by the configuration or the topology (FixedLabel, PowerSource's Order, PowerTopology, …: `keptElsewhere` in `node/nonvolatile.go`), of a server the module holds — the root's own, not one the host mounts there (`Config.RootServers`) (ActiveLocale, HourFormat, ActiveCalendarType, TemperatureUnit, NetworkCommissioning's InterfaceEnabled, …) and, on a bridged endpoint, one its `device.Device` built itself where no declared host port takes the attribute (`Device.HoldsAttribute`: OnOff, CurrentLevel and the colour, their StartUp attributes, WindowCovering's Mode and positions, the Thermostat's limits, the camera's allocated streams, stream priorities and push transports, the Chime's selection, …). The value is the TLV of the value, hex. Every change is stored, whatever made it. A controller's write is stored before the server takes it: a refused store write answers FAILURE and the value is not in effect, a write the server refuses puts the stored value back, and the value the server holds after it applied the write (WindowCovering's Mode without CalibrationMode under MaintenanceMode, a companion setpoint the write moved) replaces it, so a restart serves what was served. Any other change — a command (SetpointRaiseLower), the host's `Set`, a companion the server moves — is stored after the server committed it, from the server's change notification; a store that refuses it is logged and the value is written again at the next change of the attribute, while the node runs, and when it stops. A crash between such a commit and its store write leaves the value stored before the change, which the restart serves. Only writes of the same attribute wait for one another (a host's `OnWrite` veto included). It is restored before the endpoint is served and overrides the declaration's `Initial`, once per server: a `Device` the host removes and adds again keeps what it holds and its stored values; one the host forgets (`Aggregator.Forget`) is let go, its later changes are not stored, and every value stored under its key and its parts' keys is erased, so a device added under the key afterwards starts from its declaration's `Initial`. A controller's write that reaches a server no longer in its key's place — a `Device` the host replaced or forgot, answering on the topology the write was resolved on — is not stored. A server restores through its `specserver.Restorer` where it has one: the camera's allocated streams come back with their reference counts at 0, and a light's StartUp rule is applied to the restored values where its construction applies it. Under the Aggregator a restored StartUp attribute is read back, not applied. A value a host port holds (a state source's) is the port's: its restore is refused and logged at Debug |
 | `nonvolatile.<key>.<cluster>.timed` | the facade | how long a command gave the state the device is in: the time of the running relock of a lock (UnlockWithTimeout, or AutoRelockTime at the unlock) and the OnTime of a running OnWithTimedOff, as a Go duration (`30s`); empty when none runs. The whole time, not what is left of it. Any server of a bridged endpoint with a stable key that keeps a `contract.KeptTimed`, a host's own too ([Timed states](#timed-states)) |
 | `nonvolatile.<key>.<cluster>.lockout` | the facade | the whole duration of a lock's running lockout after wrong codes, as a Go duration; written when the lockout begins and emptied when it ends, empty when none runs. Any server of a bridged endpoint with a stable key that keeps a `contract.KeptLockout` ([Lockout of a lock](#lockout-of-a-lock)) |
-| `nonvolatile.<key>.<cluster>.session` | the facade | what commands agreed on with the device, as JSON the server reads back: for EnergyEvse the instant and the currents of each direction, for DeviceEnergyManagement that a pause or an adjustment runs, and the user's opt-out; empty when there is nothing. Any server of a bridged endpoint with a stable key that keeps a `contract.KeptSession` ([Sessions of the energy servers](#sessions-of-the-energy-servers)) |
+| `nonvolatile.<key>.<cluster>.session` | the facade | what commands agreed on with the device, as JSON the server reads back: for EnergyEvse the instant and the currents of each direction and the charging targets, for DeviceEnergyManagement that a pause or an adjustment runs, and the user's opt-out; empty when there is nothing. Any server of a bridged endpoint with a stable key that keeps a `contract.KeptSession` ([Sessions of the energy servers](#sessions-of-the-energy-servers)) |
 | `gendiag.reboot_count` | the facade | RebootCount: 0 on a database's first boot, then one more per boot; a count the store refuses is saved later in the run |
 | `gendiag.operational_ms` | the facade | accumulated operational time (`gendiag.operational_hours` is read once as its legacy form) |
 | `ota_requestor.state` | `store` | the OTA requestor's state |
@@ -448,8 +448,8 @@ back unlocked, or on, that time runs, also when somebody left it so on
 purpose. `Aggregator.Forget` drops it. `store.Restore` drops all of them, as
 the devices are no longer in the state of the snapshot's moment. An endpoint
 without a stable key keeps none over a restart: nothing says that the next
-one under its number is the same device. While the process runs it hands its
-time on by its number, to another endpoint without a key.
+one under its number is the same device. Nor does it hand its time on to a server
+in its place while the process runs, which could be another device's.
 
 A host tells the module the state it finds at a start: `lock.StateSource`
 with a change notifier (`contract.ChangeNotifier`) or `SetLockState` for a
@@ -485,7 +485,10 @@ The store is written when a lockout begins, before the command is answered,
 and when it ends, never for a single attempt. A store that refuses the write
 does not end the lockout; the node writes it with the next change, or when it
 stops. `Aggregator.Forget` and a factory reset drop it, and the count.
-A restored snapshot made during a lockout has it run once more. What the host
+A restored snapshot made during a lockout has it run once more. An endpoint
+without a stable key stores none, but while the process runs its number finds the
+lockout again: held against the wrong lock it refuses commands for at most 255
+seconds, and lost it would give a guesser new attempts. What the host
 reports of the lock, a key or a keypad of its own among it, is not concerned.
 
 A host's own cluster server takes part by implementing
@@ -500,8 +503,13 @@ duration, and the server of a charger takes it up as it was given:
 
 - **The process starts again.** A direction whose instant is ahead, or that
   has none, is enabled again with its currents; one whose instant has passed
-  is disabled. SupplyState follows from that, and the host is told
-  (`energy.EvseStateChanged`). A node that has no time yet lets a charge go on
+  is disabled. SupplyState follows from that. The host is told once the server
+  is served (`energy.EvseStateChanged`), of Disabled too, since its charger may
+  have gone on while the process was away: it sets the charger from
+  `SupplyState()`. Without a stored record, at the first start of a charger or
+  of a database from an earlier release, it is told nothing. SupplyState is
+  Disabled then, and a charge that runs is not stopped on a guess; a host that
+  wants it stopped does so itself. A node that has no time yet lets a charge go on
   and checks the instant as soon as it has one. A discharge that has an
   instant waits for the time: until then it does not run, so a vehicle is not
   drained past the end its owner set.
@@ -511,8 +519,23 @@ duration, and the server of a charger takes it up as it was given:
   The supply is disabled and the host is told.
 
 A fault and a running charge are not stored: the host reports the state of
-its hardware after a start. Targets set with SetTargets are not stored either;
-a host that wants them over a restart states them again.
+its hardware after a start.
+
+The targets of SetTargets are the user's plan and are stored with what was
+allowed. They stay over a restart and a replacement, and also when the device is
+taken out of the topology; ClearTargets, `Aggregator.Forget` and a factory reset
+remove them. The host is told (`energy.EvseChargingPreferencesChanged`) and reads
+them from `Targets()`. Stored targets the server would not accept in a command are
+left out with a log line.
+
+A store that refuses the write fails none of these commands: the server acts on
+the command, which answers success, and the node writes the record with the next
+one the store takes. What a process that ends before that leaves is in
+[Limits](limits.md#timed-states).
+
+A restored snapshot brings no session of its moment back. `store.Restore` keeps
+those of the database it replaces, since the devices are where the commands since
+the snapshot left them; only when that one cannot be read do the snapshot's count.
 
 A pause or an adjustment DeviceEnergyManagement runs for an energy manager is
 a duration, but it does not run anew: it could last longer than the appliance
@@ -528,10 +551,12 @@ allows, and the manager's subscription is gone.
   the time it has left, with its state and cause. What the new server does not
   support ends with the cause Offline.
 - **The device is taken out of the topology**, forgotten, or the node reset.
-  The session ends with the cause Offline.
+  The session ends with the cause Offline. One the host refuses to end stays
+  stored, and the host is asked again when the device returns and at the next
+  start; after `Aggregator.Forget` or a factory reset it is not.
 
-The user's opt-out (`OptOutState`) is kept over a restart and a replacement,
-unless the host states one of its own.
+The user's opt-out (`OptOutState`) is kept over a restart, a replacement and a
+removal, unless the host states one of its own.
 
 *Source: `cluster/energy/evse_kept.go`, `cluster/energy/devicemanagement_kept.go`, `bridge/kept_state.go`, `node/kept_state.go`.*
 
@@ -821,6 +846,9 @@ What `Restore` guarantees:
   have a lock of their own and are not noticed.
 - **No timed state comes back.** The time a command of the snapshot's moment
   gave a lock or a light is dropped ([Timed states](#timed-states)).
+- **No session comes back.** What commands allowed a charger or asked of an
+  appliance stays as the former store has it, when that one can still be read
+  ([Sessions of the energy servers](#sessions-of-the-energy-servers)).
 - **The snapshot stays.** It is copied, not moved; delete it afterwards when
   it is no backup, as it holds the keys.
 - **All or nothing.** Until the checked copy is on the disk the former store

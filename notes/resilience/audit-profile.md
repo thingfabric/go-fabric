@@ -41,7 +41,7 @@ answers the question.
 | Settings: labels, scenes, bindings, nonvolatile attributes, UniqueID, ConfigurationVersions, Wi-Fi networks | `matter_settings` | a controller's write before it is answered, any other change after the server took it | no, UniqueID partly (derived again from the configuration) | as the first row | `store/settings.go`, `node/persist.go`, `node/nonvolatile.go` |
 | The duration of a running relock or timed on | `matter_settings`, `nonvolatile.….timed` | after the command, and emptied when the state ends; the time left is not kept | no; without it a lock stays unlocked and a device on | as the first row | `node/kept_state.go`, `cluster/lock/timed.go`, `cluster/onoff/timed.go` |
 | The duration of a lock's running lockout after wrong codes | `matter_settings`, `nonvolatile.….lockout` | when it begins, before the command is answered, and emptied when it ends; the count is not kept | no | as the first row | `node/kept_state.go`, `cluster/lock/attempts.go` |
-| What EnableCharging and EnableDischarging allowed: instant and currents of each direction | `matter_settings`, `nonvolatile.….session` | after the command; emptied when the device leaves the topology | no; without it a charger is disabled until the next command | as the first row | `node/kept_state.go`, `cluster/energy/evse_kept.go` |
+| What EnableCharging and EnableDischarging allowed, instant and currents of each direction, and the charging targets | `matter_settings`, `nonvolatile.….session` | after the command; emptied when the device leaves the topology, but for the targets | no; without it a charger is disabled until the next command and has no targets | as the first row | `node/kept_state.go`, `cluster/energy/evse_kept.go` |
 | That a pause or an adjustment of an appliance runs, and the user's opt-out | `matter_settings`, `nonvolatile.….session` | after the command, and changed when the session ends | no; without it an appliance stays paused, and an opt-out is the host's to state again | as the first row | `node/kept_state.go`, `cluster/energy/devicemanagement_kept.go` |
 | Forgets that are not finished | setting `aggregator.forget_pending` | before the erase | no | as above | `node/reserve.go` |
 | Door lock records, presets, suggestions | tables and settings per endpoint key | with the command | no | as above | `store/doorlock.go`, `store/thermostat_presets.go`, `store/thermostat_suggestions.go` |
@@ -175,7 +175,7 @@ entries count as well.
 | A lock that leaves the topology keeps its lockout; one that ended while it was away runs once more after a restart in between | persistence, "Lockout of a lock" |
 | After a start without a time a charge goes on past its instant and a discharge waits | BD-chip-EVSE-EnableOutlivesTheServer; limits, "Timed states" |
 | After a start a pause or an adjustment ends with the cause Offline; its end event is left out when duration or energy is not known | BD-chip-DEM-SessionEndsWithItsServer; persistence, "Sessions of the energy servers" |
-| The charging targets of an EnergyEvse are not stored | persistence, "Sessions of the energy servers" |
+| A process that ends before the store took what a command allowed or ended on a charger starts with the record before | limits, "Timed states" |
 | A process that ends before the store took the duration of a timed state starts without it | persistence, "Timed states" |
 | A relock does not look at the door's position | limits, "Timed states" |
 | The store's lock is the kernel's and is shared within one process | BD-Matter-StoreInstanceLock |

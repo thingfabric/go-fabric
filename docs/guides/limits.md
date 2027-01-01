@@ -118,6 +118,12 @@ waiting until a controller sends the command again. A charge goes on without
 a time, and past its instant for as long as the node has none
 ([Sessions of the energy servers](persistence.md#sessions-of-the-energy-servers)).
 
+What a command allowed a charger is stored after the server took it, and a store
+that refuses the write does not fail the command. If the process then ends before
+the store takes a write again, the next start goes by the record before: a supply
+that an acknowledged Disable ended is enabled again, until its instant or the next
+command.
+
 ## Transport and reliability
 
 | Limit | Value | Reference | At the limit | Host sets |
