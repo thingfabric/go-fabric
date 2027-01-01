@@ -463,8 +463,9 @@ The schemas are independent and can be applied in either order.
 
 The module writes a consistent copy of a running store
 (`node.Node.SnapshotStore`, `controller.Controller.SnapshotStore`,
-`store.Snapshot`, [below](#hot-backup-of-a-running-node)); it ships no
-backup tool around it. What a backup has to respect:
+`store.Snapshot`, [below](#hot-backup-of-a-running-node)) and puts one back
+(`store.Restore`, [below](#restoring-a-snapshot)); it ships no backup tool
+around the two. What a backup has to respect:
 
 - **The file holds private keys.** The node's operational keys — unless
   a host's operational keystore (`node.Config.OperationalKeystore`) keeps
@@ -575,11 +576,13 @@ exists only while a backup runs:
 4. **Adopt the snapshot at start, only after a restore.** The one state in
    which a snapshot lies in the directory without a live store is a
    restored backup. At start, before `node.New`, a host that finds that
-   state renames the snapshot to the store's path, and the node starts on
-   it with the fabrics, keys and endpoint numbers of the moment of the
-   snapshot. A live store that is there wins, and a snapshot beside it is
-   a leftover (a post-backup hook that did not run): delete it, do not
-   adopt it. There is no restore call: the snapshot is a store.
+   state calls `store.Restore(ctx, snapshot, path)` and then deletes the
+   snapshot, and the node starts on the store with the fabrics, keys and
+   endpoint numbers of the moment of the snapshot. Do not rename the
+   snapshot instead: a `-wal` or `-journal` that is still there would
+   damage it ([below](#restoring-a-snapshot)). A live store that is there
+   wins, and a snapshot beside it is a leftover (a post-backup hook that
+   did not run): delete it, do not adopt it.
 
 Adoption is also why the post-backup deletion matters: whoever removes
 only the live store files — by hand, to reset the node — and leaves a
@@ -592,4 +595,43 @@ restore empties the directory first — is the supervisor's, and is to be
 verified with it by the host; this guide states nothing about it.
 
 *Source: `store/snapshot.go` (`Snapshot`, `ErrSnapshotTarget`), `node/snapshot.go` (`Node.SnapshotStore`, `ErrSnapshotUnsupported`), `controller/snapshot.go` (`Controller.SnapshotStore`), `store/snapshot_test.go`, `node/snapshot_test.go`.*
+
+### Restoring a snapshot
+
+`store.Restore(ctx, snapshot, path)` puts a copy of a snapshot in the place
+of a store's file, for a node and for a controller. Call it while the role is
+stopped and its handle closed, as the user the daemon runs as: the restored
+file belongs to the user that restores it, mode `0600`.
+
+Do not copy or rename the file into place by hand. A process that was killed
+leaves the database's log or journal behind (`node.db-wal`,
+`node.db-journal`), and a power cut does too. SQLite does not see that it
+belongs to another file: it plays it into the restored one at the next open,
+and the store is damaged or mixes two moments. Who has to do it by hand
+removes `<file>-wal`, `<file>-shm` and `<file>-journal` first and keeps a
+second copy of the backup.
+
+What `Restore` guarantees:
+
+- **The former companions go** before the restored file takes its place.
+- **Checked first.** It copies the snapshot and runs SQLite's integrity check
+  on the copy before it touches the former store. A file that is damaged,
+  empty, no database, or has a `-wal` or `-journal` of its own beside it is
+  `store.ErrSnapshotUnsound`; one a newer release wrote is
+  `store.ErrSchemaNewer`. The former store is then as it was.
+- **Never into a running store.** It takes the store's instance lock: a
+  store that is open, in this process or another, is `store.ErrLocked`.
+- **The snapshot stays.** It is copied, not moved; delete it afterwards when
+  it is no backup, as it holds the keys.
+- **All or nothing.** Until the checked copy is on the disk the former store
+  is untouched. From then on the restore is decided: the copy waits beside
+  the store as `<file>.restore-pending`, and whatever ends the process, the
+  next `store.OpenSQLite` of the file (`node.StorePath`,
+  `controller.OpenDB`) finishes the restore before it opens it. A host that
+  opens its file with a driver of its own calls `Restore` again after a crash.
+
+Afterwards the rules of a [backup](#backup) hold: one running copy, and new
+group key sets.
+
+*Source: `store/restore.go` (`Restore`, `ErrSnapshotUnsound`), `store/lock.go` (`acquireLock`), `store/restore_internal_test.go`.*
 

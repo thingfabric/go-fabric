@@ -1554,7 +1554,7 @@ The database file is damaged or is not a database.
 - Reported in: [`startup`](#kind-startup) (diagnosis)
 - Responsibility: `environment`
 - Steps, in the order to try them:
-    1. Restore the database from a snapshot; without one the fabrics are lost and every ecosystem must pair the device again. (`restore-snapshot`)
+    1. Restore the database from a snapshot (store.Restore); by hand, first delete the database's -wal, -shm and -journal files, which would damage the copy. Without a snapshot the fabrics are lost and every ecosystem must pair the device again. (`restore-snapshot`)
 
 ### `store-foreign-keys-off` {#store-foreign-keys-off}
 

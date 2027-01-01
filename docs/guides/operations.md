@@ -453,7 +453,7 @@ Two lesser steps reach part of it:
   the rest: the endpoint numbers, labels, the UniqueID. The node stays the
   same node, with nobody paired.
 - **Removing the file** — stopping the node and deleting the store file
-  (and its `-journal`) starts the next boot from nothing: no fabric, and
+  (and its `-journal`, `-wal` and `-shm`) starts the next boot from nothing: no fabric, and
   new endpoint numbers for the bridged devices. The UniqueID is derived
   again from the vendor, product, NodeLabel and serial number, so it comes
   back the same unless one of them changed. Controllers that were paired
@@ -483,8 +483,11 @@ A new go-fabric release can move three things a running daemon notices:
   release writes its schema version into the store at the first boot, and
   an older release then refuses the file (`store.ErrSchemaNewer`) without
   writing to it. v0.46.0 moves it from 12 to 13. To go
-  back, stop the daemon, restore the copy and start the older release; what
-  was commissioned since the copy was taken is not in it.
+  back, stop the daemon, restore the copy with `store.Restore` and start the
+  older release; what was commissioned since the copy was taken is not in
+  it. Whoever puts the copy there by hand first removes the store's `-wal`,
+  `-shm` and `-journal` files: left beside the copy they damage it
+  ([restoring a snapshot](persistence.md#restoring-a-snapshot)).
 - **The API.** [`CHANGELOG.md`](https://github.com/thingfabric/go-fabric/blob/main/CHANGELOG.md)
   is the single place a break is announced: every `**Break:**` line names
   what moved and its replacement, and the

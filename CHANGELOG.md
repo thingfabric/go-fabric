@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+### Added
+
+- `store.Restore` puts a snapshot (`store.Snapshot`, `Node.SnapshotStore`, `Controller.SnapshotStore`) in the place of a node's or a controller's database. It removes the `-wal`, `-shm` and `-journal` files of the former database, which a killed process leaves and which damage a file put beside them by hand, checks the copy before it touches the former store (`store.ErrSnapshotUnsound`), refuses a database that is open (`store.ErrLocked`), and is all or nothing across a crash: the next `store.OpenSQLite` finishes a restore that was decided. The snapshot stays where it is. A host that renamed its snapshot into place calls `Restore` instead (`docs/guides/persistence.md`, "Restoring a snapshot").
+
 ### Changed
 
 - `store.OpenSQLite`, and with it `node.StorePath` and `controller.OpenDB`, opens the database with `synchronous(EXTRA)`: a write a peer was told had succeeded survives a power cut right after it. With SQLite's default the last transaction of a node's database, a pairing for one, could be undone by the next start. A commit now syncs the directory too. A host that opens its own handle puts `_pragma=synchronous(EXTRA)` into its DSN (`docs/guides/persistence.md`, "Opening the database").

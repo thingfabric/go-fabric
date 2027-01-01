@@ -18,9 +18,9 @@ import (
 // rows), a database sealed with [Config].Sealer stays sealed in the copy
 // and opens only with the same sealer, and the file appears at path
 // atomically, replacing one that is there. A controller built on the
-// copy — renamed into place before [New] — has the fabric and the nodes
-// of the moment of the snapshot; [Controller.Erase] erases the database,
-// not a copy of it. That no writer fails needs a busy timeout on every
+// copy — store.Restore puts it in the database's place before [New] — has
+// the fabric and the nodes of the moment of the snapshot;
+// [Controller.Erase] erases the database, not a copy of it. That no writer fails needs a busy timeout on every
 // connection of [Config].DB ([OpenDB] sets it) and a pool with a
 // connection beside the snapshot's. A path that names the database's own
 // file or one of its companions is store.ErrSnapshotTarget; an error from

@@ -198,7 +198,7 @@ func TestOpenSQLiteSyncsTheJournalsDirectory(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				defer func() { _ = conn.Close() }()
+				t.Cleanup(func() { _ = conn.Close() })
 				var got int
 				if err := conn.QueryRowContext(t.Context(), "PRAGMA synchronous").Scan(&got); err != nil {
 					t.Fatal(err)

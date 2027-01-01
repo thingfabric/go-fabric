@@ -28,8 +28,8 @@ var ErrSnapshotUnsupported = errors.New("node: the store is not one SQLite datab
 // instead of failing, the copy is compacted (no bytes of deleted rows),
 // a sealed store's copy stays sealed and opens only with the same
 // [Sealer], and the file appears at path atomically, replacing one that
-// is there. A node started on the copy — renamed into place before
-// [New] — has the fabrics, keys and endpoint numbers of the moment of
+// is there. A node started on the copy — store.Restore puts it in the
+// store's place before [New] — has the fabrics, keys and endpoint numbers of the moment of
 // the snapshot. The copy is the host's from then on: [Node.FactoryReset]
 // erases the store, not a snapshot of it.
 //

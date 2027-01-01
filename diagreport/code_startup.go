@@ -56,7 +56,7 @@ const (
 var (
 	hintSecondInstance  = StepHint{"second-instance", "Stop the other process that has the database open (a second instance of this software, a backup, an sqlite3 shell), then start again."}
 	hintNewerRelease    = StepHint{"newer-release", "This database was written by a newer release: run that release again, or restore the snapshot taken before the update. Do not delete the database."}
-	hintRestoreSnapshot = StepHint{"restore-snapshot", "Restore the database from a snapshot; without one the fabrics are lost and every ecosystem must pair the device again."}
+	hintRestoreSnapshot = StepHint{"restore-snapshot", "Restore the database from a snapshot (store.Restore); by hand, first delete the database's -wal, -shm and -journal files, which would damage the copy. Without a snapshot the fabrics are lost and every ecosystem must pair the device again."}
 	hintForeignKeys     = StepHint{"foreign-keys", "Open the database handle with foreign_keys(1) on every connection (store.OpenSQLite does)."}
 	hintSealKey         = StepHint{"seal-key", "Supply the key the database was sealed with; without it the credentials in it cannot be read."}
 	hintStorePath       = StepHint{"store-path", "Check the database path: that the directory exists, is writable by this process, and that the disk is neither full nor read-only."}
