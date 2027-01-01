@@ -97,7 +97,7 @@ another goroutine, so a central that connects between `RegisterService` and
 the radio is `ble/bluez`, a nested module a host without BLE never pulls:
 
 ```go
-radio, err := bluez.NewPeripheral(ctx, bluez.PeripheralOptions{Adapter: "hci0"}) // "" is hci0
+radio, err := bluez.NewPeripheral(ctx, bluez.Options{Adapter: "hci0"}) // "" is hci0
 if err != nil {
 	return err // an *bluez.Error names the D-Bus error
 }
@@ -127,6 +127,11 @@ does not hold the one place.
 `ble/bluez` speaks BlueZ's D-Bus API and shares the adapter with
 bluetoothd. It needs the system-bus rights its central needs
 ([README](../../ble/bluez/README.md), "Rights") and an adapter that is powered on.
+The radio survives a restart of bluetoothd and of the system bus: the service
+and the advertisement are back once the adapter is. At the start the adapter
+has to be there; a host that starts together with bluetoothd sets
+`bluez.Options.AwaitRadio`, and the node is on the radio when the adapter
+appears.
 The reference daemon has no BLE flag: `examples/ble-wifi-light` is the
 example node with BLE and Wi-Fi.
 

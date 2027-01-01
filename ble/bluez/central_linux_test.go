@@ -27,7 +27,7 @@ import (
 
 func startCentral(t *testing.T, b *fakeBus) *central {
 	t.Helper()
-	c, err := newCentral(t.Context(), b, testAdapter)
+	c, err := newCentral(t.Context(), b, testAdapter, centralConfig{})
 	if err != nil {
 		t.Fatalf("newCentral: %v", err)
 	}
@@ -71,7 +71,7 @@ func (a *ads) wait(t *testing.T, n int) []string {
 
 func TestNewCentralNeedsTheAdapter(t *testing.T) {
 	b := newFakeBus()
-	if _, err := newCentral(t.Context(), b, "/org/bluez/hci7"); !errors.Is(err, ErrNoAdapter) {
+	if _, err := newCentral(t.Context(), b, "/org/bluez/hci7", centralConfig{}); !errors.Is(err, ErrNoAdapter) {
 		t.Fatalf("err %v, want ErrNoAdapter", err)
 	}
 }
@@ -84,7 +84,7 @@ func TestNewCentralIsBounded(t *testing.T) {
 	b.failWith(methodGetManaged, errHang)
 	done := make(chan error, 1)
 	go func() {
-		_, err := newCentral(t.Context(), b, testAdapter)
+		_, err := newCentral(t.Context(), b, testAdapter, centralConfig{})
 		done <- err
 	}()
 	ctx, cancel := context.WithTimeout(t.Context(), 2*objectsTimeout)
@@ -102,7 +102,7 @@ func TestNewCentralIsBounded(t *testing.T) {
 func TestDBusFailuresNameTheDBusError(t *testing.T) {
 	b := newFakeBus()
 	b.failWith(methodGetManaged, dbus.Error{Name: "org.freedesktop.DBus.Error.AccessDenied", Body: []any{"Rejected send message"}})
-	_, err := newCentral(t.Context(), b, testAdapter)
+	_, err := newCentral(t.Context(), b, testAdapter, centralConfig{})
 	var e *Error
 	if !errors.As(err, &e) || e.Name != "org.freedesktop.DBus.Error.AccessDenied" || !strings.Contains(err.Error(), "AccessDenied") || !strings.Contains(err.Error(), "Rejected send message") {
 		t.Fatalf("err %v", err)
@@ -618,7 +618,7 @@ func TestDevicePathAndAddress(t *testing.T) {
 // signal loop (ADR 0026 principle 5): Close returns after the loop did, a second
 // Close too.
 func TestCloseWaitsForTheSignalLoop(t *testing.T) {
-	c, err := newCentral(t.Context(), newFakeBus(), testAdapter)
+	c, err := newCentral(t.Context(), newFakeBus(), testAdapter, centralConfig{})
 	if err != nil {
 		t.Fatal(err)
 	}

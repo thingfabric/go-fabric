@@ -11,6 +11,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -55,8 +57,10 @@ const defaultLEATTMTU = 23
 // (NobleBleClient.ts:189-195).
 const matterServiceDataLength = 8
 
-// NewCentral is the [Central] on the BlueZ adapter (hci0 when empty) over
-// the system bus. ctx is checked before and after the connect to the
+// NewCentral is the [Central] on the BlueZ adapter o.Adapter (hci0 when
+// empty) over the system bus. It outlives the adapter, bluetoothd and the
+// system bus: each of them going ends the open connections, and a scan that
+// was running runs again once the adapter is back. ctx is checked before and after the connect to the
 // system bus, which it does not interrupt, and bounds the signal
 // subscriptions and the read of BlueZ's objects (which objectsTimeout
 // bounds as well); it does not bound the central, which lives until its
@@ -65,21 +69,36 @@ const matterServiceDataLength = 8
 // user (src/bluetooth.conf, policy context "default", at 5.88), a
 // distribution can narrow it. Where it refuses the caller the first call fails
 // with org.freedesktop.DBus.Error.AccessDenied.
-func NewCentral(ctx context.Context, adapter string) (*Central, error) {
-	if adapter == "" {
-		adapter = DefaultAdapter
-	}
-	path := adapterPath(adapter)
-	b, err := dialSystemBus(ctx, path)
+func NewCentral(ctx context.Context, o Options) (*Central, error) {
+	path, log := o.resolve()
+	b, err := openBus(ctx, busConfig{dial: dialer(path), adapter: path, log: log, await: o.AwaitRadio})
 	if err != nil {
 		return nil, err
 	}
-	c, err := newCentral(ctx, b, path)
+	c, err := newCentral(ctx, b, path, centralConfig{log: log, await: o.AwaitRadio})
 	if err != nil {
 		_ = b.Close()
 		return nil, err
 	}
 	return &Central{c}, nil
+}
+
+// resolve is o's adapter path and logger with the defaults applied.
+func (o Options) resolve() (dbus.ObjectPath, *slog.Logger) {
+	if o.Adapter == "" {
+		o.Adapter = DefaultAdapter
+	}
+	if o.Logger == nil {
+		o.Logger = slog.Default()
+	}
+	return adapterPath(o.Adapter), o.Logger
+}
+
+// centralConfig is what newCentral takes beside the bus: the logger, and
+// whether the adapter may be absent.
+type centralConfig struct {
+	log   *slog.Logger
+	await bool
 }
 
 func adapterPath(adapter string) dbus.ObjectPath { return dbus.ObjectPath("/org/bluez/" + adapter) }
@@ -98,6 +117,10 @@ type central struct {
 	// so no subscriber runs after Close. Only the loop adds, so every Go
 	// happens before Close's Wait.
 	work sync.WaitGroup
+	log  *slog.Logger
+	// scanMu orders the calls that change the discovery: StartScanning,
+	// StopScanning and resumeScan. Taken before mu.
+	scanMu ctxMutex
 
 	// mu guards the fields below.
 	mu         sync.Mutex
@@ -112,6 +135,11 @@ type central struct {
 	connecting map[dbus.ObjectPath]struct{}
 	notifying  map[dbus.ObjectPath]*connection // C2 path → its connection
 	watchers   map[dbus.ObjectPath]map[chan struct{}]struct{}
+	// resuming is set while a goroutine starts the discovery again
+	// (resumeScan); resumeGen counts the reasons to, so one that comes
+	// during a start is not lost.
+	resuming  bool
+	resumeGen uint64
 }
 
 var (
@@ -120,12 +148,16 @@ var (
 	_ ble.MTUExchange = (*connection)(nil)
 )
 
-// newCentral is the central over b: the adapter must exist; the devices
+// newCentral is the central over b: the adapter must exist, unless
+// cfg.await lets it come later; the devices
 // BlueZ already knows give their addresses. ctx bounds the read of
 // BlueZ's objects beside objectsTimeout.
-func newCentral(ctx context.Context, b bus, adapter dbus.ObjectPath) (*central, error) {
+func newCentral(ctx context.Context, b bus, adapter dbus.ObjectPath, cfg centralConfig) (*central, error) {
+	if cfg.log == nil {
+		cfg.log = slog.Default()
+	}
 	c := &central{
-		bus: b, adapter: adapter, done: make(chan struct{}), dispatched: make(chan struct{}),
+		bus: b, adapter: adapter, log: cfg.log, scanMu: newCtxMutex(), done: make(chan struct{}), dispatched: make(chan struct{}),
 		discovered: map[string][]byte{}, addresses: map[dbus.ObjectPath]string{}, devices: map[string]dbus.ObjectPath{},
 		conns: map[dbus.ObjectPath]*connection{}, connecting: map[dbus.ObjectPath]struct{}{}, notifying: map[dbus.ObjectPath]*connection{},
 		watchers: map[dbus.ObjectPath]map[chan struct{}]struct{}{},
@@ -133,11 +165,11 @@ func newCentral(ctx context.Context, b bus, adapter dbus.ObjectPath) (*central, 
 	ctx, cancel := context.WithTimeout(ctx, objectsTimeout)
 	defer cancel()
 	objs, err := getManagedObjects(ctx, b)
-	if err != nil {
-		return nil, err
+	if err == nil {
+		err = adapterIn(objs, adapter)
 	}
-	if _, ok := objs[adapter][ifaceAdapter]; !ok {
-		return nil, fmt.Errorf("%w: %s", ErrNoAdapter, adapter)
+	if err != nil && (!cfg.await || ctx.Err() != nil) {
+		return nil, err
 	}
 	for path, ifaces := range objs {
 		if props, ok := ifaces[ifaceDevice]; ok && c.under(path) {
@@ -283,6 +315,22 @@ func (c *central) StartScanning(ctx context.Context) error {
 	if closed {
 		return nil // NobleBleClient.startScanning when closing (NobleBleClient.ts:148)
 	}
+	if err := c.scanMu.LockContext(ctx); err != nil {
+		return err
+	}
+	defer c.scanMu.Unlock()
+	if err := c.startDiscovery(ctx); err != nil {
+		return err
+	}
+	c.mu.Lock()
+	c.scanning = true
+	c.mu.Unlock()
+	return nil
+}
+
+// startDiscovery sets the discovery filter and starts the discovery; the
+// caller holds scanMu.
+func (c *central) startDiscovery(ctx context.Context) error {
 	filter := map[string]dbus.Variant{
 		"Transport":     dbus.MakeVariant("le"),
 		"DuplicateData": dbus.MakeVariant(true),
@@ -293,16 +341,76 @@ func (c *central) StartScanning(ctx context.Context) error {
 	if _, err := call(ctx, c.bus, c.adapter, ifaceAdapter+".StartDiscovery"); err != nil && dbusName(err) != "org.bluez.Error.InProgress" {
 		return err
 	}
-	c.mu.Lock()
-	c.scanning = true
-	c.mu.Unlock()
 	return nil
+}
+
+// resumeScan starts the discovery again when a scan is wanted: BlueZ's
+// discovery ended with the adapter, and the scanner above starts one only
+// when a search begins or ends. A start that fails is repeated with a growing
+// pause until it holds, the scan is no longer wanted, or the central closes.
+func (c *central) resumeScan() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.resumeGen++
+	if c.closed || !c.scanning || c.resuming {
+		return
+	}
+	c.resuming = true
+	c.work.Go(c.restartDiscovery)
+}
+
+func (c *central) restartDiscovery() {
+	rl := retryLog{log: c.log, what: "the scan on the returned adapter", doing: "starting", done: "started"}
+	wanted := func() (gen uint64, ok bool) {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if c.closed || !c.scanning {
+			c.resuming = false
+		}
+		return c.resumeGen, c.resuming
+	}
+	for pause := readvertiseFirst; ; pause = min(2*pause, readvertiseMax) {
+		c.scanMu.Lock()
+		gen, ok := wanted()
+		if !ok {
+			c.scanMu.Unlock()
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), objectsTimeout)
+		err := c.startDiscovery(ctx)
+		cancel()
+		c.scanMu.Unlock()
+		if err == nil {
+			c.mu.Lock()
+			again := c.resumeGen != gen
+			c.resuming = again
+			c.mu.Unlock()
+			if !again {
+				rl.held()
+				return
+			}
+			continue
+		}
+		rl.failed(err, pause)
+		wait := time.NewTimer(pause)
+		select {
+		case <-wait.C:
+		case <-c.done:
+			wait.Stop()
+			return
+		}
+	}
 }
 
 // StopScanning implements ble.Central (org.bluez.Adapter.rst, Methods,
 // "void StopDiscovery()"). Without a discovery of ours it does nothing; an
-// adapter that is off (NotReady) has none to stop.
+// adapter that is off (NotReady) has none to stop, nor has a lost
+// connection to the system bus: BlueZ ends a client's discovery with it.
 func (c *central) StopScanning(ctx context.Context) error {
+	if err := c.scanMu.LockContext(ctx); err != nil {
+		return err
+	}
+	defer c.scanMu.Unlock()
 	c.mu.Lock()
 	if c.closed || !c.scanning {
 		c.mu.Unlock()
@@ -310,7 +418,7 @@ func (c *central) StopScanning(ctx context.Context) error {
 	}
 	c.scanning = false
 	c.mu.Unlock()
-	if _, err := call(ctx, c.bus, c.adapter, ifaceAdapter+".StopDiscovery"); err != nil && dbusName(err) != "org.bluez.Error.NotReady" {
+	if _, err := call(ctx, c.bus, c.adapter, ifaceAdapter+".StopDiscovery"); err != nil && dbusName(err) != "org.bluez.Error.NotReady" && !busLost(err) {
 		return err
 	}
 	return nil
@@ -325,7 +433,7 @@ func (c *central) dispatch() {
 			return
 		case sig, ok := <-c.bus.Signals():
 			if !ok {
-				c.busGone()
+				c.adapterGone()
 				return
 			}
 			c.handle(sig)
@@ -333,12 +441,20 @@ func (c *central) dispatch() {
 	}
 }
 
-// busGone ends every connection when the bus closes under the central.
-func (c *central) busGone() {
+// adapterGone ends every connection and forgets every device: they went with
+// the adapter, its bluetoothd or the connection to the system bus. A connect
+// under way is woken, so it finds out instead of waiting for its bound.
+func (c *central) adapterGone() {
 	c.mu.Lock()
 	conns := make([]*connection, 0, len(c.conns))
 	for _, conn := range c.conns {
 		conns = append(conns, conn)
+	}
+	clear(c.addresses)
+	clear(c.devices)
+	clear(c.discovered)
+	for path := range c.watchers {
+		c.wakeLocked(path)
 	}
 	c.mu.Unlock()
 	for _, conn := range conns {
@@ -349,9 +465,15 @@ func (c *central) busGone() {
 func (c *central) handle(sig *dbus.Signal) {
 	switch sig.Name {
 	case sigIfacesAdded:
-		var path dbus.ObjectPath
-		var ifaces map[string]map[string]dbus.Variant
-		if dbus.Store(sig.Body, &path, &ifaces) != nil || !c.under(path) {
+		path, ifaces, ok := addedInterfaces(sig)
+		if _, adapter := ifaces[ifaceAdapter]; ok && adapter && path == c.adapter {
+			// A bluetoothd that died sent no removal; what was there
+			// belonged to it.
+			c.adapterGone()
+			c.resumeScan()
+			return
+		}
+		if !ok || !c.under(path) {
 			return
 		}
 		if props, ok := ifaces[ifaceDevice]; ok {
@@ -362,6 +484,10 @@ func (c *central) handle(sig *dbus.Signal) {
 		var path dbus.ObjectPath
 		var ifaces []string
 		if dbus.Store(sig.Body, &path, &ifaces) != nil {
+			return
+		}
+		if path == c.adapter && slices.Contains(ifaces, ifaceAdapter) {
+			c.adapterGone()
 			return
 		}
 		for _, i := range ifaces {
@@ -377,11 +503,20 @@ func (c *central) handle(sig *dbus.Signal) {
 			}
 		}
 	case sigPropsChanged:
-		if !c.under(sig.Path) || len(sig.Body) < 2 {
+		if len(sig.Body) < 2 {
 			return
 		}
 		iface, _ := sig.Body[0].(string)
 		changed, _ := sig.Body[1].(map[string]dbus.Variant)
+		if sig.Path == c.adapter && iface == ifaceAdapter {
+			if on, ok := variantAs[bool](changed["Powered"], hasKey(changed, "Powered")); ok && on {
+				c.resumeScan()
+			}
+			return
+		}
+		if !c.under(sig.Path) {
+			return
+		}
 		switch iface {
 		case ifaceDevice:
 			c.deviceChanged(sig.Path, changed)
@@ -426,13 +561,18 @@ func (c *central) deviceChanged(path dbus.ObjectPath, changed map[string]dbus.Va
 		}
 	}
 	c.mu.Lock()
+	c.wakeLocked(path)
+	c.mu.Unlock()
+}
+
+// wakeLocked wakes the watchers of path; the caller holds c.mu.
+func (c *central) wakeLocked(path dbus.ObjectPath) {
 	for w := range c.watchers[path] {
 		select {
 		case w <- struct{}{}:
 		default:
 		}
 	}
-	c.mu.Unlock()
 }
 
 // serviceData reports the Matter service data in a device's ServiceData

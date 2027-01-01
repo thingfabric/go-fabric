@@ -41,10 +41,10 @@ func TestExportedOnEveryPlatform(t *testing.T) {
 	if runtime.GOOS == "linux" {
 		return
 	}
-	if _, err := bluez.NewCentral(t.Context(), bluez.DefaultAdapter); !errors.Is(err, bluez.ErrUnsupported) {
+	if _, err := bluez.NewCentral(t.Context(), bluez.Options{}); !errors.Is(err, bluez.ErrUnsupported) {
 		t.Fatalf("NewCentral off Linux = %v, want ErrUnsupported", err)
 	}
-	if _, err := bluez.NewPeripheral(t.Context(), bluez.PeripheralOptions{Adapter: bluez.DefaultAdapter}); !errors.Is(err, bluez.ErrUnsupported) {
+	if _, err := bluez.NewPeripheral(t.Context(), bluez.Options{Adapter: bluez.DefaultAdapter}); !errors.Is(err, bluez.ErrUnsupported) {
 		t.Fatalf("NewPeripheral off Linux = %v, want ErrUnsupported", err)
 	}
 }

@@ -20,7 +20,7 @@ func TestConstructorsEndWithTheirContext(t *testing.T) {
 		build func(context.Context, *fakeBus) error
 	}{
 		{"central", func(ctx context.Context, b *fakeBus) error {
-			_, err := newCentral(ctx, b, testAdapter)
+			_, err := newCentral(ctx, b, testAdapter, centralConfig{})
 			return err
 		}},
 		{"peripheral", func(ctx context.Context, b *fakeBus) error {
@@ -49,10 +49,10 @@ func TestConstructorsEndWithTheirContext(t *testing.T) {
 func TestDialEndsWithAnEndedContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := NewCentral(ctx, ""); !errors.Is(err, context.Canceled) {
+	if _, err := NewCentral(ctx, Options{}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("NewCentral = %v, want context.Canceled", err)
 	}
-	if _, err := NewPeripheral(ctx, PeripheralOptions{}); !errors.Is(err, context.Canceled) {
+	if _, err := NewPeripheral(ctx, Options{}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("NewPeripheral = %v, want context.Canceled", err)
 	}
 }

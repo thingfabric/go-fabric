@@ -21,7 +21,7 @@ radio side and the network side are documented in the operations guide,
 [Wi-Fi provisioning](./operations.md#wi-fi-provisioning).
 
 ```go
-radio, err := bluez.NewPeripheral(ctx, bluez.PeripheralOptions{Adapter: "hci0"})
+radio, err := bluez.NewPeripheral(ctx, bluez.Options{Adapter: "hci0", AwaitRadio: true}) // bluetoothd may start after this host
 if err != nil {
 	return err
 }
