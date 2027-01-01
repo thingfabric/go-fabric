@@ -1806,7 +1806,7 @@ func topologyAssembled(ctx context.Context) {
 }
 
 // withCloseBudget is ctx for one reassembly, and its release.
-func (a *Aggregator) withCloseBudget(ctx context.Context) (context.Context, func()) {
+func (a *Aggregator) withCloseBudget(ctx context.Context) (budgeted context.Context, release func()) {
 	ctx, cancel := context.WithCancel(ctx)
 	b := &closeBudget{end: cancel, limit: a.closeBudget}
 	return context.WithValue(ctx, closeBudgetKey{}, b), func() {

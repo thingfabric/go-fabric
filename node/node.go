@@ -431,6 +431,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 		store: cfg.Store.spec(),
 	}
 	n.peerClient.template = cfg.PeerClient
+	n.cfg.Observers, _ = n.paced(cfg.Observers)
 	n.life, n.cancel = context.WithCancel(context.WithoutCancel(ctx))
 	n.windowLife, n.cancelWindow = context.WithCancel(n.life)
 	if n.version, err = cfg.Surface.Version.Profile(); err != nil {

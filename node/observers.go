@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	obs "thingfabric.dev/go-fabric/internal/observe"
+	"thingfabric.dev/go-fabric/internal/outbox"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -38,7 +39,9 @@ import (
 // its response is sent; for OnSurfaceChanged, after the assembly's locks
 // are released, possibly on another goroutine's delivery (see its doc) —
 // so an observer that may block registers with [Node.ObserveAsync], which
-// queues it on the node's callback goroutine.
+// queues it on the node's callback goroutine. An OnAttributeChanged or OnEvent hook
+// that takes longer than half a second is left behind: its later calls wait for it,
+// at most 1024 of them, and nothing else does.
 //
 // Every hook takes a context first (issue #811). A hook for a change a
 // request made — a controller's AddNOC, RemoveFabric, write, command or
@@ -403,6 +406,49 @@ func (n *Node) eventEmitted(ctx context.Context, rec im.EventRecord) {
 // packages/protocol/src/fabric/FabricManager.ts:61-68 among them);
 // Config.Observers is the attach at construction, Observe the attach later.
 func (n *Node) Observe(o Observers) (unsubscribe func()) {
+	o, done := n.paced(o)
+	stop := n.register(o)
+	return func() {
+		stop()
+		done()
+	}
+}
+
+// observerPatience is how long a change or an event waits for one observer. What is
+// told there stands inside the telling of a server's change, so it gives up before
+// that does (internal/changetx's listenerPatience) and leaves the wire alone.
+const observerPatience = 500 * time.Millisecond
+
+// paced is o with the hooks the wire's reports stand beside on lanes of their own: a
+// hook that does not return holds up its own later calls alone. done ends the lanes.
+func (n *Node) paced(o Observers) (_ Observers, done func()) {
+	changed, endChanged := pacedHook(n, "attribute_changed", o.OnAttributeChanged)
+	event, endEvent := pacedHook(n, "event", o.OnEvent)
+	o.OnAttributeChanged, o.OnEvent = changed, event
+	return o, func() {
+		endChanged()
+		endEvent()
+	}
+}
+
+func pacedHook[T any](n *Node, event string, fn func(context.Context, T)) (paced func(context.Context, T), done func()) {
+	if fn == nil {
+		return nil, func() {}
+	}
+	type call struct {
+		ctx context.Context //nolint:containedctx // the event's, until it is told
+		v   T
+	}
+	lane := &outbox.Lane[call]{
+		Listener: func(c call) { observe(n.logger, event, func() { fn(c.ctx, c.v) }) },
+		Patience: observerPatience, Event: event,
+		Log: func(_ call, f func(*slog.Logger)) { f(n.logger) },
+	}
+	return func(ctx context.Context, v T) { lane.Tell(call{ctx, v}) }, lane.Close
+}
+
+// register adds o as it is.
+func (n *Node) register(o Observers) (unsubscribe func()) {
 	entry := &o
 	n.observers.mu.Lock()
 	n.observers.list = append(n.observers.list, entry)
@@ -431,7 +477,7 @@ func observe(logger *slog.Logger, event string, fn func()) {
 // event while the node does not run is not delivered. A hook must not stop the node. The one callback rule of the
 // facade (ADR 0025 principle 8), as [Node.OnDiagnosticEventAsync].
 func (n *Node) ObserveAsync(o Observers) (unsubscribe func()) {
-	return n.Observe(o.queuedOn(n))
+	return n.register(o.queuedOn(n))
 }
 
 // queuedOn returns o with each hook queued on n's callback goroutine.

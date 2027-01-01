@@ -217,10 +217,17 @@ that, one goroutine tells at a time:
 
 - A `Set` while another goroutine is telling leaves its change to that one. It
   may return before the callbacks ran for it.
+- A callback that takes longer than a second is told the later changes when it
+  returns, in their order; the other callbacks and the wire do not wait for it, and
+  a warning says so (`matter.callbacks.late`). Past 1024 changes that wait, the
+  newest two become one, from the value the first replaced to the one the second
+  stored. An `OnAttributeChanged` or `OnEvent` observer of the node has half a
+  second; past 1024 the oldest is dropped (`matter.callbacks.dropped`).
 - A controller's write or command waits for its own changes to be told before it
   is answered, for at most 2 seconds in all (the processing time a peer grants a
   request, `DefaultExpectedProcessingTime`). A callback that blocks therefore
-  delays the requests to that server, whoever made the change it was told. For
+  delays the requests to that server, whoever made the change it was told, until it
+  is late. For
   the first 250 milliseconds the request keeps its session's turn (the time a
   message waits for a group message, `maxBarrierWait`); then the session's next
   message is handled beside the rest of the request. A group message, and a part
