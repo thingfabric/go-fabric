@@ -20,6 +20,8 @@ pseudo-version of `main`.
 
 ### Fixed
 
+- RebootCount and TotalOperationalHours go on in a database a release before v0.5.0 counted in, instead of starting at 0: `store.Upgrade` copies the counters of `matter_diagnostics` into the settings the node reads. A database updated since keeps what it counted.
+- `store.Upgrade` refuses a database that lacks tables of the schema with `store.ErrSchemaIncomplete`, which names them, and writes nothing. It used to add columns and stamp the current schema version on such a database. That concerns a host that runs `store.Migrations` itself and runs too few; `store.Apply` creates the tables.
 - A database from v0.1.0 that holds rows of a fabric it no longer has opens again. The rebuild of the group key mappings failed on them at every start with "FOREIGN KEY constraint failed"; the upgrade now deletes such rows from every table a fabric owns and logs how many (`matter.store.orphans.deleted`).
 - `controller.New` leaves a database it refuses as it is. When `store.Apply` refused the database, for foreign keys that are off for one, the schema of the node registry was brought up to date all the same, and the earlier release then showed every paired node as not commissioned.
 

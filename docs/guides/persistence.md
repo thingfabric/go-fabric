@@ -452,8 +452,11 @@ Each schema ships three ways:
   idempotent `CREATE` cannot change (the v3 rebuild of
   `matter_group_key_map`, v8's added columns) and moves data an earlier
   release kept elsewhere (the VID settings into `matter_fabrics`). A host
-  that runs `Migrations()` with its own tool calls `store.Upgrade` once
-  after it, for the moves. `sqlstore.Apply` likewise runs
+  that runs `Migrations()` with its own tool calls `store.Upgrade` after it,
+  for the moves: after all the steps, never before one, as a step that adds
+  a column `Upgrade` already added fails with "duplicate column name". On a
+  database that lacks tables of the schema `Upgrade` is
+  `store.ErrSchemaIncomplete`, names them and writes nothing. `sqlstore.Apply` likewise runs
   `sqlstore.Upgrade`, which adds v2's seal mark to `matter_client_values`
   and v3's `data` column, the seal canary's, to `matter_client_metadata`,
   and runs v4, which moves the nodes' own entries out of
@@ -483,7 +486,7 @@ Each schema ships three ways:
 | --- | --- | --- | --- |
 | `store` | yes | yes | yes |
 | `controller/client/sqlstore` | yes | yes (its own list) | yes |
-| `endpoint/sqlitestore` | yes | no | no |
+| `endpoint/sqlitestore` | yes | yes (its own list) | yes |
 
 The schemas are independent and can be applied in either order.
 

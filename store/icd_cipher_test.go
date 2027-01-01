@@ -76,13 +76,13 @@ func TestICDKeyErrors(t *testing.T) {
 	if err := store.Upgrade(ctx, db); err == nil {
 		t.Fatal("Upgrade sealed a malformed row")
 	}
-	// Without the table (a database before migration v7) Upgrade has
-	// nothing to seal.
+	// Without the table (a database before migration v7) there is no schema
+	// to bring up to date.
 	if _, err := db.ExecContext(ctx, `DROP TABLE matter_icd_registrations`); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Upgrade(ctx, db); err != nil {
-		t.Fatalf("Upgrade without the table: %v", err)
+	if err := store.Upgrade(ctx, db); !errors.Is(err, store.ErrSchemaIncomplete) {
+		t.Fatalf("Upgrade without the table: %v, want ErrSchemaIncomplete", err)
 	}
 }
 

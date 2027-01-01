@@ -12,7 +12,9 @@ import (
 	"fmt"
 	"log/slog"
 	"regexp"
+	"slices"
 	"strconv"
+	"strings"
 
 	"thingfabric.dev/go-fabric/internal/schemaddl"
 	"thingfabric.dev/go-fabric/internal/writetx"
@@ -176,6 +178,9 @@ var ErrForeignKeysOff = errors.New("store: the database handle has PRAGMA foreig
 //     unchanged, so the step has no migration of its own. It runs last,
 //     after the settings have their seal mark, which it reads with the
 //     key.
+//   - The boot and operating-hours counters a release before v0.5.0 kept in
+//     matter_diagnostics are copied into the settings the node reads them
+//     from ([moveDiagnosticsCounters]).
 //   - The schema version this release writes is stamped into
 //     matter_metadata ([SchemaVersion]). A database stamped with a higher
 //     version — written by a newer release — is refused before any step
@@ -183,6 +188,11 @@ var ErrForeignKeysOff = errors.New("store: the database handle has PRAGMA foreig
 //     read it without the newer columns' meaning, and a downgrade is
 //     undone by running the newer release or restoring the snapshot taken
 //     before the update.
+//
+// Upgrade adds columns to tables and creates none: a database that lacks a
+// table of [Schema] is [ErrSchemaIncomplete], before any step. A host that
+// runs [Migrations] with a tool of its own runs Upgrade after all of them, as a
+// migration that adds a column Upgrade added before fails on it.
 func Upgrade(ctx context.Context, db *sql.DB) error {
 	if err := requireForeignKeys(ctx, db); err != nil {
 		return fmt.Errorf("store: upgrade: %w", err)
@@ -190,12 +200,15 @@ func Upgrade(ctx context.Context, db *sql.DB) error {
 	if err := checkSchemaStamp(ctx, db); err != nil {
 		return fmt.Errorf("store: upgrade: %w", err)
 	}
-	if err := dropGroupKeyMapKeySetForeignKey(ctx, db); err != nil {
-		return fmt.Errorf("store: upgrade: %w", err)
-	}
 	tables, err := tableColumns(ctx, db)
 	if err != nil {
 		return fmt.Errorf("store: upgrade: inspect the tables: %w", err)
+	}
+	if err := requireTables(tables); err != nil {
+		return fmt.Errorf("store: upgrade: %w", err)
+	}
+	if err := dropGroupKeyMapKeySetForeignKey(ctx, db); err != nil {
+		return fmt.Errorf("store: upgrade: %w", err)
 	}
 	if err := addMigrationColumns(ctx, db, tables, "v8"); err != nil {
 		return fmt.Errorf("store: upgrade: %w", err)
@@ -218,6 +231,9 @@ func Upgrade(ctx context.Context, db *sql.DB) error {
 	if err := addMigrationColumns(ctx, db, tables, "v13"); err != nil {
 		return fmt.Errorf("store: upgrade: %w", err)
 	}
+	if err := moveDiagnosticsCounters(ctx, db); err != nil {
+		return fmt.Errorf("store: upgrade: %w", err)
+	}
 	// After v10: the ICD key's setting is read with its seal mark.
 	if err := sealClearICDKeys(ctx, db); err != nil {
 		return fmt.Errorf("store: upgrade: %w", err)
@@ -234,6 +250,61 @@ func Upgrade(ctx context.Context, db *sql.DB) error {
 // schema adds a migration and moves the version with it
 // (TestSchemaVersionCountsTheMigrations).
 const SchemaVersion = 13
+
+// ErrSchemaIncomplete is [Upgrade]'s refusal of a database that lacks tables
+// of [Schema]; the error names them. Nothing is written. A host that runs
+// [Migrations] with a tool of its own ran too few of them, or ran Upgrade
+// before them; [Apply] creates the tables itself.
+var ErrSchemaIncomplete = errors.New("store: the database lacks tables of the schema")
+
+// requireTables refuses tables that lack one [Schema] creates.
+func requireTables(tables map[string]map[string]bool) error {
+	wanted, _ := schemaddl.Objects(schemaDDL)
+	var missing []string
+	for table := range wanted {
+		if tables[table] == nil {
+			missing = append(missing, table)
+		}
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	slices.Sort(missing)
+	return fmt.Errorf("%w: %s", ErrSchemaIncomplete, strings.Join(missing, ", "))
+}
+
+// dueCounters selects the settings [moveDiagnosticsCounters] writes, with
+// their values: a counter that counted and has no setting yet, no larger than
+// its attribute holds (RebootCount is a uint16, TotalOperationalHours a
+// uint32). The hours have no place beside the milliseconds the node counts
+// since.
+const dueCounters = `
+SELECT 'gendiag.reboot_count' AS key, CAST(MIN(reboot_count, 65535) AS TEXT) AS value
+FROM matter_diagnostics WHERE id = 1 AND reboot_count > 0
+    AND NOT EXISTS (SELECT 1 FROM matter_settings WHERE key = 'gendiag.reboot_count')
+UNION ALL
+SELECT 'gendiag.operational_hours', CAST(MIN(base_operational_hours, 4294967295) AS TEXT)
+FROM matter_diagnostics WHERE id = 1 AND base_operational_hours > 0
+    AND NOT EXISTS (SELECT 1 FROM matter_settings WHERE key IN ('gendiag.operational_hours', 'gendiag.operational_ms'))`
+
+// moveDiagnosticsCounters copies the counters of matter_diagnostics into the
+// settings node keeps them under (node/persist.go, rebootCountSetting and
+// legacyOperationalHoursSetting), so that RebootCount and
+// TotalOperationalHours go on after the update instead of starting at 0. The
+// table keeps its values: once the settings are there nothing is due.
+func moveDiagnosticsCounters(ctx context.Context, db *sql.DB) error {
+	var due int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM (`+dueCounters+`)`).Scan(&due); err != nil {
+		return fmt.Errorf("move the diagnostics counters: %w", err)
+	}
+	if due == 0 {
+		return nil
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO matter_settings (key, value) `+dueCounters); err != nil {
+		return fmt.Errorf("move the diagnostics counters: %w", err)
+	}
+	return nil
+}
 
 // metadataKeySchemaVersion is the matter_metadata key of the stamp.
 const metadataKeySchemaVersion = "store.schema_version"
