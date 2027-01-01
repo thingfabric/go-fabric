@@ -1496,13 +1496,19 @@ heard of only when the controller asks it.
   addresses. The one that closes first takes these back as well, and the other
   answers the next query for them. Leave both their own responder: a node that
   stops withdraws every record of the advertiser it was given and closes it,
-  the controller's among them.
+  the controller's among them. The controller is not told, and no device finds
+  it from then on.
 - **An `Advertiser` of the host's** is given the record too, and has to publish
   it. `mdns.NewNoop()` announces nothing, for a host that must not be found.
-- `New` fails when the mDNS port cannot be opened, as it does for its own
-  queries.
+- **A record the advertiser refuses** does not keep the controller from starting,
+  whatever it serves: it reaches its nodes without one. The reason is logged once
+  (`matter.mdns.publish`) and stands in `Controller.DiagnoseMDNS`
+  (`record_not_published`) and in the startup report. The record is offered again
+  after 15 seconds, then after twice as long each time, 10 minutes at most, until
+  the advertiser takes it. The controller's own queries need the mDNS port too:
+  without a `Config.Names` of the host's, `New` fails when they cannot open it.
 
-*Source: `controller/serve.go` (`advertiseOperational`), `controller/advertise.go` (`openAdvertiser`).*
+*Source: `controller/serve.go` (`advertiseOperational`), `controller/advertise.go` (`announced`).*
 
 ### The commissioner advertisement
 

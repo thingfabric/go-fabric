@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagreport"
 	"thingfabric.dev/go-fabric/internal/interactionseam"
+	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/transport/tcp"
 )
@@ -115,3 +116,6 @@ func WithoutIPSearch(opts PairOptions) PairOptions {
 func ServedACL(ctx context.Context, c *Controller, fabric datatype.FabricIndex) ([]contract.ACLEntry, error) {
 	return servedACL{c: c, s: c.served, ota: c.otaProvider != nil}.ListACL(ctx, fabric)
 }
+
+// PublishedRecords are the records the controller's advertiser holds.
+func PublishedRecords(c *Controller) []mdns.Service { return c.announced.adv.Active() }

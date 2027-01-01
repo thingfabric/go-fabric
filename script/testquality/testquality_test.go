@@ -137,6 +137,8 @@ var environmentSkips = map[string]int{
 	"client/peer/node_live_test.go:TestConnectLiveThroughMulticast":                                                                         3,
 	"client/peer/retention_test.go:TestIssue507_ZoneSpelledTwoWays":                                                                         1,
 	"cluster/core/general_diagnostics_network_interfaces_parity_matterjs_test.go:TestGeneralDiagnosticsNetworkInterfacesTypeAndOperational": 1,
+	"controller/advertise_live_test.go:TestNodeAndControllerAnswerSideBySide":                                                               6,
+	"controller/advertise_live_test.go:answeredPort":                                                                                        1,
 	"controller/commissioner/node_live_test.go:TestCommissionLiveThroughMulticast":                                                          3,
 	"controller/operational_port_parity_matterjs_test.go:TestOperationalPortParityMatterJS":                                                 1,
 	"mdns/hostname_policy_test.go:TestHostNamePolicy":                                                                                       1,

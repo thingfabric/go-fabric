@@ -46,7 +46,8 @@ func (c *Controller) listenStep(rec *diagrecord.StartRecorder, begun time.Time, 
 }
 
 // startFindings are the controller's start probes: the host's IPv6
-// addresses and the clock against its floor.
+// addresses, the clock against its floor and the publication of the DNS-SD
+// records.
 func (c *Controller) startFindings(ctx context.Context, rec *diagrecord.StartRecorder, env diagreport.Environment) []diagreport.Finding {
 	build, source := diagrecord.BuildFloor()
 	var lkg time.Time
@@ -55,7 +56,21 @@ func (c *Controller) startFindings(ctx context.Context, rec *diagrecord.StartRec
 	}
 	clk, finding := diagrecord.ClockCheck(c.clock.Now(), build, source, lkg)
 	rec.Body(func(b *diagreport.Startup) { b.Clock = clk })
-	return []diagreport.Finding{diagrecord.IPv6Finding(env), finding}
+	out := []diagreport.Finding{diagrecord.IPv6Finding(env), finding}
+	c.closeMu.RLock()
+	var a *announced
+	if !c.closed { // Close clears the field
+		a = c.announced
+	}
+	c.closeMu.RUnlock()
+	if a != nil && a.adv.Enabled() {
+		var err error
+		if refused := a.refused(); len(refused) > 0 {
+			err = refused[0].err
+		}
+		out = append(out, diagrecord.PublicationFinding(rec, err))
+	}
+	return out
 }
 
 // finishStart ends New's record: kept when the keeper exists, and on a

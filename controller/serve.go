@@ -380,7 +380,6 @@ func (c *Controller) OnCameraSignal(fn func(ctx context.Context, sig CameraSigna
 // :325-330 at 2fc8945be). The record is the bridge's (bridge.AnnounceFabric)
 // with the controller's port, TCP roles and session intervals.
 func (c *Controller) advertiseOperational(ctx context.Context, cfg Config) error {
-	adv := c.openAdvertiser(cfg.Advertiser)
 	f, ok := c.fabric.Lookup(c.fabric.AddressOf(c.fabric.RootNodeID))
 	if !ok || f.Identity == nil {
 		return errors.New("controller: the fabric's identity is not loaded")
@@ -398,13 +397,5 @@ func (c *Controller) advertiseOperational(ctx context.Context, cfg Config) error
 		opCfg.SessionActiveInterval = uint32(s.Active.Milliseconds())           //nolint:gosec // G115: validated by Intervals.Validate
 		opCfg.SessionActiveThreshold = uint32(s.ActiveThreshold.Milliseconds()) //nolint:gosec // G115: validated by Intervals.Validate
 	}
-	svc := mdns.BuildOperationalService(opCfg)
-	if err := adv.Publish(ctx, svc, mdns.EventStartup); err != nil {
-		return fmt.Errorf("controller: operational advertisement: %w", err)
-	}
-	c.unadvertiseOperational = func(ctx context.Context) error {
-		return adv.Withdraw(ctx, svc.InstanceName, mdns.ServiceTypeOperational)
-	}
-	c.log.InfoContext(ctx, "controller.serve.advertised", slog.String("instance", svc.InstanceName), slog.Int("port", int(opCfg.Port)))
-	return nil
+	return c.announced.publish(ctx, mdns.BuildOperationalService(opCfg))
 }

@@ -223,6 +223,9 @@ const (
 	ProbeContainer = "container-network"
 	// ProbeAttestation states the node's attestation material.
 	ProbeAttestation = "attestation"
+	// ProbePublication states whether the DNS-SD advertiser took the
+	// controller's records.
+	ProbePublication = "dns-sd-publication"
 	// ProbeJoins states the per-interface multicast joins.
 	ProbeJoins = "multicast-joins"
 	// ProbeStoreLock states whether the database file is instance-locked.

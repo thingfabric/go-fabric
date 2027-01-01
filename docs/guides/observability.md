@@ -443,7 +443,8 @@ after the trace recorded the event.
 
 **Findings.** `Controller.DiagnoseMDNS()` returns `[]mdns.Finding`:
 `mdns.Diagnose` of the records the controller advertises (without the
-node's `no_commissionable_service`), and `no_operational_names` (warning)
+node's `no_commissionable_service`), `record_not_published` (error) for one
+the advertiser refused, which is offered again until it is taken, and `no_operational_names` (warning)
 when a commissioned node waits for device discovery and the DNS-SD cache
 holds none of the commissioned nodes' operational records — the browse
 gets no answer on this network. The names of `Config.Interfaces` need no

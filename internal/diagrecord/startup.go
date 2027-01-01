@@ -129,11 +129,17 @@ func (r *StartRecorder) mdnsRecordLocked(msg string, attrs []slog.Attr) {
 	case recStarted:
 		m.IPv4, m.IPv6 = v4 == "true", v6 == "true"
 	case recPublish:
-		if strings.Contains(errText, bindBothText) {
-			m.BindError = errText
-		} else {
-			m.PublishError = errText
-		}
+		notPublished(m, errText)
+	}
+}
+
+// notPublished enters a refused publication: the sockets that did not open, or
+// another reason.
+func notPublished(m *diagreport.StartMDNS, errText string) {
+	if strings.Contains(errText, bindBothText) {
+		m.BindError = errText
+	} else {
+		m.PublishError = errText
 	}
 }
 

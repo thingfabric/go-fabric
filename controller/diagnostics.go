@@ -600,7 +600,8 @@ func (c *Controller) traceOTAStatus(ctx context.Context, ev OTAUpdateEvent) {
 
 // DiagnoseMDNS reports what keeps the controller's DNS-SD from working:
 // mdns.Diagnose of the records it advertises (the commissioner record of
-// [Config].Advertise, the operational record of a served tree) — without
+// [Config].Advertise, the operational record), one the advertiser refused
+// ([mdns.CodeNotPublished]) — without
 // its no_commissionable_service finding, since a controller is not
 // commissioned through its advertisement — and the browse-side
 // [mdns.CodeNoOperationalNames] when a commissioned node waits for device
@@ -646,10 +647,18 @@ func (c *Controller) diagnoseAdvertised() (out []MDNSFinding, names *DiscoveryNa
 	}
 	// An advertiser that publishes nothing (mdns.NewNoop) has no records to
 	// judge, as on a node.
-	if c.adv != nil && c.adv.Enabled() {
-		out = mdns.DiagnoseFailure(c.adv.Err())
-		for _, f := range mdns.Diagnose(c.adv.Active()) {
+	if a := c.announced; a != nil && a.adv.Enabled() {
+		out = mdns.DiagnoseFailure(a.adv.Err())
+		refused := a.refused()
+		for i := range refused {
+			r := &refused[i]
+			out = append(out, mdns.DiagnoseNotPublished(r.svc.InstanceName, r.err)...)
+		}
+		for _, f := range mdns.Diagnose(a.adv.Active()) {
 			if f.Code == "no_commissionable_service" { // the node's: a controller advertises no _matterc record
+				continue
+			}
+			if f.Code == "no_services" && len(refused) > 0 { // said, with the reason
 				continue
 			}
 			out = append(out, f)

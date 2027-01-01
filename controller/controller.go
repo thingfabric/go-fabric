@@ -355,11 +355,18 @@ type Config struct {
 	// controller's node id and its UDP port; a host firewall has to let that
 	// port in, for which Listen can fix it.
 	//
+	// An advertiser that refuses a record keeps no controller from starting:
+	// the reason is logged at Warn once (matter.mdns.publish), stands in
+	// [Controller.DiagnoseMDNS] and the startup report, and the record is
+	// offered again after growing pauses, 15 seconds to 10 minutes, until the
+	// advertiser takes it.
+	//
 	// nil is a responder of the controller's own (mdns.NewResponder), which
-	// Close closes; New fails when it cannot open the mDNS port. One of a
-	// node on the same host runs beside it. A node closes the advertiser it
-	// was given when it stops, so one shared with a node serves the
-	// controller only while that node runs.
+	// Close closes. It answers beside that of a node in the same process or on
+	// the same host. Do not give one advertiser to a controller and a node: a
+	// node that stops withdraws every record of the advertiser it was given,
+	// the controller's too, and closes it. The controller is not told, and from
+	// then on no device finds it.
 	//
 	// mdns.NewNoop() announces nothing, for a test, or for a host that must
 	// not be found: its sleeping devices are then heard of again only when
@@ -499,14 +506,8 @@ type Controller struct {
 	stopTCP func()
 	tcpAddr *net.TCPAddr
 	tcp     TCPConfig
-	// unadvertise withdraws the commissioner record (advertise.go).
-	unadvertise func(context.Context) error
-	// unadvertiseOperational withdraws the operational record (serve.go).
-	unadvertiseOperational func(context.Context) error
-	// adv is the advertiser of the controller's records (the commissioner
-	// record, the operational record); advOwn says Close closes it.
-	adv    Advertiser
-	advOwn bool
+	// announced publishes the controller's DNS-SD records (advertise.go).
+	announced *announced
 	// served is the controller's own endpoint tree (serve.go), nil
 	// without one.
 	served *served
@@ -581,7 +582,7 @@ type Controller struct {
 	}
 	// closeMu is the controller's one closed gate: Close sets closed
 	// under it first, and every public method reads closed — and the
-	// fields Close clears (reg, peers, com, names, adv, groups,
+	// fields Close clears (reg, peers, com, names, announced, groups,
 	// otaProvider) — under it, so a method either saw the controller
 	// open and read them before Close began or returns closed. closeDone
 	// is closed when the Close that set closed returns; a second Close
@@ -1102,8 +1103,9 @@ func (c *Controller) openTransports(ctx context.Context, cfg Config, listen stri
 	if tl != nil {
 		c.serveTCP(ctx, tl)
 	}
+	c.announced = c.openAnnounced(cfg.Advertiser)
 	if cfg.Advertise != nil {
-		if err := c.advertise(ctx, *cfg.Advertise, cfg.Advertiser, c.fabric.RootVendorID); err != nil {
+		if err := c.advertise(ctx, *cfg.Advertise, c.fabric.RootVendorID); err != nil {
 			return nil, err
 		}
 	}
@@ -1234,7 +1236,10 @@ func (c *Controller) Close(ctx context.Context) error {
 		c.peers.Close(ctx)
 		c.peers = nil
 	}
-	errs = append(errs, c.closeAdvertisements(ctx))
+	if c.announced != nil {
+		errs = append(errs, c.announced.close(ctx))
+		c.announced = nil
+	}
 	if c.stopTCP != nil {
 		c.stopTCP()
 		c.stopTCP = nil
@@ -1256,27 +1261,6 @@ func (c *Controller) Close(ctx context.Context) error {
 	// A closed peer's sessions leave without SessionDeleted (its context
 	// ends first): the gauge reads none once the stack is down.
 	c.sessionsOpen.Zero(c.runValues(), MetricSessionsOpen) //nolint:contextcheck // a metric of the controller's own work: the run's values, not Close's caller's
-	return errors.Join(errs...)
-}
-
-// closeAdvertisements takes back what the controller announces over DNS-SD, and
-// closes the advertiser when it is the controller's own.
-func (c *Controller) closeAdvertisements(ctx context.Context) error {
-	var errs []error
-	if c.unadvertiseOperational != nil {
-		errs = append(errs, c.unadvertiseOperational(ctx))
-		c.unadvertiseOperational = nil
-	}
-	if c.unadvertise != nil {
-		errs = append(errs, c.unadvertise(ctx))
-		c.unadvertise = nil
-	}
-	if c.adv != nil {
-		if c.advOwn {
-			errs = append(errs, c.adv.Close())
-		}
-		c.adv = nil
-	}
 	return errors.Join(errs...)
 }
 
