@@ -68,9 +68,10 @@ func TestBridgedRestoreReadFailureFailsTheAssembly(t *testing.T) {
 			t.Parallel()
 			ctx := t.Context()
 			mem := memstore.New()
-			// The fabric the stored Binding entry names.
-			if _, err := mem.AddFabric(ctx, store.FabricRecord{FabricID: 1, NodeID: 2, VendorID: 0xFFF1, RootPublicKey: make([]byte, 65)}); err != nil {
-				t.Fatal(err)
+			if prefix == "binding." { // the fabric the entry names; beside a version it would be a store of an earlier release
+				if _, err := mem.AddFabric(ctx, store.FabricRecord{FabricID: 1, NodeID: 2, VendorID: 0xFFF1, RootPublicKey: make([]byte, 65)}); err != nil {
+					t.Fatal(err)
+				}
 			}
 			if err := mem.SetSetting(ctx, store.Setting(prefix+key), stored); err != nil {
 				t.Fatal(err)

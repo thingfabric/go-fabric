@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"maps"
 	"net"
 	"os"
@@ -358,8 +359,6 @@ func upgradedDevice(t *testing.T, key string) node.Endpoint {
 // node counted them itself.
 func TestUpgradeKeepsTheBootCounters(t *testing.T) {
 	t.Parallel()
-	t.Skip("LOST: RebootCount and TotalOperationalHours that a host of v0.1.0 or v0.2.0 had stored start at zero after the update. " +
-		"They are in matter_diagnostics, which nothing reads any more.")
 	for _, name := range []string{"v0.1.0-clear", "v0.2.0-clear"} {
 		fx := upgradeFixtureNamed(t, name)
 		path := fx.copyTo(t)
@@ -397,17 +396,19 @@ func TestUpgradeAnnouncesTheNewSurface(t *testing.T) {
 
 // TestUpgradeAnnouncesTheNewSurfaceWithoutADigest: a release that had a
 // ConfigurationVersion and kept no digest of its surface. Whether the surface
-// is the same cannot be told, so the version rises.
+// is the same cannot be told, so the version rises, once.
 func TestUpgradeAnnouncesTheNewSurfaceWithoutADigest(t *testing.T) {
 	t.Parallel()
-	t.Skip("LOST: a surface that changes with the update from a release before the digest (v0.3.1, v0.8.4, v0.12.0) is not announced: " +
-		"without a stored digest the node takes the surface for unchanged, and the ConfigurationVersion stays as it was.")
 	for _, fx := range upgradeFixtures(t) {
 		if fx.exp.ConfigurationVersion == 0 || len(storedSurfaceDigests(t, fx.copyTo(t))) != 0 {
 			continue
 		}
-		if got := fx.readUint(t, fx.copyTo(t), 0x28, 0x18); got <= uint64(fx.exp.ConfigurationVersion) {
-			t.Errorf("%s: the ConfigurationVersion is %d, was %d", fx.name, got, fx.exp.ConfigurationVersion)
+		path := fx.copyTo(t)
+		want := uint64(fx.exp.ConfigurationVersion) + 1
+		for start := range 2 {
+			if got := fx.readUint(t, path, 0x28, 0x18); got != want {
+				t.Errorf("%s: the ConfigurationVersion at start %d is %d, want %d", fx.name, start+1, got, want)
+			}
 		}
 	}
 }
@@ -445,14 +446,25 @@ func TestUpgradeKeepsTheTLSReferenceCount(t *testing.T) {
 	upgradeFixtureNamed(t, "v0.51.0-clear").holdsTLSReferenceCount(t)
 }
 
-// TestUpgradeKeepsTheTLSReferenceCountWithoutAHolder: as above, where the
-// release stored the number alone.
-func TestUpgradeKeepsTheTLSReferenceCountWithoutAHolder(t *testing.T) {
+// TestUpgradeNamesTheTLSEndpointsWithoutAHolder: where the release stored the
+// number alone it cannot be carried over, as it does not say whose uses it
+// counts. The endpoint starts at 0 and is named in the log.
+func TestUpgradeNamesTheTLSEndpointsWithoutAHolder(t *testing.T) {
 	t.Parallel()
-	t.Skip("LOST: the ReferenceCount of a TLS endpoint stored by v0.39.0 or v0.45.0 is 0 after the update, and RemoveEndpoint takes an endpoint that is in use. " +
-		"The number without its holder is not read any more; the node's own push transports count themselves again, a host's own server does not.")
-	upgradeFixtureNamed(t, "v0.39.0-clear").holdsTLSReferenceCount(t)
-	upgradeFixtureNamed(t, "v0.45.0-clear").holdsTLSReferenceCount(t)
+	for _, name := range []string{"v0.39.0-clear", "v0.45.0-clear"} {
+		fx := upgradeFixtureNamed(t, name)
+		db := openSQLite(t, fx.copyTo(t))
+		if err := store.Apply(t.Context(), db); err != nil {
+			t.Fatal(err)
+		}
+		var log bytes.Buffer
+		if got := fx.holdsTLS(t, store.New(db), slog.New(slog.NewTextHandler(&log, nil))); got != 0 {
+			t.Errorf("%s: the ReferenceCount is %d", name, got)
+		}
+		if !strings.Contains(log.String(), "matter.tls.endpoint.references.unknown") {
+			t.Errorf("%s: nothing names the endpoint:\n%s", name, &log)
+		}
+	}
 }
 
 func (fx upgradeFixture) holdsTLSReferenceCount(t *testing.T) {
@@ -461,7 +473,7 @@ func (fx upgradeFixture) holdsTLSReferenceCount(t *testing.T) {
 	if err := store.Apply(t.Context(), db); err != nil {
 		t.Fatal(err)
 	}
-	if got := fx.holdsTLS(t, store.New(db)); got != fx.exp.TLS.Count {
+	if got := fx.holdsTLS(t, store.New(db), nil); got != fx.exp.TLS.Count {
 		t.Errorf("%s: the ReferenceCount is %d, was %d", fx.name, got, fx.exp.TLS.Count)
 	}
 }
@@ -687,7 +699,7 @@ func (fx upgradeFixture) holdsRecords(t *testing.T, st node.StorePort, starts in
 		}
 	}
 	if exp.TLS != nil {
-		fx.holdsTLS(t, st)
+		fx.holdsTLS(t, st, nil)
 	}
 }
 
@@ -735,9 +747,9 @@ func (fx upgradeFixture) holdsLock(t *testing.T, st node.StorePort) {
 // upgradeTLSKeys stands in for a host's TLS key store.
 type upgradeTLSKeys struct{ tcmdef.CertificatePort }
 
-// holdsTLS holds the provisioned TLS endpoint and returns its ReferenceCount
-// (TestUpgradeKeepsTheTLSReferenceCount).
-func (fx upgradeFixture) holdsTLS(t *testing.T, st node.StorePort) uint8 {
+// holdsTLS holds the provisioned TLS endpoint and returns its ReferenceCount.
+// log takes what the server says of it, nil the default.
+func (fx upgradeFixture) holdsTLS(t *testing.T, st node.StorePort, log *slog.Logger) uint8 {
 	t.Helper()
 	ctx, want := t.Context(), fx.exp.TLS
 	certs, err := tls.NewCertificateManagement(ctx, tls.CertificateManagementConfig{
@@ -747,7 +759,7 @@ func (fx upgradeFixture) holdsTLS(t *testing.T, st node.StorePort) uint8 {
 		t.Errorf("the TLS certificates: %v", err)
 		return 0
 	}
-	endpoints, err := tls.NewClientManagement(ctx, tls.ClientManagementConfig{Version: versiontest.Profile(), MaxProvisioned: 5, Certificates: certs, Store: st, Key: "root"})
+	endpoints, err := tls.NewClientManagement(ctx, tls.ClientManagementConfig{Version: versiontest.Profile(), MaxProvisioned: 5, Certificates: certs, Store: st, Key: "root", Logger: log})
 	if err != nil {
 		t.Errorf("the TLS endpoints: %v", err)
 		return 0
