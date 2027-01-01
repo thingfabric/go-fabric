@@ -279,14 +279,20 @@ the lock held and must not call the cache.
 takes a fresh snapshot of the set and swaps the new topology in
 atomically, so an in-flight request always sees one consistent topology.
 
-Two reassemblies that run at the same time are not ordered: the last one to
-finish wins, even when it took its snapshot first. Call `Add`, `Remove`
-and `Forget` from one goroutine, or serialise them yourself.
+Reassemblies run one after the other, and each takes its snapshot after the
+one before it was installed. `Add`, `Remove`, `Replace`, `Forget` and `Batch`
+may therefore be called from several goroutines at once: the topology served
+last has every change. The order in which waiting calls run is not defined, so
+calls about the same key whose order matters belong in one goroutine or one
+`Batch`.
+
+A device that is not part of the change goes on as before. A value it changes
+and a button it presses while the node reassembles are reported, once.
 
 The `Snapshotter` of a host with its own topology is called at `Start` and
 on every `Reassemble`, and its result is never cached.
 
-*Source: `node/aggregator.go` (`Aggregator.Add`, `Remove`), `node/reserve.go` (`Aggregator.Forget`), `bridge/bridge.go` (`Snapshotter`), `bridge/bridge_lifecycle.go` (`Bridge.Reassemble`).*
+*Source: `node/aggregator.go` (`Aggregator.Add`, `Remove`, `reassembleMu`), `node/reserve.go` (`Aggregator.Forget`), `bridge/bridge.go` (`Snapshotter`), `bridge/bridge_lifecycle.go` (`Bridge.Reassemble`), `bridge/subscribe_wiring.go` (`tellMissedChanges`, `toldListener`), `bridge/switch_hooks.go`.*
 
 ## Contexts and shutdown
 
