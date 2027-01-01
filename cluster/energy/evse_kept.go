@@ -46,7 +46,8 @@ type evseKept struct {
 // evseRecord is the value of [keptEvseSession]. The targets are the user's weekly plan
 // for the vehicle, which connectedhomeip stores too (EvseTargetsDelegate::SetTargets,
 // examples/evse-app/evse-common/src/EnergyEvseTargetsStore.cpp:368-384, loaded at the
-// start, EnergyEvseMain.cpp:134, by LoadTargets, :75-94, at 043d5633).
+// start, LoadTargets, EnergyEvseMain.cpp:134, and LoadTargets,
+// EnergyEvseTargetsStore.cpp:75-94, at 043d5633).
 type evseRecord struct {
 	evseKept
 	// Targets are evseDayTargets, read apart: what the server cannot read of a plan
@@ -165,9 +166,9 @@ var errEvseKept = errors.New("energy: the kept state of an EnergyEvse has a nega
 // instants as in connectedhomeip (LoadPersistentValues,
 // examples/evse-app/evse-common/src/EnergyEvseManager.cpp:67-111 at 043d5633): a
 // direction whose instant is ahead, or that has none, is enabled; one whose instant
-// passed is disabled and its currents cleared (:154-178). While the node has no
-// time a charge goes on (IsEnabledAtStartup, :30-45) and is checked with the first
-// time there is. A discharge with an instant is not: it waits for the time and goes
+// passed is disabled and its currents cleared (LoadPersistentValues, :154-178). While
+// the node has no time a charge goes on (IsEnabledAtStartup, :30-45) and is checked
+// with the first time there is. A discharge with an instant is not: it waits for the time and goes
 // on then, if the instant is still ahead.
 //
 // The host is told once the server is served ([EvseServer.MatterStart]), of Disabled

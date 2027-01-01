@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2023-2024 Project CHIP Authors, Apache-2.0.
 
 package energy_test
 
@@ -114,10 +114,10 @@ func evseClock() *clocktest.Fake {
 }
 
 // TestEvseStart holds what connectedhomeip's charger starts with
-// (examples/evse-app/evse-common/src/EnergyEvseManager.cpp:30-45, :67-111, :154-178
-// at 043d5633): SupplyState follows from the two instants, one that passed is cleared
-// with its currents. Without a time a charge goes on as there; a discharge with an
-// instant waits for the time here.
+// (examples/evse-app/evse-common/src/EnergyEvseManager.cpp:30-45,
+// and LoadPersistentValues, :67-111, :154-178, at 043d5633): SupplyState follows from
+// the two instants, one that passed is cleared with its currents. Without a time a
+// charge goes on as there; a discharge with an instant waits for the time here.
 func TestEvseStart(t *testing.T) {
 	t.Parallel()
 	const hour, day = 3600, 24 * 3600

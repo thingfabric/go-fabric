@@ -253,7 +253,7 @@ func f() {
 // each Matter version whose definition is written out.
 const (
 	citecheckConstructRatchet    = 0
-	citecheckNamesNothingInCode  = 5669
+	citecheckNamesNothingInCode  = 5668
 	citecheckNamesNothingInTests = 3224
 	citecheckNamesNothingInDocs  = 765
 )

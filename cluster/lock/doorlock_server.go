@@ -293,10 +293,10 @@ type DoorLockServer struct {
 	initial        store.DoorLockAuth
 	stored, served bool
 
-	// attempts is the count of wrong codes and the lockout, Internal of
-	// DoorLockServer.ts:1581-1583, and the fabrics' SetCredential attempts at data
-	// another fabric's credential may have; guard is the limit of the latter
-	// ([credentialGuesses]). lockoutTimer ends a lockout for the lockoutObservers
+	// attempts is the count of wrong codes and the lockout (wrongCodeCount and
+	// lockoutEndsAt of Internal, DoorLockServer.ts:1581-1583). It also has each
+	// fabric's tries to set a credential whose data another fabric may have; guard
+	// is the limit of the latter ([credentialGuesses]). lockoutTimer ends a lockout for the lockoutObservers
 	// while follows: from MatterStart until MatterClose begins.
 	attempts         *attempts
 	guard            guessGuard

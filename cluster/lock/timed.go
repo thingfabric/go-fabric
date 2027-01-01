@@ -148,9 +148,9 @@ func (s *DoorLockServer) followsState() bool {
 
 // judgeLocked follows a known state of the lock. Two rules are connectedhomeip's:
 // Locked, by whatever path, ends the relock and the kept duration, and every unlock
-// starts AutoRelockTime (SetLockState, src/app/clusters/door-lock-server/DoorLockCluster.cpp:666-672
-// and :688-694 at 043d5633). NotFullyLocked starts nothing and ends nothing, as there
-// (:649-654). In matter.js only a command starts a relock, and a Locked the
+// starts AutoRelockTime (SetLockState, src/app/clusters/door-lock-server/DoorLockCluster.cpp:666-672,
+// and ScheduleAutoRelock, :688-694, at 043d5633). NotFullyLocked starts nothing and
+// ends nothing, as there (:649-654). In matter.js only a command starts a relock, and a Locked the
 // application sets does not end it (#scheduleAutoRelock, #autoRelock,
 // DoorLockServer.ts:956-972 at 2fc8945be).
 //
