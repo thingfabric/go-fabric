@@ -14,6 +14,12 @@ pseudo-version of `main`.
 
 - `store.Restore` puts a snapshot (`store.Snapshot`, `Node.SnapshotStore`, `Controller.SnapshotStore`) in the place of a node's or a controller's database. It removes the `-wal`, `-shm` and `-journal` files of the former database, which a killed process leaves and which damage a file put beside them by hand, checks the copy before it touches the former store (`store.ErrSnapshotUnsound`), refuses a database that is open (`store.ErrLocked`), and is all or nothing across a crash: the next `store.OpenSQLite` finishes a restore that was decided. The snapshot stays where it is. A host that renamed its snapshot into place calls `Restore` instead (`docs/guides/persistence.md`, "Restoring a snapshot").
 
+- `controller/client/sqlstore`: the node registry carries its schema version, `sqlstore.SchemaVersion`, in the database, and `sqlstore.Apply`, `sqlstore.Upgrade` and `sqlstore.CheckSchema` refuse one a newer release wrote with `store.ErrSchemaNewer`. Nothing changes until a later release moves the version.
+
+### Fixed
+
+- `controller.New` leaves a database it refuses as it is. When `store.Apply` refused the database, for foreign keys that are off for one, the schema of the node registry was brought up to date all the same, and the earlier release then showed every paired node as not commissioned.
+
 ### Changed
 
 - `store.Apply`, `sqlitestore.Apply` and `sqlstore.Apply` read a database whose schema is current and no longer write it, and `store.OpenSQLite` opens it when the lock's `.pid` file cannot be written, so a full or read-only disk does not keep a readable store from opening. A connection SQLite opened read-only is given up at the first refused write; the next one writes once the disk takes writes again, without a restart.

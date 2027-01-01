@@ -744,7 +744,16 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 // openState migrates cfg.DB, opens the controller's stores and loads the
 // kept diagnostic reports.
 func (c *Controller) openState(ctx context.Context, cfg Config, log *slog.Logger) (err error) {
-	if err := errors.Join(store.Apply(ctx, cfg.DB), sqlstore.Apply(ctx, cfg.DB)); err != nil {
+	// Both schemas or neither: each refusal comes before the first write of
+	// either, so a database New refuses is left for the release that reads it.
+	// store.Apply makes its own first.
+	if err := sqlstore.CheckSchema(ctx, cfg.DB); err != nil {
+		return err
+	}
+	if err := store.Apply(ctx, cfg.DB); err != nil {
+		return err
+	}
+	if err := sqlstore.Apply(ctx, cfg.DB); err != nil {
 		return err
 	}
 	if c.st, c.nodeStore, err = openStores(ctx, cfg, log); err != nil {

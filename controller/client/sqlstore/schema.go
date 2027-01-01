@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	"embed"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -17,6 +18,7 @@ import (
 
 	"thingfabric.dev/go-fabric/internal/schemaddl"
 	"thingfabric.dev/go-fabric/internal/writetx"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // schemaDDL is the DDL this package's queries are written against.
@@ -36,8 +38,12 @@ func Schema() string { return schemaDDL }
 // Apply executes [Schema] against db, then [Upgrade]. Every statement is
 // idempotent, so it is meant to run on every boot; a database that has the
 // whole schema is read, not written. It neither opens the database nor sets
-// pragmas.
+// pragmas. Like Upgrade it refuses a registry a newer release wrote
+// ([CheckSchema]) before it writes anything.
 func Apply(ctx context.Context, db *sql.DB) error {
+	if err := CheckSchema(ctx, db); err != nil {
+		return err
+	}
 	missing, err := schemaddl.Missing(ctx, db, schemaDDL)
 	if err == nil && len(missing) > 0 {
 		_, err = db.ExecContext(ctx, schemaDDL)
@@ -63,7 +69,13 @@ func Apply(ctx context.Context, db *sql.DB) error {
 //     create matter_client_entries when the database lacks it, move the
 //     node's own entries out of the image (the values v3 sealed stay until
 //     [NewSealed] moves them) and write the mark.
+//   - [SchemaVersion] is stamped into matter_client_metadata, in the
+//     transaction of the steps; a registry stamped higher is refused before
+//     any of them ([CheckSchema]).
 func Upgrade(ctx context.Context, db *sql.DB) error {
+	if err := CheckSchema(ctx, db); err != nil {
+		return err
+	}
 	due, err := nextStep(ctx, db)
 	if err != nil {
 		return fmt.Errorf("sqlstore: upgrade: %w", err)
@@ -77,25 +89,79 @@ func Upgrade(ctx context.Context, db *sql.DB) error {
 	return nil
 }
 
+// SchemaVersion is the registry's schema version this release writes: the
+// number of its [Migrations]. It has a stamp of its own beside
+// store.SchemaVersion's, as the two schemas change apart and a registry may
+// have a file to itself. A release that changes the schema adds a migration
+// and moves the version with it (TestSchemaVersionCountsTheMigrations).
+const SchemaVersion = 4
+
+// metadataKeySchemaVersion is the matter_client_metadata key of the stamp.
+const metadataKeySchemaVersion = "sqlstore.schema_version"
+
+// CheckSchema refuses a registry a newer release wrote, stamped with a
+// version above [SchemaVersion], with an error that wraps
+// [store.ErrSchemaNewer]: this release would read its rows without their
+// meaning. It writes nothing. A database without the stamp (a new one, or one
+// an earlier release wrote) passes. [Apply] and [Upgrade] ask it first; a host
+// that applies another schema to the same database asks before that, so that a
+// database it cannot use is left as it is.
+func CheckSchema(ctx context.Context, db *sql.DB) error {
+	stamped, err := schemaStamp(ctx, db)
+	if err != nil {
+		return fmt.Errorf("sqlstore: read the schema version: %w", err)
+	}
+	if stamped > SchemaVersion {
+		return fmt.Errorf("sqlstore: the node registry: %w: schema version %d, this release writes %d", store.ErrSchemaNewer, stamped, SchemaVersion)
+	}
+	return nil
+}
+
+// schemaStamp is the version q's registry is stamped with, 0 for none.
+func schemaStamp(ctx context.Context, q rowQuerier) (int64, error) {
+	var stamped int64
+	if has, err := hasColumn(ctx, q, "matter_client_metadata", "value"); err != nil || !has {
+		return 0, err
+	}
+	err := q.QueryRowContext(ctx, `SELECT value FROM matter_client_metadata WHERE key = ?`, metadataKeySchemaVersion).Scan(&stamped)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	return stamped, err
+}
+
 // runDueSteps runs the steps due, all of them or none, each asked for under the
 // write lock: another process that upgrades the same file may have run it.
 func runDueSteps(ctx context.Context, db *sql.DB) error {
 	return writetx.Run(ctx, db, func(conn *sql.Conn) error {
-		for range migrationVersions {
+		for range migrationVersions { // the steps after v1, then the stamp
 			due, err := nextStep(ctx, conn)
-			if err != nil || due == "" {
+			if err != nil {
 				return err
+			}
+			if due == "" {
+				return nil
+			}
+			if due == stampStep {
+				if _, err := conn.ExecContext(ctx, `INSERT OR REPLACE INTO matter_client_metadata(key, value) VALUES(?, ?)`, metadataKeySchemaVersion, SchemaVersion); err != nil {
+					return fmt.Errorf("stamp the schema version: %w", err)
+				}
+				return nil
 			}
 			if _, err := conn.ExecContext(ctx, mustMigrationFile(due+".up.sql")); err != nil {
 				return fmt.Errorf("%s: %w", due, err)
 			}
 		}
-		return nil
+		return errors.New("the steps do not end")
 	})
 }
 
-// nextStep is the first migration version q's database lacks ([Upgrade]), ""
-// when it lacks none or has no matter_client_values.
+// stampStep is the step after the last migration: the schema version's stamp.
+const stampStep = "stamp"
+
+// nextStep is the first migration version q's database lacks ([Upgrade]),
+// [stampStep] when it lacks the stamp alone, "" when it lacks none or has no
+// matter_client_values.
 func nextStep(ctx context.Context, q rowQuerier) (string, error) {
 	var tables int
 	if err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'matter_client_values'`).Scan(&tables); err != nil || tables == 0 {
@@ -120,6 +186,9 @@ func nextStep(ctx context.Context, q rowQuerier) (string, error) {
 	}
 	if moved == 0 {
 		return "v4", nil
+	}
+	if stamped, err := schemaStamp(ctx, q); err != nil || stamped != SchemaVersion {
+		return stampStep, err
 	}
 	return "", nil
 }

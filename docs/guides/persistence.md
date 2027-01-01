@@ -405,7 +405,7 @@ and `sqlstore.Apply`:
 | `matter_client_entries`, `icd.keys` and `icd` | each node's ICD Check-In registration: the key and the pending key in `icd.keys` (a secret), counter state, monitored subject and client type in `icd` |
 | `matter_client_entries`, `onboarding.code` and `onboarding` | a node's onboarding code, when kept (`Config.KeepOnboardingCodes`) or attached: the code in `onboarding.code` — a secret, like the keys above — its source, the time and the checks it passed in `onboarding` |
 | `matter_metadata`, `store.seal_scrub_owed` | set while the file owes a scrub: of a sealing, of a secret adopted with `store.AdoptSecretSetting`, or of a root key `controller.Config.CAKey` took out of the database (`store.Store.ScrubOwed`) |
-| `matter_client_metadata` | the registry's marks: `sqlstore.seal_scrub_owed` while a sealing's scrub of the file has not finished (`sqlstore.NewSealed`, `Store.ScrubOwed`), and the seal canary `sqlstore.seal_canary`, its sealed value in `data` (v3) |
+| `matter_client_metadata` | the registry's marks: `sqlstore.seal_scrub_owed` while a sealing's scrub of the file has not finished (`sqlstore.NewSealed`, `Store.ScrubOwed`), the seal canary `sqlstore.seal_canary`, its sealed value in `data` (v3), and the registry's schema version `sqlstore.schema_version` |
 
 The two `controller.ca` keys are `ca.SettingStore`'s default; another
 `Key` moves both. The controller keeps one CASE resumption record per node
@@ -434,7 +434,10 @@ Each schema ships three ways:
   and runs v4, which moves the nodes' own entries out of
   `matter_client_values` into `matter_client_entries` (the values a v3
   release sealed move with the next `sqlstore.NewSealed`, which opens them
-  under the key it checks on the canary).
+  under the key it checks on the canary). The registry has a schema
+  version of its own (`sqlstore.SchemaVersion`), stamped and refused as the
+  store's is; `controller.New` asks for both before it writes either
+  (`sqlstore.CheckSchema`), so a database it refuses stays as it was.
 - **`Migrations()`** returns the same schema as versioned steps (`v1`,
   `v2`, …), each with `Up` and `Down`, for a host that runs its own
   migration tool. A released step never changes. Pin
