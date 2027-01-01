@@ -299,6 +299,7 @@ var (
 // typedLayer are the interfaces whose methods are the typed layer's and
 // the contract's, never a Host's.
 var typedLayer = []reflect.Type{
+	reflect.TypeFor[contract.TimedStateKeeper](),
 	reflect.TypeFor[contract.ClusterServer](),
 	reflect.TypeFor[contract.ClusterDataVersion](),
 	reflect.TypeFor[contract.ElectricalReadings](),

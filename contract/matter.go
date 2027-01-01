@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"hash/fnv"
 	"sync"
+	"time"
 
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -1026,6 +1027,52 @@ type AttributeReportNotifier interface {
 type Lifecycle interface {
 	MatterStart(ctx context.Context) error
 	MatterClose(ctx context.Context) error
+}
+
+// TimedState is a state of the device that a command limited in time, as one
+// server hands it to the next: a lock unlocked until its relock, a light on
+// until its timed off.
+type TimedState struct {
+	// Duration is the whole time the state was given, which a start that
+	// finds the state still there gives it anew. Zero when it was dropped: the
+	// state was seen to end before its time.
+	Duration time.Duration
+	// Running says that the time was running when the server closed, and
+	// Remaining what is left of it: zero or less when it has run out since.
+	Running   bool
+	Remaining time.Duration
+}
+
+// TimedStateKeeper is the optional capability of a [ClusterServer] that undoes
+// what a command did once a time has run out — DoorLock's relock, OnOff's timed
+// off. Its timer ends with the server ([Lifecycle]); without a keeper of the
+// time the device would stay in a state the user meant to end.
+//
+// Two things keep it. The bridge hands the running time of a server that leaves
+// the topology to the one that serves the same cluster of the same endpoint from
+// then on, which ends the state when the first would have; with none there the
+// time is dropped. The node stores the duration while there is one
+// (docs/guides/persistence.md) and gives it to the server of a later start. That
+// one waits for the device's state, as the host or the restored attributes give
+// it: a state that still holds then lasts the whole duration once more, one that
+// has ended drops it.
+//
+// A server that wraps another one forwards the four methods, or the time ends
+// with the one it wraps.
+type TimedStateKeeper interface {
+	// MatterKeptDuration is the duration to store; zero for none.
+	MatterKeptDuration() time.Duration
+	// OnMatterKeptDuration calls cb after each change of it that is not the
+	// server's close. It returns a closure that ends the subscription.
+	OnMatterKeptDuration(cb func(ctx context.Context)) (unsubscribe func())
+	// MatterTakeTimedState returns the state of a server that was closed, which
+	// keeps nothing of it.
+	MatterTakeTimedState(ctx context.Context) TimedState
+	// MatterContinueTimedState goes on with a state another server was closed
+	// in, or, when it was not Running, waits to start its Duration. A server that
+	// has carried out a command since it was made or closed knows better and
+	// ignores it.
+	MatterContinueTimedState(ctx context.Context, state TimedState)
 }
 
 // EventPriority mirrors the Matter §7.14.1.3 priority enum.

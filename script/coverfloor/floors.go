@@ -306,6 +306,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/internal/serverlife", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/sessionturn", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/specbase", min: 100},
+	{pkg: "thingfabric.dev/go-fabric/internal/timedstate", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/destguard", min: 92},
 	{pkg: "thingfabric.dev/go-fabric/internal/dclcert", min: 94},
 	{pkg: "thingfabric.dev/go-fabric/internal/revocation", min: 96},
