@@ -273,7 +273,7 @@ func (s *sockets) survivesReadError(ctx context.Context, family string, err erro
 	if *consecutive >= maxConsecutiveReadErrors {
 		if s.querier != nil {
 			s.querier.Error("mdns.querier.receive_stopped", append(attrs,
-				slog.String("hint", "mDNS answers over this address family are not heard until the querier is opened again"))...)
+				slog.String("hint", "mDNS answers over this address family are not heard until the querier opened its sockets again, which it tries each minute"))...)
 		} else {
 			s.log.Error("mdns.responder.read_giving_up", append(attrs,
 				slog.String("hint", "mDNS answering stopped; commissioners will not discover this node until it restarts"))...)
@@ -389,7 +389,7 @@ func (s *sockets) link(ifIndex int) link {
 // supportsIpv4 at 2fc8945be), and the families of all its addresses.
 func (s *sockets) linkOf(ifi net.Interface) link {
 	h := hostIfaceOf(ifi)
-	l := link{index: ifi.Index, name: ifi.Name, listed: true, nets: h.nets}
+	l := link{index: ifi.Index, name: ifi.Name, loopback: h.loopback, listed: true, nets: h.nets}
 	for _, ip := range h.ips {
 		if ip.To4() != nil {
 			l.has4 = true
@@ -439,30 +439,6 @@ func (s *sockets) multicast(pkt []byte, l link) (Reach, error) {
 		}
 	}
 	return reachOf(tried, ok), errors.Join(errs...)
-}
-
-// multicastByDefault sends pkt once per address family, on the interface the
-// socket's multicast goes out on.
-func (s *sockets) multicastByDefault(pkt []byte) error {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	if s.closed {
-		return net.ErrClosed
-	}
-	var errs []error
-	sent := false
-	if s.pc4 != nil {
-		_, err := s.pc4.WriteTo(pkt, nil, mdnsGroup4)
-		sent, errs = sent || err == nil, append(errs, err)
-	}
-	if s.pc6 != nil {
-		_, err := s.pc6.WriteTo(pkt, nil, mdnsGroup6)
-		sent, errs = sent || err == nil, append(errs, err)
-	}
-	if sent {
-		return nil
-	}
-	return errors.Join(errs...)
 }
 
 // unicast implements [wire]: the packet goes to dst, the query's source
@@ -672,29 +648,11 @@ func hostAddrsFor(exclude func(string) bool) func(ifIndex int) []net.IP {
 	}
 }
 
-// joinMcast4 / joinMcast6 bind a fresh UDP socket to port 5353 and join
-// the mDNS group on every multicast interface. The multicast wildcard
-// bind (SO_REUSEADDR) coexists with the OS responder and with the
-// module's querier; bind + JoinGroup is the approach both Linux and macOS
-// support.
-func joinMcast4() (*ipv4.PacketConn, error) { return joinMcast4On(listMulticastInterfaces()) }
-
-// joinMcast4On is joinMcast4 on ifaces.
-func joinMcast4On(ifaces []net.Interface) (*ipv4.PacketConn, error) {
-	pc, joined, err := bindMcast4(ifaces)
-	if err != nil {
-		return nil, err
-	}
-	if len(joined) == 0 {
-		_ = pc.Close()
-		return nil, errors.New("mdns: no multicast interface accepted IPv4 join")
-	}
-	return pc, nil
-}
-
-// bindMcast4 / bindMcast6 are joinMcast4 / joinMcast6 without the demand
-// that an interface accepted the join: the socket and the interfaces
-// (by index) that joined.
+// bindMcast4 / bindMcast6 bind a fresh UDP socket to port 5353 and join the
+// mDNS group on each of ifaces that accepts it: the socket and the interfaces
+// (by index) that joined, none of which is no error. The multicast wildcard
+// bind (SO_REUSEADDR) coexists with the OS responder and with the module's
+// querier; bind + JoinGroup is the approach both Linux and macOS support.
 func bindMcast4(ifaces []net.Interface) (*ipv4.PacketConn, map[int]bool, error) {
 	addr := &net.UDPAddr{IP: net.IPv4(224, 0, 0, 0), Port: 5353}
 	conn, err := net.ListenUDP("udp4", addr)
@@ -736,21 +694,6 @@ func bindMcast4(ifaces []net.Interface) (*ipv4.PacketConn, map[int]bool, error) 
 	return pc, joined, nil
 }
 
-func joinMcast6() (*ipv6.PacketConn, error) { return joinMcast6On(listMulticastInterfaces()) }
-
-// joinMcast6On is joinMcast6 on ifaces.
-func joinMcast6On(ifaces []net.Interface) (*ipv6.PacketConn, error) {
-	pc, joined, err := bindMcast6(ifaces)
-	if err != nil {
-		return nil, err
-	}
-	if len(joined) == 0 {
-		_ = pc.Close()
-		return nil, errors.New("mdns: no multicast interface accepted IPv6 join")
-	}
-	return pc, nil
-}
-
 func bindMcast6(ifaces []net.Interface) (*ipv6.PacketConn, map[int]bool, error) {
 	addr := &net.UDPAddr{IP: net.ParseIP("ff02::"), Port: 5353}
 	conn, err := net.ListenUDP("udp6", addr)
@@ -765,7 +708,7 @@ func bindMcast6(ifaces []net.Interface) (*ipv6.PacketConn, map[int]bool, error) 
 	group := &net.UDPAddr{IP: net.ParseIP("ff02::fb")}
 	joined := map[int]bool{}
 	var primaryIface *net.Interface
-	// One snapshot — see joinMcast4 for why the list must not be
+	// One snapshot — see bindMcast4 for why the list must not be
 	// re-enumerated inside the loop.
 	for i := range ifaces {
 		ifi := ifaces[i]

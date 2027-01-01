@@ -36,6 +36,7 @@ pseudo-version of `main`.
 
 - `controller`: a sleeping device that had restarted, after a change of its battery for instance, was never heard of again by a controller without `Camera` and `OTA`: the device had no address to send its Check-In to. Every controller announces its operational record now. The subscription's wait for a sleeping device is bounded besides: when a Check-In was missed, the controller tries to reach the device by itself. Any message of the device and a session it opened count as a sign that it is awake, and a Check-In has a connection attempt under way sent again at once.
 - `controller/client`: a node that was away when the controller started had its subscription back up to an hour after its return, because the pause between two attempts had grown to that. The first read of a node waits for the connection without a limit now, as the subscription after it does, and a session the node opens ends the pause.
+- `mdns`, `controller`: a controller without `Config.Interfaces` joined the mDNS groups once, when it started. It heard nothing on a network interface that came up later or was created again, and `controller.New` failed without an interface. `mdns.OpenQueryConn` joins each interface as it comes, and opens without one. Its questions go out on every interface, where they used to leave on one: a device on the host's second network is found too. Sockets that stopped receiving after repeated read errors are opened again within a minute (`mdns.querier.reopened`).
 
 ### Changed
 

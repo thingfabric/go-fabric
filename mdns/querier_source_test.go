@@ -45,7 +45,7 @@ func TestQuerierTakesMessagesOfItsLinks(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
-				q := newMulticastQueryConn(discardLog)
+				q := newMulticastQueryConn(nil, discardLog)
 				atHome(q.wire, table...)
 				ctx, cancel := context.WithCancel(t.Context())
 				go q.wire.serve(ctx, "v4", scripted(ctx, []step{{msg: "answer", ifIndex: c.ifIndex, src: &net.UDPAddr{IP: net.ParseIP(c.ip), Port: 5353, Zone: c.zone}}}))

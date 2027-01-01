@@ -1415,6 +1415,11 @@ held one idle longest past the 5-minute grace, or is closed
 
 ### Network interfaces
 
+Without `Config.Interfaces` the DNS-SD questions go out on every multicast
+interface of the host. One that comes up later, or is removed and created again,
+is joined with the next question or within a minute, so a controller can start
+before the network does.
+
 `Config.Interfaces: []string{"eth0"}` holds a controller on a host with
 several networks to the named ones. What is held:
 
@@ -1442,7 +1447,7 @@ name: there nothing is announced until the interface appears, here a misspelt
 name would look like a home without devices. A container bridge is used when it
 is named; no default filter applies.
 
-*Source: `controller/controller.go` (`Config.Interfaces`), `mdns/query_conn_named.go`, `client/peer/candidates.go` (`Dialable`), `transport/udp/multicast.go`.*
+*Source: `controller/controller.go` (`Config.Interfaces`), `mdns/query_conn_multicast.go`, `client/peer/candidates.go` (`Dialable`), `transport/udp/multicast.go`.*
 
 ### Network profiles
 
