@@ -665,6 +665,11 @@ func (b *Bridge) AttachAggregatorClusters(servers []contract.ClusterServer) erro
 // bridge — and decides again when the served topology changed while it
 // acted: whichever swap or Stop changed it last leaves each server it
 // touched as that topology serves it.
+//
+// The servers that left are closed before any is started, and the time a
+// command's state had left in one of them goes to the server that serves the same
+// cluster of the same endpoint now ([contract.TimedStateKeeper]); without one it
+// is dropped. Stop leaves it with the server, which a later Start starts again.
 func (b *Bridge) reconcileQuiescers(ctx context.Context, touched ...*endpoint.Topology) error {
 	return b.reconcileWith(ctx, nil, touched...)
 }
@@ -674,12 +679,14 @@ func (b *Bridge) reconcileQuiescers(ctx context.Context, touched ...*endpoint.To
 // [Bridge.AttachRootClusters] replaced on the live topology — judged first.
 func (b *Bridge) reconcileWith(ctx context.Context, extra []reconciledServer, touched ...*endpoint.Topology) error {
 	var errs []error
+	timed := timedStates{}
 	for {
 		b.mu.RLock()
 		served, gen := b.servedTopology, b.servedGen
 		b.mu.RUnlock()
 		at := map[contract.ClusterServer]uint16{}
-		for _, srv := range reconciled(served) {
+		now := reconciled(served)
+		for _, srv := range now {
 			at[srv.server] = uint16(srv.endpoint)
 		}
 		done := map[contract.ClusterServer]bool{}
@@ -694,22 +701,73 @@ func (b *Bridge) reconcileWith(ctx context.Context, extra []reconciledServer, to
 		// (endpoint.Endpoint.TakeRetiredServers). Taken after the lists
 		// above, whose materialisations may retire them.
 		lists = append(lists, retiredServers(served, touched))
-		for _, list := range lists {
-			for _, r := range list {
-				srv := r.server
-				if done[srv] {
-					continue
-				}
-				done[srv] = true
-				id, serves := at[srv]
-				errs = append(errs, b.reconcileServer(ctx, r, id, serves)...)
+		all := slices.Concat(lists...)
+		for _, r := range all {
+			if _, serves := at[r.server]; serves || done[r.server] {
+				continue
 			}
+			done[r.server] = true
+			errs = append(errs, b.reconcileServer(ctx, r, 0, false)...)
+			if served != nil {
+				timed.take(ctx, r)
+			}
+		}
+		timed.hand(ctx, now)
+		for _, r := range all {
+			if done[r.server] {
+				continue
+			}
+			done[r.server] = true
+			errs = append(errs, b.reconcileServer(ctx, r, at[r.server], true)...)
 		}
 		b.mu.RLock()
 		moved := b.servedGen != gen
 		b.mu.RUnlock()
 		if !moved {
 			return errors.Join(errs...)
+		}
+	}
+}
+
+// timedStates are what closed servers had left of the times their commands gave
+// ([contract.TimedStateKeeper]), by the place they served.
+type timedStates map[timedPlace]contract.TimedState
+
+// timedPlace is a cluster of an endpoint.
+type timedPlace struct {
+	endpoint datatype.EndpointNumber
+	cluster  datatype.ClusterID
+}
+
+func timedPlaceOf(r reconciledServer) timedPlace {
+	return timedPlace{r.endpoint, r.server.MatterDescribe().ID}
+}
+
+// take takes what the closed server r had.
+func (t timedStates) take(ctx context.Context, r reconciledServer) {
+	k, ok := r.server.(contract.TimedStateKeeper)
+	if !ok {
+		return
+	}
+	if state := k.MatterTakeTimedState(ctx); state.Running || state.Duration > 0 {
+		t[timedPlaceOf(r)] = state
+	}
+}
+
+// hand gives each state to the server of its place among served. One nobody serves
+// stays for a topology swapped in meanwhile, and goes with the reconcile.
+func (t timedStates) hand(ctx context.Context, served []reconciledServer) {
+	if len(t) == 0 {
+		return
+	}
+	for _, r := range served {
+		k, ok := r.server.(contract.TimedStateKeeper)
+		if !ok {
+			continue
+		}
+		if state, ok := t[timedPlaceOf(r)]; ok {
+			delete(t, timedPlaceOf(r))
+			k.MatterContinueTimedState(ctx, state)
 		}
 	}
 }

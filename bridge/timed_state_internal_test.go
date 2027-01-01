@@ -1,0 +1,119 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 The go-fabric Authors.
+
+package bridge
+
+import (
+	"context"
+	"slices"
+	"sync"
+	"testing"
+	"time"
+
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
+	endpointpkg "thingfabric.dev/go-fabric/endpoint"
+)
+
+// timedServer is a server with a timed state; log names the calls of every server
+// that shares it.
+type timedServer struct {
+	rearmingServer
+	name  string
+	log   *callLog
+	state contract.TimedState
+}
+
+type callLog struct {
+	mu    sync.Mutex
+	calls []string
+}
+
+func (l *callLog) add(call string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.calls = append(l.calls, call)
+}
+
+func (l *callLog) take() []string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	out := l.calls
+	l.calls = nil
+	return out
+}
+
+func (s *timedServer) MatterStart(context.Context) error { s.log.add(s.name + " start"); return nil }
+
+func (s *timedServer) MatterClose(ctx context.Context) error {
+	s.log.add(s.name + " close")
+	return s.rearmingServer.MatterClose(ctx)
+}
+
+func (s *timedServer) MatterKeptDuration() time.Duration { return s.state.Duration }
+
+func (*timedServer) OnMatterKeptDuration(func(context.Context)) func() { return func() {} }
+
+func (s *timedServer) MatterTakeTimedState(context.Context) contract.TimedState {
+	s.log.add(s.name + " take")
+	out := s.state
+	s.state = contract.TimedState{}
+	return out
+}
+
+func (s *timedServer) MatterContinueTimedState(_ context.Context, state contract.TimedState) {
+	s.log.add(s.name + " continue")
+	s.state = state
+}
+
+// TestTimedStateGoesToTheSuccessor: what a replaced server had left goes to the
+// one that serves its cluster on its endpoint now, after the one closed and before
+// the other starts; without a successor, or with one on another endpoint, it is
+// gone. Stop leaves it where it is.
+func TestTimedStateGoesToTheSuccessor(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		log := &callLog{}
+		running := contract.TimedState{Duration: 30 * time.Second, Running: true, Remaining: 20 * time.Second}
+		first := &timedServer{name: "first", log: log, state: running}
+		second := &timedServer{name: "second", log: log}
+		third := &timedServer{name: "third", log: log}
+		snap := newSwitchedSnapshotter(first)
+		serve := func(id uint16, srv contract.ClusterServer) {
+			ep := snap.ep
+			snap.ep = &endpointpkg.Endpoint{
+				Version: ep.Version, ID: datatype.EndpointNumber(id), DeviceType: ep.DeviceType, SourceKey: endpointpkg.StringKey("timed"),
+				Scope: ep.Scope, Source: &serverSource{servers: []contract.ClusterServer{srv}},
+			}
+		}
+		b := newStartedBridgeWithSnapshotter(t, snap.snapshot)
+		log.take()
+
+		serve(7, second)
+		if err := b.Reassemble(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if got, want := log.take(), []string{"first close", "first take", "second continue", "second start"}; !slices.Equal(got, want) {
+			t.Errorf("a replacement calls %q, want %q", got, want)
+		}
+		if second.state != running {
+			t.Errorf("the successor has %+v, want %+v", second.state, running)
+		}
+
+		serve(8, third)
+		if err := b.Reassemble(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if got, want := log.take(), []string{"second close", "second take", "third start"}; !slices.Equal(got, want) {
+			t.Errorf("another endpoint calls %q, want %q", got, want)
+		}
+
+		third.state = running
+		if err := b.Stop(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if got, want := log.take(), []string{"third close"}; !slices.Equal(got, want) || third.state != running {
+			t.Errorf("Stop calls %q and leaves %+v, want %q and %+v", got, third.state, want, running)
+		}
+	})
+}
