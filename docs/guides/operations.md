@@ -71,6 +71,10 @@ So the operator's rules are the persistence guide's
 [`store/sqlite.go`](https://github.com/thingfabric/go-fabric/blob/main/store/sqlite.go) (`sqlitePragmas`, `OpenSQLite`), [`node/store_path.go`](https://github.com/thingfabric/go-fabric/blob/main/node/store_path.go) (`openStorePath`),
 [`node/node.go`](https://github.com/thingfabric/go-fabric/blob/main/node/node.go) (`Start`: the own window of a node without a fabric).*
 
+A node nobody talks to writes the operational time alone, once an hour after its
+first hour, each time in a transaction of its own. Every other write follows an
+event: a change of a nonvolatile value, a commissioning, a counter that is due.
+
 ## Ports and addresses
 
 | What | Default | Why |

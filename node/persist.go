@@ -449,19 +449,16 @@ func storeOperationalTime(ctx context.Context, st Settings, g *GeneralDiagnostic
 	return st.SetSetting(ctx, store.Setting(operationalTimeSetting), strconv.FormatInt(ms, 10))
 }
 
-// keepOperationalTime persists the operational time every interval until
-// ctx ends (wiring.go:1022-1039 at b4ea1f96^); Stop stores it once more.
-func keepOperationalTime(ctx context.Context, clk Clock, st Settings, g *GeneralDiagnosticsServer, interval time.Duration, logger *slog.Logger) {
-	tick := clock.Or(clk).NewTicker(interval)
-	defer tick.Stop()
+// keepOperationalTime persists the operational time at the times of schedule until
+// ctx ends; Stop stores it once more.
+func keepOperationalTime(ctx context.Context, clk Clock, st Settings, g *GeneralDiagnosticsServer, schedule clock.RetrySchedule, logger *slog.Logger) {
+	waits := schedule.Intervals(func() float64 { return 0 })
 	for {
-		select {
-		case <-ctx.Done():
+		if wait, _ := waits.Next(); !clock.Sleep(clock.Or(clk), wait, ctx.Done()) {
 			return
-		case <-tick.C():
-			if err := storeOperationalTime(ctx, st, g); err != nil {
-				logger.WarnContext(ctx, "gendiag.operational_hours.persist", slog.Any("err", err))
-			}
+		}
+		if err := storeOperationalTime(ctx, st, g); err != nil {
+			logger.WarnContext(ctx, "gendiag.operational_hours.persist", slog.Any("err", err))
 		}
 	}
 }

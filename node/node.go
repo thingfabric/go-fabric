@@ -84,9 +84,11 @@ var ErrStopIncomplete = bridge.ErrStopIncomplete
 // before Start completed: a window needs the node's socket.
 var ErrNotStarted = errors.New("node: not started")
 
-// operationalTimeInterval is how often the operational time is persisted
-// while the node runs (the daemon's time.Minute, main.go:420 at b4ea1f96^).
-const operationalTimeInterval = time.Minute
+// operationalTimes is when the operational time is persisted while the node runs,
+// beside the stop's write: soon after a start, then hourly. The attribute counts
+// hours, so a process that is killed loses less than half of its run and never more
+// than an hour, and an idle node does not write to its medium every minute for good.
+var operationalTimes = clock.RetrySchedule{InitialInterval: time.Minute, BackoffFactor: 2, MaximumInterval: time.Hour}
 
 // stopTimeout bounds the Stop [Node.Run] performs once its context ends
 // (the daemon's 5 s, main.go:422 at b4ea1f96^).
@@ -1821,7 +1823,7 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 	st := n.st
 	_ = n.keepers.Go(func() { // never closed: Go refuses nothing
 		n.contain("operational_time", func() {
-			keepOperationalTime(n.life, n.cfg.Clock, st, n.root.GeneralDiagnostics, operationalTimeInterval, n.logger)
+			keepOperationalTime(n.life, n.cfg.Clock, st, n.root.GeneralDiagnostics, operationalTimes, n.logger)
 		})
 	})
 

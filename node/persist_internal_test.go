@@ -90,17 +90,32 @@ func TestCountBootAndOperationalTime(t *testing.T) {
 			t.Error("a corrupt millisecond count was accepted")
 		}
 
+		counted := &countedSets{Settings: st}
 		kctx, cancel := context.WithCancel(ctx)
 		done := make(chan struct{})
 		go func() {
-			keepOperationalTime(kctx, nil, st, g, time.Millisecond, slog.New(slog.DiscardHandler))
+			keepOperationalTime(kctx, nil, counted, g, operationalTimes, slog.New(slog.DiscardHandler))
 			close(done)
 		}()
-		time.Sleep(20 * time.Millisecond) // twenty ticks of the bubble's virtual clock
+		time.Sleep(24 * time.Hour) // the bubble's virtual clock
 		synctest.Wait()
+		if counted.sets < 24 || counted.sets > 30 {
+			t.Errorf("the operational time was stored %d times in a day, want about once an hour", counted.sets)
+		}
 		cancel()
 		<-done
 	})
+}
+
+// countedSets counts the writes of a store.
+type countedSets struct {
+	Settings
+	sets int
+}
+
+func (c *countedSets) SetSetting(ctx context.Context, key store.SettingKey, value string) error {
+	c.sets++
+	return c.Settings.SetSetting(ctx, key, value)
 }
 
 // TestPersistedKeys: labels, versions and scene tables live under the
