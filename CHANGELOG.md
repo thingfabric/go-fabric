@@ -35,6 +35,7 @@ pseudo-version of `main`.
 - `controller/dcl.OpenCertificateStore` gives its first update up after three requests in a row without an answer. With a ledger that accepted connections and answered nothing it waited five seconds for every root on the list.
 - `dcl.VendorInfoService`: an answer of the ledger without a vendor this client can read is a failed refresh while the service has a stored list, and the list stays. It was replaced by nothing, and after the next restart every vendor outside the built-in list had lost its name.
 - `softwareupdate.Images.DownloadUpdate` with force keeps the stored image until the new one is downloaded and checked. It deleted the image first, so a download that failed left none to serve. With a `softwareupdate.BlobStreamer` a download is checked as it arrives and committed only when it passed; the store no longer reads the committed file back.
+- `bdx.FileSink`, `dcl.FileStore` and `dcl.DirectoryCRLStore` sync the directory after the rename, so a file that was reported written is still there after a power cut, and remove what a killed process left of a write to the same path. Every interrupted download of an OTA image left its part of the image for good. A temporary file is named with `.part-` and digits after the file's name in all three, and a write whose rename failed leaves none. Delete the `<file>.<digits>` files an earlier release left beside a trust store or its revocation lists by hand.
 
 ### Changed
 

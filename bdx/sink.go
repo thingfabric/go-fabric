@@ -7,10 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
-	"path/filepath"
 	"sync"
 	"sync/atomic"
+
+	"thingfabric.dev/go-fabric/internal/atomicfile"
 )
 
 // Sink receives the bytes of an inbound transfer: written in order, then
@@ -29,7 +29,9 @@ type Sink interface {
 
 // FileSink is a [Sink] writing a file at Path through a temporary file in
 // the same directory, renamed into place on a successful Close. A failed
-// transfer leaves Path as it was. matter.js's blob drivers replace the
+// transfer leaves Path as it was. What a killed process left of a transfer to
+// Path goes with the first write of the next one, so Path belongs to one process.
+// matter.js's blob drivers replace the
 // named blob as a whole (PersistedFileDesignator.ts:72-81); the rename is
 // how a file system does the same.
 type FileSink struct {
@@ -41,7 +43,7 @@ type FileSink struct {
 	// atomic count without it, so a progress read never waits for the
 	// disk (ADR 0026 P6).
 	io      sync.Mutex
-	tmp     *os.File
+	tmp     *atomicfile.File
 	written atomic.Int64
 	closed  bool
 }
@@ -58,7 +60,7 @@ func (s *FileSink) Write(p []byte) (int, error) {
 		return 0, errors.New("bdx: write to a closed file sink")
 	}
 	if s.tmp == nil {
-		f, err := os.CreateTemp(filepath.Dir(s.Path), filepath.Base(s.Path)+".part-*")
+		f, err := atomicfile.Create(s.Path)
 		if err != nil {
 			return 0, fmt.Errorf("bdx: file sink: %w", err)
 		}
@@ -85,29 +87,17 @@ func (s *FileSink) Close(transferErr error) error {
 			return nil
 		}
 		// An empty transfer still names a file.
-		f, err := os.CreateTemp(filepath.Dir(s.Path), filepath.Base(s.Path)+".part-*")
+		f, err := atomicfile.Create(s.Path)
 		if err != nil {
 			return fmt.Errorf("bdx: file sink: %w", err)
 		}
 		s.tmp = f
 	}
-	name := s.tmp.Name()
 	if transferErr != nil {
-		_ = s.tmp.Close()
-		_ = os.Remove(name)
+		s.tmp.Discard()
 		return nil
 	}
-	if err := s.tmp.Sync(); err != nil {
-		_ = s.tmp.Close()
-		_ = os.Remove(name)
-		return fmt.Errorf("bdx: file sink: %w", err)
-	}
-	if err := s.tmp.Close(); err != nil {
-		_ = os.Remove(name)
-		return fmt.Errorf("bdx: file sink: %w", err)
-	}
-	if err := os.Rename(name, s.Path); err != nil {
-		_ = os.Remove(name)
+	if err := s.tmp.Commit(); err != nil {
 		return fmt.Errorf("bdx: file sink: %w", err)
 	}
 	return nil

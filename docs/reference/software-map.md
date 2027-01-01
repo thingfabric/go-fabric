@@ -114,7 +114,7 @@ flowchart TD
   L3["model-and-protocol (176)"]
   L2["security-and-storage (24)"]
   L1["transport (9)"]
-  L0["foundation (41)"]
+  L0["foundation (42)"]
   L8 -->|7| L7
   L8 -->|36| L6
   L8 -->|10| L5
@@ -132,7 +132,7 @@ flowchart TD
   L7 -->|16| L0
   L6 -->|6| L5
   L6 -->|12| L4
-  L6 -->|290| L3
+  L6 -->|291| L3
   L6 -->|41| L2
   L6 -->|22| L1
   L6 -->|100| L0
@@ -146,9 +146,9 @@ flowchart TD
   L4 -->|207| L0
   L3 -->|27| L2
   L3 -->|13| L1
-  L3 -->|638| L0
+  L3 -->|640| L0
   L2 -->|5| L1
-  L2 -->|40| L0
+  L2 -->|41| L0
   L1 -->|19| L0
 ```
 
@@ -567,7 +567,7 @@ flowchart TD
 
 ### foundation
 
-41 packages.
+42 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -576,6 +576,7 @@ flowchart TD
 | `datatype` | Package datatype holds the Matter identifier types: one named Go type per identifier that crosses the Interaction Model, a report or a cluster field — \[ClusterID\], \[AttributeID\], \[CommandID\], \[EventID\], \[EndpointNumber\], \[FabricIndex\], \[NodeID\], \[DeviceTypeID\], \[VendorID\], \[GroupID\], \[FabricID\], \[EventNumber\] and \[DataVersion\] — and one per transport identifier of the message and protocol headers: \[SessionID\], \[ExchangeID\] and \[MessageCounter\]. |
 | `diagreport` | Package diagreport is the diagnostic report: one versioned record per operation (schema \[SchemaID\]), the diagnosis read from it, and its two renderings — the full report a host keeps locally or hands to an assistant, and the public one fit for an issue tracker. |
 | `internal/aclsubject` | Package aclsubject is the match of one access-control subject against a requester: a node id, or a CASE Authenticated Tag (CAT) written as a subject id. |
+| `internal/atomicfile` | Package atomicfile writes a file as a whole: whoever reads its path, after a power cut too, finds the former content or the new one, and what a process that was killed left of a write goes with the next write to the same path. |
 | `internal/attestcert` | Package attestcert parses an attestation certificate by its role: a DAC, a PAI, a PAA or a CD signer, each with the extensions and the profile matter.js asks of it (Certificate.parseAsn1Certificate and Paa/Pai/Dac.fromAsn1, packages/protocol/src/certificate/kinds/Certificate.ts and AttestationCertificates.ts at effbe2151), on top of crypto/x509's parser. |
 | `internal/attestids` | Package attestids reads the Matter vendor and product id of an attestation certificate's distinguished name — the one implementation of that rule. |
 | `internal/clockvar` | Package clockvar holds a \[clock.Clock\] that a component's SetClock may replace while its goroutines read it: an atomic pointer, so a reader never needs the component's own lock (some read it while holding that lock, which a mutex-guarded clock would deadlock on). |

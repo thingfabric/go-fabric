@@ -30,3 +30,19 @@ func TestFileStoreRoundTrip(t *testing.T) {
 		t.Fatalf("%d files beside the store, want only it", len(entries))
 	}
 }
+
+// TestFileStoreFailedRenameLeavesNoFile: a save that cannot put the file in its
+// place removes what it wrote.
+func TestFileStoreFailedRenameLeavesNoFile(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "certificates")
+	if err := os.MkdirAll(filepath.Join(path, "in the way"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := (FileStore{Path: path}).Save(t.Context(), []byte("x")); err == nil {
+		t.Fatal("a directory was replaced")
+	}
+	if entries, err := os.ReadDir(filepath.Dir(path)); err != nil || len(entries) != 1 {
+		t.Fatalf("%v, %v; want nothing beside the directory", entries, err)
+	}
+}
