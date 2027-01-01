@@ -69,7 +69,7 @@ func TestReachCutBoundOnTheConfiguredClock(t *testing.T) {
 		<-ctx.Done()
 		return nil
 	})
-	c.reach.cutOnce(nodeHex(1))
+	c.reach.cutOnce(nodeHex(1), cutOffline)
 	passBound(<-under, t, clk, 4*reachProbeLimit)
 	c.reach.wg.Wait()
 }
@@ -82,5 +82,40 @@ func TestLinksRunOnTheConfiguredClock(t *testing.T) {
 	field := reflect.ValueOf((&Controller{clock: clk}).Links()).Elem().FieldByName("clk")
 	if field.Elem().Kind() != reflect.Pointer || field.Elem().Pointer() != reflect.ValueOf(clk).Pointer() {
 		t.Errorf("the operator's clock is %v, want the controller's", field)
+	}
+}
+
+// TestReachRefusalAfterTheOfflineReport: a node that is offline, its report made,
+// and then answers that it shares no fabric gets a second report, which names
+// the refusal; one more refusal of the same episode makes none.
+func TestReachRefusalAfterTheOfflineReport(t *testing.T) {
+	t.Parallel()
+	log := slog.New(slog.DiscardHandler)
+	clk := clocktest.New(time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC))
+	c := &Controller{clock: clk, log: log, reports: newReportKeeper(memstore.New(), log)}
+	c.reach = newReachRecorder(c)
+	at := netip.MustParseAddrPort("[fd00::1]:5540")
+	c.reach.contact(exchangeseam.ContactAttempt{FabricIndex: 1, NodeID: 1, Addr: at})
+	refuse := func() {
+		c.reach.message(exchangeseam.MessageEvent{
+			At: clk.Now(), ProtocolID: scProtocolID, Opcode: scStatusReport, HasStatus: true,
+			StatusProtocol: scProtocolID, StatusCode: scNoSharedRoot, PeerAddr: at,
+		})
+	}
+	for i, s := range []struct {
+		name string
+		do   func()
+		want int
+	}{
+		{"the node is offline", func() { c.reach.cutOnce(nodeHex(1), cutOffline) }, 1},
+		{"the node refuses", refuse, 2},
+		{"it refuses again", refuse, 2},
+		{"it is offline still", func() { c.reach.cutOnce(nodeHex(1), cutOffline) }, 2},
+	} {
+		s.do()
+		c.reach.wg.Wait()
+		if got := len(c.reports.Summaries(diagreport.KindReachability)); got != s.want {
+			t.Fatalf("step %d, %s: %d reports, want %d", i, s.name, got, s.want)
+		}
 	}
 }

@@ -41,6 +41,7 @@ pseudo-version of `main`.
 - `controller/client`: a node's record or setting whose save failed (`ErrNotPersisted`) is saved again by itself, after a minute and then after twice as long each time up to an hour, also for a stopped node, and with its next change. A repeated `Node.Disable`, `Node.Enable` or `Node.SetAutoSubscribe` saves it at once; it answered nil and saved nothing, so a restart undid the choice. The record and settings of a node that was just commissioned are covered.
 - `controller/client`: `ICDClient.Unregister` and `ICDClient.Forget` return `ErrNotPersisted` when the store refused to remove the registration, which a restart would bring back; they answered nil. Called again they save the removal.
 - `node`, `controller`: a diagnostic report the store refused is stored with the next one, and the row of a report beyond the twenty kept of its kind is deleted later when the store refused to delete it; such rows stayed in the store for good.
+- `controller`: a node that was reported offline and then answers that it left the fabric (a Leave event, NoSharedTrustRoots) gets a second reachability report that says so. It had the offline report only, as a node without power has.
 
 ### Changed
 
