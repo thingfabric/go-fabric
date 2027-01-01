@@ -15,18 +15,19 @@ import (
 
 // TestCompletionError: only a response with an error code says that the device
 // is not on the fabric. A status may follow its commit, so it leaves that open
-// as silence does.
+// as silence does, and one without a fail-safe has nothing left to take back.
 func TestCompletionError(t *testing.T) {
 	t.Parallel()
 	addr := PeerAddress{FabricIndex: 1, NodeID: 0x42}
 	lost := errors.New("no answer")
 	for _, tc := range []struct {
-		name                    string
-		code                    gencomm.CommissioningErrorEnum
-		err                     error
-		unconfirmed, commission bool
+		name                          string
+		code                          gencomm.CommissioningErrorEnum
+		err                           error
+		kept, unconfirmed, commission bool
 	}{
-		{name: "ok"},
+		{name: "ok", kept: true},
+		{name: "no fail-safe", code: gencomm.CommissioningErrorNoFailSafe, kept: true},
 		{name: "an error code", code: gencomm.CommissioningErrorInvalidAuthentication, commission: true},
 		{name: "a status", err: &interaction.StatusError{Status: contract.StatusFailure}, unconfirmed: true, commission: true},
 		{name: "no answer", err: lost, unconfirmed: true},
@@ -39,7 +40,7 @@ func TestCompletionError(t *testing.T) {
 		if errors.Is(err, commissioner.ErrCommissioning) != tc.commission || tc.err != nil && !errors.Is(err, tc.err) {
 			t.Errorf("%s: %v", tc.name, err)
 		}
-		if (err == nil) != (tc.name == "ok") {
+		if (err == nil) != tc.kept {
 			t.Errorf("%s: %v", tc.name, err)
 		}
 	}

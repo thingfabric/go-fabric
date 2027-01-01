@@ -97,8 +97,8 @@ func TestSplitCommissioningParity(t *testing.T) {
 		// A second call that passed that check before the first's
 		// ForAddress, and reaches the fabric operation after the first
 		// succeeded, is refused there and leaves the node. Were it let
-		// through, it would send CommissioningComplete again and, with the
-		// fail-safe gone, delete the node the first commissioned.
+		// through, it would send CommissioningComplete again and commission
+		// the node a second time.
 		err = site.Run(parityCtx(t), func(ctx context.Context) error {
 			return client.CompleteOperation(ctx, reg, n, client.CompleteOptions{})
 		})
@@ -179,6 +179,37 @@ func TestSplitCommissioningParity(t *testing.T) {
 		}
 		if err := site.Eventually(parityCtx(t), "the default subscription", n.SubscriptionActive); err != nil {
 			t.Fatal(err)
+		}
+	})
+
+	// This module's: matter.js deletes the node on every error code
+	// (by_design BD-Matter-CommissioningNote).
+	t.Run("completes a node whose device was told before", func(t *testing.T) {
+		t.Parallel()
+		site := quietSite(t)
+		u := site.UncommissionedPair(fabrictest.PairOptions{})
+		h := initiate(t, site, u, 0x4242)
+		reg := u.Controller.Registry()
+		complete := func() (n *client.Node) {
+			t.Helper()
+			err := site.Run(parityCtx(t), func(ctx context.Context) (err error) {
+				n, err = reg.CompleteCommissioning(ctx, h.addr.NodeID, client.CompleteOptions{DiscoveryData: h.dd, SessionParameters: h.params})
+				return err
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return n
+		}
+		first := complete()
+		if err := site.Run(parityCtx(t), func(ctx context.Context) error { return reg.Forget(ctx, first) }); err != nil {
+			t.Fatal(err)
+		}
+		if u.Device.Node().Root().GeneralCommissioning.FailSafeArmed() {
+			t.Fatal("the device's fail-safe is still armed")
+		}
+		if n := complete(); n == first || n.CommissioningUnfinished() || n.Record().CommissionedAt.IsZero() {
+			t.Fatal("the node is not commissioned")
 		}
 	})
 

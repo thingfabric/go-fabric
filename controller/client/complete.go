@@ -47,8 +47,10 @@ type CompleteOptions struct {
 // commission sets it up and started (:295-306); CommissioningComplete goes
 // out with the extended fail-safe response timeout (:308-320), and a
 // status or error code other than Ok is a commissioner.CommissioningError
-// (:322-346). A failure before that command goes out, and a response with an
-// error code, delete the node, so none is left behind (:353-365). Without a
+// (:322-346). NoFailSafe is no failure here: a device that answers it over CASE
+// was told before and holds the fabric. A failure before that command goes out,
+// and a response with another error code, delete the node, so none is left
+// behind (:353-365). Without a
 // response, for a status too, the device may be on the fabric: the node is
 // kept as [Node.CommissioningUnfinished], not started, and returned with a
 // [*commissioner.UnconfirmedError]; [Registry.ResumeCommissioning] finishes
@@ -189,8 +191,9 @@ func (r *Registry) complete(ctx context.Context, h *held, addr PeerAddress, o Co
 
 // completionError is the error of a completion whose device, at addr, answered
 // CommissioningComplete with code and text, or for which err came in place of
-// a response. Only an error code says that the device did not keep the fabric;
-// a status may follow its commit, so err is a [*commissioner.UnconfirmedError].
+// a response. Only an error code says that the device did not keep the fabric,
+// and not each of them ([keepsFabric]); a status may follow its commit, so err
+// is a [*commissioner.UnconfirmedError].
 func completionError(addr PeerAddress, code gencomm.CommissioningErrorEnum, text string, err error) error {
 	if err != nil {
 		if se, ok := asStatusError(err); ok {
@@ -198,7 +201,7 @@ func completionError(addr PeerAddress, code gencomm.CommissioningErrorEnum, text
 		}
 		return &commissioner.UnconfirmedError{Address: addr, Cause: err}
 	}
-	if code != gencomm.CommissioningErrorOk {
+	if !keepsFabric(code) {
 		return &commissioner.CommissioningError{Kind: commissioner.ErrCommissioning, Message: fmt.Sprintf("CommissioningComplete failed for %d: %d %q", addr.NodeID, code, text)}
 	}
 	return nil

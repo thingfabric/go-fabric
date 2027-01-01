@@ -155,8 +155,7 @@ func (r *Registry) UnfinishedCommissionings() []*Node {
 // ResumeCommissioning finishes an unfinished commissioning of n with its
 // device, as the node's fabric operation: it sends CommissioningComplete at
 // the noted address. A device that confirms it, or has no fail-safe armed any
-// more, holds our fabric for good, since only one that does can be reached
-// there. The fabric's label is set again, and the node is an ordinary
+// more, holds our fabric for good. The fabric's label is set again, and the node is an ordinary
 // commissioned one, started as [Registry.Commission] starts it, with the
 // subscription that commission chose. Its onboarding code was not stored before
 // the device's answer: [Node.SetOnboardingCode] attaches one.
@@ -174,7 +173,7 @@ func (r *Registry) ResumeCommissioning(ctx context.Context, n *Node) error {
 		if err != nil {
 			return err
 		}
-		if code != gencomm.CommissioningErrorOk && code != gencomm.CommissioningErrorNoFailSafe {
+		if !keepsFabric(code) {
 			return &commissioner.GeneralCommissioningError{Command: "commissioningComplete", Code: code, DebugText: text}
 		}
 		now := r.clock.Now()
@@ -209,6 +208,20 @@ func completeOn(ctx context.Context, n *Node) (code gencomm.CommissioningErrorEn
 		return 0, "", &commissioner.CommissioningError{Kind: commissioner.ErrCommissioning, Message: fmt.Sprintf("CommissioningComplete for node %s returned no readable response", n.ID()), Cause: err}
 	}
 	return resp.ErrorCode, resp.DebugText, nil
+}
+
+// keepsFabric reports whether the device that answers CommissioningComplete
+// with code holds our fabric for good. It does without a fail-safe too, when it
+// was told before and the answer was lost, or another commissioner told it: the
+// command goes out over CASE, and a fail-safe that takes the fabric back ends
+// the fabric's sessions, so nothing is left to confirm for a device that
+// answers on one. One that is taking the fabric back at this moment may still
+// answer so; its node is listed and cannot be reached until the host removes it.
+// matter.js takes every code but Ok for a failure
+// (packages/node/src/node/client/Peers.ts:343-347 at 2fc8945be).
+// BD-Matter-CommissioningNote.
+func keepsFabric(code gencomm.CommissioningErrorEnum) bool {
+	return code == gencomm.CommissioningErrorOk || code == gencomm.CommissioningErrorNoFailSafe
 }
 
 // relabel gives n's device the label of its fabric, the step a commissioning
