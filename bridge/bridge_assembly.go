@@ -723,7 +723,7 @@ func (b *Bridge) reconcileWith(ctx context.Context, extra []reconciledServer, to
 			done[r.server] = true
 			errs = append(errs, b.reconcileServer(ctx, r, at[r.server], true)...)
 		}
-		if _, now := b.served.current(); now == gen {
+		if b.served.generation() == gen {
 			states.end(ctx)
 			return errors.Join(errs...)
 		}

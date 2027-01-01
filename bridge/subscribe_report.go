@@ -202,7 +202,7 @@ func (b *Bridge) subjectReadsNothing(ctx context.Context, dispatcher im.Dispatch
 	}
 	b.mu.RLock()
 	lister := b.aclLister
-	_, gen := b.served.current()
+	gen := b.served.generation()
 	b.mu.RUnlock()
 	if lister == nil || b.aclWriteInProgress(target.subject.Fabric) {
 		return false

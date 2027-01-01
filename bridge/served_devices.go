@@ -40,6 +40,12 @@ func (d *servedDevices) current() (t *endpoint.Topology, gen uint64) {
 	return d.topology, d.gen
 }
 
+// generation is the number of [servedDevices.current] alone.
+func (d *servedDevices) generation() uint64 {
+	_, gen := d.current()
+	return gen
+}
+
 func (d *servedDevices) addLeft(states []placedState) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
