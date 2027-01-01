@@ -5,6 +5,7 @@ package energy_test
 
 import (
 	"context"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -168,10 +169,21 @@ func TestEvseStart(t *testing.T) {
 			if got := k.SupplyState(); got != c.supply {
 				t.Errorf("SupplyState %v before the server is served, want %v", got, c.supply)
 			}
-			if told := slices.Contains(k.host.changes, energy.EvseStateChanged); told != (c.supply != evse.SupplyStateDisabled) {
-				t.Errorf("the host was told: %v", told)
+			if slices.Contains(k.host.changes, energy.EvseStateChanged) {
+				t.Error("the host was told before the server is served")
 			}
 			k.serve()
+			// Disabled as well: the charger went on while the process was away. Of one
+			// no command spoke of nothing is known.
+			told := 0
+			for _, c := range k.host.changes {
+				if c == energy.EvseStateChanged {
+					told++
+				}
+			}
+			if want := min(len(before.told), 1); told != want {
+				t.Errorf("the host was told %d times at the start, want %d", told, want)
+			}
 			k.want("after the start", c.supply, c.current, c.back)
 			if c.supply == evse.SupplyStateChargingEnabled || c.supply == evse.SupplyStateEnabled {
 				if got := k.value(evse.AttrMinimumChargeCurrent); got != int64(7000) {
@@ -487,4 +499,118 @@ func TestEvseHandsOverToAnotherServer(t *testing.T) {
 	if value == "" || !slices.Equal(next.restored, []string{value}) {
 		t.Errorf("given %q, want %q", next.restored, value)
 	}
+}
+
+// targetsOf is a schedule of one target a day on the days.
+func targetsOf(days evse.TargetDayOfWeekBitmap, energy int64) []evse.ChargingTargetScheduleStruct {
+	return []evse.ChargingTargetScheduleStruct{{DayOfWeekForSequence: days, ChargingTargets: []evse.ChargingTargetStruct{{TargetTimeMinutesPastMidnight: 420, AddedEnergy: &energy}}}}
+}
+
+func (k *keptEvse) plan(targets []evse.ChargingTargetScheduleStruct) {
+	k.t.Helper()
+	k.invoke(evse.CmdSetTargets, evse.SetTargetsRequest{ChargingTargetSchedules: targets})
+}
+
+func (k *keptEvse) wantTargets(what string, want []evse.ChargingTargetScheduleStruct, told bool) {
+	k.t.Helper()
+	if got := k.Targets(); !reflect.DeepEqual(got, want) {
+		k.t.Errorf("%s: targets %+v, want %+v", what, got, want)
+	}
+	if got := slices.Contains(k.host.changes, energy.EvseChargingPreferencesChanged); got != told {
+		k.t.Errorf("%s: the host was told of the targets: %v", what, got)
+	}
+	k.host.changes = nil
+}
+
+// TestEvseTargetsAreKept: the schedules outlive the server as what the commands
+// allowed does, and a removal besides: they are the user's wish, and end nothing.
+func TestEvseTargetsAreKept(t *testing.T) {
+	t.Parallel()
+	none := []evse.ChargingTargetScheduleStruct{}
+	weekend, monday := targetsOf(0x41, 5000), targetsOf(0x02, 7000)
+	clk := evseClock()
+	set := func() *keptEvse {
+		k := newKeptEvse(t, clk, true)
+		k.serve()
+		k.plan(weekend)
+		if kept := keptOf(k).Value(); !slices.Equal(k.told, []string{kept}) || kept == "" {
+			t.Errorf("told %q, keeps %q", k.told, kept)
+		}
+		k.host.changes = nil
+		return k
+	}
+	t.Run("start", func(t *testing.T) {
+		t.Parallel()
+		before, k := set(), newKeptEvse(t, clk, true)
+		if err := keptOf(k).Restore(t.Context(), keptOf(before).Value()); err != nil {
+			t.Fatal(err)
+		}
+		k.serve()
+		if slices.Contains(k.host.changes, energy.EvseStateChanged) {
+			t.Error("the host was told of a supply no command spoke of")
+		}
+		k.wantTargets("after the start", weekend, true)
+		if got := keptOf(k).Value(); got != keptOf(before).Value() {
+			t.Errorf("keeps %q", got)
+		}
+	})
+	t.Run("a command came first", func(t *testing.T) {
+		t.Parallel()
+		before, k := set(), newKeptEvse(t, clk, true)
+		k.plan(monday)
+		if err := keptOf(k).Restore(t.Context(), keptOf(before).Value()); err != nil {
+			t.Fatal(err)
+		}
+		k.wantTargets("its own", monday, true)
+	})
+	t.Run("not valid", func(t *testing.T) {
+		t.Parallel()
+		for _, targets := range []string{`[{"days":0}]`, `[{"days":2},{"days":3}]`, `[{"days":1,"targets":[{"minute":1440,"energy":1}]}]`, `[{"days":1,"targets":[{"minute":1}]}]`} {
+			k := newKeptEvse(t, clk, true)
+			if err := keptOf(k).Restore(t.Context(), `{"charging":{"until":null,"min":7000,"max":16000},"targets":`+targets+`}`); err != nil {
+				t.Fatal(err)
+			}
+			k.serve()
+			k.want(targets, evse.SupplyStateChargingEnabled, 16000, 0)
+			k.wantTargets(targets, none, false)
+		}
+	})
+	t.Run("replacement", func(t *testing.T) {
+		t.Parallel()
+		at, first, second := &place{}, set(), newKeptEvse(t, clk, true)
+		swap := func(from, to *keptEvse) {
+			_ = from.MatterClose(t.Context())
+			at.hand(t.Context(), from, to)
+			to.serve()
+		}
+		swap(first, second)
+		second.wantTargets("handed over", weekend, true)
+		first.plan(monday) // late
+		second.wantTargets("after a late command", first.Targets(), true)
+		first.enable(new(forever), nil)
+		second.wantTargets("after a late command of another kind", first.Targets(), false)
+		second.invoke(evse.CmdClearTargets, nil)
+		second.wantTargets("cleared", none, true)
+		first.host.changes = nil
+		swap(second, first)
+		first.wantTargets("back in its place", none, true)
+	})
+	t.Run("removal", func(t *testing.T) {
+		t.Parallel()
+		k := set()
+		k.enable(new(forever), nil)
+		k.host.changes = nil
+		_ = k.MatterClose(t.Context())
+		leave(t.Context(), k)
+		k.want("gone", evse.SupplyStateDisabled, 0, 0)
+		k.wantTargets("gone", weekend, false)
+		if keptOf(k).Value() == "" {
+			t.Error("the targets are not stored any more")
+		}
+		keptOf(k).Drop(t.Context())
+		k.wantTargets("forgotten", none, true)
+		if got := keptOf(k).Value(); got != "" {
+			t.Errorf("keeps %q", got)
+		}
+	})
 }

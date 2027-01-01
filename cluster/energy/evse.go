@@ -208,7 +208,14 @@ type EvseServer struct {
 	decided        bool
 	dischargeWaits bool
 	successor      contract.KeptStateSuccessor
-	observers      keptObservers
+	// targetsMoved and targetsDecided are the same of targets.
+	targetsMoved   bool
+	targetsDecided bool
+	// started: MatterStart to MatterClose. tellAtStart is what the host is told at
+	// MatterStart of a state an earlier run left.
+	started     bool
+	tellAtStart []EvseChange
+	observers   keptObservers
 }
 
 // Compile-time assertions.
@@ -309,15 +316,16 @@ func (s *EvseServer) unlock(ctx context.Context) {
 	tx, pending := s.tx, s.pending
 	s.tx, s.pending = nil, nil
 	host := s.host
-	moved, kept, waits, successor := s.keptMoved, s.kept, s.dischargeWaits, s.successor
-	s.keptMoved = false
+	estate, successor := s.estateLocked(), s.successor
+	estate.allowed, estate.planned = s.keptMoved, s.targetsMoved
+	s.keptMoved, s.targetsMoved = false, false
 	s.mu.Unlock()
 	tx.Commit()
 	ctx = context.WithoutCancel(ctx)
-	if moved {
+	if estate.allowed || estate.planned {
 		s.observers.tell(ctx)
 		if successor != nil { // a command that reached the server after its close
-			s.giveTo(ctx, successor, kept, waits, true)
+			s.giveTo(ctx, successor, estate)
 		}
 	}
 	if host == nil {
@@ -1515,8 +1523,7 @@ func (s *EvseServer) setTargets(ctx context.Context, fields any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	s.targets = merged
-	s.notifyLocked(EvseChargingPreferencesChanged)
+	s.planLocked(merged)
 	return nil, nil
 }
 
@@ -1570,8 +1577,7 @@ func (s *EvseServer) getTargets(_ context.Context, _ any) (any, error) {
 func (s *EvseServer) clearTargets(ctx context.Context, _ any) (any, error) {
 	s.lock(ctx)
 	defer s.unlock(ctx)
-	s.targets = nil
-	s.notifyLocked(EvseChargingPreferencesChanged)
+	s.planLocked(nil)
 	return nil, nil
 }
 
@@ -1631,7 +1637,7 @@ func (s *EvseServer) Close() {
 	s.mu.Lock() // stopping the timer changes nothing a host is told
 	defer s.mu.Unlock()
 	s.stopEnabledTimerLocked()
-	s.quiesced = true
+	s.quiesced, s.started = true, false
 }
 
 // MatterClose implements [contract.Lifecycle]: the bridge calls it
@@ -1648,9 +1654,20 @@ func (s *EvseServer) MatterClose(ctx context.Context) error {
 	return s.srv.MatterClose(ctx)
 }
 
-// MatterStart implements [contract.Lifecycle]: EvseServer arms nothing ahead;
-// the work MatterClose ends starts with the command or report that needs it.
-func (*EvseServer) MatterStart(context.Context) error { return nil }
+// MatterStart implements [contract.Lifecycle]: the host is told of the state an
+// earlier run left ([keptEvseSession.Restore]). EvseServer arms nothing ahead; the work
+// MatterClose ends starts with the command or report that needs it.
+func (s *EvseServer) MatterStart(ctx context.Context) error {
+	ctx = hostcall.Enter(ctx)
+	s.lock(ctx)
+	defer s.unlock(ctx)
+	s.started = true
+	for _, c := range s.tellAtStart {
+		s.notifyLocked(c)
+	}
+	s.tellAtStart = nil
+	return nil
+}
 
 // SetMatterEventEmitter implements [contract.EventReceiver].
 func (s *EvseServer) SetMatterEventEmitter(emitter contract.EventEmitter) {

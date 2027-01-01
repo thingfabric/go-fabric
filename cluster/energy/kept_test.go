@@ -6,8 +6,14 @@ package energy_test
 import (
 	"context"
 
+	"thingfabric.dev/go-fabric/cluster/energy"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
+
+// The node finds the method by the interface alone: without it the values of a session
+// are set one by one.
+var _ specserver.Restorer = (*energy.EvseServer)(nil)
 
 // keptOf is srv's state as it is stored and handed over.
 func keptOf(srv contract.KeptStateKeeper) contract.KeptState { return srv.MatterKeptStates()[0] }

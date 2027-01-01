@@ -23,7 +23,6 @@ var (
 	_ specserver.CommandRegistrar  = (*EvseServer)(nil)
 	_ specserver.EventEmitting     = (*EvseServer)(nil)
 	_ specserver.BeforeWriteSetter = (*EvseServer)(nil)
-	_ specserver.Restorer          = (*EvseServer)(nil)
 )
 
 // evseDerived are the attributes the state machine computes — State,

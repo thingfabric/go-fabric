@@ -6,6 +6,8 @@ package energy
 import (
 	"context"
 	"errors"
+	"log/slog"
+	"slices"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	evse "thingfabric.dev/go-fabric/cluster/spec/energyevse"
@@ -34,11 +36,62 @@ func (g evseGrant) over(now uint32, timed bool) bool {
 	return g.Until != nil && (*g.Until == 0 || timed && *g.Until <= now)
 }
 
-// evseKept is the value of [keptEvseSession]; a direction no command spoke
-// of is nil.
+// evseKept is what the commands allowed; a direction no command spoke of is nil.
 type evseKept struct {
 	Charging    *evseGrant `json:"charging,omitempty"`
 	Discharging *evseGrant `json:"discharging,omitempty"`
+}
+
+// evseRecord is the value of [keptEvseSession]. The targets are the user's weekly plan
+// for the vehicle, which connectedhomeip stores too (EvseTargetsDelegate::SetTargets,
+// examples/evse-app/evse-common/src/EnergyEvseTargetsStore.cpp:368-384, loaded at the
+// start, LoadTargets, :75-94, at 043d5633).
+type evseRecord struct {
+	evseKept
+	Targets []evseDayTargets `json:"targets,omitempty"`
+}
+
+// evseDayTargets is a [evse.ChargingTargetScheduleStruct].
+type evseDayTargets struct {
+	Days    uint8        `json:"days"`
+	Targets []evseTarget `json:"targets"`
+}
+
+// evseTarget is a [evse.ChargingTargetStruct].
+type evseTarget struct {
+	Minute uint16 `json:"minute"`
+	SoC    *uint8 `json:"soc,omitempty"`
+	Energy *int64 `json:"energy,omitempty"`
+}
+
+func recordOf(kept evseKept, targets []evse.ChargingTargetScheduleStruct) string {
+	r := evseRecord{evseKept: kept}
+	for _, day := range targets {
+		d := evseDayTargets{Days: uint8(day.DayOfWeekForSequence), Targets: make([]evseTarget, 0, len(day.ChargingTargets))}
+		for _, t := range day.ChargingTargets {
+			d.Targets = append(d.Targets, evseTarget{Minute: t.TargetTimeMinutesPastMidnight, SoC: t.TargetSoC, Energy: t.AddedEnergy})
+		}
+		r.Targets = append(r.Targets, d)
+	}
+	return encodeKept(r, kept == evseKept{} && len(targets) == 0)
+}
+
+func (r evseRecord) schedules() []evse.ChargingTargetScheduleStruct {
+	out := make([]evse.ChargingTargetScheduleStruct, 0, len(r.Targets))
+	for _, day := range r.Targets {
+		targets := make([]evse.ChargingTargetStruct, 0, len(day.Targets))
+		for _, t := range day.Targets {
+			targets = append(targets, evse.ChargingTargetStruct{TargetTimeMinutesPastMidnight: t.Minute, TargetSoC: t.SoC, AddedEnergy: t.Energy})
+		}
+		out = append(out, evse.ChargingTargetScheduleStruct{DayOfWeekForSequence: evse.TargetDayOfWeekBitmap(day.Days), ChargingTargets: targets})
+	}
+	return out
+}
+
+// planLocked takes the targets of a command.
+func (s *EvseServer) planLocked(targets []evse.ChargingTargetScheduleStruct) {
+	s.targets, s.targetsMoved, s.targetsDecided = targets, true, s.successor == nil
+	s.notifyLocked(EvseChargingPreferencesChanged)
 }
 
 func untilOf(v spec.Nullable[uint32]) *uint32 {
@@ -84,7 +137,7 @@ func (keptEvseSession) Kind() contract.KeptStateKind { return contract.KeptSessi
 func (k keptEvseSession) Value() string {
 	k.s.mu.Lock()
 	defer k.s.mu.Unlock()
-	return encodeKept(k.s.kept, k.s.kept == evseKept{})
+	return recordOf(k.s.kept, k.s.targets)
 }
 
 // OnChange implements [contract.KeptState].
@@ -104,40 +157,76 @@ var errEvseKept = errors.New("energy: the kept state of an EnergyEvse has a nega
 // passed is disabled and its currents cleared (:154-178). While the node has no
 // time a charge goes on (IsEnabledAtStartup, :30-45) and is checked with the first
 // time there is. A discharge with an instant is not: it waits for the time and goes
-// on then, if the instant is still ahead. The host is told
-// ([EvseStateChanged]).
+// on then, if the instant is still ahead.
+//
+// The host is told once the server is served ([EvseServer.MatterStart]), of Disabled
+// too: its charger went on by itself while the process was away. Of a supply no command
+// spoke of it is told nothing, since nothing is known of it. Targets the server would
+// refuse in a command are left out, and the supply is not.
 func (k keptEvseSession) Restore(ctx context.Context, state string) error {
 	s := k.s
 	ctx = hostcall.Enter(ctx)
-	kept, err := decodeKept[evseKept](state)
+	r, err := decodeKept[evseRecord](state)
 	if err != nil {
 		return err
 	}
-	for _, g := range []*evseGrant{kept.Charging, kept.Discharging} {
+	for _, g := range []*evseGrant{r.Charging, r.Discharging} {
 		if g != nil && (g.Min < evseMinimumChargeCurrentLimit || g.Max < evseMinimumChargeCurrentLimit) {
 			return errEvseKept
 		}
 	}
+	targets := r.schedules()
+	if err := s.validateTargets(targets); err != nil || len(targets) > 0 && !s.HasFeature(evse.FeatureChargingPreferences) {
+		logger().WarnContext(ctx, "matter.evse.targets_not_restored", slog.Any("err", err))
+		targets = nil
+	}
 	s.lock(ctx)
 	defer s.unlock(ctx)
-	if s.decided || kept == (evseKept{}) {
+	defer s.tellServedLocked(len(s.pending))
+	if !s.targetsDecided && len(targets) > 0 {
+		s.targets, s.targetsDecided = targets, true
+		s.notifyLocked(EvseChargingPreferencesChanged)
+	}
+	if s.decided || r.evseKept == (evseKept{}) {
 		return nil
 	}
 	s.decided = true
 	_, timed := s.nowEpoch()
-	waits := !timed && kept.Discharging != nil && kept.Discharging.Until != nil
-	s.allowLocked(ctx, kept, waits)
+	waits := !timed && r.Discharging != nil && r.Discharging.Until != nil
+	s.allowLocked(ctx, r.evseKept, waits)
 	s.quiesced = true // the next SetEndpoint checks the instants
+	if !slices.Contains(s.pending, EvseStateChanged) {
+		s.notifyLocked(EvseStateChanged)
+	}
 	return nil
 }
 
+// tellServedLocked puts off what the host is to be told since from until the server is
+// served.
+func (s *EvseServer) tellServedLocked(from int) {
+	if s.started {
+		return
+	}
+	for _, c := range s.pending[from:] {
+		if !slices.Contains(s.tellAtStart, c) {
+			s.tellAtStart = append(s.tellAtStart, c)
+		}
+	}
+	s.pending = s.pending[:from]
+}
+
 // Leave implements [contract.KeptState]: what the commands allowed ends, since nobody is
-// there to end it at its instant, and the host is told.
+// there to end it at its instant, and the host is told. The targets are the user's wish
+// and stay for the charger's return.
 func (k keptEvseSession) Leave(ctx context.Context) {
 	s := k.s
 	ctx = hostcall.Enter(ctx)
 	s.lock(ctx)
 	defer s.unlock(ctx)
+	s.leaveLocked(ctx)
+}
+
+func (s *EvseServer) leaveLocked(ctx context.Context) {
 	moved := s.kept != (evseKept{})
 	_ = s.disableLocked(ctx) // refused in diagnostics, whose supply is disabled
 	s.kept, s.keptMoved = evseKept{}, moved
@@ -148,57 +237,95 @@ func (k keptEvseSession) Leave(ctx context.Context) {
 func nobody() (next contract.KeptState, running bool) { return nil, false }
 
 // Drop implements [contract.KeptState].
-func (k keptEvseSession) Drop(ctx context.Context) { k.Leave(ctx) }
+func (k keptEvseSession) Drop(ctx context.Context) {
+	s := k.s
+	ctx = hostcall.Enter(ctx)
+	s.lock(ctx)
+	defer s.unlock(ctx)
+	s.leaveLocked(ctx)
+	if len(s.targets) > 0 {
+		s.planLocked(nil)
+	}
+	s.targetsDecided = false
+}
+
+// evseEstate is what a closed server gives to the one in its place. allowed and
+// planned: kept and targets are a late command's, which came after all that is decided
+// there; without either it is the whole of a hand-over.
+type evseEstate struct {
+	kept             evseKept
+	waits            bool
+	targets          []evse.ChargingTargetScheduleStruct
+	allowed, planned bool
+}
+
+func (e evseEstate) late() bool { return e.allowed || e.planned }
+
+func (s *EvseServer) estateLocked() evseEstate {
+	return evseEstate{kept: s.kept, waits: s.dischargeWaits, targets: s.targets}
+}
 
 // HandOver implements [contract.KeptState].
 func (k keptEvseSession) HandOver(ctx context.Context, successor contract.KeptStateSuccessor) {
 	s := k.s
 	s.mu.Lock()
-	s.decided = false
+	s.decided, s.targetsDecided = false, false
 	s.successor = successor
 	s.stopEnabledTimerLocked()
-	kept, waits := s.kept, s.dischargeWaits
+	estate := s.estateLocked()
 	s.mu.Unlock()
-	s.giveTo(ctx, successor, kept, waits, false)
+	s.giveTo(ctx, successor, estate)
 }
 
-// giveTo gives what the commands allowed to the server that has this one's place now.
-// The caller holds no lock.
-func (s *EvseServer) giveTo(ctx context.Context, successor contract.KeptStateSuccessor, kept evseKept, waits, late bool) {
+// giveTo gives estate to the server that has this one's place now. The caller holds no
+// lock.
+func (s *EvseServer) giveTo(ctx context.Context, successor contract.KeptStateSuccessor, estate evseEstate) {
 	switch next, _ := successor(); n := next.(type) {
 	case nil:
-		if kept != (evseKept{}) {
+		if estate.kept != (evseKept{}) {
 			keptEvseSession{s}.Leave(ctx)
 		}
 	case keptEvseSession:
 		if n.s != s { // else it is about to be served again
-			n.s.takeOver(ctx, kept, waits, late)
+			n.s.takeOver(ctx, estate)
 		}
 	default:
-		if v := encodeKept(kept); v != "" {
+		if v := recordOf(estate.kept, estate.targets); v != "" {
 			_ = next.Restore(ctx, v) // one that reads none has no use for it
 		}
 	}
 }
 
-// takeOver goes on with what the commands allowed of another server of the place,
-// unless a command decided here already; a late one came after that.
-func (s *EvseServer) takeOver(ctx context.Context, kept evseKept, waits, late bool) {
+// takeOver goes on with what the commands allowed and planned of another server of the
+// place, unless a command decided here already; a late one came after that.
+func (s *EvseServer) takeOver(ctx context.Context, e evseEstate) {
 	ctx = hostcall.Enter(ctx)
 	s.lock(ctx)
 	defer s.unlock(ctx)
-	if !late {
+	if !e.late() {
 		s.successor = nil // it has the place, perhaps back
 	}
-	if kept == (evseKept{}) || s.decided && !late {
+	if e.planned || !e.late() && !s.targetsDecided {
+		s.takeTargetsLocked(e.targets)
+	}
+	if e.kept == (evseKept{}) || e.late() && !e.allowed || s.decided && !e.late() {
 		return
 	}
 	s.decided = true
 	if s.kept != (evseKept{}) && s.disableLocked(ctx) != nil {
 		return // in diagnostics, which a command began here
 	}
-	s.allowLocked(ctx, kept, waits)
+	s.allowLocked(ctx, e.kept, e.waits)
 	s.scheduleEnabledCheckLocked(ctx)
+}
+
+// takeTargetsLocked goes on with the targets of another server of the place.
+func (s *EvseServer) takeTargetsLocked(targets []evse.ChargingTargetScheduleStruct) {
+	if !s.HasFeature(evse.FeatureChargingPreferences) || s.validateTargets(targets) != nil || len(targets) == 0 && len(s.targets) == 0 {
+		return // declared anew without what they need
+	}
+	s.targets, s.targetsMoved, s.targetsDecided = targets, true, true
+	s.notifyLocked(EvseChargingPreferencesChanged)
 }
 
 // allowLocked enables what kept still allows, on a supply that is disabled; waits
