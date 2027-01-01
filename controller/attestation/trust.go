@@ -131,7 +131,8 @@ func isUnchecked(s PAAStore) bool {
 
 // Layered is a [PAAStore] over several: a root or CD signer is the first
 // layer's that has it, but a root one layer holds as withdrawn is withdrawn
-// ([PAA].WithdrawnAt); test certificates are accepted when a layer
+// ([PAA].WithdrawnAt), and a root none has is missing with the first
+// [PAA].Outdated; test certificates are accepted when a layer
 // accepts them. Every layer is asked about a revocation — one without
 // revocation information (a snapshot, a static store: [NoRevocationCheck])
 // answers "not revoked", so a root found in it is still checked against
@@ -144,6 +145,7 @@ var _ PAAStore = Layered(nil)
 func (l Layered) PAA(ctx context.Context, skid []byte) (PAA, bool) {
 	var first PAA
 	found := false
+	var outdated error
 	for _, s := range l {
 		p, ok := s.PAA(ctx, skid)
 		if ok && p.withdrawn() {
@@ -152,8 +154,14 @@ func (l Layered) PAA(ctx context.Context, skid []byte) (PAA, bool) {
 		if ok && !found {
 			first, found = p, true
 		}
+		if !ok && outdated == nil {
+			outdated = p.Outdated
+		}
 	}
-	return first, found
+	if !found {
+		return PAA{Outdated: outdated}, false
+	}
+	return first, true
 }
 
 // AcceptsTestCertificates implements [PAAStore].

@@ -11,6 +11,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -295,4 +296,29 @@ func (c *corruptPAA) PAA(_ context.Context, skid []byte) (attestation.PAA, bool)
 	p, ok := c.StaticStore.PAA(context.Background(), skid)
 	p.DER = p.DER[:20]
 	return p, ok
+}
+
+// outdatedStore has no root, and its last update failed.
+type outdatedStore struct{ *attestation.StaticStore }
+
+func (outdatedStore) PAA(context.Context, []byte) (attestation.PAA, bool) {
+	return attestation.PAA{Outdated: errors.New("no route to the ledger")}, false
+}
+
+// TestUnknownRootNamesTheFailedUpdate: the refusal of a device whose root is
+// unknown says so when the store may only lack it, through every composition of
+// stores.
+func TestUnknownRootNamesTheFailedUpdate(t *testing.T) {
+	t.Parallel()
+	trust, err := attestation.Trust(attestation.Production, &attestation.StaticStore{}, outdatedStore{&attestation.StaticStore{}}, attestation.TrustOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := newFixture(t, defaultSpec(), defaultCD())
+	f.ctx.Store = trust
+	_, err = attestation.Validate(t.Context(), f.ctx, f.data)
+	var refused *attestation.Error
+	if !errors.As(err, &refused) || refused.Check != attestation.PaaNotTrusted || !strings.Contains(refused.Message, "last update was not complete") || !strings.Contains(refused.Message, "no route to the ledger") {
+		t.Fatalf("%v, want PaaNotTrusted that names the failed update", err)
+	}
 }
