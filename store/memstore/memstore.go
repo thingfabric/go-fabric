@@ -34,6 +34,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -438,8 +439,8 @@ func (s *Store) updateFabric(fabricIndex datatype.FabricIndex, change func(*stor
 // RemoveFabric implements [store.Fabrics]: the fabric and every row the
 // SQLite schema's ON DELETE CASCADE removes with it — identity, group key
 // sets, key map, group table, groupcast groups, ACL, resumption records,
-// default OTA providers and ICD registrations. Server subscriptions, presets, lock records,
-// settings and counters stay, as they do in SQLite.
+// default OTA providers and ICD registrations — and its server subscriptions.
+// Presets, lock records, settings and counters stay, as they do in SQLite.
 func (s *Store) RemoveFabric(_ context.Context, fabricIndex datatype.FabricIndex) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -463,6 +464,13 @@ func (s *Store) removeFabric(fabricIndex datatype.FabricIndex) {
 	delete(s.otaDefault, fabricIndex)
 	delete(s.icd, fabricIndex)
 	s.removeResumptions(fabricIndex)
+	s.removeSubscriptions(fabricIndex)
+}
+
+// removeSubscriptions deletes the fabric's server subscriptions; the caller
+// holds mu.
+func (s *Store) removeSubscriptions(fabricIndex datatype.FabricIndex) {
+	maps.DeleteFunc(s.subs, func(_ uint32, sub subscription) bool { return sub.fabric == fabricIndex })
 }
 
 // removeResumptions deletes the fabric's resumption records; the caller
@@ -882,11 +890,7 @@ func (s *Store) DeleteServerSubscription(_ context.Context, subscriptionID uint3
 func (s *Store) DeleteServerSubscriptionsByFabric(_ context.Context, fabricIndex datatype.FabricIndex) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for id, sub := range s.subs {
-		if sub.fabric == fabricIndex {
-			delete(s.subs, id)
-		}
-	}
+	s.removeSubscriptions(fabricIndex)
 	return nil
 }
 
@@ -908,14 +912,6 @@ func (s *Store) LoadServerSubscriptions(_ context.Context) ([][]byte, error) {
 		out = append(out, bytes.Clone(sub.payload))
 	}
 	return out, nil
-}
-
-// ClearServerSubscriptions implements [store.ServerSubscriptions].
-func (s *Store) ClearServerSubscriptions(_ context.Context) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	clear(s.subs)
-	return nil
 }
 
 // --- Settings ---

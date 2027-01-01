@@ -212,7 +212,6 @@ func TestSettingsAndTables_ClosedDB(t *testing.T) {
 		"DeleteServerSubscription":          func() error { return s.DeleteServerSubscription(ctx, 1) },
 		"DeleteServerSubscriptionsByFabric": func() error { return s.DeleteServerSubscriptionsByFabric(ctx, 1) },
 		"LoadServerSubscriptions":           func() error { _, err := s.LoadServerSubscriptions(ctx); return err },
-		"ClearServerSubscriptions":          func() error { return s.ClearServerSubscriptions(ctx) },
 		"ListDefaultOTAProviders":           func() error { _, err := s.ListDefaultOTAProviders(ctx); return err },
 		"ReplaceDefaultOTAProviders":        func() error { return s.ReplaceDefaultOTAProviders(ctx, 1, nil) },
 		"RemoveGroupTableEntry":             func() error { return s.RemoveGroupTableEntry(ctx, 1, 1) },

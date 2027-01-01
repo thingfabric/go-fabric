@@ -765,10 +765,6 @@ func serverSubscriptionsCase(ctx context.Context, t *testing.T, p store.Port) {
 	got, err = p.LoadServerSubscriptions(ctx)
 	must(t, err)
 	wantEqual(t, "LoadServerSubscriptions after the deletes", got, [][]byte{[]byte("four")})
-	must(t, p.ClearServerSubscriptions(ctx))
-	if got, err = p.LoadServerSubscriptions(ctx); err != nil || len(got) != 0 {
-		t.Fatalf("LoadServerSubscriptions after Clear = %v, %v", got, err)
-	}
 }
 
 // serverSubscriptionsSaveOrder: the load order is the exact save order,
@@ -1223,9 +1219,7 @@ func fabricCascade(ctx context.Context, t *testing.T, p store.Port) {
 
 	subs, err := p.LoadServerSubscriptions(ctx)
 	must(t, err)
-	if len(subs) != 2 {
-		t.Errorf("server subscriptions after RemoveFabric = %d, want both: the bridge deletes its own", len(subs))
-	}
+	wantEqual(t, "server subscriptions after RemoveFabric", subs, [][]byte{{byte(two)}})
 	if _, _, ok, _ := p.LoadThermostatPresets(ctx, "t"); !ok {
 		t.Error("RemoveFabric removed the thermostat presets")
 	}

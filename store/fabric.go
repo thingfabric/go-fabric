@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -730,10 +731,18 @@ var fabricOwnedTables = []string{
 	"matter_icd_registrations",
 }
 
+// fabricKeyedTables are the tables that name a fabric without a foreign key,
+// whose rows go with it all the same: a subscription left behind would be
+// re-established at the next start, towards a peer there is no fabric for.
+var fabricKeyedTables = []string{
+	"matter_server_subscriptions",
+	"matter_persistent_subscriptions",
+}
+
 // deleteFabricOwnedRows deletes the fabric's rows of every
-// [fabricOwnedTables] table on tx.
+// [fabricOwnedTables] and [fabricKeyedTables] table on tx.
 func deleteFabricOwnedRows(ctx context.Context, tx *sql.Tx, fabricIndex datatype.FabricIndex) error {
-	for _, table := range fabricOwnedTables {
+	for _, table := range slices.Concat(fabricOwnedTables, fabricKeyedTables) {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE fabric_index = ?`, fabricIndex); err != nil { //nolint:gosec // the package's constants
 			return fmt.Errorf("%s: %w", table, err)
 		}
@@ -742,8 +751,8 @@ func deleteFabricOwnedRows(ctx context.Context, tx *sql.Tx, fabricIndex datatype
 }
 
 // RemoveFabric deletes the fabric and everything it owns — the rows of
-// every table [Fabrics] lists (fabricOwnedTables) — in one transaction,
-// whether or not the handle has foreign keys on. Returns
+// every table [Fabrics] lists (fabricOwnedTables and fabricKeyedTables) —
+// in one transaction, whether or not the handle has foreign keys on. Returns
 // [ErrFabricNotFound], and changes nothing, when no row exists.
 func (s *Store) RemoveFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	tx, err := s.db.BeginTx(ctx, nil)

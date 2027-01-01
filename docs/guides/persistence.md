@@ -76,11 +76,10 @@ cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
   no method after their `Stop` or `Close` returned.
 - **The fabric cascade.** `RemoveFabric` removes everything the fabric
   owns: its identity, key sets, key map, group table, Groupcast groups,
-  ACL, resumption records, default OTA providers and ICD registrations. Server
-  subscriptions, presets, lock records, owed fabric events, settings and
-  counters stay; the
-  bridge deletes a removed fabric's subscriptions itself. A row naming a
-  fabric the store does not hold is refused. What a cluster server keeps
+  ACL, resumption records, default OTA providers, ICD registrations and
+  server subscriptions. Presets, lock records, owed fabric events, settings and
+  counters stay. A row naming a fabric the store does not hold is refused, a
+  server subscription excepted. What a cluster server keeps
   for a fabric under its own settings key — the AccessControl Extension
   entry, Binding lists, scene tables, the TLS tables, the trusted time
   source, and a lock user's or credential's creator and last-modified

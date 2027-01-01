@@ -27,13 +27,13 @@ import (
 //     before it or after it.
 //   - Removing a fabric removes everything that fabric owns: its identity,
 //     group key sets and key map, group table, groupcast groups, ACL,
-//     resumption records, default OTA providers and ICD registrations —
-//     the SQLite [Store] deletes each itself, so a handle without foreign
-//     keys removes them too. Server subscriptions,
-//     thermostat presets, door-lock records, owed fabric events, settings
-//     and counters are not fabric-owned rows and stay (the bridge deletes a
-//     fabric's subscriptions itself).
-//   - A row that names a fabric the store does not hold is refused.
+//     resumption records, default OTA providers, ICD registrations and
+//     server subscriptions — the SQLite [Store] deletes each itself, so a
+//     handle without foreign keys removes them too. Thermostat presets,
+//     door-lock records, owed fabric events, settings and counters are not
+//     fabric-owned rows and stay.
+//   - A row that names a fabric the store does not hold is refused, a server
+//     subscription excepted.
 //   - A fabric row carries its commit state ([FabricPending]) and, while an
 //     UpdateNOC is pending, the values it replaced: UpdateFabricCredentials,
 //     CommitFabric and RollbackFabric each move it in one atomic write, so
@@ -251,7 +251,6 @@ type ServerSubscriptions interface {
 	// LoadServerSubscriptions returns every payload, the least recently
 	// saved first.
 	LoadServerSubscriptions(ctx context.Context) ([][]byte, error)
-	ClearServerSubscriptions(ctx context.Context) error
 }
 
 // Settings is the node's string settings and its counters. The keys are

@@ -56,8 +56,4 @@ func TestServerSubscriptions_Lifecycle(t *testing.T) {
 	if len(rows) != 1 || !bytes.Equal(rows[0], []byte("b2")) {
 		t.Fatalf("after deletes rows = %q", rows)
 	}
-	must(s.ClearServerSubscriptions(ctx))
-	if rows, _ := s.LoadServerSubscriptions(ctx); len(rows) != 0 {
-		t.Fatalf("after clear rows = %d", len(rows))
-	}
 }

@@ -279,7 +279,11 @@ func TestUpgradeDropsRowsWithoutAFabric(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, q := range []string{"PRAGMA foreign_keys = 0", "DELETE FROM matter_fabrics WHERE fabric_index = 2", "PRAGMA foreign_keys = 1"} {
+	for _, q := range []string{
+		`CREATE TABLE matter_server_subscriptions (subscription_id INTEGER PRIMARY KEY, fabric_index INTEGER NOT NULL, peer_node_id BLOB NOT NULL, payload BLOB NOT NULL, updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
+		`INSERT INTO matter_server_subscriptions (subscription_id, fabric_index, peer_node_id, payload) VALUES (7, 1, x'01', x'01'), (8, 2, x'01', x'01')`,
+		"PRAGMA foreign_keys = 0", "DELETE FROM matter_fabrics WHERE fabric_index = 2", "PRAGMA foreign_keys = 1",
+	} {
 		if _, err := db.ExecContext(ctx, q); err != nil {
 			t.Fatal(err)
 		}
@@ -289,7 +293,7 @@ func TestUpgradeDropsRowsWithoutAFabric(t *testing.T) {
 			t.Fatalf("Apply: %v", err)
 		}
 	}
-	for _, table := range []string{"matter_group_key_map", "matter_group_keys"} {
+	for _, table := range []string{"matter_group_key_map", "matter_group_keys", "matter_server_subscriptions"} {
 		for fabric, want := range map[int]int{1: 1, 2: 0} {
 			var n int
 			if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM `+table+` WHERE fabric_index = ?`, fabric).Scan(&n); err != nil || n != want {

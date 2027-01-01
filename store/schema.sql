@@ -316,8 +316,9 @@ CREATE INDEX IF NOT EXISTS matter_persistent_subscriptions_fabric
 -- under their old SubscriptionId after a restart (docs/adr/0008, mirroring
 -- matter.js SubscriptionsServer). One row per SubscriptionId; payload is
 -- the im/subscription.PeerSubscription encoding and is opaque to this
--- package. The bridge clears the table when it loads it at start-up and
--- writes back each subscription that becomes active again.
+-- package. A row stays over a restart until its subscription runs again or its
+-- end is known; the rows of a removed fabric go with it, without a foreign key
+-- (fabricKeyedTables in fabric.go).
 --
 -- save_seq (v8) is the save order: each save sets it one past the table's
 -- largest, so the rows load in the exact order they were saved, where

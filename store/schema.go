@@ -425,17 +425,16 @@ func tableColumns(ctx context.Context, q rowsQuerier) (map[string]map[string]boo
 }
 
 // deleteOrphans deletes the rows whose fabric is gone from each of the
-// [fabricOwnedTables] conn's database has: a handle without foreign keys
-// removed the fabric and left them. Nothing reads them, until a new fabric
-// gets the index and would find another's keys and access control entries
-// under it.
+// [fabricOwnedTables] and [fabricKeyedTables] conn's database has: a handle
+// without foreign keys removed the fabric and left them. A new fabric that gets
+// the index would find another's keys and access control entries under it.
 func deleteOrphans(ctx context.Context, conn *sql.Conn) error {
 	tables, err := tableColumns(ctx, conn)
 	if err != nil {
 		return err
 	}
 	logger := slog.Default() // Apply has no other
-	for _, table := range fabricOwnedTables {
+	for _, table := range slices.Concat(fabricOwnedTables, fabricKeyedTables) {
 		if tables[table] == nil {
 			continue
 		}
