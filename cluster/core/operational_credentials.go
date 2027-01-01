@@ -110,6 +110,9 @@ type OperationalCredentials struct {
 	// after the fabric was told to be leaving (tellFabricStays,
 	// internal/facadeseam).
 	facadeFabricStays func(fabricIndex datatype.FabricIndex)
+	// facadeRollbackOwed is the node facade's repetition of a rollback the store
+	// refused (oweRollback, internal/facadeseam).
+	facadeRollbackOwed func(retry func(ctx context.Context) (done bool))
 	// adminEntryInstalled are the callbacks of the default Administer
 	// entry AddNOC installed ([OperationalCredentials.OnAdminEntryInstalled]).
 	adminEntryInstalled observe.Listeners[contract.ACLEntry]
@@ -1169,13 +1172,14 @@ func (o *OperationalCredentials) ackOwedFabricEventIDs(ctx context.Context, fabr
 // so a rollback an earlier end could not land is retried here by
 // construction. It returns the rows whose rollback landed, as they stood
 // before it, by the state each was in, and the fabrics whose rollback did
-// not land (unsettled). A failed list or rollback is logged and leaves the
-// row pending. nocMu is held.
+// not land (unsettled). A failed list or rollback is logged, leaves the
+// row pending and is tried again while the node runs (oweRollback). nocMu is held.
 func (o *OperationalCredentials) rollbackPendingLocked(ctx context.Context) (added, updated []store.FabricRecord, unsettled []datatype.FabricIndex) {
 	ctx = context.WithoutCancel(ctx)
 	fabrics, err := o.store.ListFabrics(ctx)
 	if err != nil {
 		o.logger().ErrorContext(ctx, "matter.opcreds.pending_fabric.list_failed", slog.Any("err", err))
+		o.oweRollback()
 		return nil, nil, nil
 	}
 	o.mu.RLock()
@@ -1204,6 +1208,9 @@ func (o *OperationalCredentials) rollbackPendingLocked(ctx context.Context) (add
 		case store.FabricCommitted:
 			// Committed meanwhile: nothing was rolled back.
 		}
+	}
+	if len(unsettled) > 0 {
+		o.oweRollback()
 	}
 	return added, updated, unsettled
 }

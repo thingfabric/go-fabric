@@ -22,6 +22,38 @@ func init() {
 		o.facadeFabricStays = fn
 		o.mu.Unlock()
 	}
+	facadeseam.SetRollbackOwed = func(o *OperationalCredentials, fn func(retry func(ctx context.Context) (done bool))) {
+		o.mu.Lock()
+		o.facadeRollbackOwed = fn
+		o.mu.Unlock()
+	}
+}
+
+// oweRollback has the node facade try again the rollback the store refused
+// (internal/facadeseam.SetRollbackOwed). Without one the next fail-safe or start
+// does.
+func (o *OperationalCredentials) oweRollback() {
+	o.mu.RLock()
+	owed := o.facadeRollbackOwed
+	o.mu.RUnlock()
+	if owed != nil {
+		owed(o.retryRollback)
+	}
+}
+
+// retryRollback rolls back what the store refused to, unless a fail-safe is armed:
+// its end does, and owes again what is still refused, as this does.
+func (o *OperationalCredentials) retryRollback(ctx context.Context) (done bool) {
+	if o.failSafe != nil {
+		if _, armed := o.failSafe.FailSafeFabric(); armed {
+			return true
+		}
+	}
+	o.nocMu.Lock()
+	added, updated, _ := o.rollbackPendingLocked(ctx)
+	o.nocMu.Unlock()
+	o.reportRolledBack(ctx, added, updated)
+	return true
 }
 
 // tellFabricStays tells the node facade that fabricIndex stays although its
