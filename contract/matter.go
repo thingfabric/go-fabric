@@ -848,6 +848,11 @@ type ConcentrationReadingsSource interface {
 // A host's notifier does not re-wire from inside its registration or its
 // unsubscribe closure (the bridge's Reassemble, AttachSubscriptionManager):
 // the second wiring would wait for the first on the same goroutine.
+//
+// The bridge ends its subscription and makes a new one at every reassembly. A
+// change told in between is not lost: once it is subscribed again the bridge
+// compares the reportable values with the last ones it told of, and reports
+// those that moved.
 type ChangeNotifier interface {
 	OnMatterValueChanged(cb func(ctx context.Context)) (unsubscribe func())
 }
@@ -860,7 +865,8 @@ type ChangeNotifier interface {
 // (packages/node/src/behavior/state/managed/Datasource.ts:1703-1708 at
 // 2fc8945be): the host's OnChanged is subscribed here. The bridge
 // subscribes to it at reassembly for every bridged endpoint — to
-// [AttributeReportNotifier] instead when the server implements that — and
+// [AttributeReportNotifier] instead when the server implements that —, stays
+// subscribed while the same server serves the endpoint, and
 // on a fire it advances the endpoint-hosted DataVersion of the server's
 // cluster and marks the named attributes — and only those — dirty for
 // every subscription that covers them. A controller's write is reported

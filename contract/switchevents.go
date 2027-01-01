@@ -83,9 +83,10 @@ type SwitchPositionSink interface {
 // knows the gestures a press makes: the bridge asserts it on the
 // measurement source of a GenericSwitch endpoint at every reassembly and
 // hands it the Switch server's [SwitchEventEmitter]. The source calls the
-// emitter for each press; the returned func detaches it, and the bridge
-// calls it before the next reassembly, so a source never reports into
-// the server of a superseded topology.
+// emitter for each press; the returned func detaches it. The bridge calls it
+// once the next topology is served, after it handed the source that one's
+// emitter: a source that keeps both for that time reports each press to both,
+// and one of them records it.
 type SwitchGestureSource interface {
 	WireMatterSwitchHandler(emitter SwitchEventEmitter) (detach func())
 }

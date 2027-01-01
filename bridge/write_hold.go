@@ -664,10 +664,14 @@ func (l *listenerSet) rememberWritten(written []im.ConcreteAttributePath) {
 		return
 	}
 	for _, p := range written {
-		if mem := l.values[p.Endpoint]; mem != nil {
-			mem.refresh(p)
+		w := l.endpoints[p.Endpoint]
+		if w == nil {
+			continue
 		}
-		if qp := l.quiet[p]; qp != nil {
+		if w.values != nil {
+			w.values.refresh(p)
+		}
+		if qp := w.quiet[p]; qp != nil {
 			qp.values.refresh(p)
 		}
 	}

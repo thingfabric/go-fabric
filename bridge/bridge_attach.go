@@ -85,7 +85,7 @@ type matterEndpointReceiver = contract.EndpointReceiver
 // name the same parameter type (an interface re-declared here could never
 // be satisfied, and no press would reach a commissioner — no compile
 // error, no runtime error). The returned closure is retained in
-// [changeWiring.switchUnsubscribers] and drained on the next reassemble.
+// [switchHooks] and drained on the next reassemble.
 type matterSwitchSubscribable = contract.SwitchGestureSource
 
 // matterSwitchPositionReporter is [contract.SwitchPositionSource], for the

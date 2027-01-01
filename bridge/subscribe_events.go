@@ -400,27 +400,51 @@ func withReadAuthority(ctx context.Context, dispatcher im.Dispatcher) context.Co
 type electricalEnergyEvents struct {
 	b  *Bridge
 	ep *endpointpkg.Endpoint
-	// mu guards last and orders the readings (check, changed).
-	mu   sync.Mutex
-	last *int64
+	// mu guards last and parked and orders the readings.
+	mu     sync.Mutex
+	last   *int64
+	parked bool
 }
 
-// newElectricalEnergyEvents returns nil unless notifier is the endpoint's
-// measurement-projected ElectricalEnergyMeasurement server and it lists
+// energyOf returns the endpoint's energy events, nil unless notifier is the
+// endpoint's measurement-projected ElectricalEnergyMeasurement server and it lists
 // CumulativeEnergyMeasured. The server is wired as a notifier of its own
 // once per endpoint ([Bridge.wireMeasurementNotifier]'s callers), while its
 // paths may be in the path set of the endpoint's source as well: keyed to
-// the server, one change emits one event.
-func newElectricalEnergyEvents(b *Bridge, ep *endpointpkg.Endpoint, notifier contract.ChangeNotifier) *electricalEnergyEvents {
+// the server, one change emits one event. The reading goes on from the last one
+// an earlier wiring of the same instance told, so one that came while nobody
+// listened is told by this wiring ([Bridge.tellMissedChanges]).
+func (w *wiredEndpoint) energyOf(b *Bridge, notifier contract.ChangeNotifier) *electricalEnergyEvents {
 	srv, ok := notifier.(*measurement.ElectricalEnergyServer)
 	if !ok || !slices.Contains(srv.MatterDescribe().Events, eemdef.EventCumulativeEnergyMeasured) {
 		return nil
 	}
-	e := &electricalEnergyEvents{b: b, ep: ep}
-	if v, ok := e.read(); ok {
+	e := &electricalEnergyEvents{b: b, ep: w.ep}
+	if w.before != nil && w.before.energy != nil {
+		e.last = w.before.energy.parkedReading()
+	} else if v, ok := e.read(); ok {
 		e.last = &v
 	}
+	w.energy = e
 	return e
+}
+
+// park ends the events of a wiring that is torn down: a notification that still
+// reaches it is left to the next one. nil has none.
+func (e *electricalEnergyEvents) park() {
+	if e == nil {
+		return
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.parked = true
+}
+
+// parkedReading is the last reading told.
+func (e *electricalEnergyEvents) parkedReading() *int64 {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.last
 }
 
 // read is the endpoint's current CumulativeEnergyImported in mWh; false
@@ -451,6 +475,9 @@ func (e *electricalEnergyEvents) check(ctx context.Context) {
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	if e.parked {
+		return
+	}
 	v, ok := e.read()
 	if !ok {
 		return

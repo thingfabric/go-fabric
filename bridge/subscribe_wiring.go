@@ -6,12 +6,15 @@ package bridge
 import (
 	"context"
 	"log/slog"
+	"maps"
 	"reflect"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	clusterpkg "thingfabric.dev/go-fabric/cluster"
+	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	psdef "thingfabric.dev/go-fabric/cluster/spec/powersource"
 	"thingfabric.dev/go-fabric/contract"
@@ -55,7 +58,7 @@ import (
 // notifiers, so the caller holds no bridge lock; it returns the wiring,
 // with the unsubscribe closures of what it registered.
 func (b *Bridge) wireMeasurementListeners(mgr *subscription.Manager, topology *endpointpkg.Topology) *listenerSet {
-	set := &listenerSet{}
+	set := &listenerSet{kept: b.takeParkedEndpoints()}
 	b.wireRootNotifiers(set, mgr, topology)
 	var (
 		examined, notifierOK, withPaths int
@@ -131,7 +134,7 @@ func (b *Bridge) wireMeasurementListeners(mgr *subscription.Manager, topology *e
 				continue
 			}
 			subNotifier, isNotifier := srv.(contract.ChangeNotifier)
-			if !isNotifier || (ok && sameNotifier(subNotifier, notifier)) {
+			if !isNotifier || (ok && sameValue(subNotifier, notifier)) {
 				continue
 			}
 			subPaths := filterPathsByNotifierCluster(subNotifier, paths)
@@ -152,49 +155,372 @@ func (b *Bridge) wireMeasurementListeners(mgr *subscription.Manager, topology *e
 			slog.Int("measurement_seen", measurementSeen),
 			slog.Int("notifier_ok", notifierOK),
 			slog.Int("with_paths", withPaths),
-			slog.Int("registered", len(set.unsubs)))
+			slog.Int("registered", len(set.unsubs)+set.toldCount()))
 	}
 	// The throttles of quiet paths this wiring did not take up belong to
 	// paths it no longer serves; the ones it took up are parked when it is
-	// torn down, after every notifier that feeds them was detached.
+	// torn down, after every notifier that feeds them was detached, and so
+	// are the last values of its endpoints.
 	b.dropParkedQuietPaths()
-	for _, qp := range set.quiet {
-		set.unsubs = append(set.unsubs, func() { b.parkQuietPath(qp) })
+	for _, w := range set.order {
+		for _, qp := range w.quiet {
+			set.unsubs = append(set.unsubs, func() { b.parkQuietPath(qp) })
+		}
 	}
+	set.unsubs = append(set.unsubs, func() { b.parkEndpoints(set) })
+	// Every listener is registered now: what changed since the last wiring
+	// told of it is found by its value.
+	b.tellMissedChanges(mgr, set)
 	return set
 }
 
-// listenerSet collects the unsubscribe closures of one wiring of the
-// host's notifiers.
-type listenerSet struct {
-	unsubs []func()
-	// quiet holds the throttle of each quieter path of the wiring
-	// ([listenerSet.quietPathFor]).
-	quiet map[im.ConcreteAttributePath]*quietPath
-	// values holds the last values of each endpoint's paths of the
-	// wiring ([listenerSet.valuesOf]).
-	values map[datatype.EndpointNumber]*valueMemory
-	// reclaimed holds, per endpoint, the clusters whose DataVersion the
-	// wiring advanced for a quieter path it took up changed
-	// ([listenerSet.quietPathFor]): the changes of the gap are one
-	// commit per cluster, as a notification's are.
-	reclaimed map[datatype.EndpointNumber]*versionAdvances
+// parkEndpoints hands what set knows of its endpoints to the next wiring, once
+// its change notifiers' listeners are off: a notification that still reaches one
+// of them is left to that wiring.
+func (b *Bridge) parkEndpoints(set *listenerSet) {
+	for _, w := range set.order {
+		w.values.park()
+		w.energy.park()
+	}
+	b.wiring.parkedMu.Lock()
+	b.wiring.parkedEndpoints = set.endpoints
+	b.wiring.parkedMu.Unlock()
 }
 
-// valuesOf returns the set's memory of ep's values with paths covered, made on
-// first use, so the notifiers of one wiring that cover a path share its last
-// value.
-func (l *listenerSet) valuesOf(ep *endpointpkg.Endpoint, paths []im.ConcreteAttributePath) *valueMemory {
-	mem, ok := l.values[ep.ID]
-	if !ok {
-		mem = newValueMemory(ep)
-		if l.values == nil {
-			l.values = make(map[datatype.EndpointNumber]*valueMemory)
+// takeParkedEndpoints returns, and forgets, what the last wiring knew of its
+// endpoints.
+func (b *Bridge) takeParkedEndpoints() map[datatype.EndpointNumber]*wiredEndpoint {
+	b.wiring.parkedMu.Lock()
+	defer b.wiring.parkedMu.Unlock()
+	kept := b.wiring.parkedEndpoints
+	b.wiring.parkedEndpoints = nil
+	return kept
+}
+
+// tellMissedChanges compares the values of every endpoint set wired with the
+// last ones told of, and tells each that moved as its notification would have
+// done: between the last wiring's teardown and this one's registration nobody
+// listened. Called with every listener registered, so a change is either found
+// here or heard by one of them, and one that both see is told once.
+//
+// A change found here has no request behind it: it is told under the run's
+// values, not the reassembly's caller's.
+func (b *Bridge) tellMissedChanges(mgr *subscription.Manager, set *listenerSet) {
+	set.kept = nil
+	ctx := b.runValues()
+	for _, w := range set.order {
+		w.before = nil
+		// What a server tells itself is its word, not the comparison's.
+		moved := slices.DeleteFunc(w.values.moved(), func(p im.ConcreteAttributePath) bool {
+			t := w.told[p.Cluster]
+			return t != nil && t.mem.coversPath(p)
+		})
+		for cluster, t := range w.told {
+			if !t.fresh {
+				continue // it listened all the time
+			}
+			named := t.mem.moved()
+			moved = append(moved, named...)
+			if len(named) > 0 {
+				b.tellAttributeHook(ctx, w.ep.ID, cluster, contract.Change{Attributes: attributesOf(named), Origin: contract.OriginUnknown})
+			}
 		}
-		l.values[ep.ID] = mem
+		b.tellMoved(ctx, mgr, w.ep, moved, slices.Collect(maps.Values(w.quiet)))
+		w.energy.check(ctx)
 	}
-	mem.cover(paths)
-	return mem
+}
+
+// attributesOf are the attribute ids of paths of one cluster, ascending.
+func attributesOf(paths []im.ConcreteAttributePath) []datatype.AttributeID {
+	ids := make([]datatype.AttributeID, len(paths))
+	for i, p := range paths {
+		ids[i] = p.Attribute
+	}
+	slices.Sort(ids)
+	return ids
+}
+
+// tellMoved reports the values of ep that moved, as one commit: each of their
+// clusters advances its DataVersion once and marks its paths, and the quieter
+// paths are looked at with them.
+func (b *Bridge) tellMoved(ctx context.Context, mgr *subscription.Manager, ep *endpointpkg.Endpoint, moved []im.ConcreteAttributePath, quiet []*quietPath) {
+	var advanced versionAdvances
+	for len(moved) > 0 {
+		cluster := moved[0].Cluster
+		var paths, rest []im.ConcreteAttributePath
+		for _, p := range moved {
+			if p.Cluster == cluster {
+				paths = append(paths, p)
+			} else {
+				rest = append(rest, p)
+			}
+		}
+		if b.markChanged(ctx, mgr, ep, cluster, paths, changeAdvances) {
+			advanced.note(cluster)
+		}
+		moved = rest
+	}
+	for _, qp := range quiet {
+		// A change made while a command runs against the cluster, or while
+		// a controller's write is applied to the endpoint, is looked at
+		// when that ends: the throttle is told once the version moved, so
+		// no report carries the value under the version before it.
+		if !b.wiring.invokeCommits.holdQuiet(qp) && !b.wiring.writeHolds.holdQuiet(ep.ID, qp) {
+			qp.check(ctx, &advanced)
+		}
+	}
+}
+
+// listenerSet collects the unsubscribe closures of one wiring of the
+// host's notifiers, and what the wiring knows of each endpoint.
+type listenerSet struct {
+	unsubs []func()
+	// endpoints holds what the wiring keeps per endpoint, order the same in
+	// the order the endpoints were wired.
+	endpoints map[datatype.EndpointNumber]*wiredEndpoint
+	order     []*wiredEndpoint
+	// kept is what the wiring before this one parked; an endpoint that
+	// serves the same instance goes on from it ([listenerSet.endpointOf]).
+	kept map[datatype.EndpointNumber]*wiredEndpoint
+}
+
+// wiredEndpoint is what one wiring knows of one endpoint: what was told of its
+// values so far. It is what a change is judged against, and what the next wiring
+// finds a change by that no listener heard: the bridge has none between the
+// last wiring's teardown and its own registrations.
+type wiredEndpoint struct {
+	ep *endpointpkg.Endpoint
+	// values are the last values of the paths a [contract.ChangeNotifier]
+	// covers: the notifiers of one wiring that cover a path share it.
+	values *valueMemory
+	// told holds, per cluster, the listener of a server that says itself what
+	// it changed.
+	told map[datatype.ClusterID]*toldListener
+	// quiet holds the throttle of each quieter path ([listenerSet.quietPathFor]).
+	quiet map[im.ConcreteAttributePath]*quietPath
+	// energy is the endpoint's cumulative energy, nil without an event for it.
+	energy *electricalEnergyEvents
+	// before is what the last wiring knew of the same instance, nil without
+	// one; it is let go once the wiring is complete.
+	before *wiredEndpoint
+}
+
+// endpointOf returns the set's record of ep, made on first use.
+func (l *listenerSet) endpointOf(ep *endpointpkg.Endpoint) *wiredEndpoint {
+	if w, ok := l.endpoints[ep.ID]; ok {
+		return w
+	}
+	w := &wiredEndpoint{ep: ep}
+	// A new instance behind the number is announced whole
+	// ([Bridge.announceNewEndpoints]): the old one's values say nothing of it.
+	if before := l.kept[ep.ID]; before != nil && ep.SameInstance(before.ep) {
+		w.before = before
+	}
+	if l.endpoints == nil {
+		l.endpoints = make(map[datatype.EndpointNumber]*wiredEndpoint)
+	}
+	l.endpoints[ep.ID] = w
+	l.order = append(l.order, w)
+	return w
+}
+
+// valuesOf returns the memory the endpoint's change notifications are judged
+// against, with paths covered.
+func (w *wiredEndpoint) valuesOf(paths []im.ConcreteAttributePath) *valueMemory {
+	if w.values == nil {
+		w.values = newValueMemory(w.ep)
+		if w.before != nil {
+			w.values.goOnFrom(w.before.values)
+		}
+	}
+	w.values.cover(paths)
+	return w.values
+}
+
+// toldListener is the bridge's listener of a server that says itself what it
+// changed ([contract.AttributeChangeNotifier], or a server that keeps its
+// DataVersion). Its word counts, a value that went back included, so nothing is
+// judged against a last value while it listens. It stays registered as long as
+// the same server serves the same endpoint instance: a reassembly only points it
+// at the new topology, and no change of that server goes unheard.
+//
+// Where the server is replaced, or the bridge was stopped, there is a time
+// without a listener; the next one finds what changed in it by the values told
+// last ([Bridge.tellMissedChanges]).
+type toldListener struct {
+	cluster datatype.ClusterID
+	// srv is the server listened to; only a wiring looks at it.
+	srv contract.ClusterServer
+	// target is where a change goes now.
+	target atomic.Pointer[toldTarget]
+	// mem holds the values told last. It is the listener's own, not shared with
+	// the endpoint's other servers, because a server is read under its lock.
+	mem *valueMemory
+	// unsubs are nil once the listener is detached; the wirings, which run one
+	// after the other, and the teardown of the last one touch them under mu.
+	mu     sync.Mutex
+	unsubs []func()
+	// owner is the wiring that detaches it: the one that registered it, or the
+	// last that took it over.
+	owner *listenerSet
+	// fresh is a listener its owner registered; only a wiring looks at it.
+	fresh bool
+}
+
+// toldTarget is what a wiring points a [toldListener] at; a detached listener has
+// none, and a change that still reaches it is left to the next wiring.
+type toldTarget struct {
+	mgr *subscription.Manager
+	ep  *endpointpkg.Endpoint
+	// settle is [listenerSet.settlerFor]'s, nil without.
+	settle func([]datatype.AttributeID) bool
+}
+
+// toldBy points the listener of srv at target: the one the last wiring
+// registered with the same server for the same manager, or a new one, for which
+// register subscribes.
+func (l *listenerSet) toldBy(defs *spec.Definitions, srv contract.ClusterServer, target *toldTarget, register func(*toldListener) []func()) {
+	desc, w := srv.MatterDescribe(), l.endpointOf(target.ep)
+	if w.told == nil {
+		w.told = make(map[datatype.ClusterID]*toldListener)
+	}
+	var last *toldListener
+	if w.before != nil {
+		last = w.before.told[desc.ID]
+	}
+	if last != nil && last.keepFor(l, srv, target) {
+		w.told[desc.ID] = last
+		return
+	}
+	t := &toldListener{cluster: desc.ID, srv: srv, mem: newValueMemory(w.ep), owner: l, fresh: true}
+	if last != nil {
+		last.detach(last.owner)
+		t.mem.goOnFrom(last.mem)
+	}
+	// An attribute that is never reported on change is not covered: a counter
+	// or a clock moves without a word, and no subscriber waits for it.
+	paths := make([]im.ConcreteAttributePath, 0, len(desc.Reportable))
+	for _, attr := range desc.Reportable {
+		if !changesOmitted(defs, desc.ID, attr) {
+			paths = append(paths, attributeOf(w.ep.ID, desc.ID, attr))
+		}
+	}
+	t.mem.cover(paths)
+	t.target.Store(target)
+	unsubs := register(t)
+	t.mu.Lock()
+	t.unsubs = unsubs
+	t.mu.Unlock()
+	w.told[desc.ID] = t
+}
+
+// keepFor points a listener that is still registered at target, for owner, and
+// reports true, when srv is its server and target names its manager.
+func (t *toldListener) keepFor(owner *listenerSet, srv contract.ClusterServer, target *toldTarget) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.unsubs == nil || t.target.Load().mgr != target.mgr || !sameValue(toldThrough(t.srv), toldThrough(srv)) {
+		return false
+	}
+	t.srv = srv
+	t.mem.attach(target.ep)
+	t.target.Store(target)
+	t.owner, t.fresh = owner, false
+	return true
+}
+
+// toldThrough is what srv's changes are told through: srv itself, but for the
+// ScenesManagement server, which is built anew for every assembly over the scene
+// table the endpoint keeps, and listened to there.
+func toldThrough(srv contract.ClusterServer) any {
+	if s, ok := srv.(*mattercore.ScenesManagement); ok {
+		return s.State()
+	}
+	return srv
+}
+
+// told takes the values of attrs, which the server says it changed, and returns
+// where the change goes; nil for a detached listener. The values are read before
+// the caller advances and marks: the mark then covers whatever the memory holds,
+// and a change it does not hold is one the next wiring finds.
+func (t *toldListener) told(attrs []datatype.AttributeID) *toldTarget {
+	target := t.target.Load()
+	if target != nil {
+		t.mem.refresh(attributePaths(target.ep.ID, t.cluster, attrs)...)
+	}
+	return target
+}
+
+// detach ends the listener, if owner still has it; further calls do nothing.
+func (t *toldListener) detach(owner *listenerSet) {
+	t.mu.Lock()
+	if t.owner != owner {
+		t.mu.Unlock()
+		return
+	}
+	unsubs := t.unsubs
+	t.unsubs = nil
+	t.mu.Unlock()
+	runUnsubscribers(unsubs)
+	t.target.Store(nil)
+	t.mem.park()
+}
+
+// toldCount counts the set's listeners of servers that tell their own changes.
+func (l *listenerSet) toldCount() int {
+	n := 0
+	for _, w := range l.order {
+		n += len(w.told)
+	}
+	return n
+}
+
+// detachTold ends the listeners of the set's servers that tell their own
+// changes, but those a later wiring took over. A nil set has none.
+func (l *listenerSet) detachTold() {
+	if l == nil {
+		return
+	}
+	for _, w := range l.order {
+		l.detachToldOf(w)
+	}
+}
+
+func (l *listenerSet) detachToldOf(w *wiredEndpoint) {
+	for _, t := range w.told {
+		t.detach(l)
+	}
+}
+
+// detachToldNotIn is [listenerSet.detachTold] for the endpoints next does not
+// serve, by number or by instance: none of their servers' listeners is taken
+// over, and a server that serves another endpoint now is not listened to twice.
+func (l *listenerSet) detachToldNotIn(next *endpointpkg.Topology) {
+	if l == nil {
+		return
+	}
+	served := make(map[datatype.EndpointNumber]*endpointpkg.Endpoint, len(next.Endpoints))
+	for _, ep := range next.Endpoints {
+		if ep != nil {
+			served[ep.ID] = ep
+		}
+	}
+	for _, w := range l.order {
+		if ep := served[w.ep.ID]; ep == nil || !ep.SameInstance(w.ep) {
+			l.detachToldOf(w)
+		}
+	}
+}
+
+// changesOmitted reports whether the attribute's definition rules out a report
+// of its change (quality "C").
+func changesOmitted(defs *spec.Definitions, clusterID datatype.ClusterID, attrID datatype.AttributeID) bool {
+	def := defs.Cluster(clusterID)
+	if def == nil {
+		return false
+	}
+	a := def.Attribute(attrID)
+	return a != nil && a.Quality.ChangesOmitted
 }
 
 // add keeps unsub; a notifier that returns none has nothing to detach.
@@ -207,7 +533,10 @@ func (l *listenerSet) add(unsub func()) {
 
 // rewireMeasurementListeners detaches the listeners of the last wiring
 // and registers the bridge with the notifiers of the current topology,
-// for the current subscription manager. Every call into the host — the
+// for the current subscription manager. A listener of a server that tells its own
+// changes stays on a server the topology serves as before ([toldListener]); what
+// any other source changed while it had no listener is found by its values once
+// it has one again ([Bridge.tellMissedChanges]). Every call into the host — the
 // stale unsubscribers and the registrations — runs with no bridge lock
 // held: a notifier may call the callback back while it registers, and an
 // unsubscribe may wait for a callback in flight, and the callback
@@ -232,15 +561,20 @@ func (b *Bridge) rewireMeasurementListeners() (generation uint64) {
 	defer b.wiring.takeTurn()()
 	b.mu.Lock()
 	mgr, topology := b.subManager, b.topology
-	stale, generation := b.wiring.beginWiring(mgr)
+	stale, last, generation := b.wiring.beginWiring(mgr)
 	b.mu.Unlock()
 	runUnsubscribers(stale)
+	// What no wiring took over goes: a server that left the topology, or all of
+	// them without a topology or a manager to tell.
+	defer last.detachTold()
 	if mgr == nil || topology == nil {
 		return generation
 	}
+	last.detachToldNotIn(topology)
 	set := b.wireMeasurementListeners(mgr, topology)
 	if b.wiring.install(generation, set) {
 		runUnsubscribers(set.unsubs)
+		set.detachTold()
 	}
 	return generation
 }
@@ -323,9 +657,13 @@ func (b *Bridge) wireRootNotifier(set *listenerSet, mgr *subscription.Manager, e
 		b.wireMeasurementNotifier(set, mgr, ep, notifier, paths)
 		return
 	}
-	set.add(notifier.OnMatterValueChanged(func(ctx context.Context) {
-		b.markChanged(ctx, mgr, ep, clusterID, paths, changeAdvances)
-	}))
+	set.toldBy(b.definitions(), srv, &toldTarget{mgr: mgr, ep: ep}, func(t *toldListener) []func() {
+		return []func(){notifier.OnMatterValueChanged(func(ctx context.Context) {
+			if to := t.told(attrs); to != nil {
+				b.markChanged(ctx, to.mgr, to.ep, clusterID, attributePaths(to.ep.ID, clusterID, attrs), changeAdvances)
+			}
+		})}
+	})
 }
 
 // wireAttributeNotifiers subscribes every cluster server that
@@ -360,6 +698,9 @@ func (b *Bridge) wireRootNotifier(set *listenerSet, mgr *subscription.Manager, e
 // ([quieterVersion]); any other server is subscribed through
 // OnAttributeChange alone. It takes no lock of b's; the rewire calls it
 // without b.mu.
+//
+// The listener of a server that serves the endpoint on stays registered across
+// the wirings ([toldListener]).
 func (b *Bridge) wireAttributeNotifiers(set *listenerSet, mgr *subscription.Manager, topology *endpointpkg.Topology) {
 	for _, ep := range topology.Endpoints {
 		if ep == nil {
@@ -375,27 +716,37 @@ func (b *Bridge) wireAttributeNotifiers(set *listenerSet, mgr *subscription.Mana
 			}
 			clusterID := srv.MatterDescribe().ID
 			r, reports := srv.(contract.AttributeReportNotifier)
-			if !reports {
-				set.add(notifier.OnAttributeChange(func(ctx context.Context, change contract.Change) {
-					observe.LogTo(ctx, b.logger)
-					b.reportServerChange(ctx, mgr, ep, clusterID, change, true)
-				}))
-				continue
+			target := &toldTarget{mgr: mgr, ep: ep}
+			if reports {
+				target.settle = set.settlerFor(ep, clusterID)
 			}
-			// The change listener first: a change told to both views at
-			// once advances the version before its report marks it dirty.
-			// The report advances nothing ([Bridge.quieterChanged]).
-			settle := set.settlerFor(ep, clusterID)
-			// The version advance is the module's and takes nothing from the
-			// change's ctx.
-			set.add(notifier.OnAttributeChange(func(ctx context.Context, change contract.Change) {
-				observe.LogTo(ctx, b.logger)
-				b.quieterChanged(ep, clusterID, change, settle)
-			}))
-			set.add(r.OnAttributeReport(func(ctx context.Context, change contract.Change) {
-				observe.LogTo(ctx, b.logger)
-				b.reportServerChange(ctx, mgr, ep, clusterID, change, false)
-			}))
+			set.toldBy(b.definitions(), srv, target, func(t *toldListener) []func() {
+				report := func(advance bool) func(context.Context, contract.Change) {
+					return func(ctx context.Context, change contract.Change) {
+						observe.LogTo(ctx, b.logger)
+						if to := t.told(change.Attributes); to != nil {
+							b.reportServerChange(ctx, to.mgr, to.ep, clusterID, change, advance)
+						}
+					}
+				}
+				if !reports {
+					return []func(){notifier.OnAttributeChange(report(true))}
+				}
+				// The change listener first: a change told to both views at
+				// once advances the version before its report marks it dirty.
+				// The report advances nothing ([Bridge.quieterChanged]), and
+				// the version advance is the module's and takes nothing from
+				// the change's ctx.
+				return []func(){
+					notifier.OnAttributeChange(func(ctx context.Context, change contract.Change) {
+						observe.LogTo(ctx, b.logger)
+						if to := t.target.Load(); to != nil {
+							b.quieterChanged(to.ep, clusterID, change, to.settle)
+						}
+					}),
+					r.OnAttributeReport(report(false)),
+				}
+			})
 		}
 	}
 }
@@ -430,15 +781,25 @@ func (b *Bridge) reportServerChange(ctx context.Context, mgr *subscription.Manag
 	case !advance:
 		by = changeAdvanced
 	}
-	paths := make([]im.ConcreteAttributePath, len(attrIDs))
-	for i, attr := range attrIDs {
-		paths[i] = attributeOf(ep.ID, clusterID, attr)
-	}
-	b.markChanged(ctx, mgr, ep, clusterID, paths, by)
+	b.markChanged(ctx, mgr, ep, clusterID, attributePaths(ep.ID, clusterID, attrIDs), by)
+	b.tellAttributeHook(ctx, ep.ID, clusterID, change)
+}
+
+// tellAttributeHook tells the host's hook of a change of cluster on endpoint.
+func (b *Bridge) tellAttributeHook(ctx context.Context, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, change contract.Change) {
 	if hook := b.onAttributeChange.Load(); hook != nil {
 		change.Values = nil // the hook hears names ([Bridge.SetOnAttributeChange])
-		(*hook)(b.hookContext(ctx), ep.ID, clusterID, change)
+		(*hook)(b.hookContext(ctx), endpoint, cluster, change)
 	}
+}
+
+// attributePaths are the concrete paths of attrs of cluster on endpoint.
+func attributePaths(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, attrs []datatype.AttributeID) []im.ConcreteAttributePath {
+	paths := make([]im.ConcreteAttributePath, len(attrs))
+	for i, attr := range attrs {
+		paths[i] = attributeOf(endpoint, cluster, attr)
+	}
+	return paths
 }
 
 // changeKind says what a change of a cluster's attributes still owes its
@@ -567,7 +928,7 @@ func (b *Bridge) quieterChanged(ep *endpointpkg.Endpoint, clusterID datatype.Clu
 // settlerFor returns how a server's own change of attributes of cluster
 // on ep is settled against the memory of the change notifications the
 // wiring covers its paths with ([listenerSet.quietPathFor],
-// [listenerSet.valuesOf]): the memory takes the current value of
+// [wiredEndpoint.valuesOf]): the memory takes the current value of
 // each named path it holds, and the answer is whether the change is new
 // to it — a path it holds moved since its last reading, or a path it does
 // not hold. A false answer means a notification read every named value
@@ -575,10 +936,11 @@ func (b *Bridge) quieterChanged(ep *endpointpkg.Endpoint, clusterID datatype.Clu
 // path of the cluster. Called after the notifications are wired: the
 // memory it reads is complete and no longer grows.
 func (l *listenerSet) settlerFor(ep *endpointpkg.Endpoint, cluster datatype.ClusterID) func([]datatype.AttributeID) bool {
-	mem := l.values[ep.ID]
+	w := l.endpointOf(ep)
+	mem := w.values
 	quiet := map[datatype.AttributeID]*valueMemory{}
-	for p, qp := range l.quiet {
-		if p.Endpoint == ep.ID && p.Cluster == cluster {
+	for p, qp := range w.quiet {
+		if p.Cluster == cluster {
 			quiet[p.Attribute] = qp.values
 		}
 	}
@@ -648,7 +1010,8 @@ func (t *invokeCommitTable) advanceAtEnd(endpoint datatype.EndpointNumber, clust
 // (Datasource.ts:845-854).
 func (b *Bridge) wireMeasurementNotifier(set *listenerSet, mgr *subscription.Manager, ep *endpointpkg.Endpoint, notifier contract.ChangeNotifier, pathSet []im.ConcreteAttributePath) {
 	epID := ep.ID
-	energy := newElectricalEnergyEvents(b, ep, notifier)
+	wired := set.endpointOf(ep)
+	energy := wired.energyOf(b, notifier)
 	var quiet []*quietPath
 	direct := make([]im.ConcreteAttributePath, 0, len(pathSet))
 	for _, p := range pathSet {
@@ -658,7 +1021,7 @@ func (b *Bridge) wireMeasurementNotifier(set *listenerSet, mgr *subscription.Man
 		}
 		direct = append(direct, p)
 	}
-	values := set.valuesOf(ep, direct)
+	values := wired.valuesOf(direct)
 	// The notification's ctx reaches the event the energy check emits and
 	// the throttles of the quieter paths; the bump and the marks take
 	// nothing from it.
@@ -678,31 +1041,7 @@ func (b *Bridge) wireMeasurementNotifier(set *listenerSet, mgr *subscription.Man
 				slog.Int("paths", len(pathSet)),
 				slog.Int("changed", len(changed)))
 		}
-		var advanced versionAdvances
-		for len(changed) > 0 {
-			cluster := changed[0].Cluster
-			var paths, rest []im.ConcreteAttributePath
-			for _, p := range changed {
-				if p.Cluster == cluster {
-					paths = append(paths, p)
-				} else {
-					rest = append(rest, p)
-				}
-			}
-			if b.markChanged(ctx, mgr, ep, cluster, paths, changeAdvances) {
-				advanced.note(cluster)
-			}
-			changed = rest
-		}
-		for _, qp := range quiet {
-			// A change made while a command runs against the cluster, or while
-			// a controller's write is applied to the endpoint, is looked at
-			// when that ends: the throttle is told once the version moved, so
-			// no report carries the value under the version before it.
-			if !b.wiring.invokeCommits.holdQuiet(qp) && !b.wiring.writeHolds.holdQuiet(epID, qp) {
-				qp.check(ctx, &advanced)
-			}
-		}
+		b.tellMoved(ctx, mgr, ep, changed, quiet)
 	}))
 }
 
@@ -769,7 +1108,7 @@ func quietIntervalOf(clusterID datatype.ClusterID, attrID datatype.AttributeID) 
 //
 // Parked, it reads nothing and reports nothing: a notification that still reaches it
 // is left to the next wiring, which compares the value with the last one
-// when it takes the path up ([listenerSet.quietPathFor]), and a report
+// once it listens ([Bridge.tellMissedChanges]), and a report
 // its throttle sends is owed to that wiring.
 type quietPath struct {
 	b    *Bridge
@@ -789,15 +1128,12 @@ type quietPath struct {
 }
 
 // quietPathFor returns the set's quietPath of p: the one a torn-down
-// wiring parked for p, taken up and compared once with its last value — a
-// change no live wiring saw advances the version and goes to the throttle,
-// as a notification's would ([quietPath.check]) —, or a new one, reading
-// its first value. A change found in the gap has no request behind it: its
-// throttle is told under the run's values.
-//
-//nolint:contextcheck // the rewiring gap's change has no request: the run's values, not the reassembly's caller
+// wiring parked for p, taken up with its last value, or a new one, reading
+// its first value. It is compared with the value now once every listener is
+// registered ([Bridge.tellMissedChanges]).
 func (l *listenerSet) quietPathFor(b *Bridge, mgr *subscription.Manager, ep *endpointpkg.Endpoint, p im.ConcreteAttributePath) *quietPath {
-	if qp, ok := l.quiet[p]; ok {
+	w := l.endpointOf(ep)
+	if qp, ok := w.quiet[p]; ok {
 		return qp
 	}
 	qp := b.reclaimQuietPath(p)
@@ -807,8 +1143,7 @@ func (l *listenerSet) quietPathFor(b *Bridge, mgr *subscription.Manager, ep *end
 		qp.q.Stop()
 		qp = nil
 	}
-	fresh := qp == nil
-	if fresh {
+	if qp == nil {
 		qp = &quietPath{b: b, path: p, values: newValueMemory(nil)}
 		qp.q = &clusterpkg.Quieter{
 			Clock:    b.clk(),
@@ -817,25 +1152,10 @@ func (l *listenerSet) quietPathFor(b *Bridge, mgr *subscription.Manager, ep *end
 		}
 	}
 	qp.attach(ep, mgr)
-	if !fresh {
-		// One advance per cluster for the changes of the gap, however
-		// many of its quieter paths moved.
-		advanced, ok := l.reclaimed[ep.ID]
-		if !ok {
-			advanced = &versionAdvances{}
-			if l.reclaimed == nil {
-				l.reclaimed = make(map[datatype.EndpointNumber]*versionAdvances)
-			}
-			l.reclaimed[ep.ID] = advanced
-		}
-		// No request: the gap's change is found at the rewire, under the
-		// run's values.
-		qp.check(b.runValues(), advanced)
+	if w.quiet == nil {
+		w.quiet = make(map[im.ConcreteAttributePath]*quietPath)
 	}
-	if l.quiet == nil {
-		l.quiet = make(map[im.ConcreteAttributePath]*quietPath)
-	}
-	l.quiet[p] = qp
+	w.quiet[p] = qp
 	return qp
 }
 
@@ -899,13 +1219,13 @@ func (qp *quietPath) reported(ctx context.Context) {
 // stopped.
 func (b *Bridge) parkQuietPath(qp *quietPath) {
 	qp.park()
-	b.wiring.quietMu.Lock()
+	b.wiring.parkedMu.Lock()
 	prev := b.wiring.quietParked[qp.path]
 	if b.wiring.quietParked == nil {
 		b.wiring.quietParked = make(map[im.ConcreteAttributePath]*quietPath)
 	}
 	b.wiring.quietParked[qp.path] = qp
-	b.wiring.quietMu.Unlock()
+	b.wiring.parkedMu.Unlock()
 	if prev != nil && prev != qp {
 		prev.q.Stop()
 	}
@@ -913,8 +1233,8 @@ func (b *Bridge) parkQuietPath(qp *quietPath) {
 
 // reclaimQuietPath takes the quietPath parked for p, nil when none is.
 func (b *Bridge) reclaimQuietPath(p im.ConcreteAttributePath) *quietPath {
-	b.wiring.quietMu.Lock()
-	defer b.wiring.quietMu.Unlock()
+	b.wiring.parkedMu.Lock()
+	defer b.wiring.parkedMu.Unlock()
 	qp := b.wiring.quietParked[p]
 	delete(b.wiring.quietParked, p)
 	return qp
@@ -924,10 +1244,10 @@ func (b *Bridge) reclaimQuietPath(p im.ConcreteAttributePath) *quietPath {
 // forgets it: a wiring that did not take one up serves its path no more,
 // and a change the throttle held back is dropped with the path.
 func (b *Bridge) dropParkedQuietPaths() {
-	b.wiring.quietMu.Lock()
+	b.wiring.parkedMu.Lock()
 	parked := b.wiring.quietParked
 	b.wiring.quietParked = nil
-	b.wiring.quietMu.Unlock()
+	b.wiring.parkedMu.Unlock()
 	for _, qp := range parked {
 		qp.q.Stop()
 	}
@@ -945,11 +1265,11 @@ func (qp *quietPath) check(ctx context.Context, advanced *versionAdvances) {
 	})
 }
 
-// sameNotifier reports whether a and b are the same notifier — the
-// source that is also one of its endpoint's cluster servers. A notifier
-// that is a value that cannot be compared is never the same; the value is
-// judged, not its type.
-func sameNotifier(a, b contract.ChangeNotifier) bool {
+// sameValue reports whether a and b are the same notifier or server — the
+// source that is also one of its endpoint's cluster servers, a server that the
+// last topology served too. One that is a value that cannot be compared is never
+// the same; the value is judged, not its type.
+func sameValue(a, b any) bool {
 	if reflect.TypeOf(a) != reflect.TypeOf(b) || !comparableValue(a) || !comparableValue(b) {
 		return false
 	}

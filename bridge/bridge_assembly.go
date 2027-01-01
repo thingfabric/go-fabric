@@ -143,7 +143,7 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 	// torn down exactly once (the loser's hooks are removed by the
 	// winner's swap), so no stale hook keeps firing through its old
 	// cluster instance and no physical press emits duplicate events.
-	var switchUnsubs []func()
+	hooks := b.wiring.newSwitchHooks()
 	for _, ep := range topology.Endpoints {
 		if ep == nil {
 			continue
@@ -176,7 +176,7 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 			if !ep.IsRoot() {
 				if emitter, ok := srv.(contract.SwitchEventEmitter); ok {
 					if subscriber, ok := ep.Measurement.(matterSwitchSubscribable); ok {
-						switchUnsubs = append(switchUnsubs, subscriber.WireMatterSwitchHandler(emitter))
+						hooks.unsubs = append(hooks.unsubs, subscriber.WireMatterSwitchHandler(hooks.gestures(emitter)))
 					}
 				}
 				// A source that reports positions instead of gestures gets
@@ -184,7 +184,7 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 				// same teardown on the next reassemble.
 				if sink, ok := srv.(contract.SwitchPositionSink); ok {
 					if reporter, ok := ep.Measurement.(matterSwitchPositionReporter); ok {
-						switchUnsubs = append(switchUnsubs, reporter.WireMatterSwitchPositions(sink))
+						hooks.unsubs = append(hooks.unsubs, reporter.WireMatterSwitchPositions(hooks.positions(sink)))
 					}
 				}
 			}
@@ -198,7 +198,7 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 		// SetEndpoint above re-armed a server a quiesce had stopped; the
 		// reconcile quiesces it again unless a later run serves it.
 		b.mu.Unlock()
-		runUnsubscribers(switchUnsubs)
+		runUnsubscribers(hooks.unsubs)
 		b.logLifecycle(b.reconcileQuiescers(ctx, topology))
 		return ErrNotStarted
 	}
@@ -215,7 +215,7 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 	// this swap reaches the dispatcher through [Bridge.propagateTracer].
 	dispatcher.SetTracer(b.trace().Tracer())
 	b.dispatcher = dispatcher
-	staleSwitchUnsubs := b.wiring.swapSwitchUnsubscribers(switchUnsubs)
+	staleSwitchUnsubs := b.wiring.serveSwitchHooks(hooks)
 	hook := b.onReassembled
 	b.mu.Unlock()
 	// The topology is served: its assembly's commit runs now, before the
@@ -227,6 +227,7 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 	// The value listeners follow the swap, outside the lock: the host's
 	// notifiers are called to unregister and to register, and their
 	// callbacks re-enter the bridge.
+	//nolint:contextcheck // a change found while nobody listened has no request: it is told under the run's values, not the caller's
 	generation := b.rewireMeasurementListeners()
 	// A Stop that set in after the swap detaches what it finds; one that
 	// set in before this wiring was installed missed it, so the wiring
@@ -247,13 +248,10 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 	// Drain the swapped-out press-DP hooks now that the new topology
 	// is live. Doing this after the swap (instead of before wiring)
 	// keeps concurrent reassembles safe: whichever swap runs last
-	// drains its predecessor's list, so superseded hooks never leak
-	// and never double-fire.
-	for _, unsub := range staleSwitchUnsubs {
-		if unsub != nil {
-			unsub()
-		}
-	}
+	// drains its predecessor's list, so superseded hooks never leak.
+	// From the swap on they tell nothing ([switchHooks]), so a press
+	// that reaches both is told once.
+	runUnsubscribers(staleSwitchUnsubs)
 
 	// A server the new topology no longer carries stops whatever it runs
 	// on its own (a transition), as matter.js closes a removed endpoint's

@@ -31,15 +31,15 @@ func TestSameNotifierJudgesTheValue(t *testing.T) {
 	func() {
 		defer func() {
 			if r := recover(); r != nil {
-				t.Fatalf("sameNotifier panicked: %v", r)
+				t.Fatalf("sameValue panicked: %v", r)
 			}
 		}()
-		same = sameNotifier(a, a)
+		same = sameValue(a, a)
 	}()
 	if same {
 		t.Error("a notifier that cannot be compared counted as the same")
 	}
-	if !sameNotifier(ifaceNotifier{meta: 1}, ifaceNotifier{meta: 1}) {
+	if !sameValue(ifaceNotifier{meta: 1}, ifaceNotifier{meta: 1}) {
 		t.Error("two equal comparable notifiers are not the same")
 	}
 }

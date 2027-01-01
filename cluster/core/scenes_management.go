@@ -751,6 +751,11 @@ func NewScenesManagement(cfg ScenesConfig) (*ScenesManagement, error) {
 	return &ScenesManagement{inst: inst, cfg: cfg}, nil
 }
 
+// State returns the scene table the server serves ([ScenesConfig].State). The
+// servers built over one table are told apart by nothing else: its changes are
+// told to the listeners of each.
+func (s *ScenesManagement) State() *ScenesState { return s.cfg.State }
+
 var (
 	_ contract.ClusterServer           = (*ScenesManagement)(nil)
 	_ contract.AttributeChangeNotifier = (*ScenesManagement)(nil)

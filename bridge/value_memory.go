@@ -4,7 +4,10 @@
 package bridge
 
 import (
+	"cmp"
 	"context"
+	"maps"
+	"slices"
 	"sync"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -18,7 +21,7 @@ import (
 // changed, the comparison says what.
 //
 // An endpoint's plain attributes share one in a wiring
-// ([listenerSet.valuesOf]): an endpoint's measurement source and a
+// ([wiredEndpoint.valuesOf]): an endpoint's measurement source and a
 // cluster server that forwards its notifier are told of one change twice,
 // and the first to read it reports it — one change, one DataVersion
 // advance, as one matter.js commit advances a cluster's version once
@@ -39,6 +42,9 @@ type valueMemory struct {
 	ep *endpointpkg.Endpoint
 	// last has an entry for every attribute covered.
 	last map[im.ConcreteAttributePath]lastValue
+	// before are the values an earlier wiring's memory held when it was parked:
+	// what an attribute covered now goes on from.
+	before map[im.ConcreteAttributePath]lastValue
 }
 
 // lastValue is what the last look at an attribute found; answered is false when
@@ -68,15 +74,54 @@ func newValueMemory(ep *endpointpkg.Endpoint) *valueMemory {
 	return &valueMemory{ep: ep, last: make(map[im.ConcreteAttributePath]lastValue)}
 }
 
-// cover makes the memory hold paths, each not covered yet with its value now.
+// goOnFrom makes the memory cover an attribute prev covers with the value prev
+// was parked with, not the one it has now: what changed in between is then found
+// by [valueMemory.moved]. A nil prev has none.
+func (m *valueMemory) goOnFrom(prev *valueMemory) {
+	if prev == nil {
+		return
+	}
+	prev.mu.Lock()
+	before := prev.last
+	prev.mu.Unlock()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.before = before
+}
+
+// attach makes ep the endpoint read, the same instance in a later topology.
+func (m *valueMemory) attach(ep *endpointpkg.Endpoint) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.ep = ep
+}
+
+// park takes the memory out of its wiring: it reads nothing from then on, so
+// what it holds stays the last value told. A nil memory has nothing to park.
+func (m *valueMemory) park() {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.ep = nil
+}
+
+// cover makes the memory hold paths, each not covered yet with the value it
+// goes on from ([valueMemory.goOnFrom]), or else its value now.
 func (m *valueMemory) cover(paths []im.ConcreteAttributePath) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	fresh := make([]im.ConcreteAttributePath, 0, len(paths))
 	for _, p := range paths {
-		if _, covered := m.last[p]; !covered {
-			fresh = append(fresh, p)
+		if _, covered := m.last[p]; covered {
+			continue
 		}
+		if v, known := m.before[p]; known {
+			m.last[p] = v
+			continue
+		}
+		fresh = append(fresh, p)
 	}
 	m.lookLocked(fresh)
 }
@@ -93,17 +138,55 @@ func (m *valueMemory) covers(cluster datatype.ClusterID) bool {
 	return false
 }
 
+// coversPath reports whether the memory holds p.
+func (m *valueMemory) coversPath(p im.ConcreteAttributePath) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	_, covered := m.last[p]
+	return covered
+}
+
 // changed returns the paths whose value moved since the last look. One no
 // server answers is among them on every notification: nothing says that it did
-// not move.
+// not move. A parked memory looks at nothing: the next wiring finds the change.
 func (m *valueMemory) changed(paths []im.ConcreteAttributePath) []im.ConcreteAttributePath {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.ep == nil {
+		return nil
+	}
 	var out []im.ConcreteAttributePath
 	seen := m.lookLocked(paths)
 	for i := range seen {
 		if s := &seen[i]; s.moved() || !s.now.answered {
 			out = append(out, s.path)
+		}
+	}
+	return out
+}
+
+// moved looks at every attribute covered and returns the paths whose value is
+// another than the last one, by cluster and attribute. It is how a wiring finds
+// the changes nobody heard, so what the memory went on from is let go. A nil
+// memory covers nothing.
+func (m *valueMemory) moved() []im.ConcreteAttributePath {
+	if m == nil {
+		return nil
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.before = nil
+	if m.ep == nil {
+		return nil
+	}
+	paths := slices.SortedFunc(maps.Keys(m.last), func(a, b im.ConcreteAttributePath) int {
+		return cmp.Or(cmp.Compare(a.Cluster, b.Cluster), cmp.Compare(a.Attribute, b.Attribute))
+	})
+	var out []im.ConcreteAttributePath
+	seen := m.lookLocked(paths)
+	for i := range seen {
+		if seen[i].moved() {
+			out = append(out, seen[i].path)
 		}
 	}
 	return out
@@ -121,15 +204,22 @@ func (m *valueMemory) settle(p im.ConcreteAttributePath) bool {
 	return m.lookLocked([]im.ConcreteAttributePath{p})[0].moved()
 }
 
-// refresh takes the current value of p, if covered, for a change that was
-// reported already: a controller's write made it ([Bridge.settleWrite]), and the
-// next notification compares with the written value.
-func (m *valueMemory) refresh(p im.ConcreteAttributePath) {
+// refresh takes the current value of each of paths that is covered, for a change
+// that is reported whatever the memory holds: a controller's write made it
+// ([Bridge.settleWrite]), or its server told it itself ([toldListener]).
+func (m *valueMemory) refresh(paths ...im.ConcreteAttributePath) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if _, covered := m.last[p]; covered && m.ep != nil {
-		m.lookLocked([]im.ConcreteAttributePath{p})
+	if m.ep == nil {
+		return
 	}
+	covered := make([]im.ConcreteAttributePath, 0, len(paths))
+	for _, p := range paths {
+		if _, ok := m.last[p]; ok {
+			covered = append(covered, p)
+		}
+	}
+	m.lookLocked(covered)
 }
 
 // follow looks at p and hands a change to told, before the next look: what told

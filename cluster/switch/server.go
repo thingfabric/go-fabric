@@ -349,6 +349,16 @@ func (s *Server) pressMax() uint8 {
 	return n
 }
 
+// MatterDescribe implements [contract.ClusterServer]. A server built from a
+// host's source is kept across materialisations ([contract.ClusterDescription]'s
+// KeepInstance): the position, the press under way and its timers are state of
+// its own, and a reassembly of the device set beside it ends no press.
+func (s *Server) MatterDescribe() contract.ClusterDescription {
+	d := s.Server.MatterDescribe()
+	d.KeepInstance = true
+	return d
+}
+
 // SetEndpoint sets the endpoint the events are addressed to; the bridge
 // calls it at assembly.
 func (s *Server) SetEndpoint(ep datatype.EndpointNumber) {
