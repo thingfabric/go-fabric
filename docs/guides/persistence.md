@@ -486,9 +486,9 @@ and when it ends, never for a single attempt. A store that refuses the write
 does not end the lockout; the node writes it with the next change, or when it
 stops. `Aggregator.Forget` and a factory reset drop it, and the count.
 A restored snapshot made during a lockout has it run once more. An endpoint
-without a stable key stores none, but while the process runs its number finds the
-lockout again: held against the wrong lock it refuses commands for at most 255
-seconds, and lost it would give a guesser new attempts. What the host
+without a stable key stores none; its number finds the count and the lockout
+again until the node stops. At another lock that got the number the lockout
+refuses commands for at most 255 seconds. What the host
 reports of the lock, a key or a keypad of its own among it, is not concerned.
 
 A host's own cluster server takes part by implementing
@@ -533,9 +533,12 @@ the command, which answers success, and the node writes the record with the next
 one the store takes. What a process that ends before that leaves is in
 [Limits](limits.md#timed-states).
 
-A restored snapshot brings no session of its moment back. `store.Restore` keeps
-those of the database it replaces, since the devices are where the commands since
-the snapshot left them; only when that one cannot be read do the snapshot's count.
+`store.Restore` decides for each stable key. For a device the replaced database
+knows, one it has any nonvolatile value of, its record stays, and a missing one
+means that there is none: the device is where the commands since the snapshot left
+it. For a device it does not know, and when it cannot be read, the snapshot's
+record counts. So a restore into an installation made anew brings back the
+opt-out and the targets, and a supply until its instant.
 
 A pause or an adjustment DeviceEnergyManagement runs for an energy manager is
 a duration, but it does not run anew: it could last longer than the appliance
@@ -559,6 +562,25 @@ The user's opt-out (`OptOutState`) is kept over a restart, a replacement and a
 removal, unless the host states one of its own.
 
 *Source: `cluster/energy/evse_kept.go`, `cluster/energy/devicemanagement_kept.go`, `bridge/kept_state.go`, `node/kept_state.go`.*
+
+### Kept states without the facade
+
+A host that assembles a `bridge.Bridge` itself stores the states of
+`contract.KeptStateKeeper` itself. The bridge hands a state to the server that
+replaces another one, and holds what is left of a device that was taken out of
+the topology until its stable key is served again, across a `Stop` as well:
+
+- Before the host calls `Restore` of a new server's state it asks
+  `Bridge.HoldsKeptState` for the key, cluster and kind. If that is true the
+  bridge gives the server its state, and the stored one is older.
+- When a device is gone for good, `Bridge.DropKeptStates` ends what the bridge
+  holds of it. As long as the host does not call it, the closed servers stay in
+  memory ([Limits](limits.md#timed-states)).
+- After a factory reset `Bridge.DropAllKeptStates` does so for all of them.
+
+A `node.Node` does all three, the second in `Aggregator.Forget`.
+
+*Source: `contract/kept_state.go` (`KeptStateKeeper`), `bridge/kept_state.go` (`HoldsKeptState`, `DropKeptStates`, `DropAllKeptStates`).*
 
 ## The controller database
 
@@ -846,8 +868,9 @@ What `Restore` guarantees:
   have a lock of their own and are not noticed.
 - **No timed state comes back.** The time a command of the snapshot's moment
   gave a lock or a light is dropped ([Timed states](#timed-states)).
-- **No session comes back.** What commands allowed a charger or asked of an
+- **No session goes back.** What commands allowed a charger or asked of an
   appliance stays as the former store has it, when that one can still be read
+  and knows the device
   ([Sessions of the energy servers](#sessions-of-the-energy-servers)).
 - **The snapshot stays.** It is copied, not moved; delete it afterwards when
   it is no backup, as it holds the keys.

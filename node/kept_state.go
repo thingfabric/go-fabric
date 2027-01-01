@@ -139,6 +139,7 @@ func (v *nonVolatile) dropKept(ctx context.Context) {
 	v.mu.Lock()
 	servers := slices.Collect(maps.Keys(v.servers))
 	v.mu.Unlock()
+	v.n.br.DropAllKeptStates(ctx)
 	for _, srv := range servers {
 		dropKeptOf(ctx, srv)
 	}

@@ -124,6 +124,13 @@ the store takes a write again, the next start goes by the record before: a suppl
 that an acknowledged Disable ended is enabled again, until its instant or the next
 command.
 
+The bridge holds the kept states of a device that was taken out, and with them its
+closed servers, without a bound: one state for each device, cluster and kind, until
+the device returns or `Aggregator.Forget`. A host on `bridge.Bridge` alone calls
+`Bridge.DropKeptStates` for a device that does not come back; one that never does
+grows by every device it ever served
+([Kept states without the facade](persistence.md#kept-states-without-the-facade)).
+
 ## Transport and reliability
 
 | Limit | Value | Reference | At the limit | Host sets |

@@ -5,6 +5,7 @@ package energy
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"slices"
@@ -45,10 +46,12 @@ type evseKept struct {
 // evseRecord is the value of [keptEvseSession]. The targets are the user's weekly plan
 // for the vehicle, which connectedhomeip stores too (EvseTargetsDelegate::SetTargets,
 // examples/evse-app/evse-common/src/EnergyEvseTargetsStore.cpp:368-384, loaded at the
-// start, LoadTargets, :75-94, at 043d5633).
+// start, EnergyEvseMain.cpp:134, by LoadTargets, :75-94, at 043d5633).
 type evseRecord struct {
 	evseKept
-	Targets []evseDayTargets `json:"targets,omitempty"`
+	// Targets are evseDayTargets, read apart: what the server cannot read of a plan
+	// takes no supply with it.
+	Targets json.RawMessage `json:"targets,omitempty"`
 }
 
 // evseDayTargets is a [evse.ChargingTargetScheduleStruct].
@@ -66,26 +69,34 @@ type evseTarget struct {
 
 func recordOf(kept evseKept, targets []evse.ChargingTargetScheduleStruct) string {
 	r := evseRecord{evseKept: kept}
+	days := make([]evseDayTargets, 0, len(targets))
 	for _, day := range targets {
 		d := evseDayTargets{Days: uint8(day.DayOfWeekForSequence), Targets: make([]evseTarget, 0, len(day.ChargingTargets))}
 		for _, t := range day.ChargingTargets {
 			d.Targets = append(d.Targets, evseTarget{Minute: t.TargetTimeMinutesPastMidnight, SoC: t.TargetSoC, Energy: t.AddedEnergy})
 		}
-		r.Targets = append(r.Targets, d)
+		days = append(days, d)
+	}
+	if len(days) > 0 {
+		r.Targets, _ = json.Marshal(days) // fields of numbers
 	}
 	return encodeKept(r, kept == evseKept{} && len(targets) == 0)
 }
 
-func (r evseRecord) schedules() []evse.ChargingTargetScheduleStruct {
-	out := make([]evse.ChargingTargetScheduleStruct, 0, len(r.Targets))
-	for _, day := range r.Targets {
+func (r evseRecord) schedules() ([]evse.ChargingTargetScheduleStruct, error) {
+	days, err := decodeKept[[]evseDayTargets](string(r.Targets))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]evse.ChargingTargetScheduleStruct, 0, len(days))
+	for _, day := range days {
 		targets := make([]evse.ChargingTargetStruct, 0, len(day.Targets))
 		for _, t := range day.Targets {
 			targets = append(targets, evse.ChargingTargetStruct{TargetTimeMinutesPastMidnight: t.Minute, TargetSoC: t.SoC, AddedEnergy: t.Energy})
 		}
 		out = append(out, evse.ChargingTargetScheduleStruct{DayOfWeekForSequence: evse.TargetDayOfWeekBitmap(day.Days), ChargingTargets: targets})
 	}
-	return out
+	return out, nil
 }
 
 // planLocked takes the targets of a command.
@@ -161,8 +172,8 @@ var errEvseKept = errors.New("energy: the kept state of an EnergyEvse has a nega
 //
 // The host is told once the server is served ([EvseServer.MatterStart]), of Disabled
 // too: its charger went on by itself while the process was away. Of a supply no command
-// spoke of it is told nothing, since nothing is known of it. Targets the server would
-// refuse in a command are left out, and the supply is not.
+// spoke of it is told nothing, since nothing is known of it. Targets the server cannot
+// read, or would refuse in a command, are left out, and the supply is not.
 func (k keptEvseSession) Restore(ctx context.Context, state string) error {
 	s := k.s
 	ctx = hostcall.Enter(ctx)
@@ -175,8 +186,11 @@ func (k keptEvseSession) Restore(ctx context.Context, state string) error {
 			return errEvseKept
 		}
 	}
-	targets := r.schedules()
-	if err := s.validateTargets(targets); err != nil || len(targets) > 0 && !s.HasFeature(evse.FeatureChargingPreferences) {
+	targets, err := r.schedules()
+	if err == nil {
+		err = s.validateTargets(targets)
+	}
+	if err != nil || len(targets) > 0 && !s.HasFeature(evse.FeatureChargingPreferences) {
 		logger().WarnContext(ctx, "matter.evse.targets_not_restored", slog.Any("err", err))
 		targets = nil
 	}

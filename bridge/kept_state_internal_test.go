@@ -187,3 +187,41 @@ func TestKeptStateGoesToTheSuccessor(t *testing.T) {
 		later(first, "last, stopped")
 	})
 }
+
+// TestStopForgetsWhatANumberFinds: in the next run a number may be another device's, so
+// what a device without a key left ends with the run; that of one with a key goes on
+// until a factory reset.
+func TestStopForgetsWhatANumberFinds(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		log := &callLog{}
+		kinds := []contract.KeptStateKind{contract.KeptSession, contract.KeptLockout}
+		snap := newSwitchedSnapshotter(&keepingServer{name: "first", log: log, kinds: kinds})
+		b := newStartedBridgeWithSnapshotter(t, snap.snapshot)
+		for _, name := range []string{"", "last"} {
+			ep := &endpointpkg.Endpoint{
+				Version: snap.ep.Version, ID: 8, DeviceType: snap.ep.DeviceType, Scope: snap.ep.Scope,
+				Source: &serverSource{servers: []contract.ClusterServer{&keepingServer{name: "numbered" + name, log: log, kinds: kinds}}},
+			}
+			if name != "" {
+				ep.SourceKey = endpointpkg.StringKey(name)
+			}
+			snap.ep = ep
+			if err := b.Reassemble(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := b.Stop(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		log.take()
+		b.DropAllKeptStates(t.Context())
+		if got, want := log.take(), []string{"first session drops", "first lockout drops"}; !slices.Equal(got, want) {
+			t.Errorf("the reset calls %q, want %q", got, want)
+		}
+		b.DropAllKeptStates(t.Context())
+		if b.HoldsKeptState("evse", 0x0099, contract.KeptSession) || len(log.take()) != 0 {
+			t.Error("the bridge holds a state after the reset")
+		}
+	})
+}

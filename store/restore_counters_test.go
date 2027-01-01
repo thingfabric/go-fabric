@@ -269,11 +269,12 @@ func TestRestoreRefusesASnapshotOfABegunReset(t *testing.T) {
 }
 
 // TestRestoreKeepsTheSessions: what commands allowed is the database's that is
-// replaced, one it no longer has among it; the snapshot's only when that cannot be
-// read.
+// replaced, of each device it knows, a session it no longer has among it. Of a device
+// it does not know, and when it cannot be read, it is the snapshot's.
 func TestRestoreKeepsTheSessions(t *testing.T) {
 	t.Parallel()
 	const charger, heater, gone = "nonvolatile.charger.0099.session", "nonvolatile.heater.0098.session", "nonvolatile.gone.0098.session"
+	const mode, fresh = "nonvolatile.gone.0006.0000", "nonvolatile.gone.2.0098.session"
 	write := func(path string, values map[string]string) {
 		t.Helper()
 		db := openNumbers(t, path)
@@ -291,26 +292,27 @@ func TestRestoreKeepsTheSessions(t *testing.T) {
 		former func(path string)
 		want   map[string]string
 	}{
-		"replaced": {func(path string) { write(path, map[string]string{charger: "now", heater: "paused"}) }, map[string]string{charger: "now", heater: "paused"}},
-		"no file":  {func(string) {}, map[string]string{charger: "then", gone: "then"}},
+		"replaced":  {func(path string) { write(path, map[string]string{charger: "now", heater: "paused", mode: "true"}) }, map[string]string{charger: "now", heater: "paused", fresh: "then"}},
+		"made anew": {func(path string) { write(path, nil) }, map[string]string{charger: "then", gone: "then", fresh: "then"}},
+		"no file":   {func(string) {}, map[string]string{charger: "then", gone: "then", fresh: "then"}},
 		"damaged": {func(path string) {
 			if err := os.WriteFile(path, []byte("no database, but long enough to be read as one"), 0o600); err != nil {
 				t.Fatal(err)
 			}
-		}, map[string]string{charger: "then", gone: "then"}},
+		}, map[string]string{charger: "then", gone: "then", fresh: "then"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			dir := t.TempDir()
 			snapshot, path := filepath.Join(dir, "snapshot.db"), filepath.Join(dir, "node.db")
-			write(snapshot, map[string]string{charger: "then", gone: "then"})
+			write(snapshot, map[string]string{charger: "then", gone: "then", fresh: "then"})
 			c.former(path)
 			if err := store.Restore(t.Context(), snapshot, path); err != nil {
 				t.Fatal(err)
 			}
 			db := openNumbers(t, path)
 			defer func() { _ = db.Close() }()
-			for _, k := range []string{charger, heater, gone} {
+			for _, k := range []string{charger, heater, gone, fresh} {
 				v, _, err := store.New(db).GetSetting(t.Context(), store.Setting(k))
 				if err != nil || v != c.want[k] {
 					t.Errorf("%s is %q, want %q (%v)", k, v, c.want[k], err)

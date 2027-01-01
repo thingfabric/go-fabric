@@ -186,12 +186,31 @@ func dropTimedStates(ctx context.Context, tx *sql.Tx) error {
 	return err
 }
 
-// keepSessions puts what commands began or allowed in the store that is replaced (the
-// node's nonvolatile.<key>.<cluster>.session) in the place of the snapshot's: the
-// devices are where the commands since the snapshot left them, and an allowance the
-// snapshot has may have been taken back. nil, of a store that could not be read or had
-// no settings, leaves the snapshot's, the last that is known.
-func keepSessions(ctx context.Context, tx *sql.Tx, sessions map[string]string) error {
+// formerSessions is what commands began or allowed in the store that is replaced: the
+// node's rows nonvolatile.<endpoint>.<cluster>.session, and the endpoints it has any
+// nonvolatile row of.
+type formerSessions struct {
+	knows map[string]bool
+	rows  map[string]string
+}
+
+// nonVolatileEndpoint is the endpoint of a row nonvolatile.<endpoint>.<cluster>.<what>,
+// whose stable key may have dots of its own.
+func nonVolatileEndpoint(row string) string {
+	row = strings.TrimPrefix(row, "nonvolatile.")
+	for range 2 {
+		row = row[:max(strings.LastIndexByte(row, '.'), 0)]
+	}
+	return row
+}
+
+// keepSessions puts the sessions of the store that is replaced in the place of the
+// snapshot's, for each endpoint it knows: the device is where the commands since the
+// snapshot left it, and one without a session has none any more. Of an endpoint it does
+// not know, as in a store made anew before the restore, the snapshot has the last that
+// is known, a user's opt-out and charging targets among it. nil, of a store that could
+// not be read, leaves all of the snapshot's.
+func keepSessions(ctx context.Context, tx *sql.Tx, sessions *formerSessions) error {
 	if sessions == nil {
 		return nil
 	}
@@ -199,10 +218,18 @@ func keepSessions(ctx context.Context, tx *sql.Tx, sessions map[string]string) e
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table' AND name = 'matter_settings'`).Scan(&there); err != nil || there == 0 {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM matter_settings WHERE key LIKE 'nonvolatile.%.session'`); err != nil {
+	ofSnapshot, err := nonVolatileRows(ctx, tx)
+	if err != nil {
 		return err
 	}
-	for key, value := range sessions {
+	for key := range ofSnapshot {
+		if strings.HasSuffix(key, sessionRow) && sessions.knows[nonVolatileEndpoint(key)] {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM matter_settings WHERE key = ?`, key); err != nil {
+				return err
+			}
+		}
+	}
+	for key, value := range sessions.rows {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO matter_settings (key, value) VALUES (?, ?)`, key, value); err != nil {
 			return err
 		}
@@ -210,26 +237,48 @@ func keepSessions(ctx context.Context, tx *sql.Tx, sessions map[string]string) e
 	return nil
 }
 
-// readSessions returns the rows [keepSessions] writes, nil for a store without settings.
-func readSessions(ctx context.Context, db *sql.DB) (map[string]string, error) {
+// sessionRow ends the name of a row with a session.
+const sessionRow = ".session"
+
+// readSessions returns what [keepSessions] needs, nil for a store without settings.
+func readSessions(ctx context.Context, db *sql.DB) (*formerSessions, error) {
 	var there int
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table' AND name = 'matter_settings'`).Scan(&there); err != nil || there == 0 {
 		return nil, err
 	}
-	rows, err := db.QueryContext(ctx, `SELECT key, value FROM matter_settings WHERE key LIKE 'nonvolatile.%.session'`)
+	all, err := nonVolatileRows(ctx, db)
+	if err != nil {
+		return nil, err
+	}
+	sessions := &formerSessions{knows: map[string]bool{}, rows: map[string]string{}}
+	for key, value := range all {
+		sessions.knows[nonVolatileEndpoint(key)] = true
+		if strings.HasSuffix(key, sessionRow) {
+			sessions.rows[key] = value
+		}
+	}
+	return sessions, nil
+}
+
+// nonVolatileRows are the rows of the node's nonvolatile values.
+func nonVolatileRows(ctx context.Context, q interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+},
+) (map[string]string, error) {
+	rows, err := q.QueryContext(ctx, `SELECT key, value FROM matter_settings WHERE key LIKE 'nonvolatile.%'`)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = rows.Close() }()
-	sessions := map[string]string{}
+	values := map[string]string{}
 	for rows.Next() {
 		var key, value string
 		if err := rows.Scan(&key, &value); err != nil {
 			return nil, err
 		}
-		sessions[key] = value
+		values[key] = value
 	}
-	return sessions, rows.Err()
+	return values, rows.Err()
 }
 
 // markRestored writes [SettingRestored] for the counters kept in sealed records.
@@ -250,7 +299,7 @@ func markRestored(ctx context.Context, tx *sql.Tx) error {
 // formerStore returns the numbers of the store at path, read from a copy of it and
 // its companions: SQLite plays a log or a journal into the file it opens, and the
 // store stays as it is until the restore is decided.
-func formerStore(ctx context.Context, path string) (numbers []map[string]uint64, sessions map[string]string, err error) {
+func formerStore(ctx context.Context, path string) (numbers []map[string]uint64, sessions *formerSessions, err error) {
 	tmp, err := createTemp(path)
 	if err != nil {
 		return nil, nil, err

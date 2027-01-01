@@ -101,6 +101,14 @@ func (b *Bridge) DropKeptStates(ctx context.Context, key string) {
 	}
 }
 
+// DropAllKeptStates is [Bridge.DropKeptStates] for every device that was taken out of
+// the topology: part of a factory reset, once the bridge has stopped.
+func (b *Bridge) DropAllKeptStates(ctx context.Context) {
+	for _, s := range b.served.takeLeft(func(placedState) bool { return true }) {
+		s.Drop(ctx)
+	}
+}
+
 // precedeKeptStates tells each state of the servers in from that next does not serve
 // any longer, and each one left, of the one in its place there
 // ([contract.KeptState.Precede]).

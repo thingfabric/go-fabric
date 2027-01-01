@@ -565,7 +565,7 @@ func TestEvseTargetsAreKept(t *testing.T) {
 	})
 	t.Run("not valid", func(t *testing.T) {
 		t.Parallel()
-		for _, targets := range []string{`[{"days":0}]`, `[{"days":2},{"days":3}]`, `[{"days":1,"targets":[{"minute":1440,"energy":1}]}]`, `[{"days":1,"targets":[{"minute":1}]}]`} {
+		for _, targets := range []string{`[{"days":0}]`, `[{"days":2},{"days":3}]`, `[{"days":1,"targets":[{"minute":1440,"energy":1}]}]`, `[{"days":1,"targets":[{"minute":1}]}]`, `[{"days":300}]`, `{"monday":1}`} {
 			k := newKeptEvse(t, clk, true)
 			if err := keptOf(k).Restore(t.Context(), `{"charging":{"until":null,"min":7000,"max":16000},"targets":`+targets+`}`); err != nil {
 				t.Fatal(err)

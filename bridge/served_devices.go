@@ -21,7 +21,7 @@ type servedDevices struct {
 	gen      uint64
 	// left are the kept states of the devices taken out, in the order they left: each
 	// goes to the server of its place once the device is back, or ends with
-	// [Bridge.DropKeptStates]. They outlast a run.
+	// [Bridge.DropKeptStates]. Those of a device without a key end with the run.
 	left []placedState
 }
 
@@ -31,6 +31,7 @@ func (d *servedDevices) install(t *endpoint.Topology) {
 	defer d.mu.Unlock()
 	d.topology = t
 	d.gen++
+	d.dropNumberedLocked()
 }
 
 // current is the topology whose servers run, nil for none, and its number.
@@ -50,6 +51,15 @@ func (d *servedDevices) addLeft(states []placedState) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.left = append(d.left, states...)
+	d.dropNumberedLocked()
+}
+
+// dropNumberedLocked lets go of what only a number finds once no server runs: in the
+// next run the number may be another device's.
+func (d *servedDevices) dropNumberedLocked() {
+	if d.topology == nil {
+		d.left = slices.DeleteFunc(d.left, func(s placedState) bool { return s.place.key == "" })
+	}
 }
 
 // takeLeft removes the states that pick picks and returns them. pick may ask servers,

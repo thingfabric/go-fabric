@@ -19,7 +19,7 @@ import "context"
 // ([KeptState.Restore]). Both know an endpoint by its stable key, whatever its number.
 // Of one without a key nothing is stored, and its states leave with their server: the
 // number may be another device's the next time. Only a [KeptLockout] goes on by the
-// number while the bridge runs. It refuses commands, so held against the wrong device it
+// number until the bridge stops. It refuses commands, so held against the wrong device it
 // does no harm that lasts.
 //
 // A server that wraps another one forwards MatterKeptStates, or the states end with the
@@ -45,9 +45,9 @@ const (
 	// snapshot runs once more.
 	KeptLockout KeptStateKind = "lockout"
 	// KeptSession is what commands began or allowed and the server answers for, in the
-	// server's own form. A restore keeps the one of the database it replaces, and takes
-	// the snapshot's only if that cannot be read: the device is where the commands since
-	// left it.
+	// server's own form. A restore keeps the one of the database it replaces: the
+	// device is where the commands since the snapshot left it. It takes the snapshot's if
+	// that database does not know the device or cannot be read.
 	KeptSession KeptStateKind = "session"
 )
 
