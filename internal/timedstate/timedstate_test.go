@@ -121,3 +121,27 @@ func TestStateTell(t *testing.T) {
 	unsubscribe()
 	step("after the unsubscribe", 3, func() { s.Command(whole) })
 }
+
+// TestStatePassesOnUntilAStart: what a taken server limits goes to late, until the
+// server is started again, which also ends the time its close cut short.
+func TestStatePassesOnUntilAStart(t *testing.T) {
+	t.Parallel()
+	var s timedstate.State
+	passed := 0
+	s.PassTo(func(context.Context, contract.TimedState) { passed++ })
+	if late := s.PassesTo(); late != nil {
+		late(t.Context(), contract.TimedState{})
+	}
+	if passed != 1 {
+		t.Errorf("passed on %d times, want once", passed)
+	}
+	s.Command(whole)
+	s.Close(new(whole))
+	s.Start()
+	if s.PassesTo() != nil {
+		t.Error("passes on after the start")
+	}
+	if got, want := s.Take(0), (contract.TimedState{Duration: whole}); got != want {
+		t.Errorf("taken %+v, want %+v", got, want)
+	}
+}

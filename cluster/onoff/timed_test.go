@@ -285,3 +285,48 @@ func TestAPlaceholderOffIsNotJudged(t *testing.T) {
 	l.Set(t.Context(), true)
 	l.start().wants("at the start", true, 300, 0, 30*time.Second)
 }
+
+// TestACommandPastTheTakePassesItsTimeOn: a server whose state was taken, while the
+// device carries out a command or before, gives away what the command limits, and
+// nothing for one that limits nothing.
+func TestACommandPastTheTakePassesItsTimeOn(t *testing.T) {
+	t.Parallel()
+	want := contract.TimedState{Duration: 30 * time.Second, Running: true, Remaining: 30 * time.Second}
+	t.Run("taken before", func(t *testing.T) {
+		t.Parallel()
+		l := newTimedLight(t, newFakeClock(), nil).start().close()
+		var late []contract.TimedState
+		l.MatterTakeTimedState(t.Context(), func(_ context.Context, s contract.TimedState) { late = append(late, s) })
+		l.invoke(onoffdef.CmdOn, nil)
+		if len(late) != 0 {
+			t.Fatalf("passed on %+v for an On", late)
+		}
+		l.onFor(30 * time.Second)
+		if !slices.Equal(late, []contract.TimedState{want}) {
+			t.Errorf("passed on %+v, want %+v", late, want)
+		}
+	})
+	t.Run("taken meanwhile", func(t *testing.T) {
+		t.Parallel()
+		sink := &takingSink{}
+		l := newTimedLight(t, newFakeClock(), func(c *onoff.Config) { c.Sink = sink }).start()
+		var late []contract.TimedState
+		sink.do = func(ctx context.Context) {
+			if got := l.MatterTakeTimedState(ctx, func(_ context.Context, s contract.TimedState) { late = append(late, s) }); got != (contract.TimedState{}) {
+				t.Errorf("taken %+v before the command ended", got)
+			}
+		}
+		l.onFor(30 * time.Second)
+		if !slices.Equal(late, []contract.TimedState{want}) {
+			t.Errorf("passed on %+v, want %+v", late, want)
+		}
+	})
+}
+
+// takingSink runs do in a call.
+type takingSink struct{ do func(ctx context.Context) }
+
+func (s *takingSink) SetOnOff(ctx context.Context, _ bool) error {
+	s.do(ctx)
+	return nil
+}
