@@ -5,8 +5,10 @@ package node_test
 
 import (
 	"context"
+	"path/filepath"
 	"sync"
 	"testing"
+	"time"
 
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/contract"
@@ -56,5 +58,45 @@ func TestABlockedHostCallbackKeepsNoValueFromTheWire(t *testing.T) {
 				return len(got) > 0 && got[len(got)-1] == 200
 			})
 		})
+	}
+}
+
+// TestAFloodOfChangesDropsNoRareEvent: while an async hook blocks, more attribute
+// changes than the queue holds leave a window transition in its place.
+func TestAFloodOfChangesDropsNoRareEvent(t *testing.T) {
+	t.Parallel()
+	n := newNode(t, minimalConfig(openDB(t, filepath.Join(t.TempDir(), "n.db"))))
+	p := newPlug(t, "plug")
+	if err := n.Aggregator().Add(t.Context(), p); err != nil {
+		t.Fatal(err)
+	}
+	if err := n.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	release, opened := make(chan struct{}), make(chan struct{})
+	n.ObserveAsync(node.Observers{
+		OnWindowTransition: func(_ context.Context, s node.WindowSnapshot) {
+			if !s.Open {
+				<-release
+				return
+			}
+			close(opened)
+		},
+		OnAttributeChanged: func(context.Context, node.AttributeChange) {},
+	})
+	if err := n.CloseWindow(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := n.OpenOwnWindow(t.Context(), time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 1100 {
+		p.srv.Set(t.Context(), i%2 == 0)
+	}
+	close(release)
+	select {
+	case <-opened:
+	case <-time.After(5 * time.Second):
+		t.Error("the transition that waited was dropped")
 	}
 }

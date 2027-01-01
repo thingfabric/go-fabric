@@ -135,7 +135,8 @@ func (q *Queue) Enqueue(ctx context.Context, fn func(ctx context.Context)) { q.e
 // drop rule: it is never dropped and does not count against [Bound], so
 // it runs in its place in the order while the queue runs (a no-op for nil
 // or while the queue does not run). The queue does not bound the exempt
-// callbacks; the caller does. The node queues its owed fabric events'
+// callbacks; the caller does. The node queues its rare events, as long as few
+// of them wait ([Queue.Exempt]), and its owed fabric events'
 // ObserveAsync hooks and their acknowledgements with it at start and at a
 // run-time rollback — at most one call per owed event and async fabric
 // hook plus one acknowledgement per owed event, the few rollbacks the
@@ -220,6 +221,14 @@ func (q *Queue) Len() int {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	return len(q.items)
+}
+
+// Exempt is the number of queued callbacks that are exempt from the drop rule and
+// have not started.
+func (q *Queue) Exempt() int {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.exempt
 }
 
 // Dropped is the number of callbacks dropped at [Bound] since New.

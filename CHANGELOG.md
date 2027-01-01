@@ -36,6 +36,7 @@ pseudo-version of `main`.
 - `node`: `FactoryReset` of a node that is stopped already removes the fabrics' keys from a host's `OperationalKeystore` too. Before, they stayed there.
 - **A removed device whose host port does not return no longer blocks the device set.** `Aggregator.Remove`, `Add`, `Replace` and `Batch` waited without end behind it when their context had no deadline, and every later change of the set with them. The new set is served as before; the change now waits at most 5 s for the servers it takes away, and a change that waits for another one ends with its own context.
 - **A host callback that does not return no longer keeps a server's values from the controllers.** Behind an inline `OnChanged`, `OnAttributeChange` or `Observers.OnAttributeChanged` that blocked, every later change of that server stayed in a queue without a bound: subscribers kept the old value, and nothing was logged. A callback that takes longer than a second now holds up its own later calls alone; the log says so (`matter.callbacks.late`), and it is told what it missed when it returns, with the newest changes made one once 1024 wait. An inline callback runs on a goroutine of the module for that, no longer on the one that called `Set`; `Set` still returns after it unless the callback is late.
+- **A flood of attribute changes no longer drops a fabric, commissioning or window event** that waits for a slow `Node.ObserveAsync` hook: the queue drops the oldest of the frequent calls instead.
 
 ### Changed
 
