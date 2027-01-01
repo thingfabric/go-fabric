@@ -46,8 +46,9 @@ type cache struct {
 	version    datatype.DataVersion
 	hasVersion bool
 
-	// dirty are the keys a buffered write has not flushed;
-	// versionDirty the version.
+	// dirty are the keys the store does not have as the cache does: a buffered
+	// write has not flushed them, or the store refused them. versionDirty is
+	// the same of the version.
 	dirty        map[datatype.AttributeID]struct{}
 	versionDirty bool
 	erased       bool
@@ -205,7 +206,10 @@ func decodeReported(b []byte) (spec.Node, error) {
 // persister writes a node's caches to its store — the node's half of
 // matter.js ClientCacheBuffer (storage/client/ClientCacheBuffer.ts:21-174)
 // and LocalWriter: with an interval, dirty caches are written by one timer
-// per node in one pass; without, every change is written at once.
+// per node in one pass; without, every change is written at once. What the
+// store refused is owed to it either way: the next write of the cluster carries
+// it, so no version is stored over values that lack one, and the timer writes it
+// where no other write comes.
 type persister struct {
 	store    Store
 	nodeID   string
@@ -217,11 +221,17 @@ type persister struct {
 	// image is the node's lock, which guards the caches.
 	image sync.Locker
 
-	// mu guards dirty, stopped and timer.
+	// mu guards what follows.
 	mu      sync.Mutex
 	dirty   ordered.Map[*cache, struct{}]
 	timer   clock.Timer
 	stopped bool
+	// erases are the erases the store refused; each is made before the next
+	// write, which may be of an endpoint or a cluster that came back.
+	erases ordered.Map[erasure, struct{}]
+	// wait is how long the timer of a persister without an interval was set
+	// for, 0 while the store works.
+	wait time.Duration
 	// flushing: a flush waits for its writes. What gets dirty meanwhile is
 	// written by the next one, which starts when they ended: a store that
 	// hangs has one flush waiting, however long. again asks for it at once.
@@ -278,36 +288,128 @@ func (p *persister) addLocked(jobs []saveJob) {
 			ver = nil
 		}
 		p.writes.add(func(io context.Context) error {
-			err := p.store.Save(io, p.nodeID, j.c.ep, j.c.cluster, j.values, ver)
-			if err != nil {
-				p.log.Warn("matter.controller.client.store_write_failed", slog.Int("endpoint", int(j.c.ep)), slog.Uint64("cluster", uint64(j.c.cluster)), slog.Any("err", err))
-			}
-			return err
+			return p.save(io, j.c, j.values, ver, "matter.controller.client.store_write_failed")
 		})
 	}
 }
 
-// eraseCluster adds the erase of a cluster's rows; a failure is logged. The
-// caller holds the node's lock.
-func (p *persister) eraseCluster(ep datatype.EndpointNumber, id datatype.ClusterID) {
-	p.writes.add(func(io context.Context) error {
-		err := p.store.EraseCluster(io, p.nodeID, ep, id)
-		if err != nil {
-			p.log.Warn("matter.controller.client.store_erase_failed", slog.Int("endpoint", int(ep)), slog.Uint64("cluster", uint64(id)), slog.Any("err", err))
-		}
+// save writes values and the version of c, and with them what the store refused
+// of c before. That is looked up as the write runs, since the one before it may
+// have been refused after this one was collected. A write that is refused leaves
+// its keys dirty, and failed in the log.
+func (p *persister) save(io context.Context, c *cache, values map[datatype.AttributeID][]byte, ver *datatype.DataVersion, failed string) error {
+	values, ver = p.takeOwed(c, values, ver)
+	err := p.eraseRefused(io)
+	if err == nil {
+		err = p.store.Save(io, p.nodeID, c.ep, c.cluster, values, ver)
+	}
+	if err == nil {
+		p.works()
+		return nil
+	}
+	p.log.Warn(failed, slog.Int("endpoint", int(c.ep)), slog.Uint64("cluster", uint64(c.cluster)), slog.Any("err", err))
+	p.image.Lock()
+	defer p.image.Unlock()
+	if c.erased {
 		return err
-	})
+	}
+	for k := range values {
+		c.dirty[k] = struct{}{}
+	}
+	c.versionDirty = true
+	p.markDirty(c)
+	return err
+}
+
+// takeOwed adds to values the dirty keys of c, as the cache has them now. A value
+// newer than ver does no harm: the peer sends the cluster again over an old
+// version. One that does not encode is left out, and the version with it.
+func (p *persister) takeOwed(c *cache, values map[datatype.AttributeID][]byte, ver *datatype.DataVersion) (map[datatype.AttributeID][]byte, *datatype.DataVersion) {
+	p.image.Lock()
+	defer p.image.Unlock()
+	if c.erased || len(c.dirty) == 0 && !c.versionDirty {
+		return values, ver
+	}
+	owed, err := c.encode(slices.Collect(maps.Keys(c.dirty)))
+	if err != nil {
+		p.log.Warn("matter.controller.client.store_write_failed", slog.Int("endpoint", int(c.ep)), slog.Uint64("cluster", uint64(c.cluster)), slog.Any("err", err))
+		return values, nil
+	}
+	for k, b := range values {
+		if _, newer := owed[k]; !newer {
+			owed[k] = b
+		}
+	}
+	clear(c.dirty)
+	if ver == nil && !c.hasVersion || ver != nil && c.hasVersion && *ver == c.version {
+		c.versionDirty = false
+	}
+	return owed, ver
+}
+
+// works notes that the store took a write.
+func (p *persister) works() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.wait = 0
+}
+
+// erasure is the erase of a cluster's rows, or of a whole endpoint's.
+type erasure struct {
+	ep      datatype.EndpointNumber
+	cluster datatype.ClusterID
+	whole   bool
+}
+
+// eraseCluster adds the erase of a cluster's rows; a failure is logged, and the
+// erase made again. The caller holds the node's lock.
+func (p *persister) eraseCluster(ep datatype.EndpointNumber, id datatype.ClusterID) {
+	p.addErase(erasure{ep: ep, cluster: id})
 }
 
 // eraseEndpoint is eraseCluster for a whole endpoint.
 func (p *persister) eraseEndpoint(ep datatype.EndpointNumber) {
+	p.addErase(erasure{ep: ep, whole: true})
+}
+
+func (p *persister) addErase(e erasure) {
 	p.writes.add(func(io context.Context) error {
-		err := p.store.EraseEndpoint(io, p.nodeID, ep)
-		if err != nil {
-			p.log.Warn("matter.controller.client.store_erase_failed", slog.Int("endpoint", int(ep)), slog.Any("err", err))
-		}
-		return err
+		p.mu.Lock()
+		p.erases.Set(e, struct{}{})
+		p.mu.Unlock()
+		return p.eraseRefused(io)
 	})
+}
+
+// eraseRefused makes the erases that are due, in their order, and ends at the
+// first the store refuses. It runs as one of the node's writes, or within one.
+func (p *persister) eraseRefused(io context.Context) error {
+	p.mu.Lock()
+	due := slices.Collect(p.erases.Keys())
+	p.mu.Unlock()
+	for _, e := range due {
+		var err error
+		if e.whole {
+			err = p.store.EraseEndpoint(io, p.nodeID, e.ep)
+		} else {
+			err = p.store.EraseCluster(io, p.nodeID, e.ep, e.cluster)
+		}
+		p.mu.Lock()
+		if err != nil {
+			p.armUnlessLocked()
+			p.mu.Unlock()
+			attrs := []any{slog.Int("endpoint", int(e.ep)), slog.Any("err", err)}
+			if !e.whole {
+				attrs = append(attrs, slog.Uint64("cluster", uint64(e.cluster)))
+			}
+			p.log.Warn("matter.controller.client.store_erase_failed", attrs...)
+			return err
+		}
+		p.erases.Delete(e)
+		p.wait = 0
+		p.mu.Unlock()
+	}
+	return nil
 }
 
 // encode is keys of c in stored form, nil for a deleted key.
@@ -334,23 +436,43 @@ func (p *persister) markDirty(c *cache) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.dirty.Set(c, struct{}{})
+	p.armUnlessLocked()
+}
+
+// armUnlessLocked arms the flush timer, unless one is armed, a flush runs, which
+// arms it as it ends, or the persister is stopped. The caller holds mu.
+func (p *persister) armUnlessLocked() {
 	if p.timer == nil && !p.stopped && !p.flushing {
 		p.armLocked()
 	}
 }
 
+// A store that refused a write is tried again after storeRetryFirst, then after
+// twice the time before, storeRetryMost at the longest; with an interval, after
+// that.
+const (
+	storeRetryFirst = time.Minute
+	storeRetryMost  = time.Hour
+)
+
 // armLocked arms the flush timer. The caller holds mu.
 func (p *persister) armLocked() {
-	p.timer = p.clock.AfterFunc(p.interval, p.flush)
+	after := p.interval
+	if after <= 0 {
+		p.wait = min(max(2*p.wait, storeRetryFirst), storeRetryMost)
+		after = p.wait
+	}
+	p.timer = p.clock.AfterFunc(after, p.flush)
 }
+
+// owesLocked reports whether a flush has something to write. The caller holds mu.
+func (p *persister) owesLocked() bool { return p.dirty.Len() > 0 || p.erases.Len() > 0 }
 
 // flushJob is one cache's flush.
 type flushJob struct {
-	c       *cache
-	keys    []datatype.AttributeID
-	version bool
-	values  map[datatype.AttributeID][]byte
-	ver     *datatype.DataVersion
+	c      *cache
+	values map[datatype.AttributeID][]byte
+	ver    *datatype.DataVersion
 }
 
 // flush writes every dirty cache in one pass and returns once that is done
@@ -373,8 +495,8 @@ func (p *persister) flush() {
 		more, p.again = p.again, false
 		if !more {
 			p.flushing = false
-			if p.dirty.Len() > 0 && p.timer == nil && !p.stopped && p.interval > 0 {
-				p.armLocked()
+			if p.owesLocked() {
+				p.armUnlessLocked()
 			}
 		}
 		p.mu.Unlock()
@@ -398,13 +520,17 @@ func (p *persister) addFlush() {
 		p.timer.Stop()
 	}
 	p.timer = nil
+	erases := p.erases.Len() > 0
 	p.mu.Unlock()
+	if erases {
+		p.writes.add(p.eraseRefused)
+	}
 	for _, c := range snapshot {
 		if c.erased || (len(c.dirty) == 0 && !c.versionDirty) {
 			continue
 		}
-		job := flushJob{c: c, keys: slices.Sorted(maps.Keys(c.dirty)), version: c.versionDirty, ver: c.versionPtr()}
-		values, err := c.encode(job.keys)
+		job := flushJob{c: c, ver: c.versionPtr()}
+		values, err := c.encode(slices.Collect(maps.Keys(c.dirty)))
 		if err != nil {
 			p.log.Warn("matter.controller.client.store_write_failed", slog.Int("endpoint", int(c.ep)), slog.Uint64("cluster", uint64(c.cluster)), slog.Any("err", err))
 			continue
@@ -412,29 +538,10 @@ func (p *persister) addFlush() {
 		job.values = values
 		clear(c.dirty)
 		c.versionDirty = false
-		p.writes.add(func(io context.Context) error { return p.writeFlush(io, job) })
+		p.writes.add(func(io context.Context) error {
+			return p.save(io, job.c, job.values, job.ver, "matter.controller.client.store_flush_failed")
+		})
 	}
-}
-
-// writeFlush writes one cache's flush, which is dirty again when the store
-// refuses it.
-func (p *persister) writeFlush(io context.Context, j flushJob) error {
-	err := p.store.Save(io, p.nodeID, j.c.ep, j.c.cluster, j.values, j.ver)
-	if err == nil {
-		return nil
-	}
-	p.log.Warn("matter.controller.client.store_flush_failed", slog.Int("endpoint", int(j.c.ep)), slog.Uint64("cluster", uint64(j.c.cluster)), slog.Any("err", err))
-	p.image.Lock()
-	defer p.image.Unlock()
-	if j.c.erased {
-		return err
-	}
-	for _, k := range j.keys {
-		j.c.dirty[k] = struct{}{}
-	}
-	j.c.versionDirty = j.c.versionDirty || j.version
-	p.markDirty(j.c)
-	return err
 }
 
 // remove drops a cache from the dirty set (ClientCacheBuffer.ts:71-73). The caller holds the node's lock.
@@ -473,7 +580,7 @@ func (p *persister) restart() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.stopped = false
-	if p.dirty.Len() > 0 && p.timer == nil && p.interval > 0 {
-		p.armLocked()
+	if p.owesLocked() {
+		p.armUnlessLocked()
 	}
 }
