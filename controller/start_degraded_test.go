@@ -61,12 +61,26 @@ func TestControllerStartsWithoutAWrite(t *testing.T) {
 		p.cfg.DB = db
 		return p.open(), log
 	}
+	// renewal is what the start report of c says of the renewal.
+	renewal := func(c *controller.Controller) diagreport.Finding {
+		t.Helper()
+		var rep *controller.DiagnosticReport
+		p.must(func(ctx context.Context) (err error) { rep, err = c.DiagnoseStartup(ctx); return err })
+		i := slices.IndexFunc(rep.Findings, func(f diagreport.Finding) bool { return f.Probe == diagreport.ProbeCertificateRenewal })
+		if i < 0 {
+			t.Fatalf("findings %+v say nothing of the renewal", rep.Findings)
+		}
+		return rep.Findings[i]
+	}
 	c, log := start("query_only(1)")
 	nodes := c.Nodes()
 	if len(nodes) != 1 || !bytes.Equal(c.Fabric().Identity.NOC, stored) || c.Fabric().CurrentLabel() != "renamed" {
 		t.Fatalf("%d nodes, label %q: want the one node, the stored certificate and the configured label", len(nodes), c.Fabric().CurrentLabel())
 	}
 	p.must(reach(c))
+	if f := renewal(c); f.OK || f.Diagnosis.Code != diagreport.CodeCertificateNotRenewed {
+		t.Errorf("the start report says %+v, want the certificate not renewed", f)
+	}
 	p.must(c.Close)
 	for _, want := range []string{"matter.controller.fabric.noc_not_renewed", "matter.controller.fabric.label_save_failed"} {
 		if !strings.Contains(log.String(), want) {
@@ -77,6 +91,9 @@ func TestControllerStartsWithoutAWrite(t *testing.T) {
 	c, log = start()
 	if bytes.Equal(c.Fabric().Identity.NOC, stored) || strings.Contains(log.String(), "noc_not_renewed") {
 		t.Errorf("the start on a database that takes writes kept the former certificate:\n%s", log)
+	}
+	if f := renewal(c); !f.OK {
+		t.Errorf("the start report says %+v of a renewed certificate", f)
 	}
 	p.must(reach(c))
 	p.must(c.Close)

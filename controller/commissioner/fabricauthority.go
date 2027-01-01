@@ -48,7 +48,9 @@ type FabricAuthority struct {
 	// rotated. The observers run without it.
 	mu      sync.Mutex
 	rotated map[datatype.FabricIndex]bool // #rotatedFabricIndices (FabricAuthority.ts:57)
-	added   observe.ContextListeners[*Fabric]
+	// notRenewed is NotRenewed's, guarded by mu.
+	notRenewed error
+	added      observe.ContextListeners[*Fabric]
 }
 
 // NewFabricAuthority returns the authority of c; a nil logger discards.
@@ -129,10 +131,12 @@ func (a *FabricAuthority) created(ctx context.Context, f *Fabric) {
 // BD-Matter-CertSerialIsDERIntegerContent); a rotated one gets a
 // canonical NOC by the rotation.
 //
-// The stored key and NOC are valid, so a new NOC that cannot be issued or
+// The stored key and NOC were verified when they were loaded (the chain, the
+// key and the subject, not the dates), so a new NOC that cannot be issued or
 // saved (a full disk, a signer that does not answer) is logged at Warn
 // (matter.controller.fabric.noc_not_renewed) and the stored fabric is
-// returned; the next call tries again. So is a label that cannot be saved
+// returned; [FabricAuthority.NotRenewed] says why, and the next call tries
+// again. So is a label that cannot be saved
 // (matter.controller.fabric.label_save_failed): the fabric carries it, the
 // record does not. An end of ctx, [ErrNodeIDChanged] and a fabric that is to
 // be created stay errors.
@@ -148,6 +152,15 @@ func (a *FabricAuthority) DefaultFabric(ctx context.Context, cfg FabricConfig, r
 		a.created(ctx, f)
 	}
 	return f, nil
+}
+
+// NotRenewed is why the last [FabricAuthority.DefaultFabric] returned the
+// stored fabric in place of one with a new NOC; nil when it had none to make or
+// made it.
+func (a *FabricAuthority) NotRenewed() error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.notRenewed
 }
 
 // open is DefaultFabric but for the observers.
@@ -166,12 +179,13 @@ func (a *FabricAuthority) open(ctx context.Context, cfg FabricConfig, rotateNOC 
 	}
 	switch {
 	case err == nil:
-		f = renewed
+		f, a.notRenewed = renewed, nil
 	case ctx.Err() != nil || errors.Is(err, ErrNodeIDChanged):
 		return nil, false, err
 	default:
+		a.notRenewed = err
 		a.log.WarnContext(ctx, "matter.controller.fabric.noc_not_renewed", slog.Int("fabric_index", int(f.FabricIndex)),
-			slog.String("detail", "the controller goes on with its stored key and certificate, which are valid; the next start tries again"), slog.Any("err", err))
+			slog.String("detail", "the controller goes on with its stored key and certificate, whose dates are not checked; the next start tries again"), slog.Any("err", err))
 	}
 	if cfg.Label == "" {
 		return f, false, nil

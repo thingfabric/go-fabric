@@ -149,6 +149,9 @@ const (
 	// ProbeCertificates compares the validity of the fabric's root and
 	// intermediate certificate with the clock.
 	ProbeCertificates = "certificates"
+	// ProbeCertificateRenewal asks whether the start renewed the controller's
+	// own operational key and certificate.
+	ProbeCertificateRenewal = "certificate-renewal"
 )
 
 // classifyNodeReach is the device side's verdict on one fabric.

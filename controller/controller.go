@@ -482,6 +482,9 @@ type Controller struct {
 	authority  *ca.CA
 	resumption *handshake.StoreResumption
 	fabric     *Fabric
+	// notRenewed is why New kept the stored key and certificate, nil when it
+	// renewed them.
+	notRenewed error
 	mgr        *exchange.Manager
 	names      *DiscoveryNames
 	// interfaces is [Config].Interfaces.
@@ -811,9 +814,11 @@ func (c *Controller) openFabric(ctx context.Context, cfg Config, vendor datatype
 	// packages/matter.js/src/MatterController.ts:402-415 at 2fc8945be). A
 	// rotation the database refuses leaves the stored key and waits for the
 	// next start.
-	if c.fabric, err = commissioner.NewFabricAuthority(c.authority, c.log).DefaultFabric(ctx, fcfg, true); err != nil {
+	fabrics := commissioner.NewFabricAuthority(c.authority, c.log)
+	if c.fabric, err = fabrics.DefaultFabric(ctx, fcfg, true); err != nil {
 		return err
 	}
+	c.notRenewed = fabrics.NotRenewed()
 	if found {
 		return nil
 	}

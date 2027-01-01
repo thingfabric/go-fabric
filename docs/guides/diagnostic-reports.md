@@ -674,7 +674,9 @@ operating system offers no instance lock), `probe-not-run` (a check did
 not run; its evidence says why), `commissioning-unfinished` (a device may be
 on the controller's fabric whose pairing did not come to its end; the finding
 names the node), `certificate-expiring` (the validity of the controller's root or
-intermediate certificate ends within a year, or has ended), `clock-implausible`,
+intermediate certificate ends within a year, or has ended),
+`certificate-not-renewed` (the start could not renew the controller's own
+certificate and goes on with the stored one), `clock-implausible`,
 `ipv6-link-local-only`.
 
 The public variant replaces the store's path by a token (it keeps whether

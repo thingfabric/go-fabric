@@ -278,8 +278,9 @@ pair and a new NOC from the same CA, under the same fabric id, node id and
 CASE Authenticated Tags, saved over the old record. The peers trust the
 new NOC as they trusted the old one. When the new one cannot be made or
 stored, on a full disk for one, the controller says so at Warn
-(`matter.controller.fabric.noc_not_renewed`), goes on with the stored key
-and NOC and tries again at the next start. So a controller whose database is
+(`matter.controller.fabric.noc_not_renewed`) and in its start report
+(`certificate-not-renewed`), goes on with the stored key and NOC, whose dates
+it does not check, and tries again at the next start. So a controller whose database is
 current starts on a disk that takes no write; one that has to create a fabric
 or to migrate its database does not. An authority rotates a fabric once;
 `FabricAuthority.CreateFabric` mints a new fabric and `OnFabricAdded`

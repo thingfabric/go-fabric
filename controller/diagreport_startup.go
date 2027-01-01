@@ -51,8 +51,8 @@ func (c *Controller) listenStep(rec *diagrecord.StartRecorder, begun time.Time, 
 
 // startFindings are the controller's start probes: the host's IPv6
 // addresses, the clock against its floor, the publication of the DNS-SD
-// records, the unfinished commissionings and the end of the fabric's
-// certificates.
+// records, the unfinished commissionings, the renewal of the controller's
+// certificate and the end of the fabric's.
 func (c *Controller) startFindings(ctx context.Context, rec *diagrecord.StartRecorder, env diagreport.Environment) []diagreport.Finding {
 	build, source := diagrecord.BuildFloor()
 	var lkg time.Time
@@ -78,10 +78,24 @@ func (c *Controller) startFindings(ctx context.Context, rec *diagrecord.StartRec
 	if st, _ := c.open(); st.reg != nil { // a start that failed before has no nodes to ask
 		out = append(out, commissioningsFinding(st.reg.UnfinishedCommissionings()))
 	}
+	if c.fabric != nil {
+		out = append(out, renewalFinding(c.notRenewed))
+	}
 	if c.authority != nil && finding.OK { // an implausible clock says nothing of a date
 		out = append(out, certificatesFinding(c.clock.Now(), c.authority))
 	}
 	return out
+}
+
+// renewalFinding states whether this start renewed the controller's operational
+// key and certificate, err being why it did not.
+func renewalFinding(err error) diagreport.Finding {
+	f := diagreport.Finding{Probe: diagreport.ProbeCertificateRenewal, OK: err == nil}
+	if err != nil {
+		f.Diagnosis = diagreport.Describe(diagreport.CodeCertificateNotRenewed)
+		f.Diagnosis.Evidence = append(f.Diagnosis.Evidence, "This start goes on with the stored key and certificate: "+err.Error()+".")
+	}
+	return f
 }
 
 // certificateNotice is how long before its end a certificate is reported.
