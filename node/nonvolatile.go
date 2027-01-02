@@ -233,8 +233,10 @@ type nonVolatile struct {
 	// goes at the assembly after its endpoint was forgotten (dropForgotten): a hook
 	// of a server let go that still has its pointer stores nothing with it.
 	keys map[nvID]*nvKey
-	// forgotten are the entries whose erasure is stored.
-	forgotten []nvID
+	// forgotten are the entries of forgotten endpoints that are still in keys,
+	// whether or not the store took their erasure: what it holds is read again for
+	// a server that comes under the key.
+	forgotten map[nvID]struct{}
 	// servers are the servers met, each restored once: one met again
 	// after it left the topology keeps its state and its subscription.
 	servers map[contract.ClusterServer]*nvServer
@@ -446,6 +448,7 @@ func (v *nonVolatile) PersistWrite(ctx context.Context, ep *endpoint.Endpoint, s
 	k.store.Lock()
 	defer k.store.Unlock()
 	if !k.form.holds(k, srv) {
+		v.letGo(id, k)
 		k.write.Unlock()
 		return nil, nil
 	}
@@ -548,12 +551,12 @@ func (v *nonVolatile) settle(ctx context.Context, k *nvKey) bool {
 
 // storeHeld stores the value k's server holds when the store does not hold it
 // already. A server whose value is not k's any more (its endpoint left the
-// topology) takes the key's debt with it, and the one in its place stores its
-// own. false without a held value to store: what the store holds then stays. The
+// topology or was forgotten) takes the key's debt with it, and the one in its
+// place stores its own. false without a held value to store: what the store holds then stays. The
 // caller holds k.store. A crash before it ran leaves the value stored before the
 // change.
 func (v *nonVolatile) storeHeld(ctx context.Context, k *nvKey) bool {
-	if k.srv != nil && !k.form.holds(k, k.srv) {
+	if k.srv == nil || !k.form.holds(k, k.srv) {
 		k.srv, k.owed = nil, false
 	}
 	held, ok := v.heldForm(k)
@@ -599,6 +602,29 @@ func (v *nonVolatile) labelChanged(ctx context.Context, id nvID, srv contract.Cl
 	if k.form.holds(k, srv) {
 		k.srv, k.changed = srv, true
 		v.settle(ctx, k)
+		return
+	}
+	v.letGo(id, k)
+}
+
+// letGo has the next assembly drop id's state k when no server has it: a write or a
+// change that reached a server after its endpoint was forgotten made it anew. The
+// caller holds k.store.
+func (v *nonVolatile) letGo(id nvID, k *nvKey) {
+	if k.srv == nil {
+		v.markForgotten(id)
+	}
+}
+
+// markForgotten has the next assembly drop the states of ids that are idle.
+func (v *nonVolatile) markForgotten(ids ...nvID) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if v.forgotten == nil {
+		v.forgotten = map[nvID]struct{}{}
+	}
+	for _, id := range ids {
+		v.forgotten[id] = struct{}{}
 	}
 }
 
@@ -820,37 +846,39 @@ func (v *nonVolatile) forget(ctx context.Context, endpointKeys []string) error {
 	for _, srv := range gone {
 		dropKeptOf(ctx, srv) // also one the bridge never served
 	}
-	if err := v.erase(ctx, slices.Concat(nonVolatileCandidates(endpointKeys), keyedSettingKeys(endpointKeys)), known); err != nil {
-		return err
-	}
-	v.mu.Lock()
-	v.forgotten = append(v.forgotten, ids...)
-	v.mu.Unlock()
-	return nil
+	err := v.erase(ctx, slices.Concat(nonVolatileCandidates(endpointKeys), keyedSettingKeys(endpointKeys)), known)
+	// After the erasure, which took the servers from the states: an assembly that
+	// ran before it would have found them in use.
+	v.markForgotten(ids...)
+	return err
 }
 
 // dropForgotten lets go of the states of forgotten endpoints' keys, except one a
-// server has again or a write still settles. An assembly calls it, the one that
-// gives a key a server, so none is given to a state that has gone.
+// server has again; one a write still settles goes at a later assembly. An assembly
+// calls it, the one that gives a key a server, so none is given to a state that has
+// gone.
 func (v *nonVolatile) dropForgotten() {
 	v.mu.Lock()
-	ids := v.forgotten
-	v.forgotten = nil
-	states := make([]*nvKey, len(ids))
-	for i, id := range ids {
-		states[i] = v.keys[id]
+	states := make(map[nvID]*nvKey, len(v.forgotten))
+	for id := range v.forgotten {
+		states[id] = v.keys[id]
 	}
+	v.forgotten = nil
 	v.mu.Unlock()
-	for i, k := range states {
+	for id, k := range states {
 		if k == nil {
 			continue
 		}
 		k.store.Lock()
-		idle := k.srv == nil && k.unsettled == 0 && !k.owed
+		served, busy := k.srv != nil, k.unsettled > 0 || k.owed
 		k.store.Unlock()
-		if idle {
+		switch {
+		case served:
+		case busy:
+			v.markForgotten(id)
+		default:
 			v.mu.Lock()
-			delete(v.keys, ids[i])
+			delete(v.keys, id)
 			v.mu.Unlock()
 		}
 	}
