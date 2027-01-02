@@ -544,7 +544,9 @@ func (s *ManagementServer) OnFailSafeExpired(ctx context.Context, _ datatype.Fab
 	if err := s.srv.SetAttributes(ctx, specbase.Values{tbrm.AttrActiveDatasetTimestamp: nil}); err != nil {
 		s.logger.WarnContext(ctx, "threadbr.management.refresh_failed", slog.Any("err", err))
 	}
-	if err := s.br.RevertActiveDataset(ctx); err != nil {
+	err := errDriverPanicked
+	observe.Contain(s.logger, "threadbr.management.panic", "revert", func() { err = s.br.RevertActiveDataset(ctx) })
+	if err != nil {
 		s.logger.WarnContext(ctx, "threadbr.management.revert_failed", slog.Any("err", err))
 	}
 	s.mu.Lock()

@@ -610,7 +610,14 @@ func (c *CertificateManagement) clientCSR(ctx context.Context, fields any) (any,
 	if err != nil {
 		return nil, err
 	}
+	answered := false
+	defer func() {
+		if fresh && !answered { // the port panicked
+			c.release(ccdid, prevNext)
+		}
+	}()
 	csr, sig, err := c.port.GenerateCSR(ctx, fabric, ccdid, fresh, req.Nonce)
+	answered = true
 	if err == nil && (len(csr) > MaxCertificateBytes || len(sig) > MaxSignatureBytes) { // chip aborts there (VerifyOrDie, TLSCertificateManagementCluster.cpp:403-404)
 		err = spec.Errorf(contract.StatusFailure, "TlsCertificateManagement: CSR of %d bytes, signature of %d", len(csr), len(sig))
 		if fresh {

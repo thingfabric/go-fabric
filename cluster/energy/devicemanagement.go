@@ -34,6 +34,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/opqueue"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/internal/versiondef"
@@ -1414,7 +1415,8 @@ func (s *DeviceEnergyManagementServer) Close(ctx context.Context) error {
 // hook calls a manager hook with mu released: the caller holds op and mu,
 // and holds both again when hook returns. fn's ctx is marked as inside the
 // call (internal/hostcall.ForCommand), by which [ErrInCommand] is told. A
-// session the hook begins is stored before it: the process may end in it.
+// session the hook begins is stored before it: the process may end in it. A manager that
+// panics refuses.
 func (s *DeviceEnergyManagementServer) hook(ctx context.Context, fn func(ctx context.Context) error) error {
 	moved := s.keptMoved
 	s.keptMoved = false
@@ -1425,8 +1427,13 @@ func (s *DeviceEnergyManagementServer) hook(ctx context.Context, fn func(ctx con
 	}
 	ctx, end := hostcall.ForCommand(ctx, s)
 	defer end()
-	return fn(ctx)
+	err := errManagerPanicked
+	observe.Contain(logger(), "matter.energy.panic", "manager", func() { err = fn(ctx) })
+	return err
 }
+
+// errManagerPanicked is the refusal of a manager that panicked.
+var errManagerPanicked = errors.New("the manager panicked")
 
 // SetMatterEventEmitter implements [contract.EventReceiver].
 func (s *DeviceEnergyManagementServer) SetMatterEventEmitter(emitter contract.EventEmitter) {

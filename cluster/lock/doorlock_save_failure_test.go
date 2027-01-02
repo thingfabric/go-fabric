@@ -22,6 +22,8 @@ type failingAuth struct {
 	*memoryAuth
 	mu   sync.Mutex
 	fail bool
+	// panics: a save that fails panics.
+	panics bool
 }
 
 func (a *failingAuth) setFail(v bool) {
@@ -32,9 +34,12 @@ func (a *failingAuth) setFail(v bool) {
 
 func (a *failingAuth) SaveDoorLockAuth(ctx context.Context, key string, d store.DoorLockAuth) error {
 	a.mu.Lock()
-	fail := a.fail
+	fail, panics := a.fail, a.panics
 	a.mu.Unlock()
 	if fail {
+		if panics {
+			panic("the store is broken")
+		}
 		return errors.New("store unavailable")
 	}
 	return a.memoryAuth.SaveDoorLockAuth(ctx, key, d)
@@ -84,19 +89,41 @@ func TestUnlockWhoseRecordsAreNotSavedKeepsThePhysicalOutcome(t *testing.T) {
 // changes no record — writes the ExpiringUser's deadline, and a restart does
 // not start it anew.
 func TestRecordsNotSavedAreSavedByTheNextCommit(t *testing.T) {
-	auth := &failingAuth{memoryAuth: newMemoryAuth()}
-	f := setUpScheduledLock(t, func(c *lock.Config) {
-		withExpiringUsers(c)
-		c.Auth, c.AuthKey = auth, "lock"
-	}, scheduledUser(lockdef.UserTypeExpiringUser, nil))
-	auth.setFail(true)
-	if err := f.unlockScheduled(); err == nil {
-		t.Fatal("unlock with records not saved answered SUCCESS")
+	for name, panics := range map[string]bool{"refused": false, "a panic of the store": true} {
+		t.Run(name, func(t *testing.T) {
+			auth := &failingAuth{memoryAuth: newMemoryAuth(), panics: panics}
+			f := setUpScheduledLock(t, func(c *lock.Config) {
+				withExpiringUsers(c)
+				c.Auth, c.AuthKey = auth, "lock"
+			}, scheduledUser(lockdef.UserTypeExpiringUser, nil))
+			auth.setFail(true)
+			if err := f.unlockScheduled(); err == nil {
+				t.Fatal("unlock with records not saved answered SUCCESS")
+			}
+			auth.setFail(false)
+			f.must(lockdef.CmdLockDoor, lockdef.LockDoorRequest{})
+			saved, ok, _ := auth.LoadDoorLockAuth(context.Background(), "lock")
+			if !ok || len(saved.Users) == 0 || saved.Users[0].ExpiringUserExpiresAt == nil {
+				t.Errorf("the store holds %+v after the next commit, want the ExpiringUser's deadline", saved.Users)
+			}
+		})
 	}
-	auth.setFail(false)
-	f.must(lockdef.CmdLockDoor, lockdef.LockDoorRequest{})
-	saved, ok, _ := auth.LoadDoorLockAuth(context.Background(), "lock")
-	if !ok || len(saved.Users) == 0 || saved.Users[0].ExpiringUserExpiresAt == nil {
-		t.Errorf("the store holds %+v after the next commit, want the ExpiringUser's deadline", saved.Users)
+}
+
+// TestACommandWhoseRecordsAreNotSavedChangesNone: the user a ClearUser removed is there
+// again once the store did not save that, by a refusal or a panic.
+func TestACommandWhoseRecordsAreNotSavedChangesNone(t *testing.T) {
+	for name, panics := range map[string]bool{"refused": false, "a panic of the store": true} {
+		t.Run(name, func(t *testing.T) {
+			auth := &failingAuth{memoryAuth: newMemoryAuth(), panics: panics}
+			f := setUpScheduledLock(t, func(c *lock.Config) { c.Auth, c.AuthKey = auth, "lock" }, scheduledUser(lockdef.UserTypeUnrestrictedUser, nil))
+			auth.setFail(true)
+			if se := f.refused(lockdef.CmdClearUser, lockdef.ClearUserRequest{UserIndex: 1}); se.Status != contract.StatusFailure {
+				t.Errorf("answered %v, want FAILURE", se)
+			}
+			if _, held := f.srv.User(1); !held {
+				t.Error("the user is gone, though the store holds it")
+			}
+		})
 	}
 }

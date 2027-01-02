@@ -480,3 +480,27 @@ func TestPublishKeepsTheLatestList(t *testing.T) {
 		t.Fatalf("served %d root certificates, want %d: an earlier list was stored after a later one", len(got), workers*each)
 	}
 }
+
+// TestACSRThatPanicsReservesNothing: the CCDIDs of ClientCSRs whose port panicked are
+// free again, so the table still takes all its certificates.
+func TestACSRThatPanicsReservesNothing(t *testing.T) {
+	keys := newHookKeys()
+	c, _ := newCerts(t, func(cfg *tls.CertificateManagementConfig) { cfg.Port = keys })
+	keys.onCSR = func(int) error { panic("the key store is broken") }
+	for range testMaxClient {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Error("the port's panic does not reach the caller")
+				}
+			}()
+			_, _ = freshCSR(peer(datatype.FabricIndex(testFabric)), c)
+		}()
+	}
+	keys.onCSR = nil
+	for i := range testMaxClient {
+		if _, err := freshCSR(peer(datatype.FabricIndex(testFabric)), c); err != nil {
+			t.Fatalf("ClientCSR %d after the panics: %v", i, err)
+		}
+	}
+}

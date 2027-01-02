@@ -793,6 +793,9 @@ func (s *WindowCoveringServer) simulateLocked(ctx context.Context, c command) {
 	}
 }
 
+// errMoverPanicked is the refusal of a Mover that panicked.
+var errMoverPanicked = errors.New("cover: the Mover panicked")
+
 // invokeMover is MatterInvoke with a [Mover]: the inferred targets are stored
 // (StopMotion: each served axis's current position,
 // WindowCoveringServer.ts:491-496) and the Mover called — GoTo with the
@@ -843,12 +846,18 @@ func (s *WindowCoveringServer) invokeMover(ctx context.Context, cmdID datatype.C
 	st.NotifyValues(ctx, contract.OriginCommand, s.changedLocked(before))
 	st.Unlock()
 
-	err := s.changes.CallPort(ctx, func(ctx context.Context) error {
-		if c.stop {
-			return s.mover.Stop(ctx)
-		}
-		return s.mover.GoTo(ctx, c.lift, c.tilt)
+	// A Mover that panics moved nothing it answers for: its panic goes on once the
+	// targets are restored.
+	err := errMoverPanicked
+	panicked := observe.Catch(func() {
+		err = s.changes.CallPort(ctx, func(ctx context.Context) error {
+			if c.stop {
+				return s.mover.Stop(ctx)
+			}
+			return s.mover.GoTo(ctx, c.lift, c.tilt)
+		})
 	})
+	defer panicked.Raise()
 	if err == nil {
 		return nil
 	}

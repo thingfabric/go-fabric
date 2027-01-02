@@ -42,9 +42,7 @@ func (s *ColorControlServer) MatterInvoke(ctx context.Context, cmdID datatype.Co
 	prev, gen := s.st, s.setGen
 	s.mu.Unlock()
 	s.endsScene = false
-	err = s.invoke(ctx, cmdID, fields)
-	if err != nil {
-		s.rollback(ctx, prev, gen)
+	if err := s.orRollback(ctx, prev, gen, func() error { return s.invoke(ctx, cmdID, fields) }); err != nil {
 		return nil, err
 	}
 	// The scene ends with the command's success, never before it: a
@@ -59,6 +57,20 @@ func (s *ColorControlServer) MatterInvoke(ctx context.Context, cmdID datatype.Co
 		s.invalidateScenes()
 	}
 	return nil, nil
+}
+
+// orRollback runs a command or a scene that began at prev and gen, and has
+// [ColorControlServer.rollback] undo it when it fails or a writer panics.
+func (s *ColorControlServer) orRollback(ctx context.Context, prev colorState, gen uint64, run func() error) error {
+	failed := true
+	defer func() {
+		if failed {
+			s.rollback(ctx, prev, gen)
+		}
+	}()
+	err := run()
+	failed = err != nil
+	return err
 }
 
 // rollback restores the state a failed command started from — its mode

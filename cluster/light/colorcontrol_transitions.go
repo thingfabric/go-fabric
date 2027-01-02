@@ -167,15 +167,19 @@ func (s *ColorControlServer) updateOf(ctx context.Context, ids []datatype.Attrib
 	if next == prev {
 		return nil
 	}
-	if err := s.write(ctx, ct, cw, prev, next); err != nil {
-		s.mu.Lock()
-		s.inflight = nil
-		s.mu.Unlock()
+	err := func() error {
+		defer func() { // a writer that panics confirms nothing either
+			s.mu.Lock()
+			s.inflight = nil
+			s.mu.Unlock()
+		}()
+		return s.write(ctx, ct, cw, prev, next)
+	}()
+	if err != nil {
 		return err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.inflight = nil
 	if s.setGen != gen {
 		return nil
 	}

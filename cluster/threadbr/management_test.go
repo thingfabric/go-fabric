@@ -316,3 +316,25 @@ func TestManagementCloseEndsARunningActivation(t *testing.T) {
 		t.Errorf("next request after MatterStart = %v, want accepted", st)
 	}
 }
+
+// TestManagementEndsARevertThatPanics: a border router that panics when the fail-safe's
+// expiry has it take an activation back leaves the next request served, not BUSY.
+func TestManagementEndsARevertThatPanics(t *testing.T) {
+	t.Parallel()
+	br := newFake()
+	br.notFound = true
+	s := newManagement(t, br, 0, true, nil)
+	next := tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset}
+	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, next); st != contract.StatusSuccess {
+		t.Fatalf("SetActiveDatasetRequest = %v", st)
+	}
+	br.revertPanics.Store(true)
+	func() {
+		defer func() { _ = recover() }()
+		s.OnFailSafeExpired(context.Background(), 0)
+	}()
+	br.set(func(f *fakeBorderRouter) { f.active, f.notFound = nil, true })
+	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, next); st != contract.StatusSuccess {
+		t.Errorf("the next request is answered %v, want SUCCESS", st)
+	}
+}

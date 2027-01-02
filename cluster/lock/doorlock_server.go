@@ -1657,7 +1657,7 @@ func (s *DoorLockServer) commit(ctx context.Context, fn func() error) error {
 	events := s.takeQueueLocked()
 	s.mu.Unlock()
 	if save && s.auth != nil {
-		if perr := s.auth.SaveDoorLockAuth(ctx, s.recordsKey, snapshot); perr != nil {
+		if perr := s.save(ctx, snapshot); perr != nil {
 			s.mu.Lock()
 			if own {
 				s.data = before
@@ -1678,6 +1678,18 @@ func (s *DoorLockServer) commit(ctx context.Context, fn func() error) error {
 		s.mu.Unlock()
 	}
 	s.emit(ctx, events)
+	return err
+}
+
+// errStorePanicked is the refusal of an AuthStore that panicked.
+var errStorePanicked = errors.New("lock: the AuthStore panicked")
+
+// save hands the records to the AuthStore. One that panics did not save them: the
+// caller takes its change back, or keeps it to be saved, as after a refusal; the panic
+// is logged.
+func (s *DoorLockServer) save(ctx context.Context, records store.DoorLockAuth) error {
+	err := errStorePanicked
+	observe.Contain(s.logger(), "matter.doorlock.panic", "save", func() { err = s.auth.SaveDoorLockAuth(ctx, s.recordsKey, records) })
 	return err
 }
 
@@ -1708,7 +1720,7 @@ func (s *DoorLockServer) commitMoved(ctx context.Context, fn func()) error {
 	s.mu.Unlock()
 	var err error
 	if dirty && s.auth != nil {
-		if perr := s.auth.SaveDoorLockAuth(ctx, s.recordsKey, snapshot); perr != nil {
+		if perr := s.save(ctx, snapshot); perr != nil {
 			s.logger().WarnContext(ctx, "matter.doorlock.records_not_saved", slog.String("reason", perr.Error()))
 			err = spec.Errorf(contract.StatusFailure, "%w: %w", errRecordsNotSaved, perr)
 			// The records stay dirty, so the next commit saves them: a

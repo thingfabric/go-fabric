@@ -27,6 +27,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
 )
 
 // MessagePresenter is the host port of a Messages server: the display
@@ -430,7 +431,7 @@ func (m *Messages) present(ctx context.Context, fabric datatype.FabricIndex, req
 	flight := m.beginFlightLocked(msg.MessageId, fabric)
 	flight.present = true
 	m.mu.Unlock()
-	err := m.presenter.PresentMessage(ctx, msg.Clone())
+	err := m.askPresenter(func() error { return m.presenter.PresentMessage(ctx, msg.Clone()) })
 	m.mu.Lock()
 	if reserved {
 		m.presenting--
@@ -540,7 +541,7 @@ func (m *Messages) takeDown(ctx context.Context, flight *messagesInFlight, answe
 	done := make(chan struct{})
 	flight.takingDown = done
 	m.unlock(ctx)
-	cancelErr := m.presenter.CancelMessage(ctx, slices.Clone(flight.id))
+	cancelErr := m.cancelAtPresenter(ctx, flight.id)
 	m.mu.Lock()
 	m.endFlightLocked(flight)
 	close(done)
@@ -625,7 +626,7 @@ func (m *Messages) cancel(ctx context.Context, fabric datatype.FabricIndex, ids 
 		if !visible {
 			continue
 		}
-		err := m.presenter.CancelMessage(ctx, slices.Clone(id))
+		err := m.cancelAtPresenter(ctx, id)
 		// The flight ends, the cancel applies and the waiting presents are
 		// released in one critical section.
 		m.mu.Lock()
@@ -991,7 +992,7 @@ func (m *Messages) takeDownRemoved() {
 		m.takeDowns = slices.Delete(m.takeDowns, 0, 1)
 		m.mu.Unlock()
 		for _, f := range td.flights {
-			if err := m.cancelRemoved(td.ctx, f.id); err != nil {
+			if err := m.cancelAtPresenter(td.ctx, f.id); err != nil {
 				m.logger().Warn("matter.messages.take_down_refused",
 					slog.Int("fabric_index", int(td.fabric)), slog.String("cluster_message_id", hex.EncodeToString(f.id)), slog.Any("err", err))
 			}
@@ -1012,15 +1013,21 @@ func (m *Messages) logger() *slog.Logger {
 	return slog.Default()
 }
 
-// cancelRemoved is the presenter's CancelMessage of a removed fabric's
-// message, a panic answered as an error.
-func (m *Messages) cancelRemoved(ctx context.Context, id []byte) (err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("core: Messages: presenter panicked: %v", r)
-		}
-	}()
-	return m.presenter.CancelMessage(ctx, slices.Clone(id))
+// errPresenterPanicked is the refusal of a presenter that panicked.
+var errPresenterPanicked = errors.New("the presenter panicked")
+
+// askPresenter runs a call of the presenter. One that panics refuses, so what the
+// server holds for the message meanwhile, its place in the queue and its id, is given
+// back as after any refusal; the panic is logged.
+func (m *Messages) askPresenter(call func() error) error {
+	err := errPresenterPanicked
+	observe.Contain(m.log.Load(), "matter.messages.panic", "presenter", func() { err = call() })
+	return err
+}
+
+// cancelAtPresenter is the presenter's CancelMessage of id ([Messages.askPresenter]).
+func (m *Messages) cancelAtPresenter(ctx context.Context, id []byte) error {
+	return m.askPresenter(func() error { return m.presenter.CancelMessage(ctx, slices.Clone(id)) })
 }
 
 // MatterHeldFabrics implements [contract.FabricScopedState]: the fabrics

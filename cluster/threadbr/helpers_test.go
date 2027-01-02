@@ -93,6 +93,7 @@ func withoutTLV(ds []byte, typ byte) []byte {
 // notFound answers no active dataset (CHIP_ERROR_NOT_FOUND).
 type fakeBorderRouter struct {
 	panics          atomic.Bool // SetActiveDataset panics
+	revertPanics    atomic.Bool // RevertActiveDataset panics
 	mu              sync.Mutex
 	name            string
 	agentID         []byte
@@ -198,6 +199,9 @@ func (f *fakeBorderRouter) CommitActiveDataset(context.Context) error {
 }
 
 func (f *fakeBorderRouter) RevertActiveDataset(context.Context) error {
+	if f.revertPanics.Load() {
+		panic("the driver is broken")
+	}
 	f.mu.Lock()
 	f.reverts++
 	hold, err := f.holdRevert, f.revertErr

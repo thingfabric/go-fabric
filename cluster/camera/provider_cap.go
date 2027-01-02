@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/serverlife"
 )
 
@@ -441,7 +442,8 @@ func (q *endQueue) run() {
 		next := q.queue[0]
 		q.queue = q.queue[1:]
 		q.mu.Unlock()
-		next.end.send(next.ctx)
+		// Nothing above this goroutine recovers a panic of the host's connector.
+		observe.Contain(nil, "camera.provider.panic", "end", func() { next.end.send(next.ctx) })
 		next.cancel()
 		q.release(next.end.fabric)
 	}
