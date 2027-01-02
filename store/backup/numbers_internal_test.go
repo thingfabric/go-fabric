@@ -314,7 +314,7 @@ func TestAStoreBehindALink(t *testing.T) {
 	target := filepath.Join(elsewhere, "real.db")
 	writeStore(t, target, older)
 	if err := os.Symlink(target, filepath.Join(dir, node)); err != nil {
-		t.Skipf("no symbolic link on this file system: %v", err)
+		t.Fatal(err)
 	}
 	d, _ := mustBegin(t, dir, one)
 	take(t, d, node)

@@ -309,7 +309,7 @@ func TestACloseLeavesTheWholeStoreBehindALink(t *testing.T) {
 	t.Parallel()
 	target, link := filepath.Join(t.TempDir(), "real.db"), filepath.Join(t.TempDir(), "matter.db")
 	if err := os.Symlink(target, link); err != nil {
-		t.Skipf("no symbolic link on this file system: %v", err)
+		t.Fatal(err)
 	}
 	db, err := store.OpenSQLite(link, walMode)
 	if err != nil {
