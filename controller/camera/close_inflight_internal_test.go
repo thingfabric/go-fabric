@@ -32,7 +32,7 @@ func sendDuringClose(t *testing.T, f *psFixture, during func()) error {
 	}
 	p := &Provider{s: f.svc, node: cmdErrNode(t), t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}
 	offer := rawOffer(spec.NullOf[uint16](), psOffer, 1)
-	_, _, err := p.ProvideOffer(t.Context(), offer)
+	_, _, err := p.ProvideOffer(t.Context(), offer, OfferOptions{})
 	return err
 }
 
@@ -153,7 +153,7 @@ func TestProviderReOfferAnsweredDuringCloseAddsNothing(t *testing.T) {
 		}
 		p := &Provider{s: f.svc, node: cmdErrNode(t), t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}
 		offer := rawOffer(spec.ValueOf[uint16](9), psOffer, 1)
-		if _, _, err := p.ProvideOffer(t.Context(), offer); !errors.Is(err, ErrClosed) {
+		if _, _, err := p.ProvideOffer(t.Context(), offer, OfferOptions{}); !errors.Is(err, ErrClosed) {
 			t.Errorf("re-offer answered during Close = %v, want ErrClosed", err)
 		}
 		if err := <-closed; err != nil {
@@ -239,7 +239,7 @@ func TestReOfferCloseWindowLeavesNoEntry(t *testing.T) {
 	}
 	p := &Provider{s: f.svc, node: cmdErrNode(t), t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}
 	offer := rawOffer(spec.ValueOf[uint16](9), psOffer, 1)
-	_, _, _ = p.ProvideOffer(t.Context(), offer)
+	_, _, _ = p.ProvideOffer(t.Context(), offer, OfferOptions{})
 	if closed == nil {
 		t.Fatal("the re-offer read no requestor entry: the hook never ran")
 	}
@@ -264,7 +264,7 @@ func TestNewRawSessionCloseWindowLeavesNoEntry(t *testing.T) {
 	h.beforeWrite = func() { closed = closeBegins(f) }
 	p := &Provider{s: f.svc, node: cmdErrNode(t), t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}
 	offer := rawOffer(spec.NullOf[uint16](), psOffer, 1)
-	_, _, _ = p.ProvideOffer(t.Context(), offer)
+	_, _, _ = p.ProvideOffer(t.Context(), offer, OfferOptions{})
 	if closed == nil {
 		t.Fatal("the offer wrote no requestor entry: the hook never ran")
 	}
@@ -295,7 +295,7 @@ func TestCloseEndsRawSessions(t *testing.T) {
 	f.svc.cfg.Observer.SessionEnded = func(_ context.Context, e SessionEnd) { ends = append(ends, e) }
 	p := &Provider{s: f.svc, node: cmdErrNode(t), t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}
 	offer := rawOffer(spec.NullOf[uint16](), psOffer, 1)
-	if _, _, err := p.ProvideOffer(t.Context(), offer); err != nil {
+	if _, _, err := p.ProvideOffer(t.Context(), offer, OfferOptions{}); err != nil {
 		t.Fatalf("raw offer: %v", err)
 	}
 	// Session 7 is the registry's; another fabric's 4 is not this

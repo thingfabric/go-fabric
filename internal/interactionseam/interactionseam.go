@@ -14,6 +14,9 @@
 // the first subscription, and knows whether the peer sleeps. Those are the node's affairs, which it would
 // overwrite in a request of its host's, so they are no fields of
 // interaction.SustainOptions. They go along with the context of the Subscribe.
+//
+// The fourth tells a client node whether an invoke it makes reached the wire
+// ([WithInvokeSent]).
 package interactionseam
 
 import (
@@ -43,6 +46,27 @@ func NodeOf(ctx context.Context) SustainNode {
 	node, _ := ctx.Value(nodeKey{}).(SustainNode)
 	return node
 }
+
+// WithInvokeSent is ctx for one Invoke, which calls sent once its
+// InvokeRequest went out for the first time, before it waits for anything of
+// the peer. An Invoke that fails without that call sent the peer no command:
+// its error alone does not say so, as the end of its context is the same
+// error while a session is being established and while the answer is awaited.
+func WithInvokeSent(ctx context.Context, sent func()) context.Context {
+	return context.WithValue(ctx, invokeSentKey{}, sent)
+}
+
+// InvokeSentOf is the sent of [WithInvokeSent], nil for any other caller.
+func InvokeSentOf(ctx context.Context) func() {
+	sent, _ := ctx.Value(invokeSentKey{}).(func())
+	return sent
+}
+
+type invokeSentKey struct{}
+
+// ModuleRequestKey marks the key for hostcall.Enter: an invoke a host makes
+// from a call into it is not the one sent waits for.
+func (invokeSentKey) ModuleRequestKey() {}
 
 type nodeKey struct{}
 

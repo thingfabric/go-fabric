@@ -13,3 +13,6 @@ const osLocks = false
 
 // lockFD is never called where osLocks is false.
 func lockFD(*os.File) (held bool, err error) { return false, nil }
+
+// unlockFD is never called where osLocks is false.
+func unlockFD(*os.File) {}

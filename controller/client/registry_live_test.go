@@ -437,6 +437,47 @@ func TestLiveRegistry(t *testing.T) {
 	}
 }
 
+// TestLiveDecommissionWithoutAnAnswer: the device has left the fabric, and the
+// controller's context ended before it answered. The command went out, so the
+// node is noted as one whose removal is unfinished.
+func TestLiveDecommissionWithoutAnAnswer(t *testing.T) {
+	t.Parallel()
+	lr := newLiveRegistryHarness(t)
+	lv := lr.lv
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	defer cancel()
+	r := lr.registry(t)
+	if err := r.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	at := netip.MustParseAddrPort(lv.node.Bridge().LocalAddr())
+	n, err := r.ForDevice(ctx, discovery.Device{InstanceID: "live", Addresses: []discovery.Address{{IP: at.Addr(), Port: at.Port()}}}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Commission(ctx, n, client.CommissionOptions{Options: commissioner.Options{
+		Passcode: testPasscode, NodeID: liveNode, OnAttestationFailure: attestation.Policy{On: attestation.Accept},
+	}, AutoSubscribe: client.AutoSubscribeOff}); err != nil { // a subscription would report the Leave, which confirms the removal
+		t.Fatalf("Commission: %v", err)
+	}
+	asked, giveUp := context.WithCancel(ctx)
+	defer giveUp()
+	ended := make(chan struct{})
+	// The device answers after this hook, so not before the controller gave up.
+	lv.node.Observe(node.Observers{OnFabricRemoved: func(context.Context, node.FabricInfo) {
+		giveUp()
+		<-ended
+	}})
+	err = r.Decommission(asked, n)
+	close(ended)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("Decommission = %v, want the end of its context", err)
+	}
+	if !n.IsCommissioned() || !n.DecommissionUnfinished() {
+		t.Errorf("commissioned %v, unfinished %v; want both", n.IsCommissioned(), n.DecommissionUnfinished())
+	}
+}
+
 func ids(nodes []*client.Node) []string {
 	out := make([]string, 0, len(nodes))
 	for _, n := range nodes {

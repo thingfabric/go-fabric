@@ -77,6 +77,9 @@ func TestPortRecordsAndRefuses(t *testing.T) {
 	if got := p.Candidates(4); len(got) != 2 || got[1].Candidate != "b" {
 		t.Fatalf("candidates %+v", got)
 	}
+	if got := p.CandidateCommands(4); len(got) != 1 || len(got[0]) != 2 {
+		t.Fatalf("commands %+v, want one with both candidates", got)
+	}
 	if _, ended := p.Ended(4); ended {
 		t.Fatal("ended before EndSession")
 	}

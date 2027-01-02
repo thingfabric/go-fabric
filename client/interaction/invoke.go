@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/interactionseam"
 	"thingfabric.dev/go-fabric/internal/tracing"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
@@ -362,6 +363,7 @@ func (c *Interaction) exchangeInvoke(ctx context.Context, sp tracing.Span, invok
 		return nil, err
 	}
 	c.logInvokes(ctx, m.x, invokes)
+	sent := interactionseam.InvokeSentOf(ctx)
 	if opts.SuppressResponse {
 		// A suppressed invoke expects an acknowledgement only; a message in
 		// its place is tolerated unless it is a StatusResponse with an
@@ -369,7 +371,7 @@ func (c *Interaction) exchangeInvoke(ctx context.Context, sp tracing.Span, invok
 		// packages/protocol/src/interaction/InteractionMessenger.ts:1279-1288
 		// with requestWithSuppressedResponse (:1567-1591) and
 		// packages/protocol/src/action/client/ClientInteraction.ts:547.
-		err := m.x.Send(ctx, im.OpcodeInvokeRequest, req, exchange.SendOptions{ExpectAckOnly: true, ExpectedProcessingTime: ept})
+		err := m.x.Send(ctx, im.OpcodeInvokeRequest, req, exchange.SendOptions{ExpectAckOnly: true, ExpectedProcessingTime: ept, OnTransmitted: sent})
 		var unexpected *exchange.UnexpectedMessageError
 		if errors.As(err, &unexpected) {
 			err = statusOf(unexpected.Message)
@@ -377,7 +379,7 @@ func (c *Interaction) exchangeInvoke(ctx context.Context, sp tracing.Span, invok
 		}
 		return nil, err
 	}
-	if err := m.send(ctx, im.OpcodeInvokeRequest, req, ept); err != nil {
+	if err := m.x.Send(ctx, im.OpcodeInvokeRequest, req, exchange.SendOptions{ExpectedProcessingTime: ept, OnTransmitted: sent}); err != nil {
 		return nil, err
 	}
 	var entries []im.InvokeResponseEntry
@@ -475,7 +477,7 @@ func (m *messenger) timed(ctx context.Context, timeout time.Duration) error {
 	if err != nil {
 		return err
 	}
-	if err := m.send(ctx, im.OpcodeTimedRequest, req, 0); err != nil {
+	if err := m.send(ctx, im.OpcodeTimedRequest, req); err != nil {
 		return err
 	}
 	_, err = m.next(ctx, im.OpcodeStatusResponse, 0)

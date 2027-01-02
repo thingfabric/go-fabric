@@ -6,6 +6,7 @@ package client
 import (
 	"context"
 	"errors"
+	"fmt"
 	"runtime"
 	"slices"
 	"sync"
@@ -13,9 +14,14 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd/checkin"
 	"thingfabric.dev/go-fabric/store"
+	"thingfabric.dev/go-fabric/tlv"
 )
 
 // How a node leaves the registry: the order of the steps, what a failing
@@ -526,6 +532,77 @@ func TestUnfinishedDecommissionIsTheHosts(t *testing.T) {
 			t.Fatal("the take-back was not stored")
 		}
 	})
+}
+
+// TestDecommissionNoteAfterAFailure: a decommission that failed leaves the
+// node unfinished when the command went out and nothing tells what came of
+// it, in the registry and in the store; a refusal leaves it commissioned,
+// also when an earlier attempt was unfinished; one that sent nothing leaves
+// it as it was.
+func TestDecommissionNoteAfterAFailure(t *testing.T) {
+	t.Parallel()
+	refusal := func(status uint64) Result {
+		enc := tlv.NewEncoder()
+		operationalcredentials.NocResponse{StatusCode: operationalcredentials.NodeOperationalCertStatusEnum(status)}.EncodeTLV(enc, tlv.AnonymousTag())
+		b, err := enc.Bytes()
+		if err != nil {
+			t.Fatal(err)
+		}
+		fields, err := spec.ReadElement(tlv.NewDecoder(b))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return Result{Command: opCredsCmdNOCResponse, HasFields: true, Fields: fields}
+	}
+	for name, c := range map[string]struct {
+		res Result
+		err error
+		// after is DecommissionUnfinished after the attempt on a node
+		// without the note, again on one with it.
+		after, again bool
+	}{
+		"ctx ended before the answer":   {err: context.DeadlineExceeded, after: true, again: true},
+		"never acknowledged":            {err: &exchange.PeerUnresponsiveError{Waited: time.Second}, after: true, again: true},
+		"answered without a response":   {res: Result{Status: contract.StatusSuccess}, after: true, again: true},
+		"an answer nobody can read":     {err: interaction.ErrUnexpectedMessage, after: true, again: true},
+		"a status made on this side":    {err: &StatusError{Status: contract.StatusFailure}, after: true, again: true},
+		"refused with a NOC status":     {res: refusal(11)},
+		"refused with a command status": {err: &StatusError{Status: contract.StatusUnsupportedAccess, Received: true}},
+		"ctx ended before the command":  {err: &notSentError{context.DeadlineExceeded}, again: true},
+		"no session":                    {err: &notSentError{&PeerUnreachableError{}}, again: true},
+	} {
+		for _, noted := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s, noted before %v", name, noted), func(t *testing.T) {
+				t.Parallel()
+				h := newRegHarness(t)
+				r, n, _ := h.leaving(t)
+				if err := n.updateRecord(t.Context(), func(rec *Record) { rec.leaving = noted }); err != nil {
+					t.Fatal(err)
+				}
+				PatchRemoveFabric(r, func(datatype.FabricIndex, func(datatype.FabricIndex) (Result, error)) (Result, error) {
+					return c.res, c.err
+				})
+				err := r.Decommission(t.Context(), n)
+				var unsent *notSentError
+				if err == nil || errors.As(err, &unsent) {
+					t.Fatalf("Decommission = %#v", err)
+				}
+				if cause := errors.Unwrap(c.err); cause != nil && !errors.Is(err, cause) {
+					t.Fatalf("Decommission = %v, want %v", err, cause)
+				}
+				want := c.after
+				if noted {
+					want = c.again
+				}
+				if n.DecommissionUnfinished() != want {
+					t.Errorf("unfinished %v, want %v", !want, want)
+				}
+				if again := h.restarted(t, r).Get("peer1"); again == nil || !again.IsCommissioned() || again.DecommissionUnfinished() != want {
+					t.Errorf("restored %v, want unfinished %v", again, want)
+				}
+			})
+		}
+	}
 }
 
 // TestClosedBeforeTheDeviceIsTold: a registry closed while the note of a

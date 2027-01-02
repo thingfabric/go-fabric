@@ -23,7 +23,7 @@ func TestForgottenNodeIsRemoved(t *testing.T) {
 		t.Fatal(err)
 	}
 	offer := rawOffer(spec.NullOf[uint16](), "v=0", 1)
-	d.run(func(ctx context.Context) error { _, _, err := p.ProvideOffer(ctx, offer); return err })
+	d.run(func(ctx context.Context) error { _, _, err := p.ProvideOffer(ctx, offer, OfferOptions{}); return err })
 	if got := d.c.CameraRequestor().Sessions(); len(got) != 1 {
 		t.Fatalf("requestor %+v", got)
 	}

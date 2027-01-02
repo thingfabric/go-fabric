@@ -369,7 +369,19 @@ promptly ([Host ports](../guides/ports.md), `IdentifyHandler`).
 - `Surface` are the surface policies the device is composed under; a node
   refuses a device composed under policies other than its own.
 
+- `DeviceGate` is your own rule for the two requests the next paragraph
+  names, in place of the device's reachability.
+
 A device starts reachable; `Device.SetReachable(ctx, ok)` reports a change.
+While a device is not reachable, the node refuses the controller's requests to
+the servers it mounts itself that have to reach the device: RecallScene, and
+Identify with TriggerEffect and a write of IdentifyTime. They answer FAILURE,
+and the current scene and IdentifyTime stay as they were; a scene recalled for
+a group still runs on the group's other devices. A part follows the device it
+belongs to. Everything the node holds itself is served on: reads,
+subscriptions, the scene table, groups and bindings. The device's own commands
+reach your handlers and ports as before: whether an `On` to a device that is
+away fails is yours to answer, with an error of the handler or port.
 
 Declarations passed after `Options` change what the device serves. A
 cluster is declared with `<cluster>def.Declare` of its generated package

@@ -523,9 +523,24 @@ func (r *sessionRegistry) unreleased(k sessionKey) *lifecycle {
 
 // knows reports whether the id names a session of the registry (named).
 func (r *sessionRegistry) knows(k sessionKey) bool {
+	return r.holder(k) != nil
+}
+
+// holder is the session the id names, nil for none.
+func (r *sessionRegistry) holder(k sessionKey) *lifecycle {
 	r.mu.Lock()
 	defer r.unlock()
-	return r.named(k) != nil
+	return r.named(k)
+}
+
+// ended reports whether s has ended on the camera, as far as the registry
+// heard, or lost its id to a newer session. An end is announced later than the
+// camera's own word while an EndSession is under way (next); here that word
+// counts at once.
+func (r *sessionRegistry) ended(s *lifecycle) bool {
+	r.mu.Lock()
+	defer r.unlock()
+	return s.phase == phaseOver || s.cameraEnded != nil || s.refusal == refusalSuperseded
 }
 
 // names reports whether the session's id still names it.

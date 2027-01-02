@@ -45,40 +45,83 @@ func captureSigma1(t *testing.T, r *responderRig) []byte {
 }
 
 // replay sends sigma1 count times from conn to the controller, each under
-// a fresh source node id and message counter.
-func replay(t *testing.T, conn *net.UDPConn, to *net.UDPAddr, sigma1 []byte, count, base uint64) {
-	t.Helper()
+// a fresh source node id and message counter, and returns the distinct
+// Sigma2s that came back.
+//
+// At most replayWindow of them are unanswered at a time. Every repeat is
+// acknowledged as its handler ends, and its session goes with it; a burst of
+// as many as the controller holds sessions for
+// (client/exchange/manager.go maxInboundUnsecuredSessions, 256) would have
+// all of them open at once where the handlers are scheduled behind the
+// reads, as on one processor, and the last would close the oldest session,
+// whatever the responder does with the repeats.
+func replay(ctx context.Context, conn *net.UDPConn, to *net.UDPAddr, sigma1 []byte, count, base uint64) (sigma2s map[datatype.MessageCounter]bool, err error) {
 	hdr, hl, err := message.UnmarshalHeader(sigma1)
 	if err != nil {
-		t.Fatal(err)
+		return nil, err
 	}
-	for i := range count {
-		h := hdr
-		h.SourceNodeID = base + i
-		h.MessageCounter = datatype.MessageCounter(base + i) //nolint:gosec // a test counter
-		if _, err := conn.WriteToUDP(append(headerBytes(h), sigma1[hl:]...), to); err != nil {
-			t.Fatal(err)
+	const replayWindow = 32
+	sigma2s = map[datatype.MessageCounter]bool{}
+	waiting := map[datatype.MessageCounter][]byte{}
+	buf := make([]byte, 2048)
+	for next := uint64(0); next < count || len(waiting) > 0; {
+		for ; next < count && len(waiting) < replayWindow; next++ {
+			h := hdr
+			h.SourceNodeID = base + next
+			h.MessageCounter = datatype.MessageCounter(base + next) //nolint:gosec // a test counter
+			d := append(headerBytes(h), sigma1[hl:]...)
+			waiting[h.MessageCounter] = d
+			if _, err := conn.WriteToUDP(d, to); err != nil {
+				return nil, err
+			}
+		}
+		_ = conn.SetReadDeadline(time.Now().Add(time.Second))
+		n, _, err := conn.ReadFromUDP(buf)
+		if errors.Is(err, os.ErrDeadlineExceeded) && ctx.Err() == nil {
+			// The socket lost a repeat or its acknowledgement: again.
+			for _, d := range waiting {
+				if _, err := conn.WriteToUDP(d, to); err != nil {
+					return nil, err
+				}
+			}
+			continue
+		}
+		if err != nil {
+			return nil, errors.Join(err, ctx.Err())
+		}
+		h, hl, err := message.UnmarshalHeader(buf[:n])
+		if err != nil {
+			return nil, err
+		}
+		proto, _, err := message.UnmarshalProtocolHeader(buf[hl:n])
+		if err != nil {
+			return nil, err
+		}
+		if proto.HasAck {
+			delete(waiting, proto.AckCounter)
+		}
+		if mrp.SCOpcode(proto.Opcode) == mrp.SCOpcodeSigma2 {
+			sigma2s[h.MessageCounter] = true
 		}
 	}
+	return sigma2s, nil
 }
 
-// sigma2Answers counts the distinct Sigma2 messages conn receives until
-// want arrived or none came for quiet.
-func sigma2Answers(conn *net.UDPConn, want int, quiet time.Duration) int {
-	seen := map[uint32]bool{}
+// lateSigma2s adds to seen the distinct Sigma2 messages conn receives until
+// none came for quiet.
+func lateSigma2s(conn *net.UDPConn, seen map[datatype.MessageCounter]bool, quiet time.Duration) {
 	buf := make([]byte, 2048)
-	for len(seen) < want {
+	for {
 		_ = conn.SetReadDeadline(time.Now().Add(quiet))
 		n, _, err := conn.ReadFromUDP(buf)
 		if err != nil {
-			break
+			return
 		}
 		if op, _, ok := unsecuredMessage(buf[:n]); ok && op == mrp.SCOpcodeSigma2 {
 			h, _, _ := message.UnmarshalHeader(buf[:n])
-			seen[uint32(h.MessageCounter)] = true
+			seen[h.MessageCounter] = true
 		}
 	}
-	return len(seen)
 }
 
 // TestCASEServerAnswersASigma1Once: the responder runs one handshake per
@@ -98,29 +141,22 @@ func TestCASEServerAnswersASigma1Once(t *testing.T) {
 	}
 	defer conn.Close()
 	const repeats = 300
-	replay(t, conn, r.serverAddr, sigma1, repeats, 0x1000)
-	if got := sigma2Answers(conn, repeats, 2*time.Second); got != 1 {
-		t.Fatalf("one Sigma1 sent under %d source node ids was answered with %d Sigma2s; want 1", repeats, got)
+	answers, err := replay(t.Context(), conn, r.serverAddr, sigma1, repeats, 0x1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lateSigma2s(conn, answers, 2*time.Second)
+	if len(answers) != 1 {
+		t.Fatalf("one Sigma1 sent under %d source node ids was answered with %d Sigma2s; want 1", repeats, len(answers))
 	}
 }
 
 // TestCASEServerCompletesAHandshakeWhileASigma1IsRepeated: a node's CASE
-// to the controller completes while one Sigma1 is sent again under 256
-// fresh source node ids between the node's Sigma2 and its Sigma3 — the
-// repeats hold no session that could take the node's place in the table.
-//
-// The relay between node and controller drops the controller's MRP
-// retransmissions that queue up while it holds the node's Sigma3, and passes
-// any other: a datagram the loopback loses under load is made up for as on a
-// network. While it holds the Sigma3, the controller retransmits Sigma2, and
-// its global unsecured message counter moves on by the acknowledgements of
-// the repeats. The held retransmissions leave in one burst just ahead of
-// the controller's answers to Sigma3; the node handles unsecured
-// datagrams on concurrent goroutines (no order key for session 0,
-// message.SessionOrderKey), so a retransmission handled after an answer
-// lies more than 32 counters behind it, and the rollover window of the
-// unsecured session (transport/mrp Window) takes it for a restarted
-// counter and delivers it as a new Sigma2.
+// to the controller completes while one Sigma1 is sent again under fresh
+// source node ids between the node's Sigma2 and its Sigma3, as many as the
+// controller holds sessions for — the repeats keep no session that could take
+// the node's place in the table. The relay between node and controller holds
+// the node's first Sigma3 until every repeat was answered.
 func TestCASEServerCompletesAHandshakeWhileASigma1IsRepeated(t *testing.T) {
 	t.Parallel()
 	r := newResponderRig(t)
@@ -134,36 +170,22 @@ func TestCASEServerCompletesAHandshakeWhileASigma1IsRepeated(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer relay.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	relayed := make(chan error, 1) // what replay returned
+	done := make(chan struct{})
+	defer func() { _ = relay.Close(); <-done }()
 	go func() {
+		defer close(done)
 		var node *net.UDPAddr
-		repeated, draining := false, false
-		type sent struct {
-			fromServer bool
-			counter    datatype.MessageCounter
-		}
-		passed := map[sent]bool{}
+		repeated := false
 		buf := make([]byte, 4096)
 		for {
 			n, from, err := relay.ReadFromUDP(buf)
-			if draining && errors.Is(err, os.ErrDeadlineExceeded) {
-				draining = false // what queued up during the hold is read
-				_ = relay.SetReadDeadline(time.Time{})
-				continue
-			}
 			if err != nil {
 				return
 			}
-			d := append([]byte(nil), buf[:n]...)
-			h, _, err := message.UnmarshalHeader(d)
-			if err != nil {
-				continue
-			}
-			key := sent{fromServer: from.Port == r.serverAddr.Port, counter: h.MessageCounter}
-			if draining && key.fromServer && passed[key] {
-				continue
-			}
-			passed[key] = true
+			d := buf[:n]
 			if from.Port == r.serverAddr.Port {
 				if node != nil {
 					_, _ = relay.WriteToUDP(d, node)
@@ -173,17 +195,22 @@ func TestCASEServerCompletesAHandshakeWhileASigma1IsRepeated(t *testing.T) {
 			node = from
 			if op, _, ok := unsecuredMessage(d); ok && op == mrp.SCOpcodeSigma3 && !repeated {
 				repeated = true
-				replay(t, conn, r.serverAddr, captured, 256, 0x9000)
-				sigma2Answers(conn, 256, time.Second)
-				draining = true
-				_ = relay.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
+				_, err := replay(ctx, conn, r.serverAddr, captured, 256, 0x9000)
+				relayed <- err
 			}
 			_, _ = relay.WriteToUDP(d, r.serverAddr)
 		}
 	}()
-	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
-	defer cancel()
-	if _, _, err := handshake.CASE(ctx, r.nodeMgr, route.FromUDPAddr(relay.LocalAddr().(*net.UDPAddr)), r.nodeFabric, controllerNodeID, handshake.CASEOptions{}); err != nil {
+	_, _, err = handshake.CASE(ctx, r.nodeMgr, route.FromUDPAddr(relay.LocalAddr().(*net.UDPAddr)), r.nodeFabric, controllerNodeID, handshake.CASEOptions{})
+	select {
+	case rerr := <-relayed:
+		if rerr != nil {
+			t.Fatalf("the repeats were not all answered: %v", rerr)
+		}
+	default:
+		t.Error("no Sigma3 reached the relay: nothing was repeated")
+	}
+	if err != nil {
 		t.Fatalf("the node's CASE to the controller failed while a Sigma1 was repeated: %v", err)
 	}
 }

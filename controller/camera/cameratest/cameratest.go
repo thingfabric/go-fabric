@@ -183,7 +183,7 @@ type Port struct {
 	mu      sync.Mutex
 	offers  []wpdef.OfferArgs
 	ends    map[uint16]wpdef.WebRTCEndReasonEnum
-	cands   map[uint16][]wpdef.ICECandidateStruct
+	cands   map[uint16][][]wpdef.ICECandidateStruct
 	answers map[uint16]string
 	nextID  uint16
 	refuse  map[Op]error
@@ -200,7 +200,7 @@ type Port struct {
 // NewPort returns an empty port.
 func NewPort() *Port {
 	return &Port{
-		nextID: 10, ends: map[uint16]wpdef.WebRTCEndReasonEnum{}, cands: map[uint16][]wpdef.ICECandidateStruct{},
+		nextID: 10, ends: map[uint16]wpdef.WebRTCEndReasonEnum{}, cands: map[uint16][][]wpdef.ICECandidateStruct{},
 		answers: map[uint16]string{}, refuse: map[Op]error{}, afterErrs: map[uint16]error{},
 	}
 }
@@ -302,6 +302,14 @@ func (p *Port) Ended(sessionID uint16) (reason wpdef.WebRTCEndReasonEnum, ended 
 
 // Candidates are the ICE candidates the host provided for the session.
 func (p *Port) Candidates(sessionID uint16) []wpdef.ICECandidateStruct {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return slices.Concat(p.cands[sessionID]...)
+}
+
+// CandidateCommands are the ProvideICECandidates the host sent for the
+// session, each with its candidates, in order.
+func (p *Port) CandidateCommands(sessionID uint16) [][]wpdef.ICECandidateStruct {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return slices.Clone(p.cands[sessionID])
@@ -411,7 +419,7 @@ func (p *Port) ProvideIceCandidates(_ context.Context, id uint16, c []wpdef.ICEC
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.cands[id] = append(p.cands[id], c...)
+	p.cands[id] = append(p.cands[id], c)
 	return nil
 }
 

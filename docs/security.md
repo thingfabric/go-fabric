@@ -95,8 +95,9 @@ empties every `matter_*` table — the node's endpoint records among them,
 when the node keeps them in the same file — and then rewrites the SQLite file
 (`VACUUM`) and empties its write-ahead log (`wal_checkpoint(TRUNCATE)`):
 afterwards none of the erased bytes — nor those of rows deleted before the
-reset — are in the database file, its `-wal` or its `-shm`, measured in both
-the rollback-journal and the WAL mode. When that scrub cannot finish —
+reset — are in the database file, its `-wal` or its `-shm`, measured in the
+WAL mode, which a node's and a controller's store are in, and in the
+rollback-journal mode a host's own handle may have. When that scrub cannot finish —
 another connection's reader holds the `-wal`, a full disk fails the
 `VACUUM` — the reset still completes (the rows are gone; a node pins its
 fresh UniqueID) and its error wraps `store.ErrScrubIncomplete`: the erased
@@ -108,6 +109,13 @@ commissioned network goes with a node's reset when the driver can remove it
 Copies the module does not see — the
 flash controller's wear-levelled blocks, file-system snapshots, the free
 blocks of a deleted journal, backups — are outside what it can promise.
+The copies `store/backup` keeps in a data directory (a backup's snapshot, the
+stores a restore replaced, a store from before a migration) hold the keys as the
+store does: its folders are their owner's alone, and `Directory.Forget` removes a
+store's copies with a reset, and `Begin` those of a store whose reset was cut short.
+Of a store that is sealed, or whose root key `controller.Config.CAKey` keeps, the copies in
+clear are removed by `Directory.Opened` or the next `Begin`, by name and without overwriting
+their blocks; with them goes the way back to a release without the sealing.
 A snapshot the module writes (`store.Snapshot`, `Node.SnapshotStore`) is
 the database rebuilt without its free pages: it holds no erased byte at
 the moment it is taken, and it is a copy like any other from then on — a
@@ -148,11 +156,12 @@ the way in it seals every clear row and writes the canary in one
 transaction, then scrubs the file as the factory reset does — also when no
 row was in clear, because a fabric removed or a node forgotten before the
 sealing left its keys in the free pages — so the clear
-values of an existing database do not stay behind — measured in WAL mode,
+values of an existing database do not stay behind — measured in WAL mode
+(`node.StorePath`, `controller.OpenDB`),
 in the rollback journal's `DELETE` (SQLite's default), `TRUNCATE` and
 `PERSIST` modes and under `locking_mode=EXCLUSIVE` (the scrub truncates a
-kept `-journal`). Copies taken before the upgrade — backups, snapshots, the
-blocks of a truncated `-wal` or `-journal` — keep the clear values, as for
+kept `-journal`). Copies taken before the upgrade — backups, snapshots outside
+what `store/backup` keeps, the blocks of a truncated `-wal` or `-journal` — keep the clear values, as for
 the factory reset above. When the scrub cannot finish — a full disk, a
 reader holding the `-wal` — `NewSealed` still returns the sealed store: the
 scrub stays owed (`Store.ScrubOwed`), the node logs one warning, and every
@@ -192,9 +201,11 @@ key fails `store.NewSealed`, and with it `New`, with `store.ErrUnseal`
 before anything is written: `NewSealed` opens the canary first — on a
 database the first `NewSealed` has not marked yet, one sealed value the
 database already holds. Provisioning the key is the host's; to rotate it,
-the host calls `node.Reseal(ctx, db, old, new)` for a node store (it is
-`store.Reseal`; a controller uses `controller.Reseal`, below) while no store
-is open on the file: one transaction opens every sealed value and the canary under
+the host calls `node.Reseal(ctx, db, old, new)` for a node store (it
+applies the schemas and runs `store.Reseal`; a controller uses `controller.Reseal`, below)
+while no store is open on the file. The database may be one an earlier release
+wrote, so a host can rotate the key in the same start as an update;
+`store.Reseal` alone needs the schema applied. What `node.Reseal` does: one transaction opens every sealed value and the canary under
 the old sealer and seals them under the new one, the canary last, then the
 file is scrubbed of the values under the old key (a scrub that does not
 finish is `store.ErrScrubIncomplete` — `node.ErrScrubIncomplete` through
@@ -214,7 +225,15 @@ uncommissioned.
 registry on the same file: a controller's database rotates with
 `controller.Reseal(ctx, db, old, new)`, which reseals both stores in one
 transaction and scrubs once, and a registry kept alone with
-`sqlstore.Reseal`.
+`sqlstore.Reseal`. `controller.Reseal` first brings the database to the
+schemas of the release that runs it, as `New` does, so a host can rotate the
+key in the same start as an update; `store.Reseal` and `sqlstore.Reseal` need
+the schema applied. A Reseal refused for a wrong key leaves the database at the
+new schemas with every value as it was; a database that holds no store
+(`store.ErrNoStore`) or that a newer release wrote (`store.ErrSchemaNewer`) is
+left untouched. A secret in clear is refused with `ErrUnseal`: an update leaves
+none in a sealed database, so the database was never sealed or its first
+sealing did not finish, and `New` with the old key as `Sealer` seals it.
 
 The controller takes the same sealer as `controller.Config.Sealer` (opt-in,
 off by default), and its facade carries its own route:

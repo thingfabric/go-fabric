@@ -763,23 +763,7 @@ const undoTimeout = 5 * time.Second
 // openState migrates cfg.DB, opens the controller's stores and loads the
 // kept diagnostic reports.
 func (c *Controller) openState(ctx context.Context, cfg Config, log *slog.Logger) (err error) {
-	// Both schemas or neither: each refusal comes before the first write of
-	// either, so a database New refuses is left for the release that reads it.
-	// store.Apply makes its own first.
-	if err := sqlstore.CheckSchema(ctx, cfg.DB); err != nil {
-		return err
-	}
-	if cfg.DBMustExist {
-		if found, err := store.Inspect(ctx, cfg.DB); err != nil {
-			return fmt.Errorf("controller: %w", err)
-		} else if !found.Initialized {
-			return fmt.Errorf("controller: %w: %q", store.ErrNoStore, found.Path)
-		}
-	}
-	if err := store.Apply(ctx, cfg.DB, log); err != nil {
-		return err
-	}
-	if err := sqlstore.Apply(ctx, cfg.DB, log); err != nil {
+	if err := applySchemas(ctx, cfg.DB, cfg.DBMustExist, log); err != nil {
 		return err
 	}
 	if c.st, c.nodeStore, err = openStores(ctx, cfg, log); err != nil {
@@ -787,6 +771,28 @@ func (c *Controller) openState(ctx context.Context, cfg Config, log *slog.Logger
 	}
 	c.reports = newReportKeeper(c.st, log)
 	return c.reports.Load(ctx)
+}
+
+// applySchemas brings db to the schemas this release writes: store's and the
+// node registry's. Both or neither: each refusal comes before the first write
+// of either, so a database it refuses is left for the release that reads it.
+// store.Apply makes its own first. With mustExist a database that holds no
+// store is [store.ErrNoStore].
+func applySchemas(ctx context.Context, db *sql.DB, mustExist bool, log *slog.Logger) error {
+	if err := sqlstore.CheckSchema(ctx, db); err != nil {
+		return err
+	}
+	if mustExist {
+		if found, err := store.Inspect(ctx, db); err != nil {
+			return fmt.Errorf("controller: %w", err)
+		} else if !found.Initialized {
+			return fmt.Errorf("controller: %w: %q", store.ErrNoStore, found.Path)
+		}
+	}
+	if err := store.Apply(ctx, db, log); err != nil {
+		return err
+	}
+	return sqlstore.Apply(ctx, db, log)
 }
 
 // openFabric loads the controller's own fabric, its operational key rotated,

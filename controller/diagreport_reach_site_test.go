@@ -173,7 +173,7 @@ func siteControllerClosable(t *testing.T) (*fabrictest.Site, *controller.Control
 }
 
 // TestControllerReachabilityForgetsDecommissioned: a decommissioned
-// node's record goes with it.
+// node's record goes with it, and nothing of the node stays in the recorder.
 func TestControllerReachabilityForgetsDecommissioned(t *testing.T) {
 	t.Parallel()
 	site, _, c, n := sitePair(t, fabrictest.Topology{}, nil)
@@ -191,5 +191,8 @@ func TestControllerReachabilityForgetsDecommissioned(t *testing.T) {
 	}
 	if err := site.Eventually(ctx, "the record to go", func() bool { return !controller.ReachRecorded(c, uint64(a.NodeID)) }); err != nil {
 		t.Fatal(err)
+	}
+	if n := controller.ReachRemembered(c); n != 0 {
+		t.Errorf("the recorder holds %d entries after its only node was removed", n)
 	}
 }

@@ -507,6 +507,7 @@ func mountScenes(ep *Endpoint, inner []contract.ClusterServer) []contract.Cluste
 			ok, err := gm.HasKeyMapping(ctx, fabric, groupID)
 			return err == nil && ok
 		},
+		Gate: ep.deviceGate(),
 		// A store error while listing the fabrics is not a node without
 		// fabrics: ListFabrics hands it on, and FabricSceneInfo answers
 		// FAILURE.

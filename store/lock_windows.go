@@ -38,3 +38,6 @@ func lockFD(f *os.File) (held bool, err error) {
 	}
 	return false, e
 }
+
+// unlockFD leaves the release to the close of f, which is the handle's alone.
+func unlockFD(*os.File) {}

@@ -124,13 +124,20 @@ type Node struct {
 	// clears the latch ([Node.observeCheckInMissed]).
 	sessionsAdded atomic.Uint64
 	seeded        bool
-	// labelReconciled is NetworkClient's fabricLabelReconciled latch
-	// (NetworkClient.ts:428-433): set by the first SubscriptionAlive after
-	// Start, cleared by Stop.
-	labelReconciled bool
-	stopObserve     func()
-	warned          map[[2]uint64]bool
-	warnedFull      bool // warned reached maxUnknownWarned, and that was logged
+	// labelTried is the fabric label the peer was brought to, or its one
+	// try at a SubscriptionAlive was for; nil before the first after Start
+	// and after a [Registry.SetFabricLabel] that did not reach the node.
+	// NetworkClient's fabricLabelReconciled latch (NetworkClient.ts:428-433
+	// at 2fc8945be) with the label it was set for (label.go).
+	labelTried *string
+	// labelSent is the last UpdateFabricLabel made for the peer, nil before
+	// the first: until a report follows it, the image shows an older label.
+	labelSent *labelUpdate
+	// labelTurn holds the one place of an update of the peer's label.
+	labelTurn   chan struct{}
+	stopObserve func()
+	warned      map[[2]uint64]bool
+	warnedFull  bool // warned reached maxUnknownWarned, and that was logged
 	// requests sends the node's subscriptions and its RemoveFabric.
 	requests requests
 	// icd is the ICD client a [Registry] gives its nodes, nil otherwise;
@@ -169,7 +176,7 @@ func newNode(ctx context.Context, cfg nodeSpec) (*Node, error) {
 
 // unloadedNode is the node cfg describes, its store not read yet.
 func unloadedNode(ctx context.Context, cfg nodeSpec) *Node {
-	n := &Node{requests: peerRequests{}, base: context.WithoutCancel(ctx), cfg: cfg, log: cfg.Logger, clock: cfg.Clock, rand: cfg.Rand, store: cfg.Store, connState: Disconnected, warned: map[[2]uint64]bool{}, owner: cfg.owner, all: &noRegistry}
+	n := &Node{requests: peerRequests{}, base: context.WithoutCancel(ctx), cfg: cfg, log: cfg.Logger, clock: cfg.Clock, rand: cfg.Rand, store: cfg.Store, connState: Disconnected, warned: map[[2]uint64]bool{}, owner: cfg.owner, all: &noRegistry, labelTurn: make(chan struct{}, 1)}
 	if cfg.owner != nil {
 		n.all = &cfg.owner.on
 	}
@@ -643,7 +650,7 @@ func (n *Node) start(ctx context.Context) (started bool, err error) {
 func (n *Node) Stop(ctx context.Context) error {
 	n.mu.Lock()
 	n.started = false
-	n.labelReconciled = false
+	n.labelTried = nil
 	sub, stop := n.takeDefaultSubLocked(ctx), n.stopObserve
 	n.stopObserve = nil
 	if !n.frozen {

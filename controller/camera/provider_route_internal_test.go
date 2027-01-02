@@ -48,11 +48,11 @@ func TestProviderTypedCommands(t *testing.T) {
 	sent.attach(f.svc)
 	p := &Provider{s: f.svc, node: cmdErrNode(t), t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}
 
-	resp, notices, err := p.ProvideOffer(t.Context(), rawOffer(spec.NullOf[uint16](), psOffer, 1))
+	resp, notices, err := p.ProvideOffer(t.Context(), rawOffer(spec.NullOf[uint16](), psOffer, 1), OfferOptions{})
 	if err != nil || resp.WebRtcSessionId != 9 || len(notices) != 0 {
 		t.Errorf("ProvideOffer = %+v, %q, %v; want session 9, no notices", resp, notices, err)
 	}
-	solicited, err := p.SolicitOffer(t.Context(), wpdef.SolicitOfferRequest{StreamUsage: 3, VideoStreams: &[]uint16{1}})
+	solicited, err := p.SolicitOffer(t.Context(), wpdef.SolicitOfferRequest{StreamUsage: 3, VideoStreams: &[]uint16{1}}, OfferOptions{})
 	if err != nil || solicited.WebRtcSessionId != 9 {
 		t.Errorf("SolicitOffer = %+v, %v; want session 9", solicited, err)
 	}
@@ -82,10 +82,10 @@ func TestProviderTypedCommands(t *testing.T) {
 	}
 	offer := rawOffer(spec.NullOf[uint16](), psOffer, 1)
 	offer.VideoStreams = &[]uint16{}
-	if _, _, err := p.ProvideOffer(t.Context(), offer); !errors.Is(err, ErrInvalidArgument) {
+	if _, _, err := p.ProvideOffer(t.Context(), offer, OfferOptions{}); !errors.Is(err, ErrInvalidArgument) {
 		t.Errorf("ProvideOffer with no video stream in its list = %v, want ErrInvalidArgument", err)
 	}
-	if _, err := p.SolicitOffer(t.Context(), wpdef.SolicitOfferRequest{StreamUsage: 3, VideoStreams: &[]uint16{}}); !errors.Is(err, ErrInvalidArgument) {
+	if _, err := p.SolicitOffer(t.Context(), wpdef.SolicitOfferRequest{StreamUsage: 3, VideoStreams: &[]uint16{}}, OfferOptions{}); !errors.Is(err, ErrInvalidArgument) {
 		t.Errorf("SolicitOffer with no video stream in its list = %v, want ErrInvalidArgument", err)
 	}
 	if len(sent.commands) != 2 || len(f.callsNow()) != before {
@@ -94,7 +94,7 @@ func TestProviderTypedCommands(t *testing.T) {
 
 	// A re-offer that states a field past its gate hands the notice back.
 	re := rawOffer(spec.ValueOf[uint16](9), psOffer, 1)
-	if _, notices, _ := p.ProvideOffer(t.Context(), re); len(notices) != 1 || !strings.Contains(notices[0], "ProvideOffer for node 0x0000000000000005 endpoint 1 has streamUsage, videoStreams") {
+	if _, notices, _ := p.ProvideOffer(t.Context(), re, OfferOptions{}); len(notices) != 1 || !strings.Contains(notices[0], "ProvideOffer for node 0x0000000000000005 endpoint 1 has streamUsage, videoStreams") {
 		t.Errorf("re-offer notices = %q", notices)
 	}
 }
@@ -107,7 +107,7 @@ func TestSessionChecksItsSignalling(t *testing.T) {
 	f := newPSFixture()
 	var sent rawSends
 	sent.attach(f.svc)
-	s := &Session{Node: cmdErrNode(t), ID: 4, svc: f.svc, t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}
+	s := &Session{Node: cmdErrNode(t), ID: 4, life: &lifecycle{}, svc: f.svc, t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}
 	if err := s.ProvideICECandidates(t.Context(), []wpdef.ICECandidateStruct{{Candidate: "c", SdpMid: spec.ValueOf("")}}); !errors.Is(err, ErrInvalidArgument) || !strings.Contains(err.Error(), "iceCandidates[0].sdpMid") {
 		t.Errorf("ProvideICECandidates with an empty sdpMid = %v, want the sdpMid refused", err)
 	}

@@ -96,7 +96,7 @@ func (c *Interaction) Read(ctx context.Context, r ReadRequest) (rep *Report, err
 	if err != nil {
 		return nil, err
 	}
-	if err := m.send(ctx, im.OpcodeReadRequest, req, 0); err != nil {
+	if err := m.send(ctx, im.OpcodeReadRequest, req); err != nil {
 		return nil, err
 	}
 	a := newAssembler(m.x.Session(), c.PeerVersion(), c.log)

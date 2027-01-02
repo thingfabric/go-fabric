@@ -347,7 +347,7 @@ func endWrite(ctx context.Context, m *messenger, chunk im.WriteRequest, how im.R
 	chunk.Writes = nil
 	payload, err := encodeWrite(chunk, m.x.InteractionModelRevision(), how)
 	if err == nil {
-		if err = m.send(ctx, im.OpcodeWriteRequest, payload, 0); err == nil {
+		if err = m.send(ctx, im.OpcodeWriteRequest, payload); err == nil {
 			_, err = m.next(ctx, im.OpcodeWriteResponse, 0)
 		}
 	}

@@ -8,11 +8,13 @@ import (
 	"errors"
 	"fmt"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
@@ -164,6 +166,34 @@ func TestServiceOnTheFabric(t *testing.T) {
 	})
 	if len(port.Candidates(first.ID)) != 1 {
 		t.Fatal("the host's candidates did not reach the camera")
+	}
+
+	// Candidates above one Matter message over UDP: the raw command carries them
+	// in one, over TCP, and is refused here, unsent, once they exceed that too;
+	// by the session's id they go out in several commands, whatever their number.
+	many := make([]wpdef.ICECandidateStruct, 400)
+	for i := range many {
+		many[i] = wpdef.ICECandidateStruct{Candidate: fmt.Sprintf("candidate:%-140d", i), SdpMid: spec.ValueOf("0"), SdpmLineIndex: spec.ValueOf[uint16](0)}
+	}
+	run(func(ctx context.Context) error {
+		p, err := svc.Provider(n, ep)
+		if err != nil {
+			return err
+		}
+		if err := p.ProvideICECandidates(ctx, wpdef.ProvideIceCandidatesRequest{WebRtcSessionId: first.ID, IceCandidates: many[:12]}); err != nil {
+			return err
+		}
+		if err := p.ProvideICECandidates(ctx, wpdef.ProvideIceCandidatesRequest{WebRtcSessionId: first.ID, IceCandidates: many}); !errors.Is(err, exchange.ErrMessageTooLarge) {
+			return fmt.Errorf("400 candidates in one command: %w; want ErrMessageTooLarge", err)
+		}
+		if got := port.CandidateCommands(first.ID); len(got) != 2 || len(got[1]) != 12 {
+			return fmt.Errorf("the raw commands: %d at the camera, want the second with 12 candidates", len(got))
+		}
+		return svc.ProvideICECandidates(ctx, n, ep, first.ID, many)
+	})
+	split := port.CandidateCommands(first.ID)[2:]
+	if got := slices.Concat(split...); len(split) < 2 || !slices.Equal(got, many) {
+		t.Fatalf("by id: %d commands with %d candidates, want several with each once, in order", len(split), len(got))
 	}
 
 	// A second start reuses the first's video stream.

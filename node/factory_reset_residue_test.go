@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
@@ -25,7 +26,10 @@ import (
 // on the file).
 func TestFactoryResetLeavesNoEndpointRecordResidue(t *testing.T) {
 	t.Parallel()
-	const marker = "RESET-ENDPOINT-RESIDUE-MARKER-3b7d0c41"
+	const (
+		marker = "RESET-ENDPOINT-RESIDUE-MARKER-3b7d0c41"
+		secret = "RESET-SECRET-RESIDUE-MARKER-9e02f6d7"
+	)
 	for _, state := range []struct {
 		name    string
 		stopped bool
@@ -51,6 +55,9 @@ func TestFactoryResetLeavesNoEndpointRecordResidue(t *testing.T) {
 				if err := n.Aggregator().Add(ctx, newPlug(t, marker)); err != nil {
 					t.Fatal(err)
 				}
+				if err := n.Store().SetSetting(ctx, store.SecretSetting("host.secret"), secret); err != nil {
+					t.Fatal(err)
+				}
 				resetLifecycle(t, n, state.stopped)
 				if hits := dirFilesHolding(t, dir, marker); len(hits) == 0 {
 					t.Fatal("the endpoint record's key is in no file before the reset: the test cannot see a residue")
@@ -61,8 +68,54 @@ func TestFactoryResetLeavesNoEndpointRecordResidue(t *testing.T) {
 				if hits := dirFilesHolding(t, dir, marker); len(hits) > 0 {
 					t.Errorf("after FactoryReset the endpoint record's bytes are still in %v", hits)
 				}
+				if hits := dirFilesHolding(t, dir, secret); len(hits) > 0 {
+					t.Errorf("after FactoryReset the secret is still in %v", hits)
+				}
 			})
 		}
+	}
+}
+
+// A Sealer a host adds to a [node.StorePath] leaves none of the values the file held
+// in clear, in the file as in its -wal, while the node runs and after its stop.
+func TestASealerLeavesNoClearSecretInAStorePath(t *testing.T) {
+	t.Parallel()
+	const secret = "SEAL-RESIDUE-MARKER-51c7a3be"
+	ctx, dir := t.Context(), t.TempDir()
+	cfg := minimalConfig(nil)
+	start := func(sealer node.Sealer) *node.Node {
+		t.Helper()
+		cfg.Store = node.StorePath{Path: filepath.Join(dir, "node.db"), Sealer: sealer}
+		n, err := node.New(ctx, cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = n.Stop(context.Background()) })
+		return n
+	}
+	n := start(nil)
+	if err := n.Store().SetSetting(ctx, store.SecretSetting("netcomm.wifi.networks"), secret); err != nil {
+		t.Fatal(err)
+	}
+	if err := n.Stop(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if len(dirFilesHolding(t, dir, secret)) == 0 {
+		t.Fatal("the clear secret is in no file before the sealing: the test cannot see a residue")
+	}
+	sealer, err := store.NewAESGCMSealer(bytes.Repeat([]byte{7}, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	n = start(sealer)
+	if hits := dirFilesHolding(t, dir, secret); len(hits) > 0 {
+		t.Errorf("the clear secret is in %v while the node runs", hits)
+	}
+	if err := n.Stop(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if hits := dirFilesHolding(t, dir, secret); len(hits) > 0 {
+		t.Errorf("the clear secret is in %v after the stop", hits)
 	}
 }
 
@@ -77,9 +130,7 @@ func dirFilesHolding(t *testing.T, dir, needle string) []string {
 	for _, e := range entries {
 		b, err := os.ReadFile(filepath.Join(dir, e.Name())) //nolint:gosec // the test's own temp directory
 		if errors.Is(err, fs.ErrNotExist) {
-			// A running node writes in the background (the startup
-			// keeper's last-known-good time), so SQLite's rollback
-			// journal can vanish between ReadDir and ReadFile; a file
+			// The pid file goes when a stop closes the store; a file
 			// that no longer exists holds no residue.
 			continue
 		}
