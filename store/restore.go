@@ -120,6 +120,11 @@ func restore(ctx context.Context, snapshot, path string, steps restoreSteps) err
 		return err
 	}
 	defer release()
+	return restoreHeld(ctx, snapshot, key, steps)
+}
+
+// restoreHeld is [Restore] of the file key, whose instance lock the caller holds.
+func restoreHeld(ctx context.Context, snapshot, key string, steps restoreSteps) error {
 	if err := refuseSnapshotOf(snapshot, key); err != nil {
 		return err
 	}
@@ -211,24 +216,31 @@ func checkSound(ctx context.Context, name string) error {
 	}
 	db := sql.OpenDB(conn)
 	defer func() { _ = db.Close() }()
-	var tables int
-	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table'`).Scan(&tables); err != nil {
+	tables, verdict, err := integrity(ctx, db)
+	switch {
+	case err != nil:
 		return unsound(ctx, err)
-	}
-	if tables == 0 {
+	case tables == 0:
 		return fmt.Errorf("%w: it is empty", ErrSnapshotUnsound)
-	}
-	var verdict string
-	if err := db.QueryRowContext(ctx, `PRAGMA integrity_check(1)`).Scan(&verdict); err != nil {
-		return unsound(ctx, err)
-	}
-	if verdict != "ok" {
-		return fmt.Errorf("%w: %s", ErrSnapshotUnsound, strings.TrimSpace(verdict))
+	case verdict != "ok":
+		return fmt.Errorf("%w: %s", ErrSnapshotUnsound, verdict)
 	}
 	if err := checkSchemaStamp(ctx, db); err != nil {
 		return err
 	}
 	return refuseBegunReset(ctx, db)
+}
+
+// integrity is the number of db's tables and SQLite's verdict on it, "ok" for a
+// whole one.
+func integrity(ctx context.Context, db *sql.DB) (tables int, verdict string, err error) {
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table'`).Scan(&tables); err != nil {
+		return 0, "", err
+	}
+	if err := db.QueryRowContext(ctx, `PRAGMA integrity_check(1)`).Scan(&verdict); err != nil {
+		return 0, "", err
+	}
+	return tables, strings.TrimSpace(verdict), nil
 }
 
 // refuseBegunReset refuses a snapshot marked with [SettingFactoryResetPending].

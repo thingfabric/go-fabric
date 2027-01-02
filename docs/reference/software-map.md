@@ -112,7 +112,7 @@ flowchart TD
   L5["endpoints (6)"]
   L4["servers (37)"]
   L3["model-and-protocol (176)"]
-  L2["security-and-storage (24)"]
+  L2["security-and-storage (25)"]
   L1["transport (10)"]
   L0["foundation (42)"]
   L8 -->|7| L7
@@ -133,7 +133,7 @@ flowchart TD
   L6 -->|6| L5
   L6 -->|12| L4
   L6 -->|291| L3
-  L6 -->|42| L2
+  L6 -->|43| L2
   L6 -->|24| L1
   L6 -->|101| L0
   L5 -->|33| L4
@@ -148,7 +148,7 @@ flowchart TD
   L3 -->|13| L1
   L3 -->|640| L0
   L2 -->|5| L1
-  L2 -->|41| L0
+  L2 -->|42| L0
   L1 -->|22| L0
 ```
 
@@ -522,7 +522,7 @@ flowchart TD
 
 ### security-and-storage
 
-24 packages.
+25 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -549,6 +549,7 @@ flowchart TD
 | `secure/sigma` | Package sigma implements Matter CASE (Certificate-Authenticated Session Establishment) per Matter Core Specification §4.14.2. |
 | `secure/spake2` | Package spake2 implements SPAKE2+ over P-256 per Matter Core Specification §3.10 (which itself profiles RFC 9383). |
 | `store` | Package store persists the Matter bridge's operational state: fabrics, node identities (NOC chain + private key + IPK), group keys, and access-control lists. |
+| `store/backup` | Package backup keeps the stores of one data directory restorable from an archive that a file-level tool made of it, whatever the daemon was doing: serving, with a hook before and after the copy; stopped; after a start that failed; after a kill. |
 | `store/memstore` | Package memstore is the in-memory implementation of the persistence port \[store.Port\]: the second implementation beside SQLite's \[store.Store\], held to the same contract by store/storetest. |
 
 ### transport

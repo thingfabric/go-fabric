@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 The go-fabric Authors.
+
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+
+	"modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
+
+	"thingfabric.dev/go-fabric/internal/storeseam"
+)
+
+// The steps of store/backup that are not an operation for a host: they stand
+// between a lock and its release.
+func init() {
+	storeseam.Hold = hold
+	storeseam.CheckSnapshot = checkSound
+	storeseam.CheckStore = checkStore
+	storeseam.Schemas = append(storeseam.Schemas, storeseam.Schema{Name: "store", State: schemaState})
+}
+
+// hold is [storeseam.Hold].
+func hold(path string) (*storeseam.Held, error) {
+	key, release, err := acquireLockExclusive(path)
+	if err != nil {
+		return nil, err
+	}
+	if err := finishRestore(key, nil); err != nil {
+		release()
+		return nil, fmt.Errorf("store: finish the restore of %q: %w", path, err)
+	}
+	removeLeftovers(key)
+	return &storeseam.Held{
+		Path:    key,
+		Release: release,
+		Restore: func(ctx context.Context, snapshot string, steps func(string) bool) error {
+			return restoreHeld(ctx, snapshot, key, steps)
+		},
+		Open: func() (*sql.DB, error) {
+			conn, err := sqliteConnector(key, nil)
+			if err != nil {
+				return nil, fmt.Errorf("store: open sqlite %q: %w", path, err)
+			}
+			return sql.OpenDB(&lockedConnector{Connector: conn, path: key, release: func() {}}), nil
+		},
+	}, nil
+}
+
+// checkStore is [storeseam.CheckStore].
+func checkStore(ctx context.Context, db *sql.DB) (whole, empty bool, err error) {
+	tables, verdict, err := integrity(ctx, db)
+	var se *sqlite.Error
+	if errors.As(err, &se) {
+		switch se.Code() & 0xff {
+		case sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB:
+			return false, false, nil
+		}
+	}
+	if err != nil {
+		return false, false, err
+	}
+	return verdict == "ok", tables == 0, nil
+}
+
+// schemaState is the [storeseam.Schema] of the matter_* tables.
+func schemaState(ctx context.Context, db *sql.DB) (there bool, version int64, due bool, err error) {
+	tables, err := tableColumns(ctx, db)
+	if err != nil || tables["matter_fabrics"] == nil {
+		return false, 0, false, err
+	}
+	version, err = schemaStamp(ctx, db)
+	return true, version, version < SchemaVersion, err
+}

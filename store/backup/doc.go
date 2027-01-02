@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 The go-fabric Authors.
+
+// Package backup keeps the stores of one data directory restorable from an archive
+// that a file-level tool made of it, whatever the daemon was doing: serving, with a
+// hook before and after the copy; stopped; after a start that failed; after a kill.
+//
+// # The recipe
+//
+// The live files stay in the archive. While a backup runs, a snapshot of every store
+// lies beside them in [Dir] ([Directory.Take], [Directory.Remove]), for a copy of a
+// file that is being written is no store. A directory a daemon has started on holds
+// the file [Marker], which the archive leaves out ([Excludes]). So a start tells a
+// directory that came out of an archive from its own, and [Begin] decides for each
+// store which file it starts from:
+//
+//   - with the marker, the live store; a snapshot beside it is what a backup left,
+//     and serves only where the live store is missing or damaged;
+//   - without it, the snapshot, for the live files beside it are the torn copy; and
+//     without a snapshot the live store, which an archive of a daemon at rest holds
+//     whole, its write-ahead log included.
+//
+// A snapshot is put in place with [store.Restore], never by a rename, so that no
+// number a peer remembers goes back. Plain files that belong to the stores, a host's
+// settings for one, are in the set ([File]): stores and settings are then of one
+// moment.
+//
+// The package knows files, not roles: it stands on package store alone, and serves a
+// node's store and a controller's alike. What a host does with it is in
+// docs/guides/persistence.md.
+//
+// # Copies
+//
+// Three folders hold copies. All of them have the stores' keys in them; the folders
+// are their owner's alone (0700).
+//
+//   - [Dir]: the snapshot of a backup that is under way, or one a restored directory
+//     brought. It goes store by store with [Directory.Opened].
+//   - [SetAside]: the live files the last restore replaced, companions included, in a
+//     folder for each store. The next restore that replaces something replaces it.
+//   - [BeforeMigration]: for each store the copy made before the last migration of its
+//     schema, as <store>/<schema>-v<version>….db. A migration has no way back but this
+//     one.
+//
+// [Directory.Forget] removes a store's files from all of them.
+//
+// # What holds after a cut
+//
+// Wherever the process or the power ends, the directory is one a start decides as if
+// it had not been cut:
+//
+//   - In [Directory.Take]: the snapshot is built in a folder with a name of its own,
+//     its manifest last, and takes the name [Dir] in one rename. Before it there is no
+//     snapshot, or the former; after it the whole one.
+//   - In [Directory.Remove]: the folder loses its name in one rename before its files go.
+//   - In [Directory.Opened] and [Directory.Forget]: the manifest gives the store up
+//     before its file goes. What it still names is there.
+//   - In [Begin], before the first file is replaced: nothing has changed, the next start
+//     decides the same.
+//   - While files are replaced: each is the former or the restored one, whole
+//     ([store.Restore]), and the former is in the set-aside folder before it goes. The
+//     marker is not there yet, so the next start restores every file of the snapshot
+//     again and leaves what is set aside already as it is: a store restored before the
+//     cut is not taken for the former one. Its numbers rise by one more step.
+//   - After the marker is written: the live stores are the restored ones and win over
+//     the snapshot, which [Directory.Opened] has yet to remove.
+//   - During the copy before a migration: the store is not migrated, and the next start
+//     makes the copy again. During the migration: the copy stays as it is, and is not
+//     replaced by one of a store that is half through.
+//
+// On Windows directories are not synced, as in [store.Restore]: there a power cut, other
+// than the end of the process, may undo a rename that was reported done.
+package backup
+
+import _ "thingfabric.dev/go-fabric/store" // the doc links above; store installs the seam

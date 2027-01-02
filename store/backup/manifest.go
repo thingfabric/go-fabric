@@ -1,0 +1,224 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 The go-fabric Authors.
+
+package backup
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"time"
+
+	"thingfabric.dev/go-fabric/internal/atomicfile"
+	"thingfabric.dev/go-fabric/internal/storeseam"
+)
+
+// manifestName is the file in [Dir] that says what the snapshot holds.
+const manifestName = "manifest.json"
+
+// manifestFormat is the format this release writes and reads.
+const manifestFormat = 1
+
+// ErrMismatch is a snapshot a start cannot take as the one a backup wrote: its
+// manifest is missing or unreadable, a file is missing or is not the one the manifest
+// names, or a store in it is unsound ([store.ErrSnapshotUnsound]), of a newer release
+// ([store.ErrSchemaNewer]) or made during a factory reset
+// ([store.ErrSnapshotResetPending]), which errors.Is tells apart.
+var ErrMismatch = errors.New("backup: the snapshot does not match its manifest")
+
+// manifest is the content of [manifestName].
+type manifest struct {
+	Format int             `json:"format"`
+	Time   time.Time       `json:"time"`
+	Files  []manifestEntry `json:"files"`
+}
+
+type manifestEntry struct {
+	Name string `json:"name"`
+	// Store tells a store from a plain file.
+	Store  bool   `json:"store"`
+	Size   int64  `json:"size"`
+	SHA256 string `json:"sha256"`
+}
+
+func (m *manifest) entry(name string) (manifestEntry, bool) {
+	for _, e := range m.Files {
+		if e.Name == name {
+			return e, true
+		}
+	}
+	return manifestEntry{}, false
+}
+
+// snapshot is [Dir] as a start finds it.
+type snapshot struct {
+	dir      string
+	manifest manifest
+	// id tells the snapshot from every other: the hash of its manifest.
+	id string
+	// err is a manifest that could not be read; the files are then unknown.
+	err error
+	// bad holds why a file of the manifest cannot be taken.
+	bad map[string]error
+}
+
+// readSnapshot reads the snapshot of the directory, nil when there is none.
+func readSnapshot(dir string) (*snapshot, error) {
+	s := &snapshot{dir: filepath.Join(dir, Dir), bad: map[string]error{}}
+	if info, err := os.Stat(s.dir); errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	} else if err != nil {
+		return nil, err
+	} else if !info.IsDir() {
+		s.err = fmt.Errorf("%s is no folder", Dir)
+		return s, nil
+	}
+	b, err := os.ReadFile(filepath.Join(s.dir, manifestName))
+	if err != nil {
+		s.err = err
+		return s, nil //nolint:nilerr // kept in s
+	}
+	sum := sha256.Sum256(b)
+	s.id = hex.EncodeToString(sum[:])
+	s.err = s.parse(b)
+	return s, nil
+}
+
+func (s *snapshot) parse(b []byte) error {
+	if err := json.Unmarshal(b, &s.manifest); err != nil {
+		return err
+	}
+	if s.manifest.Format != manifestFormat {
+		return fmt.Errorf("the manifest has format %d, this release reads %d", s.manifest.Format, manifestFormat)
+	}
+	seen := map[string]bool{}
+	for _, e := range s.manifest.Files {
+		if err := checkName(e.Name); err != nil {
+			return err
+		}
+		if seen[e.Name] {
+			return fmt.Errorf("the manifest names %q twice", e.Name)
+		}
+		seen[e.Name] = true
+	}
+	return nil
+}
+
+// verify holds each file to the manifest and checks that a start can take it. checks
+// are those of the plain files, by name.
+func (s *snapshot) verify(ctx context.Context, checks map[string]func([]byte) error) error {
+	if s.err != nil {
+		return nil //nolint:nilerr // mismatch and refuse tell it
+	}
+	for _, e := range s.manifest.Files {
+		err := s.verifyEntry(ctx, e, checks[e.Name])
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if err != nil {
+			s.bad[e.Name] = err
+		}
+	}
+	return nil
+}
+
+func (s *snapshot) verifyEntry(ctx context.Context, e manifestEntry, check func([]byte) error) error {
+	path := filepath.Join(s.dir, e.Name)
+	size, sum, err := hashFile(ctx, path)
+	if err != nil {
+		return err
+	}
+	if size != e.Size || sum != e.SHA256 {
+		return errors.New("it is not the file the manifest names")
+	}
+	if e.Store {
+		for _, suffix := range []string{"-wal", "-journal"} {
+			if _, err := os.Lstat(path + suffix); err == nil {
+				return fmt.Errorf("%s lies beside it", e.Name+suffix)
+			}
+		}
+		return storeseam.CheckSnapshot(ctx, path)
+	}
+	if check == nil {
+		return nil
+	}
+	data, err := os.ReadFile(path) //nolint:gosec // a checked name in the host's directory
+	if err != nil {
+		return err
+	}
+	return check(data)
+}
+
+// mismatch is the refusal of the whole snapshot, nil for one a start can take.
+func (s *snapshot) mismatch() error {
+	if s.err != nil {
+		return fmt.Errorf("%w: %w", ErrMismatch, s.err)
+	}
+	for _, e := range s.manifest.Files {
+		if err := s.bad[e.Name]; err != nil {
+			return refusal(e.Name, err)
+		}
+	}
+	return nil
+}
+
+// refuse is why the snapshot has nothing for name, nil when it has.
+func (s *snapshot) refuse(name string) error {
+	if s.err != nil {
+		return fmt.Errorf("%w: %w", ErrMismatch, s.err)
+	}
+	if _, ok := s.manifest.entry(name); !ok {
+		return refusal(name, errors.New("the manifest does not name it"))
+	}
+	if err := s.bad[name]; err != nil {
+		return refusal(name, err)
+	}
+	return nil
+}
+
+func refusal(name string, err error) error {
+	return fmt.Errorf("%w: %s: %w", ErrMismatch, name, err)
+}
+
+// writeManifest puts m in the place of the manifest of the folder dir.
+func writeManifest(dir string, m manifest) error {
+	b, err := json.MarshalIndent(m, "", "  ")
+	if err != nil {
+		return err
+	}
+	return atomicfile.WriteFile(filepath.Join(dir, manifestName), append(b, '\n'))
+}
+
+// hashFile is the size and the SHA-256 of the file at path.
+func hashFile(ctx context.Context, path string) (size int64, sum string, err error) {
+	f, err := os.Open(path) //nolint:gosec // a checked name in the host's directory
+	if err != nil {
+		return 0, "", err
+	}
+	defer func() { _ = f.Close() }()
+	h := sha256.New()
+	if size, err = io.Copy(h, &ctxReader{ctx: ctx, r: f}); err != nil {
+		return 0, "", err
+	}
+	return size, hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// ctxReader ends a long copy with its context.
+type ctxReader struct {
+	ctx context.Context //nolint:containedctx // it lives as long as the call that made it
+	r   io.Reader
+}
+
+func (r *ctxReader) Read(p []byte) (int, error) {
+	if err := r.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return r.r.Read(p)
+}

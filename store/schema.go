@@ -319,24 +319,30 @@ var ErrSchemaNewer = errors.New("store: the database was written by a newer rele
 // [SchemaVersion]. A database without matter_metadata, or without the
 // stamp (a new one, or one an earlier release wrote), passes.
 func checkSchemaStamp(ctx context.Context, db *sql.DB) error {
-	var tables int
-	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'matter_metadata'`).Scan(&tables); err != nil {
-		return fmt.Errorf("read the schema version: %w", err)
+	stamped, err := schemaStamp(ctx, db)
+	if err != nil {
+		return err
 	}
-	if tables == 0 {
-		return nil
-	}
-	var stamped int64
-	err := db.QueryRowContext(ctx, `SELECT value FROM matter_metadata WHERE key = ?`, metadataKeySchemaVersion).Scan(&stamped)
-	switch {
-	case errors.Is(err, sql.ErrNoRows):
-		return nil
-	case err != nil:
-		return fmt.Errorf("read the schema version: %w", err)
-	case stamped > int64(SchemaVersion):
+	if stamped > SchemaVersion {
 		return fmt.Errorf("%w: schema version %d, this release writes %d", ErrSchemaNewer, stamped, SchemaVersion)
 	}
 	return nil
+}
+
+// schemaStamp is the version the database is stamped with, 0 for none.
+func schemaStamp(ctx context.Context, db *sql.DB) (stamped int64, err error) {
+	var tables int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'matter_metadata'`).Scan(&tables); err != nil {
+		return 0, fmt.Errorf("read the schema version: %w", err)
+	}
+	if tables == 0 {
+		return 0, nil
+	}
+	err = db.QueryRowContext(ctx, `SELECT value FROM matter_metadata WHERE key = ?`, metadataKeySchemaVersion).Scan(&stamped)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return 0, fmt.Errorf("read the schema version: %w", err)
+	}
+	return stamped, nil
 }
 
 // stampSchema writes [SchemaVersion] as the database's stamp, unless it is
