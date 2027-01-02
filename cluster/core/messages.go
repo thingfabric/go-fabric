@@ -1014,7 +1014,7 @@ func (m *Messages) logger() *slog.Logger {
 }
 
 // errPresenterPanicked is the refusal of a presenter that panicked.
-var errPresenterPanicked = errors.New("the presenter panicked")
+var errPresenterPanicked = errors.New("core: the presenter panicked")
 
 // askPresenter runs a call of the presenter. One that panics refuses, so what the
 // server holds for the message meanwhile, its place in the queue and its id, is given

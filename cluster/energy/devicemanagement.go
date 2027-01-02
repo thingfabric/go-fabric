@@ -1433,7 +1433,7 @@ func (s *DeviceEnergyManagementServer) hook(ctx context.Context, fn func(ctx con
 }
 
 // errManagerPanicked is the refusal of a manager that panicked.
-var errManagerPanicked = errors.New("the manager panicked")
+var errManagerPanicked = errors.New("energy: the manager panicked")
 
 // SetMatterEventEmitter implements [contract.EventReceiver].
 func (s *DeviceEnergyManagementServer) SetMatterEventEmitter(emitter contract.EventEmitter) {
