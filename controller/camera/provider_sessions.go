@@ -411,7 +411,8 @@ func leftOpen(err error) bool {
 	_, answered := deviceStatusOf(err)
 	_, unreachable := errors.AsType[*client.PeerUnreachableError](err)
 	_, asleep := errors.AsType[*client.ICDPeerAsleepError](err)
-	return !answered && !unreachable && !asleep && !errors.Is(err, client.ErrNotCommissioned)
+	_, notAwaited := errors.AsType[*client.ICDPeerNotAwaitedError](err)
+	return !answered && !unreachable && !asleep && !notAwaited && !errors.Is(err, client.ErrNotCommissioned)
 }
 
 // isTrackableWebRTCSession guards the write of a WebRTCSessionStruct, which

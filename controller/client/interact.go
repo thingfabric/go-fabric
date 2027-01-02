@@ -106,7 +106,7 @@ func (n *Node) routeICD(r *interaction.ClientRequest) {
 // holdICD holds an interaction with a sleeping LIT ICD peer until it wakes
 // — matter.js ClientNodeInteraction.ts:87, :194, :219 (#holdUntilAwake,
 // :333-346); a non-LIT or awake peer, and a node without an ICD client,
-// pass at once.
+// pass at once. An error means that the interaction must not go out.
 func (n *Node) holdICD(ctx context.Context) error {
 	if n.icd == nil {
 		return nil
@@ -119,7 +119,10 @@ func (n *Node) holdICD(ctx context.Context) error {
 // honoured; every other node, and one that is awake, passes at once. Read,
 // Write and Invoke wait the same way on their own. It is for a caller whose
 // request is made of something that ages while it waits, such as the time.
-// A node that does not wake in time is an [*ICDPeerAsleepError].
+// A node that does not wake in time is an [*ICDPeerAsleepError], one whose
+// registration ends while it sleeps, or that is removed, an
+// [*ICDPeerNotAwaitedError]. nil says that a request can go out now: the node
+// woke, or it left the LIT mode, in which alone it has to be waited for.
 func (n *Node) AwaitAwake(ctx context.Context) error { return n.holdICD(ctx) }
 
 // noteICDActive records the peer's answer (NodeSession.ts:374-379).
@@ -265,9 +268,13 @@ func (e *notSentError) Unwrap() error { return e.error }
 // Read, Subscribe, Write and Invoke fail with [ErrNotCommissioned] on a
 // node a [Registry] holds before it is commissioned: it has no peer yet.
 // Read, Write and Invoke fail with a [*PeerUnreachableError] when no
-// session with the peer came up within the connection timeout, and with
-// an [*ICDPeerAsleepError] when a LIT ICD peer did not wake: in these
-// cases, as with ErrNotCommissioned, the request was never sent.
+// session with the peer came up within the connection timeout, with
+// an [*ICDPeerAsleepError] when a LIT ICD peer did not wake, and with an
+// [*ICDPeerNotAwaitedError] when its registration ended while they waited: in
+// these cases, as with ErrNotCommissioned, the request was never sent.
+// Subscribe does not wait for a peer that sleeps; a sustained subscription
+// goes on with its attempts after the registration's end, since it is what
+// brings a registration back.
 
 // Write writes to the peer — ClientNodeInteraction.write
 // (ClientNodeInteraction.ts:188-199 at 2fc8945be). The image changes when the peer

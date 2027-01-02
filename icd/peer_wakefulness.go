@@ -19,7 +19,9 @@ import (
 // AwaitResult is what ended an [PeerWakefulness.AwaitAwake].
 type AwaitResult uint8
 
-// The three outcomes (IcdPeerWakefulness.ts:56).
+// The outcomes. matter.js has the first three and answers "awake" for the
+// other two as well (IcdPeerWakefulness.ts:56-66;
+// BD-Matter-ICDClient-HoldEndsWithRegistration).
 const (
 	// AwaitAwakeResult: the peer is awake.
 	AwaitAwakeResult AwaitResult = iota
@@ -27,6 +29,13 @@ const (
 	AwaitTimeout
 	// AwaitAborted: the context ended first.
 	AwaitAborted
+	// AwaitNotNeeded: the peer needs no awaiting any more, since it left the
+	// LIT mode. It did not check in, but it can be reached now.
+	AwaitNotNeeded
+	// AwaitEnded: nobody awaits the peer any more, since its registration
+	// ended, it was removed or its table was closed. It sleeps on, as far as
+	// is known.
+	AwaitEnded
 )
 
 // PeerWakefulness is what the controller knows of a LIT ICD peer's sleep. A
@@ -56,7 +65,7 @@ type PeerWakefulness struct {
 	mu            sync.Mutex
 	awake         bool
 	available     bool
-	awakeEdge     chan struct{} // closed at the next awake emit
+	awakeEdge     *awakeEdge    // ends at the next awake emit
 	modeEdge      chan struct{} // closed at the next operating-mode emit
 	schedule      *PeerSchedule
 	subscriptions map[uint64]struct{}
@@ -64,15 +73,28 @@ type PeerWakefulness struct {
 	requiresAwait bool
 	suspended     bool
 	closed        bool
-	awakeTimer    clock.Timer
-	availTimer    clock.Timer
-	gen           uint64
-	observers     map[uint64]wakeObserver
-	nextObserver  uint64
+	// lapsed is set where the registration ended while the peer slept, until
+	// the next one: a wait that begins meanwhile ends as one that ran then.
+	lapsed       bool
+	awakeTimer   clock.Timer
+	availTimer   clock.Timer
+	gen          uint64
+	observers    map[uint64]wakeObserver
+	nextObserver uint64
 	// outbox holds the changes not yet told, each with the observers
 	// registered when it happened.
 	outbox outbox.Queue
 }
+
+// awakeEdge is what a wait for the peer's wake waits on. by is set before
+// done is closed and never after, so a waiter learns what ended its own wait,
+// whatever happened to the peer since.
+type awakeEdge struct {
+	done chan struct{}
+	by   AwaitResult
+}
+
+func newAwakeEdge() *awakeEdge { return &awakeEdge{done: make(chan struct{})} }
 
 type wakeObserver struct {
 	awake, available, mode func(bool)
@@ -91,7 +113,7 @@ type event struct {
 func NewPeerWakefulness(c clock.Clock) *PeerWakefulness {
 	return &PeerWakefulness{
 		clock: clock.Or(c), awake: true, available: true,
-		awakeEdge: make(chan struct{}), modeEdge: make(chan struct{}),
+		awakeEdge: newAwakeEdge(), modeEdge: make(chan struct{}),
 		schedule: NewPeerSchedule(), subscriptions: map[uint64]struct{}{},
 		observers: map[uint64]wakeObserver{},
 	}
@@ -111,7 +133,7 @@ func (w *PeerWakefulness) Awake() bool {
 func (w *PeerWakefulness) AwakeSignal() (awake bool, next <-chan struct{}) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	return w.awake, w.awakeEdge
+	return w.awake, w.awakeEdge.done
 }
 
 // Available reports not-offline (IcdPeerWakefulness.ts:69-71).
@@ -132,18 +154,26 @@ func (w *PeerWakefulness) ModeSignal() <-chan struct{} {
 }
 
 // AwaitAwake blocks a sender until the peer is reachable, for timeout at most
-// by the wakefulness's clock. The result says whether it is, or whether the
-// time or ctx ran out (IcdPeerWakefulness.ts:56-66).
+// by the wakefulness's clock (IcdPeerWakefulness.ts:56-66). The result is what
+// ended the wait, as it was at that moment: a peer that changes again before
+// the caller runs does not change it. A peer that slept when its registration
+// ended is [AwaitEnded] also for a wait that begins after that, until the peer
+// is registered again.
 func (w *PeerWakefulness) AwaitAwake(ctx context.Context, timeout time.Duration) AwaitResult {
-	awake, next := w.AwakeSignal()
-	if awake {
+	w.mu.Lock()
+	awake, lapsed, next := w.awake, w.lapsed, w.awakeEdge
+	w.mu.Unlock()
+	switch {
+	case lapsed:
+		return AwaitEnded
+	case awake:
 		return AwaitAwakeResult
 	}
 	t := w.clock.NewTimer(timeout)
 	defer t.Stop()
 	select {
-	case <-next:
-		return AwaitAwakeResult
+	case <-next.done:
+		return next.by
 	case <-t.C():
 		return AwaitTimeout
 	case <-ctx.Done():
@@ -285,7 +315,7 @@ func (w *PeerWakefulness) setRequiresAwaitLocked(v bool) []event {
 		evs = w.refreshLocked(false)
 	} else {
 		w.cancelTimersLocked()
-		evs = append(evs, w.emitAwakeLocked(true), w.emitAvailableLocked(true))
+		evs = append(evs, w.emitAwakeLocked(true, AwaitNotNeeded), w.emitAvailableLocked(true))
 	}
 	close(w.modeEdge)
 	w.modeEdge = make(chan struct{})
@@ -344,18 +374,19 @@ func (w *PeerWakefulness) HoldSubscription() (release func()) {
 }
 
 // Suspend is for a peer whose registration ended. Its Check-Ins mean nothing
-// now, so whoever waits for one goes on, by awake and available emitted true.
-// The schedule stays for Resume (IcdPeerWakefulness.ts:185-191).
+// now, so whoever waits for one is released, by awake and available emitted
+// true; an [PeerWakefulness.AwaitAwake] ends with [AwaitEnded]. The schedule
+// stays for Resume (IcdPeerWakefulness.ts:185-191).
 func (w *PeerWakefulness) Suspend() {
 	w.mu.Lock()
-	w.suspendLocked()
-	evs := []event{w.emitAwakeLocked(true), w.emitAvailableLocked(true)}
-	w.deliver(evs)
+	w.deliver(w.suspendLocked())
 }
 
-func (w *PeerWakefulness) suspendLocked() {
+func (w *PeerWakefulness) suspendLocked() []event {
 	w.suspended = true
+	w.lapsed = w.lapsed || !w.awake
 	w.cancelTimersLocked()
+	return []event{w.emitAwakeLocked(true, AwaitEnded), w.emitAvailableLocked(true)}
 }
 
 // Resume awaits the peer again after Suspend; a deadline that passed
@@ -367,7 +398,7 @@ func (w *PeerWakefulness) Resume() {
 		w.mu.Unlock()
 		return
 	}
-	w.suspended = false
+	w.suspended, w.lapsed = false, false
 	w.deliver(w.refreshLocked(false))
 }
 
@@ -377,9 +408,7 @@ func (w *PeerWakefulness) Close() {
 	w.mu.Lock()
 	w.closed = true
 	clear(w.subscriptions)
-	w.suspendLocked()
-	evs := []event{w.emitAwakeLocked(true), w.emitAvailableLocked(true)}
-	w.deliver(evs)
+	w.deliver(w.suspendLocked())
 }
 
 // monotonicEpoch anchors the schedule's times: a time.Time the monotonic
@@ -475,7 +504,7 @@ func (w *PeerWakefulness) setAwakeLocked(v bool) *event {
 	if w.awake == v {
 		return nil
 	}
-	e := w.emitAwakeLocked(v)
+	e := w.emitAwakeLocked(v, AwaitAwakeResult)
 	return &e
 }
 
@@ -488,11 +517,13 @@ func (w *PeerWakefulness) setAvailableLocked(v bool) *event {
 }
 
 // emitAwakeLocked emits even an unchanged value — the force-emit that
-// releases a parked consumer.
-func (w *PeerWakefulness) emitAwakeLocked(v bool) event {
+// releases a parked consumer. by is the answer to a wait it ends: a wait runs
+// while the peer sleeps, and then the next emission is of true.
+func (w *PeerWakefulness) emitAwakeLocked(v bool, by AwaitResult) event {
 	w.awake = v
-	close(w.awakeEdge)
-	w.awakeEdge = make(chan struct{})
+	w.awakeEdge.by = by
+	close(w.awakeEdge.done)
+	w.awakeEdge = newAwakeEdge()
 	return event{kind: 0, value: v}
 }
 

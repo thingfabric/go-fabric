@@ -32,6 +32,7 @@ type icdCommands struct {
 	mu                             sync.Mutex
 	registrations, unregistrations int
 	stayActives                    int
+	writes                         int
 	refuse                         bool
 }
 
@@ -71,6 +72,11 @@ func (s refusingICDStore) ReplaceICDRegistrations(ctx context.Context, f datatyp
 type icdCommandTracer struct{ c *icdCommands }
 
 func (t icdCommandTracer) StartSpan(ctx context.Context, name string, _ contract.SpanStart) (context.Context, contract.Span) {
+	if name == contract.SpanClusterWrite {
+		t.c.mu.Lock()
+		t.c.writes++
+		t.c.mu.Unlock()
+	}
 	return ctx, &icdCommandSpan{c: t.c, command: name == contract.SpanClusterInvoke}
 }
 
@@ -111,6 +117,13 @@ func (c *icdCommands) stayActiveRequests() int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.stayActives
+}
+
+// attributeWrites is the number of attributes the device was asked to write.
+func (c *icdCommands) attributeWrites() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.writes
 }
 
 func (*icdCommandSpan) AddEvent(string, ...slog.Attr) {}

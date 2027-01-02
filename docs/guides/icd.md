@@ -97,7 +97,7 @@ Every `client.Node` of the controller has an `*client.ICDClient`:
 | Call | Effect |
 | --- | --- |
 | `Register(ctx, opts)` | `RegisterClient` with a fresh key. The registration is stored with the node, and the Check-In receive path is armed. Options: the monitored subject (nil is the controller's own node ID), the client type, and the single-admin guard (`AllowMultiAdmin`, `IgnoredVendors`) |
-| `Unregister(ctx)` | waits for a sleeping LIT peer to wake, then sends `UnregisterClient` and clears the registration |
+| `Unregister(ctx)` | waits for a sleeping LIT peer to wake, then clears the registration and sends `UnregisterClient`. The wait is the one of a request: `client.WithICDAwaitTimeout` bounds it, and the end of `ctx` ends it |
 | `Forget(ctx)` | clears the registration locally, without `UnregisterClient` |
 | `StayActive(ctx, d)` | asks the peer to stay active and returns the duration it promised |
 | `Registered()`, `Registration()`, `Available()`, `Awake()`, `NextExpectedCheckIn()`, `PeerSupportsLIT()` | the client's state |
@@ -116,7 +116,19 @@ The controller also acts on its own:
 - **Holding interactions.** A Read, Write or Invoke to a registered LIT
   peer that sleeps waits for its next Check-In.
   `client.WithICDAwaitTimeout(ctx, d)` bounds that wait. A peer that does
-  not wake in time returns `*client.ICDPeerAsleepError`.
+  not wake in time returns `*client.ICDPeerAsleepError`. When the
+  registration ends while the peer sleeps — `Forget`, a node that is removed,
+  a controller that closes — what waited fails with
+  `*client.ICDPeerNotAwaitedError`. Neither error's request was sent. A peer
+  that leaves the LIT mode can be reached, and the request goes out.
+  `Node.AwaitAwake` is the same wait without a request, with the same errors.
+- **Giving up an unregistration.** An `Unregister` that returned an error
+  does nothing later. If the peer did not wake, the registration stands on
+  both sides, and its next Check-In does not end it. If `ctx` ended after the
+  registration was cleared here, the request is not repeated, and whether the
+  peer removed its entry is not known: `Registered()` is false then. A peer
+  that kept the entry goes on sending Check-Ins, which are dropped, until a
+  new registration replaces it.
 - **Being found.** The controller announces its operational record, where a
   peer without a session sends its Check-In
   ([how a device finds the controller](../getting-started/controller.md#how-a-device-finds-the-controller)).

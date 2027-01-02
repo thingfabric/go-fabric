@@ -398,6 +398,13 @@ func AwaitICDCommit(c *ICDClient) {
 	c.commitMu.Unlock() //nolint:gocritic,staticcheck // badLock, SA2001: the empty critical section is the barrier
 }
 
+// ICDOperating reports any operation in flight.
+func ICDOperating(c *ICDClient) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.op != nil
+}
+
 // ICDRegistering reports a registration operation in flight.
 func ICDRegistering(c *ICDClient) bool {
 	c.mu.Lock()

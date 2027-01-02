@@ -190,6 +190,14 @@ type icdOperation struct {
 	done   chan struct{}
 	err    error
 	opts   *ICDRegisterOptions
+	// The rest is guarded by the client's mu. committed is set where the
+	// operation is let change the registration ([ICDClient.commit]).
+	committed bool
+	// Of an unregistration: callers are the calls that wait for it, and
+	// awake is closed once one of them found the peer within reach.
+	callers int
+	awake   chan struct{}
+	isAwake bool
 }
 
 // icdEnv is what the registry gives a node's ICD client.
@@ -292,15 +300,12 @@ func (c *ICDClient) peerFed(fn func(peerNodeID datatype.NodeID)) func() {
 // none for the ICD client's own interactions.
 func (c *ICDClient) hold(ctx context.Context) error {
 	w := c.Wakefulness()
-	if w == nil || !w.RequiresAwait() {
-		return nil
-	}
-	timeout, held := icdHold(ctx, w)
-	if !held {
+	a, _ := ctx.Value(icdAwaitKey{}).(icdAwait)
+	if w == nil || a.skip {
 		return nil
 	}
 	addr, _ := c.n.PeerAddress()
-	return HoldUntilICDPeerAwake(ctx, w, addr, timeout, c.log)
+	return HoldUntilICDPeerAwake(ctx, w, addr, a.timeout, c.log)
 }
 
 // icdHold tells whether an interaction under ctx is held for the LIT peer of
@@ -548,7 +553,7 @@ func (c *ICDClient) startLocked(kind icdOpKind, opts *ICDRegisterOptions, body f
 		cur.cancel()
 	}
 	ctx, cancel := context.WithCancel(c.ctx)
-	op := &icdOperation{kind: kind, ctx: ctx, cancel: cancel, done: make(chan struct{}), opts: opts}
+	op := &icdOperation{kind: kind, ctx: ctx, cancel: cancel, done: make(chan struct{}), opts: opts, awake: make(chan struct{})}
 	c.op = op
 	c.work.Add(1)
 	go func() {
@@ -599,6 +604,7 @@ func (c *ICDClient) commit(op *icdOperation) *icdCommit {
 	t := c.begin()
 	c.mu.Lock()
 	owned := c.ownsLocked(op)
+	op.committed = op.committed || owned
 	c.mu.Unlock()
 	if !owned {
 		c.commitMu.Unlock()
@@ -910,45 +916,129 @@ func (c *ICDClient) readPeerFabrics(ctx context.Context) ([]fabricDescriptor, er
 }
 
 // Unregister ends the registration here and on the peer. A LIT peer that
-// sleeps is waited for first; when it does not wake the call is an
-// [*ICDPeerAsleepError] and the registration stays. Once the peer is awake
-// our side is cleared, and UnregisterClient goes out with the key that was in
-// use; an error of it is returned, with our side clear all the same. A
-// registration or key refresh that runs is ended. A store that refuses the clear
-// is [ErrNotPersisted], once the peer was told: a restart before the clear is
-// saved brings the registration back here. Without a registration it does
-// nothing but save a clear that is not saved yet, and two calls share one run. It is [ErrICDOperation] beside a
-// Forget, and [ErrICDAbandoned] when a Forget, a decommission or Close came
-// before the clear. Mirrors matter.js IcdClient.ts:611-636 (Core §9.16.7.3).
+// sleeps is waited for first, as a request waits: [WithICDAwaitTimeout]
+// honoured, and until ctx ends. When it does not wake the call is an
+// [*ICDPeerAsleepError], and an [*ICDPeerNotAwaitedError] when the fabric's
+// table gave it up. Once the peer is awake our side is cleared, and
+// UnregisterClient goes out with the key that was in use; an error of it is
+// returned, with our side clear all the same.
+//
+// After an error nothing of the call is left to happen later. Until the clear
+// the registration stays, here and on the peer, and the peer's next Check-In
+// ends nothing. When ctx ends after the clear, the request is given up, not
+// repeated, and the call returns ctx's error once that is done; it may have
+// reached the peer before, so whether the peer still has the entry is not
+// known then. [ICDClient.Registered] tells the two apart. Two calls share one
+// run and each has its own hold and ctx: one that gives up returns, and the
+// run goes on for the other.
+//
+// A registration or key refresh that runs is ended. A store that refuses the
+// clear is [ErrNotPersisted], once the peer was told: a restart before the
+// clear is saved brings the registration back here. Without a registration it
+// does nothing but save a clear that is not saved yet. It is [ErrICDOperation]
+// beside a Forget, and [ErrICDAbandoned] when a Forget, a decommission or
+// Close came before the clear. Mirrors matter.js IcdClient.ts:611-636 (Core
+// §9.16.7.3), whose wait for the peer takes no limit and no abort of the
+// caller's (BD-Matter-ICDClient-UnregisterCallersHold).
 func (c *ICDClient) Unregister(ctx context.Context) error {
-	c.mu.Lock()
-	if cur := c.op; cur != nil && cur.kind == icdUnregistering {
+	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		c.mu.Lock()
+		cur := c.op
+		switch {
+		case cur != nil && cur.kind == icdUnregistering && cur.ctx.Err() == nil:
+			cur.callers++
+			c.mu.Unlock()
+			return c.awaitUnregister(ctx, cur)
+		case cur != nil && cur.kind == icdUnregistering:
+			// It was given up and is ending.
+			c.mu.Unlock()
+			select {
+			case <-cur.done:
+			case <-ctx.Done():
+			}
+			continue
+		case cur == nil && c.reg == nil:
+			c.mu.Unlock()
+			return c.clearSaved(ctx, c.n.entries.unsaved(icdEntry))
+		}
+		op, err := c.startLocked(icdUnregistering, nil, c.unregisterOnPeer)
+		if err == nil {
+			op.callers = 1
+		}
 		c.mu.Unlock()
-		return cur.wait(ctx)
+		if err != nil {
+			return err
+		}
+		return c.awaitUnregister(ctx, op)
 	}
-	if c.op == nil && c.reg == nil {
-		c.mu.Unlock()
-		return c.clearSaved(ctx, c.n.entries.unsaved(icdEntry))
+}
+
+// awaitUnregister is one call's part in the unregistration op, which counts
+// it: the hold for the peer, under the call's own context, and the wait for
+// op's end.
+func (c *ICDClient) awaitUnregister(ctx context.Context, op *icdOperation) error {
+	held, stop := context.WithCancel(ctx)
+	defer stop()
+	defer context.AfterFunc(op.ctx, stop)() //nolint:contextcheck // the operation's end ends the hold; the hold itself runs under ctx
+	err := c.hold(held)
+	if op.ctx.Err() != nil { // it ended, or something else ended it
+		<-op.done
+		return op.err
 	}
-	op, err := c.startLocked(icdUnregistering, nil, c.unregisterOnPeer)
-	c.mu.Unlock()
 	if err != nil {
+		return c.leaveUnregister(op, err)
+	}
+	c.mu.Lock()
+	if !op.isAwake {
+		op.isAwake = true
+		close(op.awake)
+	}
+	c.mu.Unlock()
+	select {
+	case <-op.done:
+		return op.err
+	case <-ctx.Done():
+		return c.leaveUnregister(op, ctx.Err())
+	}
+}
+
+// leaveUnregister ends a call's part in op for err, and op with the last
+// one's. Before op's clear it is ended by mu alone: it no longer owns the
+// registration, and its clear is refused. After the clear the call waits until
+// the request and what came with it ended.
+func (c *ICDClient) leaveUnregister(op *icdOperation, err error) error {
+	c.mu.Lock()
+	op.callers--
+	last, committed := op.callers == 0, op.committed
+	if last {
+		op.cancel()
+		if !committed && c.op == op {
+			c.op = nil
+		}
+	}
+	c.mu.Unlock()
+	if !last || !committed {
 		return err
 	}
-	return op.wait(ctx)
+	<-op.done
+	if op.err == nil {
+		return nil // the peer's answer was first
+	}
+	return fmt.Errorf("client: ICD unregistration given up after the registration was cleared here; the peer may have kept its entry: %w", errors.Join(err, op.err))
 }
 
 func (c *ICDClient) unregisterOnPeer(op *icdOperation) error {
-	addr, own, _, err := c.fabricContext()
+	_, own, _, err := c.fabricContext()
 	if err != nil {
 		return err
 	}
-	if err := HoldUntilICDPeerAwake(op.ctx, c.Wakefulness(), addr, 0, c.log); err != nil {
-		var asleep *ICDPeerAsleepError
-		if errors.As(err, &asleep) {
-			return err
-		}
-		return c.abandoned(op, err)
+	select {
+	case <-op.awake:
+	case <-op.ctx.Done():
+		return c.abandoned(op, op.ctx.Err())
 	}
 	key, perr, ok := c.clearLocal(op)
 	if !ok {
@@ -1184,7 +1274,7 @@ func (c *ICDClient) refreshKey(op *icdOperation) error {
 	}
 	switch {
 	case err == nil:
-	case op.ctx.Err() != nil || errors.Is(err, ErrICDAbandoned):
+	case op.ctx.Err() != nil || errors.Is(err, ErrICDAbandoned) || notAwaited(err):
 		log.Debug("matter.controller.client.icd_refresh_abandoned")
 	case errors.Is(err, ErrICDOperation):
 		log.Error("matter.controller.client.icd_refresh_failed", slog.Any("err", err))
