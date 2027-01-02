@@ -47720,7 +47720,7 @@
       "identifier": "TestAForgottenDeviceLeavesNoKeyState",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/nonvolatile_forget_internal_test.go",
-      "line": 55
+      "line": 54
     },
     {
       "package": "node",
@@ -47762,7 +47762,7 @@
       "identifier": "TestARefusedErasureLeavesNoKeyState",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/nonvolatile_forget_internal_test.go",
-      "line": 174
+      "line": 173
     },
     {
       "package": "node",
@@ -47783,14 +47783,14 @@
       "identifier": "TestAWriteTheStorePanickedOverBlocksNoLaterOne",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/nonvolatile_forget_internal_test.go",
-      "line": 309
+      "line": 308
     },
     {
       "package": "node",
       "identifier": "TestAWriteUnderWayKeepsItsKeyStateUntilItEnds",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/nonvolatile_forget_internal_test.go",
-      "line": 202
+      "line": 201
     },
     {
       "package": "node",
@@ -47853,7 +47853,7 @@
       "identifier": "TestAnUnknownKindIsNamed",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/nonvolatile_forget_internal_test.go",
-      "line": 278
+      "line": 277
     },
     {
       "package": "node",
@@ -48399,7 +48399,7 @@
       "identifier": "TestKeptStateNeedsAStableKey",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/nonvolatile_forget_internal_test.go",
-      "line": 240
+      "line": 239
     },
     {
       "package": "node",
@@ -48469,7 +48469,7 @@
       "identifier": "TestNonVolatileSettingKeys",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/nonvolatile_forget_internal_test.go",
-      "line": 34
+      "line": 33
     },
     {
       "package": "node",
