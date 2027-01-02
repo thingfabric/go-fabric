@@ -88,3 +88,58 @@ func TestAChargeBeginsThoughTheMeterPanics(t *testing.T) {
 	}
 	wantEvse(t, "no demand", srv, evse.StatePluggedInNoDemand, evse.SupplyStateChargingEnabled)
 }
+
+// TestATransferOfAnUnknownMeterCountsNoEnergy: a meter that panicked at the start of a
+// transfer leaves nothing to count from, so its stop reports 0; the next transfer, which
+// the meter was read for, reports what it moved.
+func TestATransferOfAnUnknownMeterCountsNoEnergy(t *testing.T) {
+	t.Parallel()
+	host := &steppedMeter{evseHost: &evseHost{}}
+	host.reading.Store(5_000_000)
+	srv, err := energy.NewEnergyEvse(energy.EvseConfig{Version: versiontest.Profile(), Features: evse.FeatureChargingPreferences, UserMaximumChargeCurrent: true, Host: host})
+	if err != nil {
+		t.Fatal(err)
+	}
+	host.srv = srv
+	ev := &energyEvents{}
+	srv.SetMatterEventEmitter(ev)
+	srv.SetEndpoint(2)
+	t.Cleanup(srv.Close)
+	basicFunctionality(t, srv)
+	pluggedIn(t, srv)
+	enableCharging(t, srv, nil, 6000, 32000)
+	for _, tc := range []struct {
+		broken bool
+		want   int64
+	}{{true, 0}, {false, 1000}} {
+		ev.take()
+		host.broken.Store(tc.broken)
+		if err := hostpanic.Caught(func() error { return srv.SetHardwareState(t.Context(), evse.StatePluggedInDemand) }); hostpanic.Panicked(err) != tc.broken {
+			t.Errorf("the start answered %v", err)
+		}
+		host.broken.Store(false)
+		host.reading.Add(1000)
+		if err := srv.SetHardwareState(t.Context(), evse.StatePluggedInNoDemand); err != nil {
+			t.Fatal(err)
+		}
+		evs := ev.take()
+		stopped, ok := evs[len(evs)-1].data.(evse.EnergyTransferStoppedEvent)
+		if !ok || stopped.EnergyTransferred != tc.want {
+			t.Errorf("the last event of %+v, want EnergyTransferStopped with %d", evs, tc.want)
+		}
+	}
+}
+
+// steppedMeter is an evseHost whose meter reads reading and panics while broken is set.
+type steppedMeter struct {
+	*evseHost
+	broken  atomic.Bool
+	reading atomic.Int64
+}
+
+func (h *steppedMeter) EvseEnergyMeter(context.Context, bool) int64 {
+	if h.broken.Load() {
+		panic("the meter is broken")
+	}
+	return h.reading.Load()
+}

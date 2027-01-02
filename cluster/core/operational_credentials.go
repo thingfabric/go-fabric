@@ -102,6 +102,10 @@ type OperationalCredentials struct {
 	// heldIndexes are the indexes of the fabrics whose rows are gone and
 	// whose removal is still being told (holdIndex).
 	heldIndexes map[datatype.FabricIndex]bool
+	// unsettledRemovals are the fabrics whose removal failed while the store could not
+	// say whether the row is gone, with the row as it was. Their indexes are held: the
+	// sessions of the fabric are still open. The next removal settles them.
+	unsettledRemovals map[datatype.FabricIndex]store.FabricRecord
 	// facadeOwedFabricEvent is the node facade's delivery of an owed
 	// fabric event a run-time rollback landed (deliverOwedFabricEvent,
 	// internal/facadeseam).
@@ -2995,7 +2999,8 @@ func (o *OperationalCredentials) handleRemoveFabric(ctx context.Context, fields 
 // the fabric's sessions close with their subscriptions, and the
 // FabricManager's deleting / deleted events fan out to every
 // fabric-scoped holder. A fabric the store does not hold is
-// store.ErrFabricNotFound.
+// store.ErrFabricNotFound. A store that fails although it removed the row has removed
+// the fabric: the removal is finished as any other.
 func (o *OperationalCredentials) RemoveFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	// Snapshot the doomed fabric's operational identity BEFORE the row
 	// is gone — the mDNS withdraw below needs (compressedID, nodeID) to
@@ -3009,8 +3014,10 @@ func (o *OperationalCredentials) RemoveFabric(ctx context.Context, fabricIndex d
 		// the leaving event, the sessions' closeSubscriptions(true), then
 		// delete). An index the store does not hold leaves nothing.
 		o.fabricLeaving.emit(ctx, o.logger(), "fabric_leaving", fabricIndex)
+	} else if fab, ok := o.unsettledRemoval(fabricIndex); ok {
+		removedFab, gerr = fab, nil // its leaving was told by the removal that failed
 	}
-	if err := observe.Caught(func() error { return o.removeFabricRow(ctx, fabricIndex) }); err != nil {
+	if err := o.removeFabricRow(ctx, fabricIndex, removedFab, errors.Is(gerr, store.ErrFabricNotFound)); err != nil {
 		if gerr == nil {
 			// The leaving hook ran: the Leave event is out and the fabric's
 			// subscriptions are flushed, yet the fabric, its sessions and its
@@ -3221,11 +3228,27 @@ func (o *OperationalCredentials) holdIndex(index datatype.FabricIndex) {
 	o.heldIndexes[index] = true
 }
 
-// releaseIndex ends holdIndex.
+// releaseIndex ends holdIndex, a removal left unsettled under the index included.
 func (o *OperationalCredentials) releaseIndex(index datatype.FabricIndex) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	delete(o.heldIndexes, index)
+	delete(o.unsettledRemovals, index)
+}
+
+// unsettledRemoval is the row of a fabric whose removal is not settled.
+func (o *OperationalCredentials) unsettledRemoval(index datatype.FabricIndex) (store.FabricRecord, bool) {
+	o.mu.RLock()
+	defer o.mu.RUnlock()
+	fab, ok := o.unsettledRemovals[index]
+	return fab, ok
+}
+
+// settleRemoval forgets that the removal of index is unsettled.
+func (o *OperationalCredentials) settleRemoval(index datatype.FabricIndex) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	delete(o.unsettledRemovals, index)
 }
 
 // held are the held indexes, in order.
@@ -3241,14 +3264,46 @@ func (o *OperationalCredentials) held() []datatype.FabricIndex {
 // fail-safe (matter.js CommissioningServer.ts:119-121 at 2fc8945be): the
 // fail-safe context goes with it only when its fabric is the removed one —
 // another fabric's removal leaves an armed fail-safe and its pending row
-// alone.
-func (o *OperationalCredentials) removeFabricRow(ctx context.Context, fabricIndex datatype.FabricIndex) error {
+// alone. fab is the fabric's row as it was; absent: the store held none before.
+//
+// A store that fails, an error or a panic, is asked whether the row is gone. If it is,
+// the removal landed; if the store cannot say, the removal stays unsettled.
+func (o *OperationalCredentials) removeFabricRow(ctx context.Context, fabricIndex datatype.FabricIndex, fab store.FabricRecord, absent bool) error {
 	o.nocMu.Lock()
 	defer o.nocMu.Unlock()
-	if err := o.store.RemoveFabric(ctx, fabricIndex); err != nil {
-		return err
+	if err := observe.Caught(func() error { return o.store.RemoveFabric(ctx, fabricIndex) }); err != nil {
+		_, unsettled := o.unsettledRemoval(fabricIndex)
+		if !unsettled && (absent || errors.Is(err, store.ErrFabricNotFound)) {
+			return err
+		}
+		gerr := observe.Caught(func() error {
+			_, err := o.store.GetFabric(context.WithoutCancel(ctx), fabricIndex)
+			return err
+		})
+		switch {
+		case gerr == nil: // it stays
+			if unsettled {
+				o.releaseIndex(fabricIndex)
+			}
+			return err
+		case !errors.Is(gerr, store.ErrFabricNotFound):
+			o.holdIndex(fabricIndex)
+			o.mu.Lock()
+			if o.unsettledRemovals == nil {
+				o.unsettledRemovals = map[datatype.FabricIndex]store.FabricRecord{}
+			}
+			o.unsettledRemovals[fabricIndex] = fab
+			o.mu.Unlock()
+			return err
+		}
+		if !errors.Is(err, store.ErrFabricNotFound) {
+			o.logger().WarnContext(ctx, "matter.opcreds.remove_fabric.failed_after_removal",
+				slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
+			observe.LogPanic(o.logger(), "matter.opcreds.panic", "remove_fabric", err)
+		}
 	}
 	o.holdIndex(fabricIndex)
+	o.settleRemoval(fabricIndex)
 	o.mu.Lock()
 	own := o.pendingFabric == fabricIndex
 	if own {

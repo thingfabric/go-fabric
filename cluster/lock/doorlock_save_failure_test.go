@@ -10,9 +10,11 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/lock"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	"thingfabric.dev/go-fabric/contract"
@@ -287,5 +289,67 @@ func TestAFabricRemovedWhileTheStoreFails(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// brokenTimer is a clock that panics when the next timer is armed while broken is set.
+type brokenTimer struct {
+	clock.Clock
+	broken atomic.Bool
+}
+
+func (c *brokenTimer) AfterFunc(d time.Duration, f func()) clock.Timer {
+	if c.broken.Swap(false) {
+		panic("the host's clock")
+	}
+	return c.Clock.AfterFunc(d, f)
+}
+
+// TestAClockThatPanicsAfterTheLockMoved: the lock moved, then arming the user's expiry
+// timer panics. The command fails, the door is open, the deadline is saved, the
+// auto-relock locks the door again, and the next command finds the server free.
+func TestAClockThatPanicsAfterTheLockMoved(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, clockThatPanicsAfterTheLockMoved)
+}
+
+func clockThatPanicsAfterTheLockMoved(t *testing.T) {
+	auth := newMemoryAuth()
+	clk := &brokenTimer{Clock: clock.Or(nil)}
+	srv, _ := newLocal(t, func(c *lock.Config) {
+		*c = scheduledLockState(scheduledUser(lockdef.UserTypeExpiringUser, nil))
+		withExpiringUsers(c)
+		autoRelockTime(5)(c)
+		c.Auth, c.AuthKey, c.Clock = auth, "lock", clk
+	})
+	t.Cleanup(func() { _ = srv.MatterClose(context.Background()) })
+	unlock := func() error {
+		return observe.Caught(func() error {
+			_, err := wireInvoke(withPairFabric(), srv, lockdef.CmdUnlockDoor, lockdef.UnlockDoorRequest{PinCode: pinPtr("1234")})
+			return err
+		})
+	}
+	lockState := func() any {
+		v, _ := srv.MatterRead(withPairFabric(), lockdef.AttrLockState)
+		return v
+	}
+	clk.broken.Store(true)
+	if err := unlock(); !observe.Panicked(err) {
+		t.Errorf("unlock with a clock that panics: %v, want its panic", err)
+	}
+	if got := lockState(); got != stateUnlocked {
+		t.Errorf("lockState %v, want Unlocked: the hardware moved", got)
+	}
+	saved, _, err := auth.LoadDoorLockAuth(t.Context(), "lock")
+	if err != nil || len(saved.Users) == 0 || saved.Users[0].ExpiringUserExpiresAt == nil {
+		t.Errorf("saved %+v, %v; want the user's deadline", saved.Users, err)
+	}
+	time.Sleep(6 * time.Second)
+	synctest.Wait()
+	if got := lockState(); got != stateLocked {
+		t.Errorf("lockState %v after the auto-relock time, want Locked", got)
+	}
+	if err := unlock(); err != nil {
+		t.Errorf("the next unlock: %v", err)
 	}
 }

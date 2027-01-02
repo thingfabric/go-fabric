@@ -1026,22 +1026,32 @@ func (s *DoorLockServer) lockCommand(actuation Actuation) specserver.CommandHand
 		// The lock moved but its records were not saved: the physical
 		// outcome stands, so the relock follows the lock as after a
 		// success, and the command answers FAILURE.
-		if err != nil && !errors.Is(err, errRecordsNotSaved) {
+		// It stands as well when the host's clock panicked after the move.
+		if err != nil && !errors.Is(err, errRecordsNotSaved) && !errors.Is(err, errNotCompleted) {
 			return nil, err
 		}
-		s.mu.Lock()
-		if actuation == ActuationLock {
-			s.stopAutoRelockLocked()
-			s.timed.Command(0)
-		} else {
-			s.scheduleAutoRelockLocked(ctx, timeout)
-		}
-		s.mu.Unlock()
+		s.relockAfter(ctx, actuation, timeout)
 		s.timed.Tell(ctx)
 		s.lockStateReported(ctx) // moved
 		return nil, err
 	}
 }
+
+// relockAfter has the auto-relock follow a lock that moved.
+func (s *DoorLockServer) relockAfter(ctx context.Context, actuation Actuation, timeout *uint16) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if actuation == ActuationLock {
+		s.stopAutoRelockLocked()
+		s.timed.Command(0)
+	} else {
+		s.scheduleAutoRelockLocked(ctx, timeout)
+	}
+}
+
+// errNotCompleted marks a lock operation the hardware carried out whose completion, its
+// records and timers, a panic of the host's code cut short. The physical outcome stands.
+var errNotCompleted = errors.New("lock: complete the operation")
 
 // errRecordsNotSaved marks a lock operation the hardware carried out whose records
 // the AuthStore refused to save. The physical outcome stands: the records
@@ -1727,7 +1737,9 @@ func (s *DoorLockServer) commitMoved(ctx context.Context, fn func()) error {
 	s.mu.Lock()
 	pending := s.dirty
 	s.dirty = false
-	fn()
+	// fn arms timers on the host's clock. What it changed before a panic stands, as the
+	// hardware moved.
+	ferr := observe.Caught(func() error { fn(); return nil })
 	own := s.dirty
 	dirty := own || pending
 	s.dirty = false
@@ -1758,6 +1770,9 @@ func (s *DoorLockServer) commitMoved(ctx context.Context, fn func()) error {
 		}
 	}
 	s.emit(ctx, events)
+	if ferr != nil {
+		return spec.Errorf(contract.StatusFailure, "%w: %w", errNotCompleted, errors.Join(ferr, err))
+	}
 	return err
 }
 

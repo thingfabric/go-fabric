@@ -11,6 +11,7 @@ import (
 	"net"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	bidef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
@@ -821,25 +822,29 @@ func (b *Bridge) handleIMOpcode(ctx context.Context, rx inbound, payload []byte)
 	// tracer this is a nil check.
 	if b.obs.tracer.Load() != nil {
 		if name, ok := imServerSpanName(rx.proto.Opcode); ok {
-			return b.serveIMContained(ctx, rx, payload, func() error { return b.serveIMTraced(ctx, name, rx, payload, dispatcher) })
+			return b.serveIMContained(ctx, rx, payload, func(rx inbound) error { return b.serveIMTraced(ctx, name, rx, payload, dispatcher) })
 		}
 	}
-	return b.serveIMContained(ctx, rx, payload, func() error { return b.serveIMRequest(ctx, rx, payload, dispatcher) })
+	return b.serveIMContained(ctx, rx, payload, func(rx inbound) error { return b.serveIMRequest(ctx, rx, payload, dispatcher) })
 }
 
 // serveIMContained is serve, with a panic outside the dispatcher's own recovery — a
 // host's cluster server describing itself to the access check, its access control —
 // ended here: logged, counted, and the message answered FAILURE as a whole, or
 // acknowledged when it suppresses its response. Dropping it would leave the peer to
-// its timeout.
-func (b *Bridge) serveIMContained(ctx context.Context, rx inbound, payload []byte, serve func() error) error {
-	err := observe.Caught(serve)
+// its timeout. A message of which an answer went out before the panic gets no second one.
+func (b *Bridge) serveIMContained(ctx context.Context, rx inbound, payload []byte, serve func(rx inbound) error) error {
+	rx.replied = new(atomic.Bool)
+	err := observe.Caught(func() error { return serve(rx) })
 	p := observe.PanicIn(err)
 	if p == nil {
 		return err
 	}
 	p.Log(b.logger, "matter.bridge.panic", "im_request")
 	b.panicRecovered()
+	if rx.replied.Load() {
+		return err
+	}
 	suppress := rx.proto.Opcode != im.OpcodeReadRequest && rx.proto.Opcode != im.OpcodeSubscribeRequest && im.SuppressResponseOf(payload)
 	if rerr := b.replyStatusUnlessSuppressed(ctx, suppress, rx, "panic", contract.StatusFailure); rerr != nil {
 		return rerr

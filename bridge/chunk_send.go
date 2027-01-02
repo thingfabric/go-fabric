@@ -49,6 +49,9 @@ type chunkLeg struct {
 	// before the wait: a request's handler hands its session's turn on,
 	// as the answer arrives on that session.
 	beforeWait func()
+	// sent, when set, runs after each chunk that went out on a session of another
+	// stack; send notes it itself on one of the bridge.
+	sent func()
 }
 
 // chunkWait is what [Bridge.sendChunk] does about the answer to a chunk.
@@ -87,7 +90,11 @@ type chunkSent struct {
 // stack the exchange does the arming ([Bridge.sendForeignChunk]).
 func (b *Bridge) sendChunk(leg chunkLeg, i int, body []byte, chunk im.ReportData, wait chunkWait) (chunkSent, error) {
 	if r := foreignOf(leg.src); r != nil {
-		return b.sendForeignChunk(r, leg, i, body, wait)
+		out, err := b.sendForeignChunk(r, leg, i, body, wait)
+		if out.sent && leg.sent != nil {
+			leg.sent()
+		}
+		return out, err
 	}
 	var waitCh <-chan statusAnswer
 	if wait != chunkNoWait {

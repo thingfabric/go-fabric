@@ -1402,7 +1402,9 @@ func (r *OTASoftwareUpdateRequestor) persistOwing(ctx context.Context, dropped d
 	r.mu.Unlock()
 	if err != nil {
 		r.logger.WarnContext(ctx, "matter.ota.persist_state", slog.Any("err", err))
-		observe.LogPanic(r.logger, "matter.ota.panic", "persist_state", err)
+		if !drop { // a drop's caller reports it, the stack with it
+			observe.LogPanic(r.logger, "matter.ota.panic", "persist_state", err)
+		}
 	}
 	return err
 }

@@ -8,17 +8,22 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"errors"
+	"log/slog"
+	"strings"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
+	"thingfabric.dev/go-fabric/store/memstore"
 )
 
 // panickingSettings is a settingsFake whose writes panic while broken is set.
@@ -156,4 +161,145 @@ func TestAFabricTheStorePanickedOverIsRolledBack(t *testing.T) {
 	if resp, err := addNOC(); err != nil || nocAnswer(resp).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 		t.Errorf("the next AddNOC: %+v, %v", resp, err)
 	}
+}
+
+// halfRemoved is a store that fails its removals of a fabric, after the row went when
+// removes is set, and that then cannot read a fabric while blind is set.
+type halfRemoved struct {
+	restartStore
+	removes, panics, blind, fails bool
+}
+
+func (s *halfRemoved) RemoveFabric(ctx context.Context, idx datatype.FabricIndex) error {
+	if !s.fails {
+		return s.restartStore.RemoveFabric(ctx, idx)
+	}
+	if s.removes {
+		if err := s.restartStore.RemoveFabric(ctx, idx); err != nil {
+			return err
+		}
+	}
+	if s.panics {
+		panic("the store is broken")
+	}
+	return errCrashed
+}
+
+func (s *halfRemoved) GetFabric(ctx context.Context, idx datatype.FabricIndex) (store.FabricRecord, error) {
+	if s.blind {
+		return store.FabricRecord{}, errCrashed
+	}
+	return s.restartStore.GetFabric(ctx, idx)
+}
+
+// TestARemovalTheStoreFailedAfterIsFinished: a store that removed the fabric's row and
+// then failed has removed the fabric, so its sessions are told to close and its instance
+// is withdrawn, once. Where the store cannot say at first, the next removal finishes it,
+// and no other fabric gets the index before. A fabric whose row stays stays.
+func TestARemovalTheStoreFailedAfterIsFinished(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		st *halfRemoved
+		// first and retry: whether the removal succeeds and whether it does again.
+		first, retry bool
+	}{
+		"an error":                           {st: &halfRemoved{removes: true}, first: true},
+		"a panic":                            {st: &halfRemoved{removes: true, panics: true}, first: true},
+		"the store cannot say, row gone":     {st: &halfRemoved{removes: true, blind: true}, retry: true},
+		"the store cannot say, row stays":    {st: &halfRemoved{blind: true}, retry: true},
+		"the row stays":                      {st: &halfRemoved{}, retry: true},
+		"a panic that left the row standing": {st: &halfRemoved{panics: true}, retry: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ctx := context.Background()
+			st := tc.st
+			st.restartStore = memstore.New()
+			removed, withdrawn, left := 0, 0, 0
+			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
+				Version: versiontest.Profile(), Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0),
+				OnFabricWithdraw: func(context.Context, [8]byte, datatype.NodeID) { withdrawn++ },
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, _, idx := commissionTestFabric(ctx, t, oc)
+			commitForTest(t, oc)
+			oc.ClearPendingState()
+			oc.OnFabricLeaving(func(context.Context, datatype.FabricIndex) { left++ })
+			oc.OnFabricRemoved(func(context.Context, datatype.FabricIndex) { removed++ })
+
+			st.fails = true
+			blind := st.blind
+			st.blind = false
+			if blind { // blind from the leaving on: the row is read, then the store fails
+				oc.OnFabricLeaving(func(context.Context, datatype.FabricIndex) { st.blind = true })
+			}
+			err = observe.Caught(func() error { return oc.RemoveFabric(ctx, idx) })
+			if (err == nil) != tc.first || (removed == 1) != tc.first {
+				t.Fatalf("the removal: %v, %d told, want success %t", err, removed, tc.first)
+			}
+			st.fails, st.blind = false, false
+			if blind && st.removes {
+				if _, _, other := commissionTestFabric(ctx, t, oc); other == idx {
+					t.Error("a new fabric got the index whose removal is not finished")
+				}
+				commitForTest(t, oc)
+			}
+			err = oc.RemoveFabric(ctx, idx)
+			if (err == nil) != tc.retry {
+				t.Errorf("the next removal: %v, want success %t", err, tc.retry)
+			}
+			if removed != 1 || withdrawn != 1 || left < 1 {
+				t.Errorf("removed told %d times, withdrawn %d, leaving %d; want 1, 1 and at least 1", removed, withdrawn, left)
+			}
+			if err := oc.RemoveFabric(ctx, idx); !errors.Is(err, store.ErrFabricNotFound) {
+				t.Errorf("a removal after the end: %v, want ErrFabricNotFound", err)
+			}
+		})
+	}
+}
+
+// TestAPanicIsLoggedWithItsStackOnce: a server that returns its store's panic leaves the
+// stack to the caller that gets it, and one that answers nobody logs it.
+func TestAPanicIsLoggedWithItsStackOnce(t *testing.T) {
+	t.Parallel()
+	t.Run("SetDSTOffset of no offsets returns it", func(t *testing.T) {
+		t.Parallel()
+		var logs syncBuffer
+		st := &panickingSettings{settingsFake: newSettingsFake(), broken: true}
+		srv, err := core.NewTimeSynchronization(core.TimeSynchronizationConfig{
+			Version: versiontest.Profile(), Features: tsdef.FeatureTimeZone, Store: st, Logger: slog.New(slog.NewTextHandler(&logs, nil)),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+		if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetDstOffset, tsdef.SetDstOffsetRequest{}); !observe.Panicked(err) {
+			t.Errorf("answered %v, want the store's panic", err)
+		}
+		if strings.Contains(logs.String(), "matter.timesync.panic") {
+			t.Errorf("the panic the command returned is logged as well:\n%s", logs.String())
+		}
+	})
+	t.Run("OnWithRecallGlobalScene logs it", func(t *testing.T) {
+		t.Parallel()
+		var logs syncBuffer
+		st := mustNew(core.NewScenesState(core.ScenesStateConfig{
+			Version: versiontest.Profile(), Load: func(context.Context) ([]byte, error) { panic("the store is broken") }, Save: func(context.Context, []byte) error { return nil },
+			Logger: slog.New(slog.NewTextHandler(&logs, nil)),
+		}))
+		s, err := core.NewScenesManagement(core.ScenesConfig{
+			Version: versiontest.Profile(), State: st, Siblings: func() []contract.ClusterServer { return nil },
+			GroupKnown:  func(context.Context, datatype.FabricIndex, datatype.GroupID) bool { return true },
+			ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1}, nil },
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.RecallGlobalScene(context.Background(), 1)
+		if got := strings.Count(logs.String(), "matter.scenes.panic"); got != 1 {
+			t.Errorf("the panic is logged %d times, want once:\n%s", got, logs.String())
+		}
+	})
 }

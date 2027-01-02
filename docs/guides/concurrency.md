@@ -161,6 +161,12 @@ written: it goes on with the records from before the command and saves them agai
 with the next command that commits. A command that changes no record itself keeps its
 own outcome while that save goes on failing: the door locks and answers `SUCCESS`.
 Until such a save succeeds, a restart may find what was refused, such as a new PIN.
+The TLS clusters do the same with their certificates and endpoints, and save again with
+the next command whether or not it changes anything; until then a restart may find a
+root certificate that was refused. A store that fails a fabric's removal after the
+fabric's row went has removed the fabric: its sessions close as after any removal. While
+the store cannot say whether the row is there, the fabric's index stays taken, and the
+next removal finishes the work.
 
 **Cluster servers** (`MatterRead`, `MatterWrite`, `MatterInvoke`). No
 dispatcher lock is held while a server is called. A call runs on its

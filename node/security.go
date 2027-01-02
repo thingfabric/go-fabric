@@ -1367,7 +1367,7 @@ func buildCaseAdapter(life context.Context, sessions *operational.Manager, ids *
 	// The session is installed establishing; the bridge reports its
 	// handshake's end ([caseEstablishment]).
 	establishing := newCaseEstablishment(storeCtx, sessions, ids, logger, onOpened)
-	install := func(est sigma.Established) error {
+	install := func(est sigma.Established) (err error) {
 		// Everything is taken from the session the handshake step built
 		// (est) rather than captured at factory time — the destination
 		// resolver may have landed on a different fabric than the one
@@ -1387,10 +1387,22 @@ func buildCaseAdapter(life context.Context, sessions *operational.Manager, ids *
 		// replaced at its establishment, or gives it back when it installs
 		// nothing or its handshake ends without an established session
 		// ([caseEstablishment.complete]).
-		var presented []byte
+		var presented *resumeClaim
 		if est.Resume.Resumed {
-			presented = est.Resume.PresentedResumptionID
+			presented = ids.claims.holder(est.Resume.PresentedResumptionID)
 		}
+		// Whatever host code panics below, a store or a logger, the session it
+		// leaves is none of the host's: nobody would report its handshake's end.
+		// Cleared here, as after a refusal, and the panic goes on.
+		var opened *operational.Entry
+		var pending *pendingCASE
+		done := false
+		defer func() {
+			if !done && err == nil {
+				establishing.abandon(pending, presented, opened)
+				held.release(effectiveID)
+			}
+		}()
 		// The initiator's Sigma1 SessionParameters size the session's
 		// retransmissions and name its transports (matter.js
 		// CaseServer.ts:334 at 2fc8945be, :196 on resumption, →
@@ -1416,7 +1428,9 @@ func buildCaseAdapter(life context.Context, sessions *operational.Manager, ids *
 			// Establishing: the pickers, the listing and the per-peer cap
 			// leave it out until the adapter reports the handshake
 			// completed ([caseEstablishment.complete]).
-			return sessions.OpenEstablishing(stake, operational.CASESession{FabricIndex: fabricIndex, LocalNodeID: localNodeID, PeerNodeID: peerNodeID, PeerSessionID: peerSessionID, PeerCATs: peerCATs, Keys: keys, PeerParameters: peerParams})
+			var err error
+			opened, err = sessions.OpenEstablishing(stake, operational.CASESession{FabricIndex: fabricIndex, LocalNodeID: localNodeID, PeerNodeID: peerNodeID, PeerSessionID: peerSessionID, PeerCATs: peerCATs, Keys: keys, PeerParameters: peerParams})
+			return opened, err
 		})
 		if openErr != nil {
 			held.release(effectiveID)
@@ -1429,7 +1443,7 @@ func buildCaseAdapter(life context.Context, sessions *operational.Manager, ids *
 		// handshake's own value — the singleton adapter's responder may
 		// serve another Sigma1 before the completion — and saved once the
 		// session is established ([caseEstablishment.complete]).
-		pending := &pendingCASE{entry: entry, gen: gen, presented: presented}
+		pending = &pendingCASE{entry: entry, gen: gen, presented: presented}
 		if id, secret := est.ResumptionID, est.SharedSecret; len(id) == 16 && len(secret) > 0 {
 			// With the initiator's session parameters, as a CASE client
 			// that resumes from the same record keeps them. A resumed session keeps
@@ -1457,6 +1471,7 @@ func buildCaseAdapter(life context.Context, sessions *operational.Manager, ids *
 			slog.Int("session_id", int(entry.SessionID())),
 			slog.Int("fabric_index", int(fabricIndex)),
 			slog.Uint64("node_id", uint64(peerNodeID)))
+		done = true
 		return nil
 	}
 	return bridge.NewCaseAdapter(bridge.CaseConfig{
@@ -1532,7 +1547,9 @@ type pendingCASE struct {
 	hasRec    bool
 	turn      *recordTurn
 	gen       uint64
-	presented []byte
+	presented *resumeClaim
+	// put: entries held it. Its install's goroutine alone reads and writes it.
+	put bool
 }
 
 // discard ends p without a save: the presented id goes back, the record's
@@ -1645,12 +1662,40 @@ func (s *caseEstablishment) put(p *pendingCASE) {
 	}
 	replaced := s.entries[p.entry.SessionID()]
 	s.entries[p.entry.SessionID()] = p
+	p.put = true
 	s.mu.Unlock()
 	if replaced != nil && replaced != p {
 		replaced.discard(&s.ids.claims)
 	}
 	if s.afterPut != nil {
 		s.afterPut()
+	}
+}
+
+// abandon ends what an install that did not return left: p, or the claim it had when it
+// had no p yet, and its session, nil when none was opened.
+func (s *caseEstablishment) abandon(p *pendingCASE, presented *resumeClaim, opened *operational.Entry) {
+	if p != nil {
+		s.withdraw(p)
+	} else {
+		s.ids.claims.release(presented)
+	}
+	s.sessions.CloseEntry(opened)
+}
+
+// withdraw ends p, whose install did not return, as a failed handshake ends; its session
+// is the caller's to close. One that another install under the same id replaced is
+// discarded already.
+func (s *caseEstablishment) withdraw(p *pendingCASE) {
+	id := p.entry.SessionID()
+	s.mu.Lock()
+	cur := s.entries[id]
+	if cur == p {
+		delete(s.entries, id)
+	}
+	s.mu.Unlock()
+	if cur == p || !p.put {
+		p.discard(&s.ids.claims)
 	}
 }
 
@@ -1686,10 +1731,11 @@ func (c *caseIdentities) lookup(ctx context.Context) resumptionLookup {
 // or the resume installed nothing, so concurrent copies of one Sigma1 —
 // whatever their exchange or source node id — resume once.
 func (l resumptionLookup) ClaimResumptionID(id []byte) (release func(), ok bool) {
-	if !l.claims.claim(id) {
+	claim := l.claims.claim(id)
+	if claim == nil {
 		return nil, false
 	}
-	return func() { l.claims.release(id) }, true
+	return func() { l.claims.release(claim) }, true
 }
 
 // resumeClaims are the resumption ids a resume holds
@@ -1699,32 +1745,51 @@ func (l resumptionLookup) ClaimResumptionID(id []byte) (release func(), ok bool)
 // also after a later handshake replaced that peer's record: the set is
 // bounded by those resumes, each one authenticated (a valid resume MIC
 // over a record the store held), not by the store's records.
+//
+// A claim is one resume's, not the id's: releasing it again, by the bridge after the
+// install gave it back or the other way round, never frees the id for a later resume's
+// claim of it.
 type resumeClaims struct {
 	mu   sync.Mutex
-	held map[string]struct{}
+	held map[string]*resumeClaim
 }
 
-func (c *resumeClaims) claim(id []byte) bool {
+// resumeClaim is one resume's hold of id.
+type resumeClaim struct{ id string }
+
+// claim holds id; nil when another resume does.
+func (c *resumeClaims) claim(id []byte) *resumeClaim {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if _, taken := c.held[string(id)]; taken {
-		return false
+		return nil
 	}
 	if c.held == nil {
-		c.held = make(map[string]struct{})
+		c.held = make(map[string]*resumeClaim)
 	}
-	c.held[string(id)] = struct{}{}
-	return true
+	claim := &resumeClaim{id: string(id)}
+	c.held[claim.id] = claim
+	return claim
 }
 
-// release gives id back; nil or an id not held is a no-op.
-func (c *resumeClaims) release(id []byte) {
-	if len(id) == 0 {
+// holder is the claim that holds id, nil for none. The resume being installed asks for
+// its own: it holds the id until its install returns.
+func (c *resumeClaims) holder(id []byte) *resumeClaim {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.held[string(id)]
+}
+
+// release gives claim's id back; nil or a claim that holds nothing any more is a no-op.
+func (c *resumeClaims) release(claim *resumeClaim) {
+	if claim == nil {
 		return
 	}
 	c.mu.Lock()
-	delete(c.held, string(id))
-	c.mu.Unlock()
+	defer c.mu.Unlock()
+	if c.held[claim.id] == claim {
+		delete(c.held, claim.id)
+	}
 }
 
 // GetByID implements [sigma.ResumptionStore].

@@ -14,6 +14,7 @@ import (
 	"math"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -191,6 +192,14 @@ func (r endpointRecord) validate(key string) error {
 		ids[e.EndpointID] = true
 	}
 	return nil
+}
+
+// logNotSaved logs that the record under key is still to be saved, the stack of a panic
+// with it.
+func logNotSaved(ctx context.Context, logger *slog.Logger, key string, err error) {
+	logger = cmp.Or(logger, slog.Default())
+	logger.WarnContext(ctx, "matter.tls.records_not_saved", slog.String("key", key), slog.Any("err", err))
+	observe.LogPanic(logger, "matter.tls.panic", "save", err)
 }
 
 // save writes v under key.

@@ -837,7 +837,9 @@ func (a *CaseAdapter) processSigma1(payload []byte) (stepResult, error) {
 			// the state is that handshake's, and so is the id the responder
 			// announces.
 			if observe.PanicIn(err) != nil {
-				s.claim.Release() // the hook did not get to it
+				// The hook may not have got to it. The claim is this resume's
+				// alone: one the hook gave back already stays given back.
+				s.claim.Release()
 			}
 			a.stepRefused(s.step)
 			if !a.hasBegun() {

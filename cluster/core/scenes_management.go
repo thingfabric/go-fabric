@@ -837,6 +837,7 @@ func (s *ScenesManagement) RecallGlobalScene(ctx context.Context, fabricIndex da
 	if err := st.loadReporting(ctx); err != nil {
 		st.logger().WarnContext(ctx, "core: ScenesManagement: OnWithRecallGlobalScene recalls nothing: the scene table does not load",
 			"fabric", fabricIndex, "err", err)
+		observe.LogPanic(st.logger(), "matter.scenes.panic", "load", err)
 		return
 	}
 	s.recall(ctx, fabricIndex, globalScene, nil)

@@ -11,6 +11,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"sync"
 	"time"
@@ -191,8 +192,8 @@ type EvseServer struct {
 	// userMaxSet is false until a write or the host set the user's limit.
 	userMaxSet         bool
 	session            evseSession
-	importedAtTransfer int64
-	exportedAtTransfer int64
+	importedAtTransfer meterStart
+	exportedAtTransfer meterStart
 	enabledTimer       clock.Timer
 	quiesced           bool // MatterClose stopped the timer; SetEndpoint arms it again
 	targets            []evse.ChargingTargetScheduleStruct
@@ -1113,20 +1114,46 @@ func (s *EvseServer) computeDischargeLimitLocked(ctx context.Context) {
 	}
 }
 
+// meterStart is the meter's reading at the start of a transfer, unknown when the meter
+// panicked.
+type meterStart struct {
+	reading int64
+	unknown bool
+}
+
 // meterLocked is the host's energy meter, 0 without a host. It is read while a change of
 // state is half done: a panic of it is kept until the operation is whole (unlock), and
-// the meter stands at start, so the transfer counts no energy.
-func (s *EvseServer) meterLocked(ctx context.Context, discharging bool, start int64) (reading int64) {
+// the reading is not known.
+func (s *EvseServer) meterLocked(ctx context.Context, discharging bool) (reading int64, known bool) {
 	if s.host == nil {
-		return 0
+		return 0, true
 	}
 	if p := observe.Catch(func() { reading = s.host.EvseEnergyMeter(ctx, discharging) }); p != nil {
 		if s.meterPanic == nil {
 			s.meterPanic = p
 		}
-		return start
+		return 0, false
 	}
-	return reading
+	return reading, true
+}
+
+// transferredLocked is what the meter moved since start, the reading at the transfer's
+// start. Without one of the two readings the amount is not known, and the events' fields
+// have no value for that: it counts no energy and is logged.
+func (s *EvseServer) transferredLocked(ctx context.Context, discharging bool, start meterStart) int64 {
+	now, known := s.meterLocked(ctx, discharging)
+	if !known || start.unknown {
+		logger().WarnContext(ctx, "matter.evse.transfer_unmeasured",
+			slog.Bool("discharging", discharging), slog.Uint64("session_id", uint64(s.sessionIDLocked())))
+		return 0
+	}
+	return now - start.reading
+}
+
+// meterStartLocked reads the meter at the start of a transfer.
+func (s *EvseServer) meterStartLocked(ctx context.Context, discharging bool) meterStart {
+	reading, known := s.meterLocked(ctx, discharging)
+	return meterStart{reading: reading, unknown: !known}
 }
 
 func (s *EvseServer) sessionIDLocked() uint32 {
@@ -1140,13 +1167,13 @@ func (s *EvseServer) sessionIDLocked() uint32 {
 // (EnergyEvseDelegateImpl.cpp:1677-1710).
 func (s *EvseServer) energyTransferStartedLocked(ctx context.Context) {
 	ev := evse.EnergyTransferStartedEvent{SessionId: s.sessionIDLocked(), State: s.State(), MaximumCurrent: s.MaximumChargeCurrent()}
-	s.importedAtTransfer = s.meterLocked(ctx, false, s.importedAtTransfer)
+	s.importedAtTransfer = s.meterStartLocked(ctx, false)
 	if s.HasFeature(evse.FeatureV2X) {
-		s.exportedAtTransfer = s.meterLocked(ctx, true, s.exportedAtTransfer)
+		s.exportedAtTransfer = s.meterStartLocked(ctx, true)
 		discharge := s.actualDischarge
 		ev.MaximumDischargeCurrent = &discharge
 	} else {
-		s.exportedAtTransfer = 0
+		s.exportedAtTransfer = meterStart{}
 	}
 	_ = s.emitLocked(evse.EventEnergyTransferStarted, ev)
 }
@@ -1158,10 +1185,10 @@ func (s *EvseServer) energyTransferStartedLocked(ctx context.Context) {
 func (s *EvseServer) energyTransferStoppedLocked(ctx context.Context, reason evse.EnergyTransferStoppedReasonEnum, st evse.StateEnum) {
 	ev := evse.EnergyTransferStoppedEvent{
 		SessionId: s.sessionIDLocked(), State: st, Reason: reason,
-		EnergyTransferred: s.meterLocked(ctx, false, s.importedAtTransfer) - s.importedAtTransfer,
+		EnergyTransferred: s.transferredLocked(ctx, false, s.importedAtTransfer),
 	}
 	if s.HasFeature(evse.FeatureV2X) {
-		discharged := s.exportedAtTransfer - s.meterLocked(ctx, true, s.exportedAtTransfer)
+		discharged := -s.transferredLocked(ctx, true, s.exportedAtTransfer)
 		ev.EnergyDischarged = &discharged
 	}
 	_ = s.emitLocked(evse.EventEnergyTransferStopped, ev)

@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/store"
+	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -190,5 +191,89 @@ func TestAResumptionWhoseHookPanicsGivesTheClaimBack(t *testing.T) {
 	a.setOnEstablished(func(sigma.Established) error { return nil })
 	if op, _, err := replyParts(a.ProcessSigma1(s1)); err != nil || op != mrp.SCOpcodeSigma2Resume {
 		t.Fatalf("the next resume: opcode %#x, err %v; want a Sigma2_Resume", op, err)
+	}
+}
+
+// TestAPanicAfterTheResponseIsNoSecondAnswer: work a command left for after its response
+// panics. The controller has the one answer, the work left after it still runs, and the
+// panic is logged and counted once.
+func TestAPanicAfterTheResponseIsNoSecondAnswer(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		gh := newGroupsHarness(t, 1)
+		gh.allowAll()
+		m := &recordingMetrics{}
+		gh.bridge.AttachMetrics(m)
+		lamp := gh.lampIDs()[0]
+		ran := false
+		gh.lamps[uint16(lamp)].work = func(ctx context.Context) {
+			im.DeferAfterResponse(ctx, func() { panic("after the response") })
+			im.DeferAfterResponse(ctx, func() { ran = true })
+		}
+		gh.exchangeID++
+		xid := gh.exchangeID
+		payload := encodeInvokeRequestSuppress(t, false, im.ConcreteCommandPath{Endpoint: lamp, Cluster: 0x0006, Command: 0x02})
+		if err := gh.bridge.dispatch(t.Context(), gh.sealOn(xid, im.OpcodeInvokeRequest, payload), routeOf(gh.conn.LocalAddr())); err != nil {
+			t.Errorf("dispatch: %v", err)
+		}
+		if op, _, ok := gh.replyOn(xid); !ok || op != im.OpcodeInvokeResponse {
+			t.Errorf("answered %t with opcode %#x, want an InvokeResponse", ok, op)
+		}
+		if op, reply, ok := gh.replyOn(xid); ok {
+			t.Errorf("a second answer, opcode %#x payload %x", op, reply)
+		}
+		if !ran {
+			t.Error("the work left after the one that panicked did not run")
+		}
+		if got := m.counter(contract.MetricPanicsRecovered); got != 1 {
+			t.Errorf("%d panics counted, want 1", got)
+		}
+	})
+}
+
+// TestAnAnsweredRequestThatPanicsGetsNoSecondAnswer: a panic that comes once a message of
+// the answer is out is counted and answered no more, whether the message went out whole
+// or as a chunk; before one is out it is answered FAILURE.
+func TestAnAnsweredRequestThatPanicsGetsNoSecondAnswer(t *testing.T) {
+	t.Parallel()
+	for name, answer := range map[string]func(b *Bridge, rx inbound) error{
+		"nothing sent": func(*Bridge, inbound) error { return nil },
+		"answered": func(b *Bridge, rx inbound) error {
+			return b.replyStatus(rx, "test", contract.StatusSuccess)
+		},
+		"a chunk sent": func(b *Bridge, rx inbound) error {
+			_, err := b.replyChunkLeg(context.Background(), "test", rx, im.OpcodeReportData).send(0, []byte{0x15, 0x18})
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			inBubble(t, func(t *testing.T) {
+				gh := newGroupsHarness(t, 1)
+				m := &recordingMetrics{}
+				gh.bridge.AttachMetrics(m)
+				rx := inbound{
+					src: routeOf(gh.conn.LocalAddr()), hdr: &message.Header{SessionID: harnessLocalSessionID, MessageCounter: 7},
+					proto: message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: im.OpcodeInvokeRequest, ExchangeID: 77, ProtocolID: im.InteractionModelProtocolID},
+				}
+				_ = gh.bridge.serveIMContained(t.Context(), rx, nil, func(rx inbound) error {
+					if err := answer(gh.bridge, rx); err != nil {
+						t.Error(err)
+					}
+					panic("the host's code")
+				})
+				op, reply, ok := gh.replyOn(77)
+				failure := op == im.OpcodeStatusResponse && bytes.Contains(reply, []byte{0x24, 0x00, byte(contract.StatusFailure)})
+				if want := name == "nothing sent"; !ok || failure != want {
+					t.Errorf("first answer: %t opcode %#x payload %x; FAILURE %t, want %t", ok, op, reply, failure, want)
+				}
+				if op, reply, ok := gh.replyOn(77); ok {
+					t.Errorf("a second answer, opcode %#x payload %x", op, reply)
+				}
+				if got := m.counter(contract.MetricPanicsRecovered); got != 1 {
+					t.Errorf("%d panics counted, want 1", got)
+				}
+			})
+		})
 	}
 }

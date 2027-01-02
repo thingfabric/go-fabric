@@ -4,15 +4,19 @@
 package core
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 
 	otadef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/observe"
 )
 
 // r4RefusingOtaStore refuses SaveOTARequestorState while refuse is set.
@@ -88,5 +92,34 @@ func TestOTARequestorLaterSaveSettlesAnOwedDrop(t *testing.T) {
 	h.r.addActiveOtaProvider(ctx, otadef.ProviderLocation{FabricIndex: 1, ProviderNodeId: 0x66, Endpoint: 0}, nil)
 	if held := h.r.MatterHeldFabrics(); !slices.Equal(held, []datatype.FabricIndex{1}) {
 		t.Errorf("MatterHeldFabrics = %v after a later save landed, want [1]", held)
+	}
+}
+
+// brokenOtaStore is a store whose save of the state panics.
+type brokenOtaStore struct{ OTARequestorStore }
+
+func (brokenOtaStore) SaveOTARequestorState(context.Context, []byte) error {
+	panic("the store is broken")
+}
+
+// TestADropReturnsTheStoresPanicUnlogged: the drop of a fabric returns the panic of its
+// save, whose stack is the caller's to log; a save nobody is told of logs it.
+func TestADropReturnsTheStoresPanicUnlogged(t *testing.T) {
+	t.Parallel()
+	var logs bytes.Buffer
+	h := newOtaHarness(t, func(c *OTARequestorConfig) {
+		c.Store = brokenOtaStore{c.Store}
+		c.Logger = slog.New(slog.NewTextHandler(&logs, nil))
+	})
+	h.r.addActiveOtaProvider(context.Background(), otadef.ProviderLocation{FabricIndex: 2, ProviderNodeId: 0x77}, nil)
+	if got := strings.Count(logs.String(), "matter.ota.panic"); got != 1 {
+		t.Errorf("the save nobody is told of: %d panics logged, want 1", got)
+	}
+	logs.Reset()
+	if err := h.r.MatterDropFabric(context.Background(), 2); !observe.Panicked(err) {
+		t.Errorf("the drop answered %v, want the store's panic", err)
+	}
+	if strings.Contains(logs.String(), "matter.ota.panic") {
+		t.Errorf("the panic the drop returned is logged as well:\n%s", logs.String())
 	}
 }

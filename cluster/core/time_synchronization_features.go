@@ -441,7 +441,7 @@ func (t *TimeSynchronization) settleDSTOffsetLocked(ctx context.Context, p *pend
 	held := len(t.state.dstOffset)
 	state, list := dstOffsetAt(t.state.dstOffset, now)
 	if len(list) == 0 && held > 0 {
-		_ = t.clearDSTOffsetLocked(ctx, p) // logged; a state read has no caller to answer
+		t.dropDSTOffsetLocked(ctx, p) // a state read has no caller to answer
 		return state, nil
 	}
 	t.state.dstOffset = list
@@ -456,13 +456,12 @@ func (t *TimeSynchronization) settleDSTOffsetLocked(ctx context.Context, p *pend
 // clearDSTOffsetLocked is chip's ClearDSTOffset (TimeSynchronizationCluster.cpp:826-832): the list
 // emptied and stored, and DSTTableEmpty. A refused store leaves the list
 // empty in memory, reports nothing and answers the store's error, which
-// SetDSTOffset([]) returns and the other callers only log.
+// SetDSTOffset([]) returns; the others call dropDSTOffsetLocked.
 func (t *TimeSynchronization) clearDSTOffsetLocked(ctx context.Context, p *pending) error {
 	was := t.featureLocked(timesyncdef.AttrDstOffset)
 	t.state.dstOffset = nil
 	if err := t.save(ctx, timeSyncKeyDSTOffset, []timesyncdef.DSTOffsetStruct{}); err != nil {
 		t.logger().WarnContext(ctx, "matter.timesync.store_failed", slog.String("what", "DSTOffset"), slog.String("reason", err.Error()))
-		observe.LogPanic(t.logger(), "matter.timesync.panic", "save", err)
 		return err
 	}
 	t.movedLocked(p, timesyncdef.AttrDstOffset, was)
@@ -470,6 +469,12 @@ func (t *TimeSynchronization) clearDSTOffsetLocked(ctx context.Context, p *pendi
 		t.emit(ctx, timesyncdef.EventDstTableEmpty, timesyncdef.DstTableEmptyEvent{})
 	})
 	return nil
+}
+
+// dropDSTOffsetLocked is clearDSTOffsetLocked for a caller that answers nobody: the stack
+// of a store's panic is logged here.
+func (t *TimeSynchronization) dropDSTOffsetLocked(ctx context.Context, p *pending) {
+	observe.LogPanic(t.logger(), "matter.timesync.panic", "save", t.clearDSTOffsetLocked(ctx, p))
 }
 
 // timeZoneStatusEvent is EmitTimeZoneStatusEvent (TimeSynchronizationCluster.cpp:124-141): the active
@@ -1089,7 +1094,7 @@ func (t *TimeSynchronization) handleSetTimeZone(ctx context.Context, fields any)
 	}
 	if resp.DstOffsetRequired {
 		state, _ := t.settleDSTOffsetLocked(ctx, &p) // a list the store refuses is cleared next
-		_ = t.clearDSTOffsetLocked(ctx, &p)          // logged; SetTimeZone does not answer it
+		t.dropDSTOffsetLocked(ctx, &p)               // SetTimeZone does not answer a refusal
 		if state == timeStateActive || state == timeStateChanged {
 			t.dstStatusEvent(&p, false)
 		}
