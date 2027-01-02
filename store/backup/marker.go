@@ -224,6 +224,14 @@ func (b *beginning) readMarks() (err error) {
 	if b.mark, b.marked, err = b.d.readMarker(); err != nil {
 		return err
 	}
+	b.startedOnDisk = b.mark.Started
+	if b.marked && b.d.unsaved != nil {
+		onDisk, _, err := readMark(b.path(Marker))
+		if err != nil {
+			return err
+		}
+		b.startedOnDisk = onDisk.Started
+	}
 	if b.marked {
 		_ = os.Remove(b.path(begunFile))
 	} else if b.mark, b.again, err = readMark(b.path(begunFile)); err != nil {

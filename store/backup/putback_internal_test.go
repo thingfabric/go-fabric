@@ -8,6 +8,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -405,5 +406,67 @@ func TestARestoredFileIsTakenForOneOnce(t *testing.T) {
 	putInPlace(t, dir, node, old)
 	if _, got := mustBegin(t, dir, one); got[0].Reason != PutBack {
 		t.Errorf("%+v (%v), want it raised", got[0], got[0].Reason)
+	}
+}
+
+// A start that goes on with a restore that was cut short announces nothing anew, which
+// would need room on the disk, and a restore sets the live store aside with its log.
+func TestARestoreCutBeforeTheNames(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	live := filepath.Join(dir, node)
+	writeStore(t, live, older)
+	d, _ := mustBegin(t, dir, one)
+	take(t, d, node)
+	db := openStore(t, live)
+	if err := store.New(db).SetSetting(t.Context(), valueKey, "in the log"); err != nil {
+		t.Fatal(err)
+	}
+	log, file := read(t, live+"-wal"), read(t, live)
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	write(t, live, file)
+	dir = archive(t, dir)
+	live = filepath.Join(dir, node)
+	write(t, live+"-wal", log)
+	if _, _, err := begin(t.Context(), dir, one, func(s string) bool { return s == "mark the start of "+node }); !errors.Is(err, errInterrupted) {
+		t.Fatalf("Begin = %v, want it cut", err)
+	}
+	endProcess(t, dir)
+	var said []string
+	_, got, err := begin(t.Context(), dir, one, func(s string) bool { said = append(said, s); return false })
+	if err != nil || got[0].Reason != Restored || slices.Contains(said, "name the decision") {
+		t.Errorf("%+v, %v after %q, want it to go on with the decision", got, err, said)
+	}
+	aside := filepath.Join(dir, SetAside, node, node)
+	if !isThere(t, aside) || !isThere(t, aside+"-wal") || read(t, aside+"-wal") != log {
+		t.Error("the former store is not set aside with its log")
+	}
+}
+
+// A start that ends after it named the store, in a process that could not write its marker
+// before, leaves a store the next one of the process knows.
+func TestACutStartAfterAnUnwrittenMarker(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeStore(t, filepath.Join(dir, node), newer)
+	mustBegin(t, dir, one)
+	want := readStore(t, filepath.Join(dir, node)).event
+	var giveBack func()
+	if _, _, err := begin(t.Context(), dir, one, func(step string) bool {
+		if step == "mark" {
+			giveBack = asFolder(t, filepath.Join(dir, Marker))
+		}
+		return false
+	}); err != nil {
+		t.Fatal(err)
+	}
+	giveBack()
+	if _, _, err := begin(t.Context(), dir, one, func(step string) bool { return step == "mark" }); !errors.Is(err, errInterrupted) {
+		t.Fatalf("Begin = %v, want it cut", err)
+	}
+	if _, got := beginBeside(t, dir, one); got[0].Reason != Running || readStore(t, filepath.Join(dir, node)).event != want {
+		t.Errorf("%+v (%v), want the store of the last run", got[0], got[0].Reason)
 	}
 }

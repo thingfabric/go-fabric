@@ -6,6 +6,7 @@ package backup
 import (
 	"context"
 	"crypto/rand"
+	"database/sql"
 	"errors"
 	"fmt"
 	"os"
@@ -45,12 +46,13 @@ func (b *beginning) lookForPutBack(ctx context.Context, it *item) error {
 			return nil
 		}
 	}
-	mark, can, err := b.markOf(ctx, it.Name)
+	change, resumed := b.resumed[it.Name]
+	mark, can, err := b.markOf(ctx, it.Name, listed)
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
 	if err == nil && can {
-		if first, _, _ := strings.Cut(mark, " "); first == storeseam.MarkRestored {
+		if first, _, _ := strings.Cut(mark, " "); first == storeseam.MarkRestored && (listed || !resumed) { // or it is that of the start that was cut short
 			it.restored = mark
 		}
 		it.putBack = listed && !b.isOurs(it.Name, mark)
@@ -58,13 +60,21 @@ func (b *beginning) lookForPutBack(ctx context.Context, it *item) error {
 	if it.putBack {
 		b.was = without(b.was, it.Name)
 	} else if !listed { // a start that was cut short may have taken it off
-		it.putBack = b.resumed[it.Name].Reason == PutBack.String()
+		it.putBack = change.Reason == PutBack.String()
 	}
 	return nil
 }
 
-// markOf is [storeseam.StartMark] of the live store name.
-func (b *beginning) markOf(ctx context.Context, name string) (mark string, can bool, err error) {
+// markOf is [storeseam.StartMark] of the live store name. One that is not listed stays as it
+// is, log included: a start may be about to set it aside.
+func (b *beginning) markOf(ctx context.Context, name string, listed bool) (mark string, can bool, err error) {
+	if !listed {
+		err = storeseam.Look(ctx, b.held[name].Path, func(db *sql.DB) (err error) {
+			mark, can, err = storeseam.StartMark(ctx, db)
+			return err
+		})
+		return mark, can, err
+	}
 	db, err := b.held[name].Open()
 	if err != nil {
 		return "", false, err
@@ -86,7 +96,6 @@ func hasLog(path string) bool {
 // isOurs reports whether mark is that of the store name as the last start left it, or as
 // [store.Restore] put it there since.
 func (b *beginning) isOurs(name, mark string) bool {
-	known := b.mark.Started[name]
 	id, former, _ := strings.Cut(mark, " ")
 	switch id {
 	case storeseam.MarkCopy:
@@ -94,7 +103,12 @@ func (b *beginning) isOurs(name, mark string) bool {
 	case storeseam.MarkRestored:
 		return !slices.Contains(b.mark.Restored[name], mark)
 	}
-	return id == known || id != "" && former == known
+	for _, known := range []string{b.mark.Started[name], b.startedOnDisk[name]} {
+		if id == known || id != "" && former == known {
+			return true
+		}
+	}
+	return false
 }
 
 // drawStarts draws the names of this start. One that goes on with the decision of a start
@@ -133,9 +147,8 @@ func (b *beginning) markStarts(ctx context.Context, items []*item) error {
 		// Another program that has the database open, a shell for one, can keep the name in
 		// the log. Then the file alone says nothing to the next start.
 		alone, aloneErr := storeseam.StartMarkAlone(ctx, b.held[it.Name].Path)
-		if id, _, _ := strings.Cut(alone, " "); err != nil || aloneErr != nil || id == "" || id != b.started[it.Name] {
-			b.inLog[it.Name] = true
-		}
+		id, _, _ := strings.Cut(alone, " ")
+		b.inLog[it.Name] = can && (err != nil || aloneErr != nil || id == "" || id != b.started[it.Name])
 	}
 	return nil
 }
