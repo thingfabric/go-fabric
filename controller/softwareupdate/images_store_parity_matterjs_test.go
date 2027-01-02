@@ -245,7 +245,7 @@ func TestImagesDeleteParity(t *testing.T) {
 	vendor, product := datatype.VendorID(0xfff1), uint16(0x8000)
 	remainingIs8001 := func(t *testing.T, imgs *Images) {
 		t.Helper()
-		if r := imgs.Find(ctx, FindOptions{}); len(r) != 1 || r[0].ProductID != 0x8001 {
+		if r := findAll(t, imgs, FindOptions{}); len(r) != 1 || r[0].ProductID != 0x8001 {
 			t.Fatalf("remaining %+v, want the 8001 image", r)
 		}
 	}
@@ -267,7 +267,7 @@ func TestImagesDeleteParity(t *testing.T) {
 		if n, err := imgs.Delete(ctx, DeleteOptions{Products: VendorProducts(vendor), Modes: ModesOf(ModeProd)}); err != nil || n != 2 {
 			t.Fatalf("Delete = %d, %v, want 2", n, err)
 		}
-		if r := imgs.Find(ctx, FindOptions{}); len(r) != 0 {
+		if r := findAll(t, imgs, FindOptions{}); len(r) != 0 {
 			t.Fatalf("remaining %+v", r)
 		}
 	})
@@ -316,7 +316,7 @@ func TestImagesDeleteParity(t *testing.T) {
 		imgs, _, f := deleteFixture(t)
 		img4 := createOtaImage(t, 0xfff1, 0x8000, 4)
 		mustDownload(t, imgs, ledgerUpdate(f.add("/ota4.bin", img4), 0xfff1, 0x8000, 4, len(img4), 0), true)
-		if r := imgs.Find(ctx, FindOptions{}); len(r) != 3 {
+		if r := findAll(t, imgs, FindOptions{}); len(r) != 3 {
 			t.Fatalf("stored %v, want 3", filenames(r))
 		}
 		if n, err := imgs.Delete(ctx, DeleteOptions{Products: OneProduct(vendor, product), Modes: ModesOf(ModeProd)}); err != nil || n != 2 {
@@ -396,7 +396,7 @@ func TestImagesSpecificationVersionParity(t *testing.T) {
 	}
 	entry := func(t *testing.T, imgs *Images) StoredImage {
 		t.Helper()
-		found := imgs.Find(ctx, FindOptions{Products: OneProduct(vendor, product)})
+		found := findAll(t, imgs, FindOptions{Products: OneProduct(vendor, product)})
 		if len(found) != 1 {
 			t.Fatalf("found %v, want one image", filenames(found))
 		}
@@ -618,7 +618,7 @@ func TestImagesOfflineParity(t *testing.T) {
 		return imgs, info
 	}
 	storedNames := func(imgs *Images) []string {
-		return filenames(imgs.Find(ctx, FindOptions{Products: OneProduct(vendor, product)}))
+		return filenames(findAll(t, imgs, FindOptions{Products: OneProduct(vendor, product)}))
 	}
 	badChecksum := func(info UpdateInfo) UpdateInfo {
 		v := info.record
@@ -808,7 +808,7 @@ func TestImagesOfflineParity(t *testing.T) {
 		if name := mustDownload(t, imgs, info, false); name != "fff1.8000.local.3" {
 			t.Fatalf("designator %q", name)
 		}
-		if got := imgs.Find(ctx, FindOptions{Modes: ModesOf(ModeLocal)}); len(got) != 1 || got[0].SpecificationVersion != 0x01060100 {
+		if got := findAll(t, imgs, FindOptions{Modes: ModesOf(ModeLocal)}); len(got) != 1 || got[0].SpecificationVersion != 0x01060100 {
 			t.Fatalf("stored %+v", got)
 		}
 	})

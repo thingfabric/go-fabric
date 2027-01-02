@@ -61,13 +61,17 @@ func DeferAfterResponse(ctx context.Context, fn func()) bool {
 
 // Run runs the deferred work in registration order, once; later calls
 // run nothing, and [DeferAfterResponse] registers nothing from then on.
-func (a *AfterResponse) Run() {
+func (a *AfterResponse) Run() { a.RunEach(func(fn func()) { fn() }) }
+
+// RunEach is [AfterResponse.Run] with each piece of work handed to run, which calls it: a
+// transport that contains a panic of one there has the others still run.
+func (a *AfterResponse) RunEach(run func(fn func())) {
 	a.mu.Lock()
 	fns := a.fns
 	a.fns = nil
 	a.ran = true
 	a.mu.Unlock()
 	for _, fn := range fns {
-		fn()
+		run(fn)
 	}
 }

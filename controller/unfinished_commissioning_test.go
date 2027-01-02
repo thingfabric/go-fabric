@@ -156,7 +156,9 @@ func TestControllerNamesAnUnfinishedCommissioning(t *testing.T) {
 	t.Parallel()
 	for name, settle := range map[string]func(p *cutPairing, c *controller.Controller, n *client.Node){
 		"resumed": func(p *cutPairing, c *controller.Controller, n *client.Node) {
-			p.must(func(ctx context.Context) error { return c.Registry().ResumeCommissioning(ctx, n) })
+			p.must(func(ctx context.Context) error {
+				return c.Registry().ResumeCommissioning(ctx, n, client.ResumeOptions{})
+			})
 			p.ordinary(n)
 		},
 		"decommissioned": func(p *cutPairing, c *controller.Controller, n *client.Node) {
@@ -215,7 +217,7 @@ func TestUnfinishedCommissioningTheDeviceRolledBack(t *testing.T) {
 	err = p.run(func(ctx context.Context) error {
 		ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 		defer cancel()
-		return c.Registry().ResumeCommissioning(ctx, n)
+		return c.Registry().ResumeCommissioning(ctx, n, client.ResumeOptions{})
 	})
 	if err == nil || !n.CommissioningUnfinished() {
 		t.Fatalf("ResumeCommissioning = %v, unfinished %v; the device has no fabric", err, n.CommissioningUnfinished())
@@ -261,7 +263,9 @@ func TestCommissioningWhoseConfirmationIsLost(t *testing.T) {
 	if a, _ := n.PeerAddress(); a != ue.Address {
 		t.Fatalf("the node is at %v, the error names %v", a, ue.Address)
 	}
-	p.must(func(ctx context.Context) error { return c.Registry().ResumeCommissioning(ctx, n) })
+	p.must(func(ctx context.Context) error {
+		return c.Registry().ResumeCommissioning(ctx, n, client.ResumeOptions{})
+	})
 	p.ordinary(n)
 }
 
@@ -295,7 +299,9 @@ func TestCommissioningTheDeviceHasNoFailSafeFor(t *testing.T) {
 	}
 	p.must(func(ctx context.Context) error { _, err := dev.Connect(ctx, peer.ConnectOptions{}); return err })
 	former := dev.NewestSession()
-	p.must(func(ctx context.Context) error { return c.Registry().ResumeCommissioning(ctx, n) })
+	p.must(func(ctx context.Context) error {
+		return c.Registry().ResumeCommissioning(ctx, n, client.ResumeOptions{})
+	})
 	if slices.Contains(dev.Sessions(), former) {
 		t.Error("the resume asked on a session from before it")
 	}

@@ -29,6 +29,7 @@ import (
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	otadef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 )
 
@@ -1232,7 +1233,8 @@ func (r *OTASoftwareUpdateRequestor) applyPreparedUpdate(ctx context.Context, p 
 	if r.cfg.Applier == nil {
 		err = errors.New("core: no applier is configured, the update is not applied")
 	} else {
-		err = r.cfg.Applier.ApplyUpdate(ctx, version, file)
+		err = errors.New("core: the applier panicked")
+		observe.Contain(r.logger, "matter.ota.panic", "apply", func() { err = r.cfg.Applier.ApplyUpdate(ctx, version, file) })
 	}
 	if err != nil {
 		r.logger.ErrorContext(ctx, "matter.ota.apply_failed", slog.Uint64("version", uint64(version)), slog.Any("err", err))

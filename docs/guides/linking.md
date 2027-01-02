@@ -206,7 +206,9 @@ until it checks in. `Read`, `Apply` and `Remove` report `link.StepAwaitWake`
 before it: `Step.CheckIn` is when the node is expected, zero when no Check-In
 is due, and `Step.Deadline` when the wait gives up — the caller's
 `client.WithICDAwaitTimeout` on the context, else the time to the next
-Check-In. This is the moment to tell the user to press a button.
+Check-In. This is the moment to tell the user to press a button. A
+registration that ends meanwhile ends the wait with
+`*client.ICDPeerNotAwaitedError`, and the request is not sent.
 
 matter.js holds only for such a peer, and so does this module. To any other
 node that sleeps — an ICD in Short Idle Time mode, one the controller is not

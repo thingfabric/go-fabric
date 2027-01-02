@@ -21,5 +21,5 @@ import (
 var (
 	checkInterval = updateseam.CheckInterval.(func(softwareupdate.CheckPolicy) (time.Duration, bool))
 	validateCheck = updateseam.ValidateCheck.(func(softwareupdate.CheckPolicy) error)
-	applicable    = updateseam.Applicable.(func(*softwareupdate.Images, context.Context, datatype.VendorID, uint16, uint32, softwareupdate.ModeSet) []softwareupdate.StoredImage)
+	applicable    = updateseam.Applicable.(func(*softwareupdate.Images, context.Context, datatype.VendorID, uint16, uint32, softwareupdate.ModeSet) ([]softwareupdate.StoredImage, []*softwareupdate.UnreadableImageError, error))
 )

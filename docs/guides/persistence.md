@@ -167,7 +167,7 @@ opaque values.
 ## Opening the database
 
 ```go
-db, err := sql.Open("sqlite", "file:node.db?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=synchronous(EXTRA)&_txlock=immediate")
+db, err := sql.Open("sqlite", "file:node.db?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=synchronous(EXTRA)&_pragma=journal_mode(WAL)&_txlock=immediate")
 ```
 
 - `foreign_keys(1)` is required: the schema refuses a row that names a
@@ -176,25 +176,37 @@ db, err := sql.Open("sqlite", "file:node.db?_pragma=foreign_keys(1)&_pragma=busy
   (`store.ErrForeignKeysOff`), and with them `node.New`. Removing a fabric does not rest on it: the store
   deletes every row the fabric owns itself.
 - `busy_timeout` makes a contended write wait instead of failing.
+- `journal_mode(WAL)` keeps the store in the write-ahead log: readers and a
+  writer do not wait for each other, and no journal appears and vanishes beside
+  the file with each write. The mode stays in the file. A handle of your own may
+  keep a rollback-journal mode; the module works in both.
 - `synchronous(EXTRA)` keeps the last confirmed write through a power cut.
-  With a rollback journal (SQLite's default journal mode) a commit is the
-  deletion of the journal, and only EXTRA syncs the directory after it: with
-  SQLite's default, FULL, the journal can be back after the cut, and the next
-  open undoes the transaction, a pairing for one. In WAL mode EXTRA and FULL
-  are the same; NORMAL loses confirmed writes in both modes.
+  In WAL mode EXTRA and FULL are the same; NORMAL loses confirmed writes.
+  With a rollback journal a commit is the deletion of the journal, and only
+  EXTRA syncs the directory after it: with SQLite's default, FULL, the journal
+  can be back after the cut, and the next open undoes the transaction, a
+  pairing for one.
 - `_txlock=immediate` begins every transaction that is not read-only
   with BEGIN IMMEDIATE. The store's transactions read before they write;
   begun with a plain BEGIN, such a transaction starts as a read
   transaction, and SQLite refuses its upgrade beside another writer with
   `SQLITE_BUSY` at once, without waiting out `busy_timeout`. A
   `sql.TxOptions{ReadOnly: true}` transaction keeps a plain BEGIN.
-- All four go in the DSN. A pragma set with a statement applies to
+- All five go in the DSN. A pragma set with a statement applies to
   one pooled connection only.
 
 `node.StorePath` has the node open a file with exactly this DSN
 (modernc.org/sqlite, through `store.OpenSQLite`) and close it on `Stop`;
 `node.StoreDB` takes a handle you opened. `controller.OpenDB` opens a
-controller's database the same way, in WAL mode.
+controller's database the same way.
+
+`store.OpenSQLite` does two things a DSN cannot. It leaves `-wal` and `-shm` in
+place when the last connection closes, so neither name vanishes under a tool that
+copies the directory, and a start on a full disk finds them. And closing its
+last handle always brings the log into the file, also when a write was cut short
+by its context before the close, where SQLite alone leaves the log with
+confirmed writes. So after an orderly stop the database file is the whole store,
+and its `-wal` is empty. After a kill it is the file together with its `-wal`.
 
 `node.New` applies the device schemas (`store.Apply` and
 `sqlitestore.Apply`) to the database on every boot. Both scripts are
@@ -343,8 +355,7 @@ along — are applied whatever the store answers, logged when it refuses,
 and stored with the next change. The rule is stated once, in the package
 documentation of `store`.
 
-A node starts on a store that refuses every write (a full or read-only
-disk): it serves what is stored. Each thing it could not write is a warning
+A node starts on a store that refuses every write (a full disk): it serves what is stored. Each thing it could not write is a warning
 (`node.store.write_refused`), and the node writes it once the store takes
 writes again, without a restart: after one second, then at growing intervals
 of at most five minutes, and once more at `Stop`. Until then a change a
@@ -352,8 +363,11 @@ controller makes answers FAILURE, as above. Three starts still need a write
 and fail without it: one on a database whose schema is not current, one
 that has to undo a commissioning that a restart cut short, and one that has
 to finish a factory reset.
-SQLite itself cannot open a database in WAL mode in a directory it may not
-write to, unless its `-shm` file is there.
+That is a disk without a free block whose directory still takes writes, on which
+the node ran before. A node on a directory it may not write to, a read-only mount
+for one, is not promised to start on a `StorePath`: SQLite needs the `-shm` file
+of the write-ahead log there and writes it. A `StoreDB` handle on a file in a
+rollback-journal mode starts there too.
 
 A host may use the settings table for its own state, as the reference
 daemon does with `blind.position`. Pick a prefix that none of the keys
@@ -549,7 +563,9 @@ allows, and the manager's subscription is gone.
   session; one it refuses stays stored, and it is asked again when it next
   sets ESAState and at the next start. The end of an adjustment is an event
   with its duration and energy only if the node's time and
-  `DemInterruptedEnergy` give both.
+  `DemInterruptedEnergy` give both. In a running process too an end whose energy
+  the host did not say, because `ApproxEnergyDuringSession` panicked, is no event
+  but a warning in the log.
 - **The endpoint is replaced in the running process.** The session goes on for
   the time it has left, with its state and cause. What the new server does not
   support ends with the cause Offline.
@@ -697,8 +713,10 @@ The schemas are independent and can be applied in either order.
 The module writes a consistent copy of a running store
 (`node.Node.SnapshotStore`, `controller.Controller.SnapshotStore`,
 `store.Snapshot`, [below](#hot-backup-of-a-running-node)) and puts one back
-(`store.Restore`, [below](#restoring-a-snapshot)); it ships no backup tool
-around the two. What a backup has to respect:
+(`store.Restore`, [below](#restoring-a-snapshot)). Around the two, `store/backup`
+keeps a data directory restorable that a file-level tool archives
+([below](#backup-of-a-data-directory)); the archiver itself is the host's. What a
+backup has to respect:
 
 - **The file holds private keys.** The node's operational keys — unless
   a host's operational keystore (`node.Config.OperationalKeystore`) keeps
@@ -710,7 +728,8 @@ around the two. What a backup has to respect:
   under a sealer, keep the sealing key out of the backup.
 - **Copy a consistent state.** Stop the node first, or back up the
   snapshot the node writes ([hot backup](#hot-backup-of-a-running-node)).
-  Copying the file of a running node can catch a write half-done.
+  Copying the file of a running node can catch a write half-done. A copy of
+  a stopped or killed node takes the `-wal` along with the file.
 - **Run one copy at a time.** A restored database is the same node: the
   same fabrics, the same operational identity. Two running copies answer
   as one node under one identity.
@@ -748,10 +767,10 @@ for any SQLite handle a host holds. What the copy is:
   database as of one moment — the credential store (fabrics, operational
   keys, ACL, groups, persisted subscriptions, settings) and the endpoint
   numbers, which share the file.
-- **No writer fails.** Under the write-ahead log the node's writers commit
-  while the snapshot reads; in the rollback-journal mode (the `StorePath`
-  default) a commit waits for the read to end under the 5 s busy timeout
-  `store.OpenSQLite` sets. A commissioning, a label write or a persisted
+- **No writer fails.** Under the write-ahead log, which `StorePath` and
+  `controller.OpenDB` use, the writers commit while the snapshot reads; on a
+  handle in a rollback-journal mode a commit waits for the read to end under the
+  5 s busy timeout `store.OpenSQLite` sets. A commissioning, a label write or a persisted
   subscription during the snapshot does not fail
   (`TestSnapshotStoreUnderWriteLoad`, `TestSnapshotWritersDoNotFail`). That
   holds when every connection of the pool has a busy timeout and the pool
@@ -797,43 +816,297 @@ snapshot of it, and the fabrics and keys in a snapshot that is left lying
 around survive the reset. A host that resets a node deletes its snapshots
 itself.
 
-The recipe for a host whose supervisor copies a data directory while the
-daemon runs (a Home Assistant add-on with a hot backup, say). The snapshot
-exists only while a backup runs:
-
-1. **Snapshot before the copy.** The host's pre-backup hook asks the
-   running daemon for the snapshot, `SnapshotStore` into a file in the
-   backed-up directory under a name the exclusion below does not match
-   (the store file's name with `.snapshot` appended, `node.db.snapshot`, and
-   a second one for a controller's database).
-2. **Exclude the live files.** The backup leaves out the live store and
-   its companions: `*.db`, `*-wal`, `*-shm`, `*-journal`. It contains the
-   snapshot and not the live store.
-3. **Delete the snapshot after the copy.** The host's post-backup hook
-   removes the snapshot, so no copy of the keys stays beside the live
-   store and a later reset leaves none behind.
-4. **Adopt the snapshot at start, only after a restore.** The one state in
-   which a snapshot lies in the directory without a live store is a
-   restored backup. At start, before `node.New`, a host that finds that
-   state calls `store.Restore(ctx, snapshot, path)` and then deletes the
-   snapshot, and the node starts on the store with the fabrics, keys and
-   endpoint numbers of the moment of the snapshot. Do not rename the
-   snapshot instead: a `-wal` or `-journal` that is still there would
-   damage it ([below](#restoring-a-snapshot)). A live store that is there
-   wins, and a snapshot beside it is a leftover (a post-backup hook that
-   did not run): delete it, do not adopt it.
-
-Adoption is also why the post-backup deletion matters: whoever removes
-only the live store files — by hand, to reset the node — and leaves a
-snapshot behind brings the old fabrics and keys back at the next start,
-because the host then adopts the snapshot as if a restore had happened.
-
-What the supervisor does around these steps — when its pre- and
-post-backup hooks run, how its exclusion patterns match, whether a
-restore empties the directory first — is the supervisor's, and is to be
-verified with it by the host; this guide states nothing about it.
+A host whose data directory is archived as a whole, by a supervisor or a
+file-level tool, uses the package of the [next section](#backup-of-a-data-directory)
+instead of calling these itself.
 
 *Source: `store/snapshot.go` (`Snapshot`, `ErrSnapshotTarget`), `node/snapshot.go` (`Node.SnapshotStore`, `ErrSnapshotUnsupported`), `controller/snapshot.go` (`Controller.SnapshotStore`), `store/snapshot_test.go`, `node/snapshot_test.go`.*
+
+### Backup of a data directory
+
+`store/backup` is for a daemon whose whole data directory is archived by something
+that copies files: the supervisor of a Home Assistant add-on, a cron job, `rsync`. The
+archive may be made while the daemon serves, after it stopped, after a start that failed
+or after a kill, and each of them starts again. The package serves the stores of a node
+and of a controller alike, and plain files of the host that belong to them.
+
+**What goes into the archive.** Everything in the directory but `backup.Excludes()`:
+
+| Left out | Why |
+| --- | --- |
+| `not-in-a-backup`, `not-in-a-backup.begun` | the marker, and the file it is made in: a start writes it, and a directory without it comes out of an archive. **An archive that holds the marker starts from the torn live files** |
+| `*-shm`, `*.lock`, `*.pid`, `*.tmp-*`, `*.part-*` | the index of a log, the lock of an open store and that of the directory (Windows lets nobody read one), the holder's process id, temporary files |
+| `set-aside*`, `before-migration` | copies that are a way back on this machine alone |
+
+The live stores stay in the archive, **with their `-wal`**: after a kill it holds
+confirmed writes that the file lacks. A repository whose exclusion list lives in a file (an
+add-on's `config.yaml`) holds that list to `Excludes()` in a test. A pattern is matched
+with the end of a path, name by name. How the archiver matches its patterns, and when it
+runs its hooks, is to be verified with it.
+
+**The steps of the host.**
+
+```go
+set := backup.Set{
+	Stores: []backup.Store{{Name: "node.db", Former: "node.db.snapshot"}, {Name: "controller.db"}},
+	Files:  []backup.File{{Name: "settings.json", Check: checkSettings}},
+}
+data, decisions, err := backup.Begin(ctx, dir, set) // before any store is opened
+if err != nil {
+	return err // nothing is open; errors.Is(err, backup.ErrMismatch) below
+}
+for _, d := range decisions {
+	log.Info("store", "name", d.Name, "from", d.Source, "why", d.Reason,
+		"err", d.Err, "numbers", d.NumbersErr, "no_copy", d.CopyErr,
+		"mode", d.ModeErr, "dropped", d.Dropped, "not_dropped", d.DropErr,
+		"aside_in_clear", d.AsideInClear)
+	if d.Err != nil || !d.Store {
+		continue // do not open a refused store: the role would set a new one up in it
+	}
+	// Build the role on node.StorePath or controller.OpenDB, with MustExist unless
+	// d.Reason is backup.New. Then, once it is built:
+	dropped, err := data.Opened(ctx, d.Name)
+	if len(dropped) > 0 || err != nil {
+		log.Warn("copies of the store", "name", d.Name, "dropped", dropped, "err", err)
+	}
+}
+```
+
+1. **At start: `Begin`**, before a store is opened. It decides for each file, restores
+   what a snapshot wins for, and writes the marker. Start the roles whose `Decision.Err`
+   is nil.
+2. **After each role is built: `Opened`,** also for a store that was not there at the start:
+   a new one, or one the daemon makes later and `Begin` was not told of. The marker then lists
+   it, and the next start finds it `Running`.
+   Without the call, or when the daemon ends before it, the numbers of that store rise once.
+   So they do when a further `Begin` of the process, which does not name the store, comes
+   between its making and the call. A store that is deleted without `Forget` can cost a later
+   one the step as well: the new file may get the number the file system had given the old
+   one, and then looks like it, renamed.
+   Until the call each start tells again what was restored, with the same `Reason`: the daemon may have ended before it logged the decisions.
+   Once the roles are up, call `Forget` for each store and file that the settings no longer
+   name and that is gone: a store deleted without it makes each backup incomplete, and a
+   restore brings its older copy back.
+   `Opened` removes what the store was restored from. For
+   a store `Begin` refused it is `ErrRefused` and removes nothing. Of a store that is sealed
+   it also removes the copies in clear, and names them ("Keys" below).
+3. **Before the copy: `Take`**, with the stores and the plain files of the moment: the
+   `SnapshotStore` of each running role, `data.Closed(name)` for a store no role has open,
+   and the `File` of each plain file. That is every store and file the directory has, those of
+   a role that is switched off included: one that is left out is named in the error, with
+   `ErrLeftOut`. Is it gone for good, call `Forget` for it. `Take` writes `backup-snapshot/`
+   beside the live stores. An `*backup.IncompleteError` says that the snapshot stands and that
+   something is missing in it; it names each store and file. Go on with the copy, log each as
+   an error, and tell whoever reads the backup's result.
+   With any other error (no store could be copied, the disk is full, the context ended)
+   fail the backup: there is no new snapshot, and that of an earlier backup, where there is
+   one, stays. Nothing waits for a `Take` that runs; a second one is `ErrTaking`, and
+   a `Forget` or `Remove` meanwhile makes it fail. Ask `errors.As` for the `IncompleteError`
+   before `errors.Is` for a context error: it unwraps to the reasons of its stores, and one of
+   them may be the deadline of a `Snapshotter` alone.
+   Until the archiver is through, no further `Take`, no `Remove` and no new start of the
+   daemon: it would read the manifest of one snapshot and the files of another, and that
+   archive is `ErrMismatch`.
+4. **After the copy: `Remove`**, and once more when the daemon ends, after its stores
+   closed. Call it after a `Take` that failed as well: of the earlier snapshot it then leaves
+   the copies of the stores that `Take` has no good copy of.
+5. **After a factory reset, or when a node is deleted: `Forget(name)`.** It takes the name
+   off the marker, so that an old file that comes to lie under it is not taken for the
+   daemon's own; after a reset in place call `Opened` once the role is up again, or the numbers
+   of the store rise once. It removes the
+   store's copies from every folder. They hold its keys. `Forget` unlinks the files and does
+   not overwrite them: the blocks are the file system's. Call it before the reset as well:
+   when the daemon ends between the reset and the call, nothing tells the next start that
+   the copies are to go. A `Forget` that was cut short itself is ended by the next start. A reset that was itself cut short needs no call: `Begin` sees it,
+   and removes the copies before the role ends it.
+
+```go
+stores := map[string]backup.Snapshotter{"node.db": n.SnapshotStore, "controller.db": data.Closed("controller.db")}
+err := data.Take(ctx, stores, []backup.File{{Name: "settings.json", Check: checkSettings}})
+var incomplete *backup.IncompleteError
+if errors.As(err, &incomplete) {
+	for _, m := range incomplete.Missed {
+		log.Error("not in the backup", "name", m.Name, "err", m.Err, "older_copy", m.Kept, "given_up", m.Dropped)
+	}
+} else if err != nil {
+	return err // the backup has failed
+}
+```
+
+An archive made without the two hooks is whole too while the daemon is down. While it
+serves, only the snapshot is, because a copy of a file that is being written is none.
+
+**What `Begin` decides.** "Sound" is the check of `store.Restore`, and for a plain file
+the host's `Check`.
+
+| Marker | Snapshot | Live store | The store starts from | `Reason` |
+| --- | --- | --- | --- | --- |
+| yes | none | there | the live one | `Running` |
+| yes | any | sound | the live one: the hook after the copy did not run | `SnapshotLeft` |
+| yes | sound | missing or empty | the snapshot | `RestoredInPlace` |
+| yes | sound | damaged | the snapshot; the live one is set aside. Log an error | `RestoredOverDamaged` |
+| yes | unsound, or without the store | missing or damaged | nothing: refused, and unchanged | `Refused` |
+| yes | none | missing or empty | nothing: the role sets a new one up, or refuses with `MustExist` | `Missing` |
+| does not list the store | any | missing | nothing: a store that is new here | `New` |
+| does not list the store | none | sound | the live one; its numbers are raised | `AtRest` |
+| does not list the store | none | damaged | nothing: refused, and unchanged | `Refused` |
+| no | sound | any | the snapshot; the live one is set aside | `Restored` |
+| no | sound, without the store | sound | the live one, made between the snapshot and the copy, or missed by `Take`; its numbers are raised. Log a warning | `NotInSnapshot` |
+| no | sound, without the store | damaged | nothing: refused, and unchanged | `Refused` |
+| no | sound, missed the store | missing | nothing: the role refuses with `MustExist` | `Missing` |
+| no | sound, with an older copy of the store | sound | the live one; its numbers are raised. Log a warning | `NotInSnapshot` |
+| no | sound, with an older copy of the store | missing or damaged | the older copy, of `Decision.SnapshotTime`; a damaged live one is set aside. Log an error | `RestoredOlder` |
+| no | not what its manifest says | any | `ErrMismatch` for the whole directory, and nothing is changed | - |
+| no | none | sound | the live one: an archive of a daemon at rest, or the first start with this package; its numbers are raised | `AtRest` |
+| no | none | damaged | nothing: refused, and unchanged | `Refused` |
+| no | none | missing | nothing: a new installation | `New` |
+
+The marker lists the stores a start has taken over, and answers for those alone. It lists a
+store only while there is one: a name whose file was missing or damaged at a start goes off,
+and what lies there later is checked and raised. A store
+that is named later, because its role was switched off or the host calls `Begin` once for
+each role, is checked and raised by the start that names it first. All `Begin` of one process
+on a directory share what they know: a backup one of them makes is the others' as well. Of a store it lists,
+without a snapshot, `Begin` does not check the live file: there is nothing to take in its
+place, and the role's own open refuses a damaged one.
+
+`Store.Former` names the snapshot an earlier recipe of the host left beside the store
+(`node.db.snapshot`). Where no snapshot of the package has the store, it is taken as one of
+the package's own would be: for a live store that is missing or empty (`RestoredFormer`),
+and for a damaged one, which is set aside (`RestoredFormerOverDamaged`, log an error). It is
+checked whole first; where it is unsound too, the store is refused, both files stay as they
+are, and the refusal names both. It goes with `Opened`.
+
+A live store counts as damaged only where SQLite finds the file so; a row that breaks a
+`CHECK` of the host's is none. One that cannot be read for
+another reason, a missing permission or an I/O error, is refused, and nothing takes its
+place; one of a newer release or sealed with another key is whole, and its role refuses it.
+
+A start from an archive decides for everything the snapshot names, whether the host names
+it or not: a file that was given to `Take` alone comes back too, without a `Check`, and its
+decision is among those of `Begin`. In the daemon's own directory a file the host does not
+name is not looked at.
+
+**What to know.**
+
+- **Numbers.** Each snapshot is put in place with `store.Restore`
+  ([below](#restoring-a-snapshot)): no number goes back, and what it says about a restored
+  copy holds here. A live store taken without the marker may be an older one too, and the
+  file does not say so. `Begin` therefore raises its numbers by the same step, in the store
+  itself; timed states and sessions stay. `Decision.NumbersErr` says that this failed: the
+  store starts with the numbers it has, and the next start tries again.
+- **The first start of a release with this package** finds no marker either, and raises the
+  numbers of each store by that one step, all those [below](#restoring-a-snapshot):
+  controllers see a gap in the event numbers and read the configuration again, because the
+  ConfigurationVersions of the node and its bridged devices rise by 1000; a device added
+  later gets an endpoint number 1000 further on; the counters of Check-In and group messages
+  rise by 2^20, that of the Rotating Device Identifier by 1000, and the serial numbers of a
+  controller's certificates by a number drawn. From then on the marker lists the store, and a start changes no number.
+- **One step for each restore.** However often a start is cut short or fails at a later
+  file, the numbers rise once: the decision has a name, which is written into each store
+  with its new numbers.
+- **A store put back by hand.** A listed store whose file somebody replaces by an older copy
+  while the daemon is stopped is `Running` at the next start, with the numbers of the copy:
+  nothing in the directory tells that file from the one that lay there. The package sees it
+  only where a start found the store missing or damaged in between, or `Forget` was called.
+  Put a copy back with `store.Restore`, which raises the numbers. Removing `not-in-a-backup`
+  before the start raises those of every store, but is a way only where no `backup-snapshot/`
+  lies in the directory: the start would take every store from that, and the copy would end
+  in `set-aside/`. An old file that is put there while the daemon runs and is then told with
+  `Opened` is taken for one the daemon made, unless a `Begin` of the process saw it first.
+- **Empty the directory before a restore.** An archive laid over a live directory leaves the
+  marker there, and the start then takes the live files, which may be the torn copy.
+- **Modes.** `Begin` takes the access of others from each store it takes over (`0600`) and
+  from the snapshot folder it finds (`0700`), whatever the archiver gave them. It follows no
+  symbolic link out of the directory. `Decision.ModeErr` says that it failed; the store
+  starts. A plain file that is restored has the mode `0600`, a live one keeps its own. What
+  is restored belongs to the daemon's user.
+- **A cut start** is made up for by the next one, wherever it ended; the package's
+  documentation says what holds after each step.
+- **`set-aside/`** has the live files the last restore replaced, a folder for each. It is
+  kept until the next restore. What it is good for depends on how the archive was restored.
+  In a directory that was emptied first, as it should be, it holds the archive's own live
+  files, which may be torn, and **is no way back to the stores from before the restore**;
+  those went with the emptying, `before-migration/` too. Who may want them back copies the
+  directory first, with the daemon stopped.
+- **`before-migration/`** has one copy of each store from before its schema was last
+  migrated, under the versions it holds (`node.db/store-v12.db`). `Begin` makes it. A
+  schema goes one way: to go back to the earlier release, put this copy in place with
+  `store.Restore`. While a migration has not ended, a store that was written since the copy
+  gets a second one beside it at the next attempt (`store-v12.latest.db`): `Begin` keeps a
+  hash of the file and compares. The first is the store no step of the migration has touched;
+  the second has what the earlier release wrote after a failed update, or is a store half way
+  through. `Decision.Copy` names the newest. Without room on the disk there is no copy, `Decision.CopyErr` says so,
+  and the migration goes on.
+- **`ErrMismatch`.** The archive is incomplete or was changed. Restore it again, or take
+  an earlier one. Who knows that the live stores in it are whole, because the daemon was
+  down when the archive was made, removes `backup-snapshot/` and starts again.
+- **The snapshot can be older than the live store** in an archive made while the daemon was
+  down, when an earlier backup's second hook had not run. The snapshot wins; the newer store
+  is in `set-aside/`.
+- **A store that could not be copied.** Its last good copy is not lost to the backups that
+  follow: where an earlier snapshot still lies in the directory, `Take` carries the copy over
+  into the new one (`Missed.Kept` is its time). It does so for a store it was not given as
+  well (`ErrLeftOut`), also when the file is gone: whoever deleted the store calls `Forget`.
+  A copy that cannot be read at the moment goes along unread, by a hard link or a rename, and
+  `Missed.Err` says so; one that is not the file that was written, or holds in clear what the store has sealed since, is given up
+  (`Missed.Dropped`). `Remove` leaves such a copy in place, and `backup-snapshot/` with it,
+  until a `Take` copies the store again, a start opens it or `Forget` gives it up. After a
+  backup whose second hook ran there is no earlier snapshot, and the last good copy is in the
+  archives: `Missed.Kept` is then zero.
+- **A backup that failed.** `Take` may end before it has come to a store, or after it found one
+  damaged. What the earlier snapshot has of a store it did not copy may then be the last good
+  copy, so `Remove` leaves it, as an older copy with its own time. It goes when a `Take` copies
+  the store, when a start finds the live file whole and the store opens, or with `Forget`.
+- **One process for a directory.** `Begin`, `Take` and `Remove` of another process are refused
+  with a `*store.LockError` while one of them works, by the lock `backup-snapshot.lock`, where
+  the operating system has one (`store.LocksInstances`). Between the calls nothing keeps a second
+  process off but the locks of the open stores: what one process knows of the directory the
+  other does not, so let one alone call the package.
+  A daemon that is restarted quickly can meet the former process still inside its `Take`:
+  `Begin` is then the `*store.LockError`, and is to be tried again after a moment.
+- **An archive put under a running daemon.** The marker is gone then, and `Take`, `Opened`,
+  `Forget` and `Remove` return `ErrNotBegun` and change nothing: the next start takes the
+  archive's snapshot. Stop the daemon before a restore all the same, for its open stores write on.
+- **A `File.Check`** judges the bytes it is given and calls nothing of the package: `Begin` asks
+  it while it holds the directory, and would wait for itself.
+- **A refused store.** What the snapshot holds of it may be its last copy. `Remove` leaves
+  that in place, and `Take` carries it over as it is, damaged or not, and names the store in
+  its `IncompleteError`: the others are backed up. Where the manifest cannot be read nobody can tell what
+  the last copy is, and `Take` fails with `ErrRefused`. Both end when a start takes the store
+  or `Forget` gives it up. The same goes without a restart: where a store
+  is damaged while the daemon runs and the manifest of an earlier snapshot cannot be read, each
+  `Take` fails and `Remove` leaves the folder. Call `Forget` for the damaged store, then
+  `Remove`: its copy is given up, and the next `Take` has the others.
+- **A store that is refused though it ran before.** The check of a store that is taken over is
+  SQLite's `integrity_check`, which finds damage an open does not. The file is as it was, and
+  each start checks it again. The ways out: restore an earlier archive; or put a sound copy in
+  place with `store.Restore`, from a backup, or one SQLite's own tools rebuilt from a copy of
+  the damaged file; or, when the store is given up, move the file away with its `-wal`, call
+  `Forget`, and set the role up anew.
+- **Room for a backup.** While `Take` runs, the disk holds the earlier snapshot, if there is
+  one, and the new one. Where that is too much, call `Remove` first.
+- **A full disk** does not keep a daemon down whose stores are its own. The marker is then
+  written by the next `Take`, and the numbers are raised by the next start. A restore needs
+  the room: `Begin` fails, and goes on once there is some.
+- **Keys.** Every copy holds the stores' keys; the folders are their owner's alone (0700).
+  Once a store is sealed (`node.StorePath.Sealer`, `node.StoreDB.Sealer`, `controller.Config.Sealer`), no copy in clear
+  stays in the directory: `Opened` removes those in `before-migration/` and `set-aside/` and
+  `Store.Former`, and returns their names; a later `Begin` removes what is left and names it in
+  `Decision.Dropped`, or says in `Decision.DropErr` why it could not. A copy that cannot be
+  read goes as well, but for the damaged file a start has just set aside in the place of which
+  an older copy started: what was written last is in it alone. It stays until the store has opened and the process after that began, and
+  `Decision.AsideInClear` says that it may hold secrets in clear: copy it elsewhere, or remove
+  it. The snapshot of a backup that runs while a store is sealed for
+  the first time keeps its copy in clear until `Remove`. The same holds for copies with the root key once `controller.Config.CAKey`
+  keeps it. **That ends the way back to the release or the configuration without sealing**: who
+  wants to keep it copies the directory elsewhere before. An archive made before the sealing
+  keeps its secrets in clear. For a key that leaves a store in another way, `Forget` is the
+  way.
+  The sealing key does not belong into the archive.
+- **Windows** has the limits of `store.Restore`: directories are not synced there.
+
+*Source: `store/backup` (package doc, `Begin`, `Directory`, `Excludes`), `store/backup/begin_internal_test.go`, `store/backup/take_internal_test.go`, `store/backup/migration_internal_test.go`, `store/backup/numbers_internal_test.go`, `store/backup/takeover_internal_test.go`, `store/backup/missed_internal_test.go`, `store/backup/announce_internal_test.go`, `store/backup/oldcopy_internal_test.go`, `store/backup/process_internal_test.go`, `fabrictest/backup_test.go` (`TestAnArchiveStarts`).*
 
 ### Restoring a snapshot
 
@@ -885,8 +1158,8 @@ What `Restore` guarantees:
   numbers a peer remembers. They go on above those of the snapshot and of the
   former store, when that one can still be read, by a step that is more than a
   store uses between two backups: event numbers by 2^32, the counters of
-  Check-In and group messages by 2^20, the next endpoint number and the
-  ConfigurationVersions by 1000, and the serial numbers of a controller's
+  Check-In and group messages by 2^20, the next endpoint number, the
+  ConfigurationVersions and the counter of the Rotating Device Identifier by 1000, and the serial numbers of a controller's
   certificates by a number drawn at each restore. So no controller skips an event because it has
   seen its number, no client takes a Check-In for a replay, and a device added
   after the snapshot does not leave its endpoint number to another one. The

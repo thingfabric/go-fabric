@@ -727,6 +727,36 @@ response was lost and sent again, is held until the session is registered
 soon as the request fails, unless another request to the same camera is under
 way; so is one during a re-offer whose session the requestor lacks.
 
+**A session of the raw route.** A host that passes signals on by session id
+needs the id before the first of them, and a camera may signal before
+`Provider.ProvideOffer` or `Provider.SolicitOffer` has returned. Both take
+`camera.OfferOptions`, whose `SessionOpened` is told the id once, ahead of the
+session's first `Observer.Signal`, and not for a re-offer:
+
+```go
+resp, notices, err := p.ProvideOffer(ctx, req, camera.OfferOptions{
+	SessionOpened: func(_ context.Context, id uint16) { hold.Begin(id) },
+})
+```
+
+It runs on the receive path, so it must not block and must not call the service
+or the node. When the offer fails after it, the session is given up.
+
+**ICE candidates.** `Session.ProvideICECandidates`, and
+`Service.ProvideICECandidates` for a session named by its id, send a list of any
+length in as many commands as keep each within one UDP message, try every one
+and return the first failure. They stop once the session has ended, with
+`camera.ErrSessionEnded` if nothing failed before; for an id the service holds
+no session for, every command goes out and the camera's answer decides.
+`Session.ProvideAnswer` is `camera.ErrSessionEnded` after the end as well.
+`Provider.ProvideICECandidates` is the command itself: one invoke over TCP, and
+`exchange.ErrMessageTooLarge` for a list that exceeds what the camera takes
+there.
+
+**A session left on the camera.** An offer that got no answer, or whose session
+could not be ended again, may leave a session that holds its streams. The
+service ends it once the camera's CurrentSessions list it.
+
 **The host's JSON.** A host that speaks matterjs-server's JSON to its own
 clients takes the names from the package rather than writing them out:
 `VideoCodecName` / `VideoCodecByName` (H264, H265, H266, AV1),
@@ -749,7 +779,7 @@ module's own acceptance test runs against: `cameratest.New` builds a camera
 device (H.264 video, audio and snapshots, one allocated live-view stream)
 on a scripted `cameratest.Port` that answers every offer with a session,
 numbers its allocations, records the host's answers, candidates and ends
-(`Offers`, `Answered`, `Candidates`, `Ended`) and refuses an operation on
+(`Offers`, `Answered`, `Candidates`, `CandidateCommands`, `Ended`) and refuses an operation on
 request (`Refuse`); `AnswerAfterResponse` makes it answer each ProvideOffer
 as soon as the offer's response is out, as chip's camera app does
 (`AnsweredAfterResponse` reports each such Answer). Bridge `cam.Device()` into a `fabrictest` site, and send

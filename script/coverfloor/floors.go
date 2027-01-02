@@ -305,6 +305,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/internal/idvalue", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/serverlife", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/sessionturn", min: 100},
+	{pkg: "thingfabric.dev/go-fabric/internal/smalldisk", min: 45, spread: 36, why: "what runs of it is the system's: a disk image on macOS, a tmpfs on Linux where the tests are root, and a skip elsewhere"},
 	{pkg: "thingfabric.dev/go-fabric/internal/specbase", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/timedstate", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/destguard", min: 92},
@@ -339,7 +340,7 @@ var floors = []packageFloor{
 		why:          "declaration-only seam: a function variable surface installs from its init, so the package holds no statement a test could execute",
 	},
 	{pkg: "thingfabric.dev/go-fabric/internal/valuejson", min: 93},
-	{pkg: "thingfabric.dev/go-fabric/internal/commissionbound", min: 85},
+	{pkg: "thingfabric.dev/go-fabric/internal/commissionbound", min: 90},
 	{pkg: "thingfabric.dev/go-fabric/internal/valueenc", min: 96, why: "the two decoder-error returns of the one-element check are not reached by the tests"},
 	{pkg: "thingfabric.dev/go-fabric/internal/caseauth", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/aclrule", min: 100},
@@ -446,6 +447,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/secure/sessionparams", min: 100},
 	// The contract table (store/storetest) runs on SQLite here.
 	{pkg: "thingfabric.dev/go-fabric/store", min: 85},
+	{pkg: "thingfabric.dev/go-fabric/store/backup", min: 87, spread: 2, why: "the tests on a full disk skip where no small disk can be made"},
 	// Measured 99.5; the rest is a next-fabric-index counter a host overwrote out of
 	// range and nextFreeFrom's fall-through on a full table, which AddFabric refuses
 	// first.

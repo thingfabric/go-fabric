@@ -35,6 +35,15 @@ type CompleteOptions struct {
 	AutoSubscribe       AutoSubscribe
 	DefaultSubscription *SubscribeOptions
 	NoInitialRead       bool
+	// Progress, when set, hears the step commissioner.CompleteStep: started,
+	// then commissioner.StepUncancelable, from which on ctx no longer ends
+	// the completion, then succeeded or failed. It is called as
+	// commissioner.Options.Progress is, which hears the steps before it on
+	// the initiating commissioner; the node's start, which comes first here,
+	// is not reported. A failure before the step reports nothing. Neither a
+	// cancel of ctx nor the registry's end ends the call that reports
+	// commissioner.StepUncancelable.
+	Progress func(ctx context.Context, s commissioner.Step)
 }
 
 // CompleteCommissioning finishes, on this registry, a commissioning
@@ -50,7 +59,8 @@ type CompleteOptions struct {
 // (:322-346). NoFailSafe is no failure here: a device that answers it over CASE
 // was told before and holds the fabric. A failure before that command goes out,
 // and a response with another error code, delete the node, so none is left
-// behind (node.delete, :353-365). Without a
+// behind (node.delete, :353-365). That goes for a command that could not go out
+// as the session was lost at the last moment. Without a
 // response, for a status too, the device may be on the fabric: the node is
 // kept as [Node.CommissioningUnfinished], not started, and returned with a
 // [*commissioner.UnconfirmedError]; [Registry.ResumeCommissioning] finishes
@@ -163,26 +173,22 @@ func (r *Registry) complete(ctx context.Context, h *held, addr PeerAddress, o Co
 	if err := n.Start(ctx); err != nil {
 		return nil, err
 	}
-	// A device that is not reached was not told: the session comes first, so
-	// that an error behind it leaves the device's end of it open.
-	p := n.peer()
-	if p == nil {
-		return nil, ErrNotCommissioned
-	}
-	if _, err := p.Connect(ctx, peer.ConnectOptions{Network: peer.NetworkUnlimited}); err != nil {
-		return nil, err
-	}
-	code, text, err := completeOn(ctx, n)
-	if err := completionError(addr, code, text, err); err != nil {
+	if err := r.completeStep(ctx, n, o.Progress, func(code gencomm.CommissioningErrorEnum, text string, err error) error {
+		return completionError(addr, code, text, err)
+	}); err != nil {
 		return perr, err
 	}
+	ctx, end := r.pastTheCutOff(ctx)
+	defer end()
 	if r.leavingRegistry(h) {
 		return nil, &NodeGoneError{Node: n.ID(), Address: addr}
 	}
 	now := r.clock.Now()
-	perr = errors.Join(perr, n.updateRecord(ctx, func(rec *Record) {
-		rec.CommissionedAt = now
-		rec.commissioning = false
+	perr = errors.Join(perr, n.saved(ctx, func(ctx context.Context) error {
+		return n.updateRecord(ctx, func(rec *Record) {
+			rec.CommissionedAt = now
+			rec.commissioning = false
+		})
 	}))
 	r.log.InfoContext(ctx, "matter.controller.client.registry.commissioning_completed", slog.String("node", n.ID()), slog.String("peer", peerAddressString(addr)))
 	fire(ctx, n, "commissioned", &n.on.commissioned, &n.all.commissioned, struct{}{})

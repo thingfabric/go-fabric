@@ -13,8 +13,8 @@ import (
 // SnapshotStore writes a consistent copy of the controller's database
 // ([Config].DB: the fabric, the CA, the paired nodes) to path, for a hot
 // backup of a running controller. It is store.Snapshot on that database:
-// one read transaction, the controller's writers wait under the busy
-// timeout instead of failing, the copy is compacted (no bytes of deleted
+// one read transaction, beside which the controller's writers go on ([OpenDB];
+// on a database in a rollback journal they wait under the busy timeout), the copy is compacted (no bytes of deleted
 // rows), a database sealed with [Config].Sealer stays sealed in the copy
 // and opens only with the same sealer, and the file appears at path
 // atomically, replacing one that is there. A controller built on the

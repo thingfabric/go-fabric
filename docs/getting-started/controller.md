@@ -353,8 +353,8 @@ after the search on its own (its end is an error that is
    as `PairOptions.CommissionTimeout` bounds `Pair`'s commissioning: on
    the controller's clock, ended as a cancellation with an error that is
    `context.DeadlineExceeded`, and without effect once
-   CommissioningComplete was sent: the node's start that follows runs
-   under the context alone.
+   CommissioningComplete was sent, for the node's start too. The end of
+   the context has no effect from there on either.
 
 Several devices can have the same discriminator. Steps 2 to 4 therefore
 run for every device the search finds, at once, and the first to accept
@@ -409,9 +409,10 @@ An invalid passcode is `ErrConfiguration` with both;
   established with `ReplaceSubscriptions` drops the default.
 - `NoInitialRead`: skips the initial read after commissioning.
 
-`PairOptions.Progress` (a `func(controller.PairingStep)`) follows the
+`PairOptions.Progress` (a `func(context.Context, controller.PairingStep)`) follows the
 pairing step by step: each step is reported `PairingStarted`, then
 `PairingSucceeded`, `PairingFailed` with the error, or `PairingSkipped`.
+One step has a report in between, `PairingUncancelable` (below).
 The steps carry matter.js's numbers and names
 (`ControllerCommissioningFlow.ts`): `GetInitialData` 0.1,
 `GeneralCommissioning.ArmFailsafe` 7.1,
@@ -428,12 +429,46 @@ with `PairOptions.Address` and a `Discovered` target) and `PASE` 2.2 are this mo
 they are reported first. `Subscribe` 21.1, also this module's, is
 reported last: the node's start, its initial read and default
 subscription. A failed step is the last report. The callback runs on `Pair`'s goroutine and must
-not block. `commissioner.Options.Progress` is the same hook one layer
-down.
+not block: the pairing waits for it while the device's fail-safe runs. No
+lock of the controller is held, so it may call the controller, but not wait
+for the pairing's end. `commissioner.Options.Progress` is the same hook one
+layer down.
+
+`PairingUncancelable` is for a host that offers a cancel. Step
+`GeneralCommissioning.Complete` reports it once, as the last thing before
+`CommissioningComplete` goes out, and not again when the command is
+retransmitted. A cancel of `Pair`'s context then comes too late:
+
+- A cancel before it ends the pairing. The report does not come and the
+  device is not told, so it drops the fabric.
+- Once the report comes, the command follows, and the end of the context, its
+  deadline too, changes nothing any more: not the answer that is waited for,
+  not the node's start. `Controller.Close` ends the start, which also has an end
+  of its own after five minutes.
+
+When the node's start fails, or takes longer than those five minutes
+(`client.ErrStartOverdue`), `Pair` returns the error with the node, and the
+commissioning stands. The node then subscribes by itself once its device
+answers, as any node whose device is off; with `AutoSubscribeOff` the host reads
+it. One case needs the host: a hook of yours that has not returned in all that
+time keeps the node from starting. Call `Node.Start` once the hook returned; it
+does nothing on a node that is started.
+
+The context is looked at once, right before the report. A cancel that comes
+while the report is on its way is too late, and the report says so: take it as
+the answer, and not the order of your own calls. The report does not say that
+the device keeps the fabric; the end of the step does, or a
+`*commissioner.UnconfirmedError`. The command waits for the callback to return,
+and neither a cancel nor `Controller.Close` ends that wait. One that takes longer
+than what is left of the fail-safe costs the commissioning.
+
+A `Registry.Commission` with `FinalizeCommissioning` sends no
+`CommissioningComplete` and does not make the report. The context ends it until
+`FinalizeCommissioning` returned without an error, and has no effect from then on.
 
 ```go
 _, err := c.Pair(ctx, controller.ByCode(code), controller.PairOptions{
-	Progress: func(s controller.PairingStep) {
+	Progress: func(_ context.Context, s controller.PairingStep) {
 		log.Printf("%d.%d %s %s %v", s.Number, s.Sub, s.Name, s.Phase, s.Err)
 	},
 })
@@ -459,9 +494,9 @@ fail-safe answers the disarm with success and nothing happens). A
 device left armed would refuse a new commissioning until the fail-safe
 ran out.
 
-Once `CommissioningComplete` has been sent the context no longer stops
-the commissioning: that command and every step after it run on a
-context the caller cannot end — which drops the caller's deadline as
+Once `PairingUncancelable` was reported the context no longer stops
+the commissioning: `CommissioningComplete`, every step after it and the
+node's start run on a context the caller cannot end — which drops the caller's deadline as
 well; the exchange's own response timeout bounds each request — the
 device's answer decides, and a failure of the command is reported as
 itself. `CommissioningComplete` is sent on the unthrottled "unlimited"
@@ -492,20 +527,23 @@ claim lost to another candidate, and one that `EstablishPASE`'s
 candidate won PASE goes to the winner's attempt, whose outcome then
 decides.
 
-*Source: `controller/commissioner/flow.go` (`execute`, `expireFailsafe`, `requestContext`, `cancelError`, `completeCommissioning`, `validateAttestation`), `controller/commissioner/commissioner.go` (`transitionToCase`, `disarmPASE`, `giveUpPASE`, `EstablishPASE`), `controller/commissioner/connection.go` (`launch`), `client/discovery/session_kinds.go` (`raceKind.onCancel`).*
+*Source: `controller/commissioner/flow.go` (`execute`, `expireFailsafe`, `requestContext`, `cancelError`, `completeCommissioning`, `validateAttestation`), `controller/commissioner/commissioner.go` (`transitionToCase`, `disarmPASE`, `giveUpPASE`, `EstablishPASE`), `controller/commissioner/progress.go` (`StepUncancelable`), `controller/client/unfinished_commissioning.go` (`completeStep`, `pastTheCutOff`), `controller/commissioner/connection.go` (`launch`), `client/discovery/session_kinds.go` (`raceKind.onCancel`).*
 
 A second `Commission` of a commissioned node is `ErrAlreadyCommissioned`.
 A commission or decommission already running for that node is
 `ErrFabricOperationInProgress`. `Registry.Decommission` sends RemoveFabric
 to the node and then deletes it. If the node refused the removal, or the
 removal was not confirmed, `Decommission` returns that error and keeps the
-node.
+node. A node that refused, or to which the command never went out (also when
+it closed the session just before), is commissioned as before. If the command went out and no answer came, nobody knows whether the
+node left the fabric, and `Node.DecommissionUnfinished()` says so.
 
 The removal is noted in the store before the node is told. When the store
 refuses the note, `Decommission` returns `client.ErrNotPersisted` and the
-node is not told. A host that stops before the outcome is stored finds the
-node again at its next start with `Node.DecommissionUnfinished()`: still
-commissioned, with its address, but not started. Ask for such nodes once
+node is not told. A host that stops before the outcome is stored, or after a
+removal without an answer, finds the node again at its next start with
+`Node.DecommissionUnfinished()`: still commissioned, with its address, but
+not started. Ask for such nodes once
 after start with `Controller.UnfinishedDecommissions()` (`Inventory` marks
 them too) and decide, with the methods of `Controller.Registry()`:
 
@@ -529,7 +567,8 @@ them). The device may be on the fabric or may have gone back on its
 fail-safe's end. Decide with the methods of `Controller.Registry()`:
 
 - `Registry.ResumeCommissioning` finishes it with the device, which it asks on a
-  new session, and starts the node. It fails while the device is off, and for good when the device
+  new session, and starts the node. `client.ResumeOptions.Progress` hears both
+  steps, with the cut-off for a cancel as in a pairing. It fails while the device is off, and for good when the device
   dropped the fabric,
 - `Registry.Decommission` takes the fabric off the device and deletes the
   node,
@@ -1281,7 +1320,9 @@ was found in — a check without the stored images (`QueryUpdates` with
 update completes (`UpdateDone`, also when that update's version is below the
 one found, as matter.js drops it) or the node is deleted. A
 later check that finds another version replaces it (`UpdateAvailable`); a
-check of the product that fails keeps it and records the failure. The list
+check of the product that fails keeps it and records the failure. A check that
+could not read the stored images is a failed one: the store cannot be listed,
+the context ended, or an image that may have been the update cannot be read. The list
 is kept in the controller's database too (settings key
 `controller.ota.available`, unsealed) and restored at the next start
 without events, dropping by the same rule the update of a node the registry
@@ -1356,6 +1397,20 @@ passes: a refused one leaves no file and a stored image of the same name
 as it was. Its records and errors are `Store`'s for the same bytes; it does
 not bound the size, so the caller limits the reader. Without a
 `BlobStreamer` it reads the image whole and calls `Store`.
+
+`Images.Find` lists the stored images. Its error is nil only when the store
+was read whole, so an empty list without an error means that nothing is stored;
+images it could not read are named by a `softwareupdate.UnreadableImageError`
+each, beside the ones it read. `CheckForUpdate` returns `dcl.ErrNotFound` by the
+same rule, only when nothing failed. An unreadable image (the warning
+`ota.images.unreadable`) does not hold up the others: where another update is
+found the check succeeds with that one, and with a ledger the image is
+downloaded again once the ledger names it. It fails the check of its product as
+long as nothing else is found; restore the file or remove it with
+`Images.Delete`. A file that was read and holds no OTA image
+(`ota.images.damaged`) counts as not stored. A node whose `QueryImage` asks for
+an image that cannot be read gets a failure instead of "not available", and its
+queued update waits for its next query.
 
 A store without a ledger offers stored images only. `ImagesConfig.Ledger`
 (a `dcl.OTAVersions` with a `dcl.Client` for the production ledger, the
@@ -1582,6 +1637,11 @@ failure before that command, or a response with an error code, deletes it.
 Without a response the device may be on the fabric: the node is returned with a
 `*commissioner.UnconfirmedError` and stays unfinished, as after a `Commission`
 that ends this way, for `Registry.ResumeCommissioning`.
+`client.CompleteOptions.Progress` hears the step
+`GeneralCommissioning.Complete`, with `commissioner.StepUncancelable` right
+before the command: a cancel of the context from then on changes nothing. The
+command goes out on the session there is then. When that one is lost at the last
+moment, nothing was sent, and the call fails as before the command.
 
 ### The fabric label
 
@@ -1590,7 +1650,8 @@ the label (at most 32 bytes of its UTF-8 encoding, else
 `commissioner.ErrLabel`; a stored longer label is cut at load) is saved
 with the fabric record (`commissioner.Fabric.SetLabel`), and every
 connected node gets `UpdateFabricLabel` at once; a node that is not
-connected gets it at its next start. A node that refuses the name because
+connected, or whose update failed, gets it once its subscription is live
+again. A node that refuses the name because
 another of its fabrics carries it is `commissioner.ErrFabricLabelConflict`;
 the errors of the nodes not updated are joined. `Fabric.CurrentLabel()`
 reads the label.

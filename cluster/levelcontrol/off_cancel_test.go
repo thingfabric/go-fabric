@@ -189,17 +189,25 @@ func TestOffUnderTheOnOffQueueDoesNotWaitForTheEngine(t *testing.T) {
 		t.Fatal("the Off reaction waited for the engine while the On/Off queue was held")
 	}
 	o.queue.Unlock()
-	deadline := time.Now().Add(2 * time.Second)
-	for remaining(t, srv) != 0 && time.Now().Before(deadline) {
+	// The cancel tells its report after it ended the transition, so RemainingTime reads 0
+	// before the report is there: the report is what the test waits for.
+	last := func() any {
+		mu.Lock()
+		defer mu.Unlock()
+		if len(offCtx) == 0 {
+			return nil
+		}
+		return offCtx[len(offCtx)-1]
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for last() != "off" && time.Now().Before(deadline) {
 		time.Sleep(time.Millisecond)
 	}
-	if r := remaining(t, srv); r != 0 {
-		t.Fatalf("RemainingTime %d after the Off, want 0", r)
+	if got := last(); got != "off" {
+		t.Errorf("the last RemainingTime report carried %v, want the Off's context", got)
 	}
-	mu.Lock()
-	defer mu.Unlock()
-	if n := len(offCtx); n == 0 || offCtx[n-1] != "off" {
-		t.Errorf("RemainingTime reports carried %v, want the last under the Off's context", offCtx)
+	if r := remaining(t, srv); r != 0 {
+		t.Errorf("RemainingTime %d after the Off, want 0", r)
 	}
 }
 

@@ -444,6 +444,12 @@ func (a *Assembler) buildEndpointTree(ctx context.Context, run *assemblyRun, sco
 		ep.PartIDs = append(ep.PartIDs, children[0].ID)
 		out = append(out, children...)
 	}
+	// Whoever below has no gate yet is reached through this endpoint.
+	for _, d := range out[1:] {
+		if d.gate == nil {
+			d.gate = ep.deviceGate()
+		}
+	}
 	if composesFullFamily(ep) {
 		ep.PartIDs = ep.PartIDs[:0]
 		for _, d := range out[1:] {
@@ -476,6 +482,7 @@ func (a *Assembler) buildEndpoint(ctx context.Context, run *assemblyRun, scope s
 		// assembly enforces it however the label was produced.
 		FriendlyName: truncateLabel(a.cfg.Version, spec.FriendlyName),
 		Availability: spec.Availability,
+		gate:         spec.DeviceGate,
 		Source:       spec.Source,
 		Measurement:  spec.Measurement,
 		PowerSource:  spec.PowerSource,

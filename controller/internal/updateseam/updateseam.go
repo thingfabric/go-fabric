@@ -34,7 +34,8 @@ var (
 	ValidateCheck any
 	// Applicable is func(*softwareupdate.Images, context.Context,
 	// datatype.VendorID, uint16, uint32, softwareupdate.ModeSet)
-	// []softwareupdate.StoredImage: the stored images a node at the
-	// version can update to (Images.applicable).
+	// ([]softwareupdate.StoredImage, []*softwareupdate.UnreadableImageError,
+	// error): the stored images a node at the version can update to, and
+	// those that could not be read (Images.applicable).
 	Applicable any
 )

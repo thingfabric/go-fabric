@@ -80,8 +80,10 @@ type PeerTable struct {
 	clock  clock.Clock
 	logger *slog.Logger
 
-	// mu guards nodes and what they hold. The handler, the wakefulness and
-	// the fed observers run outside it.
+	// mu guards nodes and what they hold. A registration and whether its
+	// wakefulness awaits the peer change together under it, so it is taken
+	// before a wakefulness's lock, never after. The handler, the
+	// wakefulness's callbacks and the fed observers run outside it.
 	mu sync.Mutex
 	// nodes iterates the registered ones in the order of their
 	// registrations, as matter.js's Map of peers does.
@@ -132,9 +134,12 @@ func (t *PeerTable) AddPeer(p Peer, handler CheckInHandler) {
 		t.nodes.Set(p.PeerNodeID, n)
 	}
 	n.registration = &peerRegistration{peer: p.clone(), handler: handler}
+	if !was {
+		n.wakefulness.resume()
+	}
 	t.mu.Unlock()
 	if !was {
-		n.wakefulness.Resume()
+		n.wakefulness.tell()
 		t.fed.Emit(t.logger, "icd.peer.observer_failed", "peer_fed", p.PeerNodeID)
 	}
 }
@@ -223,10 +228,11 @@ func (t *PeerTable) DeletePeer(peerNodeID datatype.NodeID) {
 	ended := ok && n.registration != nil
 	if ended {
 		n.registration = nil
+		n.wakefulness.suspend()
 	}
 	t.mu.Unlock()
 	if ended {
-		n.wakefulness.Suspend()
+		n.wakefulness.tell()
 	}
 }
 
@@ -235,9 +241,12 @@ func (t *PeerTable) DeletePeer(peerNodeID datatype.NodeID) {
 func (t *PeerTable) RemovePeer(peerNodeID datatype.NodeID) {
 	t.mu.Lock()
 	n, ok := t.nodes.Delete(peerNodeID)
+	if ok {
+		n.wakefulness.close()
+	}
 	t.mu.Unlock()
 	if ok {
-		n.wakefulness.Close()
+		n.wakefulness.tell()
 	}
 }
 
@@ -270,9 +279,12 @@ func (t *PeerTable) Close() {
 	t.mu.Lock()
 	nodes := slices.Collect(t.nodes.Values())
 	t.nodes.Clear()
+	for _, n := range nodes {
+		n.wakefulness.close()
+	}
 	t.mu.Unlock()
 	for _, n := range nodes {
-		n.wakefulness.Close()
+		n.wakefulness.tell()
 	}
 }
 

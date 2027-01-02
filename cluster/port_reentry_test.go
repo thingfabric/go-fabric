@@ -59,6 +59,8 @@ func (e *echoing) MoveToLevel(ctx context.Context, req lvldef.MoveToLevelRequest
 	return e.levelPort.MoveToLevel(ctx, req)
 }
 
+func (e *echoing) SetCurrentLevel(ctx context.Context, _ uint8) error { e.echo(ctx); return nil }
+
 func (e *echoing) ChangeToMode(ctx context.Context, _ uint8) (status modebase.Status, text string, err error) {
 	e.echo(ctx)
 	return 0, "", nil
@@ -122,6 +124,17 @@ func TestASetFromInsideAPort(t *testing.T) {
 		"levelcontrol.Server": func(t *testing.T, port *echoing) portServer {
 			t.Helper()
 			srv, err := levelcontrol.New(levelcontrol.PortConfig{Version: version, Features: lvldef.FeatureLighting, Source: port, Transitions: &levelcontrol.Transitions{}})
+			must(t, err)
+			return portServer{srv, func(ctx context.Context, n int) error {
+				_, err := srv.MatterInvoke(ctx, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: uint8(n%200 + 1), OptionsMask: always, OptionsOverride: always, TransitionTime: spec.NullOf[uint16]()})
+				return err
+			}, func(ctx context.Context) error {
+				return srv.SetAttributes(ctx, specbase.Values{lvldef.AttrStartUpCurrentLevel: uint8(7)})
+			}}
+		},
+		"levelcontrol.Server, asking a writer": func(t *testing.T, port *echoing) portServer {
+			t.Helper()
+			srv, err := levelcontrol.New(levelcontrol.HeldConfig{Version: version, Features: lvldef.FeatureLighting, LevelWriter: port})
 			must(t, err)
 			return portServer{srv, func(ctx context.Context, n int) error {
 				_, err := srv.MatterInvoke(ctx, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: uint8(n%200 + 1), OptionsMask: always, OptionsOverride: always, TransitionTime: spec.NullOf[uint16]()})

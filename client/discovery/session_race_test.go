@@ -597,6 +597,43 @@ func TestRaceCancelAfterOutcomeIsNotHandedToWinner(t *testing.T) {
 	})
 }
 
+// TestWithAttempt: a context of the caller's that carries the attempt tells the
+// race that the device answered, and does not end with the attempt.
+func TestWithAttempt(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		if ctx := t.Context(); discovery.WithAttempt(ctx, ctx) != ctx {
+			t.Error("a context without an attempt changes the other one")
+		}
+		clk, f := newClock(), make(feed)
+		errAnswered := errors.New("the device's own answer")
+		s := discovery.Race(t.Context(), []discovery.Transport{f},
+			discovery.SessionOptions{Clock: clk, Timeout: 10 * time.Minute},
+			func(ctx context.Context, c discovery.Candidate, _ func() bool) (string, error) {
+				if c.Device.InstanceID != "device" {
+					return "", errors.New("no answer")
+				}
+				ended, cancel := context.WithCancel(ctx)
+				cancel()
+				own := discovery.WithAttempt(t.Context(), ended)
+				if own.Err() != nil {
+					t.Error("the attempt's end was taken over")
+				}
+				discovery.AttemptAnswered(own)
+				return "", errAnswered
+			})
+		f <- discovery.Device{InstanceID: "device"}
+		synctest.Wait()
+		for i := range discovery.MaxRaceErrors + 50 {
+			f <- discovery.Device{InstanceID: fmt.Sprintf("other-%03d", i)}
+			synctest.Wait()
+		}
+		if _, err := settledOutcome(t, s, clk, time.Second, 11*time.Minute); !errors.Is(err, errAnswered) {
+			t.Errorf("the race = %v; the error of the device that answered is not kept", err)
+		}
+	})
+}
+
 // TestRace_AttemptErrorsAreBounded: a race keeps the errors of a fixed number
 // of attempts, however many candidates fail, counts every one of them in its
 // message, and keeps the error of a device that answered before those of the

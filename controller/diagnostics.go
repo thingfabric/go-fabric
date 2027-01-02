@@ -288,7 +288,7 @@ func (c *Controller) traceSteps(start map[string]string, rec *pairRecorder, host
 		case PairingFailed:
 			c.record(ctx, diagevent.KindPairing, diagevent.SeverityWarning, sentence("Pairing step "+st.Name+" failed", st.Err),
 				map[string]string{"step": st.Name, "err": errText(st.Err)})
-		case PairingSucceeded, PairingSkipped:
+		case PairingSucceeded, PairingSkipped, PairingUncancelable:
 		}
 		if host != nil {
 			host(ctx, st)
@@ -323,6 +323,7 @@ func (c *Controller) recordPaired(ctx context.Context, n *client.Node) {
 // its sessions, establishment and reachability verdicts enter the trace.
 func (c *Controller) peerAdded(p *peer.Peer) {
 	addr := p.Address()
+	c.reach.peerAdded(addr)
 	id := nodeHex(addr.NodeID)
 	fabric := strconv.Itoa(int(addr.FabricIndex))
 	sessionDetail := func(s *exchange.Session) map[string]string {
@@ -365,7 +366,10 @@ func (c *Controller) peerAdded(p *peer.Peer) {
 // peerRemoved observes a peer that left the set (peer.Set.OnPeerRemoved):
 // a closed peer's sessions left without a session-deleted event, so the
 // gauge is taken again.
-func (c *Controller) peerRemoved(*peer.Peer) { c.gaugeSessions() }
+func (c *Controller) peerRemoved(p *peer.Peer) {
+	c.reach.peerRemoved(p.Address())
+	c.gaugeSessions()
+}
 
 // observeTrace observes every node for the trace, before the update
 // manager and the host (openRegistry): a connection-state transition is

@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/serverlife"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
@@ -395,7 +396,7 @@ func (d *Datastore) persistLocked(ctx context.Context) error {
 		return nil
 	}
 	if err == nil {
-		err = d.store.SetSetting(context.WithoutCancel(ctx), d.key, string(b))
+		err = observe.Caught(func() error { return d.store.SetSetting(context.WithoutCancel(ctx), d.key, string(b)) })
 		if err == nil {
 			d.saved, d.restore = b, b
 			return nil

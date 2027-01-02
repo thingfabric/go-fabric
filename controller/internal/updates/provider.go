@@ -100,14 +100,20 @@ var (
 
 // QueryImage implements mattercore.OTAImageSource: checkUpdateAvailable over
 // [Manager.UpdateExistsFor]; when that offers nothing, the update queued for
-// the node fails if it cannot be delivered (dropUndeliverableUpdate). With a
+// the node fails if it cannot be delivered (dropUndeliverableUpdate). Stored
+// images that could not be read are no such answer: the query fails, and the
+// queued update waits for the node's next one. With a
 // host's own image source the host calls dropUndeliverableUpdate, or does
 // not.
 //
 // Mirrors matter.js packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:402-421
 // at 2fc8945be (checkUpdateAvailable).
 func (s providerPorts) QueryImage(ctx context.Context, p mattercore.OTAPeer, req provdef.QueryImageRequest) (mattercore.OTAImage, bool, error) {
-	d, ok := s.m.UpdateExistsFor(ctx, peerOf(p), req)
+	d, ok, err := s.m.UpdateExistsFor(ctx, peerOf(p), req)
+	if err != nil {
+		s.m.log.WarnContext(ctx, "ota.manager.query_failed", slog.String("node", peerString(peerOf(p))), slog.Any("err", err))
+		return mattercore.OTAImage{}, false, err
+	}
 	if !ok {
 		s.m.dropUndeliverableUpdate(peerOf(p), req.SoftwareVersion)
 		return mattercore.OTAImage{}, false, nil

@@ -121,22 +121,24 @@ func TestHandleSubscribeRequest_ChangeDuringPrimingReadIsReported(t *testing.T) 
 	})
 }
 
-// panickingOnRead is a root cluster server whose read of attribute 0
-// panics once armed.
-type panickingOnRead struct{ armed atomic.Bool }
+// panickingOnRead is a root cluster server that panics, once armed, when it is asked
+// for its description after a read of attribute 0: outside the calls whose panic the
+// dispatcher answers.
+type panickingOnRead struct{ armed, read atomic.Bool }
 
 func (p *panickingOnRead) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if attrID != 0 {
 		return nil, false
 	}
-	if p.armed.Load() {
-		panic("test: a cluster server's read panics")
-	}
+	p.read.Store(p.armed.Load())
 	return false, true
 }
 
 // MatterDescribe implements [contract.ClusterServer].
 func (p *panickingOnRead) MatterDescribe() contract.ClusterDescription {
+	if p.read.CompareAndSwap(true, false) {
+		panic("test: a cluster server panics")
+	}
 	d := paritytest.Describe(0x0006, []datatype.AttributeID{0}...)
 	d.Reportable = []datatype.AttributeID{0}
 	return d
@@ -152,7 +154,7 @@ func (*panickingOnRead) MatterInvoke(context.Context, datatype.CommandID, any) (
 
 // TestHandleSubscribeRequest_PanicLeavesNoPrimingSubscription: a
 // Subscribe whose handler ends in a panic between the admission and the
-// SubscribeResponse — a cluster server's read in the priming report,
+// SubscribeResponse — a cluster server in the priming report,
 // recovered by the transport above the handler — leaves no subscription
 // behind. A priming subscription is skipped by the
 // KeepSubscriptions=false teardown and by the session replacement, so one
@@ -176,7 +178,7 @@ func TestHandleSubscribeRequest_PanicLeavesNoPrimingSubscription(t *testing.T) {
 		hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 104}
 		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 2}
 		req := im.SubscribeRequest{
-			AttributeRequests:  []im.ConcreteAttributePath{changingPath()},
+			AttributeRequests:  []im.ConcreteAttributePath{changingPath(), changingPath()},
 			MaxIntervalCeiling: 60,
 		}
 		recovered := func() (p any) {
@@ -185,7 +187,7 @@ func TestHandleSubscribeRequest_PanicLeavesNoPrimingSubscription(t *testing.T) {
 			return nil
 		}()
 		if recovered == nil {
-			t.Fatal("the read did not panic: the test checks nothing")
+			t.Fatal("the server did not panic: the test checks nothing")
 		}
 		if n := mgr.Active(); n != 0 {
 			t.Fatalf("%d subscriptions left after the handler panicked, want 0", n)

@@ -43,7 +43,7 @@ func TestCallsAfterCloseAreRefused(t *testing.T) {
 	node := cmdErrNode(t)
 	p := &Provider{s: x.s, node: cmdErrNode(t), t: tTarget}
 	offer := rawOffer(spec.NullOf[uint16](), psOffer, 9)
-	if _, _, err := p.ProvideOffer(t.Context(), offer); !errors.Is(err, ErrClosed) {
+	if _, _, err := p.ProvideOffer(t.Context(), offer, OfferOptions{}); !errors.Is(err, ErrClosed) {
 		t.Errorf("Provider.ProvideOffer after Close = %v, want ErrClosed", err)
 	}
 	if err := p.EndSession(t.Context(), wpdef.EndSessionRequest{WebRtcSessionId: 42}, OwnerOf("conn-2")); !errors.Is(err, ErrClosed) {

@@ -477,7 +477,16 @@ func (c *netcommCore) connect(ctx context.Context, req netcommdef.ConnectNetwork
 
 	joined := netcommJoined{status: netcommdef.NetworkCommissioningStatusNetworkIdNotFound}
 	if join != nil {
+		returned := false
+		defer func() {
+			if !returned { // the driver panicked: nothing is joining any longer
+				c.mu.Lock()
+				c.connectCancel = nil
+				c.mu.Unlock()
+			}
+		}()
 		joined = join(ctx, bounded)
+		returned = true
 	}
 
 	c.mu.Lock()

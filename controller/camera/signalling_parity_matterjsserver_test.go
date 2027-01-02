@@ -117,7 +117,7 @@ func TestSignallingSendsParityMatterjsServer(t *testing.T) {
 			want     error
 		}{{[]error{first, second}, first}, {[]error{nil, second}, second}, {[]error{first, nil}, first}, {[]error{nil, nil}, nil}} {
 			var provided [][]wpdef.ICECandidateStruct
-			err := provideCandidates(context.Background(), []wpdef.ICECandidateStruct{sigCandidateOfBytes(tooBigForTwo, "a0"), sigCandidateOfBytes(tooBigForTwo, "a1")},
+			err := provideCandidates(context.Background(), []wpdef.ICECandidateStruct{sigCandidateOfBytes(tooBigForTwo, "a0"), sigCandidateOfBytes(tooBigForTwo, "a1")}, func() bool { return false },
 				func(_ context.Context, send []wpdef.ICECandidateStruct) error {
 					provided = append(provided, send)
 					return c.failures[len(provided)-1]

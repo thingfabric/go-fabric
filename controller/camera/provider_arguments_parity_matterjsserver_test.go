@@ -231,7 +231,7 @@ func TestProviderArgumentsFieldsParityMatterjsServer(t *testing.T) {
 	t.Run("drops a client-supplied originatingEndpointId", func(t *testing.T) {
 		f := newPSFixture()
 		p := &Provider{s: f.svc, node: cmdErrNode(t), t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}
-		if _, err := p.SolicitOffer(t.Context(), wpdef.SolicitOfferRequest{StreamUsage: 3, OriginatingEndpointId: 99, VideoStreams: &[]uint16{1}}); err != nil {
+		if _, err := p.SolicitOffer(t.Context(), wpdef.SolicitOfferRequest{StreamUsage: 3, OriginatingEndpointId: 99, VideoStreams: &[]uint16{1}}, OfferOptions{}); err != nil {
 			t.Fatal(err)
 		}
 		calls := f.callsNow()

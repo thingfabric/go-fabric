@@ -10,12 +10,14 @@ import (
 	"fmt"
 	"slices"
 	"sync"
+	"sync/atomic"
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/interactionseam"
 )
 
 // The errors of a request the controller refuses before it sends
@@ -104,12 +106,21 @@ func (n *Node) routeICD(r *interaction.ClientRequest) {
 // holdICD holds an interaction with a sleeping LIT ICD peer until it wakes
 // — matter.js ClientNodeInteraction.ts:87, :194, :219 (#holdUntilAwake,
 // :333-346); a non-LIT or awake peer, and a node without an ICD client,
-// pass at once.
+// pass at once. An error means that the interaction must not go out: it is
+// [ErrClosed] for a node that was removed, whatever its peer does.
 func (n *Node) holdICD(ctx context.Context) error {
 	if n.icd == nil {
 		return nil
 	}
-	return n.icd.hold(ctx)
+	if err := n.icd.hold(ctx); err != nil {
+		return err
+	}
+	// Its session may still be open while the node is being removed, and a
+	// hold that passed just before says nothing of that.
+	if n.icd.isDeleted() {
+		return ErrClosed
+	}
+	return nil
 }
 
 // AwaitAwake waits until the node can hear an interaction: for a long-idle-time
@@ -117,7 +128,10 @@ func (n *Node) holdICD(ctx context.Context) error {
 // honoured; every other node, and one that is awake, passes at once. Read,
 // Write and Invoke wait the same way on their own. It is for a caller whose
 // request is made of something that ages while it waits, such as the time.
-// A node that does not wake in time is an [*ICDPeerAsleepError].
+// A node that does not wake in time is an [*ICDPeerAsleepError], one whose
+// registration ends while it sleeps, or that is removed, an
+// [*ICDPeerNotAwaitedError]. nil says that a request can go out now: the node
+// woke, or it left the LIT mode, in which alone it has to be waited for.
 func (n *Node) AwaitAwake(ctx context.Context) error { return n.holdICD(ctx) }
 
 // noteICDActive records the peer's answer (NodeSession.ts:374-379).
@@ -231,7 +245,8 @@ func (n *Node) subscribe(ctx context.Context, sr SubscribeRequest, emitEvents fu
 }
 
 // requests sends a node's subscriptions, and the RemoveFabric that ends its
-// membership, to its peer.
+// membership, to its peer. A RemoveFabric that never went out fails with a
+// [*notSentError].
 type requests interface {
 	subscribe(ctx context.Context, ia *interaction.Interaction, r SubscribeRequest) (*Subscription, error)
 	removeFabric(ctx context.Context, n *Node, fabricIndex datatype.FabricIndex) (Result, error)
@@ -245,15 +260,31 @@ func (peerRequests) subscribe(ctx context.Context, ia *interaction.Interaction, 
 }
 
 func (peerRequests) removeFabric(ctx context.Context, n *Node, fabricIndex datatype.FabricIndex) (Result, error) {
-	return n.Invoke(ctx, 0, operationalcredentials.RemoveFabricRequest{FabricIndex: fabricIndex}, InvokeOptions{})
+	var sent atomic.Bool
+	res, err := n.Invoke(interactionseam.WithInvokeSent(ctx, func() { sent.Store(true) }), 0,
+		operationalcredentials.RemoveFabricRequest{FabricIndex: fabricIndex}, InvokeOptions{NoBatch: true}) // a batch does not tell when it went out
+	if err != nil && !sent.Load() {
+		err = &notSentError{err}
+	}
+	return res, err
 }
+
+// notSentError is the error of a request the peer was never sent.
+type notSentError struct{ error }
+
+func (e *notSentError) Unwrap() error { return e.error }
 
 // Read, Subscribe, Write and Invoke fail with [ErrNotCommissioned] on a
 // node a [Registry] holds before it is commissioned: it has no peer yet.
 // Read, Write and Invoke fail with a [*PeerUnreachableError] when no
-// session with the peer came up within the connection timeout, and with
-// an [*ICDPeerAsleepError] when a LIT ICD peer did not wake: in these
-// cases, as with ErrNotCommissioned, the request was never sent.
+// session with the peer came up within the connection timeout, with
+// an [*ICDPeerAsleepError] when a LIT ICD peer did not wake, and with an
+// [*ICDPeerNotAwaitedError] when its registration ended while they waited: in
+// these cases, as with ErrNotCommissioned, the request was never sent.
+// Subscribe does not wait for a peer that sleeps; a sustained subscription
+// goes on with its attempts after the registration's end, since it is what
+// brings a registration back. A node that was removed refuses Read, Write and
+// Invoke with [ErrClosed], from the moment its removal begins.
 
 // Write writes to the peer — ClientNodeInteraction.write
 // (ClientNodeInteraction.ts:188-199 at 2fc8945be). The image changes when the peer

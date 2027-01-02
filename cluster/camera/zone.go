@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
@@ -520,7 +521,10 @@ func (z *Zones) createTwoDCartesianZone(ctx context.Context, fields any) (any, e
 	z.mu.Lock()
 	id := nextZoneID(z.zones, z.lastZoneID)
 	z.mu.Unlock()
-	if err := z.port.CreateTwoDCartesianZone(ctx, id, req.Zone); err != nil {
+	if err := observe.Caught(func() error { return z.port.CreateTwoDCartesianZone(ctx, id, req.Zone) }); err != nil {
+		if observe.Panicked(err) { // the camera may have created it first
+			return nil, undoAtPort(portError("CreateTwoDCartesianZone", err), func() error { return z.port.RemoveZone(ctx, id) })
+		}
 		return nil, portError("CreateTwoDCartesianZone", err)
 	}
 	zone := req.Zone.Clone()

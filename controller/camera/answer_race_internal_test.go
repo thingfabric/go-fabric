@@ -582,7 +582,7 @@ func TestCameraAnswerAheadOfTheResponseOnTheFabric(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.run(func(ctx context.Context) error {
-		if _, _, err := p.ProvideOffer(ctx, rawOffer(spec.NullOf[uint16](), psOffer, 1)); err != nil {
+		if _, _, err := p.ProvideOffer(ctx, rawOffer(spec.NullOf[uint16](), psOffer, 1), OfferOptions{}); err != nil {
 			return err
 		}
 		return <-answers

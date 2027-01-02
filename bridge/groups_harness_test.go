@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
@@ -42,6 +43,8 @@ type recordingOnOff struct {
 	// work, when set before the first command, runs in each command before it
 	// changes anything.
 	work func(ctx context.Context)
+	// undescribed, while set, makes MatterDescribe panic.
+	undescribed atomic.Bool
 }
 
 func (s *recordingOnOff) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
@@ -85,6 +88,9 @@ func (s *recordingOnOff) MatterInvoke(ctx context.Context, cmdID datatype.Comman
 
 // MatterDescribe implements [contract.ClusterServer].
 func (s *recordingOnOff) MatterDescribe() contract.ClusterDescription {
+	if s.undescribed.Load() {
+		panic("the server cannot describe itself")
+	}
 	d := paritytest.Describe(0x0006, []datatype.AttributeID{0x0000}...)
 	d.AcceptedCommands = []datatype.CommandID{0x00, 0x01, 0x02}
 	d.Reportable = []datatype.AttributeID{0x0000}

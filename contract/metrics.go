@@ -90,9 +90,10 @@ const (
 	// because its acknowledgement did not arrive in time (Matter §4.12),
 	// per session type ("unsecured" for a handshake message).
 	MetricMRPRetransmits = "mrp.retransmits"
-	// MetricPanicsRecovered is a counter: one panic recovered on the
-	// datagram or connection path, or on a goroutine of the bridge that
-	// runs host code; the message or the step that caused it was dropped.
+	// MetricPanicsRecovered is a counter: one panic recovered in a
+	// cluster server, whose command, write or read is answered FAILURE,
+	// on the datagram or connection path, or on a goroutine of the bridge
+	// that runs host code; there the message or the step was dropped.
 	MetricPanicsRecovered = "panics.recovered"
 	// MetricPairFailures is a counter: one failed pairing of a controller
 	// — a Pair that returned an error; a step that failed inside a pairing

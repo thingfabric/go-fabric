@@ -342,7 +342,7 @@ func (c *Interaction) subscribeOnce(ctx context.Context, sp tracing.Span, peer e
 		}
 		return nil, c.closedCause(ctx, err)
 	}
-	if err := m.send(ctx, im.OpcodeSubscribeRequest, payload, 0); err != nil {
+	if err := m.send(ctx, im.OpcodeSubscribeRequest, payload); err != nil {
 		return fail(err)
 	}
 	a := newAssembler(m.x.Session(), c.PeerVersion(), c.log)

@@ -131,7 +131,9 @@ func (u *UpdateInfo) imageName() imageName {
 	return imageName{vendor: uint64(u.VendorID), product: uint64(u.ProductID), mode: modeOf(u.Source), version: uint64(u.SoftwareVersion)}
 }
 
-// Blobs keeps the image files. [MemoryBlobs] is the default.
+// Blobs keeps the image files. [MemoryBlobs] is the default. A store that
+// cannot answer returns an error, never an empty list or fs.ErrNotExist: those
+// say that nothing is stored, and the update check acts on it.
 type Blobs interface {
 	Put(ctx context.Context, name string, data []byte) error
 	// Get returns fs.ErrNotExist for a missing file.
@@ -407,8 +409,26 @@ func closeBlob(b bdx.Blob) {
 	}
 }
 
-// blobReader reads b from its start.
-func blobReader(b bdx.Blob) io.Reader { return io.NewSectionReader(b, 0, b.Size()) }
+// blobReader reads a stored image from its start and keeps the error a read
+// of the store failed with, so that an image that could not be read and one
+// whose content is wrong stay apart: the parser reports both as an invalid
+// image.
+type blobReader struct {
+	r   io.Reader
+	err error
+}
+
+func newBlobReader(b bdx.Blob) *blobReader {
+	return &blobReader{r: io.NewSectionReader(b, 0, b.Size())}
+}
+
+func (r *blobReader) Read(p []byte) (int, error) {
+	n, err := r.r.Read(p)
+	if err != nil && !errors.Is(err, io.EOF) {
+		r.err = err
+	}
+	return n, err
+}
 
 // fetchFrom downloads the image of an update by its record: one the host
 // named by URL ([Images.UpdateInfoFromURL]) through
@@ -436,10 +456,15 @@ func fetchFrom(ledger *dcl.OTAVersions) func(ctx context.Context, info UpdateInf
 // hostProvenance is the provenance record of an image the host supplied.
 const hostProvenance = "host"
 
-// hostStored reports whether the stored image name is one the host supplied.
-func (i *Images) hostStored(ctx context.Context, name string) bool {
+// origin is the provenance record of the stored image name, "" for an image
+// without one. The error is the store's: the record could not be read, and
+// whether there is one is not known.
+func (i *Images) origin(ctx context.Context, name string) (string, error) {
 	rec, err := i.blobs.Get(ctx, name+originSuffix)
-	return err == nil && string(rec) == hostProvenance
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return "", fmt.Errorf("read its provenance record: %w", err)
+	}
+	return string(rec), nil
 }
 
 // provenance is the provenance record of an image stored for info
@@ -481,31 +506,36 @@ func (i *Images) forgetOrigin(ctx context.Context, name string) error {
 
 // vouched reports whether the stored image name needs no admission: a
 // local image, or one whose provenance record names the host or a ledger
-// checksum the image was checked against.
-func (i *Images) vouched(ctx context.Context, name string) bool {
+// checksum the image was checked against. It is false with the error when the
+// record could not be read.
+func (i *Images) vouched(ctx context.Context, name string) (bool, error) {
 	if n, ok := parseImageName(name); ok && n.mode == ModeLocal {
-		return true
+		return true, nil
 	}
-	rec, err := i.blobs.Get(ctx, name+originSuffix)
+	rec, err := i.origin(ctx, name)
 	if err != nil {
-		return false
+		return false, err
 	}
-	if string(rec) == hostProvenance {
-		return true
+	if rec == hostProvenance {
+		return true, nil
 	}
-	f := strings.Fields(string(rec))
+	f := strings.Fields(rec)
 	if len(f) != 3 || f[0] != "ledger" {
-		return false
+		return false, nil
 	}
 	_, perr := strconv.ParseUint(f[1], 10, 8)
-	return perr == nil
+	return perr == nil, nil
 }
 
 // servable reports whether the stored image name may be offered and
 // served: when it is vouched for, or the store admits ledger images
-// unbound to a ledger checksum.
-func (i *Images) servable(ctx context.Context, name string) bool {
-	return i.allowUnverified || i.vouched(ctx, name)
+// unbound to a ledger checksum. It is false with the error when the store
+// could not say.
+func (i *Images) servable(ctx context.Context, name string) (bool, error) {
+	if i.allowUnverified {
+		return true, nil
+	}
+	return i.vouched(ctx, name)
 }
 
 // Store stores an image — DclOtaUpdateService.store
@@ -596,7 +626,7 @@ func (i *Images) commit(ctx context.Context, name string, w BlobWriter, info *Up
 		i.abort(ctx, name, w)
 		return StoredImage{}, fmt.Errorf("%w: store %s: %w", ErrOTA, name, err)
 	}
-	return i.written(ctx, name, info), nil
+	return i.written(ctx, name, info)
 }
 
 // abort discards what was written to w for the image name.
@@ -607,8 +637,9 @@ func (i *Images) abort(ctx context.Context, name string, w BlobWriter) {
 }
 
 // written records what belongs to an image just written under name, stored
-// for info: its specification version and its provenance.
-func (i *Images) written(ctx context.Context, name string, info *UpdateInfo) StoredImage {
+// for info: its specification version and its provenance. The entry it returns
+// is read back; when that fails the image stays stored and the call fails.
+func (i *Images) written(ctx context.Context, name string, info *UpdateInfo) (StoredImage, error) {
 	var spec uint32
 	if info != nil {
 		spec = info.SpecificationVersion
@@ -616,8 +647,14 @@ func (i *Images) written(ctx context.Context, name string, info *UpdateInfo) Sto
 	i.recordMeta(ctx, name, spec)
 	i.recordOrigin(ctx, name, info)
 	i.log.DebugContext(ctx, "ota.images.stored", slog.String("file", name))
-	st, _ := i.entry(ctx, name)
-	return st
+	st, ok, err := i.entry(ctx, name)
+	switch {
+	case err != nil:
+		return StoredImage{}, fmt.Errorf("%w: read back the stored image %s: %w", ErrOTA, name, err)
+	case !ok:
+		return StoredImage{}, fmt.Errorf("%w: the image %s just stored is not in the store", ErrOTA, name)
+	}
+	return st, nil
 }
 
 // discard removes the image name with its records. What cannot be removed
@@ -693,7 +730,7 @@ func (i *Images) store(ctx context.Context, name string, image []byte, info *Upd
 	if err := i.blobs.Put(ctx, name, image); err != nil {
 		return StoredImage{}, fmt.Errorf("%w: store %s: %w", ErrOTA, name, err)
 	}
-	return i.written(ctx, name, info), nil
+	return i.written(ctx, name, info)
 }
 
 // storeValidation is how Store verifies the whole file before it is kept:
@@ -782,22 +819,73 @@ func verifyHeader(h otaimage.Header, info UpdateInfo) error {
 	return nil
 }
 
+// UnreadableImageError is a stored image the store failed to read, in the error
+// of [Images.Find], which joins one per image (errors.Join); errors.As finds
+// the first. The failure is the storage's and says nothing about the image: a
+// file whose content is no OTA image was read and is not one of these. It
+// matches [ErrOTA] and the cause.
+type UnreadableImageError struct {
+	// Filename is the image's, as [DeleteOptions].Filename takes it.
+	Filename string
+	// SoftwareVersion is the version the file name states.
+	SoftwareVersion uint32
+	// Err is the store's error.
+	Err error
+}
+
+func (e *UnreadableImageError) Error() string {
+	return fmt.Sprintf("softwareupdate: the stored OTA image %s cannot be read: %v", e.Filename, e.Err)
+}
+
+func (e *UnreadableImageError) Unwrap() []error { return []error{ErrOTA, e.Err} }
+
+// unreadable logs that the stored image n, named name, could not be read and
+// returns it as an error.
+func (i *Images) unreadable(ctx context.Context, name string, n imageName, err error) *UnreadableImageError {
+	i.log.WarnContext(ctx, "ota.images.unreadable", slog.String("file", name), slog.Any("err", err))
+	version := uint32(math.MaxUint32) // a name may state more than a version holds
+	if n.version <= math.MaxUint32 {
+		version = uint32(n.version)
+	}
+	return &UnreadableImageError{Filename: name, SoftwareVersion: version, Err: err}
+}
+
+// joinUnreadable joins the errors of images that could not be read; nil for
+// none.
+func joinUnreadable(unread []*UnreadableImageError) error {
+	errs := make([]error, 0, len(unread))
+	for _, e := range unread {
+		errs = append(errs, e)
+	}
+	return errors.Join(errs...)
+}
+
 // entry reads a stored image's entry from its header
-// (#checkEntry, DclOtaUpdateService.ts:1138-1174 at 2fc8945be).
-func (i *Images) entry(ctx context.Context, name string) (StoredImage, bool) {
+// (#checkEntry, DclOtaUpdateService.ts:1138-1174 at 2fc8945be). It is false
+// without an error for what was read and is no image: a file of another name,
+// one that is gone, and one whose content is no OTA image, which is logged.
+// The error is the store's: the file could not be read.
+func (i *Images) entry(ctx context.Context, name string) (StoredImage, bool, error) {
 	n, ok := parseImageName(name)
 	if !ok {
-		return StoredImage{}, false
+		return StoredImage{}, false, nil
 	}
 	b, err := i.openBlob(ctx, name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return StoredImage{}, false, nil
+	}
 	if err != nil {
-		return StoredImage{}, false
+		return StoredImage{}, false, err
 	}
 	defer closeBlob(b)
-	h, _, _, err := otaimage.ReadHeader(blobReader(b))
+	r := newBlobReader(b)
+	h, _, _, err := otaimage.ReadHeader(r)
+	if r.err != nil {
+		return StoredImage{}, false, r.err
+	}
 	if err != nil {
-		i.log.WarnContext(ctx, "ota.images.unreadable", slog.String("file", name), slog.Any("err", err))
-		return StoredImage{}, false
+		i.log.WarnContext(ctx, "ota.images.damaged", slog.String("file", name), slog.Any("err", err))
+		return StoredImage{}, false, nil
 	}
 	st := StoredImage{
 		Filename: name, VendorID: h.VendorID, ProductID: h.ProductID, SoftwareVersion: h.SoftwareVersion,
@@ -805,33 +893,68 @@ func (i *Images) entry(ctx context.Context, name string) (StoredImage, bool) {
 		MaxApplicable: h.MaxApplicableSoftwareVersion, Mode: n.mode, Size: int(b.Size()), //nolint:gosec // a stored file's size
 	}
 	st.SpecificationVersion = i.readMeta(ctx, name)
-	return st, true
+	return st, true, nil
 }
 
 // Find lists the stored images opts selects, ordered by mode (prod, test,
 // local), vendor, product and version — DclOtaUpdateService.find
 // (DclOtaUpdateService.ts:1017-1174 at 2fc8945be). The products are the
 // ones the images' headers state.
-func (i *Images) Find(ctx context.Context, opts FindOptions) []StoredImage {
+//
+// The error is nil only when the store was read whole, so an empty list
+// without one means that no such image is stored. When single images could not
+// be read, the others are returned beside an error that joins an
+// [UnreadableImageError] for each, selected by its file name; when the store
+// could not be listed, or ctx ended, there is no list. A file whose content is
+// no OTA image is logged (ota.images.damaged) and left out: it was read, and
+// it is no image.
+func (i *Images) Find(ctx context.Context, opts FindOptions) ([]StoredImage, error) {
+	stored, unread, err := i.find(ctx, opts)
+	if err != nil {
+		return nil, err
+	}
+	return stored, joinUnreadable(unread)
+}
+
+// find is Find with the images that could not be read apart from the error of
+// a store that could not be listed or of ctx, with which nothing is returned.
+func (i *Images) find(ctx context.Context, opts FindOptions) ([]StoredImage, []*UnreadableImageError, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, nil, listFailed(err)
+	}
 	files, err := i.blobs.List(ctx)
 	if err != nil {
-		return nil
+		return nil, nil, listFailed(err)
+	}
+	selects := func(n imageName) bool {
+		return (opts.Modes == 0 || opts.Modes.Has(n.mode)) && opts.Products.has(n)
 	}
 	var out []StoredImage
+	var unread []*UnreadableImageError
 	for _, file := range files {
-		st, ok := i.entry(ctx, file)
-		if !ok || (opts.Modes != 0 && !opts.Modes.Has(st.Mode)) || !opts.Products.has(imageName{vendor: uint64(st.VendorID), product: uint64(st.ProductID)}) {
+		st, ok, err := i.entry(ctx, file)
+		if err != nil {
+			if ended := ctx.Err(); ended != nil {
+				return nil, nil, listFailed(ended)
+			}
+			if n, _ := parseImageName(file); selects(n) {
+				unread = append(unread, i.unreadable(ctx, file, n, err))
+			}
 			continue
 		}
-		out = append(out, st)
+		if ok && selects(imageName{vendor: uint64(st.VendorID), product: uint64(st.ProductID), mode: st.Mode}) {
+			out = append(out, st)
+		}
 	}
 	order := map[Mode]int{ModeProd: 0, ModeTest: 1, ModeLocal: 2}
 	slices.SortStableFunc(out, func(a, b StoredImage) int {
 		return cmp.Or(cmp.Compare(order[a.Mode], order[b.Mode]), cmp.Compare(a.VendorID, b.VendorID),
 			cmp.Compare(a.ProductID, b.ProductID), cmp.Compare(a.SoftwareVersion, b.SoftwareVersion))
 	})
-	return out
+	return out, unread, nil
 }
+
+func listFailed(err error) error { return fmt.Errorf("%w: list stored images: %w", ErrOTA, err) }
 
 // DeleteOptions select the stored images [Images.Delete] removes —
 // delete's options (DclOtaUpdateService.ts:1208-1215 at 2fc8945be).
@@ -866,7 +989,7 @@ func (i *Images) Delete(ctx context.Context, opts DeleteOptions) (int, error) {
 	}
 	names, err := i.blobs.List(ctx)
 	if err != nil {
-		return 0, fmt.Errorf("%w: list stored images: %w", ErrOTA, err)
+		return 0, listFailed(err)
 	}
 	deleted := 0
 	for _, name := range names {
@@ -895,6 +1018,9 @@ func (i *Images) Delete(ctx context.Context, opts DeleteOptions) (int, error) {
 // image the host stored itself, in any mode, stays. A ledger image it removed is
 // downloaded again once a node needs it. needed runs on the caller's goroutine.
 //
+// An image that cannot be read, or of which the store cannot say who supplied
+// it, stays; the others are trimmed, and the error names it.
+//
 // matter.js keeps an image of a product no node has (#cleanupObsoleteUpdates,
 // packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:783-785
 // at 2fc8945be): BD-Matter-OtaImages-TotalSizeBounded.
@@ -902,13 +1028,16 @@ func (i *Images) Trim(ctx context.Context, needed func(vid datatype.VendorID, pi
 	if i.maxTotal < 0 {
 		return 0, nil
 	}
-	stored := i.Find(ctx, FindOptions{})
+	stored, unread, err := i.find(ctx, FindOptions{})
+	if err != nil {
+		return 0, err
+	}
 	total := int64(0)
 	for _, st := range stored {
 		total += int64(st.Size)
 	}
 	if total <= i.maxTotal {
-		return 0, nil
+		return 0, joinUnreadable(unread)
 	}
 	slices.SortStableFunc(stored, func(a, b StoredImage) int { return cmp.Compare(b.Size, a.Size) })
 	removed := 0
@@ -916,11 +1045,19 @@ func (i *Images) Trim(ctx context.Context, needed func(vid datatype.VendorID, pi
 		if total <= i.maxTotal {
 			break
 		}
-		if st.Mode == ModeLocal || needed(st.VendorID, st.ProductID) || i.hostStored(ctx, st.Filename) {
+		if st.Mode == ModeLocal || needed(st.VendorID, st.ProductID) {
+			continue
+		}
+		rec, err := i.origin(ctx, st.Filename)
+		if err != nil {
+			unread = append(unread, i.unreadable(ctx, st.Filename, imageName{version: uint64(st.SoftwareVersion)}, err))
+			continue
+		}
+		if rec == hostProvenance {
 			continue
 		}
 		if err := i.evict(ctx, st.Filename); err != nil {
-			return removed, err
+			return removed, errors.Join(err, joinUnreadable(unread))
 		}
 		total -= int64(st.Size)
 		removed++
@@ -929,7 +1066,7 @@ func (i *Images) Trim(ctx context.Context, needed func(vid datatype.VendorID, pi
 	if total > i.maxTotal {
 		i.log.WarnContext(ctx, "ota.images.over_total_size", slog.Int64("bytes", total), slog.Int64("max", i.maxTotal))
 	}
-	return removed, nil
+	return removed, joinUnreadable(unread)
 }
 
 // evict removes the stored image name while no writer of the name runs.
@@ -946,12 +1083,17 @@ func (i *Images) evict(ctx context.Context, name string) error {
 // Open opens the stored image named filename for a BDX transfer
 // (fileDesignatorForUpdate, DclOtaUpdateService.ts:1177-1192 at 2fc8945be).
 // A name that is not an OTA filename is refused as matter.js refuses it and, as no stored image has
-// it, wraps fs.ErrNotExist; a missing image wraps the Blobs error.
+// it, wraps fs.ErrNotExist; a missing image wraps the Blobs error, and so does
+// one whose provenance record cannot be read, which is not opened.
 func (i *Images) Open(ctx context.Context, filename string) (bdx.Blob, error) {
 	if !filenamePattern.MatchString(filename) {
 		return nil, fmt.Errorf("%w: invalid OTA filename format: %s: %w", ErrOTA, filename, fs.ErrNotExist)
 	}
-	if !i.servable(ctx, filename) {
+	ok, err := i.servable(ctx, filename)
+	if err != nil {
+		return nil, fmt.Errorf("%w: stored OTA image %s: %w", ErrOTA, filename, err)
+	}
+	if !ok {
 		i.log.WarnContext(ctx, "dcl.ota.no_checksum", slog.String("file", filename),
 			slog.String("message", fmt.Sprintf("OTA image %s: the stored image is not bound to a ledger checksum; not served", filename)))
 		return nil, fmt.Errorf("%w: stored OTA image %s is not bound to a ledger checksum; ImagesConfig.AllowUnverifiedLedgerImages admits it: %w",
@@ -984,9 +1126,13 @@ type CheckOptions struct {
 // stored images opts names, then the ledgers; the highest version wins, on
 // equal versions a stored image before a ledger one. Nothing found is
 // [dcl.ErrNotFound] ([dcl.ErrNoApplicableVersion] when a ledger lists
-// versions of which none applies); a ledger lookup that failed is returned
-// when nothing else was found, and is no error beside a stored image
-// found.
+// versions of which none applies): the check completed. A ledger lookup that
+// failed, and a stored image that could not be read and may have been the
+// update ([UnreadableImageError]; an unreadable store or an ended ctx, all of
+// them), are returned when no update was found, and never as
+// [dcl.ErrNotFound]. Beside an update found they are no error: it stands
+// although a higher version may have been missed, and the image is logged
+// (ota.images.unreadable).
 //
 // Mirrors matter.js packages/protocol/src/dcl/DclOtaUpdateService.ts:299-383 at 2fc8945be
 // (checkForUpdate); the stored images are selected as
@@ -994,31 +1140,53 @@ type CheckOptions struct {
 // DclOtaUpdateService.ts:318-324 at 2fc8945be.
 func (i *Images) CheckForUpdate(ctx context.Context, vid datatype.VendorID, pid uint16, current uint32, opts CheckOptions) (UpdateInfo, error) {
 	// The highest version first.
-	stored := i.applicable(ctx, vid, pid, current, opts.Stored)
-	u, err := i.askLedgers(opts.Ledgers, func(l *dcl.OTAVersions) (dcl.OTAUpdate, error) { return l.CheckForUpdate(ctx, vid, pid, current) })
+	stored, unread, readErr := i.applicable(ctx, vid, pid, current, opts.Stored)
+	u, err := i.askLedgers(ctx, opts.Ledgers, func(l *dcl.OTAVersions) (dcl.OTAUpdate, error) { return l.CheckForUpdate(ctx, vid, pid, current) })
 	if len(stored) > 0 && (err != nil || stored[0].SoftwareVersion >= u.SoftwareVersion) {
 		return storedUpdate(stored[0]), nil //nolint:nilerr // a stored image stands whatever a ledger answered
 	}
-	return u, err
+	return u, notFoundOr(err, readErr, unread)
 }
 
 // CheckForVersion is CheckForUpdate for one software version, whatever
 // else is stored or listed: the stored image of it when there is one, and
-// then no ledger is asked.
+// then no ledger is asked. An image of another version that could not be read
+// is no error.
 func (i *Images) CheckForVersion(ctx context.Context, vid datatype.VendorID, pid uint16, current, version uint32, opts CheckOptions) (UpdateInfo, error) {
-	for _, st := range i.applicable(ctx, vid, pid, current, opts.Stored) {
+	stored, unread, readErr := i.applicable(ctx, vid, pid, current, opts.Stored)
+	for _, st := range stored {
 		if st.SoftwareVersion == version {
 			return storedUpdate(st), nil
 		}
 	}
-	return i.askLedgers(opts.Ledgers, func(l *dcl.OTAVersions) (dcl.OTAUpdate, error) {
+	u, err := i.askLedgers(ctx, opts.Ledgers, func(l *dcl.OTAVersions) (dcl.OTAUpdate, error) {
 		return l.CheckForVersion(ctx, vid, pid, current, version)
 	})
+	unread = slices.DeleteFunc(unread, func(e *UnreadableImageError) bool { return e.SoftwareVersion != version })
+	return u, notFoundOr(err, readErr, unread)
 }
 
-// askLedgers asks the ledgers named; an offline store finds nothing.
-func (i *Images) askLedgers(which Ledgers, ask func(*dcl.OTAVersions) (dcl.OTAUpdate, error)) (UpdateInfo, error) {
+// notFoundOr is the error of a check whose ledger lookup ended with err and
+// whose read of the stored images ended with readErr and left out unread: nil
+// when the ledger has an update, [dcl.ErrNotFound] only when nothing failed.
+func notFoundOr(err, readErr error, unread []*UnreadableImageError) error {
+	failed := errors.Join(readErr, joinUnreadable(unread))
+	switch {
+	case err == nil || failed == nil:
+		return err
+	case errors.Is(err, dcl.ErrNotFound):
+		return failed
+	}
+	return errors.Join(err, failed)
+}
+
+// askLedgers asks the ledgers named; an offline store finds nothing, unless ctx
+// has ended.
+func (i *Images) askLedgers(ctx context.Context, which Ledgers, ask func(*dcl.OTAVersions) (dcl.OTAUpdate, error)) (UpdateInfo, error) {
 	if i.offline() {
+		if err := ctx.Err(); err != nil {
+			return UpdateInfo{}, fmt.Errorf("%w: %w", ErrOTA, err)
+		}
 		return UpdateInfo{}, dcl.ErrNotFound
 	}
 	asked := *i.ledger
@@ -1073,19 +1241,37 @@ func storedUpdate(st StoredImage) UpdateInfo {
 // the image (ImagesConfig.AllowUnverifiedLedgerImages) is Go's own
 // condition.
 //
+// unread are the images of vid/pid above current, by their file names, that
+// could not be read or whose provenance could not; err is the error of a store
+// that could not be listed or of ctx, with which nothing else is returned. A
+// caller that finds no image among those returned knows that there is none
+// only without either.
+//
 // Mirrors matter.js packages/protocol/src/dcl/DclOtaUpdateService.ts:394-407 at 2fc8945be
 // (findApplicable; STORED_MODE_PRECEDENCE at
 // DclOtaUpdateService.ts:59 at 2fc8945be).
-func (i *Images) applicable(ctx context.Context, vid datatype.VendorID, pid uint16, current uint32, modes ModeSet) []StoredImage {
+func (i *Images) applicable(ctx context.Context, vid datatype.VendorID, pid uint16, current uint32, modes ModeSet) (out []StoredImage, unread []*UnreadableImageError, err error) {
 	if modes == 0 {
-		return nil
+		return nil, nil, nil
 	}
-	var out []StoredImage
-	for _, st := range i.Find(ctx, FindOptions{Products: OneProduct(vid, pid), Modes: modes | modeSetProd}) {
+	stored, unread, err := i.find(ctx, FindOptions{Products: OneProduct(vid, pid), Modes: modes | modeSetProd})
+	if err != nil {
+		return nil, nil, err
+	}
+	unread = slices.DeleteFunc(unread, func(e *UnreadableImageError) bool { return e.SoftwareVersion <= current })
+	for _, st := range stored {
 		if st.SoftwareVersion <= current || !st.AppliesTo(current) {
 			continue
 		}
-		if !i.servable(ctx, st.Filename) {
+		ok, err := i.servable(ctx, st.Filename)
+		if err != nil {
+			if ended := ctx.Err(); ended != nil {
+				return nil, nil, listFailed(ended)
+			}
+			unread = append(unread, i.unreadable(ctx, st.Filename, imageName{version: uint64(st.SoftwareVersion)}, err))
+			continue
+		}
+		if !ok {
 			i.log.DebugContext(ctx, "ota.images.unverified_not_offered", slog.String("file", st.Filename))
 			continue
 		}
@@ -1095,7 +1281,7 @@ func (i *Images) applicable(ctx context.Context, vid datatype.VendorID, pid uint
 		return cmp.Or(cmp.Compare(b.SoftwareVersion, a.SoftwareVersion),
 			cmp.Compare(storedModePrecedence(a.Mode), storedModePrecedence(b.Mode)))
 	})
-	return out
+	return out, unread, nil
 }
 
 // storedModePrecedence is STORED_MODE_PRECEDENCE: local 0, test 1, prod 2
@@ -1169,7 +1355,12 @@ func (i *Images) checkStored(ctx context.Context, name string, info UpdateInfo, 
 		i.log.InfoContext(ctx, "ota.images.stored_unreadable", slog.String("file", name), slog.Any("err", err))
 		return storedUnreadable, err
 	}
-	h, err := otaimage.ValidateFile(blobReader(b), storeValidation(&info))
+	r := newBlobReader(b)
+	h, err := otaimage.ValidateFile(r, storeValidation(&info))
+	if r.err != nil {
+		i.log.InfoContext(ctx, "ota.images.stored_unreadable", slog.String("file", name), slog.Any("err", r.err))
+		return storedUnreadable, r.err
+	}
 	if err == nil {
 		err = verifyHeader(h, info)
 	}
@@ -1212,7 +1403,10 @@ func (i *Images) DownloadUpdate(ctx context.Context, info UpdateInfo, force bool
 		return "", err
 	}
 	defer unlock()
-	why := i.unboundReason(ctx, name, info)
+	why, err := i.unboundReason(ctx, name, info)
+	if err != nil {
+		return "", fmt.Errorf("%w: stored OTA image %s (%s): %w", ErrOTA, name, info.SoftwareVersionString, err)
+	}
 	unverified := why != ""
 	if unverified && !i.allowUnverified {
 		i.log.WarnContext(ctx, "dcl.ota.no_checksum", slog.String("file", name), slog.String("source", string(info.Source)),
@@ -1230,17 +1424,19 @@ func (i *Images) DownloadUpdate(ctx context.Context, info UpdateInfo, force bool
 
 // unboundReason says why the update's image is not bound to a ledger
 // checksum; "" when it is, or when the host supplied the image, which
-// needs none.
-func (i *Images) unboundReason(ctx context.Context, name string, info UpdateInfo) string {
+// needs none. The error is the store's, which could not say.
+func (i *Images) unboundReason(ctx context.Context, name string, info UpdateInfo) (string, error) {
 	switch {
 	case info.origin.hostSupplied():
-		return ""
+		return "", nil
 	case info.origin.byLedger() && info.record.OTAChecksum == "":
-		return "the ledger record states no checksum (otaChecksum)"
-	case info.origin == originStore && !i.vouched(ctx, name):
-		return "the stored image is not bound to a ledger checksum"
+		return "the ledger record states no checksum (otaChecksum)", nil
+	case info.origin == originStore:
+		if ok, err := i.vouched(ctx, name); err != nil || !ok {
+			return "the stored image is not bound to a ledger checksum", err
+		}
 	}
-	return ""
+	return "", nil
 }
 
 // downloadUpdate is DownloadUpdate past the checksum rule.

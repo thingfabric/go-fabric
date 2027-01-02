@@ -40,7 +40,7 @@ func (l *progressLog) lines() []string {
 }
 
 // TestPairProgress: a paired device reports each step started, then
-// succeeded or skipped, in execution order under matter.js's step names
+// succeeded or skipped (20.1 uncancelable in between), in execution order under matter.js's step names
 // (#initializeCommissioningSteps, ControllerCommissioningFlow.ts:565-685 at
 // 2fc8945be) — the discovery and PASE first, the module's own 2.1 and 2.2;
 // 8.3, the terms and conditions, is the module's own too. An IP device has no
@@ -79,7 +79,7 @@ var pairProgressWant = []string{
 	"11.1 OperationalCredentials.Certificates started", "11.1 OperationalCredentials.Certificates succeeded",
 	"15.1 AccessControl started", "15.1 AccessControl skipped",
 	"18.1 Reconnect started", "18.1 Reconnect succeeded",
-	"20.1 GeneralCommissioning.Complete started", "20.1 GeneralCommissioning.Complete succeeded",
+	"20.1 GeneralCommissioning.Complete started", "20.1 GeneralCommissioning.Complete uncancelable", "20.1 GeneralCommissioning.Complete succeeded",
 	"98.1 OperationalCredentials.UpdateFabricLabel started", "98.1 OperationalCredentials.UpdateFabricLabel succeeded",
 	"21.1 Subscribe started", "21.1 Subscribe succeeded",
 }

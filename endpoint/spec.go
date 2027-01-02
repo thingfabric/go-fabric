@@ -84,6 +84,14 @@ type Spec struct {
 	// Availability probes the source's live reachability. nil reads as
 	// permanently reachable.
 	Availability AvailabilityProbe
+	// DeviceGate is the host's rule for the requests to the stack's servers of the
+	// endpoint that have to reach the device (RecallScene, Identify; the type's
+	// comment lists them), in place of the default: nil refuses them with FAILURE
+	// while the endpoint is not Reachable. A host sets one that can tell better
+	// than Reachable does, or that wants them to run anyway for a device that hears
+	// them later. A part without one takes that of the endpoint it is a part of,
+	// whose Reachable stands for the whole device.
+	DeviceGate contract.DeviceGate
 	// Source is the rich-model implementation of the endpoint's cluster
 	// surface. nil for measurement-only endpoints, which carry
 	// Measurement instead.

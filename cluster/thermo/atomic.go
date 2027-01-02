@@ -488,26 +488,36 @@ func (s *ThermostatServer) commitWrite(ctx context.Context, req tdef.AtomicReque
 // 2fc8945be: any failure rolls the one transaction back, and the status of
 // a failed commit goes to every attribute (AtomicWriteHandlerTest.ts:522-548
 // at 2fc8945be, "discards a valid Presets write when the Schedules write
-// fails"). The caller holds s.op.
+// fails"). A host port that panics has its own attribute undone as well, since it may
+// have taken it, and the panic goes on. The caller holds s.op.
 func (s *ThermostatServer) commitAll(ctx context.Context, values []atomicValue, statuses []tdef.AtomicAttributeStatusStruct) bool {
 	for i, v := range values {
 		if v == nil {
 			continue
 		}
-		if err := v.commit(ctx); err != nil {
+		if err := observe.Caught(func() error { return v.commit(ctx) }); err != nil {
+			panicked := err
+			undo := values[:i]
+			if observe.Panicked(err) {
+				undo = values[:i+1]
+			}
 			code := statusOf(err, "committing attribute "+s.atomicAttributeName(statuses[i].AttributeId), s.logger())
 			for j := range statuses {
 				statuses[j].StatusCode = code
 			}
-			for j, committed := range values[:i] {
+			for j, committed := range undo {
 				if committed == nil {
 					continue
 				}
 				if err := committed.revert(ctx); err != nil {
+					if !observe.Panicked(panicked) {
+						panicked = err
+					}
 					s.logger().WarnContext(ctx, "matter.thermostat.atomic_revert_failed",
 						slog.String("attribute", s.atomicAttributeName(statuses[j].AttributeId)), slog.String("reason", err.Error()))
 				}
 			}
+			observe.Raise(panicked)
 			return false
 		}
 	}
@@ -599,19 +609,16 @@ func (p *atomicPresets) commit(ctx context.Context) error {
 func (p *atomicPresets) revert(ctx context.Context) error {
 	s := p.u.s
 	s.lockPersist()
+	defer s.unlockPersist()
 	s.mu.RLock()
 	active := bytes.Clone(s.activePresetHandle)
 	s.mu.RUnlock()
-	err := s.savePresets(ctx, p.before, active)
-	if err != nil {
-		// Memory is restored whatever the store answers; the pair is
-		// behind and its next save retries.
-		s.presetsBehind = true
-	}
+	// Memory is restored whatever the store answers; a pair it did not
+	// take is behind and its next save retries.
+	err := observe.Caught(func() error { return s.savePresets(ctx, p.before, active) })
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.storePresetsLocked(ctx, nil, p.before)
-	s.mu.Unlock()
-	s.unlockPersist()
 	return err
 }
 
@@ -665,7 +672,9 @@ func (c *atomicSchedules) commit(ctx context.Context) error {
 func (c *atomicSchedules) revert(ctx context.Context) (err error) {
 	s := c.u.s
 	if s.schedulePort != nil {
-		err = s.inCall(ctx, func(ctx context.Context) error { return s.schedulePort.CommitSchedules(ctx, deepcopy.Each(c.before)) })
+		err = observe.Caught(func() error {
+			return s.inCall(ctx, func(ctx context.Context) error { return s.schedulePort.CommitSchedules(ctx, deepcopy.Each(c.before)) })
+		})
 	}
 	if schedulesTLVEqual(s.Schedules(), c.before) {
 		return err

@@ -190,6 +190,28 @@ func (n *Node) syncSubscription(ctx context.Context, desired bool) error {
 	return n.establishDefaultSubscription(ctx, req, didRead)
 }
 
+// subscribeWithoutFirstRead gives a node whose first read after a commissioning
+// failed its default subscription all the same, so that it comes up by itself as
+// any node does whose device is off: the subscription is sustained, and reads
+// before its first attempt ([Node.bootstrapRead]). A node that is not started,
+// has no default subscription or did not fail in that read stays as it is; where
+// AutoSubscribe is off the read is left to the next sync.
+func (n *Node) subscribeWithoutFirstRead(ctx context.Context) error {
+	n.subSync.Lock()
+	defer n.subSync.Unlock()
+	n.mu.Lock()
+	open := n.started && !n.closing && n.newlyCommissioned && n.defaultSub == nil && n.settings.autoSubscribe && !n.settings.disabled
+	if open {
+		n.newlyCommissioned = false
+	}
+	req := n.defaultRequest()
+	n.mu.Unlock()
+	if !open {
+		return nil
+	}
+	return n.establishDefaultSubscription(ctx, req, false)
+}
+
 // SetDefaultSubscription replaces the node's default subscription and
 // persists it with the node's settings; nil is the default (every
 // attribute, every event urgent, fabric filtered). The held default
@@ -574,8 +596,8 @@ func (n *Node) queueAlive(ctx context.Context, d *defaultSub, needID bool) {
 			return
 		}
 		// The registry's own reaction runs before the observers: the fabric
-		// label it reconciles once per start (label.go).
-		if r := n.owner; r != nil && n.latchLabel() {
+		// label it reconciles once per start and label (label.go).
+		if r := n.owner; r != nil && r.latchLabel(n) {
 			r.goWork(func() { r.reconcileLabel(n) })
 		}
 		fire(ctx, n, "subscription_alive", &n.on.subscriptionAlive, &n.all.subscriptionAlive, struct{}{})

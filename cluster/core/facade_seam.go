@@ -49,11 +49,17 @@ func (o *OperationalCredentials) retryRollback(ctx context.Context) (done bool) 
 			return true
 		}
 	}
-	o.nocMu.Lock()
-	added, updated, _ := o.rollbackPendingLocked(ctx)
-	o.nocMu.Unlock()
+	added, updated := o.rollbackPending(ctx)
 	o.reportRolledBack(ctx, added, updated)
 	return true
+}
+
+// rollbackPending is rollbackPendingLocked under nocMu, for a caller that reports it.
+func (o *OperationalCredentials) rollbackPending(ctx context.Context) (added, updated []store.FabricRecord) {
+	o.nocMu.Lock()
+	defer o.nocMu.Unlock()
+	added, updated, _ = o.rollbackPendingLocked(ctx)
+	return added, updated
 }
 
 // tellFabricStays tells the node facade that fabricIndex stays although its

@@ -163,7 +163,7 @@ All below `script/headercheck/`:
 | --- | --- | --- |
 | `overlap.json` | every shared run, by the hash of its words | `make header-report`; a new run `make header-accept REASON=…` |
 | `parallel.tsv` | the pairs of files the structure measures find | `make header-report` |
-| `lists.tsv` | the lists in the order of a source whose notice the file has not, each with the verdict of a read: a portion, or none and why | by hand; `make header-report` drops the row of a list that is gone |
+| `lists.tsv` | the lists in the order of a source whose notice the file has not, each with the verdict of a read: a portion, or none and why | by hand; `make header-report` drops the row of a list that is gone; one whose names still stand in their order stays, also while it weighs too little |
 | `plants.tsv` | the rate at which each kind of takeover is found | `make header-report` |
 | `spectext.tsv` | the runs of the specification's words, by file | `make spectext-report` |
 | `specread.tsv` | the clauses close to a sentence of the specification that somebody read and left, by the hash of their words | `make spectext-sense READ=1` |

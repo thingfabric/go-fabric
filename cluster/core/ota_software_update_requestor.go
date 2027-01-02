@@ -711,8 +711,9 @@ func (r *OTASoftwareUpdateRequestor) MatterWrite(ctx context.Context, attrID dat
 		for i, e := range entries {
 			rows[i] = store.OTAProviderLocation{FabricIndex: fabric, ProviderNodeID: e.ProviderNodeId, Endpoint: e.Endpoint}
 		}
-		if err := r.cfg.Store.ReplaceDefaultOTAProviders(context.WithoutCancel(ctx), fabric, rows); err != nil {
+		if err := observe.Caught(func() error { return r.cfg.Store.ReplaceDefaultOTAProviders(context.WithoutCancel(ctx), fabric, rows) }); err != nil {
 			r.writeMu.Unlock()
+			observe.Raise(err)
 			return nil, spec.Errorf(contract.StatusFailure, "core: OtaSoftwareUpdateRequestor: %s", err.Error())
 		}
 	}
@@ -950,8 +951,11 @@ func (r *OTASoftwareUpdateRequestor) removeOtaProvider(ctx context.Context, p ot
 			for i, d := range remaining {
 				rows[i] = store.OTAProviderLocation{FabricIndex: d.FabricIndex, ProviderNodeID: d.ProviderNodeId, Endpoint: d.Endpoint}
 			}
-			if err := r.cfg.Store.ReplaceDefaultOTAProviders(context.WithoutCancel(ctx), p.FabricIndex, rows); err != nil {
+			if err := observe.Caught(func() error {
+				return r.cfg.Store.ReplaceDefaultOTAProviders(context.WithoutCancel(ctx), p.FabricIndex, rows)
+			}); err != nil {
 				r.logger.WarnContext(ctx, "matter.ota.persist_defaults", slog.Any("err", err))
+				observe.LogPanic(r.logger, "matter.ota.panic", "persist_defaults", err)
 			}
 		}
 	}
@@ -1140,10 +1144,11 @@ func (r *OTASoftwareUpdateRequestor) Start(ctx context.Context) error {
 		cancelRun()
 	}
 	r.mu.Unlock()
-	if err := r.load(ctx); err != nil {
+	if err := observe.Caught(func() error { return r.load(ctx) }); err != nil {
 		r.mu.Lock()
 		r.started = false
 		r.mu.Unlock()
+		observe.Raise(err)
 		return err
 	}
 	r.online(ctx)
@@ -1378,7 +1383,7 @@ func (r *OTASoftwareUpdateRequestor) persistOwing(ctx context.Context, dropped d
 	r.mu.Unlock()
 	b, err := json.Marshal(st)
 	if err == nil {
-		err = r.cfg.Store.SaveOTARequestorState(context.WithoutCancel(ctx), b)
+		err = observe.Caught(func() error { return r.cfg.Store.SaveOTARequestorState(context.WithoutCancel(ctx), b) })
 	}
 	r.mu.Lock()
 	switch {
@@ -1397,6 +1402,9 @@ func (r *OTASoftwareUpdateRequestor) persistOwing(ctx context.Context, dropped d
 	r.mu.Unlock()
 	if err != nil {
 		r.logger.WarnContext(ctx, "matter.ota.persist_state", slog.Any("err", err))
+		if !drop { // a drop's caller reports it, the stack with it
+			observe.LogPanic(r.logger, "matter.ota.panic", "persist_state", err)
+		}
 	}
 	return err
 }

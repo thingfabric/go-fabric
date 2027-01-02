@@ -186,6 +186,9 @@ func TestHoldLists(t *testing.T) {
 		{"read", found, []listRow{row}, nil, overlapMode{}, 0, []listRow{row}},
 		{"an edge moved", found, []listRow{short}, nil, overlapMode{}, 0, []listRow{short}},
 		{"another list", found, []listRow{other}, nil, overlapMode{}, 2, []listRow{other}},
+		{"a list no longer measured", nil, []listRow{row}, nil, overlapMode{}, 0, []listRow{row}},
+		{"a list no longer measured, an update", nil, []listRow{row}, nil, overlapMode{update: true}, 0, []listRow{row}},
+		{"a list that is gone", nil, []listRow{other}, nil, overlapMode{}, 1, []listRow{other}},
 		{"another list, an update", found, []listRow{other, row}, nil, overlapMode{update: true}, 0, []listRow{row}},
 		{"unread, an update", found, nil, nil, overlapMode{update: true}, 1, nil},
 		{"unread, accepted", found, nil, nil, overlapMode{accept: "read"}, 0, []listRow{row}},
@@ -198,6 +201,9 @@ func TestHoldLists(t *testing.T) {
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(name, []byte(listsText(tc.rows)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, "a.go"), []byte(goList(listNamesOf)), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		var out bytes.Buffer

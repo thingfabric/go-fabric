@@ -323,8 +323,14 @@ func (t *TimeSynchronization) load(ctx context.Context, key string, into any) bo
 	if t.cfg.Store == nil {
 		return false
 	}
-	raw, ok, err := t.cfg.Store.GetSetting(ctx, store.Setting(key))
+	var raw string
+	var ok bool
+	err := observe.Caught(func() (err error) {
+		raw, ok, err = t.cfg.Store.GetSetting(ctx, store.Setting(key))
+		return err
+	})
 	if err != nil {
+		observe.LogPanic(t.logger(), "matter.timesync.panic", "load", err)
 		t.logger().WarnContext(ctx, "matter.timesync.load_failed", slog.String("key", key), slog.String("reason", err.Error()))
 		return false
 	}
@@ -338,7 +344,8 @@ func (t *TimeSynchronization) load(ctx context.Context, key string, into any) bo
 	return true
 }
 
-// save stores one value; nil v clears it (stored as JSON null).
+// save stores one value; nil v clears it (stored as JSON null). A store that panics is
+// one that refused it, and the error carries the panic (observe.Caught).
 func (t *TimeSynchronization) save(ctx context.Context, key string, v any) error {
 	if t.cfg.Store == nil {
 		return nil
@@ -347,7 +354,7 @@ func (t *TimeSynchronization) save(ctx context.Context, key string, v any) error
 	if err != nil {
 		return err
 	}
-	return t.cfg.Store.SetSetting(ctx, store.Setting(key), string(raw))
+	return observe.Caught(func() error { return t.cfg.Store.SetSetting(ctx, store.Setting(key), string(raw)) })
 }
 
 // emit emits one of the cluster's events on the root endpoint, as chip's
@@ -434,7 +441,7 @@ func (t *TimeSynchronization) settleDSTOffsetLocked(ctx context.Context, p *pend
 	held := len(t.state.dstOffset)
 	state, list := dstOffsetAt(t.state.dstOffset, now)
 	if len(list) == 0 && held > 0 {
-		_ = t.clearDSTOffsetLocked(ctx, p) // logged; a state read has no caller to answer
+		t.dropDSTOffsetLocked(ctx, p) // a state read has no caller to answer
 		return state, nil
 	}
 	t.state.dstOffset = list
@@ -449,7 +456,7 @@ func (t *TimeSynchronization) settleDSTOffsetLocked(ctx context.Context, p *pend
 // clearDSTOffsetLocked is chip's ClearDSTOffset (TimeSynchronizationCluster.cpp:826-832): the list
 // emptied and stored, and DSTTableEmpty. A refused store leaves the list
 // empty in memory, reports nothing and answers the store's error, which
-// SetDSTOffset([]) returns and the other callers only log.
+// SetDSTOffset([]) returns; the others call dropDSTOffsetLocked.
 func (t *TimeSynchronization) clearDSTOffsetLocked(ctx context.Context, p *pending) error {
 	was := t.featureLocked(timesyncdef.AttrDstOffset)
 	t.state.dstOffset = nil
@@ -462,6 +469,12 @@ func (t *TimeSynchronization) clearDSTOffsetLocked(ctx context.Context, p *pendi
 		t.emit(ctx, timesyncdef.EventDstTableEmpty, timesyncdef.DstTableEmptyEvent{})
 	})
 	return nil
+}
+
+// dropDSTOffsetLocked is clearDSTOffsetLocked for a caller that answers nobody: the stack
+// of a store's panic is logged here.
+func (t *TimeSynchronization) dropDSTOffsetLocked(ctx context.Context, p *pending) {
+	observe.LogPanic(t.logger(), "matter.timesync.panic", "save", t.clearDSTOffsetLocked(ctx, p))
 }
 
 // timeZoneStatusEvent is EmitTimeZoneStatusEvent (TimeSynchronizationCluster.cpp:124-141): the active
@@ -1073,6 +1086,7 @@ func (t *TimeSynchronization) handleSetTimeZone(ctx context.Context, fields any)
 		t.state.dstOffset = known.offsets
 		if err := t.save(ctx, timeSyncKeyDSTOffset, t.state.dstOffset); err != nil {
 			t.logger().WarnContext(ctx, "matter.timesync.store_failed", slog.String("what", "DSTOffset"), slog.String("reason", err.Error()))
+			observe.LogPanic(t.logger(), "matter.timesync.panic", "save", err)
 		}
 		t.movedLocked(&p, timesyncdef.AttrDstOffset, was)
 		resp.DstOffsetRequired = false
@@ -1080,7 +1094,7 @@ func (t *TimeSynchronization) handleSetTimeZone(ctx context.Context, fields any)
 	}
 	if resp.DstOffsetRequired {
 		state, _ := t.settleDSTOffsetLocked(ctx, &p) // a list the store refuses is cleared next
-		_ = t.clearDSTOffsetLocked(ctx, &p)          // logged; SetTimeZone does not answer it
+		t.dropDSTOffsetLocked(ctx, &p)               // SetTimeZone does not answer a refusal
 		if state == timeStateActive || state == timeStateChanged {
 			t.dstStatusEvent(&p, false)
 		}

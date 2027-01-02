@@ -68,6 +68,7 @@ a declaration line at the matter.js commit `parity/schema.json` records as
 | Cluster servers: the system set | `cluster/core` | `cluster/core/general_commissioning.go`, `NewOperationalCredentials` | `GeneralCommissioningServer` (`packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:32`), `OperationalCredentialsServer` (`packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:82`) |
 | Cluster servers: the generated runtime | `cluster/specserver` | `Server`, `New` | `ValidatedElements` (`packages/node/src/behavior/cluster/ValidatedElements.ts:60`), `ValueValidator` (`packages/node/src/behavior/state/validation/ValueValidator.ts:56`), `ClusterBehavior` (`packages/node/src/behavior/cluster/ClusterBehavior.ts:38`) |
 | Persistence (device side) | `store` | `Port`, `Store` | `ServerNodeStore` (`packages/node/src/storage/server/ServerNodeStore.ts:36`), `StorageService` (`packages/general/src/storage/StorageService.ts:37`) |
+| Backup of a data directory | `store/backup` | `Begin`, `Directory` | none (`BD-Matter-StoreBackupDirectory`) |
 | Persistence of endpoints | `endpoint/sqlitestore` | `Store` | `ServerEndpointStores.assignNumber` (`packages/node/src/storage/server/ServerEndpointStores.ts:109`) |
 | Persistence (controller) | `controller/client/sqlstore` | `Store` | `ClientNodeStores` (`packages/node/src/storage/client/ClientNodeStores.ts:28`), `ClientNodeStore` (`packages/node/src/storage/client/ClientNodeStore.ts:22`), `ClientEndpointStore` (`packages/node/src/storage/client/ClientEndpointStore.ts:14`) |
 | Diagnostics: the report | `diagreport` | `Report`, `Diagnosis` | none at pin (searched exported declarations named `*DiagnosticReport*`, `*Diagnosis*`, `*PairingReport*`, `*ReachabilityReport*` across `packages/`) |
@@ -106,13 +107,13 @@ An arrow from layer A to layer B: packages of A import packages of B; the number
 
 ```mermaid
 flowchart TD
-  L8["support (73)"]
+  L8["support (74)"]
   L7["facade (3)"]
   L6["roles (30)"]
   L5["endpoints (6)"]
   L4["servers (37)"]
   L3["model-and-protocol (176)"]
-  L2["security-and-storage (24)"]
+  L2["security-and-storage (25)"]
   L1["transport (10)"]
   L0["foundation (42)"]
   L8 -->|7| L7
@@ -132,29 +133,29 @@ flowchart TD
   L7 -->|19| L0
   L6 -->|6| L5
   L6 -->|12| L4
-  L6 -->|291| L3
-  L6 -->|42| L2
+  L6 -->|292| L3
+  L6 -->|44| L2
   L6 -->|24| L1
-  L6 -->|100| L0
+  L6 -->|101| L0
   L5 -->|33| L4
   L5 -->|158| L3
   L5 -->|1| L2
   L5 -->|1| L1
-  L5 -->|21| L0
+  L5 -->|22| L0
   L4 -->|297| L3
   L4 -->|14| L2
-  L4 -->|208| L0
+  L4 -->|212| L0
   L3 -->|27| L2
   L3 -->|13| L1
   L3 -->|640| L0
   L2 -->|5| L1
-  L2 -->|41| L0
+  L2 -->|43| L0
   L1 -->|22| L0
 ```
 
 ### support
 
-73 packages.
+74 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -185,6 +186,7 @@ flowchart TD
 | `internal/chiptool` | Package chiptool is this module's real-controller guard: it drives the CSA reference commissioner (chip-tool) and the CSA certification test harness (the YAML runner and the Python TC\_\* cases) against the reference daemon in examples/reference-bridge. |
 | `internal/failsafetest` | Package failsafetest is test support for the fail-safe role of the root's GeneralCommissioning server (\[core.FailSafeContext\]): a role whose hooks a test sets, and the servers built with it. |
 | `internal/paritytest` | Package paritytest is the shared support of the cluster packages' \*\_parity\_matterjs\_test.go files: the cluster entries of parity/schema.json, the matter.js HEAD pin, and one evaluator for the matter.js conformance expressions those tests check a server's attribute, command and event lists against. |
+| `internal/smalldisk` | Package smalldisk is test support: a file system of its own, small enough to fill. |
 | `internal/storeimage` | Package storeimage is test support: databases that begin with their schema. |
 | `internal/tracing/tracetest` | Package tracetest is a test's \[contract.Tracer\]: a \[Recorder\] that keeps every span with its parent, links, attributes, events and outcome, and fails the test on anything the port forbids — a span name, an event name or an attribute key outside contract's named sets, a span ended twice, an attribute after the end, a nil failure. |
 | `internal/versiontest` | Package versiontest names the Matter versions the module's tests build with: the profile of the current version, the one of any line the module serves, and a preview no release has, whose revisions differ from every served version's. |
@@ -521,7 +523,7 @@ flowchart TD
 
 ### security-and-storage
 
-24 packages.
+25 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -548,6 +550,7 @@ flowchart TD
 | `secure/sigma` | Package sigma implements Matter CASE (Certificate-Authenticated Session Establishment) per Matter Core Specification §4.14.2. |
 | `secure/spake2` | Package spake2 implements SPAKE2+ over P-256 per Matter Core Specification §3.10 (which itself profiles RFC 9383). |
 | `store` | Package store persists the Matter bridge's operational state: fabrics, node identities (NOC chain + private key + IPK), group keys, and access-control lists. |
+| `store/backup` | Package backup keeps the stores of one data directory restorable from an archive that a file-level tool made of it, whatever the daemon was doing: serving, with a hook before and after the copy; stopped; after a start that failed; after a kill. |
 | `store/memstore` | Package memstore is the in-memory implementation of the persistence port \[store.Port\]: the second implementation beside SQLite's \[store.Store\], held to the same contract by store/storetest. |
 
 ### transport

@@ -68,7 +68,7 @@ func TestRawOfferReachesTheCameraWhole(t *testing.T) {
 			answer := wpdef.ProvideOfferResponse{WebRtcSessionId: 6, VideoStreamId: &spec.Nullable[uint16]{Value: 5}, AudioStreamId: &spec.Nullable[uint16]{Null: true}}
 			wantEveryField(t, answer)
 			f, p := open(t, answer)
-			got, _, err := p.ProvideOffer(t.Context(), req)
+			got, _, err := p.ProvideOffer(t.Context(), req, OfferOptions{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -92,7 +92,7 @@ func TestRawOfferReachesTheCameraWhole(t *testing.T) {
 			IceServers: servers, IceTransportPolicy: ptr("relay"), MetadataEnabled: ptr(true),
 		}
 		wantEveryField(t, req, "VideoStreamId", "AudioStreamId")
-		got, err := p.SolicitOffer(t.Context(), req)
+		got, err := p.SolicitOffer(t.Context(), req, OfferOptions{})
 		if err != nil {
 			t.Fatal(err)
 		}

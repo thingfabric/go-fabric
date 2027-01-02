@@ -5,6 +5,7 @@ package updates
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"log/slog"
 	"strconv"
@@ -35,4 +36,15 @@ func quietLog() *slog.Logger { return slog.New(slog.DiscardHandler) }
 // (imageName.String, controller/softwareupdate/selection.go).
 func fileName(vid datatype.VendorID, pid uint16, mode softwareupdate.Mode, version uint32) string {
 	return strconv.FormatUint(uint64(vid), 16) + "." + strconv.FormatUint(uint64(pid), 16) + "." + string(mode) + "." + strconv.FormatUint(uint64(version), 10)
+}
+
+// findAll lists the stored images opts selects from a store that must be read
+// whole.
+func findAll(t *testing.T, imgs *softwareupdate.Images, opts softwareupdate.FindOptions) []softwareupdate.StoredImage {
+	t.Helper()
+	stored, err := imgs.Find(context.Background(), opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return stored
 }

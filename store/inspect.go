@@ -69,12 +69,14 @@ func Inspect(ctx context.Context, db *sql.DB) (State, error) {
 
 func init() { storeseam.FileExists = fileExists }
 
-// fileExists reports whether there is a database file at path or a decided
-// [Restore] the next open puts there.
+// fileExists reports whether there is a database file with content at path or a
+// decided [Restore] the next open puts there.
 func fileExists(path string) (bool, error) {
 	for _, p := range []string{path, path + restorePendingSuffix} {
-		if _, err := os.Stat(p); err == nil {
-			return true, nil
+		if info, err := os.Stat(p); err == nil {
+			if info.Size() > 0 {
+				return true, nil
+			}
 		} else if !errors.Is(err, fs.ErrNotExist) {
 			return false, err
 		}

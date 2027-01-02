@@ -214,7 +214,6 @@ controller/camera/registry.go	matterjs-server	packages/ws-controller/src/control
 controller/camera/registry_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/SessionRegistryClientKeyTest.ts	order
 controller/camera/service.go	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	order
 controller/camera/session.go	matterjs-server	packages/ws-controller/src/camera/cameraCommands.ts	order
-controller/camera/session.go	matterjs-server	packages/ws-controller/src/server/startingSessionSignalling.ts	order
 controller/camera/session_streams_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/WebRtcSessionStreamsTest.ts	order
 controller/camera/session_watch.go	matterjs-server	packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts	names, bodies, order
 controller/camera/session_watch_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/WebRtcProviderSessionWatchTest.ts	bodies

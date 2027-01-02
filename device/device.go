@@ -1088,6 +1088,7 @@ func (d *Device) Spec() endpoint.Spec {
 		VendorName:              d.opts.Vendor,
 		FriendlyName:            name,
 		Availability:            d.available,
+		DeviceGate:              d.opts.DeviceGate,
 		Source:                  d.source,
 		DeviceConditions:        slices.Clone(d.opts.Conditions),
 		DeviceTypes:             d.deviceTypes(),

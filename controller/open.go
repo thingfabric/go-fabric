@@ -16,8 +16,8 @@ import (
 // module's opener ([store.OpenSQLite]: the pure-Go driver, so a controller
 // program imports no driver of its own; an escaped `file:` URI; foreign
 // keys on, as the schemas' cascades need them on every pooled connection;
-// a busy timeout of 5 s) plus the write-ahead log, the reference
-// controller's settings. A file it creates is owner-only (0600): it holds
+// a busy timeout of 5 s) in the write-ahead log, as the node
+// facade keeps a node's. A file it creates is owner-only (0600): it holds
 // the CA's root key, unencrypted unless [Config].Sealer seals it. The
 // schemas are [New]'s to apply.
 //

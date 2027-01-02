@@ -38,6 +38,11 @@ const SettingFactoryResetPending Setting = "node.factory_reset_pending"
 // close together.
 const SettingRestored Setting = "store.restored"
 
+// settingDecision names the decision of a start (store/backup) the numbers of the file
+// were raised for, written with them in one transaction. A start that was cut short
+// finds it and does not raise them again.
+const settingDecision Setting = "store.numbers_raised_for"
+
 // ErrSnapshotResetPending is [Restore]'s refusal of a snapshot made while a factory
 // reset was under way ([SettingFactoryResetPending]): the next node on the copy
 // would erase it. The store is as it was.
@@ -120,11 +125,17 @@ func restore(ctx context.Context, snapshot, path string, steps restoreSteps) err
 		return err
 	}
 	defer release()
+	return restoreHeld(ctx, snapshot, key, "", steps)
+}
+
+// restoreHeld is [Restore] of the file key, whose instance lock the caller holds. The
+// restored file carries decision ([settingDecision]), when it is set.
+func restoreHeld(ctx context.Context, snapshot, key, decision string, steps restoreSteps) error {
 	if err := refuseSnapshotOf(snapshot, key); err != nil {
 		return err
 	}
 	removeLeftovers(key)
-	name, err := copyChecked(ctx, snapshot, key, steps)
+	name, err := copyChecked(ctx, snapshot, key, decision, steps)
 	if err == nil {
 		if err = steps.before("decide"); err == nil {
 			err = os.Rename(name, key+restorePendingSuffix)
@@ -164,7 +175,7 @@ func refuseSnapshotOf(snapshot, path string) error {
 
 // copyChecked copies snapshot into a temporary file of path's, checks it, raises the
 // numbers that must not go back ([raiseNumbers]) and syncs it. The name is that of the file as long as it exists.
-func copyChecked(ctx context.Context, snapshot, path string, steps restoreSteps) (name string, err error) {
+func copyChecked(ctx context.Context, snapshot, path, decision string, steps restoreSteps) (name string, err error) {
 	if err := steps.before("create the copy"); err != nil {
 		return "", err
 	}
@@ -189,7 +200,7 @@ func copyChecked(ctx context.Context, snapshot, path string, steps restoreSteps)
 	if err := steps.before("raise the numbers"); err != nil {
 		return name, err
 	}
-	if err := raiseNumbers(ctx, name, path); err != nil {
+	if err := raiseNumbers(ctx, name, path, decision); err != nil {
 		return name, err
 	}
 	if err := steps.before("sync the copy"); err != nil {
@@ -211,19 +222,14 @@ func checkSound(ctx context.Context, name string) error {
 	}
 	db := sql.OpenDB(conn)
 	defer func() { _ = db.Close() }()
-	var tables int
-	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table'`).Scan(&tables); err != nil {
+	tables, verdict, err := integrity(ctx, db)
+	switch {
+	case err != nil:
 		return unsound(ctx, err)
-	}
-	if tables == 0 {
+	case tables == 0:
 		return fmt.Errorf("%w: it is empty", ErrSnapshotUnsound)
-	}
-	var verdict string
-	if err := db.QueryRowContext(ctx, `PRAGMA integrity_check(1)`).Scan(&verdict); err != nil {
-		return unsound(ctx, err)
-	}
-	if verdict != "ok" {
-		return fmt.Errorf("%w: %s", ErrSnapshotUnsound, strings.TrimSpace(verdict))
+	case verdict != "ok":
+		return fmt.Errorf("%w: %s", ErrSnapshotUnsound, verdict)
 	}
 	if err := checkSchemaStamp(ctx, db); err != nil {
 		return err
@@ -231,20 +237,50 @@ func checkSound(ctx context.Context, name string) error {
 	return refuseBegunReset(ctx, db)
 }
 
+// integrity is the number of db's tables and SQLite's verdict on it, "ok" for a
+// whole one.
+//
+// A row that breaks a CHECK, in a table of the host's for one, is no damage of the file,
+// and the pragma would name the first of them alone.
+func integrity(ctx context.Context, db *sql.DB) (tables int, verdict string, err error) {
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		return 0, "", err
+	}
+	defer func() { err = errors.Join(err, conn.Close()) }()
+	if _, err := conn.ExecContext(ctx, `PRAGMA ignore_check_constraints = 1`); err != nil {
+		return 0, "", err
+	}
+	// Both callers close db with the answer; its one connection goes with it.
+	if err := conn.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table'`).Scan(&tables); err != nil {
+		return 0, "", err
+	}
+	if err := conn.QueryRowContext(ctx, `PRAGMA integrity_check(1)`).Scan(&verdict); err != nil {
+		return 0, "", err
+	}
+	return tables, strings.TrimSpace(verdict), nil
+}
+
 // refuseBegunReset refuses a snapshot marked with [SettingFactoryResetPending].
 func refuseBegunReset(ctx context.Context, db *sql.DB) error {
+	marked, err := resetPending(ctx, db)
+	if err != nil {
+		return unsound(ctx, err)
+	}
+	if marked {
+		return ErrSnapshotResetPending
+	}
+	return nil
+}
+
+// resetPending reports whether db is marked with [SettingFactoryResetPending].
+func resetPending(ctx context.Context, db *sql.DB) (bool, error) {
 	var marked int
 	err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table' AND name = 'matter_settings'`).Scan(&marked)
 	if err == nil && marked != 0 {
 		err = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM matter_settings WHERE key = ?`, SettingFactoryResetPending.Name()).Scan(&marked)
 	}
-	if err != nil {
-		return unsound(ctx, err)
-	}
-	if marked != 0 {
-		return ErrSnapshotResetPending
-	}
-	return nil
+	return marked != 0, err
 }
 
 // fileDSN is the SQLite address of the file name.

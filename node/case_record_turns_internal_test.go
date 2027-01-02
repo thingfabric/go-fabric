@@ -9,10 +9,13 @@ import (
 	"crypto/rand"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	obs "thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/secure/sigma"
+	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -83,7 +86,7 @@ func TestAnEarlierResumesRecordNeverReplacesALaterOnes(t *testing.T) {
 			if got, ok := r.record(t); !ok || !bytes.Equal(got.ResumptionID, want) {
 				t.Errorf("the peer's record is %x, want the later handshake's %x", got.ResumptionID, want)
 			}
-			if !r.fx.ids.claims.claim(held.ResumptionID) {
+			if r.fx.ids.claims.claim(held.ResumptionID) == nil {
 				t.Error("the presented id is still claimed")
 			}
 			noTurnLeft(t, r)
@@ -240,5 +243,80 @@ func TestRecordTurnsUnderConcurrency(t *testing.T) {
 	blockedDone.Wait()
 	if len(turns.peers) != 0 {
 		t.Errorf("%d peers remembered", len(turns.peers))
+	}
+}
+
+// blindResumptions is the rig's store, whose lookups of a record by its id panic while
+// broken is set.
+type blindResumptions struct {
+	*failingUpserts
+	broken atomic.Bool
+}
+
+func (b *blindResumptions) GetResumptionByID(ctx context.Context, id []byte) (store.ResumptionRecord, error) {
+	if b.broken.Load() {
+		panic("the store is broken")
+	}
+	return b.failingUpserts.GetResumptionByID(ctx, id)
+}
+
+// TestAnInstallThatPanicsLeavesNothing: host code that panics while a resume's session is
+// installed, before its pending record is kept or after, leaves no session, no turn and
+// no claim, and the record resumes again.
+func TestAnInstallThatPanicsLeavesNothing(t *testing.T) {
+	t.Parallel()
+	for name, arm := range map[string]func(r *recordRig) (disarm func()){
+		"before the record is kept": func(r *recordRig) func() {
+			st := &blindResumptions{failingUpserts: r.st}
+			r.fx.ids.resumptions = st
+			// The responder's own two lookups come first: armed once the session is open.
+			r.fx.ids.testAfterStake = func() { st.broken.Store(true) }
+			return func() { st.broken.Store(false); r.fx.ids.testAfterStake = nil }
+		},
+		"after it": func(r *recordRig) func() {
+			r.fx.ids.testAfterAdmit = func() { panic("the host's logger") }
+			return func() { r.fx.ids.testAfterAdmit = nil }
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newRecordRig(t)
+			held := r.established(t)
+			sessions := r.sessions.Occupancy()
+			disarm := arm(r)
+			if _, _, _, err := r.tryResume(t, held); !obs.Panicked(err) {
+				t.Fatalf("the resume answered %v, want the host's panic", err)
+			}
+			if got := r.sessions.Occupancy(); got != sessions {
+				t.Errorf("session table %+v, want it as before, %+v", got, sessions)
+			}
+			noTurnLeft(t, r)
+			if r.fx.ids.claims.holder(held.ResumptionID) != nil {
+				t.Error("the presented id is still claimed")
+			}
+			disarm()
+			if op, _, _ := r.resume(t, held); mrp.SCOpcode(op) != mrp.SCOpcodeSigma2Resume {
+				t.Errorf("the next resume answered with opcode %#x", op)
+			}
+		})
+	}
+}
+
+// TestAClaimEndsOnlyItself: a claim given back twice does not free the id a later resume
+// claimed in between.
+func TestAClaimEndsOnlyItself(t *testing.T) {
+	t.Parallel()
+	var c resumeClaims
+	id := bytes.Repeat([]byte{0x5a}, 16)
+	first := c.claim(id)
+	c.release(first)
+	second := c.claim(id)
+	c.release(first)
+	if second == nil || c.holder(id) != second || c.claim(id) != nil {
+		t.Error("the second release of a claim freed the id another holds")
+	}
+	c.release(second)
+	if c.claim(id) == nil {
+		t.Error("the id is held although its claim ended")
 	}
 }

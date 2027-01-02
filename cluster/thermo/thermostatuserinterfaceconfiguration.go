@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
@@ -244,6 +245,7 @@ func (s *ThermostatUIServer) aroundStore(ctx context.Context, call specserver.St
 		}
 		if serr := s.settleKeypad(ctx); serr != nil {
 			s.logger().WarnContext(ctx, "matter.thermostat_ui.keypad_lockout_not_saved", slog.String("reason", serr.Error()))
+			observe.LogPanic(s.logger(), "matter.thermostat_ui.panic", "save_keypad_lockout", serr)
 		}
 		return nil
 	}
@@ -251,10 +253,11 @@ func (s *ThermostatUIServer) aroundStore(ctx context.Context, call specserver.St
 	if err != nil {
 		return fmt.Errorf("thermostatuserinterfaceconfiguration: %w", err)
 	}
-	s.keypad.mu <- struct{}{}
-	err = s.keypad.save(ctx, v)
-	<-s.keypad.mu
-	if err != nil {
+	if err := func() error {
+		s.keypad.mu <- struct{}{}
+		defer func() { <-s.keypad.mu }()
+		return s.keypad.save(ctx, v)
+	}(); err != nil {
 		return fmt.Errorf("thermostatuserinterfaceconfiguration: save KeypadLockout: %w", err)
 	}
 	if err := save(nil); err != nil {
@@ -265,12 +268,14 @@ func (s *ThermostatUIServer) aroundStore(ctx context.Context, call specserver.St
 	}
 	if serr := s.settleKeypad(ctx); serr != nil {
 		s.logger().WarnContext(ctx, "matter.thermostat_ui.keypad_lockout_not_saved", slog.String("reason", serr.Error()))
+		observe.LogPanic(s.logger(), "matter.thermostat_ui.panic", "save_keypad_lockout", serr)
 	}
 	return nil
 }
 
 // settleKeypad brings the Settings to the served KeypadLockout when they
-// differ from it, under the save slot.
+// differ from it, under the save slot. The value it follows is served already, so a
+// panic of the Settings is an error like their own.
 func (s *ThermostatUIServer) settleKeypad(ctx context.Context) error {
 	s.keypad.mu <- struct{}{}
 	defer func() { <-s.keypad.mu }()
@@ -278,7 +283,7 @@ func (s *ThermostatUIServer) settleKeypad(ctx context.Context) error {
 	if fmt.Sprintf("%d", cur) == s.keypad.saved {
 		return nil
 	}
-	return s.keypad.save(ctx, cur)
+	return observe.Caught(func() error { return s.keypad.save(ctx, cur) })
 }
 
 // logger is the server's logger: Config.Logger, the process default when

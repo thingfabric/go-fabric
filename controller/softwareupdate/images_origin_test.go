@@ -25,7 +25,7 @@ func TestUpdateInfoKeepsItsOrigin(t *testing.T) {
 	if err := blobs.Put(t.Context(), "fff1.8000.prod.3", img); err != nil {
 		t.Fatal(err)
 	}
-	stored := imgs.Find(t.Context(), FindOptions{})
+	stored := findAll(t, imgs, FindOptions{})
 	if len(stored) != 1 {
 		t.Fatalf("stored %+v, want the one image", stored)
 	}
@@ -42,8 +42,8 @@ func TestUpdateInfoKeepsItsOrigin(t *testing.T) {
 		t.Fatal(err)
 	}
 	host.Source = "unknown"
-	if why := imgs.unboundReason(t.Context(), "fff1.8000.prod.3", host); why != "" {
-		t.Errorf("the host's own image with another Source: %s", why)
+	if why, err := imgs.unboundReason(t.Context(), "fff1.8000.prod.3", host); why != "" || err != nil {
+		t.Errorf("the host's own image with another Source: %s, %v", why, err)
 	}
 }
 

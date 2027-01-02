@@ -66,34 +66,46 @@ func (m *Manager) noteAttestedIdentity(p exchange.PeerAddress, rec client.Record
 // the node ([Config].DelegateConsentToRequestor, mayDelegateConsentTo);
 // else nothing. A stored image the store would not serve ([Images.Open]:
 // a prod or test image not bound to a ledger checksum, unless
-// [ImagesConfig].AllowUnverifiedLedgerImages) is no candidate.
+// [ImagesConfig].AllowUnverifiedLedgerImages) is no candidate. The error is a
+// failed read of the stored images that leaves open whether the node has an
+// update: the store could not be listed, or the image that could not be read is
+// the consent's or, when the consent may be delegated, any.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:657-715 at 2fc8945be
 // (updateExistsFor).
-func (m *Manager) UpdateExistsFor(ctx context.Context, p exchange.PeerAddress, req provdef.QueryImageRequest) (softwareupdate.AvailableDetails, bool) {
+func (m *Manager) UpdateExistsFor(ctx context.Context, p exchange.PeerAddress, req provdef.QueryImageRequest) (softwareupdate.AvailableDetails, bool, error) {
 	if !m.validatePeerDetails(p, req.SoftwareVersion, req.VendorId, req.ProductId) {
 		m.log.InfoContext(ctx, "ota.manager.peer_details_mismatch", slog.String("node", peerString(p)))
 		m.signal(p, pairsignal.OTAPeerMismatch, req.SoftwareVersion, 0)
-		return softwareupdate.AvailableDetails{}, false
+		return softwareupdate.AvailableDetails{}, false, nil
 	}
-	candidates := m.storedCandidates(ctx, req.VendorId, req.ProductId, req.SoftwareVersion)
-	if len(candidates) == 0 {
-		m.signal(p, pairsignal.OTANoCandidate, req.SoftwareVersion, 0)
-		return softwareupdate.AvailableDetails{}, false
+	candidates, unread, err := m.storedCandidates(ctx, req.VendorId, req.ProductId, req.SoftwareVersion)
+	if err != nil {
+		return softwareupdate.AvailableDetails{}, false, err
 	}
 	delegate := m.mayDelegateConsentTo(p, req)
 	m.mu.Lock()
 	chosen, required := m.offerOfLocked(p, candidates, req.VendorId, req.ProductId, delegate)
+	consented, hasConsent := m.targetOfLocked(p, req.VendorId, req.ProductId)
 	m.mu.Unlock()
-	if chosen == nil {
-		m.log.InfoContext(ctx, "ota.manager.no_candidate", slog.String("node", peerString(p)))
-		m.signal(p, pairsignal.OTANoConsent, req.SoftwareVersion, 0)
-		return softwareupdate.AvailableDetails{}, false
+	if chosen != nil {
+		return softwareupdate.AvailableDetails{
+			NewSoftwareVersion: chosen.SoftwareVersion, NewSoftwareVersionString: chosen.SoftwareVersionString,
+			Filename: chosen.Filename, ConsentRequired: required,
+		}, true, nil
 	}
-	return softwareupdate.AvailableDetails{
-		NewSoftwareVersion: chosen.SoftwareVersion, NewSoftwareVersionString: chosen.SoftwareVersionString,
-		Filename: chosen.Filename, ConsentRequired: required,
-	}, true
+	for _, e := range unread {
+		if delegate || hasConsent && e.SoftwareVersion == consented {
+			return softwareupdate.AvailableDetails{}, false, e
+		}
+	}
+	if len(candidates) == 0 {
+		m.signal(p, pairsignal.OTANoCandidate, req.SoftwareVersion, 0)
+		return softwareupdate.AvailableDetails{}, false, nil
+	}
+	m.log.InfoContext(ctx, "ota.manager.no_candidate", slog.String("node", peerString(p)))
+	m.signal(p, pairsignal.OTANoConsent, req.SoftwareVersion, 0)
+	return softwareupdate.AvailableDetails{}, false, nil
 }
 
 // offerOfLocked is the candidate UpdateExistsFor offers: the one whose
@@ -134,12 +146,12 @@ func (m *Manager) mayDelegateConsentTo(p exchange.PeerAddress, req provdef.Query
 // storedCandidates are UpdateExistsFor's candidates: the stored images
 // of vid/pid applicable over version in the modes storedModes allows, as
 // [Images.applicable] selects them for the update check — the same set in
-// the same order.
+// the same order, with what could not be read.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:685-690 at 2fc8945be
 // (updateExistsFor's findApplicable call; #includeNonProductionImages at
 // SoftwareUpdateManager.ts:653-655 at 2fc8945be).
-func (m *Manager) storedCandidates(ctx context.Context, vid datatype.VendorID, pid uint16, version uint32) []softwareupdate.StoredImage {
+func (m *Manager) storedCandidates(ctx context.Context, vid datatype.VendorID, pid uint16, version uint32) ([]softwareupdate.StoredImage, []*softwareupdate.UnreadableImageError, error) {
 	return applicable(m.cfg.Images, ctx, vid, pid, version, m.storedModes())
 }
 
@@ -206,7 +218,7 @@ func (m *Manager) trimImages(ctx context.Context) {
 // (SoftwareUpdateManager.ts:734-799 at 2fc8945be): a stored
 // prod or test image every node of its product runs at or above goes, and
 // so does every test image while test images are not allowed; local
-// images stay.
+// images stay. An image that cannot be read stays, and is logged.
 func (m *Manager) cleanupObsoleteUpdates(ctx context.Context) {
 	type key struct {
 		vid datatype.VendorID
@@ -231,7 +243,11 @@ func (m *Manager) cleanupObsoleteUpdates(ctx context.Context) {
 	if len(versions) == 0 {
 		opts.Modes = softwareupdate.ModesOf(softwareupdate.ModeTest)
 	}
-	for _, st := range m.cfg.Images.Find(ctx, opts) {
+	stored, err := m.cfg.Images.Find(ctx, opts)
+	if err != nil {
+		m.log.WarnContext(ctx, "ota.manager.cleanup_incomplete", slog.Any("err", err))
+	}
+	for _, st := range stored {
 		if st.Mode == softwareupdate.ModeLocal {
 			continue
 		}

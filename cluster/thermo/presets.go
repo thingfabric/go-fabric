@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -318,6 +319,8 @@ func (s *ThermostatServer) savePresets(ctx context.Context, presets []tdef.Prese
 	if s.presetStore == nil {
 		return nil
 	}
+	saved := false
+	defer func() { s.presetsBehind = !saved }() // a store that failed or panicked may have taken the pair
 	if err := s.inCall(ctx, func(ctx context.Context) error {
 		return s.presetStore.SavePresets(ctx, EncodePresets(presets), bytes.Clone(active))
 	}); err != nil {
@@ -325,7 +328,7 @@ func (s *ThermostatServer) savePresets(ctx context.Context, presets []tdef.Prese
 	}
 	// Every caller stores the pair it saved before it releases persist:
 	// the store is at memory again.
-	s.presetsBehind = false
+	saved = true
 	return nil
 }
 
@@ -556,19 +559,14 @@ func (s *ThermostatServer) clearActivePresetOnDirectWrite(ctx context.Context, t
 		return false
 	}
 	s.lockPersist()
+	defer s.unlockPersist()
 	s.mu.Lock()
 	if s.activePresetHandle == nil || s.occupiedLocked() == unoccupied {
-		// Nothing ends; a pair an earlier clear could not save is saved
-		// now.
+		// Nothing ends; a pair an earlier save left behind is saved now.
 		presets, active := s.presets, s.activePresetHandle
 		s.mu.Unlock()
-		var err error
 		if s.presetsBehind {
-			err = s.savePresets(ctx, presets, active)
-		}
-		s.unlockPersist()
-		if err != nil {
-			s.logger().WarnContext(ctx, "matter.thermostat.active_preset_not_saved", slog.String("reason", err.Error()))
+			s.catchUpPresets(ctx, presets, active)
 		}
 		return false
 	}
@@ -578,17 +576,22 @@ func (s *ThermostatServer) clearActivePresetOnDirectWrite(ctx context.Context, t
 	presets := s.presets
 	s.mu.Unlock()
 	// The setpoint is already changed, so the preset ends in memory
-	// whatever the store answers; a refused save marks the pair behind
+	// whatever the store answers; a failed save marks the pair behind
 	// and the next save of it retries.
-	err := s.savePresets(ctx, presets, nil)
-	if err != nil {
-		s.presetsBehind = true
-	}
-	s.unlockPersist()
-	if err != nil {
-		s.logger().WarnContext(ctx, "matter.thermostat.active_preset_not_saved", slog.String("reason", err.Error()))
-	}
+	s.catchUpPresets(ctx, presets, nil)
 	return reevaluate
+}
+
+// catchUpPresets saves the pair memory holds. The write it is saved after stands
+// whatever the store does, so a failure and a panic are logged here and go no further.
+// The caller holds persist.
+func (s *ThermostatServer) catchUpPresets(ctx context.Context, presets []tdef.PresetStruct, active []byte) {
+	err := observe.Caught(func() error { return s.savePresets(ctx, presets, active) })
+	if err == nil {
+		return
+	}
+	s.logger().WarnContext(ctx, "matter.thermostat.active_preset_not_saved", slog.String("reason", err.Error()))
+	observe.LogPanic(s.logger(), "matter.thermostat.panic", "save_presets", err)
 }
 
 // presetRequest normalises the SetActivePresetRequest payload: the bridge

@@ -771,23 +771,14 @@ func (n *Node) openStores(ctx context.Context) error {
 	sc := n.store
 	n.st = sc.Credentials
 	if sc.DB != nil {
-		found, err := store.Inspect(ctx, sc.DB)
+		found, err := applySchemas(ctx, sc.DB, sc.MustExist, n.logger)
 		if err != nil {
-			return fmt.Errorf("node: %w", err)
+			return err
 		}
 		n.storeNew = !found.Initialized
-		if n.storeNew && sc.MustExist {
-			return fmt.Errorf("node: %w: %q", store.ErrNoStore, found.Path)
-		}
-		if err := store.Apply(ctx, sc.DB, n.logger); err != nil {
-			return fmt.Errorf("node: apply store schema: %w", err)
-		}
 		if n.storeNew {
 			n.logger.WarnContext(ctx, "matter.node.store.new", slog.String("path", found.Path),
 				slog.String("detail", "the database held no store: the node starts new, paired with no controller. Right for a first start; otherwise the database is missing, empty or at another path: stop, put it back and start again"))
-		}
-		if err := sqlitestore.Apply(ctx, sc.DB); err != nil {
-			return fmt.Errorf("node: apply endpoint schema: %w", err)
 		}
 		if n.st == nil {
 			st, err := openCredentials(ctx, sc)
@@ -804,6 +795,26 @@ func (n *Node) openStores(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// applySchemas brings db to the schemas this release writes, store's and the endpoint
+// numbers', and returns what db held before. store.Apply refuses a database of a newer
+// release before the first write. With mustExist a database that holds no store is
+// [store.ErrNoStore].
+func applySchemas(ctx context.Context, db *sql.DB, mustExist bool, log *slog.Logger) (found store.State, err error) {
+	if found, err = store.Inspect(ctx, db); err != nil {
+		return found, fmt.Errorf("node: %w", err)
+	}
+	if mustExist && !found.Initialized {
+		return found, fmt.Errorf("node: %w: %q", store.ErrNoStore, found.Path)
+	}
+	if err := store.Apply(ctx, db, log); err != nil {
+		return found, fmt.Errorf("node: apply store schema: %w", err)
+	}
+	if err := sqlitestore.Apply(ctx, db); err != nil {
+		return found, fmt.Errorf("node: apply endpoint schema: %w", err)
+	}
+	return found, nil
 }
 
 // settleScrub runs the scrub the file owes, of a factory reset or a sealing

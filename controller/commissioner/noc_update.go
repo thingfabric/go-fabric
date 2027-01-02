@@ -28,6 +28,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/commissionbound"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -323,7 +324,7 @@ func (c *Commissioner) nocSeam() nocUpdateSeam {
 // decides whether a recovery pass runs (an abort after UpdateNOC skips
 // it and reports [CertificateUpdateUnknown]). The commands, the reads and
 // every disarm run without ctx's cancel to their own response timeouts, each
-// at most uncancelableWait, so a cancel never leaves the peer's fail-safe armed by
+// at most commissionbound.UncancelableWait, so a cancel never leaves the peer's fail-safe armed by
 // cutting a disarm or UpdateNOC short.
 //
 // The call is not serialized per peer: two concurrent updates of one peer
@@ -618,9 +619,9 @@ type installed struct {
 }
 
 // invoke sends one command on the root endpoint over ia, under a context
-// no cancel ends (uncancelable).
+// no cancel ends (commissionbound.Uncancelable).
 func (u *nocUpdate) invoke(ctx context.Context, ia *interaction.Interaction, req spec.RequestPayload, extended bool) (interaction.Result, error) {
-	return uncancelable(ctx, u.c.cfg.Clock, func(ctx context.Context) (interaction.Result, error) {
+	return commissionbound.Uncancelable(ctx, u.c.cfg.Clock, func(ctx context.Context) (interaction.Result, error) {
 		return u.seam.invoke(ctx, ia, rootEndpoint, req, interaction.InvokeOptions{ExtendedFailSafeTimeout: extended})
 	})
 }
@@ -1022,7 +1023,7 @@ type operationalCertificate struct {
 // (certificateState).
 func (u *nocUpdate) certificateState(ctx context.Context, ia *interaction.Interaction) (certificateState, error) {
 	var ok []bool
-	values, err := uncancelable(ctx, u.c.cfg.Clock, func(ctx context.Context) (values []spec.Node, err error) {
+	values, err := commissionbound.Uncancelable(ctx, u.c.cfg.Clock, func(ctx context.Context) (values []spec.Node, err error) {
 		values, ok, err = u.seam.read(ctx, ia, []im.ConcreteAttributePath{
 			rootAttr(gencomm.ClusterID, gencomm.AttrBreadcrumb),
 			rootAttr(opCredsCluster, opcredsdef.AttrNocs),

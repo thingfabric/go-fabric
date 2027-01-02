@@ -318,7 +318,10 @@ Commit: [`3c05e46`](https://github.com/SukramJ/go-zendure2mqtt/commit/3c05e46ca7
   `DeviceReachable(dev, ok)` of the daemon's observer becomes
   `dev.SetReachable(ctx, ok)`, which sets BridgedDeviceBasicInformation
   `Reachable` and emits its ReachableChanged event. `SetReachable` is
-  idempotent, so the backend's repeated calls cost nothing.
+  idempotent, so the backend's repeated calls cost nothing. While it is
+  false, the node itself refuses RecallScene and Identify for the unit with
+  FAILURE; the unit's own commands are refused by the daemon's handlers
+  ([A device](../getting-started/device.md)).
 - **Upstream down.** While the backend's upstream is unusable (the cloud
   session dropped, or no local unit answers) every unit is unreachable.
   When the upstream is back, each unit returns to its own reachability.
