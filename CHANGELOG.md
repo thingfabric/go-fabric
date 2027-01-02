@@ -57,6 +57,7 @@ pseudo-version of `main`.
 - A node whose first read after its commissioning failed, as its device was gone, subscribes by itself once the device answers. `Controller.Pair` and `Registry.Commission` return the read's error with the commissioned node as before, but the node used to stay without a subscription until the host started it again. A node paired with `AutoSubscribeOff` is left to the host, and so is one that a hook of the host's kept from starting for those five minutes: call `Node.Start` once the hook returned.
 - `controller.PairingPhase` has a fifth value, `uncancelable`, which neither starts nor ends a step. A host that switches over the phase, or passes its name on, takes it into account.
 - `softwareupdate`: a stored file that holds no OTA image is logged as `ota.images.damaged`; `ota.images.unreadable` now means that the storage failed to read the file.
+- `controller/client`: a `Read`, `Write`, `Invoke` or `InvokeBatch` on a node that is being removed, or was, fails with `client.ErrClosed` and sends nothing. It could still reach the device until its session closed, and failed with a session error afterwards.
 
 ### Added
 
