@@ -27,7 +27,7 @@
 AGENTS.md	fbbad5ba53ab	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	978f90e9a5bb	0
+CHANGELOG.md	f93cdfbf61fa	0
 CLA.md	1b9d6c99dcb0	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	c4ad7baa1675	0
@@ -3299,7 +3299,7 @@ controller/client/connection_state_parity_matterjs_test.go	1f15a8fd55b2	0
 controller/client/decommission_parity_matterjs_test.go	87eb1774f6d3	0
 controller/client/default_subscription_adoption_test.go	fac3eb97f4bf	0
 controller/client/default_subscription_rollback_test.go	214dd82a0320	0
-controller/client/delete_internal_test.go	5e1f592d3856	0
+controller/client/delete_internal_test.go	015eea02a5de	0
 controller/client/delivery.go	c65c10201572	0
 controller/client/delivery_test.go	3d76aebf71f6	0
 controller/client/doc.go	fc9227ebcd36	0
@@ -3317,7 +3317,7 @@ controller/client/fabric_label_reconciliation_parity_matterjs_test.go	d52a23bc2e
 controller/client/fabriclist.go	bcb6edcc9d18	0
 controller/client/fabriclist_internal_test.go	f9db471e2094	0
 controller/client/fabriclist_test.go	5a4db278710c	0
-controller/client/fabricops.go	7e91f21062cf	0
+controller/client/fabricops.go	fba3a5d1382f	0
 controller/client/fire_nil_ctx_internal_test.go	921f984867b1	0
 controller/client/flush_erase_internal_test.go	8632c9a7a6f8	0
 controller/client/header_bytes_ext_test.go	4e8b40e3aa12	0
@@ -3347,7 +3347,7 @@ controller/client/image_bounds_structure_internal_test.go	bebc7afb6126	0
 controller/client/image_cut_store_test.go	71333740f24f	0
 controller/client/image_total_internal_test.go	0cd3ef16f944	0
 controller/client/initial_read_retry_test.go	fb127fd738ee	0
-controller/client/interact.go	bfa10bb64cee	0
+controller/client/interact.go	e839b5502b3b	0
 controller/client/invoke_batch_test.go	6dbfc4035813	0
 controller/client/invoke_network_internal_test.go	043e6aec6e44	0
 controller/client/jobs.go	f5520d32fdf5	0
@@ -4270,7 +4270,7 @@ docs/architecture.md	72d1b342f30e	0
 docs/certifiability.md	68a1794a70c7	0
 docs/chip-datamodel-crosscheck.md	af363fa50035	0
 docs/concept-v13-roadmap-extension.md	7228bee8e511	0
-docs/getting-started/controller.md	3796b2196c25	0
+docs/getting-started/controller.md	f8aad6ef00ae	0
 docs/getting-started/device.md	4bc44ddaf48a	0
 docs/guides/advanced-seams.md	805bea6a54b1	0
 docs/guides/ble-proxies.md	eae9c1534c2b	0
@@ -5867,7 +5867,7 @@ node/window_generation_test.go	fc363a5640da	0
 node/window_on_demand_test.go	b2e1b8448d49	0
 node/window_salt_internal_test.go	7316aaea00fd	0
 node/wiring_internal_test.go	c2e3c72ecfff	0
-notes/parity/by_design.md	7ed56ec2b4e4	0
+notes/parity/by_design.md	a2365480dbce	0
 notes/parity/controller_profiles.md	d3e730b6952b	0
 notes/parity/matter/README.md	81a9e082d2d0	0
 notes/parity/matter/dnssd-query-packets.ts	85a62a76c5d9	0

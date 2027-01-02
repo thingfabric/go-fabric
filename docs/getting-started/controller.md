@@ -499,8 +499,8 @@ A commission or decommission already running for that node is
 `ErrFabricOperationInProgress`. `Registry.Decommission` sends RemoveFabric
 to the node and then deletes it. If the node refused the removal, or the
 removal was not confirmed, `Decommission` returns that error and keeps the
-node. A node that refused, or that was never reached, is commissioned as
-before. If the command went out and no answer came, nobody knows whether the
+node. A node that refused, or to which the command never went out (also when
+it closed the session just before), is commissioned as before. If the command went out and no answer came, nobody knows whether the
 node left the fabric, and `Node.DecommissionUnfinished()` says so.
 
 The removal is noted in the store before the node is told. When the store

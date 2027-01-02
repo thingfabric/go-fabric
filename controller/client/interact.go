@@ -250,7 +250,7 @@ func (peerRequests) subscribe(ctx context.Context, ia *interaction.Interaction, 
 func (peerRequests) removeFabric(ctx context.Context, n *Node, fabricIndex datatype.FabricIndex) (Result, error) {
 	var sent atomic.Bool
 	res, err := n.Invoke(interactionseam.WithInvokeSent(ctx, func() { sent.Store(true) }), 0,
-		operationalcredentials.RemoveFabricRequest{FabricIndex: fabricIndex}, InvokeOptions{})
+		operationalcredentials.RemoveFabricRequest{FabricIndex: fabricIndex}, InvokeOptions{NoBatch: true}) // a batch does not tell when it went out
 	if err != nil && !sent.Load() {
 		err = &notSentError{err}
 	}

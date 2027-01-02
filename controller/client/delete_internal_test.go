@@ -561,15 +561,19 @@ func TestDecommissionNoteAfterAFailure(t *testing.T) {
 		// without the note, again on one with it.
 		after, again bool
 	}{
-		"ctx ended before the answer":   {err: context.DeadlineExceeded, after: true, again: true},
-		"never acknowledged":            {err: &exchange.PeerUnresponsiveError{Waited: time.Second}, after: true, again: true},
-		"answered without a response":   {res: Result{Status: contract.StatusSuccess}, after: true, again: true},
-		"an answer nobody can read":     {err: interaction.ErrUnexpectedMessage, after: true, again: true},
-		"a status made on this side":    {err: &StatusError{Status: contract.StatusFailure}, after: true, again: true},
-		"refused with a NOC status":     {res: refusal(11)},
-		"refused with a command status": {err: &StatusError{Status: contract.StatusUnsupportedAccess, Received: true}},
-		"ctx ended before the command":  {err: &notSentError{context.DeadlineExceeded}, again: true},
-		"no session":                    {err: &notSentError{&PeerUnreachableError{}}, again: true},
+		"ctx ended before the answer":    {err: context.DeadlineExceeded, after: true, again: true},
+		"never acknowledged":             {err: &exchange.PeerUnresponsiveError{Waited: time.Second}, after: true, again: true},
+		"answered without a response":    {res: Result{Status: contract.StatusSuccess}, after: true, again: true},
+		"an answer nobody can read":      {err: interaction.ErrUnexpectedMessage, after: true, again: true},
+		"a status made on this side":     {err: &StatusError{Status: contract.StatusFailure}, after: true, again: true},
+		"refused with a NOC status":      {res: refusal(11)},
+		"refused with a command status":  {err: &StatusError{Status: contract.StatusUnsupportedAccess, Received: true}},
+		"ctx ended before the command":   {err: &notSentError{context.DeadlineExceeded}, again: true},
+		"no session":                     {err: &notSentError{&PeerUnreachableError{}}, again: true},
+		"closed before the command":      {err: &notSentError{&exchange.PeerInitiatedCloseError{}}, again: true},
+		"lost before the command":        {err: &notSentError{&exchange.PeerMessageMissingError{}}, again: true},
+		"given up before the command":    {err: &notSentError{ErrPeerLeft}, again: true},
+		"fabric gone before the command": {err: &notSentError{ErrFabricRemoved}, again: true},
 	} {
 		for _, noted := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s, noted before %v", name, noted), func(t *testing.T) {

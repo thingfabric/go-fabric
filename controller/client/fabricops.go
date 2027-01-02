@@ -44,7 +44,7 @@ var (
 	// cause Fabric.delete force-closes the fabric's sessions with
 	// (protocol/src/fabric/Fabric.ts:493-497). A host that drops its fabric
 	// closes the peers' sessions with it (peer.Peer.Disconnect); a
-	// RemoveFabric that fails with it counts as delivered.
+	// RemoveFabric that went out and fails with it counts as delivered.
 	ErrFabricRemoved = errors.New("client: our node has left the fabric")
 )
 
@@ -481,7 +481,8 @@ func (r *Registry) storeReportedFabricIndex(ctx context.Context, n *Node, fabric
 // leave latch is armed before RemoveFabric goes out
 // (:423-437); a non-Ok status fails whatever the leave event says
 // (:442-450, :464-466); an error is a confirmed removal when the leave was
-// seen or the session was lost to the removal (:451-463); then the peer's
+// seen or the session was lost to the removal (:451-463), here only once
+// the command had gone out (removalConfirmedBy); then the peer's
 // sessions are given up (:468-473) and the record's commissioning fields
 // cleared — not the addresses (:475-479). It returns the former address,
 // and what the store refused after the device had left (unsaved).
@@ -600,7 +601,15 @@ func (r *Registry) decommission(ctx context.Context, h *held) (former *PeerAddre
 // PeerInitiatedCloseError are client/exchange's
 // [*exchange.PeerMessageMissingError] and [*exchange.PeerInitiatedCloseError];
 // PeerLeftError is [ErrPeerLeft]; FabricRemovedError is [ErrFabricRemoved].
+//
+// A command that never went out is not confirmed by any of them
+// (BD-Matter-DecommissionNote): the peer may close its session, for a reason
+// of its own, before the command is sent.
 func removalConfirmedBy(err error) bool {
+	var unsent *notSentError
+	if errors.As(err, &unsent) {
+		return false
+	}
 	var missing *exchange.PeerMessageMissingError
 	var closed *exchange.PeerInitiatedCloseError
 	return errors.As(err, &missing) || errors.As(err, &closed) || errors.Is(err, ErrPeerLeft) || errors.Is(err, ErrFabricRemoved)
