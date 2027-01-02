@@ -4,6 +4,7 @@
 package bluez
 
 import (
+	"errors"
 	"io"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -51,3 +52,28 @@ func (p *Peripheral) Close() error {
 	}
 	return p.peripheral.Close()
 }
+
+// RadioErr is nil while the radio's BlueZ adapter is there, and what is missing
+// while it is not: the system bus or BlueZ, by the error of the last attempt, or
+// the adapter, by [ErrNoAdapter]. The radio waits for it and takes it up when it
+// appears ([Options].AwaitRadio, or after a loss), so the error is for a status
+// page and ends nothing. It asks nobody and returns at once. An adapter that is
+// there and switched off counts as there. A closed radio, and a nil or zero one,
+// has an error too.
+func (c *Central) RadioErr() error {
+	if c == nil || c.central == nil {
+		return errNoRadio
+	}
+	return c.radioErr()
+}
+
+// RadioErr is [Central.RadioErr] of the peripheral's adapter.
+func (p *Peripheral) RadioErr() error {
+	if p == nil || p.peripheral == nil {
+		return errNoRadio
+	}
+	return p.radioErr()
+}
+
+// errNoRadio is RadioErr of a value no constructor made.
+var errNoRadio = errors.New("bluez: no radio was opened")

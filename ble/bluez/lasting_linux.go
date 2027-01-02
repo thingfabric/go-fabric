@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -63,7 +64,9 @@ type lastingBus struct {
 	// cur is the connection, nil while there is none.
 	cur bus
 	// epoch counts the connections.
-	epoch   uint64
+	epoch uint64
+	// missing is what keeps the radio from its adapter, nil while it is there.
+	missing error
 	exports map[exported]map[string]any
 }
 
@@ -107,7 +110,7 @@ func openBus(ctx context.Context, cfg busConfig) (*lastingBus, error) {
 	life, stop := context.WithCancel(context.Background())
 	b := &lastingBus{
 		dial: cfg.dial, adapter: cfg.adapter, log: cfg.log, out: make(chan *dbus.Signal),
-		life: life, stop: stop, cur: cur, exports: map[exported]map[string]any{},
+		life: life, stop: stop, cur: cur, missing: err, exports: map[exported]map[string]any{},
 	}
 	go b.run(cur) //nolint:contextcheck // the bus lives until Close, past the opening's ctx
 	return b, nil
@@ -135,7 +138,7 @@ func (b *lastingBus) run(cur bus) {
 		if cur != nil {
 			b.log.Warn("bluez: lost the connection to the system bus, connecting again")
 			b.mu.Lock()
-			b.cur = nil
+			b.cur, b.missing = nil, errBusLost
 			b.mu.Unlock()
 			_ = cur.Close()
 			b.deliver(&dbus.Signal{Path: "/", Name: sigIfacesRemoved, Body: []any{b.adapter, []string{ifaceAdapter, ifaceGattManager, ifaceAdvertising}}})
@@ -162,6 +165,7 @@ func (b *lastingBus) reconnect() bus {
 			}
 			_ = cur.Close()
 		}
+		b.miss(err)
 		b.log.Debug("bluez: connecting to the system bus failed", slog.Any("err", err), slog.Duration("retry_in", pause))
 	}
 }
@@ -178,7 +182,7 @@ func (b *lastingBus) install(cur bus) error {
 			return err
 		}
 	}
-	b.cur = cur
+	b.cur, b.missing = cur, ErrNoAdapter // until follow finds it
 	b.epoch++
 	return nil
 }
@@ -198,6 +202,7 @@ func (b *lastingBus) follow(cur bus, announce bool) {
 		case <-b.life.Done():
 			return
 		case sig := <-found:
+			b.miss(nil)
 			b.deliver(sig)
 			found = nil
 		case sig, ok := <-cur.Signals():
@@ -207,6 +212,9 @@ func (b *lastingBus) follow(cur bus, announce bool) {
 			if b.announces(sig) {
 				cancel()
 				found = nil
+				b.miss(nil)
+			} else if b.withdraws(sig) {
+				b.miss(ErrNoAdapter)
 			}
 			b.deliver(sig)
 		}
@@ -230,6 +238,7 @@ func (b *lastingBus) find(ctx context.Context, cur bus, found chan<- *dbus.Signa
 		if busLost(err) || ctx.Err() != nil {
 			return
 		}
+		b.miss(err)
 		b.log.Debug("bluez: BlueZ does not answer yet", slog.Any("err", err), slog.Duration("retry_in", pause))
 		t := time.NewTimer(pause)
 		select {
@@ -246,6 +255,30 @@ func (b *lastingBus) announces(sig *dbus.Signal) bool {
 	path, ifaces, ok := addedInterfaces(sig)
 	_, adapter := ifaces[ifaceAdapter]
 	return ok && path == b.adapter && adapter
+}
+
+// withdraws reports whether sig is BlueZ's InterfacesRemoved of the adapter.
+func (b *lastingBus) withdraws(sig *dbus.Signal) bool {
+	var path dbus.ObjectPath
+	var ifaces []string
+	return sig.Name == sigIfacesRemoved && dbus.Store(sig.Body, &path, &ifaces) == nil && path == b.adapter && slices.Contains(ifaces, ifaceAdapter)
+}
+
+// miss records what keeps the radio from its adapter, nil for nothing.
+func (b *lastingBus) miss(err error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.missing = err
+}
+
+// RadioErr implements bus.
+func (b *lastingBus) RadioErr() error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.life.Err() != nil {
+		return errBusLost
+	}
+	return b.missing
 }
 
 // deliver hands sig to the radio, unless the bus is closed first.

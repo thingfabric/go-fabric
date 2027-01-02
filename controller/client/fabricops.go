@@ -158,16 +158,19 @@ var defaultCASEConnectionTiming = Timing{
 // node stays commissioned. A commissioner error leaves the node as it was.
 //
 // The store learns whom it is about to hold before the device is told that its
-// commissioning is complete: when it cannot take that note the commission ends
-// with [ErrNotPersisted] and the device drops our fabric. A host that stops
+// commissioning is complete: when it cannot take that note, or the certificate
+// authority cannot save its counter before, the commission ends with
+// [ErrStoreRefused] and the device drops our fabric. An [ErrNotPersisted] is the
+// error of a node that is commissioned. A host that stops
 // from then on, or whose device does not answer any more
 // ([*commissioner.UnconfirmedError]), has the node as
 // [Node.CommissioningUnfinished] (by_design BD-Matter-CommissioningNote).
 //
 // ctx, its deadline too, ends the commission until the report
 // commissioner.StepUncancelable, right before CommissioningComplete goes out.
-// From then on only the registry's end does, for the node's start as well:
-// what follows the device's answer runs to its end. The start has five minutes
+// From then on only the registry's end does, for the wait for the device's
+// answer, which leaves the node as [Node.CommissioningUnfinished], and for the
+// node's start: what follows the answer runs to its end. The start has five minutes
 // then ([ErrStartOverdue]). An error of it leaves the node commissioned, and
 // with a default subscription the node comes up by itself once its device
 // answers. With Options.FinalizeCommissioning nobody here sends
@@ -181,7 +184,9 @@ var defaultCASEConnectionTiming = Timing{
 // failed step, as matter.js reports nothing after a failure
 // (ControllerCommissioningFlow.ts:468-493 at 2fc8945be).
 func (r *Registry) Commission(ctx context.Context, n *Node, o CommissionOptions) error {
-	return r.runFabricOperation(ctx, n, opCommission, func(ctx context.Context, h *held) error { return r.commission(ctx, h, o) })
+	err := r.runFabricOperation(ctx, n, opCommission, func(ctx context.Context, h *held) error { return r.commission(ctx, h, o) })
+	tellUnfinished(ctx, n, err)
+	return err
 }
 
 func (r *Registry) commission(ctx context.Context, h *held, o CommissionOptions) error {
@@ -230,7 +235,7 @@ func (r *Registry) commission(ctx context.Context, h *held, o CommissionOptions)
 		r.deletePeer(ctx, n, *former)
 	}
 	bctx, cancel, ended := commissionbound.Context(ctx, r.clock, o.CommissionTimeout, "CommissionOptions.CommissionTimeout")
-	res, err := r.cfg.Commissioner.Commission(bctx, opts)
+	res, err := r.cfg.Commissioner.Commission(commissionbound.WithLifetime(bctx, r.ctx), opts)
 	cancel()
 	if err != nil {
 		return note.failed(ctx, ended(err))
@@ -270,7 +275,7 @@ func (r *Registry) commission(ctx context.Context, h *held, o CommissionOptions)
 	}))
 	r.bindPeer(h, p) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	perr = errors.Join(perr, n.saved(ctx, func(ctx context.Context) error {
-		return n.newlyCommission(ctx, o.AutoSubscribe, o.DefaultSubscription, o.NoInitialRead)
+		return n.settingsSaved(ctx, n.newlyCommission(o.AutoSubscribe, o.DefaultSubscription, o.NoInitialRead))
 	}))
 	if o.OnboardingCode != "" {
 		n.keepPairedCode(o.OnboardingCode, rec.CommissioningMode) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
@@ -331,15 +336,14 @@ var ErrStartOverdue = errors.New("client: the node is commissioned, and its star
 
 // newlyCommission gives the node a commission's choices, which it saves with
 // its settings, before the start that follows a commissioning.
-func (n *Node) newlyCommission(ctx context.Context, auto AutoSubscribe, o *SubscribeOptions, noInitialRead bool) error {
+func (n *Node) newlyCommission(auto AutoSubscribe, o *SubscribeOptions, noInitialRead bool) *storeWrite {
 	n.mu.Lock()
+	defer n.mu.Unlock()
 	n.settings.defaultSubscription = o.clone()
 	n.settings.autoSubscribe = auto.on()
 	n.noInitialRead = noInitialRead
 	n.newlyCommissioned = true
-	w := n.saveSettingsLocked()
-	n.mu.Unlock()
-	return n.settingsSaved(ctx, w)
+	return n.saveSettingsLocked()
 }
 
 // commissionedGone ends a commission whose node was deleted under it: the
@@ -365,7 +369,7 @@ func (r *Registry) commissionedGone(ctx context.Context, h *held, addr PeerAddre
 // assertNotGone); [Registry.Forget] drops it.
 //
 // The store learns of the removal before the device does: when it cannot
-// take that note the decommission ends with [ErrNotPersisted], the device
+// take that note the decommission ends with [ErrStoreRefused], the device
 // untouched. A host that stops from then on, before the device's answer is
 // stored, finds the node again as [Node.DecommissionUnfinished]; so does one
 // that closes the registry under the command. A store that fails after the
@@ -424,7 +428,7 @@ func (r *Registry) UnfinishedDecommissions() []*Node {
 
 // KeepCommissioned takes an unfinished decommission of n back: the node is
 // an ordinary commissioned one again, which the caller starts. It does not
-// ask the device. A store that refuses the change is [ErrNotPersisted] and
+// ask the device. A store that refuses the change is [ErrStoreRefused] and
 // the decommission stays unfinished. Without an unfinished decommission it
 // does nothing.
 func (r *Registry) KeepCommissioned(ctx context.Context, n *Node) error {
@@ -432,7 +436,7 @@ func (r *Registry) KeepCommissioned(ctx context.Context, n *Node) error {
 		if !n.DecommissionUnfinished() {
 			return nil
 		}
-		err := n.updateRecord(ctx, func(rec *Record) { rec.leaving = false })
+		err := n.noted(ctx, func(rec *Record) { rec.leaving = false })
 		if err != nil {
 			n.warnUnsaved(n.updateRecord(ctx, func(rec *Record) { rec.leaving = true }))
 		}
@@ -486,7 +490,9 @@ type CertificateUpdateOptions struct {
 // node reported at the start becomes [Record].FabricIndexOnPeer, with a
 // warning when that held another one. A failed update stores it too, when its
 // [*commissioner.CertificateUpdateError] carries one; the update's error is
-// returned as it is, and a save that fails beside it is logged. Another
+// returned as it is, except that one of a certificate authority that could not
+// save its counter is an [ErrStoreRefused] around it, and a save that fails
+// beside it is logged. Another
 // fabric operation of the node meanwhile is [ErrFabricOperationInProgress].
 func (r *Registry) UpdateOperationalCertificate(ctx context.Context, n *Node, o CertificateUpdateOptions) error {
 	return r.runFabricOperation(ctx, n, opCertificateUpdate, func(ctx context.Context, _ *held) error {
@@ -510,7 +516,7 @@ func (r *Registry) UpdateOperationalCertificate(ctx context.Context, n *Node, o 
 			if errors.As(err, &ue) && ue.FabricIndexOnPeer != 0 {
 				n.warnUnsaved(r.storeReportedFabricIndex(ctx, n, ue.FabricIndexOnPeer))
 			}
-			return err
+			return uncounted(n, err)
 		}
 		return r.storeReportedFabricIndex(ctx, n, res.FabricIndexOnPeer)
 	})
@@ -588,15 +594,14 @@ func (r *Registry) decommission(ctx context.Context, h *held) (former *PeerAddre
 		// Also when ctx is what ended the attempt.
 		bound, cancel := n.storeBound(ctx)
 		defer cancel()
-		if perr := n.updateRecord(bound, func(rec *Record) { rec.leaving = leaving }); perr != nil {
-			return errors.Join(err, perr)
-		}
+		// Logged only, as the decommission did not take effect, which
+		// ErrNotPersisted would say. The save is made again.
+		n.warnUnsaved(n.updateRecord(bound, func(rec *Record) { rec.leaving = leaving }))
 		return err
 	}
 	noted := rec.leaving
-	if err := n.updateRecord(ctx, func(rec *Record) { rec.leaving = true }); err != nil {
-		n.warnUnsaved(kept(noted, nil))
-		return nil, nil, err
+	if err := n.noted(ctx, func(rec *Record) { rec.leaving = true }); err != nil {
+		return nil, nil, kept(noted, err)
 	}
 	n.mu.RLock()
 	out := n.requests

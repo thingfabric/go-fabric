@@ -152,7 +152,8 @@ The radio survives a restart of bluetoothd and of the system bus: the service
 and the advertisement are back once the adapter is. At the start the adapter
 has to be there; a host that starts together with bluetoothd sets
 `bluez.Options.AwaitRadio`, and the node is on the radio when the adapter
-appears.
+appears. Until then, and after a loss, `bluez.Peripheral.RadioErr` says what is
+missing, for a status page.
 The reference daemon has no BLE flag: `examples/ble-wifi-light` is the
 example node with BLE and Wi-Fi.
 

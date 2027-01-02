@@ -17,7 +17,8 @@ const (
 	Marker = "not-in-a-backup"
 	// Dir is the folder of a backup's snapshots.
 	Dir = "backup-snapshot"
-	// SetAside is the folder of the live files the last restore replaced.
+	// SetAside is the folder of the live files restores replaced, for each store and file
+	// those of its last one.
 	SetAside = "set-aside"
 	// BeforeMigration is the folder of the copies made before a schema migration.
 	BeforeMigration = "before-migration"
@@ -67,11 +68,16 @@ func excluded(name string) bool {
 // plain file name, or that the recipe or a store's companions use.
 var ErrName = errors.New("backup: not a name for a file of the directory")
 
+// CheckName returns [ErrName] for a name [Begin] would refuse, and fail with for every
+// store and file of its set. A host that takes names from its settings or its user asks it
+// where the name is given.
+func CheckName(name string) error { return checkName(name) }
+
 // checkName refuses what is not the name of a file in the directory. The names of a
 // manifest pass it as those of a host do: a path in one would lead out of it.
 func checkName(name string) error {
 	bad := name == "" || name == "." || name == ".." || strings.ContainsAny(name, `/\`) || filepath.VolumeName(name) != "" ||
-		name == Dir || name == manifestName || excluded(name)
+		name == Dir || name == manifestName || name == asideID || excluded(name)
 	for _, suffix := range []string{"-wal", "-journal", ".lock", ".restore-pending"} {
 		bad = bad || strings.HasSuffix(name, suffix)
 	}

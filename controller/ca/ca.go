@@ -64,6 +64,11 @@ var ErrConfig = errors.New("ca: stored credentials do not match the configuratio
 // so a NOC the device would refuse at AddNOC (InvalidNOC) is never issued.
 var ErrInvalidCATs = errors.New("ca: invalid CASE Authenticated Tag list")
 
+// ErrCounterNotSaved is a certificate that was not issued, as the store did not
+// take the counter of the serial numbers, which is saved before a certificate is
+// handed out. The error wraps the store's.
+var ErrCounterNotSaved = errors.New("ca: the certificate counter was not saved, no certificate is issued")
+
 // maxNOCCATs is the subject DN's bound on matter-noc-cat attributes
 // (CaseAuthenticatedTag.ts:97).
 const maxNOCCATs = 3
@@ -620,7 +625,7 @@ func (c *CA) Verifier() *mattercert.Verifier { return c.verifier }
 // at 2fc8945be).
 //
 // The next id is saved before the NOC is handed out, so no serial repeats
-// after a restart; a save that fails fails the issue
+// after a restart; a save that fails fails the issue with [ErrCounterNotSaved]
 // (BD-Matter-CA-CounterSavedPerNOC).
 func (c *CA) GenerateNOC(ctx context.Context, pub []byte, fabricID datatype.FabricID, nodeID datatype.NodeID, cats []uint32) ([]byte, error) {
 	if _, err := ecdh.P256().NewPublicKey(pub); err != nil {
@@ -653,7 +658,7 @@ func (c *CA) GenerateNOC(ctx context.Context, pub []byte, fabricID datatype.Fabr
 	}
 	if c.cfg.Store != nil {
 		if err := c.cfg.Store.Save(ctx, stored); err != nil {
-			return nil, fmt.Errorf("ca: save the certificate counter: %w", err)
+			return nil, fmt.Errorf("%w: %w", ErrCounterNotSaved, err)
 		}
 	}
 	return noc, nil

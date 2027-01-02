@@ -125,10 +125,11 @@ func TestPairUncancelableHookMayCallTheController(t *testing.T) {
 	c := p.open()
 	t.Cleanup(func() { _ = p.run(c.Close) })
 	ask := func() error {
-		if len(c.UnfinishedCommissionings()) != 1 {
-			return errors.New("the node is not noted before its device is told")
+		nodes := c.Nodes()
+		if len(nodes) != 1 || !nodes[0].CommissioningUnfinished() || len(c.UnfinishedCommissionings()) != 0 {
+			return errors.New("the node is not noted before its device is told, or already listed for the host to settle")
 		}
-		n := c.Nodes()[0]
+		n := nodes[0]
 		_, _, _ = n.Record(), n.ConnectionState(), c.Inventory()
 		if err := c.Registry().Decommission(context.Background(), n); !errors.Is(err, client.ErrFabricOperationInProgress) {
 			return errors.Join(errors.New("another operation of the node ran"), err)

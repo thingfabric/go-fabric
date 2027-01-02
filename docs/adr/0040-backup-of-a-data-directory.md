@@ -42,7 +42,7 @@ that lists a directory and then reads it fails on a file that is gone.
    that is not the one its manifest names refuses the directory, because nobody can tell then
    which files are whole.
 6. **Every replacement is `store.Restore`,** under an instance lock that is held from the
-   check to the decision. What is replaced is kept once (`set-aside/`). **A live store taken
+   check to the decision. What is replaced is kept until the same store or file is restored again (`set-aside/`). **A live store taken
    without the marker is checked whole, and its numbers rise by the same step, in place:**
    the archive of a daemon at rest may be older than what the daemon did since, and nothing
    in the directory says so. So no number a peer remembers goes back on either way. The step

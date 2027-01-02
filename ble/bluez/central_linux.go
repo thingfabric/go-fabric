@@ -230,6 +230,9 @@ func (c *central) Close() error {
 	return err
 }
 
+// radioErr is [Central.RadioErr].
+func (c *central) radioErr() error { return c.bus.RadioErr() }
+
 func (c *central) under(path dbus.ObjectPath) bool {
 	return strings.HasPrefix(string(path), string(c.adapter)+"/")
 }

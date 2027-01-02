@@ -415,8 +415,8 @@ func TestPlainFilesFollowTheStores(t *testing.T) {
 		if got[0].Reason != SnapshotLeft || readStore(t, filepath.Join(dir, node)) != newer {
 			t.Errorf("the store beside them: %v", got[0].Reason)
 		}
-		if got[2].Reason != Missing {
-			t.Errorf("a file that never was: %v, want %v", got[2].Reason, Missing)
+		if got[2].Reason != New {
+			t.Errorf("a file that never was: %v, want %v", got[2].Reason, New)
 		}
 	})
 	t.Run("sound in place", func(t *testing.T) {

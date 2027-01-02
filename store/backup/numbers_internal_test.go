@@ -303,8 +303,8 @@ func TestAPlainFileBesideAnUnreadableManifest(t *testing.T) {
 		d, got := mustBegin(t, dir, set)
 		opened(t, d, node)
 		err := d.Take(t.Context(), map[string]Snapshotter{node: d.Closed(node)}, nil)
-		if !damaged && (got[1].Reason != Missing || err != nil) {
-			t.Errorf("%v, and Take = %v, want it missing and a snapshot", got[1].Reason, err)
+		if !damaged && (got[1].Reason != New || err != nil) {
+			t.Errorf("%v, and Take = %v, want it new and a snapshot", got[1].Reason, err)
 		}
 		if damaged && (got[1].Reason != Refused || !errors.Is(err, ErrRefused) || read(t, filepath.Join(dir, Dir, "settings.json")) != "{}") {
 			t.Errorf("%v, and Take = %v, want ErrRefused and the last copy in its place", got[1].Reason, err)

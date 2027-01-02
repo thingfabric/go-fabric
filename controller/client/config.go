@@ -136,6 +136,18 @@ var (
 	// works on with the change and saves it again by itself: with its next
 	// change, after a minute and then after twice as long each time, an hour
 	// at most, and when it stops. A restart before one of these succeeds
-	// loads what was saved before.
+	// loads what was saved before. A change that was not made, as the store
+	// did not take what has to be stored first, is [ErrStoreRefused].
 	ErrNotPersisted = errors.New("client: node state was changed but not saved")
+	// ErrStoreRefused: nothing was done. Some changes may begin only once the
+	// store holds a note of them, so that a restart in their midst finds it, or
+	// a counter that must not repeat: a commissioning, a decommission, its
+	// take-back, a certificate update. The store did not take that write, or did
+	// not answer before the call's context ended, so the change was not made and
+	// will not be made later; the error wraps the store's. The node is what it
+	// was before the call, one with an unfinished commissioning too, and a
+	// device that was being commissioned drops the fabric. Make room and call
+	// again. It is never an [ErrNotPersisted], which says the opposite: done,
+	// and not saved yet.
+	ErrStoreRefused = errors.New("client: nothing was done, the store did not take what has to be stored first")
 )

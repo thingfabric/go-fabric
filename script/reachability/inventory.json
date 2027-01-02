@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 14643,
+  "entry_points": 14659,
   "initializers": 473,
   "entry_packages": [
     ".",
@@ -381,9 +381,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 31958,
-    "reachable": 23885,
-    "whitelisted": 8058,
+    "total_exported": 31978,
+    "reachable": 23898,
+    "whitelisted": 8065,
     "unreachable": 15
   },
   "by_package": [
@@ -52757,6 +52757,13 @@
     },
     {
       "package": "store/backup",
+      "identifier": "TestACopyOfTheLiveFileIsNotKept",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/several_internal_test.go",
+      "line": 242
+    },
+    {
+      "package": "store/backup",
       "identifier": "TestACopyPutBackByHandIsRaised",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/putback_internal_test.go",
@@ -52866,6 +52873,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/numbers_internal_test.go",
       "line": 279
+    },
+    {
+      "package": "store/backup",
+      "identifier": "TestAPlainFileThatNeverWas",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/several_internal_test.go",
+      "line": 270
     },
     {
       "package": "store/backup",
@@ -52995,6 +53009,13 @@
     },
     {
       "package": "store/backup",
+      "identifier": "TestAStoreThatCannotBeLockedIsRefused",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/several_internal_test.go",
+      "line": 128
+    },
+    {
+      "package": "store/backup",
       "identifier": "TestAStoreWithTheFileNumberOfAnother",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/announce_internal_test.go",
@@ -53100,6 +53121,13 @@
     },
     {
       "package": "store/backup",
+      "identifier": "TestAnotherRoleStartsBetween",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/several_internal_test.go",
+      "line": 218
+    },
+    {
+      "package": "store/backup",
       "identifier": "TestBeginDecides",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/begin_internal_test.go",
@@ -53139,6 +53167,27 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/begin_internal_test.go",
       "line": 612
+    },
+    {
+      "package": "store/backup",
+      "identifier": "TestCheckName",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/several_internal_test.go",
+      "line": 369
+    },
+    {
+      "package": "store/backup",
+      "identifier": "TestEachDamagedStoreStaysSetAside",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/several_internal_test.go",
+      "line": 31
+    },
+    {
+      "package": "store/backup",
+      "identifier": "TestEntries",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/several_internal_test.go",
+      "line": 338
     },
     {
       "package": "store/backup",

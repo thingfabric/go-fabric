@@ -951,6 +951,7 @@ the host's `Check`.
 | yes | any | an older copy beside the log of the former store | nothing: refused, and unchanged | `Refused` |
 | yes | none | missing or empty | nothing: the role sets a new one up, or refuses with `MustExist` | `Missing` |
 | does not list the store | any | missing | nothing: a store that is new here | `New` |
+| any | any | its lock cannot be had: a symbolic link that leads nowhere, a folder under the name of the lock | nothing: refused, and unchanged; where a snapshot is to restore the store `Begin` fails instead | `Refused` |
 | does not list the store | none | sound | the live one; its numbers are raised | `AtRest` |
 | does not list the store | none | damaged | nothing: refused, and unchanged | `Refused` |
 | no | sound | any | the snapshot; the live one is set aside | `Restored` |
@@ -972,6 +973,10 @@ each role, is checked and raised by the start that names it first. All `Begin` o
 on a directory share what they know: a backup one of them makes is the others' as well. Of a store it lists,
 without a snapshot, `Begin` does not check the live file: there is nothing to take in its
 place, and the role's own open refuses a damaged one.
+
+A plain file that is not there is `New` at every start until one, or a `Take`, has seen it, and
+`Missing` from then on: an optional settings file nobody has written yet is no reason for a
+warning, and one that is gone is.
 
 `Store.Former` names the snapshot an earlier recipe of the host left beside the store
 (`node.db.snapshot`). Where no snapshot of the package has the store, it is taken as one of
@@ -1025,6 +1030,13 @@ name is not looked at.
   daemon made, unless a `Begin` of the process saw it first.
 - **Empty the directory before a restore.** An archive laid over a live directory leaves the
   marker there, and the start then takes the live files, which may be the torn copy.
+- **What the directory knows.** `Directory.Entries` lists the stores and plain files the
+  package knows there, and whether each still lies in it: one that does not was deleted
+  without `Forget`, or lost. `backup.CheckName` tells before a start whether a name can be a
+  store's; one that cannot, as `Excludes` leaves it out for instance, fails the whole `Begin`.
+- **Look before `Begin`.** It leaves a `<store>.lock` for each store it was given, one that
+  does not exist included. A host that takes such files for the sign of an earlier run looks
+  before the call.
 - **Modes.** `Begin` takes the access of others from each store it takes over (`0600`) and
   from the snapshot folder it finds (`0700`), whatever the archiver gave them. It follows no
   symbolic link out of the directory. `Decision.ModeErr` says that it failed; the store
@@ -1032,8 +1044,8 @@ name is not looked at.
   is restored belongs to the daemon's user.
 - **A cut start** is made up for by the next one, wherever it ended; the package's
   documentation says what holds after each step.
-- **`set-aside/`** has the live files the last restore replaced, a folder for each. It is
-  kept until the next restore. What it is good for depends on how the archive was restored.
+- **`set-aside/`** has the live files restores replaced, a folder for each store and plain
+  file. Each is kept until the same one is restored again, or `Forget` is called for it. What it is good for depends on how the archive was restored.
   In a directory that was emptied first, as it should be, it holds the archive's own live
   files, which may be torn, and **is no way back to the stores from before the restore**;
   those went with the emptying, `before-migration/` too. Who may want them back copies the
@@ -1106,7 +1118,8 @@ name is not looked at.
   read goes as well, but for the damaged file a start has just set aside in the place of which
   an older copy started: what was written last is in it alone. It stays until the store has opened and the process after that began, and
   `Decision.AsideInClear` says that it may hold secrets in clear: copy it elsewhere, or remove
-  it. The snapshot of a backup that runs while a store is sealed for
+  it. This is about stores: a plain file in `set-aside/` stays as it is, and a host that keeps a
+  secret in one calls `Forget` for the file. The snapshot of a backup that runs while a store is sealed for
   the first time keeps its copy in clear until `Remove`. The same holds for copies with the root key once `controller.Config.CAKey`
   keeps it. **That ends the way back to the release or the configuration without sealing**: who
   wants to keep it copies the directory elsewhere before. An archive made before the sealing

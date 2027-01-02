@@ -72,7 +72,8 @@ node, err := ctl.Pair(ctx, controller.ByCode(code), controller.PairOptions{
 it, and so does every proxy being unreachable; one that is only unreachable
 while another answers is retried in the background. A host that starts together
 with its proxies, after a power cut for instance, sets `Options.AwaitRadio`: then
-no proxy has to answer, and each is taken up when it does. Its `ctx` bounds those
+no proxy has to answer, and each is taken up when it does;
+`Central.RadioErr` says what keeps them away while none is connected. Its `ctx` bounds those
 first connections and the first browse, not the central: a `ctx` that ends
 first fails `NewCentral` with the context's error, and the central lives
 until `Close`. Scanning runs on every

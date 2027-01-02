@@ -13,7 +13,8 @@ type Options struct {
 	// AwaitRadio opens the radio although the system bus, BlueZ or the
 	// adapter is not there yet, as when a host and bluetoothd start
 	// together; the radio is taken up when it appears. Until then a call that
-	// needs it fails. Without AwaitRadio the constructor fails, which shows a
+	// needs it fails, and the radio's RadioErr says what is missing. Without
+	// AwaitRadio the constructor fails, which shows a
 	// wrong adapter name at once. A caller the system bus refuses
 	// (AccessDenied) fails either way.
 	AwaitRadio bool

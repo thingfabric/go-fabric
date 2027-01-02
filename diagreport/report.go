@@ -399,6 +399,7 @@ const (
 	KindSecureChannelStatus   ErrorKind = "secure-channel-status"
 	KindConfiguration         ErrorKind = "configuration"
 	KindNotPersisted          ErrorKind = "not-persisted"
+	KindStoreRefused          ErrorKind = "store-refused"
 	KindHostTransportMissing  ErrorKind = "host-transport-missing"
 	KindAttestationValidation ErrorKind = "attestation-validation"
 )

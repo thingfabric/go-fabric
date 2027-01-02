@@ -32,18 +32,6 @@ func syncFile(path string, flag int) error {
 	return errors.Join(f.Sync(), f.Close())
 }
 
-// replaceFolder gives the folder from the name of to, in the directory dir; old is the
-// name under which the former one goes.
-func replaceFolder(dir, from, to, old string) error {
-	if err := dropFolder(dir, to, old); err != nil {
-		return err
-	}
-	if err := os.Rename(filepath.Join(dir, from), filepath.Join(dir, to)); err != nil {
-		return err
-	}
-	return syncFolder(dir)
-}
-
 // dropFolder removes the folder name of dir. It loses its name first, so that nobody
 // finds a part of it.
 func dropFolder(dir, name, old string) error {

@@ -599,13 +599,14 @@ func (f *flow) invoke(ctx context.Context, req spec.RequestPayload, extended boo
 
 // invokeWith is #invokeCommand with the request options (ControllerCommissioningFlow.ts:541-559).
 // Once CommissioningComplete is started no cancel reaches the request, and
-// commissionbound.Uncancelable bounds it. Every answer of the device enters the flow here, and
+// commissionbound.Uncancelable bounds it, which ends it with the lifetime of what runs the
+// flow as well. Every answer of the device enters the flow here, and
 // without what the commissioning gave the device ([flow.withoutSecrets]).
 func (f *flow) invokeWith(ctx context.Context, req spec.RequestPayload, opts interaction.InvokeOptions) (interaction.Result, error) {
 	ia := f.interaction()
 	send := func(ctx context.Context) (interaction.Result, error) { return ia.Invoke(ctx, rootEndpoint, req, opts) }
 	if f.committed {
-		res, err := commissionbound.Uncancelable(ctx, f.c.cfg.Clock, send)
+		res, err := commissionbound.Uncancelable(commissionbound.WithLifetime(ctx, f.opts.lifetime), f.c.cfg.Clock, send)
 		return f.withoutSecrets(res), f.channelLoss(ia, err)
 	}
 	res, err := send(ctx)
@@ -1117,9 +1118,14 @@ func (f *flow) sendFailsafeExpiry(ctx context.Context) {
 // (exchange.Exchange.Send ends the retransmissions with its context), but
 // a datagram of it still on its way can reach the device behind the
 // expiry and arm it.
+//
+// Nothing is sent either once the lifetime of what runs the flow is over
+// ([commissionbound.WithLifetime]) after CommissioningComplete went out: the
+// device may have kept the fabric or still be about to, and nobody would wait
+// for its answer.
 func (f *flow) expireFailsafe(ctx context.Context, failure error) {
 	ai := f.detachArmInterval()
-	if !f.expiryOwed(failure) {
+	if !f.expiryOwed(failure) || f.committed && f.opts.lifetime != nil && f.opts.lifetime.Err() != nil {
 		cancelArmInterval(ai)
 		return
 	}

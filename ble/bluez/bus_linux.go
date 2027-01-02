@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"sync"
 	"syscall"
 
@@ -63,6 +64,8 @@ type bus interface {
 	// nothing beyond the connection it was read on: a restarted bus gives
 	// the same names to other processes.
 	Epoch() uint64
+	// RadioErr is nil while the adapter is there, else what is missing.
+	RadioErr() error
 	// Close releases the bus.
 	Close() error
 }
@@ -86,17 +89,21 @@ type systemBus struct {
 // connection when ctx ends, conn.go:311 at v5.2.4): it is checked before
 // and after the connect, and it bounds each AddMatch.
 func dialSystemBus(ctx context.Context, adapterPath dbus.ObjectPath) (*systemBus, error) {
+	connect := "connect to the default system bus (DBUS_SYSTEM_BUS_ADDRESS is not set)"
+	if address := os.Getenv("DBUS_SYSTEM_BUS_ADDRESS"); address != "" { // the variable godbus reads
+		connect = "connect to the system bus at " + address
+	}
 	if err := ctx.Err(); err != nil {
-		return nil, wrap("connect to the system bus", "", err)
+		return nil, wrap(connect, "", err)
 	}
 	sent := newSentFDs()
 	conn, err := dbus.ConnectSystemBus(dbus.WithOutgoingInterceptor(sent.intercept), dbus.WithSerialGenerator(sent))
 	if err != nil {
-		return nil, wrap("connect to the system bus", "", err)
+		return nil, wrap(connect, "", err)
 	}
 	if err := ctx.Err(); err != nil {
 		_ = conn.Close()
-		return nil, wrap("connect to the system bus", "", err)
+		return nil, wrap(connect, "", err)
 	}
 	// The channel is registered before the calls: godbus closes the channels
 	// it knows when the connection is lost, and one registered later never.
@@ -170,6 +177,10 @@ func (b *systemBus) NameOwner(ctx context.Context, name string) (string, error) 
 
 // Epoch implements bus: a systemBus is one connection.
 func (b *systemBus) Epoch() uint64 { return 0 }
+
+// RadioErr implements bus: a systemBus looks for no adapter, the lastingBus over
+// it does.
+func (b *systemBus) RadioErr() error { return nil }
 
 func (b *systemBus) Close() error {
 	err := b.conn.Close()

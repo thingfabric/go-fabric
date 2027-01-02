@@ -256,6 +256,9 @@ func newPeripheral(ctx context.Context, b bus, adapter dbus.ObjectPath, cfg peri
 	return p, nil
 }
 
+// radioErr is [Peripheral.RadioErr].
+func (p *peripheral) radioErr() error { return p.bus.RadioErr() }
+
 func (p *peripheral) servicePath() dbus.ObjectPath { return p.root + "/service" }
 func (p *peripheral) charPath(n int) dbus.ObjectPath {
 	return p.servicePath() + dbus.ObjectPath(fmt.Sprintf("/c%d", n))

@@ -17,6 +17,7 @@ import (
 
 	"thingfabric.dev/go-fabric/ble/esphome"
 	"thingfabric.dev/go-fabric/ble/esphome/esphometest"
+	"thingfabric.dev/go-fabric/client/discovery"
 )
 
 // warnings counts the records at Warn and above.
@@ -61,8 +62,44 @@ func TestAwaitRadio(t *testing.T) {
 	}
 	opts.AwaitRadio = true
 	c := central(t, opts, esphome.Proxy{Addr: f.Addr()})
+	if err := c.RadioErr(); !errors.Is(err, esphome.ErrProxyUnavailable) || !errors.Is(err, syscall.ECONNREFUSED) {
+		t.Errorf("RadioErr before the proxy answers = %v, want the dial's error", err)
+	}
 	up.Store(true)
 	scanFor(t, c, p.Address)
+	if err := c.RadioErr(); err != nil {
+		t.Errorf("RadioErr once the proxy is there = %v", err)
+	}
+	if err := c.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.RadioErr(); err == nil {
+		t.Error("RadioErr of a closed central = nil")
+	}
+}
+
+// nothingFound is a network no proxy announces itself on.
+type nothingFound struct{}
+
+func (nothingFound) Browse(context.Context, string) ([]discovery.Instance, error) {
+	return nil, nil
+}
+
+// TestRadioErrWithoutAProxy: a proxy that goes takes the radio with it, and a
+// central that has discovered none yet says so.
+func TestRadioErrWithoutAProxy(t *testing.T) {
+	f := fake(t, esphometest.Options{}, peripheral("C0:FF:EE:00:0A:02"))
+	c := central(t, esphome.Options{}, esphome.Proxy{Addr: f.Addr()})
+	if err := c.RadioErr(); err != nil {
+		t.Fatalf("RadioErr with a proxy = %v", err)
+	}
+	f.Close()
+	eventually(t, "the proxy counts as lost", func() bool { return errors.Is(c.RadioErr(), esphome.ErrProxyUnavailable) })
+
+	c = central(t, esphome.Options{AwaitRadio: true, Discover: &esphome.DiscoverOptions{Browser: nothingFound{}}})
+	if err := c.RadioErr(); !errors.Is(err, esphome.ErrNoProxies) {
+		t.Errorf("RadioErr with no proxy discovered = %v, want ErrNoProxies", err)
+	}
 }
 
 // TestAnAbsentProxyIsLoggedOnce: a proxy that stays away is one warning, not

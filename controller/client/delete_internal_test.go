@@ -337,7 +337,7 @@ func TestDecommissionNeedsItsNoteStored(t *testing.T) {
 		return removalConfirmed(idx, invoke)
 	})()
 	st.on(failing("save record"))
-	if err := r.Decommission(t.Context(), n); !errors.Is(err, ErrNotPersisted) || told != 0 {
+	if err := r.Decommission(t.Context(), n); !errors.Is(err, ErrStoreRefused) || errors.Is(err, ErrNotPersisted) || told != 0 {
 		t.Fatalf("Decommission = %v, the device told %d times", err, told)
 	}
 	if !n.IsCommissioned() || !n.icd.Registered() || r.Get("peer1") != n {
@@ -521,7 +521,7 @@ func TestUnfinishedDecommissionIsTheHosts(t *testing.T) {
 		h := newRegHarness(t)
 		r, n, st := h.unfinished(t)
 		st.on(failing("save record"))
-		if err := r.KeepCommissioned(ctx, n); !errors.Is(err, ErrNotPersisted) || !n.DecommissionUnfinished() {
+		if err := r.KeepCommissioned(ctx, n); !errors.Is(err, ErrStoreRefused) || errors.Is(err, ErrNotPersisted) || !n.DecommissionUnfinished() {
 			t.Fatalf("KeepCommissioned = %v, unfinished %v", err, n.DecommissionUnfinished())
 		}
 		st.on(nil)

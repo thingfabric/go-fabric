@@ -476,7 +476,13 @@ func (r *Registry) bindPeer(h *held, p *peer.Peer) {
 	r.mu.Lock()
 	old := h.unfollow
 	h.unfollow = stop
+	closed := r.closed
 	r.mu.Unlock()
+	if closed {
+		// Bound by an operation that ended with the registry, maybe after
+		// closeNodes: nothing follows the peer once it is closed.
+		r.unbindPeer(h)
+	}
 	if old != nil {
 		old()
 	}

@@ -415,6 +415,12 @@ func (c *connection) handleConnectionError(err error, att *attempt) {
 	if advancesOnFailure(err, category) {
 		c.advanceAfterFailure(att)
 	}
+	var refusal *exchange.StatusReportError
+	if category == failurePeer && errors.As(err, &refusal) {
+		c.mu.Lock()
+		c.refusal = refusal
+		c.mu.Unlock()
+	}
 	log := p.log.With(slog.String("address", att.addr.String()))
 	if hasDelay && c.handleError != nil {
 		d, replace, fatal := c.handleError(err)

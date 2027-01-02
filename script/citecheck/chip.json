@@ -132,7 +132,7 @@
     {
       "file": "ble/bluez/peripheral_linux.go",
       "tree": "connectedhomeip",
-      "line": 466,
+      "line": 469,
       "citation": "BluezAdvertisement.cpp:259-265",
       "resolved": "src/platform/Linux/bluez/BluezAdvertisement.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -792,7 +792,7 @@
     {
       "file": "controller/commissioner/commissioner.go",
       "tree": "connectedhomeip",
-      "line": 262,
+      "line": 263,
       "citation": "examples/jf-control-app/commands/pairing/PairingCommand.cpp:120-121",
       "resolved": "examples/jf-control-app/commands/pairing/PairingCommand.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",

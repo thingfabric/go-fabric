@@ -104,10 +104,11 @@ func (n *Node) ownWait() (context.Context, context.CancelFunc) {
 	return n.storeBound(ended)
 }
 
-// saved is save under ctx for at most storeWait: for a save whose ctx no caller
-// ends.
+// saved is save for at most storeWait and without ctx's end, which is the
+// registry's: for the saves past a commissioning's cut-off. The registry's close
+// waits for them, so one the store took while it closes is not reported as lost.
 func (n *Node) saved(ctx context.Context, save func(ctx context.Context) error) error {
-	ctx, cancel := clock.WithTimeoutCause(ctx, n.clock, storeWait, errStoreSlow)
+	ctx, cancel := clock.WithTimeoutCause(context.WithoutCancel(ctx), n.clock, storeWait, errStoreSlow)
 	defer cancel()
 	return save(ctx)
 }

@@ -42,8 +42,8 @@
 //
 //   - [Dir]: the snapshot of a backup that is under way, or one a restored directory
 //     brought. It goes store by store with [Directory.Opened].
-//   - [SetAside]: the live files the last restore replaced, companions included, in a
-//     folder for each store. The next restore that replaces something replaces it.
+//   - [SetAside]: the live files restores replaced, companions included, in a folder for
+//     each store and file. The next restore that replaces the same one replaces it.
 //   - [BeforeMigration]: for each store the copy made before the last migration of its
 //     schema, as <store>/<schema>-v<version>….db. A migration has no way back but this
 //     one. While the migration has not ended, a store that was written since the copy

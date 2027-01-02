@@ -140,8 +140,8 @@ func TestSplitCommissioningParity(t *testing.T) {
 			_, err := reg.CompleteCommissioning(ctx, h.addr.NodeID, client.CompleteOptions{DiscoveryData: h.dd, SessionParameters: h.params})
 			return err
 		})
-		if !errors.Is(err, client.ErrNotPersisted) || reg.Size() != before {
-			t.Fatalf("CompleteCommissioning = %v, %d nodes, want ErrNotPersisted and %d", err, reg.Size(), before)
+		if !errors.Is(err, client.ErrStoreRefused) || errors.Is(err, client.ErrNotPersisted) || reg.Size() != before {
+			t.Fatalf("CompleteCommissioning = %v, %d nodes, want ErrStoreRefused and %d", err, reg.Size(), before)
 		}
 		if !u.Device.Node().Root().GeneralCommissioning.FailSafeArmed() {
 			t.Fatal("the device was told that its commissioning is complete")
