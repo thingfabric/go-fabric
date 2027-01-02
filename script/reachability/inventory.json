@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 14631,
+  "entry_points": 14635,
   "initializers": 473,
   "entry_packages": [
     ".",
@@ -381,9 +381,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 31940,
-    "reachable": 23879,
-    "whitelisted": 8046,
+    "total_exported": 31949,
+    "reachable": 23884,
+    "whitelisted": 8050,
     "unreachable": 15
   },
   "by_package": [
@@ -52722,6 +52722,13 @@
     },
     {
       "package": "store/backup",
+      "identifier": "TestACopyIsNoStoreTheDaemonMade",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/putback_internal_test.go",
+      "line": 215
+    },
+    {
+      "package": "store/backup",
       "identifier": "TestACopyIsOfTheStateBeforeTheMigration",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/migration_internal_test.go",
@@ -52733,6 +52740,20 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/migration_internal_test.go",
       "line": 152
+    },
+    {
+      "package": "store/backup",
+      "identifier": "TestACopyPutBackByHandIsRaised",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/putback_internal_test.go",
+      "line": 25
+    },
+    {
+      "package": "store/backup",
+      "identifier": "TestACopyPutBackIsChecked",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/putback_internal_test.go",
+      "line": 114
     },
     {
       "package": "store/backup",
@@ -52830,7 +52851,7 @@
       "identifier": "TestAReplacementIsToldUntilTheStoreOpened",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/begin_internal_test.go",
-      "line": 683
+      "line": 704
     },
     {
       "package": "store/backup",
@@ -52866,6 +52887,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/begin_internal_test.go",
       "line": 441
+    },
+    {
+      "package": "store/backup",
+      "identifier": "TestAStartCutWhileItNamesTheStores",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/putback_internal_test.go",
+      "line": 147
     },
     {
       "package": "store/backup",
@@ -52988,10 +53016,10 @@
     },
     {
       "package": "store/backup",
-      "identifier": "TestAnOrdinaryStartWritesNothing",
+      "identifier": "TestAnOrdinaryStartWritesItsNameAlone",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/begin_internal_test.go",
-      "line": 637
+      "line": 638
     },
     {
       "package": "store/backup",
@@ -53026,7 +53054,7 @@
       "identifier": "TestBeginEndsWithItsContext",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/begin_internal_test.go",
-      "line": 651
+      "line": 672
     },
     {
       "package": "store/backup",
@@ -53131,7 +53159,7 @@
       "identifier": "TestReasonsHaveNames",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/begin_internal_test.go",
-      "line": 666
+      "line": 687
     },
     {
       "package": "store/backup",
