@@ -6384,9 +6384,9 @@ is unverified.
 
 matter.js's `CommissioningController` validates and updates the label on
 the first connected node and returns (`packages/matter.js/src/CommissioningController.ts:1005-1010`
-at `db021da0`), so a node behind it in the list gets neither the update nor
-the handler that updates a node once it is connected (`:1024-1043` at
-`2fc8945be`); the latch of the reconciliation at the first live
+at `2fc8945be`), so a node behind it in the list gets neither the update nor
+the handler that updates a node once it is connected (`:1024-1043`);
+the latch of the reconciliation at the first live
 subscription (`packages/node/src/behavior/system/network/NetworkClient.ts:429-433`)
 is set once and never cleared. Go (`controller/client/label.go`) walks every
 connected node in one call and joins their errors, and its latch holds the
