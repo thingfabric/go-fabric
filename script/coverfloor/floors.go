@@ -340,7 +340,7 @@ var floors = []packageFloor{
 		why:          "declaration-only seam: a function variable surface installs from its init, so the package holds no statement a test could execute",
 	},
 	{pkg: "thingfabric.dev/go-fabric/internal/valuejson", min: 93},
-	{pkg: "thingfabric.dev/go-fabric/internal/commissionbound", min: 85},
+	{pkg: "thingfabric.dev/go-fabric/internal/commissionbound", min: 90},
 	{pkg: "thingfabric.dev/go-fabric/internal/valueenc", min: 96, why: "the two decoder-error returns of the one-element check are not reached by the tests"},
 	{pkg: "thingfabric.dev/go-fabric/internal/caseauth", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/aclrule", min: 100},
