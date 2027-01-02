@@ -31,6 +31,9 @@ var errOverdue = errors.New("commissionbound: the device did not answer in time"
 // lifetimeKey carries the lifetime of [WithLifetime].
 type lifetimeKey struct{}
 
+// ModuleRequestKey marks lifetimeKey for hostcall.Enter.
+func (lifetimeKey) ModuleRequestKey() {}
+
 // WithLifetime is ctx for a commissioning that life, the lifetime of what runs
 // it, ends at any time: a registry that closes does not wait for a silent device.
 // life is not a cancel of the caller's, which [Uncancelable] keeps away. A nil life changes nothing.
