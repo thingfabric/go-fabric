@@ -3413,7 +3413,7 @@ controller/client/registry_close_internal_test.go	40cad2afc641	0
 controller/client/registry_follow_internal_test.go	afc5629eba3e	0
 controller/client/registry_ids_internal_test.go	52d91145002a	0
 controller/client/registry_internal_test.go	f83dd5d9eef5	0
-controller/client/registry_live_test.go	ae488f218f16	0
+controller/client/registry_live_test.go	834dd8c4b507	0
 controller/client/registry_test.go	af12e424a174	0
 controller/client/remote_descriptor_parity_matterjs_internal_test.go	dfb6e98e9158	0
 controller/client/report_stamps.go	275c936d3200	0
@@ -4289,7 +4289,7 @@ docs/guides/migrating-to-the-facade.md	ecca847a8b26	0
 docs/guides/network-infrastructure.md	7ac110cf16ba	0
 docs/guides/observability.md	c27662d8a362	0
 docs/guides/operations.md	b21e323a5c95	0
-docs/guides/persistence.md	51ece4115afa	0
+docs/guides/persistence.md	28e772c17c91	0
 docs/guides/ports.md	eb12d52f02eb	0
 docs/guides/sensing.md	11d191694154	0
 docs/guides/testing-in-process.md	8c55e90e8e8b	0
@@ -6604,10 +6604,10 @@ store/backup/manifest.go	da6cde4320eb	0
 store/backup/marker.go	b370671f27ec	0
 store/backup/migration.go	24f4fc3d3d0c	0
 store/backup/migration_internal_test.go	2aa927212b09	0
-store/backup/names.go	fa930a8dde5a	0
+store/backup/names.go	b2478d7e5c46	0
 store/backup/numbers_internal_test.go	68e37c4244df	0
 store/backup/secrets.go	6060532f9204	0
-store/backup/take_internal_test.go	564cd73f65da	0
+store/backup/take_internal_test.go	c0fd1f16af1b	0
 store/backup/takeover_internal_test.go	3a5361d87ce1	0
 store/contract_test.go	869f50a57e9e	0
 store/doc.go	ce094128e755	0
