@@ -398,6 +398,20 @@ func AwaitICDCommit(c *ICDClient) {
 	c.commitMu.Unlock() //nolint:gocritic,staticcheck // badLock, SA2001: the empty critical section is the barrier
 }
 
+// HoldICDCommits keeps c's registration from changing until release.
+func HoldICDCommits(c *ICDClient) (release func()) {
+	c.commitMu.Lock()
+	return sync.OnceFunc(c.commitMu.Unlock)
+}
+
+// ICDUnregisterGoes reports an unregistration that no longer waits for the
+// peer.
+func ICDUnregisterGoes(c *ICDClient) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.op != nil && c.op.kind == icdUnregistering && c.op.isAwake
+}
+
 // ICDOperating reports any operation in flight.
 func ICDOperating(c *ICDClient) bool {
 	c.mu.Lock()

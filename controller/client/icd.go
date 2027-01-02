@@ -256,9 +256,11 @@ type ICDClient struct {
 	// work under mu, so close's Wait never races an Add and no work
 	// outlives close. reopen clears it, with a new ctx.
 	closed bool
-	ctx    context.Context
-	cancel context.CancelFunc
-	work   sync.WaitGroup
+	// deleted is set while the registry deletes the node, and after it.
+	deleted bool
+	ctx     context.Context
+	cancel  context.CancelFunc
+	work    sync.WaitGroup
 }
 
 // icdObservers are an ICD client's observers, one list per event.
@@ -988,9 +990,10 @@ func (c *ICDClient) awaitUnregister(ctx context.Context, op *icdOperation) error
 		<-op.done
 		return op.err
 	}
-	if err != nil {
-		return c.leaveUnregister(op, err)
+	if err != nil && c.leaveHeld(op) {
+		return err
 	}
+	// The peer is awake, or op's own clear ended the hold: op goes on.
 	c.mu.Lock()
 	if !op.isAwake {
 		op.isAwake = true
@@ -1001,26 +1004,45 @@ func (c *ICDClient) awaitUnregister(ctx context.Context, op *icdOperation) error
 	case <-op.done:
 		return op.err
 	case <-ctx.Done():
-		return c.leaveUnregister(op, ctx.Err())
+		if c.leaveHeld(op) {
+			return ctx.Err()
+		}
+		return c.leaveCleared(op, ctx.Err())
 	}
 }
 
-// leaveUnregister ends a call's part in op for err, and op with the last
-// one's. Before op's clear it is ended by mu alone: it no longer owns the
-// registration, and its clear is refused. After the clear the call waits until
-// the request and what came with it ended.
-func (c *ICDClient) leaveUnregister(op *icdOperation, err error) error {
+// leaveHeld ends a call's part in op, and op with the last one's: it no longer
+// owns the registration, and its clear is refused. false, with nothing
+// changed, once op is let clear the registration: what ends a hold says nothing
+// of op then.
+func (c *ICDClient) leaveHeld(op *icdOperation) bool {
 	c.mu.Lock()
+	defer c.mu.Unlock()
+	if op.committed {
+		return false
+	}
 	op.callers--
-	last, committed := op.callers == 0, op.committed
-	if last {
+	if op.callers == 0 {
 		op.cancel()
-		if !committed && c.op == op {
+		if c.op == op {
 			c.op = nil
 		}
 	}
+	return true
+}
+
+// leaveCleared ends a call's part in op for err, its context's, after op's
+// clear. The last one's ends op, and waits until the request and what came
+// with it ended.
+func (c *ICDClient) leaveCleared(op *icdOperation, err error) error {
+	c.mu.Lock()
+	op.callers--
+	last := op.callers == 0
+	if last {
+		op.cancel()
+	}
 	c.mu.Unlock()
-	if !last || !committed {
+	if !last {
 		return err
 	}
 	<-op.done
@@ -1596,7 +1618,7 @@ func (c *ICDClient) onDeleted() (was icdReception) {
 	// stop, which can wait — no operation may start and feed the table
 	// again (an automatic registration, a host's Register).
 	was.open = !c.closed
-	c.closed = true
+	c.closed, c.deleted = true, true
 	if c.op != nil {
 		c.op.cancel()
 	}
@@ -1610,6 +1632,13 @@ func (c *ICDClient) onDeleted() (was icdReception) {
 	c.commitMu.Unlock()
 	c.removePeer(was.fed)
 	return was
+}
+
+// isDeleted reports a node the registry deletes or has deleted.
+func (c *ICDClient) isDeleted() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.deleted
 }
 
 // icdReception is what an ICD client took Check-Ins with.
@@ -1631,7 +1660,7 @@ func (c *ICDClient) reopen(was icdReception) {
 	c.commitMu.Lock()
 	defer c.commitMu.Unlock()
 	c.mu.Lock()
-	c.closed = false
+	c.closed, c.deleted = false, false
 	if c.ctx.Err() != nil { // the node's Close ran
 		c.ctx, c.cancel = context.WithCancel(context.Background())
 	}

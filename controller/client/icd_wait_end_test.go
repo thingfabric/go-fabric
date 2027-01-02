@@ -236,3 +236,66 @@ func TestUnregisterOfAPeerNobodyAwaits(t *testing.T) {
 		t.Fatalf("%d UnregisterClient, registered %v: want neither sent nor cleared", u, p.icd().Registered())
 	}
 }
+
+// TestUnregisterGoesOnForACallerWhoseHoldEndsWithTheClear: a second caller
+// that still waits for the peer when the run clears the registration takes
+// the clear for the peer's wake. The run goes on for it when the first caller
+// gives up, before the clear or after it.
+func TestUnregisterGoesOnForACallerWhoseHoldEndsWithTheClear(t *testing.T) {
+	t.Parallel()
+	for _, before := range []bool{true, false} {
+		t.Run(map[bool]string{true: "the first gives up before the clear", false: "the first gives up after the clear"}[before], func(t *testing.T) {
+			t.Parallel()
+			p, cmds := sleepingLITPeer(t)
+			dev := p.pair.Device.Addr()
+			p.site.Net().Filter(func(d fabrictest.Datagram) bool { return !sameUDP(d.To, dev) && !sameUDP(d.From, dev) })
+			release := client.HoldICDCommits(p.icd())
+			defer release()
+			p.wakefulness(t).NoteActive()
+			ctx, cancel := context.WithCancel(parityCtx(t))
+			defer cancel()
+			first := start(func() error { return p.icd().Unregister(ctx) })
+			p.eventually(t, "the run let go", func() bool { return client.ICDUnregisterGoes(p.icd()) })
+			p.eventually(t, "the peer asleep", func() bool { return !p.wakefulness(t).Awake() })
+			second := start(func() error { return p.icd().Unregister(parityCtx(t)) })
+			p.settle(t)
+			if before {
+				cancel()
+				p.eventually(t, "the first given up", first.done.Load)
+			}
+			release()
+			p.eventually(t, "the local clear", func() bool { return !p.icd().Registered() })
+			p.settle(t)
+			if second.done.Load() {
+				t.Fatalf("the second caller ended with the clear: %v", second.error())
+			}
+			cancel()
+			p.eventually(t, "the first given up", first.done.Load)
+			if err := first.error(); !errors.Is(err, context.Canceled) {
+				t.Errorf("the first caller: %v, want its context's error", err)
+			}
+			p.site.Net().Filter(nil)
+			p.eventually(t, "the second caller's end", second.done.Load)
+			if _, u := cmds.counts(); second.error() != nil || u != 1 {
+				t.Fatalf("the second caller: %v with %d UnregisterClient, want one", second.error(), u)
+			}
+		})
+	}
+}
+
+// TestNothingIsSentToARemovedNode: a request on a node that was removed is
+// refused and does not reach the device, which still has its fabric.
+func TestNothingIsSentToARemovedNode(t *testing.T) {
+	t.Parallel()
+	p := newICDPair(t, icdPairOptions{})
+	if err := p.do(t, func(ctx context.Context) error { return p.reg.Forget(ctx, p.node) }); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.do(t, p.writeLabel); !errors.Is(err, client.ErrClosed) {
+		t.Errorf("write: %v, want ErrClosed", err)
+	}
+	p.advance(t, 10*time.Second)
+	if w := p.commands.attributeWrites(); w != 0 {
+		t.Errorf("the device got %d writes, want none", w)
+	}
+}

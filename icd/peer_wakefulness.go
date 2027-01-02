@@ -378,8 +378,15 @@ func (w *PeerWakefulness) HoldSubscription() (release func()) {
 // true; an [PeerWakefulness.AwaitAwake] ends with [AwaitEnded]. The schedule
 // stays for Resume (IcdPeerWakefulness.ts:185-191).
 func (w *PeerWakefulness) Suspend() {
+	w.suspend()
+	w.tell()
+}
+
+// suspend is Suspend without its callbacks, which [PeerWakefulness.tell] runs.
+func (w *PeerWakefulness) suspend() {
 	w.mu.Lock()
-	w.deliver(w.suspendLocked())
+	defer w.mu.Unlock()
+	w.noteLocked(w.suspendLocked())
 }
 
 func (w *PeerWakefulness) suspendLocked() []event {
@@ -393,22 +400,35 @@ func (w *PeerWakefulness) suspendLocked() []event {
 // meanwhile makes it unavailable without a missed Check-In
 // (IcdPeerWakefulness.ts:194-200).
 func (w *PeerWakefulness) Resume() {
+	w.resume()
+	w.tell()
+}
+
+// resume is Resume without its callbacks.
+func (w *PeerWakefulness) resume() {
 	w.mu.Lock()
+	defer w.mu.Unlock()
 	if !w.suspended || w.closed {
-		w.mu.Unlock()
 		return
 	}
 	w.suspended, w.lapsed = false, false
-	w.deliver(w.refreshLocked(false))
+	w.noteLocked(w.refreshLocked(false))
 }
 
 // Close suspends for good; nothing arms a timer again
 // (IcdPeerWakefulness.ts:203-207).
 func (w *PeerWakefulness) Close() {
+	w.close()
+	w.tell()
+}
+
+// close is Close without its callbacks.
+func (w *PeerWakefulness) close() {
 	w.mu.Lock()
+	defer w.mu.Unlock()
 	w.closed = true
 	clear(w.subscriptions)
-	w.deliver(w.suspendLocked())
+	w.noteLocked(w.suspendLocked())
 }
 
 // monotonicEpoch anchors the schedule's times: a time.Time the monotonic
@@ -538,8 +558,17 @@ func (w *PeerWakefulness) emitAvailableLocked(v bool) event {
 // own. A callback that panics keeps the rest of its change from being told;
 // the next change's delivery tells what waited behind it.
 func (w *PeerWakefulness) deliver(evs []event) {
+	w.noteLocked(evs)
+	w.mu.Unlock()
+	w.tell()
+}
+
+// tell runs the callbacks of the changes noted. The caller holds no lock.
+func (w *PeerWakefulness) tell() { w.outbox.Deliver(false) }
+
+// noteLocked puts a change's events in the order they are told in.
+func (w *PeerWakefulness) noteLocked(evs []event) {
 	if len(evs) == 0 {
-		w.mu.Unlock()
 		return
 	}
 	ids := slices.Sorted(maps.Keys(w.observers))
@@ -548,8 +577,6 @@ func (w *PeerWakefulness) deliver(evs []event) {
 		obs[i] = w.observers[id]
 	}
 	w.outbox.Add(func() { runCallbacks(evs, obs) })
-	w.mu.Unlock()
-	w.outbox.Deliver(false)
 }
 
 // runCallbacks runs one change's callbacks in order: per event, every

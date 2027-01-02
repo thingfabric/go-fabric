@@ -106,12 +106,21 @@ func (n *Node) routeICD(r *interaction.ClientRequest) {
 // holdICD holds an interaction with a sleeping LIT ICD peer until it wakes
 // — matter.js ClientNodeInteraction.ts:87, :194, :219 (#holdUntilAwake,
 // :333-346); a non-LIT or awake peer, and a node without an ICD client,
-// pass at once. An error means that the interaction must not go out.
+// pass at once. An error means that the interaction must not go out: it is
+// [ErrClosed] for a node that was removed, whatever its peer does.
 func (n *Node) holdICD(ctx context.Context) error {
 	if n.icd == nil {
 		return nil
 	}
-	return n.icd.hold(ctx)
+	if err := n.icd.hold(ctx); err != nil {
+		return err
+	}
+	// Its session may still be open while the node is being removed, and a
+	// hold that passed just before says nothing of that.
+	if n.icd.isDeleted() {
+		return ErrClosed
+	}
+	return nil
 }
 
 // AwaitAwake waits until the node can hear an interaction: for a long-idle-time
@@ -274,7 +283,8 @@ func (e *notSentError) Unwrap() error { return e.error }
 // these cases, as with ErrNotCommissioned, the request was never sent.
 // Subscribe does not wait for a peer that sleeps; a sustained subscription
 // goes on with its attempts after the registration's end, since it is what
-// brings a registration back.
+// brings a registration back. A node that was removed refuses Read, Write and
+// Invoke with [ErrClosed], from the moment its removal begins.
 
 // Write writes to the peer — ClientNodeInteraction.write
 // (ClientNodeInteraction.ts:188-199 at 2fc8945be). The image changes when the peer

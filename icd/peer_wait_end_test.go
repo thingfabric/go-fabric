@@ -5,6 +5,7 @@ package icd_test
 
 import (
 	"context"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -106,5 +107,28 @@ func TestPeerTableEndsTheWaits(t *testing.T) {
 				}
 			})
 		})
+	}
+}
+
+// TestPeerTableKeepsTheWaitWithTheRegistration: whichever of a registration
+// and its end comes last decides both what the table holds and whether the
+// peer is awaited, when the two run at the same time.
+func TestPeerTableKeepsTheWaitWithTheRegistration(t *testing.T) {
+	t.Parallel()
+	pt := icd.NewPeerTable(clocktest.New(modeEpoch), nil)
+	peer := icd.Peer{PeerNodeID: 7, Key: make([]byte, 16)}
+	pt.AddPeer(peer, nil)
+	w := pt.WakefulnessFor(7)
+	w.SetTimings(wakeTimings)
+	w.SetRequiresAwait(true)
+	for round := range 20000 {
+		var both sync.WaitGroup
+		both.Go(func() { pt.AddPeer(peer, nil) })
+		both.Go(func() { pt.DeletePeer(7) })
+		both.Wait()
+		// The peer never checks in: awaited, it sleeps.
+		if _, registered := pt.PeerFor(7); registered == w.Awake() {
+			t.Fatalf("round %d: registered %v, awaited %v", round, registered, !w.Awake())
+		}
 	}
 }

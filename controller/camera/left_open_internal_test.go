@@ -15,7 +15,7 @@ import (
 // sent the command leaves nothing open; any other one without an answer does.
 func TestLeftOpenOfACommandNeverSent(t *testing.T) {
 	t.Parallel()
-	for _, err := range []error{&client.PeerUnreachableError{}, &client.ICDPeerAsleepError{}, &client.ICDPeerNotAwaitedError{}, client.ErrNotCommissioned} {
+	for _, err := range []error{&client.PeerUnreachableError{}, &client.ICDPeerAsleepError{}, &client.ICDPeerNotAwaitedError{}, client.ErrNotCommissioned, client.ErrClosed} {
 		if leftOpen(fmt.Errorf("offer: %w", err)) {
 			t.Errorf("%T leaves the command open, want it never sent", err)
 		}

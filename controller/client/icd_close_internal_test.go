@@ -9,9 +9,12 @@ import (
 	"log/slog"
 	"runtime"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/store"
@@ -177,5 +180,81 @@ func TestICDAnnouncementsOfTwoCommitsAreOrdered(t *testing.T) {
 	commit(&ICDRegistration{Key: make([]byte, 16)})
 	if a, b := <-told, <-told; a != "registered" || b != "unregistered" {
 		t.Fatalf("told %s, then %s", a, b)
+	}
+}
+
+// sleepingICDClient is a client with a registered LIT peer that sleeps.
+func sleepingICDClient(t *testing.T) (*ICDClient, *icd.PeerWakefulness, *clocktest.Fake) {
+	t.Helper()
+	fake := clocktest.New(time.Unix(1_000_000, 0))
+	table := icd.NewPeerTable(fake, slog.New(slog.DiscardHandler))
+	table.AddPeer(icd.Peer{PeerNodeID: 7, Key: make([]byte, 16)}, nil)
+	w := table.WakefulnessFor(7)
+	w.SetRequiresAwait(true)
+	c := icdTestClient(t, &MemoryStore{}, table)
+	c.fed = &PeerAddress{FabricIndex: 1, NodeID: 7}
+	c.n.icd = c
+	return c, w, fake
+}
+
+// TestUnregisterHoldThatRunsOutAfterTheClear: a caller whose hold runs out
+// once the run may change the registration waits for the run's end.
+func TestUnregisterHoldThatRunsOutAfterTheClear(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		c, _, fake := sleepingICDClient(t)
+		answered := make(chan struct{})
+		c.mu.Lock()
+		op, err := c.startLocked(icdUnregistering, nil, func(op *icdOperation) error {
+			select {
+			case <-answered:
+				return nil
+			case <-op.ctx.Done():
+				return op.ctx.Err()
+			}
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		op.callers, op.committed = 1, true
+		c.mu.Unlock()
+		out := make(chan error, 1)
+		go func() { out <- c.awaitUnregister(WithICDAwaitTimeout(t.Context(), time.Second), op) }()
+		synctest.Wait()
+		fake.Advance(time.Second)
+		synctest.Wait()
+		select {
+		case err := <-out:
+			t.Fatalf("the caller ended with its hold: %v", err)
+		default:
+		}
+		close(answered)
+		if err := <-out; err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+
+// TestAHoldThatPassesOnARemovedNodeSendsNothing: a node removed while a
+// request's hold passes is refused after the hold; one whose delete failed
+// takes requests again.
+func TestAHoldThatPassesOnARemovedNodeSendsNothing(t *testing.T) {
+	t.Parallel()
+	c, w, _ := sleepingICDClient(t)
+	w.NoteActive()
+	table := c.env.table
+	var was icdReception
+	// The removal runs between the hold's first look and its end.
+	c.env.table = func(f datatype.FabricIndex) *icd.PeerTable {
+		c.env.table = table
+		was = c.onDeleted()
+		return table(f)
+	}
+	if err := c.n.AwaitAwake(t.Context()); !errors.Is(err, ErrClosed) {
+		t.Errorf("the hold of a removed node: %v, want ErrClosed", err)
+	}
+	c.reopen(was)
+	if err := c.n.AwaitAwake(t.Context()); err != nil {
+		t.Errorf("after the delete failed: %v", err)
 	}
 }
