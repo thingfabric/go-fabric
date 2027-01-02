@@ -8,6 +8,7 @@
 package camera
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math"
@@ -283,34 +284,79 @@ func (s *Session) ProvideAnswer(ctx context.Context, sdp string) error {
 	return s.svc.io.command(ctx, s.t, req)
 }
 
-// ProvideICECandidates sends the host's candidates, in order, in as many
-// ProvideICECandidates as keep each within one Matter message over UDP;
-// every send is made, and the first failure is returned. The candidates
-// are held to the cluster's model first by [CheckProviderRequest] (at
-// least one candidate; ICECandidateStruct: a non-null sdpMid of at least
-// one character), as [Provider.ProvideICECandidates] holds them; a refusal
-// matches [ErrInvalidArgument] and sends nothing.
-// After the service's Close it is [ErrClosed].
+// ProvideICECandidates sends the host's candidates as
+// [Service.ProvideICECandidates] does, for this session: once it ended,
+// nothing is sent, also when the camera gave its id to another one.
 func (s *Session) ProvideICECandidates(ctx context.Context, candidates []wpdef.ICECandidateStruct) error {
-	if s.svc.isClosed() {
-		return ErrClosed
-	}
-	if err := CheckProviderRequest(s.Node.Version(), wpdef.ProvideIceCandidatesRequest{WebRtcSessionId: s.ID, IceCandidates: candidates}); err != nil {
+	return s.svc.provideICECandidates(ctx, s.Node, sessionKey{s.t, s.ID}, candidates, func() bool { return s.svc.m.sessions.ended(s.life) })
+}
+
+// ProvideICECandidates sends the host's candidates for the camera's session id,
+// in order, in as many ProvideICECandidates as keep each within one Matter
+// message over UDP. Every one of them is tried, and the first failure is
+// returned. Once the session ended, whoever ended it, no further one goes out,
+// which is the failure [ErrSessionEnded] unless an earlier one failed.
+//
+// The session may be a [Session] or one the host opened through a [Provider].
+// For an id that names neither at the call, every command is sent and the
+// camera's answer says what it knows of it, as matterjs-server sends them for
+// every session named by id
+// (packages/ws-controller/src/server/WebSocketControllerHandler.ts:2138-2141
+// at 9df552b). [Provider.ProvideICECandidates] is the command
+// itself, sent once as given.
+//
+// The candidates are held to the cluster's model first by
+// [CheckProviderRequest] (at least one candidate; ICECandidateStruct: a
+// non-null sdpMid of at least one character); a refusal matches
+// [ErrInvalidArgument] and sends nothing. After the service's Close it is
+// [ErrClosed].
+func (s *Service) ProvideICECandidates(ctx context.Context, node *client.Node, endpoint datatype.EndpointNumber, id uint16, candidates []wpdef.ICECandidateStruct) error {
+	t, err := targetOf(node, endpoint)
+	if err != nil {
 		return err
 	}
-	return provideCandidates(ctx, candidates, func(ctx context.Context, send []wpdef.ICECandidateStruct) error {
-		return s.svc.io.command(ctx, s.t, wpdef.ProvideIceCandidatesRequest{WebRtcSessionId: s.ID, IceCandidates: send})
+	k := sessionKey{t, id}
+	return s.provideICECandidates(ctx, node, k, candidates, s.endOf(k))
+}
+
+// endOf reports of the session the id names now whether it has ended. It is
+// about that session, not the id, which the camera may give to another one.
+// Nothing is known of an id that names none.
+func (s *Service) endOf(k sessionKey) (ended func() bool) {
+	if life := s.m.sessions.holder(k); life != nil {
+		return func() bool { return s.m.sessions.ended(life) }
+	}
+	if opening := s.ps.openingOf(k); opening != 0 {
+		return func() bool { return s.ps.openingOf(k) != opening }
+	}
+	return func() bool { return false }
+}
+
+// provideICECandidates is both forms of ProvideICECandidates.
+func (s *Service) provideICECandidates(ctx context.Context, node *client.Node, k sessionKey, candidates []wpdef.ICECandidateStruct, ended func() bool) error {
+	if s.isClosed() {
+		return ErrClosed
+	}
+	if err := CheckProviderRequest(node.Version(), wpdef.ProvideIceCandidatesRequest{WebRtcSessionId: k.id, IceCandidates: candidates}); err != nil {
+		return err
+	}
+	return provideCandidates(ctx, candidates, ended, func(ctx context.Context, send []wpdef.ICECandidateStruct) error {
+		return s.io.command(ctx, k.target, wpdef.ProvideIceCandidatesRequest{WebRtcSessionId: k.id, IceCandidates: send})
 	})
 }
 
 // provideCandidates sends the candidates in sends that fit the byte
 // budget, each with provide, and answers with the first failure, else
-// success. Mirrors matterjs-server
-// packages/ws-controller/src/server/startingSessionSignalling.ts:178-228
-// at 9df552b.
-func provideCandidates(ctx context.Context, candidates []wpdef.ICECandidateStruct, provide func(context.Context, []wpdef.ICECandidateStruct) error) error {
+// success. The end of the session, asked for ahead of each send, is the last
+// failure there can be. Mirrors matterjs-server
+// packages/ws-controller/src/server/WebSocketControllerHandler.ts:2126-2137
+// at 9df552b, and :2153-2159 for the end.
+func provideCandidates(ctx context.Context, candidates []wpdef.ICECandidateStruct, ended func() bool, provide func(context.Context, []wpdef.ICECandidateStruct) error) error {
 	var first error
 	for _, send := range iceCandidateSends(candidates) {
+		if ended() {
+			return cmp.Or(first, ErrSessionEnded)
+		}
 		if err := provide(ctx, send); err != nil && first == nil {
 			first = err
 		}

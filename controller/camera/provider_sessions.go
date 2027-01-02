@@ -179,6 +179,8 @@ type providerSessions struct {
 	// other way round, and held for no call out.
 	mu      sync.Mutex
 	records map[sessionKey]sessionRecord
+	// openings counts the sessions recorded, for sessionRecord.opening.
+	openings uint64
 	// closed, set under recordMu too: the Service's Close began; a new
 	// session answered from now on is ended, not registered. Every
 	// requestor upsert checks it under recordMu, so once close returned no
@@ -195,6 +197,9 @@ type sessionRecord struct {
 	// owner is the session of the registry the record and the requestor's
 	// entry are of, nil for one no registration names.
 	owner *lifecycle
+	// opening tells the session apart from every other one under its id, before
+	// or after it; 0 for none.
+	opening uint64
 	// listed: a CurrentSessions report has listed the session. Kept for
 	// the sessions the registry does not name (reconcileUntracked).
 	listed bool
@@ -218,6 +223,25 @@ func (p *providerSessions) change(k sessionKey, edit func(*sessionRecord)) {
 		return
 	}
 	p.records[k] = r
+}
+
+// open records, with edit, the session the id names now, and returns its
+// opening.
+func (p *providerSessions) open(k sessionKey, edit func(*sessionRecord)) (opening uint64) {
+	p.change(k, func(r *sessionRecord) {
+		p.openings++
+		r.opening, opening = p.openings, p.openings
+		edit(r)
+	})
+	return opening
+}
+
+// openingOf names the session the requestor holds under the id, 0 for none.
+func (p *providerSessions) openingOf(k sessionKey) uint64 {
+	if !p.tracks(k) {
+		return 0
+	}
+	return p.record(k).opening
 }
 
 // newProviderSessions is a session layer over the nodes and the requestor;
@@ -484,9 +508,7 @@ func (p *providerSessions) registerNewSession(ctx context.Context, t target, o o
 		return offerAnswer{}, []uint16{id}, stackError("the session node 0x%016X opened has no stream usage or neither video nor audio; an offer must name its streams", t.nodeID)
 	}
 	if a.upsertErr != nil {
-		if a.withdraw != nil {
-			a.withdraw()
-		}
+		a.forget() //nolint:contextcheck // the service's own work runs under its life and values, not this caller's ctx
 		return offerAnswer{}, []uint16{id}, a.upsertErr
 	}
 	return *answer, nil, nil
@@ -514,6 +536,7 @@ type arrivedSession struct {
 	session   wrdef.WebRTCSessionStruct
 	trackable bool
 	held      bool
+	opening   uint64 // sessionRecord.opening, 0 until the session is recorded
 	withdraw  func()
 	upsertErr error
 	// refused: the response arrived once the service's Close began, and
@@ -552,7 +575,7 @@ func (a *arrivedSession) learn(answer offerAnswer) {
 	// A new session under the id starts unlisted: a mark an older session
 	// under it left would let a report built before this offer remove it. A
 	// re-offer keeps the mark.
-	a.p.change(k, func(r *sessionRecord) { r.owner, r.listed = life, false })
+	a.opening = a.p.open(k, func(r *sessionRecord) { r.owner, r.listed = life, false })
 	if a.offer.sdp != nil {
 		a.withdraw = a.p.offerSent(k, *a.offer.sdp)
 	}
@@ -599,6 +622,11 @@ func (a *arrivedSession) forget() bool {
 	if a.withdraw != nil {
 		a.withdraw()
 	}
+	a.p.change(sessionKey{a.t, a.id}, func(r *sessionRecord) {
+		if a.opening != 0 && r.opening == a.opening {
+			r.owner, r.opening = nil, 0
+		}
+	})
 	return true
 }
 
@@ -640,6 +668,8 @@ func (p *providerSessions) reOffer(ctx context.Context, t target, o offer) (offe
 	if session, ok := p.trackableSession(t, o, *answer); ok && !p.tracks(k) {
 		if err := p.requestor.upsert(ctx, session); err != nil {
 			p.log.WarnContext(ctx, "camera.reoffer.untracked", slog.Int("webrtc_session_id", int(k.id)), slog.Any("err", err))
+		} else {
+			p.open(k, func(*sessionRecord) {})
 		}
 	}
 	if !p.tracks(k) {

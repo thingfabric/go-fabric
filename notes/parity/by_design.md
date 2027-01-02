@@ -7748,6 +7748,15 @@ maps `camera_*` onto this package (its #40). Reconciliation: when matter.js
 grows a camera controller behaviour, its allocation and SDP rules are
 compared with these, and the register row closes as caught up.
 
+ICE candidates for a session named by its id go out in matterjs-server whether
+or not the session has ended meanwhile; only for one named by its client's key
+it looks before every invoke
+(`packages/ws-controller/src/server/WebSocketControllerHandler.ts:2138-2141`, `:2153-2159` at `9df552b`).
+`Service.ProvideICECandidates` (`controller/camera/session.go`) looks in both
+cases where it held the session at the call, and answers `ErrSessionEnded`; an
+id it holds no session for gets every command, as there. Reason: the camera may
+give the id to another session, which the rest of the candidates would reach.
+
 Added bounds of this module's own. matterjs-server at `0bd06f2` is not
 among the sources exported at the review's pins, so what it does in their
 place was not read (not performable: not exported). A session's `Signals`

@@ -1,0 +1,255 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
+
+package camera
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"testing"
+
+	"thingfabric.dev/go-fabric/cluster/spec"
+	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/controller"
+	"thingfabric.dev/go-fabric/datatype"
+)
+
+// The module's part of the raw route in matterjs-server's
+// packages/ws-controller/test/WebSocketCredentialsApiTest.ts at 9df552b: the id
+// of the session an offer opens comes ahead of its events (:745, :769, :830,
+// :850), which connection gets which event being the host's (:794), and
+// candidates for a session (:1056, :1159, :1169).
+
+var psKey = sessionKey{target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}, 9}
+
+func (f *psFixture) rawProvider(t *testing.T) *Provider {
+	t.Helper()
+	return &Provider{s: f.svc, node: cmdErrNode(t), t: psKey.target}
+}
+
+// TestSessionOpenedComesBeforeTheFirstSignal: a camera that answers inside its
+// ProvideOffer handling, ahead of the response; the host has the session's id
+// before the signal (:745).
+func TestSessionOpenedComesBeforeTheFirstSignal(t *testing.T) {
+	t.Parallel()
+	held := make(chan struct{}, 1)
+	answers := make(chan error, 1)
+	d := newDevSiteWith(t, false, func(d *devSite) {
+		d.port.duringOffer = func(ctx context.Context, session wpdef.WebRTCSessionStruct) {
+			if err := d.provider().UpsertSession(context.WithoutCancel(ctx), session); err != nil {
+				answers <- err
+				return
+			}
+			go func() { answers <- d.provider().Answer(context.Background(), session.Id, psAnswer) }()
+			select {
+			case <-held:
+			case <-ctx.Done():
+			}
+		}
+	}, func(cfg *controller.Config) { cfg.Clock = heldClock{Clock: cfg.Clock, held: held} })
+	d.startService()
+	p, err := d.svc.Provider(d.n, d.ep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var opened []uint16
+	d.run(func(ctx context.Context) error {
+		resp, _, err := p.ProvideOffer(ctx, rawOffer(spec.NullOf[uint16](), psOffer, 1), OfferOptions{SessionOpened: func(_ context.Context, id uint16) {
+			if early := d.signals(); len(early) != 0 {
+				t.Errorf("%d signals ahead of the id", len(early))
+			}
+			opened = append(opened, id)
+		}})
+		if err != nil {
+			return err
+		}
+		if !slices.Equal(opened, []uint16{resp.WebRtcSessionId}) {
+			return fmt.Errorf("opened %v, want the response's %d", opened, resp.WebRtcSessionId)
+		}
+		return <-answers
+	})
+	d.eventually("the Answer at the observer", func() bool {
+		return slices.ContainsFunc(d.signals(), func(s controller.CameraSignal) bool {
+			return s.Kind == controller.CameraSignalAnswer && s.Session.Id == opened[0]
+		})
+	})
+}
+
+func TestSessionOpenedIsForTheSessionAnOfferOpened(t *testing.T) {
+	t.Run("either offer command tells its session's id, before the requestor takes it", func(t *testing.T) {
+		f := newPSFixture()
+		p := f.rawProvider(t)
+		var opened []uint16
+		opts := OfferOptions{SessionOpened: func(_ context.Context, id uint16) {
+			if len(f.sessions()) != 0 {
+				t.Error("the requestor has the session already")
+			}
+			opened = append(opened, id)
+		}}
+		if _, _, err := p.ProvideOffer(t.Context(), rawOffer(spec.NullOf[uint16](), psOffer, 1), opts); err != nil {
+			t.Fatal(err)
+		}
+		f.svc.ps.removeTracked(psKey)
+		if _, err := p.SolicitOffer(t.Context(), wpdef.SolicitOfferRequest{StreamUsage: 3, VideoStreams: &[]uint16{1}}, opts); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(opened, []uint16{9, 9}) {
+			t.Errorf("opened %v, want 9 from each", opened)
+		}
+	})
+	t.Run("a re-offer and a refused offer tell none", func(t *testing.T) { // :830, :769
+		f := newPSFixture()
+		p := f.rawProvider(t)
+		opts := OfferOptions{SessionOpened: func(_ context.Context, id uint16) { t.Errorf("opened %d", id) }}
+		if _, _, err := p.ProvideOffer(t.Context(), wpdef.ProvideOfferRequest{WebRtcSessionId: spec.ValueOf[uint16](9), Sdp: psOffer}, opts); err != nil {
+			t.Fatal(err)
+		}
+		f.respond = func(string) (any, error) { return nil, statusErr(contract.StatusResourceExhausted) }
+		if _, _, err := p.ProvideOffer(t.Context(), rawOffer(spec.NullOf[uint16](), psOffer, 1), opts); err == nil {
+			t.Error("the refused offer succeeded")
+		}
+	})
+	t.Run("the end of a lost session that had the id comes first", func(t *testing.T) { // :850
+		f := newPSFixture()
+		var order []string
+		f.svc.cfg.Observer.SessionEnded = func(_ context.Context, e SessionEnd) { order = append(order, "ended "+string(e.Cause)) }
+		f.openManaged(t)
+		if _, _, err := f.rawProvider(t).ProvideOffer(t.Context(), rawOffer(spec.NullOf[uint16](), psOffer, 1), OfferOptions{SessionOpened: func(context.Context, uint16) { order = append(order, "opened") }}); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(order, []string{"ended camera_restarted", "opened"}) {
+			t.Errorf("order %q", order)
+		}
+	})
+	t.Run("a panic of it leaves the offer as it is", func(t *testing.T) {
+		f := newPSFixture()
+		resp, _, err := f.rawProvider(t).ProvideOffer(t.Context(), rawOffer(spec.NullOf[uint16](), psOffer, 1), OfferOptions{SessionOpened: func(context.Context, uint16) { panic("host") }})
+		if err != nil || resp.WebRtcSessionId != 9 || len(f.sessions()) != 1 {
+			t.Errorf("session %d, %v; the requestor holds %d", resp.WebRtcSessionId, err, len(f.sessions()))
+		}
+	})
+}
+
+// openManaged opens session 9 as one of the registry and the requestor.
+func (f *psFixture) openManaged(t *testing.T) *lifecycle {
+	t.Helper()
+	r := f.svc.m.sessions
+	s := beginAt(r, psKey.nodeID, psKey.endpointID, "host", "")
+	if _, err := f.svc.ps.establish(t.Context(), psKey.target, offerOf(psOfferRequest(nil)), func(id uint16) *lifecycle {
+		r.established(s, id)
+		return s
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.track(s); got != trackAccepted {
+		t.Fatalf("track = %v", got)
+	}
+	r.finish(s)
+	return s
+}
+
+// threeSends are candidates that take three commands.
+func threeSends() []wpdef.ICECandidateStruct {
+	half := iceCandidatesByteBudget/2 + 1
+	return []wpdef.ICECandidateStruct{sigCandidateOfBytes(half, "a0"), sigCandidateOfBytes(half, "a1"), sigCandidateOfBytes(half, "a2")}
+}
+
+// candidateLink has the service's commands answered by answer, which gets the
+// number of the command, and returns the labels sent.
+func candidateLink(f *psFixture, answer func(n int) error) func() []string {
+	var sent []string
+	f.svc.io = &clientIO{link: &scriptedLink{send: func(_ context.Context, _ target, _ datatype.ClusterID, _ datatype.CommandID, fields spec.Encodable) (any, error) {
+		for _, c := range fields.(wpdef.ProvideIceCandidatesRequest).IceCandidates {
+			sent = append(sent, c.Candidate[:2])
+		}
+		return nil, answer(len(sent) - 1)
+	}}}
+	return func() []string { return sent }
+}
+
+// TestCandidatesStopWithTheirSession: both forms try every command and answer
+// the first failure (:1159), and stop once the session they were sent for has
+// ended (:1169), however it ended; an id the service holds no session for gets
+// every command.
+func TestCandidatesStopWithTheirSession(t *testing.T) {
+	busy := statusErr(contract.StatusBusy)
+	byID := func(t *testing.T, f *psFixture) error {
+		t.Helper()
+		return f.svc.provideICECandidates(t.Context(), cmdErrNode(t), psKey, threeSends(), f.svc.endOf(psKey))
+	}
+	managed := func(t *testing.T, f *psFixture) { t.Helper(); f.openManaged(t) }
+	raw := func(t *testing.T, f *psFixture) {
+		t.Helper()
+		if _, _, err := f.rawProvider(t).ProvideOffer(t.Context(), rawOffer(spec.NullOf[uint16](), psOffer, 1), OfferOptions{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	peerEnd := func(t *testing.T, f *psFixture) {
+		t.Helper()
+		s := f.sessions()[0]
+		f.svc.onSignal(t.Context(), controller.CameraSignal{Kind: controller.CameraSignalEnd, Session: s})
+	}
+	nothing := func(*testing.T, *psFixture) {}
+	for _, c := range []struct {
+		name  string
+		open  func(*testing.T, *psFixture)
+		after func(*testing.T, *psFixture) // during the first command
+		first error
+		want  error
+		sent  int
+	}{
+		{"a managed session that stays", managed, nothing, nil, nil, 3},
+		{"a refused first command", managed, nothing, busy, busy, 3},
+		{"a managed session the camera ends", managed, peerEnd, nil, ErrSessionEnded, 1},
+		{"a managed session whose id is given anew", managed, raw, nil, ErrSessionEnded, 1},
+		{"a raw session that stays", raw, nothing, nil, nil, 3},
+		{"a raw session the camera ends", raw, peerEnd, nil, ErrSessionEnded, 1},
+		{"a raw session whose id is given anew", raw, raw, nil, ErrSessionEnded, 1},
+		{"a refusal before the end", raw, peerEnd, busy, busy, 1},
+		{"an id of no session", nothing, nothing, busy, busy, 3},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newPSFixture()
+			c.open(t, f)
+			sent := candidateLink(f, func(n int) error {
+				if n > 0 {
+					return nil
+				}
+				c.after(t, f)
+				return c.first
+			})
+			if err := byID(t, f); !errors.Is(err, c.want) || (c.want == nil && err != nil) {
+				t.Errorf("err = %v, want %v", err, c.want)
+			}
+			if got := sent(); !slices.Equal(got, []string{"a0", "a1", "a2"}[:c.sent]) {
+				t.Errorf("sent %q, want the first %d", got, c.sent)
+			}
+		})
+	}
+	t.Run("a Session that ended sends nothing, also when its id names another", func(t *testing.T) {
+		f := newPSFixture()
+		s := &Session{Node: cmdErrNode(t), ID: 9, life: f.openManaged(t), svc: f.svc, t: psKey.target}
+		raw(t, f)
+		sent := candidateLink(f, func(int) error { return nil })
+		err := s.ProvideICECandidates(t.Context(), threeSends())
+		if _, status := deviceStatusOf(err); !errors.Is(err, ErrSessionEnded) || status {
+			t.Errorf("err = %v, want ErrSessionEnded and no status", err)
+		}
+		if got := sent(); len(got) != 0 {
+			t.Errorf("sent %q", got)
+		}
+	})
+	t.Run("a given-up offer leaves no record", func(t *testing.T) {
+		f := newPSFixture()
+		f.held = func(any) error { return errors.New("cut") }
+		if _, err := f.establish(t, psKey.endpointID, psOfferRequest(nil)); err == nil {
+			t.Fatal("the offer succeeded")
+		}
+		if n := len(f.svc.ps.records); n != 0 {
+			t.Errorf("%d records", n)
+		}
+	})
+}
