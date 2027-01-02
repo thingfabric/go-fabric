@@ -6,9 +6,9 @@ package backup
 import (
 	"context"
 	"crypto/rand"
-	"database/sql"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -25,63 +25,62 @@ import (
 func startText(id, former string) string { return strings.TrimSpace(id + " " + former) }
 
 // lookForPutBack takes the live store of it, where somebody put it there, off those the
-// daemon has taken over.
-func (b *beginning) lookForPutBack(ctx context.Context, it *item) (err error) {
-	switch {
-	case !it.Store:
-	case !b.taken(it.Name): // or a start that was cut short has done so
-		it.putBack = b.resumed[it.Name].Reason == PutBack.String()
-	default:
-		if it.putBack, err = b.isPutBack(ctx, it); it.putBack {
-			b.was = without(b.was, it.Name)
+// daemon has taken over. One that cannot be read is for its check, or for the role's open,
+// to judge.
+//
+// A copy beside a log is refused: SQLite would play the log into it, which may be that of
+// the store that was there, and the two are of different moments.
+func (b *beginning) lookForPutBack(ctx context.Context, it *item) error {
+	if there, err := holdsSomething(b.path(it.Name)); !it.Store || err != nil || !there {
+		return nil //nolint:nilerr // [beginning.liveState] tells of it
+	}
+	listed := b.taken(it.Name)
+	if listed && slices.Contains(b.mark.InFile, it.Name) {
+		path := b.held[it.Name].Path
+		mark, err := storeseam.StartMarkAlone(ctx, path)
+		if err == nil && mark != "" && !b.isOurs(it.Name, mark) && hasLog(path) {
+			// It stays on the marker, so that the next start finds the same.
+			it.unread, it.Reason = true, Refused
+			it.Err = fmt.Errorf("backup: %s is an older copy beside a log, which may be that of the store that was there: remove %s-wal and %s-journal, or put the copy in place with store.Restore", it.Name, it.Name, it.Name)
+			return nil
 		}
 	}
-	return err
+	mark, can, err := b.markOf(ctx, it.Name)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if err == nil && can {
+		if first, _, _ := strings.Cut(mark, " "); first == storeseam.MarkRestored {
+			it.restored = mark
+		}
+		it.putBack = listed && !b.isOurs(it.Name, mark)
+	}
+	if it.putBack {
+		b.was = without(b.was, it.Name)
+	} else if !listed { // a start that was cut short may have taken it off
+		it.putBack = b.resumed[it.Name].Reason == PutBack.String()
+	}
+	return nil
 }
 
-// isPutBack reports whether the live store of it, which the marker lists, is another one
-// than the last start left: an older copy somebody put there. One that cannot be read is
-// for its check, or for the role's open, to judge.
-//
-// A copy beside the log of the store that was there is refused: SQLite would play the log
-// into it, and the two are of different moments.
-func (b *beginning) isPutBack(ctx context.Context, it *item) (bool, error) {
-	if there, err := holdsSomething(b.path(it.Name)); err != nil || !there {
-		return false, nil //nolint:nilerr // [beginning.liveState] tells of it
+// markOf is [storeseam.StartMark] of the live store name.
+func (b *beginning) markOf(ctx context.Context, name string) (mark string, can bool, err error) {
+	db, err := b.held[name].Open()
+	if err != nil {
+		return "", false, err
 	}
-	// The start that gave the store its name closed it, which brought the name into the
-	// file itself. So the file alone never has an older one, whatever log a kill left.
-	alone, err := storeseam.StartMarkAlone(ctx, b.held[it.Name].Path)
-	other := err == nil && alone != "" && !b.isOurs(it.Name, alone)
-	var mark string
-	can := false
-	read := func(db *sql.DB) (err error) {
-		mark, can, err = storeseam.StartMark(ctx, db)
-		return err
+	defer func() { err = errors.Join(err, db.Close()) }()
+	return storeseam.StartMark(ctx, db)
+}
+
+// hasLog reports whether a log or a journal with content lies beside the database at path.
+func hasLog(path string) bool {
+	for _, suffix := range []string{"-wal", "-journal"} {
+		if info, err := os.Stat(path + suffix); err == nil && info.Size() > 0 {
+			return true
+		}
 	}
-	if other {
-		err = storeseam.Look(ctx, b.held[it.Name].Path, read)
-	} else if db, openErr := b.held[it.Name].Open(); openErr != nil {
-		err = openErr
-	} else {
-		err = errors.Join(read(db), db.Close())
-	}
-	switch {
-	case ctx.Err() != nil:
-		return false, ctx.Err()
-	case err != nil || !can:
-		return other, nil //nolint:nilerr // as above
-	case !b.isOurs(it.Name, mark):
-		return true, nil
-	case other:
-		// It stays on the marker, so that the next start finds the same.
-		it.unread, it.Reason, it.Err = true, Refused, fmt.Errorf("backup: %s is an older copy beside the log of the store that was there: remove %s-wal and %s-journal, or put the copy in place with store.Restore", it.Name, it.Name, it.Name)
-		return false, nil
-	}
-	if first, _, _ := strings.Cut(mark, " "); first == storeseam.MarkRestored {
-		it.restored = mark
-	}
-	return false, nil
+	return false
 }
 
 // isOurs reports whether mark is that of the store name as the last start left it, or as
@@ -101,7 +100,7 @@ func (b *beginning) isOurs(name, mark string) bool {
 // drawStarts draws the names of this start. One that goes on with the decision of a start
 // that was cut short keeps that one's, so that what is on the disk already holds.
 func (b *beginning) drawStarts(items []*item) {
-	b.started = map[string]string{}
+	b.started, b.inLog = map[string]string{}, map[string]bool{}
 	for _, it := range items {
 		if !it.Store || it.Source == None {
 			continue
@@ -130,6 +129,12 @@ func (b *beginning) markStarts(ctx context.Context, items []*item) error {
 		// Without a marker each store was raised, which alone says that it is the one.
 		if b.marked && (!can || err != nil) {
 			delete(b.started, it.Name)
+		}
+		// Another program that has the database open, a shell for one, can keep the name in
+		// the log. Then the file alone says nothing to the next start.
+		alone, aloneErr := storeseam.StartMarkAlone(ctx, b.held[it.Name].Path)
+		if id, _, _ := strings.Cut(alone, " "); err != nil || aloneErr != nil || id == "" || id != b.started[it.Name] {
+			b.inLog[it.Name] = true
 		}
 	}
 	return nil

@@ -244,6 +244,8 @@ type beginning struct {
 	resumed map[string]change
 	// started are the names this start draws for the stores, see started.go.
 	started map[string]string
+	// inLog are those whose file does not carry it without the log.
+	inLog map[string]bool
 	// modeErr is why the snapshot is not its owner's alone.
 	modeErr error
 }

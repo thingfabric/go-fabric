@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 14635,
+  "entry_points": 14637,
   "initializers": 473,
   "entry_packages": [
     ".",
@@ -381,9 +381,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 31949,
-    "reachable": 23884,
-    "whitelisted": 8050,
+    "total_exported": 31952,
+    "reachable": 23885,
+    "whitelisted": 8052,
     "unreachable": 15
   },
   "by_package": [
@@ -52725,7 +52725,7 @@
       "identifier": "TestACopyIsNoStoreTheDaemonMade",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/putback_internal_test.go",
-      "line": 215
+      "line": 241
     },
     {
       "package": "store/backup",
@@ -52746,14 +52746,14 @@
       "identifier": "TestACopyPutBackByHandIsRaised",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/putback_internal_test.go",
-      "line": 25
+      "line": 27
     },
     {
       "package": "store/backup",
       "identifier": "TestACopyPutBackIsChecked",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/putback_internal_test.go",
-      "line": 114
+      "line": 140
     },
     {
       "package": "store/backup",
@@ -52827,6 +52827,13 @@
     },
     {
       "package": "store/backup",
+      "identifier": "TestAMarkerThatCannotBeWritten",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/putback_internal_test.go",
+      "line": 316
+    },
+    {
+      "package": "store/backup",
       "identifier": "TestAMigrationWithoutRoomForTheCopy",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/migration_internal_test.go",
@@ -52893,7 +52900,7 @@
       "identifier": "TestAStartCutWhileItNamesTheStores",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/putback_internal_test.go",
-      "line": 147
+      "line": 173
     },
     {
       "package": "store/backup",
@@ -52992,6 +52999,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/process_internal_test.go",
       "line": 251
+    },
+    {
+      "package": "store/backup",
+      "identifier": "TestAnOldCopyBesideALogIsRefused",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/putback_internal_test.go",
+      "line": 257
     },
     {
       "package": "store/backup",

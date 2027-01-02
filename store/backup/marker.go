@@ -44,6 +44,9 @@ type mark struct {
 	// Started are the names the last start drew for the stores of Taken, which carry them
 	// too; none for a store the daemon made since, until the next start.
 	Started map[string]string `json:"started,omitempty"`
+	// InFile are the stores whose file carries the name without its log: what lies there
+	// with another one, whatever the log says, is a copy.
+	InFile []string `json:"inFile,omitempty"`
 	// Restored are the marks by which the starts took a store for one that [store.Restore]
 	// put in place. Each holds once: a file that says so again is a copy of that one.
 	Restored map[string][]string `json:"restored,omitempty"`
@@ -79,7 +82,7 @@ type untold struct {
 
 func (m mark) clone() mark {
 	m.Taken, m.Files = slices.Clone(m.Taken), slices.Clone(m.Files)
-	m.Owed, m.Forgetting = slices.Clone(m.Owed), slices.Clone(m.Forgetting)
+	m.Owed, m.Forgetting, m.InFile = slices.Clone(m.Owed), slices.Clone(m.Forgetting), slices.Clone(m.InFile)
 	m.Changing, m.Untold, m.Started = maps.Clone(m.Changing), maps.Clone(m.Untold), maps.Clone(m.Started)
 	m.Restored = maps.Clone(m.Restored) // its lists are never changed in place
 	return m
@@ -118,6 +121,7 @@ func (m *mark) owe(name string) {
 	m.Taken, m.Owed = without(m.Taken, name), with(m.Owed, name)
 	delete(m.Untold, name)
 	delete(m.Started, name)
+	m.InFile = without(m.InFile, name)
 }
 
 // drop takes name off for good.
@@ -127,6 +131,7 @@ func (m *mark) drop(name string) {
 	delete(m.Untold, name)
 	delete(m.Started, name)
 	delete(m.Restored, name)
+	m.InFile = without(m.InFile, name)
 }
 
 // told takes off what the host has heard once the store name opened: of that store, and of
@@ -155,7 +160,7 @@ func without(names []string, name string) []string {
 func (m mark) equal(o mark) bool {
 	norm := func(m mark) mark {
 		m = m.clone()
-		for _, list := range []*[]string{&m.Taken, &m.Files, &m.Owed, &m.Forgetting} {
+		for _, list := range []*[]string{&m.Taken, &m.Files, &m.Owed, &m.Forgetting, &m.InFile} {
 			if len(*list) == 0 {
 				*list = nil
 			}
@@ -193,6 +198,7 @@ func readMark(path string) (m mark, there bool, err error) {
 	slices.Sort(m.Taken)
 	slices.Sort(m.Files)
 	slices.Sort(m.Owed)
+	slices.Sort(m.InFile)
 	return m, true, nil
 }
 
@@ -262,6 +268,11 @@ func (b *beginning) settle(m mark, items []*item) mark {
 			m.take(it.Name)
 			if id := b.started[it.Name]; id != "" || !b.marked {
 				m.start(it.Name, id)
+			}
+			if b.inLog[it.Name] {
+				m.InFile = without(m.InFile, it.Name)
+			} else if b.started[it.Name] != "" {
+				m.InFile = with(m.InFile, it.Name)
 			}
 			if b.started[it.Name] != "" && it.restored != "" { // the store has another mark now
 				if m.Restored == nil {

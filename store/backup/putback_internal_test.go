@@ -4,6 +4,7 @@
 package backup
 
 import (
+	"database/sql"
 	"errors"
 	"os"
 	"path/filepath"
@@ -257,7 +258,7 @@ func TestACopyIsNoStoreTheDaemonMade(t *testing.T) {
 func TestAnOldCopyBesideALogIsRefused(t *testing.T) {
 	t.Parallel()
 	// killed is a directory whose daemon was killed, with a file of the run before.
-	killed := func(t *testing.T) (dir, live, old, log string, seen uint64) {
+	killed := func(t *testing.T, settings bool) (dir, live, old, log string, seen uint64) {
 		t.Helper()
 		dir = t.TempDir()
 		live = filepath.Join(dir, node)
@@ -267,8 +268,17 @@ func TestAnOldCopyBesideALogIsRefused(t *testing.T) {
 		mustBegin(t, dir, one)
 		seen = goOn(t, live)
 		db := openStore(t, live)
-		if err := store.New(db).SetSetting(t.Context(), valueKey, "after"); err != nil {
+		if _, err := db.ExecContext(t.Context(), `PRAGMA wal_checkpoint(TRUNCATE)`); err != nil {
 			t.Fatal(err)
+		}
+		st := store.New(db)
+		if err := st.SetMetadataCounter(t.Context(), store.MetadataKeyEventNumber, seen+1); err != nil {
+			t.Fatal(err)
+		}
+		if settings {
+			if err := st.SetSetting(t.Context(), valueKey, "after"); err != nil {
+				t.Fatal(err)
+			}
 		}
 		log = read(t, live+"-wal")
 		file := read(t, live)
@@ -278,37 +288,39 @@ func TestAnOldCopyBesideALogIsRefused(t *testing.T) {
 		putInPlace(t, dir, node, old)
 		write(t, live, file)
 		write(t, live+"-wal", log)
-		return dir, live, old, log, seen
+		return dir, live, old, log, seen + 1
 	}
 	t.Run("the killed store", func(t *testing.T) {
 		t.Parallel()
-		dir, live, _, _, seen := killed(t)
+		dir, live, _, _, seen := killed(t, true)
 		_, got := mustBegin(t, dir, one)
 		if c := readStore(t, live); got[0].Reason != Running || c != (content{"after", seen}) {
 			t.Errorf("%+v (%v) with %+v, want the store as it was", got[0], got[0].Reason, c)
 		}
 	})
-	t.Run("an older copy", func(t *testing.T) {
-		t.Parallel()
-		dir, live, old, log, _ := killed(t)
-		write(t, live, read(t, old))
-		for range 2 {
-			_, got := mustBegin(t, dir, one)
-			if got[0].Reason != Refused || !strings.Contains(got[0].Err.Error(), node+"-wal") {
-				t.Errorf("%+v (%v), want it refused for the log", got[0], got[0].Reason)
+	for name, settings := range map[string]bool{"an older copy": true, "an older copy, and a log without the name": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir, live, old, log, _ := killed(t, settings)
+			write(t, live, read(t, old))
+			for range 2 {
+				_, got := mustBegin(t, dir, one)
+				if got[0].Reason != Refused || !strings.Contains(got[0].Err.Error(), node+"-wal") {
+					t.Errorf("%+v (%v), want it refused for the log", got[0], got[0].Reason)
+				}
+				if read(t, live) != read(t, old) || read(t, live+"-wal") != log {
+					t.Fatal("the refused files changed")
+				}
 			}
-			if read(t, live) != read(t, old) || read(t, live+"-wal") != log {
-				t.Fatal("the refused files changed")
+			if err := os.Remove(live + "-wal"); err != nil {
+				t.Fatal(err)
 			}
-		}
-		if err := os.Remove(live + "-wal"); err != nil {
-			t.Fatal(err)
-		}
-		had := readStore(t, old).event
-		if _, got := mustBegin(t, dir, one); got[0].Reason != PutBack || readStore(t, live).event != had+raised {
-			t.Errorf("without the log: %+v (%v), event number %d", got[0], got[0].Reason, readStore(t, live).event)
-		}
-	})
+			had := readStore(t, old).event
+			if _, got := mustBegin(t, dir, one); got[0].Reason != PutBack || readStore(t, live).event != had+raised {
+				t.Errorf("without the log: %+v (%v), event number %d", got[0], got[0].Reason, readStore(t, live).event)
+			}
+		})
+	}
 }
 
 // A marker that cannot be written, however often the process starts, leaves a store the
@@ -336,5 +348,62 @@ func TestAMarkerThatCannotBeWritten(t *testing.T) {
 	}
 	if _, got := mustBegin(t, dir, one); got[0].Reason != Running || readStore(t, filepath.Join(dir, node)).event != want {
 		t.Errorf("%+v (%v), want the store of the last run", got[0], got[0].Reason)
+	}
+}
+
+// Another program that has the database open keeps the names in the log. The store is known
+// all the same, and a copy by what is read with the log.
+func TestAStoreAnotherProgramHasOpen(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	live := filepath.Join(dir, node)
+	writeStore(t, live, newer)
+	other, err := sql.Open("sqlite", live)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = other.Close() }()
+	var n int
+	if err := other.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM matter_settings`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	mustBegin(t, dir, one)
+	want := readStore(t, live).event
+	for i := range 4 {
+		if i == 3 {
+			if err := other.Close(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, got := mustBegin(t, dir, one); got[0].Reason != Running || readStore(t, live).event != want {
+			t.Errorf("start %d: %+v (%v), want the store of the last run", i, got[0], got[0].Reason)
+		}
+	}
+}
+
+// What store.Restore put into a directory is taken for restored once, also where the
+// marker did not list the store.
+func TestARestoredFileIsTakenForOneOnce(t *testing.T) {
+	t.Parallel()
+	from, dir := filepath.Join(t.TempDir(), "s.db"), t.TempDir()
+	live := filepath.Join(dir, node)
+	writeStore(t, live, newer)
+	d, _ := mustBegin(t, dir, one)
+	if err := d.Closed(node)(t.Context(), from); err != nil {
+		t.Fatal(err)
+	}
+	dir = t.TempDir()
+	live = filepath.Join(dir, node)
+	if err := store.Restore(t.Context(), from, live); err != nil {
+		t.Fatal(err)
+	}
+	old := copyOf(t, live)
+	for range 3 {
+		mustBegin(t, dir, one)
+		goOn(t, live)
+	}
+	putInPlace(t, dir, node, old)
+	if _, got := mustBegin(t, dir, one); got[0].Reason != PutBack {
+		t.Errorf("%+v (%v), want it raised", got[0], got[0].Reason)
 	}
 }

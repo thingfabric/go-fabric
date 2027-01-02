@@ -1014,7 +1014,8 @@ name is not looked at.
   raises its numbers once, and says `PutBack`. A file `store.Snapshot` wrote says itself
   that it is a copy, whichever run it is of. A copy beside the `-wal` or `-journal` that
   the former store left after a kill is `Refused` until that file is removed, and nothing is
-  changed: SQLite would mix the two. Two things stay unseen. One is a plain copy of
+  changed: SQLite would mix the two. To put back a copy that has a log of its own, open it
+  elsewhere first with SQLite, which ends the log, and take the one file. Two things stay unseen. One is a plain copy of
   the file (`cp`) made while the daemon ran and put back before the next start: it has the
   name of that run, and the numbers of its moment. The other is the time in which the name
   could not be written, on a full disk for instance, until a start can. `store.Restore` is
