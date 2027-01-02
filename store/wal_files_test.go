@@ -303,6 +303,30 @@ func TestAStoreOpensWhereNoFileCanBeMade(t *testing.T) {
 	}
 }
 
+// The log of a store behind a symbolic link lies beside the link's target, and a close
+// brings it into the file there.
+func TestACloseLeavesTheWholeStoreBehindALink(t *testing.T) {
+	t.Parallel()
+	target, link := filepath.Join(t.TempDir(), "real.db"), filepath.Join(t.TempDir(), "matter.db")
+	if err := os.Symlink(target, link); err != nil {
+		t.Skipf("no symbolic link on this file system: %v", err)
+	}
+	db, err := store.OpenSQLite(link, walMode)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Apply(t.Context(), db, nil); err != nil {
+		t.Fatal(err)
+	}
+	cutShort(t, db)
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if n := sizeOf(t, target+"-wal"); n != 0 {
+		t.Errorf("%d bytes are left in the log", n)
+	}
+}
+
 // While writes go on and some are cut short, no file of the store vanishes or shrinks:
 // an archiver that lists the directory and then reads each file finds every one with at
 // least the bytes it was listed with. The index -shm keeps its name alone: SQLite makes

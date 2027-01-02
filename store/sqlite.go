@@ -120,7 +120,12 @@ func openSQLite(path string, work func(delta int64), pragmas ...string) (*sql.DB
 	if err != nil {
 		return nil, fmt.Errorf("store: open sqlite %q: %w", path, err)
 	}
-	c := &lockedConnector{Connector: conn, path: path, work: work}
+	// SQLite keeps the log beside the file a symbolic link leads to.
+	file, err := lockKey(path)
+	if err != nil {
+		return nil, err
+	}
+	c := &lockedConnector{Connector: conn, path: file, work: work}
 	if rest := slices.DeleteFunc(slices.Clone(pragmas), asksForWAL); len(rest) < len(pragmas) {
 		if c.unconverted, err = sqliteConnector(path, rest); err != nil {
 			return nil, fmt.Errorf("store: open sqlite %q: %w", path, err)
@@ -267,8 +272,9 @@ func noRoom(err error) bool {
 // empties the log, so the file alone is the whole store once its handle is
 // closed. SQLite does the first when the last connection closes, but not for one
 // whose statement a context cut short: interrupted, it does not checkpoint. So a
-// connection of settle's own closes last. It waits for nobody: with another
-// handle on the file its close leaves the log alone. What fails here fails no
+// connection of settle's own closes last. Beside another handle on the file its
+// close leaves the log alone; only one in the exclusive locking mode makes it wait,
+// for the busy timeout at most. What fails here fails no
 // close, as the next open reads the log.
 func (c *lockedConnector) settle() {
 	if log, err := os.Stat(c.path + "-wal"); err != nil || log.Size() == 0 {
