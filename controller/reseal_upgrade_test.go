@@ -116,11 +116,11 @@ func TestResealOfAReleasedDatabase(t *testing.T) {
 func TestResealOfAReleasedClearDatabase(t *testing.T) {
 	t.Parallel()
 	for _, fx := range upgradeFixtures(t, false) {
+		if fx.name == afterOlderRelease {
+			continue // its nodes are TestUpgradeAfterAnOlderRelease's
+		}
 		t.Run(fx.name, func(t *testing.T) {
 			t.Parallel()
-			if fx.name == afterOlderRelease {
-				t.Skip("its nodes are TestUpgradeAfterAnOlderRelease's")
-			}
 			path := fx.copyUpgradeFixture(t)
 			if err := resealFile(t, path, resealSealer(t, 8), resealSealer(t, 9)); !errors.Is(err, controller.ErrUnseal) {
 				t.Fatalf("Reseal of a database in clear = %v, want ErrUnseal", err)
