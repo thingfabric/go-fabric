@@ -627,7 +627,7 @@
     {
       "file": "cluster/lock/fabric_state.go",
       "tree": "connectedhomeip",
-      "line": 101,
+      "line": 104,
       "citation": "CodegenIntegration.cpp:2206-2210",
       "resolved": "src/app/clusters/door-lock-server/CodegenIntegration.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -759,7 +759,7 @@
     {
       "file": "cluster/tls/certificates.go",
       "tree": "connectedhomeip",
-      "line": 736,
+      "line": 743,
       "citation": "TLSCertificateManagementCluster.cpp:450-457",
       "resolved": "src/app/clusters/tls-certificate-management-server/TLSCertificateManagementCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",

@@ -78,7 +78,7 @@
   },
   {
     "file": "bridge/bridge_assembly.go",
-    "line": 316,
+    "line": 317,
     "citation": "packages/node/src/node/integration/ProtocolService.ts:290-296",
     "resolved": "packages/node/src/node/integration/ProtocolService.ts",
     "at": "2fc8945be",
@@ -562,7 +562,7 @@
   },
   {
     "file": "cluster/cover/windowcovering_server.go",
-    "line": 942,
+    "line": 951,
     "citation": "window-covering-cluster.element.ts:128-131",
     "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
     "at": "2fc8945be",
@@ -881,7 +881,7 @@
   },
   {
     "file": "endpoint/dispatcher.go",
-    "line": 1448,
+    "line": 1466,
     "citation": "packages/protocol/src/interaction/InteractionMessenger.ts:439-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "2fc8945be",
