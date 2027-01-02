@@ -104,6 +104,50 @@ func TestACopyBeforeAMigration(t *testing.T) {
 	}
 }
 
+// A store the former release went on with after a first attempt gets a copy of what it
+// holds now; one a migration was cut short on keeps the copy of before beside it.
+func TestACopyIsOfTheStateBeforeTheMigration(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	file := filepath.Join(dir, node)
+	unpack(t, "node/testdata/upgrade/v0.24.0-clear.db.gz", file)
+	run := func(stmt string) {
+		t.Helper()
+		db := openStore(t, file)
+		defer func() { _ = db.Close() }()
+		if _, err := db.Exec(stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	has := func(copied, value string) bool {
+		t.Helper()
+		db := openStore(t, filepath.Join(dir, copied))
+		defer func() { _ = db.Close() }()
+		var n int
+		if err := db.QueryRow(`SELECT COUNT(*) FROM matter_settings WHERE key = 'host.value' AND value = ?`, value).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n == 1
+	}
+	mustBegin(t, dir, one)
+	run(`INSERT INTO matter_settings (key, value) VALUES ('host.value', 'paired since')`)
+	_, got := mustBegin(t, dir, one)
+	first := got[0].Copy
+	if got[0].CopyErr != nil || !has(first, "paired since") {
+		t.Fatalf("the copy of the second attempt %q lacks what was written since (%v)", first, got[0].CopyErr)
+	}
+	run(`CREATE TABLE half_way (x)`)
+	run(`UPDATE matter_settings SET value = 'later' WHERE key = 'host.value'`)
+	_, got = mustBegin(t, dir, one)
+	if got[0].Copy == first || !has(got[0].Copy, "later") || !has(first, "paired since") {
+		t.Errorf("a migration was cut short: the copies are %q and %q", first, got[0].Copy)
+	}
+	second := got[0].Copy
+	if _, got = mustBegin(t, dir, one); got[0].Copy != second {
+		t.Errorf("a start that changed nothing made the copy %q", got[0].Copy)
+	}
+}
+
 // The registry of a controller has a schema of its own, which the name says too.
 func TestACopyNamesBothSchemas(t *testing.T) {
 	t.Parallel()

@@ -11692,7 +11692,8 @@ matter.js copies a running store only into an opened driver: the optional `Clone
 
 `store/backup` decides at a start which file each store of a directory begins from, by a
 marker the archive leaves out and a manifest of the snapshots beside the live stores; it sets
-aside what a restore replaces and copies a store before its schema is migrated (ADR 0040).
+aside what a restore replaces, raises the numbers of a live store it takes without the marker
+as a restore does, and copies a store before its schema is migrated (ADR 0040).
 matter.js at `2fc8945be` has no such step for its SQLite storage. Its WAL storage driver keeps
 the snapshot it replaces under a second name when it saves
 (`packages/general/src/storage/wal/WalSnapshotStore.ts:53-64`) and reads that one when the
@@ -11704,7 +11705,8 @@ connectedhomeip's storage delegate has get, set, delete and exists alone
 (`src/lib/core/CHIPPersistentStorageDelegate.h:28-113` at `043d5633`). The reason is this
 module's own: hosts run where the whole directory is archived by a tool that knows files, and a
 torn copy of a store, or numbers that go back, would cost the pairings. Pinned by
-`store/backup:TestBeginDecides`, `TestAStartCutAtEachStep` and `TestACopyBeforeAMigration` and by
+`store/backup:TestBeginDecides`, `TestAStartCutAtEachStep`,
+`TestAnArchiveAtRestDoesNotBringNumbersBack` and `TestACopyBeforeAMigration` and by
 `fabrictest:TestAnArchiveStarts`. At a pin lift: re-read whether matter.js gains a copy of a
 store a host names, or a step at the start that chooses between two.
 

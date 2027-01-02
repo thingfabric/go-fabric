@@ -150,6 +150,11 @@ func TestBeginDecides(t *testing.T) {
 			unmark(t, dir)
 			tear(t, live(dir))
 		}, reason: Refused, keeps: true},
+		"at rest, torn": {lay: func(t *testing.T, dir string) {
+			t.Helper()
+			writeStore(t, live(dir), newer)
+			zeroLastPage(t, live(dir))
+		}, reason: Refused, keeps: true},
 		"at rest": {lay: func(t *testing.T, dir string) { t.Helper(); writeStore(t, live(dir), newer) }, source: Live, reason: AtRest, want: newer},
 		"new":     {lay: func(*testing.T, string) {}, reason: New},
 
@@ -192,6 +197,11 @@ func TestBeginDecides(t *testing.T) {
 			dir := t.TempDir()
 			tc.lay(t, dir)
 			before := tree(t, dir)
+			marked := isThere(t, filepath.Join(dir, Marker))
+			var had content
+			if tc.source == Live {
+				had = readStore(t, live(dir))
+			}
 			d, decisions := mustBegin(t, dir, one)
 			if len(decisions) == 0 {
 				t.Fatalf("decisions: %+v", decisions)
@@ -201,11 +211,17 @@ func TestBeginDecides(t *testing.T) {
 				t.Fatalf("decision %+v (%v, %v), want %v, %v", got, got.Source, got.Reason, tc.source, tc.reason)
 			}
 			if tc.reason == Refused {
+				if err := d.Opened(node); !errors.Is(err, ErrRefused) {
+					t.Errorf("Opened = %v, want ErrRefused", err)
+				}
 				after := tree(t, dir)
 				delete(after, Marker)
 				delete(after, "other.db") // the snapshot has it, and it starts
 				delete(before, Marker)
 				sameTree(t, "a refused store", after, before)
+				if _, again := mustBegin(t, dir, one); again[0].Reason != Refused {
+					t.Errorf("the next start: %v, want it refused again", again[0].Reason)
+				}
 				return
 			}
 			if tc.want == (content{}) {
@@ -215,7 +231,11 @@ func TestBeginDecides(t *testing.T) {
 			if c.value != tc.want.value {
 				t.Errorf("the store holds %q, want %q", c.value, tc.want.value)
 			}
-			if tc.source == Live && c != tc.want || tc.aside && !strings.Contains(name, "torn") && !strings.Contains(name, "damaged") && c.event <= newer.event {
+			// Without the marker the live store may be an older one.
+			if tc.source == Live && !marked {
+				had.event += raised
+			}
+			if tc.source == Live && c != had || tc.aside && !strings.Contains(name, "torn") && !strings.Contains(name, "damaged") && c.event <= newer.event {
 				t.Errorf("the event number is %d, want it above %d", c.event, tc.want.event)
 			}
 			if aside := isThere(t, filepath.Join(dir, SetAside, node, node)); aside != tc.aside {
@@ -399,6 +419,21 @@ func TestAStartCutAtEachStep(t *testing.T) {
 			snapshotBeside(t, dir)
 			return archive(t, dir)
 		},
+		"at rest": func(t *testing.T) string {
+			t.Helper()
+			dir := t.TempDir()
+			writeStore(t, filepath.Join(dir, node), older)
+			return dir
+		},
+		"no live store": func(t *testing.T) string {
+			t.Helper()
+			dir := t.TempDir()
+			snapshotBeside(t, dir)
+			for _, f := range []string{node, node + "-wal", node + "-shm"} {
+				_ = os.Remove(filepath.Join(dir, f))
+			}
+			return archive(t, dir)
+		},
 		"damaged in place": func(t *testing.T) string {
 			t.Helper()
 			dir := t.TempDir()
@@ -410,10 +445,12 @@ func TestAStartCutAtEachStep(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			var all []string
-			if _, _, err := begin(t.Context(), lay(t), one, func(step string) bool { all = append(all, step); return false }); err != nil {
+			uncut := lay(t)
+			if _, _, err := begin(t.Context(), uncut, one, func(step string) bool { all = append(all, step); return false }); err != nil {
 				t.Fatal(err)
 			}
-			if len(all) < 6 {
+			want := readStore(t, filepath.Join(uncut, node))
+			if len(all) < 6 && name != "at rest" {
 				t.Fatalf("the steps are %v: the test does not see those of store.Restore", all)
 			}
 			for i, step := range all {
@@ -433,11 +470,18 @@ func TestAStartCutAtEachStep(t *testing.T) {
 					if c.value != older.value || c.event <= older.event {
 						t.Errorf("the store is %+v, want that of the snapshot %+v with a higher number", c, older)
 					}
+					if c.event != want.event {
+						t.Errorf("the event number is %d, and %d after a start that was not cut", c.event, want.event)
+					}
 					if name == "restored" && c.event <= newer.event {
 						t.Errorf("the event number is %d, below the %d of the store it replaced", c.event, newer.event)
 					}
 					aside := filepath.Join(dir, SetAside, node, node)
-					if name == "restored" {
+					if name == "at rest" || name == "no live store" {
+						if isThere(t, filepath.Join(dir, SetAside)) {
+							t.Error("something is set aside that was never replaced")
+						}
+					} else if name == "restored" {
 						if got := readStore(t, aside); got != newer {
 							t.Errorf("set aside is %+v, want the store from before the restore %+v", got, newer)
 						}

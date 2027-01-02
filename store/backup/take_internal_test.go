@@ -65,8 +65,9 @@ func TestTakeWhileServing(t *testing.T) {
 	}
 }
 
-// A Take that fails leaves the snapshot of the backup before, and no part of its own.
-func TestATakeThatFailsChangesNothing(t *testing.T) {
+// A Take that fails leaves no snapshot, its own or that of an earlier backup, which an
+// archive made all the same would bring back; and nothing else changes.
+func TestATakeThatFailsLeavesNoSnapshot(t *testing.T) {
 	t.Parallel()
 	refused := errors.New("refused")
 	bad := func([]byte) error { return refused }
@@ -100,6 +101,13 @@ func TestATakeThatFailsChangesNothing(t *testing.T) {
 			before := tree(t, dir)
 			if err := d.Take(t.Context(), tc.stores(d)); !errors.Is(err, tc.is) {
 				t.Errorf("Take = %v, want %v", err, tc.is)
+			}
+			if name != "a name" { // which is refused before anything else
+				for f := range before {
+					if filepath.Dir(f) == Dir {
+						delete(before, f)
+					}
+				}
 			}
 			sameTree(t, "a failed take", tree(t, dir), before)
 		})
@@ -323,8 +331,8 @@ func TestAKilledStoreIsWholeInACopy(t *testing.T) {
 		t.Errorf("the archive starts as %v, want %v", got[0].Reason, AtRest)
 	}
 	got := readStore(t, filepath.Join(dir, node))
-	if n, _ := strconv.Atoi(got.value); n < last || got.event != 7 {
-		t.Errorf("the store has write %s and event %d, want write %d or the next", got.value, got.event, last)
+	if n, _ := strconv.Atoi(got.value); n < last || got.event != 7+2*raised {
+		t.Errorf("the store has write %s and event %d, want write %d or the next, and a step for each directory it was new in", got.value, got.event, last)
 	}
 }
 
@@ -343,10 +351,22 @@ func TestBeginOnAFullDisk(t *testing.T) {
 	if err := d.Take(t.Context(), map[string]Snapshotter{node: d.Closed(node)}); err == nil {
 		t.Error("Take on a full disk reported success")
 	}
+	if got[0].NumbersErr == nil {
+		t.Error("the numbers were not raised, and the host was not told")
+	}
 	disk.Free()
 	take(t, d, node)
 	if !isThere(t, filepath.Join(disk.Dir, Marker)) {
 		t.Error("the marker was not made up for")
+	}
+	// The next start makes the numbers up for, once.
+	for range 2 {
+		if _, got = mustBegin(t, disk.Dir, set); got[0].NumbersErr != nil {
+			t.Error(got[0].NumbersErr)
+		}
+		if c := readStore(t, filepath.Join(disk.Dir, node)); c.event != newer.event+raised {
+			t.Errorf("the event number is %d, want %d", c.event, newer.event+raised)
+		}
 	}
 }
 

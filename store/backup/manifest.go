@@ -183,6 +183,16 @@ func (s *snapshot) refuse(name string) error {
 	return nil
 }
 
+// mayHold reports whether the snapshot may hold something of name; without one it does
+// not.
+func (s *snapshot) mayHold(name string) bool {
+	if s == nil {
+		return false
+	}
+	_, named := s.manifest.entry(name)
+	return named || s.err != nil
+}
+
 func refusal(name string, err error) error {
 	return fmt.Errorf("%w: %s: %w", ErrMismatch, name, err)
 }

@@ -42,14 +42,25 @@ that lists a directory and then reads it fails on a file that is gone.
    that is not the one its manifest names refuses the directory, because nobody can tell then
    which files are whole.
 6. **Every replacement is `store.Restore`,** under an instance lock that is held from the
-   check to the decision, so no number a peer remembers goes back. What is replaced is kept
-   once (`set-aside/`).
+   check to the decision. What is replaced is kept once (`set-aside/`). **A live store taken
+   without the marker is checked whole, and its numbers rise by the same step, in place:**
+   the archive of a daemon at rest may be older than what the daemon did since, and nothing
+   in the directory says so. So no number a peer remembers goes back on either way. The step
+   belongs to the decision: its name is on the disk before the first change and in each store
+   with the raised numbers, in one transaction, so a start that is cut or fails again and
+   again adds one step in all. The first start of a release with this package cannot be told
+   from such an archive and takes the step too.
 7. **Plain files belong to the set,** with a check of the host's. Stores and the settings that
    name them are of one moment.
 8. **A copy before a schema migration,** made by `Begin`, which holds the lock and sees the
    schema. The packages that own a schema register how to read its version through the
    module-private seam, so the package names no table. A missing copy is told and does not
-   stop the migration: a full disk must not keep an update down.
+   stop the migration: a full disk must not keep an update down. The copy belongs to the
+   state it was made of: a store written since gets a new one, and the first stays beside it
+   once a migration has begun to change the tables.
+9. **A reset that was begun takes the copies with it.** The store says that it was; `Begin`
+   sees it and removes the store's copies before the role ends the reset. The host has no
+   duty there.
 
 ## Compared with others and with before
 
@@ -78,6 +89,8 @@ that lists a directory and then reads it fails on a file that is gone.
   failed start make no snapshot.
 - **A package beside the roles that wires them:** it would need to know both, and the host's
   lifecycle. The order of `Begin`, the roles and `Opened` is four calls.
+- **Copying a store at rest and restoring the copy,** to raise its numbers: twice the room on
+  the disk, and the timed states of a store that is most often the daemon's own would go.
 - **Refusing a migration without a copy:** an update on a full disk would keep the daemon
   down.
 
@@ -90,3 +103,5 @@ that lists a directory and then reads it fails on a file that is gone.
 - The names and the manifest's format are a contract with archives that exist. A change of
   the format needs a reader for the former one.
 - The archive is larger during a backup: it holds each store twice.
+- Updating to the first release with this package costs each store one step of its numbers:
+  a gap in the event numbers, and 1000 of the 65534 endpoint numbers.

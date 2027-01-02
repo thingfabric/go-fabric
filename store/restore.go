@@ -38,6 +38,11 @@ const SettingFactoryResetPending Setting = "node.factory_reset_pending"
 // close together.
 const SettingRestored Setting = "store.restored"
 
+// settingDecision names the decision of a start (store/backup) the numbers of the file
+// were raised for, written with them in one transaction. A start that was cut short
+// finds it and does not raise them again.
+const settingDecision Setting = "store.numbers_raised_for"
+
 // ErrSnapshotResetPending is [Restore]'s refusal of a snapshot made while a factory
 // reset was under way ([SettingFactoryResetPending]): the next node on the copy
 // would erase it. The store is as it was.
@@ -120,16 +125,17 @@ func restore(ctx context.Context, snapshot, path string, steps restoreSteps) err
 		return err
 	}
 	defer release()
-	return restoreHeld(ctx, snapshot, key, steps)
+	return restoreHeld(ctx, snapshot, key, "", steps)
 }
 
-// restoreHeld is [Restore] of the file key, whose instance lock the caller holds.
-func restoreHeld(ctx context.Context, snapshot, key string, steps restoreSteps) error {
+// restoreHeld is [Restore] of the file key, whose instance lock the caller holds. The
+// restored file carries decision ([settingDecision]), when it is set.
+func restoreHeld(ctx context.Context, snapshot, key, decision string, steps restoreSteps) error {
 	if err := refuseSnapshotOf(snapshot, key); err != nil {
 		return err
 	}
 	removeLeftovers(key)
-	name, err := copyChecked(ctx, snapshot, key, steps)
+	name, err := copyChecked(ctx, snapshot, key, decision, steps)
 	if err == nil {
 		if err = steps.before("decide"); err == nil {
 			err = os.Rename(name, key+restorePendingSuffix)
@@ -169,7 +175,7 @@ func refuseSnapshotOf(snapshot, path string) error {
 
 // copyChecked copies snapshot into a temporary file of path's, checks it, raises the
 // numbers that must not go back ([raiseNumbers]) and syncs it. The name is that of the file as long as it exists.
-func copyChecked(ctx context.Context, snapshot, path string, steps restoreSteps) (name string, err error) {
+func copyChecked(ctx context.Context, snapshot, path, decision string, steps restoreSteps) (name string, err error) {
 	if err := steps.before("create the copy"); err != nil {
 		return "", err
 	}
@@ -194,7 +200,7 @@ func copyChecked(ctx context.Context, snapshot, path string, steps restoreSteps)
 	if err := steps.before("raise the numbers"); err != nil {
 		return name, err
 	}
-	if err := raiseNumbers(ctx, name, path); err != nil {
+	if err := raiseNumbers(ctx, name, path, decision); err != nil {
 		return name, err
 	}
 	if err := steps.before("sync the copy"); err != nil {
@@ -245,18 +251,24 @@ func integrity(ctx context.Context, db *sql.DB) (tables int, verdict string, err
 
 // refuseBegunReset refuses a snapshot marked with [SettingFactoryResetPending].
 func refuseBegunReset(ctx context.Context, db *sql.DB) error {
+	marked, err := resetPending(ctx, db)
+	if err != nil {
+		return unsound(ctx, err)
+	}
+	if marked {
+		return ErrSnapshotResetPending
+	}
+	return nil
+}
+
+// resetPending reports whether db is marked with [SettingFactoryResetPending].
+func resetPending(ctx context.Context, db *sql.DB) (bool, error) {
 	var marked int
 	err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table' AND name = 'matter_settings'`).Scan(&marked)
 	if err == nil && marked != 0 {
 		err = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM matter_settings WHERE key = ?`, SettingFactoryResetPending.Name()).Scan(&marked)
 	}
-	if err != nil {
-		return unsound(ctx, err)
-	}
-	if marked != 0 {
-		return ErrSnapshotResetPending
-	}
-	return nil
+	return marked != 0, err
 }
 
 // fileDSN is the SQLite address of the file name.

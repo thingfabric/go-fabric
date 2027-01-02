@@ -20,6 +20,9 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
+// raised is what a start adds to the event number of a store that may be an older one.
+const raised = 1 << 32
+
 const wal = "journal_mode(WAL)"
 
 var valueKey = store.Setting("host.value")
@@ -118,6 +121,13 @@ func tear(t *testing.T, file string) {
 	_ = os.Remove(file + "-shm")
 }
 
+// zeroLastPage makes the store file the torn copy of a file that was being written.
+func zeroLastPage(t *testing.T, file string) {
+	t.Helper()
+	b := read(t, file)
+	write(t, file, b[:len(b)-4096]+string(make([]byte, 4096)))
+}
+
 // tree is every file below dir with its content, but for the index and the lock files,
 // which each open touches.
 func tree(t *testing.T, dir string) map[string]string {
@@ -211,7 +221,7 @@ func mustBegin(t *testing.T, dir string, set Set) (*Directory, []Decision) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !d.unmarked && !isThere(t, filepath.Join(dir, Marker)) {
+	if d.unmarked == nil && !isThere(t, filepath.Join(dir, Marker)) {
 		t.Error("a start that decided left no marker")
 	}
 	return d, decisions

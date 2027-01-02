@@ -21,6 +21,8 @@ func init() {
 	storeseam.Hold = hold
 	storeseam.CheckSnapshot = checkSound
 	storeseam.CheckStore = checkStore
+	storeseam.Raise = raiseInPlace
+	storeseam.ResetPending = resetPending
 	storeseam.Schemas = append(storeseam.Schemas, storeseam.Schema{Name: "store", State: schemaState})
 }
 
@@ -38,9 +40,10 @@ func hold(path string) (*storeseam.Held, error) {
 	return &storeseam.Held{
 		Path:    key,
 		Release: release,
-		Restore: func(ctx context.Context, snapshot string, steps func(string) bool) error {
-			return restoreHeld(ctx, snapshot, key, steps)
+		Restore: func(ctx context.Context, snapshot, decision string, steps func(string) bool) error {
+			return restoreHeld(ctx, snapshot, key, decision, steps)
 		},
+		RestoredFor: func(ctx context.Context, decision string) (bool, error) { return restoredFor(ctx, key, decision) },
 		Open: func() (*sql.DB, error) {
 			conn, err := sqliteConnector(key, nil)
 			if err != nil {

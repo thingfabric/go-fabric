@@ -112,7 +112,7 @@ blocks of a deleted journal, backups — are outside what it can promise.
 The copies `store/backup` keeps in a data directory (a backup's snapshot, the
 stores a restore replaced, a store from before a migration) hold the keys as the
 store does: its folders are their owner's alone, and `Directory.Forget` removes a
-store's copies with a reset.
+store's copies with a reset, and `Begin` those of a store whose reset was cut short.
 A snapshot the module writes (`store.Snapshot`, `Node.SnapshotStore`) is
 the database rebuilt without its free pages: it holds no erased byte at
 the moment it is taken, and it is a copy like any other from then on — a

@@ -35,10 +35,14 @@ var FileExists func(path string) (bool, error)
 type Held struct {
 	// Path is the file with its symbolic links resolved.
 	Path string
-	// Restore is store.Restore under the lock that is held. steps, when set, is told
+	// Restore is store.Restore under the lock that is held. The restored file carries
+	// decision, a name for what the restore belongs to. steps, when set, is told
 	// each step before it runs; its true ends the restore there, as the end of the
 	// process would (a test's).
-	Restore func(ctx context.Context, snapshot string, steps func(step string) (interrupt bool)) error
+	Restore func(ctx context.Context, snapshot, decision string, steps func(step string) (interrupt bool)) error
+	// RestoredFor reports whether the file carries decision: a Restore put it there, or
+	// Raise raised it.
+	RestoredFor func(ctx context.Context, decision string) (bool, error)
 	// Open opens the file in the mode it has, as store.OpenSQLite does but for the
 	// lock. The caller closes the handle before Release.
 	Open func() (*sql.DB, error)
@@ -60,6 +64,15 @@ var CheckSnapshot func(ctx context.Context, path string) error
 // An err is a check that could not be made, which says nothing about the file.
 // Package store sets it.
 var CheckStore func(ctx context.Context, db *sql.DB) (whole, empty bool, err error)
+
+// Raise raises the numbers of a store that must not go back as store.Restore does, in
+// place and in one transaction, and leaves decision in it. A store that carries decision
+// is left as it is. Package store sets it.
+var Raise func(ctx context.Context, db *sql.DB, decision string) error
+
+// ResetPending reports whether a factory reset of the store was begun and is for the
+// next start to finish. Package store sets it.
+var ResetPending func(ctx context.Context, db *sql.DB) (bool, error)
 
 // Schema is one of the schemas a database of the module may hold.
 type Schema struct {

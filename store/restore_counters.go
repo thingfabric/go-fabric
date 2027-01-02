@@ -89,7 +89,7 @@ func (n risingNumber) above(snapshot, former uint64, known bool) uint64 {
 }
 
 // read returns n's numbers in db, none when it lacks the table.
-func (n risingNumber) read(ctx context.Context, db *sql.DB) (map[string]uint64, error) {
+func (n risingNumber) read(ctx context.Context, db querier) (map[string]uint64, error) {
 	var there int
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table' AND name = ?`, n.table).Scan(&there); err != nil || there == 0 {
 		return nil, err
@@ -114,7 +114,7 @@ func (n risingNumber) read(ctx context.Context, db *sql.DB) (map[string]uint64, 
 }
 
 // readRising returns the numbers of every one of [risingNumbers] in db.
-func readRising(ctx context.Context, db *sql.DB) ([]map[string]uint64, error) {
+func readRising(ctx context.Context, db querier) ([]map[string]uint64, error) {
 	all := make([]map[string]uint64, len(risingNumbers))
 	for i, n := range risingNumbers {
 		numbers, err := n.read(ctx, db)
@@ -128,7 +128,7 @@ func readRising(ctx context.Context, db *sql.DB) ([]map[string]uint64, error) {
 
 // raiseNumbers raises the numbers of the snapshot's copy name above its own and,
 // where it can be read, those of the store at path that it is to replace.
-func raiseNumbers(ctx context.Context, name, path string) error {
+func raiseNumbers(ctx context.Context, name, path, decision string) error {
 	former, sessions, err := formerStore(ctx, path)
 	if err != nil {
 		// Damaged, which is why a store is restored: the step has to do.
@@ -142,15 +142,33 @@ func raiseNumbers(ctx context.Context, name, path string) error {
 		return err
 	}
 	defer func() { _ = db.Close() }()
-	own, err := readRising(ctx, db)
-	if err != nil {
-		return err
-	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
+	if err := raiseIn(ctx, tx, former, decision); err != nil {
+		return err
+	}
+	if err := dropTimedStates(ctx, tx); err != nil {
+		return fmt.Errorf("drop the timed states: %w", err)
+	}
+	if err := keepSessions(ctx, tx, sessions); err != nil {
+		return fmt.Errorf("keep the sessions: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	return db.Close()
+}
+
+// raiseIn raises the numbers of the database tx is on above its own and former's, and
+// leaves [SettingRestored] and decision in it.
+func raiseIn(ctx context.Context, tx *sql.Tx, former []map[string]uint64, decision string) error {
+	own, err := readRising(ctx, tx)
+	if err != nil {
+		return err
+	}
 	for i, n := range risingNumbers {
 		for key := range maps.Keys(own[i]) {
 			before, known := former[i][key]
@@ -159,19 +177,62 @@ func raiseNumbers(ctx context.Context, name, path string) error {
 			}
 		}
 	}
-	if err := dropTimedStates(ctx, tx); err != nil {
-		return fmt.Errorf("drop the timed states: %w", err)
-	}
-	if err := keepSessions(ctx, tx, sessions); err != nil {
-		return fmt.Errorf("keep the sessions: %w", err)
-	}
-	if err := markRestored(ctx, tx); err != nil {
+	if err := markRestored(ctx, tx, decision); err != nil {
 		return fmt.Errorf("mark the restore: %w", err)
 	}
-	if err := tx.Commit(); err != nil {
+	return nil
+}
+
+// raiseInPlace raises the numbers of a store that stays where it is as [Restore] raises
+// those of a snapshot, once for a decision. Of a database of a newer release, whose
+// numbers it may not know, it is [ErrSchemaNewer], with nothing written. What commands
+// limited in time stays: the store is the one that ran them, or the latest there is.
+func raiseInPlace(ctx context.Context, db *sql.DB, decision string) error {
+	if err := checkSchemaStamp(ctx, db); err != nil {
 		return err
 	}
-	return db.Close()
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if done, err := raisedFor(ctx, tx, decision); err != nil || done {
+		return err
+	}
+	if err := raiseIn(ctx, tx, make([]map[string]uint64, len(risingNumbers)), decision); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// querier is what a read needs of a database or of a transaction on it.
+type querier interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+// raisedFor reports whether the numbers in q were raised for decision.
+func raisedFor(ctx context.Context, q querier, decision string) (bool, error) {
+	var n int
+	if err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table' AND name = 'matter_settings'`).Scan(&n); err != nil || n == 0 {
+		return false, err
+	}
+	err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM matter_settings WHERE key = ? AND value = ?`, settingDecision.Name(), decision).Scan(&n)
+	return n != 0, err
+}
+
+// restoredFor reports whether the store at path was put there, or raised, for decision.
+// It reads a copy, as the store may be one that is yet to be set aside; one that cannot
+// be read was not.
+func restoredFor(ctx context.Context, path, decision string) (done bool, err error) {
+	err = readCopy(ctx, path, func(db *sql.DB) (err error) {
+		done, err = raisedFor(ctx, db, decision)
+		return err
+	})
+	if err != nil && ctx.Err() == nil {
+		return false, nil
+	}
+	return done, err
 }
 
 // dropTimedStates empties the durations of the states that commands limited in time
@@ -281,8 +342,9 @@ func nonVolatileRows(ctx context.Context, q interface {
 	return values, rows.Err()
 }
 
-// markRestored writes [SettingRestored] for the counters kept in sealed records.
-func markRestored(ctx context.Context, tx *sql.Tx) error {
+// markRestored writes [SettingRestored] for the counters kept in sealed records, and
+// decision, when there is one.
+func markRestored(ctx context.Context, tx *sql.Tx, decision string) error {
 	var there int
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table' AND name = 'matter_settings'`).Scan(&there); err != nil || there == 0 {
 		return err
@@ -291,18 +353,37 @@ func markRestored(ctx context.Context, tx *sql.Tx) error {
 	if err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO matter_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
-		SettingRestored.Name(), strconv.FormatInt(drawn.Int64()+1<<20, 10))
-	return err
+	for key, value := range map[Setting]string{SettingRestored: strconv.FormatInt(drawn.Int64()+1<<20, 10), settingDecision: decision} {
+		if value == "" {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO matter_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+			key.Name(), value); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
-// formerStore returns the numbers of the store at path, read from a copy of it and
-// its companions: SQLite plays a log or a journal into the file it opens, and the
-// store stays as it is until the restore is decided.
+// formerStore returns the numbers and sessions of the store at path.
 func formerStore(ctx context.Context, path string) (numbers []map[string]uint64, sessions *formerSessions, err error) {
+	err = readCopy(ctx, path, func(db *sql.DB) (err error) {
+		if numbers, err = readRising(ctx, db); err != nil {
+			return err
+		}
+		sessions, err = readSessions(ctx, db)
+		return err
+	})
+	return numbers, sessions, err
+}
+
+// readCopy reads the store at path from a copy of it and its companions: SQLite plays a
+// log or a journal into the file it opens, and the store stays as it is until the
+// restore is decided.
+func readCopy(ctx context.Context, path string, read func(db *sql.DB) error) (err error) {
 	tmp, err := createTemp(path)
 	if err != nil {
-		return nil, nil, err
+		return err
 	}
 	name := tmp.Name()
 	defer func() {
@@ -311,31 +392,27 @@ func formerStore(ctx context.Context, path string) (numbers []map[string]uint64,
 		}
 	}()
 	if err := errors.Join(copyInto(ctx, tmp, path), tmp.Close()); err != nil {
-		return nil, nil, err
+		return err
 	}
 	for _, suffix := range []string{"-wal", "-journal"} {
 		c, err := os.OpenFile(name+suffix, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) //nolint:gosec // the temporary file's own companion
 		if err != nil {
-			return nil, nil, err
+			return err
 		}
 		err = copyInto(ctx, c, path+suffix)
 		if err = errors.Join(err, c.Close()); errors.Is(err, os.ErrNotExist) {
 			err = os.Remove(name + suffix)
 		}
 		if err != nil {
-			return nil, nil, err
+			return err
 		}
 	}
 	db, err := openPlain(name)
 	if err != nil {
-		return nil, nil, err
+		return err
 	}
 	defer func() { err = errors.Join(err, db.Close()) }()
-	if numbers, err = readRising(ctx, db); err != nil {
-		return nil, nil, err
-	}
-	sessions, err = readSessions(ctx, db)
-	return numbers, sessions, err
+	return read(db)
 }
 
 // openPlain opens a file of a restore's own, which nobody else has: without the

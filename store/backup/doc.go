@@ -18,10 +18,11 @@
 //     and serves only where the live store is missing or damaged;
 //   - without it, the snapshot, for the live files beside it are the torn copy; and
 //     without a snapshot the live store, which an archive of a daemon at rest holds
-//     whole, its write-ahead log included.
+//     whole, its write-ahead log included. It is checked, and a damaged one refused.
 //
-// A snapshot is put in place with [store.Restore], never by a rename, so that no
-// number a peer remembers goes back. Plain files that belong to the stores, a host's
+// A snapshot is put in place with [store.Restore], never by a rename, and a live store
+// taken without the marker has its numbers raised by the same step, so that no number a
+// peer remembers goes back. Where that cannot be done, [Decision].NumbersErr says so. Plain files that belong to the stores, a host's
 // settings for one, are in the set ([File]): stores and settings are then of one
 // moment.
 //
@@ -40,7 +41,8 @@
 //     folder for each store. The next restore that replaces something replaces it.
 //   - [BeforeMigration]: for each store the copy made before the last migration of its
 //     schema, as <store>/<schema>-v<version>….db. A migration has no way back but this
-//     one.
+//     one. A store that was written since the copy gets a new one; when the migration
+//     had begun to change its tables, as <schema>-v<version>….begun.db beside the first.
 //
 // [Directory.Forget] removes a store's files from all of them.
 //
@@ -50,8 +52,8 @@
 // it had not been cut:
 //
 //   - In [Directory.Take]: the snapshot is built in a folder with a name of its own,
-//     its manifest last, and takes the name [Dir] in one rename. Before it there is no
-//     snapshot, or the former; after it the whole one.
+//     its manifest last, and takes the name [Dir] in one rename. The one of an earlier
+//     backup goes first. Before the rename there is no snapshot, after it the whole one.
 //   - In [Directory.Remove]: the folder loses its name in one rename before its files go.
 //   - In [Directory.Opened] and [Directory.Forget]: the manifest gives the store up
 //     before its file goes. What it still names is there.
@@ -59,14 +61,17 @@
 //     decides the same.
 //   - While files are replaced: each is the former or the restored one, whole
 //     ([store.Restore]), and the former is in the set-aside folder before it goes. The
-//     marker is not there yet, so the next start restores every file of the snapshot
-//     again and leaves what is set aside already as it is: a store restored before the
-//     cut is not taken for the former one. Its numbers rise by one more step.
+//     marker is not there yet, but the name of the decision is, in a file of its own and
+//     in each store restored or raised for it, written with the numbers in one
+//     transaction. The next start goes on with the files that are left: however often a
+//     start ends here, a store's numbers rise by one step.
 //   - After the marker is written: the live stores are the restored ones and win over
 //     the snapshot, which [Directory.Opened] has yet to remove.
 //   - During the copy before a migration: the store is not migrated, and the next start
-//     makes the copy again. During the migration: the copy stays as it is, and is not
-//     replaced by one of a store that is half through.
+//     makes the copy again. During the migration: the copy stays as it is, and the next
+//     start puts one of the store as it then is beside it.
+//   - In a factory reset, which the role's next start ends: [Begin] removes the store's
+//     copies before that start, and refuses the store while it cannot.
 //
 // On Windows directories are not synced, as in [store.Restore]: there a power cut, other
 // than the end of the process, may undo a rename that was reported done.
