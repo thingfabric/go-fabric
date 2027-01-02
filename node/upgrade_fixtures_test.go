@@ -296,7 +296,13 @@ func TestUpgradeFromReleases(t *testing.T) {
 
 func (fx upgradeFixture) holdsAfterUpgrade(t *testing.T, sealer store.Sealer) {
 	t.Helper()
-	path := fx.copyTo(t)
+	fx.holdsInFile(t, fx.copyTo(t), sealer)
+}
+
+// holdsInFile holds the database at path to what the release stored, in the store and
+// in two starts of a node.
+func (fx upgradeFixture) holdsInFile(t *testing.T, path string, sealer store.Sealer) {
+	t.Helper()
 	fx.holdsInStore(t, path, sealer)
 	resumption := &handshake.MemoryResumptionStore{}
 	for _, r := range fx.keys.Resumptions {

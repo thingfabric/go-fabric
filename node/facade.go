@@ -6,6 +6,7 @@ package node
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
@@ -120,11 +121,12 @@ func NewAESGCMSealer(key []byte) (*AESGCMSealer, error) {
 
 // Reseal moves a node's sealed database from the sealer old to the sealer
 // next — the rotation of [Store].Sealer's key, for a host that imports the
-// facade only. It is store.Reseal: one transaction opens the seal canary
+// facade only. It applies the schemas as [New] does and runs store.Reseal: one
+// transaction opens the seal canary
 // under old (the key check), seals every secret under next and writes the
 // canary last, then scrubs the file. A wrong old key, a value that does
-// not open under it and a secret in clear are [ErrUnseal] and leave the
-// database as it was; an error after the commit wraps [ErrScrubIncomplete]
+// not open under it and a secret in clear (New under old seals it first)
+// are [ErrUnseal] and leave every value as it was; an error after the commit wraps [ErrScrubIncomplete]
 // — the values are sealed under next, and the next [New] under next runs
 // the scrub again. A start without a sealer on the resealed database reads
 // a secret as [ErrNoSealer]; New under old fails with ErrUnseal. old and
@@ -132,12 +134,22 @@ func NewAESGCMSealer(key []byte) (*AESGCMSealer, error) {
 // nil.
 //
 // db is the node's SQLite file — [Store].DB, or [Store].Path opened with
-// database/sql under the "sqlite" driver the node registers — and no node
+// database/sql under the "sqlite" driver the node registers, with foreign keys
+// on ([store.ErrForeignKeysOff]) — and no node
 // may run on it while Reseal does: a running node holds the old sealer.
-// It carries the schema a New applied.
+// An earlier release may have written it: applying the schemas needs no key,
+// and after a refusal the database opens under old. One that holds no store is
+// [store.ErrNoStore] and one of a newer release [store.ErrSchemaNewer], both
+// with nothing written.
 // A controller's database moves with controller.Reseal, which also
 // reseals its node registry.
 func Reseal(ctx context.Context, db *sql.DB, old, next Sealer) error {
+	if old == nil || next == nil {
+		return errors.New("node: Reseal: nil Sealer")
+	}
+	if _, err := applySchemas(ctx, db, true, nil); err != nil {
+		return fmt.Errorf("node: Reseal: %w", err)
+	}
 	return store.Reseal(ctx, db, old, next)
 }
 

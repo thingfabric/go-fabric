@@ -198,9 +198,11 @@ key fails `store.NewSealed`, and with it `New`, with `store.ErrUnseal`
 before anything is written: `NewSealed` opens the canary first — on a
 database the first `NewSealed` has not marked yet, one sealed value the
 database already holds. Provisioning the key is the host's; to rotate it,
-the host calls `node.Reseal(ctx, db, old, new)` for a node store (it is
-`store.Reseal`; a controller uses `controller.Reseal`, below) while no store
-is open on the file: one transaction opens every sealed value and the canary under
+the host calls `node.Reseal(ctx, db, old, new)` for a node store (it
+applies the schemas and runs `store.Reseal`; a controller uses `controller.Reseal`, below)
+while no store is open on the file. The database may be one an earlier release
+wrote, so a host can rotate the key in the same start as an update;
+`store.Reseal` alone needs the schema applied. What `node.Reseal` does: one transaction opens every sealed value and the canary under
 the old sealer and seals them under the new one, the canary last, then the
 file is scrubbed of the values under the old key (a scrub that does not
 finish is `store.ErrScrubIncomplete` — `node.ErrScrubIncomplete` through
