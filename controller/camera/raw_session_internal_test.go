@@ -21,9 +21,12 @@ import (
 
 // The module's part of the raw route in matterjs-server's
 // packages/ws-controller/test/WebSocketCredentialsApiTest.ts at 9df552b: the id
-// of the session an offer opens comes ahead of its events (:745, :769, :830,
-// :850), which connection gets which event being the host's (:794), and
-// candidates for a session (:1056, :1159, :1169).
+// of the session an offer opens comes ahead of its events (:745,
+// "sends a new raw-route session's"; :769, "drops a raw-route session's held"; :830, "holds nothing for a raw-route re-offer"; :850, "does not
+// hold the end"), which connection gets which event being the host's (:794,
+// webrtc_callback), and candidates for a session (:1056, "splits candidates for an
+// open session"; :1159, "tries every invoke after a refused"; :1169, "sends no
+// further invoke").
 
 var psKey = sessionKey{target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}, 9}
 

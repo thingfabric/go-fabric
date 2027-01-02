@@ -176,9 +176,9 @@ func (r *Registry) pushLabel(ctx context.Context, n *Node) error {
 // 2fc8945be): the fabric's setLabel (MatterController.ts:798-800), then
 // validateAndUpdateFabricLabel for a connected node
 // (CommissioningController.ts:953-992), and once at Connected for an
-// initialised one that reconnects (:1024-1043). matter.js returns after the first connected node it
-// updated (:1008-1010) and after the first whose initialisation is not done
-// (:1015-1022); every node gets the label here. A label longer than 32 bytes
+// initialised one that reconnects (updateOnReconnect, :1024-1043). matter.js
+// returns after the first connected node it updated (:1008-1010) and after the
+// first whose initialisation is not done (remoteInitializationDone, :1015-1022); every node gets the label here. A label longer than 32 bytes
 // (UTF-8) is commissioner.ErrLabel; the error of each node it could not
 // update is joined into the returned error, a refusal of the name
 // commissioner.ErrFabricLabelConflict.

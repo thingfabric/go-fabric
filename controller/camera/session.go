@@ -305,7 +305,7 @@ func (s *Session) ProvideICECandidates(ctx context.Context, candidates []wpdef.I
 // For an id that names neither at the call, every command is sent and the
 // camera's answer says what it knows of it, as matterjs-server sends them for
 // every session named by id
-// (packages/ws-controller/src/server/WebSocketControllerHandler.ts:2138-2141
+// (provideAll with no throwIfRenamed, packages/ws-controller/src/server/WebSocketControllerHandler.ts:2138-2141
 // at 9df552b). [Provider.ProvideICECandidates] is the command
 // itself, sent once as given.
 //
@@ -354,7 +354,7 @@ func (s *Service) provideICECandidates(ctx context.Context, node *client.Node, k
 // success. The end of the session, asked for ahead of each send, is the last
 // failure there can be. Mirrors matterjs-server
 // packages/ws-controller/src/server/WebSocketControllerHandler.ts:2126-2137
-// at 9df552b, and :2153-2159 for the end.
+// (provideAll) at 9df552b, and :2153-2159 (trackedSessionId) for the end.
 func provideCandidates(ctx context.Context, candidates []wpdef.ICECandidateStruct, ended func() bool, provide func(context.Context, []wpdef.ICECandidateStruct) error) error {
 	var first error
 	for _, send := range iceCandidateSends(candidates) {

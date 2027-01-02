@@ -446,7 +446,7 @@ func (p *providerSessions) trackableSession(t target, o offer, a offerAnswer) (w
 // endWithinBudget ends a session the layer cannot track, with
 // OutOfResources, within the cleanup budget. A session the camera may still
 // have afterwards is left to the sweep, which matterjs-server does not do here
-// (packages/ws-controller/src/controller/webRtcSessionStreams.ts:203-220 at
+// (endSessionWithinBudget, packages/ws-controller/src/controller/webRtcSessionStreams.ts:203-220 at
 // 9df552b, which this mirrors otherwise): BD-matterjs-server-Camera-SessionWatch.
 func (p *providerSessions) endWithinBudget(ctx context.Context, k sessionKey) {
 	cctx, cancel := cleanupContext(ctx, p.clk)

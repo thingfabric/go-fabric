@@ -454,7 +454,7 @@ func (e *Endpoint) deviceGate() contract.DeviceGate {
 // refuseUnreachable is the default gate: FAILURE while the bridged device is not
 // reachable. The specification names no status for it (Core §9.13.5.2); connectedhomeip's
 // bridge application answers a write to such a device the same way
-// (examples/bridge-app/linux/main.cpp:573 at 043d5633). The availability is asked
+// (emberAfExternalAttributeWriteCallback, examples/bridge-app/linux/main.cpp:573 at 043d5633). The availability is asked
 // at the time of the request, not as the served attribute last read it.
 func (e *Endpoint) refuseUnreachable(context.Context) error {
 	reachable := true
