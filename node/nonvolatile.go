@@ -844,7 +844,7 @@ func (v *nonVolatile) forget(ctx context.Context, endpointKeys []string) error {
 		v.n.br.DropKeptStates(ctx, key)
 	}
 	for _, srv := range gone {
-		dropKeptOf(ctx, srv) // also one the bridge never served
+		v.dropKeptOf(ctx, srv) // also one the bridge never served
 	}
 	err := v.erase(ctx, slices.Concat(nonVolatileCandidates(endpointKeys), keyedSettingKeys(endpointKeys)), known)
 	// After the erasure, which took the servers from the states: an assembly that

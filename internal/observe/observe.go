@@ -237,18 +237,26 @@ type Panic struct {
 // Catch runs fn and returns what it panicked with, nil when it returned. What
 // [Panic.Raise] raised is the panic it was.
 func Catch(fn func()) (p *Panic) {
-	defer func() {
-		switch v := recover().(type) {
-		case nil:
-		case *Panic:
-			p = v
-		default:
-			p = &Panic{value: v, stack: debug.Stack()}
-		}
-	}()
+	defer func() { p = PanicOf(recover()) }()
 	fn()
 	return nil
 }
+
+// PanicOf is the panic recovered is the value of, nil for nil: for a deferred function
+// that recovers itself, called there, so that the stack is the panic's.
+func PanicOf(recovered any) *Panic {
+	switch v := recovered.(type) {
+	case nil:
+		return nil
+	case *Panic:
+		return v
+	default:
+		return &Panic{value: v, stack: debug.Stack()}
+	}
+}
+
+// Err is p as an error that carries it ([Raise]).
+func (p *Panic) Err() error { return panicError{p} }
 
 // Raise panics with p on another goroutine than the one that caught it; for nil it
 // does nothing.
@@ -263,7 +271,7 @@ func (p *Panic) Raise() {
 // the panic go on ([Raise]).
 func Caught(fn func() error) (err error) {
 	if p := Catch(func() { err = fn() }); p != nil {
-		return panicError{p}
+		return p.Err()
 	}
 	return err
 }

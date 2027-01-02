@@ -10,33 +10,41 @@ import (
 
 	messagesdef "thingfabric.dev/go-fabric/cluster/spec/messages"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
-// panickingPresenter is a presenter that panics in what is broken.
-type panickingPresenter struct{ present, cancel bool }
+// panickingPresenter is a presenter that panics in what is broken, a present after it
+// showed the message; shown are the messages on its display.
+type panickingPresenter struct {
+	present, cancel bool
+	shown           map[string]bool
+}
 
-func (p *panickingPresenter) PresentMessage(context.Context, messagesdef.MessageStruct) error {
+func (p *panickingPresenter) PresentMessage(_ context.Context, msg messagesdef.MessageStruct) error {
+	p.shown[string(msg.MessageId)] = true
 	if p.present {
 		panic("the display is broken")
 	}
 	return nil
 }
 
-func (p *panickingPresenter) CancelMessage(context.Context, []byte) error {
+func (p *panickingPresenter) CancelMessage(_ context.Context, id []byte) error {
 	if p.cancel {
 		panic("the display is broken")
 	}
+	delete(p.shown, string(id))
 	return nil
 }
 
-// TestAPresenterThatPanicsHoldsNoMessage: a presenter that panics is one that
-// refuses. It keeps no slot of the queue and no id, and nobody waits for it: the same
-// present and the same cancel are served once it works.
+// TestAPresenterThatPanicsHoldsNoMessage: the presenter's panic reaches the caller, and
+// the queue is as after a refusal. The message keeps no slot and no id, its display is
+// taken down, and nobody waits for it: the same present and the same cancel are served
+// once the presenter works.
 func TestAPresenterThatPanicsHoldsNoMessage(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) { // a present that waits for the cancel is a deadlock of the bubble
-		p := &panickingPresenter{present: true}
+		p := &panickingPresenter{present: true, shown: map[string]bool{}}
 		m, err := NewMessages(MessagesConfig{Version: versiontest.Profile(), Presenter: p})
 		if err != nil {
 			t.Fatal(err)
@@ -51,9 +59,12 @@ func TestAPresenterThatPanicsHoldsNoMessage(t *testing.T) {
 			return err
 		}
 		for i := byte(1); i <= messagesMax; i++ {
-			if present(i) == nil {
-				t.Errorf("present %d answers SUCCESS after the panic", i)
+			if observe.Catch(func() { _ = present(i) }) == nil {
+				t.Errorf("the panic of present %d does not reach the caller", i)
 			}
+		}
+		if len(p.shown) != 0 {
+			t.Errorf("%d messages are on the display after the panics, want none", len(p.shown))
 		}
 		p.present = false
 		for i := byte(1); i <= messagesMax; i++ {
@@ -62,8 +73,8 @@ func TestAPresenterThatPanicsHoldsNoMessage(t *testing.T) {
 			}
 		}
 		p.cancel = true
-		if cancel(1) == nil {
-			t.Error("the cancel answers SUCCESS after the panic")
+		if observe.Catch(func() { _ = cancel(1) }) == nil {
+			t.Error("the panic of the cancel does not reach the caller")
 		}
 		if n := len(queuedIDs(m)); n != int(messagesMax) {
 			t.Errorf("%d messages queued after a cancel that failed, want %d", n, messagesMax)

@@ -419,9 +419,11 @@ func (s *ManagementServer) claim(ctx context.Context, op *operation, refuse func
 func (s *ManagementServer) run(ctx, run context.Context, op *operation, call func(ctx context.Context) error) (contract.Status, error) {
 	if err := s.life.Go(func() {
 		defer op.cancel()
-		err := errDriverPanicked
-		observe.Contain(s.logger, "threadbr.management.panic", "driver", func() { err = call(run) })
-		s.complete(run, op, err)
+		observe.Contain(s.logger, "threadbr.management.panic", "driver", func() {
+			err := observe.Caught(func() error { return call(run) })
+			defer observe.Raise(err)
+			s.complete(run, op, err)
+		})
 	}); err != nil {
 		// A server closed meanwhile (MatterClose) starts nothing: the
 		// request is answered as one Close cancelled.
@@ -435,10 +437,6 @@ func (s *ManagementServer) run(ctx, run context.Context, op *operation, call fun
 		return 0, ctx.Err()
 	}
 }
-
-// errDriverPanicked is the answer of a port that panicked instead of
-// returning: the request fails and the next one is not BUSY.
-var errDriverPanicked = errors.New("threadbr: the border router's driver panicked")
 
 // setActiveDataset is SetActiveDatasetRequest (HandleSetActiveDataset,
 // ThreadBorderRouterManagementCluster.cpp:239-266), its answers in chip's
@@ -491,7 +489,8 @@ func (s *ManagementServer) setActiveDataset(ctx context.Context, fields any) (an
 // that changed nothing the mark as it was before, and on every other
 // failure the mark it set, so that the fail-safe's expiry reverts whatever
 // the border router took over. The attributes are read again before the
-// request is answered.
+// request is answered, which it is also where that panics: the request fails for what
+// its own call did, and the next one is not BUSY.
 func (s *ManagementServer) complete(ctx context.Context, op *operation, err error) {
 	status, rejected := driverStatus(err)
 	s.mu.Lock()
@@ -506,6 +505,7 @@ func (s *ManagementServer) complete(ctx context.Context, op *operation, err erro
 	}
 	setBreadcrumb := s.setBreadcrumb
 	s.mu.Unlock()
+	defer func() { op.result <- status }()
 	if err == nil && op.breadcrumb != nil && setBreadcrumb != nil {
 		setBreadcrumb(*op.breadcrumb)
 	}
@@ -513,7 +513,6 @@ func (s *ManagementServer) complete(ctx context.Context, op *operation, err erro
 		s.logger.InfoContext(ctx, "threadbr.management.dataset_not_set", slog.Any("err", err))
 	}
 	s.refreshAfter(ctx)
-	op.result <- status
 }
 
 // OnFailSafeExpired is the kFailSafeTimerExpired event
@@ -544,8 +543,8 @@ func (s *ManagementServer) OnFailSafeExpired(ctx context.Context, _ datatype.Fab
 	if err := s.srv.SetAttributes(ctx, specbase.Values{tbrm.AttrActiveDatasetTimestamp: nil}); err != nil {
 		s.logger.WarnContext(ctx, "threadbr.management.refresh_failed", slog.Any("err", err))
 	}
-	err := errDriverPanicked
-	observe.Contain(s.logger, "threadbr.management.panic", "revert", func() { err = s.br.RevertActiveDataset(ctx) })
+	err := observe.Caught(func() error { return s.br.RevertActiveDataset(ctx) })
+	defer observe.Raise(err) // once the next request is not BUSY any more
 	if err != nil {
 		s.logger.WarnContext(ctx, "threadbr.management.revert_failed", slog.Any("err", err))
 	}

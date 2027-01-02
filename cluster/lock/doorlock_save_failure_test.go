@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -123,6 +124,54 @@ func TestACommandWhoseRecordsAreNotSavedChangesNone(t *testing.T) {
 			}
 			if _, held := f.srv.User(1); !held {
 				t.Error("the user is gone, though the store holds it")
+			}
+		})
+	}
+}
+
+// takenAuth is a memoryAuth that takes a save and then fails it.
+type takenAuth struct {
+	*memoryAuth
+	after atomic.Pointer[func() error]
+}
+
+func (a *takenAuth) SaveDoorLockAuth(ctx context.Context, key string, d store.DoorLockAuth) error {
+	if err := a.memoryAuth.SaveDoorLockAuth(ctx, key, d); err != nil {
+		return err
+	}
+	if after := a.after.Load(); after != nil {
+		return (*after)()
+	}
+	return nil
+}
+
+// TestARefusedCredentialLeavesTheStoreWithTheNextSave: a store that took the records and
+// then failed holds a credential whose command was refused. The lock knows none, and the
+// next commit that saves takes it out of the store, so no restart after it brings it back.
+func TestARefusedCredentialLeavesTheStoreWithTheNextSave(t *testing.T) {
+	for name, after := range map[string]func() error{
+		"an error": func() error { return errors.New("the connection is gone") },
+		"a panic":  func() error { panic("the store is broken") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			auth := &takenAuth{memoryAuth: newMemoryAuth()}
+			f := setUpScheduledLock(t, func(c *lock.Config) { c.Auth, c.AuthKey = auth, "lock" }, scheduledUser(lockdef.UserTypeUnrestrictedUser, nil))
+			auth.after.Store(&after)
+			if se := f.refused(lockdef.CmdSetCredential, addPin(2, "9876", user1)); se.Status != contract.StatusFailure {
+				t.Errorf("answered %v, want FAILURE", se)
+			}
+			held := func() int {
+				saved, _, _ := auth.LoadDoorLockAuth(t.Context(), "lock")
+				return len(saved.Credentials)
+			}
+			before := held()
+			if f.unlock("9876") == nil {
+				t.Error("the refused credential opens the door")
+			}
+			auth.after.Store(nil)
+			f.must(lockdef.CmdLockDoor, lockdef.LockDoorRequest{})
+			if after := held(); before == 0 || after != before-1 {
+				t.Errorf("the store holds %d credentials, after the next save %d; want the refused one gone", before, after)
 			}
 		})
 	}

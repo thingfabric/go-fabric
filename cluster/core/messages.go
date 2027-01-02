@@ -359,13 +359,17 @@ func (m *Messages) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, f
 		if !ok {
 			return nil, spec.Errorf(contract.StatusInvalidCommand, "core: Messages: fields %T", fields)
 		}
-		return nil, m.present(ctx, fabric, req)
+		err := m.present(ctx, fabric, req)
+		observe.Raise(err)
+		return nil, err
 	case messagesdef.CmdCancelMessagesRequest:
 		req, ok := messagesRequest[messagesdef.CancelMessagesRequestRequest](fields)
 		if !ok {
 			return nil, spec.Errorf(contract.StatusInvalidCommand, "core: Messages: fields %T", fields)
 		}
-		return nil, m.cancel(ctx, fabric, req.MessageIds)
+		err := m.cancel(ctx, fabric, req.MessageIds)
+		observe.Raise(err)
+		return nil, err
 	}
 	return nil, im.UnsupportedCommandf("core: Messages: command 0x%02X is not supported", cmdID)
 }
@@ -431,16 +435,18 @@ func (m *Messages) present(ctx context.Context, fabric datatype.FabricIndex, req
 	flight := m.beginFlightLocked(msg.MessageId, fabric)
 	flight.present = true
 	m.mu.Unlock()
-	err := m.askPresenter(func() error { return m.presenter.PresentMessage(ctx, msg.Clone()) })
+	err := observe.Caught(func() error { return m.presenter.PresentMessage(ctx, msg.Clone()) })
 	m.mu.Lock()
 	if reserved {
 		m.presenting--
 	}
 	if err != nil {
-		if flight.inherits {
+		if flight.inherits || observe.Panicked(err) {
 			// A skipped take-down passed the display to this present: the
 			// presenter refused it, so the earlier message it shows is
 			// taken down here, unless a newer present owns the id by now.
+			// Likewise where it panicked: it may show the message, which nobody
+			// would take down otherwise.
 			return m.takeDown(ctx, flight, messagesStatus(err))
 		}
 		m.endFlightLocked(flight)
@@ -546,7 +552,7 @@ func (m *Messages) takeDown(ctx context.Context, flight *messagesInFlight, answe
 	m.endFlightLocked(flight)
 	close(done)
 	m.unlock(ctx)
-	if cancelErr != nil {
+	if cancelErr != nil && !observe.Panicked(answer) {
 		return messagesStatus(cancelErr)
 	}
 	return answer
@@ -651,9 +657,10 @@ func (m *Messages) cancel(ctx context.Context, fabric datatype.FabricIndex, ids 
 
 // messagesStatus is the answer to the presenter's refusal: the status a
 // host's contract.StatusError or an im.StatusCodeError names, FAILURE for
-// any other error (docs/guides/ports.md).
+// any other error (docs/guides/ports.md). A panic stays one, which the command raises
+// again once it has undone what it began.
 func messagesStatus(err error) error {
-	if specserver.CarriesStatus(err) {
+	if specserver.CarriesStatus(err) || observe.Panicked(err) {
 		return err
 	}
 	return spec.Errorf(contract.StatusFailure, "%s", "core: Messages: "+err.Error())
@@ -992,15 +999,22 @@ func (m *Messages) takeDownRemoved() {
 		m.takeDowns = slices.Delete(m.takeDowns, 0, 1)
 		m.mu.Unlock()
 		for _, f := range td.flights {
-			if err := m.cancelAtPresenter(td.ctx, f.id); err != nil {
-				m.logger().Warn("matter.messages.take_down_refused",
-					slog.Int("fabric_index", int(td.fabric)), slog.String("cluster_message_id", hex.EncodeToString(f.id)), slog.Any("err", err))
-			}
-			m.mu.Lock()
-			m.endFlightLocked(f)
-			close(f.takingDown)
-			m.mu.Unlock()
+			observe.Contain(m.logger(), "matter.messages.panic", "take_down", func() { m.takeDownOne(td, f) })
 		}
+	}
+}
+
+// takeDownOne is the cancel of f's message, of the removal td.
+func (m *Messages) takeDownOne(td messagesTakeDown, f *messagesInFlight) {
+	defer func() {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		m.endFlightLocked(f)
+		close(f.takingDown)
+	}()
+	if err := m.presenter.CancelMessage(td.ctx, slices.Clone(f.id)); err != nil {
+		m.logger().Warn("matter.messages.take_down_refused",
+			slog.Int("fabric_index", int(td.fabric)), slog.String("cluster_message_id", hex.EncodeToString(f.id)), slog.Any("err", err))
 	}
 }
 
@@ -1013,21 +1027,11 @@ func (m *Messages) logger() *slog.Logger {
 	return slog.Default()
 }
 
-// errPresenterPanicked is the refusal of a presenter that panicked.
-var errPresenterPanicked = errors.New("core: the presenter panicked")
-
-// askPresenter runs a call of the presenter. One that panics refuses, so what the
-// server holds for the message meanwhile, its place in the queue and its id, is given
-// back as after any refusal; the panic is logged.
-func (m *Messages) askPresenter(call func() error) error {
-	err := errPresenterPanicked
-	observe.Contain(m.log.Load(), "matter.messages.panic", "presenter", func() { err = call() })
-	return err
-}
-
-// cancelAtPresenter is the presenter's CancelMessage of id ([Messages.askPresenter]).
+// cancelAtPresenter is the presenter's CancelMessage of id. A panic of it is a refusal
+// for what the server holds for the message, and goes on with the command's end
+// ([observe.Caught]).
 func (m *Messages) cancelAtPresenter(ctx context.Context, id []byte) error {
-	return m.askPresenter(func() error { return m.presenter.CancelMessage(ctx, slices.Clone(id)) })
+	return observe.Caught(func() error { return m.presenter.CancelMessage(ctx, slices.Clone(id)) })
 }
 
 // MatterHeldFabrics implements [contract.FabricScopedState]: the fabrics

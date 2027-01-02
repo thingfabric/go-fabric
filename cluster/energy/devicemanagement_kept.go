@@ -69,12 +69,21 @@ func (s *DeviceEnergyManagementServer) dropLocked(kept **demSession) {
 }
 
 // release ends an operation: the next one may begin, a changed kept state is told,
-// and a closed server passes on what the operation left. The caller holds op and no
-// longer mu.
+// and a closed server passes on what the operation left. A panic of the manager in it
+// goes on from here. The caller holds op and no longer mu.
 func (s *DeviceEnergyManagementServer) release(ctx context.Context) {
+	defer observe.Raise(s.takePanic())
 	s.op.Unlock()
 	s.tellKept(ctx)
 	s.passOn(ctx)
+}
+
+// takePanic is the first panic of the manager in the operation that ends. The caller
+// holds op.
+func (s *DeviceEnergyManagementServer) takePanic() error {
+	err := s.panicked
+	s.panicked = nil
+	return err
 }
 
 // tellKept tells a changed kept state; the caller holds no lock.
@@ -353,6 +362,7 @@ func (s *DeviceEnergyManagementServer) passOn(ctx context.Context) {
 		return
 	}
 	estate := s.settleEstate(ctx, k.s)
+	defer observe.Raise(s.takePanic())
 	s.op.Unlock()
 	if known {
 		k.s.inherit(ctx, estate)

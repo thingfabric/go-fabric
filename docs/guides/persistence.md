@@ -563,7 +563,9 @@ allows, and the manager's subscription is gone.
   session; one it refuses stays stored, and it is asked again when it next
   sets ESAState and at the next start. The end of an adjustment is an event
   with its duration and energy only if the node's time and
-  `DemInterruptedEnergy` give both.
+  `DemInterruptedEnergy` give both. In a running process too an end whose energy
+  the host did not say, because `ApproxEnergyDuringSession` panicked, is no event
+  but a warning in the log.
 - **The endpoint is replaced in the running process.** The session goes on for
   the time it has left, with its state and cause. What the new server does not
   support ends with the cause Offline.

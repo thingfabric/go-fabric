@@ -22,6 +22,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"slices"
 	"sync"
@@ -195,7 +196,10 @@ type DeviceEnergyManagementServer struct {
 	// between MatterStart and MatterClose. ending: the host is asked to end what
 	// is left, which closes ended. successor: who has the place of a server that was closed, nil
 	// while it is served.
-	kept, left       demSessions
+	kept, left demSessions
+	// panicked is the first panic of the manager in the running operation, which op
+	// guards; release raises it again.
+	panicked         error
 	keptMoved        bool
 	optOutSet        bool
 	started, ending  bool
@@ -709,6 +713,9 @@ func (s *DeviceEnergyManagementServer) delegatePowerAdjustLocked(ctx context.Con
 		s.keepLocked(&s.kept.PowerAdjust, start)
 	}
 	if err := s.hook(ctx, func(ctx context.Context) error { return s.manager.PowerAdjust(ctx, r.Power, r.Duration, r.Cause) }); err != nil {
+		if observe.Panicked(err) {
+			s.undoBeginLocked(ctx, tx, !generateEvent, s.cancelPowerAdjustLocked, s.manager.CancelPowerAdjust)
+		}
 		if generateEvent {
 			s.dropLocked(&s.kept.PowerAdjust)
 		}
@@ -760,11 +767,41 @@ func (s *DeviceEnergyManagementServer) powerAdjustExpired(ctx context.Context, g
 	s.dropLocked(&s.kept.PowerAdjust)
 }
 
+// sessionEnergyLocked is the energy of the session that ends, for its event. A manager
+// that panicked said none: the event, which has to name it, is left out and that is
+// logged, as for an interrupted session
+// ([DeviceEnergyManagementServer.interruptedLocked]).
+func (s *DeviceEnergyManagementServer) sessionEnergyLocked(ctx context.Context, event string) (energy int64, known bool) {
+	if s.hook(ctx, func(ctx context.Context) error { energy = s.manager.ApproxEnergyDuringSession(ctx); return nil }) != nil {
+		logger().InfoContext(ctx, "matter.energy.session_end_untold", slog.String("event", event), slog.Any("missing", []string{"energy"}))
+		return 0, false
+	}
+	return energy, true
+}
+
+// undoBeginLocked has the host end the session it panicked at the begin of: it may have
+// begun it. Where running says that the request changed a session, end ends that one,
+// for which of the two the appliance is in nobody knows; else cancel is the host's alone.
+// The cause is a fault.
+func (s *DeviceEnergyManagementServer) undoBeginLocked(ctx context.Context, tx *specserver.Tx, running bool, end func(context.Context, *specserver.Tx, contract.Origin, dem.CauseEnum) error, cancel func(context.Context, dem.CauseEnum) error) {
+	var err error
+	if running {
+		err = end(ctx, tx, contract.OriginCommand, dem.CauseFault)
+	} else {
+		err = s.hook(ctx, func(ctx context.Context) error { return cancel(ctx, dem.CauseFault) })
+	}
+	if err != nil {
+		logger().WarnContext(ctx, "matter.energy.session_not_ended", slog.Any("err", err))
+	}
+}
+
 // powerAdjustEndLocked is GeneratePowerAdjustEndEvent
 // (DeviceEnergyManagementDelegateImpl.cpp:304-339).
 func (s *DeviceEnergyManagementServer) powerAdjustEndLocked(ctx context.Context, tx *specserver.Tx, cause dem.CauseEnum) error {
-	var energy int64
-	_ = s.hook(ctx, func(ctx context.Context) error { energy = s.manager.ApproxEnergyDuringSession(ctx); return nil })
+	energy, known := s.sessionEnergyLocked(ctx, "PowerAdjustEnd")
+	if !known {
+		return nil
+	}
 	var duration uint32
 	if now, ok := s.nowEpoch(); ok { // without a time the duration stays 0
 		duration = now - s.powerAdjustStartUtc
@@ -872,6 +909,12 @@ func (s *DeviceEnergyManagementServer) startRangeLocked(ctx context.Context, tx 
 	if err := s.hook(ctx, func(ctx context.Context) error {
 		return s.ranges.PowerRangeAdjust(ctx, r.MinPower, r.MaxPower, r.Duration, r.Cause)
 	}); err != nil {
+		if observe.Panicked(err) {
+			s.undoBeginLocked(ctx, tx, s.rangeInProgress, s.cancelRangeLocked, s.ranges.CancelPowerRangeAdjust)
+			if !s.rangeInProgress {
+				running = nil
+			}
+		}
 		s.kept.PowerRange, s.keptMoved = running, true
 		return demRefusal("PowerRangeAdjustRequest", err)
 	}
@@ -917,8 +960,10 @@ func (s *DeviceEnergyManagementServer) endRangeLocked(ctx context.Context, tx *s
 		s.setLocked(ctx, tx, origin, dem.AttrEsaState, dem.ESAStateOnline),
 		s.setLocked(ctx, tx, origin, dem.AttrPowerRangeAdjustment, nil),
 	)
-	var energy int64
-	_ = s.hook(ctx, func(ctx context.Context) error { energy = s.manager.ApproxEnergyDuringSession(ctx); return nil })
+	energy, known := s.sessionEnergyLocked(ctx, "PowerRangeAdjustEnd")
+	if !known {
+		return err
+	}
 	var duration uint32
 	if now, ok := s.nowEpoch(); ok { // without a time the duration stays 0
 		duration = now - s.rangeStartUtc
@@ -1091,6 +1136,9 @@ func (s *DeviceEnergyManagementServer) pauseRequest(ctx context.Context, fields 
 	}
 	s.pauseTimer.arm(ctx, time.Duration(r.Duration)*time.Second, s.quiesced)
 	if herr := s.hook(ctx, func(ctx context.Context) error { return s.manager.Pause(ctx, r.Duration, r.Cause) }); herr != nil {
+		if observe.Panicked(herr) {
+			s.undoBeginLocked(ctx, tx, !generateEvent, s.cancelPauseLocked, s.manager.CancelPause)
+		}
 		s.pauseFailureLocked(ctx, tx)
 		if generateEvent { // else the appliance is in the pause before this request
 			s.dropLocked(&s.kept.Pause)
@@ -1415,8 +1463,11 @@ func (s *DeviceEnergyManagementServer) Close(ctx context.Context) error {
 // hook calls a manager hook with mu released: the caller holds op and mu,
 // and holds both again when hook returns. fn's ctx is marked as inside the
 // call (internal/hostcall.ForCommand), by which [ErrInCommand] is told. A
-// session the hook begins is stored before it: the process may end in it. A manager that
-// panics refuses.
+// session the hook begins is stored before it: the process may end in it.
+//
+// A panic of the manager is an error here, so that the operation leaves what it would
+// after a refusal; it goes on once the operation is over
+// ([DeviceEnergyManagementServer.release]).
 func (s *DeviceEnergyManagementServer) hook(ctx context.Context, fn func(ctx context.Context) error) error {
 	moved := s.keptMoved
 	s.keptMoved = false
@@ -1427,13 +1478,12 @@ func (s *DeviceEnergyManagementServer) hook(ctx context.Context, fn func(ctx con
 	}
 	ctx, end := hostcall.ForCommand(ctx, s)
 	defer end()
-	err := errManagerPanicked
-	observe.Contain(logger(), "matter.energy.panic", "manager", func() { err = fn(ctx) })
+	err := observe.Caught(func() error { return fn(ctx) })
+	if s.panicked == nil && observe.Panicked(err) {
+		s.panicked = err
+	}
 	return err
 }
-
-// errManagerPanicked is the refusal of a manager that panicked.
-var errManagerPanicked = errors.New("energy: the manager panicked")
 
 // SetMatterEventEmitter implements [contract.EventReceiver].
 func (s *DeviceEnergyManagementServer) SetMatterEventEmitter(emitter contract.EventEmitter) {

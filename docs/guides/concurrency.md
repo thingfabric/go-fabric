@@ -129,6 +129,30 @@ the node removes the device or stops, for as long as the caller's context lasts.
 the request, so they have no queued form: one that may block hands its
 work to the host's own goroutine and answers.
 
+**Host code that panics** costs the one thing it was called for, never the
+process. There is one rule:
+
+- A cluster server whose host port panics puts its own state back and lets the
+  panic go on. It asks the host to take back what may have begun: Messages calls
+  `CancelMessage` for a message whose presentation panicked, DeviceEnergyManagement
+  cancels the adjustment or the pause with the cause Fault, LevelControl and OnOff
+  ask their `Sink` for Off.
+- The dispatcher ends the panic where it serves the command, the write or the read.
+  That one is answered `FAILURE`, the others of the same message are served as usual.
+  The log has the value and the stack of the code that raised it
+  (`matter.endpoint.panic`), and `panics.recovered` counts it. A cluster server of
+  the host's own needs no `recover`.
+- A goroutine the module started contains a panic at its root, and one that
+  serves several hosts or participants contains each of them, so the next one runs.
+- The listeners' own recovery is the last net: a message that panics outside a
+  cluster server is dropped there.
+
+What a panic leaves open stays open. A port that panicked may have done its work
+first. DoorLock treats a failed save, a panic or an error, as one that may have been
+written: it goes on with the records from before the command and saves them again
+with the next command that commits. Until such a save succeeds, a restart may find
+what was refused, such as a new PIN.
+
 **Cluster servers** (`MatterRead`, `MatterWrite`, `MatterInvoke`). No
 dispatcher lock is held while a server is called. A call runs on its
 session's turn, so a slow `MatterInvoke` delays that session's next
@@ -311,7 +335,7 @@ network belongs in a goroutine of its own: its query leaves only after the
 callback returned. A `log/slog` handler is no callback: it may run with
 the lock held and must not call the cache.
 
-*Source: `endpoint/dispatcher.go` (`TopologyDispatcher.Read`, `Write`, `Invoke`), `endpoint/settle_changes.go` (`settleGrace`, `settleBound`), `endpoint/overdue_call.go` (`callTurn`, `callLimit`, `maxOverdueCalls`), `internal/sessionturn/sessionturn.go` (`Leave`, `Keep`, `Overdue`), `bridge/receive.go`, `bridge/ackpump.go` (`owedInboundAck`, `refreshAckCounter`), `transport/mrp/ack.go` (`DefaultStandaloneAckDelay`), `im/subscription/engine.go` (`Manager.tick`), `cluster/onoff/server.go` (`Sink`, `Server.Set`), `internal/opqueue/opqueue.go` (`Queue`, the order of an endpoint's queues), `node/observers.go` (`Observers`), `cluster/core/operational_credentials.go` (`OnFabricRemoved`), `cluster/core/general_commissioning.go` (`OnCommissioningComplete`), `bridge/commissioning_window.go` (`OnTransition`), `node/surface_stability.go` (`deliverSurfaceChanges`), `device/lifecycle.go` (`OnChanged`, `OnChangedAsync`), `device/queue.go`, `client/interaction/handler.go` (`Subscriptions.handleReport`), `client/interaction/subscribe.go` (`SubscribeRequest.Updated`), `examples/reference-controller/cli/interact.go` (`cmdSubscribe`), `client/discovery/names.go` (`Names`, `receive`, `Close`), `client/discovery/turn.go` (`turn`), `internal/outbox/outbox.go` (`Queue`).*
+*Source: `endpoint/dispatcher.go` (`TopologyDispatcher.Read`, `Write`, `Invoke`), `endpoint/host_panic.go` (`OnPanicRecovered`), `endpoint/settle_changes.go` (`settleGrace`, `settleBound`), `endpoint/overdue_call.go` (`callTurn`, `callLimit`, `maxOverdueCalls`), `internal/sessionturn/sessionturn.go` (`Leave`, `Keep`, `Overdue`), `bridge/receive.go`, `bridge/ackpump.go` (`owedInboundAck`, `refreshAckCounter`), `transport/mrp/ack.go` (`DefaultStandaloneAckDelay`), `im/subscription/engine.go` (`Manager.tick`), `cluster/onoff/server.go` (`Sink`, `Server.Set`), `internal/opqueue/opqueue.go` (`Queue`, the order of an endpoint's queues), `node/observers.go` (`Observers`), `cluster/core/operational_credentials.go` (`OnFabricRemoved`), `cluster/core/general_commissioning.go` (`OnCommissioningComplete`), `bridge/commissioning_window.go` (`OnTransition`), `node/surface_stability.go` (`deliverSurfaceChanges`), `device/lifecycle.go` (`OnChanged`, `OnChangedAsync`), `device/queue.go`, `client/interaction/handler.go` (`Subscriptions.handleReport`), `client/interaction/subscribe.go` (`SubscribeRequest.Updated`), `examples/reference-controller/cli/interact.go` (`cmdSubscribe`), `client/discovery/names.go` (`Names`, `receive`, `Close`), `client/discovery/turn.go` (`turn`), `internal/outbox/outbox.go` (`Queue`).*
 
 ## Changing the topology
 

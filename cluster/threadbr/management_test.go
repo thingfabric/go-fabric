@@ -338,3 +338,25 @@ func TestManagementEndsARevertThatPanics(t *testing.T) {
 		t.Errorf("the next request is answered %v, want SUCCESS", st)
 	}
 }
+
+// TestManagementAnswersAnActivationWhoseReadPanics: a border router that panics when its
+// datasets are read after an activation costs that read alone. The request is answered
+// for what the activation did, the process goes on and the next request is not BUSY.
+func TestManagementAnswersAnActivationWhoseReadPanics(t *testing.T) {
+	t.Parallel()
+	br := newFake()
+	br.notFound = true
+	br.readPanics.Store(true)
+	s := newManagement(t, br, 0, true, nil)
+	next := tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset}
+	ctx, cancel := context.WithTimeout(caseCtx(), 10*time.Second)
+	defer cancel()
+	if _, err := s.MatterInvoke(ctx, tbrm.CmdSetActiveDatasetRequest, next); err != nil {
+		t.Errorf("SetActiveDatasetRequest = %v, want the activation's SUCCESS", err)
+	}
+	br.readPanics.Store(false)
+	br.set(func(f *fakeBorderRouter) { f.active, f.notFound = nil, true })
+	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, next); st != contract.StatusSuccess {
+		t.Errorf("the next request is answered %v, want SUCCESS", st)
+	}
+}

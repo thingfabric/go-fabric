@@ -94,6 +94,7 @@ func withoutTLV(ds []byte, typ byte) []byte {
 type fakeBorderRouter struct {
 	panics          atomic.Bool // SetActiveDataset panics
 	revertPanics    atomic.Bool // RevertActiveDataset panics
+	readPanics      atomic.Bool // Dataset panics once an activation returned
 	mu              sync.Mutex
 	name            string
 	agentID         []byte
@@ -155,6 +156,9 @@ func (f *fakeBorderRouter) InterfaceEnabled(context.Context) (bool, error) {
 }
 
 func (f *fakeBorderRouter) Dataset(_ context.Context, pending bool) ([]byte, error) {
+	if f.readPanics.Load() && len(f.started) > 0 {
+		panic("the driver cannot read")
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	switch {
