@@ -20,7 +20,7 @@ import (
 //
 // A panic ends the one command, write or read it was raised in, which answers FAILURE,
 // and the others of the message are served: matter.js answers FAILURE for whatever a
-// command throws (packages/protocol/src/action/server/CommandInvokeResponse.ts:515-558
+// command throws (#invokeCommand, packages/protocol/src/action/server/CommandInvokeResponse.ts:480-558
 // at 2fc8945be).
 func (d *TopologyDispatcher) OnPanicRecovered(fn func()) {
 	if d == nil {

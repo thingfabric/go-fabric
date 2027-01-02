@@ -14,8 +14,8 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 | Checked at their own `at <sha>`, the pin | 7636 |
 | **Checked at another matter.js commit** (their own `at <sha>`, not the pin) | 9 |
 | Checked against matterjs-server (`MATTERJS_SERVER_DIR`) at their `at <sha>` | 681 |
-| Drift-checked (the sentence names a name the file contains) | 7502 |
-| Hard-checked only | 8411 |
+| Drift-checked (the sentence names a name the file contains) | 7503 |
+| Hard-checked only | 8410 |
 | **Hard errors** | 0 |
 | **Drift** | 121 |
 

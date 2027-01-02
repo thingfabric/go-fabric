@@ -4767,17 +4767,17 @@ at `2fc8945be`), `moveToHueLogic` to `stopMoveStepLogic`
 (`packages/node/src/behaviors/color-control/ColorControlServer.ts:132-166`). An
 override that throws is answered with the status of a `StatusResponseError`, FAILURE
 for any other error, and the state the command wrote is rolled back
-(`packages/protocol/src/action/server/CommandInvokeResponse.ts:515-558`).
+(`#invokeCommand`, `packages/protocol/src/action/server/CommandInvokeResponse.ts:480-558`).
 
 Here the servers are not subclassed. `LevelWriter` and `ColorWriter` are asked for the
 value a command, a transition step or a scene is about to store, and an error is the
 refusal, with the same statuses. The server keeps the transitions and the coupling,
 which an override takes over; the Options check runs ahead of the override in matter.js
-(`LevelControlServer.ts:299-302`, `:420-423`, `:494-497`, the gate `:861-863`), as it
+(`#optionsAllowExecution`, `LevelControlServer.ts:861-863`), as it
 runs ahead of the writer here. What a command changed across clusters is undone by
 asking the host, not by a rollback
-(`packages/general/src/transaction/Tx.ts:1097-1110`,
-`packages/node/src/behavior/state/managed/Datasource.ts:1539-1551`): an On whose level was refused is taken
+(`#executeRollback`, `packages/general/src/transaction/Tx.ts:1097-1110`,
+`rollback`, `packages/node/src/behavior/state/managed/Datasource.ts:1539-1551`): an On whose level was refused is taken
 back through the OnOff cluster's `Sink`, before OnOff is stored. By design, with one
 limit: a device that does not switch off again stays on, OnOff reads true, and the
 command answers the refusal of the level. Pinned by
