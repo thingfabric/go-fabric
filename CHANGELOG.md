@@ -63,6 +63,7 @@ pseudo-version of `main`.
 
 ### Added
 
+- `im`: `AfterResponse.RunEach` runs the work left for after a response through a function of the caller's.
 - LevelControl: `levelcontroldef.LevelWriter` (`levelcontroldef.Declare.LevelWriter`, `levelcontrol.HeldConfig.LevelWriter`) lets a host refuse a level of the server that holds it. It is asked for each level of a command, a transition step or a scene before the level is stored; for the minimum a "with On/Off" command ends at, the OnOff `Sink` alone decides. A refused command answers the error's status, FAILURE without one, and leaves the level, OnOff and a running transition as they were; an On already made for it is taken back through the `Sink`, which has five seconds for it. It is refused beside `LevelSource` and `Ramp`.
 - `cluster/transition`: `Transition.Take`, asked before a transition replaces the running one, and `Engine.StartWith` and `Command.StartWith`, which hand all targets that apply at once to the command in one call.
 - `endpoint`: `TopologyDispatcher.OnPanicRecovered`.
@@ -91,6 +92,11 @@ pseudo-version of `main`.
 
 ### Fixed
 
+- A fabric whose row the store removed before it failed is removed completely: its sessions close without a restart.
+- `cluster/tls`: the certificate and client servers save again after a failed save, so a refused certificate or endpoint does not return after a restart.
+- A panic in work a command left for after its response no longer sends the controller a second answer, and a CASE session whose installation panics leaves no session or claim behind.
+- `cluster/energy`: an EVSE transfer whose meter could not be read at its start reports no energy in place of the meter's total.
+- `cluster/lock`: a lock that moved keeps its records and its auto-relock when the host's clock panics.
 - `cluster/thermo`: a `PresetStore` that panics no longer blocks every later setpoint and preset write; the next write brings the store up to date.
 - Thermostat, TLS Certificate and Client Management, General Commissioning's terms, Scenes, the OTA Requestor, Operational Credentials, the camera clusters, the Joint Fabric Datastore and the nonvolatile attributes: a store or port that panics leaves the state as an error does, and nothing stays locked.
 - A panic in the access check or in a cluster server's `MatterDescribe` answers the message with FAILURE in place of dropping it; one in the hook that takes a CASE session refuses the handshake. Both are logged as `matter.bridge.panic` and counted in `panics.recovered`.
