@@ -51,6 +51,8 @@ subscriptions and the read of BlueZ's objects (which has its own five
 seconds as well); it does not bound the radio, which lives until `Close`. A constructor fails when the system bus, BlueZ or the adapter is not
 there. A host that starts together with bluetoothd sets `Options.AwaitRadio`:
 the radio then opens without them and is taken up when the adapter appears.
+`Central.RadioErr` and `Peripheral.RadioErr` are nil while the adapter is there and
+say what is missing while it is not, for a status page.
 `DefaultAdapter`, `ErrNoAdapter`, `ErrServing` and
 `ErrUnsupported` are declared on every platform; off Linux the constructors
 return `ErrUnsupported`.

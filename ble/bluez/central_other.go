@@ -31,3 +31,5 @@ func (*central) Connect(context.Context, ble.Peripheral) (ble.Connection, error)
 }
 
 func (*central) Close() error { return nil }
+
+func (*central) radioErr() error { return ErrUnsupported }

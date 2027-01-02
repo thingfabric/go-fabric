@@ -89,6 +89,8 @@ func (b *fakeBus) NameOwner(_ context.Context, name string) (string, error) {
 // Epoch implements bus.
 func (b *fakeBus) Epoch() uint64 { return 0 }
 
+func (b *fakeBus) RadioErr() error { return nil }
+
 // ownerSender is the sender of bluetoothd's calls: the owner of org.bluez.
 func (b *fakeBus) ownerSender() dbus.Sender {
 	b.mu.Lock()

@@ -57,7 +57,8 @@ type Options struct {
 	SilenceTimeout time.Duration
 	// AwaitRadio opens the central although no proxy answers yet, as when a
 	// host and its proxies start together; each proxy is taken up when it
-	// answers or is discovered. Until then a scan hears nothing. Without
+	// answers or is discovered. Until then a scan hears nothing, and
+	// Central.RadioErr says what is missing. Without
 	// AwaitRadio, NewCentral fails then. A proxy that refuses fails it either
 	// way: waiting does not change a key.
 	AwaitRadio bool
@@ -294,6 +295,37 @@ func (c *Central) answering() int {
 		p.mu.Unlock()
 	}
 	return n
+}
+
+// RadioErr is nil while at least one proxy is connected, and what keeps every one
+// of them away while none is: [ErrProxyUnavailable] with each proxy's last error,
+// or [ErrNoProxies] while none is known, as discovery has found none yet. The
+// central goes on trying ([Options].AwaitRadio, or after a loss), so the error is
+// for a status page and ends nothing. It asks nobody and returns at once. A
+// closed central has an error too.
+func (c *Central) RadioErr() error {
+	if c.ctx.Err() != nil {
+		return fmt.Errorf("%w: the central is closed", ErrProxyUnavailable)
+	}
+	ps := c.proxyList()
+	if len(ps) == 0 {
+		return fmt.Errorf("%w: none was discovered over DNS-SD", ErrNoProxies)
+	}
+	errs := make([]error, 0, len(ps))
+	for _, p := range ps {
+		p.mu.Lock()
+		up, down := p.api != nil, p.down
+		p.mu.Unlock()
+		if up {
+			return nil
+		}
+		if down == nil { // about to be dialled
+			errs = append(errs, fmt.Errorf("%w: proxy %s", ErrProxyUnavailable, p.name))
+			continue
+		}
+		errs = append(errs, fmt.Errorf("%w: proxy %s: %w", ErrProxyUnavailable, p.name, down))
+	}
+	return errors.Join(errs...)
 }
 
 // proxyList is a snapshot of the proxy set.

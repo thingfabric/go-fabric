@@ -93,7 +93,8 @@ var ErrNoMatterService = errors.New("bluez: no Matter service with C1 and C2")
 type Error struct {
 	// Op is the BlueZ method, such as "org.bluez.Device1.Connect".
 	Op string
-	// Path is the object the call went to.
+	// Path is the object the call went to; empty for the connect to the system
+	// bus and a call to the bus itself.
 	Path string
 	// Name is the D-Bus error name, such as
 	// "org.freedesktop.DBus.Error.AccessDenied"; empty for a failure that
@@ -104,10 +105,14 @@ type Error struct {
 }
 
 func (e *Error) Error() string {
-	if e.Name != "" {
-		return fmt.Sprintf("bluez: %s on %s: %s: %v", e.Op, e.Path, e.Name, e.Err)
+	call := e.Op
+	if e.Path != "" {
+		call += " on " + e.Path
 	}
-	return fmt.Sprintf("bluez: %s on %s: %v", e.Op, e.Path, e.Err)
+	if e.Name != "" {
+		return fmt.Sprintf("bluez: %s: %s: %v", call, e.Name, e.Err)
+	}
+	return fmt.Sprintf("bluez: %s: %v", call, e.Err)
 }
 
 func (e *Error) Unwrap() error { return e.Err }

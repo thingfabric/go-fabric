@@ -50,7 +50,8 @@ func TestExportedOnEveryPlatform(t *testing.T) {
 }
 
 // TestCloseNilSafe: Close on a nil or zero radio returns nil on every
-// GOOS, so a deferred Close after a failed constructor is safe.
+// GOOS, so a deferred Close after a failed constructor is safe, and RadioErr
+// says that there is none.
 func TestCloseNilSafe(t *testing.T) {
 	var c *bluez.Central
 	var p *bluez.Peripheral
@@ -62,6 +63,9 @@ func TestCloseNilSafe(t *testing.T) {
 	} {
 		if err := cl.Close(); err != nil {
 			t.Fatalf("%s: Close = %v, want nil", name, err)
+		}
+		if err := cl.(interface{ RadioErr() error }).RadioErr(); err == nil {
+			t.Fatalf("%s: RadioErr = nil, and there is no radio", name)
 		}
 	}
 }

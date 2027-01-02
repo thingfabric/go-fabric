@@ -103,6 +103,9 @@ type proxy struct {
 	// failure is the last dial's error as logged, empty once a dial
 	// succeeded: NewCentral's first dial sets it, then only the run loop.
 	failure string
+	// down is why the proxy has no connection, the last dial's error or what
+	// ended the last connection; nil before the first. Guarded by mu.
+	down error
 }
 
 func newProxy(c *Central, cfg Proxy, more ...string) (*proxy, error) {
@@ -310,6 +313,9 @@ func (p *proxy) run(first *apiConn) {
 // proxy last answered or the error is another one, at Debug when it repeats.
 // A proxy that is unplugged for a week is one line, not one per attempt.
 func (p *proxy) unreachable(err error, more ...any) {
+	p.mu.Lock()
+	p.down = err
+	p.mu.Unlock()
 	level := slog.LevelWarn
 	if s := withoutSource(err); s == p.failure {
 		level = slog.LevelDebug
@@ -438,7 +444,7 @@ func (p *proxy) checkSilence(a *apiConn, now time.Time) error {
 func (p *proxy) detach(a *apiConn, cause error) {
 	p.mu.Lock()
 	if p.api == a {
-		p.api = nil
+		p.api, p.down = nil, cause
 	}
 	p.subscribed = false
 	p.haveFree = false

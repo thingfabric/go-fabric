@@ -33,3 +33,5 @@ func (*peripheral) RegisterService(context.Context, []byte) (contract.GATTServic
 }
 
 func (*peripheral) Close() error { return nil }
+
+func (*peripheral) radioErr() error { return ErrUnsupported }

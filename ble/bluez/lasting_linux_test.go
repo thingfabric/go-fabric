@@ -329,13 +329,23 @@ func TestAwaitRadio(t *testing.T) {
 			t.Fatalf("with AwaitRadio = %v", err)
 		}
 		defer func() { _ = p.Close() }()
+		radio := &Peripheral{p}
 		if _, err := p.RegisterService(t.Context(), nil); err == nil {
 			t.Error("a service registered without a radio")
 		}
+		if err := radio.RadioErr(); !errors.Is(err, errNoBus) {
+			t.Errorf("RadioErr without a system bus = %v, want the connect's error", err)
+		}
 		f.setDown(nil)
 		time.Sleep(time.Minute)
+		if err := radio.RadioErr(); !errors.Is(err, ErrNoAdapter) {
+			t.Errorf("RadioErr without an adapter = %v, want ErrNoAdapter", err)
+		}
 		adapterAdded(b, testAdapter)
 		synctest.Wait()
+		if err := radio.RadioErr(); err != nil {
+			t.Errorf("RadioErr once the adapter is there = %v", err)
+		}
 		if _, err := p.RegisterService(t.Context(), nil); err != nil {
 			t.Errorf("RegisterService once the adapter is there = %v", err)
 		}
@@ -353,5 +363,63 @@ func TestAwaitRadioTellsAMissingRight(t *testing.T) {
 	f := &fakeBuses{next: []*fakeBus{b}}
 	if _, err := openBus(t.Context(), busConfig{dial: f.dial, adapter: testAdapter, log: slog.Default(), await: true}); dbusName(err) != "org.freedesktop.DBus.Error.AccessDenied" {
 		t.Fatalf("openBus = %v, want AccessDenied", err)
+	}
+}
+
+// TestRadioErrFollowsTheAdapter: a radio that opened says at any time whether its
+// adapter is there, through a lost adapter and a lost system bus, and that it is
+// closed.
+func TestRadioErrFollowsTheAdapter(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		b, next := newFakeBus(), newFakeBus()
+		f := &fakeBuses{next: []*fakeBus{b, next}}
+		lb, _ := openFakeBus(t, f, false)
+		c, err := newCentral(t.Context(), lb, testAdapter, centralConfig{log: lb.log})
+		if err != nil {
+			t.Fatal(err)
+		}
+		radio := &Central{c}
+		check := func(when string, want error) {
+			t.Helper()
+			synctest.Wait()
+			if err := radio.RadioErr(); !errors.Is(err, want) {
+				t.Errorf("%s: RadioErr = %v, want %v", when, err, want)
+			}
+		}
+		check("open", nil)
+		adapterRemoved(b, testAdapter)
+		check("the adapter is gone", ErrNoAdapter)
+		adapterAdded(b, testAdapter)
+		check("the adapter is back", nil)
+		f.setDown(errNoBus)
+		_ = b.Close()
+		check("the system bus is gone", errBusLost)
+		time.Sleep(time.Minute)
+		check("the system bus stays away", errNoBus)
+		f.setDown(nil)
+		time.Sleep(time.Minute)
+		check("the system bus is back", nil)
+		_ = radio.Close()
+		check("closed", errBusLost)
+	})
+}
+
+// TestTheConnectsErrorNamesTheBus: the error of a system bus that is not there
+// says which one was tried.
+func TestTheConnectsErrorNamesTheBus(t *testing.T) {
+	for address, want := range map[string]string{
+		"":                       "bluez: connect to the default system bus (DBUS_SYSTEM_BUS_ADDRESS is not set): ",
+		"unix:path=/nowhere/bus": "bluez: connect to the system bus at unix:path=/nowhere/bus: ",
+	} {
+		t.Setenv("DBUS_SYSTEM_BUS_ADDRESS", address)
+		b, err := dialSystemBus(t.Context(), testAdapter)
+		if err == nil {
+			_ = b.Close()
+			t.Logf("%q: a system bus is there", address)
+			continue
+		}
+		if !strings.HasPrefix(err.Error(), want) {
+			t.Errorf("%q: %v, want %s…", address, err, want)
+		}
 	}
 }
