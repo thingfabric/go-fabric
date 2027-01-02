@@ -12,6 +12,7 @@ pseudo-version of `main`.
 
 ### Changed
 
+- **Breaking:** `controller/client`: a `Read`, `Write`, `Invoke`, `InvokeBatch` or `Node.AwaitAwake` that waits for a sleeping LIT node fails with the new `*client.ICDPeerNotAwaitedError` when the node's registration ends meanwhile, by `Forget`, the node's removal or the controller's close. Before, `AwaitAwake` returned nil and the request was sent to the sleeping node. Migration: treat the error as "not sent", beside `*client.ICDPeerAsleepError`. A node that leaves the LIT mode is sent to, as before. `icd.PeerWakefulness.AwaitAwake` has the results `AwaitNotNeeded` and `AwaitEnded`; a caller that compares with `AwaitAwakeResult` has to take `AwaitNotNeeded` as reachable too.
 - **Breaking:** `softwareupdate.Images.Find` returns `([]StoredImage, error)`. The error is nil only when the store was read whole; each image that could not be read is a `*softwareupdate.UnreadableImageError` in it, beside the images that were. Migration: take the second value; to go on with what was read, use the list and log the error.
 - **Breaking:** `store.Apply`, `store.Upgrade` and `controller/client/sqlstore`'s `Apply` and `Upgrade` take a `*slog.Logger` as their last argument, on which an upgrade names what it deleted or moved. They wrote that to `slog.Default()`, past the logger of a `node.Config` or `controller.Config`. A host that calls them passes its logger, or nil for `slog.Default()`; one that leaves the schemas to `node.New` and `controller.New` changes nothing. `sqlitestore.Apply` logs nothing and stays as it is.
 - **Breaking:** `energy.DeviceEnergyManagementServer.Close` and `deviceenergymanagement.Host.Close` take a context and return an error: they wait for the host's hook that runs, the cancel of an interrupted session among them, until the context ends at most. Migration: `Close()` becomes `Close(ctx)`.
@@ -166,6 +167,7 @@ pseudo-version of `main`.
 - An update check that could not read the stored images no longer withdraws the known updates when the store has no ledger. It is a failed check: `AvailableUpdates` keeps them, and the error and `UpdateCheckFinished.Err` name the product. `Images.CheckForUpdate` and `Images.CheckForVersion` return `dcl.ErrNotFound` only when nothing failed.
 - A node's QueryImage that meets a failed read of the stored images is answered with a failure, no longer with "not available", and its queued update waits instead of failing.
 - `softwareupdate.Images.Trim` keeps an image whose origin cannot be read, and a store without a ledger keeps one whose read fails midway; both were deleted. `Images.Store` and `Images.StoreFrom` return an error when the image they stored cannot be read back.
+- `controller/client`: `ICDClient.Unregister` honours `WithICDAwaitTimeout` and its context. An unregistration that returned an error no longer happens at the node's next Check-In.
 
 ## [0.52.0] — 2026-12-31
 
