@@ -27,7 +27,7 @@
 AGENTS.md	fbbad5ba53ab	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	45d7c3b883e9	0
+CHANGELOG.md	55985514a463	0
 CLA.md	1b9d6c99dcb0	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	c4ad7baa1675	0
@@ -1040,7 +1040,7 @@ client/peer/candidates_test.go	a0a30dff2a82	0
 client/peer/characterization_discovery_test.go	7a4643a33d46	0
 client/peer/connect_after_disconnect_by_design_test.go	25501fc30aae	0
 client/peer/connect_queue_test.go	9936b5aa92cd	0
-client/peer/connection.go	1f4f6cb24d7f	0
+client/peer/connection.go	b4e53453baf9	0
 client/peer/connection_busy_parity_matterjs_test.go	cbd123486394	0
 client/peer/connection_test.go	916f74b87bd5	0
 client/peer/descriptor.go	17a4d8fcd9fc	0
@@ -3500,7 +3500,7 @@ controller/client/testdata/compat/subscription_report.event.json	9f737a1e8d4a	0
 controller/client/testdata/compat/write_attribute.request.json	f48661075afb	0
 controller/client/typed_reads_consumer_test.go	a341f49f717c	0
 controller/client/unavailable_node_hooks_test.go	90e4a9885030	0
-controller/client/unfinished_commissioning.go	6b6db811e22d	0
+controller/client/unfinished_commissioning.go	52c416705fad	0
 controller/client/unjudged_test.go	1c680cfe6218	0
 controller/client/unknown_warned_internal_test.go	51ef63ca71e1	0
 controller/client/unowned_list_test.go	be5211956a5e	0
@@ -3516,7 +3516,7 @@ controller/commissioner/attestation_policy_test.go	dc357d92793a	0
 controller/commissioner/attested_pair_internal_test.go	0779b3b8718f	0
 controller/commissioner/channel_test.go	f3ace690a13a	0
 controller/commissioner/closed_session_rearm_parity_matterjs_test.go	83afae48bec3	0
-controller/commissioner/commissioner.go	cca7be26e117	0
+controller/commissioner/commissioner.go	71b507bdc925	0
 controller/commissioner/commissioning_cancel_parity_matterjs_test.go	56a05e8021ad	0
 controller/commissioner/commissioning_failsafe_expiry_parity_matterjs_test.go	80e8b2ece8e0	0
 controller/commissioner/connection.go	d1d95ae5469e	0
@@ -3910,7 +3910,7 @@ controller/trace_printable_internal_test.go	1a5fccc934da	0
 controller/tracing_test.go	da578fd0f0e8	0
 controller/trust_internal_test.go	b04641d5e431	0
 controller/trust_test.go	b598d123d8c8	0
-controller/unfinished_commissioning_test.go	d4f2b0a9f6ad	0
+controller/unfinished_commissioning_test.go	e7a01481033c	0
 controller/unfinished_decommission_test.go	c069c03544f6	0
 controller/units_internal_test.go	65ada25804a9	0
 controller/upgrade_fixtures_test.go	d1649aed34fd	0
@@ -5163,8 +5163,8 @@ internal/clockvar/clockvar.go	7cd4b3bedfaf	0
 internal/clockvar/clockvar_test.go	51659512676c	0
 internal/commissionbound/commissionbound.go	a3416f83335f	0
 internal/commissionbound/commissionbound_test.go	6249f2569fed	0
-internal/commissionbound/uncancelable.go	7af0591739b8	0
-internal/commissionbound/uncancelable_test.go	807b2ba58c3f	0
+internal/commissionbound/uncancelable.go	418ac1f36fad	0
+internal/commissionbound/uncancelable_test.go	510ea32a743a	0
 internal/controllerseam/controllerseam.go	a08f0c568796	0
 internal/coreseam/coreseam.go	b03cc5161928	0
 internal/dclcert/dclcert.go	6a5dfafd6298	0
@@ -5900,7 +5900,7 @@ node/window_generation_test.go	fc363a5640da	0
 node/window_on_demand_test.go	b2e1b8448d49	0
 node/window_salt_internal_test.go	7316aaea00fd	0
 node/wiring_internal_test.go	c2e3c72ecfff	0
-notes/parity/by_design.md	48d37c6e24cd	0
+notes/parity/by_design.md	74463c4324a8	0
 notes/parity/controller_profiles.md	d3e730b6952b	0
 notes/parity/matter/README.md	81a9e082d2d0	0
 notes/parity/matter/dnssd-query-packets.ts	85a62a76c5d9	0
