@@ -22,7 +22,7 @@ import (
 // AddNOC and before CommissioningComplete committed the fabric — here
 // CommissioningComplete fails because the store refuses its commit, and the
 // node is never stopped, as a power cut leaves it. The node that comes back on
-// the same database rolls the fabric back and runs its removal consequences
+// what the database held then rolls the fabric back and runs its removal consequences
 // before it serves: the host's OnFabricRemoved fires once, with the fabric's
 // identity, as connectedhomeip's Server::Init schedules the fail-safe
 // cleanup for the fabric FabricTable::Init deleted
@@ -59,9 +59,16 @@ func TestRestartRollsBackAnUncommittedFabricWithItsRemoval(t *testing.T) {
 	if fabrics, err := n.FabricInfos(context.Background()); err != nil || len(fabrics) != 1 {
 		t.Fatalf("fabrics before the restart: %+v, %v; want the uncommitted one", fabrics, err)
 	}
-	// Power is back: the store works again.
+	// The power goes: what is stored now is what the node finds when it comes
+	// back, on a store that works again. It is a copy, because the first node
+	// still runs here: on a store that works again it would roll back itself.
+	left := filepath.Join(t.TempDir(), "node.db")
+	if _, err := db.Exec(`VACUUM INTO ?`, left); err != nil {
+		t.Fatal(err)
+	}
+	back := openDB(t, left)
 	for _, trigger := range []string{"refuse_commit", "refuse_marker_clear", "refuse_removal"} {
-		if _, err := db.Exec(`DROP TRIGGER ` + trigger); err != nil {
+		if _, err := back.Exec(`DROP TRIGGER ` + trigger); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -70,7 +77,7 @@ func TestRestartRollsBackAnUncommittedFabricWithItsRemoval(t *testing.T) {
 		mu      sync.Mutex
 		removed []node.FabricInfo
 	)
-	again := newNode(t, minimalConfig(openDB(t, path)))
+	again := newNode(t, minimalConfig(back))
 	again.Observe(node.Observers{OnFabricRemoved: func(_ context.Context, info node.FabricInfo) {
 		mu.Lock()
 		removed = append(removed, info)

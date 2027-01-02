@@ -5690,7 +5690,7 @@ node/pase_session_gate_test.go	d84ccae4132e	0
 node/peer_client_internal_test.go	e94c17473a13	0
 node/peer_path.go	807b52faca18	0
 node/peer_path_test.go	5709ec084ac1	0
-node/pending_fabric_restart_test.go	b173af3a205e	0
+node/pending_fabric_restart_test.go	7ede39333f2a	0
 node/pending_state_paths_test.go	096af057ee9b	0
 node/persist.go	bfd5cf47fe53	0
 node/persist_atomic_test.go	7e4c364f9571	0
@@ -5769,7 +5769,7 @@ node/store_path.go	7addd60dca67	0
 node/store_path_test.go	d8b0eb5a1999	0
 node/store_sealer_test.go	16a78fbe3241	0
 node/store_variant_test.go	7cfd770dd5bd	0
-node/stored_fabrics_test.go	fddd6dcd8a95	0
+node/stored_fabrics_test.go	045c19fa7b86	0
 node/stored_node_label_parity_matterjs_test.go	dc4c76b6aa70	0
 node/stored_subscription_session_parity_matterjs_test.go	a8a4f6e463ab	0
 node/surface.go	fb91349f7f14	0

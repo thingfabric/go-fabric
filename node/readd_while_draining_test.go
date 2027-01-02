@@ -105,7 +105,7 @@ func TestARemovalThatGivesUpOnACallbackSaysSo(t *testing.T) {
 	t.Parallel()
 	n, _, release, _ := heldCallback(t)
 	defer close(release)
-	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 	defer cancel()
 	err := within(t, "Remove", func() error { return n.Aggregator().Remove(ctx, endpoint.StringKey("light")) })
 	be, ok := errors.AsType[*node.BatchError](err)

@@ -277,10 +277,14 @@ func TestAFabricWithoutAnIdentityIsNotReadAgain(t *testing.T) {
 }
 
 // heldJoin is a radio whose join ends with its context alone: the access point is
-// not up yet.
-type heldJoin struct{ contract.WiFiDriver }
+// not up yet. began runs once the join waits.
+type heldJoin struct {
+	contract.WiFiDriver
+	began func()
+}
 
-func (heldJoin) ConnectNetwork(ctx context.Context, _, _ []byte) (status uint8, debugText string, errorValue int32) {
+func (j heldJoin) ConnectNetwork(ctx context.Context, _, _ []byte) (status uint8, debugText string, errorValue int32) {
+	j.began()
 	<-ctx.Done()
 	return 1, "no access point", 0
 }
@@ -294,11 +298,11 @@ func TestAJoinThatOutlastsStartKeepsTheFabrics(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := &busyFabrics{Port: ports.Credentials}
-	n, adv, _ := startOnBusyStore(t, st, ports, func(cfg *node.Config) {
-		cfg.Network.WiFi = &node.WiFi{Driver: heldJoin{}}
-	})
-	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
+	n, adv, _ := startOnBusyStore(t, st, ports, func(cfg *node.Config) {
+		cfg.Network.WiFi = &node.WiFi{Driver: heldJoin{began: cancel}}
+	})
 	if err := n.Start(ctx); err != nil {
 		t.Fatalf("Start = %v, want the fabrics loaded ahead of the join", err)
 	}
