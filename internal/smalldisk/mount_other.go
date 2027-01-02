@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors.
 
-//go:build !darwin
+//go:build !darwin && !linux
 
 package smalldisk
 
@@ -10,11 +10,10 @@ import (
 	"testing"
 )
 
-// New skips the test: this operating system mounts no disk image for a user
-// without rights of its own.
+// New skips the test: no small file system is made here.
 func New(tb testing.TB) *Disk {
 	tb.Helper()
-	tb.Skip("this OS mounts no disk image without root; macOS does (GOOS darwin)")
+	tb.Skip("no file system small enough to fill is made on this OS; macOS and, for root, Linux make one")
 	return nil
 }
 

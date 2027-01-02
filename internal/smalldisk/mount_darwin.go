@@ -4,18 +4,19 @@
 package smalldisk
 
 import (
+	"context"
 	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
-	"strings"
-	"syscall"
 	"testing"
+	"time"
 )
 
-// prefix begins the name of each disk's directory; the process id follows.
-const prefix = "go-fabric-smalldisk-"
+// patience is how long hdiutil may take. It answers in a second; while the system's disk
+// image service is stuck it never does.
+const patience = time.Minute
 
 // New mounts an empty disk of 8 MiB, which macOS lets a user without rights of its
 // own do (hdiutil). It is detached at the end of the test, and the one of a test
@@ -34,13 +35,18 @@ func New(tb testing.TB) *Disk {
 			tb.Error(err)
 		}
 	})
-	err = errors.Join(
-		os.Mkdir(mount, 0o700),
-		hdiutil("create", "-quiet", "-size", strconv.Itoa(imageMiB)+"m", "-fs", "HFS+", "-volname", filepath.Base(dir), image),
-		hdiutil("attach", "-quiet", "-nobrowse", "-mountpoint", mount, image),
-	)
+	err = os.Mkdir(mount, 0o700)
+	if err == nil {
+		err = hdiutil("create", "-quiet", "-size", strconv.Itoa(imageMiB)+"m", "-fs", "HFS+", "-volname", filepath.Base(dir), image)
+	}
+	if err == nil {
+		err = hdiutil("attach", "-quiet", "-nobrowse", "-mountpoint", mount, image)
+	}
 	if err == nil {
 		err = checkSmall(mount)
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		tb.Skipf("the disk image service of this machine does not answer: %v", err)
 	}
 	if err != nil {
 		tb.Fatal(err)
@@ -61,34 +67,14 @@ func remove(dir string) error {
 	return os.RemoveAll(dir)
 }
 
-// detachLeft removes the disks of processes that ended without their cleanup.
-func detachLeft() {
-	left, _ := filepath.Glob(filepath.Join(os.TempDir(), prefix+"*"))
-	for _, dir := range left {
-		pid, _, _ := strings.Cut(strings.TrimPrefix(filepath.Base(dir), prefix), "-")
-		if n, err := strconv.Atoi(pid); err == nil && n > 0 && errors.Is(syscall.Kill(n, 0), syscall.ESRCH) {
-			_ = remove(dir)
-		}
-	}
-}
-
 func hdiutil(args ...string) error {
-	out, err := exec.Command("hdiutil", args...).CombinedOutput() //nolint:gosec,noctx // the arguments above; ends by itself
+	ctx, cancel := context.WithTimeout(context.Background(), patience)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "hdiutil", args...) //nolint:gosec // the arguments above
+	cmd.WaitDelay = time.Second
+	out, err := cmd.CombinedOutput()
 	if err != nil {
-		return errors.Join(errors.New("hdiutil "+args[0]+": "+string(out)), err)
+		return errors.Join(errors.New("hdiutil "+args[0]+": "+string(out)), err, ctx.Err())
 	}
 	return nil
-}
-
-// fileSystem is the device dir is on and the size of its file system.
-func fileSystem(dir string) (device, size uint64, err error) {
-	var st syscall.Stat_t
-	if err := syscall.Stat(dir, &st); err != nil {
-		return 0, 0, &os.PathError{Op: "stat", Path: dir, Err: err}
-	}
-	var fs syscall.Statfs_t
-	if err := syscall.Statfs(dir, &fs); err != nil {
-		return 0, 0, &os.PathError{Op: "statfs", Path: dir, Err: err}
-	}
-	return uint64(st.Dev), fs.Blocks * uint64(fs.Bsize), nil //nolint:gosec // an id, compared
 }
