@@ -843,7 +843,11 @@ func (e *UnreadableImageError) Unwrap() []error { return []error{ErrOTA, e.Err} 
 // returns it as an error.
 func (i *Images) unreadable(ctx context.Context, name string, n imageName, err error) *UnreadableImageError {
 	i.log.WarnContext(ctx, "ota.images.unreadable", slog.String("file", name), slog.Any("err", err))
-	return &UnreadableImageError{Filename: name, SoftwareVersion: uint32(min(n.version, math.MaxUint32)), Err: err}
+	version := uint32(math.MaxUint32) // a name may state more than a version holds
+	if n.version <= math.MaxUint32 {
+		version = uint32(n.version)
+	}
+	return &UnreadableImageError{Filename: name, SoftwareVersion: version, Err: err}
 }
 
 // joinUnreadable joins the errors of images that could not be read; nil for
