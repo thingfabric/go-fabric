@@ -326,9 +326,9 @@ func (w *sessionWatch) nodeRemoved(nodeID datatype.NodeID) {
 	}
 }
 
-// sweep ends, once per endpoint and run unless one was missed, the sessions the camera holds for
-// this controller that no local record names, one after the other in id
-// order on a goroutine of the watch. Mirrors matterjs-server
+// sweep ends, once per endpoint and run unless one was missed, the sessions the
+// camera holds for this controller that no local record names, one after the
+// other in id order on a goroutine of the watch. Mirrors matterjs-server
 // packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:196-222
 // at 9df552b, which sends them all at once (:203-217).
 // The order is BD-matterjs-server-Camera-SessionWatch.
@@ -364,6 +364,12 @@ func (w *sessionWatch) sweep(t target, ours map[uint16]bool) {
 		defer w.work.Done()
 		result := sweepIdle
 		for _, id := range leftovers {
+			if w.offerInFlight(t) {
+				// The camera may have given one of the ids to the offer's
+				// session, which nobody here knows yet.
+				result = max(result, sweepHeldOff)
+				break
+			}
 			if w.io.requestorSessionIDs(t)[id] {
 				continue // the camera gave it to a new session since the report
 			}
@@ -391,6 +397,8 @@ const (
 	sweepClean
 	// sweepStale: the camera did not know a session its report lists.
 	sweepStale
+	// sweepHeldOff: an offer came between; what is left waits for a later sweep.
+	sweepHeldOff
 	// sweepFailed: an EndSession failed.
 	sweepFailed
 )
@@ -417,6 +425,7 @@ func (w *sessionWatch) sweepDone(t target, result sweepResult) {
 	switch {
 	case result == sweepFailed, result == sweepStale && e.missed:
 		e.failures++
+	case result == sweepHeldOff:
 	case !e.missed:
 		return
 	default:
@@ -427,7 +436,7 @@ func (w *sessionWatch) sweepDone(t target, result sweepResult) {
 		e.missed, e.failures, e.retryAt = false, 0, time.Time{}
 		return
 	}
-	if result != sweepIdle {
+	if result != sweepIdle && result != sweepHeldOff {
 		// Also after success: the image lists an ended session until the
 		// camera's next report.
 		e.retryAt = w.clk.Now().Add(leftoverSweepRetryDelay)
@@ -435,9 +444,20 @@ func (w *sessionWatch) sweepDone(t target, result sweepResult) {
 	e.swept, n.swept = false, false
 }
 
+// offerInFlight reports whether an offer to the endpoint is under way.
+func (w *sessionWatch) offerInFlight(t target) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	n := w.nodes[t.nodeID]
+	if n == nil {
+		return false
+	}
+	e := n.endpoints[t.endpointID]
+	return e != nil && e.establishing > 0
+}
+
 // endLeftover ends one leftover; NOT_FOUND is a session already gone, ended
-// false. The
-// EndSession runs within the device cleanup budget, so one the camera
+// false. The EndSession runs within the device cleanup budget, so one the camera
 // never answers ends at the deadline. Mirrors matterjs-server
 // packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:242-251 at 9df552b.
 func (w *sessionWatch) endLeftover(k sessionKey) (ended bool, err error) {

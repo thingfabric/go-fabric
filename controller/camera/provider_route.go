@@ -54,7 +54,7 @@ type OfferOptions struct {
 	//
 	// ctx is the service's values, as the [Observer]'s is. SessionOpened runs
 	// where the response arrives, on the client stack's receive path, or on the
-	// offer's goroutine, and outside the service's locks. The Observer's rules
+	// offer's goroutine, with the offer itself held. The Observer's rules
 	// hold: it must not block and must not call the Service, its
 	// Provider or the node synchronously. A panic is logged, and the offer goes
 	// on.

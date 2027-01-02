@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -359,6 +360,28 @@ func TestMissedSessionSweep(t *testing.T) {
 		w.reportCompleted(node)
 		w.wait()
 		wantEnded(t, f, 7)
+	})
+	t.Run("stops for an offer that comes between two ends", func(t *testing.T) {
+		f, w, _, _ := newWatchFixture()
+		f.set(datatype.EndpointNumber(wEndpoint), ours(7, 8, 9))
+		f.endGate = make(chan struct{})
+		w.reportCompleted(node)
+		for begun := 0; begun == 0; _, _, begun = f.snapshot() { // until the sweep is at 7
+			runtime.Gosched()
+		}
+		_, _ = establishingDo(w, tTarget5(), func() (struct{}, error) {
+			close(f.endGate)
+			w.wait()
+			wantEnded(t, f, 7)
+			f.mu.Lock()
+			f.requestor[8] = true // the camera gives the offer's session the id
+			f.mu.Unlock()
+			return struct{}{}, nil
+		})
+		f.set(datatype.EndpointNumber(wEndpoint), ours(8, 9))
+		w.reportCompleted(node)
+		w.wait()
+		wantEnded(t, f, 7, 9)
 	})
 	t.Run("ends a second missed session after the first", func(t *testing.T) {
 		f, w, clk, _ := newWatchFixture()

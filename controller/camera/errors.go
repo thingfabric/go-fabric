@@ -172,12 +172,11 @@ func (*ExhaustedError) Error() string { return "Camera has no capacity for this 
 var ErrStreamInUse = errors.New("camera: a session still uses the stream")
 
 // ErrSessionEnded is the answer to an SDP answer or ICE candidates for a session
-// that has ended:
-// what had not been sent by then stays unsent. It is this controller's own
-// finding, never a status of the camera.
+// that has ended: what had not been sent by then stays unsent. It is this
+// controller's own finding, never a status of the camera.
 //
-// matterjs-server answers its error 8 in that case, for a session its client
-// named by key (packages/ws-controller/src/server/WebSocketControllerHandler.ts:2153-2159
+// matterjs-server answers its error 8 to ICE candidates in that case, for a
+// session its client named by key (packages/ws-controller/src/server/WebSocketControllerHandler.ts:2153-2159
 // at 9df552b); by id it does not look.
 var ErrSessionEnded = errors.New("camera: the session has ended")
 
