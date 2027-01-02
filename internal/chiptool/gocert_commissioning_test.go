@@ -1263,6 +1263,11 @@ func postRemovalRefusal(err error) error {
 	if errors.Is(err, peer.ErrClosed) {
 		return nil
 	}
+	// The same refusal one layer up: from the Leave event on, the Go client
+	// sends nothing to the node it is removing, also while that is under way.
+	if errors.Is(err, client.ErrClosed) {
+		return nil
+	}
 	return fmt.Errorf("neither a status the removal explains nor a failure to reach the TH within %s: %w", postRemovalTimeout, err)
 }
 
