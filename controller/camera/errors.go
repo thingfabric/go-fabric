@@ -171,7 +171,8 @@ func (*ExhaustedError) Error() string { return "Camera has no capacity for this 
 // at 9df552b.
 var ErrStreamInUse = errors.New("camera: a session still uses the stream")
 
-// ErrSessionEnded is the answer to ICE candidates for a session that has ended:
+// ErrSessionEnded is the answer to an SDP answer or ICE candidates for a session
+// that has ended:
 // what had not been sent by then stays unsent. It is this controller's own
 // finding, never a status of the camera.
 //

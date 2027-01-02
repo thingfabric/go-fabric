@@ -748,6 +748,7 @@ length in as many commands as keep each within one UDP message, try every one
 and return the first failure. They stop once the session has ended, with
 `camera.ErrSessionEnded` if nothing failed before; for an id the service holds
 no session for, every command goes out and the camera's answer decides.
+`Session.ProvideAnswer` is `camera.ErrSessionEnded` after the end as well.
 `Provider.ProvideICECandidates` is the command itself: one invoke over TCP, and
 `exchange.ErrMessageTooLarge` for a list that exceeds what the camera takes
 there.

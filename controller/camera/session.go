@@ -271,8 +271,9 @@ func (s *Session) Signals() <-chan controller.CameraSignal { return s.box.out }
 // ProvideAnswer sends the host's SDP answer to a camera's Offer
 // (ModeSolicitOffer); it travels over TCP (the command's Large Message
 // quality). The request is held to the cluster's model first, as
-// [Provider.ProvideAnswer] holds it. After the service's Close it is
-// [ErrClosed].
+// [Provider.ProvideAnswer] holds it. Once the session ended nothing is
+// sent and it is [ErrSessionEnded], also when the camera gave its id to
+// another one. After the service's Close it is [ErrClosed].
 func (s *Session) ProvideAnswer(ctx context.Context, sdp string) error {
 	if s.svc.isClosed() {
 		return ErrClosed
@@ -280,6 +281,9 @@ func (s *Session) ProvideAnswer(ctx context.Context, sdp string) error {
 	req := wpdef.ProvideAnswerRequest{WebRtcSessionId: s.ID, Sdp: sdp}
 	if err := CheckProviderRequest(s.Node.Version(), req); err != nil {
 		return err
+	}
+	if s.svc.m.sessions.ended(s.life) {
+		return ErrSessionEnded
 	}
 	return s.svc.io.command(ctx, s.t, req)
 }

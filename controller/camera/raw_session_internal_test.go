@@ -242,6 +242,14 @@ func TestCandidatesStopWithTheirSession(t *testing.T) {
 		if got := sent(); len(got) != 0 {
 			t.Errorf("sent %q", got)
 		}
+		answers := 0
+		f.svc.io = &clientIO{link: &scriptedLink{send: func(context.Context, target, datatype.ClusterID, datatype.CommandID, spec.Encodable) (any, error) {
+			answers++
+			return nil, nil
+		}}}
+		if err := s.ProvideAnswer(t.Context(), psOffer); !errors.Is(err, ErrSessionEnded) || answers != 0 {
+			t.Errorf("ProvideAnswer = %v after %d commands, want ErrSessionEnded after none", err, answers)
+		}
 	})
 	t.Run("a given-up offer leaves no record", func(t *testing.T) {
 		f := newPSFixture()
