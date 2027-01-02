@@ -211,7 +211,8 @@ func releaseLocked(key string) {
 	delete(held.locks, key)
 	_ = os.Remove(key + pidSuffix)
 	if h.file != nil {
-		_ = h.file.Close() // closing the descriptor releases the lock
+		unlockFD(h.file)
+		_ = h.file.Close()
 	}
 }
 

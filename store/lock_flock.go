@@ -23,3 +23,10 @@ func lockFD(f *os.File) (held bool, err error) {
 	}
 	return false, err
 }
+
+// unlockFD frees the lock on f. Closing f alone frees it only once every copy of
+// the descriptor is closed, and a child process this one starts has one between its
+// fork and its exec.
+func unlockFD(f *os.File) {
+	_ = syscall.Flock(int(f.Fd()), syscall.LOCK_UN) //nolint:gosec // a descriptor fits an int
+}
