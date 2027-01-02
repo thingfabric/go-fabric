@@ -355,7 +355,7 @@ func markRestored(ctx context.Context, tx *sql.Tx, decision string) error {
 	if err != nil {
 		return err
 	}
-	for key, value := range map[Setting]string{SettingRestored: strconv.FormatInt(drawn.Int64()+1<<20, 10), settingDecision: decision, settingStart: storeseam.MarkRestored} {
+	for key, value := range map[Setting]string{SettingRestored: strconv.FormatInt(drawn.Int64()+1<<20, 10), settingDecision: decision, settingStart: storeseam.MarkRestored + " " + rand.Text()} {
 		if value == "" {
 			continue
 		}

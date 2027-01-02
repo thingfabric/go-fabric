@@ -37,6 +37,15 @@ func startMark(ctx context.Context, q querier) (mark string, can bool, err error
 	return mark, err == nil, err
 }
 
+// startMarkAlone is [storeseam.StartMarkAlone].
+func startMarkAlone(ctx context.Context, path string) (mark string, err error) {
+	err = lookAlone(path, func(db *sql.DB) (err error) {
+		mark, _, err = startMark(ctx, db)
+		return err
+	})
+	return mark, err
+}
+
 // setStartMark writes the mark of a database that has settings.
 func setStartMark(ctx context.Context, db execer, mark string) error {
 	_, err := db.ExecContext(ctx, `INSERT INTO matter_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`,

@@ -6,7 +6,11 @@ package backup
 import (
 	"context"
 	"crypto/rand"
+	"database/sql"
+	"errors"
+	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"thingfabric.dev/go-fabric/internal/storeseam"
@@ -38,31 +42,60 @@ func (b *beginning) lookForPutBack(ctx context.Context, it *item) (err error) {
 // isPutBack reports whether the live store of it, which the marker lists, is another one
 // than the last start left: an older copy somebody put there. One that cannot be read is
 // for its check, or for the role's open, to judge.
+//
+// A copy beside the log of the store that was there is refused: SQLite would play the log
+// into it, and the two are of different moments.
 func (b *beginning) isPutBack(ctx context.Context, it *item) (bool, error) {
 	if there, err := holdsSomething(b.path(it.Name)); err != nil || !there {
 		return false, nil //nolint:nilerr // [beginning.liveState] tells of it
 	}
-	db, err := b.held[it.Name].Open()
-	if err != nil {
-		return false, nil //nolint:nilerr // as above
+	// The start that gave the store its name closed it, which brought the name into the
+	// file itself. So the file alone never has an older one, whatever log a kill left.
+	alone, err := storeseam.StartMarkAlone(ctx, b.held[it.Name].Path)
+	other := err == nil && alone != "" && !b.isOurs(it.Name, alone)
+	var mark string
+	can := false
+	read := func(db *sql.DB) (err error) {
+		mark, can, err = storeseam.StartMark(ctx, db)
+		return err
 	}
-	defer func() { _ = db.Close() }()
-	mark, can, err := storeseam.StartMark(ctx, db)
-	if ctx.Err() != nil {
+	if other {
+		err = storeseam.Look(ctx, b.held[it.Name].Path, read)
+	} else if db, openErr := b.held[it.Name].Open(); openErr != nil {
+		err = openErr
+	} else {
+		err = errors.Join(read(db), db.Close())
+	}
+	switch {
+	case ctx.Err() != nil:
 		return false, ctx.Err()
-	}
-	if err != nil || !can {
-		return false, nil //nolint:nilerr // as above
-	}
-	known := b.mark.Started[it.Name]
-	switch mark {
-	case storeseam.MarkCopy:
+	case err != nil || !can:
+		return other, nil //nolint:nilerr // as above
+	case !b.isOurs(it.Name, mark):
 		return true, nil
-	case storeseam.MarkRestored: // [store.Restore] put it there, or the numbers were raised
+	case other:
+		// It stays on the marker, so that the next start finds the same.
+		it.unread, it.Reason, it.Err = true, Refused, fmt.Errorf("backup: %s is an older copy beside the log of the store that was there: remove %s-wal and %s-journal, or put the copy in place with store.Restore", it.Name, it.Name, it.Name)
 		return false, nil
 	}
+	if first, _, _ := strings.Cut(mark, " "); first == storeseam.MarkRestored {
+		it.restored = mark
+	}
+	return false, nil
+}
+
+// isOurs reports whether mark is that of the store name as the last start left it, or as
+// [store.Restore] put it there since.
+func (b *beginning) isOurs(name, mark string) bool {
+	known := b.mark.Started[name]
 	id, former, _ := strings.Cut(mark, " ")
-	return id != known && (id == "" || former != known), nil
+	switch id {
+	case storeseam.MarkCopy:
+		return false
+	case storeseam.MarkRestored:
+		return !slices.Contains(b.mark.Restored[name], mark)
+	}
+	return id == known || id != "" && former == known
 }
 
 // drawStarts draws the names of this start. One that goes on with the decision of a start
@@ -87,11 +120,6 @@ func (b *beginning) markStarts(ctx context.Context, items []*item) error {
 		if b.started[it.Name] == "" || it.Source == None || it.NumbersErr != nil {
 			continue
 		}
-		// A migration under way is told by the content of the file, see [underWay].
-		if pending, err := exists(filepath.Join(b.dir, BeforeMigration, it.Name, migrating)); b.taken(it.Name) && (pending || err != nil) {
-			delete(b.started, it.Name)
-			continue
-		}
 		if err := b.steps.before("mark the start of " + it.Name); err != nil {
 			return err
 		}
@@ -100,7 +128,7 @@ func (b *beginning) markStarts(ctx context.Context, items []*item) error {
 			return ctx.Err()
 		}
 		// Without a marker each store was raised, which alone says that it is the one.
-		if !can || err != nil && b.marked {
+		if b.marked && (!can || err != nil) {
 			delete(b.started, it.Name)
 		}
 	}
@@ -108,17 +136,34 @@ func (b *beginning) markStarts(ctx context.Context, items []*item) error {
 }
 
 func (b *beginning) markStart(ctx context.Context, name string) (can bool, err error) {
+	// The former name is that of the marker on the disk, which a later process reads, not
+	// of one that could not be written.
+	onDisk, _, err := readMark(b.path(Marker))
+	if err != nil {
+		return true, err
+	}
 	db, err := b.held[name].Open()
 	if err != nil {
 		return true, err
 	}
-	former := ""
-	if b.marked {
-		former = b.mark.Started[name]
+	defer func() { err = errors.Join(err, db.Close()) }()
+	// A migration under way is told by the content of the file, which the name changes.
+	migration := filepath.Join(b.dir, BeforeMigration, name, migrating)
+	before, pending := readUnderWay(migration)
+	if pending {
+		state, err := b.stateOf(ctx, db, name)
+		if err != nil {
+			return true, err
+		}
+		pending = state == before.State
 	}
-	can, err = storeseam.MarkStart(ctx, db, startText(b.started[name], former))
-	if closeErr := db.Close(); err == nil {
-		err = closeErr
+	can, err = storeseam.MarkStart(ctx, db, startText(b.started[name], onDisk.Started[name]))
+	if err != nil || !can || !pending {
+		return can, err
 	}
-	return can, err
+	// Where this fails the next copy is one too many.
+	if before.State, err = b.stateOf(ctx, db, name); err == nil {
+		_ = writeUnderWay(migration, before)
+	}
+	return true, nil
 }

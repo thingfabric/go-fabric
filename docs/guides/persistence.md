@@ -295,7 +295,7 @@ with its value, in the same transaction, when the value is deleted.
 | `gendiag.reboot_count` | the facade | RebootCount: 0 on a database's first boot, then one more per boot; a count the store refuses is saved later in the run |
 | `gendiag.operational_ms` | the facade | accumulated operational time (`gendiag.operational_hours` is read once as its legacy form) |
 | `ota_requestor.state` | `store` | the OTA requestor's state |
-| `store.start` | `store/backup` | the name the last start drew for the store, which the marker of the directory has as well; `copy` in a file `store.Snapshot` wrote, `restored` once the numbers were raised |
+| `store.start` | `store/backup`, `store.Snapshot`, `store.Restore` | the name the last start drew for the store, which the marker of the directory has as well; `copy` in a file `store.Snapshot` wrote, `restored` and a name once the numbers were raised |
 | `store.restored` | `store.Restore` | a number drawn at each restore, by which a counter in a sealed record goes on past the one the snapshot holds: the serial numbers of a controller's CA (`controller/ca`) |
 | `door_lock.credential_key` | `cluster/lock` | the key the DoorLock server encrypts credential data with; sealed under `store.NewSealed` |
 | `icd_management.key` (`store.SettingICDKey`) | `store` | the key a store without a sealer seals the ICD registrations' keys with; created with the first registration. A store from `store.NewSealed` creates none (its sealer seals the ICD keys) and seals one an earlier store left |
@@ -948,6 +948,7 @@ the host's `Check`.
 | yes | sound | missing or empty | the snapshot | `RestoredInPlace` |
 | yes | sound | damaged | the snapshot; the live one is set aside. Log an error | `RestoredOverDamaged` |
 | yes | unsound, or without the store | missing or damaged | nothing: refused, and unchanged | `Refused` |
+| yes | any | an older copy beside the log of the former store | nothing: refused, and unchanged | `Refused` |
 | yes | none | missing or empty | nothing: the role sets a new one up, or refuses with `MustExist` | `Missing` |
 | does not list the store | any | missing | nothing: a store that is new here | `New` |
 | does not list the store | none | sound | the live one; its numbers are raised | `AtRest` |
@@ -1011,7 +1012,9 @@ name is not looked at.
   the store and into the marker. So a start sees that somebody replaced the file of a
   listed store by an older copy while the daemon was stopped: it checks the file whole,
   raises its numbers once, and says `PutBack`. A file `store.Snapshot` wrote says itself
-  that it is a copy, whichever run it is of. Two things stay unseen. One is a plain copy of
+  that it is a copy, whichever run it is of. A copy beside the `-wal` or `-journal` that
+  the former store left after a kill is `Refused` until that file is removed, and nothing is
+  changed: SQLite would mix the two. Two things stay unseen. One is a plain copy of
   the file (`cp`) made while the daemon ran and put back before the next start: it has the
   name of that run, and the numbers of its moment. The other is the time in which the name
   could not be written, on a full disk for instance, until a start can. `store.Restore` is

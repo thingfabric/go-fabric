@@ -254,10 +254,12 @@ type item struct {
 	former string
 	// from is the file that replaces the live one, "" for none.
 	from string
-	// unread: the live file could not be looked at.
+	// unread: the live file could not be looked at, or is not to be opened.
 	unread bool
 	// putBack: the live store is not the one the last start left.
 	putBack bool
+	// restored is the mark by which the live store says that [store.Restore] put it there.
+	restored string
 	// again: an earlier start did it, see [mark].Untold.
 	again bool
 }
@@ -541,6 +543,13 @@ func (b *beginning) decide(ctx context.Context, items []*item) ([]*item, error) 
 		}
 	}
 	for _, it := range items {
+		it.LiveTime = b.liveTime(it.Name)
+		if err := b.lookForPutBack(ctx, it); err != nil {
+			return nil, err
+		}
+		if it.Reason == Refused {
+			continue
+		}
 		if err := b.decideOne(ctx, it); err != nil {
 			return nil, err
 		}
@@ -549,7 +558,6 @@ func (b *beginning) decide(ctx context.Context, items []*item) ([]*item, error) 
 }
 
 func (b *beginning) decideOne(ctx context.Context, it *item) error {
-	it.LiveTime = b.liveTime(it.Name)
 	inSnapshot, older := false, false
 	if b.snap != nil {
 		if e, ok := b.snap.manifest.entry(it.Name); ok {
@@ -569,9 +577,6 @@ func (b *beginning) decideOne(ctx context.Context, it *item) error {
 		if formerThere, err = b.lookAtFormer(it); err != nil {
 			return err
 		}
-	}
-	if err := b.lookForPutBack(ctx, it); err != nil {
-		return err
 	}
 	beside := formerThere || b.snap != nil
 	state, err := b.liveState(ctx, it, beside || !b.taken(it.Name))

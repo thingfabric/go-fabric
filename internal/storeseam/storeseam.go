@@ -75,14 +75,18 @@ var Raise func(ctx context.Context, db *sql.DB, decision string) error
 const (
 	// MarkCopy is the mark of a copy store.Snapshot made.
 	MarkCopy = "copy"
-	// MarkRestored is the mark of a store store.Restore put in place, or whose numbers
-	// Raise raised.
+	// MarkRestored begins the mark of a store store.Restore put in place, or whose numbers
+	// Raise raised; a blank and a name drawn for it follow.
 	MarkRestored = "restored"
 )
 
 // StartMark is the mark of the store in db, "" for none; can is false for a database
 // without a place for one. Package store sets it.
 var StartMark func(ctx context.Context, db *sql.DB) (mark string, can bool, err error)
+
+// StartMarkAlone is StartMark of the database file at path without the log or journal beside
+// it, which it leaves as they are. Package store sets it.
+var StartMarkAlone func(ctx context.Context, path string) (mark string, err error)
 
 // MarkStart writes the mark of the store in db, which is of no newer release; can is as
 // for StartMark. Package store sets it.

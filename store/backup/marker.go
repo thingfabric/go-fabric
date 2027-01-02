@@ -44,6 +44,9 @@ type mark struct {
 	// Started are the names the last start drew for the stores of Taken, which carry them
 	// too; none for a store the daemon made since, until the next start.
 	Started map[string]string `json:"started,omitempty"`
+	// Restored are the marks by which the starts took a store for one that [store.Restore]
+	// put in place. Each holds once: a file that says so again is a copy of that one.
+	Restored map[string][]string `json:"restored,omitempty"`
 	// Changing are the files a start is about to replace or to raise. One of a file in
 	// Taken is done with, but for [begunFile], where Taken is what the marker is to say.
 	Changing map[string]change `json:"changing,omitempty"`
@@ -78,6 +81,7 @@ func (m mark) clone() mark {
 	m.Taken, m.Files = slices.Clone(m.Taken), slices.Clone(m.Files)
 	m.Owed, m.Forgetting = slices.Clone(m.Owed), slices.Clone(m.Forgetting)
 	m.Changing, m.Untold, m.Started = maps.Clone(m.Changing), maps.Clone(m.Untold), maps.Clone(m.Started)
+	m.Restored = maps.Clone(m.Restored) // its lists are never changed in place
 	return m
 }
 
@@ -122,6 +126,7 @@ func (m *mark) drop(name string) {
 	delete(m.Changing, name)
 	delete(m.Untold, name)
 	delete(m.Started, name)
+	delete(m.Restored, name)
 }
 
 // told takes off what the host has heard once the store name opened: of that store, and of
@@ -163,6 +168,9 @@ func (m mark) equal(o mark) bool {
 		}
 		if len(m.Started) == 0 {
 			m.Started = nil
+		}
+		if len(m.Restored) == 0 {
+			m.Restored = nil
 		}
 		return m
 	}
@@ -254,6 +262,12 @@ func (b *beginning) settle(m mark, items []*item) mark {
 			m.take(it.Name)
 			if id := b.started[it.Name]; id != "" || !b.marked {
 				m.start(it.Name, id)
+			}
+			if b.started[it.Name] != "" && it.restored != "" { // the store has another mark now
+				if m.Restored == nil {
+					m.Restored = map[string][]string{}
+				}
+				m.Restored[it.Name] = with(m.Restored[it.Name], it.restored)
 			}
 		case it.Source != None:
 			m.owe(it.Name)

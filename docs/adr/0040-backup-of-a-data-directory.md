@@ -113,7 +113,9 @@ that lists a directory and then reads it fails on a file that is gone.
    and then into the marker. A listed store without the marker's name is a copy somebody put
    there: it is checked whole and its numbers rise. The store carries the former name too, so a
    start cut short between the two writes raises no false alarm. `store.Snapshot` marks each
-   copy as one, `store.Restore` says that the numbers were raised, and an erase keeps the name.
+   copy as one, and an erase keeps the name. `store.Restore` says under a name of its own that
+   the numbers were raised, which holds for one start. A copy beside the log of the former
+   store is refused: played into it, the log would mix two moments.
 
 ## Compared with others and with before
 

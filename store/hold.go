@@ -25,6 +25,7 @@ func init() {
 	storeseam.Raise = raiseInPlace
 	storeseam.ResetPending = resetPending
 	storeseam.StartMark = func(ctx context.Context, db *sql.DB) (string, bool, error) { return startMark(ctx, db) }
+	storeseam.StartMarkAlone = startMarkAlone
 	storeseam.MarkStart = markStart
 	storeseam.Look = look
 	storeseam.Schemas = append(storeseam.Schemas, storeseam.Schema{Name: "store", State: schemaState})
@@ -93,6 +94,11 @@ func look(ctx context.Context, path string, read func(db *sql.DB) error) (err er
 			return readCopy(ctx, path, read)
 		}
 	}
+	return lookAlone(path, read)
+}
+
+// lookAlone reads the database file at path as if it had no log and no journal.
+func lookAlone(path string, read func(db *sql.DB) error) (err error) {
 	conn, err := sqlite.NewConnector(fileDSN(path, "mode=ro&immutable=1"))
 	if err != nil {
 		return err

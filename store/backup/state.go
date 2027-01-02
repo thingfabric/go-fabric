@@ -256,8 +256,8 @@ func (s *state) takeOver(ctx context.Context, name string) error {
 		return nil
 	}
 	id := ""
-	if text != storeseam.MarkRestored {
-		id, _, _ = strings.Cut(text, " ")
+	if first, _, _ := strings.Cut(text, " "); first != storeseam.MarkRestored {
+		id = first
 	}
 	if err := syncFolder(s.dir); err != nil {
 		return err

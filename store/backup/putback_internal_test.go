@@ -5,7 +5,9 @@ package backup
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"thingfabric.dev/go-fabric/store"
@@ -56,6 +58,30 @@ func TestACopyPutBackByHandIsRaised(t *testing.T) {
 			t.Helper()
 			old := filepath.Join(t.TempDir(), "old.db")
 			writeStore(t, old, older)
+			putInPlace(t, dir, node, old)
+		}, PutBack, true},
+		"a file store.Restore had put there": {func(t *testing.T, dir string) {
+			t.Helper()
+			d, _ := mustBegin(t, dir, one)
+			if err := store.Restore(t.Context(), snapshot(t, d), live(dir)); err != nil {
+				t.Fatal(err)
+			}
+			old := copyOf(t, live(dir))
+			mustBegin(t, dir, one)
+			goOn(t, live(dir))
+			putInPlace(t, dir, node, old)
+		}, PutBack, true},
+		"a copy of a start whose store never opened": {func(t *testing.T, dir string) {
+			t.Helper()
+			folder := filepath.Join(dir, BeforeMigration, node)
+			if err := os.MkdirAll(folder, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			write(t, filepath.Join(folder, migrating), "{}")
+			old := copyOf(t, live(dir))
+			d, _ := mustBegin(t, dir, one)
+			opened(t, d, node)
+			goOn(t, live(dir))
 			putInPlace(t, dir, node, old)
 		}, PutBack, true},
 		"a snapshot, restored": {func(t *testing.T, dir string) {
@@ -223,5 +249,92 @@ func TestACopyIsNoStoreTheDaemonMade(t *testing.T) {
 	opened(t, d, second)
 	if _, got := mustBegin(t, dir, three); got[1].Name != second || got[1].Reason != AtRest {
 		t.Errorf("%+v (%v), want its numbers raised", got[1], got[1].Reason)
+	}
+}
+
+// An older copy beside the log a killed daemon left is refused, and both stay: played into
+// the copy, the log would make a store of two moments with the name of the last start.
+func TestAnOldCopyBesideALogIsRefused(t *testing.T) {
+	t.Parallel()
+	// killed is a directory whose daemon was killed, with a file of the run before.
+	killed := func(t *testing.T) (dir, live, old, log string, seen uint64) {
+		t.Helper()
+		dir = t.TempDir()
+		live = filepath.Join(dir, node)
+		writeStore(t, live, newer)
+		mustBegin(t, dir, one)
+		old = copyOf(t, live)
+		mustBegin(t, dir, one)
+		seen = goOn(t, live)
+		db := openStore(t, live)
+		if err := store.New(db).SetSetting(t.Context(), valueKey, "after"); err != nil {
+			t.Fatal(err)
+		}
+		log = read(t, live+"-wal")
+		file := read(t, live)
+		if err := db.Close(); err != nil {
+			t.Fatal(err)
+		}
+		putInPlace(t, dir, node, old)
+		write(t, live, file)
+		write(t, live+"-wal", log)
+		return dir, live, old, log, seen
+	}
+	t.Run("the killed store", func(t *testing.T) {
+		t.Parallel()
+		dir, live, _, _, seen := killed(t)
+		_, got := mustBegin(t, dir, one)
+		if c := readStore(t, live); got[0].Reason != Running || c != (content{"after", seen}) {
+			t.Errorf("%+v (%v) with %+v, want the store as it was", got[0], got[0].Reason, c)
+		}
+	})
+	t.Run("an older copy", func(t *testing.T) {
+		t.Parallel()
+		dir, live, old, log, _ := killed(t)
+		write(t, live, read(t, old))
+		for range 2 {
+			_, got := mustBegin(t, dir, one)
+			if got[0].Reason != Refused || !strings.Contains(got[0].Err.Error(), node+"-wal") {
+				t.Errorf("%+v (%v), want it refused for the log", got[0], got[0].Reason)
+			}
+			if read(t, live) != read(t, old) || read(t, live+"-wal") != log {
+				t.Fatal("the refused files changed")
+			}
+		}
+		if err := os.Remove(live + "-wal"); err != nil {
+			t.Fatal(err)
+		}
+		had := readStore(t, old).event
+		if _, got := mustBegin(t, dir, one); got[0].Reason != PutBack || readStore(t, live).event != had+raised {
+			t.Errorf("without the log: %+v (%v), event number %d", got[0], got[0].Reason, readStore(t, live).event)
+		}
+	})
+}
+
+// A marker that cannot be written, however often the process starts, leaves a store the
+// next one knows.
+func TestAMarkerThatCannotBeWritten(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeStore(t, filepath.Join(dir, node), newer)
+	mustBegin(t, dir, one)
+	want := readStore(t, filepath.Join(dir, node)).event
+	endProcess(t, dir)
+	marker := filepath.Join(dir, Marker)
+	for range 3 {
+		var giveBack func()
+		_, got, err := begin(t.Context(), dir, one, func(step string) bool {
+			if step == "mark" {
+				giveBack = asFolder(t, marker)
+			}
+			return false
+		})
+		giveBack()
+		if err != nil || got[0].Reason != Running {
+			t.Fatalf("%+v, %v", got, err)
+		}
+	}
+	if _, got := mustBegin(t, dir, one); got[0].Reason != Running || readStore(t, filepath.Join(dir, node)).event != want {
+		t.Errorf("%+v (%v), want the store of the last run", got[0], got[0].Reason)
 	}
 }

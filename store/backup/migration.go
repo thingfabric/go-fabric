@@ -36,6 +36,23 @@ type underWay struct {
 	State string `json:"state"`
 }
 
+// readUnderWay reads the file [migrating] at path; there is false for none that can be read.
+func readUnderWay(path string) (u underWay, there bool) {
+	text, err := os.ReadFile(path) //nolint:gosec // the package's own folder
+	if err != nil || json.Unmarshal(text, &u) != nil {
+		return underWay{}, false
+	}
+	return u, true
+}
+
+func writeUnderWay(path string, u underWay) error {
+	text, err := json.Marshal(u)
+	if err != nil {
+		return err
+	}
+	return atomicfile.WriteFile(path, text)
+}
+
 // beforeOpen does what has to be done before the role of the store opens it: the copies
 // of one whose factory reset was begun go, and those in clear of one that is sealed; and one
 // whose schema the open would migrate is copied.
@@ -76,10 +93,7 @@ func (b *beginning) copyBeforeMigration(ctx context.Context, db *sql.DB, it *ite
 		_ = removeFile(filepath.Join(folder, migrating))
 		return
 	}
-	var before underWay
-	if text, err := os.ReadFile(filepath.Join(folder, migrating)); err != nil || json.Unmarshal(text, &before) != nil { //nolint:gosec // the package's own folder
-		before = underWay{}
-	}
+	before, _ := readUnderWay(filepath.Join(folder, migrating))
 	if there, _ := exists(filepath.Join(folder, before.First)); !there {
 		before = underWay{}
 	}
@@ -145,11 +159,7 @@ func (b *beginning) writeCopy(ctx context.Context, db *sql.DB, folder string, no
 	if err := store.Snapshot(ctx, db, filepath.Join(folder, now.Latest)); err != nil {
 		return err
 	}
-	text, err := json.Marshal(now)
-	if err != nil {
-		return err
-	}
-	if err := errors.Join(atomicfile.WriteFile(filepath.Join(folder, migrating), text), syncFolder(b.dir)); err != nil {
+	if err := errors.Join(writeUnderWay(filepath.Join(folder, migrating), now), syncFolder(b.dir)); err != nil {
 		return err
 	}
 	entries, err := os.ReadDir(folder)
