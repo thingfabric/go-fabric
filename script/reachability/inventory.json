@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 14533,
+  "entry_points": 14534,
   "initializers": 472,
   "entry_packages": [
     ".",
@@ -381,9 +381,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 31869,
+    "total_exported": 31870,
     "reachable": 23854,
-    "whitelisted": 8000,
+    "whitelisted": 8001,
     "unreachable": 15
   },
   "by_package": [
@@ -32860,6 +32860,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/timekeeper/timekeeper_parity_matterjsserver_test.go",
       "line": 389
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestAnAnnouncementToAClosedNodeIsNoFailure",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/announce_closed_test.go",
+      "line": 19
     },
     {
       "package": "controller/internal/updates",

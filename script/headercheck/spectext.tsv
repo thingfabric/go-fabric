@@ -3667,6 +3667,7 @@ controller/internal/nodecycle/nodecycle_parity_matterjsserver_test.go	02fd2220df
 controller/internal/timekeeper/timekeeper.go	79392aa2e050	0
 controller/internal/timekeeper/timekeeper_parity_matterjsserver_test.go	1201cad99a3b	0
 controller/internal/updates/active_time_test.go	0963aef2cdca	0
+controller/internal/updates/announce_closed_test.go	72955103e0d8	0
 controller/internal/updates/announcements.go	45870cdcfa1e	0
 controller/internal/updates/announcements_close_internal_test.go	3de822d92502	0
 controller/internal/updates/attempt_rules_test.go	4e7f5864f795	0
@@ -3700,7 +3701,7 @@ controller/internal/updates/manager_lifecycle_test.go	b75144c6107b	0
 controller/internal/updates/manager_parity_matterjs_test.go	08fd50533e08	0
 controller/internal/updates/manager_peers.go	5f32ec25b2eb	0
 controller/internal/updates/manager_query_answer_parity_matterjs_test.go	a6b460ab54e3	0
-controller/internal/updates/manager_queue.go	22724e613f05	0
+controller/internal/updates/manager_queue.go	a25b073f75e1	0
 controller/internal/updates/manager_reconcile_parity_matterjs_test.go	e601ed8f1079	0
 controller/internal/updates/observe.go	c77d2fed27a9	0
 controller/internal/updates/observe_test.go	44d9849aacf0	0
@@ -5079,7 +5080,7 @@ internal/chiptool/gocert_bind_test.go	18f117f287d1	0
 internal/chiptool/gocert_br_test.go	78a5b304ba6d	0
 internal/chiptool/gocert_camera_test.go	18dbb2038ca2	0
 internal/chiptool/gocert_cnet_test.go	985dbee4e7e7	0
-internal/chiptool/gocert_commissioning_test.go	2cf879138242	0
+internal/chiptool/gocert_commissioning_test.go	87263745a035	0
 internal/chiptool/gocert_controller_test.go	d270535188e3	0
 internal/chiptool/gocert_da_test.go	328329332cf9	0
 internal/chiptool/gocert_dd_test.go	47c1a7783df8	0
