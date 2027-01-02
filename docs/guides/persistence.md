@@ -295,6 +295,7 @@ with its value, in the same transaction, when the value is deleted.
 | `gendiag.reboot_count` | the facade | RebootCount: 0 on a database's first boot, then one more per boot; a count the store refuses is saved later in the run |
 | `gendiag.operational_ms` | the facade | accumulated operational time (`gendiag.operational_hours` is read once as its legacy form) |
 | `ota_requestor.state` | `store` | the OTA requestor's state |
+| `store.start` | `store/backup`, `store.Snapshot`, `store.Restore` | the name the last start drew for the store, which the marker of the directory has as well; `copy` in a file `store.Snapshot` wrote, `restored` and a name once the numbers were raised |
 | `store.restored` | `store.Restore` | a number drawn at each restore, by which a counter in a sealed record goes on past the one the snapshot holds: the serial numbers of a controller's CA (`controller/ca`) |
 | `door_lock.credential_key` | `cluster/lock` | the key the DoorLock server encrypts credential data with; sealed under `store.NewSealed` |
 | `icd_management.key` (`store.SettingICDKey`) | `store` | the key a store without a sealer seals the ICD registrations' keys with; created with the first registration. A store from `store.NewSealed` creates none (its sealer seals the ICD keys) and seals one an earlier store left |
@@ -943,9 +944,11 @@ the host's `Check`.
 | --- | --- | --- | --- | --- |
 | yes | none | there | the live one | `Running` |
 | yes | any | sound | the live one: the hook after the copy did not run | `SnapshotLeft` |
+| yes | any | sound, and an older copy somebody put there | the live one; its numbers are raised. Log a warning | `PutBack` |
 | yes | sound | missing or empty | the snapshot | `RestoredInPlace` |
 | yes | sound | damaged | the snapshot; the live one is set aside. Log an error | `RestoredOverDamaged` |
 | yes | unsound, or without the store | missing or damaged | nothing: refused, and unchanged | `Refused` |
+| yes | any | an older copy beside the log of the former store | nothing: refused, and unchanged | `Refused` |
 | yes | none | missing or empty | nothing: the role sets a new one up, or refuses with `MustExist` | `Missing` |
 | does not list the store | any | missing | nothing: a store that is new here | `New` |
 | does not list the store | none | sound | the live one; its numbers are raised | `AtRest` |
@@ -1005,15 +1008,21 @@ name is not looked at.
 - **One step for each restore.** However often a start is cut short or fails at a later
   file, the numbers rise once: the decision has a name, which is written into each store
   with its new numbers.
-- **A store put back by hand.** A listed store whose file somebody replaces by an older copy
-  while the daemon is stopped is `Running` at the next start, with the numbers of the copy:
-  nothing in the directory tells that file from the one that lay there. The package sees it
-  only where a start found the store missing or damaged in between, or `Forget` was called.
-  Put a copy back with `store.Restore`, which raises the numbers. Removing `not-in-a-backup`
-  before the start raises those of every store, but is a way only where no `backup-snapshot/`
-  lies in the directory: the start would take every store from that, and the copy would end
-  in `set-aside/`. An old file that is put there while the daemon runs and is then told with
-  `Opened` is taken for one the daemon made, unless a `Begin` of the process saw it first.
+- **A store put back by hand.** Each start draws a name for each store and writes it into
+  the store and into the marker. So a start sees that somebody replaced the file of a
+  listed store by an older copy while the daemon was stopped: it checks the file whole,
+  raises its numbers once, and says `PutBack`. A file `store.Snapshot` wrote says itself
+  that it is a copy, whichever run it is of. A copy beside the `-wal` or `-journal` that
+  the former store left after a kill is `Refused` until that file is removed, and nothing is
+  changed: SQLite would mix the two. To put back a copy that has a log of its own, open it
+  elsewhere first with SQLite, which ends the log, and take the one file. Two things stay unseen. One is a plain copy of
+  the file (`cp`) made while the daemon ran and put back before the next start: it has the
+  name of that run, and the numbers of its moment. The other is the time in which the name
+  could not be written, on a full disk for instance, until a start can. `store.Restore` is
+  the way to put a copy back: it also removes the log of the former file, and compares the
+  numbers with those of the former store. An old file without the mark of a copy that is
+  put there while the daemon runs and is then told with `Opened` is taken for one the
+  daemon made, unless a `Begin` of the process saw it first.
 - **Empty the directory before a restore.** An archive laid over a live directory leaves the
   marker there, and the start then takes the live files, which may be the torn copy.
 - **Modes.** `Begin` takes the access of others from each store it takes over (`0600`) and
@@ -1190,7 +1199,8 @@ The store is the one of the moment of the copy, whatever happened since:
   key sets to its groups' nodes before it sends again; for a node that sends
   group messages, the administrator that wrote its key sets writes new ones.
 
-A copy **put in place by hand** has none of the raised numbers. One start of the
+A copy **put in place by hand** has none of the raised numbers, unless `store/backup`
+sees it at the next start ([above](#backup-of-a-data-directory)). One start of the
 former store since the copy is enough for a group counter to come again, so
 always write new group key sets; a client of an ICD node may refuse its
 Check-Ins until it registers again; controllers may skip events; and devices

@@ -633,15 +633,36 @@ func TestBeginRefusesNames(t *testing.T) {
 	}
 }
 
-// The daemon's own directory is read at a start, not written.
-func TestAnOrdinaryStartWritesNothing(t *testing.T) {
+// The daemon's own directory is read at a start; written are the name of the start alone,
+// into the store and the marker.
+func TestAnOrdinaryStartWritesItsNameAlone(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	writeStore(t, filepath.Join(dir, node), newer)
 	mustBegin(t, dir, one)
 	before := tree(t, dir)
+	marked, _, err := readMark(filepath.Join(dir, Marker))
+	if err != nil {
+		t.Fatal(err)
+	}
+	had := readStore(t, filepath.Join(dir, node))
 	_, got := mustBegin(t, dir, one)
-	sameTree(t, "an ordinary start", tree(t, dir), before)
+	now, _, err := readMark(filepath.Join(dir, Marker))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if id := now.Started[node]; id == "" || id == marked.Started[node] {
+		t.Errorf("the start has the name %q, after %q", id, marked.Started[node])
+	}
+	now.Started = marked.Started
+	if c := readStore(t, filepath.Join(dir, node)); c != had || !now.done().equal(marked.done()) {
+		t.Errorf("an ordinary start made %+v of %+v, and %+v of the marker %+v", c, had, now, marked)
+	}
+	after := tree(t, dir)
+	for _, written := range []string{node, Marker} {
+		after[written] = before[written]
+	}
+	sameTree(t, "an ordinary start", after, before)
 	if d := got[0]; d.Copy != "" || d.CopyErr != nil || d.SetAside {
 		t.Errorf("decision %+v", d)
 	}

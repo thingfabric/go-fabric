@@ -41,6 +41,15 @@ type mark struct {
 	// Owed are the stores that were here and that a start has still to take over: the
 	// file was missing or damaged, or its numbers could not be raised.
 	Owed []string `json:"owed,omitempty"`
+	// Started are the names the last start drew for the stores of Taken, which carry them
+	// too; none for a store the daemon made since, until the next start.
+	Started map[string]string `json:"started,omitempty"`
+	// InFile are the stores whose file carries the name without its log: what lies there
+	// with another one, whatever the log says, is a copy.
+	InFile []string `json:"inFile,omitempty"`
+	// Restored are the marks by which the starts took a store for one that [store.Restore]
+	// put in place. Each holds once: a file that says so again is a copy of that one.
+	Restored map[string][]string `json:"restored,omitempty"`
 	// Changing are the files a start is about to replace or to raise. One of a file in
 	// Taken is done with, but for [begunFile], where Taken is what the marker is to say.
 	Changing map[string]change `json:"changing,omitempty"`
@@ -73,8 +82,9 @@ type untold struct {
 
 func (m mark) clone() mark {
 	m.Taken, m.Files = slices.Clone(m.Taken), slices.Clone(m.Files)
-	m.Owed, m.Forgetting = slices.Clone(m.Owed), slices.Clone(m.Forgetting)
-	m.Changing, m.Untold = maps.Clone(m.Changing), maps.Clone(m.Untold)
+	m.Owed, m.Forgetting, m.InFile = slices.Clone(m.Owed), slices.Clone(m.Forgetting), slices.Clone(m.InFile)
+	m.Changing, m.Untold, m.Started = maps.Clone(m.Changing), maps.Clone(m.Untold), maps.Clone(m.Started)
+	m.Restored = maps.Clone(m.Restored) // its lists are never changed in place
 	return m
 }
 
@@ -88,6 +98,18 @@ func (m *mark) take(name string) {
 	m.Taken, m.Owed, m.Files = with(m.Taken, name), without(m.Owed, name), without(m.Files, name)
 }
 
+// start has the store name carry the name id of a start, "" for none.
+func (m *mark) start(name, id string) {
+	if id == "" {
+		delete(m.Started, name)
+		return
+	}
+	if m.Started == nil {
+		m.Started = map[string]string{}
+	}
+	m.Started[name] = id
+}
+
 // takeFile lists the plain file name as taken over.
 func (m *mark) takeFile(name string) {
 	m.take(name)
@@ -98,6 +120,8 @@ func (m *mark) takeFile(name string) {
 func (m *mark) owe(name string) {
 	m.Taken, m.Owed = without(m.Taken, name), with(m.Owed, name)
 	delete(m.Untold, name)
+	delete(m.Started, name)
+	m.InFile = without(m.InFile, name)
 }
 
 // drop takes name off for good.
@@ -105,6 +129,9 @@ func (m *mark) drop(name string) {
 	m.Taken, m.Owed, m.Files = without(m.Taken, name), without(m.Owed, name), without(m.Files, name)
 	delete(m.Changing, name)
 	delete(m.Untold, name)
+	delete(m.Started, name)
+	delete(m.Restored, name)
+	m.InFile = without(m.InFile, name)
 }
 
 // told takes off what the host has heard once the store name opened: of that store, and of
@@ -133,7 +160,7 @@ func without(names []string, name string) []string {
 func (m mark) equal(o mark) bool {
 	norm := func(m mark) mark {
 		m = m.clone()
-		for _, list := range []*[]string{&m.Taken, &m.Files, &m.Owed, &m.Forgetting} {
+		for _, list := range []*[]string{&m.Taken, &m.Files, &m.Owed, &m.Forgetting, &m.InFile} {
 			if len(*list) == 0 {
 				*list = nil
 			}
@@ -143,6 +170,12 @@ func (m mark) equal(o mark) bool {
 		}
 		if len(m.Untold) == 0 {
 			m.Untold = nil
+		}
+		if len(m.Started) == 0 {
+			m.Started = nil
+		}
+		if len(m.Restored) == 0 {
+			m.Restored = nil
 		}
 		return m
 	}
@@ -165,6 +198,7 @@ func readMark(path string) (m mark, there bool, err error) {
 	slices.Sort(m.Taken)
 	slices.Sort(m.Files)
 	slices.Sort(m.Owed)
+	slices.Sort(m.InFile)
 	return m, true, nil
 }
 
@@ -190,6 +224,14 @@ func (b *beginning) readMarks() (err error) {
 	if b.mark, b.marked, err = b.d.readMarker(); err != nil {
 		return err
 	}
+	b.startedOnDisk = b.mark.Started
+	if b.marked && b.d.unsaved != nil {
+		onDisk, _, err := readMark(b.path(Marker))
+		if err != nil {
+			return err
+		}
+		b.startedOnDisk = onDisk.Started
+	}
 	if b.marked {
 		_ = os.Remove(b.path(begunFile))
 	} else if b.mark, b.again, err = readMark(b.path(begunFile)); err != nil {
@@ -210,7 +252,7 @@ func (b *beginning) nameSnapshot() {
 		if !b.again || b.mark.Snapshot != id {
 			b.mark, b.again = mark{}, false
 		}
-		b.mark = mark{Snapshot: id, Changing: b.mark.Changing}
+		b.mark = mark{Snapshot: id, Changing: b.mark.Changing, Started: b.mark.Started}
 	}
 	b.was, b.resumed = b.mark.Taken, b.mark.clone().Changing
 }
@@ -232,6 +274,20 @@ func (b *beginning) settle(m mark, items []*item) mark {
 			}
 		case it.Source != None && it.NumbersErr == nil:
 			m.take(it.Name)
+			if id := b.started[it.Name]; id != "" || !b.marked {
+				m.start(it.Name, id)
+			}
+			if b.inLog[it.Name] {
+				m.InFile = without(m.InFile, it.Name)
+			} else if b.started[it.Name] != "" {
+				m.InFile = with(m.InFile, it.Name)
+			}
+			if b.started[it.Name] != "" && it.restored != "" { // the store has another mark now
+				if m.Restored == nil {
+					m.Restored = map[string][]string{}
+				}
+				m.Restored[it.Name] = with(m.Restored[it.Name], it.restored)
+			}
 		case it.Source != None:
 			m.owe(it.Name)
 			delete(m.Changing, it.Name) // it runs as it is, and is raised under a new name

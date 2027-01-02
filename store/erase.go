@@ -112,7 +112,13 @@ func (s *Store) Erase(ctx context.Context, settings map[SettingKey]string) error
 // eraseTx is [Store.Erase]'s transaction on tx, without the commit and the
 // scrub. controller.Controller.Erase runs it beside the node registry's
 // ([sealseam.StoreEraseTx]).
+//
+// The file stays the store's: its mark for the next start ([settingStart]) does too.
 func eraseTx(ctx context.Context, tx *sql.Tx) error {
+	mark, _, err := startMark(ctx, tx)
+	if err != nil {
+		return fmt.Errorf("store: erase: %w", err)
+	}
 	for _, table := range erasedTables {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table); err != nil { //nolint:gosec // table names are the package's constants
 			return fmt.Errorf("store: erase %s: %w", table, err)
@@ -126,6 +132,11 @@ func eraseTx(ctx context.Context, tx *sql.Tx) error {
 	// The erased store keeps the schema version it holds (Upgrade's stamp).
 	if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO matter_metadata (key, value) VALUES (?, ?)`, metadataKeySchemaVersion, SchemaVersion); err != nil {
 		return fmt.Errorf("store: erase: seed: %w", err)
+	}
+	if mark != "" {
+		if err := setStartMark(ctx, tx, mark); err != nil {
+			return fmt.Errorf("store: erase: %w", err)
+		}
 	}
 	if err := oweScrub(ctx, tx); err != nil {
 		return fmt.Errorf("store: erase: %w", err)

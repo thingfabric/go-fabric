@@ -27,7 +27,9 @@ const tmpInfix = ".tmp-"
 
 // Snapshot writes a consistent copy of the SQLite database db to path,
 // for a hot backup of a running store: the file at path, once Snapshot
-// returns nil, is the whole database as of one moment — every matter_*
+// returns nil, is the whole database as of one moment, marked as a copy (the
+// setting "store.start", by which store/backup knows one that was put in a
+// store's place by hand) — every matter_*
 // table and every other table on the handle (the endpoint numbers of
 // endpoint/sqlitestore, a controller's node registry) — and opens as a
 // store like the original. Sealed rows stay sealed: the copy holds the
@@ -125,10 +127,13 @@ func removeLeftovers(path string) {
 }
 
 // writeSnapshot copies the database into the empty file name, syncs it,
-// renames it onto path and syncs the directory.
+// marks it as a copy, renames it onto path and syncs the directory.
 func writeSnapshot(ctx context.Context, conn *sql.Conn, name, path string) error {
 	if _, err := conn.ExecContext(ctx, `VACUUM INTO ?`, name); err != nil {
 		return fmt.Errorf("store: snapshot: vacuum into: %w", err)
+	}
+	if err := markCopy(ctx, name); err != nil {
+		return fmt.Errorf("store: snapshot: %w", err)
 	}
 	if err := syncPath(name, os.O_RDWR); err != nil {
 		return fmt.Errorf("store: snapshot: %w", err)

@@ -18,6 +18,8 @@ import (
 	"strings"
 
 	"modernc.org/sqlite"
+
+	"thingfabric.dev/go-fabric/internal/storeseam"
 )
 
 // risingNumber is a number of a store that must not go back: a peer remembers the
@@ -342,8 +344,8 @@ func nonVolatileRows(ctx context.Context, q interface {
 	return values, rows.Err()
 }
 
-// markRestored writes [SettingRestored] for the counters kept in sealed records, and
-// decision, when there is one.
+// markRestored writes [SettingRestored] for the counters kept in sealed records, that the
+// store is no mere copy ([settingStart]), and decision, when there is one.
 func markRestored(ctx context.Context, tx *sql.Tx, decision string) error {
 	var there int
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table' AND name = 'matter_settings'`).Scan(&there); err != nil || there == 0 {
@@ -353,7 +355,7 @@ func markRestored(ctx context.Context, tx *sql.Tx, decision string) error {
 	if err != nil {
 		return err
 	}
-	for key, value := range map[Setting]string{SettingRestored: strconv.FormatInt(drawn.Int64()+1<<20, 10), settingDecision: decision} {
+	for key, value := range map[Setting]string{SettingRestored: strconv.FormatInt(drawn.Int64()+1<<20, 10), settingDecision: decision, settingStart: storeseam.MarkRestored + " " + rand.Text()} {
 		if value == "" {
 			continue
 		}
