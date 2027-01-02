@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/transition"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/onoffseam"
 )
 
@@ -136,7 +137,7 @@ type coupling struct {
 // changes ([Server.followOnOff]), as matter.js sets the reaction up only
 // with OO (LevelControlServer.ts:144-146 at 2fc8945be).
 func (s *Server) initEngine(cfg Transitions, manage, follows bool) {
-	s.onOff, s.ct, s.manages = cfg.OnOff, cfg.ColorTemperature, manage
+	s.onOff, s.ct, s.manages, s.clock = cfg.OnOff, cfg.ColorTemperature, manage, clock.Or(cfg.Clock)
 	defer func() {
 		if n, ok := s.onOff.(contract.AttributeChangeNotifier); ok && n != nil && follows {
 			s.followOnOff(n)
@@ -150,7 +151,7 @@ func (s *Server) initEngine(cfg Transitions, manage, follows bool) {
 	s.engine = transition.New(transition.Config{
 		Manage:       manage,
 		StepInterval: cfg.StepInterval,
-		Clock:        tellingClock{clock.Or(cfg.Clock), s.operation},
+		Clock:        tellingClock{s.clock, s.operation},
 		Properties: []transition.Property{
 			{Attribute: lvldef.AttrCurrentLevel, Min: float64(s.minLevel()), Max: float64(lvldef.LevelMax)},
 		},
@@ -955,7 +956,8 @@ func (s *Server) turnOnForLevel(ctx context.Context) error {
 // it: a refused level leaves the On/Off cluster as it was, also where the writer
 // panics or ctx ends meanwhile. The module's OnOff server asks before it stores the
 // On ([onoffseam.Then]). Any other is switched off again, by its SetOnOff; where that
-// fails the device stays on, and the answer is the refusal of the level in both.
+// fails, or has not returned after [onoffseam.TakeBackLimit], the device stays on, and
+// the answer is the refusal of the level in both.
 func (s *Server) switchOnWith(ctx context.Context, ask func(ctx context.Context) error) error {
 	onCtx, then := onoffseam.WithThen(ctx, ask)
 	if err := s.switchOnOff(onCtx, true); err != nil {
@@ -964,15 +966,14 @@ func (s *Server) switchOnWith(ctx context.Context, ask func(ctx context.Context)
 	if then.Asked() {
 		return nil
 	}
-	err, panicked := onoffseam.Caught(func() error { return s.callPort(ctx, ask) })
-	defer panicked.Raise() // once the device is off again
+	err := observe.Caught(func() error { return s.callPort(ctx, ask) })
 	if err == nil {
 		return nil
 	}
-	if back := s.switchOnOff(context.WithoutCancel(ctx), false); back != nil {
-		// back is text alone: the status is the refusal's.
-		return fmt.Errorf("%w; the device stays on: %s", err, back.Error())
+	if back := onoffseam.TakeBack(ctx, s.clock, func(ctx context.Context) error { return s.switchOnOff(ctx, false) }); back != nil {
+		err = onoffseam.Stays(err, back)
 	}
+	observe.Raise(err)
 	return err
 }
 

@@ -196,8 +196,10 @@ type Transition struct {
 	// once, in place of [Config.Apply], also where the property has that value
 	// already. The transition the property has ends only once Take returned nil:
 	// it does not step meanwhile, and after an error, which [Engine.Start]
-	// returns, or a panic it goes on as if nothing had been started. A
-	// transition with Take is started alone. Optional; it runs as Apply does.
+	// returns, or a panic it goes on. The start counts in [Engine.Mark] all the
+	// same. A transition with Take is the caller's to start alone: an error
+	// leaves those started before it running, and those after it unstarted.
+	// Optional; it runs as Apply does.
 	Take func(value float64) error
 	// OnStep runs before every step's value is applied, with that value
 	// (matter.js onStep). For a cyclic property the value lies in

@@ -18,6 +18,7 @@ package observe
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"runtime/debug"
@@ -256,6 +257,34 @@ func (p *Panic) Raise() {
 		panic(p)
 	}
 }
+
+// Caught runs fn and returns its error, a panic as an error that carries it: for a
+// caller that first undoes what it did for the call, as after any error, and then lets
+// the panic go on ([Raise]).
+func Caught(fn func() error) (err error) {
+	if p := Catch(func() { err = fn() }); p != nil {
+		return panicError{p}
+	}
+	return err
+}
+
+// Raise panics with the panic err carries ([Caught]); without one it does nothing.
+func Raise(err error) {
+	if p, ok := errors.AsType[panicError](err); ok {
+		p.Raise()
+	}
+}
+
+// Panicked reports whether err carries a panic.
+func Panicked(err error) bool {
+	_, ok := errors.AsType[panicError](err)
+	return ok
+}
+
+// panicError is a panic on its way through code that answers errors.
+type panicError struct{ *Panic }
+
+func (e panicError) Error() string { return "observe: the host's code panicked: " + e.String() }
 
 // String is the panic's value, for a reader that recovered it itself.
 func (p *Panic) String() string { return fmt.Sprint(p.value) }

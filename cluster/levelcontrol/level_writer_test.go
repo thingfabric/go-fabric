@@ -372,6 +372,74 @@ func TestAnOnThatCannotBeTakenBackStands(t *testing.T) {
 	}
 }
 
+// withoutThen is an On/Off cluster of a host that keeps the switch's context and does
+// not know that a level belongs to the switch.
+type withoutThen struct{ srv *onoff.Server }
+
+func (w withoutThen) OnOff() bool { return w.srv.OnOff() }
+
+func (w withoutThen) SetOnOff(ctx context.Context, on bool) error {
+	ctx, _ = onoffseam.TakeThen(ctx)
+	return w.srv.Switch(ctx, on)
+}
+
+// TestATakeBackThatHangsEnds: the Off that takes the On back outlives the command, and
+// a sink that waits for the end of its context gets one, on the server's clock. The
+// light then stays on, and its clusters serve the next command.
+func TestATakeBackThatHangsEnds(t *testing.T) {
+	t.Parallel()
+	for name, coupled := range map[string]func(l *writtenLamp) levelcontrol.OnOff{
+		"the module's": func(l *writtenLamp) levelcontrol.OnOff { return onOffBeside{l.onOff} },
+		"a host's":     func(l *writtenLamp) levelcontrol.OnOff { return withoutThen{l.onOff} },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			l := newWrittenLamp(t, lampOptions{level: 100})
+			level := mustServer(levelcontrol.New(levelcontrol.HeldConfig{
+				Version: versiontest.Profile(), Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, CurrentLevel: u8(100),
+				LevelWriter: l.ports, OnOff: coupled(l), Clock: l.clock,
+			}))
+			ctx, cancel := context.WithCancel(contract.WithSubject(t.Context(), contract.InternalSubject()))
+			defer cancel()
+			hangs := make(chan struct{})
+			l.ports.during = func(ctx context.Context, call string) {
+				switch call {
+				case "level 50":
+					cancel()
+					l.ports.answer(map[string]error{call: errAway})
+				case "on false":
+					close(hangs)
+					<-ctx.Done()
+					l.ports.answer(map[string]error{call: ctx.Err()})
+				}
+			}
+			answered := make(chan error, 1)
+			go func() {
+				_, err := level.MatterInvoke(ctx, lvldef.CmdMoveToLevelWithOnOff, moveWithOnOff(50, 0))
+				answered <- err
+			}()
+			<-hangs
+			l.clock.Advance(onoffseam.TakeBackLimit)
+			select {
+			case err := <-answered:
+				if !errors.Is(err, errAway) {
+					t.Errorf("answered %v, want the writer's refusal", err)
+				}
+			case <-time.After(10 * time.Second):
+				t.Fatal("the command still waits for the Off")
+			}
+			if !l.onOff.OnOff() {
+				t.Error("OnOff is false, the light is on")
+			}
+			l.ports.during = nil
+			l.ports.answer(nil)
+			if err := l.onOff.Switch(t.Context(), false); err != nil {
+				t.Errorf("the next Off: %v", err)
+			}
+		})
+	}
+}
+
 // TestAConfirmedOnIsTakenBackToo: a sink that confirms the On by a set of its own
 // and says nothing of the Off leaves no On behind.
 func TestAConfirmedOnIsTakenBackToo(t *testing.T) {
@@ -664,6 +732,44 @@ func TestAWriterThatPanicsRefusesTheLevel(t *testing.T) {
 				t.Errorf("a set after the panic: %v, at %v, want 50", err, currentLevel(l.level))
 			}
 		})
+	}
+}
+
+// TestAPanicWhoseOnStandsIsStored: the writer panics and the sink does not switch off
+// again, by a refusal or a panic of its own: the light is on and OnOff says so before
+// the writer's panic goes on.
+func TestAPanicWhoseOnStandsIsStored(t *testing.T) {
+	t.Parallel()
+	for _, foreign := range []bool{false, true} {
+		for _, panics := range []bool{false, true} {
+			t.Run(fmt.Sprintf("foreign %t, the Off panics %t", foreign, panics), func(t *testing.T) {
+				t.Parallel()
+				l := newWrittenLamp(t, lampOptions{level: 100, foreign: foreign})
+				l.ports.answer(map[string]error{"on false": errAway})
+				if panics {
+					l.ports.answer(nil)
+				}
+				l.ports.during = func(_ context.Context, call string) {
+					if call != "on true" {
+						panic("the driver is broken at " + call)
+					}
+				}
+				var raised any
+				func() {
+					defer func() { raised = recover() }()
+					_ = invoke(t, l.level, lvldef.CmdMoveToLevelWithOnOff, moveWithOnOff(50, 0))
+				}()
+				if !strings.HasSuffix(fmt.Sprint(raised), "at level 50") {
+					t.Errorf("raised %v, want the writer's panic", raised)
+				}
+				if !l.onOff.OnOff() || currentLevel(l.level) != uint8(100) {
+					t.Errorf("on %t at %v, want on at 100", l.onOff.OnOff(), currentLevel(l.level))
+				}
+				if told := l.taken(); !slices.Contains(told, "OnOff 0x0 false->true command") {
+					t.Errorf("told %q, want the On that stands", told)
+				}
+			})
+		}
 	}
 }
 

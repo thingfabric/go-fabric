@@ -334,3 +334,22 @@ func TestARaisedPanicIsTheOneCaught(t *testing.T) {
 		t.Errorf("raised %v without a panic", p)
 	}
 }
+
+// TestACaughtPanicIsAnErrorUntilItIsRaised: a caller undoes what it did as after any
+// error, also where others have wrapped it, and raises the panic that was caught; an
+// error without one raises nothing.
+func TestACaughtPanicIsAnErrorUntilItIsRaised(t *testing.T) {
+	err := fmt.Errorf("undone: %w", observe.Caught(func() error { panic("broken") }))
+	if !observe.Panicked(err) || !strings.Contains(err.Error(), "broken") {
+		t.Errorf("caught %v, want the panic's value in an error that carries it", err)
+	}
+	if p := observe.Catch(func() { observe.Raise(err) }); p == nil || p.String() != "broken" {
+		t.Errorf("raised %v, want the panic that was caught", p)
+	}
+	plain := observe.Caught(func() error { return context.Canceled })
+	if plain != context.Canceled || observe.Panicked(plain) || observe.Caught(func() error { return nil }) != nil { //nolint:errorlint // the very error
+		t.Errorf("an error without a panic came back as %v", plain)
+	}
+	observe.Raise(plain)
+	observe.Raise(nil)
+}

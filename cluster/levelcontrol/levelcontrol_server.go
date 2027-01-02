@@ -100,6 +100,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
@@ -288,6 +289,8 @@ type Server struct {
 	held *heldLevel
 	// writer is asked for the levels of held, nil for none.
 	writer lvldef.LevelWriter
+	// clock paces the engine and bounds the call that takes an On back.
+	clock clock.Clock
 	// host, events and veto are the typed server's command handlers,
 	// event path and write veto (typed.go).
 	host   specserver.HostHandlers

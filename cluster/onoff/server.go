@@ -208,11 +208,13 @@ type Server struct {
 	// leaves out ([Server.reportsTime]).
 	reportNotifier
 
-	srv      *specserver.Server
-	host     specserver.HostHandlers
-	sink     Sink
-	clock    timerClock
-	lighting bool
+	srv   *specserver.Server
+	host  specserver.HostHandlers
+	sink  Sink
+	clock timerClock
+	// deadlines is clock's as the port's calls are bounded on.
+	deadlines clock.Clock
+	lighting  bool
 	// startUp: New applied StartUpOnOff, so a restore applies it again
 	// ([Server.RestoreAttributes]); base is OnOff before it was last
 	// applied, under mu after New.
@@ -295,7 +297,7 @@ func New(cfg Config) (*Server, error) {
 	if err := versiondef.Check(cfg.Version, "onoff.Config"); err != nil {
 		return nil, err
 	}
-	s := &Server{sink: cfg.Sink, clock: portClock{clock.Or(cfg.TimeSource)}, scenes: cfg.Scenes}
+	s := &Server{sink: cfg.Sink, clock: portClock{clock.Or(cfg.TimeSource)}, deadlines: clock.Or(cfg.TimeSource), scenes: cfg.Scenes}
 	handlers := map[datatype.CommandID]specserver.CommandHandler{
 		onoffdef.CmdOff:                     s.command(func(ctx context.Context, st *state, _ any) error { return s.off(ctx, st) }),
 		onoffdef.CmdOn:                      s.command(func(ctx context.Context, st *state, _ any) error { return s.on(ctx, st) }),
@@ -622,7 +624,7 @@ func (s *Server) command(fn func(ctx context.Context, st *state, fields any) err
 		}
 		by := onoffseam.AuthorOf(ctx)
 		ctx, then := onoffseam.TakeThen(ctx)
-		return nil, s.queued(ctx, func() error {
+		err := s.queued(ctx, func() error {
 			st := s.load()
 			st.by, st.then = by, then
 			if err := fn(ctx, &st, fields); err != nil {
@@ -631,6 +633,8 @@ func (s *Server) command(fn func(ctx context.Context, st *state, fields any) err
 			s.commitCommand(ctx, st)
 			return st.stands
 		})
+		observe.Raise(err) // what st.then raised, now that the switch is undone or stored
+		return nil, err
 	}
 }
 
@@ -659,7 +663,9 @@ func (s *Server) commitCommand(ctx context.Context, st state) {
 // What the switch depends on beside the sink (st.then) is asked next, and its
 // refusal takes the switch back: the sink is told the former value, and the
 // operation ends with the error before it changed anything. A sink that refuses
-// this too leaves the device switched, which st then says.
+// this too, or has not answered after [onoffseam.TakeBackLimit], leaves the device
+// switched, which st then says. A panic of st.then is such a refusal until the
+// operation is over ([Server.command]).
 func (s *Server) setOnOff(ctx context.Context, st *state, on bool) error {
 	ctx, end := s.within(ctx, st)
 	defer end()
@@ -667,15 +673,13 @@ func (s *Server) setOnOff(ctx context.Context, st *state, on bool) error {
 	if err := s.tellDevice(ctx, st, on); err != nil || st.then == nil {
 		return err
 	}
-	err, panicked := onoffseam.Caught(func() error { return callPortOf(s.srv, ctx, st.then.Ask) })
-	defer panicked.Raise() // once the switch is taken back
+	err := observe.Caught(func() error { return callPortOf(s.srv, ctx, st.then.Ask) }) // raised by [Server.command]
 	s.reload(st)
 	if err == nil || before == on {
 		return err
 	}
-	if back := s.tellDevice(context.WithoutCancel(ctx), st, before); back != nil {
-		// back is text alone: the status is the refusal's.
-		st.stands = fmt.Errorf("%w; the device stays switched: %s", err, back.Error())
+	if back := onoffseam.TakeBack(ctx, s.deadlines, func(ctx context.Context) error { return s.tellDevice(ctx, st, before) }); back != nil {
+		st.stands = onoffseam.Stays(err, back)
 		return nil
 	}
 	if s.OnOff() != before { // the host confirmed the switch, not its end

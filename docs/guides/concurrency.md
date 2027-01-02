@@ -162,8 +162,10 @@ them. A level or a colour that is set while its writer runs, other than the one
 the writer was given, stands.
 
 A level writer and a colour writer get the context of the command that changes the
-value at once, so a command that is given up ends their call. A transition step
-comes after its command was answered: its context has the values a host put there
+value at once, so a command that is given up ends their call. The `Sink`'s call that
+switches off again after a refused level does not end with the command, but after
+5 seconds. A transition step comes after its command was answered: its context has
+the values a host put there
 (`HandlerContext`), no deadline and no cancellation.
 
 **A wait behind a host port ends with the context.** A command or a write of

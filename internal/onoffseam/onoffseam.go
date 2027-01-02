@@ -25,9 +25,11 @@ package onoffseam
 
 import (
 	"context"
-	"errors"
+	"fmt"
 	"sync/atomic"
+	"time"
 
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/observe"
 )
@@ -159,15 +161,26 @@ func TakeThen(ctx context.Context) (context.Context, *Then) {
 	return context.WithValue(ctx, thenKey{}, (*Then)(nil)), t
 }
 
-// errPanicked is what [Caught] answers for a call that panicked.
-var errPanicked = errors.New("onoffseam: the host's call panicked")
+// TakeBackLimit is how long the host may take to switch a device off again whose level
+// was refused. The command's own context does not end that call, for the device is to be
+// as it was also where the command was given up.
+const TakeBackLimit = 5 * time.Second
 
-// Caught runs ask, and answers a panic of it as an error and the panic, for a caller
-// that first takes back what it told the device and then raises it again.
-func Caught(ask func() error) (err error, panicked *observe.Panic) { //nolint:revive,staticcheck // the panic qualifies the error
-	panicked = observe.Catch(func() { err = ask() })
-	if panicked != nil {
-		err = errPanicked
+// TakeBack runs off, which takes a switch back, for [TakeBackLimit] on clk at most, with
+// the values of ctx alone. A call that gives up then, as one that panics
+// ([observe.Caught]), has not taken the switch back.
+func TakeBack(ctx context.Context, clk clock.Clock, off func(ctx context.Context) error) error {
+	ctx, cancel := clock.WithTimeout(context.WithoutCancel(ctx), clk, TakeBackLimit)
+	defer cancel()
+	return observe.Caught(func() error { return off(ctx) })
+}
+
+// Stays is the answer of a switch that was refused and that the device kept, for back:
+// the refusal's status and text, with back's text. A panic of either goes on with it
+// ([observe.Raise]).
+func Stays(refusal, back error) error {
+	if observe.Panicked(back) && !observe.Panicked(refusal) {
+		return fmt.Errorf("onoffseam: %s; the device stays switched: %w", refusal.Error(), back)
 	}
-	return err, panicked
+	return fmt.Errorf("%w; the device stays switched: %s", refusal, back.Error())
 }

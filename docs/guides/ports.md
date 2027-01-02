@@ -314,7 +314,7 @@ by type assertion.
 | `levelcontroldef.NativeRamp` | the device declared as `levelcontroldef.Declare{Ramp: …}` (or behind `levelcontrol.NewNativeSource`) | ramps its level by itself; the source keeps Options and OnLevel and turns each command into one target and one duration. A MoveToLevel without a time and a Move without a rate take the cluster's OnOffTransitionTime and DefaultMoveRate where the declaration's `Initial` sets these optional attributes, and jump otherwise. For a "with On/Off" command `Ramp(level, d, true)` is the only call and switches the device too: it is on afterwards when the level lies above MinLevel (1 with Lighting, else 0), and off when a ramp to MinLevel has arrived; a `Stop` or a later `Ramp` that replaces that ramp takes the switch-off with it. A device with a power switch of its own turns it in that call. The OnOff cluster's `Sink` is not called for it; OnOff, GlobalSceneControl, OnTime and OffWaitTime follow by themselves. A scene that switches the device on at a level at once is the same one call. `withOnOff` false never switches the device; it is also what an endpoint without an OnOff cluster gets, and a source behind `NewNativeSource` with the host's own On/Off port, whose `SetOnOff` is called beside the ramp. From inside a call that switches the device on, as from inside a `Sink`, a command to the OnOff server is refused with `onoff.ErrInCommand`; under another context than the call's it never returns | — (it is the port) |
 | `levelcontroldef.LevelSource` with `levelcontroldef.Declare.Transitions` | the device declared as `levelcontroldef.Declare{LevelSource: …, Transitions: true}` (or `levelcontrol.Transitions`) | gets every step of a transition as an immediate MoveToLevel. A "with On/Off" command switches the device on through the OnOff cluster's `Sink` before the first step, as matter.js does, and off after the last one. A device that comes on at its last or full brightness flashes there: let the `Sink` switch it on at the level the source holds, as one write, or declare a `NativeRamp` | the server hands the source each command whole |
 | `levelcontroldef.LevelWriter` | `levelcontroldef.Declare{LevelWriter: …}`, `levelcontrol.HeldConfig.LevelWriter`: a server that holds the level itself | consents to a level of a command, a transition step or a scene before it is stored; an error answers with its status, FAILURE without one, and leaves the level and the colour temperature that follows it. Not called for the held level, nor for what the host sets ([below](#a-level-the-host-refuses)) | levels are stored without asking |
-| `colorcontroldef.ColorWriter` | `colorcontroldef.Declare{ColorWriter: …}`, `light.ColorControlServer.SetColorWriter` | consents to a colour of a command, a transition step or a scene before it is stored, in the same way | colours are stored without asking |
+| `colorcontroldef.ColorWriter` | `colorcontroldef.Declare{ColorWriter: …}`, `light.ColorControlServer.SetColorWriter` | consents to a colour of a command, a transition step or a scene before it is stored; an error answers with its status, FAILURE without one, and leaves the colour. A transition that was running has ended by then ([below](#a-level-the-host-refuses)) | colours are stored without asking |
 | `levelcontroldef.NativeMover` | a `NativeRamp` | replaces the Move logic; a device for which a jump to the bound means nothing (a speaker's volume) keeps its level | the source ramps to the bound |
 | `levelcontroldef.NativeSwitcher` | a `NativeRamp` | writes On/Off and level together (`SwitchOn(level, d)`, `SwitchOff(d)`); the source then leaves the OnOff attribute to the host. For a device whose OnOff follows its own feedback | one `Ramp` with `withOnOff`, and the module sets OnOff |
 | `levelcontroldef.NativePersister` | a `NativeRamp` | receives Options and OnLevel before a write takes effect (`PersistLevel`); an error refuses the write | the values live in memory |
@@ -357,9 +357,9 @@ Three cases need a word:
   `Sink` for the On first, then the `LevelWriter`. When the level is refused, the
   `Sink` is asked to switch off again. OnOff turns true, and its observers are
   told, only once the level was accepted, unless the `Sink` confirms the On through
-  `Set`: that is visible at once. A `Sink` that refuses to switch off
-  leaves the light on, and OnOff says so: a device cannot be rolled back as a
-  database can.
+  `Set`: that is visible at once. A `Sink` that refuses to switch off, or has not
+  done so after 5 seconds, when its context ends, leaves the light on, and OnOff
+  says so: a device cannot be rolled back as a database can.
 - **A "with On/Off" command that ends at the minimum level** switches the light
   off. The `Sink` decides on it and the `LevelWriter` is not called for that
   level, also on a light that is off already. A refused Off leaves the former level.
@@ -371,6 +371,11 @@ Three cases need a word:
 A colour temperature coupled to the level is asked for after the level was
 stored. Where a `ColorWriter` refuses it, the command answers that error and the
 level stays at what the device took.
+
+A refused ColorControl command is not undone as far as a refused level is: the
+attributes stay, ColorMode among them, but a command ends the colour transition or
+the colour loop's movement that runs before the writer is asked, and a refusal does
+not start it again.
 
 Either writer may confirm a change from inside its call by setting the value it was
 given. That counts only when the call then succeeds: a refusal leaves the former
