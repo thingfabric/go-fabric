@@ -88,7 +88,7 @@ func TestSweepEndSessionHasTheBudget(t *testing.T) {
 		io := &cutWatchIO{watchIO: serviceWatch{f.svc}}
 		w := newSessionWatch(context.Background(), io, clock.System{}, slog.New(slog.DiscardHandler))
 		start := time.Now()
-		if err := w.endLeftover(sessionKey{target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}, 9}); err == nil {
+		if _, err := w.endLeftover(sessionKey{target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}, 9}); err == nil {
 			t.Error("an unanswered EndSession succeeded")
 		}
 		if took := time.Since(start); took != deviceCleanupBudget {

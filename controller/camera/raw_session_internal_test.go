@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -250,6 +251,132 @@ func TestCandidatesStopWithTheirSession(t *testing.T) {
 		}
 		if n := len(f.svc.ps.records); n != 0 {
 			t.Errorf("%d records", n)
+		}
+	})
+}
+
+// TestOfferLeftOnTheCameraIsSwept: an endpoint that was swept gets another sweep
+// for a session an offer may have left on the camera, in whichever later report
+// the camera lists it.
+func TestOfferLeftOnTheCameraIsSwept(t *testing.T) {
+	timeout := errors.New("no answer")
+	turns := func(r *wpdef.ProvideOfferRequest) {
+		r.IceServers = &[]wpdef.ICEServerStruct{{Urls: []string{"turns:turn.example.org"}}}
+	}
+	ends := func(f *psFixture) int {
+		n := 0
+		for _, c := range f.callsNow() {
+			if strings.HasPrefix(c, callEndSession) {
+				n++
+			}
+		}
+		return n
+	}
+	for _, c := range []struct {
+		name    string
+		offer   func(*wpdef.ProvideOfferRequest)
+		respond func(offers int, command string) (any, error)
+		late    bool
+		before  int // EndSessions of the offer itself
+		swept   int
+	}{
+		{"no answer", nil, func(int, string) (any, error) { return nil, timeout }, false, 0, 1},
+		{"an answer without a session", nil, func(int, string) (any, error) { return nil, nil }, false, 0, 1},
+		{"an answer after the offer gave up", nil, func(int, string) (any, error) { return wpdef.ProvideOfferResponse{WebRtcSessionId: 9}, nil }, true, 0, 1},
+		{"no answer to the offer sent again with the time", turns, func(n int, _ string) (any, error) {
+			if n == 1 {
+				return nil, statusErr(contract.StatusInvalidInState)
+			}
+			return nil, timeout
+		}, false, 0, 1},
+		{"an untrackable session whose end fails", func(r *wpdef.ProvideOfferRequest) { r.StreamUsage = nil }, func(_ int, command string) (any, error) {
+			if command == callEndSession {
+				return nil, statusErr(contract.StatusBusy)
+			}
+			return wpdef.ProvideOfferResponse{WebRtcSessionId: 9}, nil
+		}, false, 1, 1},
+		{"a refusal", nil, func(int, string) (any, error) { return nil, statusErr(contract.StatusResourceExhausted) }, false, 0, 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newPSFixture()
+			f.batch()
+			offers := 0
+			f.respond = func(command string) (any, error) {
+				if command != callEndSession {
+					offers++
+				}
+				return c.respond(offers, command)
+			}
+			if c.late {
+				f.lateErr = timeout
+			}
+			if _, err := f.establish(t, psKey.endpointID, psOfferRequest(c.offer)); err == nil {
+				t.Fatal("the offer succeeded")
+			}
+			if f.late != nil {
+				f.late()
+			}
+			if got := ends(f); got != c.before {
+				t.Fatalf("%d EndSessions of the offer, want %d", got, c.before)
+			}
+			f.respond = nil
+			f.batch() // a report built before the camera lists the session
+			f.batch()
+			f.setCamera(psKey.endpointID, []sessionPeer{{9, datatype.NodeID(psServer)}})
+			f.batch()
+			if got := ends(f) - c.before; got != c.swept {
+				t.Errorf("%d EndSessions of the sweep, want %d", got, c.swept)
+			}
+		})
+	}
+}
+
+// TestMissedSessionSweep are the bounds of a sweep that follows every batch.
+func TestMissedSessionSweep(t *testing.T) {
+	node := datatype.NodeID(wCamera)
+	t.Run("waits for an offer under way, and spares its session", func(t *testing.T) {
+		f, w, _, _ := newWatchFixture()
+		pastFirstBatch(f, w)
+		w.sweepAgain(tTarget5())
+		f.set(datatype.EndpointNumber(wEndpoint), ours(7, 8))
+		_, _ = establishingDo(w, tTarget5(), func() (struct{}, error) {
+			w.reportCompleted(node)
+			w.wait()
+			wantEnded(t, f)
+			f.mu.Lock()
+			f.requestor[8] = true
+			f.mu.Unlock()
+			return struct{}{}, nil
+		})
+		w.reportCompleted(node)
+		w.wait()
+		wantEnded(t, f, 7)
+	})
+	t.Run("ends a second missed session after the first", func(t *testing.T) {
+		f, w, clk, _ := newWatchFixture()
+		pastFirstBatch(f, w)
+		w.sweepAgain(tTarget5())
+		for _, id := range []uint16{7, 8} {
+			f.set(datatype.EndpointNumber(wEndpoint), ours(id))
+			w.reportCompleted(node)
+			w.wait()
+			clk.Advance(leftoverSweepRetryDelay)
+		}
+		wantEnded(t, f, 7, 8)
+	})
+	t.Run("leaves a camera that lists a session it does not know", func(t *testing.T) {
+		f, w, clk, _ := newWatchFixture()
+		pastFirstBatch(f, w)
+		w.sweepAgain(tTarget5())
+		f.set(datatype.EndpointNumber(wEndpoint), ours(7))
+		f.endFailure = statusErr(contract.StatusNotFound)
+		for range maxFailedLeftoverSweeps + 2 {
+			w.reportCompleted(node)
+			w.wait()
+			clk.Advance(leftoverSweepRetryDelay)
+		}
+		if _, _, n := f.snapshot(); n != maxFailedLeftoverSweeps {
+			t.Errorf("attempts = %d, want %d", n, maxFailedLeftoverSweeps)
 		}
 	})
 }

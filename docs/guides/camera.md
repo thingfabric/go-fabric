@@ -752,6 +752,10 @@ no session for, every command goes out and the camera's answer decides.
 `exchange.ErrMessageTooLarge` for a list that exceeds what the camera takes
 there.
 
+**A session left on the camera.** An offer that got no answer, or whose session
+could not be ended again, may leave a session that holds its streams. The
+service ends it once the camera's CurrentSessions list it.
+
 **The host's JSON.** A host that speaks matterjs-server's JSON to its own
 clients takes the names from the package rather than writing them out:
 `VideoCodecName` / `VideoCodecByName` (H264, H265, H266, AV1),
