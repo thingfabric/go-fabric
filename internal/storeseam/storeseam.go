@@ -18,7 +18,8 @@ import "database/sql"
 // to its end. Package store sets it.
 var Open func(path string, work func(delta int64), pragmas ...string) (*sql.DB, error)
 
-// FileExists reports whether store.OpenSQLite would find a database file at
-// path, one a decided store.Restore is to put there included, or create one.
+// FileExists reports whether store.OpenSQLite would find a database file with
+// content at path, one a decided store.Restore is to put there included, or begin
+// one.
 // Package store sets it.
 var FileExists func(path string) (bool, error)

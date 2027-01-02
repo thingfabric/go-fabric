@@ -57,8 +57,8 @@ const sqliteTxLock = "immediate"
 // OpenSQLite opens the SQLite database file at path (created on first
 // use) with the module's pure-Go driver (modernc.org/sqlite), foreign keys
 // on, a busy timeout of 5 s and synchronous EXTRA on every pooled connection,
-// plus the `_pragma` values in pragmas (journal_mode(WAL), for one); one of
-// them that names a pragma of these replaces it. With EXTRA a transaction whose commit returned survives a
+// plus the `_pragma` values in pragmas; one of them that names a pragma of these
+// replaces it. With EXTRA a transaction whose commit returned survives a
 // power cut, in the rollback-journal modes too ([sqlitePragmas]). The `file:`
 // URI is built with net/url, so a path holding `#`, `?` or `%` names that
 // file and keeps the pragmas instead of ending the file name early; a
@@ -69,6 +69,22 @@ const sqliteTxLock = "immediate"
 // module a handle of its own (node.StoreDB, controller Config.DB) should
 // open it the same way. It is the module's one SQLite opener: node.StorePath,
 // controller.OpenDB, fabrictest and the examples open their files with it.
+//
+// The two roles keep their stores in the write-ahead log, journal_mode(WAL).
+// OpenSQLite itself names no mode: one stays in the file, and a host's own file
+// keeps the one it has. With that pragma a file in a rollback-journal mode
+// becomes one in the write-ahead log with its first connection. While another
+// connection holds the file, that connection fails with SQLITE_BUSY after the
+// busy timeout; where the disk has no room for the log, it uses the file in the
+// mode it has, and a later connection converts it.
+//
+// Of a file in the write-ahead log, <path>-wal and <path>-shm keep their names
+// from the first connection on, after the close too, and a log does not get
+// shorter while a handle is open, but for a [Scrub]. Closing the last handle
+// brings the log into the file and empties it, so after an orderly close the
+// file alone is the whole store; after a kill it is that with <path>-wal. As
+// both files are in place, a store that ran on a disk opens on it also when it
+// is full.
 //
 // The file is locked to this process: an OpenSQLite of it in another
 // process while a handle of this one is open is refused with a
@@ -100,6 +116,25 @@ func openSQLite(path string, work func(delta int64), pragmas ...string) (*sql.DB
 	} else if !errors.Is(err, fs.ErrExist) {
 		return nil, fmt.Errorf("store: create sqlite %q: %w", path, err)
 	}
+	conn, err := sqliteConnector(path, pragmas)
+	if err != nil {
+		return nil, fmt.Errorf("store: open sqlite %q: %w", path, err)
+	}
+	c := &lockedConnector{Connector: conn, path: path, work: work}
+	if rest := slices.DeleteFunc(slices.Clone(pragmas), asksForWAL); len(rest) < len(pragmas) {
+		if c.unconverted, err = sqliteConnector(path, rest); err != nil {
+			return nil, fmt.Errorf("store: open sqlite %q: %w", path, err)
+		}
+	}
+	if c.release, err = acquireLock(path); err != nil {
+		return nil, err
+	}
+	return sql.OpenDB(c), nil
+}
+
+// sqliteConnector is the driver's connector of the file at path with the
+// caller's pragmas and the module's own.
+func sqliteConnector(path string, pragmas []string) (driver.Connector, error) {
 	dsn := url.URL{
 		Scheme:   "file",
 		OmitHost: true, // file:rel.db and file:/abs.db — never file://rel.db, whose authority SQLite refuses
@@ -109,15 +144,18 @@ func openSQLite(path string, work func(delta int64), pragmas ...string) (*sql.DB
 			"_txlock": {sqliteTxLock},
 		}.Encode(),
 	}
-	conn, err := sqlite.NewConnector(dsn.String())
-	if err != nil {
-		return nil, fmt.Errorf("store: open sqlite %q: %w", path, err)
-	}
-	release, err := acquireLock(path)
-	if err != nil {
-		return nil, err
-	}
-	return sql.OpenDB(&lockedConnector{Connector: conn, release: release, work: work}), nil
+	return sqlite.NewConnector(dsn.String())
+}
+
+// pragmaName is the name of the pragma an entry of a DSN's `_pragma` sets.
+func pragmaName(pragma string) string {
+	n, _, _ := strings.Cut(strings.ReplaceAll(pragma, "=", "("), "(")
+	return strings.ToLower(strings.TrimSpace(n))
+}
+
+// asksForWAL reports whether pragma puts the database in the write-ahead log.
+func asksForWAL(pragma string) bool {
+	return pragmaName(pragma) == "journal_mode" && strings.Contains(strings.ToLower(pragma), "wal")
 }
 
 // withOwnPragmas are the caller's pragmas and those of [sqlitePragmas] the
@@ -125,13 +163,9 @@ func openSQLite(path string, work func(delta int64), pragmas ...string) (*sql.DB
 // in this one, so of two values for one pragma the caller's would not always
 // be the last.
 func withOwnPragmas(pragmas []string) []string {
-	name := func(pragma string) string {
-		n, _, _ := strings.Cut(strings.ReplaceAll(pragma, "=", "("), "(")
-		return strings.ToLower(strings.TrimSpace(n))
-	}
 	out := slices.Clone(pragmas)
 	for _, own := range sqlitePragmas {
-		if !slices.ContainsFunc(pragmas, func(p string) bool { return name(p) == name(own) }) {
+		if !slices.ContainsFunc(pragmas, func(p string) bool { return pragmaName(p) == pragmaName(own) }) {
 			out = append(out, own)
 		}
 	}
@@ -145,7 +179,11 @@ func withOwnPragmas(pragmas []string) []string {
 // closes, and SQLite holds the file until then.
 type lockedConnector struct {
 	driver.Connector
-	release func()
+	// unconverted opens the file in the journal mode it has, nil for a handle
+	// that asked for no write-ahead log ([lockedConnector.connect]).
+	unconverted driver.Connector
+	path        string
+	release     func()
 	// work, when set, hears of the calls under way ([workingConn]).
 	work func(delta int64)
 
@@ -161,14 +199,9 @@ func (c *lockedConnector) Connect(ctx context.Context) (driver.Conn, error) {
 		c.work(1)
 		defer c.work(-1)
 	}
-	conn, err := c.Connector.Connect(ctx)
+	full, err := c.connect(ctx)
 	if err != nil {
 		return nil, err
-	}
-	full, ok := conn.(fullConn)
-	if !ok {
-		_ = conn.Close()
-		return nil, fmt.Errorf("store: the SQLite driver's connection %T lacks an interface database/sql uses", conn)
 	}
 	c.mu.Lock()
 	c.open++
@@ -178,6 +211,88 @@ func (c *lockedConnector) Connect(ctx context.Context) (driver.Conn, error) {
 		return &workingConn{countedConn: counted, work: c.work}, nil
 	}
 	return counted, nil
+}
+
+// connect opens a connection of the driver that leaves the names of the
+// write-ahead log's files in the directory when it is the last to close.
+//
+// Without that, SQLite removes <path>-wal and <path>-shm with the last
+// connection, and the pool of an open handle runs empty: database/sql drops a
+// connection whose statement a context cut short. A tool that archives the
+// directory would then miss a file it has listed. And a start needs the blocks
+// of -shm, which a full disk no longer has; kept, they are there.
+//
+// A file in a rollback-journal mode becomes one in the write-ahead log with its
+// first connection, which takes some blocks too. Where there are none, or the
+// directory takes no file, the connection uses the file in the mode it has, and
+// the next one tries again. Another connection that holds the file is the
+// driver's SQLITE_BUSY after the busy timeout.
+func (c *lockedConnector) connect(ctx context.Context) (fullConn, error) {
+	conn, err := c.Connector.Connect(ctx)
+	if c.unconverted != nil && noRoom(err) {
+		if asItIs, asItIsErr := c.unconverted.Connect(ctx); asItIsErr == nil {
+			conn, err = asItIs, nil
+		}
+	}
+	if err != nil {
+		return nil, err
+	}
+	full, ok := conn.(fullConn)
+	if !ok {
+		_ = conn.Close()
+		return nil, fmt.Errorf("store: the SQLite driver's connection %T lacks an interface database/sql uses", conn)
+	}
+	if _, err := full.FileControlPersistWAL("main", 1); err != nil {
+		_ = conn.Close()
+		return nil, fmt.Errorf("store: keep the write-ahead log's files: %w", err)
+	}
+	return full, nil
+}
+
+// noRoom reports whether err is SQLite's answer where it could not create or
+// extend a file: a full disk, or a directory that takes no file.
+func noRoom(err error) bool {
+	var se *sqlite.Error
+	if !errors.As(err, &se) {
+		return false
+	}
+	switch se.Code() & 0xff {
+	case sqlite3.SQLITE_FULL, sqlite3.SQLITE_IOERR, sqlite3.SQLITE_CANTOPEN, sqlite3.SQLITE_READONLY:
+		return true
+	}
+	return false
+}
+
+// settle brings the content of the write-ahead log into the database file and
+// empties the log, so the file alone is the whole store once its handle is
+// closed. SQLite does the first when the last connection closes, but not for one
+// whose statement a context cut short: interrupted, it does not checkpoint. So a
+// connection of settle's own closes last. It waits for nobody: with another
+// handle on the file its close leaves the log alone. What fails here fails no
+// close, as the next open reads the log.
+func (c *lockedConnector) settle() {
+	if log, err := os.Stat(c.path + "-wal"); err != nil || log.Size() == 0 {
+		return
+	}
+	if _, err := os.Stat(c.path); err != nil {
+		return // a host that removed the file under the handle gets no new one
+	}
+	ctx := context.Background()
+	conn, err := c.connect(ctx)
+	if err != nil {
+		return
+	}
+	defer func() { _ = conn.Close() }()
+	// The limit is what the close cuts the log to. SQLite opens the log with the
+	// first read, and a connection that has not opened it does not close it.
+	for _, stmt := range []string{`PRAGMA busy_timeout = 0`, `PRAGMA journal_size_limit = 0`, `SELECT COUNT(*) FROM sqlite_schema`} {
+		rows, err := conn.QueryContext(ctx, stmt, nil)
+		if err != nil {
+			return
+		}
+		_ = rows.Next(make([]driver.Value, len(rows.Columns())))
+		_ = rows.Close()
+	}
 }
 
 // Close marks the handle closed and releases the lock when no connection
@@ -208,6 +323,7 @@ func (c *lockedConnector) maybeRelease() {
 	}
 	c.mu.Unlock()
 	if ready {
+		c.settle()
 		c.release()
 	}
 }
@@ -223,6 +339,7 @@ type fullConn interface {
 	driver.Pinger
 	driver.SessionResetter
 	driver.Validator
+	sqlite.FileControl
 }
 
 // countedConn is a connection that tells its connector when it closes.

@@ -905,8 +905,10 @@ type Store interface {
 }
 
 // StorePath is a SQLite file the node opens (creating it on first use)
-// with the pure-Go driver modernc.org/sqlite, foreign keys on and a 5 s
-// busy timeout, and treats as [StoreDB]; [Node.Stop] closes it.
+// with the pure-Go driver modernc.org/sqlite, foreign keys on, a 5 s
+// busy timeout and the write-ahead log ([store.OpenSQLite]), and treats as
+// [StoreDB]; [Node.Stop] closes it. A file an earlier release kept in the
+// rollback journal is converted at its first open.
 type StorePath struct {
 	// Path is the file; required.
 	Path string

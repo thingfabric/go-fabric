@@ -13,10 +13,19 @@ a real daemon.
 
 The node keeps everything it must remember in one SQLite file when the host
 sets `node.Config.Store` to `node.StorePath{Path: …}`: it opens the file itself (creating it on
-first use) with foreign keys on and a 5 s busy timeout, and closes it on
-`Stop`. It sets no journal mode, so SQLite's default rollback journal
-applies: a `<file>-journal` next to the database exists while a write is in
-progress, and belongs to it.
+first use) with foreign keys on and a 5 s busy timeout, in SQLite's
+write-ahead log, and closes it on `Stop`. Beside it lie:
+
+| File | What it is |
+| --- | --- |
+| `<file>-wal` | the write-ahead log: confirmed writes that are not in the file yet. It belongs to the file; after an orderly `Stop` it is empty |
+| `<file>-shm` | SQLite's index of that log, without content of its own |
+| `<file>.lock`, `<file>.pid` | the lock that keeps a second process off the store, and the holder's process id |
+
+A file that a release up to v0.52.0 wrote is in the rollback-journal mode and
+becomes one in the write-ahead log at its first start; the earlier release
+opens it after that too. That start needs some free blocks: on a full disk the node uses the
+file as it is and converts it later.
 
 What the file holds is listed table by table in the
 [persistence guide](persistence.md#the-device-database): the fabrics with

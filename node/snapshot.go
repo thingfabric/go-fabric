@@ -24,8 +24,8 @@ var ErrSnapshotUnsupported = errors.New("node: the store is not one SQLite datab
 // or [StoreDB], which holds both the credential store (fabrics,
 // operational keys, ACL, groups, persisted subscriptions, settings) and
 // the endpoint numbers. It is store.Snapshot on that database: one read
-// transaction, writers of the running node wait under the busy timeout
-// instead of failing, the copy is compacted (no bytes of deleted rows),
+// transaction, beside which the running node's writers go on ([StorePath]; on
+// a [StoreDB] in a rollback journal they wait under the busy timeout), the copy is compacted (no bytes of deleted rows),
 // a sealed store's copy stays sealed and opens only with the same
 // [Sealer], and the file appears at path atomically, replacing one that
 // is there. A node started on the copy — store.Restore puts it in the

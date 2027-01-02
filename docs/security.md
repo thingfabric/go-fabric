@@ -95,8 +95,9 @@ empties every `matter_*` table — the node's endpoint records among them,
 when the node keeps them in the same file — and then rewrites the SQLite file
 (`VACUUM`) and empties its write-ahead log (`wal_checkpoint(TRUNCATE)`):
 afterwards none of the erased bytes — nor those of rows deleted before the
-reset — are in the database file, its `-wal` or its `-shm`, measured in both
-the rollback-journal and the WAL mode. When that scrub cannot finish —
+reset — are in the database file, its `-wal` or its `-shm`, measured in the
+WAL mode, which a node's and a controller's store are in, and in the
+rollback-journal mode a host's own handle may have. When that scrub cannot finish —
 another connection's reader holds the `-wal`, a full disk fails the
 `VACUUM` — the reset still completes (the rows are gone; a node pins its
 fresh UniqueID) and its error wraps `store.ErrScrubIncomplete`: the erased
@@ -148,7 +149,8 @@ the way in it seals every clear row and writes the canary in one
 transaction, then scrubs the file as the factory reset does — also when no
 row was in clear, because a fabric removed or a node forgotten before the
 sealing left its keys in the free pages — so the clear
-values of an existing database do not stay behind — measured in WAL mode,
+values of an existing database do not stay behind — measured in WAL mode
+(`node.StorePath`, `controller.OpenDB`),
 in the rollback journal's `DELETE` (SQLite's default), `TRUNCATE` and
 `PERSIST` modes and under `locking_mode=EXCLUSIVE` (the scrub truncates a
 kept `-journal`). Copies taken before the upgrade — backups, snapshots, the

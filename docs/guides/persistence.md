@@ -167,7 +167,7 @@ opaque values.
 ## Opening the database
 
 ```go
-db, err := sql.Open("sqlite", "file:node.db?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=synchronous(EXTRA)&_txlock=immediate")
+db, err := sql.Open("sqlite", "file:node.db?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=synchronous(EXTRA)&_pragma=journal_mode(WAL)&_txlock=immediate")
 ```
 
 - `foreign_keys(1)` is required: the schema refuses a row that names a
@@ -176,25 +176,37 @@ db, err := sql.Open("sqlite", "file:node.db?_pragma=foreign_keys(1)&_pragma=busy
   (`store.ErrForeignKeysOff`), and with them `node.New`. Removing a fabric does not rest on it: the store
   deletes every row the fabric owns itself.
 - `busy_timeout` makes a contended write wait instead of failing.
+- `journal_mode(WAL)` keeps the store in the write-ahead log: readers and a
+  writer do not wait for each other, and no journal appears and vanishes beside
+  the file with each write. The mode stays in the file. A handle of your own may
+  keep a rollback-journal mode; the module works in both.
 - `synchronous(EXTRA)` keeps the last confirmed write through a power cut.
-  With a rollback journal (SQLite's default journal mode) a commit is the
-  deletion of the journal, and only EXTRA syncs the directory after it: with
-  SQLite's default, FULL, the journal can be back after the cut, and the next
-  open undoes the transaction, a pairing for one. In WAL mode EXTRA and FULL
-  are the same; NORMAL loses confirmed writes in both modes.
+  In WAL mode EXTRA and FULL are the same; NORMAL loses confirmed writes.
+  With a rollback journal a commit is the deletion of the journal, and only
+  EXTRA syncs the directory after it: with SQLite's default, FULL, the journal
+  can be back after the cut, and the next open undoes the transaction, a
+  pairing for one.
 - `_txlock=immediate` begins every transaction that is not read-only
   with BEGIN IMMEDIATE. The store's transactions read before they write;
   begun with a plain BEGIN, such a transaction starts as a read
   transaction, and SQLite refuses its upgrade beside another writer with
   `SQLITE_BUSY` at once, without waiting out `busy_timeout`. A
   `sql.TxOptions{ReadOnly: true}` transaction keeps a plain BEGIN.
-- All four go in the DSN. A pragma set with a statement applies to
+- All five go in the DSN. A pragma set with a statement applies to
   one pooled connection only.
 
 `node.StorePath` has the node open a file with exactly this DSN
 (modernc.org/sqlite, through `store.OpenSQLite`) and close it on `Stop`;
 `node.StoreDB` takes a handle you opened. `controller.OpenDB` opens a
-controller's database the same way, in WAL mode.
+controller's database the same way.
+
+`store.OpenSQLite` does two things a DSN cannot. It leaves `-wal` and `-shm` in
+place when the last connection closes, so neither name vanishes under a tool that
+copies the directory, and a start on a full disk finds them. And closing its
+last handle always brings the log into the file, also when a write was cut short
+by its context before the close, where SQLite alone leaves the log with
+confirmed writes. So after an orderly stop the database file is the whole store,
+and its `-wal` is empty. After a kill it is the file together with its `-wal`.
 
 `node.New` applies the device schemas (`store.Apply` and
 `sqlitestore.Apply`) to the database on every boot. Both scripts are
@@ -343,8 +355,7 @@ along — are applied whatever the store answers, logged when it refuses,
 and stored with the next change. The rule is stated once, in the package
 documentation of `store`.
 
-A node starts on a store that refuses every write (a full or read-only
-disk): it serves what is stored. Each thing it could not write is a warning
+A node starts on a store that refuses every write (a full disk): it serves what is stored. Each thing it could not write is a warning
 (`node.store.write_refused`), and the node writes it once the store takes
 writes again, without a restart: after one second, then at growing intervals
 of at most five minutes, and once more at `Stop`. Until then a change a
@@ -352,8 +363,11 @@ controller makes answers FAILURE, as above. Three starts still need a write
 and fail without it: one on a database whose schema is not current, one
 that has to undo a commissioning that a restart cut short, and one that has
 to finish a factory reset.
-SQLite itself cannot open a database in WAL mode in a directory it may not
-write to, unless its `-shm` file is there.
+That is a disk without a free block whose directory still takes writes, on which
+the node ran before. A node on a directory it may not write to, a read-only mount
+for one, is not promised to start on a `StorePath`: SQLite needs the `-shm` file
+of the write-ahead log there and writes it. A `StoreDB` handle on a file in a
+rollback-journal mode starts there too.
 
 A host may use the settings table for its own state, as the reference
 daemon does with `blind.position`. Pick a prefix that none of the keys
@@ -748,10 +762,10 @@ for any SQLite handle a host holds. What the copy is:
   database as of one moment — the credential store (fabrics, operational
   keys, ACL, groups, persisted subscriptions, settings) and the endpoint
   numbers, which share the file.
-- **No writer fails.** Under the write-ahead log the node's writers commit
-  while the snapshot reads; in the rollback-journal mode (the `StorePath`
-  default) a commit waits for the read to end under the 5 s busy timeout
-  `store.OpenSQLite` sets. A commissioning, a label write or a persisted
+- **No writer fails.** Under the write-ahead log, which `StorePath` and
+  `controller.OpenDB` use, the writers commit while the snapshot reads; on a
+  handle in a rollback-journal mode a commit waits for the read to end under the
+  5 s busy timeout `store.OpenSQLite` sets. A commissioning, a label write or a persisted
   subscription during the snapshot does not fail
   (`TestSnapshotStoreUnderWriteLoad`, `TestSnapshotWritersDoNotFail`). That
   holds when every connection of the pool has a busy timeout and the pool
