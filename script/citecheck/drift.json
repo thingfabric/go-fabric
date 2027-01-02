@@ -276,7 +276,7 @@
   },
   {
     "file": "client/interaction/invoke.go",
-    "line": 168,
+    "line": 169,
     "citation": "InteractionMessenger.ts:1293-1320",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "StatusResponse",
@@ -514,7 +514,7 @@
   },
   {
     "file": "cluster/core/scenes_management.go",
-    "line": 767,
+    "line": 771,
     "citation": "ScenesManagementServer.ts:85-89",
     "resolved": "packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts",
     "at": "2fc8945be",
@@ -738,7 +738,7 @@
   },
   {
     "file": "controller/client/node.go",
-    "line": 530,
+    "line": 537,
     "citation": "NetworkClient.ts:64-112",
     "resolved": "packages/node/src/behavior/system/network/NetworkClient.ts",
     "identifier": "ClientNode",
