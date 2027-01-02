@@ -305,7 +305,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/internal/idvalue", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/serverlife", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/sessionturn", min: 100},
-	{pkg: "thingfabric.dev/go-fabric/internal/smalldisk", min: 0, spread: 90, why: "what runs of it is the system's: a disk image on macOS, a tmpfs on Linux where the tests are root, and a skip elsewhere"},
+	{pkg: "thingfabric.dev/go-fabric/internal/smalldisk", min: 45, spread: 36, why: "what runs of it is the system's: a disk image on macOS, a tmpfs on Linux where the tests are root, and a skip elsewhere"},
 	{pkg: "thingfabric.dev/go-fabric/internal/specbase", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/timedstate", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/destguard", min: 92},
