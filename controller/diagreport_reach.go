@@ -6,6 +6,7 @@ package controller
 import (
 	"log/slog"
 	"net/netip"
+	"strconv"
 	"sync"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagreport"
 	"thingfabric.dev/go-fabric/internal/diagrecord"
 	"thingfabric.dev/go-fabric/internal/exchangeseam"
@@ -57,9 +59,19 @@ type reachRecorder struct {
 	mu      sync.Mutex
 	started time.Time
 	nodes   map[string]*nodeReach
-	// gone are the nodes the registry decommissioned or deleted: their
-	// sessions' closes and state changes that follow make no new record
-	// (a commissioning of the same id records again, revive).
+	// holds reports whether the registry holds the commissioned node with an
+	// operational id.
+	holds func(node string) bool
+	// peers counts the peers the peer set holds per operational id. A record
+	// starts for a node the registry holds or that has a peer, which a
+	// commissioning has before the registry knows the node (knownLocked):
+	// what still arrives of a removed node, such as its advertisement in
+	// DNS-SD, starts none.
+	peers map[string]int
+	// gone are the nodes the registry decommissioned or deleted whose peer is
+	// still in the set: its sessions' closes start no record. An entry goes
+	// with the peer (peerRemoved) or with a commissioning of the same id
+	// (revive).
 	gone map[string]bool
 	// local maps a node's local id to its operational id (addressOf).
 	local   map[string]string
@@ -98,14 +110,69 @@ type nodeReach struct {
 
 // newReachRecorder is the controller's recorder.
 func newReachRecorder(c *Controller) *reachRecorder {
-	return &reachRecorder{c: c, clk: c.clock, log: c.log, started: c.clock.Now(), nodes: map[string]*nodeReach{}}
+	return &reachRecorder{
+		c: c, clk: c.clock, log: c.log, started: c.clock.Now(), holds: c.holdsOperational,
+		nodes: map[string]*nodeReach{}, peers: map[string]int{}, gone: map[string]bool{}, local: map[string]string{},
+	}
+}
+
+// holdsOperational reports whether the registry holds a commissioned node
+// with operational id node (16 hex digits) on the controller's fabric.
+func (c *Controller) holdsOperational(node string) bool {
+	r := c.registry.Load()
+	id, err := strconv.ParseUint(node, 16, 64)
+	if r == nil || c.fabric == nil || err != nil {
+		return false
+	}
+	return r.GetByAddress(client.PeerAddress{FabricIndex: c.fabric.FabricIndex, NodeID: datatype.NodeID(id)}) != nil
+}
+
+// knownLocked reports whether a record of node may start: the registry holds
+// it, or it has a peer and was not removed.
+func (rec *reachRecorder) knownLocked(node string) bool {
+	return rec.peers[node] > 0 && !rec.gone[node] || rec.holds(node)
+}
+
+// peerAdded counts a peer that joined the peer set.
+func (rec *reachRecorder) peerAdded(addr client.PeerAddress) {
+	if rec == nil {
+		return
+	}
+	rec.mu.Lock()
+	rec.peers[nodeHex(addr.NodeID)]++
+	rec.mu.Unlock()
+}
+
+// peerRemoved counts a peer that left the peer set. With the last one of a
+// node the registry does not hold, its record goes: a failed commissioning
+// leaves none.
+func (rec *reachRecorder) peerRemoved(addr client.PeerAddress) {
+	if rec == nil {
+		return
+	}
+	node := nodeHex(addr.NodeID)
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	rec.peers[node]--
+	if rec.peers[node] > 0 {
+		return
+	}
+	delete(rec.peers, node)
+	delete(rec.gone, node)
+	if !rec.stopped && !rec.holds(node) {
+		delete(rec.nodes, node)
+	}
 }
 
 // nodeLocked is the record of the node with operational id node (16 hex
-// digits), made on first use.
+// digits), made on first use; nil for a node that is not known
+// (knownLocked).
 func (rec *reachRecorder) nodeLocked(node string, fabric uint8) *nodeReach {
 	nr := rec.nodes[node]
 	if nr == nil {
+		if !rec.knownLocked(node) {
+			return nil
+		}
 		nr = &nodeReach{events: diagrecord.Ring[diagreport.ReachEvent](reachNodeEvents)}
 		rec.nodes[node] = nr
 	}
@@ -115,21 +182,26 @@ func (rec *reachRecorder) nodeLocked(node string, fabric uint8) *nodeReach {
 	return nr
 }
 
-// add records e for node; nil-safe, a no-op once stopped.
+// add records e for node; nil-safe, a no-op once stopped and for a node that
+// is not known.
 func (rec *reachRecorder) add(node string, fabric uint8, e diagreport.ReachEvent) {
 	if rec == nil || node == "" {
 		return
 	}
 	rec.mu.Lock()
 	defer rec.mu.Unlock()
-	if rec.stopped || rec.gone[node] {
+	if rec.stopped {
+		return
+	}
+	nr := rec.nodeLocked(node, fabric)
+	if nr == nil {
 		return
 	}
 	if e.At.IsZero() {
 		e.At = rec.clk.Now()
 	}
 	e.FabricIndex = fabric
-	rec.nodeLocked(node, fabric).events.Add(e)
+	nr.events.Add(e)
 }
 
 // observe starts what the recorder observes beyond the trace's hooks: the
@@ -158,8 +230,10 @@ func (rec *reachRecorder) observe(mgr *exchange.Manager, set *peer.Set) {
 func (rec *reachRecorder) contact(a exchangeseam.ContactAttempt) {
 	node := nodeHex(nodeIDOf(a.NodeID))
 	rec.mu.Lock()
-	if a.Addr.IsValid() && node != "" && !rec.stopped && !rec.gone[node] {
-		rec.nodeLocked(node, a.FabricIndex).rememberAddr(a.Addr.Addr().Unmap(), rec.clk.Now())
+	if a.Addr.IsValid() && node != "" && !rec.stopped {
+		if nr := rec.nodeLocked(node, a.FabricIndex); nr != nil {
+			nr.rememberAddr(a.Addr.Addr().Unmap(), rec.clk.Now())
+		}
 	}
 	rec.mu.Unlock()
 	e := diagreport.ReachEvent{Kind: diagreport.ReachContact}
@@ -205,16 +279,15 @@ func (rec *reachRecorder) nodeOfAddrLocked(addr netip.Addr) string {
 }
 
 // addressOf is n's peer address, and remembers n's operational id under
-// its local id: a decommission clears the address before it is announced
-// (forget).
+// its local id while the node is known: a decommission clears the address
+// before it is announced (forget).
 func (rec *reachRecorder) addressOf(n *client.Node) (client.PeerAddress, bool) {
 	a, ok := n.PeerAddress()
 	if ok {
 		rec.mu.Lock()
-		if rec.local == nil {
-			rec.local = map[string]string{}
+		if node := nodeHex(a.NodeID); rec.knownLocked(node) {
+			rec.local[n.ID()] = node
 		}
-		rec.local[n.ID()] = nodeHex(a.NodeID)
 		rec.mu.Unlock()
 	}
 	return a, ok
@@ -233,14 +306,16 @@ func (rec *reachRecorder) forget(n *client.Node) {
 		node = nodeHex(a.NodeID)
 	}
 	delete(rec.local, n.ID())
-	if node == "" {
-		return
-	}
+	rec.dropLocked(node)
+}
+
+// dropLocked drops the record of a removed node; while it still has a peer,
+// nothing starts another.
+func (rec *reachRecorder) dropLocked(node string) {
 	delete(rec.nodes, node)
-	if rec.gone == nil {
-		rec.gone = map[string]bool{}
+	if rec.peers[node] > 0 {
+		rec.gone[node] = true
 	}
-	rec.gone[node] = true
 }
 
 // revive records again a node commissioned under an id forget dropped.
@@ -248,10 +323,11 @@ func (rec *reachRecorder) revive(n *client.Node) {
 	if rec == nil || n == nil {
 		return
 	}
-	if a, ok := rec.addressOf(n); ok {
+	if a, ok := n.PeerAddress(); ok {
 		rec.mu.Lock()
 		delete(rec.gone, nodeHex(a.NodeID))
 		rec.mu.Unlock()
+		rec.addressOf(n)
 	}
 }
 
@@ -322,8 +398,8 @@ func (rec *reachRecorder) state(n *client.Node, s client.ConnectionState) {
 	switch s {
 	case client.Connected:
 		rec.mu.Lock()
-		if !rec.gone[node] {
-			rec.nodeLocked(node, 0).reported = cutNone
+		if nr := rec.nodeLocked(node, 0); nr != nil {
+			nr.reported = cutNone
 		}
 		rec.mu.Unlock()
 	case client.WaitingForDeviceDiscovery:
@@ -401,8 +477,8 @@ func (rec *reachRecorder) subscription(n *client.Node, active bool) {
 	}
 	node := nodeHex(a.NodeID)
 	rec.mu.Lock()
-	if !rec.gone[node] {
-		rec.nodeLocked(node, 0).active = active
+	if nr := rec.nodeLocked(node, 0); nr != nil {
+		nr.active = active
 	}
 	rec.mu.Unlock()
 	rec.add(node, uint8(a.FabricIndex), diagreport.ReachEvent{Kind: diagreport.ReachSubscriptionState, OK: active})
@@ -434,7 +510,8 @@ func (rec *reachRecorder) event(n *client.Node, e client.RecordedEvent) {
 	}
 	node := nodeHex(a.NodeID)
 	rec.mu.Lock()
-	live := !rec.gone[node] && rec.nodeLocked(node, 0).active
+	nr := rec.nodeLocked(node, 0)
+	live := nr != nil && nr.active
 	rec.mu.Unlock()
 	rec.add(node, uint8(a.FabricIndex), diagreport.ReachEvent{Kind: diagreport.ReachPeerEvent, Reason: reason, OK: live})
 	if reason == "leave" {
@@ -449,12 +526,8 @@ func (rec *reachRecorder) cutOnce(node string, cause cutCause) {
 		return
 	}
 	rec.mu.Lock()
-	if rec.stopped || rec.gone[node] {
-		rec.mu.Unlock()
-		return
-	}
 	nr := rec.nodeLocked(node, 0)
-	if nr.reported >= cause {
+	if rec.stopped || nr == nil || nr.reported >= cause {
 		rec.mu.Unlock()
 		return
 	}

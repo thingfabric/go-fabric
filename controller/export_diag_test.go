@@ -27,3 +27,12 @@ func ReachRecorded(c *Controller, nodeID uint64) bool {
 	defer c.reach.mu.Unlock()
 	return c.reach.nodes[nodeHex(datatype.NodeID(nodeID))] != nil
 }
+
+// ReachRemembered is how many entries c's reachability recorder holds over
+// all its maps.
+func ReachRemembered(c *Controller) int {
+	rec := c.reach
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	return len(rec.nodes) + len(rec.peers) + len(rec.gone) + len(rec.local)
+}

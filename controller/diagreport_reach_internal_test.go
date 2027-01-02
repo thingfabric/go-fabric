@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagreport"
 	"thingfabric.dev/go-fabric/internal/exchangeseam"
 	"thingfabric.dev/go-fabric/store/memstore"
@@ -23,7 +25,10 @@ import (
 // forgotten node's addresses name nothing.
 func TestReachRecorderAddressesPerNode(t *testing.T) {
 	clk := clocktest.New(time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC))
-	rec := &reachRecorder{clk: clk, log: slog.New(slog.DiscardHandler), started: clk.Now(), nodes: map[string]*nodeReach{}}
+	rec := newReachRecorder(&Controller{clock: clk, log: slog.New(slog.DiscardHandler)})
+	for id := range datatype.NodeID(3) {
+		rec.peerAdded(client.PeerAddress{FabricIndex: 1, NodeID: id})
+	}
 	addr := func(i int) netip.AddrPort { return netip.MustParseAddrPort(fmt.Sprintf("[fd00::%x]:5540", i)) }
 	// SLAAC rotation: many addresses for node 1.
 	for i := range 3 * reachNodeAddrs {
@@ -63,6 +68,7 @@ func TestReachCutBoundOnTheConfiguredClock(t *testing.T) {
 	clk := clocktest.New(time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC))
 	c := &Controller{clock: clk, log: log, reports: newReportKeeper(memstore.New(), log)}
 	c.reach = newReachRecorder(c)
+	c.reach.peerAdded(client.PeerAddress{FabricIndex: 1, NodeID: 1})
 	under := make(chan context.Context)
 	c.reports.AddSource(diagreport.KindReachability, func(ctx context.Context, _ *diagreport.Report) []diagreport.Section {
 		under <- ctx
@@ -94,6 +100,7 @@ func TestReachRefusalAfterTheOfflineReport(t *testing.T) {
 	clk := clocktest.New(time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC))
 	c := &Controller{clock: clk, log: log, reports: newReportKeeper(memstore.New(), log)}
 	c.reach = newReachRecorder(c)
+	c.reach.peerAdded(client.PeerAddress{FabricIndex: 1, NodeID: 1})
 	at := netip.MustParseAddrPort("[fd00::1]:5540")
 	c.reach.contact(exchangeseam.ContactAttempt{FabricIndex: 1, NodeID: 1, Addr: at})
 	refuse := func() {
@@ -117,5 +124,67 @@ func TestReachRefusalAfterTheOfflineReport(t *testing.T) {
 		if got := len(c.reports.Summaries(diagreport.KindReachability)); got != s.want {
 			t.Fatalf("step %d, %s: %d reports, want %d", i, s.name, got, s.want)
 		}
+	}
+}
+
+// TestReachRecorderKeepsNothingOfRemovedNodes: nodes removed one after the
+// other, each under an id of its own, leave nothing in the recorder, and what
+// still arrives of any of them starts no record: while the peer closes, and
+// when its record appears in DNS-SD long after. The same id commissioned
+// again is recorded.
+func TestReachRecorderKeepsNothingOfRemovedNodes(t *testing.T) {
+	t.Parallel()
+	clk := clocktest.New(time.Date(2027, 1, 2, 12, 0, 0, 0, time.UTC))
+	c := &Controller{clock: clk, log: slog.New(slog.DiscardHandler)}
+	rec := newReachRecorder(c)
+	late := func(id datatype.NodeID) {
+		t.Helper()
+		addr := client.PeerAddress{FabricIndex: 1, NodeID: id}
+		rec.record(nodeHex(id), "node._matter._tcp.local", true)
+		rec.caseUnresponsive(addr)
+		rec.contact(exchangeseam.ContactAttempt{FabricIndex: 1, NodeID: uint64(id), Addr: netip.MustParseAddrPort("[fd00::1]:5540")})
+		rec.cutOnce(nodeHex(id), cutLeft)
+		if rec.nodes[nodeHex(id)] != nil {
+			t.Fatalf("an event of the removed node %d started a record", id)
+		}
+	}
+	const removed = 300
+	for id := range datatype.NodeID(removed) {
+		addr := client.PeerAddress{FabricIndex: 1, NodeID: id}
+		rec.peerAdded(addr)
+		rec.caseUnresponsive(addr)
+		if rec.nodes[nodeHex(id)] == nil {
+			t.Fatalf("node %d has no record", id)
+		}
+		rec.mu.Lock()
+		rec.dropLocked(nodeHex(id))
+		rec.mu.Unlock()
+		late(id) // its peer is closing
+		rec.peerRemoved(addr)
+	}
+	for id := range datatype.NodeID(removed) {
+		late(id)
+	}
+	if n := len(rec.nodes) + len(rec.peers) + len(rec.gone) + len(rec.local); n != 0 {
+		t.Errorf("the recorder holds %d entries of removed nodes", n)
+	}
+	// A commissioning that fails leaves no record either.
+	again := client.PeerAddress{FabricIndex: 1, NodeID: 1}
+	rec.peerAdded(again)
+	rec.caseUnresponsive(again)
+	rec.peerRemoved(again)
+	if rec.nodes[nodeHex(1)] != nil {
+		t.Error("the record of a node that was not commissioned stays")
+	}
+	rec.peerAdded(again)
+	rec.caseUnresponsive(again)
+	if rec.nodes[nodeHex(1)] == nil {
+		t.Error("an id commissioned again is not recorded")
+	}
+	// A node the registry holds is recorded without a peer.
+	rec.holds = func(node string) bool { return node == nodeHex(7) }
+	rec.record(nodeHex(7), "node._matter._tcp.local", true)
+	if rec.nodes[nodeHex(7)] == nil {
+		t.Error("a node of the registry without a peer is not recorded")
 	}
 }
