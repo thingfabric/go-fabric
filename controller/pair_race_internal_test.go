@@ -11,19 +11,18 @@ import (
 )
 
 // TestAttemptContext: an attempt's context, and one derived from it, has ended
-// when the caller's cancel returns, ends with the race as well, and carries the
-// values of both.
+// when the caller's cancel returns, and ends with the race as well.
 func TestAttemptContext(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		type key string
 		for range 100 {
 			pair, cancelPair := context.WithCancelCause(context.WithValue(t.Context(), key("pair"), 1))
-			race, cancelRace := context.WithCancel(context.WithValue(context.WithoutCancel(pair), key("race"), 2))
+			race, cancelRace := context.WithCancel(context.WithoutCancel(pair))
 			ctx, stop := attemptContext(race, pair)
 			derived, cancel := context.WithCancel(context.WithValue(ctx, key("own"), 3))
-			if derived.Value(key("pair")) != 1 || derived.Value(key("race")) != 2 {
-				t.Fatal("a value of the pairing or of the race is missing")
+			if derived.Value(key("pair")) != 1 {
+				t.Fatal("a value of the pairing is missing")
 			}
 			cause := errors.New("the caller's")
 			cancelPair(cause)

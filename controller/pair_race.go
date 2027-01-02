@@ -257,26 +257,10 @@ func serialProgress(progress func(context.Context, PairingStep)) func(context.Co
 func attemptContext(raceCtx, pairCtx context.Context) (ctx context.Context, stop func()) {
 	ctx, cancel := context.WithCancelCause(pairCtx)
 	stopRace := context.AfterFunc(raceCtx, func() { cancel(context.Cause(raceCtx)) }) //nolint:contextcheck // the race's end, beside the caller's
-	return attemptValues{Context: ctx, race: raceCtx}, func() {
+	return discovery.WithAttempt(ctx, raceCtx), func() {
 		stopRace()
 		cancel(nil)
 	}
-}
-
-// attemptValues adds the values of the race's context, the mark by which the
-// race learns that the candidate answered among them. Its own context is asked
-// first: a context derived from this one finds there what to hang on to, and
-// ends together with it instead of through a goroutine.
-type attemptValues struct {
-	context.Context //nolint:containedctx // it is a context
-	race            context.Context
-}
-
-func (a attemptValues) Value(key any) any {
-	if v := a.Context.Value(key); v != nil {
-		return v
-	}
-	return a.race.Value(key)
 }
 
 // pairRace keeps a Pair's progress reports in the order a single search
