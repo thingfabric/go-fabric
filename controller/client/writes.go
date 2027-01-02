@@ -104,6 +104,14 @@ func (n *Node) ownWait() (context.Context, context.CancelFunc) {
 	return n.storeBound(ended)
 }
 
+// saved is save under ctx for at most storeWait: for a save whose ctx no caller
+// ends.
+func (n *Node) saved(ctx context.Context, save func(ctx context.Context) error) error {
+	ctx, cancel := clock.WithTimeoutCause(ctx, n.clock, storeWait, errStoreSlow)
+	defer cancel()
+	return save(ctx)
+}
+
 // errStoreSlow: the store did not answer within storeWait.
 var errStoreSlow = errors.New("client: the store did not answer")
 

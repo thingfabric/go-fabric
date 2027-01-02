@@ -21,6 +21,7 @@ import (
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -381,7 +382,7 @@ func (s *DoorLockServer) stopExpiryTimerLocked(userIndex uint16) {
 func (s *DoorLockServer) runExpireUser(ctx context.Context, userIndex uint16, t *serverTimer) {
 	s.op.Lock()
 	defer s.op.Unlock()
-	_ = s.commit(ctx, func() error { //nolint:contextcheck // a timer action runs under its own context (goTimerAction): no request stands behind it
+	err := s.commit(ctx, func() error { //nolint:contextcheck // a timer action runs under its own context (goTimerAction): no request stands behind it
 		if s.expiryTimers[userIndex] == t {
 			delete(s.expiryTimers, userIndex)
 		}
@@ -397,6 +398,7 @@ func (s *DoorLockServer) runExpireUser(ctx context.Context, userIndex uint16, t 
 		s.disableUserLocked(userIndex)
 		return nil
 	})
+	observe.Raise(err)
 }
 
 // disableUserLocked mirrors matter.js DoorLockServer.ts:1270-1285: the

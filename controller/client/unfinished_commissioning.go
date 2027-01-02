@@ -9,10 +9,16 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"sync/atomic"
 
+	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/clock"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/internal/commissionbound"
+	"thingfabric.dev/go-fabric/internal/interactionseam"
 )
 
 // The end of a commissioning is the device's: from its answer to
@@ -152,6 +158,18 @@ func (r *Registry) UnfinishedCommissionings() []*Node {
 	return slices.DeleteFunc(r.Nodes(), func(n *Node) bool { return !n.CommissioningUnfinished() })
 }
 
+// ResumeOptions configures [Registry.ResumeCommissioning].
+type ResumeOptions struct {
+	// Progress, when set, hears the two steps a resume has:
+	// commissioner.CompleteStep, started, then
+	// commissioner.StepUncancelable, then succeeded or failed, and
+	// commissioner.SubscribeStep, the node's start. It is called as
+	// commissioner.Options.Progress is: neither a cancel of ctx nor the
+	// registry's end ends the call that reports
+	// commissioner.StepUncancelable.
+	Progress func(ctx context.Context, s commissioner.Step)
+}
+
 // ResumeCommissioning finishes an unfinished commissioning of n with its
 // device, as the node's fabric operation: it sends CommissioningComplete at
 // the noted address, on a new session. One from before would not tell a device that
@@ -161,11 +179,15 @@ func (r *Registry) UnfinishedCommissionings() []*Node {
 // subscription that commission chose. Its onboarding code was not stored before
 // the device's answer: [Node.SetOnboardingCode] attaches one.
 //
+// ctx ends the call until CommissioningComplete goes out, which o.Progress
+// hears as commissioner.StepUncancelable; from then on only the registry's end
+// does, and the node's start has five minutes ([ErrStartOverdue]).
+//
 // An error before the device's answer leaves the commissioning unfinished: a
 // device that is off comes back, one that lost the fabric with its fail-safe
 // never answers there. An [ErrNotPersisted] or the start's error comes with a
 // finished one. Without an unfinished commissioning it does nothing.
-func (r *Registry) ResumeCommissioning(ctx context.Context, n *Node) error {
+func (r *Registry) ResumeCommissioning(ctx context.Context, n *Node, o ResumeOptions) error {
 	return r.runFabricOperation(ctx, n, opResumeCommissioning, func(ctx context.Context, h *held) error {
 		if !n.CommissioningUnfinished() {
 			return nil
@@ -173,17 +195,22 @@ func (r *Registry) ResumeCommissioning(ctx context.Context, n *Node) error {
 		if p := n.peer(); p != nil {
 			p.Disconnect(ctx, errAskedAnew)
 		}
-		code, text, err := completeOn(ctx, n)
-		if err != nil {
+		if err := r.completeStep(ctx, n, o.Progress, func(code gencomm.CommissioningErrorEnum, text string, err error) error {
+			if err == nil && !keepsFabric(code) {
+				err = &commissioner.GeneralCommissioningError{Command: "commissioningComplete", Code: code, DebugText: text}
+			}
+			return err
+		}); err != nil {
 			return err
 		}
-		if !keepsFabric(code) {
-			return &commissioner.GeneralCommissioningError{Command: "commissioningComplete", Code: code, DebugText: text}
-		}
+		ctx, end := r.pastTheCutOff(ctx)
+		defer end()
 		now := r.clock.Now()
-		perr := n.updateRecord(ctx, func(rec *Record) {
-			rec.commissioning = false
-			rec.CommissionedAt = now
+		perr := n.saved(ctx, func(ctx context.Context) error {
+			return n.updateRecord(ctx, func(rec *Record) {
+				rec.commissioning = false
+				rec.CommissionedAt = now
+			})
 		})
 		r.relabel(ctx, n)
 		n.mu.Lock()
@@ -194,27 +221,92 @@ func (r *Registry) ResumeCommissioning(ctx context.Context, n *Node) error {
 		if r.leavingRegistry(h) {
 			return errors.Join(ErrClosed, perr)
 		}
-		return errors.Join(n.Start(ctx), perr)
+		return errors.Join(r.startCommissioned(ctx, h, o.Progress, nil), perr)
 	})
 }
 
 // errAskedAnew ends the sessions a resumed commissioning does not ask on.
 var errAskedAnew = errors.New("client: the end of the commissioning is asked for on a new session")
 
-// completeOn sends CommissioningComplete to n and returns what it answers.
-func completeOn(ctx context.Context, n *Node) (code gencomm.CommissioningErrorEnum, text string, err error) {
-	res, err := n.Invoke(ctx, 0, gencomm.CommissioningCompleteRequest{}, InvokeOptions{ExtendedFailSafeTimeout: true})
-	if err != nil {
-		return 0, "", err
+// completeStep is the step commissioner.CompleteStep on a node the
+// commissioner's flow does not run for, reported through progress: judge makes
+// the step's error of what the device answered CommissioningComplete with, or
+// of what came in place of it. The error of a command that did not go out is
+// returned as it is.
+//
+// It has the flow's cut-off (flow.completeCommissioning in
+// controller/commissioner): ctx is looked at for the last time right before the
+// report commissioner.StepUncancelable, and the command that follows hears it
+// no more. The command has the session from before the report or none: when that
+// was lost in between, it fails and the device was not told.
+func (r *Registry) completeStep(ctx context.Context, n *Node, progress func(context.Context, commissioner.Step), judge func(code gencomm.CommissioningErrorEnum, text string, err error) error) error {
+	commissioner.CompleteStep.Report(ctx, progress, commissioner.StepStarted, nil)
+	err := connectToComplete(ctx, n)
+	if err == nil {
+		commissioner.CompleteStep.Report(ctx, progress, commissioner.StepUncancelable, nil)
+		var sent atomic.Bool
+		var resp gencomm.CommissioningCompleteResponse
+		resp, err = commissionbound.Uncancelable(ctx, r.clock, func(ctx context.Context) (gencomm.CommissioningCompleteResponse, error) {
+			return completeOn(interactionseam.WithInvokeSent(ctx, func() { sent.Store(true) }), n)
+		})
+		if err == nil || sent.Load() {
+			err = judge(resp.ErrorCode, resp.DebugText, err)
+		}
 	}
-	var resp gencomm.CommissioningCompleteResponse
+	phase := commissioner.StepSucceeded
+	if err != nil {
+		phase = commissioner.StepFailed
+	}
+	commissioner.CompleteStep.Report(ctx, progress, phase, err)
+	return err
+}
+
+// connectToComplete gives n the session CommissioningComplete goes out on. It
+// comes first: a device that is not reached was not told, and the wait for one
+// that is off ends with ctx.
+func connectToComplete(ctx context.Context, n *Node) error {
+	p := n.peer()
+	if p == nil {
+		return ErrNotCommissioned
+	}
+	if _, err := p.Connect(ctx, peer.ConnectOptions{Network: peer.NetworkUnlimited}); err != nil {
+		return err
+	}
+	return ctx.Err()
+}
+
+// pastTheCutOff is ctx for what a commissioning does once its device holds the
+// fabric for good: the caller's cancel and deadline no longer reach it, the
+// registry's end does.
+func (r *Registry) pastTheCutOff(ctx context.Context) (context.Context, context.CancelFunc) {
+	ctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	stop := context.AfterFunc(r.ctx, cancel) //nolint:contextcheck // the registry's end, in place of the caller's
+	return ctx, func() {
+		stop()
+		cancel()
+	}
+}
+
+// completeOn sends CommissioningComplete to n and returns what it answers. As
+// in the flow no exchange slot throttles it: no cancel ends the wait for one. It
+// connects nothing, and goes out on its own, as a batch does not tell when it
+// went out.
+func completeOn(ctx context.Context, n *Node) (resp gencomm.CommissioningCompleteResponse, err error) {
+	res, err := n.Invoke(ctx, 0, gencomm.CommissioningCompleteRequest{},
+		InvokeOptions{
+			ExtendedFailSafeTimeout: true, NoBatch: true,
+			ClientRequest: interaction.ClientRequest{Network: peer.NetworkUnlimited, RequireExistingSession: true},
+		})
+	if err != nil {
+		return resp, err
+	}
 	if !res.HasFields {
-		return 0, "", &commissioner.CommissioningError{Kind: commissioner.ErrCommissioning, Message: fmt.Sprintf("CommissioningComplete for node %s returned no response", n.ID())}
+		return resp, &commissioner.CommissioningError{Kind: commissioner.ErrCommissioning, Message: fmt.Sprintf("CommissioningComplete for node %s returned no response", n.ID())}
 	}
 	if err := resp.DecodeTLV(res.Fields); err != nil {
-		return 0, "", &commissioner.CommissioningError{Kind: commissioner.ErrCommissioning, Message: fmt.Sprintf("CommissioningComplete for node %s returned no readable response", n.ID()), Cause: err}
+		return gencomm.CommissioningCompleteResponse{}, &commissioner.CommissioningError{Kind: commissioner.ErrCommissioning, Message: fmt.Sprintf("CommissioningComplete for node %s returned no readable response", n.ID()), Cause: err}
 	}
-	return resp.ErrorCode, resp.DebugText, nil
+	return resp, nil
 }
 
 // keepsFabric reports whether the device that answers CommissioningComplete
@@ -240,6 +332,8 @@ func (r *Registry) relabel(ctx context.Context, n *Node) {
 	if !ok || f == nil {
 		return
 	}
+	ctx, cancel := clock.WithTimeout(ctx, r.clock, commissionbound.UncancelableWait)
+	defer cancel()
 	res, err := n.Invoke(ctx, 0, operationalcredentials.UpdateFabricLabelRequest{Label: f.CurrentLabel()}, InvokeOptions{})
 	if err == nil {
 		var nr operationalcredentials.NocResponse

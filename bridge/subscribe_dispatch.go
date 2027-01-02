@@ -689,7 +689,7 @@ func (b *Bridge) sendSubscribeResponse(
 	}
 	b.load.subscriptionsSucceeded.Add(1)
 	b.recordSubscriptionsActive(ctx, b.subscriptionManagerLocked())
-	if err := b.sendReplyReliable(inbound{src: rx.src, hdr: &subRespHdr, proto: rx.proto}, im.OpcodeSubscribeResponse, respBody); err != nil {
+	if err := b.sendReplyReliable(rx.withHeader(&subRespHdr), im.OpcodeSubscribeResponse, respBody); err != nil {
 		debugReplyError(b.logger, "send_subscribe_response", rx.src, err)
 		return err
 	}

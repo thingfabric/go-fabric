@@ -859,14 +859,19 @@ func (p *PushTransport) allocateAtPort(ctx context.Context, conn padef.Transport
 	if err := p.reference(ctx, conn.FabricIndex, endpointID, 1); err != nil {
 		return commitError(err)
 	}
-	err := p.port.AllocatePushTransport(ctx, conn.ConnectionId, conn.FabricIndex, *conn.TransportOptions, cred)
+	err := observe.Caught(func() error {
+		return p.port.AllocatePushTransport(ctx, conn.ConnectionId, conn.FabricIndex, *conn.TransportOptions, cred)
+	})
 	if err != nil {
+		if observe.Panicked(err) { // the camera may have allocated it first
+			_ = p.callPort("deallocate", func() error { return p.port.DeallocatePushTransport(ctx, conn.ConnectionId) })
+		}
 		err = portError("AllocatePushTransport", err)
 	} else {
 		err = p.commitAllocation(ctx, conn, expirySeconds)
 	}
 	if err != nil {
-		_ = p.reference(ctx, conn.FabricIndex, endpointID, -1) // the refusal is the answer
+		p.release(ctx, conn.FabricIndex, endpointID) // the refusal is the answer
 	}
 	return err
 }
@@ -880,7 +885,7 @@ func (p *PushTransport) commitAllocation(ctx context.Context, conn padef.Transpo
 	if err := p.change(ctx, func(next []padef.TransportConfigurationStruct) ([]padef.TransportConfigurationStruct, bool) {
 		return append(next, conn.Clone()), true
 	}); err != nil {
-		return undoneError(err, p.port.DeallocatePushTransport(ctx, conn.ConnectionId))
+		return undoneError(err, p.callPort("deallocate", func() error { return p.port.DeallocatePushTransport(ctx, conn.ConnectionId) }))
 	}
 	if expirySeconds != nil {
 		p.mu.Lock()
@@ -1009,7 +1014,7 @@ func (p *PushTransport) remove(ctx context.Context, id uint16, release bool) err
 		return err
 	}
 	if release && removed != nil && removed.TransportOptions != nil {
-		_ = p.reference(ctx, removed.FabricIndex, removed.TransportOptions.TlsEndpointId, -1)
+		p.release(ctx, removed.FabricIndex, removed.TransportOptions.TlsEndpointId)
 	}
 	return nil
 }
@@ -1088,7 +1093,7 @@ func (p *PushTransport) modify(ctx context.Context, fields any) (any, error) {
 		if err != nil {
 			left = stored.TlsEndpointId
 		}
-		_ = p.reference(ctx, fabric, left, -1) // the modification is the answer
+		p.release(ctx, fabric, left) // the modification is the answer
 	}
 	return nil, err
 }
@@ -1099,7 +1104,10 @@ func (p *PushTransport) modify(ctx context.Context, fields any) (any, error) {
 // undo, or the camera would upload with the old options to the new
 // endpoint's credentials. An undo's failure joins the FAILURE's message.
 func (p *PushTransport) applyModification(ctx context.Context, id uint16, fabric datatype.FabricIndex, stored padef.TransportOptionsStruct, cred padef.TLSCredentials, previous padef.TransportOptionsStruct) error {
-	if err := p.port.ModifyPushTransport(ctx, id, stored, cred); err != nil {
+	if err := observe.Caught(func() error { return p.port.ModifyPushTransport(ctx, id, stored, cred) }); err != nil {
+		if observe.Panicked(err) { // the camera may have taken them first
+			_ = p.modifyBack(ctx, id, fabric, previous)
+		}
 		return portError("ModifyPushTransport", err)
 	}
 	err := p.change(ctx, func(next []padef.TransportConfigurationStruct) ([]padef.TransportConfigurationStruct, bool) {
@@ -1116,11 +1124,30 @@ func (p *PushTransport) applyModification(ctx context.Context, id uint16, fabric
 	if err == nil {
 		return nil
 	}
-	old, uerr := p.credentials(fabric, previous.TlsEndpointId)
-	if uerr == nil {
-		uerr = p.port.ModifyPushTransport(ctx, id, previous, old)
+	return undoneError(err, p.modifyBack(ctx, id, fabric, previous))
+}
+
+// modifyBack gives the port a connection's previous options again.
+func (p *PushTransport) modifyBack(ctx context.Context, id uint16, fabric datatype.FabricIndex, previous padef.TransportOptionsStruct) error {
+	old, err := p.credentials(fabric, previous.TlsEndpointId)
+	if err != nil {
+		return err
 	}
-	return undoneError(err, uerr)
+	return p.callPort("modify_back", func() error { return p.port.ModifyPushTransport(ctx, id, previous, old) })
+}
+
+// release counts the TLS endpoint down by one connection. What it is released for
+// stands, so a count its holder refuses, or panics over, stays too high.
+func (p *PushTransport) release(ctx context.Context, fabric datatype.FabricIndex, endpointID uint16) {
+	_ = p.callPort("release_endpoint", func() error { return p.reference(ctx, fabric, endpointID, -1) })
+}
+
+// callPort is fn, host code whose outcome another one's stands over: a panic is logged
+// and is an error like its own.
+func (p *PushTransport) callPort(event string, fn func() error) error {
+	err := observe.Caught(fn)
+	observe.LogPanic(nil, "camera.push_transport.panic", event, err)
+	return err
 }
 
 // undoneError answers a command whose change the store refused after the

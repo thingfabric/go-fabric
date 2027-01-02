@@ -98,6 +98,22 @@ func read(t *testing.T, file string) string {
 	return string(b)
 }
 
+// asFolder puts a folder in the place of file, which every user then fails to read, until
+// giveBack.
+func asFolder(t *testing.T, file string) (giveBack func()) {
+	t.Helper()
+	away := filepath.Join(t.TempDir(), "away")
+	if err := errors.Join(os.Rename(file, away), os.Mkdir(file, 0o700)); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(file, "x"), "x")
+	return func() {
+		if err := errors.Join(os.RemoveAll(file), os.Rename(away, file)); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func isThere(t *testing.T, file string) bool {
 	t.Helper()
 	there, err := exists(file)
@@ -215,28 +231,70 @@ func archive(t *testing.T, dir string) string {
 	return to
 }
 
+// mustBegin is the start of a new process on dir.
 func mustBegin(t *testing.T, dir string, set Set) (*Directory, []Decision) {
+	t.Helper()
+	endProcess(t, dir)
+	return beginBeside(t, dir, set)
+}
+
+// endProcess forgets what this process knows of dir, as its end would.
+func endProcess(t *testing.T, dir string) {
+	t.Helper()
+	at, err := resolvedDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	directories.mu.Lock()
+	defer directories.mu.Unlock()
+	delete(directories.by, at)
+}
+
+// beginBeside is one more start of the same process, of another role for instance.
+func beginBeside(t *testing.T, dir string, set Set) (*Directory, []Decision) {
 	t.Helper()
 	d, decisions, err := Begin(t.Context(), dir, set)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d.unmarked == nil && !isThere(t, filepath.Join(dir, Marker)) {
+	if d.unsaved == nil && !isThere(t, filepath.Join(dir, Marker)) {
 		t.Error("a start that decided left no marker")
 	}
 	return d, decisions
 }
 
-// take writes a snapshot of the closed stores names.
+// take writes a snapshot of the closed stores among names, and of the plain files, which
+// end in .json.
 func take(t *testing.T, d *Directory, names ...string) {
 	t.Helper()
 	stores := map[string]Snapshotter{}
+	var files []File
 	for _, n := range names {
+		if filepath.Ext(n) == ".json" {
+			files = append(files, File{Name: n})
+			continue
+		}
 		stores[n] = d.Closed(n)
 	}
-	if err := d.Take(t.Context(), stores); err != nil {
+	if err := d.Take(t.Context(), stores, files); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// missedBy is a Take that is to make an incomplete snapshot: what it missed.
+func missedBy(t *testing.T, d *Directory, stores map[string]Snapshotter, files []File) []Missed {
+	t.Helper()
+	err := d.Take(t.Context(), stores, files)
+	var incomplete *IncompleteError
+	if !errors.As(err, &incomplete) || len(incomplete.Missed) == 0 || !isThere(t, filepath.Join(d.dir, Dir, manifestName)) {
+		t.Fatalf("Take = %v, want an incomplete snapshot", err)
+	}
+	for _, m := range incomplete.Missed {
+		if m.Err == nil || !errors.Is(err, m.Err) || !strings.Contains(err.Error(), m.Name) {
+			t.Errorf("%v does not tell of %+v", err, m)
+		}
+	}
+	return incomplete.Missed
 }
 
 func opened(t *testing.T, d *Directory, name string) {

@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"sync/atomic"
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/logattrs"
@@ -196,6 +197,22 @@ type inbound struct {
 	src   peerRoute
 	hdr   *message.Header
 	proto message.ProtocolHeader
+	// replied, set for an IM request ([Bridge.serveIMContained]), is true once a message
+	// of its answer went out; the copies of rx share it.
+	replied *atomic.Bool
+}
+
+// withHeader is rx with the message header hdr.
+func (rx inbound) withHeader(hdr *message.Header) inbound {
+	rx.hdr = hdr
+	return rx
+}
+
+// noteReplied notes that a message of rx's answer went out.
+func (rx inbound) noteReplied() {
+	if rx.replied != nil {
+		rx.replied.Store(true)
+	}
 }
 
 // withLogged is ctx with the message as a served cluster's log line names it.

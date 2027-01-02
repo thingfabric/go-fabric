@@ -398,6 +398,27 @@ func AwaitICDCommit(c *ICDClient) {
 	c.commitMu.Unlock() //nolint:gocritic,staticcheck // badLock, SA2001: the empty critical section is the barrier
 }
 
+// HoldICDCommits keeps c's registration from changing until release.
+func HoldICDCommits(c *ICDClient) (release func()) {
+	c.commitMu.Lock()
+	return sync.OnceFunc(c.commitMu.Unlock)
+}
+
+// ICDUnregisterGoes reports an unregistration that no longer waits for the
+// peer.
+func ICDUnregisterGoes(c *ICDClient) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.op != nil && c.op.kind == icdUnregistering && c.op.isAwake
+}
+
+// ICDOperating reports any operation in flight.
+func ICDOperating(c *ICDClient) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.op != nil
+}
+
 // ICDRegistering reports a registration operation in flight.
 func ICDRegistering(c *ICDClient) bool {
 	c.mu.Lock()
@@ -446,4 +467,16 @@ func PeerLimits(n *Node) (interaction.PeerLimits, error) {
 		return interaction.PeerLimits{}, err
 	}
 	return ia.Provider().Limits(), nil
+}
+
+// HoldJobs queues a job of n that runs until release, as a host's hook that
+// does not return.
+func HoldJobs(n *Node, release <-chan struct{}) { n.jobs.add(func() { <-release }) }
+
+// IsStarted reports whether n is online.
+func IsStarted(n *Node) bool { return n.isStarted() }
+
+// LoseSessions ends n's sessions with its peer.
+func LoseSessions(ctx context.Context, n *Node) {
+	n.peer().Disconnect(ctx, errors.New("the session is lost"))
 }

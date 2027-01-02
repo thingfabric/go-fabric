@@ -129,6 +129,45 @@ the node removes the device or stops, for as long as the caller's context lasts.
 the request, so they have no queued form: one that may block hands its
 work to the host's own goroutine and answers.
 
+**Host code that panics** costs the one thing it was called for, never the
+process. There is one rule:
+
+- A cluster server whose host port or store panics puts its own state back and frees
+  what it held, as after an error, and hands the panic on: raised again, or as an error
+  that carries it. It asks the host to take back what may have begun: Messages calls
+  `CancelMessage` for a message whose presentation panicked, DeviceEnergyManagement
+  cancels the adjustment or the pause with the cause Fault, LevelControl and OnOff
+  ask their `Sink` for Off.
+- The dispatcher ends the panic where it serves the command, the write or the read.
+  That one is answered `FAILURE`, the others of the same message are served as usual.
+  The log has the value and the stack of the code that raised it
+  (`matter.endpoint.panic`), and `panics.recovered` counts it. A cluster server of
+  the host's own needs no `recover`.
+- A goroutine the module started contains a panic at its root, and one that
+  serves several hosts or participants contains each of them, so the next one runs.
+- A call whose outcome does not change the answer is logged, with the stack, and ends
+  there: a clean-up, an undo, the save of what an earlier command could not save.
+- A panic in a session's Read, Write, Invoke or Subscribe outside such a call, in the
+  access check or in a server's `MatterDescribe`, fails the whole message: it is
+  answered `FAILURE`, or only acknowledged when it suppresses its response (`matter.bridge.panic`). One in
+  the hook that takes a CASE session fails the handshake as an error of the hook does.
+- A group command is never answered, panic or not.
+- The listeners' own recovery is the last net: any other message that panics is dropped
+  there.
+
+What a panic leaves open stays open. A port that panicked may have done its work
+first. DoorLock treats a failed save, a panic or an error, as one that may have been
+written: it goes on with the records from before the command and saves them again
+with the next command that commits. A command that changes no record itself keeps its
+own outcome while that save goes on failing: the door locks and answers `SUCCESS`.
+Until such a save succeeds, a restart may find what was refused, such as a new PIN.
+The TLS clusters do the same with their certificates and endpoints, and save again with
+the next command whether or not it changes anything; until then a restart may find a
+root certificate that was refused. A store that fails a fabric's removal after the
+fabric's row went has removed the fabric: its sessions close as after any removal. While
+the store cannot say whether the row is there, the fabric's index stays taken, and the
+next removal finishes the work.
+
 **Cluster servers** (`MatterRead`, `MatterWrite`, `MatterInvoke`). No
 dispatcher lock is held while a server is called. A call runs on its
 session's turn, so a slow `MatterInvoke` delays that session's next
@@ -156,8 +195,17 @@ what the server holds.
 takes. It may confirm through `Set`, from its own goroutine or another.
 Commands, writes and countdown ticks of that server wait behind it, and so
 does a LevelControl command or transition step that switches it. A `Sink`, a
-level source and a colour writer therefore send no command to the servers of
-their endpoint.
+level source, a level writer and a colour writer therefore send no command to
+the servers of their endpoint. They may read those servers and call `Set` on
+them. A level or a colour that is set while its writer runs, other than the one
+the writer was given, stands.
+
+A level writer and a colour writer get the context of the command that changes the
+value at once, so a command that is given up ends their call. The `Sink`'s call that
+switches off again after a refused level does not end with the command, but after
+5 seconds. A transition step comes after its command was answered: its context has
+the values a host put there
+(`HandlerContext`), no deadline and no cancellation.
 
 **A wait behind a host port ends with the context.** A command or a write of
 OnOff, LevelControl and ColorControl, and a command of DoorLock and
@@ -302,7 +350,7 @@ network belongs in a goroutine of its own: its query leaves only after the
 callback returned. A `log/slog` handler is no callback: it may run with
 the lock held and must not call the cache.
 
-*Source: `endpoint/dispatcher.go` (`TopologyDispatcher.Read`, `Write`, `Invoke`), `endpoint/settle_changes.go` (`settleGrace`, `settleBound`), `endpoint/overdue_call.go` (`callTurn`, `callLimit`, `maxOverdueCalls`), `internal/sessionturn/sessionturn.go` (`Leave`, `Keep`, `Overdue`), `bridge/receive.go`, `bridge/ackpump.go` (`owedInboundAck`, `refreshAckCounter`), `transport/mrp/ack.go` (`DefaultStandaloneAckDelay`), `im/subscription/engine.go` (`Manager.tick`), `cluster/onoff/server.go` (`Sink`, `Server.Set`), `internal/opqueue/opqueue.go` (`Queue`, the order of an endpoint's queues), `node/observers.go` (`Observers`), `cluster/core/operational_credentials.go` (`OnFabricRemoved`), `cluster/core/general_commissioning.go` (`OnCommissioningComplete`), `bridge/commissioning_window.go` (`OnTransition`), `node/surface_stability.go` (`deliverSurfaceChanges`), `device/lifecycle.go` (`OnChanged`, `OnChangedAsync`), `device/queue.go`, `client/interaction/handler.go` (`Subscriptions.handleReport`), `client/interaction/subscribe.go` (`SubscribeRequest.Updated`), `examples/reference-controller/cli/interact.go` (`cmdSubscribe`), `client/discovery/names.go` (`Names`, `receive`, `Close`), `client/discovery/turn.go` (`turn`), `internal/outbox/outbox.go` (`Queue`).*
+*Source: `endpoint/dispatcher.go` (`TopologyDispatcher.Read`, `Write`, `Invoke`), `endpoint/host_panic.go` (`OnPanicRecovered`), `endpoint/settle_changes.go` (`settleGrace`, `settleBound`), `endpoint/overdue_call.go` (`callTurn`, `callLimit`, `maxOverdueCalls`), `internal/sessionturn/sessionturn.go` (`Leave`, `Keep`, `Overdue`), `bridge/receive.go`, `bridge/ackpump.go` (`owedInboundAck`, `refreshAckCounter`), `transport/mrp/ack.go` (`DefaultStandaloneAckDelay`), `im/subscription/engine.go` (`Manager.tick`), `cluster/onoff/server.go` (`Sink`, `Server.Set`), `internal/opqueue/opqueue.go` (`Queue`, the order of an endpoint's queues), `node/observers.go` (`Observers`), `cluster/core/operational_credentials.go` (`OnFabricRemoved`), `cluster/core/general_commissioning.go` (`OnCommissioningComplete`), `bridge/commissioning_window.go` (`OnTransition`), `node/surface_stability.go` (`deliverSurfaceChanges`), `device/lifecycle.go` (`OnChanged`, `OnChangedAsync`), `device/queue.go`, `client/interaction/handler.go` (`Subscriptions.handleReport`), `client/interaction/subscribe.go` (`SubscribeRequest.Updated`), `examples/reference-controller/cli/interact.go` (`cmdSubscribe`), `client/discovery/names.go` (`Names`, `receive`, `Close`), `client/discovery/turn.go` (`turn`), `internal/outbox/outbox.go` (`Queue`).*
 
 ## Changing the topology
 

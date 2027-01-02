@@ -123,11 +123,12 @@ func (v *nonVolatile) settleKept(ctx context.Context) {
 	}
 }
 
-// dropKeptOf has srv keep nothing.
-func dropKeptOf(ctx context.Context, srv contract.ClusterServer) {
+// dropKeptOf has srv keep nothing. A host that panics at the end of one state leaves the
+// others dropped.
+func (v *nonVolatile) dropKeptOf(ctx context.Context, srv contract.ClusterServer) {
 	if k, ok := srv.(contract.KeptStateKeeper); ok {
 		for _, s := range k.MatterKeptStates() {
-			s.Drop(ctx)
+			v.n.contain("kept_state", func() { s.Drop(ctx) })
 		}
 	}
 }
@@ -141,7 +142,7 @@ func (v *nonVolatile) dropKept(ctx context.Context) {
 	v.mu.Unlock()
 	v.n.br.DropAllKeptStates(ctx)
 	for _, srv := range servers {
-		dropKeptOf(ctx, srv)
+		v.dropKeptOf(ctx, srv)
 	}
 }
 

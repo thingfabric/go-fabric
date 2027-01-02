@@ -434,9 +434,14 @@ func (d *DiagnosticLogs) logRequestForBdx(ctx context.Context, intent diaglogsde
 	if !free {
 		return failure(diaglogsdef.StatusBusy), nil // DiagnosticLogsCluster.cpp:146-150
 	}
-	resp, ok := d.initializeTransfer(ctx, tctx, end, intent, *designator)
-	if !ok {
-		end()
+	begun := false
+	defer func() { // a collector that panics begins none either
+		if !begun {
+			end()
+		}
+	}()
+	resp, begun := d.initializeTransfer(ctx, tctx, end, intent, *designator)
+	if !begun {
 		return failure(diaglogsdef.StatusDenied), nil // DiagnosticLogsCluster.cpp:152-157
 	}
 	return resp, nil

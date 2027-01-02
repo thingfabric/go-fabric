@@ -316,7 +316,7 @@ func TestManagerCleanupPurgesTestImagesParity(t *testing.T) {
 	}
 	modes := func() map[softwareupdate.Mode]int {
 		out := map[softwareupdate.Mode]int{}
-		for _, st := range r.m.cfg.Images.Find(ctx, softwareupdate.FindOptions{}) {
+		for _, st := range findAll(t, r.m.cfg.Images, softwareupdate.FindOptions{}) {
 			out[st.Mode]++
 		}
 		return out

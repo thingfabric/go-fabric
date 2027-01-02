@@ -316,7 +316,9 @@ func newOnOffServer(b defaultBuild) (contract.ClusterServer, error) {
 // (managedTransitionTimeHandling false, :917), unless the declaration asks for Transitions. A
 // declared LevelSource (levelcontroldef.Declare) is the device's level:
 // the server drives it instead of holding one. A declared Ramp is a device
-// that ramps by itself: the server drives the kit's NativeSource on it.
+// that ramps by itself: the server drives the kit's NativeSource on it. A
+// declared LevelWriter is asked for the levels the server holds itself, and is
+// refused beside either.
 func newLevelControlServer(b defaultBuild) (contract.ClusterServer, error) {
 	d, _ := b.ports.(lvldef.Declare)
 	if d.Ramp != nil && d.LevelSource != nil {
@@ -324,6 +326,9 @@ func newLevelControlServer(b defaultBuild) (contract.ClusterServer, error) {
 	}
 	if d.Ramp != nil && d.Transitions {
 		return nil, fmt.Errorf("%w: levelcontrol: Ramp and Transitions are exclusive", ErrConfiguration)
+	}
+	if d.LevelWriter != nil && (d.Ramp != nil || d.LevelSource != nil) {
+		return nil, fmt.Errorf("%w: levelcontrol: LevelWriter is for the level the server holds and excludes LevelSource and Ramp", ErrConfiguration)
 	}
 	if d.Ramp != nil {
 		d.LevelSource = nativeSource(b, d.Ramp)
@@ -334,7 +339,7 @@ func newLevelControlServer(b defaultBuild) (contract.ClusterServer, error) {
 	// Bridged as onoff.Config is (newOnOffServer): every device the kit
 	// builds is added under the Aggregator, where matter.js does not apply
 	// StartUpCurrentLevel (LevelControlServer.ts:224).
-	cfg := levelcontrol.HeldConfig{Version: b.version, Features: lvldef.Feature(b.opts.Features), Clock: b.clock, ManageTransitions: b.transitions, Bridged: true}
+	cfg := levelcontrol.HeldConfig{Version: b.version, Features: lvldef.Feature(b.opts.Features), LevelWriter: d.LevelWriter, Clock: b.clock, ManageTransitions: b.transitions, Bridged: true}
 	cfg.OnOffTransitionTime, cfg.DefaultMoveRate = optionalLevelAttributes(b)
 	if srv := b.sibling(onoffdef.ClusterID); srv != nil {
 		cfg.OnOff = onOffOf(srv)
@@ -640,7 +645,8 @@ func (p onOffPort) SetOnOff(ctx context.Context, on bool) error {
 		cmd = onoffdef.CmdOn
 	}
 	_, err := p.srv.MatterInvoke(ctx, cmd, nil)
-	if sw, ok := p.srv.(switcher); ok && specserver.StatusOf(err) == contract.StatusUnsupportedCommand {
+	// Not where the status is a level writer's, which the server asked.
+	if sw, ok := p.srv.(switcher); ok && specserver.StatusOf(err) == contract.StatusUnsupportedCommand && !onoffseam.ThenOf(ctx).Asked() {
 		return sw.Switch(ctx, on)
 	}
 	return err

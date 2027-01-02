@@ -164,7 +164,7 @@ func TestManagerQueryAnswerParity(t *testing.T) {
 		t.Parallel()
 		r, query := selectionRig(t, false, true)
 		r.storeImage(t, r.basic.SoftwareVersion, softwareupdate.ModeProd)
-		if n := len(r.m.cfg.Images.Find(context.Background(), softwareupdate.FindOptions{})); n != 1 {
+		if n := len(findAll(t, r.m.cfg.Images, softwareupdate.FindOptions{})); n != 1 {
 			t.Fatalf("%d images stored, want 1: the test shows nothing", n)
 		}
 		if got := query(); len(got) != 0 {

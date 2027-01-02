@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/serverlife"
 )
 
@@ -255,7 +256,7 @@ func (p *Provider) evict(ctx context.Context, victim wpdef.WebRTCSessionStruct) 
 		slog.Int("webrtc_session_id", int(victim.Id)), slog.Int("fabric_index", int(victim.FabricIndex)),
 		slog.Uint64("node_id", uint64(victim.PeerNodeId)),
 	}
-	if perr := p.port.EndSession(ctx, victim.Id, wpdef.WebRTCEndReasonOutOfResources); perr != nil {
+	if perr := p.endAtPort(ctx, victim.Id, wpdef.WebRTCEndReasonOutOfResources); perr != nil {
 		log.WarnContext(ctx, "camera.provider.evict.port_failed", append(attrs, slog.Any("err", perr))...)
 	}
 	p.mu.Lock()
@@ -441,7 +442,8 @@ func (q *endQueue) run() {
 		next := q.queue[0]
 		q.queue = q.queue[1:]
 		q.mu.Unlock()
-		next.end.send(next.ctx)
+		// Nothing above this goroutine recovers a panic of the host's connector.
+		observe.Contain(nil, "camera.provider.panic", "end", func() { next.end.send(next.ctx) })
 		next.cancel()
 		q.release(next.end.fabric)
 	}

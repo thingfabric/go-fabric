@@ -121,7 +121,7 @@ type pairAttempt struct {
 // at 2fc8945be). The attempt ends with Pair's ctx as well as with the race,
 // and after [PairOptions].CommissionTimeout when one is set.
 func (a pairAttempt) run(raceCtx, pairCtx context.Context) (*client.Node, error) {
-	actx, stop := bothContexts(raceCtx, pairCtx)
+	actx, stop := attemptContext(raceCtx, pairCtx)
 	defer stop()
 	bctx, cancel, ended, remaining := a.opts.commissionContext(actx, a.c.clock)
 	defer cancel()
@@ -248,12 +248,17 @@ func serialProgress(progress func(context.Context, PairingStep)) func(context.Co
 	}
 }
 
-// bothContexts is a context that ends with a or b.
-func bothContexts(a, b context.Context) (ctx context.Context, stop func()) {
-	ctx, cancel := context.WithCancelCause(a)
-	stopB := context.AfterFunc(b, func() { cancel(context.Cause(b)) })
-	return ctx, func() {
-		stopB()
+// attemptContext is the context of one attempt: Pair's, which the end of the
+// race ends as well. It is derived from Pair's, not from the race's, so that
+// a cancel of the caller's has reached it once the cancel returned: the
+// commissioner's last look before CommissioningComplete must not miss one
+// ([PairingUncancelable]). The race's end arrives a moment later, which
+// decides nothing: an attempt that did not win the race does not commission.
+func attemptContext(raceCtx, pairCtx context.Context) (ctx context.Context, stop func()) {
+	ctx, cancel := context.WithCancelCause(pairCtx)
+	stopRace := context.AfterFunc(raceCtx, func() { cancel(context.Cause(raceCtx)) }) //nolint:contextcheck // the race's end, beside the caller's
+	return discovery.WithAttempt(ctx, raceCtx), func() {
+		stopRace()
 		cancel(nil)
 	}
 }

@@ -165,8 +165,9 @@ type Sigma1ProcessResult struct {
 	// who ends it with the record the resume replaces. When the caller's
 	// install fails (bridge's established-callback returns an error), the
 	// bridge releases nothing: the callback that failed releases the claim
-	// itself, as node's does, or the id stays claimed. nil on a full
-	// handshake.
+	// itself, as node's does, or the id stays claimed. Of a callback that
+	// panicked the bridge releases it, so a store's release ends this claim
+	// alone, never a later resume's of the same id. nil on a full handshake.
 	Claim *ResumeClaim
 	// Established, set on a resume, is the session the resume
 	// established, as the step that accepted it left the responder
@@ -680,10 +681,17 @@ func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) 
 	if !claimed {
 		return Sigma1ProcessResult{}, false, nil
 	}
+	// Until the step hands the claim to its caller it is the step's: a store that panics
+	// below leaves no id claimed.
+	accepted := false
+	defer func() {
+		if !accepted {
+			release()
+		}
+	}()
 	// Looked up again under the claim: a resume that held the id and gave it
 	// back once its record was replaced leaves no record under it.
 	if again, err := r.cfg.Resumption.GetByID(sigma1.ResumptionID); err != nil || again == nil {
-		release()
 		return Sigma1ProcessResult{}, false, nil //nolint:nilerr // a record gone under the claim is a miss
 	}
 
@@ -697,7 +705,6 @@ func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) 
 	// CaseServer.ts:184 does per Sigma1 (getNextAvailableSessionId).
 	sessionID, err := r.nextSessionIDLocked(r.idPending || r.state == responderStateFinished)
 	if err != nil {
-		release()
 		return Sigma1ProcessResult{}, false, err
 	}
 	r.sessionID, r.idPending = sessionID, false
@@ -747,6 +754,7 @@ func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) 
 		// can align its retransmit budget. Mirrors matter.js CaseServer.ts:186-191.
 		SessionParams: r.SessionParameters(),
 	}
+	accepted = true
 	return Sigma1ProcessResult{
 		Sigma2Resume: &s2r,
 		FabricIndex:  r.fabricIndexLocked(),

@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
@@ -807,7 +808,7 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 	}
 	termsWritten := false
 	if g.tcTouched && g.tcTemporal != nil {
-		if err := g.persistTermsLocked(ctx, g.tcTemporal); err != nil {
+		if err := observe.Caught(func() error { return g.persistTermsLocked(ctx, g.tcTemporal) }); err != nil {
 			// The window's flag stays: the acceptance is still tentative,
 			// and the fail-safe's expiry reverts it (chip keeps
 			// UpdateTermsAndConditionsHasBeenInvoked on a failed commit,
@@ -818,9 +819,10 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 		termsWritten = true
 	}
 	if commit != nil {
-		if err := commit(ctx); err != nil {
+		if err := observe.Caught(func() error { return commit(ctx) }); err != nil {
 			if termsWritten {
-				if werr := g.persistTermsLocked(context.WithoutCancel(ctx), g.tcCommitted); werr != nil {
+				if werr := observe.Caught(func() error { return g.persistTermsLocked(context.WithoutCancel(ctx), g.tcCommitted) }); werr != nil {
+					observe.LogPanic(g.logger(), "matter.gencomm.panic", "write_back_terms", werr)
 					g.logger().ErrorContext(ctx, "matter.gencomm.terms.write_back_failed", slog.Any("err", werr))
 				}
 			}

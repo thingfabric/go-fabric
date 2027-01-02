@@ -397,10 +397,8 @@ type ThermostatServer struct {
 	// without op, as they take mu (issue #63). It is a one-slot channel, so
 	// that a waiter is durably blocked for a testing/synctest bubble.
 	persist chan struct{}
-	// presetsBehind, guarded by persist, marks a pair memory holds that
-	// the PresetStore refused: a direct setpoint change ended the active
-	// preset in memory, or a reverted commit restored the presets in memory,
-	// and its save failed. The next save of the pair clears it; a direct
+	// presetsBehind, guarded by persist, marks a PresetStore that may hold
+	// another pair than memory: its last save failed or panicked. The next save of the pair clears it; a direct
 	// change that ends nothing saves the pair again while it is set.
 	presetsBehind bool
 	features      tdef.Feature

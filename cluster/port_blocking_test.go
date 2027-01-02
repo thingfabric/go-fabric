@@ -193,6 +193,67 @@ func TestABlockedLevelPortHoldsBackNoCoupledCluster(t *testing.T) {
 	})
 }
 
+// blockingWriter is a level writer that runs until release is closed.
+type blockingWriter struct{ release chan struct{} }
+
+func (w blockingWriter) SetCurrentLevel(context.Context, uint8) error { <-w.release; return nil }
+
+// TestABlockedLevelWriterHoldsNoLock: while the writer runs, on a light its command
+// switches on, the level and the switch are read and set by others, and what they
+// change is told. A level set meanwhile stands.
+func TestABlockedLevelWriterHoldsNoLock(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		writer := blockingWriter{make(chan struct{})}
+		onOff, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting})
+		if err != nil {
+			t.Fatal(err)
+		}
+		level, err := levelcontrol.New(levelcontrol.HeldConfig{
+			Version: versiontest.Profile(), Features: lvldef.FeatureLighting | lvldef.FeatureOnOff, CurrentLevel: new(uint8(10)),
+			OnOff: onOffBeside{onOff}, LevelWriter: writer,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var mu sync.Mutex
+		told := map[string]int{}
+		for name, srv := range map[string]contract.AttributeChangeNotifier{"OnOff": onOff, "LevelControl": level} {
+			srv.OnAttributeChange(func(context.Context, contract.Change) { mu.Lock(); told[name]++; mu.Unlock() })
+		}
+		peer := contract.WithSubject(t.Context(), contract.InternalSubject())
+		go func() {
+			if _, err := level.MatterInvoke(peer, lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 90, TransitionTime: spec.NullOf[uint16]()}); err != nil {
+				t.Errorf("MoveToLevelWithOnOff: %v", err)
+			}
+		}()
+		synctest.Wait()
+		if on, _ := onOff.MatterRead(peer, onoffdef.AttrOnOff); on != false {
+			t.Errorf("OnOff %v before the level is accepted, want false", on)
+		}
+		if at, _ := level.MatterRead(peer, lvldef.AttrCurrentLevel); at != uint8(10) {
+			t.Errorf("CurrentLevel %v before the level is accepted, want 10", at)
+		}
+		if err := onOff.SetAttributes(t.Context(), specbase.Values{onoffdef.AttrStartUpOnOff: uint8(1)}); err != nil {
+			t.Fatal(err)
+		}
+		if err := level.SetAttributes(t.Context(), specbase.Values{lvldef.AttrCurrentLevel: uint8(33)}); err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		mu.Lock()
+		if told["OnOff"] != 1 || told["LevelControl"] != 1 {
+			t.Errorf("told %v while the writer runs, want one change of each", told)
+		}
+		mu.Unlock()
+		close(writer.release)
+		synctest.Wait()
+		if at, _ := level.MatterRead(peer, lvldef.AttrCurrentLevel); at != uint8(33) || !onOff.OnOff() {
+			t.Errorf("on %t at %v, want on at the level set meanwhile", onOff.OnOff(), at)
+		}
+	})
+}
+
 // coupledLight is the three clusters of a light over a host's ports, coupled.
 func coupledLight(t *testing.T, port lvldef.LevelSource, sink onoffdef.Sink, writer ccdef.ColorWriter) (onOff *onoff.Server, colour *light.ColorControlServer, level *levelcontrol.Server) {
 	t.Helper()

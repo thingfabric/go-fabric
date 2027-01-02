@@ -394,7 +394,7 @@ cluster is declared with `<cluster>def.Declare` of its generated package
 | `Features` | the cluster's feature selection (zero is the default: the device type's mandated features and the ones matter.js's default server enables — ChangeEvent on BooleanState) |
 | `OnWrite` | a veto on a controller's write |
 | `Handle<Command>` | your handler in place of the server's own (an optional command is then accepted) |
-| a host port (`Sink`, `LevelSource`, `Mover`, …) | the device the kit's server drives |
+| a host port (`Sink`, `LevelSource`, `LevelWriter`, `Mover`, …) | the device the kit's server drives |
 | `HostServer` | your own server for the cluster, replacing the kit's |
 
 The declaration is construction; the typed server's setters of the same

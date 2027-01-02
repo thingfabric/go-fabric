@@ -465,8 +465,28 @@ func unreadLists(found []carriedList, rows []listRow, compared []fileheader.Comp
 	return unread, stale
 }
 
+// standsIn reports whether the row's file still has its members in their order.
+// Whether a list is measured depends on how common its names are in the whole
+// module, so a row that was read stays while its text does: else a change
+// elsewhere would take it out, and the next one ask for it again.
+func (r listRow) standsIn(root string) bool {
+	raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(r.path))) //nolint:gosec // G304: a file the record names
+	if err != nil {
+		return false
+	}
+	text := string(raw)
+	for _, m := range r.members {
+		_, rest, ok := strings.Cut(text, m)
+		if !ok {
+			return false
+		}
+		text = rest
+	}
+	return true
+}
+
 // holdLists holds the lists to the record: every one is read, and every row has
-// its list. An update drops the rows whose list is gone, and with a reason it
+// its list, or its names in their order at least ([listRow.standsIn]). An update drops the rows whose list is gone, and with a reason it
 // takes the unread ones as no portion.
 func holdLists(w *bytes.Buffer, root string, found []carriedList, compared []fileheader.ComparedRow, mode overlapMode) ([]string, error) {
 	rows, err := readLists(root)
@@ -474,6 +494,7 @@ func holdLists(w *bytes.Buffer, root string, found []carriedList, compared []fil
 		return nil, err
 	}
 	unread, stale := unreadLists(found, rows, compared)
+	stale = slices.DeleteFunc(stale, func(r listRow) bool { return r.standsIn(root) })
 	var out []string
 	if mode.writes() {
 		dropped := len(stale)

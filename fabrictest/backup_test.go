@@ -229,7 +229,7 @@ func TestAnArchiveStarts(t *testing.T) {
 				return d.data.Take(ctx, map[string]backup.Snapshotter{
 					nodeStore:       func(ctx context.Context, path string) error { return d.dev.Node().SnapshotStore(ctx, path) },
 					controllerStore: d.c.SnapshotStore,
-				})
+				}, []backup.File{{Name: "settings.json"}})
 			})
 			to := archive(t, d.dir)
 			if err := d.data.Remove(); err != nil {

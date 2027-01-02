@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors.
 
-package commissioner
+package commissionbound
 
 import (
 	"context"
@@ -12,7 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 )
 
-// uncancelableWait is how long one request that the caller's cancel does not
+// UncancelableWait is how long one request that the caller's cancel does not
 // reach waits for the device: CommissioningComplete and what follows it, the
 // end of the fail-safe, and the requests of a certificate update. The exchange
 // paces its retransmissions by the intervals the device states, any uint32 of
@@ -23,23 +23,23 @@ import (
 // schedule of a device that states an active interval of some 20 seconds, and
 // no more than the fail-safe a device commonly allows in all (900 seconds) is
 // worth waiting for.
-const uncancelableWait = 5 * time.Minute
+const UncancelableWait = 5 * time.Minute
 
-// errOverdue is the cause of a context uncancelableWait ended.
-var errOverdue = errors.New("commissioner: the device did not answer in time")
+// errOverdue is the cause of a context UncancelableWait ended.
+var errOverdue = errors.New("commissionbound: the device did not answer in time")
 
-// uncancelable runs call under ctx without its cancel, for at most
-// uncancelableWait on clk. A device that is silent for that long is one that
+// Uncancelable runs call under ctx without its cancel, for at most
+// UncancelableWait on clk. A device that is silent for that long is one that
 // stopped responding: the error is the exchange's for a message never
-// acknowledged, and is judged as that one is (deviceStoppedResponding).
-func uncancelable[T any](ctx context.Context, clk clock.Clock, call func(context.Context) (T, error)) (T, error) {
-	bounded, cancel := clock.WithTimeoutCause(context.WithoutCancel(ctx), clk, uncancelableWait, errOverdue)
+// acknowledged, and is judged as that one is (deviceStoppedResponding in controller/commissioner).
+func Uncancelable[T any](ctx context.Context, clk clock.Clock, call func(context.Context) (T, error)) (T, error) {
+	bounded, cancel := clock.WithTimeoutCause(context.WithoutCancel(ctx), clk, UncancelableWait, errOverdue)
 	defer cancel()
 	v, err := call(bounded)
 	// A context derived from one on a clock of a host's own ends as canceled.
 	ended := errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled)
 	if ended && errors.Is(context.Cause(bounded), errOverdue) {
-		err = &exchange.PeerUnresponsiveError{Waited: uncancelableWait}
+		err = &exchange.PeerUnresponsiveError{Waited: UncancelableWait}
 	}
 	return v, err
 }

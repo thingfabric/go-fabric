@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/metriclabel"
 	"thingfabric.dev/go-fabric/internal/observe"
@@ -85,6 +86,13 @@ func (b *Bridge) contain(event string, fn func()) {
 	if observe.Contain(b.logger, "matter.bridge.panic", event, fn) {
 		b.panicRecovered()
 	}
+}
+
+// runAfterResponse runs the work the commands of an interaction left for after its
+// response. The response is out by then, so a panic of one is not the answer's: it ends
+// here, and the others still run.
+func (b *Bridge) runAfterResponse(after *im.AfterResponse) {
+	after.RunEach(func(fn func()) { b.contain("after_response", fn) })
 }
 
 // sessionMetricAttrs is the attribute set (fabric index, session type)

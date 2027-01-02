@@ -218,6 +218,7 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 	// The cluster spans go to the bridge's tracer; an AttachTracer after
 	// this swap reaches the dispatcher through [Bridge.propagateTracer].
 	dispatcher.SetTracer(b.trace().Tracer())
+	dispatcher.OnPanicRecovered(b.panicRecovered)
 	b.dispatcher = dispatcher
 	staleSwitchUnsubs := b.wiring.serveSwitchHooks(hooks)
 	hook := b.onReassembled

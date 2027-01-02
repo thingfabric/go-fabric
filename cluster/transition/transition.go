@@ -192,6 +192,15 @@ type Transition struct {
 	// from current to target (matter.js calculateCyclicDistance). Nil uses
 	// [DirectionalDistance] in the direction of Rate.
 	CyclicDistance func(current, target float64) float64
+	// Take, when set, is handed the target of a transition that applies it at
+	// once, in place of [Config.Apply], also where the property has that value
+	// already. The transition the property has ends only once Take returned nil:
+	// it does not step meanwhile, and after an error, which [Engine.Start]
+	// returns, or a panic it goes on. The start counts in [Engine.Mark] all the
+	// same. A transition with Take is the caller's to start alone: an error
+	// leaves those started before it running, and those after it unstarted.
+	// Optional; it runs as Apply does.
+	Take func(value float64) error
 	// OnStep runs before every step's value is applied, with that value
 	// (matter.js onStep). For a cyclic property the value lies in
 	// [Min, Max+1). Optional.
@@ -276,10 +285,14 @@ func (e *Engine) Command() *Command { return &Command{e: e} }
 
 // Start starts the transitions of the command as [Engine.Start] does,
 // leaving the report of what they end to [Command.Conclude].
-func (c *Command) Start(ts ...Transition) error {
+func (c *Command) Start(ts ...Transition) error { return c.StartWith(c.e.cfg.Apply, ts...) }
+
+// StartWith is [Command.Start] with apply in place of [Config.Apply] for the targets
+// that are applied at once ([Engine.StartWith]).
+func (c *Command) StartWith(apply func(changes []Change) error, ts ...Transition) error {
 	c.e.op.Lock()
 	defer c.e.op.Unlock()
-	return c.e.start(&c.end, ts)
+	return c.e.start(&c.end, apply, ts)
 }
 
 // Cancel ends the transitions of attrs at the command's request, short of
@@ -322,31 +335,42 @@ func (c *Command) Conclude() {
 // applies every property's value together anyway (Transitions.ts step
 // :671-748). Apply's error is returned; the conclusion reports also then,
 // as matter.js's does where the transaction throws.
-func (e *Engine) Start(ts ...Transition) error {
+func (e *Engine) Start(ts ...Transition) error { return e.StartWith(e.cfg.Apply, ts...) }
+
+// StartWith is [Engine.Start] with apply in place of [Config.Apply] for the targets
+// that are applied at once, all of them in one call: what the command itself writes can
+// run under the command's context. The steps go to [Config.Apply].
+func (e *Engine) StartWith(apply func(changes []Change) error, ts ...Transition) error {
 	e.op.Lock()
 	defer e.op.Unlock()
 	var end commandEnd
-	err := e.start(&end, ts)
+	err := e.start(&end, apply, ts)
 	e.conclude(&end)
 	return err
 }
 
-// start starts ts within the command end and applies the immediate
-// targets. The caller holds op.
+// start starts ts within the command end and hands the immediate targets to
+// apply. The caller holds op.
 //
-// The transition an attribute has ends first. Where no gradual one follows
+// The transition an attribute has ends first, one with Take excepted. Where no gradual one follows
 // and one was replaced, or something above 0 was reported, the command's
 // conclusion reports the attribute's value and RemainingTime; the replaced
 // transition's OnEnd runs there too unless a gradual replacement brings its
 // own (matter.js Transitions.ts:start, :150-172 at 2fc8945be).
-func (e *Engine) start(end *commandEnd, ts []Transition) error {
+func (e *Engine) start(end *commandEnd, apply func([]Change) error, ts []Transition) error {
 	var changes []Change
 	for _, t := range ts {
 		e.mu.Lock()
 		e.mark++
 		e.mu.Unlock()
-		replaced := e.remove(t.Attribute)
 		m, target := e.resolve(t)
+		if target != nil && t.Take != nil {
+			if err := t.Take(*target); err != nil {
+				return err
+			}
+			target = nil
+		}
+		replaced := e.remove(t.Attribute)
 		if m != nil {
 			e.run(m)
 		}
@@ -365,7 +389,7 @@ func (e *Engine) start(end *commandEnd, ts []Transition) error {
 	if len(changes) == 0 {
 		return nil
 	}
-	return e.cfg.Apply(changes)
+	return apply(changes)
 }
 
 // resolve decides what t does from the attribute's current value: move
@@ -380,6 +404,9 @@ func (e *Engine) resolve(t Transition) (m *movement, target *float64) {
 		t.Rate = t.RateFrom(current)
 	}
 	if known && !t.NoTarget && current == t.Target {
+		if t.Take != nil {
+			return nil, &current
+		}
 		return nil, nil
 	}
 	prop := e.property(t.Attribute)
@@ -388,7 +415,7 @@ func (e *Engine) resolve(t Transition) (m *movement, target *float64) {
 			return nil, nil
 		}
 		value := jsRound(min(max(t.Target, prop.Min), prop.Max))
-		if known && value == current {
+		if known && value == current && t.Take == nil {
 			return nil, nil
 		}
 		return nil, &value

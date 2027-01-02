@@ -13,6 +13,7 @@ import (
 	"sync"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 
@@ -749,10 +750,10 @@ func (a *CaseAdapter) PeerSessionParams() *sessionparams.Parameters {
 // renewed since. The shared secret of one that is not installed, because the
 // host refused it or has no hook for it, is cleared here
 // (BD-chip-HandshakeSecretsOverwritten); that of an installed one stays for
-// its record.
+// its record. A hook that panics refused it: the error carries the panic.
 func (a *CaseAdapter) install(est *sigma.Established) (installed bool, err error) {
 	if a.cfg.OnEstablished != nil {
-		if err = a.cfg.OnEstablished(*est); err == nil {
+		if err = observe.Caught(func() error { return a.cfg.OnEstablished(*est) }); err == nil {
 			return true, nil
 		}
 	}
@@ -835,6 +836,11 @@ func (a *CaseAdapter) processSigma1(payload []byte) (stepResult, error) {
 			// for the reaper. A Sigma1 that ran on the adapter meanwhile keeps it:
 			// the state is that handshake's, and so is the id the responder
 			// announces.
+			if observe.PanicIn(err) != nil {
+				// The hook may not have got to it. The claim is this resume's
+				// alone: one the hook gave back already stays given back.
+				s.claim.Release()
+			}
 			a.stepRefused(s.step)
 			if !a.hasBegun() {
 				a.handshakeFailed()

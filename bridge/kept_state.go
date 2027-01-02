@@ -97,7 +97,7 @@ func (b *Bridge) DropKeptStates(ctx context.Context, key string) {
 		return
 	}
 	for _, s := range b.served.takeLeft(func(s placedState) bool { return s.place.key == key }) {
-		s.Drop(ctx)
+		b.contain("kept_state", func() { s.Drop(ctx) })
 	}
 }
 
@@ -105,7 +105,7 @@ func (b *Bridge) DropKeptStates(ctx context.Context, key string) {
 // the topology: part of a factory reset, once the bridge has stopped.
 func (b *Bridge) DropAllKeptStates(ctx context.Context) {
 	for _, s := range b.served.takeLeft(func(placedState) bool { return true }) {
-		s.Drop(ctx)
+		b.contain("kept_state", func() { s.Drop(ctx) })
 	}
 }
 
@@ -155,7 +155,7 @@ func (h *keptHandOver) hand(ctx context.Context, served []reconciledServer) {
 		switch {
 		case serves(served, c.server):
 		case keptStateAt(c.place, served) != nil:
-			c.HandOver(ctx, h.b.keptStateSuccessor(c.place))
+			h.b.contain("kept_state", func() { c.HandOver(ctx, h.b.keptStateSuccessor(c.place)) })
 		default:
 			rest = append(rest, c)
 		}
@@ -167,7 +167,7 @@ func (h *keptHandOver) hand(ctx context.Context, served []reconciledServer) {
 // come back.
 func (h *keptHandOver) end(ctx context.Context) {
 	for _, c := range h.closed {
-		c.Leave(ctx)
+		h.b.contain("kept_state", func() { c.Leave(ctx) })
 	}
 	h.b.served.addLeft(slices.DeleteFunc(h.closed, func(c placedState) bool { return !c.place.lasts() }))
 	h.closed = nil

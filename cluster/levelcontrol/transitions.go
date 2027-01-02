@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/transition"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/onoffseam"
 )
 
@@ -136,7 +137,7 @@ type coupling struct {
 // changes ([Server.followOnOff]), as matter.js sets the reaction up only
 // with OO (LevelControlServer.ts:144-146 at 2fc8945be).
 func (s *Server) initEngine(cfg Transitions, manage, follows bool) {
-	s.onOff, s.ct = cfg.OnOff, cfg.ColorTemperature
+	s.onOff, s.ct, s.manages, s.clock = cfg.OnOff, cfg.ColorTemperature, manage, clock.Or(cfg.Clock)
 	defer func() {
 		if n, ok := s.onOff.(contract.AttributeChangeNotifier); ok && n != nil && follows {
 			s.followOnOff(n)
@@ -150,7 +151,7 @@ func (s *Server) initEngine(cfg Transitions, manage, follows bool) {
 	s.engine = transition.New(transition.Config{
 		Manage:       manage,
 		StepInterval: cfg.StepInterval,
-		Clock:        tellingClock{clock.Or(cfg.Clock), s.operation},
+		Clock:        tellingClock{s.clock, s.operation},
 		Properties: []transition.Property{
 			{Attribute: lvldef.AttrCurrentLevel, Min: float64(s.minLevel()), Max: float64(lvldef.LevelMax)},
 		},
@@ -289,14 +290,19 @@ func (s *Server) switchesOn() func() bool {
 func (s *Server) handOff(ctx context.Context, call func(ctx context.Context) error) error {
 	tell, on := s.operation(), s.switchesOn()
 	defer func() { tell(on()) }()
-	s.forwarding.Add(1)
-	err := s.callPort(ctx, call)
-	s.forwarding.Add(-1)
-	if err != nil {
+	if err := s.asCommand(func() error { return s.callPort(ctx, call) }); err != nil {
 		return err
 	}
 	s.noteLevel(ctx, nil, contract.OriginCommand, nil)
 	return nil
+}
+
+// asCommand runs call, which hands a command to the port: a change the host's notifier
+// reports meanwhile is the command's ([Server.forwarding]).
+func (s *Server) asCommand(call func() error) error {
+	s.forwarding.Add(1)
+	defer s.forwarding.Add(-1)
+	return call()
 }
 
 // tellingClock is the engine's clock: a step is an operation, which tells what it
@@ -339,30 +345,82 @@ func (s *Server) applyLevel(changes []transition.Change) error {
 	ctx := s.stepContext()
 	if s.held != nil {
 		for _, c := range changes {
-			s.noteLevel(ctx, nil, contract.OriginCommand, func() {
-				level := uint8(c.Value) //nolint:gosec // the engine keeps the value between MinLevel and MaxLevel
-				s.held.setLevel(&level)
-			})
+			level := uint8(c.Value) //nolint:gosec // the engine keeps the value between MinLevel and MaxLevel
+			if s.writer == nil {
+				s.noteLevel(ctx, nil, contract.OriginCommand, func() { s.held.setLevel(&level) })
+				continue
+			}
+			s.mu.Lock()
+			c := s.coupling
+			if level == s.minLevel() { // the switch is asked for with the level
+				s.coupling.turnsOff = false
+			}
+			s.mu.Unlock()
+			if err := s.handLevel(ctx, level, c, false); err != nil {
+				return err
+			}
 		}
 		return s.commit(ctx)
 	}
-	// A change the host's notifier reports while the level is handed over
-	// is the command's.
-	s.forwarding.Add(1)
-	for _, c := range changes {
-		if err := s.callPort(ctx, func(ctx context.Context) error {
-			return s.src.MoveToLevel(ctx, lvldef.MoveToLevelRequest{
-				Level: uint8(c.Value), TransitionTime: spec.Nullable[uint16]{}, //nolint:gosec // the engine keeps the value between MinLevel and MaxLevel
-				OptionsMask: lvldef.OptionsExecuteIfOff, OptionsOverride: lvldef.OptionsExecuteIfOff,
-			})
-		}); err != nil {
-			s.forwarding.Add(-1)
-			return fmt.Errorf("levelcontrol: apply level %v: %w", c.Value, err)
+	err := s.asCommand(func() error {
+		for _, c := range changes {
+			if err := s.callPort(ctx, func(ctx context.Context) error {
+				return s.src.MoveToLevel(ctx, lvldef.MoveToLevelRequest{
+					Level: uint8(c.Value), TransitionTime: spec.Nullable[uint16]{}, //nolint:gosec // the engine keeps the value between MinLevel and MaxLevel
+					OptionsMask: lvldef.OptionsExecuteIfOff, OptionsOverride: lvldef.OptionsExecuteIfOff,
+				})
+			}); err != nil {
+				return fmt.Errorf("levelcontrol: apply level %v: %w", c.Value, err)
+			}
 		}
+		return nil
+	})
+	if err != nil {
+		return err
 	}
-	s.forwarding.Add(-1)
 	s.noteLevel(ctx, nil, contract.OriginCommand, nil)
 	return s.commit(ctx)
+}
+
+// handLevel has the host consent to a level of the engine and stores it then; an
+// error leaves the level, and OnOff, as they were. The [lvldef.LevelWriter] is
+// asked, and where turnsOn and the device is off, the On/Off cluster with it
+// ([Server.switchOnWith]). At the minimum of a command that switches the device
+// off (c), the switch is what the host is asked for, before the level is stored, and
+// the writer is left out, on a light that is off as well: the host would be told
+// "on at the minimum" ahead of "off".
+//
+// A level the host sets meanwhile, other than this one, stands, as a colour
+// does that is set while the colour writer runs.
+func (s *Server) handLevel(ctx context.Context, level uint8, c coupling, turnsOn bool) error {
+	at, _ := s.held.handOver(level)
+	defer s.held.drop()
+	ask := func(ctx context.Context) error {
+		// Again, for the switch ahead of it may have moved the level.
+		var differs bool
+		if at, differs = s.held.handOver(level); !differs {
+			return nil
+		}
+		return s.writer.SetCurrentLevel(ctx, level)
+	}
+	var err error
+	switch {
+	case c.turnsOff && level == s.minLevel():
+		if s.onOff.OnOff() {
+			err = s.switchOnOff(ctx, false)
+		}
+	case turnsOn && !s.onOff.OnOff():
+		// A level the device comes on at is not the command's.
+		s.held.drop()
+		err = s.switchOnWith(ctx, ask)
+	default:
+		err = s.callPort(ctx, ask)
+	}
+	if err != nil {
+		return fmt.Errorf("levelcontrol: apply level %d: %w", level, err)
+	}
+	s.noteLevel(ctx, nil, contract.OriginCommand, func() { s.held.take(at, level) })
+	return nil
 }
 
 // noteLevel is the one place a change of CurrentLevel is reported,
@@ -712,6 +770,18 @@ func (s *Server) transitionAndInvalidate(ctx context.Context, target, rate float
 // constant rate (Move, Step; 0 applies at once); rateFrom, when set,
 // derives it from the current level (MoveToLevel).
 func (s *Server) transition(ctx context.Context, target, rate float64, rateFrom func(current float64) float64, withOnOff bool, options uint8) error {
+	t := transition.Transition{Attribute: lvldef.AttrCurrentLevel, Rate: rate, RateFrom: rateFrom, Target: target}
+	if s.couplesColorTemperature(options) {
+		// The coupled colour temperature reports when the level's transition
+		// ends (matter.js transition's onEnd → ColorControl
+		// transitions.reportNow("colorTemperatureMireds"),
+		// LevelControlServer.ts:637-642).
+		t.OnEnd = s.ct.ReportColorTemperatureNow
+	}
+	if s.writer != nil {
+		c := s.couplingOf(withOnOff, options, target)
+		return s.transitionWritten(ctx, t, c, withOnOff && s.onOff != nil && !c.turnsOff)
+	}
 	gen := s.nextCoupling()
 	if err := s.couple(ctx, gen, withOnOff, options, target); err != nil {
 		return err
@@ -727,21 +797,81 @@ func (s *Server) transition(ctx context.Context, target, rate float64, rateFrom 
 	// under its lock, as matter.js reads and starts in one synchronous
 	// handler.
 	s.stepCtx.Store(&armedContext{ctx: hostcall.Enter(ctx)})
-	t := transition.Transition{
-		Attribute: lvldef.AttrCurrentLevel, Rate: rate, RateFrom: rateFrom, Target: target,
-		OnStep: func(float64) { s.stepCouple(gen, withOnOff, options, target) },
-	}
-	if s.couplesColorTemperature(options) {
-		// The coupled colour temperature reports when the level's transition
-		// ends (matter.js transition's onEnd → ColorControl
-		// transitions.reportNow("colorTemperatureMireds"),
-		// LevelControlServer.ts:637-642).
-		t.OnEnd = s.ct.ReportColorTemperatureNow
-	}
+	t.OnStep = func(float64) { s.stepCouple(gen, withOnOff, options, target) }
 	if err := s.engine.Start(t); err != nil {
 		return err
 	}
 	return s.commit(ctx)
+}
+
+// transitionWritten is [Server.transition] of t for a server whose levels a writer
+// may refuse. What the command couples to, c, and its switching on, turnsOn, are its
+// own until its level is accepted: a transition that runs goes on, with its own
+// coupling, when the host refuses the command or panics. A level applied at once is
+// asked for together with the On, under the command's context; a transition over time
+// switches the device on first, as it is answered before its first step.
+func (s *Server) transitionWritten(ctx context.Context, t transition.Transition, c coupling, turnsOn bool) error {
+	if turnsOn && !s.atOnce(ctx, t.Rate, t.RateFrom) {
+		if err := s.turnOnForLevel(ctx); err != nil {
+			return err
+		}
+		turnsOn = false
+	}
+	recorded, taken := false, false // recorded: under s.mu
+	record := func(c coupling) {
+		s.mu.Lock()
+		s.coupling, recorded = c, true
+		s.mu.Unlock()
+	}
+	t.OnStep = func(float64) { record(c) }
+	var coupled error
+	t.Take = func(value float64) error {
+		level := uint8(value) //nolint:gosec // the engine keeps the value between MinLevel and MaxLevel
+		if err := s.handLevel(ctx, level, c, turnsOn); err != nil {
+			return err
+		}
+		taken = true
+		followed := c
+		followed.turnsOff = c.turnsOff && level != s.minLevel()
+		record(followed)
+		// The level stands from here on: a colour temperature that is refused is the
+		// command's answer, not the transition's.
+		coupled = s.commit(ctx)
+		return nil
+	}
+	own, started := &armedContext{ctx: hostcall.Enter(ctx)}, false
+	former := s.stepCtx.Swap(own)
+	defer func() {
+		if !started { // unless an Off that came meanwhile set its own
+			s.stepCtx.CompareAndSwap(own, former)
+		}
+	}()
+	if err := s.engine.Start(t); err != nil {
+		return err
+	}
+	started = true
+	if taken {
+		return coupled
+	}
+	s.mu.Lock()
+	if !recorded { // no step ran yet
+		s.coupling = c
+	}
+	s.mu.Unlock()
+	return s.commit(ctx)
+}
+
+// atOnce reports whether the engine applies the target of a transition before
+// [transition.Engine.Start] returns, by the rate of the transition.
+func (s *Server) atOnce(ctx context.Context, rate float64, rateFrom func(current float64) float64) bool {
+	if !s.manages {
+		return true
+	}
+	if rateFrom != nil {
+		_, known := s.src.CurrentLevel(ctx)
+		return !known
+	}
+	return rate == 0 || math.IsInf(rate, 0) || math.IsNaN(rate)
 }
 
 // nextCoupling starts a command's coupling: the generation its
@@ -802,15 +932,49 @@ func (s *Server) couple(ctx context.Context, gen uint64, withOnOff bool, options
 		s.coupling = c
 	}
 	s.mu.Unlock()
-	if withOnOff && s.onOff != nil && !c.turnsOff && !s.onOff.OnOff() {
-		// Moving towards on takes effect at once, which the CHIP tests
-		// require (matter.js #turnOnForLevel).
-		if err := s.switchOnOff(ctx, true); err != nil {
-			return fmt.Errorf("levelcontrol: switch on: %w", err)
-		}
-		s.noteLevel(ctx, nil, contract.OriginCommand, nil)
+	if withOnOff && s.onOff != nil && !c.turnsOff {
+		return s.turnOnForLevel(ctx)
 	}
 	return nil
+}
+
+// turnOnForLevel switches a device that is off on ahead of the transition. Moving
+// towards on takes effect at once, which the CHIP tests require (matter.js
+// #turnOnForLevel).
+func (s *Server) turnOnForLevel(ctx context.Context) error {
+	if s.onOff.OnOff() {
+		return nil
+	}
+	if err := s.switchOnOff(ctx, true); err != nil {
+		return fmt.Errorf("levelcontrol: switch on: %w", err)
+	}
+	s.noteLevel(ctx, nil, contract.OriginCommand, nil)
+	return nil
+}
+
+// switchOnWith switches the device on and asks the host for the level as a part of
+// it: a refused level leaves the On/Off cluster as it was, also where the writer
+// panics or ctx ends meanwhile. The module's OnOff server asks before it stores the
+// On ([onoffseam.Then]). Any other is switched off again, by its SetOnOff; where that
+// fails, or has not returned after [onoffseam.TakeBackLimit], the device stays on, and
+// the answer is the refusal of the level in both.
+func (s *Server) switchOnWith(ctx context.Context, ask func(ctx context.Context) error) error {
+	onCtx, then := onoffseam.WithThen(ctx, ask)
+	if err := s.switchOnOff(onCtx, true); err != nil {
+		return fmt.Errorf("levelcontrol: switch on: %w", err)
+	}
+	if then.Asked() {
+		return nil
+	}
+	err := observe.Caught(func() error { return s.callPort(ctx, ask) })
+	if err == nil {
+		return nil
+	}
+	if back := onoffseam.TakeBack(ctx, s.clock, func(ctx context.Context) error { return s.switchOnOff(ctx, false) }); back != nil {
+		err = onoffseam.Stays(err, back)
+	}
+	observe.Raise(err)
+	return err
 }
 
 // switchOnOff is a level command's switch of the On/Off cluster (matter.js
@@ -852,6 +1016,8 @@ func (s *Server) commit(ctx context.Context) error {
 	if !known {
 		return nil
 	}
+	// Once for the whole commit: while the host switches, another command may record
+	// what it couples to.
 	s.mu.Lock()
 	c := s.coupling
 	turnsOff := c.turnsOff && level == s.minLevel()

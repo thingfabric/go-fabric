@@ -321,7 +321,9 @@ func (b *Bridge) persistOneLocked(ctx context.Context, m *subscription.Manager, 
 	}
 	saveCtx, cancel := clock.WithTimeout(context.WithoutCancel(ctx), b.clk(), subscriptionStoreTimeout)
 	defer cancel()
-	if err := st.SaveServerSubscription(saveCtx, rec.SubscriptionID, rec.FabricIndex, rec.PeerNodeID, payload); err != nil {
+	if err := b.storeCall(func() error {
+		return st.SaveServerSubscription(saveCtx, rec.SubscriptionID, rec.FabricIndex, rec.PeerNodeID, payload)
+	}); err != nil {
 		b.logger.WarnContext(ctx, "matter.subscription.persist.save",
 			slog.Int("subscription_id", int(subID)),
 			slog.Any("err", err))
@@ -510,7 +512,9 @@ func (b *Bridge) restoreCreationOrder(ctx context.Context, order []uint32) {
 		return
 	}
 	for _, row := range ordered {
-		if err := st.SaveServerSubscription(ctx, row.rec.SubscriptionID, row.rec.FabricIndex, row.rec.PeerNodeID, row.payload); err != nil {
+		if err := b.storeCall(func() error {
+			return st.SaveServerSubscription(ctx, row.rec.SubscriptionID, row.rec.FabricIndex, row.rec.PeerNodeID, row.payload)
+		}); err != nil {
 			b.logger.WarnContext(ctx, "matter.subscription.persist.save",
 				slog.Int("subscription_id", int(row.rec.SubscriptionID)),
 				slog.Any("err", err))
@@ -547,7 +551,7 @@ func (b *Bridge) forgetFabricSubscriptions(ctx context.Context, fabricIndex data
 	st, _ := b.resumption.persistence()
 	ctx, cancel := clock.WithTimeout(context.WithoutCancel(ctx), b.clk(), subscriptionStoreTimeout)
 	defer cancel()
-	if err := st.DeleteServerSubscriptionsByFabric(ctx, fabricIndex); err != nil {
+	if err := b.storeCall(func() error { return st.DeleteServerSubscriptionsByFabric(ctx, fabricIndex) }); err != nil {
 		b.logger.WarnContext(ctx, "matter.subscription.persist.delete_fabric",
 			slog.Int("fabric_index", int(fabricIndex)),
 			slog.Any("err", err))

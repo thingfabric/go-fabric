@@ -69,7 +69,7 @@ func TestFlowProgress(t *testing.T) {
 // TestStepPhaseNames: the phases' names, as a UI shows them.
 func TestStepPhaseNames(t *testing.T) {
 	t.Parallel()
-	want := []string{"unknown", "started", "succeeded", "failed", "skipped", "unknown"}
+	want := []string{"unknown", "started", "succeeded", "failed", "skipped", "uncancelable", "unknown"}
 	for p := range want {
 		if got := StepPhase(p).String(); got != want[p] {
 			t.Errorf("phase %d: %q, want %q", p, got, want[p])

@@ -239,11 +239,23 @@ func checkSound(ctx context.Context, name string) error {
 
 // integrity is the number of db's tables and SQLite's verdict on it, "ok" for a
 // whole one.
+//
+// A row that breaks a CHECK, in a table of the host's for one, is no damage of the file,
+// and the pragma would name the first of them alone.
 func integrity(ctx context.Context, db *sql.DB) (tables int, verdict string, err error) {
-	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table'`).Scan(&tables); err != nil {
+	conn, err := db.Conn(ctx)
+	if err != nil {
 		return 0, "", err
 	}
-	if err := db.QueryRowContext(ctx, `PRAGMA integrity_check(1)`).Scan(&verdict); err != nil {
+	defer func() { err = errors.Join(err, conn.Close()) }()
+	if _, err := conn.ExecContext(ctx, `PRAGMA ignore_check_constraints = 1`); err != nil {
+		return 0, "", err
+	}
+	// Both callers close db with the answer; its one connection goes with it.
+	if err := conn.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table'`).Scan(&tables); err != nil {
+		return 0, "", err
+	}
+	if err := conn.QueryRowContext(ctx, `PRAGMA integrity_check(1)`).Scan(&verdict); err != nil {
 		return 0, "", err
 	}
 	return tables, strings.TrimSpace(verdict), nil

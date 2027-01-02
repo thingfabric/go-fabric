@@ -59,7 +59,7 @@ func (d *TopologyDispatcher) trace() tracing.Port {
 }
 
 // errClusterPanic fails a cluster span whose server panicked; the panic
-// goes on unchanged.
+// goes on, to the dispatcher.
 var errClusterPanic = errors.New("endpoint: cluster server panicked")
 
 // matterInvokeTraced is srv.MatterInvoke under a [contract.SpanClusterInvoke]

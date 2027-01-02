@@ -460,21 +460,20 @@ func (s *ICDManagement) Start(ctx context.Context) error {
 	// older list. A Start that waited for it behind another finds the
 	// server started and loads nothing.
 	s.cmdMu.Lock()
+	free := sync.OnceFunc(s.cmdMu.Unlock)
+	defer free()
 	s.mu.Lock()
 	started := s.started
 	s.mu.Unlock()
 	if started {
-		s.cmdMu.Unlock()
 		return nil
 	}
 	counter, err := s.loadCounter(ctx)
 	if err != nil {
-		s.cmdMu.Unlock()
 		return err
 	}
 	clients, err := s.loadClients(ctx)
 	if err != nil {
-		s.cmdMu.Unlock()
 		return err
 	}
 
@@ -486,7 +485,7 @@ func (s *ICDManagement) Start(ctx context.Context) error {
 	st := s.changes.Locked(&s.mu)
 	s.tellLocked(ctx, st, nil)
 	s.mu.Unlock()
-	s.cmdMu.Unlock()
+	free()
 	st.Unlock()
 
 	s.mode.Start()
@@ -522,6 +521,7 @@ func (s *ICDManagement) loadCounter(ctx context.Context) (*icd.Counter, error) {
 	counter.OnChange(func(uint32) {
 		if err := s.saveCounter(context.WithoutCancel(ctx), counter); err != nil {
 			s.logger.WarnContext(ctx, "icd.management.persist_counter", slog.Any("err", err))
+			observe.LogPanic(s.logger, "icd.management.panic", "persist_counter", err)
 		}
 		// ICDCounter moved; its quality C keeps it out of the reports. A read
 		// filtered by the old DataVersion must not pass it over.
@@ -538,7 +538,7 @@ func (s *ICDManagement) saveCounter(ctx context.Context, counter *icd.Counter) e
 	defer s.counterSave.Unlock()
 	v := counter.Value()
 	if st := s.cfg.Store; st != nil {
-		if err := st.SaveICDCounter(ctx, v); err != nil {
+		if err := observe.Caught(func() error { return st.SaveICDCounter(ctx, v) }); err != nil {
 			return fmt.Errorf("core: icd management: save counter: %w", err)
 		}
 	}
@@ -557,6 +557,7 @@ func (s *ICDManagement) coverCounter(ctx context.Context, counter *icd.Counter, 
 		return true
 	}
 	s.logger.WarnContext(ctx, "icd.management.persist_counter", slog.Any("err", err))
+	observe.LogPanic(s.logger, "icd.management.panic", "persist_counter", err)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return last-s.counterSaved <= icd.BootBump // uint32 arithmetic: the counter wraps (Core §4.6.3)
@@ -942,6 +943,7 @@ func (s *ICDManagement) sendCheckIns(ctx context.Context, send func(context.Cont
 	if !stepped {
 		if err := s.saveCounter(ctx, counter); err != nil {
 			s.logger.WarnContext(ctx, "icd.management.persist_counter", slog.Any("err", err))
+			observe.LogPanic(s.logger, "icd.management.panic", "persist_counter", err)
 			return
 		}
 		s.stepCounter(counter, due, true)

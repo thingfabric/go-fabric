@@ -173,7 +173,8 @@ func (s *SoftwareUpdates) QueuedUpdates() []OTAPendingUpdate { return s.m.Queued
 // update such a check found ([softwareupdate.AvailableUpdate].LedgerOnly),
 // a check with them either ([softwareupdate.UpdateWithdrawn]) — a check
 // finds another one ([softwareupdate.UpdateAvailable] replaces it), or the
-// node is deleted; a check that fails keeps it. The controller keeps
+// node is deleted; a check that fails keeps it, one that could not read the
+// stored images included. The controller keeps
 // them in [Config].DB across a restart and restores them, without events,
 // when it comes back, dropping by the same rule those whose node is gone,
 // changed its vendor or product or runs the version by then.

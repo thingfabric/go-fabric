@@ -288,7 +288,7 @@ func (c *Controller) traceSteps(start map[string]string, rec *pairRecorder, host
 		case PairingFailed:
 			c.record(ctx, diagevent.KindPairing, diagevent.SeverityWarning, sentence("Pairing step "+st.Name+" failed", st.Err),
 				map[string]string{"step": st.Name, "err": errText(st.Err)})
-		case PairingSucceeded, PairingSkipped:
+		case PairingSucceeded, PairingSkipped, PairingUncancelable:
 		}
 		if host != nil {
 			host(ctx, st)

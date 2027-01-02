@@ -50,11 +50,7 @@ func (s *ColorControlServer) MatterApplySceneValues(ctx context.Context, values 
 	s.mu.Lock()
 	prev, gen := s.st, s.setGen
 	s.mu.Unlock()
-	if err := s.applyScene(ctx, values, transitionMs); err != nil {
-		s.rollback(ctx, prev, gen)
-		return err
-	}
-	return nil
+	return s.orRollback(ctx, prev, gen, func() error { return s.applyScene(ctx, values, transitionMs) })
 }
 
 // applyScene is [ColorControlServer.MatterApplySceneValues] without its

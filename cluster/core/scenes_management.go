@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -358,7 +359,11 @@ func (st *ScenesState) ensureLoaded(ctx context.Context) error {
 		st.loaded = true
 		return nil
 	}
-	data, err := st.load(context.WithoutCancel(ctx))
+	var data []byte
+	err := observe.Caught(func() (err error) {
+		data, err = st.load(context.WithoutCancel(ctx))
+		return err
+	})
 	if err != nil {
 		st.logger().WarnContext(ctx, "core: ScenesManagement: the store did not load the scene table", "err", err)
 		return fmt.Errorf("%w: %w", errScenesNotLoaded, err)
@@ -478,7 +483,7 @@ func (st *ScenesState) store(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := st.save(context.WithoutCancel(ctx), data); err != nil {
+	if err := observe.Caught(func() error { return st.save(context.WithoutCancel(ctx), data) }); err != nil {
 		return err
 	}
 	st.dirty = false
@@ -504,6 +509,7 @@ func (st *ScenesState) storeOwing(ctx context.Context) error {
 // logged at error level. Caller holds mu.
 func (st *ScenesState) command(ctx context.Context, fabric datatype.FabricIndex, mutate func() (status contract.Status, changed bool)) contract.Status {
 	if err := st.ensureLoaded(ctx); err != nil {
+		observe.Raise(err)
 		return contract.StatusFailure
 	}
 	table, valid := slices.Clone(st.table), st.valid
@@ -515,6 +521,7 @@ func (st *ScenesState) command(ctx context.Context, fabric datatype.FabricIndex,
 		st.logger().ErrorContext(ctx, "core: ScenesManagement: the store refused the scene table; the command is undone and answers FAILURE",
 			"fabric", fabric, "err", err)
 		st.table, st.valid = table, valid
+		observe.Raise(err)
 		return contract.StatusFailure
 	}
 	return contract.StatusSuccess
@@ -550,6 +557,7 @@ func (st *ScenesState) logConsequence(what string, fabric datatype.FabricIndex, 
 	}
 	st.logger().Warn("core: ScenesManagement: the store refused "+what+"; it is kept and stored with the next change",
 		"fabric", fabric, "err", err)
+	observe.LogPanic(st.logger(), "matter.scenes.panic", "save", err)
 }
 
 // addOrReplace is matter.js #addOrReplaceSceneEntry: e replaces the entry
@@ -829,6 +837,7 @@ func (s *ScenesManagement) RecallGlobalScene(ctx context.Context, fabricIndex da
 	if err := st.loadReporting(ctx); err != nil {
 		st.logger().WarnContext(ctx, "core: ScenesManagement: OnWithRecallGlobalScene recalls nothing: the scene table does not load",
 			"fabric", fabricIndex, "err", err)
+		observe.LogPanic(st.logger(), "matter.scenes.panic", "load", err)
 		return
 	}
 	s.recall(ctx, fabricIndex, globalScene, nil)

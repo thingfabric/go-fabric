@@ -167,7 +167,7 @@ func TestCheckPolicyOnRequestOnly(t *testing.T) {
 	if got := checks.Load(); got != 1 {
 		t.Fatalf("QueryUpdates queried %d times, want 1", got)
 	}
-	if got := imgs.Find(ctx, softwareupdate.FindOptions{}); len(got) != 1 {
+	if got := findAll(t, imgs, softwareupdate.FindOptions{}); len(got) != 1 {
 		t.Fatalf("QueryUpdates purged: %d images left, want 1", len(got))
 	}
 	if err := m.CheckForUpdates(ctx); err != nil {
@@ -176,7 +176,7 @@ func TestCheckPolicyOnRequestOnly(t *testing.T) {
 	if got := checks.Load(); got != 2 {
 		t.Fatalf("CheckForUpdates queried %d times in all, want 2", got)
 	}
-	if got := imgs.Find(ctx, softwareupdate.FindOptions{}); len(got) != 0 {
+	if got := findAll(t, imgs, softwareupdate.FindOptions{}); len(got) != 0 {
 		t.Fatalf("CheckForUpdates left %d images, want the test image purged", len(got))
 	}
 	if clk.Pending() != 0 {

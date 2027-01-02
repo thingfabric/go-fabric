@@ -10,6 +10,7 @@ import (
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/observe"
 )
 
 // undefinedFabricIndex is the index a removed fabric's creator and
@@ -48,7 +49,7 @@ func (s *DoorLockServer) MatterDropFabric(ctx context.Context, fabricIndex datat
 		return err
 	}
 	defer s.op.Unlock()
-	return s.commit(ctx, func() error {
+	err := s.commit(ctx, func() error {
 		s.attempts.dropFabric(fabricIndex)
 		strip := func(creator, modifier *datatype.FabricIndex) {
 			if *creator == fabricIndex {
@@ -69,6 +70,8 @@ func (s *DoorLockServer) MatterDropFabric(ctx context.Context, fabricIndex datat
 		}
 		return nil
 	})
+	observe.Raise(err)
+	return err
 }
 
 // MatterHeldFabrics implements [contract.FabricScopedState]: the fabrics

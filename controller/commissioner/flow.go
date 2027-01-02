@@ -35,6 +35,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/commissionbound"
 	"thingfabric.dev/go-fabric/internal/redact"
 	"thingfabric.dev/go-fabric/internal/tracing"
 	"thingfabric.dev/go-fabric/schema"
@@ -296,7 +297,7 @@ func (f *flow) initializeSteps() {
 	f.steps = append(
 		f.steps,
 		step{number: 18, sub: 1, name: "Reconnect", run: f.reconnectWithDevice},
-		step{number: 20, sub: 1, name: "GeneralCommissioning.Complete", run: f.completeCommissioning},
+		step{number: 20, sub: 1, name: StepComplete, run: f.completeCommissioning},
 		step{number: 98, sub: 1, name: "OperationalCredentials.UpdateFabricLabel", run: f.updateFabricLabel},
 	)
 }
@@ -401,7 +402,8 @@ func (f *flow) execute(ctx context.Context) error {
 // caller cannot end, so that the device's answer decides from there
 // (:2176, #completeCommissioning). It keeps ctx's values. It drops ctx's deadline as well: each
 // request from there is bounded by the exchange's own response timeout, as
-// matter.js's requests, which carry no signal then, and by uncancelableWait
+// matter.js's requests, which carry no signal then, and by
+// commissionbound.UncancelableWait
 // (invokeWith).
 func (f *flow) requestContext(ctx context.Context) context.Context {
 	if f.committed {
@@ -597,13 +599,13 @@ func (f *flow) invoke(ctx context.Context, req spec.RequestPayload, extended boo
 
 // invokeWith is #invokeCommand with the request options (ControllerCommissioningFlow.ts:541-559).
 // Once CommissioningComplete is started no cancel reaches the request, and
-// uncancelable bounds it. Every answer of the device enters the flow here, and
+// commissionbound.Uncancelable bounds it. Every answer of the device enters the flow here, and
 // without what the commissioning gave the device ([flow.withoutSecrets]).
 func (f *flow) invokeWith(ctx context.Context, req spec.RequestPayload, opts interaction.InvokeOptions) (interaction.Result, error) {
 	ia := f.interaction()
 	send := func(ctx context.Context) (interaction.Result, error) { return ia.Invoke(ctx, rootEndpoint, req, opts) }
 	if f.committed {
-		res, err := uncancelable(ctx, f.c.cfg.Clock, send)
+		res, err := commissionbound.Uncancelable(ctx, f.c.cfg.Clock, send)
 		return f.withoutSecrets(res), f.channelLoss(ia, err)
 	}
 	res, err := send(ctx)
@@ -1108,7 +1110,8 @@ func (f *flow) sendFailsafeExpiry(ctx context.Context) {
 // the send (`new Abort({ abort: this.#requestAbort, handler })`,
 // :1166-1173; Abort runs the handler at once for a signal already
 // aborted, packages/general/src/util/Abort.ts:133-138). Without a cancel
-// the exchange's response timeout is the bound, and uncancelableWait.
+// the exchange's response timeout is the bound, and
+// commissionbound.UncancelableWait.
 //
 // Not covered: the aborted ArmFailSafe is not retransmitted
 // (exchange.Exchange.Send ends the retransmissions with its context), but
@@ -1121,7 +1124,7 @@ func (f *flow) expireFailsafe(ctx context.Context, failure error) {
 		return
 	}
 	awaitArmInterval(f.requestContext(ctx), ai)
-	expiry, cancel := clock.WithTimeout(context.WithoutCancel(ctx), f.c.cfg.Clock, uncancelableWait)
+	expiry, cancel := clock.WithTimeout(context.WithoutCancel(ctx), f.c.cfg.Clock, commissionbound.UncancelableWait)
 	defer cancel()
 	if !f.committed {
 		defer f.boundAfterCancel(ctx, cancel)()
@@ -1666,18 +1669,22 @@ func (f *flow) reconnectWithDevice(ctx context.Context) (stepResult, error) {
 // timeout (:2185-2187).
 //
 // Options.BeforeComplete runs ahead of the cut-off, so its error and the
-// caller's cancel meanwhile end the commissioning as in any step before.
+// caller's cancel meanwhile end the commissioning as in any step before. The
+// last look at the cancel is the cut-off's, and the host is told of it
+// ([StepUncancelable]) before the command goes out: no cancel is looked at
+// between the two, so the report and the command come both or not at all.
 func (f *flow) completeCommissioning(ctx context.Context) (stepResult, error) {
 	if f.opts.BeforeComplete != nil {
 		if err := f.opts.BeforeComplete(ctx, f.result()); err != nil {
 			return 0, err
 		}
-		if err := ctx.Err(); err != nil {
-			return 0, err
-		}
+	}
+	if err := ctx.Err(); err != nil {
+		return 0, err
 	}
 	f.committed, f.unconfirmed = true, true
 	ctx = f.requestContext(ctx)
+	CompleteStep.Report(ctx, f.opts.Progress, StepUncancelable, nil)
 	res, err := f.invokeWith(ctx, gencomm.CommissioningCompleteRequest{},
 		interaction.InvokeOptions{ExtendedFailSafeTimeout: true, ClientRequest: interaction.ClientRequest{Network: peer.NetworkUnlimited}})
 	if err != nil {

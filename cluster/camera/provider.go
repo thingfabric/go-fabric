@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
@@ -627,9 +628,15 @@ func (p *Provider) solicitOffer(ctx context.Context, fields any) (any, error) {
 		IceServers: req.IceServers, IceTransportPolicy: req.IceTransportPolicy, MetadataEnabled: req.MetadataEnabled,
 		PeerNodeID: node, FabricIndex: fabric, OriginatingEndpointID: req.OriginatingEndpointId,
 	}
-	session, deferred, err := p.port.SolicitOffer(ctx, args)
+	var session wpdef.WebRTCSessionStruct
+	var deferred bool
+	err = observe.Caught(func() (err error) {
+		session, deferred, err = p.port.SolicitOffer(ctx, args)
+		return err
+	})
 	if err != nil {
 		p.settleClaim(fabric, crossed, false)
+		p.endPanicked(ctx, id, err)
 		return nil, portError("SolicitOffer", err)
 	}
 	if err := p.upsertSession(ctx, contract.OriginCommand, session); err != nil {
@@ -740,10 +747,11 @@ func (p *Provider) provideOffer(ctx context.Context, fields any) (any, error) {
 		}
 		args.VideoStreams, args.AudioStreams = videos, audios
 	}
-	session, err := p.port.ProvideOffer(ctx, args)
+	session, err := p.provideAtPort(ctx, args)
 	if err != nil {
 		if newSession {
 			p.settleClaim(fabric, crossed, false)
+			p.endPanicked(ctx, args.SessionID, err)
 		}
 		return nil, portError("ProvideOffer", err)
 	}
@@ -769,6 +777,15 @@ func (p *Provider) provideOffer(ctx context.Context, fields any) (any, error) {
 		resp.AudioStreamId = streamIDOf(session.AudioStreamId)
 	}
 	return resp, nil
+}
+
+// provideAtPort has the port take the offer; its panic is the error.
+func (p *Provider) provideAtPort(ctx context.Context, args wpdef.OfferArgs) (session wpdef.WebRTCSessionStruct, err error) {
+	err = observe.Caught(func() (err error) {
+		session, err = p.port.ProvideOffer(ctx, args)
+		return err
+	})
+	return session, err
 }
 
 // reofferedStreams are a re-offer's streams of one kind: those it names, else
@@ -827,10 +844,26 @@ func (p *Provider) provideIceCandidates(ctx context.Context, fields any) (any, e
 // UnknownReason, as a removed fabric's sessions end; the port's error, if
 // any, joins the FAILURE's message.
 func (p *Provider) abandonSession(ctx context.Context, id uint16, cause error) error {
-	if err := p.port.EndSession(ctx, id, wpdef.WebRTCEndReasonUnknownReason); err != nil {
+	if err := p.endAtPort(ctx, id, wpdef.WebRTCEndReasonUnknownReason); err != nil {
 		return spec.Errorf(contract.StatusFailure, "%w (ending the session at the port: %s)", cause, err.Error())
 	}
 	return spec.Errorf(contract.StatusFailure, "%w", cause)
+}
+
+// endAtPort ends a session at the port for a caller that goes on whatever the port
+// answers: a panic of it is logged and is an error like its own.
+func (p *Provider) endAtPort(ctx context.Context, id uint16, reason wpdef.WebRTCEndReasonEnum) error {
+	err := observe.Caught(func() error { return p.port.EndSession(ctx, id, reason) })
+	observe.LogPanic(p.logger(), "camera.provider.panic", "end_session", err)
+	return err
+}
+
+// endPanicked ends the new session id at the port when err is the port's panic: it may
+// have begun the session first, and no table entry would name it.
+func (p *Provider) endPanicked(ctx context.Context, id uint16, err error) {
+	if observe.Panicked(err) {
+		_ = p.endAtPort(ctx, id, wpdef.WebRTCEndReasonUnknownReason) // the panic is the answer
+	}
 }
 
 // maxEndReason is the highest WebRTCEndReasonEnum value (UnknownReason),
@@ -852,7 +885,9 @@ func (p *Provider) endSession(ctx context.Context, fields any) (any, error) {
 	if _, ok := p.matchingSession(ctx, req.WebRtcSessionId); !ok {
 		return nil, spec.Errorf(contract.StatusNotFound, "WebRtcTransportProvider: session %d not found", req.WebRtcSessionId)
 	}
-	perr := p.port.EndSession(ctx, req.WebRtcSessionId, wpdef.WebRTCEndReasonEnum(req.Reason))
+	perr := observe.Caught(func() error {
+		return p.port.EndSession(ctx, req.WebRtcSessionId, wpdef.WebRTCEndReasonEnum(req.Reason))
+	})
 	serr := p.removeSession(ctx, contract.OriginCommand, req.WebRtcSessionId)
 	if perr != nil {
 		return nil, portError("EndSession", perr)

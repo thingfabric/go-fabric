@@ -171,7 +171,7 @@ func TestSplitCommissioningParity(t *testing.T) {
 		if n == nil || reg.Get(n.ID()) != n || !n.CommissioningUnfinished() || len(reg.UnfinishedCommissionings()) != 1 {
 			t.Fatalf("the node %v is not kept as unfinished", n)
 		}
-		if err := site.Run(parityCtx(t), func(ctx context.Context) error { return reg.ResumeCommissioning(ctx, n) }); err != nil {
+		if err := site.Run(parityCtx(t), func(ctx context.Context) error { return reg.ResumeCommissioning(ctx, n, client.ResumeOptions{}) }); err != nil {
 			t.Fatal(err)
 		}
 		if n.CommissioningUnfinished() || n.Record().CommissionedAt.IsZero() {

@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
@@ -117,8 +118,10 @@ type CertificateManagement struct {
 	// lock (TestEveryLockIsDeferred). A command checks under mu, calls the
 	// port without it, and checks again under mu before it acts: another
 	// session of the fabric may have acted in the port's window.
-	mu      sync.Mutex
-	rec     certificateRecord
+	mu  sync.Mutex
+	rec certificateRecord
+	// behind: a save failed, so what the store holds is not known to be rec (catchUp).
+	behind  bool
 	roots   idAllocator
 	clients idAllocator
 	checker tcmdef.DependencyChecker
@@ -317,12 +320,31 @@ func (c *CertificateManagement) listValues() map[datatype.AttributeID]any {
 // tls-certificate-management-instance.cpp:158). The caller holds mu.
 func (c *CertificateManagement) commitLocked(ctx context.Context, prev certificateRecord) error {
 	c.rec.NextRoot, c.rec.NextClient = c.roots.next, c.clients.next
-	if err := save(ctx, c.store, c.key, c.rec); err != nil {
+	if err := observe.Caught(func() error { return save(ctx, c.store, c.key, c.rec) }); err != nil {
 		c.rec = prev
 		c.roots.next, c.clients.next = prev.NextRoot, prev.NextClient
+		c.behind = true
 		return spec.Errorf(contract.StatusFailure, "TlsCertificateManagement: %w", err)
 	}
+	c.behind = false
 	return nil
+}
+
+// catchUp saves the tables again after a save failed: the store may have taken what the
+// command was refused for, and a restart would bring it back. A save that fails once more
+// is logged, and the next command tries again.
+func (c *CertificateManagement) catchUp(ctx context.Context) {
+	c.locked(func() {
+		if !c.behind {
+			return
+		}
+		err := observe.Caught(func() error { return save(context.WithoutCancel(ctx), c.store, c.key, c.rec) })
+		if err == nil {
+			c.behind = false
+			return
+		}
+		logNotSaved(ctx, nil, c.key, err)
+	})
 }
 
 // publish stores both lists under ctx, the change's.
@@ -610,11 +632,18 @@ func (c *CertificateManagement) clientCSR(ctx context.Context, fields any) (any,
 	if err != nil {
 		return nil, err
 	}
+	answered := false
+	defer func() {
+		if fresh && !answered { // the port panicked
+			c.release(ccdid, prevNext)
+		}
+	}()
 	csr, sig, err := c.port.GenerateCSR(ctx, fabric, ccdid, fresh, req.Nonce)
+	answered = true
 	if err == nil && (len(csr) > MaxCertificateBytes || len(sig) > MaxSignatureBytes) { // chip aborts there (VerifyOrDie, TLSCertificateManagementCluster.cpp:403-404)
 		err = spec.Errorf(contract.StatusFailure, "TlsCertificateManagement: CSR of %d bytes, signature of %d", len(csr), len(sig))
 		if fresh {
-			c.port.RemoveClientKey(ctx, fabric, ccdid)
+			c.dropClientKey(ctx, fabric, ccdid)
 		}
 	} else if err != nil {
 		err = portError("GenerateCSR", err)
@@ -650,11 +679,17 @@ func (c *CertificateManagement) clientCSR(ctx context.Context, fields any) (any,
 	})
 	if err != nil {
 		// No entry names the key the port made.
-		c.port.RemoveClientKey(ctx, fabric, ccdid)
+		c.dropClientKey(ctx, fabric, ccdid)
 		return nil, err
 	}
 	c.publish(ctx)
 	return tcmdef.ClientCsrResponse{Ccdid: ccdid, Csr: csr, NonceSignature: sig}, nil
+}
+
+// dropClientKey has the port drop a key no entry names any longer. That stands whatever
+// the port does, so a panic is logged and what is left to do goes on.
+func (c *CertificateManagement) dropClientKey(ctx context.Context, fabric datatype.FabricIndex, ccdid uint16) {
+	observe.Contain(nil, "matter.tls_certificates.panic", "remove_client_key", func() { c.port.RemoveClientKey(ctx, fabric, ccdid) })
 }
 
 // release gives back the CCDID a failed fresh ClientCSR reserved; the
@@ -841,7 +876,7 @@ func (c *CertificateManagement) removeClient(ctx context.Context, fields any) (a
 	if err != nil {
 		return nil, err
 	}
-	c.port.RemoveClientKey(ctx, fabric, req.Ccdid)
+	c.dropClientKey(ctx, fabric, req.Ccdid)
 	c.publish(ctx)
 	return nil, nil
 }
@@ -902,11 +937,15 @@ func (c *CertificateManagement) MatterDropFabric(ctx context.Context, fabricInde
 		// next reconcile drops them again.
 		err = c.commitLocked(ctx, prev)
 	})
-	if !changed || err != nil {
+	if !changed {
+		c.catchUp(ctx) // what the store may hold of a refused command is the fabric's too
+		return nil
+	}
+	if err != nil {
 		return err
 	}
 	for _, id := range dropped {
-		c.port.RemoveClientKey(ctx, fabricIndex, id)
+		c.dropClientKey(ctx, fabricIndex, id)
 	}
 	c.publish(ctx)
 	return nil
@@ -1023,6 +1062,11 @@ func (c *CertificateManagement) MatterWrite(ctx context.Context, attrID datatype
 // MatterInvoke dispatches an accepted command; a host's handler runs in
 // its place ([specserver.SelfHeld.Handle]).
 func (c *CertificateManagement) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
+	var behind bool
+	c.locked(func() { behind = c.behind })
+	if behind {
+		defer c.catchUp(ctx) // unless the command's own save brings the store up to date
+	}
 	return specserver.InvokeHeld(ctx, &c.SelfHeld, cmdID, fields)
 }
 

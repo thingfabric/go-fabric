@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -36,7 +38,7 @@ func TestTakeWhileServing(t *testing.T) {
 	write(t, filepath.Join(dir, "settings.json"), "{}")
 	snapshot, end := handleSnapshot(t, filepath.Join(dir, node), older)
 	defer end()
-	if err := d.Take(t.Context(), map[string]Snapshotter{node: snapshot}); err != nil {
+	if err := d.Take(t.Context(), map[string]Snapshotter{node: snapshot}, set.Files); err != nil {
 		t.Fatal(err)
 	}
 	if standing, err := Standing(dir); err != nil || !standing {
@@ -65,53 +67,80 @@ func TestTakeWhileServing(t *testing.T) {
 	}
 }
 
-// A Take that fails leaves no snapshot, its own or that of an earlier backup, which an
-// archive made all the same would bring back; and nothing else changes.
-func TestATakeThatFailsLeavesNoSnapshot(t *testing.T) {
+// A Take that fails changes nothing: the snapshot that lies there stays as it is.
+func TestATakeThatFailsChangesNothing(t *testing.T) {
 	t.Parallel()
 	refused := errors.New("refused")
-	bad := func([]byte) error { return refused }
+	closed := func(d *Directory) map[string]Snapshotter { return map[string]Snapshotter{node: d.Closed(node)} }
+	full := func(context.Context, string) error { return &os.PathError{Op: "write", Path: "x", Err: syscall.ENOSPC} }
 	for name, tc := range map[string]struct {
-		file   File
+		files  []File
 		stores func(d *Directory) map[string]Snapshotter
+		ends   bool // the context does
 		is     error
+		names  []string // the error says
 	}{
-		"a snapshotter": {stores: func(d *Directory) map[string]Snapshotter {
-			return map[string]Snapshotter{node: d.Closed(node), "x.db": func(context.Context, string) error { return refused }}
+		"no store at all": {stores: func(d *Directory) map[string]Snapshotter {
+			return map[string]Snapshotter{"x.db": d.Closed("x.db"), "y.db": func(context.Context, string) error { return refused }}
+		}, files: []File{{Name: "settings.json"}}, is: store.ErrNoStore, names: []string{"x.db", "y.db"}},
+		"no file at all": {
+			stores: func(*Directory) map[string]Snapshotter { return nil },
+			files:  []File{{Name: "settings.json", Check: func([]byte) error { return refused }}}, is: refused, names: []string{"settings.json"},
+		},
+		"a full disk": {stores: func(d *Directory) map[string]Snapshotter {
+			return map[string]Snapshotter{node: d.Closed(node), "x.db": full}
+		}, is: syscall.ENOSPC},
+		"a folder that is gone": {stores: func(d *Directory) map[string]Snapshotter {
+			return map[string]Snapshotter{node: d.Closed(node), "x.db": func(_ context.Context, path string) error {
+				return errors.Join(refused, os.RemoveAll(filepath.Dir(path)))
+			}}
 		}, is: refused},
-		"no store": {stores: func(d *Directory) map[string]Snapshotter {
-			return map[string]Snapshotter{node: d.Closed(node), "x.db": d.Closed("x.db")}
-		}, is: store.ErrNoStore},
-		"a name":         {stores: func(d *Directory) map[string]Snapshotter { return map[string]Snapshotter{"../x": d.Closed(node)} }, is: ErrName},
-		"a name, closed": {stores: func(d *Directory) map[string]Snapshotter { return map[string]Snapshotter{node: d.Closed("../x")} }, is: ErrName},
-		"a damaged plain file": {file: File{Name: "settings.json", Check: bad}, stores: func(d *Directory) map[string]Snapshotter {
-			return map[string]Snapshotter{node: d.Closed(node)}
-		}, is: refused},
+		"its context": {ends: true, stores: closed, is: context.Canceled},
+		"a name":      {stores: func(d *Directory) map[string]Snapshotter { return map[string]Snapshotter{"../x": d.Closed(node)} }, is: ErrName},
+		"a name, closed": {stores: func(d *Directory) map[string]Snapshotter {
+			return map[string]Snapshotter{node: d.Closed("../x")}
+		}, is: ErrName, names: []string{node}},
+		"a file's name":    {stores: closed, files: []File{{Name: "../x"}}, is: ErrName},
+		"a store and file": {stores: closed, files: []File{{Name: node}}, is: ErrName},
+		"a file twice":     {stores: closed, files: []File{{Name: "a.json"}, {Name: "a.json"}}, is: ErrName},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			dir := t.TempDir()
 			writeStore(t, filepath.Join(dir, node), older)
+			write(t, filepath.Join(dir, "settings.json"), "{}")
 			d, _ := mustBegin(t, dir, one)
 			take(t, d, node)
-			if tc.file.Name != "" {
-				d.files = []File{tc.file}
-				write(t, filepath.Join(dir, tc.file.Name), "x")
-			}
 			before := tree(t, dir)
-			if err := d.Take(t.Context(), tc.stores(d)); !errors.Is(err, tc.is) {
+			ctx, end := context.WithCancel(t.Context())
+			defer end()
+			if tc.ends {
+				end()
+			}
+			err := d.Take(ctx, tc.stores(d), tc.files)
+			if !errors.Is(err, tc.is) {
 				t.Errorf("Take = %v, want %v", err, tc.is)
 			}
-			if name != "a name" { // which is refused before anything else
-				for f := range before {
-					if filepath.Dir(f) == Dir {
-						delete(before, f)
-					}
+			var incomplete *IncompleteError
+			if errors.As(err, &incomplete) {
+				t.Errorf("Take = %v, which says that there is a snapshot", err)
+			}
+			for _, n := range tc.names {
+				if err != nil && !strings.Contains(err.Error(), n) {
+					t.Errorf("%v does not name %s", err, n)
 				}
 			}
 			sameTree(t, "a failed take", tree(t, dir), before)
+			take(t, d, node)
 		})
 	}
+}
+
+func namesOf(missed []Missed) (names []string) {
+	for _, m := range missed {
+		names = append(names, m.Name)
+	}
+	return names
 }
 
 // A directory that was replaced under the daemon takes no snapshot of its old stores.
@@ -123,7 +152,7 @@ func TestTakeNeedsTheMarker(t *testing.T) {
 	if err := os.Remove(filepath.Join(dir, Marker)); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.Take(t.Context(), map[string]Snapshotter{node: d.Closed(node)}); !errors.Is(err, ErrNotBegun) {
+	if err := d.Take(t.Context(), map[string]Snapshotter{node: d.Closed(node)}, nil); !errors.Is(err, ErrNotBegun) {
 		t.Errorf("Take = %v, want ErrNotBegun", err)
 	}
 }
@@ -137,7 +166,7 @@ func TestOpenedRemovesWhatTheStartFound(t *testing.T) {
 	writeStore(t, filepath.Join(dir, "second.db"), older)
 	write(t, filepath.Join(dir, "settings.json"), "{}")
 	d, _ := mustBegin(t, dir, two)
-	take(t, d, node, "second.db")
+	take(t, d, node, "second.db", "settings.json")
 	restored := archive(t, dir)
 
 	d, _ = mustBegin(t, restored, two)
@@ -154,8 +183,8 @@ func TestOpenedRemovesWhatTheStartFound(t *testing.T) {
 		t.Error("the snapshot is there after the last store opened")
 	}
 
-	d, _ = mustBegin(t, dir, two) // the snapshot is left over
-	take(t, d, node, "second.db") // and a backup begins before the stores were reported
+	d, _ = mustBegin(t, dir, two)                  // the snapshot is left over
+	take(t, d, node, "second.db", "settings.json") // and a backup begins before the stores were reported
 	before := tree(t, filepath.Join(dir, Dir))
 	opened(t, d, node)
 	opened(t, d, "second.db")
@@ -216,7 +245,7 @@ func TestExcludes(t *testing.T) {
 	d, _ := mustBegin(t, dir, one)
 	snapshot, end := handleSnapshot(t, filepath.Join(dir, node), newer)
 	defer end()
-	if err := d.Take(t.Context(), map[string]Snapshotter{node: snapshot}); err != nil {
+	if err := d.Take(t.Context(), map[string]Snapshotter{node: snapshot}, nil); err != nil {
 		t.Fatal(err)
 	}
 	for _, rel := range []string{
@@ -253,7 +282,7 @@ func TestExcludes(t *testing.T) {
 		t.Errorf("the archive has %q, want %q", in, want)
 	}
 	if want := []string{
-		"backup-snapshot.new/node.db", "backup-snapshot.old/node.db", "before-migration/node.db/store-v1.db", "node.db-shm", "node.db.lock", "node.db.part-12",
+		"backup-snapshot.lock", "backup-snapshot.new/node.db", "backup-snapshot.old/node.db", "before-migration/node.db/store-v1.db", "node.db-shm", "node.db.lock", "node.db.part-12",
 		"node.db.pid", "node.db.tmp-12", "not-in-a-backup", "set-aside.new/node.db/node.db", "set-aside.old/node.db/node.db", "set-aside/node.db/node.db",
 	}; !slices.Equal(withoutLogs(out), want) {
 		t.Errorf("left out are %q, want %q", withoutLogs(out), want)
@@ -348,7 +377,7 @@ func TestBeginOnAFullDisk(t *testing.T) {
 	if err != nil || got[0].Reason != AtRest {
 		t.Fatalf("Begin on a full disk = %+v, %v", got, err)
 	}
-	if err := d.Take(t.Context(), map[string]Snapshotter{node: d.Closed(node)}); err == nil {
+	if err := d.Take(t.Context(), map[string]Snapshotter{node: d.Closed(node)}, nil); err == nil {
 		t.Error("Take on a full disk reported success")
 	}
 	if got[0].NumbersErr == nil {
@@ -395,8 +424,21 @@ func TestTheSnapshotOfARefusedStoreStays(t *testing.T) {
 			t.Fatalf("decisions: %+v", got)
 		}
 		opened(t, d, "second.db")
-		if err := d.Take(t.Context(), map[string]Snapshotter{"second.db": d.Closed("second.db")}); !errors.Is(err, ErrRefused) {
-			t.Errorf("Take = %v, want ErrRefused", err)
+		others := map[string]Snapshotter{"second.db": d.Closed("second.db")}
+		if manifestGone { // nobody can tell what is the last copy
+			if err := d.Take(t.Context(), others, nil); !errors.Is(err, ErrRefused) {
+				t.Errorf("Take = %v, want ErrRefused", err)
+			}
+		} else {
+			for range 2 {
+				if missed := missedBy(t, d, others, nil); len(missed) != 1 || missed[0].Name != node || missed[0].Kept.IsZero() {
+					t.Errorf("missed %+v, want the refused store with its copy", missed)
+				}
+			}
+			restored := archive(t, dir)
+			if _, got := mustBegin(t, restored, two); got[0].Reason != Refused || got[1].Reason != Restored {
+				t.Errorf("the archive: %+v, want the sound store restored", got)
+			}
 		}
 		if err := d.Remove(); err != nil {
 			t.Error(err)

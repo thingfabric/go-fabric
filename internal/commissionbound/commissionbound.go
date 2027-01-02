@@ -10,6 +10,9 @@
 // CommissioningComplete was sent (the commit cut-off,
 // controller/commissioner flow.go); this package only names the bound's
 // end in the error.
+//
+// [Uncancelable] bounds the requests past that cut-off, which no cancel of the
+// caller's reaches.
 package commissionbound
 
 import (

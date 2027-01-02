@@ -16,6 +16,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
@@ -222,7 +223,8 @@ func (m *Manager) runAnnouncement(a *announcements, e *queueEntry, phase *update
 
 // logAnnouncement classifies a failed announcement: one aborted after
 // [ProgressTimeout] got no answer; any other abort logs nothing; a closed
-// connection is a debug line; any other failure an info line.
+// connection is a debug line, and so is a node that is being removed; any other
+// failure an info line.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1417-1444 at 2fc8945be
 // (#announce).
@@ -234,7 +236,7 @@ func (m *Manager) logAnnouncement(ctx context.Context, p exchange.PeerAddress, e
 			m.log.InfoContext(ctx, "ota.manager.announce_unanswered", slog.String("node", peerString(p)), slog.Duration("within", softwareupdate.ProgressTimeout))
 			m.signal(p, pairsignal.OTAAnnounceUnanswered, 0, 0)
 		}
-	case errors.Is(err, exchange.ErrSessionClosed) || errors.Is(err, peer.ErrClosed):
+	case errors.Is(err, exchange.ErrSessionClosed) || errors.Is(err, peer.ErrClosed) || errors.Is(err, client.ErrClosed):
 		m.log.DebugContext(ctx, "ota.manager.announce_closed", slog.String("node", peerString(p)), slog.Any("err", err))
 	default:
 		m.log.InfoContext(ctx, "ota.manager.announce_failed", slog.String("node", peerString(p)), slog.Any("err", err))

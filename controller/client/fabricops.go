@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/datatype"
@@ -44,7 +45,7 @@ var (
 	// cause Fabric.delete force-closes the fabric's sessions with
 	// (protocol/src/fabric/Fabric.ts:493-497). A host that drops its fabric
 	// closes the peers' sessions with it (peer.Peer.Disconnect); a
-	// RemoveFabric that fails with it counts as delivered.
+	// RemoveFabric that went out and fails with it counts as delivered.
 	ErrFabricRemoved = errors.New("client: our node has left the fabric")
 )
 
@@ -121,8 +122,8 @@ type CommissionOptions struct {
 	// most 2 s (matter.js CANCELED_EXPIRY_WAIT) — and ends with an error
 	// that is context.DeadlineExceeded; once CommissioningComplete was
 	// sent it no longer ends the commissioning (matter.js's commit
-	// cut-off), and unlike a ctx deadline it does not cut the node's start
-	// that follows, which runs under ctx alone. matter.js calls
+	// cut-off), nor the node's start that follows, as ctx does not.
+	// matter.js calls
 	// node.start() without the abort signal (CommissioningClient.ts:375 at
 	// 2fc8945be). Zero (or less) sets none, as matter.js's commissionNode
 	// sets no overall deadline
@@ -162,6 +163,16 @@ var defaultCASEConnectionTiming = Timing{
 // from then on, or whose device does not answer any more
 // ([*commissioner.UnconfirmedError]), has the node as
 // [Node.CommissioningUnfinished] (by_design BD-Matter-CommissioningNote).
+//
+// ctx, its deadline too, ends the commission until the report
+// commissioner.StepUncancelable, right before CommissioningComplete goes out.
+// From then on only the registry's end does, for the node's start as well:
+// what follows the device's answer runs to its end. The start has five minutes
+// then ([ErrStartOverdue]). An error of it leaves the node commissioned, and
+// with a default subscription the node comes up by itself once its device
+// answers. With Options.FinalizeCommissioning nobody here sends
+// CommissioningComplete and that report does not come: ctx ends the commission
+// until FinalizeCommissioning returned nil, and has no effect from then on.
 //
 // The node's start is reported through o.Progress as the step
 // commissioner.StepSubscribe 21.1 — started, then succeeded or failed with
@@ -209,8 +220,8 @@ func (r *Registry) commission(ctx context.Context, h *held, o CommissionOptions)
 		opts.CASEConnectionTiming = &t
 	}
 	// CommissionTimeout bounds the commissioner's flow alone: past the
-	// commit cut-off the flow no longer hears it, and the node's start
-	// below runs under ctx, as matter.js starts the node without the
+	// commit cut-off the flow hears neither it nor ctx, and what follows the
+	// flow does not either: matter.js starts the node without the
 	// commissioning's abort signal (CommissioningClient.ts:308, :375 at
 	// 2fc8945be).
 	if unfinished {
@@ -224,6 +235,8 @@ func (r *Registry) commission(ctx context.Context, h *held, o CommissionOptions)
 	if err != nil {
 		return note.failed(ctx, ended(err))
 	}
+	ctx, end := r.pastTheCutOff(ctx)
+	defer end()
 	if r.leavingRegistry(h) {
 		return r.commissionedGone(ctx, h, res.Address)
 	}
@@ -237,10 +250,12 @@ func (r *Registry) commission(ctx context.Context, h *held, o CommissionOptions)
 	// the node is bound and started, and [ErrNotPersisted] is returned at
 	// the end so the caller knows a restart would lose the node.
 	now := r.clock.Now()
-	perr := n.updateRecord(ctx, func(rec *Record) {
-		rec.commissionedAs(res)
-		rec.CommissionedAt = now
-		rec.commissioning = false
+	perr := n.saved(ctx, func(ctx context.Context) error {
+		return n.updateRecord(ctx, func(rec *Record) {
+			rec.commissionedAs(res)
+			rec.CommissionedAt = now
+			rec.commissioning = false
+		})
 	})
 	p := r.cfg.Peers.Get(res.Address)
 	if p == nil {
@@ -250,25 +265,69 @@ func (r *Registry) commission(ctx context.Context, h *held, o CommissionOptions)
 		}
 	}
 	d := p.Descriptor()
-	perr = errors.Join(perr, n.updateRecord(ctx, func(rec *Record) { rec.applyPeer(d) }))
+	perr = errors.Join(perr, n.saved(ctx, func(ctx context.Context) error {
+		return n.updateRecord(ctx, func(rec *Record) { rec.applyPeer(d) })
+	}))
 	r.bindPeer(h, p) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
-	perr = errors.Join(perr, n.newlyCommission(ctx, o.AutoSubscribe, o.DefaultSubscription, o.NoInitialRead))
+	perr = errors.Join(perr, n.saved(ctx, func(ctx context.Context) error {
+		return n.newlyCommission(ctx, o.AutoSubscribe, o.DefaultSubscription, o.NoInitialRead)
+	}))
 	if o.OnboardingCode != "" {
 		n.keepPairedCode(o.OnboardingCode, rec.CommissioningMode) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	}
 	r.log.InfoContext(bctx, "matter.controller.client.registry.commissioned", slog.String("node", n.ID()), slog.String("peer", peerAddressString(res.Address)))
 	fire(ctx, n, "commissioned", &n.on.commissioned, &n.all.commissioned, struct{}{})
-	commissioner.SubscribeStep.Report(ctx, o.Progress, commissioner.StepStarted, nil)
-	if err := n.Start(ctx); err != nil {
-		if r.leavingRegistry(h) {
-			err = r.commissionedGone(ctx, h, res.Address)
-		}
-		commissioner.SubscribeStep.Report(ctx, o.Progress, commissioner.StepFailed, err)
-		return errors.Join(err, perr)
-	}
-	commissioner.SubscribeStep.Report(ctx, o.Progress, commissioner.StepSucceeded, nil)
-	return perr
+	return errors.Join(r.startCommissioned(ctx, h, o.Progress, func() error { return r.commissionedGone(ctx, h, res.Address) }), perr)
 }
+
+// startCommissioned starts h's node after its commissioning, reported as the
+// step commissioner.SubscribeStep. gone, when set, is the error of a node that
+// was deleted meanwhile.
+//
+// The caller's cancel does not reach it, so it has a bound of its own,
+// commissionedStartWait. The commissioning stands whatever becomes of it: a node
+// whose first read failed or ran out of time comes up by itself
+// ([Node.subscribeWithoutFirstRead]). One that did not get as far as the read,
+// as a hook of the host's held its queue, is not started.
+func (r *Registry) startCommissioned(ctx context.Context, h *held, progress func(context.Context, commissioner.Step), gone func() error) error {
+	commissioner.SubscribeStep.Report(ctx, progress, commissioner.StepStarted, nil)
+	n := h.node
+	bound, cancel := clock.WithTimeoutCause(ctx, r.clock, commissionedStartWait, ErrStartOverdue)
+	phase, err := commissioner.StepSucceeded, n.Start(bound)
+	overdue := errors.Is(context.Cause(bound), ErrStartOverdue)
+	cancel()
+	if err != nil {
+		phase = commissioner.StepFailed
+		if overdue {
+			// The text of err alone: its context's end is not the caller's.
+			err = fmt.Errorf("%w: node %s, after %v: %v", ErrStartOverdue, n.ID(), commissionedStartWait, err) //nolint:errorlint // see above
+		}
+		if serr := n.subscribeWithoutFirstRead(ctx); serr != nil {
+			err = errors.Join(err, serr)
+		}
+		if gone != nil && r.leavingRegistry(h) {
+			err = gone()
+		}
+	}
+	commissioner.SubscribeStep.Report(ctx, progress, phase, err)
+	return err
+}
+
+// commissionedStartWait bounds the start of a node after its commissioning. The
+// first read is most of it, and a device that is silent in it is no more worth
+// waiting for than one that is silent in the requests before it, so it is their
+// bound. A healthy device whose read takes longer loses nothing: its
+// subscription reads on.
+const commissionedStartWait = commissionbound.UncancelableWait
+
+// ErrStartOverdue says that the node is commissioned and that its start, which
+// no cancel of the caller's ends then, did not end in time. With a default subscription the
+// node comes up by itself once its device answers, as any node whose device is
+// off. The exception is a node that a hook of the host's held up, one that had
+// not returned when the time was over: it is not started. Call [Node.Start] once
+// the hook returned, which does nothing on a started node; the next
+// [Registry.Start] starts it too.
+var ErrStartOverdue = errors.New("client: the node is commissioned, and its start did not end in time")
 
 // newlyCommission gives the node a commission's choices, which it saves with
 // its settings, before the start that follows a commissioning.
@@ -481,7 +540,8 @@ func (r *Registry) storeReportedFabricIndex(ctx context.Context, n *Node, fabric
 // leave latch is armed before RemoveFabric goes out
 // (:423-437); a non-Ok status fails whatever the leave event says
 // (:442-450, :464-466); an error is a confirmed removal when the leave was
-// seen or the session was lost to the removal (:451-463); then the peer's
+// seen or the session was lost to the removal (:451-463), here only once
+// the command had gone out (removalConfirmedBy); then the peer's
 // sessions are given up (:468-473) and the record's commissioning fields
 // cleared — not the addresses (:475-479). It returns the former address,
 // and what the store refused after the device had left (unsaved).
@@ -600,7 +660,15 @@ func (r *Registry) decommission(ctx context.Context, h *held) (former *PeerAddre
 // PeerInitiatedCloseError are client/exchange's
 // [*exchange.PeerMessageMissingError] and [*exchange.PeerInitiatedCloseError];
 // PeerLeftError is [ErrPeerLeft]; FabricRemovedError is [ErrFabricRemoved].
+//
+// A command that never went out is not confirmed by any of them
+// (BD-Matter-DecommissionNote): the peer may close its session, for a reason
+// of its own, before the command is sent.
 func removalConfirmedBy(err error) bool {
+	var unsent *notSentError
+	if errors.As(err, &unsent) {
+		return false
+	}
 	var missing *exchange.PeerMessageMissingError
 	var closed *exchange.PeerInitiatedCloseError
 	return errors.As(err, &missing) || errors.As(err, &closed) || errors.Is(err, ErrPeerLeft) || errors.Is(err, ErrFabricRemoved)

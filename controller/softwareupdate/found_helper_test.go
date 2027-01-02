@@ -4,7 +4,9 @@
 package softwareupdate
 
 import (
+	"context"
 	"errors"
+	"testing"
 
 	"thingfabric.dev/go-fabric/dcl"
 )
@@ -16,4 +18,15 @@ func found[T any](v T, err error) (T, bool) {
 		panic(err)
 	}
 	return v, err == nil
+}
+
+// findAll lists the stored images opts selects from a store that must be read
+// whole.
+func findAll(t *testing.T, imgs *Images, opts FindOptions) []StoredImage {
+	t.Helper()
+	stored, err := imgs.Find(context.Background(), opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return stored
 }

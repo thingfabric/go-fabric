@@ -298,6 +298,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/loglimit"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/restticker"
 	"thingfabric.dev/go-fabric/internal/sessionturn"
 	"thingfabric.dev/go-fabric/mdns"
@@ -1224,7 +1225,10 @@ func (b *Bridge) dropFabricState(ctx context.Context, ep *endpoint.Endpoint, fab
 	for _, srv := range endpoint.ClusterServers(ep) {
 		if s, ok := srv.(contract.FabricScopedState); ok {
 			err := errors.New("bridge: MatterDropFabric panicked")
-			b.contain("drop_fabric_state", func() { err = s.MatterDropFabric(ctx, fabricIndex) })
+			b.contain("drop_fabric_state", func() {
+				err = s.MatterDropFabric(ctx, fabricIndex)
+				observe.Raise(err) // a server may answer its store's panic as an error
+			})
 			if err != nil {
 				b.logger.WarnContext(ctx, "matter.fabric.drop_state",
 					slog.Int("endpoint", int(ep.ID)), slog.Uint64("cluster", uint64(srv.MatterDescribe().ID)),

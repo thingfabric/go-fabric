@@ -76,6 +76,26 @@ func (e *ICDPeerAsleepError) Error() string {
 	return fmt.Sprintf("client: the LIT ICD %s slept on for %v", peerAddressString(e.Peer), e.Timeout)
 }
 
+// ICDPeerNotAwaitedError is the end of a hold for a LIT ICD peer that slept
+// while its registration ended: by [ICDClient.Forget] or
+// [ICDClient.Unregister], because the node was removed or because the
+// registry was closed. The peer did not wake, and what waited for it was not
+// sent. matter.js sends then (`suspend`, IcdPeerWakefulness.ts:185-191 at
+// 2fc8945be; BD-Matter-ICDClient-HoldEndsWithRegistration).
+type ICDPeerNotAwaitedError struct {
+	Peer PeerAddress
+}
+
+func (e *ICDPeerNotAwaitedError) Error() string {
+	return fmt.Sprintf("client: the LIT ICD %s is no longer awaited: its registration ended while it slept", peerAddressString(e.Peer))
+}
+
+// notAwaited reports an [*ICDPeerNotAwaitedError].
+func notAwaited(err error) bool {
+	_, ok := errors.AsType[*ICDPeerNotAwaitedError](err)
+	return ok
+}
+
 // Errors of the ICD client.
 var (
 	// ErrICDOperation: an ICD client call its state refuses — matter.js's
@@ -99,9 +119,10 @@ type icdAwait struct {
 	timeout time.Duration
 }
 
-// WithICDAwaitTimeout sets how long the Read, Write or Invoke under ctx waits
-// for a LIT ICD that sleeps, instead of up to its next Check-In — matter.js's
-// per-request icdAwaitTimeout (ClientRequest.ts:65).
+// WithICDAwaitTimeout sets how long the Read, Write, Invoke or
+// [ICDClient.Unregister] under ctx waits for a LIT ICD that sleeps, instead of
+// up to its next Check-In — matter.js's per-request icdAwaitTimeout
+// (ClientRequest.ts:65), which its unregister does not take.
 func WithICDAwaitTimeout(ctx context.Context, d time.Duration) context.Context {
 	return context.WithValue(ctx, icdAwaitKey{}, icdAwait{timeout: d})
 }
@@ -116,17 +137,22 @@ func withoutICDHold(ctx context.Context) context.Context {
 // HoldUntilICDPeerAwake waits, for a peer that needs awaiting and sleeps,
 // until w reports it awake: at most timeout (0: w's NextCheckInWithin,
 // the time to the peer's next Check-In) on w's clock. A peer without a
-// wakefulness, or awake, passes at once. A peer that does not wake in
-// time is an [*ICDPeerAsleepError]; an ended ctx its error. Mirrors
-// matter.js packages/node/src/behavior/system/icd/holdUntilIcdPeerAwake.ts:21-69.
+// wakefulness, or awake, passes at once, and so does one that leaves the LIT
+// mode meanwhile, since it can be reached. A peer that does not wake in
+// time is an [*ICDPeerAsleepError], one whose registration ends while it
+// sleeps an [*ICDPeerNotAwaitedError]; an ended ctx its error. Mirrors
+// matter.js packages/node/src/behavior/system/icd/holdUntilIcdPeerAwake.ts:21-69,
+// where the end of the registration passes as well
+// (BD-Matter-ICDClient-HoldEndsWithRegistration).
 func HoldUntilICDPeerAwake(ctx context.Context, w *icd.PeerWakefulness, peer PeerAddress, timeout time.Duration, log *slog.Logger) error {
-	if w == nil || w.Awake() {
+	if w == nil {
 		return nil
 	}
 	if timeout <= 0 {
 		timeout = w.NextCheckInWithin()
 	}
-	if log != nil {
+	// AwaitAwake alone decides; this look is for the log.
+	if log != nil && !w.Awake() {
 		attrs := []any{slog.String("peer", peerAddressString(peer)), slog.Duration("timeout", timeout)}
 		if due, ok := w.NextCheckInDue(); ok {
 			attrs = append(attrs, slog.Time("next_check_in", due))
@@ -138,7 +164,9 @@ func HoldUntilICDPeerAwake(ctx context.Context, w *icd.PeerWakefulness, peer Pee
 		return ctx.Err()
 	case icd.AwaitTimeout:
 		return &ICDPeerAsleepError{Peer: peer, Timeout: timeout}
-	case icd.AwaitAwakeResult:
+	case icd.AwaitEnded:
+		return &ICDPeerNotAwaitedError{Peer: peer}
+	case icd.AwaitAwakeResult, icd.AwaitNotNeeded:
 	}
 	return nil
 }

@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/observe"
 )
 
 // The retries of a peer's former subscriptions follow chip's
@@ -416,6 +417,18 @@ func (b *Bridge) forgetGoneRows(ctx context.Context) {
 	}
 }
 
+// storeCall is fn, a call of the subscription store that changes rows. The
+// subscription stands whatever the store does, so a panic is logged and counted here
+// and is an error like the store's own.
+func (b *Bridge) storeCall(fn func() error) error {
+	err := observe.Caught(fn)
+	if p := observe.PanicIn(err); p != nil {
+		p.Log(b.logger, "matter.bridge.panic", "subscription_store")
+		b.panicRecovered()
+	}
+	return err
+}
+
 // deleteRowLocked deletes one row; b.resumption.storeMu is held. The call outlives
 // ctx's cancellation and is bounded by subscriptionStoreTimeout.
 func (b *Bridge) deleteRowLocked(ctx context.Context, id uint32) bool {
@@ -425,7 +438,7 @@ func (b *Bridge) deleteRowLocked(ctx context.Context, id uint32) bool {
 	}
 	ctx, cancel := clock.WithTimeout(context.WithoutCancel(ctx), b.clk(), subscriptionStoreTimeout)
 	defer cancel()
-	if err := st.DeleteServerSubscription(ctx, id); err != nil {
+	if err := b.storeCall(func() error { return st.DeleteServerSubscription(ctx, id) }); err != nil {
 		b.logger.WarnContext(ctx, "matter.subscription.persist.delete",
 			slog.Int("subscription_id", int(id)),
 			slog.Any("err", err))

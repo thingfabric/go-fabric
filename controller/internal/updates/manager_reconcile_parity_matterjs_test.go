@@ -68,11 +68,15 @@ func servingRig(t *testing.T, edit func(*Config)) *managerRig {
 // offerToRequestor is what the manager offers the node for a QueryImage
 // from its version (OtaTest.ts:3789-3799 at 2fc8945be).
 func (r *managerRig) offerToRequestor(canConsent bool) (softwareupdate.AvailableDetails, bool) {
-	return r.m.UpdateExistsFor(context.Background(), testPeer, provdef.QueryImageRequest{
+	d, ok, err := r.m.UpdateExistsFor(context.Background(), testPeer, provdef.QueryImageRequest{
 		VendorId: 0xFFF1, ProductId: 0x8001, SoftwareVersion: r.basic.SoftwareVersion,
 		ProtocolsSupported:  []provdef.DownloadProtocolEnum{provdef.DownloadProtocolBdxSynchronous},
 		RequestorCanConsent: &canConsent,
 	})
+	if err != nil {
+		panic(err) // the store is in memory: its read does not fail
+	}
+	return d, ok
 }
 
 var lastUpdateToken atomic.Uint64
@@ -157,7 +161,10 @@ func TestManagerOfferParity(t *testing.T) {
 		r := servingRig(t, func(c *Config) { c.AllowTestImages, c.AllowLocalImages = true, true })
 		r.storeImage(t, 1, softwareupdate.ModeProd)
 		r.storeImage(t, 1, softwareupdate.ModeLocal)
-		got := r.m.storedCandidates(context.Background(), 0xFFF1, 0x8001, 0)
+		got, unread, err := r.m.storedCandidates(context.Background(), 0xFFF1, 0x8001, 0)
+		if err != nil || len(unread) != 0 {
+			t.Fatalf("unread %v, %v", unread, err)
+		}
 		if len(got) != 2 || got[0].Mode != softwareupdate.ModeLocal || got[1].Mode != softwareupdate.ModeProd {
 			t.Fatalf("candidates %+v, want local then prod", got)
 		}

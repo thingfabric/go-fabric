@@ -48,6 +48,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
+	obs "thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
@@ -445,15 +446,26 @@ func (v *nonVolatile) PersistWrite(ctx context.Context, ep *endpoint.Endpoint, s
 		return nil, nil
 	}
 	k.write.Lock()
+	settles := false // k.write is the returned function's to release
+	defer func() {
+		if !settles {
+			k.write.Unlock()
+		}
+	}()
 	k.store.Lock()
 	defer k.store.Unlock()
 	if !k.form.holds(k, srv) {
 		v.letGo(id, k)
-		k.write.Unlock()
 		return nil, nil
 	}
 	k.srv = srv
-	prev, had, err := v.n.persisted.st.GetSetting(ctx, store.Setting(k.setting))
+	// What the store may hold after a panic is not known: the key is owed.
+	var prev string
+	var had, asked bool
+	err = obs.Caught(func() (err error) {
+		prev, had, err = v.n.persisted.st.GetSetting(ctx, store.Setting(k.setting))
+		return err
+	})
 	// A value the store holds already is not written again: the write
 	// changes nothing stored. Nor is an attribute's value the server holds
 	// under a key never stored ([nvForm]). An owed key is not skipped: the
@@ -466,15 +478,20 @@ func (v *nonVolatile) PersistWrite(ctx context.Context, ep *endpoint.Endpoint, s
 		}
 	}
 	if err == nil && wrote {
-		err = v.n.persisted.st.SetSetting(ctx, store.Setting(k.setting), stored)
+		asked = true
+		err = obs.Caught(func() error { return v.n.persisted.st.SetSetting(ctx, store.Setting(k.setting), stored) })
 	}
 	if err != nil {
-		k.write.Unlock()
+		if asked && obs.Panicked(err) {
+			k.owed = true
+			v.n.tryLater("nonvolatile", v.writeOwed)
+		}
 		v.n.logger.WarnContext(ctx, "nonvolatile.persist", slog.String("key", k.setting), slog.Any("err", err))
 		return nil, fmt.Errorf("node: persist %s: %w", k.setting, err)
 	}
 	k.stored, k.known, k.owed = stored, true, false
 	k.unsettled++
+	settles = true
 	return func(applied bool) {
 		defer k.write.Unlock()
 		k.store.Lock()
@@ -574,7 +591,8 @@ func (v *nonVolatile) storeHeld(ctx context.Context, k *nvKey) bool {
 // ([Node.tryLater]) and when it stops.
 // The caller holds k.store.
 func (v *nonVolatile) set(ctx context.Context, k *nvKey, value string) bool {
-	if err := v.n.persisted.st.SetSetting(ctx, store.Setting(k.setting), value); err != nil {
+	if err := obs.Caught(func() error { return v.n.persisted.st.SetSetting(ctx, store.Setting(k.setting), value) }); err != nil {
+		obs.LogPanic(v.n.logger, "node.store.panic", "nonvolatile", err)
 		level := slog.LevelWarn
 		if k.owed { // said when it was first refused
 			level = slog.LevelDebug
@@ -633,12 +651,17 @@ func (v *nonVolatile) markForgotten(ids ...nvID) {
 func (v *nonVolatile) attributesChanged(ctx context.Context, keys map[datatype.AttributeID]*nvKey, c contract.Change) {
 	for _, attrID := range c.Attributes {
 		if k, ok := keys[attrID]; ok {
-			k.store.Lock()
-			k.changed = true
-			v.settle(ctx, k)
-			k.store.Unlock()
+			v.settleNow(ctx, k, func() { k.changed = true })
 		}
 	}
+}
+
+// settleNow notes what note does to k and settles it, under k.store.
+func (v *nonVolatile) settleNow(ctx context.Context, k *nvKey, note func()) {
+	k.store.Lock()
+	defer k.store.Unlock()
+	note()
+	v.settle(ctx, k)
 }
 
 // restore sets every attribute of srv on ep the persister keeps to the
@@ -785,11 +808,10 @@ func (v *nonVolatile) setRestored(ctx context.Context, srv contract.ClusterServe
 func (v *nonVolatile) restored(ctx context.Context, keys map[datatype.AttributeID]*nvKey, stopped bool) {
 	for _, attrID := range slices.Sorted(maps.Keys(keys)) {
 		k := keys[attrID]
-		k.store.Lock()
-		k.unsettled--
-		k.changed = k.changed && !stopped
-		v.settle(ctx, k)
-		k.store.Unlock()
+		v.settleNow(ctx, k, func() {
+			k.unsettled--
+			k.changed = k.changed && !stopped
+		})
 	}
 }
 
@@ -844,7 +866,7 @@ func (v *nonVolatile) forget(ctx context.Context, endpointKeys []string) error {
 		v.n.br.DropKeptStates(ctx, key)
 	}
 	for _, srv := range gone {
-		dropKeptOf(ctx, srv) // also one the bridge never served
+		v.dropKeptOf(ctx, srv) // also one the bridge never served
 	}
 	err := v.erase(ctx, slices.Concat(nonVolatileCandidates(endpointKeys), keyedSettingKeys(endpointKeys)), known)
 	// After the erasure, which took the servers from the states: an assembly that
@@ -971,12 +993,14 @@ func (v *nonVolatile) writeOwed(ctx context.Context) (done bool) {
 	v.mu.Unlock()
 	done = true
 	for _, k := range keys {
-		k.store.Lock()
-		if k.owed {
-			v.storeHeld(ctx, k)
-		}
-		done = done && !k.owed
-		k.store.Unlock()
+		func() {
+			k.store.Lock()
+			defer k.store.Unlock()
+			if k.owed {
+				v.storeHeld(ctx, k)
+			}
+			done = done && !k.owed
+		}()
 	}
 	return done
 }

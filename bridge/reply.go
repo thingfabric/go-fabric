@@ -219,6 +219,15 @@ func replyProtocolHeader(rx inbound, opcode uint8, usesMRP, needsAck bool) messa
 // pipeline never invents one on the response path, so that is a programming
 // error.
 func (b *Bridge) sendReplyBy(rx inbound, opcode uint8, payload []byte, by replyDelivery) error {
+	err := b.transmitReply(rx, opcode, payload, by)
+	if err == nil {
+		rx.noteReplied()
+	}
+	return err
+}
+
+// transmitReply is [Bridge.sendReplyBy] up to the note that it went out.
+func (b *Bridge) transmitReply(rx inbound, opcode uint8, payload []byte, by replyDelivery) error {
 	if rx.proto.ProtocolID == im.InteractionModelProtocolID {
 		b.load.imSent.Add(1)
 		b.countIMRun(contract.MetricIMSent, rx.hdr.SessionID, rx.hdr.SessionType == message.SessionGroup)

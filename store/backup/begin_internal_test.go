@@ -188,6 +188,34 @@ func TestBeginDecides(t *testing.T) {
 		"former, live damaged": {lay: func(t *testing.T, dir string) {
 			t.Helper()
 			writeStore(t, former(dir), older)
+			drop(t, former(dir)+"-wal")
+			writeStore(t, live(dir), newer)
+			tear(t, live(dir))
+		}, source: FormerSnapshot, reason: RestoredFormerOverDamaged, want: older, aside: true},
+		"former, live damaged later": {lay: func(t *testing.T, dir string) {
+			t.Helper()
+			running(t, dir)
+			writeStore(t, former(dir), older)
+			drop(t, former(dir)+"-wal")
+			tear(t, live(dir))
+		}, source: FormerSnapshot, reason: RestoredFormerOverDamaged, want: older, aside: true},
+		"former damaged, live damaged": {lay: func(t *testing.T, dir string) {
+			t.Helper()
+			writeStore(t, former(dir), older)
+			tear(t, former(dir))
+			writeStore(t, live(dir), newer)
+			tear(t, live(dir))
+		}, reason: Refused, keeps: true},
+		"former damaged, no live": {lay: func(t *testing.T, dir string) {
+			t.Helper()
+			writeStore(t, former(dir), older)
+			tear(t, former(dir))
+		}, reason: Refused, keeps: true},
+		"former of a newer release, live damaged": {lay: func(t *testing.T, dir string) {
+			t.Helper()
+			writeStore(t, former(dir), older)
+			ofANewerRelease(t, former(dir))
+			drop(t, former(dir)+"-wal")
 			writeStore(t, live(dir), newer)
 			tear(t, live(dir))
 		}, reason: Refused, keeps: true},
@@ -353,7 +381,7 @@ func TestPlainFilesFollowTheStores(t *testing.T) {
 		writeStore(t, filepath.Join(dir, "second.db"), older)
 		write(t, filepath.Join(dir, "settings.json"), `{"n":1}`)
 		d, _ := mustBegin(t, dir, set)
-		take(t, d, node, "second.db")
+		take(t, d, node, "second.db", "settings.json")
 		write(t, filepath.Join(dir, "settings.json"), `{"n":2}`)
 		writeStore(t, filepath.Join(dir, node), newer)
 		return dir
@@ -441,16 +469,52 @@ func TestAStartCutAtEachStep(t *testing.T) {
 			tear(t, filepath.Join(dir, node))
 			return dir
 		},
+		"former over damaged": func(t *testing.T) string {
+			t.Helper()
+			dir := t.TempDir()
+			writeStore(t, filepath.Join(dir, node+".snapshot"), older)
+			dropStore(t, dir, node+".snapshot", "-wal", "-shm")
+			writeStore(t, filepath.Join(dir, node), newer)
+			tear(t, filepath.Join(dir, node))
+			return dir
+		},
+		"former over damaged in place": func(t *testing.T) string {
+			t.Helper()
+			dir := t.TempDir()
+			writeStore(t, filepath.Join(dir, node), newer)
+			mustBegin(t, dir, one)
+			writeStore(t, filepath.Join(dir, node+".snapshot"), older)
+			dropStore(t, dir, node+".snapshot", "-wal", "-shm")
+			tear(t, filepath.Join(dir, node))
+			return dir
+		},
+		"at rest in place": func(t *testing.T) string {
+			t.Helper()
+			dir := t.TempDir()
+			mustBegin(t, dir, Set{})
+			writeStore(t, filepath.Join(dir, node), older)
+			return dir
+		},
+		"older over damaged": func(t *testing.T) string {
+			t.Helper()
+			dir := carried(t)
+			editManifest(t, dir, func(m *manifest) {
+				m.Files = slices.DeleteFunc(m.Files, func(e manifestEntry) bool { return e.Name != node })
+			})
+			tear(t, filepath.Join(dir, node))
+			return archive(t, dir)
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			var all []string
 			uncut := lay(t)
-			if _, _, err := begin(t.Context(), uncut, one, func(step string) bool { all = append(all, step); return false }); err != nil {
+			_, whole, err := begin(t.Context(), uncut, one, func(step string) bool { all = append(all, step); return false })
+			if err != nil {
 				t.Fatal(err)
 			}
 			want := readStore(t, filepath.Join(uncut, node))
-			if len(all) < 6 && name != "at rest" {
+			if len(all) < 6 && !strings.HasPrefix(name, "at rest") {
 				t.Fatalf("the steps are %v: the test does not see those of store.Restore", all)
 			}
 			for i, step := range all {
@@ -466,6 +530,11 @@ func TestAStartCutAtEachStep(t *testing.T) {
 					if got[0].Err != nil {
 						t.Fatal(got[0].Err)
 					}
+					// A raise changes nothing but the numbers, and is not told twice.
+					raisedOnly := whole[0].Source == Live && step == "keep what is set aside"
+					if !raisedOnly && (got[0].Reason != whole[0].Reason || got[0].Source != whole[0].Source || got[0].SetAside != whole[0].SetAside) {
+						t.Errorf("the start after it tells %+v, and one that was not cut %+v", got[0], whole[0])
+					}
 					c := readStore(t, filepath.Join(dir, node))
 					if c.value != older.value || c.event <= older.event {
 						t.Errorf("the store is %+v, want that of the snapshot %+v with a higher number", c, older)
@@ -477,7 +546,7 @@ func TestAStartCutAtEachStep(t *testing.T) {
 						t.Errorf("the event number is %d, below the %d of the store it replaced", c.event, newer.event)
 					}
 					aside := filepath.Join(dir, SetAside, node, node)
-					if name == "at rest" || name == "no live store" {
+					if strings.HasPrefix(name, "at rest") || name == "no live store" {
 						if isThere(t, filepath.Join(dir, SetAside)) {
 							t.Error("something is set aside that was never replaced")
 						}
@@ -605,5 +674,55 @@ func TestReasonsHaveNames(t *testing.T) {
 	}
 	if slices.Contains(names, "") {
 		t.Errorf("names: %q", names)
+	}
+}
+
+// What a start did is told by the next one as long as no store was told to have opened: the
+// host of the first may never have heard. The damaged file of a sealed store stays until
+// then, and for the process that tells of it.
+func TestAReplacementIsToldUntilTheStoreOpened(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	live, set := filepath.Join(dir, node), Set{Stores: one.Stores, Files: []File{{Name: settings}}}
+	writeStore(t, live, older)
+	sealed(t, live)
+	write(t, filepath.Join(dir, settings), "{}")
+	d, _ := mustBegin(t, dir, set)
+	take(t, d, node, settings)
+	tear(t, live)
+	damaged := read(t, live)
+	if err := os.Remove(filepath.Join(dir, settings)); err != nil {
+		t.Fatal(err)
+	}
+	endProcess(t, dir)
+	if _, _, err := begin(t.Context(), dir, set, func(s string) bool { return s == "keep what is set aside" }); !errors.Is(err, errInterrupted) {
+		t.Fatalf("Begin = %v, want it cut", err)
+	}
+	aside := filepath.Join(dir, SetAside, node, node)
+	var event uint64
+	for i := range 3 {
+		var got []Decision
+		d, got = mustBegin(t, dir, set)
+		if it := got[0]; it.Reason != RestoredOverDamaged || it.Source != Snapshot || !it.SetAside || !it.AsideInClear || len(it.Dropped) != 0 {
+			t.Errorf("start %d: %+v, want the restore told", i, it)
+		}
+		if it := got[1]; it.Reason != RestoredInPlace || it.Source != Snapshot || it.SetAside {
+			t.Errorf("start %d: %+v, want the restore told", i, it)
+		}
+		if !isThere(t, aside) || read(t, aside) != damaged {
+			t.Fatal("the damaged file is gone")
+		}
+		if n := readStore(t, live).event; i > 0 && n != event {
+			t.Errorf("start %d: the event number went from %d to %d", i, event, n)
+		} else {
+			event = n
+		}
+	}
+	opened(t, d, node)
+	if _, got := beginBeside(t, dir, set); got[0].Reason != Running || got[1].Reason != Running || !isThere(t, aside) {
+		t.Errorf("once the store opened: %+v, want it running and the file aside", got)
+	}
+	if _, got := mustBegin(t, dir, set); got[0].Reason != Running || len(got[0].Dropped) != 1 || isThere(t, aside) {
+		t.Errorf("the next process: %+v, want the file dropped", got[0])
 	}
 }

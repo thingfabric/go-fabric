@@ -70,6 +70,24 @@ func TestCaptureRedactsAtTheSource(t *testing.T) {
 	}
 }
 
+// TestRecorderUncancelableIsNoStep: the report that a cancel comes too late
+// neither ends the running step nor enters the diagnostic report as one.
+func TestRecorderUncancelableIsNoStep(t *testing.T) {
+	t.Parallel()
+	c, _ := traced()
+	c.captures = &diagrecord.Hub{}
+	rec := c.newPairRecorder("pair")
+	for _, phase := range []PairingPhase{PairingStarted, PairingUncancelable, PairingSucceeded} {
+		rec.progress(PairingStep{Number: 20, Sub: 1, Name: commissioner.StepComplete, Phase: phase})
+		if want := diagreport.StepRunning; phase == PairingUncancelable && rec.r.Steps[0].Result != want {
+			t.Errorf("the step is %q after the report, want %q", rec.r.Steps[0].Result, want)
+		}
+	}
+	if s := rec.r.Steps; len(s) != 1 || s[0].Result != diagreport.StepSucceeded {
+		t.Fatalf("steps %+v, want the one that succeeded", s)
+	}
+}
+
 // TestRecorderMessages: the recorder keeps a candidate's messages and
 // the sessions they travelled on; while the operational reconnect runs,
 // the messages to and from the addresses the peer set dials for the

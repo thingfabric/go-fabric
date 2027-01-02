@@ -119,6 +119,16 @@ func (r *recordRig) full(t *testing.T) (uint16, *caseEstablishment) {
 // opcode and, for a Sigma2_Resume, the installed session's id.
 func (r *recordRig) resume(t *testing.T, rec store.ResumptionRecord) (op uint8, id uint16, est *caseEstablishment) {
 	t.Helper()
+	op, id, est, err := r.tryResume(t, rec)
+	if err != nil {
+		t.Fatalf("ProcessSigma1 (resume): %v", err)
+	}
+	return op, id, est
+}
+
+// tryResume is resume with the responder's error.
+func (r *recordRig) tryResume(t *testing.T, rec store.ResumptionRecord) (op uint8, id uint16, est *caseEstablishment, err error) {
+	t.Helper()
 	a, est := r.adapter(t)
 	initiator, err := sigma.NewPeerInitiator(sigma.InitiatorConfig{
 		Identity: r.fx.peer, Verifier: r.fx.verifier, SessionID: 0x1002,
@@ -138,12 +148,12 @@ func (r *recordRig) resume(t *testing.T, rec store.ResumptionRecord) (op uint8, 
 	reply, err := a.ProcessSigma1(sigma1)
 	op = uint8(reply.Opcode)
 	if err != nil {
-		t.Fatalf("ProcessSigma1 (resume): %v", err)
+		return op, 0, est, err
 	}
 	if mrp.SCOpcode(op) != mrp.SCOpcodeSigma2Resume {
-		return op, 0, est
+		return op, 0, est, nil
 	}
-	return op, uint16(bridgeseam.AdapterOf(a).StakedSessionID()), est
+	return op, uint16(bridgeseam.AdapterOf(a).StakedSessionID()), est, nil
 }
 
 // record is the peer's stored resumption record; ok false without one.
@@ -312,7 +322,8 @@ func TestCASEPendingUnitReplacedUnderItsIDReleasesItsClaim(t *testing.T) {
 	r := newRecordRig(t)
 	_, est := r.adapter(t)
 	presented := bytes.Repeat([]byte{0x5a}, 16)
-	if !r.fx.ids.claims.claim(presented) {
+	claim := r.fx.ids.claims.claim(presented)
+	if claim == nil {
 		t.Fatal("the presented id is claimed already")
 	}
 	secret := bytes.Repeat([]byte{0x33}, 32)
@@ -320,11 +331,11 @@ func TestCASEPendingUnitReplacedUnderItsIDReleasesItsClaim(t *testing.T) {
 		entry:     &operational.Entry{},
 		rec:       store.ResumptionRecord{FabricIndex: 1, PeerNodeID: r.fx.peer.NodeID, ResumptionID: bytes.Repeat([]byte{0x11}, 16), SharedSecret: secret},
 		hasRec:    true,
-		presented: presented,
+		presented: claim,
 	}
 	est.put(older)
 	est.put(&pendingCASE{entry: &operational.Entry{}})
-	if !r.fx.ids.claims.claim(presented) {
+	if r.fx.ids.claims.claim(presented) == nil {
 		t.Fatal("the replaced unit's presented id is still claimed")
 	}
 	if !bytes.Equal(secret, make([]byte, 32)) {

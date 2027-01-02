@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
@@ -122,7 +123,9 @@ type ClientManagement struct {
 	// into this server.
 	mu  sync.Mutex
 	rec endpointRecord
-	ids idAllocator
+	// behind: a save failed, so what the store holds is not known to be rec (catchUp).
+	behind bool
+	ids    idAllocator
 	// pub serialises publish: its snapshot under mu and its store are one
 	// step, so a later list is never overwritten by an earlier one (the
 	// form of camera.Provider.change). Lock order: pub before mu. The store
@@ -227,12 +230,31 @@ func (m *ClientManagement) index(fabric datatype.FabricIndex, endpointID uint16)
 // holds mu.
 func (m *ClientManagement) commitLocked(ctx context.Context, prev endpointRecord) error {
 	m.rec.Next = m.ids.next
-	if err := save(ctx, m.store, m.key, m.rec); err != nil {
+	if err := observe.Caught(func() error { return save(ctx, m.store, m.key, m.rec) }); err != nil {
 		m.rec = prev
 		m.ids.next = prev.Next
+		m.behind = true
 		return spec.Errorf(contract.StatusFailure, "TlsClientManagement: %w", err)
 	}
+	m.behind = false
 	return nil
+}
+
+// catchUp saves the table again after a save failed: the store may have taken what the
+// command was refused for, and a restart would bring it back. A save that fails once more
+// is logged, and the next command tries again.
+func (m *ClientManagement) catchUp(ctx context.Context) {
+	m.locked(func() {
+		if !m.behind {
+			return
+		}
+		err := observe.Caught(func() error { return save(context.WithoutCancel(ctx), m.store, m.key, m.rec) })
+		if err == nil {
+			m.behind = false
+			return
+		}
+		logNotSaved(ctx, m.cfg.Logger, m.key, err)
+	})
 }
 
 // publish stores the list under ctx, the change's.
@@ -535,7 +557,11 @@ func (m *ClientManagement) MatterDropFabric(ctx context.Context, fabricIndex dat
 		// next reconcile drops it again.
 		err = m.commitLocked(ctx, prev)
 	})
-	if !changed || err != nil {
+	if !changed {
+		m.catchUp(ctx) // what the store may hold of a refused command is the fabric's too
+		return nil
+	}
+	if err != nil {
 		return err
 	}
 	m.publish(ctx)
@@ -628,6 +654,11 @@ func (m *ClientManagement) MatterWrite(ctx context.Context, attrID datatype.Attr
 // MatterInvoke dispatches an accepted command; a host's handler runs in
 // its place ([specserver.SelfHeld.Handle]).
 func (m *ClientManagement) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
+	var behind bool
+	m.locked(func() { behind = m.behind })
+	if behind {
+		defer m.catchUp(ctx) // unless the command's own save brings the store up to date
+	}
 	return specserver.InvokeHeld(ctx, &m.SelfHeld, cmdID, fields)
 }
 

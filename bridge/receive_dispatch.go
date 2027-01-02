@@ -359,12 +359,12 @@ func (b *Bridge) logReadAttributeReport(i int, r im.AttributeReport) {
 // answer ends with ctx, after the handler handed its session's turn on.
 func (b *Bridge) replyChunkLeg(ctx context.Context, op string, rx inbound, opcode uint8) chunkLeg {
 	return chunkLeg{
-		op: op, src: rx.src,
+		op: op, src: rx.src, sent: rx.noteReplied,
 		exchange: rx.exchange(), opcode: opcode,
 		send: func(_ int, body []byte) (datatype.MessageCounter, error) {
 			chunkHdr := *rx.hdr
 			b.refreshAckCounter(&chunkHdr, rx.exchange())
-			if err := b.sendReplyReliable(inbound{src: rx.src, hdr: &chunkHdr, proto: rx.proto}, opcode, body); err != nil {
+			if err := b.sendReplyReliable(rx.withHeader(&chunkHdr), opcode, body); err != nil {
 				debugReplyError(b.logger, "send_"+op+"_chunk", rx.src, err)
 				return 0, err
 			}
@@ -701,7 +701,7 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, rx inbound, dispatch
 	// a RevokeCommissioning over PASE closes — runs when this returns,
 	// whichever way: the reply sent, suppressed, or failed.
 	after := &im.AfterResponse{}
-	defer after.Run()
+	defer b.runAfterResponse(after)
 	invokeCtx = im.WithAfterResponse(invokeCtx, after)
 	if req.DelayReportData != nil {
 		b.deferReportsFor(invokeCtx, dispatcher, req)

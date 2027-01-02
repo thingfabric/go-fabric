@@ -18,6 +18,7 @@ package observe
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"runtime/debug"
@@ -236,18 +237,26 @@ type Panic struct {
 // Catch runs fn and returns what it panicked with, nil when it returned. What
 // [Panic.Raise] raised is the panic it was.
 func Catch(fn func()) (p *Panic) {
-	defer func() {
-		switch v := recover().(type) {
-		case nil:
-		case *Panic:
-			p = v
-		default:
-			p = &Panic{value: v, stack: debug.Stack()}
-		}
-	}()
+	defer func() { p = PanicOf(recover()) }()
 	fn()
 	return nil
 }
+
+// PanicOf is the panic recovered is the value of, nil for nil: for a deferred function
+// that recovers itself, called there, so that the stack is the panic's.
+func PanicOf(recovered any) *Panic {
+	switch v := recovered.(type) {
+	case nil:
+		return nil
+	case *Panic:
+		return v
+	default:
+		return &Panic{value: v, stack: debug.Stack()}
+	}
+}
+
+// Err is p as an error that carries it ([Raise]).
+func (p *Panic) Err() error { return panicError{p} }
 
 // Raise panics with p on another goroutine than the one that caught it; for nil it
 // does nothing.
@@ -256,6 +265,44 @@ func (p *Panic) Raise() {
 		panic(p)
 	}
 }
+
+// Caught runs fn and returns its error, a panic as an error that carries it: for a
+// caller that first undoes what it did for the call, as after any error, and then lets
+// the panic go on ([Raise]).
+func Caught(fn func() error) (err error) {
+	if p := Catch(func() { err = fn() }); p != nil {
+		return p.Err()
+	}
+	return err
+}
+
+// Raise panics with the panic err carries ([Caught]); without one it does nothing.
+func Raise(err error) { PanicIn(err).Raise() }
+
+// PanicIn is the panic err carries ([Caught]), nil without one.
+func PanicIn(err error) *Panic {
+	if p, ok := errors.AsType[panicError](err); ok {
+		return p.Panic
+	}
+	return nil
+}
+
+// LogPanic logs the panic err carries as [Panic.Log] does, for a caller whose outcome
+// stands whatever the host's code did; without one it does nothing. A nil logger is
+// [slog.Default].
+func LogPanic(logger *slog.Logger, msg, event string, err error) {
+	if p := PanicIn(err); p != nil {
+		p.Log(orDefault(logger), msg, event)
+	}
+}
+
+// Panicked reports whether err carries a panic.
+func Panicked(err error) bool { return PanicIn(err) != nil }
+
+// panicError is a panic on its way through code that answers errors.
+type panicError struct{ *Panic }
+
+func (e panicError) Error() string { return "observe: the host's code panicked: " + e.String() }
 
 // String is the panic's value, for a reader that recovered it itself.
 func (p *Panic) String() string { return fmt.Sprint(p.value) }

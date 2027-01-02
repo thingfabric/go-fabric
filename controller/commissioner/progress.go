@@ -20,7 +20,8 @@ import (
 type StepPhase uint8
 
 // The phases of a step. A step is reported Started, then exactly one of
-// Succeeded, Failed or Skipped — matter.js's CommissioningStepResultCode
+// Succeeded, Failed or Skipped; the step [StepComplete] has
+// [StepUncancelable] in between. The ends are matter.js's CommissioningStepResultCode
 // Success / Failure / Skipped (packages/protocol/src/peer/
 // ControllerCommissioningFlow.ts:179-184 at 2fc8945be); its Stop, which
 // ends the flow early (:425-427), is reported Succeeded.
@@ -29,9 +30,30 @@ const (
 	StepSucceeded
 	StepFailed
 	StepSkipped
+	// StepUncancelable is the report of [StepComplete] that a cancel comes too
+	// late from here on: the last thing before CommissioningComplete goes out,
+	// once per commissioning, however often the command is retransmitted, and
+	// this module's own. Whether the caller's ctx, or its
+	// deadline, ended the commissioning is decided once, right before the
+	// report. Either ctx had ended: the step fails with the cancel, this
+	// report does not come and the command is not sent. Or the report comes
+	// and the command follows, and a ctx that ends from then on, while the
+	// report is on its way too, changes nothing. So a host that has canceled
+	// learns from this report, and not from the order of its own calls, that
+	// the cancel was too late. Beside the flow a session lost at that very
+	// moment keeps the command from going out; the step fails then.
+	//
+	// It does not say that the device keeps the fabric: the step's end does,
+	// or an [UnconfirmedError]. The command waits for the hook to
+	// return while the device's fail-safe runs, and no cancel ends that wait,
+	// nor does the controller's close:
+	// a hook that takes longer than what is left of the fail-safe costs the
+	// commissioning.
+	StepUncancelable
 )
 
-// String is the phase's name: started, succeeded, failed, skipped.
+// String is the phase's name: started, succeeded, failed, skipped,
+// uncancelable.
 func (p StepPhase) String() string {
 	switch p {
 	case StepStarted:
@@ -42,6 +64,8 @@ func (p StepPhase) String() string {
 		return "failed"
 	case StepSkipped:
 		return "skipped"
+	case StepUncancelable:
+		return "uncancelable"
 	}
 	return "unknown"
 }
@@ -84,8 +108,8 @@ type Step struct {
 	Phase  StepPhase
 	Err    error
 	// Data is what the step's responses said ([StepData]), on the
-	// report that ends a step of the flow; nil on a Started report and
-	// for a step that gathered none.
+	// report that ends a step of the flow; nil on a Started and an
+	// Uncancelable report and for a step that gathered none.
 	Data *StepData
 }
 
@@ -96,6 +120,10 @@ const (
 	StepPASE      = "PASE"
 	StepSubscribe = "Subscribe"
 )
+
+// StepComplete is the name of the flow's step that sends CommissioningComplete,
+// matter.js's (see [Step]): the one that reports [StepUncancelable].
+const StepComplete = "GeneralCommissioning.Complete"
 
 // StepID is what identifies a step: the Number, Sub and Name of its reports,
 // and the name of its span in a trace.
@@ -113,6 +141,11 @@ var (
 	PASEStep      = StepID{2, 2, StepPASE}
 	SubscribeStep = StepID{21, 1, StepSubscribe}
 )
+
+// CompleteStep is the step [StepComplete]. The flow reports it, and who sends
+// CommissioningComplete without the flow (client.Registry.CompleteCommissioning,
+// client.Registry.ResumeCommissioning).
+var CompleteStep = StepID{20, 1, StepComplete}
 
 // Report reports the step through progress; a nil progress reports nothing.
 // progress gets ctx, the context of the caller's operation, without its

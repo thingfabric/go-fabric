@@ -8,11 +8,9 @@ import (
 	"errors"
 	"io"
 	"io/fs"
-	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
-	"slices"
 
 	"thingfabric.dev/go-fabric/internal/atomicfile"
 )
@@ -122,9 +120,6 @@ func exists(path string) (bool, error) {
 	}
 	return err == nil, err
 }
-
-// sortedNames are the keys of set in order.
-func sortedNames(set map[string]bool) []string { return slices.Sorted(maps.Keys(set)) }
 
 // ownersAlone takes the access of everybody but the owner from the file or folder at path,
 // which need not be there. What a symbolic link puts outside of dir is not the package's

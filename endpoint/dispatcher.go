@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/aclrule"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/internal/readpass"
 	"thingfabric.dev/go-fabric/internal/tracing"
@@ -96,6 +97,9 @@ type TopologyDispatcher struct {
 	// tracer is the tracing port of the cluster spans
 	// ([TopologyDispatcher.SetTracer]); nil for none.
 	tracer atomic.Pointer[tracing.Port]
+	// panicked is told of each panic recovered ([TopologyDispatcher.OnPanicRecovered]);
+	// nil for none.
+	panicked atomic.Pointer[func()]
 	// timedWrite reports an attribute with the timed access quality; nil
 	// is [schema.VersionProfile.IsTimedWrite]. A test sets it: no attribute of the
 	// snapshot at the pin carries the quality. A pointer keeps the
@@ -858,7 +862,13 @@ func (w *attributeWrite) accessGate(ctx context.Context, srv contract.ClusterSer
 // stages the value written there (an ADD's merged list, the accessing
 // fabric stamped), holds it against the cluster's definition, commits it
 // through the server and advances the endpoint's DataVersion on a change.
-func (w *attributeWrite) apply(ctx context.Context, ep *Endpoint, srv contract.ClusterServer, aPath im.ConcreteAttributePath, scope *im.FabricScope) im.WriteResult {
+func (w *attributeWrite) apply(ctx context.Context, ep *Endpoint, srv contract.ClusterServer, aPath im.ConcreteAttributePath, scope *im.FabricScope) (res im.WriteResult) {
+	// The value already there, the store and the server are the host's.
+	defer func() {
+		if p := observe.PanicOf(recover()); p != nil {
+			res = w.d.panickedWrite(ctx, ep, aPath, p)
+		}
+	}()
 	attrID := aPath.Attribute
 	// A value its attribute's type cannot decode reaches no
 	// server. Behind im's gate this place is not reached; a caller without
@@ -911,11 +921,11 @@ func (w *attributeWrite) apply(ctx context.Context, ep *Endpoint, srv contract.C
 	if !ok {
 		return refusedWrite(ctx, aPath, contract.StatusBusy, pairsignal.OriginServer)
 	}
-	res := func() im.WriteResult {
+	res = func() im.WriteResult {
+		defer w.d.settleChanges(ctx, ep, srv) // also what a server told that then panicked
 		defer end()
 		return w.d.writeStored(writeCtx, ep, srv, aPath, v)
 	}()
-	w.d.settleChanges(ctx, ep, srv)
 	// A successful write that changed the cluster advances the
 	// endpoint-hosted DataVersion once, so DataVersionFilters
 	// miss and subscribers see the change; one that changed
@@ -1341,7 +1351,15 @@ func (d *TopologyDispatcher) attributesFor(srv contract.ClusterServer, path im.C
 // Mirrors matter.js, whose attribute value carries the cluster's version
 // (packages/protocol/src/action/server/AttributeReadResponse.ts:302-308,
 // :508-515 at 2fc8945be).
-func (d *TopologyDispatcher) readOne(ctx context.Context, ep *Endpoint, srv contract.ClusterServer, path im.ConcreteAttributePath) im.ReadResult {
+//
+// A server that panics fails the one read: FAILURE, as for a value it does not have.
+func (d *TopologyDispatcher) readOne(ctx context.Context, ep *Endpoint, srv contract.ClusterServer, path im.ConcreteAttributePath) (res im.ReadResult) {
+	defer func() {
+		if p := observe.PanicOf(recover()); p != nil {
+			d.notePanic(ep, "read", "attribute", uint32(path.Cluster), uint32(path.Attribute), p)
+			res = im.ReadResult{Path: path, Status: contract.StatusFailure}
+		}
+	}()
 	if !isGlobalAttribute(path.Attribute) && !slices.Contains(d.describe(srv).Attributes, path.Attribute) {
 		return im.ReadResult{Path: path, Status: contract.StatusUnsupportedAttribute}
 	}
@@ -1551,6 +1569,7 @@ func (d *TopologyDispatcher) writeStored(ctx context.Context, ep *Endpoint, srv 
 	}
 	done, err := p.PersistWrite(ctx, ep, srv, path.Attribute, value)
 	if err != nil {
+		observe.Raise(err)
 		return refusedWrite(ctx, path, contract.StatusFailure, pairsignal.OriginServer)
 	}
 	return persistedWrite(ctx, tr, srv, path, value, done)
@@ -1570,8 +1589,16 @@ func persistedWrite(ctx context.Context, tr tracing.Port, srv contract.ClusterSe
 	return res
 }
 
-// invokeBounded is [invokeHeld] within the bounds of a peer's call ([beginCall]).
-func (d *TopologyDispatcher) invokeBounded(ctx context.Context, ep *Endpoint, srv contract.ClusterServer, at im.ConcreteCommandPath, fields any) (any, error) {
+// invokeBounded is [invokeHeld] within the bounds of a peer's call ([beginCall]). A
+// server that panics answers the command with an error of no status, FAILURE.
+func (d *TopologyDispatcher) invokeBounded(ctx context.Context, ep *Endpoint, srv contract.ClusterServer, at im.ConcreteCommandPath, fields any) (resp any, err error) {
+	defer func() {
+		if p := observe.PanicOf(recover()); p != nil {
+			d.notePanic(ep, "invoke", "command", uint32(at.Cluster), uint32(at.Command), p)
+			resp, err = nil, p.Err()
+			markHandlerError(ctx, at.Endpoint, at.Cluster, uint32(at.Command), err)
+		}
+	}()
 	callCtx, end, ok := beginCall(ctx, ep, at.Cluster, "command", uint32(at.Command))
 	if !ok {
 		pairsignal.MarkOrigin(ctx, uint16(at.Endpoint), uint32(at.Cluster), uint32(at.Command), pairsignal.OriginServer)
@@ -1601,9 +1628,11 @@ func invokeHeld(ctx context.Context, defs *spec.Definitions, tr tracing.Port, sr
 		pairsignal.MarkOrigin(ctx, uint16(at.Endpoint), uint32(at.Cluster), uint32(cmdID), pairsignal.OriginValidation)
 		return nil, err
 	}
-	done := pairsignal.BeginHandler(ctx, uint16(at.Endpoint), uint32(at.Cluster), uint32(cmdID))
-	resp, err := matterInvokeTraced(ctx, tr, srv, at.Endpoint, at.Cluster, cmdID, fields)
-	done()
+	resp, err := func() (any, error) {
+		defer pairsignal.BeginHandler(ctx, uint16(at.Endpoint), uint32(at.Cluster), uint32(cmdID))()
+		return matterInvokeTraced(ctx, tr, srv, at.Endpoint, at.Cluster, cmdID, fields)
+	}()
+	observe.Raise(err) // as in writeOne
 	if err != nil {
 		markHandlerError(ctx, at.Endpoint, at.Cluster, uint32(cmdID), err)
 		return resp, err
@@ -1706,9 +1735,11 @@ func writeOne(ctx context.Context, tr tracing.Port, srv contract.ClusterServer, 
 		v = nil
 	}
 	ctx = contract.WithOrigin(ctx, contract.OriginControllerWrite)
-	done := pairsignal.BeginHandler(ctx, uint16(path.Endpoint), uint32(path.Cluster), uint32(path.Attribute))
-	changed, err := matterWriteTraced(ctx, tr, srv, path.Endpoint, path.Cluster, path.Attribute, v)
-	done()
+	changed, err := func() ([]datatype.AttributeID, error) {
+		defer pairsignal.BeginHandler(ctx, uint16(path.Endpoint), uint32(path.Cluster), uint32(path.Attribute))()
+		return matterWriteTraced(ctx, tr, srv, path.Endpoint, path.Cluster, path.Attribute, v)
+	}()
+	observe.Raise(err) // a server that undid its state for a panic may answer it as an error
 	if err != nil {
 		markHandlerError(ctx, path.Endpoint, path.Cluster, uint32(path.Attribute), err)
 		status, cs, hasCS := classifyError(err)

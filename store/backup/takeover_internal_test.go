@@ -64,10 +64,12 @@ func TestAStoreNamedAfterTheMarkerIsTakenOver(t *testing.T) {
 		t.Parallel()
 		dir := lay(t)
 		three := Set{Stores: append([]Store{{Name: "third.db"}}, both.Stores...)}
-		if _, got := mustBegin(t, dir, three); got[0].Reason != New {
+		d, got := mustBegin(t, dir, three)
+		if got[0].Reason != New {
 			t.Errorf("%v, want new", got[0].Reason)
 		}
 		writeStore(t, filepath.Join(dir, "third.db"), newer)
+		opened(t, d, "third.db")
 		if _, got := mustBegin(t, dir, three); got[0].Reason != Running {
 			t.Errorf("%v, want running", got[0].Reason)
 		}
