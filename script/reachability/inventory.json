@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 14534,
+  "entry_points": 14554,
   "initializers": 472,
   "entry_packages": [
     ".",
@@ -381,9 +381,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 31870,
-    "reachable": 23854,
-    "whitelisted": 8001,
+    "total_exported": 31894,
+    "reachable": 23858,
+    "whitelisted": 8021,
     "unreachable": 15
   },
   "by_package": [
@@ -52543,7 +52543,14 @@
       "identifier": "TestABegunResetLeavesNoCopies",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/numbers_internal_test.go",
-      "line": 199
+      "line": 203
+    },
+    {
+      "package": "store/backup",
+      "identifier": "TestABrokenCheckIsNoDamage",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/process_internal_test.go",
+      "line": 227
     },
     {
       "package": "store/backup",
@@ -52571,7 +52578,14 @@
       "identifier": "TestACopyThatIsNotWholeIsMissed",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/missed_internal_test.go",
-      "line": 436
+      "line": 446
+    },
+    {
+      "package": "store/backup",
+      "identifier": "TestADamagedFileOfASealedStoreStaysAside",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/process_internal_test.go",
+      "line": 83
     },
     {
       "package": "store/backup",
@@ -52582,17 +52596,45 @@
     },
     {
       "package": "store/backup",
+      "identifier": "TestADirectoryReplacedUnderTheProcess",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/process_internal_test.go",
+      "line": 194
+    },
+    {
+      "package": "store/backup",
+      "identifier": "TestAFailedTakeKeepsNoCopyInClear",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/lastcopy_internal_test.go",
+      "line": 200
+    },
+    {
+      "package": "store/backup",
+      "identifier": "TestAFailedTakeKeepsWhatItDidNotCopy",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/lastcopy_internal_test.go",
+      "line": 22
+    },
+    {
+      "package": "store/backup",
       "identifier": "TestAFileNamedAtTakeIsRestored",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/missed_internal_test.go",
-      "line": 279
+      "line": 294
+    },
+    {
+      "package": "store/backup",
+      "identifier": "TestAForgetCutShort",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/process_internal_test.go",
+      "line": 264
     },
     {
       "package": "store/backup",
       "identifier": "TestAKilledStoreIsWholeInACopy",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/take_internal_test.go",
-      "line": 312
+      "line": 319
     },
     {
       "package": "store/backup",
@@ -52606,28 +52648,49 @@
       "identifier": "TestAPlainFileBesideAnUnreadableManifest",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/numbers_internal_test.go",
-      "line": 275
+      "line": 279
     },
     {
       "package": "store/backup",
       "identifier": "TestARefusedStoreIsCheckedAgain",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/numbers_internal_test.go",
-      "line": 172
+      "line": 176
+    },
+    {
+      "package": "store/backup",
+      "identifier": "TestAReplacementIsToldUntilTheStoreOpened",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/begin_internal_test.go",
+      "line": 683
     },
     {
       "package": "store/backup",
       "identifier": "TestARestoreKeepsTheCopyOfAnUnfinishedMigration",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/takeover_internal_test.go",
-      "line": 114
+      "line": 116
     },
     {
       "package": "store/backup",
       "identifier": "TestARestoreOnAFullDisk",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/numbers_internal_test.go",
-      "line": 338
+      "line": 342
+    },
+    {
+      "package": "store/backup",
+      "identifier": "TestASnapshotterThatPanics",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/process_internal_test.go",
+      "line": 293
+    },
+    {
+      "package": "store/backup",
+      "identifier": "TestAStartBesideABackup",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/process_internal_test.go",
+      "line": 121
     },
     {
       "package": "store/backup",
@@ -52635,6 +52698,20 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/begin_internal_test.go",
       "line": 441
+    },
+    {
+      "package": "store/backup",
+      "identifier": "TestAStartEndsWhatAFailedTakeKeeps",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/lastcopy_internal_test.go",
+      "line": 226
+    },
+    {
+      "package": "store/backup",
+      "identifier": "TestAStartOfAnotherProcessBesideATake",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/lastcopy_internal_test.go",
+      "line": 171
     },
     {
       "package": "store/backup",
@@ -52648,7 +52725,7 @@
       "identifier": "TestAStoreBehindALink",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/numbers_internal_test.go",
-      "line": 312
+      "line": 316
     },
     {
       "package": "store/backup",
@@ -52666,31 +52743,45 @@
     },
     {
       "package": "store/backup",
+      "identifier": "TestAStoreSealedWhileTakingIsMissed",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/process_internal_test.go",
+      "line": 39
+    },
+    {
+      "package": "store/backup",
+      "identifier": "TestAStoreWithTheFileNumberOfAnother",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/announce_internal_test.go",
+      "line": 296
+    },
+    {
+      "package": "store/backup",
       "identifier": "TestATakeCutAtEachStep",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/missed_internal_test.go",
-      "line": 304
+      "line": 319
     },
     {
       "package": "store/backup",
       "identifier": "TestATakeThatFailsChangesNothing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/take_internal_test.go",
-      "line": 70
+      "line": 71
     },
     {
       "package": "store/backup",
       "identifier": "TestAnAnnouncementCut",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/announce_internal_test.go",
-      "line": 171
+      "line": 190
     },
     {
       "package": "store/backup",
       "identifier": "TestAnAnnouncementMakesUpForTheMarker",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/announce_internal_test.go",
-      "line": 207
+      "line": 226
     },
     {
       "package": "store/backup",
@@ -52698,6 +52789,27 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/numbers_internal_test.go",
       "line": 72
+    },
+    {
+      "package": "store/backup",
+      "identifier": "TestAnEmptyLogBesideAFormerSnapshot",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/process_internal_test.go",
+      "line": 251
+    },
+    {
+      "package": "store/backup",
+      "identifier": "TestAnOldCopyWhereNoStoreLayIsRaised",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/oldcopy_internal_test.go",
+      "line": 42
+    },
+    {
+      "package": "store/backup",
+      "identifier": "TestAnOldFileLaidInBetweenTwoStarts",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/oldcopy_internal_test.go",
+      "line": 156
     },
     {
       "package": "store/backup",
@@ -52711,14 +52823,28 @@
       "identifier": "TestAnOrdinaryStartWritesNothing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/begin_internal_test.go",
-      "line": 614
+      "line": 637
+    },
+    {
+      "package": "store/backup",
+      "identifier": "TestAnUnreadableManifestIsNotGivenUp",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/process_internal_test.go",
+      "line": 61
+    },
+    {
+      "package": "store/backup",
+      "identifier": "TestAnUnreadableOlderCopyGoesAlong",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/lastcopy_internal_test.go",
+      "line": 96
     },
     {
       "package": "store/backup",
       "identifier": "TestAnnouncementsWhileTaking",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/announce_internal_test.go",
-      "line": 228
+      "line": 247
     },
     {
       "package": "store/backup",
@@ -52732,14 +52858,14 @@
       "identifier": "TestBeginEndsWithItsContext",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/begin_internal_test.go",
-      "line": 628
+      "line": 651
     },
     {
       "package": "store/backup",
       "identifier": "TestBeginOnAFullDisk",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/take_internal_test.go",
-      "line": 363
+      "line": 370
     },
     {
       "package": "store/backup",
@@ -52753,63 +52879,70 @@
       "identifier": "TestBeginRefusesAnOpenStore",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/begin_internal_test.go",
-      "line": 575
+      "line": 598
     },
     {
       "package": "store/backup",
       "identifier": "TestBeginRefusesNames",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/begin_internal_test.go",
-      "line": 589
+      "line": 612
     },
     {
       "package": "store/backup",
       "identifier": "TestExcludes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/take_internal_test.go",
-      "line": 233
+      "line": 240
     },
     {
       "package": "store/backup",
       "identifier": "TestForgetDoesNotWaitForATake",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/numbers_internal_test.go",
-      "line": 241
+      "line": 245
     },
     {
       "package": "store/backup",
       "identifier": "TestForgetLeavesNoCopy",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/take_internal_test.go",
-      "line": 189
+      "line": 196
+    },
+    {
+      "package": "store/backup",
+      "identifier": "TestNoCopyInClearIsCarriedOver",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/process_internal_test.go",
+      "line": 19
     },
     {
       "package": "store/backup",
       "identifier": "TestNoCopyInClearOutlivesTheSealing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/takeover_internal_test.go",
-      "line": 263
+      "line": 265
     },
     {
       "package": "store/backup",
       "identifier": "TestNoOlderCopyInClearStaysOfASealedStore",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/missed_internal_test.go",
-      "line": 248
+      "line": 263
     },
     {
       "package": "store/backup",
       "identifier": "TestOpenedNeedsAStore",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/announce_internal_test.go",
-      "line": 137
+      "line": 156
     },
     {
       "package": "store/backup",
       "identifier": "TestOpenedRemovesWhatTheStartFound",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/take_internal_test.go",
-      "line": 154
+      "line": 161
     },
     {
       "package": "store/backup",
@@ -52823,28 +52956,28 @@
       "identifier": "TestReasonsHaveNames",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/begin_internal_test.go",
-      "line": 643
+      "line": 666
     },
     {
       "package": "store/backup",
       "identifier": "TestTakeNeedsTheMarker",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/take_internal_test.go",
-      "line": 140
+      "line": 147
     },
     {
       "package": "store/backup",
       "identifier": "TestTakeWhileServing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/take_internal_test.go",
-      "line": 32
+      "line": 33
     },
     {
       "package": "store/backup",
       "identifier": "TestTheFirstCopyStaysWhileAMigrationIsUnderWay",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/takeover_internal_test.go",
-      "line": 82
+      "line": 84
     },
     {
       "package": "store/backup",
@@ -52858,7 +52991,7 @@
       "identifier": "TestTheLastRestoreIsSetAside",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/begin_internal_test.go",
-      "line": 551
+      "line": 574
     },
     {
       "package": "store/backup",
@@ -52872,42 +53005,49 @@
       "identifier": "TestTheSnapshotOfARefusedStoreStays",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/take_internal_test.go",
-      "line": 397
+      "line": 404
     },
     {
       "package": "store/backup",
       "identifier": "TestTheWritingChild",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/take_internal_test.go",
-      "line": 293
+      "line": 300
     },
     {
       "package": "store/backup",
       "identifier": "TestWhatIsNoDamage",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/missed_internal_test.go",
-      "line": 362
-    },
-    {
-      "package": "store/backup",
-      "identifier": "TestWhatIsNotCarriedOver",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "store/backup/missed_internal_test.go",
-      "line": 229
+      "line": 379
     },
     {
       "package": "store/backup",
       "identifier": "TestWhatIsTakenOverIsItsOwnersAlone",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/takeover_internal_test.go",
-      "line": 151
+      "line": 153
+    },
+    {
+      "package": "store/backup",
+      "identifier": "TestWhatTheFormerSnapshotHadIsTold",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/missed_internal_test.go",
+      "line": 230
+    },
+    {
+      "package": "store/backup",
+      "identifier": "TestWhatTheMarkerListsIsToldWhenLeftOut",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/missed_internal_test.go",
+      "line": 467
     },
     {
       "package": "store/backup",
       "identifier": "TestWhichCopiesOfASealedStoreStay",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/takeover_internal_test.go",
-      "line": 314
+      "line": 316
     },
     {
       "package": "store/memstore",
