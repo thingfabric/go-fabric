@@ -1061,13 +1061,21 @@ name is not looked at.
   the operating system has one (`store.LocksInstances`). Between the calls nothing keeps a second
   process off but the locks of the open stores: what one process knows of the directory the
   other does not, so let one alone call the package.
+  A daemon that is restarted quickly can meet the former process still inside its `Take`:
+  `Begin` is then the `*store.LockError`, and is to be tried again after a moment.
+- **An archive put under a running daemon.** The marker is gone then, and `Take`, `Opened`,
+  `Forget` and `Remove` return `ErrNotBegun` and change nothing: the next start takes the
+  archive's snapshot. Stop the daemon before a restore all the same, for its open stores write on.
 - **A `File.Check`** judges the bytes it is given and calls nothing of the package: `Begin` asks
   it while it holds the directory, and would wait for itself.
 - **A refused store.** What the snapshot holds of it may be its last copy. `Remove` leaves
   that in place, and `Take` carries it over as it is, damaged or not, and names the store in
   its `IncompleteError`: the others are backed up. Where the manifest cannot be read nobody can tell what
   the last copy is, and `Take` fails with `ErrRefused`. Both end when a start takes the store
-  or `Forget` gives it up.
+  or `Forget` gives it up. The same goes without a restart: where a store
+  is damaged while the daemon runs and the manifest of an earlier snapshot cannot be read, each
+  `Take` fails and `Remove` leaves the folder. Call `Forget` for the damaged store, then
+  `Remove`: its copy is given up, and the next `Take` has the others.
 - **A store that is refused though it ran before.** The check of a store that is taken over is
   SQLite's `integrity_check`, which finds damage an open does not. The file is as it was, and
   each start checks it again. The ways out: restore an earlier archive; or put a sound copy in

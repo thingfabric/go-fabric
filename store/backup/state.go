@@ -29,7 +29,7 @@ type state struct {
 	// [Directory.Take].
 	mu     sync.Mutex
 	stores map[string]Store
-	// lay are the files that were there when a start of this process decided, by
+	// lay are the files that may be stores and were there when a start of this process decided, by
 	// name; nil for one that could not be looked at, or that a start could not take over.
 	lay map[string]fs.FileInfo
 	// waiting are the stores [Directory.Opened] has not been told of.
@@ -157,6 +157,16 @@ func (s *state) save(m mark) error {
 	return nil
 }
 
+// begun returns [ErrNotBegun] where there is no marker: the directory was replaced under the
+// process, and what lies there is for the next start to decide on. No method changes it.
+func (s *state) begun() error {
+	_, there, err := s.readMarker()
+	if err == nil && !there {
+		err = ErrNotBegun
+	}
+	return err
+}
+
 // changeMark writes what change makes of the marker. Without one it is [ErrNotBegun].
 func (s *state) changeMark(change func(*mark)) error {
 	m, there, err := s.readMarker()
@@ -207,7 +217,7 @@ func (s *state) renamed(former, now string) {
 // remembers; the start that names it raises its numbers.
 func (s *state) takeOver(ctx context.Context, name string) error {
 	_ = s.markLater()
-	m, marked, err := s.readMarker()
+	m, _, err := s.readMarker()
 	if err != nil {
 		return err
 	}
@@ -234,9 +244,6 @@ func (s *state) takeOver(ctx context.Context, name string) error {
 		if lay != nil && os.SameFile(lay, info) {
 			return nil
 		}
-	}
-	if !marked {
-		return ErrNotBegun
 	}
 	// A name on the marker without a store behind it would answer for whatever file
 	// comes to lie there.

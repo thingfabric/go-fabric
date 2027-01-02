@@ -114,7 +114,7 @@ func (d *Directory) Take(ctx context.Context, stores map[string]Snapshotter, fil
 	}
 	if err == nil {
 		err = d.run(ctx, t)
-	} else if !errors.Is(err, ErrTaking) {
+	} else if !errors.Is(err, ErrTaking) && !errors.Is(err, ErrNotBegun) {
 		d.failed(t)
 	}
 	if err != nil {
@@ -183,6 +183,9 @@ func (d *Directory) beginTake(t *taking) error {
 	if d.taking {
 		return ErrTaking
 	}
+	if err := d.begun(); err != nil {
+		return err
+	}
 	release, err := d.lock()
 	if err != nil {
 		return err
@@ -192,6 +195,9 @@ func (d *Directory) beginTake(t *taking) error {
 		return err
 	}
 	d.taking, d.spoilt, t.refused, t.release = true, nil, maps.Clone(d.refused), release
+	for name := range t.files {
+		delete(d.lay, name) // no store
+	}
 	return nil
 }
 
@@ -206,11 +212,6 @@ func (d *Directory) makeFolder(t *taking) error {
 	}
 	if err := d.markLater(); err != nil {
 		return err
-	}
-	if marked, err := exists(filepath.Join(d.dir, Marker)); err != nil {
-		return err
-	} else if !marked {
-		return ErrNotBegun
 	}
 	return errors.Join(finishSwap(d.dir), dropNew(d.dir), os.Mkdir(t.folder, 0o700))
 }
@@ -454,9 +455,13 @@ func (d *Directory) endTake(ctx context.Context, t *taking, failure error) (err 
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	defer t.release()
-	defer func() { d.judge(t, err != nil) }()
+	defer func() {
+		if !errors.Is(err, ErrNotBegun) {
+			d.judge(t, err != nil)
+		}
+	}()
 	d.taking, err = false, failure
-	if err = errors.Join(d.spoilt, err); err == nil {
+	if err = errors.Join(d.spoilt, d.begun(), err); err == nil {
 		err = d.settle(ctx, t)
 	}
 	if err == nil {

@@ -304,6 +304,8 @@ func TestAStoreWithTheFileNumberOfAnother(t *testing.T) {
 		"of a temporary file":       {Marker + ".tmp-1", Running},
 		"of a lock":                 {"gone.db.lock", Running},
 		"of a former snapshot":      {node + ".snapshot", Running},
+		"of a plain file":           {settings, Running},
+		"of a file Take is given":   {"late.json", Running},
 		"of a store":                {"gone.db", AtRest},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -315,7 +317,13 @@ func TestAStoreWithTheFileNumberOfAnother(t *testing.T) {
 			if err := os.Link(made, filepath.Join(dir, tc.former)); err != nil {
 				t.Fatal(err)
 			}
-			d, _ := mustBegin(t, dir, one)
+			d, _ := mustBegin(t, dir, Set{Stores: one.Stores, Files: []File{{Name: settings}}})
+			if tc.former == "late.json" {
+				take(t, d, node, "late.json")
+				if err := d.Remove(); err != nil {
+					t.Fatal(err)
+				}
+			}
 			opened(t, d, node) // takes the former snapshot away
 			if err := os.Remove(filepath.Join(dir, tc.former)); err != nil && !errors.Is(err, os.ErrNotExist) {
 				t.Fatal(err)

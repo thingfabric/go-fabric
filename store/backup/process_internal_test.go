@@ -306,3 +306,93 @@ func TestASnapshotterThatPanics(t *testing.T) {
 	sameTree(t, "a take that panicked", tree(t, dir), before)
 	take(t, d, node, second, third)
 }
+
+// An archive that is put into the directory while the daemon still runs is the next start's:
+// nothing the running one calls changes it, whenever it comes.
+func TestADirectoryRestoredUnderTheDaemon(t *testing.T) {
+	t.Parallel()
+	takeNow := func(t *testing.T, d *Directory) error {
+		t.Helper()
+		return d.Take(t.Context(), closedOf(d, second), nil)
+	}
+	for name, call := range map[string]func(t *testing.T, d *Directory) error{
+		"Remove": func(_ *testing.T, d *Directory) error { return d.Remove() },
+		"Take":   takeNow,
+		"Remove after a Take": func(t *testing.T, d *Directory) error {
+			t.Helper()
+			return errors.Join(takeNow(t, d), d.Remove())
+		},
+		"Forget": func(_ *testing.T, d *Directory) error { return d.Forget(node) },
+		"Opened": func(t *testing.T, d *Directory) error { t.Helper(); _, err := d.Opened(t.Context(), node); return err },
+		"Opened, a store that lay there": func(t *testing.T, d *Directory) error {
+			t.Helper()
+			_, err := d.Opened(t.Context(), second)
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir, d := threeStores(t)
+			take(t, d, node, second, third)
+			d, _ = mustBegin(t, dir, three) // the hook after that backup did not run
+			for _, n := range []string{node + ".snapshot", filepath.Join(SetAside, node, node), filepath.Join(BeforeMigration, node, migrating)} {
+				if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, n)), 0o700); err != nil {
+					t.Fatal(err)
+				}
+				write(t, filepath.Join(dir, n), "x")
+			}
+			// What an archive brings is the directory without the marker.
+			if err := os.Remove(filepath.Join(dir, Marker)); err != nil {
+				t.Fatal(err)
+			}
+			tear(t, filepath.Join(dir, node))
+			before := tree(t, dir)
+			if err := call(t, d); !errors.Is(err, ErrNotBegun) {
+				t.Errorf("%v, want ErrNotBegun", err)
+			}
+			sameTree(t, name, tree(t, dir), before)
+			if _, got := mustBegin(t, dir, three); got[0].Reason != Restored || got[1].Reason != Restored {
+				t.Errorf("the next start: %+v, want the snapshot restored", got)
+			}
+		})
+	}
+	t.Run("while a Take runs", func(t *testing.T) {
+		t.Parallel()
+		dir, d := threeStores(t)
+		take(t, d, node, second, third)
+		before := tree(t, filepath.Join(dir, Dir))
+		stores := closedOf(d, node, second)
+		stores[third] = func(ctx context.Context, path string) error {
+			return errors.Join(d.Closed(third)(ctx, path), os.Remove(filepath.Join(dir, Marker)))
+		}
+		if err := d.Take(t.Context(), stores, nil); !errors.Is(err, ErrNotBegun) {
+			t.Errorf("Take = %v, want ErrNotBegun", err)
+		}
+		sameTree(t, "the Take", tree(t, filepath.Join(dir, Dir)), before)
+	})
+}
+
+// A manifest that cannot be read and a damaged store make each Take fail. Who gives the copy
+// of that store up with Forget and removes the snapshot has backups of the others again.
+func TestForgetEndsAnUnreadableManifest(t *testing.T) {
+	t.Parallel()
+	dir, d := threeStores(t)
+	take(t, d, node, second, third)
+	tear(t, filepath.Join(dir, node))
+	asFolder(t, filepath.Join(dir, Dir, manifestName))
+	for range 2 {
+		var incomplete *IncompleteError
+		if err := d.Take(t.Context(), closedOf(d, node, second, third), nil); err == nil || errors.As(err, &incomplete) {
+			t.Fatalf("Take = %v, want it to fail", err)
+		}
+		if err := d.Remove(); err != nil || !isThere(t, filepath.Join(dir, Dir, node)) {
+			t.Errorf("Remove = %v, and the copy of the damaged store is gone", err)
+		}
+	}
+	if err := errors.Join(d.Forget(node), d.Remove()); err != nil {
+		t.Fatal(err)
+	}
+	if missed := missedBy(t, d, closedOf(d, node, second, third), nil); !slices.Equal(namesOf(missed), []string{node}) {
+		t.Errorf("missed %+v, want the damaged store alone", missed)
+	}
+}

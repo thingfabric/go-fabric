@@ -469,7 +469,11 @@ func (b *beginning) tell(set Set, items []*item) {
 	for _, s := range set.Stores {
 		d.stores[s.Name], d.waiting[s.Name] = s, true
 	}
+	m, _, _ := d.readMarker() // one that cannot be read names none
 	for name, info := range b.lay {
+		if slices.Contains(m.Files, name) {
+			continue // the host replaces it, and the number of the former one is free
+		}
 		if before, there := d.lay[name]; !there || before != nil {
 			d.lay[name] = info
 		}
@@ -914,6 +918,9 @@ func (d *Directory) Opened(ctx context.Context, name string) (dropped []string, 
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if err := d.begun(); err != nil {
+		return nil, fmt.Errorf("backup: %s opened: %w", name, err)
+	}
 	if _, refused := d.refused[name]; refused {
 		return nil, fmt.Errorf("%w: %s", ErrRefused, name)
 	}
@@ -1017,6 +1024,9 @@ func (d *Directory) Forget(name string) error {
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if err := d.begun(); err != nil {
+		return fmt.Errorf("backup: forget %s: %w", name, err)
+	}
 	return d.forget(name)
 }
 
@@ -1035,7 +1045,11 @@ func (d *Directory) Remove() error {
 		d.spoilt = errors.New("backup: the snapshot was removed meanwhile")
 		return nil
 	}
-	if err := d.remove(); err != nil {
+	err := d.begun()
+	if err == nil {
+		err = d.remove()
+	}
+	if err != nil {
 		return fmt.Errorf("backup: remove the snapshot: %w", err)
 	}
 	return nil
@@ -1128,8 +1142,9 @@ func (d *Directory) Closed(name string) Snapshotter {
 	}
 }
 
-// ErrNotBegun is a [Directory.Take] in a directory whose marker is gone: it was replaced
-// under the daemon, and is to be started on first.
+// ErrNotBegun is a call of a [Directory] whose marker is gone: the directory was replaced
+// under the daemon, by an archive for instance. It changed nothing there; the next start
+// decides on what lies in it.
 var ErrNotBegun = errors.New("backup: the directory has not been started on since it was restored")
 
 // ErrRefused is a call about a store or file [Begin] refused ([Decision].Err): a

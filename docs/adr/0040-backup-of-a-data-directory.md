@@ -107,6 +107,8 @@ that lists a directory and then reads it fails on a file that is gone.
    directory while they work, so that a start does not clear the folder another process writes
    a snapshot to. It is not held in between: that would need a call to end it, and the stores'
    own locks keep a second daemon off. Where the lock file cannot be made the start goes on.
+    Where the marker is gone under the process, an archive was put there: no call changes the
+    directory then, as what lies in it is the next start's to decide on.
 
 ## Compared with others and with before
 
