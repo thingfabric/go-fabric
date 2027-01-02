@@ -48,7 +48,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1023,
+    "line": 1024,
     "citation": "NodeSession.ts:445-455",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "at": "2fc8945be",
@@ -58,7 +58,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1070,
+    "line": 1071,
     "citation": "NodeSession.ts:445-455",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "at": "2fc8945be",
@@ -68,7 +68,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1294,
+    "line": 1298,
     "citation": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:243",
     "resolved": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts",
     "at": "2fc8945be",
@@ -405,7 +405,7 @@
   },
   {
     "file": "cluster/core/group_key_management.go",
-    "line": 1059,
+    "line": 1065,
     "citation": "GroupKeyManagementServer.ts:236",
     "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
     "at": "2fc8945be",
@@ -415,7 +415,7 @@
   },
   {
     "file": "cluster/core/group_key_management.go",
-    "line": 1511,
+    "line": 1517,
     "citation": "GroupKeyManagementServer.ts:240",
     "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
     "at": "2fc8945be",
@@ -464,7 +464,7 @@
   },
   {
     "file": "cluster/core/icd_management.go",
-    "line": 995,
+    "line": 997,
     "citation": "packages/node/src/behaviors/icd-management/IcdManagementServer.ts:579-590",
     "resolved": "packages/node/src/behaviors/icd-management/IcdManagementServer.ts",
     "at": "2fc8945be",
@@ -514,7 +514,7 @@
   },
   {
     "file": "cluster/core/scenes_management.go",
-    "line": 771,
+    "line": 779,
     "citation": "ScenesManagementServer.ts:85-89",
     "resolved": "packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts",
     "at": "2fc8945be",
@@ -668,7 +668,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 203,
+    "line": 204,
     "citation": "ThermostatServer.ts:1904-1916",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "2fc8945be",
@@ -698,7 +698,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1314,
+    "line": 1312,
     "citation": "ThermostatServer.ts:1088",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "2fc8945be",
@@ -708,7 +708,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1602,
+    "line": 1600,
     "citation": "ThermostatServer.ts:437-438",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "2fc8945be",
