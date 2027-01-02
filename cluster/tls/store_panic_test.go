@@ -90,9 +90,8 @@ func TestARefusedCertificateIsNotBackAfterARestart(t *testing.T) {
 				return err
 			}
 			st.fails.Store(true)
-			if _, err := c.MatterInvoke(ctx, tcmdef.CmdProvisionRootCertificate, tcmdef.ProvisionRootCertificateRequest{Certificate: testCertificate(t, 1), Caid: spec.NullOf[uint16]()}); err == nil {
-				t.Fatal("the certificate was provisioned over a store that failed")
-			}
+			_, err := c.MatterInvoke(ctx, tcmdef.CmdProvisionRootCertificate, tcmdef.ProvisionRootCertificateRequest{Certificate: testCertificate(t, 1), Caid: spec.NullOf[uint16]()})
+			wantStatus(t, "a certificate over a store that failed", err, contract.StatusFailure)
 			if again, _ := newCerts(t, stored); find(again) != nil {
 				t.Error("the store does not hold the refused certificate: the case is not the one meant")
 			}
@@ -137,9 +136,8 @@ func TestARefusedEndpointIsNotBackAfterARestart(t *testing.T) {
 			m := start()
 			ctx := peer(datatype.FabricIndex(testFabric))
 			st.fails.Store(true)
-			if _, err := m.MatterInvoke(ctx, tcldef.CmdProvisionEndpoint, provisionRequest(root)); err == nil {
-				t.Fatal("the endpoint was provisioned over a store that failed")
-			}
+			_, err := m.MatterInvoke(ctx, tcldef.CmdProvisionEndpoint, provisionRequest(root))
+			wantStatus(t, "an endpoint over a store that failed", err, contract.StatusFailure)
 			st.fails.Store(false)
 			if got := start().MatterHeldFabrics(); len(got) != 1 {
 				t.Errorf("the store holds the endpoints of %v: the case is not the one meant", got)

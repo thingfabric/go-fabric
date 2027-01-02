@@ -1137,6 +1137,14 @@ func (s *EvseServer) meterLocked(ctx context.Context, discharging bool) (reading
 	return reading, true
 }
 
+// transferDirection names the direction of a transfer in the log.
+func transferDirection(discharging bool) string {
+	if discharging {
+		return "discharging"
+	}
+	return "charging"
+}
+
 // transferredLocked is what the meter moved since start, the reading at the transfer's
 // start. Without one of the two readings the amount is not known, and the events' fields
 // have no value for that: it counts no energy and is logged.
@@ -1144,7 +1152,7 @@ func (s *EvseServer) transferredLocked(ctx context.Context, discharging bool, st
 	now, known := s.meterLocked(ctx, discharging)
 	if !known || start.unknown {
 		logger().WarnContext(ctx, "matter.evse.transfer_unmeasured",
-			slog.Bool("discharging", discharging), slog.Uint64("session_id", uint64(s.sessionIDLocked())))
+			slog.String("direction", transferDirection(discharging)), slog.Uint64("session_id", uint64(s.sessionIDLocked())))
 		return 0
 	}
 	return now - start.reading
