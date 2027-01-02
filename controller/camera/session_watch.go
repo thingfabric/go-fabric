@@ -292,8 +292,8 @@ func (w *sessionWatch) endpointAdded(nodeID datatype.NodeID) {
 // swept with every batch.
 //
 // Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:176-181
-// at 9df552b, but for the batches after the next
-// (BD-matterjs-server-Camera-SessionWatch).
+// at 9df552b, but for the batches after the next.
+// The difference is BD-matterjs-server-Camera-SessionWatch.
 func (w *sessionWatch) sweepAgain(t target) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
