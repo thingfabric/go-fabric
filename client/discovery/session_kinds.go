@@ -188,6 +188,27 @@ const (
 // does only while the attempt has not called [AttemptAnswered] with ctx.
 type Attempt[W any] func(ctx context.Context, c Candidate, win func() bool) (W, error)
 
+// attemptKey is the context key of a race attempt's [attemptMark].
+type attemptKey struct{}
+
+// ModuleRequestKey marks attemptKey as a module-owned context key
+// (internal/hostcall.RequestKey): a host call's entry masks it.
+func (attemptKey) ModuleRequestKey() {}
+
+// attemptMark is what [AttemptAnswered] finds in an attempt's context.
+type attemptMark struct{ answered func() }
+
+// AttemptAnswered tells the race whose attempt runs with ctx (or a
+// context derived from it) that the attempt's device has answered — for a
+// PASE attempt, that its PBKDFParamResponse has arrived. From then the race
+// never ends the attempt to give its place to a candidate found later.
+// With any other context it does nothing.
+func AttemptAnswered(ctx context.Context) {
+	if m, ok := ctx.Value(attemptKey{}).(*attemptMark); ok {
+		m.answered()
+	}
+}
+
 // Race runs attempt on every device found, in parallel and in the order
 // found, each next one a [CrossDeviceStagger] after the one before while
 // an attempt runs and at once when none does, and the first to win PASE
