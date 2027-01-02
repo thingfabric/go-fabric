@@ -241,7 +241,7 @@ func take(t *testing.T, d *Directory, names ...string) {
 
 func opened(t *testing.T, d *Directory, name string) {
 	t.Helper()
-	if err := d.Opened(name); err != nil {
+	if _, err := d.Opened(t.Context(), name); err != nil {
 		t.Fatal(err)
 	}
 }

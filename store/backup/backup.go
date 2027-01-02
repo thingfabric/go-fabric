@@ -79,7 +79,8 @@ const (
 	Running
 	// AtRest: a directory without the marker and without a snapshot: the archive of a
 	// daemon that was not serving, a copied directory, or the first start of a release
-	// with this package. The live store is whole, and its numbers go on as after a
+	// with this package; or a store that the marker does not list, because no start
+	// named it until now. The live store is whole, and its numbers go on as after a
 	// restore, for the daemon may have gone on since the archive was made.
 	AtRest
 	// SnapshotLeft: the directory is the daemon's own, the live file is sound, and the
@@ -132,6 +133,15 @@ type Decision struct {
 	// raised, a full disk for one. The store starts with those it has, and a peer may have
 	// seen them: worth an error in the log. Each start tries again.
 	NumbersErr error
+	// ModeErr is why a file or folder the start took over could not be made its owner's
+	// alone: others on the machine may read the keys in it.
+	ModeErr error
+	// Dropped are the copies of a sealed store that held its secrets in clear, as paths in
+	// the directory: they are gone, and with them the way back to a release or a
+	// configuration without the sealing. One that could not be read counts as such a
+	// copy. DropErr is why one that had to go is still there; each start tries again.
+	Dropped []string
+	DropErr error
 	// Copy is the copy of the store made because its open will migrate the schema, as a
 	// path in the directory, "" where none is due. CopyErr is why one that was due could
 	// not be made, a disk without the room for one: the migration goes on, and has no way
@@ -223,7 +233,10 @@ type beginning struct {
 	marked, again, named bool
 	mark                 mark
 	unnamed              error
-	owed                 map[string]bool
+	// took are the files the daemon has taken over ([mark].Taken).
+	took map[string]bool
+	// modeErr is why the snapshot is not its owner's alone.
+	modeErr error
 }
 
 // item is one file under decision.
@@ -244,7 +257,7 @@ func begin(ctx context.Context, dir string, set Set, steps steps) (d *Directory,
 	if err != nil {
 		return nil, nil, err
 	}
-	b := &beginning{dir: dir, checks: map[string]func([]byte) error{}, held: map[string]*storeseam.Held{}, owed: map[string]bool{}}
+	b := &beginning{dir: dir, checks: map[string]func([]byte) error{}, held: map[string]*storeseam.Held{}, took: map[string]bool{}}
 	if steps != nil {
 		b.steps = func(step string) bool {
 			b.cut = b.cut || steps(step)
@@ -261,6 +274,7 @@ func begin(ctx context.Context, dir string, set Set, steps steps) (d *Directory,
 	if items, err = b.decide(ctx, items); err != nil {
 		return nil, nil, err
 	}
+	b.ownersAlone(items)
 	if err := b.announce(items); err != nil {
 		return nil, nil, err
 	}
@@ -379,6 +393,7 @@ func (b *beginning) look(ctx context.Context, items []*item) (err error) {
 	if b.snap == nil {
 		return nil
 	}
+	b.modeErr = b.snap.ownersAlone(b.dir)
 	if err := b.snap.verify(ctx, b.checks); err != nil {
 		return err
 	}
@@ -454,7 +469,7 @@ func (b *beginning) decideOne(ctx context.Context, it *item) error {
 	case err != nil: // nobody knows what the live file is, so it is not replaced
 		it.Reason, it.Err = Refused, fmt.Errorf("backup: %s: %w", it.Name, err)
 	case state == sound:
-		it.Source, it.Reason = Live, b.whyLive(beside)
+		it.Source, it.Reason = Live, b.whyLive(it, beside)
 	case formerThere && state == missing:
 		it.Source, it.Reason, it.from = FormerSnapshot, RestoredFormer, b.path(it.former)
 	case formerThere:
@@ -463,8 +478,10 @@ func (b *beginning) decideOne(ctx context.Context, it *item) error {
 		it.Reason, it.Err = Refused, fmt.Errorf("backup: %s is damaged, and the directory holds no snapshot of it", it.Name)
 	case state == damaged && !b.marked: // the snapshot does not hold it
 		it.Reason, it.Err = Refused, b.snap.refuse(it.Name)
-	case !it.Store && b.marked && b.snap != nil && !inSnapshot && state == missing:
-		it.Reason = Missing // none when the snapshot was made, or nothing says that there was
+	case state == missing && b.marked && !inSnapshot && (!it.Store || !b.taken(it.Name) && !b.snap.mayHold(it.Name)):
+		// A plain file there was none of when the snapshot was made, or nothing says that
+		// there was; or a store nobody has seen here.
+		it.Reason = b.whyMissing(it.Name)
 	case b.snap != nil && b.marked:
 		if err := b.snap.refuse(it.Name); err != nil {
 			it.Reason, it.Err = Refused, err
@@ -474,12 +491,40 @@ func (b *beginning) decideOne(ctx context.Context, it *item) error {
 		if state == damaged {
 			it.Reason = RestoredOverDamaged
 		}
-	case b.marked:
-		it.Reason = Missing
 	default:
-		it.Reason = New
+		it.Reason = b.whyMissing(it.Name)
 	}
 	return nil
+}
+
+// whyMissing is the reason of a file that is not there and has nothing to come from.
+func (b *beginning) whyMissing(name string) Reason {
+	if b.taken(name) {
+		return Missing
+	}
+	return New
+}
+
+// ownersAlone takes the access of others from the stores a start takes over, before the
+// first of them is linked into the folder of what is set aside.
+func (b *beginning) ownersAlone(items []*item) {
+	for _, it := range items {
+		if it.Store && !b.taken(it.Name) {
+			path := b.held[it.Name].Path
+			for _, p := range []string{path, path + "-wal", path + "-shm", path + "-journal"} {
+				it.ModeErr = errors.Join(it.ModeErr, ownersAlone(b.dir, p))
+			}
+			if it.former != "" {
+				it.ModeErr = errors.Join(it.ModeErr, ownersAlone(b.dir, b.path(it.former)))
+			}
+		}
+		if b.snap.mayHold(it.Name) {
+			it.ModeErr = errors.Join(it.ModeErr, b.modeErr)
+		}
+		if it.ModeErr != nil {
+			it.ModeErr = fmt.Errorf("backup: take the access of others from %s: %w", it.Name, it.ModeErr)
+		}
+	}
 }
 
 // lookAtFormer reports whether the former snapshot of it is there, and takes its time.
@@ -495,13 +540,13 @@ func (b *beginning) lookAtFormer(it *item) (there bool, err error) {
 
 // whyLive is the reason of a store that goes on with its live file; beside reports
 // that a snapshot lies there.
-func (b *beginning) whyLive(beside bool) Reason {
+func (b *beginning) whyLive(it *item, beside bool) Reason {
 	switch {
 	case b.snap != nil && !b.marked:
 		return NotInSnapshot
 	case beside:
 		return SnapshotLeft
-	case b.marked:
+	case b.taken(it.Name):
 		return Running
 	}
 	return AtRest
@@ -670,16 +715,20 @@ func (b *beginning) raiseOne(ctx context.Context, name string) error {
 // restores it from goes: its part of the snapshot [Begin] found, with the plain files,
 // and its [Store].Former. The snapshot of a backup that runs stays.
 //
+// When the role sealed the store, or a signer took the root key of its certificate
+// authority, the copies that hold the secrets in clear go too: dropped names them, as
+// [Decision].Dropped does for a start that finds such copies.
+//
 // A host calls it for each store it opens, once the role is built. For one [Begin] refused
 // it is [ErrRefused], and nothing goes.
-func (d *Directory) Opened(name string) error {
+func (d *Directory) Opened(ctx context.Context, name string) (dropped []string, err error) {
 	if err := checkName(name); err != nil {
-		return err
+		return nil, err
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if _, refused := d.refused[name]; refused {
-		return fmt.Errorf("%w: %s", ErrRefused, name)
+		return nil, fmt.Errorf("%w: %s", ErrRefused, name)
 	}
 	delete(d.waiting, name)
 	var errs []error
@@ -690,10 +739,12 @@ func (d *Directory) Opened(name string) error {
 	if d.left {
 		errs = append(errs, d.openedLeft(name))
 	}
+	dropped, err = d.dropClearOpened(ctx, name)
+	errs = append(errs, err)
 	if err := errors.Join(errs...); err != nil {
-		return fmt.Errorf("backup: %s opened: %w", name, err)
+		return dropped, fmt.Errorf("backup: %s opened: %w", name, err)
 	}
-	return nil
+	return dropped, nil
 }
 
 // openedLeft takes name out of the snapshot Begin found.

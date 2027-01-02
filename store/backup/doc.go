@@ -41,10 +41,13 @@
 //     folder for each store. The next restore that replaces something replaces it.
 //   - [BeforeMigration]: for each store the copy made before the last migration of its
 //     schema, as <store>/<schema>-v<version>….db. A migration has no way back but this
-//     one. A store that was written since the copy gets a new one; when the migration
-//     had begun to change its tables, as <schema>-v<version>….begun.db beside the first.
+//     one. While the migration has not ended, a store that was written since the copy
+//     gets a second one beside it, <schema>-v<version>….latest.db.
 //
-// [Directory.Forget] removes a store's files from all of them.
+// [Directory.Forget] removes a store's files from all of them. Of a store that is sealed
+// ([store.NewSealed]) no copy in clear stays: [Directory.Opened] of the start that seals
+// it removes them, or the next [Begin]. The same goes for a copy with the root key of a
+// certificate authority that a signer keeps now.
 //
 // # What holds after a cut
 //

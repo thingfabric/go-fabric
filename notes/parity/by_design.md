@@ -11694,10 +11694,12 @@ matter.js copies a running store only into an opened driver: the optional `Clone
 marker the archive leaves out and a manifest of the snapshots beside the live stores; it sets
 aside what a restore replaces, raises the numbers of a live store it takes without the marker
 as a restore does, and copies a store before its schema is migrated (ADR 0040).
-matter.js at `2fc8945be` has no such step for its SQLite storage. Its WAL storage driver keeps
+At `2fc8945be` a search for "backup" in matter.js's storage folders (`packages/*/src/storage`)
+found the WAL storage driver and `StorageService` alone, and no such step for its SQLite
+storage. Its WAL storage driver keeps
 the snapshot it replaces under a second name when it saves
 (`packages/general/src/storage/wal/WalSnapshotStore.ts:53-64`) and reads that one when the
-current one cannot be read (`:78-127`, `:121`; an error when neither can, `:104`), called at
+current one cannot be read (`:78-127`, `:99`; an error when neither can, `:104`), called at
 its load (`wal/WalStorageDriver.ts:256`): a fallback inside one store's own format, with no
 marker, no set across stores and no target a host names. A change of its storage driver renames
 the former directory (`packages/general/src/storage/StorageService.ts:802-807`).

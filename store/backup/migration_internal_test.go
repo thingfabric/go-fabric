@@ -104,8 +104,8 @@ func TestACopyBeforeAMigration(t *testing.T) {
 	}
 }
 
-// A store the former release went on with after a first attempt gets a copy of what it
-// holds now; one a migration was cut short on keeps the copy of before beside it.
+// A store that was written after a first attempt gets a copy of what it holds now, and
+// keeps the copy of before beside it.
 func TestACopyIsOfTheStateBeforeTheMigration(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -129,17 +129,17 @@ func TestACopyIsOfTheStateBeforeTheMigration(t *testing.T) {
 		}
 		return n == 1
 	}
-	mustBegin(t, dir, one)
-	run(`INSERT INTO matter_settings (key, value) VALUES ('host.value', 'paired since')`)
 	_, got := mustBegin(t, dir, one)
 	first := got[0].Copy
-	if got[0].CopyErr != nil || !has(first, "paired since") {
-		t.Fatalf("the copy of the second attempt %q lacks what was written since (%v)", first, got[0].CopyErr)
+	run(`INSERT INTO matter_settings (key, value) VALUES ('host.value', 'paired since')`)
+	_, got = mustBegin(t, dir, one)
+	if got[0].CopyErr != nil || !has(got[0].Copy, "paired since") {
+		t.Fatalf("the copy of the second attempt %q lacks what was written since (%v)", got[0].Copy, got[0].CopyErr)
 	}
 	run(`CREATE TABLE half_way (x)`)
 	run(`UPDATE matter_settings SET value = 'later' WHERE key = 'host.value'`)
 	_, got = mustBegin(t, dir, one)
-	if got[0].Copy == first || !has(got[0].Copy, "later") || !has(first, "paired since") {
+	if got[0].Copy == first || !has(got[0].Copy, "later") || has(first, "paired since") {
 		t.Errorf("a migration was cut short: the copies are %q and %q", first, got[0].Copy)
 	}
 	second := got[0].Copy

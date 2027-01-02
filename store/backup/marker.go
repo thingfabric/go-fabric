@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"thingfabric.dev/go-fabric/internal/atomicfile"
@@ -31,13 +32,15 @@ type mark struct {
 	Decision string `json:"decision"`
 	// Snapshot is the id of the snapshot it was made on.
 	Snapshot string `json:"snapshot,omitempty"`
-	// Owed are the live files the daemon has not taken over yet: each start checks them
-	// whole, and raises the numbers of a store, until that is done.
-	Owed []string `json:"owed,omitempty"`
+	// Taken are the files the daemon has taken over: checked whole, a store's numbers
+	// raised, or begun by the daemon itself. A start owes that to every file that is not
+	// among them, one of a role that was switched off until now for instance. In
+	// [begunFile] it is what the marker is to say when all goes well.
+	Taken []string `json:"taken,omitempty"`
 }
 
 // readMark reads the marker at path; there is false for none. One without the line, a
-// file somebody made by hand, is a marker of which nothing is owed.
+// file somebody made by hand, has taken nothing over.
 func readMark(path string) (m mark, there bool, err error) {
 	b, err := os.ReadFile(path) //nolint:gosec // the package's own file
 	if errors.Is(err, fs.ErrNotExist) {
@@ -67,11 +70,11 @@ func (b *beginning) readMarks() (err error) {
 	}
 	if b.marked {
 		_ = os.Remove(b.path(begunFile))
+		for _, name := range b.mark.Taken {
+			b.took[name] = true
+		}
 	} else if b.mark, b.again, err = readMark(b.path(begunFile)); err != nil {
 		return err
-	}
-	for _, name := range b.mark.Owed {
-		b.owed[name] = true
 	}
 	return nil
 }
@@ -92,19 +95,22 @@ func (b *beginning) nameDecision() {
 }
 
 // taken reports whether the daemon has taken the live file name over.
-func (b *beginning) taken(name string) bool { return b.marked && !b.owed[name] }
+func (b *beginning) taken(name string) bool { return b.took[name] }
 
 // announce writes the decision's name to the disk before the first file changes for it.
 func (b *beginning) announce(items []*item) error {
 	b.named = b.again
-	if b.marked || b.named {
+	if b.marked || b.named { // named: with the list of the start that was cut short
 		return nil
 	}
 	replaces, changes := false, false
+	b.mark.Taken = nil
 	for _, it := range items {
+		b.mark.Taken = append(b.mark.Taken, it.Name)
 		replaces = replaces || it.from != ""
 		changes = changes || it.from != "" || it.Store && it.Source == Live
 	}
+	slices.Sort(b.mark.Taken)
 	if !changes {
 		return nil
 	}
@@ -124,21 +130,17 @@ func (b *beginning) announce(items []*item) error {
 
 // write writes the marker, and with it the decision is through.
 func (b *beginning) write(d *Directory, items []*item) error {
-	before := len(b.owed)
+	before := b.mark.Taken
 	replaced := false
 	for _, it := range items {
 		replaced = replaced || it.from != ""
-		switch {
-		case b.taken(it.Name):
-		case it.NumbersErr != nil || it.Reason == Refused:
-			b.owed[it.Name] = true
-		default:
-			delete(b.owed, it.Name)
+		if it.NumbersErr == nil && it.Reason != Refused {
+			b.took[it.Name] = true
 		}
 	}
-	b.mark.Owed = sortedNames(b.owed)
+	b.mark.Taken = sortedNames(b.took)
 	if b.marked {
-		if len(b.owed) != before {
+		if !slices.Equal(b.mark.Taken, before) {
 			_ = writeMark(b.path(Marker), b.mark) // or the next start finds them done
 		}
 		return nil
@@ -147,7 +149,7 @@ func (b *beginning) write(d *Directory, items []*item) error {
 		return err
 	}
 	var err error
-	if b.named && len(b.owed) == 0 {
+	if b.named && slices.Equal(b.mark.Taken, before) {
 		if err = os.Rename(b.path(begunFile), b.path(Marker)); err == nil {
 			err = syncFolder(b.dir)
 		}

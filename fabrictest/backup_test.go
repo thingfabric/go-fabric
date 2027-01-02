@@ -99,7 +99,7 @@ func startDaemon(t *testing.T, dir string) (d *daemon, decisions []backup.Decisi
 		d.run("stop the node", d.dev.Stop)
 	}
 	for _, name := range []string{nodeStore, controllerStore} {
-		if err := data.Opened(name); err != nil {
+		if _, err := data.Opened(t.Context(), name); err != nil {
 			t.Fatal(err)
 		}
 	}

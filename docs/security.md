@@ -113,6 +113,9 @@ The copies `store/backup` keeps in a data directory (a backup's snapshot, the
 stores a restore replaced, a store from before a migration) hold the keys as the
 store does: its folders are their owner's alone, and `Directory.Forget` removes a
 store's copies with a reset, and `Begin` those of a store whose reset was cut short.
+Of a store that is sealed, or whose root key `controller.Config.CAKey` keeps, the copies in
+clear are removed by `Directory.Opened` or the next `Begin`, by name and without overwriting
+their blocks; with them goes the way back to a release without the sealing.
 A snapshot the module writes (`store.Snapshot`, `Node.SnapshotStore`) is
 the database rebuilt without its free pages: it holds no erased byte at
 the moment it is taken, and it is a copy like any other from then on — a
@@ -157,8 +160,8 @@ values of an existing database do not stay behind — measured in WAL mode
 (`node.StorePath`, `controller.OpenDB`),
 in the rollback journal's `DELETE` (SQLite's default), `TRUNCATE` and
 `PERSIST` modes and under `locking_mode=EXCLUSIVE` (the scrub truncates a
-kept `-journal`). Copies taken before the upgrade — backups, snapshots, the
-blocks of a truncated `-wal` or `-journal` — keep the clear values, as for
+kept `-journal`). Copies taken before the upgrade — backups, snapshots outside
+what `store/backup` keeps, the blocks of a truncated `-wal` or `-journal` — keep the clear values, as for
 the factory reset above. When the scrub cannot finish — a full disk, a
 reader holding the `-wal` — `NewSealed` still returns the sealed store: the
 scrub stays owed (`Store.ScrubOwed`), the node logs one warning, and every

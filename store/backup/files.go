@@ -125,3 +125,31 @@ func exists(path string) (bool, error) {
 
 // sortedNames are the keys of set in order.
 func sortedNames(set map[string]bool) []string { return slices.Sorted(maps.Keys(set)) }
+
+// ownersAlone takes the access of everybody but the owner from the file or folder at path,
+// which need not be there. What a symbolic link puts outside of dir is not the package's
+// to change.
+func ownersAlone(dir, path string) error {
+	root, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return err
+	}
+	target, err := filepath.EvalSymlinks(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	if rel, err := filepath.Rel(root, target); err != nil || !filepath.IsLocal(rel) {
+		return nil //nolint:nilerr // it is elsewhere
+	}
+	info, err := os.Stat(target)
+	if err != nil || info.Mode().Perm()&0o077 == 0 {
+		return err
+	}
+	mode := fs.FileMode(0o600)
+	if info.IsDir() {
+		mode = 0o700
+	}
+	return os.Chmod(target, mode)
+}

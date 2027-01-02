@@ -183,6 +183,16 @@ func (s *snapshot) refuse(name string) error {
 	return nil
 }
 
+// ownersAlone takes the access of others from the snapshot's folder and files.
+func (s *snapshot) ownersAlone(dir string) error {
+	entries, err := os.ReadDir(s.dir)
+	errs := append(make([]error, 0, len(entries)+2), err, ownersAlone(dir, s.dir))
+	for _, e := range entries {
+		errs = append(errs, ownersAlone(dir, filepath.Join(s.dir, e.Name())))
+	}
+	return errors.Join(errs...)
+}
+
 // mayHold reports whether the snapshot may hold something of name; without one it does
 // not.
 func (s *snapshot) mayHold(name string) bool {

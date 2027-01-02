@@ -8,8 +8,9 @@
 // And it tells a node whether the file it is to open exists, and carries the steps
 // of store/backup that hold a file's instance lock across more than one operation.
 //
-// Direction of the edge: package store installs them from its inits, and
-// controller/client/sqlstore its entry of Schemas; package fabrictest calls Open,
+// Direction of the edge: package store installs them from its inits,
+// controller/client/sqlstore its entries of Schemas and Secrets, and controller/ca one
+// of Secrets; package fabrictest calls Open,
 // package node FileExists, package store/backup the rest. Typed form (ADR 0035).
 package storeseam
 
@@ -87,3 +88,31 @@ type Schema struct {
 // Schemas are the schemas whose packages this program links. Each package adds its
 // own from its init, so a program knows those it can migrate.
 var Schemas []Schema
+
+// SecretState is what a database holds of one kind of secret.
+type SecretState int
+
+const (
+	// SecretNone says that the database has no place for the secret.
+	SecretNone SecretState = iota
+	// SecretClear says that whoever reads the file may read the secret.
+	SecretClear
+	// SecretScrubOwed says that the secret is sealed or has left the database, but its former
+	// bytes may still be in the file.
+	SecretScrubOwed
+	// SecretSafe says that the file does not give the secret away.
+	SecretSafe
+)
+
+// Secret is a kind of secret a database of the module may hold.
+type Secret struct {
+	// State judges db, whatever release wrote it, and writes nothing.
+	State func(ctx context.Context, db *sql.DB) (SecretState, error)
+}
+
+// Secrets are the kinds whose packages this program links, added from their inits.
+var Secrets []Secret
+
+// Look reads the database file at path, which no handle has open, its log or journal
+// included, and leaves it and its companions as they are. Package store sets it.
+var Look func(ctx context.Context, path string, read func(db *sql.DB) error) error

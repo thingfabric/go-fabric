@@ -56,9 +56,16 @@ that lists a directory and then reads it fails on a file that is gone.
    schema. The packages that own a schema register how to read its version through the
    module-private seam, so the package names no table. A missing copy is told and does not
    stop the migration: a full disk must not keep an update down. The copy belongs to the
-   state it was made of: a store written since gets a new one, and the first stays beside it
-   once a migration has begun to change the tables.
-9. **A reset that was begun takes the copies with it.** The store says that it was; `Begin`
+   state it was made of: until the migration has ended, a store written since gets a second
+   one beside the first. What has written it cannot be told, for a step may change rows alone.
+9. **No copy in clear outlives the sealing of its store.** A sealed store whose directory
+   holds a copy from before gives its secrets away all the same. The packages that keep
+   secrets register how to tell from a database whether it gives them away; the start that
+   seals a store removes the copies that do, or the next one, and the host is told. That
+   costs the way back to the release or the configuration without sealing.
+10. **The marker lists what was taken over.** One marker for the directory would answer for a
+   store no start has looked at. A name it does not list is checked and raised.
+11. **A reset that was begun takes the copies with it.** The store says that it was; `Begin`
    sees it and removes the store's copies before the role ends the reset. The host has no
    duty there.
 
@@ -66,15 +73,21 @@ that lists a directory and then reads it fails on a file that is gone.
 
 - **matter.js** (at `2fc8945be`). Its SQLite driver is in the write-ahead log too
   (`packages/nodejs/src/storage/sqlite/platform/NodeJsSqlite.ts:27`), with `synchronous`
-  NORMAL (`:28`), where this module stays at EXTRA. It has nothing for a directory that is
-  archived. Its other driver keeps the snapshot it replaced and falls back to it when the
+  NORMAL (`:28`), where this module stays at EXTRA. Its close runs
+  `wal_checkpoint(TRUNCATE)` (`:35`, and `BunSqlite.ts:44` beside it), the like of the closing
+  checkpoint of decision 1; on Bun it clears the flag that keeps the log's file
+  (`BunSqlite.ts:38-39`), which decision 1 sets. A search for "backup" in the storage folders
+  of its packages (`packages/*/src/storage`) found the WAL driver and `StorageService` alone,
+  and in them nothing for a directory that is archived. Its other driver keeps the snapshot it replaced and falls back to it when the
   current one cannot be read (`packages/general/src/storage/wal/WalSnapshotStore.ts:78-127`):
   a fallback inside one store's format, without a marker, a set across stores or a target the
   host names. A change of driver renames the former directory
   (`packages/general/src/storage/StorageService.ts:802-807`); decision 8 is the like of it
   for a change of schema.
 - **connectedhomeip** (at `043d5633`). Its storage delegate has get, set, delete and exists
-  (`src/lib/core/CHIPPersistentStorageDelegate.h:28-113`); no counterpart was found.
+  (`src/lib/core/CHIPPersistentStorageDelegate.h:28-113`). A search of `src/lib/support`,
+  `src/platform/Linux`, `src/controller`, `examples/chip-tool` and `examples/platform/linux`
+  found no counterpart; the rest of the tree was not searched.
 - **Before.** The recipe stood in the guide and in two hosts, each with its own soundness
   check and its own adoption. `Store.Former` takes their snapshots over.
 - **The cut.** A host that has no archiver uses nothing of it: no role depends on the
@@ -104,4 +117,7 @@ that lists a directory and then reads it fails on a file that is gone.
   the format needs a reader for the former one.
 - The archive is larger during a backup: it holds each store twice.
 - Updating to the first release with this package costs each store one step of its numbers:
-  a gap in the event numbers, and 1000 of the 65534 endpoint numbers.
+  event numbers by 2^32, endpoint numbers by 1000 of 65534, ConfigurationVersions by 1000,
+  upon which controllers read the configuration again, the counters of Check-In and
+  group messages by 2^20, that of the Rotating Device Identifier by 1000, and the serial
+  numbers of a controller's certificates by a number drawn.

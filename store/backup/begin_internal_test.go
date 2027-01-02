@@ -211,7 +211,7 @@ func TestBeginDecides(t *testing.T) {
 				t.Fatalf("decision %+v (%v, %v), want %v, %v", got, got.Source, got.Reason, tc.source, tc.reason)
 			}
 			if tc.reason == Refused {
-				if err := d.Opened(node); !errors.Is(err, ErrRefused) {
+				if _, err := d.Opened(t.Context(), node); !errors.Is(err, ErrRefused) {
 					t.Errorf("Opened = %v, want ErrRefused", err)
 				}
 				after := tree(t, dir)

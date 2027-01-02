@@ -6,6 +6,7 @@ package store
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"errors"
 	"os"
 	"path/filepath"
@@ -121,5 +122,45 @@ func TestTheNumbersOfAStoreInPlaceRiseOncePerDecision(t *testing.T) {
 		if done, err := restoredFor(ctx, path, step.decision); err != nil || !done {
 			t.Fatalf("the store carries %q = %v, %v", step.decision, done, err)
 		}
+	}
+}
+
+// A look reads what is only in the log of a copy, and changes neither.
+func TestALookLeavesACopyAsItIs(t *testing.T) {
+	ctx := context.Background()
+	live, path := filepath.Join(t.TempDir(), "live.db"), filepath.Join(t.TempDir(), "copy.db")
+	db, err := OpenSQLite(live, "journal_mode(WAL)", "wal_autocheckpoint(0)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	if err := Apply(ctx, db, nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, suffix := range []string{"", "-wal"} {
+		b, err := os.ReadFile(live + suffix)
+		if err != nil || suffix != "" && len(b) == 0 {
+			t.Fatalf("%d bytes in the log, %v", len(b), err)
+		}
+		if err := os.WriteFile(path+suffix, b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before, _ := os.ReadFile(path + "-wal")
+	if err := look(ctx, path, func(db *sql.DB) error {
+		there, _, _, err := schemaState(ctx, db)
+		if !there {
+			t.Error("the schema in the log was not seen")
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	after, err := os.ReadFile(path + "-wal")
+	if err != nil || !bytes.Equal(after, before) {
+		t.Errorf("the log changed (%v)", err)
+	}
+	if left, _ := os.ReadDir(filepath.Dir(path)); len(left) != 2 {
+		t.Errorf("beside the copy lies %v", left)
 	}
 }
