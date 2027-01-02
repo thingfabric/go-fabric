@@ -499,13 +499,16 @@ A commission or decommission already running for that node is
 `ErrFabricOperationInProgress`. `Registry.Decommission` sends RemoveFabric
 to the node and then deletes it. If the node refused the removal, or the
 removal was not confirmed, `Decommission` returns that error and keeps the
-node.
+node. A node that refused, or that was never reached, is commissioned as
+before. If the command went out and no answer came, nobody knows whether the
+node left the fabric, and `Node.DecommissionUnfinished()` says so.
 
 The removal is noted in the store before the node is told. When the store
 refuses the note, `Decommission` returns `client.ErrNotPersisted` and the
-node is not told. A host that stops before the outcome is stored finds the
-node again at its next start with `Node.DecommissionUnfinished()`: still
-commissioned, with its address, but not started. Ask for such nodes once
+node is not told. A host that stops before the outcome is stored, or after a
+removal without an answer, finds the node again at its next start with
+`Node.DecommissionUnfinished()`: still commissioned, with its address, but
+not started. Ask for such nodes once
 after start with `Controller.UnfinishedDecommissions()` (`Inventory` marks
 them too) and decide, with the methods of `Controller.Registry()`:
 

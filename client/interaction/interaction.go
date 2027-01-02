@@ -474,8 +474,8 @@ func (c *Interaction) closedCause(ictx context.Context, err error) error {
 }
 
 // send sends one IM message reliably.
-func (m *messenger) send(ctx context.Context, opcode uint8, payload []byte, ept time.Duration) error {
-	return m.x.Send(ctx, opcode, payload, exchange.SendOptions{ExpectedProcessingTime: ept})
+func (m *messenger) send(ctx context.Context, opcode uint8, payload []byte) error {
+	return m.x.Send(ctx, opcode, payload, exchange.SendOptions{})
 }
 
 // sendStatus sends a StatusResponse — InteractionMessenger.ts:220-233.

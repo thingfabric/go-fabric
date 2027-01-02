@@ -236,7 +236,7 @@ func (c *Interaction) writeChunks(ctx context.Context, m *messenger, chunks []im
 		if err != nil {
 			return nil, err
 		}
-		if err := m.send(ctx, im.OpcodeWriteRequest, payload, 0); err != nil {
+		if err := m.send(ctx, im.OpcodeWriteRequest, payload); err != nil {
 			return nil, err
 		}
 		msg, err := m.next(ctx, im.OpcodeWriteResponse, 0)

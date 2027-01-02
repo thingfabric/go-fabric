@@ -11,6 +11,27 @@ import (
 	"thingfabric.dev/go-fabric/internal/interactionseam"
 )
 
+// TestInvokeSentOf: the sent of an invoke goes along with its context, and
+// neither another caller's nor one that entered a host has it.
+func TestInvokeSentOf(t *testing.T) {
+	t.Parallel()
+	called := false
+	ctx := interactionseam.WithInvokeSent(t.Context(), func() { called = true })
+	sent := interactionseam.InvokeSentOf(ctx)
+	if sent == nil {
+		t.Fatal("the context carries no sent")
+	}
+	sent()
+	if !called {
+		t.Fatal("the context carries another sent")
+	}
+	for name, c := range map[string]context.Context{"another caller": t.Context(), "entered": hostcall.Enter(ctx)} {
+		if interactionseam.InvokeSentOf(c) != nil {
+			t.Errorf("%s: a sent, want none", name)
+		}
+	}
+}
+
 // TestNodeOf: the node's part goes along with the context of its Subscribe,
 // and neither another caller's nor one that entered a host has it.
 func TestNodeOf(t *testing.T) {

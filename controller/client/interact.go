@@ -10,12 +10,14 @@ import (
 	"fmt"
 	"slices"
 	"sync"
+	"sync/atomic"
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/interactionseam"
 )
 
 // The errors of a request the controller refuses before it sends
@@ -231,7 +233,8 @@ func (n *Node) subscribe(ctx context.Context, sr SubscribeRequest, emitEvents fu
 }
 
 // requests sends a node's subscriptions, and the RemoveFabric that ends its
-// membership, to its peer.
+// membership, to its peer. A RemoveFabric that never went out fails with a
+// [*notSentError].
 type requests interface {
 	subscribe(ctx context.Context, ia *interaction.Interaction, r SubscribeRequest) (*Subscription, error)
 	removeFabric(ctx context.Context, n *Node, fabricIndex datatype.FabricIndex) (Result, error)
@@ -245,8 +248,19 @@ func (peerRequests) subscribe(ctx context.Context, ia *interaction.Interaction, 
 }
 
 func (peerRequests) removeFabric(ctx context.Context, n *Node, fabricIndex datatype.FabricIndex) (Result, error) {
-	return n.Invoke(ctx, 0, operationalcredentials.RemoveFabricRequest{FabricIndex: fabricIndex}, InvokeOptions{})
+	var sent atomic.Bool
+	res, err := n.Invoke(interactionseam.WithInvokeSent(ctx, func() { sent.Store(true) }), 0,
+		operationalcredentials.RemoveFabricRequest{FabricIndex: fabricIndex}, InvokeOptions{})
+	if err != nil && !sent.Load() {
+		err = &notSentError{err}
+	}
+	return res, err
 }
+
+// notSentError is the error of a request the peer was never sent.
+type notSentError struct{ error }
+
+func (e *notSentError) Unwrap() error { return e.error }
 
 // Read, Subscribe, Write and Invoke fail with [ErrNotCommissioned] on a
 // node a [Registry] holds before it is commissioned: it has no peer yet.
