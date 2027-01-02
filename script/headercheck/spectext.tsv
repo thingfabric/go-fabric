@@ -6629,7 +6629,7 @@ store/acl_test.go	ce70b6f8f281	0
 store/apply_atomic_test.go	07ab3fb8091e	0
 store/backup/announce_internal_test.go	facf2c622c3e	0
 store/backup/aside.go	7bda9f0986d7	0
-store/backup/backup.go	ece84d3b1254	0
+store/backup/backup.go	1509ab3f405e	0
 store/backup/begin_internal_test.go	8e31f8dae47d	0
 store/backup/doc.go	d14a9cf3ce2a	0
 store/backup/files.go	9e6dbabc5f6e	0
@@ -6644,9 +6644,9 @@ store/backup/names.go	b2478d7e5c46	0
 store/backup/numbers_internal_test.go	5e176d4ecde0	0
 store/backup/oldcopy_internal_test.go	c3ace7afe98e	0
 store/backup/process_internal_test.go	28e6cf2cba86	0
-store/backup/putback_internal_test.go	a6b0a8bea457	0
+store/backup/putback_internal_test.go	042f56782e7d	0
 store/backup/secrets.go	9ae0b692c52d	0
-store/backup/started.go	81e8a07613de	0
+store/backup/started.go	072ce38d843c	0
 store/backup/state.go	5b1fa119f103	0
 store/backup/take.go	5182a1956be9	0
 store/backup/take_internal_test.go	2f045bed231c	0
@@ -6768,6 +6768,7 @@ store/sqlite_test.go	954c209d4473	0
 store/sqlite_work.go	42c33f9e4985	0
 store/sqlite_work_internal_test.go	b45e6341d634	0
 store/start_mark.go	61bb4bc8c3f5	0
+store/start_mark_internal_test.go	75b783b5b358	0
 store/store.go	924507c41990	0
 store/store_closed_db_test.go	771a666aedfb	0
 store/storetest/bounds.go	26ae9269bbfc	0
