@@ -29,7 +29,7 @@
 // Stores and files come and go while a daemon runs. [Directory.Take] is given those of the
 // moment, [Directory.Opened] tells of a store the daemon made, and [Directory.Forget] of
 // one it deleted. One damaged store does not cost the others their backup: Take names it
-// ([Missed]), and the last good copy the directory has of it goes along.
+// ([IncompleteError]), and the last good copy the directory has of it goes along.
 //
 // The package knows files, not roles: it stands on package store alone, and serves a
 // node's store and a controller's alike. What a host does with it is in
@@ -65,7 +65,8 @@
 //     and the next start, which finds the new one whole, gives it to it.
 //   - In [Directory.Remove]: the folder loses its name in one rename before its files go.
 //   - In [Directory.Opened] and [Directory.Forget]: the manifest gives the store up
-//     before its file goes. What it still names is there. The marker is replaced as a
+//     before its file goes. What it still names is there. What Forget has yet to remove is
+//     on the marker, and the next start ends it. The marker is replaced as a
 //     whole: until it lists a store the daemon made, the next start takes the store for one
 //     that may be older, and raises its numbers once. It never lists a store before there
 //     is one.
@@ -73,9 +74,9 @@
 //     decides the same.
 //   - While files are replaced: each is the former or the restored one, whole
 //     ([store.Restore]), and the former is in the set-aside folder before it goes. The
-//     marker is not there yet, but the name of the decision is, in a file of its own and
-//     in each store restored or raised for it, written with the numbers in one
-//     transaction. The next start goes on with the files that are left: however often a
+//     marker does not list them yet, but it says what is about to change, or a file of its
+//     own does where there is no marker, each change under a name drawn for it; the store
+//     carries the name too, written with the numbers in one transaction. The next start goes on with the files that are left: however often a
 //     start ends here, a store's numbers rise by one step.
 //   - After the marker is written: the live stores are the restored ones and win over
 //     the snapshot, which [Directory.Opened] has yet to remove.

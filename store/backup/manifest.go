@@ -81,8 +81,10 @@ type snapshot struct {
 	manifest manifest
 	// id tells the snapshot from every other: the hash of its manifest.
 	id string
-	// err is a manifest that could not be read; the files are then unknown.
-	err error
+	// err is a manifest that is missing or not one; the files are then unknown. unread says
+	// that it is there and could not be read, which is no word about what it holds.
+	err    error
+	unread bool
 	// bad holds why a file of the manifest cannot be taken.
 	bad map[string]error
 }
@@ -100,7 +102,7 @@ func readSnapshot(dir string) (*snapshot, error) {
 	}
 	b, err := os.ReadFile(filepath.Join(s.dir, manifestName))
 	if err != nil {
-		s.err = err
+		s.err, s.unread = err, !errors.Is(err, fs.ErrNotExist)
 		return s, nil //nolint:nilerr // kept in s
 	}
 	sum := sha256.Sum256(b)
@@ -179,7 +181,7 @@ func (s *snapshot) verifyEntry(ctx context.Context, e manifestEntry, check func(
 // checkCopy checks that the snapshot of a store at path is one [store.Restore] takes.
 func checkCopy(ctx context.Context, path string) error {
 	for _, suffix := range []string{"-wal", "-journal"} {
-		if _, err := os.Lstat(path + suffix); err == nil {
+		if info, err := os.Lstat(path + suffix); err == nil && info.Size() > 0 {
 			return fmt.Errorf("backup: %s lies beside it", filepath.Base(path)+suffix)
 		}
 	}

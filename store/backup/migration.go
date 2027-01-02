@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"thingfabric.dev/go-fabric/internal/atomicfile"
@@ -40,17 +39,14 @@ type underWay struct {
 // beforeOpen does what has to be done before the role of the store opens it: the copies
 // of one whose factory reset was begun go, and those in clear of one that is sealed; and one
 // whose schema the open would migrate is copied.
-func (b *beginning) beforeOpen(ctx context.Context, d *Directory, it *item) {
+func (b *beginning) beforeOpen(ctx context.Context, it *item) {
 	db, err := b.held[it.Name].Open()
 	if err != nil {
 		return // the role's own open says what is wrong with the file
 	}
 	pending, err := storeseam.ResetPending(ctx, db)
 	if err == nil && !pending {
-		it.Dropped, it.DropErr = dropClear(ctx, b.dir, db, copiesOf(b.dir, it.Name, it.former))
-		if slices.Contains(it.Dropped, filepath.Join(SetAside, it.Name, it.Name)) {
-			it.SetAside = false
-		}
+		b.dropClear(ctx, db, it)
 		b.copyBeforeMigration(ctx, db, it) // closes db
 		return
 	}
@@ -58,7 +54,7 @@ func (b *beginning) beforeOpen(ctx context.Context, d *Directory, it *item) {
 	if err != nil {
 		return // as above
 	}
-	if err := d.forget(it.Name); err != nil {
+	if err := b.d.forget(it.Name); err != nil {
 		// The role must not end the reset before the copies are gone: nothing would
 		// tell of them afterwards.
 		it.Source, it.Reason, it.Err = None, Refused, err

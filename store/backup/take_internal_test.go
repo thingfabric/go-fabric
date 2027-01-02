@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -37,7 +38,7 @@ func TestTakeWhileServing(t *testing.T) {
 	write(t, filepath.Join(dir, "settings.json"), "{}")
 	snapshot, end := handleSnapshot(t, filepath.Join(dir, node), older)
 	defer end()
-	if _, err := d.Take(t.Context(), map[string]Snapshotter{node: snapshot}, set.Files); err != nil {
+	if err := d.Take(t.Context(), map[string]Snapshotter{node: snapshot}, set.Files); err != nil {
 		t.Fatal(err)
 	}
 	if standing, err := Standing(dir); err != nil || !standing {
@@ -77,14 +78,14 @@ func TestATakeThatFailsChangesNothing(t *testing.T) {
 		stores func(d *Directory) map[string]Snapshotter
 		ends   bool // the context does
 		is     error
-		missed []string
+		names  []string // the error says
 	}{
 		"no store at all": {stores: func(d *Directory) map[string]Snapshotter {
 			return map[string]Snapshotter{"x.db": d.Closed("x.db"), "y.db": func(context.Context, string) error { return refused }}
-		}, files: []File{{Name: "settings.json"}}, is: store.ErrNoStore, missed: []string{"x.db", "y.db"}},
+		}, files: []File{{Name: "settings.json"}}, is: store.ErrNoStore, names: []string{"x.db", "y.db"}},
 		"no file at all": {
 			stores: func(*Directory) map[string]Snapshotter { return nil },
-			files:  []File{{Name: "settings.json", Check: func([]byte) error { return refused }}}, is: refused, missed: []string{"settings.json"},
+			files:  []File{{Name: "settings.json", Check: func([]byte) error { return refused }}}, is: refused, names: []string{"settings.json"},
 		},
 		"a full disk": {stores: func(d *Directory) map[string]Snapshotter {
 			return map[string]Snapshotter{node: d.Closed(node), "x.db": full}
@@ -98,7 +99,7 @@ func TestATakeThatFailsChangesNothing(t *testing.T) {
 		"a name":      {stores: func(d *Directory) map[string]Snapshotter { return map[string]Snapshotter{"../x": d.Closed(node)} }, is: ErrName},
 		"a name, closed": {stores: func(d *Directory) map[string]Snapshotter {
 			return map[string]Snapshotter{node: d.Closed("../x")}
-		}, is: ErrName, missed: []string{node}},
+		}, is: ErrName, names: []string{node}},
 		"a file's name":    {stores: closed, files: []File{{Name: "../x"}}, is: ErrName},
 		"a store and file": {stores: closed, files: []File{{Name: node}}, is: ErrName},
 		"a file twice":     {stores: closed, files: []File{{Name: "a.json"}, {Name: "a.json"}}, is: ErrName},
@@ -116,12 +117,18 @@ func TestATakeThatFailsChangesNothing(t *testing.T) {
 			if tc.ends {
 				end()
 			}
-			missed, err := d.Take(ctx, tc.stores(d), tc.files)
+			err := d.Take(ctx, tc.stores(d), tc.files)
 			if !errors.Is(err, tc.is) {
 				t.Errorf("Take = %v, want %v", err, tc.is)
 			}
-			if got := namesOf(missed); !slices.Equal(got, tc.missed) {
-				t.Errorf("missed are %q, want %q", got, tc.missed)
+			var incomplete *IncompleteError
+			if errors.As(err, &incomplete) {
+				t.Errorf("Take = %v, which says that there is a snapshot", err)
+			}
+			for _, n := range tc.names {
+				if err != nil && !strings.Contains(err.Error(), n) {
+					t.Errorf("%v does not name %s", err, n)
+				}
 			}
 			sameTree(t, "a failed take", tree(t, dir), before)
 			take(t, d, node)
@@ -145,7 +152,7 @@ func TestTakeNeedsTheMarker(t *testing.T) {
 	if err := os.Remove(filepath.Join(dir, Marker)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := d.Take(t.Context(), map[string]Snapshotter{node: d.Closed(node)}, nil); !errors.Is(err, ErrNotBegun) {
+	if err := d.Take(t.Context(), map[string]Snapshotter{node: d.Closed(node)}, nil); !errors.Is(err, ErrNotBegun) {
 		t.Errorf("Take = %v, want ErrNotBegun", err)
 	}
 }
@@ -176,8 +183,8 @@ func TestOpenedRemovesWhatTheStartFound(t *testing.T) {
 		t.Error("the snapshot is there after the last store opened")
 	}
 
-	d, _ = mustBegin(t, dir, two) // the snapshot is left over
-	take(t, d, node, "second.db") // and a backup begins before the stores were reported
+	d, _ = mustBegin(t, dir, two)                  // the snapshot is left over
+	take(t, d, node, "second.db", "settings.json") // and a backup begins before the stores were reported
 	before := tree(t, filepath.Join(dir, Dir))
 	opened(t, d, node)
 	opened(t, d, "second.db")
@@ -238,7 +245,7 @@ func TestExcludes(t *testing.T) {
 	d, _ := mustBegin(t, dir, one)
 	snapshot, end := handleSnapshot(t, filepath.Join(dir, node), newer)
 	defer end()
-	if _, err := d.Take(t.Context(), map[string]Snapshotter{node: snapshot}, nil); err != nil {
+	if err := d.Take(t.Context(), map[string]Snapshotter{node: snapshot}, nil); err != nil {
 		t.Fatal(err)
 	}
 	for _, rel := range []string{
@@ -370,7 +377,7 @@ func TestBeginOnAFullDisk(t *testing.T) {
 	if err != nil || got[0].Reason != AtRest {
 		t.Fatalf("Begin on a full disk = %+v, %v", got, err)
 	}
-	if _, err := d.Take(t.Context(), map[string]Snapshotter{node: d.Closed(node)}, nil); err == nil {
+	if err := d.Take(t.Context(), map[string]Snapshotter{node: d.Closed(node)}, nil); err == nil {
 		t.Error("Take on a full disk reported success")
 	}
 	if got[0].NumbersErr == nil {
@@ -417,8 +424,21 @@ func TestTheSnapshotOfARefusedStoreStays(t *testing.T) {
 			t.Fatalf("decisions: %+v", got)
 		}
 		opened(t, d, "second.db")
-		if _, err := d.Take(t.Context(), map[string]Snapshotter{"second.db": d.Closed("second.db")}, nil); !errors.Is(err, ErrRefused) {
-			t.Errorf("Take = %v, want ErrRefused", err)
+		others := map[string]Snapshotter{"second.db": d.Closed("second.db")}
+		if manifestGone { // nobody can tell what is the last copy
+			if err := d.Take(t.Context(), others, nil); !errors.Is(err, ErrRefused) {
+				t.Errorf("Take = %v, want ErrRefused", err)
+			}
+		} else {
+			for range 2 {
+				if missed := missedBy(t, d, others, nil); len(missed) != 1 || missed[0].Name != node || missed[0].Kept.IsZero() {
+					t.Errorf("missed %+v, want the refused store with its copy", missed)
+				}
+			}
+			restored := archive(t, dir)
+			if _, got := mustBegin(t, restored, two); got[0].Reason != Refused || got[1].Reason != Restored {
+				t.Errorf("the archive: %+v, want the sound store restored", got)
+			}
 		}
 		if err := d.Remove(); err != nil {
 			t.Error(err)

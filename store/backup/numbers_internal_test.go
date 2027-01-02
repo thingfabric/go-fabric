@@ -160,6 +160,10 @@ func TestTheNumbersOfANewerStoreWait(t *testing.T) {
 	if c := readStore(t, file); c != older {
 		t.Errorf("the store is %+v, want it unchanged", c)
 	}
+	// It runs as it is, and so does not answer for a raise under a name from before.
+	if m, _, err := readMark(filepath.Join(dir, Marker)); err != nil || len(m.Changing) != 0 || len(m.Taken) != 0 {
+		t.Errorf("the marker: %+v, %v", m, err)
+	}
 	stamp(-1)
 	mustBegin(t, dir, one)
 	if c := readStore(t, file); c.event != older.event+raised {
@@ -246,7 +250,7 @@ func TestForgetDoesNotWaitForATake(t *testing.T) {
 	began, reset := make(chan struct{}), make(chan struct{})
 	taken := make(chan error, 1)
 	go func() {
-		_, err := d.Take(t.Context(), map[string]Snapshotter{node: func(ctx context.Context, path string) error {
+		err := d.Take(t.Context(), map[string]Snapshotter{node: func(ctx context.Context, path string) error {
 			close(began)
 			<-reset // the node's snapshot waits for its reset
 			return d.Closed(node)(ctx, path)
@@ -254,7 +258,7 @@ func TestForgetDoesNotWaitForATake(t *testing.T) {
 		taken <- err
 	}()
 	<-began
-	if _, err := d.Take(t.Context(), nil, nil); !errors.Is(err, ErrTaking) {
+	if err := d.Take(t.Context(), nil, nil); !errors.Is(err, ErrTaking) {
 		t.Errorf("a second Take = %v, want ErrTaking", err)
 	}
 	if err := d.Forget(node); err != nil {
@@ -298,7 +302,7 @@ func TestAPlainFileBesideAnUnreadableManifest(t *testing.T) {
 		}
 		d, got := mustBegin(t, dir, set)
 		opened(t, d, node)
-		_, err := d.Take(t.Context(), map[string]Snapshotter{node: d.Closed(node)}, nil)
+		err := d.Take(t.Context(), map[string]Snapshotter{node: d.Closed(node)}, nil)
 		if !damaged && (got[1].Reason != Missing || err != nil) {
 			t.Errorf("%v, and Take = %v, want it missing and a snapshot", got[1].Reason, err)
 		}

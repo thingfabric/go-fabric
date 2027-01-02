@@ -105,7 +105,26 @@ func TestAStoreMadeWhileRunning(t *testing.T) {
 			if err := d.Forget(second); err != nil {
 				t.Fatal(err)
 			}
+			opened(t, d, second) // the role is up again
 		}, reason: Running, event: newer.event},
+		"reset in place, and the end before it was told": {after: func(t *testing.T, dir string, d *Directory) {
+			t.Helper()
+			writeStore(t, filepath.Join(dir, second), newer)
+			opened(t, d, second)
+			if err := d.Forget(second); err != nil {
+				t.Fatal(err)
+			}
+		}, reason: AtRest, event: newer.event + raised},
+		"lay there, and its copies were forgotten": {before: func(t *testing.T, dir string, _ *Directory) {
+			t.Helper()
+			writeStore(t, filepath.Join(dir, second), older)
+		}, after: func(t *testing.T, _ string, d *Directory) {
+			t.Helper()
+			if err := d.Forget(second); err != nil {
+				t.Fatal(err)
+			}
+			opened(t, d, second)
+		}, reason: AtRest, event: older.event + raised},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -215,7 +234,7 @@ func TestAnAnnouncementMakesUpForTheMarker(t *testing.T) {
 	if err := os.Remove(filepath.Join(dir, Marker)); err != nil {
 		t.Fatal(err)
 	}
-	d.unmarked = &m
+	d.unsaved, d.first = &m, true
 	writeStore(t, filepath.Join(dir, second), newer)
 	opened(t, d, second)
 	if reason, event := nextStart(t, dir); reason != Running || event != newer.event {
@@ -230,7 +249,7 @@ func TestAnnouncementsWhileTaking(t *testing.T) {
 	dir := t.TempDir()
 	writeStore(t, filepath.Join(dir, node), older)
 	a, _ := mustBegin(t, dir, one)
-	b, _ := mustBegin(t, dir, Set{})
+	b, _ := beginBeside(t, dir, Set{})
 	names := make([]string, 0, 6)
 	var wg sync.WaitGroup
 	for i := range cap(names) {
@@ -249,8 +268,8 @@ func TestAnnouncementsWhileTaking(t *testing.T) {
 	}
 	wg.Go(func() {
 		for range 3 {
-			if missed, err := a.Take(t.Context(), closedOf(a, node), nil); err != nil || len(missed) > 0 {
-				t.Errorf("Take = %+v, %v", missed, err)
+			if err := a.Take(t.Context(), closedOf(a, node), nil); err != nil {
+				t.Error(err)
 			}
 		}
 	})

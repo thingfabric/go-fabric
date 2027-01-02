@@ -46,9 +46,10 @@ that lists a directory and then reads it fails on a file that is gone.
    without the marker is checked whole, and its numbers rise by the same step, in place:**
    the archive of a daemon at rest may be older than what the daemon did since, and nothing
    in the directory says so. So no number a peer remembers goes back on either way. The step
-   belongs to the decision: its name is on the disk before the first change and in each store
-   with the raised numbers, in one transaction, so a start that is cut or fails again and
-   again adds one step in all. The first start of a release with this package cannot be told
+   belongs to one change of one store: a name drawn for it is on the disk before the change and in the
+   store with the raised numbers, in one transaction, so a start that is cut or fails again and
+   again adds one step in all. The name is used once. A copy made of the store later carries it
+   as well, and a second use would take that copy for one that was raised. The first start of a release with this package cannot be told
    from such an archive and takes the step too.
 7. **Plain files are taken and restored with the stores,** with a check of the host's. Stores
    and the settings that name them are of one moment. `Take` is given both for the moment; what
@@ -63,21 +64,28 @@ that lists a directory and then reads it fails on a file that is gone.
 9. **No copy in clear outlives the sealing of its store.** A sealed store whose directory
    holds a copy from before gives its secrets away all the same. The packages that keep
    secrets register how to tell from a database whether it gives them away; the start that
-   seals a store removes the copies that do, or the next one, and the host is told. That
+   seals a store removes the copies that do, or the next one, and the host is told. The damaged
+   file a start set aside waits for the next process, for it alone has what was written last;
+   the decision says that it may hold secrets in clear. That
    costs the way back to the release or the configuration without sealing.
-10. **The marker lists what was taken over.** One marker for the directory would answer for a
-   store no start has looked at. A name it does not list is checked and raised. `Opened`
+10. **The marker lists what was taken over, and is there.** One marker for the directory would answer for a
+   store no start has looked at, and a name without a store for whatever file comes to lie
+   there. So a store that is new, missing or damaged at a start is not listed; the marker keeps
+   apart that there was one. A name it does not list is checked and raised. `Opened`
    lists a store the daemon made while it ran, once the store is set up and its name is on the
    disk, and only where its file did not lie there when `Begin` decided. So a cut at any
    point, and a store no start was told of, costs one step of the numbers and never saves
-   one. `Forget` of a deleted store takes the name off.
+   one. `Forget` takes the name off. What a process knows of a directory is one state, however
+   many `Begin` it makes on it.
 11. **A reset that was begun takes the copies with it.** The store says that it was; `Begin`
    sees it and removes the store's copies before the role ends the reset. The host has no
    duty there.
 12. **A backup goes on without what it cannot copy, and says so.** `Take` copies every store
-   and file it can, checks each copy, and returns those it missed. What is not about one file
-   (the context, a full disk, a folder that takes no file, not one store copied) fails it,
-   and the former snapshot stays. The manifest keeps what was missed, and an older good copy
+   and file it can, checks each copy, and returns an `*IncompleteError` that names what is
+   missing. It is an error, as a snapshot without a store is none to take for a whole one, and a
+   type of its own, as the snapshot stands. What is not about one file
+   (the context, a full disk, a folder that takes no file, not one store copied, a former
+   snapshot that cannot be read) is any other error, and the former snapshot stays. The manifest keeps what was missed, and an older good copy
    the former snapshot had of it goes along with its own time. That copy is decided on its
    own at a restore: the live file if it is whole, else the older copy, else a refusal of
    that store alone.
@@ -127,6 +135,11 @@ that lists a directory and then reads it fails on a file that is gone.
   archive does not say what it lacks.
 - **The former snapshot removed before the new one is made:** less room on the disk, but the
   last good copy of a store damaged since would go with it.
+- **The missed stores as a result beside the error:** a host that looks at the error alone
+  would take an incomplete snapshot for a whole one.
+- **The identity of the file on the marker,** to see a store that was replaced by hand: inode
+  numbers are not stable on every file system a daemon runs on, and each false alarm costs a
+  step of the numbers.
 - **A call of its own for a store the daemon made:** the host would have to know which of two
   calls a store needs after its role is built. `Opened` can tell by what lay there.
 - **Refusing a migration without a copy:** an update on a full disk would keep the daemon
@@ -142,7 +155,10 @@ that lists a directory and then reads it fails on a file that is gone.
   the format needs a reader for the former one.
 - The archive is larger during a backup: it holds each store twice. A second snapshot needs
   its room beside the first until it is whole.
-- A host that ignores what `Take` missed has backups that lack a store, and no error.
+- A host that takes an `*IncompleteError` for a failed backup has none while one store is
+  damaged.
+- A listed store that somebody replaces by an older copy while the daemon is stopped cannot be
+  told from the one that lay there, and its numbers go back; `store.Restore` is the way.
 - Updating to the first release with this package costs each store one step of its numbers:
   event numbers by 2^32, endpoint numbers by 1000 of 65534, ConfigurationVersions by 1000,
   upon which controllers read the configuration again, the counters of Check-In and

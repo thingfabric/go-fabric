@@ -478,6 +478,23 @@ func TestAStartCutAtEachStep(t *testing.T) {
 			tear(t, filepath.Join(dir, node))
 			return dir
 		},
+		"former over damaged in place": func(t *testing.T) string {
+			t.Helper()
+			dir := t.TempDir()
+			writeStore(t, filepath.Join(dir, node), newer)
+			mustBegin(t, dir, one)
+			writeStore(t, filepath.Join(dir, node+".snapshot"), older)
+			dropStore(t, dir, node+".snapshot", "-wal", "-shm")
+			tear(t, filepath.Join(dir, node))
+			return dir
+		},
+		"at rest in place": func(t *testing.T) string {
+			t.Helper()
+			dir := t.TempDir()
+			mustBegin(t, dir, Set{})
+			writeStore(t, filepath.Join(dir, node), older)
+			return dir
+		},
 		"older over damaged": func(t *testing.T) string {
 			t.Helper()
 			dir := carried(t)
@@ -492,11 +509,12 @@ func TestAStartCutAtEachStep(t *testing.T) {
 			t.Parallel()
 			var all []string
 			uncut := lay(t)
-			if _, _, err := begin(t.Context(), uncut, one, func(step string) bool { all = append(all, step); return false }); err != nil {
+			_, whole, err := begin(t.Context(), uncut, one, func(step string) bool { all = append(all, step); return false })
+			if err != nil {
 				t.Fatal(err)
 			}
 			want := readStore(t, filepath.Join(uncut, node))
-			if len(all) < 6 && name != "at rest" {
+			if len(all) < 6 && !strings.HasPrefix(name, "at rest") {
 				t.Fatalf("the steps are %v: the test does not see those of store.Restore", all)
 			}
 			for i, step := range all {
@@ -512,6 +530,9 @@ func TestAStartCutAtEachStep(t *testing.T) {
 					if got[0].Err != nil {
 						t.Fatal(got[0].Err)
 					}
+					if step != "keep what is set aside" && (got[0].Reason != whole[0].Reason || got[0].Source != whole[0].Source || got[0].SetAside != whole[0].SetAside) {
+						t.Errorf("the start after it tells %+v, and one that was not cut %+v", got[0], whole[0])
+					}
 					c := readStore(t, filepath.Join(dir, node))
 					if c.value != older.value || c.event <= older.event {
 						t.Errorf("the store is %+v, want that of the snapshot %+v with a higher number", c, older)
@@ -523,7 +544,7 @@ func TestAStartCutAtEachStep(t *testing.T) {
 						t.Errorf("the event number is %d, below the %d of the store it replaced", c.event, newer.event)
 					}
 					aside := filepath.Join(dir, SetAside, node, node)
-					if name == "at rest" || name == "no live store" {
+					if strings.HasPrefix(name, "at rest") || name == "no live store" {
 						if isThere(t, filepath.Join(dir, SetAside)) {
 							t.Error("something is set aside that was never replaced")
 						}

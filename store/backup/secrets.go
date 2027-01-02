@@ -43,37 +43,17 @@ func copiesOf(dir, name, former string) (copies []string) {
 	return copies
 }
 
-// dropClear removes those of copies that hold a secret in clear which the store live has
-// sealed or no more, and names them. Both sides are judged by what the databases say. A
-// copy nobody can read counts as one in clear.
-func dropClear(ctx context.Context, dir string, live *sql.DB, copies []string) (dropped []string, err error) {
-	if len(copies) == 0 {
-		return nil, nil
-	}
-	now, err := secretsOf(ctx, live)
-	if err != nil {
-		return nil, fmt.Errorf("backup: judge whether the store is sealed: %w", err)
-	}
+// dropClear removes those of copies that hold a secret in clear which a store that holds
+// what now says has sealed or no more, and names them. A copy nobody can read counts as
+// one in clear.
+func dropClear(ctx context.Context, dir string, now []storeseam.SecretState, copies []string) (dropped []string, err error) {
 	var errs []error
 	for _, path := range copies {
-		clearThere := false
-		for i, state := range now {
-			if state < storeseam.SecretScrubOwed {
-				continue
-			}
-			then := storeseam.SecretClear
-			if err := storeseam.Look(ctx, filepath.Join(dir, path), func(db *sql.DB) (err error) {
-				then, err = storeseam.Secrets[i].State(ctx, db)
-				return err
-			}); err != nil {
-				then = storeseam.SecretClear
-			}
-			if ctx.Err() != nil {
-				return dropped, errors.Join(append(errs, ctx.Err())...)
-			}
-			clearThere = clearThere || then == storeseam.SecretClear || then == storeseam.SecretScrubOwed
+		clearThere, err := inClear(ctx, filepath.Join(dir, path), now)
+		if ctx.Err() != nil {
+			return dropped, errors.Join(append(errs, ctx.Err())...)
 		}
-		if !clearThere {
+		if !clearThere && err == nil {
 			continue
 		}
 		if err := dropCopy(dir, path); err != nil {
@@ -83,6 +63,54 @@ func dropClear(ctx context.Context, dir string, live *sql.DB, copies []string) (
 		dropped = append(dropped, path)
 	}
 	return dropped, errors.Join(errs...)
+}
+
+// inClear reports whether the copy of a store at path holds a secret in clear which the
+// store has sealed or no more, by what it holds now. An err is a copy that cannot be read,
+// where that matters.
+func inClear(ctx context.Context, path string, now []storeseam.SecretState) (bool, error) {
+	for i, state := range now {
+		if state < storeseam.SecretScrubOwed {
+			continue
+		}
+		var then storeseam.SecretState
+		if err := storeseam.Look(ctx, path, func(db *sql.DB) (err error) {
+			then, err = storeseam.Secrets[i].State(ctx, db)
+			return err
+		}); err != nil {
+			return false, err
+		}
+		if then == storeseam.SecretClear || then == storeseam.SecretScrubOwed {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// dropClear is the dropping of a start that has the store of it open as db. A damaged file
+// that this process set aside stays, for what was written last is in it alone: the decision
+// says that it may hold secrets in clear, and the next process drops it.
+func (b *beginning) dropClear(ctx context.Context, db *sql.DB, it *item) {
+	now, err := secretsOf(ctx, db)
+	if err != nil {
+		it.DropErr = fmt.Errorf("backup: judge whether the store is sealed: %w", err)
+		return
+	}
+	b.d.safe[it.Name] = now
+	aside := filepath.Join(SetAside, it.Name, it.Name)
+	copies := copiesOf(b.dir, it.Name, it.former)
+	if it.SetAside && (it.Reason == RestoredOverDamaged || it.Reason == RestoredFormerOverDamaged || it.Reason == RestoredOlder) {
+		b.d.kept[it.Name] = true
+	}
+	if b.d.kept[it.Name] && slices.Contains(copies, aside) {
+		copies = without(copies, aside)
+		clearThere, err := inClear(ctx, filepath.Join(b.dir, aside), now)
+		it.AsideInClear = clearThere || err != nil
+	}
+	it.Dropped, it.DropErr = dropClear(ctx, b.dir, now, copies)
+	if slices.Contains(it.Dropped, aside) {
+		it.SetAside = false
+	}
 }
 
 // secretsOf judges db by each of [storeseam.Secrets], in their order.
@@ -126,15 +154,20 @@ func (d *Directory) dropClearOpened(ctx context.Context, name string) (dropped [
 	}
 	if s != nil {
 		// One whose manifest cannot be read goes when every store has opened, and nobody
-		// restores from it. An older copy stays until a backup has a new one.
+		// restores from it. An older copy stays until a backup has a new one. One that was
+		// made of the store before it was sealed goes with its snapshot, which an archiver
+		// may be reading, and is not carried into another ([state.safe]).
 		if e, _ := s.manifest.entry(name); s.err != nil || e.older() {
 			if there, err := holdsSomething(filepath.Join(s.dir, name)); err == nil && there {
 				copies = append(copies, inSnapshot)
 			}
 		}
 	}
+	if d.kept[name] {
+		copies = without(copies, filepath.Join(SetAside, name, name))
+	}
 	live := filepath.Join(d.dir, name)
-	if there, err := storeseam.FileExists(live); err != nil || !there || len(copies) == 0 {
+	if there, err := storeseam.FileExists(live); err != nil || !there {
 		return nil, err
 	}
 	db, err := store.OpenSQLite(live)
@@ -142,12 +175,15 @@ func (d *Directory) dropClearOpened(ctx context.Context, name string) (dropped [
 		return nil, err
 	}
 	defer func() { err = errors.Join(err, db.Close()) }()
-	dropped, err = dropClear(ctx, d.dir, db, copies)
+	now, err := secretsOf(ctx, db)
+	if err != nil {
+		return nil, fmt.Errorf("backup: judge whether the store is sealed: %w", err)
+	}
+	d.safe[name] = now
+	dropped, err = dropClear(ctx, d.dir, now, copies)
 	if s != nil && s.err == nil && slices.Contains(dropped, inSnapshot) {
 		id, dropErr := s.drop(d.refused, func(e manifestEntry) bool { return e.Name == name })
-		if d.left && d.found == s.id {
-			d.found, d.left = id, id != ""
-		}
+		d.renamed(s.id, id)
 		err = errors.Join(err, dropErr)
 	}
 	return dropped, err

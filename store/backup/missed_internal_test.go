@@ -53,9 +53,8 @@ func carried(t *testing.T) string {
 		writeStore(t, filepath.Join(dir, n), newer)
 	}
 	tear(t, filepath.Join(dir, node))
-	missed, err := d.Take(t.Context(), closedOf(d, node, second, third), nil)
-	if err != nil || len(missed) != 1 || missed[0].Name != node || missed[0].Kept.IsZero() {
-		t.Fatalf("Take = %+v, %v, want the store missed and its older copy kept", missed, err)
+	if missed := missedBy(t, d, closedOf(d, node, second, third), nil); len(missed) != 1 || missed[0].Name != node || missed[0].Kept.IsZero() {
+		t.Fatalf("missed %+v, want the store and its older copy kept", missed)
 	}
 	if err := os.Remove(filepath.Join(dir, node)); err != nil {
 		t.Fatal(err)
@@ -86,9 +85,9 @@ func TestADamagedStoreIsMissed(t *testing.T) {
 			damage(t, filepath.Join(dir, second))
 			write(t, filepath.Join(dir, settings), "{")
 			bad := errors.New("not JSON")
-			missed, err := d.Take(t.Context(), closedOf(d, node, second, third), []File{{Name: settings, Check: func([]byte) error { return bad }}})
-			if err != nil || !slices.Equal(namesOf(missed), []string{second, settings}) {
-				t.Fatalf("Take = %+v, %v, want the damaged store and file missed", missed, err)
+			missed := missedBy(t, d, closedOf(d, node, second, third), []File{{Name: settings, Check: func([]byte) error { return bad }}})
+			if !slices.Equal(namesOf(missed), []string{second, settings}) {
+				t.Fatalf("missed %+v, want the damaged store and file", missed)
 			}
 			if m := missed[0]; !m.Store || m.Err == nil || !m.Kept.IsZero() {
 				t.Errorf("missed: %+v", m)
@@ -194,8 +193,8 @@ func TestTheLastGoodCopyIsCarriedOver(t *testing.T) {
 	first, _ := s.manifest.entry(node)
 	tear(t, filepath.Join(dir, node))
 	for _, stores := range [][]string{{node, second}, {second, third}} { // tried again, then left out
-		if _, err := d.Take(t.Context(), closedOf(d, stores...), nil); err != nil {
-			t.Fatal(err)
+		if missed := missedBy(t, d, closedOf(d, stores...), nil); !missed[0].Kept.Equal(first.Time) && !errors.Is(missed[0].Err, ErrLeftOut) {
+			t.Errorf("a Take of %v missed %+v", stores, missed)
 		}
 		if s, err = readSnapshot(dir); err != nil {
 			t.Fatal(err)
@@ -225,22 +224,37 @@ func TestTheLastGoodCopyIsCarriedOver(t *testing.T) {
 	}
 }
 
-// What is gone from the directory, and a copy that is no good itself, is not carried.
-func TestWhatIsNotCarriedOver(t *testing.T) {
+// What a Take is not given is in its answer where the snapshot before it had it, whether
+// the file is still there or not, and so is a copy that is given up as it is no good.
+func TestWhatTheFormerSnapshotHadIsTold(t *testing.T) {
 	t.Parallel()
 	dir, d := threeStores(t)
-	take(t, d, node, second, third)
-	_ = os.Remove(filepath.Join(dir, third)) // left out, and deleted without a Forget
+	write(t, filepath.Join(dir, settings), "{}")
+	take(t, d, node, second, third, settings)
+	dropStore(t, dir, third) // gone without a Forget
+	_ = os.Remove(filepath.Join(dir, settings))
 	tear(t, filepath.Join(dir, second))
 	tear(t, filepath.Join(dir, Dir, second))
-	missed, err := d.Take(t.Context(), closedOf(d, node, second), nil)
-	if err != nil || !slices.Equal(namesOf(missed), []string{second}) || !missed[0].Kept.IsZero() {
-		t.Fatalf("Take = %+v, %v", missed, err)
+	missed := missedBy(t, d, closedOf(d, node, second), []File{{Name: settings}})
+	if !slices.Equal(namesOf(missed), []string{second, third}) {
+		t.Fatalf("missed %+v, want the damaged store and the one that was left out", missed)
 	}
-	for _, n := range []string{second, third} {
-		if isThere(t, filepath.Join(dir, Dir, n)) {
-			t.Errorf("%s is in the new snapshot", n)
+	if m := missed[0]; !m.Kept.IsZero() || !m.Dropped || errors.Is(m.Err, ErrLeftOut) {
+		t.Errorf("the damaged store: %+v, want its damaged copy given up", m)
+	}
+	if m := missed[1]; m.Kept.IsZero() || m.Dropped || !errors.Is(m.Err, ErrLeftOut) {
+		t.Errorf("the store that is gone: %+v, want its copy kept", m)
+	}
+	for n, want := range map[string]bool{node: true, second: false, third: true, settings: false} {
+		if isThere(t, filepath.Join(dir, Dir, n)) != want {
+			t.Errorf("%s is in the new snapshot: %v, want %v", n, !want, want)
 		}
+	}
+	if err := d.Forget(third); err != nil {
+		t.Fatal(err)
+	}
+	if got := namesOf(missedBy(t, d, closedOf(d, node, second), nil)); !slices.Equal(got, []string{second}) {
+		t.Errorf("after the Forget missed are %q", got)
 	}
 }
 
@@ -255,8 +269,8 @@ func TestNoOlderCopyInClearStaysOfASealedStore(t *testing.T) {
 	take(t, d, node, second)
 	failing := closedOf(d, second)
 	failing[node] = d.Closed("none.db")
-	if missed, err := d.Take(t.Context(), failing, nil); err != nil || missed[0].Kept.IsZero() {
-		t.Fatalf("Take = %+v, %v", missed, err)
+	if missed := missedBy(t, d, failing, nil); missed[0].Kept.IsZero() {
+		t.Fatalf("missed %+v", missed)
 	}
 	if got := holding(t, filepath.Join(dir, Dir), clearSecret); len(got) != 1 {
 		t.Fatalf("the secret is in %v: the test cannot see a copy", got)
@@ -316,9 +330,7 @@ func TestATakeCutAtEachStep(t *testing.T) {
 	var all []string
 	_, d := lay(t)
 	d.steps = func(step string) bool { all = append(all, step); return false }
-	if _, err := d.Take(t.Context(), closedOf(d, node, second, third), nil); err != nil {
-		t.Fatal(err)
-	}
+	missedBy(t, d, closedOf(d, node, second, third), nil)
 	if len(all) != 4 {
 		t.Fatalf("the steps are %q", all)
 	}
@@ -328,7 +340,7 @@ func TestATakeCutAtEachStep(t *testing.T) {
 			dir, d := lay(t)
 			n := 0
 			d.steps = func(string) bool { n++; return n == i+1 }
-			if _, err := d.Take(t.Context(), closedOf(d, node, second, third), nil); !errors.Is(err, errInterrupted) {
+			if err := d.Take(t.Context(), closedOf(d, node, second, third), nil); !errors.Is(err, errInterrupted) {
 				t.Fatalf("Take = %v, want it cut", err)
 			}
 			archived := archive(t, dir)
@@ -444,9 +456,8 @@ func TestACopyThatIsNotWholeIsMissed(t *testing.T) {
 		zeroLastPage(t, path)
 		return os.WriteFile(path+"-journal", []byte("x"), 0o600)
 	}
-	missed, err := d.Take(t.Context(), stores, nil)
-	if err != nil || !slices.Equal(namesOf(missed), []string{second}) {
-		t.Fatalf("Take = %+v, %v, want the torn copy missed", missed, err)
+	if missed := missedBy(t, d, stores, nil); !slices.Equal(namesOf(missed), []string{second}) {
+		t.Fatalf("missed %+v, want the torn copy", missed)
 	}
 	if got, want := slices.Sorted(maps.Keys(tree(t, filepath.Join(dir, Dir)))), []string{manifestName, node}; !slices.Equal(got, want) {
 		t.Errorf("the snapshot holds %q, want %q", got, want)

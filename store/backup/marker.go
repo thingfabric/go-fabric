@@ -4,21 +4,17 @@
 package backup
 
 import (
-	"context"
 	"crypto/rand"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io/fs"
+	"maps"
 	"os"
-	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
-	"sync"
 
 	"thingfabric.dev/go-fabric/internal/atomicfile"
-	"thingfabric.dev/go-fabric/internal/storeseam"
-	"thingfabric.dev/go-fabric/store"
 )
 
 // begunFile has the content of the marker while the decision it stands for is carried
@@ -32,16 +28,88 @@ knows that the directory was restored, and takes the snapshot in ` + Dir + `/.
 
 // mark is the last line of the marker, as JSON.
 type mark struct {
-	// Decision is a name drawn for the decision. The stores whose numbers were raised
-	// for it carry it, so a start that goes on with the decision leaves them alone.
-	Decision string `json:"decision"`
-	// Snapshot is the id of the snapshot it was made on.
+	// Snapshot is the id of the snapshot the decision was made on.
 	Snapshot string `json:"snapshot,omitempty"`
 	// Taken are the files the daemon has taken over: checked whole, a store's numbers
-	// raised, or begun by the daemon itself. A start owes that to every file that is not
-	// among them, one of a role that was switched off until now for instance. In
-	// [begunFile] it is what the marker is to say when all goes well.
+	// raised, or begun by the daemon itself. A store is among them only while there is
+	// one: the name alone would answer for whatever file comes to lie under it. A start
+	// owes the taking over to every file that is not among them, one of a role that was
+	// switched off until now for instance.
 	Taken []string `json:"taken,omitempty"`
+	// Owed are the stores that were here and that a start has still to take over: the
+	// file was missing or damaged, or its numbers could not be raised.
+	Owed []string `json:"owed,omitempty"`
+	// Changing are the files a start is about to replace or to raise. One of a file in
+	// Taken is done with, but for [begunFile], where Taken is what the marker is to say.
+	Changing map[string]change `json:"changing,omitempty"`
+	// Forgetting are the names whose copies are about to go, see [Directory.Forget].
+	Forgetting []string `json:"forgetting,omitempty"`
+}
+
+// change is what a start is about to do to a file, so that the one after it, when that one
+// is cut short, neither does it twice nor takes its result for something else.
+type change struct {
+	// Decision is a name drawn for this one change. The store carries it from the
+	// transaction on that raises its numbers. It is never used for a second one: a copy
+	// made of the store carries it as well.
+	Decision string `json:"decision"`
+	// Reason is the [Reason] of it, as its text.
+	Reason string `json:"reason"`
+}
+
+func (m mark) clone() mark {
+	m.Taken, m.Owed, m.Forgetting = slices.Clone(m.Taken), slices.Clone(m.Owed), slices.Clone(m.Forgetting)
+	m.Changing = maps.Clone(m.Changing)
+	return m
+}
+
+// had reports whether there was a file of the name.
+func (m *mark) had(name string) bool {
+	return slices.Contains(m.Taken, name) || slices.Contains(m.Owed, name)
+}
+
+// take lists name as taken over.
+func (m *mark) take(name string) { m.Taken, m.Owed = with(m.Taken, name), without(m.Owed, name) }
+
+// owe takes name off the list, and keeps that there was a store of it.
+func (m *mark) owe(name string) {
+	m.Taken, m.Owed = without(m.Taken, name), with(m.Owed, name)
+}
+
+// drop takes name off for good.
+func (m *mark) drop(name string) {
+	m.Taken, m.Owed = without(m.Taken, name), without(m.Owed, name)
+	delete(m.Changing, name)
+}
+
+// with and without give a sorted list with the name, or without it.
+func with(names []string, name string) []string {
+	i, there := slices.BinarySearch(names, name)
+	if there {
+		return names
+	}
+	return slices.Insert(slices.Clone(names), i, name)
+}
+
+func without(names []string, name string) []string {
+	return slices.DeleteFunc(slices.Clone(names), func(n string) bool { return n == name })
+}
+
+// equal reports whether m and o say the same.
+func (m mark) equal(o mark) bool {
+	norm := func(m mark) mark {
+		m = m.clone()
+		for _, list := range []*[]string{&m.Taken, &m.Owed, &m.Forgetting} {
+			if len(*list) == 0 {
+				*list = nil
+			}
+		}
+		if len(m.Changing) == 0 {
+			m.Changing = nil
+		}
+		return m
+	}
+	return reflect.DeepEqual(norm(m), norm(o))
 }
 
 // readMark reads the marker at path; there is false for none. One without the line, a
@@ -57,7 +125,18 @@ func readMark(path string) (m mark, there bool, err error) {
 	if json.Unmarshal([]byte(text[strings.LastIndexByte(text, '\n')+1:]), &m) != nil {
 		m = mark{}
 	}
+	slices.Sort(m.Taken)
+	slices.Sort(m.Owed)
 	return m, true, nil
+}
+
+// done is m without what was to change of the files that are taken over by now.
+func (m mark) done() mark {
+	m = m.clone()
+	for _, name := range m.Taken {
+		delete(m.Changing, name)
+	}
+	return m
 }
 
 func writeMark(path string, m mark) error {
@@ -68,275 +147,160 @@ func writeMark(path string, m mark) error {
 	return atomicfile.WriteFile(path, []byte(markerText+string(line)+"\n"))
 }
 
-// marking is held from reading the marker to writing it: a host may have more than one
-// [Directory] on a data directory.
-var marking sync.Mutex
-
-// changeMark writes what change makes of the files the marker lists as taken over, as it
-// is on the disk now; equal names are no change. there is false for no marker.
-func changeMark(dir string, change func(taken map[string]bool)) (there bool, err error) {
-	marking.Lock()
-	defer marking.Unlock()
-	path := filepath.Join(dir, Marker)
-	m, there, err := readMark(path)
-	if err != nil || !there {
-		return there, err
-	}
-	return true, m.change(change, func(m mark) error { return writeMark(path, m) })
-}
-
-// change gives write the mark with the names change makes of Taken, if they are others.
-func (m mark) change(change func(taken map[string]bool), write func(mark) error) error {
-	taken := map[string]bool{}
-	for _, name := range m.Taken {
-		taken[name] = true
-	}
-	change(taken)
-	names := sortedNames(taken)
-	if slices.Equal(names, m.Taken) {
-		return nil
-	}
-	m.Taken = names
-	return write(m)
-}
-
 // readMarks reads the marker, or what a start that did not get through left of it.
 func (b *beginning) readMarks() (err error) {
-	if b.mark, b.marked, err = readMark(b.path(Marker)); err != nil {
+	if b.mark, b.marked, err = b.d.readMarker(); err != nil {
 		return err
 	}
 	if b.marked {
 		_ = os.Remove(b.path(begunFile))
-		for _, name := range b.mark.Taken {
-			b.took[name] = true
-		}
 	} else if b.mark, b.again, err = readMark(b.path(begunFile)); err != nil {
 		return err
 	}
+	b.onDisk = b.mark
 	return nil
 }
 
-// nameDecision names the decision: that of a start that was cut short on the same
-// snapshot goes on.
-func (b *beginning) nameDecision() {
+// nameSnapshot says which snapshot the decision is made on. What a start that was cut
+// short on the same one was about to change goes on.
+func (b *beginning) nameSnapshot() {
 	id := ""
 	if b.snap != nil {
 		id = b.snap.id
 	}
-	if b.mark.Decision == "" || !b.marked && b.mark.Snapshot != id {
-		b.mark, b.again = mark{Decision: rand.Text()}, false
-	}
 	if !b.marked {
-		b.mark.Snapshot = id
+		if !b.again || b.mark.Snapshot != id {
+			b.mark, b.again = mark{}, false
+		}
+		b.mark = mark{Snapshot: id, Changing: b.mark.Changing}
 	}
+	b.was, b.resumed = b.mark.Taken, b.mark.clone().Changing
 }
 
-// taken reports whether the daemon has taken the live file name over.
-func (b *beginning) taken(name string) bool { return b.took[name] }
+// taken reports whether the daemon had taken the live file name over before this start.
+func (b *beginning) taken(name string) bool { return slices.Contains(b.was, name) }
 
-// announce writes the decision's name to the disk before the first file changes for it.
-func (b *beginning) announce(items []*item) error {
-	b.named = b.again
-	if b.marked || b.named { // named: with the list of the start that was cut short
-		return nil
-	}
-	replaces, changes := false, false
-	b.mark.Taken = nil
+// settle brings m up to what this start made of items.
+func (b *beginning) settle(m mark, items []*item) mark {
+	m = m.clone()
+	named := map[string]bool{}
 	for _, it := range items {
-		b.mark.Taken = append(b.mark.Taken, it.Name)
-		replaces = replaces || it.from != ""
-		changes = changes || it.from != "" || it.Store && it.Source == Live
+		named[it.Name] = true
+		switch {
+		case !it.Store:
+			// A plain file has no numbers, so its name may stand without one.
+			if it.Reason != Refused {
+				m.take(it.Name)
+			}
+		case it.Source != None && it.NumbersErr == nil:
+			m.take(it.Name)
+		case it.Source != None:
+			m.owe(it.Name)
+			delete(m.Changing, it.Name) // it runs as it is, and is raised under a new name
+		case it.Reason == New:
+			m.drop(it.Name)
+		case it.unread && b.taken(it.Name): // nothing says that it is another one
+		default:
+			m.owe(it.Name)
+		}
 	}
-	slices.Sort(b.mark.Taken)
-	if !changes {
+	for _, name := range m.Taken {
+		if !named[name] && !b.lies(name) {
+			m.owe(name)
+		}
+	}
+	return m
+}
+
+// lies reports whether the directory has a file of the name, or is about to.
+func (b *beginning) lies(name string) bool {
+	there, err := holdsSomething(b.path(name))
+	pending, pendingErr := exists(b.path(name + ".restore-pending"))
+	return there || pending || err != nil || pendingErr != nil
+}
+
+// announce writes what is about to change to the disk before the first file does.
+func (b *beginning) announce(items []*item) error {
+	replaces, changes := false, false
+	next := b.mark.clone()
+	if !b.marked {
+		next = b.settle(next, items)
+	}
+	if next.Changing == nil {
+		next.Changing = map[string]change{}
+	}
+	for _, it := range items {
+		if it.from == "" && (!it.Store || it.Source != Live || b.taken(it.Name)) {
+			continue
+		}
+		replaces, changes = replaces || it.from != "", true
+		c := next.Changing[it.Name]
+		if c.Decision == "" {
+			c.Decision = rand.Text()
+		}
+		c.Reason = it.Reason.String()
+		next.Changing[it.Name] = c
+		if b.marked && it.Store {
+			next.owe(it.Name) // until it is through
+		}
+	}
+	b.mark = next
+	if !changes || (b.marked || b.again) && next.equal(b.onDisk) {
+		b.named = b.again
 		return nil
 	}
 	if err := b.steps.before("name the decision"); err != nil {
 		return err
 	}
-	if err := writeMark(b.path(begunFile), b.mark); err != nil {
-		if replaces {
+	path := b.path(begunFile)
+	if b.marked {
+		path = b.path(Marker)
+	}
+	if err := writeMark(path, next); err != nil {
+		if replaces && !b.marked {
 			return err
 		}
 		b.unnamed = err
 		return nil
 	}
-	b.named = true
+	b.onDisk, b.named = next, true
+	if b.marked {
+		b.d.unsaved = nil
+	}
 	return nil
 }
 
 // write writes the marker, and with it the decision is through.
-func (b *beginning) write(d *Directory, items []*item) error {
-	before := b.mark.Taken
-	replaced := false
-	for _, it := range items {
-		replaced = replaced || it.from != ""
-		if it.NumbersErr == nil && it.Reason != Refused {
-			b.took[it.Name] = true
-		}
-	}
-	b.mark.Taken = sortedNames(b.took)
-	if b.marked {
-		if !slices.Equal(b.mark.Taken, before) { // or the next start finds them done
-			_, _ = changeMark(b.dir, func(taken map[string]bool) {
-				for _, it := range items {
-					if b.took[it.Name] {
-						taken[it.Name] = true
-					}
-				}
-			})
-		}
+func (b *beginning) write(items []*item) error {
+	next := b.settle(b.mark, items)
+	if b.marked && next.done().equal(b.onDisk) && b.d.unsaved == nil {
 		return nil
 	}
 	if err := b.steps.before("mark"); err != nil {
 		return err
 	}
+	if b.marked {
+		_ = b.d.save(next) // or a later call, and the next start goes on with it
+		return nil
+	}
 	var err error
-	if b.named && slices.Equal(b.mark.Taken, before) {
+	if b.named && next.equal(b.onDisk) { // which needs no room on the disk
 		if err = os.Rename(b.path(begunFile), b.path(Marker)); err == nil {
 			err = syncFolder(b.dir)
 		}
-	} else if err = writeMark(b.path(Marker), b.mark); err == nil {
-		_ = os.Remove(b.path(begunFile))
+	} else {
+		err = b.d.save(next)
 	}
-	if err != nil {
-		if replaced {
-			return err // the next start must not take the live stores for the snapshot's
-		}
-		// Nothing was replaced, and the next start decides the same. A full disk
-		// does not keep the daemon down.
-		d.unmarked = &b.mark
-	}
-	return nil
-}
-
-// markLater writes the marker a start had no room for.
-func (d *Directory) markLater() error {
-	if d.unmarked == nil {
+	if err == nil {
 		return nil
 	}
-	return d.writeUnmarked(*d.unmarked)
-}
-
-func (d *Directory) writeUnmarked(m mark) error {
-	marking.Lock()
-	defer marking.Unlock()
-	if err := writeMark(filepath.Join(d.dir, Marker), m); err != nil {
-		return err
+	if slices.ContainsFunc(items, func(it *item) bool { return it.from != "" }) {
+		b.d.unsaved = nil
+		return err // the next start must not take the live stores for the snapshot's
 	}
-	_ = os.Remove(filepath.Join(d.dir, begunFile))
-	d.unmarked = nil
+	// Nothing was replaced, and the next start decides the same. A full disk does not
+	// keep the daemon down.
+	next = next.done()
+	b.d.unsaved, b.d.first = &next, true
 	return nil
-}
-
-// takeOver brings the store name onto the marker when the daemon made it since [Begin]:
-// the next start then goes on with it as with the others. Whatever lay in the directory
-// when Begin decided stays off, whoever opened it, for it may be older than what a peer
-// remembers; the start that names it raises its numbers.
-func (d *Directory) takeOver(ctx context.Context, name string) error {
-	m, marked, err := readMark(filepath.Join(d.dir, Marker))
-	if err != nil {
-		return err
-	}
-	if !marked && d.unmarked != nil {
-		m = *d.unmarked
-	}
-	if slices.Contains(m.Taken, name) {
-		return nil
-	}
-	live := filepath.Join(d.dir, name)
-	if there, err := storeseam.FileExists(live); err != nil {
-		return err
-	} else if !there {
-		return fmt.Errorf("%w: %s", store.ErrNoStore, name)
-	}
-	info, err := os.Stat(live)
-	if err != nil {
-		return err
-	}
-	if lay, there := d.lay[name]; there && lay == nil {
-		return nil
-	}
-	for _, lay := range d.lay {
-		if lay != nil && os.SameFile(lay, info) {
-			return nil
-		}
-	}
-	if !marked && d.unmarked == nil {
-		return ErrNotBegun
-	}
-	// A name on the marker without a store behind it would answer for whatever file
-	// comes to lie there.
-	if err := setUp(ctx, live); err != nil {
-		return err
-	}
-	if err := syncFolder(d.dir); err != nil {
-		return err
-	}
-	if err := d.steps.before("mark " + name); err != nil {
-		return err
-	}
-	add := func(taken map[string]bool) { taken[name] = true }
-	if d.unmarked != nil {
-		return d.unmarked.change(add, d.writeUnmarked)
-	}
-	if there, err := changeMark(d.dir, add); err != nil {
-		return err
-	} else if !there {
-		return ErrNotBegun
-	}
-	return nil
-}
-
-// setUp returns [store.ErrNoStore] for a database no role has set a store up in.
-func setUp(ctx context.Context, file string) (err error) {
-	db, err := store.OpenSQLite(file)
-	if err != nil {
-		return err
-	}
-	defer func() { err = errors.Join(err, db.Close()) }()
-	st, err := store.Inspect(ctx, db)
-	if err == nil && !st.Initialized {
-		err = fmt.Errorf("%w: %s", store.ErrNoStore, filepath.Base(file))
-	}
-	return err
-}
-
-// giveUp takes name off the marker once its file is gone, so that the marker does not
-// answer for another file of the name.
-func (d *Directory) giveUp(name string) error {
-	for _, file := range []string{name, name + ".restore-pending"} {
-		if there, err := exists(filepath.Join(d.dir, file)); err != nil || there {
-			return err
-		}
-	}
-	delete(d.lay, name)
-	remove := func(taken map[string]bool) { delete(taken, name) }
-	if d.unmarked != nil {
-		return d.unmarked.change(remove, func(m mark) error { d.unmarked = &m; return nil })
-	}
-	if err := d.steps.before("unmark " + name); err != nil {
-		return err
-	}
-	_, err := changeMark(d.dir, remove)
-	return err
-}
-
-// whatLies are the files of the folder dir by name, nil for one that cannot be looked at.
-func whatLies(dir string) (map[string]fs.FileInfo, error) {
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return nil, err
-	}
-	lie := map[string]fs.FileInfo{}
-	for _, e := range entries {
-		info, err := os.Stat(filepath.Join(dir, e.Name()))
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		} else if err != nil {
-			info = nil
-		}
-		lie[e.Name()] = info
-	}
-	return lie, nil
 }
