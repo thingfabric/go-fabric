@@ -74,18 +74,18 @@ that lists a directory and then reads it fails on a file that is gone.
 - **matter.js** (at `2fc8945be`). Its SQLite driver is in the write-ahead log too
   (`packages/nodejs/src/storage/sqlite/platform/NodeJsSqlite.ts:27`), with `synchronous`
   NORMAL (`:28`), where this module stays at EXTRA. Its close runs
-  `wal_checkpoint(TRUNCATE)` (`:35`, and `BunSqlite.ts:44` beside it), the like of the closing
+  `wal_checkpoint(TRUNCATE)` (`:35`, and `BunSqlite.ts:44` beside it, `db.exec`), the like of the closing
   checkpoint of decision 1; on Bun it clears the flag that keeps the log's file
-  (`BunSqlite.ts:38-39`), which decision 1 sets. A search for "backup" in the storage folders
+  (`SQLITE_FCNTL_PERSIST_WAL`, `BunSqlite.ts:38-39`), which decision 1 sets. A search for "backup" in the storage folders
   of its packages (`packages/*/src/storage`) found the WAL driver and `StorageService` alone,
-  and in them nothing for a directory that is archived. Its other driver keeps the snapshot it replaced and falls back to it when the
-  current one cannot be read (`packages/general/src/storage/wal/WalSnapshotStore.ts:78-127`):
-  a fallback inside one store's format, without a marker, a set across stores or a target the
+  and in them nothing for a directory that is archived. Its other driver keeps the snapshot
+  it replaced and falls back to it when the current one cannot be read (`restore`,
+  `packages/general/src/storage/wal/WalSnapshotStore.ts:78-127`): a fallback inside one store's format, without a marker, a set across stores or a target the
   host names. A change of driver renames the former directory
-  (`packages/general/src/storage/StorageService.ts:802-807`); decision 8 is the like of it
+  (`backupSuffix`, `packages/general/src/storage/StorageService.ts:802-807`); decision 8 is the like of it
   for a change of schema.
 - **connectedhomeip** (at `043d5633`). Its storage delegate has get, set, delete and exists
-  (`src/lib/core/CHIPPersistentStorageDelegate.h:28-113`). A search of `src/lib/support`,
+  (`PersistentStorageDelegate`, `src/lib/core/CHIPPersistentStorageDelegate.h:28-113`). A search of `src/lib/support`,
   `src/platform/Linux`, `src/controller`, `examples/chip-tool` and `examples/platform/linux`
   found no counterpart; the rest of the tree was not searched.
 - **Before.** The recipe stood in the guide and in two hosts, each with its own soundness
