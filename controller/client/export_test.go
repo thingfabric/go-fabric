@@ -468,3 +468,15 @@ func PeerLimits(n *Node) (interaction.PeerLimits, error) {
 	}
 	return ia.Provider().Limits(), nil
 }
+
+// HoldJobs queues a job of n that runs until release, as a host's hook that
+// does not return.
+func HoldJobs(n *Node, release <-chan struct{}) { n.jobs.add(func() { <-release }) }
+
+// IsStarted reports whether n is online.
+func IsStarted(n *Node) bool { return n.isStarted() }
+
+// LoseSessions ends n's sessions with its peer.
+func LoseSessions(ctx context.Context, n *Node) {
+	n.peer().Disconnect(ctx, errors.New("the session is lost"))
+}

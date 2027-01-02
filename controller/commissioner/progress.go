@@ -40,11 +40,13 @@ const (
 	// and the command follows, and a ctx that ends from then on, while the
 	// report is on its way too, changes nothing. So a host that has canceled
 	// learns from this report, and not from the order of its own calls, that
-	// the cancel was too late.
+	// the cancel was too late. Beside the flow a session lost at that very
+	// moment keeps the command from going out; the step fails then.
 	//
 	// It does not say that the device keeps the fabric: the step's end does,
 	// or an [UnconfirmedError]. The command waits for the hook to
-	// return while the device's fail-safe runs, and no cancel ends that wait:
+	// return while the device's fail-safe runs, and no cancel ends that wait,
+	// nor does the controller's close:
 	// a hook that takes longer than what is left of the fail-safe costs the
 	// commissioning.
 	StepUncancelable

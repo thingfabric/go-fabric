@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/attestation"
@@ -17,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
+	"thingfabric.dev/go-fabric/internal/commissionbound"
 )
 
 // uncancelable counts the reports PairingUncancelable in l.
@@ -161,4 +163,44 @@ func TestPairFailedEarlierIsNotUncancelable(t *testing.T) {
 	if err == nil || l.uncancelable() != 0 || !slices.Contains(l.lines(), "10.1 OperationalCredentials.DeviceAttestation failed") {
 		t.Fatalf("Pair = %v, progress %q", err, l.lines())
 	}
+}
+
+// TestPairDeviceGoneAfterItsCommissioning: a device that disappears as soon as
+// it confirmed its commissioning fails the node's start within its bound, and
+// the commissioning stands. The node subscribes by itself once the device is
+// back.
+func TestPairDeviceGoneAfterItsCommissioning(t *testing.T) {
+	t.Parallel()
+	p := newCutPairing(t)
+	c := p.open()
+	t.Cleanup(func() { _ = p.run(c.Close) })
+	l := &progressLog{}
+	addr := p.dev.Addr().String()
+	var start, end time.Time
+	var n *client.Node
+	err := p.run(func(ctx context.Context) (err error) {
+		n, err = c.Pair(ctx, controller.ByCode(manualCode(t, p.dev)), controller.PairOptions{
+			OnAttestationFailure: attestation.Policy{On: attestation.Accept},
+			Progress: func(ctx context.Context, s controller.PairingStep) {
+				l.add(ctx, s)
+				switch {
+				case s.Name == commissioner.StepComplete && s.Phase == controller.PairingSucceeded:
+					p.site.Net().Filter(func(d fabrictest.Datagram) bool { return d.From.String() != addr && d.To.String() != addr })
+				case s.Name == commissioner.StepSubscribe && s.Phase == controller.PairingStarted:
+					start = p.site.Fake().Now()
+				case s.Name == commissioner.StepSubscribe:
+					end = p.site.Fake().Now()
+				}
+			},
+		})
+		return err
+	})
+	if got := l.lines(); err == nil || got[len(got)-1] != "21.1 Subscribe failed" || end.Sub(start) > commissionbound.UncancelableWait {
+		t.Fatalf("Pair = %v, the start took %v, progress %q", err, end.Sub(start), got)
+	}
+	if n == nil || n.CommissioningUnfinished() || n.Record().CommissionedAt.IsZero() || n.SubscriptionActive() {
+		t.Fatalf("node %v, want it commissioned and not subscribed", n)
+	}
+	p.site.Net().Filter(nil)
+	p.ordinary(n)
 }

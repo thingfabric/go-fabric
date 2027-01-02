@@ -443,15 +443,28 @@ retransmitted. A cancel of `Pair`'s context then comes too late:
   device is not told, so it drops the fabric.
 - Once the report comes, the command follows, and the end of the context, its
   deadline too, changes nothing any more: not the answer that is waited for,
-  not the node's start. Only `Controller.Close` ends what is left.
+  not the node's start. `Controller.Close` ends the start, which also has an end
+  of its own after five minutes.
+
+When the node's start fails, or takes longer than those five minutes
+(`client.ErrStartOverdue`), `Pair` returns the error with the node, and the
+commissioning stands. The node then subscribes by itself once its device
+answers, as any node whose device is off; with `AutoSubscribeOff` the host reads
+it. One case needs the host: a hook of yours that has not returned in all that
+time keeps the node from starting. Call `Node.Start` once the hook returned; it
+does nothing on a node that is started.
 
 The context is looked at once, right before the report. A cancel that comes
 while the report is on its way is too late, and the report says so: take it as
 the answer, and not the order of your own calls. The report does not say that
 the device keeps the fabric; the end of the step does, or a
 `*commissioner.UnconfirmedError`. The command waits for the callback to return,
-and no cancel ends that wait. One that takes longer than what is left of the
-fail-safe costs the commissioning.
+and neither a cancel nor `Controller.Close` ends that wait. One that takes longer
+than what is left of the fail-safe costs the commissioning.
+
+A `Registry.Commission` with `FinalizeCommissioning` sends no
+`CommissioningComplete` and does not make the report. The context ends it until
+`FinalizeCommissioning` returned without an error, and has no effect from then on.
 
 ```go
 _, err := c.Pair(ctx, controller.ByCode(code), controller.PairOptions{
@@ -1626,7 +1639,9 @@ Without a response the device may be on the fabric: the node is returned with a
 that ends this way, for `Registry.ResumeCommissioning`.
 `client.CompleteOptions.Progress` hears the step
 `GeneralCommissioning.Complete`, with `commissioner.StepUncancelable` right
-before the command: a cancel of the context from then on changes nothing.
+before the command: a cancel of the context from then on changes nothing. The
+command goes out on the session there is then. When that one is lost at the last
+moment, nothing was sent, and the call fails as before the command.
 
 ### The fabric label
 

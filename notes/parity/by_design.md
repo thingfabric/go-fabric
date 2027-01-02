@@ -1240,7 +1240,7 @@ CASE connection, `GeneralCommissioning.Complete` 20.1). matter.js names no
 step before its flow runs, so the module names the two phases Go runs there
 itself: `Discovery` 2.1 and `PASE` 2.2 (`controller/commissioner/progress.go`).
 Nor does it name the node's start after the flow (the initial read and the
-default subscription, `CommissioningClient.ts:343-361`), which the module
+default subscription, `CommissioningClient.ts:375` at `2fc8945be`), which the module
 reports as `Subscribe` 21.1 from `client.Registry.Commission`. It is never
 skipped, and as in matter.js a failed step is the last report. Step 20.1 has one
 report more, `uncancelable` (`StepUncancelable`): matter.js sets its cut-off for
@@ -1255,8 +1255,11 @@ senders beside the flow, `client.Registry.CompleteCommissioning` and
 (`commissioner.Commissioner.UpdateOperationalCertificate`) is no commissioning
 and has no progress. Pinned by `controller/commissioner:TestCancelAroundTheCutOff`,
 `TestCancelRacesTheCutOff`, `controller:TestPairCancelAroundTheCutOff`,
-`TestPairUncancelableReportedOnce`, `controller/client:TestCompleteCommissioningCutOff`
-and `TestResumeCommissioningCutOff`.
+`TestPairUncancelableReportedOnce`, `controller/client:TestCompleteCommissioningCutOff`,
+`TestResumeCommissioningCutOff`, `TestCompleteOnASessionLostAtTheCutOff` (the two
+senders connect before the report and send on that session only, so a command that
+did not go out is not taken for one without an answer) and
+`TestCommissionWithFinalizeHasNoCutOffReport`.
 `softwareupdate.Manager.Observe` mirrors the four events of
 `SoftwareUpdateManager.ts:2280-2309` at `db91886c` (`updateAvailable` :1258,
 `updateApplying` :2047, `updateDone` and `updateFailed` through `#dequeue`
@@ -8933,9 +8936,13 @@ to `CommissionOptions.CommissionTimeout` — one implementation,
 the behaviour the option triggers, and lacks only the duration, with no
 marker line. Reason: a ctx deadline bounds `Pair`'s search as well, and runs on
 the wall clock. ctx itself ends at the same cut-off: after it the saves and the
-node's start run under the registry's lifetime alone
+node's start run under the registry's lifetime
 (`controller/client/unfinished_commissioning.go`, `pastTheCutOff`), so a
-cancel that came too late leaves a node that is started and subscribed. Pinned by
+cancel that came too late leaves a node that is started and subscribed. In the
+caller's place the start has a bound of this module's, five minutes
+(`commissionedStartWait`, `controller/client/fabricops.go`); `ErrStartOverdue` says
+that it ran out. Pinned by `controller/client:TestCommissionedStartHeldByAHook`,
+`TestSaveNoCallerEndsIsBounded`,
 `controller:TestPairCancelAroundTheCutOff`,
 `controller:TestRegistryCommissionTimeout`,
 `TestRegistryCommissionTimeoutPastTheCommit`,
@@ -11282,7 +11289,7 @@ matter.js keeps one module-level set of the unknown clusters and events it warne
 
 ### BD-Matter-NewlyCommissionedReadRepeated — a failed newly-commissioned read is made again by the next sync
 
-matter.js clears its newly-commissioned flag before it awaits the initial read (`packages/node/src/behavior/system/network/NetworkClient.ts:147-150` at `db91886c`); its comment says the read's error is meant to surface from the commissioning call (`:143-145`). connectedhomeip has no auto-subscribing node object (inferred). Here (`controller/client/network.go` `syncSubscription`) the flag is cleared once the read succeeded, or when NoInitialRead opts out; a read that failed is made again, as that read, by the next sync (SetAutoSubscribe, SetDefaultSubscription, or Stop and Start). A failed read applies nothing, so no event or cursor is ahead of it. Cost: while the flag stands, a sync toward off reads first too — `SetAutoSubscribe(false)` returns the read's error (the setting is saved) and `SetDefaultSubscription` on a started node is not replaced — as long as the peer does not answer; the host's way out is Stop, then the change. No timer, no loop. Pinned by `controller/client:TestNewlyCommissionedReadIsMadeAgainAfterAFailure`. Register row above; the row closes when matter.js repeats a failed read.
+matter.js clears its newly-commissioned flag before it awaits the initial read (`packages/node/src/behavior/system/network/NetworkClient.ts:147-150` at `db91886c`); its comment says the read's error is meant to surface from the commissioning call (`:143-145`). connectedhomeip has no auto-subscribing node object (inferred). Here (`controller/client/network.go` `syncSubscription`) the flag is cleared once the read succeeded, or when NoInitialRead opts out; a read that failed is made again, as that read, by the next sync (SetAutoSubscribe, SetDefaultSubscription, or Stop and Start). A failed read applies nothing, so no event or cursor is ahead of it. Cost: while the flag stands, a sync toward off reads first too — `SetAutoSubscribe(false)` returns the read's error (the setting is saved) and `SetDefaultSubscription` on a started node is not replaced — as long as the peer does not answer; the host's way out is Stop, then the change. At the end of a commissioning (`startCommissioned`, `fabricops.go`) nobody may be there to make that next sync, so a node with AutoSubscribe whose read failed gets its default subscription at once (`subscribeWithoutFirstRead`): it is sustained and reads before its first attempt, so the node comes up when its device answers, as one whose device was off at the controller's start. The read's error is returned all the same. Pinned by `controller/client:TestNewlyCommissionedReadIsMadeAgainAfterAFailure` and `controller:TestPairDeviceGoneAfterItsCommissioning`. Register row above; the row closes when matter.js repeats a failed read.
 
 ### BD-chip-CASE-FabricUpdateEndsHandshakes — UpdateNOC ends this node's pending CASE handshakes on the updated fabric, in both roles, as connectedhomeip
 

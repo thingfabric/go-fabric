@@ -1624,7 +1624,9 @@ type PairOptions struct {
 	// discovery race each transport's search and each attempt — one call
 	// at a time. Pair waits for it, and the device's fail-safe runs on
 	// meanwhile, so it must not block. It may call the controller, but not
-	// wait for the end of this pairing. ctx is Pair's
+	// wait for the end of this pairing. Neither a cancel nor
+	// [Controller.Close] ends the one call that reports
+	// [PairingUncancelable]. ctx is Pair's
 	// without its cancellation (an attempt's, within a discovery race): a
 	// notification, which the pairing's own ctx keeps governing.
 	Progress func(ctx context.Context, step PairingStep)
@@ -1746,7 +1748,8 @@ const (
 	PairingSkipped   PairingPhase = commissioner.StepSkipped
 	// PairingUncancelable is reported once, right before
 	// CommissioningComplete goes out: from it on the end of Pair's ctx
-	// changes nothing any more, the node's start included, and a cancel
+	// changes nothing any more, the node's start included, which has five
+	// minutes ([client.ErrStartOverdue]), and a cancel
 	// that came before it ends the pairing without it
 	// (commissioner.StepUncancelable).
 	PairingUncancelable PairingPhase = commissioner.StepUncancelable

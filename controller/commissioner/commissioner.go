@@ -226,7 +226,8 @@ type Options struct {
 	// FinalizeCommissioning, when set, replaces the built-in operational CASE
 	// connection. The flow ends with it (ControllerCommissioner.ts:747-751,
 	// ControllerCommissioningFlow.ts:2149-2155). It sends no
-	// CommissioningComplete then.
+	// CommissioningComplete then, and no [StepUncancelable] is reported: ctx
+	// ends the commissioning until FinalizeCommissioning returned nil.
 	FinalizeCommissioning func(ctx context.Context, addr exchange.PeerAddress, dd *discovery.Device, params *sessionparams.Parameters) error
 	// BeforeComplete, when set, is called once the device answers on its
 	// operational address, right before CommissioningComplete goes out, with
@@ -248,7 +249,9 @@ type Options struct {
 	// in matter.js's order and names ([Step]). From the report
 	// [StepUncancelable] on ctx no longer ends the commissioning.
 	// Commission waits for each call, and the device's fail-safe runs on
-	// meanwhile, so it must not block. It holds no lock of this module. ctx is Commission's without its
+	// meanwhile, so it must not block. No
+	// cancel, and no close of the controller, ends the one call that reports
+	// StepUncancelable. It holds no lock of this module. ctx is Commission's without its
 	// cancellation: a notification, which the commissioning's own ctx
 	// keeps governing.
 	Progress func(ctx context.Context, s Step)
