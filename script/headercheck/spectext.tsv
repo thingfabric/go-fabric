@@ -2149,6 +2149,7 @@ cluster/onoff/onoffserver_parity_matterjs_test.go	483b37b758e5	0
 cluster/onoff/origin_test.go	192170d8ff65	0
 cluster/onoff/recall_paths_test.go	e988dba1ec41	0
 cluster/onoff/reentry_test.go	263d97ee24b8	0
+cluster/onoff/refused_level_test.go	3fb7ef5c9309	0
 cluster/onoff/restore_test.go	29fb611b7314	0
 cluster/onoff/server.go	8ad0fcff3b12	0
 cluster/onoff/server_internal_test.go	780e14f77d7d	0
@@ -5241,9 +5242,9 @@ internal/netwatch/netwatch.go	c7a2c9e9bca0	0
 internal/netwatch/netwatch_parity_matterjs_test.go	9e8a8de72110	0
 internal/nodeseam/nodeseam.go	48d1cbe9a827	0
 internal/observe/observe.go	5b699201fd2d	0
-internal/observe/observe_test.go	d64ffcc00dc1	0
+internal/observe/observe_test.go	660f5369c310	0
 internal/onoffseam/onoffseam.go	d7eb2b069e8e	0
-internal/onoffseam/onoffseam_test.go	0e9378e1cad9	0
+internal/onoffseam/onoffseam_test.go	8695064b64fa	0
 internal/opqueue/opqueue.go	e9c6217552f8	0
 internal/opqueue/opqueue_test.go	206a3cedeb5d	0
 internal/ordered/ordered.go	6643e79bb88b	0
