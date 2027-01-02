@@ -69,7 +69,8 @@ type CompleteOptions struct {
 // (Peers.ts:278, :282, :641 at 2fc8945be; [Registry.Forget] drops it). A
 // save that fails after CommissioningComplete went out is no failure of the
 // commissioning: the node is completed, kept and returned with
-// [ErrNotPersisted]. One before it is: like a commission ([Registry.Commission])
+// [ErrNotPersisted]; beside a [*commissioner.UnconfirmedError] it is logged only.
+// One before it is, as [ErrStoreRefused]: like a commission ([Registry.Commission])
 // it does not begin unless the store took the note of it, and a host that stops
 // under it has the node as [Node.CommissioningUnfinished].
 func (r *Registry) CompleteCommissioning(ctx context.Context, nodeID datatype.NodeID, o CompleteOptions) (*Node, error) {
@@ -94,7 +95,8 @@ func (r *Registry) CompleteCommissioning(ctx context.Context, nodeID datatype.No
 	unsaved, err := r.completeOperation(ctx, n, addr, o)
 	var open *commissioner.UnconfirmedError
 	if errors.As(err, &open) {
-		return n, errors.Join(err, perr, unsaved)
+		n.warnUnsaved(errors.Join(perr, unsaved))
+		return n, err
 	}
 	if err != nil {
 		return nil, err
@@ -140,6 +142,7 @@ func (r *Registry) completeOperation(ctx context.Context, n *Node, addr PeerAddr
 	if dropped {
 		tellDeleted(ctx, n)
 	}
+	tellUnfinished(ctx, n, err)
 	return perr, err
 }
 
@@ -151,7 +154,7 @@ func (r *Registry) complete(ctx context.Context, h *held, addr PeerAddress, o Co
 	n := h.node
 	// As in a commission: the store says first that the device's end of it is
 	// open, and one that cannot ends the completion.
-	if err := n.updateRecord(ctx, func(rec *Record) { rec.commissioning = true }); err != nil {
+	if err := n.noted(ctx, func(rec *Record) { rec.commissioning = true }); err != nil {
 		n.entries.drop(recordEntry) // not made again for a completion that ended
 		return nil, err
 	}
@@ -169,7 +172,7 @@ func (r *Registry) complete(ctx context.Context, h *held, addr PeerAddress, o Co
 		pd := p.Descriptor()
 		perr = n.updateRecord(ctx, func(rec *Record) { rec.applyPeer(pd) })
 	}
-	perr = errors.Join(perr, n.newlyCommission(ctx, o.AutoSubscribe, o.DefaultSubscription, o.NoInitialRead))
+	perr = errors.Join(perr, n.settingsSaved(ctx, n.newlyCommission(o.AutoSubscribe, o.DefaultSubscription, o.NoInitialRead)))
 	if err := n.Start(ctx); err != nil {
 		return nil, err
 	}

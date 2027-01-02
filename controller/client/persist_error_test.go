@@ -217,7 +217,7 @@ func TestAnEndedCommissioningIsNotSavedLater(t *testing.T) {
 		full bool
 		want error
 	}{
-		{"the note is refused", true, client.ErrNotPersisted},
+		{"the note is refused", true, client.ErrStoreRefused},
 		{"the host refuses after the note", false, refused},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -244,6 +244,9 @@ func TestAnEndedCommissioningIsNotSavedLater(t *testing.T) {
 			st.failing.Store(false)
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("Commission = %v, want %v", err, tc.want)
+			}
+			if errors.Is(err, client.ErrNotPersisted) {
+				t.Errorf("Commission = %v: ErrNotPersisted, of a node that is not commissioned", err)
 			}
 			cp := &clientPair{site: site, pair: pair, node: n}
 			cp.advance(t, 90*time.Second)

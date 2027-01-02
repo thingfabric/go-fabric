@@ -571,6 +571,7 @@ func (rec *pairRecorder) stepError(err error) *diagreport.StepError {
 	kind(diagreport.KindNetworkNotConfigured, errors.Is(err, commissioner.ErrWifiOrThreadNetworkCredentialsNotConfigured))
 	kind(diagreport.KindCommissioning, errors.Is(err, commissioner.ErrCommissioning))
 	kind(diagreport.KindNotPersisted, errors.Is(err, client.ErrNotPersisted))
+	kind(diagreport.KindStoreRefused, errors.Is(err, client.ErrStoreRefused))
 	var sr *exchange.StatusReportError
 	if errors.As(err, &sr) {
 		e.Kinds = append(e.Kinds, diagreport.KindSecureChannelStatus)

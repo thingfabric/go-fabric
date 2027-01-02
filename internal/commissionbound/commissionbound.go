@@ -12,7 +12,7 @@
 // end in the error.
 //
 // [Uncancelable] bounds the requests past that cut-off, which no cancel of the
-// caller's reaches.
+// caller's reaches, only the end of the lifetime [WithLifetime] names.
 package commissionbound
 
 import (

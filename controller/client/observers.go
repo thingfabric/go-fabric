@@ -77,7 +77,7 @@ type nodeObservers struct {
 	subscriptionStatusChanged                         observe.Listeners[event[bool]]
 	event                                             observe.Listeners[event[RecordedEvent]]
 	changed, subscriptionAlive, seeded                observe.Listeners[event[struct{}]]
-	commissioned, decommissioned, deleted             observe.Listeners[event[struct{}]]
+	commissioned, decommissioned, deleted, unfinished observe.Listeners[event[struct{}]]
 }
 
 // registryObservers are a registry's observers of every node it holds.
@@ -88,7 +88,7 @@ type registryObservers struct {
 	subscriptionStatusChanged                         observe.Listeners[nodeValue[bool]]
 	event                                             observe.Listeners[nodeValue[RecordedEvent]]
 	changed, subscriptionAlive, seeded                observe.Listeners[nodeValue[struct{}]]
-	commissioned, decommissioned, deleted             observe.Listeners[nodeValue[struct{}]]
+	commissioned, decommissioned, deleted, unfinished observe.Listeners[nodeValue[struct{}]]
 }
 
 // noRegistry are the registry observers of a node no registry holds:
@@ -267,6 +267,19 @@ func (n *Node) OnCommissioned(fn func(ctx context.Context)) (stop func()) {
 	return ownSignal(&n.on.commissioned, fn)
 }
 
+// OnCommissioningUnfinished registers fn for a [Registry.Commission] or a
+// [Registry.CompleteCommissioning] of the node that ended without the device's
+// answer to CommissioningComplete ([*commissioner.UnconfirmedError]), also
+// because the registry was closed: the node is one with
+// [Node.CommissioningUnfinished] from then on. It runs once the operation ended
+// and before the call returns, so the node is among
+// [Registry.UnfinishedCommissionings] and fn may call the registry. A node that
+// was unfinished before, one the registry loaded or one whose
+// [Registry.ResumeCommissioning] failed, is not reported.
+func (n *Node) OnCommissioningUnfinished(fn func(ctx context.Context)) (stop func()) {
+	return ownSignal(&n.on.unfinished, fn)
+}
+
 // OnConfigurationVersionChanged registers fn for every report that changed
 // the ConfigurationVersion of the node's BasicInformation (ep the root) or
 // of a bridged endpoint's BridgedDeviceBasicInformation — matter.js
@@ -349,6 +362,12 @@ func (r *Registry) OnNodeDeleted(fn func(ctx context.Context, n *Node)) (stop fu
 // OnNodeCommissioned is [Node.OnCommissioned] for every node.
 func (r *Registry) OnNodeCommissioned(fn func(ctx context.Context, n *Node)) (stop func()) {
 	return registeredSignal(&r.on.commissioned, fn)
+}
+
+// OnNodeCommissioningUnfinished is [Node.OnCommissioningUnfinished] for every
+// node.
+func (r *Registry) OnNodeCommissioningUnfinished(fn func(ctx context.Context, n *Node)) (stop func()) {
+	return registeredSignal(&r.on.unfinished, fn)
 }
 
 // OnNodeConfigurationVersionChanged is [Node.OnConfigurationVersionChanged]

@@ -443,8 +443,9 @@ retransmitted. A cancel of `Pair`'s context then comes too late:
   device is not told, so it drops the fabric.
 - Once the report comes, the command follows, and the end of the context, its
   deadline too, changes nothing any more: not the answer that is waited for,
-  not the node's start. `Controller.Close` ends the start, which also has an end
-  of its own after five minutes.
+  not the node's start. `Controller.Close` ends both. A wait for the answer that it
+  ends leaves an unfinished commissioning (below), which the next start names. The
+  start also has an end of its own after five minutes.
 
 When the node's start fails, or takes longer than those five minutes
 (`client.ErrStartOverdue`), `Pair` returns the error with the node, and the
@@ -496,7 +497,7 @@ ran out.
 
 Once `PairingUncancelable` was reported the context no longer stops
 the commissioning: `CommissioningComplete`, every step after it and the
-node's start run on a context the caller cannot end — which drops the caller's deadline as
+node's start run on a context the caller cannot end, only the controller's close — which drops the caller's deadline as
 well; the exchange's own response timeout bounds each request — the
 device's answer decides, and a failure of the command is reported as
 itself. `CommissioningComplete` is sent on the unthrottled "unlimited"
@@ -539,7 +540,7 @@ it closed the session just before), is commissioned as before. If the command we
 node left the fabric, and `Node.DecommissionUnfinished()` says so.
 
 The removal is noted in the store before the node is told. When the store
-refuses the note, `Decommission` returns `client.ErrNotPersisted` and the
+refuses the note, `Decommission` returns `client.ErrStoreRefused` and the
 node is not told. A host that stops before the outcome is stored, or after a
 removal without an answer, finds the node again at its next start with
 `Node.DecommissionUnfinished()`: still commissioned, with its address, but
@@ -551,25 +552,42 @@ them too) and decide, with the methods of `Controller.Registry()`:
 - `Registry.Forget` drops a node you know to be off the fabric,
 - `Registry.KeepCommissioned` takes the removal back; then start the node.
 
+Two errors of a store that takes no writes, a full disk for one, say opposite
+things, and neither matches the other:
+
+| Error | The change | What to do |
+| --- | --- | --- |
+| `client.ErrNotPersisted` | took effect and is saved again by itself; a restart before that loses it | tell the user that the store needs room |
+| `client.ErrStoreRefused` | was not made and will not be | make room and call again |
+
+Tell them apart by the error alone and not by `Node.IsCommissioned`: a node whose
+commissioning is unfinished counts as commissioned, and pairing its device again on a
+full store returns that node with `ErrStoreRefused`.
+
 The end of a commissioning is noted the same way. From its answer to
 CommissioningComplete on a device keeps the fabric, also when this process
 ends before it stored the node. So the node id and the address are stored
 before the command goes out. A store that refuses them ends the
-commissioning with `client.ErrNotPersisted`, and the device drops the
-fabric: make room and pair it again. A host that stops in that moment, or
+commissioning with `client.ErrStoreRefused`, and the device drops the
+fabric: make room and pair it again. One that takes no write at all ends it
+sooner with the same error, as the certificate authority cannot save its counter. A host that stops in that moment, or
 whose device answers no more, with a status in place of its response, or that
 no fail-safe is armed any more (`*commissioner.UnconfirmedError`), has the node with `Node.CommissioningUnfinished()`: commissioned, not
 started. The next start logs it
 (`matter.controller.client.registry.commissioning_unfinished`), its report
 carries the finding `commissioning-unfinished`, and
 `Controller.UnfinishedCommissionings()` lists such nodes (`Inventory` marks
-them). The device may be on the fabric or may have gone back on its
+them). A node whose commissioning still runs carries the mark too and is not in the
+list; `Registry.OnNodeCommissioningUnfinished` tells when one ended this way. The device may be on the fabric or may have gone back on its
 fail-safe's end. Decide with the methods of `Controller.Registry()`:
 
 - `Registry.ResumeCommissioning` finishes it with the device, which it asks on a
   new session, and starts the node. `client.ResumeOptions.Progress` hears both
   steps, with the cut-off for a cancel as in a pairing. It fails while the device is off, and for good when the device
-  dropped the fabric,
+  dropped the fabric. In the second case the device says so, and `errors.As` finds its
+  answer as an `*exchange.StatusReportError` in the error. Nothing authenticates that
+  answer, and another device may have the address by now, so make sure before you
+  forget the node,
 - `Registry.Decommission` takes the fabric off the device and deletes the
   node,
 - `Registry.Forget` drops a node whose device is not on the fabric. Until

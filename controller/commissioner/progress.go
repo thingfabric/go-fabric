@@ -46,7 +46,8 @@ const (
 	// It does not say that the device keeps the fabric: the step's end does,
 	// or an [UnconfirmedError]. The command waits for the hook to
 	// return while the device's fail-safe runs, and no cancel ends that wait,
-	// nor does the controller's close:
+	// nor does the controller's close, which ends the wait for the device's
+	// answer that follows:
 	// a hook that takes longer than what is left of the fail-safe costs the
 	// commissioning.
 	StepUncancelable

@@ -30,6 +30,12 @@ var ErrClosed = errors.New("peer: closed")
 type UnreachableError struct {
 	// TimeOffline is how long the peer had been unreachable.
 	TimeOffline time.Duration
+	// Refusal is the last answer of the peer, or of whatever has its address,
+	// that refused a session while the connection was tried, other than that it
+	// is busy; nil when nothing answered. It is not authenticated. The error
+	// does not unwrap to it: to most callers the peer is unreachable, for
+	// whatever reason.
+	Refusal *exchange.StatusReportError
 }
 
 func (e *UnreachableError) Error() string {
@@ -112,6 +118,7 @@ type connection struct {
 	mu             sync.Mutex
 	session        *exchange.Session
 	fatal          error
+	refusal        *exchange.StatusReportError // see UnreachableError
 	candidates     candidates
 	lastAttemptAt  time.Time
 	addrsAttempted int
@@ -245,7 +252,7 @@ func (p *Peer) waitFor(ctx context.Context, c *connection, opts ConnectOptions) 
 			timeout -= p.TimeOffline()
 		}
 		if timeout <= 0 {
-			return &UnreachableError{TimeOffline: p.TimeOffline()}
+			return c.unreachable()
 		}
 		c.awaitedOnce.Do(func() { close(c.awaited) })
 		ch := make(chan struct{})
@@ -263,8 +270,16 @@ func (p *Peer) waitFor(ctx context.Context, c *connection, opts ConnectOptions) 
 	case <-p.ctx.Done():
 		return ErrClosed
 	case <-expired:
-		return &UnreachableError{TimeOffline: p.TimeOffline()}
+		return c.unreachable()
 	}
+}
+
+// unreachable is the error of a wait for the process that ran out.
+func (c *connection) unreachable() *UnreachableError {
+	c.mu.Lock()
+	refusal := c.refusal
+	c.mu.Unlock()
+	return &UnreachableError{TimeOffline: c.p.TimeOffline(), Refusal: refusal}
 }
 
 // Kick kicks the connection process: an attempt whose CASE exchange has

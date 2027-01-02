@@ -24,6 +24,29 @@ func TestUncancelable(t *testing.T) {
 	if v, err := Uncancelable(ctx, clocktest.New(time.Unix(0, 0)), func(ctx context.Context) (int, error) { return 7, errors.Join(ctx.Err(), own) }); v != 7 || !errors.Is(err, own) || errors.Is(err, context.Canceled) {
 		t.Errorf("%d, %v; want 7 and the call's own error", v, err)
 	}
+	synctest.Test(t, func(t *testing.T) { // the lifetime ends the call, the caller's cancel does not
+		life, end := context.WithCancel(t.Context())
+		ctx, cancel := context.WithCancel(WithLifetime(t.Context(), life))
+		done := make(chan error, 1)
+		go func() {
+			_, err := Uncancelable(ctx, clocktest.New(time.Unix(0, 0)), func(ctx context.Context) (struct{}, error) { <-ctx.Done(); return struct{}{}, ctx.Err() })
+			done <- err
+		}()
+		cancel()
+		synctest.Wait()
+		select {
+		case err := <-done:
+			t.Fatalf("%v after the caller's cancel", err)
+		default:
+		}
+		if LifetimeEnded(ctx) {
+			t.Error("the lifetime counts as over")
+		}
+		end()
+		if err := <-done; !errors.Is(err, context.Canceled) || !LifetimeEnded(ctx) || LifetimeEnded(t.Context()) {
+			t.Errorf("%v after the lifetime, over %v; want canceled", err, LifetimeEnded(ctx))
+		}
+	})
 	synctest.Test(t, func(t *testing.T) {
 		clk := clocktest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
 		done := make(chan error, 1)

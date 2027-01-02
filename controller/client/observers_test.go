@@ -67,6 +67,7 @@ func TestNodeObserversOfTheLifecycle(t *testing.T) {
 		for _, stop := range []func(){
 			n.OnDeleted(func(_ context.Context) { stopped.Add(1) }),
 			n.OnCommissioned(func(_ context.Context) { stopped.Add(1) }),
+			n.OnCommissioningUnfinished(func(_ context.Context) { stopped.Add(1) }),
 			n.OnDecommissioned(func(_ context.Context) { stopped.Add(1) }),
 			n.OnConfigurationVersionChanged(func(context.Context, *client.Endpoint) { stopped.Add(1) }),
 		} {

@@ -818,6 +818,21 @@ func (n *Node) updateRecord(ctx context.Context, f func(r *Record)) error {
 	return nil
 }
 
+// noted is updateRecord for a note the store has to hold before what it is about
+// begins: what the store did not take is [ErrStoreRefused], and the caller, which
+// does not begin, takes the change back.
+func (n *Node) noted(ctx context.Context, f func(r *Record)) error {
+	return n.refused(n.changeRecord(f).wait(ctx))
+}
+
+// refused is err, of a write that comes before a change, as [ErrStoreRefused].
+func (n *Node) refused(err error) error {
+	if err == nil {
+		return nil
+	}
+	return fmt.Errorf("%w: node %q: %w", ErrStoreRefused, n.cfg.ID, err)
+}
+
 // changeRecord changes the record under the lock and adds its save; the
 // address-change lines of CommissioningClient.#operationalAddressesChanged
 // (CommissioningClient.ts:725-760) are logged at Info. An erased node has no
