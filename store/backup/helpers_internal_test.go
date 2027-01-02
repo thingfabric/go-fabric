@@ -227,15 +227,21 @@ func mustBegin(t *testing.T, dir string, set Set) (*Directory, []Decision) {
 	return d, decisions
 }
 
-// take writes a snapshot of the closed stores names.
+// take writes a snapshot of the closed stores among names, and of the plain files, which
+// end in .json.
 func take(t *testing.T, d *Directory, names ...string) {
 	t.Helper()
 	stores := map[string]Snapshotter{}
+	var files []File
 	for _, n := range names {
+		if filepath.Ext(n) == ".json" {
+			files = append(files, File{Name: n})
+			continue
+		}
 		stores[n] = d.Closed(n)
 	}
-	if err := d.Take(t.Context(), stores); err != nil {
-		t.Fatal(err)
+	if missed, err := d.Take(t.Context(), stores, files); err != nil || len(missed) > 0 {
+		t.Fatalf("Take = %+v, %v", missed, err)
 	}
 }
 

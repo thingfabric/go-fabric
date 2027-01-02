@@ -226,10 +226,14 @@ func TestAnArchiveStarts(t *testing.T) {
 			d, numbers := firstRun(t, t.TempDir())
 			defer d.stop()
 			d.run("take", func(ctx context.Context) error {
-				return d.data.Take(ctx, map[string]backup.Snapshotter{
+				missed, err := d.data.Take(ctx, map[string]backup.Snapshotter{
 					nodeStore:       func(ctx context.Context, path string) error { return d.dev.Node().SnapshotStore(ctx, path) },
 					controllerStore: d.c.SnapshotStore,
-				})
+				}, []backup.File{{Name: "settings.json"}})
+				if len(missed) > 0 {
+					t.Errorf("missed: %+v", missed)
+				}
+				return err
 			})
 			to := archive(t, d.dir)
 			if err := d.data.Remove(); err != nil {

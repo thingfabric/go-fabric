@@ -11733,7 +11733,9 @@ matter.js copies a running store only into an opened driver: the optional `Clone
 `store/backup` decides at a start which file each store of a directory begins from, by a
 marker the archive leaves out and a manifest of the snapshots beside the live stores; it sets
 aside what a restore replaces, raises the numbers of a live store it takes without the marker
-as a restore does, and copies a store before its schema is migrated (ADR 0040).
+as a restore does, and copies a store before its schema is migrated. A store the daemon makes
+while it runs joins the marker, and a backup goes on without a store it cannot copy, names it
+and keeps the last good copy of it (ADR 0040).
 At `2fc8945be` a search for "backup" in matter.js's storage folders (`packages/*/src/storage`)
 found the WAL storage driver and `StorageService` alone, and no such step for its SQLite
 storage. Its WAL storage driver keeps
@@ -11749,7 +11751,8 @@ connectedhomeip's storage delegate has get, set, delete and exists alone
 module's own: hosts run where the whole directory is archived by a tool that knows files, and a
 torn copy of a store, or numbers that go back, would cost the pairings. Pinned by
 `store/backup:TestBeginDecides`, `TestAStartCutAtEachStep`,
-`TestAnArchiveAtRestDoesNotBringNumbersBack` and `TestACopyBeforeAMigration` and by
+`TestAnArchiveAtRestDoesNotBringNumbersBack`, `TestACopyBeforeAMigration`,
+`TestAStoreMadeWhileRunning`, `TestADamagedStoreIsMissed` and `TestATakeCutAtEachStep` and by
 `fabrictest:TestAnArchiveStarts`. At a pin lift: re-read whether matter.js gains a copy of a
 store a host names, or a step at the start that chooses between two.
 

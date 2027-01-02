@@ -14,6 +14,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"thingfabric.dev/go-fabric/internal/atomicfile"
@@ -38,6 +39,13 @@ type manifest struct {
 	Format int             `json:"format"`
 	Time   time.Time       `json:"time"`
 	Files  []manifestEntry `json:"files"`
+	// Missed are the files the backup could not copy and had no older copy of.
+	Missed []missedEntry `json:"missed,omitempty"`
+}
+
+type missedEntry struct {
+	Name  string `json:"name"`
+	Store bool   `json:"store"`
 }
 
 type manifestEntry struct {
@@ -46,7 +54,13 @@ type manifestEntry struct {
 	Store  bool   `json:"store"`
 	Size   int64  `json:"size"`
 	SHA256 string `json:"sha256"`
+	// Time is that of the snapshot the file was made for where it is an older one, which
+	// a backup that could not copy the file carried over.
+	Time time.Time `json:"time,omitzero"`
 }
+
+// older reports whether the file is from an earlier snapshot than the others.
+func (e manifestEntry) older() bool { return !e.Time.IsZero() }
 
 func (m *manifest) entry(name string) (manifestEntry, bool) {
 	for _, e := range m.Files {
@@ -55,6 +69,10 @@ func (m *manifest) entry(name string) (manifestEntry, bool) {
 		}
 	}
 	return manifestEntry{}, false
+}
+
+func (m *manifest) missed(name string) bool {
+	return slices.ContainsFunc(m.Missed, func(e missedEntry) bool { return e.Name == name })
 }
 
 // snapshot is [Dir] as a start finds it.
@@ -98,15 +116,22 @@ func (s *snapshot) parse(b []byte) error {
 	if s.manifest.Format != manifestFormat {
 		return fmt.Errorf("backup: the manifest has format %d, this release reads %d", s.manifest.Format, manifestFormat)
 	}
-	seen := map[string]bool{}
+	names := make([]string, 0, len(s.manifest.Files)+len(s.manifest.Missed))
 	for _, e := range s.manifest.Files {
-		if err := checkName(e.Name); err != nil {
+		names = append(names, e.Name)
+	}
+	for _, e := range s.manifest.Missed {
+		names = append(names, e.Name)
+	}
+	seen := map[string]bool{}
+	for _, name := range names {
+		if err := checkName(name); err != nil {
 			return err
 		}
-		if seen[e.Name] {
-			return fmt.Errorf("backup: the manifest names %q twice", e.Name)
+		if seen[name] {
+			return fmt.Errorf("backup: the manifest names %q twice", name)
 		}
-		seen[e.Name] = true
+		seen[name] = true
 	}
 	return nil
 }
@@ -139,12 +164,7 @@ func (s *snapshot) verifyEntry(ctx context.Context, e manifestEntry, check func(
 		return errors.New("backup: it is not the file the manifest names")
 	}
 	if e.Store {
-		for _, suffix := range []string{"-wal", "-journal"} {
-			if _, err := os.Lstat(path + suffix); err == nil {
-				return fmt.Errorf("backup: %s lies beside it", e.Name+suffix)
-			}
-		}
-		return storeseam.CheckSnapshot(ctx, path)
+		return checkCopy(ctx, path)
 	}
 	if check == nil {
 		return nil
@@ -156,13 +176,24 @@ func (s *snapshot) verifyEntry(ctx context.Context, e manifestEntry, check func(
 	return check(data)
 }
 
-// mismatch is the refusal of the whole snapshot, nil for one a start can take.
+// checkCopy checks that the snapshot of a store at path is one [store.Restore] takes.
+func checkCopy(ctx context.Context, path string) error {
+	for _, suffix := range []string{"-wal", "-journal"} {
+		if _, err := os.Lstat(path + suffix); err == nil {
+			return fmt.Errorf("backup: %s lies beside it", filepath.Base(path)+suffix)
+		}
+	}
+	return storeseam.CheckSnapshot(ctx, path)
+}
+
+// mismatch is the refusal of the whole snapshot, nil for one a start can take. An older
+// copy it carries is its own store's alone.
 func (s *snapshot) mismatch() error {
 	if s.err != nil {
 		return fmt.Errorf("%w: %w", ErrMismatch, s.err)
 	}
 	for _, e := range s.manifest.Files {
-		if err := s.bad[e.Name]; err != nil {
+		if err := s.bad[e.Name]; err != nil && !e.older() {
 			return refusal(e.Name, err)
 		}
 	}
@@ -173,6 +204,9 @@ func (s *snapshot) mismatch() error {
 func (s *snapshot) refuse(name string) error {
 	if s.err != nil {
 		return fmt.Errorf("%w: %w", ErrMismatch, s.err)
+	}
+	if s.manifest.missed(name) {
+		return refusal(name, errors.New("backup: the backup could not copy it"))
 	}
 	if _, ok := s.manifest.entry(name); !ok {
 		return refusal(name, errors.New("backup: the manifest does not name it"))

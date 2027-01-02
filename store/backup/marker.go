@@ -4,16 +4,21 @@
 package backup
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 
 	"thingfabric.dev/go-fabric/internal/atomicfile"
+	"thingfabric.dev/go-fabric/internal/storeseam"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // begunFile has the content of the marker while the decision it stands for is carried
@@ -61,6 +66,38 @@ func writeMark(path string, m mark) error {
 		return err
 	}
 	return atomicfile.WriteFile(path, []byte(markerText+string(line)+"\n"))
+}
+
+// marking is held from reading the marker to writing it: a host may have more than one
+// [Directory] on a data directory.
+var marking sync.Mutex
+
+// changeMark writes what change makes of the files the marker lists as taken over, as it
+// is on the disk now; equal names are no change. there is false for no marker.
+func changeMark(dir string, change func(taken map[string]bool)) (there bool, err error) {
+	marking.Lock()
+	defer marking.Unlock()
+	path := filepath.Join(dir, Marker)
+	m, there, err := readMark(path)
+	if err != nil || !there {
+		return there, err
+	}
+	return true, m.change(change, func(m mark) error { return writeMark(path, m) })
+}
+
+// change gives write the mark with the names change makes of Taken, if they are others.
+func (m mark) change(change func(taken map[string]bool), write func(mark) error) error {
+	taken := map[string]bool{}
+	for _, name := range m.Taken {
+		taken[name] = true
+	}
+	change(taken)
+	names := sortedNames(taken)
+	if slices.Equal(names, m.Taken) {
+		return nil
+	}
+	m.Taken = names
+	return write(m)
 }
 
 // readMarks reads the marker, or what a start that did not get through left of it.
@@ -140,8 +177,14 @@ func (b *beginning) write(d *Directory, items []*item) error {
 	}
 	b.mark.Taken = sortedNames(b.took)
 	if b.marked {
-		if !slices.Equal(b.mark.Taken, before) {
-			_ = writeMark(b.path(Marker), b.mark) // or the next start finds them done
+		if !slices.Equal(b.mark.Taken, before) { // or the next start finds them done
+			_, _ = changeMark(b.dir, func(taken map[string]bool) {
+				for _, it := range items {
+					if b.took[it.Name] {
+						taken[it.Name] = true
+					}
+				}
+			})
 		}
 		return nil
 	}
@@ -172,10 +215,128 @@ func (d *Directory) markLater() error {
 	if d.unmarked == nil {
 		return nil
 	}
-	if err := writeMark(filepath.Join(d.dir, Marker), *d.unmarked); err != nil {
+	return d.writeUnmarked(*d.unmarked)
+}
+
+func (d *Directory) writeUnmarked(m mark) error {
+	marking.Lock()
+	defer marking.Unlock()
+	if err := writeMark(filepath.Join(d.dir, Marker), m); err != nil {
 		return err
 	}
 	_ = os.Remove(filepath.Join(d.dir, begunFile))
 	d.unmarked = nil
 	return nil
+}
+
+// takeOver brings the store name onto the marker when the daemon made it since [Begin]:
+// the next start then goes on with it as with the others. Whatever lay in the directory
+// when Begin decided stays off, whoever opened it, for it may be older than what a peer
+// remembers; the start that names it raises its numbers.
+func (d *Directory) takeOver(ctx context.Context, name string) error {
+	m, marked, err := readMark(filepath.Join(d.dir, Marker))
+	if err != nil {
+		return err
+	}
+	if !marked && d.unmarked != nil {
+		m = *d.unmarked
+	}
+	if slices.Contains(m.Taken, name) {
+		return nil
+	}
+	live := filepath.Join(d.dir, name)
+	if there, err := storeseam.FileExists(live); err != nil {
+		return err
+	} else if !there {
+		return fmt.Errorf("%w: %s", store.ErrNoStore, name)
+	}
+	info, err := os.Stat(live)
+	if err != nil {
+		return err
+	}
+	if lay, there := d.lay[name]; there && lay == nil {
+		return nil
+	}
+	for _, lay := range d.lay {
+		if lay != nil && os.SameFile(lay, info) {
+			return nil
+		}
+	}
+	if !marked && d.unmarked == nil {
+		return ErrNotBegun
+	}
+	// A name on the marker without a store behind it would answer for whatever file
+	// comes to lie there.
+	if err := setUp(ctx, live); err != nil {
+		return err
+	}
+	if err := syncFolder(d.dir); err != nil {
+		return err
+	}
+	if err := d.steps.before("mark " + name); err != nil {
+		return err
+	}
+	add := func(taken map[string]bool) { taken[name] = true }
+	if d.unmarked != nil {
+		return d.unmarked.change(add, d.writeUnmarked)
+	}
+	if there, err := changeMark(d.dir, add); err != nil {
+		return err
+	} else if !there {
+		return ErrNotBegun
+	}
+	return nil
+}
+
+// setUp returns [store.ErrNoStore] for a database no role has set a store up in.
+func setUp(ctx context.Context, file string) (err error) {
+	db, err := store.OpenSQLite(file)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, db.Close()) }()
+	st, err := store.Inspect(ctx, db)
+	if err == nil && !st.Initialized {
+		err = fmt.Errorf("%w: %s", store.ErrNoStore, filepath.Base(file))
+	}
+	return err
+}
+
+// giveUp takes name off the marker once its file is gone, so that the marker does not
+// answer for another file of the name.
+func (d *Directory) giveUp(name string) error {
+	for _, file := range []string{name, name + ".restore-pending"} {
+		if there, err := exists(filepath.Join(d.dir, file)); err != nil || there {
+			return err
+		}
+	}
+	delete(d.lay, name)
+	remove := func(taken map[string]bool) { delete(taken, name) }
+	if d.unmarked != nil {
+		return d.unmarked.change(remove, func(m mark) error { d.unmarked = &m; return nil })
+	}
+	if err := d.steps.before("unmark " + name); err != nil {
+		return err
+	}
+	_, err := changeMark(d.dir, remove)
+	return err
+}
+
+// whatLies are the files of the folder dir by name, nil for one that cannot be looked at.
+func whatLies(dir string) (map[string]fs.FileInfo, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	lie := map[string]fs.FileInfo{}
+	for _, e := range entries {
+		info, err := os.Stat(filepath.Join(dir, e.Name()))
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		} else if err != nil {
+			info = nil
+		}
+		lie[e.Name()] = info
+	}
+	return lie, nil
 }

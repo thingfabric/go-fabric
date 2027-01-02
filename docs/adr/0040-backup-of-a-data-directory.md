@@ -50,8 +50,10 @@ that lists a directory and then reads it fails on a file that is gone.
    with the raised numbers, in one transaction, so a start that is cut or fails again and
    again adds one step in all. The first start of a release with this package cannot be told
    from such an archive and takes the step too.
-7. **Plain files belong to the set,** with a check of the host's. Stores and the settings that
-   name them are of one moment.
+7. **Plain files are taken and restored with the stores,** with a check of the host's. Stores
+   and the settings that name them are of one moment. `Take` is given both for the moment; what
+   `Begin` is given says only what a start decides on. A winning snapshot restores what it
+   holds, whoever names it.
 8. **A copy before a schema migration,** made by `Begin`, which holds the lock and sees the
    schema. The packages that own a schema register how to read its version through the
    module-private seam, so the package names no table. A missing copy is told and does not
@@ -64,10 +66,26 @@ that lists a directory and then reads it fails on a file that is gone.
    seals a store removes the copies that do, or the next one, and the host is told. That
    costs the way back to the release or the configuration without sealing.
 10. **The marker lists what was taken over.** One marker for the directory would answer for a
-   store no start has looked at. A name it does not list is checked and raised.
+   store no start has looked at. A name it does not list is checked and raised. `Opened`
+   lists a store the daemon made while it ran, once the store is set up and its name is on the
+   disk, and only where its file did not lie there when `Begin` decided. So a cut at any
+   point, and a store no start was told of, costs one step of the numbers and never saves
+   one. `Forget` of a deleted store takes the name off.
 11. **A reset that was begun takes the copies with it.** The store says that it was; `Begin`
    sees it and removes the store's copies before the role ends the reset. The host has no
    duty there.
+12. **A backup goes on without what it cannot copy, and says so.** `Take` copies every store
+   and file it can, checks each copy, and returns those it missed. What is not about one file
+   (the context, a full disk, a folder that takes no file, not one store copied) fails it,
+   and the former snapshot stays. The manifest keeps what was missed, and an older good copy
+   the former snapshot had of it goes along with its own time. That copy is decided on its
+   own at a restore: the live file if it is whole, else the older copy, else a refusal of
+   that store alone.
+13. **A former snapshot of the host's recipe is a snapshot.** It takes the place of a live
+   store that is missing or damaged, under the same check and with the same step of the
+   numbers; the decision has a reason of its own. It is a rule and not a field of `Store`: a
+   host that had to choose would choose between a store that starts and one that does not.
+   Only damage counts: a live store that cannot be read for another reason stays.
 
 ## Compared with others and with before
 
@@ -104,6 +122,13 @@ that lists a directory and then reads it fails on a file that is gone.
   lifecycle. The order of `Begin`, the roles and `Opened` is four calls.
 - **Copying a store at rest and restoring the copy,** to raise its numbers: twice the room on
   the disk, and the timed states of a store that is most often the daemon's own would go.
+- **A failed `Take` that names what failed, for a second call without it:** the snapshots of
+  all sound stores are made twice, a store that fails in between needs a third call, and the
+  archive does not say what it lacks.
+- **The former snapshot removed before the new one is made:** less room on the disk, but the
+  last good copy of a store damaged since would go with it.
+- **A call of its own for a store the daemon made:** the host would have to know which of two
+  calls a store needs after its role is built. `Opened` can tell by what lay there.
 - **Refusing a migration without a copy:** an update on a full disk would keep the daemon
   down.
 
@@ -115,7 +140,9 @@ that lists a directory and then reads it fails on a file that is gone.
   SQLite needs the log's index there. A `StoreDB` handle in a rollback-journal mode does.
 - The names and the manifest's format are a contract with archives that exist. A change of
   the format needs a reader for the former one.
-- The archive is larger during a backup: it holds each store twice.
+- The archive is larger during a backup: it holds each store twice. A second snapshot needs
+  its room beside the first until it is whole.
+- A host that ignores what `Take` missed has backups that lack a store, and no error.
 - Updating to the first release with this package costs each store one step of its numbers:
   event numbers by 2^32, endpoint numbers by 1000 of 65534, ConfigurationVersions by 1000,
   upon which controllers read the configuration again, the counters of Check-In and

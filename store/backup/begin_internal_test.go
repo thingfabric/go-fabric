@@ -188,6 +188,34 @@ func TestBeginDecides(t *testing.T) {
 		"former, live damaged": {lay: func(t *testing.T, dir string) {
 			t.Helper()
 			writeStore(t, former(dir), older)
+			drop(t, former(dir)+"-wal")
+			writeStore(t, live(dir), newer)
+			tear(t, live(dir))
+		}, source: FormerSnapshot, reason: RestoredFormerOverDamaged, want: older, aside: true},
+		"former, live damaged later": {lay: func(t *testing.T, dir string) {
+			t.Helper()
+			running(t, dir)
+			writeStore(t, former(dir), older)
+			drop(t, former(dir)+"-wal")
+			tear(t, live(dir))
+		}, source: FormerSnapshot, reason: RestoredFormerOverDamaged, want: older, aside: true},
+		"former damaged, live damaged": {lay: func(t *testing.T, dir string) {
+			t.Helper()
+			writeStore(t, former(dir), older)
+			tear(t, former(dir))
+			writeStore(t, live(dir), newer)
+			tear(t, live(dir))
+		}, reason: Refused, keeps: true},
+		"former damaged, no live": {lay: func(t *testing.T, dir string) {
+			t.Helper()
+			writeStore(t, former(dir), older)
+			tear(t, former(dir))
+		}, reason: Refused, keeps: true},
+		"former of a newer release, live damaged": {lay: func(t *testing.T, dir string) {
+			t.Helper()
+			writeStore(t, former(dir), older)
+			ofANewerRelease(t, former(dir))
+			drop(t, former(dir)+"-wal")
 			writeStore(t, live(dir), newer)
 			tear(t, live(dir))
 		}, reason: Refused, keeps: true},
@@ -353,7 +381,7 @@ func TestPlainFilesFollowTheStores(t *testing.T) {
 		writeStore(t, filepath.Join(dir, "second.db"), older)
 		write(t, filepath.Join(dir, "settings.json"), `{"n":1}`)
 		d, _ := mustBegin(t, dir, set)
-		take(t, d, node, "second.db")
+		take(t, d, node, "second.db", "settings.json")
 		write(t, filepath.Join(dir, "settings.json"), `{"n":2}`)
 		writeStore(t, filepath.Join(dir, node), newer)
 		return dir
@@ -440,6 +468,24 @@ func TestAStartCutAtEachStep(t *testing.T) {
 			snapshotBeside(t, dir)
 			tear(t, filepath.Join(dir, node))
 			return dir
+		},
+		"former over damaged": func(t *testing.T) string {
+			t.Helper()
+			dir := t.TempDir()
+			writeStore(t, filepath.Join(dir, node+".snapshot"), older)
+			dropStore(t, dir, node+".snapshot", "-wal", "-shm")
+			writeStore(t, filepath.Join(dir, node), newer)
+			tear(t, filepath.Join(dir, node))
+			return dir
+		},
+		"older over damaged": func(t *testing.T) string {
+			t.Helper()
+			dir := carried(t)
+			editManifest(t, dir, func(m *manifest) {
+				m.Files = slices.DeleteFunc(m.Files, func(e manifestEntry) bool { return e.Name != node })
+			})
+			tear(t, filepath.Join(dir, node))
+			return archive(t, dir)
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

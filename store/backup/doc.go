@@ -23,8 +23,13 @@
 // A snapshot is put in place with [store.Restore], never by a rename, and a live store
 // taken without the marker has its numbers raised by the same step, so that no number a
 // peer remembers goes back. Where that cannot be done, [Decision].NumbersErr says so. Plain files that belong to the stores, a host's
-// settings for one, are in the set ([File]): stores and settings are then of one
-// moment.
+// settings for one, are taken and restored with them ([File]): stores and settings are
+// then of one moment.
+//
+// Stores and files come and go while a daemon runs. [Directory.Take] is given those of the
+// moment, [Directory.Opened] tells of a store the daemon made, and [Directory.Forget] of
+// one it deleted. One damaged store does not cost the others their backup: Take names it
+// ([Missed]), and the last good copy the directory has of it goes along.
 //
 // The package knows files, not roles: it stands on package store alone, and serves a
 // node's store and a controller's alike. What a host does with it is in
@@ -55,11 +60,15 @@
 // it had not been cut:
 //
 //   - In [Directory.Take]: the snapshot is built in a folder with a name of its own,
-//     its manifest last, and takes the name [Dir] in one rename. The one of an earlier
-//     backup goes first. Before the rename there is no snapshot, after it the whole one.
+//     its manifest last, and takes the name [Dir] from the one of an earlier backup with
+//     two renames. Before them that one is the snapshot; between them none has the name,
+//     and the next start, which finds the new one whole, gives it to it.
 //   - In [Directory.Remove]: the folder loses its name in one rename before its files go.
 //   - In [Directory.Opened] and [Directory.Forget]: the manifest gives the store up
-//     before its file goes. What it still names is there.
+//     before its file goes. What it still names is there. The marker is replaced as a
+//     whole: until it lists a store the daemon made, the next start takes the store for one
+//     that may be older, and raises its numbers once. It never lists a store before there
+//     is one.
 //   - In [Begin], before the first file is replaced: nothing has changed, the next start
 //     decides the same.
 //   - While files are replaced: each is the former or the restored one, whole

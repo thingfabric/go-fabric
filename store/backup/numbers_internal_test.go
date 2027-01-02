@@ -105,7 +105,7 @@ func TestAStartThatFailsAgainAndAgainRaisesOnce(t *testing.T) {
 	setNext(t, file, 10)
 	write(t, filepath.Join(dir, "settings.json"), "{}")
 	d, _ := mustBegin(t, dir, set)
-	take(t, d, node)
+	take(t, d, node, "settings.json")
 	writeStore(t, filepath.Join(dir, "rest.db"), older) // made between the snapshot and the copy
 	dir = archive(t, dir)
 	file = filepath.Join(dir, node)
@@ -246,14 +246,15 @@ func TestForgetDoesNotWaitForATake(t *testing.T) {
 	began, reset := make(chan struct{}), make(chan struct{})
 	taken := make(chan error, 1)
 	go func() {
-		taken <- d.Take(t.Context(), map[string]Snapshotter{node: func(ctx context.Context, path string) error {
+		_, err := d.Take(t.Context(), map[string]Snapshotter{node: func(ctx context.Context, path string) error {
 			close(began)
 			<-reset // the node's snapshot waits for its reset
 			return d.Closed(node)(ctx, path)
-		}})
+		}}, nil)
+		taken <- err
 	}()
 	<-began
-	if err := d.Take(t.Context(), nil); !errors.Is(err, ErrTaking) {
+	if _, err := d.Take(t.Context(), nil, nil); !errors.Is(err, ErrTaking) {
 		t.Errorf("a second Take = %v, want ErrTaking", err)
 	}
 	if err := d.Forget(node); err != nil {
@@ -288,7 +289,7 @@ func TestAPlainFileBesideAnUnreadableManifest(t *testing.T) {
 			write(t, settings, "{}")
 		}
 		d, _ := mustBegin(t, dir, set)
-		take(t, d, node)
+		take(t, d, node, "settings.json")
 		if damaged {
 			write(t, settings, "{")
 		}
@@ -297,7 +298,7 @@ func TestAPlainFileBesideAnUnreadableManifest(t *testing.T) {
 		}
 		d, got := mustBegin(t, dir, set)
 		opened(t, d, node)
-		err := d.Take(t.Context(), map[string]Snapshotter{node: d.Closed(node)})
+		_, err := d.Take(t.Context(), map[string]Snapshotter{node: d.Closed(node)}, nil)
 		if !damaged && (got[1].Reason != Missing || err != nil) {
 			t.Errorf("%v, and Take = %v, want it missing and a snapshot", got[1].Reason, err)
 		}
@@ -375,5 +376,15 @@ func TestARestoreOnAFullDisk(t *testing.T) {
 				t.Errorf("the store is %+v, want the value of %+v and the event number %d", c, older, older.event+2*raised)
 			}
 		})
+	}
+}
+
+// ofANewerRelease stamps the store at file with a schema this release does not know.
+func ofANewerRelease(t *testing.T, file string) {
+	t.Helper()
+	db := openStore(t, file)
+	defer func() { _ = db.Close() }()
+	if _, err := db.Exec(`UPDATE matter_metadata SET value = value + 1 WHERE key = 'store.schema_version'`); err != nil {
+		t.Fatal(err)
 	}
 }

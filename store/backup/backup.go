@@ -11,12 +11,9 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
-	"thingfabric.dev/go-fabric/clock"
-	"thingfabric.dev/go-fabric/internal/atomicfile"
 	"thingfabric.dev/go-fabric/internal/storeseam"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -26,7 +23,8 @@ type Store struct {
 	// Name is the store's file in the directory.
 	Name string
 	// Former is the file in which a host kept the store's snapshot before it used this
-	// package, "" for none. A start takes it where the store is missing.
+	// package, "" for none. A start takes it, if it is whole, where the store is missing
+	// or damaged.
 	Former string
 }
 
@@ -41,7 +39,7 @@ type File struct {
 	Check func(data []byte) error
 }
 
-// Set is what belongs together in the directory.
+// Set is what a start decides on. What a backup takes is given to [Directory.Take].
 type Set struct {
 	Stores []Store
 	Files  []File
@@ -88,8 +86,13 @@ const (
 	SnapshotLeft
 	// Restored: the directory came out of an archive that holds a snapshot.
 	Restored
-	// NotInSnapshot: as Restored, for a file the snapshot does not hold, one made
-	// between the snapshot and the copy. It is whole, and goes on as with AtRest.
+	// RestoredOlder: as Restored, for a file the backup could not copy and whose live one
+	// is missing or damaged. It starts from the copy of an earlier backup that the
+	// snapshot carries, of [Decision].SnapshotTime: worth an error in the log.
+	RestoredOlder
+	// NotInSnapshot: as Restored, for a file the snapshot has no copy of its own moment
+	// of: one made between the snapshot and the copy, or one the backup could not copy.
+	// The live one is whole, and goes on as with AtRest.
 	NotInSnapshot
 	// RestoredInPlace: the live file is missing or empty in the daemon's own directory,
 	// and a snapshot a backup left has it.
@@ -99,8 +102,12 @@ const (
 	RestoredOverDamaged
 	// RestoredFormer: the live store is missing and [Store].Former is there.
 	RestoredFormer
-	// Missing: there is no live file in a directory the daemon ran on, and nothing to
-	// take in its place.
+	// RestoredFormerOverDamaged: as RestoredFormer, for a live store that is damaged. What
+	// was written since the former snapshot was made is in the damaged file alone: worth
+	// an error in the log.
+	RestoredFormerOverDamaged
+	// Missing: there is no live file in a directory the daemon ran on, or the backup it
+	// comes from could not copy it, and there is nothing to take in its place.
 	Missing
 	// Refused: see [Decision].Err.
 	Refused
@@ -108,8 +115,9 @@ const (
 
 func (r Reason) String() string {
 	return [...]string{
-		"new", "running", "at rest", "snapshot left", "restored", "not in the snapshot",
-		"restored in place", "restored over a damaged file", "restored from a former snapshot", "missing", "refused",
+		"new", "running", "at rest", "snapshot left", "restored", "restored from an older snapshot", "not in the snapshot",
+		"restored in place", "restored over a damaged file", "restored from a former snapshot",
+		"restored from a former snapshot over a damaged file", "missing", "refused",
 	}[r]
 }
 
@@ -154,11 +162,14 @@ type Decision struct {
 // any goroutine, also from a callback of a role: none waits for a [Directory.Take] that
 // runs.
 type Directory struct {
-	dir string
+	dir   string
+	steps steps // those of a test
 
 	mu     sync.Mutex
 	stores map[string]Store
-	files  []File
+	// lay are the files that were there when [Begin] decided, by name; nil for one that
+	// could not be looked at.
+	lay map[string]fs.FileInfo
 	// waiting are the stores [Directory.Opened] has not been told of.
 	waiting map[string]bool
 	// refused are the files that could not start; true for one that may have its last
@@ -204,12 +215,12 @@ func Begin(ctx context.Context, dir string, set Set) (*Directory, []Decision, er
 	return begin(ctx, dir, set, nil)
 }
 
-// errInterrupted ends a start at a step a test named, as the end of the process there
+// errInterrupted ends a call at a step a test named, as the end of the process there
 // would.
 var errInterrupted = errors.New("backup: interrupted")
 
-// steps is told each step of a start before it runs, those of each [store.Restore]
-// included; an answer of true ends the start there. nil, outside the tests, ends none.
+// steps is told each step of a start, a take or a change of the marker before it runs,
+// those of each [store.Restore] included; an answer of true ends the call there. nil, outside the tests, ends none.
 type steps func(step string) (interrupt bool)
 
 func (s steps) before(step string) error {
@@ -227,6 +238,7 @@ type beginning struct {
 	checks map[string]func([]byte) error
 	held   map[string]*storeseam.Held
 	snap   *snapshot
+	lay    map[string]fs.FileInfo
 	// marked: the marker is there. mark is its content, or that of the decision under
 	// way: again says that a start that was cut short made it, named that its name is on
 	// the disk, and unnamed why it is not.
@@ -284,7 +296,7 @@ func begin(ctx context.Context, dir string, set Set, steps steps) (d *Directory,
 	if err := b.raise(ctx, items); err != nil {
 		return nil, nil, err
 	}
-	d = &Directory{dir: dir, stores: map[string]Store{}, files: slices.Clone(set.Files), waiting: map[string]bool{}, refused: map[string]bool{}, left: b.snap != nil}
+	d = &Directory{dir: dir, stores: map[string]Store{}, lay: b.lay, waiting: map[string]bool{}, refused: map[string]bool{}, left: b.snap != nil}
 	for _, s := range set.Stores {
 		d.stores[s.Name], d.waiting[s.Name] = s, true
 	}
@@ -382,9 +394,15 @@ func (b *beginning) look(ctx context.Context, items []*item) (err error) {
 	if err := b.readMarks(); err != nil {
 		return err
 	}
+	if err := finishSwap(b.dir); err != nil {
+		return err
+	}
 	// What a take or a removal that was cut short left has no name a start reads.
 	for _, name := range []string{dirNew, dirOld, asideOld} {
 		_ = os.RemoveAll(b.path(name))
+	}
+	if b.lay, err = whatLies(b.dir); err != nil {
+		return err
 	}
 	if b.snap, err = readSnapshot(b.dir); err != nil {
 		return err
@@ -410,11 +428,18 @@ func (b *beginning) look(ctx context.Context, items []*item) (err error) {
 			}
 		}
 	}
+	for _, e := range b.snap.manifest.Missed {
+		if e.Store {
+			if err := b.hold(e.Name); err != nil {
+				return err
+			}
+		}
+	}
 	return nil
 }
 
-// decide fills each item in, and adds those a winning snapshot holds and the host did
-// not name. It changes nothing.
+// decide fills each item in, and adds those a winning snapshot holds, or misses, and the
+// host did not name. It changes nothing.
 func (b *beginning) decide(ctx context.Context, items []*item) ([]*item, error) {
 	wins := b.snap != nil && !b.marked
 	named := map[string]bool{}
@@ -432,6 +457,11 @@ func (b *beginning) decide(ctx context.Context, items []*item) ([]*item, error) 
 				items = append(items, &item{Decision: Decision{Name: e.Name, Store: e.Store}})
 			}
 		}
+		for _, e := range b.snap.manifest.Missed {
+			if !named[e.Name] {
+				items = append(items, &item{Decision: Decision{Name: e.Name, Store: e.Store}})
+			}
+		}
 	}
 	for _, it := range items {
 		if err := b.decideOne(ctx, it); err != nil {
@@ -443,13 +473,16 @@ func (b *beginning) decide(ctx context.Context, items []*item) ([]*item, error) 
 
 func (b *beginning) decideOne(ctx context.Context, it *item) error {
 	it.LiveTime = b.liveTime(it.Name)
-	inSnapshot := false
+	inSnapshot, older := false, false
 	if b.snap != nil {
-		if _, ok := b.snap.manifest.entry(it.Name); ok {
-			inSnapshot, it.SnapshotTime = true, b.snap.manifest.Time
+		if e, ok := b.snap.manifest.entry(it.Name); ok {
+			inSnapshot, older, it.SnapshotTime = true, e.older(), b.snap.manifest.Time
+			if older {
+				it.SnapshotTime = e.Time
+			}
 		}
 	}
-	if inSnapshot && !b.marked {
+	if inSnapshot && !older && !b.marked {
 		it.Source, it.Reason, it.from = Snapshot, Restored, filepath.Join(b.snap.dir, it.Name)
 		return nil
 	}
@@ -470,36 +503,59 @@ func (b *beginning) decideOne(ctx context.Context, it *item) error {
 		it.Reason, it.Err = Refused, fmt.Errorf("backup: %s: %w", it.Name, err)
 	case state == sound:
 		it.Source, it.Reason = Live, b.whyLive(it, beside)
-	case formerThere && state == missing:
-		it.Source, it.Reason, it.from = FormerSnapshot, RestoredFormer, b.path(it.former)
 	case formerThere:
-		it.Reason, it.Err = Refused, fmt.Errorf("backup: %s is damaged; %s is the snapshot of an earlier release beside it", it.Name, it.former)
+		return b.fromFormer(ctx, it, state)
 	case state == damaged && b.snap == nil:
 		it.Reason, it.Err = Refused, fmt.Errorf("backup: %s is damaged, and the directory holds no snapshot of it", it.Name)
-	case state == damaged && !b.marked: // the snapshot does not hold it
+	case state == damaged && !b.marked && !older: // the snapshot does not hold it
 		it.Reason, it.Err = Refused, b.snap.refuse(it.Name)
 	case state == missing && b.marked && !inSnapshot && (!it.Store || !b.taken(it.Name) && !b.snap.mayHold(it.Name)):
 		// A plain file there was none of when the snapshot was made, or nothing says that
 		// there was; or a store nobody has seen here.
 		it.Reason = b.whyMissing(it.Name)
-	case b.snap != nil && b.marked:
-		if err := b.snap.refuse(it.Name); err != nil {
-			it.Reason, it.Err = Refused, err
-			break
-		}
-		it.Source, it.Reason, it.from = Snapshot, RestoredInPlace, filepath.Join(b.snap.dir, it.Name)
-		if state == damaged {
-			it.Reason = RestoredOverDamaged
-		}
+	case older || b.snap != nil && b.marked:
+		b.fromSnapshot(it, state)
 	default:
 		it.Reason = b.whyMissing(it.Name)
 	}
 	return nil
 }
 
+// fromSnapshot has it start from its copy in the snapshot in the place of a live file that
+// is missing or damaged, or refuses it where there is no copy a start can take.
+func (b *beginning) fromSnapshot(it *item, live liveness) {
+	if err := b.snap.refuse(it.Name); err != nil {
+		it.Reason, it.Err = Refused, err
+		return
+	}
+	it.Source, it.Reason, it.from = Snapshot, RestoredInPlace, filepath.Join(b.snap.dir, it.Name)
+	switch {
+	case !b.marked:
+		it.Reason = RestoredOlder
+	case live == damaged:
+		it.Reason = RestoredOverDamaged
+	}
+}
+
+// fromFormer has it start from its former snapshot in the place of a live store that is
+// missing or damaged, or refuses it where a start cannot take that one.
+func (b *beginning) fromFormer(ctx context.Context, it *item, live liveness) error {
+	if err := checkCopy(ctx, b.path(it.former)); ctx.Err() != nil {
+		return ctx.Err()
+	} else if err != nil {
+		it.Reason, it.Err = Refused, fmt.Errorf("backup: %s is %v, and %s, the snapshot of an earlier release beside it, cannot take its place: %w", it.Name, live, it.former, err)
+		return nil
+	}
+	it.Source, it.Reason, it.from = FormerSnapshot, RestoredFormer, b.path(it.former)
+	if live == damaged {
+		it.Reason = RestoredFormerOverDamaged
+	}
+	return nil
+}
+
 // whyMissing is the reason of a file that is not there and has nothing to come from.
 func (b *beginning) whyMissing(name string) Reason {
-	if b.taken(name) {
+	if b.taken(name) || b.snap != nil && !b.marked && b.snap.manifest.missed(name) {
 		return Missing
 	}
 	return New
@@ -560,6 +616,8 @@ const (
 	damaged
 	sound
 )
+
+func (l liveness) String() string { return [...]string{"missing", "damaged", "sound"}[l] }
 
 // liveState judges the live file, whole where a snapshot lies beside it or the daemon has
 // not taken it over. Of its own one it looks at the size: there is nothing to take in its
@@ -715,12 +773,20 @@ func (b *beginning) raiseOne(ctx context.Context, name string) error {
 // restores it from goes: its part of the snapshot [Begin] found, with the plain files,
 // and its [Store].Former. The snapshot of a backup that runs stays.
 //
+// A store the daemon made itself since Begin, one Begin was not told of, is the daemon's
+// own from here on: the next start that names it finds it [Running]. Where the process
+// ends before that is on the disk, and for a store that lay there already and that Begin
+// was not told of, the next start takes it for one that may be older ([AtRest]), and its
+// numbers rise once. A name without a store behind it is [store.ErrNoStore]. A file that
+// somebody put there while the daemon ran is not one it made: leave it to the next start.
+//
 // When the role sealed the store, or a signer took the root key of its certificate
 // authority, the copies that hold the secrets in clear go too: dropped names them, as
 // [Decision].Dropped does for a start that finds such copies.
 //
-// A host calls it for each store it opens, once the role is built. For one [Begin] refused
-// it is [ErrRefused], and nothing goes.
+// A host calls it for each store it opens, once the role is built, whether Begin knew the
+// store or not. For one [Begin] refused it is [ErrRefused]; with that or another error
+// about the store itself nothing goes.
 func (d *Directory) Opened(ctx context.Context, name string) (dropped []string, err error) {
 	if err := checkName(name); err != nil {
 		return nil, err
@@ -729,6 +795,9 @@ func (d *Directory) Opened(ctx context.Context, name string) (dropped []string, 
 	defer d.mu.Unlock()
 	if _, refused := d.refused[name]; refused {
 		return nil, fmt.Errorf("%w: %s", ErrRefused, name)
+	}
+	if err := d.takeOver(ctx, name); err != nil {
+		return nil, fmt.Errorf("backup: %s opened: %w", name, err)
 	}
 	delete(d.waiting, name)
 	var errs []error
@@ -775,6 +844,7 @@ func (d *Directory) openedLeft(name string) error {
 func (s *snapshot) drop(keep map[string]bool, match func(manifestEntry) bool) (id string, err error) {
 	rest := s.manifest
 	rest.Files = nil
+	rest.Missed = slices.DeleteFunc(slices.Clone(rest.Missed), func(m missedEntry) bool { return match(manifestEntry{Name: m.Name, Store: m.Store}) })
 	var gone []string
 	stores := 0
 	for _, e := range s.manifest.Files {
@@ -790,7 +860,7 @@ func (s *snapshot) drop(keep map[string]bool, match func(manifestEntry) bool) (i
 	if stores == 0 {
 		return "", dropFolder(filepath.Dir(s.dir), Dir, dirOld)
 	}
-	if len(gone) == 0 {
+	if len(gone) == 0 && len(rest.Missed) == len(s.manifest.Missed) {
 		return s.id, nil
 	}
 	if err := writeManifest(s.dir, rest); err != nil {
@@ -812,7 +882,12 @@ func (s *snapshot) drop(keep map[string]bool, match func(manifestEntry) bool) (i
 // store that was reset or whose node is deleted; the file itself is the caller's. The
 // blocks the copies were on are the file system's, and are not overwritten.
 //
-// A [Directory.Take] that runs fails for it, and leaves nothing.
+// Whoever deletes the store deletes its file first: Forget then gives the name up as
+// well, and a file that comes to lie under it later, from an old copy for one, is not
+// taken for the daemon's own. A store made again under the name is told with
+// [Directory.Opened].
+//
+// A [Directory.Take] that runs fails for it.
 func (d *Directory) Forget(name string) error {
 	if err := checkName(name); err != nil {
 		return err
@@ -831,6 +906,7 @@ func (d *Directory) forget(name string) error {
 		inTheMaking = filepath.Join(dirNew, name) // the rest goes as the Take ends
 	}
 	errs := []error{
+		d.giveUp(name),
 		removeFile(filepath.Join(d.dir, BeforeMigration, name)),
 		removeFile(filepath.Join(d.dir, inTheMaking)),
 		removeFile(filepath.Join(d.dir, dirOld)),
@@ -862,39 +938,52 @@ func (d *Directory) forget(name string) error {
 }
 
 // Remove removes the snapshot: the hook after the copy, and the end of a daemon once
-// its stores are closed. A [Directory.Take] that runs fails for it. What the snapshot
-// holds of a store [Begin] refused stays, for it may be the last copy, until a start takes it or [Directory.Forget] gives it up.
+// its stores are closed. A [Directory.Take] that runs fails for it. What may be the last
+// copy of a store stays, and [Dir] with it: of one [Begin] refused, until a start takes it;
+// of one the backup could not copy ([Missed].Kept), until a later Take copies it or a start
+// opens it. [Directory.Forget] gives up either.
 func (d *Directory) Remove() error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.taking {
 		d.spoilt = errors.New("backup: the snapshot was removed meanwhile")
 	}
-	if len(d.lastCopies()) > 0 {
-		return d.removeOthers()
-	}
-	d.found, d.left = "", false
-	if err := dropFolder(d.dir, Dir, dirOld); err != nil {
+	if err := d.remove(); err != nil {
 		return fmt.Errorf("backup: remove the snapshot: %w", err)
 	}
 	return nil
 }
 
-// removeOthers takes all but the refused stores out of the snapshot.
-func (d *Directory) removeOthers() error {
+func (d *Directory) remove() error {
+	if !d.taking {
+		if err := dropNew(d.dir); err != nil {
+			return err
+		}
+	}
 	s, err := readSnapshot(d.dir)
-	if err == nil && s != nil && s.err == nil {
-		d.found, err = s.drop(d.refused, func(e manifestEntry) bool { return !d.refused[e.Name] })
-		d.left = d.found != ""
-	}
 	if err != nil {
-		return fmt.Errorf("backup: remove the snapshot: %w", err)
+		return err
 	}
-	return nil
+	if s == nil || s.err != nil {
+		if s != nil && len(d.lastCopies()) > 0 {
+			return nil // which of its files they are is unknown
+		}
+		d.found, d.left = "", false
+		return dropFolder(d.dir, Dir, dirOld)
+	}
+	keep := map[string]bool{}
+	for _, e := range s.manifest.Files {
+		keep[e.Name] = e.older() || d.refused[e.Name]
+	}
+	id, err := s.drop(keep, func(e manifestEntry) bool { return !keep[e.Name] })
+	if d.left && d.found == s.id {
+		d.found, d.left = id, id != ""
+	}
+	return err
 }
 
-// Standing reports whether a snapshot lies in dir: a backup is under way, or the hook
-// after it did not run.
+// Standing reports whether a snapshot lies in dir: a backup is under way, the hook
+// after it did not run, or [Directory.Remove] left a store's last copy.
 func Standing(dir string) (bool, error) { return exists(filepath.Join(dir, Dir)) }
 
 // removeFile removes the file or folder at path, which need not be there, and brings
@@ -961,144 +1050,4 @@ func (d *Directory) lastCopies() (names []string) {
 	}
 	slices.Sort(names)
 	return names
-}
-
-// Take writes the snapshot of a backup: the hook before the copy. Each of stores is
-// written by its Snapshotter, and the plain files of the set that are there are copied,
-// each checked ([File].Check) so that a start can take it. The snapshot appears as a
-// whole. One an earlier backup left goes first, so an error leaves none: an archive that
-// is made all the same is that of a daemon without a hook, and does not bring an old
-// snapshot back.
-//
-// stores are those the directory has at the moment, whether [Begin] knew them or not. A
-// store left out is not in the snapshot, and a start from the archive takes its live
-// copy, if that is whole ([NotInSnapshot]).
-//
-// Take waits for the Snapshotters, and nothing else waits for Take: a second one is
-// [ErrTaking].
-func (d *Directory) Take(ctx context.Context, stores map[string]Snapshotter) (err error) {
-	for name, write := range stores {
-		if err := checkName(name); err != nil {
-			return fmt.Errorf("backup: take: %w", err)
-		}
-		if write == nil {
-			return fmt.Errorf("backup: take: %s has no Snapshotter", name)
-		}
-	}
-	if err := d.beginTake(stores); err != nil {
-		return fmt.Errorf("backup: take: %w", err)
-	}
-	m, err := d.fillTake(ctx, stores)
-	if err := d.endTake(m, err); err != nil {
-		return fmt.Errorf("backup: take: %w", err)
-	}
-	return nil
-}
-
-// beginTake makes the folder of a new snapshot, and removes the one that lies there.
-func (d *Directory) beginTake(stores map[string]Snapshotter) error {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	if d.taking {
-		return ErrTaking
-	}
-	for _, f := range d.files {
-		if _, both := stores[f.Name]; both {
-			return fmt.Errorf("%w: %q is a store and a plain file", ErrName, f.Name)
-		}
-	}
-	if last := d.lastCopies(); len(last) > 0 {
-		return fmt.Errorf("%w, and the snapshot that lies there may be the last copy: %s", ErrRefused, strings.Join(last, ", "))
-	}
-	if err := d.markLater(); err != nil {
-		return err
-	}
-	if marked, err := exists(filepath.Join(d.dir, Marker)); err != nil {
-		return err
-	} else if !marked {
-		return ErrNotBegun
-	}
-	d.found, d.left = "", false
-	folder := filepath.Join(d.dir, dirNew)
-	if err := errors.Join(dropFolder(d.dir, Dir, dirOld), os.RemoveAll(folder), os.Mkdir(folder, 0o700)); err != nil {
-		return err
-	}
-	d.taking, d.spoilt = true, nil
-	return nil
-}
-
-// fillTake writes the files of the snapshot. It calls the host, and holds no lock.
-func (d *Directory) fillTake(ctx context.Context, stores map[string]Snapshotter) (manifest, error) {
-	folder := filepath.Join(d.dir, dirNew)
-	m := manifest{Format: manifestFormat, Time: clock.System{}.Now().UTC()}
-	add := func(name string, isStore bool) error {
-		size, sum, err := hashFile(ctx, filepath.Join(folder, name))
-		if err != nil {
-			return fmt.Errorf("%s: %w", name, err)
-		}
-		m.Files = append(m.Files, manifestEntry{Name: name, Store: isStore, Size: size, SHA256: sum})
-		return nil
-	}
-	for name, write := range stores {
-		path := filepath.Join(folder, name)
-		if err := write(ctx, path); err != nil {
-			return m, fmt.Errorf("%s: %w", name, err)
-		}
-		if err := errors.Join(os.Chmod(path, 0o600), syncFile(path, os.O_RDWR)); err != nil {
-			return m, fmt.Errorf("%s: %w", name, err)
-		}
-		if err := add(name, true); err != nil {
-			return m, err
-		}
-	}
-	for _, f := range d.files {
-		if err := d.takeFile(ctx, f, folder); errors.Is(err, fs.ErrNotExist) {
-			continue
-		} else if err != nil {
-			return m, fmt.Errorf("%s: %w", f.Name, err)
-		}
-		if err := add(f.Name, false); err != nil {
-			return m, err
-		}
-	}
-	slices.SortFunc(m.Files, func(a, b manifestEntry) int { return strings.Compare(a.Name, b.Name) })
-	return m, nil
-}
-
-// endTake gives the snapshot its name, or removes what there is of it.
-func (d *Directory) endTake(m manifest, err error) error {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	d.taking = false
-	folder := filepath.Join(d.dir, dirNew)
-	if err = errors.Join(d.spoilt, err); err == nil {
-		err = writeManifest(folder, m)
-	}
-	if err == nil {
-		err = replaceFolder(d.dir, dirNew, Dir, dirOld)
-	}
-	if err != nil {
-		return errors.Join(err, os.RemoveAll(folder))
-	}
-	return nil
-}
-
-// takeFile copies the plain file f into folder; [fs.ErrNotExist] for none.
-func (d *Directory) takeFile(ctx context.Context, f File, folder string) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	data, err := os.ReadFile(filepath.Join(d.dir, f.Name)) //nolint:gosec // a checked name in the host's directory
-	if err != nil {
-		return err
-	}
-	if len(data) == 0 {
-		return fs.ErrNotExist // as a start takes it
-	}
-	if f.Check != nil {
-		if err := f.Check(data); err != nil {
-			return err
-		}
-	}
-	return atomicfile.WriteFile(filepath.Join(folder, f.Name), data)
 }

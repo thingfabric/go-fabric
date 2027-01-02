@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"thingfabric.dev/go-fabric/internal/storeseam"
@@ -118,10 +119,18 @@ func dropCopy(dir, path string) error {
 // dropClearOpened is dropClear for a store its role has open.
 func (d *Directory) dropClearOpened(ctx context.Context, name string) (dropped []string, err error) {
 	copies := copiesOf(d.dir, name, "")
-	if s, err := readSnapshot(d.dir); err == nil && s != nil && s.err != nil {
-		// It goes when every store has opened, and nobody restores from it.
-		if there, err := holdsSomething(filepath.Join(s.dir, name)); err == nil && there {
-			copies = append(copies, filepath.Join(Dir, name))
+	inSnapshot := filepath.Join(Dir, name)
+	s, err := readSnapshot(d.dir)
+	if err != nil {
+		return nil, err
+	}
+	if s != nil {
+		// One whose manifest cannot be read goes when every store has opened, and nobody
+		// restores from it. An older copy stays until a backup has a new one.
+		if e, _ := s.manifest.entry(name); s.err != nil || e.older() {
+			if there, err := holdsSomething(filepath.Join(s.dir, name)); err == nil && there {
+				copies = append(copies, inSnapshot)
+			}
 		}
 	}
 	live := filepath.Join(d.dir, name)
@@ -133,5 +142,13 @@ func (d *Directory) dropClearOpened(ctx context.Context, name string) (dropped [
 		return nil, err
 	}
 	defer func() { err = errors.Join(err, db.Close()) }()
-	return dropClear(ctx, d.dir, db, copies)
+	dropped, err = dropClear(ctx, d.dir, db, copies)
+	if s != nil && s.err == nil && slices.Contains(dropped, inSnapshot) {
+		id, dropErr := s.drop(d.refused, func(e manifestEntry) bool { return e.Name == name })
+		if d.left && d.found == s.id {
+			d.found, d.left = id, id != ""
+		}
+		err = errors.Join(err, dropErr)
+	}
+	return dropped, err
 }
