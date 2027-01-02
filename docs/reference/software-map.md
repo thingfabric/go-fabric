@@ -68,6 +68,7 @@ a declaration line at the matter.js commit `parity/schema.json` records as
 | Cluster servers: the system set | `cluster/core` | `cluster/core/general_commissioning.go`, `NewOperationalCredentials` | `GeneralCommissioningServer` (`packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:32`), `OperationalCredentialsServer` (`packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:82`) |
 | Cluster servers: the generated runtime | `cluster/specserver` | `Server`, `New` | `ValidatedElements` (`packages/node/src/behavior/cluster/ValidatedElements.ts:60`), `ValueValidator` (`packages/node/src/behavior/state/validation/ValueValidator.ts:56`), `ClusterBehavior` (`packages/node/src/behavior/cluster/ClusterBehavior.ts:38`) |
 | Persistence (device side) | `store` | `Port`, `Store` | `ServerNodeStore` (`packages/node/src/storage/server/ServerNodeStore.ts:36`), `StorageService` (`packages/general/src/storage/StorageService.ts:37`) |
+| Backup of a data directory | `store/backup` | `Begin`, `Directory` | none (`BD-Matter-StoreBackupDirectory`) |
 | Persistence of endpoints | `endpoint/sqlitestore` | `Store` | `ServerEndpointStores.assignNumber` (`packages/node/src/storage/server/ServerEndpointStores.ts:109`) |
 | Persistence (controller) | `controller/client/sqlstore` | `Store` | `ClientNodeStores` (`packages/node/src/storage/client/ClientNodeStores.ts:28`), `ClientNodeStore` (`packages/node/src/storage/client/ClientNodeStore.ts:22`), `ClientEndpointStore` (`packages/node/src/storage/client/ClientEndpointStore.ts:14`) |
 | Diagnostics: the report | `diagreport` | `Report`, `Diagnosis` | none at pin (searched exported declarations named `*DiagnosticReport*`, `*Diagnosis*`, `*PairingReport*`, `*ReachabilityReport*` across `packages/`) |
@@ -148,7 +149,7 @@ flowchart TD
   L3 -->|13| L1
   L3 -->|640| L0
   L2 -->|5| L1
-  L2 -->|42| L0
+  L2 -->|43| L0
   L1 -->|22| L0
 ```
 

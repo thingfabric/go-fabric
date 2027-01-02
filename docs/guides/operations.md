@@ -66,7 +66,9 @@ So the operator's rules are the persistence guide's
 - back it up consistently — stop the node, or back up the snapshot a
   running node writes (`Node.SnapshotStore`, the persistence guide's
   [hot backup](persistence.md#hot-backup-of-a-running-node)), never a plain
-  copy of the file under a running node;
+  copy of the file under a running node,
+  and a daemon whose whole data directory is archived uses `store/backup`
+  ([backup of a data directory](persistence.md#backup-of-a-data-directory));
 - run one copy at a time: a restored file is the same node, and two running
   copies answer as one node under one identity;
 - restore with `store.Restore`, not by hand, and read
