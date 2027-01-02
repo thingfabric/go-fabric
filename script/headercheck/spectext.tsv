@@ -3011,6 +3011,7 @@ contract/dataversion_internal_test.go	4f05f882ddc4	0
 contract/description.go	282dafcf2a48	0
 contract/description_test.go	2a41401d521d	0
 contract/device_gate.go	2689cb15887c	0
+contract/device_gate_test.go	7b01972c8746	0
 contract/doc.go	26e714c97a26	0
 contract/eligibility_test.go	8f508a79907a	0
 contract/endpoint_receiver.go	b260f5d3fd29	0
@@ -3148,7 +3149,7 @@ controller/camera/calls_after_close_internal_test.go	fd3d59704e39	0
 controller/camera/calls_whole_internal_test.go	f3daa3e0aa56	0
 controller/camera/camera_internal_test.go	b497b6b262a6	0
 controller/camera/cameratest/cameratest.go	71479e320a5f	0
-controller/camera/cameratest/cameratest_test.go	af60ade31331	0
+controller/camera/cameratest/cameratest_test.go	075b21abd30c	0
 controller/camera/cameratest/reoffer_test.go	56262c4b4713	0
 controller/camera/capabilities.go	760db900ec15	0
 controller/camera/cleanup_deadline_internal_test.go	68a3e1f84c61	0
@@ -3444,7 +3445,7 @@ controller/client/sqlstore/reseal_test.go	342c7baaf5eb	0
 controller/client/sqlstore/schema.go	5a93dbda0bee	0
 controller/client/sqlstore/schema.sql	bbac4c7dc45b	0
 controller/client/sqlstore/schema_state.go	8db83c1d8ebf	0
-controller/client/sqlstore/schema_state_internal_test.go	7994df48b2e1	0
+controller/client/sqlstore/schema_state_internal_test.go	3d0943fc4921	0
 controller/client/sqlstore/schema_version_test.go	cab57808aad9	0
 controller/client/sqlstore/seal.go	741b42d27b9d	0
 controller/client/sqlstore/seal_internal_test.go	897bbbbf5177	0
@@ -6101,7 +6102,7 @@ script/clustergen/testdata/rvcrunmode_server.go.golden	de1175f49f08	0
 script/clustergen/testdata/rvcrunmode_test.go.golden	d8737496f0c5	0
 script/clustergen/versions.go	1a45f725a8a6	0
 script/clustergen/versions_test.go	380bbd5e25c1	0
-script/coverfloor/floors.go	3f2b1e485414	0
+script/coverfloor/floors.go	603559272511	0
 script/coverfloor/main.go	ca51b0d6b22f	0
 script/coverfloor/main_test.go	7478f4bf288c	0
 script/dclsnapshot/main.go	5a2cb133b32a	0
@@ -6638,7 +6639,7 @@ store/groupkeys_upgrade_test.go	83e19b8d4bd3	0
 store/grouptable.go	8246d14c6e67	0
 store/grouptable_test.go	7fdd7f83e912	0
 store/hold.go	7ad0b4f50584	0
-store/hold_internal_test.go	0dad260f1912	0
+store/hold_internal_test.go	82061ce4fd15	0
 store/icd.go	c2a833a757b8	0
 store/icd_cipher.go	cf78956c0096	0
 store/icd_cipher_test.go	93f37f531737	0
