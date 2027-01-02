@@ -920,6 +920,9 @@ damaged.
 - **The snapshot can be older than the live store** in an archive made while the daemon was
   down, when an earlier backup's second hook had not run. The snapshot wins; the newer store
   is in `set-aside/`.
+- **A refused store.** What the snapshot holds of it may be its last copy. `Remove` leaves
+  that in place, and `Take` fails with `ErrRefused`, so the backup fails visibly, until a
+  start takes the store or `Forget` gives it up.
 - **A full disk** does not keep the daemon down. The marker is then written by the next
   `Take`.
 - **Keys.** Every copy holds the stores' keys; the folders are their owner's alone (0700).

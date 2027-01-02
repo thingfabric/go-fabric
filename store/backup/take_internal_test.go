@@ -349,3 +349,47 @@ func TestBeginOnAFullDisk(t *testing.T) {
 		t.Error("the marker was not made up for")
 	}
 }
+
+// The last copy of a store that could not start stays: neither the end of the daemon
+// nor a backup of the others removes it.
+func TestTheSnapshotOfARefusedStoreStays(t *testing.T) {
+	t.Parallel()
+	two := Set{Stores: []Store{{Name: node}, {Name: "second.db"}}}
+	for _, manifestGone := range []bool{false, true} {
+		dir := t.TempDir()
+		writeStore(t, filepath.Join(dir, node), older)
+		writeStore(t, filepath.Join(dir, "second.db"), older)
+		d, _ := mustBegin(t, dir, two)
+		take(t, d, node, "second.db")
+		kept := filepath.Join(dir, Dir, node)
+		tear(t, kept)
+		tear(t, filepath.Join(dir, node))
+		if manifestGone {
+			if err := os.Remove(filepath.Join(dir, Dir, manifestName)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		want := read(t, kept)
+		d, got := mustBegin(t, dir, two)
+		if got[0].Reason != Refused || got[1].Reason != SnapshotLeft {
+			t.Fatalf("decisions: %+v", got)
+		}
+		opened(t, d, "second.db")
+		if err := d.Take(t.Context(), map[string]Snapshotter{"second.db": d.Closed("second.db")}); !errors.Is(err, ErrRefused) {
+			t.Errorf("Take = %v, want ErrRefused", err)
+		}
+		if err := d.Remove(); err != nil {
+			t.Error(err)
+		}
+		if !isThere(t, kept) || read(t, kept) != want {
+			t.Fatal("the last copy of the refused store is gone")
+		}
+		if err := d.Forget(node); err != nil {
+			t.Fatal(err)
+		}
+		take(t, d, "second.db")
+		if err := d.Remove(); err != nil || isThere(t, filepath.Join(dir, Dir)) {
+			t.Errorf("Remove = %v, and the snapshot stays after the store was given up", err)
+		}
+	}
+}
