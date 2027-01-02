@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 14474,
+  "entry_points": 14477,
   "initializers": 472,
   "entry_packages": [
     ".",
@@ -381,9 +381,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 31809,
+    "total_exported": 31811,
     "reachable": 23835,
-    "whitelisted": 7959,
+    "whitelisted": 7961,
     "unreachable": 15
   },
   "by_package": [
@@ -30217,6 +30217,13 @@
     },
     {
       "package": "controller/client/sqlstore",
+      "identifier": "TestTheRegistryTellsWhetherItIsDue",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/client/sqlstore/schema_state_internal_test.go",
+      "line": 48
+    },
+    {
+      "package": "controller/client/sqlstore",
       "identifier": "TestTheRegistryTellsWhetherItIsSealed",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/sqlstore/schema_state_internal_test.go",
@@ -52235,14 +52242,21 @@
       "identifier": "TestAHeldStoreIsLookedAtBeforeItIsOpened",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/hold_internal_test.go",
-      "line": 18
+      "line": 20
     },
     {
       "package": "store",
       "identifier": "TestALookLeavesACopyAsItIs",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/hold_internal_test.go",
-      "line": 129
+      "line": 131
+    },
+    {
+      "package": "store",
+      "identifier": "TestAStoreTellsWhetherItIsSealed",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/hold_internal_test.go",
+      "line": 171
     },
     {
       "package": "store",
@@ -52333,7 +52347,7 @@
       "identifier": "TestTheNumbersOfAStoreInPlaceRiseOncePerDecision",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/hold_internal_test.go",
-      "line": 92
+      "line": 94
     },
     {
       "package": "store",
