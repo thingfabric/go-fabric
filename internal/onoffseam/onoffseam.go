@@ -12,15 +12,20 @@
 // It also carries what LevelControl's reaction to OnOff needs and a change
 // listener does not have: each change's value and author ([Follower]).
 //
+// A level command that switches the device on and has its level refused leaves
+// both clusters as they were: [Then] has the OnOff server ask for the level
+// before it stores the On.
+//
 // Direction of the edges: package device's On/Off port implements [Joiner] and
 // [Follower], cluster/levelcontrol calls them and installs [RecallOn] from its
 // init, cluster/onoff installs [Follow] from its own,
-// cluster/onoff reads the call from its context ([Take]), cluster/core calls
-// RecallOn.
+// cluster/onoff reads the call from its context ([Take], [TakeThen]),
+// cluster/core calls RecallOn.
 package onoffseam
 
 import (
 	"context"
+	"sync/atomic"
 
 	"thingfabric.dev/go-fabric/contract"
 )
@@ -104,4 +109,50 @@ func Take(ctx context.Context) (context.Context, *Device) {
 		return ctx, nil
 	}
 	return context.WithValue(ctx, deviceKey{}, (*Device)(nil)), d
+}
+
+// thenKey is the context key of what a switch is asked with.
+type thenKey struct{}
+
+// ModuleRequestKey marks thenKey as a module-owned context key
+// (internal/hostcall.RequestKey): a host call's entry masks it.
+func (thenKey) ModuleRequestKey() {}
+
+// Then is a second question to the host on which a switch depends: the OnOff
+// server asks it once the device took the switch and before OnOff is stored. Its
+// error refuses the switch: the device is switched back and nothing is stored.
+type Then struct {
+	ask   func(ctx context.Context) error
+	asked atomic.Bool
+}
+
+// WithThen is ctx for one switch of an OnOff server that asks ask as well. A server
+// that does not know [Then] leaves it unasked ([Then.Asked]).
+func WithThen(ctx context.Context, ask func(ctx context.Context) error) (context.Context, *Then) {
+	t := &Then{ask: ask}
+	return context.WithValue(ctx, thenKey{}, t), t
+}
+
+// Ask asks.
+func (t *Then) Ask(ctx context.Context) error {
+	t.asked.Store(true)
+	return t.ask(ctx)
+}
+
+// Asked reports whether a server asked, whatever the answer; false for nil.
+func (t *Then) Asked() bool { return t != nil && t.asked.Load() }
+
+// ThenOf is what [WithThen] put on ctx, nil for nothing.
+func ThenOf(ctx context.Context) *Then {
+	t, _ := ctx.Value(thenKey{}).(*Then)
+	return t
+}
+
+// TakeThen is [ThenOf], and ctx without it: it holds for the one switch.
+func TakeThen(ctx context.Context) (context.Context, *Then) {
+	t := ThenOf(ctx)
+	if t == nil {
+		return ctx, nil
+	}
+	return context.WithValue(ctx, thenKey{}, (*Then)(nil)), t
 }

@@ -90,6 +90,37 @@ func TestPumpSpeedLimitsWithoutAuto(t *testing.T) {
 	}
 }
 
+// fakeWriter is a LevelWriter that takes every level.
+type fakeWriter struct{}
+
+func (fakeWriter) SetCurrentLevel(context.Context, uint8) error { return nil }
+
+// fakeRamp is a NativeRamp that is never called.
+type fakeRamp struct{ lvldef.NativeRamp }
+
+// TestALevelWriterIsForAHeldLevel: a declared LevelWriter leaves the level the
+// server's own, which a store keeps and restores, and is refused beside a port that
+// owns the level.
+func TestALevelWriterIsForAHeldLevel(t *testing.T) {
+	t.Parallel()
+	d, err := NewDimmableLight(context.Background(), testOptions("writer"), lvldef.Declare{LevelWriter: fakeWriter{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !d.HoldsAttribute(lvldef.ClusterID, lvldef.AttrCurrentLevel) {
+		t.Error("the level is not the device's own beside a LevelWriter")
+	}
+	for name, decl := range map[string]lvldef.Declare{
+		"LevelSource":                 {LevelWriter: fakeWriter{}, LevelSource: fakeLevel{}},
+		"LevelSource and Transitions": {LevelWriter: fakeWriter{}, LevelSource: fakeLevel{}, Transitions: true},
+		"Ramp":                        {LevelWriter: fakeWriter{}, Ramp: fakeRamp{}},
+	} {
+		if _, err := NewDimmableLight(context.Background(), testOptions("writer"), decl); !errors.Is(err, ErrConfiguration) {
+			t.Errorf("beside %s: %v, want ErrConfiguration", name, err)
+		}
+	}
+}
+
 // TestALevelSelectionWithFrequencyIsNotServed: a declared LevelControl
 // with FQ fails the device with ErrSelectionNotServed, wrapping
 // levelcontrol.ErrFeatures, whether the kit builds the held server or the
@@ -99,8 +130,9 @@ func TestALevelSelectionWithFrequencyIsNotServed(t *testing.T) {
 	t.Parallel()
 	fq := lvldef.FeatureOnOff | lvldef.FeatureLighting | lvldef.FeatureFrequency
 	for name, d := range map[string]lvldef.Declare{
-		"held": {Features: fq},
-		"port": {Features: fq, LevelSource: fakeLevel{}},
+		"held":   {Features: fq},
+		"port":   {Features: fq, LevelSource: fakeLevel{}},
+		"writer": {Features: fq, LevelWriter: fakeWriter{}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

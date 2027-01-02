@@ -4751,7 +4751,33 @@ MoveToLevelWithOnOff to the minimum it reads the minimum with OnOff still true.
 By design: the device has moved; a second command to take it back can fail as
 well, and the old level would misstate it. The same reason as
 `BD-Matter-OnOff-SceneHooksNoRollback` and `BD-Matter-Server-NoCallerTransaction`.
-Pinned by `cluster/levelcontrol:TestCouplingErrorsReachTheCommand`.
+Pinned by `cluster/levelcontrol:TestCouplingErrorsReachTheCommand`. With a
+`LevelWriter` the switch-off is asked for ahead of the level and its refusal
+keeps the former one (`BD-Matter-HostPort-WriterInPlaceOfOverride`); a refused
+colour temperature leaves the level there too.
+
+### BD-Matter-HostPort-WriterInPlaceOfOverride — a level and a colour are refused through a port, not by overriding a server
+
+A device on matter.js that wants to refuse a level or a colour overrides a method of
+the cluster's server, sync or async: `moveToLevelLogic`, `moveLogic`, `stepLogic`,
+`stopLogic` (`packages/node/src/behaviors/level-control/LevelControlServer.ts:70-82`
+at `2fc8945be`), `moveToHueLogic` to `stopMoveStepLogic`
+(`packages/node/src/behaviors/color-control/ColorControlServer.ts:132-166`). An
+override that throws is answered with the status of a `StatusResponseError`, FAILURE
+for any other error, and the state the command wrote is rolled back
+(`packages/protocol/src/action/server/CommandInvokeResponse.ts:515-558`).
+
+Here the servers are not subclassed. `LevelWriter` and `ColorWriter` are asked for the
+value a command, a transition step or a scene is about to store, and an error is the
+refusal, with the same statuses. The server keeps the transitions, the options and the
+coupling, which an override takes over. What a command changed across clusters is
+undone by asking the host, not by a rollback: an On whose level was refused is taken
+back through the OnOff cluster's `Sink`, before OnOff is stored. By design, with one
+limit: a device that does not switch off again stays on, OnOff reads true, and the
+command answers the refusal of the level. Pinned by
+`cluster/levelcontrol:TestARefusedLevelChangesNothing`, `TestARefusedLevelTakesTheOnBack`,
+`TestAnOnThatCannotBeTakenBackStands`, `TestTheSinkDecidesOnTheMinimum` and
+`cluster/light` (`colorcontrol_rollback_test.go`).
 
 ### BD-Matter-LevelControl-NativeSource — the native-ramp source switches the device with its ramp, off when the level arrives, and couples no colour temperature
 

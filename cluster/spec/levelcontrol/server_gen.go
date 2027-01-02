@@ -432,6 +432,43 @@ type LevelSource interface {
 	StopWithOnOff(ctx context.Context, req StopWithOnOffRequest) error
 }
 
+// LevelWriter drives the device's level whenever a command, a step of
+// a transition or a scene changes it in the kit's LevelControl server,
+// which holds the level itself (cluster/levelcontrol
+// HeldConfig.LevelWriter). An error refuses the change and answers its
+// status, FAILURE without one; CurrentLevel and a colour temperature
+// that follows it stay as they were. A device that owns its level is a
+// [LevelSource] or a [NativeRamp] instead, and a LevelWriter beside one
+// of them is refused.
+//
+// It is called for a level other than the held one, before the level is
+// stored, and not for what the host sets, for a restored level, for
+// StartUpCurrentLevel, nor for the OnLevel that follows an On. With
+// Transitions it is called for every step: a command that takes time is
+// answered before its first step, and a refused step ends the
+// transition at the level reached, with OnOff as it is.
+//
+// A "with On/Off" command switches through the OnOff cluster's Sink.
+// On a light that is off, the Sink is asked for the On first. When a
+// level applied at once is then refused, the Sink is asked to switch
+// off again and OnOff stays false; a Sink that refuses this leaves the
+// light on, and OnOff says so. Until the level is accepted OnOff reads
+// false. A command that ends at the minimum level switches the light
+// off: the Sink decides on that level, LevelWriter is not called for
+// it, and a refused Off leaves the level as it was.
+//
+// The call may set the servers of its endpoint and read them, but sends
+// them no command. A level it sets other than the one it was given
+// stands.
+//
+// Every method takes the context of the server's work that calls it,
+// first: a read's or a command's with its cancellation, which ends
+// with the request or the bridge's stop; a timer's with the values of
+// the request that armed it, else the server's run values.
+type LevelWriter interface {
+	SetCurrentLevel(ctx context.Context, level uint8) error
+}
+
 // NativeRamp is a device that ramps its level by itself — a dimmer
 // with a ramp time, a player with a volume. It is all a host
 // implements to take the hand-off path: the kit builds
@@ -648,12 +685,14 @@ type Declare struct {
 	HandleMoveToClosestFrequency func(ctx context.Context, req MoveToClosestFrequencyRequest) (struct{}, error)
 	// LevelSource is the host port the kit's server runs on ([LevelSource]).
 	LevelSource LevelSource
+	// LevelWriter is the host port the kit's server runs on ([LevelWriter]).
+	LevelWriter LevelWriter
 	// Ramp is a device that ramps its level by itself ([NativeRamp]):
 	// the kit's server runs on cluster/levelcontrol's NativeSource over
 	// it, coupled under the OO feature to the endpoint's OnOff server, so
 	// the host implements no On/Off port; Options and OnLevel start from
 	// Initial. The device ramps by itself, so Ramp is refused beside
-	// LevelSource and beside Transitions.
+	// LevelSource, LevelWriter and Transitions.
 	Ramp NativeRamp
 	// HostServer is the host's own server for the cluster, mounted in
 	// place of the kit's — also for a cluster the device type does not
@@ -672,7 +711,7 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 	if d.OnWrite != nil {
 		decl.Attach = d.attach
 	}
-	decl.KitOnly = d.LevelSource != nil || d.Ramp != nil
+	decl.KitOnly = d.LevelSource != nil || d.LevelWriter != nil || d.Ramp != nil
 	decl.Features, decl.HasFeatures = uint32(d.Features), d.Features != 0 || d.NoFeatures
 	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands.ids()...)
 	decl.Transitions = d.Transitions

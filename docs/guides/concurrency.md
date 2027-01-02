@@ -156,8 +156,10 @@ what the server holds.
 takes. It may confirm through `Set`, from its own goroutine or another.
 Commands, writes and countdown ticks of that server wait behind it, and so
 does a LevelControl command or transition step that switches it. A `Sink`, a
-level source and a colour writer therefore send no command to the servers of
-their endpoint.
+level source, a level writer and a colour writer therefore send no command to
+the servers of their endpoint. They may read those servers and call `Set` on
+them. A level or a colour that is set while its writer runs, other than the one
+the writer was given, stands.
 
 **A wait behind a host port ends with the context.** A command or a write of
 OnOff, LevelControl and ColorControl, and a command of DoorLock and

@@ -400,6 +400,11 @@ type state struct {
 	// device is asked in the Sink's place, nil for the Sink itself
 	// (internal/onoffseam).
 	device *onoffseam.Device
+	// then is asked once the device took the switch, nil for nothing; stands is
+	// its refusal where the device did not switch back, the answer of a command
+	// that is stored all the same ([Server.setOnOff]).
+	then   *onoffseam.Then
+	stands error
 	// by is who switches ([onoffseam.WithAuthor]), nil for a command.
 	by any
 	// counting: a countdown changes the state, no command
@@ -616,14 +621,15 @@ func (s *Server) command(fn func(ctx context.Context, st *state, fields any) err
 			return nil, ErrInCommand
 		}
 		by := onoffseam.AuthorOf(ctx)
+		ctx, then := onoffseam.TakeThen(ctx)
 		return nil, s.queued(ctx, func() error {
 			st := s.load()
-			st.by = by
+			st.by, st.then = by, then
 			if err := fn(ctx, &st, fields); err != nil {
 				return err
 			}
 			s.commitCommand(ctx, st)
-			return nil
+			return st.stands
 		})
 	}
 }
@@ -649,9 +655,37 @@ func (s *Server) commitCommand(ctx context.Context, st state) {
 // neither s.mu nor anything [Server.Set] takes. The host's call runs under a
 // context that names it, so what it sends this server is refused instead of
 // waiting for it ([ErrInCommand]).
+//
+// What the switch depends on beside the sink (st.then) is asked next, and its
+// refusal takes the switch back: the sink is told the former value, and the
+// operation ends with the error before it changed anything. A sink that refuses
+// this too leaves the device switched, which st then says.
 func (s *Server) setOnOff(ctx context.Context, st *state, on bool) error {
 	ctx, end := s.within(ctx, st)
 	defer end()
+	before := st.onOff
+	if err := s.tellDevice(ctx, st, on); err != nil || st.then == nil {
+		return err
+	}
+	err := callPortOf(s.srv, ctx, st.then.Ask)
+	s.reload(st)
+	if err == nil || before == on {
+		return err
+	}
+	if back := s.tellDevice(ctx, st, before); back != nil {
+		// back is text alone: the status is the refusal's.
+		st.stands = fmt.Errorf("%w; the device stays switched: %s", err, back.Error())
+		return nil
+	}
+	if s.OnOff() != before { // the host confirmed the switch, not its end
+		st.onOff = before
+		s.store(ctx, *st)
+	}
+	return err
+}
+
+// tellDevice is the host's call of [Server.setOnOff]. ctx names it.
+func (s *Server) tellDevice(ctx context.Context, st *state, on bool) error {
 	switch {
 	case st.device != nil:
 		if err := callPortOf(s.srv, ctx, st.device.Call); err != nil {
@@ -666,10 +700,15 @@ func (s *Server) setOnOff(ctx context.Context, st *state, on bool) error {
 		}
 	}
 	s.switches.count(st)
+	s.reload(st)
+	return nil
+}
+
+// reload brings st up to date with an OnOff the host set meanwhile.
+func (s *Server) reload(st *state) {
 	if now := s.OnOff(); now != st.stored {
 		st.onOff, st.stored = now, now
 	}
-	return nil
 }
 
 // tellSink hands the change to the host's Sink; its refusal is the answer.

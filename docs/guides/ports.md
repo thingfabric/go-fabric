@@ -313,6 +313,8 @@ by type assertion.
 | --- | --- | --- | --- |
 | `levelcontroldef.NativeRamp` | the device declared as `levelcontroldef.Declare{Ramp: …}` (or behind `levelcontrol.NewNativeSource`) | ramps its level by itself; the source keeps Options and OnLevel and turns each command into one target and one duration. A MoveToLevel without a time and a Move without a rate take the cluster's OnOffTransitionTime and DefaultMoveRate where the declaration's `Initial` sets these optional attributes, and jump otherwise. For a "with On/Off" command `Ramp(level, d, true)` is the only call and switches the device too: it is on afterwards when the level lies above MinLevel (1 with Lighting, else 0), and off when a ramp to MinLevel has arrived; a `Stop` or a later `Ramp` that replaces that ramp takes the switch-off with it. A device with a power switch of its own turns it in that call. The OnOff cluster's `Sink` is not called for it; OnOff, GlobalSceneControl, OnTime and OffWaitTime follow by themselves. A scene that switches the device on at a level at once is the same one call. `withOnOff` false never switches the device; it is also what an endpoint without an OnOff cluster gets, and a source behind `NewNativeSource` with the host's own On/Off port, whose `SetOnOff` is called beside the ramp. From inside a call that switches the device on, as from inside a `Sink`, a command to the OnOff server is refused with `onoff.ErrInCommand`; under another context than the call's it never returns | — (it is the port) |
 | `levelcontroldef.LevelSource` with `levelcontroldef.Declare.Transitions` | the device declared as `levelcontroldef.Declare{LevelSource: …, Transitions: true}` (or `levelcontrol.Transitions`) | gets every step of a transition as an immediate MoveToLevel. A "with On/Off" command switches the device on through the OnOff cluster's `Sink` before the first step, as matter.js does, and off after the last one. A device that comes on at its last or full brightness flashes there: let the `Sink` switch it on at the level the source holds, as one write, or declare a `NativeRamp` | the server hands the source each command whole |
+| `levelcontroldef.LevelWriter` | `levelcontroldef.Declare{LevelWriter: …}`, `levelcontrol.HeldConfig.LevelWriter`: a server that holds the level itself | consents to a level of a command, a transition step or a scene before it is stored; an error answers with its status, FAILURE without one, and leaves the level and the colour temperature that follows it. Not called for the held level, nor for what the host sets ([below](#a-level-the-host-refuses)) | levels are stored without asking |
+| `colorcontroldef.ColorWriter` | `colorcontroldef.Declare{ColorWriter: …}`, `light.ColorControlServer.SetColorWriter` | consents to a colour of a command, a transition step or a scene before it is stored, in the same way | colours are stored without asking |
 | `levelcontroldef.NativeMover` | a `NativeRamp` | replaces the Move logic; a device for which a jump to the bound means nothing (a speaker's volume) keeps its level | the source ramps to the bound |
 | `levelcontroldef.NativeSwitcher` | a `NativeRamp` | writes On/Off and level together (`SwitchOn(level, d)`, `SwitchOff(d)`); the source then leaves the OnOff attribute to the host. For a device whose OnOff follows its own feedback | one `Ramp` with `withOnOff`, and the module sets OnOff |
 | `levelcontroldef.NativePersister` | a `NativeRamp` | receives Options and OnLevel before a write takes effect (`PersistLevel`); an error refuses the write | the values live in memory |
@@ -337,6 +339,41 @@ by type assertion.
 | `threadborderroutermanagementdef.BorderRouter` | `threadborderroutermanagementdef.Declare{BorderRouter: …}`, `threadbr.ManagementConfig.BorderRouter` | the Thread Border Router the ThreadBorderRouterManagement and ThreadNetworkDiagnostics servers manage and read: its name, agent id, Thread version and interface, the datasets, the activation that returns once attached, its commit and revert, the pending dataset, the diagnostics; `otbr.BorderRouter` adapts an OTBR's REST API ([Thread Border Router](thread-border-router.md)) | both clusters keep the generated server |
 | `threadnetworkdirectorydef.ThreadNetworkStore` | `threadnetworkdirectorydef.Declare{ThreadNetworkStore: …}`, `netinfra.ThreadDirectoryConfig.Store` | persists the ThreadNetworkDirectory's operational datasets and its PreferredExtendedPanID: its capacity, the stored datasets, a save after AddNetwork and a removal after RemoveNetwork passed chip's checks, the preferred network loaded at start and saved on every change; an error answers FAILURE ([Network infrastructure](network-infrastructure.md#threadnetworkdirectory-the-datasets)) | datasets and the preferred network live in memory, 32 networks |
 | `thermo.Sink` (`thermostatdef.Sink`) | `thermostatdef.Declare{Sink: …}`, `thermo.ThermostatConfig.Sink` | consents to every SystemMode, setpoint and — when the hold is served — TemperatureSetpointHold change a controller asks for, before it is stored; an error answers with its status, FAILURE without one ([Thermostat](thermostat.md)) | changes are stored without asking |
+
+### A level the host refuses
+
+A device whose level can fail to arrive, but which leaves the level to the
+server, declares a `LevelWriter`:
+
+```go
+levelcontroldef.Declare{LevelWriter: dimmer}
+```
+
+A refused command leaves every attribute of the light as it was, and the same
+command sent again reaches the host again. Three cases need a word:
+
+- **A "with On/Off" command on a light that is off** asks the OnOff cluster's
+  `Sink` for the On first, then the `LevelWriter`. When the level is refused, the
+  `Sink` is asked to switch off again. OnOff turns true, and its observers are
+  told, only once the level was accepted. A `Sink` that refuses to switch off
+  leaves the light on, and OnOff says so: a device cannot be rolled back as a
+  database can.
+- **A "with On/Off" command that ends at the minimum level** switches the light
+  off. The `Sink` decides on it and the `LevelWriter` is not called for that
+  level. A refused Off leaves the former level.
+- **With `Transitions`** the `LevelWriter` is asked for every step. A command that
+  takes time switches the light on and is answered before its first step, so a
+  step refused later ends the transition at the level reached and leaves the
+  light on.
+
+A colour temperature coupled to the level is asked for after the level was
+stored. Where a `ColorWriter` refuses it, the command answers that error and the
+level stays at what the device took.
+
+A `LevelWriter` beside a `LevelSource` or a `Ramp`, which own the level, is
+refused with `device.ErrConfiguration`.
+
+*Source: `cluster/levelcontrol/transitions.go` (`handLevel`, `switchOnWith`), `cluster/onoff/server.go` (`setOnOff`), `device/defaults.go`.*
 
 ### What a port hears of a controller's write
 

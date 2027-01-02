@@ -88,6 +88,10 @@ type HeldConfig struct {
 	// ColorTemperature is the ColorControl cluster on the same endpoint,
 	// as [Transitions.ColorTemperature].
 	ColorTemperature ColorTemperatureCoupling
+	// LevelWriter is asked for every level a command, a step or a scene recall
+	// gives the server, before the level is stored, and may refuse it
+	// ([Server.handLevel]); nil asks nobody.
+	LevelWriter lvldef.LevelWriter
 	// Clock paces the steps and the CurrentLevel quieter; nil is
 	// [clock.System].
 	Clock clock.Clock
@@ -112,7 +116,7 @@ func newHeldServer(cfg HeldConfig) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	s.held = h
+	s.held, s.writer = h, cfg.LevelWriter
 	if s.lighting {
 		s.startUp = clonePtr(cfg.StartUpCurrentLevel)
 		// Mirrors matter.js
@@ -210,7 +214,7 @@ var ErrConfig = errors.New("levelcontrol: Config is neither a HeldConfig nor a P
 // both kinds itself and reports the changes: the level in [Server.noteLevel], the
 // attributes in [Server.setHeldValue].
 type heldLevel struct {
-	// mu guards level, levelKnown, onLevel, options and moved. A store of the
+	// mu guards level, levelKnown, onLevel, options, moved and inflight. A store of the
 	// level once the server is served holds Server.observe too.
 	mu         sync.Mutex
 	level      uint8
@@ -220,6 +224,9 @@ type heldLevel struct {
 	// moved counts what set the level but the reaction to an On
 	// ([heldLevel.followOn]).
 	moved uint64
+	// inflight is the level a [lvldef.LevelWriter] is being handed, nil while
+	// none is ([heldLevel.handOver]).
+	inflight *uint8
 }
 
 func levelOf(p *uint8) (uint8, bool) {
@@ -237,12 +244,48 @@ func clonePtr[T any](p *T) *T {
 	return &v
 }
 
-// setLevel stores a level; nil is null.
+// setLevel stores a level; nil is null. One that confirms the level being handed
+// to the writer is no change of its own: the command stores it. Any other stands
+// over the command's ([heldLevel.take]).
 func (h *heldLevel) setLevel(p *uint8) {
 	level, known := levelOf(p)
 	h.mu.Lock()
+	defer h.mu.Unlock()
+	if known && h.inflight != nil && *h.inflight == level {
+		return
+	}
 	h.level, h.levelKnown = level, known
 	h.moved++
+}
+
+// handOver begins the hand-over of level to the host; at is for
+// [heldLevel.take]. differs is false, and nothing begun, for the held level.
+func (h *heldLevel) handOver(level uint8) (at uint64, differs bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	differs = !h.levelKnown || h.level != level
+	if differs {
+		h.inflight = &level
+	}
+	return h.moved, differs
+}
+
+// take ends a hand-over the host consented to: level is stored unless the host set
+// another one since at.
+func (h *heldLevel) take(at uint64, level uint8) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.inflight = nil
+	if h.moved == at {
+		h.level, h.levelKnown = level, true
+		h.moved++
+	}
+}
+
+// drop ends a hand-over, if one is open: the host refused it, or panicked.
+func (h *heldLevel) drop() {
+	h.mu.Lock()
+	h.inflight = nil
 	h.mu.Unlock()
 }
 

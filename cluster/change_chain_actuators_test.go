@@ -38,11 +38,19 @@ func init() {
 	maps.Copy(chains, map[string]func(t *testing.T) (paritytest.ChainServer, func(i int) error){
 		"levelcontrol.Server": func(t *testing.T) (paritytest.ChainServer, func(i int) error) {
 			t.Helper()
-			return everyLevelWay(t, false)
+			return everyLevelWay(t, false, nil)
 		},
 		"levelcontrol.Server with managed transitions": func(t *testing.T) (paritytest.ChainServer, func(i int) error) {
 			t.Helper()
-			return everyLevelWay(t, true)
+			return everyLevelWay(t, true, nil)
+		},
+		"levelcontrol.Server with a writer": func(t *testing.T) (paritytest.ChainServer, func(i int) error) {
+			t.Helper()
+			return everyLevelWay(t, false, &balkyDimmer{})
+		},
+		"levelcontrol.Server with a writer and managed transitions": func(t *testing.T) (paritytest.ChainServer, func(i int) error) {
+			t.Helper()
+			return everyLevelWay(t, true, &balkyDimmer{})
 		},
 		"levelcontrol.Server over a port": func(t *testing.T) (paritytest.ChainServer, func(i int) error) {
 			t.Helper()
@@ -135,20 +143,28 @@ func (o onOffBeside) FollowOnOff(stored func(onoffseam.Switched) (tell func(ctx 
 }
 
 // everyLevelWay changes a server that holds its level by the ways of levelWay,
-// by host sets and by the On/Off cluster beside it.
-func everyLevelWay(t *testing.T, managed bool) (_ paritytest.ChainServer, act func(i int) error) {
+// by host sets and by the On/Off cluster beside it; writer, when not nil, is asked
+// for its levels.
+func everyLevelWay(t *testing.T, managed bool, writer *balkyDimmer) (_ paritytest.ChainServer, act func(i int) error) {
 	t.Helper()
 	oo, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting})
 	if err != nil {
 		t.Fatal(err)
 	}
 	clk := clocktest.New(time.Unix(0, 0))
-	srv, err := levelcontrol.New(levelcontrol.HeldConfig{
+	cfg := levelcontrol.HeldConfig{
 		Version: versiontest.Profile(), Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, OnOff: onOffBeside{oo},
 		OnOffTransitionTime: new(uint16), ManageTransitions: managed, Clock: clk,
-	})
+	}
+	if writer != nil {
+		cfg.LevelWriter = writer
+	}
+	srv, err := levelcontrol.New(cfg)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if writer != nil {
+		writer.srv = srv
 	}
 	return srv, func(i int) error {
 		level := uint8(i%254 + 1)
@@ -165,8 +181,31 @@ func everyLevelWay(t *testing.T, managed bool) (_ paritytest.ChainServer, act fu
 			clk.Advance(100 * time.Millisecond)
 			return nil
 		}
-		return levelWay(t, srv, i)
+		if err := levelWay(t, srv, i); !errors.Is(err, errBalks) {
+			return err
+		}
+		return nil
 	}
+}
+
+// errBalks is the refusal of a balkyDimmer.
+var errBalks = errors.New("the dimmer is away")
+
+// balkyDimmer refuses every fifth level, and reports another one from inside some of
+// those it takes, as a device may.
+type balkyDimmer struct {
+	n   atomic.Uint32
+	srv *levelcontrol.Server
+}
+
+func (d *balkyDimmer) SetCurrentLevel(ctx context.Context, level uint8) error {
+	switch d.n.Add(1) % 5 {
+	case 0:
+		return errBalks
+	case 1:
+		return d.srv.SetAttributes(ctx, specbase.Values{lvldef.AttrCurrentLevel: level/2 + 1})
+	}
+	return nil
 }
 
 // levelWay changes a server by a controller's write or a command.

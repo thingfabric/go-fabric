@@ -286,6 +286,8 @@ type Server struct {
 	// held is the server's own state when [New] built it; nil over a
 	// host's [lvldef.LevelSource].
 	held *heldLevel
+	// writer is asked for the levels of held, nil for none.
+	writer lvldef.LevelWriter
 	// host, events and veto are the typed server's command handlers,
 	// event path and write veto (typed.go).
 	host   specserver.HostHandlers
@@ -295,8 +297,10 @@ type Server struct {
 	// The transition engine and what it couples to; engine is nil on the
 	// hand-off path.
 	engine *transition.Engine
-	onOff  OnOff
-	ct     ColorTemperatureCoupling
+	// manages: the engine runs transitions over time.
+	manages bool
+	onOff   OnOff
+	ct      ColorTemperatureCoupling
 	// cmd serialises the commands the engine runs. Its place among the
 	// endpoint's queues is in internal/opqueue.
 	cmd opqueue.Queue

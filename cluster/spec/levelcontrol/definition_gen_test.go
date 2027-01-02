@@ -234,6 +234,7 @@ func TestTypedServer(t *testing.T) {
 		t.Errorf("Declare: hooks on a server of another cluster: %v", err)
 	}
 	var _ LevelSource = d.LevelSource
+	var _ LevelWriter = d.LevelWriter
 	var _ NativeRamp = d.Ramp
 	// Every handler declared: each is installed, and refused by the
 	// empty definition's AcceptedCommandList.
