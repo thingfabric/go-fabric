@@ -106,7 +106,7 @@ An arrow from layer A to layer B: packages of A import packages of B; the number
 
 ```mermaid
 flowchart TD
-  L8["support (73)"]
+  L8["support (74)"]
   L7["facade (3)"]
   L6["roles (30)"]
   L5["endpoints (6)"]
@@ -154,7 +154,7 @@ flowchart TD
 
 ### support
 
-73 packages.
+74 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -185,6 +185,7 @@ flowchart TD
 | `internal/chiptool` | Package chiptool is this module's real-controller guard: it drives the CSA reference commissioner (chip-tool) and the CSA certification test harness (the YAML runner and the Python TC\_\* cases) against the reference daemon in examples/reference-bridge. |
 | `internal/failsafetest` | Package failsafetest is test support for the fail-safe role of the root's GeneralCommissioning server (\[core.FailSafeContext\]): a role whose hooks a test sets, and the servers built with it. |
 | `internal/paritytest` | Package paritytest is the shared support of the cluster packages' \*\_parity\_matterjs\_test.go files: the cluster entries of parity/schema.json, the matter.js HEAD pin, and one evaluator for the matter.js conformance expressions those tests check a server's attribute, command and event lists against. |
+| `internal/smalldisk` | Package smalldisk is test support: a file system of its own, small enough to fill. |
 | `internal/storeimage` | Package storeimage is test support: databases that begin with their schema. |
 | `internal/tracing/tracetest` | Package tracetest is a test's \[contract.Tracer\]: a \[Recorder\] that keeps every span with its parent, links, attributes, events and outcome, and fails the test on anything the port forbids — a span name, an event name or an attribute key outside contract's named sets, a span ended twice, an attribute after the end, a nil failure. |
 | `internal/versiontest` | Package versiontest names the Matter versions the module's tests build with: the profile of the current version, the one of any line the module serves, and a preview no release has, whose revisions differ from every served version's. |
