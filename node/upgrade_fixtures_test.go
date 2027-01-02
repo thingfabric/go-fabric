@@ -787,7 +787,9 @@ func asJSON(v any) string { return string(must(json.Marshal(v))) }
 func (fx upgradeFixture) holdsInNode(t *testing.T, path string, sealer store.Sealer, resumption *handshake.MemoryResumptionStore, start int) map[string]string {
 	t.Helper()
 	ctx, exp := t.Context(), fx.exp
-	n := newNode(t, fx.nodeConfig(t, path, sealer))
+	cfg, opened := fx.nodeConfig(t, path, sealer), make(chan struct{}, 2*len(exp.Fabrics))
+	cfg.Observers.OnSessionOpened = func(context.Context, node.SessionInfo) { opened <- struct{}{} }
+	n := newNode(t, cfg)
 	// Another order than the release's, and one endpoint it did not have.
 	keys := []string{"switch:1", "lamp:new", "lamp:4", "lamp:1", "lamp:3"}
 	for _, key := range keys {
@@ -863,7 +865,7 @@ func (fx upgradeFixture) holdsInNode(t *testing.T, path string, sealer store.Sea
 	if len(fabrics) != len(exp.Fabrics) || slices.Contains(fabrics, exp.PendingFabric) || slices.Contains(fabrics, exp.OwedFabric) {
 		t.Errorf("the node is on fabrics %v", fabrics)
 	}
-	fx.holdsSessions(t, n, resumption)
+	fx.holdsSessions(t, n, resumption, opened)
 	fx.holdsRecords(t, n.Store(), start)
 	if err := n.Stop(ctx); err != nil {
 		t.Fatalf("Stop: %v", err)
@@ -872,8 +874,10 @@ func (fx upgradeFixture) holdsInNode(t *testing.T, path string, sealer store.Sea
 }
 
 // holdsSessions has the controller of each fabric resume its last session
-// with the node, then make a new one, and read over both.
-func (fx upgradeFixture) holdsSessions(t *testing.T, n *node.Node, resumption *handshake.MemoryResumptionStore) {
+// with the node, then make a new one, and read over both. opened tells of each
+// session the node has established: it serves one before that, and one that ends
+// by then leaves no resumption record for the next start.
+func (fx upgradeFixture) holdsSessions(t *testing.T, n *node.Node, resumption *handshake.MemoryResumptionStore, opened <-chan struct{}) {
 	t.Helper()
 	l, err := udp.New(udp.Config{LocalAddr: "127.0.0.1:0", PreferIPv4: true})
 	if err != nil {
@@ -927,6 +931,11 @@ func (fx upgradeFixture) holdsSessions(t *testing.T, n *node.Node, resumption *h
 			}
 			if got := readOverSession(ctx, t, mgr, s); !bytes.Contains(got, []byte(fx.exp.NodeLabel)) {
 				t.Errorf("fabric %d: a read over the session answers %x", f.Index, got)
+			}
+			select {
+			case <-opened:
+			case <-ctx.Done():
+				t.Fatalf("fabric %d: the node has not established the session", f.Index)
 			}
 			// The node keeps the record of the last session: the next start
 			// resumes that one.
