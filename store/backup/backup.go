@@ -328,7 +328,7 @@ func (b *beginning) look(ctx context.Context, items []*item) (err error) {
 	if info, err := os.Stat(b.dir); err != nil {
 		return err
 	} else if !info.IsDir() {
-		return fmt.Errorf("%s is no directory", b.dir)
+		return fmt.Errorf("backup: %s is no directory", b.dir)
 	}
 	for _, it := range items {
 		if it.Store {
@@ -375,7 +375,7 @@ func (b *beginning) decide(ctx context.Context, items []*item) ([]*item, error) 
 		named[it.Name] = true
 		if wins {
 			if e, ok := b.snap.manifest.entry(it.Name); ok && e.Store != it.Store {
-				return nil, refusal(it.Name, errors.New("the manifest has it as a file of the other kind"))
+				return nil, refusal(it.Name, errors.New("backup: the manifest has it as a file of the other kind"))
 			}
 		}
 	}
@@ -856,7 +856,7 @@ func (d *Directory) Take(ctx context.Context, stores map[string]Snapshotter) (er
 			return err
 		}
 		if write == nil {
-			return fmt.Errorf("%s: no Snapshotter", name)
+			return fmt.Errorf("backup: %s: no Snapshotter", name)
 		}
 		path := filepath.Join(folder, name)
 		if err := write(ctx, path); err != nil {

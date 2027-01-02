@@ -77,7 +77,7 @@ func readSnapshot(dir string) (*snapshot, error) {
 	} else if err != nil {
 		return nil, err
 	} else if !info.IsDir() {
-		s.err = fmt.Errorf("%s is no folder", Dir)
+		s.err = fmt.Errorf("backup: %s is no folder", Dir)
 		return s, nil
 	}
 	b, err := os.ReadFile(filepath.Join(s.dir, manifestName))
@@ -96,7 +96,7 @@ func (s *snapshot) parse(b []byte) error {
 		return err
 	}
 	if s.manifest.Format != manifestFormat {
-		return fmt.Errorf("the manifest has format %d, this release reads %d", s.manifest.Format, manifestFormat)
+		return fmt.Errorf("backup: the manifest has format %d, this release reads %d", s.manifest.Format, manifestFormat)
 	}
 	seen := map[string]bool{}
 	for _, e := range s.manifest.Files {
@@ -104,7 +104,7 @@ func (s *snapshot) parse(b []byte) error {
 			return err
 		}
 		if seen[e.Name] {
-			return fmt.Errorf("the manifest names %q twice", e.Name)
+			return fmt.Errorf("backup: the manifest names %q twice", e.Name)
 		}
 		seen[e.Name] = true
 	}
@@ -136,12 +136,12 @@ func (s *snapshot) verifyEntry(ctx context.Context, e manifestEntry, check func(
 		return err
 	}
 	if size != e.Size || sum != e.SHA256 {
-		return errors.New("it is not the file the manifest names")
+		return errors.New("backup: it is not the file the manifest names")
 	}
 	if e.Store {
 		for _, suffix := range []string{"-wal", "-journal"} {
 			if _, err := os.Lstat(path + suffix); err == nil {
-				return fmt.Errorf("%s lies beside it", e.Name+suffix)
+				return fmt.Errorf("backup: %s lies beside it", e.Name+suffix)
 			}
 		}
 		return storeseam.CheckSnapshot(ctx, path)
@@ -175,7 +175,7 @@ func (s *snapshot) refuse(name string) error {
 		return fmt.Errorf("%w: %w", ErrMismatch, s.err)
 	}
 	if _, ok := s.manifest.entry(name); !ok {
-		return refusal(name, errors.New("the manifest does not name it"))
+		return refusal(name, errors.New("backup: the manifest does not name it"))
 	}
 	if err := s.bad[name]; err != nil {
 		return refusal(name, err)
