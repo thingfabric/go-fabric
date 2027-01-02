@@ -1246,7 +1246,7 @@ skipped, and as in matter.js a failed step is the last report. Step 20.1 has one
 report more, `uncancelable` (`StepUncancelable`): matter.js sets its cut-off for
 a cancel (`#commitStarted`,
 `packages/protocol/src/peer/ControllerCommissioningFlow.ts:2176` at
-`2fc8945be`) in a private field that only its own request signal reads (`:558`). Here the flow looks at the caller's context for
+`2fc8945be`) in a private field that only its own request signal reads (`#requestAbort`, `:558`). Here the flow looks at the caller's context for
 the last time, makes the report, and sends CommissioningComplete, in this order
 and with nothing in between, so a host that offers a cancel knows from when on
 it is too late; the order of the commands to the device is unchanged. The two
