@@ -10,6 +10,12 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+## [0.53.0] — 2027-01-02
+
+After v0.52.0, a minor release with breaks for hosts that build servers, stores or listeners themselves. It is about what an installation survives: an update from any release since v0.1.0, a power cut, a kill, a full disk, a restore from a backup, and the loss of the network, the Wi-Fi driver, Bluetooth or the ledger for a while. New is `store/backup`, for a daemon whose whole data directory is archived by something that copies files, and `store.Restore`, which puts a snapshot back with the numbers a peer remembers raised. A panic in host code costs one command and no longer the session, and a stop or a removal ends with its context although a host callback does not return.
+
+**Upgrading may require source changes.** Each entry marked **Breaking** has its migration. **Look at your backup:** `node.StorePath` keeps its store in SQLite's write-ahead log from the first start on, so a copy of a running node's file without its `-wal` loses confirmed writes; stop the daemon first, take a snapshot, or use `store/backup` ("Backup of a data directory" in `docs/guides/persistence.md`).
+
 ### Changed
 
 - Host code that panics in a cluster server costs one command, write or read: it is answered FAILURE, the others of the message are served, the log has the host's stack (`matter.endpoint.panic`), and `panics.recovered` counts it. It could leave the controller without an answer. The rule for a server is in "Concurrency" (`docs/guides/concurrency.md`).
@@ -4128,7 +4134,8 @@ since 0.3.1.
   `NewThermostatServer` panics on it. It used to be accepted unchecked,
   and every later setpoint write then failed.
 
-[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.52.0...HEAD
+[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.53.0...HEAD
+[0.53.0]: https://github.com/thingfabric/go-fabric/compare/v0.52.0...v0.53.0
 [0.52.0]: https://github.com/thingfabric/go-fabric/compare/v0.51.0...v0.52.0
 [0.51.0]: https://github.com/thingfabric/go-fabric/compare/v0.50.0...v0.51.0
 [0.50.0]: https://github.com/thingfabric/go-fabric/compare/v0.49.0...v0.50.0
