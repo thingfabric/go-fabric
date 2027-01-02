@@ -120,15 +120,26 @@ func (s *ColorControlServer) cropMireds(v float64) float64 {
 	return cropValue(v, float64(s.minimumMireds()), float64(s.maximumMireds()))
 }
 
-// applyChanges is the engine's Apply: the values of one step, or of a
-// transition that applies at once. It writes to the host under the values
-// of the call that started the transitions last ([ColorControlServer.startTransitions]).
-func (s *ColorControlServer) applyChanges(changes []transition.Change) error {
+// applyStep is the engine's Apply: the values of one step, which writes to the host
+// under the values of the call that started the transitions last
+// ([ColorControlServer.stepContext]).
+func (s *ColorControlServer) applyStep(changes []transition.Change) error {
+	return s.applyChanges(s.stepContext(), changes)
+}
+
+// applyOf applies the targets a command reaches at once, one write for all of them,
+// under ctx, the command's: a command that is given up ends the host's call.
+func (s *ColorControlServer) applyOf(ctx context.Context) func(changes []transition.Change) error {
+	return func(changes []transition.Change) error { return s.applyChanges(ctx, changes) }
+}
+
+// applyChanges is [ColorControlServer.applyStep] and [ColorControlServer.applyOf].
+func (s *ColorControlServer) applyChanges(ctx context.Context, changes []transition.Change) error {
 	moved := make([]datatype.AttributeID, len(changes))
 	for i, c := range changes {
 		moved[i] = c.Attribute
 	}
-	return s.updateOf(contract.WithOrigin(s.stepContext(), contract.OriginCommand), moved, func(st *colorState) {
+	return s.updateOf(contract.WithOrigin(ctx, contract.OriginCommand), moved, func(st *colorState) {
 		for _, c := range changes {
 			st.setProperty(c.Attribute, c.Value)
 		}
@@ -388,8 +399,8 @@ func (s *ColorControlServer) startTransition(ctx context.Context, t transition.T
 // (matter.js starts them inside the command's transaction, so the
 // immediate ones commit together — one update, one write to the
 // ColorWriter, #84): #startTransition's hue rule for each, then
-// [transition.Engine.Start]. The steps write to the host under ctx's
-// values ([ColorControlServer.stepContext]).
+// [transition.Engine.Start]. What applies at once is written to the host under ctx,
+// the steps under its values ([ColorControlServer.stepContext]).
 func (s *ColorControlServer) startTransitions(ctx context.Context, ts ...transition.Transition) error {
 	s.stepCtx.Store(&armedContext{ctx: hostcall.Enter(ctx)})
 	for _, t := range ts {
@@ -400,7 +411,7 @@ func (s *ColorControlServer) startTransitions(ctx context.Context, ts ...transit
 			s.engine.Stop(ccdef.AttrCurrentHue)
 		}
 	}
-	return s.engine.Start(ts...)
+	return s.engine.StartWith(s.applyOf(ctx), ts...)
 }
 
 // The properties matter.js's stops name (HUE_SATURATION_PROPERTIES and

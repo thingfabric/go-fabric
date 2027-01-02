@@ -533,7 +533,7 @@ func New(cfg Config) (*ColorControlServer, error) {
 			defer s.mu.Unlock()
 			return s.st.property(attr)
 		},
-		Apply: s.applyChanges,
+		Apply: s.applyStep,
 		RemainingTimeChanged: func() {
 			ctx := s.stepContext()
 			// A call, so that the reports queued before it, calls as well, go

@@ -546,7 +546,7 @@ func (s *ColorControlServer) moveXy(ctx context.Context, changeX, changeY float6
 			c.Cancel(axis.attr)
 		}
 	}
-	return c.Start(ts...)
+	return c.StartWith(s.applyOf(ctx), ts...)
 }
 
 // stepColor is matter.js stepColor and stepColorLogic: StepX / StepY from
