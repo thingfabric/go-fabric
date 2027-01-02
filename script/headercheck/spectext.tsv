@@ -764,6 +764,7 @@ bridge/written_value_refused_test.go	94bd3f29f32f	0
 bridge/wrong_type_write_test.go	11f3b081f1c5	0
 bridge/zero_subject_test.go	86e77cc347ce	0
 chiptool_trigger_test.go	32fcf98e2a82	0
+client/discovery/attempt_mark.go	0ef0a71f5036	0
 client/discovery/browse.go	d30cd06a5ec1	0
 client/discovery/browse_test.go	3650b530b549	0
 client/discovery/c5_a6_test.go	13df9ce495a6	0
@@ -826,7 +827,7 @@ client/discovery/service.go	8e514f78003f	0
 client/discovery/service_targets_bound_test.go	2f0418620172	0
 client/discovery/service_test.go	0409757d03ba	0
 client/discovery/session.go	02300991e210	0
-client/discovery/session_kinds.go	dbbaae35b53c	0
+client/discovery/session_kinds.go	cd9ca0e4c507	0
 client/discovery/session_parity_matterjs_test.go	f2e544aed410	0
 client/discovery/session_prepare_bound_test.go	60ed0b6093e8	0
 client/discovery/session_race_test.go	a3aaf1094a74	0
