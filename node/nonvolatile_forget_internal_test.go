@@ -12,7 +12,6 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
@@ -345,14 +344,8 @@ func TestAWriteTheStorePanickedOverBlocksNoLaterOne(t *testing.T) {
 		t.Fatalf("the write answered %v, want the store's panic", err)
 	}
 	st.broken.Store(false)
-	done := make(chan error, 1)
-	go func() { done <- write(onoffdef.StartUpOnOffToggle) }()
-	select {
-	case err := <-done:
-		if err != nil {
-			t.Errorf("the next write: %v", err)
-		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("the next write waits for the one whose store panicked")
+	// A write that waits for the one whose store panicked ends at the test run's timeout.
+	if err := write(onoffdef.StartUpOnOffToggle); err != nil {
+		t.Errorf("the next write: %v", err)
 	}
 }

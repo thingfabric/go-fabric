@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -420,13 +421,9 @@ func TestATakeBackThatHangsEnds(t *testing.T) {
 			}()
 			<-hangs
 			l.clock.Advance(onoffseam.TakeBackLimit)
-			select {
-			case err := <-answered:
-				if !errors.Is(err, errAway) {
-					t.Errorf("answered %v, want the writer's refusal", err)
-				}
-			case <-time.After(10 * time.Second):
-				t.Fatal("the command still waits for the Off")
+			// A command that still waits for the Off ends at the test run's timeout.
+			if err := <-answered; !errors.Is(err, errAway) {
+				t.Errorf("answered %v, want the writer's refusal", err)
 			}
 			if !l.onOff.OnOff() {
 				t.Error("OnOff is false, the light is on")
@@ -822,13 +819,9 @@ func TestACommandStopsWaitingForTheSwitch(t *testing.T) {
 		_, err := l.level.MatterInvoke(ctx, lvldef.CmdMoveToLevelWithOnOff, moveWithOnOff(50, 0))
 		answered <- err
 	}()
-	select {
-	case err := <-answered:
-		if !errors.Is(err, context.Canceled) {
-			t.Errorf("answered %v, want the context's end", err)
-		}
-	case <-time.After(10 * time.Second):
-		t.Error("the command waits on after its context ended")
+	// A command that waits on after its context ended ends at the test run's timeout.
+	if err := <-answered; !errors.Is(err, context.Canceled) {
+		t.Errorf("answered %v, want the context's end", err)
 	}
 	close(release)
 	if err := <-switched; err != nil {
@@ -945,6 +938,29 @@ func (c *hookedClock) Now() time.Time {
 	return c.Fake.Now()
 }
 
+// goroutineHeader is the calling goroutine's stack header, "goroutine N ".
+func goroutineHeader() string {
+	buf := make([]byte, 64)
+	head, _, _ := strings.Cut(string(buf[:runtime.Stack(buf, false)]), "[")
+	return head
+}
+
+// waitForTheEngine yields until the goroutine named by header waits for the
+// transition engine's queue, read from the goroutines' stacks: no wall-clock wait.
+func waitForTheEngine(t *testing.T, header string) {
+	t.Helper()
+	buf := make([]byte, 1<<20)
+	for range 1_000_000 {
+		for g := range strings.SplitSeq(string(buf[:runtime.Stack(buf, true)]), "\n\n") {
+			if strings.HasPrefix(g, header+"[chan receive") && strings.Contains(g, "opqueue.(*Queue).Lock") && strings.Contains(g, "transition.(*Engine).") {
+				return
+			}
+		}
+		runtime.Gosched()
+	}
+	t.Errorf("%sdoes not wait for the engine", header)
+}
+
 // TestAStepLeavesTheOnToItsCommand: a step of the former transition that runs while a
 // new command waits for it does not switch the light on for that command, which takes
 // its own On back.
@@ -962,10 +978,12 @@ func TestAStepLeavesTheOnToItsCommand(t *testing.T) {
 	ports.answer(map[string]error{"level 50": errAway})
 	answered := make(chan error, 1)
 	hook := func() {
+		header := make(chan string, 1)
 		go func() {
+			header <- goroutineHeader()
 			answered <- invoke(t, srv, lvldef.CmdMoveToLevelWithOnOff, moveWithOnOff(50, 0))
 		}()
-		time.Sleep(50 * time.Millisecond) // the command reaches the engine, which the step holds
+		waitForTheEngine(t, <-header) // which the step holds
 	}
 	clk.hook.Store(&hook)
 	clk.Advance(100 * time.Millisecond)
@@ -1013,12 +1031,14 @@ func TestALevelFollowsItsOwnCoupling(t *testing.T) {
 				if call != "on false" {
 					return
 				}
+				header := make(chan string, 1)
 				go func() {
+					header <- goroutineHeader()
 					answered <- invoke(t, srv, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{
 						Level: 60, TransitionTime: spec.ValueOf(uint16(0)), OptionsMask: alsoOffAndColour, OptionsOverride: alsoOffAndColour,
 					})
 				}()
-				time.Sleep(50 * time.Millisecond) // the command records its coupling
+				waitForTheEngine(t, <-header) // once it has recorded its coupling
 			}
 			wantInvoke(t, srv, lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 1, TransitionTime: spec.ValueOf(uint16(4))})
 			for range 6 {
