@@ -338,7 +338,7 @@ func begin(ctx context.Context, dir string, set Set, steps steps) (d *Directory,
 	if err := b.steps.before("keep what is set aside"); err != nil {
 		return nil, nil, err
 	}
-	b.keepAside(items)
+	b.keepAside(ctx, items)
 	out = make([]Decision, len(items))
 	for i, it := range items {
 		if it.Store && it.Source != None {
@@ -906,8 +906,12 @@ func (b *beginning) isReplaced(ctx context.Context, it *item, path string) (done
 	if err != nil || !done {
 		return false, err
 	}
-	it.SetAside, err = exists(filepath.Join(b.path(asideNew), it.Name))
-	return true, err
+	// A start of another role may have brought it into [SetAside] since. One that had nothing
+	// to set aside finds at most that of an earlier restore.
+	if why := b.resumed[it.Name].Reason; why != RestoredInPlace.String() && why != RestoredFormer.String() {
+		it.SetAside = b.isAside(it.Name, b.asideID(it))
+	}
+	return true, nil
 }
 
 // raise raises the numbers of the live stores the daemon has not taken over.

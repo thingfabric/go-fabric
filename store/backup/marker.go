@@ -40,8 +40,8 @@ type mark struct {
 	Files []string `json:"files,omitempty"`
 	// Unseen are those of Files that no start and no backup has found a file of.
 	Unseen []string `json:"unseen,omitempty"`
-	// Owed are the stores that were here and that a start has still to take over: the
-	// file was missing or damaged, or its numbers could not be raised.
+	// Owed are the stores and files that were here and that a start has still to take over:
+	// one was missing or damaged, or the numbers of a store could not be raised.
 	Owed []string `json:"owed,omitempty"`
 	// Started are the names the last start drew for the stores of Taken, which carry them
 	// too; none for a store the daemon made since, until the next start.
@@ -274,8 +274,13 @@ func (b *beginning) settle(m mark, items []*item) mark {
 		switch {
 		case !it.Store:
 			// A plain file has no numbers, so its name may stand without one.
-			if it.Reason != Refused {
+			switch {
+			case it.Reason != Refused:
 				m.takeFile(it.Name)
+			case slices.Contains(m.Taken, it.Name):
+				m.Unseen = without(m.Unseen, it.Name)
+			default:
+				m.Owed, m.Files = with(m.Owed, it.Name), with(m.Files, it.Name)
 			}
 			if it.Reason == New {
 				m.Unseen = with(m.Unseen, it.Name)
@@ -302,6 +307,7 @@ func (b *beginning) settle(m mark, items []*item) mark {
 		case it.Reason == New:
 			m.drop(it.Name)
 		case it.unread && b.taken(it.Name): // nothing says that it is another one
+		case b.lockless[it.Name] != nil && !m.had(it.Name) && !b.isThere(it.Name): // it never was
 		default:
 			m.owe(it.Name)
 		}
@@ -327,6 +333,13 @@ func (b *beginning) noteUntold(m *mark, it *item) {
 	default:
 		delete(m.Untold, it.Name)
 	}
+}
+
+// isThere reports whether the directory has the name, be it of a symbolic link that leads
+// nowhere.
+func (b *beginning) isThere(name string) bool {
+	there, err := exists(b.path(name))
+	return there || err != nil
 }
 
 // lies reports whether the directory has a file of the name, or is about to.

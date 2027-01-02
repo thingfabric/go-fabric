@@ -179,6 +179,20 @@ func TestAStoreThatCannotBeLockedIsRefused(t *testing.T) {
 			}
 		})
 	}
+	t.Run("one that never was", func(t *testing.T) {
+		t.Parallel()
+		dir := t.TempDir()
+		writeStore(t, filepath.Join(dir, node), older)
+		undo := block["a folder for a lock"](t, filepath.Join(dir, other))
+		d, got := mustBegin(t, dir, both)
+		if entries, err := d.Entries(); got[1].Reason != Refused || err != nil || len(entries) != 1 {
+			t.Errorf("%v, and the directory knows %+v, %v", got[1].Reason, entries, err)
+		}
+		undo()
+		if _, got := mustBegin(t, dir, both); got[1].Reason != New {
+			t.Errorf("%v, want %v", got[1].Reason, New)
+		}
+	})
 	t.Run("with a snapshot to restore", func(t *testing.T) {
 		t.Parallel()
 		dir := t.TempDir()
@@ -198,12 +212,70 @@ func TestAStoreThatCannotBeLockedIsRefused(t *testing.T) {
 	})
 }
 
+// A start of one role that was cut short after it had replaced the store leaves the damaged
+// file to the start that ends it, though that of another role comes between: it is told, and
+// a sealed store does not lose it.
+func TestAnotherRoleStartsBetween(t *testing.T) {
+	t.Parallel()
+	const other = "second.db"
+	first, second := Set{Stores: []Store{{Name: node}}}, Set{Stores: []Store{{Name: other}}}
+	for _, step := range []string{"mark the start of " + node, "mark"} {
+		dir := t.TempDir()
+		writeStore(t, filepath.Join(dir, node), older)
+		writeStore(t, filepath.Join(dir, other), older)
+		d, _ := mustBegin(t, dir, Set{Stores: append(first.Stores[:1:1], second.Stores...)})
+		take(t, d, node, other)
+		write(t, filepath.Join(dir, node), damagedText(node))
+		if _, _, err := begin(t.Context(), dir, first, func(s string) bool { return s == step }); !errors.Is(err, errInterrupted) {
+			t.Fatalf("%s: %v, want it cut", step, err)
+		}
+		endProcess(t, dir)
+		mustBegin(t, dir, second)
+		if _, got := mustBegin(t, dir, first); got[0].Reason != RestoredOverDamaged || !got[0].SetAside || asideText(t, dir, node) != damagedText(node) {
+			t.Errorf("cut before %q: %v, set aside %v", step, got[0].Reason, got[0].SetAside)
+		}
+	}
+}
+
+// Where the file system has no hard links, a start that ended before it replaced anything
+// leaves a copy of the live file: it does not take the place of what was set aside before.
+func TestACopyOfTheLiveFileIsNotKept(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeStore(t, filepath.Join(dir, node), older)
+	d, _ := mustBegin(t, dir, one)
+	take(t, d, node)
+	write(t, filepath.Join(dir, node), damagedText("first"))
+	mustBegin(t, dir, one)
+	write(t, filepath.Join(dir, node), damagedText("other"))
+	if _, _, err := begin(t.Context(), dir, one, func(s string) bool { return s == "replace "+node }); !errors.Is(err, errInterrupted) {
+		t.Fatalf("Begin = %v, want it cut", err)
+	}
+	endProcess(t, dir)
+	linked := filepath.Join(dir, asideNew, node, node)
+	if err := os.Remove(linked); err != nil {
+		t.Fatal(err)
+	}
+	write(t, linked, damagedText("other"))
+	if err := os.RemoveAll(filepath.Join(dir, Dir)); err != nil {
+		t.Fatal(err)
+	}
+	if _, got := mustBegin(t, dir, one); asideText(t, dir, node) != damagedText("first") {
+		t.Errorf("%v, and the file set aside before is gone", got[0].Reason)
+	}
+}
+
 // A plain file nobody has seen is new at every start, and one a start or a backup has seen
 // is missing when it is gone.
 func TestAPlainFileThatNeverWas(t *testing.T) {
 	t.Parallel()
 	const settings = "settings.json"
-	set := Set{Stores: []Store{{Name: node}}, Files: []File{{Name: settings}}}
+	set := Set{Stores: []Store{{Name: node}}, Files: []File{{Name: settings, Check: func(b []byte) error {
+		if string(b) != "{}" {
+			return errors.New("damaged")
+		}
+		return nil
+	}}}}
 	begin := func(t *testing.T, dir string, want Reason) *Directory {
 		t.Helper()
 		d, got := mustBegin(t, dir, set)
@@ -216,6 +288,23 @@ func TestAPlainFileThatNeverWas(t *testing.T) {
 		"seen by a start": func(t *testing.T, dir string, _ *Directory) {
 			t.Helper()
 			begin(t, dir, Running)
+		},
+		"refused by a start": func(t *testing.T, dir string, d *Directory) {
+			t.Helper()
+			if err := os.Remove(filepath.Join(dir, settings)); err != nil {
+				t.Fatal(err)
+			}
+			take(t, d, node)
+			write(t, filepath.Join(dir, settings), "damaged")
+			begin(t, dir, Refused)
+		},
+		"refused by a backup": func(t *testing.T, dir string, d *Directory) {
+			t.Helper()
+			write(t, filepath.Join(dir, settings), "damaged")
+			var incomplete *IncompleteError
+			if err := d.Take(t.Context(), map[string]Snapshotter{node: d.Closed(node)}, set.Files); !errors.As(err, &incomplete) {
+				t.Errorf("Take = %v, want the settings missed", err)
+			}
 		},
 		"seen by a backup": func(t *testing.T, _ string, d *Directory) {
 			t.Helper()

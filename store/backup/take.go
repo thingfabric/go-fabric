@@ -492,6 +492,11 @@ func (d *Directory) endTake(ctx context.Context, t *taking, failure error) (err 
 		for _, e := range t.manifest.Files {
 			m.Unseen = without(m.Unseen, e.Name)
 		}
+		for _, missed := range t.missed {
+			if !errors.Is(missed.Err, ErrLeftOut) { // it is there, and bad
+				m.Unseen = without(m.Unseen, missed.Name)
+			}
+		}
 	})
 	return nil
 }

@@ -64,7 +64,7 @@ func (b *beginning) setAside(ctx context.Context, it *item, path string) error {
 		return nil
 	}
 	// What another restore replaced is kept before this one begins.
-	if err := b.keep(it.Name); err != nil {
+	if err := b.keep(ctx, it.Name); err != nil {
 		return err
 	}
 	folder := b.path(asideNew)
@@ -108,7 +108,7 @@ func (b *beginning) setAside(ctx context.Context, it *item, path string) error {
 // keepAside brings what was set aside into [SetAside], once the restore is through: each
 // store and file in the place of what an earlier restore of the same one left there, and
 // beside those of the others. What fails here is made up for by the next start.
-func (b *beginning) keepAside(items []*item) {
+func (b *beginning) keepAside(ctx context.Context, items []*item) {
 	folder := b.path(asideNew)
 	entries, err := os.ReadDir(folder)
 	if err != nil {
@@ -119,7 +119,7 @@ func (b *beginning) keepAside(items []*item) {
 			_ = os.RemoveAll(filepath.Join(folder, e.Name()))
 			continue
 		}
-		_ = b.keep(e.Name())
+		_ = b.keep(ctx, e.Name())
 	}
 	_ = os.Remove(folder) // when it is empty
 	for _, it := range items {
@@ -131,12 +131,14 @@ func (b *beginning) keepAside(items []*item) {
 
 // keep is keepAside for name alone. A file that is still the live one was not replaced, in
 // a start that was cut short and whose snapshot is gone: it is no copy, and goes.
-func (b *beginning) keep(name string) error {
+func (b *beginning) keep(ctx context.Context, name string) error {
 	from, to := b.asideOf(asideNew, name), b.asideOf(SetAside, name)
 	if there, err := exists(from); err != nil || !there {
 		return err
 	}
-	if sameFile(filepath.Join(from, name), b.path(name)) {
+	if same, err := sameFile(ctx, filepath.Join(from, name), b.path(name)); err != nil {
+		return err
+	} else if same {
 		return os.RemoveAll(from)
 	}
 	if err := os.Mkdir(b.path(SetAside), 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
@@ -158,8 +160,23 @@ func (b *beginning) keep(name string) error {
 	return os.RemoveAll(b.path(asideOld))
 }
 
-func sameFile(a, b string) bool {
-	x, errX := os.Stat(a)
-	y, errY := os.Stat(b)
-	return errX == nil && errY == nil && os.SameFile(x, y)
+// sameFile reports whether the file a, which was set aside, is the file live still: linked,
+// or copied where there are no hard links.
+func sameFile(ctx context.Context, a, live string) (bool, error) {
+	x, err := os.Stat(a)
+	if err != nil {
+		return false, err
+	}
+	y, err := os.Stat(live)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	} else if err != nil {
+		return false, err
+	}
+	if os.SameFile(x, y) || x.Size() != y.Size() {
+		return os.SameFile(x, y), nil
+	}
+	_, sumA, errA := hashFile(ctx, a)
+	_, sumLive, errLive := hashFile(ctx, live)
+	return sumA == sumLive, errors.Join(errA, errLive)
 }
