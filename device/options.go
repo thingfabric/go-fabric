@@ -71,6 +71,13 @@ type Options struct {
 	// its MfgCode null (spec.NullOf); one with a manufacturer code needs a
 	// Label, or [New] fails.
 	Tags []SemanticTag
+	// DeviceGate is the host's rule for the controller's requests to the servers the
+	// node mounts beside the device's own that have to reach the device: RecallScene
+	// and Identify ([endpoint.Spec.DeviceGate]). Nil refuses them with FAILURE while
+	// the device is not reachable ([Device.SetReachable]); a part takes the rule of
+	// the device it is a part of. The device's own commands are not asked for: their
+	// handlers are the host's.
+	DeviceGate contract.DeviceGate
 	// Surface are the surface policies the device is composed under, the
 	// Matter version among them, which is required (surface.ErrNoVersion) —
 	// the same value as node.Config.Surface, which a node compares it with: it refuses a device composed under

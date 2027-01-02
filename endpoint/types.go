@@ -17,6 +17,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/contract"
@@ -295,6 +296,9 @@ type Endpoint struct {
 	// uniqueIDSalt is [Config.UniqueIDSalt], set by the assembler on the
 	// endpoints it builds; zero on a hand-built one.
 	uniqueIDSalt [16]byte
+	// gate is [Spec.DeviceGate], or for a part without one that of the nearest
+	// endpoint above it ([Endpoint.deviceGate]).
+	gate contract.DeviceGate
 	// log is the Assembler's logger for an endpoint it built; nil logs on
 	// the process default ([Endpoint.logger]).
 	log *slog.Logger
@@ -429,7 +433,40 @@ func (e *Endpoint) identifyServer() *mattercore.Identify {
 	// so a reassembled source's handler replaces the former one.
 	h, _ := e.Source.(contract.IdentifyHandler)
 	srv.SetHandler(h)
+	srv.SetGate(e.deviceGate())
 	return srv
+}
+
+// deviceGate is what the stack's servers of the endpoint ask before a request that has
+// to reach the device: the host's rule ([Spec.DeviceGate]), else the Reachable of the
+// endpoint. A part serves none: the assembler gives it the gate of the endpoint it
+// belongs to, and one built by hand has none.
+func (e *Endpoint) deviceGate() contract.DeviceGate {
+	switch {
+	case e.gate != nil:
+		return e.gate
+	case e.Part:
+		return nil
+	}
+	return e.refuseUnreachable
+}
+
+// refuseUnreachable is the default gate: FAILURE while the bridged device is not
+// reachable. The specification names no status for it (Core §9.13.5.2); connectedhomeip's
+// bridge application answers a write to such a device the same way
+// (examples/bridge-app/linux/main.cpp:573 at 043d5633). The availability is asked
+// at the time of the request, not as the served attribute last read it.
+func (e *Endpoint) refuseUnreachable(context.Context) error {
+	reachable := true
+	if e.Availability != nil {
+		reachable = e.Availability()
+	} else if srv := e.bridgedInfo(); srv != nil {
+		reachable = srv.Reachable()
+	}
+	if !reachable {
+		return spec.Errorf(contract.StatusFailure, "endpoint %d: the bridged device is not reachable", e.ID)
+	}
+	return nil
 }
 
 // endpointState is the concurrency-safe state bound to one stable

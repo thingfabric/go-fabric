@@ -726,6 +726,10 @@ type ScenesConfig struct {
 	// cannot load does: a fabric list that cannot be read is not a node
 	// without fabrics. Nil serves the accessing fabric's entry alone.
 	ListFabrics func(ctx context.Context) ([]datatype.FabricIndex, error)
+	// Gate is asked before RecallScene applies a scene it holds; nil lets every
+	// recall run. RecallGlobalScene does not ask it: that recall is a part of a
+	// command of the device's own OnOff server.
+	Gate contract.DeviceGate
 }
 
 // ScenesManagement is the server.
@@ -1228,7 +1232,14 @@ func (s *ScenesManagement) recallScene(ctx context.Context, fabric datatype.Fabr
 	if !s.groupValid(ctx, fabric, req.GroupId) {
 		return spec.Errorf(contract.StatusInvalidCommand, "core: ScenesManagement: invalid group %d", req.GroupId)
 	}
-	if !s.recall(ctx, fabric, sceneRef{req.GroupId, req.SceneId}, transitionTime) {
+	r := sceneRef{req.GroupId, req.SceneId}
+	// The request is judged whole before the device is asked for.
+	if _, held := s.cfg.State.entry(fabric, r); held {
+		if err := s.cfg.Gate.Ask(ctx); err != nil {
+			return err
+		}
+	}
+	if !s.recall(ctx, fabric, r, transitionTime) {
 		return spec.Errorf(contract.StatusNotFound, "core: ScenesManagement: scene %d in group %d not found", req.SceneId, req.GroupId)
 	}
 	return nil

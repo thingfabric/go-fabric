@@ -80,6 +80,9 @@ type Identify struct {
 	// handler is the host's [contract.IdentifyHandler]
 	// ([Identify.SetHandler]); nil runs none.
 	handler atomic.Pointer[identifyHandlerRef]
+	// gate is asked before a request reaches the host's handler
+	// ([Identify.SetGate]).
+	gate atomic.Pointer[contract.DeviceGate]
 
 	// identifyTime is tracked atomically because reads (subscribe
 	// reports), writes (clients setting it directly per spec §1.2.5.1),
@@ -255,6 +258,21 @@ func (i *Identify) SetHandler(h contract.IdentifyHandler) {
 func (i *Identify) hostHandler() contract.IdentifyHandler {
 	if r := i.handler.Load(); r != nil {
 		return r.h
+	}
+	return nil
+}
+
+// SetGate sets the gate every request that starts, changes or stops the
+// identification passes before the host's handler and the countdown hear of it; nil
+// lets every one run. The countdown's own end passes none: the host is told to stop
+// whether or not its device is there. It is a setter for the reason
+// [Identify.SetHandler] is one.
+func (i *Identify) SetGate(g contract.DeviceGate) { i.gate.Store(&g) }
+
+// askGate is the gate's answer to a request; the caller holds the queue (op).
+func (i *Identify) askGate(ctx context.Context) error {
+	if g := i.gate.Load(); g != nil {
+		return g.Ask(ctx)
 	}
 	return nil
 }
@@ -539,6 +557,9 @@ func (i *Identify) setIdentifyTime(ctx context.Context, t uint16) (changed bool,
 		return false, ctx.Err()
 	}
 	defer func() { <-op }()
+	if err := i.askGate(ctx); err != nil {
+		return false, err
+	}
 	if h := i.hostHandler(); h != nil {
 		if err := h.MatterIdentify(ctx, t); err != nil {
 			return false, err
@@ -753,6 +774,9 @@ func (i *Identify) triggerEffect(ctx context.Context, fields any) error {
 		return ctx.Err()
 	}
 	defer func() { <-op }()
+	if err := i.askGate(ctx); err != nil {
+		return err
+	}
 	h := i.hostHandler()
 	if i.identifyTime.Load() == 0 {
 		if h == nil {
