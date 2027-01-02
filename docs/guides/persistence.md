@@ -833,7 +833,7 @@ and of a controller alike, and plain files of the host that belong to them.
 | Left out | Why |
 | --- | --- |
 | `not-in-a-backup`, `not-in-a-backup.begun` | the marker, and the file it is made in: a start writes it, and a directory without it comes out of an archive. **An archive that holds the marker starts from the torn live files** |
-| `*-shm`, `*.pid`, `*.tmp-*`, `*.part-*` | the index of a log, the holder's process id, temporary files |
+| `*-shm`, `*.lock`, `*.pid`, `*.tmp-*`, `*.part-*` | the index of a log, the lock of an open store (Windows lets nobody read it), the holder's process id, temporary files |
 | `set-aside*`, `before-migration` | copies that are a way back on this machine alone |
 
 The live stores stay in the archive, **with their `-wal`**: after a kill it holds

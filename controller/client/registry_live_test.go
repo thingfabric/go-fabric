@@ -457,7 +457,7 @@ func TestLiveDecommissionWithoutAnAnswer(t *testing.T) {
 	}
 	if err := r.Commission(ctx, n, client.CommissionOptions{Options: commissioner.Options{
 		Passcode: testPasscode, NodeID: liveNode, OnAttestationFailure: attestation.Policy{On: attestation.Accept},
-	}}); err != nil {
+	}, AutoSubscribe: client.AutoSubscribeOff}); err != nil { // a subscription would report the Leave, which confirms the removal
 		t.Fatalf("Commission: %v", err)
 	}
 	asked, giveUp := context.WithCancel(ctx)

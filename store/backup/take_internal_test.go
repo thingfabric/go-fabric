@@ -247,13 +247,13 @@ func TestExcludes(t *testing.T) {
 	slices.Sort(in)
 	slices.Sort(out)
 	if want := []string{
-		"backup-snapshot/manifest.json", "backup-snapshot/node.db", "node.db", "node.db-journal", "node.db-wal", "node.db.lock",
+		"backup-snapshot/manifest.json", "backup-snapshot/node.db", "node.db", "node.db-journal", "node.db-wal",
 		"node.db.restore-pending", "settings.json",
 	}; !slices.Equal(in, want) {
 		t.Errorf("the archive has %q, want %q", in, want)
 	}
 	if want := []string{
-		"backup-snapshot.new/node.db", "backup-snapshot.old/node.db", "before-migration/node.db/store-v1.db", "node.db-shm", "node.db.part-12",
+		"backup-snapshot.new/node.db", "backup-snapshot.old/node.db", "before-migration/node.db/store-v1.db", "node.db-shm", "node.db.lock", "node.db.part-12",
 		"node.db.pid", "node.db.tmp-12", "not-in-a-backup", "set-aside.new/node.db/node.db", "set-aside.old/node.db/node.db", "set-aside/node.db/node.db",
 	}; !slices.Equal(withoutLogs(out), want) {
 		t.Errorf("left out are %q, want %q", withoutLogs(out), want)

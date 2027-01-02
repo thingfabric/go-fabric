@@ -35,17 +35,18 @@ const (
 // Excludes are the patterns of what a backup of the directory leaves out. A pattern is
 // matched against the end of a path, name by name, with `*` for any part of one name;
 // a folder that matches is left out with what is in it. They are [Marker], without
-// which the recipe stands on nothing, and the file it is made in; the shared-memory index of a store and its
-// holder's process id, which a stop removes or a start writes anew; the temporary
-// files of a snapshot, a restore and a settings file; and the copies that are a way
-// back on this machine alone, [SetAside] and [BeforeMigration].
+// which the recipe stands on nothing, and the file it is made in; the shared-memory
+// index of a store, its lock, which Windows lets nobody read while the store is open,
+// and its holder's process id, which a stop removes or a start writes anew; the
+// temporary files of a snapshot, a restore and a settings file; and the copies that are
+// a way back on this machine alone, [SetAside] and [BeforeMigration].
 //
 // Everything else belongs to the archive: [Dir], the stores and their write-ahead logs
 // ("-wal"), which hold confirmed writes the store's file lacks.
 func Excludes() []string {
 	return []string{
 		Marker, begunFile,
-		"*-shm", "*.pid", "*.tmp-*", "*.part-*",
+		"*-shm", "*.lock", "*.pid", "*.tmp-*", "*.part-*",
 		Dir + ".*", Dir + ".*/*",
 		SetAside + "*", SetAside + "*/*", SetAside + "*/*/*",
 		BeforeMigration, BeforeMigration + "/*", BeforeMigration + "/*/*",
