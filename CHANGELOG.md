@@ -91,6 +91,9 @@ pseudo-version of `main`.
 
 ### Fixed
 
+- `cluster/thermo`: a `PresetStore` that panics no longer blocks every later setpoint and preset write; the next write brings the store up to date.
+- Thermostat, TLS Certificate and Client Management, General Commissioning's terms, Scenes, the OTA Requestor, Operational Credentials, the camera clusters, the Joint Fabric Datastore and the nonvolatile attributes: a store or port that panics leaves the state as an error does, and nothing stays locked.
+- A panic in the access check or in a cluster server's `MatterDescribe` answers the message with FAILURE in place of dropping it; one in the hook that takes a CASE session refuses the handshake. Both are logged as `matter.bridge.panic` and counted in `panics.recovered`.
 - `cluster/lock`: DoorLock saves its records again after a failed save, so a refused credential does not outlast the next successful one.
 - `cluster/threadbr`: a border router that panics when its dataset is read no longer ends the process.
 - `cluster/core`, `cluster/energy`: Messages and DeviceEnergyManagement ask the host to take back what panicked. The end of an adjustment whose energy the host could not tell is logged and not reported; it was reported with an energy of 0.
