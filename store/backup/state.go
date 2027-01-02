@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -28,7 +29,7 @@ type state struct {
 	// [Directory.Take].
 	mu     sync.Mutex
 	stores map[string]Store
-	// lay are the files that were there when the first start of this process decided, by
+	// lay are the files that were there when a start of this process decided, by
 	// name; nil for one that could not be looked at, or that a start could not take over.
 	lay map[string]fs.FileInfo
 	// waiting are the stores [Directory.Opened] has not been told of.
@@ -36,6 +37,10 @@ type state struct {
 	// refused are the files that could not start; true for one that may have its last
 	// copy in the snapshot.
 	refused map[string]bool
+	// unsure are the files a Take that failed had no good copy of: what the snapshot that
+	// lies there has of one may be the last. It ends with a copy, with a start that finds the
+	// live file good, or with [Directory.Forget].
+	unsure map[string]bool
 	// found is the id of the snapshot a start found, "" once it is gone or a backup
 	// replaced it; left reports that there is one. ours is the id of the one a Take of
 	// this process made: an archiver may be reading it, and it is not [Directory.Opened]'s
@@ -54,6 +59,9 @@ type state struct {
 	// taking: a Take runs. spoilt is why it must not end in a snapshot.
 	taking bool
 	spoilt error
+	// held is the lock of the directory, and holders the calls that share it.
+	held    *storeseam.Held
+	holders int
 }
 
 // directories are the states by the resolved path of the directory. They stay until the
@@ -89,12 +97,32 @@ func stateOf(dir string) (*state, error) {
 	return s, nil
 }
 
+// lock keeps the starts and backups of other processes off the directory until release.
+// Those of this one share it. Where the lock file cannot be made, on a full disk for
+// instance, the call goes on without, as the daemon is to start. The caller holds s.mu, for
+// release as well.
+func (s *state) lock() (release func(), err error) {
+	if s.holders == 0 {
+		if s.held, err = storeseam.Hold(filepath.Join(s.dir, Dir)); errors.Is(err, store.ErrLocked) {
+			return nil, err
+		}
+	}
+	s.holders++
+	return func() {
+		s.holders--
+		if s.holders == 0 && s.held != nil {
+			s.held.Release()
+			s.held = nil
+		}
+	}, nil
+}
+
 // reset forgets what was known: the directory is new to the process, or was replaced
 // under it. A Take that runs then has nothing to end in.
 func (s *state) reset() {
 	s.stores, s.waiting, s.refused = map[string]Store{}, map[string]bool{}, map[string]bool{}
-	s.safe, s.kept = map[string][]storeseam.SecretState{}, map[string]bool{}
-	s.lay, s.found, s.ours, s.left, s.unsaved, s.first = nil, "", "", false, nil, false
+	s.safe, s.kept, s.unsure = map[string][]storeseam.SecretState{}, map[string]bool{}, map[string]bool{}
+	s.lay, s.found, s.ours, s.left, s.unsaved, s.first = map[string]fs.FileInfo{}, "", "", false, nil, false
 	if s.taking {
 		s.spoilt = ErrNotBegun
 	}
@@ -153,6 +181,15 @@ func (s *state) markLater() error {
 	return s.changeMark(func(*mark) {})
 }
 
+// mayBeLast are the files whose copy in the snapshot may be their last good one.
+func (s *state) mayBeLast() map[string]bool {
+	last := maps.Clone(s.unsure)
+	for name, held := range s.refused {
+		last[name] = last[name] || held
+	}
+	return last
+}
+
 // renamed follows a snapshot whose manifest was written anew; now is "" for one that is
 // gone.
 func (s *state) renamed(former, now string) {
@@ -190,6 +227,9 @@ func (s *state) takeOver(ctx context.Context, name string) error {
 	if lay, there := s.lay[name]; there && lay == nil {
 		return nil
 	}
+	// Under another name it was renamed, or is a new one with the file number of a store
+	// that is gone without a [Directory.Forget]. Nothing tells the two apart once the role has
+	// written to it, and a step too many costs less than numbers that go back.
 	for _, lay := range s.lay {
 		if lay != nil && os.SameFile(lay, info) {
 			return nil
@@ -233,6 +273,7 @@ func (s *state) forget(name string) error {
 	delete(s.refused, name)
 	delete(s.safe, name)
 	delete(s.kept, name)
+	delete(s.unsure, name)
 	if s.taking {
 		s.spoilt = fmt.Errorf("backup: %s was forgotten meanwhile", name)
 	}
@@ -282,14 +323,14 @@ func (s *state) removeCopies(name, former string) error {
 		errs = append(errs, removeFile(filepath.Join(s.dir, aside, name)), removeFile(filepath.Join(s.dir, aside, asidePart+name)))
 	}
 	if former != "" {
-		errs = append(errs, removeFile(filepath.Join(s.dir, former)))
+		errs = append(errs, s.dropFormer(former))
 	}
 	snap, err := readSnapshot(s.dir)
 	if err != nil || snap == nil {
 		return errors.Join(append(errs, err)...)
 	}
 	if snap.err == nil {
-		id, err := snap.drop(s.refused, func(e manifestEntry) bool { return e.Name == name })
+		id, err := snap.drop(s.mayBeLast(), func(e manifestEntry) bool { return e.Name == name })
 		s.renamed(snap.id, id)
 		errs = append(errs, err)
 	}
@@ -297,7 +338,19 @@ func (s *state) removeCopies(name, former string) error {
 	return errors.Join(append(errs, removeFile(filepath.Join(snap.dir, name)))...)
 }
 
-// whatLies are the files of the folder dir by name, nil for one that cannot be looked at.
+// dropFormer removes the former snapshot name. A store made later may get the number its
+// file had, and is none that lay there.
+func (s *state) dropFormer(name string) error {
+	err := removeFile(filepath.Join(s.dir, name))
+	if err == nil {
+		delete(s.lay, name)
+	}
+	return err
+}
+
+// whatLies are the files of the folder dir that may be stores, by name, nil for one that
+// cannot be looked at. The package's own and the companions of a store are none: they come
+// and go, and a file system gives the number of one that is gone to the next that is made.
 func whatLies(dir string) (map[string]fs.FileInfo, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -305,6 +358,9 @@ func whatLies(dir string) (map[string]fs.FileInfo, error) {
 	}
 	lie := map[string]fs.FileInfo{}
 	for _, e := range entries {
+		if checkName(e.Name()) != nil {
+			continue
+		}
 		info, err := os.Stat(filepath.Join(dir, e.Name()))
 		if errors.Is(err, fs.ErrNotExist) {
 			continue

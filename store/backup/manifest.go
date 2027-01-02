@@ -85,19 +85,24 @@ type snapshot struct {
 	// that it is there and could not be read, which is no word about what it holds.
 	err    error
 	unread bool
+	// changed: an entry is not as the disk has it.
+	changed bool
 	// bad holds why a file of the manifest cannot be taken.
 	bad map[string]error
 }
 
 // readSnapshot reads the snapshot of the directory, nil when there is none.
-func readSnapshot(dir string) (*snapshot, error) {
-	s := &snapshot{dir: filepath.Join(dir, Dir), bad: map[string]error{}}
+func readSnapshot(dir string) (*snapshot, error) { return readFolder(dir, Dir) }
+
+// readFolder is [readSnapshot] for the folder name.
+func readFolder(dir, name string) (*snapshot, error) {
+	s := &snapshot{dir: filepath.Join(dir, name), bad: map[string]error{}}
 	if info, err := os.Stat(s.dir); errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	} else if err != nil {
 		return nil, err
 	} else if !info.IsDir() {
-		s.err = fmt.Errorf("backup: %s is no folder", Dir)
+		s.err = fmt.Errorf("backup: %s is no folder", name)
 		return s, nil
 	}
 	b, err := os.ReadFile(filepath.Join(s.dir, manifestName))

@@ -530,7 +530,9 @@ func TestAStartCutAtEachStep(t *testing.T) {
 					if got[0].Err != nil {
 						t.Fatal(got[0].Err)
 					}
-					if step != "keep what is set aside" && (got[0].Reason != whole[0].Reason || got[0].Source != whole[0].Source || got[0].SetAside != whole[0].SetAside) {
+					// A raise changes nothing but the numbers, and is not told twice.
+					raisedOnly := whole[0].Source == Live && step == "keep what is set aside"
+					if !raisedOnly && (got[0].Reason != whole[0].Reason || got[0].Source != whole[0].Source || got[0].SetAside != whole[0].SetAside) {
 						t.Errorf("the start after it tells %+v, and one that was not cut %+v", got[0], whole[0])
 					}
 					c := readStore(t, filepath.Join(dir, node))
@@ -672,5 +674,55 @@ func TestReasonsHaveNames(t *testing.T) {
 	}
 	if slices.Contains(names, "") {
 		t.Errorf("names: %q", names)
+	}
+}
+
+// What a start did is told by the next one as long as no store was told to have opened: the
+// host of the first may never have heard. The damaged file of a sealed store stays until
+// then, and for the process that tells of it.
+func TestAReplacementIsToldUntilTheStoreOpened(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	live, set := filepath.Join(dir, node), Set{Stores: one.Stores, Files: []File{{Name: settings}}}
+	writeStore(t, live, older)
+	sealed(t, live)
+	write(t, filepath.Join(dir, settings), "{}")
+	d, _ := mustBegin(t, dir, set)
+	take(t, d, node, settings)
+	tear(t, live)
+	damaged := read(t, live)
+	if err := os.Remove(filepath.Join(dir, settings)); err != nil {
+		t.Fatal(err)
+	}
+	endProcess(t, dir)
+	if _, _, err := begin(t.Context(), dir, set, func(s string) bool { return s == "keep what is set aside" }); !errors.Is(err, errInterrupted) {
+		t.Fatalf("Begin = %v, want it cut", err)
+	}
+	aside := filepath.Join(dir, SetAside, node, node)
+	var event uint64
+	for i := range 3 {
+		var got []Decision
+		d, got = mustBegin(t, dir, set)
+		if it := got[0]; it.Reason != RestoredOverDamaged || it.Source != Snapshot || !it.SetAside || !it.AsideInClear || len(it.Dropped) != 0 {
+			t.Errorf("start %d: %+v, want the restore told", i, it)
+		}
+		if it := got[1]; it.Reason != RestoredInPlace || it.Source != Snapshot || it.SetAside {
+			t.Errorf("start %d: %+v, want the restore told", i, it)
+		}
+		if !isThere(t, aside) || read(t, aside) != damaged {
+			t.Fatal("the damaged file is gone")
+		}
+		if n := readStore(t, live).event; i > 0 && n != event {
+			t.Errorf("start %d: the event number went from %d to %d", i, event, n)
+		} else {
+			event = n
+		}
+	}
+	opened(t, d, node)
+	if _, got := beginBeside(t, dir, set); got[0].Reason != Running || got[1].Reason != Running || !isThere(t, aside) {
+		t.Errorf("once the store opened: %+v, want it running and the file aside", got)
+	}
+	if _, got := mustBegin(t, dir, set); got[0].Reason != Running || len(got[0].Dropped) != 1 || isThere(t, aside) {
+		t.Errorf("the next process: %+v, want the file dropped", got[0])
 	}
 }

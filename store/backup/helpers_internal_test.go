@@ -98,6 +98,22 @@ func read(t *testing.T, file string) string {
 	return string(b)
 }
 
+// asFolder puts a folder in the place of file, which every user then fails to read, until
+// giveBack.
+func asFolder(t *testing.T, file string) (giveBack func()) {
+	t.Helper()
+	away := filepath.Join(t.TempDir(), "away")
+	if err := errors.Join(os.Rename(file, away), os.Mkdir(file, 0o700)); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(file, "x"), "x")
+	return func() {
+		if err := errors.Join(os.RemoveAll(file), os.Rename(away, file)); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func isThere(t *testing.T, file string) bool {
 	t.Helper()
 	there, err := exists(file)

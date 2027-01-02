@@ -58,6 +58,8 @@ func (b *beginning) beforeOpen(ctx context.Context, it *item) {
 		// The role must not end the reset before the copies are gone: nothing would
 		// tell of them afterwards.
 		it.Source, it.Reason, it.Err = None, Refused, err
+	} else if it.again { // what was restored is being erased
+		it.Source, it.Reason, it.SetAside = Live, Running, false
 	}
 }
 

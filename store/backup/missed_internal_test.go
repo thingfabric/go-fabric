@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"thingfabric.dev/go-fabric/store"
@@ -295,7 +296,7 @@ func TestAFileNamedAtTakeIsRestored(t *testing.T) {
 	dir, d := threeStores(t)
 	late := filepath.Join(dir, "late.json")
 	write(t, late, "1")
-	take(t, d, node, "late.json")
+	take(t, d, node, second, third, "late.json")
 	write(t, late, "2")
 	for _, files := range [][]File{nil, {{Name: "late.json"}}} {
 		restored := archive(t, dir)
@@ -329,7 +330,12 @@ func TestATakeCutAtEachStep(t *testing.T) {
 	}
 	var all []string
 	_, d := lay(t)
-	d.steps = func(step string) bool { all = append(all, step); return false }
+	d.steps = func(step string) bool {
+		if !strings.HasPrefix(step, "read ") { // which fails that copy alone
+			all = append(all, step)
+		}
+		return false
+	}
 	missedBy(t, d, closedOf(d, node, second, third), nil)
 	if len(all) != 4 {
 		t.Fatalf("the steps are %q", all)
@@ -338,8 +344,7 @@ func TestATakeCutAtEachStep(t *testing.T) {
 		t.Run(step, func(t *testing.T) {
 			t.Parallel()
 			dir, d := lay(t)
-			n := 0
-			d.steps = func(string) bool { n++; return n == i+1 }
+			d.steps = func(s string) bool { return s == step }
 			if err := d.Take(t.Context(), closedOf(d, node, second, third), nil); !errors.Is(err, errInterrupted) {
 				t.Fatalf("Take = %v, want it cut", err)
 			}
@@ -387,22 +392,15 @@ func TestWhatIsNoDamage(t *testing.T) {
 			t.Error("the former snapshot took the place of the live store")
 		}
 	}
-	t.Run("no permission", func(t *testing.T) {
+	t.Run("not to be read", func(t *testing.T) {
 		t.Parallel()
-		if os.Getuid() <= 0 {
-			t.Skip("the permissions of a file do not hold for this user")
-		}
 		dir, live := lay(t)
-		if err := os.Chmod(live, 0); err != nil {
-			t.Fatal(err)
-		}
+		giveBack := asFolder(t, live)
 		_, got := mustBegin(t, dir, one)
 		if got[0].Reason != Refused || got[0].Err == nil {
 			t.Errorf("%+v, want it refused", got[0])
 		}
-		if err := os.Chmod(live, 0o600); err != nil {
-			t.Fatal(err)
-		}
+		giveBack()
 		if c := readStore(t, live); c != newer {
 			t.Errorf("the store is %+v, want it unchanged", c)
 		}
@@ -448,7 +446,7 @@ func TestWhatIsNoDamage(t *testing.T) {
 func TestACopyThatIsNotWholeIsMissed(t *testing.T) {
 	t.Parallel()
 	dir, d := threeStores(t)
-	stores := closedOf(d, node, second)
+	stores := closedOf(d, node, second, third)
 	stores[second] = func(ctx context.Context, path string) error {
 		if err := d.Closed(second)(ctx, path); err != nil {
 			return err
@@ -459,7 +457,39 @@ func TestACopyThatIsNotWholeIsMissed(t *testing.T) {
 	if missed := missedBy(t, d, stores, nil); !slices.Equal(namesOf(missed), []string{second}) {
 		t.Fatalf("missed %+v, want the torn copy", missed)
 	}
-	if got, want := slices.Sorted(maps.Keys(tree(t, filepath.Join(dir, Dir)))), []string{manifestName, node}; !slices.Equal(got, want) {
+	if got, want := slices.Sorted(maps.Keys(tree(t, filepath.Join(dir, Dir)))), []string{manifestName, node, third}; !slices.Equal(got, want) {
 		t.Errorf("the snapshot holds %q, want %q", got, want)
 	}
+}
+
+// A store or file the daemon has and that a Take is not given is missed also where no
+// snapshot had it before; one that is gone is not.
+func TestWhatTheMarkerListsIsToldWhenLeftOut(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	for _, n := range []string{node, second, third} {
+		writeStore(t, filepath.Join(dir, n), older)
+	}
+	write(t, filepath.Join(dir, settings), "{}")
+	set := Set{Stores: three.Stores, Files: []File{{Name: settings}}}
+	d, _ := mustBegin(t, dir, set)
+	for range 2 {
+		missed := missedBy(t, d, closedOf(d, node, second), nil)
+		if !slices.Equal(namesOf(missed), []string{settings, third}) || missed[0].Store || !missed[1].Store {
+			t.Fatalf("missed %+v, want the store and the file that were left out", missed)
+		}
+		for _, m := range missed {
+			if !errors.Is(m.Err, ErrLeftOut) || !m.Kept.IsZero() || m.Dropped {
+				t.Errorf("%+v, want it left out and no copy", m)
+			}
+		}
+	}
+	if _, got := mustBegin(t, archive(t, dir), set); got[2].Reason != NotInSnapshot || got[3].Reason != NotInSnapshot {
+		t.Errorf("%+v, want the live ones of those", got)
+	}
+	dropStore(t, dir, third)
+	if err := os.Remove(filepath.Join(dir, settings)); err != nil {
+		t.Fatal(err)
+	}
+	take(t, d, node, second)
 }

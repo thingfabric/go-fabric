@@ -833,7 +833,7 @@ and of a controller alike, and plain files of the host that belong to them.
 | Left out | Why |
 | --- | --- |
 | `not-in-a-backup`, `not-in-a-backup.begun` | the marker, and the file it is made in: a start writes it, and a directory without it comes out of an archive. **An archive that holds the marker starts from the torn live files** |
-| `*-shm`, `*.lock`, `*.pid`, `*.tmp-*`, `*.part-*` | the index of a log, the lock of an open store (Windows lets nobody read it), the holder's process id, temporary files |
+| `*-shm`, `*.lock`, `*.pid`, `*.tmp-*`, `*.part-*` | the index of a log, the lock of an open store and that of the directory (Windows lets nobody read one), the holder's process id, temporary files |
 | `set-aside*`, `before-migration` | copies that are a way back on this machine alone |
 
 The live stores stay in the archive, **with their `-wal`**: after a kill it holds
@@ -877,24 +877,37 @@ for _, d := range decisions {
    a new one, or one the daemon makes later and `Begin` was not told of. The marker then lists
    it, and the next start finds it `Running`.
    Without the call, or when the daemon ends before it, the numbers of that store rise once.
+   So they do when a further `Begin` of the process, which does not name the store, comes
+   between its making and the call. A store that is deleted without `Forget` can cost a later
+   one the step as well: the new file may get the number the file system had given the old
+   one, and then looks like it, renamed.
+   Until the call each start tells again what was restored, with the same `Reason`: the daemon may have ended before it logged the decisions.
+   Once the roles are up, call `Forget` for each store and file that the settings no longer
+   name and that is gone: a store deleted without it makes each backup incomplete, and a
+   restore brings its older copy back.
    `Opened` removes what the store was restored from. For
    a store `Begin` refused it is `ErrRefused` and removes nothing. Of a store that is sealed
    it also removes the copies in clear, and names them ("Keys" below).
 3. **Before the copy: `Take`**, with the stores and the plain files of the moment: the
    `SnapshotStore` of each running role, `data.Closed(name)` for a store no role has open,
-   and the `File` of each plain file. It writes `backup-snapshot/`
+   and the `File` of each plain file. That is every store and file the directory has, those of
+   a role that is switched off included: one that is left out is named in the error, with
+   `ErrLeftOut`. Is it gone for good, call `Forget` for it. `Take` writes `backup-snapshot/`
    beside the live stores. An `*backup.IncompleteError` says that the snapshot stands and that
    something is missing in it; it names each store and file. Go on with the copy, log each as
    an error, and tell whoever reads the backup's result.
    With any other error (no store could be copied, the disk is full, the context ended)
    fail the backup: there is no new snapshot, and that of an earlier backup, where there is
    one, stays. Nothing waits for a `Take` that runs; a second one is `ErrTaking`, and
-   a `Forget` or `Remove` meanwhile makes it fail.
+   a `Forget` or `Remove` meanwhile makes it fail. Ask `errors.As` for the `IncompleteError`
+   before `errors.Is` for a context error: it unwraps to the reasons of its stores, and one of
+   them may be the deadline of a `Snapshotter` alone.
    Until the archiver is through, no further `Take`, no `Remove` and no new start of the
    daemon: it would read the manifest of one snapshot and the files of another, and that
    archive is `ErrMismatch`.
 4. **After the copy: `Remove`**, and once more when the daemon ends, after its stores
-   closed.
+   closed. Call it after a `Take` that failed as well: of the earlier snapshot it then leaves
+   the copies of the stores that `Take` has no good copy of.
 5. **After a factory reset, or when a node is deleted: `Forget(name)`.** It takes the name
    off the marker, so that an old file that comes to lie under it is not taken for the
    daemon's own; after a reset in place call `Opened` once the role is up again, or the numbers
@@ -994,9 +1007,11 @@ name is not looked at.
   while the daemon is stopped is `Running` at the next start, with the numbers of the copy:
   nothing in the directory tells that file from the one that lay there. The package sees it
   only where a start found the store missing or damaged in between, or `Forget` was called.
-  Put a copy back with `store.Restore`, which raises the numbers, or remove
-  `not-in-a-backup` before the start, which raises those of every store. The same holds for an
-  old file that is put there while the daemon runs and is then told with `Opened`.
+  Put a copy back with `store.Restore`, which raises the numbers. Removing `not-in-a-backup`
+  before the start raises those of every store, but is a way only where no `backup-snapshot/`
+  lies in the directory: the start would take every store from that, and the copy would end
+  in `set-aside/`. An old file that is put there while the daemon runs and is then told with
+  `Opened` is taken for one the daemon made, unless a `Begin` of the process saw it first.
 - **Empty the directory before a restore.** An archive laid over a live directory leaves the
   marker there, and the start then takes the live files, which may be the torn copy.
 - **Modes.** `Begin` takes the access of others from each store it takes over (`0600`) and
@@ -1031,12 +1046,23 @@ name is not looked at.
   follow: where an earlier snapshot still lies in the directory, `Take` carries the copy over
   into the new one (`Missed.Kept` is its time). It does so for a store it was not given as
   well (`ErrLeftOut`), also when the file is gone: whoever deleted the store calls `Forget`.
-  A copy that cannot be read at the moment fails the `Take`; one that is not the file that was
-  written, or holds in clear what the store has sealed since, is given up
+  A copy that cannot be read at the moment goes along unread, by a hard link or a rename, and
+  `Missed.Err` says so; one that is not the file that was written, or holds in clear what the store has sealed since, is given up
   (`Missed.Dropped`). `Remove` leaves such a copy in place, and `backup-snapshot/` with it,
   until a `Take` copies the store again, a start opens it or `Forget` gives it up. After a
   backup whose second hook ran there is no earlier snapshot, and the last good copy is in the
   archives: `Missed.Kept` is then zero.
+- **A backup that failed.** `Take` may end before it has come to a store, or after it found one
+  damaged. What the earlier snapshot has of a store it did not copy may then be the last good
+  copy, so `Remove` leaves it, as an older copy with its own time. It goes when a `Take` copies
+  the store, when a start finds the live file whole and the store opens, or with `Forget`.
+- **One process for a directory.** `Begin`, `Take` and `Remove` of another process are refused
+  with a `*store.LockError` while one of them works, by the lock `backup-snapshot.lock`, where
+  the operating system has one (`store.LocksInstances`). Between the calls nothing keeps a second
+  process off but the locks of the open stores: what one process knows of the directory the
+  other does not, so let one alone call the package.
+- **A `File.Check`** judges the bytes it is given and calls nothing of the package: `Begin` asks
+  it while it holds the directory, and would wait for itself.
 - **A refused store.** What the snapshot holds of it may be its last copy. `Remove` leaves
   that in place, and `Take` carries it over as it is, damaged or not, and names the store in
   its `IncompleteError`: the others are backed up. Where the manifest cannot be read nobody can tell what
@@ -1059,9 +1085,9 @@ name is not looked at.
   `Store.Former`, and returns their names; a later `Begin` removes what is left and names it in
   `Decision.Dropped`, or says in `Decision.DropErr` why it could not. A copy that cannot be
   read goes as well, but for the damaged file a start has just set aside in the place of which
-  an older copy started: what was written last is in it alone. It stays until the process ends, and
+  an older copy started: what was written last is in it alone. It stays until the store has opened and the process after that began, and
   `Decision.AsideInClear` says that it may hold secrets in clear: copy it elsewhere, or remove
-  it. The next process drops it. The snapshot of a backup that runs while a store is sealed for
+  it. The snapshot of a backup that runs while a store is sealed for
   the first time keeps its copy in clear until `Remove`. The same holds for copies with the root key once `controller.Config.CAKey`
   keeps it. **That ends the way back to the release or the configuration without sealing**: who
   wants to keep it copies the directory elsewhere before. An archive made before the sealing

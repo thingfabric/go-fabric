@@ -65,7 +65,8 @@ that lists a directory and then reads it fails on a file that is gone.
    holds a copy from before gives its secrets away all the same. The packages that keep
    secrets register how to tell from a database whether it gives them away; the start that
    seals a store removes the copies that do, or the next one, and the host is told. The damaged
-   file a start set aside waits for the next process, for it alone has what was written last;
+   file a start set aside waits until the store has opened and for the process after that, for
+   it alone has what was written last;
    the decision says that it may hold secrets in clear. That
    costs the way back to the release or the configuration without sealing.
 10. **The marker lists what was taken over, and is there.** One marker for the directory would answer for a
@@ -73,9 +74,13 @@ that lists a directory and then reads it fails on a file that is gone.
    there. So a store that is new, missing or damaged at a start is not listed; the marker keeps
    apart that there was one. A name it does not list is checked and raised. `Opened`
    lists a store the daemon made while it ran, once the store is set up and its name is on the
-   disk, and only where its file did not lie there when `Begin` decided. So a cut at any
+   disk, and only where its file did not lie there when `Begin` decided. A file is known again by
+   the number the file system gives it, which a deleted one leaves to the next: a doubt costs the
+   step. So a cut at any
    point, and a store no start was told of, costs one step of the numbers and never saves
-   one. `Forget` takes the name off. What a process knows of a directory is one state, however
+   one. `Forget` takes the name off. The marker also keeps what a start
+   restored until `Opened` is called, and the next start tells it again: one that ends between
+   the marker and the host's log would else leave a restore nobody heard of. What a process knows of a directory is one state, however
    many `Begin` it makes on it.
 11. **A reset that was begun takes the copies with it.** The store says that it was; `Begin`
    sees it and removes the store's copies before the role ends the reset. The host has no
@@ -88,12 +93,20 @@ that lists a directory and then reads it fails on a file that is gone.
    snapshot that cannot be read) is any other error, and the former snapshot stays. The manifest keeps what was missed, and an older good copy
    the former snapshot had of it goes along with its own time. That copy is decided on its
    own at a restore: the live file if it is whole, else the older copy, else a refusal of
-   that store alone.
+   that store alone. A copy that cannot be read goes along unread. What the marker lists and
+   `Take` was not given is missing too, so a store the host forgot does not go unnoticed. After a
+   `Take` that failed, `Remove` keeps the copies of what it did not copy: nobody has found those
+   live files good.
 13. **A former snapshot of the host's recipe is a snapshot.** It takes the place of a live
    store that is missing or damaged, under the same check and with the same step of the
    numbers; the decision has a reason of its own. It is a rule and not a field of `Store`: a
    host that had to choose would choose between a store that starts and one that does not.
    Only damage counts: a live store that cannot be read for another reason stays.
+
+14. **One process uses a directory.** `Begin`, `Take` and `Remove` hold an instance lock on the
+   directory while they work, so that a start does not clear the folder another process writes
+   a snapshot to. It is not held in between: that would need a call to end it, and the stores'
+   own locks keep a second daemon off. Where the lock file cannot be made the start goes on.
 
 ## Compared with others and with before
 

@@ -268,7 +268,7 @@ func TestAnnouncementsWhileTaking(t *testing.T) {
 	}
 	wg.Go(func() {
 		for range 3 {
-			if err := a.Take(t.Context(), closedOf(a, node), nil); err != nil {
+			if err := a.Take(t.Context(), closedOf(a, node), nil); err != nil && !errors.Is(err, ErrLeftOut) {
 				t.Error(err)
 			}
 		}
@@ -286,5 +286,51 @@ func TestAnnouncementsWhileTaking(t *testing.T) {
 		if it.Reason != Running {
 			t.Errorf("%s: %v, want running", it.Name, it.Reason)
 		}
+	}
+}
+
+// A file system gives a new file the number of one that was removed, and os.SameFile then
+// calls the two one. What the package writes and removes itself, and what Begin replaced, is
+// no store that lay there; a store that is gone without a Forget may have been renamed, so the
+// one with its number is raised, once.
+func TestAStoreWithTheFileNumberOfAnother(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		former string
+		reason Reason
+	}{
+		"of a marker in the making": {begunFile, Running},
+		"of a log":                  {"gone.db-wal", Running},
+		"of a temporary file":       {Marker + ".tmp-1", Running},
+		"of a lock":                 {"gone.db.lock", Running},
+		"of a former snapshot":      {node + ".snapshot", Running},
+		"of a store":                {"gone.db", AtRest},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir, made := t.TempDir(), filepath.Join(t.TempDir(), "made.db")
+			writeStore(t, filepath.Join(dir, node), older)
+			writeStore(t, made, newer)
+			// A hard link stands for the number that is used again.
+			if err := os.Link(made, filepath.Join(dir, tc.former)); err != nil {
+				t.Fatal(err)
+			}
+			d, _ := mustBegin(t, dir, one)
+			opened(t, d, node) // takes the former snapshot away
+			if err := os.Remove(filepath.Join(dir, tc.former)); err != nil && !errors.Is(err, os.ErrNotExist) {
+				t.Fatal(err)
+			}
+			if err := os.Rename(made, filepath.Join(dir, second)); err != nil {
+				t.Fatal(err)
+			}
+			opened(t, d, second)
+			want := newer.event
+			if tc.reason == AtRest {
+				want += raised
+			}
+			if reason, event := nextStart(t, dir); reason != tc.reason || event != want {
+				t.Errorf("%v with event number %d, want %v with %d", reason, event, tc.reason, want)
+			}
+		})
 	}
 }

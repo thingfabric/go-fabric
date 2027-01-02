@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 )
@@ -55,36 +56,24 @@ func TestAStoreSealedWhileTakingIsMissed(t *testing.T) {
 	}
 }
 
-// A copy that cannot be read now may be the last good one: the Take fails, and the
+// A manifest that cannot be read now may name the last good copy: the Take fails, and the
 // snapshot that lies there stays.
-func TestAnUnreadableCopyIsNotGivenUp(t *testing.T) {
+func TestAnUnreadableManifestIsNotGivenUp(t *testing.T) {
 	t.Parallel()
-	if os.Getuid() <= 0 {
-		t.Skip("the permissions of a file do not hold for this user")
+	dir, d := threeStores(t)
+	take(t, d, node, second, third)
+	tear(t, filepath.Join(dir, node))
+	before := tree(t, dir)
+	giveBack := asFolder(t, filepath.Join(dir, Dir, manifestName))
+	err := d.Take(t.Context(), closedOf(d, node, second, third), nil)
+	var incomplete *IncompleteError
+	if err == nil || !strings.Contains(err.Error(), manifestName) || errors.As(err, &incomplete) {
+		t.Errorf("Take = %v, want it to fail for the manifest", err)
 	}
-	for _, name := range []string{node, manifestName} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			dir, d := threeStores(t)
-			take(t, d, node, second, third)
-			tear(t, filepath.Join(dir, node))
-			before := tree(t, dir)
-			if err := os.Chmod(filepath.Join(dir, Dir, name), 0); err != nil {
-				t.Fatal(err)
-			}
-			err := d.Take(t.Context(), closedOf(d, node, second, third), nil)
-			var incomplete *IncompleteError
-			if !errors.Is(err, os.ErrPermission) || errors.As(err, &incomplete) {
-				t.Errorf("Take = %v, want it to fail for the copy", err)
-			}
-			if err := os.Chmod(filepath.Join(dir, Dir, name), 0o600); err != nil {
-				t.Fatal(err)
-			}
-			sameTree(t, "the failed take", tree(t, dir), before)
-			if missed := missedBy(t, d, closedOf(d, node, second, third), nil); missed[0].Kept.IsZero() {
-				t.Errorf("missed %+v, want the copy kept", missed)
-			}
-		})
+	giveBack()
+	sameTree(t, "the failed take", tree(t, dir), before)
+	if missed := missedBy(t, d, closedOf(d, node, second, third), nil); missed[0].Kept.IsZero() {
+		t.Errorf("missed %+v, want the copy kept", missed)
 	}
 }
 
@@ -167,7 +156,7 @@ func TestAStartBesideABackup(t *testing.T) {
 		dir, d := threeStores(t)
 		link := filepath.Join(t.TempDir(), "link")
 		if err := os.Symlink(dir, link); err != nil {
-			t.Skip(err)
+			t.Fatal(err)
 		}
 		b, _ := beginBeside(t, link, other)
 		if b.state != d.state {

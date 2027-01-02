@@ -36,12 +36,18 @@ type mark struct {
 	// owes the taking over to every file that is not among them, one of a role that was
 	// switched off until now for instance.
 	Taken []string `json:"taken,omitempty"`
+	// Files are those of Taken and Owed that are plain files, not stores.
+	Files []string `json:"files,omitempty"`
 	// Owed are the stores that were here and that a start has still to take over: the
 	// file was missing or damaged, or its numbers could not be raised.
 	Owed []string `json:"owed,omitempty"`
 	// Changing are the files a start is about to replace or to raise. One of a file in
 	// Taken is done with, but for [begunFile], where Taken is what the marker is to say.
 	Changing map[string]change `json:"changing,omitempty"`
+	// Untold are the files a start has put another in the place of, until
+	// [Directory.Opened] tells that the host got as far as to open the store: a start may end
+	// before the host has its decisions. The next one tells them again.
+	Untold map[string]untold `json:"untold,omitempty"`
 	// Forgetting are the names whose copies are about to go, see [Directory.Forget].
 	Forgetting []string `json:"forgetting,omitempty"`
 }
@@ -57,9 +63,18 @@ type change struct {
 	Reason string `json:"reason"`
 }
 
+// untold is what a start did to a file and its host may not have heard.
+type untold struct {
+	// Reason is the [Reason] of it, as its text.
+	Reason string `json:"reason"`
+	// Aside is the id in the folder of what was set aside for it, see [asideID].
+	Aside string `json:"aside,omitempty"`
+}
+
 func (m mark) clone() mark {
-	m.Taken, m.Owed, m.Forgetting = slices.Clone(m.Taken), slices.Clone(m.Owed), slices.Clone(m.Forgetting)
-	m.Changing = maps.Clone(m.Changing)
+	m.Taken, m.Files = slices.Clone(m.Taken), slices.Clone(m.Files)
+	m.Owed, m.Forgetting = slices.Clone(m.Owed), slices.Clone(m.Forgetting)
+	m.Changing, m.Untold = maps.Clone(m.Changing), maps.Clone(m.Untold)
 	return m
 }
 
@@ -68,18 +83,37 @@ func (m *mark) had(name string) bool {
 	return slices.Contains(m.Taken, name) || slices.Contains(m.Owed, name)
 }
 
-// take lists name as taken over.
-func (m *mark) take(name string) { m.Taken, m.Owed = with(m.Taken, name), without(m.Owed, name) }
+// take lists the store name as taken over.
+func (m *mark) take(name string) {
+	m.Taken, m.Owed, m.Files = with(m.Taken, name), without(m.Owed, name), without(m.Files, name)
+}
 
-// owe takes name off the list, and keeps that there was a store of it.
+// takeFile lists the plain file name as taken over.
+func (m *mark) takeFile(name string) {
+	m.take(name)
+	m.Files = with(m.Files, name)
+}
+
+// owe takes name off the list, and keeps that there was a file of it.
 func (m *mark) owe(name string) {
 	m.Taken, m.Owed = without(m.Taken, name), with(m.Owed, name)
+	delete(m.Untold, name)
 }
 
 // drop takes name off for good.
 func (m *mark) drop(name string) {
-	m.Taken, m.Owed = without(m.Taken, name), without(m.Owed, name)
+	m.Taken, m.Owed, m.Files = without(m.Taken, name), without(m.Owed, name), without(m.Files, name)
 	delete(m.Changing, name)
+	delete(m.Untold, name)
+}
+
+// told takes off what the host has heard once the store name opened: of that store, and of
+// the plain files, which no call is made for.
+func (m *mark) told(name string) {
+	delete(m.Untold, name)
+	for _, file := range m.Files {
+		delete(m.Untold, file)
+	}
 }
 
 // with and without give a sorted list with the name, or without it.
@@ -99,13 +133,16 @@ func without(names []string, name string) []string {
 func (m mark) equal(o mark) bool {
 	norm := func(m mark) mark {
 		m = m.clone()
-		for _, list := range []*[]string{&m.Taken, &m.Owed, &m.Forgetting} {
+		for _, list := range []*[]string{&m.Taken, &m.Files, &m.Owed, &m.Forgetting} {
 			if len(*list) == 0 {
 				*list = nil
 			}
 		}
 		if len(m.Changing) == 0 {
 			m.Changing = nil
+		}
+		if len(m.Untold) == 0 {
+			m.Untold = nil
 		}
 		return m
 	}
@@ -126,6 +163,7 @@ func readMark(path string) (m mark, there bool, err error) {
 		m = mark{}
 	}
 	slices.Sort(m.Taken)
+	slices.Sort(m.Files)
 	slices.Sort(m.Owed)
 	return m, true, nil
 }
@@ -190,7 +228,7 @@ func (b *beginning) settle(m mark, items []*item) mark {
 		case !it.Store:
 			// A plain file has no numbers, so its name may stand without one.
 			if it.Reason != Refused {
-				m.take(it.Name)
+				m.takeFile(it.Name)
 			}
 		case it.Source != None && it.NumbersErr == nil:
 			m.take(it.Name)
@@ -203,6 +241,7 @@ func (b *beginning) settle(m mark, items []*item) mark {
 		default:
 			m.owe(it.Name)
 		}
+		b.noteUntold(&m, it)
 	}
 	for _, name := range m.Taken {
 		if !named[name] && !b.lies(name) {
@@ -210,6 +249,20 @@ func (b *beginning) settle(m mark, items []*item) mark {
 		}
 	}
 	return m
+}
+
+// noteUntold keeps what this start did to it for the next one.
+func (b *beginning) noteUntold(m *mark, it *item) {
+	switch {
+	case it.again || it.unread:
+	case it.Source == Snapshot || it.Source == FormerSnapshot:
+		if m.Untold == nil {
+			m.Untold = map[string]untold{}
+		}
+		m.Untold[it.Name] = untold{Reason: it.Reason.String(), Aside: b.asideID(it)}
+	default:
+		delete(m.Untold, it.Name)
+	}
 }
 
 // lies reports whether the directory has a file of the name, or is about to.

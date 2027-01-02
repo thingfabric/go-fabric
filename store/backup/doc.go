@@ -61,8 +61,11 @@
 //
 //   - In [Directory.Take]: the snapshot is built in a folder with a name of its own,
 //     its manifest last, and takes the name [Dir] from the one of an earlier backup with
-//     two renames. Before them that one is the snapshot; between them none has the name,
+//     two renames. An older copy that can be neither read nor linked moves over between them,
+//     and the next start moves it where the process ended before. Before them that one is the snapshot; between them none has the name,
 //     and the next start, which finds the new one whole, gives it to it.
+//   - In a Take that fails: the earlier snapshot stays, and [Directory.Remove] leaves of it
+//     what the Take has no good copy of.
 //   - In [Directory.Remove]: the folder loses its name in one rename before its files go.
 //   - In [Directory.Opened] and [Directory.Forget]: the manifest gives the store up
 //     before its file goes. What it still names is there. What Forget has yet to remove is
@@ -79,7 +82,8 @@
 //     carries the name too, written with the numbers in one transaction. The next start goes on with the files that are left: however often a
 //     start ends here, a store's numbers rise by one step.
 //   - After the marker is written: the live stores are the restored ones and win over
-//     the snapshot, which [Directory.Opened] has yet to remove.
+//     the snapshot, which [Directory.Opened] has yet to remove. The marker keeps what was
+//     restored, and each start tells it again until that call.
 //   - During the copy before a migration: the store is not migrated, and the next start
 //     makes the copy again. During the migration: the copy stays as it is, and the next
 //     start puts one of the store as it then is beside it.

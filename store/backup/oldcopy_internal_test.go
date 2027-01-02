@@ -79,7 +79,7 @@ func TestAnOldCopyWhereNoStoreLayIsRaised(t *testing.T) {
 			writeStore(t, filepath.Join(dir, second), older)
 			d, _ := mustBegin(t, dir, three)
 			old := copyOf(t, filepath.Join(dir, second))
-			take(t, d, second)
+			take(t, d, node, second)
 			seen := goOn(t, filepath.Join(dir, second))
 			tear(t, filepath.Join(dir, second))
 			tear(t, filepath.Join(dir, Dir, second))
@@ -148,5 +148,20 @@ func TestAnOldCopyWhereNoStoreLayIsRaised(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// Every start of a process sees what was laid there since the one before: an old file that
+// none of them names is not taken for one the daemon made.
+func TestAnOldFileLaidInBetweenTwoStarts(t *testing.T) {
+	t.Parallel()
+	dir, _ := threeStores(t)
+	late := filepath.Join(dir, "late.db")
+	writeStore(t, late, older)
+	d, _ := beginBeside(t, dir, three)
+	opened(t, d, "late.db")
+	_, got := mustBegin(t, dir, Set{Stores: []Store{{Name: "late.db"}}})
+	if n := readStore(t, late).event; got[0].Reason != AtRest || n != older.event+raised {
+		t.Errorf("%+v with event number %d, want it raised", got[0], n)
 	}
 }

@@ -182,7 +182,7 @@ func (d *Directory) dropClearOpened(ctx context.Context, name string) (dropped [
 	d.safe[name] = now
 	dropped, err = dropClear(ctx, d.dir, now, copies)
 	if s != nil && s.err == nil && slices.Contains(dropped, inSnapshot) {
-		id, dropErr := s.drop(d.refused, func(e manifestEntry) bool { return e.Name == name })
+		id, dropErr := s.drop(d.mayBeLast(), func(e manifestEntry) bool { return e.Name == name })
 		d.renamed(s.id, id)
 		err = errors.Join(err, dropErr)
 	}

@@ -15,12 +15,34 @@ import (
 )
 
 const (
-	// asideID is the file in [asideNew] that names the snapshot whose restore sets the
-	// files aside.
+	// asideID is the file in [asideNew], and then in [SetAside], that names the snapshot
+	// whose restore sets the files aside.
 	asideID = ".snapshot-id"
 	// asidePart begins the name of a folder in [asideNew] that is not complete.
 	asidePart = ".part-"
 )
+
+// asideID is the content of the file [asideID] for what it replaces.
+func (b *beginning) asideID(it *item) string {
+	if b.snap != nil {
+		return b.snap.id
+	}
+	return it.former
+}
+
+// isAside reports whether the file name that lay there before the restore id is kept.
+func (b *beginning) isAside(name, id string) bool {
+	for _, folder := range []string{asideNew, SetAside} {
+		by, err := os.ReadFile(filepath.Join(b.path(folder), asideID)) //nolint:gosec // the package's own folder
+		if err != nil || string(by) != id {
+			continue
+		}
+		if there, err := exists(filepath.Join(b.path(folder), name)); err == nil && there {
+			return true
+		}
+	}
+	return false
+}
 
 // setAside keeps the live file of it, which is at path, in [asideNew]. The file stays at
 // its path: [store.Restore] reads the numbers out of the store it replaces. One that a
@@ -33,10 +55,7 @@ func (b *beginning) setAside(ctx context.Context, it *item, path string) error {
 	if err := b.steps.before("set aside " + it.Name); err != nil {
 		return err
 	}
-	id := it.former
-	if b.snap != nil {
-		id = b.snap.id
-	}
+	id := b.asideID(it)
 	folder := b.path(asideNew)
 	if by, err := os.ReadFile(filepath.Join(folder, asideID)); err != nil || string(by) != id { //nolint:gosec // the package's own folder
 		// Of another restore: what it replaced is kept before this one begins.
@@ -91,7 +110,10 @@ func (b *beginning) keepAside(items []*item) {
 	kept := 0
 	for _, e := range entries {
 		name := e.Name()
-		if name == asideID || strings.HasPrefix(name, asidePart) || sameFile(filepath.Join(folder, name, name), b.path(name)) {
+		if name == asideID { // stays, for [beginning.isAside]
+			continue
+		}
+		if strings.HasPrefix(name, asidePart) || sameFile(filepath.Join(folder, name, name), b.path(name)) {
 			_ = os.RemoveAll(filepath.Join(folder, name))
 			continue
 		}
