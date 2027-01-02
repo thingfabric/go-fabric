@@ -24,6 +24,8 @@ func init() {
 	storeseam.CheckStore = checkStore
 	storeseam.Raise = raiseInPlace
 	storeseam.ResetPending = resetPending
+	storeseam.StartMark = func(ctx context.Context, db *sql.DB) (string, bool, error) { return startMark(ctx, db) }
+	storeseam.MarkStart = markStart
 	storeseam.Look = look
 	storeseam.Schemas = append(storeseam.Schemas, storeseam.Schema{Name: "store", State: schemaState})
 	storeseam.Secrets = append(storeseam.Secrets, storeseam.Secret{State: secretState})

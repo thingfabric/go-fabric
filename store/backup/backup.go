@@ -81,6 +81,11 @@ const (
 	// named it until now. The live store is whole, and its numbers go on as after a
 	// restore, for the daemon may have gone on since the archive was made.
 	AtRest
+	// PutBack: the directory is the daemon's own, and the store is not the one its last
+	// start left, but an older copy somebody put there. It is checked whole, and its
+	// numbers are raised, as after a restore: worth a warning in the log, for what was
+	// written since the copy is gone.
+	PutBack
 	// SnapshotLeft: the directory is the daemon's own, the live file is sound, and the
 	// snapshot is one whose backup did not remove it.
 	SnapshotLeft
@@ -115,7 +120,7 @@ const (
 
 func (r Reason) String() string {
 	return [...]string{
-		"new", "running", "at rest", "snapshot left", "restored", "restored from an older snapshot", "not in the snapshot",
+		"new", "running", "at rest", "put back", "snapshot left", "restored", "restored from an older snapshot", "not in the snapshot",
 		"restored in place", "restored over a damaged file", "restored from a former snapshot",
 		"restored from a former snapshot over a damaged file", "missing", "refused",
 	}[r]
@@ -196,7 +201,8 @@ type Directory struct{ *state }
 // [*store.LockError] while one is open, or while another process starts on the directory or
 // makes its backup. Between those calls nothing keeps a second process off: one alone
 // uses the package on a directory. In a directory of the daemon's own without a
-// snapshot it reads, and writes nothing that an open of the stores would not.
+// snapshot it writes one setting into each store and [Marker], by which the next start
+// knows the store again ([PutBack]), and nothing else that an open of the stores would not.
 func Begin(ctx context.Context, dir string, set Set) (*Directory, []Decision, error) {
 	return begin(ctx, dir, set, nil)
 }
@@ -236,6 +242,8 @@ type beginning struct {
 	was []string
 	// resumed is what a start that was cut short had begun to change.
 	resumed map[string]change
+	// started are the names this start draws for the stores, see started.go.
+	started map[string]string
 	// modeErr is why the snapshot is not its owner's alone.
 	modeErr error
 }
@@ -248,6 +256,8 @@ type item struct {
 	from string
 	// unread: the live file could not be looked at.
 	unread bool
+	// putBack: the live store is not the one the last start left.
+	putBack bool
 	// again: an earlier start did it, see [mark].Untold.
 	again bool
 }
@@ -292,6 +302,7 @@ func begin(ctx context.Context, dir string, set Set, steps steps) (d *Directory,
 		return nil, nil, err
 	}
 	b.ownersAlone(items)
+	b.drawStarts(items)
 	if err := b.announce(items); err != nil {
 		return nil, nil, err
 	}
@@ -299,6 +310,9 @@ func begin(ctx context.Context, dir string, set Set, steps steps) (d *Directory,
 		return nil, nil, err
 	}
 	if err := b.raise(ctx, items); err != nil {
+		return nil, nil, err
+	}
+	if err := b.markStarts(ctx, items); err != nil {
 		return nil, nil, err
 	}
 	if b.lay, err = whatLies(b.dir); err != nil { // without what the start took away
@@ -556,6 +570,9 @@ func (b *beginning) decideOne(ctx context.Context, it *item) error {
 			return err
 		}
 	}
+	if err := b.lookForPutBack(ctx, it); err != nil {
+		return err
+	}
 	beside := formerThere || b.snap != nil
 	state, err := b.liveState(ctx, it, beside || !b.taken(it.Name))
 	if ctx.Err() != nil {
@@ -721,6 +738,8 @@ func (b *beginning) lookAtFormer(it *item) (there bool, err error) {
 // that a snapshot lies there.
 func (b *beginning) whyLive(it *item, beside bool) Reason {
 	switch {
+	case it.putBack:
+		return PutBack
 	case b.snap != nil && !b.marked:
 		return NotInSnapshot
 	case beside:

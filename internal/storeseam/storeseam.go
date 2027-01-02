@@ -71,6 +71,23 @@ var CheckStore func(ctx context.Context, db *sql.DB) (whole, empty bool, err err
 // is left as it is. Package store sets it.
 var Raise func(ctx context.Context, db *sql.DB, decision string) error
 
+// The marks of a store that no start has given one.
+const (
+	// MarkCopy is the mark of a copy store.Snapshot made.
+	MarkCopy = "copy"
+	// MarkRestored is the mark of a store store.Restore put in place, or whose numbers
+	// Raise raised.
+	MarkRestored = "restored"
+)
+
+// StartMark is the mark of the store in db, "" for none; can is false for a database
+// without a place for one. Package store sets it.
+var StartMark func(ctx context.Context, db *sql.DB) (mark string, can bool, err error)
+
+// MarkStart writes the mark of the store in db, which is of no newer release; can is as
+// for StartMark. Package store sets it.
+var MarkStart func(ctx context.Context, db *sql.DB, mark string) (can bool, err error)
+
 // ResetPending reports whether a factory reset of the store was begun and is for the
 // next start to finish. Package store sets it.
 var ResetPending func(ctx context.Context, db *sql.DB) (bool, error)

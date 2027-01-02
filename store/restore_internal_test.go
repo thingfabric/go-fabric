@@ -58,7 +58,7 @@ func content(t *testing.T, path string) string {
 	if err := db.QueryRow(`PRAGMA integrity_check(1)`).Scan(&verdict); err != nil {
 		t.Fatalf("integrity check: %v", err)
 	}
-	rows, err := db.Query(`SELECT key || '=' || value FROM matter_settings WHERE key <> ? ORDER BY key`, SettingRestored.Name())
+	rows, err := db.Query(`SELECT key || '=' || value FROM matter_settings WHERE key NOT IN (?, ?) ORDER BY key`, SettingRestored.Name(), settingStart.Name())
 	if err != nil {
 		t.Fatal(err)
 	}

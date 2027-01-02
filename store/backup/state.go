@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 
 	"thingfabric.dev/go-fabric/internal/storeseam"
@@ -247,8 +248,16 @@ func (s *state) takeOver(ctx context.Context, name string) error {
 	}
 	// A name on the marker without a store behind it would answer for whatever file
 	// comes to lie there.
-	if err := setUp(ctx, live); err != nil {
+	text, err := setUp(ctx, live)
+	if err != nil {
 		return err
+	}
+	if text == storeseam.MarkCopy { // somebody put it there
+		return nil
+	}
+	id := ""
+	if text != storeseam.MarkRestored {
+		id, _, _ = strings.Cut(text, " ")
 	}
 	if err := syncFolder(s.dir); err != nil {
 		return err
@@ -256,21 +265,26 @@ func (s *state) takeOver(ctx context.Context, name string) error {
 	if err := s.steps.before("mark " + name); err != nil {
 		return err
 	}
-	return s.changeMark(func(m *mark) { m.take(name); m.Forgetting = without(m.Forgetting, name) })
+	return s.changeMark(func(m *mark) { m.take(name); m.start(name, id); m.Forgetting = without(m.Forgetting, name) })
 }
 
-// setUp returns [store.ErrNoStore] for a database no role has set a store up in.
-func setUp(ctx context.Context, file string) (err error) {
+// setUp returns the mark of a store ([storeseam.StartMark]), and [store.ErrNoStore] for a
+// database no role has set one up in.
+func setUp(ctx context.Context, file string) (mark string, err error) {
 	db, err := store.OpenSQLite(file)
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer func() { err = errors.Join(err, db.Close()) }()
 	st, err := store.Inspect(ctx, db)
 	if err == nil && !st.Initialized {
 		err = fmt.Errorf("%w: %s", store.ErrNoStore, filepath.Base(file))
 	}
-	return err
+	if err != nil {
+		return "", err
+	}
+	mark, _, err = storeseam.StartMark(ctx, db)
+	return mark, err
 }
 
 // forget takes name off the marker, and then removes its copies. The marker says that

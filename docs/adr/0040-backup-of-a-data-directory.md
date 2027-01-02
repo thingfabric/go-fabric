@@ -109,6 +109,11 @@ that lists a directory and then reads it fails on a file that is gone.
    own locks keep a second daemon off. Where the lock file cannot be made the start goes on.
     Where the marker is gone under the process, an archive was put there: no call changes the
     directory then, as what lies in it is the next start's to decide on.
+15. **A start knows again the store the last one left.** It draws a name, writes it into the store
+   and then into the marker. A listed store without the marker's name is a copy somebody put
+   there: it is checked whole and its numbers rise. The store carries the former name too, so a
+   start cut short between the two writes raises no false alarm. `store.Snapshot` marks each
+   copy as one, `store.Restore` says that the numbers were raised, and an erase keeps the name.
 
 ## Compared with others and with before
 
@@ -172,8 +177,9 @@ that lists a directory and then reads it fails on a file that is gone.
   its room beside the first until it is whole.
 - A host that takes an `*IncompleteError` for a failed backup has none while one store is
   damaged.
-- A listed store that somebody replaces by an older copy while the daemon is stopped cannot be
-  told from the one that lay there, and its numbers go back; `store.Restore` is the way.
+- An older copy put in place by hand is not seen when it is a plain copy of the file made and
+  put back within one run, or when the last start could not write its name.
+- Each start writes one setting into each store, and the marker.
 - Updating to the first release with this package costs each store one step of its numbers:
   event numbers by 2^32, endpoint numbers by 1000 of 65534, ConfigurationVersions by 1000,
   upon which controllers read the configuration again, the counters of Check-In and

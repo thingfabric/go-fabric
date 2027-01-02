@@ -11785,7 +11785,7 @@ module's own: hosts run where the whole directory is archived by a tool that kno
 torn copy of a store, or numbers that go back, would cost the pairings. Pinned by
 `store/backup:TestBeginDecides`, `TestAStartCutAtEachStep`,
 `TestAnArchiveAtRestDoesNotBringNumbersBack`, `TestACopyBeforeAMigration`,
-`TestAStoreMadeWhileRunning`, `TestAnOldCopyWhereNoStoreLayIsRaised`, `TestADamagedStoreIsMissed`, `TestATakeCutAtEachStep`, `TestAFailedTakeKeepsWhatItDidNotCopy`
+`TestAStoreMadeWhileRunning`, `TestAnOldCopyWhereNoStoreLayIsRaised`, `TestACopyPutBackByHandIsRaised`, `TestADamagedStoreIsMissed`, `TestATakeCutAtEachStep`, `TestAFailedTakeKeepsWhatItDidNotCopy`
 and `TestAReplacementIsToldUntilTheStoreOpened` and by
 `fabrictest:TestAnArchiveStarts`. At a pin lift: re-read whether matter.js gains a copy of a
 store a host names, or a step at the start that chooses between two.
