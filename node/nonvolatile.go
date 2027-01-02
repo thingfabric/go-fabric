@@ -23,6 +23,7 @@ import (
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	contentlauncherdef "thingfabric.dev/go-fabric/cluster/spec/contentlauncher"
+	evsedef "thingfabric.dev/go-fabric/cluster/spec/energyevse"
 	fixedlabeldef "thingfabric.dev/go-fabric/cluster/spec/fixedlabel"
 	gcdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
@@ -75,16 +76,17 @@ func nvSlotOf(ep *endpoint.Endpoint, clusterID datatype.ClusterID) nvSlot {
 }
 
 // nvID names one value the persister keeps: an attribute of the server in a
-// slot.
+// slot, or, with kept, its kept state of that kind ([contract.KeptState]).
 type nvID struct {
 	slot      nvSlot
 	attribute datatype.AttributeID
+	kept      contract.KeptStateKind
 }
 
 // bridgedLabelID names the UserLabel list of the bridged endpoint with the
 // stable key at.
 func bridgedLabelID(at string) nvID {
-	return nvID{nvSlot{at, userlabeldef.ClusterID}, userlabeldef.AttrLabelList}
+	return nvID{slot: nvSlot{at, userlabeldef.ClusterID}, attribute: userlabeldef.AttrLabelList}
 }
 
 // label reports a bridged endpoint's UserLabel list, which is stored in
@@ -97,6 +99,9 @@ func (id nvID) label() bool {
 func (id nvID) setting() string {
 	if id.label() {
 		return bridgedUserLabelKeyRoot + id.slot.at
+	}
+	if id.kept != "" {
+		return fmt.Sprintf("%s%s.%04x.%s", nonVolatileKeyRoot, id.slot.at, id.slot.cluster, id.kept)
 	}
 	return fmt.Sprintf("%s%s.%04x.%04x", nonVolatileKeyRoot, id.slot.at, id.slot.cluster, id.attribute)
 }
@@ -123,6 +128,8 @@ type clusterAttribute struct {
 //     node's counters), the ICD counter, ZoneManagement's Zones and
 //     Triggers (the ZonePort, the zone and trigger store), and every
 //     attribute of the clusters in keptElsewhereClusters;
+//   - the kept state of their server ([contract.KeptState]): what the
+//     commands of EnergyEvse allowed, the instants and currents of keptBefore;
 //   - the node's configuration or topology, which a stored value of an
 //     earlier start would contradict: FixedLabel's LabelList, a
 //     PowerSource's Order, PowerSourceConfiguration's Sources,
@@ -155,6 +162,21 @@ var keptElsewhere = map[clusterAttribute]bool{
 	{contentlauncherdef.ClusterID, contentlauncherdef.AttrAcceptHeader}:                true,
 	{contentlauncherdef.ClusterID, contentlauncherdef.AttrSupportedStreamingProtocols}: true,
 	{applauncherdef.ClusterID, applauncherdef.AttrCatalogList}:                         true,
+	{evsedef.ClusterID, evsedef.AttrChargingEnabledUntil}:                              true,
+	{evsedef.ClusterID, evsedef.AttrDischargingEnabledUntil}:                           true,
+	{evsedef.ClusterID, evsedef.AttrMinimumChargeCurrent}:                              true,
+	{evsedef.ClusterID, evsedef.AttrMaximumChargeCurrent}:                              true,
+	{evsedef.ClusterID, evsedef.AttrMaximumDischargeCurrent}:                           true,
+}
+
+// keptBefore are attributes an earlier release stored as values of their own, and never
+// gave back: an erasure still deletes them.
+var keptBefore = map[clusterAttribute]bool{
+	{evsedef.ClusterID, evsedef.AttrChargingEnabledUntil}:    true,
+	{evsedef.ClusterID, evsedef.AttrDischargingEnabledUntil}: true,
+	{evsedef.ClusterID, evsedef.AttrMinimumChargeCurrent}:    true,
+	{evsedef.ClusterID, evsedef.AttrMaximumChargeCurrent}:    true,
+	{evsedef.ClusterID, evsedef.AttrMaximumDischargeCurrent}: true,
 }
 
 // keptElsewhereClusters are the clusters every nonvolatile attribute of
@@ -199,14 +221,20 @@ type attributeHolder interface {
 // and every writable or fabric-scoped attribute (RootSupervisor.ts:166-169
 // at 2fc8945be, persistentKeys), each changed one whoever changed it
 // (Datasource.ts:1662-1667, #computeStoredChanges).
+//
+// Beside the attributes it keeps the states a server keeps beyond itself
+// ([contract.KeptState], kept_state.go).
 type nonVolatile struct {
 	n *Node
 	// mu guards the maps and stopped; it is never held across a store
 	// call or a server's code.
 	mu sync.Mutex
-	// keys are the state of each value the persister wrote or restored; an
-	// entry is never removed, so a hook keeps its pointer.
+	// keys are the state of each value the persister wrote or restored. An entry
+	// goes at the assembly after its endpoint was forgotten (dropForgotten): a hook
+	// of a server let go that still has its pointer stores nothing with it.
 	keys map[nvID]*nvKey
+	// forgotten are the entries whose erasure is stored.
+	forgotten []nvID
 	// servers are the servers met, each restored once: one met again
 	// after it left the topology keeps its state and its subscription.
 	servers map[contract.ClusterServer]*nvServer
@@ -315,8 +343,11 @@ func (v *nonVolatile) keyState(id nvID) *nvKey {
 			v.keys = map[nvID]*nvKey{}
 		}
 		k = &nvKey{setting: id.setting(), form: attributeForm{id.attribute}}
-		if id.label() {
+		switch {
+		case id.label():
 			k.form = labelForm{&v.n.userLabels}
+		case id.kept != "":
+			k.form = keptForm{id.kept}
 		}
 		v.keys[id] = k
 	}
@@ -476,7 +507,7 @@ func (v *nonVolatile) PersistWrite(ctx context.Context, ep *endpoint.Endpoint, s
 // as the root's list is (buildLabels), unless the endpoint has no stable key:
 // the store does not keep its list.
 func (v *nonVolatile) keptID(ep *endpoint.Endpoint, srv contract.ClusterServer, attrID datatype.AttributeID) (nvID, bool) {
-	id := nvID{nvSlotOf(ep, srv.MatterDescribe().ID), attrID}
+	id := nvID{slot: nvSlotOf(ep, srv.MatterDescribe().ID), attribute: attrID}
 	if id.label() && !ep.IsRoot() && !ep.IsAggregator() {
 		_, keyed := keyString(ep.SourceKey)
 		return id, keyed
@@ -536,12 +567,18 @@ func (v *nonVolatile) storeHeld(ctx context.Context, k *nvKey) bool {
 }
 
 // set stores value under k. A store that refuses it is logged and the key owed:
-// the held value is written again at the next change and when the node stops.
+// the held value is written again at the next change, while the node runs
+// ([Node.tryLater]) and when it stops.
 // The caller holds k.store.
 func (v *nonVolatile) set(ctx context.Context, k *nvKey, value string) bool {
 	if err := v.n.persisted.st.SetSetting(ctx, store.Setting(k.setting), value); err != nil {
-		v.n.logger.WarnContext(ctx, "nonvolatile.persist", slog.String("key", k.setting), slog.Any("err", err))
+		level := slog.LevelWarn
+		if k.owed { // said when it was first refused
+			level = slog.LevelDebug
+		}
+		v.n.logger.Log(ctx, level, "nonvolatile.persist", slog.String("key", k.setting), slog.Any("err", err))
 		k.owed = true
+		v.n.tryLater("nonvolatile", v.writeOwed)
 		return false
 	}
 	k.stored, k.known, k.owed = value, true, false
@@ -592,10 +629,12 @@ func (v *nonVolatile) restore(ctx context.Context, ep *endpoint.Endpoint, srv co
 	keys := map[datatype.AttributeID]*nvKey{}
 	for i := range def.Attributes {
 		if attrID := def.Attributes[i].ID; v.keeps(ep, srv, attrID) {
-			keys[attrID] = v.keyState(nvID{slot, attrID})
+			keys[attrID] = v.keyState(nvID{slot: slot, attribute: attrID})
 		}
 	}
-	if len(keys) == 0 {
+	kept := keptStates(ep, srv)
+	v.logUnknownKinds(ctx, slot, srv)
+	if len(keys) == 0 && len(kept) == 0 {
 		return
 	}
 	v.mu.Lock()
@@ -604,7 +643,8 @@ func (v *nonVolatile) restore(ctx context.Context, ep *endpoint.Endpoint, srv co
 		return
 	}
 	var release func()
-	if old, ok := v.slots[slot]; ok {
+	old, replaces := v.slots[slot]
+	if replaces {
 		release = v.servers[old].unsubscribe
 		delete(v.servers, old)
 	}
@@ -617,17 +657,38 @@ func (v *nonVolatile) restore(ctx context.Context, ep *endpoint.Endpoint, srv co
 	if release != nil {
 		release()
 	}
+	restored := v.storedValues(ctx, def, srv, keys)
+	// Subscribed before the values are set, so a companion the restore
+	// moves is stored as well — once every value is set: a value set on
+	// the way, a companion moved before its own stored value is restored,
+	// is never stored over that value.
+	unsubscribe := specserver.Changes(srv, func(_ context.Context, c contract.Change) { v.attributesChanged(ctx, keys, c) })
+	for _, state := range kept {
+		before, ends := unsubscribe, v.keepState(ctx, slot, srv, state)
+		unsubscribe = func() { before(); ends() }
+	}
+	v.mu.Lock()
+	stopped := v.stopped
+	if !stopped {
+		rec.unsubscribe = unsubscribe
+	}
+	v.mu.Unlock()
+	defer v.restored(ctx, keys, stopped)
+	if stopped {
+		unsubscribe()
+		return
+	}
+	v.setRestored(ctx, srv, keys, restored)
+}
+
+// storedValues takes keys over for srv and returns what the store has for them, one
+// it cannot read or decode left out and logged. A change the store still owes is the
+// one of the server before.
+func (v *nonVolatile) storedValues(ctx context.Context, def *spec.Cluster, srv contract.ClusterServer, keys map[datatype.AttributeID]*nvKey) map[datatype.AttributeID]any {
 	restored := map[datatype.AttributeID]any{}
 	for _, attrID := range slices.Sorted(maps.Keys(keys)) {
 		k := keys[attrID]
-		raw, found, err := v.n.persisted.st.GetSetting(ctx, store.Setting(k.setting))
-		k.store.Lock()
-		k.srv = srv
-		k.unsettled++
-		if err == nil {
-			k.stored, k.known = raw, true
-		}
-		k.store.Unlock()
+		raw, found, err := v.takeStored(ctx, k, srv, true)
 		if err != nil {
 			v.n.logger.WarnContext(ctx, "nonvolatile.restore", slog.String("key", k.setting), slog.Any("err", err))
 			continue
@@ -649,23 +710,7 @@ func (v *nonVolatile) restore(ctx context.Context, ep *endpoint.Endpoint, srv co
 		}
 		restored[attrID] = val
 	}
-	// Subscribed before the values are set, so a companion the restore
-	// moves is stored as well — once every value is set: a value set on
-	// the way, a companion moved before its own stored value is restored,
-	// is never stored over that value.
-	unsubscribe := specserver.Changes(srv, func(_ context.Context, c contract.Change) { v.attributesChanged(ctx, keys, c) })
-	v.mu.Lock()
-	stopped := v.stopped
-	if !stopped {
-		rec.unsubscribe = unsubscribe
-	}
-	v.mu.Unlock()
-	defer v.restored(ctx, keys, stopped)
-	if stopped {
-		unsubscribe()
-		return
-	}
-	v.setRestored(ctx, srv, keys, restored)
+	return restored
 }
 
 // setRestored gives restored back to srv. A [specserver.Restorer] takes
@@ -733,7 +778,8 @@ func (v *nonVolatile) restored(ctx context.Context, keys map[datatype.AttributeI
 // from its declaration's Initial, label and lists. matter.js erases the
 // persisted data of an endpoint it deletes
 // (packages/node/src/endpoint/Endpoint.ts:958-966 at 2fc8945be). A write
-// that reaches a released server is not stored. A removed endpoint
+// that reaches a released server is not stored, and the server keeps nothing for a
+// later Add of the same device ([contract.KeptState.Drop]). A removed endpoint
 // ([Aggregator.Remove]) is not forgotten: its servers keep their state,
 // subscription and stored values for the Add that brings it back. The
 // error is the store's; a refused erasure leaves every value stored.
@@ -744,6 +790,7 @@ func (v *nonVolatile) forget(ctx context.Context, endpointKeys []string) error {
 	v.n.userLabels.release(endpointKeys)
 	v.mu.Lock()
 	var unsubscribes []func()
+	var gone []contract.ClusterServer
 	for slot, srv := range v.slots {
 		if !slices.Contains(endpointKeys, slot.at) {
 			continue
@@ -751,20 +798,62 @@ func (v *nonVolatile) forget(ctx context.Context, endpointKeys []string) error {
 		if rec := v.servers[srv]; rec != nil {
 			unsubscribes = append(unsubscribes, rec.unsubscribe)
 		}
+		gone = append(gone, srv)
 		delete(v.servers, srv)
 		delete(v.slots, slot)
 	}
 	known := map[string]*nvKey{}
+	var ids []nvID
 	for id, k := range v.keys {
 		if slices.Contains(endpointKeys, id.slot.at) {
 			known[k.setting] = k
+			ids = append(ids, id)
 		}
 	}
 	v.mu.Unlock()
 	for _, unsubscribe := range unsubscribes {
 		unsubscribe()
 	}
-	return v.erase(ctx, slices.Concat(nonVolatileCandidates(endpointKeys), keyedSettingKeys(endpointKeys)), known)
+	for _, key := range endpointKeys {
+		v.n.br.DropKeptStates(ctx, key)
+	}
+	for _, srv := range gone {
+		dropKeptOf(ctx, srv) // also one the bridge never served
+	}
+	if err := v.erase(ctx, slices.Concat(nonVolatileCandidates(endpointKeys), keyedSettingKeys(endpointKeys)), known); err != nil {
+		return err
+	}
+	v.mu.Lock()
+	v.forgotten = append(v.forgotten, ids...)
+	v.mu.Unlock()
+	return nil
+}
+
+// dropForgotten lets go of the states of forgotten endpoints' keys, except one a
+// server has again or a write still settles. An assembly calls it, the one that
+// gives a key a server, so none is given to a state that has gone.
+func (v *nonVolatile) dropForgotten() {
+	v.mu.Lock()
+	ids := v.forgotten
+	v.forgotten = nil
+	states := make([]*nvKey, len(ids))
+	for i, id := range ids {
+		states[i] = v.keys[id]
+	}
+	v.mu.Unlock()
+	for i, k := range states {
+		if k == nil {
+			continue
+		}
+		k.store.Lock()
+		idle := k.srv == nil && k.unsettled == 0 && !k.owed
+		k.store.Unlock()
+		if idle {
+			v.mu.Lock()
+			delete(v.keys, ids[i])
+			v.mu.Unlock()
+		}
+	}
 }
 
 // erase deletes every key of candidates and of known in one store write
@@ -795,8 +884,9 @@ func (v *nonVolatile) erase(ctx context.Context, candidates []string, known map[
 }
 
 // nonVolatileCandidates are the settings keys the persister keeps a value
-// under at endpointKeys: every attribute it keeps of every cluster this
-// build defines, in every Matter version it serves — the node may have run at
+// under at endpointKeys: every attribute it keeps or kept in an earlier release
+// (keptBefore) and every kind of kept state, of every cluster this build defines, in
+// every Matter version it serves — the node may have run at
 // another one before: the keys an erasure deletes. A prefix delete would take the keys of a stable
 // key that extends a forgotten one by a dot and a hex segment, so the
 // erasure names its keys.
@@ -809,12 +899,17 @@ func nonVolatileCandidates(endpointKeys []string) []string {
 			if def == nil {
 				continue
 			}
+			for _, at := range endpointKeys {
+				for _, kind := range contract.KeptStateKinds() {
+					keys = append(keys, nvID{slot: nvSlot{at, clusterID}, kept: kind}.setting())
+				}
+			}
 			for i := range def.Attributes {
-				if !nonVolatileKept(defs, clusterID, def.Attributes[i].ID) {
+				if !nonVolatileKept(defs, clusterID, def.Attributes[i].ID) && !keptBefore[clusterAttribute{clusterID, def.Attributes[i].ID}] {
 					continue
 				}
 				for _, at := range endpointKeys {
-					keys = append(keys, nvID{nvSlot{at, clusterID}, def.Attributes[i].ID}.setting())
+					keys = append(keys, nvID{slot: nvSlot{at, clusterID}, attribute: def.Attributes[i].ID}.setting())
 				}
 			}
 		}
@@ -826,25 +921,36 @@ func nonVolatileCandidates(endpointKeys []string) []string {
 // stop ends the persister: no change is stored from here on, and every
 // key the store refused a change of is written once more.
 func (v *nonVolatile) stop(ctx context.Context) {
-	ctx = context.WithoutCancel(ctx)
 	v.mu.Lock()
 	v.stopped = true
 	unsubscribes := make([]func(), 0, len(v.servers))
 	for _, rec := range v.servers {
 		unsubscribes = append(unsubscribes, rec.unsubscribe)
 	}
-	keys := slices.Collect(maps.Values(v.keys))
 	v.mu.Unlock()
 	for _, unsubscribe := range unsubscribes {
 		unsubscribe()
 	}
+	v.writeOwed(ctx)
+}
+
+// writeOwed writes every value the store refused once more and reports whether none
+// is owed any longer. ctx's end cuts no write.
+func (v *nonVolatile) writeOwed(ctx context.Context) (done bool) {
+	ctx = context.WithoutCancel(ctx)
+	v.mu.Lock()
+	keys := slices.Collect(maps.Values(v.keys))
+	v.mu.Unlock()
+	done = true
 	for _, k := range keys {
 		k.store.Lock()
 		if k.owed {
 			v.storeHeld(ctx, k)
 		}
+		done = done && !k.owed
 		k.store.Unlock()
 	}
+	return done
 }
 
 // persistNonVolatile makes t store a controller's write of a nonvolatile
@@ -854,6 +960,7 @@ func (v *nonVolatile) stop(ctx context.Context) {
 // this) and those of the bridged endpoints.
 func (n *Node) persistNonVolatile(ctx context.Context, t *endpoint.Topology) {
 	t.Persister = n.nonVolatile
+	n.nonVolatile.dropForgotten()
 	ctx = context.WithoutCancel(ctx)
 	for _, ep := range t.Endpoints {
 		var servers []contract.ClusterServer

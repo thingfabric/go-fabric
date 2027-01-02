@@ -42,6 +42,12 @@ var (
 	// the store, so the fabric and its sessions stay. The node tells what the
 	// flush of the leaving fabric kept silent. A nil fn empties the slot.
 	SetFabricStays any
+	// SetRollbackOwed is func(*core.OperationalCredentials,
+	// func(retry func(ctx context.Context) (done bool))): it sets the function the
+	// server calls when the store refused the rollback of a pending fabric. retry
+	// tries it again, and while the store refuses calls the function again. The node
+	// runs it on its clock. A nil fn empties the slot.
+	SetRollbackOwed any
 	// OwnFabricState is func(*bridge.Bridge): it tells the bridge that the
 	// node drops the state of a removed fabric from every server itself
 	// (contract.FabricScopedState): the bridge's own drop, which serves a

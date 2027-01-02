@@ -57,7 +57,7 @@ func TestControllerSnapshotStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	if err := errors.Join(store.Apply(ctx, db), sqlstore.Apply(ctx, db)); err != nil {
+	if err := errors.Join(store.Apply(ctx, db, nil), sqlstore.Apply(ctx, db, nil)); err != nil {
 		t.Fatal(err)
 	}
 	if ids, err := sqlstore.New(db).NodeIDs(ctx); err != nil || len(ids) != 1 {

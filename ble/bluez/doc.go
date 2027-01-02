@@ -41,6 +41,11 @@
 //     connection reports as [ble.MTUExchange], so controller/ble waits for
 //     a pending exchange as matter.js waits for noble's "mtu" event.
 //
+// Both radios outlive the adapter, bluetoothd and the system bus. A lost bus
+// connection is made again with a growing pause and is, to the radio, the
+// adapter leaving and coming back: the connections end, and the service, the
+// advertisement and a running scan are on the adapter again once it is there.
+//
 // The UUIDs are transport/btp's (ServiceUUID, C1/C2/C3CharacteristicUUID).
 // Every D-Bus failure is an [*Error] naming the D-Bus error
 // (org.bluez.Error.NotReady, org.freedesktop.DBus.Error.AccessDenied …), so

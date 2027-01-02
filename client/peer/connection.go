@@ -100,6 +100,13 @@ type connection struct {
 	done                chan struct{}
 	workers             sync.WaitGroup
 	wake                chan struct{}
+	// awaited is closed by the first caller with a connection timeout that
+	// waits: the process then goes ahead of those nobody has a deadline for
+	// in the queue of its network profile. After a power cut those are the
+	// subscriptions of every node, and a command to a node at the queue's
+	// end would fail though the node is there.
+	awaited     chan struct{}
+	awaitedOnce sync.Once
 
 	// mu guards the connection's state: every field below it.
 	mu             sync.Mutex
@@ -175,6 +182,7 @@ func (p *Peer) initiateConnection(opts ConnectOptions) (*connection, error) {
 		cancel:      cancel,
 		done:        make(chan struct{}),
 		wake:        make(chan struct{}, 1),
+		awaited:     make(chan struct{}),
 		refall:      make(chan struct{}, 1),
 	}
 	p.connecting = c
@@ -200,7 +208,9 @@ func (p *Peer) initiateConnection(opts ConnectOptions) (*connection, error) {
 // the connection timeout, then looks again. A process that ended with a fatal
 // error returns it; a timeout is a [*UnreachableError]; a closed peer
 // [ErrClosed]. When the peer's DNS-SD cache closes, the process ends with an
-// error that is both [ErrClosed] and [discovery.ErrClosed]. With a transport
+// error that is both [ErrClosed] and [discovery.ErrClosed]. A process that waits
+// for its place in the network profile's queue goes ahead of those that no
+// Connect with a connection timeout waits for. With a transport
 // list ([Peer.ResolveTransports]) the newest session over its first transport
 // that has one is returned.
 func (p *Peer) Connect(ctx context.Context, opts ConnectOptions) (*exchange.Session, error) {
@@ -237,6 +247,7 @@ func (p *Peer) waitFor(ctx context.Context, c *connection, opts ConnectOptions) 
 		if timeout <= 0 {
 			return &UnreachableError{TimeOffline: p.TimeOffline()}
 		}
+		c.awaitedOnce.Do(func() { close(c.awaited) })
 		ch := make(chan struct{})
 		t := p.set.clock.AfterFunc(timeout, func() { close(ch) })
 		defer t.Stop()
@@ -264,6 +275,21 @@ func (p *Peer) Kick() {
 	p.mu.Unlock()
 	if c != nil {
 		c.kick(kickConnect)
+	}
+}
+
+// KickAwake has a running connection process send its Sigma1 anew at once, to
+// every address it attempts and that has not answered. It is for a peer that
+// said it listens at this moment, as a sleeping device does with its Check-In:
+// the pauses between two Sigma1 grow to minutes, and the device is asleep again
+// after seconds. Unlike [Peer.Kick] no cooldown but KickThrottleInterval holds it
+// back.
+func (p *Peer) KickAwake() {
+	p.mu.Lock()
+	c := p.connecting
+	p.mu.Unlock()
+	if c != nil {
+		c.kick(kickAwake)
 	}
 }
 
@@ -334,7 +360,7 @@ func (p *Peer) connectNetwork(opts ConnectOptions) (*NetworkProfile, time.Durati
 // fatal error, or the peer.
 func (c *connection) run() {
 	p := c.p
-	slot, err := c.network.Semaphore.Obtain(c.ctx)
+	slot, err := c.network.Semaphore.obtain(c.ctx, c.awaited)
 	if err != nil {
 		return
 	}

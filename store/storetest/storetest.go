@@ -74,6 +74,7 @@ var cases = []testCase{
 	{"fabrics/update-commit", fabricsUpdateCommit},
 	{"fabrics/update-writes-what-it-changes", fabricsUpdateWritesWhatItChanges},
 	{"fabrics/update-twice", fabricsUpdateTwice},
+	{"fabrics/update-resumption", fabricsUpdateResumption},
 	{"fabrics/update-pending-add", fabricsUpdatePendingAdd},
 	{"fabrics/update-refused", fabricsUpdateRefused},
 	{"fabrics/pending-not-found", fabricsPendingNotFound},
@@ -149,8 +150,13 @@ func eraseCase(ctx context.Context, t *testing.T, p store.Port) {
 	must(t, p.SetSetting(ctx, store.Setting("erase.key"), "v"))
 	must(t, p.SetMetadataCounter(ctx, "erase.counter", 7))
 
-	must(t, p.Erase(ctx))
+	must(t, p.Erase(ctx, map[store.SettingKey]string{store.Setting("erase.first"): "new"}))
 	wantNodeTablesErased(ctx, t, p, rec.ResumptionID)
+	first, ok, err := p.GetSetting(ctx, store.Setting("erase.first"))
+	must(t, err)
+	if !ok || first != "new" {
+		t.Errorf("the setting stored with the erase: %q, %v; want %q", first, ok, "new")
+	}
 
 	again := addFabric(ctx, t, p, 3)
 	wantEqual(t, "first fabric index after erase", again, datatype.FabricIndex(1))
@@ -667,6 +673,17 @@ func groupsCase(ctx context.Context, t *testing.T, p store.Port) {
 	if gc, err = p.ListGroupcastGroups(ctx, f); err != nil || len(gc) != 1 || gc[0].GroupID != 7 {
 		t.Fatalf("ListGroupcastGroups after the remove = %+v, %v", gc, err)
 	}
+
+	// RemoveGroup takes the group out of both and leaves the others.
+	must(t, p.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: f, GroupID: 7, Endpoints: []datatype.EndpointNumber{1}}))
+	must(t, p.RemoveGroup(ctx, f, 7))
+	must(t, p.RemoveGroup(ctx, f, 7))
+	if gc, err = p.ListGroupcastGroups(ctx, f); err != nil || len(gc) != 0 {
+		t.Fatalf("ListGroupcastGroups after RemoveGroup = %+v, %v", gc, err)
+	}
+	if table, err = p.ListGroupTable(ctx, f); err != nil || len(table) != 1 || table[0].GroupID != 4 {
+		t.Fatalf("ListGroupTable after RemoveGroup = %+v, %v", table, err)
+	}
 }
 
 func resumptionRec(fabric datatype.FabricIndex, peer datatype.NodeID, id byte) store.ResumptionRecord {
@@ -754,10 +771,6 @@ func serverSubscriptionsCase(ctx context.Context, t *testing.T, p store.Port) {
 	got, err = p.LoadServerSubscriptions(ctx)
 	must(t, err)
 	wantEqual(t, "LoadServerSubscriptions after the deletes", got, [][]byte{[]byte("four")})
-	must(t, p.ClearServerSubscriptions(ctx))
-	if got, err = p.LoadServerSubscriptions(ctx); err != nil || len(got) != 0 {
-		t.Fatalf("LoadServerSubscriptions after Clear = %v, %v", got, err)
-	}
 }
 
 // serverSubscriptionsSaveOrder: the load order is the exact save order,
@@ -1212,9 +1225,7 @@ func fabricCascade(ctx context.Context, t *testing.T, p store.Port) {
 
 	subs, err := p.LoadServerSubscriptions(ctx)
 	must(t, err)
-	if len(subs) != 2 {
-		t.Errorf("server subscriptions after RemoveFabric = %d, want both: the bridge deletes its own", len(subs))
-	}
+	wantEqual(t, "server subscriptions after RemoveFabric", subs, [][]byte{{byte(two)}})
 	if _, _, ok, _ := p.LoadThermostatPresets(ctx, "t"); !ok {
 		t.Error("RemoveFabric removed the thermostat presets")
 	}

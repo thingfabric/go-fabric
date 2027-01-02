@@ -717,7 +717,7 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, rx inbound, dispatch
 		// Deferred, so a command that panics still ends the commits
 		// snapshotInvokedClusters opened.
 		defer b.reportInvokeChanges(invokeCtx, dispatcher, before)
-		resp = im.HandleInvokeRequest(invokeCtx, invokeDispatcher, invokeSubject, req)
+		resp = im.HandleInvokeRequest(b.whileDue(invokeCtx, before), invokeDispatcher, invokeSubject, req)
 	}()
 	b.observeCommissioningInvoke(invokeSubject, req, resp)
 	b.signalInvoke(trace, invokeSubject, rx.hdr.SessionID, req, resp, targets)
@@ -938,7 +938,7 @@ type invokedCluster struct {
 // (CommandInvokeResponse.ts:336-364, :499; Datasource.ts:1672-1673, :1527
 // at 2fc8945be). A subscription manager is required for the comparison to
 // matter; without one this is a no-op.
-func (b *Bridge) snapshotInvokedClusters(ctx context.Context, d im.Dispatcher, req im.InvokeRequest) map[invokedCluster]map[datatype.AttributeID]attributeReading {
+func (b *Bridge) snapshotInvokedClusters(ctx context.Context, d im.Dispatcher, req im.InvokeRequest) *invokeCommits {
 	if b.subscriptionManagerLocked() == nil {
 		return nil
 	}
@@ -954,7 +954,7 @@ func (b *Bridge) snapshotInvokedClusters(ctx context.Context, d im.Dispatcher, r
 	for key := range out {
 		b.wiring.beginInvoke(key)
 	}
-	return out
+	return &invokeCommits{before: out, wiring: &b.wiring, ended: make(map[invokedCluster]bool, len(out))}
 }
 
 // commandEndpoints is the endpoints inv is dispatched to: those it passes the
@@ -1072,8 +1072,8 @@ func (t *invokeCommitTable) end(key invokedCluster) (e invokeEnd) {
 // those changes. Found by the CHIP Python harness (TC-IDM-1.5 subscribes to
 // Breadcrumb and arms the fail-safe). The comparison is by value
 // ([attributeReading]), as matter.js's Datasource deep-compares.
-func (b *Bridge) reportInvokeChanges(ctx context.Context, d im.Dispatcher, before map[invokedCluster]map[datatype.AttributeID]attributeReading) {
-	if len(before) == 0 {
+func (b *Bridge) reportInvokeChanges(ctx context.Context, d im.Dispatcher, commits *invokeCommits) {
+	if commits == nil || len(commits.before) == 0 {
 		return
 	}
 	// A manager detached while the command ran still gets the advance:
@@ -1088,23 +1088,10 @@ func (b *Bridge) reportInvokeChanges(ctx context.Context, d im.Dispatcher, befor
 	// what their servers reported while the command ran is reported without
 	// the comparison: an open commit would hold every later report of its
 	// cluster.
-	ended := make(map[invokedCluster]bool, len(before))
-	defer func() {
-		left := make(map[invokedCluster]invokeEnd)
-		for key := range before {
-			if !ended[key] {
-				ended[key] = true
-				left[key] = b.wiring.endInvoke(key)
-			}
-		}
-		for key, e := range left {
-			b.reportCommandChange(ctx, topo, mgr, key, e)
-		}
-	}()
-	for key, old := range before {
+	defer b.endInvokeCommits(ctx, commits)
+	for key, old := range commits.before {
 		now := readCluster(ctx, d, key)
-		e := b.wiring.endInvoke(key)
-		ended[key] = true
+		e, _ := commits.end(key)
 		selfReported := selfReportedAttributes(topo, key)
 		for attr, v := range now {
 			if attr >= spec.AttrGeneratedCommandList || selfReported[attr] {

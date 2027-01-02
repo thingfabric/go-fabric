@@ -103,7 +103,7 @@ func TestMigrationsMatchApply(t *testing.T) {
 	// Apply on a database the list built changes nothing: a host that
 	// moves from its own tool to Apply keeps its schema.
 	before := fingerprint(t, byList)
-	if err := store.Apply(t.Context(), byList); err != nil {
+	if err := store.Apply(t.Context(), byList, nil); err != nil {
 		t.Fatal(err)
 	}
 	if after := fingerprint(t, byList); after != before {
@@ -295,7 +295,7 @@ func TestApplyUpgradesEveryStep(t *testing.T) {
 	for _, m := range store.Migrations() {
 		db := openEmptyDB(t)
 		applyUp(t, db, m.Version)
-		if err := store.Apply(t.Context(), db); err != nil {
+		if err := store.Apply(t.Context(), db, nil); err != nil {
 			t.Fatalf("Apply on %s: %v", m.Version, err)
 		}
 		if got := fingerprint(t, db); got != want {
@@ -324,7 +324,7 @@ VALUES (1, X'0000000000000001', X'0000000000000002', X'04', 65521, X'01020304050
 VALUES (1, X'0000000000000005', X'`+id+`', X'`+secret+`')`); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Apply(ctx, db); err != nil {
+	if err := store.Apply(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	s := store.New(db)
@@ -387,7 +387,7 @@ VALUES (1, X'0000000000000001', X'0000000000000002', X'04', 65521, X'01020304050
 VALUES (1, 0, X'0000000000000011', X'0000000000000022', ?, 0)`, key); err != nil {
 				t.Fatal(err)
 			}
-			if err := store.Apply(ctx, db); err != nil {
+			if err := store.Apply(ctx, db, nil); err != nil {
 				t.Fatalf("Apply on %s with a clear ICD key: %v", version, err)
 			}
 			var raw []byte
@@ -421,7 +421,7 @@ func TestMigrationV11KeepsKeyMapRows(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := store.Apply(ctx, db); err != nil {
+	if err := store.Apply(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	s := store.New(db)
@@ -476,7 +476,7 @@ VALUES (1, ?, ?, ?, ?)`, []byte{0, 0, 0, 0, 0, 0, 0, byte(peer)}, bytes.Repeat([
 			t.Fatal(err)
 		}
 	}
-	if err := store.Apply(ctx, db); err != nil {
+	if err := store.Apply(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	s := store.New(db)
@@ -528,7 +528,7 @@ func TestMigrationV13KeepsGroupNames(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := store.Apply(ctx, db); err != nil {
+	if err := store.Apply(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	s := store.New(db)

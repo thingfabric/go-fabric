@@ -88,7 +88,7 @@ func TestFabricManagerAddPersistRemove(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := store.Apply(ctx, db); err != nil {
+		if err := store.Apply(ctx, db, nil); err != nil {
 			t.Fatal(err)
 		}
 		return store.New(db), func() {

@@ -19,7 +19,7 @@ gate for these paths.
 | One report per due subscription | the engine tick | at most one at a time per subscription | returns |
 | Session reaper | `Node.Start` | sweep every minute; evicts sessions idle for 5 minutes | `Node.Stop` (and waited for) |
 | PASE and CASE handler reapers | `Node.Start` | sweep every 30 s; evict handlers idle for a minute | `Node.Stop` |
-| Operational-time keeper | `Node.Start` | every minute | `Node.Stop` (and waited for) |
+| Operational-time keeper | `Node.Start` | after a minute, then twice as long each time, up to an hour | `Node.Stop` (and waited for) |
 | DNS-SD broadcast schedule | the first `Publish` of the node's `mdns.Responder` (timers, no goroutine; the two receive loops start with the sockets) | 1 s doubling to 90 s, until a CASE connection or two days | `Node.Stop` (the advertiser's `Close`) |
 | Session-triggered re-announce | a session teardown or a terminated subscription | once, bounded by the advertise timeout | `bridge.Stop` (cancelled and waited for) |
 | BDX transfer | a peer's BDX init on a secure session | one per exchange | `bridge.Stop` (cancelled and waited for, bounded by its context) |
@@ -54,7 +54,7 @@ no host holds counted work in hand and no goroutine of the process is
 working — the
 [Testing in process](testing-in-process.md) guide.
 
-*Source: `transport/udp/listener.go` (`Listener.Serve`), `bridge/bridge_lifecycle.go` (`Bridge.Start`, `startAckPump`), `bridge/ackpump.go` (`ackPumpInterval`, `runAckPump`), `im/subscription/manager.go` (`DefaultTickInterval`, `Manager.Start`), `im/subscription/engine.go` (`Manager.tick`), `secure/operational/manager.go` (`SessionIdleTimeout`, `Manager.StartReaper`), `node/security.go` (`security.start`), `bridge/pase_provider.go` and `bridge/case_provider.go` (`StartReaper`), `node/node.go` (`operationalTimeInterval`, `ErrStopped`), `node/node.go` (`Node.observedFabricRemoved`), `node/reannounce.go`, `mdns/announce.go`, `bridge/reannounce.go` (`triggerSessionReannounce`), `bridge/bdx_responder.go` (`goResponder`), `binding/manager.go` (`Manager.startWorker`), `node/client.go` (`newClientStack`), `node/node.go` (the `Node` struct), `clock/clock.go`, `node/config.go` (`Config.Clock`), `endpoint/assembler.go` (`Config.Clock`), `node/root.go` (`buildAggregatorClusters`), `device/device.go` (`deviceClock`), `fabrictest/site.go` (`Run`).*
+*Source: `transport/udp/listener.go` (`Listener.Serve`), `bridge/bridge_lifecycle.go` (`Bridge.Start`, `startAckPump`), `bridge/ackpump.go` (`ackPumpInterval`, `runAckPump`), `im/subscription/manager.go` (`DefaultTickInterval`, `Manager.Start`), `im/subscription/engine.go` (`Manager.tick`), `secure/operational/manager.go` (`SessionIdleTimeout`, `Manager.StartReaper`), `node/security.go` (`security.start`), `bridge/pase_provider.go` and `bridge/case_provider.go` (`StartReaper`), `node/node.go` (`operationalTimes`, `ErrStopped`), `node/node.go` (`Node.observedFabricRemoved`), `node/reannounce.go`, `mdns/announce.go`, `bridge/reannounce.go` (`triggerSessionReannounce`), `bridge/bdx_responder.go` (`goResponder`), `binding/manager.go` (`Manager.startWorker`), `node/client.go` (`newClientStack`), `node/node.go` (the `Node` struct), `clock/clock.go`, `node/config.go` (`Config.Clock`), `endpoint/assembler.go` (`Config.Clock`), `node/root.go` (`buildAggregatorClusters`), `device/device.go` (`deviceClock`), `fabrictest/site.go` (`Run`).*
 
 ## Dispatch and ordering
 
@@ -72,6 +72,12 @@ The client stack — a controller's socket and a node's opt-in
 overtake the message that finished an earlier one: the BlockAckEof that
 completes an OTA download is handled before the ApplyUpdateRequest sent
 after it.
+
+The order ends where a handler does not come back. A command or a write that
+has run for 5 seconds loses its turn: the session's next message, or the next
+group message, is handled beside it, the reports of what its cluster changes
+go out again, and it no longer counts against the datagrams the node handles
+at once. A part of a chunked write that another part follows keeps its turn.
 
 **Unsecured messages of one initiator are handled in arrival order too.**
 The PASE and CASE handshakes run on session id 0; the listener keys them by
@@ -119,19 +125,32 @@ declaration's host ports: it runs inline and before a controller's response
 leaves, on the goroutine of the event — a change callback on the one that is
 telling the server's changes already, when there is one; the `…Async` variant (`OnChangedAsync`)
 queues it on the device's own goroutine instead, in order, drained when
-the node removes the device or stops. A veto, a handler and a port answer
+the node removes the device or stops, for as long as the caller's context lasts. A veto, a handler and a port answer
 the request, so they have no queued form: one that may block hands its
 work to the host's own goroutine and answers.
 
 **Cluster servers** (`MatterRead`, `MatterWrite`, `MatterInvoke`). No
 dispatcher lock is held while a server is called. A call runs on its
 session's turn, so a slow `MatterInvoke` delays that session's next
-message, and other sessions go on. While it runs, the ACK pump sends a
+message, for 5 seconds at most, and other sessions go on. Past that the
+call is overdue: the node logs `matter.endpoint.call.overdue` at Warn with the
+`endpoint`, the `cluster` and the `command` or `attribute`, and lets it run on,
+since what it does at the host cannot be taken back. When it returns,
+its answer is sent, its change is reported, and
+`matter.endpoint.call.returned` says how long it took. With 8 overdue calls of
+one server a further command or write of that server is answered BUSY and does
+not reach it. While a call runs, the ACK pump sends a
 standalone acknowledgement for the request once the standalone-ACK delay
 (200 ms) has passed, so the controller does not retransmit. Reads also run on the
 subscription engine's report goroutines, at the same time as commands on
 other sessions. A server must therefore be safe for concurrent use. The
-`ctx` passed to the server ends when the bridge stops.
+`ctx` passed to the server ends when the bridge stops, and the one of a
+controller's command or write about 5 minutes after it began, at most 5 seconds
+earlier, whether the server has returned or not. Pass it
+on to what may block, so that a host port that hears nothing gives up; work
+that may take longer than that runs under a context of its own, or under
+`context.WithoutCancel(ctx)`. A read has no bound of its own: answer it from
+what the server holds.
 
 **OnOff's `Sink`** runs with no lock held that `Server.Set` or a read
 takes. It may confirm through `Set`, from its own goroutine or another.
@@ -146,6 +165,11 @@ ClosureControl, that waits for a running one gives up
 when its request ends, and the `MatterClose` of the lights' servers and of
 DoorLock waits for a port until its own `ctx` ends. A port that never returns holds up its server, not
 `Node.Stop` or a reassembly.
+When a device is removed while a port of it does not return, the new device set
+is served at once and the change of the set waits at most 5 s for the server to
+close; the log line `matter.bridge.server_lifecycle_failed` names it. Another
+change of the set that waits meanwhile ends with its own `ctx`, and what it
+changed is served by the next one.
 
 **The other host ports** — DeviceEnergyManagement's `DemManager` hooks,
 the media servers' ports, Messages' `MessagePresenter`, SoilMeasurement's
@@ -193,10 +217,17 @@ that, one goroutine tells at a time:
 
 - A `Set` while another goroutine is telling leaves its change to that one. It
   may return before the callbacks ran for it.
+- A callback that takes longer than a second is told the later changes when it
+  returns, in their order; the other callbacks and the wire do not wait for it, and
+  a warning says so (`matter.callbacks.late`). Past 1024 changes that wait, the
+  newest two become one, from the value the first replaced to the one the second
+  stored. An `OnAttributeChanged` or `OnEvent` observer of the node has half a
+  second; past 1024 the oldest is dropped (`matter.callbacks.dropped`).
 - A controller's write or command waits for its own changes to be told before it
   is answered, for at most 2 seconds in all (the processing time a peer grants a
   request, `DefaultExpectedProcessingTime`). A callback that blocks therefore
-  delays the requests to that server, whoever made the change it was told. For
+  delays the requests to that server, whoever made the change it was told, until it
+  is late. For
   the first 250 milliseconds the request keeps its session's turn (the time a
   message waits for a group message, `maxBarrierWait`); then the session's next
   message is handled beside the rest of the request. A group message, and a part
@@ -271,7 +302,7 @@ network belongs in a goroutine of its own: its query leaves only after the
 callback returned. A `log/slog` handler is no callback: it may run with
 the lock held and must not call the cache.
 
-*Source: `endpoint/dispatcher.go` (`TopologyDispatcher.Read`, `Write`, `Invoke`), `endpoint/settle_changes.go` (`settleGrace`, `settleBound`), `internal/sessionturn/sessionturn.go` (`Leave`, `Keep`), `bridge/receive.go`, `bridge/ackpump.go` (`owedInboundAck`, `refreshAckCounter`), `transport/mrp/ack.go` (`DefaultStandaloneAckDelay`), `im/subscription/engine.go` (`Manager.tick`), `cluster/onoff/server.go` (`Sink`, `Server.Set`), `internal/opqueue/opqueue.go` (`Queue`, the order of an endpoint's queues), `node/observers.go` (`Observers`), `cluster/core/operational_credentials.go` (`OnFabricRemoved`), `cluster/core/general_commissioning.go` (`OnCommissioningComplete`), `bridge/commissioning_window.go` (`OnTransition`), `node/surface_stability.go` (`deliverSurfaceChanges`), `device/lifecycle.go` (`OnChanged`, `OnChangedAsync`), `device/queue.go`, `client/interaction/handler.go` (`Subscriptions.handleReport`), `client/interaction/subscribe.go` (`SubscribeRequest.Updated`), `examples/reference-controller/cli/interact.go` (`cmdSubscribe`), `client/discovery/names.go` (`Names`, `receive`, `Close`), `client/discovery/turn.go` (`turn`), `internal/outbox/outbox.go` (`Queue`).*
+*Source: `endpoint/dispatcher.go` (`TopologyDispatcher.Read`, `Write`, `Invoke`), `endpoint/settle_changes.go` (`settleGrace`, `settleBound`), `endpoint/overdue_call.go` (`callTurn`, `callLimit`, `maxOverdueCalls`), `internal/sessionturn/sessionturn.go` (`Leave`, `Keep`, `Overdue`), `bridge/receive.go`, `bridge/ackpump.go` (`owedInboundAck`, `refreshAckCounter`), `transport/mrp/ack.go` (`DefaultStandaloneAckDelay`), `im/subscription/engine.go` (`Manager.tick`), `cluster/onoff/server.go` (`Sink`, `Server.Set`), `internal/opqueue/opqueue.go` (`Queue`, the order of an endpoint's queues), `node/observers.go` (`Observers`), `cluster/core/operational_credentials.go` (`OnFabricRemoved`), `cluster/core/general_commissioning.go` (`OnCommissioningComplete`), `bridge/commissioning_window.go` (`OnTransition`), `node/surface_stability.go` (`deliverSurfaceChanges`), `device/lifecycle.go` (`OnChanged`, `OnChangedAsync`), `device/queue.go`, `client/interaction/handler.go` (`Subscriptions.handleReport`), `client/interaction/subscribe.go` (`SubscribeRequest.Updated`), `examples/reference-controller/cli/interact.go` (`cmdSubscribe`), `client/discovery/names.go` (`Names`, `receive`, `Close`), `client/discovery/turn.go` (`turn`), `internal/outbox/outbox.go` (`Queue`).*
 
 ## Changing the topology
 
@@ -279,32 +310,46 @@ the lock held and must not call the cache.
 takes a fresh snapshot of the set and swaps the new topology in
 atomically, so an in-flight request always sees one consistent topology.
 
-Two reassemblies that run at the same time are not ordered: the last one to
-finish wins, even when it took its snapshot first. Call `Add`, `Remove`
-and `Forget` from one goroutine, or serialise them yourself.
+Reassemblies run one after the other, and each takes its snapshot after the
+one before it was installed. `Add`, `Remove`, `Replace`, `Forget` and `Batch`
+may therefore be called from several goroutines at once: the topology served
+last has every change. The order in which waiting calls run is not defined, so
+calls about the same key whose order matters belong in one goroutine or one
+`Batch`.
+
+A device that is not part of the change goes on as before. A value it changes
+and a button it presses while the node reassembles are reported, once.
 
 The `Snapshotter` of a host with its own topology is called at `Start` and
 on every `Reassemble`, and its result is never cached.
 
-*Source: `node/aggregator.go` (`Aggregator.Add`, `Remove`), `node/reserve.go` (`Aggregator.Forget`), `bridge/bridge.go` (`Snapshotter`), `bridge/bridge_lifecycle.go` (`Bridge.Reassemble`).*
+*Source: `node/aggregator.go` (`Aggregator.Add`, `Remove`, `reassembling`), `node/reserve.go` (`Aggregator.Forget`), `bridge/bridge.go` (`Snapshotter`), `bridge/bridge_lifecycle.go` (`Bridge.Reassemble`), `bridge/subscribe_wiring.go` (`tellMissedChanges`, `toldListener`), `bridge/switch_hooks.go`.*
 
 ## Contexts and shutdown
 
 | Call | Context use |
 | --- | --- |
 | `node.New(ctx, cfg)` | bounds the store open and migration, the group load and the store reads. The node's lifetime is its own: a `ctx` that ends after `New` returned ends nothing, `Stop` does |
-| `Node.Start(ctx)` | used for the start-up work (assembly, loading the stored fabrics). A cancelled `ctx` fails `Start`, and a failed `Start` leaves the node startable. A step after the bridge's start that fails closed (the stored fabrics, a fabric's CASE identity, the ICD's active mode, the group send socket with a Groups server assembled) does not fail it: the node runs, counts as started, and `Start` returns `node.ErrStartIncomplete` joined with each step's error |
+| `Node.Start(ctx)` | used for the start-up work (assembly, loading the stored fabrics). A cancelled `ctx` fails `Start`, and a failed `Start` leaves the node startable. A step after the bridge's start that fails closed (the stored fabrics, a fabric's CASE identity, the ICD's active mode, the group send socket with a Groups server assembled) does not fail it: the node runs, counts as started, and `Start` returns `node.ErrStartIncomplete` joined with each step's error. What the store only failed to return of the fabrics is read again while the node runs (after 1 s, then doubling to 5 min) and served then, without a restart |
 | `Node.Run(ctx)` | starts, waits for `ctx` to end, then stops with a fresh 5-second budget |
-| `Node.Stop(ctx)` | bounds the bridge's wait for its read loop and for the answers to the subscriptions' final reports. It stops the engine and reapers, reports what each subscription owes, closes the sessions with a CloseSession each, withdraws the mDNS records and closes the advertiser. A wait cut short returns `node.ErrStopIncomplete` (the bridge's `ErrStopIncomplete`, joined with a server's `MatterClose` error): the node is stopped, the store file it opened for a `StorePath` stays open, and the next `Stop` closes it |
+| `Node.Stop(ctx)` | bounds the bridge's wait for its read loop and for the answers to the subscriptions' final reports. It stops the engine and reapers, reports what each subscription owes, closes the sessions with a CloseSession each, withdraws the mDNS records and closes the advertiser. A wait cut short returns `node.ErrStopIncomplete` (the bridge's `ErrStopIncomplete`, joined with a server's `MatterClose` error): the node is stopped, the store file it opened for a `StorePath` stays open, and the next `Stop` closes it. So does one whose context ended while the host's own code still ran (below) |
 
 `Stop` waits for the read loop and the datagram handlers it dispatched,
 the TCP loop with its connection readers and their handler calls, the
 handler calls of messages delivered over BLE, the ACK pump, the session re-announce, the BDX responders, the reapers and the
-operational-time keeper. The waits for handlers and responders are bounded
-by `ctx`: their context is cancelled first, and one that does not return
-— host code that ignores its context — is waited for only until `ctx`
-ends, so a server call can still return after `Stop` has. Close the
-database only after your own servers have returned, or make them tolerate
+node's own background work. It also waits for the host's code that runs outside a
+request: the queued `…Async` callbacks of the devices and the node, an OTA
+applier, a time source, a `ReverseCommissioner`, and the participants of the
+rollback of an armed fail-safe.
+
+Every one of these waits is bounded by `ctx`, and the controllers' sessions are closed
+before the waits for the host's code. Work in progress has its context cancelled first; a
+queued callback keeps its context until `ctx` ends, so that it can finish, and
+loses it then. What does not return is left running: `Stop` returns
+`node.ErrStopIncomplete`, the node is down, a value the store had refused is written once
+more, and the next `Stop` waits again. A `ctx` that has ended already
+still leaves half a second for what the stop itself ends. Close the
+database only after your own code has returned, or make it tolerate
 a closed handle.
 
 A deadline the stack sets for its own work — a store write, an mDNS

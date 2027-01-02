@@ -13,8 +13,9 @@ import (
 )
 
 // HealthSample is one verdict of the node's health probe
-// ([bridge.HealthSample]): Healthy while the operational UDP listener is
-// bound, with a stable English Note.
+// ([bridge.HealthSample]): Healthy while the operational UDP socket is
+// bound and receives and the DNS-SD advertiser answers, with an English Note
+// that names what is wrong.
 type HealthSample = bridge.HealthSample
 
 // DefaultProbeInterval is the probe cadence a zero [Health].Interval
@@ -22,8 +23,8 @@ type HealthSample = bridge.HealthSample
 const DefaultProbeInterval = bridge.DefaultProbeInterval
 
 // Health configures the node's health probe (bridge.StartHealthProbe):
-// from [Node.Start] to [Node.Stop] the node checks its operational
-// listener on [Config].Clock and hands each verdict to the callbacks
+// from [Node.Start] to [Node.Stop] the node checks on [Config].Clock
+// whether controllers can reach it ([bridge.Bridge.NetworkErr]) and hands each verdict to the callbacks
 // [Node.OnHealthSample] registered; [Node.Health] returns the last one.
 // A non-nil [Config].Health runs the probe, an optional sub-system (ADR
 // 0025 principle 2).
@@ -113,7 +114,7 @@ func (n *Node) OnHealthSample(fn func(ctx context.Context, s HealthSample)) (uns
 
 // OnHealthSampleAsync is [Node.OnHealthSample] with fn queued on the
 // node's callback goroutine, one call after the other, while the node
-// runs; Stop returns once every queued call ran. fn takes the probe's
+// runs; Stop waits for every queued call until its context ends. fn takes the probe's
 // context, entered (internal/hostcall.Enter).
 func (n *Node) OnHealthSampleAsync(fn func(ctx context.Context, s HealthSample)) (unsubscribe func()) {
 	if fn == nil {
@@ -121,7 +122,7 @@ func (n *Node) OnHealthSampleAsync(fn func(ctx context.Context, s HealthSample))
 	}
 	return n.healthListeners.Add(func(e healthEvent) {
 		ctx := hostcall.Enter(e.ctx)
-		n.queued("health_sample", func() { fn(ctx, e.s) })
+		n.queued(ctx, "health_sample", func(ctx context.Context) { fn(ctx, e.s) })
 	})
 }
 

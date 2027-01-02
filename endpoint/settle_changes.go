@@ -48,7 +48,7 @@ type settling struct {
 // The caller holds no lock, but its session's turn: the listener may wait for a
 // message of that session. So the request gives the turn up after [settleGrace]
 // and waits no longer than [settleBound] in all; one that must keep its turn
-// ([sessionturn.Keep]) ends its wait with the grace. A wait that ended leaves the
+// ([sessionturn.Keep], [sessionturn.KeepWhileDue]) ends its wait with the grace. A wait that ended leaves the
 // change to the goroutine that tells it: the response, and the advance of the
 // cluster's DataVersion for the command, may then come before it. The commit in the
 // bridge has ended by then and cannot count the change, so the version advances once

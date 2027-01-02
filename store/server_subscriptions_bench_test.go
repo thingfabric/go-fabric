@@ -48,7 +48,7 @@ func openBenchStore(b *testing.B) *store.Store {
 		b.Fatal(err)
 	}
 	b.Cleanup(func() { _ = db.Close() })
-	if err := store.Apply(context.Background(), db); err != nil {
+	if err := store.Apply(context.Background(), db, nil); err != nil {
 		b.Fatal(err)
 	}
 	return store.New(db)

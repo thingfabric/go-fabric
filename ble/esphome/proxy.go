@@ -26,10 +26,10 @@ const DefaultPort = "6053"
 // The reconnect backoff. The first attempt waits long enough for a proxy that
 // restarts to be on the network again; the longest wait is what a proxy that
 // was away for hours takes to be found, and short enough to come within one
-// commissioning attempt.
+// commissioning attempt; a scan that starts cuts the wait short.
 const (
 	initialBackoff = 2 * time.Second
-	maxBackoff     = 32 * time.Second
+	maxBackoff     = time.Minute
 )
 
 // Proxy names one ESPHome Bluetooth proxy.
@@ -100,6 +100,9 @@ type proxy struct {
 	// (doc.go, "One subscriber per proxy").
 	takenOnce, busy bool
 	wake            chan struct{}
+	// failure is the last dial's error as logged, empty once a dial
+	// succeeded: NewCentral's first dial sets it, then only the run loop.
+	failure string
 }
 
 func newProxy(c *Central, cfg Proxy, more ...string) (*proxy, error) {
@@ -280,7 +283,7 @@ func (p *proxy) run(first *apiConn) {
 				if p.ctx.Err() != nil {
 					return
 				}
-				p.c.log.Warn("ble.esphome.proxy_unreachable", slog.String("proxy", p.name), slog.Any("err", err), slog.Duration("retry", backoff))
+				p.unreachable(err, slog.Duration("retry", backoff))
 				if !p.sleep(backoff) {
 					return
 				}
@@ -288,6 +291,7 @@ func (p *proxy) run(first *apiConn) {
 				continue
 			}
 		}
+		p.failure = ""
 		since := p.c.clk.Now()
 		cause := p.attach(a)
 		p.detach(a, cause)
@@ -300,6 +304,43 @@ func (p *proxy) run(first *apiConn) {
 		}
 		backoff = min(2*backoff, maxBackoff)
 	}
+}
+
+// unreachable logs a failed dial: at Warn when it is the first since the
+// proxy last answered or the error is another one, at Debug when it repeats.
+// A proxy that is unplugged for a week is one line, not one per attempt.
+func (p *proxy) unreachable(err error, more ...any) {
+	level := slog.LevelWarn
+	if s := withoutSource(err); s == p.failure {
+		level = slog.LevelDebug
+	} else {
+		p.failure = s
+	}
+	p.c.log.Log(p.c.ctx, level, "ble.esphome.proxy_unreachable", append([]any{slog.String("proxy", p.name), slog.Any("err", err)}, more...)...)
+}
+
+// withoutSource is err's text without the local addresses of the connections
+// it names: their port is another one at every attempt.
+func withoutSource(err error) string {
+	s := err.Error()
+	var walk func(error)
+	walk = func(err error) {
+		if op, ok := err.(*net.OpError); ok && op.Source != nil { //nolint:errorlint // each level of the tree is looked at
+			s = strings.ReplaceAll(s, op.Source.String()+"->", "")
+		}
+		switch u := err.(type) { //nolint:errorlint // as above
+		case interface{ Unwrap() error }:
+			if next := u.Unwrap(); next != nil {
+				walk(next)
+			}
+		case interface{ Unwrap() []error }:
+			for _, next := range u.Unwrap() {
+				walk(next)
+			}
+		}
+	}
+	walk(err)
+	return s
 }
 
 // waitUsable waits while the proxy is busy; false when the central closed.

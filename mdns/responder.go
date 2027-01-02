@@ -201,6 +201,7 @@ type link struct {
 	// (onLink).
 	nets       []*net.IPNet
 	has4, has6 bool
+	loopback   bool
 	// listed says the interface is in the current listing (up and
 	// multicast-capable): matter.js's InterfaceResponder.isListed. A
 	// goodbye still goes to one that is not; announcements and the

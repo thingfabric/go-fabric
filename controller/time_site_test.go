@@ -207,10 +207,21 @@ func TestTimeServiceTakesALateCluster(t *testing.T) {
 	run(func(ctx context.Context) error {
 		return n.SetDefaultSubscription(ctx, &client.SubscribeOptions{Attributes: []client.AttributePath{client.AttributeAt(0, basicinfo.ClusterID, basicinfo.AttrNodeLabel)}})
 	})
+	if err := site.Eventually(ctx, "the node is connected", func() bool { return n.ConnectionState() == client.Connected }); err != nil {
+		t.Fatal(err)
+	}
 	has.Store(true)
+	// The node may be back before the restart returns, so its leaving is heard,
+	// not looked for afterwards.
+	var left atomic.Bool
+	defer n.OnConnectionStateChanged(func(_ context.Context, s client.ConnectionState) {
+		if s != client.Connected {
+			left.Store(true)
+		}
+	})()
 	run(dev.Restart)
-	connected := func() bool { return n.ConnectionState() == client.Connected }
-	if err := site.Eventually(ctx, "the node left", func() bool { return !connected() }); err != nil {
+	connected := func() bool { return left.Load() && n.ConnectionState() == client.Connected }
+	if err := site.Eventually(ctx, "the node left", left.Load); err != nil {
 		t.Fatal(err)
 	}
 	if err := site.Eventually(ctx, "the node is back", connected); err != nil {

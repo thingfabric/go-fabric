@@ -19,9 +19,9 @@ import (
 // (commodity-tariff-server.cpp:928), EnergyEVSE's targets and session
 // times (src/system/SystemClock.cpp:284-306) — so after SetUTCTime a
 // controller reads one time from the node (issue 445). Each reads the time
-// when a command or its own timer asks for it; none re-evaluates on a
-// change of the time, so MatterTimeChanged does nothing, and none refuses
-// to start without one; each does what its chip line does when
+// when a command or its own timer asks for it, and none refuses to start
+// without one. On a change of the time only the [EvseServer] checks its
+// instants again ([EvseServer.MatterTimeChanged]); each does what its chip line does when
 // GetClock_MatterEpochS fails while the node's time is null.
 type nodeTime struct {
 	t atomic.Pointer[clock.MatterTime]
@@ -35,7 +35,7 @@ func (n *nodeTime) AttachMatterTime(matterTime clock.MatterTime) {
 	}
 }
 
-// MatterTimeChanged does nothing: the server reads the time when it needs
+// MatterTimeChanged does nothing but in the [EvseServer], which has its own: the server reads the time when it needs
 // it (connectedhomeip's servers ask GetClock_MatterEpochS per command and
 // per timer, DeviceEnergyManagementCluster.cpp:461, :710 at 043d5633).
 func (n *nodeTime) MatterTimeChanged() {}

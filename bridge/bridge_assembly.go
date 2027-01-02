@@ -143,7 +143,7 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 	// torn down exactly once (the loser's hooks are removed by the
 	// winner's swap), so no stale hook keeps firing through its old
 	// cluster instance and no physical press emits duplicate events.
-	var switchUnsubs []func()
+	hooks := b.wiring.newSwitchHooks()
 	for _, ep := range topology.Endpoints {
 		if ep == nil {
 			continue
@@ -176,7 +176,7 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 			if !ep.IsRoot() {
 				if emitter, ok := srv.(contract.SwitchEventEmitter); ok {
 					if subscriber, ok := ep.Measurement.(matterSwitchSubscribable); ok {
-						switchUnsubs = append(switchUnsubs, subscriber.WireMatterSwitchHandler(emitter))
+						hooks.unsubs = append(hooks.unsubs, subscriber.WireMatterSwitchHandler(hooks.gestures(emitter)))
 					}
 				}
 				// A source that reports positions instead of gestures gets
@@ -184,12 +184,17 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 				// same teardown on the next reassemble.
 				if sink, ok := srv.(contract.SwitchPositionSink); ok {
 					if reporter, ok := ep.Measurement.(matterSwitchPositionReporter); ok {
-						switchUnsubs = append(switchUnsubs, reporter.WireMatterSwitchPositions(sink))
+						hooks.unsubs = append(hooks.unsubs, reporter.WireMatterSwitchPositions(hooks.positions(sink)))
 					}
 				}
 			}
 		}
 	}
+
+	// Before the swap: no command reaches a server that does not know what it must of
+	// the one it replaces ([contract.KeptState.Precede]).
+	replaced, _ := b.served.current()
+	b.precedeKeptStates(ctx, reconciled(replaced), reconciled(topology))
 
 	b.mu.Lock()
 	if b.runEndedLocked(run) {
@@ -198,14 +203,13 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 		// SetEndpoint above re-armed a server a quiesce had stopped; the
 		// reconcile quiesces it again unless a later run serves it.
 		b.mu.Unlock()
-		runUnsubscribers(switchUnsubs)
+		runUnsubscribers(hooks.unsubs)
 		b.logLifecycle(b.reconcileQuiescers(ctx, topology))
 		return ErrNotStarted
 	}
 	prevTopology := b.topology
 	b.topology = topology
-	b.servedTopology = topology
-	b.servedGen++
+	b.served.install(topology)
 	// The sources once more, under the lock of the swap: an Attach… that
 	// ran since they were read above applied to the dispatcher this one
 	// replaces.
@@ -215,7 +219,7 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 	// this swap reaches the dispatcher through [Bridge.propagateTracer].
 	dispatcher.SetTracer(b.trace().Tracer())
 	b.dispatcher = dispatcher
-	staleSwitchUnsubs := b.wiring.swapSwitchUnsubscribers(switchUnsubs)
+	staleSwitchUnsubs := b.wiring.serveSwitchHooks(hooks)
 	hook := b.onReassembled
 	b.mu.Unlock()
 	// The topology is served: its assembly's commit runs now, before the
@@ -227,6 +231,7 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 	// The value listeners follow the swap, outside the lock: the host's
 	// notifiers are called to unregister and to register, and their
 	// callbacks re-enter the bridge.
+	//nolint:contextcheck // a change found while nobody listened has no request: it is told under the run's values, not the caller's
 	generation := b.rewireMeasurementListeners()
 	// A Stop that set in after the swap detaches what it finds; one that
 	// set in before this wiring was installed missed it, so the wiring
@@ -247,13 +252,10 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 	// Drain the swapped-out press-DP hooks now that the new topology
 	// is live. Doing this after the swap (instead of before wiring)
 	// keeps concurrent reassembles safe: whichever swap runs last
-	// drains its predecessor's list, so superseded hooks never leak
-	// and never double-fire.
-	for _, unsub := range staleSwitchUnsubs {
-		if unsub != nil {
-			unsub()
-		}
-	}
+	// drains its predecessor's list, so superseded hooks never leak.
+	// From the swap on they tell nothing ([switchHooks]), so a press
+	// that reaches both is told once.
+	runUnsubscribers(staleSwitchUnsubs)
 
 	// A server the new topology no longer carries stops whatever it runs
 	// on its own (a transition), as matter.js closes a removed endpoint's
@@ -520,7 +522,8 @@ func (b *Bridge) AttachRootClusters(servers []contract.ClusterServer) error {
 	b.rootClusters = cp
 	setPartsListProvider(cp, b.rootPartsList)
 	var replaced []contract.ClusterServer
-	running := b.servedTopology != nil
+	ran, _ := b.served.current()
+	running := ran != nil
 	runCtx := b.serve.handler
 	if b.topology != nil {
 		if root := b.topology.FindByID(0); root != nil {
@@ -538,7 +541,7 @@ func (b *Bridge) AttachRootClusters(servers []contract.ClusterServer) error {
 	// its cancellation, so the closes wait for their servers' own work as
 	// long as it takes, as the attach did not bound them before either.
 	if running && runCtx != nil {
-		b.logLifecycle(b.reconcileWith(context.WithoutCancel(runCtx), reconcilable(replaced, 0), b.Topology()))
+		b.logLifecycle(b.reconcileWith(context.WithoutCancel(runCtx), reconcilable(replaced, 0, nil), b.Topology()))
 	}
 	return nil
 }
@@ -667,6 +670,11 @@ func (b *Bridge) AttachAggregatorClusters(servers []contract.ClusterServer) erro
 // bridge — and decides again when the served topology changed while it
 // acted: whichever swap or Stop changed it last leaves each server it
 // touched as that topology serves it.
+//
+// The servers that left are closed before any is started, and each hands what it keeps
+// beyond itself to the server that serves the same cluster of the same endpoint now
+// ([contract.KeptState]), or learns that there is none. Stop leaves it with the server,
+// which a later Start starts again.
 func (b *Bridge) reconcileQuiescers(ctx context.Context, touched ...*endpoint.Topology) error {
 	return b.reconcileWith(ctx, nil, touched...)
 }
@@ -676,12 +684,12 @@ func (b *Bridge) reconcileQuiescers(ctx context.Context, touched ...*endpoint.To
 // [Bridge.AttachRootClusters] replaced on the live topology — judged first.
 func (b *Bridge) reconcileWith(ctx context.Context, extra []reconciledServer, touched ...*endpoint.Topology) error {
 	var errs []error
+	states := keptHandOver{b: b}
 	for {
-		b.mu.RLock()
-		served, gen := b.servedTopology, b.servedGen
-		b.mu.RUnlock()
+		served, gen := b.served.current()
 		at := map[contract.ClusterServer]uint16{}
-		for _, srv := range reconciled(served) {
+		now := reconciled(served)
+		for _, srv := range now {
 			at[srv.server] = uint16(srv.endpoint)
 		}
 		done := map[contract.ClusterServer]bool{}
@@ -696,21 +704,27 @@ func (b *Bridge) reconcileWith(ctx context.Context, extra []reconciledServer, to
 		// (endpoint.Endpoint.TakeRetiredServers). Taken after the lists
 		// above, whose materialisations may retire them.
 		lists = append(lists, retiredServers(served, touched))
-		for _, list := range lists {
-			for _, r := range list {
-				srv := r.server
-				if done[srv] {
-					continue
-				}
-				done[srv] = true
-				id, serves := at[srv]
-				errs = append(errs, b.reconcileServer(ctx, r, id, serves)...)
+		all := slices.Concat(lists...)
+		for _, r := range all {
+			if _, serves := at[r.server]; serves || done[r.server] {
+				continue
+			}
+			done[r.server] = true
+			errs = append(errs, b.reconcileServer(ctx, r, 0, false)...)
+			if served != nil {
+				states.add(r)
 			}
 		}
-		b.mu.RLock()
-		moved := b.servedGen != gen
-		b.mu.RUnlock()
-		if !moved {
+		states.hand(ctx, now)
+		for _, r := range all {
+			if done[r.server] {
+				continue
+			}
+			done[r.server] = true
+			errs = append(errs, b.reconcileServer(ctx, r, at[r.server], true)...)
+		}
+		if b.served.generation() == gen {
+			states.end(ctx)
 			return errors.Join(errs...)
 		}
 	}
@@ -726,7 +740,7 @@ func retiredServers(served *endpoint.Topology, touched []*endpoint.Topology) []r
 		}
 		for _, ep := range topo.Endpoints {
 			if ep != nil {
-				out = append(out, reconcilable(ep.TakeRetiredServers(), ep.ID)...)
+				out = append(out, reconcilable(ep.TakeRetiredServers(), ep.ID, ep.SourceKey)...)
 			}
 		}
 	}
@@ -776,6 +790,7 @@ func (b *Bridge) reconcileServer(ctx context.Context, r reconciledServer, id uin
 type reconciledServer struct {
 	server   contract.ClusterServer
 	endpoint datatype.EndpointNumber
+	key      string // the endpoint's stable key, "" for none
 }
 
 // reconciled lists the servers of topo that implement
@@ -792,20 +807,24 @@ func reconciled(topo *endpoint.Topology) []reconciledServer {
 		if ep == nil {
 			continue
 		}
-		out = append(out, reconcilable(endpoint.ClusterServers(ep), ep.ID)...)
+		out = append(out, reconcilable(endpoint.ClusterServers(ep), ep.ID, ep.SourceKey)...)
 	}
 	return out
 }
 
-// reconcilable lists the servers among servers, on endpoint id, that
-// [reconciled] lists.
-func reconcilable(servers []contract.ClusterServer, id datatype.EndpointNumber) []reconciledServer {
+// reconcilable lists the servers among servers, on endpoint id with its stable key,
+// that [reconciled] lists.
+func reconcilable(servers []contract.ClusterServer, id datatype.EndpointNumber, stable endpoint.SourceKey) []reconciledServer {
 	var out []reconciledServer
+	var key string
+	if stable != nil {
+		key = stable.String()
+	}
 	for _, srv := range servers {
 		_, lives := srv.(contract.Lifecycle)
 		_, receives := srv.(contract.EventReceiver)
 		if (lives || receives) && comparableValue(srv) {
-			out = append(out, reconciledServer{srv, id})
+			out = append(out, reconciledServer{srv, id, key})
 		}
 	}
 	return out

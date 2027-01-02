@@ -7,11 +7,15 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"math"
 	"time"
 
 	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/controller/ca"
+	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/diagreport"
 	"thingfabric.dev/go-fabric/internal/diagrecord"
+	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -46,7 +50,9 @@ func (c *Controller) listenStep(rec *diagrecord.StartRecorder, begun time.Time, 
 }
 
 // startFindings are the controller's start probes: the host's IPv6
-// addresses and the clock against its floor.
+// addresses, the clock against its floor, the publication of the DNS-SD
+// records, the unfinished commissionings, the renewal of the controller's
+// certificate and the end of the fabric's.
 func (c *Controller) startFindings(ctx context.Context, rec *diagrecord.StartRecorder, env diagreport.Environment) []diagreport.Finding {
 	build, source := diagrecord.BuildFloor()
 	var lkg time.Time
@@ -55,7 +61,93 @@ func (c *Controller) startFindings(ctx context.Context, rec *diagrecord.StartRec
 	}
 	clk, finding := diagrecord.ClockCheck(c.clock.Now(), build, source, lkg)
 	rec.Body(func(b *diagreport.Startup) { b.Clock = clk })
-	return []diagreport.Finding{diagrecord.IPv6Finding(env), finding}
+	out := []diagreport.Finding{diagrecord.IPv6Finding(env), finding}
+	c.closeMu.RLock()
+	var a *announced
+	if !c.closed { // Close clears the field
+		a = c.announced
+	}
+	c.closeMu.RUnlock()
+	if a != nil && a.adv.Enabled() {
+		var err error
+		if refused := a.refused(); len(refused) > 0 {
+			err = refused[0].err
+		}
+		out = append(out, diagrecord.PublicationFinding(rec, err))
+	}
+	if st, _ := c.open(); st.reg != nil { // a start that failed before has no nodes to ask
+		out = append(out, commissioningsFinding(st.reg.UnfinishedCommissionings()))
+	}
+	if c.fabric != nil {
+		out = append(out, renewalFinding(c.notRenewed))
+	}
+	if c.authority != nil && finding.OK { // an implausible clock says nothing of a date
+		out = append(out, certificatesFinding(c.clock.Now(), c.authority))
+	}
+	return out
+}
+
+// renewalFinding states whether this start renewed the controller's operational
+// key and certificate, err being why it did not.
+func renewalFinding(err error) diagreport.Finding {
+	f := diagreport.Finding{Probe: diagreport.ProbeCertificateRenewal, OK: err == nil}
+	if err != nil {
+		f.Diagnosis = diagreport.Describe(diagreport.CodeCertificateNotRenewed)
+		f.Diagnosis.Evidence = append(f.Diagnosis.Evidence, "This start goes on with the stored key and certificate: "+err.Error()+".")
+	}
+	return f
+}
+
+// certificateNotice is how long before its end a certificate is reported.
+const certificateNotice = 365 * 24 * time.Hour
+
+// certificatesFinding names the certificates of a whose validity ends within
+// certificateNotice of now or has ended. The controller's own certificate is
+// not among them, as every start renews it.
+func certificatesFinding(now time.Time, a *ca.CA) diagreport.Finding {
+	f := diagreport.Finding{Probe: diagreport.ProbeCertificates, OK: true}
+	for _, c := range []struct {
+		name string
+		raw  []byte
+	}{{"root", a.RootCert()}, {"intermediate", a.ICACCert()}} {
+		end, limited := validityEnd(c.raw)
+		if !limited || end.Sub(now) > certificateNotice {
+			continue
+		}
+		if f.OK {
+			f.OK, f.Diagnosis = false, diagreport.Describe(diagreport.CodeCertificateExpiring)
+		}
+		f.Diagnosis.Evidence = append(f.Diagnosis.Evidence, "The fabric's "+c.name+" certificate is valid until "+end.Format(time.RFC3339)+".")
+	}
+	return f
+}
+
+// validityEnd is the end of a certificate's validity; limited is false for none
+// and for one without an end (NotAfter 0).
+func validityEnd(raw []byte) (end time.Time, limited bool) {
+	cert, err := mattercert.Decode(raw)
+	if err != nil || cert.NotAfter == 0 {
+		return time.Time{}, false
+	}
+	epoch := time.Date(2000, time.January, 1, 0, 0, 0, 0, time.UTC) // Matter §7.19.2.4
+	return epoch.Add(time.Duration(min(cert.NotAfter, math.MaxUint32)) * time.Second), true
+}
+
+// commissioningsFinding names the nodes whose commissioning is unfinished
+// ([client.Node.CommissioningUnfinished]).
+func commissioningsFinding(nodes []*client.Node) diagreport.Finding {
+	f := diagreport.Finding{Probe: diagreport.ProbeCommissionings, OK: len(nodes) == 0}
+	if f.OK {
+		return f
+	}
+	f.Diagnosis = diagreport.Describe(diagreport.CodeCommissioningUnfinished)
+	for _, n := range nodes {
+		a, _ := n.PeerAddress()
+		id := nodeHex(a.NodeID)
+		f.Identifiers = append(f.Identifiers, diagreport.Identifier{Kind: diagreport.IdentifierNode, Value: id})
+		f.Diagnosis.Evidence = append(f.Diagnosis.Evidence, "The commissioning of node "+id+" did not come to its end.")
+	}
+	return f
 }
 
 // finishStart ends New's record: kept when the keeper exists, and on a
@@ -87,8 +179,9 @@ func (c *Controller) keepStartReport(ctx context.Context, r *diagreport.Report) 
 
 // DiagnoseStartup runs the startup self-test now and keeps its
 // [diagreport.KindStartup] report: the schema version, the socket the
-// controller listens on, the clock against its floor and the host's IPv6
-// addresses. A closed controller is [ErrClosed].
+// controller listens on, the clock against its floor, the host's IPv6
+// addresses, the unfinished commissionings and the end of the fabric's
+// certificates. A closed controller is [ErrClosed].
 func (c *Controller) DiagnoseStartup(ctx context.Context) (*DiagnosticReport, error) {
 	if _, ok := c.open(); !ok {
 		return nil, ErrClosed

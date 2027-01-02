@@ -4,6 +4,7 @@
 package specserver
 
 import (
+	"context"
 	"fmt"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -28,10 +29,11 @@ type Wrapper struct {
 // Queue runs the callbacks handed to it one after the other, in the order
 // they were handed, on a goroutine its owner starts and stops: a device's
 // (device.Device), for the `…Async` variants of the typed server's
-// callbacks. Enqueue never blocks and never runs fn on the caller's
+// callbacks. fn takes a context with the values of ctx, which ends when the owner
+// gives up waiting for it. Enqueue never blocks and never runs fn on the caller's
 // goroutine; a queue that is not running drops fn.
 type Queue interface {
-	Enqueue(fn func())
+	Enqueue(ctx context.Context, fn func(ctx context.Context))
 }
 
 // Typed is a generated typed server (*<cluster>def.Server): the cluster it

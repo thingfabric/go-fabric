@@ -4,8 +4,11 @@
 package tls_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
+	"strings"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/tls"
@@ -43,5 +46,31 @@ func TestLoadRefusesARecordTheServerCannotWrite(t *testing.T) {
 		if !errors.Is(err, tls.ErrStore) {
 			t.Errorf("%s: %v, want ErrStore", name, err)
 		}
+	}
+}
+
+// An endpoint an earlier release saved with a bare count is named in the log
+// and removable: nobody is known who would give the count back. A record with
+// holders keeps theirs and logs nothing.
+func TestLoadNamesTheEndpointsWithABareCount(t *testing.T) {
+	st := &mapStore{m: map[string]string{"tls.endpoints:k": `{"endpoints":[
+		{"fabric":1,"endpointId":2,"hostname":"YWFhYQ==","port":1,"caid":1,"referenceCount":3},
+		{"fabric":1,"endpointId":3,"hostname":"YWFhYQ==","port":1,"caid":1,"referenceCount":0},
+		{"fabric":1,"endpointId":4,"hostname":"YWFhYQ==","port":1,"caid":1,"holders":{"push":1}}]}`}}
+	var log bytes.Buffer
+	m, err := tls.NewClientManagement(t.Context(), tls.ClientManagementConfig{
+		Version: versiontest.Profile(), MaxProvisioned: 5, Store: st, Key: "k", Logger: slog.New(slog.NewTextHandler(&log, nil)),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := log.String(); strings.Count(got, "references.unknown") != 1 || !strings.Contains(got, "endpoint_id=2") || !strings.Contains(got, "count=3") {
+		t.Errorf("logged %q, want endpoint 2 with its count alone", got)
+	}
+	if err := m.MutateEndpointReferenceCount(t.Context(), "push", 1, 2, 1); err != nil {
+		t.Fatal(err)
+	}
+	if raw := st.m["tls.endpoints:k"]; strings.Contains(raw, "referenceCount") {
+		t.Errorf("the count is saved again: %s", raw)
 	}
 }

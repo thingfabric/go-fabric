@@ -58,6 +58,8 @@ func (f *fakeMulticastMember) JoinGroup(ip net.IP) error {
 	return nil
 }
 
+func (f *fakeMulticastMember) RejoinGroups() {}
+
 func (f *fakeMulticastMember) LeaveGroup(ip net.IP) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()

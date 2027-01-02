@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bridge"
+	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	fancontroldef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
@@ -320,6 +321,58 @@ func TestNonVolatileChangeOwedWhileTheStoreRefuses(t *testing.T) {
 	key := "nonvolatile.thermo.0201.0012"
 	if v, ok, err := st.GetSetting(t.Context(), store.Setting(key)); err != nil || !ok || v != nvStoredTLV(t, int64(2200)) {
 		t.Errorf("stored %q (found %v, %v) after the stop, want 2200's TLV %q", v, ok, err, nvStoredTLV(t, int64(2200)))
+	}
+}
+
+// TestAStopCutShortWritesTheOwedChange: a change the store refused is stored by the
+// stop although the host's code does not return and no further Stop comes.
+func TestAStopCutShortWritesTheOwedChange(t *testing.T) {
+	t.Parallel()
+	st := &refusingKeys{Port: memstore.New(), keys: []string{"nonvolatile."}}
+	cfg := minimalConfig(nil)
+	cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
+	n, ep := nvRun(t, cfg, nvHeat)
+	entered, release := make(chan struct{}, 1), make(chan struct{})
+	t.Cleanup(func() { close(release) })
+	n.ObserveAsync(node.Observers{OnAttributeChanged: func(context.Context, node.AttributeChange) {
+		select {
+		case entered <- struct{}{}:
+		default:
+		}
+		<-release
+	}})
+	st.refuse.Store(true)
+	nvRaise(t, n, ep)
+	<-entered
+	st.refuse.Store(false)
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer cancel()
+	if err := n.Stop(ctx); !errors.Is(err, node.ErrStopIncomplete) {
+		t.Errorf("Stop = %v, want ErrStopIncomplete", err)
+	}
+	if _, ok, err := st.GetSetting(t.Context(), store.Setting("nonvolatile.thermo.0201.0012")); err != nil || !ok {
+		t.Errorf("the change is not stored when the stop gave up (%v)", err)
+	}
+}
+
+// TestARefusedChangeIsStoredWhileTheNodeRuns: a change the store refused is stored
+// once the store takes it, without another change and without a stop.
+func TestARefusedChangeIsStoredWhileTheNodeRuns(t *testing.T) {
+	t.Parallel()
+	st := &refusingKeys{Port: memstore.New(), keys: []string{"nonvolatile."}}
+	clk := clocktest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
+	cfg := minimalConfig(nil)
+	cfg.Clock = clk
+	cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
+	n, ep := nvRun(t, cfg, nvHeat)
+	st.refuse.Store(true)
+	nvRaise(t, n, ep)
+	st.refuse.Store(false)
+	if !advanceUntil(clk, 10*time.Minute, func() bool {
+		_, ok, err := st.GetSetting(t.Context(), store.Setting("nonvolatile.thermo.0201.0012"))
+		return err == nil && ok
+	}) {
+		t.Error("the refused change is still not stored")
 	}
 }
 

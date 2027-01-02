@@ -681,7 +681,7 @@ func TestIcdManagementServer(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer srv.Stop()
+			defer func() { _ = srv.Stop(context.Background()) }()
 			if err := srv.Start(t.Context()); err != nil {
 				t.Fatal(err)
 			}

@@ -1,0 +1,219 @@
+{
+  "origin": {
+    "tag": "v0.8.4",
+    "commit": "dc0f06ee673368b67b17078fa9f5207ea53f2ff6",
+    "command": "script/upgradefixtures/generate.sh node v0.8.4 clear",
+    "date": "2027-01-01",
+    "variant": "clear"
+  },
+  "leftOut": [
+    "time zone: the release answers UnsupportedCommand"
+  ],
+  "fabrics": [
+    {
+      "index": 1,
+      "fabricId": 161,
+      "nodeId": 4097,
+      "vendorId": 65521,
+      "label": "Fixture A",
+      "rootPublicKey": "BNaIbutfr+wj/Sxm46uan3ykv3xvAU3u66cIolOlTeGKAimMqYnqcpxEJBsRKdle0R18IqhLhMjBBf8yIFadW0k=",
+      "rootCert": "FTABAQAkAgE3AyQUABgmBABCBy8mBYB4tEM3BiQUABgkBwEkCAEwCUEE1ohu61+v7CP9LGbjq5qffKS/fG8BTe7rpwiiU6VN4YoCKYypiepynEQkGxEp2V7RHXwiqEuEyMEF/zIgVp1bSTcKNQEpARgkAmAwBBSaCTscJg1ilelpJRiAM7jMOi3tijAFFJoJOxwmDWKV6WklGIAzuMw6Le2KGDALQI9mm8C2gR4v5xs4iEIm4OHU9zDE29DzwT1tUfsSQrPeB/qih6g1thFEzNQ8Obuzgc7rupEYJ22RihEaAtJF1x8Y",
+      "compressedId": "NOdlD2fh/aU=",
+      "noc": "FTABAQIkAgE3AyQUABgmBABCBy8mBYB4tEM3BiQVoSURARAYJAcBJAgBMAlBBIDsnYicGldwPFI1rHSvL9wLIIQRSUQVfkiSd4yptd4qu2GNlKLChx5v8QnqwKnrlRMYUg8Nh7Kd2Q+5xX2iOZ83CjUBKAEYJAIBNgMEAgQBGDAEFC6vafoMfpolizEDwOLee2qIdGYrMAUUmgk7HCYNYpXpaSUYgDO4zDot7YoYMAtA5bY0kGx3m4e4Hj4TBHNN9JluvQS/+6ICqDLmg+XYVv58hXufI4HcOE1wOacxqYxfbg34XwzzLGRNJ31KRy8+qxg="
+    },
+    {
+      "index": 2,
+      "fabricId": 178,
+      "nodeId": 8194,
+      "vendorId": 65521,
+      "label": "Fixture B",
+      "rootPublicKey": "BJplXJFjCLk/Hm/zrN3aRPkaU0TeCru9niAsKYf2jHOx6fsxKe9JNA0rqjQ7n9eyZnz7GKa97NgiQRrahGqfZAQ=",
+      "rootCert": "FTABAQAkAgE3AyQUABgmBABCBy8mBYB4tEM3BiQUABgkBwEkCAEwCUEEmmVckWMIuT8eb/Os3dpE+RpTRN4Ku72eICwph/aMc7Hp+zEp70k0DSuqNDuf17JmfPsYpr3s2CJBGtqEap9kBDcKNQEpARgkAmAwBBToxcsN29YlDWhml7/k4A+Q1BL30jAFFOjFyw3b1iUNaGaXv+TgD5DUEvfSGDALQE5fd92s4FF4pE8UTTRhFkFynI8Oydxm3uYJa6P1Kp8umhFKBZgpIkBpIIgJVDw/MnVEYXIM+EEM5EZ/M+6P1sQY",
+      "compressedId": "19NGZu8AN5Q=",
+      "noc": "FTABAQIkAgE3AyQUABgmBABCBy8mBYB4tEM3BiQVsiURAiAYJAcBJAgBMAlBBEO7NAYdpoLicXwTGxKfaFxRQYGK1gJ4pWnzZ1KM38KHCSjJ8nWTwN0YyrP7zSRzdvPMivvU12dqyTHvnOFYZ0M3CjUBKAEYJAIBNgMEAgQBGDAEFDbwD/VGMzCsVXZZoTX5gJERq8l6MAUU6MXLDdvWJQ1oZpe/5OAPkNQS99IYMAtAjIY+XaikmZHhR+geFkB4T16ASQU+CYJkphF4Sq8c5T8+h1XQkP0IazEJOGY8uNnNeoRVk/MIb/kdyaoZqQHfMBg="
+    }
+  ],
+  "acl": [
+    {
+      "fabric": 1,
+      "privilege": 5,
+      "authMode": 2,
+      "subjects": [
+        112233
+      ]
+    },
+    {
+      "fabric": 1,
+      "privilege": 3,
+      "authMode": 2,
+      "subjects": [
+        7833753,
+        18446744060824715265
+      ],
+      "targets": [
+        {
+          "cluster": 6
+        },
+        {
+          "endpoint": 2
+        }
+      ]
+    },
+    {
+      "fabric": 1,
+      "privilege": 3,
+      "authMode": 3,
+      "subjects": [
+        258
+      ]
+    },
+    {
+      "fabric": 2,
+      "privilege": 5,
+      "authMode": 2,
+      "subjects": [
+        4478310
+      ]
+    }
+  ],
+  "keySets": [
+    {
+      "fabric": 1,
+      "id": 0,
+      "policy": 0,
+      "starts": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "fabric": 1,
+      "id": 42,
+      "policy": 0,
+      "starts": [
+        1000,
+        2000,
+        3000
+      ]
+    },
+    {
+      "fabric": 2,
+      "id": 0,
+      "policy": 0,
+      "starts": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "fabric": 2,
+      "id": 7,
+      "policy": 0,
+      "starts": [
+        500,
+        0,
+        0
+      ]
+    }
+  ],
+  "keyMap": [
+    {
+      "fabric": 1,
+      "group": 257,
+      "keySet": 42
+    },
+    {
+      "fabric": 1,
+      "group": 258,
+      "keySet": 42
+    }
+  ],
+  "groups": [
+    {
+      "fabric": 1,
+      "group": 258,
+      "name": "Ground floor",
+      "endpoints": [
+        2,
+        4
+      ]
+    }
+  ],
+  "bridged": {
+    "lamp:1": {
+      "endpoint": 2,
+      "uniqueId": "5362b9fc3b8f6d8195787290430b8816",
+      "label": "Kitchen lamp"
+    },
+    "lamp:3": {
+      "endpoint": 4,
+      "uniqueId": "72e907e959543e0cc456252a5f3cca13"
+    },
+    "lamp:4": {
+      "endpoint": 6,
+      "uniqueId": "dd503268ce737e704ec773e0f1e3ea70"
+    },
+    "switch:1": {
+      "endpoint": 5,
+      "uniqueId": "02a6b3d606ab7df413e0184a33809e83"
+    }
+  },
+  "freedEndpoint": 3,
+  "freedKey": "lamp:2",
+  "uniqueId": "ddf157b858d162b2eefe1a974852f04c",
+  "nodeLabel": "Fixture bridge",
+  "location": "XX",
+  "configurationVersion": 2,
+  "counters": {
+    "event_number_ceiling": 9,
+    "next_fabric_index": 3
+  },
+  "settings": {
+    "access_control.extension.1": "1718",
+    "basic_information.configuration_version": "2",
+    "basic_information.location": "XX",
+    "basic_information.node_label": "Fixture bridge",
+    "basic_information.unique_id": "ddf157b858d162b2eefe1a974852f04c",
+    "binding.switch:1": "[{\"group\":258,\"fabricIndex\":1}]",
+    "bridged_configuration_version.lamp:1": "2",
+    "bridged_configuration_version.lamp:3": "2",
+    "bridged_configuration_version.lamp:4": "2",
+    "bridged_configuration_version.switch:1": "2",
+    "bridged_node_label.lamp:1": "Kitchen lamp",
+    "door_lock.saved:lock:1": "1",
+    "gendiag.operational_ms": "1039",
+    "gendiag.reboot_count": "2",
+    "matter.fabric.1.vid.statement": "21303132333435363738393a3b3c3d3e3f",
+    "matter.fabric.1.vid.vvsc": "505152535455565758595a5b5c5d5e5f",
+    "ota_requestor.state": "fixture requestor state",
+    "scenes.lamp:1": "[{\"f\":1,\"g\":0,\"s\":5,\"name\":\"evening\",\"t\":1000,\"values\":null}]",
+    "user_label.root": "[{\"Label\":\"room\",\"Value\":\"cellar\"}]"
+  },
+  "subscriptions": [
+    {
+      "id": 3427242457,
+      "fabric": 1,
+      "peer": 112233
+    }
+  ],
+  "otaProviders": [
+    {
+      "fabric": 1,
+      "node": 12291,
+      "endpoint": 1
+    }
+  ],
+  "otaState": "Zml4dHVyZSByZXF1ZXN0b3Igc3RhdGU=",
+  "lockKey": "lock:1",
+  "lockUser": "Fixture guest",
+  "presetsKey": "thermostat:1",
+  "presets": "Fhg=",
+  "activePreset": "Bw==",
+  "vid": {
+    "fabric": 1,
+    "statement": "ITAxMjM0NTY3ODk6Ozw9Pj8=",
+    "vvsc": "UFFSU1RVVldYWVpbXF1eXw=="
+  }
+}

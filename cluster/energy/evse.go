@@ -195,6 +195,27 @@ type EvseServer struct {
 	quiesced           bool // MatterClose stopped the timer; SetEndpoint arms it again
 	targets            []evse.ChargingTargetScheduleStruct
 	vehicleID          *string
+
+	// What the commands allowed, beyond the server (evse_kept.go).
+	//
+	// kept is what each direction was given last; keptMoved: since the last
+	// unlock. decided: a command did since the server was made, or kept was
+	// taken over; not one that reached the server after its close.
+	// dischargeWaits: a discharge from before the start waits for the node's
+	// time. successor says who has this server's place, nil while it is served.
+	kept           evseKept
+	keptMoved      bool
+	decided        bool
+	dischargeWaits bool
+	successor      contract.KeptStateSuccessor
+	// targetsMoved and targetsDecided are the same of targets.
+	targetsMoved   bool
+	targetsDecided bool
+	// started: MatterStart to MatterClose. tellAtStart is what the host is told at
+	// MatterStart of a state an earlier run left.
+	started     bool
+	tellAtStart []EvseChange
+	observers   keptObservers
 }
 
 // Compile-time assertions.
@@ -203,6 +224,7 @@ var (
 	_ contract.ClusterDataVersion      = (*EvseServer)(nil)
 	_ contract.AttributeChangeNotifier = (*EvseServer)(nil)
 	_ contract.EventReceiver           = (*EvseServer)(nil)
+	_ contract.KeptStateKeeper         = (*EvseServer)(nil)
 	_ specserver.Sink                  = (*EvseServer)(nil)
 )
 
@@ -282,8 +304,8 @@ func NewEnergyEvse(cfg EvseConfig) (*EvseServer, error) {
 
 // lock takes the state lock and opens the operation's Tx under ctx (see
 // mu); unlock releases the lock and then tells what the operation did:
-// the Tx's changes, its events, and its changes to the host, under the
-// operation's ctx.
+// the Tx's changes, its events, a changed kept state, and its changes to the
+// host, under the operation's ctx.
 func (s *EvseServer) lock(ctx context.Context) {
 	tx := s.srv.Begin(ctx)
 	s.mu.Lock()
@@ -294,12 +316,21 @@ func (s *EvseServer) unlock(ctx context.Context) {
 	tx, pending := s.tx, s.pending
 	s.tx, s.pending = nil, nil
 	host := s.host
+	estate, successor := s.estateLocked(), s.successor
+	estate.allowed, estate.planned = s.keptMoved, s.targetsMoved
+	s.keptMoved, s.targetsMoved = false, false
 	s.mu.Unlock()
 	tx.Commit()
+	ctx = context.WithoutCancel(ctx)
+	if estate.allowed || estate.planned {
+		s.observers.tell(ctx)
+		if successor != nil { // a command that reached the server after its close
+			s.giveTo(ctx, successor, estate)
+		}
+	}
 	if host == nil {
 		return
 	}
-	ctx = context.WithoutCancel(ctx)
 	for _, c := range pending {
 		host.EvseChanged(ctx, c)
 	}
@@ -850,6 +881,7 @@ func (s *EvseServer) DiagnosticsComplete(ctx context.Context) error {
 		return demFailure("SupplyState %d, not DisabledDiagnostics", s.SupplyState())
 	}
 	s.setSupplyStateLocked(ctx, evse.SupplyStateDisabled)
+	s.scheduleEnabledCheckLocked(ctx) // a discharge that waits for the time
 	return nil
 }
 
@@ -1190,6 +1222,16 @@ func (s *EvseServer) recalculateSessionDurationLocked(ctx context.Context) {
 func (s *EvseServer) scheduleEnabledCheckLocked(ctx context.Context) {
 	armed := hostcall.Enter(ctx)
 	s.stopEnabledTimerLocked()
+	if s.successor != nil {
+		return // the time is the successor's to keep
+	}
+	arm := func(d time.Duration) {
+		s.stopEnabledTimerLocked()
+		s.enabledTimer = s.clock.AfterFunc(d, observe.Contained(logger(), "matter.evse.panic", "enabled_timer", func() { s.enabledTimerExpired(armed) }))
+	}
+	if s.resumeDischargeLocked(ctx) {
+		arm(evseNoTimeRecheck) // the supply need not be enabled
+	}
 	var until *uint32
 	switch s.SupplyState() {
 	case evse.SupplyStateChargingEnabled:
@@ -1203,10 +1245,6 @@ func (s *EvseServer) scheduleEnabledCheckLocked(ctx context.Context) {
 	}
 	if until == nil {
 		return
-	}
-	arm := func(d time.Duration) {
-		s.stopEnabledTimerLocked()
-		s.enabledTimer = s.clock.AfterFunc(d, observe.Contained(logger(), "matter.evse.panic", "enabled_timer", func() { s.enabledTimerExpired(armed) }))
 	}
 	// No time, or a host's clock that panics: check again in 30 s, so an
 	// enabled supply still ends.
@@ -1286,13 +1324,17 @@ func (s *EvseServer) clearChargingLocked(ctx context.Context) {
 	_ = s.setLocked(ctx, evse.AttrChargingEnabledUntil, uint32(0))
 	s.setMinimumChargeCurrentLocked(ctx, 0)
 	s.chargeFromCommand = 0
+	s.keepLocked(&s.kept.Charging, evseGrant{Until: new(uint32)})
 	s.computeChargeLimitLocked(ctx, contract.OriginHostSet)
 }
 
 // clearDischargingLocked takes back what EnableDischarging set.
 func (s *EvseServer) clearDischargingLocked(ctx context.Context) {
 	_ = s.setLocked(ctx, evse.AttrDischargingEnabledUntil, uint32(0))
-	s.dischargeFromCmd = 0
+	s.dischargeFromCmd, s.dischargeWaits = 0, false
+	if s.Serves(evse.AttrDischargingEnabledUntil) {
+		s.keepLocked(&s.kept.Discharging, evseGrant{Until: new(uint32)})
+	}
 	s.computeDischargeLimitLocked(ctx)
 }
 
@@ -1324,7 +1366,11 @@ func (s *EvseServer) stopEnabledTimerLocked() {
 func (s *EvseServer) disable(ctx context.Context, _ any) (any, error) {
 	s.lock(ctx)
 	defer s.unlock(ctx)
-	return nil, s.disableLocked(ctx)
+	if err := s.disableLocked(ctx); err != nil {
+		return nil, err
+	}
+	s.decided = s.successor == nil
+	return nil, nil
 }
 
 // disableLocked is Disable with HandleDisabledEvent
@@ -1378,14 +1424,8 @@ func (s *EvseServer) enableCharging(ctx context.Context, fields any) (any, error
 	if err := s.checkFaultOrDiagnosticLocked(); err != nil {
 		return nil, err
 	}
-	var until any
-	if !r.ChargingEnabledUntil.Null {
-		until = r.ChargingEnabledUntil.Value
-	}
-	_ = s.setLocked(ctx, evse.AttrChargingEnabledUntil, until)
-	s.chargeFromCommand = r.MaximumChargeCurrent
-	s.setMinimumChargeCurrentLocked(ctx, r.MinimumChargeCurrent)
-	s.computeChargeLimitLocked(ctx, contract.OriginHostSet)
+	s.decided = s.successor == nil
+	s.grantChargingLocked(ctx, evseGrant{Until: untilOf(r.ChargingEnabledUntil), Min: r.MinimumChargeCurrent, Max: r.MaximumChargeCurrent})
 	s.chargingEnabledLocked(ctx)
 	return nil, nil
 }
@@ -1405,13 +1445,8 @@ func (s *EvseServer) enableDischarging(ctx context.Context, fields any) (any, er
 	if err := s.checkFaultOrDiagnosticLocked(); err != nil {
 		return nil, err
 	}
-	var until any
-	if !r.DischargingEnabledUntil.Null {
-		until = r.DischargingEnabledUntil.Value
-	}
-	_ = s.setLocked(ctx, evse.AttrDischargingEnabledUntil, until)
-	s.dischargeFromCmd = r.MaximumDischargeCurrent
-	s.computeDischargeLimitLocked(ctx)
+	s.decided, s.dischargeWaits = s.successor == nil, false
+	s.grantDischargingLocked(ctx, evseGrant{Until: untilOf(r.DischargingEnabledUntil), Max: r.MaximumDischargeCurrent})
 	s.dischargingEnabledLocked(ctx)
 	return nil, nil
 }
@@ -1425,6 +1460,7 @@ func (s *EvseServer) startDiagnostics(ctx context.Context, _ any) (any, error) {
 	if s.SupplyState() != evse.SupplyStateDisabled {
 		return nil, demFailure("SupplyState %d, not Disabled", s.SupplyState())
 	}
+	s.decided = s.successor == nil
 	s.setSupplyStateLocked(ctx, evse.SupplyStateDisabledDiagnostics)
 	return nil, nil
 }
@@ -1487,8 +1523,7 @@ func (s *EvseServer) setTargets(ctx context.Context, fields any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	s.targets = merged
-	s.notifyLocked(EvseChargingPreferencesChanged)
+	s.planLocked(merged)
 	return nil, nil
 }
 
@@ -1542,8 +1577,7 @@ func (s *EvseServer) getTargets(_ context.Context, _ any) (any, error) {
 func (s *EvseServer) clearTargets(ctx context.Context, _ any) (any, error) {
 	s.lock(ctx)
 	defer s.unlock(ctx)
-	s.targets = nil
-	s.notifyLocked(EvseChargingPreferencesChanged)
+	s.planLocked(nil)
 	return nil, nil
 }
 
@@ -1583,12 +1617,13 @@ func (s *EvseServer) MatterWriteAttribute(ctx context.Context, attrID datatype.A
 // [EvseServer.MatterClose] stopped comes back here — a reassembly that
 // puts the same object back — and the enabled-until check runs again from
 // the state: a deadline still ahead re-arms the timer, one that passed
-// while the server was out disables at once.
+// while the server was out disables at once. So it does for a restored state
+// (evse_kept.go).
 func (s *EvseServer) SetEndpoint(endpoint datatype.EndpointNumber) {
 	ctx := context.Background() // no request: the bridge's reassembly carries no context
 	s.lock(ctx)
 	defer s.unlock(ctx)
-	s.endpoint = endpoint
+	s.endpoint, s.successor = endpoint, nil
 	// The store is stamped before the check, which may disable at once.
 	s.srv.SetEndpoint(endpoint) // the store emits on it (EmitEvent, the typed Record<Event>)
 	if s.quiesced {
@@ -1602,7 +1637,7 @@ func (s *EvseServer) Close() {
 	s.mu.Lock() // stopping the timer changes nothing a host is told
 	defer s.mu.Unlock()
 	s.stopEnabledTimerLocked()
-	s.quiesced = true
+	s.quiesced, s.started = true, false
 }
 
 // MatterClose implements [contract.Lifecycle]: the bridge calls it
@@ -1619,9 +1654,20 @@ func (s *EvseServer) MatterClose(ctx context.Context) error {
 	return s.srv.MatterClose(ctx)
 }
 
-// MatterStart implements [contract.Lifecycle]: EvseServer arms nothing ahead;
-// the work MatterClose ends starts with the command or report that needs it.
-func (*EvseServer) MatterStart(context.Context) error { return nil }
+// MatterStart implements [contract.Lifecycle]: the host is told of the state an
+// earlier run left ([keptEvseSession.Restore]). EvseServer arms nothing ahead; the work
+// MatterClose ends starts with the command or report that needs it.
+func (s *EvseServer) MatterStart(ctx context.Context) error {
+	ctx = hostcall.Enter(ctx)
+	s.lock(ctx)
+	defer s.unlock(ctx)
+	s.started = true
+	for _, c := range s.tellAtStart {
+		s.notifyLocked(c)
+	}
+	s.tellAtStart = nil
+	return nil
+}
 
 // SetMatterEventEmitter implements [contract.EventReceiver].
 func (s *EvseServer) SetMatterEventEmitter(emitter contract.EventEmitter) {

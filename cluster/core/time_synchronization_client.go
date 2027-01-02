@@ -6,6 +6,7 @@ package core
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"math"
 	"sync"
@@ -18,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/observe"
+	"thingfabric.dev/go-fabric/internal/serverlife"
 )
 
 // Parts of this file are ported from connectedhomeip:
@@ -91,7 +93,7 @@ type timeSyncClient struct {
 	running bool
 	again   bool
 	reader  TimePeerReader
-	wg      sync.WaitGroup
+	work    serverlife.Life
 }
 
 // errTimeSyncUTCRange is a UTC past what epoch-s holds (connectedhomeip's
@@ -213,19 +215,26 @@ func (t *TimeSynchronization) Start(ctx context.Context) {
 	t.requestTime()
 }
 
-// Stop ends the attempts and waits for the one in flight.
-func (t *TimeSynchronization) Stop() {
+// Stop ends the attempts and waits for the one in flight until ctx ends, which
+// is the error: a [TimePeerReader] or [NTPClient] that does not end with its
+// context then still runs. Idempotent: a later Stop waits again.
+func (t *TimeSynchronization) Stop(ctx context.Context) error {
 	t.client.mu.Lock()
 	if t.client.cancel != nil {
 		t.client.cancel()
 	}
 	t.client.ctx, t.client.cancel = nil, nil
 	t.client.mu.Unlock()
-	t.client.wg.Wait()
+	if err := t.client.work.Wait(ctx); err != nil {
+		return fmt.Errorf("core: TimeSynchronization: stop: an attempt to get the time still runs: %w", err)
+	}
+	return nil
 }
 
 // requestTime starts an attempt while the node has no time
 // (TimeSynchronizationCluster.cpp:562-567, TimeSynchronizationCluster.cpp:586-589); one in flight runs once more instead.
+//
+//nolint:contextcheck // the attempts run under the client's own context by design
 func (t *TimeSynchronization) requestTime() {
 	if t.quality().granularity != timesyncdef.GranularityNoTimeGranularity {
 		return
@@ -240,13 +249,12 @@ func (t *TimeSynchronization) requestTime() {
 		return
 	}
 	t.client.running = true
-	t.client.wg.Add(1)
-	go t.runAttempts(t.client.ctx)
+	ctx := t.client.ctx
+	_ = t.client.work.Go(func() { t.runAttempts(ctx) }) // never closed: Go refuses nothing
 }
 
 // runAttempts runs attempts until none is asked for.
 func (t *TimeSynchronization) runAttempts(ctx context.Context) {
-	defer t.client.wg.Done()
 	for {
 		if t.quality().granularity == timesyncdef.GranularityNoTimeGranularity {
 			observe.Contain(nil, "matter.timesync.panic", "attempt", func() { t.attemptToGetTime(ctx) })

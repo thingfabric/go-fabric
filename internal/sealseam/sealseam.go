@@ -4,12 +4,12 @@
 // Package sealseam carries the one-way seams through which the controller
 // reaches the seal of the two stores it keeps on one database — store's
 // and its node registry's (controller/client/sqlstore) — where one
-// operation must span both: the factory reset drops the registry's seal
-// mark once the registry is empty, and controller.Reseal moves both
-// stores to a new sealer in one transaction. It also carries the owed scrub
+// operation must span both: the factory reset empties both, and
+// controller.Reseal moves both to a new sealer, each in one transaction. It also carries the owed scrub
 // of a secret the controller itself takes out of the file: the write is the
 // controller's (through controller/ca, which knows a settings port and no
-// file), the mark and the scrub are store's.
+// file), the mark and the scrub are store's. The owed scrub is settled through
+// it at a node's start as at a controller's.
 //
 // Direction of the edge: packages store and controller/client/sqlstore
 // install the hooks from their init; package controller calls them. The
@@ -37,12 +37,15 @@ type Sealer interface {
 	Open(sealed, aad []byte) ([]byte, error)
 }
 
-// RegistryDropEmptySealMark deletes the node registry's seal canary from
-// db when the registry holds no row: the controller's factory reset, once
-// it erased every node, as store.Store.Erase drops store's canary. A
-// registry that still holds a row keeps its mark, and the call is no
-// error.
-var RegistryDropEmptySealMark func(ctx context.Context, db *sql.DB) error
+// StoreEraseTx is store.Store.Erase's transaction on tx without the commit
+// and the scrub: every table emptied, the rows the schema seeds, and the owed
+// scrub marked.
+var StoreEraseTx func(ctx context.Context, tx *sql.Tx) error
+
+// RegistryEraseTx deletes every node from the node registry on tx, with the
+// registry's seal canary and its own mark of an owed scrub: the controller's
+// factory reset, beside [StoreEraseTx], whose mark covers the one file.
+var RegistryEraseTx func(ctx context.Context, tx *sql.Tx) error
 
 // StoreResealTx is store.Reseal's transaction on tx without the commit and
 // the scrub: the schema check, the key check on store's seal canary under

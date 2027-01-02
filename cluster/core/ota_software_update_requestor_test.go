@@ -413,7 +413,7 @@ func newOtaHarness(t *testing.T, mutate func(*OTARequestorConfig)) *otaHarness {
 	}
 	r.SetMatterEventEmitter(h.events)
 	h.r = r
-	t.Cleanup(r.Stop)
+	t.Cleanup(func() { _ = r.Stop(context.Background()) })
 	return h
 }
 
@@ -524,7 +524,7 @@ func TestOTARequestor_PreviousUpdateApplied(t *testing.T) {
 	if err := h.r.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	h.r.wg.Wait()
+	_ = h.r.work.Wait(context.Background())
 	if got := h.events.of(uint32(otadef.EventVersionApplied)); len(got) != 1 || got[0].(otadef.VersionAppliedEvent).SoftwareVersion != 2 || got[0].(otadef.VersionAppliedEvent).ProductId != 0x8001 { //nolint:forcetypeassert // test
 		t.Fatalf("VersionApplied %+v", got)
 	}
@@ -553,7 +553,7 @@ func TestOTARequestor_PreviousUpdateFailed(t *testing.T) {
 	h.r.active = []activeProvider{{Location: loc}}
 	h.r.inProgress = &updateInProgress{NewSoftwareVersion: 2, Location: &loc}
 	h.r.online(context.Background())
-	h.r.wg.Wait()
+	_ = h.r.work.Wait(context.Background())
 	tr := h.events.transitions()
 	if len(tr) != 1 || tr[0].Reason != otadef.ChangeReasonFailure {
 		t.Fatalf("transition %+v", tr)
@@ -1148,7 +1148,7 @@ func TestOTARequestor_QueryTimerFires(t *testing.T) {
 	d := time.Minute
 	h.r.scheduleUpdateQuery(&d, reasonNewQuery, nil)
 	h.clock.advance(time.Minute)
-	h.r.wg.Wait()
+	_ = h.r.work.Wait(context.Background())
 	if len(h.provider.queries) != 1 {
 		t.Fatalf("%d queries", len(h.provider.queries))
 	}
@@ -1237,7 +1237,7 @@ func TestOTARequestor_Persistence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer r2.Stop()
+	defer func() { _ = r2.Stop(context.Background()) }()
 	if err := r2.load(context.Background()); err != nil {
 		t.Fatal(err)
 	}

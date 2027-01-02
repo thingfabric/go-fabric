@@ -6,10 +6,12 @@ package mdns
 import (
 	"bytes"
 	"context"
+	"errors"
 	"log/slog"
 	"net"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -32,16 +34,30 @@ func TestOpenQueryConnOnRefusesNames(t *testing.T) {
 	}
 }
 
-// TestOpenQueryConnOnEmptyIsEveryInterface: no name is OpenQueryConn.
+// TestOpenQueryConnOnEmptyIsEveryInterface: without a name the connection lists
+// every interface that is up, and takes a message of any of them, one that is
+// not known too.
 func TestOpenQueryConnOnEmptyIsEveryInterface(t *testing.T) {
 	t.Parallel()
-	c, err := OpenQueryConnOn(nil, discardLog)
+	conn, err := OpenQueryConnOn(nil, discardLog)
 	if err != nil {
 		t.Skipf("no mDNS query socket on this host: %v", err)
 	}
-	defer func() { _ = c.Close() }()
-	if _, ok := c.(*multicastQueryConn); !ok {
-		t.Fatalf("a %T, want the connection of OpenQueryConn", c)
+	defer func() { _ = conn.Close() }()
+	c := conn.(*multicastQueryConn)
+	have := map[int]bool{}
+	for _, l := range c.links() {
+		have[l.index] = true
+	}
+	for _, ifi := range listMulticastInterfaces() {
+		if ifi.Flags&net.FlagLoopback == 0 && !have[ifi.Index] {
+			t.Errorf("the interface %s is not used", ifi.Name)
+		}
+	}
+	q := newMulticastQueryConn(nil, discardLog)
+	q.receive([]byte("unknown"), 0, nil)
+	if len(q.out) != 1 {
+		t.Error("a message of an interface that is not known was dropped")
 	}
 }
 
@@ -49,7 +65,7 @@ func TestOpenQueryConnOnEmptyIsEveryInterface(t *testing.T) {
 // it arrived on, and one whose interface is not known is not.
 func TestNamedQueryConnDropsOtherInterfaces(t *testing.T) {
 	t.Parallel()
-	c := &namedQueryConn{out: make(chan QueryResponse, 4)}
+	c := &multicastQueryConn{names: []string{"eth0"}, out: make(chan QueryResponse, 4)}
 	c.receive([]byte("early"), 2, nil) // before the interfaces were listed
 	c.used.Store(&map[int]bool{2: true})
 	c.receive([]byte("other"), 3, nil)
@@ -175,9 +191,10 @@ func TestNamedQueryConnHoldsToItsInterface(t *testing.T) {
 	}
 }
 
-// TestNamedQueryConnJoinsLater: an interface that was not up when the
-// connection opened is joined by the next message, which goes out on it.
-func TestNamedQueryConnJoinsLater(t *testing.T) {
+// TestQueryConnJoinsLater: a connection opened while the host had no interface
+// up joins the ones that came up with the next message, which goes out on each.
+// So does one that is held to a name, on that interface alone.
+func TestQueryConnJoinsLater(t *testing.T) {
 	t.Parallel()
 	var ifi *net.Interface
 	for _, i := range listMulticastInterfaces() {
@@ -189,16 +206,69 @@ func TestNamedQueryConnJoinsLater(t *testing.T) {
 	if ifi == nil {
 		t.Skip("the host has no multicast interface with an address")
 	}
-	c := newNamedQueryConn([]string{ifi.Name}, slog.New(slog.DiscardHandler))
-	if err := c.wire.open(nil); err != nil {
-		t.Skipf("no mDNS sockets on this host: %v", err)
+	for _, names := range [][]string{nil, {ifi.Name}} {
+		c := newMulticastQueryConn(names, discardLog)
+		if err := c.wire.open(nil); err != nil {
+			t.Skipf("no mDNS sockets on this host: %v", err)
+		}
+		t.Cleanup(func() { _ = c.Close() })
+		if len(c.wire.joined4)+len(c.wire.joined6) != 0 {
+			t.Fatal("joined an interface at open")
+		}
+		err := c.Send([]byte("gofabric-881-later-0123456789abcdef"))
+		if !c.wire.joined4[ifi.Index] && !c.wire.joined6[ifi.Index] {
+			t.Errorf("%v: joined %v and %v (%v), want interface %d", names, c.wire.joined4, c.wire.joined6, err, ifi.Index)
+		}
+		if len(names) > 0 && (len(c.wire.joined4) > 1 || len(c.wire.joined6) > 1) {
+			t.Errorf("%v: joined %v and %v, want interface %d alone", names, c.wire.joined4, c.wire.joined6, ifi.Index)
+		}
 	}
-	defer func() { _ = c.wire.close() }()
-	if len(c.wire.joined4)+len(c.wire.joined6) != 0 {
-		t.Fatal("joined an interface at open")
+}
+
+// TestQueryConnOpensItsSocketsAgain: sockets whose receive loop gave up are
+// replaced at the next interface check. While none can be opened the old ones
+// stay, and a message sent says why nothing would come back; once closed the
+// connection opens none.
+func TestQueryConnOpensItsSocketsAgain(t *testing.T) {
+	t.Parallel()
+	stopped := errors.Join(ErrReceiveStopped, syscall.ENETDOWN)
+	broken := func(c *multicastQueryConn) *sockets {
+		s := c.newSockets()
+		s.cancel, s.loops, s.stopped = func() {}, 1, []error{stopped}
+		return s
 	}
-	err := c.Send([]byte("gofabric-881-later-0123456789abcdef"))
-	if !c.wire.joined4[ifi.Index] && !c.wire.joined6[ifi.Index] || len(c.wire.joined4) > 1 || len(c.wire.joined6) > 1 {
-		t.Fatalf("joined %v and %v (%v), want interface %d alone", c.wire.joined4, c.wire.joined6, err, ifi.Index)
+	c := newMulticastQueryConn(nil, discardLog)
+	c.wire = broken(c)
+	first := c.wire
+	refused, opened := true, 0
+	c.open = func([]net.Interface) (*sockets, error) {
+		if refused {
+			return nil, syscall.ENOBUFS
+		}
+		opened++
+		s := c.newSockets()
+		s.cancel, s.loops = func() {}, 1
+		return s, nil
+	}
+	c.describe()
+	if c.wire != first || !errors.Is(c.Send([]byte("query")), ErrReceiveStopped) {
+		t.Fatal("the sockets were given up though none could be opened")
+	}
+	refused = false
+	c.describe()
+	if c.wire == first || !first.closed || errors.Is(c.Send([]byte("query")), ErrReceiveStopped) {
+		t.Fatal("the sockets that stopped receiving are still in use")
+	}
+	c.describe()
+	if opened != 1 {
+		t.Fatalf("opened %d times, want once: the sockets receive", opened)
+	}
+	c.wire = broken(c)
+	if err := c.Close(); err != nil {
+		t.Fatal(err)
+	}
+	c.describe()
+	if c.wire.closed != true || opened != 2 {
+		t.Fatalf("closed %v, opened %d times", c.wire.closed, opened)
 	}
 }

@@ -59,6 +59,10 @@ type bus interface {
 	// NameOwner is the unique name that owns the bus name name
 	// (org.freedesktop.DBus.GetNameOwner).
 	NameOwner(ctx context.Context, name string) (string, error)
+	// Epoch tells one connection from the next. A unique name means
+	// nothing beyond the connection it was read on: a restarted bus gives
+	// the same names to other processes.
+	Epoch() uint64
 	// Close releases the bus.
 	Close() error
 }
@@ -94,6 +98,10 @@ func dialSystemBus(ctx context.Context, adapterPath dbus.ObjectPath) (*systemBus
 		_ = conn.Close()
 		return nil, wrap("connect to the system bus", "", err)
 	}
+	// The channel is registered before the calls: godbus closes the channels
+	// it knows when the connection is lost, and one registered later never.
+	b := &systemBus{conn: conn, signals: make(chan *dbus.Signal, 256), sent: sent}
+	conn.Signal(b.signals)
 	matches := [][]dbus.MatchOption{
 		{dbus.WithMatchSender(service), dbus.WithMatchInterface(ifaceObjectMgr), dbus.WithMatchMember("InterfacesAdded")},
 		{dbus.WithMatchSender(service), dbus.WithMatchInterface(ifaceObjectMgr), dbus.WithMatchMember("InterfacesRemoved")},
@@ -101,13 +109,22 @@ func dialSystemBus(ctx context.Context, adapterPath dbus.ObjectPath) (*systemBus
 	}
 	for _, m := range matches {
 		if err := conn.AddMatchSignalContext(ctx, m...); err != nil {
-			_ = conn.Close()
+			_ = b.Close()
 			return nil, wrap("org.freedesktop.DBus.AddMatch", "", err)
 		}
 	}
-	b := &systemBus{conn: conn, signals: make(chan *dbus.Signal, 256), sent: sent}
-	conn.Signal(b.signals)
 	return b, nil
+}
+
+// dialer is dialSystemBus for the adapter, as openBus takes it.
+func dialer(adapterPath dbus.ObjectPath) func(context.Context) (bus, error) {
+	return func(ctx context.Context) (bus, error) {
+		b, err := dialSystemBus(ctx, adapterPath)
+		if err != nil {
+			return nil, err // not a nil *systemBus in a bus
+		}
+		return b, nil
+	}
 }
 
 func (b *systemBus) Call(ctx context.Context, path dbus.ObjectPath, method string, args ...any) ([]any, error) {
@@ -150,6 +167,9 @@ func (b *systemBus) NameOwner(ctx context.Context, name string) (string, error) 
 	}
 	return owner, nil
 }
+
+// Epoch implements bus: a systemBus is one connection.
+func (b *systemBus) Epoch() uint64 { return 0 }
 
 func (b *systemBus) Close() error {
 	err := b.conn.Close()
@@ -297,4 +317,21 @@ func getManagedObjects(ctx context.Context, b bus) (managedObjects, error) {
 		return nil, wrap(methodGetManaged, "/", err)
 	}
 	return objs, nil
+}
+
+// adapterIn is ErrNoAdapter unless the adapter is among BlueZ's objects.
+func adapterIn(objs managedObjects, adapter dbus.ObjectPath) error {
+	if _, ok := objs[adapter][ifaceAdapter]; !ok {
+		return fmt.Errorf("%w: %s", ErrNoAdapter, adapter)
+	}
+	return nil
+}
+
+// addedInterfaces is an InterfacesAdded's object and its interfaces.
+func addedInterfaces(sig *dbus.Signal) (path dbus.ObjectPath, ifaces map[string]map[string]dbus.Variant, ok bool) {
+	if sig.Name != sigIfacesAdded {
+		return "", nil, false
+	}
+	ok = dbus.Store(sig.Body, &path, &ifaces) == nil
+	return path, ifaces, ok
 }

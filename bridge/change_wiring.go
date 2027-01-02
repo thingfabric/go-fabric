@@ -4,7 +4,9 @@
 package bridge
 
 import (
+	"slices"
 	"sync"
+	"sync/atomic"
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -26,12 +28,12 @@ import (
 // this file.
 //
 // mu guards measurementUnsubscribers, listenerWiring, listenerGeneration,
-// listenerManager, switchUnsubscribers and turn. It is a leaf lock, taken alone
+// listenerManager, switchHooks (its writes) and turn. It is a leaf lock, taken alone
 // or under the Bridge's mu (lock order b.mu → mu, never the reverse):
 // nothing of the Bridge and no host notifier is called under it — the
 // unsubscribers it hands out run after it is released. takeTurn
-// serialises the wirings, quietMu (a leaf) guards quietParked, and the
-// two tables lock themselves.
+// serialises the wirings, parkedMu (a leaf) guards what a torn-down wiring
+// parked, and the two tables lock themselves.
 type changeWiring struct {
 	// eventAccess is what the servers stated of their events when they were
 	// wired to the bridge's emitter; it has a lock of its own.
@@ -56,10 +58,12 @@ type changeWiring struct {
 	// brings up to date ([Bridge.settleWrite]).
 	listenerWiring *listenerSet
 	// quietParked holds the quiet paths a torn-down wiring parked for the
-	// next one to take up ([Bridge.parkQuietPath]); guarded by quietMu, a
-	// leaf lock.
-	quietMu     sync.Mutex
-	quietParked map[im.ConcreteAttributePath]*quietPath
+	// next one to take up ([Bridge.parkQuietPath]), and parkedEndpoints what
+	// it knew of its endpoints ([Bridge.parkEndpoints]); guarded by parkedMu,
+	// a leaf lock.
+	parkedMu        sync.Mutex
+	quietParked     map[im.ConcreteAttributePath]*quietPath
+	parkedEndpoints map[datatype.EndpointNumber]*wiredEndpoint
 	// listenerGeneration counts the wirings of the host's notifiers; a
 	// wiring that finds it moved while it registered was overtaken and
 	// detaches what it registered ([Bridge.rewireMeasurementListeners]).
@@ -68,16 +72,17 @@ type changeWiring struct {
 	// ([Bridge.rewireMeasurementListeners]); Start wires again when the
 	// manager attached since its initial assembly is another one.
 	listenerManager *subscription.Manager
-	// switchUnsubscribers holds the unsubscribe closures returned by a
-	// gesture source's WireMatterSwitchHandler (contract.SwitchGestureSource)
-	// and by a position source's WireMatterSwitchPositions
-	// (contract.SwitchPositionSource) for every
-	// bridged GenericSwitch endpoint. Drained at the start of each reassemble:
-	// the wiring registers update hooks on the underlying press DP(s),
-	// and without teardown the hooks would accumulate across
-	// reassembles — every physical press would then emit one duplicate
-	// Matter event per prior topology rebuild.
-	switchUnsubscribers []func()
+	// switchHooks are the hooks of the served topology: those a gesture
+	// source's WireMatterSwitchHandler (contract.SwitchGestureSource) and a
+	// position source's WireMatterSwitchPositions
+	// (contract.SwitchPositionSource) registered for every bridged
+	// GenericSwitch endpoint; nil while the bridge serves none. Exchanged
+	// with the topology at each reassemble and taken off after it: they sit
+	// on the underlying press DP(s), and without teardown they would
+	// accumulate across reassemblies — every physical press would then emit
+	// one duplicate Matter event per prior topology rebuild. Written under
+	// mu; a press reads it without ([changeWiring.serves]).
+	switchHooks atomic.Pointer[switchHooks]
 
 	// invokeCommits holds the changes cluster servers report while a
 	// command runs against their cluster, so the command advances the
@@ -120,29 +125,41 @@ func (w *changeWiring) manager() *subscription.Manager {
 	return w.listenerManager
 }
 
-// swapSwitchUnsubscribers installs the switch hooks' unsubscribers of a
-// new assembly and returns the previous ones.
-func (w *changeWiring) swapSwitchUnsubscribers(next []func()) (stale []func()) {
+// newSwitchHooks returns the hooks of an assembly, which tell nothing until
+// its topology is served ([changeWiring.serveSwitchHooks]).
+func (w *changeWiring) newSwitchHooks() *switchHooks { return &switchHooks{wiring: w} }
+
+// serveSwitchHooks makes next, the hooks of a new assembly, the ones that tell
+// and returns the unsubscribers of the previous ones, which tell nothing from
+// then on.
+func (w *changeWiring) serveSwitchHooks(next *switchHooks) (stale []func()) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	stale = w.switchUnsubscribers
-	w.switchUnsubscribers = next
-	return stale
+	if prev := w.switchHooks.Swap(next); prev != nil {
+		return prev.unsubs
+	}
+	return nil
 }
+
+// serves reports whether h are the hooks of the served topology. It takes no
+// lock: a host's source asks under whatever it holds.
+func (w *changeWiring) serves(h *switchHooks) bool { return w.switchHooks.Load() == h }
 
 // beginWiring starts a wiring for mgr ([Bridge.rewireMeasurementListeners]):
 // it takes the installed value listeners' unsubscribers for the caller to
-// run, moves the generation on and records mgr. The caller holds the
-// Bridge's mu, so mgr is the manager attached at this moment.
-func (w *changeWiring) beginWiring(mgr *subscription.Manager) (stale []func(), generation uint64) {
+// run, and the wiring last, whose listeners of a server that tells its own changes
+// stay until the new one took over what it serves too; it moves the generation
+// on and records mgr. The caller holds the Bridge's mu, so mgr is the manager
+// attached at this moment.
+func (w *changeWiring) beginWiring(mgr *subscription.Manager) (stale []func(), last *listenerSet, generation uint64) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	stale = w.measurementUnsubscribers
+	stale, last = w.measurementUnsubscribers, w.listenerWiring
 	w.measurementUnsubscribers = nil
 	w.listenerWiring = nil
 	w.listenerGeneration++
 	w.listenerManager = mgr
-	return stale, w.listenerGeneration
+	return stale, last, w.listenerGeneration
 }
 
 // install installs set, the wiring made under generation, unless a later
@@ -168,10 +185,20 @@ func (w *changeWiring) detachGeneration(generation uint64) []func() {
 	if w.listenerGeneration != generation {
 		return nil
 	}
+	unsubs := w.takeListenersLocked()
+	w.listenerGeneration++
+	return unsubs
+}
+
+// takeListenersLocked takes the unsubscribers of every installed value
+// listener; the caller holds w.mu.
+func (w *changeWiring) takeListenersLocked() []func() {
 	unsubs := w.measurementUnsubscribers
+	if w.listenerWiring != nil {
+		unsubs = append(slices.Clip(unsubs), w.listenerWiring.detachTold)
+	}
 	w.measurementUnsubscribers = nil
 	w.listenerWiring = nil
-	w.listenerGeneration++
 	return unsubs
 }
 
@@ -181,10 +208,10 @@ func (w *changeWiring) detachGeneration(generation uint64) []func() {
 func (w *changeWiring) detachAll() (measurements, switches []func()) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	measurements, switches = w.measurementUnsubscribers, w.switchUnsubscribers
-	w.measurementUnsubscribers = nil
-	w.listenerWiring = nil
-	w.switchUnsubscribers = nil
+	measurements = w.takeListenersLocked()
+	if hooks := w.switchHooks.Swap(nil); hooks != nil {
+		switches = hooks.unsubs
+	}
 	w.listenerGeneration++
 	return measurements, switches
 }

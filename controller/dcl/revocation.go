@@ -7,6 +7,7 @@ package dcl
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/ecdsa"
 	"crypto/sha256"
@@ -19,6 +20,7 @@ import (
 	"log/slog"
 	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -78,8 +80,15 @@ const maxCRLPointsPerIssuer = 64
 // DclCertificateService.ts:171-176 at 2fc8945be). One that is not complete is
 // not cached, so the next check asks again.
 type revocationLookup struct {
-	entries  []revocation.Entry
+	entries []revocation.Entry
+	// urls are the distribution points of the entries, one each.
+	urls     []string
 	complete bool
+}
+
+func (l *revocationLookup) add(url string, entry revocation.Entry) {
+	l.entries = append(l.entries, entry)
+	l.urls = append(l.urls, url)
 }
 
 // crlRejectedError is CrlRejectedError (DclCertificateService.ts:233): a
@@ -291,7 +300,8 @@ func (c *revocationCache) close(ctx context.Context) {
 // for the authority akid, fetched and validated on first use and again an hour
 // later, list serial (the DER INTEGER content) under the issuer whose Name has
 // the DER issuer, or under any with a nil one. While a new lookup fails, the
-// last one of the authority answers; without one, and in an offline store, the
+// last one of the authority answers, and without one, as after a restart, the
+// CRLs the CRLStore keeps of it; without those, and in an offline store, the
 // answer is not revoked. The lookup after an incomplete one asks again. A ctx that has ended is
 // an error that wraps ctx's, never "not revoked". The lookup is shared by every
 // caller asking for akid meanwhile and bounded by revocationLookupTimeout: a caller
@@ -345,11 +355,16 @@ func (c *revocationCache) revoked(ctx context.Context, akid, serial, issuer []by
 // 2fc8945be): the issuer's CRL distribution points, each processed, and the
 // CRLs in use kept for the records to write. NOT_FOUND is no CRL (cached); a transient failure that
 // left nothing usable is an error (not cached). A point whose stored CRL stands
-// in for its download did not fail.
+// in for its download did not fail. Without an answer of the ledger the stored
+// CRLs are the lookup ([revocationCache.storedLookup]). An answer with points
+// this module cannot read says nothing about what is known of them: no stored
+// CRL goes, and the known ones of points it does not list answer beside the
+// points it could read ([revocationCache.addUnlisted]), where matter.js drops
+// them (:1692-1700). BD-Matter-DCL-StoredCRLsWithoutLedger.
 func (c *revocationCache) fetch(ctx context.Context, akid string) (revocationLookup, error) {
 	empty := revocationLookup{complete: true}
 	client := withTimeout(c.ledger, revocationTimeout)
-	points, err := client.RevocationPointsByIssuer(ctx, akid)
+	answer, err := client.RevocationPointsByIssuer(ctx, akid)
 	if err != nil {
 		if dcl.IsNotFound(err) {
 			c.log.DebugContext(ctx, "dcl.revocation.none", slog.String("akid", akid))
@@ -358,16 +373,20 @@ func (c *revocationCache) fetch(ctx context.Context, akid string) (revocationLoo
 		}
 		c.log.WarnContext(ctx, "dcl.revocation.lookup_failed", slog.String("akid", akid), slog.Any("err", err),
 			slog.String("message", "No answer of the ledger on revocations of AKID "+akid+"; the next check asks again"))
+		if lookup, ok := c.storedLookup(ctx, akid); ok {
+			return lookup, nil
+		}
 		return revocationLookup{}, err
 	}
 	// A ledger's answer is not trusted to match the query (§11.23.11.7).
 	var crlPoints []dcl.RevocationPoint
-	for i := range points {
-		if p := &points[i]; p.RevocationType == dcl.RevocationTypeCRL && normalizeKeyID(p.IssuerSubjectKeyID) == akid {
+	for i := range answer.Points {
+		if p := &answer.Points[i]; p.RevocationType == dcl.RevocationTypeCRL && normalizeKeyID(p.IssuerSubjectKeyID) == akid {
 			crlPoints = append(crlPoints, *p)
 		}
 	}
-	if len(crlPoints) == 0 {
+	partial := answer.Unsupported > 0
+	if len(crlPoints) == 0 && !partial {
 		c.records.keep(akid, nil)
 		return empty, nil
 	}
@@ -381,8 +400,8 @@ func (c *revocationCache) fetch(ctx context.Context, akid string) (revocationLoo
 	for i := range results {
 		p, r := &crlPoints[i], &results[i]
 		if r.err == nil {
-			lookup.entries = append(lookup.entries, r.crl.entry)
-			inUse[p.DataURL] = r.crl.der
+			lookup.add(p.DataURL, r.crl.entry)
+			inUse[p.DataURL] = storeCRL(r.crl.der, p, perVID[p.VID] > 1)
 			c.reportOutdated(ctx, p.DataURL, r.crl)
 			continue
 		}
@@ -401,19 +420,188 @@ func (c *revocationCache) fetch(ctx context.Context, akid string) (revocationLoo
 	// lookup.
 	for i := range listed {
 		url := listed[i].DataURL
-		if der, ok := stored[url]; ok && inUse[url] == nil {
-			inUse[url] = der
+		if crl, ok := stored[url]; ok && inUse[url].DER == nil {
+			inUse[url] = crl
 		}
+	}
+	if partial {
+		gone := c.supersededUnlisted(ctx, akid, listed, inUse, stored)
+		stored = maps.Clone(stored) // it may be what is still to be saved
+		maps.DeleteFunc(stored, func(url string, _ storedCRL) bool { return gone[url] })
+		n := c.addUnlisted(ctx, akid, &lookup, listed, stored, gone)
+		for url, crl := range stored {
+			if _, ok := inUse[url]; !ok {
+				inUse[url] = crl
+			}
+		}
+		c.log.WarnContext(ctx, "dcl.revocation.partial_answer", slog.String("akid", akid), slog.Int("ignored", answer.Unsupported), slog.Int("count", n),
+			slog.String("message", fmt.Sprintf("%d revocation points of AKID %s cannot be read; %d known CRLs of points the answer does not show stay in use", answer.Unsupported, akid, n)))
 	}
 	// What the store holds but did not give may be newer than the downloads.
 	if known {
 		c.records.keep(akid, inUse)
 	}
-	if len(lookup.entries) == 0 && transient > 0 {
-		return revocationLookup{}, dclErrorf("No CRL of AKID %s could be downloaded", akid)
+	if len(lookup.entries) == 0 && (transient > 0 || partial) {
+		return revocationLookup{}, dclErrorf("No CRL of AKID %s could be used", akid)
 	}
-	lookup.complete = transient == 0 && !cut
+	lookup.complete = transient == 0 && !cut && !partial
 	return lookup, nil
+}
+
+// addUnlisted adds to lookup what is known of points listed does not have: the
+// entries of this process's last lookup, and the stored CRLs of the others, each
+// checked as in [revocationCache.storedLookup], but none of gone. It returns how many
+// it added.
+func (c *revocationCache) addUnlisted(ctx context.Context, akid string, lookup *revocationLookup, listed []dcl.RevocationPoint, stored storedCRLs, gone map[string]bool) int {
+	before := len(lookup.entries)
+	seen := maps.Clone(gone)
+	for i := range listed {
+		seen[listed[i].DataURL] = true
+	}
+	c.mu.Lock()
+	last := c.last[akid]
+	c.mu.Unlock()
+	for i, url := range last.urls {
+		if !seen[url] {
+			lookup.add(url, last.entries[i])
+		}
+	}
+	for _, url := range last.urls {
+		seen[url] = true
+	}
+	unlisted := maps.Clone(stored)
+	maps.DeleteFunc(unlisted, func(url string, _ storedCRL) bool { return seen[url] })
+	c.addStored(ctx, akid, lookup, unlisted)
+	return len(lookup.entries) - before
+}
+
+// supersededUnlisted are the CRLs of stored to let go of beside an answer that was
+// read in part: of the points listed does not have, those past
+// [maxCRLPointsPerIssuer], the ones issued first. Only a CRL goes that another one,
+// of inUse or of stored, supersedes ([acceptedCRL.supersedes]), so that none goes
+// that alone holds a revocation; where too few do, more stay, with a warning. An
+// issuer that renames its points while one of them stays unreadable would otherwise
+// add a CRL with each name.
+func (c *revocationCache) supersededUnlisted(ctx context.Context, akid string, listed []dcl.RevocationPoint, inUse, stored storedCRLs) map[string]bool {
+	gone := map[string]bool{}
+	unlisted := maps.Clone(stored)
+	for i := range listed {
+		delete(unlisted, listed[i].DataURL)
+	}
+	excess := len(unlisted) - maxCRLPointsPerIssuer
+	if excess <= 0 {
+		return gone
+	}
+	all := maps.Clone(unlisted)
+	maps.Copy(all, inUse)
+	type scope struct{ signer, distributionPoint string }
+	byScope := map[scope][]acceptedCRL{}
+	type issued struct {
+		url string
+		scope
+		acceptedCRL
+	}
+	var candidates []issued
+	for url, crl := range all {
+		if crl.Signer == nil {
+			continue
+		}
+		accepted, err := c.authenticateStored(ctx, crl.Signer.point(akid, url), crl)
+		if err != nil {
+			continue // it says nothing now, and may again
+		}
+		signer := *crl.Signer
+		signer.Partitioned = false // the CRL names its distribution point then
+		of := scope{fmt.Sprintf("%+v", signer), accepted.distributionPoint}
+		if !accepted.thisUpdate.After(c.clock.Now()) {
+			byScope[of] = append(byScope[of], accepted)
+		}
+		if _, ok := unlisted[url]; ok {
+			candidates = append(candidates, issued{url, of, accepted})
+		}
+	}
+	slices.SortFunc(candidates, func(a, b issued) int {
+		return cmp.Or(a.thisUpdate.Compare(b.thisUpdate), strings.Compare(a.url, b.url))
+	})
+	for i := range candidates {
+		old := &candidates[i]
+		if len(gone) == excess {
+			break
+		}
+		if slices.ContainsFunc(byScope[old.scope], func(crl acceptedCRL) bool { return crl.supersedes(old.acceptedCRL) }) {
+			gone[old.url] = true
+		}
+	}
+	if left := len(unlisted) - len(gone); left > maxCRLPointsPerIssuer {
+		c.log.WarnContext(ctx, "dcl.revocation.stored_beyond_bound", slog.String("akid", akid), slog.Int("count", left), slog.Int("max", maxCRLPointsPerIssuer),
+			slog.String("message", fmt.Sprintf("%d stored CRLs of AKID %s are of points the ledger's answer does not show; no newer CRL holds what they revoke, so all stay", left, akid)))
+	}
+	return gone
+}
+
+// storedLookup is the lookup of akid from the stored CRLs alone, for a ledger
+// that gives no answer: a revocation the store knows of holds after a restart
+// too. Each CRL passes the checks of a download again, its signer's chain to the
+// trust store included, and one past its nextUpdate counts as it does beside a
+// point that cannot be reached. The lookup is not complete, so the next check
+// asks the ledger again. ok is false with a lookup of this process, which is the
+// newer answer, and without a usable CRL: nothing is known then. matter.js
+// reads its stored CRLs only once it has the points (the doc comment of isRevoked,
+// DclCertificateService.ts:781-783; #loadStoredCrls, :1702 at 2fc8945be). BD-Matter-DCL-StoredCRLsWithoutLedger.
+func (c *revocationCache) storedLookup(ctx context.Context, akid string) (_ revocationLookup, ok bool) {
+	c.mu.Lock()
+	_, known := c.last[akid]
+	c.mu.Unlock()
+	if known {
+		return revocationLookup{}, false
+	}
+	stored, _ := c.records.load(ctx, akid)
+	var lookup revocationLookup
+	c.addStored(ctx, akid, &lookup, stored)
+	if len(lookup.entries) == 0 {
+		return revocationLookup{}, false
+	}
+	c.log.WarnContext(ctx, "dcl.revocation.stored_lists", slog.String("akid", akid), slog.Int("count", len(lookup.entries)),
+		slog.String("message", "The stored CRLs of AKID "+akid+" are used until the ledger answers"))
+	return lookup, true
+}
+
+// addStored adds to lookup the CRLs of stored that pass the checks of a
+// download again, each with the signer it was accepted with: all of them, also past
+// [maxCRLPointsPerIssuer], since one left out may be the only one to hold a
+// revocation.
+func (c *revocationCache) addStored(ctx context.Context, akid string, lookup *revocationLookup, stored storedCRLs) {
+	points := make([]dcl.RevocationPoint, 0, len(stored))
+	for _, url := range slices.Sorted(maps.Keys(stored)) {
+		if signer := stored[url].Signer; signer != nil {
+			points = append(points, signer.point(akid, url))
+		}
+	}
+	for i := range points {
+		p := &points[i]
+		crl, err := c.authenticateStored(ctx, *p, stored[p.DataURL])
+		if err != nil {
+			c.storedRefused(ctx, p.DataURL, err)
+			continue
+		}
+		lookup.add(p.DataURL, crl.entry)
+		c.reportOutdated(ctx, p.DataURL, crl)
+	}
+}
+
+// authenticateStored is the stored CRL of p, checked as a download is, with the
+// signer it was accepted with.
+func (c *revocationCache) authenticateStored(ctx context.Context, p dcl.RevocationPoint, stored storedCRL) (acceptedCRL, error) {
+	auth, err := c.anchorCRLSigner(p)
+	if err != nil {
+		return acceptedCRL{}, err
+	}
+	return authenticateCRL(context.WithoutCancel(ctx), p, stored.DER, auth, stored.Signer.Partitioned)
+}
+
+func (c *revocationCache) storedRefused(ctx context.Context, url string, err error) {
+	c.log.DebugContext(ctx, "dcl.revocation.stored_refused", slog.String("url", url), slog.Any("err", err),
+		slog.String("message", "The stored CRL of "+url+" no longer passes the checks and is not used"))
 }
 
 // acceptedCRL is a CRL the checks of Matter Core §6.2.4.1 let through (AcceptedCrl,
@@ -424,6 +612,22 @@ type acceptedCRL struct {
 	der        []byte
 	thisUpdate time.Time
 	nextUpdate *time.Time // nil when the CRL does not say
+	// distributionPoint is the one its IDP names, "" for none.
+	distributionPoint string
+}
+
+// supersedes reports whether crl, of the same signer and the same scope as old, was
+// issued later and revokes all that old revokes.
+func (crl acceptedCRL) supersedes(old acceptedCRL) bool {
+	if !crl.thisUpdate.After(old.thisUpdate) {
+		return false
+	}
+	for serial := range old.entry.Serials {
+		if _, ok := crl.entry.Serials[serial]; !ok {
+			return false
+		}
+	}
+	return true
 }
 
 // pointResult is what one distribution point gave.
@@ -451,7 +655,7 @@ func (c *revocationCache) processPoints(ctx context.Context, points []dcl.Revoca
 		wg.Go(func() {
 			defer func() { <-slots }()
 			p := points[i]
-			results[i].crl, results[i].err = c.processRevocationPoint(ctx, p, perVID[p.VID] > 1, stored[p.DataURL])
+			results[i].crl, results[i].err = c.processRevocationPoint(ctx, p, perVID[p.VID] > 1, stored[p.DataURL].DER)
 		})
 	}
 	wg.Wait()
@@ -465,7 +669,7 @@ func (c *revocationCache) boundPoints(akid string, points []dcl.RevocationPoint)
 	if cut = len(points) > maxCRLPointsPerIssuer; cut {
 		c.log.Warn("dcl.revocation.too_many_points", slog.String("akid", akid), slog.Int("count", len(points)),
 			slog.Int("max", maxCRLPointsPerIssuer),
-			slog.String("message", fmt.Sprintf("DCL lists %d CRL points for AKID %s; the first %d are used and the lookup is incomplete", len(points), akid, maxCRLPointsPerIssuer)))
+			slog.String("message", fmt.Sprintf("%d CRL points for AKID %s; the first %d are used and the lookup is incomplete", len(points), akid, maxCRLPointsPerIssuer)))
 		points = points[:maxCRLPointsPerIssuer]
 	}
 	perVID = map[datatype.VendorID]int{}
@@ -497,8 +701,7 @@ func (c *revocationCache) processRevocationPoint(ctx context.Context, p dcl.Revo
 		if err == nil {
 			previous = &crl
 		} else {
-			c.log.DebugContext(ctx, "dcl.revocation.stored_refused", slog.String("url", p.DataURL), slog.Any("err", err),
-				slog.String("message", "The stored CRL of "+p.DataURL+" no longer passes the checks and is not used"))
+			c.storedRefused(ctx, p.DataURL, err)
 		}
 	}
 	downloaded, err := c.acceptDownload(ctx, p, auth, partitioned)
@@ -742,6 +945,7 @@ func authenticateCRL(ctx context.Context, p dcl.RevocationPoint, crlDER []byte, 
 	return acceptedCRL{
 		entry: revocation.Entry{Serials: crl.serials, Issuer: auth.name},
 		der:   crlDER, thisUpdate: *crl.thisUpdate, nextUpdate: crl.nextUpdate,
+		distributionPoint: crl.issuingDistributionPointURI,
 	}, nil
 }
 

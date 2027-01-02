@@ -49,7 +49,7 @@ var heldByHand = map[string]int{
 	"method EmitEvent":                 17,
 	"method Handle":                    17,
 	"method MatterDataVersion":         55,
-	"method MatterDescribe":            50,
+	"method MatterDescribe":            51,
 	"method OnAttributeChange":         54,
 	"method OnAttributeReport":         7,
 	"method SetAttributes":             47,

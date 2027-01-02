@@ -122,7 +122,7 @@ func twoFabricStore(t *testing.T) *store.Store {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	if err := store.Apply(ctx, db); err != nil {
+	if err := store.Apply(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	st := store.New(db)

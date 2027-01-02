@@ -106,8 +106,6 @@ type served struct {
 
 	log     *slog.Logger
 	signals observe.ContextListeners[CameraSignal]
-
-	withdraw func(context.Context) error
 }
 
 // servesEndpoints reports whether cfg composes a tree at all.
@@ -115,16 +113,12 @@ func servesEndpoints(cfg Config) bool { return cfg.Camera != nil || cfg.OTA != n
 
 // serveEndpoints composes the tree cfg asks for and installs it into the
 // client stack's Interaction Model server; nothing is composed without
-// [Config.Camera].
-func (c *Controller) serveEndpoints(ctx context.Context, cfg Config, log *slog.Logger) error {
+// [Config.Camera] and [Config.OTA].
+func (c *Controller) serveEndpoints(cfg Config, log *slog.Logger) error {
 	if !servesEndpoints(cfg) {
 		return nil
 	}
-	//nolint:contextcheck // assembly: the tree's constructors read no request; their own Background is the no-request base
-	if err := c.composeTree(cfg, log); err != nil {
-		return err
-	}
-	return c.advertiseOperational(ctx, cfg)
+	return c.composeTree(cfg, log)
 }
 
 // composeTree builds the tree and installs it.
@@ -374,18 +368,19 @@ func (c *Controller) OnCameraSignal(fn func(ctx context.Context, sig CameraSigna
 }
 
 // advertiseOperational publishes the operational record of RootNodeID
-// (`_matter._tcp`, Matter §4.3.1), so that a node of the fabric can open
-// CASE to the controller when no session of ours is alive — chip's
-// camera-app falls back to it (OperationalSessionSetup.cpp:119,:138-142
-// at 043d5633). matter.js's ServerNode advertises it for every fabric it
-// holds (OperationalMdnsAdvertisement); the controller holds one. The
-// record is the bridge's (bridge.AnnounceFabric) with the controller's
-// port, TCP roles and session intervals.
+// (`_matter._tcp`, Matter §4.3.1), so that a node of the fabric finds the
+// controller when no session of ours is alive. Every controller needs that,
+// whether or not it serves endpoints: a long-idle-time device that restarted
+// resolves the record to send its Check-In, and without it the device never
+// says that it is there again; a device re-establishes a subscription it kept
+// the same way; and chip's camera-app falls back to it
+// (AttachToExistingSecureSession, OperationalSessionSetup.cpp:119,:138-142 at 043d5633). matter.js's
+// controller is online with its fabric and advertises it for that reason alone
+// (enterOperationalMode,
+// packages/node/src/behavior/system/commissioning/CommissioningServer.ts:244-263,
+// :325-330 at 2fc8945be). The record is the bridge's (bridge.AnnounceFabric)
+// with the controller's port, TCP roles and session intervals.
 func (c *Controller) advertiseOperational(ctx context.Context, cfg Config) error {
-	if c.served == nil {
-		return nil
-	}
-	adv := c.openAdvertiser(cfg.Advertiser)
 	f, ok := c.fabric.Lookup(c.fabric.AddressOf(c.fabric.RootNodeID))
 	if !ok || f.Identity == nil {
 		return errors.New("controller: the fabric's identity is not loaded")
@@ -403,13 +398,5 @@ func (c *Controller) advertiseOperational(ctx context.Context, cfg Config) error
 		opCfg.SessionActiveInterval = uint32(s.Active.Milliseconds())           //nolint:gosec // G115: validated by Intervals.Validate
 		opCfg.SessionActiveThreshold = uint32(s.ActiveThreshold.Milliseconds()) //nolint:gosec // G115: validated by Intervals.Validate
 	}
-	svc := mdns.BuildOperationalService(opCfg)
-	if err := adv.Publish(ctx, svc, mdns.EventStartup); err != nil {
-		return fmt.Errorf("controller: operational advertisement: %w", err)
-	}
-	c.served.withdraw = func(ctx context.Context) error {
-		return adv.Withdraw(ctx, svc.InstanceName, mdns.ServiceTypeOperational)
-	}
-	c.log.InfoContext(ctx, "controller.serve.advertised", slog.String("instance", svc.InstanceName), slog.Int("port", int(opCfg.Port)))
-	return nil
+	return c.announced.publish(ctx, mdns.BuildOperationalService(opCfg))
 }

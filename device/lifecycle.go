@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/internal/deviceseam"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/serialqueue"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -49,7 +50,7 @@ func init() {
 		fn()
 	}
 	deviceseam.OwnSpec = ownSpec
-	deviceseam.Attach = func(ep any, h deviceseam.Host) (func(), bool, error) {
+	deviceseam.Attach = func(ep any, h deviceseam.Host) (deviceseam.Detach, bool, error) {
 		owner, ok := ep.(interface{ base() *Device })
 		if !ok {
 			return nil, false, nil
@@ -104,11 +105,12 @@ func (d *Device) attach(h deviceseam.Host) error {
 	return nil
 }
 
-// detach unbinds d and the parts it holds now, then stops their queues —
-// each once it ran what it holds — and their subscriptions on host ports.
+// detach unbinds d and the parts it holds now and stops their queues and their
+// subscriptions on host ports. It waits for no callback: drained is what each queue
+// still has to run, and the callbacks' contexts end when ctx does ([queue]).
 // A part moved to another owner since ([Device.AddPart]) is no longer in
 // d's tree and is not touched.
-func (d *Device) detach() {
+func (d *Device) detach(ctx context.Context) (drained serialqueue.Drain) {
 	composeMu.Lock()
 	tree := d.treeLocked()
 	for _, x := range tree {
@@ -116,8 +118,9 @@ func (d *Device) detach() {
 	}
 	composeMu.Unlock()
 	for _, x := range tree {
-		x.stop()
+		drained = append(drained, x.stop(ctx)...)
 	}
+	return drained
 }
 
 // treeLocked is d and its descendants, d first; composeMu is held.
@@ -157,12 +160,13 @@ func (d *Device) start() {
 }
 
 // stop ends what start began, unless d is bound again meanwhile: the
-// subscriptions first, then the queue, which runs what it holds.
-func (d *Device) stop() {
+// subscriptions first, then the queue, which runs what it holds (drained). No
+// callback is waited for under d.life, which a start of the same device takes.
+func (d *Device) stop(ctx context.Context) (drained serialqueue.Drain) {
 	d.life.Lock()
 	defer d.life.Unlock()
 	if !d.running || d.hostOf() != nil {
-		return
+		return nil
 	}
 	d.running = false
 	unbind := d.unbind
@@ -172,7 +176,7 @@ func (d *Device) stop() {
 			u()
 		}
 	}
-	d.queue.Stop()
+	return d.queue.Stop(ctx)
 }
 
 // subscribe makes the subscriptions the device's servers hold on host
@@ -416,7 +420,9 @@ func (d *Device) OnChanged(clusterID datatype.ClusterID, fn func(ctx context.Con
 // node. A change reported while it is not added is not delivered. fn
 // takes the context captured when the change was reported, entered
 // (internal/hostcall.Enter): the host's values stay, the module's request
-// values of the ended request do not.
+// values of the ended request do not. That context ends when the removal of the
+// device, or the node's Stop, no longer waits for fn: a fn that calls something
+// that may not answer passes it on.
 func (d *Device) OnChangedAsync(clusterID datatype.ClusterID, fn func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	if fn == nil {
 		return func() {}
@@ -424,6 +430,6 @@ func (d *Device) OnChangedAsync(clusterID datatype.ClusterID, fn func(ctx contex
 	q := d.queue
 	return d.OnChanged(clusterID, func(ctx context.Context, c contract.Change) {
 		ctx = hostcall.Enter(ctx)
-		q.Enqueue(func() { fn(ctx, c) })
+		q.Enqueue(ctx, func(ctx context.Context) { fn(ctx, c) })
 	})
 }

@@ -413,8 +413,9 @@ func (s *Server) RecordPowerRangeAdjustEnd(ctx context.Context, data PowerRangeA
 // events see the entered context; it is not abortable. An accessor, a
 // configuration setter and Close take none.
 type Host interface {
-	// Close stops the adjustment and pause timers.
-	Close()
+	// Close stops the adjustment and pause timers and waits for the host's hook that
+	// runs, the cancel of an interrupted session among them, until ctx ends at most.
+	Close(ctx context.Context) error
 }
 
 // Host returns the mounted server's host methods when it implements
@@ -442,6 +443,18 @@ type DemPowerRangeManager interface {
 	// CancelPowerRangeAdjust ends the adjustment before that. The user's
 	// opt-out (CauseUserOptOut) ends it whatever the answer.
 	CancelPowerRangeAdjust(ctx context.Context, cause CauseEnum) error
+}
+
+// DemInterruptedEnergy is what a [DemManager] may implement beside its own
+// methods: the energy of a power adjustment, or a power range adjustment,
+// that the end of the process interrupted. PowerAdjustEnd and
+// PowerRangeAdjustEnd have to name it. ApproxEnergyDuringSession cannot
+// say that it is not known, so without this port, or an answer, the kit's
+// server ends such an adjustment without the event.
+type DemInterruptedEnergy interface {
+	// InterruptedSessionEnergy is the energy since the adjustment began, in mWh;
+	// false when the host does not know it. It is asked after the cancel hook.
+	InterruptedSessionEnergy(ctx context.Context) (energyMwh int64, known bool)
 }
 
 // DemManager is the device's energy management behind the kit's

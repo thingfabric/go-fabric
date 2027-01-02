@@ -83,7 +83,7 @@ func TestNewSealedMovesTheValuesV3Sealed(t *testing.T) {
 	ctx := t.Context()
 	code, key, pending := []byte("MT:V3SEALEDCODE00"), bytes.Repeat([]byte{0xA1}, 16), bytes.Repeat([]byte{0xB2}, 16)
 	db := v3Registry(t, internalSealer(t, 1), code, key, pending)
-	if err := Upgrade(ctx, db); err != nil {
+	if err := Upgrade(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	var moved, sealed int
@@ -192,7 +192,7 @@ func TestUpgradeMovesOnce(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if err := Apply(ctx, db); err != nil {
+		if err := Apply(ctx, db, nil); err != nil {
 			t.Fatal(err)
 		}
 		if code, err := s.LoadEntry(ctx, "n", codeEntry); err != nil || len(code) != 0 {
@@ -205,6 +205,68 @@ func TestUpgradeMovesOnce(t *testing.T) {
 		if err != nil || len(eps) != 1 || len(eps[0].Clusters) != 2 {
 			t.Errorf("%s: the image after Upgrade = %+v, %v; want both reported clusters", name, eps, err)
 		}
+	}
+}
+
+// TestUpgradeMovesAnOlderReleasesNodes: a node a release before v4 commissioned
+// in a registry v4 had moved already becomes one of this release, at every
+// open there is one. It gives way to nothing but a commissioning the registry
+// holds: that one stays, and so do the rows beside it.
+func TestUpgradeMovesAnOlderReleasesNodes(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db, _ := internalDB(t)
+	s := New(db)
+	record := store.Setting("record")
+	older := func(node string, cluster datatype.ClusterID, field datatype.AttributeID, value string) {
+		t.Helper()
+		if err := s.Save(ctx, node, 0, cluster, map[datatype.AttributeID][]byte{field: []byte(value)}, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	entry := func(node string, key store.SettingKey, field uint32) string {
+		t.Helper()
+		e, err := s.LoadEntry(ctx, node, key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(e[field])
+	}
+	// "created" is known here and has no address, "both" has one.
+	for node, fields := range map[string]map[uint32][]byte{"created": {4: []byte("new")}, "both": {0: []byte("new")}} {
+		if err := s.SaveEntries(ctx, node, map[store.SettingKey]map[uint32][]byte{record: fields}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, node := range []string{"created", "both", "paired"} {
+		older(node, v3RecordCluster, 0, "old address")
+		older(node, v3RecordCluster, 4, "old")
+		older(node, v3OnboardingCluster, 0, "old code")
+		older(node, 0x28, 3, "product")
+	}
+	older("reported", v3RecordCluster, 4, "no address")
+	for range 2 {
+		if err := Apply(ctx, db, nil); err != nil {
+			t.Fatal(err)
+		}
+		for _, node := range []string{"created", "paired"} {
+			if a, c, code := entry(node, record, 0), entry(node, record, 4), entry(node, codeEntry, 0); a != "old address" || c != "old" || code != "old code" {
+				t.Errorf("%s: address %q, field 4 %q, code %q; want the older release's", node, a, c, code)
+			}
+			if eps, err := s.Load(ctx, node); err != nil || len(eps) != 1 || len(eps[0].Clusters) != 1 {
+				t.Errorf("%s: the image is %+v, %v; want what the device reported alone", node, eps, err)
+			}
+		}
+		if a, code := entry("both", record, 0), entry("both", codeEntry, 0); a != "new" || code != "" {
+			t.Errorf("both: address %q, code %q; want the newer release's", a, code)
+		}
+		if a := entry("reported", record, 4); a != "" {
+			t.Errorf("a row without a commissioning became the record entry %q", a)
+		}
+		older("later", v3RecordCluster, 0, "old address")
+	}
+	if err := Apply(ctx, db, nil); err != nil || entry("later", record, 0) != "old address" {
+		t.Errorf("a node the older release paired later is not moved (%v)", err)
 	}
 }
 
@@ -284,7 +346,7 @@ func TestNewRefusesToDeleteUnmovedSealedValues(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	db := v3Registry(t, internalSealer(t, 1), []byte("MT:V3SEALEDCODE00"), bytes.Repeat([]byte{0xA1}, 16), bytes.Repeat([]byte{0xB2}, 16))
-	if err := Upgrade(ctx, db); err != nil {
+	if err := Upgrade(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	s := New(db)
@@ -310,5 +372,44 @@ func TestNewRefusesToDeleteUnmovedSealedValues(t *testing.T) {
 	var left int
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM matter_client_values WHERE node_id = 'n'`).Scan(&left); err != nil || left != 0 {
 		t.Errorf("values left after EraseNode = %d, %v; want 0", left, err)
+	}
+}
+
+// TestAnUpgradeTheDatabaseRefusesChangesNothing: the steps due are written together,
+// so that one the database does not take leaves the registry as the release before
+// wrote it, and the next open that is let does all of them.
+func TestAnUpgradeTheDatabaseRefusesChangesNothing(t *testing.T) {
+	t.Parallel()
+	for name, on := range map[string]string{
+		"an entry of the older node":  "INSERT ON matter_client_entries",
+		"its row in the image":        "DELETE ON matter_client_values",
+		"the version beside that row": "DELETE ON matter_client_versions",
+		"the stamp":                   "INSERT ON matter_client_metadata",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ctx := t.Context()
+			db, _ := internalDB(t)
+			version := datatype.DataVersion(1)
+			if err := New(db).Save(ctx, "paired", 0, v3RecordCluster, map[datatype.AttributeID][]byte{0: []byte("address")}, &version); err != nil {
+				t.Fatal(err)
+			}
+			exec(t, db, `DELETE FROM matter_client_metadata WHERE key = '`+metadataKeySchemaVersion+`'`)
+			before := dumpTables(t, db)
+			exec(t, db, `CREATE TRIGGER refuse BEFORE `+on+` BEGIN SELECT RAISE(ABORT, 'refused'); END`)
+			if err := Upgrade(ctx, db, nil); err == nil || !strings.Contains(err.Error(), "refused") {
+				t.Errorf("Upgrade = %v, want the database's refusal", err)
+			}
+			if after := dumpTables(t, db); after != before {
+				t.Errorf("the registry after the refusal:\n%s\nwant\n%s", after, before)
+			}
+			exec(t, db, `DROP TRIGGER refuse`)
+			if err := Upgrade(ctx, db, nil); err != nil {
+				t.Fatal(err)
+			}
+			if e, err := New(db).LoadEntry(ctx, "paired", store.Setting("record")); err != nil || string(e[0]) != "address" {
+				t.Errorf("the node's entry after the upgrade: %q, %v", e[0], err)
+			}
+		})
 	}
 }

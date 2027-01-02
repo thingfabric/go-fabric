@@ -410,7 +410,7 @@ nothing breaks.
 | `d.WiFiNetworkManagement().Underlying().(*netinfra.WiFiManagementServer).SetNetworkCredentials(…)` | `d.WiFiNetworkManagement().Host().SetNetworkCredentials(…)` |
 | `d.ThreadNetworkDirectory().Underlying().(*netinfra.ThreadDirectoryServer).ReloadNetworks(ctx)` | `d.ThreadNetworkDirectory().Host().ReloadNetworks(ctx)` |
 | `….Underlying().(*energy.EvseServer).SetHardwareState(…)`, `.Close()` | `d.EnergyEvse().Host().SetHardwareState(…)`, `.Close()` |
-| `….Underlying().(*energy.DeviceEnergyManagementServer).Close()` | `d.DeviceEnergyManagement().Host().Close()` |
+| `….Underlying().(*energy.DeviceEnergyManagementServer).Close()` | `d.DeviceEnergyManagement().Host().Close(ctx)` |
 | a kit server's setter the typed `Set` reaches (`thermo.ThermostatServer.SetPresets`, `appliance.MicrowaveServer.SetCookTime`, …) | `Set(Patch{…})` |
 | `….Underlying().(*core.Binding).Entries()` | `d.Binding().Host().Entries()` |
 | `….Underlying().(*camera.Provider).Sessions()`, `.Answer(…)`, `.End(…)` | `d.WebRtcTransportProvider().Host().Sessions()`, `.Answer(…)`, `.End(…)` |

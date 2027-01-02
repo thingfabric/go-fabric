@@ -42,6 +42,7 @@ func fullRecord() Record {
 		TCPSupport:                &discovery.SupportedTransports{TCPServer: true},
 		LongIdleTimeOperatingMode: &yes,
 		leaving:                   true,
+		commissioning:             true,
 	}
 }
 

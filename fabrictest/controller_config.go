@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/storeimage"
 	"thingfabric.dev/go-fabric/internal/storeseam"
 	"thingfabric.dev/go-fabric/store"
+	"thingfabric.dev/go-fabric/transport/udp"
 )
 
 // ControllerConfig is a controller.Config wired to the site, for a
@@ -48,9 +49,9 @@ import (
 // controller with controller.New and closes it before the site closes —
 // under [Site.Run] with a fake clock, as every call that waits on the
 // network. With a fake clock New itself and the pairing run under
-// Site.Run too. The site's devices do not resolve such a controller as an
-// operational peer (a device's subscription re-establishment and an ICD
-// Check-In reach the controllers of [Site.AddController] only).
+// Site.Run too. The site's devices resolve the controller by the operational
+// record it publishes through the configuration's Advertiser; with another one
+// a device's subscription re-establishment and an ICD Check-In do not find it.
 //
 // It is the composition of [Site.AddController] for the role's own
 // composition root — matter.js's MockSite builds its controller as a
@@ -70,15 +71,11 @@ func (s *Site) ControllerConfig(opts ControllerOptions) controller.Config {
 	if opts.Label == "" {
 		opts.Label = "fabrictest"
 	}
-	cfg, err := s.controllerConfig(index, g, opts, db, s.controllerAdvertiser(index, s.controllerAddr(index)))
-	if err != nil {
-		s.tb.Fatalf("fabrictest: controller %d: %v", index, err)
-	}
-	return cfg
+	return s.controllerConfig(index, g, opts, db, s.controllerAdvertiser(index, s.controllerAddr(index)))
 }
 
 // controllerDB is a controller's database with its schemas (controller.New).
-var controllerDB = storeimage.NewTemplate(store.Apply, sqlstore.Apply)
+var controllerDB = storeimage.NewTemplate(storeimage.New(store.Apply), storeimage.New(sqlstore.Apply))
 
 // openControllerDB opens the SQLite database of controller index in the
 // site's directory as controller.OpenDB does, its calls counted in g and its
@@ -122,7 +119,7 @@ func (s *Site) controllerAddr(index int) *net.UDPAddr {
 // socket bound here left the TCP twin of its ephemeral port to chance — a
 // TCP socket elsewhere on the machine holding the number failed New with
 // EADDRINUSE.
-func (s *Site) controllerConfig(index int, g *inflight.Group, opts ControllerOptions, db *sql.DB, adv *controllerAdvertiser) (controller.Config, error) {
+func (s *Site) controllerConfig(index int, g *inflight.Group, opts ControllerOptions, db *sql.DB, adv *controllerAdvertiser) controller.Config {
 	log := opts.Logger
 	if log == nil {
 		log = s.log
@@ -144,12 +141,8 @@ func (s *Site) controllerConfig(index int, g *inflight.Group, opts ControllerOpt
 	}
 	if s.net == nil {
 		cfg.Listen = loopbackListen
-		return cfg, nil
+		return cfg
 	}
-	l, err := s.listen(index, g)
-	if err != nil {
-		return cfg, fmt.Errorf("listen: %w", err)
-	}
-	cfg.Listener = l
-	return cfg, nil
+	cfg.OpenListener = func() (*udp.Listener, error) { return s.listen(index, g) }
+	return cfg
 }

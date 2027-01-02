@@ -30,6 +30,8 @@ var bridgeComponentFiles = map[string][]string{
 	"groupMembership":   {"group_membership.go", "group_membership_access_test.go"},
 	"reporter":          {"reporter.go", "reporter_access_test.go", "report_state.go", "subscribe_report.go"},
 	"scRouter":          {"sc_router.go", "sc_router_access_test.go"},
+	"udpServing":        {"udp_serve.go"},
+	"servedDevices":     {"served_devices.go"},
 	"sessionRoutes":     {"session_routes.go", "session_routes_access_test.go"},
 }
 
@@ -37,11 +39,11 @@ var bridgeComponentFiles = map[string][]string{
 // measured. The decomposition moves fields into components; a change that
 // lowers the count lowers the ratchet in the same commit, and no change
 // raises it without a decision recorded in ADR 0005.
-const bridgeFieldCountRatchet = 75
+const bridgeFieldCountRatchet = 74
 
 // bridgeFileLinesRatchet is the line count of the largest non-test file
 // of this package, measured; held as bridgeFieldCountRatchet is.
-const bridgeFileLinesRatchet = 1451
+const bridgeFileLinesRatchet = 1438
 
 // TestBridgeComponentStateIsPrivate is the standing guard of ADR 0005's
 // ownership rule: the fields of a component type are touched only in the

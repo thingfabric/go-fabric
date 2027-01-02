@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"sync"
 
@@ -88,6 +89,9 @@ type ClientManagementConfig struct {
 	// keeps them in memory.
 	Store Store
 	Key   string
+	// Logger gets a warning about what the stored record does not carry over
+	// from an earlier release; nil is [slog.Default].
+	Logger *slog.Logger
 }
 
 // ClientManagement implements [contract.ClusterServer] for
@@ -168,6 +172,7 @@ func NewClientManagement(ctx context.Context, cfg ClientManagementConfig) (*Clie
 	if err := m.rec.validate(m.key); err != nil {
 		return nil, err
 	}
+	m.forgetCounts(ctx)
 	m.ids.next = m.rec.Next
 	handlers := map[datatype.CommandID]specserver.CommandHandler{
 		tcldef.CmdProvisionEndpoint: m.provision,

@@ -8,9 +8,9 @@ import (
 	"errors"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"sync"
 
+	"thingfabric.dev/go-fabric/internal/atomicfile"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -51,8 +51,9 @@ func (m *MemoryStore) Save(_ context.Context, data []byte) error {
 	return nil
 }
 
-// FileStore is a [Store] in the file the host names, written through a
-// temporary file and a rename.
+// FileStore is a [Store] in the file the host names, written through a file
+// beside it (Path with ".part-" and digits appended) and a rename. What a killed
+// process left of a save goes with the next one. The file belongs to one process.
 type FileStore struct {
 	// Path is the file.
 	Path string
@@ -62,7 +63,9 @@ type FileStore struct {
 func (f FileStore) Load(context.Context) ([]byte, error) { return readFile(f.Path) }
 
 // Save implements [Store].
-func (f FileStore) Save(_ context.Context, data []byte) error { return writeFile(f.Path, data) }
+func (f FileStore) Save(_ context.Context, data []byte) error {
+	return atomicfile.WriteFile(f.Path, data)
+}
 
 // readFile is the content of the file at path; nil and no error without one.
 func readFile(path string) ([]byte, error) {
@@ -71,31 +74,6 @@ func readFile(path string) ([]byte, error) {
 		return nil, nil
 	}
 	return b, err
-}
-
-// writeFile replaces the file at path. The temporary file is synced before the
-// rename, so a crash leaves the former file or the new one, not a short one
-// (as bdx.FileSink).
-func writeFile(path string, data []byte) error {
-	tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*")
-	if err != nil {
-		return err
-	}
-	if _, err := tmp.Write(data); err != nil {
-		_ = tmp.Close()
-		_ = os.Remove(tmp.Name())
-		return err
-	}
-	if err := tmp.Sync(); err != nil {
-		_ = tmp.Close()
-		_ = os.Remove(tmp.Name())
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		_ = os.Remove(tmp.Name())
-		return err
-	}
-	return os.Rename(tmp.Name(), path)
 }
 
 // Settings is a string key-value store — store.Settings' GetSetting and

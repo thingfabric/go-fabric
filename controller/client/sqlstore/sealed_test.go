@@ -193,7 +193,7 @@ func TestNewSealedSealsAClearRegistry(t *testing.T) {
 	if _, err := db.ExecContext(ctx, `INSERT INTO matter_client_values(node_id, endpoint, cluster, attribute, value) VALUES('n', 0, ?, 0, ?)`, v3OnboardingCluster, code); err != nil {
 		t.Fatal(err)
 	}
-	if err := sqlstore.Apply(ctx, db); err != nil {
+	if err := sqlstore.Apply(ctx, db, nil); err != nil {
 		t.Fatalf("Apply on a v1 database: %v", err)
 	}
 	s, err := sqlstore.NewSealed(ctx, db, sealerOf(t, 7))
@@ -345,12 +345,12 @@ func TestSealedStoreErrors(t *testing.T) {
 		t.Errorf("the mark's deletion refused: ScrubOwed = %v, %v; want true", owed, err)
 	}
 
-	if err := sqlstore.Upgrade(ctx, openEmptyDB(t)); err != nil {
+	if err := sqlstore.Upgrade(ctx, openEmptyDB(t), nil); err != nil {
 		t.Errorf("Upgrade of a database without the tables: %v", err)
 	}
 	closed := openTestDB(t)
 	_ = closed.Close()
-	if err := sqlstore.Upgrade(ctx, closed); err == nil {
+	if err := sqlstore.Upgrade(ctx, closed, nil); err == nil {
 		t.Error("Upgrade on a closed database")
 	}
 	if _, err := sqlstore.NewSealed(ctx, closed, sealerOf(t, 7)); err == nil {
@@ -372,7 +372,7 @@ func clearRegistry(t *testing.T, code []byte) (db *sql.DB, path string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	if err := sqlstore.Apply(ctx, db); err != nil {
+	if err := sqlstore.Apply(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	plain := sqlstore.New(db)

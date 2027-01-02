@@ -12,6 +12,26 @@ package mdns
 // empty.
 const CodeAdvertiserFailed = "advertiser_failed"
 
+// CodeNotPublished is the code of the finding [DiagnoseNotPublished] reports: the
+// advertiser refused a record, which its owner offers again. An Error.
+const CodeNotPublished = "record_not_published"
+
+// DiagnoseNotPublished reports [CodeNotPublished] for the record instance that the
+// advertiser refused with err, and nothing for nil. [Diagnose] sees the records
+// that are published alone.
+func DiagnoseNotPublished(instance string, err error) []Finding {
+	if err == nil {
+		return nil
+	}
+	return []Finding{{
+		Severity: SeverityError,
+		Code:     CodeNotPublished,
+		Message: "The mDNS advertiser refused the record (" + err.Error() + "); nothing finds this service " +
+			"until the advertiser takes the record, which is offered again after growing pauses.",
+		Service: instance,
+	}}
+}
+
 // DiagnoseFailure reports [CodeAdvertiserFailed] for err, the value of an
 // [Advertiser.Err], and nothing for nil.
 func DiagnoseFailure(err error) []Finding {

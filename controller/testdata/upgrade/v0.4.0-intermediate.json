@@ -1,0 +1,42 @@
+{
+  "origin": {
+    "tag": "v0.4.0",
+    "commit": "836e95d57ffde9e286ecdde1a783c76f30c181fc",
+    "command": "script/upgradefixtures/generate.sh controller v0.4.0 intermediate",
+    "date": "2027-01-01",
+    "variant": "intermediate"
+  },
+  "leftOut": [
+    "ICD registration, onboarding codes, group keys: the release's controller keeps none"
+  ],
+  "rootCert": "FTABAQAkAgE3AyQUABgmBMYV6TAmBUZMlkU3BiQUABgkBwEkCAEwCUEELNUL09xZwnU7LQM55N/xXf46LR2fj0X8Qbua/lN7J/X6gQYb20+VQSISAAXaZMUPs9jpUmmvRznFpyoHoK9v+DcKNQEpARgkAmAwBBSJRKaBlweNL39SAwMq/OBGY9B9PzAFFIlEpoGXB40vf1IDAyr84EZj0H0/GDALQD0a5RXryIpU0iEy5TdDRdU0GkeEAMoC9qopXeGXsb25N0RC/duHUn6uTUCQ0F4/Bjx1NrsTVzZsRSFAXCigc0AY",
+  "icac": "FTABAQEkAgE3AyQUABgmBMYV6TAmBUZMlkU3BiQTARgkBwEkCAEwCUEEkGUpBLBt82oouR+EE03okx69xsEL1g6EZFQwviutQ1HO2MpKJN8z88yfN+DVsKgH7gA0DGwaYFGofQTBd+yPcDcKNQEpARgkAmAwBBRQ9UBIAnh9sJ+u2zBnsw7PH4mGKjAFFIlEpoGXB40vf1IDAyr84EZj0H0/GDALQCuY7VM4T9Zi2GrXdXX/IC/gxqTRy7RBlsmtX6ul38YOmYQOkKsQY4GF6hythoSYtYgGhuGtXkZKDOyNHT0qS2oY",
+  "fabricId": 61937,
+  "nodeId": 49374,
+  "vendorId": 65521,
+  "label": "Fixture controller",
+  "noc": "FTABAQIkAgE3AyQTARgmBMYV6TAmBUZMlkU3BiUV8fElEd7AGCQHASQIATAJQQSfui5bByjh3eKthtPA43D4WCuVwx7xdilYcbH0EX9jctSQ9fFmB348L3qaCxYi2mWhe3JDoM+0Ub6WtV9M4/csNwo1ASgBGCQCATYDBAIEARgwBBRPi8W0vH78wTlkJS2r9aVfr4se2TAFFFD1QEgCeH2wn67bMGezDs8fiYYqGDALQJIDPy3O37BuRO4TsbTHI1gSXJPU1nnDrdIilkFEW/4o44rkEdfha70XFAEt3EpWlUpS7qBt3Wl/bisN0EIn6n0Y",
+  "nextCertificate": 5,
+  "nodes": [
+    {
+      "id": "peer1",
+      "nodeId": 4097,
+      "nodeLabel": "Fixture hall",
+      "serialNumber": "FIXTURE-1",
+      "light": 2,
+      "values": 262
+    },
+    {
+      "id": "peer2",
+      "nodeId": 4098,
+      "disabled": true,
+      "nodeLabel": "Fixture cellar",
+      "serialNumber": "FIXTURE-2",
+      "light": 2,
+      "values": 262
+    }
+  ],
+  "counters": {
+    "next_fabric_index": 1
+  }
+}

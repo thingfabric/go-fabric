@@ -15,6 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/groups"
+	"thingfabric.dev/go-fabric/internal/netwatch"
 	"thingfabric.dev/go-fabric/internal/outbox"
 )
 
@@ -54,6 +55,9 @@ type groupHost interface {
 	groupContext() context.Context
 	clk() clock.Clock
 	groupLogger() *slog.Logger
+	// groupInterfaces describes the host's interfaces that take a group
+	// membership, for the comparison [netwatch.New] makes of them.
+	groupInterfaces() map[string]string
 }
 
 // multicastMember is the socket side of a group membership —
@@ -61,6 +65,8 @@ type groupHost interface {
 type multicastMember interface {
 	JoinGroup(group net.IP) error
 	LeaveGroup(group net.IP) error
+	// RejoinGroups extends the memberships to the interfaces there are now.
+	RejoinGroups()
 }
 
 // groupJoinRetryInterval is how long a failed join waits before the next
@@ -81,6 +87,9 @@ type groupSocket struct {
 	host   groupHost
 	member multicastMember
 	passes outbox.Queue
+	// watch looks for interfaces that come and go while a group is wanted: a
+	// membership holds on the interfaces there were when it was joined.
+	watch *netwatch.Watcher
 
 	// mu guards the fields below. It is held neither across a call into the
 	// host (the GroupMessaging port, the clock, the logger) or the socket nor
@@ -115,6 +124,7 @@ func (g *groupMembership) reconcile() {
 // memberships.
 func (g *groupMembership) start(h groupHost, member multicastMember) {
 	s := &groupSocket{host: h, member: member, joined: map[string]net.IP{}, failing: map[string]bool{}}
+	s.watch = netwatch.New(h.clk, h.groupInterfaces, s.interfacesChanged)
 	g.mu.Lock()
 	g.socket = s
 	g.mu.Unlock()
@@ -162,6 +172,14 @@ func (s *groupSocket) reconcile() {
 	s.passes.Deliver(false)
 }
 
+// interfacesChanged has the socket hold its groups on the interfaces there are
+// now. It runs in turn with the passes, and not after the last of them.
+func (s *groupSocket) interfacesChanged(names []string) {
+	s.host.groupLogger().Debug("matter.groups.interfaces_changed", slog.Any("interfaces", names))
+	s.passes.Add(s.member.RejoinGroups)
+	s.passes.Deliver(false)
+}
+
 // pass is one comparison of what is joined with what the port wants, and a retry
 // scheduled when the port could not be read or a join failed.
 func (s *groupSocket) pass() {
@@ -201,6 +219,13 @@ func (s *groupSocket) applyWanted() (settled bool) {
 	wanted := make(map[string]net.IP, len(memberships))
 	for _, m := range memberships {
 		wanted[m.Address.String()] = m.Address
+	}
+	// Before the joins: an interface that comes up between them and the first
+	// look at the interfaces would count as one that was there.
+	if len(wanted) > 0 {
+		s.watch.Start()
+	} else {
+		s.watch.Stop()
 	}
 	for address := range s.failing {
 		if wanted[address] == nil {
@@ -256,6 +281,7 @@ func (s *groupSocket) leaveAll() {
 	}
 	s.mu.Unlock()
 	<-s.passes.Close()
+	s.watch.Stop()
 	for address, ip := range s.joined {
 		if err := s.member.LeaveGroup(ip); err != nil {
 			s.host.groupLogger().Debug("matter.groups.leave_on_stop", slog.String("address", address), slog.Any("err", err))

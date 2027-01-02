@@ -297,6 +297,17 @@ func parsePAA(meta PAA, paiAkid []byte) (*attestcert.Cert, error) {
 	return paa, nil
 }
 
+// unknownPAA is the refusal of a chain whose root the store does not have. It
+// names why the store may only lack it ([PAA].Outdated), as text alone: the cause
+// may wrap the end of a context that is not the validation's.
+func unknownPAA(missing PAA, paiAkid []byte) error {
+	msg := "The trust store has no PAA with the PAI's authority key identifier " + hex.EncodeToString(paiAkid)
+	if missing.Outdated != nil {
+		msg += "; its last update was not complete, so it may lack a root added recently: " + missing.Outdated.Error()
+	}
+	return fail(PaaNotTrusted, msg)
+}
+
 // checkChain is the store branch, DAV:367-499: the PAA, the chain, the
 // validity at the DAC's notBefore, the PAA vendor id, revocation. It
 // returns the PAA and whether the store holds it as not production.
@@ -309,7 +320,7 @@ func checkChain(ctx context.Context, store PAAStore, dac, pai *attestcert.Cert, 
 		if err := ctx.Err(); err != nil {
 			return nil, false, fmt.Errorf("attestation: PAA lookup: %w", err)
 		}
-		return nil, false, fail(PaaNotTrusted, "The trust store has no PAA with the PAI's authority key identifier "+hex.EncodeToString(paiAkid))
+		return nil, false, unknownPAA(meta, paiAkid)
 	}
 	if meta.withdrawn() {
 		return nil, false, fail(PaaNotTrusted, "The PAA with the PAI's authority key identifier "+hex.EncodeToString(paiAkid)+

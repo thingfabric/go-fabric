@@ -43,6 +43,7 @@ func (h *panickingHealth) sample() {
 type noAddr struct{}
 
 func (noAddr) LocalAddr() string { return "" }
+func (noAddr) NetworkErr() error { return nil }
 
 // panickingResolver panics when it is asked for a peer's address.
 type panickingResolver struct{}
@@ -87,7 +88,7 @@ func TestAPanicOnAGoroutineOfTheBridgeIsContained(t *testing.T) {
 		})
 		b.AttachOperationalResolver(panickingResolver{})
 		contained("the re-establishment of a peer's subscriptions", func() {
-			b.resumption.former = []subscription.PeerSubscription{{SubscriptionID: 1, FabricIndex: 1, PeerNodeID: 0x10, MaxIntervalCeiling: 60}}
+			b.resumption.former.load([]subscription.PeerSubscription{{SubscriptionID: 1, FabricIndex: 1, PeerNodeID: 0x10, MaxIntervalCeiling: 60}})
 			if res := b.ReestablishFormerSubscriptions(t.Context()); len(res.Reestablished) != 0 {
 				t.Errorf("re-established %v", res.Reestablished)
 			}

@@ -130,7 +130,11 @@ func TestControllerRecoversFromASilentRestart(t *testing.T) {
 			ctx := testContext(t)
 			waitPersistedSubscription(ctx, t, site, p)
 			if err := p.Device.Act(func(n *node.Node) error {
-				return n.Store().ClearServerSubscriptions(ctx)
+				fabrics, err := n.Store().ListFabrics(ctx)
+				for _, f := range fabrics {
+					err = errors.Join(err, n.Store().DeleteServerSubscriptionsByFabric(ctx, f.FabricIndex))
+				}
+				return err
 			}); err != nil {
 				t.Fatal(err)
 			}

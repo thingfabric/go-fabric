@@ -80,13 +80,3 @@ SELECT payload FROM matter_server_subscriptions ORDER BY save_seq ASC, updated_a
 	}
 	return out, nil
 }
-
-// ClearServerSubscriptions removes every row. The bridge calls it once it
-// has loaded the former subscriptions at start-up — matter.js
-// SubscriptionsServer.beginRun starts each run's record from empty.
-func (s *Store) ClearServerSubscriptions(ctx context.Context) error {
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM matter_server_subscriptions`); err != nil {
-		return fmt.Errorf("store: clear server subscriptions: %w", err)
-	}
-	return nil
-}

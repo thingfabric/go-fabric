@@ -67,7 +67,7 @@ func TestICDManagementNoCheckInPassAfterStop(t *testing.T) {
 			t.Fatal(err)
 		}
 		synctest.Wait() // the start's own pass
-		s.Stop()
+		_ = s.Stop(t.Context())
 
 		// A Permanent client a pass would serve, and a stored counter far
 		// enough behind that the pass would write the counter first.

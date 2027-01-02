@@ -27,13 +27,13 @@ import (
 //     before it or after it.
 //   - Removing a fabric removes everything that fabric owns: its identity,
 //     group key sets and key map, group table, groupcast groups, ACL,
-//     resumption records, default OTA providers and ICD registrations —
-//     the SQLite [Store] deletes each itself, so a handle without foreign
-//     keys removes them too. Server subscriptions,
-//     thermostat presets, door-lock records, owed fabric events, settings
-//     and counters are not fabric-owned rows and stay (the bridge deletes a
-//     fabric's subscriptions itself).
-//   - A row that names a fabric the store does not hold is refused.
+//     resumption records, default OTA providers, ICD registrations and
+//     server subscriptions — the SQLite [Store] deletes each itself, so a
+//     handle without foreign keys removes them too. Thermostat presets,
+//     door-lock records, owed fabric events, settings and counters are not
+//     fabric-owned rows and stay.
+//   - A row that names a fabric the store does not hold is refused, a server
+//     subscription excepted.
 //   - A fabric row carries its commit state ([FabricPending]) and, while an
 //     UpdateNOC is pending, the values it replaced: UpdateFabricCredentials,
 //     CommitFabric and RollbackFabric each move it in one atomic write, so
@@ -107,7 +107,9 @@ type Fabrics interface {
 	RemoveFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error
 	// UpdateFabricCredentials writes what an UpdateNOC changes ([FabricCredentials]):
 	// the identity's NOC, ICAC and private key and the row's node id, in
-	// one atomic write. It writes nothing else: the IPK, the vendor id and
+	// one atomic write, and removes the fabric's resumption records in the same
+	// one: they were made under the identity it replaces, and no stop or refusal
+	// may leave them beside the new one. It changes nothing else: the IPK, the vendor id and
 	// the VID verification data stay as the row holds them when the write
 	// lands. On a [FabricCommitted] row it first keeps the
 	// current value of every field the update's fail-safe can change — the
@@ -210,6 +212,9 @@ type Groups interface {
 	ListGroupTable(ctx context.Context, fabricIndex datatype.FabricIndex) ([]GroupTableEntry, error)
 	UpsertGroupcastGroup(ctx context.Context, g GroupcastGroup) error
 	RemoveGroupcastGroup(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) error
+	// RemoveGroup removes the group from both: its table entry and its
+	// Groupcast group, in one write. All of it goes or none does.
+	RemoveGroup(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) error
 	// ListGroupcastGroups returns the fabric's groups by GroupID ascending.
 	ListGroupcastGroups(ctx context.Context, fabricIndex datatype.FabricIndex) ([]GroupcastGroup, error)
 }
@@ -248,7 +253,6 @@ type ServerSubscriptions interface {
 	// LoadServerSubscriptions returns every payload, the least recently
 	// saved first.
 	LoadServerSubscriptions(ctx context.Context) ([][]byte, error)
-	ClearServerSubscriptions(ctx context.Context) error
 }
 
 // Settings is the node's string settings and its counters. The keys are
@@ -360,15 +364,17 @@ type ICD interface {
 // Eraser erases the whole store: the factory reset (node.Node.FactoryReset,
 // controller.Controller.Erase). Every row of every area goes; the store is
 // then what a freshly applied schema holds, the next fabric index back at
-// 1. Mirrors matter.js ServerNode.resetStorage
-// (packages/node/src/node/ServerNode.ts:243-258), which clears the fabrics,
-// the sessions, the occurrences and the credentials and erases the node's
-// store; the specification asks no less of a factory reset (Core §13.4). The
+// 1, and settings, which the same atomic write stores: what the store's next life
+// starts with is there as soon as the former one is gone. nil stores none.
+// Mirrors matter.js ServerNode.resetStorage
+// (packages/node/src/node/ServerNode.ts:243-258), which erases the peers, clears
+// the sessions, the fabrics, the occurrences, the stored subscriptions and the
+// credentials and erases the node's store; the specification asks no less of a factory reset (Core §13.4). The
 // SQLite [Store] also scrubs the file, so the erased bytes are not left in its
 // free pages or its write-ahead log ([Store.Erase]).
 // fabric:reachable:reason="the method set store.Port embeds; node and controller call Erase through Port, so no call edge names the interface itself"
 type Eraser interface {
-	Erase(ctx context.Context) error
+	Erase(ctx context.Context, settings map[SettingKey]string) error
 }
 
 // Port is the whole persistence port: every area. [Store] and

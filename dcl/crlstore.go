@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+
+	"thingfabric.dev/go-fabric/internal/atomicfile"
 )
 
 // CRLNamespace is one of the two sets of records of a [CRLStore]. Both are
@@ -31,8 +33,8 @@ const (
 
 // CRLStore keeps the revocation lists the CertificateStore of controller/dcl
 // accepted, between runs: the list in use at each distribution point of an
-// issuer, so that an older one served later, or a point that cannot be
-// reached, does not undo a revocation the controller knows of. It stands
+// issuer, so that an older one served later, or a point or a ledger that cannot
+// be reached, does not undo a revocation the controller knows of. It stands
 // beside [Store] and not in its blob, which is written whole at every change
 // of a certificate: the lists of one issuer can hold megabytes.
 //
@@ -115,8 +117,8 @@ func (m *MemoryCRLStore) Keys(_ context.Context, ns CRLNamespace) ([]string, err
 }
 
 // DirectoryCRLStore is a [CRLStore] in a directory the host names: one
-// directory for each namespace, one file for each key, each written through a
-// temporary file and a rename.
+// directory for each namespace, one file for each key, each written as the file of
+// a [FileStore] is. The directory belongs to one process.
 type DirectoryCRLStore struct {
 	// Path is the directory; it is created with the first record.
 	Path string
@@ -161,7 +163,7 @@ func (d DirectoryCRLStore) Set(_ context.Context, ns CRLNamespace, key string, v
 	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
 		return err
 	}
-	return writeFile(file, value)
+	return atomicfile.WriteFile(file, value)
 }
 
 // Delete implements [CRLStore].

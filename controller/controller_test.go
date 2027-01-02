@@ -49,6 +49,7 @@ func config(db *sql.DB) controller.Config {
 		Version: controller.Matter16,
 		DB:      db, Attestation: attestation.TestStore(), Listen: "127.0.0.1:0", Label: "test",
 		Logger: slog.New(slog.DiscardHandler), Names: silentNames,
+		Advertiser: mdns.NewNoop(),
 	}
 }
 

@@ -40,11 +40,13 @@ import (
 // newer value, whatever the order.
 //
 // Every listener is told the changes of one lock in the order they were stored,
-// one at a time. The goroutine that stored one tells it when its hold ends; one
+// one at a time. The goroutine that stored one has it told when its hold ends; one
 // that finds another goroutine telling leaves it to that one and returns. So a
 // change made from inside a listener is told after the listeners of the running
-// change, and a listener that blocks holds up the later changes of the server
-// but nobody who makes them. Nothing in a server waits for a change to be told:
+// change. A listener that takes longer than a second holds up itself alone: the
+// others, the wire's among them, are told without it, and it hears what it missed
+// when it returns, in order, with the newest changes made one once a thousand wait.
+// Every listener runs on a goroutine of its own. Nothing in a server waits for a change to be told:
 // a listener may set the server that tells it, or one that tells it in turn. The
 // one that waits is the dispatcher, for the response of a peer's request
 // ([AttributeChanges.SettleChanges]).

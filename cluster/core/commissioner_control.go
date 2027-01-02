@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/observe"
+	"thingfabric.dev/go-fabric/internal/serverlife"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 
@@ -222,7 +223,7 @@ type CommissionerControl struct {
 	now  func() time.Time
 
 	// mu guards approvedAt, closed, endpoint, gen, request, step, stop and
-	// wg.
+	// work.
 	mu         sync.Mutex
 	endpoint   datatype.EndpointNumber
 	step       ccStep
@@ -236,7 +237,7 @@ type CommissionerControl struct {
 	closed bool
 	ctx    context.Context
 	cancel context.CancelFunc
-	wg     sync.WaitGroup
+	work   serverlife.Life
 }
 
 var _ contract.FabricScopedState = (*CommissionerControl)(nil)
@@ -304,17 +305,10 @@ func (c *CommissionerControl) Close(ctx context.Context) error {
 	c.closed = true
 	c.mu.Unlock()
 	c.cancel()
-	idle := make(chan struct{})
-	go func() {
-		c.wg.Wait()
-		close(idle)
-	}()
-	select {
-	case <-idle:
-		return nil
-	case <-ctx.Done():
-		return fmt.Errorf("core: CommissionerControl: close: a commissioning still runs: %w", ctx.Err())
+	if err := c.work.Wait(ctx); err != nil {
+		return fmt.Errorf("core: CommissionerControl: close: a commissioning still runs: %w", err)
 	}
+	return nil
 }
 
 // caseSubject is chip's GetNodeId (CommissionerControlCluster.cpp:30-39): the CASE subject of the request,
@@ -372,12 +366,14 @@ func (c *CommissionerControl) requestCommissioningApproval(ctx context.Context, 
 	c.gen++
 	gen := c.gen
 	c.step, c.request, c.stop = ccApproving, request, release
-	c.wg.Add(1)
+	// Under mu, so a Close that has set closed waits for it.
+	_ = c.work.Go(func() { // never closed: Go refuses nothing
+		c.log.InfoContext(actx, "matter.commissioner_control.approval_requested", slog.Uint64("request_id", request.RequestID),
+			slog.Uint64("client_node_id", uint64(request.ClientNodeID)), slog.Int("fabric_index", int(request.FabricIndex)),
+			slog.Int("vendor_id", int(request.VendorID)), slog.Int("product_id", int(request.ProductID)))
+		c.approve(actx, release, gen, request)
+	})
 	c.mu.Unlock()
-	c.log.InfoContext(ctx, "matter.commissioner_control.approval_requested", slog.Uint64("request_id", request.RequestID),
-		slog.Uint64("client_node_id", uint64(request.ClientNodeID)), slog.Int("fabric_index", int(request.FabricIndex)),
-		slog.Int("vendor_id", int(request.VendorID)), slog.Int("product_id", int(request.ProductID)))
-	go c.approve(actx, release, gen, request)
 	return nil, nil
 }
 
@@ -398,7 +394,6 @@ func (c *CommissionerControl) detach(req context.Context) (context.Context, cont
 // [CommissionerControl.detach]'s, gen the request's. A request dropped
 // meanwhile ([CommissionerControl.MatterDropFabric]) has no result.
 func (c *CommissionerControl) approve(ctx context.Context, release context.CancelFunc, gen uint64, request CommissioningApprovalRequest) {
-	defer c.wg.Done()
 	defer release()
 	if c.cfg.ApprovalTimeout > 0 {
 		var cancel context.CancelFunc
@@ -552,9 +547,8 @@ func (c *CommissionerControl) commissionNode(ctx context.Context, fields any) (a
 		return nil, spec.Errorf(contract.StatusFailure, "CommissionerControl: closed, or the request's fabric is gone")
 	}
 	c.stop = release
-	c.wg.Add(1)
+	_ = c.work.Go(func() { c.commission(cctx, release, gen, rc) })
 	c.mu.Unlock()
-	go c.commission(cctx, release, gen, rc)
 	return resp, nil
 }
 
@@ -633,7 +627,6 @@ func (c *CommissionerControl) mintPasscode() (passcode uint32, discriminator uin
 // response (CommissionerControlCluster.cpp:217-226): the host commissions the client's node; the
 // state is reset whatever the outcome.
 func (c *CommissionerControl) commission(ctx context.Context, release context.CancelFunc, gen uint64, rc ReverseCommissioning) {
-	defer c.wg.Done()
 	defer release()
 	defer c.reset(gen)
 	ctx, cancel := clock.WithTimeout(ctx, c.cfg.Clock, rc.CommissioningTimeout)

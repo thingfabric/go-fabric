@@ -267,10 +267,15 @@ func (f *Fabric) setLabel(ctx context.Context, label string) error {
 			return err
 		}
 	}
-	f.labelMu.Lock()
-	f.label = label
-	f.labelMu.Unlock()
+	f.holdLabel(label)
 	return nil
+}
+
+// holdLabel is label as the fabric's from now on, whatever its record says.
+func (f *Fabric) holdLabel(label string) {
+	f.labelMu.Lock()
+	defer f.labelMu.Unlock()
+	f.label = label
 }
 
 // NewFabric loads the fabric cfg.Store keeps, or mints our own key and NOC

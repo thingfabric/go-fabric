@@ -18,9 +18,7 @@ import (
 // with a stale piggybacked acknowledgement, which chip-tool drops ("Dropping
 // message without piggyback ack when we are waiting for an ack") — the
 // chunked read then stalled until the client's ReadClient timed out
-// (TC-BINFO-2.1, the PICS generation's wildcard read). matter.js handles a
-// session's messages in arrival order on its event loop
-// (ExchangeManager #receiveMessage), chip on its device loop.
+// (TC-BINFO-2.1, the PICS generation's wildcard read).
 //
 // The listener now keeps the datagrams of one unicast session in a queue
 // (transport/udp ServeOrdered, keyed by message.SessionOrderKey — the
@@ -29,7 +27,8 @@ import (
 // same session —
 // a chunked report waiting for its StatusResponse, the subscription priming
 // loop — releases its turn first (internal/sessionturn.Leave), so the answer it
-// waits for is not queued behind it. Unsecured messages (the PASE / CASE
+// waits for is not queued behind it. A command or write that does not come back
+// has its turn taken (endpoint/overdue_call.go). Unsecured messages (the PASE / CASE
 // handshakes, session id 0) are queued by the node id of their initiator,
 // so one initiator's counters reach its unsecured window in arrival order
 // (message.SessionOrderKey).

@@ -12,6 +12,7 @@ package diagreport
 const (
 	CodeStoreLocked                Code = "store-locked"
 	CodeStoreSchemaNewer           Code = "store-schema-newer"
+	CodeStoreMissing               Code = "store-missing"
 	CodeStoreCorrupt               Code = "store-corrupt"
 	CodeStoreForeignKeysOff        Code = "store-foreign-keys-off"
 	CodeStoreSealKeyMissing        Code = "store-seal-key-missing"
@@ -50,13 +51,26 @@ const (
 	// CodeProbeNotRun: a check did not run or could not observe what it
 	// checks; its evidence says why. It is never a pass.
 	CodeProbeNotRun Code = "probe-not-run"
+	// CodeCommissioningUnfinished: the controller ended, or the device fell
+	// silent, before the end of a commissioning was known; the finding names
+	// the nodes.
+	CodeCommissioningUnfinished Code = "commissioning-unfinished"
+	// CodeCertificateExpiring: the validity of the fabric's root or
+	// intermediate certificate ends within a year, or has ended. Nothing
+	// renews them.
+	CodeCertificateExpiring Code = "certificate-expiring"
+	// CodeCertificateNotRenewed: the start could not make or store the
+	// controller's new operational key and certificate and goes on with the
+	// stored ones. Every start tries again.
+	CodeCertificateNotRenewed Code = "certificate-not-renewed"
 )
 
 // The startup report's guided steps.
 var (
 	hintSecondInstance  = StepHint{"second-instance", "Stop the other process that has the database open (a second instance of this software, a backup, an sqlite3 shell), then start again."}
 	hintNewerRelease    = StepHint{"newer-release", "This database was written by a newer release: run that release again, or restore the snapshot taken before the update. Do not delete the database."}
-	hintRestoreSnapshot = StepHint{"restore-snapshot", "Restore the database from a snapshot; without one the fabrics are lost and every ecosystem must pair the device again."}
+	hintRestoreSnapshot = StepHint{"restore-snapshot", "Restore the database from a snapshot (store.Restore); by hand, first delete the database's -wal, -shm and -journal files, which would damage the copy. Without a snapshot the fabrics are lost and every ecosystem must pair the device again."}
+	hintStoreMissing    = StepHint{"store-missing", "Check the database path and that its volume is mounted: the file is missing, empty, or was never used. Only for a first start, allow a new database in the host's settings."}
 	hintForeignKeys     = StepHint{"foreign-keys", "Open the database handle with foreign_keys(1) on every connection (store.OpenSQLite does)."}
 	hintSealKey         = StepHint{"seal-key", "Supply the key the database was sealed with; without it the credentials in it cannot be read."}
 	hintStorePath       = StepHint{"store-path", "Check the database path: that the directory exists, is writable by this process, and that the disk is neither full nor read-only."}
@@ -66,6 +80,9 @@ var (
 	hintBindPolicy      = StepHint{"bind-policy", "The system refused the port: check the container or sandbox policy, and that a port below 1024 is allowed to this process."}
 	hintHostWiring      = StepHint{"host-wiring", "The application embedding this software leaves a required part unwired: report it to its developer with this report."}
 	hintAttestationFile = StepHint{"attestation-files", "Check the configured attestation files (DAC, its key, PAI, Certification Declaration): that they exist, load, and belong to this product's vendor and product id."}
+	hintResumePairing   = StepHint{"resume-pairing", "Resume the pairing of the named device while it is on. If that fails for good, the device is not on the fabric: remove it here and pair it again."}
+	hintNewFabric       = StepHint{"new-fabric", "Plan a new fabric: reset this controller and pair the devices again. A device that checks the dates may refuse the controller once the certificate has ended."}
+	hintRenewal         = StepHint{"certificate-renewal", "Act on the error: make room on the disk or make the database writable, or bring the certificate signer back. Then restart the controller; each start tries again."}
 	hintStartReport     = StepHint{"start-report", "Report the failed start with this report."}
 	hintNetworkUp       = StepHint{"network-up", "Check that a network interface other than loopback is up; a container needs host networking."}
 	hintJoinErrno       = StepHint{"join-errno", "Act on the error the join returned: the interface went away (ENODEV), a membership is stale (EADDRINUSE: restart), the membership limit is reached (ENOBUFS), or a policy refuses it (EPERM)."}
@@ -87,6 +104,10 @@ var startupCatalogue = map[Code]entry{
 	CodeStoreSchemaNewer: {
 		responsibility: ResponsibilityUser, shared: ResponsibilityHost,
 		summary: "The database was written by a newer release than this one.", steps: []StepHint{hintNewerRelease},
+	},
+	CodeStoreMissing: {
+		responsibility: ResponsibilityUser, shared: ResponsibilityHost,
+		summary: "The database is missing or empty, and this software was told that it exists.", steps: []StepHint{hintStoreMissing, hintRestoreSnapshot},
 	},
 	CodeStoreCorrupt: {
 		responsibility: ResponsibilityEnvironment,
@@ -204,6 +225,18 @@ var startupCatalogue = map[Code]entry{
 		responsibility: ResponsibilityNone,
 		summary:        "A check did not run or could not observe what it checks.",
 	},
+	CodeCommissioningUnfinished: {
+		responsibility: ResponsibilityUser, shared: ResponsibilityHost,
+		summary: "A device may be on this controller's fabric whose pairing did not come to its end.", steps: []StepHint{hintResumePairing},
+	},
+	CodeCertificateExpiring: {
+		responsibility: ResponsibilityUser, shared: ResponsibilityHost,
+		summary: "The validity of a certificate this controller's fabric rests on ends within a year, or has ended.", steps: []StepHint{hintNewFabric},
+	},
+	CodeCertificateNotRenewed: {
+		responsibility: ResponsibilityUser, shared: ResponsibilityHost,
+		summary: "The controller could not renew its own certificate and goes on with the stored one.", steps: []StepHint{hintRenewal},
+	},
 }
 
 // StartupCodes are the diagnoses the startup classifier returns, in
@@ -211,7 +244,7 @@ var startupCatalogue = map[Code]entry{
 // multicast, DNS-SD, fabrics) — the shared ones included.
 func StartupCodes() []Code {
 	return []Code{
-		CodeStoreLocked, CodeStoreSchemaNewer, CodeStoreCorrupt, CodeStoreForeignKeysOff, CodeStoreSealKeyMissing,
+		CodeStoreLocked, CodeStoreSchemaNewer, CodeStoreMissing, CodeStoreCorrupt, CodeStoreForeignKeysOff, CodeStoreSealKeyMissing,
 		CodeStoreSealKeyMismatch, CodeStoreOpenFailed, CodeStoreMigrationFailed, CodePortInUse,
 		CodeListenAddressUnavailable, CodePortBindDenied, CodeHostWiringIncomplete, CodeAttestationFilesInvalid,
 		CodeAttestationProductMismatch, CodeStartFailed, CodeHostNoIPv6, CodeHostNoMulticastInterface,
@@ -224,5 +257,5 @@ func StartupCodes() []Code {
 // StartupFindingCodes are the startup report's finding codes: its own and
 // the shared clock and IPv6 findings.
 func StartupFindingCodes() []Code {
-	return []Code{CodeMulticastJoinPartial, CodeContainerNetwork, CodeAttestationTestChain, CodeStoreUnlocked, CodeProbeNotRun, CodeClockImplausible, CodeIPv6LinkLocalOnly}
+	return []Code{CodeMulticastJoinPartial, CodeContainerNetwork, CodeAttestationTestChain, CodeStoreUnlocked, CodeProbeNotRun, CodeCommissioningUnfinished, CodeCertificateExpiring, CodeCertificateNotRenewed, CodeClockImplausible, CodeIPv6LinkLocalOnly}
 }

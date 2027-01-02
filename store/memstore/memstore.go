@@ -34,6 +34,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -159,16 +160,37 @@ func newTables() tables {
 	}
 }
 
-// Erase empties the store, as [New] returns it ([store.Eraser]) — except
+// Erase empties the store, as [New] returns it, and stores settings ([store.Eraser]) — except
 // the last owed fabric event ID, which is never given again
 // ([store.OwedFabricEvent.ID]), as SQLite's AUTOINCREMENT sequence
 // outlives the rows.
-func (s *Store) Erase(context.Context) error {
+func (s *Store) Erase(_ context.Context, settings map[store.SettingKey]string) error {
+	if err := checkSettings(settings); err != nil {
+		return fmt.Errorf("memstore: erase: %w", err)
+	}
 	fresh := newTables()
+	for k, v := range settings {
+		fresh.settings[k.Name()] = v
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	fresh.owedLastID = s.owedLastID
 	s.tables = fresh
+	return nil
+}
+
+// checkSettings refuses a nil key and two keys of one name.
+func checkSettings(values map[store.SettingKey]string) error {
+	seen := make(map[string]bool, len(values))
+	for k := range values {
+		if k == nil {
+			return errNilSettingKey
+		}
+		if seen[k.Name()] {
+			return fmt.Errorf("%w: %q is given as a Setting and as a SecretSetting", store.ErrSettingKind, k.Name())
+		}
+		seen[k.Name()] = true
+	}
 	return nil
 }
 
@@ -309,8 +331,8 @@ func (s *Store) UpdateFabricVendorVerification(_ context.Context, fabricIndex da
 
 // UpdateFabricCredentials implements [store.Fabrics]: under the one mutex,
 // a committed fabric's current values are kept as its prior and the row
-// marked, then the new identity and node id written; the vendor id and VID
-// verification data stay.
+// marked, then the new identity and node id written and the fabric's resumption
+// records removed; the vendor id and VID verification data stay.
 func (s *Store) UpdateFabricCredentials(_ context.Context, fabricIndex datatype.FabricIndex, c store.FabricCredentials) error {
 	if len(c.NOC) == 0 {
 		return errors.New("memstore: update fabric credentials: a NOC is required")
@@ -336,6 +358,7 @@ func (s *Store) UpdateFabricCredentials(_ context.Context, fabricIndex datatype.
 	f.NodeID = c.NodeID
 	id.NOC, id.ICAC, id.PrivateKey = bytes.Clone(c.NOC), bytes.Clone(c.ICAC), bytes.Clone(c.PrivateKey)
 	s.fabrics[fabricIndex], s.identities[fabricIndex] = f, id
+	s.removeResumptions(fabricIndex)
 	return nil
 }
 
@@ -438,8 +461,8 @@ func (s *Store) updateFabric(fabricIndex datatype.FabricIndex, change func(*stor
 // RemoveFabric implements [store.Fabrics]: the fabric and every row the
 // SQLite schema's ON DELETE CASCADE removes with it — identity, group key
 // sets, key map, group table, groupcast groups, ACL, resumption records,
-// default OTA providers and ICD registrations. Server subscriptions, presets, lock records,
-// settings and counters stay, as they do in SQLite.
+// default OTA providers and ICD registrations — and its server subscriptions.
+// Presets, lock records, settings and counters stay, as they do in SQLite.
 func (s *Store) RemoveFabric(_ context.Context, fabricIndex datatype.FabricIndex) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -463,6 +486,13 @@ func (s *Store) removeFabric(fabricIndex datatype.FabricIndex) {
 	delete(s.otaDefault, fabricIndex)
 	delete(s.icd, fabricIndex)
 	s.removeResumptions(fabricIndex)
+	s.removeSubscriptions(fabricIndex)
+}
+
+// removeSubscriptions deletes the fabric's server subscriptions; the caller
+// holds mu.
+func (s *Store) removeSubscriptions(fabricIndex datatype.FabricIndex) {
+	maps.DeleteFunc(s.subs, func(_ uint32, sub subscription) bool { return sub.fabric == fabricIndex })
 }
 
 // removeResumptions deletes the fabric's resumption records; the caller
@@ -723,6 +753,15 @@ func (s *Store) RemoveGroupcastGroup(_ context.Context, fabricIndex datatype.Fab
 	return nil
 }
 
+// RemoveGroup implements [store.Groups].
+func (s *Store) RemoveGroup(_ context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.groupTable[fabricIndex], groupID)
+	delete(s.groupcast[fabricIndex], groupID)
+	return nil
+}
+
 // ListGroupcastGroups implements [store.Groups].
 func (s *Store) ListGroupcastGroups(_ context.Context, fabricIndex datatype.FabricIndex) ([]store.GroupcastGroup, error) {
 	s.mu.Lock()
@@ -873,11 +912,7 @@ func (s *Store) DeleteServerSubscription(_ context.Context, subscriptionID uint3
 func (s *Store) DeleteServerSubscriptionsByFabric(_ context.Context, fabricIndex datatype.FabricIndex) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for id, sub := range s.subs {
-		if sub.fabric == fabricIndex {
-			delete(s.subs, id)
-		}
-	}
+	s.removeSubscriptions(fabricIndex)
 	return nil
 }
 
@@ -899,14 +934,6 @@ func (s *Store) LoadServerSubscriptions(_ context.Context) ([][]byte, error) {
 		out = append(out, bytes.Clone(sub.payload))
 	}
 	return out, nil
-}
-
-// ClearServerSubscriptions implements [store.ServerSubscriptions].
-func (s *Store) ClearServerSubscriptions(_ context.Context) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	clear(s.subs)
-	return nil
 }
 
 // --- Settings ---
@@ -940,15 +967,8 @@ func (s *Store) SetSetting(_ context.Context, key store.SettingKey, value string
 // SetSettings implements [store.Settings]: every key is written under the
 // one mutex, so a reader sees all of them or none.
 func (s *Store) SetSettings(_ context.Context, values map[store.SettingKey]string) error {
-	seen := make(map[string]bool, len(values))
-	for k := range values {
-		if k == nil {
-			return errNilSettingKey
-		}
-		if seen[k.Name()] {
-			return fmt.Errorf("memstore: set settings: %w: %q is given as a Setting and as a SecretSetting", store.ErrSettingKind, k.Name())
-		}
-		seen[k.Name()] = true
+	if err := checkSettings(values); err != nil {
+		return fmt.Errorf("memstore: set settings: %w", err)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

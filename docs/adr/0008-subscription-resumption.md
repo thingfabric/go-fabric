@@ -16,6 +16,9 @@
   at `db021da0`), their subscriptions end (`Session.ts:331-335`,
   `NodeSession.ts:312-322`, `ServerSubscription.ts:768-770`, `:834`) and `SubscriptionsServer.ts:168-187`
   drops the rows.
+  Amended 2027-01-01: a former subscription outlives an attempt that does not
+  reach its peer, and one that ended for unanswered reports becomes a former one.
+  See [Retries](#retries-amendment-of-2027-01-01).
 - **Date**: 2026-10-04
 - **Related**:
   [ADR 0003 — Sigma resumption extraction](./0003-sigma-resume-extraction.md),
@@ -64,7 +67,7 @@ Build it the way matter.js does.
 | --- | --- |
 | `SubscriptionsServer.#addSubscription` (`SubscriptionsServer.ts:134-166`) — record a subscription its session gained (`subscriptionAdded`, `:55`); `SessionsBehavior` skips a PASE session (`SessionsBehavior.ts:75-83`) | `Bridge.persistSubscription`, called after the SubscribeResponse (and after a re-established priming report) |
 | `#subscriptionCancelled` (`SubscriptionsServer.ts:168-187`) — drop the record when the subscription is **terminated**, keep it otherwise. Every close but the shutdown's terminates: a peer's cancel (`handlePeerCancel`, `ServerSubscription.ts:259-261`), a report answered with an error status, `InvalidSubscription` and `Failure` among them (`:976-985`), and the close of the subscription's session, which closes its subscriptions with `close` (`closeSubscriptions`, `NodeSession.ts:390-402`; `flushViaSession` in `ServerSubscription.ts:788-790`). Only `closeForShutdown` keeps the record (`:792-794`) | the subscription's state is told how it ended (`subscription.End`): for good (`Close`, `ClosePeer`, `CloseFabric`, replace-on-resubscribe, eviction at the quota), with its session (`CloseSession`, `CloseWithSession`, `CloseFabricExcept`), at the shutdown (the same after `Manager.BeginShutdown`, which `Bridge.Stop` and `Node.Stop` call before the first session closes), or released before it became active (`Release`). The first two drop the record |
-| `beginRun` (`SubscriptionsServer.ts:223-234`) — the stored list becomes the *former* subscriptions, the store is cleared and recording restarts from empty | `Bridge.Start` loads the store into the former set and clears the store |
+| `beginRun` (`SubscriptionsServer.ts:223-234`) — the stored list becomes the *former* subscriptions, the store is cleared and recording restarts from empty | `Bridge.Start` loads the store into the former set. **Not mirrored since 2027-01-01:** the rows stay until each one's fate is known |
 | `reestablishFormerSubscriptions` (`SubscriptionsServer.ts:252-376`) — group by peer (`:274-284`), connect with `REESTABLISH_SUBSCRIPTIONS_TIMEOUT` = 2 s (`:38`, `:306-309`), skip a peer that already began a normal subscribe (`subscriptionEstablishmentStarted` block-list, `:268-272`), walk a peer's subscriptions newest first (`:323-325`), stop the peer's loop on a transport failure or `InvalidSubscription` (`:349-360`), then put the records back into creation order (`#restoreCreationOrder`, `:193-204`, called at `:371`) | `Bridge.ReestablishFormerSubscriptions` — same grouping, timeout, block-list and break rules; newest first, and the creation order restored afterwards (`Bridge.restoreCreationOrder`) — the store keeps the save order exactly (`save_seq`, schema `v8`) |
 | `InteractionServer.establishFormerSubscription` (`InteractionServer.ts:857-943`) — new `ServerSubscription` with the old id and the stored `maxInterval`/`sendInterval` (`:888-901`), priming report on a device-initiated exchange (`:864`) with status responses suppressed (`:906-910`) and no SubscribeResponse, then `activate()` (`:911`) | `subscription.Manager.Restore` + `Bridge.establishFormerSubscription` |
 | `Peer.connect` → `PeerConnection` → `IpService` discovery (SRV/TXT query for `<CFID>-<NodeID>._matter._tcp.local`, A/AAAA for an SRV target without addresses, `DnssdSolicitor.DefaultRetries`) → `CaseClient.pair` | `mdns.OperationalResolver` → `Bridge` CASE dial over its own UDP socket → `sigma.Initiator` |
@@ -75,9 +78,35 @@ Build it the way matter.js does.
 The line numbers are matter.js at `db021da0`, read on 2026-11-14, when the rows were held against the pin and the tree; the two rows
 without line numbers were not re-read then. The row of `#subscriptionCancelled` is at `2fc8945be`.
 
-A former subscription that cannot be re-established is simply not recorded
-again: the store was cleared at start, and only a subscription that becomes
-active is written back. That is matter.js's drop-on-failure, exactly.
+### Retries (amendment of 2027-01-01)
+
+A former subscription is not dropped because its peer was not reached, and a
+subscription the node gives up after the third unanswered report becomes a
+former one. Otherwise an outage of a minute ended it for good while the
+controller held it for up to another hour and showed old values, and after a
+power cut a node that started before its controller had forgotten every
+subscription.
+
+- The row stays in the store until the subscription runs again, the controller
+  answers that it does not know it, the controller subscribes by itself, its
+  fabric is removed, or the last attempt failed. A crash during the
+  re-establishment loses nothing.
+- The pauses are those of connectedhomeip
+  (`ComputeTimeSecondsTillNextSubscriptionResumption`,
+  `src/app/InteractionModelEngine.cpp:2238-2254`, and
+  `CHIP_CONFIG_SUBSCRIPTION_TIMEOUT_RESUMPTION_MAX_RETRY_INTERVAL_SECS`,
+  `CHIPConfig.h:1832-1859` at `043d5633`): five minutes × (1 + Fibonacci(n)) after n retries, with
+  Fibonacci(0) = 0, and six hours once n is above 10. The twelfth failed retry is
+  the last (`HandleDeviceConnectionFailure`,
+  `src/app/SubscriptionResumptionSessionEstablisher.cpp:126-165`), about
+  19 hours after the first pause began; the attempt at a start is not counted. They
+  count per peer and begin anew with each start of the node; connectedhomeip
+  stores the count with the record and has one pause counter for all.
+- An attempt is the same as the one at the start. It takes a session the
+  controller used since the reports went unanswered, or opens one.
+- `Bridge.Stop` ends the attempts and leaves the rows to the next run.
+- A node without persistence, such as an intermittently connected device, keeps
+  nothing and tries nothing.
 
 ### What is persisted
 
@@ -114,12 +143,15 @@ Every failure is local to the peer it concerns and costs only the
 re-establishment: the controller then recovers exactly as it did before this
 ADR (its liveness timeout, then a fresh subscribe). Nothing fails `Start`.
 
-- No resolver / initiator attached, or resolution or CASE does not finish
-  within 2 s: the peer is skipped, its former subscriptions are dropped.
+- No resolver / initiator attached: the peer's former subscriptions are dropped.
+- Resolution or CASE does not finish within 2 s: the peer is skipped and tried
+  again ([Retries](#retries-amendment-of-2027-01-01)).
 - Priming report rejected with `InvalidSubscription`: the controller no longer
   knows the subscription; the remaining subscriptions of that peer are skipped.
-- Transport failure while priming: the remaining subscriptions of that peer are
-  skipped (in matter.js too, a failed report does not make the peer lost).
+- Transport failure while priming: the peer's subscriptions that do not run yet
+  are tried again (in matter.js too, a failed report does not make the peer lost).
+- The node itself cannot establish one now (the fabric is at its subscription
+  quota, no subscription manager is attached yet): tried again as well.
 - Any other error: that subscription is dropped, the next one is tried.
 
 ### How a host controls it

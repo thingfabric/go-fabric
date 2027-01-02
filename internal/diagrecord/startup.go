@@ -129,11 +129,17 @@ func (r *StartRecorder) mdnsRecordLocked(msg string, attrs []slog.Attr) {
 	case recStarted:
 		m.IPv4, m.IPv6 = v4 == "true", v6 == "true"
 	case recPublish:
-		if strings.Contains(errText, bindBothText) {
-			m.BindError = errText
-		} else {
-			m.PublishError = errText
-		}
+		notPublished(m, errText)
+	}
+}
+
+// notPublished enters a refused publication: the sockets that did not open, or
+// another reason.
+func notPublished(m *diagreport.StartMDNS, errText string) {
+	if strings.Contains(errText, bindBothText) {
+		m.BindError = errText
+	} else {
+		m.PublishError = errText
 	}
 }
 
@@ -301,6 +307,9 @@ func storeKinds(err error, add func(diagreport.ErrorKind)) {
 	case errors.Is(err, store.ErrSchemaNewer):
 		add(diagreport.KindStoreSchemaNewer)
 		return
+	case errors.Is(err, store.ErrNoStore):
+		add(diagreport.KindStoreMissing)
+		return
 	case errors.Is(err, store.ErrForeignKeysOff):
 		add(diagreport.KindStoreForeignKeysOff)
 		return
@@ -382,6 +391,15 @@ func LastKnownGood(ctx context.Context, st store.Settings, key store.SettingKey,
 		return build, fmt.Errorf("diagrecord: write the last known good time: %w", err)
 	}
 	return build, nil
+}
+
+// ClockFloor is the floor of [ClockCheck] on its own: the later of the build
+// floor and the last-known-good time st keeps under key. A store that cannot
+// be written does not matter, as for [LastKnownGood].
+func ClockFloor(ctx context.Context, st store.Settings, key store.SettingKey) time.Time {
+	build, _ := BuildFloor()
+	floor, _ := LastKnownGood(ctx, st, key, build)
+	return floor
 }
 
 // ClockCheck is the start's clock check: now against floor, the later of

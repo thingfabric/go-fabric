@@ -176,7 +176,7 @@ func TestEveryChangePathHoldsAdvancesAndMarks(t *testing.T) {
 				b.reportCommandChange(commit, b.Topology(), m, key, b.wiring.endInvoke(key))
 			}},
 			{"while a write is applied", p.write, func(commit context.Context, b *Bridge, _ *subscription.Manager, change func()) {
-				b.holdWrite(commit, writeScope{endpoints: []datatype.EndpointNumber{p.endpoint}}, func() []im.WriteResult { change(); return nil })
+				b.holdWrite(commit, writeScope{endpoints: []datatype.EndpointNumber{p.endpoint}}, func(context.Context) []im.WriteResult { change(); return nil })
 			}},
 		} {
 			t.Run(p.name+" "+c.when, func(t *testing.T) {

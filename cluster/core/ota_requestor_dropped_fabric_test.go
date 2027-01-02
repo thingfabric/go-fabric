@@ -78,7 +78,7 @@ func TestOTARequestorFabricDroppedDuringAQueryStaysDropped(t *testing.T) {
 				if n := appliedBy(h); n != 0 || h.state() != otadef.UpdateStateIdle {
 					t.Errorf("applied %d times, state %d", n, h.state())
 				}
-				h.r.Stop()
+				_ = h.r.Stop(t.Context())
 			})
 		})
 	}
@@ -100,7 +100,7 @@ func TestOTARequestorFabricDroppedAfterAnUpdate(t *testing.T) {
 	if err := h.r.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	h.r.wg.Wait()
+	_ = h.r.work.Wait(context.Background())
 	if n := len(h.events.of(uint32(otadef.EventVersionApplied))); n != 1 || len(h.provider.notify) != 0 {
 		t.Errorf("%d VersionApplied, %d providers notified; want 1 and 0", n, len(h.provider.notify))
 	}
@@ -139,7 +139,7 @@ func TestOTARequestorRefusedSaveDoesNotApply(t *testing.T) {
 		if n := appliedBy(h); n != 1 {
 			t.Errorf("applied %d times with a store that works, want once", n)
 		}
-		h.r.Stop()
+		_ = h.r.Stop(t.Context())
 	})
 }
 
@@ -154,7 +154,7 @@ func TestOTARequestorRestartedTwiceReportsOnce(t *testing.T) {
 	h.r.Restarted(context.Background())
 	h.r.Restarted(context.Background())
 	h.provider.mu.Unlock()
-	h.r.wg.Wait()
+	_ = h.r.work.Wait(context.Background())
 	if n := len(h.events.of(uint32(otadef.EventVersionApplied))); n != 1 || len(h.provider.notify) != 1 {
 		t.Errorf("%d VersionApplied, %d notifications, want one each", n, len(h.provider.notify))
 	}
@@ -190,7 +190,7 @@ func TestOTARequestorFabricDroppedBeforeTheApply(t *testing.T) {
 		if n := appliedBy(h); n != 0 || inProgress != nil || h.state() != otadef.UpdateStateIdle || tr[len(tr)-1].Reason != otadef.ChangeReasonFailure {
 			t.Errorf("applied %d times, in progress %+v, %v; want nothing applied, Idle for a failure", n, inProgress, states(tr))
 		}
-		h.r.Stop()
+		_ = h.r.Stop(t.Context())
 	})
 }
 

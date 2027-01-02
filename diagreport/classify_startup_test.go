@@ -62,6 +62,7 @@ func startupCases() []struct {
 	locked.Startup.Store = &diagreport.StartStore{LockedBy: 4242}
 	return []c{
 		{"store locked", locked, diagreport.CodeStoreLocked},
+		{"store missing", failedStart(diagreport.StepStore, diagreport.KindStoreMissing), diagreport.CodeStoreMissing},
 		{"schema newer", failedStart(diagreport.StepStore, diagreport.KindStoreSchemaNewer), diagreport.CodeStoreSchemaNewer},
 		{"corrupt", failedStart(diagreport.StepStore, diagreport.KindStoreCorrupt), diagreport.CodeStoreCorrupt},
 		{"foreign keys", failedStart(diagreport.StepStore, diagreport.KindStoreForeignKeysOff), diagreport.CodeStoreForeignKeysOff},

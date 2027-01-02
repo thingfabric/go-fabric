@@ -22,6 +22,8 @@ func (f *fakeBridgeStatus) LocalAddr() string {
 	return f.addr
 }
 
+func (f *fakeBridgeStatus) NetworkErr() error { return nil }
+
 type recordingTracker struct {
 	mu      sync.Mutex
 	samples []HealthSample

@@ -90,7 +90,7 @@ func TestMigrationV10DoorLockRecordsKeepTheirSource(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := store.Apply(ctx, db); err != nil {
+	if err := store.Apply(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	s := store.New(db)

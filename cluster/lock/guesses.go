@@ -9,7 +9,6 @@ import (
 	"slices"
 	"time"
 
-	"thingfabric.dev/go-fabric/clock"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -53,36 +52,17 @@ func (s *DoorLockServer) guessLimits() (limit int, disable time.Duration) {
 	return limit, disable
 }
 
-// guessesLocked is the fabric's count, a new one when the time of the last
-// passed.
-func (s *DoorLockServer) guessesLocked(fabric datatype.FabricIndex) *credentialGuesses {
-	now := clock.MonotonicOf(s.clock)
-	_, disable := s.guessLimits()
-	g := s.guesses[fabric]
-	if g == nil || now-g.since >= disable {
-		g = &credentialGuesses{since: now}
-		if s.guesses == nil {
-			s.guesses = map[datatype.FabricIndex]*credentialGuesses{}
-		}
-		s.guesses[fabric] = g
-	}
-	return g
-}
-
 // guessesSpentLocked reports a fabric that may set no credential now.
 func (s *DoorLockServer) guessesSpentLocked(fabric datatype.FabricIndex) bool {
-	return s.guard.limit > 0 && s.guessesLocked(fabric).spent
+	_, disable := s.guessLimits()
+	return s.guard.limit > 0 && s.attempts.guessesSpent(fabric, disable)
 }
 
 // setAgainLocked records that the fabric set the index and reports whether it
 // had done so before.
 func (s *DoorLockServer) setAgainLocked(fabric datatype.FabricIndex, ref store.DoorLockCredentialRef) bool {
-	g := s.guessesLocked(fabric)
-	if slices.Contains(g.set, ref) {
-		return true
-	}
-	g.set = append(g.set, ref)
-	return false
+	_, disable := s.guessLimits()
+	return s.attempts.setAgain(fabric, ref, disable)
 }
 
 // countGuessLocked counts an attempt and logs one that hit, and the end of
@@ -96,15 +76,9 @@ func (s *DoorLockServer) countGuessLocked(ctx context.Context, fabric datatype.F
 		log.WarnContext(ctx, "matter.doorlock.credential_of_another_fabric_repeated")
 	}
 	limit, disable := s.guessLimits()
-	if limit == 0 {
+	if limit == 0 || !s.attempts.guess(fabric, limit, disable) {
 		return
 	}
-	g := s.guessesLocked(fabric)
-	g.count++
-	if g.count < limit {
-		return
-	}
-	g.spent, g.since = true, clock.MonotonicOf(s.clock)
 	log.WarnContext(ctx, "matter.doorlock.set_credential_disabled", slog.Duration("lockout", disable))
 }
 

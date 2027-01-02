@@ -65,3 +65,26 @@ func TestOversizedOnARealRead(t *testing.T) {
 		t.Fatalf("read after the long datagram = %d, %v; want the 2 bytes sent after it", n, err)
 	}
 }
+
+func TestGone(t *testing.T) {
+	t.Parallel()
+	write := func(errno syscall.Errno) error {
+		return fmt.Errorf("udp: %w", &net.OpError{Op: "write", Net: "udp", Err: os.NewSyscallError("sendto", errno)})
+	}
+	for _, tc := range []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"EBADF", write(syscall.EBADF), true},
+		{"ENOTSOCK", write(syscall.ENOTSOCK), true},
+		{"closed", fmt.Errorf("udp: %w", net.ErrClosed), true},
+		{"ENETUNREACH", write(syscall.ENETUNREACH), false},
+		{"ENOBUFS", write(syscall.ENOBUFS), false},
+		{"nil", nil, false},
+	} {
+		if got := Gone(tc.err); got != tc.want {
+			t.Errorf("%s: Gone = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}

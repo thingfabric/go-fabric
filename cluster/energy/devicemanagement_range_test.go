@@ -61,7 +61,7 @@ func newRangeDEM(t *testing.T, host *rangeHost) (*energy.DeviceEnergyManagementS
 	ev := &energyEvents{}
 	srv.SetMatterEventEmitter(ev)
 	srv.SetEndpoint(3)
-	t.Cleanup(srv.Close)
+	t.Cleanup(closing(srv))
 	return srv, ev
 }
 
@@ -244,7 +244,7 @@ func TestDEMOptOutEndsThePauseBeforeTheRange(t *testing.T) {
 		ev := &energyEvents{}
 		srv.SetMatterEventEmitter(ev)
 		srv.SetEndpoint(3)
-		t.Cleanup(srv.Close)
+		t.Cleanup(closing(srv))
 		forecast := triggerForecast(demEpoch(time.Now()))
 		for i := range forecast.Slots { // FA's fields
 			slot := &forecast.Slots[i]
@@ -284,7 +284,7 @@ func TestDEMPowerRangeEndWithoutATime(t *testing.T) {
 	ev := &energyEvents{}
 	srv.SetMatterEventEmitter(ev)
 	srv.SetEndpoint(3)
-	t.Cleanup(srv.Close)
+	t.Cleanup(closing(srv))
 	if err := demInvoke(srv, dem.CmdPowerRangeAdjustRequest, rangeRequest(new(int64(2000)), nil)); err != nil {
 		t.Fatal(err)
 	}

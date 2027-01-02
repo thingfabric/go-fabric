@@ -7,6 +7,8 @@
 package serialqueue
 
 import (
+	"context"
+	"fmt"
 	"log/slog"
 	"slices"
 	"sync"
@@ -17,8 +19,9 @@ import (
 
 // Queue is a serial goroutine: the `…Async` callbacks run on it, one
 // after the other, in the order they were enqueued. Its owner (ADR 0026
-// principle 5) starts it and stops it — waiting until every queued
-// callback ran. Enqueue never blocks the goroutine that enqueues; a
+// principle 5) starts it and stops it, and the [Drain] [Queue.Stop] returns
+// says when every queued callback ran. Neither waits, so an owner may do both
+// under its lock. Enqueue never blocks the goroutine that enqueues; a
 // callback handed to a queue that is not running is dropped. The queue
 // holds at most [Bound] callbacks that have not started: past it the
 // oldest of them is dropped and counted ([Queue.Dropped]) and the first
@@ -29,13 +32,14 @@ import (
 // behind it costs those events, not unbounded memory. A callback queued
 // with [Queue.EnqueueExempt] is never dropped and not counted against
 // [Bound]; its caller bounds how many it queues. A callback
-// must not stop its own queue's owner: the stop would wait for the
-// callback that called it.
+// must not wait for the stop of its own queue: that waits for the callback.
+//
+// A callback takes a context with the values of the one it was queued with.
+// It ends when the context of the Stop that follows does, before the callback
+// ran: that Stop's caller waits no longer, and a callback that honours its
+// context returns.
 type Queue struct {
-	// life serialises start and stop, so a start waits for a stop's
-	// drain; it is taken before mu.
-	life sync.Mutex
-	// mu guards items, running and stopped; cond waits on mu.
+	// mu guards every field below; cond waits on mu.
 	mu    sync.Mutex
 	cond  *sync.Cond
 	items []item
@@ -51,19 +55,51 @@ type Queue struct {
 	log *slog.Logger
 	// onPanic is [Queue.OnPanic]'s fn.
 	onPanic func()
-	running bool
-	stopped chan struct{} // closed when the goroutine of this run exits
+	// running is set between Start and Stop; a goroutine runs (alive) from a
+	// Start until the queue ran empty after a Stop, so a Start during a drain
+	// goes on with the one there is.
+	running, alive bool
+	// busy: a callback runs.
+	busy bool
+	// span is what the callbacks queued since the last Start share.
+	span *span
+	// drained is closed once every callback queued before the last Stop ran;
+	// nil before the first.
+	drained chan struct{}
 	// group, when set, is the in-flight group a callback counts in from
 	// its Enqueue until it returned (internal/inflight DeviceCallbacks).
 	group func() *inflight.Group
 }
 
+// span is one run of a queue, from a Start to the next Stop: the lifetime of its
+// callbacks' contexts.
+type span struct {
+	ctx    context.Context //nolint:containedctx // the lifetime of the callbacks, not a request's
+	cancel context.CancelFunc
+}
+
 // item is one queued callback and the group it is counted in; an exempt
-// one is never dropped at the bound.
+// one is never dropped at the bound. One with drained marks the place a Stop
+// took in the order.
 type item struct {
-	fn     func()
-	g      *inflight.Group
-	exempt bool
+	ctx     context.Context //nolint:containedctx // the one it was queued with, for its values
+	span    *span
+	fn      func(ctx context.Context)
+	g       *inflight.Group
+	exempt  bool
+	drained func()
+}
+
+// call runs the callback under the values of the context it was queued with and the
+// lifetime of its span.
+func (it *item) call() {
+	ctx, cancel := context.WithCancel(context.WithoutCancel(it.ctx))
+	defer cancel()
+	if it.span.ctx.Err() != nil {
+		cancel() // not on another goroutine, after the callback looked
+	}
+	defer context.AfterFunc(it.span.ctx, cancel)()
+	it.fn(ctx)
 }
 
 // CountIn makes every callback enqueued from now on count as work of the
@@ -88,22 +124,26 @@ func New() *Queue {
 	return q
 }
 
-// Enqueue queues fn; a no-op for nil or while the queue does not run.
-// Past [Bound] the oldest queued callback that is not exempt is dropped.
-func (q *Queue) Enqueue(fn func()) { q.enqueue(fn, false) }
+// Enqueue queues fn, which takes ctx's values; a no-op for nil or while the
+// queue does not run. Past [Bound] the oldest queued callback that is not exempt
+// is dropped.
+func (q *Queue) Enqueue(ctx context.Context, fn func(ctx context.Context)) { q.enqueue(ctx, fn, false) }
 
 // EnqueueExempt queues fn as [Queue.Enqueue] does, but exempt from the
 // drop rule: it is never dropped and does not count against [Bound], so
 // it runs in its place in the order while the queue runs (a no-op for nil
 // or while the queue does not run). The queue does not bound the exempt
-// callbacks; the caller does. The node queues its owed fabric events'
+// callbacks; the caller does. The node queues its rare events, as long as few
+// of them wait ([Queue.Exempt]), and its owed fabric events'
 // ObserveAsync hooks and their acknowledgements with it at start and at a
 // run-time rollback — at most one call per owed event and async fabric
 // hook plus one acknowledgement per owed event, the few rollbacks the
 // store owes, and the fabric hooks queued while those run.
-func (q *Queue) EnqueueExempt(fn func()) { q.enqueue(fn, true) }
+func (q *Queue) EnqueueExempt(ctx context.Context, fn func(ctx context.Context)) {
+	q.enqueue(ctx, fn, true)
+}
 
-func (q *Queue) enqueue(fn func(), exempt bool) {
+func (q *Queue) enqueue(ctx context.Context, fn func(ctx context.Context), exempt bool) {
 	if fn == nil {
 		return
 	}
@@ -112,7 +152,7 @@ func (q *Queue) enqueue(fn func(), exempt bool) {
 	if !q.running {
 		return
 	}
-	it := item{fn: fn, exempt: exempt}
+	it := item{ctx: ctx, span: q.span, fn: fn, exempt: exempt}
 	if q.group != nil {
 		it.g = q.group()
 		it.g.Enter(inflight.DeviceCallbacks)
@@ -181,6 +221,14 @@ func (q *Queue) Len() int {
 	return len(q.items)
 }
 
+// Exempt is the number of queued callbacks that are exempt from the drop rule and
+// have not started.
+func (q *Queue) Exempt() int {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.exempt
+}
+
 // Dropped is the number of callbacks dropped at [Bound] since New.
 func (q *Queue) Dropped() uint64 {
 	q.mu.Lock()
@@ -188,77 +236,137 @@ func (q *Queue) Dropped() uint64 {
 	return q.dropped
 }
 
-// Start runs the queue's goroutine; a no-op while it runs.
+// Start runs the queue's goroutine; a no-op while the queue runs. What a Stop left
+// to drain runs first.
 func (q *Queue) Start() {
-	q.life.Lock()
-	defer q.life.Unlock()
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	if q.running {
 		return
 	}
 	q.running = true
-	q.stopped = make(chan struct{})
-	go q.run(q.stopped)
+	sp := &span{}
+	sp.ctx, sp.cancel = context.WithCancel(context.Background())
+	q.span = sp
+	if !q.alive {
+		q.alive = true
+		go q.run()
+	}
 }
 
-// Stop ends the goroutine once it ran every queued callback and waits for
-// it; a no-op when it does not run.
-func (q *Queue) Stop() {
-	q.life.Lock()
-	defer q.life.Unlock()
+// Drain is what stopped queues still have to run: a channel for each, closed once
+// it ran the last callback queued before its [Queue.Stop].
+type Drain []<-chan struct{}
+
+// Wait waits for every queue of d until ctx ends, which is the error. Queues that
+// ran all they had are nothing to wait for, whatever ctx says.
+func (d Drain) Wait(ctx context.Context) error {
+	for _, drained := range d {
+		select {
+		case <-drained:
+			continue
+		default:
+		}
+		select {
+		case <-drained:
+		case <-ctx.Done():
+			return fmt.Errorf("callbacks still run: %w", ctx.Err())
+		}
+	}
+	return nil
+}
+
+// Stop takes no further callback and returns, at once, the callbacks queued before
+// it to wait for. When ctx ends before they ran, their contexts end. A Stop of a
+// queue that does not run returns what the last one did.
+func (q *Queue) Stop(ctx context.Context) Drain {
 	q.mu.Lock()
+	defer q.mu.Unlock()
 	if !q.running {
-		q.mu.Unlock()
-		return
+		if q.drained == nil {
+			q.drained = make(chan struct{})
+			close(q.drained)
+		}
+		return Drain{q.drained}
 	}
 	q.running = false
-	done := q.stopped
+	done, sp := make(chan struct{}), q.span
+	q.drained = done
+	if len(q.items) == 0 && !q.busy {
+		close(done)
+		sp.cancel()
+		q.cond.Signal()
+		return Drain{done}
+	}
+	giveUp := context.AfterFunc(ctx, sp.cancel)
+	q.exempt++
+	q.items = append(q.items, item{exempt: true, drained: func() {
+		giveUp()
+		sp.cancel()
+		close(done)
+	}})
 	q.cond.Signal()
-	q.mu.Unlock()
-	<-done
+	return Drain{done}
 }
 
-func (q *Queue) run(done chan struct{}) {
-	defer close(done)
+func (q *Queue) run() {
 	for {
-		q.mu.Lock()
-		for len(q.items) == 0 && q.running {
-			q.cond.Wait()
-		}
-		if len(q.items) == 0 {
-			q.mu.Unlock()
+		it, log, onPanic, ended, ok := q.next()
+		if !ok {
 			return
 		}
-		var episode, total uint64
-		ended := len(q.items) == 1 && q.overflowing
-		if len(q.items) == 1 {
-			q.overflowing = false
-		}
-		if ended {
-			episode, total = q.dropped-q.episodeBase, q.dropped
-		}
-		it := q.items[0]
-		q.items[0] = item{}
-		q.items = q.items[1:]
-		if it.exempt {
-			q.exempt--
-		}
-		log, onPanic := q.logger(), q.onPanic
-		q.mu.Unlock()
-		if ended {
+		if ended.dropped > 0 {
 			// What the episode cost, once it is over: the warning at its
 			// start cannot say.
 			log.Warn("matter.callbacks.overflow_ended",
-				slog.Uint64("dropped", episode),
-				slog.Uint64("total", total))
+				slog.Uint64("dropped", ended.dropped),
+				slog.Uint64("total", ended.total))
+		}
+		if it.drained != nil {
+			it.drained()
+			continue
 		}
 		func() {
-			defer it.g.Leave(inflight.DeviceCallbacks)
+			defer func() {
+				q.mu.Lock()
+				q.busy = false
+				q.mu.Unlock()
+				it.g.Leave(inflight.DeviceCallbacks)
+			}()
 			// The host's code: the next callback runs whatever it does.
-			if observe.Contain(log, "matter.callbacks.panic", "callback", it.fn) && onPanic != nil {
+			if observe.Contain(log, "matter.callbacks.panic", "callback", it.call) && onPanic != nil {
 				onPanic()
 			}
 		}()
 	}
+}
+
+// episode is an overflow that ended: what it dropped, and all ever dropped.
+type episode struct{ dropped, total uint64 }
+
+// next waits for the next callback and takes it out; ok is false once the queue is
+// stopped and ran empty, and its goroutine ends then. ended is the overflow this
+// callback is the last of.
+func (q *Queue) next() (it item, log *slog.Logger, onPanic func(), ended episode, ok bool) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	for len(q.items) == 0 && q.running {
+		q.cond.Wait()
+	}
+	if len(q.items) == 0 {
+		q.alive = false
+		return item{}, nil, nil, episode{}, false
+	}
+	if len(q.items) == 1 && q.overflowing {
+		q.overflowing = false
+		ended = episode{dropped: q.dropped - q.episodeBase, total: q.dropped}
+	}
+	it = q.items[0]
+	q.items[0] = item{}
+	q.items = q.items[1:]
+	if it.exempt {
+		q.exempt--
+	}
+	q.busy = it.drained == nil
+	return it, q.logger(), q.onPanic, ended, true
 }

@@ -100,8 +100,9 @@ the rollback-journal and the WAL mode. When that scrub cannot finish —
 another connection's reader holds the `-wal`, a full disk fails the
 `VACUUM` — the reset still completes (the rows are gone; a node pins its
 fresh UniqueID) and its error wraps `store.ErrScrubIncomplete`: the erased
-bytes may remain in the file until `store.Scrub` of it succeeds, which the
-host can run again once the reader is gone. The Wi-Fi driver's copy of the
+bytes may remain in the file until a scrub of it succeeds. The next start on
+the file runs one, also after a power cut in the middle of a reset; a host
+that does not start again runs `store.Scrub`. The Wi-Fi driver's copy of the
 commissioned network goes with a node's reset when the driver can remove it
 (`contract.WiFiDisconnector`); a driver that did not is `node.ErrWiFiNotLeft`.
 Copies the module does not see — the
@@ -204,8 +205,9 @@ a factory reset, which drops the canary with every other row, or a restore.
 A node whose sealed store does not open — `New` failed with
 `store.ErrUnseal`, the key lost or a value tampered with — has no
 `FactoryReset` to call: the host erases the database itself with
-`store.New(db).Erase(ctx)` on the node's `*sql.DB`, which needs no sealer,
-empties every `matter_*` table (the endpoint records among them) and
+`sqlitestore.New(db).EraseEndpoints(ctx)`, for the endpoint records, and then
+`store.New(db).Erase(ctx, nil)` on the node's `*sql.DB`, which needs no sealer,
+empties every table of `store` and
 scrubs the file, or it removes the file; the next `New` starts
 uncommissioned.
 `Reseal` moves the device store's rows only, not the controller's node
@@ -233,7 +235,7 @@ registry carries its own seal canary (schema v3, the reserved
 `matter_client_metadata` row `sqlstore.seal_canary`): `sqlstore.NewSealed`
 opens it first, a marked registry refuses a clear secret value, and
 `sqlstore.New` refuses to write a secret into it. The controller's factory
-reset (`Controller.Erase`) drops it with the registry's last row. What a controller's database holds, sealed or
+reset (`Controller.Erase`) drops it with the registry's rows. What a controller's database holds, sealed or
 not:
 
 | Sealed under `Config.Sealer` | Where |

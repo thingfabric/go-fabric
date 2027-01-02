@@ -16,11 +16,11 @@ import (
 // queue is a device's serial goroutine (serialqueue.Queue): the `…Async`
 // callbacks run on it, one after the other, in the order the changes were
 // reported. The device owns it (ADR 0026 principle 5): the node starts it
-// when it adds the device and stops it — waiting until every queued
-// callback ran — when it removes the device or stops. A callback handed
-// to a queue that is not running is dropped. A callback must not remove
-// its own device or stop its node: the stop would wait for the callback
-// that called it.
+// when it adds the device and stops it when it removes the device or stops,
+// and waits until every queued callback ran or its caller's context ends. A
+// callback handed to a queue that is not running is dropped. A callback must
+// not remove its own device or stop its node without a deadline: that waits
+// for the callback that called it.
 type queue = serialqueue.Queue
 
 // A callback counts as work of the node's in-flight group from its queuing

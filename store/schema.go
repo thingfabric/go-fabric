@@ -10,9 +10,13 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
 	"regexp"
+	"slices"
 	"strconv"
+	"strings"
 
+	"thingfabric.dev/go-fabric/internal/schemaddl"
 	"thingfabric.dev/go-fabric/internal/writetx"
 )
 
@@ -57,23 +61,33 @@ func Schema() string { return schemaDDL }
 // It reads one pooled connection: a DSN sets the pragma for every connection or
 // for none.
 //
+// A database that has the whole schema is not written: the script runs only
+// when a table, an index or a seed row is missing, and each step of [Upgrade]
+// looks before it writes. So a service whose state is readable opens it on a
+// full or read-only disk.
+//
 // The DDL runs in one transaction: a statement that fails, or a ctx that
 // ends, leaves none of the script applied, and the script costs one commit
 // rather than one per statement (issue #749: on a loaded Windows runner
 // the per-statement commits outlasted a ten-second start). After the DDL
 // it runs [Upgrade], which brings a database created by an earlier release
-// of this package in line with the current schema.
-func Apply(ctx context.Context, db *sql.DB) error {
+// of this package in line with the current schema. What that takes out of the
+// database is logged on log, nil for [slog.Default].
+func Apply(ctx context.Context, db *sql.DB, log *slog.Logger) error {
 	if err := requireForeignKeys(ctx, db); err != nil {
 		return fmt.Errorf("store: apply schema: %w", err)
 	}
 	if err := checkSchemaStamp(ctx, db); err != nil {
 		return fmt.Errorf("store: apply schema: %w", err)
 	}
-	if err := applyScript(ctx, db, schemaDDL); err != nil {
+	missing, err := schemaddl.Missing(ctx, db, schemaDDL)
+	if err == nil && len(missing) > 0 {
+		err = applyScript(ctx, db, schemaDDL)
+	}
+	if err != nil {
 		return fmt.Errorf("store: apply schema: %w", err)
 	}
-	return Upgrade(ctx, db)
+	return Upgrade(ctx, db, log)
 }
 
 // applyScript runs script, a script of one or more statements, in one
@@ -165,6 +179,9 @@ var ErrForeignKeysOff = errors.New("store: the database handle has PRAGMA foreig
 //     unchanged, so the step has no migration of its own. It runs last,
 //     after the settings have their seal mark, which it reads with the
 //     key.
+//   - The boot and operating-hours counters a release before v0.5.0 kept in
+//     matter_diagnostics are copied into the settings the node reads them
+//     from ([moveDiagnosticsCounters]).
 //   - The schema version this release writes is stamped into
 //     matter_metadata ([SchemaVersion]). A database stamped with a higher
 //     version — written by a newer release — is refused before any step
@@ -172,19 +189,27 @@ var ErrForeignKeysOff = errors.New("store: the database handle has PRAGMA foreig
 //     read it without the newer columns' meaning, and a downgrade is
 //     undone by running the newer release or restoring the snapshot taken
 //     before the update.
-func Upgrade(ctx context.Context, db *sql.DB) error {
+//
+// Upgrade adds columns to tables and creates none: a database that lacks a
+// table of [Schema] is [ErrSchemaIncomplete], before any step. A host that
+// runs [Migrations] with a tool of its own runs Upgrade after all of them, as a
+// migration that adds a column Upgrade added before fails on it.
+func Upgrade(ctx context.Context, db *sql.DB, log *slog.Logger) error {
 	if err := requireForeignKeys(ctx, db); err != nil {
 		return fmt.Errorf("store: upgrade: %w", err)
 	}
 	if err := checkSchemaStamp(ctx, db); err != nil {
 		return fmt.Errorf("store: upgrade: %w", err)
 	}
-	if err := dropGroupKeyMapKeySetForeignKey(ctx, db); err != nil {
-		return fmt.Errorf("store: upgrade: %w", err)
-	}
 	tables, err := tableColumns(ctx, db)
 	if err != nil {
 		return fmt.Errorf("store: upgrade: inspect the tables: %w", err)
+	}
+	if err := requireTables(tables); err != nil {
+		return fmt.Errorf("store: upgrade: %w", err)
+	}
+	if err := dropGroupKeyMapKeySetForeignKey(ctx, db, log); err != nil {
+		return fmt.Errorf("store: upgrade: %w", err)
 	}
 	if err := addMigrationColumns(ctx, db, tables, "v8"); err != nil {
 		return fmt.Errorf("store: upgrade: %w", err)
@@ -207,6 +232,9 @@ func Upgrade(ctx context.Context, db *sql.DB) error {
 	if err := addMigrationColumns(ctx, db, tables, "v13"); err != nil {
 		return fmt.Errorf("store: upgrade: %w", err)
 	}
+	if err := moveDiagnosticsCounters(ctx, db); err != nil {
+		return fmt.Errorf("store: upgrade: %w", err)
+	}
 	// After v10: the ICD key's setting is read with its seal mark.
 	if err := sealClearICDKeys(ctx, db); err != nil {
 		return fmt.Errorf("store: upgrade: %w", err)
@@ -223,6 +251,61 @@ func Upgrade(ctx context.Context, db *sql.DB) error {
 // schema adds a migration and moves the version with it
 // (TestSchemaVersionCountsTheMigrations).
 const SchemaVersion = 13
+
+// ErrSchemaIncomplete is [Upgrade]'s refusal of a database that lacks tables
+// of [Schema]; the error names them. Nothing is written. A host that runs
+// [Migrations] with a tool of its own ran too few of them, or ran Upgrade
+// before them; [Apply] creates the tables itself.
+var ErrSchemaIncomplete = errors.New("store: the database lacks tables of the schema")
+
+// requireTables refuses tables that lack one [Schema] creates.
+func requireTables(tables map[string]map[string]bool) error {
+	wanted, _ := schemaddl.Objects(schemaDDL)
+	var missing []string
+	for table := range wanted {
+		if tables[table] == nil {
+			missing = append(missing, table)
+		}
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	slices.Sort(missing)
+	return fmt.Errorf("%w: %s", ErrSchemaIncomplete, strings.Join(missing, ", "))
+}
+
+// dueCounters selects the settings [moveDiagnosticsCounters] writes, with
+// their values: a counter that counted and has no setting yet, no larger than
+// its attribute holds (RebootCount is a uint16, TotalOperationalHours a
+// uint32). The hours have no place beside the milliseconds the node counts
+// since.
+const dueCounters = `
+SELECT 'gendiag.reboot_count' AS key, CAST(MIN(reboot_count, 65535) AS TEXT) AS value
+FROM matter_diagnostics WHERE id = 1 AND reboot_count > 0
+    AND NOT EXISTS (SELECT 1 FROM matter_settings WHERE key = 'gendiag.reboot_count')
+UNION ALL
+SELECT 'gendiag.operational_hours', CAST(MIN(base_operational_hours, 4294967295) AS TEXT)
+FROM matter_diagnostics WHERE id = 1 AND base_operational_hours > 0
+    AND NOT EXISTS (SELECT 1 FROM matter_settings WHERE key IN ('gendiag.operational_hours', 'gendiag.operational_ms'))`
+
+// moveDiagnosticsCounters copies the counters of matter_diagnostics into the
+// settings node keeps them under (node/persist.go, rebootCountSetting and
+// legacyOperationalHoursSetting), so that RebootCount and
+// TotalOperationalHours go on after the update instead of starting at 0. The
+// table keeps its values: once the settings are there nothing is due.
+func moveDiagnosticsCounters(ctx context.Context, db *sql.DB) error {
+	var due int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM (`+dueCounters+`)`).Scan(&due); err != nil {
+		return fmt.Errorf("move the diagnostics counters: %w", err)
+	}
+	if due == 0 {
+		return nil
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO matter_settings (key, value) `+dueCounters); err != nil {
+		return fmt.Errorf("move the diagnostics counters: %w", err)
+	}
+	return nil
+}
 
 // metadataKeySchemaVersion is the matter_metadata key of the stamp.
 const metadataKeySchemaVersion = "store.schema_version"
@@ -256,8 +339,16 @@ func checkSchemaStamp(ctx context.Context, db *sql.DB) error {
 	return nil
 }
 
-// stampSchema writes [SchemaVersion] as the database's stamp.
+// stampSchema writes [SchemaVersion] as the database's stamp, unless it is
+// there.
 func stampSchema(ctx context.Context, db *sql.DB) error {
+	var stamped bool
+	if err := db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM matter_metadata WHERE key = ? AND value = ?)`, metadataKeySchemaVersion, SchemaVersion).Scan(&stamped); err != nil {
+		return fmt.Errorf("read the schema version: %w", err)
+	}
+	if stamped {
+		return nil
+	}
 	if _, err := db.ExecContext(ctx, `INSERT OR REPLACE INTO matter_metadata (key, value) VALUES (?, ?)`, metadataKeySchemaVersion, SchemaVersion); err != nil {
 		return fmt.Errorf("stamp the schema version: %w", err)
 	}
@@ -308,11 +399,13 @@ func missingColumns(tables map[string]map[string]bool, version string) (due []st
 	return due
 }
 
-// tableColumns is the database's tables, each with the names of its columns.
-func tableColumns(ctx context.Context, q interface {
+// rowsQuerier is a database, one of its connections or a transaction.
+type rowsQuerier interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
-},
-) (map[string]map[string]bool, error) {
+}
+
+// tableColumns is the database's tables, each with the names of its columns.
+func tableColumns(ctx context.Context, q rowsQuerier) (map[string]map[string]bool, error) {
 	rows, err := q.QueryContext(ctx, `SELECT m.name, c.name FROM sqlite_master AS m JOIN pragma_table_info(m.name) AS c WHERE m.type = 'table'`)
 	if err != nil {
 		return nil, err
@@ -330,6 +423,36 @@ func tableColumns(ctx context.Context, q interface {
 		tables[table][column] = true
 	}
 	return tables, rows.Err()
+}
+
+// deleteOrphans deletes the rows whose fabric is gone from each of the
+// [fabricOwnedTables] and [fabricKeyedTables] conn's database has: a handle
+// without foreign keys removed the fabric and left them. A new fabric that gets
+// the index would find another's keys and access control entries under it.
+func deleteOrphans(ctx context.Context, conn *sql.Conn, log *slog.Logger) error {
+	tables, err := tableColumns(ctx, conn)
+	if err != nil {
+		return err
+	}
+	if log == nil {
+		log = slog.Default()
+	}
+	for _, table := range slices.Concat(fabricOwnedTables, fabricKeyedTables) {
+		if tables[table] == nil {
+			continue
+		}
+		res, err := conn.ExecContext(ctx, `DELETE FROM `+table+` WHERE fabric_index NOT IN (SELECT fabric_index FROM matter_fabrics)`) //nolint:gosec // the package's constants
+		if err != nil {
+			return fmt.Errorf("delete the rows without a fabric: %s: %w", table, err)
+		}
+		if n, err := res.RowsAffected(); err != nil {
+			return err
+		} else if n > 0 {
+			log.WarnContext(ctx, "matter.store.orphans.deleted", slog.String("table", table), slog.Int64("count", n),
+				slog.String("detail", "rows of a fabric the database no longer holds"))
+		}
+	}
+	return nil
 }
 
 // addColumnRE matches one ALTER TABLE … ADD COLUMN statement of a
@@ -364,6 +487,9 @@ func moveVIDSettings(ctx context.Context, db *sql.DB) error {
 	}
 	if columns == 0 {
 		return nil // no matter_fabrics: nothing to move into
+	}
+	if due, err := readVIDSettings(ctx, db); err != nil || len(due) == 0 {
+		return err
 	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -400,7 +526,7 @@ type vidSetting struct {
 // readVIDSettings returns the settings whose key is exactly one
 // [vidSettingKey] builds for a fabric index 0..255 (the uint8 the caller
 // formats).
-func readVIDSettings(ctx context.Context, tx *sql.Tx) ([]vidSetting, error) {
+func readVIDSettings(ctx context.Context, q rowsQuerier) ([]vidSetting, error) {
 	keys := make(map[string]vidSetting, 2*256)
 	for i := range 256 {
 		for field := range vidSettingFields {
@@ -408,7 +534,7 @@ func readVIDSettings(ctx context.Context, tx *sql.Tx) ([]vidSetting, error) {
 			keys[k] = vidSetting{key: k, field: field, fabricIndex: i}
 		}
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT key, value FROM matter_settings WHERE key LIKE 'matter.fabric.%.vid.%'`)
+	rows, err := q.QueryContext(ctx, `SELECT key, value FROM matter_settings WHERE key LIKE 'matter.fabric.%.vid.%'`)
 	if err != nil {
 		return nil, fmt.Errorf("move the VID settings: %w", err)
 	}
@@ -437,21 +563,26 @@ func readVIDSettings(ctx context.Context, tx *sql.Tx) ([]vidSetting, error) {
 // transaction; the statements are migration v3's ([Migrations]). Nothing
 // references matter_group_key_map, so the rebuild needs no foreign_keys
 // pragma change.
-func dropGroupKeyMapKeySetForeignKey(ctx context.Context, db *sql.DB) error {
+func dropGroupKeyMapKeySetForeignKey(ctx context.Context, db *sql.DB, log *slog.Logger) error {
 	due, err := groupKeyMapHasKeySetForeignKey(ctx, db)
 	if err != nil || !due {
 		return err
 	}
-	return rebuildGroupKeyMap(ctx, db)
+	return rebuildGroupKeyMap(ctx, db, log)
 }
 
 // rebuildGroupKeyMap runs v3's rebuild unless the table lost its foreign key
 // meanwhile: the rebuild copies v3's columns only, so a second one would drop
-// what later versions added to the table.
-func rebuildGroupKeyMap(ctx context.Context, db *sql.DB) error {
+// what later versions added to the table. Before it, in the same transaction,
+// the rows without a fabric go ([deleteOrphans]): the rebuilt table's foreign
+// key would refuse them, and with them every later open.
+func rebuildGroupKeyMap(ctx context.Context, db *sql.DB, log *slog.Logger) error {
 	if err := writetx.Run(ctx, db, func(conn *sql.Conn) error {
 		due, err := groupKeyMapHasKeySetForeignKey(ctx, conn)
 		if err != nil || !due {
+			return err
+		}
+		if err := deleteOrphans(ctx, conn, log); err != nil {
 			return err
 		}
 		_, err = conn.ExecContext(ctx, mustMigrationFile("v3.up.sql"))

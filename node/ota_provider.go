@@ -195,7 +195,7 @@ func (n *Node) OnOTAProviderStatus(fn func(ctx context.Context, peer OTAPeer, st
 
 // OnOTAProviderStatusAsync is [Node.OnOTAProviderStatus] with fn queued on
 // the node's callback goroutine, one call after the other, while the node
-// runs; Stop returns once every queued call ran. fn takes the status's
+// runs; Stop waits for every queued call until its context ends. fn takes the status's
 // context, entered (internal/hostcall.Enter).
 func (n *Node) OnOTAProviderStatusAsync(fn func(ctx context.Context, peer OTAPeer, status OTAUpdateStatus, version uint32)) (unsubscribe func()) {
 	if fn == nil {
@@ -203,7 +203,7 @@ func (n *Node) OnOTAProviderStatusAsync(fn func(ctx context.Context, peer OTAPee
 	}
 	return n.otaStatusListeners.Add(func(s otaProviderStatus) {
 		ctx := hostcall.Enter(s.ctx)
-		n.queued("ota_provider_status", func() { fn(ctx, s.peer, s.status, s.version) })
+		n.queued(ctx, "ota_provider_status", func(ctx context.Context) { fn(ctx, s.peer, s.status, s.version) })
 	})
 }
 

@@ -36,7 +36,7 @@ func TestGeneralDiagnosticsFaultsChangedWhileAttaching(t *testing.T) {
 	sensor := uint8(gendiagdef.HardwareFaultSensor)
 	host := &lateFaultHost{late: contract.Faults{Hardware: []uint8{sensor}}}
 	g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{Version: versiontest.Profile(), BootReason: gendiagdef.BootReasonPowerOnReboot, Faults: host}))
-	t.Cleanup(g.Stop)
+	t.Cleanup(func() { _ = g.Stop(context.Background()) })
 	settle(t, g)
 	if got := readFaults(t, g, gendiagAttrActiveHardwareFaults); !slices.Equal(got, []uint8{sensor}) {
 		t.Fatalf("ActiveHardwareFaults %v, want the fault registered while the server attached", got)

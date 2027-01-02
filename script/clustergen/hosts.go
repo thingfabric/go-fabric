@@ -199,8 +199,9 @@ var hosts = map[string]hostDecl{
 	"DeviceEnergyManagement": {
 		server: "cluster/energy DeviceEnergyManagementServer",
 		methods: []string{
-			"// Close stops the adjustment and pause timers.",
-			"Close()",
+			"// Close stops the adjustment and pause timers and waits for the host's hook that",
+			"// runs, the cancel of an interrupted session among them, until ctx ends at most.",
+			"Close(ctx context.Context) error",
 		},
 	},
 	"EnergyEvse": {

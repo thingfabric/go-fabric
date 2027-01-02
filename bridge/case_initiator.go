@@ -196,6 +196,11 @@ func (b *Bridge) connectPeer(ctx context.Context, fabricIndex datatype.FabricInd
 	if link, ok := b.existingPeerSession(fabricIndex, peerNodeID); ok {
 		return link, nil
 	}
+	return b.dialPeer(ctx, fabricIndex, peerNodeID)
+}
+
+// dialPeer is [Bridge.connectPeer] with a new session, whatever others there are.
+func (b *Bridge) dialPeer(ctx context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (peerLink, error) {
 	provider, resolver := b.initiations.ports()
 	if provider == nil {
 		return peerLink{}, ErrCaseInitiatorMissing

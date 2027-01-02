@@ -14,6 +14,7 @@ import (
 	"log/slog"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -44,6 +45,8 @@ const (
 	methodGetAll    = ifaceProperties + ".GetAll"
 	sigPropsChanged = ifaceProperties + ".PropertiesChanged"
 	sigScanDone     = ifaceInterface + ".ScanDone"
+	sigIfaceRemoved = ifaceRoot + ".InterfaceRemoved"
+	sigOwnerChanged = "org.freedesktop.DBus.NameOwnerChanged"
 )
 
 // The interface states the connect follows (DBusWpaInterface.xml's State):
@@ -54,6 +57,8 @@ const (
 	stateAssociating       = "associating"
 	stateCompleted         = "completed"
 	stateDisconnected      = "disconnected"
+	stateInactive          = "inactive"
+	stateScanning          = "scanning"
 	stateInterfaceDisabled = "interface_disabled"
 )
 
@@ -147,11 +152,7 @@ func timeoutStatus(started bool) uint8 {
 }
 
 // Options configures [New]. The zero value is wlan0 with connectedhomeip's
-// maxima. The interface's D-Bus path is resolved once, at New: when
-// wpa_supplicant restarts, the Driver's calls fail and the host builds a
-// new Driver (its process supervision). When the system-bus connection
-// itself is lost (godbus closes the signal channel), the run loop ends and
-// every later call fails at once with [debugBusGone].
+// maxima.
 type Options struct {
 	// Interface is the Wi-Fi interface wpa_supplicant manages ("" is
 	// wlan0).
@@ -171,9 +172,17 @@ type Options struct {
 // holds one system-bus connection until [Driver.Close]. A scan and a join
 // run one at a time each; a second one while one runs is UnknownError, as
 // in connectedhomeip.
+//
+// It outlives what it stands on. When wpa_supplicant ends, lets go of the
+// interface, or the bus connection is lost, the scan or join under way ends, a
+// later one fails at once with a debug text that says what is gone, and the
+// driver tries until it has the interface again, at once when the bus names a new
+// wpa_supplicant and otherwise with a pause that grows to a minute. The log says
+// once that it was lost and once that it is back; [Driver.WatchLink] tells the
+// cluster, which joins its network again where the new process knows none.
 type Driver struct {
-	bus            bus
-	iface          dbus.ObjectPath
+	dial           func() (bus, error)
+	ifname         string
 	scanTimeout    time.Duration
 	connectTimeout time.Duration
 	log            *slog.Logger
@@ -184,34 +193,19 @@ type Driver struct {
 	connecting bool          // a join runs
 	radio      chan struct{} // non-nil while a join or a disconnect has the radio, closed at its end
 	connect    *attempt      // non-nil while a join follows State
+	link       link
+	// cur is the session the next call gets; it may be over ([session.over]).
+	cur *session
+	// conn is the bus connection the run loop left at its end, for Close.
+	conn *connection
 
-	// register hands the run loop a join's attempt once the join has
-	// selected nothing yet (listen).
-	register chan *attempt
-	// armScan hands the run loop a scan's waiter before its Scan call
-	// (ScanNetworks).
-	armScan chan *scanWaiter
 	// calls counts the scans and joins in flight: Close lets them finish
 	// (a failed join removes its network) before it releases the bus.
 	calls sync.WaitGroup
-	// owed (mu) are networks whose RemoveNetwork failed — a failed join's
-	// own, the one before a successful join — removed by sweep before the
-	// next join and at Close while wpa_supplicant still lists them; joined
-	// (mu) is the network of the last join that ended in Success, the one
-	// a later Success leaves behind even when its CurrentNetwork read
-	// fails, and the one DisconnectNetwork removes. joinedSSID (mu) is its
-	// SSID as wpa_supplicant writes it, "" when it could not be read.
-	owed       map[dbus.ObjectPath]struct{}
-	joined     dbus.ObjectPath
-	joinedSSID string
-	// unsettled (mu), when not nil, is the Networks listed before an
-	// AddNetwork that ended without wpa_supplicant's answer and whose
-	// settling read failed: sweep diffs Networks against it before the next
-	// join and at Close; a path AddNetwork hands the driver meanwhile is
-	// added to it.
-	unsettled []dbus.ObjectPath
-
-	closed    chan struct{}
+	// life ends with Close, and closed is its Done.
+	life      context.Context //nolint:containedctx // the driver's lifetime, which its own attempts to get wpa_supplicant back run under
+	end       context.CancelFunc
+	closed    <-chan struct{}
 	closeOnce sync.Once
 	closeErr  error
 	loopDone  chan struct{}
@@ -233,48 +227,17 @@ type scanWaiter struct {
 // loop appends to states and never waits on the join: a join in a bus call
 // of its own (a property read, a re-select) does not hold the loop, so the
 // loop keeps reading the bus — its signal channel stays short, which the
-// hand-over's drain by length relies on ([Driver.run]). The queue lives as
+// hand-over's drain by length relies on ([Driver.follow]). The queue lives as
 // long as one join, which its timeout bounds.
 type attempt struct {
-	mu     sync.Mutex
-	states []string
-	// more is signalled (one slot) when states grew.
-	more chan struct{}
+	// states are the State changes not read yet.
+	states *queue[string]
 	// ready is closed once the run loop installed the attempt.
 	ready chan struct{}
-	// abandoned (d.mu) is set when listen gave up on the hand-over: the
+	// abandoned is set when listen gave up on the hand-over: the
 	// run loop does not install the attempt.
-	abandoned bool
+	abandoned atomic.Bool
 }
-
-// push queues a State change for the join; it never blocks.
-func (a *attempt) push(state string) {
-	a.mu.Lock()
-	a.states = append(a.states, state)
-	a.mu.Unlock()
-	select {
-	case a.more <- struct{}{}:
-	default:
-	}
-}
-
-// next takes the oldest queued State change, if any.
-func (a *attempt) next() (string, bool) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if len(a.states) == 0 {
-		return "", false
-	}
-	state := a.states[0]
-	a.states[0] = ""
-	a.states = a.states[1:]
-	return state, true
-}
-
-// debugBusGone is the debug text of a call made after the run loop ended
-// because the system-bus connection was lost (its signal channel closed):
-// the host builds a new Driver.
-const debugBusGone = "the driver's bus connection is gone"
 
 // removeTimeout bounds each call that ends a join — the RemoveNetwork of
 // a failed join's network, the SelectNetwork of the network it was on
@@ -282,24 +245,18 @@ const debugBusGone = "the driver's bus connection is gone"
 // which run after the join's own context may have ended.
 const removeTimeout = 2 * time.Second
 
-// newDriver brings the interface up over b and starts following its
-// signals. Mirrors connectedhomeip
-// src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:484-544
-// at 043d5633 (_OnWpaInterfaceReady): GetInterface(ifname), on failure
-// CreateInterface({"Ifname": ifname}); then auto scan, which would block
-// the driver's own scan, is switched off
-// (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:473-481, StopAutoScan
-// ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1379-1399), a failure of that logged, not fatal.
-func newDriver(ctx context.Context, b bus, opts Options) (*Driver, error) {
+// newDriver opens the first session over the bus dial connects to and follows it
+// from then on ([Driver.follow]).
+func newDriver(ctx context.Context, dial func() (bus, error), opts Options) (*Driver, error) {
 	d := &Driver{
-		bus: b, scanTimeout: opts.ScanTimeout, connectTimeout: opts.ConnectTimeout, log: opts.Logger,
-		register: make(chan *attempt), armScan: make(chan *scanWaiter),
-		closed: make(chan struct{}), loopDone: make(chan struct{}),
-		owed: map[dbus.ObjectPath]struct{}{},
+		dial: dial, ifname: opts.Interface, scanTimeout: opts.ScanTimeout, connectTimeout: opts.ConnectTimeout, log: opts.Logger,
+		loopDone: make(chan struct{}),
+		link:     link{watchers: map[*queue[contract.WiFiLinkChange]]struct{}{}},
 	}
-	ifname := opts.Interface
-	if ifname == "" {
-		ifname = DefaultInterface
+	d.life, d.end = context.WithCancel(context.WithoutCancel(ctx))
+	d.closed = d.life.Done()
+	if d.ifname == "" {
+		d.ifname = DefaultInterface
 	}
 	if d.scanTimeout <= 0 {
 		d.scanTimeout = DefaultScanTimeout
@@ -310,53 +267,55 @@ func newDriver(ctx context.Context, b bus, opts Options) (*Driver, error) {
 	if d.log == nil {
 		d.log = slog.Default()
 	}
-	var path dbus.ObjectPath
-	body, err := b.Call(ctx, rootPath, ifaceRoot+".GetInterface", ifname)
-	if err == nil {
-		err = dbus.Store(body, &path)
-	}
+	c, err := d.dialBus(ctx)
 	if err != nil {
-		d.log.Info("wpasupplicant: interface not found, creating it", slog.String("iface", ifname), slog.Any("err", err))
-		body, err = b.Call(ctx, rootPath, ifaceRoot+".CreateInterface", map[string]dbus.Variant{"Ifname": dbus.MakeVariant(ifname)})
-		if err == nil {
-			err = dbus.Store(body, &path)
-		}
-		if err != nil {
-			return nil, fmt.Errorf("wpasupplicant: create interface %s: %w", ifname, err)
-		}
-	}
-	d.iface = path
-	if err := b.Watch(ctx, path); err != nil {
+		d.end()
 		return nil, err
 	}
-	if _, err := b.Call(ctx, path, ifaceInterface+".AutoScan", ""); err != nil {
-		d.log.Warn("wpasupplicant: failed to stop auto scan", slog.Any("err", err))
+	if d.cur, err = d.open(ctx, c); err != nil {
+		d.end()
+		_ = c.Close()
+		return nil, err
 	}
-	d.log.Info("wpasupplicant: interface ready", slog.String("iface", ifname), slog.String("path", string(path)))
-	go d.run()
+	go d.run(c, d.cur) //nolint:contextcheck // the driver goes on after New: its attempts run under its own lifetime
 	return d, nil
 }
 
-// run follows the interface's signals until Close: the scan's end is the
+// follow follows the session's signals until it is over, and returns why, or
+// until Close, and returns "". The scan's end is the
 // interface's ScanDone, the State changes come from
 // org.freedesktop.DBus.Properties.PropertiesChanged for
 // fi.w1.wpa_supplicant1.Interface — connectedhomeip connects "scan-done"
 // and GDBus's "g-properties-changed"
 // (src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:454-464
 // at 043d5633), not wpa_supplicant's own PropertiesChanged signal.
-func (d *Driver) run() {
-	defer close(d.loopDone)
-	sigs := d.bus.Signals()
+func (d *Driver) follow(s *session) (why string) {
+	sigs := s.bus.Signals()
+	// queued handles the signals in the channel now.
+	queued := func() (why string) {
+		for n := len(sigs); n > 0; n-- {
+			sig, ok := <-sigs
+			if !ok {
+				return debugBusGone
+			}
+			if why := d.handle(s, sig); why != "" {
+				return why
+			}
+		}
+		return ""
+	}
 	for {
 		select {
 		case <-d.closed:
-			return
-		case s, ok := <-sigs:
+			return ""
+		case sig, ok := <-sigs:
 			if !ok {
-				return
+				return debugBusGone
 			}
-			d.handle(s)
-		case w := <-d.armScan:
+			if why := d.handle(s, sig); why != "" {
+				return why
+			}
+		case w := <-s.armScan:
 			// A scan arms before it calls Scan, as connectedhomeip sets its
 			// one-shot scan callback before wpa_supplicant_1_interface_call_scan_sync
 			// (src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1419-1420
@@ -369,15 +328,11 @@ func (d *Driver) run() {
 			// of a scan another client started that arrives after the
 			// arming ends this wait early, and the BSS read returns that
 			// scan's results.
-			for n := len(sigs); n > 0; n-- {
-				s, ok := <-sigs
-				if !ok {
-					return
-				}
-				d.handle(s)
+			if why := queued(); why != "" {
+				return why
 			}
 			d.installScan(w)
-		case a := <-d.register:
+		case a := <-s.register:
 			// The signals already queued were sent before the reply of the
 			// join's last call before SelectNetwork (godbus delivers a
 			// signal into the channel before it reads the next message —
@@ -391,12 +346,8 @@ func (d *Driver) run() {
 			// Disconnect, not to this attempt.
 			// They are handled without it — a scan still sees its
 			// ScanDone — and the attempt follows only what comes after.
-			for n := len(sigs); n > 0; n-- {
-				s, ok := <-sigs
-				if !ok {
-					return
-				}
-				d.handle(s)
+			if why := queued(); why != "" {
+				return why
 			}
 			d.installAttempt(a)
 		}
@@ -405,25 +356,25 @@ func (d *Driver) run() {
 
 // handOverScan hands w to the run loop and waits until the loop installed
 // it; a non-empty debug text is why it did not.
-func (d *Driver) handOverScan(ctx context.Context, w *scanWaiter) (debugText string) {
+func (s *session) handOverScan(ctx context.Context, w *scanWaiter) (debugText string) {
 	select {
-	case d.armScan <- w:
+	case s.armScan <- w:
 	case <-ctx.Done():
 		return "the scan did not start in time"
-	case <-d.closed:
+	case <-s.closed:
 		return "the driver is closed"
-	case <-d.loopDone:
-		return debugBusGone
+	case <-s.ended:
+		return s.why
 	}
 	select {
 	case <-w.ready:
 		return ""
 	case <-ctx.Done():
 		return "the scan did not start in time"
-	case <-d.closed:
+	case <-s.closed:
 		return "the driver is closed"
-	case <-d.loopDone:
-		return debugBusGone
+	case <-s.ended:
+		return s.why
 	}
 }
 
@@ -442,29 +393,23 @@ func (d *Driver) installScan(w *scanWaiter) {
 // listen gave up on it.
 func (d *Driver) installAttempt(a *attempt) {
 	d.mu.Lock()
-	if !a.abandoned {
+	if !a.abandoned.Load() {
 		d.connect = a
 	}
 	d.mu.Unlock()
 	close(a.ready)
 }
 
-// loopGone reports whether the run loop ended without Close: the
-// system-bus connection was lost.
-func (d *Driver) loopGone() bool {
-	select {
-	case <-d.loopDone:
-		return true
-	default:
-		return false
+// handle takes one signal; it returns why the session is over when the signal
+// says so.
+func (d *Driver) handle(s *session, sig *dbus.Signal) (gone string) {
+	if why := s.gone(sig); why != "" {
+		return why
 	}
-}
-
-func (d *Driver) handle(s *dbus.Signal) {
-	if s == nil || s.Path != d.iface {
-		return
+	if sig == nil || sig.Path != s.iface {
+		return ""
 	}
-	switch s.Name {
+	switch sig.Name {
 	case sigScanDone:
 		// The signal's success argument is not read: connectedhomeip's
 		// _OnWpaInterfaceScanDone reads the interface's BSSs whatever it
@@ -481,29 +426,40 @@ func (d *Driver) handle(s *dbus.Signal) {
 			}
 		}
 	case sigPropsChanged:
-		if len(s.Body) < 2 {
-			return
+		if len(sig.Body) < 2 {
+			return ""
 		}
-		if name, _ := s.Body[0].(string); name != ifaceInterface {
-			return
+		if name, _ := sig.Body[0].(string); name != ifaceInterface {
+			return ""
 		}
-		changed, _ := s.Body[1].(map[string]dbus.Variant)
+		changed, _ := sig.Body[1].(map[string]dbus.Variant)
 		v, ok := changed["State"]
 		if !ok {
-			return
+			return ""
 		}
 		state, ok := v.Value().(string)
 		if !ok {
-			return
+			return ""
 		}
 		d.log.Debug("wpasupplicant: interface state", slog.String("state", state))
 		d.mu.Lock()
-		a := d.connect
-		d.mu.Unlock()
-		if a != nil {
-			a.push(state)
+		defer d.mu.Unlock()
+		if d.connect != nil {
+			d.connect.states.push(state)
+			return ""
 		}
+		d.link.followLocked(state, disconnectReason(changed))
 	}
+	return ""
+}
+
+// disconnectReason is the interface's DisconnectReason among the properties a
+// signal says changed, nil when it is not.
+func disconnectReason(changed map[string]dbus.Variant) *int32 {
+	if reason, ok := changed["DisconnectReason"].Value().(int32); ok {
+		return &reason
+	}
+	return nil
 }
 
 // ScanNetworks implements contract.WiFiDriver. Mirrors connectedhomeip
@@ -514,20 +470,21 @@ func (d *Driver) handle(s *dbus.Signal) {
 // ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1718-1723) at 043d5633. The wait for ScanDone is armed before the Scan
 // call, as connectedhomeip sets its scan callback first
 // (SetOneShotScanCallback, ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1419-1420): a
-// ScanDone sent right behind the call's reply ends it ([Driver.run]); a
+// ScanDone sent right behind the call's reply ends it ([Driver.follow]); a
 // Scan call that fails disarms it. A scan that does not end within the
 // timeout or the call's context is UnknownError — also one whose hand-over
-// to the run loop the context or the bound ends first. A scan after the
-// system-bus connection was lost fails at once ([debugBusGone]).
+// to the run loop the context or the bound ends first. A scan while
+// wpa_supplicant is away fails at once, by what is gone.
 func (d *Driver) ScanNetworks(ctx context.Context, ssid []byte) (status uint8, debugText string, results []contract.WiFiScanResult) {
 	d.mu.Lock()
+	s := d.cur
 	switch {
 	case d.isClosed():
 		d.mu.Unlock()
 		return statusUnknown, "the driver is closed", nil
-	case d.loopGone():
+	case s.over() != "":
 		d.mu.Unlock()
-		return statusUnknown, debugBusGone, nil
+		return statusUnknown, s.over(), nil
 	case d.scanning:
 		d.mu.Unlock()
 		return statusUnknown, "a scan is in progress", nil
@@ -556,10 +513,10 @@ func (d *Driver) ScanNetworks(ctx context.Context, ssid []byte) (status uint8, d
 	// A waiter the loop takes after the call gave up is marked abandoned
 	// by the deferred reset and never installed ([Driver.installScan]).
 	w = &scanWaiter{done: make(chan struct{}, 1), ready: make(chan struct{})}
-	if debugText := d.handOverScan(waitCtx, w); debugText != "" {
+	if debugText := s.handOverScan(waitCtx, w); debugText != "" {
 		return statusUnknown, debugText, nil
 	}
-	if _, err := d.bus.Call(waitCtx, d.iface, ifaceInterface+".Scan", map[string]dbus.Variant{"Type": dbus.MakeVariant("active")}); err != nil {
+	if _, err := s.call(waitCtx, s.iface, ifaceInterface+".Scan", map[string]dbus.Variant{"Type": dbus.MakeVariant("active")}); err != nil {
 		// Disarmed at once: no waiter of a scan that never started is
 		// left for a ScanDone to fill.
 		d.mu.Lock()
@@ -574,20 +531,20 @@ func (d *Driver) ScanNetworks(ctx context.Context, ssid []byte) (status uint8, d
 		return statusUnknown, "the scan did not end in time", nil
 	case <-d.closed:
 		return statusUnknown, "the driver is closed", nil
-	case <-d.loopDone:
-		return statusUnknown, debugBusGone, nil
+	case <-s.ended:
+		return statusUnknown, s.why, nil
 	}
 	ctx, cancelRead := context.WithTimeout(ctx, scanReadTimeout)
 	defer cancelRead()
 
 	var paths []dbus.ObjectPath
-	if v, err := d.property(ctx, "BSSs"); err == nil {
+	if v, err := s.property(ctx, "BSSs"); err == nil {
 		paths, _ = v.Value().([]dbus.ObjectPath)
 	} else {
 		d.log.Debug("wpasupplicant: no network found", slog.Any("err", err))
 	}
 	for _, p := range paths {
-		props, err := d.getAll(ctx, p, ifaceBSS)
+		props, err := s.getAll(ctx, p, ifaceBSS)
 		if err != nil {
 			d.log.Debug("wpasupplicant: BSS not found", slog.String("path", string(p)))
 			continue
@@ -608,7 +565,7 @@ var _ contract.WiFiLinkReporter = (*Driver)(nil)
 
 // CurrentNetwork implements contract.WiFiLinkReporter: the SSID of the
 // interface's CurrentNetwork — the network SelectNetwork chose last, which
-// after a failed join is the one [Driver.restore] selected again — read
+// after a failed join is the one [session.restore] selected again — read
 // from that network's Properties, its quotes stripped, as connectedhomeip's
 // WpaSupplicantClient::GetConfiguredNetwork reads it
 // (src/platform/Linux/WpaSupplicantClient.cpp:380-427 at 043d5633). A
@@ -620,7 +577,17 @@ var _ contract.WiFiLinkReporter = (*Driver)(nil)
 func (d *Driver) CurrentNetwork(ctx context.Context) (ssid []byte, known bool) {
 	ctx, cancel := context.WithTimeout(ctx, removeTimeout)
 	defer cancel()
-	v, err := d.property(ctx, "CurrentNetwork")
+	d.mu.Lock()
+	s := d.cur
+	d.mu.Unlock()
+	switch s.over() {
+	case "":
+	case debugBusGone:
+		return nil, false
+	default:
+		return nil, true // the radio is on no network without wpa_supplicant
+	}
+	v, err := s.property(ctx, "CurrentNetwork")
 	if err != nil {
 		return nil, false
 	}
@@ -628,7 +595,7 @@ func (d *Driver) CurrentNetwork(ctx context.Context) (ssid []byte, known bool) {
 	if cur == "" || cur == "/" {
 		return nil, true
 	}
-	quoted, err := d.networkSSID(ctx, cur)
+	quoted, err := s.networkSSID(ctx, cur)
 	if err != nil {
 		return nil, false
 	}
@@ -640,8 +607,8 @@ func (d *Driver) CurrentNetwork(ctx context.Context) (ssid []byte, known bool) {
 
 // networkSSID is the ssid of a network's Properties as wpa_supplicant writes
 // it, "" when they have none.
-func (d *Driver) networkSSID(ctx context.Context, network dbus.ObjectPath) (string, error) {
-	body, err := d.bus.Call(ctx, network, methodGet, ifaceNetwork, "Properties")
+func (s *session) networkSSID(ctx context.Context, network dbus.ObjectPath) (string, error) {
+	body, err := s.call(ctx, network, methodGet, ifaceNetwork, "Properties")
 	if err != nil {
 		return "", err
 	}
@@ -656,32 +623,34 @@ func (d *Driver) networkSSID(ctx context.Context, network dbus.ObjectPath) (stri
 
 // takeRadio waits until no join and no disconnect has the radio and takes it for
 // the caller, who gives it back with releaseRadio. A join does not wait for
-// another one. A non-empty debug text is why the caller does not have it.
-func (d *Driver) takeRadio(ctx context.Context, join bool) (debugText string) {
+// another one. A non-empty debug text is why the caller does not have it; s is the
+// session it is taken on.
+func (d *Driver) takeRadio(ctx context.Context, join bool) (s *session, debugText string) {
 	for {
 		d.mu.Lock()
+		s = d.cur
 		switch {
 		case d.isClosed():
 			d.mu.Unlock()
-			return "the driver is closed"
-		case d.loopGone():
+			return nil, "the driver is closed"
+		case s.over() != "":
 			d.mu.Unlock()
-			return debugBusGone
+			return nil, s.over()
 		case join && d.connecting:
 			d.mu.Unlock()
-			return "a connect is in progress"
+			return nil, "a connect is in progress"
 		case d.radio == nil:
 			d.radio, d.connecting = make(chan struct{}), join
 			d.calls.Add(1)
 			d.mu.Unlock()
-			return ""
+			return s, ""
 		}
 		held := d.radio
 		d.mu.Unlock()
 		select {
 		case <-held:
 		case <-ctx.Done():
-			return "the radio was not free in time"
+			return nil, "the radio was not free in time"
 		}
 	}
 }
@@ -689,6 +658,13 @@ func (d *Driver) takeRadio(ctx context.Context, join bool) (debugText string) {
 func (d *Driver) releaseRadio() {
 	d.mu.Lock()
 	close(d.radio)
+	d.link.moving = false
+	if d.connect != nil {
+		// What the join did not read came after its verdict.
+		for state, ok := d.connect.states.next(); ok; state, ok = d.connect.states.next() {
+			d.link.followLocked(state, nil)
+		}
+	}
 	d.radio, d.connecting, d.connect = nil, false, nil
 	d.mu.Unlock()
 	d.calls.Done()
@@ -715,21 +691,34 @@ var _ contract.WiFiDisconnector = (*Driver)(nil)
 // It waits for a join that runs, at most until ctx ends; its own calls are bounded
 // by removeTimeout. What could not be removed is the error, by its D-Bus error
 // name, and is tried again by the next call, before the next join and at Close.
+// Without wpa_supplicant, or once it let go of the interface, there is no network
+// left to remove.
 func (d *Driver) DisconnectNetwork(ctx context.Context) error {
-	if debugText := d.takeRadio(ctx, false); debugText != "" {
+	s, debugText := d.takeRadio(ctx, false)
+	switch debugText {
+	case "":
+	case debugServiceGone, debugIfaceGone:
+		return nil
+	default:
 		if err := ctx.Err(); err != nil {
 			return fmt.Errorf("wpasupplicant: disconnect: %s: %w", debugText, err)
 		}
 		return errors.New("wpasupplicant: disconnect: " + debugText)
 	}
 	defer d.releaseRadio()
-	d.sweep(ctx)
-	if err := d.removeJoined(ctx); err != nil {
+	d.mu.Lock()
+	d.link.moving = true
+	d.mu.Unlock()
+	s.sweep(ctx)
+	if err := s.removeJoined(ctx); err != nil {
 		return err
 	}
 	d.mu.Lock()
-	defer d.mu.Unlock()
-	if len(d.owed) > 0 || d.unsettled != nil {
+	d.link.leftLocked()
+	d.mu.Unlock()
+	s.held.mu.Lock()
+	defer s.held.mu.Unlock()
+	if len(s.held.owed) > 0 || s.held.unsettled != nil {
 		return errors.New("wpasupplicant: disconnect: a network of a failed join could not be removed")
 	}
 	return nil
@@ -738,16 +727,16 @@ func (d *Driver) DisconnectNetwork(ctx context.Context) error {
 // removeJoined removes the network of the last join that ended in Success, if
 // wpa_supplicant still has it. A wpa_supplicant without a Networks property is
 // asked for the removal unseen.
-func (d *Driver) removeJoined(ctx context.Context) error {
-	d.mu.Lock()
-	network, ssid := d.joined, d.joinedSSID
-	d.mu.Unlock()
+func (s *session) removeJoined(ctx context.Context) error {
+	s.held.mu.Lock()
+	network, ssid := s.held.joined, s.held.joinedSSID
+	s.held.mu.Unlock()
 	if network == "" {
 		return nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, removeTimeout)
 	defer cancel()
-	v, err := d.property(ctx, "Networks")
+	v, err := s.property(ctx, "Networks")
 	if err != nil && !unknownProperty(err) {
 		return errors.New("wpasupplicant: disconnect: the networks are unreadable: " + errName(err))
 	}
@@ -757,21 +746,21 @@ func (d *Driver) removeJoined(ctx context.Context) error {
 		ours = slices.Contains(listed, network)
 	}
 	if ours && ssid != "" {
-		now, err := d.networkSSID(ctx, network)
+		now, err := s.networkSSID(ctx, network)
 		if err != nil {
 			return errors.New("wpasupplicant: disconnect: the network is unreadable: " + errName(err))
 		}
 		ours = now == ssid
 	}
 	if ours {
-		if _, err := d.bus.Call(ctx, d.iface, ifaceInterface+".RemoveNetwork", network); err != nil {
+		if _, err := s.call(ctx, s.iface, ifaceInterface+".RemoveNetwork", network); err != nil {
 			return errors.New("wpasupplicant: disconnect: remove network: " + errName(err))
 		}
-		d.log.Info("wpasupplicant: removed the joined network", slog.String("path", string(network)))
+		s.log.Info("wpasupplicant: removed the joined network", slog.String("path", string(network)))
 	}
-	d.mu.Lock()
-	d.joined, d.joinedSSID = "", ""
-	d.mu.Unlock()
+	s.held.mu.Lock()
+	s.held.joined, s.held.joinedSSID = "", ""
+	s.held.mu.Unlock()
 	return nil
 }
 
@@ -821,7 +810,7 @@ func (d *Driver) removeJoined(ctx context.Context) error {
 // 043d5633 takes it
 // (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:419-434): a
 // signal of the network that was current can still arrive after the hand-over
-// ([Driver.run]: godbus delivers a signal that finds the channel full from a
+// ([Driver.follow]: godbus delivers a signal that finds the channel full from a
 // goroutine of its own, default_handler.go:316-333 at v5.2.4), so such a join
 // is decided by the State read at the bound. The call's context cancelled and
 // Close end it with UnknownError and errorValue 0; connectedhomeip reports no
@@ -829,13 +818,14 @@ func (d *Driver) removeJoined(ctx context.Context) error {
 // ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:929-936).
 //
 // The attempt follows the State changes from SelectNetwork on only
-// ([Driver.listen]). connectedhomeip removes every network before it adds
+// ([session.listen]). connectedhomeip removes every network before it adds
 // the new one and disables that one after a failed join
-// (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:965-985,
+// (DisableNetworkAfterConnectFailure,
+// ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:965-985,
 // ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1036-1067 at 043d5633); here the current network is kept
 // until the join has ended: a join that ends in Success removes it then,
 // and a join that does not removes the network it added
-// ([Driver.removeAdded]) and selects the kept one again ([Driver.restore]), so
+// ([session.removeAdded]) and selects the kept one again ([session.restore]), so
 // a failed join leaves wpa_supplicant on the network it was on. The network's
 // arguments are [networkArgs]'s. The committed network is not saved into
 // wpa_supplicant's configuration (no SaveConfig): the node's store keeps it and
@@ -843,59 +833,72 @@ func (d *Driver) removeJoined(ctx context.Context) error {
 func (d *Driver) ConnectNetwork(ctx context.Context, ssid, credentials []byte) (status uint8, debugText string, errorValue int32) {
 	ctx, cancel := context.WithTimeout(ctx, d.connectTimeout)
 	defer cancel()
-	if debugText := d.takeRadio(ctx, true); debugText != "" {
+	s, debugText := d.takeRadio(ctx, true)
+	if debugText != "" {
 		return statusUnknown, debugText, 0
 	}
 	defer d.releaseRadio()
 
-	d.sweep(ctx)
+	s.sweep(ctx)
 	ssidAttr := slog.String("ssid", fmt.Sprintf("%q", ssid))
-	network, prev, debugText := d.addNetwork(ctx, ssid, credentials, ssidAttr)
+	network, prev, debugText := s.addNetwork(ctx, ssid, credentials, ssidAttr)
 	if debugText != "" {
 		return statusUnknown, debugText, 0
 	}
-	_, _ = d.bus.Call(ctx, d.iface, ifaceInterface+".Disconnect")
-	a, debugText := d.listen(ctx)
+	d.mu.Lock()
+	d.link.moving = true
+	d.mu.Unlock()
+	// fail gives up the added network and goes back to the one of before.
+	fail := func() {
+		s.removeAdded(ctx, network)
+		s.restore(ctx, prev)
+		joined := s.held.joinedNow()
+		d.mu.Lock()
+		d.link.returnedLocked(prev != "" && prev == joined)
+		d.mu.Unlock()
+	}
+	_, _ = s.call(ctx, s.iface, ifaceInterface+".Disconnect")
+	a, debugText := s.listen(ctx)
 	if a == nil {
-		d.removeAdded(ctx, network)
-		d.restore(ctx, prev)
+		fail()
 		return statusUnknown, debugText, 0
 	}
-	if err := d.selectNetwork(ctx, network); err != nil {
-		d.removeAdded(ctx, network)
-		d.restore(ctx, prev)
+	if err := s.selectNetwork(ctx, network); err != nil {
+		fail()
 		return statusUnknown, "select network: " + errName(err), 0
 	}
-	status, debugText, errorValue = d.await(ctx, a, network, ssidAttr)
+	status, debugText, errorValue = s.await(ctx, a, network, ssidAttr)
 	if status != statusSuccess {
-		d.removeAdded(ctx, network)
-		d.restore(ctx, prev)
+		fail()
 		return status, debugText, errorValue
 	}
-	d.removePrevious(ctx, prev)
+	s.removePrevious(ctx, prev)
 	nameCtx, cancelName := context.WithTimeout(context.WithoutCancel(ctx), removeTimeout)
 	defer cancelName()
-	joinedSSID, err := d.networkSSID(nameCtx, network)
+	joinedSSID, err := s.networkSSID(nameCtx, network)
 	if err != nil {
 		d.log.Debug("wpasupplicant: the joined network's SSID is unreadable", slog.String("path", string(network)), slog.String("reason", errName(err)))
 	}
+	s.held.mu.Lock()
+	joined := s.held.joined
+	s.held.joined, s.held.joinedSSID = network, joinedSSID
+	s.held.mu.Unlock()
 	d.mu.Lock()
-	joined := d.joined
-	d.joined, d.joinedSSID = network, joinedSSID
+	d.link.joinedLocked(ssid)
 	d.mu.Unlock()
 	if joined != "" && joined != prev && joined != network {
 		// The CurrentNetwork read failed, or another client selected a
 		// network meanwhile: the earlier join's network goes as well.
-		d.removePrevious(ctx, joined)
+		s.removePrevious(ctx, joined)
 	}
 	return status, debugText, errorValue
 }
 
 // owe records a network whose RemoveNetwork failed, for sweep.
-func (d *Driver) owe(network dbus.ObjectPath) {
-	d.mu.Lock()
-	d.owed[network] = struct{}{}
-	d.mu.Unlock()
+func (s *session) owe(network dbus.ObjectPath) {
+	s.held.mu.Lock()
+	s.held.owed[network] = struct{}{}
+	s.held.mu.Unlock()
 }
 
 // sweep removes the networks owed (a RemoveNetwork that failed) that
@@ -905,50 +908,50 @@ func (d *Driver) owe(network dbus.ObjectPath) {
 // unsettled is owed. It runs before a join and at Close, on a context of
 // its own bounded by removeTimeout; a failed read of Networks leaves
 // everything owed and unsettled.
-func (d *Driver) sweep(ctx context.Context) {
-	d.mu.Lock()
-	unsettled := d.unsettled
-	pending := len(d.owed)
-	d.mu.Unlock()
+func (s *session) sweep(ctx context.Context) {
+	s.held.mu.Lock()
+	unsettled := s.held.unsettled
+	pending := len(s.held.owed)
+	s.held.mu.Unlock()
 	if unsettled == nil && pending == 0 {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), removeTimeout)
 	defer cancel()
-	v, err := d.property(ctx, "Networks")
+	v, err := s.property(ctx, "Networks")
 	if err != nil {
-		d.log.Warn("wpasupplicant: failed to read the networks to remove", slog.String("reason", errName(err)))
+		s.log.Warn("wpasupplicant: failed to read the networks to remove", slog.String("reason", errName(err)))
 		return
 	}
 	listed, _ := v.Value().([]dbus.ObjectPath)
 	if unsettled != nil {
-		d.mu.Lock()
+		s.held.mu.Lock()
 		for _, n := range listed {
-			if !slices.Contains(d.unsettled, n) {
-				d.log.Info("wpasupplicant: an unanswered AddNetwork added a network", slog.String("path", string(n)))
-				d.owed[n] = struct{}{}
+			if !slices.Contains(s.held.unsettled, n) {
+				s.log.Info("wpasupplicant: an unanswered AddNetwork added a network", slog.String("path", string(n)))
+				s.held.owed[n] = struct{}{}
 			}
 		}
-		d.unsettled = nil
-		d.mu.Unlock()
+		s.held.unsettled = nil
+		s.held.mu.Unlock()
 	}
-	d.mu.Lock()
-	owed := make([]dbus.ObjectPath, 0, len(d.owed))
-	for n := range d.owed {
+	s.held.mu.Lock()
+	owed := make([]dbus.ObjectPath, 0, len(s.held.owed))
+	for n := range s.held.owed {
 		owed = append(owed, n)
 	}
-	d.mu.Unlock()
+	s.held.mu.Unlock()
 	for _, n := range owed {
 		if slices.Contains(listed, n) {
-			if _, err := d.bus.Call(ctx, d.iface, ifaceInterface+".RemoveNetwork", n); err != nil {
-				d.log.Warn("wpasupplicant: failed to remove a network left behind", slog.String("path", string(n)), slog.String("reason", errName(err)))
+			if _, err := s.call(ctx, s.iface, ifaceInterface+".RemoveNetwork", n); err != nil {
+				s.log.Warn("wpasupplicant: failed to remove a network left behind", slog.String("path", string(n)), slog.String("reason", errName(err)))
 				continue
 			}
-			d.log.Debug("wpasupplicant: removed a network left behind", slog.String("path", string(n)))
+			s.log.Debug("wpasupplicant: removed a network left behind", slog.String("path", string(n)))
 		}
-		d.mu.Lock()
-		delete(d.owed, n)
-		d.mu.Unlock()
+		s.held.mu.Lock()
+		delete(s.held.owed, n)
+		s.held.mu.Unlock()
 	}
 }
 
@@ -961,30 +964,28 @@ func (d *Driver) sweep(ctx context.Context) {
 // before the loop took the attempt over; an attempt handed over by then
 // is marked abandoned, so the loop does not install it
 // ([Driver.installAttempt]).
-func (d *Driver) listen(ctx context.Context) (a *attempt, debugText string) {
-	a = &attempt{more: make(chan struct{}, 1), ready: make(chan struct{})}
+func (s *session) listen(ctx context.Context) (a *attempt, debugText string) {
+	a = &attempt{states: newQueue[string](), ready: make(chan struct{})}
 	select {
-	case d.register <- a:
+	case s.register <- a:
 		select {
 		case <-a.ready:
 			return a, ""
 		case <-ctx.Done():
 			debugText = "the connect did not complete in time"
-		case <-d.closed:
+		case <-s.closed:
 			debugText = "the driver is closed"
-		case <-d.loopDone:
-			debugText = debugBusGone
+		case <-s.ended:
+			debugText = s.why
 		}
-		d.mu.Lock()
-		a.abandoned = true
-		d.mu.Unlock()
+		a.abandoned.Store(true)
 		return nil, debugText
 	case <-ctx.Done():
 		return nil, "the connect did not complete in time"
-	case <-d.closed:
+	case <-s.closed:
 		return nil, "the driver is closed"
-	case <-d.loopDone:
-		return nil, debugBusGone
+	case <-s.ended:
+		return nil, s.why
 	}
 }
 
@@ -998,33 +999,33 @@ func (d *Driver) listen(ctx context.Context) (a *attempt, debugText string) {
 // ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1069-1078 at 043d5633). The call runs on a context of
 // its own, since the join's may have ended; a failure is logged by its
 // D-Bus error name.
-func (d *Driver) removeAdded(ctx context.Context, network dbus.ObjectPath) {
+func (s *session) removeAdded(ctx context.Context, network dbus.ObjectPath) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), removeTimeout)
 	defer cancel()
-	if _, err := d.bus.Call(ctx, d.iface, ifaceInterface+".RemoveNetwork", network); err != nil {
-		d.log.Warn("wpasupplicant: failed to remove the network of a failed join", slog.String("path", string(network)), slog.String("reason", errName(err)))
-		d.owe(network)
+	if _, err := s.call(ctx, s.iface, ifaceInterface+".RemoveNetwork", network); err != nil {
+		s.log.Warn("wpasupplicant: failed to remove the network of a failed join", slog.String("path", string(network)), slog.String("reason", errName(err)))
+		s.owe(network)
 		return
 	}
-	d.log.Debug("wpasupplicant: removed the network of a failed join", slog.String("path", string(network)))
+	s.log.Debug("wpasupplicant: removed the network of a failed join", slog.String("path", string(network)))
 }
 
 // restore selects prev — the network that was current before a join that
 // did not end in Success — again, so wpa_supplicant goes back to it; ""
 // when there was none. It runs after the added network was removed, on a
-// context of its own as [Driver.removeAdded] does; a failure is logged by
+// context of its own as [session.removeAdded] does; a failure is logged by
 // its D-Bus error name.
-func (d *Driver) restore(ctx context.Context, prev dbus.ObjectPath) {
+func (s *session) restore(ctx context.Context, prev dbus.ObjectPath) {
 	if prev == "" {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), removeTimeout)
 	defer cancel()
-	if err := d.selectNetwork(ctx, prev); err != nil {
-		d.log.Warn("wpasupplicant: failed to select the network of before a failed join", slog.String("path", string(prev)), slog.String("reason", errName(err)))
+	if err := s.selectNetwork(ctx, prev); err != nil {
+		s.log.Warn("wpasupplicant: failed to select the network of before a failed join", slog.String("path", string(prev)), slog.String("reason", errName(err)))
 		return
 	}
-	d.log.Info("wpasupplicant: selected the network of before a failed join again", slog.String("path", string(prev)))
+	s.log.Info("wpasupplicant: selected the network of before a failed join again", slog.String("path", string(prev)))
 }
 
 // removePrevious removes prev — the network that was current before a
@@ -1032,18 +1033,18 @@ func (d *Driver) restore(ctx context.Context, prev dbus.ObjectPath) {
 // only, as connectedhomeip's removal of every network before a join leaves
 // it (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1036-1078
 // at 043d5633); "" when there was none. A failure is logged.
-func (d *Driver) removePrevious(ctx context.Context, prev dbus.ObjectPath) {
+func (s *session) removePrevious(ctx context.Context, prev dbus.ObjectPath) {
 	if prev == "" {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), removeTimeout)
 	defer cancel()
-	if _, err := d.bus.Call(ctx, d.iface, ifaceInterface+".RemoveNetwork", prev); err != nil {
-		d.log.Warn("wpasupplicant: failed to remove the network of before the join", slog.String("path", string(prev)), slog.String("reason", errName(err)))
-		d.owe(prev)
+	if _, err := s.call(ctx, s.iface, ifaceInterface+".RemoveNetwork", prev); err != nil {
+		s.log.Warn("wpasupplicant: failed to remove the network of before the join", slog.String("path", string(prev)), slog.String("reason", errName(err)))
+		s.owe(prev)
 		return
 	}
-	d.log.Debug("wpasupplicant: removed network", slog.String("path", string(prev)))
+	s.log.Debug("wpasupplicant: removed network", slog.String("path", string(prev)))
 }
 
 // addNetwork hands the network to wpa_supplicant: the part of
@@ -1053,24 +1054,24 @@ func (d *Driver) removePrevious(ctx context.Context, prev dbus.ObjectPath) {
 // still lists it, so a failed join selects it again. A non-empty debugText
 // is the failure; then the driver holds no network of this join: an
 // AddNetwork that ended without wpa_supplicant's answer is settled by
-// [Driver.settleUnanswered], and one whose settlement could not tell its
+// [session.settleUnanswered], and one whose settlement could not tell its
 // network apart — the read of the interface's Networks before it stalled
 // or failed — is not sent. A wpa_supplicant that answers it serves no
 // Networks property (errUnknownProperty) gets the AddNetwork all the same,
 // unsettled when it goes unanswered.
-func (d *Driver) addNetwork(ctx context.Context, ssid, credentials []byte, ssidAttr slog.Attr) (network, prev dbus.ObjectPath, debugText string) {
+func (s *session) addNetwork(ctx context.Context, ssid, credentials []byte, ssidAttr slog.Attr) (network, prev dbus.ObjectPath, debugText string) {
 	args, refusal := networkArgs(ssid, credentials)
 	if refusal != "" {
-		d.log.Warn("wpasupplicant: network refused", slog.String("reason", refusal))
+		s.log.Warn("wpasupplicant: network refused", slog.String("reason", refusal))
 		return "", "", refusal
 	}
-	if v, err := d.property(ctx, "State"); err == nil {
-		if s, _ := v.Value().(string); s == stateInterfaceDisabled {
-			d.log.Warn("wpasupplicant: the Wi-Fi interface is disabled (blocked)")
+	if v, err := s.property(ctx, "State"); err == nil {
+		if state, _ := v.Value().(string); state == stateInterfaceDisabled {
+			s.log.Warn("wpasupplicant: the Wi-Fi interface is disabled (blocked)")
 			return "", "", "the Wi-Fi interface is disabled"
 		}
 	}
-	v, curErr := d.property(ctx, "CurrentNetwork")
+	v, curErr := s.property(ctx, "CurrentNetwork")
 	if curErr == nil {
 		if cur, _ := v.Value().(dbus.ObjectPath); cur != "" && cur != "/" {
 			prev = cur
@@ -1084,12 +1085,12 @@ func (d *Driver) addNetwork(ctx context.Context, ssid, credentials []byte, ssidA
 	// were not asked: before stays nil and an unanswered AddNetwork cannot
 	// be settled.
 	var before []dbus.ObjectPath
-	v, err := d.property(ctx, "Networks")
+	v, err := s.property(ctx, "Networks")
 	switch {
 	case unknownProperty(err):
-		d.log.Debug("wpasupplicant: wpa_supplicant serves no Networks property; an unanswered AddNetwork cannot be settled", ssidAttr)
+		s.log.Debug("wpasupplicant: wpa_supplicant serves no Networks property; an unanswered AddNetwork cannot be settled", ssidAttr)
 	case err != nil:
-		d.log.Warn("wpasupplicant: failed to read the networks before adding one; the network is not added", ssidAttr, slog.String("reason", errName(err)))
+		s.log.Warn("wpasupplicant: failed to read the networks before adding one; the network is not added", ssidAttr, slog.String("reason", errName(err)))
 		return "", "", "add network: the networks are unreadable: " + errName(err)
 	default:
 		before, _ = v.Value().([]dbus.ObjectPath)
@@ -1100,9 +1101,9 @@ func (d *Driver) addNetwork(ctx context.Context, ssid, credentials []byte, ssidA
 	if curErr != nil {
 		// The CurrentNetwork is unreadable: the network joined last is
 		// the one to go back to, while wpa_supplicant lists it.
-		d.mu.Lock()
-		joined := d.joined
-		d.mu.Unlock()
+		s.held.mu.Lock()
+		joined := s.held.joined
+		s.held.mu.Unlock()
 		if joined != "" && slices.Contains(before, joined) {
 			prev = joined
 		}
@@ -1110,27 +1111,27 @@ func (d *Driver) addNetwork(ctx context.Context, ssid, credentials []byte, ssidA
 	// The one call that carries the credential: neither its arguments nor
 	// its error's text (which a service may build from them) is logged or
 	// returned — only the D-Bus error name.
-	body, err := d.bus.Call(ctx, d.iface, ifaceInterface+".AddNetwork", args)
+	body, err := s.call(ctx, s.iface, ifaceInterface+".AddNetwork", args)
 	if err == nil {
 		err = dbus.Store(body, &network)
 	}
 	if err != nil {
-		d.log.Warn("wpasupplicant: failed to add network", ssidAttr, slog.String("reason", errName(err)))
+		s.log.Warn("wpasupplicant: failed to add network", ssidAttr, slog.String("reason", errName(err)))
 		if !refused(err) {
-			d.settleUnanswered(ctx, before)
+			s.settleUnanswered(ctx, before)
 		}
 		return "", "", "add network: " + errName(err)
 	}
 	// A path wpa_supplicant hands out now is this join's network, not one
 	// owed from before: a removal that failed by its answer may have been
 	// carried out, and the path numbered anew.
-	d.mu.Lock()
-	delete(d.owed, network)
-	if d.unsettled != nil {
-		d.unsettled = append(d.unsettled, network)
+	s.held.mu.Lock()
+	delete(s.held.owed, network)
+	if s.held.unsettled != nil {
+		s.held.unsettled = append(s.held.unsettled, network)
 	}
-	d.mu.Unlock()
-	d.log.Info("wpasupplicant: added network", ssidAttr, slog.String("path", string(network)))
+	s.held.mu.Unlock()
+	s.log.Info("wpasupplicant: added network", ssidAttr, slog.String("path", string(network)))
 	return network, prev, ""
 }
 
@@ -1193,62 +1194,62 @@ func unknownProperty(err error) bool {
 // list is kept, being the older. before is nil only when wpa_supplicant
 // serves no Networks property: then nothing can be told apart and nothing
 // is owed, which is logged.
-func (d *Driver) settleUnanswered(ctx context.Context, before []dbus.ObjectPath) {
+func (s *session) settleUnanswered(ctx context.Context, before []dbus.ObjectPath) {
 	if before == nil {
-		d.log.Warn("wpasupplicant: cannot tell whether the unanswered network was added", slog.String("reason", "wpa_supplicant serves no Networks property"))
+		s.log.Warn("wpasupplicant: cannot tell whether the unanswered network was added", slog.String("reason", "wpa_supplicant serves no Networks property"))
 		return
 	}
 	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), removeTimeout)
 	defer cancel()
-	v, err := d.property(rctx, "Networks")
+	v, err := s.property(rctx, "Networks")
 	if err != nil {
-		d.log.Warn("wpasupplicant: cannot tell yet whether the unanswered network was added; settled before the next join or at Close", slog.String("reason", errName(err)))
-		d.mu.Lock()
-		if d.unsettled == nil {
-			d.unsettled = before
+		s.log.Warn("wpasupplicant: cannot tell yet whether the unanswered network was added; settled before the next join or at Close", slog.String("reason", errName(err)))
+		s.held.mu.Lock()
+		if s.held.unsettled == nil {
+			s.held.unsettled = before
 		}
-		d.mu.Unlock()
+		s.held.mu.Unlock()
 		return
 	}
 	listed, _ := v.Value().([]dbus.ObjectPath)
 	added := false
 	for _, n := range listed {
 		if !slices.Contains(before, n) {
-			d.log.Info("wpasupplicant: an unanswered AddNetwork added a network", slog.String("path", string(n)))
-			d.owe(n)
+			s.log.Info("wpasupplicant: an unanswered AddNetwork added a network", slog.String("path", string(n)))
+			s.owe(n)
 			added = true
 		}
 	}
 	if added {
-		d.sweep(ctx)
+		s.sweep(ctx)
 	}
 }
 
 // await follows the interface's State to the join's verdict.
-func (d *Driver) await(ctx context.Context, a *attempt, network dbus.ObjectPath, ssidAttr slog.Attr) (status uint8, debugText string, errorValue int32) {
+func (s *session) await(ctx context.Context, a *attempt, network dbus.ObjectPath, ssidAttr slog.Attr) (status uint8, debugText string, errorValue int32) {
 	retries := assocMaxRetries
 	started := false
 	for {
-		state, ok := a.next()
+		state, ok := a.states.next()
 		if !ok {
 			select {
 			case <-ctx.Done():
 				if !errors.Is(ctx.Err(), context.DeadlineExceeded) {
-					d.log.Info("wpasupplicant: connect cancelled", ssidAttr)
+					s.log.Info("wpasupplicant: connect cancelled", ssidAttr)
 					return statusUnknown, "the connect was cancelled", 0
 				}
-				if d.completedNow(ctx) {
-					d.log.Info("wpasupplicant: connected", ssidAttr)
+				if s.completedNow(ctx) {
+					s.log.Info("wpasupplicant: connected", ssidAttr)
 					return statusSuccess, "", 0
 				}
-				d.log.Info("wpasupplicant: connect did not complete in time", ssidAttr)
+				s.log.Info("wpasupplicant: connect did not complete in time", ssidAttr)
 				return timeoutStatus(started), "the connect did not complete in time", 0
-			case <-d.closed:
+			case <-s.closed:
 				return statusUnknown, "the driver is closed", 0
-			case <-d.loopDone:
+			case <-s.ended:
 				// The bus connection is gone: no State change will come.
-				return statusUnknown, debugBusGone, 0
-			case <-a.more:
+				return statusUnknown, s.why, 0
+			case <-a.states.more:
 			}
 			continue
 		}
@@ -1257,7 +1258,7 @@ func (d *Driver) await(ctx context.Context, a *attempt, network dbus.ObjectPath,
 			started = true
 		case stateCompleted:
 			if started {
-				d.log.Info("wpasupplicant: connected", ssidAttr)
+				s.log.Info("wpasupplicant: connected", ssidAttr)
 				return statusSuccess, "", 0
 			}
 		case stateDisconnected:
@@ -1265,17 +1266,17 @@ func (d *Driver) await(ctx context.Context, a *attempt, network dbus.ObjectPath,
 				continue
 			}
 			started = false
-			reason := d.int32Property(ctx, "DisconnectReason")
-			assoc := d.int32Property(ctx, "AssocStatusCode")
-			d.log.Debug("wpasupplicant: disconnected", slog.Int("code", int(reason)), slog.Int("status_code", int(assoc)))
+			reason := s.int32Property(ctx, "DisconnectReason")
+			assoc := s.int32Property(ctx, "AssocStatusCode")
+			s.log.Debug("wpasupplicant: disconnected", slog.Int("code", int(reason)), slog.Int("status_code", int(assoc)))
 			if assoc == wlanStatusAuthTimeout && retries > 0 {
 				retries--
-				d.log.Debug("wpasupplicant: association timeout, retrying", slog.Int("left", retries))
-				if err := d.selectNetwork(ctx, network); err == nil {
+				s.log.Debug("wpasupplicant: association timeout, retrying", slog.Int("left", retries))
+				if err := s.selectNetwork(ctx, network); err == nil {
 					continue
 				}
 			}
-			d.log.Info("wpasupplicant: connect failed", ssidAttr, slog.Int("code", int(reason)))
+			s.log.Info("wpasupplicant: connect failed", ssidAttr, slog.Int("code", int(reason)))
 			return disconnectStatus(reason), fmt.Sprintf("disconnected, reason %d", reason), reason
 		}
 	}
@@ -1288,10 +1289,10 @@ func (d *Driver) await(ctx context.Context, a *attempt, network dbus.ObjectPath,
 // connected
 // (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:944-951). The read has a bound of its own, the join's
 // context having ended.
-func (d *Driver) completedNow(ctx context.Context) bool {
+func (s *session) completedNow(ctx context.Context) bool {
 	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), removeTimeout)
 	defer cancel()
-	v, err := d.property(rctx, "State")
+	v, err := s.property(rctx, "State")
 	if err != nil {
 		return false
 	}
@@ -1300,10 +1301,10 @@ func (d *Driver) completedNow(ctx context.Context) bool {
 }
 
 // selectNetwork selects network, logging a failure.
-func (d *Driver) selectNetwork(ctx context.Context, network dbus.ObjectPath) error {
-	_, err := d.bus.Call(ctx, d.iface, ifaceInterface+".SelectNetwork", network)
+func (s *session) selectNetwork(ctx context.Context, network dbus.ObjectPath) error {
+	_, err := s.call(ctx, s.iface, ifaceInterface+".SelectNetwork", network)
 	if err != nil {
-		d.log.Warn("wpasupplicant: failed to select network", slog.Any("err", err))
+		s.log.Warn("wpasupplicant: failed to select network", slog.Any("err", err))
 	}
 	return err
 }
@@ -1379,8 +1380,8 @@ func withKey(args map[string]dbus.Variant, psk any) map[string]dbus.Variant {
 // service does not serve it (connectedhomeip's test mock serves
 // DisconnectReason but no AssocStatusCode, matter/testing/linux/wifi.py:786-824
 // at 043d5633).
-func (d *Driver) int32Property(ctx context.Context, name string) int32 {
-	v, err := d.property(ctx, name)
+func (s *session) int32Property(ctx context.Context, name string) int32 {
+	v, err := s.property(ctx, name)
 	if err != nil {
 		return 0
 	}
@@ -1390,8 +1391,8 @@ func (d *Driver) int32Property(ctx context.Context, name string) int32 {
 
 // property reads one of the interface's properties
 // (org.freedesktop.DBus.Properties.Get).
-func (d *Driver) property(ctx context.Context, name string) (dbus.Variant, error) {
-	body, err := d.bus.Call(ctx, d.iface, methodGet, ifaceInterface, name)
+func (s *session) property(ctx context.Context, name string) (dbus.Variant, error) {
+	body, err := s.call(ctx, s.iface, methodGet, ifaceInterface, name)
 	if err != nil {
 		return dbus.Variant{}, err
 	}
@@ -1404,8 +1405,8 @@ func (d *Driver) property(ctx context.Context, name string) (dbus.Variant, error
 
 // getAll reads an object's properties (org.freedesktop.DBus.Properties.GetAll),
 // as a GDBus proxy loads them.
-func (d *Driver) getAll(ctx context.Context, path dbus.ObjectPath, iface string) (map[string]dbus.Variant, error) {
-	body, err := d.bus.Call(ctx, path, methodGetAll, iface)
+func (s *session) getAll(ctx context.Context, path dbus.ObjectPath, iface string) (map[string]dbus.Variant, error) {
+	body, err := s.call(ctx, path, methodGetAll, iface)
 	if err != nil {
 		return nil, err
 	}
@@ -1431,14 +1432,18 @@ func (d *Driver) isClosed() bool {
 func (d *Driver) Close() error {
 	d.closeOnce.Do(func() {
 		d.mu.Lock()
-		close(d.closed)
+		d.end()
 		d.mu.Unlock()
 		// A join ended by Close removes its network over the bus first,
 		// and the networks still owed go with it.
 		d.calls.Wait()
-		d.sweep(context.Background())
-		d.closeErr = d.bus.Close()
 		<-d.loopDone
+		if d.cur.over() == "" {
+			d.cur.sweep(context.Background())
+		}
+		if d.conn != nil {
+			d.closeErr = d.conn.Close()
+		}
 	})
 	return d.closeErr
 }

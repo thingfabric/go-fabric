@@ -151,3 +151,4 @@ func (c *ctxTracker) RecordUnhealthy(ctx context.Context, _ string, _ HealthSamp
 type stubStatus string
 
 func (s stubStatus) LocalAddr() string { return string(s) }
+func (stubStatus) NetworkErr() error   { return nil }

@@ -31,7 +31,6 @@ ble/bluez/cmd/reference-controller/main.go	d45545eea86c	own	-	-	whole	-
 ble/bluez/doc.go	3eae1f75f6e8	mirrors behaviour	matter.js	packages/nodejs-ble/src/NobleBleChannel.ts	whole	-
 ble/bluez/peripheral_linux.go	5f2649785289	mirrors behaviour	matter.js	packages/nodejs-ble/src/BlenoBleServer.ts	whole	BlenoBleServer.ts: three setters of callbacks, where the source has the handlers
 ble/bluez/peripheral_linux_w2b1_test.go	d3de645a09d0	own	-	-	whole	-
-ble/bluez/peripheral_options.go	8f91773d35c6	own	-	-	whole	-
 ble/bluez/peripheral_other.go	d1187da13a15	own	-	-	whole	-
 ble/bluez/platform_test.go	b5b96a687113	own	-	-	whole	-
 ble/bluez/radios.go	771b138efa30	own	-	-	whole	-
@@ -264,7 +263,7 @@ bridge/subscribe_keepalive_status_parity_matterjs_test.go	f9b344b29474	ported te
 bridge/subscribe_node_path_test.go	8019fa84fd54	mirrors behaviour	matter.js	packages/protocol/src/action/server/AttributeReadResponse.ts	passages	-
 bridge/subscribe_quota_log_test.go	80c1d5c16ccb	own	-	-	whole	-
 bridge/subscribe_reject_test.go	1a794dc4d493	mirrors behaviour	matter.js	packages/node/src/node/server/ServerSubscription.ts	passages	-
-bridge/subscribe_report.go	1743575b534a	mirrors behaviour	matter.js	packages/node/src/node/server/ServerSubscription.ts	passages	ServerSubscription.ts: one signal of its own beside two functions of the source
+bridge/subscribe_report.go	a774971834fb	mirrors behaviour	matter.js	packages/node/src/node/server/ServerSubscription.ts	passages	ServerSubscription.ts: one signal of its own beside two functions of the source
 bridge/subscribe_send_error_parity_matterjs_test.go	fa0f643a9aa5	ported test	matter.js	packages/node/test/node/ServerSubscriptionTest.ts	passages	-
 bridge/subscribe_send_error_test.go	cc2f2bb27f5c	own	-	-	whole	-
 bridge/subscribe_stop_unanswered_chunk_test.go	f6040a2f0f43	own	-	-	whole	-
@@ -340,7 +339,7 @@ client/exchange/errors.go	9bac172d8450	mirrors behaviour	matter.js	packages/prot
 client/exchange/establishing_test.go	965b1901f439	mirrors behaviour	matter.js	packages/protocol/src/session/Session.ts	passages	-
 client/exchange/exchange.go	7ee6047e3918	parallel structure	matter.js	packages/protocol/src/protocol/MessageExchange.ts	whole	-
 client/exchange/inbound_release_test.go	ed1cba72c511	mirrors behaviour	matter.js	packages/protocol/src/protocol/ExchangeManager.ts	whole	-
-client/exchange/manager.go	7e8a2914056c	mirrors behaviour	matter.js	packages/protocol/src/session/SessionManager.ts	passages	SecureChannelProtocol.ts: two setters and one receiver, where the source has handlers of exchanges
+client/exchange/manager.go	2632df3f68e2	mirrors behaviour	matter.js	packages/protocol/src/session/SessionManager.ts	passages	SecureChannelProtocol.ts: two setters and one receiver, where the source has handlers of exchanges
 client/exchange/margins.go	cb98dc83a962	mirrors behaviour	matter.js	packages/protocol/src/protocol/MRP.ts	passages	a passage only, MRP.ts:16-27; the rest of the file is own
 client/exchange/mrp.go	fdc7c6680bb6	mirrors behaviour	matter.js	packages/protocol/src/protocol/MRP.ts	whole	-
 client/exchange/observe.go	f78901366da0	own	-	-	whole	-
@@ -352,7 +351,7 @@ client/exchange/race_on_test.go	25c91163f62e	own	-	-	whole	-
 client/exchange/retransmission_test.go	2d509681e339	mirrors behaviour	matter.js	packages/protocol/src/protocol/MessageExchange.ts	passages	-
 client/exchange/rollover_close_test.go	c59bce0c33f0	mirrors behaviour	matter.js	packages/protocol/src/session/NodeSession.ts	passages	-
 client/exchange/seam.go	32856c9b9498	own	-	-	whole	-
-client/exchange/session.go	e112d9e55155	own	matter.js	packages/protocol/src/session/NodeSession.ts	whole	one type for what two classes of the source hold; only accessors and the activity rule agree; UnsecuredSession.ts: three accessors of one session type for what two classes hold
+client/exchange/session.go	1e83015f6172	own	matter.js	packages/protocol/src/session/NodeSession.ts	whole	one type for what two classes of the source hold; only accessors and the activity rule agree; UnsecuredSession.ts: three accessors of one session type for what two classes hold
 client/exchange/unsecured_bounds_test.go	7064ba44d08c	mirrors behaviour	connectedhomeip	src/protocols/secure_channel/CASEServer.cpp	whole	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
 client/handshake/case.go	1bd800e37b1f	parallel structure	matter.js	packages/protocol/src/session/case/CaseClient.ts	whole	-
 client/handshake/case_early_test.go	073c11255231	own	-	-	whole	-
@@ -377,7 +376,7 @@ client/interaction/invoke_batch.go	4d9f2406d5a0	mirrors behaviour	matter.js	pack
 client/interaction/invoke_batch_parity_matterjs_test.go	41fa83a2ac31	ported test	matter.js	packages/protocol/test/action/client/ClientInteractionInvokeTest.ts	passages	-
 client/interaction/invoke_batcher.go	08f3588f7a41	parallel structure	matter.js	packages/protocol/src/action/client/ClientInteraction.ts	whole	-
 client/interaction/probe.go	8c32c1b4dc1f	parallel structure	matter.js	packages/protocol/src/action/client/ClientInteraction.ts	whole	-
-client/interaction/provider.go	a029381ac8a2	mirrors behaviour	matter.js	packages/protocol/src/protocol/ExchangeProvider.ts	whole	PeerExchangeProvider.ts: two methods of the interface; Limits is the module's own
+client/interaction/provider.go	4f191f5b03de	mirrors behaviour	matter.js	packages/protocol/src/protocol/ExchangeProvider.ts	whole	PeerExchangeProvider.ts: two methods of the interface; Limits and onSessionAdded are the module's own
 client/interaction/read.go	cd8c17021054	mirrors behaviour	matter.js	packages/protocol/src/action/client/ClientInteraction.ts	whole	-
 client/interaction/register_race_internal_test.go	f021e9d57a4b	own	-	-	whole	-
 client/interaction/report.go	bb163c223996	parallel structure	matter.js	packages/protocol/src/action/client/InputChunk.ts	whole	-
@@ -565,7 +564,7 @@ cluster/core/general_commissioning_rolled_back_test.go	4845beea4834	mirrors beha
 cluster/core/general_commissioning_tc.go	770bd02c970a	mirrors behaviour	connectedhomeip	src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp	whole	-
 cluster/core/general_commissioning_tc_chip_test.go	bb8283852cd2	ported test	connectedhomeip	src/app/clusters/general-commissioning-server/tests/TestGeneralCommissioningCluster.cpp	whole	-
 cluster/core/general_commissioning_waited_rollback_test.go	8c1c8123dc4a	own	-	-	whole	-
-cluster/core/general_diagnostics.go	5235a93d1e1f	mirrors behaviour	matter.js	packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts	whole	GeneralDiagnosticsServer.ts: a check, a dispatch and a size rule, each in its own form; read again 2026-12-31
+cluster/core/general_diagnostics.go	432c823ebffa	mirrors behaviour	matter.js	packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts	whole	GeneralDiagnosticsServer.ts: the enable-key gate before its two commands, which stand in the order of their ids; their statements are on record as portions; read again 2027-01-01
 cluster/core/general_diagnostics_operational_hours_parity_matterjs_test.go	7a521222f4fe	ported test	matter.js	packages/node/test/behaviors/general-diagnostics/GeneralDiagnosticsOperationalHoursTest.ts	passages	-
 cluster/core/general_diagnostics_test.go	a1893ab37523	mirrors behaviour	matter.js	packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
 cluster/core/gkm_mapping_rules_internal_test.go	e4ee33015102	own	-	-	whole	-
@@ -713,7 +712,7 @@ cluster/jointfabric/icac.go	73c8113a6ce2	mirrors behaviour	connectedhomeip	src/a
 cluster/jointfabric/read_access_test.go	46fad80bfce8	own	-	-	whole	-
 cluster/jointfabric/set_one_commit_test.go	04ab80e48476	own	-	-	whole	-
 cluster/levelcontrol/follows_onoff_test.go	9f43b26f143e	own	-	-	whole	-
-cluster/levelcontrol/held.go	c6fb24a6ed8f	own	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	whole	an implementation of the level port; two short rules have the behaviour; the empty command methods stand in the order of the command ids; read again 2026-12-31
+cluster/levelcontrol/held.go	73199f8f908c	mirrors behaviour	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	whole	an implementation of the level port around a level of its own; the start-up sequence, two short rules and the On/Off reaction have the behaviour, with the module's own functions between; the empty command methods stand in the order of the command ids; read again 2027-01-01
 cluster/levelcontrol/host_notify_ctx_test.go	09202a134ade	own	-	-	whole	-
 cluster/levelcontrol/joined_ramp_test.go	931839879aba	own	-	-	whole	-
 cluster/levelcontrol/levelcontrol_server.go	30df38a57676	mirrors behaviour	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	passages	read again 2026-12-31
@@ -2224,6 +2223,7 @@ script/testparity/main.go	e35f72e1adc3	own	-	-	whole	-
 script/testparity/register.go	8cc043fbb906	own	-	-	whole	-
 script/testparity/register_test.go	9bddf47981db	own	-	-	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
 script/testparity/render.go	809636a1fec6	own	-	-	whole	-
+script/upgradefixtures/generate.sh	1d63ec769d99	own	-	-	whole	-
 script/zapextract/zap/conformance.go	edfe5fe2f1d5	own	-	-	whole	the grammar of the XML and the snapshot's tree divide the matter so; read beside internal/chipdm/chipxml.go, which follows support/codegen/src/chipdm/translate-conformance.ts: one switch over the elements where that has tables of flags and operators, the choice only below an optional element and with other refusals, the revision among the operators and not before them
 secure/aesccm/aesccm.go	fd36fb474ad5	own	-	-	whole	-
 secure/aesccm/ccm_parity_matterjs_test.go	7c3d16ed2c9b	ported test	matter.js	packages/general/test/crypto/aes/CcmTest.ts	passages	-

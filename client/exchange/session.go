@@ -46,6 +46,8 @@ type Session struct {
 	peerMargins atomic.Pointer[func() *Margins]
 	// routeChanged are the observers of SetRoute's moves (OnRouteChanged).
 	routeChanged observe.Listeners[route.Route]
+	// received are the observers of the peer's messages (OnReceived).
+	received observe.Listeners[struct{}]
 	// retransmission are the observers of a message sent again
 	// (OnRetransmission).
 	retransmission observe.Listeners[struct{}]
@@ -174,6 +176,18 @@ func (s *Session) SetRoute(r route.Route) {
 // by the socket setter at :155-177), which survives the socket swap.
 func (s *Session) OnRouteChanged(fn func(r route.Route)) (stop func()) {
 	return s.routeChanged.Add(fn)
+}
+
+// OnReceived registers fn for every message of the peer that decrypted on the
+// session, a duplicate and an acknowledgement as well: each proves that the
+// peer is awake. fn runs on the receive path, before the message is handled,
+// and must not wait for anything. It returns the function that removes fn; a
+// panic in one observer is logged and the others run.
+func (s *Session) OnReceived(fn func()) (stop func()) {
+	if fn == nil {
+		return func() {}
+	}
+	return s.received.Add(func(struct{}) { fn() })
 }
 
 // adoptSource moves a secure, UDP-bound session to the source of a

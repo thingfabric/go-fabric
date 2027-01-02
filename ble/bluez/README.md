@@ -20,7 +20,7 @@ host without BLE never pulls `github.com/godbus/dbus/v5`. The main module
 never imports it.
 
 ```go
-radio, err := bluez.NewPeripheral(ctx, bluez.PeripheralOptions{Adapter: "hci0"}) // "" is hci0
+radio, err := bluez.NewPeripheral(ctx, bluez.Options{Adapter: "hci0"}) // "" is hci0
 if err != nil {
 	return err
 }
@@ -28,13 +28,14 @@ defer radio.Close()
 cfg.Network.GATT = radio // node.Config
 ```
 
-`PeripheralOptions.Logger` (nil is `slog.Default()`) receives the
-registrations the peripheral repeats on its own — Warn on the first refusal
-and on each change of the error, Info once it held — and the adapter's
-`Powered` edges (Warn off, Info on).
+`Options.Logger` (nil is `slog.Default()`) receives what a radio repeats on
+its own — Warn on the first refusal and on each change of the error, Info
+once it held —, a lost connection to the system bus (Warn once, Info when it
+is back) and, for the peripheral, the adapter's `Powered` edges (Warn off,
+Info on).
 
 ```go
-central, err := bluez.NewCentral(ctx, "hci0") // "" is hci0
+central, err := bluez.NewCentral(ctx, bluez.Options{Adapter: "hci0"}) // "" is hci0
 if err != nil {
 	return err // an *bluez.Error names the D-Bus error
 }
@@ -47,7 +48,10 @@ ch, err := ble.Dial(ctx, central, devs[0].Peripheral, ble.DialOptions{})
 Both constructors take a `ctx`: it is checked before and after the connect
 to the system bus, which it does not interrupt, and bounds the signal
 subscriptions and the read of BlueZ's objects (which has its own five
-seconds as well); it does not bound the radio, which lives until `Close`. `DefaultAdapter`, `ErrNoAdapter`, `ErrServing` and
+seconds as well); it does not bound the radio, which lives until `Close`. A constructor fails when the system bus, BlueZ or the adapter is not
+there. A host that starts together with bluetoothd sets `Options.AwaitRadio`:
+the radio then opens without them and is taken up when the adapter appears.
+`DefaultAdapter`, `ErrNoAdapter`, `ErrServing` and
 `ErrUnsupported` are declared on every platform; off Linux the constructors
 return `ErrUnsupported`.
 
@@ -89,6 +93,8 @@ for what goes on the air (`BlenoBleServer.ts`, `BleAdvertisement.ts`):
 | the advertisement | an `org.bluez.LEAdvertisement1` (`Type` peripheral, `ServiceUUIDs` `fff6`, `ServiceData`, `Discoverable`, `LocalName` `MATTER-<discriminator>`, `MinInterval` = `MaxInterval`); `LEAdvertisingManager1.RegisterAdvertisement`, later changes as `PropertiesChanged`, `UnregisterAdvertisement` |
 | disconnect | `org.bluez.Device1.Disconnect`; `Connected=false` or the device's removal ends the connection |
 | the adapter leaving and coming back | each side follows its own manager. `InterfacesRemoved` naming `GattManager1` marks the application unregistered, `LEAdvertisingManager1` the advertisement, `Adapter1` both, without a call. `InterfacesAdded` naming `GattManager1` unregisters what the peripheral believes held and registers the application of a registered or served service again; naming `LEAdvertisingManager1`, the advertisement of the last `Advertise` — retried, the pause doubling from 1 s to 30 s, until it holds; no advertisement before the application. An addition naming `Adapter1` alone owes nothing. What a signal owes is kept until it is done, so a later signal naming one manager never drops the other's; while a manager is absent the peripheral registers nothing again on its own. `Adapter1.Powered` is logged (see above) and never written; the registrations do not follow it |
+| the connection to the system bus lost (dbus-daemon restarted) | for both roles the adapter leaving: every connection ends. The module connects again, the pause doubling from 1 s to 30 s, exports its objects on the new connection and reads BlueZ's; the adapter found there is the adapter coming back |
+| the central's scan | a running one is started again (`SetDiscoveryFilter`, `StartDiscovery`) when the adapter comes back or is powered on, retried with the same pause until BlueZ accepts it or the scan is stopped |
 
 bluetoothd keeps the adapter: unlike bleno's HCI user channel, the
 peripheral shares it with every other BlueZ client.

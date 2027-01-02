@@ -452,6 +452,18 @@ var devicePorts = map[string]portSet{
 		"\t// opt-out (CauseUserOptOut) ends it whatever the answer.",
 		"\tCancelPowerRangeAdjust(ctx context.Context, cause CauseEnum) error",
 		"}",
+		"",
+		"// DemInterruptedEnergy is what a [DemManager] may implement beside its own",
+		"// methods: the energy of a power adjustment, or a power range adjustment,",
+		"// that the end of the process interrupted. PowerAdjustEnd and",
+		"// PowerRangeAdjustEnd have to name it. ApproxEnergyDuringSession cannot",
+		"// say that it is not known, so without this port, or an answer, the kit's",
+		"// server ends such an adjustment without the event.",
+		"type DemInterruptedEnergy interface {",
+		"\t// InterruptedSessionEnergy is the energy since the adjustment began, in mWh;",
+		"\t// false when the host does not know it. It is asked after the cancel hook.",
+		"\tInterruptedSessionEnergy(ctx context.Context) (energyMwh int64, known bool)",
+		"}",
 	}},
 }
 

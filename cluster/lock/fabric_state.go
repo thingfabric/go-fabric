@@ -49,7 +49,7 @@ func (s *DoorLockServer) MatterDropFabric(ctx context.Context, fabricIndex datat
 	}
 	defer s.op.Unlock()
 	return s.commit(ctx, func() error {
-		delete(s.guesses, fabricIndex)
+		s.attempts.dropFabric(fabricIndex)
 		strip := func(creator, modifier *datatype.FabricIndex) {
 			if *creator == fabricIndex {
 				*creator, s.dirty = undefinedFabricIndex, true

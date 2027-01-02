@@ -25,8 +25,8 @@ func TestControllerConfigOnLoopbackLeavesThePortToNew(t *testing.T) {
 	t.Parallel()
 	site := NewSite(t, Options{Loopback: true})
 	cfg := site.ControllerConfig(ControllerOptions{})
-	if cfg.Listener != nil || cfg.Listen != "[::1]:0" {
-		t.Fatalf("Listener %v, Listen %q: want no socket and [::1]:0", cfg.Listener, cfg.Listen)
+	if cfg.OpenListener != nil || cfg.Listen != "[::1]:0" {
+		t.Fatalf("OpenListener set: %t, Listen %q: want none and [::1]:0", cfg.OpenListener != nil, cfg.Listen)
 	}
 	cfg.Camera = &controller.CameraConfig{} // a served tree: the operational record
 	cfg.TCP = controller.TCPConfig{Incoming: true, Outgoing: true}

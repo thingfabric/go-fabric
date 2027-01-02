@@ -11,6 +11,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sync"
@@ -30,6 +31,12 @@ func NewTemplate(apply ...func(context.Context, *sql.DB) error) *Template {
 	t := &Template{apply: apply}
 	t.image = sync.OnceValues(t.create)
 	return t
+}
+
+// New is apply for [NewTemplate], of a schema whose upgrade logs what it takes out of
+// a database: a new one holds nothing to take out.
+func New(apply func(context.Context, *sql.DB, *slog.Logger) error) func(context.Context, *sql.DB) error {
+	return func(ctx context.Context, db *sql.DB) error { return apply(ctx, db, nil) }
 }
 
 // Create writes the database to path, a file that does not exist. Its reader

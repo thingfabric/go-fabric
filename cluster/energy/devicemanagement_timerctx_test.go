@@ -106,7 +106,7 @@ func TestDEMExpiryRunsUnderTheArmingHostValues(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(srv.Close)
+		t.Cleanup(closing(srv))
 		if err := srv.SetPowerAdjustmentCapability(context.Background(), triggerCapability()); err != nil {
 			t.Fatal(err)
 		}

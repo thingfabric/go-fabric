@@ -632,10 +632,12 @@ packages import none. `node.New` applies both schemas (fabrics,
 credentials, ACL, groups, subscriptions, settings, and endpoint numbers) to
 the database on every boot; both scripts are idempotent.
 
-Opening a handle yourself, put `_pragma=foreign_keys(1)` in the DSN. The fabric
-tables cascade-delete through foreign keys, and SQLite ignores those
-silently with the pragma off. The pragma must be in the DSN, not in a
-statement, so that every pooled connection gets it.
+Opening a handle yourself, put `_pragma=foreign_keys(1)` and
+`_pragma=synchronous(EXTRA)` in the DSN. The fabric tables cascade-delete
+through foreign keys, and SQLite ignores those silently with the pragma
+off; without the second a power cut can undo the last confirmed write. The
+pragmas must be in the DSN, not in a statement, so that every pooled
+connection gets them.
 
 The [persistence guide](../guides/persistence.md) lists every table and
 settings key.
@@ -664,9 +666,14 @@ and keeps running; a host that calls `Start` itself decides with
 7. the advertiser closes, and the store the node opened for
    `StorePath`.
 
+The host's own code — a queued callback, an OTA applier, a rollback hook — is
+waited for last, and only until `Stop`'s context ends.
+
 `Stop` is idempotent and safe without `Start`. A `Stop` whose bounded wait
 was cut short returns `node.ErrStopIncomplete`: the node is stopped, but the
-store it opened for `StorePath` stays open, and the next `Stop` closes it.
+store it opened for `StorePath` stays open, and the next `Stop` waits again and
+closes it. Give the supervisor of the process a longer limit than your stop
+([Embed in a daemon](../guides/embed-in-a-daemon.md#6-lifecycle-and-reachability)).
 A stopped node does not
 restart: `Start` after `Stop` returns `node.ErrStopped`, and so do
 `OpenOwnWindow`, `OpenBasicWindow` and `CloseWindow` from the moment `Stop`

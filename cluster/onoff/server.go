@@ -31,6 +31,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/onoffseam"
 	"thingfabric.dev/go-fabric/internal/opqueue"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/timedstate"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 )
 
@@ -219,6 +220,10 @@ type Server struct {
 	base       bool
 	timedOn    ticker
 	delayedOff ticker
+	// timed is the duration of an OnWithTimedOff, which outlives the server
+	// ([contract.KeptState]); started, under mu, that the bridge serves it.
+	timed   timedstate.State
+	started bool
 
 	// sceneApply is the pending transition-delayed scene apply (matter.js
 	// applySceneDelayTimer / applyScenePendingOnOff, OnOffServer.ts:284-289),
@@ -274,6 +279,7 @@ var (
 	_ contract.AttributeChangeNotifier = (*Server)(nil)
 	_ contract.AttributeReportNotifier = (*Server)(nil)
 	_ contract.Lifecycle               = (*Server)(nil)
+	_ contract.KeptStateKeeper         = (*Server)(nil)
 	_ contract.EventReceiver           = (*Server)(nil)
 	_ specserver.AttributeSetter       = (*Server)(nil)
 	_ specserver.Restorer              = (*Server)(nil)
@@ -399,6 +405,9 @@ type state struct {
 	// counting: a countdown changes the state, no command
 	// ([Server.reportsTime]).
 	counting bool
+	// limits: the operation states how long On lasts, as OnWithTimedOff does;
+	// continues: it goes on with a time already kept ([Server.keepTimed]).
+	limits, continues bool
 	// closed: the server was closed from inside this operation
 	// ([Server.MatterClose]).
 	closed bool
@@ -410,7 +419,10 @@ func (s *Server) load() state {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	on := s.OnOff()
-	st := state{onOff: on, stored: on, timedOnRunning: s.timedOn.running, delayedOffRunning: s.delayedOff.running}
+	// A time a start gave anew ends with the host's off ([Server.SetAttributesFrom]),
+	// which cannot stop the timer.
+	dropped := s.timed.Resumed() && s.timed.Duration() == 0
+	st := state{onOff: on, stored: on, timedOnRunning: s.timedOn.running && !dropped, delayedOffRunning: s.delayedOff.running}
 	if s.lighting {
 		if v, ok := s.srv.Value(onoffdef.AttrGlobalSceneControl); ok {
 			st.globalSceneControl, _ = v.(bool)
@@ -438,7 +450,7 @@ func (s *Server) queued(ctx context.Context, fn func() error) error {
 		return fmt.Errorf("onoff: waiting for the running command: %w", err)
 	}
 	resume := pauseOf(s.srv)
-	defer func() { s.op.Unlock(); resume() }()
+	defer func() { s.op.Unlock(); resume(); s.timed.Tell(ctx); s.passTimed(ctx) }()
 	return fn()
 }
 
@@ -525,7 +537,14 @@ var (
 // commit takes s.mu for the store.
 func (s *Server) commit(ctx context.Context, st state) {
 	s.store(ctx, st)
+	s.keepTimed(st)
 	if st.closed {
+		var ends *time.Duration
+		if st.timedOnRunning {
+			at := s.clock.Monotonic() + time.Duration(st.onTime)*tickPeriod
+			ends = &at
+		}
+		s.timed.Close(ends)
 		return
 	}
 	s.setTimer(ctx, &s.timedOn, st.timedOnRunning, s.timedOnTick)
@@ -1119,7 +1138,7 @@ func (s *Server) onWithTimedOff(ctx context.Context, st *state, fields any) erro
 	st.onTime = max(req.OnTime, st.onTime)
 	st.offWaitTime = req.OffWaitTime
 	if st.onTime != 0 && st.onTime != hold {
-		st.timedOnRunning = true
+		st.timedOnRunning, st.limits = true, true
 	} else {
 		st.timedOnRunning = false
 	}
@@ -1133,6 +1152,10 @@ func (s *Server) onWithTimedOff(ctx context.Context, st *state, fields any) erro
 func (s *Server) timedOnTick(ctx context.Context, passed int) {
 	st := s.load()
 	st.counting = true
+	if !st.timedOnRunning {
+		s.commit(ctx, st)
+		return
+	}
 	if st.onTime == hold {
 		st.timedOnRunning = false
 		s.commit(ctx, st)
@@ -1145,8 +1168,10 @@ func (s *Server) timedOnTick(ctx context.Context, passed int) {
 		st.offWaitTime = 0
 		if err := s.off(ctx, &st); err != nil {
 			// The sink refused: the timer has stopped (matter.js stops it
-			// before off(), OnOffServer.ts:249), the state stays as it was.
+			// before off(), OnOffServer.ts:249), the state stays as it was. The
+			// duration stays kept for the next start.
 			s.setTimer(ctx, &s.timedOn, false, nil)
+			s.timed.WaitAgain()
 			return
 		}
 	}
@@ -1216,6 +1241,9 @@ func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, v
 				t = &s.delayedOff
 			}
 			t.countFrom(s.clock.Monotonic())
+			if t == &s.timedOn {
+				s.restateTimed()
+			}
 		}
 		return nil
 	})
@@ -1305,7 +1333,11 @@ func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.Att
 
 // MatterClose implements [contract.Lifecycle]: both countdown
 // timers stop without a report, as OnOffServer.ts's asyncDispose stops
-// them (:91-96). A later command starts them again. A pending
+// them (:91-96). A timed on that was running is not lost with its timer: the
+// bridge hands it to the server that takes this one's place, and a start that
+// finds the device still on gives it its whole time again
+// ([contract.KeptState]). OffWaitTime is not kept. A later command starts
+// the timers again. A pending
 // transition-delayed scene apply is dropped as well, which matter.js's
 // asyncDispose does not name: a quiesced server changes nothing on its
 // own.
@@ -1330,6 +1362,7 @@ func (s *Server) MatterClose(ctx context.Context) error {
 // quiesceLocked stops the timers and drops a pending scene apply; the caller
 // holds s.op.
 func (s *Server) quiesceLocked(ctx context.Context) {
+	s.closeTimed()
 	s.setTimer(ctx, &s.timedOn, false, nil)
 	s.setTimer(ctx, &s.delayedOff, false, nil)
 	s.mu.Lock()
@@ -1337,9 +1370,17 @@ func (s *Server) quiesceLocked(ctx context.Context) {
 	s.mu.Unlock()
 }
 
-// MatterStart implements [contract.Lifecycle]: Server arms nothing ahead;
-// the work MatterClose ends starts with the command or report that needs it.
-func (*Server) MatterStart(context.Context) error { return nil }
+// MatterStart implements [contract.Lifecycle]: a timed on that another start left
+// running gets its whole time again if the device is still on
+// ([Server.resumeTimed]). Otherwise Server arms nothing ahead; the work
+// MatterClose ends starts with the command or report that needs it.
+func (s *Server) MatterStart(ctx context.Context) error {
+	s.mu.Lock()
+	s.started = true
+	s.mu.Unlock()
+	s.timed.Start()
+	return s.resumeTimed(ctx)
+}
 
 // Set records an OnOff change the device made itself: the value is
 // stored and reported, the sink is not called and no timer moves — a
@@ -1388,16 +1429,19 @@ func (s *Server) SetAttributes(ctx context.Context, patch specserver.Patch) erro
 func (s *Server) SetAttributesFrom(ctx context.Context, origin contract.Origin, patch specserver.Patch) error {
 	ctx = hostcall.Enter(ctx)
 	values := patch.AttributeValues()
+	defer s.timed.Tell(ctx)
 	// Stored under s.mu, told after it (specserver.Server's lock rule): a
 	// listener that sets the server again does not wait for s.mu.
 	defer s.lockState()()
 	before := s.OnOff()
+	values = s.endsResumed(values)
 	if err := s.storeLocked(ctx, onoffseam.Switched{Origin: origin}, values); err != nil {
 		return err
 	}
 	if s.OnOff() != before {
 		s.clearSceneApply() // onOff$Changed
 	}
+	s.hostSetTimed(ctx, values)
 	return nil
 }
 
@@ -1466,6 +1510,9 @@ func (s *Server) arm(ctx context.Context, t *ticker, gen uint64, tick func(ctx c
 				t.due += time.Duration(passed) * tickPeriod
 				if observe.Contain(nil, "matter.onoff.panic", "tick", func() { tick(ctx, passed) }) {
 					s.setTimer(ctx, t, false, nil)
+					if t == &s.timedOn {
+						s.timed.WaitAgain()
+					}
 				}
 			}
 			if t.running && t.gen == gen {

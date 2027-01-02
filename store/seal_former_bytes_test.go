@@ -24,7 +24,7 @@ func openWALFile(t *testing.T) (db *sql.DB, dir string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	if err := store.Apply(t.Context(), db); err != nil {
+	if err := store.Apply(t.Context(), db, nil); err != nil {
 		t.Fatal(err)
 	}
 	return db, dir

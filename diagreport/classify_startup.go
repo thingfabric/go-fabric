@@ -50,6 +50,7 @@ var startupKinds = []struct {
 }{
 	{KindStoreLocked, CodeStoreLocked},
 	{KindStoreSchemaNewer, CodeStoreSchemaNewer},
+	{KindStoreMissing, CodeStoreMissing},
 	{KindStoreCorrupt, CodeStoreCorrupt},
 	{KindStoreForeignKeysOff, CodeStoreForeignKeysOff},
 	{KindStoreNoSealer, CodeStoreSealKeyMissing},

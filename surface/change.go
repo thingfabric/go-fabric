@@ -18,7 +18,8 @@ import (
 // [Endpoint.Digest] is After where the one last persisted for it was
 // Before, and its node raised the ConfigurationVersion at At. Changes is
 // the [Diff] of the two, empty when the earlier surface itself was not
-// available (only its digest was).
+// available (only its digest was). Before is zero where an earlier release
+// stored neither: the surface may then be the same.
 type SurfaceChange struct { //nolint:revive // Change is taken by the element-level difference
 	Endpoint      string
 	Before, After [32]byte

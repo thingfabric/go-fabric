@@ -161,7 +161,7 @@ func tsClient(t *testing.T, cfg core.TimeSynchronizationConfig, ntp string) (*co
 	sig := &tsSignal{ch: make(chan struct{}, 16)}
 	srv.SetMatterEventEmitter(sig)
 	srv.OnAttributeChange(sig.changed)
-	t.Cleanup(srv.Stop)
+	t.Cleanup(func() { _ = srv.Stop(context.Background()) })
 	return srv, sig, clk
 }
 
@@ -192,7 +192,7 @@ func TestTimeSyncPlatformSourceIsTheHostClock(t *testing.T) {
 	srv, sig, clk := tsClient(t, core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tsdef.FeatureTimeSyncClient, PeerReader: peer}, "")
 	setTrusted(t, srv, 0x42)
 	srv.Start(context.Background())
-	srv.Stop()
+	_ = srv.Stop(t.Context())
 	if gran, src := readQuality(srv); gran != uint8(tsdef.GranularityMillisecondsGranularity) || src != uint8(tsdef.TimeSourceMixedNtp) {
 		t.Errorf("Granularity %v TimeSource %v, want Milliseconds MixedNTP", gran, src)
 	}
@@ -298,7 +298,7 @@ func TestTimeSyncFallbackAndTimeFailure(t *testing.T) {
 		}
 		srv.Start(context.Background())
 		sig.wait(t, label+": outcome")
-		srv.Stop()
+		_ = srv.Stop(t.Context())
 		ev, _ := sig.seen()
 		gran, src := readQuality(srv)
 		if !tc.adopted {
@@ -363,7 +363,7 @@ func TestTimeSyncNewTrustedSourceAsksAgain(t *testing.T) {
 	}
 	// With a time, a new source starts no read (TimeSynchronizationCluster.cpp:586).
 	setTrusted(t, srv, 0x43)
-	srv.Stop()
+	_ = srv.Stop(t.Context())
 	if r := peer.took(); len(r) != 1 {
 		t.Errorf("reads %d, want 1", len(r))
 	}

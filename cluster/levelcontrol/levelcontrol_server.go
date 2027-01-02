@@ -354,8 +354,12 @@ type Server struct {
 	unsubSrc   func()
 	// subMu serialises subscribing to and leaving the host's notifier.
 	subMu sync.Mutex
-	// wasOn is the OnOff the server last saw (followOnOff).
+	// wasOn is the OnOff the server last saw (followHostOnOff).
 	wasOn bool
+	// hostOnOff is the host's own On/Off port the server follows, nil for none, and
+	// unfollow takes its listener off, nil while there is none.
+	hostOnOff contract.AttributeChangeNotifier
+	unfollow  func()
 
 	// scenes is the endpoint's ScenesManagement ([Server.SetScenes]); nil
 	// without one.

@@ -307,6 +307,13 @@ Commit: [`3c05e46`](https://github.com/SukramJ/go-zendure2mqtt/commit/3c05e46ca7
   the backend has stopped and before the MQTT link closes. With `MATTER_ENABLED` set, a failing `node.New` or `Start`
   is a startup error of the daemon. It never falls back silently to a
   daemon without its Matter side.
+- **A stop has a limit, and the supervisor's is longer.** `Node.Run` stops the
+  node within 5 seconds; a host that calls `Node.Stop` itself passes a context
+  with a deadline of its own. Whatever then still runs is host code
+  (`node.ErrStopIncomplete`). Give the service unit (`TimeoutStopSec`) or the container
+  (`stop_grace_period`) more than the budgets of all the daemon's stops
+  together, or the kill comes before the store is closed. What a peer was told is saved
+  is stored by then; what the store had refused is written early in the stop.
 - **`SetReachable`** follows the backend's own word. Each
   `DeviceReachable(dev, ok)` of the daemon's observer becomes
   `dev.SetReachable(ctx, ok)`, which sets BridgedDeviceBasicInformation
@@ -350,8 +357,8 @@ node needs from that packaging:
 - a backup that does not stop the daemon copies the snapshot the running
   node writes (`node.Node.SnapshotStore` from the packaging's pre-backup
   hook), excludes the live store files, deletes the snapshot after the
-  copy and renames a restored snapshot into place at start when the live
-  file is missing — the persistence guide's
+  copy and, at start, puts a restored snapshot in place with `store.Restore`
+  when the live file is missing — the persistence guide's
   [hot backup](persistence.md#hot-backup-of-a-running-node) recipe;
 - UDP 5540 and mDNS on the controllers' LAN, which in a container means
   host networking;

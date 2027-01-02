@@ -73,6 +73,12 @@ type StartStore struct {
 	// SchemaVersion is the schema version this release writes
 	// (store.SchemaVersion).
 	SchemaVersion int `json:"schema_version,omitempty" public:"keep"`
+	// New reports that the start found no identity of an earlier one and
+	// made a new one: a node's database held no store, a controller's no
+	// fabric. So is a first start; on an installation that ran before it
+	// means that the database was lost, emptied or is at another path. The
+	// start says it, not a later self-test.
+	New bool `json:"new,omitempty"`
 	// LockedBy is the process id of the instance lock's holder when the
 	// open was refused for it; the public variant drops it.
 	LockedBy int `json:"locked_by,omitempty" public:"pid"`
@@ -195,6 +201,7 @@ const (
 	KindStoreUnseal          ErrorKind = "store-unseal"
 	KindStoreOpen            ErrorKind = "store-open"
 	KindStoreMigration       ErrorKind = "store-migration"
+	KindStoreMissing         ErrorKind = "store-missing"
 	KindAddressInUse         ErrorKind = "address-in-use"
 	KindAddressUnavailable   ErrorKind = "address-unavailable"
 	KindPermissionDenied     ErrorKind = "permission-denied"
@@ -216,6 +223,9 @@ const (
 	ProbeContainer = "container-network"
 	// ProbeAttestation states the node's attestation material.
 	ProbeAttestation = "attestation"
+	// ProbePublication states whether the DNS-SD advertiser took the
+	// controller's records.
+	ProbePublication = "dns-sd-publication"
 	// ProbeJoins states the per-interface multicast joins.
 	ProbeJoins = "multicast-joins"
 	// ProbeStoreLock states whether the database file is instance-locked.

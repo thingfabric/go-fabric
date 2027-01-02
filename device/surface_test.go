@@ -454,7 +454,7 @@ func TestSurfaceNumberOnceAssembled(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer detach()
+	defer func() { _ = detach(context.Background()).Wait(context.Background()) }()
 	if n := d.Surface().Effective.Endpoints[0].Number; n != 7 {
 		t.Fatalf("number %d on the node, want 7", n)
 	}

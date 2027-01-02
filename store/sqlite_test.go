@@ -168,3 +168,45 @@ func TestOpenSQLiteReadOnlyTransactionDoesNotWaitForAWriter(t *testing.T) {
 		t.Fatalf("read-only count = %d (%v), want 0 (the writer has not committed)", n, err)
 	}
 }
+
+// A committed transaction is on the disk when its commit returns. In a
+// rollback-journal mode the commit is the deletion of the journal, and only
+// synchronous EXTRA (3) syncs the directory after it: under FULL a power cut
+// can bring the journal's name back, and the next open rolls the transaction
+// back. Under the write-ahead log EXTRA is FULL: the log is synced at each
+// commit. A host's own value replaces the module's.
+func TestOpenSQLiteSyncsTheJournalsDirectory(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		pragmas []string
+		want    int
+	}{
+		{"rollback journal", nil, 3},
+		{"write-ahead log", []string{"journal_mode(WAL)"}, 3},
+		{"the caller's own", []string{"synchronous(OFF)"}, 0},
+		{"the caller's own, first in the driver's order", []string{" Synchronous = 1"}, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db, err := store.OpenSQLite(filepath.Join(t.TempDir(), "s.db"), tc.pragmas...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = db.Close() })
+			// Two connections at once: the pragma is on each of the pool.
+			for range 2 {
+				conn, err := db.Conn(t.Context())
+				if err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() { _ = conn.Close() })
+				var got int
+				if err := conn.QueryRowContext(t.Context(), "PRAGMA synchronous").Scan(&got); err != nil {
+					t.Fatal(err)
+				}
+				if got != tc.want {
+					t.Errorf("synchronous = %d, want %d", got, tc.want)
+				}
+			}
+		})
+	}
+}

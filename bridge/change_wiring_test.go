@@ -28,7 +28,9 @@ func TestChangeWiringHostCallbacksOutsideTheLocks(t *testing.T) {
 		b.mu.Lock()
 		b.wiring.setMeasurementUnsubscribers([]func(){reenter})
 		if switches {
-			b.wiring.swapSwitchUnsubscribers([]func(){reenter})
+			hooks := b.wiring.newSwitchHooks()
+			hooks.unsubs = []func(){reenter}
+			b.wiring.serveSwitchHooks(hooks)
 		}
 		b.mu.Unlock()
 	}

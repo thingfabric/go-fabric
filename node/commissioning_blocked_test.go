@@ -119,7 +119,7 @@ func TestCommissioningBlockedRefusesAdministrator(t *testing.T) {
 func TestStartDoesNotOpenWindowWhenStoredFabricsFailToLoad(t *testing.T) {
 	ctx := context.Background()
 	db := openDB(t, filepath.Join(t.TempDir(), "node.db"))
-	if err := store.Apply(ctx, db); err != nil {
+	if err := store.Apply(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := store.New(db).AddFabric(ctx, store.FabricRecord{FabricID: 0x0133, NodeID: 0x0134, VendorID: 0xFFF1, Label: "broken", RootPublicKey: make([]byte, 65), CompressedID: [8]byte{1}}); err != nil {

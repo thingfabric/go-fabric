@@ -5,10 +5,12 @@ package controller
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 
 	"thingfabric.dev/go-fabric/internal/sealseam"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // Erase is the controller's factory reset: it closes the controller and
@@ -18,6 +20,11 @@ import (
 // ("controller.ota.consents"), and the rest of the node store the
 // controller keeps there. A [Config].CAKey held outside the database
 // (an HSM) is the host's to retire.
+//
+// The nodes and the key material go in one transaction: an Erase that fails,
+// or a process that ends during it, leaves the controller as it was, and
+// Erase, or a New on the database, can follow. Only once the transaction is
+// committed are both gone.
 //
 // Erase deletes nothing while a node is still stopping, nor while another
 // Close it could not wait for within ctx is still running: a node whose
@@ -32,7 +39,7 @@ import (
 // scrub of the file did not finish (another connection's reader holds its
 // -wal, a full disk fails the VACUUM): every row is gone, and the erased
 // bytes may remain in the file until a later [store.Scrub] of [Config].DB
-// succeeds.
+// succeeds; the next New on it runs one.
 //
 // A Go controller is single-use, as the node is: the host comes back by
 // building a new controller on the same DB, which mints a new CA and
@@ -63,23 +70,37 @@ func (c *Controller) Erase(ctx context.Context) error {
 		}
 		c.stopping = nil
 	}
-	nodes := c.nodeStore
-	ids, err := nodes.NodeIDs(ctx)
-	if err != nil {
-		errs = append(errs, fmt.Errorf("controller: erase: list nodes: %w", err))
-	}
-	for _, id := range ids {
-		if err := nodes.EraseNode(ctx, id); err != nil {
-			errs = append(errs, fmt.Errorf("controller: erase node %s: %w", id, err))
-		}
-	}
-	// The registry's seal mark goes with its last row, as store's goes
-	// with Erase: a factory reset is the way back to an unsealed database.
-	if err := sealseam.RegistryDropEmptySealMark(ctx, c.db); err != nil {
-		errs = append(errs, fmt.Errorf("controller: erase: %w", err))
-	}
-	if err := c.st.Erase(ctx); err != nil {
+	if err := eraseStores(ctx, c.db); err != nil {
 		errs = append(errs, fmt.Errorf("controller: erase: %w", err))
 	}
 	return errors.Join(errs...)
+}
+
+// eraseStores empties both stores the controller keeps on db, their seal
+// canaries included, in one transaction, and scrubs the file once: a factory
+// reset is the way back to an unsealed database. store's mark of the owed
+// scrub, written in the transaction, stands for the one file of both.
+func eraseStores(ctx context.Context, db *sql.DB) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := sealseam.RegistryEraseTx(ctx, tx); err != nil {
+		return err
+	}
+	if err := sealseam.StoreEraseTx(ctx, tx); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if err := store.Scrub(ctx, db); err != nil {
+		return err
+	}
+	if err := sealseam.StoreDropScrubOwed(ctx, db); err != nil {
+		// The next New scrubs again: the same state as an unfinished scrub.
+		return fmt.Errorf("%w: %w", store.ErrScrubIncomplete, err)
+	}
+	return nil
 }

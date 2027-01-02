@@ -221,7 +221,8 @@ func TestDclClientRevocationFetchRevocationDistributionPointsByIssuer(t *testing
 	t.Run("fetches revocation points for a specific issuer", func(t *testing.T) {
 		tr := &dclRevTransport{}
 		tr.add(path1, dclRevByIssuer(dclRevAKID1, dclRevByIssuerPoints(), 0))
-		points, err := dclRevClient(ProductionURL, tr).RevocationPointsByIssuer(ctx, dclRevAKID1)
+		got, err := dclRevClient(ProductionURL, tr).RevocationPointsByIssuer(ctx, dclRevAKID1)
+		points := got.Points
 		if err != nil || len(points) != 2 {
 			t.Fatalf("%+v (%v)", points, err)
 		}
@@ -233,7 +234,8 @@ func TestDclClientRevocationFetchRevocationDistributionPointsByIssuer(t *testing
 	t.Run("maps crlSignerDelegator and dataFileSize from by-issuer response", func(t *testing.T) {
 		tr := &dclRevTransport{}
 		tr.add(path1, dclRevByIssuer(dclRevAKID1, dclRevByIssuerPoints(), 0))
-		points, err := dclRevClient(ProductionURL, tr).RevocationPointsByIssuer(ctx, dclRevAKID1)
+		got, err := dclRevClient(ProductionURL, tr).RevocationPointsByIssuer(ctx, dclRevAKID1)
+		points := got.Points
 		if err != nil || len(points) != 2 {
 			t.Fatalf("%+v (%v)", points, err)
 		}
@@ -250,9 +252,10 @@ func TestDclClientRevocationFetchRevocationDistributionPointsByIssuer(t *testing
 		pts[1].(map[string]any)["schemaVersion"] = 1
 		tr := &dclRevTransport{}
 		tr.add(path1, dclRevByIssuer(dclRevAKID1, pts, 0))
-		points, err := dclRevClient(ProductionURL, tr).RevocationPointsByIssuer(ctx, dclRevAKID1)
-		if got := dclRevLabels(points); err != nil || !reflect.DeepEqual(got, []string{"label1"}) {
-			t.Fatalf("labels %v (%v)", got, err)
+		got, err := dclRevClient(ProductionURL, tr).RevocationPointsByIssuer(ctx, dclRevAKID1)
+		points := got.Points
+		if labels := dclRevLabels(points); err != nil || !reflect.DeepEqual(labels, []string{"label1"}) || got.Unsupported != 1 {
+			t.Fatalf("labels %v, %d not read (%v)", labels, got.Unsupported, err)
 		}
 	})
 
@@ -269,7 +272,8 @@ func TestDclClientRevocationFetchRevocationDistributionPointsByIssuer(t *testing
 	t.Run("returns empty array when issuer has no revocation points", func(t *testing.T) {
 		tr := &dclRevTransport{}
 		tr.add("/dcl/pki/revocation-points/NONEXISTENT", dclRevByIssuer("NONEXISTENT", []any{}, 0))
-		points, err := dclRevClient(ProductionURL, tr).RevocationPointsByIssuer(ctx, "NONEXISTENT")
+		got, err := dclRevClient(ProductionURL, tr).RevocationPointsByIssuer(ctx, "NONEXISTENT")
+		points := got.Points
 		if err != nil || len(points) != 0 {
 			t.Fatalf("%+v (%v)", points, err)
 		}
@@ -278,7 +282,8 @@ func TestDclClientRevocationFetchRevocationDistributionPointsByIssuer(t *testing
 	t.Run("encodes issuer subject key ID in URL path", func(t *testing.T) {
 		tr := &dclRevTransport{}
 		tr.add("/dcl/pki/revocation-points/AA%3ABB%3ACC", dclRevByIssuer("AA:BB:CC", []any{}, 0))
-		points, err := dclRevClient(ProductionURL, tr).RevocationPointsByIssuer(ctx, "AA:BB:CC")
+		got, err := dclRevClient(ProductionURL, tr).RevocationPointsByIssuer(ctx, "AA:BB:CC")
+		points := got.Points
 		if err != nil || len(points) != 0 {
 			t.Fatalf("%+v (%v)", points, err)
 		}
@@ -290,7 +295,8 @@ func TestDclClientRevocationFetchRevocationDistributionPointsByIssuer(t *testing
 	t.Run("uses test-net URL when production is false", func(t *testing.T) {
 		tr := &dclRevTransport{}
 		tr.add("test-net.dcl.csa-iot.org/dcl/pki/revocation-points/AABB", dclRevByIssuer("AABB", []any{}, 0))
-		points, err := dclRevClient(TestNetURL, tr).RevocationPointsByIssuer(ctx, "AABB")
+		got, err := dclRevClient(TestNetURL, tr).RevocationPointsByIssuer(ctx, "AABB")
+		points := got.Points
 		if err != nil || len(points) != 0 {
 			t.Fatalf("%+v (%v)", points, err)
 		}

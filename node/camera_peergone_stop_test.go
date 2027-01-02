@@ -175,7 +175,7 @@ func TestCameraPeerLossInStopsWindowEndsNothing(t *testing.T) {
 	var releaseHold sync.Once
 	releaseCallbacks := func() { releaseHold.Do(func() { close(hold) }) }
 	t.Cleanup(releaseCallbacks)
-	g.n.callbacks.Enqueue(func() { <-hold })
+	g.n.callbacks.Enqueue(context.Background(), func(context.Context) { <-hold })
 	stopped := make(chan error, 1)
 	go func() { stopped <- g.n.Stop(context.Background()) }()
 	for i := 0; g.n.holdsPeerSession(pgAddrA); i++ {
@@ -245,7 +245,7 @@ func TestCameraPeerLossStopBetweenTheReadsEndsNothing(t *testing.T) {
 	var releaseHold sync.Once
 	releaseCallbacks := func() { releaseHold.Do(func() { close(hold) }) }
 	t.Cleanup(releaseCallbacks)
-	g.n.callbacks.Enqueue(func() { <-hold })
+	g.n.callbacks.Enqueue(context.Background(), func(context.Context) { <-hold })
 	stopped := make(chan error, 1)
 	var stopOnce sync.Once
 	startStop := func() {

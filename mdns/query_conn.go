@@ -28,8 +28,8 @@ import (
 // query/answer splitting of MdnsSocket are not part of it.
 type QueryConn interface {
 	// Send multicasts one DNS message. The connections of this package return
-	// an error that wraps [ErrReceiveStopped], and send nothing, once they
-	// hear no answer any more.
+	// an error that wraps [ErrReceiveStopped], and send nothing, while they
+	// hear no answer; they try to open their sockets again each minute.
 	Send(msg []byte) error
 	// Responses delivers received DNS messages with the index of the
 	// interface they arrived on (0 when unknown). A full queue drops a
@@ -51,8 +51,11 @@ type QueryResponse struct {
 }
 
 // OpenQueryConn joins the mDNS groups on every multicast interface,
-// IPv4 and IPv6, and returns the connection. It fails only when neither
-// family could join.
+// IPv4 and IPv6, and returns the connection. A message goes out on each of
+// them. An interface that comes up later is used from then on: every message
+// sent and an interface check each minute join the groups on what came up, so a
+// host without a network yet can open the connection. It fails only when the
+// socket of neither family could be bound.
 //
 // A message is delivered when its source is on a link of the host: an IPv6
 // link-local address, one inside a prefix of an interface's address, or an IPv6
@@ -71,16 +74,12 @@ func OpenQueryConn() (QueryConn, error) {
 // An empty or a repeated name and one the host has no interface for are an
 // error, before a socket is opened: a querier waiting for a misspelt name
 // would find nothing and say nothing. An interface that is down, or without an
-// address, is used from when it is ready: every message sent and an interface
-// check each minute join the groups on what came up. Every named interface is
+// address, is used from when it is ready. Every named interface is
 // used, a container bridge as well: [DefaultInterfaceFilter] is about what an
 // advertiser publishes. logger has which of the interfaces are in use and
 // the read errors of the sockets; nil is slog.Default().
 func OpenQueryConnOn(interfaces []string, logger *slog.Logger) (QueryConn, error) {
-	if len(interfaces) == 0 {
-		return openMulticastQueryConn(logger)
-	}
-	return openNamedQueryConn(interfaces, logger)
+	return openMulticastQueryConn(interfaces, logger)
 }
 
 // DNSType is a DNS resource-record type.

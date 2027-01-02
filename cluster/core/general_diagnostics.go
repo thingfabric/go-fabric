@@ -1166,9 +1166,9 @@ func (g *GeneralDiagnostics) SettleChanges(ctx context.Context) { g.changes.Sett
 // reset, a later registration does not restart the watcher. It also
 // detaches the host's fault notifier and ends the re-read worker, so a
 // removed node emits no fault event; the lists of the last read stay.
-func (g *GeneralDiagnostics) Stop() {
+func (g *GeneralDiagnostics) Stop(ctx context.Context) error {
 	g.ifWatch.Stop()
-	g.stopFaults()
+	return g.stopFaults(ctx)
 }
 
 // currentClock is the server's clock, for the interface watcher.
@@ -1232,6 +1232,8 @@ type faultsWorker struct {
 	signal chan struct{}
 	done   chan struct{}
 	exited chan struct{}
+	// stopping closes done once.
+	stopping sync.Once
 	// pending counts the signals sent and not yet read through, so a
 	// caller can tell the worker is idle.
 	pending atomic.Int32
@@ -1254,11 +1256,8 @@ func (w *faultsWorker) notify(ctx context.Context) {
 	}
 }
 
-// stop ends the worker and waits for its exit.
-func (w *faultsWorker) stop() {
-	close(w.done)
-	<-w.exited
-}
+// stop ends the worker, whose exited closes once the read in progress returned.
+func (w *faultsWorker) stop() { w.stopping.Do(func() { close(w.done) }) }
 
 // attachFaults attaches the host's fault port at construction
 // ([GeneralDiagnosticsConfig].Faults); nil attaches none. ctx is the
@@ -1394,19 +1393,32 @@ func (g *GeneralDiagnostics) faultsChanged(ctx context.Context, gen uint64) {
 	}
 }
 
-// stopFaults detaches the host's notifier and ends the worker; the source
+// stopFaults detaches the host's notifier, ends the worker and waits for it
+// until ctx ends, which is the error; a later call waits again. The source
 // stays, so the lists keep being served from the last read.
-func (g *GeneralDiagnostics) stopFaults() {
+func (g *GeneralDiagnostics) stopFaults(ctx context.Context) error {
 	g.mu.Lock()
 	unsub, worker := g.faultsUnsub, g.faultsWorker
-	g.faultsUnsub, g.faultsWorker = nil, nil
+	g.faultsUnsub = nil
 	g.faultsGen++
 	g.mu.Unlock()
 	if unsub != nil {
 		unsub()
 	}
-	if worker != nil {
-		worker.stop()
+	if worker == nil {
+		return nil
+	}
+	worker.stop()
+	select {
+	case <-worker.exited:
+		return nil
+	default:
+	}
+	select {
+	case <-worker.exited:
+		return nil
+	case <-ctx.Done():
+		return fmt.Errorf("core: GeneralDiagnostics: stop: the host's fault source still answers: %w", ctx.Err())
 	}
 }
 

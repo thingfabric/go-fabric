@@ -347,7 +347,7 @@ func (i *ICD) OnModeChangeAsync(fn func(ctx context.Context, e ICDModeEvent)) (u
 	n := i.n
 	return i.srv.OnModeEvent(func(ctx context.Context, e mattercore.ICDModeEvent) {
 		ctx = hostcall.Enter(ctx)
-		n.queued("icd_mode_change", func() { fn(ctx, ICDModeEvent(e)) })
+		n.queued(ctx, "icd_mode_change", func(ctx context.Context) { fn(ctx, ICDModeEvent(e)) })
 	})
 }
 

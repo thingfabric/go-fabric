@@ -1,0 +1,197 @@
+{
+  "origin": {
+    "tag": "v0.2.0",
+    "commit": "94ad0ae764a44a792d0c589c61a608d7670f7acc",
+    "command": "script/upgradefixtures/generate.sh node v0.2.0 clear",
+    "date": "2027-01-01",
+    "variant": "clear"
+  },
+  "leftOut": [
+    "UniqueID of a bridged endpoint: the release stores none"
+  ],
+  "fabrics": [
+    {
+      "index": 1,
+      "fabricId": 161,
+      "nodeId": 4097,
+      "vendorId": 65521,
+      "label": "Fixture A",
+      "rootPublicKey": "BFvAatCf10U2bKkdclVvQtPlhuqxfJayIcUlo8F3ygTY2FLTB7XTlgYlMV1taaCf5RPwuiw8wSxs7IPWwJmkii0=",
+      "rootCert": "FTABAQAkAgE3AyQUABgmBDYU6TAmBbZKlkU3BiQUABgkBwEkCAEwCUEEW8Bq0J/XRTZsqR1yVW9C0+WG6rF8lrIhxSWjwXfKBNjYUtMHtdOWBiUxXW1poJ/lE/C6LDzBLGzsg9bAmaSKLTcKNQEpARgkAmAwBBRrbgCwPOkMKIbiVxfoTCSo+WrF/zAFFGtuALA86QwohuJXF+hMJKj5asX/GDALQNbPgLm6slWFVqgyKwqP3R3Rm9NcK4aVzM+YfIozcMeSftQza2pVTy171vQQ2fNl3JZ7lbBw2W+0DIBRLGaKp38Y",
+      "compressedId": "AER5S15PFZI=",
+      "noc": "FTABAQIkAgE3AyQUABgmBDYU6TAmBbZKlkU3BiQVoSURARAYJAcBJAgBMAlBBI/Xcx55bhAmuYsKWWdoJADrj7neK74JVXjj7u71FXj8NLLqh+dWlMCN0Z72DstgJfyl2FOfYDIPIGBpwuqcs5w3CjUBKAEYJAIBNgMEAgQBGDAEFDltDW75+7fjpo3MMIfVueaaJ+nYMAUUa24AsDzpDCiG4lcX6EwkqPlqxf8YMAtA9SSHSN/epSTQnpt3r5p2w+1qN1ia6VrodvKvrD987+fVrjpobjYgkwJu6Ki+DQQDGgWEVRSjAAhnnxjkBhw9QBg="
+    },
+    {
+      "index": 2,
+      "fabricId": 178,
+      "nodeId": 8194,
+      "vendorId": 65521,
+      "label": "Fixture B",
+      "rootPublicKey": "BKvPYTyvhXh8FgWOWDDTp2F3EcvIcDXXznDh2EGq6wuIsoKAwpWrRSk3ttK4yhK8SeO/ZwjVgpRiT3m+lwp2FIs=",
+      "rootCert": "FTABAQAkAgE3AyQUABgmBDYU6TAmBbZKlkU3BiQUABgkBwEkCAEwCUEEq89hPK+FeHwWBY5YMNOnYXcRy8hwNdfOcOHYQarrC4iygoDClatFKTe20rjKErxJ479nCNWClGJPeb6XCnYUizcKNQEpARgkAmAwBBSr3ob/4VDBCTxRnre9fIl835u7CzAFFKvehv/hUMEJPFGet718iXzfm7sLGDALQFE6zBoUa3T5GOvPOoxf3NKtfBZpGEnjDBwFjBsLNbpqIW/OWnuDEGKKAiMPySNpi8HthguxyD6Fd6HhsSA1yawY",
+      "compressedId": "Zlw2aS358+U=",
+      "noc": "FTABAQMkAgE3AyQTARgmBDYU6TAmBbZKlkU3BiQVsiURAiAYJAcBJAgBMAlBBJQkEh6RvjP3r4DZVf2MneQ6aDrJ/rLbLPWXsx4+29S+bJzV4GrE617lkE34LnPImjFyZ7JAv+UUC3xFwIiBoaI3CjUBKAEYJAIBNgMEAgQBGDAEFKjg7kzGxmPm9O7leK0ahIh3nxBZMAUUZM2HmKBGrrh4Roml3L/Q5pGUxWcYMAtAGosk9KzyKrWMdyDY+sSyq5eSbIcTrCGmf33EhqKd82E5Lx7VT1XLVCkOhEJxUONv4J/bs+qfS9yN8Nexo7EVWxg=",
+      "icac": "FTABAQEkAgE3AyQUABgmBDYU6TAmBbZKlkU3BiQTARgkBwEkCAEwCUEEPxjwl0DA572pRJaqTuCvKPIBf7YbFN/YTqcGg8Jgi0KN1CZpjanQNcXt4mWremzboLhQTdeloCMOtITcOrY2DTcKNQEpARgkAmAwBBRkzYeYoEauuHhGiaXcv9DmkZTFZzAFFKvehv/hUMEJPFGet718iXzfm7sLGDALQJhDEg0ExvI+TRic/Dt7nrwqdG4qKJ5CTPtF6LT76htuQUvmVfCUmQKZTicSOHgLcRuo7o23zO69xqDaj8wAgW0Y"
+    }
+  ],
+  "acl": [
+    {
+      "fabric": 1,
+      "privilege": 5,
+      "authMode": 2,
+      "subjects": [
+        112233
+      ]
+    },
+    {
+      "fabric": 1,
+      "privilege": 3,
+      "authMode": 2,
+      "subjects": [
+        7833753,
+        18446744060824715265
+      ],
+      "targets": [
+        {
+          "cluster": 6
+        },
+        {
+          "endpoint": 2
+        }
+      ]
+    },
+    {
+      "fabric": 1,
+      "privilege": 3,
+      "authMode": 3,
+      "subjects": [
+        258
+      ]
+    },
+    {
+      "fabric": 2,
+      "privilege": 5,
+      "authMode": 2,
+      "subjects": [
+        4478310
+      ]
+    }
+  ],
+  "keySets": [
+    {
+      "fabric": 1,
+      "id": 0,
+      "policy": 0,
+      "starts": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "fabric": 1,
+      "id": 42,
+      "policy": 0,
+      "starts": [
+        1000,
+        2000,
+        3000
+      ]
+    },
+    {
+      "fabric": 2,
+      "id": 0,
+      "policy": 0,
+      "starts": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "fabric": 2,
+      "id": 7,
+      "policy": 0,
+      "starts": [
+        500,
+        0,
+        0
+      ]
+    }
+  ],
+  "keyMap": [
+    {
+      "fabric": 1,
+      "group": 257,
+      "keySet": 42
+    },
+    {
+      "fabric": 1,
+      "group": 258,
+      "keySet": 42
+    }
+  ],
+  "groups": [
+    {
+      "fabric": 1,
+      "group": 258,
+      "name": "Ground floor",
+      "endpoints": [
+        2,
+        4
+      ]
+    }
+  ],
+  "bridged": {
+    "lamp:1": {
+      "endpoint": 2,
+      "uniqueId": "",
+      "label": "Kitchen lamp"
+    },
+    "lamp:3": {
+      "endpoint": 4,
+      "uniqueId": ""
+    },
+    "lamp:4": {
+      "endpoint": 6,
+      "uniqueId": ""
+    },
+    "switch:1": {
+      "endpoint": 5,
+      "uniqueId": ""
+    }
+  },
+  "freedEndpoint": 3,
+  "freedKey": "lamp:2",
+  "uniqueId": "00112233445566778899aabbccddeeff",
+  "nodeLabel": "Fixture bridge",
+  "location": "DE",
+  "counters": {
+    "event_number_ceiling": 5000,
+    "next_fabric_index": 3
+  },
+  "diagnostics": {
+    "rebootCount": 17,
+    "operationalHours": 1234
+  },
+  "settings": {
+    "basic_information.location": "DE",
+    "basic_information.node_label": "Fixture bridge",
+    "basic_information.unique_id": "00112233445566778899aabbccddeeff",
+    "bridged_node_label.lamp:1": "Kitchen lamp",
+    "matter.fabric.1.vid.statement": "21303132333435363738393a3b3c3d3e3f",
+    "matter.fabric.1.vid.vvsc": "505152535455565758595a5b5c5d5e5f"
+  },
+  "subscriptions": [
+    {
+      "id": 4242,
+      "fabric": 1,
+      "peer": 112233
+    }
+  ],
+  "vid": {
+    "fabric": 1,
+    "statement": "ITAxMjM0NTY3ODk6Ozw9Pj8=",
+    "vvsc": "UFFSU1RVVldYWVpbXF1eXw=="
+  }
+}

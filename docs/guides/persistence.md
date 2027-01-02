@@ -32,7 +32,7 @@ module's consumers call:
 | `store.EndpointRecords` | the deletion of everything `ThermostatPresets`, `DoorLocks` and a `ThermostatSuggestionStore` keep under an endpoint's key, in one write | `Aggregator.Forget` |
 | `store.DoorLocks` | a lock endpoint's users, credentials and schedules | the DoorLock server |
 | `store.ICD` | the ICD Management server's registered Check-In clients with their keys, and the ICDCounter | ICD Management (`node.Config.ICD`) |
-| `store.Eraser` | `Erase`: every row of every area, the next fabric index back at 1; the SQLite store then rewrites the file and empties its `-wal`, so the erased bytes remain in none of the store's files (flash wear-levelling, file-system snapshots and backups are beyond the module's reach) | the factory reset (`node.Node.FactoryReset`, `controller.Controller.Erase`) |
+| `store.Eraser` | `Erase`: every row of every area, the next fabric index back at 1, and the settings given stored in the same write; the SQLite store then rewrites the file and empties its `-wal`, so the erased bytes remain in none of the store's files (flash wear-levelling, file-system snapshots and backups are beyond the module's reach) | the factory reset (`node.Node.FactoryReset`, `controller.Controller.Erase`) |
 
 A consumer names the areas it uses, never the whole port; the node, which
 wires every consumer, holds a `store.Port`.
@@ -76,11 +76,10 @@ cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
   no method after their `Stop` or `Close` returned.
 - **The fabric cascade.** `RemoveFabric` removes everything the fabric
   owns: its identity, key sets, key map, group table, Groupcast groups,
-  ACL, resumption records, default OTA providers and ICD registrations. Server
-  subscriptions, presets, lock records, owed fabric events, settings and
-  counters stay; the
-  bridge deletes a removed fabric's subscriptions itself. A row naming a
-  fabric the store does not hold is refused. What a cluster server keeps
+  ACL, resumption records, default OTA providers, ICD registrations and
+  server subscriptions. Presets, lock records, owed fabric events, settings and
+  counters stay. A row naming a fabric the store does not hold is refused, a
+  server subscription excepted. What a cluster server keeps
   for a fabric under its own settings key — the AccessControl Extension
   entry, Binding lists, scene tables, the TLS tables, the trusted time
   source, and a lock user's or credential's creator and last-modified
@@ -94,7 +93,8 @@ cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
   is `FabricCommitted`, `FabricPendingAdd` (an AddNOC that
   CommissioningComplete has not committed; `AddFabric` takes it) or
   `FabricPendingUpdate`. `UpdateFabricCredentials` writes an UpdateNOC's
-  NOC, ICAC, private key and node id in one write — the vendor id and VID
+  NOC, ICAC, private key and node id in one write, which takes the fabric's
+  resumption records with it — the vendor id and VID
   data stay as the row holds them when it lands — and, on a committed row,
   first keeps those values and the vendor id and VID data as the prior and
   marks the row; a second update before the commit keeps the first prior.
@@ -167,7 +167,7 @@ opaque values.
 ## Opening the database
 
 ```go
-db, err := sql.Open("sqlite", "file:node.db?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_txlock=immediate")
+db, err := sql.Open("sqlite", "file:node.db?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=synchronous(EXTRA)&_txlock=immediate")
 ```
 
 - `foreign_keys(1)` is required: the schema refuses a row that names a
@@ -176,13 +176,19 @@ db, err := sql.Open("sqlite", "file:node.db?_pragma=foreign_keys(1)&_pragma=busy
   (`store.ErrForeignKeysOff`), and with them `node.New`. Removing a fabric does not rest on it: the store
   deletes every row the fabric owns itself.
 - `busy_timeout` makes a contended write wait instead of failing.
+- `synchronous(EXTRA)` keeps the last confirmed write through a power cut.
+  With a rollback journal (SQLite's default journal mode) a commit is the
+  deletion of the journal, and only EXTRA syncs the directory after it: with
+  SQLite's default, FULL, the journal can be back after the cut, and the next
+  open undoes the transaction, a pairing for one. In WAL mode EXTRA and FULL
+  are the same; NORMAL loses confirmed writes in both modes.
 - `_txlock=immediate` begins every transaction that is not read-only
   with BEGIN IMMEDIATE. The store's transactions read before they write;
   begun with a plain BEGIN, such a transaction starts as a read
   transaction, and SQLite refuses its upgrade beside another writer with
   `SQLITE_BUSY` at once, without waiting out `busy_timeout`. A
   `sql.TxOptions{ReadOnly: true}` transaction keeps a plain BEGIN.
-- All three go in the DSN. A pragma set with a statement applies to
+- All four go in the DSN. A pragma set with a statement applies to
   one pooled connection only.
 
 `node.StorePath` has the node open a file with exactly this DSN
@@ -192,7 +198,10 @@ controller's database the same way, in WAL mode.
 
 `node.New` applies the device schemas (`store.Apply` and
 `sqlitestore.Apply`) to the database on every boot. Both scripts are
-idempotent.
+idempotent, and a database that has the whole schema is only read.
+`store.Apply` and `store.Upgrade`, and the same two of `sqlstore` for a
+controller's registry, take the logger on which an upgrade says what it
+deleted or moved; nil is `slog.Default()`.
 
 *Source: `node/store_path.go`, `store/sqlite.go` (`OpenSQLite`), `controller/open.go` (`OpenDB`), `store/doc.go` (package doc), `node/node.go` (`openStores`).*
 
@@ -257,26 +266,31 @@ with its value, in the same transaction, when the value is deleted.
 | `basic_information.location_commissioned` | the facade | present from a completed commissioning until the Location was returned after the last fabric; a start without a fabric that finds it returns the Location |
 | `basic_information.configuration_version` | the facade | the root's ConfigurationVersion |
 | `basic_information.matter_version` | the facade | the Matter version the node last ran at, as its patch (`1.6.1`), for one use: a start at another version raises the root's ConfigurationVersion, stored in the same write. Which version the node runs at is the host's `Config.Surface`, never this |
-| `basic_information.unique_id` | the facade | UniqueID, derived on the first boot and pinned |
+| `basic_information.unique_id` | the facade | UniqueID, derived on the first boot and pinned; a store that refuses it then is asked again while the node runs |
 | `commissioning.rotating_device_id.unique_id` | the facade | with `Commissioning.RotatingDeviceID`: the Rotating Device Identifier's unique id, 16 random bytes in hex, drawn at the first advertised window, sealed under `store.NewSealed`; its lifetime counter is the `matter_metadata` counter `rotating_device_id_lifetime_counter` |
 | `bridged_node_label.<key>` | the facade | a bridged endpoint's NodeLabel |
 | `bridged_configuration_version.<key>` | the facade | a bridged endpoint's ConfigurationVersion |
 | `scenes.<key>` | the facade | a bridged endpoint's scene table |
 | `binding.<key>`, `binding.@<endpoint>` | the facade | an endpoint's Binding list; `@` and the number for an endpoint without a stable key |
+| `node.factory_reset_pending` | the facade | the mark of a factory reset that began and has not erased the store yet; the next `New` finishes it ([Factory reset](operations.md#factory-reset)) |
 | `aggregator.forget_pending` | the facade | the `Aggregator.Forget` batches whose erase is still owed, a JSON list with one element per forget: its key list, or `{"keys": […], "keep": […]}` when the forget leaves the endpoint records of a served endpoint it held back, which a forget the next `New` finishes spares too (a release before this one cannot read the second form); the next `New` finishes them, and a key added again leaves the record |
 | `user_label.root`, `user_label.aggregator` | the facade | the UserLabel lists of the root and the Aggregator |
 | `bridged_user_label.<key>` | the facade | a bridged endpoint's UserLabel list, when its device declares the cluster; a controller's write is stored before it answers, and a refused store write answers FAILURE; a write the server refuses puts the stored list back, and when the store refuses that too, the list the server holds is written when the node stops. `Aggregator.Forget` erases it |
-| `nonvolatile.<key>.<cluster>.<attribute>`, `nonvolatile.@<endpoint>.<cluster>.<attribute>` | the facade | the value a nonvolatile attribute the module holds was last changed to, the cluster and attribute id in hex: every attribute whose generated definition carries the N quality, writable or not, not fabric-scoped and neither kept under a key of its own above nor stated at every start by the configuration or the topology (FixedLabel, PowerSource's Order, PowerTopology, …: `keptElsewhere` in `node/nonvolatile.go`), of a server the module holds — the root's own, not one the host mounts there (`Config.RootServers`) (ActiveLocale, HourFormat, ActiveCalendarType, TemperatureUnit, NetworkCommissioning's InterfaceEnabled, …) and, on a bridged endpoint, one its `device.Device` built itself where no declared host port takes the attribute (`Device.HoldsAttribute`: OnOff, CurrentLevel and the colour, their StartUp attributes, WindowCovering's Mode and positions, the Thermostat's limits, the camera's allocated streams, stream priorities and push transports, the Chime's selection, …). The value is the TLV of the value, hex. Every change is stored, whatever made it. A controller's write is stored before the server takes it: a refused store write answers FAILURE and the value is not in effect, a write the server refuses puts the stored value back, and the value the server holds after it applied the write (WindowCovering's Mode without CalibrationMode under MaintenanceMode, a companion setpoint the write moved) replaces it, so a restart serves what was served. Any other change — a command (SetpointRaiseLower), the host's `Set`, a companion the server moves — is stored after the server committed it, from the server's change notification; a store that refuses it is logged and the value is written again at the next change of the attribute and when the node stops. A crash between such a commit and its store write leaves the value stored before the change, which the restart serves. Only writes of the same attribute wait for one another (a host's `OnWrite` veto included). It is restored before the endpoint is served and overrides the declaration's `Initial`, once per server: a `Device` the host removes and adds again keeps what it holds and its stored values; one the host forgets (`Aggregator.Forget`) is let go, its later changes are not stored, and every value stored under its key and its parts' keys is erased, so a device added under the key afterwards starts from its declaration's `Initial`. A controller's write that reaches a server no longer in its key's place — a `Device` the host replaced or forgot, answering on the topology the write was resolved on — is not stored. A server restores through its `specserver.Restorer` where it has one: the camera's allocated streams come back with their reference counts at 0, and a light's StartUp rule is applied to the restored values where its construction applies it. Under the Aggregator a restored StartUp attribute is read back, not applied. A value a host port holds (a state source's) is the port's: its restore is refused and logged at Debug |
-| `gendiag.reboot_count` | the facade | RebootCount: 0 on a database's first boot, then one more per boot |
+| `nonvolatile.<key>.<cluster>.<attribute>`, `nonvolatile.@<endpoint>.<cluster>.<attribute>` | the facade | the value a nonvolatile attribute the module holds was last changed to, the cluster and attribute id in hex: every attribute whose generated definition carries the N quality, writable or not, not fabric-scoped and neither kept under a key of its own above nor stated at every start by the configuration or the topology (FixedLabel, PowerSource's Order, PowerTopology, …: `keptElsewhere` in `node/nonvolatile.go`), of a server the module holds — the root's own, not one the host mounts there (`Config.RootServers`) (ActiveLocale, HourFormat, ActiveCalendarType, TemperatureUnit, NetworkCommissioning's InterfaceEnabled, …) and, on a bridged endpoint, one its `device.Device` built itself where no declared host port takes the attribute (`Device.HoldsAttribute`: OnOff, CurrentLevel and the colour, their StartUp attributes, WindowCovering's Mode and positions, the Thermostat's limits, the camera's allocated streams, stream priorities and push transports, the Chime's selection, …). The value is the TLV of the value, hex. Every change is stored, whatever made it. A controller's write is stored before the server takes it: a refused store write answers FAILURE and the value is not in effect, a write the server refuses puts the stored value back, and the value the server holds after it applied the write (WindowCovering's Mode without CalibrationMode under MaintenanceMode, a companion setpoint the write moved) replaces it, so a restart serves what was served. Any other change — a command (SetpointRaiseLower), the host's `Set`, a companion the server moves — is stored after the server committed it, from the server's change notification; a store that refuses it is logged and the value is written again at the next change of the attribute, while the node runs, and when it stops. A crash between such a commit and its store write leaves the value stored before the change, which the restart serves. Only writes of the same attribute wait for one another (a host's `OnWrite` veto included). It is restored before the endpoint is served and overrides the declaration's `Initial`, once per server: a `Device` the host removes and adds again keeps what it holds and its stored values; one the host forgets (`Aggregator.Forget`) is let go, its later changes are not stored, and every value stored under its key and its parts' keys is erased, so a device added under the key afterwards starts from its declaration's `Initial`. A controller's write that reaches a server no longer in its key's place — a `Device` the host replaced or forgot, answering on the topology the write was resolved on — is not stored. A server restores through its `specserver.Restorer` where it has one: the camera's allocated streams come back with their reference counts at 0, and a light's StartUp rule is applied to the restored values where its construction applies it. Under the Aggregator a restored StartUp attribute is read back, not applied. A value a host port holds (a state source's) is the port's: its restore is refused and logged at Debug |
+| `nonvolatile.<key>.<cluster>.timed` | the facade | how long a command gave the state the device is in: the time of the running relock of a lock (UnlockWithTimeout, or AutoRelockTime at the unlock) and the OnTime of a running OnWithTimedOff, as a Go duration (`30s`); empty when none runs. The whole time, not what is left of it. Any server of a bridged endpoint with a stable key that keeps a `contract.KeptTimed`, a host's own too ([Timed states](#timed-states)) |
+| `nonvolatile.<key>.<cluster>.lockout` | the facade | the whole duration of a lock's running lockout after wrong codes, as a Go duration; written when the lockout begins and emptied when it ends, empty when none runs. Any server of a bridged endpoint with a stable key that keeps a `contract.KeptLockout` ([Lockout of a lock](#lockout-of-a-lock)) |
+| `nonvolatile.<key>.<cluster>.session` | the facade | what commands agreed on with the device, as JSON the server reads back: for EnergyEvse the instant and the currents of each direction and the charging targets, for DeviceEnergyManagement that a pause or an adjustment runs, and the user's opt-out; empty when there is nothing. Any server of a bridged endpoint with a stable key that keeps a `contract.KeptSession` ([Sessions of the energy servers](#sessions-of-the-energy-servers)) |
+| `gendiag.reboot_count` | the facade | RebootCount: 0 on a database's first boot, then one more per boot; a count the store refuses is saved later in the run |
 | `gendiag.operational_ms` | the facade | accumulated operational time (`gendiag.operational_hours` is read once as its legacy form) |
 | `ota_requestor.state` | `store` | the OTA requestor's state |
+| `store.restored` | `store.Restore` | a number drawn at each restore, by which a counter in a sealed record goes on past the one the snapshot holds: the serial numbers of a controller's CA (`controller/ca`) |
 | `door_lock.credential_key` | `cluster/lock` | the key the DoorLock server encrypts credential data with; sealed under `store.NewSealed` |
 | `icd_management.key` (`store.SettingICDKey`) | `store` | the key a store without a sealer seals the ICD registrations' keys with; created with the first registration. A store from `store.NewSealed` creates none (its sealer seals the ICD keys) and seals one an earlier store left |
 | `door_lock.saved:<key>` | `store` | a lock endpoint's records were saved at least once; `Aggregator.Forget` erases it with them |
 | `access_control.extension.<fabric>` | `cluster/core` | AccessControl's Extension list per fabric |
 | `matter.fabric.<fabric>.vid.statement`, `matter.fabric.<fabric>.vid.vvsc` | `cluster/core` (releases before v8) | the VID verification statement and VVSC per fabric, hex, as releases before v8 kept them; the data now lives in `matter_fabrics` (`UpdateFabricVendorVerification`), `store.Upgrade` moves every such key into its fabric's columns and deletes it, and nothing writes the keys any more |
 | `operational_credentials.pending_noc`, `operational_credentials.pending_noc_update` | `cluster/core` (releases before v8) | what an AddNOC (the first key) or an UpdateNOC (the second) of a release before v8 wrote that CommissioningComplete had not committed, as JSON. Since v8 the fabric row carries that state itself (`matter_fabrics.pending`): an AddNOC inserts its row pending, an UpdateNOC marks it pending with the values it replaced, CommissioningComplete commits it with one write, and a fail-safe's end, a fresh arm and every start roll back each row still pending. A start that finds one of the two keys — a database such a release left in the middle of a commissioning — rolls back exactly what that release's start rolled back (an AddNOC's fabric by its index, or, when the index was never written, the fabric with that id and root key only if it has no identity yet; an UpdateNOC's replaced credentials when the fabric still carries the marker's id and root key) and clears the key; nothing else reads or writes them |
-| `basic_information.surface_digest` | the facade | the root's effective surface digest, against which a surface change raises ConfigurationVersion; a change's digests are stored in one write with the ConfigurationVersions it raised, so a refused write stores neither and the next start announces the change again |
+| `basic_information.surface_digest` | the facade | the root's effective surface digest, against which a surface change raises ConfigurationVersion; a change's digests are stored in one write with the ConfigurationVersions it raised, so a refused write stores neither and the next start announces the change again. A store with a fabric and without this key is of a release before v0.15.0: the versions are raised once, as it cannot be told whether the surface is the same |
 | `bridged_surface_digest.<key>`, `bridged_surface_digest.@<endpoint>` | the facade | a bridged endpoint's (or an unkeyed endpoint's) effective surface digest |
 | `endpoint_number_reserved.<key>` | the facade | a removed endpoint's reservation: the stable keys of its tree, whose numbers stay held until `Forget` |
 | `timesync.trusted_time_source`, `timesync.default_ntp`, `timesync.time_zone`, `timesync.dst_offset` | `cluster/core` | TimeSynchronization's TrustedTimeSource, DefaultNTP, TimeZone and DSTOffset — the four values connectedhomeip persists (`TimeSyncDataProvider`), under the module's own keys; the offset of the node's UTC over its clock is not stored |
@@ -329,6 +343,18 @@ along — are applied whatever the store answers, logged when it refuses,
 and stored with the next change. The rule is stated once, in the package
 documentation of `store`.
 
+A node starts on a store that refuses every write (a full or read-only
+disk): it serves what is stored. Each thing it could not write is a warning
+(`node.store.write_refused`), and the node writes it once the store takes
+writes again, without a restart: after one second, then at growing intervals
+of at most five minutes, and once more at `Stop`. Until then a change a
+controller makes answers FAILURE, as above. Three starts still need a write
+and fail without it: one on a database whose schema is not current, one
+that has to undo a commissioning that a restart cut short, and one that has
+to finish a factory reset.
+SQLite itself cannot open a database in WAL mode in a directory it may not
+write to, unless its `-shm` file is there.
+
 A host may use the settings table for its own state, as the reference
 daemon does with `blind.position`. Pick a prefix that none of the keys
 above use. A host's secret is a `store.SecretSetting`, sealed as the
@@ -364,8 +390,8 @@ build while the key is not in a table of this page.
 | Survives | Does not survive |
 | --- | --- |
 | fabrics, NOCs, keys, ACL | live PASE and CASE sessions (controllers reconnect, with resumption) |
-| group keys, group table, Groupcast properties | the event log's events (their numbers continue past the stored ceiling) |
-| endpoint numbers, labels, ConfigurationVersions, scene tables, bindings, the nonvolatile attributes the module holds (`nonvolatile.` keys) | an open commissioning window (an uncommissioned node opens its own again at `Start`) |
+| group keys, group table, Groupcast properties | the event log's events (their numbers continue past the stored ceiling; numbers handed out while the store refused to raise it are given again after a crash in that time) |
+| endpoint numbers, labels, ConfigurationVersions, scene tables, bindings, the nonvolatile attributes the module holds (`nonvolatile.` keys), the duration of a running relock or timed on, a lock's running lockout, what a charger was allowed, a running pause or adjustment of an appliance | an open commissioning window (an uncommissioned node opens its own again at `Start`) |
 | CASE resumption records | the diagnostic event ring behind DiagnosticLogs |
 | the subscriptions the node held when it stopped, on CASE sessions, re-established under their old ids (not on an ICD node, whose controllers re-subscribe on a Check-In) | |
 | UniqueID, RebootCount, operational time, OTA default providers | |
@@ -375,6 +401,186 @@ A restart does not re-identify the node: UniqueID is pinned, and fabrics
 and endpoint numbers are the same.
 
 *Source: `node/node.go` (`New`), `node/node.go` (`Node.Start`), `store/schema.sql` (`matter_server_subscriptions`), `node/security.go` (`wireSecurity`), `bridge/bridge.go` (`AttachSubscriptionStore`), `node/config.go` (`BasicInformation.UniqueID`).*
+
+### Timed states
+
+A lock opened with UnlockWithTimeout, or in any way under AutoRelockTime, and a device
+switched on with OnWithTimedOff end that state by themselves, on a timer of
+their cluster server. What happens when the server ends first:
+
+- **The process starts again** (also an update that stops the node and starts
+  it). The store has the duration. When the host reports that the lock is
+  still unlocked, or the device still on, the **whole** duration runs anew
+  from there, and then the lock locks or the device goes off. How long the
+  node was away is not known without trusting a clock, so nothing is moved
+  at the start itself. The state is the one the host reports: a lock whose
+  state is not known yet waits for the report. If the first report says
+  locked, or off, nothing is left to end, and the duration is dropped. A lock
+  first reported unlocked with no duration stored has AutoRelockTime, if set.
+- **The endpoint is replaced in the running process**, by
+  `Aggregator.Replace` or a reassembly that builds its servers anew under
+  the same stable key, whatever the number. The time goes on where it was. One that ran out
+  in between ends at once. The replacement waits for a command the device
+  still carries out, until its context ends; one that takes longer, or that
+  replaces the device itself from inside the host's call, hands its time to
+  the new server when it returns. A stop of the node waits in the same way,
+  within its own context, and stores the duration before it returns.
+
+StartUpOnOff goes first. Where the server applies it, on an endpoint that is
+not bridged, and it is not null, the device stays as StartUpOnOff leaves it
+and the duration is dropped. After a start OnTime shows the whole time and
+counts down, after a replacement what is left. OffWaitTime is 0 after both:
+a guard that kept a sensor from switching the device on again ends with the
+server.
+
+The duration is dropped when the state ends, whoever ends it, and a new
+command replaces it. Removing the endpoint and a factory reset drop it too.
+A store that refuses the write does not fail the command; the node writes
+the duration with the next one the store takes, and a process that ends
+before that starts with the duration stored last: without the new one, or
+with one whose state has ended. A lock or a switch-off the device refuses
+keeps its duration, and the next start tries once more; a switch-off refused
+after a start already does when the host next reports the device on.
+
+The duration says nothing of when it was stored. An endpoint the host does not
+add for several runs keeps the one of the run it was last in; when it comes
+back unlocked, or on, that time runs, also when somebody left it so on
+purpose. `Aggregator.Forget` drops it. `store.Restore` drops all of them, as
+the devices are no longer in the state of the snapshot's moment. An endpoint
+without a stable key keeps none over a restart: nothing says that the next
+one under its number is the same device. Nor does it hand its time on to a server
+in its place while the process runs, which could be another device's.
+
+A host tells the module the state it finds at a start: `lock.StateSource`
+with a change notifier (`contract.ChangeNotifier`) or `SetLockState` for a
+lock, `Set` for On/Off. A `StateSource` that reports no changes is asked at
+the start only.
+
+A host's own cluster server takes part by implementing
+`contract.KeptStateKeeper` with a state of the kind `contract.KeptTimed`; the store key and the hand-over between two
+servers come with it.
+
+*Source: `contract/kept_state.go` (`KeptStateKeeper`), `internal/timedstate/kept.go`, `cluster/lock/timed.go`, `cluster/onoff/timed.go`, `bridge/kept_state.go`, `node/kept_state.go`.*
+
+### Lockout of a lock
+
+After WrongCodeEntryLimit wrong codes a lock refuses lock and unlock commands
+for UserCodeTemporaryDisableTime. Neither a restart nor a new server ends that:
+
+- **The process starts again.** The store has the duration of a lockout that
+  was running, and the whole of it runs anew from the start of the lock's
+  server, with the count at zero. It lasts as long as it was given, also when
+  the two attributes have other values by then, and ends by itself. No clock
+  has to be right for it. A node that starts again and again within that time
+  keeps the lockout, until it once runs for the whole of it.
+- **The endpoint is replaced in the running process**, under the same stable
+  key, whatever the number. The new server goes on with the count, with what
+  is left of the lockout and with the limit on SetCredential attempts.
+- **The device is taken out of the topology and comes back.** It is as if it
+  had been there: the count is the one it had, and the lockout has gone on
+  by the clock. After a restart in between, a lockout that was running when
+  the device left runs whole again, also if it would have ended by then.
+
+The store is written when a lockout begins, before the command is answered,
+and when it ends, never for a single attempt. A store that refuses the write
+does not end the lockout; the node writes it with the next change, or when it
+stops. `Aggregator.Forget` and a factory reset drop it, and the count.
+A restored snapshot made during a lockout has it run once more. An endpoint
+without a stable key stores none; its number finds the count and the lockout
+again until the node stops. At another lock that got the number the lockout
+refuses commands for at most 255 seconds. What the host
+reports of the lock, a key or a keypad of its own among it, is not concerned.
+
+A host's own cluster server takes part by implementing
+`contract.KeptStateKeeper` with a state of the kind `contract.KeptLockout`.
+
+*Source: `contract/kept_state.go` (`KeptStateKeeper`), `cluster/lock/attempts.go`, `bridge/kept_state.go`, `node/kept_state.go`.*
+
+### Sessions of the energy servers
+
+What EnableCharging and EnableDischarging allowed is an instant, not a
+duration, and the server of a charger takes it up as it was given:
+
+- **The process starts again.** A direction whose instant is ahead, or that
+  has none, is enabled again with its currents; one whose instant has passed
+  is disabled. SupplyState follows from that. The host is told once the server
+  is served (`energy.EvseStateChanged`), of Disabled too, since its charger may
+  have gone on while the process was away: it sets the charger from
+  `SupplyState()`. Without a stored record, at the first start of a charger or
+  of a database from an earlier release, it is told nothing. SupplyState is
+  Disabled then, and a charge that runs is not stopped on a guess; a host that
+  wants it stopped does so itself. A node that has no time yet lets a charge go on
+  and checks the instant as soon as it has one. A discharge that has an
+  instant waits for the time: until then it does not run, so a vehicle is not
+  drained past the end its owner set.
+- **The endpoint is replaced in the running process.** The new server goes on
+  with both directions.
+- **The device is taken out of the topology**, forgotten, or the node reset.
+  The supply is disabled and the host is told.
+
+A fault and a running charge are not stored: the host reports the state of
+its hardware after a start.
+
+The targets of SetTargets are the user's plan and are stored with what was
+allowed. They stay over a restart and a replacement, and also when the device is
+taken out of the topology; ClearTargets, `Aggregator.Forget` and a factory reset
+remove them. The host is told (`energy.EvseChargingPreferencesChanged`) and reads
+them from `Targets()`. Stored targets the server would not accept in a command are
+left out with a log line.
+
+A store that refuses the write fails none of these commands: the server acts on
+the command, which answers success, and the node writes the record with the next
+one the store takes. What a process that ends before that leaves is in
+[Limits](limits.md#timed-states).
+
+`store.Restore` decides for each stable key. For a device the replaced database
+knows, one it has any nonvolatile value of, its record stays, and a missing one
+means that there is none: the device is where the commands since the snapshot left
+it. For a device it does not know, and when it cannot be read, the snapshot's
+record counts. So a restore into an installation made anew brings back the
+opt-out and the targets, and a supply until its instant.
+
+A pause or an adjustment DeviceEnergyManagement runs for an energy manager is
+a duration, but it does not run anew: it could last longer than the appliance
+allows, and the manager's subscription is gone.
+
+- **The process starts again.** The server calls the host's cancel method with
+  the cause Offline. The host answers success also when it knows of no such
+  session; one it refuses stays stored, and it is asked again when it next
+  sets ESAState and at the next start. The end of an adjustment is an event
+  with its duration and energy only if the node's time and
+  `DemInterruptedEnergy` give both.
+- **The endpoint is replaced in the running process.** The session goes on for
+  the time it has left, with its state and cause. What the new server does not
+  support ends with the cause Offline.
+- **The device is taken out of the topology**, forgotten, or the node reset.
+  The session ends with the cause Offline. One the host refuses to end stays
+  stored, and the host is asked again when the device returns and at the next
+  start; after `Aggregator.Forget` or a factory reset it is not.
+
+The user's opt-out (`OptOutState`) is kept over a restart, a replacement and a
+removal, unless the host states one of its own.
+
+*Source: `cluster/energy/evse_kept.go`, `cluster/energy/devicemanagement_kept.go`, `bridge/kept_state.go`, `node/kept_state.go`.*
+
+### Kept states without the facade
+
+A host that assembles a `bridge.Bridge` itself stores the states of
+`contract.KeptStateKeeper` itself. The bridge hands a state to the server that
+replaces another one, and holds what is left of a device that was taken out of
+the topology until its stable key is served again, across a `Stop` as well:
+
+- Before the host calls `Restore` of a new server's state it asks
+  `Bridge.HoldsKeptState` for the key, cluster and kind. If that is true the
+  bridge gives the server its state, and the stored one is older.
+- When a device is gone for good, `Bridge.DropKeptStates` ends what the bridge
+  holds of it. As long as the host does not call it, the closed servers stay in
+  memory ([Limits](limits.md#timed-states)).
+- After a factory reset `Bridge.DropAllKeptStates` does so for all of them.
+
+A `node.Node` does all three, the second in `Aggregator.Forget`.
+
+*Source: `contract/kept_state.go` (`KeptStateKeeper`), `bridge/kept_state.go` (`HoldsKeptState`, `DropKeptStates`, `DropAllKeptStates`).*
 
 ## The controller database
 
@@ -398,8 +604,8 @@ and `sqlstore.Apply`:
 | `matter_client_entries` | each node's own entries, apart from its attribute values so no reported attribute can reach one: `settings` (disabled, auto-subscribe, default subscription), `record` (the commissioning record) |
 | `matter_client_entries`, `icd.keys` and `icd` | each node's ICD Check-In registration: the key and the pending key in `icd.keys` (a secret), counter state, monitored subject and client type in `icd` |
 | `matter_client_entries`, `onboarding.code` and `onboarding` | a node's onboarding code, when kept (`Config.KeepOnboardingCodes`) or attached: the code in `onboarding.code` — a secret, like the keys above — its source, the time and the checks it passed in `onboarding` |
-| `matter_metadata`, `store.seal_scrub_owed` | set while the file owes a scrub: of a sealing, of a secret adopted with `store.AdoptSecretSetting`, or of a root key `controller.Config.CAKey` took out of the database (`store.Store.ScrubOwed`) |
-| `matter_client_metadata` | the registry's marks: `sqlstore.seal_scrub_owed` while a sealing's scrub of the file has not finished (`sqlstore.NewSealed`, `Store.ScrubOwed`), and the seal canary `sqlstore.seal_canary`, its sealed value in `data` (v3) |
+| `matter_metadata`, `store.seal_scrub_owed` | set while the file owes a scrub: of an erase, of a sealing, of a secret adopted with `store.AdoptSecretSetting`, or of a root key `controller.Config.CAKey` took out of the database (`store.Store.ScrubOwed`) |
+| `matter_client_metadata` | the registry's marks: `sqlstore.seal_scrub_owed` while a sealing's scrub of the file has not finished (`sqlstore.NewSealed`, `Store.ScrubOwed`), the seal canary `sqlstore.seal_canary`, its sealed value in `data` (v3), and the registry's schema version `sqlstore.schema_version` |
 
 The two `controller.ca` keys are `ca.SettingStore`'s default; another
 `Key` moves both. The controller keeps one CASE resumption record per node
@@ -410,23 +616,56 @@ ICD keys are sealed ([security](../security.md#sealing-at-rest)).
 
 *Source: `controller/ca/persist.go` (`SettingStore`, `DefaultSettingKey`), `controller/client/sqlstore/sqlstore.go` (`Store`, `New`), `controller/client/sqlstore/schema.sql` (`matter_client_values`, `matter_client_versions`, `matter_client_entries`, `matter_client_metadata`), `controller/client/entries.go` (the entries), `examples/reference-controller/cli/stack.go` (`dclTrustKey`, `selfKey`, `groupKeyPref`), `examples/reference-controller/README.md` (The database), `node/client.go` (`NewStoreResumption`).*
 
+## A missing database
+
+`node.New` and `controller.New` set up whatever database they are given. One
+that is missing or empty therefore starts a new installation: no fabric, new
+endpoint numbers, and on a controller a new certificate authority, which no
+device paired before belongs to. Both log that at Warn
+(`matter.node.store.new`, `matter.controller.fabric.new`), and the start
+report carries it (`store.new`). A first start logs it too; on an
+installation that ran before, stop, and put the database back before
+anything is paired.
+
+A host that knows it ran before asks for the database it had:
+
+```go
+cfg.Store = node.StorePath{Path: path, MustExist: ranBefore} // node.Config
+cfg.DB, cfg.DBMustExist = db, ranBefore                      // controller.Config
+```
+
+`New` then fails with `store.ErrNoStore` (diagnosis
+[`store-missing`](troubleshooting.md#store-missing)) and sets nothing up. A
+store that was reset or erased counts as one that exists. Keep the sign
+that it ran outside the database, or the two are lost together. A host whose
+own migration tool creates the tables asks `store.Inspect` before the tool
+runs, as afterwards the tables are there either way.
+
 ## Schema changes
 
 Each schema ships three ways:
 
-- **`Apply`** runs the whole DDL. It is idempotent and safe on every boot.
+- **`Apply`** runs the whole DDL. It is idempotent and safe on every boot,
+  and it writes only what the database lacks: a current one opens on a full
+  or read-only disk too.
   `store.Apply` then runs `store.Upgrade`, which rebuilds what an
   idempotent `CREATE` cannot change (the v3 rebuild of
   `matter_group_key_map`, v8's added columns) and moves data an earlier
   release kept elsewhere (the VID settings into `matter_fabrics`). A host
-  that runs `Migrations()` with its own tool calls `store.Upgrade` once
-  after it, for the moves. `sqlstore.Apply` likewise runs
+  that runs `Migrations()` with its own tool calls `store.Upgrade` after it,
+  for the moves: after all the steps, never before one, as a step that adds
+  a column `Upgrade` already added fails with "duplicate column name". On a
+  database that lacks tables of the schema `Upgrade` is
+  `store.ErrSchemaIncomplete`, names them and writes nothing. `sqlstore.Apply` likewise runs
   `sqlstore.Upgrade`, which adds v2's seal mark to `matter_client_values`
   and v3's `data` column, the seal canary's, to `matter_client_metadata`,
   and runs v4, which moves the nodes' own entries out of
   `matter_client_values` into `matter_client_entries` (the values a v3
   release sealed move with the next `sqlstore.NewSealed`, which opens them
-  under the key it checks on the canary).
+  under the key it checks on the canary). The registry has a schema
+  version of its own (`sqlstore.SchemaVersion`), stamped and refused as the
+  store's is; `controller.New` asks for both before it writes either
+  (`sqlstore.CheckSchema`), so a database it refuses stays as it was.
 - **`Migrations()`** returns the same schema as versioned steps (`v1`,
   `v2`, …), each with `Up` and `Down`, for a host that runs its own
   migration tool. A released step never changes. Pin
@@ -447,7 +686,7 @@ Each schema ships three ways:
 | --- | --- | --- | --- |
 | `store` | yes | yes | yes |
 | `controller/client/sqlstore` | yes | yes (its own list) | yes |
-| `endpoint/sqlitestore` | yes | no | no |
+| `endpoint/sqlitestore` | yes | yes (its own list) | yes |
 
 The schemas are independent and can be applied in either order.
 
@@ -457,8 +696,9 @@ The schemas are independent and can be applied in either order.
 
 The module writes a consistent copy of a running store
 (`node.Node.SnapshotStore`, `controller.Controller.SnapshotStore`,
-`store.Snapshot`, [below](#hot-backup-of-a-running-node)); it ships no
-backup tool around it. What a backup has to respect:
+`store.Snapshot`, [below](#hot-backup-of-a-running-node)) and puts one back
+(`store.Restore`, [below](#restoring-a-snapshot)); it ships no backup tool
+around the two. What a backup has to respect:
 
 - **The file holds private keys.** The node's operational keys — unless
   a host's operational keystore (`node.Config.OperationalKeystore`) keeps
@@ -474,19 +714,25 @@ backup tool around it. What a backup has to respect:
 - **Run one copy at a time.** A restored database is the same node: the
   same fabrics, the same operational identity. Two running copies answer
   as one node under one identity.
-- **Rotate the group key sets after a restore.** The store holds the counter
-  the node or controller numbers its group messages with, and a restored
-  store continues from the copy's mark. Once more messages were sent after the
-  copy than the 1000 counters a mark reserves ahead, counters come again
-  under the same group keys: a receiver that remembers them drops the new messages as duplicates, and two
-  messages encrypted under one key with one counter lose their
-  confidentiality towards each other. A new epoch key ends both. For a
-  controller that sends to groups, write new key sets to its groups' nodes
-  before it sends to a group again; for a node that sends group messages,
-  have the administrator that wrote its key sets write new ones. The restored
-  store cannot tell how far the counter had gone, so the module does not do
-  this by itself. Unicast sessions are not concerned: each starts with keys
-  of its own.
+- **Restore with `store.Restore`.** It raises the numbers that must not go
+  back. A copy put in place by hand goes on with the numbers of its moment,
+  which the store has used since; [below](#what-a-restored-copy-means) is what
+  that does.
+
+**What belongs to a backup.** The database is not everything a restore on a new
+machine needs:
+
+| What | Where it is | Without it |
+| --- | --- | --- |
+| the database | a snapshot of it | every pairing is lost |
+| the sealing key | where the host's `Sealer` reads it | a sealed copy does not open (`store.ErrUnseal`). Keep a copy of the key, but not in the same place as the backup |
+| a controller's CA key (`controller.Config.CAKey`; the file of `controller/ca/keyfile`, or the HSM or KMS) | outside the database | the controller cannot issue a certificate for its fabric: every device has to be paired again |
+| a controller's operational key, when a signer holds it (`commissioner.FabricConfig.OperationalSigner`) | with the signer | the controller's identity does not load |
+| a node's operational keystore (`node.Config.OperationalKeystore`) | with the host | the fabrics do not load. Back it up at the same moment as the database: a keystore that took an UpdateNOC since holds another key than the copy's certificate names, and that fabric does not load |
+| the host's own configuration and device list | with the host | the bridged devices keep their numbers only under the same stable keys |
+
+What may be missing: the revocation lists (`CRLStore`) and OTA images, which are
+fetched again.
 
 *Source: `groups/counter.go` (`GroupDataCounterKey`, `dataCounter`), `store/doc.go` (package doc, Secrets at rest), `store/schema.sql` (`matter_node_identities`), `store/seal.go` (`NewSealed`), `examples/reference-controller/README.md` (The database).*
 
@@ -569,11 +815,13 @@ exists only while a backup runs:
 4. **Adopt the snapshot at start, only after a restore.** The one state in
    which a snapshot lies in the directory without a live store is a
    restored backup. At start, before `node.New`, a host that finds that
-   state renames the snapshot to the store's path, and the node starts on
-   it with the fabrics, keys and endpoint numbers of the moment of the
-   snapshot. A live store that is there wins, and a snapshot beside it is
-   a leftover (a post-backup hook that did not run): delete it, do not
-   adopt it. There is no restore call: the snapshot is a store.
+   state calls `store.Restore(ctx, snapshot, path)` and then deletes the
+   snapshot, and the node starts on the store with the fabrics, keys and
+   endpoint numbers of the moment of the snapshot. Do not rename the
+   snapshot instead: a `-wal` or `-journal` that is still there would
+   damage it ([below](#restoring-a-snapshot)). A live store that is there
+   wins, and a snapshot beside it is a leftover (a post-backup hook that
+   did not run): delete it, do not adopt it.
 
 Adoption is also why the post-backup deletion matters: whoever removes
 only the live store files — by hand, to reset the node — and leaves a
@@ -586,4 +834,95 @@ restore empties the directory first — is the supervisor's, and is to be
 verified with it by the host; this guide states nothing about it.
 
 *Source: `store/snapshot.go` (`Snapshot`, `ErrSnapshotTarget`), `node/snapshot.go` (`Node.SnapshotStore`, `ErrSnapshotUnsupported`), `controller/snapshot.go` (`Controller.SnapshotStore`), `store/snapshot_test.go`, `node/snapshot_test.go`.*
+
+### Restoring a snapshot
+
+`store.Restore(ctx, snapshot, path)` puts a copy of a snapshot in the place
+of a store's file, for a node and for a controller. Call it while the role is
+stopped and its handle closed, as the user the daemon runs as: the restored
+file belongs to the user that restores it, mode `0600`.
+
+Do not copy or rename the file into place by hand. A process that was killed
+leaves the database's log or journal behind (`node.db-wal`,
+`node.db-journal`), and a power cut does too. SQLite does not see that it
+belongs to another file: it plays it into the restored one at the next open,
+and the store is damaged or mixes two moments. Who has to do it by hand
+removes `<file>-wal`, `<file>-shm` and `<file>-journal` first and keeps a
+second copy of the backup.
+
+What `Restore` guarantees:
+
+- **The former companions go** before the restored file takes its place.
+- **Checked first.** It copies the snapshot and runs SQLite's integrity check
+  on the copy before it touches the former store. A file that is damaged,
+  empty, no database, or has a `-wal` or `-journal` of its own beside it is
+  `store.ErrSnapshotUnsound`; one a newer release wrote is
+  `store.ErrSchemaNewer`. One made while a [factory reset](operations.md#factory-reset)
+  was under way is `store.ErrSnapshotResetPending`: the next node on it would
+  finish the reset. The former store is then as it was. A file put in place by
+  hand is not checked, and such a copy is erased at the next start.
+- **Never into a running store.** It takes the store's instance lock: a
+  store that is open, in this process or another, is `store.ErrLocked`. A
+  symbolic link counts as the file it leads to; two hard links to one file, and
+  a process of v0.52.0 or earlier that opened the store through a symbolic link,
+  have a lock of their own and are not noticed.
+- **No timed state comes back.** The time a command of the snapshot's moment
+  gave a lock or a light is dropped ([Timed states](#timed-states)).
+- **No session goes back.** What commands allowed a charger or asked of an
+  appliance stays as the former store has it, when that one can still be read
+  and knows the device
+  ([Sessions of the energy servers](#sessions-of-the-energy-servers)).
+- **The snapshot stays.** It is copied, not moved; delete it afterwards when
+  it is no backup, as it holds the keys.
+- **All or nothing.** Until the checked copy is on the disk the former store
+  is untouched. From then on the restore is decided: the copy waits beside
+  the store as `<file>.restore-pending`, and whatever ends the process, the
+  next `store.OpenSQLite` of the file (`node.StorePath`,
+  `controller.OpenDB`) finishes the restore before it opens it. A host that
+  opens its file with a driver of its own calls `Restore` again after a crash.
+
+- **No number goes back.** The restored file is the snapshot but for the
+  numbers a peer remembers. They go on above those of the snapshot and of the
+  former store, when that one can still be read, by a step that is more than a
+  store uses between two backups: event numbers by 2^32, the counters of
+  Check-In and group messages by 2^20, the next endpoint number and the
+  ConfigurationVersions by 1000, and the serial numbers of a controller's
+  certificates by a number drawn at each restore. So no controller skips an event because it has
+  seen its number, no client takes a Check-In for a replay, and a device added
+  after the snapshot does not leave its endpoint number to another one. The
+  endpoint numbers end at 65534; past that, new devices get the lowest free
+  ones.
+
+#### What a restored copy means
+
+The store is the one of the moment of the copy, whatever happened since:
+
+- **What was removed is back.** An administrator (a controller's fabric) that
+  was removed after the copy has access again, with its access list and a valid
+  certificate. Remove it again. A controller holds the nodes it has
+  decommissioned since.
+- **What was added is gone.** A fabric paired after the copy does not know the
+  node any more; its ecosystem shows a device that does not answer, to be
+  removed there and paired again. A node a controller paired after the copy is still on
+  the controller's fabric and has to be reset before it can be paired again. A
+  bridged device added after the copy comes back under a new endpoint number,
+  and the controllers see a new device.
+- **One running copy**, as for every [backup](#backup).
+- **Counters under a key.** When the former store was gone at the restore, and the
+  same copy may have been restored before, a counter can come again. An ICD's
+  client then takes its Check-Ins for replays until it registers again. Under
+  group keys a receiver that remembers it drops the messages as duplicates, and two
+  messages under one key and one counter lose their confidentiality towards each
+  other. New epoch keys end both. A controller that sends to groups writes new
+  key sets to its groups' nodes before it sends again; for a node that sends
+  group messages, the administrator that wrote its key sets writes new ones.
+
+A copy **put in place by hand** has none of the raised numbers. One start of the
+former store since the copy is enough for a group counter to come again, so
+always write new group key sets; a client of an ICD node may refuse its
+Check-Ins until it registers again; controllers may skip events; and devices
+added since can exchange their endpoint numbers, which is mended only by
+removing and adding them in each ecosystem.
+
+*Source: `store/restore.go` (`Restore`, `ErrSnapshotUnsound`), `store/restore_counters.go` (`risingNumbers`; `TestRestoreRaisesWhatMustNotGoBack`), `fabrictest/restore_test.go` (`TestRestoredStoresServe`), `store/lock.go` (`acquireLock`), `store/restore_internal_test.go`.*
 

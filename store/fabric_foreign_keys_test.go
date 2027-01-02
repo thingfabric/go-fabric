@@ -85,14 +85,14 @@ func TestFabricRemovalWithoutForeignKeys(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = withFK.Close() })
-	if err := store.Apply(ctx, withFK); err != nil {
+	if err := store.Apply(ctx, withFK, nil); err != nil {
 		t.Fatal(err)
 	}
 	db := openWithoutForeignKeys(t, path)
-	if err := store.Apply(ctx, db); !errors.Is(err, store.ErrForeignKeysOff) {
+	if err := store.Apply(ctx, db, nil); !errors.Is(err, store.ErrForeignKeysOff) {
 		t.Errorf("Apply on a handle without foreign keys = %v, want ErrForeignKeysOff", err)
 	}
-	if err := store.Upgrade(ctx, db); !errors.Is(err, store.ErrForeignKeysOff) {
+	if err := store.Upgrade(ctx, db, nil); !errors.Is(err, store.ErrForeignKeysOff) {
 		t.Errorf("Upgrade on a handle without foreign keys = %v, want ErrForeignKeysOff", err)
 	}
 	s := store.New(db)

@@ -57,7 +57,8 @@ const (
 	recOperationalHost           uint32 = 23 // this module's (issue 478): peer.Descriptor.OperationalHost; matter.js has no such field
 	recAttestedProduct           uint32 = 24 // Record.AttestedVendorID/AttestedProductID
 	recLeaving                   uint32 = 25 // this module's: Record.leaving
-	recordFields                        = 26
+	recCommissioning             uint32 = 26 // this module's: Record.commissioning
+	recordFields                        = 27
 )
 
 // Record is a node's commissioning record: who the node is on our fabric,
@@ -152,6 +153,11 @@ type Record struct {
 	// our fabric, and when the device reports that it left: a removal
 	// began, its end is unknown ([Node.DecommissionUnfinished]).
 	leaving bool
+	// commissioning is stored before a commissioning tells the device that it
+	// is complete, and cleared with the device's answer: it may be on our
+	// fabric at PeerAddress, and nobody knows
+	// ([Node.CommissioningUnfinished]).
+	commissioning bool
 }
 
 // decommissioned clears what the record holds of the commissioning — not
@@ -163,7 +169,7 @@ func (r *Record) decommissioned() {
 	r.AttestedVendorID, r.AttestedProductID = nil, nil
 	r.ReportedSessionParameters = nil
 	r.TCPUnsupported = false
-	r.leaving = false
+	r.leaving, r.commissioning = false, false
 }
 
 // AdvertisedIntervals are the session intervals a node announces in DNS-SD
@@ -304,6 +310,7 @@ func (r Record) encode() (entryFields, error) {
 	add(r.ReportedSessionParameters != nil, recReportedSessionParameters, func(e *tlv.Encoder) { r.ReportedSessionParameters.Encode(e, anon) })
 	add(r.TCPUnsupported, recTCPUnsupported, func(e *tlv.Encoder) { e.PutBool(anon, true) })
 	add(r.leaving, recLeaving, func(e *tlv.Encoder) { e.PutBool(anon, true) })
+	add(r.commissioning, recCommissioning, func(e *tlv.Encoder) { e.PutBool(anon, true) })
 	str(recRotatingIdentifier, r.RotatingIdentifier)
 	add(r.PairingHint != nil, recPairingHint, func(e *tlv.Encoder) { e.PutUint(anon, uint64(*r.PairingHint)) })
 	str(recPairingInstructions, r.PairingInstructions)
@@ -443,7 +450,7 @@ func (r *Record) decodeField(id uint32, n spec.Node) error {
 		if err == nil {
 			r.AttestedVendorID, r.AttestedProductID = &vid, &pid
 		}
-	case recTCPUnsupported, recLeaving:
+	case recTCPUnsupported, recLeaving, recCommissioning:
 		err = r.decodeFlag(id, n)
 	case recPairingHint:
 		r.PairingHint, err = decodePtr(n, spec.DecodeUint[uint32](32))
@@ -467,9 +474,12 @@ func (r *Record) decodeField(id uint32, n spec.Node) error {
 // decodeFlag reads a field that is stored only while it is true.
 func (r *Record) decodeFlag(id uint32, n spec.Node) error {
 	v, err := spec.DecodeBool(n)
-	if id == recLeaving {
+	switch id {
+	case recLeaving:
 		r.leaving = v
-	} else {
+	case recCommissioning:
+		r.commissioning = v
+	default:
 		r.TCPUnsupported = v
 	}
 	return err
@@ -847,7 +857,7 @@ func (n *Node) saveRecordLocked() *storeWrite {
 	if err != nil {
 		return notStored(err)
 	}
-	return n.persist.writes.add(func(io context.Context) error {
+	return n.entries.save(recordEntry, func(io context.Context) error {
 		return n.store.SaveEntries(io, n.cfg.ID, map[store.SettingKey]entryFields{entryRecord: values})
 	})
 }

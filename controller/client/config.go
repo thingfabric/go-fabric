@@ -19,8 +19,14 @@ import (
 // commissioned, its image quota and its ICD client; the commissioning
 // choices are a commission's ([CommissionOptions]).
 type Config struct {
-	// FlushInterval batches store writes (storage/client/ClientCacheBuffer.ts:41-48);
-	// 0 writes through.
+	// FlushInterval batches the store writes of reported attribute values
+	// (storage/client/ClientCacheBuffer.ts:41-48): the clusters that changed are
+	// written once an interval, when the default subscription becomes active
+	// and when the node stops. 0 writes each reported change of a
+	// cluster at once, with [Store] on a database a commit of its own. A crash
+	// loses an interval's values, never their agreement with the stored
+	// DataVersion: the node reports them again. The record, the settings and the
+	// ICD registration are written at once in any case.
 	FlushInterval time.Duration
 	// EventHistory is the number of events the node keeps for
 	// [Node.EventHistory], the oldest dropped first: 0 keeps
@@ -127,6 +133,9 @@ var (
 	ErrLoadFailed = errors.New("client: the node could not be loaded from the store")
 	// ErrNotPersisted: a change of the node's record or settings took
 	// effect, but saving it failed; the error wraps the store's. The node
-	// works on with the change, and a restart loads what was saved before.
+	// works on with the change and saves it again by itself: with its next
+	// change, after a minute and then after twice as long each time, an hour
+	// at most, and when it stops. A restart before one of these succeeds
+	// loads what was saved before.
 	ErrNotPersisted = errors.New("client: node state was changed but not saved")
 )

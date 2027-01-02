@@ -6,6 +6,7 @@ package diagrecord
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"path/filepath"
@@ -25,7 +26,7 @@ func keeperStore(t *testing.T) *store.Store {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	if err := store.Apply(context.Background(), db); err != nil {
+	if err := store.Apply(context.Background(), db, nil); err != nil {
 		t.Fatal(err)
 	}
 	return store.New(db)
@@ -100,6 +101,42 @@ func TestReportKeeperSkipsAnUnreadableReport(t *testing.T) {
 	}
 	if s := k.Summaries(""); len(s) != 1 || s[0].ID != "r01" {
 		t.Fatalf("loaded %+v", s)
+	}
+	k.Add(ctx, keptReport(2))
+	if _, ok, err := st.GetSetting(ctx, store.Setting("role.diagreport.report.bad")); ok || err != nil {
+		t.Errorf("the unreadable report stays beside an index that does not name it: %v, %v", ok, err)
+	}
+	if s := k.Summaries(""); len(s) != 2 {
+		t.Errorf("kept %+v, want two", s)
+	}
+}
+
+// With an index that does not read no report is found again, and none stays
+// in the store; the next one is kept as ever.
+func TestReportKeeperDropsTheReportsOfAnUnreadableIndex(t *testing.T) {
+	t.Parallel()
+	st := keeperStore(t)
+	ctx := t.Context()
+	old, neighbour := store.Setting("role.diagreport.report.r01"), store.Setting("role.diagreport.other")
+	if err := st.SetSettings(ctx, map[store.SettingKey]string{
+		store.Setting("role.diagreport.index"): `["r01"`, old: "{}", neighbour: "x",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	k := NewKeeper(st, slog.New(slog.DiscardHandler), "role.diagreport.", "matter.role.diagreport")
+	if err := k.Load(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, err := st.GetSetting(ctx, old); ok || err != nil {
+		t.Errorf("a report nothing names stays in the store: %v, %v", ok, err)
+	}
+	if _, ok, err := st.GetSetting(ctx, neighbour); !ok || err != nil {
+		t.Errorf("another key went with it: %v, %v", ok, err)
+	}
+	k.Add(ctx, keptReport(2))
+	again := NewKeeper(st, slog.New(slog.DiscardHandler), "role.diagreport.", "matter.role.diagreport")
+	if err := again.Load(ctx); err != nil || len(again.Summaries("")) != 1 {
+		t.Errorf("after the next report: %v, %+v", err, again.Summaries(""))
 	}
 }
 
@@ -196,5 +233,125 @@ func TestReportKeeperOnReport(t *testing.T) {
 	k.Add(context.Background(), keptReport(2))
 	if len(ids) != 1 || ids[0] != "r01" || vals[0] != "host" || done[0] {
 		t.Fatalf("ids %v, values %v, cancellable %v", ids, vals, done)
+	}
+}
+
+// refusingSettings refuses the writes, or the deletions alone.
+type refusingSettings struct {
+	store.Settings
+	writes, deletes bool
+	unread          store.SettingKey
+}
+
+func (s *refusingSettings) GetSetting(ctx context.Context, key store.SettingKey) (value string, ok bool, err error) {
+	if key == s.unread {
+		return "", false, errRefused
+	}
+	return s.Settings.GetSetting(ctx, key)
+}
+
+func (s *refusingSettings) DeleteSettingsWithPrefix(ctx context.Context, prefix string) error {
+	if s.deletes {
+		return errRefused
+	}
+	return s.Settings.DeleteSettingsWithPrefix(ctx, prefix)
+}
+
+var errRefused = errors.New("store full")
+
+func (s *refusingSettings) SetSettings(ctx context.Context, v map[store.SettingKey]string) error {
+	if s.writes {
+		return errRefused
+	}
+	return s.Settings.SetSettings(ctx, v)
+}
+
+func (s *refusingSettings) DeleteSettings(ctx context.Context, keys ...store.SettingKey) error {
+	if s.writes || s.deletes {
+		return errRefused
+	}
+	return s.Settings.DeleteSettings(ctx, keys...)
+}
+
+// TestReportKeeperAfterARefusedSave: the save after one the store refused leaves
+// the rows of exactly the kept reports, also when a restart comes between a
+// refused deletion and that save.
+func TestReportKeeperAfterARefusedSave(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct{ writes, deletes, restart bool }{
+		"every write refused":             {writes: true},
+		"the deletion refused":            {deletes: true},
+		"the deletion refused, a restart": {deletes: true, restart: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ctx := context.Background()
+			inner := keeperStore(t)
+			st := &refusingSettings{Settings: inner}
+			k := NewKeeper(st, slog.New(slog.DiscardHandler), "role.diagreport.", "matter.role.diagreport")
+			const all = Kept + 2
+			for i := range Kept {
+				k.Add(ctx, keptReport(i))
+			}
+			st.writes, st.deletes = c.writes, c.deletes
+			k.Add(ctx, keptReport(Kept))
+			st.writes, st.deletes = false, false
+			if c.restart {
+				k = NewKeeper(st, slog.New(slog.DiscardHandler), "role.diagreport.", "matter.role.diagreport")
+				if err := k.Load(ctx); err != nil {
+					t.Fatal(err)
+				}
+				if got := k.Summaries(""); len(got) != Kept || got[0].ID != keptReport(Kept).ID {
+					t.Fatalf("loaded %d reports, the first %s", len(got), got[0].ID)
+				}
+			}
+			k.Add(ctx, keptReport(Kept+1))
+			for i := range all {
+				_, stored, err := inner.GetSetting(ctx, k.ReportKey(keptReport(i).ID))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if want := i >= all-Kept; stored != want {
+					t.Errorf("report %d stored: %v, want %v", i, stored, want)
+				}
+			}
+		})
+	}
+}
+
+// TestReportKeeperLoadsPastAStoreThatFails: a row that cannot be read costs its report
+// alone, an index that cannot be read is the caller's to know, and reports nothing
+// names that cannot be deleted do not stop the role.
+func TestReportKeeperLoadsPastAStoreThatFails(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	inner := keeperStore(t)
+	st := &refusingSettings{Settings: inner}
+	keeper := func() *Keeper {
+		return NewKeeper(st, nil, "role.diagreport.", "matter.role.diagreport")
+	}
+	k := keeper()
+	for i := range 2 {
+		k.Add(ctx, keptReport(i))
+	}
+	st.unread = k.ReportKey(keptReport(0).ID)
+	again := keeper()
+	if err := again.Load(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if s := again.Summaries(""); len(s) != 1 || s[0].ID != keptReport(1).ID {
+		t.Errorf("loaded %+v, want the report that reads", s)
+	}
+	st.unread = k.IndexKey()
+	if err := keeper().Load(ctx); !errors.Is(err, errRefused) {
+		t.Errorf("Load without the index = %v, want the store's error", err)
+	}
+	st.unread, st.deletes = nil, true
+	if err := inner.SetSetting(ctx, k.IndexKey(), "["); err != nil {
+		t.Fatal(err)
+	}
+	damaged := keeper()
+	if err := damaged.Load(ctx); err != nil || len(damaged.Summaries("")) != 0 {
+		t.Errorf("Load of a damaged index = %v, %+v; want no report", err, damaged.Summaries(""))
 	}
 }

@@ -143,6 +143,15 @@ const (
 	ProbeIPv6           = "ipv6-addresses"
 	ProbeClock          = "clock"
 	ProbeQueries        = "dns-sd-queries"
+	// ProbeCommissionings asks the controller's nodes for an unfinished
+	// commissioning.
+	ProbeCommissionings = "unfinished-commissionings"
+	// ProbeCertificates compares the validity of the fabric's root and
+	// intermediate certificate with the clock.
+	ProbeCertificates = "certificates"
+	// ProbeCertificateRenewal asks whether the start renewed the controller's
+	// own operational key and certificate.
+	ProbeCertificateRenewal = "certificate-renewal"
 )
 
 // classifyNodeReach is the device side's verdict on one fabric.

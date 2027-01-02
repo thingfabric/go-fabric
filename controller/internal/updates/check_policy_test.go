@@ -6,7 +6,10 @@ package updates
 import (
 	"bytes"
 	"context"
+	"io"
 	"log/slog"
+	"net/http"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -72,6 +75,46 @@ func TestCheckPolicyEvery(t *testing.T) {
 	advanceChecks(t, m, clk, 10*time.Minute+3*time.Hour)
 	if got := checks.Load(); got != 4 {
 		t.Fatalf("%d checks after 3 h 10 min, want 4", got)
+	}
+}
+
+// TestFailedCheckIsTriedAgainSoon: a check that did not reach the ledger is made
+// again after a minute, and then after twice as long each time; one that did is
+// followed by the next a day later.
+func TestFailedCheckIsTriedAgainSoon(t *testing.T) {
+	t.Parallel()
+	var down atomic.Bool
+	down.Store(true)
+	var asked atomic.Int64
+	r := newManagerRig(t, func(c *Config) {
+		c.Rand = func() float64 { return 0 }
+		c.Images = imagesOf(func(r *http.Request) (*http.Response, error) {
+			asked.Add(1)
+			if down.Load() {
+				return nil, errLedger
+			}
+			return &http.Response{StatusCode: http.StatusNotFound, Body: io.NopCloser(strings.NewReader(`{"code":5}`)), Request: r}, nil
+		})
+	})
+	r.m.seams().nodes = []prepared{productNode(testPeer, 0x8000)}
+	r.m.Start()
+	advanceChecks(t, r.m, r.clock, 5*time.Minute) // the first check
+	if n := asked.Load(); n != 1 {
+		t.Fatalf("%d requests of the first check, want 1", n)
+	}
+	advanceChecks(t, r.m, r.clock, 7*time.Minute) // after 1, 2 and 4 minutes
+	if n := asked.Load(); n != 4 {
+		t.Fatalf("%d requests 7 minutes after the first check failed, want 4", n)
+	}
+	down.Store(false)
+	advanceChecks(t, r.m, r.clock, 8*time.Minute)
+	advanceChecks(t, r.m, r.clock, 24*time.Hour-time.Minute)
+	if n := asked.Load(); n != 5 {
+		t.Fatalf("%d requests in the day after the ledger is back, want one check", n-4)
+	}
+	advanceChecks(t, r.m, r.clock, time.Minute)
+	if n := asked.Load(); n != 6 {
+		t.Fatalf("%d requests a day after the good check, want the next one", n-5)
 	}
 }
 

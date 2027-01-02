@@ -59,11 +59,21 @@ So the operator's rules are the persistence guide's
   [hot backup](persistence.md#hot-backup-of-a-running-node)), never a plain
   copy of the file under a running node;
 - run one copy at a time: a restored file is the same node, and two running
-  copies answer as one node under one identity.
+  copies answer as one node under one identity;
+- restore with `store.Restore`, not by hand, and read
+  [what a restored copy means](persistence.md#what-a-restored-copy-means):
+  an administrator removed since has access again;
+- back up with it what lies outside the file: the sealing key, a controller's
+  CA key, a host's operational keystore
+  ([what belongs to a backup](persistence.md#backup)).
 
 *Source: [`node/config.go`](https://github.com/thingfabric/go-fabric/blob/main/node/config.go) (`Store`),
 [`store/sqlite.go`](https://github.com/thingfabric/go-fabric/blob/main/store/sqlite.go) (`sqlitePragmas`, `OpenSQLite`), [`node/store_path.go`](https://github.com/thingfabric/go-fabric/blob/main/node/store_path.go) (`openStorePath`),
 [`node/node.go`](https://github.com/thingfabric/go-fabric/blob/main/node/node.go) (`Start`: the own window of a node without a fabric).*
+
+A node nobody talks to writes the operational time alone, once an hour after its
+first hour, each time in a transaction of its own. Every other write follows an
+event: a change of a nonvolatile value, a commissioning, a counter that is due.
 
 ## Ports and addresses
 
@@ -97,7 +107,7 @@ another goroutine, so a central that connects between `RegisterService` and
 the radio is `ble/bluez`, a nested module a host without BLE never pulls:
 
 ```go
-radio, err := bluez.NewPeripheral(ctx, bluez.PeripheralOptions{Adapter: "hci0"}) // "" is hci0
+radio, err := bluez.NewPeripheral(ctx, bluez.Options{Adapter: "hci0"}) // "" is hci0
 if err != nil {
 	return err // an *bluez.Error names the D-Bus error
 }
@@ -108,6 +118,7 @@ cfg.Network.GATT = radio
 | When | On the radio |
 | --- | --- |
 | uncommissioned, its own window open (at start, after the last fabric is removed, or `Node.OpenBasicWindow`) | the GATT service is registered and the window advertised — 20 ms for 30 s, 150 ms until 15 minutes, then the extended announcement (no vendor and product id) at 1285 ms; one central at a time |
+| the platform refuses the service or the advertisement | the node tries again with a pause that grows from a second to a minute, as long as it wants the window on the radio; the first refusal is logged (`commissioning.ble.start`) |
 | the window closes: its timeout, `Node.CloseWindow` | the advertisement stops; the service stays, and so does a connected central that completed PASE, so a commissioning over BLE in progress completes over the same link; a central that has not completed PASE is disconnected, so it does not hold the one BLE slot into the next window; a new own window advertises again on the same service |
 | commissioned: CommissioningComplete commits the fail-safe | the advertisement stops, the central is disconnected, the service unregistered — after the response, not before it |
 | commissioned | nothing: no advertisement, no service, also for a window an administrator opens |
@@ -126,6 +137,11 @@ does not hold the one place.
 `ble/bluez` speaks BlueZ's D-Bus API and shares the adapter with
 bluetoothd. It needs the system-bus rights its central needs
 ([README](../../ble/bluez/README.md), "Rights") and an adapter that is powered on.
+The radio survives a restart of bluetoothd and of the system bus: the service
+and the advertisement are back once the adapter is. At the start the adapter
+has to be there; a host that starts together with bluetoothd sets
+`bluez.Options.AwaitRadio`, and the node is on the radio when the adapter
+appears.
 The reference daemon has no BLE flag: `examples/ble-wifi-light` is the
 example node with BLE and Wi-Fi.
 
@@ -202,7 +218,8 @@ network itself. And a network that an earlier process of the host joined stays
 when this one never joined a network itself; it goes when wpa_supplicant
 restarts, as the driver saves nothing there. The rejoin at
 `Node.Start` holds `Start` for up to the connect timeout when the network
-is out of range; when it fails, the node tries again after 5 s, the wait
+is out of range, but no longer than the context given to `Start`, and goes
+on after it; when it fails, the node tries again after 5 s, the wait
 doubling up to 5 minutes, for its lifetime, on its clock
 (`Config.Clock`). A fail-safe expiry that leaves the link on none of the
 committed networks starts the same rejoin at once, and so does a
@@ -226,11 +243,24 @@ driver implements) where the radio is: `Networks` reads that network
 connected — the one the failed join went back to — and a fail-safe expiry
 or `CommissioningComplete` that finds it among the committed networks
 joins nothing. A driver that does not report its link leaves no network
-read as connected after a failed join. The driver resolves the
-interface once, at `New`: after a wpa_supplicant restart the host builds a
-new driver. When the system-bus connection itself is lost, every later scan
-and join fails at once with UnknownError and the debug text "the driver's
-bus connection is gone" — the same signal to build a new driver. A scan or
+read as connected after a failed join.
+
+The driver outlives a restart of wpa_supplicant, an interface wpa_supplicant
+lets go of and a lost system-bus connection; the host builds no new one. Until
+the interface is back a scan or join fails at once with UnknownError, and its
+debug text says what is missing ("wpa_supplicant is not running",
+"wpa_supplicant no longer manages the interface", "the driver's bus connection
+is gone"). The driver takes the interface again as soon as the bus names a new
+wpa_supplicant, and otherwise tries after 1 s, the pause doubling up to a
+minute; like `New`, an attempt has the bus start the service where it is
+activatable. The log has one warning at the loss and one line when the
+interface is ready. The driver reports the link through
+`contract.WiFiLinkWatcher`, so `Networks` reads the network as not connected
+meanwhile. The new process knows none of the networks it had been given; the
+driver says so (`contract.WiFiLinkChange.NeedsJoin`) and the node joins its
+committed network again, at once or after the fail-safe or command under way.
+An access point that goes away is reported as well and starts no rejoin:
+wpa_supplicant comes back to it by itself. A scan or
 join also ends with its caller's context while it waits for the driver.
 The node hands the host's driver to the server unwrapped, so the server
 finds every optional port it implements — `contract.WiFiLinkWatcher` and
@@ -372,7 +402,7 @@ attribute key. The events that matter in operation:
 | `matter.opcreds.cmd_ok` | an OperationalCredentials command succeeded — AddNOC is the pairing landing, RemoveFabric a controller leaving |
 | `commissioning.no_fabric_loaded` (error) | the store holds fabrics none of which loaded: the node does not open itself for commissioning rather than invite a stranger onto a bridge its owners still administer |
 | `pase.*` | a pairing attempt's PASE handshake; repeated failures end in a lockout (below) |
-| `matter.subscription.reestablished`, `matter.subscription.reestablish.*` | after a restart, the node re-establishing the subscriptions it persisted |
+| `matter.subscription.reestablished`, `matter.subscription.reestablish.*` | after a restart, or after a controller left its reports unanswered, the node re-establishing the subscriptions it persisted; `reestablish.retry` has the pause until the next attempt, `reestablish.gave_up` says that there is none |
 
 A host that wants the pairing events as calls rather than lines sets
 `node.Config.Observers` (`OnFabricAdded`, `OnFabricRemoved`,
@@ -387,14 +417,27 @@ PASE failures and lockouts for a dashboard.
 ## Health
 
 `node.Config.Health` runs the node's health probe from `Start` to `Stop`:
-every `Interval` (default 30 s) it checks that the operational UDP listener
-is bound and hands the verdict to the callbacks `Node.OnHealthSample`
+every `Interval` (default 30 s) it checks that the operational UDP socket is
+bound and receives and that the DNS-SD advertiser answers, and hands the verdict to the callbacks `Node.OnHealthSample`
 (inline) and `Node.OnHealthSampleAsync` (queued) registered;
 `Node.Health()` returns the last one. A liveness probe of the daemon asks `Node.Health()` and treats
 `Healthy == false`, or no sample at all with the probe configured, as
 failing. The zero value runs no probe.
 
-*Source: [`node/health.go`](https://github.com/thingfabric/go-fabric/blob/main/node/health.go).*
+An operational socket whose reads fail for good is closed and opened again on
+the same port, after one second and then after pauses that double up to a
+minute. Meanwhile the verdict is unhealthy and the log has
+`matter.udp.serve.exit`; `matter.udp.reopened` says that it is back. A host that
+hands in its own socket (`Network.OpenListener`) is asked for a new one in the
+same way.
+
+A controller, and the client socket of a node (`Config.Client`), open their
+socket again in the same way, and ask `Config.OpenListener` and
+`ClientConfig.OpenListener` for a new one. A controller has no probe of its own:
+`Controller.NetworkErr()` is nil, or says why nodes do not reach it now, and a
+daemon adds it to what it reports as its health.
+
+*Source: [`node/health.go`](https://github.com/thingfabric/go-fabric/blob/main/node/health.go), [`internal/udpserve/udpserve.go`](https://github.com/thingfabric/go-fabric/blob/main/internal/udpserve/udpserve.go).*
 
 ## Limits
 
@@ -437,13 +480,24 @@ failed.
 fabric as RemoveFabric does, with each controller's Leave event,
 stops the node and erases its store and endpoint records, scrubbing the
 erased bytes from the file ([Files](#files),
-[Security model](../security.md#what-the-store-holds-in-clear)). A Wi-Fi
+[Security model](../security.md#what-the-store-holds-in-clear)). Before the
+store is erased, a Wi-Fi
 driver that can (`contract.WiFiDisconnector`, `wifi/wpasupplicant` among
-them) then leaves the network the commissioning joined, so a node reached over
+them) leaves the network the commissioning joined, so a node reached over
 Wi-Fi alone is offline afterwards. The reset waits 10 s for the driver at most;
 one that fails or takes longer undoes nothing, and the error wraps
-`node.ErrWiFiNotLeft`. The host
+`node.ErrWiFiNotLeft`. The keys a host's `OperationalKeystore` holds for the
+fabrics are removed, also when the node was stopped before. The host
 then builds a new node on the same store, which starts uncommissioned.
+
+A reset that began is finished. It marks the store before the first fabric
+goes, and the mark goes with the erase, so when the process ends in between,
+or the stop does not complete (`node.ErrStopIncomplete`), the next `node.New`
+on the store finishes the reset before it builds the node, and logs
+`node.factory_reset.finished`. A `New` that cannot finish it fails. When the
+store refuses the mark, `FactoryReset` returns the error and the node stays as it
+was.
+
 Two lesser steps reach part of it:
 
 - **Removing the fabrics** — `Node.RemoveFabric(ctx, index)` for each
@@ -453,7 +507,7 @@ Two lesser steps reach part of it:
   the rest: the endpoint numbers, labels, the UniqueID. The node stays the
   same node, with nobody paired.
 - **Removing the file** — stopping the node and deleting the store file
-  (and its `-journal`) starts the next boot from nothing: no fabric, and
+  (and its `-journal`, `-wal` and `-shm`) starts the next boot from nothing: no fabric, and
   new endpoint numbers for the bridged devices. The UniqueID is derived
   again from the vendor, product, NodeLabel and serial number, so it comes
   back the same unless one of them changed. Controllers that were paired
@@ -482,9 +536,15 @@ A new go-fabric release can move three things a running daemon notices:
   the file up before an upgrade: there is no way back without the copy. A
   release writes its schema version into the store at the first boot, and
   an older release then refuses the file (`store.ErrSchemaNewer`) without
-  writing to it. v0.46.0 moves it from 12 to 13. To go
-  back, stop the daemon, restore the copy and start the older release; what
-  was commissioned since the copy was taken is not in it.
+  writing to it. A release before v0.40.0 knows no such check: it opens the
+  newer file and sees it without what moved since. What a controller pairs
+  there is taken over at the next update, and logged
+  (`matter.controller.client.store.older_node_moved`). v0.46.0 moves the
+  version from 12 to 13. To go back, stop the daemon, restore the copy with
+  `store.Restore` and start the older release; what was commissioned since the copy was taken is not in
+  it. Whoever puts the copy there by hand first removes the store's `-wal`,
+  `-shm` and `-journal` files: left beside the copy they damage it
+  ([restoring a snapshot](persistence.md#restoring-a-snapshot)).
 - **The API.** [`CHANGELOG.md`](https://github.com/thingfabric/go-fabric/blob/main/CHANGELOG.md)
   is the single place a break is announced: every `**Break:**` line names
   what moved and its replacement, and the

@@ -45,6 +45,20 @@ func holdLock(path string) {
 	os.Exit(0)
 }
 
+// refusedOpen is what another process says that opens path: the error of its
+// open, or "ready".
+func refusedOpen(t *testing.T, path string) string {
+	t.Helper()
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(exe, "-test.run=^$") //nolint:gosec // this test binary
+	cmd.Env = append(os.Environ(), lockHolderEnv+"="+path)
+	out, _ := cmd.Output()
+	return string(out)
+}
+
 // startHolder starts a process that holds path's lock and returns it
 // once the lock is taken.
 func startHolder(t *testing.T, path string) *exec.Cmd {
@@ -170,6 +184,84 @@ func TestOpenSQLiteRefusesAnotherProcess(t *testing.T) {
 	_ = db.Close()
 }
 
+// TestOpenSQLiteRefusesAnotherProcessUnderAnotherName: a database file opened
+// through a symbolic link is the file it leads to, for another process as well.
+func TestOpenSQLiteRefusesAnotherProcessUnderAnotherName(t *testing.T) {
+	dir := t.TempDir()
+	path, link := filepath.Join(dir, "matter.db"), filepath.Join(t.TempDir(), "link.db")
+	if err := os.Symlink(path, link); err != nil {
+		t.Fatal(err)
+	}
+	holder := startHolder(t, path)
+	db, err := store.OpenSQLite(link)
+	if err == nil {
+		_ = db.Close()
+	}
+	if !store.LocksInstances {
+		// No instance lock here: the second process opens, as documented.
+		if err != nil {
+			t.Fatalf("open without a lock: %v", err)
+		}
+		return
+	}
+	if le := (*store.LockError)(nil); !errors.As(err, &le) || le.PID != holder.Process.Pid || le.Path != link {
+		t.Fatalf("open through the link: %v, want a refusal that names process %d", err, holder.Process.Pid)
+	}
+}
+
+// TestTheFirstOpenThroughALinkLocksItsTarget: a store made through links whose file
+// does not exist yet has the lock of that file, as every later open has, so that a
+// restore is refused under either name and the lock's files lie beside the store.
+func TestTheFirstOpenThroughALinkLocksItsTarget(t *testing.T) {
+	t.Parallel()
+	data, dir := t.TempDir(), t.TempDir()
+	path, link, relative := filepath.Join(data, "matter.db"), filepath.Join(data, "link.db"), filepath.Join(dir, "first.db")
+	if err := os.Symlink("matter.db", link); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(link, relative); err != nil {
+		t.Fatal(err)
+	}
+	db, err := store.OpenSQLite(relative)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	if err := store.Apply(t.Context(), db, nil); err != nil {
+		t.Fatal(err)
+	}
+	snapshot := filepath.Join(dir, "snapshot.db")
+	if err := store.Snapshot(t.Context(), db, snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if !store.LocksInstances {
+		return
+	}
+	if _, err := os.Stat(path + ".lock"); err != nil {
+		t.Errorf("no lock beside the store: %v", err)
+	}
+	for _, name := range []string{path, link, relative} {
+		if err := store.Restore(t.Context(), snapshot, name); !errors.Is(err, store.ErrLocked) {
+			t.Errorf("Restore to %s = %v, want ErrLocked", name, err)
+		}
+	}
+}
+
+// TestALinkThatLeadsNowhereIsNoStore: links that lead to each other end in an error,
+// not in a loop.
+func TestALinkThatLeadsNowhereIsNoStore(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	a, b := filepath.Join(dir, "a.db"), filepath.Join(dir, "b.db")
+	if err := errors.Join(os.Symlink(a, b), os.Symlink(b, a)); err != nil {
+		t.Fatal(err)
+	}
+	if db, err := store.OpenSQLite(a); err == nil {
+		_ = db.Close()
+		t.Fatal("a link to itself was opened")
+	}
+}
+
 // TestOpenSQLiteIgnoresAStalePIDFile: lock files no process holds — any
 // pid, this process's own included — are no refusal.
 func TestOpenSQLiteIgnoresAStalePIDFile(t *testing.T) {
@@ -209,24 +301,27 @@ func TestOpenSQLiteLockThatCannotBeCreated(t *testing.T) {
 	}
 }
 
-// TestOpenSQLiteLockPIDUnwritable: a pid file that cannot be written fails
-// the open and leaves the lock free.
+// TestOpenSQLiteLockPIDUnwritable: a pid file that cannot be written — a full
+// disk — does not keep the store from opening, and the lock holds without it.
 func TestOpenSQLiteLockPIDUnwritable(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "matter.db")
 	if err := os.Mkdir(path+".pid", 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.OpenSQLite(path); err == nil || errors.Is(err, store.ErrLocked) {
-		t.Fatalf("OpenSQLite: %v, want the pid file's error", err)
-	}
-	if err := os.Remove(path + ".pid"); err != nil {
+	// A directory with something in it, which no remove takes away either.
+	if err := os.WriteFile(filepath.Join(path+".pid", "x"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	db, err := store.OpenSQLite(path)
 	if err != nil {
-		t.Fatalf("the lock was not freed: %v", err)
+		t.Fatalf("OpenSQLite: %v", err)
 	}
-	_ = db.Close()
+	t.Cleanup(func() { _ = db.Close() })
+	if store.LocksInstances {
+		if out := refusedOpen(t, path); !strings.Contains(out, "in use by another instance") {
+			t.Errorf("another process: %q, want the refusal", out)
+		}
+	}
 }
 
 // TestOpenSQLiteRefusalWithoutAReadablePID: the refusal does not depend

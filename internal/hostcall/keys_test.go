@@ -216,6 +216,12 @@ var contextTypes = map[string]string{
 	// Answers no value at all (bridge/bridge_assembly.go announceNewEndpoints):
 	// stricter than Enter.
 	"bridge.withoutValues": "answers nil for every key",
+	// The end of a call over the values of its message (call_deadline.go): its own
+	// part has no value but package context's, every other key is answered by the
+	// message's context and so through each entry on it.
+	"endpoint.callContext": "answers every module request key from the message's context",
+	// The parent of that end: no value at all.
+	"endpoint.valueless": "answers nil for every key",
 }
 
 // isAny reports whether e is `any` or `interface{}`.

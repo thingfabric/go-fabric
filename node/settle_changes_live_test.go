@@ -185,16 +185,20 @@ func TestAListenerMayWaitForTheSessionOfARequest(t *testing.T) {
 
 // TestAListenerMayCommandItsServerOverTheWire: a listener sends the server that
 // tells it a command through a controller, and waits for the answer. The answer
-// comes once the command waited as long as a request may, ahead of the telling of
-// its change, which follows.
+// comes: the command's change waits for the listener only until that is late.
 func TestAListenerMayCommandItsServerOverTheWire(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(observeContext(t), 15*time.Second)
 	defer cancel()
+	answered := make(chan struct{})
+	var once sync.Once // the command moves the status too
 	b := newBlockedCover(t, func(_ context.Context, b *blockedCover) {
-		if _, err := fabrictest.Invoke(ctx, b.pair, b.coverEp, wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 4000}); err != nil {
-			t.Errorf("the listener's command: %v", err)
-		}
+		once.Do(func() {
+			defer close(answered)
+			if _, err := fabrictest.Invoke(ctx, b.pair, b.coverEp, wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 4000}); err != nil {
+				t.Errorf("the listener's command: %v", err)
+			}
+		})
 	})
 	told := make(chan struct{})
 	defer b.cover.OnAttributeChange(func(_ context.Context, c contract.Change) {
@@ -206,14 +210,14 @@ func TestAListenerMayCommandItsServerOverTheWire(t *testing.T) {
 	select {
 	case <-told:
 	case <-ctx.Done():
-		t.Error("the command's change was not told after the listener returned")
+		t.Error("the command's change was not told")
 	}
+	<-answered
 }
 
 // TestABatchGoesOnBesideTheNextMessage: the first command of a batch waits for a
-// blocked listener. The session's next message is answered meanwhile, on the
-// state before the batch's second command; once the listener returned the batch
-// runs on, and answers each command.
+// blocked listener. The session's next message is answered meanwhile, and the batch
+// runs on once the listener is late, and answers each command.
 func TestABatchGoesOnBesideTheNextMessage(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(observeContext(t), 15*time.Second)
@@ -240,11 +244,8 @@ func TestABatchGoesOnBesideTheNextMessage(t *testing.T) {
 	if err != nil {
 		t.Errorf("the next message: %v", err)
 	}
-	if b.lamp.OnOff() {
-		t.Error("the lamp is on: the batch did not wait for the listener")
-	}
-	close(release)
 	batch.Wait()
+	close(release)
 	wait()
 	if !b.lamp.OnOff() {
 		t.Error("the batch's second command did not run")

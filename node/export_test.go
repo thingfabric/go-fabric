@@ -10,6 +10,7 @@ import (
 
 	jointfabricadministrator "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
 
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
@@ -129,7 +130,7 @@ func AttachedBindings(n *Node) []datatype.EndpointNumber { return n.bindings.Att
 // ObserveAsync deliveries would.
 func FloodCallbacks(n *Node, k int) {
 	for range k {
-		n.callbacks.Enqueue(func() {})
+		n.callbacks.Enqueue(context.Background(), func(context.Context) {})
 	}
 }
 
@@ -232,3 +233,45 @@ func CommandWatches(ctx context.Context, n *Node) int {
 	defer n.cmdRec.mu.Unlock()
 	return len(n.cmdRec.watches)
 }
+
+// SetServerCloseBudget has a's reassemblies wait d for the servers they take off the
+// wire.
+func SetServerCloseBudget(a *Aggregator, d time.Duration) { a.closeBudget = d }
+
+// ResumesFrom reports whether a peer that presents id resumes its session.
+func ResumesFrom(n *Node, id []byte) bool {
+	l := n.caseIDs.lookup(context.Background())
+	rec, err := l.GetByID(id)
+	return err == nil && rec != nil
+}
+
+// ClientResumesFrom reports whether n's client stack resumes its session with the
+// peer.
+func ClientResumesFrom(n *Node, fabricIndex datatype.FabricIndex, peer datatype.NodeID) bool {
+	_, ok, err := n.client.resumption.FindResumptionRecord(context.Background(), exchange.PeerAddress{FabricIndex: fabricIndex, NodeID: peer})
+	return ok && err == nil
+}
+
+// DestinationKeys counts the keys a Sigma1 may address fabricIndex under.
+func DestinationKeys(n *Node, fabricIndex datatype.FabricIndex) int {
+	f, _ := n.caseIDs.forFabric(fabricIndex)
+	if f == nil {
+		return 0
+	}
+	return len(f.ipks)
+}
+
+// FabricListOwed reports whether the stored fabrics are still to be listed.
+func FabricListOwed(n *Node) bool {
+	n.reads.mu.Lock()
+	defer n.reads.mu.Unlock()
+	return n.reads.list
+}
+
+// CountsAsCommissioned reports whether the removal of the last fabric would reopen
+// the node's own window.
+func CountsAsCommissioned(n *Node) bool { return n.commissioned.Load() }
+
+// ForgetGroupKeys drops what the group manager holds of fabricIndex, as a change of
+// its key sets that the manager could not read back does.
+func ForgetGroupKeys(n *Node, fabricIndex datatype.FabricIndex) { n.groups.ForgetFabric(fabricIndex) }

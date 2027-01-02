@@ -5,6 +5,7 @@ package sessionturn
 
 import (
 	"context"
+	"slices"
 	"testing"
 )
 
@@ -52,4 +53,35 @@ func TestKeep(t *testing.T) {
 	if !Leave(context.Background()) {
 		t.Fatal("a context without a turn holds somebody up")
 	}
+}
+
+// TestOverdue takes a turn its handler may not leave, unless it is never taken, and
+// then lets go of what the handler withholds.
+func TestOverdue(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		keep  func(context.Context) context.Context
+		leave bool
+		taken bool
+	}{
+		"plain":          {func(ctx context.Context) context.Context { return ctx }, true, true},
+		"kept while due": {KeepWhileDue, false, true},
+		"kept":           {Keep, false, false},
+	} {
+		var calls []string
+		ctx := c.keep(With(context.Background(), func() { calls = append(calls, "turn") }))
+		ctx = OnOverdue(OnOverdue(ctx, func() { calls = append(calls, "outer") }), func() { calls = append(calls, "inner") })
+		want := []string{"inner", "outer"}
+		if c.taken {
+			want = append([]string{"turn"}, want...)
+		}
+		Overdue(ctx)
+		if !slices.Equal(calls, want) {
+			t.Errorf("%s: Overdue did %v, want %v", name, calls, want)
+		}
+		if got := Leave(ctx); got != c.leave {
+			t.Errorf("%s: Leave = %v, want %v", name, got, c.leave)
+		}
+	}
+	Overdue(context.Background()) // no turn, nothing to take
 }

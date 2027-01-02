@@ -210,3 +210,71 @@ func TestSustainedSeesAModeChangeWhileTellingActive(t *testing.T) {
 		r.wantAttempts(2)
 	})
 }
+
+// TestSustainedAsksAPeerThatMissedItsCheckIn: a peer that is awaited and never
+// heard of is asked all the same once its Check-In was missed, and again a
+// whole wait later.
+func TestSustainedAsksAPeerThatMissedItsCheckIn(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		r := newICDRig(t, func(n int) error {
+			if n < 2 {
+				return errTransient
+			}
+			return nil
+		})
+		r.start(fixed(litWakefulness(r.fake)), nil)
+		r.advance(minCheckInWait - time.Second)
+		r.wantAttempts(0)
+		r.advance(time.Second)
+		r.wantAttempts(1)
+		r.advance(minCheckInWait - time.Second)
+		r.wantAttempts(1)
+		r.advance(time.Second)
+		r.wantAttempts(2)
+		r.wantActive(true)
+	})
+}
+
+// TestSustainedWaitsForTheIdlePeriodOfThePeer: a peer that sleeps for longer
+// than the least wait is not asked before it was due.
+func TestSustainedWaitsForTheIdlePeriodOfThePeer(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		r := newICDRig(t, nil)
+		w := litWakefulness(r.fake)
+		w.SetTimings(icd.Timings{ActiveModeThreshold: 5 * time.Second, IdleModeDuration: time.Hour})
+		r.start(fixed(w), nil)
+		r.advance(time.Hour)
+		r.wantAttempts(0)
+		r.advance(time.Minute)
+		r.wantAttempts(1)
+	})
+}
+
+// TestSustainedPauseEndsWithASession: a session the peer gains ends the pause
+// after a failed attempt, but not before the first interval of the schedule is
+// over; and the schedule goes on growing.
+func TestSustainedPauseEndsWithASession(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		r := newICDRig(t, func(int) error { return errTransient })
+		r.start(fixed(sitWakefulness(r.fake)), nil)
+		r.wantAttempts(1)
+		r.advance(15 * time.Second) // the first pause
+		r.wantAttempts(2)
+		r.prov.gainSession()
+		r.advance(14 * time.Second)
+		r.wantAttempts(2)
+		r.advance(time.Second)
+		r.wantAttempts(3) // where the pause is 30 s
+		r.advance(50 * time.Second)
+		r.wantAttempts(3)
+		r.prov.gainSession()
+		r.wantAttempts(4) // where it is 60 s
+		r.advance(119 * time.Second)
+		r.wantAttempts(4)
+		r.advance(time.Second)
+		r.wantAttempts(5)
+	})
+}

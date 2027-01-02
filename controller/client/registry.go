@@ -286,6 +286,9 @@ func (r *Registry) restore(ctx context.Context, id string) (h *held, addr *PeerA
 		if rec.leaving {
 			r.log.WarnContext(ctx, "matter.controller.client.registry.decommission_unfinished", slog.String("node", id), slog.String("peer", peerAddressString(*rec.PeerAddress)))
 		}
+		if rec.commissioning && !rec.leaving {
+			r.log.WarnContext(ctx, "matter.controller.client.registry.commissioning_unfinished", slog.String("node", id), slog.String("peer", peerAddressString(*rec.PeerAddress)))
+		}
 		if p, err = r.cfg.Peers.AddKnownPeer(rec.knownDescriptor()); err != nil { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 			return nil, addr, err
 		}
@@ -674,7 +677,9 @@ func (r *Registry) holds(n *Node) bool {
 // started, an error logged and the next one started (the try/catch,
 // Peers.ts:176-181); then the expiry timer is managed (Peers.ts:184). A
 // node whose decommission is unfinished ([Node.DecommissionUnfinished]) is
-// left to the host as well: its device may have left the fabric.
+// left to the host as well: its device may have left the fabric. So is one
+// whose commissioning is unfinished ([Node.CommissioningUnfinished]): its
+// device may never have joined.
 // One deliberate difference: matter.js's catch accepts only a MatterError
 // (MatterError.accept, Peers.ts:179) and rethrows any other, ending the
 // loop, where Start logs every node's error and goes on. ErrClosed has
@@ -694,6 +699,11 @@ func (r *Registry) Start(ctx context.Context) error {
 			if n.DecommissionUnfinished() {
 				r.log.WarnContext(ctx, "matter.controller.client.registry.not_started", slog.String("node", n.ID()),
 					slog.String("reason", "its decommission is unfinished: decommission it again, forget it or keep it commissioned"))
+				continue
+			}
+			if n.CommissioningUnfinished() {
+				r.log.WarnContext(ctx, "matter.controller.client.registry.not_started", slog.String("node", n.ID()),
+					slog.String("reason", "its commissioning is unfinished: resume it, decommission it or forget it"))
 				continue
 			}
 			if err := n.Start(ctx); err != nil {

@@ -33,7 +33,7 @@ func testStore(t *testing.T) *store.Store {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	if err := store.Apply(context.Background(), db); err != nil {
+	if err := store.Apply(context.Background(), db, nil); err != nil {
 		t.Fatal(err)
 	}
 	return store.New(db)
@@ -49,15 +49,15 @@ func TestCountBootAndOperationalTime(t *testing.T) {
 		ctx := context.Background()
 		st := testStore(t)
 		for want := range uint16(3) {
-			got, err := countBoot(ctx, st)
-			if err != nil || got != want {
+			got, unsaved, err := countBoot(ctx, st)
+			if err != nil || unsaved != nil || got != want {
 				t.Fatalf("boot %d: %d %v", want, got, err)
 			}
 		}
 		if err := st.SetSetting(ctx, store.Setting(rebootCountSetting), "x"); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := countBoot(ctx, st); err == nil {
+		if _, _, err := countBoot(ctx, st); err == nil {
 			t.Error("a corrupt RebootCount was accepted")
 		}
 
@@ -90,17 +90,32 @@ func TestCountBootAndOperationalTime(t *testing.T) {
 			t.Error("a corrupt millisecond count was accepted")
 		}
 
+		counted := &countedSets{Settings: st}
 		kctx, cancel := context.WithCancel(ctx)
 		done := make(chan struct{})
 		go func() {
-			keepOperationalTime(kctx, nil, st, g, time.Millisecond, slog.New(slog.DiscardHandler))
+			keepOperationalTime(kctx, nil, counted, g, operationalTimes, slog.New(slog.DiscardHandler))
 			close(done)
 		}()
-		time.Sleep(20 * time.Millisecond) // twenty ticks of the bubble's virtual clock
+		time.Sleep(24 * time.Hour) // the bubble's virtual clock
 		synctest.Wait()
+		if counted.sets < 24 || counted.sets > 30 {
+			t.Errorf("the operational time was stored %d times in a day, want about once an hour", counted.sets)
+		}
 		cancel()
 		<-done
 	})
+}
+
+// countedSets counts the writes of a store.
+type countedSets struct {
+	Settings
+	sets int
+}
+
+func (c *countedSets) SetSetting(ctx context.Context, key store.SettingKey, value string) error {
+	c.sets++
+	return c.Settings.SetSetting(ctx, key, value)
 }
 
 // TestPersistedKeys: labels, versions and scene tables live under the

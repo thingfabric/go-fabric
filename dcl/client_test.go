@@ -182,9 +182,20 @@ func TestClientRevocationPointsPaginated(t *testing.T) {
 	if _, err := c.RevocationPointsByIssuer(ctx, "AABB"); err == nil {
 		t.Fatal("schema 1 points accepted")
 	}
-	f.json("/dcl/pki/revocation-points/CCDD", 200, map[string]any{})
-	if got, err := c.RevocationPointsByIssuer(ctx, "CCDD"); err != nil || len(got) != 0 {
-		t.Fatalf("no record %+v (%v)", got, err)
+	const object = "pkiRevocationDistributionPointsByIssuerSubjectKeyID"
+	f.json("/dcl/pki/revocation-points/AABB", 200, map[string]any{object: map[string]any{"points": []any{point("a", 0), point("b", 1), nil}, "schemaVersion": 0}})
+	if got, err := c.RevocationPointsByIssuer(ctx, "AABB"); err != nil || len(got.Points) != 1 || got.Unsupported != 2 {
+		t.Fatalf("points %+v (%v), want one and two that are not read", got, err)
+	}
+	for name, body := range map[string]map[string]any{
+		"no record": {},
+		"no list":   {object: map[string]any{"schemaVersion": 0}},
+		"null list": {object: map[string]any{"points": nil, "schemaVersion": 0}},
+	} {
+		f.json("/dcl/pki/revocation-points/CCDD", 200, body)
+		if got, err := c.RevocationPointsByIssuer(ctx, "CCDD"); err == nil || IsNotFound(err) {
+			t.Errorf("%s: %+v (%v), want an error that is not NOT_FOUND", name, got, err)
+		}
 	}
 }
 

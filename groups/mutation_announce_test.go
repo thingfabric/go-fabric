@@ -43,6 +43,10 @@ func (s *refusingStore) RemoveGroupcastGroup(ctx context.Context, f datatype.Fab
 	return errors.Join(s.check("remove props"), unless(s.refuse == "remove props", func() error { return s.memStore.RemoveGroupcastGroup(ctx, f, g) }))
 }
 
+func (s *refusingStore) RemoveGroup(ctx context.Context, f datatype.FabricIndex, g datatype.GroupID) error {
+	return errors.Join(s.check("remove group"), unless(s.refuse == "remove group", func() error { return s.memStore.RemoveGroup(ctx, f, g) }))
+}
+
 func unless(skip bool, fn func() error) error {
 	if skip {
 		return nil
@@ -82,7 +86,7 @@ func TestMutationsAnnounceWhatTheyApplied(t *testing.T) {
 		"leave":                             {before: []func(*Manager) error{join}, do: leave, want: told{1, 1, 1}},
 		"leave, refused":                    {before: []func(*Manager) error{join}, do: leave, refuse: "remove table"},
 		"leave with properties":             {before: []func(*Manager) error{join, setProps}, do: leave, want: told{1, 1, 1}},
-		"leave, the properties refused":     {before: []func(*Manager) error{join, setProps}, do: leave, refuse: "remove props", want: told{1, 1, 1}},
+		"leave with properties, refused":    {before: []func(*Manager) error{join, setProps}, do: leave, refuse: "remove group"},
 		"leave a group it is not in":        {do: leave},
 		"set a policy":                      {before: []func(*Manager) error{join}, do: setProps, want: told{1, 0, 1}},
 		"set a policy without members":      {do: setProps, want: told{0, 0, 1}},

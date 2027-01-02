@@ -48,7 +48,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1022,
+    "line": 1023,
     "citation": "NodeSession.ts:445-455",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "at": "2fc8945be",
@@ -58,7 +58,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1069,
+    "line": 1070,
     "citation": "NodeSession.ts:445-455",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "at": "2fc8945be",
@@ -68,7 +68,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1293,
+    "line": 1294,
     "citation": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:243",
     "resolved": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts",
     "at": "2fc8945be",
@@ -78,7 +78,7 @@
   },
   {
     "file": "bridge/bridge_assembly.go",
-    "line": 314,
+    "line": 316,
     "citation": "packages/node/src/node/integration/ProtocolService.ts:290-296",
     "resolved": "packages/node/src/node/integration/ProtocolService.ts",
     "at": "2fc8945be",
@@ -376,7 +376,7 @@
   },
   {
     "file": "client/peer/observer.go",
-    "line": 89,
+    "line": 97,
     "citation": "Peer.ts:190-195",
     "resolved": "packages/protocol/src/peer/Peer.ts",
     "at": "2fc8945be",
@@ -464,7 +464,7 @@
   },
   {
     "file": "cluster/core/icd_management.go",
-    "line": 992,
+    "line": 995,
     "citation": "packages/node/src/behaviors/icd-management/IcdManagementServer.ts:579-590",
     "resolved": "packages/node/src/behaviors/icd-management/IcdManagementServer.ts",
     "at": "2fc8945be",
@@ -514,7 +514,7 @@
   },
   {
     "file": "cluster/core/scenes_management.go",
-    "line": 762,
+    "line": 767,
     "citation": "ScenesManagementServer.ts:85-89",
     "resolved": "packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts",
     "at": "2fc8945be",
@@ -738,7 +738,7 @@
   },
   {
     "file": "controller/client/node.go",
-    "line": 525,
+    "line": 530,
     "citation": "NetworkClient.ts:64-112",
     "resolved": "packages/node/src/behavior/system/network/NetworkClient.ts",
     "identifier": "ClientNode",
@@ -767,7 +767,7 @@
   },
   {
     "file": "controller/client/record.go",
-    "line": 524,
+    "line": 534,
     "citation": "behavior/system/commissioning/RemoteDescriptor.ts:230-250",
     "resolved": "packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts",
     "identifier": "toLongForm",
@@ -776,7 +776,7 @@
   },
   {
     "file": "controller/client/record.go",
-    "line": 548,
+    "line": 558,
     "citation": "RemoteDescriptor.ts:91-143",
     "resolved": "packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts",
     "identifier": "fromLongForm",
@@ -881,7 +881,7 @@
   },
   {
     "file": "endpoint/dispatcher.go",
-    "line": 1441,
+    "line": 1448,
     "citation": "packages/protocol/src/interaction/InteractionMessenger.ts:439-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "2fc8945be",
@@ -891,7 +891,7 @@
   },
   {
     "file": "examples/reference-bridge/main.go",
-    "line": 626,
+    "line": 638,
     "citation": "OtaRequestorTestInstance.ts:65",
     "resolved": "support/chip-testing/src/OtaRequestorTestInstance.ts",
     "at": "2fc8945be",
@@ -1090,7 +1090,7 @@
   },
   {
     "file": "node/root.go",
-    "line": 816,
+    "line": 818,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
     "at": "2fc8945be",
@@ -1100,7 +1100,7 @@
   },
   {
     "file": "node/security.go",
-    "line": 1197,
+    "line": 1357,
     "citation": "packages/protocol/src/session/case/CaseServer.ts:213-226",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "at": "2fc8945be",

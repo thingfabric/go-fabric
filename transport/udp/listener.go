@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/internal/loglimit"
 	"thingfabric.dev/go-fabric/internal/netiface"
+	"thingfabric.dev/go-fabric/internal/serverlife"
 	"thingfabric.dev/go-fabric/internal/udperr"
 	"thingfabric.dev/go-fabric/transport/route"
 )
@@ -59,6 +60,11 @@ var (
 	// ErrPayloadTooLarge surfaces when a Send call exceeds
 	// [MaxDatagramSize].
 	ErrPayloadTooLarge = errors.New("udp: payload exceeds Matter datagram limit")
+	// ErrReceiveStopped says that a role's socket no longer receives: its reads
+	// failed for good, or it was closed under the role, and it is not open again
+	// yet. bridge.Bridge.NetworkErr and controller.Controller.NetworkErr answer
+	// with it, as mdns.ErrReceiveStopped says it of DNS-SD.
+	ErrReceiveStopped = errors.New("udp: the socket stopped receiving")
 )
 
 // Handler is invoked by [Listener.Serve] for every received datagram.
@@ -128,7 +134,7 @@ type Listener struct {
 	sem chan struct{}
 	// inflight counts the dispatch goroutines still running a handler,
 	// ordered and unordered, for [Listener.WaitIdle].
-	inflight sync.WaitGroup
+	inflight serverlife.Count
 
 	// recoveredPanics counts handler panics [Listener.safeDispatch]
 	// recovered. Exposed via [Listener.RecoveredPanics] so a diagnostic
@@ -151,6 +157,9 @@ type Listener struct {
 	// socket: per platform, the state the choice of the egress interface
 	// needs on this socket (multicast_send_*.go).
 	mcast multicastSender
+	// joins are the multicast memberships of the kernel socket. A pointer, so
+	// the Listener stays comparable.
+	joins *groupJoins
 
 	// mu guards closed, set by the first [Listener.Close].
 	mu     sync.Mutex
@@ -212,7 +221,7 @@ func New(cfg Config) (*Listener, error) {
 // closes it. Its diagnostics go to slog.Default(). A conn that
 // implements [Handled] hears of every datagram's end.
 func NewFromConn(conn PacketConn) *Listener {
-	l := &Listener{conn: conn, sem: make(chan struct{}, maxConcurrentDispatch)}
+	l := &Listener{conn: conn, sem: make(chan struct{}, maxConcurrentDispatch), joins: &groupJoins{}}
 	if h, ok := conn.(Handled); ok {
 		l.handled = h
 	}
@@ -304,7 +313,7 @@ func (l *Listener) Serve(ctx context.Context, handler Handler) error {
 			// every read for maxConsecutiveReadErrors in a row, ends the
 			// loop — the caller then sees the error.
 			readErrors++
-			if socketGone(err) || readErrors >= maxConsecutiveReadErrors {
+			if udperr.Gone(err) || readErrors >= maxConsecutiveReadErrors {
 				return fmt.Errorf("udp: read: %w", err)
 			}
 			lines.Log(ctx, l.logger(), slog.LevelWarn, clock.MonotonicOf(clock.System{}), "matter.udp.read_error",
@@ -351,7 +360,7 @@ func (l *Listener) Serve(ctx context.Context, handler Handler) error {
 		// burst) drop the datagram — UDP is unreliable and peers retransmit.
 		select {
 		case l.sem <- struct{}{}:
-			l.inflight.Add(1)
+			l.inflight.Add()
 			go func() {
 				defer l.inflight.Done()
 				defer l.done()
@@ -401,20 +410,9 @@ func (l *Listener) safeDispatch(handler Handler, buf []byte, src *net.UDPAddr) {
 // WaitIdle blocks until every handler a dispatch goroutine is running
 // has returned, or ctx ends (its error is returned then). A host calls it
 // after the serve loop stopped, so that no handler — and no host code a
-// handler calls — still runs once shutdown reports done.
-func (l *Listener) WaitIdle(ctx context.Context) error {
-	done := make(chan struct{})
-	go func() {
-		l.inflight.Wait()
-		close(done)
-	}()
-	select {
-	case <-done:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
-	}
-}
+// handler calls — still runs once shutdown reports done. With nothing to wait
+// for it returns nil also when ctx has ended.
+func (l *Listener) WaitIdle(ctx context.Context) error { return l.inflight.Wait(ctx) }
 
 // RecoveredPanics reports how many handler panics this listener has
 // recovered since it was created. Non-zero means a wire-triggered bug
@@ -482,12 +480,6 @@ const (
 	maxConsecutiveReadErrors = 100
 	readErrorPause           = 10 * time.Millisecond
 )
-
-// socketGone reports a read error that no later read can recover from:
-// the descriptor is closed or is no socket.
-func socketGone(err error) bool {
-	return errors.Is(err, syscall.EBADF) || errors.Is(err, syscall.ENOTSOCK)
-}
 
 // logger is the Listener's logger; a value built without its constructor
 // logs through slog.Default().

@@ -152,7 +152,7 @@ func newLiveRegistryHarness(t *testing.T) *liveRegistry {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := sqlstore.Apply(context.Background(), lr.db); err != nil {
+	if err := sqlstore.Apply(context.Background(), lr.db, nil); err != nil {
 		t.Fatal(err)
 	}
 	lr.store = sqlstore.New(lr.db)

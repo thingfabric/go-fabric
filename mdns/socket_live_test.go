@@ -49,36 +49,6 @@ func skipUnlessMulticastV4(t *testing.T) {
 	}
 }
 
-func TestJoinMcast4_Success(t *testing.T) {
-	skipUnlessMulticastV4(t)
-	pc, err := joinMcast4()
-	if err != nil {
-		t.Skipf("no IPv4 multicast join on this host (a UDP 5353 socket joined to the mDNS group 224.0.0.251): %v", err)
-	}
-	if err := pc.Close(); err != nil {
-		t.Fatalf("Close: %v", err)
-	}
-}
-
-// TestJoinMcast6_ProbeAndClose: joinMcast6 either succeeds and closes, or
-// fails with an error — never (nil, nil).
-func TestJoinMcast6_ProbeAndClose(t *testing.T) {
-	if testing.Short() {
-		t.Skip("live multicast test: skipped under -short")
-	}
-	pc, err := joinMcast6()
-	if err != nil {
-		t.Logf("joinMcast6 failed (acceptable): %v", err)
-		return
-	}
-	if pc == nil {
-		t.Fatal("joinMcast6 returned (nil, nil)")
-	}
-	if err := pc.Close(); err != nil {
-		t.Fatalf("Close: %v", err)
-	}
-}
-
 // TestSockets_Lifecycle opens the sockets, sends on every link, and closes
 // them without hanging; a send after close is a no-op.
 func TestSockets_Lifecycle(t *testing.T) {
@@ -383,9 +353,8 @@ func TestSockets_JoinNewInterfaces(t *testing.T) {
 }
 
 // TestOpenSocketsWithoutInterface: with no interface to join, the sockets
-// open (a responder of a node without a network at start can publish and
-// join later), while joinMcast4 and joinMcast6 keep refusing such a socket
-// for the operational resolver.
+// open: a responder of a node without a network at start can publish, and a
+// controller started before the network can ask, and both join later.
 func TestOpenSocketsWithoutInterface(t *testing.T) {
 	if testing.Short() {
 		t.Skip("live multicast test: skipped under -short")
@@ -402,14 +371,6 @@ func TestOpenSocketsWithoutInterface(t *testing.T) {
 		t.Errorf("openSocketsOn(nil) joined %v / %v", s.joined4, s.joined6)
 	}
 	_ = s.close()
-	if pc, err := joinMcast4On(nil); err == nil {
-		_ = pc.Close()
-		t.Error("joinMcast4On(nil) accepted a socket joined on no interface")
-	}
-	if pc, err := joinMcast6On(nil); err == nil {
-		_ = pc.Close()
-		t.Error("joinMcast6On(nil) accepted a socket joined on no interface")
-	}
 }
 
 // TestSockets_ReceiveAfterJoinNew: sockets opened on no interface receive

@@ -555,9 +555,12 @@ func (s *Store) EraseEndpoint(ctx context.Context, nodeID string, ep datatype.En
 // imageTables are the tables of a node's image.
 var imageTables = []string{"matter_client_values", "matter_client_versions"}
 
+// nodeTables are the tables of all a node has: its image and its entries.
+var nodeTables = append(slices.Clone(imageTables), "matter_client_entries")
+
 // EraseNode implements client.Store: the image and the entries.
 func (s *Store) EraseNode(ctx context.Context, nodeID string) error {
-	return s.erase(ctx, append(slices.Clone(imageTables), "matter_client_entries"), true, "node", `node_id = ?`, nodeID)
+	return s.erase(ctx, nodeTables, true, "node", `node_id = ?`, nodeID)
 }
 
 // NodeIDs implements client.Store: the distinct node ids of the image's

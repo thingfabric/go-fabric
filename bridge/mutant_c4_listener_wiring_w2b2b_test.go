@@ -266,14 +266,14 @@ func TestReportServerChangeMarksAndAdvancesW2B2b(t *testing.T) {
 	}
 
 	scope := writeScope{endpoints: []datatype.EndpointNumber{ep.ID}}
-	b.holdWrite(context.Background(), scope, func() []im.WriteResult {
+	b.holdWrite(context.Background(), scope, func(context.Context) []im.WriteResult {
 		b.reportServerChange(context.Background(), mgr, ep, cluster, contract.Change{Attributes: []datatype.AttributeID{0}, Origin: contract.OriginHostSet}, true)
 		return nil
 	})
 	if v := ep.ClusterDataVersion(cluster); v != v0+1 {
 		t.Errorf("a host change held by a write moved the version %d → %d, want one advance", v0, v)
 	}
-	b.holdWrite(context.Background(), scope, func() []im.WriteResult {
+	b.holdWrite(context.Background(), scope, func(context.Context) []im.WriteResult {
 		b.reportServerChange(context.Background(), mgr, ep, cluster, contract.Change{Attributes: []datatype.AttributeID{0}, Origin: contract.OriginHostSet}, false)
 		return nil
 	})

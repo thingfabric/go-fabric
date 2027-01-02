@@ -127,13 +127,13 @@ which runs first; `Observers` is the facade's form of the same events.
 | Field | What it does | When nil or zero |
 | --- | --- | --- |
 | `OTA` (`controller.OTAConfig`) | the OTA push: the update manager (`Controller.SoftwareUpdates`) over an image store (`Images`, nil is an in-memory one without ledgers), with the OTA provider served at `controller.OTAProviderEndpoint` of the controller's own tree and its BDX responder (`Controller.BDX`) | no OTA push, no provider endpoint |
-| `Camera` (`controller.CameraConfig`) | the controller side of Matter cameras: the Camera Controller endpoint (`controller.CameraControllerEndpoint`) with a WebRtcTransportRequestor the fabric's cameras reach (`Controller.CameraRequestor`, `Controller.OnCameraSignal`), and the operational record of RootNodeID | no camera endpoint |
+| `Camera` (`controller.CameraConfig`) | the controller side of Matter cameras: the Camera Controller endpoint (`controller.CameraControllerEndpoint`) with a WebRtcTransportRequestor the fabric's cameras reach (`Controller.CameraRequestor`, `Controller.OnCameraSignal`) | no camera endpoint |
 | `GroupTransport` (`groups.MulticastTransport`) | the transport group messages leave on (`Controller.Groups`) | the controller's own UDP socket |
 | `TCP` (`controller.TCPConfig{Incoming, Outgoing, MaxInboundConnections}`) | a TCP listener (`Controller.TCPAddr`), holding at most `MaxInboundConnections` connections (zero is 256), and the TCP initiator | UDP only |
 | `TransportPreference` | the transport each peer prefers | UDP |
 | `PeerTiming` (`*client.Timing`) | the peer set's connection timing, overriding the defaults field-wise (a zero field keeps its default; a negative `ProvenAddressRetention` retains nothing) | `client/peer.DefaultTiming` |
 | `Networks`, `OwnNetworkProfile` | the network profiles' defaults and the profile our own MRP margin comes from | matter.js's defaults (`peer.DefaultTemplates`); `fast` |
-| `Advertise`, `Advertiser` | the `_matterd._udp` commissioner record and the advertiser publishing it | no record; `mdns.NewResponder()` when `Advertise` is set |
+| `Advertise`, `Advertiser` | the `_matterd._udp` commissioner record, and the advertiser publishing it and the controller's operational record (always) | no commissioner record; `mdns.NewResponder()` |
 | `Diagnostics` (`diag.Diagnostics{Capacity}`) | the size of the diagnostic trace (`Controller.DiagnosticEvents`, `Controller.OnDiagnosticEvent`) | 256 events |
 | `Metrics` (`contract.Metrics`) | the named counters and gauges (`controller.Metric…`) | nothing recorded |
 | `MaxReportBytesPerSession` | the bound on the report chunks a session's interactions with a paired node (the commissioning steps' included) hold while the rest arrive (`interaction.ErrReportTooLarge` past it; [limits](limits.md)); negative is `controller.ErrConfiguration` | `interaction.DefaultMaxReportBytesPerSession` (16 MiB) |
@@ -279,7 +279,7 @@ the kit server implements for host inputs: the switch's.
 | CameraAvStreamManagement | `UpdateVideoStreamRefCount`, `UpdateAudioStreamRefCount`, `UpdateSnapshotStreamRefCount`, `ReusableVideoStreamID`, `ReusableSnapshotStreamID`, `ResourceAvailable` |
 | Chime | `SoundsChanged` |
 | CommodityTariff | `SyncTime` (the poll the server runs itself with a `SyncInterval`) |
-| DeviceEnergyManagement | `Close` (stops its timers) |
+| DeviceEnergyManagement | `Close` (stops its timers and waits for the hook that runs) |
 | JointFabricAdministrator | `PeerAdministratorEndpoint`, `VIDVerifiedFabric` — [Joint Fabric](joint-fabric.md) |
 | JointFabricDatastore | the anchor and status setters, `AnchorFabricIndex`, the node, key set, admin, group, endpoint, binding and ACL operations (each pushing through the `DatastoreSync` before it returns), `RefreshNode`, `ForceAddGroup`, `ForceAddNodeKeySetEntry`, `Wait` — [Joint Fabric](joint-fabric.md) |
 | DishwasherAlarm, RefrigeratorAlarm, TemperatureAlarm | `ResetLatchedAlarms` |

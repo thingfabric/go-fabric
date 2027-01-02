@@ -73,7 +73,7 @@ func TestControllerStartupReportFailures(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 		defer cancel()
 		db := openSealerDB(t, filepath.Join(t.TempDir(), "controller.db"))
-		if err := store.Apply(ctx, db); err != nil {
+		if err := store.Apply(ctx, db, nil); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := db.ExecContext(ctx, `UPDATE matter_metadata SET value = ? WHERE key = 'store.schema_version'`, strconv.Itoa(store.SchemaVersion+1)); err != nil {

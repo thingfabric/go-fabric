@@ -6,6 +6,7 @@ package diagrecord
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"slices"
 	"sync"
@@ -27,6 +28,10 @@ const Kept = 20
 // report at prefix+"report.<id>" holding its full JSON. A report holds no
 // secret, so the keys are plain settings. A successful operation is kept
 // compact (no messages, no log).
+//
+// The index names every report there is a row of, so none is left behind
+// unknown: a dropped report's row is deleted before the index without it is
+// written, and its id stays in the index while the store refuses to delete it.
 type Keeper struct {
 	st     store.Settings
 	log    *slog.Logger
@@ -38,6 +43,12 @@ type Keeper struct {
 	// mu inside saveMu, so the stored index is always the last one; mu is
 	// never held across store I/O.
 	saveMu sync.Mutex
+	// unsaved are the kept reports the store refused, stale the ids of the
+	// dropped ones whose row it still has; the next save takes both. saveMu
+	// guards them.
+	unsaved map[string]*diagreport.Report
+	stale   []string
+
 	mu     sync.Mutex
 	byKind map[diagreport.Kind][]*diagreport.Report
 
@@ -156,7 +167,9 @@ func (k *Keeper) OnReport(fn func(ctx context.Context, s diagreport.Summary)) (u
 
 // Load reads the kept reports from the store; one that does not read — a
 // store error on its key, or JSON that does not parse — is dropped with a
-// log line, so one damaged report never stops the role.
+// log line, so one damaged report never stops the role. Its row, and that of a
+// report beyond the bound, is deleted with the next save. With an unreadable
+// index nothing names the rows any more, so every report's goes here.
 func (k *Keeper) Load(ctx context.Context) error {
 	if k.st == nil {
 		return nil
@@ -168,14 +181,20 @@ func (k *Keeper) Load(ctx context.Context) error {
 	var ids []string
 	if err := json.Unmarshal([]byte(v), &ids); err != nil {
 		k.log.Warn(k.msg+".index_unreadable", slog.Any("err", err))
+		if err := k.st.DeleteSettingsWithPrefix(ctx, k.prefix+"report."); err != nil {
+			k.log.Warn(k.msg+".not_deleted", slog.Any("err", err))
+		}
 		return nil
 	}
+	k.saveMu.Lock()
+	defer k.saveMu.Unlock()
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	for _, id := range ids {
 		raw, ok, err := k.st.GetSetting(ctx, k.ReportKey(id))
 		if err != nil {
 			k.log.Warn(k.msg+".unreadable", slog.String("report", id), slog.Any("err", err))
+			k.stale = append(k.stale, id)
 			continue
 		}
 		if !ok {
@@ -184,6 +203,11 @@ func (k *Keeper) Load(ctx context.Context) error {
 		r, err := diagreport.Parse([]byte(raw))
 		if err != nil {
 			k.log.Warn(k.msg+".unreadable", slog.String("report", id), slog.Any("err", err))
+			k.stale = append(k.stale, id)
+			continue
+		}
+		if len(k.byKind[r.Kind]) == Kept {
+			k.stale = append(k.stale, id)
 			continue
 		}
 		k.byKind[r.Kind] = append(k.byKind[r.Kind], r)
@@ -193,7 +217,7 @@ func (k *Keeper) Load(ctx context.Context) error {
 
 // Add keeps r — compacted when it succeeded — drops the oldest of its kind
 // beyond the bound, persists the change and tells the observers. A store
-// error is logged: the report stays in memory.
+// error is logged: the report stays in memory, and the next save takes it.
 func (k *Keeper) Add(ctx context.Context, r *diagreport.Report) {
 	if r.Outcome == diagreport.OutcomeSucceeded {
 		r = r.Compacted()
@@ -232,29 +256,47 @@ func (k *Keeper) indexLocked() []string {
 	return ids
 }
 
+// persist saves r, the index and what the store refused before, and deletes the
+// rows of the dropped reports. The caller holds saveMu.
 func (k *Keeper) persist(ctx context.Context, r *diagreport.Report, dropped []*diagreport.Report, index []string) error {
-	body, err := json.Marshal(r)
-	if err != nil {
-		return err
+	if k.unsaved == nil {
+		k.unsaved = map[string]*diagreport.Report{}
 	}
-	idx, err := json.Marshal(index)
-	if err != nil {
-		return err
-	}
-	if err := k.st.SetSettings(ctx, map[store.SettingKey]string{
-		k.ReportKey(r.ID): string(body),
-		k.IndexKey():      string(idx),
-	}); err != nil {
-		return err
-	}
-	if len(dropped) == 0 {
-		return nil
-	}
-	keys := make([]store.SettingKey, 0, len(dropped))
+	k.unsaved[r.ID] = r
 	for _, d := range dropped {
-		keys = append(keys, k.ReportKey(d.ID))
+		delete(k.unsaved, d.ID)
+		k.stale = append(k.stale, d.ID)
 	}
-	return k.st.DeleteSettings(ctx, keys...)
+	var refused error
+	if len(k.stale) > 0 {
+		keys := make([]store.SettingKey, 0, len(k.stale))
+		for _, id := range k.stale {
+			keys = append(keys, k.ReportKey(id))
+		}
+		if refused = k.st.DeleteSettings(ctx, keys...); refused == nil {
+			k.stale = nil
+		}
+	}
+	values := make(map[store.SettingKey]string, len(k.unsaved))
+	for id, u := range k.unsaved {
+		body, err := json.Marshal(u)
+		if err != nil {
+			delete(k.unsaved, id) // it will never encode
+			refused = errors.Join(refused, err)
+			continue
+		}
+		values[k.ReportKey(id)] = string(body)
+	}
+	idx, err := json.Marshal(append(index, k.stale...))
+	if err != nil {
+		return err
+	}
+	values[k.IndexKey()] = string(idx)
+	if err := k.st.SetSettings(ctx, values); err != nil {
+		return errors.Join(refused, err)
+	}
+	clear(k.unsaved)
+	return refused
 }
 
 // Summaries are the kept reports' heads, newest first: of kind, or of

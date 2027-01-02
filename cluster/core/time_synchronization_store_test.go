@@ -146,7 +146,7 @@ func TestTimeSyncClearedDefaultNTPStaysNull(t *testing.T) {
 	if ev, _ := sig.seen(); !slices.Equal(ev, []datatype.EventID{tsdef.EventTimeFailure}) {
 		t.Errorf("events %v, want TimeFailure", ev)
 	}
-	again.Stop()
+	_ = again.Stop(t.Context())
 	if len(ntp.servers) != 0 {
 		t.Errorf("NTP servers asked: %q, want none", ntp.servers)
 	}
@@ -163,7 +163,7 @@ func TestTimeSyncEmptyDefaultNTPNamesNoServer(t *testing.T) {
 	}, "")
 	srv.Start(context.Background())
 	sig.wait(t, "TimeFailure")
-	srv.Stop()
+	_ = srv.Stop(t.Context())
 	if ev, _ := sig.seen(); !slices.Equal(ev, []datatype.EventID{tsdef.EventTimeFailure}) || len(ntp.servers) != 0 {
 		t.Errorf("events %v, NTP servers asked %q; want TimeFailure and none", ev, ntp.servers)
 	}

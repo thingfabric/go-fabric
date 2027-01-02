@@ -20,7 +20,9 @@ import (
 // demand.
 type inlineQueue struct{ jobs []func() }
 
-func (q *inlineQueue) Enqueue(fn func()) { q.jobs = append(q.jobs, fn) }
+func (q *inlineQueue) Enqueue(ctx context.Context, fn func(context.Context)) {
+	q.jobs = append(q.jobs, func() { fn(ctx) })
+}
 
 func (q *inlineQueue) drain() {
 	for _, fn := range q.jobs {

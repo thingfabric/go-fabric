@@ -5,6 +5,7 @@ package client
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/netip"
@@ -408,7 +409,8 @@ func ICDRegistering(c *ICDClient) bool {
 // a second call that passed its check before the first's ForAddress does.
 func CompleteOperation(ctx context.Context, r *Registry, n *Node, o CompleteOptions) error {
 	addr, _ := n.PeerAddress()
-	return r.completeOperation(ctx, n, addr, o)
+	unsaved, err := r.completeOperation(ctx, n, addr, o)
+	return errors.Join(unsaved, err)
 }
 
 // AddRecordAddress adds a to n's record addresses, as a discovery would.

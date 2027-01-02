@@ -34,6 +34,12 @@ type PAA struct {
 	// root of another layer. matter.js keeps trusting it
 	// (BD-Matter-Controller-DclWithdrawnRoots).
 	WithdrawnAt time.Time
+	// Outdated belongs to the answer of a store that has no such root: why the
+	// store may not know a root its source lists, such as the error of its last
+	// update. nil is a store that is up to date, or that has no source it asks.
+	// [Validate] names it in the refusal, so that a ledger nobody reached is not
+	// taken for a device without a trusted root.
+	Outdated error
 }
 
 func (p *PAA) withdrawn() bool { return !p.WithdrawnAt.IsZero() }
@@ -46,7 +52,8 @@ func (p *PAA) withdrawn() bool { return !p.WithdrawnAt.IsZero() }
 // Commission that is canceled ends the lookups it started.
 type PAAStore interface {
 	// PAA returns the root whose subject key identifier is skid; false
-	// when the store has none or the lookup ended with ctx.
+	// when the store has none or the lookup ended with ctx, the [PAA] then
+	// empty but for Outdated.
 	PAA(ctx context.Context, skid []byte) (PAA, bool)
 	// AcceptsTestCertificates reports whether a test root is trusted as
 	// one; when false a test root is an error finding

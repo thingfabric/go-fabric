@@ -374,8 +374,10 @@ type Network struct {
 	PreferIPv4 bool
 	// OpenListener, when set, opens the node's UDP listener in place of
 	// binding Listen: a socket the host bound itself, a userspace one, or
-	// an in-memory network's (udp.NewFromConn). [Node.Start] calls it
-	// once; [Node.Stop] closes what it returned. It carries UDP only:
+	// an in-memory network's (udp.NewFromConn). [Node.Start] calls it, and
+	// the node again whenever that socket failed for good: the former one
+	// is closed then, and the new one must have the same port. [Node.Stop]
+	// closes what it returned last. It carries UDP only:
 	// with TCP.Incoming [New] fails (bridge.ErrOpenListenerWithTCP).
 	OpenListener func() (*UDPListener, error)
 	// TCP selects the Matter TCP transport; the zero value is TCP off. A
@@ -908,6 +910,9 @@ type Store interface {
 type StorePath struct {
 	// Path is the file; required.
 	Path string
+	// MustExist refuses a file that is missing, empty or never held a store
+	// with [store.ErrNoStore] ([StoreDB].MustExist), and creates none.
+	MustExist bool
 	// Sealer seals the credential store's secrets ([StoreDB].Sealer).
 	Sealer Sealer
 	// Credentials overrides the credential store built on the file
@@ -929,6 +934,16 @@ type StorePath struct {
 type StoreDB struct {
 	// DB is the database; required.
 	DB *sql.DB
+	// MustExist makes New refuse a database that holds no store of an
+	// earlier start, with [store.ErrNoStore] and before anything is written
+	// into it. Without it such a database starts a new node, without fabrics
+	// and with new endpoint numbers, and New logs a warning
+	// (matter.node.store.new), which a first start has too. A host that knows
+	// it ran before sets it, so that a file that was lost, a volume that is
+	// not mounted or a wrong path does not pass for a first start. A store
+	// [Node.FactoryReset] erased holds one. A host whose own tool creates the
+	// tables asks [store.Inspect] itself, before that tool runs.
+	MustExist bool
 	// Sealer seals the secrets of the credential store the node builds on
 	// the database (opt-in): New applies the schema (store.Apply) and
 	// opens the store with store.NewSealed, which seals the clear rows it
@@ -967,11 +982,11 @@ type StorePorts struct {
 }
 
 func (s StorePath) spec() storeSpec {
-	return storeSpec{Path: s.Path, Sealer: s.Sealer, Credentials: s.Credentials, Endpoints: s.Endpoints}
+	return storeSpec{Path: s.Path, MustExist: s.MustExist, Sealer: s.Sealer, Credentials: s.Credentials, Endpoints: s.Endpoints}
 }
 
 func (s StoreDB) spec() storeSpec {
-	return storeSpec{DB: s.DB, Sealer: s.Sealer, Credentials: s.Credentials, Endpoints: s.Endpoints}
+	return storeSpec{DB: s.DB, MustExist: s.MustExist, Sealer: s.Sealer, Credentials: s.Credentials, Endpoints: s.Endpoints}
 }
 
 func (s StorePorts) spec() storeSpec {
@@ -984,6 +999,7 @@ func (s StorePorts) spec() storeSpec {
 type storeSpec struct {
 	Path        string
 	DB          *sql.DB
+	MustExist   bool
 	Sealer      Sealer
 	Credentials StorePort
 	Endpoints   EndpointStore

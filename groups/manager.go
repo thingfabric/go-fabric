@@ -1183,28 +1183,28 @@ func (m *Manager) removeEndpoint(ctx context.Context, fabricIndex datatype.Fabri
 			existing = true
 			rest := slices.DeleteFunc(slices.Clone(e.Endpoints), func(ep datatype.EndpointNumber) bool { return ep == endpoint })
 			if len(rest) == 0 {
-				if err := m.st.RemoveGroupTableEntry(ctx, fabricIndex, id); err != nil {
-					return fmt.Errorf("groups: remove group %d: %w", id, err)
-				}
-				m.mu.Lock()
-				delete(f.table, id)
-				m.mu.Unlock()
-				applied, removed = true, true
 				// A group that lost its last endpoint is deleted, not kept as
 				// a Groupcast member without endpoints: matter.js
 				// GroupcastServer #handleGroupTableChanged /
 				// #applyPendingAndDerive prune the groupProperties of a group
 				// that left the group table (CHIP kDeleteGroupIfEmpty) unless
 				// a Groupcast command kept it sender-only (retainSender, the
-				// retainedSenderOnly mark).
-				if hasProps && !retainSender {
-					if err := m.st.RemoveGroupcastGroup(ctx, fabricIndex, id); err != nil {
-						return fmt.Errorf("groups: remove groupcast group %d: %w", id, err)
-					}
-					m.mu.Lock()
-					delete(f.props, id)
-					m.mu.Unlock()
+				// retainedSenderOnly mark). Both go in one write, or a
+				// refusal between them would leave such a member behind.
+				remove, whole := m.st.RemoveGroupTableEntry, hasProps && !retainSender
+				if whole {
+					remove = m.st.RemoveGroup
 				}
+				if err := remove(ctx, fabricIndex, id); err != nil {
+					return fmt.Errorf("groups: remove group %d: %w", id, err)
+				}
+				m.mu.Lock()
+				delete(f.table, id)
+				if whole {
+					delete(f.props, id)
+				}
+				m.mu.Unlock()
+				applied, removed = true, true
 				continue
 			}
 			if err := m.st.UpsertGroupTableEntry(ctx, store.GroupTableEntry{

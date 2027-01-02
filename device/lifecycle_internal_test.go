@@ -127,7 +127,7 @@ func TestLifecycleThroughTheSeam(t *testing.T) {
 		t.Errorf("the host was told reachable %v, names %v", host.reachable, host.names)
 	}
 	host.mu.Unlock()
-	detach()
+	_ = detach(context.Background()).Wait(context.Background())
 	// A part added to a bound device is bound with it.
 	owner, err := NewBridgedNode(context.Background(), testOptions("owner"))
 	if err != nil {
@@ -147,7 +147,7 @@ func TestLifecycleThroughTheSeam(t *testing.T) {
 	if n, ok := part.EndpointNumber(); !ok || n != 8 {
 		t.Errorf("the part's EndpointNumber %d, %v; want 8", n, ok)
 	}
-	detachOwner()
+	_ = detachOwner(context.Background()).Wait(context.Background())
 	if _, ok := lamp.EndpointNumber(); ok {
 		t.Error("an endpoint number after detach")
 	}
@@ -174,14 +174,14 @@ func TestDeviceClockAndQueue(t *testing.T) {
 	tk.Stop()
 
 	q := newQueue(&deviceClock{}, nil)
-	q.Enqueue(func() { t.Error("ran on a stopped queue") })
-	q.Enqueue(nil)
-	q.Stop() // not running: a no-op
+	q.Enqueue(context.Background(), func(context.Context) { t.Error("ran on a stopped queue") })
+	q.Enqueue(context.Background(), nil)
+	_ = q.Stop(context.Background()).Wait(context.Background()) // not running: a no-op
 	q.Start()
 	q.Start() // running: a no-op
 	done := make(chan struct{})
-	q.Enqueue(func() { close(done) })
-	q.Stop()
+	q.Enqueue(context.Background(), func(context.Context) { close(done) })
+	_ = q.Stop(context.Background()).Wait(context.Background())
 	<-done
 }
 

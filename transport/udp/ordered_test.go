@@ -255,3 +255,63 @@ func TestOrderedBacklogLeavesRoomForAnotherSource(t *testing.T) {
 		t.Fatalf("pending %d after displacements, want %d", pending, maxOrderedBacklog+1)
 	}
 }
+
+// TestAHandlerPastItsTurnHoldsNoPlace: the handlers that gave their turn up and run
+// on, as many as there are places and more, keep no datagram of another stream out;
+// WaitIdle still waits for them.
+func TestAHandlerPastItsTurnHoldsNoPlace(t *testing.T) {
+	block := make(chan struct{})
+	served := make(chan struct{})
+	const other = maxConcurrentDispatch + 2
+	o := newOrderedDispatch(keyOf, func(buf []byte, _ *net.UDPAddr, release func()) {
+		if buf[0] == 2 {
+			close(served)
+			return
+		}
+		release()
+		<-block
+	})
+	l := &Listener{}
+	waiting := func() int {
+		o.mu.Lock()
+		defer o.mu.Unlock()
+		return o.pending
+	}
+	for i := range maxConcurrentDispatch + 1 {
+		o.enqueue(l, uint32(i%8), false, []byte{1}, nil) //nolint:gosec // small
+		if i%64 == 0 {
+			poll(5*time.Second, func() bool { return waiting() < 8 })
+		}
+	}
+	poll(5*time.Second, func() bool { return waiting() == 0 })
+	o.enqueue(l, other, false, []byte{2}, nil)
+	limit, done := context.WithTimeout(t.Context(), 5*time.Second)
+	defer done()
+	select {
+	case <-served:
+	case <-limit.Done():
+		t.Error("the datagram of another stream was dropped")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Millisecond)
+	defer cancel()
+	if err := l.WaitIdle(ctx); err == nil {
+		t.Error("WaitIdle returned while handlers run")
+	}
+	close(block)
+	if err := l.WaitIdle(t.Context()); err != nil {
+		t.Error(err)
+	}
+}
+
+// TestWaitIdleWithNothingRunning: a listener that runs no handler is idle, whatever
+// the state of the context that bounds the wait.
+func TestWaitIdleWithNothingRunning(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	for range 200 {
+		if err := (&Listener{}).WaitIdle(ctx); err != nil {
+			t.Fatalf("WaitIdle = %v, want nil", err)
+		}
+	}
+}

@@ -80,6 +80,27 @@ func JoinsFinding(m *diagreport.StartMDNS, unobserved string) diagreport.Finding
 	return f
 }
 
+// PublicationFinding states whether the advertiser took the records, err being
+// its refusal: [diagreport.CodeMDNSPortUnavailable] when its sockets did not open,
+// [diagreport.CodeMDNSPublishFailed] for any other reason. rec takes the refusal
+// into the report's body, where the diagnosis reads it.
+func PublicationFinding(rec *StartRecorder, err error) diagreport.Finding {
+	if err == nil {
+		return diagreport.Finding{Probe: diagreport.ProbePublication, OK: true}
+	}
+	code := diagreport.CodeMDNSPublishFailed
+	rec.Body(func(b *diagreport.Startup) {
+		if b.MDNS == nil {
+			b.MDNS = &diagreport.StartMDNS{}
+		}
+		notPublished(b.MDNS, err.Error())
+		if b.MDNS.BindError != "" {
+			code = diagreport.CodeMDNSPortUnavailable
+		}
+	})
+	return finding(diagreport.ProbePublication, code, fmt.Sprintf("The advertiser refused a record: %v. It is offered again until the advertiser takes it.", err))
+}
+
 // AttestationFinding states the node's attestation material: the CSA
 // test material is [diagreport.CodeAttestationTestChain], a property of the
 // node, not a failure; a provider's is not known before a commissioner asks.

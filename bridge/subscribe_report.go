@@ -202,7 +202,7 @@ func (b *Bridge) subjectReadsNothing(ctx context.Context, dispatcher im.Dispatch
 	}
 	b.mu.RLock()
 	lister := b.aclLister
-	gen := b.servedGen
+	gen := b.served.generation()
 	b.mu.RUnlock()
 	if lister == nil || b.aclWriteInProgress(target.subject.Fabric) {
 		return false
@@ -578,13 +578,27 @@ func (b *Bridge) noteSubscriptionSendError(sub *subscription.Subscription, op st
 		}
 		return
 	}
-	st.close(sub, endReportUnacknowledged, failures)
+	// The peer may hold the subscription for an hour to come and show old values
+	// that long: it becomes a former one, which is tried again.
+	target, _ := st.live()
+	former := b.keepFormer(sub, target)
+	closed := st.close(sub, endReportUnacknowledged, failures)
+	attrs := []any{
+		slog.Int("subscription_id", int(sub.ID)),
+		slog.Int("send_failures", failures),
+		slog.String("op", op),
+		slog.String("hint", "consecutive send-error cap reached; subscription reaped"),
+	}
+	if former != nil {
+		if !closed {
+			// Another end came first, and that one is the peer's or its session's.
+			b.resumption.former.drop(former, func(id uint32) bool { return id == sub.ID })
+		} else if pause, _, ok := b.armFormer(former); ok {
+			attrs = append(attrs, slog.Duration("retry_in", pause))
+		}
+	}
 	if b.logger != nil {
-		b.logger.Info("matter.subscribe.peer_unreachable",
-			slog.Int("subscription_id", int(sub.ID)),
-			slog.Int("send_failures", failures),
-			slog.String("op", op),
-			slog.String("hint", "consecutive send-error cap reached; subscription reaped"))
+		b.logger.Info("matter.subscribe.peer_unreachable", attrs...)
 	}
 }
 

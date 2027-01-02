@@ -13,7 +13,7 @@ import (
 
 // NewPeripheral returns [ErrUnsupported]: BlueZ is Linux's (ADR 0024
 // decision 6 keeps macOS and Windows out while they need cgo).
-func NewPeripheral(context.Context, PeripheralOptions) (*Peripheral, error) {
+func NewPeripheral(context.Context, Options) (*Peripheral, error) {
 	return nil, ErrUnsupported
 }
 

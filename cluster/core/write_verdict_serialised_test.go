@@ -290,7 +290,7 @@ func newGatedOtaRequestor(t *testing.T) (*core.OTASoftwareUpdateRequestor, *gate
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(r.Stop)
+	t.Cleanup(func() { _ = r.Stop(context.Background()) })
 	return r, st
 }
 

@@ -38,6 +38,7 @@ var (
 //nolint:errcheck,forcetypeassert // a setter of the wrong type is a build defect: it panics at initialisation, by design
 var (
 	setOwedFabricEvent = facadeseam.SetOwedFabricEvent.(func(*OperationalCredentialsServer, func(ctx context.Context, hooks, ack func(context.Context))))
+	setRollbackOwed    = facadeseam.SetRollbackOwed.(func(*OperationalCredentialsServer, func(retry func(ctx context.Context) (done bool))))
 	setFabricStays     = facadeseam.SetFabricStays.(func(*OperationalCredentialsServer, func(fabricIndex datatype.FabricIndex)))
 	ownFabricState     = facadeseam.OwnFabricState.(func(*Bridge))
 )

@@ -71,6 +71,8 @@ func (m *lockProbingMember) JoinGroup(group net.IP) error {
 	return nil
 }
 
+func (m *lockProbingMember) RejoinGroups() {}
+
 func (m *lockProbingMember) LeaveGroup(net.IP) error {
 	_ = m.b.joinedGroupAddresses()
 	return nil

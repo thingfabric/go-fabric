@@ -13,6 +13,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
@@ -261,7 +262,7 @@ func TestADisabledInterfaceStopsTheRejoin(t *testing.T) {
 	}
 	life, stop := context.WithCancel(t.Context())
 	defer stop()
-	w.Start(life)
+	w.Start(t.Context(), life)
 	awaitJoin(t, d)
 	if got := clk.Armed(); len(got) != 1 {
 		t.Fatalf("armed %v after the failed join at Start, want the next attempt", got)
@@ -379,4 +380,39 @@ func TestAScanEndingLeavesARejoinStartedMeanwhileTheDriver(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("the command was not answered")
 	}
+}
+
+// TestStartWaitsNoLongerThanItsContext: the join at Start holds Start while
+// its context lasts; the join itself goes on under the server's lifetime.
+func TestStartWaitsNoLongerThanItsContext(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		st := memstore.New()
+		var armed atomic.Bool
+		before := newLinkDriver("home")
+		seed, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Version: versiontest.Profile(), Driver: before, Store: st}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		commissionHome(t, seed, before, &armed)
+
+		d := newHeldDriver()
+		w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Version: versiontest.Profile(), Driver: d, Store: st}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		changed := netcommChanged(w)
+		ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+		defer cancel()
+		begun := time.Now()
+		w.Start(ctx, t.Context())
+		if took := time.Since(begun); took != 3*time.Second {
+			t.Errorf("Start held for %v with a context of 3s", took)
+		}
+		if _, cancelled := d.stats(); cancelled != 0 {
+			t.Error("the end of Start's context cancelled the join")
+		}
+		close(d.release)
+		awaitConnected(t, w, changed, "home")
+	})
 }

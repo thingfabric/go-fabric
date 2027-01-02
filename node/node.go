@@ -42,7 +42,9 @@ import (
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/inflight"
 	obs "thingfabric.dev/go-fabric/internal/observe"
+	"thingfabric.dev/go-fabric/internal/sealseam"
 	"thingfabric.dev/go-fabric/internal/serialqueue"
+	"thingfabric.dev/go-fabric/internal/serverlife"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/surface"
@@ -59,18 +61,20 @@ var ErrStopped = errors.New("node: stopped")
 // bridge's start failed closed: the stored fabrics could not be listed or
 // a fabric's CASE identity did not load (the node is then not opened for
 // commissioning, and a fabric whose identity did not load is not
-// reachable over CASE), the ICD did not enter active mode, or — with a
+// reachable over CASE; what the store only failed to return is read again
+// with a growing pause while the node runs, and served then), the ICD did not enter active mode, or — with a
 // Groups server assembled — the group send socket did not open
 // ([groups.Manager.Sender] answers groups.ErrNoInterface; without one the
 // failure is only logged). The node runs and counts as started — Stop
 // takes it down; [Node.Run] logs the error and keeps running.
 var ErrStartIncomplete = errors.New("node: start incomplete: the node runs, but steps failed closed")
 
-// ErrStopIncomplete is wrapped by a [Node.Stop] whose bridge stopped
-// with a bounded wait cut short (bridge.ErrStopIncomplete): a handler of
-// the run may still be running. The node is stopped; a store it opened
-// for [StorePath].Path stays open, which the error says, and the next Stop
-// closes it.
+// ErrStopIncomplete is wrapped by a [Node.Stop] whose context ended while
+// something of the run had not returned: a handler (bridge.ErrStopIncomplete),
+// or the host's own code, such as a queued callback, an [OTAApplier] or a participant of
+// the fail-safe's rollback. The node is stopped: the controllers heard goodbye, and the
+// socket is closed. A store it opened for [StorePath].Path stays open, which the error says;
+// the next Stop waits for the host's code again and closes the store.
 var ErrStopIncomplete = bridge.ErrStopIncomplete
 
 // ErrNotStarted is returned by a call that needs the running node's
@@ -80,9 +84,11 @@ var ErrStopIncomplete = bridge.ErrStopIncomplete
 // before Start completed: a window needs the node's socket.
 var ErrNotStarted = errors.New("node: not started")
 
-// operationalTimeInterval is how often the operational time is persisted
-// while the node runs (the daemon's time.Minute, main.go:420 at b4ea1f96^).
-const operationalTimeInterval = time.Minute
+// operationalTimes is when the operational time is persisted while the node runs,
+// beside the stop's write: soon after a start, then hourly. The attribute counts
+// hours, so a process that is killed loses less than half of its run and never more
+// than an hour, and an idle node does not write to its medium every minute for good.
+var operationalTimes = clock.RetrySchedule{InitialInterval: time.Minute, BackoffFactor: 2, MaximumInterval: time.Hour}
 
 // stopTimeout bounds the Stop [Node.Run] performs once its context ends
 // (the daemon's 5 s, main.go:422 at b4ea1f96^).
@@ -97,6 +103,8 @@ type Node struct {
 	// store is Config.Store resolved; openStores fills its DB, Credentials
 	// and Endpoints.
 	store storeSpec
+	// storeNew: the database held no store of an earlier start.
+	storeNew bool
 	// ownedDB is the handle opened for a StorePath, closed (and
 	// cleared) by Stop; nil for a host's own. keepOwnedDB keeps it open
 	// across the stop a FactoryReset makes, which erases it afterwards.
@@ -229,7 +237,7 @@ type Node struct {
 	// and Aggregator use: Config.EndpointState, else persisted.
 	endpoints EndpointState
 	// groupTx is the socket group messages leave through (groupsend.go).
-	groupTx *UDPListener
+	groupTx *groupSocket
 	// groupSendAddr overrides the group send socket's bind address
 	// (groupSendAddr) in a test; empty binds the default.
 	groupSendAddr string
@@ -287,13 +295,23 @@ type Node struct {
 	// that only a fail-safe added leaves it false, so the fail-safe's
 	// rollback of that fabric decommissions nothing.
 	commissioned atomic.Bool
-	cancel       context.CancelFunc
-	keeperWG     sync.WaitGroup
+	// reads is what the store did not return of the fabrics (fabric_load.go).
+	reads fabricReads
+	// later is what the store refused or did not return, tried again (later.go).
+	later  laterWork
+	cancel context.CancelFunc
+	// keepers are the goroutines Stop waits for ([Node.goKeeper]).
+	keepers serverlife.Life
+	// rollback is the fail-safe's expiry at the stop ([Node.expireForStop]).
+	rollback serverlife.Life
+	// callbacksLeft is what the devices' queues and the node's own still had to
+	// run when the stop ended them.
+	callbacksLeft serialqueue.Drain
 	// keeperMu orders the keepers a handler starts (goKeeper:
 	// reopenWhenIdle's, leaveRadioWhenCommissioned's) against Stop:
 	// stopLocked sets stopping under it before the teardown, and a keeper
-	// is added to keeperWG — and a reopen opens the window — only under
-	// it while stopping is clear. So no Add races keeperWG.Wait (a handler
+	// is added to keepers — and a reopen opens the window — only under
+	// it while stopping is clear. So none is missed by Stop's wait (a handler
 	// can outlive br.Stop's bounded wait), no keeper starts once Stop
 	// began, and no window opens after br.Stop stopped the window's timer.
 	keeperMu sync.Mutex
@@ -330,6 +348,9 @@ type Node struct {
 	// only once the bridge stopped too, so a Stop whose bridge stop gave
 	// up is resumed by the next one.
 	stopBegun bool
+	// stopDone: nothing of the run is left ([Node.awaitStop]), and the store is
+	// the host's to close or the next Stop's.
+	stopDone bool
 	// rolledBackReported: Start ran the fabric hooks the store owes
 	// (deliverOwedFabricEvents); a Start after a failed one does not run
 	// them again. Under lifecycle.
@@ -412,6 +433,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 		store: cfg.Store.spec(),
 	}
 	n.peerClient.template = cfg.PeerClient
+	n.cfg.Observers, _ = n.paced(cfg.Observers)
 	n.life, n.cancel = context.WithCancel(context.WithoutCancel(ctx))
 	n.windowLife, n.cancelWindow = context.WithCancel(n.life)
 	if n.version, err = cfg.Surface.Version.Profile(); err != nil {
@@ -436,12 +458,15 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 		return nil, err
 	}
 	n.store.Credentials = n.st
+	if err := n.finishFactoryReset(ctx); err != nil {
+		return nil, err
+	}
 	// The kept diagnostic reports, and the report of an attempt a restart
 	// interrupted under an armed fail-safe.
 	if err := n.loadDiagnosticReports(ctx); err != nil {
 		return nil, err
 	}
-	n.persisted = persisted{st: n.st, logger: n.logger, salt: uniqueIDRotationSalt(cfg.RotateUniqueIDs)}
+	n.persisted = persisted{st: n.st, logger: n.logger, salt: uniqueIDRotationSalt(cfg.RotateUniqueIDs), saveLater: n.saveLater}
 	n.nonVolatile = &nonVolatile{n: n}
 	n.endpoints = cfg.endpointState(n.persisted)
 	// The host's group manager when it supplies one (its assembler mounts
@@ -483,7 +508,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 		if err != nil {
 			return nil, fmt.Errorf("node: endpoint assembler: %w", err)
 		}
-		n.agg = &Aggregator{n: n}
+		n.agg = &Aggregator{n: n, reassembling: make(chan struct{}, 1), closeBudget: serverCloseBudget}
 		snapshotter = n.agg.snapshot
 	}
 	// The binding manager reads the topology the bridge serves.
@@ -550,6 +575,8 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 	n.caseIDs = newCaseIdentities(n.logger, n.groups)
 	n.caseIDs.clock = n.cfg.Clock
 	n.caseIDs.resumptions = n.st
+	n.caseIDs.oweKeys = n.oweIdentityKeys
+	n.caseIDs.oweSweep = n.oweRecordSweep
 	// A KeySetWrite or KeySetRemove reloads the fabric's group state; the
 	// CASE identity follows key set 0 (matter.js Fabric.destinationIdsFor
 	// reads the fabric's KeySets, which GroupKeyManagementServer.keySetWrite
@@ -568,6 +595,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 		testEnableKey:           n.testEventTriggerConfig().EnableKey,
 		testEventTriggers:       n.testEventTriggers(),
 		logs:                    ringLogs{n.diagRing},
+		saveLater:               n.saveLater,
 	}); err != nil {
 		return nil, err
 	}
@@ -620,6 +648,11 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 		ble: cfg.Network.hasBLE(), clk: clock.Or(n.cfg.Clock),
 		onDemand: cm.WindowOnDemand, unlessStopping: n.unlessStopping,
 	}
+	n.window.retryBLE = func() {
+		n.tryLater("ble", func(context.Context) bool {
+			return n.window.settleBLE(n.windowLife, n.br.CommissioningWindow()) //nolint:contextcheck // the window's advertising outlives the attempt
+		})
+	}
 	if rec := n.pairRec; rec != nil {
 		h := n.window
 		h.onWindow = func(w *bridge.CommissioningWindow, st bridge.WindowState) { rec.window(w, st, h) } //nolint:contextcheck // a kept report is written under the node's lifetime (keepReport), not a caller's context
@@ -650,6 +683,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 	// ObserveAsync hooks it queued, as one delivered at start.
 	setOwedFabricEvent(n.root.OperationalCredentials, n.owedFabricEvent)
 	setFabricStays(n.root.OperationalCredentials, n.sessionEvents.fabricStays)
+	setRollbackOwed(n.root.OperationalCredentials, func(retry func(ctx context.Context) (done bool)) { n.tryLater("fabric rollback", retry) })
 	n.root.OperationalCredentials.OnFabricChanged(n.observedFabricChanged)
 
 	n.wireEventsUTC()
@@ -666,14 +700,16 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 		n.br.EventLog().SeedNumber(datatype.EventNumber(ceiling))
 	}
 	// A refused ceiling stays unwritten in the log too, which writes it
-	// again at the next event (im.EventLog.SetCeilingPersistence).
+	// again at the next event (im.EventLog.SetCeilingPersistence); without one the
+	// node does. One warning stands for all that are refused in a row.
+	var ceilingRefused atomic.Bool
 	n.br.EventLog().SetCeilingPersistence(func(ceiling datatype.EventNumber) error { //nolint:contextcheck // runs per event-number ceiling, for the node's lifetime: under n.life's values, not New's call
 		// The node's values, not its cancellation: a ceiling an event
 		// during Stop raises is still written.
 		life := context.WithoutCancel(n.life)
 		err := n.st.SetMetadataCounter(life, store.MetadataKeyEventNumber, uint64(ceiling))
-		if err != nil {
-			n.logger.WarnContext(life, "eventlog.persist_ceiling", slog.Any("err", err))
+		if refused := err != nil; ceilingRefused.Swap(refused) != refused && refused {
+			n.saveLater(life, "event number ceiling", err, func(context.Context) error { return n.br.EventLog().PersistCeiling() })
 		}
 		return err
 	}, 0)
@@ -725,7 +761,7 @@ func hostAdvertiser(m MDNS) Advertiser {
 // with their schemas applied (persist.go:95-110).
 func (n *Node) openStores(ctx context.Context) error {
 	if path := n.store.Path; path != "" {
-		db, err := openStorePath(path)
+		db, err := openStorePath(path, n.store.MustExist)
 		if err != nil {
 			return err
 		}
@@ -735,8 +771,20 @@ func (n *Node) openStores(ctx context.Context) error {
 	sc := n.store
 	n.st = sc.Credentials
 	if sc.DB != nil {
-		if err := store.Apply(ctx, sc.DB); err != nil {
+		found, err := store.Inspect(ctx, sc.DB)
+		if err != nil {
+			return fmt.Errorf("node: %w", err)
+		}
+		n.storeNew = !found.Initialized
+		if n.storeNew && sc.MustExist {
+			return fmt.Errorf("node: %w: %q", store.ErrNoStore, found.Path)
+		}
+		if err := store.Apply(ctx, sc.DB, n.logger); err != nil {
 			return fmt.Errorf("node: apply store schema: %w", err)
+		}
+		if n.storeNew {
+			n.logger.WarnContext(ctx, "matter.node.store.new", slog.String("path", found.Path),
+				slog.String("detail", "the database held no store: the node starts new, paired with no controller. Right for a first start; otherwise the database is missing, empty or at another path: stop, put it back and start again"))
 		}
 		if err := sqlitestore.Apply(ctx, sc.DB); err != nil {
 			return fmt.Errorf("node: apply endpoint schema: %w", err)
@@ -746,16 +794,7 @@ func (n *Node) openStores(ctx context.Context) error {
 			if err != nil {
 				return err
 			}
-			// A sealing whose scrub did not finish opens the store: the rows are
-			// sealed, the old bytes may remain in the file until a later open
-			// scrubs it — said once here.
-			if sc.Sealer != nil {
-				if owed, err := st.ScrubOwed(ctx); err != nil || owed {
-					n.logger.WarnContext(ctx, "matter.store.seal_scrub_owed",
-						slog.String("detail", "the sealed values' former bytes may remain in the database file until a later start scrubs it"),
-						slog.Any("err", err))
-				}
-			}
+			n.settleScrub(ctx, sc)
 			n.st = st
 			n.builtCredentials = true
 		}
@@ -765,6 +804,24 @@ func (n *Node) openStores(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// settleScrub runs the scrub the file owes, of a factory reset or a sealing
+// that did not finish it. One that does not finish now either (a full disk, a
+// reader on the -wal) does not keep the node down: the rows are as they
+// should be, the former bytes may remain in the file, which is said once
+// here, and the next start tries again. Under a sealer openCredentials has
+// run it (store.NewSealed).
+func (n *Node) settleScrub(ctx context.Context, sc storeSpec) {
+	settle := sealseam.StoreSettleScrub
+	if sc.Sealer != nil {
+		settle = func(ctx context.Context, db *sql.DB) (bool, error) { return store.New(db).ScrubOwed(ctx) }
+	}
+	if owed, err := settle(ctx, sc.DB); owed || err != nil {
+		n.logger.WarnContext(ctx, "matter.store.seal_scrub_owed",
+			slog.String("detail", "the former bytes of a secret that left the database may remain in its file until a later start scrubs it"),
+			slog.Any("err", err))
+	}
 }
 
 // openCredentials builds the credential store on sc.DB, sealed with
@@ -798,7 +855,11 @@ func (n *Node) restoreStored(ctx context.Context) error {
 		return err
 	}
 	if n.agg != nil {
-		return n.agg.finishForgets(ctx)
+		// One that the store refuses again stays recorded for the next New, and
+		// its keys are freed by an Add of them as in the run it was made in.
+		if err := n.agg.finishForgets(ctx); err != nil {
+			n.logger.WarnContext(ctx, "aggregator.forget_unfinished", slog.Any("err", err))
+		}
 	}
 	return nil
 }
@@ -947,6 +1008,7 @@ func (n *Node) fabricInstalled(ctx context.Context, fabricIndex datatype.FabricI
 	n.invalidateFabricCount()
 	if err := n.caseIDs.load(ctx, n.st, fabricIndex); err != nil {
 		n.logger.WarnContext(ctx, "case.identity.reload_failed", slog.Any("err", err))
+		n.oweIdentity(fabricIndex, err)
 		return
 	}
 	if !n.announceInstalled(ctx, fabricIndex) {
@@ -1220,7 +1282,7 @@ func (n *Node) stopBegan() bool {
 	return n.stopFlag.Load()
 }
 
-// goKeeper runs fn on a goroutine Stop waits for (keeperWG), unless Stop
+// goKeeper runs fn on a goroutine Stop waits for (keepers), unless Stop
 // began; it reports whether it started one. A handler that outlives
 // br.Stop's bounded wait starts nothing (TestLateHandlerKeeperDoesNotRaceStop).
 func (n *Node) goKeeper(fn func()) bool {
@@ -1229,12 +1291,15 @@ func (n *Node) goKeeper(fn func()) bool {
 	if n.stopping {
 		return false
 	}
-	n.keeperWG.Add(1)
-	go func() {
-		defer n.keeperWG.Done()
-		n.contain("keeper", fn)
-	}()
-	return true
+	return n.keepers.Go(func() { n.contain("keeper", fn) }) == nil
+}
+
+// oweRecordSweep has the resumption records of fabricIndex removed once the store
+// takes it, which refused with err.
+func (n *Node) oweRecordSweep(fabricIndex datatype.FabricIndex, err error) {
+	n.saveLater(n.life, fmt.Sprintf("the removal of the resumption records of fabric %d", fabricIndex), err, func(ctx context.Context) error {
+		return n.caseIDs.sweepRecords(ctx, n.st, fabricIndex)
+	})
 }
 
 // fabricUpdated is OperationalCredentials' OnFabricUpdated
@@ -1252,6 +1317,9 @@ func (n *Node) goKeeper(fn func()) bool {
 // (packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:373-374
 // at 2fc8945be).
 func (n *Node) fabricUpdated(ctx context.Context, fabricIndex datatype.FabricIndex) {
+	// Before the identity moves: no handshake under the new one resumes from a
+	// record of the old one, however long the store takes to remove it.
+	n.caseIDs.markRecords(fabricIndex)
 	oldCompressed, oldNode, hadOld := n.caseIDs.announceIdentity(fabricIndex)
 	loadErr := n.caseIDs.load(ctx, n.st, fabricIndex)
 	if loadErr != nil {
@@ -1259,7 +1327,7 @@ func (n *Node) fabricUpdated(ctx context.Context, fabricIndex datatype.FabricInd
 		// memory is not the committed one any more (the replaced NOC, or
 		// after a rolled-back update the new one), so it answers no
 		// Sigma1 and is no longer advertised until a later load succeeds
-		// — the next update, a rollback or the next start.
+		// (oweIdentity below).
 		// connectedhomeip deletes the fabric when the commit of its
 		// pending data fails in storage, on an update as well
 		// (FabricTable.cpp:2064-2070 at 043d5633); the stored fabric is
@@ -1275,10 +1343,12 @@ func (n *Node) fabricUpdated(ctx context.Context, fabricIndex datatype.FabricInd
 	// the sweep below takes every record and session made under the old
 	// one; the bridge's CloseFabricSessionsAfterUpdate is where a pending
 	// handshake of the fabric is aborted.
-	if err := n.st.RemoveResumptionsByFabric(ctx, fabricIndex); err != nil {
-		n.logger.WarnContext(ctx, "case.resumption.remove_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
-	}
 	n.closeClientFabricSessions(ctx, fabricIndex)
+	// After the client stack's handshakes ended, so that none of their records is
+	// left behind it, and also for a command whose context has ended.
+	if err := n.caseIDs.sweepRecords(context.WithoutCancel(ctx), n.st, fabricIndex); err != nil {
+		n.oweRecordSweep(fabricIndex, err)
+	}
 	// The groups manager holds the fabric's node id for the source node
 	// id of the group messages it sends and the local node id of those it
 	// receives; an UpdateNOC with another node id rewrote the fabric row
@@ -1298,6 +1368,7 @@ func (n *Node) fabricUpdated(ctx context.Context, fabricIndex datatype.FabricInd
 		// announced under an identity the node does not hold.
 		n.logger.WarnContext(ctx, "case.identity.reload_failed", slog.Any("err", loadErr))
 		n.br.CloseFabricSessionsAfterUpdate(ctx, fabricIndex)
+		n.oweIdentity(fabricIndex, loadErr)
 		return
 	}
 	if newCompressed, newNode, ok := n.caseIDs.announceIdentity(fabricIndex); ok && (!hadOld || newCompressed != oldCompressed || newNode != oldNode) {
@@ -1361,25 +1432,6 @@ func (n *Node) observedFabricRemoved(ctx context.Context, fabricIndex datatype.F
 		info.RootPublicKey = append([]byte(nil), f.rootPublicKey...)
 	}
 	n.fabricRemovedWith(ctx, info)
-}
-
-// loadStoredFabrics loads the CASE identity of every fabric stored when
-// the node starts and returns those it loaded, and one error per fabric
-// whose identity did not load; every stored fabric counts as one the host
-// may know of.
-func (n *Node) loadStoredFabrics(ctx context.Context, fabrics []store.FabricRecord) ([]store.FabricRecord, []error) {
-	loaded := make([]store.FabricRecord, 0, len(fabrics))
-	var failed []error
-	for i := range fabrics {
-		n.setAnnounced(fabrics[i].FabricIndex, true)
-		if err := n.caseIDs.load(ctx, n.st, fabrics[i].FabricIndex); err != nil {
-			n.logger.WarnContext(ctx, "case.identity.boot_load_failed", slog.Any("err", err))
-			failed = append(failed, fmt.Errorf("node: the CASE identity of fabric %d did not load: %w", fabrics[i].FabricIndex, err))
-			continue
-		}
-		loaded = append(loaded, fabrics[i])
-	}
-	return loaded, failed
 }
 
 // setAnnounced records whether the host may know of fabricIndex and
@@ -1502,15 +1554,19 @@ func (n *Node) deliverOwedFabricEvents(ctx context.Context) {
 // the same queue, once it ran. The hook's call and the acknowledgement
 // are exempt from the queue's drop rule: a full queue drops other
 // callbacks, never these, so the hook runs in this process and the
-// acknowledgement after it. A queue that no longer runs takes neither:
-// the event stays owed for the next start.
+// acknowledgement after it. A queue that no longer runs takes neither, and a
+// stop whose context ends first leaves the acknowledgement out: the event stays
+// owed for the next start.
 func (n *Node) ackBehindQueued(ctx context.Context, queued uint64, ack func(context.Context)) {
 	if n.queuedCalls.Load() == queued {
 		ack(ctx)
 		return
 	}
-	ackCtx := context.WithoutCancel(ctx)
-	n.queuedExempt("owed_fabric_event_ack", func() { ack(ackCtx) })
+	n.queuedExempt(ctx, "owed_fabric_event_ack", func(ctx context.Context) {
+		if ctx.Err() == nil { // the stop that gave up on the hook ended its context
+			ack(ctx)
+		}
+	})
 }
 
 // owedFabricEvent is the facade's delivery of an owed fabric event that
@@ -1754,7 +1810,9 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 	n.networkStep(rec, begun, err)
 	if err != nil {
 		n.markDevicesLive(false)
-		n.callbacks.Stop()
+		if err := n.callbacks.Stop(ctx).Wait(ctx); err != nil {
+			n.logger.WarnContext(ctx, "node.start.callbacks_run_on", slog.Any("err", err))
+		}
 		return nil, fmt.Errorf("node: bridge start: %w", err)
 	}
 	// The goroutines New leaves unstarted (ADR 0026 principle 5): the
@@ -1782,56 +1840,56 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 	// order matter.js emits them in (main.go:402-419 at b4ea1f96^).
 	n.root.BasicInformation.EmitStartUp(ctx)
 	n.root.GeneralDiagnostics.EmitBootReason(ctx)
-	n.keeperWG.Add(1)
 	// The keeper's store is read here, under the start's lock, not when its
 	// goroutine first runs: a port set after Start is not its store.
 	st := n.st
-	go func() {
-		defer n.keeperWG.Done()
+	_ = n.keepers.Go(func() { // never closed: Go refuses nothing
 		n.contain("operational_time", func() {
-			keepOperationalTime(n.life, n.cfg.Clock, st, n.root.GeneralDiagnostics, operationalTimeInterval, n.logger)
+			keepOperationalTime(n.life, n.cfg.Clock, st, n.root.GeneralDiagnostics, operationalTimes, n.logger)
 		})
-	}()
+	})
 
 	n.ensureOTAProviderACL(ctx)
 	n.camerasOnline(ctx)
-	// The committed Wi-Fi network is rejoined before the fabrics'
-	// subscriptions and records go out ([Network].WiFi's Driver): chip's
-	// link comes back with the device (WiFiNetworkCommissioning.Start). A
-	// rejoin that fails is retried for the node's lifetime.
-	if wifi := n.root.WiFiNetworkCommissioning; wifi != nil {
-		work.pause()
-		wifi.Start(n.life) //nolint:contextcheck // the rejoin is retried for the node's lifetime, not the call's
-		work.resume()
-	}
-
-	// Fabrics of a previous run: their CASE identities, the subscriptions
-	// their controllers held, then their operational records — matter.js
-	// re-establishes before entering operational mode (main.go:447-473 at b4ea1f96^).
+	// Fabrics of a previous run: their CASE identities, then — behind the Wi-Fi
+	// join — the subscriptions their controllers held, then their operational
+	// records: matter.js re-establishes before entering operational mode
+	// (main.go:447-473 at b4ea1f96^). They are read ahead of the join, which may
+	// outlast ctx. What the store does not return is read again while the node
+	// runs (tryLater).
 	begun = rec.Now()
 	fabrics, err := n.st.ListFabrics(ctx)
+	stored := len(fabrics)
+	var loaded []store.FabricRecord
+	var failed []error
 	if err != nil {
 		n.logger.WarnContext(ctx, "fabrics.list_failed", slog.Any("err", err))
 		incomplete = append(incomplete, fmt.Errorf("node: list the stored fabrics: %w; the node is not opened for commissioning", err))
+		n.oweFabricList()
+	} else {
+		loaded, failed = n.adoptStoredFabrics(ctx, fabrics)
 	}
-	stored := len(fabrics)
-	// A node with stored fabrics starts commissioned — marked from this
-	// read, before the CASE identities load: from then on an
-	// administrator can remove the last fabric while Start still runs,
-	// and that removal reopens the window (reopenIfDecommissionedWhenIdle)
-	// only on a node already marked commissioned; marking it at the end
-	// would mark it again from this stale count.
-	n.commissioned.Store(err == nil && stored > 0)
-	if err == nil {
-		n.settleLocation(ctx, stored)
-	}
-	loaded, failed := n.loadStoredFabrics(ctx, fabrics)
 	n.fabricsStep(rec, begun, fabrics, loaded, failed, err)
 	incomplete = append(incomplete, failed...)
+	// The committed Wi-Fi network is rejoined before the fabrics'
+	// subscriptions and records go out ([Network].WiFi's Driver): chip's
+	// link comes back with the device (WiFiNetworkCommissioning.Start). A
+	// rejoin that fails is retried for the node's lifetime. Start waits for
+	// the first one no longer than ctx; that one goes on as well.
+	if wifi := n.root.WiFiNetworkCommissioning; wifi != nil {
+		work.pause()
+		wifi.Start(ctx, n.life)
+		work.resume()
+	}
+
 	// The operational resolver is attached before anything that reaches a
 	// peer: the former subscriptions, an ICD check-in, a CASE initiator.
 	n.attachOperationalResolver() //nolint:contextcheck // the resolver runs for the node's lifetime, not the call's
-	n.reestablishFormerSubscriptions(ctx, work)
+	// Without the list nobody knows whose subscriptions they are: they wait for
+	// it (listFabricsAgain).
+	if err == nil {
+		n.reestablishFormerSubscriptions(ctx, work)
+	}
 	if n.root.OTARequestor != nil {
 		if err := n.root.OTARequestor.Start(ctx); err != nil {
 			n.logger.WarnContext(ctx, "ota.requestor_start", slog.Any("err", err))
@@ -1881,6 +1939,7 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 			slog.String("hint", "every stored fabric failed to load its CASE identity; the node is not opened for commissioning"))
 		incomplete = append(incomplete, fmt.Errorf("node: none of the %d stored fabrics loaded its CASE identity; the node is not opened for commissioning", stored))
 	}
+	n.beginLater()
 	return incomplete, nil
 }
 
@@ -1898,15 +1957,18 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 // for the start report's probes when they are still running — the name
 // check's wait (up to 1.5 s) ends at once when Stop cancels it, and the
 // report is kept with that probe marked as not run. A context
-// already done cuts short only Stop's waits; Stop returns an error only
+// already done cuts short only Stop's waits, and not before what Stop itself ended
+// had half a second to return. Stop returns an error only
 // when the bridge did not stop (a bridge Start or Stop the host runs
 // itself held it until ctx ended, or a Start of the node's own was still
 // running when ctx ended), and then the node is not stopped yet: it keeps
-// its store and the next Stop finishes the work; or when the bridge
-// stopped with a bounded wait cut short ([ErrStopIncomplete]), and then
-// the node is stopped, but a store it opened for [StorePath].Path stays open —
-// a handler of the run may still write to it — which the error says, and
-// the next Stop closes it. Start is refused from the first Stop on.
+// its store and the next Stop finishes the work; or when something of the run
+// had not returned when ctx ended ([ErrStopIncomplete]) — a handler, or the host's
+// own code: a queued callback, whose context ends then, an [OTAApplier], a
+// participant of the fail-safe's rollback, a [ReverseCommissioner]. Then
+// the node is stopped and a value its store had refused is written once more, but a
+// store it opened for [StorePath].Path stays open, which the error says, and
+// the next Stop waits again and closes it. Start is refused from the first Stop on.
 func (n *Node) Stop(ctx context.Context) error {
 	if err := n.enterLifecycle(ctx); err != nil {
 		return err
@@ -1937,12 +1999,47 @@ func (n *Node) enterLifecycle(ctx context.Context) error {
 // leaveLifecycle releases the lifecycle slot.
 func (n *Node) leaveLifecycle() { <-n.lifecycle }
 
-// stopLocked is Stop's work; the lifecycle slot is held. When the bridge does not
-// stop (its Stop waited for a bridge Start or Stop in progress until ctx
-// ended), the node is not stopped: the advertiser, the lifetime context
-// and the store stay, and the next Stop resumes at the bridge.
+// stopGrace is how long a Stop whose context has ended, before it or early in it,
+// still waits for what it ended itself to return: work that honours its context
+// needs no more than to be scheduled. Real time, as rollbackWait: what is waited for
+// is code that runs, and a node's clock may stand still.
+const stopGrace = 500 * time.Millisecond
+
+// rollbackWait bounds how long the rest of a stop waits for a fail-safe's rollback.
+// The credentials' part, the fabric the host hears is gone among it, runs first; the
+// host's participants behind it may take their time, and the farewell to the
+// controllers does not wait for them.
+const rollbackWait = time.Second
+
+// graced is ctx for the waits of a stop: it ends with ctx, but not before
+// [stopGrace].
+func graced(ctx context.Context) (context.Context, context.CancelFunc) {
+	waits, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	grace := clock.System{}.NewTimer(stopGrace)
+	go func() {
+		defer cancel()
+		defer grace.Stop()
+		select {
+		case <-grace.C():
+		case <-waits.Done():
+			return
+		}
+		select {
+		case <-ctx.Done():
+		case <-waits.Done():
+		}
+	}()
+	return waits, cancel
+}
+
+// stopLocked is Stop's work; the lifecycle slot is held. It takes the node down
+// whatever the host's code does, and waits for that code last ([Node.awaitStop]):
+// what still runs when ctx ends leaves the store open and the next Stop to wait for
+// it again. When the bridge does not stop (its Stop waited for a bridge Start or
+// Stop in progress until ctx ended), the node is not stopped: the advertiser, the
+// lifetime context and the store stay, and the next Stop resumes at the bridge.
 func (n *Node) stopLocked(ctx context.Context) error {
-	if n.stopped {
+	if n.stopDone {
 		// A store an incomplete stop left open closes now: the host
 		// asked again.
 		n.closeOwnedDB()
@@ -1958,60 +2055,95 @@ func (n *Node) stopLocked(ctx context.Context) error {
 		n.startRec.Abandon()
 		n.startRec = nil
 	}
-	var partsErr error
+	waits, cancel := graced(ctx)
+	defer cancel()
 	if !n.stopBegun {
 		n.stopBegun = true
-		partsErr = n.stopParts(ctx, work)
+		n.stopParts(waits, work)
 	}
-	// A fail-safe rollback that began before the stop ends before the
-	// store goes; a ctx that ends first fails Stop, and the next Stop waits
-	// again.
-	if err := n.root.failSafe.Close(ctx); err != nil {
-		return fmt.Errorf("node: %w", err)
+	var brErr error
+	if !n.stopped {
+		if brErr = n.br.Stop(waits); brErr != nil && !errors.Is(brErr, bridge.ErrStopIncomplete) {
+			return fmt.Errorf("node: bridge stop: %w", errors.Join(brErr, ctx.Err()))
+		}
+		// The bridge's stop closed the window and told nobody. Not before it:
+		// until then a basic window reads as one, and an open that runs beside
+		// the stop would store its credentials again.
+		n.window.basic.Store(nil)
+		n.stopped = true
+		// The devices are unbound once no controller reaches them.
+		if n.agg != nil {
+			n.callbacksLeft = n.agg.detachAll(waits)
+		}
+		n.callbacksLeft = append(n.callbacksLeft, n.callbacks.Stop(waits)...)
+		// The queued callbacks run while the node's lifetime lasts, which ends
+		// with this wait.
+		_ = n.callbacksLeft.Wait(waits)
+		_ = n.advertiser.Close()
+		n.cancel()
 	}
-	brErr := n.br.Stop(ctx)
-	if brErr != nil && !errors.Is(brErr, bridge.ErrStopIncomplete) {
-		return fmt.Errorf("node: bridge stop: %w", brErr)
+	if err := n.awaitStop(waits); err != nil {
+		// The store stays open under what still runs, which may write to it;
+		// what it writes until then is stored as long as the process lives.
+		n.nonVolatile.writeOwed(ctx)
+		return fmt.Errorf("node: %w: %w%s", ErrStopIncomplete, errors.Join(err, brErr, ctx.Err()), n.storeLeftOpen())
 	}
-	// The bridge's stop closed the window and told nobody. Not before it:
-	// until then a basic window reads as one, and an open that runs beside
-	// the stop would store its credentials again.
-	n.window.basic.Store(nil)
-	n.stopped = true
-	// The devices are unbound once no controller reaches them: each
-	// device's queue drains before Stop returns.
-	if n.agg != nil {
-		n.agg.detachAll(ctx)
-	}
-	// The node's own callbacks drain the same way (OnDiagnosticEventAsync).
-	n.callbacks.Stop()
-	_ = n.advertiser.Close()
-	n.cancel()
-	n.keeperWG.Wait()
 	// A nonvolatile change the store refused is written once more.
 	n.nonVolatile.stop(ctx)
+	n.stopDone = true
 	if brErr != nil {
 		// The bridge stopped, but a wait of its teardown was cut short: a
 		// handler of the run may still write to the store, so a store the
 		// node opened stays open until the next Stop, and the error says
 		// so instead of closing it under that handler.
-		if n.ownedDB != nil && !n.keepOwnedDB {
-			return fmt.Errorf("node: bridge stop: %w; the store stays open until the next Stop", brErr)
-		}
-		return fmt.Errorf("node: bridge stop: %w", brErr)
+		return fmt.Errorf("node: bridge stop: %w%s", brErr, n.storeLeftOpen())
 	}
 	n.closeOwnedDB()
-	if partsErr != nil {
-		return fmt.Errorf("node: %w: %w", ErrStopIncomplete, partsErr)
-	}
 	return nil
 }
 
+// storeLeftOpen is what an incomplete stop's error says about the store the node
+// opened; nothing for a host's own.
+func (n *Node) storeLeftOpen() string {
+	if n.ownedDB == nil || n.keepOwnedDB {
+		return ""
+	}
+	return "; the store stays open until the next Stop"
+}
+
+// awaitStop waits until nothing of the run is left that the host's code can hold up,
+// or ctx ends, which is the error with each wait it cut: the fail-safe's rollback
+// with the host's participants, an OTA applier, the time sources, a reverse
+// commissioning, a Check-In pass, the queued callbacks and the node's keepers. Each
+// was ended before; each wait can be made again.
+func (n *Node) awaitStop(ctx context.Context) error {
+	errs := []error{n.rollback.Wait(ctx), n.root.failSafe.Close(ctx)}
+	if r := n.root.OTARequestor; r != nil {
+		errs = append(errs, r.Stop(ctx))
+	}
+	if ts := n.root.TimeSynchronization; ts != nil {
+		errs = append(errs, ts.Stop(ctx))
+	}
+	if gd := n.root.GeneralDiagnostics; gd != nil {
+		errs = append(errs, gd.Stop(ctx))
+	}
+	if n.commissionerControl != nil {
+		errs = append(errs, n.commissionerControl.Close(ctx))
+	}
+	if srv := n.root.ICDManagement; srv != nil {
+		errs = append(errs, srv.Stop(ctx))
+	}
+	errs = append(errs, n.callbacksLeft.Wait(ctx))
+	if err := n.keepers.Wait(ctx); err != nil {
+		errs = append(errs, fmt.Errorf("background work of the node still runs: %w", err))
+	}
+	return errors.Join(errs...)
+}
+
 // stopParts is the part of Stop before the bridge's, run once; work is
-// stopLocked's count. Its error is a wait ctx cut short: the
-// CommissionerControl server's commissioning still runs in the host's
-// ReverseCommissioner.
-func (n *Node) stopParts(ctx context.Context, work *countedWork) error {
+// stopLocked's count. It ends what runs and waits for none of the host's code but
+// the fail-safe's rollback, for [rollbackWait]: [Node.awaitStop] waits for it.
+func (n *Node) stopParts(ctx context.Context, work *countedWork) {
 	// No keeper starts and no reopen opens the window from here on
 	// (keeperMu); a reopen in progress, which holds it, has its waits
 	// ended first (windowLife).
@@ -2035,18 +2167,31 @@ func (n *Node) stopParts(ctx context.Context, work *countedWork) error {
 	// over CASE above all — takes the fail-safe again between the expiry
 	// and the store's close (facade residual 2a); a Close that ctx ends is
 	// Close's error again in stopLocked.
-	_ = n.root.failSafe.Close(ctx)
-	n.root.failSafe.ExpireFailSafe(context.WithoutCancel(ctx))
-	if n.root.OTARequestor != nil {
-		n.root.OTARequestor.Stop()
+	n.expireForStop(ctx)
+	// The rest of the host's work ends here as well: its context is over, and
+	// nothing below depends on its return.
+	over, cancel := context.WithCancel(ctx)
+	cancel()
+	if r := n.root.OTARequestor; r != nil {
+		_ = r.Stop(over)
 	}
 	n.unwatchMatterTime()
 	if ts := n.root.TimeSynchronization; ts != nil {
-		ts.Stop()
+		_ = ts.Stop(over)
 	}
 	if gd := n.root.GeneralDiagnostics; gd != nil {
-		gd.Stop()
+		_ = gd.Stop(over)
 	}
+	if n.commissionerControl != nil {
+		_ = n.commissionerControl.Close(over)
+	}
+	if srv := n.root.ICDManagement; srv != nil {
+		_ = srv.Stop(over)
+	}
+	// A nonvolatile change the store refused is written now: a host that gives
+	// up on the waits, or is killed in them, does not lose it.
+	n.nonVolatile.writeOwed(ctx)
+	n.saveDue(ctx)
 	if n.started.Load() {
 		if err := storeOperationalTime(ctx, n.st, n.root.GeneralDiagnostics); err != nil {
 			n.logger.WarnContext(ctx, "gendiag.operational_hours.persist", slog.Any("err", err))
@@ -2077,15 +2222,23 @@ func (n *Node) stopParts(ctx context.Context, work *countedWork) error {
 	if n.bdx != nil {
 		n.bdx.Close()
 	}
-	var incomplete error
-	if n.commissionerControl != nil {
-		incomplete = n.commissionerControl.Close(ctx)
-	}
 	n.stopHealthProbe()
-	if srv := n.root.ICDManagement; srv != nil {
-		srv.Stop()
+}
+
+// expireForStop ends the fail-safe for good and, when one is armed, undoes it on a
+// goroutine of its own, the host's hooks being part of that; it waits for it, and
+// for a rollback that ran already, no longer than [rollbackWait].
+func (n *Node) expireForStop(ctx context.Context) {
+	ctx, cancel := clock.WithTimeout(ctx, clock.System{}, rollbackWait)
+	defer cancel()
+	if err := n.root.failSafe.Close(ctx); err == nil && !n.root.failSafe.FailSafeArmed() {
+		return
 	}
-	return incomplete
+	expiry := context.WithoutCancel(ctx)
+	_ = n.rollback.Go(func() { // never closed: Go refuses nothing
+		obs.Contain(n.logger, observerPanic, "fail_safe_expiry", func() { n.root.failSafe.ExpireFailSafe(expiry) })
+	})
+	_ = n.rollback.Wait(ctx)
 }
 
 // countedWork is one unit of a node's work in hand on the in-flight group

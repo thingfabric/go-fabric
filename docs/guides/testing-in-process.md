@@ -240,9 +240,10 @@ site's clock with the host's in-flight counters (`Clock`), the site's
 logger and a SQLite database of its own in the site's directory. The test
 edits the configuration as the program does, calls `controller.New` and
 `Controller.Pair` under `Site.Run`, and closes the controller under
-`Site.Run` before the site closes. The site's devices do not resolve such a
-controller as an operational peer: a device's subscription re-establishment
-and an ICD Check-In reach the controllers of `AddController` only.
+`Site.Run` before the site closes. The site's devices find the
+controller by the operational record it publishes through the configuration's
+`Advertiser`, as they find one of `AddController`: with another one a device's
+subscription re-establishment and an ICD Check-In do not reach it.
 
 ```go
 site := fabrictest.NewSite(t, fabrictest.Options{})
@@ -468,7 +469,7 @@ retransmission budget in real time.
 address, serving the same `Topology` (the same cluster servers). What the
 node persisted survives: fabrics, ACL, subscriptions, endpoint numbers. A
 device re-establishing a persisted subscription opens CASE to the
-controller, which the site resolves for it, and the controller's CASE
+controller, which the site resolves by the record the controller announced, and the controller's CASE
 responder adopts the session.
 
 `Controller.Restart` closes the controller and builds it again with

@@ -68,14 +68,28 @@ type reachRecorder struct {
 	wg      sync.WaitGroup
 }
 
+// cutCause is why a report is cut without a caller. A stronger cause cuts one
+// more report in the same offline episode, for it changes what is to be done.
+type cutCause int
+
+const (
+	cutNone cutCause = iota
+	// cutOffline: the node is not found, as one without power.
+	cutOffline
+	// cutLeft: the node itself said that it is not in the fabric, by a Leave
+	// event or by refusing the handshake with NoSharedTrustRoots. It does not
+	// come back without being commissioned.
+	cutLeft
+)
+
 // nodeReach is one node's record.
 type nodeReach struct {
 	events diagrecord.Bounded[diagreport.ReachEvent]
 	fabric uint8
-	// active is the subscription's state; reported marks an offline
-	// report cut in this offline episode.
+	// active is the subscription's state; reported is the strongest cause a
+	// report was cut for in this offline episode.
 	active   bool
-	reported bool
+	reported cutCause
 	// addrs are the addresses contact attempts tried for the node, with
 	// the time of the last, at most reachNodeAddrs: an unsecured
 	// StatusReport from one names the node that tried it last.
@@ -259,7 +273,7 @@ func (rec *reachRecorder) message(m exchangeseam.MessageEvent) {
 		rec.mu.Unlock()
 		rec.add(node, 0, diagreport.ReachEvent{At: m.At, Kind: diagreport.ReachCASEFailed, Status: status, Peer: m.Peer})
 		if m.StatusCode == scNoSharedRoot {
-			rec.cutOnce(node)
+			rec.cutOnce(node, cutLeft)
 		}
 	}
 }
@@ -309,7 +323,7 @@ func (rec *reachRecorder) state(n *client.Node, s client.ConnectionState) {
 	case client.Connected:
 		rec.mu.Lock()
 		if !rec.gone[node] {
-			rec.nodeLocked(node, 0).reported = false
+			rec.nodeLocked(node, 0).reported = cutNone
 		}
 		rec.mu.Unlock()
 	case client.WaitingForDeviceDiscovery:
@@ -317,7 +331,7 @@ func (rec *reachRecorder) state(n *client.Node, s client.ConnectionState) {
 		// waits for its record as a matter of course: no report is cut
 		// before the Check-In is missed (checkIn).
 		if !litAsleep(n, rec.clk.Now()) {
-			rec.cutOnce(node)
+			rec.cutOnce(node, cutOffline)
 		}
 	case client.Disconnected, client.Reconnecting:
 	}
@@ -361,7 +375,7 @@ func (rec *reachRecorder) checkIn(n *client.Node, missed bool) {
 	node := nodeHex(a.NodeID)
 	rec.add(node, uint8(a.FabricIndex), diagreport.ReachEvent{Kind: kind})
 	if missed && n.ConnectionState() != client.Connected {
-		rec.cutOnce(node)
+		rec.cutOnce(node, cutOffline)
 	}
 }
 
@@ -424,13 +438,13 @@ func (rec *reachRecorder) event(n *client.Node, e client.RecordedEvent) {
 	rec.mu.Unlock()
 	rec.add(node, uint8(a.FabricIndex), diagreport.ReachEvent{Kind: diagreport.ReachPeerEvent, Reason: reason, OK: live})
 	if reason == "leave" {
-		rec.cutOnce(node)
+		rec.cutOnce(node, cutLeft)
 	}
 }
 
 // cutOnce cuts node's report with trigger offline unless one was cut in
-// this offline episode.
-func (rec *reachRecorder) cutOnce(node string) {
+// this offline episode for the same cause or a stronger one.
+func (rec *reachRecorder) cutOnce(node string, cause cutCause) {
 	if rec == nil || node == "" {
 		return
 	}
@@ -440,11 +454,11 @@ func (rec *reachRecorder) cutOnce(node string) {
 		return
 	}
 	nr := rec.nodeLocked(node, 0)
-	if nr.reported {
+	if nr.reported >= cause {
 		rec.mu.Unlock()
 		return
 	}
-	nr.reported = true
+	nr.reported = cause
 	rec.wg.Add(1)
 	rec.mu.Unlock()
 	go func() {

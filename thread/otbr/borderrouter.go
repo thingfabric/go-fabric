@@ -62,8 +62,9 @@ var ErrNoThreadVersion = fmt.Errorf("otbr: the border router reports no Thread v
 // GenericThreadBorderRouterDelegate.cpp:190-194) — in memory; a border router restarted with an activation
 // pending is not reverted, where chip's Init reverts one (:56-70).
 type BorderRouter struct {
-	c   *Client
-	cfg BorderRouterConfig
+	c      *Client
+	cfg    BorderRouterConfig
+	enable *owedEnable
 
 	// mu guards activations and pending.
 	mu sync.Mutex
@@ -102,7 +103,10 @@ func NewBorderRouter(c *Client, cfg BorderRouterConfig) (*BorderRouter, error) {
 	if cfg.Logger == nil {
 		cfg.Logger = slog.Default()
 	}
-	return &BorderRouter{c: c, cfg: cfg, pending: map[uint64]struct{}{}}, nil
+	return &BorderRouter{
+		c: c, cfg: cfg, pending: map[uint64]struct{}{},
+		enable: &owedEnable{c: c, clock: cfg.Clock, log: cfg.Logger},
+	}, nil
 }
 
 // Client is the border router's REST client.
@@ -179,7 +183,13 @@ func (b *BorderRouter) Dataset(ctx context.Context, pending bool) ([]byte, error
 // is none (src/rest/rest_web_server.cpp:934-986 at 9e1af51c44fe). A TLV the
 // request lacks keeps the value it had there, so ActiveDataset can return more
 // than was set, where chip replaces the dataset.
+//
+// An activation that fails after it disabled the interface enables it again. A
+// border router that does not answer that either gets the enable again, with a
+// growing pause, until it answers, RevertActiveDataset or another activation
+// settles it, or Close ends it.
 func (b *BorderRouter) SetActiveDataset(ctx context.Context, dataset []byte) error {
+	defer b.enable.begin()()
 	current, err := b.c.ActiveDataset(ctx)
 	if err != nil {
 		return err
@@ -201,7 +211,8 @@ func (b *BorderRouter) SetActiveDataset(ctx context.Context, dataset []byte) err
 	}
 	if current != nil {
 		if err := b.c.setState(ctx, false); err != nil {
-			return err
+			// Unanswered, the border router may have carried it out.
+			return b.reenable(ctx, !refused(err), err)
 		}
 	}
 	if err := b.c.setDataset(ctx, false, dataset); err != nil {
@@ -219,6 +230,7 @@ func (b *BorderRouter) SetActiveDataset(ctx context.Context, dataset []byte) err
 	if err := b.c.setState(ctx, true); err != nil {
 		return b.reenable(ctx, current != nil, err)
 	}
+	b.enable.settle()
 	return b.awaitAttached(ctx)
 }
 
@@ -238,22 +250,6 @@ func (b *BorderRouter) settle(since uint64) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	maps.DeleteFunc(b.pending, func(n uint64, _ struct{}) bool { return n <= since })
-}
-
-// reenable is the step back of an activation that disabled the Thread
-// interface and then failed: the interface is enabled again — once, on
-// the client's own bound, also when the activation's context has ended —
-// so the border router is not left off the network it was on, which
-// RevertActiveDataset would not restore while a dataset is configured.
-// The error is the activation's, joined with the re-enable's.
-func (b *BorderRouter) reenable(ctx context.Context, disabled bool, err error) error {
-	if !disabled {
-		return err
-	}
-	if rerr := b.c.setState(context.WithoutCancel(ctx), true); rerr != nil {
-		return errors.Join(err, fmt.Errorf("otbr: re-enable the Thread interface: %w", rerr))
-	}
-	return err
 }
 
 // awaitAttached reads /node/state until the border router is attached
@@ -285,6 +281,7 @@ func (b *BorderRouter) clear(ctx context.Context) error {
 	if err := b.c.setState(ctx, false); err != nil {
 		return err
 	}
+	b.enable.settle() // off is what a clear wants
 	if err := b.c.deleteActiveDataset(ctx); err != nil {
 		// ot-br-posix has GET and PUT on /node/dataset/active and no DELETE,
 		// which matter.js's deleteActiveDataset (OtbrRestClient.ts:428-433)
@@ -329,14 +326,15 @@ func (b *BorderRouter) CommitActiveDataset(ctx context.Context) error {
 // RevertActiveDataset implements [threadborderroutermanagement.BorderRouter]: a dataset an
 // activation of this delegate set onto a border router that had none, and
 // that no CommissioningComplete committed, is cleared (RevertActiveDataset,
-// GenericThreadBorderRouterDelegate.cpp:201-222); otherwise nothing changes. A clear that succeeded leaves
+// GenericThreadBorderRouterDelegate.cpp:201-222); otherwise no dataset changes, and an interface
+// an activation left disabled is enabled now. A clear that succeeded leaves
 // nothing armed, unless an activation started while it ran.
 func (b *BorderRouter) RevertActiveDataset(ctx context.Context) error {
 	b.mu.Lock()
 	configured := len(b.pending) == 0
 	b.mu.Unlock()
 	if configured {
-		return nil
+		return b.enable.now(ctx)
 	}
 	return b.clear(ctx)
 }

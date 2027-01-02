@@ -77,7 +77,7 @@ func TestSplitCommissioningParity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !n.IsCommissioned() || n.Record().CommissionedAt.IsZero() {
+		if !n.IsCommissioned() || n.Record().CommissionedAt.IsZero() || n.CommissioningUnfinished() {
 			t.Fatal("the completed node is not commissioned")
 		}
 		if err := site.Eventually(parityCtx(t), "the default subscription", n.SubscriptionActive); err != nil {
@@ -97,8 +97,8 @@ func TestSplitCommissioningParity(t *testing.T) {
 		// A second call that passed that check before the first's
 		// ForAddress, and reaches the fabric operation after the first
 		// succeeded, is refused there and leaves the node. Were it let
-		// through, it would send CommissioningComplete again and, with the
-		// fail-safe gone, delete the node the first commissioned.
+		// through, it would send CommissioningComplete again and commission
+		// the node a second time.
 		err = site.Run(parityCtx(t), func(ctx context.Context) error {
 			return client.CompleteOperation(ctx, reg, n, client.CompleteOptions{})
 		})
@@ -121,6 +121,95 @@ func TestSplitCommissioningParity(t *testing.T) {
 		}
 		if reg.Size() != before {
 			t.Fatalf("%d nodes after the failure, want %d", reg.Size(), before)
+		}
+	})
+
+	// This module's: the note before CommissioningComplete.
+	t.Run("does not begin when the store takes no note of it", func(t *testing.T) {
+		t.Parallel()
+		site := quietSite(t)
+		st := &failingStore{Store: &client.MemoryStore{}}
+		u := site.UncommissionedPair(fabrictest.PairOptions{Controller: fabrictest.ControllerOptions{
+			Registry: func(c *client.RegistryConfig) { c.Store = st },
+		}})
+		h := initiate(t, site, u, 0x4242)
+		reg := u.Controller.Registry()
+		before := reg.Size()
+		st.failing.Store(true)
+		err := site.Run(parityCtx(t), func(ctx context.Context) error {
+			_, err := reg.CompleteCommissioning(ctx, h.addr.NodeID, client.CompleteOptions{DiscoveryData: h.dd, SessionParameters: h.params})
+			return err
+		})
+		if !errors.Is(err, client.ErrNotPersisted) || reg.Size() != before {
+			t.Fatalf("CompleteCommissioning = %v, %d nodes, want ErrNotPersisted and %d", err, reg.Size(), before)
+		}
+		if !u.Device.Node().Root().GeneralCommissioning.FailSafeArmed() {
+			t.Fatal("the device was told that its commissioning is complete")
+		}
+	})
+
+	t.Run("keeps the node when the device's answer is lost", func(t *testing.T) {
+		t.Parallel()
+		site := quietSite(t)
+		u := site.UncommissionedPair(fabrictest.PairOptions{})
+		h := initiate(t, site, u, 0x4242)
+		reg := u.Controller.Registry()
+		u.Device.Node().Root().GeneralCommissioning.OnCommissioningComplete(func(context.Context, datatype.FabricIndex) {
+			from := u.Device.Addr()
+			site.Net().Filter(func(d fabrictest.Datagram) bool { return !d.From.IP.Equal(from.IP) || d.From.Port != from.Port })
+		})
+		var n *client.Node
+		err := site.Run(parityCtx(t), func(ctx context.Context) (err error) {
+			n, err = reg.CompleteCommissioning(ctx, h.addr.NodeID, client.CompleteOptions{DiscoveryData: h.dd, SessionParameters: h.params})
+			return err
+		})
+		site.Net().Filter(nil)
+		var ue *commissioner.UnconfirmedError
+		if !errors.As(err, &ue) || ue.Address != h.addr {
+			t.Fatalf("CompleteCommissioning = %v, want an UnconfirmedError of %v", err, h.addr)
+		}
+		if n == nil || reg.Get(n.ID()) != n || !n.CommissioningUnfinished() || len(reg.UnfinishedCommissionings()) != 1 {
+			t.Fatalf("the node %v is not kept as unfinished", n)
+		}
+		if err := site.Run(parityCtx(t), func(ctx context.Context) error { return reg.ResumeCommissioning(ctx, n) }); err != nil {
+			t.Fatal(err)
+		}
+		if n.CommissioningUnfinished() || n.Record().CommissionedAt.IsZero() {
+			t.Fatal("the resumed node is not commissioned")
+		}
+		if err := site.Eventually(parityCtx(t), "the default subscription", n.SubscriptionActive); err != nil {
+			t.Fatal(err)
+		}
+	})
+
+	// This module's: matter.js deletes the node on every error code
+	// (by_design BD-Matter-CommissioningNote).
+	t.Run("completes a node whose device was told before", func(t *testing.T) {
+		t.Parallel()
+		site := quietSite(t)
+		u := site.UncommissionedPair(fabrictest.PairOptions{})
+		h := initiate(t, site, u, 0x4242)
+		reg := u.Controller.Registry()
+		complete := func() (n *client.Node) {
+			t.Helper()
+			err := site.Run(parityCtx(t), func(ctx context.Context) (err error) {
+				n, err = reg.CompleteCommissioning(ctx, h.addr.NodeID, client.CompleteOptions{DiscoveryData: h.dd, SessionParameters: h.params})
+				return err
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return n
+		}
+		first := complete()
+		if err := site.Run(parityCtx(t), func(ctx context.Context) error { return reg.Forget(ctx, first) }); err != nil {
+			t.Fatal(err)
+		}
+		if u.Device.Node().Root().GeneralCommissioning.FailSafeArmed() {
+			t.Fatal("the device's fail-safe is still armed")
+		}
+		if n := complete(); n == first || n.CommissioningUnfinished() || n.Record().CommissionedAt.IsZero() {
+			t.Fatal("the node is not commissioned")
 		}
 	})
 

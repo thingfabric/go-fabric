@@ -260,7 +260,7 @@ func TestEstablishFormerSubscriptionNeedsADispatcherAR630(t *testing.T) {
 		AttributeRequests: []im.ConcreteAttributePath{{Endpoint: 0, Cluster: 0x28, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}},
 	}
 	err := b.establishFormerSubscription(t.Context(), rec, peerLink{sessionID: 7, addr: routeOf(&net.UDPAddr{IP: net.IPv6loopback, Port: 5540})})
-	if err == nil || err.Error() != "bridge: no subscription manager or dispatcher" {
+	if !errors.Is(err, errNotNow) {
 		t.Errorf("establishFormerSubscription = %v, want the refusal for a missing dispatcher", err)
 	}
 	if n := mgr.Active(); n != 0 {

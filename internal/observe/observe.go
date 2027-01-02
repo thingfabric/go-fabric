@@ -100,7 +100,44 @@ type contextValue[T any] struct {
 
 // emission is one Emit without a logger of its own: a callback that knows
 // one names it ([LogTo]).
-type emission struct{ logger *slog.Logger }
+type emission struct {
+	mu     sync.Mutex
+	logger *slog.Logger
+	// pending are the lines that wait for the logger until every callback has run.
+	pending []func(*slog.Logger)
+	over    bool
+}
+
+// log has f log, once the emission is over.
+func (e *emission) log(f func(*slog.Logger)) {
+	e.mu.Lock()
+	if !e.over {
+		e.pending = append(e.pending, f)
+		e.mu.Unlock()
+		return
+	}
+	logger := e.logger
+	e.mu.Unlock()
+	f(orDefault(logger))
+}
+
+func (e *emission) end() {
+	e.mu.Lock()
+	e.over = true
+	pending, logger := e.pending, e.logger
+	e.pending = nil
+	e.mu.Unlock()
+	for _, f := range pending {
+		f(orDefault(logger))
+	}
+}
+
+func orDefault(logger *slog.Logger) *slog.Logger {
+	if logger == nil {
+		return slog.Default()
+	}
+	return logger
+}
 
 type emissionKey struct{}
 
@@ -113,9 +150,24 @@ func (emissionKey) ModuleRequestKey() {}
 // first one named counts. Under any other context it does nothing. Call it
 // in the callback, on its goroutine.
 func LogTo(ctx context.Context, logger *slog.Logger) {
-	if e, ok := ctx.Value(emissionKey{}).(*emission); ok && e.logger == nil {
-		e.logger = logger
+	if e, ok := ctx.Value(emissionKey{}).(*emission); ok {
+		e.mu.Lock()
+		if e.logger == nil {
+			e.logger = logger
+		}
+		e.mu.Unlock()
 	}
+}
+
+// Log has f log to the logger of the emission whose callback runs under ctx
+// ([LogTo]), when every callback had its turn to name it; under another context at
+// once, as for an emission no logger was named for.
+func Log(ctx context.Context, f func(*slog.Logger)) {
+	e, ok := ctx.Value(emissionKey{}).(*emission)
+	if !ok {
+		e = &emission{over: true}
+	}
+	e.log(f)
 }
 
 // Add is [Listeners.Add].
@@ -142,14 +194,11 @@ func (l *ContextListeners[T]) Emit(ctx context.Context, logger *slog.Logger, msg
 	}
 	e := &emission{}
 	value := contextValue[T]{ctx: context.WithValue(ctx, emissionKey{}, e), v: v}
-	var panics []*recovered
+	defer e.end()
 	for _, fn := range l.l.snapshot() {
-		if p := caught(func() { (*fn)(value) }); p != nil {
-			panics = append(panics, p)
+		if p := Catch(func() { (*fn)(value) }); p != nil {
+			e.log(func(logger *slog.Logger) { p.Log(logger, msg, event) })
 		}
-	}
-	for _, p := range panics {
-		logPanic(e.logger, msg, event, p)
 	}
 }
 
@@ -164,11 +213,11 @@ func (l *ContextListeners[T]) Emit(ctx context.Context, logger *slog.Logger, msg
 // goroutine of the module's own on which host code or the handling of a
 // peer's message runs, where nothing above would recover.
 func Contain(logger *slog.Logger, msg, event string, fn func()) (panicked bool) {
-	p := caught(fn)
+	p := Catch(fn)
 	if p == nil {
 		return false
 	}
-	logPanic(logger, msg, event, p)
+	p.Log(orDefault(logger), msg, event)
 	return true
 }
 
@@ -178,26 +227,40 @@ func Contained(logger *slog.Logger, msg, event string, fn func()) func() {
 	return func() { Contain(logger, msg, event, fn) }
 }
 
-// recovered is a panic's value and the stack it was raised on.
-type recovered struct {
+// Panic is a panic's value and the stack it was raised on.
+type Panic struct {
 	value any
 	stack []byte
 }
 
-// caught runs fn and returns what it panicked with, nil when it returned.
-func caught(fn func()) (p *recovered) {
+// Catch runs fn and returns what it panicked with, nil when it returned. What
+// [Panic.Raise] raised is the panic it was.
+func Catch(fn func()) (p *Panic) {
 	defer func() {
-		if v := recover(); v != nil {
-			p = &recovered{value: v, stack: debug.Stack()}
+		switch v := recover().(type) {
+		case nil:
+		case *Panic:
+			p = v
+		default:
+			p = &Panic{value: v, stack: debug.Stack()}
 		}
 	}()
 	fn()
 	return nil
 }
 
-func logPanic(logger *slog.Logger, msg, event string, p *recovered) {
-	if logger == nil {
-		logger = slog.Default()
+// Raise panics with p on another goroutine than the one that caught it; for nil it
+// does nothing.
+func (p *Panic) Raise() {
+	if p != nil {
+		panic(p)
 	}
-	logger.Error(msg, slog.String("event", event), slog.String("panic", fmt.Sprint(p.value)), slog.String("stack", string(p.stack)))
+}
+
+// String is the panic's value, for a reader that recovered it itself.
+func (p *Panic) String() string { return fmt.Sprint(p.value) }
+
+// Log logs p as [Contain] does.
+func (p *Panic) Log(logger *slog.Logger, msg, event string) {
+	logger.Error(msg, slog.String("event", event), slog.String("panic", p.String()), slog.String("stack", string(p.stack)))
 }

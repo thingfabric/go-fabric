@@ -42,7 +42,7 @@ func TestStoreEraseLeavesNoResidue(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer func() { _ = db.Close() }()
-			if err := store.Apply(ctx, db); err != nil {
+			if err := store.Apply(ctx, db, nil); err != nil {
 				t.Fatal(err)
 			}
 			s := store.New(db)
@@ -61,7 +61,7 @@ func TestStoreEraseLeavesNoResidue(t *testing.T) {
 			if err := s.SetSetting(ctx, store.SecretSetting("netcomm.wifi.networks"), marker); err != nil {
 				t.Fatal(err)
 			}
-			if err := s.Erase(ctx); err != nil {
+			if err := s.Erase(ctx, nil); err != nil {
 				t.Fatal(err)
 			}
 			if hits := filesHolding(t, dir, marker); len(hits) > 0 {
@@ -90,7 +90,7 @@ func TestScrubLeavesNoResidue(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = db.Close() }()
-	if err := store.Apply(ctx, db); err != nil {
+	if err := store.Apply(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	s := store.New(db)
@@ -155,7 +155,7 @@ func TestStoreEraseWhoseCheckpointAReaderBlocks(t *testing.T) {
 	if _, err := db.ExecContext(ctx, `PRAGMA busy_timeout = 0`); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Apply(ctx, db); err != nil {
+	if err := store.Apply(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	s := store.New(db)
@@ -177,11 +177,15 @@ func TestStoreEraseWhoseCheckpointAReaderBlocks(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := s.Erase(ctx); !errors.Is(err, store.ErrScrubIncomplete) {
+	if err := s.Erase(ctx, nil); !errors.Is(err, store.ErrScrubIncomplete) {
 		t.Fatalf("Erase = %v while a reader held the -wal; want ErrScrubIncomplete", err)
 	}
 	if v, ok, err := s.GetSetting(ctx, store.Setting("erased.secret")); err != nil || ok {
 		t.Fatalf("setting after Erase: %q %v %v; want erased — the deletes committed", v, ok, err)
+	}
+	// The debt is in the file, for whoever opens it next.
+	if owed, err := s.ScrubOwed(ctx); err != nil || !owed {
+		t.Fatalf("ScrubOwed after the Erase = %v, %v; want it owed", owed, err)
 	}
 	if err := store.Scrub(ctx, db); !errors.Is(err, store.ErrScrubIncomplete) {
 		t.Fatalf("Scrub with the reader still there = %v; want ErrScrubIncomplete", err)

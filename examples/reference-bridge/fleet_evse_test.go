@@ -209,7 +209,7 @@ func TestDemTriggers(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := e.dem.server()
-	defer d.Host().Close()
+	defer func() { _ = d.Host().Close(t.Context()) }()
 	invoke := func(cmd datatype.CommandID, fields any) error {
 		_, err := d.Underlying().MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cmd, fields)
 		return err

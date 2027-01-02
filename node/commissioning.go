@@ -92,6 +92,12 @@ type commissioningHost struct {
 	recordWanted  uint64
 	recordCancel  context.CancelFunc
 	recorded      bridge.WindowState
+	// recordAgain has the next pass publish whatever recorded says.
+	recordAgain atomic.Bool
+	// bleOwed: an own window is off BLE because the fabrics were not counted;
+	// retryBLE has the node call [commissioningHost.settleBLE] until it is done.
+	bleOwed  atomic.Bool
+	retryBLE func()
 
 	// ble is whether the node has a BLE radio (Network.GATT); clk paces
 	// the bound of leaving it. fabricCount counts the node's fabrics
@@ -230,9 +236,10 @@ func (h *commissioningHost) publishUnlocked(ctx, bleCtx context.Context, window 
 	h.recordMu.Unlock()
 	defer h.recordMu.Lock()
 	st := window.Snapshot()
-	if st == h.recorded {
+	if again := h.recordAgain.Swap(false); st == h.recorded && !again {
 		return
 	}
+	h.bleOwed.Store(false)
 	h.recorded = st
 	live := ctx.Err() == nil
 	adv := h.advertisement()
@@ -349,13 +356,35 @@ func (h *commissioningHost) followOnBLE(ctx context.Context, adv bridge.Commissi
 	if !h.ble || h.fabricCount == nil {
 		return
 	}
-	if n, err := h.fabricCount(ctx); err != nil || n > 0 {
+	n, err := h.fabricCount(ctx)
+	if err != nil || n > 0 {
 		h.withdrawBLE(ctx)
+	}
+	if err != nil && ctx.Err() == nil {
+		h.logger.WarnContext(ctx, "commissioning.ble.fabrics_unread", slog.Any("err", err))
+		h.bleOwed.Store(true)
+		h.retryBLE()
+	}
+	if err != nil || n > 0 {
 		return
 	}
 	if err := h.br.StartBLE(ctx, adv); err != nil {
 		h.logger.WarnContext(ctx, "commissioning.ble.start", slog.Any("err", err))
 	}
+}
+
+// settleBLE publishes the window again when it is off BLE for want of a fabric count
+// the store returns now, and reports whether nothing is owed any more.
+func (h *commissioningHost) settleBLE(ctx context.Context, window *bridge.CommissioningWindow) (done bool) {
+	if !h.bleOwed.Load() {
+		return true
+	}
+	if _, err := h.fabricCount(ctx); err != nil {
+		return false
+	}
+	h.recordAgain.Store(true)
+	h.settleRecord(ctx, window)
+	return !h.bleOwed.Load()
 }
 
 // withdrawBLE ends the BLE advertisement and leaves the GATT service

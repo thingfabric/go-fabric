@@ -21,7 +21,7 @@ func TestICDKeyErrors(t *testing.T) {
 	ctx := context.Background()
 	db := openTestDB(t)
 	s := store.New(db)
-	if err := store.Upgrade(ctx, db); err != nil {
+	if err := store.Upgrade(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok, _ := s.GetSetting(ctx, store.SettingICDKey); ok {
@@ -57,13 +57,13 @@ func TestICDKeyErrors(t *testing.T) {
 	if _, err := db.ExecContext(ctx, `UPDATE matter_icd_registrations SET icd_key = ?`, bytes.Repeat([]byte{1}, 16)); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Upgrade(ctx, db); err == nil {
+	if err := store.Upgrade(ctx, db, nil); err == nil {
 		t.Fatal("Upgrade sealed under a malformed key setting")
 	}
 	if err := s.SetSetting(ctx, store.SettingICDKey, "abcd"); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Upgrade(ctx, db); err == nil {
+	if err := store.Upgrade(ctx, db, nil); err == nil {
 		t.Fatal("Upgrade sealed under a 2-byte key")
 	}
 	// A clear row Upgrade cannot read (a node id of 3 bytes) fails it.
@@ -73,16 +73,16 @@ func TestICDKeyErrors(t *testing.T) {
 	if _, err := db.ExecContext(ctx, `DELETE FROM matter_settings WHERE key = ?`, store.SettingICDKey); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Upgrade(ctx, db); err == nil {
+	if err := store.Upgrade(ctx, db, nil); err == nil {
 		t.Fatal("Upgrade sealed a malformed row")
 	}
-	// Without the table (a database before migration v7) Upgrade has
-	// nothing to seal.
+	// Without the table (a database before migration v7) there is no schema
+	// to bring up to date.
 	if _, err := db.ExecContext(ctx, `DROP TABLE matter_icd_registrations`); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Upgrade(ctx, db); err != nil {
-		t.Fatalf("Upgrade without the table: %v", err)
+	if err := store.Upgrade(ctx, db, nil); !errors.Is(err, store.ErrSchemaIncomplete) {
+		t.Fatalf("Upgrade without the table: %v, want ErrSchemaIncomplete", err)
 	}
 }
 
@@ -130,7 +130,7 @@ func TestICDKeysSealedAtRest(t *testing.T) {
 	if got, err := s.ListICDRegistrations(ctx); err != nil || !bytes.Equal(got[0].Key, clearKey) {
 		t.Fatalf("a clear key: %+v, %v", got, err)
 	}
-	if err := store.Upgrade(ctx, db); err != nil {
+	if err := store.Upgrade(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.QueryRowContext(ctx, `SELECT icd_key FROM matter_icd_registrations`).Scan(&raw); err != nil {

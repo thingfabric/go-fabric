@@ -35,6 +35,15 @@ func newSettleRig(t *testing.T) *settleRig {
 		t.Fatal(err)
 	}
 	r := &settleRig{srv: srv, release: make(chan struct{})}
+	// A listener that blocks is left behind after a second; three in a row hold a
+	// change up for longer than a request waits.
+	for range 2 {
+		srv.OnAttributeChange(func(_ context.Context, c contract.Change) {
+			if _, blocked := c.Value(wcdef.AttrOperationalStatus); blocked {
+				<-r.release
+			}
+		})
+	}
 	srv.OnAttributeChange(func(_ context.Context, c contract.Change) {
 		if _, blocked := c.Value(wcdef.AttrOperationalStatus); blocked {
 			<-r.release

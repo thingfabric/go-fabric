@@ -27,7 +27,6 @@ var ctxRuleExempt = map[string]string{
 
 	// Host accessors of module state and Close.
 	"AmbientContextSensing.Host.Close":                                  "Close takes no context (ADR 0026 principle 5 is the server's Lifecycle)",
-	"DeviceEnergyManagement.Host.Close":                                 "Close takes no context",
 	"EnergyEvse.Host.Close":                                             "Close takes no context",
 	"CameraAvStreamManagement.Host.ReusableVideoStreamID":               "an accessor of module state",
 	"CameraAvStreamManagement.Host.ReusableSnapshotStreamID":            "an accessor of module state",

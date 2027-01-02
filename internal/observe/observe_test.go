@@ -290,3 +290,47 @@ func TestLogToNamesTheLoggerOfAnEmission(t *testing.T) {
 	}
 	observe.LogTo(t.Context(), text(&own)) // no emission: nothing to name it for
 }
+
+// TestLogWaitsForTheEmissionsLogger: a line logged from a callback goes to the logger
+// a later callback names, one logged after the emission to the same one at once, and
+// one under another context to the default logger.
+func TestLogWaitsForTheEmissionsLogger(t *testing.T) { //nolint:paralleltest // replaces slog's default
+	line := func(s string) func(*slog.Logger) { return func(l *slog.Logger) { l.Info(s) } }
+	var named, std bytes.Buffer
+	saved := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&std, nil)))
+	defer slog.SetDefault(saved)
+
+	var l observe.ContextListeners[int]
+	var kept context.Context
+	l.Add(func(ctx context.Context, _ int) {
+		kept = ctx
+		observe.Log(ctx, line("inside"))
+		if named.Len()+std.Len() != 0 {
+			t.Error("logged before every callback had its turn")
+		}
+	})
+	l.Add(func(ctx context.Context, _ int) { observe.LogTo(ctx, slog.New(slog.NewTextHandler(&named, nil))) })
+	l.Emit(t.Context(), nil, "x.panic", "ev", 1)
+	observe.Log(kept, line("afterwards"))
+	if s := named.String(); !strings.Contains(s, "inside") || !strings.Contains(s, "afterwards") || std.Len() != 0 {
+		t.Errorf("the named logger has %q, the default one %q", s, std.String())
+	}
+	observe.Log(t.Context(), line("elsewhere"))
+	if s := std.String(); !strings.Contains(s, "elsewhere") {
+		t.Errorf("the default logger has %q", s)
+	}
+}
+
+// TestARaisedPanicIsTheOneCaught: a panic taken to another goroutine keeps its value
+// and the stack it was raised on, and no panic raises none.
+func TestARaisedPanicIsTheOneCaught(t *testing.T) {
+	t.Parallel()
+	first := observe.Catch(func() { panic("here") })
+	if again := observe.Catch(first.Raise); again != first || again.String() != "here" {
+		t.Errorf("caught %v, want the first panic", again)
+	}
+	if p := observe.Catch(observe.Catch(func() {}).Raise); p != nil {
+		t.Errorf("raised %v without a panic", p)
+	}
+}

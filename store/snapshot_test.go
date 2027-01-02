@@ -28,7 +28,7 @@ func openSnapshot(t *testing.T, path string) *sql.DB {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	if err := store.Apply(t.Context(), db); err != nil {
+	if err := store.Apply(t.Context(), db, nil); err != nil {
 		t.Fatalf("apply on the snapshot: %v", err)
 	}
 	return db
@@ -111,7 +111,7 @@ func TestSnapshotWritersDoNotFail(t *testing.T) {
 				t.Fatal(err)
 			}
 			t.Cleanup(func() { _ = db.Close() })
-			if err := store.Apply(ctx, db); err != nil {
+			if err := store.Apply(ctx, db, nil); err != nil {
 				t.Fatal(err)
 			}
 			s := store.New(db)
@@ -274,7 +274,7 @@ func TestSnapshotHoldsNoDeletedRow(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	if err := store.Apply(ctx, db); err != nil {
+	if err := store.Apply(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	s := store.New(db)
@@ -322,7 +322,7 @@ func TestSnapshotErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	if err := store.Apply(ctx, db); err != nil {
+	if err := store.Apply(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
@@ -428,7 +428,7 @@ func TestSnapshotRefusesCompanions(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	if err := store.Apply(ctx, db); err != nil {
+	if err := store.Apply(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(live + "-wal"); err != nil {
@@ -476,7 +476,7 @@ func TestSnapshotRelativePath(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	if err := store.Apply(ctx, db); err != nil {
+	if err := store.Apply(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	for _, path := range []string{"matter.db", "./matter.db", "matter.db-journal", filepath.Join("..", filepath.Base(dir), "matter.db-wal")} {
@@ -493,21 +493,21 @@ func TestSnapshotRelativePath(t *testing.T) {
 }
 
 // TestSnapshotRemovesLeftovers (#763): the temporary files of the path a
-// process that died during a snapshot left behind are removed by the next
-// snapshot of the path; another path's, names that only look like one and
+// process that died during a snapshot left behind, and the journals SQLite
+// kept beside them, are removed by the next snapshot of the path; another path's, names that only look like one and
 // a directory stay.
 func TestSnapshotRemovesLeftovers(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	db := openFileDB(t, t.TempDir())
 	dir := t.TempDir()
-	for _, name := range []string{"backup.snapshot.tmp-123", "backup.snapshot.tmp-4567"} {
+	for _, name := range []string{"backup.snapshot.tmp-123", "backup.snapshot.tmp-4567", "backup.snapshot.tmp-4567-journal"} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte("half"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	kept := make([]string, 0, 4)
-	kept = append(kept, "other.snapshot.tmp-1", "backup.snapshot.tmp-notmine", "backup.snapshot.tmp-")
+	kept := make([]string, 0, 5)
+	kept = append(kept, "other.snapshot.tmp-1", "backup.snapshot.tmp-notmine", "backup.snapshot.tmp-", "backup.snapshot.tmp--journal")
 	for _, name := range kept {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte("x"), 0o600); err != nil {
 			t.Fatal(err)
@@ -549,7 +549,7 @@ func TestSnapshotCancelledDuringTheCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	if err := store.Apply(t.Context(), db); err != nil {
+	if err := store.Apply(t.Context(), db, nil); err != nil {
 		t.Fatal(err)
 	}
 	holder, err := store.OpenSQLite(live)

@@ -46,7 +46,7 @@ func TestThermostatSuggestionStoreRoundTrip(t *testing.T) {
 			}
 			wantLoad(ctx, t, p, []byte{0x16, 0x15, 0x18, 0x18}, nil)
 			wantLoad(ctx, t, other, []byte{}, nil)
-			if err := s.Erase(ctx); err != nil {
+			if err := s.Erase(ctx, nil); err != nil {
 				t.Fatal(err)
 			}
 			if _, _, ok, err := p.LoadSuggestions(ctx); err != nil || ok {

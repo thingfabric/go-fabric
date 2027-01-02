@@ -114,7 +114,7 @@ func verdictCases() []verdictCase {
 				Logger:          slog.New(slog.DiscardHandler),
 			})
 			if err == nil {
-				t.Cleanup(s.Stop)
+				t.Cleanup(func() { _ = s.Stop(context.Background()) })
 			}
 			return must(t, s, err)
 		}, otadef.AttrDefaultOtaProviders, spec.List[otadef.ProviderLocation]{{ProviderNodeId: 0xAA}}},

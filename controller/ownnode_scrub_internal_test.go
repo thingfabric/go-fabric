@@ -22,10 +22,10 @@ func TestRetiredOwnNodeLeavesNoClearBytes(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "controller.db")
 	db := openSealerDB(t, path)
-	if err := store.Apply(ctx, db); err != nil {
+	if err := store.Apply(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := sqlstore.Apply(ctx, db); err != nil {
+	if err := sqlstore.Apply(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	const record = `{"nodeId":0,"passcode":"OWNPASS-20202021","salt":"OWNSALT-5F3A9C"}`

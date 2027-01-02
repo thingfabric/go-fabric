@@ -343,8 +343,23 @@ func (n *Node) raiseVersions(ctx context.Context, topo *endpoint.Topology, drift
 	return versions
 }
 
+// ranWithoutSurfaces reports a store that a release without this record wrote
+// (before v0.15.0): it holds a fabric and no surface of the root, which the
+// first announcement after every start writes. Whether that release served the
+// same cannot be told, and an unchanged ConfigurationVersion says that it did,
+// so the announcement takes every surface for changed, once. Without a fabric nobody has read anything. A store
+// that fails a read leaves the question to the next announcement.
+func (n *Node) ranWithoutSurfaces(ctx context.Context) bool {
+	if _, _, ok, err := n.loadAnnounced(ctx, rootSurfaceKey); ok || err != nil {
+		return false
+	}
+	fabrics, err := n.st.ListFabrics(ctx)
+	return err == nil && len(fabrics) > 0
+}
+
 // surfaceDrift is one endpoint whose effective surface differs from the
-// one persisted for it.
+// one persisted for it, or is not known to be the same
+// ([Node.ranWithoutSurfaces]); before is then zero.
 type surfaceDrift struct {
 	assembledEndpoint
 	before  [32]byte
@@ -365,8 +380,9 @@ type surfaceDrift struct {
 // change of the root's or the Aggregator's surface raises the root's
 // version alone, and so does another Matter version than the store's last
 // ([Node.versionChange]), with or without a changed surface. An endpoint
-// without a persisted surface — its first assembly — is persisted without a raise; an unchanged one writes
-// nothing. A change is announced once a run: when the store refuses the
+// without a persisted surface — its first assembly — is persisted without a
+// raise, unless the store is of a release that kept none
+// ([Node.ranWithoutSurfaces]); an unchanged one writes nothing. A change is announced once a run: when the store refuses the
 // write, a later announcement repeats the write alone ([owedSurfaces]).
 //
 // matter.js provides the raise and leaves the "when" to the application
@@ -393,6 +409,7 @@ func (n *Node) announceSurface(ctx context.Context) {
 	assembled := assembledSurface(topo)
 	owedVersions := n.owed.served(topo, assembled)
 	repeat := !n.owed.empty()
+	unknown := n.ranWithoutSurfaces(ctx)
 	for _, e := range assembled {
 		after := e.surface.Digest()
 		before, prev, ok, err := n.loadAnnounced(ctx, e.storeKey)
@@ -402,6 +419,8 @@ func (n *Node) announceSurface(ctx context.Context) {
 			// Neither a first assembly nor a known surface: nothing is
 			// stored over it, and the next announcement compares again.
 			n.logger.WarnContext(ctx, "surface.restore", slog.String("key", e.storeKey), slog.Any("err", err))
+		case !ok && unknown:
+			drifts = append(drifts, surfaceDrift{assembledEndpoint: e, after: after})
 		case !ok:
 			if !n.persisted.storeSurface(ctx, e.storeKey, e.surface) {
 				n.owed.owe(e.storeKey, e.surface)
@@ -467,6 +486,9 @@ func (n *Node) logDrift(ctx context.Context, d *surfaceDrift) {
 	for i := range d.changes {
 		lines = append(lines, d.changes[i].String())
 	}
+	if d.before == ([32]byte{}) {
+		lines = append(lines, "not known: an earlier release stored no surface to compare with")
+	}
 	n.logger.InfoContext(ctx, "surface changed",
 		slog.String("key", d.key),
 		slog.Int("endpoint", int(d.ep.ID)),
@@ -481,7 +503,7 @@ func (n *Node) logDrift(ctx context.Context, d *surfaceDrift) {
 // their changes are taken by it once the observer it is in returned — so a
 // change an observer causes is delivered after that observer, not inside
 // it. Called after announceSurface with announceMu and the Aggregator's
-// reassembleMu released.
+// Aggregator.reassembling released.
 //
 // Mirrors matter.js packages/node/src/endpoint/properties/
 // EndpointLifecycle.ts:272-296 at 2fc8945be: a change raised while one is

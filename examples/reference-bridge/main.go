@@ -219,6 +219,18 @@ func checkFlags(f flags) (passcode uint32, discriminator uint16, err error) {
 	return passcode, uint16(f.discriminator), nil
 }
 
+// stopWithin is how long an error path waits for the node's stop, as
+// [node.Node.Run] does.
+const stopWithin = 5 * time.Second
+
+// stopUnstarted stops a node whose start, or a step behind it, failed; the error
+// the caller returns is that one.
+func stopUnstarted(ctx context.Context, n *node.Node) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), stopWithin)
+	defer cancel()
+	_ = n.Stop(ctx)
+}
+
 func run() error { //nolint:funlen // the composition root: one sequential pass, readable top to bottom
 	f := parseFlags()
 	level := slog.LevelInfo
@@ -251,7 +263,7 @@ func run() error { //nolint:funlen // the composition root: one sequential pass,
 	started := false
 	defer func() {
 		if !started {
-			_ = n.Stop(context.WithoutCancel(ctx))
+			stopUnstarted(ctx, n)
 		}
 	}()
 
@@ -276,13 +288,13 @@ func run() error { //nolint:funlen // the composition root: one sequential pass,
 		logger.Warn("powersource.endpointlist", slog.Any("err", err))
 	}
 	if err := printPairingInfo(n, discriminator, passcode); err != nil {
-		_ = n.Stop(context.WithoutCancel(ctx))
+		stopUnstarted(ctx, n)
 		return err
 	}
 	printTopology(n)
 	if f.appPipe != "" {
 		if err := serveAppPipe(ctx, devices, f.appPipe, logger); err != nil {
-			_ = n.Stop(context.WithoutCancel(ctx))
+			stopUnstarted(ctx, n)
 			return err
 		}
 	}
@@ -499,7 +511,7 @@ func assemble(ctx context.Context, devices *fleet, cfg node.Config, applier *ota
 	ok := false
 	defer func() {
 		if !ok {
-			_ = n.Stop(context.WithoutCancel(ctx))
+			stopUnstarted(ctx, n)
 		}
 	}()
 	// The simulated Wi-Fi link raises its events on the root's server

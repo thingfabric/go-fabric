@@ -211,7 +211,7 @@ func TestRegistryUpgradeFromV2(t *testing.T) {
 	code := []byte("MT:UPGRADECODE000")
 	db := v2SealedRegistry(t, 1, code)
 
-	if err := sqlstore.Apply(ctx, db); err != nil {
+	if err := sqlstore.Apply(ctx, db, nil); err != nil {
 		t.Fatalf("Apply on a v2 registry: %v", err)
 	}
 	if present, _ := registryCanary(t, db); present {
@@ -243,7 +243,7 @@ func TestRegistryUpgradeFromV2(t *testing.T) {
 	if _, err := clearV2.ExecContext(ctx, `INSERT INTO matter_client_values(node_id, endpoint, cluster, attribute, value) VALUES('n', 0, ?, 1, ?)`, v3ICDCluster, []byte{7, 7}); err != nil {
 		t.Fatal(err)
 	}
-	if err := sqlstore.Apply(ctx, clearV2); err != nil {
+	if err := sqlstore.Apply(ctx, clearV2, nil); err != nil {
 		t.Fatal(err)
 	}
 	sealed, err := sqlstore.NewSealed(ctx, clearV2, sealerOf(t, 1))

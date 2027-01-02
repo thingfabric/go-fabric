@@ -70,7 +70,7 @@ var attrKeys = func() map[string]attrClass {
 	// entry, never one installation.
 	add(attrClass{text: true}, `err error reason why hint step phase state status result outcome code kind
 		transport origin event discovery command attribute cluster check level policy mode role direction code_kind
-		entry subsystem protocol opcode message detail model paramset parameter`)
+		entry subsystem protocol opcode message detail model paramset parameter table`)
 	// Sizes and offsets, which pass 32 bits.
 	add(attrClass{max: math.MaxUint64}, "bytes length max_length start_offset skip_bytes last_offset")
 	// Every other key of the module: a count, a code, an id of a session, an
@@ -99,8 +99,8 @@ var attrKeys = func() map[string]attrClass {
 		reports req_paths request_id requirement resp responder response_type responses resumed retained
 		retransmission retry retry_in retry_limit rssi rule running schedule_handle scope send_failures send_interval
 		served serving sessions silent since_last_restart source source_endpoint span_id stack stage status_code
-		status_name statuses stored stored_fabrics stream_id supported suppress_response suppressed_since_last
-		sw_version sw_version_string tcp test timed timeout timeout_ms to to_frame_rate token_bytes token_id took
+		status_name statuses stored stored_fabrics stored_nodes stream_id supported suppress_response suppressed_since_last
+		sw_version sw_version_string tcp test timed timeout timeout_ms tls_endpoint_id to to_frame_rate token_bytes token_id took
 		total total_endpoints track trimmed_bytes type undecodable under_pending_key up user_consent_needed users valid
 		valid_mapping value value_type values vendor_id vendors version violation webrtc_session_id what with_paths within`)
 	return out

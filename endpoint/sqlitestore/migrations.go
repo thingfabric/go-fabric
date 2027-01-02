@@ -10,10 +10,11 @@ import (
 	"embed"
 	"encoding/hex"
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 	"sync"
+
+	"thingfabric.dev/go-fabric/internal/schemaddl"
 )
 
 //go:embed migrations/*.sql
@@ -60,21 +61,9 @@ func mustMigrationFile(name string) string {
 	return string(b)
 }
 
-var schemaObjectRE = regexp.MustCompile(`(?m)^CREATE (TABLE|(?:UNIQUE )?INDEX) IF NOT EXISTS (\w+)`)
-
 // schemaObjects are the tables and indexes [Schema] declares, read from
 // the DDL itself.
-var schemaObjects = sync.OnceValues(func() (tables, indexes map[string]bool) {
-	tables, indexes = map[string]bool{}, map[string]bool{}
-	for _, m := range schemaObjectRE.FindAllStringSubmatch(schemaDDL, -1) {
-		if m[1] == "TABLE" {
-			tables[m[2]] = true
-		} else {
-			indexes[m[2]] = true
-		}
-	}
-	return tables, indexes
-})
+var schemaObjects = sync.OnceValues(func() (tables, indexes map[string]bool) { return schemaddl.Objects(schemaDDL) })
 
 // SchemaFingerprint returns the SHA-256, hex-encoded, of db's
 // matter_endpoints schema: each table [Schema] creates, each index it

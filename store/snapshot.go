@@ -11,7 +11,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 )
 
@@ -33,7 +32,8 @@ const tmpInfix = ".tmp-"
 // endpoint/sqlitestore, a controller's node registry) — and opens as a
 // store like the original. Sealed rows stay sealed: the copy holds the
 // bytes the store wrote, its seal canary included, so it opens only with
-// the sealer the database was sealed with ([NewSealed]).
+// the sealer the database was sealed with ([NewSealed]). [Restore] puts it
+// in a store's place.
 //
 // The copy is SQLite's VACUUM INTO, run on one connection of db's pool:
 // one read transaction. A writer on the same file does not fail because
@@ -83,7 +83,7 @@ func Snapshot(ctx context.Context, db *sql.DB, path string) error {
 		return err
 	}
 	removeLeftovers(path)
-	tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+tmpInfix+"*")
+	tmp, err := createTemp(path)
 	if err != nil {
 		return fmt.Errorf("store: snapshot: %w", err)
 	}
@@ -101,22 +101,26 @@ func Snapshot(ctx context.Context, db *sql.DB, path string) error {
 	return nil
 }
 
+// createTemp creates a temporary file beside path, of the names removeLeftovers
+// removes.
+func createTemp(path string) (*os.File, error) {
+	return os.CreateTemp(filepath.Dir(path), filepath.Base(path)+tmpInfix+"*")
+}
+
 // removeLeftovers removes the temporary files of path an earlier
-// [Snapshot] left behind: the names os.CreateTemp gives for path's
-// pattern, its base name, ".tmp-" and a decimal suffix. Anything else in
-// the directory stays.
+// [Snapshot] or [Restore] left behind: the names os.CreateTemp gives for
+// path's pattern, its base name, ".tmp-" and a decimal suffix, and the
+// companions SQLite keeps beside one while it writes. Anything else in the directory stays.
 func removeLeftovers(path string) {
-	dir, prefix := filepath.Dir(path), filepath.Base(path)+tmpInfix
+	dir, base := filepath.Dir(path), filepath.Base(path)
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return // CreateTemp reports the directory
 	}
 	for _, e := range entries {
-		suffix, ok := strings.CutPrefix(e.Name(), prefix)
-		if !ok || suffix == "" || strings.Trim(suffix, "0123456789") != "" || !e.Type().IsRegular() {
-			continue
+		if temporaryOf(e.Name(), base) && e.Type().IsRegular() {
+			_ = os.Remove(filepath.Join(dir, e.Name()))
 		}
-		_ = os.Remove(filepath.Join(dir, e.Name()))
 	}
 }
 
@@ -132,20 +136,16 @@ func writeSnapshot(ctx context.Context, conn *sql.Conn, name, path string) error
 	if err := os.Rename(name, path); err != nil {
 		return fmt.Errorf("store: snapshot: %w", err)
 	}
-	// Windows does not sync a directory handle; its rename is the step.
-	if runtime.GOOS == "windows" {
-		return nil
-	}
-	if err := syncPath(filepath.Dir(path), os.O_RDONLY); err != nil {
+	if err := syncDir(path); err != nil {
 		return fmt.Errorf("store: snapshot: the copy is at the path, the sync of its directory failed: %w", err)
 	}
 	return nil
 }
 
-// ownSuffixes are the suffixes SQLite adds to a database file's name for
-// its companions: the write-ahead log, its shared-memory index and the
-// rollback journal.
-var ownSuffixes = []string{"", "-wal", "-shm", "-journal"}
+// ownSuffixes are the names no snapshot may take: the database file's own,
+// SQLite's companions of it, and the name a decided [Restore] waits under,
+// which the next open would put in the store's place.
+var ownSuffixes = append([]string{"", restorePendingSuffix}, sqliteCompanions...)
 
 // refuseOwnFile returns [ErrSnapshotTarget] when path names the main
 // database file of conn (PRAGMA database_list) or one of its companions:

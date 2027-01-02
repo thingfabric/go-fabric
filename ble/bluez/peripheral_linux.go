@@ -81,22 +81,16 @@ const (
 // system bus, which it does not interrupt, and bounds the signal
 // subscriptions and the read of BlueZ's objects (which peripheralTimeout
 // bounds as well); it does not bound the peripheral, which lives until its
-// Close. A ctx found ended fails NewPeripheral with ctx's error.
-func NewPeripheral(ctx context.Context, o PeripheralOptions) (*Peripheral, error) {
-	adapter := o.Adapter
-	if adapter == "" {
-		adapter = DefaultAdapter
-	}
-	log := o.Logger
-	if log == nil {
-		log = slog.Default()
-	}
-	path := adapterPath(adapter)
-	b, err := dialSystemBus(ctx, path)
+// Close. A ctx found ended fails NewPeripheral with ctx's error. The
+// peripheral outlives the adapter, bluetoothd and the system bus: the service
+// and the advertisement are registered again once the adapter is back.
+func NewPeripheral(ctx context.Context, o Options) (*Peripheral, error) {
+	path, log := o.resolve()
+	b, err := openBus(ctx, busConfig{dial: dialer(path), adapter: path, log: log, await: o.AwaitRadio})
 	if err != nil {
 		return nil, err
 	}
-	p, err := newPeripheral(ctx, b, path, peripheralConfig{log: log, pause: readvertiseFirst})
+	p, err := newPeripheral(ctx, b, path, peripheralConfig{log: log, pause: readvertiseFirst, await: o.AwaitRadio})
 	if err != nil {
 		_ = b.Close()
 		return nil, err
@@ -104,11 +98,13 @@ func NewPeripheral(ctx context.Context, o PeripheralOptions) (*Peripheral, error
 	return &Peripheral{p}, nil
 }
 
-// peripheralConfig is what newPeripheral takes beside the bus: the logger
-// and the first pause of a registration the peripheral retries on its own.
+// peripheralConfig is what newPeripheral takes beside the bus: the logger,
+// the first pause of a registration the peripheral retries on its own, and
+// whether the adapter may be absent.
 type peripheralConfig struct {
 	log   *slog.Logger
 	pause time.Duration
+	await bool
 }
 
 // peripheral is the BlueZ peripheral.
@@ -177,8 +173,10 @@ type peripheral struct {
 	// registration, so none of them takes it.
 	advMu ctxMutex
 	// bluezOwner is the unique bus name that owns org.bluez as last read:
-	// the one caller the exported methods serve (fromBluez).
+	// the one caller the exported methods serve (fromBluez). bluezEpoch is
+	// the bus connection it was read on; on another one it is not known.
 	bluezOwner string
+	bluezEpoch uint64
 	// adapterGen counts the adapter's InterfacesAdded and
 	// InterfacesRemoved: the work each starts (followAdapter) stops when
 	// a later one superseded it.
@@ -221,19 +219,20 @@ var (
 	_ contract.GATTService    = (*gattService)(nil)
 )
 
-// newPeripheral is the peripheral over b: the adapter must exist. ctx
+// newPeripheral is the peripheral over b: the adapter must exist, unless
+// cfg.await lets it come later. ctx
 // bounds the read of BlueZ's objects beside peripheralTimeout.
 func newPeripheral(ctx context.Context, b bus, adapter dbus.ObjectPath, cfg peripheralConfig) (*peripheral, error) {
 	ctx, cancel := context.WithTimeout(ctx, peripheralTimeout)
 	defer cancel()
 	objs, err := getManagedObjects(ctx, b)
-	if err != nil {
+	if err == nil {
+		err = adapterIn(objs, adapter)
+	}
+	if err != nil && (!cfg.await || ctx.Err() != nil) {
 		return nil, err
 	}
-	props, ok := objs[adapter][ifaceAdapter]
-	if !ok {
-		return nil, fmt.Errorf("%w: %s", ErrNoAdapter, adapter)
-	}
+	props := objs[adapter][ifaceAdapter]
 	if cfg.log == nil {
 		cfg.log = slog.Default()
 	}
@@ -345,9 +344,8 @@ func (p *peripheral) dispatch() {
 func (p *peripheral) handle(sig *dbus.Signal) {
 	switch sig.Name {
 	case sigIfacesAdded:
-		var path dbus.ObjectPath
-		var ifaces map[string]map[string]dbus.Variant
-		if dbus.Store(sig.Body, &path, &ifaces) != nil || path != p.adapter {
+		path, ifaces, ok := addedInterfaces(sig)
+		if !ok || path != p.adapter {
 			return
 		}
 		// On a return each side follows its own manager: bluetoothd sends
@@ -370,6 +368,9 @@ func (p *peripheral) handle(sig *dbus.Signal) {
 		}
 		if path == p.adapter {
 			adapter := slices.Contains(ifaces, ifaceAdapter)
+			if adapter {
+				p.dropAll(false) // the links went with it
+			}
 			p.adapterChanged(false, adapter || slices.Contains(ifaces, ifaceGattManager), adapter || slices.Contains(ifaces, ifaceAdvertising))
 		}
 	case sigPropsChanged:
@@ -564,7 +565,7 @@ func (p *peripheral) StopAdvertising(ctx context.Context) error {
 
 // unregisterAdvertisement is LEAdvertisingManager1.UnregisterAdvertisement;
 // the caller holds advMu. Answered — or DoesNotExist, released by BlueZ
-// meanwhile — the advertisement is forgotten and unexported. Any other
+// meanwhile, or gone with the connection to the bus (busLost) — the advertisement is forgotten and unexported. Any other
 // failure (a timeout, NoReply, a bus error) leaves BlueZ's side unknown:
 // the registration, its properties and its objects are kept, so the
 // advertisement BlueZ may still send stays the one this process answers
@@ -572,7 +573,7 @@ func (p *peripheral) StopAdvertising(ctx context.Context) error {
 // StopAdvertising.
 func (p *peripheral) unregisterAdvertisement(ctx context.Context) error {
 	_, err := call(ctx, p.bus, p.adapter, ifaceAdvertising+".UnregisterAdvertisement", p.advPath())
-	if err != nil && dbusName(err) != errDoesNotExist {
+	if err != nil && dbusName(err) != errDoesNotExist && !busLost(err) {
 		p.mu.Lock()
 		p.advOwed = p.registered // Release may have come meanwhile
 		p.mu.Unlock()
@@ -656,7 +657,7 @@ func (p *peripheral) readvertise(gen uint64) {
 	defer p.readvertising.Done()
 	pause := p.pause
 	first := true
-	rl := retryLog{log: p.log, what: "the released advertisement"}
+	rl := retryLog{log: p.log, what: "the released advertisement", doing: "registering", done: "registered"}
 	for {
 		if !p.lockAdvUnlessDone() {
 			return
@@ -797,7 +798,7 @@ func (p *peripheral) appMissing() bool {
 func (p *peripheral) followAdapter(gen uint64, added, adv bool) {
 	defer p.readvertising.Done()
 	pause := p.pause
-	rl := retryLog{log: p.log, what: "the registrations on the returned adapter"}
+	rl := retryLog{log: p.log, what: "the registrations on the returned adapter", doing: "registering", done: "registered"}
 	for {
 		if !p.lockAdvUnlessDone() {
 			return
@@ -957,14 +958,17 @@ func (p *peripheral) restoreAdvertisement() error {
 // bluetoothd. bluetoothd reads the objects through the getters when it registers the application and the
 // advertisement, from the connection that owns org.bluez. The owner is read with GetNameOwner and kept; a caller
 // that is not the kept one has the owner read again, so a bluetoothd that
-// restarted under a new unique name is followed. Any other caller, and
+// restarted under a new unique name is followed; on a new connection to the
+// bus it is read again in any case, since a restarted bus may have given the
+// kept name to another process. Any other caller, and
 // every caller while the owner cannot be read, is refused with
 // NotPermitted.
 func (p *peripheral) fromBluez(sender dbus.Sender) *dbus.Error {
+	epoch := p.bus.Epoch()
 	p.mu.Lock()
-	owner := p.bluezOwner
+	owner, known := p.bluezOwner, p.bluezEpoch == epoch
 	p.mu.Unlock()
-	if sender != "" && string(sender) == owner {
+	if sender != "" && known && string(sender) == owner {
 		return nil
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), peripheralTimeout)
@@ -974,7 +978,7 @@ func (p *peripheral) fromBluez(sender dbus.Sender) *dbus.Error {
 		return dbus.NewError(errNotPermitted, []any{"the owner of " + service + " is unknown"})
 	}
 	p.mu.Lock()
-	p.bluezOwner = owner
+	p.bluezOwner, p.bluezEpoch = owner, epoch
 	p.mu.Unlock()
 	if sender == "" || string(sender) != owner {
 		return dbus.NewError(errNotPermitted, []any{"only " + service + " may call"})
@@ -1034,25 +1038,26 @@ func (m ctxMutex) LockContext(ctx context.Context) error {
 // Unlock releases m.
 func (m ctxMutex) Unlock() { <-m }
 
-// retryLog reports a registration the peripheral retries on its own: the
-// first failure and each change of the error at Warn, the registration
-// that held after a failure at Info. One per retry loop.
+// retryLog reports what a radio retries on its own — a registration, a
+// scan: the first failure and each change of the error at Warn, the try that
+// held after a failure at Info. One per retry loop.
 type retryLog struct {
-	log  *slog.Logger
-	what string
-	last string
+	log *slog.Logger
+	// what is retried; doing and done say it ("registering", "registered").
+	what, doing, done string
+	last              string
 }
 
 func (r *retryLog) failed(err error, pause time.Duration) {
 	if s := err.Error(); s != r.last {
 		r.last = s
-		r.log.Warn("bluez: registering "+r.what+" failed, retrying", slog.Any("err", err), slog.Duration("retry_in", pause))
+		r.log.Warn("bluez: "+r.doing+" "+r.what+" failed, retrying", slog.Any("err", err), slog.Duration("retry_in", pause))
 	}
 }
 
 func (r *retryLog) held() {
 	if r.last != "" {
-		r.log.Info("bluez: registered " + r.what + " after a retry")
+		r.log.Info("bluez: " + r.done + " " + r.what + " after a retry")
 	}
 }
 
@@ -1274,7 +1279,7 @@ func (p *peripheral) endRegistration(s *gattService) {
 func (p *peripheral) unregisterApplication(ctx context.Context) error {
 	unregCtx, cancel := context.WithTimeout(ctx, peripheralTimeout)
 	defer cancel()
-	if _, err := call(unregCtx, p.bus, p.adapter, ifaceGattManager+".UnregisterApplication", p.root); err != nil && dbusName(err) != errDoesNotExist {
+	if _, err := call(unregCtx, p.bus, p.adapter, ifaceGattManager+".UnregisterApplication", p.root); err != nil && dbusName(err) != errDoesNotExist && !busLost(err) {
 		select {
 		case <-p.done: // the bus is going away with the application
 		default:

@@ -205,7 +205,7 @@ func TestStartupReportSchemaNewer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Apply(t.Context(), db); err != nil {
+	if err := store.Apply(t.Context(), db, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.ExecContext(t.Context(), `UPDATE matter_metadata SET value = ? WHERE key = 'store.schema_version'`, strconv.Itoa(store.SchemaVersion+1)); err != nil {
@@ -275,7 +275,7 @@ func TestStartupReportFabricLoadFailed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Apply(t.Context(), db); err != nil {
+	if err := store.Apply(t.Context(), db, nil); err != nil {
 		t.Fatal(err)
 	}
 	// A fabric without its CASE identity does not load.

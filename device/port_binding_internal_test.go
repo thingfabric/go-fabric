@@ -50,7 +50,7 @@ func TestTariffTimeSourceSubscriptionFollowsTheDevice(t *testing.T) {
 		t.Fatalf("subscriptions while attached %d, want 1", n)
 	}
 	src.cb() // syncs the server
-	detach()
+	_ = detach(context.Background()).Wait(context.Background())
 	if n := src.active.Load(); n != 0 {
 		t.Fatalf("subscriptions after the detach %d, want 0", n)
 	}
@@ -58,7 +58,7 @@ func TestTariffTimeSourceSubscriptionFollowsTheDevice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer detach()
+	defer func() { _ = detach(context.Background()).Wait(context.Background()) }()
 	if n := src.active.Load(); n != 1 {
 		t.Fatalf("subscriptions after a second attach %d, want 1", n)
 	}

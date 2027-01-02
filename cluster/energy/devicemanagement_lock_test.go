@@ -42,7 +42,7 @@ func TestDEMHookMayCallTheSetters(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(srv.Close)
+	t.Cleanup(closing(srv))
 	host.srv = srv
 	if err := srv.SetPowerAdjustmentCapability(context.Background(), triggerCapability()); err != nil {
 		t.Fatal(err)

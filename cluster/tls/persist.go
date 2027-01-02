@@ -4,10 +4,12 @@
 package tls
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"math"
 
@@ -78,6 +80,9 @@ type endpointEntry struct {
 	// sum. A map is replaced, never changed: a refused save puts the one
 	// before back.
 	Holders map[string]uint8 `json:"holders,omitempty"`
+	// Count is the reference count a release before v0.46.0 saved in place
+	// of the holders. It is only read ([ClientManagement.forgetCounts]).
+	Count uint8 `json:"referenceCount,omitempty"`
 }
 
 // references is the endpoint's ReferenceCount: its holders' shares.
@@ -105,6 +110,23 @@ func (e *endpointEntry) hold(holder string, n int) error {
 	}
 	e.Holders = next
 	return nil
+}
+
+// forgetCounts drops the counts an earlier release saved and names the
+// endpoints that had one: a count does not say whose uses it counts, and one
+// no holder gives back would keep its endpoint from being removed for good.
+// Until their holders take them again those endpoints count as unused.
+func (m *ClientManagement) forgetCounts(ctx context.Context) {
+	logger := cmp.Or(m.cfg.Logger, slog.Default())
+	for i := range m.rec.Endpoints {
+		e := &m.rec.Endpoints[i]
+		if e.Count > 0 && len(e.Holders) == 0 {
+			logger.WarnContext(ctx, "matter.tls.endpoint.references.unknown", slog.String("key", m.key),
+				slog.Uint64("tls_endpoint_id", uint64(e.EndpointID)), slog.Uint64("fabric_index", uint64(e.Fabric)), slog.Uint64("count", uint64(e.Count)),
+				slog.String("detail", "an earlier release saved the endpoint as in use without saying by whom; it counts as unused until it is taken again"))
+		}
+		e.Count = 0
+	}
 }
 
 // load reads the record under key into v; v stays as it is when none was

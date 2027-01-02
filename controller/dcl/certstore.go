@@ -7,6 +7,7 @@ package dcl
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/ecdsa"
 	"encoding/base64"
@@ -14,8 +15,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"maps"
+	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -25,6 +29,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/dcl"
+	"thingfabric.dev/go-fabric/internal/dclseam"
 )
 
 // DefaultUpdateInterval is how often the trust store refreshes — matter.js
@@ -91,7 +96,7 @@ type CertificateOptions struct {
 	// They are compared only with a Client of the ledger they were taken from.
 	Snapshot LedgerSnapshot
 	// UpdateInterval is the refresh period; 0 is [DefaultUpdateInterval],
-	// a negative one refreshes never (updateInterval null).
+	// a negative one refreshes never (updateInterval null), nor after a failure.
 	UpdateInterval time.Duration
 	// Store keeps the trust store between runs; nil is a [dcl.MemoryStore].
 	// It belongs to one production ledger: a Client of another one takes a
@@ -181,10 +186,16 @@ type CertificateStore struct {
 	store  dcl.Store
 	github *githubClient
 
-	// mu guards index, timer and updating.
+	// mu guards index, refresh, timer, updating and outdated.
 	mu    sync.Mutex
 	index map[string]storedCertificate
-	timer clock.Timer
+	// refresh says when the next periodic update is due, and timer starts it;
+	// both are nil without one.
+	refresh *dclseam.Refresh
+	timer   clock.Timer
+	// outdated is why the last update did not fetch everything the sources list,
+	// nil when it did.
+	outdated error
 	// updating is the running Update, which another caller joins; nil without.
 	updating *updateRun
 	// fetching holds the in-flight update (#fetchPromise,
@@ -221,7 +232,8 @@ var _ attestation.PAAStore = (*CertificateStore)(nil)
 // whose content does not parse is logged and read as empty. The first
 // update runs on ctx: it fetches up to maxRootsPerUpdate roots and
 // maxGitHubFilesPerUpdate files (1024 each), one request of at most
-// [DefaultTimeout] each, so a ctx with a deadline bounds the open.
+// [DefaultTimeout] each, and gives up after three in a row without an answer. A
+// ctx with a deadline bounds the open; the next update then goes on.
 func OpenCertificateStore(ctx context.Context, opts CertificateOptions) (*CertificateStore, error) {
 	return openCertificateStore(ctx, opts, attestation.VerifyCDSignerCertificate)
 }
@@ -268,10 +280,10 @@ func openCertificateStore(ctx context.Context, opts CertificateOptions, verify c
 	// update answers an offline store by doing nothing
 	// (DclCertificateService.ts:427-428); a failed first update is logged, and
 	// the store opens on what it holds.
-	_ = s.Update(ctx, false)
 	if !s.offline() && opts.UpdateInterval >= 0 {
-		s.scheduleUpdate() //nolint:contextcheck // the periodic update outlives the opening context
+		s.refresh = dclseam.NewRefresh(s.interval(), nil)
 	}
+	_ = s.Update(ctx, false)
 	return s, nil
 }
 
@@ -285,16 +297,18 @@ func (s *CertificateStore) interval() time.Duration {
 }
 
 // scheduleUpdate arms the periodic update ("DCL Certificate Update",
-// DclCertificateService.ts:430-436).
-func (s *CertificateStore) scheduleUpdate() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.isClosed() {
+// DclCertificateService.ts:430-436) after one that ended, in place of the one
+// that was due: after the interval, or with again sooner
+// (BD-Matter-DCL-RefreshRetry). s.mu is held.
+func (s *CertificateStore) scheduleUpdate(again bool) {
+	if s.refresh == nil || s.isClosed() {
 		return
 	}
-	s.timer = s.clock.AfterFunc(s.interval(), func() {
-		_ = s.Update(s.life, false) // logged by Update; the next one is scheduled regardless
-		s.scheduleUpdate()
+	if s.timer != nil {
+		s.timer.Stop()
+	}
+	s.timer = s.clock.AfterFunc(s.refresh.Next(again), func() {
+		_ = s.Update(s.life, false) // logged by Update, which arms the next one
 	})
 }
 
@@ -400,7 +414,8 @@ func (s *CertificateStore) lookup(skid string) (storedCertificate, bool) {
 // (DeviceAttestationValidator.ts:370, :404), the self-heal of
 // [CertificateStore.CertificateDER] included. A root the production ledger has
 // withdrawn is the answer with the time of it, so that it is refused in another
-// layer too ([attestation.PAA].WithdrawnAt).
+// layer too ([attestation.PAA].WithdrawnAt). Without the root the answer says
+// whether the last update failed ([attestation.PAA].Outdated).
 func (s *CertificateStore) PAA(ctx context.Context, skid []byte) (attestation.PAA, bool) {
 	id := hexUpper(skid)
 	if e, ok := s.lookup(id); ok && !e.WithdrawnAt.IsZero() {
@@ -410,7 +425,9 @@ func (s *CertificateStore) PAA(ctx context.Context, skid []byte) (attestation.PA
 	defer cancel()
 	e, err := s.healed(ctx, id, GetCertificateOptions{TestCertificates: TestCertificatesAccepted})
 	if err != nil {
-		return attestation.PAA{}, false
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		return attestation.PAA{Outdated: s.outdated}, false
 	}
 	return attestation.PAA{DER: e.DER, Production: e.IsProduction, FetchedAt: e.FetchedAt}, true
 }
@@ -635,7 +652,7 @@ func (s *CertificateStore) fetchAndStoreRootCertificateBySkid(ctx context.Contex
 	if l.production {
 		s.listedAgain(id)
 	}
-	stored := s.fetchAndStoreCertificate(ctx, l, refs[i], scope)
+	stored, _ := s.fetchAndStoreCertificate(ctx, l, refs[i], scope) // logged there
 	s.saveIndex(ctx)
 	return stored, nil
 }
@@ -939,7 +956,12 @@ func (s *CertificateStore) storeCertificateLocked(id string, der []byte, m Certi
 // those the store holds as well. A root the production ledger lists no more is
 // withdrawn ([CertificateMetadata].WithdrawnAt). One update runs at a time: a call while one
 // runs waits for it and returns its result, whatever either's force; an offline
-// or closed store does nothing. A failed update is logged and returned. One the
+// or closed store does nothing. A failed update is logged and returned, and keeps
+// what it fetched before; it ends early when three requests in a row had no
+// answer. Every update sets when the next periodic one is due: after
+// UpdateInterval, or, when it failed or did not get a certificate for a reason
+// that may pass ([dcl.IsTransient]), in a minute, and then after twice as long
+// each time up to an hour. One the
 // end of ctx cuts short saves what it fetched and returns ctx's error; one
 // Close cuts short saves nothing and returns [ErrStoreClosed].
 func (s *CertificateStore) Update(ctx context.Context, force bool) error {
@@ -976,13 +998,16 @@ func (s *CertificateStore) Update(ctx context.Context, force bool) error {
 // runUpdate is the update run, whose result those who joined it get. One that
 // does not return leaves run cut short, and they run their own.
 func (s *CertificateStore) runUpdate(ctx context.Context, force bool, run *updateRun) error {
+	var missed error
 	defer func() {
 		s.mu.Lock()
 		s.updating = nil
+		s.outdated = cmp.Or(run.err, missed)
+		s.scheduleUpdate(run.cut || isTransient(s.outdated))
 		s.mu.Unlock()
 		close(run.done)
 	}()
-	run.err = s.update(ctx, force)
+	missed, run.err = s.update(ctx, force)
 	run.cut = ctx.Err() != nil
 	return run.err
 }
@@ -995,28 +1020,28 @@ type updateRun struct {
 	cut  bool
 }
 
-// update is [CertificateStore.Update] without another running.
-func (s *CertificateStore) update(ctx context.Context, force bool) error {
+// update is [CertificateStore.Update] without another running. missed is why an
+// update that went well otherwise did not get some of the certificates.
+func (s *CertificateStore) update(ctx context.Context, force bool) (missed, err error) {
 	run := certificateUpdate{s: s, scope: fetchMissing}
 	if force {
 		run.scope = fetchAgain
 	}
 	uctx, done := s.untilClosed(ctx)
 	defer done()
-	err := s.lockFetch(uctx)
-	if err == nil {
+	if err = s.lockFetch(uctx); err == nil {
 		defer s.unlockFetch()
 		s.log.DebugContext(ctx, "dcl.certificates.update", slog.Bool("force", force))
 		err = run.fetch(uctx)
 	}
 	switch {
 	case err == nil:
-		return nil
+		return run.missed, nil
 	case s.isClosed():
-		return ErrStoreClosed
+		return nil, ErrStoreClosed
 	}
 	s.log.InfoContext(ctx, "dcl.certificates.update_failed", slog.Any("err", err), slog.String("message", "Certificate update failed"))
-	return err
+	return run.missed, err
 }
 
 // count is the number of certificates stored.
@@ -1035,6 +1060,51 @@ type certificateUpdate struct {
 	// for nothing more (#githubRateLimited, DclCertificateService.ts:384,
 	// set at DclCertificateService.ts:1390-1393).
 	gitHubLimited bool
+	// missed is the first failure to fetch a certificate or a directory that did
+	// not end the run, one that may pass before one that will not.
+	missed error
+	// silent counts the requests in a row that nobody answered.
+	silent int
+}
+
+// maxSilentRequests ends an update once so many requests in a row had no answer:
+// each waits for its timeout, there is one for every certificate, and a caller
+// waits for the update, the opening of the store among them. The next update
+// goes on with what is missing. The value is this module's judgement.
+const maxSilentRequests = 3
+
+// fetched takes the outcome of a request for one certificate or directory; the
+// error ends the run.
+func (u *certificateUpdate) fetched(err error) error {
+	switch {
+	case err == nil:
+		u.silent = 0
+		return nil
+	case u.missed == nil || isTransient(err) && !isTransient(u.missed):
+		u.missed = err
+	}
+	if !isSilence(err) {
+		u.silent = 0
+		return nil
+	}
+	u.silent++
+	if u.silent < maxSilentRequests {
+		return nil
+	}
+	return fmt.Errorf("dcl: %d requests in a row had no answer: %w", u.silent, err)
+}
+
+// isTransient is [dcl.IsTransient] for the requests of an update, those to
+// GitHub included.
+func isTransient(err error) bool {
+	var he *gitHubHTTPError
+	return dcl.IsTransient(err) || isSilence(err) || errors.As(err, &he) && he.status >= http.StatusInternalServerError
+}
+
+// isSilence reports whether the request of err ended without an answer.
+func isSilence(err error) bool {
+	var ue *url.Error
+	return errors.As(err, &ue) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, io.ErrUnexpectedEOF)
 }
 
 // fetch is #fetchCertificates (DclCertificateService.ts:1200-1247 at
@@ -1044,9 +1114,10 @@ func (u *certificateUpdate) fetch(ctx context.Context) error {
 	s.revocations.removeUnused(ctx)
 	before := s.count()
 	if err := u.fetchSources(ctx); err != nil {
-		// A certificate replaced alone does not count: the next update
-		// fetches it again.
-		if ctx.Err() != nil && s.count() > before {
+		// What one source gave is kept although a later one failed. A
+		// certificate replaced alone does not count: the next update fetches it
+		// again.
+		if s.count() > before {
 			s.saveIndex(context.WithoutCancel(ctx))
 		}
 		return err
@@ -1121,7 +1192,10 @@ func (u *certificateUpdate) fetchLedger(ctx context.Context, l ledger) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		u.s.fetchAndStoreCertificate(ctx, l, ref, u.scope)
+		_, err := u.s.fetchAndStoreCertificate(ctx, l, ref, u.scope)
+		if err := u.fetched(err); err != nil {
+			return err
+		}
 	}
 	return ctx.Err()
 }
@@ -1131,8 +1205,8 @@ func (u *certificateUpdate) fetchLedger(ctx context.Context, l ledger) error {
 // each stored under its own key identifier once its DER parses as a PAA and
 // carries the key identifier the ledger states — at most
 // maxCertificatesPerRootAnswer of them, ref's own first. It reports whether
-// the store holds a usable certificate for ref.
-func (s *CertificateStore) fetchAndStoreCertificate(ctx context.Context, l ledger, ref dcl.SubjectReference, scope fetchScope) bool {
+// the store holds a usable certificate for ref; the error is the request's.
+func (s *CertificateStore) fetchAndStoreCertificate(ctx context.Context, l ledger, ref dcl.SubjectReference, scope fetchScope) (bool, error) {
 	refID := normalizeKeyID(ref.SubjectKeyID)
 	if scope == fetchMissing {
 		existing, ok := s.lookup(refID)
@@ -1148,13 +1222,13 @@ func (s *CertificateStore) fetchAndStoreCertificate(ctx context.Context, l ledge
 		// before that rule) is fetched again too.
 		upgrade := l.production && (!existing.IsProduction || !existing.ProductionLedger)
 		if ok && !upgrade {
-			return true
+			return true, nil
 		}
 	}
 	certs, err := l.RootCertificateBySubject(ctx, ref)
 	if err != nil {
 		s.log.InfoContext(ctx, "dcl.certificates.fetch_failed", slog.String("subject", ref.Subject), slog.String("skid", ref.SubjectKeyID), slog.Any("err", err))
-		return false
+		return false, err
 	}
 	// The certificates of the root asked for first, so the bound below
 	// never drops them for others the answer carries.
@@ -1197,7 +1271,7 @@ func (s *CertificateStore) fetchAndStoreCertificate(ctx context.Context, l ledge
 		taken++
 		stored = stored || id == refID
 	}
-	return stored
+	return stored, nil
 }
 
 // parseAndCheckSkid is #parseAndCheckSkid (DclCertificateService.ts:584-608).
@@ -1269,8 +1343,8 @@ func (g *githubClient) certificateDirs() []certificateDir {
 	}
 }
 
-// fetchGitHub stores the certificates of d. A failure is logged; the error is
-// the end of ctx.
+// fetchGitHub stores the certificates of d. A failure is logged; the error ends
+// the run.
 func (u *certificateUpdate) fetchGitHub(ctx context.Context, d certificateDir) error {
 	if u.gitHubLimited {
 		return nil
@@ -1281,13 +1355,15 @@ func (u *certificateUpdate) fetchGitHub(ctx context.Context, d certificateDir) e
 	}
 	if err != nil {
 		u.gitHubFailed(ctx, d, err)
-		return nil
+		return u.fetched(err)
 	}
 	for _, file := range u.s.capGitHubFiles(files, d) {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		u.s.fetchGitHubCertificate(ctx, file, d.kind, u.scope)
+		if err := u.fetched(u.s.fetchGitHubCertificate(ctx, file, d.kind, u.scope)); err != nil {
+			return err
+		}
 	}
 	return ctx.Err()
 }
@@ -1316,8 +1392,9 @@ func (s *CertificateStore) capGitHubFiles(files []githubEntry, d certificateDir)
 
 // fetchGitHubCertificate is #fetchGitHubCertificate and
 // #fetchGitHubCdSignerCertificate (DclCertificateService.ts:1466-1551): stored
-// as a test certificate under its own key identifier, named by its file.
-func (s *CertificateStore) fetchGitHubCertificate(ctx context.Context, file githubEntry, kind Kind, scope fetchScope) {
+// as a test certificate under its own key identifier, named by its file. The
+// error is logged.
+func (s *CertificateStore) fetchGitHubCertificate(ctx context.Context, file githubEntry, kind Kind, scope fetchScope) error {
 	der, err := s.github.read(ctx, file)
 	var c *trustCert
 	if err == nil {
@@ -1325,13 +1402,14 @@ func (s *CertificateStore) fetchGitHubCertificate(ctx context.Context, file gith
 	}
 	if err != nil {
 		s.log.InfoContext(ctx, "dcl.certificates.github_certificate_failed", slog.String("file", file.Path), slog.Any("err", err))
-		return
+		return err
 	}
 	id := hexUpper(c.X509.SubjectKeyId)
 	if _, ok := s.lookup(id); ok && scope == fetchMissing {
-		return
+		return nil
 	}
 	m := metadataOf(c, kind, false)
 	m.Subject = strings.Replace(file.Path, ".der", "", 1)
 	s.storeCertificate(id, der, m, false)
+	return nil
 }

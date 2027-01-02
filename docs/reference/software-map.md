@@ -110,45 +110,46 @@ flowchart TD
   L7["facade (3)"]
   L6["roles (30)"]
   L5["endpoints (6)"]
-  L4["servers (36)"]
+  L4["servers (37)"]
   L3["model-and-protocol (176)"]
-  L2["security-and-storage (23)"]
-  L1["transport (9)"]
-  L0["foundation (41)"]
+  L2["security-and-storage (24)"]
+  L1["transport (10)"]
+  L0["foundation (42)"]
   L8 -->|7| L7
   L8 -->|36| L6
   L8 -->|10| L5
   L8 -->|11| L4
   L8 -->|189| L3
   L8 -->|17| L2
-  L8 -->|17| L1
+  L8 -->|18| L1
   L8 -->|54| L0
   L7 -->|4| L6
   L7 -->|4| L5
   L7 -->|8| L4
-  L7 -->|61| L3
-  L7 -->|13| L2
+  L7 -->|62| L3
+  L7 -->|15| L2
   L7 -->|6| L1
-  L7 -->|16| L0
+  L7 -->|19| L0
   L6 -->|6| L5
   L6 -->|12| L4
-  L6 -->|290| L3
-  L6 -->|40| L2
-  L6 -->|22| L1
-  L6 -->|99| L0
+  L6 -->|291| L3
+  L6 -->|42| L2
+  L6 -->|24| L1
+  L6 -->|100| L0
   L5 -->|33| L4
   L5 -->|158| L3
+  L5 -->|1| L2
   L5 -->|1| L1
-  L5 -->|20| L0
-  L4 -->|296| L3
+  L5 -->|21| L0
+  L4 -->|297| L3
   L4 -->|14| L2
-  L4 -->|207| L0
+  L4 -->|208| L0
   L3 -->|27| L2
   L3 -->|13| L1
-  L3 -->|638| L0
+  L3 -->|640| L0
   L2 -->|5| L1
-  L2 -->|40| L0
-  L1 -->|19| L0
+  L2 -->|41| L0
+  L1 -->|22| L0
 ```
 
 ### support
@@ -293,7 +294,7 @@ flowchart TD
 
 ### servers
 
-36 packages.
+37 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -333,6 +334,7 @@ flowchart TD
 | `internal/coreseam` | Package coreseam carries the one-way seams through which the module's tests reach what a cluster/core server does without a public knob: the SpecificationVersion a BasicInformation server reports — a test stands in for a node of an older release with it, as matter.js's IcdClientTest sets basicInformation.specificationVersion (IcdClientTest.ts:567-582 at 2fc8945be); a release node always reports the release the module implements. |
 | `internal/facadeseam` | Package facadeseam carries the one-way seam through which the node facade reaches into the root servers and the bridge where no public method serves it: it lets the node deliver the owed fabric events OperationalCredentials' run-time rollback lands (\[SetOwedFabricEvent\]), tells the node of a fabric that stays after it was told to be leaving (\[SetFabricStays\]) and tells the bridge that the node drops a removed fabric's state (\[OwnFabricState\]). |
 | `internal/onoffseam` | Package onoffseam joins a level command that also switches the device to one call of the host. |
+| `internal/timedstate` | Package timedstate is what a cluster server keeps of a state a command limited in time, beside the timer that ends it: the part of a \[contract.KeptState\] of the kind \[contract.KeptTimed\] the servers share. |
 
 ### model-and-protocol
 
@@ -519,7 +521,7 @@ flowchart TD
 
 ### security-and-storage
 
-23 packages.
+24 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -530,7 +532,8 @@ flowchart TD
 | `icd` | Package icd holds the parts of the Intermittently Connected Device protocol both roles share and each role's runtime state: the Check-In counter, the device's active/idle mode machine, the Check-In back-off, the suppression of a Check-In a subscription covers, the device's registration table and its Check-In sender; and, for a client, the peer table that trial-decrypts a received Check-In, the schedule of a peer's active mode and the peer's wakefulness a held interaction or a parked subscription waits on. |
 | `icd/checkin` | Package checkin is the Check-In Protocol message codec and its counter validation (Matter Core §4.22.3), the payload an intermittently connected device sends unsecured as Secure Channel opcode 0x50 and a registered client decrypts with the key it registered. |
 | `internal/attestseam` | Package attestseam carries the one-way seam through which fabrictest makes attestation material under an authority of a test's own: secure/attestation makes it public for the CSA's test authority and test signer alone. |
-| `internal/sealseam` | Package sealseam carries the one-way seams through which the controller reaches the seal of the two stores it keeps on one database — store's and its node registry's (controller/client/sqlstore) — where one operation must span both: the factory reset drops the registry's seal mark once the registry is empty, and controller.Reseal moves both stores to a new sealer in one transaction. |
+| `internal/schemaddl` | Package schemaddl reads an idempotent schema script — CREATE … IF NOT EXISTS and INSERT OR IGNORE — to tell whether a database still needs it. |
+| `internal/sealseam` | Package sealseam carries the one-way seams through which the controller reaches the seal of the two stores it keeps on one database — store's and its node registry's (controller/client/sqlstore) — where one operation must span both: the factory reset empties both, and controller.Reseal moves both to a new sealer, each in one transaction. |
 | `internal/sessionseam` | Package sessionseam carries the one-way seam into the session table of secure/operational that is not public API: the install of a session under a chosen id, which only a test fixture may ask for. |
 | `internal/storeseam` | Package storeseam opens a SQLite store that tells of its calls under way. |
 | `internal/writetx` | Package writetx runs a schema upgrade step under SQLite's write lock: a step that looks before it writes looks again there, so of two upgrades of one database the later one finds the work done. |
@@ -549,11 +552,12 @@ flowchart TD
 
 ### transport
 
-9 packages.
+10 packages.
 
 | Package | Synopsis |
 | --- | --- |
 | `internal/memnet` | Package memnet is the module's in-memory datagram network: sockets addressed like UDP whose datagrams travel over channels, so a reader blocks on a channel and nothing else. |
+| `internal/udpserve` | Package udpserve keeps a role's UDP socket receiving: a socket that failed for good is opened again after a pause, until the role ends. |
 | `mdns` | Package mdns advertises the Matter bridge over mDNS / DNS-SD per Matter Core Spec §4.3. |
 | `transport` | Package transport names what the layers above the wire need from a Matter transport, independent of which one carried a message: the connection a request arrived on, so the reply goes back on it. |
 | `transport/btp` | Package btp implements the Bluetooth Transport Protocol (Matter Core Specification §4.19): the codec of the handshake and the data segments, and the session that fragments Matter messages into segments, reassembles them, numbers and acknowledges them inside a receive window and closes the session on a protocol violation or a missed acknowledgement. |
@@ -565,7 +569,7 @@ flowchart TD
 
 ### foundation
 
-41 packages.
+42 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -574,6 +578,7 @@ flowchart TD
 | `datatype` | Package datatype holds the Matter identifier types: one named Go type per identifier that crosses the Interaction Model, a report or a cluster field — \[ClusterID\], \[AttributeID\], \[CommandID\], \[EventID\], \[EndpointNumber\], \[FabricIndex\], \[NodeID\], \[DeviceTypeID\], \[VendorID\], \[GroupID\], \[FabricID\], \[EventNumber\] and \[DataVersion\] — and one per transport identifier of the message and protocol headers: \[SessionID\], \[ExchangeID\] and \[MessageCounter\]. |
 | `diagreport` | Package diagreport is the diagnostic report: one versioned record per operation (schema \[SchemaID\]), the diagnosis read from it, and its two renderings — the full report a host keeps locally or hands to an assistant, and the public one fit for an issue tracker. |
 | `internal/aclsubject` | Package aclsubject is the match of one access-control subject against a requester: a node id, or a CASE Authenticated Tag (CAT) written as a subject id. |
+| `internal/atomicfile` | Package atomicfile writes a file as a whole: whoever reads its path, after a power cut too, finds the former content or the new one, and what a process that was killed left of a write goes with the next write to the same path. |
 | `internal/attestcert` | Package attestcert parses an attestation certificate by its role: a DAC, a PAI, a PAA or a CD signer, each with the extensions and the profile matter.js asks of it (Certificate.parseAsn1Certificate and Paa/Pai/Dac.fromAsn1, packages/protocol/src/certificate/kinds/Certificate.ts and AttestationCertificates.ts at effbe2151), on top of crypto/x509's parser. |
 | `internal/attestids` | Package attestids reads the Matter vendor and product id of an attestation certificate's distinguished name — the one implementation of that rule. |
 | `internal/clockvar` | Package clockvar holds a \[clock.Clock\] that a component's SetClock may replace while its goroutines read it: an atomic pointer, so a reader never needs the component's own lock (some read it while holding that lock, which a mutex-guarded clock would deadlock on). |
@@ -600,7 +605,7 @@ flowchart TD
 | `internal/serverlife` | Package serverlife is the background work one cluster server owns: a context of the server's own, which the work a command starts after its answer runs under, and the goroutines that run it. |
 | `internal/sessionturn` | Package sessionturn carries the turn of a session's message through the context its handler runs under: of a session's messages the bridge handles one after the other (bridge/session\_order.go), and a handler that waits for something other than the session's next message — the peer's answer on the same session, a held WebRTC signal — hands the turn on first, so the message it waits for is not queued behind it. |
 | `internal/specbase` | Package specbase holds the helpers the cluster vocabulary (cluster/spec) and the server runtime (cluster/specserver) share that name no cluster/spec type: plain functions and a constant both packages import, so the runtime reads them without the vocabulary's seam (internal/vocabseam), which keeps only the helpers whose signature or body needs a cluster/spec type (ADR 0033 decision 6). |
-| `internal/udperr` | Package udperr classifies the error of a read on a UDP socket: \[Oversized\] reports that one datagram was longer than the receive buffer, which says nothing about the socket, so a receive loop drops that datagram and reads on. |
+| `internal/udperr` | Package udperr classifies the error of a call on a UDP socket: \[Oversized\] reports that one datagram was longer than the receive buffer, which says nothing about the socket, so a receive loop drops that datagram and reads on; \[Gone\] reports that there is no socket any more, so no later call can succeed. |
 | `internal/valueenc` | Package valueenc runs one value encoder in isolation: on an encoder of its own, under a recover, and judged by what it wrote. |
 | `internal/versiondef` | Package versiondef resolves what the module keeps by Matter version (ADR 0039): the generated packages choose their definition with \[Line\], and a server takes what it is built from at the profile its configuration names (\[Check\], \[Derive\]), never from a package variable. |
 | `internal/versionseam` | Package versionseam carries the one-way seam through which the module's tests add a Matter version the module does not serve (ADR 0039): a preview whose revisions differ from every served version's, so a test sees a value that did not come from the version's profile. |

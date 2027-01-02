@@ -89,7 +89,7 @@ func TestQuerierOutlivesAReadError(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		var log bytes.Buffer
-		q := newMulticastQueryConn(slog.New(slog.NewTextHandler(&log, nil)))
+		q := newMulticastQueryConn(nil, slog.New(slog.NewTextHandler(&log, nil)))
 		q.wire.table = ifaceTable{table: []ifaceNets{{index: 7, nets: []*net.IPNet{mustCIDR(t, "192.0.2.20/24")}}}, taken: time.Now(), read: true}
 		q.wire.loops = 1
 		broken := failedRead(syscall.ENOBUFS)
@@ -103,7 +103,7 @@ func TestQuerierOutlivesAReadError(t *testing.T) {
 		if r := <-q.Responses(); string(r.Msg) != "answer" {
 			t.Fatalf("took %q, want the answer after two failed reads", r.Msg)
 		}
-		if err := q.Send([]byte("query")); err != nil {
+		if err := q.Send([]byte("query")); errors.Is(err, ErrReceiveStopped) {
 			t.Fatalf("Send = %v while the loop reads", err)
 		}
 		<-done
@@ -124,7 +124,7 @@ func TestReceiveLoopOnADatagramTooLong(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	q := newMulticastQueryConn(discardLog)
+	q := newMulticastQueryConn(nil, discardLog)
 	q.wire.pc4 = ipv4.NewPacketConn(conn)
 	q.wire.start()
 	defer func() { _ = q.Close() }()

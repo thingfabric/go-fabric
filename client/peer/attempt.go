@@ -29,11 +29,16 @@ type kickOrigin int
 const (
 	kickDiscover kickOrigin = iota // DNS-SD discovery found the fallback address
 	kickConnect                    // Peer.Kick or ConnectOptions.Kick
+	kickAwake                      // Peer.KickAwake
 )
 
 func (o kickOrigin) String() string {
-	if o == kickDiscover {
+	switch o {
+	case kickDiscover:
 		return "discover"
+	case kickAwake:
+		return "awake"
+	case kickConnect:
 	}
 	return "connect"
 }
@@ -340,6 +345,16 @@ func (c *connection) onKickLocked(origin kickOrigin, att *attempt, a *contactAtt
 		return
 	}
 	log := c.p.log.With(slog.String("address", att.addr.String()), slog.String("origin", origin.String()))
+	if origin == kickAwake {
+		// The peer said that it listens now and will not for long: a saving or
+		// a cooldown that is right for a guess would make it miss this Sigma1.
+		if a.waiting() {
+			log.Debug("matter.controller.peer.kick_restart")
+			a.restart()
+			restart()
+		}
+		return
+	}
 	delayed := c.candidates.isFallback(att.addr.AddrPort()) && c.addrsAttempted > 1
 	if why := a.kickBlocker(x.RetransmissionRestartSaving(), delayed); why != kickAllowed {
 		if why == kickBlockedSaving {

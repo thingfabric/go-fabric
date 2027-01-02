@@ -61,7 +61,7 @@ func TestApplyIsIdempotent(t *testing.T) {
 	t.Parallel()
 
 	db := openTestDB(t) // applies the schema once
-	if err := store.Apply(t.Context(), db); err != nil {
+	if err := store.Apply(t.Context(), db, nil); err != nil {
 		t.Fatalf("second Apply: %v", err)
 	}
 

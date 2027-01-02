@@ -88,7 +88,7 @@ func TestGrantedACLListFailureIsLogged(t *testing.T) {
 			t.Parallel()
 			ctx := context.Background()
 			db := openDB(t, filepath.Join(t.TempDir(), "node.db"))
-			if err := store.Apply(ctx, db); err != nil {
+			if err := store.Apply(ctx, db, nil); err != nil {
 				t.Fatal(err)
 			}
 			st := store.New(db)

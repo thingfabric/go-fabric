@@ -62,6 +62,10 @@ func (nopGroupStore) RemoveGroupcastGroup(context.Context, datatype.FabricIndex,
 	return nil
 }
 
+func (nopGroupStore) RemoveGroup(context.Context, datatype.FabricIndex, datatype.GroupID) error {
+	return nil
+}
+
 // deviceTypeSource is a source of a given device type with given servers.
 type deviceTypeSource struct {
 	dt      datatype.DeviceTypeID

@@ -86,7 +86,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/cluster/switch", min: 97},
 	{pkg: "thingfabric.dev/go-fabric/cluster/thermo", min: 95},
 	{pkg: "thingfabric.dev/go-fabric/cluster/camera", min: 90},
-	{pkg: "thingfabric.dev/go-fabric/cluster/tls", min: 88},
+	{pkg: "thingfabric.dev/go-fabric/cluster/tls", min: 90},
 	{pkg: "thingfabric.dev/go-fabric/cluster/sensing", min: 93},
 	{pkg: "thingfabric.dev/go-fabric/cluster/jointfabric", min: 93},
 	{
@@ -98,7 +98,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/conformance", min: 93},
 	{
 		pkg: "thingfabric.dev/go-fabric/controller",
-		min: 87,
+		min: 90,
 		why: "the composition root: New, Close and the refusals of Pair are tested here; the commissioning Pair hands to Registry.Commission is covered in controller/client",
 	},
 	{pkg: "thingfabric.dev/go-fabric/controller/attestation", min: 92},
@@ -120,7 +120,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/controller/commissioner", min: 91},
 	{pkg: "thingfabric.dev/go-fabric/controller/dcl", min: 94},
 	{pkg: "thingfabric.dev/go-fabric/datatype", min: 100},
-	{pkg: "thingfabric.dev/go-fabric/dcl", min: 90}, // 90.8 when the ledger client moved here from controller/dcl
+	{pkg: "thingfabric.dev/go-fabric/dcl", min: 94},
 	{
 		pkg: "thingfabric.dev/go-fabric/controller/softwareupdate",
 		min: 83,
@@ -165,7 +165,7 @@ var floors = []packageFloor{
 		min: 93,
 		why: "measures 93.9-94.0 from run to run: timing-dependent branches of the invoke batcher and the abandon path's status send, so the floor sits one point under the measurement",
 	},
-	{pkg: "thingfabric.dev/go-fabric/client/handshake", min: 89},
+	{pkg: "thingfabric.dev/go-fabric/client/handshake", min: 91},
 	{
 		pkg: "thingfabric.dev/go-fabric/client/peer",
 		min: 91,
@@ -264,6 +264,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/internal/inflight", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/restticker", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/writetx", min: 100},
+	{pkg: "thingfabric.dev/go-fabric/internal/schemaddl", min: 93},
 	{pkg: "thingfabric.dev/go-fabric/internal/memnet", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/netiface", min: 95},
 	{pkg: "thingfabric.dev/go-fabric/internal/netwatch", min: 92},
@@ -277,6 +278,8 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/internal/udperr", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/ordered", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/outbox", min: 100},
+	{pkg: "thingfabric.dev/go-fabric/internal/atomicfile", min: 92, why: "what is not covered reports a file or a directory that fails after it was opened"},
+	{pkg: "thingfabric.dev/go-fabric/internal/udpserve", min: 90},
 	{pkg: "thingfabric.dev/go-fabric/internal/changetx", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/moved", min: 100},
 	{
@@ -303,6 +306,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/internal/serverlife", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/sessionturn", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/specbase", min: 100},
+	{pkg: "thingfabric.dev/go-fabric/internal/timedstate", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/destguard", min: 92},
 	{pkg: "thingfabric.dev/go-fabric/internal/dclcert", min: 94},
 	{pkg: "thingfabric.dev/go-fabric/internal/revocation", min: 96},
@@ -322,7 +326,7 @@ var floors = []packageFloor{
 		why:          "declaration-only seam: an interface and function variables store and controller/client/sqlstore install from their init, so the package holds no statement a test could execute",
 	},
 	{pkg: "thingfabric.dev/go-fabric/internal/sessionseam", min: 0, unmeasurable: true, why: "function variables only: secure/operational installs them, node and the module's test fixtures call them"},
-	{pkg: "thingfabric.dev/go-fabric/internal/storeseam", min: 0, unmeasurable: true, why: "one function variable: store installs it from its init, fabrictest calls it"},
+	{pkg: "thingfabric.dev/go-fabric/internal/storeseam", min: 0, unmeasurable: true, why: "function variables only: store installs them from its inits, fabrictest and node call them"},
 	{pkg: "thingfabric.dev/go-fabric/internal/interactionseam", min: 100, why: "the node's part in a subscription along with the context (WithNode, NodeOf), held by TestNodeOf; the rest are function variables without statements"},
 	{pkg: "thingfabric.dev/go-fabric/internal/subscriptionseam", min: 0, unmeasurable: true, why: "declaration-only seam: im/subscription installs the resolver from its init, the module's tests call it"},
 	{pkg: "thingfabric.dev/go-fabric/internal/controllerseam", min: 0, unmeasurable: true, why: "declaration-only test seam: the OTA script types and the hook package controller installs from its init"},
@@ -346,7 +350,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/mdns", min: 95},
 	{
 		pkg: "thingfabric.dev/go-fabric/node",
-		min: 88,
+		min: 90,
 		why: "the end-to-end tests commission the node over UDP with bridgetest.Commissioner (PASE, AddNOC, CASE, re-establishment after a restart, RemoveFabric); the enhanced commissioning window, UpdateNOC's fabric hook, CASE resumption and the OTA applier have no test in the package. The floor leaves the timing-dependent paths a point",
 	},
 	{pkg: "thingfabric.dev/go-fabric/node/metrics/expvar", min: 100},
@@ -372,7 +376,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/script/errprefix", min: 0, unmeasurable: true, why: "test only, no statements to cover: the guard is the test"},
 	{pkg: "thingfabric.dev/go-fabric/script/fabricscopecheck", min: 0, unmeasurable: true, why: "doc and test only, no statements to cover: the guard is the test"},
 	{pkg: "thingfabric.dev/go-fabric/script/fixtures", min: 84, why: "the merge row by row, and run against a repository and artefacts built in the test; main (flags, the exit) and the errors of the file system are exercised by make chiptool-fixtures-apply"},
-	{pkg: "thingfabric.dev/go-fabric/script/headercheck", min: 85, why: "the measurement, the record, the lists and the rewriting run against a fixture module and clones built in the test; main (flags, the exit) and the errors of git are exercised by make header-check"},
+	{pkg: "thingfabric.dev/go-fabric/script/headercheck", min: 87, why: "the measurement, the record, the lists and the rewriting run against a fixture module and clones built in the test; main (flags, the exit) and the errors of git are exercised by make header-check"},
 	{pkg: "thingfabric.dev/go-fabric/script/headercheck/fileheader", min: 82, why: "the rules are tested case by case; the check of the whole tree runs in the root package's TestLicenseHeaderOnEveryGoFile, which this package's coverage does not see"},
 	{pkg: "thingfabric.dev/go-fabric/script/headercheck/structure", min: 87, why: "the readers and both measures are tested on small sources; Render, which writes the plants, runs from the tests of the command"},
 	{pkg: "thingfabric.dev/go-fabric/script/slogkeys", min: 0, unmeasurable: true, why: "test only, no statements to cover: the guard is the test"},
@@ -463,7 +467,7 @@ var floors = []packageFloor{
 	// path that depends on timing): 93 holds both under the floor's
 	// three-point rule.
 	{pkg: "thingfabric.dev/go-fabric/transport/tcp", min: 93},
-	{pkg: "thingfabric.dev/go-fabric/transport/udp", min: 93},
+	{pkg: "thingfabric.dev/go-fabric/transport/udp", min: 94},
 	// ADR 0013: the cluster-definition runtime, its test support, the
 	// generator, the first server built on it, and the committed generated
 	// definitions. Generated code is measured like any other (schema/ is

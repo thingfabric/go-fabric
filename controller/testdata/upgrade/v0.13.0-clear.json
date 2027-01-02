@@ -1,0 +1,43 @@
+{
+  "origin": {
+    "tag": "v0.13.0",
+    "commit": "cf3b297fee6e313cb10678abb0d2d44ade127531",
+    "command": "script/upgradefixtures/generate.sh controller v0.13.0 clear",
+    "date": "2027-01-01",
+    "variant": "clear"
+  },
+  "leftOut": [
+    "onboarding codes, group keys, intermediate CA: the release's controller keeps none"
+  ],
+  "rootCert": "FTABAQAkAgE3AyQUABgmBABCBy8mBYB4tEM3BiQUABgkBwEkCAEwCUEEyZHyW+T8fJUSofwC7VAYSh1p/z8tHbTUWISMp68rryI6AnjLljIE+4g8cw53jqAQr2uDGQM9XqvBNBE1AKRoQzcKNQEpARgkAmAwBBTjwzt3M/KHL6XpKmKHQrJbsDR4lDAFFOPDO3cz8ocvpekqYodCsluwNHiUGDALQA+CbjRFcuxAQ0nuGG3CJ4G1G8Mzln8ScFJJLyYMSLv/WitAVk8IjjMsF50U4pFOc8IQWLOVRk0yItkHITEpouIY",
+  "fabricId": 14181060668243399608,
+  "nodeId": 5810614318595440158,
+  "vendorId": 65521,
+  "label": "Fixture controller",
+  "noc": "FTABAQEkAgE3AyQUABgmBABCBy8mBYB4tEM3BicVuFPpFIs/zcQnER7+rdLvcqNQGCQHASQIATAJQQRsc61wiVU0BikL8Pgg+g0gB9L7VO6IXzcUiUr2kE3GUjPN64ag7EfI6G9vsQIdeUwyy1uth7XtiaRwxX4+28aHNwo1ASgBGCQCATYDBAIEARgwBBQEXIz8LrSIMhpQ8kzw+WJpxULvZDAFFOPDO3cz8ocvpekqYodCsluwNHiUGDALQLN/9utmxwBCMGPROG9FPVuvFhfToVtV9IcGPa47D8bXgxzcLv31bNqSeZlfYlXFNXuYSQcmgCM4YVuuJ1FlSZ0Y",
+  "nextCertificate": 5,
+  "nodes": [
+    {
+      "id": "peer1",
+      "nodeId": 6591963329372114994,
+      "nodeLabel": "Fixture hall",
+      "serialNumber": "FIXTURE-1",
+      "light": 2,
+      "values": 262
+    },
+    {
+      "id": "peer2",
+      "nodeId": 11080352223469768643,
+      "disabled": true,
+      "nodeLabel": "Fixture cellar",
+      "serialNumber": "FIXTURE-2",
+      "light": 2,
+      "values": 277,
+      "icd": true
+    }
+  ],
+  "counters": {
+    "event_number_ceiling": 5,
+    "next_fabric_index": 2
+  }
+}

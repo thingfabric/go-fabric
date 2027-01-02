@@ -43,7 +43,7 @@ import (
 const testPasscode = 20202021
 
 // nodeDB is a node's database with its schemas (node.New).
-var nodeDB = storeimage.NewTemplate(store.Apply, sqlitestore.Apply)
+var nodeDB = storeimage.NewTemplate(storeimage.New(store.Apply), sqlitestore.Apply)
 
 // openDB opens a file-backed SQLite database with the module's opener, as
 // the node opens its own file (node/store_path.go), without waiting for the

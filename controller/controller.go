@@ -66,10 +66,10 @@ import (
 	"thingfabric.dev/go-fabric/internal/netiface"
 	"thingfabric.dev/go-fabric/internal/sealseam"
 	"thingfabric.dev/go-fabric/internal/tracing"
+	"thingfabric.dev/go-fabric/internal/udpserve"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/thread/brdiscovery"
-	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/tcp"
 	"thingfabric.dev/go-fabric/transport/udp"
@@ -123,6 +123,17 @@ type Config struct {
 	// driver of its choice; New applies the schemas (store.Apply,
 	// sqlstore.Apply). The controller does not close it.
 	DB *sql.DB
+	// DBMustExist makes New refuse a DB that holds no store of an earlier
+	// start, with store.ErrNoStore and before it writes anything into it.
+	// Without it New creates a new certificate authority and fabric there,
+	// which no device paired before belongs to, and logs a warning
+	// (matter.controller.fabric.new), which a first start has too. A host
+	// that knows it ran before sets it, so that a file that was lost, a
+	// volume that is not mounted or a wrong path does not pass for a first
+	// start ([OpenDB] creates a missing file). A database [Controller.Erase]
+	// erased holds one. A host whose own tool creates the tables asks
+	// store.Inspect itself, before that tool runs.
+	DBMustExist bool
 	// Attestation is the trust store of the Product Attestation
 	// Authorities a node's attestation is checked against (required) —
 	// [Trust] of the mode the host names, attestation.TestStore() for
@@ -159,7 +170,7 @@ type Config struct {
 	// interface that is down or without an address is accepted and used from
 	// when it is up. A container bridge that is named is used.
 	//
-	// A Names, Listener, Advertiser or GroupTransport of the host's own is not
+	// A Names, OpenListener, Advertiser or GroupTransport of the host's own is not
 	// held to them: it opens them on the interfaces it wants
 	// (discovery.OpenOn, udp.Config.Interfaces).
 	Interfaces []string
@@ -247,11 +258,14 @@ type Config struct {
 	// expiry; nil is the system clock. A test passes its fake clock
 	// (fabrictest.Site.ControllerConfig).
 	Clock Clock
-	// Listener, when set, is the UDP socket the controller serves on in
-	// place of opening Listen: New serves its datagrams and Close closes
-	// it, as a New that fails does. A test passes one on its own network
-	// (fabrictest.Site.ControllerConfig); a program leaves it nil.
-	Listener *UDPListener
+	// OpenListener, when set, opens the UDP socket the controller serves on
+	// in place of binding Listen. New calls it, and the controller again,
+	// after a growing pause, whenever the socket failed for good: it has closed
+	// the former one then and takes only one on the same port. Close closes
+	// what it returned last, as a New that fails does. A test passes one on
+	// its own network (fabrictest.Site.ControllerConfig); a program leaves it
+	// nil.
+	OpenListener func() (*UDPListener, error)
 	// CAKey, when set, is the root key of our certificate authority, held
 	// outside the database: a P-256 crypto.Signer over a key file
 	// (controller/ca/keyfile), an HSM or a KMS (ca.Config.RootSigner). A
@@ -332,12 +346,34 @@ type Config struct {
 	ThreadDiagnostics ThreadDiagnosticsConfig
 	// Camera, when set, turns on the controller side of Matter cameras
 	// ([CameraConfig]): the controller serves a Camera Controller endpoint
-	// with a WebRtcTransportRequestor under its own identity and
-	// publishes its operational record; nil serves none.
+	// with a WebRtcTransportRequestor under its own identity; nil serves
+	// none.
 	Camera *CameraConfig
-	// Advertiser publishes the Advertise record; nil is
-	// mdns.NewResponder(), which Close closes. A test passes
-	// mdns.NewNoop().
+	// Advertiser publishes what the controller announces over DNS-SD: its
+	// operational record (`_matter._tcp`) from New until Close, by which a
+	// node of the fabric finds the controller without a session — a
+	// long-idle-time device that restarted sends its Check-In there, a
+	// device re-establishes a subscription it kept — and the Advertise
+	// record. The operational record names the compressed fabric id, the
+	// controller's node id and its UDP port; a host firewall has to let that
+	// port in, for which Listen can fix it.
+	//
+	// An advertiser that refuses a record keeps no controller from starting:
+	// the reason is logged at Warn once (matter.mdns.publish), stands in
+	// [Controller.DiagnoseMDNS] and the startup report, and the record is
+	// offered again after growing pauses, 15 seconds to 10 minutes, until the
+	// advertiser takes it.
+	//
+	// nil is a responder of the controller's own (mdns.NewResponder), which
+	// Close closes. It answers beside that of a node in the same process or on
+	// the same host. Do not give one advertiser to a controller and a node: a
+	// node that stops withdraws every record of the advertiser it was given,
+	// the controller's too, and closes it. The controller is not told, and from
+	// then on no device finds it.
+	//
+	// mdns.NewNoop() announces nothing, for a test, or for a host that must
+	// not be found: its sleeping devices are then heard of again only when
+	// the controller asks them.
 	Advertiser Advertiser
 	// DCL configures the controller's ledger services ([DCLConfig]); the
 	// zero value is the production ledger, online.
@@ -449,6 +485,9 @@ type Controller struct {
 	authority  *ca.CA
 	resumption *handshake.StoreResumption
 	fabric     *Fabric
+	// notRenewed is why New kept the stored key and certificate, nil when it
+	// renewed them.
+	notRenewed error
 	mgr        *exchange.Manager
 	names      *DiscoveryNames
 	// interfaces is [Config].Interfaces.
@@ -466,20 +505,15 @@ type Controller struct {
 	// concurrent Erases wait and erase one after the other.
 	stopping *client.Registry
 	eraseMu  sync.Mutex
-	udp      *UDPListener
+	udp      *udpserve.Socket
 	stop     func()
 	// stopTCP closes the TCP listener (tcp.go); tcpAddr is its address;
 	// tcp is the configuration they follow.
 	stopTCP func()
 	tcpAddr *net.TCPAddr
 	tcp     TCPConfig
-	// unadvertise withdraws the commissioner record (advertise.go).
-	unadvertise func(context.Context) error
-	// adv is the advertiser of the controller's records (the commissioner
-	// record, the operational record of a served tree); advOwn says Close
-	// closes it.
-	adv    Advertiser
-	advOwn bool
+	// announced publishes the controller's DNS-SD records (advertise.go).
+	announced *announced
 	// served is the controller's own endpoint tree (serve.go), nil
 	// without one.
 	served *served
@@ -554,7 +588,7 @@ type Controller struct {
 	}
 	// closeMu is the controller's one closed gate: Close sets closed
 	// under it first, and every public method reads closed — and the
-	// fields Close clears (reg, peers, com, names, adv, groups,
+	// fields Close clears (reg, peers, com, names, announced, groups,
 	// otaProvider) — under it, so a method either saw the controller
 	// open and read them before Close began or returns closed. closeDone
 	// is closed when the Close that set closed returns; a second Close
@@ -619,12 +653,6 @@ func checkRequired(cfg *Config) error {
 // the registry, which loads the nodes paired before. A failure tears down
 // what was built.
 func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
-	defer func() {
-		if err != nil && cfg.Listener != nil {
-			// A failed New closes the socket it was given, as Close would.
-			_ = cfg.Listener.Close()
-		}
-	}()
 	version, err := resolveVersion(ctx, &cfg)
 	if err != nil {
 		return nil, err
@@ -655,7 +683,10 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	rec := diagrecord.NewStartRecorder(diagreport.RoleController, diagreport.TriggerStart, clk.Now, captures)
 	defer func() {
 		if err = c.finishStart(ctx, rec, err); err != nil {
-			_ = c.Close(context.WithoutCancel(ctx))
+			// Bounded, as Close waits for host code: the caller gets err.
+			undo, cancel := clock.WithTimeout(context.WithoutCancel(ctx), clk, undoTimeout)
+			defer cancel()
+			_ = c.Close(undo)
 		}
 	}()
 	if err := c.openStateRecorded(ctx, cfg, log, rec); err != nil {
@@ -665,22 +696,7 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	if err := c.openAuthority(ctx, cfg, keep); err != nil {
 		return nil, err
 	}
-	fcfg := commissioner.FabricConfig{
-		VendorID: vendor, Label: cfg.Label, Store: keep, CATs: cfg.CATs, Logger: log,
-		FabricID:   cmp.Or(cfg.FabricID, datatype.FabricID(max(random(), 1))),
-		RootNodeID: cmp.Or(cfg.RootNodeID, datatype.NodeID(random()%0xFFFF_FFEF_FFFF_FFFF+1)),
-	}
-	if _, found, err := keep.LoadFabric(ctx); err != nil {
-		return nil, err
-	} else if found {
-		// The stored record decides; an id the host names must match it.
-		fcfg.FabricID, fcfg.RootNodeID = cfg.FabricID, cfg.RootNodeID
-	}
-	// The operational key is rotated on every start, as matter.js's
-	// controller does for the fabric it keeps itself (FabricAuthority
-	// defaultFabric, whose second argument is "rotate the NOC key",
-	// packages/matter.js/src/MatterController.ts:402-415 at 2fc8945be).
-	if c.fabric, err = commissioner.NewFabricAuthority(c.authority, log).DefaultFabric(ctx, fcfg, true); err != nil {
+	if err := c.openFabric(ctx, cfg, vendor, keep, rec); err != nil {
 		return nil, err
 	}
 	// The own fabric row before the socket opens and the CASE responder is
@@ -741,10 +757,29 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	return c, nil
 }
 
+// undoTimeout bounds the Close of a failed [New].
+const undoTimeout = 5 * time.Second
+
 // openState migrates cfg.DB, opens the controller's stores and loads the
 // kept diagnostic reports.
 func (c *Controller) openState(ctx context.Context, cfg Config, log *slog.Logger) (err error) {
-	if err := errors.Join(store.Apply(ctx, cfg.DB), sqlstore.Apply(ctx, cfg.DB)); err != nil {
+	// Both schemas or neither: each refusal comes before the first write of
+	// either, so a database New refuses is left for the release that reads it.
+	// store.Apply makes its own first.
+	if err := sqlstore.CheckSchema(ctx, cfg.DB); err != nil {
+		return err
+	}
+	if cfg.DBMustExist {
+		if found, err := store.Inspect(ctx, cfg.DB); err != nil {
+			return fmt.Errorf("controller: %w", err)
+		} else if !found.Initialized {
+			return fmt.Errorf("controller: %w: %q", store.ErrNoStore, found.Path)
+		}
+	}
+	if err := store.Apply(ctx, cfg.DB, log); err != nil {
+		return err
+	}
+	if err := sqlstore.Apply(ctx, cfg.DB, log); err != nil {
 		return err
 	}
 	if c.st, c.nodeStore, err = openStores(ctx, cfg, log); err != nil {
@@ -752,6 +787,62 @@ func (c *Controller) openState(ctx context.Context, cfg Config, log *slog.Logger
 	}
 	c.reports = newReportKeeper(c.st, log)
 	return c.reports.Load(ctx)
+}
+
+// openFabric loads the controller's own fabric, its operational key rotated,
+// or makes it when keep holds none.
+func (c *Controller) openFabric(ctx context.Context, cfg Config, vendor datatype.VendorID, keep ca.SettingStore, rec *diagrecord.StartRecorder) error {
+	fcfg := commissioner.FabricConfig{
+		VendorID: vendor, Label: cfg.Label, Store: keep, CATs: cfg.CATs, Logger: c.log,
+		FabricID:   cmp.Or(cfg.FabricID, datatype.FabricID(max(random(), 1))),
+		RootNodeID: cmp.Or(cfg.RootNodeID, datatype.NodeID(random()%0xFFFF_FFEF_FFFF_FFFF+1)),
+	}
+	_, found, err := keep.LoadFabric(ctx)
+	if err != nil {
+		return err
+	}
+	if found {
+		// The stored record decides; an id the host names must match it.
+		fcfg.FabricID, fcfg.RootNodeID = cfg.FabricID, cfg.RootNodeID
+	}
+	// The operational key is rotated on every start, as matter.js's
+	// controller does for the fabric it keeps itself (FabricAuthority
+	// defaultFabric, whose second argument is "rotate the NOC key",
+	// packages/matter.js/src/MatterController.ts:402-415 at 2fc8945be). A
+	// rotation the database refuses leaves the stored key and waits for the
+	// next start.
+	fabrics := commissioner.NewFabricAuthority(c.authority, c.log)
+	if c.fabric, err = fabrics.DefaultFabric(ctx, fcfg, true); err != nil {
+		return err
+	}
+	c.notRenewed = fabrics.NotRenewed()
+	if found {
+		return nil
+	}
+	return c.warnNewFabric(ctx, rec)
+}
+
+// warnNewFabric says that New made a fabric because the database held none:
+// with devices paired before, they are not on it. The registry's nodes count
+// beside it tells a database that lost the fabric alone.
+func (c *Controller) warnNewFabric(ctx context.Context, rec *diagrecord.StartRecorder) error {
+	found, err := store.Inspect(ctx, c.db)
+	if err != nil {
+		return fmt.Errorf("controller: %w", err)
+	}
+	nodes, err := c.nodeStore.NodeIDs(ctx)
+	if err != nil {
+		return fmt.Errorf("controller: list the nodes: %w", err)
+	}
+	c.log.WarnContext(ctx, "matter.controller.fabric.new", slog.String("path", found.Path),
+		slog.Uint64("fabric_id", uint64(c.fabric.FabricID)), slog.Uint64("node_id", uint64(c.fabric.RootNodeID)), slog.Int("stored_nodes", len(nodes)),
+		slog.String("detail", "the database held no fabric: the controller made a new one, and no device paired before belongs to it. Right for a first start; otherwise the database is missing, empty or at another path: stop, put it back and start again, before any device is paired"))
+	rec.Body(func(b *diagreport.Startup) {
+		if b.Store != nil {
+			b.Store.New = true
+		}
+	})
+	return nil
 }
 
 // openRegistry builds the node registry over the commissioner and, with
@@ -806,7 +897,11 @@ func (c *Controller) serveAndStart(ctx context.Context, cfg Config, log *slog.Lo
 			return err
 		}
 	}
-	if err := c.serveEndpoints(ctx, cfg, log); err != nil {
+	//nolint:contextcheck // assembly: the tree's constructors read no request; their own Background is the no-request base
+	if err := c.serveEndpoints(cfg, log); err != nil {
+		return err
+	}
+	if err := c.advertiseOperational(ctx, cfg); err != nil {
 		return err
 	}
 	if cfg.OTA != nil {
@@ -887,7 +982,7 @@ func (c *Controller) openAuthority(ctx context.Context, cfg Config, keep ca.Sett
 	if err != nil {
 		return err
 	}
-	c.authority, err = ca.New(ctx, ca.Config{Store: keep, Clock: c.clock, RootSigner: cfg.CAKey, IntermediateCA: cfg.IntermediateCA})
+	c.authority, err = ca.New(ctx, ca.Config{Store: keep, Clock: c.clock, Floor: diagrecord.ClockFloor(ctx, c.st, settingLastKnownGood), RootSigner: cfg.CAKey, IntermediateCA: cfg.IntermediateCA})
 	if err != nil {
 		return err
 	}
@@ -993,16 +1088,26 @@ func (c *Controller) openTransports(ctx context.Context, cfg Config, listen stri
 	if err := validSessions(cfg.Sessions); err != nil {
 		return nil, err
 	}
-	l := cfg.Listener
+	var l *UDPListener
+	if cfg.OpenListener != nil {
+		if l, err = cfg.OpenListener(); err != nil {
+			return nil, fmt.Errorf("controller: the UDP socket: %w", err)
+		}
+	}
 	var tl *tcp.Listener
 	if cfg.TCP.Incoming {
 		// The pair is bound before the exchanges take the UDP socket, so
 		// a port taken for TCP is retried with a fresh UDP socket.
-		if l, tl, err = c.bindTransports(listen, l); err != nil {
+		bound, twin, err := c.bindTransports(listen, l)
+		if err != nil {
+			if l != nil {
+				_ = l.Close()
+			}
 			return nil, err
 		}
+		l, tl = bound, twin
 	}
-	if err := c.openNetwork(ctx, listen, l, openNames, exchange.Config{
+	if err := c.openNetwork(ctx, listen, l, cfg.OpenListener, openNames, exchange.Config{
 		Version: c.version, Logger: log, Clock: clk, LocalAdditionalMrpDelay: own.Margins.Messaging, LocalParameters: localParameters(c.version, cfg.TCP, cfg.Sessions),
 		Retransmitted: c.retransmitted, Tracer: cfg.Tracer,
 	}); err != nil {
@@ -1018,18 +1123,19 @@ func (c *Controller) openTransports(ctx context.Context, cfg Config, listen stri
 	if tl != nil {
 		c.serveTCP(ctx, tl)
 	}
+	c.announced = c.openAnnounced(cfg.Advertiser)
 	if cfg.Advertise != nil {
-		if err := c.advertise(ctx, *cfg.Advertise, cfg.Advertiser, c.fabric.RootVendorID); err != nil {
+		if err := c.advertise(ctx, *cfg.Advertise, c.fabric.RootVendorID); err != nil {
 			return nil, err
 		}
 	}
 	return networks, nil
 }
 
-// openNetwork opens the socket (or takes the one [Config].Listener
-// gives), the exchanges over it and DNS-SD: the steps of [New] between
+// openNetwork opens the socket (or takes l, which [Config].OpenListener
+// opened), the exchanges over it and DNS-SD: the steps of [New] between
 // the fabric and the peers.
-func (c *Controller) openNetwork(ctx context.Context, listen string, l *UDPListener, openNames func(*slog.Logger) (*DiscoveryNames, error), xcfg exchange.Config) error {
+func (c *Controller) openNetwork(ctx context.Context, listen string, l *UDPListener, openListener func() (*UDPListener, error), openNames func(*slog.Logger) (*DiscoveryNames, error), xcfg exchange.Config) error {
 	log := c.log
 	if l == nil {
 		var err error
@@ -1037,16 +1143,19 @@ func (c *Controller) openNetwork(ctx context.Context, listen string, l *UDPListe
 			return err
 		}
 	}
-	c.udp = l
+	c.udp = udpserve.NewSocket(l, udpserve.Config{
+		Clock: c.clock, Logger: log, Role: "controller",
+		Open: udpserve.SameAddress(openListener, udp.Config{Interfaces: c.interfaces, Logger: log}),
+	})
 	var err error
-	if c.mgr, err = exchange.NewManager(l, xcfg); err != nil {
-		_ = l.Close()
+	if c.mgr, err = exchange.NewManager(c.udp, xcfg); err != nil {
+		_ = c.udp.Close()
 		return err
 	}
 	c.live.mgr.Store(c.mgr)
 	serveCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	served := make(chan struct{})
-	mgr := c.mgr // bound here: Close clears c.mgr while Serve runs
+	mgr, socket := c.mgr, c.udp // bound here: Close clears c.mgr while Serve runs
 	// A secure session's datagrams are handled in arrival order
 	// (message.SessionOrderKey), as the node's are: matter.js runs one
 	// unawaited chain per datagram (ExchangeManager.ts:670 at 2fc8945be) and
@@ -1059,26 +1168,16 @@ func (c *Controller) openNetwork(ctx context.Context, listen string, l *UDPListe
 	// on goroutines of their own — so the turn is released on return.
 	go func() {
 		defer close(served)
-		err := l.ServeOrdered(serveCtx, message.SessionOrderKey, func(buf []byte, src *net.UDPAddr, _ func()) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
-		if serveCtx.Err() == nil {
-			// A serve that ends before Close stopped it — the socket
-			// closed under the controller or failing every read — leaves
-			// the controller deaf, which the operator must see, as the
-			// node's bridge says it (bridge/bridge_lifecycle.go,
-			// matter.udp.serve.exit).
-			log.WarnContext(serveCtx, "matter.udp.serve.exit", slog.Any("err", cmp.Or(err, errServeEnded)))
-		}
+		// A socket that fails, or is closed under the controller, is opened
+		// again until Close ends the run.
+		socket.Serve(serveCtx, func(buf []byte, src *net.UDPAddr, _ func()) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
-	c.stop = func() { cancel(); <-served; _ = l.Close() }
+	c.stop = func() { cancel(); <-served; _ = socket.Close() }
 	if c.names, err = openNames(log); err != nil {
 		return err
 	}
 	return nil
 }
-
-// errServeEnded is the report of a socket's serve that returned no error
-// before Close stopped it.
-var errServeEnded = errors.New("controller: the socket's serve returned before Close")
 
 // keepStopping records reg as the registry a Close left with nodes still
 // stopping, for Erase to wait for.
@@ -1150,7 +1249,10 @@ func (c *Controller) Close(ctx context.Context) error {
 		c.peers.Close(ctx)
 		c.peers = nil
 	}
-	errs = append(errs, c.closeAdvertisements(ctx))
+	if c.announced != nil {
+		errs = append(errs, c.announced.close(ctx))
+		c.announced = nil
+	}
 	if c.stopTCP != nil {
 		c.stopTCP()
 		c.stopTCP = nil
@@ -1172,27 +1274,6 @@ func (c *Controller) Close(ctx context.Context) error {
 	// A closed peer's sessions leave without SessionDeleted (its context
 	// ends first): the gauge reads none once the stack is down.
 	c.sessionsOpen.Zero(c.runValues(), MetricSessionsOpen) //nolint:contextcheck // a metric of the controller's own work: the run's values, not Close's caller's
-	return errors.Join(errs...)
-}
-
-// closeAdvertisements takes back what the controller announces over DNS-SD, and
-// closes the advertiser when it is the controller's own.
-func (c *Controller) closeAdvertisements(ctx context.Context) error {
-	var errs []error
-	if c.served != nil && c.served.withdraw != nil {
-		errs = append(errs, c.served.withdraw(ctx))
-		c.served.withdraw = nil
-	}
-	if c.unadvertise != nil {
-		errs = append(errs, c.unadvertise(ctx))
-		c.unadvertise = nil
-	}
-	if c.adv != nil {
-		if c.advOwn {
-			errs = append(errs, c.adv.Close())
-		}
-		c.adv = nil
-	}
 	return errors.Join(errs...)
 }
 
@@ -1382,6 +1463,19 @@ func (c *Controller) UnfinishedDecommissions() []*client.Node {
 	return st.reg.UnfinishedDecommissions()
 }
 
+// UnfinishedCommissionings is [client.Registry.UnfinishedCommissionings]: the
+// nodes whose device may be on the fabric, as the controller stopped, or the
+// device fell silent, before the end of their commissioning was known. They
+// are among [Controller.Nodes] and not started; resume, decommission or forget
+// each through the [Controller.Registry]. None once Close has begun.
+func (c *Controller) UnfinishedCommissionings() []*client.Node {
+	st, ok := c.open()
+	if !ok {
+		return nil
+	}
+	return st.reg.UnfinishedCommissionings()
+}
+
 // stack is what Close tears down, as a method read it under closeMu
 // while the controller was open.
 type stack struct {
@@ -1439,6 +1533,24 @@ func (c *Controller) TCP() TCPConfig { return c.tcp }
 // commissioner record and, with a served tree, its operational record
 // point.
 func (c *Controller) Addr() *net.UDPAddr { return c.udp.LocalAddr() }
+
+// NetworkErr is why nodes do not reach the controller now, nil while nothing is
+// known to be wrong: [udp.ErrReceiveStopped] while its UDP socket is down — the
+// controller opens it again, so the error goes away by itself — and the
+// advertiser's [mdns.Advertiser.Err]. Both are joined when both hold. It is nil
+// once Close has begun.
+func (c *Controller) NetworkErr() error {
+	c.closeMu.RLock()
+	defer c.closeMu.RUnlock()
+	if c.closed {
+		return nil
+	}
+	var advertised error
+	if c.announced != nil {
+		advertised = c.announced.adv.Err()
+	}
+	return errors.Join(c.udp.Err(), advertised)
+}
 
 // Commissioner is the commissioner the registry pairs through. A seam of
 // the role. Nil once Close has begun.

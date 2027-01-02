@@ -651,16 +651,13 @@ func (d *Device) advertised() (mdns.Advertiser, net.IP, string) {
 }
 
 // siteResolver is every device's operational resolver: a controller of the
-// site by its fabric and node id. A device reaches a controller through it
-// when it re-establishes a subscription (bridge.OperationalResolver).
+// site by the operational record it advertises, and by nothing else, as on a
+// network. A device reaches a controller through it when it re-establishes a
+// subscription or sends a Check-In without a session
+// (bridge.OperationalResolver).
 type siteResolver struct{ s *Site }
 
 func (r siteResolver) ResolveOperational(ctx context.Context, compressedFabricID [8]byte, nodeID datatype.NodeID) (bridge.OperationalInstance, error) {
-	for _, c := range r.s.Controllers() {
-		if c.answers(compressedFabricID, nodeID) {
-			return bridge.OperationalInstance{Addresses: []*net.UDPAddr{c.Addr()}}, nil
-		}
-	}
 	for _, a := range r.s.controllerAdvertisers() {
 		if addr := a.answersOperational(compressedFabricID, nodeID); addr != nil {
 			return bridge.OperationalInstance{Addresses: []*net.UDPAddr{addr}}, nil

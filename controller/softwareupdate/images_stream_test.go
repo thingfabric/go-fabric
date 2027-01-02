@@ -20,13 +20,11 @@ import (
 // type and refuses every whole-slice Put or Get of an image, so a download
 // that buffers the image fails. A record (.meta) and a provenance record (.origin) are small and still
 // go through Put and Get. Its files live in the embedded MemoryBlobs; it counts its writers' Commits and
-// Aborts, and runs onVerify on the first OpenBlob of a name after its Commit.
+// Aborts.
 type streamOnlyBlobs struct {
 	MemoryBlobs
 	mu              sync.Mutex
 	commits, aborts int
-	committed       map[string]bool
-	onVerify        func(name string)
 }
 
 var errWholeSlice = errors.New("whole-slice image access")
@@ -56,13 +54,6 @@ func (s *streamOnlyBlobs) CreateBlob(_ context.Context, name string) (BlobWriter
 }
 
 func (s *streamOnlyBlobs) OpenBlob(ctx context.Context, name string) (bdx.Blob, error) {
-	s.mu.Lock()
-	verify := s.committed[name] && s.onVerify != nil
-	delete(s.committed, name)
-	s.mu.Unlock()
-	if verify {
-		s.onVerify(name)
-	}
 	b, err := s.MemoryBlobs.Get(ctx, name)
 	if err != nil {
 		return nil, err
@@ -92,10 +83,6 @@ func (w *countingWriter) Commit(context.Context) error {
 	w.done = true
 	w.s.mu.Lock()
 	w.s.commits++
-	if w.s.committed == nil {
-		w.s.committed = map[string]bool{}
-	}
-	w.s.committed[w.name] = true
 	w.s.mu.Unlock()
 	return w.s.MemoryBlobs.Put(context.Background(), w.name, w.buf.Bytes())
 }
@@ -127,7 +114,7 @@ func listed(t *testing.T, b Blobs) []string {
 }
 
 // TestImagesStreamedDownload: through a BlobStreamer the image is written
-// as it arrives, read back for its checks and served from the backend in
+// as it arrives, checked on the way and served from the backend in
 // place — the whole-slice Put and Get are never used; the stored image
 // is found, reused and opened as one downloaded through memory is.
 func TestImagesStreamedDownload(t *testing.T) {
@@ -165,38 +152,36 @@ func TestImagesStreamedDownload(t *testing.T) {
 }
 
 // TestImagesStreamedDownloadRefused: a streamed image that fails a check
-// leaves no file and no record, and one whose download fails is aborted
-// before it is committed — with the errors of the buffered path.
+// leaves no file and no record, and neither does one whose download fails: both
+// are aborted, never committed — with the errors of the buffered path.
 func TestImagesStreamedDownloadRefused(t *testing.T) {
 	t.Parallel()
 	img := createOtaImage(t, 0xfff1, 0x8000, 3)
 	for _, tc := range []struct {
-		name    string
-		edit    func(f *fetchMock, info UpdateInfo) UpdateInfo
-		want    string
-		commits int
-		aborts  int
+		name string
+		edit func(f *fetchMock, info UpdateInfo) UpdateInfo
+		want string
 	}{
 		{"the ledger's checksum", func(_ *fetchMock, info UpdateInfo) UpdateInfo {
 			l := info.record
 			l.OTAChecksum, l.OTAChecksumType = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", 1
 			info.record = l
 			return info
-		}, "checksum", 1, 0},
+		}, "checksum"},
 		{"the ledger's size", func(_ *fetchMock, info UpdateInfo) UpdateInfo {
 			l := info.record
 			l.OTAFileSize++
 			info.record = l
 			return info
-		}, "bytes", 1, 0},
+		}, "bytes"},
 		{"the header's version", func(_ *fetchMock, info UpdateInfo) UpdateInfo {
 			info.SoftwareVersion, info.record.SoftwareVersion = 4, 4
 			return info
-		}, "version", 1, 0},
+		}, "version"},
 		{"a failed fetch", func(f *fetchMock, info UpdateInfo) UpdateInfo {
 			info.record.OTAURL = f.url("/missing.bin")
 			return info
-		}, "", 0, 1},
+		}, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -216,8 +201,8 @@ func TestImagesStreamedDownloadRefused(t *testing.T) {
 					t.Fatalf("%s: stored %v after a refused download", backend, got)
 				}
 				if backend == "streamed" {
-					if c, a := b.counts(); c != tc.commits || a != tc.aborts {
-						t.Fatalf("%d commits, %d aborts; want %d and %d", c, a, tc.commits, tc.aborts)
+					if c, a := b.counts(); c != 0 || a != 1 {
+						t.Fatalf("%d commits, %d aborts; want 0 and 1", c, a)
 					}
 				}
 			}
@@ -225,32 +210,27 @@ func TestImagesStreamedDownloadRefused(t *testing.T) {
 	}
 }
 
-// TestImagesStreamedImageHiddenUntilVerified: between the Commit and the
-// end of its checks a streamed image is neither found nor opened.
+// TestImagesStreamedImageHiddenUntilVerified: a streamed image is neither found
+// nor opened before all of it arrived and passed its checks.
 func TestImagesStreamedImageHiddenUntilVerified(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	f := newFetchMock(t)
 	img := createOtaImage(t, 0xfff1, 0x8000, 3)
-	info := ledgerUpdate(f.add("/ota-v3.bin", img), 0xfff1, 0x8000, 3, len(img), 0)
-	b := &streamOnlyBlobs{}
-	imgs := onlineImages(b)
-	ran := false
-	b.onVerify = func(name string) {
-		ran = true
+	info := ledgerUpdate("https://example.invalid/ota.bin", 0xfff1, 0x8000, 3, len(img), 0)
+	imgs := onlineImages(&streamOnlyBlobs{})
+	imgs.fetch = func(_ context.Context, _ UpdateInfo, w io.Writer) error {
+		_, err := w.Write(img)
 		if found := imgs.Find(ctx, FindOptions{}); len(found) != 0 {
-			t.Errorf("Find during the checks: %+v", found)
+			t.Errorf("Find before the download ended: %+v", found)
 		}
-		if _, err := imgs.Open(ctx, name); err == nil {
-			t.Error("Open during the checks served the image")
+		if _, err := imgs.Open(ctx, info.imageName().String()); err == nil {
+			t.Error("Open before the download ended served the image")
 		}
+		return err
 	}
 	name := mustDownload(t, imgs, info, false)
-	if !ran {
-		t.Fatal("the checks never read the image back")
-	}
 	if found := imgs.Find(ctx, FindOptions{}); len(found) != 1 || found[0].Filename != name {
-		t.Fatalf("Find after the checks: %+v", found)
+		t.Fatalf("Find after the download: %+v", found)
 	}
 }
 
@@ -316,5 +296,55 @@ func TestImagesStreamedDownloadUnderTheChecksumRule(t *testing.T) {
 	}
 	if u, ok := found(imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, CheckOptions{Stored: StoredModes(ModeTest, ModeLocal)})); !ok || u.SoftwareVersion != 3 {
 		t.Fatalf("CheckForUpdate with IncludeStored = %+v, %v; want the stored image offered", u, ok)
+	}
+}
+
+// TestForcedDownloadKeepsTheImageUntilTheNewOneIsThere: a forced download that
+// fails, or whose image is refused, leaves the stored image with its records; it
+// is offered and served as before, during the download too.
+func TestForcedDownloadKeepsTheImageUntilTheNewOneIsThere(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	img := createOtaImage(t, 0xfff1, 0x8000, 3)
+	info := withChecksum(ledgerUpdate("https://example.invalid/ota.bin", 0xfff1, 0x8000, 3, len(img), 7), img)
+	for bname, backend := range map[string]func() Blobs{
+		"streamed": func() Blobs { return &streamOnlyBlobs{} },
+		"buffered": func() Blobs { return &MemoryBlobs{} },
+	} {
+		for fname, fetch := range map[string]func(w io.Writer) error{
+			"no answer":    func(io.Writer) error { return errors.New("no route") },
+			"cut short":    func(w io.Writer) error { _, _ = w.Write(img[:40]); return errors.New("reset") },
+			"other bytes":  func(w io.Writer) error { _, err := w.Write(make([]byte, len(img))); return err },
+			"a byte short": func(w io.Writer) error { _, err := w.Write(img[:len(img)-1]); return err },
+		} {
+			t.Run(bname+"/"+fname, func(t *testing.T) {
+				t.Parallel()
+				b := backend()
+				imgs := NewImages(ImagesConfig{Blobs: b, Ledger: hostLedger(0), Logger: quietLog()})
+				imgs.fetch = func(_ context.Context, _ UpdateInfo, w io.Writer) error { _, err := w.Write(img); return err }
+				name := mustDownload(t, imgs, info, false)
+				served := func(when string) {
+					blob, err := imgs.Open(ctx, name)
+					if err != nil {
+						t.Errorf("%s: %v", when, err)
+						return
+					}
+					if got, err := io.ReadAll(blobReader(blob)); err != nil || !bytes.Equal(got, img) {
+						t.Errorf("%s: served %d bytes (%v), want the image", when, len(got), err)
+					}
+				}
+				imgs.fetch = func(_ context.Context, _ UpdateInfo, w io.Writer) error {
+					served("during the download")
+					return fetch(w)
+				}
+				if _, err := imgs.DownloadUpdate(ctx, info, true); !errors.Is(err, ErrOTA) {
+					t.Fatalf("DownloadUpdate = %v, want ErrOTA", err)
+				}
+				served("after the failure")
+				if got := listed(t, b); !slices.Equal(got, []string{name, name + metaSuffix, name + originSuffix}) {
+					t.Errorf("stored %v, want the image and its records", got)
+				}
+			})
+		}
 	}
 }

@@ -13,7 +13,7 @@ import (
 
 // NewCentral returns [ErrUnsupported]: BlueZ is Linux's (ADR 0024
 // decision 6 keeps macOS and Windows out while they need cgo).
-func NewCentral(context.Context, string) (*Central, error) { return nil, ErrUnsupported }
+func NewCentral(context.Context, Options) (*Central, error) { return nil, ErrUnsupported }
 
 // central is the central's body off Linux: there is none to construct, so
 // every method that can fail answers [ErrUnsupported]. It exists so

@@ -5,8 +5,10 @@ package changetx
 
 import (
 	"context"
+	"log/slog"
 	"slices"
 	"sync"
+	"time"
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -53,7 +55,12 @@ func Listen(c *Changes, view View, cb func(ctx context.Context, change contract.
 	if cb == nil {
 		return func() {}
 	}
-	return c.listeners.Add(func(ctx context.Context, n notice) {
+	lane := &outbox.Lane[told]{
+		Listener: func(t told) { cb(t.ctx, t.change) },
+		Patience: listenerPatience, Event: "attribute_changed", Fold: fold,
+		Log: func(t told, f func(*slog.Logger)) { observe.Log(t.ctx, f) },
+	}
+	stop := c.listeners.Add(func(ctx context.Context, n notice) {
 		if n.view&view == 0 {
 			return
 		}
@@ -61,8 +68,48 @@ func Listen(c *Changes, view View, cb func(ctx context.Context, change contract.
 		if view == ChangeView {
 			own.Values = slices.Clone(n.change.Values)
 		}
-		cb(ctx, own)
+		lane.Tell(told{ctx, own})
 	})
+	return func() {
+		stop()
+		lane.Close()
+	}
+}
+
+// listenerPatience is how long a change waits for one listener before the next one,
+// the wire's among them, and the changes behind it are told. It ends before the
+// answer to the request that made the change stops waiting (endpoint's settleBound).
+const listenerPatience = time.Second
+
+// told is one change on its way to one listener.
+type told struct {
+	ctx    context.Context //nolint:containedctx // the change's, until it is told
+	change contract.Change
+}
+
+// fold is one change of two in a row, from the values the first replaced to the ones
+// the second stored; of two origins it is nobody's.
+func fold(older, newer told) told {
+	var v Values
+	for _, c := range []contract.Change{older.change, newer.change} {
+		v.Add(c.Values, unstatedOf(c))
+	}
+	origin := newer.change.Origin
+	if older.change.Origin != origin {
+		origin = contract.OriginUnknown
+	}
+	values, unstated := v.Lists()
+	return told{newer.ctx, Change(origin, values, unstated)}
+}
+
+// unstatedOf are the attributes of c it states no value of.
+func unstatedOf(c contract.Change) (ids []datatype.AttributeID) {
+	for _, id := range c.Attributes {
+		if !slices.ContainsFunc(c.Values, func(v contract.AttributeValue) bool { return v.ID == id }) {
+			ids = append(ids, id)
+		}
+	}
+	return ids
 }
 
 // Settle returns when every change queued before the call was told, or when ctx

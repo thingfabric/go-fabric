@@ -32,7 +32,9 @@ closed: `Pair`, `Discover` and `VendorInfo` return an error wrapping
 `ErrClosed`, the accessors (`Registry`, `Nodes`,
 `Peers`, `Commissioner`, …) their zero result; `Fabric`, `Clock`, `TCP`,
 `Addr` and `TCPAddr` keep their values, and a second `Close` waits for
-the first. `Config` takes:
+the first. Give `Close` a context with a limit, and the supervisor that
+kills the process a longer one. A `New` that fails closes what it opened
+within 5 s. `Config` takes:
 
 - `DB` (required): `controller.OpenDB(path)` opens a SQLite file with the
   module's own pure-Go driver (foreign keys on, a 5 s busy timeout, the
@@ -60,8 +62,10 @@ the first. `Config` takes:
   once sets it.
 - `Interfaces`: the host interfaces the controller is held to, by name; empty
   is every interface ([network interfaces](#network-interfaces)).
-- `Clock` and `Listener`: the stack's time source (nil is the system
-  clock) and a UDP socket to serve on in place of opening `Listen`. A test
+- `Clock` and `OpenListener`: the stack's time source (nil is the system
+  clock) and a function that opens the UDP socket to serve on in place of
+  `Listen`. The controller calls it again when the socket failed for good
+  ([health](../guides/operations.md#health)). A test
   passes both (on a loopback site `Listen` in place of the socket):
   `fabrictest.Site.ControllerConfig(opts)` returns a `Config`
   wired to the site — its network, its DNS-SD answers, its fake clock and
@@ -79,8 +83,8 @@ the first. `Config` takes:
 ([advanced seams](../guides/advanced-seams.md)). The reference controller
 builds on `controller.New`: it composes its trust set
 (`attestation.Trust` over the DCL snapshot and the online ledger) into
-`Attestation`, opens its CA key file into `CAKey` and its socket into
-`Listener`, and pairs through `Controller.Pair`, over BLE with
+`Attestation`, opens its CA key file into `CAKey` and its socket through
+`OpenListener`, and pairs through `Controller.Pair`, over BLE with
 `PairOptions.BLE`. It runs no second node: its `group` commands send as
 the controller's own identity (`Controller.Groups`) and `ota serve` serves
 images from the controller's own tree (`Config.OTA`), both under
@@ -265,7 +269,7 @@ same flow runs in process with the [`fabrictest` example](https://pkg.go.dev/thi
 
 `ca.New` with a store keeps the root key and the certificate counter. The
 CA saves after every certificate it issues, so serial numbers do not repeat
-after a restart. `commissioner.NewFabric` with a store loads the stored
+after a restart, nor after a `store.Restore`. `commissioner.NewFabric` with a store loads the stored
 fabric record (fabric id, our node id, IPK, index, label, key and NOC). It
 mints and saves a new record only when the store has none.
 
@@ -274,9 +278,28 @@ matter.js's controller does for a fabric it keeps itself
 (`commissioner.FabricAuthority.DefaultFabric` with rotation): a new key
 pair and a new NOC from the same CA, under the same fabric id, node id and
 CASE Authenticated Tags, saved over the old record. The peers trust the
-new NOC as they trusted the old one. An authority rotates a fabric once;
+new NOC as they trusted the old one. When the new one cannot be made or
+stored, on a full disk for one, the controller says so at Warn
+(`matter.controller.fabric.noc_not_renewed`) and in its start report
+(`certificate-not-renewed`), goes on with the stored key and NOC, whose dates
+it does not check, and tries again at the next start. So a controller whose database is
+current starts on a disk that takes no write; one that has to create a fabric
+or to migrate its database does not. An authority rotates a fabric once;
 `FabricAuthority.CreateFabric` mints a new fabric and `OnFabricAdded`
 reports it.
+
+A host without a battery-backed clock may start the controller before it
+knows the time. Certificates are dated by the host's clock, or by the
+release's time and the newest one the database has seen when the clock is
+behind it. The start report then carries `clock-implausible`.
+
+Every certificate the CA issues is valid for ten years from its issue. The
+controller's own is renewed at every start. A node gets a new one with
+`Registry.UpdateOperationalCertificate`, which the host calls. Nothing renews
+the root and the intermediate certificate: a new root is a new fabric, and
+the devices are paired again. From a year before the end on the start
+report carries `certificate-expiring`. This module does not refuse a
+certificate for its dates.
 
 A stored record wins over the configuration. A non-zero `FabricID` or
 `RootNodeID` that differs from the stored record is `ErrFabricMismatch`.
@@ -490,6 +513,29 @@ them too) and decide, with the methods of `Controller.Registry()`:
 - `Registry.Forget` drops a node you know to be off the fabric,
 - `Registry.KeepCommissioned` takes the removal back; then start the node.
 
+The end of a commissioning is noted the same way. From its answer to
+CommissioningComplete on a device keeps the fabric, also when this process
+ends before it stored the node. So the node id and the address are stored
+before the command goes out. A store that refuses them ends the
+commissioning with `client.ErrNotPersisted`, and the device drops the
+fabric: make room and pair it again. A host that stops in that moment, or
+whose device answers no more, with a status in place of its response, or that
+no fail-safe is armed any more (`*commissioner.UnconfirmedError`), has the node with `Node.CommissioningUnfinished()`: commissioned, not
+started. The next start logs it
+(`matter.controller.client.registry.commissioning_unfinished`), its report
+carries the finding `commissioning-unfinished`, and
+`Controller.UnfinishedCommissionings()` lists such nodes (`Inventory` marks
+them). The device may be on the fabric or may have gone back on its
+fail-safe's end. Decide with the methods of `Controller.Registry()`:
+
+- `Registry.ResumeCommissioning` finishes it with the device, which it asks on a
+  new session, and starts the node. It fails while the device is off, and for good when the device
+  dropped the fabric,
+- `Registry.Decommission` takes the fabric off the device and deletes the
+  node,
+- `Registry.Forget` drops a node whose device is not on the fabric. Until
+  then its node id is not given to another device.
+
 `Registry.UpdateOperationalCertificate` gives a commissioned node a new
 operational key pair and the certificate (NOC) for it, as matter.js's
 `ClientNode.updateOperationalCertificate`: under a fail-safe
@@ -586,10 +632,16 @@ The commissioner checks the device's attestation against a trust store:
   `CertificateOptions.CRLStore` the revocation lists it accepted (in a
   directory with `dcl.DirectoryCRLStore`, or a store of your own behind
   `dcl.CRLStore`). With the lists kept, a revocation survives a restart while
-  its list cannot be downloaded or an older one is served. A `Client` without
+  the ledger does not answer or its answer cannot be read in full, its list
+  cannot be downloaded or an older one is served. A `Client` without
   a `CRLStore` is refused with `controller/dcl.ErrCRLStoreRequired`; a host that keeps
   nothing between runs passes a `dcl.MemoryCRLStore` and has this for the life
   of the process only.
+  The store updates when it opens and then daily. An update that did not reach
+  the ledger, or missed a root, is made again after a minute, and then after
+  twice as long each time up to an hour. Until one went well, the refusal of a
+  device whose root the store does not have (`attestation.PaaNotTrusted`) says
+  that the last update was not complete, and why.
   An update also compares the roots with the ledger's list. A root the ledger
   lists no more is withdrawn: it stays in the store
   (`CertificateMetadata.WithdrawnAt`, the warning `dcl.certificates.withdrawn`),
@@ -685,8 +737,10 @@ Casa), so a vendor id resolves to a name without the network.
 
 `Controller.VendorInfo(ctx)` is the vendor information service of a
 running controller, matter.js's `DclVendorInfoService`: seeded from the
-snapshot's vendors, refreshed from the ledger at once and daily, the
-static vendors under every id the ledger does not name.
+snapshot's vendors, refreshed from the ledger at once and daily, and after
+a refresh that did not reach it from a minute up to an hour later, the
+static vendors under every id the ledger does not name. An answer without
+a vendor replaces no stored list.
 `InfoFor(vendorID)`, `Vendors()` and `ProductInfoFor(ctx, vid, pid)` (the
 ledger's device model as a UI shows it; absent for a product the ledger
 does not have) answer; `Observe` reports every refresh. `Config.DCL`
@@ -893,6 +947,24 @@ subscription — the one a started node held has ended — and either call
 can be made again.
 
 *Source: `controller/client/observers.go`, `controller/client/node.go` (`Node.Stop`), `controller/client/jobs.go`.*
+
+### How often values are written
+
+By default each change of a cluster that a report brings is one commit of the
+client store. Fifty sensors that each report one changed cluster a minute make
+72,000 commits a day, and a meter that reports every second 86,400. On an SD
+card or another flash medium set `FlushInterval` in the controller's
+`Config.Node`, for example to 30 seconds: the changed clusters of a node are
+then written together once an interval, and when the node stops. A crash loses
+the values of the last interval only, and the node reports those again, because
+the stored DataVersion is the older one too. A node's commissioning record, its
+settings and its ICD registration are written at once in any case.
+
+A write the store refuses is not lost: it is made again with the next write, and
+by itself after a minute and then after twice as long each time, an hour at
+most.
+
+*Source: `controller/client/config.go` (`Config.FlushInterval`), `controller/client/cache.go` (`persister`), `controller/client/entry_writes.go`.*
 
 ### JSON values
 
@@ -1293,9 +1365,11 @@ names after `UpdateInfoFromURL` has read its header (only the header: that
 download ends once the header is in), into memory, verified before it
 is stored — unless the store's `Blobs` type itself implements
 `softwareupdate.BlobStreamer` (`MemoryBlobs` does not): `DownloadUpdate` then
-writes the image into the backend as it arrives, verifies it by reading it
-back, removes it when a check fails, and serves BDX transfers from the
-backend in place; the image is offered to no node before its checks pass. No download passes `dcl.OTAVersions.MaxImageSize` — 0 is
+writes the image into a new file of the backend as it arrives, verifies it on
+the way, commits it only when it passed, and serves BDX transfers from the
+backend in place. An image that is downloaded anew by force replaces the stored
+one only then; when the download fails or a check refuses it, the stored one
+stays. No download passes `dcl.OTAVersions.MaxImageSize` — 0 is
 `dcl.DefaultMaxImageSize`, 256 MiB. The size a ledger record announces is
 the vendor's statement and does not raise the bound: a record that
 announces more is refused before the request, an answer longer than its
@@ -1415,6 +1489,11 @@ held one idle longest past the 5-minute grace, or is closed
 
 ### Network interfaces
 
+Without `Config.Interfaces` the DNS-SD questions go out on every multicast
+interface of the host. One that comes up later, or is removed and created again,
+is joined with the next question or within a minute, so a controller can start
+before the network does.
+
 `Config.Interfaces: []string{"eth0"}` holds a controller on a host with
 several networks to the named ones. What is held:
 
@@ -1430,7 +1509,7 @@ several networks to the named ones. What is held:
 What is not: any other address (IPv4, global and unique local IPv6) is reached
 over whichever interface the host's routing table chooses, and a device that
 opens a session itself is answered where it came from. `Listen` takes a host
-address for the socket. A `Names`, `Listener`, `Advertiser` or `GroupTransport`
+address for the socket. A `Names`, `OpenListener`, `Advertiser` or `GroupTransport`
 the host passes in is the host's to hold: `discovery.OpenOn(names, log)` and
 `udp.Config.Interfaces` do it for the first two.
 
@@ -1442,7 +1521,7 @@ name: there nothing is announced until the interface appears, here a misspelt
 name would look like a home without devices. A container bridge is used when it
 is named; no default filter applies.
 
-*Source: `controller/controller.go` (`Config.Interfaces`), `mdns/query_conn_named.go`, `client/peer/candidates.go` (`Dialable`), `transport/udp/multicast.go`.*
+*Source: `controller/controller.go` (`Config.Interfaces`), `mdns/query_conn_multicast.go`, `client/peer/candidates.go` (`Dialable`), `transport/udp/multicast.go`.*
 
 ### Network profiles
 
@@ -1453,6 +1532,39 @@ unlimited, icdLit), and
 `OwnNetworkProfile` the MRP margin our own messages carry. A peer of
 unknown medium gets the conservative limits; an await-mode LIT ICD goes on
 the unthrottled `icdLit` profile.
+
+### How a device finds the controller
+
+From `New` until `Close` the controller announces its operational record
+(`_matter._tcp`), with or without endpoints of its own. A device uses it when
+it has something to say and no session to say it on: a sleeping device that
+changed its battery sends its Check-In there, and a device that restarted opens
+a session for the subscription it kept. Without the record such a device is
+heard of only when the controller asks it.
+
+- **The network sees** the compressed fabric id, the controller's node id, its
+  addresses and its UDP port, as it does of every node of the fabric.
+- **A firewall** has to let UDP in on that port. `Listen` with port 0, the
+  default, takes another port on every start; a fixed one, such as
+  `"[::]:5541"`, can be opened.
+- **A node on the same host**, or in the same process, has a UDP port and a
+  responder of its own, and the two announce side by side. Both name the host's
+  addresses. The one that closes first takes these back as well, and the other
+  answers the next query for them. Leave both their own responder: a node that
+  stops withdraws every record of the advertiser it was given and closes it,
+  the controller's among them. The controller is not told, and no device finds
+  it from then on.
+- **An `Advertiser` of the host's** is given the record too, and has to publish
+  it. `mdns.NewNoop()` announces nothing, for a host that must not be found.
+- **A record the advertiser refuses** does not keep the controller from starting,
+  whatever it serves: it reaches its nodes without one. The reason is logged once
+  (`matter.mdns.publish`) and stands in `Controller.DiagnoseMDNS`
+  (`record_not_published`) and in the startup report. The record is offered again
+  after 15 seconds, then after twice as long each time, 10 minutes at most, until
+  the advertiser takes it. The controller's own queries need the mDNS port too:
+  without a `Config.Names` of the host's, `New` fails when they cannot open it.
+
+*Source: `controller/serve.go` (`advertiseOperational`), `controller/advertise.go` (`announced`).*
 
 ### The commissioner advertisement
 
@@ -1465,8 +1577,11 @@ VendorID, ProductID, PrivacyMasked}`) publishes the controller's
 `Registry.CompleteCommissioning(ctx, nodeID, client.CompleteOptions{…})`
 finishes a commissioning another commissioner ran up to its operational
 hand-off (`commissioner.Options.FinalizeCommissioning`): the node is
-created on the shared fabric, started, and sent CommissioningComplete; any
-failure before an Ok deletes it.
+created on the shared fabric, started, and sent CommissioningComplete. A
+failure before that command, or a response with an error code, deletes it.
+Without a response the device may be on the fabric: the node is returned with a
+`*commissioner.UnconfirmedError` and stays unfinished, as after a `Commission`
+that ends this way, for `Registry.ResumeCommissioning`.
 
 ### The fabric label
 

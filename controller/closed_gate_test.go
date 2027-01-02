@@ -118,7 +118,7 @@ func TestMethodsDuringClose(t *testing.T) {
 			_, _, _, _ = c.BDX(), c.SoftwareUpdates(), c.BorderRouters(), c.CameraRequestor()
 		},
 		"lists": func() {
-			_, _, _ = c.Nodes(), c.Inventory(), c.UnfinishedDecommissions()
+			_, _, _ = c.Nodes(), c.Inventory(), append(c.UnfinishedDecommissions(), c.UnfinishedCommissionings()...)
 			_ = c.SessionDiagnostics()
 			_ = c.DiagnoseMDNS()
 		},

@@ -87,7 +87,7 @@ func TestWiFiNetworkCommissioningPersistsAndReconnects(t *testing.T) {
 	}
 	var reported [][]datatype.AttributeID
 	w.OnAttributeChange(func(_ context.Context, c contract.Change) { reported = append(reported, c.Attributes) })
-	w.Start(ctx)
+	w.Start(t.Context(), ctx)
 	if len(reported) != 1 || !slices.Contains(reported[0], netcommAttrNetworks) || !slices.Contains(reported[0], netcommAttrLastNetworkingStatus) {
 		t.Fatalf("Start reported %v, want Networks and the last-connect attributes", reported)
 	}
@@ -127,7 +127,7 @@ func TestWiFiNetworkCommissioningPersistsAndReconnects(t *testing.T) {
 	w.OnCommissioningComplete(t.Context(), 0)
 	empty := &simDriver{}
 	none := wifiOn(t, st, empty)
-	none.Start(ctx)
+	none.Start(t.Context(), ctx)
 	if n := wifiNetworks(t, none); len(n) != 0 || len(empty.connects) != 0 {
 		t.Fatalf("after a committed removal: Networks %v, connects %q", n, empty.connects)
 	}
@@ -143,7 +143,7 @@ func TestWiFiNetworkCommissioningReconnectFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	w := wifiOn(t, st, &simDriver{connStatus: uint8(netcommdef.NetworkCommissioningStatusAuthFailure)})
-	w.Start(ctx)
+	w.Start(t.Context(), ctx)
 	if n := wifiNetworks(t, w); len(n) != 1 || n[0].Connected {
 		t.Fatalf("Networks = %+v, want lab, not connected", n)
 	}

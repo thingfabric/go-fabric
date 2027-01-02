@@ -1,0 +1,61 @@
+{
+  "origin": {
+    "tag": "v0.45.0",
+    "commit": "becb1a9e91710d665a5ff6dabec39938d559ef83",
+    "command": "script/upgradefixtures/generate.sh controller v0.45.0 clear",
+    "date": "2027-01-01",
+    "variant": "clear"
+  },
+  "leftOut": null,
+  "rootCert": "FTABAQAkAgE3AyQUABgmBABCBy8mBYB4tEM3BiQUABgkBwEkCAEwCUEE+RjSjskPu2hTNA6H8eN9hgJxeASdoSPxSgqhydIHyprBr5r7/7ZXPvNrPzqv4YqVJdx+CFf6NdA0k9NSCyHg9jcKNQEpARgkAmAwBBSp/7sc3wyhmo2f8Ew16jY7AUUhLjAFFKn/uxzfDKGajZ/wTDXqNjsBRSEuGDALQCTxSPKmsZeDgXXW9qfAR+qUWoVdYIpayssIJAO9ju0qZLBc3B3PpLB2aGMozCoDka8c9vTGF8M+Hu2Sd8z3kVkY",
+  "fabricId": 7814387778311283619,
+  "nodeId": 4488566804019480227,
+  "vendorId": 65521,
+  "label": "Fixture controller",
+  "noc": "FTABAQEkAgE3AyQUABgmBABCBy8mBYB4tEM3BicVo+NlL0hIcmwnEaMGMRC6l0o+GCQHASQIATAJQQTPdiqWpK4K5S7xQoipQdif0TcW1KuX/H4MFlJ0//CQn71O0YZjuvsIHS47j7j39xC8duHY1X7/dfx1FCHuxCuZNwo1ASgBGCQCATYDBAIEARgwBBQkkkqg0P6q6fAgt+Qts0iuXUQnQDAFFKn/uxzfDKGajZ/wTDXqNjsBRSEuGDALQCjXeG/Xo5FyVHMQcbMLTJz5ImRRXejJih4xSUlYyNgOGTx+QH0TAj4H+rbyhPHebW782n2lYOYBQ3jslOMaefoY",
+  "nextCertificate": 4,
+  "nodes": [
+    {
+      "id": "peer1",
+      "nodeId": 2614776391969454188,
+      "nodeLabel": "Fixture hall",
+      "serialNumber": "FIXTURE-1",
+      "light": 2,
+      "values": 258
+    },
+    {
+      "id": "peer2",
+      "nodeId": 10746949365497946337,
+      "disabled": true,
+      "nodeLabel": "Fixture cellar",
+      "serialNumber": "FIXTURE-2",
+      "light": 2,
+      "values": 272,
+      "icd": true
+    }
+  ],
+  "groupKeySets": [
+    {
+      "fabric": 1,
+      "id": 42,
+      "policy": 0,
+      "starts": [
+        1000,
+        0,
+        0
+      ]
+    }
+  ],
+  "keyMap": [
+    {
+      "fabric": 1,
+      "group": 258,
+      "keySet": 42
+    }
+  ],
+  "counters": {
+    "next_fabric_index": 1,
+    "store.schema_version": 12
+  },
+  "consentVersion": 99
+}

@@ -30,7 +30,7 @@ func TestEndpointKeyedStateIsTheSchemas(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = db.Close() }()
-	if err := Apply(ctx, db); err != nil {
+	if err := Apply(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	rows, err := db.QueryContext(ctx, `SELECT m.name, c.name FROM sqlite_master m, pragma_table_info(m.name) c

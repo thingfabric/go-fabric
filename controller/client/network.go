@@ -658,6 +658,11 @@ func (n *Node) SubscriptionActive() bool {
 // (#recomputeConnectionState, :87-88; hasAnyAddress(), :390-392). A node has its
 // ICD client before it starts, so the missed Check-In is bound for each;
 // matter.js binds it when the node starts with IcdClient installed (:101-106).
+// Every message of the peer tells the ICD client that it is awake, as
+// matter.js's session does (notifyActivity,
+// packages/protocol/src/session/NodeSession.ts:374-378
+// at 2fc8945be), and so does a new session, which the peer answered for
+// (BD-Matter-SustainedSubscription-AwaitBounded).
 func (n *Node) observePeer() func() {
 	p := n.peer()
 	if p == nil {
@@ -677,8 +682,15 @@ func (n *Node) observePeer() func() {
 		n.mu.Lock()
 		n.likelyOffline = false
 		n.mu.Unlock()
+		if n.icd != nil {
+			n.icd.heard()
+		}
 		n.recompute()
 	})
+	stopHeard := func() {}
+	if n.icd != nil {
+		stopHeard = p.OnHeard(n.icd.heard)
+	}
 	stopDeleted := p.OnSessionDeleted(func(*exchange.Session) { n.recompute() })
 	stopUnresponsive := p.OnEstablishmentUnresponsive(func() {
 		n.mu.Lock()
@@ -689,6 +701,7 @@ func (n *Node) observePeer() func() {
 	stopMissed := n.observeCheckInMissed(ctx)
 	return func() {
 		stopAdded()
+		stopHeard()
 		stopDeleted()
 		stopUnresponsive()
 		stopMissed()

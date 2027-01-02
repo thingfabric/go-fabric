@@ -8,7 +8,6 @@ bdx/responder.go	matter.js	packages/protocol/src/bdx/BdxSession.ts	order
 bdx/session.go	matter.js	packages/protocol/src/bdx/bdx-session-initiator.ts	order
 binding/manager_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/binding/BindingManagerTest.ts	order
 binding/resolve.go	matter.js	packages/node/src/behaviors/binding/BindingManager.ts	names, order
-ble/bluez/central_linux.go	matter.js	packages/nodejs-ble/src/NobleBleClient.ts	order
 ble/bluez/peripheral_linux.go	connectedhomeip	src/platform/Linux/bluez/BluezEndpoint.cpp	order
 ble/bluez/peripheral_linux.go	matter.js	packages/nodejs-ble/src/BlenoBleServer.ts	order
 bridge/bridge.go	matter.js	packages/protocol/src/session/NodeSession.ts	order

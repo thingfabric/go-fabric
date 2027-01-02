@@ -430,11 +430,11 @@ func (o *OTAVersions) download(ctx context.Context, u SoftwareVersion, w io.Writ
 	}
 	resp, err := hc.Do(req)
 	if err != nil {
-		return fail(err)
+		return fail(&transferError{err})
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		return &OTAError{Message: fmt.Sprintf("no download from the OTA URL: %d %s", resp.StatusCode, http.StatusText(resp.StatusCode))}
+		return &OTAError{Message: "no download from the OTA URL", Err: statusError(resp.StatusCode)}
 	}
 	// One byte past the limit tells an answer of exactly the limit from a
 	// longer one. A limit of math.MaxInt64 has no byte past it an int64
@@ -457,7 +457,7 @@ func (o *OTAVersions) download(ctx context.Context, u SoftwareVersion, w io.Writ
 	if probe < math.MaxInt64 {
 		probe++
 	}
-	n, err := io.Copy(w, io.LimitReader(resp.Body, probe))
+	n, err := io.Copy(w, io.LimitReader(transferReader{resp.Body}, probe))
 	if err != nil {
 		return fail(err)
 	}

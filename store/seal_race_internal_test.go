@@ -23,7 +23,7 @@ func TestSealUnmarkedReadsTheCanaryInItsTransaction(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	if err := Apply(ctx, db); err != nil {
+	if err := Apply(ctx, db, nil); err != nil {
 		t.Fatal(err)
 	}
 	sealer := func(seed byte) Sealer {

@@ -34,6 +34,7 @@ func TestStartErrorKinds(t *testing.T) {
 	}{
 		{diagreport.StepStore, &store.LockError{Path: "x", PID: 7}, diagreport.KindStoreLocked},
 		{diagreport.StepStore, fmt.Errorf("node: %w", store.ErrSchemaNewer), diagreport.KindStoreSchemaNewer},
+		{diagreport.StepStore, fmt.Errorf("node: %w", store.ErrNoStore), diagreport.KindStoreMissing},
 		{diagreport.StepStore, store.ErrForeignKeysOff, diagreport.KindStoreForeignKeysOff},
 		{diagreport.StepStore, store.ErrNoSealer, diagreport.KindStoreNoSealer},
 		{diagreport.StepStore, store.ErrUnseal, diagreport.KindStoreUnseal},

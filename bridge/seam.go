@@ -47,9 +47,8 @@ func (s seamBridge) ServeConn(c transport.Conn) (deliver func([]byte), closeConn
 }
 
 func (s seamBridge) SubscriptionPersistence() (enabled bool, former int) {
-	s.br.resumption.mu.Lock()
-	defer s.br.resumption.mu.Unlock()
-	return !s.br.resumption.disabled, len(s.br.resumption.former)
+	_, enabled = s.br.resumption.persistence()
+	return enabled, s.br.resumption.former.count()
 }
 
 func (s seamBridge) SetPairingSink(sink pairsignal.Sink) {

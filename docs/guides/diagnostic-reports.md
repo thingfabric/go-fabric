@@ -261,7 +261,7 @@ and on their own when the peer goes offline.
 | | Node (`RoleDevice`) | Controller (`RoleController`) |
 | --- | --- | --- |
 | On demand | `Node.DiagnoseReachability(ctx, fabricIndex)` | `Controller.DiagnoseReachability(ctx, node)` |
-| On its own | a fabric's subscriptions all ended (unacknowledged report, closed session or an UpdateNOC) and no Sigma1 for that fabric and no session of it followed within their maximum interval (at least a minute) — another fabric's controller connecting does not count; a fabric removed | the node waits for its operational record (`WaitingForDeviceDiscovery`) — a registered Long Idle Time ICD only once its expected Check-In was missed —, sent a Leave event, or answered Sigma1 with NoSharedTrustRoots — once per offline episode |
+| On its own | a fabric's subscriptions all ended (unacknowledged report, closed session or an UpdateNOC) and no Sigma1 for that fabric and no session of it followed within their maximum interval (at least a minute) — another fabric's controller connecting does not count; a fabric removed | the node waits for its operational record (`WaitingForDeviceDiscovery`) — a registered Long Idle Time ICD only once its expected Check-In was missed —, sent a Leave event, or answered Sigma1 with NoSharedTrustRoots — once per offline episode, and once more when a node already reported as offline says by one of the last two that it left the fabric |
 | Records | each subscription with its negotiated intervals, last acknowledged report and end reason (`peer-cancel`, `peer-refused`, `report-unacknowledged`, `session-closed`, `fabric-removed`, `noc-updated`, `subscription-limit`, `subject-reads-nothing`; a subscription the node re-established after a restart is recorded as established with `reestablished`); CASE sessions with their close reason (`peer-closed`, `evicted-per-peer`, `evicted-table-full`, `idle`, `fabric-removed`, `noc-updated`) and the peer address of their Sigma1; every Sigma1, attributed to the fabric the CASE responder resolved it to (one it resolved to none, and a NoSharedTrustRoots, stay unattributed and decide a verdict only while no other fabric connected, then as likely), and the node's CASE rejections; the peer-loss sweep; AddNOC, UpdateNOC and RemoveFabric with the accessing fabric and its ecosystem; the fail-safe's rollback; the operational record's publication, its announcements and goodbyes per interface with their reach, and the queries for it | CASE sessions established, closed and lost; the StatusReports a handshake was answered with (NoSharedTrustRoots, InvalidParam, Busy) and CloseSession; contact attempts; the address monitor's probes; the operational record appearing and leaving DNS-SD; connection states; StartUp, ShutDown and Leave events; the subscription's state; ICD Check-Ins |
 | Probes | the host's IPv6 addresses, the clock, whether DNS-SD queries are observable, a route to each controller address, and on demand the self-resolve of its own record over multicast | the host's IPv6 addresses, the clock, a route to each node address, and on demand the operational resolve and an empty read on each node address over the session — never on a Long Idle Time ICD |
 
@@ -595,7 +595,10 @@ its steps and its log capture. `Node.DiagnoseStartup(ctx)` and
   degraded it as well.
 - The store: its path (typed, from the configuration), the schema version
   this release writes and, when the open was refused, the process id that
-  holds the instance lock.
+  holds the instance lock. `new` says that the start found no identity of an
+  earlier one (a node's database held no store, a controller's no fabric)
+  and made a new one: right for a first start, the sign of a lost database on
+  an installation that ran before.
 - The socket: the configured and the bound address, the network
   (`udp` or `udp4`) and, on Linux, the host's `bindv6only` default.
 - The node's mDNS responder: each interface's IPv4 and IPv6 multicast
@@ -651,6 +654,7 @@ behind the floor is the finding `clock-implausible`.
 | --- | --- |
 | `store-locked` | another process holds the database's instance lock; likely, when SQLite only reports the database busy |
 | `store-schema-newer` | a newer release wrote the database; this release refuses it rather than downgrade it |
+| `store-missing` | the host said that the database exists (`MustExist`, `DBMustExist`), and it is missing, empty or was never used |
 | `store-corrupt`, `store-open-failed`, `store-migration-failed` | the file is not a database, cannot be opened or written, or did not migrate |
 | `store-foreign-keys-off`, `store-seal-key-missing`, `store-seal-key-mismatch` | a host-supplied handle without foreign keys; sealed rows without a sealer, or with another key |
 | `port-in-use`, `listen-address-unavailable`, `port-bind-denied` | the operational socket could not be bound |
@@ -667,7 +671,12 @@ behind the floor is the finding `clock-implausible`.
 Findings without a diagnosis: `multicast-join-partial`,
 `container-network`, `attestation-test-chain`, `store-unlocked` (the
 operating system offers no instance lock), `probe-not-run` (a check did
-not run; its evidence says why), `clock-implausible`,
+not run; its evidence says why), `commissioning-unfinished` (a device may be
+on the controller's fabric whose pairing did not come to its end; the finding
+names the node), `certificate-expiring` (the validity of the controller's root or
+intermediate certificate ends within a year, or has ended),
+`certificate-not-renewed` (the start could not renew the controller's own
+certificate and goes on with the stored one), `clock-implausible`,
 `ipv6-link-local-only`.
 
 The public variant replaces the store's path by a token (it keeps whether
@@ -686,7 +695,9 @@ held while a handle is open, and `<path>.pid` with the holder's process
 id, for the refusal's text only. A second process on the same file is
 refused with a `store.LockError` (`errors.Is(err, store.ErrLocked)`)
 naming the holder; within one process the lock is shared, so a host that
-opens the file twice is not refused. The lock is released when the last
+opens the file twice is not refused. A path that is a symbolic link stands for
+the file it leads to, and the two files lie beside that one. A store on a
+file system that does not take the lock is not opened. The lock is released when the last
 handle and its last connection have closed. The kernel frees it when the
 holder exits, a crash included: after a crash nothing needs removing by
 hand, and a pid file left behind refuses nothing. `<path>.lock` stays

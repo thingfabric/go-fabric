@@ -52,7 +52,7 @@ func openHarnessStore(tb testing.TB) *store.Store {
 		tb.Fatalf("open store db: %v", err)
 	}
 	tb.Cleanup(func() { _ = db.Close() })
-	if err := store.Apply(context.Background(), db); err != nil {
+	if err := store.Apply(context.Background(), db, nil); err != nil {
 		tb.Fatalf("apply schema: %v", err)
 	}
 	return store.New(db)

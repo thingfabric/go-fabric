@@ -68,6 +68,30 @@ func TestJoinAndLeaveGroupOnLiveInterfaces(t *testing.T) {
 	if err := l.LeaveGroup(group); err != nil {
 		t.Fatalf("LeaveGroup after a successful JoinGroup: %v", err)
 	}
+	rejoinFollowsTheInterfaces(t, l, group)
+}
+
+// rejoinFollowsTheInterfaces: interfaces that cannot be listed change nothing; of the
+// listed ones only those the listener is held to count, and the group stays on record
+// for the next call where none of them is there.
+func rejoinFollowsTheInterfaces(t *testing.T, l *Listener, group net.IP) {
+	t.Helper()
+	if err := l.JoinGroup(group); err != nil {
+		t.Fatal(err)
+	}
+	saved := multicastInterfaces
+	defer func() { multicastInterfaces = saved }()
+	multicastInterfaces = func() []net.Interface { return nil }
+	l.RejoinGroups()
+	if on := l.joins.on[groupKey(group)]; len(on) == 0 {
+		t.Error("the membership went with a list that failed")
+	}
+	multicastInterfaces = saved
+	l.interfaces = &[]string{"none of this host"}
+	l.RejoinGroups()
+	if on, kept := l.joins.on[groupKey(group)]; !kept || len(on) != 0 {
+		t.Errorf("the group is joined on %v (on record: %v); want it on record and joined nowhere", on, kept)
+	}
 }
 
 func TestSendMulticastRefusals(t *testing.T) {
@@ -356,5 +380,23 @@ func TestSendMulticastOnNamedInterfaces(t *testing.T) {
 	}
 	if len(got) != 2 || got[usable[0].Index] != 1 || got[usable[2].Index] != 1 {
 		t.Errorf("received on %v, want once each on %d and %d", got, usable[0].Index, usable[2].Index)
+	}
+}
+
+// TestMulticastNeedsAKernelSocket: a socket that is neither the system's nor has a
+// multicast model of its own refuses the membership and the send, and has nothing to
+// rejoin.
+func TestMulticastNeedsAKernelSocket(t *testing.T) {
+	t.Parallel()
+	l := NewFromConn(newScriptedConn())
+	defer func() { _ = l.Close() }()
+	group := net.ParseIP("ff35:40:fd00::f:ab00:101")
+	l.RejoinGroups()
+	for name, err := range map[string]error{
+		"JoinGroup": l.JoinGroup(group), "LeaveGroup": l.LeaveGroup(group), "SendMulticast": l.SendMulticast(group, MatterPort, []byte{1}),
+	} {
+		if !errors.Is(err, ErrNoMulticastInterface) {
+			t.Errorf("%s = %v, want ErrNoMulticastInterface", name, err)
+		}
 	}
 }

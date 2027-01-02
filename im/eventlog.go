@@ -207,7 +207,8 @@ type EventLog struct {
 	// (OccurrenceManager.ts).
 	// A ceiling the store refuses does not move persistCeiling: the
 	// number is handed out (an Append cannot fail) and the next Append
-	// tries the write again, so the stored ceiling covers the numbers
+	// tries the write again, as an owner does with [EventLog.PersistCeiling],
+	// so the stored ceiling covers the numbers
 	// once the store takes a write again.
 	persistCeiling datatype.EventNumber
 	persistEpoch   datatype.EventNumber
@@ -253,12 +254,12 @@ func (l *EventLog) AppendRecord(rec EventRecord) (stamped EventRecord, ok bool) 
 	// Persist a fresh ceiling BEFORE handing the number out so a crash
 	// can never reuse it (see the persistCeiling field doc). The write
 	// happens at most once per epoch, not per event, and with mu released
-	// (raiseCeiling); an Append meanwhile waits for it in raiseCeiling.
+	// (PersistCeiling); an Append meanwhile waits for it there.
 	for l.persistFn != nil && l.next+1 >= l.persistCeiling {
 		l.mu.Unlock()
-		raised := l.raiseCeiling()
+		err := l.PersistCeiling()
 		l.mu.Lock()
-		if !raised {
+		if err != nil {
 			break
 		}
 	}
@@ -330,30 +331,33 @@ func (l *EventLog) DropBuffered() {
 	}
 }
 
-// raiseCeiling persists the ceiling the next number needs, unless another
-// Append did meanwhile: under ceilingMu, with mu released across persist.
-// The ceiling in memory moves once the store holds it; false when the
-// store refused it, and the ceiling stays where it was.
-func (l *EventLog) raiseCeiling() bool {
+// PersistCeiling persists the ceiling the next number needs, unless the stored one
+// covers it. An Append does so itself; it is for an owner whose store refused one:
+// until a ceiling is stored, a process that ends gives the numbers handed out since
+// again, whether or not another event comes. The error is the persist function's, and
+// the ceiling stays where it was.
+func (l *EventLog) PersistCeiling() error {
+	// Under ceilingMu, with mu released across persist. The ceiling in memory moves
+	// once the store holds it.
 	l.ceilingMu.Lock()
 	defer l.ceilingMu.Unlock()
 	l.mu.Lock()
 	fn := l.persistFn
 	if fn == nil || l.next+1 < l.persistCeiling {
 		l.mu.Unlock()
-		return true
+		return nil
 	}
 	ceiling := l.next + 1 + l.persistEpoch
 	l.mu.Unlock()
-	if fn(ceiling) != nil {
-		return false
+	if err := fn(ceiling); err != nil {
+		return err
 	}
 	l.mu.Lock()
 	if ceiling > l.persistCeiling {
 		l.persistCeiling = ceiling
 	}
 	l.mu.Unlock()
-	return true
+	return nil
 }
 
 // DropFabric removes the records of fabric-sensitive events that belong to

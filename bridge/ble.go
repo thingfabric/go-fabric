@@ -54,6 +54,20 @@ const (
 	bleExtendedAfter = 15 * time.Minute
 )
 
+// The pauses between two tries of a radio that refused: the service's
+// registration or a step of the advertisement's schedule. The values are this
+// module's own: a Bluetooth service that restarts is back within seconds, and one
+// that is away for good is asked once a minute.
+const (
+	bleRetryFirst = time.Second
+	bleRetryMost  = time.Minute
+)
+
+// bleRetryNext is the pause after another refusal, d the one before (0: none).
+func bleRetryNext(d time.Duration) time.Duration {
+	return min(max(2*d, bleRetryFirst), bleRetryMost)
+}
+
 // errNoBLE is StartBLE on a bridge without a [Config].GATT.
 var errNoBLE = errors.New("bridge: no BLE peripheral configured (Config.GATT)")
 
@@ -82,6 +96,9 @@ type bleRuntime struct {
 	advCancel context.CancelFunc
 	advDone   chan struct{}
 	adv       bleAdvert
+	// want is the window a StartBLE asked to have on the radio, until
+	// WithdrawBLE, StopBLE or the advertisement's own end; nil without one.
+	want *bleWant
 	// central is the one connected central, nil without one, and
 	// centralGone its Disconnected; centralConn is its BTP connection once
 	// the BTP handshake opened one.
@@ -100,6 +117,77 @@ type bleAdvert struct {
 	discriminator uint16
 	vendorID      datatype.VendorID
 	productID     uint16
+}
+
+// bleWant is one StartBLE's window, and how the bridge tries again while the
+// radio does not take it. bleRuntime.mu guards it.
+type bleWant struct {
+	adv bleAdvert
+	// ctx ends once the window is no longer wanted; the tries run under it.
+	ctx context.Context //nolint:containedctx // the window's lifetime, which outlives the StartBLE that began it
+	end context.CancelFunc
+	// retry is the next try, nil when none is armed, and pause how long it
+	// waits.
+	retry clock.Timer
+	pause time.Duration
+	// served is when the service was last taken, lastErr the refusal logged
+	// last.
+	served  time.Time
+	lastErr string
+}
+
+// wantBLELocked makes adv the window wanted on the radio, in place of the one
+// before. b.ble.mu is held.
+func (b *Bridge) wantBLELocked(ctx context.Context, adv bleAdvert) *bleWant {
+	b.unwantBLELocked()
+	w := &bleWant{adv: adv}
+	w.ctx, w.end = context.WithCancel(context.WithoutCancel(ctx))
+	b.ble.want = w
+	return w
+}
+
+// unwantBLELocked ends the tries for the window wanted. b.ble.mu is held.
+func (b *Bridge) unwantBLELocked() {
+	w := b.ble.want
+	if w == nil {
+		return
+	}
+	b.ble.want = nil
+	w.end()
+	if w.retry != nil {
+		w.retry.Stop()
+	}
+}
+
+// retryBLELocked arms another try for w, which the radio refused with err; nothing
+// once w is no longer wanted. The pause begins anew after a service that held
+// longer than the longest one. b.ble.mu is held.
+func (b *Bridge) retryBLELocked(w *bleWant, err error) {
+	if b.ble.want != w || !b.ble.running {
+		return
+	}
+	clk := b.clk()
+	if !w.served.IsZero() && clock.Since(clk, w.served) > bleRetryMost {
+		w.pause = 0
+	}
+	w.served = time.Time{}
+	w.pause = bleRetryNext(w.pause)
+	if text := err.Error(); text != w.lastErr {
+		w.lastErr = text
+		b.logger.WarnContext(w.ctx, "matter.ble.retry", slog.Any("err", err))
+	}
+	if w.retry != nil {
+		w.retry.Stop()
+	}
+	w.retry = clk.AfterFunc(w.pause, func() {
+		b.contain("ble_retry", func() {
+			if err := b.serveAndAdvertise(w.ctx, w); err != nil {
+				b.ble.mu.Lock()
+				defer b.ble.mu.Unlock()
+				b.retryBLELocked(w, err)
+			}
+		})
+	})
 }
 
 // setBLERunning marks the bridge started (true) or stopping (false) for
@@ -146,6 +234,16 @@ func (b *Bridge) setBLERunning(on bool) {
 // A service or advertisement still ending after a [Bridge.StopBLE] that
 // gave up waiting is waited for first, until ctx ends. The bridge must be
 // started; [Bridge.Stop] ends what StartBLE started.
+//
+// A radio that refuses is tried again, after bleRetryFirst and then with a
+// pause that doubles up to bleRetryMost, until the window is off the radio by
+// [Bridge.WithdrawBLE], [Bridge.StopBLE] or Stop: a Bluetooth service that is
+// not up yet or restarts keeps no open window off the air. So an error that
+// names the platform's refusal says that the node is not on the radio yet, not
+// that it gave up; a service the platform withdraws later is registered again
+// the same way, and a refused step of the schedule is repeated within it.
+// Nothing is tried again for a caller whose ctx ended, a bridge without a radio
+// or not started, and a window that is not a basic one.
 func (b *Bridge) StartBLE(ctx context.Context, adv CommissioningAdvertisement) error {
 	p := b.gattPeripheral()
 	if p == nil {
@@ -154,8 +252,35 @@ func (b *Bridge) StartBLE(ctx context.Context, adv CommissioningAdvertisement) e
 	if adv.CommissioningMode != 1 {
 		return fmt.Errorf("bridge: BLE advertises a basic commissioning window (CM=1), not CM=%d", adv.CommissioningMode)
 	}
-	want := bleAdvert{discriminator: adv.Discriminator, vendorID: adv.VendorID, productID: adv.ProductID}
+	b.ble.mu.Lock()
+	if !b.ble.running {
+		b.ble.mu.Unlock()
+		return ErrNotStarted
+	}
+	w := b.wantBLELocked(ctx, bleAdvert{discriminator: adv.Discriminator, vendorID: adv.VendorID, productID: adv.ProductID})
+	b.ble.mu.Unlock()
+	err := b.serveAndAdvertise(ctx, w)
+	if err == nil {
+		return nil
+	}
+	b.ble.mu.Lock()
+	defer b.ble.mu.Unlock()
+	if ctx.Err() == nil {
+		b.retryBLELocked(w, err)
+	} else if b.ble.want == w {
+		b.unwantBLELocked()
+	}
+	return err
+}
 
+// errBLEWithdrawn is the answer of a try whose window was taken off the radio, or
+// replaced by another StartBLE's, before it was on it.
+var errBLEWithdrawn = errors.New("bridge: BLE: the window was withdrawn or replaced while the radio took it")
+
+// serveAndAdvertise is one try to put w on the radio: the service, unless it is
+// served already, then the advertisement.
+func (b *Bridge) serveAndAdvertise(ctx context.Context, w *bleWant) error {
+	p, want := b.gattPeripheral(), w.adv
 	for {
 		b.ble.mu.Lock()
 		if !b.ble.running {
@@ -182,6 +307,11 @@ func (b *Bridge) StartBLE(ctx context.Context, adv CommissioningAdvertisement) e
 			return err
 		}
 	}
+	if b.ble.want != w {
+		b.ble.mu.Unlock()
+		return errBLEWithdrawn
+	}
+	w.served = b.clk().Now()
 	if b.ble.advCancel != nil && b.ble.adv == want {
 		b.ble.mu.Unlock()
 		return nil
@@ -214,6 +344,14 @@ func (b *Bridge) StartBLE(ctx context.Context, adv CommissioningAdvertisement) e
 			}
 		}
 		b.contain("ble_advertise", func() { b.advertiseBLE(advCtx, p, want) })
+		if advCtx.Err() == nil {
+			// The schedule ran to its end: nothing is wanted on the radio.
+			b.ble.mu.Lock()
+			if b.ble.advDone == done {
+				b.unwantBLELocked()
+			}
+			b.ble.mu.Unlock()
+		}
 	}()
 	return nil
 }
@@ -291,7 +429,8 @@ func (b *Bridge) serveBLE(serveCtx context.Context, cancel context.CancelFunc, d
 		b.logger.Warn("matter.ble.serve", slog.Any("err", err))
 	}
 	// The service ended — asked to, or on its own (refused, withdrawn):
-	// the next StartBLE registers it again. A service that failed on its
+	// the next StartBLE registers it again, or the next try while a window
+	// is wanted on the radio. A service that failed on its
 	// own also ends the advertisement: the node does not announce itself
 	// as commissionable over BLE with no service behind it.
 	var advCancel context.CancelFunc
@@ -301,6 +440,9 @@ func (b *Bridge) serveBLE(serveCtx context.Context, cancel context.CancelFunc, d
 		if err != nil && serveCtx.Err() == nil {
 			advCancel = b.ble.advCancel
 			b.ble.advCancel = nil
+			if b.ble.want != nil {
+				b.retryBLELocked(b.ble.want, err)
+			}
 		}
 	}
 	b.ble.mu.Unlock()
@@ -323,6 +465,7 @@ func (b *Bridge) serveBLE(serveCtx context.Context, cancel context.CancelFunc, d
 // advertisement to stop until ctx ends; without one it does nothing more.
 func (b *Bridge) WithdrawBLE(ctx context.Context) error {
 	b.ble.mu.Lock()
+	b.unwantBLELocked()
 	cancel, done := b.ble.advCancel, b.ble.advDone
 	b.ble.advCancel = nil
 	central, conn := b.ble.central, b.ble.centralConn
@@ -411,6 +554,7 @@ func (b *Bridge) connHasSecureSession(c transport.Conn) bool {
 // BLE side it does nothing.
 func (b *Bridge) StopBLE(ctx context.Context) error {
 	b.ble.mu.Lock()
+	b.unwantBLELocked()
 	advCancel, advDone := b.ble.advCancel, b.ble.advDone
 	serveCancel, serveDone := b.ble.serveCancel, b.ble.serveDone
 	b.ble.advCancel, b.ble.serveCancel = nil, nil
@@ -471,21 +615,46 @@ func (b *Bridge) advertiseBLE(ctx context.Context, p contract.GATTPeripheral, ad
 			extended = true
 			data = btp.EncodeAdvertisementData(adv.discriminator, 0, 0, false, true)
 		}
-		if err := p.Advertise(ctx, contract.BLEAdvertisement{Data: data, Interval: step.interval}); err != nil {
-			if ctx.Err() == nil {
-				b.logger.WarnContext(ctx, "matter.ble.advertise", slog.Any("err", err))
-			}
+		left, ok := b.advertiseStep(ctx, p, contract.BLEAdvertisement{Data: data, Interval: step.interval}, min(timeout, step.sleep))
+		if !ok {
 			return
 		}
-		b.logger.DebugContext(ctx, "matter.ble.advertising",
-			slog.Int("discriminator", int(adv.discriminator)),
-			slog.Duration("interval", step.interval))
-		if !clock.Sleep(clk, min(timeout, step.sleep), ctx.Done()) {
+		if !clock.Sleep(clk, left, ctx.Done()) {
 			return
 		}
 		timeout -= step.sleep
 		if timeout <= 0 {
 			return
+		}
+	}
+}
+
+// advertiseStep has the radio advertise adv for a step of the schedule that takes
+// step, and returns what is left of it. A radio that refuses is asked again with a
+// growing pause, the step over when none of it is left; the next one asks anew. ok
+// is false once ctx ended.
+func (b *Bridge) advertiseStep(ctx context.Context, p contract.GATTPeripheral, adv contract.BLEAdvertisement, step time.Duration) (left time.Duration, ok bool) {
+	var last string
+	var pause time.Duration
+	for left = step; ; left -= pause {
+		err := p.Advertise(ctx, adv)
+		if ctx.Err() != nil {
+			return 0, false
+		}
+		if err == nil {
+			b.logger.DebugContext(ctx, "matter.ble.advertising", slog.Duration("interval", adv.Interval))
+			return left, true
+		}
+		if text := err.Error(); text != last {
+			last = text
+			b.logger.WarnContext(ctx, "matter.ble.advertise", slog.Any("err", err))
+		}
+		if left <= 0 {
+			return 0, true
+		}
+		pause = min(bleRetryNext(pause), left)
+		if !clock.Sleep(b.clk(), pause, ctx.Done()) {
+			return 0, false
 		}
 	}
 }

@@ -18,7 +18,7 @@ import (
 
 // central is the BlueZ central on adapter.
 func central(ctx context.Context, adapter string) (cli.Central, error) {
-	c, err := bluez.NewCentral(ctx, adapter)
+	c, err := bluez.NewCentral(ctx, bluez.Options{Adapter: adapter})
 	if err != nil {
 		return nil, err
 	}
