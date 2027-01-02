@@ -574,8 +574,8 @@ func (n *Node) queueAlive(ctx context.Context, d *defaultSub, needID bool) {
 			return
 		}
 		// The registry's own reaction runs before the observers: the fabric
-		// label it reconciles once per start (label.go).
-		if r := n.owner; r != nil && n.latchLabel() {
+		// label it reconciles once per start and label (label.go).
+		if r := n.owner; r != nil && r.latchLabel(n) {
 			r.goWork(func() { r.reconcileLabel(n) })
 		}
 		fire(ctx, n, "subscription_alive", &n.on.subscriptionAlive, &n.all.subscriptionAlive, struct{}{})

@@ -6384,12 +6384,18 @@ is unverified.
 
 matter.js's `CommissioningController` validates and updates the label on
 the first connected node and returns (`packages/matter.js/src/CommissioningController.ts:1005-1010`
-at `db021da0`); the other nodes learn it on their next connection. Go
-(`controller/client/label.go`) walks every connected
-node in one call and reports the first error. Reasoning: a controller
-daemon exposes the label as one setting; a caller expects it to be
-applied, not scheduled, and a node that is away is updated on reconnect
-in both implementations.
+at `db021da0`), so a node behind it in the list gets neither the update nor
+the handler that updates a node once it is connected (`:1024-1043` at
+`2fc8945be`); the latch of the reconciliation at the first live
+subscription (`packages/node/src/behavior/system/network/NetworkClient.ts:429-433`)
+is set once and never cleared. Go (`controller/client/label.go`) walks every
+connected node in one call and joins their errors, and its latch holds the
+label it was set for, so a node that was away, or whose update failed, is
+updated at its next live subscription. The updates of one node run one after
+the other and each sends the label of that moment. Reasoning: a controller
+daemon exposes the label as one setting; a caller expects it to be applied
+to every node, those that are away when they are back. Pinned by
+`controller/client:TestSetFabricLabel` and `TestFabricLabelAfterAReconnect`.
 
 ### BD-Matter-AttestationRejected-Sentinel — `commissioner.ErrAttestationRejected` is a sentinel for a rejection matter.js reports as a plain `CommissioningError`
 
