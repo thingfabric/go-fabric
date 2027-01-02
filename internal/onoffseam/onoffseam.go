@@ -25,9 +25,11 @@ package onoffseam
 
 import (
 	"context"
+	"errors"
 	"sync/atomic"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/observe"
 )
 
 // Joiner is an On/Off port that can switch without the host's Sink:
@@ -155,4 +157,17 @@ func TakeThen(ctx context.Context) (context.Context, *Then) {
 		return ctx, nil
 	}
 	return context.WithValue(ctx, thenKey{}, (*Then)(nil)), t
+}
+
+// errPanicked is what [Caught] answers for a call that panicked.
+var errPanicked = errors.New("onoffseam: the host's call panicked")
+
+// Caught runs ask, and answers a panic of it as an error and the panic, for a caller
+// that first takes back what it told the device and then raises it again.
+func Caught(ask func() error) (err error, panicked *observe.Panic) { //nolint:revive,staticcheck // the panic qualifies the error
+	panicked = observe.Catch(func() { err = ask() })
+	if panicked != nil {
+		err = errPanicked
+	}
+	return err, panicked
 }

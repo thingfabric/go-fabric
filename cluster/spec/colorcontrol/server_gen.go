@@ -879,6 +879,9 @@ type ColorTemperatureWriter interface {
 // ColorWriter drives the device with the whole colour whenever the
 // kit's ColorControl server changes it (not on a colour mode
 // switch); an error refuses the change (cluster/light ColorWriter).
+// The call may set the server. Setting the colour it was given confirms
+// the change and counts only when the call succeeds; another colour
+// stands.
 //
 // Every method takes the context of the server's work that calls it,
 // first: a read's or a command's with its cancellation, which ends

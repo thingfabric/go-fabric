@@ -89,8 +89,8 @@ type HeldConfig struct {
 	// as [Transitions.ColorTemperature].
 	ColorTemperature ColorTemperatureCoupling
 	// LevelWriter is asked for every level a command, a step or a scene recall
-	// gives the server, before the level is stored, and may refuse it
-	// ([Server.handLevel]); nil asks nobody.
+	// gives the server, before the level is stored, and may refuse it: its own
+	// documentation has the rules. Nil asks nobody.
 	LevelWriter lvldef.LevelWriter
 	// Clock paces the steps and the CurrentLevel quieter; nil is
 	// [clock.System].

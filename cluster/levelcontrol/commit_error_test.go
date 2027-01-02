@@ -75,6 +75,19 @@ func TestCouplingErrorsReachTheCommand(t *testing.T) {
 			t.Errorf("level %d, want 50", l)
 		}
 	})
+	t.Run("the level, after the On of a source with transitions", func(t *testing.T) {
+		o, d := &notifyingOnOff{}, newDevice(100, false)
+		d.refuse = errRelay
+		srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{
+			Version: versiontest.Profile(),
+			Source:  d, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting,
+			Transitions: &levelcontrol.Transitions{OnOff: o},
+		}))
+		err := invoke(t, srv, lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 50, TransitionTime: nullable(u16(0))})
+		if !errors.Is(err, errRelay) || level(t, srv) != 100 || !o.OnOff() {
+			t.Errorf("%v, level %d, on %t; want the source's refusal, 100 and the On standing", err, level(t, srv), o.OnOff())
+		}
+	})
 }
 
 // TestAnOnOverAPortLeavesOnLevelToTheHost: with the OO feature the server

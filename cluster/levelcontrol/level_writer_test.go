@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -57,6 +58,9 @@ func (p *lampPorts) call(ctx context.Context, format string, args ...any) error 
 	p.mu.Unlock()
 	if err == nil && during != nil {
 		during(ctx, note)
+		p.mu.Lock()
+		err = p.refuse[note] // during may have set what this call answers
+		p.mu.Unlock()
 	}
 	return err
 }
@@ -415,7 +419,7 @@ func TestARefusedOnAsksForNoLevel(t *testing.T) {
 // TestTheSinkDecidesOnTheMinimum: a "with On/Off" command that ends at the minimum
 // switches the light off, and the writer is not asked for that level. A refused Off
 // is the answer, and the level is the former one. On a light that is off already
-// nothing is switched, and the writer is asked.
+// nothing is switched, and the writer is not asked either.
 func TestTheSinkDecidesOnTheMinimum(t *testing.T) {
 	t.Parallel()
 	for _, foreign := range []bool{false, true} {
@@ -448,7 +452,10 @@ func TestTheSinkDecidesOnTheMinimum(t *testing.T) {
 	}
 	l := newWrittenLamp(t, lampOptions{level: 100})
 	wantInvoke(t, l.level, lvldef.CmdMoveToLevelWithOnOff, moveWithOnOff(1, 0))
-	l.wantCalls(t, "level 1", "colour")
+	l.wantCalls(t, "colour")
+	if got := currentLevel(l.level); got != uint8(1) {
+		t.Errorf("at %v, want 1", got)
+	}
 }
 
 // TestARefusedStepEndsTheTransition: with transitions each step asks the writer. A
@@ -627,18 +634,299 @@ func TestTheWriterSetsAndReadsItsServer(t *testing.T) {
 	}
 }
 
-// TestAWriterThatPanicsLeavesTheLevelSettable: the level it was being handed is no
-// confirmation any more.
-func TestAWriterThatPanicsLeavesTheLevelSettable(t *testing.T) {
+// TestAWriterThatPanicsRefusesTheLevel: the panic reaches the caller with the light as
+// it was: the sink was asked to switch off again, and the level that was handed over
+// is no confirmation any more.
+func TestAWriterThatPanicsRefusesTheLevel(t *testing.T) {
 	t.Parallel()
-	l := newWrittenLamp(t, lampOptions{on: true, level: 100})
-	l.ports.during = func(context.Context, string) { panic("the driver") }
-	func() {
-		defer func() { _ = recover() }()
-		_ = invoke(t, l.level, lvldef.CmdMoveToLevelWithOnOff, moveWithOnOff(50, 0))
+	for _, foreign := range []bool{false, true} {
+		t.Run(fmt.Sprintf("foreign %t", foreign), func(t *testing.T) {
+			t.Parallel()
+			l := newWrittenLamp(t, lampOptions{level: 100, foreign: foreign})
+			l.ports.during = func(_ context.Context, call string) {
+				if call == "level 50" {
+					panic("the driver is broken")
+				}
+			}
+			func() {
+				defer func() {
+					if recover() == nil {
+						t.Error("the writer's panic does not reach the caller")
+					}
+				}()
+				_ = invoke(t, l.level, lvldef.CmdMoveToLevelWithOnOff, moveWithOnOff(50, 0))
+			}()
+			l.wantCalls(t, "on true", "level 50", "on false")
+			if l.onOff.OnOff() || currentLevel(l.level) != uint8(100) {
+				t.Errorf("on %t at %v, want off at 100", l.onOff.OnOff(), currentLevel(l.level))
+			}
+			if err := l.level.SetAttributes(t.Context(), specbase.Values{lvldef.AttrCurrentLevel: uint8(50)}); err != nil || currentLevel(l.level) != uint8(50) {
+				t.Errorf("a set after the panic: %v, at %v, want 50", err, currentLevel(l.level))
+			}
+		})
+	}
+}
+
+// TestACommandsLevelEndsWithItsContext: the host's calls of a level applied at once run
+// under the command's context; the light that came on for it is switched off again
+// although that context ended.
+func TestACommandsLevelEndsWithItsContext(t *testing.T) {
+	t.Parallel()
+	for _, foreign := range []bool{false, true} {
+		t.Run(fmt.Sprintf("foreign %t", foreign), func(t *testing.T) {
+			t.Parallel()
+			l := newWrittenLamp(t, lampOptions{level: 100, foreign: foreign})
+			ctx, cancel := context.WithCancel(contract.WithSubject(t.Context(), contract.InternalSubject()))
+			l.ports.during = func(ctx context.Context, call string) {
+				switch call {
+				case "level 50":
+					cancel()
+					if !errors.Is(ctx.Err(), context.Canceled) {
+						t.Error("the command was cancelled, the writer's call was not")
+					}
+					l.ports.answer(map[string]error{call: errAway})
+				case "on false":
+					if ctx.Err() != nil {
+						t.Error("the Off that takes the On back is cancelled")
+					}
+				}
+			}
+			if _, err := l.level.MatterInvoke(ctx, lvldef.CmdMoveToLevelWithOnOff, moveWithOnOff(50, 0)); !errors.Is(err, errAway) {
+				t.Errorf("answered %v, want the writer's refusal", err)
+			}
+			l.wantCalls(t, "on true", "level 50", "on false")
+		})
+	}
+}
+
+// TestACommandStopsWaitingForTheSwitch: a command whose On waits for another command of
+// the On/Off cluster gives up when its context ends.
+func TestACommandStopsWaitingForTheSwitch(t *testing.T) {
+	t.Parallel()
+	l := newWrittenLamp(t, lampOptions{level: 100})
+	held, release := make(chan struct{}), make(chan struct{})
+	l.ports.during = func(context.Context, string) { close(held); <-release }
+	switched := make(chan error, 1)
+	go func() { switched <- l.onOff.Switch(context.Background(), true) }()
+	<-held
+	ctx, cancel := context.WithCancel(contract.WithSubject(t.Context(), contract.InternalSubject()))
+	cancel()
+	answered := make(chan error, 1)
+	go func() {
+		_, err := l.level.MatterInvoke(ctx, lvldef.CmdMoveToLevelWithOnOff, moveWithOnOff(50, 0))
+		answered <- err
 	}()
-	if err := l.level.SetAttributes(t.Context(), specbase.Values{lvldef.AttrCurrentLevel: uint8(50)}); err != nil || currentLevel(l.level) != uint8(50) {
-		t.Errorf("a set after the panic: %v, at %v, want 50", err, currentLevel(l.level))
+	select {
+	case err := <-answered:
+		if !errors.Is(err, context.Canceled) {
+			t.Errorf("answered %v, want the context's end", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Error("the command waits on after its context ended")
+	}
+	close(release)
+	if err := <-switched; err != nil {
+		t.Error(err)
+	}
+}
+
+// TestARefusedCommandLeavesTheTransition: a transition that runs when the host refuses
+// another command, or panics in it, goes on as if that command had not been sent: with
+// its remaining time, its steps, and the switch or the colour temperature at its end.
+func TestARefusedCommandLeavesTheTransition(t *testing.T) {
+	t.Parallel()
+	toLevel := func(level uint8, tenths uint16) lvldef.MoveToLevelRequest {
+		return lvldef.MoveToLevelRequest{Level: level, TransitionTime: spec.ValueOf(tenths), OptionsMask: alsoOffAndColour, OptionsOverride: alsoOffAndColour}
+	}
+	plain := lvldef.MoveToLevelRequest{Level: 50, TransitionTime: spec.ValueOf(uint16(0)), OptionsMask: alsoOffAndColour, OptionsOverride: lvldef.OptionsExecuteIfOff}
+	for name, tc := range map[string]struct {
+		on      bool // the light, and the transition switches it off at its end
+		refused string
+		panics  bool
+		cmd     datatype.CommandID
+		fields  any
+	}{
+		"the writer, on a light that is off": {refused: "level 50", cmd: lvldef.CmdMoveToLevelWithOnOff, fields: moveWithOnOff(50, 0)},
+		"the writer, on a light that is on":  {on: true, refused: "level 50", cmd: lvldef.CmdMoveToLevel, fields: plain},
+		"the sink, of a level at once":       {refused: "on true", cmd: lvldef.CmdMoveToLevelWithOnOff, fields: moveWithOnOff(50, 0)},
+		"the sink, of a transition":          {refused: "on true", cmd: lvldef.CmdMoveToLevelWithOnOff, fields: moveWithOnOff(50, 20)},
+		"the sink, of the level it is at":    {refused: "on true", cmd: lvldef.CmdMoveToLevelWithOnOff, fields: moveWithOnOff(120, 0)},
+		"the sink, of the minimum":           {on: true, refused: "on false", cmd: lvldef.CmdMoveToLevelWithOnOff, fields: moveWithOnOff(1, 0)},
+		"a writer that panics":               {refused: "level 50", panics: true, cmd: lvldef.CmdMoveToLevelWithOnOff, fields: moveWithOnOff(50, 0)},
+	} {
+		for _, foreign := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s, foreign %t", name, foreign), func(t *testing.T) {
+				t.Parallel()
+				run := func(refuse bool) (after, final map[string]any, left any, calls []string) {
+					l := newWrittenLamp(t, lampOptions{on: tc.on, level: 100, managed: true, foreign: foreign})
+					if tc.on {
+						wantInvoke(t, l.level, lvldef.CmdMoveToLevelWithOnOff, moveWithOnOff(1, 50))
+					} else {
+						wantInvoke(t, l.level, lvldef.CmdMoveToLevel, toLevel(200, 50))
+					}
+					for range 10 {
+						l.clock.Advance(100 * time.Millisecond)
+					}
+					l.clock.Advance(30 * time.Millisecond) // between two steps
+					if refuse {
+						l.ports.answer(map[string]error{tc.refused: errAway})
+						if tc.panics {
+							l.ports.answer(nil)
+							l.ports.during = func(_ context.Context, call string) {
+								if call == tc.refused {
+									panic("the driver is broken")
+								}
+							}
+						}
+						func() {
+							defer func() {
+								if p := recover(); (p != nil) != tc.panics {
+									t.Errorf("panic %v", p)
+								}
+							}()
+							if err := invoke(t, l.level, tc.cmd, tc.fields); !errors.Is(err, errAway) {
+								t.Errorf("answered %v, want the refusal", err)
+							}
+						}()
+						l.ports.answer(nil)
+						l.ports.during = nil
+					}
+					after, left = l.state(), remaining(t, l.level)
+					l.ports.take()
+					for range 60 {
+						l.clock.Advance(100 * time.Millisecond)
+					}
+					return after, l.state(), left, l.ports.take()
+				}
+				wantAfter, wantFinal, wantLeft, wantCalls := run(false)
+				after, final, left, calls := run(true)
+				if left != wantLeft {
+					t.Errorf("%v left after the refusal, want %v", left, wantLeft)
+				}
+				if foreign { // its server tells the On it takes back, and resets its times
+					wantFinal, final = onlyLevel(wantFinal), onlyLevel(final)
+				} else if !maps.Equal(after, wantAfter) {
+					t.Errorf("after the refusal %v, want %v", after, wantAfter)
+				}
+				if !maps.Equal(final, wantFinal) {
+					t.Errorf("at the end %v, want %v", final, wantFinal)
+				}
+				if !slices.Equal(calls, wantCalls) {
+					t.Errorf("the steps asked %q, want %q", calls, wantCalls)
+				}
+			})
+		}
+	}
+}
+
+// onlyLevel is state without the times of the On/Off cluster.
+func onlyLevel(state map[string]any) map[string]any {
+	out := maps.Clone(state)
+	maps.DeleteFunc(out, func(k string, _ any) bool { return strings.HasPrefix(k, "0x6/") && k != "0x6/0x0" })
+	return out
+}
+
+// hookedClock runs hook once, at the next Now: in a step, before its level is asked for.
+type hookedClock struct {
+	*clocktest.Fake
+	hook atomic.Pointer[func()]
+}
+
+func (c *hookedClock) Now() time.Time {
+	if hook := c.hook.Swap(nil); hook != nil {
+		(*hook)()
+	}
+	return c.Fake.Now()
+}
+
+// TestAStepLeavesTheOnToItsCommand: a step of the former transition that runs while a
+// new command waits for it does not switch the light on for that command, which takes
+// its own On back.
+func TestAStepLeavesTheOnToItsCommand(t *testing.T) {
+	t.Parallel()
+	clk, ports := &hookedClock{Fake: clocktest.New(time.Unix(1000, 0))}, &lampPorts{}
+	onOff := mustServer(onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting, Sink: ports, Initial: onoffdef.Patch{OnOff: new(false)}}))
+	srv := mustServer(levelcontrol.New(levelcontrol.HeldConfig{
+		Version: versiontest.Profile(), Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, CurrentLevel: new(uint8(100)),
+		OnOff: followedOnOff{onOff}, LevelWriter: ports, ManageTransitions: true, Clock: clk,
+	}))
+	wantInvoke(t, srv, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{
+		Level: 200, TransitionTime: spec.ValueOf(uint16(100)), OptionsMask: lvldef.OptionsExecuteIfOff, OptionsOverride: lvldef.OptionsExecuteIfOff,
+	})
+	ports.answer(map[string]error{"level 50": errAway})
+	answered := make(chan error, 1)
+	hook := func() {
+		go func() {
+			answered <- invoke(t, srv, lvldef.CmdMoveToLevelWithOnOff, moveWithOnOff(50, 0))
+		}()
+		time.Sleep(50 * time.Millisecond) // the command reaches the engine, which the step holds
+	}
+	clk.hook.Store(&hook)
+	clk.Advance(100 * time.Millisecond)
+	if err := <-answered; !errors.Is(err, errAway) {
+		t.Errorf("answered %v, want the writer's refusal", err)
+	}
+	if calls := ports.take(); !slices.Equal(calls, []string{"level 101", "on true", "level 50", "on false"}) || onOff.OnOff() {
+		t.Errorf("asked %q, on %t; want the command's own On, taken back", calls, onOff.OnOff())
+	}
+}
+
+// syncedColour is a colour temperature that notes the levels it follows.
+type syncedColour struct{ sync func(level uint8) }
+
+func (c syncedColour) SyncColorTemperatureWithLevel(_ context.Context, level uint8) error {
+	c.sync(level)
+	return nil
+}
+
+func (syncedColour) ReportColorTemperatureNow() {}
+
+// TestALevelFollowsItsOwnCoupling: a command that comes while the last step of a
+// transition switches the light off couples the colour temperature for itself, not for
+// that step.
+func TestALevelFollowsItsOwnCoupling(t *testing.T) {
+	t.Parallel()
+	for _, written := range []bool{false, true} {
+		t.Run(fmt.Sprintf("writer %t", written), func(t *testing.T) {
+			t.Parallel()
+			clk, ports := clocktest.New(time.Unix(1000, 0)), &lampPorts{}
+			onOff := mustServer(onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting, Sink: ports, Initial: onoffdef.Patch{OnOff: new(true)}}))
+			var mu sync.Mutex
+			var synced []uint8
+			cfg := levelcontrol.HeldConfig{
+				Version: versiontest.Profile(), Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, CurrentLevel: new(uint8(5)),
+				OnOff: followedOnOff{onOff}, ManageTransitions: true, Clock: clk,
+				ColorTemperature: syncedColour{func(level uint8) { mu.Lock(); synced = append(synced, level); mu.Unlock() }},
+			}
+			if written {
+				cfg.LevelWriter = ports
+			}
+			srv := mustServer(levelcontrol.New(cfg))
+			answered := make(chan error, 1)
+			ports.during = func(_ context.Context, call string) {
+				if call != "on false" {
+					return
+				}
+				go func() {
+					answered <- invoke(t, srv, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{
+						Level: 60, TransitionTime: spec.ValueOf(uint16(0)), OptionsMask: alsoOffAndColour, OptionsOverride: alsoOffAndColour,
+					})
+				}()
+				time.Sleep(50 * time.Millisecond) // the command records its coupling
+			}
+			wantInvoke(t, srv, lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 1, TransitionTime: spec.ValueOf(uint16(4))})
+			for range 6 {
+				clk.Advance(100 * time.Millisecond)
+			}
+			if err := <-answered; err != nil {
+				t.Error(err)
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			if len(synced) == 0 || slices.ContainsFunc(synced, func(l uint8) bool { return l != 60 }) {
+				t.Errorf("the colour temperature followed %v, want the 60 of the command that couples it", synced)
+			}
+		})
 	}
 }
 

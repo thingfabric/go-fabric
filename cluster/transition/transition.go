@@ -192,6 +192,13 @@ type Transition struct {
 	// from current to target (matter.js calculateCyclicDistance). Nil uses
 	// [DirectionalDistance] in the direction of Rate.
 	CyclicDistance func(current, target float64) float64
+	// Take, when set, is handed the target of a transition that applies it at
+	// once, in place of [Config.Apply], also where the property has that value
+	// already. The transition the property has ends only once Take returned nil:
+	// it does not step meanwhile, and after an error, which [Engine.Start]
+	// returns, or a panic it goes on as if nothing had been started. A
+	// transition with Take is started alone. Optional; it runs as Apply does.
+	Take func(value float64) error
 	// OnStep runs before every step's value is applied, with that value
 	// (matter.js onStep). For a cyclic property the value lies in
 	// [Min, Max+1). Optional.
@@ -334,7 +341,7 @@ func (e *Engine) Start(ts ...Transition) error {
 // start starts ts within the command end and applies the immediate
 // targets. The caller holds op.
 //
-// The transition an attribute has ends first. Where no gradual one follows
+// The transition an attribute has ends first, one with Take excepted. Where no gradual one follows
 // and one was replaced, or something above 0 was reported, the command's
 // conclusion reports the attribute's value and RemainingTime; the replaced
 // transition's OnEnd runs there too unless a gradual replacement brings its
@@ -345,8 +352,14 @@ func (e *Engine) start(end *commandEnd, ts []Transition) error {
 		e.mu.Lock()
 		e.mark++
 		e.mu.Unlock()
-		replaced := e.remove(t.Attribute)
 		m, target := e.resolve(t)
+		if target != nil && t.Take != nil {
+			if err := t.Take(*target); err != nil {
+				return err
+			}
+			target = nil
+		}
+		replaced := e.remove(t.Attribute)
 		if m != nil {
 			e.run(m)
 		}
@@ -380,6 +393,9 @@ func (e *Engine) resolve(t Transition) (m *movement, target *float64) {
 		t.Rate = t.RateFrom(current)
 	}
 	if known && !t.NoTarget && current == t.Target {
+		if t.Take != nil {
+			return nil, &current
+		}
 		return nil, nil
 	}
 	prop := e.property(t.Attribute)
@@ -388,7 +404,7 @@ func (e *Engine) resolve(t Transition) (m *movement, target *float64) {
 			return nil, nil
 		}
 		value := jsRound(min(max(t.Target, prop.Min), prop.Max))
-		if known && value == current {
+		if known && value == current && t.Take == nil {
 			return nil, nil
 		}
 		return nil, &value

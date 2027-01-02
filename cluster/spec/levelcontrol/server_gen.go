@@ -455,11 +455,17 @@ type LevelSource interface {
 // light on, and OnOff says so. Until the level is accepted OnOff reads
 // false. A command that ends at the minimum level switches the light
 // off: the Sink decides on that level, LevelWriter is not called for
-// it, and a refused Off leaves the level as it was.
+// it, also on a light that is off, and a refused Off leaves the level as
+// it was. A Sink that confirms the On by setting OnOff makes it visible
+// before the level is accepted.
+//
+// A refused command leaves a transition that was running as it is. A
+// refused colour temperature that follows the level does not take the
+// level back.
 //
 // The call may set the servers of its endpoint and read them, but sends
-// them no command. A level it sets other than the one it was given
-// stands.
+// them no command. Setting the level it was given confirms the change
+// and counts only when the call succeeds; another level stands.
 //
 // Every method takes the context of the server's work that calls it,
 // first: a read's or a command's with its cancellation, which ends

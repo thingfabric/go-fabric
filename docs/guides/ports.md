@@ -349,18 +349,20 @@ server, declares a `LevelWriter`:
 levelcontroldef.Declare{LevelWriter: dimmer}
 ```
 
-A refused command leaves every attribute of the light as it was, and the same
-command sent again reaches the host again. Three cases need a word:
+A refused command leaves every attribute of the light as it was and a transition
+that was running goes on. The same command sent again reaches the host again.
+Three cases need a word:
 
 - **A "with On/Off" command on a light that is off** asks the OnOff cluster's
   `Sink` for the On first, then the `LevelWriter`. When the level is refused, the
   `Sink` is asked to switch off again. OnOff turns true, and its observers are
-  told, only once the level was accepted. A `Sink` that refuses to switch off
+  told, only once the level was accepted, unless the `Sink` confirms the On through
+  `Set`: that is visible at once. A `Sink` that refuses to switch off
   leaves the light on, and OnOff says so: a device cannot be rolled back as a
   database can.
 - **A "with On/Off" command that ends at the minimum level** switches the light
   off. The `Sink` decides on it and the `LevelWriter` is not called for that
-  level. A refused Off leaves the former level.
+  level, also on a light that is off already. A refused Off leaves the former level.
 - **With `Transitions`** the `LevelWriter` is asked for every step. A command that
   takes time switches the light on and is answered before its first step, so a
   step refused later ends the transition at the level reached and leaves the
@@ -369,6 +371,14 @@ command sent again reaches the host again. Three cases need a word:
 A colour temperature coupled to the level is asked for after the level was
 stored. Where a `ColorWriter` refuses it, the command answers that error and the
 level stays at what the device took.
+
+Either writer may confirm a change from inside its call by setting the value it was
+given. That counts only when the call then succeeds: a refusal leaves the former
+value, whatever was confirmed.
+
+A device that owns its level, a `LevelSource` with `Transitions`, has no such
+take-back: a "with On/Off" command switches the light on first, and a level the
+source then refuses leaves it on.
 
 A `LevelWriter` beside a `LevelSource` or a `Ramp`, which own the level, is
 refused with `device.ErrConfiguration`.

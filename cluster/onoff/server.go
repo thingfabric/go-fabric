@@ -667,12 +667,13 @@ func (s *Server) setOnOff(ctx context.Context, st *state, on bool) error {
 	if err := s.tellDevice(ctx, st, on); err != nil || st.then == nil {
 		return err
 	}
-	err := callPortOf(s.srv, ctx, st.then.Ask)
+	err, panicked := onoffseam.Caught(func() error { return callPortOf(s.srv, ctx, st.then.Ask) })
+	defer panicked.Raise() // once the switch is taken back
 	s.reload(st)
 	if err == nil || before == on {
 		return err
 	}
-	if back := s.tellDevice(ctx, st, before); back != nil {
+	if back := s.tellDevice(context.WithoutCancel(ctx), st, before); back != nil {
 		// back is text alone: the status is the refusal's.
 		st.stands = fmt.Errorf("%w; the device stays switched: %s", err, back.Error())
 		return nil
