@@ -1284,7 +1284,9 @@ was found in — a check without the stored images (`QueryUpdates` with
 update completes (`UpdateDone`, also when that update's version is below the
 one found, as matter.js drops it) or the node is deleted. A
 later check that finds another version replaces it (`UpdateAvailable`); a
-check of the product that fails keeps it and records the failure. The list
+check of the product that fails keeps it and records the failure. A check that
+could not read the stored images is a failed one: the store cannot be listed,
+the context ended, or an image that may have been the update cannot be read. The list
 is kept in the controller's database too (settings key
 `controller.ota.available`, unsealed) and restored at the next start
 without events, dropping by the same rule the update of a node the registry
@@ -1359,6 +1361,20 @@ passes: a refused one leaves no file and a stored image of the same name
 as it was. Its records and errors are `Store`'s for the same bytes; it does
 not bound the size, so the caller limits the reader. Without a
 `BlobStreamer` it reads the image whole and calls `Store`.
+
+`Images.Find` lists the stored images. Its error is nil only when the store
+was read whole, so an empty list without an error means that nothing is stored;
+images it could not read are named by a `softwareupdate.UnreadableImageError`
+each, beside the ones it read. `CheckForUpdate` returns `dcl.ErrNotFound` by the
+same rule, only when nothing failed. An unreadable image (the warning
+`ota.images.unreadable`) does not hold up the others: where another update is
+found the check succeeds with that one, and with a ledger the image is
+downloaded again once the ledger names it. It fails the check of its product as
+long as nothing else is found; restore the file or remove it with
+`Images.Delete`. A file that was read and holds no OTA image
+(`ota.images.damaged`) counts as not stored. A node whose `QueryImage` asks for
+an image that cannot be read gets a failure instead of "not available", and its
+queued update waits for its next query.
 
 A store without a ledger offers stored images only. `ImagesConfig.Ledger`
 (a `dcl.OTAVersions` with a `dcl.Client` for the production ledger, the

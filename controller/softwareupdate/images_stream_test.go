@@ -132,7 +132,7 @@ func TestImagesStreamedDownload(t *testing.T) {
 	if got := listed(t, b); !slices.Equal(got, []string{name, name + metaSuffix, name + originSuffix}) {
 		t.Fatalf("stored %v", got)
 	}
-	found := imgs.Find(ctx, FindOptions{})
+	found := findAll(t, imgs, FindOptions{})
 	if len(found) != 1 || found[0].Filename != name || found[0].Size != len(img) || found[0].SpecificationVersion != 7 {
 		t.Fatalf("Find %+v", found)
 	}
@@ -220,7 +220,7 @@ func TestImagesStreamedImageHiddenUntilVerified(t *testing.T) {
 	imgs := onlineImages(&streamOnlyBlobs{})
 	imgs.fetch = func(_ context.Context, _ UpdateInfo, w io.Writer) error {
 		_, err := w.Write(img)
-		if found := imgs.Find(ctx, FindOptions{}); len(found) != 0 {
+		if found := findAll(t, imgs, FindOptions{}); len(found) != 0 {
 			t.Errorf("Find before the download ended: %+v", found)
 		}
 		if _, err := imgs.Open(ctx, info.imageName().String()); err == nil {
@@ -229,7 +229,7 @@ func TestImagesStreamedImageHiddenUntilVerified(t *testing.T) {
 		return err
 	}
 	name := mustDownload(t, imgs, info, false)
-	if found := imgs.Find(ctx, FindOptions{}); len(found) != 1 || found[0].Filename != name {
+	if found := findAll(t, imgs, FindOptions{}); len(found) != 1 || found[0].Filename != name {
 		t.Fatalf("Find after the download: %+v", found)
 	}
 }
@@ -329,7 +329,7 @@ func TestForcedDownloadKeepsTheImageUntilTheNewOneIsThere(t *testing.T) {
 						t.Errorf("%s: %v", when, err)
 						return
 					}
-					if got, err := io.ReadAll(blobReader(blob)); err != nil || !bytes.Equal(got, img) {
+					if got, err := io.ReadAll(newBlobReader(blob)); err != nil || !bytes.Equal(got, img) {
 						t.Errorf("%s: served %d bytes (%v), want the image", when, len(got), err)
 					}
 				}

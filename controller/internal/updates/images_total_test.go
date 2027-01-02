@@ -59,7 +59,7 @@ func TestImagesOfFormerProductsAreGivenUp(t *testing.T) {
 			t.Fatal(err)
 		}
 		total, current := int64(0), false
-		for _, st := range store.Find(context.Background(), softwareupdate.FindOptions{}) {
+		for _, st := range findAll(t, store, softwareupdate.FindOptions{}) {
 			total += int64(st.Size)
 			current = current || st.ProductID == pid
 		}

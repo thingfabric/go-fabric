@@ -314,8 +314,9 @@ func TestOTADelegatesConsentOnlyWhenOnParity(t *testing.T) {
 			var got softwareupdate.AvailableDetails
 			var ok bool
 			r.run(t, func(ctx context.Context) error {
-				got, ok = controller.UpdateManager(r.c).UpdateExistsFor(ctx, r.peer(t), req)
-				return nil
+				var err error
+				got, ok, err = controller.UpdateManager(r.c).UpdateExistsFor(ctx, r.peer(t), req)
+				return err
 			})
 			if ok != on || (on && (got.NewSoftwareVersion != 2 || !got.ConsentRequired)) {
 				t.Errorf("delegation %v: offer %+v, %v; want offered=%v (version 2, consent required)", on, got, ok, on)

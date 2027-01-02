@@ -123,7 +123,7 @@ func TestImagesStoreFromRefusedKeepsTheStoredImage(t *testing.T) {
 	if err != nil || !bytes.Equal(stored, good) {
 		t.Fatalf("the stored image changed (err %v)", err)
 	}
-	if after, ok := imgs.entry(ctx, before.Filename); !ok || !reflect.DeepEqual(after, before) {
+	if after, ok, err := imgs.entry(ctx, before.Filename); err != nil || !ok || !reflect.DeepEqual(after, before) {
 		t.Fatalf("record %+v after the refusal, want %+v", after, before)
 	}
 }

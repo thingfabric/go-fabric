@@ -28,7 +28,10 @@ func TestManagerOffersOnlyServableStoredImages(t *testing.T) {
 			t.Fatal(err)
 		}
 		r := newManagerRig(t, func(c *Config) { c.Images = imgs })
-		candidates := r.m.storedCandidates(ctx, 0xfff1, 0x8000, 2)
+		candidates, unread, err := r.m.storedCandidates(ctx, 0xfff1, 0x8000, 2)
+		if err != nil || len(unread) != 0 {
+			t.Fatalf("unread %v, %v", unread, err)
+		}
 		got := make([]uint32, 0, len(candidates))
 		for _, c := range candidates {
 			got = append(got, c.SoftwareVersion)

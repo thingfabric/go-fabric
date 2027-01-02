@@ -259,13 +259,13 @@ func TestImagesProvenanceNamesItsBytes(t *testing.T) {
 		t.Fatal(err)
 	}
 	imgs := NewImages(ImagesConfig{Blobs: failOriginPut{mem}, Logger: quietLog()})
-	if !imgs.vouched(ctx, "fff1.8000.prod.3") {
+	if ok, err := imgs.vouched(ctx, "fff1.8000.prod.3"); err != nil || !ok {
 		t.Fatal("the host-stored image is not vouched for")
 	}
 	if _, err := imgs.Store(ctx, img, ModeProd, nil); err != nil {
 		t.Fatal(err)
 	}
-	if imgs.vouched(ctx, "fff1.8000.prod.3") {
+	if ok, err := imgs.vouched(ctx, "fff1.8000.prod.3"); err != nil || ok {
 		t.Fatal("the former record vouches for an image whose record could not be written")
 	}
 }
